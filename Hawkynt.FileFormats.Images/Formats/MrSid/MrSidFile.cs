@@ -14,9 +14,10 @@ namespace FileFormat.MrSid;
 /// (GeoTIFF keys, WKT, encoder settings) and the georeferencing come back; the pixels do not.
 /// <see cref="ToRawImage"/> refuses by name. The codestream has never been published. The only decoder is
 /// Extensis' Decode SDK, and its licence forbids reverse engineering and allows the SDK to be used only for building
-/// products that view MrSID files through it. That rules out disassembly, and it also rules out running the SDK as an
-/// oracle for an independent decoder. Without an oracle a decoder could not be shown to be right. See <c>SPEC.md</c>
-/// beside this file for what was recovered from the files and what is still unknown.
+/// products that view MrSID files through it, so it serves neither as source nor as oracle. The MG2 coding has been
+/// recovered from the files against decoded output others have published (GDAL's test statistics, and the PNGs
+/// discmaster shows beside each file). That model is not yet bit-exact, and a decoder that is not exact is not shipped.
+/// <c>SPEC.md</c> beside this file describes the coding, how it was checked, and what is still open.
 /// </para>
 /// <para>
 /// A generation 4 LiDAR file (version byte 4) is a point cloud, not a raster, and the reader refuses it by name.
@@ -95,14 +96,14 @@ public sealed record MrSidFile : IImageFormatReader<MrSidFile>, IImageToRawImage
       $"MrSID {Name(fixedHeader.Generation)} wavelet");
   }
 
-  /// <summary>Always refuses: the MrSID codestream is unpublished, and no decoder may be used to recover it.</summary>
+  /// <summary>Always refuses: no MrSID decoder here is yet bit-exact against a published decode.</summary>
   /// <exception cref="NotSupportedException">Always, naming the generation.</exception>
   public static RawImage ToRawImage(MrSidFile file) {
     ArgumentNullException.ThrowIfNull(file);
     throw new NotSupportedException(
-      $"MrSID {Name(file.Generation)} pixel decoding is not implemented: the wavelet codestream is unpublished and the only "
-      + "decoder, Extensis' Decode SDK, is licensed on terms that forbid recovering it. The header, metadata and "
-      + "georeferencing are read.");
+      $"MrSID {Name(file.Generation)} pixel decoding is not implemented: the wavelet codestream is unpublished, and the "
+      + "coding recovered from the files (MG2 only) is not yet bit-exact against published decodes. The header, "
+      + "metadata and georeferencing are read.");
   }
 
   internal static string Name(MrSidGeneration generation) => generation switch {

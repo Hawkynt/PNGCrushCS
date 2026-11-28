@@ -1,10 +1,11 @@
-# MrSID (`.sid`) — derived container description
+# MrSID (`.sid`) — derived container and MG2 coding description
 
 LizardTech, now Extensis, never published MrSID. This document comes from reading the files. It covers the container
 that `MrSidReader` reads: the fixed headers of generations 2, 3 and 4, the metadata database and the georeferencing.
-It also records what can be seen of the generation 2 codestream without decoding it. The coding itself, meaning the
-wavelet filters, quantisation and coefficient coding, was **not** recovered, and nothing here should be read as a
-description of it.
+For generation 2 it also describes the coding — Huffman blocks, quantisation, the decoder's dither, the wavelet and
+the colour transform — recovered from the files and checked against decoded output that other people published
+(see [MG2 coding](#mg2-coding)). The model is not yet bit-exact for every file, so `MrSidReader` still refuses the
+pixels; [MG2: what is still open](#mg2-what-is-still-open) says exactly why. The MG3/MG4 codestream was not examined.
 
 ## Provenance and why the pixels are refused
 
@@ -43,14 +44,26 @@ description of it.
   modify, reverse engineer, disassemble or decompile, or otherwise seek to discover the source code of the
   Software"). It is further limited to "internal business use only" (§1.2) and forbids publishing "any results of
   any benchmark tests run on the Software" (§1.4).
-* **Without an oracle there is no decoder.** A reconstruction of the coding from the files alone could not be
-  checked against anything. The repository does not ship a decoder that can't be checked, so `ToRawImage` refuses
-  by name.
-* **What served as evidence.** Real files and their own self-descriptions. GDAL's test suite (MIT) asserts values
-  for `mercator.sid` and `mercator_new.sid` that came out of the DSDK: the size, four overviews for the MG2 file,
-  the geotransform and the WKT. A GDAL `.aux.xml` that ships beside LizardTech's own MG4 sample records its
-  geotransform. These are captured vendor output, not runs of the vendor code, and the tests hold the reader to
-  them.
+* **Oracles: decoded output published by others.** Nothing from Extensis was downloaded, installed or run. Two
+  published sets of decoded output serve as oracles:
+  * GDAL's autotest (`autotest/gdrivers/mrsid.py`, MIT) asserts SDK statistics for `mercator.sid`: full resolution
+    (min 0, max 255, mean 103.319, std 55.153), the "approximate" statistics GDAL takes from overview 2
+    (2, 243, 103.131, 43.978), and overview 3 to 1e-4 (11, 230, 103.42607897153351, 39.952592422557757). It
+    publishes no `Checksum()` for either `.sid` file.
+  * discmaster.textfiles.com shows every MrSID file on the CD-ROMs it indexes next to a full-size PNG that dexvert
+    produced with `mrsiddecode` (then ImageMagick, only to drop alpha). About 1,130 such files are listed.
+    `cd2cos07i01.sid` and `ABACUS.SID` from sembiance.com are among them, confirmed byte-identical. `Test.sid`,
+    `oxford.sid`, `spurn.sid`, `U.SID` and `WEST.SID` are listed under the same names.
+* **Other sources (rungs 1 and 3).** NIST's NBIS WSQ code (public domain) for the WSQ symbol alphabet and the 9/7
+  filter taps; the WSQ standard (Bradley, Brislawn et al.) and US 5,710,835, which says the compressor "proceeds in a
+  similar fashion as WSQ compression"; the `drand48` definition (POSIX) and the Microsoft C runtime's `rand` LCG
+  constants for the dither. Everything else is rung 4/5: my own analysis of the files, cross-checked against the
+  oracles above.
+* **Why the pixels are still refused.** The model below reproduces GDAL's statistics exactly. Against the published
+  PNGs it is exact for 99.99% of pixels on every 3- and 4-level file tried. It falls short in two places. Pixels
+  that land within 2.5·10⁻⁴ of a rounding tie come out ±1. The size and pattern of these errors point to the SDK
+  computing in single precision, in an order not yet found. On the two 6-level files tried, the dither offsets do
+  not follow the sequence below. A decoder that is not bit-exact against a published oracle is not shipped.
 * **Rung of the container description.** Rung 4/5: my own analysis of real files, cross-checked across files and
   against the captured values above. Where a field is settled by one file only, it is marked below.
 
@@ -64,6 +77,7 @@ description of it.
 | `meg_cr20.sid` | sembiance.com | MG3 | 640×480 | 3 | 4 | metadata before the codestream |
 | `UAE_crop1_100to1.sid` | LizardTech's sample page | MG4 (`IMAGE::FORMAT` = `MrSID/MG4`) | 8065×7297 | 4 | 7 | GeoExpress 10.0.1; metadata after the codestream |
 | `Tetons_200k.xyz.sid` | sembiance.com | MG4 LiDAR | — | — | — | point cloud; refused |
+| `radiografia.sid`, `escanner.sid`, `aerial.sid`, `YE000057.SID`, `n2mask.sid`, `westb2.sid` and 30 more | discmaster.textfiles.com, each with its published PNG | MG2 | 352×480 … 5839×7658 | 1, 3 or 4 | 3–8 | the pixel oracle for [MG2 coding](#mg2-coding) |
 
 Only the two GDAL files are committed. The others are read by `MrSidTests.DecodesTheCorpus` when `MRSID_CORPUS`
 points at them.
@@ -93,24 +107,165 @@ Every multi-byte field is big-endian. Bytes 0–3 are `msid`, and byte 4 selects
 | 27 | 4 × 3·levels | subband offset table |
 | … | 6 each | optional segments up to the header length: `FF xx` + 32-bit value |
 
-* **Offset table.** Every entry points at an `FF AC` marker followed by a 16-bit tag and four zero bytes. The tag
-  depends only on the entry's index, in all nine files: `5209 222E 207E 2877 166D 0401 503E 2266 0B39 517C 5465 4805
-  7008 257E 0902`. The meaning of the tags is unknown.
+* **Offset table.** One entry per detail subband, coarsest level first and, within a level, in the order HL
+  (horizontal high-pass, vertical low-pass), LH, HH. Each entry points at that subband's block directory: `FF AC`,
+  a 16-bit tag, then a 32-bit block count and the blocks (layout as for the tile directory below). The tag depends
+  only on the entry's index, in all files seen: `5209 222E 207E 2877 166D 0401 503E 2266 0B39 517C 5465 4805 7008
+  257E 0902`. Its meaning is unknown and the decoder does not need it. A count of 0 means the subband is absent; the
+  finest HH usually is.
 * **`FF D0` segment.** The 32-bit value is the offset of an `FF D1` metadata segment, `FF D1 00 01 00 00`, followed
   by records (below) up to an `FF D2` marker. The file ends with `FF A1`.
-* **Tile directory** at the header length: `FF AC`, 16 bits (0x001E in every file), a 32-bit tile count, then per tile
-  `bands` 32-bit offsets followed by the tile's first column, first row, last column and last row, inclusive and in
-  samples of the lowest level. One tile covers at most 253 of those samples per side. In `oxford.sid`
-  (4942×5441, 4 levels) the four tiles split at 253, which is about 4048 full-resolution pixels. Every band offset
-  points at an `FF AA` segment.
-* **`FF AA` segments** (2125 across the nine files) all read as a canonical Huffman table in the JPEG DHT layout:
-  16 code-length counts, then that many symbols. Every one has distinct symbols and a Kraft sum ≤ 1. The byte after
-  the symbols is 0x40, 0x41 or 0x42. What the symbols stand for is
-  unknown.
-* **Other markers.** `FF A3` occurs often inside the coded data, and `FF 00` occurs as in JPEG byte stuffing.
-  Neither has been interpreted.
+* **Tile directory** at the header length: the LL (lowest-resolution low-pass) subband's block directory. `FF AC`,
+  16 bits (0x001E in every file), a 32-bit block count, then per block `bands` 32-bit offsets followed by the block's
+  first column, first row, last column and last row, inclusive and in coordinates of that subband. Detail subband
+  directories have the same layout. A block covers at most 254 coefficients per side; `oxford.sid` (4942×5441,
+  4 levels) has four LL blocks split at 253. Every non-zero band offset points at an `FF AA` Huffman block; an offset
+  of 0 means that band is absent from the block (the colour-difference bands usually stop a few levels short of the
+  finest).
+* **`FF AA` Huffman blocks** (the patent's term): a canonical Huffman table in the JPEG DHT layout (16 code-length
+  counts, then that many symbols), a 32-bit IEEE float bin width *Q* (the 0x40–0x42 byte noted before is its
+  exponent), the subblock width and height (128 and 128 in every file), and one 32-bit file offset per subblock.
+  The block is cut into 128×128 subblocks in raster order, edge subblocks being smaller. Each subblock offset points
+  at `FF A3`, and the subblock's entropy-coded data starts right after it.
+* **Byte stuffing.** As in JPEG, a data byte 0xFF is followed by 0x00, which the decoder drops. Any other byte after
+  0xFF is a marker and ends the subblock.
 * **Bits per sample.** There is no header field. `IMAGE::BITS_PER_SAMPLE` gives it when present; otherwise the reader
   reports 8.
+
+## MG2 coding
+
+What follows reproduces the published decodes as stated under [Verification](#mg2-verification). The decoder is
+WSQ (FBI fingerprint standard) with three changes: a tiled block layout, a dither added in the luminance
+coefficients, and a colour transform.
+
+### Subband geometry
+
+With `L` levels, level 1 is the finest. A level whose input is `w×h` splits it into a low-pass part of
+`ceil(w/2)` columns and a high-pass part of `floor(w/2)` columns, and likewise for rows. The low-pass samples sit
+at even positions. The LL subband therefore has `ceil(w/2^L) × ceil(h/2^L)` coefficients, and the level-`l` subbands
+have these sizes, where `w_l, h_l` is the input size at that level:
+
+| Subband | Columns | Rows |
+| --- | --- | --- |
+| HL (offset table entry `3·(L−l)`) | `floor(w_l/2)` | `ceil(h_l/2)` |
+| LH (entry `3·(L−l)+1`) | `ceil(w_l/2)` | `floor(h_l/2)` |
+| HH (entry `3·(L−l)+2`) | `floor(w_l/2)` | `floor(h_l/2)` |
+
+Every count was confirmed by decoding: each subblock yields exactly its `w×h` coefficients and stops at the next
+marker.
+
+### Entropy coding
+
+Codes are assigned canonically, as in JPEG, and read MSB first. The symbols are WSQ's (NBIS `huff_decode_data`):
+
+| Symbol | Meaning |
+| --- | --- |
+| 1–100 | run of that many zero coefficients |
+| 101 / 102 | next 8 bits: positive / negative coefficient |
+| 103 / 104 | next 16 bits: positive / negative coefficient |
+| 105 / 106 | next 8 / 16 bits: run of that many zeros |
+| 107–254 | coefficient `symbol − 180` |
+
+Coefficients fill the subblock in raster order. The LL band is coded the same way; small files code it as
+nothing but symbol 103.
+
+### Dequantisation
+
+Band 0 (luminance, or the only band) is dithered, the other bands are not. With index `p`, bin width `Q` of its
+Huffman block, and dither `n`:
+
+    c = (p + 0.06·sign(p) + n) · Q      band 0
+    c = (p + 0.06·sign(p)) · Q          other bands
+
+An absent subband or band contributes zeros and no dither. The 0.06 comes from a fit: 0.055 and 0.065 each turn
+about 150 times more pixels wrong on `radiografia.sid` (below).
+
+### The dither
+
+The decoder adds a fixed 128×128 table `T`, tiled over each subband with a per-subband offset:
+
+    n(x, y) = T[(y + oy) mod 128][(x + ox) mod 128]      x, y: absolute coefficient position in the subband
+
+* **The table.** `T[i]` (raster order, `i = 0..16383`) is `0.25 − 0.5·drand48()`, with the generator seeded by
+  `srand48(0)`. That is the 48-bit LCG `X ← (0x5DEECE66D·X + 0xB) mod 2^48`, starting at `X = 0x330E`, and
+  `drand48() = X / 2^48`. It was found by averaging each table cell over about 170 zero-coefficient positions in
+  `Test.sid` and `ABACUS.SID` (cell values to ±0.001). Read row by row, the 128×128 array is the `srand48(0)` stream:
+  the residual over all 16384 cells has a standard deviation of 0.0017 and a maximum of 0.0087, which is the
+  measurement noise.
+* **The offsets.** They come from the Microsoft C runtime LCG `S ← (214013·S + 2531011) mod 2^32`, output
+  `(S >> 16) & 0x7FFF`, starting at `S = 0`. Each draw is shifted right by 8 (so 0..127). The first draw of a pair is
+  `ox` and the second `oy`. One pair is drawn per subband, in the order LL, then the levels from the coarsest down,
+  HL, LH, HH within each level. The first pairs `(oy, ox)` are (30, 0), (9, 82), (46, 34), (126, 32), (119, 40),
+  (109, 22), (1, 4), (62, 80), (102, 34), (57, 11), (124, 81), (101, 84). Every subband of every 3- and 4-level file
+  measured matches this list. Files with 6 levels do not; see [what is still open](#mg2-what-is-still-open).
+
+### Wavelet
+
+The synthesis bank is the WSQ / CDF 9/7 biorthogonal pair with orthonormal scaling (low-pass DC gain √2 per
+dimension, so the LL coefficient is `2^L` times the pixel mean). The taps are NBIS's `lofilt`/`hifilt`. Equivalently,
+in JPEG 2000 lifting (α −1.586134342, β −0.052980118, γ 0.882911076, δ 0.443506852, K 1.230174105), the low-pass
+coefficients are scaled by `K/√2` and the high-pass by `√2/K` before the four inverse lifting steps. Both ends use
+whole-sample symmetric extension. At each level the columns are synthesised, then the rows. Doing rows first gives
+the same result in exact arithmetic.
+
+### Colour
+
+Three-band files are YIQ with two-decimal coefficients. The encoder's forward matrix
+
+    Y = 0.30 R + 0.60 G + 0.10 B
+    I = 0.60 R − 0.28 G − 0.32 B
+    Q = 0.21 R − 0.53 G + 0.32 B
+
+was fitted by least squares from `ABACUS.SID` (each coefficient to within 5·10⁻⁵ of the value above). Decoding
+applies its exact inverse:
+
+    R = Y + 0.945216·I + 0.632595·Q
+    G = Y − 0.289352·I − 0.601852·Q
+    B = Y − 1.099537·I + 1.712963·Q
+
+The standard NTSC matrices are 3.5% of pixels worse. Each sample is then rounded half up and clamped to 0..255. One
+four-band file (`Three MrSID Women.sid`, PNG published as RGB) exists and has not been analysed.
+
+### MG2 verification
+
+The model was run in double precision. On `mercator.sid` it reproduces every GDAL statistic exactly: full resolution
+(0, 255, 103.319, 55.153), overview 2 (2, 243, 103.131, 43.978), and overview 3 to the last printed digit (11, 230,
+103.42607897153351, 39.95259242255776). Overview `k` is the synthesis stopped `k+1` levels early and divided by
+`2^(k+1)`.
+
+The published PNGs, from discmaster's `mrsiddecode` conversions:
+
+| File | Bands, levels, size | Pixels equal | Mismatches |
+| --- | --- | --- | --- |
+| `cd2cos07i01.sid` | 3, 4, 431×338 | 99.992% | 35, all ±1 |
+| `Test.sid` | 3, 4, 1400×1400 | 99.992% | 457, all ±1 |
+| `ABACUS.SID` | 3, 3, 1748×1472 | 99.996% | 344, all ±1 |
+| `n2mask.sid` | 3, 4, 352×480 | 99.997% | 14, all ±1 |
+| `westb2.sid` | 3, 4, 1250×862 | 99.994% | 185, all ±1 |
+| `escanner.sid` | 3, 4, 2754×3704 | 99.997% | 978, all ±1 |
+| `radiografia.sid` | 1, 4, 4452×3465 | 99.997% | 482, all ±1 |
+| `aerial.sid` | 3, 6, 1046×1033 | 7.8% (99.67% with the offsets capped at 5 levels) | dither offsets wrong |
+| `YE000057.SID` | 1, 6, 4796×3467 | 10.0% | dither offsets wrong |
+
+On every 3- and 4-level file, each mismatched sample lies within 2.5·10⁻⁴ (at most 3.5·10⁻⁴) of a rounding tie. On
+`radiografia.sid` the model's offset and gain are optimal to 5·10⁻⁵ and 10⁻⁶: moving either adds mismatches. The
+remaining disagreement grows with the sample value, about 4 single-precision ulps at 50 and 8 at 240. That is what
+float32 arithmetic in a different evaluation order looks like. The variants tried were float32 lifting in several
+scale and step forms, float32 and x87-style convolution in several tap orders, float32 taps, and fitted taps. They
+all leave 440–1160 mismatches on `radiografia.sid`.
+
+### MG2: what is still open
+
+* **Bit-exactness at rounding ties.** The SDK's floating-point evaluation order (and possibly its precision) is
+  unknown. Without it, about 3 pixels in 100,000 differ by 1 from the published decodes. The GDAL statistics are
+  not fine enough to see this.
+* **Dither offsets for files with more levels.** In `aerial.sid` (6 levels) the offset sequence starts at level 5,
+  not level 6: level 5 gets the pairs listed above for the coarsest detail level, level 1 gets pairs 13–15. What
+  level 6 and LL use is unknown. In `YE000057.SID` (6 levels, finest level and HH2 absent) the measured offsets,
+  e.g. (101, 82), (102, 126) and (68, 59) at level 4, are not in the first 200,000 draws of the sequence at all,
+  and no 32-bit seed of the same LCG puts the level-4 and level-3 pairs at pair positions 1–6 or 4–9. Something else the decoder does consumes or
+  reseeds the generator. More files with 5 to 9 levels are needed to find out what.
+* **Four-band MG2** (`Three MrSID Women.sid`) and every MG2 sample deeper than 8 bits.
 
 ## Generations 3 and 4
 
@@ -195,9 +350,8 @@ distances, and rows run south, which reproduces GDAL's geotransform for `mercato
 
 ## Unknown
 
-* The whole coefficient coding of every generation: the wavelet filters, the colour transform (FDD 000184 mentions a
-  default RGB-to-YIQ transform), the quantisation, the use of the `FF AA` tables, `FF A3`, the 0x40–0x42 byte after
-  each table, and the `FF AC` tags. The same applies to the MG3/MG4 codestream payload after its first eight bytes.
+* MG2: the items under [MG2: what is still open](#mg2-what-is-still-open), and the meaning of the `FF AC` tags.
+* The MG3/MG4 codestream payload after its first eight bytes. It has not been examined.
 * The unnamed fixed-header fields listed above, the meaning of `IMAGE::COLOR_SCHEME` codes, and metadata types 4, 8
   and 9.
 * MG3/MG4 composite (mosaic) files, 16-bit and floating-point MG4 rasters, and lossless files. No sample of any of
