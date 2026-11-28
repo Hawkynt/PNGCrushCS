@@ -6,7 +6,7 @@ using FileFormat.Jpeg2000.Codec;
 
 namespace FileFormat.MrSid;
 
-/// <summary>Decodes the pixels of a single-band or three-band 8-bit MrSID generation 3 codestream.</summary>
+/// <summary>Decodes the pixels of an 8-bit MrSID generation 3 or 4 codestream: grey, colour, or colour with further bands.</summary>
 /// <remarks>
 /// <para>
 /// The coding was recovered from 24 lossless files against the rasters they were encoded from (see <c>SPEC.md</c>,
@@ -22,9 +22,10 @@ namespace FileFormat.MrSid;
 ///   passes;</item>
 ///   <item>the top planes MQ-coded, one codeword per plane, the 19 contexts carried from plane to plane within a
 ///   block; the remaining planes the same decisions stored as raw bits;</item>
-///   <item>three-band files: the bands' blocks interleaved in one index, and a reversible colour transform applied to
-///   the wavelet coefficients (see <see cref="_InverseColour"/>), recovered against every kept bit of a lossy
-///   three-band file whose source raster is exact.</item>
+///   <item>multi-band files: the bands' blocks interleaved in one index; where the layout says so, a reversible colour
+///   transform applied to the wavelet coefficients of bands 0–2 (see <see cref="_InverseColour"/>), recovered against
+///   every kept bit of a lossy three-band file whose source raster is exact. Generation 4 rasters use the same
+///   codestream.</item>
 /// </list>
 /// <para>
 /// A lossy file is a lossless one with trailing planes cut per block. Its coefficients are reconstructed at the
@@ -51,10 +52,18 @@ internal static class MrSidMg3Decoder {
   /// <summary>A slot of the block order: a block of subband <paramref name="Band"/> at <paramref name="Level"/>, or a placeholder.</summary>
   private readonly record struct Slot(int Level, Band Band, int Row, int Column, bool Placeholder);
 
-  /// <summary>Decodes a codestream of one band (grey) or three colour bands into Gray8 or interleaved Rgb24 samples.</summary>
-  public static byte[] Decode(byte[] codestream, int width, int height, int levels, int bandCount = 1) {
-    if (bandCount is not (1 or 3))
-      throw new NotSupportedException($"MrSID MG3 decoding covers one band or three colour bands, not {bandCount}.");
+  /// <summary>
+  /// Decodes a codestream of <paramref name="bandCount"/> interleaved bands into 8-bit samples, one channel per entry
+  /// of <paramref name="outputBands"/>: channel c of every pixel is decoded band <c>outputBands[c]</c>. Bands not named
+  /// there are not decoded. With <paramref name="colourTransform"/>, bands 0–2 are the luminance and the two
+  /// chrominances of the colour transform and come out as red, green and blue; every other band is coded as is.
+  /// </summary>
+  public static byte[] Decode(byte[] codestream, int width, int height, int levels, int bandCount, bool colourTransform, ReadOnlySpan<int> outputBands) {
+    if (bandCount < 1 || (colourTransform && bandCount < 3))
+      throw new ArgumentOutOfRangeException(nameof(bandCount), bandCount, "MrSID band count does not fit the band layout.");
+    foreach (var band in outputBands)
+      if (band < 0 || band >= bandCount)
+        throw new ArgumentOutOfRangeException(nameof(outputBands), band, "MrSID output band is not one of the file's bands.");
     if (codestream.Length < _PAYLOAD_HEADER || codestream[0] != 1 || codestream[1] != 2)
       throw new InvalidDataException("MrSID MG3 codestream does not start with its 01 02 payload header.");
 
@@ -67,71 +76,102 @@ internal static class MrSidMg3Decoder {
     var slots = _SlotOrder(sizes);
     var planes = _ReadIndex(codestream, (int)indexOffset, (int)planeCount, slots.Count * bandCount);
 
-    var (llHeight, llWidth) = levels == 0 ? (height, width) : (sizes[levels - 1].LowRows, sizes[levels - 1].LowColumns);
-    var ll = new int[bandCount][];
-    var bands = new int[bandCount][][][];
-    for (var band = 0; band < bandCount; ++band) {
-      ll[band] = new int[llHeight * llWidth];
-      bands[band] = new int[levels][][];
-      for (var level = 0; level < levels; ++level) {
-        var size = sizes[level];
-        bands[band][level] = [
-          new int[size.LowRows * size.HighColumns],
-          new int[size.HighRows * size.LowColumns],
-          new int[size.HighRows * size.HighColumns],
-        ];
-      }
-    }
-
     // The bands share one index: subband block number = slot × band count + band.
-    for (var index = 0; index < planes.Length; ++index) {
-      var blockPlanes = planes[index];
-      if (blockPlanes is null)
-        continue;
-
-      var slot = slots[index / bandCount];
-      var band = index % bandCount;
-      if (slot.Placeholder)
+    for (var index = 0; index < planes.Length; ++index)
+      if (planes[index] is not null && slots[index / bandCount].Placeholder)
         throw new InvalidDataException($"MrSID MG3 index codes planes for slot {index / bandCount}, which holds no block.");
 
-      int[] target;
-      int stride, rows, columns;
-      if (slot.Band == Band.LL)
-        (target, stride, rows, columns) = (ll[band], llWidth, llHeight, llWidth);
-      else {
-        var size = sizes[slot.Level - 1];
-        (rows, columns) = slot.Band switch {
-          Band.HL => (size.LowRows, size.HighColumns),
-          Band.LH => (size.HighRows, size.LowColumns),
-          _ => (size.HighRows, size.HighColumns),
-        };
-        target = bands[band][slot.Level - 1][(int)slot.Band - 1];
-        stride = columns;
+    // Bands are decoded a group at a time, so that only the bands one step needs are held as coefficients: the three
+    // colour bands together, since the colour transform mixes them per coefficient, and every other band on its own.
+    var groups = new List<int[]>();
+    if (colourTransform)
+      groups.Add([0, 1, 2]);
+    foreach (var band in outputBands)
+      if (!(colourTransform && band < 3) && !groups.Exists(group => group[0] == band))
+        groups.Add([band]);
+
+    var channels = outputBands.Length;
+    var channelOf = new int[bandCount];
+    Array.Fill(channelOf, -1);
+    for (var channel = 0; channel < channels; ++channel)
+      channelOf[outputBands[channel]] = channel;
+
+    var (llHeight, llWidth) = levels == 0 ? (height, width) : (sizes[levels - 1].LowRows, sizes[levels - 1].LowColumns);
+    var pixels = new byte[(long)width * height * channels];
+    foreach (var group in groups) {
+      var member = new int[bandCount];
+      Array.Fill(member, -1);
+      var ll = new int[group.Length][];
+      var bands = new int[group.Length][][][];
+      for (var k = 0; k < group.Length; ++k) {
+        member[group[k]] = k;
+        ll[k] = new int[llHeight * llWidth];
+        bands[k] = new int[levels][][];
+        for (var level = 0; level < levels; ++level) {
+          var size = sizes[level];
+          bands[k][level] = [
+            new int[size.LowRows * size.HighColumns],
+            new int[size.HighRows * size.LowColumns],
+            new int[size.HighRows * size.HighColumns],
+          ];
+        }
       }
 
-      var top = slot.Row * _BLOCK;
-      var left = slot.Column * _BLOCK;
-      var blockHeight = Math.Min(_BLOCK, rows - top);
-      var blockWidth = Math.Min(_BLOCK, columns - left);
-      var block = _DecodeBlock(codestream, blockPlanes, blockWidth, blockHeight, slot.Band);
-      for (var y = 0; y < blockHeight; ++y)
-        block.AsSpan(y * blockWidth, blockWidth).CopyTo(target.AsSpan((top + y) * stride + left));
-    }
+      for (var index = 0; index < planes.Length; ++index) {
+        var blockPlanes = planes[index];
+        var k = member[index % bandCount];
+        if (blockPlanes is null || k < 0)
+          continue;
 
-    if (bandCount == 3) {
-      _InverseColour(ll[0], ll[1], ll[2]);
-      for (var level = 0; level < levels; ++level)
-        for (var subband = 0; subband < 3; ++subband)
-          _InverseColour(bands[0][level][subband], bands[1][level][subband], bands[2][level][subband]);
-    }
+        var slot = slots[index / bandCount];
+        int[] target;
+        int stride, rows, columns;
+        if (slot.Band == Band.LL)
+          (target, stride, rows, columns) = (ll[k], llWidth, llHeight, llWidth);
+        else {
+          var size = sizes[slot.Level - 1];
+          (rows, columns) = slot.Band switch {
+            Band.HL => (size.LowRows, size.HighColumns),
+            Band.LH => (size.HighRows, size.LowColumns),
+            _ => (size.HighRows, size.HighColumns),
+          };
+          target = bands[k][slot.Level - 1][(int)slot.Band - 1];
+          stride = columns;
+        }
 
-    var pixels = new byte[width * height * bandCount];
-    for (var band = 0; band < bandCount; ++band) {
-      var current = ll[band];
-      for (var level = levels - 1; level >= 0; --level)
-        current = _Synthesize(current, bands[band][level], sizes[level]);
-      for (var i = 0; i < current.Length; ++i)
-        pixels[i * bandCount + band] = (byte)Math.Clamp(current[i], 0, 255);
+        var top = slot.Row * _BLOCK;
+        var left = slot.Column * _BLOCK;
+        var blockHeight = Math.Min(_BLOCK, rows - top);
+        var blockWidth = Math.Min(_BLOCK, columns - left);
+        var block = _DecodeBlock(codestream, blockPlanes, blockWidth, blockHeight, slot.Band);
+        for (var y = 0; y < blockHeight; ++y)
+          block.AsSpan(y * blockWidth, blockWidth).CopyTo(target.AsSpan((top + y) * stride + left));
+      }
+
+      if (group.Length == 3) {
+        _InverseColour(ll[0], ll[1], ll[2]);
+        for (var level = 0; level < levels; ++level)
+          for (var subband = 0; subband < 3; ++subband)
+            _InverseColour(bands[0][level][subband], bands[1][level][subband], bands[2][level][subband]);
+      }
+
+      // Each band is synthesised and written out before the next, its subbands released level by level.
+      for (var k = 0; k < group.Length; ++k) {
+        var current = ll[k];
+        var levelBands = bands[k];
+        ll[k] = [];
+        bands[k] = [];
+        for (var level = levels - 1; level >= 0; --level) {
+          current = _Synthesize(current, levelBands[level], sizes[level]);
+          levelBands[level] = [];
+        }
+
+        var channel = channelOf[group[k]];
+        if (channel < 0)
+          continue;
+        for (var i = 0L; i < current.Length; ++i)
+          pixels[i * channels + channel] = (byte)Math.Clamp(current[i], 0, 255);
+      }
     }
     return pixels;
   }

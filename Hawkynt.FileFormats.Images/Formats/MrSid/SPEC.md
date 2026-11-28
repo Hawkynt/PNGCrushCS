@@ -1,4 +1,4 @@
-# MrSID (`.sid`) — derived container, MG2 and MG3 coding description
+# MrSID (`.sid`) — derived container, MG2, MG3 and MG4 coding description
 
 LizardTech, now Extensis, never published MrSID. This document comes from reading the files. It covers the container
 that `MrSidReader` reads: the fixed headers of generations 2, 3 and 4, the metadata database and the georeferencing.
@@ -12,8 +12,9 @@ decoded. Multi-band MG3 and MG4 files use the same coding with the bands interle
 its source verifies that bit for bit. Three-band files add a reversible colour transform on the wavelet coefficients,
 the integer lifting factorisation of LizardTech's US 7,454,084 applied to the YIQ matrix; it reproduces every kept bit
 of a three-band MG3 tile whose source is exact (see [MG3 and MG4: bands](#mg3-and-mg4-bands)), so three-band 8-bit MG3
-pixels are decoded too. MG4 pixels stay refused: every MG4 file seen is lossy, and the vendor's reconstruction of cut
-bit-planes is not recovered.
+pixels are decoded too. MG4 pixels are decoded for the two band layouts seen, R, G, B, near infrared and alpha without
+transform, and colour plus alpha with it (see [MG4 pixels](#mg4-pixels)); like lossy MG3 they reconstruct cut
+bit-planes at the midpoint, which is this decoder's choice, not a recovered rule.
 
 ## Provenance, and why MG2 pixels are refused
 
@@ -388,8 +389,8 @@ file must equal the source transform's.
 | `lossy-mg3/*.sid`, the same 24 at about 10:1 | same | MG3 | same sources | statistics only |
 | `lossy-mg2/*.sid`, 6 files | same | MG2 | same sources | statistics only; the stored statistics equal the source's |
 | CT ECO 2016 orthophoto tile `995935_sw`, 10000×10000 | `cteco.uconn.edu` (`tiles/{Tif,sid3,sid4}`) | MG3 (3 colour bands, `REORDERED-BANDS`) and MG4 (R, G, B, NIR, alpha), both 20:1 | the 4-band GeoTIFF of the same tile, same extent | exact for the kept bits of the MG4 file (all 25,894 coded blocks agree); exact for the kept bits of the MG3 file too, through its colour transform (all 23,273 coded blocks agree) |
-| CT ECO 2012 orthophoto tile `040655`, 5000×5000 | `cteco.uconn.edu` | MG3, 3 colour bands | the 4-band GeoTIFF of the same tile | not exact: the TIFF differs from what was encoded by rms ≈ 1 level at LL3 |
-| `UAE_crop1_{10,20,100}to1.sid`, 8065×7297 | LizardTech's sample page | MG4 (3 colour bands + alpha) | the 23316×16298 source GeoTIFF it was cropped from, at pixel offset (5823, 4927) | not exact, like CT 2012 |
+| CT ECO 2012 orthophoto tile `040655`, 5000×5000 | `cteco.uconn.edu` | MG3, 3 colour bands | the 4-band GeoTIFF of the same tile | close: with the colour transform the decode's LL3 agrees with the TIFF's for 99.86–99.95% of samples (see [MG4 pixels](#mg4-pixels)); the "rms ≈ 1 at LL3" found earlier came from colour models tried before the transform was recovered |
+| `UAE_crop1_{10,20,100}to1.sid`, 8065×7297 | LizardTech's sample page | MG4 (3 colour bands + alpha) | the 23316×16298 source GeoTIFF it was cropped from, at pixel offset (5823, 4927) | close, like CT 2012: the 10:1 decode's LL2–LL4 agree with the source's for 99.2–99.95% of samples |
 
 `meter.tif`/`oblqmerc.tif` and `spaf27.tif`/`spif83.tif` have identical pixels, so their lossless files must decode
 to the same image (and their codestreams are byte-identical). The lossless/lossy pairs established the plane index,
@@ -608,10 +609,12 @@ tiles, and the 3-band GeoTIFF the UAE crops were cut from at (5823, 4927).
   histograms exactly (band 1: 112, 127, 129, 132, 137, 151, 169, 178, 179; band 5: 255 ×9).
 * **MG3 with 3 bands, and MG4 with 3 + alpha (UAE).** Band 0 is a luminance and bands 1 and 2 chrominances; the UAE
   file's band 3 is alpha (LL 255). The colour transform is described in [the next subsection](#the-colour-transform).
-* **The CT 2012 and UAE sources are not exact.** The MG3 `040655.sid` and the UAE crops differ from their GeoTIFFs
-  by a smooth error of rms 1–1.4 levels at LL3 that no colour model removes and that does not depend on texture,
-  on the crop offset (the offset is right: ±1 pixel raises it to rms 4.6), or on the infrared band. The published
-  rasters were evidently processed after the MrSID files were made.
+* **The CT 2012 and UAE sources.** Before the colour transform was known, the MG3 `040655.sid` and the UAE crops
+  seemed to differ from their GeoTIFFs by a smooth error of rms 1–1.4 levels at LL3 that no colour model then tried
+  removed (the crop offset is right: ±1 pixel raises it to rms 4.6). With the transform of
+  [the next subsection](#the-colour-transform), that error is gone: the decodes agree with both sources at the coarse
+  levels to a few hundredths of a level (figures under [MG4 pixels](#mg4-pixels)). Only the kept-bit check that settled
+  CT 2016 has not been run on them.
 * **`meg_cr20.sid`** (MG3, 3 bands, encoder bytes `1A 6F`) has a different payload header: its 64-bit plane count (327)
   is followed by a 32-bit index offset (43,915), not a 64-bit one, and its index does not walk with the reading above
   (323 plane tokens, 10,629 plane numbers where the layout has 11,232). That older codestream is not covered; the
@@ -682,14 +685,66 @@ What the file does not settle:
   |G − B| ≈ 215 in the first step, more in the others. Symmetric rounding (half away from zero) passes as well as
   ⌊v + ½⌋. The decoder uses ⌊v + ½⌋, the patent's own example ("round to nearest with half-integers rounded upward")
   and what an arithmetic shift of the numerator gives. A lossless file whose coefficients hit a tie could tell.
-* **MG4 colour files** (UAE, header bytes 0x32–0x33 `08 0A` like the MG3 files) presumably use the same transform;
-  their sources are not exact, so it is not verified there.
+* **MG4 colour files** (UAE, header bytes 0x32–0x33 `08 0A` like the MG3 files) use the same transform as far as
+  pixel comparisons can tell: decoded with it, `UAE_crop1_10to1.sid` agrees with its source at LL3 to rms 0.02–0.07
+  (see [MG4 pixels](#mg4-pixels)). No kept-bit check was run on them.
+
+### MG4 pixels
+
+MG4 rasters use the MG3 codestream unchanged (see [Bands](#mg3-and-mg4-bands)); the decoder handles them with the same
+midpoint fill lossy MG3 files get. Two band layouts have been seen, and the decoder takes them apart by band count and
+header bytes 0x32–0x33. That those bytes describe the band coding is a hypothesis from six files (`01 01` in the
+single-band files, `08 0A` in all four colour-transformed ones, `05 01` in the one without); requiring both the count
+and the bytes keeps a file that breaks the hypothesis from being decoded wrongly:
+
+| Bands | Bytes 0x32–0x33 | Bands as coded | Decoded as |
+| --- | --- | --- | --- |
+| 5 | `05 01` | R, G, B, near infrared, alpha; no colour transform (CT ECO 2016) | `Rgba32` from bands 0, 1, 2, 4 |
+| 4 | `08 0A` | the colour transform on bands 0–2, then alpha (LizardTech's UAE samples) | `Rgba32` from bands 0–3 |
+
+Every other MG4 combination is refused by name, as are MG2 and a coarsest LL over one 64×64 block.
+
+**Output.** A `RawImage` has no place for a fifth band. The repository's other multi-band readers keep the visible
+bands and drop the rest (ENVI keeps the first three of any number; TIFF reads a fourth sample as alpha), so the
+near-infrared band is dropped and not decoded at all, and alpha goes to the fourth channel. Both files' alpha band is
+opaque (`IMAGE::MODIFICATIONS` of the UAE files says `OPAQUE-ALPHA`) and decodes to 255 everywhere.
+
+**Measured agreement.** Decoded samples minus source samples, over the whole picture ("full"), and of the 5/3 LL*k* of
+the decode against the source's ("LL*k*": the decode re-transformed, so a coarse LL that was kept losslessly still
+picks up a little of the finer levels' loss and of the clamping):
+
+| File | Ratio | Band | Full bias | Full rms | LL3 rms | LL3 equal |
+| --- | --- | --- | --- | --- | --- | --- |
+| CT 2016 `995935_sw.sid`, MG4, 5 bands | 20:1 | R, G, B | +0.002, +0.002, −0.001 | 5.95, 5.82, 6.10 | 0.98, 0.98, 0.98 | — |
+| CT 2016 `995935_sw.sid`, MG3, 3 bands (for comparison) | 20:1 | R, G, B | +0.001, +0.000, −0.003 | 3.61, 3.22, 4.16 | 0.66, 0.51, 0.70 | — |
+| `UAE_crop1_10to1.sid` | 10:1 | R, G, B | −0.002, +0.002, −0.002 | 1.02, 0.97, 1.10 | 0.025, 0.022, 0.072 | 99.94, 99.95, 99.54% |
+| `UAE_crop1_20to1.sid` | 20:1 | R, G, B | −0.004, −0.001, −0.003 | 1.85, 1.79, 1.93 | 0.49, 0.38, 0.55 | 77.8, 85.6, 74.0% |
+| `UAE_crop1_100to1.sid` | 100:1 | R, G, B | +0.000, +0.000, −0.005 | 5.65, 5.59, 5.73 | 1.65, 1.32, 2.05 | 25.7, 31.6, 21.9% |
+| CT 2012 `040655.sid`, MG3 (for comparison) | — | R, G, B | — | — | 0.033, 0.025, 0.041 | 99.90, 99.95, 99.86% |
+
+The UAE 10:1 file at every LL: LL2 rms 0.033 / 0.027 / 0.068 (99.90 / 99.93 / 99.66% equal), LL4 0.034 / 0.033 / 0.092
+(99.89 / 99.90 / 99.20%), LL7 0.077 / 0.105 / 0.217 (99.41 / 98.98 / 95.37%). The 20:1 file is as close from LL4 down
+(99.0–99.8% equal) and the 100:1 file from LL6 (97.6–98.4%), the coarser the ratio the deeper the cut reaches. A wrong
+colour transform would leave errors of tens of levels at every LL; these numbers show the transform recovered on
+MG3 at work in the MG4 colour files, and the UAE source matching what was encoded to within the residue that
+re-transforming a lossy decode leaves. They are not a kept-bit check.
+
+The CT 2016 `.aux.xml` histograms (9 samples per band: the 3×3 coarsest LL) against the LL12 of the full-resolution
+decode, re-transformed: band 5 (alpha) 255 ×9 in both; bands 1–3 equal in 6, 7 and 8 of 9 samples, the others 1 or 2
+off (band 1: 128 for 129; band 2: 126 for 127, 162 for 160; band 3: 115 for 116). The decoded LL12 itself, before
+synthesis, gives the histograms exactly (see [Bands](#mg3-and-mg4-bands)); re-transforming the clamped lossy
+full-resolution picture does not quite return it. The UAE `.aux.xml` files carry only the coordinate system and
+geotransform, and their ERDAS `.aux` files no statistics, so there is no published decode to compare them with.
+
+The midpoint fill is the one unrecovered choice in these numbers. Why the CT 2016 MG4 file comes out at rms about 6
+at full resolution where the MG3 file of the same tile, also 20:1, comes out at 3.2–4.2 was not examined; the MG4 file
+spends its budget on five bands instead of three.
 
 ### MG3: what is still open
 
 * **The vendor's lossy reconstruction** (see Reconstruction). Every published multi-band and single-band lossy
-  figure that depends on it is matched by no rule tried. This is what keeps MG4 pixels refused: the CT 2016 MG4
-  tile's coding is verified bit for bit, but it is lossy, and its full-resolution pixels depend on the unknown rule.
+  figure that depends on it is matched by no rule tried. Lossy MG3 and all MG4 pixels are decoded with the midpoint
+  fill regardless, so they are a faithful decode of the kept bits but not claimed to be the SDK's output.
 * **A coarsest LL larger than one 64×64 block**, and level delays above level 7 (images over 16384 rows): the latency
   model predicts *d* = 2^(*k*−7) and 2^(*k*−6) there, but no file checks it. The decoder refuses a coarsest LL over
   64×64 and any file whose index does not end exactly on the last slot of the layout above.
@@ -743,7 +798,8 @@ distances, and rows run south, which reproduces GDAL's geotransform for `mercato
 ## Unknown
 
 * MG2: the items under [MG2: what is still open](#mg2-what-is-still-open).
-* MG3 beyond one or three 8-bit bands and one coarsest-LL block, the older codestream of `meg_cr20.sid`, the
+* MG3 beyond one or three 8-bit bands, MG4 beyond the two band layouts under [MG4 pixels](#mg4-pixels), a coarsest LL
+  over one block, the meaning of header bytes 0x32–0x33 beyond those layouts, the older codestream of `meg_cr20.sid`, the
   colour transform's tie rule and exact fixed-point factors (see [The colour transform](#the-colour-transform)), and
   the vendor's lossy reconstruction (see [MG3: what is still open](#mg3-what-is-still-open)).
 * The unnamed fixed-header fields listed above, the meaning of `IMAGE::COLOR_SCHEME` codes, and metadata types 4, 8

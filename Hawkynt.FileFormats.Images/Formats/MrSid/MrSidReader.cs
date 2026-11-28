@@ -219,7 +219,10 @@ public static class MrSidReader {
           _ => generation,
         };
 
-    return _Build(header with { Generation = generation }, metadata, unread, georeference) with { Codestream = codestreamBytes };
+    return _Build(header with { Generation = generation }, metadata, unread, georeference) with {
+      Codestream = codestreamBytes,
+      BandCoding = BinaryPrimitives.ReadUInt16BigEndian(data[0x32..]),
+    };
   }
 
   private static MrSidFile _Build(FixedHeader header, List<MrSidMetadataRecord> metadata, bool unread, MrSidGeoreference? georeference) {

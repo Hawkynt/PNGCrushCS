@@ -205,6 +205,120 @@ public sealed class MrSidTests {
     });
   }
 
+  /// <summary>A picture with saturated corners and noise, <paramref name="bands"/> samples a pixel.</summary>
+  private static byte[] _TestPicture(int width, int height, int bands, int seed) {
+    var random = new Random(seed);
+    var samples = new byte[width * height * bands];
+    for (var y = 0; y < height; ++y)
+      for (var x = 0; x < width; ++x)
+        for (var band = 0; band < bands; ++band)
+          samples[bands * (y * width + x) + band] = x < 16
+            ? (byte)((band switch { 0 => y * 6, 1 => 255 - x * 15, 2 => (x + y) % 2 == 0 ? 0 : 255, _ => 40 * band + x * y }) & 0xFF)
+            : (byte)random.Next(256);
+    return samples;
+  }
+
+  private static byte[] _Channels(byte[] samples, int bands, params int[] keep) {
+    var pixels = samples.Length / bands;
+    var result = new byte[pixels * keep.Length];
+    for (var i = 0; i < pixels; ++i)
+      for (var c = 0; c < keep.Length; ++c)
+        result[i * keep.Length + c] = samples[i * bands + keep[c]];
+    return result;
+  }
+
+  /// <summary>
+  /// The five-band MG4 layout of the CT ECO 2016 tile (header bytes 0x32–0x33 <c>05 01</c>): R, G, B, near infrared and
+  /// alpha, coded without colour transform. A lossless file built here must decode to its R, G, B and alpha exactly;
+  /// the near-infrared band is not part of the <see cref="PixelFormat.Rgba32"/> result.
+  /// </summary>
+  [Test]
+  [Category("Unit")]
+  public void ToRawImage_DecodesALosslessFiveBandMg4ToRgbAndAlpha() {
+    const int width = 48, height = 40, levels = 2;
+    var source = _TestPicture(width, height, 5, 4);
+    var file = MrSidReader.FromBytes(_SyntheticMg3Or4(source, 5, colour: false, width, height, levels, mg4: true, MrSidFile.UNTRANSFORMED_BANDS));
+    var image = MrSidFile.ToRawImage(file);
+    Assert.Multiple(() => {
+      Assert.That((file.Generation, file.BandCount), Is.EqualTo((MrSidGeneration.Mg4, 5)));
+      Assert.That((image.Width, image.Height, image.Format), Is.EqualTo((width, height, PixelFormat.Rgba32)));
+      Assert.That(image.PixelData, Is.EqualTo(_Channels(source, 5, 0, 1, 2, 4)));
+    });
+  }
+
+  /// <summary>
+  /// The four-band MG4 layout of LizardTech's UAE samples (header bytes <c>08 0A</c>): the colour transform on bands
+  /// 0–2, then alpha. A lossless file built here must decode to its source exactly.
+  /// </summary>
+  [Test]
+  [Category("Unit")]
+  public void ToRawImage_DecodesALosslessColourAndAlphaMg4ToItsSource() {
+    const int width = 48, height = 40, levels = 2;
+    var source = _TestPicture(width, height, 4, 5);
+    var file = MrSidReader.FromBytes(_SyntheticMg3Or4(source, 4, colour: true, width, height, levels, mg4: true, MrSidFile.COLOUR_TRANSFORMED_BANDS));
+    var image = MrSidFile.ToRawImage(file);
+    Assert.Multiple(() => {
+      Assert.That((image.Width, image.Height, image.Format), Is.EqualTo((width, height, PixelFormat.Rgba32)));
+      Assert.That(image.PixelData, Is.EqualTo(source));
+    });
+  }
+
+  /// <summary>
+  /// A lossy MG4 file: the lowest three planes cut from every block but the coarsest LL. Each coefficient comes back within half the cut
+  /// interval of its true value, so a smooth picture comes back close to its source, and an alpha band that is 255
+  /// throughout — what the real files carry — still decodes to 255.
+  /// </summary>
+  [Test]
+  [Category("Unit")]
+  public void ToRawImage_DecodesALossyMg4NearItsSource() {
+    const int width = 60, height = 52, levels = 3;
+    var source = new byte[width * height * 4];
+    for (var y = 0; y < height; ++y)
+      for (var x = 0; x < width; ++x) {
+        var at = 4 * (y * width + x);
+        source[at] = (byte)(60 + 2 * x);
+        source[at + 1] = (byte)(40 + 3 * y);
+        source[at + 2] = (byte)(100 + x + y);
+        source[at + 3] = 255;
+      }
+
+    var lossless = MrSidFile.ToRawImage(MrSidReader.FromBytes(
+      _SyntheticMg3Or4(source, 4, colour: true, width, height, levels, mg4: true, MrSidFile.COLOUR_TRANSFORMED_BANDS)));
+    var lossy = MrSidFile.ToRawImage(MrSidReader.FromBytes(
+      _SyntheticMg3Or4(source, 4, colour: true, width, height, levels, mg4: true, MrSidFile.COLOUR_TRANSFORMED_BANDS, lowestPlane: 3)));
+    var errors = lossy.PixelData.Select((value, i) => Math.Abs(value - source[i])).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(lossless.PixelData, Is.EqualTo(source));
+      Assert.That(lossy.PixelData, Is.Not.EqualTo(source));
+      Assert.That(Math.Sqrt(errors.Average(static e => (double)e * e)), Is.LessThan(4.0));
+      Assert.That(lossy.PixelData.Where(static (_, i) => i % 4 == 3), Is.All.EqualTo((byte)255));
+    });
+  }
+
+  /// <summary>MG4 band layouts no file has shown are refused by name: wrong band count for the header bytes, or other bytes.</summary>
+  [TestCase(4, MrSidFile.UNTRANSFORMED_BANDS)]
+  [TestCase(5, MrSidFile.COLOUR_TRANSFORMED_BANDS)]
+  [TestCase(3, MrSidFile.COLOUR_TRANSFORMED_BANDS)]
+  [TestCase(1, (ushort)0x0101)]
+  [TestCase(4, (ushort)0x0000)]
+  [Category("Unit")]
+  public void ToRawImage_RefusesOtherMg4BandLayouts(int bands, ushort bandCoding) {
+    var source = _TestPicture(16, 16, bands, 6);
+    var file = MrSidReader.FromBytes(_SyntheticMg3Or4(source, bands, colour: bands >= 3, 16, 16, 1, mg4: true, bandCoding));
+    Assert.That(Assert.Throws<NotSupportedException>(() => MrSidFile.ToRawImage(file))!.Message,
+      Does.Contain("MrSID MG4 pixel decoding covers").And.Contain("a layout no file has shown"));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void ToRawImage_RefusesACoarsestLowPassOverOneBlock() {
+    var data = _SyntheticMg3Or4(_TestPicture(16, 16, 5, 7), 5, colour: false, 16, 16, 1, mg4: true, MrSidFile.UNTRANSFORMED_BANDS);
+    BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(0x1A), 1000);
+    BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(0x1E), 1000);
+    var file = MrSidReader.FromBytes(data);
+    Assert.That(Assert.Throws<NotSupportedException>(() => MrSidFile.ToRawImage(file))!.Message, Does.Contain("more than one 64x64 block"));
+  }
+
   [Test]
   [Category("Unit")]
   public void ToRawImage_DamagedMg3PlaneDataFailsDescriptively() {
@@ -273,6 +387,69 @@ public sealed class MrSidTests {
     }
 
     Assert.That(exact, Is.EqualTo(24));
+  }
+
+  /// <summary>
+  /// Decodes the lossy MG4 files that come with their source rasters and holds the result to them. They are not
+  /// redistributable. <c>MRSID_MG4_ORACLE</c> names a directory holding any of:
+  /// <list type="bullet">
+  ///   <item><c>995935_sw.sid</c> (CT ECO 2016, the five-band MG4 tile, from <c>cteco.uconn.edu</c> <c>tiles/sid4</c>)
+  ///   and <c>995935_sw.tif</c>, its four-band GeoTIFF source: every kept bit of that file equals the source's transform,
+  ///   so the decode differs from the source only by the cut planes;</item>
+  ///   <item><c>UAE_crop1_{10,20,100}to1.sid</c> (LizardTech's samples) and <c>UAE_crop1.tif</c>, the 23316×16298 GeoTIFF
+  ///   they were cropped from at (5823, 4927). At 10:1 the 5/3 LL2–LL4 of the decode agree with the source's for 99.2% or more
+  ///   of their samples, so this source too is what was encoded.</item>
+  /// </list>
+  /// The bounds are about 1.5 times the errors this decoder measured (see <c>SPEC.md</c>, "MG4 pixels").
+  /// </summary>
+  [Test]
+  [Explicit("Needs MRSID_MG4_ORACLE pointing at the CT ECO 2016 and UAE MG4 files and their GeoTIFF sources.")]
+  [Category("Integration")]
+  public void Mg4_LossyFilesDecodeNearTheirSources() {
+    var directory = Environment.GetEnvironmentVariable("MRSID_MG4_ORACLE");
+    if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory))
+      Assert.Ignore("MRSID_MG4_ORACLE is not set to an existing directory.");
+
+    var tiff = FormatRegistry.GetEntry(ImageFormat.Tiff)!;
+    var checkedFiles = 0;
+    void Compare(string sid, string tif, int sourceBands, int left, int top, double rmsBound) {
+      var sidPath = Path.Combine(directory!, sid);
+      var tifPath = Path.Combine(directory!, tif);
+      if (!File.Exists(sidPath) || !File.Exists(tifPath))
+        return;
+
+      var decoded = MrSidFile.ToRawImage(MrSidReader.FromBytes(File.ReadAllBytes(sidPath)));
+      var source = tiff.LoadRawImageFromBytes(File.ReadAllBytes(tifPath))!;
+      Assert.That(decoded.Format, Is.EqualTo(PixelFormat.Rgba32), sid);
+      var (width, height) = (decoded.Width, decoded.Height);
+      var squares = new double[3];
+      var sums = new double[3];
+      for (var y = 0; y < height; ++y)
+        for (var x = 0; x < width; ++x) {
+          var at = 4 * ((long)y * width + x);
+          var from = sourceBands * ((long)(y + top) * source.Width + x + left);
+          Assert.That(decoded.PixelData[at + 3], Is.EqualTo((byte)255), $"{sid}: alpha at ({x}, {y})");
+          for (var c = 0; c < 3; ++c) {
+            var error = decoded.PixelData[at + c] - source.PixelData[from + c];
+            sums[c] += error;
+            squares[c] += (double)error * error;
+          }
+        }
+
+      var count = (double)width * height;
+      for (var c = 0; c < 3; ++c) {
+        TestContext.Out.WriteLine($"{sid} band {c}: bias {sums[c] / count:+0.000;-0.000}, rms {Math.Sqrt(squares[c] / count):0.000}");
+        Assert.That(Math.Sqrt(squares[c] / count), Is.LessThan(rmsBound), $"{sid} band {c} rms");
+        Assert.That(Math.Abs(sums[c] / count), Is.LessThan(0.5), $"{sid} band {c} bias");
+      }
+      ++checkedFiles;
+    }
+
+    Compare("995935_sw.sid", "995935_sw.tif", 4, 0, 0, 9.0);
+    Compare("UAE_crop1_10to1.sid", "UAE_crop1.tif", 3, 5823, 4927, 1.7);
+    Compare("UAE_crop1_20to1.sid", "UAE_crop1.tif", 3, 5823, 4927, 3.0);
+    Compare("UAE_crop1_100to1.sid", "UAE_crop1.tif", 3, 5823, 4927, 8.5);
+    Assert.That(checkedFiles, Is.GreaterThan(0), "No MG4 file with its source found in the oracle directory.");
   }
 
   [Test]
@@ -488,14 +665,23 @@ public sealed class MrSidTests {
   /// whose subbands each fit one 64×64 block, so that the block order is the coarsest LL and then, per level from the
   /// coarsest, one LL placeholder, HL, LH and HH.
   /// </summary>
-  private static byte[] _SyntheticThreeBandMg3(byte[] rgb, int width, int height, int levels) {
+  private static byte[] _SyntheticThreeBandMg3(byte[] rgb, int width, int height, int levels)
+    => _SyntheticMg3Or4(rgb, 3, colour: true, width, height, levels, mg4: false, bandCoding: 0);
+
+  /// <summary>
+  /// Encodes an MG3 or MG4 file of <paramref name="bands"/> interleaved 8-bit bands with every bit-plane raw, under the
+  /// limits of <see cref="_SyntheticThreeBandMg3"/>. <paramref name="colour"/> applies the colour transform to bands
+  /// 0–2; <paramref name="bandCoding"/> goes to header bytes 0x32–0x33. Planes below <paramref name="lowestPlane"/>
+  /// are cut from every block but the coarsest LL, as a lossy encode cuts them.
+  /// </summary>
+  private static byte[] _SyntheticMg3Or4(byte[] samples, int bands, bool colour, int width, int height, int levels, bool mg4, ushort bandCoding, int lowestPlane = 0) {
     // Each band transformed in place, rows first, then columns, per level; then the colour transform per coefficient.
-    var coefficients = new int[3][,];
-    for (var band = 0; band < 3; ++band) {
+    var coefficients = new int[bands][,];
+    for (var band = 0; band < bands; ++band) {
       var a = new int[height, width];
       for (var y = 0; y < height; ++y)
         for (var x = 0; x < width; ++x)
-          a[y, x] = rgb[3 * (y * width + x) + band];
+          a[y, x] = samples[bands * (y * width + x) + band];
       for (int level = 0, h = height, w = width; level < levels; ++level, h = (h + 1) / 2, w = (w + 1) / 2) {
         for (var y = 0; y < h; ++y) {
           var line = _Forward53([.. Enumerable.Range(0, w).Select(x => a[y, x])]);
@@ -511,10 +697,11 @@ public sealed class MrSidTests {
       coefficients[band] = a;
     }
 
-    for (var y = 0; y < height; ++y)
-      for (var x = 0; x < width; ++x)
-        (coefficients[0][y, x], coefficients[1][y, x], coefficients[2][y, x])
-          = _ForwardColour(coefficients[0][y, x], coefficients[1][y, x], coefficients[2][y, x]);
+    if (colour)
+      for (var y = 0; y < height; ++y)
+        for (var x = 0; x < width; ++x)
+          (coefficients[0][y, x], coefficients[1][y, x], coefficients[2][y, x])
+            = _ForwardColour(coefficients[0][y, x], coefficients[1][y, x], coefficients[2][y, x]);
 
     // Block slots as (top, left, rows, columns) in the in-place layout; null for an LL placeholder.
     var inputs = new List<(int Rows, int Columns)>();
@@ -541,7 +728,7 @@ public sealed class MrSidTests {
     }
 
     foreach (var slot in slots)
-      for (var band = 0; band < 3; ++band) {
+      for (var band = 0; band < bands; ++band) {
         if (slot is not { } block) {
           skip += 32;
           continue;
@@ -559,10 +746,12 @@ public sealed class MrSidTests {
           }
 
         var top = largest == 0 ? -1 : 31 - System.Numerics.BitOperations.LeadingZeroCount((uint)largest);
+        // The coarsest LL, the only block at (0, 0), stays lossless, as it does in every lossy file seen.
+        var bottom = block is { Top: 0, Left: 0 } ? 0 : Math.Min(lowestPlane, top + 1);
         skip += 31 - top;
         var significant = new bool[block.Rows, block.Columns];
         int Sign(int y, int x) => y < 0 || x < 0 || y >= block.Rows || x >= block.Columns || !significant[y, x] ? 0 : negative[y, x] ? -1 : 1;
-        for (var bit = top; bit >= 0; --bit) {
+        for (var bit = top; bit >= bottom; --bit) {
           var decisions = new List<bool>();
           for (var y = 0; y < block.Rows; ++y)
             for (var x = 0; x < block.Columns; ++x) {
@@ -590,6 +779,7 @@ public sealed class MrSidTests {
           data.AddRange(bytes);
           ++planeCount;
         }
+        skip += bottom;
       }
     if (skip > 0)
       Number(0, skip);
@@ -606,15 +796,17 @@ public sealed class MrSidTests {
     var header = new byte[0x3A];
     "msid"u8.CopyTo(header);
     header[4] = 3;
+    header[5] = (byte)(mg4 ? 4 : 0);
     BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(0x1A), (uint)width);
     BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(0x1E), (uint)height);
     header[0x22] = (byte)levels;
-    header[0x24] = 3;
+    header[0x24] = (byte)bands;
     header[0x28] = 8;
-    var box = new byte[10];
-    box[0] = 0x04;
-    box[1] = 0x03;
-    BinaryPrimitives.WriteUInt64BigEndian(box.AsSpan(2), (ulong)payload.Count);
+    BinaryPrimitives.WriteUInt16BigEndian(header.AsSpan(0x32), bandCoding);
+
+    // MG3 files seen use a 04 03 codestream box, MG4 files 44 03 00 01; both end in a 64-bit payload length.
+    byte[] box = mg4 ? [0x44, 0x03, 0x00, 0x01, 0, 0, 0, 0, 0, 0, 0, 0] : [0x04, 0x03, 0, 0, 0, 0, 0, 0, 0, 0];
+    BinaryPrimitives.WriteUInt64BigEndian(box.AsSpan(box.Length - 8), (ulong)payload.Count);
     return [.. header, .. box, .. payload];
   }
 

@@ -14,7 +14,9 @@ namespace FileFormat.MrSid;
 /// database (GeoTIFF keys, WKT, encoder settings) and the georeferencing. Pixels are decoded for 8-bit generation 3
 /// files of one or three bands, whose coding was recovered from lossless files against the rasters they were encoded
 /// from and reproduces all 24 of them exactly, and whose colour transform reproduces every kept bit of a three-band
-/// file with an exact source (see <c>SPEC.md</c>); <see cref="ToRawImage"/> refuses every other kind by name.
+/// file with an exact source (see <c>SPEC.md</c>). Generation 4 shares that coding, and pixels are decoded for its two
+/// band layouts seen: R, G, B, near infrared and alpha, every kept bit of which agrees with its source, and colour
+/// plus alpha. <see cref="ToRawImage"/> refuses every other kind by name.
 /// The codestream has never been published. The only decoder is Extensis' Decode SDK, and its licence forbids
 /// reverse engineering and allows the SDK to be used only for building products that view MrSID files through it,
 /// so it serves neither as source nor as oracle. The MG2 coding has been recovered against decoded output others have
@@ -76,6 +78,12 @@ public sealed record MrSidFile : IImageFormatReader<MrSidFile>, IImageToRawImage
   /// <summary>The payload of the generation 3/4 codestream box; <see langword="null"/> for generation 2.</summary>
   internal byte[]? Codestream { get; init; }
 
+  /// <summary>
+  /// Header bytes 0x32–0x33 of a generation 3/4 file: <c>08 0A</c> in every file seen whose first three bands carry the
+  /// colour transform, <c>05 01</c> in the five-band file without it, <c>01 01</c> in the single-band files.
+  /// </summary>
+  internal ushort BandCoding { get; init; }
+
   /// <summary>The first metadata record of that name, or <see langword="null"/>.</summary>
   public MrSidMetadataRecord? Find(string key) {
     foreach (var record in this.Metadata)
@@ -101,35 +109,69 @@ public sealed record MrSidFile : IImageFormatReader<MrSidFile>, IImageToRawImage
       $"MrSID {Name(fixedHeader.Generation)} wavelet");
   }
 
-  /// <summary>Decodes an 8-bit MG3 picture of one band (grey) or three (colour); refuses every other kind.</summary>
+  /// <summary>Header bytes 0x32–0x33 of the five-band MG4 file whose bands are R, G, B, near infrared and alpha, untransformed.</summary>
+  internal const ushort UNTRANSFORMED_BANDS = 0x0501;
+
+  /// <summary>Header bytes 0x32–0x33 of every file seen whose first three bands carry the colour transform.</summary>
+  internal const ushort COLOUR_TRANSFORMED_BANDS = 0x080A;
+
+  /// <summary>
+  /// Decodes an 8-bit MG3 picture of one band (grey) or three (colour), or an 8-bit MG4 picture in one of the two band
+  /// layouts seen; refuses every other kind by name.
+  /// </summary>
   /// <remarks>
-  /// A lossless MG3 file decodes to exactly the raster it was encoded from. A lossy one decodes its coefficients to the
-  /// middle of the interval its kept bit-planes leave open, a choice of this decoder's: no decode by the vendor's
-  /// software exists to settle it, and GDAL's statistics for <c>mercator_new.sid</c> differ from this decoder's in the
-  /// second decimal of the mean. Three-band files carry a colour transform in the wavelet domain; it reproduces every
-  /// kept bit of the one three-band file whose source raster is exact, but no lossless three-band file was available.
+  /// <para>
+  /// A lossless MG3 file decodes to exactly the raster it was encoded from. A lossy one, which every MG4 file seen is,
+  /// decodes its coefficients to the middle of the interval its kept bit-planes leave open, a choice of this decoder's:
+  /// no decode by the vendor's software exists to settle it, and GDAL's statistics for <c>mercator_new.sid</c> differ
+  /// from this decoder's in the second decimal of the mean. Three-band files carry a colour transform in the wavelet
+  /// domain; it reproduces every kept bit of the one three-band file whose source raster is exact, but no lossless
+  /// three-band file was available.
+  /// </para>
+  /// <para>
+  /// MG4 band layouts, told apart by band count and header bytes 0x32–0x33 (see <c>SPEC.md</c>):
+  /// </para>
+  /// <list type="bullet">
+  ///   <item>five bands, <c>05 01</c>: red, green, blue, near infrared and alpha, with no colour transform. Decoded as
+  ///   <see cref="PixelFormat.Rgba32"/> from bands 0, 1, 2 and 4; the near-infrared band has no place in a
+  ///   <see cref="RawImage"/> and is not decoded, as other multi-band readers here keep only the visible bands.</item>
+  ///   <item>four bands, <c>08 0A</c>: the colour transform on bands 0–2, then alpha. Decoded as
+  ///   <see cref="PixelFormat.Rgba32"/>.</item>
+  /// </list>
   /// </remarks>
-  /// <exception cref="NotSupportedException">MG2 or MG4, a band count other than 1 or 3, a depth other than 8 bits, or a block layout not seen yet.</exception>
+  /// <exception cref="NotSupportedException">MG2; an MG3 band count other than 1 or 3; an MG4 band layout other than the two above; a depth other than 8 bits; or a block layout not seen yet, such as a coarsest LL over 64×64.</exception>
   /// <exception cref="System.IO.InvalidDataException">The codestream is damaged.</exception>
   public static RawImage ToRawImage(MrSidFile file) {
     ArgumentNullException.ThrowIfNull(file);
-    if (file.Generation != MrSidGeneration.Mg3 || file.Codestream is null)
+    if (file.Generation == MrSidGeneration.Mg2 || file.Codestream is null)
       throw new NotSupportedException(
         $"MrSID {Name(file.Generation)} pixel decoding is not implemented: the wavelet codestream is unpublished, and "
-        + (file.Generation == MrSidGeneration.Mg2
-          ? "the coding recovered from the files is not yet bit-exact against published decodes."
-          : "its coding is MG3's, but every file seen is lossy and the vendor's reconstruction of cut bit-planes has not been recovered.")
-        + " The header, metadata and georeferencing are read.");
-    if (file.BandCount is not (1 or 3) || file.BitsPerSample != 8)
+        + "the coding recovered from the files is not yet bit-exact against published decodes. The header, metadata and "
+        + "georeferencing are read.");
+
+    var (format, transform, bands) = (file.Generation, file.BandCount, file.BandCoding) switch {
+      (MrSidGeneration.Mg3, 1, _) => (PixelFormat.Gray8, false, (int[])[0]),
+      (MrSidGeneration.Mg3, 3, _) => (PixelFormat.Rgb24, true, [0, 1, 2]),
+      (MrSidGeneration.Mg4, 5, UNTRANSFORMED_BANDS) => (PixelFormat.Rgba32, false, [0, 1, 2, 4]),
+      (MrSidGeneration.Mg4, 4, COLOUR_TRANSFORMED_BANDS) => (PixelFormat.Rgba32, true, [0, 1, 2, 3]),
+      (MrSidGeneration.Mg3, _, _) => throw new NotSupportedException(
+        $"MrSID MG3 pixel decoding covers one 8-bit band or three 8-bit colour bands; this file has {file.BandCount} band(s), "
+        + "and no such MG3 file has been seen."),
+      _ => throw new NotSupportedException(
+        $"MrSID {Name(file.Generation)} pixel decoding covers five bands without colour transform (band bytes 05 01: "
+        + "R, G, B, near infrared, alpha) and four with it (08 0A: colour, alpha); this file has {file.BandCount} band(s) "
+        + $"with band bytes {file.BandCoding >> 8:X2} {file.BandCoding & 0xFF:X2}, a layout no file has shown."),
+    };
+    if (file.BitsPerSample != 8)
       throw new NotSupportedException(
-        $"MrSID MG3 pixel decoding covers one 8-bit band or three 8-bit colour bands; this file has {file.BandCount} band(s) of "
-        + $"{file.BitsPerSample} bits, and no such MG3 file has been seen.");
+        $"MrSID {Name(file.Generation)} pixel decoding covers 8-bit bands; this file has {file.BitsPerSample}-bit bands, "
+        + "and no such file has been seen.");
 
     return new() {
       Width = file.Width,
       Height = file.Height,
-      Format = file.BandCount == 3 ? PixelFormat.Rgb24 : PixelFormat.Gray8,
-      PixelData = MrSidMg3Decoder.Decode(file.Codestream, file.Width, file.Height, file.LevelCount, file.BandCount),
+      Format = format,
+      PixelData = MrSidMg3Decoder.Decode(file.Codestream, file.Width, file.Height, file.LevelCount, file.BandCount, transform, bands),
     };
   }
 
