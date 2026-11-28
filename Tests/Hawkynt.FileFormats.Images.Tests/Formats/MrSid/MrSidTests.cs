@@ -141,6 +141,59 @@ public sealed class MrSidTests {
     });
   }
 
+  /// <summary>
+  /// GDAL's <c>GDALChecksumImage</c> (<c>alg/gdalchecksum.cpp</c>, MIT): the sum of each sample modulo the primes 7, 11,
+  /// 13, …, 43 in turn, the prime index running on across rows, the sum kept to 16 bits after every sample.
+  /// </summary>
+  internal static int GdalChecksum(ReadOnlySpan<byte> samples, int width, int height) {
+    ReadOnlySpan<int> primes = [7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43];
+    int checksum = 0, prime = 0;
+    for (var i = 0; i < width * height; ++i) {
+      checksum += samples[i] % primes[prime++];
+      if (prime > 10)
+        prime = 0;
+      checksum &= 0xFFFF;
+    }
+    return checksum;
+  }
+
+  /// <summary>The checksum helper against the definition written out longhand, including the 16-bit wrap.</summary>
+  [Test]
+  [Category("Unit")]
+  public void GdalChecksum_FollowsGdalsDefinition() {
+    // 0..21 over two rows of 11: each prime sees its index and its index + 11.
+    var samples = Enumerable.Range(0, 22).Select(static i => (byte)i).ToArray();
+    int[] primes = [7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43];
+    var expected = Enumerable.Range(0, 22).Sum(i => i % primes[i % 11]);
+    Assert.That(GdalChecksum(samples, 11, 2), Is.EqualTo(expected));
+    Assert.That(GdalChecksum(Enumerable.Repeat((byte)255, 70000).ToArray(), 700, 100), Is.EqualTo(_ChecksumByLongHand(255, 70000)));
+  }
+
+  private static int _ChecksumByLongHand(int value, int count) {
+    int[] primes = [7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43];
+    long sum = 0;
+    for (var i = 0; i < count; ++i)
+      sum += value % primes[i % 11];
+    return (int)(sum & 0xFFFF);
+  }
+
+  /// <summary>
+  /// The checksums GDAL's autotest asserted for <c>mercator.sid</c> with the Decode SDK linked in, from its first
+  /// revision (2005) until commit 14e4956 ("cleanup .aux.xmls, avoid checksums", November 2007): 12816 for overview 3,
+  /// 54132 for the full picture. The 33×33 overview, synthesis stopped five levels early, matches exactly. The full
+  /// picture does not: this decoder gives 54165, the ±1 at rounding ties that the published decodes show too (see
+  /// <c>SPEC.md</c>, "The rounding ties"). Its value is held here so that a change to the arithmetic shows, and 54132
+  /// is what a decoder that reproduces the SDK's tie behaviour must give.
+  /// </summary>
+  [TestCase(4, 33, 12816)]
+  [TestCase(0, 515, 54165)]
+  [Category("Unit")]
+  public void Mg2_DecodeAgreesWithGdalChecksums(int reduction, int size, int checksum) {
+    var file = MrSidReader.FromBytes(_Fixture("mercator.sid"));
+    var pixels = MrSidMg2Decoder.Decode(file.Codestream!, file.Width, file.Height, file.LevelCount, 1, reduction);
+    Assert.That(GdalChecksum(pixels, size, size), Is.EqualTo(checksum));
+  }
+
   [Test]
   [Category("Unit")]
   public void ToRawImage_DecodesMg2AsGrey() {
@@ -358,7 +411,8 @@ public sealed class MrSidTests {
   /// output, which an independent implementation of the same model (the one that reproduces the 24 lossless OSGeo
   /// files exactly, see <see cref="Mg3_LosslessFilesDecodeToTheirSources"/>) also produces. GDAL's statistics for the
   /// file are 0, 255, 103.112, 52.477; the decoder reconstructs cut bit-planes at their midpoint, which comes out at
-  /// 103.141 and 52.681, so they are held only loosely.
+  /// 103.141 and 52.681, so they are held only loosely. GDAL's autotest also asserted a checksum, 26456, until 2007; this
+  /// decoder gives 25828, and no reconstruction rule tried gives 26456 together with the statistics (see <c>SPEC.md</c>).
   /// </summary>
   [Test]
   [Category("Unit")]
@@ -374,6 +428,7 @@ public sealed class MrSidTests {
       Assert.That((samples.Min(), samples.Max()), Is.EqualTo((0.0, 255.0)));
       Assert.That(mean, Is.EqualTo(103.112).Within(0.05));
       Assert.That(deviation, Is.EqualTo(52.477).Within(0.25));
+      Assert.That(GdalChecksum(image.PixelData, 515, 515), Is.EqualTo(25828));
     });
   }
 
@@ -476,6 +531,43 @@ public sealed class MrSidTests {
       Assert.That((image.Width, image.Height, image.Format), Is.EqualTo((width, height, PixelFormat.Rgba32)));
       Assert.That(image.PixelData, Is.EqualTo(_Channels(source, 5, 0, 1, 2, 4)));
     });
+  }
+
+  /// <summary>
+  /// The five-band MG4 layout at 16 bits, as New Jersey's 2015 and 2020 orthophoto tiles carry it: the same coding as at
+  /// 8 bits, on the unshifted 16-bit samples (every kept bit of both tiles equals the 5/3 transform of their 16-bit
+  /// source rasters). A lossless file built here must decode to its R, G, B and alpha exactly, as
+  /// <see cref="PixelFormat.Rgba64"/>, big-endian.
+  /// </summary>
+  [Test]
+  [Category("Unit")]
+  public void ToRawImage_DecodesALosslessSixteenBitFiveBandMg4ToRgba64() {
+    const int width = 48, height = 40, levels = 2;
+    var random = new Random(9);
+    var source = new int[width * height * 5];
+    for (var i = 0; i < source.Length; ++i)
+      source[i] = i % 5 == 4 ? 65535 : (i / 5) % 7 == 0 ? random.Next(2) * 65535 : random.Next(65536);
+    var file = MrSidReader.FromBytes(_SyntheticMg3Or4(source, 16, 5, colour: false, width, height, levels, mg4: true, MrSidFile.UNTRANSFORMED_BANDS));
+    var image = MrSidFile.ToRawImage(file);
+    var expected = new byte[width * height * 8];
+    int[] bands = [0, 1, 2, 4];
+    for (var pixel = 0; pixel < width * height; ++pixel)
+      for (var channel = 0; channel < 4; ++channel)
+        BinaryPrimitives.WriteUInt16BigEndian(expected.AsSpan(8 * pixel + 2 * channel), (ushort)source[5 * pixel + bands[channel]]);
+    Assert.Multiple(() => {
+      Assert.That((file.BitsPerSample, image.Width, image.Height, image.Format), Is.EqualTo((16, width, height, PixelFormat.Rgba64)));
+      Assert.That(image.PixelData, Is.EqualTo(expected));
+    });
+  }
+
+  /// <summary>16-bit bands in any other layout are refused by name: no such file has been seen.</summary>
+  [Test]
+  [Category("Unit")]
+  public void ToRawImage_RefusesSixteenBitColourTransformedMg4() {
+    var source = new int[16 * 16 * 4];
+    Array.Fill(source, 30000);
+    var file = MrSidReader.FromBytes(_SyntheticMg3Or4(source, 16, 4, colour: true, 16, 16, 1, mg4: true, MrSidFile.COLOUR_TRANSFORMED_BANDS));
+    Assert.That(Assert.Throws<NotSupportedException>(() => MrSidFile.ToRawImage(file))!.Message, Does.Contain("16-bit bands"));
   }
 
   /// <summary>
@@ -811,6 +903,96 @@ public sealed class MrSidTests {
     Assert.That(checkedFiles, Is.GreaterThan(0), "No MG4 file with its source found in the oracle directory.");
   }
 
+  /// <summary>
+  /// 16-bit MG4 files against their sources: New Jersey's 2015 and 2020 orthophoto tile A15B12 (5000×5000, five 16-bit
+  /// bands, 11 levels, GeoExpress 9.5), published at <c>s3://njogis-imagery/2015/sid/nj2015ortho_A15B12.zip</c> and
+  /// <c>2020/MG4/A15B12.zip</c>, with the four-band 16-bit deflate GeoTIFFs of the same tiles at <c>2015/cog/A15B12.tif</c>
+  /// and <c>2020/cog/A15B12.tif</c>. Every kept bit of every coded block of bands 0–3 of both files equals the 5/3
+  /// transform of these sources, so the decode differs from the source only by the cut planes.
+  /// <c>MRSID_MG4_16_ORACLE</c> names a directory holding <c>nj2015_A15B12.sid</c>, <c>nj2015_A15B12.tif</c>,
+  /// <c>nj2020_A15B12.sid</c> and <c>nj2020_A15B12.tif</c>, or any one pair. The bounds are about 1.5 times the errors
+  /// this decoder measured (rms 938–940 and 596–628 in 16-bit units).
+  /// </summary>
+  [Test]
+  [Explicit("Needs MRSID_MG4_16_ORACLE pointing at New Jersey's 16-bit MG4 tiles and their GeoTIFF sources.")]
+  [Category("Integration")]
+  public void Mg4_SixteenBitFilesDecodeNearTheirSources() {
+    var directory = Environment.GetEnvironmentVariable("MRSID_MG4_16_ORACLE");
+    if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory))
+      Assert.Ignore("MRSID_MG4_16_ORACLE is not set to an existing directory.");
+
+    var checkedFiles = 0;
+    foreach (var (name, rmsBound) in new[] { ("nj2015_A15B12", 1400.0), ("nj2020_A15B12", 950.0) }) {
+      var sidPath = Path.Combine(directory!, name + ".sid");
+      var tifPath = Path.Combine(directory!, name + ".tif");
+      if (!File.Exists(sidPath) || !File.Exists(tifPath))
+        continue;
+
+      var decoded = MrSidFile.ToRawImage(MrSidReader.FromBytes(File.ReadAllBytes(sidPath)));
+      var (source, width, height, bands) = _ReadDeflateTiledUInt16Tiff(File.ReadAllBytes(tifPath));
+      Assert.That((decoded.Format, decoded.Width, decoded.Height, bands), Is.EqualTo((PixelFormat.Rgba64, width, height, 4)), name);
+      var squares = new double[3];
+      var sums = new double[3];
+      var opaque = true;
+      for (var i = 0L; i < (long)width * height; ++i) {
+        opaque &= BinaryPrimitives.ReadUInt16BigEndian(decoded.PixelData.AsSpan((int)(8 * i + 6))) == 65535;
+        for (var c = 0; c < 3; ++c) {
+          var error = BinaryPrimitives.ReadUInt16BigEndian(decoded.PixelData.AsSpan((int)(8 * i + 2 * c))) - source[4 * i + c];
+          sums[c] += error;
+          squares[c] += (double)error * error;
+        }
+      }
+
+      Assert.That(opaque, Is.True, $"{name}: alpha");
+      var count = (double)width * height;
+      for (var c = 0; c < 3; ++c) {
+        TestContext.Out.WriteLine($"{name} band {c}: bias {sums[c] / count:+0.00;-0.00}, rms {Math.Sqrt(squares[c] / count):0.0}");
+        Assert.That(Math.Sqrt(squares[c] / count), Is.LessThan(rmsBound), $"{name} band {c} rms");
+        Assert.That(Math.Abs(sums[c] / count), Is.LessThan(2.0), $"{name} band {c} bias");
+      }
+      ++checkedFiles;
+    }
+    Assert.That(checkedFiles, Is.GreaterThan(0), "No 16-bit MG4 file with its source found in the oracle directory.");
+  }
+
+  /// <summary>The full-resolution image of a little-endian, tiled, deflate, chunky 16-bit TIFF, as the New Jersey COGs are.</summary>
+  private static (ushort[] Samples, int Width, int Height, int Bands) _ReadDeflateTiledUInt16Tiff(byte[] file) {
+    Assert.That(file[0] == 'I' && file[1] == 'I' && BinaryPrimitives.ReadUInt16LittleEndian(file.AsSpan(2)) == 42, Is.True, "little-endian TIFF");
+    var ifd = (int)BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(4));
+    var tags = new Dictionary<int, long[]>();
+    for (int i = 0, count = BinaryPrimitives.ReadUInt16LittleEndian(file.AsSpan(ifd)); i < count; ++i) {
+      var entry = ifd + 2 + 12 * i;
+      var tag = BinaryPrimitives.ReadUInt16LittleEndian(file.AsSpan(entry));
+      var type = BinaryPrimitives.ReadUInt16LittleEndian(file.AsSpan(entry + 2));
+      var values = (int)BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(entry + 4));
+      var size = type switch { 3 => 2, 4 => 4, 16 => 8, _ => 0 };
+      if (size == 0)
+        continue;
+      var at = size * values <= 4 ? entry + 8 : (int)BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(entry + 8));
+      tags[tag] = [.. Enumerable.Range(0, values).Select(k => size switch {
+        2 => BinaryPrimitives.ReadUInt16LittleEndian(file.AsSpan(at + 2 * k)),
+        4 => BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(at + 4 * k)),
+        _ => (long)BinaryPrimitives.ReadUInt64LittleEndian(file.AsSpan(at + 8 * k)),
+      })];
+    }
+    int width = (int)tags[256][0], height = (int)tags[257][0], bands = (int)tags[277][0];
+    int tileWidth = (int)tags[322][0], tileHeight = (int)tags[323][0];
+    Assert.That((tags[259][0], tags[258][0], tags[284][0]), Is.EqualTo((8L, 16L, 1L)), "deflate, 16-bit, chunky");
+    var samples = new ushort[(long)width * height * bands];
+    var tilesAcross = (width + tileWidth - 1) / tileWidth;
+    var tile = new byte[tileWidth * tileHeight * bands * 2];
+    for (var k = 0; k < tags[324].Length; ++k) {
+      using (var inflater = new System.IO.Compression.ZLibStream(new MemoryStream(file, (int)tags[324][k], (int)tags[325][k]), System.IO.Compression.CompressionMode.Decompress))
+        inflater.ReadExactly(tile);
+      var (top, left) = (k / tilesAcross * tileHeight, k % tilesAcross * tileWidth);
+      for (var y = 0; y < tileHeight && top + y < height; ++y)
+        for (var x = 0; x < tileWidth && left + x < width; ++x)
+          for (var c = 0; c < bands; ++c)
+            samples[((long)(top + y) * width + left + x) * bands + c] = BinaryPrimitives.ReadUInt16LittleEndian(tile.AsSpan(2 * ((y * tileWidth + x) * bands + c)));
+    }
+    return (samples, width, height, bands);
+  }
+
   [Test]
   [Category("Unit")]
   public void OtherPicturesNamedSid_AreRefused() {
@@ -1058,7 +1240,11 @@ public sealed class MrSidTests {
   /// 0–2; <paramref name="bandCoding"/> goes to header bytes 0x32–0x33. Planes below <paramref name="lowestPlane"/>
   /// are cut from every block but the coarsest LL, as a lossy encode cuts them.
   /// </summary>
-  private static byte[] _SyntheticMg3Or4(byte[] samples, int bands, bool colour, int width, int height, int levels, bool mg4, ushort bandCoding, int lowestPlane = 0) {
+  private static byte[] _SyntheticMg3Or4(byte[] samples, int bands, bool colour, int width, int height, int levels, bool mg4, ushort bandCoding, int lowestPlane = 0)
+    => _SyntheticMg3Or4([.. samples.Select(static b => (int)b)], 8, bands, colour, width, height, levels, mg4, bandCoding, lowestPlane);
+
+  /// <summary>As above, for samples of <paramref name="bitsPerSample"/> bits, coded unshifted as the 16-bit files code them.</summary>
+  private static byte[] _SyntheticMg3Or4(int[] samples, int bitsPerSample, int bands, bool colour, int width, int height, int levels, bool mg4, ushort bandCoding, int lowestPlane = 0) {
     // Each band transformed in place, rows first, then columns, per level; then the colour transform per coefficient.
     var coefficients = new int[bands][,];
     for (var band = 0; band < bands; ++band) {
@@ -1185,7 +1371,7 @@ public sealed class MrSidTests {
     BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(0x1E), (uint)height);
     header[0x22] = (byte)levels;
     header[0x24] = (byte)bands;
-    header[0x28] = 8;
+    header[0x28] = (byte)bitsPerSample;
     BinaryPrimitives.WriteUInt16BigEndian(header.AsSpan(0x32), bandCoding);
 
     // MG3 files seen use a 04 03 codestream box, MG4 files 44 03 00 01; both end in a 64-bit payload length.

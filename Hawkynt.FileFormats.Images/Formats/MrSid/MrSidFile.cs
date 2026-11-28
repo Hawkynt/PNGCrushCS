@@ -123,7 +123,8 @@ public sealed record MrSidFile : IImageFormatReader<MrSidFile>, IImageToRawImage
 
   /// <summary>
   /// Decodes an 8-bit MG2 or MG3 picture of one band (grey) or three (colour), an 8-bit four-band (CMYK) MG2 picture,
-  /// or an 8-bit MG4 picture in one of the two band layouts seen; refuses every other kind by name.
+  /// or an MG4 picture in one of the two band layouts seen, at 8 bits or, for the layout without colour transform, at
+  /// 16; refuses every other kind by name.
   /// </summary>
   /// <remarks>
   /// <para>
@@ -150,12 +151,14 @@ public sealed record MrSidFile : IImageFormatReader<MrSidFile>, IImageToRawImage
   /// <list type="bullet">
   ///   <item>five bands, <c>05 01</c>: red, green, blue, near infrared and alpha, with no colour transform. Decoded as
   ///   <see cref="PixelFormat.Rgba32"/> from bands 0, 1, 2 and 4; the near-infrared band has no place in a
-  ///   <see cref="RawImage"/> and is not decoded, as other multi-band readers here keep only the visible bands.</item>
+  ///   <see cref="RawImage"/> and is not decoded, as other multi-band readers here keep only the visible bands. 16-bit
+  ///   files of this layout (New Jersey's 2015 and 2020 orthophoto tiles) decode as <see cref="PixelFormat.Rgba64"/>;
+  ///   every kept bit of both tiles seen equals the 5/3 transform of the 16-bit source raster.</item>
   ///   <item>four bands, <c>08 0A</c>: the colour transform on bands 0–2, then alpha. Decoded as
   ///   <see cref="PixelFormat.Rgba32"/>.</item>
   /// </list>
   /// </remarks>
-  /// <exception cref="NotSupportedException">An MG2 band count other than 1, 3 or 4, or an MG3 one other than 1 or 3; an MG4 band layout other than the two above; a depth other than 8 bits; or a block layout not seen yet, such as a coarsest LL over 64×64.</exception>
+  /// <exception cref="NotSupportedException">An MG2 band count other than 1, 3 or 4, or an MG3 one other than 1 or 3; an MG4 band layout other than the two above; a depth other than 8 bits, or 16 in the MG4 layout without colour transform; or a block layout not seen yet, such as a coarsest LL over 64×64.</exception>
   /// <exception cref="System.IO.InvalidDataException">The codestream is damaged.</exception>
   public static RawImage ToRawImage(MrSidFile file) {
     ArgumentNullException.ThrowIfNull(file);
@@ -177,16 +180,17 @@ public sealed record MrSidFile : IImageFormatReader<MrSidFile>, IImageToRawImage
         + "R, G, B, near infrared, alpha) and four with it (08 0A: colour, alpha); this file has {file.BandCount} band(s) "
         + $"with band bytes {file.BandCoding >> 8:X2} {file.BandCoding & 0xFF:X2}, a layout no file has shown."),
     };
-    if (file.BitsPerSample != 8)
+    var sixteen = file.BitsPerSample == 16 && format == PixelFormat.Rgba32 && !transform;
+    if (file.BitsPerSample != 8 && !sixteen)
       throw new NotSupportedException(
-        $"MrSID {Name(file.Generation)} pixel decoding covers 8-bit bands; this file has {file.BitsPerSample}-bit bands, "
-        + "and no such file has been seen.");
+        $"MrSID {Name(file.Generation)} pixel decoding covers 8-bit bands, and 16-bit ones in the MG4 layout without colour "
+        + $"transform; this file has {file.BitsPerSample}-bit bands in this layout, and no such file has been seen.");
 
     return new() {
       Width = file.Width,
       Height = file.Height,
-      Format = format,
-      PixelData = MrSidMg3Decoder.Decode(file.Codestream, file.Width, file.Height, file.LevelCount, file.BandCount, transform, bands),
+      Format = sixteen ? PixelFormat.Rgba64 : format,
+      PixelData = MrSidMg3Decoder.Decode(file.Codestream, file.Width, file.Height, file.LevelCount, file.BandCount, transform, bands, file.BitsPerSample),
     };
   }
 

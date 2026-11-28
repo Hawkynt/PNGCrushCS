@@ -6,7 +6,7 @@ using FileFormat.Jpeg2000.Codec;
 
 namespace FileFormat.MrSid;
 
-/// <summary>Decodes the pixels of an 8-bit MrSID generation 3 or 4 codestream: grey, colour, or colour with further bands.</summary>
+/// <summary>Decodes the pixels of an 8- or 16-bit MrSID generation 3 or 4 codestream: grey, colour, or colour with further bands.</summary>
 /// <remarks>
 /// <para>
 /// The coding was recovered from 24 lossless files against the rasters they were encoded from (see <c>SPEC.md</c>,
@@ -53,12 +53,17 @@ internal static class MrSidMg3Decoder {
   private readonly record struct Slot(int Level, Band Band, int Row, int Column, bool Placeholder);
 
   /// <summary>
-  /// Decodes a codestream of <paramref name="bandCount"/> interleaved bands into 8-bit samples, one channel per entry
-  /// of <paramref name="outputBands"/>: channel c of every pixel is decoded band <c>outputBands[c]</c>. Bands not named
-  /// there are not decoded. With <paramref name="colourTransform"/>, bands 0–2 are the luminance and the two
-  /// chrominances of the colour transform and come out as red, green and blue; every other band is coded as is.
+  /// Decodes a codestream of <paramref name="bandCount"/> interleaved bands into samples of
+  /// <paramref name="bitsPerSample"/> bits, one channel per entry of <paramref name="outputBands"/>: channel c of every
+  /// pixel is decoded band <c>outputBands[c]</c>. Bands not named there are not decoded. With
+  /// <paramref name="colourTransform"/>, bands 0–2 are the luminance and the two chrominances of the colour transform
+  /// and come out as red, green and blue; every other band is coded as is. 8-bit samples take one byte, 16-bit ones two,
+  /// big-endian, as <see cref="FileFormat.Core.PixelFormat.Rgba64"/> stores them; 16-bit bands are coded exactly like
+  /// 8-bit ones, with the coefficients of the unshifted 16-bit samples.
   /// </summary>
-  public static byte[] Decode(byte[] codestream, int width, int height, int levels, int bandCount, bool colourTransform, ReadOnlySpan<int> outputBands) {
+  public static byte[] Decode(byte[] codestream, int width, int height, int levels, int bandCount, bool colourTransform, ReadOnlySpan<int> outputBands, int bitsPerSample = 8) {
+    if (bitsPerSample is not (8 or 16))
+      throw new ArgumentOutOfRangeException(nameof(bitsPerSample), bitsPerSample, "MrSID samples are decoded at 8 or 16 bits.");
     if (bandCount < 1 || (colourTransform && bandCount < 3))
       throw new ArgumentOutOfRangeException(nameof(bandCount), bandCount, "MrSID band count does not fit the band layout.");
     foreach (var band in outputBands)
@@ -97,7 +102,9 @@ internal static class MrSidMg3Decoder {
       channelOf[outputBands[channel]] = channel;
 
     var (llHeight, llWidth) = levels == 0 ? (height, width) : (sizes[levels - 1].LowRows, sizes[levels - 1].LowColumns);
-    var pixels = new byte[(long)width * height * channels];
+    var bytesPerSample = bitsPerSample / 8;
+    var maximum = (1 << bitsPerSample) - 1;
+    var pixels = new byte[(long)width * height * channels * bytesPerSample];
     foreach (var group in groups) {
       var member = new int[bandCount];
       Array.Fill(member, -1);
@@ -169,8 +176,16 @@ internal static class MrSidMg3Decoder {
         var channel = channelOf[group[k]];
         if (channel < 0)
           continue;
-        for (var i = 0L; i < current.Length; ++i)
-          pixels[i * channels + channel] = (byte)Math.Clamp(current[i], 0, 255);
+        if (bytesPerSample == 1)
+          for (var i = 0L; i < current.Length; ++i)
+            pixels[i * channels + channel] = (byte)Math.Clamp(current[i], 0, maximum);
+        else
+          for (var i = 0L; i < current.Length; ++i) {
+            var sample = Math.Clamp(current[i], 0, maximum);
+            var at = (i * channels + channel) * 2;
+            pixels[at] = (byte)(sample >> 8);
+            pixels[at + 1] = (byte)sample;
+          }
       }
     }
     return pixels;
