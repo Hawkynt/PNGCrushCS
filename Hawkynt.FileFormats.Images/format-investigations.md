@@ -77,6 +77,37 @@ file.
 The status is unchanged. `PHONEP.LGO`, next to the LPG in the same folder, is an LCDS logo; that
 supports the reading that `MS-LOGO.LPG` is a logo resource too, but nothing confirms it.
 
+### Fourth search (2026-11-28)
+
+The fourth pass looked for Paris software itself and for Xerox's own list of resource types. It
+found no Paris LPG file.
+
+- **No Paris software is archived.** archive.org item searches (`XLPrint`, `Paris Designer`,
+  `Lapres`, Xerox software and DocuPrint CDs, about 200 items), the 2014 Vetusware mirror (8,224
+  entries) and WinWorld hold no Paris, XLPrint or LCDS software.
+  - The one Vetusware hit, `xrxlogo2.zip`, was unpacked without being run. It is "XrX Logo Utility",
+    a Windows startup-logo maker unrelated to Xerox, and contains no LPG.
+  - The Wayback CDX index has no capture under `download.support.xerox.com/pub/drivers/Paris/`.
+- **Xerox's own documents name no LPG.**
+  - Five Paris v5 documents (2017–2022: brochure, release notes, requirements, upgrade, end of
+    life), found through the CDX index of `/pub/docs/Paris/`, mention no LPG and no image formats.
+  - The LPS 4050–4650 Command Reference (720P94020), on the bitsavers mirror, lists every user
+    resource type a command can copy to the system disk:
+    CMD, CME, FNT, FN6, FRM, FR6, FSL, ICT, IDR, ISL, IMG, IM6, JDL, JSL, LGO, LG6, MSC, PCH, PDE,
+    TMP, TST, XCS, SYS, TSK, LOG, IPM, FIS, IPF, TPF, DAT, OSD, SAF, LIB, STK, 1M6.
+    LPG is not one of them; logos are LGO and LG6.
+  - Six more LPS/NPS/DocuPrint manuals (720P93040, 721P87491, 721P87461, 701P90041, 701P21100,
+    600P87279) have no LPG.
+- **Elixir's PC-side image types** are `.LP3` (screen) and `.LW8` (printer), plus Xerox `.LGO`:
+  named like LPG, but not LPG.
+- **Usenet and mailing-list searches** find only keyword spam.
+- **GitHub code search** finds no Paris or Xerox LPG. A plain `".lpg"` search turns up another
+  image format with that extension: Kogado Studio's visual-novel LPG, read by GARbro's
+  `Hypatia/ImageLPG`. It is unrelated to Xerox.
+
+The status is unchanged. XLPrint (Laser Image Technologies Pty Ltd, Sydney) still trades as
+paris-software.com and is the only remaining source of a real file or of documentation.
+
 What was being chased: `LPG`, a raster format attributed to the Xerox "Paris" publishing and
 print-stream product line, with AccuSoft's ImageGear named as the library most likely to still carry
 a reader for it. The plan was the usual one for this repository — obtain a sample, obtain an outside
