@@ -1,16 +1,16 @@
-# MrSID (`.sid`) — derived container and MG2 coding description
+# MrSID (`.sid`) — derived container, MG2 and MG3 coding description
 
 LizardTech, now Extensis, never published MrSID. This document comes from reading the files. It covers the container
 that `MrSidReader` reads: the fixed headers of generations 2, 3 and 4, the metadata database and the georeferencing.
 For generation 2 it also describes the coding — Huffman blocks, quantisation, the decoder's dither, the wavelet and
 the colour transform — recovered from the files and checked against decoded output that other people published
-(see [MG2 coding](#mg2-coding)). The model is not yet bit-exact for every file, so `MrSidReader` still refuses the
-pixels; [MG2: what is still open](#mg2-what-is-still-open) says exactly why. For MG3 there are now lossless files with
-their source rasters (see [MG3 and MG4: oracles](#mg3-and-mg4-oracles)); the MG3 codestream framing, plane index,
-block layout and raw-plane coding are recovered and checked on all 48 files (see [MG3 codestream](#mg3-codestream)),
-but the wavelet and the coder of the top planes are not, so no MG3 pixel is decoded.
+(see [MG2 coding](#mg2-coding)). That model is not yet bit-exact for every file, so MG2 pixels are still refused; [MG2: what is still open](#mg2-what-is-still-open) says exactly why. For MG3 there are lossless files with
+their source rasters (see [MG3 and MG4: oracles](#mg3-and-mg4-oracles)). Against them the whole MG3 coding is
+recovered — framing, plane index, block layout, wavelet, context model and MQ coder (see
+[MG3 codestream](#mg3-codestream)) — and all 24 decode to their sources exactly, so single-band 8-bit MG3 pixels are
+decoded.
 
-## Provenance and why the pixels are refused
+## Provenance, and why MG2 pixels are refused
 
 * **Rung 1.** There is no open implementation in any licence. GDAL's MrSID driver (MIT) is a wrapper around the vendor
   SDK. It contains no layout knowledge beyond the `msid` signature, a call to the SDK's
@@ -61,8 +61,10 @@ but the wavelet and the coder of the top planes are not, so no MG3 pixel is deco
   filter taps; the WSQ standard (Bradley, Brislawn et al.) and US 5,710,835, which says the compressor "proceeds in a
   similar fashion as WSQ compression"; the `drand48` definition (POSIX) and the Microsoft C runtime's `rand` LCG
   constants for the dither. Everything else is rung 4/5: my own analysis of the files, cross-checked against the
-  oracles above.
-* **Why the pixels are still refused.** The model below reproduces GDAL's statistics exactly. Against the published
+  oracles above. For MG3: the 24 lossless OSGeo files and their PCI GeoTIFF sources as an exact oracle, and ITU-T
+  T.800 (JPEG 2000, rung 3) for the zero-coding, sign and refinement context tables and the MQ coder with its
+  state table, which the files turned out to use unchanged.
+* **Why MG2 pixels are still refused.** The model below reproduces GDAL's statistics exactly. Against the published
   PNGs it is exact for at least 99.988% of samples on all 49 files tried. Every remaining mismatch is ±1, on a sample
   that lies within 4.6·10⁻⁴ of a rounding tie. The size and pattern of these errors point to the SDK computing in
   single precision, in an order not yet found; a test of what the deviation shares excludes fixed point and every
@@ -372,8 +374,9 @@ that are published alongside them. A lossless file must decode to its source exa
 | `UAE_crop1_{10,20,100}to1.sid`, 8065×7297 | LizardTech's sample page | MG4 | the 23316×16298 source GeoTIFF it was cropped from, at pixel offset (5823, 4927) | statistics only |
 
 `meter.tif`/`oblqmerc.tif` and `spaf27.tif`/`spif83.tif` have identical pixels, so their lossless files must decode
-to the same image (and their codestreams are byte-identical). The lossless/lossy pairs established the plane index
-and block layout (see [MG3 codestream](#mg3-codestream)); the pixels are not decoded yet.
+to the same image (and their codestreams are byte-identical). The lossless/lossy pairs established the plane index,
+the block layout, the wavelet and the coder (see [MG3 codestream](#mg3-codestream)): all 24 lossless files decode to
+their sources exactly.
 
 ## Generations 3 and 4
 
@@ -413,10 +416,12 @@ codestream first. Every codestream payload begins `01 02 00 00 00 00 00 00`.
 
 ### MG3 codestream
 
-Recovered from the 24 lossless and 24 lossy OSGeo files (rung 4: my own analysis). Everything in this subsection
-up to "What is still open" is **checked on all 48 files**: the plane lengths below walk every file's data exactly
-to the start of its index, the index entry count equals the stored count, and the block layout reproduces every
-file's slot count and its present/absent slots.
+Recovered from the 24 lossless and 24 lossy OSGeo files (rung 4: my own analysis), with the context tables and the MQ
+coder taken from JPEG 2000 (ITU-T T.800 Annexes C and D, rung 3) once the files showed they are those. Everything in
+this subsection up to "What is still open" is **checked on all 48 files**: the plane lengths walk every file's data
+exactly to the start of its index, the index entry count equals the stored count, the block layout reproduces every
+file's slot count and its present/absent slots, and decoding the 24 lossless files gives their source rasters exactly
+(every sample of every file). `mercator_new.sid`, GDAL's MG3 fixture, follows the same rules.
 
 **Payload header** (after `01 02 00 00 00 00 00 00`, all big-endian):
 
@@ -430,12 +435,18 @@ is a 64-bit plane count, the second is `18 + data length`.) The 0x3A-byte fixed 
 lossless and the lossy encode of an image; losslessness is not signalled anywhere.
 
 **Index.** A byte string to the end of the payload, made of two token kinds that share one variable-length integer:
-5 value bits per byte, little-endian groups, bit 5 (0x20) = another byte follows; continuation bytes are `00Cvvvvv`.
+the first byte carries 5 value bits (bits 0–4) and bit 5 = another byte follows; every following byte carries 6 value
+bits (bits 0–5) and bit 6 = another byte follows; groups are least significant first.
 
-* *Skip* — first byte `0x00–0x7F` (bit 7 clear): advance the plane counter by the value.
-* *Plane* — first byte `1Fvvvvvv` with bit 7 set: one coded plane at the current counter (then advance by 1). Bit 6
-  `F` is the plane's mode flag (see below); bits 0–4 plus continuation bytes give the plane's **byte length**
-  (excluding its 2-byte header). Example: `A3 01` = 3 + 1·32 = 35; `F8 13` = flag 1, 24 + 19·32 = 632.
+* *Skip* — first byte `0x00–0x3F` (bits 7 and 6 clear): advance the plane counter by the value.
+* *Plane* — first byte `1Fmvvvvv` with bit 7 set: one coded plane at the current counter (then advance by 1). Bit 6
+  `F` is the plane's mode flag (see below); the value is the plane's **byte length** (excluding its 2-byte header).
+  Example: `A3 01` = 3 + 1·32 = 35; `F8 13` = flag 1, 24 + 19·32 = 632.
+
+The OSGeo files never need a second continuation byte, so they read the same under the earlier "5 bits per byte"
+reading; `mercator_new.sid` does (`3E 21` = 30 + 33·32 = 1086 skipped planes), and only the 6-bit reading makes its
+111 planes, 13,519 data bytes and 154 slots come out right. A first byte `0x40–0x7F` has not been seen in a file this
+reading covers (see what is still open).
 
 The plane counter is a global plane number: slot *s* = SBC *s*/32, bit-plane 31 − (*s* mod 32). Each SBC (subband
 block) thus owns 32 numbers and its coded planes run from its top bit-plane down; a skip covers the planes missing
@@ -445,9 +456,8 @@ lossless data with the same planes cut — WO 02/45017's rate control by whole p
 
 **Plane data.** In index order, each plane is a 2-byte header followed by its `length` bytes. The header is the top
 half of an IEEE-754 single (bfloat16): the plane's distortion reduction ("MSE field" of WO 02/45017). It is not
-needed to decode. Against coefficients from a 5/3-type transform it equals Σ(error² before − error² after) with
-midpoint reconstruction, times a per-subband weight (1 for the coarsest LL, about 2⁻⁶ for level-4 HH, about 2⁻¹⁰ for
-level-1 HL), to the 1 % the 8-bit mantissa allows.
+needed to decode. It equals Σ(error² before − error² after) with midpoint reconstruction, times a per-subband weight
+(1 for the coarsest LL, about 2⁻⁶ for level-4 HH, about 2⁻¹⁰ for level-1 HL), to the 1 % the 8-bit mantissa allows.
 
 **Subbands and blocks.** Level *k* splits LL(*k*−1) (LL0 = image) into low = ⌈n/2⌉ and high = ⌊n/2⌋ samples in
 each direction (low on even samples): HL = (low rows, high cols), LH = (high rows, low cols), HH. Every subband is
@@ -464,34 +474,67 @@ Row groups are emitted in this order:
 
 For 512×512 at 5 levels that is L1r0, L1r1, L2r0, L1r2, L1r3, L2r1, L3r0, LL5, L5r0, L4r0 (93 slots). For 578×594:
 L1r0, L1r1, L2r0, L1r2, L1r3, L2r1, L3r0, LL5, L5r0, L4r0, L3r1, L2r2, L1r4 (161 slots). A slot with no plane is
-either an LL placeholder or a block whose coefficients are all zero (only 1–2 sample corner blocks were seen).
+either an LL placeholder or a block whose coefficients are all zero (only 1–2 sample corner blocks were seen in the
+lossless files; the lossy ones drop whole blocks).
 
-**Plane modes.** Flag 0 planes (the top ones) are entropy-coded: a level-1 64×64 block's top plane with two
-significant coefficients takes 5 bytes. Flag 1 planes (all planes below some point, per SBC) are **raw bits**,
-MSB-first, coefficients in row-major order within the block: an already significant coefficient sends its
-refinement bit; any other sends its significance bit and, if that is 1, one sign bit. This was established on
-utm11-27's level-1 HH blocks, where it reproduces 54–122 consecutive coefficients of the first raw plane against a
-5/3 approximation and the byte lengths of the raw planes match "block size + newly significant" bits to ±1 byte.
-The sign bit appears to be *predicted*: it is 1 exactly when the sign differs from the sign of the left neighbour
-if that neighbour is already significant, and from "positive" otherwise (20 of 21 cases; the exception sits on a
-transform-sensitive value).
+**Wavelet.** The reversible 5/3 (LeGall) lifting, with both steps rounded to nearest, ties to even:
+
+    d[i] = x[2i+1] − ⟨(x[2i] + x[2i+2]) / 2⟩
+    s[i] = x[2i]   + ⟨(d[i−1] + d[i]) / 4⟩
+
+Ends use whole-sample symmetric extension (x[−1] = x[1], x[n] = x[n−2]; equivalently d[−1] = d[0] and, for odd
+*n*, d[no] = d[no−1]). Each level transforms the **rows first** (horizontal split), then the columns; the decoder
+undoes columns, then rows. No offset is subtracted: the coarsest LL holds pixel-scale values. Every bit of every raw
+plane of the 48 files agrees with these coefficients. The ±1 against the usual JPEG 2000 5/3 (floor, offset +2 in the
+update) that the first analysis saw "about once every 30 coefficients" is exactly the tie rule: in level-1 HH the
+rounding at the column step went up precisely when ⌊s/2⌋ was odd. Columns first, or any floor/ceiling/half-up
+variant, explains at most 90 % of the HH coefficients.
+
+**Bit-plane coding.** A block's coded planes are decoded from its top plane down. Each plane is **one raster pass**
+over the block (row by row, left to right), with JPEG 2000's context formation but none of its stripes or three
+passes:
+
+* a coefficient already significant (from a higher plane) gets a **refinement** bit, context 14 for its first
+  refinement when none of its 8 neighbours is significant, 15 when one is, 16 for later refinements;
+* any other coefficient gets a **significance** bit, its context from T.800 Table D.1 (the LL/LH table, the same with
+  horizontal and vertical counts exchanged for HL, the HH table) over the 8 neighbours inside the block; neighbours
+  outside the block count as insignificant;
+* a newly significant coefficient then gets a **sign** bit in the context of T.800 Table D.3 and XORed with its
+  prediction bit (H = sign of the sum of the left and right neighbours' signs, V likewise for up and down; predict
+  H if non-zero, else V, else positive).
+
+"Significant" is the state as the decoder knows it at that moment: set by higher planes, or earlier in this plane's
+raster. On utm11-27 and mercator the XOR rule predicts every one of the 269,641 raw sign bits.
+
+**Plane modes.** A flag-0 plane is MQ-coded (T.800 Annex C, standard initialisation, one codeword per plane, past its
+end the decoder reads 1-bits). The 19 contexts start in JPEG 2000's states (context 0 in state 4, context 17 in state 3,
+context 18 in state 46, all others 0, MPS 0) at the block's top plane and **carry over** from one flag-0 plane to the
+next within the block; reset per plane, the second plane of most blocks fails within a few dozen decisions. Contexts 17
+and 18 are never used. A flag-1 plane carries the same decisions as plain bits, most significant first, in the same
+order; lower planes are always raw once one is. No `FF` in any flag-0 plane is followed by a byte above `8F`, as MQ
+byte stuffing requires.
+
+**Reconstruction.** Lossless: the decoded integers, inverted, are the pixels. Lossy: a block whose lowest decoded plane
+is *p* > 0 leaves every significant coefficient's lower *p* bits open; this decoder fills them with the midpoint
+2^(*p*−1). That choice is not recovered: for `mercator_new.sid` it gives mean 103.141 and standard deviation 52.681
+against GDAL's (SDK) 103.112 and 52.477, and no offset from 0.3 to 0.56, in integer or floating-point synthesis,
+brings both the mean and the 65×65 overview statistics (102.684, 51.614) into line.
 
 ### MG3: what is still open
 
-* **The transform.** It is a short-support, 5/3-like integer wavelet, columns (vertical) first: the top bit-plane of
-  every block agrees with the reversible 5/3 for 70/70 blocks of utm11-27 and about 95 % elsewhere, while the
-  patent's integer 9/7 (US 7,218,789; its factorisation was checked to reproduce the FBI 9/7 exactly with
-  r₄ = −2.4223, s₄ = +2.4223, s₆ = −1.5861, signs lost in the patent's text) and 4-tap-predict transforms (4,2),
-  (13,7), (5,11)-C do much worse. Coefficients still differ from every 5/3 rounding variant tried by ±1–2 about once
-  every 30 coefficients, even in level-1 HH which depends on the predict steps only, so it is not a rounding detail
-  of 5/3. The raw planes are an exact oracle for it once the significance state is known.
-* **The flag-0 coder.** Not identified; presumably the arithmetic / context-modelled coder the raw mode bypasses.
-  It must be found before the raw planes' significance state (and hence any pixel) is known exactly.
-* **Sign prediction** beyond the left-neighbour rule above (e.g. use of the upper neighbour) is untested.
+* **More than one band.** The 3-band CT ECO 2016 MG3 tile (and the 3-, 4- and 5-band MG4 files) carry the same
+  payload header, but their index does not parse under the rules above (73,014 plane tokens where 73,037 are stated),
+  so there are token kinds not yet seen — first bytes `0x40–0x7F` are the obvious candidate. The band layout and any
+  colour transform are unknown, and no multi-band file has an exact oracle.
+* **A coarsest LL larger than one 64×64 block**, and images large enough to need it (more blocks per row group than
+  any sample shows). The decoder refuses both rather than guess; it also refuses any file whose index does not end
+  exactly on the last slot of the layout above.
+* **The vendor's lossy reconstruction** (see above). Lossy files decode, but not provably as the SDK does.
+* **MG4.** No lossless MG4 file and no published MG4 decode exists, so nothing could show its coding to be MG3's.
 
-No MG3/MG4 pixel has been decoded. The grammar of the box headers is inferred from three files and is a hypothesis. The reader stops at
-any byte it does not recognise as a box start, and refuses a file with no codestream box or with a box that runs past
-the end. The MG3 composite (mosaic) layout has not been seen.
+The grammar of the box headers is inferred from three files and is a hypothesis. The reader stops at any byte it does
+not recognise as a box start, and refuses a file with no codestream box or with a box that runs past the end. The MG3
+composite (mosaic) layout has not been seen.
 
 The pixel geometry matches GDAL in both files that have it. Both georeference boxes give GDAL's geotransform once
 half a pixel is taken off the stored centre: GDAL's tests for `mercator_new.sid`, and the `.aux.xml` GDAL wrote
@@ -538,9 +581,8 @@ distances, and rows run south, which reproduces GDAL's geotransform for `mercato
 ## Unknown
 
 * MG2: the items under [MG2: what is still open](#mg2-what-is-still-open).
-* The MG3 wavelet, the coder of flag-0 planes and the sign predictor (see
-  [MG3: what is still open](#mg3-what-is-still-open)); MG4's codestream has not been compared with MG3's. Lossless MG3
-  files with their sources exist to verify a decoder against.
+* MG3 beyond one 8-bit band and one coarsest-LL block, and the vendor's lossy reconstruction (see
+  [MG3: what is still open](#mg3-what-is-still-open)); MG4's coding, for which no exact oracle exists.
 * The unnamed fixed-header fields listed above, the meaning of `IMAGE::COLOR_SCHEME` codes, and metadata types 4, 8
   and 9.
 * MG3/MG4 composite (mosaic) files, 16-bit and floating-point MG4 rasters, and lossless MG4 files. No sample of any of

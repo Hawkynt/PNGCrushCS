@@ -113,26 +113,113 @@ public sealed class MrSidTests {
     Assert.That(info, Is.EqualTo(new ImageInfo(file.Width, file.Height, file.BandCount * file.BitsPerSample, "Grey", compression)));
   }
 
-  [TestCase("mercator.sid", "MG2")]
-  [TestCase("mercator_new.sid", "MG3")]
+  [Test]
   [Category("Unit")]
-  public void ToRawImage_RefusesByGeneration(string name, string generation) {
-    var file = MrSidReader.FromBytes(_Fixture(name));
+  public void ToRawImage_RefusesMg2() {
+    var file = MrSidReader.FromBytes(_Fixture("mercator.sid"));
     var refusal = Assert.Throws<NotSupportedException>(() => MrSidFile.ToRawImage(file));
-    Assert.That(refusal!.Message, Does.Contain($"MrSID {generation} pixel decoding is not implemented"));
+    Assert.That(refusal!.Message, Does.Contain("MrSID MG2 pixel decoding is not implemented"));
   }
 
-  [TestCase("mercator.sid")]
-  [TestCase("mercator_new.sid")]
+  /// <summary>
+  /// <c>mercator_new.sid</c> is a lossy MG3 file, so nothing pins its pixels exactly: the hash is this decoder's own
+  /// output, which an independent implementation of the same model (the one that reproduces the 24 lossless OSGeo
+  /// files exactly, see <see cref="Mg3_LosslessFilesDecodeToTheirSources"/>) also produces. GDAL's statistics for the
+  /// file are 0, 255, 103.112, 52.477; the decoder reconstructs cut bit-planes at their midpoint, which comes out at
+  /// 103.141 and 52.681, so they are held only loosely.
+  /// </summary>
+  [Test]
   [Category("Unit")]
-  public void Registry_DetectsTheFileAndDoesNotPretendToDecodeIt(string name) {
-    var data = _Fixture(name);
-    Assert.That(FormatRegistry.DetectFromBytes(data), Is.EqualTo(ImageFormat.MrSid));
+  public void ToRawImage_DecodesLossyMg3() {
+    var image = MrSidFile.ToRawImage(MrSidReader.FromBytes(_Fixture("mercator_new.sid")));
+    Assert.Multiple(() => {
+      Assert.That((image.Width, image.Height, image.Format), Is.EqualTo((515, 515, PixelFormat.Gray8)));
+      Assert.That(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(image.PixelData)),
+        Is.EqualTo("1C4E5259882B84D7720FE5059A1D4559AB1EC2834511F733A3172AB3AA473F5A"));
+      var samples = image.PixelData.Select(static b => (double)b).ToArray();
+      var mean = samples.Average();
+      var deviation = Math.Sqrt(samples.Select(v => (v - mean) * (v - mean)).Average());
+      Assert.That((samples.Min(), samples.Max()), Is.EqualTo((0.0, 255.0)));
+      Assert.That(mean, Is.EqualTo(103.112).Within(0.05));
+      Assert.That(deviation, Is.EqualTo(52.477).Within(0.25));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void ToRawImage_RefusesMultiBandMg3() {
+    var file = MrSidReader.FromBytes(_Fixture("mercator_new.sid")) with { BandCount = 3 };
+    Assert.That(Assert.Throws<NotSupportedException>(() => MrSidFile.ToRawImage(file))!.Message, Does.Contain("one 8-bit band"));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void ToRawImage_DamagedMg3PlaneDataFailsDescriptively() {
+    var original = _Fixture("mercator_new.sid");
+    var random = new Random(3);
+    for (var trial = 0; trial < 200; ++trial) {
+      var data = (byte[])original.Clone();
+      data[random.Next(1240, data.Length)] = (byte)random.Next(256);
+      MrSidFile file;
+      try {
+        file = MrSidReader.FromBytes(data);
+      } catch (InvalidDataException) {
+        continue;
+      }
+
+      try {
+        Assert.That(MrSidFile.ToRawImage(file).PixelData, Has.Length.EqualTo(515 * 515));
+      } catch (Exception exception) when (exception is InvalidDataException or NotSupportedException) {
+      }
+    }
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void Registry_DetectsAndDecodesMg3AndRefusesMg2() {
     var entry = FormatRegistry.GetEntry(ImageFormat.MrSid)!;
     Assert.Multiple(() => {
-      Assert.That(entry.LoadRawImageFromBytes(data), Is.Null);
-      Assert.That(entry.ReadImageInfo!(data)!.Value.Width, Is.EqualTo(515));
+      foreach (var name in new[] { "mercator.sid", "mercator_new.sid" }) {
+        var data = _Fixture(name);
+        Assert.That(FormatRegistry.DetectFromBytes(data), Is.EqualTo(ImageFormat.MrSid), name);
+        Assert.That(entry.ReadImageInfo!(data)!.Value.Width, Is.EqualTo(515), name);
+      }
+
+      Assert.That(entry.LoadRawImageFromBytes(_Fixture("mercator.sid")), Is.Null);
+      Assert.That(entry.LoadRawImageFromBytes(_Fixture("mercator_new.sid"))!.Width, Is.EqualTo(515));
     });
+  }
+
+  /// <summary>
+  /// Decodes the lossless MG3 files of https://download.osgeo.org/gdal/data/mrsid/lossless-mg3/ and compares them with
+  /// the PCI GeoTIFF samples they were encoded from (https://download.osgeo.org/geotiff/samples/pci_eg/), which must
+  /// come out exactly; the lossy siblings in <c>lossy-mg3/</c> beside them must decode at the same size. Neither set
+  /// is redistributable here. <c>MRSID_MG3_ORACLE</c> names a directory holding <c>lossless-mg3/</c>,
+  /// <c>lossy-mg3/</c> and <c>pci_eg/</c>.
+  /// </summary>
+  [Test]
+  [Explicit("Needs MRSID_MG3_ORACLE pointing at the OSGeo lossless/lossy MG3 files and their PCI GeoTIFF sources.")]
+  [Category("Integration")]
+  public void Mg3_LosslessFilesDecodeToTheirSources() {
+    var directory = Environment.GetEnvironmentVariable("MRSID_MG3_ORACLE");
+    if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory))
+      Assert.Ignore("MRSID_MG3_ORACLE is not set to an existing directory.");
+
+    var tiff = FormatRegistry.GetEntry(ImageFormat.Tiff)!;
+    var exact = 0;
+    foreach (var path in Directory.EnumerateFiles(Path.Combine(directory!, "lossless-mg3"), "*.sid")) {
+      var name = Path.GetFileNameWithoutExtension(path);
+      var decoded = MrSidFile.ToRawImage(MrSidReader.FromBytes(File.ReadAllBytes(path)));
+      var source = tiff.LoadRawImageFromBytes(File.ReadAllBytes(Path.Combine(directory!, "pci_eg", name + ".tif")))!.EnsureFormat(PixelFormat.Gray8);
+      Assert.That((decoded.Width, decoded.Height), Is.EqualTo((source.Width, source.Height)), name);
+      Assert.That(decoded.PixelData, Is.EqualTo(source.PixelData), name);
+
+      var lossy = MrSidFile.ToRawImage(MrSidReader.FromBytes(File.ReadAllBytes(Path.Combine(directory!, "lossy-mg3", name + ".sid"))));
+      Assert.That((lossy.Width, lossy.Height), Is.EqualTo((source.Width, source.Height)), name);
+      ++exact;
+    }
+
+    Assert.That(exact, Is.EqualTo(24));
   }
 
   [Test]

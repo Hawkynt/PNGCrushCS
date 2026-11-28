@@ -167,6 +167,7 @@ public static class MrSidReader {
     var unread = false;
     MrSidGeoreference? georeference = null;
     var codestream = false;
+    byte[]? codestreamBytes = null;
     var position = (long)_BOX_START;
     while (position < data.Length) {
       var at = (int)position;
@@ -187,6 +188,8 @@ public static class MrSidReader {
         throw new InvalidDataException($"MrSID {MrSidFile.Name(header.Generation)} box at {at} runs {length} bytes past a {data.Length}-byte file.");
 
       var end = payload + (int)length;
+      if (headerSize != 11 && !codestream)
+        codestreamBytes = data[payload..end].ToArray();
       codestream |= headerSize != 11;
       if (headerSize == 11)
         switch (data[at + 2]) {
@@ -216,7 +219,7 @@ public static class MrSidReader {
           _ => generation,
         };
 
-    return _Build(header with { Generation = generation }, metadata, unread, georeference);
+    return _Build(header with { Generation = generation }, metadata, unread, georeference) with { Codestream = codestreamBytes };
   }
 
   private static MrSidFile _Build(FixedHeader header, List<MrSidMetadataRecord> metadata, bool unread, MrSidGeoreference? georeference) {

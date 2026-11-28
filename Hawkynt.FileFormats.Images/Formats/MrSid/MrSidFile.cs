@@ -10,14 +10,15 @@ namespace FileFormat.MrSid;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Only the container is read. The size, band count, resolution-level count, sample depth, the metadata database
-/// (GeoTIFF keys, WKT, encoder settings) and the georeferencing come back; the pixels do not.
-/// <see cref="ToRawImage"/> refuses by name. The codestream has never been published. The only decoder is
-/// Extensis' Decode SDK, and its licence forbids reverse engineering and allows the SDK to be used only for building
-/// products that view MrSID files through it, so it serves neither as source nor as oracle. The MG2 coding has been
-/// recovered from the files against decoded output others have published (GDAL's test statistics, and the PNGs
-/// discmaster shows beside each file). That model is not yet bit-exact, and a decoder that is not exact is not shipped.
-/// <c>SPEC.md</c> beside this file describes the coding, how it was checked, and what is still open.
+/// The container is read for every generation: size, band count, resolution-level count, sample depth, the metadata
+/// database (GeoTIFF keys, WKT, encoder settings) and the georeferencing. Pixels are decoded for single-band 8-bit
+/// generation 3 files, whose coding was recovered from lossless files against the rasters they were encoded from and
+/// reproduces all 24 of them exactly (see <c>SPEC.md</c>); <see cref="ToRawImage"/> refuses every other kind by name.
+/// The codestream has never been published. The only decoder is Extensis' Decode SDK, and its licence forbids
+/// reverse engineering and allows the SDK to be used only for building products that view MrSID files through it,
+/// so it serves neither as source nor as oracle. The MG2 coding has been recovered against decoded output others have
+/// published (GDAL's test statistics, and the PNGs discmaster shows beside each file), but it is not yet bit-exact,
+/// and a decoder that is not exact is not shipped.
 /// </para>
 /// <para>
 /// A generation 4 LiDAR file (version byte 4) is a point cloud, not a raster, and the reader refuses it by name.
@@ -71,6 +72,9 @@ public sealed record MrSidFile : IImageFormatReader<MrSidFile>, IImageToRawImage
   /// <summary>The coordinate system as WKT (<c>IMAGE::WKT</c>), when the file stores one.</summary>
   public string? Wkt => this.Find("IMAGE::WKT") is { Strings.Count: > 0 } record ? record.Strings[0] : null;
 
+  /// <summary>The payload of the generation 3/4 codestream box; <see langword="null"/> for generation 2.</summary>
+  internal byte[]? Codestream { get; init; }
+
   /// <summary>The first metadata record of that name, or <see langword="null"/>.</summary>
   public MrSidMetadataRecord? Find(string key) {
     foreach (var record in this.Metadata)
@@ -96,14 +100,35 @@ public sealed record MrSidFile : IImageFormatReader<MrSidFile>, IImageToRawImage
       $"MrSID {Name(fixedHeader.Generation)} wavelet");
   }
 
-  /// <summary>Always refuses: no MrSID decoder here is yet bit-exact against a published decode.</summary>
-  /// <exception cref="NotSupportedException">Always, naming the generation.</exception>
+  /// <summary>Decodes a single-band 8-bit MG3 picture; refuses every other kind.</summary>
+  /// <remarks>
+  /// A lossless MG3 file decodes to exactly the raster it was encoded from. A lossy one decodes its coefficients to the
+  /// middle of the interval its kept bit-planes leave open, a choice of this decoder's: no decode by the vendor's
+  /// software exists to settle it, and GDAL's statistics for <c>mercator_new.sid</c> differ from this decoder's in the
+  /// second decimal of the mean.
+  /// </remarks>
+  /// <exception cref="NotSupportedException">MG2 or MG4, more than one band, a depth other than 8 bits, or a block layout not seen yet.</exception>
+  /// <exception cref="System.IO.InvalidDataException">The codestream is damaged.</exception>
   public static RawImage ToRawImage(MrSidFile file) {
     ArgumentNullException.ThrowIfNull(file);
-    throw new NotSupportedException(
-      $"MrSID {Name(file.Generation)} pixel decoding is not implemented: the wavelet codestream is unpublished, and the "
-      + "coding recovered from the files (MG2 only) is not yet bit-exact against published decodes. The header, "
-      + "metadata and georeferencing are read.");
+    if (file.Generation != MrSidGeneration.Mg3 || file.Codestream is null)
+      throw new NotSupportedException(
+        $"MrSID {Name(file.Generation)} pixel decoding is not implemented: the wavelet codestream is unpublished, and "
+        + (file.Generation == MrSidGeneration.Mg2
+          ? "the coding recovered from the files is not yet bit-exact against published decodes."
+          : "no file of this generation with an exact oracle has been found to recover it from.")
+        + " The header, metadata and georeferencing are read.");
+    if (file.BandCount != 1 || file.BitsPerSample != 8)
+      throw new NotSupportedException(
+        $"MrSID MG3 pixel decoding covers one 8-bit band; this file has {file.BandCount} band(s) of {file.BitsPerSample} bits, "
+        + "whose band layout and colour transform have not been recovered.");
+
+    return new() {
+      Width = file.Width,
+      Height = file.Height,
+      Format = PixelFormat.Gray8,
+      PixelData = MrSidMg3Decoder.Decode(file.Codestream, file.Width, file.Height, file.LevelCount),
+    };
   }
 
   internal static string Name(MrSidGeneration generation) => generation switch {
