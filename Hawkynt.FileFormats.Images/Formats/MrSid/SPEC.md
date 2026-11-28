@@ -5,7 +5,9 @@ that `MrSidReader` reads: the fixed headers of generations 2, 3 and 4, the metad
 For generation 2 it also describes the coding — Huffman blocks, quantisation, the decoder's dither, the wavelet and
 the colour transform — recovered from the files and checked against decoded output that other people published
 (see [MG2 coding](#mg2-coding)). The model is not yet bit-exact for every file, so `MrSidReader` still refuses the
-pixels; [MG2: what is still open](#mg2-what-is-still-open) says exactly why. The MG3/MG4 codestream was not examined.
+pixels; [MG2: what is still open](#mg2-what-is-still-open) says exactly why. For MG3 there are now lossless files with
+their source rasters (see [MG3 and MG4: oracles](#mg3-and-mg4-oracles)); the framing of the MG3/MG4 codestream is
+described below, its entropy coder is not known.
 
 ## Provenance and why the pixels are refused
 
@@ -79,6 +81,8 @@ pixels; [MG2: what is still open](#mg2-what-is-still-open) says exactly why. The
 | `UAE_crop1_100to1.sid` | LizardTech's sample page | MG4 (`IMAGE::FORMAT` = `MrSID/MG4`) | 8065×7297 | 4 | 7 | GeoExpress 10.0.1; metadata after the codestream |
 | `Tetons_200k.xyz.sid` | sembiance.com | MG4 LiDAR | — | — | — | point cloud; refused |
 | `radiografia.sid`, `escanner.sid`, `aerial.sid`, `YE000057.SID`, `n2mask.sid`, `westb2.sid` and 70 more | discmaster.textfiles.com, each with its published PNG | MG2 | 352×480 … 5839×7658 | 1, 3 or 4 | 3–8 | the pixel oracle for [MG2 coding](#mg2-coding) |
+| `lossless-mg3/*.sid` (24), `lossy-mg3/*.sid` (24), `lossy-mg2/*.sid` (6) | download.osgeo.org, with the PCI GeoTIFFs they were encoded from | MG3, MG2 | 512–618 px square | 1 | 5 | [MG3 and MG4: oracles](#mg3-and-mg4-oracles) |
+| `995935_sw.sid` (sid3, sid4), `UAE_crop1_{10,20}to1.sid` | CT ECO, LizardTech, each with its source GeoTIFF | MG3, MG4 | 10000×10000, 8065×7297 | 3 or 4 | — | lossy; statistics only |
 
 Only the two GDAL files are committed. The others are read by `MrSidTests.DecodesTheCorpus` when `MRSID_CORPUS`
 points at them.
@@ -354,10 +358,21 @@ order tried, not even in the first pass. Two explanations remain open:
 ### MG3 and MG4: oracles
 
 discmaster's ~1,130 MrSID files are all MG2 (byte 4 = 1 in every file sampled from every disc; the discs predate MG3).
-No published decode of an MG3 or MG4 raster was found. What exists is GDAL's statistics for `mercator_new.sid` (MG3: full
-resolution 0, 255, 103.112, 52.477; overview 0, 255, 102.684, 51.614). The `.aux` beside LizardTech's MG4 sample holds
-only the projection and no statistics or overview pixels. Neither is enough to verify a decoder bit for bit, and the
-MG3/MG4 codestream has not been analysed.
+No published decode of an MG3 or MG4 raster exists beyond GDAL's statistics for `mercator_new.sid` (MG3: full resolution
+0, 255, 103.112, 52.477; overview 0, 255, 102.684, 51.614). There is a better oracle, though: files encoded from rasters
+that are published alongside them. A lossless file must decode to its source exactly.
+
+| Set | Where | Generation | Pairing | Use |
+| --- | --- | --- | --- | --- |
+| `lossless-mg3/*.sid`, 24 files, 512–618 px, 1 band, 135–307 KB | `download.osgeo.org/gdal/data/mrsid/` | MG3 (`03 00 1A 71`) | the PCI GeoTIFF samples at `download.osgeo.org/geotiff/samples/pci_eg/`, uncompressed; name, byte size (`IMAGE::INPUT_FILE_SIZE`) and size agree for all 24 | exact oracle, if the files are lossless as their directory says (235,945 bytes for the 265,225-byte `mercator.tif` fits lossless coding; nothing in the metadata says so) |
+| `lossy-mg3/*.sid`, the same 24 at about 10:1 | same | MG3 | same sources | statistics only |
+| `lossy-mg2/*.sid`, 6 files | same | MG2 | same sources | statistics only; the stored statistics equal the source's |
+| CT ECO 2016 orthophoto tile `995935_sw`, 10000×10000 | `cteco.uconn.edu` (`tiles/{Tif,sid3,sid4}`) | MG3 (3 of 4 bands, `REORDERED-BANDS`) and MG4 (4 bands), both 20:1 | the 4-band GeoTIFF of the same tile, same extent | statistics only |
+| `UAE_crop1_{10,20,100}to1.sid`, 8065×7297 | LizardTech's sample page | MG4 | the 23316×16298 source GeoTIFF it was cropped from, at pixel offset (5823, 4927) | statistics only |
+
+`meter.tif`/`oblqmerc.tif` and `spaf27.tif`/`spif83.tif` have identical pixels, so their lossless files must decode
+to the same image. None of this has been used to verify anything yet: the codestream is not decoded (see
+[Generations 3 and 4](#generations-3-and-4)).
 
 ## Generations 3 and 4
 
@@ -393,8 +408,26 @@ Boxes, with a 64-bit payload length as the last field of the box header:
 | `44 03 00 01` + length | codestream (`mercator_new.sid`, the MG4 file) |
 
 The MG3 files store metadata, then the georeference box (if any), then the codestream. The MG4 file stores the
-codestream first. Every codestream payload begins `01 02 00 00 00 00 00 00`; nothing after that has been
-interpreted. The grammar of the box headers is inferred from three files and is a hypothesis. The reader stops at
+codestream first. Every codestream payload begins `01 02 00 00 00 00 00 00`.
+
+What the 24 lossless and 24 lossy OSGeo MG3 files show about the codestream (all of it a hypothesis):
+
+* The 0x3A-byte fixed header is byte-identical between the lossless and the lossy encode of the same image.
+  Losslessness is not signalled there.
+* After the 8 bytes above: a 16-bit value (854 for lossless `mercator.sid`, 158 for its lossy encode; meaning
+  unknown), a 64-bit length *n*, *n* bytes of entropy-coded data, then an index to the end of the payload.
+* The data is not JPEG 2000 MQ-coded: 0xFF is followed by a byte ≥ 0x90 193 times in `mercator.sid`, which MQ
+  byte stuffing never allows.
+* The index is a list of records. A record starts with a byte below 0x80, whose low five bits are 32 minus the number
+  of entries in the records checked (0x18 is followed by 8 entries, 0x1A by 6); with bit 0x20 set, one more byte
+  follows it. Each entry starts with a byte ≥ 0x80. The lossy encode's records are prefixes of the lossless one's:
+  `acea.sid` has `1A 87 AC 01 A8 05 A0 10 EA 15 FD 13` where its lossy encode has `1D 87 AC 01 A8 05`. That is what
+  an embedded per-block stream truncated by rate control looks like, which is the scheme of LizardTech's
+  WO 02/45017 A2. How the bytes inside an entry combine was not settled: no single rule parsed every index.
+* LizardTech's US 7,218,789 B2 (Faber, Dougherty) describes integer approximations of the 9-7 wavelet and of RGB to
+  YCbCr, which is the likely basis of lossless MG3/MG4. It gives no bitstream.
+
+The entropy coder is unknown, so no MG3/MG4 sample has been decoded. The grammar of the box headers is inferred from three files and is a hypothesis. The reader stops at
 any byte it does not recognise as a box start, and refuses a file with no codestream box or with a box that runs past
 the end. The MG3 composite (mosaic) layout has not been seen.
 
@@ -443,10 +476,11 @@ distances, and rows run south, which reproduces GDAL's geotransform for `mercato
 ## Unknown
 
 * MG2: the items under [MG2: what is still open](#mg2-what-is-still-open).
-* The MG3/MG4 codestream payload after its first eight bytes. It has not been examined.
+* The MG3/MG4 entropy coder, the index entries and the 16-bit codestream field (see
+  [Generations 3 and 4](#generations-3-and-4)). Lossless MG3 files with their sources exist to verify a decoder against.
 * The unnamed fixed-header fields listed above, the meaning of `IMAGE::COLOR_SCHEME` codes, and metadata types 4, 8
   and 9.
-* MG3/MG4 composite (mosaic) files, 16-bit and floating-point MG4 rasters, and lossless files. No sample of any of
+* MG3/MG4 composite (mosaic) files, 16-bit and floating-point MG4 rasters, and lossless MG4 files. No sample of any of
   them was available.
 * Writing. Even with the coding known, the only encoder is Extensis' commercial GeoExpress, and the DSDK licence
   forbids using the DSDK for developing encoders. There is nothing to verify a writer against.
