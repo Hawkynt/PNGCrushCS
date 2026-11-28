@@ -62,7 +62,8 @@ pixels; [MG2: what is still open](#mg2-what-is-still-open) says exactly why. The
 * **Why the pixels are still refused.** The model below reproduces GDAL's statistics exactly. Against the published
   PNGs it is exact for at least 99.988% of samples on all 49 files tried. Every remaining mismatch is ±1, on a sample
   that lies within 4.6·10⁻⁴ of a rounding tie. The size and pattern of these errors point to the SDK computing in
-  single precision, in an order not yet found. A decoder that is not bit-exact against a published oracle is not
+  single precision, in an order not yet found; a test of what the deviation shares excludes fixed point and every
+  float32 order tried. A decoder that is not bit-exact against a published oracle is not
   shipped.
 * **Rung of the container description.** Rung 4/5: my own analysis of real files, cross-checked across files and
   against the captured values above. Where a field is settled by one file only, it is marked below.
@@ -283,11 +284,71 @@ pixel within 10⁻³ of a tie tells on which side of the tie the SDK's value fel
   Pure float32 lifting gives deviations of the same size as the SDK's, about 4.4·10⁻⁷ relative. Float32 convolution
   gives about half that. Lifting therefore looks like the more likely family.
 
+#### Which arithmetic the deviation shares
+
+Counting mismatches cannot tell a candidate that gets half of the SDK's arithmetic right from one that gets none of it
+right. A sharper test was used instead. For a candidate *X*, take its deviation from exact arithmetic,
+`e = v_X − v_exact`, at every tie pixel (`|frac(v) − ½| < 2·10⁻³`). Then fit the SDK's side of each tie by logistic
+regression on `(frac(v) − ½ + b·e) / v`, with one intercept per pixel parity. *b* ≈ 1 means *X* reproduces the SDK's
+deviation; *b* ≈ 0 means *X* shares none of it.
+
+Rounding errors depend chaotically on their inputs, so a single 1-D pass can only be tested on its own when its inputs
+are already exact. That is true of the coarsest level's column and row passes, which read the dequantised coefficients
+directly. Each pass's own error is propagated to the output in double. The test is sensitive: it picks out the
+direction of float32 tap rounding at 19σ. Results on `radiografia.sid` (61,730 ties), repeated on `YE000057.SID`
+(66,455 ties, 6 levels) where noted:
+
+* **The deviation is relative, which rules out fixed point.** Its spread is 3.8·10⁻⁷, 3.8·10⁻⁷ and 4.2·10⁻⁷ of the
+  value in the ranges 32–64, 64–128 and 128–256. Fixed-point arithmetic gives an error that does not grow with the
+  value. That covers 16.16 data, Q15/Q13 taps, integer lifting with shifts, and integer dequantisation with a
+  fixed-point bin width.
+* **It is mostly not deterministic.** One fit tried first-order perturbations of every tap, per level and direction
+  (72 parameters), plus gain, δ and dither scale per subband (39 more). It explains only part of the deviation: the
+  spread falls from 3.6·10⁻⁷ (parity biases only) to 3.1·10⁻⁷ and the errors from 482 to 323. Fitted separately, the two files give
+  different taps. On held-out ties, a bias per (row mod 4, column mod 4) helps, but per position mod 8 or 16 it does
+  not.
+* **It adds up per wavelet level, at the size of float32 lifting.** The spread is 3.6·10⁻⁷ with 4 levels and
+  4.6·10⁻⁷ with 6, about 1.8·10⁻⁷ per level. A float32 lifting pass adds about 1.4·10⁻⁷ and a float32 convolution
+  pass about 0.6·10⁻⁷.
+* **No evaluation order tested shares any of it**, from the first pass on. For whole candidates, with the
+  tap-rounding direction fitted separately:
+  * float32 convolution, natural, folded-pair and split-phase orders: *b* −0.17 to −0.01 ± 0.07 (`YE000057.SID`:
+    −0.03 to −0.01 ± 0.05);
+  * the same with JPEG 2000 normalisation (Table F.4 taps, low-pass DC gain 2) instead of NBIS's: *b* −0.08 to
+    +0.02 ± 0.07;
+  * float32 lifting: *b* −0.03 ± 0.03;
+  * every pass evaluated in double and stored as float32 (x87 at 53- or 64-bit precision control): *b* −0.28 to +0.01
+    ± 0.12 (`YE000057.SID`: −0.25 to +0.25 ± 0.1).
+
+  First-pass grid: 816 coefficients, none above 0.43. It crossed eight float32 dequantisation forms with 36
+  synthesis forms:
+  * dequantisation: operand orders of `(p + 0.06·s + n)·Q`, products taken separately, the table computed in float,
+    or computed in double and stored;
+  * lifting in eight step forms, including fused multiply-add, with the K scaling before, after or as a division;
+  * the 2-D scaling combined per subband (LL·K²/2, HH·2/K², HL and LH unscaled), in the data or in the bin width;
+  * convolution in natural, folded, reversed-folded, split, and fused multiply-add order.
+
+  A matching first pass would give *b* ≈ 1. The coefficients scatter as noise, with a spread of 0.16 against
+  standard errors of about 0.1. For tiny stage errors, such as double-evaluated passes, single-pass coefficients
+  scatter more than their standard errors suggest, so only whole-candidate *b* is quoted for those.
+* **Precision control and output conversion are excluded by size.** At 53- or 64-bit precision the deviation would
+  be near 10⁻¹⁵; 24-bit precision control is float32. FISTP round-to-even, `(int)(v + 0.5f)` and similar rules only
+  change samples within about 10⁻⁵ of a tie, while the SDK's deviation is 2·10⁻⁵ to 10⁻⁴ there. A dither added as an
+  integer after rounding contradicts the dither table, which was fitted in the coefficient domain.
+
+So the SDK's deviation is float32 rounding noise that accumulates level by level, but it is not the rounding of any
+order tried, not even in the first pass. Two explanations remain open:
+* a dequantisation form not on the list, which would make every later stage look independent;
+* a different structure for the synthesis, such as strip-wise or line-buffered evaluation with other intermediate
+  storage.
+
 ### MG2: what is still open
 
-* **Bit-exactness at rounding ties.** The SDK's floating-point evaluation order and constants are unknown. Without
-  them, between 1 in 10,000 and 1 in 100,000 samples differ by 1 from the published decodes, always at a tie. The
-  GDAL statistics are not fine enough to see this.
+* **Bit-exactness at rounding ties.** The SDK's floating-point evaluation is unknown. Its deviation is float32
+  noise that builds up per level and that none of the orders above share (see
+  [Which arithmetic the deviation shares](#which-arithmetic-the-deviation-shares)). Without it, between 1 in 10,000
+  and 1 in 100,000 samples differ by 1 from the published decodes, always at a tie. The GDAL statistics are not fine
+  enough to see this.
 * **Four-band MG2.** See [Colour](#colour). Also every MG2 sample deeper than 8 bits; none was found.
 
 ### MG3 and MG4: oracles
