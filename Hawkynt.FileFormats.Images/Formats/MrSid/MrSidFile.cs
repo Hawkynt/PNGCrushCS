@@ -139,9 +139,11 @@ public sealed record MrSidFile : IImageFormatReader<MrSidFile>, IImageToRawImage
   /// </para>
   /// <para>
   /// A lossless MG3 file decodes to exactly the raster it was encoded from. A lossy one, which every MG4 file seen is,
-  /// decodes its coefficients to the middle of the interval its kept bit-planes leave open, a choice of this decoder's:
-  /// no decode by the vendor's software exists to settle it, and GDAL's statistics for <c>mercator_new.sid</c> differ
-  /// from this decoder's in the second decimal of the mean. Three-band files carry a colour transform in the wavelet
+  /// fills the bit-planes it cut as the vendor's decoder does: (2^p − 1)/2, rounded down and up alternately along each
+  /// block. For MG3 that reproduces the vendor's output exactly — GDAL's 2005–2007 checksum and statistics of
+  /// <c>mercator_new.sid</c>, and every quantised coefficient of North Carolina's COGs converted from MG3 tiles; MG4
+  /// files share the codestream and are decoded the same way, but no vendor decode of one was available to confirm it.
+  /// Three-band files carry a colour transform in the wavelet
   /// domain; it reproduces every kept bit of the one three-band file whose source raster is exact, but no lossless
   /// three-band file was available.
   /// </para>

@@ -17,9 +17,12 @@ the integer lifting factorisation of LizardTech's US 7,454,084 applied to the YI
 of a three-band MG3 tile whose source is exact (see [MG3 and MG4: bands](#mg3-and-mg4-bands)), so three-band 8-bit MG3
 pixels are decoded too. MG4 pixels are decoded for the two band layouts seen, R, G, B, near infrared and alpha without
 transform, and colour plus alpha with it (see [MG4 pixels](#mg4-pixels)), and the first of them at 16 bits too: two
-16-bit tiles from New Jersey match their 16-bit sources in every kept bit. Like lossy MG3 they reconstruct cut
-bit-planes at the midpoint, which is this decoder's choice, not a recovered rule. The sources searched for further
-oracles, and what each held, are listed under [Oracle search](#oracle-search).
+16-bit tiles from New Jersey match their 16-bit sources in every kept bit. Lossy files fill their cut bit-planes as
+the vendor's decoder does: (2^*p* − 1)/2, rounded down and up alternately along each block. That rule was recovered
+from North Carolina's GDAL conversions of its MG3 tiles, which it reproduces to the last JPEG coefficient, and it gives
+GDAL's 2005–2007 checksum and statistics of `mercator_new.sid` exactly (see [MG3 codestream](#mg3-codestream),
+"Reconstruction"); MG4 files share the codestream and are decoded the same way, but no vendor decode of one was found.
+The sources searched for oracles, and what each held, are listed under [Oracle search](#oracle-search).
 
 ## Provenance, and the MG2 deviation
 
@@ -71,6 +74,10 @@ oracles, and what each held, are listed under [Oracle search](#oracle-search).
     produced with `mrsiddecode` (then ImageMagick, only to drop alpha). About 1,130 such files are listed.
     `cd2cos07i01.sid` and `ABACUS.SID` from sembiance.com are among them, confirmed byte-identical. `Test.sid`,
     `oxford.sid`, `spurn.sid`, `U.SID` and `WEST.SID` are listed under the same names.
+  * North Carolina's orthophoto program publishes its 1995–2009 tiles as MrSID beside JPEG-compressed COGs that GDAL
+    made from those very files (`s3://dit-cgia-gis-data/orthoimagery-program/tiles/<year>/{sids,cogs}/`). For the MG3
+    years they are the only decode of a lossy MG3 file by the vendor's software found, and they settled its
+    reconstruction rule (see Reconstruction).
 * **Other sources (rungs 1 and 3).** NIST's NBIS WSQ code (public domain) for the WSQ symbol alphabet and the 9/7
   filter taps; the WSQ standard (Bradley, Brislawn et al.) and US 5,710,835, which says the compressor "proceeds in a
   similar fashion as WSQ compression"; the `drand48` definition (POSIX) and the Microsoft C runtime's `rand` LCG
@@ -107,6 +114,7 @@ oracles, and what each held, are listed under [Oracle search](#oracle-search).
 | `radiografia.sid`, `escanner.sid`, `aerial.sid`, `YE000057.SID`, `n2mask.sid`, `westb2.sid` and 70 more | discmaster.textfiles.com, each with its published PNG | MG2 | 352×480 … 5839×7658 | 1, 3 or 4 | 3–8 | the pixel oracle for [MG2 coding](#mg2-coding) |
 | `lossless-mg3/*.sid` (24), `lossy-mg3/*.sid` (24), `lossy-mg2/*.sid` (6) | download.osgeo.org, with the PCI GeoTIFFs they were encoded from | MG3, MG2 | 512–618 px square | 1 | 5 | [MG3 and MG4: oracles](#mg3-and-mg4-oracles) |
 | `995935_sw.sid` (sid3, sid4), `UAE_crop1_{10,20}to1.sid` | CT ECO, LizardTech, each with its source GeoTIFF | MG3, MG4 | 10000×10000, 8065×7297 | 3 or 4 | — | lossy; statistics only |
+| `070701.sid` (2008, Orange), `0505.sid` (2007, Dare), `c2005_0607_005.sid` (2005, Wake) | NC OneMap, `s3://dit-cgia-gis-data/orthoimagery-program/tiles/<year>/sids/`, each with the COG GDAL made from it (`…/cogs/`) | MG3 | 10000², 5000² | 3 | 8, 7 | lossy, 30:1 and 20:1; the vendor-decode oracle for the reconstruction |
 | `A15B12.sid` 2015 and 2020, MG4 and MG3 | New Jersey OGIS, `s3://njogis-imagery/{2015/sid,2015/MG3,2020/MG4,2020/MG3}/`, each with the 16-bit four-band COG of the same tile (`2015/cog`, `2020/cog`) | MG4 (16-bit), MG3 (8-bit) | 5000×5000 | 5 or 3 | 11, 7 | lossy; MG4 kept bits exact against the COG |
 
 Only the two GDAL files are committed. The others are read by `MrSidTests.DecodesTheCorpus` when `MRSID_CORPUS`
@@ -371,7 +379,7 @@ of the SDK of that time, SDK 5 or 6, read from the history of `autotest/gdrivers
 | --- | --- | --- |
 | `mercator.sid`, overview 3 (33×33) | 12816 | **12816** |
 | `mercator.sid`, full resolution | 54132 | 54174 (54165 with exact taps) |
-| `mercator_new.sid` (MG3, lossy), full resolution | 26456 | 25828 |
+| `mercator_new.sid` (MG3, lossy), full resolution | 26456 | **26456** |
 
 The overview is a second, exact confirmation of the MG2 model on a file GDAL ships. The full picture differs as the
 published PNGs do: at ties. 1,041 samples lie within 2·10⁻³ of a tie, so a 16-bit checksum cannot point out which of
@@ -385,7 +393,8 @@ taps fall mostly into two groups, at 54130–54135 and at 54172–54176 (three r
 its agreement with the PNGs. The checksums were dropped in 2007 while the statistics, asserted to three
 decimals, stayed; that a later SDK changed the full-resolution checksums cannot be excluded, but it decoded overview 3
 exactly as this decoder does. `MrSidTests.Mg2_DecodeAgreesWithGdalChecksums` holds both MG2 values, and
-`ToRawImage_DecodesLossyMg3` this decoder's 25828.
+`ToRawImage_DecodesLossyMg3` the MG3 one, which this decoder reproduces since the reconstruction rule was recovered
+(25828 with the midpoint fill it used before).
 
 The C# decoder (`MrSidMg2Decoder`) was first a conversion of the Python model the exact-tap figures were measured
 with, byte-identical to it on all 82 files (compared by SHA-256). With the seven-digit taps it is byte-identical on
@@ -565,9 +574,10 @@ no per-step integer rounding can be part of it.
 ### MG3 and MG4: oracles
 
 discmaster's ~1,130 MrSID files are all MG2 (byte 4 = 1 in every file sampled from every disc; the discs predate MG3).
-The published decodes of MG3 or MG4 rasters are GDAL's statistics for `mercator_new.sid` (MG3: full resolution
-0, 255, 103.112, 52.477; overview 0, 255, 102.684, 51.614) and the 9-sample approximate histograms in the
-`995935_sw.sid.aux.xml` that ships with the CT ECO 2016 MG4 tile. There is a better oracle, though: files encoded from
+The published decodes of MG3 or MG4 rasters are GDAL's statistics and old checksum for `mercator_new.sid` (MG3: full
+resolution 0, 255, 103.112, 52.477, checksum 26456; overview 0, 255, 102.684, 51.614), the 9-sample approximate
+histograms in the `995935_sw.sid.aux.xml` that ships with the CT ECO 2016 MG4 tile, and North Carolina's COGs, which
+GDAL made from its 1995–2009 tiles (see Reconstruction). There is a better oracle, though: files encoded from
 rasters that are published alongside them. A lossless file must decode to its source exactly; every kept bit of a lossy
 file must equal the source transform's.
 
@@ -746,47 +756,65 @@ order; lower planes are always raw once one is. No `FF` in any flag-0 plane is f
 byte stuffing requires.
 
 **Reconstruction.** Lossless: the decoded integers, inverted, are the pixels. Lossy: a block whose lowest decoded plane
-is *p* > 0 leaves every significant coefficient's lower *p* bits open; this decoder fills them with the midpoint
-2^(*p*−1). That choice is not recovered. What is known about the SDK's rule, from GDAL's statistics for
-`mercator_new.sid` (full resolution 0, 255, 103.112, 52.477; the 65×65 overview GDAL samples for its approximate
-statistics 0, 255, 102.684, 51.614):
+is *p* > 0 leaves every significant coefficient's lower *p* bits open. The SDK fills them with the middle of the
+integer interval they leave open, (2^*p* − 1)/2, a half-integer, rounded down at even and up at odd positions of the
+block's raster order:
 
-* `mercator_new.sid` was encoded from `pci_eg/mercator.tif`: all 66,370 kept coefficient bits and signs of its 34
-  coded blocks equal that raster's transform. Its level-1 subbands are all but dropped (one HL block, lowest plane 6),
-  level 2 keeps planes ≥ 5–7, level 3 ≥ 4–5, level 4 ≥ 2–3, level 5 ≥ 1–2; the coarsest LL is lossless.
-* Rules tried, each with integer (round-half-even, floor, JPEG 2000 floor-with-offset) and floating-point 5/3
-  synthesis, five rounding rules for half-integer coefficients and three for the output, and with the overview taken
-  as LL3 of the same synthesis: a fixed fraction δ·2^*p* for δ = 0 … 0.75; the midpoint of the integer interval
-  (2^*p* − 1)/2; 2^(*p*−1) − 1; 0.375·2^*p*; 0.4·2^*p*; separate δ for levels 4 and 5 (21 × 21 grid); intermediate
-  LLs clamped to 0–255, rounded or not.
-* The closest is the true midpoint of the integer interval, (2^*p* − 1)/2, with floating-point synthesis: full
-  103.134 / 52.482, overview 102.706 / 51.596: the standard deviations within 0.02, the means 0.02 high. Rounding
-  that lowers the means (flooring the half-integer coefficients: 102.745 / 52.445, overview 102.651 / 51.587) misses
-  the full-resolution mean by 0.37. Unclipped, the decoded means are 103.057 and 102.611, so the clipped means are
-  set mostly by how far ringing dips below 0. Integer JPEG 2000-style synthesis is far off (means 100.8–101.7),
-  which agrees with the round-half-even 5/3 being used for lossy files too.
+    |c| = kept magnitude + 2^(p−1) − 1 + (i mod 2)      i = y·w + x within the block (w its width)
 
-GDAL's old checksum for the file, 26456 (see [GDAL checksums](#gdal-checksums)), was added as a third test, exact
-where the statistics are not. A grid of 9,700 candidates was run against it and against the four statistics: per-level
-fractions δ ∈ {0, ⅛, …, ¾} of 2^*p* or of 2^*p* − 1 for levels 2–5 separately (7⁴ combinations each), a separate δ
-for HH, sign-asymmetric rules (v ± δ·2^*p* regardless of sign, and the two's-complement reading of a truncated
-negative coefficient), each with integer round-half-even synthesis (coefficients rounded half-even, half up, down or
-toward zero) and with double-precision synthesis (output rounded half up, half even, down or toward zero) and float32.
-One candidate gives 26456 (δ 0.375, 0.5, 0.375, 0.25 for levels 2–5, integer synthesis), and its standard deviation
-is 52.153 against 52.477: with 9,700 tries one chance match of a 16-bit checksum is expected, and this is it. No
-candidate meets the statistics: the best overall is still the integer-interval midpoint in floating point (checksum
-26518), and the overview mean, 102.684, lies below every candidate's (102.67–102.72 only with standard deviations far
-off). This decoder gives 25828. The source's own LL3, clipped, has 102.730 and 51.594, so the SDK's overview is not
-simply a better reconstruction of LL3 either.
+and integers from there on: the colour transform and the 5/3 synthesis are the lossless ones, unchanged. A coefficient
+that never became significant stays 0, and so does everything in a lossless block. In a block of even width
+*i* mod 2 is the parity of the column; only blocks of odd width, at the right edge of a subband of odd width, tell
+the two apart, and the published figures below need the raster index (with the column, `mercator_new.sid` gives
+checksum 27732 and 103.132 / 52.500; North Carolina's tiles keep about 6% of their JPEG blocks off).
 
-No rule matches every published figure, so the decoder's lossy output is not claimed to be the SDK's. LizardTech's
-patents do not state a decoder rule either. WO 02/45017 ("MSE Adjustments") estimates the gain of keeping bit *k* by
-assuming that "the estimated value of the coefficient without this bit is the center of the longer interval, the
-estimated value with the bit is the center of the shorter interval": the encoder's distortion model, which the planes'
-MSE fields above follow, and an argument for midpoint reconstruction, but not a specification of it. US 7,454,084,
-US 7,218,789, US 7,508,991, WO 02/45004 and US 9,753,124 (LiDAR) say nothing about it. LizardTech's MrSID technology
-white paper shows truncation as zero-fill (314 stored as "31_", read 310) "only to provide some intuition"; zero-fill
-(δ = 0 above) is among the rules the GDAL figures already exclude.
+It was recovered from a decode by the vendor's software and confirmed exactly on two independent ones (rung 2):
+
+* **North Carolina's COGs.** NC OneMap publishes its 1995–2009 orthophoto tiles as MrSID beside cloud-optimised
+  GeoTIFFs that GDAL made from those files: each COG's GDAL metadata carries the `.sid`'s own `IMAGE__*` records
+  (`IMAGE__INPUT_NAME`, `IMAGE__ENCODING_APPLICATION`, `VERSION` MG3), and no other raster of those years is
+  published. The COGs are JPEG-in-TIFF, quality 85 (the IJG tables scaled), YCbCr 4:2:0, 512×512 tiles, so they are
+  not the decode itself, but JPEG is deterministic: re-encoding a candidate decode with the COG's own quantisation
+  tables (libjpeg via Pillow) must give the COG's quantised coefficients exactly if, and only if, the candidate is the
+  vendor's decode (re-encoding the COG's own pixels gives back 100% of its luminance coefficients, so the encoder
+  path agrees). Three MG3 tiles, three bands, colour transform, 30:1 to 20:1:
+
+  | Tile (year, county) | Size, levels | Encoder | Interior JPEG tiles | Quantised coefficients equal |
+  | --- | --- | --- | --- | --- |
+  | `070701` (2008, Orange) | 10000², 8 | GeoExpress 7.0 | 361 of 361 | 141,950,976 of 141,950,976 |
+  | `0505` (2007, Dare) | 10000², 8 | GeoExpress 7.0 | 49 (every third row and column) | 19,267,584 of 19,267,584 |
+  | `c2005_0607_005` (2005, Wake) | 5000², 7 | not recorded | 81 of 81 | 31,850,496 of 31,850,496 |
+
+  With the midpoint 2^(*p*−1) this decoder used before, 92.2% of `070701`'s luminance coefficients (0.6% of its
+  blocks) and 96.1% of `c2005_0607_005`'s (42.8%) come out the same; with 2^(*p*−1) − 1 for all, 92.1%.
+* **GDAL's autotest of 2005–2007**, an older SDK: `mercator_new.sid` (one band, 515×515, 5 levels) decodes to
+  checksum **26456**, exactly the value asserted then, and to mean 103.1124 and standard deviation 52.4770 against the
+  asserted 103.112 and 52.477, minimum 0 and maximum 255. Its 65×65 overview, the integer synthesis stopped three
+  levels early and clamped, gives 0, 255, 102.684, 51.614, GDAL's approximate statistics to the last digit.
+
+How it was found. The NC COGs compared with this decoder's midpoint decode differed by rms 2.2 per sample, far more
+than JPEG alone. Their float 5/3 analysis against the kept bits, set beside the same analysis of the decoder's own
+output put through the same JPEG round trip (so JPEG's attenuation cancels), put the mean fill at (2^*p* − 1)/2 for
+every *p* from 1 to 5 and every level (measured 0.25, 0.37, 0.44, 0.46–0.49 and 0.49 of 2^*p*, against 0.25, 0.375,
+0.4375, 0.469 and 0.484), but left a low-frequency
+difference of rms 0.5 at LL4 that no fixed fill reduced. Folding the residual of the level-3 HL coefficients (cut at
+*p* = 1) over positions mod 128 showed it: the fill was 0 in every even column and 1 in every odd one (cell means
+−0.005 and 0.983; rows made no difference). That rule, applied to all subbands, reproduced two JPEG tiles exactly and
+94% of all blocks; taking the parity of the block's raster index rather than of the column made it every block, and
+gave GDAL's checksum and statistics.
+
+What was tried before, all excluded by the NC tiles: a fixed fraction δ·2^*p* (δ = 0 … 0.75), per level and per
+subband; 2^(*p*−1) and 2^(*p*−1) − 1 for every coefficient, and either one by sign; round-half-even of the
+half-integer (0 for *p* = 1, 2^(*p*−1) above); the half-integer kept and synthesised in floating point with the
+colour transform's factors unrounded (rms 0.8 off at LL6, against 0.2 for the integer rules: the SDK's lossy decode
+is integer); a 9,700-candidate grid against GDAL's checksum and statistics that held no position-dependent rule. One
+of its candidates hit 26456 by chance (δ 0.375, 0.5, 0.375, 0.25 for levels 2–5, standard deviation 52.153).
+
+LizardTech's patents do not state the rule. WO 02/45017 ("MSE Adjustments") estimates the gain of keeping bit *k* by
+assuming that "the estimated value of the coefficient without this bit is the center of the longer interval": the
+encoder's distortion model, which the planes' MSE fields above follow, and the same midpoint this rule rounds two ways.
+LizardTech's MrSID technology white paper shows truncation as zero-fill (314 stored as "31_", read 310) "only to provide
+some intuition".
 
 ### MG3 and MG4: bands
 
@@ -874,8 +902,8 @@ GeoTIFF to be exact, so every kept bit of its MG3 file must equal the transform 
 * **Every kept bit and sign of the whole file:** all 23,273 coded blocks of the three bands (every level from 1 to 12
   and the coarsest LL, lossless and lossy), checked against the transform of the source's 5/3 coefficients: no
   disagreement.
-* The decoder's lossy decode of the tile (midpoint reconstruction, below) differs from the source by rms 3.6, 3.2 and
-  4.2 levels in R, G and B with a mean error below 0.01: a plausible 20:1 decode.
+* The decoder's lossy decode of the tile (with the midpoint fill it used then) differs from the source by rms 3.6, 3.2
+  and 4.2 levels in R, G and B with a mean error below 0.01: a plausible 20:1 decode.
 
 What the file does not settle:
 
@@ -892,8 +920,9 @@ What the file does not settle:
 
 ### MG4 pixels
 
-MG4 rasters use the MG3 codestream unchanged (see [Bands](#mg3-and-mg4-bands)); the decoder handles them with the same
-midpoint fill lossy MG3 files get. Two band layouts have been seen, and the decoder takes them apart by band count and
+MG4 rasters use the MG3 codestream unchanged (see [Bands](#mg3-and-mg4-bands)); the decoder fills their cut planes
+with the rule recovered for MG3 (see Reconstruction). No decode of an MG4 file by the vendor's software was found, so
+for MG4 that rule is carried over, not confirmed. Two band layouts have been seen, and the decoder takes them apart by band count and
 header bytes 0x32–0x33. That those bytes describe the band coding is a hypothesis from six files (`01 01` in the
 single-band files, `08 0A` in all four colour-transformed ones, `05 01` in the one without); requiring both the count
 and the bytes keeps a file that breaks the hypothesis from being decoded wrongly:
@@ -914,8 +943,8 @@ the centre of the top-left pixel). The coding is the 8-bit coding unchanged on t
 kept bit and sign of every coded block of bands 0–3 equals the 5/3 transform of the COG (2015: 16,805,648 +
 16,723,728 + 16,838,416 + 16,516,112 coefficients; 2020: 18,921,232 + 21,466,640 + 20,238,352 + 18,711,312), with no
 disagreement; subtracting 32768 first, as the dynamic-range level might suggest, breaks every LL coefficient. Band 4
-is alpha with its LL at 65535. Decoded at the
-midpoint, the files come within rms 938–940 (2015) and 596–628 (2020) of the source in 16-bit units, bias below 0.3
+is alpha with its LL at 65535. Decoded, the files come within rms 938–940 (2015) and 596–628 (2020) of the source in
+16-bit units, bias below 0.3
 (`MrSidTests.Mg4_SixteenBitFilesDecodeNearTheirSources`, with `MRSID_MG4_16_ORACLE`). 16-bit MG4 pixels are
 decoded as `Rgba64`. The 8-bit MG3 files of the same tiles (`IMAGE::MODIFICATIONS` `CHANGED-DATATYPE`) were encoded
 from the 16-bit samples divided by 257: their decodes' 16×16 block means agree with `source/257` to rms 0.31–0.39 and a
@@ -954,15 +983,18 @@ synthesis, gives the histograms exactly (see [Bands](#mg3-and-mg4-bands)); re-tr
 full-resolution picture does not quite return it. The UAE `.aux.xml` files carry only the coordinate system and
 geotransform, and their ERDAS `.aux` files no statistics, so there is no published decode to compare them with.
 
-The midpoint fill is the one unrecovered choice in these numbers. Why the CT 2016 MG4 file comes out at rms about 6
+The figures above were measured with the midpoint fill 2^(*p*−1) this decoder used before. With the recovered rule the
+full-resolution rms is 5.96, 5.83, 6.10 (CT 2016 MG4), 0.98, 0.94, 1.05 (UAE 10:1), 1.83, 1.79, 1.89 (20:1) and 5.64,
+5.59, 5.71 (100:1), biases below 0.01; the 16-bit New Jersey tiles do not change (938–940, 596–628). Why the CT 2016
+MG4 file comes out at rms about 6
 at full resolution where the MG3 file of the same tile, also 20:1, comes out at 3.2–4.2 was not examined; the MG4 file
 spends its budget on five bands instead of three.
 
 ### MG3: what is still open
 
-* **The vendor's lossy reconstruction** (see Reconstruction). Every published multi-band and single-band lossy
-  figure that depends on it is matched by no rule tried. Lossy MG3 and all MG4 pixels are decoded with the midpoint
-  fill regardless, so they are a faithful decode of the kept bits but not claimed to be the SDK's output.
+* **The reconstruction rule for MG4.** It is recovered for MG3 (see Reconstruction) and applied to MG4 too, which
+  shares the codestream; no decode of an MG4 file by the vendor's software was found to confirm it. Nor was one of a
+  lossy coarsest LL, which no file examined has; the rule is applied there as to every other block.
 * **A coarsest LL larger than one 64×64 block**, and level delays above level 7 (images over 16384 rows): the latency
   model predicts *d* = 2^(*k*−7) and 2^(*k*−6) there, but no file checks it. The New Jersey tiles have 11 levels,
   but at 5000 rows no part of a level above 6 has 64 full rows, so they exercise only the pipeline's tail order (which
@@ -1025,14 +1057,20 @@ downloaded or run), and what each held:
 | Source | What it held | Result |
 | --- | --- | --- |
 | GDAL `autotest/gdrivers/mrsid.py`, current | statistics only (as above) | already used |
-| its history (`api.github.com/repos/OSGeo/gdal/commits?path=autotest/gdrivers/mrsid.py`, revisions a5edba0, facb118, 14e4956) | checksums 54132, 12816 (MG2) and 26456 (MG3), 2005–2007; statistics unchanged since May 2007 | MG2 overview 3 exact; MG2 full off at ties; MG3 rule not found (see [GDAL checksums](#gdal-checksums), Reconstruction) |
+| its history (`api.github.com/repos/OSGeo/gdal/commits?path=autotest/gdrivers/mrsid.py`, revisions a5edba0, facb118, 14e4956) | checksums 54132, 12816 (MG2) and 26456 (MG3), 2005–2007; statistics unchanged since May 2007 | MG2 overview 3 exact; MG2 full off at ties; MG3: 26456 and the statistics reproduced by the rule recovered from North Carolina (see [GDAL checksums](#gdal-checksums), Reconstruction) |
 | GDAL `autotest/gdrivers/data/sid/` | only `mercator.sid` and `mercator_new.sid` | nothing new |
 | `download.osgeo.org/gdal/data/mrsid/` (`lossless-mg3`, `lossy-mg3`, `lossy-mg2`) | `.sid` files only, no `.aux.xml` or other SDK output | nothing new |
 | MapServer msautotest, QGIS, GeoServer, OpenLayers, Orfeo, ossim, GRASS (web search; GitHub code search was rate-limited after its first page) | no MrSID fixture with expected output found | none |
 | New Jersey OGIS imagery bucket `njogis-imagery` (2015 `sid/`, `MG3/`, `cog/`; 2020 `MG4/`, `MG3/`, `cog/`) | lossy 16-bit MG4 and 8-bit MG3 tiles with the 16-bit COG they were encoded from; the 2015 metadata calls the MG4 files lossless, but they are 10:1 and cut planes | 16-bit MG4 coding settled (see [MG4 pixels](#mg4-pixels)) |
 | New Jersey WMS `img.nj.gov/imagerywms/Natural2015`, `Natural2020` (LizardTech Express Server, native EPSG:6527, 1 ft, `image/tiff` 8-bit) | 1:1 renderings of tile A15B12; aligned with `BBOX=225000.5,353999.5,226000.5,354999.5` (the server takes `XY_ORIGIN` as the corner) and mapped by `round(v/257)` | not a decode of the published files: on a 1000×1000 window it is closer to the source than any decode of the file can be (rms 2.38 against 3.02 at full resolution, 0.65 against 0.89 at 4×4 means), so the server reads a different, less compressed encode. Every reconstruction rule tried leaves mean \|error\| 1.34–1.56 against it; it cannot settle the rule |
 | LizardTech sample page, USGS mrdata MrSID catalogue | the UAE samples already used; two catalogue entries with no paired raster | nothing new |
-| web searches for lossless colour MrSID files with their source and for 16-bit or very large samples (state orthophoto portals) | Indiana's 2021–2024 tiles (20:1 MG4 beside uncompressed GeoTIFFs, not downloaded) and North Carolina's (MG4, world files only); no lossless colour file, no image over 16384 rows with its source, no coarsest LL over 64×64 | none beyond New Jersey; Indiana is a further lossy pair of the CT kind |
+| web searches for lossless colour MrSID files with their source and for 16-bit or very large samples (state orthophoto portals) | Indiana's 2021–2024 tiles (20:1 MG4 beside uncompressed GeoTIFFs) and North Carolina's current MG4 tiles (world files only); no lossless colour file, no image over 16384 rows with its source, no coarsest LL over 64×64 | none beyond New Jersey; Indiana and North Carolina are taken up below |
+| Search for decodes: rasters published as "converted from MrSID", `mrsiddecode` or GDAL output beside the `.sid` they came from (state, county and city portals, data.gov, source.coop, archive.org) | DC (2015–2021), MassGIS 2013/14, King County 2010, Racine County 2005/2015, DVRPC 2000, Sonoma, Vancouver 2008, NOAA St. John 2007: the TIFF is the source the `.sid` was made from, or only one of the two is offered | none; leads below |
+| Indiana IGIO, `s3://gisimageryingov` (`imagerymrsid/statewide/2021`–`2026`, `imageryraw`, `imageryoptimized`, `archive/`) | 2021+ tiles: MG4 at 20:1 (`IN2021_00701998_06.sid`, 5000², 11 levels, GeoExpress 10.0) beside the 100,046,979-byte TIFF that its `IMAGE::INPUT_FILE_SIZE` names, so a source; the `.sid.aux.xml` beside each holds GDAL's approximate statistics of the 79×79 overview (means ×6241 are whole: 855,007, 781,464, 671,405, 1,005,896), but every block from level 6 up is lossless, so they do not depend on the reconstruction. Five bands with header bytes `08 0A` (colour transform plus NIR and alpha), a layout this decoder does not take. 1998 DOQQs: ERDAS IMAGINE TIFFs, no `.sid`; 2005–2019: TIFF and COG only (the MG3 tiles of 2005 are on IU's ISDP, made from the TIFFs) | sources, no decode |
+| Tennessee historical imagery 1997–2006, COGs "converted from MrSID" at `source.coop/giswqs/tn-imagery` with the county `.sid` files on the state's Google Drive | genuine vendor decodes, deflate, lossless (Hamblen 2001: 63000×52000, one band), but every county file checked is MG2 (`msid 01`): Hamblen 2001, Houston and Lake 2005, Clay, Grundy and Bledsoe 2006, each 95–212 MB; TDOT's 2006+ county mosaics are MG3 (Clay 2010, 2.4 GB) with no decode beside them | MG2 decodes of very large files; not used |
+| New Jersey bucket, the other years | 1930: MG4 mosaics (GeoExpress 8.5, 6.5 ft, from an LZW TIFF mosaic) and 7.13 ft paletted COG tiles cut from a different raster; 2007, 2012: 16-bit four-band COG sources beside 8-bit `.sid` files; 2002, 1977: COG only; 1970, 1995: `.sid` only, `.aux.xml` approximate statistics | no decode beside its `.sid` |
+| North Carolina, `s3://dit-cgia-gis-data/orthoimagery-program/tiles/<year>/` | 1995–2009: `sids/` and `cogs/` only, no TIFF; each COG's GDAL metadata repeats its `.sid`'s `IMAGE__*` records, so GDAL made it from that file with the vendor's SDK. JPEG-in-TIFF, quality 85, 4:2:0. MG2 for 1998 (Avery) and 2009 (Vance), MG3 for 2005 (Wake), 2007 (Dare) and 2008 (Orange); 2010: `.sid` and JPEG MRFs; 2012 on: TIFF sources | **the vendor-decode oracle**: re-encoded with the COGs' tables, the recovered rule gives all 193,069,056 quantised coefficients of 491 JPEG tiles of three MG3 files (see Reconstruction) |
+| The University of Alabama's Express Server 9.5 (`cartweb.geography.ua.edu/lizardtech/iserv`) | `getimage` renders at the natural levels, so it would give an exact decode, but the `.sid` files it serves (historical maps) are not published | no pair |
 
 ## Unknown
 
@@ -1040,7 +1078,7 @@ downloaded or run), and what each held:
 * MG3 beyond one or three 8-bit bands, MG4 beyond the two band layouts under [MG4 pixels](#mg4-pixels), a coarsest LL
   over one block, the meaning of header bytes 0x32–0x33 beyond those layouts, the older codestream of `meg_cr20.sid`, the
   colour transform's tie rule and exact fixed-point factors (see [The colour transform](#the-colour-transform)), and
-  the vendor's lossy reconstruction (see [MG3: what is still open](#mg3-what-is-still-open)).
+  whether MG4 reconstructs cut planes as MG3 does (see [MG3: what is still open](#mg3-what-is-still-open)).
 * The unnamed fixed-header fields listed above, the meaning of `IMAGE::COLOR_SCHEME` codes, and metadata types 4, 8
   and 9.
 * MG3/MG4 composite (mosaic) files, 16-bit MG4 rasters in layouts other than `05 01`, floating-point MG4 rasters,

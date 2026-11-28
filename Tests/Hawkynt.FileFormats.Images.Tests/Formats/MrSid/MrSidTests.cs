@@ -408,12 +408,13 @@ public sealed class MrSidTests {
   }
 
   /// <summary>
-  /// <c>mercator_new.sid</c> is a lossy MG3 file, so nothing pins its pixels exactly: the hash is this decoder's own
-  /// output, which an independent implementation of the same model (the one that reproduces the 24 lossless OSGeo
-  /// files exactly, see <see cref="Mg3_LosslessFilesDecodeToTheirSources"/>) also produces. GDAL's statistics for the
-  /// file are 0, 255, 103.112, 52.477; the decoder reconstructs cut bit-planes at their midpoint, which comes out at
-  /// 103.141 and 52.681, so they are held only loosely. GDAL's autotest also asserted a checksum, 26456, until 2007; this
-  /// decoder gives 25828, and no reconstruction rule tried gives 26456 together with the statistics (see <c>SPEC.md</c>).
+  /// <c>mercator_new.sid</c> is a lossy MG3 file, and GDAL's autotest published what the vendor's decoder made of it:
+  /// statistics 0, 255, 103.112, 52.477 (still asserted), and from 2005 to November 2007 the checksum 26456. Cut
+  /// bit-planes filled with (2^p − 1)/2, rounded down at even and up at odd positions of each block's raster order,
+  /// reproduce all of them: the checksum exactly and the statistics to every printed digit (103.1124, 52.4770). The
+  /// hash pins this decoder's output, which is therefore the SDK's. The 65×65 overview GDAL takes its approximate
+  /// statistics from (0, 255, 102.684, 51.614) comes out the same from these coefficients (see <c>SPEC.md</c>,
+  /// "Reconstruction").
   /// </summary>
   [Test]
   [Category("Unit")]
@@ -422,14 +423,14 @@ public sealed class MrSidTests {
     Assert.Multiple(() => {
       Assert.That((image.Width, image.Height, image.Format), Is.EqualTo((515, 515, PixelFormat.Gray8)));
       Assert.That(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(image.PixelData)),
-        Is.EqualTo("1C4E5259882B84D7720FE5059A1D4559AB1EC2834511F733A3172AB3AA473F5A"));
+        Is.EqualTo("0D8DE55E33E08AC1E0A31C867F192919C1467105910B041D9EBD4B4FABA18533"));
       var samples = image.PixelData.Select(static b => (double)b).ToArray();
       var mean = samples.Average();
       var deviation = Math.Sqrt(samples.Select(v => (v - mean) * (v - mean)).Average());
       Assert.That((samples.Min(), samples.Max()), Is.EqualTo((0.0, 255.0)));
-      Assert.That(mean, Is.EqualTo(103.112).Within(0.05));
-      Assert.That(deviation, Is.EqualTo(52.477).Within(0.25));
-      Assert.That(GdalChecksum(image.PixelData, 515, 515), Is.EqualTo(25828));
+      Assert.That(mean, Is.EqualTo(103.112).Within(5e-4));
+      Assert.That(deviation, Is.EqualTo(52.477).Within(5e-4));
+      Assert.That(GdalChecksum(image.PixelData, 515, 515), Is.EqualTo(26456));
     });
   }
 
@@ -954,6 +955,44 @@ public sealed class MrSidTests {
       ++checkedFiles;
     }
     Assert.That(checkedFiles, Is.GreaterThan(0), "No 16-bit MG4 file with its source found in the oracle directory.");
+  }
+
+  /// <summary>
+  /// Lossy MG3 files against the vendor's decodes of them. North Carolina publishes its 1995–2009 orthophoto tiles as
+  /// MrSID beside cloud-optimised GeoTIFFs that GDAL made from those very files (their GDAL metadata carries the
+  /// <c>.sid</c>'s own <c>IMAGE__*</c> records), at <c>s3://dit-cgia-gis-data/orthoimagery-program/tiles/&lt;year&gt;/{sids,cogs}/</c>.
+  /// The COGs are JPEG-compressed (quality 85, 4:2:0), so they are not compared directly: these decodes, re-encoded
+  /// with the COGs' own quantisation tables (libjpeg via Pillow), give every quantised coefficient of every interior
+  /// tile checked in the three COGs, 193,069,056 of them, where the midpoint fill this decoder used before matched 92%
+  /// of the luminance coefficients of <c>070701</c> and 96% of <c>c2005_0607_005</c>. That comparison needs a JPEG
+  /// encoder bit-exact with libjpeg, so the hashes of the decodes it confirmed are held here instead.
+  /// <c>MRSID_MG3_VENDOR_ORACLE</c> names a directory holding any of <c>2008/sids/orange/070701.sid</c>,
+  /// <c>2007/sids/dare/0505.sid</c> and <c>2005/sids/wake/c2005_0607_005.sid</c>, under their file names.
+  /// </summary>
+  [Test]
+  [Explicit("Needs MRSID_MG3_VENDOR_ORACLE pointing at North Carolina MG3 tiles.")]
+  [Category("Integration")]
+  public void Mg3_LossyFilesDecodeLikeTheVendor() {
+    var directory = Environment.GetEnvironmentVariable("MRSID_MG3_VENDOR_ORACLE");
+    if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory))
+      Assert.Ignore("MRSID_MG3_VENDOR_ORACLE is not set to an existing directory.");
+
+    var checkedFiles = 0;
+    foreach (var (name, size, sha256) in new[] {
+      ("070701.sid", 10000, "C53AA7C2F14DFB18302C3E854B7661CF62F0A53F1A23F57BFC20C0FB4633D748"),
+      ("0505.sid", 10000, "F1DBD30F869C434EDD231905FE5F13369D7DA6D5BFDF759845DA712042A6015E"),
+      ("c2005_0607_005.sid", 5000, "A86104B4D3C073004BA6F57C9C0A82859A9857997F4B2620BDF2F12EE0980F50"),
+    }) {
+      var path = Path.Combine(directory!, name);
+      if (!File.Exists(path))
+        continue;
+
+      var image = MrSidFile.ToRawImage(MrSidReader.FromBytes(File.ReadAllBytes(path)));
+      Assert.That((image.Format, image.Width, image.Height), Is.EqualTo((PixelFormat.Rgb24, size, size)), name);
+      Assert.That(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(image.PixelData)), Is.EqualTo(sha256), name);
+      ++checkedFiles;
+    }
+    Assert.That(checkedFiles, Is.GreaterThan(0), "No North Carolina MG3 tile found in the oracle directory.");
   }
 
   /// <summary>The full-resolution image of a little-endian, tiled, deflate, chunky 16-bit TIFF, as the New Jersey COGs are.</summary>

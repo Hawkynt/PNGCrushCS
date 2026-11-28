@@ -28,8 +28,12 @@ namespace FileFormat.MrSid;
 ///   codestream.</item>
 /// </list>
 /// <para>
-/// A lossy file is a lossless one with trailing planes cut per block. Its coefficients are reconstructed at the
-/// middle of the interval the planes left open; that choice is this decoder's, not a recovered one.
+/// A lossy file is a lossless one with trailing planes cut per block. A significant coefficient whose lowest
+/// <c>p</c> bits were cut is put at the middle of the integer interval they leave open, (2^p − 1)/2 above its kept
+/// magnitude, rounded down at even and up at odd positions of the block's raster order (see
+/// <see cref="_DecodeBlock"/>). That rule was recovered from the vendor's own decodes: it reproduces GDAL's 2005–2007
+/// checksum and statistics of <c>mercator_new.sid</c> and, through JPEG re-encoding, every quantised coefficient of
+/// North Carolina's orthophoto COGs that were converted from their MG3 tiles (see <c>SPEC.md</c>, "Reconstruction").
 /// </para>
 /// </remarks>
 internal static class MrSidMg3Decoder {
@@ -369,7 +373,11 @@ internal static class MrSidMg3Decoder {
     return planes;
   }
 
-  /// <summary>Decodes one block's coded planes into signed coefficients, row-major.</summary>
+  /// <summary>
+  /// Decodes one block's coded planes into signed coefficients, row-major. When the block's lowest coded plane is
+  /// <c>p</c> &gt; 0, each significant coefficient gets 2^(p−1) − 1 added to its magnitude at an even position of the
+  /// block's raster order and 2^(p−1) at an odd one: on average (2^p − 1)/2, the middle of the integer interval.
+  /// </summary>
   private static int[] _DecodeBlock(byte[] codestream, List<Plane> planes, int width, int height, Band band) {
     var count = width * height;
     var magnitude = new int[count];
@@ -442,10 +450,12 @@ internal static class MrSidMg3Decoder {
       lowest = plane.Bit;
     }
 
-    var half = lowest > 0 && lowest < _PLANES_PER_BLOCK ? 1 << (lowest - 1) : 0;
+    // Cut planes: (2^p − 1)/2, a half-integer, rounded down at even and up at odd raster positions of the block,
+    // i.e. 2^(p−1) − 1 + (i & 1). Nothing is added to a lossless block or to a coefficient that never became significant.
+    var low = lowest > 0 && lowest < _PLANES_PER_BLOCK ? (1 << (lowest - 1)) - 1 : -1;
     var coefficients = new int[count];
     for (var i = 0; i < count; ++i) {
-      var value = significant[i] ? magnitude[i] + half : magnitude[i];
+      var value = significant[i] && low >= 0 ? magnitude[i] + low + (i & 1) : magnitude[i];
       coefficients[i] = negative[i] ? -value : value;
     }
     return coefficients;
