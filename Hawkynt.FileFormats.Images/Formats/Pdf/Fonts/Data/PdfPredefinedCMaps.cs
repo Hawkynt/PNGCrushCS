@@ -19,7 +19,7 @@ namespace FileFormat.Pdf.Fonts.Data;
 /// </remarks>
 internal static class PdfPredefinedCMaps {
 
-  private const string _Resource = "FileFormat.Pdf.Fonts.Data.CMaps.cmaps.bin.br";
+  private const string _Resource = "FileFormat.Pdf.Fonts.Data.CMaps.cmaps.br";
 
   internal sealed record Record(
     string Name,

@@ -22,7 +22,7 @@ namespace FileFormat.Pdf.Fonts.Data;
 /// They reach the vertical-form CIDs, whose Unicode value is the horizontal character and whose glyph
 /// is that character's vertical alternate.</item>
 /// <item>Adobe's ToUnicode CMap of the collection (<c>Adobe-Japan1-UCS2</c> and its kin, from
-/// adobe-type-tools/mapping-resources-pdf, BSD-3-Clause, packed into <c>CMaps/cid2unicode.bin.br</c>
+/// adobe-type-tools/mapping-resources-pdf, BSD-3-Clause, packed into <c>CMaps/cid2unicode.br</c>
 /// by <c>CMaps/pack_cid_unicode.py</c>), which covers CIDs no encoding reaches, such as the
 /// proportional and alternate forms; only CIDs it maps to a single character count.</item>
 /// </list>
@@ -31,7 +31,7 @@ namespace FileFormat.Pdf.Fonts.Data;
 /// </remarks>
 internal sealed class PdfCidToUnicode {
 
-  private const string _Resource = "FileFormat.Pdf.Fonts.Data.CMaps.cid2unicode.bin.br";
+  private const string _Resource = "FileFormat.Pdf.Fonts.Data.CMaps.cid2unicode.br";
 
   private static readonly Lazy<Dictionary<string, (int Cid, int Length, int Unicode)[]>> _Adobe = new(_LoadAdobe);
   private static readonly ConcurrentDictionary<string, Lazy<PdfCidToUnicode?>> _Tables = new(StringComparer.Ordinal);

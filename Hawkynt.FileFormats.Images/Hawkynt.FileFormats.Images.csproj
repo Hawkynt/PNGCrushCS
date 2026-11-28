@@ -78,10 +78,12 @@
   </ItemGroup>
 
   <!-- Adobe's predefined CMaps (cmap-resources, BSD-3-Clause), repacked by pack_cmaps.py and
-       Brotli-compressed; the licence travels inside the assembly beside them. -->
+       Brotli-compressed; the licence travels inside the assembly beside them. Neither packed file
+       may be named <name>.<segment>.br with a segment that names a culture: AssignCulture moves
+       such a file into a satellite assembly, and Windows knows "bin" as Bini. -->
   <ItemGroup>
-    <EmbeddedResource Include="Formats\Pdf\Fonts\Data\CMaps\cmaps.bin.br"
-                      LogicalName="FileFormat.Pdf.Fonts.Data.CMaps.cmaps.bin.br" />
+    <EmbeddedResource Include="Formats\Pdf\Fonts\Data\CMaps\cmaps.br"
+                      LogicalName="FileFormat.Pdf.Fonts.Data.CMaps.cmaps.br" />
     <EmbeddedResource Include="Formats\Pdf\Fonts\Data\CMaps\LICENSE-cmap-resources.txt"
                       LogicalName="FileFormat.Pdf.Fonts.Data.CMaps.LICENSE-cmap-resources.txt" />
   </ItemGroup>
@@ -90,8 +92,8 @@
        pack_cid_unicode.py and Brotli-compressed, for drawing a non-embedded CID font with an
        installed one; the licence travels inside the assembly beside them. -->
   <ItemGroup>
-    <EmbeddedResource Include="Formats\Pdf\Fonts\Data\CMaps\cid2unicode.bin.br"
-                      LogicalName="FileFormat.Pdf.Fonts.Data.CMaps.cid2unicode.bin.br" />
+    <EmbeddedResource Include="Formats\Pdf\Fonts\Data\CMaps\cid2unicode.br"
+                      LogicalName="FileFormat.Pdf.Fonts.Data.CMaps.cid2unicode.br" />
     <EmbeddedResource Include="Formats\Pdf\Fonts\Data\CMaps\LICENSE-mapping-resources-pdf.txt"
                       LogicalName="FileFormat.Pdf.Fonts.Data.CMaps.LICENSE-mapping-resources-pdf.txt" />
   </ItemGroup>

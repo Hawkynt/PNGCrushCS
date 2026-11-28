@@ -1,6 +1,6 @@
-"""Packs Adobe's CID-to-Unicode maps (adobe-type-tools/mapping-resources-pdf) into cid2unicode.bin.br.
+"""Packs Adobe's CID-to-Unicode maps (adobe-type-tools/mapping-resources-pdf) into cid2unicode.br.
 
-Run with: python3 pack_cid_unicode.py <mapping-resources-pdf checkout> <output.bin.br>
+Run with: python3 pack_cid_unicode.py <mapping-resources-pdf checkout> <output.br>
 
 The four ToUnicode CMaps of pdf2unicode/ (Adobe-CNS1-UCS2, Adobe-GB1-UCS2, Adobe-Japan1-UCS2 and
 Adobe-Korea1-UCS2) are read; every CID their bfchar and bfrange entries give exactly one Unicode

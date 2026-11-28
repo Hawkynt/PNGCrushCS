@@ -1,6 +1,6 @@
-"""Packs Adobe's predefined CMaps (adobe-type-tools/cmap-resources) into cmaps.bin.br.
+"""Packs Adobe's predefined CMaps (adobe-type-tools/cmap-resources) into cmaps.br.
 
-Run with: python3 pack_cmaps.py <cmap-resources checkout> <output.bin.br>
+Run with: python3 pack_cmaps.py <cmap-resources checkout> <output.br>
 
 Every CMap file under <ordering>/CMap/ is read except the deprecated Adobe-Japan2 set, the
 UTF-8 encodings (PDF has no use for them) and the Adobe-<ordering>-<supplement> CID-to-CID maps.
