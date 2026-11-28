@@ -147,9 +147,62 @@ public sealed class MrSidTests {
 
   [Test]
   [Category("Unit")]
-  public void ToRawImage_RefusesMultiBandMg3() {
-    var file = MrSidReader.FromBytes(_Fixture("mercator_new.sid")) with { BandCount = 3 };
-    Assert.That(Assert.Throws<NotSupportedException>(() => MrSidFile.ToRawImage(file))!.Message, Does.Contain("one 8-bit band"));
+  public void ToRawImage_RefusesMg3OfOtherBandCounts() {
+    foreach (var bands in new[] { 2, 4 }) {
+      var file = MrSidReader.FromBytes(_Fixture("mercator_new.sid")) with { BandCount = bands };
+      Assert.That(Assert.Throws<NotSupportedException>(() => MrSidFile.ToRawImage(file))!.Message, Does.Contain("three 8-bit colour bands"));
+    }
+  }
+
+  /// <summary>
+  /// Coefficient triplets of <c>995935_sw.sid</c> (CT ECO 2016, the three-band MG3 tile) against the 5/3 coefficients of
+  /// its source GeoTIFF at the same position, both lossless there, given as (R, G, B) → (Y, C₁, C₂) with G shifted to
+  /// 100, which the transform carries into Y alone. The first five lie within 10⁻⁴ of a rounding tie in the last
+  /// lifting step: the factors rounded to 2⁻¹⁴ get them right, the exact ones do not.
+  /// </summary>
+  [TestCase(48, 100, 110, 85, -68, -16)]
+  [TestCase(52, 100, 118, 87, -68, -9)]
+  [TestCase(60, 100, 133, 91, -68, 4)]
+  [TestCase(59, 100, 132, 91, -68, 3)]
+  [TestCase(151, 100, 88, 115, 68, 14)]
+  [TestCase(103, 100, 100, 101, 4, 2)]
+  [TestCase(102, 100, 100, 101, 2, 0)]
+  [TestCase(117, 100, 77, 103, 35, -7)]
+  [TestCase(100, 100, 100, 100, 0, 0)]
+  [Category("Unit")]
+  public void ColourTransform_ReproducesTheThreeBandOracle(int r, int g, int b, int y, int first, int second)
+    => Assert.That(_ForwardColour(r, g, b), Is.EqualTo((y, first, second)));
+
+  /// <summary>
+  /// A lossless three-band MG3 file built here (every plane raw, the layout of <c>SPEC.md</c>) from a picture with
+  /// saturated colours must decode to that picture exactly, so the decoder's colour step is the exact inverse of the
+  /// transform <see cref="ColourTransform_ReproducesTheThreeBandOracle"/> pins.
+  /// </summary>
+  [Test]
+  [Category("Unit")]
+  public void ToRawImage_DecodesALosslessThreeBandMg3ToItsSource() {
+    const int width = 48, height = 40, levels = 2;
+    var random = new Random(626);
+    var source = new byte[width * height * 3];
+    for (var y = 0; y < height; ++y)
+      for (var x = 0; x < width; ++x) {
+        var at = 3 * (y * width + x);
+        if (x < 16) {
+          source[at] = (byte)(y * 6);
+          source[at + 1] = (byte)(255 - x * 15);
+          source[at + 2] = (byte)((x + y) % 2 == 0 ? 0 : 255);
+        } else
+          for (var c = 0; c < 3; ++c)
+            source[at + c] = (byte)random.Next(256);
+      }
+
+    var file = MrSidReader.FromBytes(_SyntheticThreeBandMg3(source, width, height, levels));
+    var image = MrSidFile.ToRawImage(file);
+    Assert.Multiple(() => {
+      Assert.That((file.Generation, file.BandCount), Is.EqualTo((MrSidGeneration.Mg3, 3)));
+      Assert.That((image.Width, image.Height, image.Format), Is.EqualTo((width, height, PixelFormat.Rgb24)));
+      Assert.That(image.PixelData, Is.EqualTo(source));
+    });
   }
 
   [Test]
@@ -396,6 +449,173 @@ public sealed class MrSidTests {
 
     Assert.That(seen, Is.GreaterThan(0), "No .sid file found in the corpus directory.");
     TestContext.Out.WriteLine($"{seen} MrSID files read.");
+  }
+
+  /// <summary>The encoder's colour transform: US 7,454,084's lifting factorisation of the YIQ matrix, factors in units of 2⁻¹⁴.</summary>
+  private static (int Y, int First, int Second) _ForwardColour(int r, int g, int b) {
+    static int Round(long numerator) => (int)((numerator + 8192) >> 14);
+    int dr = r - b, dg = g - b;
+    var y0 = b + Round(-11469L * dr + 3574L * dg);
+    var y1 = dr + Round(6256L * dg);
+    var z = dg + Round(-19309L * y1);
+    return (y0 + y1, -z, Round(-19637L * z) - y1);
+  }
+
+  private static int _RoundHalfEven(int numerator, int denominator) {
+    var quotient = (int)Math.Floor((double)numerator / denominator);
+    var twice = 2 * (numerator - quotient * denominator);
+    return twice > denominator || (twice == denominator && (quotient & 1) != 0) ? quotient + 1 : quotient;
+  }
+
+  /// <summary>Forward reversible 5/3 on one line: low samples first, then high, both lifting steps rounding half to even.</summary>
+  private static int[] _Forward53(int[] x) {
+    var n = x.Length;
+    if (n == 1)
+      return [x[0]];
+    int low = (n + 1) / 2, high = n / 2;
+    var d = new int[high];
+    for (var i = 0; i < high; ++i)
+      d[i] = x[2 * i + 1] - _RoundHalfEven(x[2 * i] + x[2 * i + 2 < n ? 2 * i + 2 : 2 * i], 2);
+    var result = new int[n];
+    for (var i = 0; i < low; ++i)
+      result[i] = x[2 * i] + _RoundHalfEven(d[i > 0 ? i - 1 : 0] + d[i < high ? i : high - 1], 4);
+    d.CopyTo(result, low);
+    return result;
+  }
+
+  /// <summary>
+  /// Encodes a lossless MG3 file of three 8-bit bands with every bit-plane raw. It handles only pictures under 128 rows
+  /// whose subbands each fit one 64×64 block, so that the block order is the coarsest LL and then, per level from the
+  /// coarsest, one LL placeholder, HL, LH and HH.
+  /// </summary>
+  private static byte[] _SyntheticThreeBandMg3(byte[] rgb, int width, int height, int levels) {
+    // Each band transformed in place, rows first, then columns, per level; then the colour transform per coefficient.
+    var coefficients = new int[3][,];
+    for (var band = 0; band < 3; ++band) {
+      var a = new int[height, width];
+      for (var y = 0; y < height; ++y)
+        for (var x = 0; x < width; ++x)
+          a[y, x] = rgb[3 * (y * width + x) + band];
+      for (int level = 0, h = height, w = width; level < levels; ++level, h = (h + 1) / 2, w = (w + 1) / 2) {
+        for (var y = 0; y < h; ++y) {
+          var line = _Forward53([.. Enumerable.Range(0, w).Select(x => a[y, x])]);
+          for (var x = 0; x < w; ++x)
+            a[y, x] = line[x];
+        }
+        for (var x = 0; x < w; ++x) {
+          var line = _Forward53([.. Enumerable.Range(0, h).Select(y => a[y, x])]);
+          for (var y = 0; y < h; ++y)
+            a[y, x] = line[y];
+        }
+      }
+      coefficients[band] = a;
+    }
+
+    for (var y = 0; y < height; ++y)
+      for (var x = 0; x < width; ++x)
+        (coefficients[0][y, x], coefficients[1][y, x], coefficients[2][y, x])
+          = _ForwardColour(coefficients[0][y, x], coefficients[1][y, x], coefficients[2][y, x]);
+
+    // Block slots as (top, left, rows, columns) in the in-place layout; null for an LL placeholder.
+    var inputs = new List<(int Rows, int Columns)>();
+    for (int level = 0, h = height, w = width; level < levels; ++level, h = (h + 1) / 2, w = (w + 1) / 2)
+      inputs.Add((h, w));
+    var slots = new List<(int Top, int Left, int Rows, int Columns)?> { (0, 0, (inputs[^1].Rows + 1) / 2, (inputs[^1].Columns + 1) / 2) };
+    for (var level = levels; level >= 1; --level) {
+      var (h, w) = inputs[level - 1];
+      int lowRows = (h + 1) / 2, lowColumns = (w + 1) / 2;
+      slots.Add(null);
+      slots.Add((0, lowColumns, lowRows, w / 2));
+      slots.Add((lowRows, 0, h / 2, lowColumns));
+      slots.Add((lowRows, lowColumns, h / 2, w / 2));
+    }
+
+    var data = new List<byte>();
+    var index = new List<byte>();
+    var planeCount = 0;
+    var skip = 0;
+    void Number(int flags, int value) {
+      index.Add((byte)(flags | (value & 0x1F) | (value >= 32 ? 0x20 : 0)));
+      for (value >>= 5; value > 0; value >>= 7)
+        index.Add((byte)((value & 0x7F) | (value >= 128 ? 0x80 : 0)));
+    }
+
+    foreach (var slot in slots)
+      for (var band = 0; band < 3; ++band) {
+        if (slot is not { } block) {
+          skip += 32;
+          continue;
+        }
+
+        var magnitude = new int[block.Rows, block.Columns];
+        var negative = new bool[block.Rows, block.Columns];
+        var largest = 0;
+        for (var y = 0; y < block.Rows; ++y)
+          for (var x = 0; x < block.Columns; ++x) {
+            var value = coefficients[band][block.Top + y, block.Left + x];
+            magnitude[y, x] = Math.Abs(value);
+            negative[y, x] = value < 0;
+            largest = Math.Max(largest, magnitude[y, x]);
+          }
+
+        var top = largest == 0 ? -1 : 31 - System.Numerics.BitOperations.LeadingZeroCount((uint)largest);
+        skip += 31 - top;
+        var significant = new bool[block.Rows, block.Columns];
+        int Sign(int y, int x) => y < 0 || x < 0 || y >= block.Rows || x >= block.Columns || !significant[y, x] ? 0 : negative[y, x] ? -1 : 1;
+        for (var bit = top; bit >= 0; --bit) {
+          var decisions = new List<bool>();
+          for (var y = 0; y < block.Rows; ++y)
+            for (var x = 0; x < block.Columns; ++x) {
+              var set = ((magnitude[y, x] >> bit) & 1) != 0;
+              decisions.Add(set);
+              if (significant[y, x] || !set)
+                continue;
+
+              // The sign is stored XORed with the prediction of T.800 Table D.3.
+              var horizontal = Math.Sign(Sign(y, x - 1) + Sign(y, x + 1));
+              var vertical = Math.Sign(Sign(y - 1, x) + Sign(y + 1, x));
+              decisions.Add(negative[y, x] ^ (horizontal < 0 || (horizontal == 0 && vertical < 0)));
+              significant[y, x] = true;
+            }
+
+          var bytes = new byte[(decisions.Count + 7) / 8];
+          for (var i = 0; i < decisions.Count; ++i)
+            if (decisions[i])
+              bytes[i >> 3] |= (byte)(0x80 >> (i & 7));
+          if (skip > 0)
+            Number(0, skip);
+          skip = 0;
+          Number(0xC0, bytes.Length);
+          data.AddRange([0, 0]);
+          data.AddRange(bytes);
+          ++planeCount;
+        }
+      }
+    if (skip > 0)
+      Number(0, skip);
+
+    var field = new byte[8];
+    var payload = new List<byte> { 1, 2 };
+    BinaryPrimitives.WriteUInt64BigEndian(field, (ulong)planeCount);
+    payload.AddRange(field);
+    BinaryPrimitives.WriteUInt64BigEndian(field, (ulong)(18 + data.Count));
+    payload.AddRange(field);
+    payload.AddRange(data);
+    payload.AddRange(index);
+
+    var header = new byte[0x3A];
+    "msid"u8.CopyTo(header);
+    header[4] = 3;
+    BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(0x1A), (uint)width);
+    BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(0x1E), (uint)height);
+    header[0x22] = (byte)levels;
+    header[0x24] = 3;
+    header[0x28] = 8;
+    var box = new byte[10];
+    box[0] = 0x04;
+    box[1] = 0x03;
+    BinaryPrimitives.WriteUInt64BigEndian(box.AsSpan(2), (ulong)payload.Count);
+    return [.. header, .. box, .. payload];
   }
 
   /// <summary>A generation 4 file in the layout GeoExpress 10 writes: header, codestream box, metadata box, georeference box.</summary>

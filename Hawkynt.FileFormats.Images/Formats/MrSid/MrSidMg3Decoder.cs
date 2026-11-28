@@ -6,7 +6,7 @@ using FileFormat.Jpeg2000.Codec;
 
 namespace FileFormat.MrSid;
 
-/// <summary>Decodes the pixels of a single-band 8-bit MrSID generation 3 codestream.</summary>
+/// <summary>Decodes the pixels of a single-band or three-band 8-bit MrSID generation 3 codestream.</summary>
 /// <remarks>
 /// <para>
 /// The coding was recovered from 24 lossless files against the rasters they were encoded from (see <c>SPEC.md</c>,
@@ -21,7 +21,10 @@ namespace FileFormat.MrSid;
 ///   subband orientation, sign contexts and the XOR sign prediction, refinement contexts) but none of its stripes or
 ///   passes;</item>
 ///   <item>the top planes MQ-coded, one codeword per plane, the 19 contexts carried from plane to plane within a
-///   block; the remaining planes the same decisions stored as raw bits.</item>
+///   block; the remaining planes the same decisions stored as raw bits;</item>
+///   <item>three-band files: the bands' blocks interleaved in one index, and a reversible colour transform applied to
+///   the wavelet coefficients (see <see cref="_InverseColour"/>), recovered against every kept bit of a lossy
+///   three-band file whose source raster is exact.</item>
 /// </list>
 /// <para>
 /// A lossy file is a lossless one with trailing planes cut per block. Its coefficients are reconstructed at the
@@ -48,7 +51,10 @@ internal static class MrSidMg3Decoder {
   /// <summary>A slot of the block order: a block of subband <paramref name="Band"/> at <paramref name="Level"/>, or a placeholder.</summary>
   private readonly record struct Slot(int Level, Band Band, int Row, int Column, bool Placeholder);
 
-  public static byte[] Decode(byte[] codestream, int width, int height, int levels) {
+  /// <summary>Decodes a codestream of one band (grey) or three colour bands into Gray8 or interleaved Rgb24 samples.</summary>
+  public static byte[] Decode(byte[] codestream, int width, int height, int levels, int bandCount = 1) {
+    if (bandCount is not (1 or 3))
+      throw new NotSupportedException($"MrSID MG3 decoding covers one band or three colour bands, not {bandCount}.");
     if (codestream.Length < _PAYLOAD_HEADER || codestream[0] != 1 || codestream[1] != 2)
       throw new InvalidDataException("MrSID MG3 codestream does not start with its 01 02 payload header.");
 
@@ -59,33 +65,39 @@ internal static class MrSidMg3Decoder {
 
     var sizes = _LevelSizes(width, height, levels);
     var slots = _SlotOrder(sizes);
-    var planes = _ReadIndex(codestream, (int)indexOffset, (int)planeCount, slots.Count);
+    var planes = _ReadIndex(codestream, (int)indexOffset, (int)planeCount, slots.Count * bandCount);
 
     var (llHeight, llWidth) = levels == 0 ? (height, width) : (sizes[levels - 1].LowRows, sizes[levels - 1].LowColumns);
-    var ll = new int[llHeight * llWidth];
-    var bands = new int[levels][][];
-    for (var level = 0; level < levels; ++level) {
-      var size = sizes[level];
-      bands[level] = [
-        new int[size.LowRows * size.HighColumns],
-        new int[size.HighRows * size.LowColumns],
-        new int[size.HighRows * size.HighColumns],
-      ];
+    var ll = new int[bandCount][];
+    var bands = new int[bandCount][][][];
+    for (var band = 0; band < bandCount; ++band) {
+      ll[band] = new int[llHeight * llWidth];
+      bands[band] = new int[levels][][];
+      for (var level = 0; level < levels; ++level) {
+        var size = sizes[level];
+        bands[band][level] = [
+          new int[size.LowRows * size.HighColumns],
+          new int[size.HighRows * size.LowColumns],
+          new int[size.HighRows * size.HighColumns],
+        ];
+      }
     }
 
-    for (var index = 0; index < slots.Count; ++index) {
+    // The bands share one index: subband block number = slot × band count + band.
+    for (var index = 0; index < planes.Length; ++index) {
       var blockPlanes = planes[index];
       if (blockPlanes is null)
         continue;
 
-      var slot = slots[index];
+      var slot = slots[index / bandCount];
+      var band = index % bandCount;
       if (slot.Placeholder)
-        throw new InvalidDataException($"MrSID MG3 index codes planes for slot {index}, which holds no block.");
+        throw new InvalidDataException($"MrSID MG3 index codes planes for slot {index / bandCount}, which holds no block.");
 
       int[] target;
       int stride, rows, columns;
       if (slot.Band == Band.LL)
-        (target, stride, rows, columns) = (ll, llWidth, llHeight, llWidth);
+        (target, stride, rows, columns) = (ll[band], llWidth, llHeight, llWidth);
       else {
         var size = sizes[slot.Level - 1];
         (rows, columns) = slot.Band switch {
@@ -93,7 +105,7 @@ internal static class MrSidMg3Decoder {
           Band.LH => (size.HighRows, size.LowColumns),
           _ => (size.HighRows, size.HighColumns),
         };
-        target = bands[slot.Level - 1][(int)slot.Band - 1];
+        target = bands[band][slot.Level - 1][(int)slot.Band - 1];
         stride = columns;
       }
 
@@ -106,16 +118,59 @@ internal static class MrSidMg3Decoder {
         block.AsSpan(y * blockWidth, blockWidth).CopyTo(target.AsSpan((top + y) * stride + left));
     }
 
-    var current = ll;
-    for (var level = levels - 1; level >= 0; --level) {
-      var size = sizes[level];
-      current = _Synthesize(current, bands[level], size);
+    if (bandCount == 3) {
+      _InverseColour(ll[0], ll[1], ll[2]);
+      for (var level = 0; level < levels; ++level)
+        for (var subband = 0; subband < 3; ++subband)
+          _InverseColour(bands[0][level][subband], bands[1][level][subband], bands[2][level][subband]);
     }
 
-    var pixels = new byte[width * height];
-    for (var i = 0; i < pixels.Length; ++i)
-      pixels[i] = (byte)Math.Clamp(current[i], 0, 255);
+    var pixels = new byte[width * height * bandCount];
+    for (var band = 0; band < bandCount; ++band) {
+      var current = ll[band];
+      for (var level = levels - 1; level >= 0; --level)
+        current = _Synthesize(current, bands[band][level], sizes[level]);
+      for (var i = 0; i < current.Length; ++i)
+        pixels[i * bandCount + band] = (byte)Math.Clamp(current[i], 0, 255);
+    }
     return pixels;
+  }
+
+  // The colour transform's lifting factors u₀₁, u₀₂, u₁₂, l and t in units of 2⁻¹⁴ (see _InverseColour).
+  private const int _COLOUR_SHIFT = 14;
+  private const long _COLOUR_HALF = 1L << (_COLOUR_SHIFT - 1);
+  private const long _COLOUR_U01 = -11469;
+  private const long _COLOUR_U02 = 3574;
+  private const long _COLOUR_U12 = 6256;
+  private const long _COLOUR_L21 = -19309;
+  private const long _COLOUR_T1 = -19637;
+
+  private static int _ColourRound(long numerator) => (int)((numerator + _COLOUR_HALF) >> _COLOUR_SHIFT);
+
+  /// <summary>
+  /// Turns the luminance and the two chrominance coefficients of a three-band file back into red, green and blue
+  /// coefficients, in place. The encoder transforms the integer wavelet coefficients of the three bands, the LL and
+  /// every subband alike, with five rounded lifting steps: US 7,454,084's ΠU₁LUΔ factorisation of the YIQ matrix
+  /// (0.30, 0.60, 0.10; 0.60, −0.28, −0.32; 0.21, −0.53, 0.32) with both chrominance rows divided by √0.2592 for
+  /// determinant ±1, its factors rounded to units of 2⁻¹⁴. Forward, with r = R − B and g = G − B:
+  /// <code>
+  /// y₀ = B + ⟨u₀₁·r + u₀₂·g⟩   y₁ = r + ⟨u₁₂·g⟩   z = g + ⟨l·y₁⟩
+  /// Y = y₀ + y₁                C₁ = −z            C₂ = ⟨t·z⟩ − y₁
+  /// </code>
+  /// where ⟨v⟩ = ⌊v + ½⌋. This method undoes those steps in reverse order.
+  /// </summary>
+  private static void _InverseColour(int[] luminance, int[] first, int[] second) {
+    for (var i = 0; i < luminance.Length; ++i) {
+      long z = -first[i];
+      long y1 = _ColourRound(_COLOUR_T1 * z) - second[i];
+      var y0 = luminance[i] - y1;
+      long g = z - _ColourRound(_COLOUR_L21 * y1);
+      long r = y1 - _ColourRound(_COLOUR_U12 * g);
+      var b = y0 - _ColourRound(_COLOUR_U01 * r + _COLOUR_U02 * g);
+      luminance[i] = (int)(r + b);
+      first[i] = (int)(g + b);
+      second[i] = (int)b;
+    }
   }
 
   /// <summary>The split of LL(k−1) at level k: low = ⌈n/2⌉ even samples, high = ⌊n/2⌋ odd samples, each direction.</summary>

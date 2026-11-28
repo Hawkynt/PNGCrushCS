@@ -11,9 +11,10 @@ namespace FileFormat.MrSid;
 /// <remarks>
 /// <para>
 /// The container is read for every generation: size, band count, resolution-level count, sample depth, the metadata
-/// database (GeoTIFF keys, WKT, encoder settings) and the georeferencing. Pixels are decoded for single-band 8-bit
-/// generation 3 files, whose coding was recovered from lossless files against the rasters they were encoded from and
-/// reproduces all 24 of them exactly (see <c>SPEC.md</c>); <see cref="ToRawImage"/> refuses every other kind by name.
+/// database (GeoTIFF keys, WKT, encoder settings) and the georeferencing. Pixels are decoded for 8-bit generation 3
+/// files of one or three bands, whose coding was recovered from lossless files against the rasters they were encoded
+/// from and reproduces all 24 of them exactly, and whose colour transform reproduces every kept bit of a three-band
+/// file with an exact source (see <c>SPEC.md</c>); <see cref="ToRawImage"/> refuses every other kind by name.
 /// The codestream has never been published. The only decoder is Extensis' Decode SDK, and its licence forbids
 /// reverse engineering and allows the SDK to be used only for building products that view MrSID files through it,
 /// so it serves neither as source nor as oracle. The MG2 coding has been recovered against decoded output others have
@@ -100,14 +101,15 @@ public sealed record MrSidFile : IImageFormatReader<MrSidFile>, IImageToRawImage
       $"MrSID {Name(fixedHeader.Generation)} wavelet");
   }
 
-  /// <summary>Decodes a single-band 8-bit MG3 picture; refuses every other kind.</summary>
+  /// <summary>Decodes an 8-bit MG3 picture of one band (grey) or three (colour); refuses every other kind.</summary>
   /// <remarks>
   /// A lossless MG3 file decodes to exactly the raster it was encoded from. A lossy one decodes its coefficients to the
   /// middle of the interval its kept bit-planes leave open, a choice of this decoder's: no decode by the vendor's
   /// software exists to settle it, and GDAL's statistics for <c>mercator_new.sid</c> differ from this decoder's in the
-  /// second decimal of the mean.
+  /// second decimal of the mean. Three-band files carry a colour transform in the wavelet domain; it reproduces every
+  /// kept bit of the one three-band file whose source raster is exact, but no lossless three-band file was available.
   /// </remarks>
-  /// <exception cref="NotSupportedException">MG2 or MG4, more than one band, a depth other than 8 bits, or a block layout not seen yet.</exception>
+  /// <exception cref="NotSupportedException">MG2 or MG4, a band count other than 1 or 3, a depth other than 8 bits, or a block layout not seen yet.</exception>
   /// <exception cref="System.IO.InvalidDataException">The codestream is damaged.</exception>
   public static RawImage ToRawImage(MrSidFile file) {
     ArgumentNullException.ThrowIfNull(file);
@@ -118,17 +120,16 @@ public sealed record MrSidFile : IImageFormatReader<MrSidFile>, IImageToRawImage
           ? "the coding recovered from the files is not yet bit-exact against published decodes."
           : "its coding is MG3's, but every file seen is lossy and the vendor's reconstruction of cut bit-planes has not been recovered.")
         + " The header, metadata and georeferencing are read.");
-    if (file.BandCount != 1 || file.BitsPerSample != 8)
+    if (file.BandCount is not (1 or 3) || file.BitsPerSample != 8)
       throw new NotSupportedException(
-        $"MrSID MG3 pixel decoding covers one 8-bit band; this file has {file.BandCount} band(s) of {file.BitsPerSample} bits, "
-        + "coded like single-band MG3 with the bands interleaved per block, but the vendor's lossy reconstruction and its "
-        + "three-band colour transform have not been recovered.");
+        $"MrSID MG3 pixel decoding covers one 8-bit band or three 8-bit colour bands; this file has {file.BandCount} band(s) of "
+        + $"{file.BitsPerSample} bits, and no such MG3 file has been seen.");
 
     return new() {
       Width = file.Width,
       Height = file.Height,
-      Format = PixelFormat.Gray8,
-      PixelData = MrSidMg3Decoder.Decode(file.Codestream, file.Width, file.Height, file.LevelCount),
+      Format = file.BandCount == 3 ? PixelFormat.Rgb24 : PixelFormat.Gray8,
+      PixelData = MrSidMg3Decoder.Decode(file.Codestream, file.Width, file.Height, file.LevelCount, file.BandCount),
     };
   }
 

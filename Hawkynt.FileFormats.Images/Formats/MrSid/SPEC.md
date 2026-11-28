@@ -9,8 +9,11 @@ their source rasters (see [MG3 and MG4: oracles](#mg3-and-mg4-oracles)). Against
 recovered — framing, plane index, block layout, wavelet, context model and MQ coder (see
 [MG3 codestream](#mg3-codestream)) — and all 24 decode to their sources exactly, so single-band 8-bit MG3 pixels are
 decoded. Multi-band MG3 and MG4 files use the same coding with the bands interleaved block by block; an MG4 tile with
-its source verifies that bit for bit, but its pixels depend on the vendor's lossy reconstruction and three-band files on
-a colour transform, neither recovered (see [MG3 and MG4: bands](#mg3-and-mg4-bands)), so those pixels are refused.
+its source verifies that bit for bit. Three-band files add a reversible colour transform on the wavelet coefficients,
+the integer lifting factorisation of LizardTech's US 7,454,084 applied to the YIQ matrix; it reproduces every kept bit
+of a three-band MG3 tile whose source is exact (see [MG3 and MG4: bands](#mg3-and-mg4-bands)), so three-band 8-bit MG3
+pixels are decoded too. MG4 pixels stay refused: every MG4 file seen is lossy, and the vendor's reconstruction of cut
+bit-planes is not recovered.
 
 ## Provenance, and why MG2 pixels are refused
 
@@ -65,7 +68,11 @@ a colour transform, neither recovered (see [MG3 and MG4: bands](#mg3-and-mg4-ban
   constants for the dither. Everything else is rung 4/5: my own analysis of the files, cross-checked against the
   oracles above. For MG3: the 24 lossless OSGeo files and their PCI GeoTIFF sources as an exact oracle, and ITU-T
   T.800 (JPEG 2000, rung 3) for the zero-coding, sign and refinement context tables and the MQ coder with its
-  state table, which the files turned out to use unchanged.
+  state table, which the files turned out to use unchanged. For the three-band colour transform, LizardTech's own
+  patents (rung 3): US 7,454,084 B2 (Faber and Dougherty, "Method of generating matrix factors for a finite-dimensional
+  linear transform"), which describes the factorisation used, and its parent US 7,218,789 B2 / WO 02/45005, whose
+  claim 17 names "a RGB-to-YIQ color transform"; the patent gives the method and a worked YCbCr example, not MrSID's
+  constants, which were then derived and checked against the CT ECO 2016 tile.
 * **Why MG2 pixels are still refused.** The model below reproduces GDAL's statistics exactly. Against the published
   PNGs it is exact for at least 99.988% of samples on all 49 files tried. Every remaining mismatch is ±1, on a sample
   that lies within 4.6·10⁻⁴ of a rounding tie. The size and pattern of these errors point to the SDK computing in
@@ -380,7 +387,7 @@ file must equal the source transform's.
 | `lossless-mg3/*.sid`, 24 files, 512–618 px, 1 band, 135–307 KB | `download.osgeo.org/gdal/data/mrsid/` | MG3 (`03 00 1A 71`) | the PCI GeoTIFF samples at `download.osgeo.org/geotiff/samples/pci_eg/`, uncompressed; name, byte size (`IMAGE::INPUT_FILE_SIZE`) and size agree for all 24 | exact oracle, if the files are lossless as their directory says (235,945 bytes for the 265,225-byte `mercator.tif` fits lossless coding; nothing in the metadata says so) |
 | `lossy-mg3/*.sid`, the same 24 at about 10:1 | same | MG3 | same sources | statistics only |
 | `lossy-mg2/*.sid`, 6 files | same | MG2 | same sources | statistics only; the stored statistics equal the source's |
-| CT ECO 2016 orthophoto tile `995935_sw`, 10000×10000 | `cteco.uconn.edu` (`tiles/{Tif,sid3,sid4}`) | MG3 (3 colour bands, `REORDERED-BANDS`) and MG4 (R, G, B, NIR, alpha), both 20:1 | the 4-band GeoTIFF of the same tile, same extent | exact for the kept bits of the MG4 file (all 25,894 coded blocks agree); the MG3 file's colour transform is unknown |
+| CT ECO 2016 orthophoto tile `995935_sw`, 10000×10000 | `cteco.uconn.edu` (`tiles/{Tif,sid3,sid4}`) | MG3 (3 colour bands, `REORDERED-BANDS`) and MG4 (R, G, B, NIR, alpha), both 20:1 | the 4-band GeoTIFF of the same tile, same extent | exact for the kept bits of the MG4 file (all 25,894 coded blocks agree); exact for the kept bits of the MG3 file too, through its colour transform (all 23,273 coded blocks agree) |
 | CT ECO 2012 orthophoto tile `040655`, 5000×5000 | `cteco.uconn.edu` | MG3, 3 colour bands | the 4-band GeoTIFF of the same tile | not exact: the TIFF differs from what was encoded by rms ≈ 1 level at LL3 |
 | `UAE_crop1_{10,20,100}to1.sid`, 8065×7297 | LizardTech's sample page | MG4 (3 colour bands + alpha) | the 23316×16298 source GeoTIFF it was cropped from, at pixel offset (5823, 4927) | not exact, like CT 2012 |
 
@@ -570,7 +577,14 @@ statistics 0, 255, 102.684, 51.614):
   set mostly by how far ringing dips below 0. Integer JPEG 2000-style synthesis is far off (means 100.8–101.7),
   which agrees with the round-half-even 5/3 being used for lossy files too.
 
-No rule matches every published figure, so the decoder's lossy output is not claimed to be the SDK's.
+No rule matches every published figure, so the decoder's lossy output is not claimed to be the SDK's. LizardTech's
+patents do not state a decoder rule either. WO 02/45017 ("MSE Adjustments") estimates the gain of keeping bit *k* by
+assuming that "the estimated value of the coefficient without this bit is the center of the longer interval, the
+estimated value with the bit is the center of the shorter interval": the encoder's distortion model, which the planes'
+MSE fields above follow, and an argument for midpoint reconstruction, but not a specification of it. US 7,454,084,
+US 7,218,789, US 7,508,991, WO 02/45004 and US 9,753,124 (LiDAR) say nothing about it. LizardTech's MrSID technology
+white paper shows truncation as zero-fill (314 stored as "31_", read 310) "only to provide some intuition"; zero-fill
+(δ = 0 above) is among the rules the GDAL figures already exclude.
 
 ### MG3 and MG4: bands
 
@@ -593,32 +607,86 @@ tiles, and the 3-band GeoTIFF the UAE crops were cut from at (5823, 4927).
   3×3 coarsest LL, which the SDK returns as the smallest overview. The decoded LL12 of all five bands gives those
   histograms exactly (band 1: 112, 127, 129, 132, 137, 151, 169, 178, 179; band 5: 255 ×9).
 * **MG3 with 3 bands, and MG4 with 3 + alpha (UAE).** Band 0 is a luminance and bands 1 and 2 chrominances; the UAE
-  file's band 3 is alpha (LL 255). On the CT 2016 MG3 tile, whose source the MG4 tile shows to be exact, the lossless
-  level-4/5 coefficients fit linear combinations of the source bands' integer 5/3 coefficients, (0.2993, 0.6077,
-  0.0930), (1.1801, −0.5411, −0.6401), (0.4138, −1.0346, 0.6207), within rms 0.39–0.46 (maximum error 1.0–1.3). With
-  the MG2 YIQ weights doubled for the chrominances, (0.30, 0.60, 0.10), (1.20, −0.56, −0.64), (0.42, −1.06, 0.64),
-  the fit is as good (rms 0.39–0.47). A rounding of one linear combination would leave at most ½. Colour converted per
-  pixel and rounded before the wavelet fits far worse (luminance at levels 4–5: rms 1.14, 36% of coefficients
-  equal; chrominance rms 1.5), as does conversion at the LL of levels 1–3 (rms 0.84–1.11) or floating-point 5/3 per
-  band (rms 0.73–1.29). Quadratic and
-  max/min terms in the pixel domain do not help. At level 1–2 the kept bits agree with the coefficient-domain mix in
-  98.7% of coefficients, with the pixel-domain mix in 96.5%. So the transform acts in the wavelet domain, is close to
-  YIQ with doubled chrominance, and is not one rounded linear map. It is not recovered. The coarsest LL of the CT
-  2016 MG3 tile shows it: (R, G, B) = (112, 113, 90) gives Y 111, where 0.3R + 0.6G + 0.1B = 110.4.
+  file's band 3 is alpha (LL 255). The colour transform is described in [the next subsection](#the-colour-transform).
 * **The CT 2012 and UAE sources are not exact.** The MG3 `040655.sid` and the UAE crops differ from their GeoTIFFs
   by a smooth error of rms 1–1.4 levels at LL3 that no colour model removes and that does not depend on texture,
   on the crop offset (the offset is right: ±1 pixel raises it to rms 4.6), or on the infrared band. The published
   rasters were evidently processed after the MrSID files were made.
+* **`meg_cr20.sid`** (MG3, 3 bands, encoder bytes `1A 6F`) has a different payload header: its 64-bit plane count (327)
+  is followed by a 32-bit index offset (43,915), not a 64-bit one, and its index does not walk with the reading above
+  (323 plane tokens, 10,629 plane numbers where the layout has 11,232). That older codestream is not covered; the
+  decoder rejects it as not fitting.
 * **Header bytes 0x32–0x33** are `08 0A` in every colour-transformed file (both 3-band MG3 files, the UAE MG4
   files), `05 01` in the 5-band MG4 file without transform and `01 01` in the single-band files; byte 0x31 is 0x0A
   in the 3-band MG3 files and 0x4A / 0x45 in the MG4 ones. That they encode the colour space is a hypothesis.
 
+### The colour transform
+
+Three-band files code a luminance and two chrominances made from the **integer 5/3 coefficients** of R, G and B, one
+coefficient triplet at a time, in the coarsest LL and in every subband alike. The transform is the exactly invertible
+integer approximation of a linear map that LizardTech patented (US 7,454,084 B2, "Method of generating matrix factors
+for a finite-dimensional linear transform", Faber and Dougherty, priority 2000-12-01; claim 17 of its parent
+US 7,218,789 B2 names "a RGB-to-YIQ color transform"), applied to the YIQ matrix of [MG2](#colour):
+
+1. A is the MG2 forward matrix (0.30, 0.60, 0.10; 0.60, −0.28, −0.32; 0.21, −0.53, 0.32). Its determinant is
+   −0.2592, so, as the patent does for YCbCr, both chrominance rows are divided by β = √0.2592 = 0.36·√2 ≈ 0.509117
+   ("pull out a scaling matrix S = diag(1, β, β)"). This is the "doubled chrominance" the coefficients fitted to
+   before: I and Q are scaled by 1/β ≈ 1.964. The I row is negated to make the determinant +1; the output is negated
+   back (an exact step).
+2. The patent's Δ, a determinant-1 integer matrix taking the grey vector to e₁ so that grey stays exact, here takes
+   (R, G, B) to (B, R − B, G − B).
+3. S⁻¹AΔ⁻¹ is factored as ΠU₁LU by the patent's method 300 (LU decomposition with partial pivoting, then its
+   formulas (3.3) and (3.1)):
+   U = [1, −0.7, 0.2181385; 0, 1, 0.3818615; 0, 0, 1], L = [1, 0, 0; 1, 1, 0; 0, −1.1785113, 1],
+   U₁ = [1, −1, −1.1985281; 0, 1, 0; 0, 0, 1], Π the cyclic permutation.
+4. Each triangular factor is applied as the patent prescribes, one rounding per row: y_i = x_i + ⟨Σ a_ij·x_j⟩, upper
+   factors top row first, the lower one bottom row first. The five non-integer factors are held in 14-bit fixed
+   point: u₀₁ = −11469, u₀₂ = 3574, u₁₂ = 6256, l = −19309, t = −19637 (units of 2⁻¹⁴, each the factor above rounded
+   to nearest), and ⟨v⟩ = ⌊v + ½⌋, i.e. (n + 2¹³) >> 14 on the integer numerator.
+
+Written out, with r = R − B and g = G − B:
+
+    y₀ = B + ⟨u₀₁·r + u₀₂·g⟩      y₁ = r + ⟨u₁₂·g⟩      z = g + ⟨l·y₁⟩
+    Y  = y₀ + y₁                   C₁ = −z               C₂ = ⟨t·z⟩ − y₁
+
+and the decoder undoes it step by step: z = −C₁, y₁ = ⟨t·z⟩ − C₂, y₀ = Y − y₁, g = z − ⟨l·y₁⟩, r = y₁ − ⟨u₁₂·g⟩,
+B = y₀ − ⟨u₀₁·r + u₀₂·g⟩, R = B + r, G = B + g. Its linear part is Y = 0.3R + 0.6G + 0.1B,
+C₁ = 1.1785R − 0.5500G − 0.6285B, C₂ = 0.4125R − 1.0410G + 0.6285B.
+
+**How it was found and checked.** The oracle is the CT ECO 2016 tile `995935_sw`: its MG4 file shows the source
+GeoTIFF to be exact, so every kept bit of its MG3 file must equal the transform of that source's coefficients.
+
+* Before the patent, the lossless coefficients alone gave the structure: of the 857,891 coefficient triplets at levels
+  4–12 and the LL where all three bands are lossless, C₁ and C₂ are functions of (R − G, B − G) alone, and Y − G a
+  function of (C₁, C₂) alone, in every one of the 3,399 distinct difference pairs; the table is exactly odd
+  (f(−x) = −f(x) on all 2,677 pairs whose negative occurs). Three-step 2×2 liftings of the chrominances on
+  (R − G, B − G), fitted by grid search, reproduce at most 99.35% of either chrominance.
+* The patent's method applied to the MG2 YIQ matrix, with the factors in double precision, gives Y and C₁ on all
+  3,399 pairs and C₂ on all but 5. Those 5 each lie within 9·10⁻⁵ of a rounding tie in the last step, and all 5 need
+  t in [−1.198630, −1.198529): the exact −1.1985281 is just outside. The factors rounded to 14 fractional bits pass
+  all 3,399; rounded to 12, 13, 15, 16, 20 or 24 bits, to 2–8 decimals, or to float32, each fails some pairs. The
+  NTSC (0.299, 0.587, 0.114; 0.596, −0.274, −0.322; 0.211, −0.523, 0.312) and FCC matrices, the other Δ bases (R or
+  G) and negating Q instead of I all fail on 15% or more.
+* **Every kept bit and sign of the whole file:** all 23,273 coded blocks of the three bands (every level from 1 to 12
+  and the coarsest LL, lossless and lossy), checked against the transform of the source's 5/3 coefficients: no
+  disagreement.
+* The decoder's lossy decode of the tile (midpoint reconstruction, below) differs from the source by rms 3.6, 3.2 and
+  4.2 levels in R, G and B with a mean error below 0.01: a plausible 20:1 decode.
+
+What the file does not settle:
+
+* **The exact fixed-point factors.** The 14-bit rounding of the patent's factors is the natural set that passes, but
+  not the only one: 168 of the 7⁵ integer sets within ±3 units of it also pass on the lossless triplets. The data pin
+  u₀₁ (the exact −0.7 fails) and t to two values; the others have slack of a few units.
+* **Rounding at exact ties.** No triplet in the file reaches one: the smallest coefficient difference that does is
+  |G − B| ≈ 215 in the first step, more in the others. Symmetric rounding (half away from zero) passes as well as
+  ⌊v + ½⌋. The decoder uses ⌊v + ½⌋, the patent's own example ("round to nearest with half-integers rounded upward")
+  and what an arithmetic shift of the numerator gives. A lossless file whose coefficients hit a tie could tell.
+* **MG4 colour files** (UAE, header bytes 0x32–0x33 `08 0A` like the MG3 files) presumably use the same transform;
+  their sources are not exact, so it is not verified there.
+
 ### MG3: what is still open
 
-* **The colour transform of 3-band files** (MG3, and MG4 with 3 colour bands). See above: wavelet-domain, close to
-  YIQ with doubled chrominance, not identified. No lossless colour MrSID file with its source was found (Indiana's
-  ISDP lists lossless MG3 NAIP quads, behind a login; NJ, NC and CT publish lossy MG3/MG4 only), and both 3-band
-  MG3 files are lossy, so a candidate can only be checked on kept bits.
 * **The vendor's lossy reconstruction** (see Reconstruction). Every published multi-band and single-band lossy
   figure that depends on it is matched by no rule tried. This is what keeps MG4 pixels refused: the CT 2016 MG4
   tile's coding is verified bit for bit, but it is lossy, and its full-resolution pixels depend on the unknown rule.
@@ -675,8 +743,9 @@ distances, and rows run south, which reproduces GDAL's geotransform for `mercato
 ## Unknown
 
 * MG2: the items under [MG2: what is still open](#mg2-what-is-still-open).
-* MG3 beyond one 8-bit band and one coarsest-LL block, and the vendor's lossy reconstruction (see
-  [MG3: what is still open](#mg3-what-is-still-open)); MG4's coding, for which no exact oracle exists.
+* MG3 beyond one or three 8-bit bands and one coarsest-LL block, the older codestream of `meg_cr20.sid`, the
+  colour transform's tie rule and exact fixed-point factors (see [The colour transform](#the-colour-transform)), and
+  the vendor's lossy reconstruction (see [MG3: what is still open](#mg3-what-is-still-open)).
 * The unnamed fixed-header fields listed above, the meaning of `IMAGE::COLOR_SCHEME` codes, and metadata types 4, 8
   and 9.
 * MG3/MG4 composite (mosaic) files, 16-bit and floating-point MG4 rasters, and lossless MG4 files. No sample of any of
