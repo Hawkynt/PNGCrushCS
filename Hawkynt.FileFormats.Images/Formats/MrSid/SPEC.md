@@ -4,7 +4,10 @@ LizardTech, now Extensis, never published MrSID. This document comes from readin
 that `MrSidReader` reads: the fixed headers of generations 2, 3 and 4, the metadata database and the georeferencing.
 For generation 2 it also describes the coding — Huffman blocks, quantisation, the decoder's dither, the wavelet and
 the colour transform — recovered from the files and checked against decoded output that other people published
-(see [MG2 coding](#mg2-coding)). That model is not yet bit-exact for every file, so MG2 pixels are still refused; [MG2: what is still open](#mg2-what-is-still-open) says exactly why. For MG3 there are lossless files with
+(see [MG2 coding](#mg2-coding)). MG2 decodes exact except for ±1 at rounding ties on ≤0.012% of samples (on the 49
+files of the first verification; ≤0.016% on 33 larger ones checked since), so one- and three-band 8-bit MG2 pixels are
+decoded with that deviation stated; [The rounding ties](#the-rounding-ties) and
+[MG2: what is still open](#mg2-what-is-still-open) say where it comes from. For MG3 there are lossless files with
 their source rasters (see [MG3 and MG4: oracles](#mg3-and-mg4-oracles)). Against them the whole MG3 coding is
 recovered — framing, plane index, block layout, wavelet, context model and MQ coder (see
 [MG3 codestream](#mg3-codestream)) — and all 24 decode to their sources exactly, so single-band 8-bit MG3 pixels are
@@ -16,7 +19,7 @@ pixels are decoded too. MG4 pixels are decoded for the two band layouts seen, R,
 transform, and colour plus alpha with it (see [MG4 pixels](#mg4-pixels)); like lossy MG3 they reconstruct cut
 bit-planes at the midpoint, which is this decoder's choice, not a recovered rule.
 
-## Provenance, and why MG2 pixels are refused
+## Provenance, and the MG2 deviation
 
 * **Rung 1.** There is no open implementation in any licence. GDAL's MrSID driver (MIT) is a wrapper around the vendor
   SDK. It contains no layout knowledge beyond the `msid` signature, a call to the SDK's
@@ -74,12 +77,15 @@ bit-planes at the midpoint, which is this decoder's choice, not a recovered rule
   linear transform"), which describes the factorisation used, and its parent US 7,218,789 B2 / WO 02/45005, whose
   claim 17 names "a RGB-to-YIQ color transform"; the patent gives the method and a worked YCbCr example, not MrSID's
   constants, which were then derived and checked against the CT ECO 2016 tile.
-* **Why MG2 pixels are still refused.** The model below reproduces GDAL's statistics exactly. Against the published
-  PNGs it is exact for at least 99.988% of samples on all 49 files tried. Every remaining mismatch is ±1, on a sample
-  that lies within 4.6·10⁻⁴ of a rounding tie. The size and pattern of these errors point to the SDK computing in
-  single precision, in an order not yet found; a test of what the deviation shares excludes fixed point and every
-  float32 order tried. A decoder that is not bit-exact against a published oracle is not
-  shipped.
+* **Why MG2 pixels are decoded although not bit-exact.** The model below reproduces GDAL's statistics exactly.
+  Against the published PNGs it is exact for at least 99.988% of samples on all 49 files of the first verification,
+  and for at least 99.984% on 33 larger files checked since. Every remaining mismatch is ±1, on a sample that lies
+  within 8.2·10⁻⁴ of a rounding tie (4.6·10⁻⁴ on the first 49). The size and pattern of these errors point to the SDK
+  computing in single precision, in an order not yet found; a test of what the deviation shares excludes fixed point
+  and every float32 order tried. The deviation is far below what the eye or any statistic GDAL publishes can see, it
+  is bounded and characterised, and the alternative is no MG2 pixels at all, so `MrSidMg2Decoder` ships the
+  double-precision model with the deviation documented rather than refusing. It is the model converted, not a new
+  one: on all 82 files its output is byte-identical to the Python model's.
 * **Rung of the container description.** Rung 4/5: my own analysis of real files, cross-checked across files and
   against the captured values above. Where a field is settled by one file only, it is marked below.
 
@@ -272,9 +278,19 @@ taken from the tags):
 | `aerial.sid` | 3, 6, 1046×1033 | 99.997% | 108 |
 | `YE000057.SID` | 1, 6, 4796×3467 | 99.993% | 1190 |
 | 40 files drawn at random from the BNSC discs | 1 or 3, 4–5, up to 3939×3015 | 99.988–99.999% | 7 … 1718 per file |
+| the 49 above together | 403,837,840 samples | 99.9958% | 16,973 |
+| 33 further files: the 15 Antietam Battlefield sheets, the USGS seabed grids (`gmx_grd8bit.sid` twice, under two names), Kodak's Grips 99 and the Cadiz, Malaga, castellers, grafitti, burlington, phasid, BOOK, a10tm and antietam images | 1 or 3, 4–8, up to 16889×11702 | 99.9845–99.998% | 690 … 58,698 per file; 610,798 of 5,846,848,274 samples (99.9896%) |
 
-Every mismatch in every file is ±1, and the model's value for that sample lies within 4.6·10⁻⁴ of a rounding tie.
-No sample that is further from a tie disagrees.
+Every mismatch in every file is ±1, and the model's value for that sample lies within 4.6·10⁻⁴ of a rounding tie on
+the first 49 files and within 8.2·10⁻⁴ on the 33 further ones. No sample that is further from a tie disagrees. The
+further files are larger and mostly have more levels (the Antietam sheets have 8), which fits a deviation that adds
+up per level (below). Two files with a PNG are not counted: `Three MrSID Women.sid` (four bands, see [Colour](#colour))
+and `mapfctry.sid`, whose published PNG is empty.
+
+The C# decoder (`MrSidMg2Decoder`) is a conversion of the Python model these figures were measured with. Its output
+is byte-identical to the model's on all 82 files (compared by SHA-256), and it reproduces GDAL's statistics for
+`mercator.sid` at full size and at overviews 2 and 3. `MrSidTests.Mg2_FilesDecodeLikeTheirPublishedDecodes` repeats
+the comparison against the PNGs when `MRSID_MG2_ORACLE` names a directory of them.
 
 ### The rounding ties
 
@@ -369,10 +385,12 @@ no per-step integer rounding can be part of it.
 
 * **Bit-exactness at rounding ties.** The SDK's floating-point evaluation is unknown. Its deviation is float32
   noise that builds up per level and that none of the orders above share (see
-  [Which arithmetic the deviation shares](#which-arithmetic-the-deviation-shares)). Without it, between 1 in 10,000
+  [Which arithmetic the deviation shares](#which-arithmetic-the-deviation-shares)). Without it, between 1 in 6,500
   and 1 in 100,000 samples differ by 1 from the published decodes, always at a tie. The GDAL statistics are not fine
-  enough to see this.
-* **Four-band MG2.** See [Colour](#colour). Also every MG2 sample deeper than 8 bits; none was found.
+  enough to see this. The decoder ships with this deviation: MG2 decodes exact except for ±1 at rounding ties on
+  ≤0.012% of samples (≤0.016% on the larger files checked since).
+* **Four-band MG2.** See [Colour](#colour). Also every MG2 sample deeper than 8 bits; none was found. Both are
+  refused by name.
 
 ### MG3 and MG4: oracles
 
@@ -702,7 +720,7 @@ and the bytes keeps a file that breaks the hypothesis from being decoded wrongly
 | 5 | `05 01` | R, G, B, near infrared, alpha; no colour transform (CT ECO 2016) | `Rgba32` from bands 0, 1, 2, 4 |
 | 4 | `08 0A` | the colour transform on bands 0–2, then alpha (LizardTech's UAE samples) | `Rgba32` from bands 0–3 |
 
-Every other MG4 combination is refused by name, as are MG2 and a coarsest LL over one 64×64 block.
+Every other MG4 combination is refused by name, as is a coarsest LL over one 64×64 block.
 
 **Output.** A `RawImage` has no place for a fifth band. The repository's other multi-band readers keep the visible
 bands and drop the rest (ENVI keeps the first three of any number; TIFF reads a fourth sample as alpha), so the

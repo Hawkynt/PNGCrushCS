@@ -11,7 +11,9 @@ namespace FileFormat.MrSid;
 /// <remarks>
 /// <para>
 /// The container is read for every generation: size, band count, resolution-level count, sample depth, the metadata
-/// database (GeoTIFF keys, WKT, encoder settings) and the georeferencing. Pixels are decoded for 8-bit generation 3
+/// database (GeoTIFF keys, WKT, encoder settings) and the georeferencing. Pixels are decoded for 8-bit generation 2
+/// files of one or three bands, whose coding was recovered against decodes others published and is exact except for
+/// ±1 at rounding ties on at most 0.012% of samples (0.016% on the larger files), and for 8-bit generation 3
 /// files of one or three bands, whose coding was recovered from lossless files against the rasters they were encoded
 /// from and reproduces all 24 of them exactly, and whose colour transform reproduces every kept bit of a three-band
 /// file with an exact source (see <c>SPEC.md</c>). Generation 4 shares that coding, and pixels are decoded for its two
@@ -20,8 +22,9 @@ namespace FileFormat.MrSid;
 /// The codestream has never been published. The only decoder is Extensis' Decode SDK, and its licence forbids
 /// reverse engineering and allows the SDK to be used only for building products that view MrSID files through it,
 /// so it serves neither as source nor as oracle. The MG2 coding has been recovered against decoded output others have
-/// published (GDAL's test statistics, and the PNGs discmaster shows beside each file), but it is not yet bit-exact,
-/// and a decoder that is not exact is not shipped.
+/// published (GDAL's test statistics, and the PNGs discmaster shows beside each file). It reproduces GDAL's statistics
+/// exactly; against the PNGs, at most 0.012% of the samples of a file differ (0.016% on the larger files), each by 1 and each at a rounding tie,
+/// where the vendor's floating-point evaluation, which is not known, rounds the other way.
 /// </para>
 /// <para>
 /// A generation 4 LiDAR file (version byte 4) is a point cloud, not a raster, and the reader refuses it by name.
@@ -75,7 +78,10 @@ public sealed record MrSidFile : IImageFormatReader<MrSidFile>, IImageToRawImage
   /// <summary>The coordinate system as WKT (<c>IMAGE::WKT</c>), when the file stores one.</summary>
   public string? Wkt => this.Find("IMAGE::WKT") is { Strings.Count: > 0 } record ? record.Strings[0] : null;
 
-  /// <summary>The payload of the generation 3/4 codestream box; <see langword="null"/> for generation 2.</summary>
+  /// <summary>
+  /// The payload of the generation 3/4 codestream box; for generation 2 the whole file, whose directories hold
+  /// absolute offsets.
+  /// </summary>
   internal byte[]? Codestream { get; init; }
 
   /// <summary>
@@ -116,10 +122,16 @@ public sealed record MrSidFile : IImageFormatReader<MrSidFile>, IImageToRawImage
   internal const ushort COLOUR_TRANSFORMED_BANDS = 0x080A;
 
   /// <summary>
-  /// Decodes an 8-bit MG3 picture of one band (grey) or three (colour), or an 8-bit MG4 picture in one of the two band
-  /// layouts seen; refuses every other kind by name.
+  /// Decodes an 8-bit MG2 or MG3 picture of one band (grey) or three (colour), or an 8-bit MG4 picture in one of the
+  /// two band layouts seen; refuses every other kind by name.
   /// </summary>
   /// <remarks>
+  /// <para>
+  /// An MG2 file decodes as the vendor's decoder does except for ±1 at rounding ties: on every file tried against a
+  /// published decode, at most 0.016% of the samples differ (0.012% on the first 49 files), each by 1, and each lies
+  /// within 8.2·10⁻⁴ of a tie. This decoder computes in double precision; the vendor's evaluation order is not known
+  /// (see <c>SPEC.md</c>, "The rounding ties"). Three-band MG2 is YIQ and comes out as RGB.
+  /// </para>
   /// <para>
   /// A lossless MG3 file decodes to exactly the raster it was encoded from. A lossy one, which every MG4 file seen is,
   /// decodes its coefficients to the middle of the interval its kept bit-planes leave open, a choice of this decoder's:
@@ -139,15 +151,14 @@ public sealed record MrSidFile : IImageFormatReader<MrSidFile>, IImageToRawImage
   ///   <see cref="PixelFormat.Rgba32"/>.</item>
   /// </list>
   /// </remarks>
-  /// <exception cref="NotSupportedException">MG2; an MG3 band count other than 1 or 3; an MG4 band layout other than the two above; a depth other than 8 bits; or a block layout not seen yet, such as a coarsest LL over 64×64.</exception>
+  /// <exception cref="NotSupportedException">An MG2 or MG3 band count other than 1 or 3, such as four-band (CMYK) MG2; an MG4 band layout other than the two above; a depth other than 8 bits; or a block layout not seen yet, such as a coarsest LL over 64×64.</exception>
   /// <exception cref="System.IO.InvalidDataException">The codestream is damaged.</exception>
   public static RawImage ToRawImage(MrSidFile file) {
     ArgumentNullException.ThrowIfNull(file);
-    if (file.Generation == MrSidGeneration.Mg2 || file.Codestream is null)
-      throw new NotSupportedException(
-        $"MrSID {Name(file.Generation)} pixel decoding is not implemented: the wavelet codestream is unpublished, and "
-        + "the coding recovered from the files is not yet bit-exact against published decodes. The header, metadata and "
-        + "georeferencing are read.");
+    if (file.Codestream is null)
+      throw new NotSupportedException($"MrSID {Name(file.Generation)} file holds no codestream to decode.");
+    if (file.Generation == MrSidGeneration.Mg2)
+      return _DecodeMg2(file);
 
     var (format, transform, bands) = (file.Generation, file.BandCount, file.BandCoding) switch {
       (MrSidGeneration.Mg3, 1, _) => (PixelFormat.Gray8, false, (int[])[0]),
@@ -172,6 +183,32 @@ public sealed record MrSidFile : IImageFormatReader<MrSidFile>, IImageToRawImage
       Height = file.Height,
       Format = format,
       PixelData = MrSidMg3Decoder.Decode(file.Codestream, file.Width, file.Height, file.LevelCount, file.BandCount, transform, bands),
+    };
+  }
+
+  private static RawImage _DecodeMg2(MrSidFile file) {
+    var format = file.BandCount switch {
+      1 => PixelFormat.Gray8,
+      3 => PixelFormat.Rgb24,
+      4 => throw new NotSupportedException(
+        "MrSID MG2 pixel decoding covers one band or three YIQ colour bands; four-band MG2 (CMYK, IMAGE::COLOR_SCHEME 2) "
+        + "is not decoded, because no published decode of one shows how its fourth band is applied."),
+      _ => throw new NotSupportedException(
+        $"MrSID MG2 pixel decoding covers one band or three YIQ colour bands; this file has {file.BandCount} band(s), "
+        + "and no such MG2 file has been seen."),
+    };
+    if (file.BitsPerSample != 8)
+      throw new NotSupportedException(
+        $"MrSID MG2 pixel decoding covers 8-bit bands; this file has {file.BitsPerSample}-bit bands, and no such MG2 file "
+        + "has been seen.");
+    if ((long)file.Width * file.Height * file.BandCount > Array.MaxLength)
+      throw new NotSupportedException($"MrSID MG2 picture of {file.Width}x{file.Height} is too large to decode into one buffer.");
+
+    return new() {
+      Width = file.Width,
+      Height = file.Height,
+      Format = format,
+      PixelData = MrSidMg2Decoder.Decode(file.Codestream!, file.Width, file.Height, file.LevelCount, file.BandCount),
     };
   }
 

@@ -150,6 +150,8 @@ public static class MrSidReader {
     for (var tile = 0; tile < tiles; ++tile)
       for (var band = 0; band < header.BandCount; ++band) {
         var at = _Int(data, headerEnd + 8 + (tile * fields + band) * 4, "band offset");
+        if (at == 0)
+          continue; // the band is absent from this tile
         if (at > data.Length - 2 || data[at] != 0xFF || data[at + 1] != 0xAA)
           throw new InvalidDataException("MrSID MG2 tile band offset does not lead to a coding table segment.");
       }
@@ -159,7 +161,7 @@ public static class MrSidReader {
       if (record is { Key: "IMAGE::BITS_PER_SAMPLE", Numbers.Count: 1 })
         bits = (int)record.Numbers[0];
 
-    return _Build(header, metadata, unread, null) with { BitsPerSample = bits, TileCount = tiles };
+    return _Build(header, metadata, unread, null) with { BitsPerSample = bits, TileCount = tiles, Codestream = data.ToArray() };
   }
 
   private static MrSidFile _ReadMg3(ReadOnlySpan<byte> data, FixedHeader header) {

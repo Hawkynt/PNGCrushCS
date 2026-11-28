@@ -113,12 +113,158 @@ public sealed class MrSidTests {
     Assert.That(info, Is.EqualTo(new ImageInfo(file.Width, file.Height, file.BandCount * file.BitsPerSample, "Grey", compression)));
   }
 
+  /// <summary>
+  /// <c>mercator.sid</c> decoded at full size and at its overviews. GDAL's statistics with the Decode SDK linked in
+  /// (test_mrsid_2/3) are matched: full size 0, 255, 103.319, 55.153; overview 2, which GDAL takes its approximate
+  /// statistics from, 2, 243, 103.131, 43.978; overview 3, asserted there to 10⁻⁴, 11, 230, 103.42607897153351,
+  /// 39.952592422557757. GDAL's overview k is the synthesis stopped k + 1 levels early. The hashes are the output of
+  /// the double-precision reference model this decoder was converted from (Python, not in the repository); the decoder
+  /// must reproduce it bit for bit.
+  /// </summary>
+  [TestCase(0, 515, 0, 255, 103.319, 55.153, 5e-4, "C8E8B166C3402199376BC607B387AA784BFE703BE1E90475A600CCFD3D167F8D")]
+  [TestCase(3, 65, 2, 243, 103.131, 43.978, 5e-4, "C10A15303E925057046536DE56F0D3FB8ABAD83C2C6B9B1BE5B0421A56564C86")]
+  [TestCase(4, 33, 11, 230, 103.42607897153351, 39.952592422557757, 1e-9, "7FEFA26E9A12AA631F306AF0B8CC39DCA991E2A716E8CFB59F56310507FCB07E")]
+  [Category("Unit")]
+  public void Mg2_DecodeAgreesWithGdalStatistics(int reduction, int size, int min, int max, double mean, double deviation, double tolerance, string sha256) {
+    var file = MrSidReader.FromBytes(_Fixture("mercator.sid"));
+    var pixels = reduction == 0
+      ? MrSidFile.ToRawImage(file).PixelData
+      : MrSidMg2Decoder.Decode(file.Codestream!, file.Width, file.Height, file.LevelCount, 1, reduction);
+    var samples = pixels.Select(static b => (double)b).ToArray();
+    var average = samples.Average();
+    Assert.Multiple(() => {
+      Assert.That(samples, Has.Length.EqualTo(size * size));
+      Assert.That((samples.Min(), samples.Max()), Is.EqualTo(((double)min, (double)max)));
+      Assert.That(average, Is.EqualTo(mean).Within(tolerance));
+      Assert.That(Math.Sqrt(samples.Select(v => (v - average) * (v - average)).Average()), Is.EqualTo(deviation).Within(tolerance));
+      Assert.That(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(pixels)), Is.EqualTo(sha256));
+    });
+  }
+
   [Test]
   [Category("Unit")]
-  public void ToRawImage_RefusesMg2() {
-    var file = MrSidReader.FromBytes(_Fixture("mercator.sid"));
+  public void ToRawImage_DecodesMg2AsGrey() {
+    var image = MrSidFile.ToRawImage(MrSidReader.FromBytes(_Fixture("mercator.sid")));
+    Assert.That((image.Width, image.Height, image.Format), Is.EqualTo((515, 515, PixelFormat.Gray8)));
+  }
+
+  [TestCase(4, 8, "four-band MG2 (CMYK")]
+  [TestCase(2, 8, "this file has 2 band(s)")]
+  [TestCase(1, 16, "16-bit bands")]
+  [Category("Unit")]
+  public void ToRawImage_RefusesMg2ItDoesNotCover(int bands, int bits, string reason) {
+    var file = MrSidReader.FromBytes(_Fixture("mercator.sid")) with { BandCount = bands, BitsPerSample = bits };
     var refusal = Assert.Throws<NotSupportedException>(() => MrSidFile.ToRawImage(file));
-    Assert.That(refusal!.Message, Does.Contain("MrSID MG2 pixel decoding is not implemented"));
+    Assert.That(refusal!.Message, Does.Contain("MrSID MG2").And.Contain(reason));
+  }
+
+  /// <summary>Damage past the header ends in a descriptive exception or a picture, never in anything else.</summary>
+  [Test]
+  [Category("Unit")]
+  public void Mg2_DamagedCodestreamFailsDescriptively() {
+    var original = _Fixture("mercator.sid");
+    var headerLength = (int)BinaryPrimitives.ReadUInt32BigEndian(original.AsSpan(23));
+    var random = new Random(2626);
+    for (var trial = 0; trial < 400; ++trial) {
+      var data = (byte[])original.Clone();
+      for (var flips = random.Next(1, 4); flips > 0; --flips)
+        data[random.Next(headerLength, data.Length)] = (byte)random.Next(256);
+      try {
+        var image = MrSidFile.ToRawImage(MrSidReader.FromBytes(data));
+        Assert.That(image.PixelData, Has.Length.EqualTo(515 * 515));
+      } catch (Exception exception) when (exception is InvalidDataException or NotSupportedException) {
+      }
+    }
+  }
+
+  /// <summary>
+  /// A three-level single-band file of 9×7 built here with every index zero: the decode is then the dither alone,
+  /// synthesised, so it holds the table, the per-subband offsets, the bin widths and the subband geometry of odd sizes
+  /// together. The expected samples are the reference model's decode of the same file.
+  /// </summary>
+  [Test]
+  [Category("Unit")]
+  public void Mg2_SyntheticFileOfDitherOnlyDecodes() {
+    var data = _SyntheticMg2(9, 7, 3, 40f);
+    var file = MrSidReader.FromBytes(data);
+    var image = MrSidFile.ToRawImage(file);
+    Assert.Multiple(() => {
+      Assert.That((image.Width, image.Height, image.Format), Is.EqualTo((9, 7, PixelFormat.Gray8)));
+      Assert.That(Convert.ToHexString(image.PixelData), Is.EqualTo(_SYNTHETIC_MG2_PIXELS));
+    });
+  }
+
+  /// <summary>
+  /// A band offset of 0 in the low-pass tile directory marks the band absent from that tile, as the colour bands of a
+  /// grey picture stored in three bands are (BNSC's <c>cd1ga08i01.sid</c>): it is read, and decodes as zeros with no
+  /// dither, so only the detail subbands' dither is left.
+  /// </summary>
+  [Test]
+  [Category("Unit")]
+  public void Mg2_AbsentLowPassBandIsReadAsZeros() {
+    var withLowPass = MrSidFile.ToRawImage(MrSidReader.FromBytes(_SyntheticMg2(9, 7, 3, 40f)));
+    var without = MrSidFile.ToRawImage(MrSidReader.FromBytes(_SyntheticMg2(9, 7, 3, 40f, absentLowPass: true)));
+    Assert.That(without.PixelData, Is.Not.EqualTo(withLowPass.PixelData));
+  }
+
+  private const string _SYNTHETIC_MG2_PIXELS =
+    "0003000000090800000900050505000300040000080500000400000200000000000100050800000C0200030001000906080B04030004030002000400050000";
+
+  /// <summary>
+  /// Writes a single-band generation 2 file whose every subband is one block, one subblock, coded with a one-symbol
+  /// Huffman table (the code <c>0</c> for a single zero). Subband dither offsets are (3·k, 5·k) for directory k.
+  /// </summary>
+  private static byte[] _SyntheticMg2(int width, int height, int levels, float binWidth, bool absentLowPass = false) {
+    var output = new List<byte>();
+    void Int(int value) { var b = new byte[4]; BinaryPrimitives.WriteInt32BigEndian(b, value); output.AddRange(b); }
+    void Patch(int at, int value) { var b = new byte[4]; BinaryPrimitives.WriteInt32BigEndian(b, value); for (var i = 0; i < 4; ++i) output[at + i] = b[i]; }
+
+    output.AddRange("msid"u8.ToArray());
+    output.AddRange([1, 0, 0]);
+    Int(1); Int(levels); Int(width); Int(height);
+    var headerLengthAt = output.Count;
+    Int(0);
+    var tableAt = output.Count;
+    for (var i = 0; i < 3 * levels; ++i)
+      Int(0);
+    Patch(headerLengthAt, output.Count);
+
+    var sizes = new (int Width, int Height)[levels + 1];
+    sizes[0] = (width, height);
+    for (var level = 1; level <= levels; ++level)
+      sizes[level] = ((sizes[level - 1].Width + 1) / 2, (sizes[level - 1].Height + 1) / 2);
+
+    void Directory(int k, int columns, int rows) {
+      output.AddRange([0xFF, 0xAC, (byte)(3 * k), (byte)(5 * k)]);
+      Int(1);
+      var bandAt = output.Count;
+      Int(0);
+      Int(0); Int(0); Int(columns - 1); Int(rows - 1);
+      if (!(absentLowPass && k == 0))
+        Patch(bandAt, output.Count);
+      output.AddRange([0xFF, 0xAA]);
+      output.AddRange([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
+      var q = new byte[4];
+      BinaryPrimitives.WriteSingleBigEndian(q, binWidth);
+      output.AddRange(q);
+      Int(128); Int(128);
+      Int(output.Count + 4);
+      output.AddRange([0xFF, 0xA3, 0x00, 0x00, 0x00]);
+    }
+
+    Directory(0, sizes[levels].Width, sizes[levels].Height);
+    for (var level = levels; level >= 1; --level) {
+      var (w, h) = sizes[level - 1];
+      var entry = 3 * (levels - level);
+      (int Columns, int Rows)[] subbands = [(w / 2, (h + 1) / 2), ((w + 1) / 2, h / 2), (w / 2, h / 2)];
+      for (var j = 0; j < 3; ++j) {
+        Patch(tableAt + 4 * (entry + j), output.Count);
+        Directory(1 + entry + j, subbands[j].Columns, subbands[j].Rows);
+      }
+    }
+
+    output.AddRange([0xFF, 0xA1]);
+    return [.. output];
   }
 
   /// <summary>
@@ -343,7 +489,7 @@ public sealed class MrSidTests {
 
   [Test]
   [Category("Unit")]
-  public void Registry_DetectsAndDecodesMg3AndRefusesMg2() {
+  public void Registry_DetectsAndDecodesMg2AndMg3() {
     var entry = FormatRegistry.GetEntry(ImageFormat.MrSid)!;
     Assert.Multiple(() => {
       foreach (var name in new[] { "mercator.sid", "mercator_new.sid" }) {
@@ -352,7 +498,7 @@ public sealed class MrSidTests {
         Assert.That(entry.ReadImageInfo!(data)!.Value.Width, Is.EqualTo(515), name);
       }
 
-      Assert.That(entry.LoadRawImageFromBytes(_Fixture("mercator.sid")), Is.Null);
+      Assert.That(entry.LoadRawImageFromBytes(_Fixture("mercator.sid"))!.Width, Is.EqualTo(515));
       Assert.That(entry.LoadRawImageFromBytes(_Fixture("mercator_new.sid"))!.Width, Is.EqualTo(515));
     });
   }
@@ -387,6 +533,85 @@ public sealed class MrSidTests {
     }
 
     Assert.That(exact, Is.EqualTo(24));
+  }
+
+  /// <summary>
+  /// Decodes MG2 files against the decodes published beside them: discmaster.textfiles.com shows each MrSID file it
+  /// indexes next to a PNG that dexvert made with the vendor's <c>mrsiddecode</c>. Neither is redistributable here.
+  /// <c>MRSID_MG2_ORACLE</c> names a directory searched recursively for <c>name.sid</c> beside <c>name.sid.png</c>.
+  /// Every one- and three-band file must be exact on at least 99.984% of its samples, the rest off by 1 (rounding
+  /// ties, see <c>SPEC.md</c>): the worst of the 82 files measured is 99.9845%, the worst of the first 49 99.9878%. Optionally <c>MRSID_MG2_MODEL</c> names a text file of lines
+  /// <c>name sha256-prefix …</c> written by the double-precision reference model this decoder was converted from;
+  /// the decode of each file listed there must hash the same.
+  /// </summary>
+  private const double _MG2_EXACT_AT_LEAST = 0.99984;
+
+  [Test]
+  [Explicit("Needs MRSID_MG2_ORACLE pointing at MG2 files with the PNGs published beside them.")]
+  [Category("Integration")]
+  public void Mg2_FilesDecodeLikeTheirPublishedDecodes() {
+    var directory = Environment.GetEnvironmentVariable("MRSID_MG2_ORACLE");
+    if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory))
+      Assert.Ignore("MRSID_MG2_ORACLE is not set to an existing directory.");
+
+    var model = new Dictionary<string, string>(StringComparer.Ordinal);
+    if (Environment.GetEnvironmentVariable("MRSID_MG2_MODEL") is { Length: > 0 } modelPath)
+      foreach (var line in File.ReadAllLines(modelPath))
+        if (line.Split(' ') is [var name, var digest, ..] && digest.Length == 16)
+          model[name] = digest;
+
+    var png = FormatRegistry.GetEntry(ImageFormat.Png)!;
+    var (files, agreeing, samplesTotal, mismatchesTotal) = (0, 0, 0L, 0L);
+    var worst = 1.0;
+    var clock = System.Diagnostics.Stopwatch.StartNew();
+    foreach (var path in Directory.EnumerateFiles(directory!, "*", SearchOption.AllDirectories)) {
+      if (!path.EndsWith(".sid", StringComparison.OrdinalIgnoreCase) || !File.Exists(path + ".png") || new FileInfo(path + ".png").Length == 0)
+        continue;
+
+      var name = Path.GetFileName(path);
+      var file = MrSidReader.FromBytes(File.ReadAllBytes(path));
+      if (file.Generation != MrSidGeneration.Mg2)
+        continue;
+      if (file.BandCount is not (1 or 3)) {
+        Assert.Throws<NotSupportedException>(() => MrSidFile.ToRawImage(file), name);
+        continue;
+      }
+
+      var started = clock.Elapsed;
+      var decoded = MrSidFile.ToRawImage(file);
+      var seconds = (clock.Elapsed - started).TotalSeconds;
+      var published = png.LoadRawImageFromBytes(File.ReadAllBytes(path + ".png"))!.EnsureFormat(PixelFormat.Rgb24);
+      Assert.That((published.Width, published.Height), Is.EqualTo((decoded.Width, decoded.Height)), name);
+
+      var bands = file.BandCount;
+      var (mismatches, largest) = (0L, 0);
+      for (var i = 0L; i < decoded.PixelData.LongLength; ++i) {
+        var difference = Math.Abs(decoded.PixelData[i] - published.PixelData[bands == 3 ? i : 3 * i]);
+        largest = Math.Max(largest, difference);
+        mismatches += difference == 0 ? 0 : 1;
+      }
+
+      var exact = 1 - (double)mismatches / decoded.PixelData.LongLength;
+      var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(decoded.PixelData))[..16].ToLowerInvariant();
+      TestContext.Out.WriteLine($"{name} {hash} {bands}b {decoded.Width}x{decoded.Height}: {mismatches} of {decoded.PixelData.LongLength} differ by 1, exact {exact:P4}, {seconds:0.00} s");
+      Assert.That(largest, Is.LessThanOrEqualTo(1), name);
+      Assert.That(exact, Is.GreaterThanOrEqualTo(_MG2_EXACT_AT_LEAST), name);
+      if (model.TryGetValue(name, out var want)) {
+        Assert.That(hash, Is.EqualTo(want), $"{name}: decode differs from the reference model's");
+        ++agreeing;
+      }
+
+      worst = Math.Min(worst, exact);
+      samplesTotal += decoded.PixelData.LongLength;
+      mismatchesTotal += mismatches;
+      ++files;
+    }
+
+    TestContext.Out.WriteLine($"{files} files, {samplesTotal} samples, {mismatchesTotal} off by 1, worst file {worst:P4} exact; "
+      + $"{agreeing} identical to the reference model; {clock.Elapsed.TotalSeconds:0.0} s");
+    Assert.That(files, Is.GreaterThan(0), "No MG2 file with its published PNG found in the oracle directory.");
+    if (model.Count > 0)
+      Assert.That(agreeing, Is.EqualTo(model.Count), "Not every file the reference model decoded was found.");
   }
 
   /// <summary>
