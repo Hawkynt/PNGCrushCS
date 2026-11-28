@@ -4,8 +4,8 @@ LizardTech, now Extensis, never published MrSID. This document comes from readin
 that `MrSidReader` reads: the fixed headers of generations 2, 3 and 4, the metadata database and the georeferencing.
 For generation 2 it also describes the coding — Huffman blocks, quantisation, the decoder's dither, the wavelet and
 the colour transform — recovered from the files and checked against decoded output that other people published
-(see [MG2 coding](#mg2-coding)). MG2 decodes exact except for ±1 at rounding ties on ≤0.012% of samples (on the 49
-files of the first verification; ≤0.016% on 33 larger ones checked since), so one- and three-band 8-bit MG2 pixels are
+(see [MG2 coding](#mg2-coding)). MG2 decodes exact except for ±1 at rounding ties on ≤0.0095% of samples (on all 82
+files with a published decode; ≤0.0087% on the 49 of the first verification), so one- and three-band 8-bit MG2 pixels are
 decoded with that deviation stated, and so are four-band (CMYK) ones, converted to RGB (see [Colour](#colour)); [The rounding ties](#the-rounding-ties) and
 [MG2: what is still open](#mg2-what-is-still-open) say where it comes from. For MG3 there are lossless files with
 their source rasters (see [MG3 and MG4: oracles](#mg3-and-mg4-oracles)). Against them the whole MG3 coding is
@@ -83,14 +83,14 @@ oracles, and what each held, are listed under [Oracle search](#oracle-search).
   claim 17 names "a RGB-to-YIQ color transform"; the patent gives the method and a worked YCbCr example, not MrSID's
   constants, which were then derived and checked against the CT ECO 2016 tile.
 * **Why MG2 pixels are decoded although not bit-exact.** The model below reproduces GDAL's statistics exactly.
-  Against the published PNGs it is exact for at least 99.988% of samples on all 49 files of the first verification,
-  and for at least 99.984% on 33 larger files checked since. Every remaining mismatch is ±1, on a sample that lies
-  within 8.2·10⁻⁴ of a rounding tie (4.6·10⁻⁴ on the first 49). The size and pattern of these errors point to the SDK
-  computing in single precision, in an order not yet found; a test of what the deviation shares excludes fixed point
-  and every float32 order tried. The deviation is far below what the eye or any statistic GDAL publishes can see, it
-  is bounded and characterised, and the alternative is no MG2 pixels at all, so `MrSidMg2Decoder` ships the
-  double-precision model with the deviation documented rather than refusing. It is the model converted, not a new
-  one: on all 82 files its output is byte-identical to the Python model's.
+  Against the published PNGs it is exact for at least 99.9905% of samples on all 82 files (99.9913% on the 49 of the
+  first verification). Every remaining mismatch is ±1, at a rounding tie. Its synthesis taps are the 9/7 taps rounded
+  to seven significant digits and held as float32 ([The synthesis taps](#the-synthesis-taps)): that removes a bias of
+  the SDK's output against exact taps and a third of the mismatches. What remains is noise of the size of single
+  precision, in an evaluation order not yet found; a test of what the deviation shares excludes fixed point, directed
+  rounding and every float32 order tried. The deviation is far below what the eye or any statistic GDAL publishes can
+  see, it is bounded and characterised, and the alternative is no MG2 pixels at all, so `MrSidMg2Decoder` ships the
+  double-precision model with the deviation documented rather than refusing.
 * **Rung of the container description.** Rung 4/5: my own analysis of real files, cross-checked across files and
   against the captured values above. Where a field is settled by one file only, it is marked below.
 
@@ -233,11 +233,20 @@ The decoder adds a fixed 128×128 table `T`, tiled over each subband with a per-
 ### Wavelet
 
 The synthesis bank is the WSQ / CDF 9/7 biorthogonal pair with orthonormal scaling (low-pass DC gain √2 per
-dimension, so the LL coefficient is `2^L` times the pixel mean). The taps are NBIS's `lofilt`/`hifilt`. Equivalently,
-in JPEG 2000 lifting (α −1.586134342, β −0.052980118, γ 0.882911076, δ 0.443506852, K 1.230174105), the low-pass
-coefficients are scaled by `K/√2` and the high-pass by `√2/K` before the four inverse lifting steps. Both ends use
-whole-sample symmetric extension. At each level the columns are synthesised, then the rows. Doing rows first gives
-the same result in exact arithmetic.
+dimension, so the LL coefficient is `2^L` times the pixel mean): NBIS's `lofilt`/`hifilt`, or equivalently JPEG 2000
+lifting (α −1.586134342, β −0.052980118, γ 0.882911076, δ 0.443506852, K 1.230174105) with the low-pass coefficients
+scaled by `K/√2` and the high-pass by `√2/K`. The decoder applies it as a convolution of the interleaved line (low-pass
+coefficients at even positions, high-pass at odd), with the taps rounded to seven significant digits and held as
+float32:
+
+| Output | Offsets −4 … 4 (the low-pass taps on even positions, the high-pass on odd) |
+| --- | --- |
+| even | — 0.02384947 −0.04068942 −0.3774029 **0.7884856** −0.3774029 −0.04068942 0.02384947 — |
+| odd | 0.03782846 −0.06453888 −0.1106244 0.4180923 **0.8526987** 0.4180923 −0.1106244 −0.06453888 0.03782846 |
+
+A line of one sample is that sample times `K/√2`. Both ends use whole-sample symmetric extension. At each level the
+columns are synthesised, then the rows; doing rows first gives the same result in exact arithmetic. The sums are taken
+in double precision. Why these taps and not the exact ones: [The synthesis taps](#the-synthesis-taps).
 
 ### Colour
 
@@ -288,7 +297,7 @@ reads the four-sample TIFF as CMYK, and writing PNG converts it to sRGB in `Tran
 (QuantumScale·cyan·(QuantumRange − black) + black)`, which on 8-bit values scaled to 16 bits is the formula above.
 Since 255 is odd, `(255 − C)·(255 − K)/255` is never exactly half an integer, so this last rounding has no ties.
 
-Measured against the published PNG (27,592,803 samples):
+Measured against the published PNG (27,592,803 samples), with the exact synthesis taps the model was found with:
 
 | Band model | Samples equal | Mean \|error\| |
 | --- | --- | --- |
@@ -306,7 +315,8 @@ Measured against the published PNG (27,592,803 samples):
 Under the model, 4,807 samples (0.0174%) differ, every one by 1. Pixels are 99.958% exact. Each differing sample lies
 within 9.0·10⁻⁴ of a rounding tie in K (48%) or in an ink (52%), where the SDK's float evaluation falls on the other
 side. This is the same deviation as for one and three bands (see [The rounding ties](#the-rounding-ties)). None lies
-near a tie in the final RGB rounding.
+near a tie in the final RGB rounding. With the seven-digit taps the decoder ships (see
+[The synthesis taps](#the-synthesis-taps)), 2,915 samples (0.0106%) differ, again every one by 1: 99.9894% are exact.
 
 The model was found from the data. With band 3 near 0, the PNG is `2·v − 255` per colour (standard deviation 0.7, about what rounding gives).
 That fixes the factor 2 and the offset. Fitting `PNG = s·(2·v − 255) + s·p` per pixel across the three colours leaves
@@ -323,30 +333,32 @@ The model was run in double precision. On `mercator.sid` it reproduces every GDA
 103.42607897153351, 39.95259242255776). Overview `k` is the synthesis stopped `k+1` levels early and divided by
 `2^(k+1)`.
 
-The published PNGs, from discmaster's `mrsiddecode` conversions (the double-precision model; the dither offsets
-taken from the tags):
+The published PNGs, from discmaster's `mrsiddecode` conversions, against the model with the seven-digit taps and,
+for comparison, the first model with exact taps in lifting form (the dither offsets taken from the tags):
 
-| File | Bands, levels, size | Pixels equal | Mismatches |
-| --- | --- | --- | --- |
-| `cd2cos07i01.sid` | 3, 4, 431×338 | 99.992% | 35 |
-| `Test.sid` | 3, 4, 1400×1400 | 99.992% | 457 |
-| `ABACUS.SID` | 3, 3, 1748×1472 | 99.996% | 344 |
-| `n2mask.sid` | 3, 4, 352×480 | 99.997% | 14 |
-| `westb2.sid` | 3, 4, 1250×862 | 99.994% | 185 |
-| `escanner.sid` | 3, 4, 2754×3704 | 99.997% | 978 |
-| `radiografia.sid` | 1, 4, 4452×3465 | 99.997% | 482 |
-| `aerial.sid` | 3, 6, 1046×1033 | 99.997% | 108 |
-| `YE000057.SID` | 1, 6, 4796×3467 | 99.993% | 1190 |
-| 40 files drawn at random from the BNSC discs | 1 or 3, 4–5, up to 3939×3015 | 99.988–99.999% | 7 … 1718 per file |
-| the 49 above together | 403,837,840 samples | 99.9958% | 16,973 |
-| 33 further files: the 15 Antietam Battlefield sheets, the USGS seabed grids (`gmx_grd8bit.sid` twice, under two names), Kodak's Grips 99 and the Cadiz, Malaga, castellers, grafitti, burlington, phasid, BOOK, a10tm and antietam images | 1 or 3, 4–8, up to 16889×11702 | 99.9845–99.998% | 690 … 58,698 per file; 610,798 of 5,846,848,274 samples (99.9896%) |
+| File | Bands, levels, size | Pixels equal | Mismatches | Exact taps |
+| --- | --- | --- | --- | --- |
+| `cd2cos07i01.sid` | 3, 4, 431×338 | 99.993% | 29 | 35 |
+| `Test.sid` | 3, 4, 1400×1400 | 99.994% | 351 | 457 |
+| `ABACUS.SID` | 3, 3, 1748×1472 | 99.997% | 268 | 344 |
+| `n2mask.sid` | 3, 4, 352×480 | 99.998% | 11 | 14 |
+| `westb2.sid` | 3, 4, 1250×862 | 99.996% | 138 | 185 |
+| `escanner.sid` | 3, 4, 2754×3704 | 99.998% | 686 | 978 |
+| `radiografia.sid` | 1, 4, 4452×3465 | 99.998% | 345 | 482 |
+| `aerial.sid` | 3, 6, 1046×1033 | 99.998% | 69 | 108 |
+| `YE000057.SID` | 1, 6, 4796×3467 | 99.995% | 770 | 1190 |
+| 40 files drawn at random from the BNSC discs | 1 or 3, 4–5, up to 3939×3015 | 99.9913–99.9995% | 3 … 1239 per file | 7 … 1718 |
+| the 49 above together | 403,837,840 samples | 99.9968% | 12,783 | 16,973 |
+| 33 further files: the 15 Antietam Battlefield sheets, the USGS seabed grids (`gmx_grd8bit.sid` twice, under two names), Kodak's Grips 99 and the Cadiz, Malaga, castellers, grafitti, burlington, phasid, BOOK, a10tm and antietam images | 1 or 3, 4–8, up to 16889×11702 | 99.9905–99.9982% | 524 … 39,616 per file; 389,693 of 5,846,848,274 samples (99.9933%) | 690 … 58,698; 610,798 |
 
-Every mismatch in every file is ±1, and the model's value for that sample lies within 4.6·10⁻⁴ of a rounding tie on
-the first 49 files and within 8.2·10⁻⁴ on the 33 further ones. No sample that is further from a tie disagrees. The
-further files are larger and mostly have more levels (the Antietam sheets have 8), which fits a deviation that adds
-up per level (below). Two files with a PNG are not counted. `Three MrSID Women.sid` has four bands and its own
-figures under [Colour](#colour): 99.9826%, `MrSidTests.Mg2_FourBandFileDecodesLikeItsPublishedDecode`. The other is
-`mapfctry.sid`, whose published PNG is empty.
+Every file improves on the exact taps, by between 3% and 67% of its mismatches (median 29%); all 82 together go from
+627,771 to 402,476. Every mismatch in every file is ±1, at a sample whose model value lies near a rounding tie: within
+3.7·10⁻⁴ on the fifteen one-band files (4.6·10⁻⁴ with exact taps); with exact taps it was within 4.6·10⁻⁴ on the
+first 49 files and 8.2·10⁻⁴ on the 33 further ones. No sample that is further from a tie disagrees. The further files
+are larger and mostly have more levels (the Antietam sheets have 8), which fits a deviation that adds up per level
+(below). Two files with a PNG are not counted. `Three MrSID Women.sid` has four bands and its own figures under
+[Colour](#colour): 99.9894%, `MrSidTests.Mg2_FourBandFileDecodesLikeItsPublishedDecode`. The other is `mapfctry.sid`,
+whose published PNG is empty.
 
 #### GDAL checksums
 
@@ -358,21 +370,27 @@ of the SDK of that time, SDK 5 or 6, read from the history of `autotest/gdrivers
 | File | GDAL (SDK) | This decoder |
 | --- | --- | --- |
 | `mercator.sid`, overview 3 (33×33) | 12816 | **12816** |
-| `mercator.sid`, full resolution | 54132 | 54165 |
+| `mercator.sid`, full resolution | 54132 | 54174 (54165 with exact taps) |
 | `mercator_new.sid` (MG3, lossy), full resolution | 26456 | 25828 |
 
 The overview is a second, exact confirmation of the MG2 model on a file GDAL ships. The full picture differs as the
 published PNGs do: at ties. 1,041 samples lie within 2·10⁻³ of a tie, so a 16-bit checksum cannot point out which of
 them the SDK rounds the other way, but any model of the SDK's arithmetic must give 54132, which makes it a check on
 the candidates under [The rounding ties](#the-rounding-ties) that does not need the PNGs. Flipping the nearest 0–80
-ties in order of distance never gives 54132. The checksums were dropped in 2007 while the statistics, asserted to three
+ties in order of distance never gives 54132. The checksum is a weak filter. Across the 3,648 candidate runs in
+[What was excluded](#what-was-excluded) it took 92 values between 54109 and 54262, and 14 runs hit 54132 by chance,
+among them eight with the FPU rounding down, which get 8 times as many samples wrong as double precision does.
+A single change of one sample across a multiple of a prime moves it by up to 42: the candidates with the seven-digit
+taps fall mostly into two groups, at 54130–54135 and at 54172–54176 (three runs at 54141–54145), and which group a candidate falls in does not follow
+its agreement with the PNGs. The checksums were dropped in 2007 while the statistics, asserted to three
 decimals, stayed; that a later SDK changed the full-resolution checksums cannot be excluded, but it decoded overview 3
 exactly as this decoder does. `MrSidTests.Mg2_DecodeAgreesWithGdalChecksums` holds both MG2 values, and
 `ToRawImage_DecodesLossyMg3` this decoder's 25828.
 
-The C# decoder (`MrSidMg2Decoder`) is a conversion of the Python model these figures were measured with. Its output
-is byte-identical to the model's on all 82 files (compared by SHA-256), and it reproduces GDAL's statistics for
-`mercator.sid` at full size and at overviews 2 and 3. `MrSidTests.Mg2_FilesDecodeLikeTheirPublishedDecodes` repeats
+The C# decoder (`MrSidMg2Decoder`) was first a conversion of the Python model the exact-tap figures were measured
+with, byte-identical to it on all 82 files (compared by SHA-256). With the seven-digit taps it is byte-identical on
+the fifteen one-band files to the separate test bench the taps were found with, and it still reproduces GDAL's
+statistics for `mercator.sid` at full size and at overviews 2 and 3. `MrSidTests.Mg2_FilesDecodeLikeTheirPublishedDecodes` repeats
 the comparison against the PNGs when `MRSID_MG2_ORACLE` names a directory of them.
 
 ### The rounding ties
@@ -386,7 +404,8 @@ pixel within 10⁻³ of a tie tells on which side of the tie the SDK's value fel
   at even/odd and odd/even, and +4.3·10⁻⁷ at (odd, odd). That suggests the odd-phase synthesis taps differ slightly from
   the exact 9/7 values. Seven-decimal taps (0.7884856, 0.4180923, −0.0406894, −0.0645389 / 0.8526987, …) give a DC gain
   pattern close to this, and reduce the mismatches on `radiografia.sid` from 482 to 407, but not to zero. A probit fit of
-  all nine taps does not settle on any recognisable rounding.
+  all nine taps does not settle on any recognisable rounding. Seven *significant* digits, held as float32, do: they
+  remove the bias and leave 345 (see [The synthesis taps](#the-synthesis-taps)).
 * Implementations tried, each on its own or combined with the tap sets above (exact, float32, 6-, 7-, 8- and 9-decimal),
   all leave 336–1160 mismatches on `radiografia.sid`:
   * convolution in double, in float32, and with float32 storage around double or extended sums, in four tap orders;
@@ -400,7 +419,71 @@ pixel within 10⁻³ of a tie tells on which side of the tie the SDK's value fel
   Pure float32 lifting gives deviations of the same size as the SDK's, about 4.4·10⁻⁷ relative. Float32 convolution
   gives about half that. Lifting therefore looks like the more likely family.
 
+#### The synthesis taps
+
+With the exact 9/7 taps, the SDK's deviation has a bias that depends on the parity of the sample (the second bullet
+above). On fourteen one-band files (42 M samples), the SDK rounds up at half the ties where the exact value lies about
+2·10⁻⁷ of the value below the tie at (even row, even column), 4·10⁻⁷ below at the mixed parities and 5–6·10⁻⁷ below at
+(odd, odd). Lifting constants cannot produce this. In lifting, the even and odd phases differ in DC gain only through
+α, β and γ, and no rounding of the constants to 6–9 digits (with K to 6–10 digits, as K or as ζ = √2/K) gives the
+pattern. Rounding the convolution taps does: rounded to seven significant digits, the even-phase DC gain drops by
+3.0·10⁻⁸ and the odd-phase one rises by 8.3·10⁻⁸ per level and dimension. Measured on twelve of the fourteen (all
+but `radiografia.sid` and `YE000057.SID`; 1,002 mismatches with exact taps), in double precision unless stated:
+
+| Taps | Mismatches | Fitted bias |
+| --- | --- | --- |
+| exact (lifting, or convolution with NBIS's taps) | 1,002 | 3.3·10⁻⁷ |
+| 6 decimals | 7,737 | |
+| 7 decimals | 812 | |
+| 8 decimals | 1,027 | |
+| 8 significant digits | 1,054 | |
+| 6–9 significant digits of the JPEG 2000-normalised taps (low-pass DC gain 2), with LL halved and HH doubled per level | 703 at best (7 digits, float32 storage) | |
+| 7 significant digits | 716 | 1.0·10⁻⁷ |
+| 7 significant digits, held as float32 | **677** | 0.5·10⁻⁷ |
+
+The bias falls to 0.5·10⁻⁷ for every parity. On the larger one-band files the improvement holds:
+`radiografia.sid` 482 → 345, `YE000057.SID` 1,190 → 770, `antietam.sid` 4,430 → 2,717, and every one of the 82 files
+improves (see [Verification](#mg2-verification)). A search that moved each tap one float32 step (or one unit in the
+seventh digit) at a time, up to four steps either way, with sums in double and float32 storage, went from 680 to no
+better than 667, which is noise: the taps are not merely near some other value. Holding them as float32 is a measured
+step of its own, 716 → 677 here and 1,147 → 1,115 on `radiografia.sid` and `YE000057.SID` together.
+
+What is left is noise with a spread of 4.25·10⁻⁷ of the value, the same as before, and no float32 evaluation of the
+convolution shares it (below).
+
+#### What was excluded
+
+Each candidate was run on `mercator.sid` for the GDAL checksum and on the twelve one-band files above for the
+mismatches. The double-precision lifting model gives 54165 and 1,002. A candidate that is the SDK's arithmetic gives
+54132 and 0.
+
+| Family | Variants | Mismatches | Checksums |
+| --- | --- | --- | --- |
+| float32 lifting (SSE: every operation rounded) | 448: 8 dequantisation forms × 7 step forms (`x + c(a+b)`, `x + (ca + cb)`, `(x + ca) + cb`, FMA `c(a+b) + x`, two FMAs, two stores, product stored first) × 2 scalings (per pass, or per subband `LL·K²/2`, `HH·2/K²`) × columns or rows first × exact or Daubechies–Sweldens 10-digit constants | 1,324–1,628 | 54134–54188 |
+| the same with each statement evaluated in double and stored as float32 (x87 at 53 bits), without the FMA forms | 320 | 1,282–1,403 | 54138–54176 |
+| float32 lifting in C on the hardware, round to nearest: float; double-evaluated with float storage; x87 extended at 24, 53 and 64 bits with float or double storage | 480: 5 step forms × 2 orders × 3 dequantisation forms × 2 scalings, for each | 1,002–1,611 | 54137–54180 |
+| the same with the FPU rounding down, up or toward zero (as when the control word is left at chop for fast conversions) | 1,440 | 1,415–8,611 with float32 storage, up to 10,149 with double | 54119–54220; 54132 eight times, all at 8,231 mismatches |
+| level outputs stored as float32, otherwise double | 2 | 978 | 54168 |
+| final rounding: half to even, `(int)(v + 0.5f)`, `v` rounded to float32 first | 12 | 959–1,449 | 54139–54165 |
+| convolution with exact taps: double; float32; double sums with float32 storage; natural or folded summation × columns or rows first × 2 dequantisations | 24 | 976–1,019 | 54163–54175 |
+| convolution with the seven-digit taps, float32: 7 summation orders (natural, reversed, folded pairs from the centre or from the ends, low and high phases summed apart either way round, apart and folded) × columns or rows first × 3 dequantisation forms | 42 | 694–780 | 54130–54176 (54132 four times) |
+| the same, sums in double and stored as float32 | 42 | 675–692 | 54133–54176 |
+| non-separable 2-D convolution with the products of the seven-digit taps, float32, three orders | 3 | 740–802 | 54171–54176 |
+| the same in double with float32 storage | 1 | 690 | 54135 |
+
+Only the change of taps moves the mismatches substantially. Every float32 evaluation of the seven-digit convolution and
+of lifting, tested with the logistic fit of the next section (*b*) against the double-precision convolution with
+float32 taps, on the twelve files (11,098 ties), has *b* between −0.1 and +0.1:
+none shares the SDK's remaining deviation. The double-precision convolution with float32 storage of each pass shares
+0.2 of it and storage of each level 0.5, but their own deviations are so small (1.1·10⁻⁷ and 0.6·10⁻⁷ of the value)
+that those coefficients are not resolved. The SDK's remaining noise is larger than a float32 convolution's (2.5–3.5·10⁻⁷
+of the value, against 4.25·10⁻⁷) and smaller than float32 lifting's (about 10⁻⁶). The decoder ships the plain
+double-precision convolution with float32 taps. It is the simplest of the three best candidates (665–680 mismatches),
+which do not differ by more than noise.
+
 #### Which arithmetic the deviation shares
+
+This was measured with the exact taps, before the seven-digit ones were found.
 
 Counting mismatches cannot tell a candidate that gets half of the SDK's arithmetic right from one that gets none of it
 right. A sharper test was used instead. For a candidate *X*, take its deviation from exact arithmetic,
@@ -466,13 +549,15 @@ no per-step integer rounding can be part of it.
 
 ### MG2: what is still open
 
-* **Bit-exactness at rounding ties.** The SDK's floating-point evaluation is unknown. Its deviation is float32
-  noise that builds up per level and that none of the orders above share (see
-  [Which arithmetic the deviation shares](#which-arithmetic-the-deviation-shares)). Without it, between 1 in 6,500
-  and 1 in 100,000 samples differ by 1 from the published decodes, always at a tie. The GDAL statistics are not fine
-  enough to see this; GDAL's old full-resolution checksum of `mercator.sid` is (54132 against this decoder's 54165, see
-  [GDAL checksums](#gdal-checksums)), and is the check to run a future candidate against. The decoder ships with this deviation: MG2 decodes exact except for ±1 at rounding ties on
-  ≤0.012% of samples (≤0.016% on the larger files checked since).
+* **Bit-exactness at rounding ties.** The SDK's synthesis taps are found (see
+  [The synthesis taps](#the-synthesis-taps)), its floating-point evaluation is not. What remains is float32-sized
+  noise that builds up per level and that none of the orders above share (see [What was excluded](#what-was-excluded)
+  and [Which arithmetic the deviation shares](#which-arithmetic-the-deviation-shares)). Without it, between 1 in
+  10,500 and 1 in 200,000 samples differ by 1 from the published decodes, always at a tie. The GDAL statistics are not
+  fine enough to see this; GDAL's old full-resolution checksum of `mercator.sid` is (54132 against this decoder's
+  54174, see [GDAL checksums](#gdal-checksums)), and is the first check to run a future candidate against, the PNGs
+  the second. The decoder ships with this deviation: MG2 decodes exact except for ±1 at rounding ties on ≤0.0095% of
+  samples.
 * **Four-band MG2 beyond the one file.** Only one CMYK file was available. `IMAGE::COLOR_SCHEME` 2 is not checked,
   so any four-band MG2 file decodes as CMYK. MG2 samples deeper than 8 bits have not been found and are refused by
   name.

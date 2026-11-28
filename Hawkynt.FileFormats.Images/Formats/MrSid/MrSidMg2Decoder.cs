@@ -19,8 +19,8 @@ namespace FileFormat.MrSid;
 ///   float32 bin width and 128×128 subblocks of WSQ symbols with JPEG byte stuffing;</item>
 ///   <item>dequantisation <c>(p + 0.06·sign p + n)·Q</c>, with the dither <c>n</c> taken from a 128×128 table of
 ///   <c>0.25 − 0.5·drand48()</c> after <c>srand48(0)</c>, in band 0 only;</item>
-///   <item>the CDF 9/7 synthesis in lifting form with orthonormal scaling, whole-sample symmetric extension, columns
-///   before rows at each level;</item>
+///   <item>the CDF 9/7 synthesis with orthonormal scaling as a convolution, its taps rounded to seven significant
+///   digits and held as float32, whole-sample symmetric extension, columns before rows at each level;</item>
 ///   <item>for three bands the exact inverse of the encoder's two-decimal YIQ matrix, then rounding half up and
 ///   clamping to 0–255;</item>
 ///   <item>for four bands (CMYK) the same inverse on bands 0–2, which gives <c>255 − (ink + K)/2</c> per colour, and
@@ -28,12 +28,10 @@ namespace FileFormat.MrSid;
 ///   turned into the light they leave, <c>(255 − ink)·(255 − K)/255</c>.</item>
 /// </list>
 /// <para>
-/// Everything is computed in double precision. Against the published decodes this is exact on at least 99.988% of the
-/// samples of each of the 49 files first tried, and 99.984% of 33 larger ones; the rest differ by 1, always on a sample
-/// within 8.2·10⁻⁴ of a rounding tie, where the
+/// Everything is computed in double precision. Against the published decodes this is exact on at least 99.9905% of
+/// the samples of each of the 82 files tried; the rest differ by 1, always on a sample near a rounding tie, where the
 /// vendor's own floating-point evaluation, which is not known, rounds the other way. The one four-band file seen is
-/// exact on 99.9826% of its samples, every other one off by 1 and within 9.0·10⁻⁴ of a tie in the rounding of an
-/// ink or K.
+/// exact on 99.9894% of its samples, every other one off by 1 at a tie in the rounding of an ink or K.
 /// </para>
 /// </remarks>
 internal static class MrSidMg2Decoder {
@@ -52,16 +50,11 @@ internal static class MrSidMg2Decoder {
 
   private const int _DITHER_SIZE = 128;
 
-  // CDF 9/7 lifting constants (ITU-T T.800, Table F.4, as the JPEG 2000 irreversible transform states them).
-  private const double _ALPHA = -1.586134342059924;
-  private const double _BETA = -0.052980118572961;
-  private const double _GAMMA = 0.882911075530934;
-  private const double _DELTA = 0.443506852043971;
+  /// <summary>The CDF 9/7 scaling constant K (ITU-T T.800, Table F.4).</summary>
   private const double _K = 1.230174104914001;
 
-  /// <summary>The low-pass gain of the orthonormal (WSQ) scaling, <c>K/√2</c>, and the high-pass one, <c>√2/K</c>.</summary>
+  /// <summary>The low-pass gain of the orthonormal (WSQ) scaling, <c>K/√2</c>: what a line of one sample is multiplied by.</summary>
   private static readonly double _LowGain = _K / Math.Sqrt(2);
-  private static readonly double _HighGain = Math.Sqrt(2) / _K;
 
   // Inverse of the encoder's YIQ matrix (0.30, 0.60, 0.10; 0.60, −0.28, −0.32; 0.21, −0.53, 0.32), exactly.
   private const double _RED_I = 1225.0 / 1296;
@@ -430,89 +423,96 @@ internal static class MrSidMg2Decoder {
   }
 
   /// <summary>
+  /// The synthesis taps for an even (low-phase) output, at offsets −3…3 of the interleaved line: the low-pass taps
+  /// 0.7884856 and −0.04068942 on the even neighbours, the high-pass taps −0.3774029 and 0.02384947 on the odd ones.
+  /// </summary>
+  /// <remarks>
+  /// These are the WSQ / CDF 9/7 synthesis taps rounded to seven significant digits and then held as float32, which is
+  /// what the vendor's output fits: against exact taps its decodes show a bias of 2–6·10⁻⁷ of the value that depends
+  /// on the parity of row and column, and these taps remove it (see <c>SPEC.md</c>, "The synthesis taps").
+  /// </remarks>
+  private static readonly double[] _EvenTaps = [0.02384947f, -0.04068942f, -0.3774029f, 0.7884856f, -0.3774029f, -0.04068942f, 0.02384947f];
+
+  /// <summary>The synthesis taps for an odd (high-phase) output, at offsets −4…4; see <see cref="_EvenTaps"/>.</summary>
+  private static readonly double[] _OddTaps = [0.03782846f, -0.06453888f, -0.1106244f, 0.4180923f, 0.8526987f, 0.4180923f, -0.1106244f, -0.06453888f, 0.03782846f];
+
+  /// <summary>
   /// One synthesis level: <paramref name="low"/> (the LL of the level below), HL, LH and HH into a
   /// <paramref name="width"/>×<paramref name="height"/> LL. The columns first: even rows take LL | HL and odd rows
-  /// LH | HH, scaled by the low- and high-pass gains, then the four lifting steps run down every column at once.
-  /// Then each row alike, its low half on the even samples and its high half on the odd ones.
+  /// LH | HH, and every column is convolved with the synthesis taps at once, a row at a time. Then each row alike, its
+  /// low half on the even samples and its high half on the odd ones.
   /// </summary>
   private static double[] _Synthesize(double[] low, double[] hl, double[] lh, double[] hh, int width, int height) {
     int lowWidth = (width + 1) / 2, highWidth = width / 2;
-    var output = new double[width * height];
+    var input = new double[width * height];
     for (var y = 0; y < height; ++y) {
-      var (left, right, gain) = (y & 1) == 0 ? (low, hl, _LowGain) : (lh, hh, _HighGain);
+      var (left, right) = (y & 1) == 0 ? (low, hl) : (lh, hh);
       var source = y / 2;
-      var target = output.AsSpan(y * width, width);
-      for (var x = 0; x < lowWidth; ++x)
-        target[x] = left[source * lowWidth + x] * gain;
-      for (var x = 0; x < highWidth; ++x)
-        target[lowWidth + x] = right[source * highWidth + x] * gain;
+      var target = input.AsSpan(y * width, width);
+      left.AsSpan(source * lowWidth, lowWidth).CopyTo(target);
+      right.AsSpan(source * highWidth, highWidth).CopyTo(target[lowWidth..]);
     }
 
-    _LiftColumns(output, width, height);
+    var output = new double[width * height];
+    _ConvolveColumns(input, output, width, height);
 
     var line = new double[width];
     for (var y = 0; y < height; ++y) {
       var row = output.AsSpan(y * width, width);
       for (var x = 0; x < lowWidth; ++x)
-        line[2 * x] = row[x] * _LowGain;
+        line[2 * x] = row[x];
       for (var x = 0; x < highWidth; ++x)
-        line[2 * x + 1] = row[lowWidth + x] * _HighGain;
-      _LiftLine(line);
-      line.CopyTo(row);
+        line[2 * x + 1] = row[lowWidth + x];
+      _ConvolveLine(line, row);
     }
     return output;
   }
 
+  /// <summary>Mirrors an index into 0…<paramref name="length"/>−1 about both end samples (whole-sample symmetric).</summary>
+  private static int _Mirror(int index, int length) {
+    while (index < 0 || index >= length)
+      index = index < 0 ? -index : 2 * (length - 1) - index;
+    return index;
+  }
+
   /// <summary>
-  /// The inverse lifting steps on one line, interleaved: each even sample less δ, γ, β… times the sum of its two odd
-  /// neighbours, each odd sample likewise from its even ones, mirrored at both ends (whole-sample symmetric).
+  /// Synthesises one interleaved line (low-pass samples at even positions, high-pass at odd) into
+  /// <paramref name="target"/>, the taps summed from the leftmost. A line of one sample is the low-pass sample times
+  /// the low-pass gain.
   /// </summary>
-  private static void _LiftLine(Span<double> x) {
-    var n = x.Length;
-    if (n < 2)
+  private static void _ConvolveLine(ReadOnlySpan<double> line, Span<double> target) {
+    var n = line.Length;
+    if (n < 2) {
+      target[0] = line[0] * _LowGain;
       return;
-    _LiftEven(x, -_DELTA);
-    _LiftOdd(x, -_GAMMA);
-    _LiftEven(x, -_BETA);
-    _LiftOdd(x, -_ALPHA);
-  }
+    }
 
-  private static void _LiftEven(Span<double> x, double factor) {
-    var n = x.Length;
-    for (var i = 0; i < n; i += 2) {
-      var left = i == 0 ? x[1] : x[i - 1];
-      var right = i + 1 < n ? x[i + 1] : x[i - 1];
-      x[i] += factor * (left + right);
+    for (var i = 0; i < n; ++i) {
+      var (taps, reach) = (i & 1) == 0 ? (_EvenTaps, 3) : (_OddTaps, 4);
+      var sum = 0.0;
+      for (var j = -reach; j <= reach; ++j)
+        sum += taps[j + reach] * line[_Mirror(i + j, n)];
+      target[i] = sum;
     }
   }
 
-  private static void _LiftOdd(Span<double> x, double factor) {
-    var n = x.Length;
-    for (var i = 1; i < n; i += 2) {
-      var right = i + 1 < n ? x[i + 1] : x[i - 1];
-      x[i] += factor * (x[i - 1] + right);
-    }
-  }
-
-  /// <summary>The steps of <see cref="_LiftLine"/> down every column of a row-major buffer, a row at a time.</summary>
-  private static void _LiftColumns(double[] buffer, int width, int height) {
-    if (height < 2)
-      return;
-    _LiftRows(buffer, width, height, 0, -_DELTA);
-    _LiftRows(buffer, width, height, 1, -_GAMMA);
-    _LiftRows(buffer, width, height, 0, -_BETA);
-    _LiftRows(buffer, width, height, 1, -_ALPHA);
-  }
-
-  private static void _LiftRows(double[] buffer, int width, int height, int parity, double factor) {
-    for (var y = parity; y < height; y += 2) {
-      var above = y == 0 ? 1 : y - 1;
-      var below = y + 1 < height ? y + 1 : y - 1;
-      var target = buffer.AsSpan(y * width, width);
-      var up = buffer.AsSpan(above * width, width);
-      var down = buffer.AsSpan(below * width, width);
+  /// <summary>The convolution of <see cref="_ConvolveLine"/> down every column of a row-major buffer, a row at a time.</summary>
+  private static void _ConvolveColumns(double[] input, double[] output, int width, int height) {
+    if (height < 2) {
       for (var x = 0; x < width; ++x)
-        target[x] += factor * (up[x] + down[x]);
+        output[x] = input[x] * _LowGain;
+      return;
+    }
+
+    for (var y = 0; y < height; ++y) {
+      var (taps, reach) = (y & 1) == 0 ? (_EvenTaps, 3) : (_OddTaps, 4);
+      var target = output.AsSpan(y * width, width);
+      for (var j = -reach; j <= reach; ++j) {
+        var tap = taps[j + reach];
+        var source = input.AsSpan(_Mirror(y + j, height) * width, width);
+        for (var x = 0; x < width; ++x)
+          target[x] += tap * source[x];
+      }
     }
   }
 }

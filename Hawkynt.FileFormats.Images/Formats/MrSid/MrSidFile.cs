@@ -13,7 +13,7 @@ namespace FileFormat.MrSid;
 /// The container is read for every generation: size, band count, resolution-level count, sample depth, the metadata
 /// database (GeoTIFF keys, WKT, encoder settings) and the georeferencing. Pixels are decoded for 8-bit generation 2
 /// files of one or three bands, whose coding was recovered against decodes others published and is exact except for
-/// ±1 at rounding ties on at most 0.012% of samples (0.016% on the larger files), and for 8-bit generation 3
+/// ±1 at rounding ties on at most 0.0095% of samples, and for 8-bit generation 3
 /// files of one or three bands, whose coding was recovered from lossless files against the rasters they were encoded
 /// from and reproduces all 24 of them exactly, and whose colour transform reproduces every kept bit of a three-band
 /// file with an exact source (see <c>SPEC.md</c>). Generation 4 shares that coding, and pixels are decoded for its two
@@ -23,7 +23,7 @@ namespace FileFormat.MrSid;
 /// reverse engineering and allows the SDK to be used only for building products that view MrSID files through it,
 /// so it serves neither as source nor as oracle. The MG2 coding has been recovered against decoded output others have
 /// published (GDAL's test statistics, and the PNGs discmaster shows beside each file). It reproduces GDAL's statistics
-/// exactly; against the PNGs, at most 0.012% of the samples of a file differ (0.016% on the larger files), each by 1 and each at a rounding tie,
+/// exactly; against the PNGs, at most 0.0095% of the samples of a file differ, each by 1 and each at a rounding tie,
 /// where the vendor's floating-point evaluation, which is not known, rounds the other way.
 /// </para>
 /// <para>
@@ -129,12 +129,12 @@ public sealed record MrSidFile : IImageFormatReader<MrSidFile>, IImageToRawImage
   /// <remarks>
   /// <para>
   /// An MG2 file decodes as the vendor's decoder does except for ±1 at rounding ties: on every file tried against a
-  /// published decode, at most 0.016% of the samples differ (0.012% on the first 49 files), each by 1, and each lies
-  /// within 8.2·10⁻⁴ of a tie. This decoder computes in double precision; the vendor's evaluation order is not known
-  /// (see <c>SPEC.md</c>, "The rounding ties"). Three-band MG2 is YIQ and comes out as RGB. Four-band MG2 is CMYK
+  /// published decode, at most 0.0095% of the samples differ, each by 1, and each lies near a tie. This decoder
+  /// computes in double precision with the vendor's seven-digit synthesis taps; the vendor's evaluation order is not
+  /// known (see <c>SPEC.md</c>, "The rounding ties"). Three-band MG2 is YIQ and comes out as RGB. Four-band MG2 is CMYK
   /// (<c>IMAGE::COLOR_SCHEME</c> 2) and comes out as <see cref="PixelFormat.Rgb24"/>, the light its inks leave:
   /// <c>(255 − ink)·(255 − K)/255</c> on the 8-bit inks, the conversion ImageMagick applies and the one the JPEG XR
-  /// reader here uses. The one such file seen agrees with its published decode on 99.9826% of the samples, the rest
+  /// reader here uses. The one such file seen agrees with its published decode on 99.9894% of the samples, the rest
   /// off by 1 at rounding ties.
   /// </para>
   /// <para>

@@ -121,7 +121,7 @@ public sealed class MrSidTests {
   /// the double-precision reference model this decoder was converted from (Python, not in the repository); the decoder
   /// must reproduce it bit for bit.
   /// </summary>
-  [TestCase(0, 515, 0, 255, 103.319, 55.153, 5e-4, "C8E8B166C3402199376BC607B387AA784BFE703BE1E90475A600CCFD3D167F8D")]
+  [TestCase(0, 515, 0, 255, 103.319, 55.153, 5e-4, "4CC249D12CB0656411655B153E4DBEC41355C5828AE295965A8AB0DC77B7EF3F")]
   [TestCase(3, 65, 2, 243, 103.131, 43.978, 5e-4, "C10A15303E925057046536DE56F0D3FB8ABAD83C2C6B9B1BE5B0421A56564C86")]
   [TestCase(4, 33, 11, 230, 103.42607897153351, 39.952592422557757, 1e-9, "7FEFA26E9A12AA631F306AF0B8CC39DCA991E2A716E8CFB59F56310507FCB07E")]
   [Category("Unit")]
@@ -181,12 +181,13 @@ public sealed class MrSidTests {
   /// The checksums GDAL's autotest asserted for <c>mercator.sid</c> with the Decode SDK linked in, from its first
   /// revision (2005) until commit 14e4956 ("cleanup .aux.xmls, avoid checksums", November 2007): 12816 for overview 3,
   /// 54132 for the full picture. The 33×33 overview, synthesis stopped five levels early, matches exactly. The full
-  /// picture does not: this decoder gives 54165, the ±1 at rounding ties that the published decodes show too (see
-  /// <c>SPEC.md</c>, "The rounding ties"). Its value is held here so that a change to the arithmetic shows, and 54132
-  /// is what a decoder that reproduces the SDK's tie behaviour must give.
+  /// picture does not: this decoder gives 54174 (54165 with the exact synthesis taps), the ±1 at rounding ties that the
+  /// published decodes show too (see <c>SPEC.md</c>, "The rounding ties" and "What was excluded"). Its value is held
+  /// here so that a change to the arithmetic shows, and 54132 is what a decoder that reproduces the SDK's tie behaviour
+  /// must give.
   /// </summary>
   [TestCase(4, 33, 12816)]
-  [TestCase(0, 515, 54165)]
+  [TestCase(0, 515, 54174)]
   [Category("Unit")]
   public void Mg2_DecodeAgreesWithGdalChecksums(int reduction, int size, int checksum) {
     var file = MrSidReader.FromBytes(_Fixture("mercator.sid"));
@@ -717,12 +718,12 @@ public sealed class MrSidTests {
   /// Decodes MG2 files against the decodes published beside them: discmaster.textfiles.com shows each MrSID file it
   /// indexes next to a PNG that dexvert made with the vendor's <c>mrsiddecode</c>. Neither is redistributable here.
   /// <c>MRSID_MG2_ORACLE</c> names a directory searched recursively for <c>name.sid</c> beside <c>name.sid.png</c>.
-  /// Every one- and three-band file must be exact on at least 99.984% of its samples, the rest off by 1 (rounding
-  /// ties, see <c>SPEC.md</c>): the worst of the 82 files measured is 99.9845%, the worst of the first 49 99.9878%. Optionally <c>MRSID_MG2_MODEL</c> names a text file of lines
-  /// <c>name sha256-prefix …</c> written by the double-precision reference model this decoder was converted from;
-  /// the decode of each file listed there must hash the same.
+  /// Every one- and three-band file must be exact on at least 99.990% of its samples, the rest off by 1 (rounding
+  /// ties, see <c>SPEC.md</c>): the worst of the 82 files measured is 99.9905% (99.9845% with the exact synthesis taps).
+  /// Optionally <c>MRSID_MG2_MODEL</c> names a text file of lines <c>name sha256-prefix …</c> written by a reference
+  /// model of the same arithmetic; the decode of each file listed there must hash the same.
   /// </summary>
-  private const double _MG2_EXACT_AT_LEAST = 0.99984;
+  private const double _MG2_EXACT_AT_LEAST = 0.99990;
 
   [Test]
   [Explicit("Needs MRSID_MG2_ORACLE pointing at MG2 files with the PNGs published beside them.")]
@@ -797,8 +798,8 @@ public sealed class MrSidTests {
   /// <summary>
   /// The four-band (CMYK) MG2 files under <c>MRSID_MG2_ORACLE</c> against their published decodes, which dexvert made
   /// with <c>mrsiddecode</c> to a TIFF and ImageMagick's <c>convert … -alpha off</c> to PNG. The one such file seen,
-  /// <c>Three MrSID Women.sid</c> (3423×2687, <c>IMAGE::COLOR_SCHEME</c> 2), is exact on 99.9826% of its samples; the
-  /// rest are off by 1, each within 9.0·10⁻⁴ of a rounding tie in an ink or K (see <c>SPEC.md</c>, "Colour").
+  /// <c>Three MrSID Women.sid</c> (3423×2687, <c>IMAGE::COLOR_SCHEME</c> 2), is exact on 99.9894% of its samples; the
+  /// rest are off by 1, each at a rounding tie in an ink or K (see <c>SPEC.md</c>, "Colour").
   /// </summary>
   [Test]
   [Explicit("Needs MRSID_MG2_ORACLE pointing at four-band MG2 files with the PNGs published beside them.")]
@@ -833,7 +834,7 @@ public sealed class MrSidTests {
       var exact = 1 - (double)mismatches / decoded.PixelData.LongLength;
       TestContext.Out.WriteLine($"{name} {decoded.Width}x{decoded.Height}: {mismatches} of {decoded.PixelData.LongLength} differ by 1, exact {exact:P4}");
       Assert.That(largest, Is.LessThanOrEqualTo(1), name);
-      Assert.That(exact, Is.GreaterThanOrEqualTo(0.99982), name);
+      Assert.That(exact, Is.GreaterThanOrEqualTo(0.99989), name);
       ++files;
     }
 
