@@ -116,12 +116,13 @@ public sealed record MrSidFile : IImageFormatReader<MrSidFile>, IImageToRawImage
         $"MrSID {Name(file.Generation)} pixel decoding is not implemented: the wavelet codestream is unpublished, and "
         + (file.Generation == MrSidGeneration.Mg2
           ? "the coding recovered from the files is not yet bit-exact against published decodes."
-          : "no file of this generation with an exact oracle has been found to recover it from.")
+          : "its coding is MG3's, but every file seen is lossy and the vendor's reconstruction of cut bit-planes has not been recovered.")
         + " The header, metadata and georeferencing are read.");
     if (file.BandCount != 1 || file.BitsPerSample != 8)
       throw new NotSupportedException(
         $"MrSID MG3 pixel decoding covers one 8-bit band; this file has {file.BandCount} band(s) of {file.BitsPerSample} bits, "
-        + "whose band layout and colour transform have not been recovered.");
+        + "coded like single-band MG3 with the bands interleaved per block, but the vendor's lossy reconstruction and its "
+        + "three-band colour transform have not been recovered.");
 
     return new() {
       Width = file.Width,

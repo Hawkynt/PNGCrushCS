@@ -139,8 +139,12 @@ internal static class MrSidMg3Decoder {
   private static int _Blocks(int samples) => (samples + _BLOCK - 1) / _BLOCK;
 
   /// <summary>
-  /// The order blocks are numbered in: level-1 row groups as they complete, each coarser group after the second of
-  /// its two finer ones, then the coarsest LL, then whatever groups remain, coarsest level first.
+  /// The order blocks are numbered in. Each level's block row r has a low part (one placeholder per LL(k) block
+  /// column, then the HL blocks of that row) and a high part (its LH, then its HH blocks). A part whose 64 rows are
+  /// all present is emitted after level-1 row group 2^(k−1)·(r+1) − 1 + d, where d is 2^k/128 for a low part and
+  /// 2^k/64 for a high part (integer division): the latency a line-buffered 5/3 adds per level. Parts due after the
+  /// same level-1 group follow it finest level first; those due after the last full level-1 row group, and every
+  /// part with fewer than 64 rows, come after the coarsest LL, coarsest level first, row by row, low part first.
   /// </summary>
   private static List<Slot> _SlotOrder(LevelSize[] sizes) {
     var levels = sizes.Length;
@@ -154,41 +158,52 @@ internal static class MrSidMg3Decoder {
         $"MrSID MG3 picture whose coarsest LL is {coarsest.LowColumns}x{coarsest.LowRows}, more than one 64x64 block: "
         + "that layout has not been seen.");
 
-    var emitted = new int[levels];
-    var full = new int[levels];
-    var total = new int[levels];
-    for (var level = 0; level < levels; ++level) {
-      full[level] = sizes[level].LowRows / _BLOCK;
-      total[level] = _Blocks(sizes[level].LowRows);
-    }
-
-    void Emit(int level) {
+    void Emit(int level, int row, bool high) {
       var size = sizes[level - 1];
-      var row = emitted[level - 1]++;
-      for (var column = _Blocks(size.LowColumns); column > 0; --column)
-        slots.Add(new(level, Band.LL, row, 0, Placeholder: true));
-      foreach (var (band, rows, columns) in (ReadOnlySpan<(Band, int, int)>)[
-        (Band.HL, size.LowRows, size.HighColumns),
-        (Band.LH, size.HighRows, size.LowColumns),
-        (Band.HH, size.HighRows, size.HighColumns)])
-        if (row * _BLOCK < rows)
-          for (var column = 0; column < _Blocks(columns); ++column)
-            slots.Add(new(level, band, row, column, Placeholder: false));
+      if (!high) {
+        for (var column = _Blocks(size.LowColumns); column > 0; --column)
+          slots.Add(new(level, Band.LL, row, 0, Placeholder: true));
+        for (var column = 0; column < _Blocks(size.HighColumns); ++column)
+          slots.Add(new(level, Band.HL, row, column, Placeholder: false));
+        return;
+      }
+
+      if (row * _BLOCK >= size.HighRows)
+        return;
+      for (var column = 0; column < _Blocks(size.LowColumns); ++column)
+        slots.Add(new(level, Band.LH, row, column, Placeholder: false));
+      for (var column = 0; column < _Blocks(size.HighColumns); ++column)
+        slots.Add(new(level, Band.HH, row, column, Placeholder: false));
     }
 
-    for (var row = 0; row < full[0]; ++row) {
-      Emit(1);
-      for (var level = 1; level < levels
-        && emitted[level - 1] % 2 == 0
-        && emitted[level] < full[level]
-        && emitted[level] == emitted[level - 1] / 2 - 1; ++level)
-        Emit(level + 1);
+    var lastGroup = sizes[0].LowRows / _BLOCK - 1;
+    var due = new List<(long Group, int Level, int Row, bool High)>();
+    var emitted = new HashSet<(int Level, int Row, bool High)>();
+    for (var level = 1; level <= levels; ++level) {
+      var size = sizes[level - 1];
+      var scale = 1L << (level - 1);
+      for (var row = 0; row < _Blocks(size.LowRows); ++row)
+        foreach (var high in (ReadOnlySpan<bool>)[false, true]) {
+          if ((row + 1) * _BLOCK > (high ? size.HighRows : size.LowRows))
+            continue;
+          var group = scale * (row + 1) - 1 + (high ? 2 * scale / _BLOCK : scale / _BLOCK);
+          if (group <= lastGroup)
+            due.Add((group, level, row, high));
+        }
+    }
+
+    due.Sort();
+    foreach (var (_, level, row, high) in due) {
+      Emit(level, row, high);
+      emitted.Add((level, row, high));
     }
 
     slots.Add(new(levels, Band.LL, 0, 0, Placeholder: false));
     for (var level = levels; level >= 1; --level)
-      while (emitted[level - 1] < total[level - 1])
-        Emit(level);
+      for (var row = 0; row < _Blocks(sizes[level - 1].LowRows); ++row)
+        foreach (var high in (ReadOnlySpan<bool>)[false, true])
+          if (!emitted.Contains((level, row, high)))
+            Emit(level, row, high);
 
     return slots;
   }
@@ -196,7 +211,7 @@ internal static class MrSidMg3Decoder {
   /// <summary>
   /// Reads the plane index: skip tokens (bit 7 clear) advance the plane counter, plane tokens (bit 7 set, bit 6 the
   /// raw flag) code one plane and give its byte length. Both carry 5 value bits in the first byte with bit 5 for
-  /// "more", then 6 value bits per byte with bit 6 for "more", least significant group first.
+  /// "more", then 7 value bits per byte with bit 7 for "more", least significant group first.
   /// </summary>
   private static List<Plane>?[] _ReadIndex(byte[] codestream, int indexOffset, int planeCount, int slotCount) {
     var planes = new List<Plane>?[slotCount];
@@ -211,12 +226,12 @@ internal static class MrSidMg3Decoder {
 
       long value = first & 0x1F;
       var more = (first & 0x20) != 0;
-      for (var shift = 5; more; shift += 6) {
+      for (var shift = 5; more; shift += 7) {
         if (position >= codestream.Length || shift > 40)
           throw new InvalidDataException("MrSID MG3 plane index ends inside a number.");
         var next = codestream[position++];
-        value |= (long)(next & 0x3F) << shift;
-        more = (next & 0x40) != 0;
+        value |= (long)(next & 0x7F) << shift;
+        more = (next & 0x80) != 0;
       }
 
       if ((first & 0x80) == 0) {

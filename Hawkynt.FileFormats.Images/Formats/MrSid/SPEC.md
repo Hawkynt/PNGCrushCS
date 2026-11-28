@@ -8,7 +8,9 @@ the colour transform — recovered from the files and checked against decoded ou
 their source rasters (see [MG3 and MG4: oracles](#mg3-and-mg4-oracles)). Against them the whole MG3 coding is
 recovered — framing, plane index, block layout, wavelet, context model and MQ coder (see
 [MG3 codestream](#mg3-codestream)) — and all 24 decode to their sources exactly, so single-band 8-bit MG3 pixels are
-decoded.
+decoded. Multi-band MG3 and MG4 files use the same coding with the bands interleaved block by block; an MG4 tile with
+its source verifies that bit for bit, but its pixels depend on the vendor's lossy reconstruction and three-band files on
+a colour transform, neither recovered (see [MG3 and MG4: bands](#mg3-and-mg4-bands)), so those pixels are refused.
 
 ## Provenance, and why MG2 pixels are refused
 
@@ -349,6 +351,12 @@ order tried, not even in the first pass. Two explanations remain open:
 * a different structure for the synthesis, such as strip-wise or line-buffered evaluation with other intermediate
   storage.
 
+MG3's 5/3 rounds half to even, which suggested explicit rounding helpers in that code base. For MG2 that is ruled out
+(`radiografia.sid`, 15.4 M samples): rounding half to even after every 9/7 lifting step gives 9.45 M mismatches, after
+every 1-D pass (lifting or convolution) 3.60 M, in double and in float32 alike; half to even at the final conversion
+only gives the same 482 as half up in double (757 in float32). The SDK's deviation is far below one integer step, so
+no per-step integer rounding can be part of it.
+
 ### MG2: what is still open
 
 * **Bit-exactness at rounding ties.** The SDK's floating-point evaluation is unknown. Its deviation is float32
@@ -361,17 +369,20 @@ order tried, not even in the first pass. Two explanations remain open:
 ### MG3 and MG4: oracles
 
 discmaster's ~1,130 MrSID files are all MG2 (byte 4 = 1 in every file sampled from every disc; the discs predate MG3).
-No published decode of an MG3 or MG4 raster exists beyond GDAL's statistics for `mercator_new.sid` (MG3: full resolution
-0, 255, 103.112, 52.477; overview 0, 255, 102.684, 51.614). There is a better oracle, though: files encoded from rasters
-that are published alongside them. A lossless file must decode to its source exactly.
+The published decodes of MG3 or MG4 rasters are GDAL's statistics for `mercator_new.sid` (MG3: full resolution
+0, 255, 103.112, 52.477; overview 0, 255, 102.684, 51.614) and the 9-sample approximate histograms in the
+`995935_sw.sid.aux.xml` that ships with the CT ECO 2016 MG4 tile. There is a better oracle, though: files encoded from
+rasters that are published alongside them. A lossless file must decode to its source exactly; every kept bit of a lossy
+file must equal the source transform's.
 
 | Set | Where | Generation | Pairing | Use |
 | --- | --- | --- | --- | --- |
 | `lossless-mg3/*.sid`, 24 files, 512–618 px, 1 band, 135–307 KB | `download.osgeo.org/gdal/data/mrsid/` | MG3 (`03 00 1A 71`) | the PCI GeoTIFF samples at `download.osgeo.org/geotiff/samples/pci_eg/`, uncompressed; name, byte size (`IMAGE::INPUT_FILE_SIZE`) and size agree for all 24 | exact oracle, if the files are lossless as their directory says (235,945 bytes for the 265,225-byte `mercator.tif` fits lossless coding; nothing in the metadata says so) |
 | `lossy-mg3/*.sid`, the same 24 at about 10:1 | same | MG3 | same sources | statistics only |
 | `lossy-mg2/*.sid`, 6 files | same | MG2 | same sources | statistics only; the stored statistics equal the source's |
-| CT ECO 2016 orthophoto tile `995935_sw`, 10000×10000 | `cteco.uconn.edu` (`tiles/{Tif,sid3,sid4}`) | MG3 (3 of 4 bands, `REORDERED-BANDS`) and MG4 (4 bands), both 20:1 | the 4-band GeoTIFF of the same tile, same extent | statistics only |
-| `UAE_crop1_{10,20,100}to1.sid`, 8065×7297 | LizardTech's sample page | MG4 | the 23316×16298 source GeoTIFF it was cropped from, at pixel offset (5823, 4927) | statistics only |
+| CT ECO 2016 orthophoto tile `995935_sw`, 10000×10000 | `cteco.uconn.edu` (`tiles/{Tif,sid3,sid4}`) | MG3 (3 colour bands, `REORDERED-BANDS`) and MG4 (R, G, B, NIR, alpha), both 20:1 | the 4-band GeoTIFF of the same tile, same extent | exact for the kept bits of the MG4 file (all 25,894 coded blocks agree); the MG3 file's colour transform is unknown |
+| CT ECO 2012 orthophoto tile `040655`, 5000×5000 | `cteco.uconn.edu` | MG3, 3 colour bands | the 4-band GeoTIFF of the same tile | not exact: the TIFF differs from what was encoded by rms ≈ 1 level at LL3 |
+| `UAE_crop1_{10,20,100}to1.sid`, 8065×7297 | LizardTech's sample page | MG4 (3 colour bands + alpha) | the 23316×16298 source GeoTIFF it was cropped from, at pixel offset (5823, 4927) | not exact, like CT 2012 |
 
 `meter.tif`/`oblqmerc.tif` and `spaf27.tif`/`spif83.tif` have identical pixels, so their lossless files must decode
 to the same image (and their codestreams are byte-identical). The lossless/lossy pairs established the plane index,
@@ -435,18 +446,23 @@ is a 64-bit plane count, the second is `18 + data length`.) The 0x3A-byte fixed 
 lossless and the lossy encode of an image; losslessness is not signalled anywhere.
 
 **Index.** A byte string to the end of the payload, made of two token kinds that share one variable-length integer:
-the first byte carries 5 value bits (bits 0–4) and bit 5 = another byte follows; every following byte carries 6 value
-bits (bits 0–5) and bit 6 = another byte follows; groups are least significant first.
+the first byte carries 5 value bits (bits 0–4) and bit 5 = another byte follows; every following byte carries 7 value
+bits (bits 0–6) and bit 7 = another byte follows; groups are least significant first.
 
 * *Skip* — first byte `0x00–0x3F` (bits 7 and 6 clear): advance the plane counter by the value.
 * *Plane* — first byte `1Fmvvvvv` with bit 7 set: one coded plane at the current counter (then advance by 1). Bit 6
   `F` is the plane's mode flag (see below); the value is the plane's **byte length** (excluding its 2-byte header).
   Example: `A3 01` = 3 + 1·32 = 35; `F8 13` = flag 1, 24 + 19·32 = 632.
 
-The OSGeo files never need a second continuation byte, so they read the same under the earlier "5 bits per byte"
-reading; `mercator_new.sid` does (`3E 21` = 30 + 33·32 = 1086 skipped planes), and only the 6-bit reading makes its
-111 planes, 13,519 data bytes and 154 slots come out right. A first byte `0x40–0x7F` has not been seen in a file this
-reading covers (see what is still open).
+The single-band files never set bit 6 or 7 of a continuation byte, so they read the same under a 5-, 6- or 7-bit
+reading of it (`mercator_new.sid`: `3E 21` = 30 + 33·32 = 1086 skipped planes). The multi-band files settle it. The
+3-band `040655.sid` index opens `39 78 89 …`: under the 7-bit reading that is a skip of 25 + 120·32 = 3865 planes
+(120 empty slots = 40 LL placeholders × 3 bands, then 25 planes into the next slot) followed by a plane token `89`;
+a 6-bit reading takes `78`'s bit 6 for "more" and swallows the plane token. Read with 7 bits, all five multi-band files
+(see [Bands](#mg3-and-mg4-bands)) list exactly the stated number of planes, their lengths walk the data exactly to the
+index, and the plane counter ends on 32 × band count × the slot count of the layout below; read with 6 bits, every one
+falls short (73,014 planes where 73,037 are stated, and so on). All 49 single-band files read identically either way.
+A first byte `0x40–0x7F` occurs in none of the 54 files.
 
 The plane counter is a global plane number: slot *s* = SBC *s*/32, bit-plane 31 − (*s* mod 32). Each SBC (subband
 block) thus owns 32 numbers and its coded planes run from its top bit-plane down; a skip covers the planes missing
@@ -464,18 +480,37 @@ each direction (low on even samples): HL = (low rows, high cols), LH = (high row
 cut into 64×64 blocks (SBCs), edge blocks smaller. A *row group* of level *k*, block row *r*, is a run of slots:
 first one empty slot per LL(*k*) block column (the LL is not coded at that level), then the HL blocks of row *r*
 left to right, then LH, then HH — each subband contributing only the blocks that exist in its own (smaller) grid.
-Row groups are emitted in this order:
+A row group is emitted in two parts: the *low part* (the LL placeholders and the HL blocks, which sit on the low rows)
+and the *high part* (LH, then HH). Parts are emitted in this order:
 
-1. For every **full** block row of level 1 (64 LL1 rows present), its group; after the 2*j*-th full level-1 row, the
-   level-2 group *j*−1 if that row is full, and so on recursively upwards (a full level-*k*+1 row follows the second
-   of its two level-*k* rows).
-2. Then one slot holding the coarsest LL, then the remaining (partial, or never emitted) rows from the coarsest
-   level to the finest, each as a row group.
+1. A part whose 64 rows are all present (64(*r*+1) ≤ the low, respectively high, row count of level *k*) is due
+   after level-1 row group *T* = 2^(*k*−1)·(*r*+1) − 1 + *d*, with *d* = ⌊2^*k* / 128⌋ for a low part and
+   ⌊2^*k* / 64⌋ for a high part. Every part due at or before the last full level-1 row group is emitted in the
+   pipeline, ordered by (*T*, level, row, low before high). Level-1 parts have *T* = *r*, so a level-1 group is
+   whole and comes first in its step.
+2. Then one slot holding the coarsest LL, then every part not yet emitted, from the coarsest level to the finest,
+   row by row, low part before high part.
 
-For 512×512 at 5 levels that is L1r0, L1r1, L2r0, L1r2, L1r3, L2r1, L3r0, LL5, L5r0, L4r0 (93 slots). For 578×594:
-L1r0, L1r1, L2r0, L1r2, L1r3, L2r1, L3r0, LL5, L5r0, L4r0, L3r1, L2r2, L1r4 (161 slots). A slot with no plane is
-either an LL placeholder or a block whose coefficients are all zero (only 1–2 sample corner blocks were seen in the
-lossless files; the lossy ones drop whole blocks).
+For levels 1–5 *d* = 0, which is the rule as first found on the OSGeo files: a level-*k*+1 row group follows the second
+of its two level-*k* rows. For 512×512 at 5 levels that is L1r0, L1r1, L2r0, L1r2, L1r3, L2r1, L3r0, LL5, L5r0, L4r0
+(93 slots). For 578×594: L1r0, L1r1, L2r0, L1r2, L1r3, L2r1, L3r0, LL5, L5r0, L4r0, L3r1, L2r2, L1r4 (161 slots).
+The delays only show above level 5, in pictures of 4096 rows or more: level 6 high parts come one level-1 group late,
+level 7 low parts one and high parts two. They are what a line-buffered 5/3 encoder produces: a low row needs two more
+input rows per level (s[*i*] needs x[2*i*+2]), and a high row d[*i*] leaves the line buffer only once s[*i*+1] no longer
+needs it, two input rows after that. Accumulated through the levels this is 2^*k* − 2 image rows of latency for a low
+part and 2^(*k*+1) − 2 for a high part; with the level-1 groups emitted 62 to 125 image rows after their nominal end
+(the range every observation allows), it gives exactly the *d* above. That latency model is the rung-4 explanation;
+the rule itself was read from the files: in `040655.sid` (5000 rows, 7 levels) the level-6 HL blocks of row 0 are
+followed by the 40 placeholders of level-1 row 32, and the level-6 LH/HH row-0 blocks only come after that group's HH
+blocks (they are the only lossless blocks in a run of lossy level-1 ones, and a regression against the source puts
+them at level-6 LH/HH (0,0), (0,1)); the same holds in `UAE_crop1_*.sid` (7297 rows) and, together with the level-7
+delays, in the 10000-row CT 2016 tiles. With this rule none of the five multi-band files has a coded plane in a
+placeholder slot, every raw plane of their blocks consumes exactly its bytes (2,443 raw planes checked), and the
+MG4 tile's coefficients equal its source's at every level (see [Bands](#mg3-and-mg4-bands)). It reproduces the
+earlier order on all 49 single-band files.
+
+A slot with no plane is either an LL placeholder or a block whose coefficients are all zero (only 1–2 sample corner
+blocks were seen in the lossless files; the lossy ones drop whole blocks).
 
 **Wavelet.** The reversible 5/3 (LeGall) lifting, with both steps rounded to nearest, ties to even:
 
@@ -516,21 +551,80 @@ byte stuffing requires.
 
 **Reconstruction.** Lossless: the decoded integers, inverted, are the pixels. Lossy: a block whose lowest decoded plane
 is *p* > 0 leaves every significant coefficient's lower *p* bits open; this decoder fills them with the midpoint
-2^(*p*−1). That choice is not recovered: for `mercator_new.sid` it gives mean 103.141 and standard deviation 52.681
-against GDAL's (SDK) 103.112 and 52.477, and no offset from 0.3 to 0.56, in integer or floating-point synthesis,
-brings both the mean and the 65×65 overview statistics (102.684, 51.614) into line.
+2^(*p*−1). That choice is not recovered. What is known about the SDK's rule, from GDAL's statistics for
+`mercator_new.sid` (full resolution 0, 255, 103.112, 52.477; the 65×65 overview GDAL samples for its approximate
+statistics 0, 255, 102.684, 51.614):
+
+* `mercator_new.sid` was encoded from `pci_eg/mercator.tif`: all 66,370 kept coefficient bits and signs of its 34
+  coded blocks equal that raster's transform. Its level-1 subbands are all but dropped (one HL block, lowest plane 6),
+  level 2 keeps planes ≥ 5–7, level 3 ≥ 4–5, level 4 ≥ 2–3, level 5 ≥ 1–2; the coarsest LL is lossless.
+* Rules tried, each with integer (round-half-even, floor, JPEG 2000 floor-with-offset) and floating-point 5/3
+  synthesis, five rounding rules for half-integer coefficients and three for the output, and with the overview taken
+  as LL3 of the same synthesis: a fixed fraction δ·2^*p* for δ = 0 … 0.75; the midpoint of the integer interval
+  (2^*p* − 1)/2; 2^(*p*−1) − 1; 0.375·2^*p*; 0.4·2^*p*; separate δ for levels 4 and 5 (21 × 21 grid); intermediate
+  LLs clamped to 0–255, rounded or not.
+* The closest is the true midpoint of the integer interval, (2^*p* − 1)/2, with floating-point synthesis: full
+  103.134 / 52.482, overview 102.706 / 51.596: the standard deviations within 0.02, the means 0.02 high. Rounding
+  that lowers the means (flooring the half-integer coefficients: 102.745 / 52.445, overview 102.651 / 51.587) misses
+  the full-resolution mean by 0.37. Unclipped, the decoded means are 103.057 and 102.611, so the clipped means are
+  set mostly by how far ringing dips below 0. Integer JPEG 2000-style synthesis is far off (means 100.8–101.7),
+  which agrees with the round-half-even 5/3 being used for lossy files too.
+
+No rule matches every published figure, so the decoder's lossy output is not claimed to be the SDK's.
+
+### MG3 and MG4: bands
+
+Five multi-band files were examined: `040655.sid` (CT ECO 2012 orthophoto tile, MG3, 3 bands, 5000², 7 levels,
+GeoExpress 6.1), `995935_sw.sid` (CT ECO 2016 tile, both an MG3 file with 3 bands and an MG4 file with 5 bands,
+10000², 12 levels, GeoExpress 9.5), and `UAE_crop1_10to1.sid` / `UAE_crop1_20to1.sid` (LizardTech's samples, MG4,
+4 bands, 8065×7297, 7 levels). All are lossy. Their sources: the 4-sample (RGB + near infrared) GeoTIFFs of the two CT
+tiles, and the 3-band GeoTIFF the UAE crops were cut from at (5823, 4927).
+
+* **Interleave.** The bands share one index, one plane counter and one data stream. Each slot of the single-band
+  layout is repeated once per band: SBC number = slot × band count + band. The first coded SBC of `040655.sid` is
+  SBC 120 = 3 × 40 (slot 40, band 0, after 40 placeholders): it holds the level-1 HL block (0, 0). Every block of
+  every band codes exactly as a single-band block (same contexts, same MQ carry-over, same raw planes), and its
+  context state starts afresh.
+* **MG4 without a colour transform (CT 2016, 5 bands).** Bands 0–3 are the source's R, G, B and near-infrared
+  samples in order; band 4 is an opaque alpha band (every coefficient zero but the coarsest LL, which is 255). This
+  file has an exact oracle: every kept bit and sign of all 25,894 coded blocks of bands 0–3 (6,564 + 6,550 + 6,781 +
+  5,999, every level from 1 to 12 and the LL) equals the 5/3 transform of the corresponding source band. The
+  `995935_sw.sid.aux.xml` beside it holds a published decode: approximate histograms of 9 samples per band, i.e. the
+  3×3 coarsest LL, which the SDK returns as the smallest overview. The decoded LL12 of all five bands gives those
+  histograms exactly (band 1: 112, 127, 129, 132, 137, 151, 169, 178, 179; band 5: 255 ×9).
+* **MG3 with 3 bands, and MG4 with 3 + alpha (UAE).** Band 0 is a luminance and bands 1 and 2 chrominances; the UAE
+  file's band 3 is alpha (LL 255). On the CT 2016 MG3 tile, whose source the MG4 tile shows to be exact, the lossless
+  level-4/5 coefficients fit linear combinations of the source bands' integer 5/3 coefficients, (0.2993, 0.6077,
+  0.0930), (1.1801, −0.5411, −0.6401), (0.4138, −1.0346, 0.6207), within rms 0.39–0.46 (maximum error 1.0–1.3). With
+  the MG2 YIQ weights doubled for the chrominances, (0.30, 0.60, 0.10), (1.20, −0.56, −0.64), (0.42, −1.06, 0.64),
+  the fit is as good (rms 0.39–0.47). A rounding of one linear combination would leave at most ½. Colour converted per
+  pixel and rounded before the wavelet fits far worse (luminance at levels 4–5: rms 1.14, 36% of coefficients
+  equal; chrominance rms 1.5), as does conversion at the LL of levels 1–3 (rms 0.84–1.11) or floating-point 5/3 per
+  band (rms 0.73–1.29). Quadratic and
+  max/min terms in the pixel domain do not help. At level 1–2 the kept bits agree with the coefficient-domain mix in
+  98.7% of coefficients, with the pixel-domain mix in 96.5%. So the transform acts in the wavelet domain, is close to
+  YIQ with doubled chrominance, and is not one rounded linear map. It is not recovered. The coarsest LL of the CT
+  2016 MG3 tile shows it: (R, G, B) = (112, 113, 90) gives Y 111, where 0.3R + 0.6G + 0.1B = 110.4.
+* **The CT 2012 and UAE sources are not exact.** The MG3 `040655.sid` and the UAE crops differ from their GeoTIFFs
+  by a smooth error of rms 1–1.4 levels at LL3 that no colour model removes and that does not depend on texture,
+  on the crop offset (the offset is right: ±1 pixel raises it to rms 4.6), or on the infrared band. The published
+  rasters were evidently processed after the MrSID files were made.
+* **Header bytes 0x32–0x33** are `08 0A` in every colour-transformed file (both 3-band MG3 files, the UAE MG4
+  files), `05 01` in the 5-band MG4 file without transform and `01 01` in the single-band files; byte 0x31 is 0x0A
+  in the 3-band MG3 files and 0x4A / 0x45 in the MG4 ones. That they encode the colour space is a hypothesis.
 
 ### MG3: what is still open
 
-* **More than one band.** The 3-band CT ECO 2016 MG3 tile (and the 3-, 4- and 5-band MG4 files) carry the same
-  payload header, but their index does not parse under the rules above (73,014 plane tokens where 73,037 are stated),
-  so there are token kinds not yet seen — first bytes `0x40–0x7F` are the obvious candidate. The band layout and any
-  colour transform are unknown, and no multi-band file has an exact oracle.
-* **A coarsest LL larger than one 64×64 block**, and images large enough to need it (more blocks per row group than
-  any sample shows). The decoder refuses both rather than guess; it also refuses any file whose index does not end
-  exactly on the last slot of the layout above.
-* **The vendor's lossy reconstruction** (see above). Lossy files decode, but not provably as the SDK does.
-* **MG4.** No lossless MG4 file and no published MG4 decode exists, so nothing could show its coding to be MG3's.
+* **The colour transform of 3-band files** (MG3, and MG4 with 3 colour bands). See above: wavelet-domain, close to
+  YIQ with doubled chrominance, not identified. No lossless colour MrSID file with its source was found (Indiana's
+  ISDP lists lossless MG3 NAIP quads, behind a login; NJ, NC and CT publish lossy MG3/MG4 only), and both 3-band
+  MG3 files are lossy, so a candidate can only be checked on kept bits.
+* **The vendor's lossy reconstruction** (see Reconstruction). Every published multi-band and single-band lossy
+  figure that depends on it is matched by no rule tried. This is what keeps MG4 pixels refused: the CT 2016 MG4
+  tile's coding is verified bit for bit, but it is lossy, and its full-resolution pixels depend on the unknown rule.
+* **A coarsest LL larger than one 64×64 block**, and level delays above level 7 (images over 16384 rows): the latency
+  model predicts *d* = 2^(*k*−7) and 2^(*k*−6) there, but no file checks it. The decoder refuses a coarsest LL over
+  64×64 and any file whose index does not end exactly on the last slot of the layout above.
 
 The grammar of the box headers is inferred from three files and is a hypothesis. The reader stops at any byte it does
 not recognise as a box start, and refuses a file with no codestream box or with a box that runs past the end. The MG3
