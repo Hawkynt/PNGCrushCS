@@ -456,15 +456,15 @@ internal static class MrSidMg2Decoder {
     var output = new double[width * height];
     _ConvolveColumns(input, output, width, height);
 
-    var line = new double[width];
-    for (var y = 0; y < height; ++y) {
+    Parallel.For(0, height, () => new double[width], (y, _, line) => {
       var row = output.AsSpan(y * width, width);
       for (var x = 0; x < lowWidth; ++x)
         line[2 * x] = row[x];
       for (var x = 0; x < highWidth; ++x)
         line[2 * x + 1] = row[lowWidth + x];
       _ConvolveLine(line, row);
-    }
+      return line;
+    }, static _ => { });
     return output;
   }
 
@@ -490,8 +490,12 @@ internal static class MrSidMg2Decoder {
     for (var i = 0; i < n; ++i) {
       var (taps, reach) = (i & 1) == 0 ? (_EvenTaps, 3) : (_OddTaps, 4);
       var sum = 0.0;
-      for (var j = -reach; j <= reach; ++j)
-        sum += taps[j + reach] * line[_Mirror(i + j, n)];
+      if (i >= reach && i + reach < n)
+        for (var j = -reach; j <= reach; ++j)
+          sum += taps[j + reach] * line[i + j];
+      else
+        for (var j = -reach; j <= reach; ++j)
+          sum += taps[j + reach] * line[_Mirror(i + j, n)];
       target[i] = sum;
     }
   }
@@ -504,7 +508,7 @@ internal static class MrSidMg2Decoder {
       return;
     }
 
-    for (var y = 0; y < height; ++y) {
+    Parallel.For(0, height, y => {
       var (taps, reach) = (y & 1) == 0 ? (_EvenTaps, 3) : (_OddTaps, 4);
       var target = output.AsSpan(y * width, width);
       for (var j = -reach; j <= reach; ++j) {
@@ -513,6 +517,6 @@ internal static class MrSidMg2Decoder {
         for (var x = 0; x < width; ++x)
           target[x] += tap * source[x];
       }
-    }
+    });
   }
 }
