@@ -148,7 +148,7 @@ public sealed class MrSidTests {
     Assert.That((image.Width, image.Height, image.Format), Is.EqualTo((515, 515, PixelFormat.Gray8)));
   }
 
-  [TestCase(4, 8, "four-band MG2 (CMYK")]
+  [TestCase(5, 8, "this file has 5 band(s)")]
   [TestCase(2, 8, "this file has 2 band(s)")]
   [TestCase(1, 16, "16-bit bands")]
   [Category("Unit")]
@@ -205,6 +205,92 @@ public sealed class MrSidTests {
     var withLowPass = MrSidFile.ToRawImage(MrSidReader.FromBytes(_SyntheticMg2(9, 7, 3, 40f)));
     var without = MrSidFile.ToRawImage(MrSidReader.FromBytes(_SyntheticMg2(9, 7, 3, 40f, absentLowPass: true)));
     Assert.That(without.PixelData, Is.Not.EqualTo(withLowPass.PixelData));
+  }
+
+  /// <summary>
+  /// The four-band (CMYK) colour step on chosen band values, each worked by hand from the model in <c>SPEC.md</c>
+  /// ("Colour"): <c>ink + K = 2·(255 − v)</c> per colour from the YIQ inverse <c>v</c> of bands 0–2, band 3 the least
+  /// ink, K the least sum less band 3, and the light <c>(255 − ink)·(255 − K)/255</c> on the 8-bit values.
+  /// </summary>
+  [TestCase(255.0, 0.0, 0.0, 0.0, 255, 255, 255, TestName = "Mg2Cmyk_NoInkIsWhite")]
+  [TestCase(200.0, 0.0, 0.0, 10.0, 149, 149, 149, TestName = "Mg2Cmyk_SumsSplitIntoInkAndBlack")]
+  [TestCase(200.0, 0.0, 0.0, -30.0, 145, 145, 145, TestName = "Mg2Cmyk_NegativeLeastInkIsClampedFirst")]
+  [TestCase(250.0, 0.0, 0.0, 40.0, 245, 245, 245, TestName = "Mg2Cmyk_BlackNeverGoesBelowZero")]
+  [TestCase(-20.0, 0.0, 0.0, 0.0, 0, 0, 0, TestName = "Mg2Cmyk_BlackNeverGoesAbove255")]
+  [TestCase(200.0, 0.0, 0.0, 9.5, 148, 148, 148, TestName = "Mg2Cmyk_TiesRoundHalfUp")]
+  [TestCase(200.0, 10.0, 0.0, 5.0, 166, 149, 139, TestName = "Mg2Cmyk_ChromaGivesEachColourItsOwnInk")]
+  [Category("Unit")]
+  public void Mg2_FourBandColourStep(double luma, double inPhase, double quadrature, double leastInk, int red, int green, int blue) {
+    var rgb = MrSidMg2Decoder.CmykToRgb([[luma], [inPhase], [quadrature], [leastInk]]);
+    Assert.That(rgb, Is.EqualTo(new[] { (byte)red, (byte)green, (byte)blue }));
+  }
+
+  /// <summary>
+  /// A four-band file built here, 6×5 over two levels with only the coarsest LL coded, one index per band: it reads as
+  /// four bands and decodes to RGB through the CMYK step; the pinned samples are a separate evaluation of the model in
+  /// <c>SPEC.md</c> on the same planes (bands 1–3 constant at 6.12, −4.12 and 12.12; band 0 about 202 with its dither).
+  /// </summary>
+  [Test]
+  [Category("Unit")]
+  public void Mg2_SyntheticFourBandFileDecodesAsCmyk() {
+    var data = _SyntheticFourBandMg2(6, 5, 2, [45, 3, -2, 6], [18f, 8f, 8f, 8f]);
+    var file = MrSidReader.FromBytes(data);
+    var image = MrSidFile.ToRawImage(file);
+    var planes = MrSidMg2Decoder.DecodePlanes(file.Codestream!, 6, 5, 2, 4);
+    Assert.Multiple(() => {
+      Assert.That(file.BandCount, Is.EqualTo(4));
+      Assert.That((image.Width, image.Height, image.Format), Is.EqualTo((6, 5, PixelFormat.Rgb24)));
+      Assert.That(image.PixelData, Is.EqualTo(MrSidMg2Decoder.CmykToRgb(planes)));
+      Assert.That(Convert.ToHexString(image.PixelData), Is.EqualTo(_SYNTHETIC_FOUR_BAND_PIXELS));
+    });
+  }
+
+  private const string _SYNTHETIC_FOUR_BAND_PIXELS =
+    "A4A18DA3A08CA19E8BA09D8A9F9C899F9C89A3A08CA29F8BA19E8BA09D8AA09D8A9F9C89A19E8BA19E8BA09D8AA09D8AA09D8AA09D8A"
+    + "A09D8AA09D8AA09D8AA09D8AA09D8AA09D8A9F9C899F9C899F9C89A09D8AA09D8AA09D8A";
+
+  /// <summary>
+  /// Writes a four-band generation 2 file whose coarsest LL is one block, one subblock per band, each coded with a
+  /// one-symbol Huffman table for the index given; every detail subband is absent.
+  /// </summary>
+  private static byte[] _SyntheticFourBandMg2(int width, int height, int levels, int[] indices, float[] binWidths) {
+    var output = new List<byte>();
+    void Int(int value) { var b = new byte[4]; BinaryPrimitives.WriteInt32BigEndian(b, value); output.AddRange(b); }
+    void Patch(int at, int value) { var b = new byte[4]; BinaryPrimitives.WriteInt32BigEndian(b, value); for (var i = 0; i < 4; ++i) output[at + i] = b[i]; }
+
+    output.AddRange("msid"u8.ToArray());
+    output.AddRange([1, 0, 0]);
+    Int(4); Int(levels); Int(width); Int(height);
+    var headerLengthAt = output.Count;
+    Int(0);
+    for (var i = 0; i < 3 * levels; ++i)
+      Int(0);
+    Patch(headerLengthAt, output.Count);
+
+    var (columns, rows) = (width, height);
+    for (var level = 0; level < levels; ++level)
+      (columns, rows) = ((columns + 1) / 2, (rows + 1) / 2);
+
+    output.AddRange([0xFF, 0xAC, 0, 0]);
+    Int(1);
+    var bandsAt = output.Count;
+    for (var band = 0; band < 4; ++band)
+      Int(0);
+    Int(0); Int(0); Int(columns - 1); Int(rows - 1);
+    for (var band = 0; band < 4; ++band) {
+      Patch(bandsAt + 4 * band, output.Count);
+      output.AddRange([0xFF, 0xAA]);
+      output.AddRange([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, (byte)(180 + indices[band])]);
+      var q = new byte[4];
+      BinaryPrimitives.WriteSingleBigEndian(q, binWidths[band]);
+      output.AddRange(q);
+      Int(128); Int(128);
+      Int(output.Count + 4);
+      output.AddRange([0xFF, 0xA3, 0x00, 0x00, 0x00]);
+    }
+
+    output.AddRange([0xFF, 0xA1]);
+    return [.. output];
   }
 
   private const string _SYNTHETIC_MG2_PIXELS =
@@ -572,6 +658,8 @@ public sealed class MrSidTests {
       var file = MrSidReader.FromBytes(File.ReadAllBytes(path));
       if (file.Generation != MrSidGeneration.Mg2)
         continue;
+      if (file.BandCount == 4)
+        continue; // CMYK, held to its own bound by Mg2_FourBandFileDecodesLikeItsPublishedDecode
       if (file.BandCount is not (1 or 3)) {
         Assert.Throws<NotSupportedException>(() => MrSidFile.ToRawImage(file), name);
         continue;
@@ -612,6 +700,52 @@ public sealed class MrSidTests {
     Assert.That(files, Is.GreaterThan(0), "No MG2 file with its published PNG found in the oracle directory.");
     if (model.Count > 0)
       Assert.That(agreeing, Is.EqualTo(model.Count), "Not every file the reference model decoded was found.");
+  }
+
+  /// <summary>
+  /// The four-band (CMYK) MG2 files under <c>MRSID_MG2_ORACLE</c> against their published decodes, which dexvert made
+  /// with <c>mrsiddecode</c> to a TIFF and ImageMagick's <c>convert … -alpha off</c> to PNG. The one such file seen,
+  /// <c>Three MrSID Women.sid</c> (3423×2687, <c>IMAGE::COLOR_SCHEME</c> 2), is exact on 99.9826% of its samples; the
+  /// rest are off by 1, each within 9.0·10⁻⁴ of a rounding tie in an ink or K (see <c>SPEC.md</c>, "Colour").
+  /// </summary>
+  [Test]
+  [Explicit("Needs MRSID_MG2_ORACLE pointing at four-band MG2 files with the PNGs published beside them.")]
+  [Category("Integration")]
+  public void Mg2_FourBandFileDecodesLikeItsPublishedDecode() {
+    var directory = Environment.GetEnvironmentVariable("MRSID_MG2_ORACLE");
+    if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory))
+      Assert.Ignore("MRSID_MG2_ORACLE is not set to an existing directory.");
+
+    var png = FormatRegistry.GetEntry(ImageFormat.Png)!;
+    var files = 0;
+    foreach (var path in Directory.EnumerateFiles(directory!, "*", SearchOption.AllDirectories)) {
+      if (!path.EndsWith(".sid", StringComparison.OrdinalIgnoreCase) || !File.Exists(path + ".png") || new FileInfo(path + ".png").Length == 0)
+        continue;
+
+      var name = Path.GetFileName(path);
+      var file = MrSidReader.FromBytes(File.ReadAllBytes(path));
+      if (file is not { Generation: MrSidGeneration.Mg2, BandCount: 4 })
+        continue;
+
+      var decoded = MrSidFile.ToRawImage(file);
+      var published = png.LoadRawImageFromBytes(File.ReadAllBytes(path + ".png"))!.EnsureFormat(PixelFormat.Rgb24);
+      Assert.That((decoded.Format, published.Width, published.Height), Is.EqualTo((PixelFormat.Rgb24, decoded.Width, decoded.Height)), name);
+
+      var (mismatches, largest) = (0L, 0);
+      for (var i = 0L; i < decoded.PixelData.LongLength; ++i) {
+        var difference = Math.Abs(decoded.PixelData[i] - published.PixelData[i]);
+        largest = Math.Max(largest, difference);
+        mismatches += difference == 0 ? 0 : 1;
+      }
+
+      var exact = 1 - (double)mismatches / decoded.PixelData.LongLength;
+      TestContext.Out.WriteLine($"{name} {decoded.Width}x{decoded.Height}: {mismatches} of {decoded.PixelData.LongLength} differ by 1, exact {exact:P4}");
+      Assert.That(largest, Is.LessThanOrEqualTo(1), name);
+      Assert.That(exact, Is.GreaterThanOrEqualTo(0.99982), name);
+      ++files;
+    }
+
+    Assert.That(files, Is.GreaterThan(0), "No four-band MG2 file with its published PNG found in the oracle directory.");
   }
 
   /// <summary>

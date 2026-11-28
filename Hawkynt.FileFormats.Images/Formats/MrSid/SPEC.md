@@ -6,7 +6,7 @@ For generation 2 it also describes the coding — Huffman blocks, quantisation, 
 the colour transform — recovered from the files and checked against decoded output that other people published
 (see [MG2 coding](#mg2-coding)). MG2 decodes exact except for ±1 at rounding ties on ≤0.012% of samples (on the 49
 files of the first verification; ≤0.016% on 33 larger ones checked since), so one- and three-band 8-bit MG2 pixels are
-decoded with that deviation stated; [The rounding ties](#the-rounding-ties) and
+decoded with that deviation stated, and so are four-band (CMYK) ones, converted to RGB (see [Colour](#colour)); [The rounding ties](#the-rounding-ties) and
 [MG2: what is still open](#mg2-what-is-still-open) say where it comes from. For MG3 there are lossless files with
 their source rasters (see [MG3 and MG4: oracles](#mg3-and-mg4-oracles)). Against them the whole MG3 coding is
 recovered — framing, plane index, block layout, wavelet, context model and MQ coder (see
@@ -250,11 +250,65 @@ applies its exact inverse:
 
 The standard NTSC matrices are 3.5% of pixels worse. Each sample is then rounded half up and clamped to 0..255.
 
-The one four-band file (`Three MrSID Women.sid`, `IMAGE::COLOR_SCHEME` 2) is not covered. Its band 0 behaves as a
-luminance band and band 3 is strongly anti-correlated with brightness, which points to CMYK with the first three bands
-YIQ-transformed. Its published PNG, however, went through dexvert's ImageMagick step after `mrsiddecode`, and no
-simple CMYK-to-RGB rule (`(255−C)(255−K)/255`, subtraction, or `RGB·(255−K)/255`) reproduces it (best mean error
-17.6 levels). That PNG cannot serve as an oracle for the codec until the conversion is known.
+#### Four bands: CMYK
+
+The one four-band file seen, `Three MrSID Women.sid` (3423×2687, `IMAGE::COLOR_SCHEME` 2), is CMYK. Its bands
+are synthesised exactly as above (the dither in band 0 only). Bands 0–2 then go through the same YIQ inverse, but what
+comes out per colour is not a light value: it is
+
+    v = 255 − (ink + K)/2,
+
+so the sum of that colour's ink and the black is `S = 2·(255 − v)`. Band 3 is the least of the three inks,
+`min(C, M, Y)`. Neither gives K alone; together they do:
+
+    K   = clamp(min(S_C, S_M, S_Y) − clamp(band 3, 0, 255), 0, 255)
+    ink = S − K                       (for each of C, M, Y)
+
+K and the three inks are then rounded half up and clamped to 8 bits, which fits `mrsiddecode` writing an 8-bit CMYK
+TIFF. The order matters. Band 3 must be clamped before the subtraction, and the inks taken from the clamped K. Without
+the first clamp agreement falls to 99.51%; with the inks also taken from the unclamped K, to 87.7%.
+
+`RawImage` has no CMYK format, so the decoder converts to RGB the way ImageMagick does and the JPEG XR reader here
+does:
+
+    R = round((255 − C)·(255 − K)/255)    (likewise G from M, B from Y)
+
+That is also the conversion the published PNG went through. dexvert runs `mrsiddecode -inputFile … -outputFile
+out.tiff` and chains `convert[removeAlpha]` (`src/program/image/mrsiddecode.js`). Its `convert`
+(`src/program/image/convert.js`) runs `convert out.tiff -strip -define filename:literal=true -define
+png:exclude-chunks=time,iCCP -alpha off out.png`. It has no colour-space option and applies no profile. ImageMagick
+reads the four-sample TIFF as CMYK, and writing PNG converts it to sRGB in `TransformsRGBImage`
+(`MagickCore/colorspace.c`) with `ConvertCMYKToRGB` (`MagickCore/colorspace-private.h`): `red = QuantumRange −
+(QuantumScale·cyan·(QuantumRange − black) + black)`, which on 8-bit values scaled to 16 bits is the formula above.
+Since 255 is odd, `(255 − C)·(255 − K)/255` is never exactly half an integer, so this last rounding has no ties.
+
+Measured against the published PNG (27,592,803 samples):
+
+| Band model | Samples equal | Mean \|error\| |
+| --- | --- | --- |
+| bands 0–2 as RGB, band 3 ignored | 0.58% | 79.2 |
+| YIQ inverse on bands 0–2, band 3 ignored | 1.08% | 59.1 |
+| YIQ inverse on bands 1–3 (band 0 as the fourth) | 0.52% | 104.0 |
+| YIQ inverse on bands 0–2 as the inks, band 3 as K, ImageMagick's CMYK step | 0.55% | 75.8 |
+| the same with the YIQ output as light (`255 − ink`): `v·(255 − band 3)/255` | 4.06% | 17.6 |
+| the model above, band order swapped (YIQ on bands 1–3, band 0 the least ink) | 0.47% | 109.9 |
+| the model above, bands 0–2 without the YIQ inverse | 0.37% | 72.4 |
+| the model above, band 3 not clamped before the subtraction | 99.5105% | 0.016 |
+| the model above, K and inks not rounded to 8 bits | 82.24% | 0.18 |
+| **the model above** | **99.9826%** | 0.0002 |
+
+Under the model, 4,807 samples (0.0174%) differ, every one by 1. Pixels are 99.958% exact. Each differing sample lies
+within 9.0·10⁻⁴ of a rounding tie in K (48%) or in an ink (52%), where the SDK's float evaluation falls on the other
+side. This is the same deviation as for one and three bands (see [The rounding ties](#the-rounding-ties)). None lies
+near a tie in the final RGB rounding.
+
+The model was found from the data. With band 3 near 0, the PNG is `2·v − 255` per colour (standard deviation 0.7, about what rounding gives).
+That fixes the factor 2 and the offset. Fitting `PNG = s·(2·v − 255) + s·p` per pixel across the three colours leaves
+a residual of 0.2, with `p ≈ 255·(1 − s)`: each pixel has a single K, `p` and `s` both measure it, and each colour's ink
+is `S − K`.
+Regressing band 3 on the recovered K and inks gave `band 3 ≈ 0.985·min(C, M, Y)` (rms 2.4), against rms 14 for any
+linear mix. No LizardTech software was run, disassembled or read; the only sources were dexvert's scripts (open
+source) and ImageMagick's (ImageMagick licence).
 
 ### MG2 verification
 
@@ -284,8 +338,9 @@ taken from the tags):
 Every mismatch in every file is ±1, and the model's value for that sample lies within 4.6·10⁻⁴ of a rounding tie on
 the first 49 files and within 8.2·10⁻⁴ on the 33 further ones. No sample that is further from a tie disagrees. The
 further files are larger and mostly have more levels (the Antietam sheets have 8), which fits a deviation that adds
-up per level (below). Two files with a PNG are not counted: `Three MrSID Women.sid` (four bands, see [Colour](#colour))
-and `mapfctry.sid`, whose published PNG is empty.
+up per level (below). Two files with a PNG are not counted. `Three MrSID Women.sid` has four bands and its own
+figures under [Colour](#colour): 99.9826%, `MrSidTests.Mg2_FourBandFileDecodesLikeItsPublishedDecode`. The other is
+`mapfctry.sid`, whose published PNG is empty.
 
 The C# decoder (`MrSidMg2Decoder`) is a conversion of the Python model these figures were measured with. Its output
 is byte-identical to the model's on all 82 files (compared by SHA-256), and it reproduces GDAL's statistics for
@@ -389,8 +444,9 @@ no per-step integer rounding can be part of it.
   and 1 in 100,000 samples differ by 1 from the published decodes, always at a tie. The GDAL statistics are not fine
   enough to see this. The decoder ships with this deviation: MG2 decodes exact except for ±1 at rounding ties on
   ≤0.012% of samples (≤0.016% on the larger files checked since).
-* **Four-band MG2.** See [Colour](#colour). Also every MG2 sample deeper than 8 bits; none was found. Both are
-  refused by name.
+* **Four-band MG2 beyond the one file.** Only one CMYK file was available. `IMAGE::COLOR_SCHEME` 2 is not checked,
+  so any four-band MG2 file decodes as CMYK. MG2 samples deeper than 8 bits have not been found and are refused by
+  name.
 
 ### MG3 and MG4: oracles
 

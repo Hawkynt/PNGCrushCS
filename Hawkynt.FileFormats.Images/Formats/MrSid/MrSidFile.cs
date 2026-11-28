@@ -122,15 +122,19 @@ public sealed record MrSidFile : IImageFormatReader<MrSidFile>, IImageToRawImage
   internal const ushort COLOUR_TRANSFORMED_BANDS = 0x080A;
 
   /// <summary>
-  /// Decodes an 8-bit MG2 or MG3 picture of one band (grey) or three (colour), or an 8-bit MG4 picture in one of the
-  /// two band layouts seen; refuses every other kind by name.
+  /// Decodes an 8-bit MG2 or MG3 picture of one band (grey) or three (colour), an 8-bit four-band (CMYK) MG2 picture,
+  /// or an 8-bit MG4 picture in one of the two band layouts seen; refuses every other kind by name.
   /// </summary>
   /// <remarks>
   /// <para>
   /// An MG2 file decodes as the vendor's decoder does except for ±1 at rounding ties: on every file tried against a
   /// published decode, at most 0.016% of the samples differ (0.012% on the first 49 files), each by 1, and each lies
   /// within 8.2·10⁻⁴ of a tie. This decoder computes in double precision; the vendor's evaluation order is not known
-  /// (see <c>SPEC.md</c>, "The rounding ties"). Three-band MG2 is YIQ and comes out as RGB.
+  /// (see <c>SPEC.md</c>, "The rounding ties"). Three-band MG2 is YIQ and comes out as RGB. Four-band MG2 is CMYK
+  /// (<c>IMAGE::COLOR_SCHEME</c> 2) and comes out as <see cref="PixelFormat.Rgb24"/>, the light its inks leave:
+  /// <c>(255 − ink)·(255 − K)/255</c> on the 8-bit inks, the conversion ImageMagick applies and the one the JPEG XR
+  /// reader here uses. The one such file seen agrees with its published decode on 99.9826% of the samples, the rest
+  /// off by 1 at rounding ties.
   /// </para>
   /// <para>
   /// A lossless MG3 file decodes to exactly the raster it was encoded from. A lossy one, which every MG4 file seen is,
@@ -151,7 +155,7 @@ public sealed record MrSidFile : IImageFormatReader<MrSidFile>, IImageToRawImage
   ///   <see cref="PixelFormat.Rgba32"/>.</item>
   /// </list>
   /// </remarks>
-  /// <exception cref="NotSupportedException">An MG2 or MG3 band count other than 1 or 3, such as four-band (CMYK) MG2; an MG4 band layout other than the two above; a depth other than 8 bits; or a block layout not seen yet, such as a coarsest LL over 64×64.</exception>
+  /// <exception cref="NotSupportedException">An MG2 band count other than 1, 3 or 4, or an MG3 one other than 1 or 3; an MG4 band layout other than the two above; a depth other than 8 bits; or a block layout not seen yet, such as a coarsest LL over 64×64.</exception>
   /// <exception cref="System.IO.InvalidDataException">The codestream is damaged.</exception>
   public static RawImage ToRawImage(MrSidFile file) {
     ArgumentNullException.ThrowIfNull(file);
@@ -189,19 +193,16 @@ public sealed record MrSidFile : IImageFormatReader<MrSidFile>, IImageToRawImage
   private static RawImage _DecodeMg2(MrSidFile file) {
     var format = file.BandCount switch {
       1 => PixelFormat.Gray8,
-      3 => PixelFormat.Rgb24,
-      4 => throw new NotSupportedException(
-        "MrSID MG2 pixel decoding covers one band or three YIQ colour bands; four-band MG2 (CMYK, IMAGE::COLOR_SCHEME 2) "
-        + "is not decoded, because no published decode of one shows how its fourth band is applied."),
+      3 or 4 => PixelFormat.Rgb24,
       _ => throw new NotSupportedException(
-        $"MrSID MG2 pixel decoding covers one band or three YIQ colour bands; this file has {file.BandCount} band(s), "
+        $"MrSID MG2 pixel decoding covers one band, three YIQ colour bands or four CMYK bands; this file has {file.BandCount} band(s), "
         + "and no such MG2 file has been seen."),
     };
     if (file.BitsPerSample != 8)
       throw new NotSupportedException(
         $"MrSID MG2 pixel decoding covers 8-bit bands; this file has {file.BitsPerSample}-bit bands, and no such MG2 file "
         + "has been seen.");
-    if ((long)file.Width * file.Height * file.BandCount > Array.MaxLength)
+    if ((long)file.Width * file.Height * Math.Min(file.BandCount, 3) > Array.MaxLength)
       throw new NotSupportedException($"MrSID MG2 picture of {file.Width}x{file.Height} is too large to decode into one buffer.");
 
     return new() {

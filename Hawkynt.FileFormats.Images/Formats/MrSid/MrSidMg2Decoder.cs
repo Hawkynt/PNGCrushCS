@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 
 namespace FileFormat.MrSid;
 
-/// <summary>Decodes the pixels of an 8-bit MrSID generation 2 file of one band (grey) or three (YIQ colour).</summary>
+/// <summary>Decodes the pixels of an 8-bit MrSID generation 2 file of one band (grey), three (YIQ colour) or four (CMYK).</summary>
 /// <remarks>
 /// <para>
 /// The coding was recovered from the files against decoded output others published (see <c>SPEC.md</c>, "MG2 coding"):
@@ -22,13 +22,18 @@ namespace FileFormat.MrSid;
 ///   <item>the CDF 9/7 synthesis in lifting form with orthonormal scaling, whole-sample symmetric extension, columns
 ///   before rows at each level;</item>
 ///   <item>for three bands the exact inverse of the encoder's two-decimal YIQ matrix, then rounding half up and
-///   clamping to 0–255.</item>
+///   clamping to 0–255;</item>
+///   <item>for four bands (CMYK) the same inverse on bands 0–2, which gives <c>255 − (ink + K)/2</c> per colour, and
+///   band 3, which is the least of the three inks; K, then the inks, are recovered from those, rounded to 8 bits, and
+///   turned into the light they leave, <c>(255 − ink)·(255 − K)/255</c>.</item>
 /// </list>
 /// <para>
 /// Everything is computed in double precision. Against the published decodes this is exact on at least 99.988% of the
 /// samples of each of the 49 files first tried, and 99.984% of 33 larger ones; the rest differ by 1, always on a sample
 /// within 8.2·10⁻⁴ of a rounding tie, where the
-/// vendor's own floating-point evaluation, which is not known, rounds the other way.
+/// vendor's own floating-point evaluation, which is not known, rounds the other way. The one four-band file seen is
+/// exact on 99.9826% of its samples, every other one off by 1 and within 9.0·10⁻⁴ of a tie in the rounding of an
+/// ink or K.
 /// </para>
 /// </remarks>
 internal static class MrSidMg2Decoder {
@@ -90,16 +95,42 @@ internal static class MrSidMg2Decoder {
   private readonly record struct Directory(int DitherX, int DitherY, Block[] Blocks);
 
   /// <summary>
-  /// Decodes a whole generation 2 file of <paramref name="bandCount"/> bands, 1 or 3, into 8-bit grey or RGB samples.
+  /// Decodes a whole generation 2 file of <paramref name="bandCount"/> bands, 1, 3 or 4, into 8-bit grey or RGB samples
+  /// (a four-band, CMYK, file as the RGB its inks leave).
   /// With <paramref name="reduction"/> above 0, the finest that many levels are not synthesised and the picture comes
   /// out at 1/2^<paramref name="reduction"/> of its size, as the vendor's overviews do.
   /// </summary>
   public static byte[] Decode(byte[] data, int width, int height, int levels, int bandCount, int reduction = 0) {
-    if (bandCount is not (1 or 3))
-      throw new ArgumentOutOfRangeException(nameof(bandCount), bandCount, "MrSID MG2 decoding covers one or three bands.");
+    if (bandCount is not (1 or 3 or 4))
+      throw new ArgumentOutOfRangeException(nameof(bandCount), bandCount, "MrSID MG2 decoding covers one, three or four bands.");
     if (reduction < 0 || reduction > levels)
       throw new ArgumentOutOfRangeException(nameof(reduction), reduction, "MrSID MG2 reduction must lie between 0 and the level count.");
 
+    var planes = DecodePlanes(data, width, height, levels, bandCount, reduction);
+    var samples = planes[0].Length;
+    if (bandCount == 4)
+      return CmykToRgb(planes);
+
+    var pixels = new byte[(long)samples * bandCount];
+    if (bandCount == 1) {
+      var grey = planes[0];
+      for (var i = 0; i < samples; ++i)
+        pixels[i] = _ToByte(grey[i]);
+      return pixels;
+    }
+
+    var (luma, inPhase, quadrature) = (planes[0], planes[1], planes[2]);
+    for (var i = 0; i < samples; ++i) {
+      double y = luma[i], c1 = inPhase[i], c2 = quadrature[i];
+      pixels[3 * i] = _ToByte(y + _RED_I * c1 + _RED_Q * c2);
+      pixels[3 * i + 1] = _ToByte(y + _GREEN_I * c1 + _GREEN_Q * c2);
+      pixels[3 * i + 2] = _ToByte(y + _BLUE_I * c1 + _BLUE_Q * c2);
+    }
+    return pixels;
+  }
+
+  /// <summary>Synthesises every band of a whole file, unrounded, before any colour step.</summary>
+  internal static double[][] DecodePlanes(byte[] data, int width, int height, int levels, int bandCount, int reduction = 0) {
     var widths = _LevelSizes(width, levels);
     var heights = _LevelSizes(height, levels);
     var headerLength = _Int(data, _HEADER_LENGTH_FIELD);
@@ -118,22 +149,30 @@ internal static class MrSidMg2Decoder {
     } catch (AggregateException aggregate) when (aggregate.InnerExceptions.Count > 0) {
       ExceptionDispatchInfo.Capture(aggregate.InnerExceptions[0]).Throw();
     }
+    return planes;
+  }
 
+  /// <summary>
+  /// The four-band (CMYK) colour step. Bands 0–2 through the YIQ inverse give, per colour, <c>v = 255 − (ink + K)/2</c>,
+  /// so <c>ink + K = 2·(255 − v)</c>; band 3 is the least ink of the three. K is therefore the least of the three sums
+  /// less band 3 (band 3 clamped to 0–255 first), clamped to 0–255, and each ink its sum less that K. K and the inks are
+  /// rounded half up to 8 bits, then each colour is <c>(255 − ink)·(255 − K)/255</c> rounded, the conversion ImageMagick
+  /// applies to an 8-bit CMYK raster. See <c>SPEC.md</c>, "Colour".
+  /// </summary>
+  internal static byte[] CmykToRgb(double[][] planes) {
     var samples = planes[0].Length;
-    var pixels = new byte[(long)samples * bandCount];
-    if (bandCount == 1) {
-      var grey = planes[0];
-      for (var i = 0; i < samples; ++i)
-        pixels[i] = _ToByte(grey[i]);
-      return pixels;
-    }
-
-    var (luma, inPhase, quadrature) = (planes[0], planes[1], planes[2]);
+    var (luma, inPhase, quadrature, least) = (planes[0], planes[1], planes[2], planes[3]);
+    var pixels = new byte[(long)samples * 3];
+    Span<double> sums = stackalloc double[3];
     for (var i = 0; i < samples; ++i) {
       double y = luma[i], c1 = inPhase[i], c2 = quadrature[i];
-      pixels[3 * i] = _ToByte(y + _RED_I * c1 + _RED_Q * c2);
-      pixels[3 * i + 1] = _ToByte(y + _GREEN_I * c1 + _GREEN_Q * c2);
-      pixels[3 * i + 2] = _ToByte(y + _BLUE_I * c1 + _BLUE_Q * c2);
+      sums[0] = 2 * (255 - (y + _RED_I * c1 + _RED_Q * c2));
+      sums[1] = 2 * (255 - (y + _GREEN_I * c1 + _GREEN_Q * c2));
+      sums[2] = 2 * (255 - (y + _BLUE_I * c1 + _BLUE_Q * c2));
+      var black = Math.Clamp(Math.Min(sums[0], Math.Min(sums[1], sums[2])) - Math.Clamp(least[i], 0, 255), 0, 255);
+      var white = 255 - _ToByte(black);
+      for (var c = 0; c < 3; ++c)
+        pixels[3 * i + c] = (byte)(((255 - _ToByte(sums[c] - black)) * white + 127) / 255);
     }
     return pixels;
   }
