@@ -258,9 +258,9 @@ public static class MrSidReader {
 
   /// <summary>Reads records until the terminator; returns whether it stopped early at a value type it cannot size.</summary>
   /// <remarks>
-  /// A record is a 32-bit length (the key's length plus 16), the key, a NUL, then the type, the element count, the
-  /// number of dimensions and each dimension as 32-bit fields, then the elements. Generation 2 ends the list with an
-  /// <c>FF D2</c> marker, generation 3 and 4 with <c>FF FF FF FF</c>.
+  /// A record is a 32-bit length (the key's length plus 12, plus 4 per dimension), the key, a NUL, then the type, the
+  /// element count, the number of dimensions and each dimension as 32-bit fields, then the elements. Generation 2 ends
+  /// the list with an <c>FF D2</c> marker, generation 3 and 4 with <c>FF FF FF FF</c>.
   /// </remarks>
   private static bool _ReadRecords(ReadOnlySpan<byte> data, int position, int end, List<MrSidMetadataRecord> records, bool isMg2) {
     while (true) {
@@ -273,7 +273,12 @@ public static class MrSidReader {
       if (length < 16 || length - 16 > (uint)(end - position - 4))
         throw new InvalidDataException($"MrSID metadata record at {position} states a length of {length}.");
 
+      // The length is the key's plus 12 plus 4 per dimension, so 16 for the usual one dimension; the key ends at its
+      // NUL either way (IMAGE::INPUT_LUT, 3×256 values, is a record of two dimensions).
       var keyLength = (int)length - 16;
+      var keyEnd = data.Slice(position + 4, keyLength).IndexOf((byte)0);
+      if (keyEnd >= 0)
+        keyLength = keyEnd;
       var key = Encoding.ASCII.GetString(data.Slice(position + 4, keyLength));
       var at = position + 4 + keyLength;
       if (at + 13 > end || data[at] != 0)

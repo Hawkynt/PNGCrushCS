@@ -558,6 +558,31 @@ public sealed class MrSidTests {
     Assert.Throws<InvalidDataException>(() => MrSidReader.FromBytes(mg3));
   }
 
+  /// <summary>
+  /// A record of two dimensions states a length 4 larger than its key needs, as <c>IMAGE::INPUT_LUT</c> (3×256) of the
+  /// USGS <c>atl_grd8bit.sid</c> does: the key still ends at its NUL. Here <c>IMAGE::NO_DATA_VALUE</c> of
+  /// <c>mercator.sid</c>, whose metadata ends the file, is rewritten as a 3×1 array.
+  /// </summary>
+  [Test]
+  [Category("Unit")]
+  public void TwoDimensionalMetadataRecord_IsRead() {
+    var original = _Fixture("mercator.sid");
+    var key = Encoding.ASCII.GetString(original).IndexOf("IMAGE::NO_DATA_VALUE", StringComparison.Ordinal);
+    var fields = key + "IMAGE::NO_DATA_VALUE".Length + 1;
+    var data = new List<byte>(original);
+    data.InsertRange(fields + 16, new byte[] { 0, 0, 0, 1 });
+    var bytes = data.ToArray();
+    BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(key - 4), BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(key - 4)) + 4);
+    BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(fields + 8), 2);
+    var file = MrSidReader.FromBytes(bytes);
+    Assert.Multiple(() => {
+      Assert.That(file.Metadata, Has.Count.EqualTo(48));
+      Assert.That(file.Find("IMAGE::NO_DATA_VALUE")!.Dimensions, Is.EqualTo(new[] { 3, 1 }));
+      Assert.That(file.Find("IMAGE::NO_DATA_VALUE")!.Numbers, Is.EqualTo(new[] { 0.0, 0.0, 0.0 }));
+      Assert.That(file.Metadata[^1].Key, Is.EqualTo("IMAGE::EOM"));
+    });
+  }
+
   [Test]
   [Category("Unit")]
   public void UnknownMetadataType_StopsTheWalkAndSaysSo() {

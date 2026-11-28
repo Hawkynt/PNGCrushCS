@@ -763,8 +763,8 @@ The same layout is used in all generations:
 
 | Field | Size |
 | --- | --- |
-| length = key length + 16 | 4 |
-| key | length − 16 |
+| length = key length + 12 + 4 · dimension count | 4 |
+| key | up to the NUL |
 | NUL | 1 |
 | type | 4 |
 | element count | 4 |
@@ -772,8 +772,9 @@ The same layout is used in all generations:
 | each dimension | 4 |
 | elements | count × size; strings NUL-terminated |
 
-The record length covers the key only, so a record of an unknown type cannot be skipped. The reader stops there and
-sets `HasUnreadMetadata`.
+The record length covers the key and the fields up to the dimensions, not the elements (a record of two dimensions
+was seen once: `IMAGE::INPUT_LUT`, 3×256 bytes, in the USGS `atl_grd8bit.sid`), so a record of an unknown type cannot
+be skipped. The reader stops there and sets `HasUnreadMetadata`.
 
 | Type | Values | Settled by |
 | --- | --- | --- |
