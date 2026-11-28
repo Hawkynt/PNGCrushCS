@@ -47,6 +47,36 @@ The likeliest reading, still a guess: `MS-LOGO.LPG` is a Xerox-side logo resourc
 Converter produced from LCDS, not a raster format of Paris's own. A real `.lpg` from a Paris
 installation, or documentation from XLPrint, would be needed to go further.
 
+### Third search (2026-11-28)
+
+A third pass used sources the first two did not. It found nothing that names or contains a Paris LPG
+file.
+
+- **Full-text search on archive.org:**
+  - `"MS-LOGO.LPG"` has no hit in any OCR'd text.
+  - `"LPG" XLPrint`, `"LPG" "Paris Converter"`, `"LPG" LCDS`, `"LPG" "Ventura Publisher"` and
+    `".LPG" bitmap` find only unrelated pages or OCR noise.
+- **The remaining manuals:**
+  - The Paris Spooler32 Technical Manual (<https://archive.org/details/manualzilla-id-5818875>)
+    names no LPG and no logo type.
+  - The Reference Manual mentions LPG only in the page-411 screenshot.
+- **Paris Converter brochures** (xlprint.com, via the Wayback Machine) list the LCDS resources the
+  Converter handles: JDL, PDE, CME, FRM, FNT, IMG and LGO. LPG is not among them.
+- **The Wayback CDX index answered this time.** It holds 867 xlprint.com, 91 paris-software.com and
+  7 laserimage.com.au captures, with no `.lpg`, archive or installer among them.
+- **DiscMaster content search** (not only filenames) finds 0 hits for `MS-LOGO.LPG`, `PHONEP.LGO`,
+  `Paris Spooler` and `XLPrint Software`.
+- **DiscMaster's `extension=lpg` facet** holds 276 text files, 47 DLLs (Adobe LiveMotion 2.0
+  plugins, a game launcher), 7 unknown files and 1 JPEG. All are unrelated.
+- **Format catalogues:** dexvert's supported and unsupported lists, RECOIL's `formats.xml`, and the
+  format lists of IrfanView, XnView MP, reaConverter, GraphicConverter and Graphic Workshop Pro
+  carry no LPG.
+- **Extension databases** give unrelated meanings: Lowrey organ registrations, LALR Parser
+  Generator grammars, Lout includes, Agilent ADS layouts and Geographic Calculator setups.
+
+The status is unchanged. `PHONEP.LGO`, next to the LPG in the same folder, is an LCDS logo; that
+supports the reading that `MS-LOGO.LPG` is a logo resource too, but nothing confirms it.
+
 What was being chased: `LPG`, a raster format attributed to the Xerox "Paris" publishing and
 print-stream product line, with AccuSoft's ImageGear named as the library most likely to still carry
 a reader for it. The plan was the usual one for this repository — obtain a sample, obtain an outside
