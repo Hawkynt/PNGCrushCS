@@ -590,6 +590,26 @@ public sealed class MrSidTests {
   }
 
   /// <summary>
+  /// The five-band MG4 layout of Indiana's orthophoto tiles of 2021 on (header bytes <c>08 0A</c>, like the four-band
+  /// colour files): the colour transform on bands 0–2, then near infrared and alpha. A lossless file built here must
+  /// decode to its R, G, B and alpha exactly; the near-infrared band is not part of the
+  /// <see cref="PixelFormat.Rgba32"/> result.
+  /// </summary>
+  [Test]
+  [Category("Unit")]
+  public void ToRawImage_DecodesALosslessColourInfraredAndAlphaMg4ToRgbAndAlpha() {
+    const int width = 48, height = 40, levels = 2;
+    var source = _TestPicture(width, height, 5, 8);
+    var file = MrSidReader.FromBytes(_SyntheticMg3Or4(source, 5, colour: true, width, height, levels, mg4: true, MrSidFile.COLOUR_TRANSFORMED_BANDS));
+    var image = MrSidFile.ToRawImage(file);
+    Assert.Multiple(() => {
+      Assert.That((file.Generation, file.BandCount, file.BandCoding), Is.EqualTo((MrSidGeneration.Mg4, 5, MrSidFile.COLOUR_TRANSFORMED_BANDS)));
+      Assert.That((image.Width, image.Height, image.Format), Is.EqualTo((width, height, PixelFormat.Rgba32)));
+      Assert.That(image.PixelData, Is.EqualTo(_Channels(source, 5, 0, 1, 2, 4)));
+    });
+  }
+
+  /// <summary>
   /// A lossy MG4 file: the lowest three planes cut from every block but the coarsest LL. Each coefficient comes back within half the cut
   /// interval of its true value, so a smooth picture comes back close to its source, and an alpha band that is 255
   /// throughout — what the real files carry — still decodes to 255.
@@ -623,7 +643,7 @@ public sealed class MrSidTests {
 
   /// <summary>MG4 band layouts no file has shown are refused by name: wrong band count for the header bytes, or other bytes.</summary>
   [TestCase(4, MrSidFile.UNTRANSFORMED_BANDS)]
-  [TestCase(5, MrSidFile.COLOUR_TRANSFORMED_BANDS)]
+  [TestCase(6, MrSidFile.COLOUR_TRANSFORMED_BANDS)]
   [TestCase(3, MrSidFile.COLOUR_TRANSFORMED_BANDS)]
   [TestCase(1, (ushort)0x0101)]
   [TestCase(4, (ushort)0x0000)]
@@ -955,6 +975,104 @@ public sealed class MrSidTests {
       ++checkedFiles;
     }
     Assert.That(checkedFiles, Is.GreaterThan(0), "No 16-bit MG4 file with its source found in the oracle directory.");
+  }
+
+  /// <summary>
+  /// Indiana's five-band MG4 tiles against their sources. IGIO publishes its 2021-and-later orthophoto tiles as 20:1
+  /// MG4 (<c>s3://gisimageryingov/imagerymrsid/statewide/&lt;year&gt;/</c>) beside the uncompressed four-band (R, G, B,
+  /// near infrared) GeoTIFFs whose byte size each file's <c>IMAGE::INPUT_FILE_SIZE</c> names
+  /// (<c>imageryraw/statewide/&lt;year&gt;/</c>). The files carry the colour transform on bands 0–2 (header bytes
+  /// <c>08 0A</c>), the near infrared as band 3 and alpha as band 4, and every kept bit of every coded block of both
+  /// tiles named here equals the transform of its source. <c>MRSID_MG4_IN_ORACLE</c> names a directory holding
+  /// <c>IN2021_00701998_06.sid</c> and <c>.tif</c> (2021, SPE/06in) and <c>in2026_28222356_03.sid</c> and <c>.tif</c>
+  /// (2026, SPW/03in), or one pair. The 2026 file's alpha is not opaque: its encoder made the 22 pixels whose four
+  /// source samples are all 255 transparent (<c>IMAGE::MODIFICATIONS</c> <c>INTERPRETED-ALPHA</c>). The rms bounds are
+  /// about 1.5 times the errors this decoder measured (rms 5.7, 6.2, 8.1 and 4.5, 4.2, 5.2).
+  /// </summary>
+  [Test]
+  [Explicit("Needs MRSID_MG4_IN_ORACLE pointing at Indiana's five-band MG4 tiles and their GeoTIFF sources.")]
+  [Category("Integration")]
+  public void Mg4_ColourInfraredAndAlphaFilesDecodeNearTheirSources() {
+    var directory = Environment.GetEnvironmentVariable("MRSID_MG4_IN_ORACLE");
+    if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory))
+      Assert.Ignore("MRSID_MG4_IN_ORACLE is not set to an existing directory.");
+
+    var checkedFiles = 0;
+    foreach (var (name, rmsBound, interpretedAlpha) in new[] { ("IN2021_00701998_06", 12.0, false), ("in2026_28222356_03", 8.0, true) }) {
+      var sidPath = Path.Combine(directory!, name + ".sid");
+      var tifPath = Path.Combine(directory!, name + ".tif");
+      if (!File.Exists(sidPath) || !File.Exists(tifPath))
+        continue;
+
+      var file = MrSidReader.FromBytes(File.ReadAllBytes(sidPath));
+      Assert.That((file.Generation, file.BandCount, file.BandCoding), Is.EqualTo((MrSidGeneration.Mg4, 5, MrSidFile.COLOUR_TRANSFORMED_BANDS)), name);
+      var decoded = MrSidFile.ToRawImage(file);
+      var (source, width, height) = _ReadUncompressedFourSampleTiff(File.ReadAllBytes(tifPath));
+      Assert.That((decoded.Format, decoded.Width, decoded.Height), Is.EqualTo((PixelFormat.Rgba32, width, height)), name);
+      var squares = new double[3];
+      var sums = new double[3];
+      var alphaWrong = 0;
+      for (var i = 0L; i < (long)width * height; ++i) {
+        var white = source[4 * i] == 255 && source[4 * i + 1] == 255 && source[4 * i + 2] == 255 && source[4 * i + 3] == 255;
+        if (decoded.PixelData[4 * i + 3] != (interpretedAlpha && white ? 0 : 255))
+          ++alphaWrong;
+        for (var c = 0; c < 3; ++c) {
+          var error = decoded.PixelData[4 * i + c] - source[4 * i + c];
+          sums[c] += error;
+          squares[c] += (double)error * error;
+        }
+      }
+
+      Assert.That(alphaWrong, Is.Zero, $"{name}: alpha");
+      var count = (double)width * height;
+      for (var c = 0; c < 3; ++c) {
+        TestContext.Out.WriteLine($"{name} band {c}: bias {sums[c] / count:+0.000;-0.000}, rms {Math.Sqrt(squares[c] / count):0.000}");
+        Assert.That(Math.Sqrt(squares[c] / count), Is.LessThan(rmsBound), $"{name} band {c} rms");
+        Assert.That(Math.Abs(sums[c] / count), Is.LessThan(0.5), $"{name} band {c} bias");
+      }
+      ++checkedFiles;
+    }
+    Assert.That(checkedFiles, Is.GreaterThan(0), "No Indiana MG4 tile with its source found in the oracle directory.");
+  }
+
+  /// <summary>The pixels of an uncompressed, stripped, 8-bit, four-sample TIFF, chunky or planar, as Indiana's sources are; chunky order out.</summary>
+  private static (byte[] Samples, int Width, int Height) _ReadUncompressedFourSampleTiff(byte[] file) {
+    var little = file[0] == 'I';
+    ushort U16(long at) => little ? BinaryPrimitives.ReadUInt16LittleEndian(file.AsSpan((int)at)) : BinaryPrimitives.ReadUInt16BigEndian(file.AsSpan((int)at));
+    uint U32(long at) => little ? BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan((int)at)) : BinaryPrimitives.ReadUInt32BigEndian(file.AsSpan((int)at));
+    var ifd = U32(4);
+    int width = 0, height = 0, samples = 0, planar = 1, compression = 1;
+    var offsets = new List<long>();
+    for (var i = 0; i < U16(ifd); ++i) {
+      var entry = ifd + 2 + 12 * i;
+      var (tag, type, count) = (U16(entry), U16(entry + 2), U32(entry + 4));
+      uint Value(int k) => type == 3
+        ? count * 2 <= 4 ? U16(entry + 8 + 2 * k) : U16(U32(entry + 8) + 2 * k)
+        : count <= 1 ? U32(entry + 8) : U32(U32(entry + 8) + 4 * k);
+      switch (tag) {
+        case 256: width = (int)Value(0); break;
+        case 257: height = (int)Value(0); break;
+        case 259: compression = (int)Value(0); break;
+        case 273: for (var k = 0; k < count; ++k) offsets.Add(Value(k)); break;
+        case 277: samples = (int)Value(0); break;
+        case 284: planar = (int)Value(0); break;
+      }
+    }
+
+    Assert.That((compression, samples), Is.EqualTo((1, 4)), "uncompressed four-sample TIFF");
+    var plane = (long)width * height;
+    var result = new byte[plane * 4];
+    if (planar == 1) {
+      // The strips of these files follow each other without a gap, so the first offset starts the whole raster.
+      file.AsSpan((int)offsets[0], result.Length).CopyTo(result);
+      return (result, width, height);
+    }
+
+    Assert.That(offsets, Has.Count.EqualTo(4), "one strip per plane");
+    for (var c = 0; c < 4; ++c)
+      for (var i = 0L; i < plane; ++i)
+        result[4 * i + c] = file[offsets[c] + i];
+    return (result, width, height);
   }
 
   /// <summary>

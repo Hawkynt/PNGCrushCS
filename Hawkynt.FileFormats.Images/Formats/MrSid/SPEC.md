@@ -15,13 +15,14 @@ decoded. Multi-band MG3 and MG4 files use the same coding with the bands interle
 its source verifies that bit for bit. Three-band files add a reversible colour transform on the wavelet coefficients,
 the integer lifting factorisation of LizardTech's US 7,454,084 applied to the YIQ matrix; it reproduces every kept bit
 of a three-band MG3 tile whose source is exact (see [MG3 and MG4: bands](#mg3-and-mg4-bands)), so three-band 8-bit MG3
-pixels are decoded too. MG4 pixels are decoded for the two band layouts seen, R, G, B, near infrared and alpha without
-transform, and colour plus alpha with it (see [MG4 pixels](#mg4-pixels)), and the first of them at 16 bits too: two
-16-bit tiles from New Jersey match their 16-bit sources in every kept bit. Lossy files fill their cut bit-planes as
+pixels are decoded too. MG4 pixels are decoded for the three band layouts seen: R, G, B, near infrared and alpha
+without transform; colour plus alpha; and colour, near infrared and alpha (see [MG4 pixels](#mg4-pixels)). Two
+Indiana tiles of the last layout match their sources in every kept bit, through the colour transform, and the first
+layout is decoded at 16 bits too: two 16-bit tiles from New Jersey match their 16-bit sources in every kept bit. Lossy files fill their cut bit-planes as
 the vendor's decoder does: (2^*p* − 1)/2, rounded down and up alternately along each block. That rule was recovered
 from North Carolina's GDAL conversions of its MG3 tiles, which it reproduces to the last JPEG coefficient, and it gives
 GDAL's 2005–2007 checksum and statistics of `mercator_new.sid` exactly (see [MG3 codestream](#mg3-codestream),
-"Reconstruction"); MG4 files share the codestream and are decoded the same way, but no vendor decode of one was found.
+"Reconstruction"); MG4 files share the codestream and are decoded the same way, but no vendor decode of a lossy MG4 file was found.
 The sources searched for oracles, and what each held, are listed under [Oracle search](#oracle-search).
 
 ## Provenance, and the MG2 deviation
@@ -115,6 +116,7 @@ The sources searched for oracles, and what each held, are listed under [Oracle s
 | `lossless-mg3/*.sid` (24), `lossy-mg3/*.sid` (24), `lossy-mg2/*.sid` (6) | download.osgeo.org, with the PCI GeoTIFFs they were encoded from | MG3, MG2 | 512–618 px square | 1 | 5 | [MG3 and MG4: oracles](#mg3-and-mg4-oracles) |
 | `995935_sw.sid` (sid3, sid4), `UAE_crop1_{10,20}to1.sid` | CT ECO, LizardTech, each with its source GeoTIFF | MG3, MG4 | 10000×10000, 8065×7297 | 3 or 4 | — | lossy; statistics only |
 | `070701.sid` (2008, Orange), `0505.sid` (2007, Dare), `c2005_0607_005.sid` (2005, Wake) | NC OneMap, `s3://dit-cgia-gis-data/orthoimagery-program/tiles/<year>/sids/`, each with the COG GDAL made from it (`…/cogs/`) | MG3 | 10000², 5000² | 3 | 8, 7 | lossy, 30:1 and 20:1; the vendor-decode oracle for the reconstruction |
+| `IN2021_00701998_06.sid` (2021), `in2026_28222356_03.sid` (2026) | Indiana IGIO, `s3://gisimageryingov/imagerymrsid/statewide/<year>/`, each with the uncompressed four-band TIFF it was encoded from (`imageryraw/…`) | MG4 | 5000×5000 | 5 | 11 | lossy, 20:1; colour, near infrared, alpha; every kept bit exact against the TIFF |
 | `A15B12.sid` 2015 and 2020, MG4 and MG3 | New Jersey OGIS, `s3://njogis-imagery/{2015/sid,2015/MG3,2020/MG4,2020/MG3}/`, each with the 16-bit four-band COG of the same tile (`2015/cog`, `2020/cog`) | MG4 (16-bit), MG3 (8-bit) | 5000×5000 | 5 or 3 | 11, 7 | lossy; MG4 kept bits exact against the COG |
 
 Only the two GDAL files are committed. The others are read by `MrSidTests.DecodesTheCorpus` when `MRSID_CORPUS`
@@ -838,6 +840,26 @@ tiles, and the 3-band GeoTIFF the UAE crops were cut from at (5823, 4927).
   histograms exactly (band 1: 112, 127, 129, 132, 137, 151, 169, 178, 179; band 5: 255 ×9).
 * **MG3 with 3 bands, and MG4 with 3 + alpha (UAE).** Band 0 is a luminance and bands 1 and 2 chrominances; the UAE
   file's band 3 is alpha (LL 255). The colour transform is described in [the next subsection](#the-colour-transform).
+* **MG4 with 3 colour bands, near infrared and alpha (Indiana, 5 bands).** Indiana's 2021-and-later orthophoto tiles
+  (GeoExpress 10.0, 5000², 11 levels, 20:1) sit beside the uncompressed four-sample TIFFs (R, G, B, near infrared;
+  ExtraSamples 0) whose byte size each file's `IMAGE::INPUT_FILE_SIZE` names. Bands 0–2 are the colour transform of
+  the source's R, G and B coefficients, band 3 is the near infrared untransformed, band 4 alpha. Every kept bit and
+  sign of every coded block equals the transform of the source, in both tiles checked:
+
+  | Tile | `IMAGE::MODIFICATIONS` | Coded blocks, bands 0–4 | Kept coefficients checked | Disagreements |
+  | --- | --- | --- | --- | --- |
+  | `IN2021_00701998_06` (2021, SPE/06in, planar TIFF) | `COMPRESSED OPAQUE-ALPHA` | 2,983 + 550 + 151 + 1,770 + 1 | 11,634,208 + 2,024,200 + 469,186 + 6,821,520 + 9 | 0 |
+  | `in2026_28222356_03` (2026, SPW/03in, chunky TIFF) | `COMPRESSED INTERPRETED-ALPHA` | 4,887 + 1,240 + 522 + 1,445 + 138 | 19,206,192 + 4,750,480 + 1,927,812 + 5,534,480 + (band 4 lossless) | 0 |
+
+  That is the first kept-bit check of the colour transform on an MG4 file: the transform of the MG3 files, with the
+  same 14-bit factors, unchanged. The 2021 file's alpha is opaque (its one coded block is the coarsest LL, 255). The
+  2026 file's alpha is not: its encoder made the pixels whose four source samples are all 255 transparent (22 pixels;
+  no other set of white or black samples gives the same mask), the "interpreted" alpha, coded losslessly in 138
+  blocks; decoded, band 4 is 0 at exactly those pixels and 255 elsewhere. The `.sid.aux.xml` beside the 2021 file is
+  a decode by the vendor's SDK through GDAL: the 9-sample histograms (the 3×3 coarsest LL) of all five bands and the
+  approximate statistics of the 79×79 overview (LL6: minimum, maximum, mean and standard deviation, e.g. band 1 26,
+  214, 136.99839769268, 25.414979124767; band 5 255 throughout) are reproduced to the last digit. Every block from
+  level 7 up is lossless in that file, so it confirms the band layout and the colour transform, not the reconstruction.
 * **The CT 2012 and UAE sources.** Before the colour transform was known, the MG3 `040655.sid` and the UAE crops
   seemed to differ from their GeoTIFFs by a smooth error of rms 1–1.4 levels at LL3 that no colour model then tried
   removed (the crop offset is right: ±1 pixel raises it to rms 4.6). With the transform of
@@ -849,8 +871,11 @@ tiles, and the 3-band GeoTIFF the UAE crops were cut from at (5823, 4927).
   (323 plane tokens, 10,629 plane numbers where the layout has 11,232). That older codestream is not covered; the
   decoder rejects it as not fitting.
 * **Header bytes 0x32–0x33** are `08 0A` in every colour-transformed file (both 3-band MG3 files, the UAE MG4
-  files), `05 01` in the 5-band MG4 file without transform and `01 01` in the single-band files; byte 0x31 is 0x0A
-  in the 3-band MG3 files and 0x4A / 0x45 in the MG4 ones. That they encode the colour space is a hypothesis.
+  files, the 5-band Indiana MG4 files), `05 01` in the 5-band MG4 files without transform and `01 01` in the
+  single-band files; byte 0x31 is 0x0A in the 3-band MG3 files and 0x4A / 0x45 in the MG4 ones. Bytes 0x30–0x33 of
+  the Indiana files are `FF 4A 08 0A`, exactly those of the 4-band UAE files, so only the band count (byte 0x24: 5
+  against 4) tells colour + near infrared + alpha from colour + alpha. That the bytes encode the colour space is a
+  hypothesis.
 
 ### The colour transform
 
@@ -914,23 +939,24 @@ What the file does not settle:
   |G − B| ≈ 215 in the first step, more in the others. Symmetric rounding (half away from zero) passes as well as
   ⌊v + ½⌋. The decoder uses ⌊v + ½⌋, the patent's own example ("round to nearest with half-integers rounded upward")
   and what an arithmetic shift of the numerator gives. A lossless file whose coefficients hit a tie could tell.
-* **MG4 colour files** (UAE, header bytes 0x32–0x33 `08 0A` like the MG3 files) use the same transform as far as
-  pixel comparisons can tell: decoded with it, `UAE_crop1_10to1.sid` agrees with its source at LL3 to rms 0.02–0.07
-  (see [MG4 pixels](#mg4-pixels)). No kept-bit check was run on them.
+* **MG4 colour files** (header bytes 0x32–0x33 `08 0A` like the MG3 files) use the same transform: every kept bit of
+  two five-band Indiana tiles equals it (see [Bands](#mg3-and-mg4-bands)), and decoded with it,
+  `UAE_crop1_10to1.sid` agrees with its source at LL3 to rms 0.02–0.07 (see [MG4 pixels](#mg4-pixels)).
 
 ### MG4 pixels
 
 MG4 rasters use the MG3 codestream unchanged (see [Bands](#mg3-and-mg4-bands)); the decoder fills their cut planes
 with the rule recovered for MG3 (see Reconstruction). No decode of an MG4 file by the vendor's software was found, so
-for MG4 that rule is carried over, not confirmed. Two band layouts have been seen, and the decoder takes them apart by band count and
-header bytes 0x32–0x33. That those bytes describe the band coding is a hypothesis from six files (`01 01` in the
-single-band files, `08 0A` in all four colour-transformed ones, `05 01` in the one without); requiring both the count
-and the bytes keeps a file that breaks the hypothesis from being decoded wrongly:
+for MG4 that rule is carried over, not confirmed. Three band layouts have been seen, and the decoder takes them apart by band
+count and header bytes 0x32–0x33. That those bytes describe the band coding is a hypothesis (`01 01` in the
+single-band files, `08 0A` in every colour-transformed one, `05 01` in those without); requiring both the count and
+the bytes keeps a file that breaks the hypothesis from being decoded wrongly:
 
 | Bands | Bytes 0x32–0x33 | Bands as coded | Decoded as |
 | --- | --- | --- | --- |
 | 5 | `05 01` | R, G, B, near infrared, alpha; no colour transform (CT ECO 2016, 8-bit; New Jersey 2015 and 2020, 16-bit) | `Rgba32` from bands 0, 1, 2, 4; `Rgba64` at 16 bits |
 | 4 | `08 0A` | the colour transform on bands 0–2, then alpha (LizardTech's UAE samples) | `Rgba32` from bands 0–3 |
+| 5 | `08 0A` | the colour transform on bands 0–2, then near infrared and alpha (Indiana 2021 on) | `Rgba32` from bands 0, 1, 2, 4 |
 
 Every other MG4 combination is refused by name, 16-bit samples in the colour-transformed layout among them, as is a
 coarsest LL over one 64×64 block.
@@ -953,8 +979,9 @@ the encoder's business and needs nothing from a decoder.
 
 **Output.** A `RawImage` has no place for a fifth band. The repository's other multi-band readers keep the visible
 bands and drop the rest (ENVI keeps the first three of any number; TIFF reads a fourth sample as alpha), so the
-near-infrared band is dropped and not decoded at all, and alpha goes to the fourth channel. Both files' alpha band is
-opaque (`IMAGE::MODIFICATIONS` of the UAE files says `OPAQUE-ALPHA`) and decodes to 255 everywhere.
+near-infrared band is dropped and not decoded at all, and alpha goes to the fourth channel, as coded. The alpha band
+of the CT 2016, UAE and 2021 Indiana files is opaque (`IMAGE::MODIFICATIONS` says `OPAQUE-ALPHA`) and decodes to 255
+everywhere; the 2026 Indiana file's (`INTERPRETED-ALPHA`) is 0 where the source's four samples were all 255.
 
 **Measured agreement.** Decoded samples minus source samples, over the whole picture ("full"), and of the 5/3 LL*k* of
 the decode against the source's ("LL*k*": the decode re-transformed, so a coarse LL that was kept losslessly still
@@ -968,6 +995,8 @@ picks up a little of the finer levels' loss and of the clamping):
 | `UAE_crop1_20to1.sid` | 20:1 | R, G, B | −0.004, −0.001, −0.003 | 1.85, 1.79, 1.93 | 0.49, 0.38, 0.55 | 77.8, 85.6, 74.0% |
 | `UAE_crop1_100to1.sid` | 100:1 | R, G, B | +0.000, +0.000, −0.005 | 5.65, 5.59, 5.73 | 1.65, 1.32, 2.05 | 25.7, 31.6, 21.9% |
 | CT 2012 `040655.sid`, MG3 (for comparison) | — | R, G, B | — | — | 0.033, 0.025, 0.041 | 99.90, 99.95, 99.86% |
+| Indiana `IN2021_00701998_06.sid`, 5 bands (recovered fill) | 20:1 | R, G, B | −0.003, +0.000, +0.007 | 5.69, 6.20, 8.05 | — | — |
+| Indiana `in2026_28222356_03.sid`, 5 bands (recovered fill) | 20:1 | R, G, B | −0.003, +0.000, −0.000 | 4.55, 4.18, 5.18 | — | — |
 
 The UAE 10:1 file at every LL: LL2 rms 0.033 / 0.027 / 0.068 (99.90 / 99.93 / 99.66% equal), LL4 0.034 / 0.033 / 0.092
 (99.89 / 99.90 / 99.20%), LL7 0.077 / 0.105 / 0.217 (99.41 / 98.98 / 95.37%). The 20:1 file is as close from LL4 down
@@ -993,7 +1022,8 @@ spends its budget on five bands instead of three.
 ### MG3: what is still open
 
 * **The reconstruction rule for MG4.** It is recovered for MG3 (see Reconstruction) and applied to MG4 too, which
-  shares the codestream; no decode of an MG4 file by the vendor's software was found to confirm it. Nor was one of a
+  shares the codestream; no decode of a lossy MG4 file by the vendor's software was found to confirm it. The one
+  vendor decode of an MG4 file found, GDAL's overview statistics of the 2021 Indiana tile, covers only lossless levels. Nor was one of a
   lossy coarsest LL, which no file examined has; the rule is applied there as to every other block.
 * **A coarsest LL larger than one 64×64 block**, and level delays above level 7 (images over 16384 rows): the latency
   model predicts *d* = 2^(*k*−7) and 2^(*k*−6) there, but no file checks it. The New Jersey tiles have 11 levels,
@@ -1066,7 +1096,7 @@ downloaded or run), and what each held:
 | LizardTech sample page, USGS mrdata MrSID catalogue | the UAE samples already used; two catalogue entries with no paired raster | nothing new |
 | web searches for lossless colour MrSID files with their source and for 16-bit or very large samples (state orthophoto portals) | Indiana's 2021–2024 tiles (20:1 MG4 beside uncompressed GeoTIFFs) and North Carolina's current MG4 tiles (world files only); no lossless colour file, no image over 16384 rows with its source, no coarsest LL over 64×64 | none beyond New Jersey; Indiana and North Carolina are taken up below |
 | Search for decodes: rasters published as "converted from MrSID", `mrsiddecode` or GDAL output beside the `.sid` they came from (state, county and city portals, data.gov, source.coop, archive.org) | DC (2015–2021), MassGIS 2013/14, King County 2010, Racine County 2005/2015, DVRPC 2000, Sonoma, Vancouver 2008, NOAA St. John 2007: the TIFF is the source the `.sid` was made from, or only one of the two is offered | none; leads below |
-| Indiana IGIO, `s3://gisimageryingov` (`imagerymrsid/statewide/2021`–`2026`, `imageryraw`, `imageryoptimized`, `archive/`) | 2021+ tiles: MG4 at 20:1 (`IN2021_00701998_06.sid`, 5000², 11 levels, GeoExpress 10.0) beside the 100,046,979-byte TIFF that its `IMAGE::INPUT_FILE_SIZE` names, so a source; the `.sid.aux.xml` beside each holds GDAL's approximate statistics of the 79×79 overview (means ×6241 are whole: 855,007, 781,464, 671,405, 1,005,896), but every block from level 6 up is lossless, so they do not depend on the reconstruction. Five bands with header bytes `08 0A` (colour transform plus NIR and alpha), a layout this decoder does not take. 1998 DOQQs: ERDAS IMAGINE TIFFs, no `.sid`; 2005–2019: TIFF and COG only (the MG3 tiles of 2005 are on IU's ISDP, made from the TIFFs) | sources, no decode |
+| Indiana IGIO, `s3://gisimageryingov` (`imagerymrsid/statewide/2021`–`2026`, `imageryraw`, `imageryoptimized`, `archive/`) | 2021+ tiles: MG4 at 20:1 (`IN2021_00701998_06.sid`, 5000², 11 levels, GeoExpress 10.0) beside the 100,046,979-byte TIFF that its `IMAGE::INPUT_FILE_SIZE` names, so a source; the `.sid.aux.xml` beside each holds GDAL's approximate statistics of the 79×79 overview (means ×6241 are whole: 855,007, 781,464, 671,405, 1,005,896), but every block from level 6 up is lossless, so they do not depend on the reconstruction. Five bands with header bytes `08 0A`: colour transform, then NIR and alpha. Two pairs fetched, `IN2021_00701998_06` and `in2026_28222356_03` (2026, 100,111,920-byte chunky TIFF, GeoExpress 10.0): every kept bit of all 5,455 and 8,232 coded blocks equals the source's transform, and the 2021 `.aux.xml` (3×3 histograms, 79×79 statistics) is reproduced to the last digit. Of the 615,172 `.sid` files of 2021–2026, all but 317 are 5.0–6.0 MB (smallest 5,004,826 bytes, largest 17.7 MB) beside TIFFs of about 100 MB, so no markedly smaller pair exists. `imageryoptimized/` holds deflate COGs of the same TIFFs (their Photoshop tags carried over, no `IMAGE__` records): sources too. 1998 DOQQs: ERDAS IMAGINE TIFFs, no `.sid`; 2005–2019: TIFF and COG only (the MG3 tiles of 2005 are on IU's ISDP, made from the TIFFs) | **the oracle for the five-band colour layout**; sources, and a decode of lossless levels only |
 | Tennessee historical imagery 1997–2006, COGs "converted from MrSID" at `source.coop/giswqs/tn-imagery` with the county `.sid` files on the state's Google Drive | genuine vendor decodes, deflate, lossless (Hamblen 2001: 63000×52000, one band), but every county file checked is MG2 (`msid 01`): Hamblen 2001, Houston and Lake 2005, Clay, Grundy and Bledsoe 2006, each 95–212 MB; TDOT's 2006+ county mosaics are MG3 (Clay 2010, 2.4 GB) with no decode beside them | MG2 decodes of very large files; not used |
 | New Jersey bucket, the other years | 1930: MG4 mosaics (GeoExpress 8.5, 6.5 ft, from an LZW TIFF mosaic) and 7.13 ft paletted COG tiles cut from a different raster; 2007, 2012: 16-bit four-band COG sources beside 8-bit `.sid` files; 2002, 1977: COG only; 1970, 1995: `.sid` only, `.aux.xml` approximate statistics | no decode beside its `.sid` |
 | North Carolina, `s3://dit-cgia-gis-data/orthoimagery-program/tiles/<year>/` | 1995–2009: `sids/` and `cogs/` only, no TIFF; each COG's GDAL metadata repeats its `.sid`'s `IMAGE__*` records, so GDAL made it from that file with the vendor's SDK. JPEG-in-TIFF, quality 85, 4:2:0. MG2 for 1998 (Avery) and 2009 (Vance), MG3 for 2005 (Wake), 2007 (Dare) and 2008 (Orange); 2010: `.sid` and JPEG MRFs; 2012 on: TIFF sources | **the vendor-decode oracle**: re-encoded with the COGs' tables, the recovered rule gives all 193,069,056 quantised coefficients of 491 JPEG tiles of three MG3 files (see Reconstruction) |
@@ -1075,7 +1105,7 @@ downloaded or run), and what each held:
 ## Unknown
 
 * MG2: the items under [MG2: what is still open](#mg2-what-is-still-open).
-* MG3 beyond one or three 8-bit bands, MG4 beyond the two band layouts under [MG4 pixels](#mg4-pixels), a coarsest LL
+* MG3 beyond one or three 8-bit bands, MG4 beyond the three band layouts under [MG4 pixels](#mg4-pixels), a coarsest LL
   over one block, the meaning of header bytes 0x32–0x33 beyond those layouts, the older codestream of `meg_cr20.sid`, the
   colour transform's tie rule and exact fixed-point factors (see [The colour transform](#the-colour-transform)), and
   whether MG4 reconstructs cut planes as MG3 does (see [MG3: what is still open](#mg3-what-is-still-open)).
