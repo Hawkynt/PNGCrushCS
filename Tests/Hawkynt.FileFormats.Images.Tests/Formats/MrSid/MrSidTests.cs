@@ -1113,6 +1113,63 @@ public sealed class MrSidTests {
     Assert.That(checkedFiles, Is.GreaterThan(0), "No North Carolina MG3 tile found in the oracle directory.");
   }
 
+  /// <summary>
+  /// Lossy MG4 (and MG3) files against the vendor's decodes of them. The City of Brampton's ArcGIS Image Server 11.5
+  /// (<c>maps1.brampton.ca/image/rest/services/Imagery/BRAM&lt;year&gt;&lt;season&gt;_SID_MOSAIC/ImageServer</c>)
+  /// serves mosaics of its 0.1 m orthophoto tiles straight from the <c>.sid</c> files, and its <c>Download</c>
+  /// capability hands out those same files (<c>/download?rasterIds=</c>, <c>/file?id=</c>). Rendered with
+  /// <c>exportImage</c> in the tile's own EPSG:26917 grid at 0.1 m, nearest neighbour, the raster locked by id, as PNG,
+  /// every sample of all three tiles named here, 75,135,060 each, equals this decoder's output, at zero offset from the
+  /// georeference stored in the file. The hashes are of those renderings' RGB samples (alpha, where present, is 255
+  /// in both). The fall 2024 files are MG4, four bands with the colour transform and alpha (header bytes
+  /// <c>08 0A</c>), 7 levels, about 27:1; with the midpoint fill 2^(p−1) this decoder used before, only 44–46% of
+  /// their samples agree, with the fill's parity taken from the column instead of the raster index 93–94%. The fall
+  /// 2025 file is MG3, three bands, 11 levels. <c>MRSID_MG4_VENDOR_ORACLE</c> names a directory holding any of them
+  /// under the server's own paths: <c>2024/Fall/ORTH176000483802024AQM.sid</c>,
+  /// <c>2024/Fall/ORTH175935484002024AQM.sid</c> and <c>2025/Fall/ORTH176000483802025AQM.sid</c>.
+  /// </summary>
+  [Test]
+  [Explicit("Needs MRSID_MG4_VENDOR_ORACLE pointing at the City of Brampton's MG4 and MG3 tiles.")]
+  [Category("Integration")]
+  public void Mg4_LossyFilesDecodeLikeTheVendor() {
+    var directory = Environment.GetEnvironmentVariable("MRSID_MG4_VENDOR_ORACLE");
+    if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory))
+      Assert.Ignore("MRSID_MG4_VENDOR_ORACLE is not set to an existing directory.");
+
+    var checkedFiles = 0;
+    foreach (var (name, generation, sha256) in new[] {
+      ("2024/Fall/ORTH176000483802024AQM.sid", MrSidGeneration.Mg4, "7CC3688EF1EEF668F3CEB4C90F66A3B9C8D29C22E248B96E993E356BFA705EE0"),
+      ("2024/Fall/ORTH175935484002024AQM.sid", MrSidGeneration.Mg4, "C753E8879AD75EBB18E6A2089278DD412439AC4A30DD5B8E0FF36DF5FCAC211E"),
+      ("2025/Fall/ORTH176000483802025AQM.sid", MrSidGeneration.Mg3, "64276C17817F1AD42AE024FC3DBA74B8173D19D513F58AEA9F62C07F73252EF6"),
+    }) {
+      var path = Path.Combine(directory!, name);
+      if (!File.Exists(path))
+        continue;
+
+      var file = MrSidReader.FromBytes(File.ReadAllBytes(path));
+      Assert.That(file.Generation, Is.EqualTo(generation), name);
+      var image = MrSidFile.ToRawImage(file);
+      Assert.That((image.Width, image.Height), Is.EqualTo((5004, 5005)), name);
+      byte[] rgb;
+      if (image.Format == PixelFormat.Rgba32) {
+        rgb = new byte[image.PixelData.Length / 4 * 3];
+        var opaque = true;
+        for (int i = 0, o = 0; i < image.PixelData.Length; i += 4, o += 3) {
+          (rgb[o], rgb[o + 1], rgb[o + 2]) = (image.PixelData[i], image.PixelData[i + 1], image.PixelData[i + 2]);
+          opaque &= image.PixelData[i + 3] == 255;
+        }
+        Assert.That(opaque, Is.True, $"{name}: alpha");
+      } else {
+        Assert.That(image.Format, Is.EqualTo(PixelFormat.Rgb24), name);
+        rgb = image.PixelData;
+      }
+
+      Assert.That(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(rgb)), Is.EqualTo(sha256), name);
+      ++checkedFiles;
+    }
+    Assert.That(checkedFiles, Is.GreaterThan(0), "No Brampton tile found in the oracle directory.");
+  }
+
   /// <summary>The full-resolution image of a little-endian, tiled, deflate, chunky 16-bit TIFF, as the New Jersey COGs are.</summary>
   private static (ushort[] Samples, int Width, int Height, int Bands) _ReadDeflateTiledUInt16Tiff(byte[] file) {
     Assert.That(file[0] == 'I' && file[1] == 'I' && BinaryPrimitives.ReadUInt16LittleEndian(file.AsSpan(2)) == 42, Is.True, "little-endian TIFF");

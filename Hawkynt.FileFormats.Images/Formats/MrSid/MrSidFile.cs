@@ -140,9 +140,9 @@ public sealed record MrSidFile : IImageFormatReader<MrSidFile>, IImageToRawImage
   /// <para>
   /// A lossless MG3 file decodes to exactly the raster it was encoded from. A lossy one, which every MG4 file seen is,
   /// fills the bit-planes it cut as the vendor's decoder does: (2^p − 1)/2, rounded down and up alternately along each
-  /// block. For MG3 that reproduces the vendor's output exactly — GDAL's 2005–2007 checksum and statistics of
-  /// <c>mercator_new.sid</c>, and every quantised coefficient of North Carolina's COGs converted from MG3 tiles; MG4
-  /// files share the codestream and are decoded the same way, but no vendor decode of one was available to confirm it.
+  /// block. That reproduces the vendor's output exactly — GDAL's 2005–2007 checksum and statistics of
+  /// <c>mercator_new.sid</c>, every quantised coefficient of North Carolina's COGs converted from MG3 tiles, and every
+  /// sample an ArcGIS image server renders from the City of Brampton's lossy MG4 and MG3 tiles.
   /// Three-band files carry a colour transform in the wavelet
   /// domain; it reproduces every kept bit of the one three-band file whose source raster is exact, but no lossless
   /// three-band file was available.

@@ -32,8 +32,9 @@ namespace FileFormat.MrSid;
 /// <c>p</c> bits were cut is put at the middle of the integer interval they leave open, (2^p − 1)/2 above its kept
 /// magnitude, rounded down at even and up at odd positions of the block's raster order (see
 /// <see cref="_DecodeBlock"/>). That rule was recovered from the vendor's own decodes: it reproduces GDAL's 2005–2007
-/// checksum and statistics of <c>mercator_new.sid</c> and, through JPEG re-encoding, every quantised coefficient of
-/// North Carolina's orthophoto COGs that were converted from their MG3 tiles (see <c>SPEC.md</c>, "Reconstruction").
+/// checksum and statistics of <c>mercator_new.sid</c>, through JPEG re-encoding every quantised coefficient of
+/// North Carolina's orthophoto COGs that were converted from their MG3 tiles, and every sample of the City of
+/// Brampton's lossy MG4 and MG3 tiles as its ArcGIS image server renders them (see <c>SPEC.md</c>, "Reconstruction").
 /// </para>
 /// </remarks>
 internal static class MrSidMg3Decoder {

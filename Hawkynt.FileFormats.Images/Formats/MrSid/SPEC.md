@@ -22,7 +22,9 @@ layout is decoded at 16 bits too: two 16-bit tiles from New Jersey match their 1
 the vendor's decoder does: (2^*p* − 1)/2, rounded down and up alternately along each block. That rule was recovered
 from North Carolina's GDAL conversions of its MG3 tiles, which it reproduces to the last JPEG coefficient, and it gives
 GDAL's 2005–2007 checksum and statistics of `mercator_new.sid` exactly (see [MG3 codestream](#mg3-codestream),
-"Reconstruction"); MG4 files share the codestream and are decoded the same way, but no vendor decode of a lossy MG4 file was found.
+"Reconstruction"). MG4 files fill their cut planes the same way: two lossy four-band MG4 tiles of the City of Brampton
+decode to exactly the samples its ArcGIS Image Server renders from those very files, every one of 75,135,060 per
+tile.
 The sources searched for oracles, and what each held, are listed under [Oracle search](#oracle-search).
 
 ## Provenance, and the MG2 deviation
@@ -590,6 +592,7 @@ file must equal the source transform's.
 | `lossy-mg2/*.sid`, 6 files | same | MG2 | same sources | statistics only; the stored statistics equal the source's |
 | CT ECO 2016 orthophoto tile `995935_sw`, 10000×10000 | `cteco.uconn.edu` (`tiles/{Tif,sid3,sid4}`) | MG3 (3 colour bands, `REORDERED-BANDS`) and MG4 (R, G, B, NIR, alpha), both 20:1 | the 4-band GeoTIFF of the same tile, same extent | exact for the kept bits of the MG4 file (all 25,894 coded blocks agree); exact for the kept bits of the MG3 file too, through its colour transform (all 23,273 coded blocks agree) |
 | CT ECO 2012 orthophoto tile `040655`, 5000×5000 | `cteco.uconn.edu` | MG3, 3 colour bands | the 4-band GeoTIFF of the same tile | close: with the colour transform the decode's LL3 agrees with the TIFF's for 99.86–99.95% of samples (see [MG4 pixels](#mg4-pixels)); the "rms ≈ 1 at LL3" found earlier came from colour models tried before the transform was recovered |
+| City of Brampton orthophoto tiles, 5004×5005, 2022–2025 | its ArcGIS Image Server, `Download` capability | MG4 (fall 2024: colour transform + alpha), MG3 (the other seasons) | the server's own `exportImage` rendering of the same files, through the vendor's SDK | exact vendor decode: all 75,135,060 samples of each of three tiles (see Reconstruction) |
 | `UAE_crop1_{10,20,100}to1.sid`, 8065×7297 | LizardTech's sample page | MG4 (3 colour bands + alpha) | the 23316×16298 source GeoTIFF it was cropped from, at pixel offset (5823, 4927) | close, like CT 2012: the 10:1 decode's LL2–LL4 agree with the source's for 99.2–99.95% of samples |
 
 `meter.tif`/`oblqmerc.tif` and `spaf27.tif`/`spif83.tif` have identical pixels, so their lossless files must decode
@@ -770,7 +773,8 @@ that never became significant stays 0, and so does everything in a lossless bloc
 the two apart, and the published figures below need the raster index (with the column, `mercator_new.sid` gives
 checksum 27732 and 103.132 / 52.500; North Carolina's tiles keep about 6% of their JPEG blocks off).
 
-It was recovered from a decode by the vendor's software and confirmed exactly on two independent ones (rung 2):
+It was recovered from a decode by the vendor's software and confirmed exactly on three independent ones (rung 2),
+the last of them MG4:
 
 * **North Carolina's COGs.** NC OneMap publishes its 1995–2009 orthophoto tiles as MrSID beside cloud-optimised
   GeoTIFFs that GDAL made from those files: each COG's GDAL metadata carries the `.sid`'s own `IMAGE__*` records
@@ -793,6 +797,30 @@ It was recovered from a decode by the vendor's software and confirmed exactly on
   checksum **26456**, exactly the value asserted then, and to mean 103.1124 and standard deviation 52.4770 against the
   asserted 103.112 and 52.477, minimum 0 and maximum 255. Its 65×65 overview, the integer synthesis stopped three
   levels early and clamped, gives 0, 255, 102.684, 51.614, GDAL's approximate statistics to the last digit.
+* **The City of Brampton's Image Server** (ArcGIS Server 11.5,
+  `maps1.brampton.ca/image/rest/services/Imagery/BRAM<year><season>_SID_MOSAIC/ImageServer`), a decode by the
+  vendor's SDK inside someone else's map server, and the first of an MG4 file. Each service is a mosaic dataset
+  of 0.1 m orthophoto tiles, 5004×5005, served from the `.sid` files themselves: its `Download` capability lists
+  each raster's files (`/download?rasterIds=611` gives `.\2024\Fall\ORTH176000483802024AQM.sid`, 3,765,054 bytes,
+  and its `.sid.aux.xml`) and `/file` returns them, so the file rendered is the file downloaded. The server's own
+  raster origin (`/611/info`: 599999.8, 4838500.2, 0.1 m, EPSG:26917) equals the georeference box's, half a pixel
+  off the stored centre. Rendered with `exportImage` in that grid (`bboxSR`/`imageSR` 26917, size = the window in
+  pixels, `interpolation=RSP_NearestNeighbor`, `mosaicRule` locked to the raster id, PNG), in two halves of 5004×2503
+  and 5004×2502:
+
+  | Tile (season) | Generation, layout | Levels | Ratio | Samples equal (R, G, B) | Midpoint 2^(*p*−1) | Parity of the column |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | `ORTH176000483802024AQM` (fall 2024) | MG4, 4 bands, `FF 4A 08 0A`: colour transform, alpha | 7 | 26.6:1 | 75,135,060 of 75,135,060 | 44.1–46.1% (top half) | 93.1–94.0% |
+  | `ORTH175935484002024AQM` (fall 2024) | the same | 7 | 26.6:1 | 75,135,060 of 75,135,060 | — | — |
+  | `ORTH176000483802025AQM` (fall 2025) | MG3, 3 bands, `FF 0A 08 0A` | 11 | 26.7:1 | 75,135,060 of 75,135,060 | — | — |
+
+  at zero offset in both directions, and the alpha band renders 255 as decoded. GeoExpress 10.0.1 wrote all three
+  (`IMAGE::INPUT_FILE_SIZE` 100,324,866, so the ratios). Under the midpoint fill errors reach ±6 and ±7; with the
+  parity taken from the column, ±5 and ±6 (over the whole tile, 93.1–94.0% equal), as North Carolina's odd-width
+  blocks had shown for MG3. The other Brampton services (spring 2023–2025, fall 2022 and 2023) hold MG3 tiles of the
+  same size, header `1A 71`, 7 levels. This settles the rule for MG4: its lossy files are reconstructed exactly as MG3's are, through
+  the colour transform (`MrSidTests.Mg4_LossyFilesDecodeLikeTheVendor`, with `MRSID_MG4_VENDOR_ORACLE`, holds the
+  hashes of the renderings).
 
 How it was found. The NC COGs compared with this decoder's midpoint decode differed by rms 2.2 per sample, far more
 than JPEG alone. Their float 5/3 analysis against the kept bits, set beside the same analysis of the decoder's own
@@ -938,7 +966,9 @@ What the file does not settle:
 * **Rounding at exact ties.** No triplet in the file reaches one: the smallest coefficient difference that does is
   |G − B| ≈ 215 in the first step, more in the others. Symmetric rounding (half away from zero) passes as well as
   ⌊v + ½⌋. The decoder uses ⌊v + ½⌋, the patent's own example ("round to nearest with half-integers rounded upward")
-  and what an arithmetic shift of the numerator gives. A lossless file whose coefficients hit a tie could tell.
+  and what an arithmetic shift of the numerator gives. A lossless file whose coefficients hit a tie could tell. The
+  vendor-rendered Brampton MG4 tile (see Reconstruction) does not: its whole inverse transform, on the filled lossy
+  coefficients, meets no tie in any of its four roundings, and half away from zero decodes it identically.
 * **MG4 colour files** (header bytes 0x32–0x33 `08 0A` like the MG3 files) use the same transform: every kept bit of
   two five-band Indiana tiles equals it (see [Bands](#mg3-and-mg4-bands)), and decoded with it,
   `UAE_crop1_10to1.sid` agrees with its source at LL3 to rms 0.02–0.07 (see [MG4 pixels](#mg4-pixels)).
@@ -946,8 +976,9 @@ What the file does not settle:
 ### MG4 pixels
 
 MG4 rasters use the MG3 codestream unchanged (see [Bands](#mg3-and-mg4-bands)); the decoder fills their cut planes
-with the rule recovered for MG3 (see Reconstruction). No decode of an MG4 file by the vendor's software was found, so
-for MG4 that rule is carried over, not confirmed. Three band layouts have been seen, and the decoder takes them apart by band
+with the rule recovered for MG3 (see Reconstruction), and two lossy four-band tiles decode to exactly the samples a
+map server renders from them with the vendor's SDK (Brampton, under Reconstruction), so for MG4 the rule is confirmed,
+in the colour-and-alpha layout. Three band layouts have been seen, and the decoder takes them apart by band
 count and header bytes 0x32–0x33. That those bytes describe the band coding is a hypothesis (`01 01` in the
 single-band files, `08 0A` in every colour-transformed one, `05 01` in those without); requiring both the count and
 the bytes keeps a file that breaks the hypothesis from being decoded wrongly:
@@ -955,7 +986,7 @@ the bytes keeps a file that breaks the hypothesis from being decoded wrongly:
 | Bands | Bytes 0x32–0x33 | Bands as coded | Decoded as |
 | --- | --- | --- | --- |
 | 5 | `05 01` | R, G, B, near infrared, alpha; no colour transform (CT ECO 2016, 8-bit; New Jersey 2015 and 2020, 16-bit) | `Rgba32` from bands 0, 1, 2, 4; `Rgba64` at 16 bits |
-| 4 | `08 0A` | the colour transform on bands 0–2, then alpha (LizardTech's UAE samples) | `Rgba32` from bands 0–3 |
+| 4 | `08 0A` | the colour transform on bands 0–2, then alpha (LizardTech's UAE samples; Brampton 2024) | `Rgba32` from bands 0–3 |
 | 5 | `08 0A` | the colour transform on bands 0–2, then near infrared and alpha (Indiana 2021 on) | `Rgba32` from bands 0, 1, 2, 4 |
 
 Every other MG4 combination is refused by name, 16-bit samples in the colour-transformed layout among them, as is a
@@ -1021,12 +1052,7 @@ spends its budget on five bands instead of three.
 
 ### MG3: what is still open
 
-* **The reconstruction rule for MG4.** It is recovered for MG3 (see Reconstruction) and applied to MG4 too, which
-  shares the codestream; no decode of a lossy MG4 file by the vendor's software was found to confirm it. The one
-  vendor decode of an MG4 file found, GDAL's overview statistics of the 2021 Indiana tile, covers only lossless levels.
-  Searched for one: North Carolina's tiles of 2010–2026, New Jersey's 2025, Indiana's optimized COGs (see
-  [Oracle search](#oracle-search)). Nor was one of a
-  lossy coarsest LL, which no file examined has; the rule is applied there as to every other block.
+* **A lossy coarsest LL.** No file examined was found to have one; the rule is applied there as to every other block.
 * **A coarsest LL larger than one 64×64 block**, and level delays above level 7 (images over 16384 rows): the latency
   model predicts *d* = 2^(*k*−7) and 2^(*k*−6) there, but no file checks it. The New Jersey tiles have 11 levels,
   but at 5000 rows no part of a level above 6 has 64 full rows, so they exercise only the pipeline's tail order (which
@@ -1102,6 +1128,11 @@ downloaded or run), and what each held:
 | Tennessee historical imagery 1997–2006, COGs "converted from MrSID" at `source.coop/giswqs/tn-imagery` with the county `.sid` files on the state's Google Drive | genuine vendor decodes, deflate, lossless (Hamblen 2001: 63000×52000, one band), but every county file checked is MG2 (`msid 01`): Hamblen 2001, Houston and Lake 2005, Clay, Grundy and Bledsoe 2006, each 95–212 MB; TDOT's 2006+ county mosaics are MG3 (Clay 2010, 2.4 GB) with no decode beside them | MG2 decodes of very large files; not used |
 | New Jersey bucket, the other years | 2025: `MG4/` zips beside 209,722,199-byte uncompressed 16-bit four-band COGs with no `IMAGE__` records, sources as in 2020; 1930: MG4 mosaics (GeoExpress 8.5, 6.5 ft, from an LZW TIFF mosaic) and 7.13 ft paletted COG tiles cut from a different raster; 2007, 2012: 16-bit four-band COG sources beside 8-bit `.sid` files; 2002, 1977: COG only; 1970, 1995: `.sid` only, `.aux.xml` approximate statistics | no decode beside its `.sid` |
 | North Carolina, `s3://dit-cgia-gis-data/orthoimagery-program/tiles/<year>/` | 1995–2009: `sids/` and `cogs/` only, no TIFF; each COG's GDAL metadata repeats its `.sid`'s `IMAGE__*` records, so GDAL made it from that file with the vendor's SDK. JPEG-in-TIFF, quality 85, 4:2:0. MG2 for 1998 (Avery) and 2009 (Vance), MG3 for 2005 (Wake), 2007 (Dare) and 2008 (Orange). 2010: MG3 `.sid` (GeoExpress 7.0, 10000², 3 bands) beside JPEG MRFs (quality 95, 512² pages) whose `.mrf.aux.xml` repeats the `.sid`'s `IMAGE__*` records and `VERSION` MG3: another vendor decode, of MG3 again, not compared. 2012–2025: MG3 `.sid` (`1A 71`, 3 bands, `08 0A`) beside `tifs/` sources and COGs made from those (no `IMAGE__` records; checked 2012, 2016, 2020, 2024). 2026: **MG4** (GeoExpress 10.0.1, 10000², 4 bands, `FF 4A 08 0A`, `REORDERED-BANDS OPAQUE-ALPHA`, `COLOR_SCHEME` 13) beside 400 MB four-band TIFF sources, COGs made from the TIFFs (`OF…` names, statistics only): sources, no MG4 decode | **the vendor-decode oracle**: re-encoded with the COGs' tables, the recovered rule gives all 193,069,056 quantised coefficients of 491 JPEG tiles of three MG3 files (see Reconstruction) |
+| ArcGIS Online item search (`arcgis.com/sharing/rest/search`, `type:"Image Service"` with MrSID, sid, MG4, orthoimagery, orthophoto, aerial imagery, ortho 4-band), each service's `?f=json` | 3,707 image service URLs; 619 with the `Download` capability or a catalogue of 4- or 5-band rasters, each asked for the files of one raster (`/download?rasterIds=`), 224 answering: 97 list TIFF, 40 JPEG 2000, 13 JPEG, 6 MRF, 59 nothing (Oakland County MI, for one, its GeoTIFF sources), and only the City of Brampton's seven `BRAM<year><season>_SID_MOSAIC` services (`maps1.brampton.ca/image`, ArcGIS Server 11.5) list `.sid` files | **the MG4 vendor-decode oracle**: two fall 2024 MG4 tiles and one fall 2025 MG3 tile, rendered by the server, equal this decoder's output in every sample (see Reconstruction); the other seasons are MG3 |
+| 5-band U8 image services of Wisconsin WROC orthophotos (Calumet County 2021 and 2024, City of Manitowoc 2020: R, G, B, NIR and alpha, as an MG4 file has; Manitowoc's metadata names `Manitowoc_2020.sid`), Carteret County NC 2020, Thunder Bay 2019 and 2024 | none offers `Download` but Thunder Bay 2019, which lists no files for its rasters; Calumet and Manitowoc have no catalogue either, so the file they serve cannot even be named; WisconsinView's own WROC county MrSID mosaics are 1.2–9.5 GB and its file tree (`bin.ssec.wisc.edu/pub/wisconsinview/`) refuses listing | no pair |
+| Montana State Library NAIP image services (`gisservice.mt.gov/.../NAIP_2013`–`2021`, 2023 provisional), listed beside its MrSID downloads | 4-band, Web Mercator, no `Download`; the 2021 catalogue holds DOQQ COGs (`m_4410401_ne_13_060_20210829_20211103_COG`), not MrSID | sources, not decodes |
+| NC OneMap image services (`services.nconemap.gov/secure/.../Orthoimagery_<year>/ImageServer`), beside the county MG4 mosaics it publishes | token required | not usable |
+| Web searches for COGs or rasters carrying `IMAGE__COMPRESSION_VERSION` / `IMAGE__TARGET_COMPRESSION_RATIO` metadata, and for converted MrSID on source.coop | an R-bloggers post's MG2 metadata dump; the Tennessee set above; a GitHub project (`dyerlab/Licensed_to_Ilex`) converting Virginia VBMP 2025 MrSID tiles that publishes no rasters | none |
 | The University of Alabama's Express Server 9.5 (`cartweb.geography.ua.edu/lizardtech/iserv`) | `getimage` renders at the natural levels, so it would give an exact decode, but the `.sid` files it serves (historical maps) are not published | no pair |
 
 ## Unknown
@@ -1109,8 +1140,7 @@ downloaded or run), and what each held:
 * MG2: the items under [MG2: what is still open](#mg2-what-is-still-open).
 * MG3 beyond one or three 8-bit bands, MG4 beyond the three band layouts under [MG4 pixels](#mg4-pixels), a coarsest LL
   over one block, the meaning of header bytes 0x32–0x33 beyond those layouts, the older codestream of `meg_cr20.sid`, the
-  colour transform's tie rule and exact fixed-point factors (see [The colour transform](#the-colour-transform)), and
-  whether MG4 reconstructs cut planes as MG3 does (see [MG3: what is still open](#mg3-what-is-still-open)).
+  colour transform's tie rule and exact fixed-point factors (see [The colour transform](#the-colour-transform)).
 * The unnamed fixed-header fields listed above, the meaning of `IMAGE::COLOR_SCHEME` codes, and metadata types 4, 8
   and 9.
 * MG3/MG4 composite (mosaic) files, 16-bit MG4 rasters in layouts other than `05 01`, floating-point MG4 rasters,
