@@ -14,6 +14,100 @@ problem, not a missing table. There is no file, no signature entry in any public
 reference implementation that admits knowing the format. The search below was run on 2026-09-14 and
 2026-09-15 and is recorded because it was thorough enough to be worth not repeating.
 
+### Second search (2026-11-28)
+
+A second pass found primary-source evidence that the file exists, and evidence that it is not a
+format Paris itself reads. It found nothing to implement from.
+
+- **The file is real.** Two Paris Designer manuals survive on archive.org (XLPrint, 1998–2000,
+  all rights reserved, so reference only):
+  - User Manual: <https://archive.org/details/manualzilla-id-5804561>
+  - Reference Manual: <https://archive.org/details/manualzilla-id-5890906>
+  Page 411 of the Reference Manual shows the `PARIS\GRF` graphics folder holding `MS-LOGO.LPG`
+  beside `PHONEP.LGO`, the `.pcx` files above and extensionless resources. Windows shows the `.LPG`
+  with the generic icon for an unregistered type.
+- **Paris does not list it.** User Manual page 404 gives every graphic type Paris Designer imports
+  (ASCII, ATT, BMP, BRK, CALS, CLP, CUT, DCX, DIB, G3, G4, GIF, GX2, ICA, ICO, IFF, IMG, JPEG, KFX,
+  LV, MAC, MSP, PCD, PCX, PICT, PSD, RLE, SUN, TGA, TIFF, WMF, WPG, XBM, XPM, XWD), and LPG is not
+  among them. That list is ImageGear's filter set, which also has no LPG reader. The manual's
+  appendix of Paris file extensions does not name it either.
+- **Neither XnView nor NConvert ever listed it.** Neither the current XnView format list nor its
+  2005, 2009 and 2012 captures do; they have only "Xerox DIFF". NConvert 7.240's `Formats.txt` (493
+  formats) and binaries carry no LPG or Paris string, so NConvert can neither read nor write it.
+- **Xerox has no such type.** The LPS manuals on bitsavers define PDL, FDL, FNT, LGO, CME, LIB, FRM,
+  IMG, JSL, STK, FSL and PDE, but no LPG:
+  - PDL reference for the 4050/4090/4450/4650, 720P94090;
+  - Tape Formats manual, 600P86176.
+- **No converter names it.** Elixir, Documaker and Solimar XCHANGE handle Xerox IMG and LGO, but
+  not LPG.
+- **No sample turned up.** None of DiscMaster's 331 `.lpg` files is Xerox-related, and neither are
+  the Wayback captures of xlprint.com (867 entries) or paris-software.com (91).
+
+The likeliest reading, still a guess: `MS-LOGO.LPG` is a Xerox-side logo resource that the Paris
+Converter produced from LCDS, not a raster format of Paris's own. A real `.lpg` from a Paris
+installation, or documentation from XLPrint, would be needed to go further.
+
+### Third search (2026-11-28)
+
+A third pass used sources the first two did not. It found nothing that names or contains a Paris LPG
+file.
+
+- **Full-text search on archive.org:**
+  - `"MS-LOGO.LPG"` has no hit in any OCR'd text.
+  - `"LPG" XLPrint`, `"LPG" "Paris Converter"`, `"LPG" LCDS`, `"LPG" "Ventura Publisher"` and
+    `".LPG" bitmap` find only unrelated pages or OCR noise.
+- **The remaining manuals:**
+  - The Paris Spooler32 Technical Manual (<https://archive.org/details/manualzilla-id-5818875>)
+    names no LPG and no logo type.
+  - The Reference Manual mentions LPG only in the page-411 screenshot.
+- **Paris Converter brochures** (xlprint.com, via the Wayback Machine) list the LCDS resources the
+  Converter handles: JDL, PDE, CME, FRM, FNT, IMG and LGO. LPG is not among them.
+- **The Wayback CDX index answered this time.** It holds 867 xlprint.com, 91 paris-software.com and
+  7 laserimage.com.au captures, with no `.lpg`, archive or installer among them.
+- **DiscMaster content search** (not only filenames) finds 0 hits for `MS-LOGO.LPG`, `PHONEP.LGO`,
+  `Paris Spooler` and `XLPrint Software`.
+- **DiscMaster's `extension=lpg` facet** holds 276 text files, 47 DLLs (Adobe LiveMotion 2.0
+  plugins, a game launcher), 7 unknown files and 1 JPEG. All are unrelated.
+- **Format catalogues:** dexvert's supported and unsupported lists, RECOIL's `formats.xml`, and the
+  format lists of IrfanView, XnView MP, reaConverter, GraphicConverter and Graphic Workshop Pro
+  carry no LPG.
+- **Extension databases** give unrelated meanings: Lowrey organ registrations, LALR Parser
+  Generator grammars, Lout includes, Agilent ADS layouts and Geographic Calculator setups.
+
+The status is unchanged. `PHONEP.LGO`, next to the LPG in the same folder, is an LCDS logo; that
+supports the reading that `MS-LOGO.LPG` is a logo resource too, but nothing confirms it.
+
+### Fourth search (2026-11-28)
+
+The fourth pass looked for Paris software itself and for Xerox's own list of resource types. It
+found no Paris LPG file.
+
+- **No Paris software is archived.** archive.org item searches (`XLPrint`, `Paris Designer`,
+  `Lapres`, Xerox software and DocuPrint CDs, about 200 items), the 2014 Vetusware mirror (8,224
+  entries) and WinWorld hold no Paris, XLPrint or LCDS software.
+  - The one Vetusware hit, `xrxlogo2.zip`, was unpacked without being run. It is "XrX Logo Utility",
+    a Windows startup-logo maker unrelated to Xerox, and contains no LPG.
+  - The Wayback CDX index has no capture under `download.support.xerox.com/pub/drivers/Paris/`.
+- **Xerox's own documents name no LPG.**
+  - Five Paris v5 documents (2017–2022: brochure, release notes, requirements, upgrade, end of
+    life), found through the CDX index of `/pub/docs/Paris/`, mention no LPG and no image formats.
+  - The LPS 4050–4650 Command Reference (720P94020), on the bitsavers mirror, lists every user
+    resource type a command can copy to the system disk:
+    CMD, CME, FNT, FN6, FRM, FR6, FSL, ICT, IDR, ISL, IMG, IM6, JDL, JSL, LGO, LG6, MSC, PCH, PDE,
+    TMP, TST, XCS, SYS, TSK, LOG, IPM, FIS, IPF, TPF, DAT, OSD, SAF, LIB, STK, 1M6.
+    LPG is not one of them; logos are LGO and LG6.
+  - Six more LPS/NPS/DocuPrint manuals (720P93040, 721P87491, 721P87461, 701P90041, 701P21100,
+    600P87279) have no LPG.
+- **Elixir's PC-side image types** are `.LP3` (screen) and `.LW8` (printer), plus Xerox `.LGO`:
+  named like LPG, but not LPG.
+- **Usenet and mailing-list searches** find only keyword spam.
+- **GitHub code search** finds no Paris or Xerox LPG. A plain `".lpg"` search turns up another
+  image format with that extension: Kogado Studio's visual-novel LPG, read by GARbro's
+  `Hypatia/ImageLPG`. It is unrelated to Xerox.
+
+The status is unchanged. XLPrint (Laser Image Technologies Pty Ltd, Sydney) still trades as
+paris-software.com and is the only remaining source of a real file or of documentation.
+
 What was being chased: `LPG`, a raster format attributed to the Xerox "Paris" publishing and
 print-stream product line, with AccuSoft's ImageGear named as the library most likely to still carry
 a reader for it. The plan was the usual one for this repository — obtain a sample, obtain an outside
