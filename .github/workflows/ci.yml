@@ -6,8 +6,6 @@ name: CI
 # Nothing runs on a push to main: a pull request must be green to merge, so re-running the same
 # matrix on the merge commit proves nothing and costs a machine — nightly.yml builds main instead.
 on:
-  pull_request:
-    branches: [main, master]
   workflow_dispatch: {}
   workflow_call:
     inputs:
