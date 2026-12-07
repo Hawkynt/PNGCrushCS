@@ -42,14 +42,14 @@ issue quotes the recorded blocker and the route around it.
 | [Fonts, text-mode & teletext](#fonts-text-mode--teletext) | [#520](https://github.com/Hawkynt/PNGCrushCS/issues/520) | 61 | 0 | 0 | 0 | 61 |
 | [Editor & application native](#editor--application-native) | [#521](https://github.com/Hawkynt/PNGCrushCS/issues/521) | 49 | 0 | 0 | 0 | 49 |
 | [Embroidery & industrial](#embroidery--industrial) | [#522](https://github.com/Hawkynt/PNGCrushCS/issues/522) | 20 | 0 | 0 | 0 | 20 |
-| [Standard & broadcast video](#standard--broadcast-video) | [#523](https://github.com/Hawkynt/PNGCrushCS/issues/523) | 0 | 31 | 16 | 0 | 47 |
-| [Game & multimedia-title video](#game--multimedia-title-video) | [#524](https://github.com/Hawkynt/PNGCrushCS/issues/524) | 0 | 41 | 197 | 6 | 244 |
+| [Standard & broadcast video](#standard--broadcast-video) | [#523](https://github.com/Hawkynt/PNGCrushCS/issues/523) | 0 | 31 | 14 | 0 | 45 |
+| [Game & multimedia-title video](#game--multimedia-title-video) | [#524](https://github.com/Hawkynt/PNGCrushCS/issues/524) | 0 | 41 | 197 | 3 | 241 |
 | [Legacy PC & capture-card video](#legacy-pc--capture-card-video) | [#525](https://github.com/Hawkynt/PNGCrushCS/issues/525) | 0 | 48 | 36 | 2 | 86 |
-| [Screen-capture video](#screen-capture-video) | [#526](https://github.com/Hawkynt/PNGCrushCS/issues/526) | 0 | 10 | 0 | 9 | 19 |
+| [Screen-capture video](#screen-capture-video) | [#526](https://github.com/Hawkynt/PNGCrushCS/issues/526) | 0 | 10 | 0 | 8 | 18 |
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 11 | 0 | 2 | 13 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 6 | 7 | 0 | 13 |
-| [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 18 | 0 | 18 |
-| **All** | | **558** | **147** | **274** | **19** | **998** |
+| [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 14 | 0 | 14 |
+| **All** | | **558** | **147** | **268** | **15** | **988** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -723,7 +723,6 @@ ITU/ISO/SMPTE/AOM codecs, broadcast and professional intermediates, streaming. T
 | Snow | Codec | `.avi`, `.nut`, `.mkv` | decode + encode | missing | low | [#1156](https://github.com/Hawkynt/PNGCrushCS/issues/1156) |
 | Streambox ACT-L2 / ACT-L3 | Codec | `ACTL`, `ACT-L3` | decode + encode | missing | low | [#1157](https://github.com/Hawkynt/PNGCrushCS/issues/1157) |
 | vMix Video (VMX1) | Codec | `.avi`, `.mov` | decode + encode | missing | low | [#1160](https://github.com/Hawkynt/PNGCrushCS/issues/1160) |
-| Adobe Filmstrip | Container | `.flm` | demux + mux | missing | low | [#1131](https://github.com/Hawkynt/PNGCrushCS/issues/1131) |
 | Blu-ray movie playlist (MPLS) and clip info (CLPI) | Container | `.mpls`, `.clpi` | demux + mux | missing | low | [#1136](https://github.com/Hawkynt/PNGCrushCS/issues/1136) |
 | DirectShow Media (DSM) | Container | `.dsm` | demux + mux | missing | low | [#1143](https://github.com/Hawkynt/PNGCrushCS/issues/1143) |
 | FIASCO fractal video/image | Container | `.fco`, `.wfa` | demux + mux | missing | low | [#1144](https://github.com/Hawkynt/PNGCrushCS/issues/1144) |
@@ -731,7 +730,6 @@ ITU/ISO/SMPTE/AOM codecs, broadcast and professional intermediates, streaming. T
 | MAGIX Video (MXV) | Container | `.mxv` | demux + mux | missing | low | [#1148](https://github.com/Hawkynt/PNGCrushCS/issues/1148) |
 | Nullsoft Streaming Video (NSV) | Container | `.nsv` | demux + mux | missing | low | [#1152](https://github.com/Hawkynt/PNGCrushCS/issues/1152) |
 | ratDVD / XVO | Container | `.ratdvd`, `.xvo` | demux + mux | missing | low | [#1153](https://github.com/Hawkynt/PNGCrushCS/issues/1153) |
-| SER astronomical capture | Container | `.ser` | demux + mux | missing | low | [#1155](https://github.com/Hawkynt/PNGCrushCS/issues/1155) |
 | Vividas VIV | Container | `.viv` | demux + mux | missing | low | [#1158](https://github.com/Hawkynt/PNGCrushCS/issues/1158) |
 | Vivo Active (VIV) | Container | `.viv` | demux + mux | missing | low | [#1159](https://github.com/Hawkynt/PNGCrushCS/issues/1159) |
 
@@ -980,10 +978,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Yumimi Mix animations (ABLK/ACUT) | Container | `.abk`, `.dat`, `.cut` | demux + mux | missing | low | [#1413](https://github.com/Hawkynt/PNGCrushCS/issues/1413) |
 | Zork RLF | Container | `.rlf` | demux + mux | missing | low | [#1414](https://github.com/Hawkynt/PNGCrushCS/issues/1414) |
 | Zorton Brothers / Los Justicieros VIP | Container | `.vip` | demux + mux | missing | low | [#1415](https://github.com/Hawkynt/PNGCrushCS/issues/1415) |
-| Brute Force & Ignorance Video encoder | Encoder | `bfi` | encode | decoder only | low | [#1206](https://github.com/Hawkynt/PNGCrushCS/issues/1206) |
-| Commodore CDXL Video encoder | Encoder | `cdxl` | encode | decoder only | low | [#1217](https://github.com/Hawkynt/PNGCrushCS/issues/1217) |
 | Eidos Escape 130 encoder | Encoder | `ESCP 130` | encode | decoder only | low | [#1252](https://github.com/Hawkynt/PNGCrushCS/issues/1252) |
-| id Cinematic Video (Quake II CIN) encoder | Encoder | `idcin` | encode | decoder only | low | [#1283](https://github.com/Hawkynt/PNGCrushCS/issues/1283) |
 | Sierra VMD Video encoder | Encoder | `vmdvideo` | encode | decoder only | low | [#1373](https://github.com/Hawkynt/PNGCrushCS/issues/1373) |
 
 ## Legacy PC & capture-card video
@@ -1102,7 +1097,6 @@ Screen recording and remote-desktop codecs. Tracked in [#526](https://github.com
 | MatchWare Screen Capture (MWSC) encoder | Encoder | `MWSC` | encode | decoder only | low | [#1520](https://github.com/Hawkynt/PNGCrushCS/issues/1520) |
 | Microsoft Screen 1 (MSS1) encoder | Encoder | `MSS1` | encode | decoder only | low | [#1522](https://github.com/Hawkynt/PNGCrushCS/issues/1522) |
 | Screenpresso (SPV1) encoder | Encoder | `SPV1` | encode | decoder only | low | [#1528](https://github.com/Hawkynt/PNGCrushCS/issues/1528) |
-| TDSC (TDSC screen capture) encoder | Encoder | `TDSC` | encode | decoder only | low | [#1530](https://github.com/Hawkynt/PNGCrushCS/issues/1530) |
 | WinCAM Motion Video (WCMV) encoder | Encoder | `WCMV` | encode | decoder only | low | [#1532](https://github.com/Hawkynt/PNGCrushCS/issues/1532) |
 
 ## Lossless & uncompressed video
@@ -1162,10 +1156,6 @@ Raw codec byte streams and adaptive-streaming manifests. Tracked in [#529](https
 | VC-1 elementary stream (SMPTE 421M Annex G/E) | Container | `.vc1` | demux + mux | missing | medium | [#1571](https://github.com/Hawkynt/PNGCrushCS/issues/1571) |
 | VC-1 RCV test bitstream (Annex L) | Container | `.rcv` | demux + mux | missing | medium | [#1572](https://github.com/Hawkynt/PNGCrushCS/issues/1572) |
 | Adobe HTTP Dynamic Streaming manifest (F4M) / F4F fragments | Container | `.f4m`, `.f4f` | demux + mux | missing | low | [#1573](https://github.com/Hawkynt/PNGCrushCS/issues/1573) |
-| AVS2-P2 (IEEE 1857.4) elementary stream | Container | `.avs2`, `.avs` | demux + mux | missing | low | [#1574](https://github.com/Hawkynt/PNGCrushCS/issues/1574) |
-| AVS3-P2 (IEEE 1857.10) elementary stream | Container | `.avs3` | demux + mux | missing | low | [#1575](https://github.com/Hawkynt/PNGCrushCS/issues/1575) |
-| Chinese AVS1-P2 (Jizhun) elementary stream | Container | `.cavs` | demux + mux | missing | low | [#1576](https://github.com/Hawkynt/PNGCrushCS/issues/1576) |
 | Microsoft Smooth Streaming manifest (ISM/ISMC) | Container | `.ismc`, `.ism`, `.isml` | demux + mux | missing | low | [#1577](https://github.com/Hawkynt/PNGCrushCS/issues/1577) |
-| MPEG-5 EVC Annex B byte stream | Container | `.evc` | demux + mux | missing | low | [#1578](https://github.com/Hawkynt/PNGCrushCS/issues/1578) |
 | Raw DNxHD / DNxHR stream (VC-3) | Container | `.dnxhd`, `.dnxhr`, `.vc3` | demux + mux | missing | low | [#1579](https://github.com/Hawkynt/PNGCrushCS/issues/1579) |
 | Samsung APV raw bitstream | Container | `.apv` | demux + mux | missing | low | [#1580](https://github.com/Hawkynt/PNGCrushCS/issues/1580) |

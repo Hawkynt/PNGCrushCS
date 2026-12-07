@@ -292,6 +292,10 @@ public sealed class EncoderOracleTests {
     ("Dfa", ".dfa", static (streams, packets) => VideoIO.Mux<FileFormat.Dfa.DfaWriter>(streams, packets)),
     // Nor has Deluxe Paint Animation's.
     ("DeluxePaintAnm", ".anm", static (streams, packets) => VideoIO.Mux<FileFormat.DeluxePaintAnm.DeluxePaintAnmWriter>(streams, packets)),
+    // Nor have BFI, Commodore CDXL, or id Cinematic.
+    ("Bfi", ".bfi", static (streams, packets) => VideoIO.Mux<FileFormat.Bfi.BfiWriter>(streams, packets)),
+    ("Cdxl", ".cdxl", static (streams, packets) => VideoIO.Mux<FileFormat.Cdxl.CdxlWriter>(streams, packets)),
+    ("Idcin", ".cin", static (streams, packets) => VideoIO.Mux<FileFormat.Idcin.IdcinWriter>(streams, packets)),
   ];
 
   /// <summary>
@@ -306,6 +310,8 @@ public sealed class EncoderOracleTests {
   /// </remarks>
   private static readonly (string Format, string Extension, Muxer Mux)[] _ContainersJudgingOnlyTheMuxer = [
     ("Yuv4Mpeg", ".y4m", static (streams, packets) => VideoIO.Mux<Yuv4MpegWriter>(streams, packets)),
+    ("Filmstrip", ".flm", static (streams, packets) => VideoIO.Mux<FileFormat.Filmstrip.FilmstripWriter>(streams, packets)),
+    ("SerVideo", ".ser", static (streams, packets) => VideoIO.Mux<FileFormat.SerVideo.SerVideoWriter>(streams, packets)),
   ];
 
   /// <summary>
