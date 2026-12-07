@@ -190,6 +190,48 @@ public sealed class VideoServiceTests {
   public void EveryContainerTheConvertDialogOffersCanBeWritten() {
     Assert.That(VideoService.WritableContainers, Is.Not.Empty);
     Assert.That(VideoService.WritableContainers.All(static e => e.SupportsWrite), Is.True);
-    Assert.That(VideoService.Encoders.Select(static e => e.CodecName), Does.Contain("Duck TrueMotion 1"));
+    var containerFormats = VideoService.WritableContainers.Select(static e => e.Format).ToList();
+    var encoderNames = VideoService.Encoders.Select(static e => e.CodecName).ToList();
+    Assert.Multiple(() => {
+      Assert.That(encoderNames, Does.Contain("Duck TrueMotion 1"));
+      Assert.That(encoderNames, Does.Contain("Eidos Escape 130"));
+      Assert.That(encoderNames, Does.Contain("Sierra VMD Video"));
+      Assert.That(encoderNames, Does.Contain("MS Screen 1"));
+      Assert.That(encoderNames, Does.Contain("Bitpacked (RFC 4175 YUV 4:2:2)"));
+      Assert.That(encoderNames, Does.Contain("Pinnacle TARGA CineWave YUV16"));
+      Assert.That(containerFormats, Does.Contain(VideoFormat.Smjpeg));
+      Assert.That(containerFormats, Does.Contain(VideoFormat.SegaFilm));
+      Assert.That(containerFormats, Does.Contain(VideoFormat.MtvVideo));
+      Assert.That(containerFormats, Does.Contain(VideoFormat.NcVideo));
+      Assert.That(containerFormats, Does.Contain(VideoFormat.Pva));
+    });
+  }
+
+  [Test]
+  public void ConvertAndOpenSupportsNewlyAddedContainersAndEncoders() {
+    using var scratch = new ScratchFolder("video-batch4");
+    var (file, _) = _Film(scratch.Directory, "clip.avi");
+
+    var mss1Target = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip-mss1.avi"));
+    var mss1Result = VideoService.Convert(file, VideoFormat.Avi, CodecTag.FromCharacters("MSS1"), mss1Target, overwrite: false);
+    Assert.That(mss1Result.Succeeded, Is.True, mss1Result.Message);
+    var openedMss1 = VideoService.Open(mss1Target);
+    Assert.That(openedMss1, Is.Not.Null);
+    Assert.That(openedMss1!.FrameCount, Is.EqualTo(_FRAMES));
+    Assert.That(openedMss1.CodecName, Is.EqualTo("MS Screen 1"));
+
+    var mtvTarget = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.mtv"));
+    var mtvResult = VideoService.Convert(file, VideoFormat.MtvVideo, CodecTag.None, mtvTarget, overwrite: false);
+    Assert.That(mtvResult.Succeeded, Is.True, mtvResult.Message);
+    var openedMtv = VideoService.Open(mtvTarget);
+    Assert.That(openedMtv, Is.Not.Null);
+    Assert.That(openedMtv!.FrameCount, Is.EqualTo(_FRAMES));
+
+    var smjTarget = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.smj"));
+    var smjResult = VideoService.Convert(file, VideoFormat.Smjpeg, CodecTag.FromCharacters("MJPG"), smjTarget, overwrite: false);
+    Assert.That(smjResult.Succeeded, Is.True, smjResult.Message);
+    var openedSmj = VideoService.Open(smjTarget);
+    Assert.That(openedSmj, Is.Not.Null);
+    Assert.That(openedSmj!.FrameCount, Is.EqualTo(_FRAMES));
   }
 }

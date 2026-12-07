@@ -5731,6 +5731,62 @@ stream whose header states none of its four tables, which would decode every blo
 the same descriptor; a tree section shorter than the tables it declares; and a palette chunk whose copy
 block reaches past the palette's own 256 entries.
 
+### Eidos Escape 130 encoder
+
+Lossy 2x2 YCbCr block encoder for ARMovie/RPL codec id 130, cross-checked against FFmpeg's
+LGPL-2.1-or-later `libavcodec/escape130.c`. Writes the 16-byte Escape 130 frame header followed by
+LSB-first coded skip runs, absolute or delta luma adjustments, and 5-bit chroma updates. Multi-frame
+RPL clips decode pixel-for-pixel identically in FFmpeg and in `Escape130VideoDecoder`.
+
+### Sierra VMD Video encoder
+
+Lossless 8-bit palettised rectangle encoder for `VMDV` codec version 2, cross-checked against
+FFmpeg's LGPL-2.1-or-later `libavcodec/vmdvideo.c`. Key frames emit full-frame method-2 raw data
+with the 6-bit VGA palette carried in the VMD header; subsequent frames emit the minimal changed
+bounding rectangle using the smaller of method-1 RLE and method-2 raw. FFmpeg decodes its `.vmd`
+output pixel-for-pixel identically to `VmdVideoDecoder`.
+
+### MS Screen 1 encoder
+
+Lossless palettised arithmetic-coded encoder for `MSS1`, cross-checked against FFmpeg's
+LGPL-2.1-or-later `libavcodec/mss1.c` and `libavcodec/mss12.c`. Key frames carry the palette update
+and recursively split non-uniform regions; inter frames carry the minimal changed bounding rectangle.
+Every encoded key and inter frame decodes pixel-for-pixel identically in FFmpeg and `Mss1VideoDecoder`.
+
+### Bitpacked (RFC 4175 YUV 4:2:2)
+
+RFC 4175 packed YUV 4:2:2 decoder and encoder (`BPCK` / `bitpacked` / 20-bpp `UYVY`), supporting
+both 8-bit (`UYVY` layout) and 10-bit (5 bytes per 2 pixels MSB-first `U, Y0, V, Y1`, output as
+`Yuv422P10`). Cross-checked against FFmpeg's LGPL-2.1-or-later `bitpacked_dec.c` and
+`bitpacked_enc.c`: encoded frames match `ffmpeg -c:v bitpacked` byte-for-byte.
+
+### Pinnacle TARGA CineWave YUV16 (Y216)
+
+Uncompressed 14-bit-in-16-bit packed YUV 4:2:2 (`Y216`) decoder and encoder for QuickTime/MP4,
+cross-checked against FFmpeg's LGPL-2.1-or-later `targa_y216dec.c`. Rows are padded to 4-pixel
+alignment, samples are stored little-endian (`U, Y0, V, Y1`) with the 14-bit value in the low bits,
+and decoded to `Yuv422P16` via `(v << 2) | (v >> 14)`. QuickTime/MP4 clips written via `Mp4Writer`
+decode sample-exactly in FFmpeg.
+
+### Loki SMJPEG, Sega FILM / CPK, MTV, NC camera feed, and TechnoTrend PVA
+
+Five classic video containers with full demuxing and muxing, cross-checked against FFmpeg's
+LGPL-2.1-or-later `smjpegdec.c`/`smjpegenc.c`, `segafilm.c`/`segafilmenc.c`, `mtv.c`, `ncdec.c`,
+and `pva.c`:
+
+- **Loki SMJPEG (`Smjpeg`)**: 8-byte `\0\nSMJPEG` header, `_TXT`/`_VID`/`_SND`/`HEND` header chunks,
+  `vidD`/`sndD`/`DONE` packet chunks with millisecond timestamps, verified bi-directionally with FFmpeg.
+- **Sega FILM / CPK (`SegaFilm`)**: `FILM`/`FDSC`/`STAB` chunks carrying Sega Cinepak (stripping on
+  demux and re-inserting on mux the 2-byte extra Cinepak frame header) or top-down RGB24 plus PCM/ADX
+  audio, verified against FFmpeg.
+- **MTV (`MtvVideo`)**: 512-byte `AMV`/`MP3` header interleaving 512-byte MP3 audio slots ahead of
+  bottom-up RGB565BE video frames, verified bit-exact against FFmpeg.
+- **NC camera feed (`NcVideo`)**: 16-byte `00 00 01 A5` + little-endian 16-bit payload size headers
+  framing MPEG-4 Part 2 packets, verified against FFmpeg.
+- **TechnoTrend PVA (`Pva`)**: 8-byte `AV` + `0x55` reserved + PTS-flagged 90 kHz MPEG-2 video
+  packets (split across 6136-byte PVA payloads and reassembled into pictures) and PES-wrapped MP2
+  audio packets, verified against FFmpeg's `pva` demuxer.
+
 
 ## 📜 License
 

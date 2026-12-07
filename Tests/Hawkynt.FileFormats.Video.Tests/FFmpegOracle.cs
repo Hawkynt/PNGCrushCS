@@ -160,7 +160,7 @@ internal static class FFmpegOracle {
   }
 
   /// <summary>Decodes the first frame and says whether it came back at the size it went in at.</summary>
-  public static (bool Decoded, string Output) TryDecodeFirstFrame(string path, int width, int height) {
+  public static (bool Decoded, string Output) TryDecodeFirstFrame(string path, int width, int height, string? inputFormat = null) {
     var png = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".png");
 
     try {
@@ -170,7 +170,13 @@ internal static class FFmpegOracle {
         UseShellExecute = false,
       };
 
-      foreach (var argument in new[] { "-hide_banner", "-loglevel", "error", "-y", "-i", path, "-frames:v", "1", png })
+      foreach (var argument in new[] { "-hide_banner", "-loglevel", "error", "-y" })
+        startInfo.ArgumentList.Add(argument);
+      if (!string.IsNullOrEmpty(inputFormat)) {
+        startInfo.ArgumentList.Add("-f");
+        startInfo.ArgumentList.Add(inputFormat);
+      }
+      foreach (var argument in new[] { "-i", path, "-frames:v", "1", png })
         startInfo.ArgumentList.Add(argument);
 
       using var process = Process.Start(startInfo);
@@ -226,8 +232,8 @@ internal static class FFmpegOracle {
   /// them.
   /// </remarks>
   public static (bool Decoded, string Output, byte[] Pictures) TryDecodePictures(
-    string path, int width, int height, int expectedFrames)
-    => TryDecodePicturesAs(path, width, height, expectedFrames, "rgb24", checked(width * height * 3));
+    string path, int width, int height, int expectedFrames, string? inputFormat = null)
+    => TryDecodePicturesAs(path, width, height, expectedFrames, "rgb24", checked(width * height * 3), inputFormat);
 
   /// <summary>
   /// Decodes the complete first video stream into a named FFmpeg pixel format and hands the samples
@@ -246,7 +252,7 @@ internal static class FFmpegOracle {
   /// layout's stride: 4:2:2 planar is two bytes a pixel, ARGB four, RGB24 three.
   /// </remarks>
   public static (bool Decoded, string Output, byte[] Pictures) TryDecodePicturesAs(
-    string path, int width, int height, int expectedFrames, string pixelFormat, int frameBytes) {
+    string path, int width, int height, int expectedFrames, string pixelFormat, int frameBytes, string? inputFormat = null) {
     var raw = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".raw");
 
     try {
@@ -256,8 +262,14 @@ internal static class FFmpegOracle {
         UseShellExecute = false,
       };
 
+      foreach (var argument in new[] { "-hide_banner", "-loglevel", "error", "-y" })
+        startInfo.ArgumentList.Add(argument);
+      if (!string.IsNullOrEmpty(inputFormat)) {
+        startInfo.ArgumentList.Add("-f");
+        startInfo.ArgumentList.Add(inputFormat);
+      }
       foreach (var argument in new[] {
-        "-hide_banner", "-loglevel", "error", "-y", "-i", path,
+        "-i", path,
         // -fps_mode, not -vsync: the old spelling was removed in ffmpeg 7 and this machine runs 9, where
         // passing it aborts the whole command before a frame is read.
         "-map", "0:v:0", "-an", "-sn", "-dn", "-fps_mode", "passthrough",
@@ -404,14 +416,30 @@ internal static class FFmpegOracle {
   /// that does have an I picture they mean the encoder did not write one; so is every other line H.261
   /// can produce; and so is a picture that never arrived, which no complaint is needed to fail.
   /// </remarks>
-  internal static string SignificantDiagnostics(string diagnostics) => string.Join('\n',
-    diagnostics
-      .Split('\n')
-      .Select(static line => line.Trim())
-      .Where(static line => line.Length != 0
-                            && !_IsAboutFFmpegsOwnVersion(line)
-                            && !_IsAnOlderProbePassMisreadingAFieldPair(line)
-                            && !_IsWestwoodVqaReachingTheEndOfItsFile(line)));
+  internal static string SignificantDiagnostics(string diagnostics) {
+    var kept = new System.Collections.Generic.List<string>();
+    var lastDropped = false;
+    foreach (var raw in diagnostics.Split('\n')) {
+      var line = raw.Trim();
+      if (line.Length == 0)
+        continue;
+
+      if (lastDropped && line.StartsWith("Last message repeated ", StringComparison.Ordinal))
+        continue;
+
+      var drop = _IsAboutFFmpegsOwnVersion(line)
+                 || _IsAnOlderProbePassMisreadingAFieldPair(line)
+                 || _IsWestwoodVqaReachingTheEndOfItsFile(line)
+                 || _IsSmjpegReachingTheEndOfItsFile(line)
+                 || _IsNcReachingTheEndOfItsFile(line)
+                 || _IsPvaReachingTheEndOfItsFile(line);
+      lastDropped = drop;
+      if (!drop)
+        kept.Add(line);
+    }
+
+    return string.Join('\n', kept);
+  }
 
   private static bool _IsAboutFFmpegsOwnVersion(string line)
     => line.StartsWith("[h261 @ ", StringComparison.Ordinal)
@@ -460,6 +488,34 @@ internal static class FFmpegOracle {
   private static bool _IsWestwoodVqaReachingTheEndOfItsFile(string line)
     => line.Contains("/wsvqa @ ", StringComparison.Ordinal)
        && line.EndsWith("Error during demuxing: Operation not permitted", StringComparison.Ordinal);
+
+  /// <summary>
+  /// The EOF lines FFmpeg's Loki SMJPEG demuxer prints even on files written by FFmpeg's own SMJPEG muxer:
+  /// <c>smjpeg_read_packet</c> tests <c>avio_feof</c> before calling <c>avio_rl32</c>, so the call right
+  /// after <c>DONE</c> at exact EOF reads 0 and returns <c>AVERROR_INVALIDDATA</c>.
+  /// </summary>
+  private static bool _IsSmjpegReachingTheEndOfItsFile(string line)
+    => line.Contains("/smjpeg @ ", StringComparison.Ordinal)
+       && (line.EndsWith("unknown chunk 0", StringComparison.Ordinal)
+           || line.EndsWith("Error during demuxing: Invalid data found when processing input", StringComparison.Ordinal));
+
+  /// <summary>
+  /// The EOF line FFmpeg's NC camera demuxer prints on every valid file: <c>nc_read_packet</c> returns
+  /// <c>AVERROR_INVALIDDATA</c> rather than <c>AVERROR_EOF</c> when <c>avio_feof</c> is reached.
+  /// </summary>
+  private static bool _IsNcReachingTheEndOfItsFile(string line)
+    => line.Contains("/nc @ ", StringComparison.Ordinal)
+       && line.EndsWith("Error during demuxing: Invalid data found when processing input", StringComparison.Ordinal);
+
+  /// <summary>
+  /// The EOF lines FFmpeg's TechnoTrend PVA demuxer prints on every valid file: <c>read_part_of_packet</c>
+  /// reads <c>avio_rb16</c> without testing <c>avio_feof</c>, returning 0 (<c>invalid syncword</c>) and
+  /// <c>AVERROR_INVALIDDATA</c> at EOF after every video packet has been demuxed.
+  /// </summary>
+  private static bool _IsPvaReachingTheEndOfItsFile(string line)
+    => line.Contains("/pva @ ", StringComparison.Ordinal)
+       && (line.EndsWith("invalid syncword", StringComparison.Ordinal)
+           || line.EndsWith("Error during demuxing: Invalid data found when processing input", StringComparison.Ordinal));
 
   private static (int Width, int Height)? _PngSize(string path) {
     try {

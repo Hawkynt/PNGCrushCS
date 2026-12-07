@@ -11,11 +11,17 @@ using FileFormat.Flv;
 using FileFormat.Matroska;
 using FileFormat.InterplayMve;
 using FileFormat.Mjpeg;
+using FileFormat.MtvVideo;
+using FileFormat.NcVideo;
 using FileFormat.Ogg;
+using FileFormat.Pva;
 using FileFormat.RealMedia;
 using FileFormat.Mp4;
 using FileFormat.Rpl;
 using FileFormat.RoqVideo;
+using FileFormat.SegaFilm;
+using FileFormat.Smjpeg;
+using FileFormat.Vmd;
 using FileFormat.Vqa;
 using FileFormat.Yuv4Mpeg;
 
@@ -170,8 +176,16 @@ public sealed class EncoderOracleTests {
 
     // One small picture, not the whole ladder. A container that will hold a codec at all holds it at
     // 64 by 48, and walking every geometry of every codec through a container that holds none of
-    // them costs an hour to learn what the first size already said.
-    foreach (var encoder in VideoFormatRegistry.AllEncoders.OrderBy(static e => e.CodecName, StringComparer.Ordinal)) {
+    // them costs an hour to learn what the first size already said. Try fast, widely-muxed codecs
+    // first so containers that carry them do not spend minutes trial-encoding heavy codecs they reject.
+    var encoders = VideoFormatRegistry.AllEncoders
+      .OrderBy(static e => e.CodecName switch {
+        "Uncompressed (BI_RGB)" or "Motion JPEG" or "Cinepak" or "MPEG-2 video (ISO/IEC 13818-2)" or "MPEG-4 Part 2 video (ISO/IEC 14496-2)" => 0,
+        _ => 1,
+      })
+      .ThenBy(static e => e.CodecName, StringComparer.Ordinal);
+
+    foreach (var encoder in encoders) {
       var (accepted, why) = _AskFFmpegAbout(encoder, container, [(64, 48)]);
       if (accepted)
         return (true, $"{encoder.CodecName}: {why}");
@@ -292,6 +306,8 @@ public sealed class EncoderOracleTests {
     ("Dfa", ".dfa", static (streams, packets) => VideoIO.Mux<FileFormat.Dfa.DfaWriter>(streams, packets)),
     // Nor has Deluxe Paint Animation's.
     ("DeluxePaintAnm", ".anm", static (streams, packets) => VideoIO.Mux<FileFormat.DeluxePaintAnm.DeluxePaintAnmWriter>(streams, packets)),
+    // Sierra VMD Video carries its frame layout in VMD's own header.
+    ("Vmd", ".vmd", static (streams, packets) => VideoIO.Mux<VmdWriter>(streams, packets)),
   ];
 
   /// <summary>
@@ -304,8 +320,14 @@ public sealed class EncoderOracleTests {
   /// useless for a codec claim and perfectly good for a container claim: FFmpeg still had to follow
   /// the header this muxer wrote to find the planes at all.
   /// </remarks>
-  private static readonly (string Format, string Extension, Muxer Mux)[] _ContainersJudgingOnlyTheMuxer = [
-    ("Yuv4Mpeg", ".y4m", static (streams, packets) => VideoIO.Mux<Yuv4MpegWriter>(streams, packets)),
+  private static readonly (string Format, string Extension, string? InputFormat, Muxer Mux)[] _ContainersJudgingOnlyTheMuxer = [
+    ("Yuv4Mpeg", ".y4m", null, static (streams, packets) => VideoIO.Mux<Yuv4MpegWriter>(streams, packets)),
+    ("Smjpeg", ".smj", null, static (streams, packets) => VideoIO.Mux<SmjpegWriter>(streams, packets)),
+    ("SegaFilm", ".cpk", null, static (streams, packets) => VideoIO.Mux<SegaFilmWriter>(streams, packets)),
+    ("MtvVideo", ".mtv", null, static (streams, packets) => VideoIO.Mux<MtvVideoWriter>(streams, packets)),
+    ("NcVideo", ".v", null, static (streams, packets) => VideoIO.Mux<NcVideoWriter>(streams, packets)),
+    // FFmpeg's pva demuxer omits .p.extensions and caps pva_probe at 50 (< mpegvideo_probe's 51 on video-only PVA).
+    ("Pva", ".pva", "pva", static (streams, packets) => VideoIO.Mux<PvaWriter>(streams, packets)),
   ];
 
   /// <summary>
@@ -354,10 +376,13 @@ public sealed class EncoderOracleTests {
           continue;
 
         var candidates = onlyContainer == null
-          ? _Containers.Concat(_ElementaryStreamsFor(entry))
-          : _Containers.Concat(_ContainersJudgingOnlyTheMuxer).Where(candidate => candidate.Format == onlyContainer);
+          ? _Containers.Select(static c => (c.Format, c.Extension, InputFormat: (string?)null, c.Mux))
+            .Concat(_ElementaryStreamsFor(entry).Select(static c => (c.Format, c.Extension, InputFormat: (string?)null, c.Mux)))
+          : _Containers.Select(static c => (c.Format, c.Extension, InputFormat: (string?)null, c.Mux))
+            .Concat(_ContainersJudgingOnlyTheMuxer)
+            .Where(candidate => candidate.Format == onlyContainer);
 
-        foreach (var (format, extension, mux) in candidates) {
+        foreach (var (format, extension, inputFormat, mux) in candidates) {
 
           byte[] file;
           try {
@@ -370,7 +395,7 @@ public sealed class EncoderOracleTests {
           var path = Path.Combine(directory.FullName, "clip" + extension);
           File.WriteAllBytes(path, file);
 
-          var (decoded, output) = FFmpegOracle.TryDecodeFirstFrame(path, width, height);
+          var (decoded, output) = FFmpegOracle.TryDecodeFirstFrame(path, width, height, inputFormat);
           if (decoded)
             return (true, $"read the {width}x{height} clip written as {extension}");
 
