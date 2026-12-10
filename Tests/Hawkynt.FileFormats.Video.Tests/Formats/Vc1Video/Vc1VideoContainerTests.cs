@@ -142,6 +142,13 @@ public sealed class Vc1VideoContainerTests {
         .Where(static l => l.StartsWith("size=", StringComparison.Ordinal))
         .Select(static l => int.Parse(l["size=".Length..].Trim()))
         .ToList();
+      // FFmpeg 8 hands the closing end-of-sequence start code (00 00 01 0A) out as a packet of its
+      // own; FFmpeg 9 keeps it on the picture before it, as we do. Fold the older split so the
+      // comparison holds against either version instead of against whichever the runner has.
+      if (ffSizes.Count >= 2 && ffSizes[^1] == 4) {
+        ffSizes[^2] += 4;
+        ffSizes.RemoveAt(ffSizes.Count - 1);
+      }
       var ourSizes = Vc1VideoContainer.ReadPackets(Vc1VideoContainer.FromBytes(raw)).Select(static p => p.Data.Length).ToList();
       Assert.Multiple(() => {
         Assert.That(probeOut, Does.Contain("codec_name=vc1"));
