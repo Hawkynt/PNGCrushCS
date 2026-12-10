@@ -44,12 +44,12 @@ issue quotes the recorded blocker and the route around it.
 | [Embroidery & industrial](#embroidery--industrial) | [#522](https://github.com/Hawkynt/PNGCrushCS/issues/522) | 20 | 0 | 0 | 0 | 20 |
 | [Standard & broadcast video](#standard--broadcast-video) | [#523](https://github.com/Hawkynt/PNGCrushCS/issues/523) | 0 | 31 | 16 | 0 | 47 |
 | [Game & multimedia-title video](#game--multimedia-title-video) | [#524](https://github.com/Hawkynt/PNGCrushCS/issues/524) | 0 | 41 | 197 | 6 | 244 |
-| [Legacy PC & capture-card video](#legacy-pc--capture-card-video) | [#525](https://github.com/Hawkynt/PNGCrushCS/issues/525) | 0 | 48 | 36 | 2 | 86 |
-| [Screen-capture video](#screen-capture-video) | [#526](https://github.com/Hawkynt/PNGCrushCS/issues/526) | 0 | 10 | 0 | 9 | 19 |
-| [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 11 | 0 | 2 | 13 |
+| [Legacy PC & capture-card video](#legacy-pc--capture-card-video) | [#525](https://github.com/Hawkynt/PNGCrushCS/issues/525) | 0 | 48 | 36 | 1 | 85 |
+| [Screen-capture video](#screen-capture-video) | [#526](https://github.com/Hawkynt/PNGCrushCS/issues/526) | 0 | 10 | 0 | 2 | 12 |
+| [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 11 | 0 | 0 | 11 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 6 | 7 | 0 | 13 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 8 | 0 | 8 |
-| **All** | | **558** | **147** | **264** | **19** | **988** |
+| **All** | | **558** | **147** | **264** | **9** | **978** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -1076,7 +1076,6 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Video CCTV DAT (luo) | Container | `.dat` | demux + mux | missing | low | [#1499](https://github.com/Hawkynt/PNGCrushCS/issues/1499) |
 | Vodei multimedia container | Container | `.avi` | demux + mux | missing | low | [#1502](https://github.com/Hawkynt/PNGCrushCS/issues/1502) |
 | Windows Television (WTV) | Container | `.wtv` | demux + mux | missing | low | [#1505](https://github.com/Hawkynt/PNGCrushCS/issues/1505) |
-| Matrox Uncompressed SD (M101/M102) encoder | Encoder | `M101`, `M102` | encode | decoder only | low | [#1455](https://github.com/Hawkynt/PNGCrushCS/issues/1455) |
 | On2 VP5 encoder | Encoder | `VP50` | encode | decoder only | low | [#1477](https://github.com/Hawkynt/PNGCrushCS/issues/1477) |
 
 ## Screen-capture video
@@ -1086,7 +1085,6 @@ Screen recording and remote-desktop codecs. Tracked in [#526](https://github.com
 | Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
 | Fraps (FPS1) | Codec | `.avi` | decode + encode | missing | medium | [#1509](https://github.com/Hawkynt/PNGCrushCS/issues/1509) |
-| TechSmith Screen Capture (TSCC) encoder | Encoder | `TSCC`, `tscc` | encode | decoder only | medium | [#1510](https://github.com/Hawkynt/PNGCrushCS/issues/1510) |
 | Amuse Graphics Movie (AGM0-AGM7) | Codec | `agm`, `AGM0`, `AGM1` | decode + encode | missing | low | [#1511](https://github.com/Hawkynt/PNGCrushCS/issues/1511) |
 | Giga Link Video Codec (GLCC) | Codec | `GLCC` | decode + encode | missing | low | [#1515](https://github.com/Hawkynt/PNGCrushCS/issues/1515) |
 | LEAD Screen Capture | Codec | `.avi` | decode + encode | missing | low | [#1518](https://github.com/Hawkynt/PNGCrushCS/issues/1518) |
@@ -1096,14 +1094,8 @@ Screen recording and remote-desktop codecs. Tracked in [#526](https://github.com
 | MS Expression Encoder Screen (MTS2) | Codec | `.xesc` | decode + encode | missing | low | [#1525](https://github.com/Hawkynt/PNGCrushCS/issues/1525) |
 | MSU Screen Capture Lossless Codec | Codec | `SCLS` | decode + encode | missing | low | [#1526](https://github.com/Hawkynt/PNGCrushCS/issues/1526) |
 | RivaTuner Video (RTV1) | Codec | `.avi` | decode + encode | missing | low | [#1527](https://github.com/Hawkynt/PNGCrushCS/issues/1527) |
-| CamStudio (CSCD) encoder | Encoder | `CSCD` | encode | decoder only | low | [#1512](https://github.com/Hawkynt/PNGCrushCS/issues/1512) |
-| innoHeim/Rsupport Screen Capture (RSCC) encoder | Encoder | `RSCC`, `ISCC` | encode | decoder only | low | [#1517](https://github.com/Hawkynt/PNGCrushCS/issues/1517) |
-| Mandsoft Screen Capture (MSCC) encoder | Encoder | `MSCC` | encode | decoder only | low | [#1519](https://github.com/Hawkynt/PNGCrushCS/issues/1519) |
-| MatchWare Screen Capture (MWSC) encoder | Encoder | `MWSC` | encode | decoder only | low | [#1520](https://github.com/Hawkynt/PNGCrushCS/issues/1520) |
 | Microsoft Screen 1 (MSS1) encoder | Encoder | `MSS1` | encode | decoder only | low | [#1522](https://github.com/Hawkynt/PNGCrushCS/issues/1522) |
-| Screenpresso (SPV1) encoder | Encoder | `SPV1` | encode | decoder only | low | [#1528](https://github.com/Hawkynt/PNGCrushCS/issues/1528) |
 | TDSC (TDSC screen capture) encoder | Encoder | `TDSC` | encode | decoder only | low | [#1530](https://github.com/Hawkynt/PNGCrushCS/issues/1530) |
-| WinCAM Motion Video (WCMV) encoder | Encoder | `WCMV` | encode | decoder only | low | [#1532](https://github.com/Hawkynt/PNGCrushCS/issues/1532) |
 
 ## Lossless & uncompressed video
 
@@ -1122,8 +1114,6 @@ Lossless intermediate and uncompressed video codecs. Tracked in [#527](https://g
 | Microcosm (Mczm) | Codec | `Mczm` | decode + encode | missing | low | [#1544](https://github.com/Hawkynt/PNGCrushCS/issues/1544) |
 | Pinnacle TARGA CineWave YUV16 (Y216) | Codec | `.mov` | decode + encode | missing | low | [#1546](https://github.com/Hawkynt/PNGCrushCS/issues/1546) |
 | Toponoky (LCKK) | Codec | `LCKK` | decode + encode | missing | low | [#1547](https://github.com/Hawkynt/PNGCrushCS/issues/1547) |
-| MidiVid Archive (MVHA) encoder | Encoder | `MVHA` | encode | decoder only | low | [#1545](https://github.com/Hawkynt/PNGCrushCS/issues/1545) |
-| VBLE Lossless encoder | Encoder | `VBLE` | encode | decoder only | low | [#1548](https://github.com/Hawkynt/PNGCrushCS/issues/1548) |
 
 ## Cinema camera RAW video
 

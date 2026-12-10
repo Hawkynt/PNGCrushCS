@@ -233,4 +233,36 @@ public sealed class VideoServiceTests {
     Assert.That(openedRcv!.FrameCount, Is.EqualTo(_FRAMES));
     Assert.That(openedRcv.Frame(0), Is.Not.Null);
   }
+
+  [Test]
+  [TestCase("M101", false)]
+  [TestCase("VBLE", false)]
+  [TestCase("MVHA", false)]
+  [TestCase("SPV1", true)]
+  [TestCase("CSCD", true)]
+  [TestCase("MWSC", true)]
+  [TestCase("WCMV", true)]
+  [TestCase("RSCC", true)]
+  [TestCase("tscc", true)]
+  [TestCase("MSCC", true)]
+  public void ViewerTranscodesOpensAndStepsThroughNewlyAddedLosslessEncoders(string fourcc, bool rgbLossless) {
+    using var scratch = new ScratchFolder($"video-transcode-{fourcc}");
+    var (file, pictures) = _Film(scratch.Directory, "clip.avi");
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, $"clip-{fourcc}.avi"));
+    var tag = CodecTag.FromCharacters(fourcc);
+
+    var result = VideoService.Convert(file, VideoFormat.Avi, tag, target, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+
+    var video = VideoService.Open(target);
+    Assert.That(video, Is.Not.Null);
+    Assert.Multiple(() => {
+      Assert.That(video!.FrameCount, Is.EqualTo(_FRAMES));
+      Assert.That(video.Frame(_FRAMES - 1), Is.Not.Null);
+      Assert.That(video.Frame(0), Is.Not.Null);
+      if (rgbLossless)
+        for (var i = 0; i < _FRAMES; ++i)
+          Assert.That(video.Frame(i)!.ToRgb24(), Is.EqualTo(pictures[i].ToRgb24()), $"{fourcc} frame {i}");
+    });
+  }
 }

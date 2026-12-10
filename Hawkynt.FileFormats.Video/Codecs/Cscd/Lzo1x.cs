@@ -30,6 +30,175 @@ namespace FileFormat.Codecs.Cscd;
 /// </remarks>
 internal static class Lzo1x {
 
+  private const int _HASH_BITS = 14;
+  private const int _HASH_SIZE = 1 << _HASH_BITS;
+  private const int _M2_MAX_OFFSET = 2048;
+  private const int _M3_MAX_OFFSET = 16384;
+  private const int _M4_MAX_OFFSET = 49151;
+
+  /// <summary>Compresses <paramref name="input"/> into a self-terminating version-0 LZO1X bitstream.</summary>
+  internal static byte[] Compress(ReadOnlySpan<byte> input) {
+    using var output = new MemoryStream(Math.Max(16, input.Length / 2));
+    if (input.Length == 0) {
+      output.WriteByte(17);
+      output.WriteByte(0);
+      output.WriteByte(0);
+      return output.ToArray();
+    }
+
+    var hashTable = new int[_HASH_SIZE];
+    Array.Fill(hashTable, -1);
+
+    var anchor = 0;
+    var ip = 0;
+    var matchStateOffset = -1;
+    var firstToken = true;
+
+    while (ip + 3 < input.Length) {
+      var hash = _Hash4(input, ip);
+      var candidate = hashTable[hash];
+      hashTable[hash] = ip;
+
+      var distance = candidate >= 0 ? ip - candidate : 0;
+      if (candidate < 0 || distance <= 0 || distance > _M4_MAX_OFFSET || !_Matches3(input, candidate, ip)) {
+        ++ip;
+        continue;
+      }
+
+      var matchLen = 3;
+      while (ip + matchLen < input.Length && input[candidate + matchLen] == input[ip + matchLen])
+        ++matchLen;
+
+      // M4 requires at least 3 bytes and M2/M3 cover distances up to 16384; all matches of length >= 3 are valid.
+      _EmitPendingLiterals(output, input, anchor, ip - anchor, ref firstToken, ref matchStateOffset);
+      matchStateOffset = _EmitMatch(output, distance, matchLen);
+      firstToken = false;
+
+      ip += matchLen;
+      anchor = ip;
+    }
+
+    _EmitPendingLiterals(output, input, anchor, input.Length - anchor, ref firstToken, ref matchStateOffset);
+
+    // End-of-stream marker: M4 opcode with h=0, length=3 (17), distance word 0 -> distance 16384.
+    output.WriteByte(17);
+    output.WriteByte(0);
+    output.WriteByte(0);
+    return output.ToArray();
+  }
+
+  private static int _Hash4(ReadOnlySpan<byte> data, int at) {
+    var v = (uint)(data[at] | (data[at + 1] << 8) | (data[at + 2] << 16) | (data[at + 3] << 24));
+    return (int)((v * 2654435761u) >> (32 - _HASH_BITS));
+  }
+
+  private static bool _Matches3(ReadOnlySpan<byte> data, int a, int b)
+    => data[a] == data[b] && data[a + 1] == data[b + 1] && data[a + 2] == data[b + 2];
+
+  private static void _EmitPendingLiterals(
+    MemoryStream output,
+    ReadOnlySpan<byte> input,
+    int start,
+    int count,
+    ref bool firstToken,
+    ref int matchStateOffset
+  ) {
+    if (count == 0)
+      return;
+
+    if (firstToken) {
+      if (count <= 3) {
+        output.WriteByte((byte)(17 + count));
+      } else if (count <= 238) {
+        output.WriteByte((byte)(17 + count));
+      } else {
+        _EmitLongLiteralHeader(output, count);
+      }
+
+      output.Write(input.Slice(start, count));
+      firstToken = false;
+      matchStateOffset = -1;
+      return;
+    }
+
+    if (count <= 3 && matchStateOffset >= 0) {
+      var buffer = output.GetBuffer();
+      buffer[matchStateOffset] |= (byte)count;
+      output.Write(input.Slice(start, count));
+      matchStateOffset = -1;
+      return;
+    }
+
+    _EmitLongLiteralHeader(output, count);
+    output.Write(input.Slice(start, count));
+    matchStateOffset = -1;
+  }
+
+  private static void _EmitLongLiteralHeader(Stream output, int count) {
+    var t = count - 3;
+    if (t <= 15) {
+      output.WriteByte((byte)t);
+      return;
+    }
+
+    output.WriteByte(0);
+    _WriteVariableLength(output, t - 15);
+  }
+
+  private static int _EmitMatch(MemoryStream output, int distance, int length) {
+    if (length <= 8 && distance <= _M2_MAX_OFFSET) {
+      var d = distance - 1;
+      var statePos = (int)output.Position;
+      output.WriteByte((byte)(((length - 1) << 5) | ((d & 7) << 2)));
+      output.WriteByte((byte)(d >> 3));
+      return statePos;
+    }
+
+    if (distance <= _M3_MAX_OFFSET) {
+      var d = distance - 1;
+      var l = length - 2;
+      if (l <= 31) {
+        output.WriteByte((byte)(32 | l));
+      } else {
+        output.WriteByte(32);
+        _WriteVariableLength(output, l - 31);
+      }
+
+      var statePos = (int)output.Position;
+      var word = d << 2;
+      output.WriteByte((byte)word);
+      output.WriteByte((byte)(word >> 8));
+      return statePos;
+    }
+
+    {
+      var d = distance - _M3_MAX_OFFSET;
+      var h = (d >> 14) & 1;
+      var d14 = d & 0x3FFF;
+      var l = length - 2;
+      if (l <= 7) {
+        output.WriteByte((byte)(16 | (h << 3) | l));
+      } else {
+        output.WriteByte((byte)(16 | (h << 3)));
+        _WriteVariableLength(output, l - 7);
+      }
+
+      var statePos = (int)output.Position;
+      var word = d14 << 2;
+      output.WriteByte((byte)word);
+      output.WriteByte((byte)(word >> 8));
+      return statePos;
+    }
+  }
+
+  private static void _WriteVariableLength(Stream output, int extra) {
+    while (extra > 255) {
+      output.WriteByte(0);
+      extra -= 255;
+    }
+    output.WriteByte((byte)extra);
+  }
+
   /// <summary>Decompresses into a buffer of exactly <paramref name="outputLength"/> bytes.</summary>
   internal static byte[] Decompress(ReadOnlySpan<byte> data, int outputLength) {
     var output = new byte[outputLength];
