@@ -48,6 +48,44 @@ Implements `IVideoContainerWriter<AnimWriter>`, `IVideoFormatMetadata<AnimWriter
 | `Finish` | `byte[] Finish()` |  |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
+### Namespace `FileFormat.ApvVideo`
+
+[`ApvVideoContainer`](#apvvideocontainer) · [`ApvVideoWriter`](#apvvideowriter)
+
+#### `ApvVideoContainer`
+
+A raw Samsung Advanced Professional Video (APV) access-unit elementary stream container.
+
+Implements `IVideoContainerReader<ApvVideoContainer>`, `IVideoFormatMetadata<ApvVideoContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Data` | `ReadOnlyMemory<byte> Data { get; }` | The raw APV bitstream bytes. |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `FromBytes` | `static ApvVideoContainer FromBytes(byte[] data)` |  |
+| `FromFile` | `static ApvVideoContainer FromFile(FileInfo file)` |  |
+| `FromSpan` | `static ApvVideoContainer FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `Metadata` | `static VideoMetadata Metadata(ApvVideoContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(ApvVideoContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(ApvVideoContainer container, int streamIndex)` |  |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(ApvVideoContainer container)` |  |
+
+#### `ApvVideoWriter`
+
+Writes Samsung APV access-unit payloads (`"aPv1"` + PBUs) with 4-byte big-endian `au_size` prefixes.
+
+Implements `IVideoContainerWriter<ApvVideoWriter>`, `IVideoFormatMetadata<ApvVideoWriter>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Create` | `static ApvVideoWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
+| `Finish` | `byte[] Finish()` |  |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
+
 ### Namespace `FileFormat.Asf`
 
 [`AsfContainer`](#asfcontainer) · [`AsfReader`](#asfreader) · [`AsfWriter`](#asfwriter)
@@ -102,6 +140,44 @@ Implements `IVideoContainerWriter<AsfWriter>`, `IVideoFormatMetadata<AsfWriter>`
 | `FileExtensions` | `static string[] FileExtensions { get; }` |  |
 | `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
 | `Create` | `static AsfWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
+| `Finish` | `byte[] Finish()` |  |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
+
+### Namespace `FileFormat.Av1AnnexB`
+
+[`Av1AnnexBContainer`](#av1annexbcontainer) · [`Av1AnnexBWriter`](#av1annexbwriter)
+
+#### `Av1AnnexBContainer`
+
+An AV1 Annex B length-delimited bitstream container (`temporal_unit_size` / `frame_unit_size` / `obu_length`).
+
+Implements `IVideoContainerReader<Av1AnnexBContainer>`, `IVideoFormatMetadata<Av1AnnexBContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Data` | `ReadOnlyMemory<byte> Data { get; }` | The raw AV1 Annex B bitstream bytes. |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `FromBytes` | `static Av1AnnexBContainer FromBytes(byte[] data)` |  |
+| `FromFile` | `static Av1AnnexBContainer FromFile(FileInfo file)` |  |
+| `FromSpan` | `static Av1AnnexBContainer FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `Metadata` | `static VideoMetadata Metadata(Av1AnnexBContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(Av1AnnexBContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(Av1AnnexBContainer container, int streamIndex)` |  |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(Av1AnnexBContainer container)` |  |
+
+#### `Av1AnnexBWriter`
+
+Writes AV1 low-overhead OBU temporal-unit packets as an AV1 Annex B length-delimited bitstream.
+
+Implements `IVideoContainerWriter<Av1AnnexBWriter>`, `IVideoFormatMetadata<Av1AnnexBWriter>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Create` | `static Av1AnnexBWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
 | `Finish` | `byte[] Finish()` |  |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
@@ -7541,6 +7617,82 @@ Implements `IVideoContainerWriter<DfaWriter>`, `IVideoFormatMetadata<DfaWriter>`
 | `Finish` | `byte[] Finish()` |  |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
+### Namespace `FileFormat.DiracVideo`
+
+[`DiracVideoContainer`](#diracvideocontainer) · [`DiracVideoWriter`](#diracvideowriter)
+
+#### `DiracVideoContainer`
+
+A raw BBC Dirac / SMPTE ST 2042 (VC-2) elementary stream container of `BBCD` parse units.
+
+Implements `IVideoContainerReader<DiracVideoContainer>`, `IVideoFormatMetadata<DiracVideoContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Data` | `ReadOnlyMemory<byte> Data { get; }` | The raw Dirac / VC-2 elementary stream bytes. |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `FromBytes` | `static DiracVideoContainer FromBytes(byte[] data)` |  |
+| `FromFile` | `static DiracVideoContainer FromFile(FileInfo file)` |  |
+| `FromSpan` | `static DiracVideoContainer FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `Metadata` | `static VideoMetadata Metadata(DiracVideoContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(DiracVideoContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(DiracVideoContainer container, int streamIndex)` |  |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(DiracVideoContainer container)` |  |
+
+#### `DiracVideoWriter`
+
+Writes Dirac / VC-2 `BBCD` parse-unit packets as a raw elementary stream.
+
+Implements `IVideoContainerWriter<DiracVideoWriter>`, `IVideoFormatMetadata<DiracVideoWriter>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Create` | `static DiracVideoWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
+| `Finish` | `byte[] Finish()` |  |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
+
+### Namespace `FileFormat.DnxHdVideo`
+
+[`DnxHdVideoContainer`](#dnxhdvideocontainer) · [`DnxHdVideoWriter`](#dnxhdvideowriter)
+
+#### `DnxHdVideoContainer`
+
+A raw Avid DNxHD / DNxHR (SMPTE ST 2019-1 / VC-3) elementary video stream container.
+
+Implements `IVideoContainerReader<DnxHdVideoContainer>`, `IVideoFormatMetadata<DnxHdVideoContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Data` | `ReadOnlyMemory<byte> Data { get; }` | The raw VC-3 elementary stream bytes. |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `FromBytes` | `static DnxHdVideoContainer FromBytes(byte[] data)` |  |
+| `FromFile` | `static DnxHdVideoContainer FromFile(FileInfo file)` |  |
+| `FromSpan` | `static DnxHdVideoContainer FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `Metadata` | `static VideoMetadata Metadata(DnxHdVideoContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(DnxHdVideoContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(DnxHdVideoContainer container, int streamIndex)` |  |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(DnxHdVideoContainer container)` |  |
+
+#### `DnxHdVideoWriter`
+
+Writes complete SMPTE ST 2019-1 (DNxHD / DNxHR) coded frames as a raw elementary stream.
+
+Implements `IVideoContainerWriter<DnxHdVideoWriter>`, `IVideoFormatMetadata<DnxHdVideoWriter>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Create` | `static DnxHdVideoWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
+| `Finish` | `byte[] Finish()` |  |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
+
 ### Namespace `FileFormat.Duk`
 
 [`DukContainer`](#dukcontainer) · [`DukWriter`](#dukwriter)
@@ -7586,6 +7738,45 @@ Implements `IVideoContainerWriter<DukWriter>`, `IVideoFormatMetadata<DukWriter>`
 | `Create` | `static DukWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
 | `Finish` | `byte[] Finish()` | The `.duk` file; the other three are then `Header`, `FrameTable` and `Codebook`. |
 | `WriteFiles` | `void WriteFiles(FileInfo duk)` | Finishes the film and writes its four files, the other three beside `duk` under its name. |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
+
+### Namespace `FileFormat.DvVideo`
+
+[`DvVideoContainer`](#dvvideocontainer) · [`DvVideoWriter`](#dvvideowriter)
+
+#### `DvVideoContainer`
+
+A raw DV (IEC 61834 / SMPTE 314M / SMPTE 370M) DIF elementary stream container.
+
+Implements `IVideoContainerReader<DvVideoContainer>`, `IVideoFormatMetadata<DvVideoContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Data` | `ReadOnlyMemory<byte> Data { get; }` | The raw DV DIF stream bytes. |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `HasAudio` | `bool HasAudio { get; }` | Whether the stream carries embedded audio DIF blocks. |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `FromBytes` | `static DvVideoContainer FromBytes(byte[] data)` |  |
+| `FromFile` | `static DvVideoContainer FromFile(FileInfo file)` |  |
+| `FromSpan` | `static DvVideoContainer FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `Metadata` | `static VideoMetadata Metadata(DvVideoContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(DvVideoContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(DvVideoContainer container, int streamIndex)` |  |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(DvVideoContainer container)` |  |
+
+#### `DvVideoWriter`
+
+Writes raw DV DIF frames, optionally embedding 16-bit PCM audio into audio DIF blocks.
+
+Implements `IVideoContainerWriter<DvVideoWriter>`, `IVideoFormatMetadata<DvVideoWriter>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Create` | `static DvVideoWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
+| `Finish` | `byte[] Finish()` |  |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
 ### Namespace `FileFormat.Ea`
@@ -7741,6 +7932,44 @@ Implements `IVideoContainerWriter<FlvWriter>`, `IVideoFormatMetadata<FlvWriter>`
 | `FileExtensions` | `static string[] FileExtensions { get; }` |  |
 | `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
 | `Create` | `static FlvWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
+| `Finish` | `byte[] Finish()` |  |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
+
+### Namespace `FileFormat.H261Video`
+
+[`H261VideoContainer`](#h261videocontainer) · [`H261VideoWriter`](#h261videowriter)
+
+#### `H261VideoContainer`
+
+A raw ITU-T H.261 elementary video stream, split at byte-aligned picture start codes.
+
+Implements `IVideoContainerReader<H261VideoContainer>`, `IVideoFormatMetadata<H261VideoContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Data` | `ReadOnlyMemory<byte> Data { get; }` | The raw elementary stream bytes. |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `FromBytes` | `static H261VideoContainer FromBytes(byte[] data)` |  |
+| `FromFile` | `static H261VideoContainer FromFile(FileInfo file)` |  |
+| `FromSpan` | `static H261VideoContainer FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `Metadata` | `static VideoMetadata Metadata(H261VideoContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(H261VideoContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(H261VideoContainer container, int streamIndex)` |  |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(H261VideoContainer container)` |  |
+
+#### `H261VideoWriter`
+
+Writes complete ITU-T H.261 coded pictures as a raw elementary stream.
+
+Implements `IVideoContainerWriter<H261VideoWriter>`, `IVideoFormatMetadata<H261VideoWriter>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Create` | `static H261VideoWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
 | `Finish` | `byte[] Finish()` |  |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
@@ -8169,6 +8398,45 @@ Implements `IVideoContainerWriter<Mp4Writer>`, `IVideoFormatMetadata<Mp4Writer>`
 | `FileExtensions` | `static string[] FileExtensions { get; }` |  |
 | `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
 | `Create` | `static Mp4Writer Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
+| `Finish` | `byte[] Finish()` |  |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
+
+### Namespace `FileFormat.Mpeg4Video`
+
+[`Mpeg4VideoContainer`](#mpeg4videocontainer) · [`Mpeg4VideoWriter`](#mpeg4videowriter)
+
+#### `Mpeg4VideoContainer`
+
+A raw MPEG-4 Part 2 Visual (ISO/IEC 14496-2) elementary stream, split at VOP boundaries.
+
+Implements `IVideoContainerReader<Mpeg4VideoContainer>`, `IVideoFormatMetadata<Mpeg4VideoContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Data` | `ReadOnlyMemory<byte> Data { get; }` | The raw MPEG-4 Visual elementary stream bytes. |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `IsPackedBitstream` | `bool IsPackedBitstream { get; }` | Whether DivX/XviD packed-bitstream user data was detected in the stream. |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `FromBytes` | `static Mpeg4VideoContainer FromBytes(byte[] data)` |  |
+| `FromFile` | `static Mpeg4VideoContainer FromFile(FileInfo file)` |  |
+| `FromSpan` | `static Mpeg4VideoContainer FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `Metadata` | `static VideoMetadata Metadata(Mpeg4VideoContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(Mpeg4VideoContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(Mpeg4VideoContainer container, int streamIndex)` |  |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(Mpeg4VideoContainer container)` |  |
+
+#### `Mpeg4VideoWriter`
+
+Writes MPEG-4 Part 2 Visual coded pictures as a raw elementary stream.
+
+Implements `IVideoContainerWriter<Mpeg4VideoWriter>`, `IVideoFormatMetadata<Mpeg4VideoWriter>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Create` | `static Mpeg4VideoWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
 | `Finish` | `byte[] Finish()` |  |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
@@ -8694,6 +8962,85 @@ Implements `IVideoContainerWriter<TmvWriter>`, `IVideoFormatMetadata<TmvWriter>`
 | `Finish` | `byte[] Finish()` |  |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
+### Namespace `FileFormat.Vc1Rcv`
+
+[`Vc1RcvContainer`](#vc1rcvcontainer) · [`Vc1RcvWriter`](#vc1rcvwriter)
+
+#### `Vc1RcvContainer`
+
+A SMPTE 421M Annex L (RCV v1 / v2) VC-1 Simple/Main profile test bitstream container.
+
+Implements `IVideoContainerReader<Vc1RcvContainer>`, `IVideoFormatMetadata<Vc1RcvContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Data` | `ReadOnlyMemory<byte> Data { get; }` | The raw RCV file bytes. |
+| `DeclaredFrameCount` | `int DeclaredFrameCount { get; }` | The frame count stated in the 24-bit header field, or `0xFFFFFF` when unspecified. |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `IsVersion2` | `bool IsVersion2 { get; }` | Whether the file uses RCV v2 (`0xC5`, with timestamps and key-frame flags) rather than v1 (`0x85`). |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `FromBytes` | `static Vc1RcvContainer FromBytes(byte[] data)` |  |
+| `FromFile` | `static Vc1RcvContainer FromFile(FileInfo file)` |  |
+| `FromSpan` | `static Vc1RcvContainer FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `Metadata` | `static VideoMetadata Metadata(Vc1RcvContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(Vc1RcvContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(Vc1RcvContainer container, int streamIndex)` |  |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(Vc1RcvContainer container)` |  |
+
+#### `Vc1RcvWriter`
+
+Writes Simple/Main profile VC-1 frames as a SMPTE 421M Annex L (RCV v2) bitstream.
+
+Implements `IVideoContainerWriter<Vc1RcvWriter>`, `IVideoFormatMetadata<Vc1RcvWriter>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Create` | `static Vc1RcvWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
+| `Finish` | `byte[] Finish()` |  |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
+
+### Namespace `FileFormat.Vc1Video`
+
+[`Vc1VideoContainer`](#vc1videocontainer) · [`Vc1VideoWriter`](#vc1videowriter)
+
+#### `Vc1VideoContainer`
+
+A raw SMPTE 421M Annex E / Annex G VC-1 Advanced Profile elementary byte stream.
+
+Implements `IVideoContainerReader<Vc1VideoContainer>`, `IVideoFormatMetadata<Vc1VideoContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Data` | `ReadOnlyMemory<byte> Data { get; }` | The raw VC-1 Annex E elementary stream bytes. |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `Interlaced` | `bool Interlaced { get; }` | Whether the sequence header signals interlaced coding (`INTERLACE == 1`). |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `FromBytes` | `static Vc1VideoContainer FromBytes(byte[] data)` |  |
+| `FromFile` | `static Vc1VideoContainer FromFile(FileInfo file)` |  |
+| `FromSpan` | `static Vc1VideoContainer FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `Metadata` | `static VideoMetadata Metadata(Vc1VideoContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(Vc1VideoContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(Vc1VideoContainer container, int streamIndex)` |  |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(Vc1VideoContainer container)` |  |
+
+#### `Vc1VideoWriter`
+
+Writes SMPTE 421M Annex E / Annex G VC-1 Advanced Profile access units as a raw elementary stream.
+
+Implements `IVideoContainerWriter<Vc1VideoWriter>`, `IVideoFormatMetadata<Vc1VideoWriter>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Create` | `static Vc1VideoWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
+| `Finish` | `byte[] Finish()` |  |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
+
 ### Namespace `FileFormat.Vmd`
 
 [`VmdContainer`](#vmdcontainer) · [`VmdWriter`](#vmdwriter)
@@ -8796,6 +9143,44 @@ Implements `IVideoContainerWriter<VqaWriter>`, `IVideoFormatMetadata<VqaWriter>`
 | `Finish` | `byte[] Finish()` |  |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
+### Namespace `FileFormat.VvcVideo`
+
+[`VvcVideoContainer`](#vvcvideocontainer) · [`VvcVideoWriter`](#vvcvideowriter)
+
+#### `VvcVideoContainer`
+
+A raw ITU-T H.266 / ISO/IEC 23090-3 (VVC) Annex B elementary byte stream.
+
+Implements `IVideoContainerReader<VvcVideoContainer>`, `IVideoFormatMetadata<VvcVideoContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Data` | `ReadOnlyMemory<byte> Data { get; }` | The raw VVC Annex B byte stream. |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `FromBytes` | `static VvcVideoContainer FromBytes(byte[] data)` |  |
+| `FromFile` | `static VvcVideoContainer FromFile(FileInfo file)` |  |
+| `FromSpan` | `static VvcVideoContainer FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `Metadata` | `static VideoMetadata Metadata(VvcVideoContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(VvcVideoContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(VvcVideoContainer container, int streamIndex)` |  |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(VvcVideoContainer container)` |  |
+
+#### `VvcVideoWriter`
+
+Writes ITU-T H.266/VVC Annex B access units as a raw elementary byte stream.
+
+Implements `IVideoContainerWriter<VvcVideoWriter>`, `IVideoFormatMetadata<VvcVideoWriter>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Create` | `static VvcVideoWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
+| `Finish` | `byte[] Finish()` |  |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
+
 ### Namespace `FileFormat.Yuv4Mpeg`
 
 [`Yuv4MpegContainer`](#yuv4mpegcontainer) · [`Yuv4MpegWriter`](#yuv4mpegwriter)
@@ -8887,72 +9272,92 @@ Supported video containers, auto-generated from discovered IVideoContainerReader
 | `Unknown` | `0` |  |
 | `Anim` | `1` |  |
 | `AnimWriter` | `2` |  |
-| `Asf` | `3` |  |
-| `AsfWriter` | `4` |  |
-| `Av1Video` | `5` |  |
-| `Av1VideoWriter` | `6` |  |
-| `Avi` | `7` |  |
-| `AviWriter` | `8` |  |
-| `Bfi` | `9` |  |
-| `BfiWriter` | `10` |  |
-| `Cdxl` | `11` |  |
-| `CdxlWriter` | `12` |  |
-| `DeluxePaintAnm` | `13` |  |
-| `DeluxePaintAnmWriter` | `14` |  |
-| `Dfa` | `15` |  |
-| `DfaWriter` | `16` |  |
-| `Duk` | `17` |  |
-| `DukWriter` | `18` |  |
-| `Ea` | `19` |  |
-| `EaWriter` | `20` |  |
-| `Fli` | `21` |  |
-| `FliWriter` | `22` |  |
-| `Flv` | `23` |  |
-| `FlvWriter` | `24` |  |
-| `H263Video` | `25` |  |
-| `H263VideoWriter` | `26` |  |
-| `H264Video` | `27` |  |
-| `H264VideoWriter` | `28` |  |
-| `H265Video` | `29` |  |
-| `H265VideoWriter` | `30` |  |
-| `Idcin` | `31` |  |
-| `IdcinWriter` | `32` |  |
-| `Ivf` | `33` |  |
-| `IvfWriter` | `34` |  |
-| `Matroska` | `35` |  |
-| `MatroskaWriter` | `36` |  |
-| `Mjpeg` | `37` |  |
-| `MjpegWriter` | `38` |  |
-| `Mp4` | `39` |  |
-| `Mp4Writer` | `40` |  |
-| `MpegProgramStream` | `41` |  |
-| `MpegProgramStreamWriter` | `42` |  |
-| `MpegVideo` | `43` |  |
-| `MpegVideoWriter` | `44` |  |
-| `Mve` | `45` |  |
-| `MveWriter` | `46` |  |
-| `Ogg` | `47` |  |
-| `OggWriter` | `48` |  |
-| `RealMedia` | `49` |  |
-| `RealMediaWriter` | `50` |  |
-| `Roq` | `51` |  |
-| `RoqWriter` | `52` |  |
-| `Rpl` | `53` |  |
-| `RplWriter` | `54` |  |
-| `Smacker` | `55` |  |
-| `SmackerWriter` | `56` |  |
-| `Str` | `57` |  |
-| `StrWriter` | `58` |  |
-| `Tmv` | `59` |  |
-| `TmvWriter` | `60` |  |
-| `TransportStream` | `61` |  |
-| `TransportStreamWriter` | `62` |  |
-| `Vmd` | `63` |  |
-| `VmdWriter` | `64` |  |
-| `Vqa` | `65` |  |
-| `VqaWriter` | `66` |  |
-| `Yuv4Mpeg` | `67` |  |
-| `Yuv4MpegWriter` | `68` |  |
+| `ApvVideo` | `3` |  |
+| `ApvVideoWriter` | `4` |  |
+| `Asf` | `5` |  |
+| `AsfWriter` | `6` |  |
+| `Av1AnnexB` | `7` |  |
+| `Av1AnnexBWriter` | `8` |  |
+| `Av1Video` | `9` |  |
+| `Av1VideoWriter` | `10` |  |
+| `Avi` | `11` |  |
+| `AviWriter` | `12` |  |
+| `Bfi` | `13` |  |
+| `BfiWriter` | `14` |  |
+| `Cdxl` | `15` |  |
+| `CdxlWriter` | `16` |  |
+| `DeluxePaintAnm` | `17` |  |
+| `DeluxePaintAnmWriter` | `18` |  |
+| `Dfa` | `19` |  |
+| `DfaWriter` | `20` |  |
+| `DiracVideo` | `21` |  |
+| `DiracVideoWriter` | `22` |  |
+| `DnxHdVideo` | `23` |  |
+| `DnxHdVideoWriter` | `24` |  |
+| `Duk` | `25` |  |
+| `DukWriter` | `26` |  |
+| `DvVideo` | `27` |  |
+| `DvVideoWriter` | `28` |  |
+| `Ea` | `29` |  |
+| `EaWriter` | `30` |  |
+| `Fli` | `31` |  |
+| `FliWriter` | `32` |  |
+| `Flv` | `33` |  |
+| `FlvWriter` | `34` |  |
+| `H261Video` | `35` |  |
+| `H261VideoWriter` | `36` |  |
+| `H263Video` | `37` |  |
+| `H263VideoWriter` | `38` |  |
+| `H264Video` | `39` |  |
+| `H264VideoWriter` | `40` |  |
+| `H265Video` | `41` |  |
+| `H265VideoWriter` | `42` |  |
+| `Idcin` | `43` |  |
+| `IdcinWriter` | `44` |  |
+| `Ivf` | `45` |  |
+| `IvfWriter` | `46` |  |
+| `Matroska` | `47` |  |
+| `MatroskaWriter` | `48` |  |
+| `Mjpeg` | `49` |  |
+| `MjpegWriter` | `50` |  |
+| `Mp4` | `51` |  |
+| `Mp4Writer` | `52` |  |
+| `Mpeg4Video` | `53` |  |
+| `Mpeg4VideoWriter` | `54` |  |
+| `MpegProgramStream` | `55` |  |
+| `MpegProgramStreamWriter` | `56` |  |
+| `MpegVideo` | `57` |  |
+| `MpegVideoWriter` | `58` |  |
+| `Mve` | `59` |  |
+| `MveWriter` | `60` |  |
+| `Ogg` | `61` |  |
+| `OggWriter` | `62` |  |
+| `RealMedia` | `63` |  |
+| `RealMediaWriter` | `64` |  |
+| `Roq` | `65` |  |
+| `RoqWriter` | `66` |  |
+| `Rpl` | `67` |  |
+| `RplWriter` | `68` |  |
+| `Smacker` | `69` |  |
+| `SmackerWriter` | `70` |  |
+| `Str` | `71` |  |
+| `StrWriter` | `72` |  |
+| `Tmv` | `73` |  |
+| `TmvWriter` | `74` |  |
+| `TransportStream` | `75` |  |
+| `TransportStreamWriter` | `76` |  |
+| `Vc1Rcv` | `77` |  |
+| `Vc1RcvWriter` | `78` |  |
+| `Vc1Video` | `79` |  |
+| `Vc1VideoWriter` | `80` |  |
+| `Vmd` | `81` |  |
+| `VmdWriter` | `82` |  |
+| `Vqa` | `83` |  |
+| `VqaWriter` | `84` |  |
+| `VvcVideo` | `85` |  |
+| `VvcVideoWriter` | `86` |  |
+| `Yuv4Mpeg` | `87` |  |
+| `Yuv4MpegWriter` | `88` |  |
 
 #### `VideoFormatEntry`
 
