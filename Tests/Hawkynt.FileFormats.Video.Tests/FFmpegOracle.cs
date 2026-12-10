@@ -185,7 +185,7 @@ internal static class FFmpegOracle {
         return (false, "ffmpeg timed out");
       }
 
-      var diagnostics = SignificantDiagnostics(string.Concat(stdout.Result, stderr.Result));
+      var diagnostics = SignificantDiagnostics(string.Concat(stdout.Result, stderr.Result), path);
       var size = _PngSize(png);
 
       // A picture of the right size that came with a complaint is not the picture that went in.
@@ -277,7 +277,7 @@ internal static class FFmpegOracle {
         return (false, "ffmpeg timed out", []);
       }
 
-      var diagnostics = SignificantDiagnostics(string.Concat(stdout.Result, stderr.Result));
+      var diagnostics = SignificantDiagnostics(string.Concat(stdout.Result, stderr.Result), path);
       if (diagnostics.Length != 0)
         return (false, diagnostics, []);
 
@@ -360,7 +360,7 @@ internal static class FFmpegOracle {
       }
 
       // The muxer's complaint about a repeated timestamp is about the output file, not the decode.
-      var diagnostics = string.Join('\n', SignificantDiagnostics(string.Concat(stdout.Result, stderr.Result))
+      var diagnostics = string.Join('\n', SignificantDiagnostics(string.Concat(stdout.Result, stderr.Result), path)
         .Split('\n')
         .Where(static line => !line.Contains("non monotonically increasing dts to muxer", StringComparison.Ordinal)))
         .Trim();
@@ -404,14 +404,19 @@ internal static class FFmpegOracle {
   /// that does have an I picture they mean the encoder did not write one; so is every other line H.261
   /// can produce; and so is a picture that never arrived, which no complaint is needed to fail.
   /// </remarks>
-  internal static string SignificantDiagnostics(string diagnostics) => string.Join('\n',
-    diagnostics
-      .Split('\n')
-      .Select(static line => line.Trim())
-      .Where(static line => line.Length != 0
-                            && !_IsAboutFFmpegsOwnVersion(line)
-                            && !_IsAnOlderProbePassMisreadingAFieldPair(line)
-                            && !_IsWestwoodVqaReachingTheEndOfItsFile(line)));
+  internal static string SignificantDiagnostics(string diagnostics, string? path = null) {
+    var isFilmstrip = path != null && path.EndsWith(".flm", StringComparison.OrdinalIgnoreCase);
+    return string.Join('\n',
+      diagnostics
+        .Split('\n')
+        .Select(static line => line.Trim())
+        .Where(line => line.Length != 0
+                       && !_IsAboutFFmpegsOwnVersion(line)
+                       && !_IsAnOlderProbePassMisreadingAFieldPair(line)
+                       && !_IsWestwoodVqaReachingTheEndOfItsFile(line)
+                       && !_IsIdcinReachingTheEndOfItsFile(line)
+                       && !(isFilmstrip && _IsFilmstripTrailerReadAsPacket(line))));
+  }
 
   private static bool _IsAboutFFmpegsOwnVersion(string line)
     => line.StartsWith("[h261 @ ", StringComparison.Ordinal)
@@ -460,6 +465,43 @@ internal static class FFmpegOracle {
   private static bool _IsWestwoodVqaReachingTheEndOfItsFile(string line)
     => line.Contains("/wsvqa @ ", StringComparison.Ordinal)
        && line.EndsWith("Error during demuxing: Operation not permitted", StringComparison.Ordinal);
+
+  /// <summary>
+  /// The line FFmpeg's id Cinematic demuxer prints when it runs past the end-of-file command.
+  /// </summary>
+  /// <remarks>
+  /// On short clips <c>avformat_find_stream_info</c> consumes the trailing <c>command == 2</c> word
+  /// and leaves the stream at EOF; the subsequent <c>idcin_read_packet</c> call reads zero bytes and
+  /// logs <c>incomplete packet</c> before returning <c>AVERROR_EOF</c>, having already decoded every
+  /// picture with zero decode errors. FFmpeg 8 logs it under the bare demuxer name
+  /// (<c>[idcin @ 0x…]</c>), FFmpeg 9 under the input (<c>[in#0/idcin @ 0x…]</c>); both are matched.
+  /// </remarks>
+  private static bool _IsIdcinReachingTheEndOfItsFile(string line)
+    => (line.StartsWith("[idcin @ ", StringComparison.Ordinal) || line.Contains("/idcin @ ", StringComparison.Ordinal))
+       && line.EndsWith("incomplete packet", StringComparison.Ordinal);
+
+  /// <summary>
+  /// The two lines FFmpeg's Adobe Filmstrip demuxer triggers at EOF on every valid <c>.flm</c> file,
+  /// including files FFmpeg itself wrote.
+  /// </summary>
+  /// <remarks>
+  /// <c>libavformat/filmstripdec.c</c>'s <c>read_packet</c> reads until physical EOF rather than
+  /// stopping before the 36-byte <c>Rand</c> trailer, handing that trailer to <c>rawvideo</c> as a
+  /// 36-byte packet after all N frames have already been decoded cleanly. Scoped strictly to
+  /// <c>.flm</c> inputs and exact 36-byte packet-size diagnostics so real decode errors cannot hide.
+  /// <para/>
+  /// The decoder words it differently by version: older builds say <c>Invalid buffer size, packet size
+  /// 36 &lt; expected frame_size …</c> and fail the submission with <c>Invalid argument</c>; FFmpeg 8
+  /// and 9 say <c>Packet too small (36)</c> and fail it with <c>Invalid data found when processing
+  /// input</c>. Both spellings are matched so the check does not depend on the runner's FFmpeg.
+  /// </remarks>
+  private static bool _IsFilmstripTrailerReadAsPacket(string line)
+    => (line.StartsWith("[rawvideo @ ", StringComparison.Ordinal)
+        && (line.Contains("Invalid buffer size, packet size 36 < expected frame_size ", StringComparison.Ordinal)
+            || line.EndsWith("Packet too small (36)", StringComparison.Ordinal)))
+       || (line.Contains("/rawvideo @ ", StringComparison.Ordinal)
+           && (line.EndsWith("Error submitting packet to decoder: Invalid argument", StringComparison.Ordinal)
+               || line.EndsWith("Error submitting packet to decoder: Invalid data found when processing input", StringComparison.Ordinal)));
 
   private static (int Width, int Height)? _PngSize(string path) {
     try {

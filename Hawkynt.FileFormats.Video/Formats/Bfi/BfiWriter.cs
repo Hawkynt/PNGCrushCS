@@ -60,20 +60,27 @@ public sealed class BfiWriter : IVideoContainerWriter<BfiWriter> {
     "BF&I"u8.CopyTo(header);
     BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(8), BfiChunkReader.HeaderLength);
     BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(12), checked((uint)this._frames.Count));
+    var fps = video.FrameRate is { IsKnown: true, Numerator: > 0, Denominator: > 0 } rate
+      ? Math.Max(1u, (uint)Math.Round((double)rate.Numerator / rate.Denominator))
+      : 15u;
+    BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(28), fps);
     BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(44), checked((uint)video.Width));
     BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(48), checked((uint)video.Height));
     video.CodecPrivateData.Span.CopyTo(header.AsSpan(60, 768));
 
+    var sampleRate = 11025;
+    var channels = 1;
     if (this._streams.Count == 2) {
       var audio = this._streams[1];
-      var sampleRate = audio.SampleRate > 0
+      sampleRate = audio.SampleRate > 0
         ? audio.SampleRate
         : audio.TimeBase.IsKnown && audio.TimeBase.Numerator == 1 ? checked((int)audio.TimeBase.Denominator) : 11025;
-      var channels = audio.Channels > 0 ? audio.Channels
+      channels = audio.Channels > 0 ? audio.Channels
         : audio.Codec.EqualsIgnoringCase(CodecTag.FromCharacters("BFI2")) ? 2 : 1;
-      BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(828), checked((uint)sampleRate));
-      BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(832), checked((uint)channels));
     }
+
+    BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(828), checked((uint)sampleRate));
+    BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(832), checked((uint)channels));
 
     using var output = new MemoryStream();
     output.Write(header);

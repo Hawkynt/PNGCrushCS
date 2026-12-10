@@ -5732,6 +5732,65 @@ stream whose header states none of its four tables, which would decode every blo
 the same descriptor; a tree section shorter than the tables it declares; and a palette chunk whose copy
 block reaches past the palette's own 256 entries.
 
+## Brute Force & Ignorance Video (`BFIV`) encoder
+
+Sourcing: Rung 1 (FFmpeg LGPL-2.1-or-later `libavcodec/bfi.c` and `libavformat/bfi.c`) and Rung 4 (MultimediaWiki BFI).
+Quantises pictures into a 256-colour 6-bit VGA palette carried in the 960-byte `.bfi` header (`CodecPrivateData`), writing
+key frames with literal and solid-fill opcodes (`0x00..0x3F`, `0xC0..0xFF`) and inter frames with skip opcodes (`0x80..0xBF`)
+over unchanged runs. `BfiWriter` writes FPS at header offset 28 and defaults `sampleRate = 11025, channels = 1` at offsets
+828..835 when no audio stream is present so FFmpeg's `libavformat/bfi.c` accepts video-only `.bfi` files without error.
+Verified bit-for-bit against both `BfiVideoDecoder` and live `ffmpeg` (`BFIV` in `.bfi`).
+
+## Commodore CDXL Video (`CDXL`) encoder
+
+Sourcing: Rung 1 (FFmpeg LGPL-2.1-or-later `libavcodec/cdxl.c` and `libavformat/cdxl.c`) and Rung 4 (MultimediaWiki CDXL).
+Writes 6-bit (64-colour) standard bit-planar frames with a 12-bit (`0x0RGB`) palette, 16-bit big-endian plane words, and the
+32-byte per-frame `CDXL` chunk header in `ContainerPrivateData` so `CdxlWriter` emits self-contained multi-frame `.cdxl`
+files. Verified pixel-for-pixel against both `CdxlVideoDecoder` and live `ffmpeg`.
+
+## id Cinematic Video (`IDCV`) encoder
+
+Sourcing: Rung 1 (FFmpeg LGPL-2.1-or-later `libavcodec/idcinvideo.c` and `libavformat/idcin.c`) and Rung 4 (MultimediaWiki CIN).
+Builds 256 order-1 Huffman trees on the first frame into the 65,536-byte `CodecPrivateData` table, and writes each frame with
+the 768-byte 8-bit palette (marking unused slot 255 bright if all active colours are `<= 63` so decoders do not misclassify
+the palette as 6-bit VGA) followed by the `chunkSize` (including the 4-byte `decodedPixelCount`) and Huffman bitstream.
+Verified pixel-for-pixel against both `IdcinVideoDecoder` and live `ffmpeg`.
+
+## TDSC (`TDSC`) encoder
+
+Sourcing: Rung 1 (FFmpeg LGPL-2.1-or-later `libavcodec/tdsc.c`).
+Writes lossless zlib-compressed raw BGR24 tiles (`0x54445343` header + `0x54494C45` raw-tile entries) onto a persistent
+canvas, emitting all tiles on key frames and only changed tiles on inter frames. Verified pixel-for-pixel against both
+`TdscVideoDecoder` and live `ffmpeg` in AVI.
+
+## Adobe Filmstrip (`Filmstrip`, `.flm`) container
+
+Sourcing: Rung 1 (FFmpeg LGPL-2.1-or-later `libavformat/filmstripdec.c` and `libavformat/filmstripenc.c`) and Rung 4 (MultimediaWiki Adobe Filmstrip).
+Reads and writes vertically stacked 32-bit RGBA frames followed by the 36-byte big-endian `Rand` trailer (`num_frames`,
+`packing=0`, `width`, `height`, `leading`, `fps`). `VideoFormatRegistry.Detect` checks the 36-byte trailer for buffers and
+files longer than 4,096 bytes while keeping exact-size validation so Flimatic `.flm` images are never claimed. Remuxing
+FFmpeg's `.flm` output is byte-identical, and decoded pixels match live `ffmpeg` bit-for-bit.
+
+## SER astronomical capture (`SerVideo`, `.ser`) container
+
+Sourcing: Rung 1 (FFmpeg LGPL-2.1-or-later `libavformat/serdec.c`) and Rung 3 (SER Format Specification v3).
+Reads and writes the 178-byte `LUCAM-RECORDER` header, raw frame payloads (8/16-bit mono, RGB, BGR, and Bayer RGGB/GRBG/GBRG/BGGR
+with SER v3's inverted `LittleEndian` flag verified against live `ffprobe`: `0` = little-endian 16-bit, `1` = big-endian
+16-bit), and optional trailing 64-bit UTC 100-ns per-frame timestamps. Verified against live `ffmpeg`/`ffprobe`.
+
+## AVS1-P2 (`CavsVideo`), AVS2-P2 (`Avs2Video`), AVS3-P2 (`Avs3Video`), and MPEG-5 EVC (`EvcVideo`) elementary streams
+
+Sourcing: Rung 1 (FFmpeg LGPL-2.1-or-later `libavformat/cavsvideodec.c`, `avs2dec.c`, `avs3dec.c`, `evcdec.c`, and
+`libavcodec/avs2_parser.c`, `avs3_parser.c`, `evc.h`, `evc_ps.c`) and Rung 3 (GB/T 20090.2, IEEE 1857.4, IEEE 1857.10,
+ISO/IEC 23094-1).
+- `CavsVideo` (`.cavs`), `Avs2Video` (`.avs2`, `.avs`), and `Avs3Video` (`.avs3`) parse their respective `00 00 01 B0`
+  sequence headers (width, height, profile, 8/10-bit precision, frame rate table, and AVS3 HDR `0x0A` extension), disambiguate
+  by sequence header payload length (`< 21` bytes for CAVS1 vs `>= 21` for AVS2) and AVS3's five mandatory marker bits without
+  colliding with MPEG-4 Part 2's 5-byte VOS, and split coded pictures (`00 00 01 B3` / `B6`) identically to live `ffprobe`.
+- `EvcVideo` (`.evc`) parses 4-byte big-endian NAL unit length prefixes, 2-byte NAL headers, and EBSP-unescaped SPS NAL units
+  (Baseline and Main profiles, geometry, bit depth) and merges access units (`SPS`/`PPS`/`APS`/`SEI` + `IDR`/`Non-IDR` slices)
+  identically to live `ffprobe` (`evc_frame_merge`).
+
 ## Elementary stream containers (`H261Video`, `Mpeg4Video`, `DvVideo`, `Vc1Rcv`, `Vc1Video`, `DnxHdVideo`, `DiracVideo`, `Av1AnnexB`, `VvcVideo`, `ApvVideo`)
 
 All ten elementary stream demuxers and muxers were derived from the normative specifications (ITU-T

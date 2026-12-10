@@ -191,8 +191,21 @@ public sealed class VideoServiceTests {
     Assert.That(VideoService.WritableContainers, Is.Not.Empty);
     Assert.That(VideoService.WritableContainers.All(static e => e.SupportsWrite), Is.True);
     Assert.That(VideoService.Encoders.Select(static e => e.CodecName), Does.Contain("Duck TrueMotion 1"));
-    var formats = VideoService.WritableContainers.Select(static e => e.Format).ToHashSet();
     Assert.Multiple(() => {
+      var formats = VideoService.WritableContainers.Select(static e => e.Format).ToList();
+      Assert.That(formats, Does.Contain(VideoFormat.Filmstrip));
+      Assert.That(formats, Does.Contain(VideoFormat.SerVideo));
+      Assert.That(formats, Does.Contain(VideoFormat.CavsVideo));
+      Assert.That(formats, Does.Contain(VideoFormat.Avs2Video));
+      Assert.That(formats, Does.Contain(VideoFormat.Avs3Video));
+      Assert.That(formats, Does.Contain(VideoFormat.EvcVideo));
+
+      var encoders = VideoService.Encoders.Select(static e => e.CodecName).ToList();
+      Assert.That(encoders, Does.Contain("Brute Force & Ignorance Video"));
+      Assert.That(encoders, Does.Contain("Commodore CDXL Video"));
+      Assert.That(encoders, Does.Contain("id Cinematic Video"));
+      Assert.That(encoders, Does.Contain("TDSC"));
+
       Assert.That(formats, Does.Contain(VideoFormat.H261Video));
       Assert.That(formats, Does.Contain(VideoFormat.Mpeg4Video));
       Assert.That(formats, Does.Contain(VideoFormat.DvVideo));
@@ -204,6 +217,52 @@ public sealed class VideoServiceTests {
       Assert.That(formats, Does.Contain(VideoFormat.VvcVideo));
       Assert.That(formats, Does.Contain(VideoFormat.ApvVideo));
     });
+  }
+
+  [Test]
+  public void FilmstripSerAndNewEncoders_ConvertAndOpenEndToEndInViewer() {
+    using var scratch = new ScratchFolder("video-batch3-viewer");
+    var (source, pictures) = _Film(scratch.Directory, "src.avi");
+
+    // Transcode AVI -> TDSC AVI and verify bit-exact round-trip through VideoService.Open.
+    var tdscTarget = new FileInfo(Path.Combine(scratch.Directory.FullName, "out-tdsc.avi"));
+    var tdscRes = VideoService.Convert(source, VideoFormat.Avi, CodecTag.FromCharacters("TDSC"), tdscTarget, overwrite: false);
+    Assert.That(tdscRes.Succeeded, Is.True, tdscRes.Message);
+    var tdscVideo = VideoService.Open(tdscTarget);
+    Assert.That(tdscVideo, Is.Not.Null);
+    Assert.That(tdscVideo!.FrameCount, Is.EqualTo(_FRAMES));
+    Assert.That(tdscVideo.Frame(0)!.ToRgb24(), Is.EqualTo(pictures[0].ToRgb24()));
+
+    // Transcode AVI -> uncompressed Filmstrip (.flm) and SER (.ser) and re-open in VideoService.
+    var flmTarget = new FileInfo(Path.Combine(scratch.Directory.FullName, "out.flm"));
+    var flmRes = VideoService.Convert(source, VideoFormat.Filmstrip, CodecTag.None, flmTarget, overwrite: false);
+    Assert.That(flmRes.Succeeded, Is.True, flmRes.Message);
+    var flmVideo = VideoService.Open(flmTarget);
+    Assert.That(flmVideo, Is.Not.Null);
+    Assert.That(flmVideo!.FrameCount, Is.EqualTo(_FRAMES));
+    Assert.That(flmVideo.Frame(0)!.ToRgb24(), Is.EqualTo(pictures[0].ToRgb24()));
+
+    var serTarget = new FileInfo(Path.Combine(scratch.Directory.FullName, "out.ser"));
+    var serRes = VideoService.Convert(source, VideoFormat.SerVideo, CodecTag.None, serTarget, overwrite: false);
+    Assert.That(serRes.Succeeded, Is.True, serRes.Message);
+    var serVideo = VideoService.Open(serTarget);
+    Assert.That(serVideo, Is.Not.Null);
+    Assert.That(serVideo!.FrameCount, Is.EqualTo(_FRAMES));
+    Assert.That(serVideo.Frame(0)!.ToRgb24(), Is.EqualTo(pictures[0].ToRgb24()));
+
+    // Transcode AVI -> BFI, CDXL, and id Cinematic containers using their new encoders and re-open.
+    foreach (var (fmt, tag, ext) in new[] {
+      (VideoFormat.Bfi, "BFIV", ".bfi"),
+      (VideoFormat.Cdxl, "CDXL", ".cdxl"),
+      (VideoFormat.Idcin, "IDCV", ".cin"),
+    }) {
+      var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "out" + ext));
+      var res = VideoService.Convert(source, fmt, CodecTag.FromCharacters(tag), target, overwrite: false);
+      Assert.That(res.Succeeded, Is.True, $"{fmt}: {res.Message}");
+      var opened = VideoService.Open(target);
+      Assert.That(opened, Is.Not.Null, $"{fmt}: VideoService.Open returned null");
+      Assert.That(opened!.FrameCount, Is.EqualTo(_FRAMES), $"{fmt}: frame count");
+    }
   }
 
   [Test]
