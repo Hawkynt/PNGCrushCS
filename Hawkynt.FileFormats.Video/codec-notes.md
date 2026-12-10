@@ -5350,6 +5350,7 @@ whose second JPEG is missing or truncated; two fields whose decoded pictures dis
 or pixel format; a two-field packet whose row parity nothing states; and a container stating a picture
 size larger than the one its own JPEG codes.
 
+
 ## 📜 License
 
 LGPL-3.0-or-later.
@@ -5789,6 +5790,66 @@ ISO/IEC 23094-1).
 - `EvcVideo` (`.evc`) parses 4-byte big-endian NAL unit length prefixes, 2-byte NAL headers, and EBSP-unescaped SPS NAL units
   (Baseline and Main profiles, geometry, bit depth) and merges access units (`SPS`/`PPS`/`APS`/`SEI` + `IDR`/`Non-IDR` slices)
   identically to live `ffprobe` (`evc_frame_merge`).
+
+## Elementary stream containers (`H261Video`, `Mpeg4Video`, `DvVideo`, `Vc1Rcv`, `Vc1Video`, `DnxHdVideo`, `DiracVideo`, `Av1AnnexB`, `VvcVideo`, `ApvVideo`)
+
+All ten elementary stream demuxers and muxers were derived from the normative specifications (ITU-T
+H.261, ISO/IEC 14496-2, IEC 61834 / SMPTE 314M / SMPTE 370M, SMPTE 421M Annex E/G/L, SMPTE ST
+2019-1, SMPTE ST 2042-1, AV1 Specification Annex B, ITU-T H.266, IETF `draft-lim-apv`) and
+cross-checked against FFmpeg n9.1 (`ffmpeg` / `ffprobe`):
+
+- **`H261Video` (`.h261`):** Splits at byte-aligned 20-bit PSC (`0x00010`) followed by valid PTYPE,
+  PEI and 16-bit GBSC (`0x0001`) + valid group number. Packet sizes match `ffprobe -f h261`
+  packet-for-packet on FFmpeg-encoded QCIF/CIF streams; output of `H261VideoEncoder` + `H261VideoWriter`
+  decodes cleanly in `ffmpeg`.
+- **`Mpeg4Video` (`.m4v`, `.cmp`, `.xvid`, `.mpg4`):** Splits at VOS/VO/VOL/GOV/VOP start codes,
+  detects DivX/XviD packed-bitstream user data (`00 00 01 B2`), rejects Apple MP4 `.m4v` and MPEG-1/2
+  `00 00 01 B3`. Packet sizes match `ffprobe -f m4v` with B-frames; `Mpeg4VideoWriter` prepends
+  VOS/VO framing to bare VOL packets so FFmpeg's `m4v` probe and `EncoderOracleTests` decode every
+  frame cleanly.
+- **`DvVideo` (`.dv`, `.dif`):** Identifies DV25/DV50/DVCPRO HD profiles via `DvProfile.Identify`,
+  extracts subcode Title Time Code (`0x13`) and VAUX/AAUX recording date/time (`0x62`/`0x63`/`0x52`/`0x53`),
+  and de-shuffles 16-bit linear and 12-bit nonlinear (IEC 61834-2 Table 15) audio DIF blocks bit-exact
+  against `ffmpeg -i in.dv -map 0:a:0 -f s16le`. `DvVideoWriter` populates sequential subcode timecode
+  packs on frames lacking them so raw output decodes cleanly in `ffmpeg -f dv`.
+- **`Vc1Rcv` (`.rcv`):** Reads both RCV v1 (`0x85`, 20-byte header) and RCV v2 (`0xC5`, 36-byte header
+  with `STRUCT_B`, millisecond timestamps and key-frame bits); writes RCV v2 from either raw 4-byte
+  `STRUCT_C` or VFW `BITMAPINFOHEADER` + `STRUCT_C`. Verified in `EncoderOracleTests` and via
+  `ffmpeg -f vc1test` remux/decode round-trip.
+- **`Vc1Video` (`.vc1`):** Parses Annex E start codes (`00 00 01 0F/0E/0D/0C/0B/0A`), Annex E
+  `00 00 03` emulation-prevention insertion/removal, and Advanced Profile sequence headers. Dimensions,
+  profile, level and packet boundaries match `ffprobe -f vc1`.
+- **`DnxHdVideo` (`.dnxhd`, `.dnxhr`, `.vc3`):** Splits classic HD frames by SMPTE ST 2019-1 Annex C
+  CID table (`DnxHdProfile`) and variable-size DNxHR frames by `0x600DC0DE` EOF-marker + header scan.
+  Verified against `ffmpeg -c:v dnxhd` (HD CID 1251 and DNxHR SQ CID 1273) and `DnxHdVideoEncoder`.
+- **`DiracVideo` (`.drc`, `.vc2`):** Validates the 13-byte `BBCD` parse-info `next_parse_offset` /
+  `prev_parse_offset` chain, decodes interleaved Exp-Golomb sequence headers, and remuxes FFmpeg
+  `vc2` streams byte-identically with full FFmpeg decode verification.
+- **`Av1AnnexB` (`.av1`, `.obu`):** Parses LEB128 `temporal_unit_size` / `frame_unit_size` /
+  `obu_length` nesting with `obu_has_size_field == 0`, cleanly disambiguated from low-overhead
+  `Av1Video` (`.obu`), converting OBUs to/from canonical low-overhead framing. Verified against
+  `libaom-av1`, `ffprobe -f av1`, and `ffmpeg -f av1` decode.
+- **`VvcVideo` (`.vvc`, `.266`, `.h266`):** Parses 2-byte VVC NAL headers (disjoint from H.264/H.265),
+  extracts SPS dimensions and bit depth, and splits access units identically to `ffprobe -f vvc`.
+- **`ApvVideo` (`.apv`):** Splits `u32be au_size` + `"aPv1"` access units, validates PBU framing,
+  parses primary frame `frame_info()` geometry/profile/bit depth, rejects Apac3 `.apv` still images,
+  and matches `ffprobe -f apv` packet sizes.
+
+
+### Lossless AVI encoders: M101, VBLE, MVHA, SPV1, CSCD, MWSC, WCMV, RSCC, TSCC, MSCC
+
+All ten encoders are this package's own clean-room inverses of the corresponding decoders, because FFmpeg ships no encoder for any of them (rung 1 reference decoders under LGPL-2.1-or-later in FFmpeg, verified independently by decoding muxed AVI clips with FFmpeg n9.1).
+
+- **Matrox Uncompressed SD (`M101`)**: writes 8-bit packed YUYV and 10-bit 16-pixel/40-byte groups with the 24-byte Matrox AVI trailer (`extra[8]` bit depth, `extra[12]` field flags, `extra[20..24]` stride) in progressive, top-field-first, and bottom-field-first layouts. Verified bit-exact in FFmpeg n9.1 (`yuv422p` and `yuv422p10le`) at 720x486, 720x576, 64x48 (TFF/BFF), and 2x2.
+- **VBLE Lossless (`VBLE`)**: writes version-1 YUV 4:2:0 left/median-predicted residuals with reverse-unary lengths followed by zig-zag payload bits. Verified bit-exact in FFmpeg n9.1 (`yuv420p`) at 320x240, 64x48, 18x14, and 2x2; odd dimensions refused.
+- **MidiVid Archive (`MVHA`)**: writes bottom-up YUV 4:2:2 left/median-predicted residuals in both `LZYV` (zlib) and `HUFY` (adaptive per-frame Huffman tree, including single-symbol frames) modes, defaulting to the smaller payload. Verified bit-exact in FFmpeg n9.1 (`yuv422p`) across both modes at 320x240, 64x48, 16x17, and 2x2; odd widths refused.
+- **Screenpresso (`SPV1`)**: writes bottom-up 4-byte-padded keyframes and additive modulo-256 deltas behind zlib at 16 (RGB555), 24 (BGR24), and 32 (BGR0) bpp. Verified bit-exact in FFmpeg n9.1 at 320x240, 64x48, 33x17, and 1x1.
+- **CamStudio (`CSCD`)**: writes bottom-up 4-byte-padded keyframes and additive modulo-256 deltas in both zlib (method 1) and pure-managed LZO1X (`Lzo1x.Compress`, method 0) modes at 16, 24, and 32 bpp; 8-bit refused. Verified bit-exact in FFmpeg n9.1 across both modes and all three depths at 320x240, 64x48, 33x17, and 1x1.
+- **MatchWare (`MWSC`)**: writes bottom-up 24-bit BGR RLE commands (short runs 1..254, extended 32-bit runs opcode 0, and copy-from-previous opcode 255) inside zlib. Verified bit-exact in FFmpeg n9.1 at 320x240, 33x17, and 1x1.
+- **WinCAM (`WCMV`)**: writes 16 (`Rgb565`), 24 (`Bgr24`), and 32 (`Bgra32`) bpp dirty-band updates with 2-byte zero-block unchanged packets and raw (<= 5) or zlib (> 5) descriptor tables plus zlib pixels. Verified bit-exact in FFmpeg n9.1 (`rgb24` and native `rgb565le`) at 320x240, 64x48, 33x17, and 1x1.
+- **innoHeim/Rsupport (`RSCC` / `ISCC`)**: writes 8 (palettised with AVI palette), 16 (RGB555), 24 (BGR24), and 32 (BGR0/BGRA) bpp dirty-tile updates, choosing raw or zlib independently for both tile tables (> 5 tiles) and pixel payloads. Verified bit-exact in FFmpeg n9.1 for both `RSCC` (all four depths) and `ISCC` (24/32 bpp) at 320x240, 64x48, 33x17, and 1x1.
+- **TechSmith (`TSCC`)**: writes generalized bottom-up Microsoft RLE (`TsccRle.Encode`) behind zlib at 8 (palettised), 16 (RGB555), 24 (BGR24), and 32 (BGRA32) bpp with delta skip escapes. Verified bit-exact in FFmpeg n9.1 across all four depths at 320x240, 64x48, 33x17, and 1x1.
+- **Mandsoft / Screen Recorder Gold (`MSCC` / `SRGC`)**: writes intra-only generalized bottom-up Microsoft RLE behind obfuscated (`MSCC`) or plain (`SRGC`) zlib at 8 (palettised), 16 (RGB555), 24 (BGR24), and 32 (BGRA32) bpp. Verified bit-exact in FFmpeg n9.1 for both tags across all four depths at 320x240, 64x48, 33x17, and 1x1.
 
 
 ## 📜 License

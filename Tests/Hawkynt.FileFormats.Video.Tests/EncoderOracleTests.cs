@@ -11,11 +11,13 @@ using FileFormat.Flv;
 using FileFormat.Matroska;
 using FileFormat.InterplayMve;
 using FileFormat.Mjpeg;
+using FileFormat.Mpeg4Video;
 using FileFormat.Ogg;
 using FileFormat.RealMedia;
 using FileFormat.Mp4;
 using FileFormat.Rpl;
 using FileFormat.RoqVideo;
+using FileFormat.Vc1Rcv;
 using FileFormat.Vqa;
 using FileFormat.Yuv4Mpeg;
 
@@ -296,6 +298,8 @@ public sealed class EncoderOracleTests {
     ("Bfi", ".bfi", static (streams, packets) => VideoIO.Mux<FileFormat.Bfi.BfiWriter>(streams, packets)),
     ("Cdxl", ".cdxl", static (streams, packets) => VideoIO.Mux<FileFormat.Cdxl.CdxlWriter>(streams, packets)),
     ("Idcin", ".cin", static (streams, packets) => VideoIO.Mux<FileFormat.Idcin.IdcinWriter>(streams, packets)),
+    ("Mpeg4Video", ".m4v", static (streams, packets) => VideoIO.Mux<Mpeg4VideoWriter>(streams, packets)),
+    ("Vc1Rcv", ".rcv", static (streams, packets) => VideoIO.Mux<Vc1RcvWriter>(streams, packets)),
   ];
 
   /// <summary>
