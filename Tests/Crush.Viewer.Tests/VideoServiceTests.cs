@@ -191,6 +191,47 @@ public sealed class VideoServiceTests {
     Assert.That(VideoService.WritableContainers, Is.Not.Empty);
     Assert.That(VideoService.WritableContainers.All(static e => e.SupportsWrite), Is.True);
     Assert.That(VideoService.Encoders.Select(static e => e.CodecName), Does.Contain("Duck TrueMotion 1"));
+    var formats = VideoService.WritableContainers.Select(static e => e.Format).ToHashSet();
+    Assert.Multiple(() => {
+      Assert.That(formats, Does.Contain(VideoFormat.H261Video));
+      Assert.That(formats, Does.Contain(VideoFormat.Mpeg4Video));
+      Assert.That(formats, Does.Contain(VideoFormat.DvVideo));
+      Assert.That(formats, Does.Contain(VideoFormat.Vc1Rcv));
+      Assert.That(formats, Does.Contain(VideoFormat.Vc1Video));
+      Assert.That(formats, Does.Contain(VideoFormat.DnxHdVideo));
+      Assert.That(formats, Does.Contain(VideoFormat.DiracVideo));
+      Assert.That(formats, Does.Contain(VideoFormat.Av1AnnexB));
+      Assert.That(formats, Does.Contain(VideoFormat.VvcVideo));
+      Assert.That(formats, Does.Contain(VideoFormat.ApvVideo));
+    });
+  }
+
+  [Test]
+  public void ElementaryStreamContainersOpenStepAndConvertEndToEnd() {
+    using var scratch = new ScratchFolder("video-elementary");
+    var (sourceAvi, _) = _Film(scratch.Directory, "clip.avi");
+
+    // Transcode AVI -> MPEG-4 Part 2 elementary stream (.m4v), open in VideoService, step frames, convert to VC-1 RCV (.rcv).
+    var m4v = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.m4v"));
+    var toM4v = VideoService.Convert(sourceAvi, VideoFormat.Mpeg4Video, CodecTag.FromCharacters("mp4v"), m4v, overwrite: false);
+    Assert.That(toM4v.Succeeded, Is.True, toM4v.Message);
+    Assert.That(VideoFormatRegistry.Detect(new FileInfo(m4v.FullName)), Is.EqualTo(VideoFormat.Mpeg4Video));
+
+    var openedM4v = VideoService.Open(m4v);
+    Assert.That(openedM4v, Is.Not.Null);
+    Assert.That(openedM4v!.FrameCount, Is.EqualTo(_FRAMES));
+    Assert.That(openedM4v.Frame(0), Is.Not.Null);
+    Assert.That(openedM4v.Frame(_FRAMES - 1), Is.Not.Null);
+
+    var rcv = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.rcv"));
+    var toRcv = VideoService.Convert(m4v, VideoFormat.Vc1Rcv, CodecTag.FromCharacters("WMV3"), rcv, overwrite: false);
+    Assert.That(toRcv.Succeeded, Is.True, toRcv.Message);
+    Assert.That(VideoFormatRegistry.Detect(new FileInfo(rcv.FullName)), Is.EqualTo(VideoFormat.Vc1Rcv));
+
+    var openedRcv = VideoService.Open(rcv);
+    Assert.That(openedRcv, Is.Not.Null);
+    Assert.That(openedRcv!.FrameCount, Is.EqualTo(_FRAMES));
+    Assert.That(openedRcv.Frame(0), Is.Not.Null);
   }
 
   [Test]

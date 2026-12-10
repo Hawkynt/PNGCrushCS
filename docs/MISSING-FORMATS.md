@@ -48,8 +48,8 @@ issue quotes the recorded blocker and the route around it.
 | [Screen-capture video](#screen-capture-video) | [#526](https://github.com/Hawkynt/PNGCrushCS/issues/526) | 0 | 10 | 0 | 2 | 12 |
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 11 | 0 | 0 | 11 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 6 | 7 | 0 | 13 |
-| [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 18 | 0 | 18 |
-| **All** | | **558** | **147** | **274** | **9** | **988** |
+| [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 8 | 0 | 8 |
+| **All** | | **558** | **147** | **264** | **9** | **978** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -1143,19 +1143,9 @@ Raw codec byte streams and adaptive-streaming manifests. Tracked in [#529](https
 | --- | --- | --- | --- | --- | --- | --- |
 | HTTP Live Streaming playlist (HLS, M3U8) | Container | `.m3u8`, `.m3u` | demux + mux | missing | high | [#1563](https://github.com/Hawkynt/PNGCrushCS/issues/1563) |
 | MPEG-DASH Media Presentation Description (MPD) | Container | `.mpd` | demux + mux | missing | high | [#1564](https://github.com/Hawkynt/PNGCrushCS/issues/1564) |
-| AV1 Annex B length-delimited bitstream | Container | `.obu`, `.av1` | demux + mux | missing | medium | [#1565](https://github.com/Hawkynt/PNGCrushCS/issues/1565) |
-| Dirac / VC-2 elementary stream | Container | `.drc`, `.vc2` | demux + mux | missing | medium | [#1566](https://github.com/Hawkynt/PNGCrushCS/issues/1566) |
-| H.261 elementary stream | Container | `.h261` | demux + mux | missing | medium | [#1567](https://github.com/Hawkynt/PNGCrushCS/issues/1567) |
-| H.266/VVC Annex B byte stream | Container | `.vvc`, `.266`, `.h266` | demux + mux | missing | medium | [#1568](https://github.com/Hawkynt/PNGCrushCS/issues/1568) |
-| MPEG-4 Part 2 elementary stream | Container | `.m4v`, `.cmp`, `.xvid`, `.mpg4` | demux + mux | missing | medium | [#1569](https://github.com/Hawkynt/PNGCrushCS/issues/1569) |
-| Raw DV stream (DIF) | Container | `.dv`, `.dif` | demux + mux | missing | medium | [#1570](https://github.com/Hawkynt/PNGCrushCS/issues/1570) |
-| VC-1 elementary stream (SMPTE 421M Annex G/E) | Container | `.vc1` | demux + mux | missing | medium | [#1571](https://github.com/Hawkynt/PNGCrushCS/issues/1571) |
-| VC-1 RCV test bitstream (Annex L) | Container | `.rcv` | demux + mux | missing | medium | [#1572](https://github.com/Hawkynt/PNGCrushCS/issues/1572) |
 | Adobe HTTP Dynamic Streaming manifest (F4M) / F4F fragments | Container | `.f4m`, `.f4f` | demux + mux | missing | low | [#1573](https://github.com/Hawkynt/PNGCrushCS/issues/1573) |
 | AVS2-P2 (IEEE 1857.4) elementary stream | Container | `.avs2`, `.avs` | demux + mux | missing | low | [#1574](https://github.com/Hawkynt/PNGCrushCS/issues/1574) |
 | AVS3-P2 (IEEE 1857.10) elementary stream | Container | `.avs3` | demux + mux | missing | low | [#1575](https://github.com/Hawkynt/PNGCrushCS/issues/1575) |
 | Chinese AVS1-P2 (Jizhun) elementary stream | Container | `.cavs` | demux + mux | missing | low | [#1576](https://github.com/Hawkynt/PNGCrushCS/issues/1576) |
 | Microsoft Smooth Streaming manifest (ISM/ISMC) | Container | `.ismc`, `.ism`, `.isml` | demux + mux | missing | low | [#1577](https://github.com/Hawkynt/PNGCrushCS/issues/1577) |
 | MPEG-5 EVC Annex B byte stream | Container | `.evc` | demux + mux | missing | low | [#1578](https://github.com/Hawkynt/PNGCrushCS/issues/1578) |
-| Raw DNxHD / DNxHR stream (VC-3) | Container | `.dnxhd`, `.dnxhr`, `.vc3` | demux + mux | missing | low | [#1579](https://github.com/Hawkynt/PNGCrushCS/issues/1579) |
-| Samsung APV raw bitstream | Container | `.apv` | demux + mux | missing | low | [#1580](https://github.com/Hawkynt/PNGCrushCS/issues/1580) |
