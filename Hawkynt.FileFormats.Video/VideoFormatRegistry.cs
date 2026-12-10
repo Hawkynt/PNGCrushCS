@@ -163,10 +163,16 @@ public static class VideoFormatRegistry {
       }
     }
 
+    if (data.Length > _HEADER_READ_SIZE
+        && FileFormat.Filmstrip.FilmstripContainer.MatchesTrailer(
+          data.Span[^FileFormat.Filmstrip.FilmstripContainer.TrailerLength..],
+          data.Length))
+      return VideoFormat.Filmstrip;
+
     return VideoFormat.Unknown;
   }
 
-  /// <summary>Identifies the container a file belongs to, reading only its head.</summary>
+  /// <summary>Identifies the container a file belongs to, reading only its head (and trailer when needed).</summary>
   public static VideoFormat Detect(FileInfo file) {
     ArgumentNullException.ThrowIfNull(file);
     if (!file.Exists)
@@ -175,7 +181,19 @@ public static class VideoFormatRegistry {
     using var stream = file.OpenRead();
     var header = new byte[(int)Math.Min(_HEADER_READ_SIZE, stream.Length)];
     stream.ReadExactly(header);
-    return Detect(header);
+    var detected = Detect(header);
+    if (detected != VideoFormat.Unknown)
+      return detected;
+
+    if (stream.Length > _HEADER_READ_SIZE && stream.CanSeek) {
+      Span<byte> trailer = stackalloc byte[FileFormat.Filmstrip.FilmstripContainer.TrailerLength];
+      stream.Seek(-FileFormat.Filmstrip.FilmstripContainer.TrailerLength, SeekOrigin.End);
+      stream.ReadExactly(trailer);
+      if (FileFormat.Filmstrip.FilmstripContainer.MatchesTrailer(trailer, stream.Length))
+        return VideoFormat.Filmstrip;
+    }
+
+    return VideoFormat.Unknown;
   }
 
   // ============================================================================================

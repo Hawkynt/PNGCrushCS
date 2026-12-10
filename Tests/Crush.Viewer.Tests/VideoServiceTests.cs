@@ -204,6 +204,26 @@ public sealed class VideoServiceTests {
       Assert.That(containerFormats, Does.Contain(VideoFormat.MtvVideo));
       Assert.That(containerFormats, Does.Contain(VideoFormat.NcVideo));
       Assert.That(containerFormats, Does.Contain(VideoFormat.Pva));
+      Assert.That(containerFormats, Does.Contain(VideoFormat.Filmstrip));
+      Assert.That(containerFormats, Does.Contain(VideoFormat.SerVideo));
+      Assert.That(containerFormats, Does.Contain(VideoFormat.CavsVideo));
+      Assert.That(containerFormats, Does.Contain(VideoFormat.Avs2Video));
+      Assert.That(containerFormats, Does.Contain(VideoFormat.Avs3Video));
+      Assert.That(containerFormats, Does.Contain(VideoFormat.EvcVideo));
+      Assert.That(encoderNames, Does.Contain("Brute Force & Ignorance Video"));
+      Assert.That(encoderNames, Does.Contain("Commodore CDXL Video"));
+      Assert.That(encoderNames, Does.Contain("id Cinematic Video"));
+      Assert.That(encoderNames, Does.Contain("TDSC"));
+      Assert.That(containerFormats, Does.Contain(VideoFormat.H261Video));
+      Assert.That(containerFormats, Does.Contain(VideoFormat.Mpeg4Video));
+      Assert.That(containerFormats, Does.Contain(VideoFormat.DvVideo));
+      Assert.That(containerFormats, Does.Contain(VideoFormat.Vc1Rcv));
+      Assert.That(containerFormats, Does.Contain(VideoFormat.Vc1Video));
+      Assert.That(containerFormats, Does.Contain(VideoFormat.DnxHdVideo));
+      Assert.That(containerFormats, Does.Contain(VideoFormat.DiracVideo));
+      Assert.That(containerFormats, Does.Contain(VideoFormat.Av1AnnexB));
+      Assert.That(containerFormats, Does.Contain(VideoFormat.VvcVideo));
+      Assert.That(containerFormats, Does.Contain(VideoFormat.ApvVideo));
     });
   }
 
@@ -233,5 +253,111 @@ public sealed class VideoServiceTests {
     var openedSmj = VideoService.Open(smjTarget);
     Assert.That(openedSmj, Is.Not.Null);
     Assert.That(openedSmj!.FrameCount, Is.EqualTo(_FRAMES));
+  }
+
+  [Test]
+  public void FilmstripSerAndNewEncoders_ConvertAndOpenEndToEndInViewer() {
+    using var scratch = new ScratchFolder("video-batch3-viewer");
+    var (source, pictures) = _Film(scratch.Directory, "src.avi");
+
+    // Transcode AVI -> TDSC AVI and verify bit-exact round-trip through VideoService.Open.
+    var tdscTarget = new FileInfo(Path.Combine(scratch.Directory.FullName, "out-tdsc.avi"));
+    var tdscRes = VideoService.Convert(source, VideoFormat.Avi, CodecTag.FromCharacters("TDSC"), tdscTarget, overwrite: false);
+    Assert.That(tdscRes.Succeeded, Is.True, tdscRes.Message);
+    var tdscVideo = VideoService.Open(tdscTarget);
+    Assert.That(tdscVideo, Is.Not.Null);
+    Assert.That(tdscVideo!.FrameCount, Is.EqualTo(_FRAMES));
+    Assert.That(tdscVideo.Frame(0)!.ToRgb24(), Is.EqualTo(pictures[0].ToRgb24()));
+
+    // Transcode AVI -> uncompressed Filmstrip (.flm) and SER (.ser) and re-open in VideoService.
+    var flmTarget = new FileInfo(Path.Combine(scratch.Directory.FullName, "out.flm"));
+    var flmRes = VideoService.Convert(source, VideoFormat.Filmstrip, CodecTag.None, flmTarget, overwrite: false);
+    Assert.That(flmRes.Succeeded, Is.True, flmRes.Message);
+    var flmVideo = VideoService.Open(flmTarget);
+    Assert.That(flmVideo, Is.Not.Null);
+    Assert.That(flmVideo!.FrameCount, Is.EqualTo(_FRAMES));
+    Assert.That(flmVideo.Frame(0)!.ToRgb24(), Is.EqualTo(pictures[0].ToRgb24()));
+
+    var serTarget = new FileInfo(Path.Combine(scratch.Directory.FullName, "out.ser"));
+    var serRes = VideoService.Convert(source, VideoFormat.SerVideo, CodecTag.None, serTarget, overwrite: false);
+    Assert.That(serRes.Succeeded, Is.True, serRes.Message);
+    var serVideo = VideoService.Open(serTarget);
+    Assert.That(serVideo, Is.Not.Null);
+    Assert.That(serVideo!.FrameCount, Is.EqualTo(_FRAMES));
+    Assert.That(serVideo.Frame(0)!.ToRgb24(), Is.EqualTo(pictures[0].ToRgb24()));
+
+    // Transcode AVI -> BFI, CDXL, and id Cinematic containers using their new encoders and re-open.
+    foreach (var (fmt, tag, ext) in new[] {
+      (VideoFormat.Bfi, "BFIV", ".bfi"),
+      (VideoFormat.Cdxl, "CDXL", ".cdxl"),
+      (VideoFormat.Idcin, "IDCV", ".cin"),
+    }) {
+      var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "out" + ext));
+      var res = VideoService.Convert(source, fmt, CodecTag.FromCharacters(tag), target, overwrite: false);
+      Assert.That(res.Succeeded, Is.True, $"{fmt}: {res.Message}");
+      var opened = VideoService.Open(target);
+      Assert.That(opened, Is.Not.Null, $"{fmt}: VideoService.Open returned null");
+      Assert.That(opened!.FrameCount, Is.EqualTo(_FRAMES), $"{fmt}: frame count");
+    }
+  }
+
+  [Test]
+  public void ElementaryStreamContainersOpenStepAndConvertEndToEnd() {
+    using var scratch = new ScratchFolder("video-elementary");
+    var (sourceAvi, _) = _Film(scratch.Directory, "clip.avi");
+
+    // Transcode AVI -> MPEG-4 Part 2 elementary stream (.m4v), open in VideoService, step frames, convert to VC-1 RCV (.rcv).
+    var m4v = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.m4v"));
+    var toM4v = VideoService.Convert(sourceAvi, VideoFormat.Mpeg4Video, CodecTag.FromCharacters("mp4v"), m4v, overwrite: false);
+    Assert.That(toM4v.Succeeded, Is.True, toM4v.Message);
+    Assert.That(VideoFormatRegistry.Detect(new FileInfo(m4v.FullName)), Is.EqualTo(VideoFormat.Mpeg4Video));
+
+    var openedM4v = VideoService.Open(m4v);
+    Assert.That(openedM4v, Is.Not.Null);
+    Assert.That(openedM4v!.FrameCount, Is.EqualTo(_FRAMES));
+    Assert.That(openedM4v.Frame(0), Is.Not.Null);
+    Assert.That(openedM4v.Frame(_FRAMES - 1), Is.Not.Null);
+
+    var rcv = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.rcv"));
+    var toRcv = VideoService.Convert(m4v, VideoFormat.Vc1Rcv, CodecTag.FromCharacters("WMV3"), rcv, overwrite: false);
+    Assert.That(toRcv.Succeeded, Is.True, toRcv.Message);
+    Assert.That(VideoFormatRegistry.Detect(new FileInfo(rcv.FullName)), Is.EqualTo(VideoFormat.Vc1Rcv));
+
+    var openedRcv = VideoService.Open(rcv);
+    Assert.That(openedRcv, Is.Not.Null);
+    Assert.That(openedRcv!.FrameCount, Is.EqualTo(_FRAMES));
+    Assert.That(openedRcv.Frame(0), Is.Not.Null);
+  }
+
+  [Test]
+  [TestCase("M101", false)]
+  [TestCase("VBLE", false)]
+  [TestCase("MVHA", false)]
+  [TestCase("SPV1", true)]
+  [TestCase("CSCD", true)]
+  [TestCase("MWSC", true)]
+  [TestCase("WCMV", true)]
+  [TestCase("RSCC", true)]
+  [TestCase("tscc", true)]
+  [TestCase("MSCC", true)]
+  public void ViewerTranscodesOpensAndStepsThroughNewlyAddedLosslessEncoders(string fourcc, bool rgbLossless) {
+    using var scratch = new ScratchFolder($"video-transcode-{fourcc}");
+    var (file, pictures) = _Film(scratch.Directory, "clip.avi");
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, $"clip-{fourcc}.avi"));
+    var tag = CodecTag.FromCharacters(fourcc);
+
+    var result = VideoService.Convert(file, VideoFormat.Avi, tag, target, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+
+    var video = VideoService.Open(target);
+    Assert.That(video, Is.Not.Null);
+    Assert.Multiple(() => {
+      Assert.That(video!.FrameCount, Is.EqualTo(_FRAMES));
+      Assert.That(video.Frame(_FRAMES - 1), Is.Not.Null);
+      Assert.That(video.Frame(0), Is.Not.Null);
+      if (rgbLossless)
+        for (var i = 0; i < _FRAMES; ++i)
+          Assert.That(video.Frame(i)!.ToRgb24(), Is.EqualTo(pictures[i].ToRgb24()), $"{fourcc} frame {i}");
+    });
   }
 }

@@ -13,6 +13,7 @@ using FileFormat.InterplayMve;
 using FileFormat.Mjpeg;
 using FileFormat.MtvVideo;
 using FileFormat.NcVideo;
+using FileFormat.Mpeg4Video;
 using FileFormat.Ogg;
 using FileFormat.Pva;
 using FileFormat.RealMedia;
@@ -22,6 +23,7 @@ using FileFormat.RoqVideo;
 using FileFormat.SegaFilm;
 using FileFormat.Smjpeg;
 using FileFormat.Vmd;
+using FileFormat.Vc1Rcv;
 using FileFormat.Vqa;
 using FileFormat.Yuv4Mpeg;
 
@@ -308,6 +310,12 @@ public sealed class EncoderOracleTests {
     ("DeluxePaintAnm", ".anm", static (streams, packets) => VideoIO.Mux<FileFormat.DeluxePaintAnm.DeluxePaintAnmWriter>(streams, packets)),
     // Sierra VMD Video carries its frame layout in VMD's own header.
     ("Vmd", ".vmd", static (streams, packets) => VideoIO.Mux<VmdWriter>(streams, packets)),
+    // Nor have BFI, Commodore CDXL, or id Cinematic.
+    ("Bfi", ".bfi", static (streams, packets) => VideoIO.Mux<FileFormat.Bfi.BfiWriter>(streams, packets)),
+    ("Cdxl", ".cdxl", static (streams, packets) => VideoIO.Mux<FileFormat.Cdxl.CdxlWriter>(streams, packets)),
+    ("Idcin", ".cin", static (streams, packets) => VideoIO.Mux<FileFormat.Idcin.IdcinWriter>(streams, packets)),
+    ("Mpeg4Video", ".m4v", static (streams, packets) => VideoIO.Mux<Mpeg4VideoWriter>(streams, packets)),
+    ("Vc1Rcv", ".rcv", static (streams, packets) => VideoIO.Mux<Vc1RcvWriter>(streams, packets)),
   ];
 
   /// <summary>
@@ -328,6 +336,8 @@ public sealed class EncoderOracleTests {
     ("NcVideo", ".v", null, static (streams, packets) => VideoIO.Mux<NcVideoWriter>(streams, packets)),
     // FFmpeg's pva demuxer omits .p.extensions and caps pva_probe at 50 (< mpegvideo_probe's 51 on video-only PVA).
     ("Pva", ".pva", "pva", static (streams, packets) => VideoIO.Mux<PvaWriter>(streams, packets)),
+    ("Filmstrip", ".flm", null, static (streams, packets) => VideoIO.Mux<FileFormat.Filmstrip.FilmstripWriter>(streams, packets)),
+    ("SerVideo", ".ser", null, static (streams, packets) => VideoIO.Mux<FileFormat.SerVideo.SerVideoWriter>(streams, packets)),
   ];
 
   /// <summary>
