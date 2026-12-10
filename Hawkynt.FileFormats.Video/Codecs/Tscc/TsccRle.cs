@@ -30,6 +30,167 @@ internal static class TsccRle {
   private const byte _POSITION_CHANGE = 0x02;
 
   /// <summary>
+  /// Encodes a bottom-up canvas (whole picture when <paramref name="previous"/> is empty, or delta
+  /// escapes against <paramref name="previous"/>) into TSCC / generalized Microsoft RLE opcodes.
+  /// </summary>
+  internal static byte[] Encode(
+    ReadOnlySpan<byte> current,
+    ReadOnlySpan<byte> previous,
+    int width,
+    int height,
+    int bytesPerPixel
+  ) {
+    var hasPrevious = !previous.IsEmpty;
+    var stride = checked(width * bytesPerPixel);
+    var skipThreshold = bytesPerPixel == 1 ? 5 : 2;
+    using var output = new MemoryStream(Math.Max(64, current.Length / 2));
+
+    var penX = 0;
+    var penY = 0;
+
+    for (var y = 0; y < height; ++y) {
+      var rowAt = y * stride;
+      var x = 0;
+
+      while (x < width) {
+        if (hasPrevious && _PixelsEqual(current, previous, rowAt + x * bytesPerPixel, bytesPerPixel)) {
+          var unchanged = 1;
+          while (x + unchanged < width
+                 && _PixelsEqual(current, previous, rowAt + (x + unchanged) * bytesPerPixel, bytesPerPixel))
+            ++unchanged;
+
+          // Trailing unchanged pixels at the end of a row never need to be written at all.
+          if (x + unchanged == width) {
+            x = width;
+            break;
+          }
+
+          if (unchanged >= skipThreshold) {
+            x += unchanged;
+            continue;
+          }
+        }
+
+        _MovePenTo(output, ref penX, ref penY, x, y);
+
+        var runLen = 1;
+        while (runLen < 255
+               && x + runLen < width
+               && _PixelsEqual(current, current, rowAt + x * bytesPerPixel, rowAt + (x + runLen) * bytesPerPixel, bytesPerPixel)) {
+          if (hasPrevious && _CountUnchanged(current, previous, rowAt, x + runLen, width, bytesPerPixel) >= skipThreshold)
+            break;
+          ++runLen;
+        }
+
+        if (runLen >= 2) {
+          output.WriteByte((byte)runLen);
+          output.Write(current.Slice(rowAt + x * bytesPerPixel, bytesPerPixel));
+          x += runLen;
+          penX = x;
+          continue;
+        }
+
+        var maxLiteral = bytesPerPixel == 1 ? 254 : 255;
+        var litLen = 1;
+        while (litLen < maxLiteral && x + litLen < width) {
+          if (hasPrevious && _CountUnchanged(current, previous, rowAt, x + litLen, width, bytesPerPixel) >= skipThreshold)
+            break;
+          if (x + litLen + 1 < width
+              && _PixelsEqual(current, current, rowAt + (x + litLen) * bytesPerPixel, rowAt + (x + litLen + 1) * bytesPerPixel, bytesPerPixel)) {
+            // Stop literal run before a 3+ pixel repeat (or 2+ for multi-byte pixels).
+            if (bytesPerPixel > 1
+                || (x + litLen + 2 < width
+                    && _PixelsEqual(current, current, rowAt + (x + litLen) * bytesPerPixel, rowAt + (x + litLen + 2) * bytesPerPixel, bytesPerPixel)))
+              break;
+          }
+          ++litLen;
+        }
+
+        if (litLen < 3) {
+          for (var i = 0; i < litLen; ++i) {
+            output.WriteByte(1);
+            output.Write(current.Slice(rowAt + (x + i) * bytesPerPixel, bytesPerPixel));
+          }
+        } else {
+          output.WriteByte(_ESCAPE);
+          output.WriteByte((byte)litLen);
+          output.Write(current.Slice(rowAt + x * bytesPerPixel, litLen * bytesPerPixel));
+          if (bytesPerPixel == 1 && (litLen & 1) != 0)
+            output.WriteByte(0);
+        }
+
+        x += litLen;
+        penX = x;
+      }
+    }
+
+    output.WriteByte(_ESCAPE);
+    output.WriteByte(_END_OF_BITMAP);
+    return output.ToArray();
+  }
+
+  private static void _MovePenTo(Stream output, ref int penX, ref int penY, int targetX, int targetY) {
+    if (penX == targetX && penY == targetY)
+      return;
+
+    if (targetY > penY && (targetX < penX || (targetX == 0 && targetY - penY <= 3))) {
+      var lines = targetX == 0 && targetY - penY <= 3 ? targetY - penY : 1;
+      for (var i = 0; i < lines; ++i) {
+        output.WriteByte(_ESCAPE);
+        output.WriteByte(_END_OF_LINE);
+      }
+      penX = 0;
+      penY += lines;
+    }
+
+    while (penX < targetX || penY < targetY) {
+      var dx = Math.Min(255, targetX - penX);
+      var dy = Math.Min(255, targetY - penY);
+      output.WriteByte(_ESCAPE);
+      output.WriteByte(_POSITION_CHANGE);
+      output.WriteByte((byte)dx);
+      output.WriteByte((byte)dy);
+      penX += dx;
+      penY += dy;
+    }
+  }
+
+  private static int _CountUnchanged(
+    ReadOnlySpan<byte> current,
+    ReadOnlySpan<byte> previous,
+    int rowAt,
+    int startX,
+    int width,
+    int bytesPerPixel
+  ) {
+    var count = 0;
+    while (startX + count < width
+           && _PixelsEqual(current, previous, rowAt + (startX + count) * bytesPerPixel, bytesPerPixel))
+      ++count;
+    return count;
+  }
+
+  private static bool _PixelsEqual(ReadOnlySpan<byte> a, ReadOnlySpan<byte> b, int offset, int bytesPerPixel) {
+    for (var i = 0; i < bytesPerPixel; ++i)
+      if (a[offset + i] != b[offset + i])
+        return false;
+    return true;
+  }
+
+  private static bool _PixelsEqual(
+    ReadOnlySpan<byte> a,
+    ReadOnlySpan<byte> b,
+    int offsetA,
+    int offsetB,
+    int bytesPerPixel
+  ) {
+    for (var i = 0; i < bytesPerPixel; ++i)
+      if (a[offsetA + i] != b[offsetB + i])
+        return false;
+    return true;
+  }
+
+  /// <summary>
   /// Walks one run-length coded picture onto a canvas.
   /// </summary>
   /// <param name="data">The decompressed bytes, starting at the first opcode.</param>

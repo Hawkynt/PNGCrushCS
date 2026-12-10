@@ -5350,6 +5350,7 @@ whose second JPEG is missing or truncated; two fields whose decoded pictures dis
 or pixel format; a two-field packet whose row parity nothing states; and a container stating a picture
 size larger than the one its own JPEG codes.
 
+
 ## 📜 License
 
 LGPL-3.0-or-later.
@@ -5730,6 +5731,22 @@ Smacker codes nothing for the pixels such a picture would leave over and no samp
 stream whose header states none of its four tables, which would decode every block of every picture to
 the same descriptor; a tree section shorter than the tables it declares; and a palette chunk whose copy
 block reaches past the palette's own 256 entries.
+
+
+### Lossless AVI encoders: M101, VBLE, MVHA, SPV1, CSCD, MWSC, WCMV, RSCC, TSCC, MSCC
+
+All ten encoders are this package's own clean-room inverses of the corresponding decoders, because FFmpeg ships no encoder for any of them (rung 1 reference decoders under LGPL-2.1-or-later in FFmpeg, verified independently by decoding muxed AVI clips with FFmpeg n9.1).
+
+- **Matrox Uncompressed SD (`M101`)**: writes 8-bit packed YUYV and 10-bit 16-pixel/40-byte groups with the 24-byte Matrox AVI trailer (`extra[8]` bit depth, `extra[12]` field flags, `extra[20..24]` stride) in progressive, top-field-first, and bottom-field-first layouts. Verified bit-exact in FFmpeg n9.1 (`yuv422p` and `yuv422p10le`) at 720x486, 720x576, 64x48 (TFF/BFF), and 2x2.
+- **VBLE Lossless (`VBLE`)**: writes version-1 YUV 4:2:0 left/median-predicted residuals with reverse-unary lengths followed by zig-zag payload bits. Verified bit-exact in FFmpeg n9.1 (`yuv420p`) at 320x240, 64x48, 18x14, and 2x2; odd dimensions refused.
+- **MidiVid Archive (`MVHA`)**: writes bottom-up YUV 4:2:2 left/median-predicted residuals in both `LZYV` (zlib) and `HUFY` (adaptive per-frame Huffman tree, including single-symbol frames) modes, defaulting to the smaller payload. Verified bit-exact in FFmpeg n9.1 (`yuv422p`) across both modes at 320x240, 64x48, 16x17, and 2x2; odd widths refused.
+- **Screenpresso (`SPV1`)**: writes bottom-up 4-byte-padded keyframes and additive modulo-256 deltas behind zlib at 16 (RGB555), 24 (BGR24), and 32 (BGR0) bpp. Verified bit-exact in FFmpeg n9.1 at 320x240, 64x48, 33x17, and 1x1.
+- **CamStudio (`CSCD`)**: writes bottom-up 4-byte-padded keyframes and additive modulo-256 deltas in both zlib (method 1) and pure-managed LZO1X (`Lzo1x.Compress`, method 0) modes at 16, 24, and 32 bpp; 8-bit refused. Verified bit-exact in FFmpeg n9.1 across both modes and all three depths at 320x240, 64x48, 33x17, and 1x1.
+- **MatchWare (`MWSC`)**: writes bottom-up 24-bit BGR RLE commands (short runs 1..254, extended 32-bit runs opcode 0, and copy-from-previous opcode 255) inside zlib. Verified bit-exact in FFmpeg n9.1 at 320x240, 33x17, and 1x1.
+- **WinCAM (`WCMV`)**: writes 16 (`Rgb565`), 24 (`Bgr24`), and 32 (`Bgra32`) bpp dirty-band updates with 2-byte zero-block unchanged packets and raw (<= 5) or zlib (> 5) descriptor tables plus zlib pixels. Verified bit-exact in FFmpeg n9.1 (`rgb24` and native `rgb565le`) at 320x240, 64x48, 33x17, and 1x1.
+- **innoHeim/Rsupport (`RSCC` / `ISCC`)**: writes 8 (palettised with AVI palette), 16 (RGB555), 24 (BGR24), and 32 (BGR0/BGRA) bpp dirty-tile updates, choosing raw or zlib independently for both tile tables (> 5 tiles) and pixel payloads. Verified bit-exact in FFmpeg n9.1 for both `RSCC` (all four depths) and `ISCC` (24/32 bpp) at 320x240, 64x48, 33x17, and 1x1.
+- **TechSmith (`TSCC`)**: writes generalized bottom-up Microsoft RLE (`TsccRle.Encode`) behind zlib at 8 (palettised), 16 (RGB555), 24 (BGR24), and 32 (BGRA32) bpp with delta skip escapes. Verified bit-exact in FFmpeg n9.1 across all four depths at 320x240, 64x48, 33x17, and 1x1.
+- **Mandsoft / Screen Recorder Gold (`MSCC` / `SRGC`)**: writes intra-only generalized bottom-up Microsoft RLE behind obfuscated (`MSCC`) or plain (`SRGC`) zlib at 8 (palettised), 16 (RGB555), 24 (BGR24), and 32 (BGRA32) bpp. Verified bit-exact in FFmpeg n9.1 for both tags across all four depths at 320x240, 64x48, 33x17, and 1x1.
 
 
 ## 📜 License
