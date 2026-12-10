@@ -473,10 +473,11 @@ internal static class FFmpegOracle {
   /// On short clips <c>avformat_find_stream_info</c> consumes the trailing <c>command == 2</c> word
   /// and leaves the stream at EOF; the subsequent <c>idcin_read_packet</c> call reads zero bytes and
   /// logs <c>incomplete packet</c> before returning <c>AVERROR_EOF</c>, having already decoded every
-  /// picture with zero decode errors.
+  /// picture with zero decode errors. FFmpeg 8 logs it under the bare demuxer name
+  /// (<c>[idcin @ 0x…]</c>), FFmpeg 9 under the input (<c>[in#0/idcin @ 0x…]</c>); both are matched.
   /// </remarks>
   private static bool _IsIdcinReachingTheEndOfItsFile(string line)
-    => line.Contains("/idcin @ ", StringComparison.Ordinal)
+    => (line.StartsWith("[idcin @ ", StringComparison.Ordinal) || line.Contains("/idcin @ ", StringComparison.Ordinal))
        && line.EndsWith("incomplete packet", StringComparison.Ordinal);
 
   /// <summary>
@@ -488,12 +489,19 @@ internal static class FFmpegOracle {
   /// stopping before the 36-byte <c>Rand</c> trailer, handing that trailer to <c>rawvideo</c> as a
   /// 36-byte packet after all N frames have already been decoded cleanly. Scoped strictly to
   /// <c>.flm</c> inputs and exact 36-byte packet-size diagnostics so real decode errors cannot hide.
+  /// <para/>
+  /// The decoder words it differently by version: older builds say <c>Invalid buffer size, packet size
+  /// 36 &lt; expected frame_size …</c> and fail the submission with <c>Invalid argument</c>; FFmpeg 8
+  /// and 9 say <c>Packet too small (36)</c> and fail it with <c>Invalid data found when processing
+  /// input</c>. Both spellings are matched so the check does not depend on the runner's FFmpeg.
   /// </remarks>
   private static bool _IsFilmstripTrailerReadAsPacket(string line)
     => (line.StartsWith("[rawvideo @ ", StringComparison.Ordinal)
-        && line.Contains("Invalid buffer size, packet size 36 < expected frame_size ", StringComparison.Ordinal))
+        && (line.Contains("Invalid buffer size, packet size 36 < expected frame_size ", StringComparison.Ordinal)
+            || line.EndsWith("Packet too small (36)", StringComparison.Ordinal)))
        || (line.Contains("/rawvideo @ ", StringComparison.Ordinal)
-           && line.EndsWith("Error submitting packet to decoder: Invalid argument", StringComparison.Ordinal));
+           && (line.EndsWith("Error submitting packet to decoder: Invalid argument", StringComparison.Ordinal)
+               || line.EndsWith("Error submitting packet to decoder: Invalid data found when processing input", StringComparison.Ordinal)));
 
   private static (int Width, int Height)? _PngSize(string path) {
     try {
