@@ -495,27 +495,43 @@ internal static class FFmpegOracle {
   /// after <c>DONE</c> at exact EOF reads 0 and returns <c>AVERROR_INVALIDDATA</c>.
   /// </summary>
   private static bool _IsSmjpegReachingTheEndOfItsFile(string line)
-    => line.Contains("/smjpeg @ ", StringComparison.Ordinal)
-       && (line.EndsWith("unknown chunk 0", StringComparison.Ordinal)
-           || line.EndsWith("Error during demuxing: Invalid data found when processing input", StringComparison.Ordinal));
+    => _IsFromDemuxer(line, "smjpeg")
+       && (line.EndsWith("unknown chunk 0", StringComparison.Ordinal) || _IsDemuxerGivingUpAtTheEnd(line));
 
   /// <summary>
   /// The EOF line FFmpeg's NC camera demuxer prints on every valid file: <c>nc_read_packet</c> returns
-  /// <c>AVERROR_INVALIDDATA</c> rather than <c>AVERROR_EOF</c> when <c>avio_feof</c> is reached.
+  /// an error (<c>AVERROR(EIO)</c> in FFmpeg 8, <c>AVERROR_INVALIDDATA</c> in 9) rather than <c>AVERROR_EOF</c> when <c>avio_feof</c> is reached.
   /// </summary>
   private static bool _IsNcReachingTheEndOfItsFile(string line)
-    => line.Contains("/nc @ ", StringComparison.Ordinal)
-       && line.EndsWith("Error during demuxing: Invalid data found when processing input", StringComparison.Ordinal);
+    => _IsFromDemuxer(line, "nc") && _IsDemuxerGivingUpAtTheEnd(line);
 
   /// <summary>
   /// The EOF lines FFmpeg's TechnoTrend PVA demuxer prints on every valid file: <c>read_part_of_packet</c>
   /// reads <c>avio_rb16</c> without testing <c>avio_feof</c>, returning 0 (<c>invalid syncword</c>) and
-  /// <c>AVERROR_INVALIDDATA</c> at EOF after every video packet has been demuxed.
+  /// an error (<c>AVERROR(EIO)</c> in FFmpeg 8, <c>AVERROR_INVALIDDATA</c> in 9) at EOF after every video packet has been demuxed.
   /// </summary>
   private static bool _IsPvaReachingTheEndOfItsFile(string line)
-    => line.Contains("/pva @ ", StringComparison.Ordinal)
-       && (line.EndsWith("invalid syncword", StringComparison.Ordinal)
-           || line.EndsWith("Error during demuxing: Invalid data found when processing input", StringComparison.Ordinal));
+    => _IsFromDemuxer(line, "pva")
+       && (line.EndsWith("invalid syncword", StringComparison.Ordinal) || _IsDemuxerGivingUpAtTheEnd(line));
+
+  /// <summary>Whether a line was logged by the named demuxer, in either FFmpeg's 8 or 9 spelling.</summary>
+  /// <remarks>
+  /// FFmpeg 8 logs a demuxer's own complaints under its bare name (<c>[pva @ 0x…]</c>) and FFmpeg 9
+  /// under the input it belongs to (<c>[in#0/pva @ 0x…]</c>); the demux thread's closing line carries
+  /// the input prefix in both. Matching only one spelling makes a check pass on one machine and fail
+  /// on the next for no reason in the bytes.
+  /// </remarks>
+  private static bool _IsFromDemuxer(string line, string demuxer)
+    => line.StartsWith($"[{demuxer} @ ", StringComparison.Ordinal)
+       || line.Contains($"/{demuxer} @ ", StringComparison.Ordinal);
+
+  /// <summary>
+  /// The demux thread's closing line when a demuxer answers end-of-file with an error code instead of
+  /// <c>AVERROR_EOF</c>: <c>AVERROR(EIO)</c> up to FFmpeg 8, <c>AVERROR_INVALIDDATA</c> from FFmpeg 9.
+  /// </summary>
+  private static bool _IsDemuxerGivingUpAtTheEnd(string line)
+    => line.EndsWith("Error during demuxing: Invalid data found when processing input", StringComparison.Ordinal)
+       || line.EndsWith("Error during demuxing: Input/output error", StringComparison.Ordinal);
 
   private static (int Width, int Height)? _PngSize(string path) {
     try {
