@@ -1,5 +1,6 @@
 using System;
 using System.Buffers.Binary;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -96,8 +97,12 @@ public sealed class DiracVideoContainerTests {
       Assert.That(streams[0].Codec, Is.EqualTo(CodecTag.FromCharacters("drac")));
       Assert.That(streams[0].Width, Is.EqualTo(720));
       Assert.That(streams[0].Height, Is.EqualTo(576));
-      Assert.That(packets, Has.Count.EqualTo(3));
-      Assert.That(packets.All(static p => p.IsKeyFrame), Is.True);
+      // Three pictures, each packet closing on one, and the last end-of-sequence unit on its own —
+      // the units FFmpeg's dirac_parser.c hands out.
+      Assert.That(packets, Has.Count.EqualTo(4));
+      Assert.That(packets.Take(3).All(static p => p.IsKeyFrame), Is.True);
+      Assert.That(packets[3].Data.Length, Is.EqualTo(13));
+      Assert.That(packets[1].Data.Span[4], Is.EqualTo(DiracVideoReader.ParseCodeEndOfSequence));
     });
 
     var remuxed = VideoIO.Mux<DiracVideoWriter>(streams, packets);
@@ -157,7 +162,13 @@ public sealed class DiracVideoContainerTests {
         Assert.That(streams[0].Width, Is.EqualTo(64));
         Assert.That(streams[0].Height, Is.EqualTo(48));
         Assert.That(streams[0].FrameRate, Is.EqualTo(new Rational(25, 1)));
-        Assert.That(packets, Has.Count.EqualTo(3));
+        Assert.That(packets, Has.Count.EqualTo(4));
+        // FFmpeg's parser loses an end-of-sequence unit that another sequence follows (the next
+        // sequence header's prev_parse_offset is zero, so the unit never joins the chain); here it
+        // opens the next packet, so a remux keeps every byte.
+        Assert.That(
+          packets.Select(static (p, i) => p.Data.Length - (i > 0 && p.Data.Length > 13 && p.Data.Span[4] == DiracVideoReader.ParseCodeEndOfSequence ? 13 : 0)).ToList(),
+          Is.EqualTo(_FfprobePacketSizes(drcPath)));
       });
 
       var remuxed = VideoIO.Mux<DiracVideoWriter>(streams, packets);
@@ -170,6 +181,15 @@ public sealed class DiracVideoContainerTests {
     } finally {
       try { dir.Delete(recursive: true); } catch { /* ignore */ }
     }
+  }
+
+  private static List<int> _FfprobePacketSizes(string path) {
+    var ffprobe = Path.Combine(Path.GetDirectoryName(FFmpegOracle.ExecutablePath!)!, "ffprobe");
+    return _Run(ffprobe, "-hide_banner", "-loglevel", "error", "-show_packets", "-f", "dirac", path)
+      .Split('\n')
+      .Where(static l => l.StartsWith("size=", StringComparison.Ordinal))
+      .Select(static l => int.Parse(l["size=".Length..].Trim()))
+      .ToList();
   }
 
   private static string _Run(string exe, params string[] args) {

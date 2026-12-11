@@ -150,7 +150,7 @@ internal static class VvcVideoReader {
     if (!bits.TrySkip(4 + 4) // sps_seq_parameter_set_id, sps_video_parameter_set_id
         || !bits.TryRead(3, out var maxSublayersMinus1)
         || !bits.TryRead(2, out var chromaFormatIdc)
-        || !bits.TrySkip(2) // sps_log2_ctu_size_minus5
+        || !bits.TryRead(2, out var log2CtuSizeMinus5)
         || !bits.TryRead(1, out var ptlDpbHrdPresent))
       return false;
 
@@ -176,11 +176,12 @@ internal static class VvcVideoReader {
     if (!bits.TryRead(1, out var conformanceWindow))
       return false;
 
+    int left = 0, right = 0, top = 0, bottom = 0;
     if (conformanceWindow == 1) {
-      if (!bits.TryReadUe(out var left)
-          || !bits.TryReadUe(out var right)
-          || !bits.TryReadUe(out var top)
-          || !bits.TryReadUe(out var bottom))
+      if (!bits.TryReadUe(out left)
+          || !bits.TryReadUe(out right)
+          || !bits.TryReadUe(out top)
+          || !bits.TryReadUe(out bottom))
         return false;
 
       var subWidthC = chromaFormatIdc is 1 or 2 ? 2 : 1;
@@ -194,10 +195,10 @@ internal static class VvcVideoReader {
     }
 
     var bitDepth = 8;
-    if (bits.TryRead(1, out var subpicInfoPresent) && subpicInfoPresent == 0) {
+    if (bits.TryRead(1, out var subpicInfoPresent)
+        && (subpicInfoPresent == 0 || _TrySkipSubpictureInfo(ref bits, maxWidth, maxHeight, log2CtuSizeMinus5 + 5)))
       if (bits.TryReadUe(out var bitDepthMinus8) && bitDepthMinus8 is >= 0 and <= 8)
         bitDepth = 8 + bitDepthMinus8;
-    }
 
     info = new(width, height, bitDepth, chromaFormatIdc);
     return true;
@@ -254,6 +255,65 @@ internal static class VvcVideoReader {
     return new(data, stream, metadata);
   }
 
+  /// <summary>
+  /// Skips the SPS subpicture layout (ITU-T H.266 clause 7.3.2.4, <c>sps_subpic_info_present_flag</c>
+  /// set), which stands between the conformance window and <c>sps_bitdepth_minus8</c>.
+  /// </summary>
+  /// <remarks>Field widths follow FFmpeg's <c>cbs_h266_syntax_template.c</c> (LGPL-2.1-or-later).</remarks>
+  private static bool _TrySkipSubpictureInfo(ref BitCursor bits, int maxWidth, int maxHeight, int log2CtbSize) {
+    if (!bits.TryReadUe(out var numSubpicsMinus1) || numSubpicsMinus1 > 1000)
+      return false;
+
+    var independent = 1;
+    var sameSize = 0;
+    if (numSubpicsMinus1 > 0 && (!bits.TryRead(1, out independent) || !bits.TryRead(1, out sameSize)))
+      return false;
+
+    if (numSubpicsMinus1 > 0) {
+      var ctbSize = 1 << log2CtbSize;
+      var widthInCtbs = (maxWidth + ctbSize - 1) >> log2CtbSize;
+      var heightInCtbs = (maxHeight + ctbSize - 1) >> log2CtbSize;
+      var widthBits = _CeilLog2(widthInCtbs);
+      var heightBits = _CeilLog2(heightInCtbs);
+      var wide = maxWidth > ctbSize;
+      var tall = maxHeight > ctbSize;
+      for (var i = 0; i <= numSubpicsMinus1; ++i) {
+        if (i == 0 || sameSize == 0) {
+          if (i > 0 && wide && !bits.TrySkip(widthBits)) // sps_subpic_ctu_top_left_x
+            return false;
+          if (i > 0 && tall && !bits.TrySkip(heightBits)) // sps_subpic_ctu_top_left_y
+            return false;
+          if (i < numSubpicsMinus1 && wide && !bits.TrySkip(widthBits)) // sps_subpic_width_minus1
+            return false;
+          if (i < numSubpicsMinus1 && tall && !bits.TrySkip(heightBits)) // sps_subpic_height_minus1
+            return false;
+        }
+
+        if (independent == 0 && !bits.TrySkip(2)) // treated_as_pic, loop_filter_across_subpic
+          return false;
+      }
+    }
+
+    if (!bits.TryReadUe(out var idLenMinus1) || idLenMinus1 > 15
+        || !bits.TryRead(1, out var mappingSignalled))
+      return false;
+    if (mappingSignalled == 1) {
+      if (!bits.TryRead(1, out var mappingPresent))
+        return false;
+      if (mappingPresent == 1 && !bits.TrySkip((numSubpicsMinus1 + 1) * (idLenMinus1 + 1)))
+        return false;
+    }
+
+    return true;
+  }
+
+  private static int _CeilLog2(int value) {
+    var bits = 0;
+    while ((1 << bits) < value)
+      ++bits;
+    return bits;
+  }
+
   private static bool _TrySkipProfileTierLevel(ref BitCursor bits, int maxSublayersMinus1) {
     // profileTierPresentFlag == 1 for SPS (ITU-T H.266 clause 7.3.3.1).
     if (!bits.TrySkip(7 + 1 + 8 + 1 + 1)) // general_profile_idc, general_tier_flag, general_level_idc, frame_only, multilayer
@@ -264,8 +324,9 @@ internal static class VvcVideoReader {
       return false;
 
     if (gciPresent == 1) {
-      // Skip fixed 81 general constraint bits + gci_num_reserved_bits (8 bits) + reserved bits.
-      if (!bits.TrySkip(81) || !bits.TryRead(8, out var numReserved) || !bits.TrySkip(numReserved))
+      // The 71 constraint bits of the first edition, gci_num_additional_bits, then that many
+      // additional and reserved bits (the six second-edition flags among them).
+      if (!bits.TrySkip(71) || !bits.TryRead(8, out var numAdditional) || !bits.TrySkip(numAdditional))
         return false;
     }
 

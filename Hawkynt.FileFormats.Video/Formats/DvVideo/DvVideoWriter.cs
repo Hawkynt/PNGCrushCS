@@ -7,6 +7,7 @@ using FileFormat.Core;
 namespace FileFormat.DvVideo;
 
 /// <summary>Writes raw DV DIF frames, optionally embedding 16-bit PCM audio into audio DIF blocks.</summary>
+[VerifiedBy(ConformanceOracle.FFmpeg)]
 public sealed class DvVideoWriter : IVideoContainerWriter<DvVideoWriter> {
 
   private static readonly CodecTag[] _ACCEPTED_VIDEO = [

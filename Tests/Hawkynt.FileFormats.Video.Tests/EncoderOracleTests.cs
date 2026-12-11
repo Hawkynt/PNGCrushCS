@@ -5,9 +5,11 @@ using System.Linq;
 using System.Text;
 using FileFormat.Avi;
 using FileFormat.Core;
+using FileFormat.DvVideo;
 using FileFormat.Ea;
 using FileFormat.FlicVideo;
 using FileFormat.Flv;
+using FileFormat.H261Video;
 using FileFormat.Matroska;
 using FileFormat.InterplayMve;
 using FileFormat.Mjpeg;
@@ -187,8 +189,14 @@ public sealed class EncoderOracleTests {
       })
       .ThenBy(static e => e.CodecName, StringComparer.Ordinal);
 
+    // A container that names its codec at creation refuses the others at once; try what it takes
+    // first, so a container of one codec does not trial-encode every other one at its size.
+    var size = _ContainerPictureSizes.GetValueOrDefault(container, (64, 48));
+    var format = VideoFormatRegistry.AllFormats.FirstOrDefault(f => f.Name == container);
+    encoders = encoders.OrderBy(e => format != null && _Takes(format.Format, e, size) ? 0 : 1);
+
     foreach (var encoder in encoders) {
-      var (accepted, why) = _AskFFmpegAbout(encoder, container, [(64, 48)]);
+      var (accepted, why) = _AskFFmpegAbout(encoder, container, [size]);
       if (accepted)
         return (true, $"{encoder.CodecName}: {why}");
 
@@ -196,6 +204,18 @@ public sealed class EncoderOracleTests {
     }
 
     return (false, detail);
+  }
+
+  private static bool _Takes(VideoFormat format, VideoCodecEncoderEntry entry, (int Width, int Height) size) {
+    try {
+      VideoFormatRegistry.Mux(format, [new MediaStreamInfo {
+        Index = 0, Kind = MediaStreamKind.Video, Codec = entry.Codec, Handler = entry.Codec,
+        Width = size.Width, Height = size.Height, TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
+      }], []);
+      return true;
+    } catch (Exception) {
+      return false;
+    }
   }
 
   // ============================================================================================
@@ -316,7 +336,16 @@ public sealed class EncoderOracleTests {
     ("Idcin", ".cin", static (streams, packets) => VideoIO.Mux<FileFormat.Idcin.IdcinWriter>(streams, packets)),
     ("Mpeg4Video", ".m4v", static (streams, packets) => VideoIO.Mux<Mpeg4VideoWriter>(streams, packets)),
     ("Vc1Rcv", ".rcv", static (streams, packets) => VideoIO.Mux<Vc1RcvWriter>(streams, packets)),
+    // The raw H.261 and DV streams carry one codec each, at the picture sizes it defines.
+    ("H261Video", ".h261", static (streams, packets) => VideoIO.Mux<H261VideoWriter>(streams, packets)),
+    ("DvVideo", ".dv", static (streams, packets) => VideoIO.Mux<DvVideoWriter>(streams, packets)),
   ];
+
+  /// <summary>Containers whose one codec takes no picture of the usual trial size, and the size it does take.</summary>
+  private static readonly Dictionary<string, (int Width, int Height)> _ContainerPictureSizes = new(StringComparer.Ordinal) {
+    ["H261Video"] = (176, 144),
+    ["DvVideo"] = (720, 576),
+  };
 
   /// <summary>
   /// Containers that prove a muxer and can prove nothing about a codec.

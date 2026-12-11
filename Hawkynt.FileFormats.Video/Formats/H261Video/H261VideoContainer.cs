@@ -7,12 +7,14 @@ using FileFormat.Core;
 
 namespace FileFormat.H261Video;
 
-/// <summary>A raw ITU-T H.261 elementary video stream, split at byte-aligned picture start codes.</summary>
+/// <summary>A raw ITU-T H.261 elementary video stream, split into pictures at its picture start codes.</summary>
 /// <remarks>
 /// Derived from ITU-T Recommendation H.261 clause 4.2.1 (20-bit picture start code <c>0x00010</c>,
 /// 5-bit temporal reference, 6-bit PTYPE, PEI/PSPARE, followed by 16-bit group-of-blocks start code
-/// <c>0x0001</c> and 4-bit non-zero group number) and cross-checked against FFmpeg's LGPL-2.1-or-later
-/// <c>libavformat/h261dec.c</c> and <c>libavcodec/h261_parser.c</c>.
+/// <c>0x0001</c> and 4-bit non-zero group number). The picture split is converted from FFmpeg's
+/// LGPL-2.1-or-later <c>libavcodec/h261_parser.c</c>: start codes are found at any bit, since an
+/// encoder need not align them, and the cut falls on the byte FFmpeg cuts at, so packets match
+/// <c>ffprobe -f h261</c> one for one.
 /// </remarks>
 [FormatMimeType("video/H261", "video/h261", "video/x-h261")]
 public sealed class H261VideoContainer : IVideoContainerReader<H261VideoContainer> {
@@ -75,23 +77,69 @@ public sealed class H261VideoContainer : IVideoContainerReader<H261VideoContaine
     var data = container.Data;
     var start = 0;
     long picture = 0;
-    while (start < data.Length) {
-      var next = _FindNextPictureStart(data.Span, start + 3);
-      var end = next < 0 ? data.Length : next;
-      var isKey = picture == 0 || _HasFreezePictureRelease(data.Span, start);
-      yield return new(
-        0,
-        data.Slice(start, end - start),
-        PresentationTimestamp: null,
-        DecodeTimestamp: picture,
-        IsKeyFrame: isKey);
+    foreach (var end in _PictureEnds(data)) {
+      yield return _Packet(data.Slice(start, end - start), picture++);
+      start = end;
+    }
 
-      if (next < 0)
+    if (start < data.Length)
+      yield return _Packet(data[start..], picture);
+  }
+
+  private static CodedPacket _Packet(ReadOnlyMemory<byte> data, long picture)
+    => new(
+      0,
+      data,
+      PresentationTimestamp: null,
+      DecodeTimestamp: picture,
+      IsKeyFrame: picture == 0 || _HasFreezePictureRelease(data.Span));
+
+  /// <summary>Where each picture but the last ends, cut where FFmpeg's <c>h261_parser.c</c> cuts.</summary>
+  /// <remarks>
+  /// The parser shifts the stream a byte at a time through a 32-bit window and looks for the 20-bit
+  /// start code at each of eight bit offsets; having found the start of one picture, the next match
+  /// ends it two bytes before the byte that completed the match. After a cut it resumes at the cut
+  /// with the window's low bytes replaced by <c>0xFF00</c>, so it finds the code it cut at once more as
+  /// the start of the following picture.
+  /// </remarks>
+  private static IEnumerable<int> _PictureEnds(ReadOnlyMemory<byte> data) {
+    var length = data.Length;
+    var state = 0u;
+    var i = 0;
+    while (true) {
+      var found = false;
+      for (; i < length && !found; ++i) {
+        state = (state << 8) | data.Span[i];
+        found = _HoldsStartCode(state);
+      }
+
+      if (!found)
         yield break;
 
-      start = next;
-      ++picture;
+      var end = -1;
+      for (; i < length; ++i) {
+        state = (state << 8) | data.Span[i];
+        if (_HoldsStartCode(state)) {
+          end = i - 2;
+          break;
+        }
+      }
+
+      if (end < 0)
+        yield break;
+
+      yield return end;
+      state = (state >> 24) + 0xFF00;
+      i = end;
     }
+  }
+
+  private static bool _HoldsStartCode(uint state) {
+    for (var shift = 0; shift < 8; ++shift)
+      if (((state >> shift) & 0xFFFFF0) == 0x000100)
+        return true;
+
+    return false;
   }
 
   public static IEnumerable<CodedPacket> ReadPackets(H261VideoContainer container, int streamIndex)
@@ -102,8 +150,9 @@ public sealed class H261VideoContainer : IVideoContainerReader<H261VideoContaine
     return new() { Streams = [new(0, MediaStreamKind.Video, _CODEC)] };
   }
 
+  /// <summary>Whether <paramref name="data"/> opens with a picture start code, whole or cut as the parser cuts it.</summary>
   internal static bool IsPictureStart(ReadOnlySpan<byte> data)
-    => _IsPictureStartCode(data, 0);
+    => H261PictureHeader.StartCodeEndAtPacketStart(data) >= 0;
 
   private static H261VideoContainer _Open(ReadOnlyMemory<byte> data) {
     if (!_TryParsePictureHeader(data.Span, 0, out var header, out _))
@@ -118,8 +167,15 @@ public sealed class H261VideoContainer : IVideoContainerReader<H261VideoContaine
       && data[offset + 1] == 0x01
       && (data[offset + 2] & 0xF0) == 0x00;
 
-  private static bool _HasFreezePictureRelease(ReadOnlySpan<byte> data, int offset)
-    => offset >= 0 && offset <= data.Length - 4 && (data[offset + 3] & 0x10) != 0;
+  /// <summary>PTYPE bit 3, Freeze Picture Release: after the start code, five bits of TR and two of PTYPE.</summary>
+  private static bool _HasFreezePictureRelease(ReadOnlySpan<byte> packet) {
+    var codeEnd = H261PictureHeader.StartCodeEndAtPacketStart(packet);
+    if (codeEnd < 0)
+      return false;
+
+    var bit = codeEnd + 5 + 2;
+    return bit < packet.Length * 8 && (packet[bit >> 3] & (0x80 >> (bit & 7))) != 0;
+  }
 
   private static bool _TryParsePictureHeader(
     ReadOnlySpan<byte> data,
@@ -166,14 +222,5 @@ public sealed class H261VideoContainer : IVideoContainerReader<H261VideoContaine
     } catch (EndOfStreamException) {
       return false;
     }
-  }
-
-  private static int _FindNextPictureStart(ReadOnlySpan<byte> span, int offset) {
-    for (var i = Math.Max(0, offset); i <= span.Length - 7; ++i) {
-      if (_IsPictureStartCode(span, i) && _TryParsePictureHeader(span, i, out _, out _))
-        return i;
-    }
-
-    return -1;
   }
 }

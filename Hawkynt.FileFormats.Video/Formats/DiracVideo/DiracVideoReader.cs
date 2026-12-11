@@ -104,8 +104,6 @@ internal static class DiracVideoReader {
   internal static IEnumerable<CodedPacket> Split(ReadOnlyMemory<byte> data) {
     var pos = 0;
     var packetStart = 0;
-    var sawPicture = false;
-    var isKeyFrame = false;
     var expectedPrev = 0u;
     var prevWasEos = false;
     long ordinal = 0;
@@ -141,55 +139,40 @@ internal static class DiracVideoReader {
         unitLength = (int)nextOffset;
       }
 
-      // If we already collected a picture and now encounter a new sequence header or another picture,
-      // emit the completed packet before starting the next.
-      if (sawPicture && (code == ParseCodeSequenceHeader || IsPictureParseCode(code))) {
-        yield return new(
-          StreamIndex: 0,
-          Data: data.Slice(packetStart, pos - packetStart),
-          PresentationTimestamp: null,
-          DecodeTimestamp: ordinal++,
-          IsKeyFrame: isKeyFrame);
-
-        packetStart = pos;
-        sawPicture = false;
-        isKeyFrame = false;
-      }
-
-      if (IsPictureParseCode(code)) {
-        sawPicture = true;
-        if (IsIntraPictureParseCode(code))
-          isKeyFrame = true;
-      }
-
+      // A packet is every unit up to and including the next picture, as FFmpeg's dirac_parser.c
+      // gathers them: sequence headers, auxiliary and padding data travel with the picture after
+      // them, and whatever follows the last picture (normally the end-of-sequence unit) is a packet
+      // of its own.
       pos += unitLength;
       expectedPrev = (uint)unitLength;
       prevWasEos = code == ParseCodeEndOfSequence;
 
-      if (code == ParseCodeEndOfSequence && sawPicture) {
+      if (IsPictureParseCode(code)) {
         yield return new(
           StreamIndex: 0,
           Data: data.Slice(packetStart, pos - packetStart),
           PresentationTimestamp: null,
           DecodeTimestamp: ordinal++,
-          IsKeyFrame: isKeyFrame);
+          IsKeyFrame: IsIntraPictureParseCode(code));
 
         packetStart = pos;
-        sawPicture = false;
-        isKeyFrame = false;
       }
 
-      if (nextOffset == 0)
+      // An end-of-sequence unit may state no next offset and still be followed by a new sequence.
+      if (nextOffset == 0
+          && (code != ParseCodeEndOfSequence
+              || data.Length - pos < ParseInfoSize
+              || BinaryPrimitives.ReadUInt32BigEndian(data.Span[pos..]) != MagicBbcd))
         break;
     }
 
-    if (packetStart < data.Length && sawPicture)
+    if (packetStart < pos)
       yield return new(
         StreamIndex: 0,
-        Data: data[packetStart..],
+        Data: data[packetStart..pos],
         PresentationTimestamp: null,
         DecodeTimestamp: ordinal,
-        IsKeyFrame: isKeyFrame);
+        IsKeyFrame: false);
   }
 
   private static DiracVideoContainer _Open(ReadOnlyMemory<byte> data) {
