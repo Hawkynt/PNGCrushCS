@@ -331,6 +331,35 @@ public sealed class ConversionServiceTests {
     Assert.That(FormatRegistry.Read(destination.GetFiles("*.png").Single())!.ToRgb24(), Is.EqualTo(expected));
   }
 
+  [Test]
+  public void ConvertBatch_SensorMosaicToRawDngAndOnToPng_DevelopsTheSamePicture() {
+    using var scratch = new ScratchFolder("batch-dng");
+    var source = scratch.Sub("in");
+    var destination = scratch.Sub("out");
+
+    // A 12-bit Bayer mosaic in a ramp, saved as a raw DNG the way a camera writes one.
+    const int width = 24, height = 16;
+    var pixels = new byte[width * height * 2];
+    for (var y = 0; y < height; ++y)
+    for (var x = 0; x < width; ++x)
+      System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(pixels.AsSpan((y * width + x) * 2), (ushort)(256 + x * 150 + y * 40));
+
+    var mosaic = new FileFormat.Core.RawImage {
+      Width = width, Height = height, Format = FileFormat.Core.PixelFormat.Cfa16, PixelData = pixels,
+      CfaInfo = new(FileFormat.Core.RawCfaPattern.Rggb, 12),
+    };
+    var dng = new FileInfo(Path.Combine(source.FullName, "mosaic.dng"));
+    Assert.That(FormatRegistry.Write(mosaic, ImageFormat.Dng, dng), Is.True);
+
+    var results = ConversionService.ConvertBatch([dng], FormatRegistry.GetEntry(ImageFormat.Png)!, destination, overwrite: true);
+    Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+
+    var developed = FormatRegistry.Read(dng)!;
+    var png = FormatRegistry.Read(destination.GetFiles("*.png").Single())!;
+    Assert.That((png.Width, png.Height), Is.EqualTo((width, height)));
+    Assert.That(png.ToRgb24(), Is.EqualTo(developed.ToRgb24()));
+  }
+
   [TestCase(0, 1, ".png", "picture.01.png")]
   [TestCase(9, 10, ".png", "picture.10.png")]
   [TestCase(0, 100, ".bmp", "picture.001.bmp")]

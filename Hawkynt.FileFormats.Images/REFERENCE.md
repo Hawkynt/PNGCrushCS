@@ -6247,7 +6247,7 @@ Implements `IEquatable<CalsFile>`, `IImageFormatMetadata<CalsFile>`, `IImageForm
 
 ### Namespace `FileFormat.CameraRaw`
 
-[`BayerPattern`](#bayerpattern) · [`CameraRawFile`](#camerarawfile) · [`CameraRawManufacturer`](#camerarawmanufacturer) · [`CameraRawReader`](#camerarawreader) · [`CameraRawWriter`](#camerarawwriter)
+[`BayerPattern`](#bayerpattern) · [`CameraRawFile`](#camerarawfile) · [`CameraRawManufacturer`](#camerarawmanufacturer) · [`CameraRawReader`](#camerarawreader) · [`CameraRawSensor`](#camerarawsensor) · [`CameraRawWriter`](#camerarawwriter)
 
 #### `BayerPattern`
 
@@ -6260,7 +6260,7 @@ Implements `IEquatable<CalsFile>`, `IImageFormatMetadata<CalsFile>`, `IImageForm
 
 #### `CameraRawFile`
 
-Implements `IEquatable<CameraRawFile>`, `IImageFormatMetadata<CameraRawFile>`, `IImageFormatReader<CameraRawFile>`, `IImageFormatWriter<CameraRawFile>`, `IImageFromRawImage<CameraRawFile>`, `IImageToRawImage<CameraRawFile>`.
+Implements `IEquatable<CameraRawFile>`, `IImageFormatMetadata<CameraRawFile>`, `IImageFormatReader<CameraRawFile>`, `IImageFormatWriter<CameraRawFile>`, `IImageFromRawImage<CameraRawFile>`, `IImageInfoReader<CameraRawFile>`, `IImageToRawImage<CameraRawFile>`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
@@ -6268,8 +6268,11 @@ Implements `IEquatable<CameraRawFile>`, `IImageFormatMetadata<CameraRawFile>`, `
 | `Manufacturer` | `CameraRawManufacturer Manufacturer { get; init; }` |  |
 | `Model` | `string Model { get; init; }` |  |
 | `PixelData` | `byte[] PixelData { get; init; }` |  |
+| `Sensor` | `CameraRawSensor Sensor { get; init; }` |  |
 | `Width` | `int Width { get; init; }` |  |
 | `FromRawImage` | `static CameraRawFile FromRawImage(RawImage image)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` |  |
 | `ToRawImage` | `static RawImage ToRawImage(CameraRawFile file)` |  |
 
 #### `CameraRawManufacturer`
@@ -6295,6 +6298,40 @@ Implements `IEquatable<CameraRawFile>`, `IImageFormatMetadata<CameraRawFile>`, `
 | `FromFile` | `static CameraRawFile FromFile(FileInfo file)` |  |
 | `FromSpan` | `static CameraRawFile FromSpan(ReadOnlySpan<byte> data)` |  |
 | `FromStream` | `static CameraRawFile FromStream(Stream stream)` |  |
+| `ReadSensor` | `static CameraRawSensor ReadSensor(ReadOnlySpan<byte> data)` |  |
+
+#### `CameraRawSensor`
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CameraRawSensor` | `CameraRawSensor()` |  |
+| `BitsPerSample` | `int BitsPerSample { get; init; }` |  |
+| `BlackDeltaColumns` | `float[] BlackDeltaColumns { get; init; }` |  |
+| `BlackDeltaRows` | `float[] BlackDeltaRows { get; init; }` |  |
+| `BlackLevels` | `int[] BlackLevels { get; init; }` |  |
+| `BlackRepeatHeight` | `int BlackRepeatHeight { get; init; }` |  |
+| `BlackRepeatWidth` | `int BlackRepeatWidth { get; init; }` |  |
+| `CfaHeight` | `int CfaHeight { get; init; }` |  |
+| `CfaPattern` | `byte[] CfaPattern { get; init; }` |  |
+| `CfaWidth` | `int CfaWidth { get; init; }` |  |
+| `Channels` | `int Channels { get; init; }` |  |
+| `Codec` | `string Codec { get; init; }` |  |
+| `ColorMatrix` | `float[] ColorMatrix { get; init; }` |  |
+| `CropHeight` | `int CropHeight { get; init; }` |  |
+| `CropLeft` | `int CropLeft { get; init; }` |  |
+| `CropTop` | `int CropTop { get; init; }` |  |
+| `CropWidth` | `int CropWidth { get; init; }` |  |
+| `Crop` | `ValueTuple<int, int, int, int> Crop { get; }` |  |
+| `FujiLayoutWidth` | `int FujiLayoutWidth { get; init; }` |  |
+| `Height` | `int Height { get; init; }` |  |
+| `Item` | `ushort this[int x, int y] { get; }` |  |
+| `Samples` | `ushort[] Samples { get; init; }` |  |
+| `WhiteBalance` | `float[] WhiteBalance { get; init; }` |  |
+| `WhiteLevel` | `int WhiteLevel { get; init; }` |  |
+| `Width` | `int Width { get; init; }` |  |
+| `BlackAt` | `int BlackAt(int x, int y)` |  |
+| `BlackWithDeltasAt` | `float BlackWithDeltasAt(int x, int y)` |  |
+| `ColorAt` | `int ColorAt(int x, int y)` |  |
 
 #### `CameraRawWriter`
 
@@ -13056,24 +13093,37 @@ Implements `IEquatable<DjVuFile>`, `IImageFormatMetadata<DjVuFile>`, `IImageForm
 
 ### Namespace `FileFormat.Dng`
 
-[`DngFile`](#dngfile) · [`DngPhotometric`](#dngphotometric) · [`DngReader`](#dngreader) · [`DngWriter`](#dngwriter)
+[`DngCompression`](#dngcompression) · [`DngFile`](#dngfile) · [`DngPhotometric`](#dngphotometric) · [`DngReader`](#dngreader) · [`DngWriter`](#dngwriter)
+
+#### `DngCompression`
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `Uncompressed` | `0` |  |
+| `LosslessJpeg` | `7` |  |
 
 #### `DngFile`
 
-Implements `IImageFormatMetadata<DngFile>`, `IImageFormatReader<DngFile>`, `IImageFormatWriter<DngFile>`, `IImageFromRawImage<DngFile>`, `IImageToRawImage<DngFile>`.
+Implements `IImageFormatMetadata<DngFile>`, `IImageFormatReader<DngFile>`, `IImageFormatWriter<DngFile>`, `IImageFromRawImage<DngFile>`, `IImageInfoReader<DngFile>`, `IImageToRawImage<DngFile>`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `DngFile` | `DngFile()` |  |
 | `BitsPerSample` | `int BitsPerSample { get; init; }` |  |
 | `CameraModel` | `string CameraModel { get; init; }` |  |
+| `Compression` | `DngCompression Compression { get; init; }` |  |
 | `DngVersion` | `byte[] DngVersion { get; init; }` |  |
 | `Height` | `int Height { get; init; }` |  |
 | `Photometric` | `DngPhotometric Photometric { get; init; }` |  |
 | `PixelData` | `byte[] PixelData { get; init; }` |  |
+| `ProfileName` | `string ProfileName { get; init; }` |  |
 | `SamplesPerPixel` | `int SamplesPerPixel { get; init; }` |  |
+| `Sensor` | `CameraRawSensor Sensor { get; init; }` |  |
+| `SourceCompression` | `int SourceCompression { get; init; }` |  |
 | `Width` | `int Width { get; init; }` |  |
 | `FromRawImage` | `static DngFile FromRawImage(RawImage image)` |  |
+| `FromSensor` | `static DngFile FromSensor(CameraRawSensor sensor, DngCompression compression = 7, string cameraModel = "")` |  |
+| `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` |  |
 | `ToRawImage` | `static RawImage ToRawImage(DngFile file)` |  |
 
 #### `DngPhotometric`
@@ -13083,6 +13133,7 @@ Implements `IImageFormatMetadata<DngFile>`, `IImageFormatReader<DngFile>`, `IIma
 | `BlackIsZero` | `1` |  |
 | `Rgb` | `2` |  |
 | `Cfa` | `32803` |  |
+| `LinearRaw` | `34892` |  |
 
 #### `DngReader`
 

@@ -50,6 +50,16 @@ public static class DngReader {
 
     var bytes = data.ToArray();
 
+    // A camera DNG keeps its raw image (a colour-filter mosaic or LinearRaw) in a directory of its
+    // own, usually a SubIFD; that is developed here. What is left is the plain RGB or grey picture a
+    // DNG can also carry as its main image, read by the strip walk below.
+    var directories = DngDirectory.ReadAll(bytes);
+    if (!directories.Exists(static d => d.Has(DngDirectory.TagDngVersion)))
+      throw new InvalidDataException("No DNGVersion tag found; file is not a valid DNG.");
+
+    if (DngRawDecoder.FindRaw(directories) is { } rawDirectory)
+      return _FromRaw(bytes, directories, rawDirectory);
+
     var isLittleEndian = _DetectByteOrder(bytes);
     var magic = _ReadUInt16(bytes, 2, isLittleEndian);
     if (magic != _TIFF_MAGIC)
@@ -98,6 +108,57 @@ public static class DngReader {
       CameraModel = cameraModel,
       Photometric = result.Photometric,
     };
+  }
+
+  /// <summary>Develops the raw image and keeps the sensor data beside the picture.</summary>
+  private static DngFile _FromRaw(byte[] bytes, System.Collections.Generic.List<DngDirectory> directories, DngDirectory raw) {
+    var info = DngRawDecoder.Decode(bytes, directories, raw, headerOnly: false);
+    var (width, height, rgb) = DngRenderer.Render(info);
+    var root = directories[0];
+    var version = root.Bytes(_TAG_DNG_VERSION);
+    var model = root.Ascii(_TAG_UNIQUE_CAMERA_MODEL);
+    return new DngFile {
+      Width = width,
+      Height = height,
+      BitsPerSample = 8,
+      SamplesPerPixel = 3,
+      PixelData = rgb,
+      DngVersion = version.Length >= 4 ? version[..4] : [1, 4, 0, 0],
+      CameraModel = model,
+      Photometric = info.Sensor.Channels == 1 ? DngPhotometric.Cfa : DngPhotometric.LinearRaw,
+      Sensor = info.Sensor,
+      Compression = info.Compression == DngRawDecoder.CompressionLosslessJpeg ? DngCompression.LosslessJpeg : DngCompression.Uncompressed,
+      SourceCompression = info.Compression,
+      ProfileName = info.ProfileName,
+      RawInfo = info,
+    };
+  }
+
+  /// <summary>The developed picture's size and the raw image's encoding, from the directories alone.</summary>
+  internal static FileFormat.Core.ImageInfo? ReadImageInfo(ReadOnlySpan<byte> data) {
+    try {
+      var bytes = data.ToArray();
+      var directories = DngDirectory.ReadAll(bytes);
+      if (!directories.Exists(static d => d.Has(DngDirectory.TagDngVersion)))
+        return null;
+
+      if (DngRawDecoder.FindRaw(directories) is { } raw) {
+        var info = DngRawDecoder.Decode(bytes, directories, raw, headerOnly: true);
+        var (width, height) = DngRenderer.OutputSize(info);
+        return new(width, height, 24, "RGB", info.Sensor.Codec);
+      }
+
+      var main = directories.Find(static d => d.UInt(DngDirectory.TagNewSubFileType) == 0 && d.UInt(DngDirectory.TagImageWidth) > 0);
+      if (main == null)
+        return null;
+
+      var spp = (int)main.UInt(DngDirectory.TagSamplesPerPixel, 1);
+      var bps = (int)main.UInt(DngDirectory.TagBitsPerSample, 8);
+      return new((int)main.UInt(DngDirectory.TagImageWidth), (int)main.UInt(DngDirectory.TagImageLength), spp * bps,
+        spp == 1 ? "Gray" : "RGB", "uncompressed");
+    } catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or ArgumentException or IndexOutOfRangeException) {
+      return null;
+    }
   }
 
   public static DngFile FromBytes(byte[] data) {

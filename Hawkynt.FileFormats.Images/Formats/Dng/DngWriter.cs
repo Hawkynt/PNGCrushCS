@@ -65,6 +65,10 @@ public static class DngWriter {
   public static byte[] ToBytes(DngFile file) {
     ArgumentNullException.ThrowIfNull(file);
 
+    // A raw image is written as one; only a plain picture takes the RGB/grey path below.
+    if (file.Sensor is { } sensor)
+      return DngRawWriter.ToBytes(file, sensor);
+
     var samplesPerPixel = file.SamplesPerPixel;
     var bitsPerSample = file.BitsPerSample;
     var width = file.Width;

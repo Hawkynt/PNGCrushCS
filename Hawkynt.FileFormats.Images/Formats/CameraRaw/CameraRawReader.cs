@@ -55,6 +55,22 @@ public static class CameraRawReader {
     // Internal APIs require byte[], so materialize once
     var bytes = data.ToArray();
 
+    // A maker whose sensor encoding is decoded here is developed from the sensor; the previews are
+    // only what is left for the encodings that are not.
+    if (_SensorDecoderFor(bytes) is { } decoder) {
+      var sensor = decoder.Decode(bytes);
+      var (width, height, rgb) = SensorRenderer.Render(sensor);
+      var header = _MakeAndModel(bytes);
+      return new() {
+        Width = width,
+        Height = height,
+        PixelData = rgb,
+        Manufacturer = decoder.Manufacturer,
+        Model = header.Model,
+        Sensor = sensor,
+      };
+    }
+
     // Check for RAF signature first
     if (_IsRafSignature(bytes))
       return _ParseRaf(bytes);
@@ -66,6 +82,68 @@ public static class CameraRawReader {
   public static CameraRawFile FromBytes(byte[] data) {
     ArgumentNullException.ThrowIfNull(data);
     return FromSpan(data);
+  }
+
+  /// <summary>Decodes only the sensor data, for the makers whose sensor encodings are understood here.</summary>
+  /// <exception cref="NotSupportedException">The file is not one whose sensor encoding this reader decodes.</exception>
+  /// <exception cref="InvalidDataException">The file is truncated or corrupt.</exception>
+  public static CameraRawSensor ReadSensor(ReadOnlySpan<byte> data) {
+    var bytes = data.ToArray();
+    return _SensorDecoderFor(bytes) is { } decoder
+      ? decoder.Decode(bytes)
+      : throw new NotSupportedException("The sensor encoding of this file is not one decoded here.");
+  }
+
+  /// <summary>The picture's size and kind, from the headers alone.</summary>
+  /// <returns>Null where the file is not one whose sensor encoding is decoded here, or its headers do not hold.</returns>
+  internal static ImageInfo? ReadSensorInfo(ReadOnlySpan<byte> data) {
+    var bytes = data.ToArray();
+    if (_SensorDecoderFor(bytes) is not { } decoder)
+      return null;
+
+    try {
+      var sensor = decoder.ReadHeader(bytes);
+      var (width, height) = SensorRenderer.OutputSize(sensor);
+      return new(width, height, 24, "RGB", sensor.Codec);
+    } catch (InvalidDataException) {
+      return null;
+    }
+  }
+
+  /// <summary>One maker's sensor decoder, as the reader dispatches to it.</summary>
+  private sealed record SensorDecoder(
+    CameraRawManufacturer Manufacturer,
+    Func<byte[], CameraRawSensor> ReadHeader,
+    Func<byte[], CameraRawSensor> Decode);
+
+  /// <summary>Whether one of the sensor decoders claims these bytes.</summary>
+  internal static bool ClaimsSensor(ReadOnlySpan<byte> header)
+    => RafSensorDecoder.Claims(header) || OrfSensorDecoder.Claims(header) || Rw2SensorDecoder.Claims(header);
+
+  /// <summary>The decoder that claims these bytes, or null.</summary>
+  private static SensorDecoder? _SensorDecoderFor(byte[] bytes) {
+    if (RafSensorDecoder.Claims(bytes))
+      return new(CameraRawManufacturer.Fujifilm, RafSensorDecoder.ReadHeader, RafSensorDecoder.Decode);
+    if (OrfSensorDecoder.Claims(bytes))
+      return new(CameraRawManufacturer.Olympus, OrfSensorDecoder.ReadHeader, OrfSensorDecoder.Decode);
+    if (Rw2SensorDecoder.Claims(bytes))
+      return new(CameraRawManufacturer.Panasonic, Rw2SensorDecoder.ReadHeader, Rw2SensorDecoder.Decode);
+
+    return null;
+  }
+
+  /// <summary>The Make and Model a TIFF-based file states, or empty strings.</summary>
+  private static (string Make, string Model) _MakeAndModel(byte[] bytes) {
+    try {
+      if (_IsRafSignature(bytes))
+        return ("FUJIFILM", System.Text.Encoding.ASCII.GetString(bytes, 28, 32).TrimEnd('\0', ' '));
+
+      var isLittleEndian = RawTiffParser.DetectByteOrder(bytes);
+      var (_, make, model, _) = RawTiffParser.ParseAllIfds(bytes, RawTiffParser.ReadFirstIfdOffset(bytes, isLittleEndian), isLittleEndian);
+      return (make, model);
+    } catch (Exception ex) when (ex is InvalidDataException or ArgumentException or IndexOutOfRangeException) {
+      return (string.Empty, string.Empty);
+    }
   }
 
   private static bool _IsRafSignature(byte[] data) {
