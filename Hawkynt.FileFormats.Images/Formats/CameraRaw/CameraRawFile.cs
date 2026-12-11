@@ -17,20 +17,11 @@ public readonly record struct CameraRawFile : IImageFormatReader<CameraRawFile>,
     ".cr2", ".nef", ".arw", ".orf", ".ori", ".rw2", ".pef", ".raf", ".raw", ".srw", ".dcs",
     ".dcr", ".kdc", ".srf", ".sr2", ".mos", ".3fr", ".mef", ".nrw", ".rwl", ".erf", ".iiq",
   ];
-  /// <summary>
-  /// Claims the raw files whose header is unmistakable: Olympus' TIFF variants, whose magic word is
-  /// <c>RO</c>, <c>RS</c> or <c>OR</c> where TIFF has 42. Everything else is left to the extension.
-  /// </summary>
-  static bool? IImageFormatMetadata<CameraRawFile>.MatchesSignature(ReadOnlySpan<byte> header)
-    => header.Length >= 4
-       && ((header[0] == 'I' && header[1] == 'I' && header[2] == 'R' && header[3] is (byte)'O' or (byte)'S')
-           || (header[0] == 'M' && header[1] == 'M' && header[2] == 'O' && header[3] == 'R'))
-      ? true : null;
   static CameraRawFile IImageFormatReader<CameraRawFile>.FromSpan(ReadOnlySpan<byte> data) => CameraRawReader.FromSpan(data);
 
   /// <summary>
   /// The raws whose sensor encoding is decoded here are known by their own headers (Panasonic's TIFF
-  /// magic 0x55, …); the rest are TIFFs like any other and are left to their names.
+  /// magic 0x55, Olympus' IIRO/IIRS/MMOR, …); the rest are TIFFs like any other and are left to their names.
   /// </summary>
   public static bool? MatchesSignature(ReadOnlySpan<byte> header) => CameraRawReader.ClaimsSensor(header) ? true : null;
   static byte[] IImageFormatWriter<CameraRawFile>.ToBytes(CameraRawFile file) => CameraRawWriter.ToBytes(file);
