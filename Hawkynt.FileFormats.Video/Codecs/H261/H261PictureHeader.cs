@@ -31,6 +31,35 @@ internal sealed class H261PictureHeader {
   /// <summary>How many bits <see cref="GroupStartCode"/> occupies.</summary>
   internal const int GroupStartCodeLength = 16;
 
+  /// <summary>
+  /// How many bits from the start of <paramref name="packet"/> the picture start code it opens with
+  /// ends, or -1 when it does not open with one.
+  /// </summary>
+  /// <remarks>
+  /// H.261 places picture start codes at any bit, and a raw stream is cut into pictures at a byte
+  /// boundary the way FFmpeg's <c>h261_parser.c</c> cuts it: at the byte holding the start code's
+  /// ninth-from-last zero or one before it, so up to seven leading zeros of the code stay at the end of
+  /// the picture before. A packet therefore opens with between eight and fifteen zero bits and then
+  /// the code's closing <c>1 0000</c>; the zeros it lacks are implied, as they are in FFmpeg's decoder.
+  /// </remarks>
+  internal static int StartCodeEndAtPacketStart(ReadOnlySpan<byte> packet) {
+    var zeros = 0;
+    var total = packet.Length * 8;
+    while (zeros < total && zeros <= 15 && (packet[zeros >> 3] & (0x80 >> (zeros & 7))) == 0)
+      ++zeros;
+    if (zeros is < 8 or > 15 || zeros + 5 > total)
+      return -1;
+
+    for (var i = 0; i < 5; ++i) {
+      var bit = zeros + i;
+      var one = (packet[bit >> 3] & (0x80 >> (bit & 7))) != 0;
+      if (one != (i == 0))
+        return -1;
+    }
+
+    return zeros + 5;
+  }
+
   /// <summary>The coded sub-picture's width in pixels: 176 for QCIF, 352 for CIF.</summary>
   internal required int Width { get; init; }
 

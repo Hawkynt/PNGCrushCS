@@ -129,13 +129,18 @@ public sealed class H261VideoDecoder : IVideoCodecDecoder<H261VideoDecoder> {
     RawImage? last = null;
 
     var reader = new H263BitReader(data);
+    // A packet cut from a raw stream may open partway into its start code; see
+    // H261PictureHeader.StartCodeEndAtPacketStart. The zeros it lacks are implied.
+    var openingCode = H261PictureHeader.StartCodeEndAtPacketStart(data);
     while (reader.BitsRemaining >= H261PictureHeader.StartCodeLength) {
-      if (reader.NextBits(H261PictureHeader.StartCodeLength) != H261PictureHeader.StartCode) {
+      if (openingCode > 0) {
+        reader.Skip(openingCode);
+        openingCode = 0;
+      } else if (reader.NextBits(H261PictureHeader.StartCodeLength) != H261PictureHeader.StartCode) {
         reader.Skip(1);
         continue;
-      }
-
-      reader.Skip(H261PictureHeader.StartCodeLength);
+      } else
+        reader.Skip(H261PictureHeader.StartCodeLength);
 
       var header = H261PictureHeader.Parse(ref reader);
       this._RefuseGeometryChangeMidStream(header);
