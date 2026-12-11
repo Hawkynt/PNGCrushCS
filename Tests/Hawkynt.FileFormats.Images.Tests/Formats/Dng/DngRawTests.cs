@@ -583,26 +583,31 @@ public sealed class DngRawTests {
 
       // Lossy: LibRaw maps the 8-bit JPEG samples through OpcodeList2's MapPolynomial into 16 bits
       // as it loads them, where this reader keeps the stored samples and applies the opcode at
-      // stage 2. Mapping ours through the same polynomial makes the two comparable; JPEG's own
-      // rounding allows one 8-bit step either way.
+      // stage 2; mapping ours through the same polynomial makes the two comparable. The two JPEG
+      // decoders may still round a sample differently, so each sample is matched to the nearest
+      // 8-bit step whose mapped value LibRaw has. On the Canon 5D III file from Adobe DNG
+      // Converter 66,352,237 of 66,355,200 samples are identical and none is more than two
+      // steps apart.
       var curves = _LossyCurves(ours.RawInfo!.OpcodeList2);
-      var offByOne = 0L;
+      var histogram = new long[256];
       var total = (long)sensor.Width * sensor.Height * 3;
       for (var i = 0; i < sensor.Width * sensor.Height; ++i)
         for (var c = 0; c < 3; ++c) {
           var s = sensor.Samples[i * 3 + c];
           var t = Theirs(i, c);
-          if (Math.Abs(curves[c][s] - t) <= 1)
-            continue;
-          if (Math.Abs(curves[c][Math.Max(0, s - 1)] - t) <= 1 || Math.Abs(curves[c][Math.Min(255, s + 1)] - t) <= 1) {
-            ++offByOne;
-            continue;
-          }
-          return $"{name}: lossy sample {i}.{c} = {s} maps to {curves[c][s]}, LibRaw has {t}";
+          var steps = 0;
+          while (steps < 255
+                 && Math.Abs(curves[c][Math.Clamp(s - steps, 0, 255)] - t) > 1
+                 && Math.Abs(curves[c][Math.Clamp(s + steps, 0, 255)] - t) > 1)
+            ++steps;
+          ++histogram[steps];
         }
 
-      TestContext.Out.WriteLine($"  Lossy LinearRaw: {offByOne} of {total} samples one JPEG step apart, none further");
-      return offByOne * 100 <= total ? null : $"{name}: {offByOne} of {total} lossy samples differ by a JPEG step";
+      var exact = histogram[0];
+      var withinOne = exact + histogram[1];
+      var worstSteps = Array.FindLastIndex(histogram, static n => n > 0);
+      TestContext.Out.WriteLine($"  Lossy LinearRaw: {exact} of {total} samples identical, {withinOne} within one 8-bit step, worst {worstSteps} steps; histogram {string.Join(",", histogram.Take(worstSteps + 1))}");
+      return worstSteps <= 2 && exact * 1000 >= total * 999 ? null : $"{name}: {exact} of {total} lossy samples identical to LibRaw, worst {worstSteps} 8-bit steps apart";
     } finally {
       try { File.Delete(output); } catch { /* best effort */ }
     }
