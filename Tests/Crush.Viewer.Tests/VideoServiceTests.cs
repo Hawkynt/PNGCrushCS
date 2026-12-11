@@ -329,6 +329,55 @@ public sealed class VideoServiceTests {
     Assert.That(openedRcv.Frame(0), Is.Not.Null);
   }
 
+  /// <summary>
+  /// H.261 and DV fix their picture sizes, so each gets a film of a size it can hold: QCIF for H.261,
+  /// 625/50 for DV. Each is written from AVI, opened, stepped to its last picture, and remuxed back
+  /// into AVI.
+  /// </summary>
+  [Test]
+  [TestCase(VideoFormat.H261Video, "H261", "clip.h261", 176, 144)]
+  [TestCase(VideoFormat.DvVideo, "dvsd", "clip.dv", 720, 576)]
+  public void FixedSizeElementaryStreamContainersOpenStepAndConvertEndToEnd(VideoFormat format, string fourcc, string name, int width, int height) {
+    using var scratch = new ScratchFolder($"video-elementary-{format}");
+    const int frames = 3;
+    var requested = new MediaStreamInfo {
+      Index = 0,
+      Kind = MediaStreamKind.Video,
+      Codec = CodecTag.FromCharacters("ZMBV"),
+      Handler = CodecTag.FromCharacters("ZMBV"),
+      Width = width,
+      Height = height,
+      TimeBase = new Rational(1, 25),
+      FrameRate = new Rational(25, 1),
+    };
+    var encoder = VideoFormatRegistry.CreateEncoder(requested);
+    var packets = new List<CodedPacket>();
+    for (var i = 0; i < frames; ++i) {
+      Assert.That(encoder.TryEncode(ViewerTestPictures.Flat(width, height, (byte)(i * 60), 128, (byte)(200 - i * 50)), i, out var packet), Is.True);
+      packets.Add(packet);
+    }
+    packets.AddRange(encoder.Flush());
+    var sourceAvi = new FileInfo(Path.Combine(scratch.Directory.FullName, "source.avi"));
+    File.WriteAllBytes(sourceAvi.FullName, VideoFormatRegistry.Mux(VideoFormat.Avi, [encoder.DescribeStream()], packets));
+
+    var elementary = new FileInfo(Path.Combine(scratch.Directory.FullName, name));
+    var written = VideoService.Convert(sourceAvi, format, CodecTag.FromCharacters(fourcc), elementary, overwrite: false);
+    Assert.That(written.Succeeded, Is.True, written.Message);
+    Assert.That(VideoFormatRegistry.Detect(new FileInfo(elementary.FullName)), Is.EqualTo(format));
+
+    var opened = VideoService.Open(elementary);
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened!.FrameCount, Is.EqualTo(frames));
+    var last = opened.Frame(frames - 1);
+    Assert.That(last, Is.Not.Null);
+    Assert.That((last!.Width, last.Height), Is.EqualTo((width, height)));
+
+    var backToAvi = new FileInfo(Path.Combine(scratch.Directory.FullName, "back.avi"));
+    var remuxed = VideoService.Convert(elementary, VideoFormat.Avi, null, backToAvi, overwrite: false);
+    Assert.That(remuxed.Succeeded, Is.True, remuxed.Message);
+    Assert.That(VideoService.Open(backToAvi)!.FrameCount, Is.EqualTo(frames));
+  }
+
   [Test]
   [TestCase("M101", false)]
   [TestCase("VBLE", false)]
