@@ -6,6 +6,7 @@ using Hawkynt.FileFormats.Video;
 namespace FileFormat.Vc1Video;
 
 /// <summary>Writes SMPTE 421M Annex E / Annex G VC-1 Advanced Profile access units as a raw elementary stream.</summary>
+[VerifiedBy(ConformanceOracle.FFmpeg)]
 public sealed class Vc1VideoWriter : IVideoContainerWriter<Vc1VideoWriter> {
 
   private static readonly CodecTag[] _ACCEPTED_CODECS = [

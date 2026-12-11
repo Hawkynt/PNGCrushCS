@@ -178,8 +178,12 @@ public sealed class VvcVideoContainerTests {
     var dir = Directory.CreateTempSubdirectory("vvc-oracle");
     try {
       var raw = _BuildVvcSampleStream(64, 48, 10);
+      // ffprobe reads what our muxer wrote, not the hand-built input.
+      var demuxed = VvcVideoContainer.FromBytes(raw);
+      var muxed = VideoIO.Mux<VvcVideoWriter>(VvcVideoContainer.Streams(demuxed), VvcVideoContainer.ReadPackets(demuxed).ToList());
+      Assert.That(muxed, Is.EqualTo(raw));
       var path = Path.Combine(dir.FullName, "clip.vvc");
-      File.WriteAllBytes(path, raw);
+      File.WriteAllBytes(path, muxed);
 
       var ffprobe = Path.Combine(Path.GetDirectoryName(FFmpegOracle.ExecutablePath!)!, "ffprobe");
       var probeOut = _RunAllowError(ffprobe, "-hide_banner", "-loglevel", "error", "-show_streams", "-show_packets", "-f", "vvc", path);

@@ -7,6 +7,7 @@ using Hawkynt.FileFormats.Video;
 namespace FileFormat.Av1AnnexB;
 
 /// <summary>Writes AV1 low-overhead OBU temporal-unit packets as an AV1 Annex B length-delimited bitstream.</summary>
+[VerifiedBy(ConformanceOracle.FFmpeg)]
 public sealed class Av1AnnexBWriter : IVideoContainerWriter<Av1AnnexBWriter> {
 
   private static readonly byte[] _ANNEX_B_TEMPORAL_DELIMITER = [0x10];
