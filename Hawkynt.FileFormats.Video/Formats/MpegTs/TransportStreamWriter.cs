@@ -131,8 +131,10 @@ public sealed class TransportStreamWriter : IVideoContainerWriter<TransportStrea
     var at = 0;
     var first = true;
     do {
-      var take = Math.Min(184, data.Length - at);
-      var needsAdaptation = take < 184 || first && randomAccess;
+      // A random access indicator needs an adaptation field of two bytes at least — its length and its flags.
+      var flagged = first && randomAccess;
+      var take = Math.Min(flagged ? 182 : 184, data.Length - at);
+      var needsAdaptation = take < 184 || flagged;
       var packet = new byte[TransportPacketScanner.PACKET_SIZE];
       Array.Fill(packet, (byte)0xFF);
       packet[0] = TransportPacketScanner.SYNC_BYTE;
@@ -147,7 +149,7 @@ public sealed class TransportStreamWriter : IVideoContainerWriter<TransportStrea
         var adaptationLength = 183 - take;
         packet[body++] = checked((byte)adaptationLength);
         if (adaptationLength > 0) {
-          packet[body++] = (byte)(first && randomAccess ? 0x40 : 0);
+          packet[body++] = (byte)(flagged ? 0x40 : 0);
           body += adaptationLength - 1;
         }
       }

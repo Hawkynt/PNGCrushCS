@@ -1,0 +1,26 @@
+FFmpeg HLS notice
+=================
+
+The HLS playlist reader and writer in this folder were converted from FFmpeg's HLS demuxer, muxer and
+SAMPLE-AES support, and follow RFC 8216 where the two meet: playlist tag handling (EXT-X-KEY,
+EXT-X-MAP, EXT-X-BYTERANGE, EXT-X-MEDIA-SEQUENCE, EXT-X-DISCONTINUITY), the media-sequence
+initialisation vector, whole-segment AES-128, the SAMPLE-AES sample patterns for H.264, AAC, AC-3 and
+E-AC-3 in MPEG-TS, the packed-audio ID3 PRIV timestamp, and the writer's key-frame segment cuts.
+
+FFmpeg source converted:
+  libavformat/hls.c
+  libavformat/hlsenc.c
+  libavformat/hlsplaylist.c
+  libavformat/hls_sample_encryption.c
+  https://github.com/FFmpeg/FFmpeg
+
+Relevant FFmpeg copyright notices include:
+  Copyright (c) 2010 Martin Storsjo
+  Copyright (c) 2012 Steven Liu
+  Copyright (c) 2013 Anssi Hannula
+  Copyright (c) 2018 Karthick Jeyapal
+  Copyright (c) 2019 Nachiket Tarate
+
+Those FFmpeg files are licensed under the GNU Lesser General Public License, version 2.1 or later.
+The converted implementation in this package is distributed under this repository's LGPL-3.0-or-later
+license. No FFmpeg binary, native library or NuGet dependency is required at runtime.

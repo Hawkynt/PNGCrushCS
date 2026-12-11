@@ -417,4 +417,52 @@ public sealed class VideoServiceTests {
           Assert.That(video.Frame(i)!.ToRgb24(), Is.EqualTo(pictures[i].ToRgb24()), $"{fourcc} frame {i}");
     });
   }
+
+  [Test]
+  [TestCase(VideoFormat.Hls, ".m3u8", "MPG2", VideoFormat.MpegProgramStream, ".mpg")]
+  [TestCase(VideoFormat.Dash, ".mpd", "avc1", VideoFormat.Mp4, ".mp4")]
+  public void StreamingManifestsOpenStepSaveAndConvert(VideoFormat manifest, string extension, string codec, VideoFormat sourceContainer, string sourceExtension) {
+    using var scratch = new ScratchFolder($"video-{manifest}");
+
+    // A codec the manifest's segments carry: MPEG-2 video in HLS's MPEG-TS, H.264 in DASH's fragmented MP4.
+    var requested = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters(codec),
+      Width = 32, Height = 16, TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
+    };
+    var encoder = VideoFormatRegistry.CreateEncoder(requested);
+    var packets = new List<CodedPacket>();
+    for (var i = 0; i < 60; ++i)
+      if (encoder.TryEncode(ViewerTestPictures.Flat(32, 16, (byte)(i * 4), (byte)(200 - i * 3), (byte)(i * 2)), i, out var packet))
+        packets.Add(packet);
+    packets.AddRange(encoder.Flush());
+    var source = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip" + sourceExtension));
+    File.WriteAllBytes(source.FullName, VideoFormatRegistry.Mux(sourceContainer, [encoder.DescribeStream()], packets));
+
+    // Save as the manifest: a playlist plus its segment files beside it.
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "out", "clip" + extension));
+    var saved = VideoService.Convert(source, manifest, codec: null, target, overwrite: false);
+    Assert.That(saved.Succeeded, Is.True, saved.Message);
+    Assert.That(Directory.GetFiles(target.DirectoryName!).Length, Is.GreaterThan(1), "the segments are written beside the manifest");
+    Assert.That(VideoFormatRegistry.Detect(new FileInfo(target.FullName)), Is.EqualTo(manifest));
+
+    // Load: it opens and steps through. Forward only: stepping back restarts at a key frame, which
+    // MPEG-2 with B-pictures does not survive in the viewer whatever container it comes in.
+    var video = VideoService.Open(target);
+    Assert.That(video, Is.Not.Null);
+    var expected = _Frames(source);
+    Assert.Multiple(() => {
+      Assert.That(video!.FrameCount, Is.EqualTo(expected.Count));
+      Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
+      Assert.That(video.Frame(30)!.ToRgb24(), Is.EqualTo(expected[30]));
+      Assert.That(video.Frame(expected.Count - 1)!.ToRgb24(), Is.EqualTo(expected[^1]));
+    });
+
+    // Convert back out: the packets survive the trip through the manifest unchanged.
+    var back = new FileInfo(Path.Combine(scratch.Directory.FullName, "back.mkv"));
+    var converted = VideoService.Convert(target, VideoFormat.Matroska, codec: null, back, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    Assert.That(VideoFormatRegistry.ReadPackets(File.ReadAllBytes(back.FullName)).Select(static p => p.Data.ToArray()),
+      Is.EqualTo(packets.Select(static p => p.Data.ToArray())));
+    Assert.That(_Frames(back), Is.EqualTo(expected));
+  }
 }

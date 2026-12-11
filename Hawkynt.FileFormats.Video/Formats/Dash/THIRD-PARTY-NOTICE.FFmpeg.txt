@@ -1,0 +1,30 @@
+FFmpeg DASH notice
+==================
+
+The MPD reader and writer in this folder, and the fragmented-MP4 reading and writing they rest on
+(Formats/Mp4/Mp4Fragments.cs, Formats/Mp4/Mp4Writer.Fragments.cs, Formats/Mp4/Mp4SegmentIndex.cs), were
+converted from FFmpeg's DASH demuxer and muxer and its MP4 fragment handling, and follow ISO/IEC 23009-1
+and ISO/IEC 14496-12 where the two meet: BaseURL resolution, SegmentBase / SegmentList / SegmentTemplate
+addressing, SegmentTimeline expansion, template identifier formatting, multi-period presentation, the
+movie-fragment defaults chain (trex, tfhd, trun) and the segment index.
+
+FFmpeg source converted:
+  libavformat/dashdec.c
+  libavformat/dashenc.c
+  libavformat/mov.c (fragment and sidx parsing)
+  libavformat/movenc.c (fragment writing)
+  https://github.com/FFmpeg/FFmpeg
+
+Relevant FFmpeg copyright notices include:
+  Copyright (c) 2017 samsamsam@o2.pl based on HLS demux
+  Copyright (c) 2017 Steven Liu
+  Copyright (c) 2014 Martin Storsjo
+  Copyright (c) 2001 Fabrice Bellard
+  Copyright (c) 2002 Francois Revol
+  Copyright (c) 2003 Thomas Raivio
+  Copyright (c) 2004 Gildas Bazin
+  Copyright (c) 2006 Baptiste Coudurier
+
+Those FFmpeg files are licensed under the GNU Lesser General Public License, version 2.1 or later.
+The converted implementation in this package is distributed under this repository's LGPL-3.0-or-later
+license. No FFmpeg binary, native library or NuGet dependency is required at runtime.

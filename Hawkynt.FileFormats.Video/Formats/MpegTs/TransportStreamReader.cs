@@ -496,6 +496,7 @@ public static class TransportStreamReader {
       case 0x24: // H.265
       case 0x33: // H.266
       case 0x51: // AV1
+      case 0xDB: // H.264 under HLS SAMPLE-AES
         return MediaStreamKind.Video;
 
       case 0x03: // MPEG-1 audio
@@ -510,6 +511,9 @@ public static class TransportStreamReader {
       case 0x85: // DTS-HD
       case 0x86: // DTS-HD master audio
       case 0x87: // enhanced AC-3 as ATSC writes it
+      case 0xC1: // AC-3 under HLS SAMPLE-AES
+      case 0xC2: // enhanced AC-3 under HLS SAMPLE-AES
+      case 0xCF: // AAC in ADTS under HLS SAMPLE-AES
         return MediaStreamKind.Audio;
 
       case 0x06: {

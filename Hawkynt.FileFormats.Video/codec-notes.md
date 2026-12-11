@@ -161,6 +161,48 @@ front of every packet, so the stride is 192 rather than 188; which of the two a 
 from its sync bytes rather than taken from its name. A lost packet is caught by the continuity
 counter and refused by name, because a unit assembled across one is a frame with a hole in it.
 
+HLS and DASH are not containers in the sense the others are: each is a text file naming other files,
+and the film is in those. A playlist read here is a list of segments — MPEG-TS, fragmented MP4 or
+packed audio — each opened by the reader this package already has for it and played one after the
+other; the reading itself is converted from FFmpeg's `hls.c` and `dashdec.c` (LGPL, rung 1; see
+`Formats/Hls/THIRD-PARTY-NOTICE.FFmpeg.txt` and `Formats/Dash/THIRD-PARTY-NOTICE.FFmpeg.txt`). Because
+the registry hands a reader bytes and not a file, a manifest opened from disk is first rewritten with
+every relative reference made an absolute `file:` URI, so the bytes still lead to the segments beside
+it; a manifest written to bytes carries its segments inline as `data:` URIs instead, and one written to
+a file is the manifest plus its segments, written side by side. Nothing is ever fetched from a network.
+
+The HLS reader decrypts the two methods RFC 8216 defines without a key system: AES-128 whole-segment
+CBC, its initialisation vector the media sequence number where the tag states none, and SAMPLE-AES in
+MPEG-TS segments, whose pattern differs per codec — H.264 encrypts one block in ten of each slice NAL
+unit over 48 bytes from its 32nd byte on, with emulation prevention removed first and put back after;
+AAC, AC-3 and E-AC-3 encrypt each frame after its header and a clear 16-byte lead. That pattern is
+FFmpeg's `hls_sample_encryption.c`. The tests hold this reader's clear bytes to the encoder's own and
+to the ones FFmpeg decrypts from the same segment — all but the segment's last video packet, which
+FFmpeg n9.1 hands on still encrypted because it is flushed at the end of the segment past the
+decryption; the clear source is the judge of that one. An encrypted NAL unit is the NAL unit as it
+stood in the byte stream, emulation prevention and all, escaped once more after encryption, and
+decryption removes only that second escaping. Packed audio takes its clock from the ID3 PRIV
+`com.apple.streaming.transportStreamTimestamp` frame in front of it, as FFmpeg does, and counts each
+frame's duration on from there.
+
+DASH segments are fragmented MP4 (or WebM), which the MP4 reader now follows fragment by fragment:
+the defaults chain from `trex` through `tfhd` to `trun`, `tfdt` as the decode clock, a sample a sync
+sample unless its flags say non-sync or depends-on-others — FFmpeg's `mov.c` rules. An on-demand
+representation's `SegmentBase` names a `sidx`, whose subsegments become the segments seeking walks;
+`SegmentList`, `SegmentTemplate` with `$Number$`/`$Time$` and printf widths, and `SegmentTimeline`
+with negative repeat counts are expanded as ISO/IEC 23009-1 states them. Periods play one after the
+other, each on the clock its `start` sets. A representation under `ContentProtection` is reported as
+encrypted and its ciphertext passed on as stored; common encryption is not decrypted.
+
+Measured against `ffprobe -fflags +noparse` on presentations FFmpeg's own muxers write — HLS with
+three MPEG-TS segments, fMP4 segments behind `EXT-X-MAP`, AES-128 with a key file, single-file byte
+ranges, a master playlist with an audio rendition, SAMPLE-AES H.264 and AAC; DASH with a template and
+timeline, an on-demand file through its `sidx`, and WebM — every packet's stream, size and timestamps
+agree. The one difference is the key flag on MPEG-TS video, which ffprobe without its parsers leaves
+unset where the random access indicator sets it; this reader honours the indicator. In the other
+direction FFmpeg plays every presentation the writers here produce — TS or fMP4 segments, clear or
+AES-128, with or without a master playlist — without a diagnostic, packet for packet as read here.
+
 Ogg is the purest framing layer here: pages, a lacing that divides them into packets, a serial number
 saying which of the multiplexed bitstreams a page belongs to, and a checksum of its own — a CRC-32
 sharing only its polynomial with the usual one, computed over the whole page with the checksum field

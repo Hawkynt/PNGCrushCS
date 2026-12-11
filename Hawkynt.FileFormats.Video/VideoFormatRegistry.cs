@@ -52,9 +52,9 @@ public static class VideoFormatRegistry {
   }
 
   /// <summary>Attaches a container's muxer to the entry its reader registered.</summary>
-  internal static void RegisterWriter(VideoFormat format, VideoMuxer mux) {
+  internal static void RegisterWriter(VideoFormat format, VideoMuxer mux, VideoFileMuxer muxFiles) {
     if (_byFormat.TryGetValue(format, out var entry))
-      _byFormat[format] = entry with { Mux = mux };
+      _byFormat[format] = entry with { Mux = mux, MuxFiles = muxFiles };
   }
 
   internal static void RegisterCodec(VideoCodecEntry entry) => _codecs.Add(entry);
@@ -95,6 +95,53 @@ public static class VideoFormatRegistry {
     var mux = GetEntry(format)?.Mux
       ?? throw new NotSupportedException($"No muxer is registered for the {format} container.");
     return mux(streams, packets, metadata);
+  }
+
+  /// <summary>
+  /// Writes coded packets into the container <paramref name="format"/> names and stores it at
+  /// <paramref name="file"/>, with any companion files the container is stored as beside it.
+  /// </summary>
+  /// <remarks>
+  /// <see cref="Mux"/> answers with one array, which is the whole of nearly every container. A
+  /// streaming manifest is a playlist plus the segments it names, and this is the call that writes
+  /// all of them where a player looking for them will find them.
+  /// </remarks>
+  /// <returns>Every file written, <paramref name="file"/> first.</returns>
+  /// <exception cref="NotSupportedException">No muxer is registered for <paramref name="format"/>.</exception>
+  public static IReadOnlyList<FileInfo> MuxToFile(
+    VideoFormat format,
+    FileInfo file,
+    IReadOnlyList<MediaStreamInfo> streams,
+    IEnumerable<CodedPacket> packets,
+    VideoMetadata? metadata = null) {
+    ArgumentNullException.ThrowIfNull(file);
+    var mux = GetEntry(format)?.MuxFiles
+      ?? throw new NotSupportedException($"No muxer is registered for the {format} container.");
+    return VideoIO.WriteFiles(file, mux(file.Name, streams, packets, metadata));
+  }
+
+  /// <summary>
+  /// Reads a file into bytes the registry can parse without knowing where it came from.
+  /// </summary>
+  /// <remarks>
+  /// The file itself for nearly every container. A streaming manifest names its segments relative to
+  /// its own folder, which is lost once its bytes leave the file, so it comes back with those
+  /// references made absolute; everything taking an array here can then still find its segments.
+  /// </remarks>
+  public static byte[] ReadFile(FileInfo file) {
+    ArgumentNullException.ThrowIfNull(file);
+    file = new(file.FullName); // a FileInfo made before the file was written still says it is not there
+    if (!file.Exists)
+      throw new FileNotFoundException("Video file not found.", file.FullName);
+
+    var format = Detect(file);
+    if (format == VideoFormat.Unknown)
+      foreach (var candidate in ByExtension(file.Extension)) {
+        format = candidate;
+        break;
+      }
+
+    return _byFormat.TryGetValue(format, out var entry) ? entry.ReadSelfContained(file) : File.ReadAllBytes(file.FullName);
   }
 
   /// <summary>Every registered container, in detection order.</summary>
@@ -214,13 +261,13 @@ public static class VideoFormatRegistry {
 
   /// <summary>The streams a file declares.</summary>
   public static IReadOnlyList<MediaStreamInfo> ReadStreams(FileInfo file) {
-    var data = _ReadAllBytes(file);
+    var data = ReadFile(file);
     return _Entry(data, file.Extension).ReadStreams(data);
   }
 
   /// <summary>What a file says about itself.</summary>
   public static VideoMetadata ReadMetadata(FileInfo file) {
-    var data = _ReadAllBytes(file);
+    var data = ReadFile(file);
     return _Entry(data, file.Extension).ReadMetadata(data);
   }
 
@@ -326,13 +373,13 @@ public static class VideoFormatRegistry {
 
   /// <summary>Walks the pictures of the first stream of a file that carries any.</summary>
   public static IEnumerable<DecodedFrame> DecodeFrames(FileInfo file) {
-    var data = _ReadAllBytes(file);
+    var data = ReadFile(file);
     return _DecodeFrames(data, file.Extension, null);
   }
 
   /// <summary>Walks the pictures of one stream of a file.</summary>
   public static IEnumerable<DecodedFrame> DecodeFrames(FileInfo file, int streamIndex) {
-    var data = _ReadAllBytes(file);
+    var data = ReadFile(file);
     return _DecodeFrames(data, file.Extension, streamIndex);
   }
 
@@ -348,13 +395,6 @@ public static class VideoFormatRegistry {
     return VideoIO.Decode(entry.ReadStreamPackets(data, stream.Index), stream, CreateDecoder);
   }
 
-  private static byte[] _ReadAllBytes(FileInfo file) {
-    ArgumentNullException.ThrowIfNull(file);
-    if (!file.Exists)
-      throw new FileNotFoundException("Video file not found.", file.FullName);
-
-    return File.ReadAllBytes(file.FullName);
-  }
 
   /// <summary>Picks the container an opened file belongs to, by its bytes and — failing that — its name.</summary>
   /// <remarks>

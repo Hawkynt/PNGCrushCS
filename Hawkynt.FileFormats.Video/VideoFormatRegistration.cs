@@ -41,6 +41,7 @@ internal static partial class VideoFormatRegistration {
       ReadStreamPackets: (data, index) => T.ReadPackets(VideoIO.Read<T>(data), index),
       ReadMetadata: data => T.Metadata(VideoIO.Read<T>(data))) {
       VerifiedBy = verifiedBy,
+      ReadSelfContained = static file => T.ReadSelfContained(file),
     };
 
     VideoFormatRegistry.Register(entry);
@@ -49,7 +50,8 @@ internal static partial class VideoFormatRegistration {
   private static void _RegisterWriter<TWriter>(VideoFormat format) where TWriter : IVideoContainerWriter<TWriter>
     => VideoFormatRegistry.RegisterWriter(
       format,
-      static (streams, packets, metadata) => VideoIO.Mux<TWriter>(streams, packets, metadata));
+      static (streams, packets, metadata) => VideoIO.Mux<TWriter>(streams, packets, metadata),
+      static (fileName, streams, packets, metadata) => VideoIO.MuxFiles<TWriter>(fileName, streams, packets, metadata));
 
   private static void _RegisterDecoder<T>() where T : IVideoCodecDecoder<T>
     => VideoFormatRegistry.RegisterCodec(new(

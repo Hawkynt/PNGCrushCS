@@ -38,6 +38,7 @@ public static class Mp4Reader {
   private static readonly FourCC _DECOMPRESSOR = new("dcom");
   private static readonly FourCC _COMPRESSED_MOVIE_DATA = new("cmvd");
   private static readonly FourCC _TRACK = new("trak");
+  private static readonly FourCC _TRACK_HEADER = new("tkhd");
   private static readonly FourCC _EDIT_LIST_CONTAINER = new("edts");
   private static readonly FourCC _EDIT_LIST = new("elst");
   private static readonly FourCC _MEDIA = new("mdia");
@@ -140,13 +141,6 @@ public static class Mp4Reader {
     if (movie == null)
       throw new InvalidDataException($"Missing '{_MOVIE}' box.");
 
-    // A fragmented file keeps its sample tables in the fragments rather than in moov, whose own
-    // tables are then empty. Walking them would report a container of no packets at all, which is
-    // indistinguishable from a film that really holds none — so it is refused by name instead.
-    if (fragmented)
-      throw new NotSupportedException(
-        $"This file is fragmented: its samples are described by '{_MOVIE_FRAGMENT}' boxes rather than by the sample tables of '{_MOVIE}', which this reader does not walk.");
-
     // Classic QuickTime allows the whole movie atom to be written zlib-compressed inside a single
     // 'cmov', which is what a moov with no 'mvhd' among its direct children usually means. The tree
     // that comes back describes the same film; only where its bytes live changes, so everything below
@@ -157,10 +151,24 @@ public static class Mp4Reader {
 
     var (movieTimescale, duration, created) = _ReadMovieHeader(structure, structureMovie);
 
+    // A fragmented file keeps its samples in the movie fragments rather than in moov, whose own
+    // tables are then empty — an initialisation segment of a DASH, CMAF or HLS presentation followed
+    // by its media segments is exactly such a file. The fragments are read once, up front, against
+    // each track's edit list, and a track then walks them instead of its empty tables.
+    Dictionary<uint, List<Mp4Sample>>? fragments = null;
+    if (fragmented) {
+      var shifts = new Dictionary<uint, long>();
+      foreach (var box in BoxScanner.Children(structure, structureMovie))
+        if (box.Type == _TRACK && _ReadTrackShift(structure, box, movieTimescale) is var (id, shift))
+          shifts[id] = shift;
+
+      fragments = Mp4Fragments.Read(file, structure, structureMovie, shifts);
+    }
+
     var tracks = new List<Mp4Track>();
     foreach (var box in BoxScanner.Children(structure, structureMovie))
       if (box.Type == _TRACK)
-        tracks.Add(_ReadTrack(structure, file, box, tracks.Count, movieTimescale));
+        tracks.Add(_ReadTrack(structure, file, box, tracks.Count, movieTimescale, fragments));
 
     var metadata = _ReadMetadata(structure, structureMovie, tracks, movieTimescale, duration, created);
 
@@ -295,13 +303,18 @@ public static class Mp4Reader {
   /// always counted from here: they name a place in <c>mdat</c>, which a compressed movie header never
   /// touches, so they stay correct however the atom tree above them was stored.
   /// </param>
-  private static Mp4Track _ReadTrack(ReadOnlyMemory<byte> file, ReadOnlyMemory<byte> dataFile, Mp4Box track, int index, long movieTimescale) {
+  private static Mp4Track _ReadTrack(
+    ReadOnlyMemory<byte> file, ReadOnlyMemory<byte> dataFile, Mp4Box track, int index, long movieTimescale,
+    Dictionary<uint, List<Mp4Sample>>? fragments) {
     Mp4Box? media = null;
     Mp4Box? editList = null;
     string? name = null;
+    uint? trackId = null;
 
     foreach (var box in BoxScanner.Children(file, track)) {
-      if (box.Type == _MEDIA)
+      if (box.Type == _TRACK_HEADER)
+        trackId ??= _TrackIdOf(box);
+      else if (box.Type == _MEDIA)
         media ??= box;
       else if (box.Type == _USER_DATA)
         name ??= _ReadTrackName(file, box);
@@ -329,10 +342,21 @@ public static class Mp4Reader {
     var (description, timeToSample, compositionOffsets, sampleToChunk, sampleSizes, compactSizes, chunkOffsets, chunkOffsets64, syncSamples)
       = _ReadSampleTableBoxes(file, sampleTable);
 
-    var table = new Mp4SampleTable(
+    IMp4SampleSource table = new Mp4SampleTable(
       dataFile, timeToSample, compositionOffsets, sampleToChunk, sampleSizes, compactSizes,
       chunkOffsets, chunkOffsets64, syncSamples,
       _EditShift(editList, movieTimescale, timescale));
+
+    // Fragments add to whatever moov itself holds; a file whose moov tables are empty — the usual
+    // case — is then described by its fragments alone. Sound is decodable from every sample whatever
+    // the fragment's flags say, which is how FFmpeg reads it too.
+    if (fragments != null && trackId is { } id && fragments.TryGetValue(id, out var fragmentSamples)) {
+      var combined = new List<Mp4Sample>();
+      combined.AddRange(table.Walk());
+      foreach (var sample in fragmentSamples)
+        combined.Add(kind == MediaStreamKind.Audio ? sample with { IsSync = true } : sample);
+      table = new Mp4FragmentSamples(combined);
+    }
 
     var entry = _FirstSampleEntry(file, description);
 
@@ -385,6 +409,43 @@ public static class Mp4Reader {
       },
       Table = table,
     };
+  }
+
+  /// <summary>The <c>track_ID</c> a <c>tkhd</c> states, which is what a movie fragment names its track by.</summary>
+  private static uint? _TrackIdOf(Mp4Box header) {
+    var span = header.Body.Span;
+    if (span.Length < _FULL_BOX_PREFIX)
+      return null;
+
+    var at = _FULL_BOX_PREFIX + (span[0] == 1 ? 16 : 8); // past creation and modification time
+    return span.Length >= at + 4 ? BinaryPrimitives.ReadUInt32BigEndian(span.Slice(at, 4)) : null;
+  }
+
+  /// <summary>A track's <c>track_ID</c> and the shift its edit list applies, for reading its fragments.</summary>
+  private static (uint TrackId, long Shift)? _ReadTrackShift(ReadOnlyMemory<byte> file, Mp4Box track, long movieTimescale) {
+    uint? trackId = null;
+    Mp4Box? editList = null;
+    long? timescale = null;
+    foreach (var box in BoxScanner.Children(file, track)) {
+      if (box.Type == _TRACK_HEADER)
+        trackId ??= _TrackIdOf(box);
+      else if (box.Type == _EDIT_LIST_CONTAINER) {
+        foreach (var edit in BoxScanner.Children(file, box))
+          if (edit.Type == _EDIT_LIST)
+            editList ??= edit;
+      } else if (box.Type == _MEDIA)
+        foreach (var header in BoxScanner.Children(file, box)) {
+          if (header.Type != _MEDIA_HEADER || header.Body.Length < _FULL_BOX_PREFIX + 16)
+            continue;
+
+          var span = header.Body.Span;
+          var at = _FULL_BOX_PREFIX + (span[0] == 1 ? 16 : 8);
+          if (span.Length >= at + 4)
+            timescale ??= BinaryPrimitives.ReadUInt32BigEndian(span.Slice(at, 4));
+        }
+    }
+
+    return trackId is { } id ? (id, _EditShift(editList, movieTimescale, timescale ?? 0)) : null;
   }
 
   /// <summary>Reads <c>mdhd</c>: the clock this track's timestamps are counted in, and its language.</summary>
@@ -565,8 +626,9 @@ public static class Mp4Reader {
 
     var (firstDuration, firstMediaTime) = _Entry(entries, 0);
     if (firstMediaTime == -1) {
+      // Rounded to the nearest unit, as FFmpeg's av_rescale rounds it: 482 at 44.1 kHz is 140 at 12.8 kHz, not 139.
       if (movieTimescale > 0)
-        shift += firstDuration * mediaTimescale / movieTimescale;
+        shift += (long)(((Int128)firstDuration * mediaTimescale + movieTimescale / 2) / movieTimescale);
 
       first = 1;
     }

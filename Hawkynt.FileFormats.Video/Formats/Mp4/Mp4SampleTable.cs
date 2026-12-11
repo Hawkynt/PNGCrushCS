@@ -45,7 +45,7 @@ internal readonly record struct Mp4Sample(
 /// offsets and sync flags are read out of the file one entry at a time as the walk reaches them, so
 /// opening a two-hour film costs the runs and nothing per frame.
 /// </remarks>
-internal sealed class Mp4SampleTable {
+internal sealed class Mp4SampleTable : IMp4SampleSource {
 
   private const int _FULL_BOX_PREFIX = 4;
 
@@ -84,7 +84,7 @@ internal sealed class Mp4SampleTable {
   private readonly long _editShift;
 
   /// <summary>How many samples the size table claims the track holds.</summary>
-  internal long SampleCount { get; }
+  public long SampleCount { get; }
 
   /// <summary>The duration every sample shares, or zero when <c>stts</c> states more than one.</summary>
   /// <remarks>
@@ -92,7 +92,7 @@ internal sealed class Mp4SampleTable {
   /// which for a video track is the frame rate said the other way up. More than one entry means the
   /// samples differ, and there is then no single rate to report.
   /// </remarks>
-  internal long ConstantSampleDuration => this._durations.Length == 1 ? this._durations[0].Delta : 0;
+  public long ConstantSampleDuration => this._durations.Length == 1 ? this._durations[0].Delta : 0;
 
   internal Mp4SampleTable(
     ReadOnlyMemory<byte> file,
@@ -142,7 +142,7 @@ internal sealed class Mp4SampleTable {
   /// nothing states it directly. Within a chunk the samples are consecutive, which is what makes the
   /// running total correct.
   /// </remarks>
-  internal IEnumerable<Mp4Sample> Walk() {
+  public IEnumerable<Mp4Sample> Walk() {
     var sampleNumber = 0L;
     var decodeTime = 0L;
 

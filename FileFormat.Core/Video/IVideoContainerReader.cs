@@ -53,6 +53,23 @@ public interface IVideoContainerReader<TSelf> : IVideoFormatMetadata<TSelf> wher
     return TSelf.FromBytes(File.ReadAllBytes(file.FullName));
   }
 
+  /// <summary>
+  /// Reads a file into bytes that <see cref="FromBytes"/> can parse on their own, wherever they are
+  /// held afterwards.
+  /// </summary>
+  /// <remarks>
+  /// For almost every container that is simply the file. A streaming manifest is the exception: an
+  /// HLS playlist or a DASH MPD names its segments by URIs relative to wherever the manifest itself
+  /// lives, and once its bytes have left the file that location is gone. Such a container overrides
+  /// this to rewrite those references into absolute ones against the file's folder, so the bytes it
+  /// returns still lead to the segments when handed to a registry, a viewer or another thread.
+  /// </remarks>
+  static virtual byte[] ReadSelfContained(FileInfo file) {
+    ArgumentNullException.ThrowIfNull(file);
+
+    return File.ReadAllBytes(file.FullName);
+  }
+
   /// <summary>The streams this container declares, in the order it declares them.</summary>
   /// <remarks>
   /// Every stream, including the ones nothing here decodes. A stream's <see cref="MediaStreamInfo.Index"/>
