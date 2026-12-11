@@ -1,0 +1,50 @@
+Two kinds of file are here, and expected.tsv records what GDAL 3.13.3 (the
+gdal_translate/osgeo Python build from conda-forge) decodes from every one of them.
+
+1. Copied unchanged from GDAL's test suite, autotest/gdrivers/data/hfa/ in
+   https://github.com/OSGeo/gdal (master branch, December 2026):
+
+     87test.img                             SHA-256 b1c2e54793a23053c525b7d60fe0fb001e329afc2b5af7aeefcee3ccd9ee40dc
+     bug_1109.img                           SHA-256 ff097a7a550782a8fc4235a85c12bb7d608be0a3c70d60cb67fa4d7486693fc1
+     dem10.img                              SHA-256 a65c0b7dd2513140367e16cd8e6861b9b4f5db94909e79b2526a7833f969653a
+     esri_54049_pe_string_only_broken.img   SHA-256 647d326dc0d5f2b956edc1a2c9bcbfa86d3bccdb9aceab271fd448bd3f02acbf
+     F0116231.aux                           SHA-256 3091476233d642e9567c906d0f3e0185825c656f40ccb90f153e36d1d950460e
+     fg118-91.aux                           SHA-256 d0eeb52f54e644255dd0c702705a6d9194ac6c76a200019df0f6a7c80af23bb2
+     i8u_c_i.img                            SHA-256 18d4576b5d3ff5dd0d50fe330a99517dbeba133a419a71129e94d5af0b707de6
+     poc_14547.img                          SHA-256 4aba53da338ffd05e34c6625b1239d2c3b9a7002637fcaba25bc010f2516bdd9
+     small1bit.img                          SHA-256 dc0049e6c0e59e908463003cca156a8f5426afbbc40feb50e9c25250bb268c4b
+     small1bit.rrd                          SHA-256 6a2d66b3eb13de1f366f5c9202e3a9ace57174b3ccaf6cc594fd9d513312bdf4
+     spill.ige                              SHA-256 be810d14987b9d435295f91767111f807a1ef4b847eb615b1fc313523015080f
+     spill.img                              SHA-256 dc54a1f7c8b2a61ae1f3c672ee342c36b1dcff69053bc08eabac60f81ff5c43b
+     spill.rde                              SHA-256 227ce95e134dec62ae9a49469ed26a52d7326a01813282853fa2357587c4445f
+     spill.rrd                              SHA-256 28d7a4fd799e23a4e438170736eb663c3f1881f154bcbb4bf917bdcf9bca9567
+
+2. Written by GDAL's own HFA driver (GDAL 3.13.3) with make_fixtures.py, from
+   deterministic patterns and with utm32.wkt as the coordinate system: every
+   other .img, .ige and .rrd file here. Run it as
+       python make_fixtures.py <output-directory>
+   with GDAL's Python bindings, and capture the oracle values with
+       python capture_oracle.py <output-directory> > expected.tsv
+   Each line of expected.tsv is file, key, value, tab separated. Band samples
+   are the SHA-256 of the array GDAL returns, little-endian, one element per
+   pixel (u1/u2/u4 one byte each, complex as real/imaginary pairs).
+
+GDAL/OGR is licensed under an MIT style license:
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of this software and associated documentation files (the "Software"),
+to deal in the Software without restriction, including without limitation
+the rights to use, copy, modify, merge, publish, distribute, sublicense,
+and/or sell copies of the Software, and to permit persons to whom the
+Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included
+in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
+THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.

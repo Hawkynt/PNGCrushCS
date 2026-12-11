@@ -264,6 +264,38 @@ public sealed class ConversionServiceTests {
     Assert.That(FormatRegistry.Read(destination.GetFiles("*.png").Single())!.ToRgb24(), Is.EqualTo(glyphSheet.ToRgb24()));
   }
 
+  [Test]
+  public void ConvertBatch_PngToErdasImagineAndBack_KeepsEveryPixel() {
+    using var scratch = new ScratchFolder("batch-hfa");
+    var source = scratch.Sub("in");
+    var middle = scratch.Sub("img");
+    var destination = scratch.Sub("out");
+
+    var picture = ViewerTestPictures.Flat(71, 66, 0, 0, 0);
+    for (var y = 0; y < picture.Height; ++y)
+    for (var x = 0; x < picture.Width; ++x) {
+      var at = (y * picture.Width + x) * 4;
+      picture.PixelData[at] = (byte)(x * 3);
+      picture.PixelData[at + 1] = (byte)(y * 3);
+      picture.PixelData[at + 2] = (byte)(x ^ y);
+    }
+
+    var png = new FileInfo(Path.Combine(source.FullName, "scene.png"));
+    Assert.That(FormatRegistry.Write(picture, ImageFormat.Png, png), Is.True);
+
+    var toImg = ConversionService.ConvertBatch([png], FormatRegistry.GetEntry(ImageFormat.ErdasImagine)!, middle, overwrite: true);
+    Assert.That(toImg.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+    var img = middle.GetFiles("*.img").Single();
+    Assert.That(FormatRegistry.DetectFromFile(img), Is.EqualTo(ImageFormat.ErdasImagine));
+
+    var toPng = ConversionService.ConvertBatch([img], FormatRegistry.GetEntry(ImageFormat.Png)!, destination, overwrite: true);
+    Assert.That(toPng.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+
+    var expected = picture.ToRgb24();
+    Assert.That(FormatRegistry.Read(img)!.ToRgb24(), Is.EqualTo(expected));
+    Assert.That(FormatRegistry.Read(destination.GetFiles("*.png").Single())!.ToRgb24(), Is.EqualTo(expected));
+  }
+
   [TestCase(0, 1, ".png", "picture.01.png")]
   [TestCase(9, 10, ".png", "picture.10.png")]
   [TestCase(0, 100, ".bmp", "picture.001.bmp")]

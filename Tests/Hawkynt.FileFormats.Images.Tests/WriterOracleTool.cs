@@ -64,6 +64,7 @@ internal static class WriterOracleTool {
     ConformanceOracle.Ghostscript,
     ConformanceOracle.PyEmbroidery,
     ConformanceOracle.FontTools,
+    ConformanceOracle.Gdal,
   ];
 
   /// <summary>Where <c>i_view64.exe</c> is, in the shape the platform running it wants.</summary>
@@ -468,6 +469,8 @@ internal static class WriterOracleTool {
       "-c", "<</BeginPage{pop gsave 0 0 0 setrgbcolor clippath fill grestore}>> setpagedevice",
       "-f", input,
     ],
+    // GDAL_PAM_ENABLED=NO keeps it from leaving an .aux.xml beside either file.
+    ConformanceOracle.Gdal => ["-q", "--config", "GDAL_PAM_ENABLED", "NO", "-of", "PNG", input, output],
     _ => throw new NotSupportedException($"{oracle} has no runner here."),
   };
 
@@ -518,6 +521,7 @@ internal static class WriterOracleTool {
       ConformanceOracle.FFmpeg => ("FFMPEG", "ffmpeg"),
       ConformanceOracle.LibreOffice => ("LIBREOFFICE", "soffice"),
       ConformanceOracle.Ghostscript => ("GHOSTSCRIPT", OperatingSystem.IsWindows() ? "gswin64c" : "gs"),
+      ConformanceOracle.Gdal => ("GDAL_TRANSLATE", "gdal_translate"),
       _ => (null, null),
     };
 
