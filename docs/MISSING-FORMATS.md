@@ -42,14 +42,14 @@ issue quotes the recorded blocker and the route around it.
 | [Fonts, text-mode & teletext](#fonts-text-mode--teletext) | [#520](https://github.com/Hawkynt/PNGCrushCS/issues/520) | 60 | 0 | 0 | 0 | 60 |
 | [Editor & application native](#editor--application-native) | [#521](https://github.com/Hawkynt/PNGCrushCS/issues/521) | 49 | 0 | 0 | 0 | 49 |
 | [Embroidery & industrial](#embroidery--industrial) | [#522](https://github.com/Hawkynt/PNGCrushCS/issues/522) | 19 | 0 | 0 | 0 | 19 |
-| [Standard & broadcast video](#standard--broadcast-video) | [#523](https://github.com/Hawkynt/PNGCrushCS/issues/523) | 0 | 31 | 14 | 0 | 45 |
+| [Standard & broadcast video](#standard--broadcast-video) | [#523](https://github.com/Hawkynt/PNGCrushCS/issues/523) | 0 | 31 | 13 | 0 | 44 |
 | [Game & multimedia-title video](#game--multimedia-title-video) | [#524](https://github.com/Hawkynt/PNGCrushCS/issues/524) | 0 | 41 | 195 | 1 | 237 |
 | [Legacy PC & capture-card video](#legacy-pc--capture-card-video) | [#525](https://github.com/Hawkynt/PNGCrushCS/issues/525) | 0 | 48 | 33 | 1 | 82 |
 | [Screen-capture video](#screen-capture-video) | [#526](https://github.com/Hawkynt/PNGCrushCS/issues/526) | 0 | 10 | 0 | 0 | 10 |
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 9 | 0 | 0 | 9 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 6 | 7 | 0 | 13 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 4 | 0 | 4 |
-| **All** | | **555** | **145** | **253** | **2** | **955** |
+| **All** | | **555** | **145** | **252** | **2** | **954** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -690,7 +690,6 @@ ITU/ISO/SMPTE/AOM codecs, broadcast and professional intermediates, streaming. T
 | H.266 / VVC (Versatile Video Coding) | Codec | `.266`, `.vvc`, `.h266`, `.mp4`, `.mkv`, `.ts` | decode + encode | missing | high | [#1111](https://github.com/Hawkynt/PNGCrushCS/issues/1111) |
 | RealVideo 4.0 (RV40) | Codec | `.rm`, `.rmvb` | decode + encode | missing | high | [#1113](https://github.com/Hawkynt/PNGCrushCS/issues/1113) |
 | VC-1 Advanced Profile, interlace, and WMV3 Complex Profile | Codec | `.wmv`, `.vc1`, `.rcv`, `.mkv`, `.m2ts`, `.evo` | decode + encode | missing | high | [#1114](https://github.com/Hawkynt/PNGCrushCS/issues/1114) |
-| Material eXchange Format (MXF) | Container | `.mxf` | demux + mux | missing | high | [#1112](https://github.com/Hawkynt/PNGCrushCS/issues/1112) |
 | Apple Intermediate Codec | Codec | `.mov` | decode + encode | missing | medium | [#1115](https://github.com/Hawkynt/PNGCrushCS/issues/1115) |
 | Dirac / SMPTE VC-2 | Codec | `.drc` | decode + encode | missing | medium | [#1116](https://github.com/Hawkynt/PNGCrushCS/issues/1116) |
 | Dolby Vision (RPU metadata + enhancement layer) | Codec | `dvhe`, `dvh1`, `dvav` | decode + encode | missing | medium | [#1117](https://github.com/Hawkynt/PNGCrushCS/issues/1117) |

@@ -367,6 +367,7 @@ public sealed class EncoderOracleTests {
     ("Pva", ".pva", "pva", static (streams, packets) => VideoIO.Mux<PvaWriter>(streams, packets)),
     ("Filmstrip", ".flm", null, static (streams, packets) => VideoIO.Mux<FileFormat.Filmstrip.FilmstripWriter>(streams, packets)),
     ("SerVideo", ".ser", null, static (streams, packets) => VideoIO.Mux<FileFormat.SerVideo.SerVideoWriter>(streams, packets)),
+    ("Mxf", ".mxf", null, static (streams, packets) => VideoIO.Mux<FileFormat.Mxf.MxfWriter>(streams, packets)),
   ];
 
   /// <summary>

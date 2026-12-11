@@ -9016,6 +9016,68 @@ Implements `IVideoContainerWriter<MtvVideoWriter>`, `IVideoFormatMetadata<MtvVid
 | `Finish` | `byte[] Finish()` |  |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
+### Namespace `FileFormat.Mxf`
+
+[`MxfContainer`](#mxfcontainer) · [`MxfSeekPoint`](#mxfseekpoint) · [`MxfWriter`](#mxfwriter)
+
+#### `MxfContainer`
+
+A Material eXchange Format (`.mxf`, SMPTE ST 377-1) file: KLV-coded partitions holding header metadata, index tables and generic-container essence.
+
+Implements `IVideoContainerReader<MxfContainer>`, `IVideoFormatMetadata<MxfContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Data` | `ReadOnlyMemory<byte> Data { get; }` | The bytes of the file, run-in included. |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `HasRandomIndexPack` | `bool HasRandomIndexPack { get; }` | Whether a random index pack ends the file. |
+| `IsClosedAndComplete` | `bool IsClosedAndComplete { get; }` | Whether a footer partition was found and every partition is closed and complete. |
+| `IsTruncated` | `bool IsTruncated { get; }` | Whether the file ends inside a KLV — a growing file still being written, or a cut copy. |
+| `OperationalPattern` | `string OperationalPattern { get; }` | The operational pattern the header partition states: `OP1a`, `OP1b`, …, `OPAtom`, or the label. |
+| `Partitions` | `IReadOnlyList<ValueTuple<string, string, uint, uint>> Partitions { get; }` | The partitions in file order: kind, status, body and index stream ids. |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `RunInLength` | `int RunInLength { get; }` | How many bytes precede the header partition pack (SMPTE ST 377-1 run-in), usually zero. |
+| `StartTimecode` | `string StartTimecode { get; }` | The start timecode of the material package's timecode track, as `hh:mm:ss:ff` (`;` for drop frame). |
+| `FromBytes` | `static MxfContainer FromBytes(byte[] data)` |  |
+| `FromFile` | `static MxfContainer FromFile(FileInfo file)` |  |
+| `FromSpan` | `static MxfContainer FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` | A header partition pack key at the start of the data or after a run-in. |
+| `Metadata` | `static VideoMetadata Metadata(MxfContainer container)` |  |
+| `ReadPacketsFrom` | `static IEnumerable<CodedPacket> ReadPacketsFrom(MxfContainer container, int streamIndex, long editUnit)` | The packets of one stream from the key frame `Seek` names onwards, found by the byte offset the index table gives rather than by walking from the start of the file. |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(MxfContainer container)` | Walks every essence element in storage order, cutting clip-wrapped essence into edit units. |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(MxfContainer container, int streamIndex)` |  |
+| `Seek` | `static MxfSeekPoint? Seek(MxfContainer container, int streamIndex, long editUnit)` | Finds, through the index table, the stored edit unit that holds the picture displayed at `editUnit` and the key frame decoding has to start from to reach it. |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(MxfContainer container)` |  |
+
+#### `MxfSeekPoint`
+
+Where an index-table seek lands.
+
+Implements `IEquatable<MxfSeekPoint>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `MxfSeekPoint` | `MxfSeekPoint(long EditUnit, long StoredEditUnit, long KeyFrameStoredEditUnit, long FileOffset, long KeyFrameFileOffset)` | Where an index-table seek lands. |
+| `EditUnit` | `long EditUnit { get; init; }` | The edit unit asked for, in display order. |
+| `FileOffset` | `long FileOffset { get; init; }` | Where in the buffer the stored picture's essence element starts. |
+| `KeyFrameFileOffset` | `long KeyFrameFileOffset { get; init; }` | Where in the buffer the key frame's essence element starts. |
+| `KeyFrameStoredEditUnit` | `long KeyFrameStoredEditUnit { get; init; }` | The storage position of the key frame decoding has to start from. |
+| `StoredEditUnit` | `long StoredEditUnit { get; init; }` | The storage position of the picture displayed there. |
+
+#### `MxfWriter`
+
+Writes an OP1a, frame-wrapped Material eXchange Format file (SMPTE ST 377-1, ST 378): one video stream (MPEG-2, DV, VC-3/DNxHD, ProRes or uncompressed 4:2:2) and any number of PCM sound streams.
+
+Implements `IVideoContainerWriter<MxfWriter>`, `IVideoFormatMetadata<MxfWriter>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Create` | `static MxfWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
+| `Finish` | `byte[] Finish()` |  |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
+
 ### Namespace `FileFormat.NcVideo`
 
 [`NcVideoContainer`](#ncvideocontainer) · [`NcVideoWriter`](#ncvideowriter)
@@ -9956,44 +10018,46 @@ Supported video containers, auto-generated from discovered IVideoContainerReader
 | `MtvVideoWriter` | `70` |  |
 | `Mve` | `71` |  |
 | `MveWriter` | `72` |  |
-| `NcVideo` | `73` |  |
-| `NcVideoWriter` | `74` |  |
-| `Ogg` | `75` |  |
-| `OggWriter` | `76` |  |
-| `Pva` | `77` |  |
-| `PvaWriter` | `78` |  |
-| `RealMedia` | `79` |  |
-| `RealMediaWriter` | `80` |  |
-| `Roq` | `81` |  |
-| `RoqWriter` | `82` |  |
-| `Rpl` | `83` |  |
-| `RplWriter` | `84` |  |
-| `SegaFilm` | `85` |  |
-| `SegaFilmWriter` | `86` |  |
-| `SerVideo` | `87` |  |
-| `SerVideoWriter` | `88` |  |
-| `Smacker` | `89` |  |
-| `SmackerWriter` | `90` |  |
-| `Smjpeg` | `91` |  |
-| `SmjpegWriter` | `92` |  |
-| `Str` | `93` |  |
-| `StrWriter` | `94` |  |
-| `Tmv` | `95` |  |
-| `TmvWriter` | `96` |  |
-| `TransportStream` | `97` |  |
-| `TransportStreamWriter` | `98` |  |
-| `Vc1Rcv` | `99` |  |
-| `Vc1RcvWriter` | `100` |  |
-| `Vc1Video` | `101` |  |
-| `Vc1VideoWriter` | `102` |  |
-| `Vmd` | `103` |  |
-| `VmdWriter` | `104` |  |
-| `Vqa` | `105` |  |
-| `VqaWriter` | `106` |  |
-| `VvcVideo` | `107` |  |
-| `VvcVideoWriter` | `108` |  |
-| `Yuv4Mpeg` | `109` |  |
-| `Yuv4MpegWriter` | `110` |  |
+| `Mxf` | `73` |  |
+| `MxfWriter` | `74` |  |
+| `NcVideo` | `75` |  |
+| `NcVideoWriter` | `76` |  |
+| `Ogg` | `77` |  |
+| `OggWriter` | `78` |  |
+| `Pva` | `79` |  |
+| `PvaWriter` | `80` |  |
+| `RealMedia` | `81` |  |
+| `RealMediaWriter` | `82` |  |
+| `Roq` | `83` |  |
+| `RoqWriter` | `84` |  |
+| `Rpl` | `85` |  |
+| `RplWriter` | `86` |  |
+| `SegaFilm` | `87` |  |
+| `SegaFilmWriter` | `88` |  |
+| `SerVideo` | `89` |  |
+| `SerVideoWriter` | `90` |  |
+| `Smacker` | `91` |  |
+| `SmackerWriter` | `92` |  |
+| `Smjpeg` | `93` |  |
+| `SmjpegWriter` | `94` |  |
+| `Str` | `95` |  |
+| `StrWriter` | `96` |  |
+| `Tmv` | `97` |  |
+| `TmvWriter` | `98` |  |
+| `TransportStream` | `99` |  |
+| `TransportStreamWriter` | `100` |  |
+| `Vc1Rcv` | `101` |  |
+| `Vc1RcvWriter` | `102` |  |
+| `Vc1Video` | `103` |  |
+| `Vc1VideoWriter` | `104` |  |
+| `Vmd` | `105` |  |
+| `VmdWriter` | `106` |  |
+| `Vqa` | `107` |  |
+| `VqaWriter` | `108` |  |
+| `VvcVideo` | `109` |  |
+| `VvcVideoWriter` | `110` |  |
+| `Yuv4Mpeg` | `111` |  |
+| `Yuv4MpegWriter` | `112` |  |
 
 #### `VideoFormatEntry`
 
