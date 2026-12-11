@@ -204,6 +204,7 @@ public sealed class VideoServiceTests {
       Assert.That(containerFormats, Does.Contain(VideoFormat.MtvVideo));
       Assert.That(containerFormats, Does.Contain(VideoFormat.NcVideo));
       Assert.That(containerFormats, Does.Contain(VideoFormat.Pva));
+      Assert.That(containerFormats, Does.Contain(VideoFormat.Mxf));
       Assert.That(containerFormats, Does.Contain(VideoFormat.Filmstrip));
       Assert.That(containerFormats, Does.Contain(VideoFormat.SerVideo));
       Assert.That(containerFormats, Does.Contain(VideoFormat.CavsVideo));
@@ -253,6 +254,13 @@ public sealed class VideoServiceTests {
     var openedSmj = VideoService.Open(smjTarget);
     Assert.That(openedSmj, Is.Not.Null);
     Assert.That(openedSmj!.FrameCount, Is.EqualTo(_FRAMES));
+
+    var mxfTarget = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.mxf"));
+    var mxfResult = VideoService.Convert(file, VideoFormat.Mxf, CodecTag.FromCharacters("UYVY"), mxfTarget, overwrite: false);
+    Assert.That(mxfResult.Succeeded, Is.True, mxfResult.Message);
+    var openedMxf = VideoService.Open(mxfTarget);
+    Assert.That(openedMxf, Is.Not.Null);
+    Assert.That(openedMxf!.FrameCount, Is.EqualTo(_FRAMES));
   }
 
   [Test]

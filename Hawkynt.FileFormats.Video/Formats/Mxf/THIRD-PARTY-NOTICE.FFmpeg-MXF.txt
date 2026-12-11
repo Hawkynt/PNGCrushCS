@@ -1,0 +1,31 @@
+FFmpeg MXF reference notice
+===========================
+
+The Material eXchange Format demuxer (MxfContainer) and muxer (MxfWriter) in this folder were
+converted from FFmpeg's MXF demuxer and muxer: KLV and BER parsing, run-in search, partition
+scoring, header metadata resolution (preface, content storage, packages, tracks, sequences,
+source clips, essence groups, descriptors), essence container and coding label tables, wrapping
+detection, index table segment parsing and the presentation-timestamp reconstruction from
+temporal offsets, D-10 AES3 sound unpacking, and on the writing side the partition, primer pack,
+header metadata, index table and random index pack layout, the local tag table, the DV, VC-3,
+ProRes and MPEG-2 label selection and the MPEG-2 index flag/temporal-offset computation.
+
+FFmpeg source consulted:
+  libavformat/mxf.c
+  libavformat/mxf.h
+  libavformat/mxfdec.c
+  libavformat/mxfenc.c
+  https://github.com/FFmpeg/FFmpeg
+
+Relevant FFmpeg copyright notices include:
+  Copyright (c) 2006 SmartJog S.A., Baptiste Coudurier
+  Copyright (c) 2008 GUCAS, Zhentan Feng
+  Copyright (c) 2008 Baptiste Coudurier
+
+Those FFmpeg files are licensed under the GNU Lesser General Public License, version 2.1 or later.
+The converted implementation in this package is distributed under this repository's LGPL-3.0-or-later
+license. No FFmpeg binary, native library or NuGet dependency is required at runtime.
+
+Label values were cross-checked against the BBC libMXF header deps/libMXF/mxf/mxf_labels_and_keys.h
+from https://github.com/bbc/bmx (BSD-3-Clause, Copyright (C) 2006, British Broadcasting Corporation).
+No bmx code was taken; universal labels are agreed identifiers, not expression.
