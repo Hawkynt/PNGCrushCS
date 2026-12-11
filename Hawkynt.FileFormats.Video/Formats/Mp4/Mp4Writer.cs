@@ -382,7 +382,10 @@ public sealed class Mp4Writer : IVideoContainerWriter<Mp4Writer> {
   /// from the stream's size and code synthesises no configuration: each is listed because its decoder
   /// reads every parameter from the frames themselves.
   /// </summary>
-  private static readonly CodecTag[] _ConfigurationFree = [CodecTag.FromCharacters("SVQ1")];
+  private static readonly CodecTag[] _ConfigurationFree = [
+    CodecTag.FromCharacters("SVQ1"),
+    CodecTag.FromCharacters("Y216"),
+  ];
 
   private static bool _IsConfigurationFree(MediaStreamInfo info)
     => info.Kind == MediaStreamKind.Video && info.CodecPrivateData.IsEmpty

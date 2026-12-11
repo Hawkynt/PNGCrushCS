@@ -160,7 +160,7 @@ internal static class FFmpegOracle {
   }
 
   /// <summary>Decodes the first frame and says whether it came back at the size it went in at.</summary>
-  public static (bool Decoded, string Output) TryDecodeFirstFrame(string path, int width, int height) {
+  public static (bool Decoded, string Output) TryDecodeFirstFrame(string path, int width, int height, string? inputFormat = null) {
     var png = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".png");
 
     try {
@@ -170,7 +170,13 @@ internal static class FFmpegOracle {
         UseShellExecute = false,
       };
 
-      foreach (var argument in new[] { "-hide_banner", "-loglevel", "error", "-y", "-i", path, "-frames:v", "1", png })
+      foreach (var argument in new[] { "-hide_banner", "-loglevel", "error", "-y" })
+        startInfo.ArgumentList.Add(argument);
+      if (!string.IsNullOrEmpty(inputFormat)) {
+        startInfo.ArgumentList.Add("-f");
+        startInfo.ArgumentList.Add(inputFormat);
+      }
+      foreach (var argument in new[] { "-i", path, "-frames:v", "1", png })
         startInfo.ArgumentList.Add(argument);
 
       using var process = Process.Start(startInfo);
@@ -226,8 +232,8 @@ internal static class FFmpegOracle {
   /// them.
   /// </remarks>
   public static (bool Decoded, string Output, byte[] Pictures) TryDecodePictures(
-    string path, int width, int height, int expectedFrames)
-    => TryDecodePicturesAs(path, width, height, expectedFrames, "rgb24", checked(width * height * 3));
+    string path, int width, int height, int expectedFrames, string? inputFormat = null)
+    => TryDecodePicturesAs(path, width, height, expectedFrames, "rgb24", checked(width * height * 3), inputFormat);
 
   /// <summary>
   /// Decodes the complete first video stream into a named FFmpeg pixel format and hands the samples
@@ -246,7 +252,7 @@ internal static class FFmpegOracle {
   /// layout's stride: 4:2:2 planar is two bytes a pixel, ARGB four, RGB24 three.
   /// </remarks>
   public static (bool Decoded, string Output, byte[] Pictures) TryDecodePicturesAs(
-    string path, int width, int height, int expectedFrames, string pixelFormat, int frameBytes) {
+    string path, int width, int height, int expectedFrames, string pixelFormat, int frameBytes, string? inputFormat = null) {
     var raw = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".raw");
 
     try {
@@ -256,8 +262,14 @@ internal static class FFmpegOracle {
         UseShellExecute = false,
       };
 
+      foreach (var argument in new[] { "-hide_banner", "-loglevel", "error", "-y" })
+        startInfo.ArgumentList.Add(argument);
+      if (!string.IsNullOrEmpty(inputFormat)) {
+        startInfo.ArgumentList.Add("-f");
+        startInfo.ArgumentList.Add(inputFormat);
+      }
       foreach (var argument in new[] {
-        "-hide_banner", "-loglevel", "error", "-y", "-i", path,
+        "-i", path,
         // -fps_mode, not -vsync: the old spelling was removed in ffmpeg 7 and this machine runs 9, where
         // passing it aborts the whole command before a frame is read.
         "-map", "0:v:0", "-an", "-sn", "-dn", "-fps_mode", "passthrough",
@@ -406,16 +418,30 @@ internal static class FFmpegOracle {
   /// </remarks>
   internal static string SignificantDiagnostics(string diagnostics, string? path = null) {
     var isFilmstrip = path != null && path.EndsWith(".flm", StringComparison.OrdinalIgnoreCase);
-    return string.Join('\n',
-      diagnostics
-        .Split('\n')
-        .Select(static line => line.Trim())
-        .Where(line => line.Length != 0
-                       && !_IsAboutFFmpegsOwnVersion(line)
-                       && !_IsAnOlderProbePassMisreadingAFieldPair(line)
-                       && !_IsWestwoodVqaReachingTheEndOfItsFile(line)
-                       && !_IsIdcinReachingTheEndOfItsFile(line)
-                       && !(isFilmstrip && _IsFilmstripTrailerReadAsPacket(line))));
+    var kept = new System.Collections.Generic.List<string>();
+    var lastDropped = false;
+    foreach (var raw in diagnostics.Split('\n')) {
+      var line = raw.Trim();
+      if (line.Length == 0)
+        continue;
+
+      if (lastDropped && line.StartsWith("Last message repeated ", StringComparison.Ordinal))
+        continue;
+
+      var drop = _IsAboutFFmpegsOwnVersion(line)
+                 || _IsAnOlderProbePassMisreadingAFieldPair(line)
+                 || _IsWestwoodVqaReachingTheEndOfItsFile(line)
+                 || _IsSmjpegReachingTheEndOfItsFile(line)
+                 || _IsNcReachingTheEndOfItsFile(line)
+                 || _IsPvaReachingTheEndOfItsFile(line)
+                 || _IsIdcinReachingTheEndOfItsFile(line)
+                 || (isFilmstrip && _IsFilmstripTrailerReadAsPacket(line));
+      lastDropped = drop;
+      if (!drop)
+        kept.Add(line);
+    }
+
+    return string.Join('\n', kept);
   }
 
   private static bool _IsAboutFFmpegsOwnVersion(string line)
@@ -465,6 +491,50 @@ internal static class FFmpegOracle {
   private static bool _IsWestwoodVqaReachingTheEndOfItsFile(string line)
     => line.Contains("/wsvqa @ ", StringComparison.Ordinal)
        && line.EndsWith("Error during demuxing: Operation not permitted", StringComparison.Ordinal);
+
+  /// <summary>
+  /// The EOF lines FFmpeg's Loki SMJPEG demuxer prints even on files written by FFmpeg's own SMJPEG muxer:
+  /// <c>smjpeg_read_packet</c> tests <c>avio_feof</c> before calling <c>avio_rl32</c>, so the call right
+  /// after <c>DONE</c> at exact EOF reads 0 and returns <c>AVERROR_INVALIDDATA</c>.
+  /// </summary>
+  private static bool _IsSmjpegReachingTheEndOfItsFile(string line)
+    => _IsFromDemuxer(line, "smjpeg")
+       && (line.EndsWith("unknown chunk 0", StringComparison.Ordinal) || _IsDemuxerGivingUpAtTheEnd(line));
+
+  /// <summary>
+  /// The EOF line FFmpeg's NC camera demuxer prints on every valid file: <c>nc_read_packet</c> returns
+  /// an error (<c>AVERROR(EIO)</c> in FFmpeg 8, <c>AVERROR_INVALIDDATA</c> in 9) rather than <c>AVERROR_EOF</c> when <c>avio_feof</c> is reached.
+  /// </summary>
+  private static bool _IsNcReachingTheEndOfItsFile(string line)
+    => _IsFromDemuxer(line, "nc") && _IsDemuxerGivingUpAtTheEnd(line);
+
+  /// <summary>
+  /// The EOF lines FFmpeg's TechnoTrend PVA demuxer prints on every valid file: <c>read_part_of_packet</c>
+  /// reads <c>avio_rb16</c> without testing <c>avio_feof</c>, returning 0 (<c>invalid syncword</c>) and
+  /// an error (<c>AVERROR(EIO)</c> in FFmpeg 8, <c>AVERROR_INVALIDDATA</c> in 9) at EOF after every video packet has been demuxed.
+  /// </summary>
+  private static bool _IsPvaReachingTheEndOfItsFile(string line)
+    => _IsFromDemuxer(line, "pva")
+       && (line.EndsWith("invalid syncword", StringComparison.Ordinal) || _IsDemuxerGivingUpAtTheEnd(line));
+
+  /// <summary>Whether a line was logged by the named demuxer, in either FFmpeg's 8 or 9 spelling.</summary>
+  /// <remarks>
+  /// FFmpeg 8 logs a demuxer's own complaints under its bare name (<c>[pva @ 0x…]</c>) and FFmpeg 9
+  /// under the input it belongs to (<c>[in#0/pva @ 0x…]</c>); the demux thread's closing line carries
+  /// the input prefix in both. Matching only one spelling makes a check pass on one machine and fail
+  /// on the next for no reason in the bytes.
+  /// </remarks>
+  private static bool _IsFromDemuxer(string line, string demuxer)
+    => line.StartsWith($"[{demuxer} @ ", StringComparison.Ordinal)
+       || line.Contains($"/{demuxer} @ ", StringComparison.Ordinal);
+
+  /// <summary>
+  /// The demux thread's closing line when a demuxer answers end-of-file with an error code instead of
+  /// <c>AVERROR_EOF</c>: <c>AVERROR(EIO)</c> up to FFmpeg 8, <c>AVERROR_INVALIDDATA</c> from FFmpeg 9.
+  /// </summary>
+  private static bool _IsDemuxerGivingUpAtTheEnd(string line)
+    => line.EndsWith("Error during demuxing: Invalid data found when processing input", StringComparison.Ordinal)
+       || line.EndsWith("Error during demuxing: Input/output error", StringComparison.Ordinal);
 
   /// <summary>
   /// The line FFmpeg's id Cinematic demuxer prints when it runs past the end-of-file command.

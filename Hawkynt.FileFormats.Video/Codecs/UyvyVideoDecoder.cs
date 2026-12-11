@@ -43,7 +43,9 @@ public sealed class UyvyVideoDecoder : IVideoCodecDecoder<UyvyVideoDecoder> {
   public static bool Accepts(MediaStreamInfo stream) {
     ArgumentNullException.ThrowIfNull(stream);
 
-    return stream.Kind == MediaStreamKind.Video && stream.Codec.EqualsIgnoringCase(_Tag);
+    return stream.Kind == MediaStreamKind.Video
+      && stream.Codec.EqualsIgnoringCase(_Tag)
+      && stream.BitsPerPixel != 20;
   }
 
   public static UyvyVideoDecoder Create(MediaStreamInfo stream)
