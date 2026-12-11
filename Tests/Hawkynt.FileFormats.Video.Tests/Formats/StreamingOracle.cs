@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using FileFormat.Codecs;
 using FileFormat.Core;
 
@@ -129,21 +130,46 @@ internal static class StreamingOracle {
     return result;
   }
 
-  /// <summary><c>ffprobe -show_streams</c>: codec name, time base, width and height of each stream.</summary>
-  public static List<(string Codec, string TimeBase, int Width, int Height)> Streams(string path, string extra = "") {
-    var (exit, output, error) = Run(ProbePath!,
-      $"-v error {extra} -show_entries stream=codec_name,time_base,width,height -of compact=p=0 \"{path}\"", Path.GetDirectoryName(path));
-    Assert.That(exit, Is.Zero, error);
-
-    var result = new List<(string, string, int, int)>();
-    foreach (var line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) {
-      var fields = line.Split('|').Select(static f => f.Split('=', 2)).Where(static f => f.Length == 2).ToDictionary(static f => f[0], static f => f[1]);
-      result.Add((fields.GetValueOrDefault("codec_name", ""), fields.GetValueOrDefault("time_base", ""),
-        int.TryParse(fields.GetValueOrDefault("width"), out var w) ? w : 0, int.TryParse(fields.GetValueOrDefault("height"), out var h) ? h : 0));
-    }
+  /// <summary>
+  /// <c>ffprobe -show_packets</c> one stream at a time, concatenated. FFmpeg 8.0's DASH demuxer stops
+  /// handing out packets once one representation runs dry when it reads them all together, so the
+  /// last audio packet of a presentation whose audio outlasts its video goes missing; selected on its
+  /// own, every stream is read to its end — as FFmpeg 9 reads them together.
+  /// </summary>
+  public static List<ProbedPacket> PacketsByStream(string path, int streams, string extra = "") {
+    var result = new List<ProbedPacket>();
+    for (var s = 0; s < streams; ++s)
+      result.AddRange(Packets(path, $"{extra} -select_streams {s}"));
 
     return result;
   }
+
+  /// <summary>
+  /// <c>ffprobe -show_streams</c>: codec name, time base, width and height of each stream. Read from
+  /// JSON's top-level stream list, because FFmpeg 8.0 also lists a program's streams under the same
+  /// section name, which a flat text form cannot tell apart.
+  /// </summary>
+  public static List<(string Codec, string TimeBase, int Width, int Height)> Streams(string path, string extra = "") {
+    var (exit, output, error) = Run(ProbePath!,
+      $"-v error {extra} -show_entries stream=codec_name,time_base,width,height -of json \"{path}\"", Path.GetDirectoryName(path));
+    Assert.That(exit, Is.Zero, error);
+
+    var result = new List<(string, string, int, int)>();
+    using var document = JsonDocument.Parse(output);
+    if (!document.RootElement.TryGetProperty("streams", out var streams))
+      return result;
+
+    foreach (var stream in streams.EnumerateArray())
+      result.Add((_Text(stream, "codec_name"), _Text(stream, "time_base"), _Int(stream, "width"), _Int(stream, "height")));
+
+    return result;
+  }
+
+  private static string _Text(JsonElement element, string name)
+    => element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString()! : string.Empty;
+
+  private static int _Int(JsonElement element, string name)
+    => element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number ? value.GetInt32() : 0;
 
   /// <summary>Our packets in the same shape.</summary>
   public static List<ProbedPacket> Ours(IEnumerable<CodedPacket> packets)

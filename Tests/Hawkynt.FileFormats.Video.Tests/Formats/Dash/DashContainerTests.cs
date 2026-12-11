@@ -280,7 +280,7 @@ public sealed class DashContainerTests {
     Assert.Multiple(() => {
       Assert.That(DashContainer.Streams(container).Select(static s => s.TimeBase.ToString()), Is.EqualTo(streams.Select(static s => s.TimeBase)), "time bases");
       Assert.That(DashContainer.Streams(container).Select(static s => s.Kind), Is.EqualTo(new[] { MediaStreamKind.Video, MediaStreamKind.Audio }));
-      _AssertSame(StreamingOracle.Ours(DashContainer.ReadPackets(container)), StreamingOracle.Packets(mpd), streams.Count);
+      _AssertSame(StreamingOracle.Ours(DashContainer.ReadPackets(container)), StreamingOracle.PacketsByStream(mpd, streams.Count), streams.Count);
     });
   }
 
@@ -371,7 +371,7 @@ public sealed class DashContainerTests {
 
     var probed = StreamingOracle.Streams(mpd.FullName);
     var ours = StreamingOracle.Ours(DashContainer.ReadPackets(DashContainer.FromFile(mpd)));
-    var theirs = StreamingOracle.Packets(mpd.FullName);
+    var theirs = StreamingOracle.PacketsByStream(mpd.FullName, 2);
     Assert.Multiple(() => {
       Assert.That(probed.Select(static s => s.Codec), Is.EqualTo(new[] { "mpeg2video", "aac" }));
       Assert.That(ours.Count, Is.EqualTo(packets.Count));

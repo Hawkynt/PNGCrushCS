@@ -424,15 +424,24 @@ public sealed class HlsContainerTests {
     var container = HlsContainer.FromFile(new(this._Path("master.m3u8")));
     Assert.That(container.Playlist.IsMaster, Is.True);
     var streams = HlsContainer.Streams(container);
-    var probed = StreamingOracle.Streams(this._Path("master.m3u8"));
-    Assert.Multiple(() => {
-      Assert.That(streams, Has.Count.EqualTo(probed.Count));
-      Assert.That(streams.Select(static s => s.Kind), Does.Contain(MediaStreamKind.Video).And.Contain(MediaStreamKind.Audio));
-    });
 
+    // FFmpeg's muxer names the audio playlist both as the rendition and as a variant of its own.
+    // FFmpeg 9 reads it once; FFmpeg 8.0 lists it twice, as two streams with the very same packets.
+    // A playlist is one source of packets however often it is named, so identical copies count once.
+    var theirs = StreamingOracle.Packets(this._Path("master.m3u8"))
+      .GroupBy(static p => p.Stream)
+      .Select(static g => g.Select(static p => (p.Pts, p.Size)).ToList())
+      .Aggregate(new List<List<(long?, int)>>(), static (kept, sequence) => {
+        if (!kept.Any(k => k.SequenceEqual(sequence)))
+          kept.Add(sequence);
+        return kept;
+      });
     var counts = HlsContainer.ReadPackets(container).GroupBy(static p => p.StreamIndex).ToDictionary(static g => g.Key, static g => g.Count());
-    var theirs = StreamingOracle.Packets(this._Path("master.m3u8")).GroupBy(static p => p.Stream).ToDictionary(static g => g.Key, static g => g.Count());
-    Assert.That(counts.Values.OrderBy(static v => v), Is.EqualTo(theirs.Values.OrderBy(static v => v)));
+    Assert.Multiple(() => {
+      Assert.That(streams, Has.Count.EqualTo(theirs.Count));
+      Assert.That(streams.Select(static s => s.Kind), Does.Contain(MediaStreamKind.Video).And.Contain(MediaStreamKind.Audio));
+      Assert.That(counts.Values.OrderBy(static v => v), Is.EqualTo(theirs.Select(static t => t.Count).OrderBy(static v => v)));
+    });
   }
 
   [Test]
