@@ -5904,10 +5904,15 @@ cross-checked against FFmpeg n9.1 (`ffmpeg` / `ffprobe`):
   `Av1Video` (`.obu`), converting OBUs to/from canonical low-overhead framing. Verified against
   `libaom-av1`, `ffprobe -f av1`, and `ffmpeg -f av1` decode.
 - **`VvcVideo` (`.vvc`, `.266`, `.h266`):** Parses 2-byte VVC NAL headers (disjoint from H.264/H.265),
-  extracts SPS dimensions and bit depth, and splits access units identically to `ffprobe -f vvc`.
-  The SPS walk skips the 71 constraint bits of `general_constraints_info()` and the subpicture layout,
-  with field widths taken from FFmpeg's `cbs_h266_syntax_template.c`; checked on the FATE suite's `vvc/`
-  and `vvc-conformance/` (JVET) streams, 16-bit range-extension streams included.
+  extracts dimensions and bit depth, and splits access units as `ffprobe -f vvc` does on single-layer
+  streams. The SPS walk skips the 71 constraint bits of `general_constraints_info()` and the subpicture
+  layout, with field widths taken from FFmpeg's `cbs_h266_syntax_template.c`. The reported size is the
+  first picture's: the PPS its picture header names states it, which under reference picture
+  resampling (`RPR_A_4`) is smaller than the SPS maximum. Picture units are gathered into access units
+  by `nuh_layer_id` (H.266 clause 7.4.2.4.4); on multi-layer streams (`OPI_B_3`, `VPS_A_3`) FFmpeg's
+  parser instead hands each base-layer picture out with the previous instant's enhancement layer, so
+  packet boundaries differ there while the bytes are the same. Checked on the FATE suite's `vvc/` and
+  `vvc-conformance/` (JVET) streams, 47 files, 16-bit range-extension streams included.
 - **`ApvVideo` (`.apv`):** Splits `u32be au_size` + `"aPv1"` access units, validates PBU framing,
   parses primary frame `frame_info()` geometry/profile/bit depth, rejects Apac3 `.apv` still images,
   and matches `ffprobe -f apv` packet sizes.

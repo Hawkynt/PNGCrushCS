@@ -34,7 +34,7 @@ internal static class VvcVideoReader {
 
   private static readonly CodecTag _CODEC = CodecTag.FromCharacters("vvc1");
 
-  internal readonly record struct SpsInfo(int Width, int Height, int BitDepth, int ChromaFormatIdc);
+  internal readonly record struct SpsInfo(int Width, int Height, int BitDepth, int ChromaFormatIdc, int MaxWidth = 0, int MaxHeight = 0);
 
   internal static bool LooksLikeByteStream(ReadOnlySpan<byte> data) {
     if (!_TryReadLeadingStartCode(data, out var hdrOffset))
@@ -77,12 +77,58 @@ internal static class VvcVideoReader {
     return _Open(data);
   }
 
+  /// <summary>Cuts the stream into access units: every layer's picture of one time instant.</summary>
+  /// <remarks>
+  /// Picture units are found as FFmpeg's <c>vvc_parser.c</c> finds frame ends: a picture header, or a
+  /// slice whose <c>sh_picture_header_in_slice_header_flag</c> is set, opens a picture, and the
+  /// parameter-set, AUD, prefix SEI and similar NAL units that come before it belong to it. Those
+  /// picture units are then gathered into access units by ITU-T H.266 clause 7.4.2.4.4: a picture unit
+  /// whose <c>nuh_layer_id</c> is not above the one before it begins a new access unit. On a stream of
+  /// one layer that is one packet per picture, as ffprobe reports. On a multi-layer stream FFmpeg's
+  /// parser hands each base-layer picture out together with the previous instant's enhancement-layer
+  /// pictures instead; this reader keeps each instant's layers together.
+  /// </remarks>
   internal static IEnumerable<CodedPacket> Split(ReadOnlyMemory<byte> data) {
-    var pos = 0;
     var auStart = -1;
-    var sawVcl = false;
+    var auLayer = -1;
     var isKeyFrame = false;
     long ordinal = 0;
+
+    foreach (var (start, layer, key) in _PictureUnits(data)) {
+      if (auStart >= 0 && layer <= auLayer) {
+        yield return new(
+          StreamIndex: 0,
+          Data: data[auStart..start],
+          PresentationTimestamp: null,
+          DecodeTimestamp: ordinal++,
+          IsKeyFrame: isKeyFrame);
+        auStart = -1;
+      }
+
+      if (auStart < 0) {
+        auStart = start;
+        isKeyFrame = key;
+      }
+
+      auLayer = layer;
+    }
+
+    if (auStart >= 0)
+      yield return new(
+        StreamIndex: 0,
+        Data: data[auStart..],
+        PresentationTimestamp: null,
+        DecodeTimestamp: ordinal,
+        IsKeyFrame: isKeyFrame);
+  }
+
+  /// <summary>Where each picture unit starts, the layer of its pictures, and whether it is IRAP or GDR.</summary>
+  private static IEnumerable<(int Start, int Layer, bool IsKeyFrame)> _PictureUnits(ReadOnlyMemory<byte> data) {
+    var pos = 0;
+    var puStart = -1;
+    var sawVcl = false;
+    var layer = 0;
+    var isKeyFrame = false;
 
     while (_TryFindNextStartCode(data.Span, pos, out var scPos, out var scLen)) {
       var hdrPos = scPos + scLen;
@@ -94,35 +140,23 @@ internal static class VvcVideoReader {
       var nalType = (b1 >> 3) & 0x1F;
       var payloadStart = hdrPos + 2;
 
-      if (auStart < 0)
-        auStart = scPos;
+      if (puStart < 0)
+        puStart = scPos;
 
-      var startsNewAu = false;
       if (sawVcl) {
-        if (_IsAuPrefixNal(nalType)) {
-          startsNewAu = true;
-        } else if (_IsVclNal(nalType) && payloadStart < data.Length) {
-          // sh_picture_header_in_slice_header_flag (MSB of slice header RBSP) == 1 begins a new coded picture.
-          if ((data.Span[payloadStart] & 0x80) != 0)
-            startsNewAu = true;
+        var startsNewPicture = _IsAuPrefixNal(nalType)
+          || (_IsVclNal(nalType) && payloadStart < data.Length && (data.Span[payloadStart] & 0x80) != 0);
+        if (startsNewPicture) {
+          yield return (puStart, layer, isKeyFrame);
+          puStart = scPos;
+          sawVcl = false;
+          isKeyFrame = false;
         }
-      }
-
-      if (startsNewAu) {
-        yield return new(
-          StreamIndex: 0,
-          Data: data.Slice(auStart, scPos - auStart),
-          PresentationTimestamp: null,
-          DecodeTimestamp: ordinal++,
-          IsKeyFrame: isKeyFrame);
-
-        auStart = scPos;
-        sawVcl = false;
-        isKeyFrame = false;
       }
 
       if (_IsVclNal(nalType)) {
         sawVcl = true;
+        layer = b0 & 0x3F;
         if (_IsIrapOrGdr(nalType))
           isKeyFrame = true;
       }
@@ -130,13 +164,8 @@ internal static class VvcVideoReader {
       pos = payloadStart;
     }
 
-    if (auStart >= 0 && auStart < data.Length)
-      yield return new(
-        StreamIndex: 0,
-        Data: data[auStart..],
-        PresentationTimestamp: null,
-        DecodeTimestamp: ordinal,
-        IsKeyFrame: isKeyFrame);
+    if (puStart >= 0 && puStart < data.Length)
+      yield return (puStart, layer, isKeyFrame);
   }
 
   /// <summary>Parses width, height and bit depth from a VVC SPS NAL unit payload (after the 2-byte NAL header).</summary>
@@ -200,7 +229,7 @@ internal static class VvcVideoReader {
       if (bits.TryReadUe(out var bitDepthMinus8) && bitDepthMinus8 is >= 0 and <= 8)
         bitDepth = 8 + bitDepthMinus8;
 
-    info = new(width, height, bitDepth, chromaFormatIdc);
+    info = new(width, height, bitDepth, chromaFormatIdc, maxWidth, maxHeight);
     return true;
   }
 
@@ -213,7 +242,11 @@ internal static class VvcVideoReader {
     var bitDepth = 0;
     var pos = 0;
     var span = data.Span;
+    SpsInfo? firstSps = null;
+    var pictureSizes = new Dictionary<int, (int Width, int Height)>();
 
+    // The size is the first picture's: its PPS states it, which under reference picture resampling
+    // may be smaller than the SPS maximum. That is the size ffprobe reports.
     while (_TryFindNextStartCode(span, pos, out var scPos, out var scLen)) {
       var hdrPos = scPos + scLen;
       if (hdrPos + 2 > span.Length)
@@ -222,11 +255,18 @@ internal static class VvcVideoReader {
       var nalType = (span[hdrPos + 1] >> 3) & 0x1F;
       var payloadStart = hdrPos + 2;
       var nextSc = _TryFindNextStartCode(span, payloadStart, out var nextPos, out _) ? nextPos : span.Length;
+      var payload = span[payloadStart..nextSc];
 
-      if (nalType == NalSps && TryParseSps(span[payloadStart..nextSc], out var sps)) {
+      if (nalType == NalSps && firstSps == null && TryParseSps(payload, out var sps)) {
+        firstSps = sps;
         width = sps.Width;
         height = sps.Height;
         bitDepth = sps.BitDepth;
+      } else if (nalType == NalPps && firstSps is { } active && _TryParsePpsSize(payload, active, out var ppsId, out var size)) {
+        pictureSizes[ppsId] = size;
+      } else if (nalType == NalPh || _IsVclNal(nalType)) {
+        if (_TryReadPicturePpsId(payload, nalType == NalPh, out var usedPps) && pictureSizes.TryGetValue(usedPps, out var picture))
+          (width, height) = picture;
         break;
       }
 
@@ -253,6 +293,58 @@ internal static class VvcVideoReader {
     };
 
     return new(data, stream, metadata);
+  }
+
+  /// <summary>The picture size a PPS states (ITU-T H.266 clause 7.3.2.5), cropped by its conformance window.</summary>
+  private static bool _TryParsePpsSize(ReadOnlySpan<byte> nalPayload, SpsInfo sps, out int ppsId, out (int Width, int Height) size) {
+    size = default;
+    var bits = new BitCursor(_RemoveEmulationPrevention(nalPayload));
+    if (!bits.TryRead(6, out ppsId)
+        || !bits.TrySkip(4 + 1) // pps_seq_parameter_set_id, pps_mixed_nalu_types_in_pic_flag
+        || !bits.TryReadUe(out var picWidth)
+        || !bits.TryReadUe(out var picHeight)
+        || !bits.TryRead(1, out var conformanceWindow)
+        || picWidth is <= 0 or > 32_768 || picHeight is <= 0 or > 32_768)
+      return false;
+
+    if (conformanceWindow == 0) {
+      // Without a window of its own, a picture of the SPS maximum size takes the SPS window.
+      size = picWidth == sps.MaxWidth && picHeight == sps.MaxHeight ? (sps.Width, sps.Height) : (picWidth, picHeight);
+      return true;
+    }
+
+    if (!bits.TryReadUe(out var left) || !bits.TryReadUe(out var right)
+        || !bits.TryReadUe(out var top) || !bits.TryReadUe(out var bottom))
+      return false;
+
+    var subWidthC = sps.ChromaFormatIdc is 1 or 2 ? 2 : 1;
+    var subHeightC = sps.ChromaFormatIdc == 1 ? 2 : 1;
+    var width = picWidth - subWidthC * (left + right);
+    var height = picHeight - subHeightC * (top + bottom);
+    size = width > 0 && height > 0 ? (width, height) : (picWidth, picHeight);
+    return true;
+  }
+
+  /// <summary>
+  /// The <c>ph_pic_parameter_set_id</c> of a picture header, in a PH NAL unit or at the head of a slice
+  /// whose <c>sh_picture_header_in_slice_header_flag</c> is set (ITU-T H.266 clause 7.3.2.8).
+  /// </summary>
+  private static bool _TryReadPicturePpsId(ReadOnlySpan<byte> nalPayload, bool isPictureHeaderNal, out int ppsId) {
+    ppsId = 0;
+    var bits = new BitCursor(_RemoveEmulationPrevention(nalPayload));
+    if (!isPictureHeaderNal && (!bits.TryRead(1, out var headerInSlice) || headerInSlice == 0))
+      return false;
+
+    if (!bits.TryRead(1, out var gdrOrIrap) || !bits.TrySkip(1)) // ph_non_ref_pic_flag
+      return false;
+    if (gdrOrIrap == 1 && !bits.TrySkip(1)) // ph_gdr_pic_flag
+      return false;
+    if (!bits.TryRead(1, out var interAllowed))
+      return false;
+    if (interAllowed == 1 && !bits.TrySkip(1)) // ph_intra_slice_allowed_flag
+      return false;
+
+    return bits.TryReadUe(out ppsId);
   }
 
   /// <summary>

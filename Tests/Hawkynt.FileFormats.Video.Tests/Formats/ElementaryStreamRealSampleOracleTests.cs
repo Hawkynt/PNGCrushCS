@@ -80,7 +80,15 @@ public sealed class ElementaryStreamRealSampleOracleTests {
           expectedSizes = expectedSizes.Take(ourSizes.Count).ToList();
         }
 
-        if (!ourSizes.SequenceEqual(expectedSizes))
+        var multiLayer = format == VideoFormat.VvcVideo && _HasEnhancementLayerVvc(bytes);
+        if (multiLayer) {
+          // FFmpeg's vvc_parser.c hands each base-layer picture out with the previous instant's
+          // enhancement-layer pictures; this reader keeps an instant's layers together (H.266
+          // 7.4.2.4.4). Both cover every byte, and the base layer starts as many packets.
+          TestContext.Out.WriteLine($"{name}: multi-layer, {ourSizes.Count} access units here, {expectedSizes.Count} packets in ffprobe");
+          if (ourSizes.Sum() != expectedSizes.Sum())
+            failures.Add($"{name}: {ourSizes.Sum()} bytes in access units here, {expectedSizes.Sum()} in ffprobe's packets");
+        } else if (!ourSizes.SequenceEqual(expectedSizes))
           failures.Add($"{name}: {ourSizes.Count} packets here, {expectedSizes.Count} in ffprobe, first size difference at {_FirstDifference(ourSizes, expectedSizes)} (here {_Around(ourSizes, expectedSizes)})");
         else if (theirs.Keys.Contains(false) && format != VideoFormat.DiracVideo) {
           // A demuxer that knows nothing of key frames marks every packet as one; there is
@@ -101,8 +109,8 @@ public sealed class ElementaryStreamRealSampleOracleTests {
         var remuxPath = Path.Combine(scratch.FullName, name);
         File.WriteAllBytes(remuxPath, remuxed);
         var reread = _Probe(ffprobe, ffmpegFormat, remuxPath);
-        if (!reread.Sizes.SequenceEqual(ourSizes))
-          failures.Add($"{name}: ffprobe reads {reread.Sizes.Count} packets from our remux, {ourSizes.Count} were written");
+        if (!reread.Sizes.SequenceEqual(expectedSizes))
+          failures.Add($"{name}: ffprobe reads {reread.Sizes.Count} packets from our remux, {expectedSizes.Count} from the original");
 
         // Reported, not asserted: what the codec makes of a film is the codec's own tests' business,
         // and real films end mid-picture often enough that a strict count would test the cut.
@@ -127,6 +135,16 @@ public sealed class ElementaryStreamRealSampleOracleTests {
     }
 
     Assert.That(failures, Is.Empty, string.Join(Environment.NewLine, failures));
+  }
+
+  /// <summary>Whether any VCL NAL unit of an H.266 byte stream has a nuh_layer_id above zero.</summary>
+  private static bool _HasEnhancementLayerVvc(byte[] data) {
+    for (var i = 0; i + 4 < data.Length; ++i)
+      if (data[i] == 0 && data[i + 1] == 0 && data[i + 2] == 1
+          && (data[i + 3] & 0x3F) != 0 && (data[i + 4] >> 3) <= 11)
+        return true;
+
+    return false;
   }
 
   private static string _FirstDifference<T>(IReadOnlyList<T> a, IReadOnlyList<T> b) {
