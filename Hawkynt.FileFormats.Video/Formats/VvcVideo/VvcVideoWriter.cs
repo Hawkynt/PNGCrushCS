@@ -6,7 +6,6 @@ using Hawkynt.FileFormats.Video;
 namespace FileFormat.VvcVideo;
 
 /// <summary>Writes ITU-T H.266/VVC Annex B access units as a raw elementary byte stream.</summary>
-[VerifiedBy(ConformanceOracle.FFmpeg)]
 public sealed class VvcVideoWriter : IVideoContainerWriter<VvcVideoWriter> {
 
   private static readonly CodecTag[] _ACCEPTED_CODECS = [

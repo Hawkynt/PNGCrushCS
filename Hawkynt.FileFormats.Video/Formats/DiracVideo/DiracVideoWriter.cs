@@ -7,7 +7,6 @@ using Hawkynt.FileFormats.Video;
 namespace FileFormat.DiracVideo;
 
 /// <summary>Writes Dirac / VC-2 <c>BBCD</c> parse-unit packets as a raw elementary stream.</summary>
-[VerifiedBy(ConformanceOracle.FFmpeg)]
 public sealed class DiracVideoWriter : IVideoContainerWriter<DiracVideoWriter> {
 
   private static readonly CodecTag[] _ACCEPTED_CODECS = [
