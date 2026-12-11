@@ -45,6 +45,12 @@ public sealed class CameraRawSensor {
   /// </summary>
   public int[] BlackLevels { get; init; } = [0];
 
+  /// <summary>DNG's BlackLevelDeltaH: an extra black level per sensor column, or <c>null</c>.</summary>
+  public float[]? BlackDeltaColumns { get; init; }
+
+  /// <summary>DNG's BlackLevelDeltaV: an extra black level per sensor row, or <c>null</c>.</summary>
+  public float[]? BlackDeltaRows { get; init; }
+
   /// <summary>The value a saturated photosite records.</summary>
   public int WhiteLevel { get; init; } = 65535;
 
@@ -88,17 +94,37 @@ public sealed class CameraRawSensor {
       ? 1
       : this.CfaPattern[(y % this.CfaHeight) * this.CfaWidth + x % this.CfaWidth];
 
+  /// <summary>
+  /// Width of the cell <see cref="BlackLevels"/> repeats over; 0 means the colour filter's cell
+  /// (DNG's BlackLevelRepeatDim can differ from the filter's).
+  /// </summary>
+  public int BlackRepeatWidth { get; init; }
+
+  /// <summary>Height of the cell <see cref="BlackLevels"/> repeats over; 0 means the colour filter's cell.</summary>
+  public int BlackRepeatHeight { get; init; }
+
   /// <summary>The black level that applies at a sensor position.</summary>
   public int BlackAt(int x, int y) {
     var levels = this.BlackLevels;
     if (levels.Length == 0)
       return 0;
 
-    if (levels.Length == 1 || this.CfaWidth <= 0 || this.CfaHeight <= 0
-        || levels.Length < this.CfaWidth * this.CfaHeight)
+    var cellWidth = this.BlackRepeatWidth > 0 ? this.BlackRepeatWidth : this.CfaWidth;
+    var cellHeight = this.BlackRepeatHeight > 0 ? this.BlackRepeatHeight : this.CfaHeight;
+    if (levels.Length == 1 || cellWidth <= 0 || cellHeight <= 0 || levels.Length < cellWidth * cellHeight)
       return levels[0];
 
-    return levels[(y % this.CfaHeight) * this.CfaWidth + x % this.CfaWidth];
+    return levels[(y % cellHeight) * cellWidth + x % cellWidth];
+  }
+
+  /// <summary>The black level at a sensor position including any per-row and per-column deltas.</summary>
+  public float BlackWithDeltasAt(int x, int y) {
+    var black = (float)this.BlackAt(x, y);
+    if (this.BlackDeltaColumns is { } columns && x < columns.Length)
+      black += columns[x];
+    if (this.BlackDeltaRows is { } rows && y < rows.Length)
+      black += rows[y];
+    return black;
   }
 
   /// <summary>The rectangle that holds the picture, with zero sizes resolved against the sensor's.</summary>

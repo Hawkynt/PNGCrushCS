@@ -34,13 +34,16 @@ internal static class SensorRenderer {
     if ((long)sensor.Width * sensor.Height * sensor.Channels > sensor.Samples.Length)
       throw new ArgumentException("The sensor states more samples than it holds.", nameof(sensor));
 
-    var linear = sensor.Channels == 1 ? _Demosaic(sensor, out var width, out var height) : _Linear(sensor, out width, out height);
+    var (left, top, width, height) = sensor.Crop;
+    var linear = sensor.Channels == 1
+      ? Demosaic(sensor, Normalise(sensor, left, top, width, height), left, top, width, height)
+      : Linear(sensor, left, top, width, height);
 
     if (sensor.FujiLayoutWidth > 0)
       (linear, width, height) = FujiSuperCcd.Rotate(linear, width, height, sensor.FujiLayoutWidth);
 
     var matrix = sensor.ColorMatrix is { Length: >= 9 } cameraFromXyz ? CameraToSrgb(cameraFromXyz) : null;
-    return (width, height, _Encode(linear, matrix));
+    return (width, height, Encode(linear, matrix));
   }
 
   /// <summary>The size <see cref="Render"/> produces, worked out from the geometry alone.</summary>
@@ -102,7 +105,7 @@ internal static class SensorRenderer {
   }
 
   /// <summary>Black level off, white point to one, white balance applied: one float per photosite.</summary>
-  private static float[] _Normalise(CameraRawSensor sensor, int left, int top, int width, int height) {
+  internal static float[] Normalise(CameraRawSensor sensor, int left, int top, int width, int height) {
     var result = new float[width * height];
     var white = sensor.WhiteLevel;
     var balance = sensor.WhiteBalance is { Length: >= 3 } wb && wb[1] > 0
@@ -114,9 +117,9 @@ internal static class SensorRenderer {
       var row = sy * sensor.Width;
       for (var x = 0; x < width; ++x) {
         var sx = left + x;
-        var black = sensor.BlackAt(sx, sy);
-        var range = Math.Max(1, white - black);
-        var value = Math.Max(0, sensor.Samples[row + sx] - black) / (float)range;
+        var black = sensor.BlackWithDeltasAt(sx, sy);
+        var range = Math.Max(1f, white - black);
+        var value = Math.Max(0f, sensor.Samples[row + sx] - black) / range;
         result[y * width + x] = value * balance[Math.Clamp(sensor.ColorAt(sx, sy), 0, 2)];
       }
     });
@@ -124,13 +127,14 @@ internal static class SensorRenderer {
     return result;
   }
 
-  /// <summary>Fills in the two missing colours at every photosite of a mosaic.</summary>
-  private static float[] _Demosaic(CameraRawSensor sensor, out int width, out int height) {
-    var (left, top, w, h) = sensor.Crop;
-    width = w;
-    height = h;
-
-    var mono = _Normalise(sensor, left, top, w, h);
+  /// <summary>Fills in the two missing colours at every photosite of a normalised mosaic.</summary>
+  /// <param name="sensor">Says which colour sits where.</param>
+  /// <param name="mono">One normalised float per photosite of the rectangle.</param>
+  /// <param name="left">Sensor column of the rectangle's first sample.</param>
+  /// <param name="top">Sensor row of the rectangle's first sample.</param>
+  /// <param name="w">Width of the rectangle.</param>
+  /// <param name="h">Height of the rectangle.</param>
+  internal static float[] Demosaic(CameraRawSensor sensor, float[] mono, int left, int top, int w, int h) {
     var rgb = new float[w * h * 3];
 
     // A sensor without a filter (a monochrome body) has nothing to interpolate.
@@ -189,11 +193,7 @@ internal static class SensorRenderer {
   }
 
   /// <summary>Linear data needs no interpolation, only the black level, white point and balance.</summary>
-  private static float[] _Linear(CameraRawSensor sensor, out int width, out int height) {
-    var (left, top, w, h) = sensor.Crop;
-    width = w;
-    height = h;
-
+  internal static float[] Linear(CameraRawSensor sensor, int left, int top, int w, int h) {
     var channels = sensor.Channels;
     var rgb = new float[w * h * 3];
     var balance = sensor.WhiteBalance is { Length: >= 3 } wb && wb[1] > 0
@@ -217,7 +217,7 @@ internal static class SensorRenderer {
   }
 
   /// <summary>Camera primaries to sRGB, then the sRGB curve, eight bits a channel.</summary>
-  private static byte[] _Encode(float[] linear, float[]? matrix) {
+  internal static byte[] Encode(float[] linear, float[]? matrix) {
     var result = new byte[linear.Length];
     Parallel.For(0, linear.Length / 3, i => {
       var r = linear[i * 3];
