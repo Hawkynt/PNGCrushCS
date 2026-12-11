@@ -22,6 +22,13 @@
     <ProjectReference Include="..\..\Hawkynt.ColorProcessing.Adapter\Hawkynt.ColorProcessing.Adapter.csproj" />
   </ItemGroup>
 
+  <!-- A real OpenType/CFF font, built with fontTools for the format tests and shared from there. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\OpenTypeCff\Fixtures\hints-flex-seac.otf" Link="Fixtures\hints-flex-seac.otf">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!--
     The viewer is a WinExe pinned to a Windows runtime identifier and built as a self-contained
     single file, which a test assembly cannot reference as a project. Its decision-making does not

@@ -5079,6 +5079,7 @@ A tool from outside this repository used as an independent conformance oracle.
 | `Oggz` | `72` | Xiph's Ogg validation tools, normally `oggz validate`. |
 | `MediaInfo` | `73` | MediaArea's independent metadata/container inspector, `mediainfo`. |
 | `MediaConch` | `74` | MediaArea's preservation-oriented conformance checker, `mediaconch`. |
+| `FontTools` | `75` | fontTools, the Python font library, reading sfnt, CFF, CFF2 and glyf outlines. |
 
 #### `ConformanceOracles`
 

@@ -10,6 +10,11 @@ namespace FileFormat.Pdf.Fonts;
 /// applied — the count is needed to know how many mask bytes a hintmask carries — and the optional
 /// width that precedes the first stack-clearing operator is read off, which pdf.js discards and the
 /// renderer here wants as the glyph's advance.
+/// <para/>
+/// With <see cref="RegionCounts"/> set it runs a CFF2 charstring instead: no width, no
+/// <c>endchar</c> — the charstring simply ends — and the two operators CFF2 adds, <c>vsindex</c>
+/// (15) and <c>blend</c> (16), per the OpenType specification's CFF2 chapter. A blend leaves its
+/// default operands and drops the deltas, which draws the default instance.
 /// </remarks>
 internal sealed class CffCharStringInterpreter {
 
@@ -28,7 +33,8 @@ internal sealed class CffCharStringInterpreter {
   private readonly double _nominalWidth;
   private readonly GlyphOutline _outline;
   private readonly double _offsetX, _offsetY;
-  private readonly double[] _stack = new double[96];
+  // CFF2's limit; CFF's own is 48, and anything that fits that fits this.
+  private readonly double[] _stack = new double[513];
   private readonly double[] _transient = new double[32];
   private int _count;
   private double _x, _y;
@@ -51,6 +57,17 @@ internal sealed class CffCharStringInterpreter {
     this._offsetY = offsetY;
     this.Width = defaultWidth;
   }
+
+  /// <summary>For a CFF2 charstring, how many regions each variation data has deltas for; null for CFF.</summary>
+  public int[]? RegionCounts { get; init; }
+
+  /// <summary>For a CFF2 charstring, the variation data its blends use until a <c>vsindex</c> says otherwise.</summary>
+  public int VsIndex { get; set; }
+
+  /// <summary>Refuse a call to a subroutine that is not there, rather than skipping it.</summary>
+  public bool Strict { get; init; }
+
+  private bool _IsCff2 => this.RegionCounts != null;
 
   /// <summary>The glyph's advance in font units.</summary>
   public double Width { get; private set; }
@@ -277,6 +294,8 @@ internal sealed class CffCharStringInterpreter {
           var n = (int)this._stack[--this._count] + this._localBias;
           if ((uint)n < (uint)this._localSubrs.Count)
             this._Parse(this._localSubrs.Get(this._font, n), depth + 1);
+          else if (this.Strict)
+            throw new InvalidDataException($"A charstring calls local subroutine {n - this._localBias}, and the font DICT has {this._localSubrs.Count}.");
           break;
         }
 
@@ -285,11 +304,37 @@ internal sealed class CffCharStringInterpreter {
           var n = (int)this._stack[--this._count] + this._globalBias;
           if ((uint)n < (uint)this._globalSubrs.Count)
             this._Parse(this._globalSubrs.Get(this._font, n), depth + 1);
+          else if (this.Strict)
+            throw new InvalidDataException($"A charstring calls global subroutine {n - this._globalBias}, and the font has {this._globalSubrs.Count}.");
+          break;
+        }
+
+        case 15 when this._IsCff2: // vsindex
+          this._Need(1);
+          this.VsIndex = (int)this._stack[--this._count];
+          if ((uint)this.VsIndex >= (uint)this.RegionCounts!.Length)
+            throw new InvalidDataException($"A CFF2 charstring selects variation data {this.VsIndex} of {this.RegionCounts.Length}.");
+          this._count = 0;
+          break;
+
+        case 16 when this._IsCff2: { // blend
+          this._Need(1);
+          var n = (int)this._stack[--this._count];
+          var regions = (uint)this.VsIndex < (uint)this.RegionCounts!.Length ? this.RegionCounts[this.VsIndex] : 0;
+          var operands = n * (regions + 1);
+          if (n < 0 || operands > this._count)
+            throw new InvalidDataException($"A CFF2 blend of {n} values needs {operands} operands and the stack holds {this._count}.");
+
+          // The defaults are the first n of them and stay where they are; the deltas after go.
+          this._count -= operands - n;
           break;
         }
 
         case 11: // return
           return;
+
+        case 14 when this._IsCff2:
+          throw new InvalidDataException("A CFF2 charstring uses endchar, which CFF2 does not have.");
 
         case 14: // endchar
           this._ReadWidth(this._count is 1 or 5);
@@ -502,7 +547,8 @@ internal sealed class CffCharStringInterpreter {
 
   // The first stack-clearing operator may carry the width as one extra operand at the bottom.
   private void _ReadWidth(bool present) {
-    if (this._widthRead)
+    // A CFF2 charstring carries no width: the advance is hmtx's alone.
+    if (this._widthRead || this._IsCff2)
       return;
 
     this._widthRead = true;

@@ -63,6 +63,7 @@ internal static class WriterOracleTool {
     ConformanceOracle.IrfanView,
     ConformanceOracle.Ghostscript,
     ConformanceOracle.PyEmbroidery,
+    ConformanceOracle.FontTools,
   ];
 
   /// <summary>Where <c>i_view64.exe</c> is, in the shape the platform running it wants.</summary>
@@ -188,6 +189,7 @@ internal static class WriterOracleTool {
     ConformanceOracle.OpjDecompress => new[] { ".jp2", ".j2k", ".jpc", ".jpf", ".jpx", ".j2c" },
     ConformanceOracle.HeifDec => new[] { ".heic", ".heif", ".hif", ".avci" },
     ConformanceOracle.AvifDec => new[] { ".avif", ".avifs" },
+    ConformanceOracle.FontTools => new[] { ".otf", ".ttf" },
     ConformanceOracle.Ghostscript => new[] {
       ".ps", ".ps1", ".ps2", ".ps3", ".prn", ".pdx",
       ".eps", ".epsf", ".epsi", ".epi", ".ept",
@@ -432,6 +434,10 @@ internal static class WriterOracleTool {
     ConformanceOracle.FFmpeg => ["-hide_banner", "-loglevel", "error", "-y", "-i", input, "-frames:v", "1", output],
     ConformanceOracle.LibreOffice => _LibreOfficeArguments(input, output),
 
+    // fontTools reads the font and a small rasteriser beside it fills the outlines on the sheet the
+    // font formats here draw. See Formats/OpenTypeCff/Fixtures/fonttools_sheet.py.
+    ConformanceOracle.FontTools => ["-I", _FontToolsSheetScript, "sheet", input, output],
+
     // Everywhere but Windows the executable is Wine and the program is its first argument. /silent
     // is what makes it usable with nobody present: without it a file it cannot read raises a dialog
     // and the process waits forever for somebody to dismiss it.
@@ -497,6 +503,9 @@ internal static class WriterOracleTool {
         : _OnPath(OperatingSystem.IsWindows() ? "python" : "python3");
     }
 
+    if (oracle == ConformanceOracle.FontTools)
+      return _FontToolsPython.Value;
+
     var (variable, name) = oracle switch {
       ConformanceOracle.Recoil2Png => ("RECOIL2PNG", "recoil2png"),
       ConformanceOracle.ImageMagick => ("IMAGEMAGICK", "magick"),
@@ -521,6 +530,25 @@ internal static class WriterOracleTool {
 
     return _OnPath(name);
   }
+
+  /// <summary>The script that draws a font's glyph sheet through fontTools.</summary>
+  private static string _FontToolsSheetScript => Path.Combine(AppContext.BaseDirectory, "Fixtures", "OpenTypeCff", "fonttools_sheet.py");
+
+  /// <summary>
+  /// A Python that has fontTools and numpy, or null. Python on its own is not the tool: the claim is
+  /// fontTools', so a machine whose Python lacks it has not got the oracle.
+  /// </summary>
+  private static readonly Lazy<string?> _FontToolsPython = new(static () => {
+    var configured = Environment.GetEnvironmentVariable("FONTTOOLS_PYTHON");
+    var python = !string.IsNullOrWhiteSpace(configured) && File.Exists(configured)
+      ? configured
+      : _OnPath("python3") ?? _OnPath("python");
+    if (python == null || !File.Exists(_FontToolsSheetScript))
+      return null;
+
+    var (exitCode, _) = _Run(python, ["-I", "-c", "import fontTools.ttLib, numpy"], ConformanceOracle.FontTools);
+    return exitCode == 0 ? python : null;
+  });
 
   private static string? _OnPath(string name) {
     var candidates = OperatingSystem.IsWindows() ? new[] { name + ".exe", name } : [name];
