@@ -1,0 +1,46 @@
+The Fujifilm RAF sensor decoding in this folder is converted from LibRaw (https://www.libraw.org,
+https://github.com/LibRaw/LibRaw):
+
+  FujiCompressedDecompressor.cs  src/decoders/fuji_compressed.cpp — the compressed stream header,
+                                 the stripes and their line buffers, the six decoding passes for
+                                 X-Trans and for Bayer, the gradient contexts, the q-tables of
+                                 lossless and lossy streams, and the bit reader's end-of-data rule.
+  RafSensorDecoder.cs            src/metadata/identify.cpp (the RAF header), src/metadata/fuji.cpp
+                                 (parse_fuji: the metadata container), src/metadata/tiff.cpp (the
+                                 0xF000 directory and the choice of loader in apply_tiff),
+                                 src/utils/open.cpp (telling compressed from 14-bit packed data),
+                                 src/decoders/generic.cpp (packed_load_raw, unpacked_load_raw) and
+                                 src/decoders/decoders_libraw.cpp (fuji_14bit_load_raw).
+  FujiSuperCcd.cs                src/preprocessing/raw2image.cpp (the SuperCCD diagonal mapping) and
+                                 src/postprocessing/aspect_ratio.cpp (fuji_rotate), with the filter
+                                 pattern identify.cpp assigns to the upright grid.
+
+The values that are agreed rather than derived — the stream header's limits, the q-table thresholds
+(0x12, 0x43, 0x114 and their lossy variants), the gradient-context sizes, the tag numbers, and the
+sensor widths LibRaw lays a B G / G R filter over — are copied as LibRaw states them.
+
+LibRaw is distributed, at the user's choice, under the GNU Lesser General Public License 2.1 or the
+Common Development and Distribution License 1.0; this package takes it under the LGPL-2.1, which its
+own LGPL-3.0-or-later can absorb. The notices of the converted files read:
+
+  Copyright (C) 2016-2019 Alexey Danilchenko
+  Copyright (C) 2016-2026 LibRaw LLC
+  Adopted to LibRaw by Alex Tutubalin, lexa@lexa.ru
+  LibRaw Fujifilm/compressed decoder
+
+  Copyright 2019-2026 LibRaw LLC (info@libraw.org)
+  LibRaw uses code from dcraw.c -- Dave Coffin's raw photo decoder,
+  dcraw.c is copyright 1997-2018 by Dave Coffin, dcoffin a cybercom o net.
+
+  LibRaw is free software; you can redistribute it and/or modify
+  it under the terms of the one of two licenses as you choose:
+
+  1. GNU LESSER GENERAL PUBLIC LICENSE version 2.1
+     (See file LICENSE.LGPL provided in LibRaw distribution archive for details).
+
+  2. COMMON DEVELOPMENT AND DISTRIBUTION LICENSE (CDDL) Version 1.0
+     (See file LICENSE.CDDL provided in LibRaw distribution archive for details).
+
+rawspeed (https://github.com/darktable-org/rawspeed, LGPL-2.1-or-later) was read alongside for its
+RafDecoder and FujiDecompressor; where the two differ, LibRaw's reading is the one kept, since
+LibRaw's raw_image is what the decoder is tested against.
