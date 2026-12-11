@@ -79,8 +79,9 @@ One reader for MP4, MOV, M4V and 3GP because they are one format under four name
 structure with different brands in `ftyp`. Its packet boundaries are not in the data at all: `mdat`
 is an undivided heap of bytes, and where each packet starts and stops is a computation over five
 tables in `stbl`, which is why a file whose `moov` follows its `mdat` needs no second pass. A
-fragmented file, whose sample tables live in `moof` boxes instead, is refused by name rather than
-read as a film of no packets.
+fragmented file keeps its sample tables in `moof` boxes instead; each `traf` is read with the
+defaults `trex` and `tfhd` hand down, its run placed from `default-base-is-moof` or the data offset,
+and its clock from `tfdt` — the same rules FFmpeg's `mov.c` applies.
 
 Classic QuickTime allows the whole movie atom to be written deflated into a single `cmov` — what
 "Save As" writes for a file meant to start playing before it finishes downloading — and a reader
