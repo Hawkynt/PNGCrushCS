@@ -73,6 +73,7 @@ internal static class Mpeg4VideoReader {
     var packetStart = 0;
     var sawVop = false;
     var isKeyFrame = false;
+    var studio = false;
     long ordinal = 0;
 
     var pos = 0;
@@ -102,10 +103,15 @@ internal static class Mpeg4VideoReader {
         isKeyFrame = false;
       }
 
+      if (code is >= Mpeg4StartCode.FirstVideoObjectLayer and <= Mpeg4StartCode.LastVideoObjectLayer)
+        studio = _IsStudioVol(data.Span[(next + 4)..]);
+
       if (code == Mpeg4StartCode.VideoObjectPlane) {
         sawVop = true;
         if (next + 4 < data.Length) {
-          var codingType = (data.Span[next + 4] >> 6) & 0x03;
+          var codingType = studio
+            ? _StudioVopCodingType(data.Span[(next + 4)..])
+            : (data.Span[next + 4] >> 6) & 0x03;
           isKeyFrame = codingType == Mpeg4VideoObjectPlane.IntraCoded;
         }
       }
@@ -274,6 +280,51 @@ internal static class Mpeg4VideoReader {
     }
   }
 
+  /// <summary>Simple Studio (14) and Core Studio (15) object types, whose VOL and VOP headers differ.</summary>
+  private static bool _IsStudioObjectType(int objectType) => objectType is 14 or 15;
+
+  /// <summary>Whether a VOL payload names a Studio object type (the eight bits after random_accessible_vol).</summary>
+  private static bool _IsStudioVol(ReadOnlySpan<byte> payload)
+    => payload.Length >= 2 && _IsStudioObjectType(((payload[0] << 1) | (payload[1] >> 7)) & 0xFF);
+
+  /// <summary>
+  /// The rectangle of a Studio profile VOL (ISO/IEC 14496-2 Amd. 1, studio_video_object_layer), whose
+  /// header after video_object_type_indication follows FFmpeg's <c>decode_studio_vol_header</c>.
+  /// </summary>
+  private static bool _TryParseStudioVolHeader(ref Mpeg4BitReader reader, out int width, out int height) {
+    width = 0;
+    height = 0;
+    reader.ReadBits(4); // video_object_layer_verid
+    var shape = reader.ReadBits(2); // video_object_layer_shape
+    reader.ReadBits(4); // video_object_layer_shape_extension
+    reader.ReadBit(); // progressive_sequence
+    if (shape != 2) {
+      reader.ReadBit(); // rgb_components
+      reader.ReadBits(2); // chroma_format
+      reader.ReadBits(4); // bit_depth
+    }
+
+    if (shape != 0)
+      return false;
+
+    if (reader.ReadBit() != 1)
+      return false;
+    width = reader.ReadBits(14);
+    if (reader.ReadBit() != 1)
+      return false;
+    height = reader.ReadBits(14);
+    return reader.ReadBit() == 1 && width > 0 && height > 0;
+  }
+
+  /// <summary>
+  /// The vop_coding_type of a Studio VOP: after a 64-bit SMPTE time code with four marker bits and four
+  /// reserved bits, ten bits of temporal_reference and two of vop_structure.
+  /// </summary>
+  private static int _StudioVopCodingType(ReadOnlySpan<byte> payload) {
+    const int bit = 64 + 4 + 4 + 10 + 2;
+    return payload.Length < (bit >> 3) + 2 ? -1 : ((payload[bit >> 3] << 8 | payload[(bit >> 3) + 1]) >> (14 - (bit & 7))) & 0x03;
+  }
+
   private static bool _TryParseVolHeader(
     ReadOnlySpan<byte> payload,
     out int width,
@@ -291,7 +342,9 @@ internal static class Mpeg4VideoReader {
     var reader = new Mpeg4BitReader(payload);
     try {
       reader.ReadBit(); // random_accessible_vol
-      reader.ReadBits(8); // video_object_type_indication
+      var objectType = reader.ReadBits(8); // video_object_type_indication
+      if (_IsStudioObjectType(objectType))
+        return _TryParseStudioVolHeader(ref reader, out width, out height);
 
       var verid = 1;
       if (reader.ReadBit() == 1) {
