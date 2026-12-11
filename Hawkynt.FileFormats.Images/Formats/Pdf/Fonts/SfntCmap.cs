@@ -42,6 +42,26 @@ internal sealed class SfntCmap {
     return -1;
   }
 
+  /// <summary>Every code the subtable maps to a glyph below <paramref name="glyphCount"/>, in code order.</summary>
+  /// <remarks>Used by the OpenType/CFF reader, which keeps the whole character map rather than looking codes up.</remarks>
+  public IEnumerable<KeyValuePair<int, int>> Mappings(int glyphCount) {
+    if (this._map != null) {
+      var codes = new List<int>(this._map.Keys);
+      codes.Sort();
+      foreach (var code in codes)
+        if (this._map[code] < glyphCount)
+          yield return new(code, this._map[code]);
+      yield break;
+    }
+
+    if (this._groups == null)
+      yield break;
+
+    foreach (var (start, end, glyph) in this._groups)
+      for (var code = start; code <= Math.Min(end, 0x10FFFFu) && glyph + (code - start) < (uint)glyphCount; ++code)
+        yield return new((int)code, (int)(glyph + (code - start)));
+  }
+
   /// <summary>Reads the subtable at an offset into the font data, or null for a format this does not read.</summary>
   public static SfntCmap? Read(byte[] data, int offset) {
     var format = _U16(data, offset);
