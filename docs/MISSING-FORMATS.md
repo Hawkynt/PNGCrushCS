@@ -33,7 +33,7 @@ issue quotes the recorded blocker and the route around it.
 | Category | Tracking issue | Images | Codecs | Containers | Encoders | Total |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | [Modern & standard still-image codecs](#modern--standard-still-image-codecs) | [#513](https://github.com/Hawkynt/PNGCrushCS/issues/513) | 52 | 0 | 0 | 0 | 52 |
-| [Camera RAW & sensor data](#camera-raw--sensor-data) | [#514](https://github.com/Hawkynt/PNGCrushCS/issues/514) | 24 | 0 | 0 | 0 | 24 |
+| [Camera RAW & sensor data](#camera-raw--sensor-data) | [#514](https://github.com/Hawkynt/PNGCrushCS/issues/514) | 20 | 0 | 0 | 0 | 20 |
 | [Geospatial & remote sensing](#geospatial--remote-sensing) | [#515](https://github.com/Hawkynt/PNGCrushCS/issues/515) | 82 | 0 | 0 | 0 | 82 |
 | [Medical & scientific imaging](#medical--scientific-imaging) | [#516](https://github.com/Hawkynt/PNGCrushCS/issues/516) | 42 | 0 | 0 | 0 | 42 |
 | [GPU textures & game assets](#gpu-textures--game-assets) | [#517](https://github.com/Hawkynt/PNGCrushCS/issues/517) | 36 | 0 | 0 | 0 | 36 |
@@ -49,7 +49,7 @@ issue quotes the recorded blocker and the route around it.
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 9 | 0 | 0 | 9 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 6 | 7 | 0 | 13 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 4 | 0 | 4 |
-| **All** | | **553** | **145** | **252** | **2** | **952** |
+| **All** | | **549** | **145** | **252** | **2** | **948** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -118,10 +118,6 @@ Digital still/cinema camera raw, scanner raw, thermal and light-field captures. 
 
 | Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
-| DNG compressed / tiled / linear raw (lossless JPEG, lossy JPEG, Deflate, JPEG XL) | Image | `.dng` | read + write | missing | high | [#594](https://github.com/Hawkynt/PNGCrushCS/issues/594) |
-| Fujifilm RAF compressed raw (lossless/lossy compressed, X-Trans) | Image | `.raf` | read + write | missing | high | [#595](https://github.com/Hawkynt/PNGCrushCS/issues/595) |
-| Olympus/OM System ORF compressed sensor data | Image | `.orf`, `.ori` | read + write | missing | high | [#596](https://github.com/Hawkynt/PNGCrushCS/issues/596) |
-| Panasonic RW2 / Leica RWL sensor codecs (v4-v8) | Image | `.rw2`, `.rwl`, `.raw` | read + write | missing | high | [#597](https://github.com/Hawkynt/PNGCrushCS/issues/597) |
 | GoPro GPR (VC-5 raw) | Image | `.gpr` | read + write | missing | medium | [#598](https://github.com/Hawkynt/PNGCrushCS/issues/598) |
 | Hasselblad / Imacon FFF raw | Image | `.fff` | read + write | missing | medium | [#599](https://github.com/Hawkynt/PNGCrushCS/issues/599) |
 | Nikon NEF High Efficiency (HE / HE*) raw | Image | `.nef` | read + write | missing | medium | [#600](https://github.com/Hawkynt/PNGCrushCS/issues/600) |
