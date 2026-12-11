@@ -33,7 +33,8 @@ public static class TrueTypeWriter {
     public bool HasContours => this.ContourCount != 0;
   }
 
-  private readonly record struct _Table(string Tag, byte[] Data);
+  /// <summary>One table of an sfnt, by its tag.</summary>
+  internal readonly record struct SfntTable(string Tag, byte[] Data);
 
   public static byte[] ToBytes(TrueTypeFile file) {
     var glyphs = _EncodeGlyphs(file, out var xMin, out var yMin, out var xMax, out var yMax, out var maxPoints, out var maxContours);
@@ -52,20 +53,19 @@ public static class TrueTypeWriter {
 
     var mappedGlyphs = Math.Min(Math.Max(glyphCount - 1, 0), _PrivateUseEnd - _PrivateUseStart + 1);
     var tables = new[] {
-      new _Table("OS/2", _Os2(file.UnitsPerEm, yMin, yMax, mappedGlyphs)),
-      new _Table("cmap", _Cmap(mappedGlyphs)),
-      new _Table("glyf", glyf.ToArray()),
-      new _Table("head", _Head(file.UnitsPerEm, xMin, yMin, xMax, yMax)),
-      new _Table("hhea", _Hhea(file.UnitsPerEm, glyphs, yMin, yMax)),
-      new _Table("hmtx", _Hmtx(file.UnitsPerEm, glyphs)),
-      new _Table("loca", loca),
-      new _Table("maxp", _Maxp(glyphCount, maxPoints, maxContours)),
-      new _Table("name", _Name()),
-      new _Table("post", _Post(file.UnitsPerEm)),
+      new SfntTable("OS/2", Os2(file.UnitsPerEm, yMin, yMax, mappedGlyphs)),
+      new SfntTable("cmap", _Cmap(mappedGlyphs)),
+      new SfntTable("glyf", glyf.ToArray()),
+      new SfntTable("head", Head(file.UnitsPerEm, xMin, yMin, xMax, yMax, longLoca: true)),
+      new SfntTable("hhea", _Hhea(file.UnitsPerEm, glyphs, yMin, yMax)),
+      new SfntTable("hmtx", _Hmtx(file.UnitsPerEm, glyphs)),
+      new SfntTable("loca", loca),
+      new SfntTable("maxp", _Maxp(glyphCount, maxPoints, maxContours)),
+      new SfntTable("name", Name("PNGCrushCS TrueType", "PNGCrushCS-TrueType-Regular")),
+      new SfntTable("post", Post(file.UnitsPerEm)),
     };
 
-    Array.Sort(tables, static (left, right) => StringComparer.Ordinal.Compare(left.Tag, right.Tag));
-    return _Sfnt(tables);
+    return Sfnt(tables, TrueTypeFile.TrueTypeVersion);
   }
 
   public static TrueTypeFile FromRawImage(RawImage image) {
@@ -251,7 +251,8 @@ public static class TrueTypeWriter {
     return 0;
   }
 
-  private static byte[] _Head(int unitsPerEm, short xMin, short yMin, short xMax, short yMax) {
+  /// <summary>A head table; <paramref name="longLoca"/> is the loca format a glyf font states, and is clear for a CFF one.</summary>
+  internal static byte[] Head(int unitsPerEm, short xMin, short yMin, short xMax, short yMax, bool longLoca) {
     var data = new byte[54];
     _U16(data, 0, 1);
     _U32(data, 4, 0x00010000);
@@ -263,7 +264,7 @@ public static class TrueTypeWriter {
     _I16(data, 42, yMax);
     _U16(data, 46, 8);
     _I16(data, 48, 2);
-    _I16(data, 50, 1);
+    _I16(data, 50, (short)(longLoca ? 1 : 0));
     return data;
   }
 
@@ -278,17 +279,26 @@ public static class TrueTypeWriter {
   }
 
   private static byte[] _Hhea(int unitsPerEm, _GlyphData[] glyphs, short yMin, short yMax) {
+    return Hhea(yMax, yMin, unitsPerEm,
+      glyphs.Min(static glyph => (int)glyph.XMin),
+      glyphs.Min(glyph => unitsPerEm - glyph.XMax),
+      glyphs.Max(static glyph => (int)glyph.XMax),
+      glyphs.Length);
+  }
+
+  /// <summary>An hhea table from the extremes of the font's horizontal metrics.</summary>
+  internal static byte[] Hhea(short ascender, short descender, int advanceWidthMax, int minLeftSideBearing, int minRightSideBearing, int xMaxExtent, int numberOfHMetrics) {
     var data = new byte[36];
     _U16(data, 0, 1);
-    _I16(data, 4, yMax);
-    _I16(data, 6, yMin);
-    _U16(data, 10, unitsPerEm);
-    _I16(data, 12, _ClampFWord(glyphs.Min(static glyph => (int)glyph.XMin)));
-    _I16(data, 14, _ClampFWord(glyphs.Min(glyph => unitsPerEm - glyph.XMax)));
-    _I16(data, 16, _ClampFWord(glyphs.Max(static glyph => (int)glyph.XMax)));
+    _I16(data, 4, ascender);
+    _I16(data, 6, descender);
+    _U16(data, 10, Math.Clamp(advanceWidthMax, 0, ushort.MaxValue));
+    _I16(data, 12, _ClampFWord(minLeftSideBearing));
+    _I16(data, 14, _ClampFWord(minRightSideBearing));
+    _I16(data, 16, _ClampFWord(xMaxExtent));
     _I16(data, 18, 1);
     _I16(data, 32, 0);
-    _U16(data, 34, glyphs.Length);
+    _U16(data, 34, numberOfHMetrics);
     return data;
   }
 
@@ -301,18 +311,23 @@ public static class TrueTypeWriter {
     return data;
   }
 
-  private static byte[] _Os2(int unitsPerEm, short yMin, short yMax, int mappedGlyphs) {
+  private static byte[] Os2(int unitsPerEm, short yMin, short yMax, int mappedGlyphs)
+    => mappedGlyphs > 0
+      ? Os2(unitsPerEm, yMin, yMax, _PrivateUseStart, _PrivateUseStart + mappedGlyphs - 1, 1u << 28)
+      : Os2(unitsPerEm, yMin, yMax, 0, 0, 0);
+
+  /// <summary>An OS/2 table of version 0, with the first and last character the cmap maps.</summary>
+  /// <param name="unicodeRange2">ulUnicodeRange2, whose bit 28 (bit 60 overall) is the private use area.</param>
+  internal static byte[] Os2(int unitsPerEm, short yMin, short yMax, int firstChar, int lastChar, uint unicodeRange2) {
     var data = new byte[78];
     _I16(data, 2, checked((short)unitsPerEm));
     _U16(data, 4, 400);
     _U16(data, 6, 5);
     Encoding.ASCII.GetBytes("HAWK").CopyTo(data, 58);
     _U16(data, 62, 0x0040);
-    if (mappedGlyphs > 0) {
-      _U16(data, 64, _PrivateUseStart);
-      _U16(data, 66, _PrivateUseStart + mappedGlyphs - 1);
-      _U32(data, 46, 1u << 28);
-    }
+    _U16(data, 64, Math.Min(firstChar, ushort.MaxValue));
+    _U16(data, 66, Math.Min(lastChar, ushort.MaxValue));
+    _U32(data, 46, unicodeRange2);
     _I16(data, 68, yMax);
     _I16(data, 70, yMin);
     _U16(data, 74, Math.Max(0, (int)yMax));
@@ -358,12 +373,13 @@ public static class TrueTypeWriter {
     return data;
   }
 
-  private static byte[] _Name() {
+  /// <summary>A name table with the family, subfamily, full and PostScript names, in the Windows Unicode encoding.</summary>
+  internal static byte[] Name(string family, string postScriptName) {
     var names = new (ushort Id, string Value)[] {
-      (1, "PNGCrushCS TrueType"),
+      (1, family),
       (2, "Regular"),
-      (4, "PNGCrushCS TrueType Regular"),
-      (6, "PNGCrushCS-TrueType-Regular"),
+      (4, family + " Regular"),
+      (6, postScriptName),
     };
     var encoded = names.Select(static name => Encoding.BigEndianUnicode.GetBytes(name.Value)).ToArray();
     var stringOffset = 6 + names.Length * 12;
@@ -386,7 +402,8 @@ public static class TrueTypeWriter {
     return data;
   }
 
-  private static byte[] _Post(int unitsPerEm) {
+  /// <summary>A post table of version 3, which carries no glyph names.</summary>
+  internal static byte[] Post(int unitsPerEm) {
     var data = new byte[32];
     _U32(data, 0, 0x00030000);
     _I16(data, 8, _ClampFWord(-unitsPerEm / 10));
@@ -394,7 +411,10 @@ public static class TrueTypeWriter {
     return data;
   }
 
-  private static byte[] _Sfnt(_Table[] tables) {
+  /// <summary>Assembles tables into an sfnt: sorted by tag, aligned, checksummed, and the whole font's sum set in head.</summary>
+  internal static byte[] Sfnt(SfntTable[] tables, uint version) {
+    tables = (SfntTable[])tables.Clone();
+    Array.Sort(tables, static (left, right) => StringComparer.Ordinal.Compare(left.Tag, right.Tag));
     var tableCount = tables.Length;
     var directoryLength = checked(12 + tableCount * 16);
     var offsets = new int[tableCount];
@@ -407,7 +427,7 @@ public static class TrueTypeWriter {
 
     totalLength = _Align4(totalLength);
     var font = new byte[totalLength];
-    _U32(font, 0, TrueTypeFile.TrueTypeVersion);
+    _U32(font, 0, version);
     _U16(font, 4, tableCount);
     var power = _FloorPowerOfTwo(tableCount);
     _U16(font, 6, power * 16);
@@ -419,7 +439,7 @@ public static class TrueTypeWriter {
       var table = tables[i];
       var record = 12 + i * 16;
       Encoding.ASCII.GetBytes(table.Tag).CopyTo(font, record);
-      _U32(font, record + 4, _Checksum(table.Data));
+      _U32(font, record + 4, Checksum(table.Data));
       _U32(font, record + 8, offsets[i]);
       _U32(font, record + 12, table.Data.Length);
       table.Data.CopyTo(font, offsets[i]);
@@ -429,11 +449,11 @@ public static class TrueTypeWriter {
 
     if (headOffset < 0)
       throw new InvalidOperationException("The TrueType writer assembled a font without its head table.");
-    _U32(font, headOffset + 8, unchecked(_FontChecksum - _Checksum(font)));
+    _U32(font, headOffset + 8, unchecked(_FontChecksum - Checksum(font)));
     return font;
   }
 
-  private static uint _Checksum(ReadOnlySpan<byte> data) {
+  internal static uint Checksum(ReadOnlySpan<byte> data) {
     var sum = 0u;
     var at = 0;
     for (; at + 4 <= data.Length; at += 4)

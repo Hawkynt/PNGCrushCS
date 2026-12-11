@@ -57,7 +57,7 @@ public static class TrueTypeReader {
     var version = _U32(data, 0);
     switch (version) {
       case TrueTypeFile.OpenTypeCffTag:
-        throw new InvalidDataException("This font keeps its outlines in a CFF table as Type 2 charstrings, which is not the glyph format read here.");
+        throw new InvalidDataException("This font keeps its outlines in a CFF table as Type 2 charstrings, which is not the glyph format read here; it is an OpenType/CFF font, which OpenTypeCffReader reads.");
 
       case TrueTypeFile.CollectionTag:
         throw new InvalidDataException("This is a TrueType collection, which is several fonts in one file rather than one font.");
@@ -73,9 +73,9 @@ public static class TrueTypeReader {
     if (tableCount is 0 or > _MaxTables)
       throw new InvalidDataException($"A font of {tableCount} tables is not one this reads.");
 
-    var tables = _Directory(data, tableCount);
+    var tables = ReadDirectory(data, tableCount);
 
-    var head = _Table(tables, "head", data);
+    var head = RequiredTable(tables, "head", data);
     if (head.Length < 54)
       throw new InvalidDataException($"A head table of {head.Length} bytes is shorter than the fifty-four it is defined as.");
 
@@ -90,7 +90,7 @@ public static class TrueTypeReader {
     if (longOffsets is not (0 or 1))
       throw new InvalidDataException($"The head table says its glyph offsets are stored in format {longOffsets}, which is neither short nor long.");
 
-    var maxp = _Table(tables, "maxp", data);
+    var maxp = RequiredTable(tables, "maxp", data);
     if (maxp.Length < 6)
       throw new InvalidDataException($"A maxp table of {maxp.Length} bytes cannot hold a glyph count.");
 
@@ -98,8 +98,8 @@ public static class TrueTypeReader {
     if (glyphCount is 0 or > _MaxGlyphs)
       throw new InvalidDataException($"A font of {glyphCount} glyphs is not one this reads.");
 
-    var loca = _Table(tables, "loca", data);
-    var glyf = _Table(tables, "glyf", data);
+    var loca = RequiredTable(tables, "loca", data);
+    var glyf = RequiredTable(tables, "glyf", data);
     var offsets = _Offsets(loca, glyf, glyphCount, longOffsets == 1);
 
     var glyphs = new List<TrueTypeGlyph>(glyphCount);
@@ -110,7 +110,8 @@ public static class TrueTypeReader {
   }
 
   /// <summary>Reads the table records and checks each one lies inside the file.</summary>
-  private static Dictionary<string, (int Offset, int Length)> _Directory(ReadOnlySpan<byte> data, int tableCount) {
+  /// <remarks>Shared with the OpenType/CFF reader, whose sfnt wrapper is the same one.</remarks>
+  internal static Dictionary<string, (int Offset, int Length)> ReadDirectory(ReadOnlySpan<byte> data, int tableCount) {
     var end = 12 + tableCount * 16;
     if (end > data.Length)
       throw new InvalidDataException($"A directory of {tableCount} tables needs {end} bytes and the file has {data.Length}.");
@@ -133,7 +134,7 @@ public static class TrueTypeReader {
     return tables;
   }
 
-  private static ReadOnlySpan<byte> _Table(Dictionary<string, (int Offset, int Length)> tables, string tag, ReadOnlySpan<byte> data) {
+  internal static ReadOnlySpan<byte> RequiredTable(Dictionary<string, (int Offset, int Length)> tables, string tag, ReadOnlySpan<byte> data) {
     if (!tables.TryGetValue(tag, out var table))
       throw new InvalidDataException($"A font with outlines has a {tag} table, and this one has none.");
 

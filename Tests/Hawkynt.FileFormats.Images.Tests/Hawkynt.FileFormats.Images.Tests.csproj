@@ -261,6 +261,16 @@
     </None>
   </ItemGroup>
 
+  <!-- OpenType/CFF fonts built with fontTools, what fontTools reads out of them, and the script that
+       draws a font's glyph sheet through fontTools for the writer oracle. See
+       Formats\OpenTypeCff\Fixtures\PROVENANCE.txt. -->
+  <ItemGroup>
+    <None Include="Formats\OpenTypeCff\Fixtures\*.otf;Formats\OpenTypeCff\Fixtures\*.txt;Formats\OpenTypeCff\Fixtures\*.png;Formats\OpenTypeCff\Fixtures\*.py">
+      <Link>Fixtures\OpenTypeCff\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <ItemGroup>
     <Using Include="NUnit.Framework" />
   </ItemGroup>

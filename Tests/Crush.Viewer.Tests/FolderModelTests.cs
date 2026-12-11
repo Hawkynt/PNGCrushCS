@@ -21,6 +21,18 @@ public sealed class FolderModelTests {
   }
 
   [Test]
+  public void Open_ListsAnOpenTypeCffFont() {
+    using var scratch = new ScratchFolder("listing-otf");
+    File.Copy(Path.Combine(System.AppContext.BaseDirectory, "Fixtures", "hints-flex-seac.otf"), Path.Combine(scratch.Directory.FullName, "font.otf"));
+    ViewerTestPictures.WritePng(scratch.Directory, "picture.png", 2, 2, 0, 0, 0);
+
+    var model = new FolderModel();
+    model.Open(scratch.Directory);
+
+    Assert.That(model.Files.Select(f => f.Name), Is.EqualTo(new[] { "font.otf", "picture.png" }));
+  }
+
+  [Test]
   public void Open_SortsDigitRunsAsNumbers() {
     using var scratch = new ScratchFolder("natural-order");
     foreach (var name in new[] { "shot10.png", "shot9.png", "shot1.png", "shot2.png" })

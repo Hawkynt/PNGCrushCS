@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Linq;
 using Hawkynt.FileFormats.Images;
@@ -215,6 +216,52 @@ public sealed class ConversionServiceTests {
     Assert.That(fromJpeg.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
     var again = FormatRegistry.Read(destination.GetFiles("*.dst").Single())!;
     Assert.That((again.Width, again.Height), Is.EqualTo((29, 13)));
+  }
+
+  [Test]
+  public void ConvertBatch_OpenTypeCffFontToAndFromPngTiffAndJpeg() {
+    using var scratch = new ScratchFolder("batch-otf");
+    var source = scratch.Sub("in");
+    var fonts = scratch.Sub("otf");
+    var destination = scratch.Sub("out");
+
+    var otfEntry = FormatRegistry.GetEntry(ImageFormat.OpenTypeCff)!;
+    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Contain(otfEntry));
+
+    // A real font opens as the sheet of its glyphs, and converts to PNG and TIFF pixel for pixel.
+    var font = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", "hints-flex-seac.otf"));
+    var sheet = FormatRegistry.Read(font)!;
+    Assert.That((sheet.Width, sheet.Height), Is.EqualTo((7 * 48, 48)));
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Tiff, ImageFormat.Jpeg }) {
+      var target = scratch.Sub("to-" + format);
+      var results = ConversionService.ConvertBatch([font], FormatRegistry.GetEntry(format)!, target, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var converted = FormatRegistry.Read(target.GetFiles().Single())!;
+      Assert.That((converted.Width, converted.Height), Is.EqualTo((sheet.Width, sheet.Height)), format.ToString());
+      if (format != ImageFormat.Jpeg)
+        Assert.That(converted.ToRgb24(), Is.EqualTo(sheet.ToRgb24()), format.ToString());
+    }
+
+    // A picture saved as a font is traced into a glyph; the font opens as that glyph's sheet, and
+    // converting the font back to PNG keeps every pixel of it.
+    var picture = ViewerTestPictures.Flat(12, 9, 255, 255, 255);
+    for (var y = 2; y < 7; ++y)
+    for (var x = 3; x < 9; ++x)
+      picture.PixelData[(y * picture.Width + x) * 4] = picture.PixelData[(y * picture.Width + x) * 4 + 1] = picture.PixelData[(y * picture.Width + x) * 4 + 2] = 0;
+
+    var png = new FileInfo(Path.Combine(source.FullName, "glyph.png"));
+    Assert.That(FormatRegistry.Write(picture, ImageFormat.Png, png), Is.True);
+
+    var toOtf = ConversionService.ConvertBatch([png], otfEntry, fonts, overwrite: true);
+    Assert.That(toOtf.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+    var written = fonts.GetFiles("*.otf").Single();
+    Assert.That(FormatRegistry.DetectFromBytes(File.ReadAllBytes(written.FullName)), Is.EqualTo(ImageFormat.OpenTypeCff));
+
+    var glyphSheet = FormatRegistry.Read(written)!;
+    var toPng = ConversionService.ConvertBatch([written], FormatRegistry.GetEntry(ImageFormat.Png)!, destination, overwrite: true);
+    Assert.That(toPng.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+    Assert.That(FormatRegistry.Read(destination.GetFiles("*.png").Single())!.ToRgb24(), Is.EqualTo(glyphSheet.ToRgb24()));
   }
 
   [TestCase(0, 1, ".png", "picture.01.png")]

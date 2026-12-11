@@ -236,6 +236,9 @@ public enum ConformanceOracle {
 
   /// <summary>MediaArea's preservation-oriented conformance checker, <c>mediaconch</c>.</summary>
   MediaConch,
+
+  /// <summary>fontTools, the Python font library, reading sfnt, CFF, CFF2 and glyf outlines.</summary>
+  FontTools,
 }
 
 /// <summary>Display names and home pages for <see cref="ConformanceOracle"/>.</summary>
@@ -322,6 +325,7 @@ public static class ConformanceOracles {
     ConformanceOracle.Oggz => "oggz",
     ConformanceOracle.MediaInfo => "MediaInfo",
     ConformanceOracle.MediaConch => "MediaConch",
+    ConformanceOracle.FontTools => "fontTools",
     _ => oracle.ToString(),
   };
 
@@ -402,6 +406,7 @@ public static class ConformanceOracles {
     ConformanceOracle.Oggz => "https://www.xiph.org/oggz/",
     ConformanceOracle.MediaInfo => "https://mediaarea.net/en/MediaInfo",
     ConformanceOracle.MediaConch => "https://mediaarea.net/MediaConch",
+    ConformanceOracle.FontTools => "https://github.com/fonttools/fonttools",
     _ => null,
   };
 }

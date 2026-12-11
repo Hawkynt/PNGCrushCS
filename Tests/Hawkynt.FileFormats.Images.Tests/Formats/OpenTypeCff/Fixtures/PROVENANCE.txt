@@ -1,0 +1,54 @@
+OpenType/CFF fixtures
+=====================
+
+Every file here was produced by make_fixtures.py with fontTools 4.63.0 (MIT,
+https://github.com/fonttools/fonttools), from
+
+  cmunbxo.otf   CMU Bright Bold Oblique, SIL Open Font License 1.1 (see OFL.txt),
+                as https://sembiance.com/fileFormatSamples/font/otf/cmunbxo.otf serves it.
+
+    python3 make_fixtures.py PATH/TO/cmunbxo.otf
+
+Fonts
+-----
+
+bright-subset.otf    The first 200 glyphs of cmunbxo.otf, cut with fontTools.subset with its
+                     local subroutines kept (138 of them), renamed. A real, subroutinised,
+                     name-keyed CFF font: every Type 2 drawing operator, hstemhm/vstemhm and
+                     hintmask as a converter from TeX wrote them.
+hints-flex-seac.otf  Seven hand-written Type 2 charstrings: hint and counter masks (including
+                     stems implied by the operands of the first hintmask), flex, hflex, hflex1,
+                     flex1, a four-argument endchar (seac: A + acute by StandardEncoding code),
+                     and nested local and global subroutines.
+cid-keyed.otf        A CID-keyed CFF (ROS Adobe-Identity-0): two font DICTs with their own Private
+                     DICTs, nominal widths and local Subrs (one and two), assigned by an FDSelect of
+                     format 3. Every charstring calls local subroutine 0 of its own font DICT.
+cff2-variable.otf    A CFF2 variable font built by fontTools.varLib from two masters of the first
+                     40 glyphs of bright-subset.otf: the default one as it is, the other stretched
+                     to 125% across. Its charstrings carry blend operators; its default instance is
+                     bright-subset's outlines.
+
+Expectations
+------------
+
+*.outlines.txt  `fonttools_sheet.py outlines FONT OUT`: each glyph's hmtx advance and its outline
+                as fontTools' DecomposingRecordingPen records it at the default instance. The
+                reader is held to these point for point, and the sheet is held pixel for pixel to
+                these outlines laid out and filled the way this package fills a sheet.
+*.sheet.png     `fonttools_sheet.py sheet FONT OUT`: the glyph sheet drawn from fontTools' outlines
+                by the script's own scanline rasteriser (exact horizontal coverage, eight
+                sub-scanlines, non-zero). The sheet is held to it within a mean of two levels.
+
+fonttools_sheet.py is also the FontTools writer oracle (WriterOracleTool): it reads what the
+writer produced with fontTools and draws the sheet, which has to agree with this package's own.
+
+The sample corpus
+-----------------
+
+The five fonts at https://sembiance.com/fileFormatSamples/font/otf/ (cmunbxo.otf, example.otf,
+test.otf, NTBixa-Color.otf, "Gilbert-Color Bold Preview5.otf") are not carried, their licences
+being mixed or unstated. With OTF_SAMPLES pointing at a folder of them,
+Live_EverySampleInTheCorpusMatchesFontTools reads every one and holds every glyph to fontTools
+point for point. Four match on every glyph, two of them colour fonts with SVG tables, which are
+drawn by their CFF outlines (the README says why). test.otf states zero horizontal metrics in
+hhea beside a four-byte hmtx; fontTools cannot read it either, and this reader refuses it by name.

@@ -28,9 +28,11 @@ namespace FileFormat.TrueType;
 /// the file's whole content.
 /// <para/>
 /// Only fonts with <c>glyf</c> outlines are read: the version has to be <c>0x00010000</c> or the tag
-/// <c>true</c>. An <c>OTTO</c> font keeps its outlines in a <c>CFF </c> table as Type 2 charstrings,
-/// which is a different language, and a <c>ttcf</c> collection is several fonts in one file; both
-/// are refused by name rather than half-read.
+/// <c>true</c>. An <c>OTTO</c> font keeps its outlines in a <c>CFF </c> or <c>CFF2</c> table as
+/// Type 2 charstrings, which is a different language, and is read by
+/// <see cref="FileFormat.OpenTypeCff.OpenTypeCffFile"/> into the same sheet; this reader refuses it
+/// by name and points there. A <c>ttcf</c> collection is several fonts in one file, and is refused by
+/// name rather than half-read.
 /// <para/>
 /// Writing produces an unhinted OpenType font with the required metadata and metrics tables. The
 /// reader's outline model does not retain names, character mappings, instructions, or composite

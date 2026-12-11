@@ -33,16 +33,43 @@ public static class TrueTypeRenderer {
     if (file.Glyphs == null)
       throw new InvalidDataException("A font with no glyphs read cannot be drawn.");
 
-    var count = Math.Min(file.Glyphs.Count, TrueTypeFile.SheetGlyphs);
+    return RenderSheet(file.Glyphs.Count, file.UnitsPerEm, (index, path, originX, originY, scale) => {
+      foreach (var contour in file.Glyphs[index].Contours)
+        _Contour(path, contour, originX, originY, scale);
+    });
+  }
+
+  /// <summary>How big the sheet of a font with this many glyphs is, in pixels.</summary>
+  internal static (int Width, int Height) SheetSize(int glyphCount) {
+    var count = Math.Min(glyphCount, TrueTypeFile.SheetGlyphs);
     if (count < 1)
       throw new InvalidDataException("A font with no glyphs in it has no sheet.");
 
     var columns = Math.Min(TrueTypeFile.SheetColumns, count);
     var rows = (count + TrueTypeFile.SheetColumns - 1) / TrueTypeFile.SheetColumns;
-    var cell = TrueTypeFile.SheetCell;
-    var canvas = new VectorCanvas(columns * cell, rows * cell, _Paper);
+    return (columns * TrueTypeFile.SheetCell, rows * TrueTypeFile.SheetCell);
+  }
 
-    var scale = cell * _EmFraction / file.UnitsPerEm;
+  /// <summary>Adds one glyph's outline to a path, placed with its origin and scale.</summary>
+  /// <param name="index">Which glyph, in glyph order.</param>
+  /// <param name="path">Where its contours go.</param>
+  /// <param name="originX">Where its origin is across, in pixels.</param>
+  /// <param name="originY">Where its baseline is down, in pixels.</param>
+  /// <param name="scale">Pixels to the font unit; y has to be negated by it, the raster's y pointing down.</param>
+  internal delegate void GlyphDrawer(int index, VectorPath path, double originX, double originY, double scale);
+
+  /// <summary>
+  /// Lays out and fills the sheet of any outline font, whatever language its outlines are in — the
+  /// one layout every font format here shares, so a TrueType font and an OpenType/CFF one of the
+  /// same glyphs draw the same sheet.
+  /// </summary>
+  internal static RawImage RenderSheet(int glyphCount, int unitsPerEm, GlyphDrawer draw) {
+    var count = Math.Min(glyphCount, TrueTypeFile.SheetGlyphs);
+    var (width, height) = SheetSize(glyphCount);
+    var cell = TrueTypeFile.SheetCell;
+    var canvas = new VectorCanvas(width, height, _Paper);
+
+    var scale = cell * _EmFraction / unitsPerEm;
     for (var i = 0; i < count; ++i) {
       var column = i % TrueTypeFile.SheetColumns;
       var row = i / TrueTypeFile.SheetColumns;
@@ -53,8 +80,7 @@ public static class TrueTypeRenderer {
       var originY = (row + 1) * cell - cell * _BaselineFraction;
 
       var path = new VectorPath();
-      foreach (var contour in file.Glyphs[i].Contours)
-        _Contour(path, contour, originX, originY, scale);
+      draw(i, path, originX, originY, scale);
 
       if (!path.IsEmpty)
         canvas.Fill(path, FillRule.NonZero, _Ink);
