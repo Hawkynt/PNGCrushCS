@@ -16,6 +16,8 @@
 [![Downloads](https://img.shields.io/github/downloads/Hawkynt/PNGCrushCS/total)](https://github.com/Hawkynt/PNGCrushCS/releases)
 
 [![NuGet Images](https://img.shields.io/nuget/v/Hawkynt.FileFormats.Images?label=Images)](https://www.nuget.org/packages/Hawkynt.FileFormats.Images/)
+[![NuGet Video](https://img.shields.io/nuget/v/Hawkynt.FileFormats.Video?label=Video)](https://www.nuget.org/packages/Hawkynt.FileFormats.Video/)
+[![NuGet ImageTransformUI](https://img.shields.io/nuget/v/Hawkynt.ImageTransformUI?label=ImageTransformUI)](https://www.nuget.org/packages/Hawkynt.ImageTransformUI/)
 
 > A pure-managed C# image and video format suite plus an exhaustive image optimizer: broad format detection/read/write APIs, container/codec support, and lossless size optimization behind one repository.
 
@@ -51,16 +53,19 @@ gaps tracked in the support tables rather than left for a consumer to discover.
 | [BMP](https://en.wikipedia.org/wiki/BMP_file_format) | ✅ | color mode × RLE4/RLE8 × row order × palette ordering | [Microsoft bitmap storage](https://learn.microsoft.com/windows/win32/gdi/bitmap-storage) |
 | [TGA](https://en.wikipedia.org/wiki/Truevision_TGA) | ✅ | color mode × pixel width × RLE × origin | [TGA 2.0 overview](https://www.loc.gov/preservation/digital/formats/fdd/fdd000180.shtml) |
 | [PCX](https://en.wikipedia.org/wiki/PCX) | ✅ | color mode × plane layout × palette ordering | [PCX format notes](http://fileformats.archiveteam.org/wiki/PCX) |
+| [SGI](https://en.wikipedia.org/wiki/Silicon_Graphics_Image) | ✅ | RLE × verbatim rows × 8-bit against 16-bit where the samples fit (through `crush auto`) | [SGI image file format](http://fileformats.archiveteam.org/wiki/SGI_(image_file_format)) |
 | [ICO](https://en.wikipedia.org/wiki/ICO_(file_format)) / [CUR](https://en.wikipedia.org/wiki/ICO_(file_format)) | ✅ | per-entry DIB vs PNG choice; CUR hotspot preservation | [Microsoft icons](https://learn.microsoft.com/windows/win32/menurc/about-icons) |
 | [ANI](https://en.wikipedia.org/wiki/ANI_(file_format)) | ✅ | embedded cursor choices while preserving RIFF ACON structure | [Microsoft RIFF](https://learn.microsoft.com/windows/win32/xaudio2/resource-interchange-file-format--riff-) |
 | [WebP](https://en.wikipedia.org/wiki/WebP) | ✅ | container-level pass-through and metadata stripping; codecs provided by the format library | [WebP RIFF container](https://developers.google.com/speed/webp/docs/riff_container) |
 
-The PNG/GIF/TIFF engines are also published as packages; their READMEs contain package-level capability matrices and API examples.
+The optimizers ship inside the `crush` CLI and the viewer rather than as packages; the [image package README](Hawkynt.FileFormats.Images/README.md#optimizers) tables what each one searches, strips and leaves alone.
 
 ## 📦 Installation
 
 ```bash
-dotnet add package Hawkynt.FileFormats.Images
+dotnet add package Hawkynt.FileFormats.Images    # image formats
+dotnet add package Hawkynt.FileFormats.Video     # video containers and codecs
+dotnet add package Hawkynt.ImageTransformUI      # WinForms color-reduction UI
 ```
 
 The `crush` CLI and the viewer come from the [latest release](../../releases/latest).
