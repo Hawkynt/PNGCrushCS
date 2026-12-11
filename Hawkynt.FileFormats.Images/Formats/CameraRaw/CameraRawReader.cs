@@ -116,6 +116,10 @@ public static class CameraRawReader {
     Func<byte[], CameraRawSensor> ReadHeader,
     Func<byte[], CameraRawSensor> Decode);
 
+  /// <summary>Whether one of the sensor decoders claims these bytes.</summary>
+  internal static bool ClaimsSensor(ReadOnlySpan<byte> header)
+    => RafSensorDecoder.Claims(header) || OrfSensorDecoder.Claims(header) || Rw2SensorDecoder.Claims(header);
+
   /// <summary>The decoder that claims these bytes, or null.</summary>
   private static SensorDecoder? _SensorDecoderFor(byte[] bytes) {
     if (RafSensorDecoder.Claims(bytes))

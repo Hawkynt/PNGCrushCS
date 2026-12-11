@@ -27,6 +27,12 @@ public readonly record struct CameraRawFile : IImageFormatReader<CameraRawFile>,
            || (header[0] == 'M' && header[1] == 'M' && header[2] == 'O' && header[3] == 'R'))
       ? true : null;
   static CameraRawFile IImageFormatReader<CameraRawFile>.FromSpan(ReadOnlySpan<byte> data) => CameraRawReader.FromSpan(data);
+
+  /// <summary>
+  /// The raws whose sensor encoding is decoded here are known by their own headers (Panasonic's TIFF
+  /// magic 0x55, …); the rest are TIFFs like any other and are left to their names.
+  /// </summary>
+  public static bool? MatchesSignature(ReadOnlySpan<byte> header) => CameraRawReader.ClaimsSensor(header) ? true : null;
   static byte[] IImageFormatWriter<CameraRawFile>.ToBytes(CameraRawFile file) => CameraRawWriter.ToBytes(file);
 
   /// <summary>

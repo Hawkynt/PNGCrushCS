@@ -1,0 +1,40 @@
+Panasonic RW2 / Leica RWL / Panasonic RAW sensor decoding
+==========================================================
+
+The decoders in this folder (PanasonicV4Decompressor.cs, PanasonicV6Decompressor.cs,
+PanasonicV7Decompressor.cs, PanasonicV8Decompressor.cs, PanasonicLegacyDecompressor.cs and the tag
+handling in Rw2SensorDecoder.cs) are conversions to C# of code from LibRaw, which is distributed
+under the GNU Lesser General Public License version 2.1 (or, at the user's choice, the CDDL 1.0):
+
+  src/decoders/pana8.cpp
+    Copyright (C) 2022-2026 Alex Tutubalin, LibRaw LLC
+    (Panasonic RawFormat 8)
+
+  src/decoders/decoders_libraw.cpp
+    Copyright 2019-2026 LibRaw LLC (info@libraw.org)
+    (pana_cs6_page_decoder, panasonicC6_load_raw, panasonicC7_load_raw)
+
+  src/decoders/decoders_dcraw.cpp
+    Copyright 2019-2026 LibRaw LLC (info@libraw.org)
+    LibRaw uses code from dcraw.c -- Dave Coffin's raw photo decoder,
+    dcraw.c is copyright 1997-2018 by Dave Coffin.
+    (pana_data, panasonic_load_raw: RawFormat 1-5)
+
+  src/metadata/tiff.cpp, src/metadata/identify.cpp, src/utils/open.cpp
+    Copyright 2019-2026 LibRaw LLC (info@libraw.org)
+    (the meaning of the Panasonic tags and the choice of decoder)
+
+  LibRaw: https://www.libraw.org/ - https://github.com/LibRaw/LibRaw
+
+The layout of the old uncompressed .RAW files and the choice between them was cross-checked against
+rawspeed, distributed under the GNU Lesser General Public License version 2 or (at your option) any
+later version:
+
+  src/librawspeed/decoders/Rw2Decoder.cpp
+    Copyright (C) 2009-2014 Klaus Post
+    Copyright (C) 2014 Pedro Côrte-Real
+
+  rawspeed: https://github.com/darktable-org/rawspeed
+
+The converted code remains subject to the terms of those licences. The full text of the GNU Lesser
+General Public License version 2.1 is at https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html.
