@@ -90,6 +90,12 @@ internal static class DvVideoReader {
     return _Open(data);
   }
 
+  /// <summary>Hands out every whole DIF frame, and the audio de-shuffled out of each.</summary>
+  /// <remarks>
+  /// A file cut short mid-frame ends at its last whole frame. FFmpeg hands the stump out as one more
+  /// frame-sized packet; a DV frame is a fixed size and decodes only whole, so the stump is not a
+  /// picture here and is not carried into a remux either.
+  /// </remarks>
   internal static IEnumerable<CodedPacket> ReadPackets(DvVideoContainer container, int? streamIndexFilter) {
     var data = container.Data;
     var profile = container.Profile;

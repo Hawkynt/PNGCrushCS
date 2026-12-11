@@ -64,4 +64,17 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
+
+  <!-- Cuts of real elementary streams from FFmpeg's sample collections, each small enough to carry:
+       the first six pictures of samples.ffmpeg.org V-codecs/h261/h261-raw/qcifhall28.p64 (picture
+       start codes off byte boundaries), fate-suite.ffmpeg.org vvc/vvc-16bit-lmcs.vvc whole (an SPS with
+       general constraints and 16-bit samples), and the first 2048 bytes of fate-suite mpeg4/
+       mpeg4_sstp_dpcm.m4v (a Simple Studio profile VOL). The expected values in
+       ElementaryStreamFixtureTests are what ffprobe n9.1 reports for these files. -->
+  <ItemGroup>
+    <None Include="Formats\Fixtures\*">
+      <Link>Fixtures\Elementary\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
 </Project>
