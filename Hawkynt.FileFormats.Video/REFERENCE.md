@@ -8325,7 +8325,7 @@ Implements `IVideoContainerWriter<FlvWriter>`, `IVideoFormatMetadata<FlvWriter>`
 
 #### `H261VideoContainer`
 
-A raw ITU-T H.261 elementary video stream, split at byte-aligned picture start codes.
+A raw ITU-T H.261 elementary video stream, split into pictures at its picture start codes.
 
 Implements `IVideoContainerReader<H261VideoContainer>`, `IVideoFormatMetadata<H261VideoContainer>`.
 
