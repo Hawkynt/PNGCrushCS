@@ -5,7 +5,7 @@ namespace FileFormat.CameraRaw;
 
 /// <summary>In-memory representation of a Camera RAW image (CR2/NEF/ARW/ORF/RW2/PEF/RAF). Stores the embedded preview image as RGB24 pixel data.</summary>
 [VerifiedBy(ConformanceOracle.ImageMagick, ConformanceOracle.XnView, ConformanceOracle.IrfanView, ConformanceOracle.FFmpeg)]
-public readonly record struct CameraRawFile : IImageFormatReader<CameraRawFile>, IImageToRawImage<CameraRawFile>, IImageFromRawImage<CameraRawFile>, IImageFormatWriter<CameraRawFile> {
+public readonly record struct CameraRawFile : IImageFormatReader<CameraRawFile>, IImageToRawImage<CameraRawFile>, IImageFromRawImage<CameraRawFile>, IImageFormatWriter<CameraRawFile>, IImageInfoReader<CameraRawFile> {
 
   static string IImageFormatMetadata<CameraRawFile>.PrimaryExtension => ".cr2";
   /// <summary>
@@ -19,6 +19,12 @@ public readonly record struct CameraRawFile : IImageFormatReader<CameraRawFile>,
   ];
   static CameraRawFile IImageFormatReader<CameraRawFile>.FromSpan(ReadOnlySpan<byte> data) => CameraRawReader.FromSpan(data);
   static byte[] IImageFormatWriter<CameraRawFile>.ToBytes(CameraRawFile file) => CameraRawWriter.ToBytes(file);
+
+  /// <summary>
+  /// The developed picture's size, from the headers alone, for the makers whose sensor encodings are
+  /// decoded here; <c>null</c> for the rest, whose picture is whichever preview turns out largest.
+  /// </summary>
+  public static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header) => CameraRawReader.ReadSensorInfo(header);
 
   /// <summary>Image width in pixels.</summary>
   public int Width { get; init; }
@@ -34,6 +40,13 @@ public readonly record struct CameraRawFile : IImageFormatReader<CameraRawFile>,
 
   /// <summary>The camera model string extracted from TIFF tags, if available.</summary>
   public string Model { get; init; }
+
+  /// <summary>
+  /// The sensor data the picture was developed from, where the maker's encoding is decoded here
+  /// (Fujifilm RAF, Olympus ORF, Panasonic RW2); <c>null</c> where the picture is a stored preview
+  /// or came through the generic TIFF path.
+  /// </summary>
+  public CameraRawSensor? Sensor { get; init; }
 
   public static RawImage ToRawImage(CameraRawFile file) {
     return new() {

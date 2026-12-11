@@ -1,0 +1,19 @@
+using System;
+using System.IO;
+
+namespace FileFormat.CameraRaw;
+
+/// <summary>Decodes the sensor data of Fujifilm RAF files.</summary>
+internal static class RafSensorDecoder {
+
+  /// <summary>Whether the bytes are a Fujifilm RAF (the FUJIFILMCCD-RAW header).</summary>
+  internal static bool Claims(ReadOnlySpan<byte> data) => false;
+
+  /// <summary>Everything about the sensor except its samples, which are left empty.</summary>
+  /// <exception cref="InvalidDataException">The file is truncated or states an impossible geometry.</exception>
+  internal static CameraRawSensor ReadHeader(byte[] data) => throw new NotSupportedException("Fujifilm RAF sensor data is not decoded yet.");
+
+  /// <summary>The sensor with its samples decoded.</summary>
+  /// <exception cref="InvalidDataException">The file is truncated, corrupt, or states an impossible geometry.</exception>
+  internal static CameraRawSensor Decode(byte[] data) => throw new NotSupportedException("Fujifilm RAF sensor data is not decoded yet.");
+}
