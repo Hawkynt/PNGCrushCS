@@ -173,3 +173,9 @@ Anyone is free to copy, modify, publish, use, compile, sell, or distribute this 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 Source: https://github.com/Sembiance/dexvert
+
+## Basis Universal and KTX2 supercompression
+
+`Formats/Basis` and the BasisLZ, UASTC and ASTC HDR paths of `Formats/Ktx` are converted from Binomial's **basis_universal** v2.50.0 (Apache License 2.0, commit `c9891ef68870d5e9e46b4ba73a9d7be960e2a019`): the `.basis` header, slice and key/value layout and its CRC-16, the UASTC LDR 4x4 unpacker and every table it is defined by, the ASTC block decoder of `basisu_astc_helpers.h` (LDR and HDR, all 2D footprints), the ETC1S codebook, Huffman and slice decoder, and on the writing side `pack_uastc` and the ETC1S backend's stream layout and canonical Huffman coder. Block fitting for both encoders and the ETC1S codebook clustering are original. The file-by-file list, basis_universal's NOTICE and the licence text are in `Formats/Basis/THIRD-PARTY-NOTICE.BasisUniversal.txt`.
+
+The Zstandard codec under `Codecs/Zstd`, used for KTX2 supercompression scheme 2, is this author's own implementation of RFC 8878 carried over from the sibling CompressionWorkbench project; KTX2's zlib scheme uses the runtime's `ZLibStream`. basisu and KTX-Software's `ktx` (Apache License 2.0) were used as test oracles only.

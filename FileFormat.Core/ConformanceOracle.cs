@@ -239,6 +239,8 @@ public enum ConformanceOracle {
 
   /// <summary>fontTools, the Python font library, reading sfnt, CFF, CFF2 and glyf outlines.</summary>
   FontTools,
+  /// <summary>Binomial's Basis Universal command-line codec, <c>basisu</c>.</summary>
+  Basisu,
 }
 
 /// <summary>Display names and home pages for <see cref="ConformanceOracle"/>.</summary>
@@ -326,6 +328,7 @@ public static class ConformanceOracles {
     ConformanceOracle.MediaInfo => "MediaInfo",
     ConformanceOracle.MediaConch => "MediaConch",
     ConformanceOracle.FontTools => "fontTools",
+    ConformanceOracle.Basisu => "basisu",
     _ => oracle.ToString(),
   };
 
@@ -407,6 +410,7 @@ public static class ConformanceOracles {
     ConformanceOracle.MediaInfo => "https://mediaarea.net/en/MediaInfo",
     ConformanceOracle.MediaConch => "https://mediaarea.net/MediaConch",
     ConformanceOracle.FontTools => "https://github.com/fonttools/fonttools",
+    ConformanceOracle.Basisu => "https://github.com/BinomialLLC/basis_universal",
     _ => null,
   };
 }

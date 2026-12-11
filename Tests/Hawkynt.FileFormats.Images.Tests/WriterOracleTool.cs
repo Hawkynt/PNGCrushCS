@@ -65,6 +65,7 @@ internal static class WriterOracleTool {
     ConformanceOracle.PyEmbroidery,
     ConformanceOracle.FontTools,
     ConformanceOracle.Gdal,
+    ConformanceOracle.Basisu,
   ];
 
   /// <summary>Where <c>i_view64.exe</c> is, in the shape the platform running it wants.</summary>
@@ -191,6 +192,7 @@ internal static class WriterOracleTool {
     ConformanceOracle.HeifDec => new[] { ".heic", ".heif", ".hif", ".avci" },
     ConformanceOracle.AvifDec => new[] { ".avif", ".avifs" },
     ConformanceOracle.FontTools => new[] { ".otf", ".ttf" },
+    ConformanceOracle.Basisu => new[] { ".basis" },
     ConformanceOracle.Ghostscript => new[] {
       ".ps", ".ps1", ".ps2", ".ps3", ".prn", ".pdx",
       ".eps", ".epsf", ".epsi", ".epi", ".ept",
@@ -347,6 +349,14 @@ internal static class WriterOracleTool {
   }
 
   private static string _OutputPath(ConformanceOracle oracle, string input) {
+    // basisu -unpack names its PNGs after the input; with -output_path the
+    // first image's first level lands at a name that can be known in advance, in a directory of its own.
+    if (oracle == ConformanceOracle.Basisu) {
+      var unpackDirectory = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+      Directory.CreateDirectory(unpackDirectory);
+      return Path.Combine(unpackDirectory, Path.GetFileNameWithoutExtension(input) + "_unpacked_rgba_RGBA32_0_0000.png");
+    }
+
     if (oracle != ConformanceOracle.LibreOffice)
       return Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".png");
 
@@ -360,7 +370,7 @@ internal static class WriterOracleTool {
   private static void _DeleteOutput(ConformanceOracle oracle, string output) {
     try { File.Delete(output); } catch { /* best effort */ }
 
-    if (oracle == ConformanceOracle.LibreOffice)
+    if (oracle is ConformanceOracle.LibreOffice or ConformanceOracle.Basisu)
       try { Directory.Delete(Path.GetDirectoryName(output)!, recursive: true); } catch { /* best effort */ }
   }
 
@@ -434,6 +444,7 @@ internal static class WriterOracleTool {
     ConformanceOracle.AvifDec => [input, output],
     ConformanceOracle.FFmpeg => ["-hide_banner", "-loglevel", "error", "-y", "-i", input, "-frames:v", "1", output],
     ConformanceOracle.LibreOffice => _LibreOfficeArguments(input, output),
+    ConformanceOracle.Basisu => ["-unpack", "-no_ktx", "-output_path", Path.GetDirectoryName(output)!, input],
 
     // fontTools reads the font and a small rasteriser beside it fills the outlines on the sheet the
     // font formats here draw. See Formats/OpenTypeCff/Fixtures/fonttools_sheet.py.
@@ -520,6 +531,7 @@ internal static class WriterOracleTool {
       ConformanceOracle.AvifDec => ("AVIFDEC", "avifdec"),
       ConformanceOracle.FFmpeg => ("FFMPEG", "ffmpeg"),
       ConformanceOracle.LibreOffice => ("LIBREOFFICE", "soffice"),
+      ConformanceOracle.Basisu => ("BASISU", "basisu"),
       ConformanceOracle.Ghostscript => ("GHOSTSCRIPT", OperatingSystem.IsWindows() ? "gswin64c" : "gs"),
       ConformanceOracle.Gdal => ("GDAL_TRANSLATE", "gdal_translate"),
       _ => (null, null),

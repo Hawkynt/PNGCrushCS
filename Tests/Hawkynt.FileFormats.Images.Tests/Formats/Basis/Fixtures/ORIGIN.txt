@@ -1,0 +1,31 @@
+Container fixtures: uastc_*.basis, hdr*.basis, astc6x6.basis, xuastc4x4.basis, xubc7.basis, etc1s_cube.basis
+and their expected decodes <stem>.i<image>.l<level>.rgba (RGBA32) / .rgbah (RGBA, little-endian IEEE half floats).
+(The etc1s_*.basis files other than etc1s_cube are described in ORIGIN-etc1s.txt.)
+
+Tool: basisu v2.50.0 (basis_universal commit c9891ef68870d5e9e46b4ba73a9d7be960e2a019), Linux x64 build.
+
+Source pictures are synthetic, written by a throwaway numpy/Pillow script: gradients with a disc and uniform
+noise (numpy default_rng, seeded per picture): rgba37x23.png (RGBA, alpha ramp), mip64x40.png (RGB),
+face0..5.png (16x16 RGB), layer0..2.png (20x12 RGBA), one1x1.png, and hdr19x13.hdr (Radiance RGBE, a float
+ramp R 0.01..8.01, G 0.02..3.02, B 0.003..0.5).
+
+Encoding (cwd = scratch directory):
+  basisu -basis -uastc rgba37x23.png -output_file uastc_rgba.basis
+  basisu -basis -uastc -mipmap mip64x40.png -output_file uastc_mip.basis               (7 levels, 64x40..1x1)
+  basisu -basis -uastc -tex_type 2darray layer0.png layer1.png layer2.png -output_file uastc_array.basis
+  basisu -basis -uastc one1x1.png -output_file uastc_1x1.basis
+  basisu -basis -hdr hdr19x13.hdr -output_file hdr4x4.basis                            (UASTC HDR 4x4)
+  basisu -basis -hdr_6x6 hdr19x13.hdr -output_file hdr6x6.basis                        (ASTC HDR 6x6)
+  basisu -basis -hdr_6x6i hdr19x13.hdr -output_file hdr6x6i.basis                      (refused: intermediate)
+  basisu -basis -ldr_6x6 rgba37x23.png -output_file astc6x6.basis                      (ASTC LDR 6x6)
+  basisu -basis -ldr_4x4i rgba37x23.png -output_file xuastc4x4.basis                   (refused: XUASTC LDR)
+  basisu -basis -xubc7 rgba37x23.png -output_file xubc7.basis                          (refused: XUBC7)
+  basisu -basis -tex_type cubemap face0.png ... face5.png -output_file etc1s_cube.basis
+
+Expected decodes:
+  basisu -unpack -no_ktx <file>.basis
+  LDR: each <stem>_unpacked_rgba_RGBA32_<level>_<image>.png converted with Pillow,
+       Image.open(png).convert('RGBA').tobytes() -> <stem>.i<image>.l<level>.rgba
+  HDR: <stem>_hdr_unpacked_rgba_RGBA_HALF_0_0000.exr (ZIP-compressed, half R, G, B) unpacked by a small
+       Python OpenEXR scanline reader (zlib, predictor, byte de-interleave) to R, G, B halves per pixel with
+       A = 1.0 -> <stem>.i0.l0.rgbah. Its channel minima/maxima match oiiotool --printstats.

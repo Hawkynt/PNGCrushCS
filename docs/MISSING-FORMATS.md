@@ -36,7 +36,7 @@ issue quotes the recorded blocker and the route around it.
 | [Camera RAW & sensor data](#camera-raw--sensor-data) | [#514](https://github.com/Hawkynt/PNGCrushCS/issues/514) | 24 | 0 | 0 | 0 | 24 |
 | [Geospatial & remote sensing](#geospatial--remote-sensing) | [#515](https://github.com/Hawkynt/PNGCrushCS/issues/515) | 82 | 0 | 0 | 0 | 82 |
 | [Medical & scientific imaging](#medical--scientific-imaging) | [#516](https://github.com/Hawkynt/PNGCrushCS/issues/516) | 42 | 0 | 0 | 0 | 42 |
-| [GPU textures & game assets](#gpu-textures--game-assets) | [#517](https://github.com/Hawkynt/PNGCrushCS/issues/517) | 38 | 0 | 0 | 0 | 38 |
+| [GPU textures & game assets](#gpu-textures--game-assets) | [#517](https://github.com/Hawkynt/PNGCrushCS/issues/517) | 36 | 0 | 0 | 0 | 36 |
 | [Retro computer & legacy platforms](#retro-computer--legacy-platforms) | [#518](https://github.com/Hawkynt/PNGCrushCS/issues/518) | 100 | 0 | 0 | 0 | 100 |
 | [Vector, document & print](#vector-document--print) | [#519](https://github.com/Hawkynt/PNGCrushCS/issues/519) | 89 | 0 | 0 | 0 | 89 |
 | [Fonts, text-mode & teletext](#fonts-text-mode--teletext) | [#520](https://github.com/Hawkynt/PNGCrushCS/issues/520) | 60 | 0 | 0 | 0 | 60 |
@@ -49,7 +49,7 @@ issue quotes the recorded blocker and the route around it.
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 9 | 0 | 0 | 9 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 6 | 7 | 0 | 13 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 4 | 0 | 4 |
-| **All** | | **555** | **145** | **252** | **2** | **954** |
+| **All** | | **553** | **145** | **252** | **2** | **952** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -287,8 +287,6 @@ GPU/console texture containers, game sprites and engine assets. Tracked in [#517
 
 | Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
-| Basis Universal (.basis) | Image | `.basis` | read + write | missing | high | [#744](https://github.com/Hawkynt/PNGCrushCS/issues/744) |
-| KTX2 supercompression (BasisLZ, Zstandard, ZLIB) and UASTC payloads | Image | `.ktx2` | read + write | missing | high | [#745](https://github.com/Hawkynt/PNGCrushCS/issues/745) |
 | Crunch (.crn) | Image | `.crn` | read + write | missing | medium | [#746](https://github.com/Hawkynt/PNGCrushCS/issues/746) |
 | Nintendo GameCube/Wii TPL | Image | `.tpl` | read + write | missing | medium | [#748](https://github.com/Hawkynt/PNGCrushCS/issues/748) |
 | RenderWare Texture Dictionary (TXD) | Image | `.txd` | read + write | missing | medium | [#749](https://github.com/Hawkynt/PNGCrushCS/issues/749) |

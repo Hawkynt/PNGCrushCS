@@ -22,6 +22,22 @@ public sealed class FolderModelTests {
   }
 
   [Test]
+  public void Open_ListsBasisAndKtx2Textures() {
+    using var scratch = new ScratchFolder("textures");
+    var picture = ViewerTestPictures.Flat(8, 8, 40, 80, 120);
+    Assert.That(FormatRegistry.Write(picture, ImageFormat.Basis, new FileInfo(Path.Combine(scratch.Directory.FullName, "texture.basis"))), Is.True);
+    var ktx2 = FileFormat.Ktx.KtxFile.CreateUastc([picture], FileFormat.Ktx.Ktx2SupercompressionScheme.Zstandard);
+    File.WriteAllBytes(Path.Combine(scratch.Directory.FullName, "texture.ktx2"), FileFormat.Ktx.KtxWriter.ToBytes(ktx2));
+
+    var model = new FolderModel();
+    model.Open(scratch.Directory);
+
+    Assert.That(model.Files.Select(f => f.Name), Is.EqualTo(new[] { "texture.basis", "texture.ktx2" }));
+    foreach (var file in model.Files)
+      Assert.That(FormatRegistry.Read(file)!.ToRgba32().Chunk(4).Select(static c => (c[0], c[1], c[2], c[3])).Distinct().Count(), Is.EqualTo(1), file.Name);
+  }
+
+  [Test]
   public void Open_ListsAnOpenTypeCffFont() {
     using var scratch = new ScratchFolder("listing-otf");
     File.Copy(Path.Combine(System.AppContext.BaseDirectory, "Fixtures", "hints-flex-seac.otf"), Path.Combine(scratch.Directory.FullName, "font.otf"));

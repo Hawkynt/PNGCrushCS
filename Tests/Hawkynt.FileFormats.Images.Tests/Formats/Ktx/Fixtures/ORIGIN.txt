@@ -1,0 +1,29 @@
+KTX2 fixtures and their expected decodes <stem>.level_<L>_face_<F>_layer<NNNN>.rgba (RGBA32) / .rgbah
+(RGBA, little-endian IEEE half floats).
+
+Tools: basisu v2.50.0 (basis_universal commit c9891ef68870d5e9e46b4ba73a9d7be960e2a019) and KTX-Software's
+ktx (commit 0e4c6adbaaddf7d0aea45bbef5a92901b1c5c3fb, "ktx version: v5.0-0e4c6ad"), Linux x64 builds.
+The source pictures are the synthetic ones described in ../../Basis/Fixtures/ORIGIN.txt.
+
+basisu (BasisLZ/ETC1S, UASTC, UASTC HDR):
+  basisu -ktx2 rgba37x23.png -output_file etc1s_rgba.ktx2                    (BasisLZ, RGB + AAA slices)
+  basisu -ktx2 -mipmap mip64x40.png -output_file etc1s_mip.ktx2              (BasisLZ, 7 levels)
+  basisu -ktx2 -tex_type video frame0.png ... frame3.png -output_file etc1s_video.ktx2   (KTXanimData, P-frames)
+  basisu -ktx2 -uastc rgba37x23.png -output_file uastc_zstd.ktx2             (UASTC, Zstandard)
+  basisu -ktx2 -uastc -ktx2_no_zstandard rgba37x23.png -output_file uastc_raw.ktx2      (UASTC, none)
+  basisu -ktx2 -uastc -tex_type cubemap face0.png ... face5.png -output_file uastc_cube.ktx2
+  basisu -ktx2 -hdr hdr19x13.hdr -output_file hdr4x4.ktx2                    (VK_FORMAT_ASTC_4x4_SFLOAT, Zstandard)
+ktx (zlib and Zstandard over plain texels, zlib over UASTC):
+  ktx create --format R8G8B8A8_SRGB --testrun rgba37x23.png rgba8_plain.ktx2
+  ktx deflate --zlib 9 --testrun rgba8_plain.ktx2 rgba8_zlib.ktx2
+  ktx deflate --zstd 10 --testrun rgba8_plain.ktx2 rgba8_zstd.ktx2
+  ktx deflate --zlib 6 --testrun uastc_raw.ktx2 uastc_zlib.ktx2
+  rgba37x23.source.rgba is rgba37x23.png as raw RGBA (what the three rgba8_* files hold losslessly);
+  uastc_zlib.ktx2 holds the blocks of uastc_raw.ktx2 and decodes to the same pixels.
+
+Expected decodes:
+  basisu -unpack -no_ktx <file>.ktx2
+  LDR: each <stem>_unpacked_rgba_RGBA32_level_<L>_face_<F>_layer<NNNN>.png converted with Pillow,
+       Image.open(png).convert('RGBA').tobytes()
+  HDR: <stem>_hdr_unpacked_rgba_RGBA_HALF_level_0_face_0_layer_0000.exr unpacked as described in
+       ../../Basis/Fixtures/ORIGIN.txt.
