@@ -1,0 +1,22 @@
+ETC1S (BasisLZ) fixtures: etc1s_*.basis and their expected decodes etc1s_*.i<image>.l<level>.rgba
+
+Tool: basisu v2.50.0 (basis_universal commit c9891ef68870d5e9e46b4ba73a9d7be960e2a019), Linux x64 build.
+
+Source pictures are synthetic (gradients, a disc, uniform noise from numpy's default_rng(1234), a moving
+square for the video), written by a throwaway Python/Pillow script:
+  etc1s_rgb.png 37x23 RGB, etc1s_alpha.png 29x19 RGBA (radial alpha ramp, a transparent bar, an opaque band),
+  etc1s_mip.png 20x12 RGB, etc1s_video0..3.png 32x24 RGB (static background, an 8x8 square moving 6 px per frame).
+
+Encoding (cwd = scratch directory):
+  basisu -basis -etc1s -file etc1s_rgb.png -output_file etc1s_rgb.basis
+  basisu -basis -etc1s -file etc1s_alpha.png -output_file etc1s_alpha.basis
+  basisu -basis -etc1s -mipmap -mip_smallest 5 -file etc1s_mip.png -output_file etc1s_mip.basis
+  basisu -basis -etc1s -tex_type video -file etc1s_video0.png -file etc1s_video1.png -file etc1s_video2.png -file etc1s_video3.png -output_file etc1s_video.basis
+  (etc1s_mip.basis has 3 levels: 20x12, 10x6, 5x3. etc1s_video.basis: frame 0 is the I-frame, frames 1-3 are
+  P-frames of 15-20 bytes that use conditional replenishment.)
+
+Expected decodes:
+  basisu -unpack -no_ktx <file>.basis
+  then each <stem>_unpacked_rgba_RGBA32_<level>_<image>.png (basisu's cTFRGBA32 transcode, already cropped to
+  the slice's original size) converted with Pillow to raw RGBA bytes:
+    Image.open(png).convert('RGBA').tobytes()  ->  <stem>.i<image>.l<level>.rgba
