@@ -14421,6 +14421,170 @@ Implements `IEquatable<EpsFile>`, `IImageFormatMetadata<EpsFile>`, `IImageFormat
 | --- | --- | --- |
 | `ToBytes` | `static byte[] ToBytes(EpsFile file)` |  |
 
+### Namespace `FileFormat.ErdasImagine`
+
+[`ErdasImagineColorTable`](#erdasimaginecolortable) · [`ErdasImagineDataType`](#erdasimaginedatatype) · [`ErdasImagineDatum`](#erdasimaginedatum) · [`ErdasImagineFile`](#erdasimaginefile) · [`ErdasImagineLayer`](#erdasimaginelayer) · [`ErdasImagineMapInfo`](#erdasimaginemapinfo) · [`ErdasImagineProjection`](#erdasimagineprojection) · [`ErdasImagineReader`](#erdasimaginereader) · [`ErdasImagineStatistics`](#erdasimaginestatistics) · [`ErdasImagineWriter`](#erdasimaginewriter)
+
+#### `ErdasImagineColorTable`
+
+Implements `IEquatable<ErdasImagineColorTable>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ErdasImagineColorTable` | `ErdasImagineColorTable(double[] Red, double[] Green, double[] Blue, double[] Opacity)` |  |
+| `Blue` | `double[] Blue { get; init; }` |  |
+| `Count` | `int Count { get; }` |  |
+| `Green` | `double[] Green { get; init; }` |  |
+| `Opacity` | `double[] Opacity { get; init; }` |  |
+| `Red` | `double[] Red { get; init; }` |  |
+| `ToByte` | `static byte ToByte(double component)` |  |
+
+#### `ErdasImagineDataType`
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `U1` | `0` |  |
+| `U2` | `1` |  |
+| `U4` | `2` |  |
+| `U8` | `3` |  |
+| `S8` | `4` |  |
+| `U16` | `5` |  |
+| `S16` | `6` |  |
+| `U32` | `7` |  |
+| `S32` | `8` |  |
+| `F32` | `9` |  |
+| `F64` | `10` |  |
+| `C64` | `11` |  |
+| `C128` | `12` |  |
+
+#### `ErdasImagineDatum`
+
+Implements `IEquatable<ErdasImagineDatum>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ErdasImagineDatum` | `ErdasImagineDatum(string Name, int Type, double[] Parameters, string GridName)` |  |
+| `GridName` | `string GridName { get; init; }` |  |
+| `Name` | `string Name { get; init; }` |  |
+| `Parameters` | `double[] Parameters { get; init; }` |  |
+| `Type` | `int Type { get; init; }` |  |
+
+#### `ErdasImagineFile`
+
+Implements `IImageFormatMetadata<ErdasImagineFile>`, `IImageFormatReader<ErdasImagineFile>`, `IImageFormatWriter<ErdasImagineFile>`, `IImageFromRawImage<ErdasImagineFile>`, `IImageInfoReader<ErdasImagineFile>`, `IImageToRawImage<ErdasImagineFile>`, `IMultiImageFileFormat<ErdasImagineFile>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ErdasImagineFile` | `ErdasImagineFile()` |  |
+| `KeywordPrefix` | `const string KeywordPrefix` |  |
+| `Compressed` | `bool Compressed { get; init; }` |  |
+| `Datum` | `ErdasImagineDatum Datum { get; init; }` |  |
+| `DependentFile` | `string DependentFile { get; init; }` |  |
+| `GeoTransform` | `double[] GeoTransform { get; init; }` |  |
+| `Height` | `int Height { get; init; }` |  |
+| `Layers` | `IReadOnlyList<ErdasImagineLayer> Layers { get; init; }` |  |
+| `MapInfo` | `ErdasImagineMapInfo MapInfo { get; init; }` |  |
+| `Metadata` | `IReadOnlyList<KeyValuePair<string, string>> Metadata { get; init; }` |  |
+| `PeCoordinateSystem` | `string PeCoordinateSystem { get; init; }` |  |
+| `Projection` | `ErdasImagineProjection Projection { get; init; }` |  |
+| `SpillFileName` | `string SpillFileName { get; init; }` |  |
+| `Width` | `int Width { get; init; }` |  |
+| `FromRawImage` | `static ErdasImagineFile FromRawImage(RawImage image)` |  |
+| `ImageCount` | `static int ImageCount(ErdasImagineFile file)` |  |
+| `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(ErdasImagineFile file)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(ErdasImagineFile file, int index)` |  |
+
+#### `ErdasImagineLayer`
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ErdasImagineLayer` | `ErdasImagineLayer()` |  |
+| `BlockHeight` | `int BlockHeight { get; init; }` |  |
+| `BlockWidth` | `int BlockWidth { get; init; }` |  |
+| `ColorTable` | `ErdasImagineColorTable ColorTable { get; init; }` |  |
+| `Compressed` | `bool Compressed { get; init; }` |  |
+| `DataType` | `ErdasImagineDataType DataType { get; init; }` |  |
+| `Height` | `int Height { get; init; }` |  |
+| `Histogram` | `double[] Histogram { get; init; }` |  |
+| `Item` | `double this[int x, int y] { get; }` |  |
+| `Name` | `string Name { get; init; }` |  |
+| `NoData` | `double? NoData { get; init; }` |  |
+| `Overviews` | `IReadOnlyList<ErdasImagineLayer> Overviews { get; init; }` |  |
+| `Samples` | `byte[] Samples { get; init; }` |  |
+| `Statistics` | `ErdasImagineStatistics? Statistics { get; init; }` |  |
+| `Thematic` | `bool Thematic { get; init; }` |  |
+| `Width` | `int Width { get; init; }` |  |
+
+#### `ErdasImagineMapInfo`
+
+Implements `IEquatable<ErdasImagineMapInfo>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ErdasImagineMapInfo` | `ErdasImagineMapInfo(string ProjectionName, double UpperLeftCenterX, double UpperLeftCenterY, double LowerRightCenterX, double LowerRightCenterY, double PixelWidth, double PixelHeight, string Units)` |  |
+| `LowerRightCenterX` | `double LowerRightCenterX { get; init; }` |  |
+| `LowerRightCenterY` | `double LowerRightCenterY { get; init; }` |  |
+| `PixelHeight` | `double PixelHeight { get; init; }` |  |
+| `PixelWidth` | `double PixelWidth { get; init; }` |  |
+| `ProjectionName` | `string ProjectionName { get; init; }` |  |
+| `Units` | `string Units { get; init; }` |  |
+| `UpperLeftCenterX` | `double UpperLeftCenterX { get; init; }` |  |
+| `UpperLeftCenterY` | `double UpperLeftCenterY { get; init; }` |  |
+
+#### `ErdasImagineProjection`
+
+Implements `IEquatable<ErdasImagineProjection>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ErdasImagineProjection` | `ErdasImagineProjection(int ProjectionType, int ProjectionNumber, string ExeName, string Name, int Zone, double[] Parameters, string SpheroidName, double SemiMajorAxis, double SemiMinorAxis, double EccentricitySquared, double Radius)` |  |
+| `EccentricitySquared` | `double EccentricitySquared { get; init; }` |  |
+| `ExeName` | `string ExeName { get; init; }` |  |
+| `Name` | `string Name { get; init; }` |  |
+| `Parameters` | `double[] Parameters { get; init; }` |  |
+| `ProjectionNumber` | `int ProjectionNumber { get; init; }` |  |
+| `ProjectionType` | `int ProjectionType { get; init; }` |  |
+| `Radius` | `double Radius { get; init; }` |  |
+| `SemiMajorAxis` | `double SemiMajorAxis { get; init; }` |  |
+| `SemiMinorAxis` | `double SemiMinorAxis { get; init; }` |  |
+| `SpheroidName` | `string SpheroidName { get; init; }` |  |
+| `Zone` | `int Zone { get; init; }` |  |
+
+#### `ErdasImagineReader`
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `MaxLayerBytes` | `const long MaxLayerBytes` |  |
+| `FromBytes` | `static ErdasImagineFile FromBytes(byte[] data)` |  |
+| `FromFile` | `static ErdasImagineFile FromFile(FileInfo file)` |  |
+| `FromSpan` | `static ErdasImagineFile FromSpan(ReadOnlySpan<byte> data)` |  |
+| `FromStream` | `static ErdasImagineFile FromStream(Stream stream)` |  |
+| `GeoTransformOf` | `static double[] GeoTransformOf(ErdasImagineMapInfo mapInfo)` |  |
+
+#### `ErdasImagineStatistics`
+
+Implements `IEquatable<ErdasImagineStatistics>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ErdasImagineStatistics` | `ErdasImagineStatistics(double Minimum, double Maximum, double Mean, double Median, double Mode, double StandardDeviation)` |  |
+| `Maximum` | `double Maximum { get; init; }` |  |
+| `Mean` | `double Mean { get; init; }` |  |
+| `Median` | `double Median { get; init; }` |  |
+| `Minimum` | `double Minimum { get; init; }` |  |
+| `Mode` | `double Mode { get; init; }` |  |
+| `StandardDeviation` | `double StandardDeviation { get; init; }` |  |
+
+#### `ErdasImagineWriter`
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FromRawImage` | `static ErdasImagineFile FromRawImage(RawImage image)` |  |
+| `SpillBytes` | `static byte[] SpillBytes(ErdasImagineFile file)` |  |
+| `ToBytes` | `static byte[] ToBytes(ErdasImagineFile file)` |  |
+| `WriteCompanions` | `static void WriteCompanions(ErdasImagineFile file, FileInfo target)` |  |
+
 ### Namespace `FileFormat.Eri`
 
 [`EriColorType`](#ericolortype) · [`EriFile`](#erifile) · [`EriFileHeader`](#erifileheader) · [`EriInfoHeader`](#eriinfoheader) · [`EriReader`](#erireader) · [`EriSequenceEntry`](#erisequenceentry) · [`EriWriter`](#eriwriter)
@@ -42632,648 +42796,649 @@ Implements `IEquatable<FormatEntry>`.
 | `Envi` | `264` |  |
 | `EpaBios` | `265` |  |
 | `Eps` | `266` |  |
-| `Eri` | `267` |  |
-| `Eroiica` | `268` |  |
-| `EscapePaint` | `269` |  |
-| `EsmSoftwarePix` | `270` |  |
-| `EverexFax` | `271` |  |
-| `Excel` | `272` |  |
-| `Exr` | `273` |  |
-| `ExtendSuperHires` | `274` |  |
-| `ExtendedGemImg` | `275` |  |
-| `EzArt` | `276` |  |
-| `FacePainter` | `277` |  |
-| `FaceSaver` | `278` |  |
-| `FaceServer` | `279` |  |
-| `FalconFuckpaint` | `280` |  |
-| `FalconPaint` | `281` |  |
-| `FalconRes` | `282` |  |
-| `Farbfeld` | `283` |  |
-| `FastgraphPixelRun` | `284` |  |
-| `FaxG3` | `285` |  |
-| `FaxMan` | `286` |  |
-| `Fbm` | `287` |  |
-| `Fff` | `288` |  |
-| `Ffli` | `289` |  |
-| `Fif` | `290` |  |
-| `FirstPublisher` | `291` |  |
-| `Fits` | `292` |  |
-| `FitsDocument` | `293` |  |
-| `Fl32` | `294` |  |
-| `FlashImage` | `295` |  |
-| `Fli` | `296` |  |
-| `Fli64` | `297` |  |
-| `FliDesigner` | `298` |  |
-| `FliDesigner2` | `299` |  |
-| `FliEditor` | `300` |  |
-| `FliGraph` | `301` |  |
-| `FliProfi` | `302` |  |
-| `Flif` | `303` |  |
-| `Flimatic` | `304` |  |
-| `Flip64` | `305` |  |
-| `FloorDesigner` | `306` |  |
-| `FmTowns` | `307` |  |
-| `FontasyGrafik` | `308` |  |
-| `Fpx` | `309` |  |
-| `FreeHand` | `310` |  |
-| `FremontFax` | `311` |  |
-| `Fsh` | `312` |  |
-| `Fuckpaint` | `313` |  |
-| `FullscreenKit` | `314` |  |
-| `FunGraphicsMachine` | `315` |  |
-| `FunPainter` | `316` |  |
-| `FunPhotor` | `317` |  |
-| `FunWithArt` | `318` |  |
-| `FuntasticPaint` | `319` |  |
-| `G9b` | `320` |  |
-| `Gaf` | `321` |  |
-| `GameBoyTile` | `322` |  |
-| `GammaFax` | `323` |  |
-| `GbaTile` | `324` |  |
-| `Gbr` | `325` |  |
-| `Gd2` | `326` |  |
-| `GeGenesis` | `327` |  |
-| `GedPicture` | `328` |  |
-| `Gem` | `329` |  |
-| `GemImg` | `330` |  |
-| `GeoPaint` | `331` |  |
-| `GephardHires` | `332` |  |
-| `GfaPaint` | `333` |  |
-| `GfaRaytrace` | `334` |  |
-| `Gif` | `335` |  |
-| `GigaPaint` | `336` |  |
-| `Gigacad` | `337` |  |
-| `GoDot4Bit` | `338` |  |
-| `GodPaint` | `339` |  |
-| `Grafix` | `340` |  |
-| `Graph2Font` | `341` |  |
-| `Graph2FontMch` | `342` |  |
-| `Graph2FontScroll` | `343` |  |
-| `GraphLogo` | `344` |  |
-| `GraphSaurus` | `345` |  |
-| `GraphSaurus6` | `346` |  |
-| `GraphSaurus7` | `347` |  |
-| `GraphSaurusInterlaced` | `348` |  |
-| `Graphics10Plus` | `349` |  |
-| `Graphics9Plus` | `350` |  |
-| `GraphicsMaster` | `351` |  |
-| `GraspGl` | `352` |  |
-| `GrassSlideshow` | `353` |  |
-| `GreatPaint` | `354` |  |
-| `GrfBitmap` | `355` |  |
-| `Grs16` | `356` |  |
-| `GunPaint` | `357` |  |
-| `HalfLifeMdl` | `358` |  |
-| `HalfLifeModel` | `359` |  |
-| `HandyScanner` | `360` |  |
-| `HardColorMap` | `361` |  |
-| `HardInterlace` | `362` |  |
-| `HayesJtfax` | `363` |  |
-| `HcbEditor` | `364` |  |
-| `Hdr` | `365` |  |
-| `Heif` | `366` |  |
-| `HereticM8` | `367` |  |
-| `HfImage` | `368` |  |
-| `HiEddi` | `369` |  |
-| `HiPicCreator` | `370` |  |
-| `HiResEditor` | `371` |  |
-| `HighResAtari` | `372` |  |
-| `HighResST` | `373` |  |
-| `HighresMedium` | `374` |  |
-| `HinterGrundBild` | `375` |  |
-| `HiresC64` | `376` |  |
-| `HiresFliCrest` | `377` |  |
-| `HiresInterlaceFeniks` | `378` |  |
-| `HiresManager` | `379` |  |
-| `Hireslace` | `380` |  |
-| `HomeworldLif` | `381` |  |
-| `Hp48Grob` | `382` |  |
-| `HpGrob` | `383` |  |
-| `Hpgl` | `384` |  |
-| `Hpi` | `385` |  |
-| `Hru` | `386` |  |
-| `Hrz` | `387` |  |
-| `Hta` | `388` |  |
-| `IPaint` | `389` |  |
-| `IbmKips` | `390` |  |
-| `IcDraw` | `391` |  |
-| `Ice` | `392` |  |
-| `IcePcinPlus` | `393` |  |
-| `Icns` | `394` |  |
-| `Ico` | `395` |  |
-| `IconLibrary` | `396` |  |
-| `Ics` | `397` |  |
-| `IffAcbm` | `398` |  |
-| `IffAnim` | `399` |  |
-| `IffAnim8` | `400` |  |
-| `IffDctv` | `401` |  |
-| `IffDeep` | `402` |  |
-| `IffDpan` | `403` |  |
-| `IffHame` | `404` |  |
-| `IffMultiPalette` | `405` |  |
-| `IffPbm` | `406` |  |
-| `IffRgb8` | `407` |  |
-| `IffRgbn` | `408` |  |
-| `IffSham` | `409` |  |
-| `Ilbm` | `410` |  |
-| `Im5Visilog` | `411` |  |
-| `ImageLabBw` | `412` |  |
-| `ImageSysC64` | `413` |  |
-| `ImageSystem` | `414` |  |
-| `Imagic` | `415` |  |
-| `ImagicPaint` | `416` |  |
-| `ImagingFax` | `417` |  |
-| `ImnetImage` | `418` |  |
-| `InShape` | `419` |  |
-| `IndyPaint` | `420` |  |
-| `Ingr` | `421` |  |
-| `Int95a` | `422` |  |
-| `InterPaintHi` | `423` |  |
-| `InterPaintMc` | `424` |  |
-| `InterPainter` | `425` |  |
-| `Interfile` | `426` |  |
-| `Interlace8` | `427` |  |
-| `InterlaceGraphicsEditor` | `428` |  |
-| `InterlaceHiresEditor` | `429` |  |
-| `InterlaceLogoDesigner` | `430` |  |
-| `InterlaceStudio` | `431` |  |
-| `InterlacedLogoEditor` | `432` |  |
-| `InterleafImage` | `433` |  |
-| `Ioca` | `434` |  |
-| `Ipg` | `435` |  |
-| `Ipl` | `436` |  |
-| `Ipsm` | `437` |  |
-| `Iss` | `438` |  |
-| `It01` | `439` |  |
-| `Iwc` | `440` |  |
-| `Jbig` | `441` |  |
-| `Jbig2` | `442` |  |
-| `JetGraphicsPlanner` | `443` |  |
-| `JigsawPicture` | `444` |  |
-| `JigsawPuzzle` | `445` |  |
-| `Jng` | `446` |  |
-| `Jnx` | `447` |  |
-| `JovianVi` | `448` |  |
-| `Jpeg` | `449` |  |
-| `Jpeg2000` | `450` |  |
-| `JpegLs` | `451` |  |
-| `JpegXl` | `452` |  |
-| `JpegXr` | `453` |  |
-| `JupiterAce` | `454` |  |
-| `Kitty` | `455` |  |
-| `Koala` | `456` |  |
-| `KoalaCompressed` | `457` |  |
-| `KodakDc25` | `458` |  |
-| `KofaxKfx` | `459` |  |
-| `Kqp` | `460` |  |
-| `Krita` | `461` |  |
-| `KssPaint` | `462` |  |
-| `Ktx` | `463` |  |
-| `LViewPro` | `464` |  |
-| `LarkaObjectEditor` | `465` |  |
-| `LaserData` | `466` |  |
-| `LastWordFont` | `467` |  |
-| `LdPic` | `468` |  |
-| `LightWorkImage` | `469` |  |
-| `LogoPainter` | `470` |  |
-| `LogoSys` | `471` |  |
-| `Lss16` | `472` |  |
-| `LucasFilm` | `473` |  |
-| `LudekMaker` | `474` |  |
-| `LuraDocument` | `475` |  |
-| `LuraWave` | `476` |  |
-| `MacPaint` | `477` |  |
-| `MadDesigner` | `478` |  |
-| `MadStudio` | `479` |  |
-| `MadStudioMissile` | `480` |  |
-| `MadStudioTile` | `481` |  |
-| `Mag` | `482` |  |
-| `MagicPainter` | `483` |  |
-| `Mamut` | `484` |  |
-| `MapletownMl1` | `485` |  |
-| `MapletownMx1` | `486` |  |
-| `MapletownNl3` | `487` |  |
-| `MasterSystemTile` | `488` |  |
-| `MatLab` | `489` |  |
-| `MawWareTexture` | `490` |  |
-| `MayaIff` | `491` |  |
-| `McPainter` | `492` |  |
-| `Mcs` | `493` |  |
-| `Mda` | `494` |  |
-| `Mdp` | `495` |  |
-| `MegaPaint` | `496` |  |
-| `MegaluxFrame` | `497` |  |
-| `MetaImage` | `498` |  |
-| `MgrBitmap` | `499` |  |
-| `MicroDesignCut` | `500` |  |
-| `MicroDesignGrf` | `501` |  |
-| `MicroDynamicsMars` | `502` |  |
-| `MicroIllustrator` | `503` |  |
-| `MicroIllustratorA8` | `504` |  |
-| `MicroPainter8` | `505` |  |
-| `Miff` | `506` |  |
-| `MiniPaint` | `507` |  |
-| `Mlt` | `508` |  |
-| `Mng` | `509` |  |
-| `MobileFax` | `510` |  |
-| `MobyDick` | `511` |  |
-| `MonoMagic` | `512` |  |
-| `MonoStar` | `513` |  |
-| `MovieMakerBackground` | `514` |  |
-| `Mpo` | `515` |  |
-| `MrSid` | `516` |  |
-| `Mrc` | `517` |  |
-| `Mrf` | `518` |  |
-| `Mrw` | `519` |  |
-| `Msp` | `520` |  |
-| `Msx` | `521` |  |
-| `MsxFont` | `522` |  |
-| `MsxGl16` | `523` |  |
-| `MsxGl6` | `524` |  |
-| `MsxGl8` | `525` |  |
-| `MsxGlYjk` | `526` |  |
-| `MsxMig` | `527` |  |
-| `MsxScc` | `528` |  |
-| `MsxScreen10` | `529` |  |
-| `MsxScreen2` | `530` |  |
-| `MsxScreen3` | `531` |  |
-| `MsxScreen4` | `532` |  |
-| `MsxScreen5` | `533` |  |
-| `MsxScreen6` | `534` |  |
-| `MsxScreen8` | `535` |  |
-| `MsxSprite` | `536` |  |
-| `MsxVideo` | `537` |  |
-| `MsxView` | `538` |  |
-| `Mtv` | `539` |  |
-| `MuifliEditor` | `540` |  |
-| `MultiLaceEditor` | `541` |  |
-| `MultiPainter` | `542` |  |
-| `MultiPalettePicture` | `543` |  |
-| `NcrImage` | `544` |  |
-| `NdsTexture` | `545` |  |
-| `NeoBookCartoon` | `546` |  |
-| `NeoGeoPocket` | `547` |  |
-| `NeoGeoSprite` | `548` |  |
-| `Neochrome` | `549` |  |
-| `NeroCoverDesigner` | `550` |  |
-| `NesChr` | `551` |  |
-| `Netpbm` | `552` |  |
-| `NewsRoom` | `553` |  |
-| `Nfo` | `554` |  |
-| `Nhdr` | `555` |  |
-| `Nie` | `556` |  |
-| `Nifti` | `557` |  |
-| `Nifti2` | `558` |  |
-| `Nifti2Gzip` | `559` |  |
-| `NiftiGzip` | `560` |  |
-| `NiftiPair` | `561` |  |
-| `NistIHead` | `562` |  |
-| `Nitf` | `563` |  |
-| `NokiaGroupGraphics` | `564` |  |
-| `NokiaLogo` | `565` |  |
-| `NokiaNlm` | `566` |  |
-| `NokiaOperatorLogo` | `567` |  |
-| `NokiaPictureMessage` | `568` |  |
-| `Nrrd` | `569` |  |
-| `NufliEditor` | `570` |  |
-| `OazFax` | `571` |  |
-| `OcpArtStudioWindow` | `572` |  |
-| `OcsPics` | `573` |  |
-| `OdFontEditor` | `574` |  |
-| `Oil` | `575` |  |
-| `OlicomFax` | `576` |  |
-| `Olpc565` | `577` |  |
-| `OpenRaster` | `578` |  |
-| `OpenTypeCff` | `579` |  |
-| `Optocat` | `580` |  |
-| `Oric` | `581` |  |
-| `Otb` | `582` |  |
-| `PabloPaint` | `583` |  |
-| `Pagefox` | `584` |  |
-| `PaintMagic` | `585` |  |
-| `PaintPro` | `586` |  |
-| `PaintShop` | `587` |  |
-| `PaintShopBrowser` | `588` |  |
-| `PaintShopCompressed` | `589` |  |
-| `Palm` | `590` |  |
-| `PalmImageViewer` | `591` |  |
-| `PalmPdb` | `592` |  |
-| `Paradox` | `593` |  |
-| `Pat` | `594` |  |
-| `Pax` | `595` |  |
-| `Pc88` | `596` |  |
-| `Pc98Ebd` | `597` |  |
-| `PcEngineTile` | `598` |  |
-| `PcPaint` | `599` |  |
-| `Pcd` | `600` |  |
-| `Pcds` | `601` |  |
-| `Pcl` | `602` |  |
-| `Pco16Bit` | `603` |  |
-| `PcpBitmap` | `604` |  |
-| `Pcx` | `605` |  |
-| `Pdf` | `606` |  |
-| `Pdn` | `607` |  |
-| `Pds` | `608` |  |
-| `PeResource` | `609` |  |
-| `PerfectPix` | `610` |  |
-| `Pes` | `611` |  |
-| `PetDraw` | `612` |  |
-| `PetsciiBot` | `613` |  |
-| `Pfm` | `614` |  |
-| `Pgx` | `615` |  |
-| `Phm` | `616` |  |
-| `PhotoChrome` | `617` |  |
-| `PhotoChromePcs` | `618` |  |
-| `PhotoLine` | `619` |  |
-| `PhotoPaint` | `620` |  |
-| `PhotoParade` | `621` |  |
-| `PhotoStudio` | `622` |  |
-| `PhotoSuiteProject` | `623` |  |
-| `Pi` | `624` |  |
-| `Pic2` | `625` |  |
-| `PicWorks` | `626` |  |
-| `Picasso` | `627` |  |
-| `Picasso64` | `628` |  |
-| `Pict` | `629` |  |
-| `PictureEditor` | `630` |  |
-| `PictureGearPocket` | `631` |  |
-| `PicturePublisher` | `632` |  |
-| `PicturePublisher4` | `633` |  |
-| `PixarRib` | `634` |  |
-| `Pixel64` | `635` |  |
-| `PixelPerfect` | `636` |  |
-| `PixelPowerCollage` | `637` |  |
-| `Pixia` | `638` |  |
-| `Pixibox` | `639` |  |
-| `Pkm` | `640` |  |
-| `Pl4Picture` | `641` |  |
-| `PlaybackBitmapSequence` | `642` |  |
-| `PlotMaker` | `643` |  |
-| `PmBitmap` | `644` |  |
-| `PmView` | `645` |  |
-| `PmgDesigner` | `646` |  |
-| `Png` | `647` |  |
-| `PntrFalcon` | `648` |  |
-| `PocketPc2bp` | `649` |  |
-| `PocketPcTheme` | `650` |  |
-| `PortfolioGraphics` | `651` |  |
-| `Portrait` | `652` |  |
-| `PostScript` | `653` |  |
-| `PowerGraphics` | `654` |  |
-| `PowerPoint` | `655` |  |
-| `PrintMaster` | `656` |  |
-| `PrintShop` | `657` |  |
-| `PrintShopIcon` | `658` |  |
-| `PrintTechnik` | `659` |  |
-| `PrinterPageSegment` | `660` |  |
-| `Printfox` | `661` |  |
-| `PrintfoxPagefox` | `662` |  |
-| `PrismPaint` | `663` |  |
-| `Prisms` | `664` |  |
-| `ProfiGrf` | `665` |  |
-| `Ps2Txc` | `666` |  |
-| `Psb` | `667` |  |
-| `Psd` | `668` |  |
-| `PsionPic` | `669` |  |
-| `Psp` | `670` |  |
-| `Ptif` | `671` |  |
-| `PublicPainter` | `672` |  |
-| `Pvr` | `673` |  |
-| `Pwc` | `674` |  |
-| `Q0` | `675` |  |
-| `QdvImage` | `676` |  |
-| `Qoi` | `677` |  |
-| `Qrt` | `678` |  |
-| `Qtif` | `679` |  |
-| `QuakeLmp` | `680` |  |
-| `QuakeSpr` | `681` |  |
-| `QuantelVpb` | `682` |  |
-| `QuantumPaint` | `683` |  |
-| `RagD` | `684` |  |
-| `RagePaint` | `685` |  |
-| `RainbowPainter` | `686` |  |
-| `RamBrandt` | `687` |  |
-| `RawGreyscale` | `688` |  |
-| `RawWorkshop` | `689` |  |
-| `RedStormRsb` | `690` |  |
-| `Rembrandt` | `691` |  |
-| `Rgf` | `692` |  |
-| `RicohFax` | `693` |  |
-| `RicohIs30` | `694` |  |
-| `RicohJ6i` | `695` |  |
-| `RiscOsSprite` | `696` |  |
-| `Rla` | `697` |  |
-| `Rlc2` | `698` |  |
-| `RockyInterlace` | `699` |  |
-| `RunPaint` | `700` |  |
-| `SamCoupe` | `701` |  |
-| `SamCoupeLce` | `702` |  |
-| `SamCoupeMode4` | `703` |  |
-| `SamCoupeScreen` | `704` |  |
-| `SamCoupeSsx` | `705` |  |
-| `SamarHiresMap` | `706` |  |
-| `SaracenPaint` | `707` |  |
-| `SbigCcd` | `708` |  |
-| `SciFax` | `709` |  |
-| `ScitexCt` | `710` |  |
-| `ScreenBlaster` | `711` |  |
-| `ScreenMaker` | `712` |  |
-| `Sdg` | `713` |  |
-| `Sdt` | `714` |  |
-| `SeattleFilmWorks` | `715` |  |
-| `SecondNatureSlideShow` | `716` |  |
-| `SecretPhotos` | `717` |  |
-| `SegaGenTile` | `718` |  |
-| `SegaSj1` | `719` |  |
-| `SemiGraphicLogo` | `720` |  |
-| `SeqImage` | `721` |  |
-| `SeriousTexture` | `722` |  |
-| `SeuckSprites` | `723` |  |
-| `SevenuP` | `724` |  |
-| `Sf3` | `725` |  |
-| `Sff` | `726` |  |
-| `Sgi` | `727` |  |
-| `ShapeTableFileType` | `728` |  |
-| `SharpX68k` | `729` |  |
-| `ShfXlEdit` | `730` |  |
-| `SiemensBmx` | `731` |  |
-| `SifImage` | `732` |  |
-| `SinbadSlideshow` | `733` |  |
-| `SinclairBasic` | `734` |  |
-| `Sixel` | `735` |  |
-| `Skantek` | `736` |  |
-| `SketchPaddles` | `737` |  |
-| `SmartFax` | `738` |  |
-| `SmartST` | `739` |  |
-| `SnesTile` | `740` |  |
-| `SoftImage` | `741` |  |
-| `SoftwareAutomation` | `742` |  |
-| `SonyMavica` | `743` |  |
-| `SonyPmp` | `744` |  |
-| `SpcPainter` | `745` |  |
-| `SpecScii` | `746` |  |
-| `SpeccyExtended` | `747` |  |
-| `Spectrum512` | `748` |  |
-| `Spectrum512Comp` | `749` |  |
-| `Spectrum512Ext` | `750` |  |
-| `Spectrum512Smoosh` | `751` |  |
-| `SpeederFalcon` | `752` |  |
-| `Spiff` | `753` |  |
-| `SpookySpritesFalcon` | `754` |  |
-| `SpotImage` | `755` |  |
-| `Sprite64` | `756` |  |
-| `SpritePad` | `757` |  |
-| `SriSun` | `758` |  |
-| `StTrueColor` | `759` |  |
-| `Stad` | `760` |  |
-| `StarPainter` | `761` |  |
-| `StarPainterFont` | `762` |  |
-| `StelaRaw` | `763` |  |
-| `Stellar` | `764` |  |
-| `SunIcon` | `765` |  |
-| `SunRaster` | `766` |  |
-| `SuperHires` | `767` |  |
-| `SuperHiresEditor` | `768` |  |
-| `SuperHiresEditor1` | `769` |  |
-| `SuperHiresEditor2` | `770` |  |
-| `SuperHiresFli` | `771` |  |
-| `SuperHiresStudio` | `772` |  |
-| `Svg` | `773` |  |
-| `Svgz` | `774` |  |
-| `SyberiaTexture` | `775` |  |
-| `SymbOsGraphic` | `776` |  |
-| `SymbianMbm` | `777` |  |
-| `SyntheticArts` | `778` |  |
-| `Synu` | `779` |  |
-| `Taac` | `780` |  |
-| `TaquartInterlace` | `781` |  |
-| `TechnicolorDream` | `782` |  |
-| `TeliFax` | `783` |  |
-| `TextureEditorMikey` | `784` |  |
-| `TextureMaker0` | `785` |  |
-| `Tg4` | `786` |  |
-| `Tga` | `787` |  |
-| `Thomson` | `788` |  |
-| `Ti92Picture` | `789` |  |
-| `TiBitmap` | `790` |  |
-| `TiPicture` | `791` |  |
-| `Tiff` | `792` |  |
-| `TilePic` | `793` |  |
-| `TilezTexture` | `794` |  |
-| `Tim` | `795` |  |
-| `Tim2` | `796` |  |
-| `TimexGigascreen` | `797` |  |
-| `Tiny` | `798` |  |
-| `TmSat` | `799` |  |
-| `TobiasRichterSlideshow` | `800` |  |
-| `TriPaint` | `801` |  |
-| `Trs80` | `802` |  |
-| `TrsPix` | `803` |  |
-| `TrueColorImg` | `804` |  |
-| `TruePaint` | `805` |  |
-| `TrueType` | `806` |  |
-| `TrzmielCompressed` | `807` |  |
-| `TurboRascal` | `808` |  |
-| `TurboView` | `809` |  |
-| `UfliEditor` | `810` |  |
-| `Uhdr` | `811` |  |
-| `UifliEditor` | `812` |  |
-| `Uimg` | `813` |  |
-| `UleadAlbumTemplate` | `814` |  |
-| `UleadImageLibrary` | `815` |  |
-| `UtahRle` | `816` |  |
-| `UyvyRaw` | `817` |  |
-| `VbxeSlideShow` | `818` |  |
-| `VdcBitmap` | `819` |  |
-| `Vector06c` | `820` |  |
-| `VentaFax` | `821` |  |
-| `VertiZontalInterlacing` | `822` |  |
-| `VerticalHiresInterlace` | `823` |  |
-| `Vic20` | `824` |  |
-| `Vicar` | `825` |  |
-| `Vidcom64` | `826` |  |
-| `VidiChrome` | `827` |  |
-| `VidigPaint` | `828` |  |
-| `Viff` | `829` |  |
-| `Vips` | `830` |  |
-| `VirtualBoyTile` | `831` |  |
-| `Vitec` | `832` |  |
-| `Vivid` | `833` |  |
-| `Vp8` | `834` |  |
-| `Vp8L` | `835` |  |
-| `Vrml` | `836` |  |
-| `Vtf` | `837` |  |
-| `Vue` | `838` |  |
-| `Wad2` | `839` |  |
-| `Wad3` | `840` |  |
-| `Wal` | `841` |  |
-| `Wbmp` | `842` |  |
-| `WebP` | `843` |  |
-| `WebShots` | `844` |  |
-| `WhyPic` | `845` |  |
-| `Wic` | `846` |  |
-| `WigmoreArtist` | `847` |  |
-| `WinFax` | `848` |  |
-| `WizSolitaireDeck` | `849` |  |
-| `Wmf` | `850` |  |
-| `WonderSwanTile` | `851` |  |
-| `Word` | `852` |  |
-| `WorldportFax` | `853` |  |
-| `Wpg` | `854` |  |
-| `Wsq` | `855` |  |
-| `Wzl` | `856` |  |
-| `X11Puzzle` | `857` |  |
-| `X3f` | `858` |  |
-| `XBin` | `859` |  |
-| `XFliEditor` | `860` |  |
-| `Xar` | `861` |  |
-| `Xbm` | `862` |  |
-| `XbmColor` | `863` |  |
-| `Xcf` | `864` |  |
-| `Xcursor` | `865` |  |
-| `Ximage` | `866` |  |
-| `XionicsSmp` | `867` |  |
-| `XlPaint` | `868` |  |
-| `Xld4` | `869` |  |
-| `Xpm` | `870` |  |
-| `XvThumbnail` | `871` |  |
-| `Xwd` | `872` |  |
-| `Xyz` | `873` |  |
-| `Ybm` | `874` |  |
-| `YuvRaw` | `875` |  |
-| `ZeissBivas` | `876` |  |
-| `ZeissLsm` | `877` |  |
-| `Zinc` | `878` |  |
-| `ZonerBrush` | `879` |  |
-| `Zoom4` | `880` |  |
-| `Zoomatic` | `881` |  |
-| `ZsStaffKid98` | `882` |  |
-| `Zx81` | `883` |  |
-| `ZxArtStudio` | `884` |  |
-| `ZxAttributes` | `885` |  |
-| `ZxAttributesGigascreen` | `886` |  |
-| `ZxBigFont` | `887` |  |
-| `ZxBorderMulticolor` | `888` |  |
-| `ZxBorderScreen` | `889` |  |
-| `ZxChrd` | `890` |  |
-| `ZxFlash` | `891` |  |
-| `ZxFont` | `892` |  |
-| `ZxGigascreen` | `893` |  |
-| `ZxMlg` | `894` |  |
-| `ZxMultiArtist` | `895` |  |
-| `ZxMulticolor` | `896` |  |
-| `ZxNext` | `897` |  |
-| `ZxNextImage` | `898` |  |
-| `ZxPaintbrush` | `899` |  |
-| `ZxPaintyOne` | `900` |  |
-| `ZxRgb3` | `901` |  |
-| `ZxSnapshot` | `902` |  |
-| `ZxSpectrum` | `903` |  |
-| `ZxTimex` | `904` |  |
-| `ZxTrefiBorderScreen` | `905` |  |
-| `ZxTricolor` | `906` |  |
-| `ZxUlaPlus` | `907` |  |
-| `ZzRough` | `908` |  |
+| `ErdasImagine` | `267` |  |
+| `Eri` | `268` |  |
+| `Eroiica` | `269` |  |
+| `EscapePaint` | `270` |  |
+| `EsmSoftwarePix` | `271` |  |
+| `EverexFax` | `272` |  |
+| `Excel` | `273` |  |
+| `Exr` | `274` |  |
+| `ExtendSuperHires` | `275` |  |
+| `ExtendedGemImg` | `276` |  |
+| `EzArt` | `277` |  |
+| `FacePainter` | `278` |  |
+| `FaceSaver` | `279` |  |
+| `FaceServer` | `280` |  |
+| `FalconFuckpaint` | `281` |  |
+| `FalconPaint` | `282` |  |
+| `FalconRes` | `283` |  |
+| `Farbfeld` | `284` |  |
+| `FastgraphPixelRun` | `285` |  |
+| `FaxG3` | `286` |  |
+| `FaxMan` | `287` |  |
+| `Fbm` | `288` |  |
+| `Fff` | `289` |  |
+| `Ffli` | `290` |  |
+| `Fif` | `291` |  |
+| `FirstPublisher` | `292` |  |
+| `Fits` | `293` |  |
+| `FitsDocument` | `294` |  |
+| `Fl32` | `295` |  |
+| `FlashImage` | `296` |  |
+| `Fli` | `297` |  |
+| `Fli64` | `298` |  |
+| `FliDesigner` | `299` |  |
+| `FliDesigner2` | `300` |  |
+| `FliEditor` | `301` |  |
+| `FliGraph` | `302` |  |
+| `FliProfi` | `303` |  |
+| `Flif` | `304` |  |
+| `Flimatic` | `305` |  |
+| `Flip64` | `306` |  |
+| `FloorDesigner` | `307` |  |
+| `FmTowns` | `308` |  |
+| `FontasyGrafik` | `309` |  |
+| `Fpx` | `310` |  |
+| `FreeHand` | `311` |  |
+| `FremontFax` | `312` |  |
+| `Fsh` | `313` |  |
+| `Fuckpaint` | `314` |  |
+| `FullscreenKit` | `315` |  |
+| `FunGraphicsMachine` | `316` |  |
+| `FunPainter` | `317` |  |
+| `FunPhotor` | `318` |  |
+| `FunWithArt` | `319` |  |
+| `FuntasticPaint` | `320` |  |
+| `G9b` | `321` |  |
+| `Gaf` | `322` |  |
+| `GameBoyTile` | `323` |  |
+| `GammaFax` | `324` |  |
+| `GbaTile` | `325` |  |
+| `Gbr` | `326` |  |
+| `Gd2` | `327` |  |
+| `GeGenesis` | `328` |  |
+| `GedPicture` | `329` |  |
+| `Gem` | `330` |  |
+| `GemImg` | `331` |  |
+| `GeoPaint` | `332` |  |
+| `GephardHires` | `333` |  |
+| `GfaPaint` | `334` |  |
+| `GfaRaytrace` | `335` |  |
+| `Gif` | `336` |  |
+| `GigaPaint` | `337` |  |
+| `Gigacad` | `338` |  |
+| `GoDot4Bit` | `339` |  |
+| `GodPaint` | `340` |  |
+| `Grafix` | `341` |  |
+| `Graph2Font` | `342` |  |
+| `Graph2FontMch` | `343` |  |
+| `Graph2FontScroll` | `344` |  |
+| `GraphLogo` | `345` |  |
+| `GraphSaurus` | `346` |  |
+| `GraphSaurus6` | `347` |  |
+| `GraphSaurus7` | `348` |  |
+| `GraphSaurusInterlaced` | `349` |  |
+| `Graphics10Plus` | `350` |  |
+| `Graphics9Plus` | `351` |  |
+| `GraphicsMaster` | `352` |  |
+| `GraspGl` | `353` |  |
+| `GrassSlideshow` | `354` |  |
+| `GreatPaint` | `355` |  |
+| `GrfBitmap` | `356` |  |
+| `Grs16` | `357` |  |
+| `GunPaint` | `358` |  |
+| `HalfLifeMdl` | `359` |  |
+| `HalfLifeModel` | `360` |  |
+| `HandyScanner` | `361` |  |
+| `HardColorMap` | `362` |  |
+| `HardInterlace` | `363` |  |
+| `HayesJtfax` | `364` |  |
+| `HcbEditor` | `365` |  |
+| `Hdr` | `366` |  |
+| `Heif` | `367` |  |
+| `HereticM8` | `368` |  |
+| `HfImage` | `369` |  |
+| `HiEddi` | `370` |  |
+| `HiPicCreator` | `371` |  |
+| `HiResEditor` | `372` |  |
+| `HighResAtari` | `373` |  |
+| `HighResST` | `374` |  |
+| `HighresMedium` | `375` |  |
+| `HinterGrundBild` | `376` |  |
+| `HiresC64` | `377` |  |
+| `HiresFliCrest` | `378` |  |
+| `HiresInterlaceFeniks` | `379` |  |
+| `HiresManager` | `380` |  |
+| `Hireslace` | `381` |  |
+| `HomeworldLif` | `382` |  |
+| `Hp48Grob` | `383` |  |
+| `HpGrob` | `384` |  |
+| `Hpgl` | `385` |  |
+| `Hpi` | `386` |  |
+| `Hru` | `387` |  |
+| `Hrz` | `388` |  |
+| `Hta` | `389` |  |
+| `IPaint` | `390` |  |
+| `IbmKips` | `391` |  |
+| `IcDraw` | `392` |  |
+| `Ice` | `393` |  |
+| `IcePcinPlus` | `394` |  |
+| `Icns` | `395` |  |
+| `Ico` | `396` |  |
+| `IconLibrary` | `397` |  |
+| `Ics` | `398` |  |
+| `IffAcbm` | `399` |  |
+| `IffAnim` | `400` |  |
+| `IffAnim8` | `401` |  |
+| `IffDctv` | `402` |  |
+| `IffDeep` | `403` |  |
+| `IffDpan` | `404` |  |
+| `IffHame` | `405` |  |
+| `IffMultiPalette` | `406` |  |
+| `IffPbm` | `407` |  |
+| `IffRgb8` | `408` |  |
+| `IffRgbn` | `409` |  |
+| `IffSham` | `410` |  |
+| `Ilbm` | `411` |  |
+| `Im5Visilog` | `412` |  |
+| `ImageLabBw` | `413` |  |
+| `ImageSysC64` | `414` |  |
+| `ImageSystem` | `415` |  |
+| `Imagic` | `416` |  |
+| `ImagicPaint` | `417` |  |
+| `ImagingFax` | `418` |  |
+| `ImnetImage` | `419` |  |
+| `InShape` | `420` |  |
+| `IndyPaint` | `421` |  |
+| `Ingr` | `422` |  |
+| `Int95a` | `423` |  |
+| `InterPaintHi` | `424` |  |
+| `InterPaintMc` | `425` |  |
+| `InterPainter` | `426` |  |
+| `Interfile` | `427` |  |
+| `Interlace8` | `428` |  |
+| `InterlaceGraphicsEditor` | `429` |  |
+| `InterlaceHiresEditor` | `430` |  |
+| `InterlaceLogoDesigner` | `431` |  |
+| `InterlaceStudio` | `432` |  |
+| `InterlacedLogoEditor` | `433` |  |
+| `InterleafImage` | `434` |  |
+| `Ioca` | `435` |  |
+| `Ipg` | `436` |  |
+| `Ipl` | `437` |  |
+| `Ipsm` | `438` |  |
+| `Iss` | `439` |  |
+| `It01` | `440` |  |
+| `Iwc` | `441` |  |
+| `Jbig` | `442` |  |
+| `Jbig2` | `443` |  |
+| `JetGraphicsPlanner` | `444` |  |
+| `JigsawPicture` | `445` |  |
+| `JigsawPuzzle` | `446` |  |
+| `Jng` | `447` |  |
+| `Jnx` | `448` |  |
+| `JovianVi` | `449` |  |
+| `Jpeg` | `450` |  |
+| `Jpeg2000` | `451` |  |
+| `JpegLs` | `452` |  |
+| `JpegXl` | `453` |  |
+| `JpegXr` | `454` |  |
+| `JupiterAce` | `455` |  |
+| `Kitty` | `456` |  |
+| `Koala` | `457` |  |
+| `KoalaCompressed` | `458` |  |
+| `KodakDc25` | `459` |  |
+| `KofaxKfx` | `460` |  |
+| `Kqp` | `461` |  |
+| `Krita` | `462` |  |
+| `KssPaint` | `463` |  |
+| `Ktx` | `464` |  |
+| `LViewPro` | `465` |  |
+| `LarkaObjectEditor` | `466` |  |
+| `LaserData` | `467` |  |
+| `LastWordFont` | `468` |  |
+| `LdPic` | `469` |  |
+| `LightWorkImage` | `470` |  |
+| `LogoPainter` | `471` |  |
+| `LogoSys` | `472` |  |
+| `Lss16` | `473` |  |
+| `LucasFilm` | `474` |  |
+| `LudekMaker` | `475` |  |
+| `LuraDocument` | `476` |  |
+| `LuraWave` | `477` |  |
+| `MacPaint` | `478` |  |
+| `MadDesigner` | `479` |  |
+| `MadStudio` | `480` |  |
+| `MadStudioMissile` | `481` |  |
+| `MadStudioTile` | `482` |  |
+| `Mag` | `483` |  |
+| `MagicPainter` | `484` |  |
+| `Mamut` | `485` |  |
+| `MapletownMl1` | `486` |  |
+| `MapletownMx1` | `487` |  |
+| `MapletownNl3` | `488` |  |
+| `MasterSystemTile` | `489` |  |
+| `MatLab` | `490` |  |
+| `MawWareTexture` | `491` |  |
+| `MayaIff` | `492` |  |
+| `McPainter` | `493` |  |
+| `Mcs` | `494` |  |
+| `Mda` | `495` |  |
+| `Mdp` | `496` |  |
+| `MegaPaint` | `497` |  |
+| `MegaluxFrame` | `498` |  |
+| `MetaImage` | `499` |  |
+| `MgrBitmap` | `500` |  |
+| `MicroDesignCut` | `501` |  |
+| `MicroDesignGrf` | `502` |  |
+| `MicroDynamicsMars` | `503` |  |
+| `MicroIllustrator` | `504` |  |
+| `MicroIllustratorA8` | `505` |  |
+| `MicroPainter8` | `506` |  |
+| `Miff` | `507` |  |
+| `MiniPaint` | `508` |  |
+| `Mlt` | `509` |  |
+| `Mng` | `510` |  |
+| `MobileFax` | `511` |  |
+| `MobyDick` | `512` |  |
+| `MonoMagic` | `513` |  |
+| `MonoStar` | `514` |  |
+| `MovieMakerBackground` | `515` |  |
+| `Mpo` | `516` |  |
+| `MrSid` | `517` |  |
+| `Mrc` | `518` |  |
+| `Mrf` | `519` |  |
+| `Mrw` | `520` |  |
+| `Msp` | `521` |  |
+| `Msx` | `522` |  |
+| `MsxFont` | `523` |  |
+| `MsxGl16` | `524` |  |
+| `MsxGl6` | `525` |  |
+| `MsxGl8` | `526` |  |
+| `MsxGlYjk` | `527` |  |
+| `MsxMig` | `528` |  |
+| `MsxScc` | `529` |  |
+| `MsxScreen10` | `530` |  |
+| `MsxScreen2` | `531` |  |
+| `MsxScreen3` | `532` |  |
+| `MsxScreen4` | `533` |  |
+| `MsxScreen5` | `534` |  |
+| `MsxScreen6` | `535` |  |
+| `MsxScreen8` | `536` |  |
+| `MsxSprite` | `537` |  |
+| `MsxVideo` | `538` |  |
+| `MsxView` | `539` |  |
+| `Mtv` | `540` |  |
+| `MuifliEditor` | `541` |  |
+| `MultiLaceEditor` | `542` |  |
+| `MultiPainter` | `543` |  |
+| `MultiPalettePicture` | `544` |  |
+| `NcrImage` | `545` |  |
+| `NdsTexture` | `546` |  |
+| `NeoBookCartoon` | `547` |  |
+| `NeoGeoPocket` | `548` |  |
+| `NeoGeoSprite` | `549` |  |
+| `Neochrome` | `550` |  |
+| `NeroCoverDesigner` | `551` |  |
+| `NesChr` | `552` |  |
+| `Netpbm` | `553` |  |
+| `NewsRoom` | `554` |  |
+| `Nfo` | `555` |  |
+| `Nhdr` | `556` |  |
+| `Nie` | `557` |  |
+| `Nifti` | `558` |  |
+| `Nifti2` | `559` |  |
+| `Nifti2Gzip` | `560` |  |
+| `NiftiGzip` | `561` |  |
+| `NiftiPair` | `562` |  |
+| `NistIHead` | `563` |  |
+| `Nitf` | `564` |  |
+| `NokiaGroupGraphics` | `565` |  |
+| `NokiaLogo` | `566` |  |
+| `NokiaNlm` | `567` |  |
+| `NokiaOperatorLogo` | `568` |  |
+| `NokiaPictureMessage` | `569` |  |
+| `Nrrd` | `570` |  |
+| `NufliEditor` | `571` |  |
+| `OazFax` | `572` |  |
+| `OcpArtStudioWindow` | `573` |  |
+| `OcsPics` | `574` |  |
+| `OdFontEditor` | `575` |  |
+| `Oil` | `576` |  |
+| `OlicomFax` | `577` |  |
+| `Olpc565` | `578` |  |
+| `OpenRaster` | `579` |  |
+| `OpenTypeCff` | `580` |  |
+| `Optocat` | `581` |  |
+| `Oric` | `582` |  |
+| `Otb` | `583` |  |
+| `PabloPaint` | `584` |  |
+| `Pagefox` | `585` |  |
+| `PaintMagic` | `586` |  |
+| `PaintPro` | `587` |  |
+| `PaintShop` | `588` |  |
+| `PaintShopBrowser` | `589` |  |
+| `PaintShopCompressed` | `590` |  |
+| `Palm` | `591` |  |
+| `PalmImageViewer` | `592` |  |
+| `PalmPdb` | `593` |  |
+| `Paradox` | `594` |  |
+| `Pat` | `595` |  |
+| `Pax` | `596` |  |
+| `Pc88` | `597` |  |
+| `Pc98Ebd` | `598` |  |
+| `PcEngineTile` | `599` |  |
+| `PcPaint` | `600` |  |
+| `Pcd` | `601` |  |
+| `Pcds` | `602` |  |
+| `Pcl` | `603` |  |
+| `Pco16Bit` | `604` |  |
+| `PcpBitmap` | `605` |  |
+| `Pcx` | `606` |  |
+| `Pdf` | `607` |  |
+| `Pdn` | `608` |  |
+| `Pds` | `609` |  |
+| `PeResource` | `610` |  |
+| `PerfectPix` | `611` |  |
+| `Pes` | `612` |  |
+| `PetDraw` | `613` |  |
+| `PetsciiBot` | `614` |  |
+| `Pfm` | `615` |  |
+| `Pgx` | `616` |  |
+| `Phm` | `617` |  |
+| `PhotoChrome` | `618` |  |
+| `PhotoChromePcs` | `619` |  |
+| `PhotoLine` | `620` |  |
+| `PhotoPaint` | `621` |  |
+| `PhotoParade` | `622` |  |
+| `PhotoStudio` | `623` |  |
+| `PhotoSuiteProject` | `624` |  |
+| `Pi` | `625` |  |
+| `Pic2` | `626` |  |
+| `PicWorks` | `627` |  |
+| `Picasso` | `628` |  |
+| `Picasso64` | `629` |  |
+| `Pict` | `630` |  |
+| `PictureEditor` | `631` |  |
+| `PictureGearPocket` | `632` |  |
+| `PicturePublisher` | `633` |  |
+| `PicturePublisher4` | `634` |  |
+| `PixarRib` | `635` |  |
+| `Pixel64` | `636` |  |
+| `PixelPerfect` | `637` |  |
+| `PixelPowerCollage` | `638` |  |
+| `Pixia` | `639` |  |
+| `Pixibox` | `640` |  |
+| `Pkm` | `641` |  |
+| `Pl4Picture` | `642` |  |
+| `PlaybackBitmapSequence` | `643` |  |
+| `PlotMaker` | `644` |  |
+| `PmBitmap` | `645` |  |
+| `PmView` | `646` |  |
+| `PmgDesigner` | `647` |  |
+| `Png` | `648` |  |
+| `PntrFalcon` | `649` |  |
+| `PocketPc2bp` | `650` |  |
+| `PocketPcTheme` | `651` |  |
+| `PortfolioGraphics` | `652` |  |
+| `Portrait` | `653` |  |
+| `PostScript` | `654` |  |
+| `PowerGraphics` | `655` |  |
+| `PowerPoint` | `656` |  |
+| `PrintMaster` | `657` |  |
+| `PrintShop` | `658` |  |
+| `PrintShopIcon` | `659` |  |
+| `PrintTechnik` | `660` |  |
+| `PrinterPageSegment` | `661` |  |
+| `Printfox` | `662` |  |
+| `PrintfoxPagefox` | `663` |  |
+| `PrismPaint` | `664` |  |
+| `Prisms` | `665` |  |
+| `ProfiGrf` | `666` |  |
+| `Ps2Txc` | `667` |  |
+| `Psb` | `668` |  |
+| `Psd` | `669` |  |
+| `PsionPic` | `670` |  |
+| `Psp` | `671` |  |
+| `Ptif` | `672` |  |
+| `PublicPainter` | `673` |  |
+| `Pvr` | `674` |  |
+| `Pwc` | `675` |  |
+| `Q0` | `676` |  |
+| `QdvImage` | `677` |  |
+| `Qoi` | `678` |  |
+| `Qrt` | `679` |  |
+| `Qtif` | `680` |  |
+| `QuakeLmp` | `681` |  |
+| `QuakeSpr` | `682` |  |
+| `QuantelVpb` | `683` |  |
+| `QuantumPaint` | `684` |  |
+| `RagD` | `685` |  |
+| `RagePaint` | `686` |  |
+| `RainbowPainter` | `687` |  |
+| `RamBrandt` | `688` |  |
+| `RawGreyscale` | `689` |  |
+| `RawWorkshop` | `690` |  |
+| `RedStormRsb` | `691` |  |
+| `Rembrandt` | `692` |  |
+| `Rgf` | `693` |  |
+| `RicohFax` | `694` |  |
+| `RicohIs30` | `695` |  |
+| `RicohJ6i` | `696` |  |
+| `RiscOsSprite` | `697` |  |
+| `Rla` | `698` |  |
+| `Rlc2` | `699` |  |
+| `RockyInterlace` | `700` |  |
+| `RunPaint` | `701` |  |
+| `SamCoupe` | `702` |  |
+| `SamCoupeLce` | `703` |  |
+| `SamCoupeMode4` | `704` |  |
+| `SamCoupeScreen` | `705` |  |
+| `SamCoupeSsx` | `706` |  |
+| `SamarHiresMap` | `707` |  |
+| `SaracenPaint` | `708` |  |
+| `SbigCcd` | `709` |  |
+| `SciFax` | `710` |  |
+| `ScitexCt` | `711` |  |
+| `ScreenBlaster` | `712` |  |
+| `ScreenMaker` | `713` |  |
+| `Sdg` | `714` |  |
+| `Sdt` | `715` |  |
+| `SeattleFilmWorks` | `716` |  |
+| `SecondNatureSlideShow` | `717` |  |
+| `SecretPhotos` | `718` |  |
+| `SegaGenTile` | `719` |  |
+| `SegaSj1` | `720` |  |
+| `SemiGraphicLogo` | `721` |  |
+| `SeqImage` | `722` |  |
+| `SeriousTexture` | `723` |  |
+| `SeuckSprites` | `724` |  |
+| `SevenuP` | `725` |  |
+| `Sf3` | `726` |  |
+| `Sff` | `727` |  |
+| `Sgi` | `728` |  |
+| `ShapeTableFileType` | `729` |  |
+| `SharpX68k` | `730` |  |
+| `ShfXlEdit` | `731` |  |
+| `SiemensBmx` | `732` |  |
+| `SifImage` | `733` |  |
+| `SinbadSlideshow` | `734` |  |
+| `SinclairBasic` | `735` |  |
+| `Sixel` | `736` |  |
+| `Skantek` | `737` |  |
+| `SketchPaddles` | `738` |  |
+| `SmartFax` | `739` |  |
+| `SmartST` | `740` |  |
+| `SnesTile` | `741` |  |
+| `SoftImage` | `742` |  |
+| `SoftwareAutomation` | `743` |  |
+| `SonyMavica` | `744` |  |
+| `SonyPmp` | `745` |  |
+| `SpcPainter` | `746` |  |
+| `SpecScii` | `747` |  |
+| `SpeccyExtended` | `748` |  |
+| `Spectrum512` | `749` |  |
+| `Spectrum512Comp` | `750` |  |
+| `Spectrum512Ext` | `751` |  |
+| `Spectrum512Smoosh` | `752` |  |
+| `SpeederFalcon` | `753` |  |
+| `Spiff` | `754` |  |
+| `SpookySpritesFalcon` | `755` |  |
+| `SpotImage` | `756` |  |
+| `Sprite64` | `757` |  |
+| `SpritePad` | `758` |  |
+| `SriSun` | `759` |  |
+| `StTrueColor` | `760` |  |
+| `Stad` | `761` |  |
+| `StarPainter` | `762` |  |
+| `StarPainterFont` | `763` |  |
+| `StelaRaw` | `764` |  |
+| `Stellar` | `765` |  |
+| `SunIcon` | `766` |  |
+| `SunRaster` | `767` |  |
+| `SuperHires` | `768` |  |
+| `SuperHiresEditor` | `769` |  |
+| `SuperHiresEditor1` | `770` |  |
+| `SuperHiresEditor2` | `771` |  |
+| `SuperHiresFli` | `772` |  |
+| `SuperHiresStudio` | `773` |  |
+| `Svg` | `774` |  |
+| `Svgz` | `775` |  |
+| `SyberiaTexture` | `776` |  |
+| `SymbOsGraphic` | `777` |  |
+| `SymbianMbm` | `778` |  |
+| `SyntheticArts` | `779` |  |
+| `Synu` | `780` |  |
+| `Taac` | `781` |  |
+| `TaquartInterlace` | `782` |  |
+| `TechnicolorDream` | `783` |  |
+| `TeliFax` | `784` |  |
+| `TextureEditorMikey` | `785` |  |
+| `TextureMaker0` | `786` |  |
+| `Tg4` | `787` |  |
+| `Tga` | `788` |  |
+| `Thomson` | `789` |  |
+| `Ti92Picture` | `790` |  |
+| `TiBitmap` | `791` |  |
+| `TiPicture` | `792` |  |
+| `Tiff` | `793` |  |
+| `TilePic` | `794` |  |
+| `TilezTexture` | `795` |  |
+| `Tim` | `796` |  |
+| `Tim2` | `797` |  |
+| `TimexGigascreen` | `798` |  |
+| `Tiny` | `799` |  |
+| `TmSat` | `800` |  |
+| `TobiasRichterSlideshow` | `801` |  |
+| `TriPaint` | `802` |  |
+| `Trs80` | `803` |  |
+| `TrsPix` | `804` |  |
+| `TrueColorImg` | `805` |  |
+| `TruePaint` | `806` |  |
+| `TrueType` | `807` |  |
+| `TrzmielCompressed` | `808` |  |
+| `TurboRascal` | `809` |  |
+| `TurboView` | `810` |  |
+| `UfliEditor` | `811` |  |
+| `Uhdr` | `812` |  |
+| `UifliEditor` | `813` |  |
+| `Uimg` | `814` |  |
+| `UleadAlbumTemplate` | `815` |  |
+| `UleadImageLibrary` | `816` |  |
+| `UtahRle` | `817` |  |
+| `UyvyRaw` | `818` |  |
+| `VbxeSlideShow` | `819` |  |
+| `VdcBitmap` | `820` |  |
+| `Vector06c` | `821` |  |
+| `VentaFax` | `822` |  |
+| `VertiZontalInterlacing` | `823` |  |
+| `VerticalHiresInterlace` | `824` |  |
+| `Vic20` | `825` |  |
+| `Vicar` | `826` |  |
+| `Vidcom64` | `827` |  |
+| `VidiChrome` | `828` |  |
+| `VidigPaint` | `829` |  |
+| `Viff` | `830` |  |
+| `Vips` | `831` |  |
+| `VirtualBoyTile` | `832` |  |
+| `Vitec` | `833` |  |
+| `Vivid` | `834` |  |
+| `Vp8` | `835` |  |
+| `Vp8L` | `836` |  |
+| `Vrml` | `837` |  |
+| `Vtf` | `838` |  |
+| `Vue` | `839` |  |
+| `Wad2` | `840` |  |
+| `Wad3` | `841` |  |
+| `Wal` | `842` |  |
+| `Wbmp` | `843` |  |
+| `WebP` | `844` |  |
+| `WebShots` | `845` |  |
+| `WhyPic` | `846` |  |
+| `Wic` | `847` |  |
+| `WigmoreArtist` | `848` |  |
+| `WinFax` | `849` |  |
+| `WizSolitaireDeck` | `850` |  |
+| `Wmf` | `851` |  |
+| `WonderSwanTile` | `852` |  |
+| `Word` | `853` |  |
+| `WorldportFax` | `854` |  |
+| `Wpg` | `855` |  |
+| `Wsq` | `856` |  |
+| `Wzl` | `857` |  |
+| `X11Puzzle` | `858` |  |
+| `X3f` | `859` |  |
+| `XBin` | `860` |  |
+| `XFliEditor` | `861` |  |
+| `Xar` | `862` |  |
+| `Xbm` | `863` |  |
+| `XbmColor` | `864` |  |
+| `Xcf` | `865` |  |
+| `Xcursor` | `866` |  |
+| `Ximage` | `867` |  |
+| `XionicsSmp` | `868` |  |
+| `XlPaint` | `869` |  |
+| `Xld4` | `870` |  |
+| `Xpm` | `871` |  |
+| `XvThumbnail` | `872` |  |
+| `Xwd` | `873` |  |
+| `Xyz` | `874` |  |
+| `Ybm` | `875` |  |
+| `YuvRaw` | `876` |  |
+| `ZeissBivas` | `877` |  |
+| `ZeissLsm` | `878` |  |
+| `Zinc` | `879` |  |
+| `ZonerBrush` | `880` |  |
+| `Zoom4` | `881` |  |
+| `Zoomatic` | `882` |  |
+| `ZsStaffKid98` | `883` |  |
+| `Zx81` | `884` |  |
+| `ZxArtStudio` | `885` |  |
+| `ZxAttributes` | `886` |  |
+| `ZxAttributesGigascreen` | `887` |  |
+| `ZxBigFont` | `888` |  |
+| `ZxBorderMulticolor` | `889` |  |
+| `ZxBorderScreen` | `890` |  |
+| `ZxChrd` | `891` |  |
+| `ZxFlash` | `892` |  |
+| `ZxFont` | `893` |  |
+| `ZxGigascreen` | `894` |  |
+| `ZxMlg` | `895` |  |
+| `ZxMultiArtist` | `896` |  |
+| `ZxMulticolor` | `897` |  |
+| `ZxNext` | `898` |  |
+| `ZxNextImage` | `899` |  |
+| `ZxPaintbrush` | `900` |  |
+| `ZxPaintyOne` | `901` |  |
+| `ZxRgb3` | `902` |  |
+| `ZxSnapshot` | `903` |  |
+| `ZxSpectrum` | `904` |  |
+| `ZxTimex` | `905` |  |
+| `ZxTrefiBorderScreen` | `906` |  |
+| `ZxTricolor` | `907` |  |
+| `ZxUlaPlus` | `908` |  |
+| `ZzRough` | `909` |  |
 
 #### `MagicSignature`
 

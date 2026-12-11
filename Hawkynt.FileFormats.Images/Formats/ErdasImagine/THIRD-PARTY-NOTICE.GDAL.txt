@@ -1,0 +1,49 @@
+The ERDAS IMAGINE (HFA) reader and writer in this folder are converted from the
+HFA driver of GDAL (https://github.com/OSGeo/gdal, frmts/hfa/, master branch as
+of December 2026):
+
+  hfaopen.cpp        header and node tree (HfaDocument.cs); band discovery,
+                     spill and overview file lookup, map info and projection
+                     reading (ErdasImagineReader.cs); file, layer and spill
+                     stack creation and the default dictionary aszDefaultDD,
+                     copied verbatim (ErdasImagineWriter.cs)
+  hfaentry.cpp       entry layout and child walking (HfaDocument.cs)
+  hfadictionary.cpp  dictionary parsing, item sizes and the fallback type
+  hfatype.cpp        definitions in apszDefDefn (HfaDictionary.cs)
+  hfafield.cpp       field and pointer decoding, base data (HfaDictionary.cs)
+  hfaband.cpp        block loading, uncompressed sample packing, null blocks,
+                     colour tables, no-data, overviews (ErdasImagineReader.cs,
+                     ErdasImagineWriter.cs)
+  hfacompress.cpp    run-length compression (HfaRunLength.cs)
+  hfadataset.cpp     run-length decompression (UncompressBlock), the
+                     geotransform from Map_Info and MapToPixelXForm, the
+                     GDAL_MetaData table, colour scaling (HfaRunLength.cs,
+                     ErdasImagineReader.cs, ErdasImagineFile.cs)
+
+Copyright notices carried by those files:
+
+  Copyright (c) 1999, Intergraph Corporation
+  Copyright (c) 1999, Frank Warmerdam
+  Copyright (c) 2005, Frank Warmerdam
+  Copyright (c) 2005, Sam Gillingham
+  Copyright (c) 2007-2013, Even Rouault <even dot rouault at spatialys.com>
+
+SPDX-License-Identifier: MIT
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of this software and associated documentation files (the "Software"),
+to deal in the Software without restriction, including without limitation
+the rights to use, copy, modify, merge, publish, distribute, sublicense,
+and/or sell copies of the Software, and to permit persons to whom the
+Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included
+in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
+THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.

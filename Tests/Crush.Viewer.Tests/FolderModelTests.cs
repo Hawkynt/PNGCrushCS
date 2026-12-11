@@ -1,5 +1,6 @@
 using System.IO;
 using System.Linq;
+using Hawkynt.FileFormats.Images;
 
 namespace Crush.Viewer.Tests;
 
@@ -30,6 +31,19 @@ public sealed class FolderModelTests {
     model.Open(scratch.Directory);
 
     Assert.That(model.Files.Select(f => f.Name), Is.EqualTo(new[] { "font.otf", "picture.png" }));
+  }
+
+  [Test]
+  public void Open_ListsAnErdasImagineRaster() {
+    using var scratch = new ScratchFolder("listing-hfa");
+    var img = new FileInfo(Path.Combine(scratch.Directory.FullName, "terrain.img"));
+    Assert.That(FormatRegistry.Write(ViewerTestPictures.Flat(5, 3, 10, 20, 30), ImageFormat.ErdasImagine, img), Is.True);
+
+    var model = new FolderModel();
+    model.Open(scratch.Directory);
+
+    Assert.That(model.Files.Select(f => f.Name), Is.EqualTo(new[] { "terrain.img" }));
+    Assert.That(FormatRegistry.Read(model.Files[0])!.ToRgb24(), Is.EqualTo(ViewerTestPictures.Flat(5, 3, 10, 20, 30).ToRgb24()));
   }
 
   [Test]

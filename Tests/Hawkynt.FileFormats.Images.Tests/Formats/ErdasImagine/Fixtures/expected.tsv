@@ -1,0 +1,382 @@
+87test.img	size	32x24x1
+87test.img	geotransform	-20037508.34278924 1252344.2714243275 0.0 15028131.257091932 0.0 -1252344.2714243275
+87test.img	crs.name	World_Cube
+87test.img	crs.semimajor	6378137.0
+87test.img	crs.invflattening	298.257223563
+87test.img	band1.type	Byte
+87test.img	band1.name	Band_1
+87test.img	band1.compression	RLE
+87test.img	band1.nodata	0.0
+87test.img	band1.LAYER_TYPE	athematic
+87test.img	band1.STATISTICS_MINIMUM	5
+87test.img	band1.STATISTICS_MAXIMUM	244
+87test.img	band1.STATISTICS_MEAN	45.549479166667
+87test.img	band1.STATISTICS_STDDEV	52.658589511459
+87test.img	band1.STATISTICS_HISTONUMBINS	245
+87test.img	band1.sha256	15a3d54d578e61c0412a1a0bfe220be04883b271f78311d6f7416a044426696c
+87test.img	band1.min	0
+87test.img	band1.max	244
+F0116231.aux	size	1104x1104x3
+F0116231.aux	band1.type	Byte
+F0116231.aux	band1.name	Band_1
+F0116231.aux	band1.LAYER_TYPE	athematic
+F0116231.aux	band1.read	refused
+F0116231.aux	band2.type	Byte
+F0116231.aux	band2.name	Band_2
+F0116231.aux	band2.LAYER_TYPE	athematic
+F0116231.aux	band2.read	refused
+F0116231.aux	band3.type	Byte
+F0116231.aux	band3.name	Band_3
+F0116231.aux	band3.LAYER_TYPE	athematic
+F0116231.aux	band3.read	refused
+bug_1109.img	size	100x110x1
+bug_1109.img	geotransform	440720.0 60.0 0.0 3751320.0 0.0 -60.0
+bug_1109.img	crs.name	unnamed
+bug_1109.img	crs.semimajor	6378206.4
+bug_1109.img	crs.invflattening	294.9786982138982
+bug_1109.img	metadata.AREA_OR_POINT	Area
+bug_1109.img	band1.type	Byte
+bug_1109.img	band1.name	Layer_1
+bug_1109.img	band1.LAYER_TYPE	athematic
+bug_1109.img	band1.sha256	7fa22004b5bd0f62dd5ed9d16350af3265ab7c81731332a41ba9a23bf6c0c468
+bug_1109.img	band1.min	0
+bug_1109.img	band1.max	255
+bug_1109.img	band1.overview0.size	50x55
+bug_1109.img	band1.overview0.sha256	1da2aea882494cb8171b9f9b4aa984a8ec1bdbd0d2115f4253eaf751c9ca7a8b
+c128.img	size	40x20x1
+c128.img	geotransform	500000.0 30.0 0.0 5300000.0 0.0 -30.0
+c128.img	crs.name	WGS 84 / UTM zone 32N
+c128.img	crs.semimajor	6378137.0
+c128.img	crs.invflattening	298.257223563
+c128.img	band1.type	CFloat64
+c128.img	band1.name	Layer_1
+c128.img	band1.LAYER_TYPE	athematic
+c128.img	band1.sha256	ff3545a69a4fadb3cd9f91872ee6e90bc9d58e129fe71746d5ebc43d076215da
+c128.img	band1.first	0j
+c64.img	size	40x20x1
+c64.img	geotransform	500000.0 30.0 0.0 5300000.0 0.0 -30.0
+c64.img	crs.name	WGS 84 / UTM zone 32N
+c64.img	crs.semimajor	6378137.0
+c64.img	crs.invflattening	298.257223563
+c64.img	band1.type	CFloat32
+c64.img	band1.name	Layer_1
+c64.img	band1.LAYER_TYPE	athematic
+c64.img	band1.sha256	d702934d51c1d1d184a20b6eb85fa9734fff058160a8a9058817a5aa0aac012a
+c64.img	band1.first	65j
+dem10.img	size	87x210x1
+dem10.img	geotransform	498250.6897109999 3.0 0.0 5076907.8936 0.0 -3.0
+dem10.img	crs.name	unnamed
+dem10.img	crs.semimajor	6378206.4
+dem10.img	crs.invflattening	294.9786982138982
+dem10.img	band1.type	Byte
+dem10.img	band1.name	Band_1
+dem10.img	band1.compression	RLE
+dem10.img	band1.LAYER_TYPE	athematic
+dem10.img	band1.STATISTICS_MINIMUM	1
+dem10.img	band1.STATISTICS_MAXIMUM	7
+dem10.img	band1.STATISTICS_MEAN	3.7086366023861
+dem10.img	band1.STATISTICS_STDDEV	1.9415060880073
+dem10.img	band1.STATISTICS_HISTONUMBINS	8
+dem10.img	band1.sha256	3b615b68c3143e7aca690364e2f5418663235890a83419da2864033736bcd637
+dem10.img	band1.min	0
+dem10.img	band1.max	9
+esri_54049_pe_string_only_broken.img	size	20x20x1
+esri_54049_pe_string_only_broken.img	geotransform	440720.0 60.0 0.0 3751320.0 0.0 -60.0
+esri_54049_pe_string_only_broken.img	crs.name	World_Vertical_Perspective
+esri_54049_pe_string_only_broken.img	crs.semimajor	6378137.0
+esri_54049_pe_string_only_broken.img	crs.invflattening	298.257223563
+esri_54049_pe_string_only_broken.img	metadata.AREA_OR_POINT	Area
+esri_54049_pe_string_only_broken.img	band1.type	Byte
+esri_54049_pe_string_only_broken.img	band1.name	Layer_1
+esri_54049_pe_string_only_broken.img	band1.LAYER_TYPE	athematic
+esri_54049_pe_string_only_broken.img	band1.sha256	b55a841b7b95be907f6bb0d358b8d10c9dce6e485381eb9accb71e653597d9a1
+esri_54049_pe_string_only_broken.img	band1.min	74
+esri_54049_pe_string_only_broken.img	band1.max	255
+f32.img	size	40x20x1
+f32.img	geotransform	500000.0 30.0 0.0 5300000.0 0.0 -30.0
+f32.img	crs.name	WGS 84 / UTM zone 32N
+f32.img	crs.semimajor	6378137.0
+f32.img	crs.invflattening	298.257223563
+f32.img	band1.type	Float32
+f32.img	band1.name	Layer_1
+f32.img	band1.nodata	-9999.0
+f32.img	band1.LAYER_TYPE	athematic
+f32.img	band1.sha256	e6c05959eb5d4b45d95f1d92210c3f6557753c24dc886d30ce25c10ebcbe02d8
+f32.img	band1.min	0.0
+f32.img	band1.max	57.14285659790039
+f64.img	size	40x20x1
+f64.img	geotransform	500000.0 30.0 0.0 5300000.0 0.0 -30.0
+f64.img	crs.name	WGS 84 / UTM zone 32N
+f64.img	crs.semimajor	6378137.0
+f64.img	crs.invflattening	298.257223563
+f64.img	band1.type	Float64
+f64.img	band1.name	Layer_1
+f64.img	band1.LAYER_TYPE	athematic
+f64.img	band1.sha256	3cba4be3b07045765db50ca58ea896d106fe5adb27bcb514d1cf03554fff103d
+f64.img	band1.min	0.0
+f64.img	band1.max	133.33333333333334
+fg118-91.aux	size	16500x16500x1
+fg118-91.aux	geotransform	11856857.078982148 0.895867662235625 0.02684252936279331 7041861.472946444 0.019621036171663667 -0.9007880319529181
+fg118-91.aux	crs.name	NAD_1983_StatePlane_Virginia_North_FIPS_4501_Feet
+fg118-91.aux	crs.semimajor	6378137.0
+fg118-91.aux	crs.invflattening	298.257222101
+fg118-91.aux	band1.type	Byte
+fg118-91.aux	band1.name	Band_1
+fg118-91.aux	band1.LAYER_TYPE	athematic
+fg118-91.aux	band1.read	refused
+i8u_c_i.img	size	233x250x1
+i8u_c_i.img	band1.type	Byte
+i8u_c_i.img	band1.name	Band_1
+i8u_c_i.img	band1.compression	RLE
+i8u_c_i.img	band1.LAYER_TYPE	thematic
+i8u_c_i.img	band1.STATISTICS_MINIMUM	0
+i8u_c_i.img	band1.STATISTICS_MAXIMUM	255
+i8u_c_i.img	band1.STATISTICS_MEAN	118.53732188841
+i8u_c_i.img	band1.STATISTICS_STDDEV	102.76909129768
+i8u_c_i.img	band1.STATISTICS_HISTONUMBINS	256
+i8u_c_i.img	band1.colortable	256 e61521df7596cd9d5d0db22f7f4e755b389f804332b9198da3bf2586ce63bc44
+i8u_c_i.img	band1.sha256	3c227c37617e7af1a04c61c1d5f3dcee0ee36a467511346a3c08f789882892e3
+i8u_c_i.img	band1.min	0
+i8u_c_i.img	band1.max	255
+meta.img	size	70x45x1
+meta.img	geotransform	500000.0 30.0 0.0 5300000.0 0.0 -30.0
+meta.img	crs.name	WGS 84 / UTM zone 32N
+meta.img	crs.semimajor	6378137.0
+meta.img	crs.invflattening	298.257223563
+meta.img	metadata.Author	PNGCrushCS test suite
+meta.img	metadata.Title	Fixture with dataset metadata
+meta.img	band1.type	Byte
+meta.img	band1.name	Layer_1
+meta.img	band1.LAYER_TYPE	athematic
+meta.img	band1.sha256	9fa113881adc9215b1cd917ee47440fcb88f724f84e3381bf34e20f3d6606cc8
+meta.img	band1.min	0
+meta.img	band1.max	255
+ovr_internal.img	size	100x70x1
+ovr_internal.img	geotransform	500000.0 30.0 0.0 5300000.0 0.0 -30.0
+ovr_internal.img	crs.name	WGS 84 / UTM zone 32N
+ovr_internal.img	crs.semimajor	6378137.0
+ovr_internal.img	crs.invflattening	298.257223563
+ovr_internal.img	band1.type	Byte
+ovr_internal.img	band1.name	Layer_1
+ovr_internal.img	band1.LAYER_TYPE	athematic
+ovr_internal.img	band1.sha256	a4ec43663d94cb9e5f2ca7aff91de8746f98b6ae6abeec79b56d41b1248eb361
+ovr_internal.img	band1.min	0
+ovr_internal.img	band1.max	255
+ovr_internal.img	band1.overview0.size	50x35
+ovr_internal.img	band1.overview0.sha256	d06588300c6621167c04bd07363d7739dab7fc63a444838067a0e386bb1321ff
+ovr_rrd.img	size	100x70x1
+ovr_rrd.img	geotransform	500000.0 30.0 0.0 5300000.0 0.0 -30.0
+ovr_rrd.img	crs.name	WGS 84 / UTM zone 32N
+ovr_rrd.img	crs.semimajor	6378137.0
+ovr_rrd.img	crs.invflattening	298.257223563
+ovr_rrd.img	band1.type	Byte
+ovr_rrd.img	band1.name	Layer_1
+ovr_rrd.img	band1.LAYER_TYPE	athematic
+ovr_rrd.img	band1.sha256	a4ec43663d94cb9e5f2ca7aff91de8746f98b6ae6abeec79b56d41b1248eb361
+ovr_rrd.img	band1.min	0
+ovr_rrd.img	band1.max	255
+ovr_rrd.img	band1.overview0.size	50x35
+ovr_rrd.img	band1.overview0.sha256	54fe0f7a0562e74e0de2f34265ceca3e657cc9d75bb1f11acd23ecc32c1f0119
+ovr_rrd.img	band1.overview1.size	25x18
+ovr_rrd.img	band1.overview1.sha256	3e2afde96c70f367d06192b0fe5dc503b7fe7b9e82cbcf8163cba14cc7039cf0
+pct_u8.img	size	70x45x1
+pct_u8.img	geotransform	500000.0 30.0 0.0 5300000.0 0.0 -30.0
+pct_u8.img	crs.name	WGS 84 / UTM zone 32N
+pct_u8.img	crs.semimajor	6378137.0
+pct_u8.img	crs.invflattening	298.257223563
+pct_u8.img	band1.type	Byte
+pct_u8.img	band1.name	Layer_1
+pct_u8.img	band1.compression	RLE
+pct_u8.img	band1.LAYER_TYPE	thematic
+pct_u8.img	band1.colortable	16 9892c38857206ff538260c5b43666ab7be8f77d5e9de9be154803acf1806f665
+pct_u8.img	band1.sha256	3008bbdd4dc028538678ee80306c3ed52abe302dd587965cf94dcb5a74feb225
+pct_u8.img	band1.min	0
+pct_u8.img	band1.max	15
+poc_14547.img	size	1x1x1
+poc_14547.img	band1.type	Byte
+poc_14547.img	band1.name	Layer_1
+poc_14547.img	band1.LAYER_TYPE	athematic
+poc_14547.img	band1.read	refused
+rgb_rle.img	size	70x45x3
+rgb_rle.img	geotransform	500000.0 30.0 0.0 5300000.0 0.0 -30.0
+rgb_rle.img	crs.name	WGS 84 / UTM zone 32N
+rgb_rle.img	crs.semimajor	6378137.0
+rgb_rle.img	crs.invflattening	298.257223563
+rgb_rle.img	band1.type	Byte
+rgb_rle.img	band1.name	Layer_1
+rgb_rle.img	band1.compression	RLE
+rgb_rle.img	band1.LAYER_TYPE	athematic
+rgb_rle.img	band1.sha256	9fa113881adc9215b1cd917ee47440fcb88f724f84e3381bf34e20f3d6606cc8
+rgb_rle.img	band1.min	0
+rgb_rle.img	band1.max	255
+rgb_rle.img	band2.type	Byte
+rgb_rle.img	band2.name	Layer_2
+rgb_rle.img	band2.compression	RLE
+rgb_rle.img	band2.LAYER_TYPE	athematic
+rgb_rle.img	band2.sha256	330a7ea7a37c93a5d2e9d9271bf3a5014fcbcd1ce93c0bce6be2228965e557df
+rgb_rle.img	band2.min	0
+rgb_rle.img	band2.max	255
+rgb_rle.img	band3.type	Byte
+rgb_rle.img	band3.name	Layer_3
+rgb_rle.img	band3.compression	RLE
+rgb_rle.img	band3.LAYER_TYPE	athematic
+rgb_rle.img	band3.sha256	982dc9df052cbe8ec498a323d71d222da5fdca365f4aa95df40822e10c22c0b0
+rgb_rle.img	band3.min	0
+rgb_rle.img	band3.max	255
+s16.img	size	70x45x1
+s16.img	geotransform	500000.0 30.0 0.0 5300000.0 0.0 -30.0
+s16.img	crs.name	WGS 84 / UTM zone 32N
+s16.img	crs.semimajor	6378137.0
+s16.img	crs.invflattening	298.257223563
+s16.img	band1.type	Int16
+s16.img	band1.name	Layer_1
+s16.img	band1.nodata	-3000.0
+s16.img	band1.LAYER_TYPE	athematic
+s16.img	band1.sha256	63da63cec0e0bf55247d26a2ff1f79e792f3573ecb20eaaa7a70d78e0a250547
+s16.img	band1.min	-3000
+s16.img	band1.max	-1945
+s32_rle.img	size	70x45x1
+s32_rle.img	geotransform	500000.0 30.0 0.0 5300000.0 0.0 -30.0
+s32_rle.img	crs.name	WGS 84 / UTM zone 32N
+s32_rle.img	crs.semimajor	6378137.0
+s32_rle.img	crs.invflattening	298.257223563
+s32_rle.img	band1.type	Int32
+s32_rle.img	band1.name	Layer_1
+s32_rle.img	band1.compression	RLE
+s32_rle.img	band1.LAYER_TYPE	athematic
+s32_rle.img	band1.sha256	f950b2b3495bbfb79429ca6eee606e41d1a9a16616d6aa29b3d2f9b899a44f9e
+s32_rle.img	band1.min	-50000
+s32_rle.img	band1.max	-48945
+s8.img	size	70x45x1
+s8.img	geotransform	500000.0 30.0 0.0 5300000.0 0.0 -30.0
+s8.img	crs.name	WGS 84 / UTM zone 32N
+s8.img	crs.semimajor	6378137.0
+s8.img	crs.invflattening	298.257223563
+s8.img	band1.type	Int8
+s8.img	band1.name	Layer_1
+s8.img	band1.LAYER_TYPE	athematic
+s8.img	band1.sha256	40874e7f8cdb4a8f2715cee11eb0e5623cf1cb912bca24c0a53dcf48217313f1
+s8.img	band1.min	-100
+s8.img	band1.max	100
+small1bit.img	size	300x300x1
+small1bit.img	geotransform	2199.5 1.0 0.0 -3299.5 0.0 -1.0
+small1bit.img	metadata.PyramidResamplingType	AVERAGE_BIT2GRAYSCALE
+small1bit.img	band1.type	Byte
+small1bit.img	band1.name	Layer_1
+small1bit.img	band1.nbits	1
+small1bit.img	band1.compression	RLE
+small1bit.img	band1.LAYER_TYPE	athematic
+small1bit.img	band1.STATISTICS_MINIMUM	0
+small1bit.img	band1.STATISTICS_MAXIMUM	1
+small1bit.img	band1.STATISTICS_MEAN	0.98891459941903
+small1bit.img	band1.STATISTICS_STDDEV	0.10470202745136
+small1bit.img	band1.sha256	45567055df18603e3ed393d98a526d98fc74aabdb55cda6508baf8e73bba718a
+small1bit.img	band1.min	0
+small1bit.img	band1.max	1
+small1bit.img	band1.overview0.size	19x19
+small1bit.img	band1.overview0.sha256	7d4932bf5dccf90eb48cb0a7a7aa2853754863fd8935278b770c66c31524cb13
+spill.img	size	10x15x1
+spill.img	geotransform	440720.0 60.0 0.0 3751320.0 0.0 -60.0
+spill.img	crs.name	NAD_1927_UTM_Zone_11N
+spill.img	crs.semimajor	6378206.4
+spill.img	crs.invflattening	294.9786982138982
+spill.img	metadata.AREA_OR_POINT	Area
+spill.img	band1.type	Byte
+spill.img	band1.name	Layer_1
+spill.img	band1.LAYER_TYPE	athematic
+spill.img	band1.sha256	d94691abeefa35244cc3cf220ae8a9df60ccb33194823edf90accdff7b492743
+spill.img	band1.min	90
+spill.img	band1.max	197
+spill.img	band1.overview0.size	5x8
+spill.img	band1.overview0.sha256	b9de8457aa42d4c70b00635ac0a11b604f32cdb9edb82546d43248ddd6821de3
+spill_rgb.img	size	70x45x3
+spill_rgb.img	geotransform	500000.0 30.0 0.0 5300000.0 0.0 -30.0
+spill_rgb.img	crs.name	WGS 84 / UTM zone 32N
+spill_rgb.img	crs.semimajor	6378137.0
+spill_rgb.img	crs.invflattening	298.257223563
+spill_rgb.img	band1.type	Byte
+spill_rgb.img	band1.name	Layer_1
+spill_rgb.img	band1.LAYER_TYPE	athematic
+spill_rgb.img	band1.sha256	9fa113881adc9215b1cd917ee47440fcb88f724f84e3381bf34e20f3d6606cc8
+spill_rgb.img	band1.min	0
+spill_rgb.img	band1.max	255
+spill_rgb.img	band2.type	Byte
+spill_rgb.img	band2.name	Layer_2
+spill_rgb.img	band2.LAYER_TYPE	athematic
+spill_rgb.img	band2.sha256	1ec7375058e84a7050356ffb26afba2161785feb34a789ee849b369e49d8cf87
+spill_rgb.img	band2.min	20
+spill_rgb.img	band2.max	200
+spill_rgb.img	band3.type	Byte
+spill_rgb.img	band3.name	Layer_3
+spill_rgb.img	band3.LAYER_TYPE	athematic
+spill_rgb.img	band3.sha256	197221f2c8caab70afe1af6140f54a1c5e84bb4a0bf0f80b25ac0e121ff7a4dd
+spill_rgb.img	band3.min	5
+spill_rgb.img	band3.max	99
+u1.img	size	70x45x1
+u1.img	band1.type	Byte
+u1.img	band1.name	Layer_1
+u1.img	band1.nbits	1
+u1.img	band1.LAYER_TYPE	athematic
+u1.img	band1.sha256	b2f4a3eba8f38299428e9b52e748b64ef83031248cf0a22b58ff749654bfe3a4
+u1.img	band1.min	0
+u1.img	band1.max	1
+u16_rle.img	size	70x45x1
+u16_rle.img	geotransform	500000.0 30.0 0.0 5300000.0 0.0 -30.0
+u16_rle.img	crs.name	WGS 84 / UTM zone 32N
+u16_rle.img	crs.semimajor	6378137.0
+u16_rle.img	crs.invflattening	298.257223563
+u16_rle.img	band1.type	UInt16
+u16_rle.img	band1.name	Layer_1
+u16_rle.img	band1.compression	RLE
+u16_rle.img	band1.LAYER_TYPE	athematic
+u16_rle.img	band1.sha256	9f30752392db6a9bc414f4aef57237de124927283fe113969727176bf463200b
+u16_rle.img	band1.min	1000
+u16_rle.img	band1.max	1300
+u2.img	size	70x45x1
+u2.img	geotransform	500000.0 30.0 0.0 5300000.0 0.0 -30.0
+u2.img	crs.name	WGS 84 / UTM zone 32N
+u2.img	crs.semimajor	6378137.0
+u2.img	crs.invflattening	298.257223563
+u2.img	band1.type	Byte
+u2.img	band1.name	Layer_1
+u2.img	band1.nbits	2
+u2.img	band1.LAYER_TYPE	athematic
+u2.img	band1.sha256	e8a1b1c6030f7fe10c86a73f93f86e30b1da56a1b2429c11845ef0b2dc54dd16
+u2.img	band1.min	0
+u2.img	band1.max	3
+u32.img	size	40x20x1
+u32.img	geotransform	500000.0 30.0 0.0 5300000.0 0.0 -30.0
+u32.img	crs.name	WGS 84 / UTM zone 32N
+u32.img	crs.semimajor	6378137.0
+u32.img	crs.invflattening	298.257223563
+u32.img	band1.type	UInt32
+u32.img	band1.name	Layer_1
+u32.img	band1.LAYER_TYPE	athematic
+u32.img	band1.sha256	40ad2a964c6b569333bb3cb4cfc58306d3a970a411855e7a66fde742a431740b
+u32.img	band1.min	70000
+u32.img	band1.max	70400
+u4.img	size	70x45x1
+u4.img	geotransform	500000.0 30.0 0.0 5300000.0 0.0 -30.0
+u4.img	crs.name	WGS 84 / UTM zone 32N
+u4.img	crs.semimajor	6378137.0
+u4.img	crs.invflattening	298.257223563
+u4.img	band1.type	Byte
+u4.img	band1.name	Layer_1
+u4.img	band1.nbits	4
+u4.img	band1.LAYER_TYPE	athematic
+u4.img	band1.sha256	3008bbdd4dc028538678ee80306c3ed52abe302dd587965cf94dcb5a74feb225
+u4.img	band1.min	0
+u4.img	band1.max	15
+u4_rle.img	size	70x45x1
+u4_rle.img	geotransform	500000.0 30.0 0.0 5300000.0 0.0 -30.0
+u4_rle.img	crs.name	WGS 84 / UTM zone 32N
+u4_rle.img	crs.semimajor	6378137.0
+u4_rle.img	crs.invflattening	298.257223563
+u4_rle.img	band1.type	Byte
+u4_rle.img	band1.name	Layer_1
+u4_rle.img	band1.nbits	4
+u4_rle.img	band1.compression	RLE
+u4_rle.img	band1.LAYER_TYPE	athematic
+u4_rle.img	band1.sha256	3008bbdd4dc028538678ee80306c3ed52abe302dd587965cf94dcb5a74feb225
+u4_rle.img	band1.min	0
+u4_rle.img	band1.max	15
