@@ -283,4 +283,18 @@
   <ItemGroup>
     <Using Include="NUnit.Framework" />
   </ItemGroup>
+  <!-- .basis and .ktx2 files basisu and KTX-Software wrote, each beside the reference tool's own
+       decode, so the ETC1S, UASTC and supercompression paths are held to the tools rather than to
+       our own writer. See Formats\Basis\Fixtures\ORIGIN.txt and Formats\Ktx\Fixtures\ORIGIN.txt. -->
+  <ItemGroup>
+    <None Include="Formats\Basis\Fixtures\*">
+      <Link>Fixtures\Basis\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Formats\Ktx\Fixtures\*">
+      <Link>Fixtures\Ktx\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
 </Project>

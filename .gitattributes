@@ -45,3 +45,10 @@ Hawkynt.FileFormats.Images/README.md text eol=crlf
 # DST header must survive checkout byte for byte.
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/Dst/Fixtures/*.dst binary
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/Dst/Fixtures/*.pes binary
+
+# Basis Universal and KTX2 fixtures and the raw RGBA / half-float decodes they are compared with.
+# A raw pixel dump may hold any byte, CR and LF included, and must reach the test byte for byte.
+*.basis binary
+*.ktx2 binary
+*.rgba binary
+*.rgbah binary

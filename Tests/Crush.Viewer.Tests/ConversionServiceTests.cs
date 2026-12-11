@@ -166,6 +166,41 @@ public sealed class ConversionServiceTests {
   }
 
   [Test]
+  public void ConvertBatch_PngToBasisAndBack_KeepsThePictureWithinBlockCompression() {
+    using var scratch = new ScratchFolder("batch-basis");
+    var source = scratch.Sub("in");
+    var middle = scratch.Sub("basis");
+    var destination = scratch.Sub("out");
+
+    // An odd-sized gradient with alpha: partial UASTC blocks at both edges and a fourth channel to carry.
+    var picture = ViewerTestPictures.Flat(23, 11, 0, 0, 0);
+    for (var y = 0; y < picture.Height; ++y)
+    for (var x = 0; x < picture.Width; ++x) {
+      var at = (y * picture.Width + x) * 4;
+      picture.PixelData[at] = (byte)(x * 11);
+      picture.PixelData[at + 1] = (byte)(y * 23);
+      picture.PixelData[at + 3] = (byte)(255 - x * 5);
+    }
+
+    var png = new FileInfo(Path.Combine(source.FullName, "gradient.png"));
+    Assert.That(FormatRegistry.Write(picture, ImageFormat.Png, png), Is.True);
+
+    var toBasis = ConversionService.ConvertBatch([png], FormatRegistry.GetEntry(ImageFormat.Basis)!, middle, overwrite: true);
+    Assert.That(toBasis.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+    var basis = middle.GetFiles("*.basis").Single();
+
+    var toPng = ConversionService.ConvertBatch([basis], FormatRegistry.GetEntry(ImageFormat.Png)!, destination, overwrite: true);
+    Assert.That(toPng.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+
+    // UASTC is lossy, so the picture comes back close rather than exact; what was decoded from the
+    // .basis and what the PNG written from it holds must agree exactly.
+    var decoded = FormatRegistry.Read(basis)!.ToRgba32();
+    var expected = picture.ToRgba32();
+    Assert.That(decoded.Zip(expected, (a, b) => System.Math.Abs(a - b)).Average(), Is.LessThan(6));
+    Assert.That(FormatRegistry.Read(destination.GetFiles("*.png").Single())!.ToRgba32(), Is.EqualTo(decoded));
+  }
+
+  [Test]
   public void ConvertBatch_PngToDstAndBackThroughTiffAndJpeg_KeepsTheEmbroideredPicture() {
     using var scratch = new ScratchFolder("batch-dst");
     var source = scratch.Sub("in");

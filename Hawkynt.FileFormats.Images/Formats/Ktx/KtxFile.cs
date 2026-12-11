@@ -1,19 +1,31 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using FileFormat.Core;
 using FileFormat.Core.BlockDecoders;
 
 namespace FileFormat.Ktx;
 
 /// <summary>In-memory representation of a KTX texture container.</summary>
+/// <remarks>
+/// KTX2 levels are held unpacked: Zstandard (scheme 2) and zlib (scheme 3) supercompression is undone on
+/// reading and redone on writing for whatever <see cref="SupercompressionScheme"/> says, so any KTX2 file
+/// can be re-supercompressed by changing that one property. BasisLZ (scheme 1) levels stay packed beside
+/// their <see cref="SupercompressionGlobalData"/>. Beyond the plain VkFormats, VK_FORMAT_UNDEFINED with the
+/// ETC1S or UASTC colour model of its <see cref="DataFormatDescriptor"/> and the ASTC SFLOAT formats (basisu's
+/// UASTC HDR 4x4) are decoded; KTXswizzle and a bottom-up KTXorientation are applied to the decoded picture.
+/// UASTC HDR 6x6 intermediate data is refused by name.
+/// </remarks>
 [FormatMagicBytes([0xAB, 0x4B, 0x54, 0x58, 0x20, 0x31, 0x31, 0xBB])]
 [FormatMagicBytes([0xAB, 0x4B, 0x54, 0x58, 0x20, 0x32, 0x30, 0xBB])]
-public readonly record struct KtxFile() : IImageFormatReader<KtxFile>, IImageToRawImage<KtxFile>, IImageFromRawImage<KtxFile>, IImageFormatWriter<KtxFile> {
+public readonly record struct KtxFile() : IImageFormatReader<KtxFile>, IImageToRawImage<KtxFile>, IImageFromRawImage<KtxFile>, IImageFormatWriter<KtxFile>,
+  IImageInfoReader<KtxFile>, IMultiImageFileFormat<KtxFile> {
 
   static string IImageFormatMetadata<KtxFile>.PrimaryExtension => ".ktx";
   static string[] IImageFormatMetadata<KtxFile>.FileExtensions => [".ktx", ".ktx2"];
   static KtxFile IImageFormatReader<KtxFile>.FromSpan(ReadOnlySpan<byte> data) => KtxReader.FromSpan(data);
   static byte[] IImageFormatWriter<KtxFile>.ToBytes(KtxFile file) => KtxWriter.ToBytes(file);
+  static FormatCapability IImageFormatMetadata<KtxFile>.Capabilities => FormatCapability.MultiImage;
   public int Width { get; init; }
   public int Height { get; init; }
   public int Depth { get; init; }
@@ -36,6 +48,32 @@ public readonly record struct KtxFile() : IImageFormatReader<KtxFile>, IImageToR
   public int TypeSize { get; init; }
   public int SupercompressionScheme { get; init; }
 
+  /// <summary>The KTX2 data format descriptor, starting with its total size; written as-is when set.</summary>
+  public byte[]? DataFormatDescriptor { get; init; }
+
+  /// <summary>The KTX2 supercompression global data (BasisLZ codebooks, tables and image descriptors).</summary>
+  public byte[]? SupercompressionGlobalData { get; init; }
+
+  /// <summary>
+  /// KTX1: one image per mip level. KTX2: every layer, face and depth slice of every mip level, level-major in
+  /// storage order, so the first images are the full-size layers and faces.
+  /// </summary>
+  public static int ImageCount(KtxFile file)
+    => file.Version == KtxVersion.Ktx2 ? Ktx2Images.ImageCount(file) : file.MipLevels.Count;
+
+  /// <summary>Decodes one image; see <see cref="ImageCount"/> for the numbering.</summary>
+  public static RawImage ToRawImage(KtxFile file, int index) {
+    if (file.Version == KtxVersion.Ktx2)
+      return Ktx2Images.Decode(file, index);
+
+    ArgumentOutOfRangeException.ThrowIfNegative(index);
+    ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, file.MipLevels.Count);
+    var mip = file.MipLevels[index];
+    return _DecodeKtx1(file, mip.Data, mip.Width > 0 ? mip.Width : file.Width, mip.Height > 0 ? mip.Height : file.Height);
+  }
+
+  public static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header) => KtxReader.ReadImageInfo(header);
+
   /// <summary>Decodes the first mip level of a KTX file into a <see cref="RawImage"/>.</summary>
   public static RawImage ToRawImage(KtxFile file) {
 
@@ -47,8 +85,92 @@ public readonly record struct KtxFile() : IImageFormatReader<KtxFile>, IImageToR
     var height = mip.Height > 0 ? mip.Height : file.Height;
 
     return file.Version == KtxVersion.Ktx2
-      ? _DecodeKtx2(file, mip.Data, width, height)
+      ? Ktx2Images.Decode(file, 0)
       : _DecodeKtx1(file, mip.Data, width, height);
+  }
+
+  /// <summary>
+  /// Creates a KTX2 file of UASTC LDR 4x4 blocks (VK_FORMAT_UNDEFINED, colour model UASTC) holding the given
+  /// mip chain, largest first, each level half the size of the one before (rounded down, at least 1).
+  /// </summary>
+  /// <param name="mipLevels">The levels; the first sets the texture size.</param>
+  /// <param name="supercompressionScheme"><see cref="Ktx2SupercompressionScheme.None"/>, <see cref="Ktx2SupercompressionScheme.Zstandard"/> or <see cref="Ktx2SupercompressionScheme.Zlib"/>.</param>
+  /// <param name="srgb">Whether the colours are sRGB-encoded (the descriptor's transfer function).</param>
+  public static KtxFile CreateUastc(IReadOnlyList<RawImage> mipLevels, int supercompressionScheme = Ktx2SupercompressionScheme.Zstandard, bool srgb = true) {
+    if (supercompressionScheme is not (Ktx2SupercompressionScheme.None or Ktx2SupercompressionScheme.Zstandard or Ktx2SupercompressionScheme.Zlib))
+      throw new NotSupportedException("UASTC KTX2 files are stored plain, with Zstandard or with zlib; BasisLZ is for ETC1S only.");
+
+    var levels = _CheckMipChain(mipLevels);
+    var hasAlpha = false;
+    var mips = new KtxMipLevel[levels.Length];
+    for (var i = 0; i < levels.Length; ++i) {
+      var (rgba, width, height) = levels[i];
+      for (var p = 3; p < rgba.Length && !hasAlpha; p += 4)
+        hasAlpha = rgba[p] != 255;
+      mips[i] = new KtxMipLevel { Width = width, Height = height, Data = FileFormat.Basis.BasisUastcEncoder.EncodeImage(rgba, width, height) };
+    }
+
+    return new KtxFile {
+      Version = KtxVersion.Ktx2,
+      Width = levels[0].Width,
+      Height = levels[0].Height,
+      Faces = 1,
+      MipmapCount = levels.Length,
+      MipLevels = mips,
+      VkFormat = Ktx2Images.VkUndefined,
+      TypeSize = 1,
+      SupercompressionScheme = supercompressionScheme,
+      DataFormatDescriptor = Ktx2DataFormatDescriptor.ForUastc(hasAlpha, srgb).ToBytes(),
+    };
+  }
+
+  /// <summary>
+  /// Creates a BasisLZ-supercompressed ETC1S KTX2 file holding the given mip chain (see <see cref="CreateUastc"/>);
+  /// alpha is stored in a second ETC1S slice per image when any texel is not opaque.
+  /// </summary>
+  public static KtxFile CreateEtc1s(IReadOnlyList<RawImage> mipLevels, bool srgb = true) {
+    var levels = _CheckMipChain(mipLevels);
+    var hasAlpha = false;
+    foreach (var (rgba, _, _) in levels)
+      for (var p = 3; p < rgba.Length && !hasAlpha; p += 4)
+        hasAlpha = rgba[p] != 255;
+
+    var (data, global) = Ktx2BasisLz.Encode(levels.Select(static l => (IReadOnlyList<(byte[], int, int)>)[l]).ToList(), hasAlpha, isVideo: false);
+    var mips = new KtxMipLevel[levels.Length];
+    for (var i = 0; i < levels.Length; ++i)
+      mips[i] = new KtxMipLevel { Width = levels[i].Width, Height = levels[i].Height, Data = data[i] };
+
+    return new KtxFile {
+      Version = KtxVersion.Ktx2,
+      Width = levels[0].Width,
+      Height = levels[0].Height,
+      Faces = 1,
+      MipmapCount = levels.Length,
+      MipLevels = mips,
+      VkFormat = Ktx2Images.VkUndefined,
+      TypeSize = 1,
+      SupercompressionScheme = Ktx2SupercompressionScheme.BasisLz,
+      DataFormatDescriptor = Ktx2DataFormatDescriptor.ForEtc1s(hasAlpha, srgb).ToBytes(),
+      SupercompressionGlobalData = global.ToBytes(),
+    };
+  }
+
+  private static (byte[] Rgba, int Width, int Height)[] _CheckMipChain(IReadOnlyList<RawImage> mipLevels) {
+    ArgumentNullException.ThrowIfNull(mipLevels);
+    if (mipLevels.Count == 0)
+      throw new ArgumentException("At least one level is needed.", nameof(mipLevels));
+
+    var result = new (byte[], int, int)[mipLevels.Count];
+    for (var i = 0; i < mipLevels.Count; ++i) {
+      var image = mipLevels[i];
+      var width = Math.Max(1, mipLevels[0].Width >> i);
+      var height = Math.Max(1, mipLevels[0].Height >> i);
+      if (image.Width != width || image.Height != height)
+        throw new ArgumentException($"Level {i} is {image.Width}x{image.Height}; a mip chain needs {width}x{height} there.", nameof(mipLevels));
+      result[i] = (image.ToRgba32(), width, height);
+    }
+
+    return result;
   }
 
   /// <summary>Creates an uncompressed KTX1 file of one mip level from a <see cref="RawImage"/>.</summary>
@@ -209,10 +331,12 @@ public readonly record struct KtxFile() : IImageFormatReader<KtxFile>, IImageToR
     };
   }
 
-  private static RawImage _DecodeKtx2(KtxFile file, byte[] data, int width, int height) {
+  /// <summary>Decodes one image of a plain (not VK_FORMAT_UNDEFINED, not ASTC SFLOAT) KTX2 VkFormat.</summary>
+  internal static RawImage DecodeKtx2Payload(int vkFormat, byte[] data, int width, int height) {
     // Uncompressed VkFormats
-    switch (file.VkFormat) {
+    switch (vkFormat) {
       case 37: // VK_FORMAT_R8G8B8A8_UNORM
+      case 43: // VK_FORMAT_R8G8B8A8_SRGB
         return new RawImage {
           Width = width,
           Height = height,
@@ -220,6 +344,7 @@ public readonly record struct KtxFile() : IImageFormatReader<KtxFile>, IImageToR
           PixelData = data,
         };
       case 23: // VK_FORMAT_R8G8B8_UNORM
+      case 29: // VK_FORMAT_R8G8B8_SRGB
         return new RawImage {
           Width = width,
           Height = height,
@@ -231,7 +356,7 @@ public readonly record struct KtxFile() : IImageFormatReader<KtxFile>, IImageToR
     // Compressed VkFormats
     var output = new byte[width * height * 4];
 
-    switch (file.VkFormat) {
+    switch (vkFormat) {
       // BC1
       case 131: // VK_FORMAT_BC1_RGB_UNORM_BLOCK
       case 132: // VK_FORMAT_BC1_RGB_SRGB_BLOCK
@@ -313,13 +438,13 @@ public readonly record struct KtxFile() : IImageFormatReader<KtxFile>, IImageToR
 
       // ASTC (VkFormat 159..184 covers 4x4 through 12x12, UNORM and SRGB variants)
       case >= 159 and <= 184:
-        var (blockW, blockH) = _AstcBlockSizeFromVkFormat(file.VkFormat);
+        var (blockW, blockH) = _AstcBlockSizeFromVkFormat(vkFormat);
         if (AstcBlockDecoder.DecodeImage(data, width, height, blockW, blockH, output) is var undecoded and > 0)
           throw new NotSupportedException($"This KTX picture is ASTC using block modes that are not decoded here ({undecoded} of its blocks).");
         break;
 
       default:
-        throw new NotSupportedException($"Unsupported KTX2 VkFormat: {file.VkFormat}");
+        throw new NotSupportedException($"Unsupported KTX2 VkFormat: {vkFormat}");
     }
 
     return new RawImage {
