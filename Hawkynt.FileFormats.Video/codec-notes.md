@@ -5894,8 +5894,11 @@ cross-checked against FFmpeg n9.1 (`ffmpeg` / `ffprobe`):
   `vc2` streams byte-identically with full FFmpeg decode verification. A packet is every parse unit up
   to and including the next picture, the trailing end-of-sequence unit a packet of its own, as
   FFmpeg's `dirac_parser.c` gathers them; packet sizes match `ffprobe -f dirac` on the Dirac core and
-  VC-2 low-delay samples of `samples.ffmpeg.org` and the FATE suite. Key frames follow the parse code
-  (a picture with no references), not FFmpeg's display-order guess.
+  VC-2 low-delay samples of `samples.ffmpeg.org` and the FATE suite. An end-of-sequence unit that
+  another sequence follows (as FFmpeg's own `vc2` encoder writes between pictures) opens the next
+  packet here, where FFmpeg's parser drops it because the next sequence header's `prev_parse_offset`
+  is zero; those packets are 13 bytes longer than ffprobe's and a remux keeps every byte. Key frames
+  follow the parse code (a picture with no references), not FFmpeg's display-order guess.
 - **`Av1AnnexB` (`.av1`, `.obu`):** Parses LEB128 `temporal_unit_size` / `frame_unit_size` /
   `obu_length` nesting with `obu_has_size_field == 0`, cleanly disambiguated from low-overhead
   `Av1Video` (`.obu`), converting OBUs to/from canonical low-overhead framing. Verified against

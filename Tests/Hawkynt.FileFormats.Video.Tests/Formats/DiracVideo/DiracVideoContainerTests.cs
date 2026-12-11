@@ -163,7 +163,12 @@ public sealed class DiracVideoContainerTests {
         Assert.That(streams[0].Height, Is.EqualTo(48));
         Assert.That(streams[0].FrameRate, Is.EqualTo(new Rational(25, 1)));
         Assert.That(packets, Has.Count.EqualTo(4));
-        Assert.That(packets.Select(static p => p.Data.Length).ToList(), Is.EqualTo(_FfprobePacketSizes(drcPath)));
+        // FFmpeg's parser loses an end-of-sequence unit that another sequence follows (the next
+        // sequence header's prev_parse_offset is zero, so the unit never joins the chain); here it
+        // opens the next packet, so a remux keeps every byte.
+        Assert.That(
+          packets.Select(static (p, i) => p.Data.Length - (i > 0 && p.Data.Length > 13 && p.Data.Span[4] == DiracVideoReader.ParseCodeEndOfSequence ? 13 : 0)).ToList(),
+          Is.EqualTo(_FfprobePacketSizes(drcPath)));
       });
 
       var remuxed = VideoIO.Mux<DiracVideoWriter>(streams, packets);
