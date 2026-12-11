@@ -1,0 +1,26 @@
+The Olympus/OM System sensor decoding in OlympusDecompressor.cs and OlympusUncompressed.cs is
+converted from LibRaw 0.22.3 (https://www.libraw.org, https://github.com/LibRaw/LibRaw):
+
+  src/decoders/olympus14.cpp   olympus_load_raw: the parametric Olympus coder (12-bit and 14-bit),
+                               its bit pump, the stream header check and the predictor
+  src/decoders/generic.cpp     unpacked_load_raw and packed_load_raw: the uncompressed and
+                               packed layouts older Olympus bodies write
+  src/metadata/tiff.cpp,       how a layout is chosen for an ORF (first strip's byte count against
+  src/metadata/identify.cpp,   the sensor size, the shift for unpacked words, black levels scaled
+  src/metadata/olympus.cpp,    for 14-bit data) and which maker-note tags hold the coder's
+  src/metadata/makernotes.cpp  parameters (ImageProcessing 0x0640-0x0653), the levels and crop
+
+  olympus14.cpp: Copyright (C) 2024-2025 Alex Tutubalin, LibRaw LLC
+  generic.cpp and the metadata files: Copyright 2019-2025 LibRaw LLC (info@libraw.org);
+  LibRaw uses code from dcraw.c, copyright 1997-2018 by Dave Coffin, and does not use dcraw's
+  restricted code.
+
+LibRaw is free software; you can redistribute it and/or modify it under the terms of one of two
+licenses as you choose:
+
+  1. GNU LESSER GENERAL PUBLIC LICENSE version 2.1
+  2. COMMON DEVELOPMENT AND DISTRIBUTION LICENSE (CDDL) Version 1.0
+
+This conversion is taken under the LGPL-2.1, which this package's LGPL-3.0-or-later can absorb.
+The algorithm and its constants are carried across; the C++ is not, and the bounds checks and
+refusals of truncated data are this package's own.

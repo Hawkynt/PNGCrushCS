@@ -14,9 +14,18 @@ public readonly record struct CameraRawFile : IImageFormatReader<CameraRawFile>,
   /// preview inside it is a picture either way.
   /// </summary>
   static string[] IImageFormatMetadata<CameraRawFile>.FileExtensions => [
-    ".cr2", ".nef", ".arw", ".orf", ".rw2", ".pef", ".raf", ".raw", ".srw", ".dcs",
+    ".cr2", ".nef", ".arw", ".orf", ".ori", ".rw2", ".pef", ".raf", ".raw", ".srw", ".dcs",
     ".dcr", ".kdc", ".srf", ".sr2", ".mos", ".3fr", ".mef", ".nrw", ".rwl", ".erf", ".iiq",
   ];
+  /// <summary>
+  /// Claims the raw files whose header is unmistakable: Olympus' TIFF variants, whose magic word is
+  /// <c>RO</c>, <c>RS</c> or <c>OR</c> where TIFF has 42. Everything else is left to the extension.
+  /// </summary>
+  static bool? IImageFormatMetadata<CameraRawFile>.MatchesSignature(ReadOnlySpan<byte> header)
+    => header.Length >= 4
+       && ((header[0] == 'I' && header[1] == 'I' && header[2] == 'R' && header[3] is (byte)'O' or (byte)'S')
+           || (header[0] == 'M' && header[1] == 'M' && header[2] == 'O' && header[3] == 'R'))
+      ? true : null;
   static CameraRawFile IImageFormatReader<CameraRawFile>.FromSpan(ReadOnlySpan<byte> data) => CameraRawReader.FromSpan(data);
   static byte[] IImageFormatWriter<CameraRawFile>.ToBytes(CameraRawFile file) => CameraRawWriter.ToBytes(file);
 
