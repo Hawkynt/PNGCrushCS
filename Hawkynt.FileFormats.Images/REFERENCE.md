@@ -13469,6 +13469,110 @@ Implements `IEquatable<DrazlaceFile>`, `IImageFormatMetadata<DrazlaceFile>`, `II
 | --- | --- | --- |
 | `ToBytes` | `static byte[] ToBytes(DrazlaceFile file)` |  |
 
+### Namespace `FileFormat.Dst`
+
+[`DstCommand`](#dstcommand) · [`DstFile`](#dstfile) · [`DstReader`](#dstreader) · [`DstStitch`](#dststitch) · [`DstThread`](#dstthread) · [`DstWriter`](#dstwriter)
+
+#### `DstCommand`
+
+What the machine does at one entry of a DST stitch list.
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `Stitch` | `0` | Sew from the previous position to this one. |
+| `Jump` | `1` | Move the frame to this position without sewing. |
+| `Trim` | `2` | Cut the thread here. Stored as a run of three jumps that returns to where it started. |
+| `End` | `4` | The end of the design. |
+| `ColorChange` | `5` | Stop and change to the next thread. DST does not tell a stop from a colour change. |
+| `SequinMode` | `6` | Toggle the sequin attachment on or off. |
+| `SequinEject` | `7` | Drop a sequin here; a jump record while sequin mode is on. |
+
+#### `DstFile`
+
+In-memory representation of a Tajima DST embroidery file.
+
+Implements `IImageFormatMetadata<DstFile>`, `IImageFormatReader<DstFile>`, `IImageFormatWriter<DstFile>`, `IImageFromRawImage<DstFile>`, `IImageInfoReader<DstFile>`, `IImageToRawImage<DstFile>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `DstFile` | `DstFile()` |  |
+| `HeaderSize` | `const int HeaderSize` | The fixed size of the text header in front of the stitch records. |
+| `MaximumCanvasPixels` | `const long MaximumCanvasPixels` | The largest canvas, in pixels, a stitch list may need before drawing it is refused rather than attempted. |
+| `MaximumStep` | `const int MaximumStep` | The longest move one record can make along either axis: 81 + 27 + 9 + 3 + 1. |
+| `Author` | `string Author { get; init; }` | The extended header's `AU:` field, or null when absent. |
+| `Copyright` | `string Copyright { get; init; }` | The extended header's `CP:` field, or null when absent. |
+| `ExtraFields` | `IReadOnlyList<KeyValuePair<string, string>> ExtraFields { get; init; }` | Header fields with a prefix this type has no property for, in file order. |
+| `Height` | `int Height { get; }` | The canvas height the drawn path needs. |
+| `Label` | `string Label { get; init; }` | The design name from the `LA:` field. |
+| `MaxX` | `int MaxX { get; }` | The rightmost column of the canvas. |
+| `MaxY` | `int MaxY { get; }` | The bottom row of the canvas. |
+| `MinX` | `int MinX { get; }` | The leftmost column of the canvas: the stitches' least X, or the start point if further left. |
+| `MinY` | `int MinY { get; }` | The top row of the canvas. |
+| `PreviousEndX` | `int PreviousEndX { get; init; }` | `MX:`, the X of the last point of the previous file of a multi-volume design; zero for a design in one file. |
+| `PreviousEndY` | `int PreviousEndY { get; init; }` | `MY:`, the counterpart of `PreviousEndX`, in DST's own upward sense. |
+| `PreviousFile` | `string PreviousFile { get; init; }` | `PD:`, the previous file of a multi-volume design; `******` when there is none. |
+| `StatedColorChanges` | `int StatedColorChanges { get; init; }` | What `CO:` said: the number of colour changes. |
+| `StatedEndX` | `int StatedEndX { get; init; }` | What `AX:` said: the X of the last point, relative to the start. |
+| `StatedEndY` | `int StatedEndY { get; init; }` | What `AY:` said: the Y of the last point, relative to the start, upward. |
+| `StatedMinusX` | `int StatedMinusX { get; init; }` | What `-X:` said: the furthest the design reaches left of the start point. |
+| `StatedMinusY` | `int StatedMinusY { get; init; }` | What `-Y:` said: the furthest the design reaches down from the start point. |
+| `StatedPlusX` | `int StatedPlusX { get; init; }` | What `+X:` said: the furthest the design reaches right of the start point. |
+| `StatedPlusY` | `int StatedPlusY { get; init; }` | What `+Y:` said: the furthest the design reaches up from the start point. |
+| `StatedRecordCount` | `int StatedRecordCount { get; init; }` | What `ST:` said: the number of records, the end record included. |
+| `Stitches` | `IReadOnlyList<DstStitch> Stitches { get; init; }` | The needle path, as pyembroidery reads it: trims recovered, Y pointing down. |
+| `Threads` | `IReadOnlyList<DstThread> Threads { get; init; }` | Thread colours from the extended header's `TC:` lines, in colour-change order. |
+| `Width` | `int Width { get; }` | The canvas width the drawn path needs. |
+| `FromRawImage` | `static DstFile FromRawImage(RawImage image)` |  |
+| `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` | Reads the canvas size from the header extents alone. |
+| `ToBytes` | `static byte[] ToBytes(DstFile file)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(DstFile file)` |  |
+
+#### `DstReader`
+
+Reads the stitches out of a Tajima DST embroidery file.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FromBytes` | `static DstFile FromBytes(byte[] data)` |  |
+| `FromFile` | `static DstFile FromFile(FileInfo file)` |  |
+| `FromSpan` | `static DstFile FromSpan(ReadOnlySpan<byte> data)` |  |
+| `FromStream` | `static DstFile FromStream(Stream stream)` |  |
+
+#### `DstStitch`
+
+One entry of a DST stitch list.
+
+Implements `IEquatable<DstStitch>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `DstStitch` | `DstStitch(int X, int Y, DstCommand Command)` | One entry of a DST stitch list. |
+| `Command` | `DstCommand Command { get; init; }` | What happens on arriving there. |
+| `X` | `int X { get; init; }` | Absolute position, in tenths of a millimetre, rightwards from the start point. |
+| `Y` | `int Y { get; init; }` | Absolute position, in tenths of a millimetre, downwards from the start point. |
+
+#### `DstThread`
+
+A thread named by a `TC:` line of an extended DST header.
+
+Implements `IEquatable<DstThread>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `DstThread` | `DstThread(int Color, string Description = "", string Catalog = "")` | A thread named by a `TC:` line of an extended DST header. |
+| `Catalog` | `string Catalog { get; init; }` | The maker's catalogue number, possibly empty. |
+| `Color` | `int Color { get; init; }` | The thread colour, packed 0xRRGGBB. |
+| `Description` | `string Description { get; init; }` | The thread's name, possibly empty. |
+
+#### `DstWriter`
+
+Serializes a Tajima DST embroidery file.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ThreadCapacity` | `static int ThreadCapacity(string label)` | How many `TC:` lines with no name fit in the header beside a label. |
+| `ToBytes` | `static byte[] ToBytes(DstFile file)` |  |
+
 ### Namespace `FileFormat.DuneGraph`
 
 [`DuneGraphFile`](#dunegraphfile) · [`DuneGraphReader`](#dunegraphreader) · [`DuneGraphWriter`](#dunegraphwriter)
