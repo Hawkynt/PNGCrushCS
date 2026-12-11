@@ -41,7 +41,7 @@ issue quotes the recorded blocker and the route around it.
 | [Vector, document & print](#vector-document--print) | [#519](https://github.com/Hawkynt/PNGCrushCS/issues/519) | 89 | 0 | 0 | 0 | 89 |
 | [Fonts, text-mode & teletext](#fonts-text-mode--teletext) | [#520](https://github.com/Hawkynt/PNGCrushCS/issues/520) | 61 | 0 | 0 | 0 | 61 |
 | [Editor & application native](#editor--application-native) | [#521](https://github.com/Hawkynt/PNGCrushCS/issues/521) | 49 | 0 | 0 | 0 | 49 |
-| [Embroidery & industrial](#embroidery--industrial) | [#522](https://github.com/Hawkynt/PNGCrushCS/issues/522) | 20 | 0 | 0 | 0 | 20 |
+| [Embroidery & industrial](#embroidery--industrial) | [#522](https://github.com/Hawkynt/PNGCrushCS/issues/522) | 19 | 0 | 0 | 0 | 19 |
 | [Standard & broadcast video](#standard--broadcast-video) | [#523](https://github.com/Hawkynt/PNGCrushCS/issues/523) | 0 | 31 | 14 | 0 | 45 |
 | [Game & multimedia-title video](#game--multimedia-title-video) | [#524](https://github.com/Hawkynt/PNGCrushCS/issues/524) | 0 | 41 | 195 | 1 | 237 |
 | [Legacy PC & capture-card video](#legacy-pc--capture-card-video) | [#525](https://github.com/Hawkynt/PNGCrushCS/issues/525) | 0 | 48 | 33 | 1 | 82 |
@@ -49,7 +49,7 @@ issue quotes the recorded blocker and the route around it.
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 9 | 0 | 0 | 9 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 6 | 7 | 0 | 13 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 4 | 0 | 4 |
-| **All** | | **558** | **145** | **253** | **2** | **958** |
+| **All** | | **557** | **145** | **253** | **2** | **957** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -664,7 +664,6 @@ Embroidery machine stitch files. Tracked in [#522](https://github.com/Hawkynt/PN
 | Husqvarna Viking / Pfaff VP3 | Image | `.vp3` | read + write | missing | medium | [#1089](https://github.com/Hawkynt/PNGCrushCS/issues/1089) |
 | Janome JEF / JEF+ | Image | `.jef` | read + write | missing | medium | [#1090](https://github.com/Hawkynt/PNGCrushCS/issues/1090) |
 | Melco Expanded (EXP) | Image | `.exp` | read + write | missing | medium | [#1091](https://github.com/Hawkynt/PNGCrushCS/issues/1091) |
-| Tajima DST embroidery | Image | `.dst` | read + write | missing | medium | [#1092](https://github.com/Hawkynt/PNGCrushCS/issues/1092) |
 | Barudan U01 / FDR and Barudan/Sunstar DAT | Image | `.u01`, `.u00`, `.dat` | read + write | missing | low | [#1093](https://github.com/Hawkynt/PNGCrushCS/issues/1093) |
 | Bernina ART | Image | `.art` | read + write | missing | low | [#1094](https://github.com/Hawkynt/PNGCrushCS/issues/1094) |
 | Brother PHB, PHC and PMV | Image | `.phb`, `.phc`, `.pmv` | read + write | missing | low | [#1095](https://github.com/Hawkynt/PNGCrushCS/issues/1095) |

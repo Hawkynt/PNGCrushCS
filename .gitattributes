@@ -40,3 +40,8 @@ Hawkynt.FileFormats.Images/README.md text eol=crlf
 
 # PictureGear Pocket fixtures: Sony's libprcim wrote them, and the tests compare our writer's bytes with them.
 *.prc binary
+
+# Embroidery fixtures are binary stitch records behind a text header; a CR in a
+# DST header must survive checkout byte for byte.
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/Dst/Fixtures/*.dst binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/Dst/Fixtures/*.pes binary

@@ -164,6 +164,59 @@ public sealed class ConversionServiceTests {
     Assert.That(FormatRegistry.Read(destination.GetFiles("*.png").Single())!.ToRgb24(), Is.EqualTo(expected));
   }
 
+  [Test]
+  public void ConvertBatch_PngToDstAndBackThroughTiffAndJpeg_KeepsTheEmbroideredPicture() {
+    using var scratch = new ScratchFolder("batch-dst");
+    var source = scratch.Sub("in");
+    var middle = scratch.Sub("dst");
+    var destination = scratch.Sub("out");
+
+    // Six colours in blocks: few enough that the DST header names each thread exactly, so every
+    // pixel is sewn in its own colour and the embroidery draws back as the picture.
+    var picture = ViewerTestPictures.Flat(29, 13, 0, 0, 0);
+    for (var y = 0; y < picture.Height; ++y)
+    for (var x = 0; x < picture.Width; ++x) {
+      var at = (y * picture.Width + x) * 4;
+      var shade = (byte)((x / 4 + y / 3) % 6 * 45);
+      picture.PixelData[at] = shade;
+      picture.PixelData[at + 2] = (byte)(255 - shade);
+    }
+
+    var png = new FileInfo(Path.Combine(source.FullName, "patch.png"));
+    Assert.That(FormatRegistry.Write(picture, ImageFormat.Png, png), Is.True);
+    Assert.That(FormatRegistry.SupportedWriteFormats.Select(e => e.Format), Does.Contain(ImageFormat.Dst));
+
+    var toDst = ConversionService.ConvertBatch([png], FormatRegistry.GetEntry(ImageFormat.Dst)!, middle, overwrite: true);
+    Assert.That(toDst.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+    var dst = middle.GetFiles("*.dst").Single();
+
+    var folder = new FolderModel();
+    folder.Open(middle);
+    Assert.That(folder.Files.Select(f => f.Name), Is.EqualTo(new[] { "patch.dst" }), "the folder lists the embroidery");
+
+    var expected = picture.ToRgb24();
+    Assert.That(FormatRegistry.Read(dst)!.ToRgb24(), Is.EqualTo(expected));
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Tiff }) {
+      var outFolder = scratch.Sub(format.ToString());
+      var back = ConversionService.ConvertBatch([dst], FormatRegistry.GetEntry(format)!, outFolder, overwrite: true);
+      Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+      Assert.That(FormatRegistry.Read(outFolder.GetFiles().Single())!.ToRgb24(), Is.EqualTo(expected), format.ToString());
+    }
+
+    // JPEG is lossy on its own account; what has to arrive is the picture's size.
+    var jpegFolder = scratch.Sub("jpeg");
+    var toJpeg = ConversionService.ConvertBatch([dst], FormatRegistry.GetEntry(ImageFormat.Jpeg)!, jpegFolder, overwrite: true);
+    Assert.That(toJpeg.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+    var jpeg = FormatRegistry.Read(jpegFolder.GetFiles().Single())!;
+    Assert.That((jpeg.Width, jpeg.Height), Is.EqualTo((29, 13)));
+
+    var fromJpeg = ConversionService.ConvertBatch([jpegFolder.GetFiles().Single()], FormatRegistry.GetEntry(ImageFormat.Dst)!, destination, overwrite: true);
+    Assert.That(fromJpeg.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+    var again = FormatRegistry.Read(destination.GetFiles("*.dst").Single())!;
+    Assert.That((again.Width, again.Height), Is.EqualTo((29, 13)));
+  }
+
   [TestCase(0, 1, ".png", "picture.01.png")]
   [TestCase(9, 10, ".png", "picture.10.png")]
   [TestCase(0, 100, ".bmp", "picture.001.bmp")]

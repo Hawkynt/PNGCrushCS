@@ -1,0 +1,25 @@
+DST fixtures and where they came from
+=====================================
+
+Every file here was produced by pyembroidery 1.5.1 (https://github.com/EmbroidePy/pyembroidery,
+MIT) running generate.py beside this file. The designs are built from code in that script; none
+is taken from anyone's embroidery.
+
+<name>.dst
+  pyembroidery's DstWriter output for the design. outline_fill and sequins were written with
+  version="extended", so their headers carry AU:, CP: and TC: lines; plain has the standard
+  header only.
+
+<name>.stitches.txt
+  What pyembroidery's DstReader read back from <name>.dst: one "x,y,COMMAND" line per stitch
+  list entry, Y pointing down, then the header metadata (META key=value, sorted) and the threads
+  (THREAD #rrggbb,description,catalog). DstTests holds DstReader to these line for line, so the
+  comparison runs on machines without pyembroidery.
+
+<name>.pes
+  pyembroidery's PesWriter output for the design it read from <name>.dst. DstTests draws both
+  files with this package's readers and requires the same picture. The threads are Brother chart
+  colours so that the PES names the same colours the DST does.
+
+The real-world sample corpus (https://sembiance.com/fileFormatSamples/image/tajimaStich/) is not
+redistributable; DstTests.TheSampleCorpus reads it from the directory DST_CORPUS names.

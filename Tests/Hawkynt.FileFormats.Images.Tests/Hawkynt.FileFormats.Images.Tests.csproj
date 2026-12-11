@@ -252,6 +252,15 @@
     </None>
   </ItemGroup>
 
+  <!-- Embroidery designs pyembroidery wrote, what pyembroidery read back from each, and the PES it
+       converted each to. See Formats\Dst\Fixtures\PROVENANCE.txt. -->
+  <ItemGroup>
+    <None Include="Formats\Dst\Fixtures\*" Exclude="Formats\Dst\Fixtures\*.py">
+      <Link>Fixtures\Dst\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <ItemGroup>
     <Using Include="NUnit.Framework" />
   </ItemGroup>

@@ -62,6 +62,7 @@ internal static class WriterOracleTool {
     ConformanceOracle.LibreOffice,
     ConformanceOracle.IrfanView,
     ConformanceOracle.Ghostscript,
+    ConformanceOracle.PyEmbroidery,
   ];
 
   /// <summary>Where <c>i_view64.exe</c> is, in the shape the platform running it wants.</summary>
@@ -84,6 +85,84 @@ internal static class WriterOracleTool {
 
   /// <summary>Whether this machine has the tool at all.</summary>
   public static bool IsAvailable(ConformanceOracle oracle) => _Executable(oracle) != null;
+
+  /// <summary>
+  /// The Python program pyembroidery is driven by: it reads the embroidery file with pyembroidery and
+  /// draws the stitch list pyembroidery read as a PNG.
+  /// </summary>
+  /// <remarks>
+  /// pyembroidery's own PNG export draws thread several pixels wide with shading, which is a picture
+  /// of the embroidery and not one any decoder would be held to pixel for pixel. What is worth asking
+  /// it is how it reads the file — where every needle position is, which moves sew, where the colour
+  /// changes fall and which thread each block names — so the drawing here is the plainest there is:
+  /// a one-pixel line on white for every stitch and sequin drop, in the thread pyembroidery names for
+  /// that block, on the frame spanned by the stitches and the start point. Everything the picture
+  /// shows comes from pyembroidery's parse; the line rule is the same Bresenham walk the readers here
+  /// use, because a different rule would only measure the difference between two line algorithms.
+  /// </remarks>
+  internal const string PyEmbroideryRenderer = """
+    import struct, sys, zlib
+    import pyembroidery as p
+    pattern = p.read(sys.argv[1])
+    if pattern is None:
+        sys.exit("pyembroidery has no reader for " + sys.argv[1])
+    entries = [(int(round(x)), int(round(y)), c & p.COMMAND_MASK) for x, y, c in pattern.stitches]
+    xs = [e[0] for e in entries] + [0]
+    ys = [e[1] for e in entries] + [0]
+    left, top = min(xs), min(ys)
+    width, height = max(xs) - left + 1, max(ys) - top + 1
+    if width * height > 1 << 26:
+        sys.exit("design too large to draw")
+    canvas = bytearray(b"\xff" * (width * height * 3))
+    fallback = [0x0E1F7C, 0x0A55A3, 0x308777, 0x4B6BAF, 0xED171F, 0xD15C00, 0x913697, 0xE49ACB]
+    def colour(i):
+        return pattern.threadlist[i].color & 0xFFFFFF if i < len(pattern.threadlist) else fallback[i % len(fallback)]
+    def plot(x, y, rgb):
+        if 0 <= x < width and 0 <= y < height:
+            at = (y * width + x) * 3
+            canvas[at:at + 3] = bytes(((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255))
+    def line(x0, y0, x1, y1, rgb):
+        dx, dy = abs(x1 - x0), -abs(y1 - y0)
+        sx, sy = (1 if x0 < x1 else -1), (1 if y0 < y1 else -1)
+        error = dx + dy
+        while True:
+            plot(x0, y0, rgb)
+            if x0 == x1 and y0 == y1:
+                return
+            doubled = error * 2
+            if doubled >= dy:
+                error += dy
+                x0 += sx
+            if doubled <= dx:
+                error += dx
+                y0 += sy
+    thread, x, y = 0, 0, 0
+    for nx, ny, command in entries:
+        if command in (p.STITCH, p.SEQUIN_EJECT):
+            line(x - left, y - top, nx - left, ny - top, colour(thread))
+        elif command in (p.COLOR_CHANGE, p.STOP):
+            thread += 1
+        x, y = nx, ny
+    rows = b"".join(b"\x00" + bytes(canvas[r * width * 3:(r + 1) * width * 3]) for r in range(height))
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    with open(sys.argv[2], "wb") as out:
+        out.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+                  + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+    """;
+
+  /// <summary>Whether this machine's Python can import pyembroidery, asked once.</summary>
+  private static readonly Lazy<bool> _pyEmbroideryImportable = new(static () => {
+    var python = _OnPath(OperatingSystem.IsWindows() ? "python" : "python3");
+    var configured = Environment.GetEnvironmentVariable("PYTHON");
+    if (!string.IsNullOrWhiteSpace(configured) && File.Exists(configured))
+      python = configured;
+    if (python == null)
+      return false;
+
+    var (exitCode, _) = _Run(python, ["-c", "import pyembroidery"], ConformanceOracle.PyEmbroidery);
+    return exitCode == 0;
+  });
 
   /// <summary>
   /// The extensions it is worth asking this tool about, or null where the tool reads many formats
@@ -113,6 +192,10 @@ internal static class WriterOracleTool {
       ".ps", ".ps1", ".ps2", ".ps3", ".prn", ".pdx",
       ".eps", ".epsf", ".epsi", ".epi", ".ept",
       ".ai", ".pdf",
+    },
+    // The embroidery formats pyembroidery 1.5.1 reads. It picks its reader by the name alone.
+    ConformanceOracle.PyEmbroidery => new[] {
+      ".dst", ".pes", ".pec", ".exp", ".jef", ".vp3", ".xxx", ".u01", ".tbf", ".shv", ".sew", ".hus", ".vip",
     },
     _ => null,
   };
@@ -356,6 +439,7 @@ internal static class WriterOracleTool {
       ? [input, "/convert=" + output, "/silent"]
       : [_IrfanView!, _AsWindowsPath(input), "/convert=" + _AsWindowsPath(output), "/silent"],
 
+    ConformanceOracle.PyEmbroidery => ["-c", PyEmbroideryRenderer, input, output],
     ConformanceOracle.Ghostscript => [
       "-dQUIET", "-dBATCH", "-dNOPAUSE", "-dSAFER",
       "-sDEVICE=png16m",
@@ -399,6 +483,18 @@ internal static class WriterOracleTool {
       var irfanView = _IrfanView;
 
       return irfanView == null ? null : OperatingSystem.IsWindows() ? irfanView : _OnPath("wine");
+    }
+
+    // pyembroidery is a Python package rather than a program: the executable is Python, and it only
+    // counts as present where that Python can import the package.
+    if (oracle == ConformanceOracle.PyEmbroidery) {
+      if (!_pyEmbroideryImportable.Value)
+        return null;
+
+      var configuredPython = Environment.GetEnvironmentVariable("PYTHON");
+      return !string.IsNullOrWhiteSpace(configuredPython) && File.Exists(configuredPython)
+        ? configuredPython
+        : _OnPath(OperatingSystem.IsWindows() ? "python" : "python3");
     }
 
     var (variable, name) = oracle switch {
