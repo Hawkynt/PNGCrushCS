@@ -81,6 +81,29 @@ public sealed class Mpeg2VideoEncoderTests {
 
   [Test]
   [Category("Unit")]
+  public void OnlyTheIntraPacketsCarryTheSequenceHeaderThatSaysDecodingMayBeginHere() {
+    // A container flags the access units decoding may begin at by the sequence headers they carry,
+    // and a viewer restarts its decoder there when stepping back. Only an I picture can actually
+    // be decoded from — a P or B picture has no reference to predict from before the stream's I
+    // pictures — so only the I packets may carry the header, and a packet that predicts states
+    // none. Sixteen frames span two key pictures with the bidirectional pictures between them.
+    var packets = _Encode(Enumerable.Range(0, 16).Select(static index => _Picture(32, 16, index)).ToList());
+
+    foreach (var packet in packets) {
+      var data = packet.Data.ToArray();
+      var opensWithSequenceHeader = data.Length >= 4
+        && data[0] == 0x00 && data[1] == 0x00 && data[2] == 0x01 && data[3] == MpegStartCode.SequenceHeader;
+
+      Assert.That(opensWithSequenceHeader, Is.EqualTo(packet.IsKeyFrame),
+        $"the packet carrying display {packet.PresentationTimestamp}");
+    }
+
+    Assert.That(packets.Count(static p => p.IsKeyFrame), Is.GreaterThan(1),
+      "a clip with one key packet would only ever test the beginning of the stream");
+  }
+
+  [Test]
+  [Category("Unit")]
   public void AVisibleSizeThatIsNotWholeMacroblocksRoundTripsAtItsDeclaredSize() {
     const int width = 18;
     const int height = 34;

@@ -16,15 +16,23 @@ namespace Crush.Viewer;
 /// before the one asked for, which is the only place a decoder that predicts from earlier pictures
 /// can start. Frame numbers are pictures out of the decoder, not packets in, because a reordering
 /// codec emits them in a different order and some packets emit none.
+///
+/// A restart point carries the frame a cold decoder gives first at its packet, which is not always
+/// the frame the warm decoder handed over when the packet arrived: a decoder that reorders holds a
+/// key frame's own picture until the next anchor releases it, while the warm decoder that reached
+/// the key frame released the picture it had been holding — the one displayed just before the key
+/// frame. A restart whose first feed releases nothing shifts to the key frame's own slot; one that
+/// releases on the spot keeps the recorded slot.
 /// </remarks>
 internal sealed class VideoDocument {
 
   private readonly byte[] _data;
   private readonly List<CodedPacket> _packets;
-  private readonly List<(int Packet, int Frame)> _keyFrames = [(0, 0)];
+  private readonly List<(int Packet, int Frame, bool GavePicture)> _keyFrames = [(0, 0, false)];
   private IVideoFrameDecoder? _decoder;
   private int _nextPacket;
   private int _nextFrame;
+  private int _restartAdjustment;
   private readonly Queue<RawImage> _pending = new();
   private RawImage? _last;
   private int _lastIndex = -1;
@@ -86,8 +94,11 @@ internal sealed class VideoDocument {
       return this._last;
 
     if (this._decoder == null || index < this._nextFrame) {
-      var (packet, frame) = this._keyFrames.Last(k => k.Frame <= index);
-      this._Restart(packet, frame);
+      // The bound is the frame a cold decoder gives first at the packet — one past the recorded
+      // frame when the warm feed there released a held anchor — so the point chosen is one a cold
+      // start can actually reach without stepping over the frame asked for.
+      var (packet, frame, gavePicture) = this._keyFrames.Last(k => k.Frame + (k.GavePicture ? 1 : 0) <= index);
+      this._Restart(packet, frame, gavePicture);
     }
 
     while (this._nextFrame <= index) {
@@ -109,7 +120,7 @@ internal sealed class VideoDocument {
 
   /// <summary>Every picture, in order, decoded once and handed over one at a time.</summary>
   internal IEnumerable<RawImage> AllFrames(CancellationToken token = default) {
-    this._Restart(0, 0);
+    this._Restart(0, 0, false);
     while (true) {
       token.ThrowIfCancellationRequested();
       var picture = this._Next();
@@ -123,10 +134,15 @@ internal sealed class VideoDocument {
   /// <summary>The coded packets of every stream, for a remux that changes the container and nothing else.</summary>
   internal IEnumerable<CodedPacket> AllPackets() => VideoFormatRegistry.ReadPackets(this._data);
 
-  private void _Restart(int packet, int frame) {
+  private void _Restart(int packet, int frame, bool gavePicture) {
     this._decoder = VideoFormatRegistry.CreateDecoder(this.Video);
     this._nextPacket = packet;
     this._nextFrame = frame;
+    // A decoder that reorders holds the key frame's own picture until the next anchor releases it,
+    // so when the first feed after a restart releases nothing, that picture is due one slot later
+    // than the warm recording says. A decoder that releases on the spot keeps the recorded slot;
+    // the shift is spent on the first feed either way.
+    this._restartAdjustment = gavePicture ? 1 : 0;
     this._pending.Clear();
   }
 
@@ -144,12 +160,23 @@ internal sealed class VideoDocument {
       }
 
       var packet = this._packets[this._nextPacket];
-      if (packet.IsKeyFrame && this._pending.Count == 0 && !this._keyFrames.Any(k => k.Packet == this._nextPacket))
-        this._keyFrames.Add((this._nextPacket, this._nextFrame));
+      var recordable = packet.IsKeyFrame && this._pending.Count == 0
+        && !this._keyFrames.Any(k => k.Packet == this._nextPacket);
+      var packetIndex = this._nextPacket;
 
       ++this._nextPacket;
-      if (this._decoder!.TryDecode(packet, out var picture))
+      var gavePicture = this._decoder!.TryDecode(packet, out var picture);
+      if (gavePicture)
         this._pending.Enqueue(picture);
+
+      if (this._restartAdjustment != 0) {
+        if (!gavePicture)
+          this._nextFrame += this._restartAdjustment;
+        this._restartAdjustment = 0;
+      }
+
+      if (recordable)
+        this._keyFrames.Add((packetIndex, this._nextFrame, gavePicture));
     }
 
     return this._pending.Dequeue();
