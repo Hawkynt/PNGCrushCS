@@ -473,6 +473,9 @@ public sealed class HlsContainerTests {
     var ours = StreamingOracle.Ours(HlsContainer.ReadPackets(HlsContainer.FromFile(new(this._Path("ours.m3u8")))));
     var theirs = StreamingOracle.Packets(this._Path("ours.m3u8"), "-allowed_extensions ALL");
     Assert.That(ours.Select(static p => (p.Size, p.Dts)), Is.EqualTo(theirs.Select(static p => (p.Size, p.Dts))));
+
+    // Decoders and muxers expect no packet due for decoding after it is due for display.
+    Assert.That(theirs.Where(static p => p.Dts > p.Pts), Is.Empty, "the presentation carries the reorder delay");
   }
 
   [Test]
