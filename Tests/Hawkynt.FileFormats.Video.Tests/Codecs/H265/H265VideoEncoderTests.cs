@@ -243,7 +243,8 @@ public sealed class H265VideoEncoderTests {
       Assert.That(stream.Codec, Is.EqualTo(CodecTag.FromCharacters("hvc1")));
       Assert.That(stream.CodecId, Is.EqualTo("V_MPEGH/ISO/HEVC"));
       Assert.That(stream.CodecPrivateData.IsEmpty, Is.False);
-      Assert.That(packet.PresentationTimestamp, Is.EqualTo(7));
+      Assert.That(packet.PresentationTimestamp, Is.EqualTo(9),
+        "the first picture is shown two frame durations after the decode timeline starts — the stream's reorder delay");
       Assert.That(packet.DecodeTimestamp, Is.EqualTo(7));
       Assert.That(packet.IsKeyFrame, Is.True);
     });
@@ -296,15 +297,16 @@ public sealed class H265VideoEncoderTests {
     Assert.Multiple(() => {
       Assert.That(packets, Has.Count.EqualTo(14), "every picture handed in comes back out");
       Assert.That(packets[0].IsKeyFrame, Is.True, "a stream has to open with a picture a decoder can start at");
-      Assert.That(packets[0].PresentationTimestamp, Is.EqualTo(0));
+      Assert.That(packets[0].PresentationTimestamp, Is.EqualTo(2),
+        "every presentation time carries the two-picture reorder delay of the stream");
 
       // The anchor of the first triple is coded before the two pictures it stands after, which is
       // the whole reason a bidirectional picture can predict forward at all.
-      Assert.That(packets[1].PresentationTimestamp, Is.EqualTo(3), "the anchor is coded before the pictures it follows");
-      Assert.That(packets[2].PresentationTimestamp, Is.EqualTo(1));
-      Assert.That(packets[3].PresentationTimestamp, Is.EqualTo(2));
+      Assert.That(packets[1].PresentationTimestamp, Is.EqualTo(5), "the anchor is coded before the pictures it follows");
+      Assert.That(packets[2].PresentationTimestamp, Is.EqualTo(3));
+      Assert.That(packets[3].PresentationTimestamp, Is.EqualTo(4));
 
-      Assert.That(packets.Find(static packet => packet.PresentationTimestamp == 12).IsKeyFrame, Is.True,
+      Assert.That(packets.Find(static packet => packet.PresentationTimestamp == 14).IsKeyFrame, Is.True,
         "the next group opens with a key picture of its own");
       Assert.That(packets.FindAll(static packet => packet.IsKeyFrame), Has.Count.EqualTo(2));
 

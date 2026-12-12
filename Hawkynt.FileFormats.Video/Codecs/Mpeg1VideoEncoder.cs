@@ -16,8 +16,10 @@ namespace FileFormat.Codecs;
 /// <para/>
 /// B pictures are coded after the anchor that follows them in display order. <see cref="TryEncode"/>
 /// therefore buffers source pictures and may return a packet belonging to an earlier picture.
-/// Presentation timestamps stay with their pictures; decode timestamps consume the input timeline in
-/// coding order.
+/// A packet's decode timestamp is the presentation time handed in for the picture that arrived at
+/// that place of the input timeline; a picture's presentation timestamp carries the stream's reorder
+/// delay — its two bidirectional pictures' worth of frame duration — so that no packet is ever due
+/// for decoding after the picture it carries is due for display.
 /// <para/>
 /// Every anchor is reconstructed by this library's MPEG decoder before it becomes a reference. That
 /// keeps encoder and decoder prediction on the same quantised samples and prevents drift across P
@@ -68,6 +70,7 @@ public sealed class Mpeg1VideoEncoder : IVideoCodecEncoder<Mpeg1VideoEncoder> {
   private readonly int _macroblockWidth;
   private readonly int _macroblockHeight;
   private readonly int _frameRateCode;
+  private readonly long _reorderDelay;
   private readonly MpegVideoDecoder _reconstruction = new();
   private readonly List<PendingFrame> _pending = [];
   private readonly Queue<CodedPacket> _ready = new();
@@ -85,6 +88,7 @@ public sealed class Mpeg1VideoEncoder : IVideoCodecEncoder<Mpeg1VideoEncoder> {
     this._macroblockWidth = (this._width + 15) / 16;
     this._macroblockHeight = (this._height + 15) / 16;
     this._frameRateCode = frameRateCode;
+    this._reorderDelay = _B_FRAMES * VideoTiming.FrameDurationIn(stream.FrameRate, stream.TimeBase);
   }
 
   public static string CodecName => "MPEG-1 video (ISO/IEC 11172-2)";
@@ -250,7 +254,7 @@ public sealed class Mpeg1VideoEncoder : IVideoCodecEncoder<Mpeg1VideoEncoder> {
     return new(
       this._requested.Index,
       bytes,
-      PresentationTimestamp: presentationTimestamp,
+      PresentationTimestamp: presentationTimestamp + this._reorderDelay,
       DecodeTimestamp: decodeTimestamp,
       Duration: 1,
       IsKeyFrame: isKeyFrame);

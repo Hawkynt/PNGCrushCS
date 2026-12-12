@@ -37,7 +37,7 @@ internal sealed class H265VideoSequenceEncoder {
   private const int _GROUP_LENGTH = 12;
 
   /// <summary>How many bidirectional pictures sit between one anchor and the next.</summary>
-  private const int _BIDIRECTIONAL_COUNT = 2;
+  internal const int BidirectionalCount = 2;
 
   /// <summary>How many already reconstructed anchors remain available to a later picture.</summary>
   private const int _MAX_PAST_REFERENCES = 2;
@@ -103,9 +103,9 @@ internal sealed class H265VideoSequenceEncoder {
     // the order it decoded them, which for this sequence is the wrong order.
     var sps = H265PcmStillCodec._BuildSps(
       this._codedWidth, this._codedHeight, this._displayWidth, this._displayHeight, level,
-      maxDecPicBufferingMinus1: _BIDIRECTIONAL_COUNT + 1,
+      maxDecPicBufferingMinus1: BidirectionalCount + 1,
       log2MaxPocLsbMinus4: _LOG2_MAX_POC_LSB_MINUS4,
-      maxNumReorderPics: _BIDIRECTIONAL_COUNT,
+      maxNumReorderPics: BidirectionalCount,
       maxTransformHierarchyDepthInter: 1);
     this._sps = H265PcmStillCodec._MakeNal(H265NalUnitType.SequenceParameterSet, sps);
     this._pps = H265PcmStillCodec._MakeNal(H265NalUnitType.PictureParameterSet, H265PcmStillCodec._BuildPps());
@@ -144,7 +144,7 @@ internal sealed class H265VideoSequenceEncoder {
     }
 
     this._pending.Add(new(planes, index, presentationTimestamp));
-    if (this._pending.Count > _BIDIRECTIONAL_COUNT)
+    if (this._pending.Count > BidirectionalCount)
       this._EncodeGroup();
 
     return this._ready.TryDequeue(out coded);

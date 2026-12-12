@@ -63,13 +63,6 @@ internal static class StreamingOracle {
           described ??= encoder.DescribeStream();
         }
 
-        // The MPEG-2 encoder numbers decode order from zero, so a B-picture is decoded a frame after
-        // it is shown. Showing every picture one reorder delay later makes the timestamps ones a
-        // transport stream may carry — decode time never after presentation time.
-        var delay = packets.Max(static p => (p.DecodeTimestamp ?? 0) - (p.PresentationTimestamp ?? 0));
-        if (delay > 0)
-          packets = packets.Select(p => p with { PresentationTimestamp = p.PresentationTimestamp + delay }).ToList();
-
         _encoded[(codec, frames)] = made = (described!, [.. packets]);
       }
 

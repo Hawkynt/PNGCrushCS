@@ -17,7 +17,11 @@ namespace FileFormat.Codecs;
 /// between reference anchors; a macroblock that is exactly the rounded average of the two zero-motion
 /// references is coded as <c>B_Bi_16x16</c>, with <c>I_PCM</c> as its exact fallback. This exercises the
 /// real decoded-picture buffer, both reference lists and display/decode reordering without allowing a
-/// lossy transform/quantizer to contaminate later reference pictures.
+/// lossy transform/quantizer to contaminate later reference pictures. A packet's decode timestamp is
+/// the presentation time handed in for the picture that arrived at that place of the input timeline;
+/// a picture's presentation timestamp carries the stream's reorder delay — its one bidirectional
+/// picture's worth of frame duration — so that no packet is ever due for decoding after the picture
+/// it carries is due for display.
 /// <para/>
 /// Samples are emitted in the length-prefixed representation used by MP4, Matroska and FLV, with the
 /// SPS/PPS in an <c>AVCDecoderConfigurationRecord</c>. <c>H264VideoWriter</c> converts that same stream
@@ -49,6 +53,7 @@ public sealed class H264VideoEncoder : IVideoCodecEncoder<H264VideoEncoder> {
   private readonly int _codedHeight;
   private readonly int _macroblockWidth;
   private readonly int _macroblockHeight;
+  private readonly long _reorderDelay;
   private readonly byte[] _sequenceParameterSet;
   private readonly byte[] _pictureParameterSet;
   private readonly byte[] _configuration;
@@ -70,6 +75,8 @@ public sealed class H264VideoEncoder : IVideoCodecEncoder<H264VideoEncoder> {
     this._codedHeight = (this._height + 15) & ~15;
     this._macroblockWidth = this._codedWidth / 16;
     this._macroblockHeight = this._codedHeight / 16;
+    // One non-reference B picture sits between reference anchors, so the stream reorders by one.
+    this._reorderDelay = VideoTiming.FrameDurationIn(stream.FrameRate, stream.TimeBase);
 
     this._sequenceParameterSet = this._SequenceParameterSet();
     this._pictureParameterSet = _PictureParameterSet();
@@ -732,7 +739,7 @@ public sealed class H264VideoEncoder : IVideoCodecEncoder<H264VideoEncoder> {
     return new(
       this._requested.Index,
       sample,
-      PresentationTimestamp: frame.PresentationTimestamp,
+      PresentationTimestamp: frame.PresentationTimestamp + this._reorderDelay,
       DecodeTimestamp: decodeTimestamp,
       Duration: 1,
       IsKeyFrame: keyFrame);

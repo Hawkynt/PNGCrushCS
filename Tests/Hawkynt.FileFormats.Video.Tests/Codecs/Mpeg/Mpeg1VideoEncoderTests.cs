@@ -31,8 +31,10 @@ public sealed class Mpeg1VideoEncoderTests {
     // as though every picture were a seek point.
     Assert.That(packets.Select(static packet => packet.IsKeyFrame).ToArray(),
       Is.EqualTo(new[] { true, false, false }));
+    // Three pictures never realise a B picture, yet the encoder's group structure states a
+    // two-picture reorder delay up front, so the whole timeline carries its pre-roll.
     Assert.That(packets.Select(static packet => packet.PresentationTimestamp).ToArray(),
-      Is.EqualTo(new long?[] { 0, 1, 2 }));
+      Is.EqualTo(new long?[] { 2, 3, 4 }));
 
     Assert.That(packets[0].Data.Span[..4].ToArray(),
       Is.EqualTo(new byte[] { 0x00, 0x00, 0x01, MpegStartCode.SequenceHeader }));

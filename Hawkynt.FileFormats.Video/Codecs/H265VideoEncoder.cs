@@ -25,6 +25,11 @@ namespace FileFormat.Codecs;
 /// Samples are carried in the length-prefixed form used by ISO media and Matroska, with the VPS, SPS
 /// and PPS in the accompanying <c>HEVCDecoderConfigurationRecord</c>. A raw Annex B writer is a
 /// container concern and may translate that representation without changing the coded picture.
+/// <para/>
+/// A packet's decode timestamp is the presentation time handed in for the picture that arrived at
+/// that place of the input timeline; a picture's presentation timestamp carries the stream's reorder
+/// delay — its bidirectional pictures' worth of frame duration — so that no packet is ever due for
+/// decoding after the picture it carries is due for display.
 /// </remarks>
 [VerifiedBy(ConformanceOracle.FFmpeg)]
 public sealed class H265VideoEncoder : IVideoCodecEncoder<H265VideoEncoder> {
@@ -32,11 +37,15 @@ public sealed class H265VideoEncoder : IVideoCodecEncoder<H265VideoEncoder> {
   private static readonly CodecTag _codec = CodecTag.FromCharacters("hvc1");
 
   private readonly MediaStreamInfo _requested;
+  private readonly long _reorderDelay;
   private MediaStreamInfo? _stream;
   private byte[]? _configuration;
   private H265VideoSequenceEncoder? _sequence;
 
-  private H265VideoEncoder(MediaStreamInfo stream) => this._requested = stream;
+  private H265VideoEncoder(MediaStreamInfo stream) {
+    this._requested = stream;
+    this._reorderDelay = H265VideoSequenceEncoder.BidirectionalCount * VideoTiming.FrameDurationIn(stream.FrameRate, stream.TimeBase);
+  }
 
   public static string CodecName => H265VideoDecoder.CodecName;
 
@@ -77,7 +86,7 @@ public sealed class H265VideoEncoder : IVideoCodecEncoder<H265VideoEncoder> {
       return false;
     }
 
-    packet = _ToPacket(this._requested.Index, coded);
+    packet = _ToPacket(coded);
     return true;
   }
 
@@ -87,14 +96,14 @@ public sealed class H265VideoEncoder : IVideoCodecEncoder<H265VideoEncoder> {
       yield break;
 
     foreach (var coded in this._sequence.Flush())
-      yield return _ToPacket(this._requested.Index, coded);
+      yield return _ToPacket(coded);
   }
 
-  private static CodedPacket _ToPacket(int streamIndex, H265VideoSequenceEncoder.Coded coded)
+  private CodedPacket _ToPacket(H265VideoSequenceEncoder.Coded coded)
     => new(
-      StreamIndex: streamIndex,
+      StreamIndex: this._requested.Index,
       Data: coded.Sample,
-      PresentationTimestamp: coded.PresentationTimestamp,
+      PresentationTimestamp: coded.PresentationTimestamp + this._reorderDelay,
       DecodeTimestamp: coded.DecodeTimestamp,
       IsKeyFrame: coded.IsKeyFrame);
 
