@@ -41,9 +41,12 @@ namespace FileFormat.Codecs;
 /// rate bound. A picture that still cannot fit at code 31 is refused rather than labelled Main Level
 /// while violating the level it declares.
 /// <para/>
-/// Every packet repeats the sequence header and sequence extension before its picture. H.262 permits
-/// repeated sequence headers; an I packet is therefore independently decodable and a decoder joining
-/// on a predicted packet still learns the geometry before the next key frame.
+/// Every I packet carries the sequence header and sequence extension before its picture, and no
+/// other packet does. H.262 permits repeated sequence headers, so an I packet is independently
+/// decodable wherever a decoder or a segmenter may join a stream. A predicted packet carries none:
+/// a decoder joining on one has no reference to predict from in any case, and a header in front of
+/// it would tell the MPEG program stream reader — which flags an access unit that carries a sequence
+/// header as a point decoding may begin at — that decoding may begin where it may not.
 /// </remarks>
 [VerifiedBy(ConformanceOracle.FFmpeg)]
 public sealed class Mpeg2VideoEncoder : IVideoCodecEncoder<Mpeg2VideoEncoder> {
@@ -296,8 +299,10 @@ public sealed class Mpeg2VideoEncoder : IVideoCodecEncoder<Mpeg2VideoEncoder> {
       throw new InvalidOperationException("A bidirectionally coded MPEG-2 picture needs both forward and backward references.");
 
     var writer = new MpegBitWriter();
-    this._WriteSequenceHeader(writer);
-    _WriteSequenceExtension(writer);
+    if (codingType == MpegPictureDecoder.IntraCoded) {
+      this._WriteSequenceHeader(writer);
+      _WriteSequenceExtension(writer);
+    }
     _WritePictureHeader(writer, codingType, displayNumber);
     _WritePictureCodingExtension(writer, codingType);
 

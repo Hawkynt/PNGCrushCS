@@ -80,6 +80,57 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void SteppingBackwardThroughAnMpeg2GroupWithBPicturesGivesEveryPicture() {
+    using var scratch = new ScratchFolder("video-mpeg2-backward");
+    const int frames = 16;
+
+    // MPEG-2 is lossy, so the pictures to compare against are the ones a decoder reads back from
+    // the written file, not the ones that went in. Sixteen frames span two key pictures with the
+    // bidirectional pictures between them, so a backward step restarts mid-stream, not only at 0.
+    var requested = new MediaStreamInfo {
+      Index = 0,
+      Kind = MediaStreamKind.Video,
+      Codec = CodecTag.FromCharacters("MPG2"),
+      Handler = CodecTag.FromCharacters("MPG2"),
+      Width = 32,
+      Height = 16,
+      TimeBase = new Rational(1, 25),
+      FrameRate = new Rational(25, 1),
+    };
+    var encoder = VideoFormatRegistry.CreateEncoder(requested);
+    var packets = new List<CodedPacket>();
+    for (var i = 0; i < frames; ++i)
+      if (encoder.TryEncode(ViewerTestPictures.Flat(32, 16, (byte)(i * 4), (byte)(200 - i * 3), (byte)(i * 2)), i, out var packet))
+        packets.Add(packet);
+    packets.AddRange(encoder.Flush());
+
+    Assert.Multiple(() => {
+      Assert.That(packets, Has.Count.EqualTo(frames));
+      Assert.That(packets.Count(static p => p.IsKeyFrame), Is.GreaterThan(1),
+        "a clip with one key frame would only ever restart at the beginning, testing nothing of the middle");
+    });
+
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.mpg"));
+    File.WriteAllBytes(file.FullName, VideoFormatRegistry.Mux(VideoFormat.MpegProgramStream, [encoder.DescribeStream()], packets));
+
+    var expected = _Frames(file);
+    Assert.That(expected, Has.Count.EqualTo(frames));
+
+    var video = VideoService.Open(file);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.FrameCount, Is.EqualTo(frames));
+
+    for (var i = 0; i < frames; ++i)
+      Assert.That(video.Frame(i)!.ToRgb24(), Is.EqualTo(expected[i]), $"forward, frame {i}");
+
+    // Back one picture at a time from the end: every step back restarts at the nearest key frame
+    // and re-decodes the references a bidirectional picture predicts from, and the picture that
+    // comes back must be the picture that went out.
+    for (var i = frames - 1; i >= 0; --i)
+      Assert.That(video.Frame(i)!.ToRgb24(), Is.EqualTo(expected[i]), $"backward, frame {i}");
+  }
+
+  [Test]
   public void TheFolderListsAVideoByItsBytesEvenUnderAForeignName() {
     using var scratch = new ScratchFolder("video-list");
     _Film(scratch.Directory, "clip.avi");
@@ -445,17 +496,18 @@ public sealed class VideoServiceTests {
     Assert.That(Directory.GetFiles(target.DirectoryName!).Length, Is.GreaterThan(1), "the segments are written beside the manifest");
     Assert.That(VideoFormatRegistry.Detect(new FileInfo(target.FullName)), Is.EqualTo(manifest));
 
-    // Load: it opens and steps through. Forward only: stepping back restarts at a key frame, which
-    // MPEG-2 with B-pictures does not survive in the viewer whatever container it comes in.
+    // Load: it opens and steps through every picture forward, then back again. Every step back
+    // restarts the decoder at the nearest key packet and re-decodes the references the picture it
+    // lands on predicts from — the bidirectional pictures in particular, which a restart that
+    // misplaces the key packet's own picture by a slot hands back the wrong ones.
     var video = VideoService.Open(target);
     Assert.That(video, Is.Not.Null);
     var expected = _Frames(source);
-    Assert.Multiple(() => {
-      Assert.That(video!.FrameCount, Is.EqualTo(expected.Count));
-      Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
-      Assert.That(video.Frame(30)!.ToRgb24(), Is.EqualTo(expected[30]));
-      Assert.That(video.Frame(expected.Count - 1)!.ToRgb24(), Is.EqualTo(expected[^1]));
-    });
+    Assert.That(video!.FrameCount, Is.EqualTo(expected.Count));
+    for (var i = 0; i < expected.Count; ++i)
+      Assert.That(video.Frame(i)!.ToRgb24(), Is.EqualTo(expected[i]), $"forward, frame {i}");
+    for (var i = expected.Count - 1; i >= 0; --i)
+      Assert.That(video.Frame(i)!.ToRgb24(), Is.EqualTo(expected[i]), $"backward, frame {i}");
 
     // Convert back out: the packets survive the trip through the manifest unchanged.
     var back = new FileInfo(Path.Combine(scratch.Directory.FullName, "back.mkv"));
