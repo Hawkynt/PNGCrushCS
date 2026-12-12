@@ -48,8 +48,8 @@ issue quotes the recorded blocker and the route around it.
 | [Screen-capture video](#screen-capture-video) | [#526](https://github.com/Hawkynt/PNGCrushCS/issues/526) | 0 | 10 | 0 | 0 | 10 |
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 9 | 0 | 0 | 9 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 6 | 7 | 0 | 13 |
-| [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 2 | 0 | 2 |
-| **All** | | **549** | **145** | **250** | **2** | **946** |
+| [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 1 | 0 | 1 |
+| **All** | | **549** | **145** | **249** | **2** | **945** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -1116,4 +1116,3 @@ Raw codec byte streams and adaptive-streaming manifests. Tracked in [#529](https
 | Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
 | Adobe HTTP Dynamic Streaming manifest (F4M) / F4F fragments | Container | `.f4m`, `.f4f` | demux + mux | missing | low | [#1573](https://github.com/Hawkynt/PNGCrushCS/issues/1573) |
-| Microsoft Smooth Streaming manifest (ISM/ISMC) | Container | `.ismc`, `.ism`, `.isml` | demux + mux | missing | low | [#1577](https://github.com/Hawkynt/PNGCrushCS/issues/1577) |

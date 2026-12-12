@@ -9934,6 +9934,154 @@ Implements `IVideoContainerWriter<SmjpegWriter>`, `IVideoFormatMetadata<SmjpegWr
 | `Finish` | `byte[] Finish()` |  |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
+### Namespace `FileFormat.SmoothStreaming`
+
+[`SmoothStreamingChunk`](#smoothstreamingchunk) · [`SmoothStreamingContainer`](#smoothstreamingcontainer) · [`SmoothStreamingManifest`](#smoothstreamingmanifest) · [`SmoothStreamingProtectionHeader`](#smoothstreamingprotectionheader) · [`SmoothStreamingQualityLevel`](#smoothstreamingqualitylevel) · [`SmoothStreamingStreamIndex`](#smoothstreamingstreamindex) · [`SmoothStreamingWriter`](#smoothstreamingwriter) · [`SmoothStreamingWriterOptions`](#smoothstreamingwriteroptions)
+
+#### `SmoothStreamingChunk`
+
+One expanded `c` element: one fragment of one quality level's timeline.
+
+Implements `IEquatable<SmoothStreamingChunk>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `SmoothStreamingChunk` | `SmoothStreamingChunk()` |  |
+| `Duration` | `long Duration { get; init; }` | The fragment's duration in the stream's time scale. |
+| `Number` | `int Number { get; init; }` | The fragment's number within its stream index; zero-based. |
+| `Repeat` | `int Repeat { get; init; }` | The repeat count the `c` element carried; one where it carried none. |
+| `Samples` | `IReadOnlyDictionary<int, byte[]> Samples { get; init; }` | The fragment's sample data, where the stream states `ManifestOutput` and the fragment carries an `f` element: track index to bytes. |
+| `StartTimeStated` | `bool StartTimeStated { get; init; }` | Whether the manifest stated the start time explicitly (start-time coding) or it was counted up from the durations (duration coding). |
+| `Start` | `long Start { get; init; }` | The fragment's start time in the stream's time scale. |
+
+#### `SmoothStreamingContainer`
+
+A Microsoft Smooth Streaming presentation (MS-SSTR): a client manifest and the PIFF fragments it addresses — one `moof` and `mdat` pair per fragment per quality level, timed by a `tfxd` fragment extension — demuxed as one film.
+
+Implements `IVideoContainerReader<SmoothStreamingContainer>`, `IVideoFormatMetadata<SmoothStreamingContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `IsEncrypted` | `bool IsEncrypted { get; }` | Whether the manifest states any content protection. |
+| `Location` | `string Location { get; }` | The manifest's absolute URI, or `null` when it was handed over as bytes. |
+| `Manifest` | `SmoothStreamingManifest Manifest { get; }` | The parsed client manifest. |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `FromBytes` | `static SmoothStreamingContainer FromBytes(byte[] data)` | Opens a client manifest from its bytes; only absolute references can be followed. |
+| `FromFile` | `static SmoothStreamingContainer FromFile(FileInfo file)` | Opens a client manifest file, resolving its fragment references against the folder it is in. |
+| `FromSpan` | `static SmoothStreamingContainer FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` | An XML document whose root is `SmoothStreamingMedia`. |
+| `Metadata` | `static VideoMetadata Metadata(SmoothStreamingContainer container)` |  |
+| `ReadPacketsFrom` | `static IEnumerable<CodedPacket> ReadPacketsFrom(SmoothStreamingContainer container, double seconds)` | The packets from the fragment holding `seconds` on, found through the timeline the manifest's `c` elements state — or through the fragments on disk where they disagree — starting at a key frame. |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(SmoothStreamingContainer container)` | Every packet of every quality level, interleaved by decode time. |
+| `ReadSelfContained` | `static byte[] ReadSelfContained(FileInfo file)` | The manifest with its fragment references made absolute, so its bytes still lead to the fragments beside the file. |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(SmoothStreamingContainer container)` |  |
+
+#### `SmoothStreamingManifest`
+
+A Microsoft Smooth Streaming client manifest (MS-SSTR): the `SmoothStreamingMedia` document that describes a film as a timeline of fragments per stream, with the fragment files addressed through URL patterns.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `SmoothStreamingManifest` | `SmoothStreamingManifest()` |  |
+| `DefaultTimeScale` | `const long DefaultTimeScale` | The time scale MS-SSTR counts fragments in when nothing else is stated: 10 million ticks per second. §2.2.4. |
+| `Duration` | `long Duration { get; init; }` | The presentation's duration in the manifest's time scale. |
+| `DvrWindowLength` | `long? DvrWindowLength { get; init; }` | The live presentation's DVR window length in ticks, where stated. |
+| `IsEncrypted` | `bool IsEncrypted { get; }` | Whether the manifest states any content protection at all. |
+| `IsLive` | `bool IsLive { get; init; }` | Whether the manifest describes a live presentation. |
+| `LookaheadCount` | `int? LookaheadCount { get; init; }` | The live presentation's lookahead fragment count, where stated. |
+| `MajorVersion` | `int MajorVersion { get; init; }` | The manifest's major version; 2 is the only one MS-SSTR defines. |
+| `MinorVersion` | `int MinorVersion { get; init; }` | The manifest's minor version; 2 is what permits `c` elements to repeat. |
+| `ProtectionHeaders` | `IReadOnlyList<SmoothStreamingProtectionHeader> ProtectionHeaders { get; init; }` | The protection headers of the manifest's `Protection` element, where it has one. |
+| `Seconds` | `double? Seconds { get; }` | The duration in seconds, or `null` where the manifest states none it can use. |
+| `StreamIndices` | `IReadOnlyList<SmoothStreamingStreamIndex> StreamIndices { get; init; }` | The stream indices, in document order. |
+| `TimeScale` | `long TimeScale { get; init; }` | The manifest's time scale; 10 million when it states none. |
+| `LooksLikeManifest` | `static bool LooksLikeManifest(ReadOnlySpan<byte> data)` | Whether the given bytes open as a Smooth Streaming client manifest: an XML document whose root is `SmoothStreamingMedia`. |
+| `Parse` | `static SmoothStreamingManifest Parse(string text, string location)` | Parses a client manifest whose relative references resolve against `location`. |
+
+#### `SmoothStreamingProtectionHeader`
+
+One `ProtectionHeader` of the manifest's `Protection` element: a DRM system's header, base64 coded. MS-SSTR §2.2.6.
+
+Implements `IEquatable<SmoothStreamingProtectionHeader>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `SmoothStreamingProtectionHeader` | `SmoothStreamingProtectionHeader(string SystemId, byte[] Data)` | One `ProtectionHeader` of the manifest's `Protection` element: a DRM system's header, base64 coded. MS-SSTR §2.2.6. |
+| `Data` | `byte[] Data { get; init; }` | The header's bytes. |
+| `SystemId` | `string SystemId { get; init; }` | The DRM system's GUID, braces and all as the manifest states them. |
+
+#### `SmoothStreamingQualityLevel`
+
+One `QualityLevel` (a rendition) of a stream: one track's codec configuration and bitrate.
+
+Implements `IEquatable<SmoothStreamingQualityLevel>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `SmoothStreamingQualityLevel` | `SmoothStreamingQualityLevel()` |  |
+| `AudioTag` | `int AudioTag { get; init; }` | The wave-format tag of an audio rendition: 1 PCM, 85 MP3, 353 WMA, 255 AAC, 65534 extensible. MS-SSTR §2.2.4.2. |
+| `Bitrate` | `long Bitrate { get; init; }` | The rendition's average bitrate in bits per second. |
+| `BitsPerSample` | `int BitsPerSample { get; init; }` |  |
+| `Channels` | `int Channels { get; init; }` |  |
+| `CodecPrivateData` | `byte[] CodecPrivateData { get; init; }` | The codec's out-of-band configuration, hex coded as the manifest states it: an Annex B parameter set pair for `H264`, whatever the codec needs for the rest. |
+| `FourCC` | `string FourCC { get; init; }` | The codec's four-character code: `H264`, `WVC1`, `AACL`, `WMAP`, `MP3`, `PCM`… |
+| `Index` | `int Index { get; init; }` | The rendition's index within its stream index; zero-based and dense in what is written. |
+| `MaxHeight` | `int MaxHeight { get; init; }` |  |
+| `MaxWidth` | `int MaxWidth { get; init; }` |  |
+| `PacketSize` | `int PacketSize { get; init; }` |  |
+| `SamplingRate` | `long SamplingRate { get; init; }` |  |
+
+#### `SmoothStreamingStreamIndex`
+
+One `StreamIndex` of a Smooth Streaming client manifest: one stream of the film, cut into fragments ("chunks"), with one `QualityLevel` per rendition.
+
+Implements `IEquatable<SmoothStreamingStreamIndex>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `SmoothStreamingStreamIndex` | `SmoothStreamingStreamIndex()` |  |
+| `Chunks` | `IReadOnlyList<SmoothStreamingChunk> Chunks { get; init; }` | The fragment timeline, with every `c` element expanded to its own entry. |
+| `DisplayHeight` | `int DisplayHeight { get; init; }` |  |
+| `DisplayWidth` | `int DisplayWidth { get; init; }` |  |
+| `Language` | `string Language { get; init; }` | The stream's language, where the manifest states one. |
+| `ManifestOutput` | `bool ManifestOutput { get; init; }` | Whether the stream's manifest output carries sample data inline (the `f` elements). |
+| `MaxHeight` | `int MaxHeight { get; init; }` |  |
+| `MaxWidth` | `int MaxWidth { get; init; }` | The largest picture width and height the quality levels of this stream reach. |
+| `Name` | `string Name { get; init; }` | The stream's name, where the manifest states one. |
+| `QualityLevels` | `IReadOnlyList<SmoothStreamingQualityLevel> QualityLevels { get; init; }` | The renditions of this stream, in index order. |
+| `TimeScale` | `long TimeScale { get; init; }` | The time scale the `c` elements' times count in; the manifest's when it states none. |
+| `Type` | `string Type { get; init; }` | The stream's kind: `video`, `audio` or `text`. |
+| `Url` | `string Url { get; init; }` | The addressing pattern of the fragment files, with its `{bitrate}` and `{start time}` placeholders intact. |
+
+#### `SmoothStreamingWriter`
+
+Writes a Microsoft Smooth Streaming presentation (MS-SSTR): one client manifest and, per quality level, a folder of `FragmentInfo` and `Fragments` files — each a `moof` and `mdat` pair timed by a `tfxd` fragment extension — at key frames.
+
+Implements `IVideoContainerWriter<SmoothStreamingWriter>`, `IVideoFormatMetadata<SmoothStreamingWriter>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Create` | `static SmoothStreamingWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
+| `Create` | `static SmoothStreamingWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata, SmoothStreamingWriterOptions options)` | Begins a presentation cut as `options` asks. |
+| `FinishFiles` | `IReadOnlyList<ContainerFile> FinishFiles(string fileName)` | The manifest named `fileName` and, beside it, every quality level's `QualityLevels(bitrate)` folder with its `FragmentInfo` and `Fragments` files. |
+| `Finish` | `byte[] Finish()` | Refused by name. A Smooth Streaming presentation is a manifest plus its fragment files; the manifest's `Url` is an addressing pattern with no sanctioned place to inline fragment data, so there is no honest one-array form. Write the presentation to files instead — `FinishFiles`, `VideoFormatRegistry.MuxToFile`, `VideoIO.Mux(FileInfo, …)`. |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
+
+#### `SmoothStreamingWriterOptions`
+
+How a Smooth Streaming presentation is cut.
+
+Implements `IEquatable<SmoothStreamingWriterOptions>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `SmoothStreamingWriterOptions` | `SmoothStreamingWriterOptions()` |  |
+| `Default` | `static readonly SmoothStreamingWriterOptions Default` | The defaults: fragments of at least five seconds — FFmpeg's `smoothstreaming` muxer's `min_fragment_duration` default is the same five. |
+| `MinFragmentDuration` | `double MinFragmentDuration { get; init; }` | The duration a fragment is cut at, at the first video key frame on or after it. |
+
 ### Namespace `FileFormat.Str`
 
 [`StrContainer`](#strcontainer) · [`StrWriter`](#strwriter)
@@ -10440,24 +10588,26 @@ Supported video containers, auto-generated from discovered IVideoContainerReader
 | `SmackerWriter` | `96` |  |
 | `Smjpeg` | `97` |  |
 | `SmjpegWriter` | `98` |  |
-| `Str` | `99` |  |
-| `StrWriter` | `100` |  |
-| `Tmv` | `101` |  |
-| `TmvWriter` | `102` |  |
-| `TransportStream` | `103` |  |
-| `TransportStreamWriter` | `104` |  |
-| `Vc1Rcv` | `105` |  |
-| `Vc1RcvWriter` | `106` |  |
-| `Vc1Video` | `107` |  |
-| `Vc1VideoWriter` | `108` |  |
-| `Vmd` | `109` |  |
-| `VmdWriter` | `110` |  |
-| `Vqa` | `111` |  |
-| `VqaWriter` | `112` |  |
-| `VvcVideo` | `113` |  |
-| `VvcVideoWriter` | `114` |  |
-| `Yuv4Mpeg` | `115` |  |
-| `Yuv4MpegWriter` | `116` |  |
+| `SmoothStreaming` | `99` |  |
+| `SmoothStreamingWriter` | `100` |  |
+| `Str` | `101` |  |
+| `StrWriter` | `102` |  |
+| `Tmv` | `103` |  |
+| `TmvWriter` | `104` |  |
+| `TransportStream` | `105` |  |
+| `TransportStreamWriter` | `106` |  |
+| `Vc1Rcv` | `107` |  |
+| `Vc1RcvWriter` | `108` |  |
+| `Vc1Video` | `109` |  |
+| `Vc1VideoWriter` | `110` |  |
+| `Vmd` | `111` |  |
+| `VmdWriter` | `112` |  |
+| `Vqa` | `113` |  |
+| `VqaWriter` | `114` |  |
+| `VvcVideo` | `115` |  |
+| `VvcVideoWriter` | `116` |  |
+| `Yuv4Mpeg` | `117` |  |
+| `Yuv4MpegWriter` | `118` |  |
 
 #### `VideoFormatEntry`
 
