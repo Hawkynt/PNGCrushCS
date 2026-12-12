@@ -13,8 +13,13 @@ namespace FileFormat.Codecs;
 /// <remarks>
 /// Pictures arrive in display order. Ordinary anchor intervals are coded as <c>I/P B B</c> in
 /// display order and emitted as <c>I/P B B</c> only after the following anchor has been encoded,
-/// which puts the bitstream itself into MPEG decode order. Presentation timestamps stay attached to
-/// their pictures while decode timestamps consume the input timeline in emitted order.
+/// which puts the bitstream itself into MPEG decode order. A packet's decode timestamp is the
+/// presentation time handed in for the picture that arrived at that place of the input timeline, so
+/// decode times run in emitted order from the first time in. A picture's presentation timestamp
+/// carries the stream's reorder delay — its two bidirectional pictures' worth of frame duration —
+/// so that no packet is ever due for decoding after the picture it carries is due for display: a
+/// B picture is emitted before the pictures it displays ahead of, and without the delay its decode
+/// time would fall after its own presentation time.
 /// <para/>
 /// P pictures predict from the reconstructed anchor before them. A B macroblock searches both the
 /// preceding and the following reconstructed anchor and then codes whichever of Table B.4's three
@@ -73,6 +78,7 @@ public sealed class Mpeg2VideoEncoder : IVideoCodecEncoder<Mpeg2VideoEncoder> {
   private readonly int _macroblockHeight;
   private readonly int _frameRateCode;
   private readonly Rational _frameRate;
+  private readonly long _reorderDelay;
   private readonly MpegVideoDecoder _reconstruction = new();
   private readonly List<PendingFrame> _pending = [];
   private readonly Queue<CodedPacket> _ready = new();
@@ -92,6 +98,7 @@ public sealed class Mpeg2VideoEncoder : IVideoCodecEncoder<Mpeg2VideoEncoder> {
     this._macroblockHeight = this._codedHeight >> 4;
     this._frameRateCode = frameRateCode;
     this._frameRate = frameRate;
+    this._reorderDelay = _B_FRAMES * VideoTiming.FrameDurationIn(frameRate, stream.TimeBase);
   }
 
   public static string CodecName => "MPEG-2 video (ISO/IEC 13818-2)";
@@ -271,7 +278,7 @@ public sealed class Mpeg2VideoEncoder : IVideoCodecEncoder<Mpeg2VideoEncoder> {
     return new(
       this._requested.Index,
       bytes,
-      PresentationTimestamp: presentationTimestamp,
+      PresentationTimestamp: presentationTimestamp + this._reorderDelay,
       DecodeTimestamp: decodeTimestamp,
       IsKeyFrame: isKeyFrame);
   }

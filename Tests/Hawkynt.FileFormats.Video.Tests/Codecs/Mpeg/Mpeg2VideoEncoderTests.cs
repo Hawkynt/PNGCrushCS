@@ -73,7 +73,8 @@ public sealed class Mpeg2VideoEncoderTests {
       Assert.That(hasPicture, Is.True);
       Assert.That(hasSlice, Is.True);
       Assert.That(packet.IsKeyFrame, Is.True);
-      Assert.That(packet.PresentationTimestamp, Is.EqualTo(7));
+      Assert.That(packet.PresentationTimestamp, Is.EqualTo(9),
+        "the first picture is shown two frame durations after the decode timeline starts — the stream's reorder delay");
       Assert.That(packet.DecodeTimestamp, Is.EqualTo(7));
     });
   }
@@ -102,7 +103,7 @@ public sealed class Mpeg2VideoEncoderTests {
 
   [Test]
   [Category("Unit")]
-  public void BFramesDelayPacketsAndPreservePresentationAndDecodeTimelines() {
+  public void BFramesDelayPacketsAndDelayEveryPresentationTimeByTheReorderDelay() {
     var encoder = Mpeg2VideoEncoder.Create(_Stream(32, 32));
     var packets = new List<CodedPacket>();
 
@@ -113,12 +114,38 @@ public sealed class Mpeg2VideoEncoderTests {
     packets.AddRange(encoder.Flush());
 
     Assert.Multiple(() => {
+      // Emission order is I0 P3 B1 B2 P4; every presentation time carries the two-picture reorder
+      // delay, so decode times stay at or before the presentation time of the packet carrying them.
       Assert.That(packets.Select(static packet => packet.PresentationTimestamp),
-        Is.EqualTo(new long?[] { 0, 3, 1, 2, 4 }));
+        Is.EqualTo(new long?[] { 2, 5, 3, 4, 6 }));
       Assert.That(packets.Select(static packet => packet.DecodeTimestamp),
         Is.EqualTo(new long?[] { 0, 1, 2, 3, 4 }));
       Assert.That(packets.Select(static packet => packet.IsKeyFrame),
         Is.EqualTo(new[] { true, false, false, false, false }));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void NoPacketIsDueForDecodingAfterThePictureItCarriesIsDueForDisplay() {
+    var encoder = Mpeg2VideoEncoder.Create(_Stream(32, 32));
+    var packets = new List<CodedPacket>();
+
+    for (var index = 0; index < 13; ++index)
+      if (encoder.TryEncode(_Picture(32, 32, index), index, out var packet))
+        packets.Add(packet);
+
+    packets.AddRange(encoder.Flush());
+
+    Assert.Multiple(() => {
+      Assert.That(packets, Is.Not.Empty);
+      Assert.That(packets.Where(static packet => packet.DecodeTimestamp > packet.PresentationTimestamp),
+        Is.Empty,
+        "a B picture is emitted before the pictures it displays ahead of; without the reorder delay "
+        + "its decode time would fall after its own presentation time");
+      Assert.That(packets.Select(static packet => packet.DecodeTimestamp),
+        Is.EqualTo(Enumerable.Range(0, packets.Count).Select(static i => (long?)i)),
+        "decode times run in emitted order from the first time handed in");
     });
   }
 
@@ -138,10 +165,10 @@ public sealed class Mpeg2VideoEncoderTests {
       static packet => _PictureCodingType(packet.Data.Span));
 
     Assert.Multiple(() => {
-      Assert.That(codingTypes[0], Is.EqualTo(MpegPictureDecoder.IntraCoded));
-      Assert.That(codingTypes[1], Is.EqualTo(MpegPictureDecoder.BidirectionallyCoded));
-      Assert.That(codingTypes[2], Is.EqualTo(MpegPictureDecoder.BidirectionallyCoded));
-      Assert.That(codingTypes[3], Is.EqualTo(MpegPictureDecoder.PredictiveCoded));
+      Assert.That(codingTypes[2], Is.EqualTo(MpegPictureDecoder.IntraCoded));
+      Assert.That(codingTypes[3], Is.EqualTo(MpegPictureDecoder.BidirectionallyCoded));
+      Assert.That(codingTypes[4], Is.EqualTo(MpegPictureDecoder.BidirectionallyCoded));
+      Assert.That(codingTypes[5], Is.EqualTo(MpegPictureDecoder.PredictiveCoded));
     });
   }
 
@@ -208,13 +235,13 @@ public sealed class Mpeg2VideoEncoderTests {
         packets.Add(packet);
 
     packets.AddRange(encoder.Flush());
-    var key = packets.Single(static packet => packet.PresentationTimestamp == 12);
+    var key = packets.Single(static packet => packet.PresentationTimestamp == 14);
     var keyAt = packets.IndexOf(key);
 
     Assert.Multiple(() => {
       Assert.That(key.IsKeyFrame, Is.True);
       Assert.That(packets.Take(keyAt).TakeLast(2).Select(static packet => packet.PresentationTimestamp),
-        Is.EqualTo(new long?[] { 10, 11 }));
+        Is.EqualTo(new long?[] { 12, 13 }));
       Assert.That(_PictureCodingType(packets[keyAt - 2].Data.Span), Is.EqualTo(MpegPictureDecoder.PredictiveCoded));
       Assert.That(_PictureCodingType(packets[keyAt - 1].Data.Span), Is.EqualTo(MpegPictureDecoder.PredictiveCoded));
     });
@@ -273,8 +300,8 @@ public sealed class Mpeg2VideoEncoderTests {
         packets.Add(packet);
 
     packets.AddRange(encoder.Flush());
-    var intraBytes = packets.Single(static packet => packet.PresentationTimestamp == 0).Data.Length;
-    var smallestPredicted = packets.Where(static packet => packet.PresentationTimestamp != 0).Min(static packet => packet.Data.Length);
+    var intraBytes = packets.Single(static packet => packet.PresentationTimestamp == 2).Data.Length;
+    var smallestPredicted = packets.Where(static packet => packet.PresentationTimestamp != 2).Min(static packet => packet.Data.Length);
 
     Assert.That(smallestPredicted, Is.LessThan(intraBytes / 2d),
       $"the smallest settled predicted picture is {smallestPredicted} bytes against {intraBytes} for the intra one");
@@ -293,8 +320,8 @@ public sealed class Mpeg2VideoEncoderTests {
         packets.Add(packet);
 
     packets.AddRange(encoder.Flush());
-    var intraBytes = packets.Single(static packet => packet.PresentationTimestamp == 0).Data.Length;
-    var averagePredicted = packets.Where(static packet => packet.PresentationTimestamp != 0)
+    var intraBytes = packets.Single(static packet => packet.PresentationTimestamp == 2).Data.Length;
+    var averagePredicted = packets.Where(static packet => packet.PresentationTimestamp != 2)
       .Average(static packet => packet.Data.Length);
 
     Assert.That(averagePredicted, Is.LessThan(intraBytes * 0.9),
