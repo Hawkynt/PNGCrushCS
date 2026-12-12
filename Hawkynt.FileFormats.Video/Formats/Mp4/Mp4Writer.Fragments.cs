@@ -138,12 +138,48 @@ public sealed partial class Mp4Writer {
       return output.ToArray();
     }
 
+    /// <summary>How a fragment's clock is stated: a <c>tfdt</c> decode time, as DASH and CMAF write
+    /// it, or a <c>tfxd</c> fragment extension stating the fragment's first sample's presentation
+    /// time and duration, as Smooth Streaming (PIFF) writes it — MS-SSTR §2.2.4.4 and FFmpeg's Smooth
+    /// Streaming muxer.</summary>
+    internal enum Mode {
+
+      /// <summary>A <c>traf</c> carrying a <c>tfdt</c> decode time.</summary>
+      Dash,
+
+      /// <summary>A <c>traf</c> carrying a <c>tfxd</c> fragment extension instead.</summary>
+      Ism,
+    }
+
     /// <summary>
     /// One media segment holding the given packets: <c>styp</c>, <c>moof</c> and <c>mdat</c>.
     /// </summary>
     /// <param name="sequenceNumber">The fragment's <c>mfhd</c> sequence number, from one.</param>
     /// <param name="packets">Indices of the packets it holds, in storage order.</param>
     internal byte[] MediaSegment(uint sequenceNumber, IReadOnlyList<int> packets) {
+      var (moof, mdat) = _Fragment(sequenceNumber, packets, Mode.Dash);
+      using var segment = new MemoryStream();
+      ContainerWriterTools.WriteBox(segment, "styp", body => {
+        ContainerWriterTools.WriteAscii(body, "msdh");
+        ContainerWriterTools.WriteUInt32BigEndian(body, 0);
+        ContainerWriterTools.WriteAscii(body, "msdh");
+        ContainerWriterTools.WriteAscii(body, "msix");
+      });
+      segment.Write(moof);
+      segment.Write(mdat);
+      return segment.ToArray();
+    }
+
+    /// <summary>
+    /// One Smooth Streaming fragment's <c>moof</c> and <c>mdat</c>, apart: the manifest's
+    /// <c>FragmentInfo</c> file is the <c>moof</c> alone and its <c>Fragments</c> file the pair.
+    /// </summary>
+    /// <param name="sequenceNumber">The fragment's <c>mfhd</c> sequence number, from one.</param>
+    /// <param name="packets">Indices of the packets it holds, in storage order.</param>
+    internal (byte[] Moof, byte[] Mdat) MediaFragment(uint sequenceNumber, IReadOnlyList<int> packets)
+      => _Fragment(sequenceNumber, packets, Mode.Ism);
+
+    private (byte[] Moof, byte[] Mdat) _Fragment(uint sequenceNumber, IReadOnlyList<int> packets, Mode mode) {
       var tracks = new List<int>[this._layout._tracks.Length];
       for (var i = 0; i < tracks.Length; ++i)
         tracks[i] = [];
@@ -153,7 +189,7 @@ public sealed partial class Mp4Writer {
       // The run offsets count from the start of moof, which is only known once moof has been written
       // — and the offsets are inside it. They are fixed-width fields, so writing it once with any
       // offsets fixes its size, and the second pass fills in the right ones.
-      var moof = this._Moof(sequenceNumber, tracks, new long[tracks.Length]);
+      var moof = this._Moof(sequenceNumber, tracks, new long[tracks.Length], mode);
       var dataStart = new long[tracks.Length];
       var running = moof.Length + 8L;
       for (var t = 0; t < tracks.Length; ++t) {
@@ -162,17 +198,9 @@ public sealed partial class Mp4Writer {
           running += this._packets[index].Data.Length;
       }
 
-      moof = this._Moof(sequenceNumber, tracks, dataStart);
+      moof = this._Moof(sequenceNumber, tracks, dataStart, mode);
 
       using var output = new MemoryStream();
-      ContainerWriterTools.WriteBox(output, "styp", body => {
-        ContainerWriterTools.WriteAscii(body, "msdh");
-        ContainerWriterTools.WriteUInt32BigEndian(body, 0);
-        ContainerWriterTools.WriteAscii(body, "msdh");
-        ContainerWriterTools.WriteAscii(body, "msix");
-      });
-      output.Write(moof);
-
       var mdatSize = running - moof.Length;
       if (mdatSize > uint.MaxValue)
         throw new NotSupportedException("A media segment's mdat exceeds the 4 GiB a 32-bit box size states.");
@@ -182,10 +210,10 @@ public sealed partial class Mp4Writer {
         foreach (var index in tracks[t])
           output.Write(this._packets[index].Data.Span);
 
-      return output.ToArray();
+      return (moof, output.ToArray());
     }
 
-    private byte[] _Moof(uint sequenceNumber, List<int>[] tracks, long[] dataStart)
+    private byte[] _Moof(uint sequenceNumber, List<int>[] tracks, long[] dataStart, Mode mode)
       => ContainerWriterTools.Build(output => ContainerWriterTools.WriteBox(output, "moof", moof => {
         ContainerWriterTools.WriteBox(moof, "mfhd", body => {
           _FullBox(body, 0, 0);
@@ -212,10 +240,12 @@ public sealed partial class Mp4Writer {
               ContainerWriterTools.WriteUInt32BigEndian(body, trackId);
             });
 
-            ContainerWriterTools.WriteBox(traf, "tfdt", body => {
-              _FullBox(body, 1, 0);
-              ContainerWriterTools.WriteUInt64BigEndian(body, checked((ulong)this._samples[indices[0]].Dts));
-            });
+            if (mode == Mode.Dash) {
+              ContainerWriterTools.WriteBox(traf, "tfdt", body => {
+                _FullBox(body, 1, 0);
+                ContainerWriterTools.WriteUInt64BigEndian(body, checked((ulong)this._samples[indices[0]].Dts));
+              });
+            }
 
             var flags = 0x000001 | 0x000100 | 0x000200 | 0x000400 | (withComposition ? 0x000800 : 0);
             ContainerWriterTools.WriteBox(traf, "trun", body => {
@@ -233,8 +263,31 @@ public sealed partial class Mp4Writer {
                   ContainerWriterTools.WriteInt32BigEndian(body, (int)(sample.Pts - sample.Dts));
               }
             });
+
+            if (mode == Mode.Ism) {
+              // The fragment's clock, as a PIFF fragment extension: the first sample's presentation
+              // time and the fragment's duration, in the track's time scale. MS-SSTR §2.2.4.4; the
+              // UUID is PIFF's, as FFmpeg's Smooth Streaming muxer writes it.
+              var first = this._samples[indices[0]];
+              var last = this._samples[indices[^1]];
+              var start = first.Pts;
+              var duration = Math.Max(0, last.Pts + last.Duration - start);
+              ContainerWriterTools.WriteBox(traf, "uuid", body => {
+                body.Write(TfxdUuid);
+                body.WriteByte(1); // version
+                body.Write(new byte[] { 0, 0, 0 }); // flags, 24 bits
+                ContainerWriterTools.WriteUInt64BigEndian(body, checked((ulong)start));
+                ContainerWriterTools.WriteUInt64BigEndian(body, checked((ulong)duration));
+              });
+            }
           });
         }
       }));
   }
+
+  /// <summary>The UUID of the <c>tfxd</c> fragment extension box, as PIFF and MS-SSTR §2.2.4.4 name it.</summary>
+  private static readonly byte[] TfxdUuid = [
+    0x6d, 0x1d, 0x9b, 0x05, 0x42, 0xd5, 0x44, 0xe6,
+    0x80, 0xe2, 0x14, 0x1d, 0xaf, 0xf7, 0x57, 0xb2,
+  ];
 }

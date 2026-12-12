@@ -1,0 +1,23 @@
+FFmpeg Smooth Streaming notice
+==============================
+
+The Smooth Streaming manifest reader and writer in this folder, and the fragmented-MP4 writing they
+rest on (Formats/Mp4/Mp4Writer.Fragments.cs), were converted from FFmpeg's Smooth Streaming muxer and
+follow Microsoft's Smooth Streaming specification (MS-SSTR) and the PIFF fragment extension where the
+two meet: the client manifest's StreamIndex / QualityLevel / chunk grammar, the QualityLevels(bitrate)
+folder layout with FragmentInfo(track=start) and Fragments(track=start) files, fragment cutting at key
+frames, the ten-million-ticks-per-second time scale, and the tfxd fragment extension (UUID
+6D1D9B05-42D5-44E6-80E2-141DAFF757B2) that carries a fragment's presentation time and duration in
+place of a tfdt decode time.
+
+FFmpeg source converted:
+  libavformat/smoothstreamingenc.c
+  https://github.com/FFmpeg/FFmpeg
+
+Relevant FFmpeg copyright notices include:
+  Copyright (c) 2012 Martin Storsjo
+  Copyright (c) 2001 Fabrice Bellard
+
+Those FFmpeg files are licensed under the GNU Lesser General Public License, version 2.1 or later.
+The converted implementation in this package is distributed under this repository's LGPL-3.0-or-later
+license. No FFmpeg binary, native library or NuGet dependency is required at runtime.
