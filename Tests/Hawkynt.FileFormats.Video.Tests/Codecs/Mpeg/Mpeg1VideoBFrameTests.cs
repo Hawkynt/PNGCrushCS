@@ -36,7 +36,8 @@ public sealed class Mpeg1VideoBFrameTests {
         MpegPictureDecoder.BidirectionallyCoded,
       }));
       Assert.That(packets.Select(static packet => packet.PresentationTimestamp).ToArray(),
-        Is.EqualTo(new long?[] { 0, 3, 1, 2 }));
+        Is.EqualTo(new long?[] { 2, 5, 3, 4 }),
+        "every presentation time carries the two-picture reorder delay of the stream");
       Assert.That(packets.Select(static packet => packet.DecodeTimestamp).ToArray(),
         Is.EqualTo(new long?[] { 0, 1, 2, 3 }));
       Assert.That(packets.Select(static packet => packet.IsKeyFrame).ToArray(),
