@@ -149,6 +149,55 @@ public sealed class DashContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void SelfContainedManifest_Mpeg2RemuxRoundTripsEveryPacket() {
+    var (stream, packets) = StreamingOracle.Clip("MPG2");
+    var mpd = _Written(stream, packets).Finish();
+
+    Assert.That(VideoFormatRegistry.Detect(mpd), Is.EqualTo(VideoFormat.Dash));
+    var container = DashContainer.FromBytes(mpd);
+    Assert.That(container.Representations.Single().Segments, Has.Count.GreaterThanOrEqualTo(2), "three seconds cut at the first key frame after each second");
+
+    var streams = DashContainer.Streams(container);
+    var demuxed = DashContainer.ReadPackets(container).ToList();
+    Assert.Multiple(() => {
+      Assert.That(streams.Single().Kind, Is.EqualTo(MediaStreamKind.Video));
+      Assert.That(demuxed.Select(static p => p.Data.ToArray()), Is.EqualTo(packets.Select(static p => p.Data.ToArray())));
+      Assert.That(demuxed.Select(static p => p.IsKeyFrame), Is.EqualTo(packets.Select(static p => p.IsKeyFrame)));
+    });
+
+    var again = DashContainer.FromBytes(VideoIO.Mux<DashWriter>(streams, demuxed));
+    Assert.That(StreamingOracle.Ours(DashContainer.ReadPackets(again)), Is.EqualTo(StreamingOracle.Ours(demuxed)));
+
+    // No DecodeFrames here, unlike the H.264 presentation above: the sample entry names the codec
+    // 'mp4v', and the decode layer resolves that four-character code to MPEG-4 until it learns to
+    // read the esds inside the entry — a read-side gap of its own.
+  }
+
+  [Test]
+  [Category("Conformance")]
+  public void FFmpegReadsOurMpeg2Dash_WithIdenticalPackets() {
+    StreamingOracle.Require("dash");
+    var (stream, packets) = StreamingOracle.Clip("MPG2");
+    var mpd = new FileInfo(this._Path("ours.mpd"));
+    VideoIO.WriteFiles(mpd, _Written(stream, packets).FinishFiles(mpd.Name));
+
+    var (exit, diagnostics) = StreamingOracle.TryFFmpeg(this._directory.FullName, "-i ours.mpd -f null -");
+    Assert.That(exit, Is.Zero, diagnostics);
+    Assert.That(diagnostics.Trim(), Is.Empty, "ffmpeg plays it without a word of complaint");
+
+    var streams = StreamingOracle.Streams(this._Path("ours.mpd"));
+    Assert.Multiple(() => {
+      Assert.That(streams, Has.Count.EqualTo(1));
+      Assert.That(streams[0].Codec, Is.EqualTo("mpeg2video"), "the sample entry's object type indication");
+    });
+
+    var ours = StreamingOracle.Ours(DashContainer.ReadPackets(DashContainer.FromFile(mpd)));
+    var theirs = StreamingOracle.Packets(this._Path("ours.mpd"));
+    Assert.That(ours.Select(static p => (p.Size, p.Dts, p.Pts, p.Key)), Is.EqualTo(theirs.Select(static p => (p.Size, p.Dts, p.Pts, p.Key))));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void SegmentFiles_AreReadBackThroughTheTemplate() {
     var (stream, packets) = StreamingOracle.Clip("avc1");
     var mpd = new FileInfo(this._Path("show.mpd"));

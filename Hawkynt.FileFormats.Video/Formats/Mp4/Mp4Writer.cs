@@ -383,9 +383,11 @@ public sealed partial class Mp4Writer : IVideoContainerWriter<Mp4Writer> {
   private static ReadOnlySpan<byte> _SampleEntry(MediaStreamInfo info) {
     if (!_HasWholeSampleEntry(info.CodecPrivateData.Span)) {
       if (info.Kind == MediaStreamKind.Video && info.Codec.EqualsIgnoringCase(CodecTag.FromCharacters("MJPG")))
-        return _JpegSampleEntry(info, "jpeg");
+        return _VisualSampleEntry(info, "jpeg");
       if (_IsConfigurationFree(info))
-        return _JpegSampleEntry(info, info.Codec.ToString());
+        return _VisualSampleEntry(info, info.Codec.ToString());
+      if (_IsMpeg2Video(info))
+        return _Mpeg2SampleEntry(info);
       throw new NotSupportedException(
         $"MP4 track {info.Index} needs a complete sample entry in CodecPrivateData; synthesising codec configuration from '{info.Codec}' would cross into codec parsing.");
     }
@@ -406,9 +408,80 @@ public sealed partial class Mp4Writer : IVideoContainerWriter<Mp4Writer> {
     => info.Kind == MediaStreamKind.Video && info.CodecPrivateData.IsEmpty
        && Array.Exists(_ConfigurationFree, tag => info.Codec.Equals(tag));
 
-  private static byte[] _JpegSampleEntry(MediaStreamInfo info, string code) {
+  /// <summary>
+  /// The codes this registry gives MPEG-2 video — the set the MPEG-2 decoder takes. Every one of
+  /// them is an ISO/IEC 13818-2 elementary stream, so every one of them muxes to the same sample
+  /// entry, and the entry's four-character code is the 'mp4v' the format reserves for it.
+  /// </summary>
+  private static readonly CodecTag[] _Mpeg2Tags = [
+    CodecTag.FromCharacters("MPG2"),
+    CodecTag.FromCharacters("MPEG"),
+    CodecTag.FromCharacters("mp2v"),
+    CodecTag.FromCharacters("m2v1"),
+    CodecTag.FromCharacters("hdv1"),
+    CodecTag.FromCharacters("hdv2"),
+    CodecTag.FromCharacters("hdv3"),
+    CodecTag.FromCharacters("EM2V"),
+    CodecTag.FromCharacters("MMES"),
+  ];
+
+  private static bool _IsMpeg2Video(MediaStreamInfo info)
+    => info.Kind == MediaStreamKind.Video
+       && Array.Exists(_Mpeg2Tags, tag => info.Codec.EqualsIgnoringCase(tag));
+
+  private static byte[] _Mpeg2SampleEntry(MediaStreamInfo info)
+    => _VisualSampleEntry(info, "mp4v", _Mpeg2Esds(info));
+
+  /// <summary>
+  /// The <c>esds</c> an MPEG-2 video track carries: an ES descriptor naming the track's ES_ID and
+  /// holding a decoder config and an SL config. The decoder config states the MPEG-2 video object
+  /// type indication — the byte FFmpeg's demuxer resolves this collision on, 'mp4v' naming MPEG-4
+  /// visual as well (measured: flipped to the MPEG-4 value, FFmpeg decodes the same file as MPEG-4)
+  /// — together with the stream-type byte and SL predefined value FFmpeg's writer puts here, the
+  /// form every player meets these files in. The bitrates are zero because this writer states none
+  /// and a probe reports neither; the descriptor lengths stay under 128 and take one byte, where
+  /// FFmpeg's redundant continuation-byte spellings of the same lengths are equivalent.
+  /// </summary>
+  private static byte[] _Mpeg2Esds(MediaStreamInfo info) {
+    return ContainerWriterTools.Build(esds => {
+      ContainerWriterTools.WriteBox(esds, "esds", body => {
+        _FullBox(body, 0, 0);
+        _Descriptor(body, 0x03, es => { // ES_Descriptor
+          ContainerWriterTools.WriteUInt16BigEndian(es, checked((ushort)(info.Index + 1)));
+          es.WriteByte(0); // flags: no CRC, no URL
+          _Descriptor(es, 0x04, dcd => { // DecoderConfigDescriptor
+            dcd.WriteByte(0x61); // objectTypeIndication: MPEG-2 video
+            dcd.WriteByte(0x11); // streamType, as FFmpeg states it for video tracks
+            ContainerWriterTools.WriteUInt32BigEndian(dcd, 0); // bufferSizeDB
+            ContainerWriterTools.WriteUInt32BigEndian(dcd, 0); // maxBitrate
+            ContainerWriterTools.WriteUInt32BigEndian(dcd, 0); // avgBitrate
+          });
+          _Descriptor(es, 0x06, static sl => sl.WriteByte(2)); // SLConfigDescriptor, predefined 2
+        });
+      });
+    });
+  }
+
+  /// <summary>Writes one ISO base media descriptor: its tag, its length and its body.</summary>
+  private static void _Descriptor(Stream parent, byte tag, Action<Stream> writeBody) {
+    var body = ContainerWriterTools.Build(writeBody);
+    if (body.Length > 127)
+      throw new NotSupportedException($"The {tag:X2} descriptor's {body.Length}-byte body does not fit a single length byte.");
+    parent.WriteByte(tag);
+    parent.WriteByte(checked((byte)body.Length));
+    parent.Write(body);
+  }
+
+  /// <summary>
+  /// The plain visual sample entry ISO base media and QuickTime share: eighty-six bytes of fixed
+  /// fields stating the picture's size, a 72 dpi resolution, one frame per entry and an empty
+  /// compressor name, then whatever configuration boxes the codec needs after them — none for the
+  /// codecs synthesized here without configuration, an <c>esds</c> for MPEG-2 video.
+  /// </summary>
+  private static byte[] _VisualSampleEntry(MediaStreamInfo info, string code, ReadOnlySpan<byte> children = default) {
+    var configuration = children.ToArray(); // a ref-like parameter cannot be captured by the builder's lambda
     return ContainerWriterTools.Build(entry => {
-      ContainerWriterTools.WriteUInt32BigEndian(entry, 86);
+      ContainerWriterTools.WriteUInt32BigEndian(entry, checked((uint)(86 + configuration.Length)));
       ContainerWriterTools.WriteAscii(entry, code);
       entry.Write(new byte[6]);
       ContainerWriterTools.WriteUInt16BigEndian(entry, 1);
@@ -426,6 +499,7 @@ public sealed partial class Mp4Writer : IVideoContainerWriter<Mp4Writer> {
       entry.Write(new byte[32]);
       ContainerWriterTools.WriteUInt16BigEndian(entry, checked((ushort)(info.BitsPerPixel > 0 ? info.BitsPerPixel : 24)));
       ContainerWriterTools.WriteUInt16BigEndian(entry, 0xFFFF);
+      entry.Write(configuration);
     });
   }
 
@@ -435,6 +509,8 @@ public sealed partial class Mp4Writer : IVideoContainerWriter<Mp4Writer> {
     if (info.Kind == MediaStreamKind.Video && info.Codec.EqualsIgnoringCase(CodecTag.FromCharacters("MJPG")))
       return;
     if (_IsConfigurationFree(info))
+      return;
+    if (_IsMpeg2Video(info))
       return;
     throw new NotSupportedException(
       $"MP4 track {info.Index} cannot be written without a complete sample entry in CodecPrivateData. The current bytes are container-specific to another format or absent.");
