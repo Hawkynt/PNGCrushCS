@@ -58,7 +58,9 @@ internal sealed class VideoDocument {
   /// <summary>Opens <paramref name="file"/> if a registered container reads it and a registered codec decodes a video stream in it.</summary>
   internal static VideoDocument? TryOpen(FileInfo file) {
     try {
-      var data = System.IO.File.ReadAllBytes(file.FullName);
+      // Through the registry rather than straight off the disk: a streaming manifest comes back with
+      // its segment references made absolute, so the bytes still lead to its segments from here.
+      var data = VideoFormatRegistry.ReadFile(file);
       var format = VideoFormatRegistry.Detect(data);
       if (format == VideoFormat.Unknown || VideoFormatRegistry.GetEntry(format) is not { } container)
         return null;
@@ -211,19 +213,24 @@ internal static class VideoService {
       return new(source, destination.FullName, false, "No registered container and codec decode a video stream in it.");
 
     try {
-      byte[] file;
+      IReadOnlyList<ContainerFile> files;
       string summary;
       if (codec is not { } wanted || wanted.EqualsIgnoringCase(document.Video.Codec)) {
-        file = VideoFormatRegistry.Mux(container, document.Streams, document.AllPackets());
+        files = _Mux(container, destination.Name, document.Streams, document.AllPackets());
         summary = $"remuxed, {document.CodecName} kept";
       } else {
-        (file, summary) = _Transcode(document, container, wanted, progress, token);
+        (files, summary) = _Transcode(document, container, destination.Name, wanted, progress, token);
       }
 
       destination.Directory?.Create();
       var temporary = destination.FullName + ".partial";
-      System.IO.File.WriteAllBytes(temporary, file);
+
+      // The first file goes through a temporary name so a failure leaves no half-written film under
+      // the real one; companions — the segments of a streaming manifest — are written beside it.
+      VideoIO.WriteFiles(new(temporary), files);
       System.IO.File.Move(temporary, destination.FullName, overwrite: true);
+      if (files.Count > 1)
+        summary += $", {files.Count - 1} segment file(s) beside it";
       return new(source, destination.FullName, true, summary);
     } catch (OperationCanceledException) {
       return new(source, destination.FullName, false, "Cancelled; nothing was written.");
@@ -234,8 +241,15 @@ internal static class VideoService {
     }
   }
 
-  private static (byte[] File, string Summary) _Transcode(
-    VideoDocument document, VideoFormat container, CodecTag codec, Action<int, int>? progress, CancellationToken token) {
+  private static IReadOnlyList<ContainerFile> _Mux(
+    VideoFormat container, string fileName, IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets) {
+    var mux = VideoFormatRegistry.GetEntry(container)?.MuxFiles
+      ?? throw new NotSupportedException($"No muxer is registered for the {container} container.");
+    return mux(fileName, streams, packets, null);
+  }
+
+  private static (IReadOnlyList<ContainerFile> Files, string Summary) _Transcode(
+    VideoDocument document, VideoFormat container, string fileName, CodecTag codec, Action<int, int>? progress, CancellationToken token) {
     var source = document.Video;
     var requested = new MediaStreamInfo {
       Index = source.Index,
@@ -274,7 +288,7 @@ internal static class VideoService {
       try {
         var streams = document.Streams.Select(s => s.Index == source.Index ? described : s).ToList();
         var merged = packets.Concat(otherPackets).OrderBy(static p => p.DecodeTimestamp ?? p.PresentationTimestamp ?? 0).ToList();
-        return (VideoFormatRegistry.Mux(container, streams, merged), $"{count} frames re-encoded, {others.Count} other stream(s) copied");
+        return (_Mux(container, fileName, streams, merged), $"{count} frames re-encoded, {others.Count} other stream(s) copied");
       } catch (Exception) {
         // fall through to video alone
       }
@@ -282,7 +296,7 @@ internal static class VideoService {
     var summary = others.Count == 0
       ? $"{count} frames re-encoded"
       : $"{count} frames re-encoded; the {container} container would not carry the other {others.Count} stream(s)";
-    return (VideoFormatRegistry.Mux(container, [described], packets), summary);
+    return (_Mux(container, fileName, [described], packets), summary);
   }
 
   /// <summary>Writes every frame of a video as its own picture.</summary>

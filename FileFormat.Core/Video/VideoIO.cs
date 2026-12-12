@@ -98,7 +98,58 @@ public static class VideoIO {
     where TWriter : IVideoContainerWriter<TWriter> {
     ArgumentNullException.ThrowIfNull(file);
 
-    File.WriteAllBytes(file.FullName, Mux<TWriter>(streams, packets, metadata));
+    WriteFiles(file, MuxFiles<TWriter>(file.Name, streams, packets, metadata));
+  }
+
+  /// <summary>
+  /// Writes coded packets into a container and returns it as the files it is stored as on disk —
+  /// one for nearly every container, a manifest and its segments for a streaming one.
+  /// </summary>
+  public static IReadOnlyList<ContainerFile> MuxFiles<TWriter>(
+    string fileName,
+    IReadOnlyList<MediaStreamInfo> streams,
+    IEnumerable<CodedPacket> packets,
+    VideoMetadata? metadata = null)
+    where TWriter : IVideoContainerWriter<TWriter> {
+    ArgumentException.ThrowIfNullOrEmpty(fileName);
+    ArgumentNullException.ThrowIfNull(streams);
+    ArgumentNullException.ThrowIfNull(packets);
+
+    var writer = TWriter.Create(streams, metadata ?? VideoMetadata.Empty);
+    foreach (var packet in packets)
+      writer.WritePacket(packet);
+
+    return writer.FinishFiles(fileName);
+  }
+
+  /// <summary>
+  /// Stores the files of a container: the first as <paramref name="file"/>, the others beside it
+  /// under their relative names.
+  /// </summary>
+  /// <returns>Every file written, the first one first.</returns>
+  public static IReadOnlyList<FileInfo> WriteFiles(FileInfo file, IReadOnlyList<ContainerFile> files) {
+    ArgumentNullException.ThrowIfNull(file);
+    ArgumentNullException.ThrowIfNull(files);
+    if (files.Count == 0)
+      throw new ArgumentException("A container is at least one file.", nameof(files));
+
+    var folder = file.Directory ?? new DirectoryInfo(Directory.GetCurrentDirectory());
+    var root = Path.GetFullPath(folder.FullName);
+    var written = new List<FileInfo>(files.Count);
+    for (var i = 0; i < files.Count; ++i) {
+      var target = i == 0 ? file.FullName : Path.GetFullPath(Path.Combine(root, files[i].Name));
+
+      // A companion's name comes from the writer, but it still must not climb out of the folder the
+      // caller chose: a relative name is a name beside the first file, never one above it.
+      if (i != 0 && !target.StartsWith(root.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+        throw new InvalidDataException($"Companion file '{files[i].Name}' would be written outside '{root}'.");
+
+      Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+      File.WriteAllBytes(target, files[i].Data);
+      written.Add(new(target));
+    }
+
+    return written;
   }
 
   // --- Demux + decode ---

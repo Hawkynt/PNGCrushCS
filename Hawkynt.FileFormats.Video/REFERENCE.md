@@ -4495,7 +4495,7 @@ The four ways a sample can be predicted from the ones already decoded.
 
 ### Namespace `FileFormat.Core`
 
-[`AdditionalImageFormatAttribute`](#additionalimageformatattribute) · [`AllowedZones`](#allowedzones) · [`AmigaColourMap`](#amigacolourmap) · [`AmigaRgbRuns`](#amigargbruns) · [`AmstradGraphics`](#amstradgraphics) · [`AnticMode`](#anticmode) · [`AppleIIGSGraphics`](#appleiigsgraphics) · [`Atari8BitGraphics`](#atari8bitgraphics) · [`AtariKoalaRle`](#atarikoalarle) · [`AtariStCaRle`](#ataristcarle) · [`AtariStGraphics`](#ataristgraphics) · [`BilevelRows`](#bilevelrows) · [`CaseAttribute`](#caseattribute) · [`ChannelScaling`](#channelscaling) · [`CharacterRoms`](#characterroms) · [`ChunkKind`](#chunkkind) · [`ChunkMobility`](#chunkmobility) · [`ChunkOptimizer`](#chunkoptimizer) · [`ChunkPlacement`](#chunkplacement) · [`ChunkPlacementDirective`](#chunkplacementdirective) · [`ChunkReference`](#chunkreference) · [`ChunkRewriteFailure`](#chunkrewritefailure) · [`ChunkRewritePlan`](#chunkrewriteplan) · [`ChunkRewriteResult`](#chunkrewriteresult) · [`ChunkRewriteRule`](#chunkrewriterule) · [`ChunkSpan`](#chunkspan) · [`ChunkZone`](#chunkzone) · [`CodecTag`](#codectag) · [`CodedPacket`](#codedpacket) · [`ColorQuantizer`](#colorquantizer) · [`ColorQuantizer.Result`](#colorquantizerresult) · [`Commodore16Graphics`](#commodore16graphics) · [`Commodore64Fli`](#commodore64fli) · [`Commodore64Graphics`](#commodore64graphics) · [`ConformanceOracle`](#conformanceoracle) · [`ConformanceOracles`](#conformanceoracles) · [`CoverArt`](#coverart) · [`DecodedFrame`](#decodedframe) · [`DecodedTemporalFrameGroup`](#decodedtemporalframegroup) · [`DisplayFilter`](#displayfilter) · [`EndianAttribute`](#endianattribute) · [`Endianness`](#endianness) · [`ExifCodec`](#exifcodec) · [`ExifData`](#exifdata) · [`ExifIfd`](#exififd) · [`ExifRational`](#exifrational) · [`ExifSRational`](#exifsrational) · [`ExifTagEntry`](#exiftagentry) · [`ExifTagType`](#exiftagtype) · [`FastRawImageConverter`](#fastrawimageconverter) · [`FieldAttribute`](#fieldattribute) · [`FieldOffsetAttribute`](#fieldoffsetattribute) · [`FillerAttribute`](#fillerattribute) · [`FixedPalette`](#fixedpalette) · [`FixedValue`](#fixedvalue) · [`FormatCapability`](#formatcapability) · [`FormatDetectionPriorityAttribute`](#formatdetectionpriorityattribute) · [`FormatIO`](#formatio) · [`FormatMagicBytesAttribute`](#formatmagicbytesattribute) · [`FormatMimeTypeAttribute`](#formatmimetypeattribute) · [`FrameBlend`](#frameblend) · [`GenerateSerializerAttribute`](#generateserializerattribute) · [`GlyphSheet`](#glyphsheet) · [`GtiaRenderer`](#gtiarenderer) · [`HeaderFieldDescriptor`](#headerfielddescriptor) · [`HeaderFieldMapper`](#headerfieldmapper) · [`HeaderSerializer`](#headerserializer) · [`IBinarySerializable<TSelf>`](#ibinaryserializabletself) · [`IFormatChunkLayout<TSelf>`](#iformatchunklayouttself) · [`IFormatChunkPlanRewriter<TSelf>`](#iformatchunkplanrewritertself) · [`IFormatChunkRewriter<TSelf>`](#iformatchunkrewritertself) · [`IImageFormatMetadata<TSelf>`](#iimageformatmetadatatself) · [`IImageFormatReader<TSelf>`](#iimageformatreadertself) · [`IImageFormatWriter<TSelf>`](#iimageformatwritertself) · [`IImageFromRawImage<TSelf, TPixel>`](#iimagefromrawimagetself-tpixel) · [`IImageFromRawImage<TSelf>`](#iimagefromrawimagetself) · [`IImageInfoReader<TSelf>`](#iimageinforeadertself) · [`IImageToRawImage<TSelf>`](#iimagetorawimagetself) · [`IMultiImageFileFormat<TSelf>`](#imultiimagefileformattself) · [`IRawPixelFormat<TSelf>`](#irawpixelformattself) · [`IVideoCodecDecoder<TSelf>`](#ivideocodecdecodertself) · [`IVideoCodecEncoder<TSelf>`](#ivideocodecencodertself) · [`IVideoContainerReader<TSelf>`](#ivideocontainerreadertself) · [`IVideoContainerWriter<TSelf>`](#ivideocontainerwritertself) · [`IVideoFormatMetadata<TSelf>`](#ivideoformatmetadatatself) · [`IVideoFrameDecoder`](#ivideoframedecoder) · [`IVideoPacketEncoder`](#ivideopacketencoder) · [`IfAttribute`](#ifattribute) · [`ImageInfo`](#imageinfo) · [`ImageMetadata`](#imagemetadata) · [`ImageResampler`](#imageresampler) · [`IndexedPalette`](#indexedpalette) · [`IntegerRange`](#integerrange) · [`IptcCodec`](#iptccodec) · [`IptcData`](#iptcdata) · [`IptcDataSet`](#iptcdataset) · [`LayoutMode`](#layoutmode) · [`Lz4Block`](#lz4block) · [`Lz4Frame`](#lz4frame) · [`MediaStreamInfo`](#mediastreaminfo) · [`MediaStreamKind`](#mediastreamkind) · [`MediaStreamMetadata`](#mediastreammetadata) · [`MonochromePage`](#monochromepage) · [`MsxGraphics`](#msxgraphics) · [`Op`](#op) · [`PackBits`](#packbits) · [`PackBytesStream`](#packbytesstream) · [`PackedRows`](#packedrows) · [`PaletteQuantizer`](#palettequantizer) · [`PaletteSidecar`](#palettesidecar) · [`PixelAspectRatio`](#pixelaspectratio) · [`PixelConverter`](#pixelconverter) · [`PixelFormat`](#pixelformat) · [`PixelRect`](#pixelrect) · [`PlanarConverter`](#planarconverter) · [`Rational`](#rational) · [`RawBytesAttribute`](#rawbytesattribute) · [`RawCfaInfo`](#rawcfainfo) · [`RawCfaPattern`](#rawcfapattern) · [`RawChromaLocation`](#rawchromalocation) · [`RawColorPrimaries`](#rawcolorprimaries) · [`RawColorRange`](#rawcolorrange) · [`RawImage`](#rawimage) · [`RawImage<TPixel>`](#rawimagetpixel) · [`RawImageColorInfo`](#rawimagecolorinfo) · [`RawImageConverter`](#rawimageconverter) · [`RawImageExactConverter`](#rawimageexactconverter) · [`RawImageExtensions`](#rawimageextensions) · [`RawImageFactory`](#rawimagefactory) · [`RawImageView`](#rawimageview) · [`RawImageViewRole`](#rawimageviewrole) · [`RawMatrixCoefficients`](#rawmatrixcoefficients) · [`RawMultiViewImage`](#rawmultiviewimage) · [`RawPalette`](#rawpalette) · [`RawPaletteEntry`](#rawpaletteentry) · [`RawPixelAlphaKind`](#rawpixelalphakind) · [`RawPixelFormatKind`](#rawpixelformatkind) · [`RawPixelFormatTraits`](#rawpixelformattraits) · [`RawPixelFormats`](#rawpixelformats) · [`RawTransferCharacteristic`](#rawtransfercharacteristic) · [`RepeatAttribute`](#repeatattribute) · [`RepeatEosAttribute`](#repeateosattribute) · [`RepeatUntilAttribute`](#repeatuntilattribute) · [`Resampling`](#resampling) · [`Rgba32`](#rgba32) · [`SeqFieldAttribute`](#seqfieldattribute) · [`SfdnDecompressor`](#sfdndecompressor) · [`SizedByAttribute`](#sizedbyattribute) · [`StringAttribute`](#stringattribute) · [`StringEncoding`](#stringencoding) · [`StringZAttribute`](#stringzattribute) · [`StructSizeAttribute`](#structsizeattribute) · [`SwitchOnAttribute`](#switchonattribute) · [`TextMetadataEntry`](#textmetadataentry) · [`TypeOverrideAttribute`](#typeoverrideattribute) · [`ValidAnyOfAttribute`](#validanyofattribute) · [`ValidAttribute`](#validattribute) · [`ValidRangeAttribute`](#validrangeattribute) · [`VerifiedByAttribute`](#verifiedbyattribute) · [`VgaPalette`](#vgapalette) · [`Vic20Graphics`](#vic20graphics) · [`VideoIO`](#videoio) · [`VideoMetadata`](#videometadata) · [`VideoMode`](#videomode) · [`WireType`](#wiretype) · [`Zx81Graphics`](#zx81graphics) · [`ZxSpectrumGraphics`](#zxspectrumgraphics)
+[`AdditionalImageFormatAttribute`](#additionalimageformatattribute) · [`AllowedZones`](#allowedzones) · [`AmigaColourMap`](#amigacolourmap) · [`AmigaRgbRuns`](#amigargbruns) · [`AmstradGraphics`](#amstradgraphics) · [`AnticMode`](#anticmode) · [`AppleIIGSGraphics`](#appleiigsgraphics) · [`Atari8BitGraphics`](#atari8bitgraphics) · [`AtariKoalaRle`](#atarikoalarle) · [`AtariStCaRle`](#ataristcarle) · [`AtariStGraphics`](#ataristgraphics) · [`BilevelRows`](#bilevelrows) · [`CaseAttribute`](#caseattribute) · [`ChannelScaling`](#channelscaling) · [`CharacterRoms`](#characterroms) · [`ChunkKind`](#chunkkind) · [`ChunkMobility`](#chunkmobility) · [`ChunkOptimizer`](#chunkoptimizer) · [`ChunkPlacement`](#chunkplacement) · [`ChunkPlacementDirective`](#chunkplacementdirective) · [`ChunkReference`](#chunkreference) · [`ChunkRewriteFailure`](#chunkrewritefailure) · [`ChunkRewritePlan`](#chunkrewriteplan) · [`ChunkRewriteResult`](#chunkrewriteresult) · [`ChunkRewriteRule`](#chunkrewriterule) · [`ChunkSpan`](#chunkspan) · [`ChunkZone`](#chunkzone) · [`CodecTag`](#codectag) · [`CodedPacket`](#codedpacket) · [`ColorQuantizer`](#colorquantizer) · [`ColorQuantizer.Result`](#colorquantizerresult) · [`Commodore16Graphics`](#commodore16graphics) · [`Commodore64Fli`](#commodore64fli) · [`Commodore64Graphics`](#commodore64graphics) · [`ConformanceOracle`](#conformanceoracle) · [`ConformanceOracles`](#conformanceoracles) · [`ContainerFile`](#containerfile) · [`CoverArt`](#coverart) · [`DecodedFrame`](#decodedframe) · [`DecodedTemporalFrameGroup`](#decodedtemporalframegroup) · [`DisplayFilter`](#displayfilter) · [`EndianAttribute`](#endianattribute) · [`Endianness`](#endianness) · [`ExifCodec`](#exifcodec) · [`ExifData`](#exifdata) · [`ExifIfd`](#exififd) · [`ExifRational`](#exifrational) · [`ExifSRational`](#exifsrational) · [`ExifTagEntry`](#exiftagentry) · [`ExifTagType`](#exiftagtype) · [`FastRawImageConverter`](#fastrawimageconverter) · [`FieldAttribute`](#fieldattribute) · [`FieldOffsetAttribute`](#fieldoffsetattribute) · [`FillerAttribute`](#fillerattribute) · [`FixedPalette`](#fixedpalette) · [`FixedValue`](#fixedvalue) · [`FormatCapability`](#formatcapability) · [`FormatDetectionPriorityAttribute`](#formatdetectionpriorityattribute) · [`FormatIO`](#formatio) · [`FormatMagicBytesAttribute`](#formatmagicbytesattribute) · [`FormatMimeTypeAttribute`](#formatmimetypeattribute) · [`FrameBlend`](#frameblend) · [`GenerateSerializerAttribute`](#generateserializerattribute) · [`GlyphSheet`](#glyphsheet) · [`GtiaRenderer`](#gtiarenderer) · [`HeaderFieldDescriptor`](#headerfielddescriptor) · [`HeaderFieldMapper`](#headerfieldmapper) · [`HeaderSerializer`](#headerserializer) · [`IBinarySerializable<TSelf>`](#ibinaryserializabletself) · [`IFormatChunkLayout<TSelf>`](#iformatchunklayouttself) · [`IFormatChunkPlanRewriter<TSelf>`](#iformatchunkplanrewritertself) · [`IFormatChunkRewriter<TSelf>`](#iformatchunkrewritertself) · [`IImageFormatMetadata<TSelf>`](#iimageformatmetadatatself) · [`IImageFormatReader<TSelf>`](#iimageformatreadertself) · [`IImageFormatWriter<TSelf>`](#iimageformatwritertself) · [`IImageFromRawImage<TSelf, TPixel>`](#iimagefromrawimagetself-tpixel) · [`IImageFromRawImage<TSelf>`](#iimagefromrawimagetself) · [`IImageInfoReader<TSelf>`](#iimageinforeadertself) · [`IImageToRawImage<TSelf>`](#iimagetorawimagetself) · [`IMultiImageFileFormat<TSelf>`](#imultiimagefileformattself) · [`IRawPixelFormat<TSelf>`](#irawpixelformattself) · [`IVideoCodecDecoder<TSelf>`](#ivideocodecdecodertself) · [`IVideoCodecEncoder<TSelf>`](#ivideocodecencodertself) · [`IVideoContainerReader<TSelf>`](#ivideocontainerreadertself) · [`IVideoContainerWriter<TSelf>`](#ivideocontainerwritertself) · [`IVideoFormatMetadata<TSelf>`](#ivideoformatmetadatatself) · [`IVideoFrameDecoder`](#ivideoframedecoder) · [`IVideoPacketEncoder`](#ivideopacketencoder) · [`IfAttribute`](#ifattribute) · [`ImageInfo`](#imageinfo) · [`ImageMetadata`](#imagemetadata) · [`ImageResampler`](#imageresampler) · [`IndexedPalette`](#indexedpalette) · [`IntegerRange`](#integerrange) · [`IptcCodec`](#iptccodec) · [`IptcData`](#iptcdata) · [`IptcDataSet`](#iptcdataset) · [`LayoutMode`](#layoutmode) · [`Lz4Block`](#lz4block) · [`Lz4Frame`](#lz4frame) · [`MediaStreamInfo`](#mediastreaminfo) · [`MediaStreamKind`](#mediastreamkind) · [`MediaStreamMetadata`](#mediastreammetadata) · [`MonochromePage`](#monochromepage) · [`MsxGraphics`](#msxgraphics) · [`Op`](#op) · [`PackBits`](#packbits) · [`PackBytesStream`](#packbytesstream) · [`PackedRows`](#packedrows) · [`PaletteQuantizer`](#palettequantizer) · [`PaletteSidecar`](#palettesidecar) · [`PixelAspectRatio`](#pixelaspectratio) · [`PixelConverter`](#pixelconverter) · [`PixelFormat`](#pixelformat) · [`PixelRect`](#pixelrect) · [`PlanarConverter`](#planarconverter) · [`Rational`](#rational) · [`RawBytesAttribute`](#rawbytesattribute) · [`RawCfaInfo`](#rawcfainfo) · [`RawCfaPattern`](#rawcfapattern) · [`RawChromaLocation`](#rawchromalocation) · [`RawColorPrimaries`](#rawcolorprimaries) · [`RawColorRange`](#rawcolorrange) · [`RawImage`](#rawimage) · [`RawImage<TPixel>`](#rawimagetpixel) · [`RawImageColorInfo`](#rawimagecolorinfo) · [`RawImageConverter`](#rawimageconverter) · [`RawImageExactConverter`](#rawimageexactconverter) · [`RawImageExtensions`](#rawimageextensions) · [`RawImageFactory`](#rawimagefactory) · [`RawImageView`](#rawimageview) · [`RawImageViewRole`](#rawimageviewrole) · [`RawMatrixCoefficients`](#rawmatrixcoefficients) · [`RawMultiViewImage`](#rawmultiviewimage) · [`RawPalette`](#rawpalette) · [`RawPaletteEntry`](#rawpaletteentry) · [`RawPixelAlphaKind`](#rawpixelalphakind) · [`RawPixelFormatKind`](#rawpixelformatkind) · [`RawPixelFormatTraits`](#rawpixelformattraits) · [`RawPixelFormats`](#rawpixelformats) · [`RawTransferCharacteristic`](#rawtransfercharacteristic) · [`RepeatAttribute`](#repeatattribute) · [`RepeatEosAttribute`](#repeateosattribute) · [`RepeatUntilAttribute`](#repeatuntilattribute) · [`Resampling`](#resampling) · [`Rgba32`](#rgba32) · [`SeqFieldAttribute`](#seqfieldattribute) · [`SfdnDecompressor`](#sfdndecompressor) · [`SizedByAttribute`](#sizedbyattribute) · [`StringAttribute`](#stringattribute) · [`StringEncoding`](#stringencoding) · [`StringZAttribute`](#stringzattribute) · [`StructSizeAttribute`](#structsizeattribute) · [`SwitchOnAttribute`](#switchonattribute) · [`TextMetadataEntry`](#textmetadataentry) · [`TypeOverrideAttribute`](#typeoverrideattribute) · [`ValidAnyOfAttribute`](#validanyofattribute) · [`ValidAttribute`](#validattribute) · [`ValidRangeAttribute`](#validrangeattribute) · [`VerifiedByAttribute`](#verifiedbyattribute) · [`VgaPalette`](#vgapalette) · [`Vic20Graphics`](#vic20graphics) · [`VideoIO`](#videoio) · [`VideoMetadata`](#videometadata) · [`VideoMode`](#videomode) · [`WireType`](#wiretype) · [`Zx81Graphics`](#zx81graphics) · [`ZxSpectrumGraphics`](#zxspectrumgraphics)
 
 #### `AdditionalImageFormatAttribute`
 
@@ -5090,6 +5090,18 @@ Display names and home pages for `ConformanceOracle`.
 | --- | --- | --- |
 | `DisplayName` | `static string DisplayName(this ConformanceOracle oracle)` | The tool's name as a reader of a support table would recognise it. |
 | `HomePage` | `static string HomePage(this ConformanceOracle oracle)` | Where the tool lives, so a reader can go and get the one that judged us. |
+
+#### `ContainerFile`
+
+One file of a container that is stored as several.
+
+Implements `IEquatable<ContainerFile>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ContainerFile` | `ContainerFile(string Name, byte[] Data)` | One file of a container that is stored as several. |
+| `Data` | `byte[] Data { get; init; }` | Its bytes. |
+| `Name` | `string Name { get; init; }` | The file's name, relative to the folder the container is written to. |
 
 #### `CoverArt`
 
@@ -5698,6 +5710,7 @@ Implements `IVideoFormatMetadata<TSelf>`.
 | `Metadata` | `static VideoMetadata Metadata(TSelf container)` | What the container says about itself: title, creation time, duration, per-stream language, cover art. |
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(TSelf container)` | Walks every packet of every stream, in the order the container stores them. |
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(TSelf container, int streamIndex)` | Walks the packets of one stream, in storage order. |
+| `ReadSelfContained` | `static byte[] ReadSelfContained(FileInfo file)` | Reads a file into bytes that `FromBytes` can parse on their own, wherever they are held afterwards. |
 | `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(TSelf container)` | The streams this container declares, in the order it declares them. |
 
 #### `IVideoContainerWriter<TSelf>`
@@ -5709,6 +5722,7 @@ Implements `IVideoFormatMetadata<TSelf>`.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `Create` | `static TSelf Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` | Begins a container holding the given streams, described as a demuxer or an encoder describes them, and carrying the given metadata as far as this container can hold it. |
+| `FinishFiles` | `IReadOnlyList<ContainerFile> FinishFiles(string fileName)` | Closes the container as the set of files it is stored as on disk, the first being the one named `fileName`. |
 | `Finish` | `byte[] Finish()` | Closes the container — indices, sizes, header counts — and returns the finished file. |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` | Places one packet. Its `StreamIndex` selects the stream. |
 
@@ -6886,12 +6900,14 @@ Generic entry points for video I/O, and the one place the four independent video
 | `Decode` | `static IEnumerable<DecodedFrame> Decode(IEnumerable<CodedPacket> packets, MediaStreamInfo stream, Func<MediaStreamInfo, IVideoFrameDecoder> decoderFactory)` | Walks the pictures a sequence of packets decodes to, with the codec chosen by the caller. |
 | `Decode` | `static IEnumerable<DecodedFrame> Decode<TDecoder>(IEnumerable<CodedPacket> packets, MediaStreamInfo stream)` | Walks the pictures a sequence of packets decodes to, one packet at a time. |
 | `FirstVideoStream` | `static MediaStreamInfo FirstVideoStream<TContainer>(TContainer container)` | The first stream of the container that carries pictures, or `null` when it has none. |
+| `MuxFiles` | `static IReadOnlyList<ContainerFile> MuxFiles<TWriter>(string fileName, IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata = null)` | Writes coded packets into a container and returns it as the files it is stored as on disk — one for nearly every container, a manifest and its segments for a streaming one. |
 | `Mux` | `static byte[] Mux<TWriter>(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata = null)` | Writes coded packets into a container and returns the finished file. |
 | `Mux` | `static void Mux<TWriter>(FileInfo file, IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata = null)` | Writes coded packets into a container file without constructing a codec. |
 | `Read` | `static TContainer Read<TContainer>(FileInfo file)` |  |
 | `Read` | `static TContainer Read<TContainer>(ReadOnlySpan<byte> data)` |  |
 | `Read` | `static TContainer Read<TContainer>(Stream stream)` |  |
 | `Read` | `static TContainer Read<TContainer>(byte[] data)` |  |
+| `WriteFiles` | `static IReadOnlyList<FileInfo> WriteFiles(FileInfo file, IReadOnlyList<ContainerFile> files)` | Stores the files of a container: the first as `file`, the others beside it under their relative names. |
 
 #### `VideoMetadata`
 
@@ -7827,6 +7843,146 @@ Implements `IEquatable<VectorViewport>`.
 | `PixelsFromMillimetres` | `static double PixelsFromMillimetres(double millimetres)` | How many pixels a length in millimetres comes to at the default density. |
 | `PixelsFromPoints` | `static double PixelsFromPoints(double points)` | How many pixels a length in PostScript points comes to at the default density. |
 
+### Namespace `FileFormat.Dash`
+
+[`DashContainer`](#dashcontainer) · [`DashContentProtection`](#dashcontentprotection) · [`DashManifest`](#dashmanifest) · [`DashPeriod`](#dashperiod) · [`DashRepresentation`](#dashrepresentation) · [`DashSegment`](#dashsegment) · [`DashWriter`](#dashwriter) · [`DashWriterOptions`](#dashwriteroptions)
+
+#### `DashContainer`
+
+An MPEG-DASH presentation (ISO/IEC 23009-1): an MPD and the fMP4/CMAF, WebM or MPEG-TS segments it addresses, demuxed as one film.
+
+Implements `IVideoContainerReader<DashContainer>`, `IVideoFormatMetadata<DashContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `IsEncrypted` | `bool IsEncrypted { get; }` | Whether any representation states content protection. |
+| `Location` | `string Location { get; }` | The MPD's absolute URI, or `null` when it was handed over as bytes. |
+| `Manifest` | `DashManifest Manifest { get; }` | The parsed MPD. |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Representations` | `IReadOnlyList<DashRepresentation> Representations { get; }` | The representations whose streams make up the film — the first period's, in stream order. |
+| `FromBytes` | `static DashContainer FromBytes(byte[] data)` | Opens an MPD from its bytes; only absolute references can be followed. |
+| `FromFile` | `static DashContainer FromFile(FileInfo file)` | Opens an MPD file, resolving its references against the folder it is in. |
+| `FromSpan` | `static DashContainer FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` | An XML document whose root is `<MPD>` in the DASH namespace. |
+| `Metadata` | `static VideoMetadata Metadata(DashContainer container)` |  |
+| `ReadPacketsFrom` | `static IEnumerable<CodedPacket> ReadPacketsFrom(DashContainer container, double seconds)` | The packets from the segment holding `seconds` on, found through the representation's own segment times — its `SegmentTimeline`, its template durations, or the subsegments its `sidx` lists — starting at a key frame. |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(DashContainer container)` | Every packet of every representation, period after period, interleaved by decode time. |
+| `ReadSelfContained` | `static byte[] ReadSelfContained(FileInfo file)` | The MPD with an absolute `BaseURL`, so its bytes still lead to the segments beside the file. |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(DashContainer container)` |  |
+
+#### `DashContentProtection`
+
+A `ContentProtection` descriptor (ISO/IEC 23009-1 §5.8.4.1, ISO/IEC 23001-7 §11).
+
+Implements `IEquatable<DashContentProtection>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `DashContentProtection` | `DashContentProtection(string SchemeIdUri, string Value, string DefaultKeyId)` | A `ContentProtection` descriptor (ISO/IEC 23009-1 §5.8.4.1, ISO/IEC 23001-7 §11). |
+| `DefaultKeyId` | `string DefaultKeyId { get; init; }` | The `cenc:default_KID`, where one is stated. |
+| `SchemeIdUri` | `string SchemeIdUri { get; init; }` | The scheme: `urn:mpeg:dash:mp4protection:2011` or a DRM system's `urn:uuid:`. |
+| `Value` | `string Value { get; init; }` | The scheme's value — `cenc`, `cbcs`, or a DRM system's name. |
+
+#### `DashManifest`
+
+A DASH Media Presentation Description (ISO/IEC 23009-1): periods, adaptation sets and representations, with every segment URL worked out.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `DashManifest` | `DashManifest()` |  |
+| `Namespace` | `const string Namespace` | The MPD namespace. |
+| `Duration` | `double? Duration { get; }` | `@mediaPresentationDuration` in seconds, where stated. |
+| `Periods` | `IReadOnlyList<DashPeriod> Periods { get; }` | The periods, in order. |
+| `Profiles` | `string Profiles { get; }` | `@profiles`. |
+| `Type` | `string Type { get; }` | `@type`: `static` or `dynamic`. |
+| `LooksLikeManifest` | `static bool LooksLikeManifest(ReadOnlySpan<byte> data)` | Whether the bytes are an XML document whose root is an MPD. |
+| `Parse` | `static DashManifest Parse(string text, string location)` | Parses an MPD whose relative references resolve against `location`. |
+| `Rebase` | `static string Rebase(string text, string location)` | Makes an MPD's relative references absolute against `location`, so its bytes still lead to its segments wherever they are held: every relative MPD-level `BaseURL` is resolved, and an MPD with none gets one naming the folder it is in. |
+
+#### `DashPeriod`
+
+One period of a presentation.
+
+Implements `IEquatable<DashPeriod>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `DashPeriod` | `DashPeriod(string Id, double Start, double? Duration, IReadOnlyList<DashRepresentation> Representations)` | One period of a presentation. |
+| `Duration` | `double? Duration { get; init; }` | How long it lasts, where known. |
+| `Id` | `string Id { get; init; }` | `@id`. |
+| `Representations` | `IReadOnlyList<DashRepresentation> Representations { get; init; }` | Its representations, adaptation set by adaptation set. |
+| `Start` | `double Start { get; init; }` | When it starts, in seconds from the presentation's start. |
+
+#### `DashRepresentation`
+
+One representation of an adaptation set, with every inherited attribute resolved.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Addressing` | `string Addressing { get; init; }` | Which addressing scheme the segments were derived from: `SegmentBase`, `SegmentList`, `SegmentTemplate` or `BaseURL`. |
+| `AudioSamplingRate` | `int AudioSamplingRate { get; init; }` | `@audioSamplingRate`. |
+| `Bandwidth` | `long Bandwidth { get; init; }` | `@bandwidth` in bits per second. |
+| `Codecs` | `string Codecs { get; init; }` | `@codecs`, from the representation or its adaptation set. |
+| `ContentProtection` | `IReadOnlyList<DashContentProtection> ContentProtection { get; init; }` | The `ContentProtection` descriptors in force, from the representation and its adaptation set. |
+| `ContentType` | `string ContentType { get; init; }` | What it carries: `video`, `audio`, `text` or another content type. |
+| `FrameRate` | `string FrameRate { get; init; }` | `@frameRate`, as written. |
+| `Height` | `int Height { get; init; }` | `@height`. |
+| `Id` | `string Id { get; init; }` | `@id`. |
+| `Index` | `DashSegment Index { get; init; }` | The index segment of `SegmentBase@indexRange` — a `sidx` for ISO base media, the `Cues` for WebM — or `null`. |
+| `Initialization` | `DashSegment Initialization { get; init; }` | The initialisation segment, or `null` where the media segments are self-initialising. |
+| `IsEncrypted` | `bool IsEncrypted { get; }` | Whether the representation states content protection: its media is encrypted (ISO/IEC 23001-7) and is demuxed as the ciphertext it is. |
+| `Language` | `string Language { get; init; }` | `@lang` of the adaptation set. |
+| `MimeType` | `string MimeType { get; init; }` | `@mimeType`, from the representation or its adaptation set. |
+| `PeriodIndex` | `int PeriodIndex { get; init; }` | The index of the period it belongs to. |
+| `PresentationTimeOffset` | `long PresentationTimeOffset { get; init; }` | `@presentationTimeOffset`, in `Timescale`. |
+| `Segments` | `IReadOnlyList<DashSegment> Segments { get; init; }` | The media segments, in order — for `SegmentBase`, the subsegments its `sidx` lists. |
+| `Timescale` | `long Timescale { get; init; }` | The time scale segment times and durations are counted in. |
+| `Width` | `int Width { get; init; }` | `@width`. |
+
+#### `DashSegment`
+
+One addressable piece of a representation: a URL and, optionally, a byte range of it.
+
+Implements `IEquatable<DashSegment>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `DashSegment` | `DashSegment(string Uri, long Offset, long? Length, long? Time, long? Duration)` | One addressable piece of a representation: a URL and, optionally, a byte range of it. |
+| `Duration` | `long? Duration { get; init; }` | Its duration in that time scale, where stated. |
+| `Length` | `long? Length { get; init; }` | How long it is, or `null` for the rest of the resource. |
+| `Offset` | `long Offset { get; init; }` | Where the range starts. |
+| `Time` | `long? Time { get; init; }` | Its start in the segment information's time scale, where the addressing states one. |
+| `Uri` | `string Uri { get; init; }` | The absolute reference. |
+
+#### `DashWriter`
+
+Writes a static MPEG-DASH presentation (ISO/IEC 23009-1, ISOBMFF live profile): one fMP4 representation per stream, each an initialisation segment and media segments addressed by a `SegmentTemplate` with `$Number$` and a `SegmentTimeline`.
+
+Implements `IVideoContainerWriter<DashWriter>`, `IVideoFormatMetadata<DashWriter>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Create` | `static DashWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
+| `Create` | `static DashWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata, DashWriterOptions options)` | Begins a presentation cut as `options` asks. |
+| `FinishFiles` | `IReadOnlyList<ContainerFile> FinishFiles(string fileName)` | The MPD named `fileName` and, beside it, every representation's initialisation and media segments. |
+| `Finish` | `byte[] Finish()` | The presentation as one self-contained MPD, its segments inlined as `data:` URIs in a `SegmentList`. |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
+
+#### `DashWriterOptions`
+
+How a DASH presentation is cut.
+
+Implements `IEquatable<DashWriterOptions>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `DashWriterOptions` | `DashWriterOptions()` |  |
+| `Default` | `static readonly DashWriterOptions Default` | The defaults: segments of about four seconds — FFmpeg's `dash` muxer's `seg_duration` default is five; four keeps a two-second GOP whole. |
+| `SegmentDuration` | `double SegmentDuration { get; init; }` | The duration a segment is cut at, at the first video key frame on or after it. |
+
 ### Namespace `FileFormat.DeluxePaintAnm`
 
 [`DeluxePaintAnmContainer`](#deluxepaintanmcontainer) · [`DeluxePaintAnmWriter`](#deluxepaintanmwriter)
@@ -8498,6 +8654,205 @@ Implements `IVideoContainerWriter<H265VideoWriter>`, `IVideoFormatMetadata<H265V
 | `Finish` | `byte[] Finish()` |  |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
+### Namespace `FileFormat.Hls`
+
+[`HlsContainer`](#hlscontainer) · [`HlsKey`](#hlskey) · [`HlsMap`](#hlsmap) · [`HlsMediaPlaylist`](#hlsmediaplaylist) · [`HlsPlaylist`](#hlsplaylist) · [`HlsRendition`](#hlsrendition) · [`HlsSegment`](#hlssegment) · [`HlsSegmentFormat`](#hlssegmentformat) · [`HlsVariant`](#hlsvariant) · [`HlsWriter`](#hlswriter) · [`HlsWriterOptions`](#hlswriteroptions)
+
+#### `HlsContainer`
+
+An HTTP Live Streaming presentation (RFC 8216): a master or media playlist and the MPEG-TS, fMP4 or packed audio segments it names, demuxed as one film.
+
+Implements `IVideoContainerReader<HlsContainer>`, `IVideoFormatMetadata<HlsContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `IsEncrypted` | `bool IsEncrypted { get; }` | Whether any segment of any media playlist is encrypted. |
+| `Location` | `string Location { get; }` | Its absolute URI, or `null` when it was handed over as bytes. |
+| `MediaPlaylists` | `IReadOnlyList<HlsMediaPlaylist> MediaPlaylists { get; }` | The media playlists whose streams make up the presentation, in stream order. |
+| `Playlist` | `HlsPlaylist Playlist { get; }` | The playlist the presentation was opened from — master or media. |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `FromBytes` | `static HlsContainer FromBytes(byte[] data)` | Opens a playlist from its bytes; only absolute segment references can be followed. |
+| `FromFile` | `static HlsContainer FromFile(FileInfo file)` | Opens a playlist file, resolving its references against the folder it is in. |
+| `FromSpan` | `static HlsContainer FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` | `#EXTM3U` on the first line and an HLS tag soon after it. `#EXTM3U` alone also opens a plain M3U playlist of songs, which is no presentation, so it is left undecided. |
+| `Metadata` | `static VideoMetadata Metadata(HlsContainer container)` |  |
+| `ReadPacketsFrom` | `static IEnumerable<CodedPacket> ReadPacketsFrom(HlsContainer container, double seconds)` | The packets from the segment holding `seconds` on, using the playlist's own segment durations as the index, starting at a key frame. |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(HlsContainer container)` | Every packet of every media playlist, interleaved by decode time. |
+| `ReadSelfContained` | `static byte[] ReadSelfContained(FileInfo file)` | The playlist with every relative URI made absolute against the file's folder. |
+| `SegmentAt` | `static int SegmentAt(HlsPlaylist playlist, double seconds)` | The index of the segment a time falls in, by summing the stated durations. |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(HlsContainer container)` |  |
+
+#### `HlsKey`
+
+An `EXT-X-KEY`: how the segments after it are encrypted (RFC 8216 §4.3.2.4).
+
+Implements `IEquatable<HlsKey>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `HlsKey` | `HlsKey(string Method, string Uri, byte[] InitializationVector, string KeyFormat, string KeyFormatVersions)` | An `EXT-X-KEY`: how the segments after it are encrypted (RFC 8216 §4.3.2.4). |
+| `InitializationVector` | `byte[] InitializationVector { get; init; }` | The 16-byte IV, or `null` when the media sequence number stands in for it. |
+| `IsEncrypted` | `bool IsEncrypted { get; }` | Whether the segments under this key are encrypted at all. |
+| `KeyFormatVersions` | `string KeyFormatVersions { get; init; }` | The key format versions, as written. |
+| `KeyFormat` | `string KeyFormat { get; init; }` | The key format, `identity` when absent. |
+| `Method` | `string Method { get; init; }` | `NONE`, `AES-128` or `SAMPLE-AES`. |
+| `Uri` | `string Uri { get; init; }` | Where the key is, as written. |
+
+#### `HlsMap`
+
+An `EXT-X-MAP`: the initialisation section the segments after it need (RFC 8216 §4.3.2.5).
+
+Implements `IEquatable<HlsMap>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `HlsMap` | `HlsMap(string Uri, long? Offset, long? Length, HlsKey Key)` | An `EXT-X-MAP`: the initialisation section the segments after it need (RFC 8216 §4.3.2.5). |
+| `Key` | `HlsKey Key { get; init; }` | The key in force where the map appeared; an initialisation section is encrypted with it. |
+| `Length` | `long? Length { get; init; }` | How long its byte range is, when it has one. |
+| `Offset` | `long? Offset { get; init; }` | Where its byte range starts, when it has one. |
+| `Uri` | `string Uri { get; init; }` | Where it is, as written. |
+
+#### `HlsMediaPlaylist`
+
+One media playlist of an HLS presentation, and where its streams sit among all of them.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FirstStream` | `int FirstStream { get; }` | The index of this playlist's first stream among all streams of the presentation. |
+| `IsEncrypted` | `bool IsEncrypted { get; }` | Whether any segment is encrypted, with AES-128 or SAMPLE-AES. |
+| `Location` | `string Location { get; }` | The playlist's absolute URI, or `null` for a media playlist that was handed over as bytes. |
+| `Playlist` | `HlsPlaylist Playlist { get; }` | The parsed playlist. |
+| `Rendition` | `HlsRendition Rendition { get; }` | The `EXT-X-MEDIA` rendition this playlist was named by, where it was named by one. |
+
+#### `HlsPlaylist`
+
+An HLS playlist (RFC 8216): a master playlist naming variant streams and renditions, or a media playlist naming segments.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `HlsPlaylist` | `HlsPlaylist()` |  |
+| `DiscontinuitySequence` | `long DiscontinuitySequence { get; }` | `EXT-X-DISCONTINUITY-SEQUENCE`. |
+| `EndList` | `bool EndList { get; }` | Whether `EXT-X-ENDLIST` closes the playlist; a live playlist without it is read as far as it goes. |
+| `IFramesOnly` | `bool IFramesOnly { get; }` | Whether `EXT-X-I-FRAMES-ONLY` is stated. |
+| `IndependentSegments` | `bool IndependentSegments { get; }` | Whether `EXT-X-INDEPENDENT-SEGMENTS` is stated. |
+| `IsMaster` | `bool IsMaster { get; }` | Whether this is a master playlist (it names variants and renditions rather than segments). |
+| `MediaSequence` | `long MediaSequence { get; }` | `EXT-X-MEDIA-SEQUENCE`: the sequence number of the first segment. |
+| `PlaylistType` | `string PlaylistType { get; }` | `EXT-X-PLAYLIST-TYPE` (`VOD`, `EVENT`), or `null`. |
+| `PlaylistUris` | `IReadOnlyList<string> PlaylistUris { get; }` | Every URI the master playlist names, variants and renditions, in the order they appear — which is the order FFmpeg opens them in and so the order their streams are numbered in. |
+| `Renditions` | `IReadOnlyList<HlsRendition> Renditions { get; }` | The renditions of a master playlist, in order. |
+| `Segments` | `IReadOnlyList<HlsSegment> Segments { get; }` | The segments of a media playlist, in order. |
+| `TargetDuration` | `double TargetDuration { get; }` | `EXT-X-TARGETDURATION` in seconds. |
+| `TotalDuration` | `double TotalDuration { get; }` | The sum of every segment's duration. |
+| `Variants` | `IReadOnlyList<HlsVariant> Variants { get; }` | The variant streams of a master playlist, in order. |
+| `Version` | `int Version { get; }` | `EXT-X-VERSION`, or 1 when absent. |
+| `Parse` | `static HlsPlaylist Parse(string text)` | Parses a playlist. |
+| `RewriteUris` | `static string RewriteUris(string text, Func<string, string> rewrite)` | Rewrites every URI the playlist names through `rewrite`, leaving everything else as written. |
+| `StartsLikePlaylist` | `static bool StartsLikePlaylist(ReadOnlySpan<byte> data)` | Whether the bytes start like an HLS playlist: `#EXTM3U`, after an optional UTF-8 byte-order mark. |
+
+#### `HlsRendition`
+
+An `EXT-X-MEDIA` rendition of a master playlist (RFC 8216 §4.3.4.1).
+
+Implements `IEquatable<HlsRendition>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `HlsRendition` | `HlsRendition(string Type, string GroupId, string Name, string Language, string Uri, bool IsDefault, bool AutoSelect, bool Forced, string Channels)` | An `EXT-X-MEDIA` rendition of a master playlist (RFC 8216 §4.3.4.1). |
+| `AutoSelect` | `bool AutoSelect { get; init; }` |  |
+| `Channels` | `string Channels { get; init; }` |  |
+| `Forced` | `bool Forced { get; init; }` |  |
+| `GroupId` | `string GroupId { get; init; }` |  |
+| `IsDefault` | `bool IsDefault { get; init; }` |  |
+| `Language` | `string Language { get; init; }` |  |
+| `Name` | `string Name { get; init; }` |  |
+| `Type` | `string Type { get; init; }` |  |
+| `Uri` | `string Uri { get; init; }` |  |
+
+#### `HlsSegment`
+
+One media segment of a media playlist (RFC 8216 §3, §4.3.2).
+
+Implements `IEquatable<HlsSegment>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `HlsSegment` | `HlsSegment(string Uri, double Duration, string Title, long SequenceNumber, long? Offset, long? Length, bool Discontinuity, long DiscontinuitySequence, DateTimeOffset? ProgramDateTime, HlsKey Key, HlsMap Map, bool Gap)` | One media segment of a media playlist (RFC 8216 §3, §4.3.2). |
+| `DiscontinuitySequence` | `long DiscontinuitySequence { get; init; }` | The discontinuity sequence number it belongs to. |
+| `Discontinuity` | `bool Discontinuity { get; init; }` | Whether an `EXT-X-DISCONTINUITY` precedes it. |
+| `Duration` | `double Duration { get; init; }` | Its `EXTINF` duration in seconds. |
+| `Gap` | `bool Gap { get; init; }` | Whether `EXT-X-GAP` marks it as missing. |
+| `Key` | `HlsKey Key { get; init; }` | The key in force for it, or `null` for none. |
+| `Length` | `long? Length { get; init; }` | How long its byte range is, or `null` for the whole resource. |
+| `Map` | `HlsMap Map { get; init; }` | The initialisation section in force for it, or `null` for none. |
+| `Offset` | `long? Offset { get; init; }` | Where its `EXT-X-BYTERANGE` starts in the resource, with the implicit offset resolved. |
+| `ProgramDateTime` | `DateTimeOffset? ProgramDateTime { get; init; }` | Its `EXT-X-PROGRAM-DATE-TIME`, stated or carried on from an earlier segment. |
+| `SequenceNumber` | `long SequenceNumber { get; init; }` | Its media sequence number. |
+| `Title` | `string Title { get; init; }` | The `EXTINF` title, where one is given. |
+| `Uri` | `string Uri { get; init; }` | Where it is, as written. |
+
+#### `HlsSegmentFormat`
+
+The container an HLS writer cuts its segments in.
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `MpegTs` | `0` | MPEG-2 transport stream segments (`.ts`), the original and still most widely played form. |
+| `FragmentedMp4` | `1` | Fragmented MP4 segments (`.m4s`) behind one `EXT-X-MAP` initialisation section. |
+
+#### `HlsVariant`
+
+An `EXT-X-STREAM-INF` variant of a master playlist (RFC 8216 §4.3.4.2).
+
+Implements `IEquatable<HlsVariant>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `HlsVariant` | `HlsVariant(string Uri, long Bandwidth, long? AverageBandwidth, string Codecs, int Width, int Height, double? FrameRate, string Audio, string Video, string Subtitles, string ClosedCaptions)` | An `EXT-X-STREAM-INF` variant of a master playlist (RFC 8216 §4.3.4.2). |
+| `Audio` | `string Audio { get; init; }` |  |
+| `AverageBandwidth` | `long? AverageBandwidth { get; init; }` |  |
+| `Bandwidth` | `long Bandwidth { get; init; }` |  |
+| `ClosedCaptions` | `string ClosedCaptions { get; init; }` |  |
+| `Codecs` | `string Codecs { get; init; }` |  |
+| `FrameRate` | `double? FrameRate { get; init; }` |  |
+| `Height` | `int Height { get; init; }` |  |
+| `Subtitles` | `string Subtitles { get; init; }` |  |
+| `Uri` | `string Uri { get; init; }` |  |
+| `Video` | `string Video { get; init; }` |  |
+| `Width` | `int Width { get; init; }` |  |
+
+#### `HlsWriter`
+
+Writes an HTTP Live Streaming presentation (RFC 8216): coded packets cut into MPEG-TS or fMP4 segments at key frames, a VOD media playlist naming them, optionally AES-128 encryption and a master playlist.
+
+Implements `IVideoContainerWriter<HlsWriter>`, `IVideoFormatMetadata<HlsWriter>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Create` | `static HlsWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
+| `Create` | `static HlsWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata, HlsWriterOptions options)` | Begins a presentation cut and described as `options` asks. |
+| `FinishFiles` | `IReadOnlyList<ContainerFile> FinishFiles(string fileName)` | The presentation as it is stored: the playlist named `fileName` and its segment files beside it. |
+| `Finish` | `byte[] Finish()` | The presentation as one self-contained media playlist, every segment inlined as a `data:` URI. |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
+
+#### `HlsWriterOptions`
+
+How an HLS presentation is cut and described.
+
+Implements `IEquatable<HlsWriterOptions>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `HlsWriterOptions` | `HlsWriterOptions()` |  |
+| `Default` | `static readonly HlsWriterOptions Default` | The defaults: two-second MPEG-TS segments, no encryption, no master playlist — FFmpeg's `hls` muxer's own defaults. |
+| `EncryptionKey` | `byte[] EncryptionKey { get; init; }` | An AES-128 key to encrypt every segment with (RFC 8216 §4.3.2.4), or `null` for none. |
+| `InitializationVector` | `byte[] InitializationVector { get; init; }` | The IV to encrypt with; `null` uses each segment's media sequence number, as RFC 8216 §5.2 defines. |
+| `SegmentDuration` | `double SegmentDuration { get; init; }` | The duration a segment is cut at, at the first key frame on or after it (FFmpeg's `hls_time`). |
+| `SegmentFormat` | `HlsSegmentFormat SegmentFormat { get; init; }` | The container of every segment. |
+| `WriteMasterPlaylist` | `bool WriteMasterPlaylist { get; init; }` | Whether the first file written is a master playlist naming the media playlist as its one variant. |
+
 ### Namespace `FileFormat.Idcin`
 
 [`IdcinContainer`](#idcincontainer) · [`IdcinWriter`](#idcinwriter)
@@ -8737,7 +9092,7 @@ Implements `IVideoContainerWriter<MjpegWriter>`, `IVideoFormatMetadata<MjpegWrit
 
 ### Namespace `FileFormat.Mp4`
 
-[`Mp4Container`](#mp4container) · [`Mp4Reader`](#mp4reader) · [`Mp4Writer`](#mp4writer)
+[`Mp4Container`](#mp4container) · [`Mp4Reader`](#mp4reader) · [`Mp4SegmentIndex`](#mp4segmentindex) · [`Mp4SegmentReference`](#mp4segmentreference) · [`Mp4Writer`](#mp4writer)
 
 #### `Mp4Container`
 
@@ -8772,6 +9127,30 @@ Takes an ISO base media file apart: which tracks it declares, what it says about
 | `FromFile` | `static Mp4Container FromFile(FileInfo file)` |  |
 | `FromSpan` | `static Mp4Container FromSpan(ReadOnlySpan<byte> data)` | Reads an ISO base media file out of a span. |
 | `FromStream` | `static Mp4Container FromStream(Stream stream)` |  |
+
+#### `Mp4SegmentIndex`
+
+Reads a Segment Index box (`sidx`, ISO/IEC 14496-12 §8.16.3): the table of contents of a DASH on-demand file, naming each subsegment's byte range, time and whether it opens on a key frame.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Parse` | `static IReadOnlyList<Mp4SegmentReference> Parse(ReadOnlySpan<byte> box, long boxOffset, ReadOnlyMemory<byte>? file = null)` | Parses the `sidx` at the start of `box`, which sits at `boxOffset` in its file. |
+
+#### `Mp4SegmentReference`
+
+One reference of a segment index: a subsegment's place and time.
+
+Implements `IEquatable<Mp4SegmentReference>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Mp4SegmentReference` | `Mp4SegmentReference(long Offset, long Size, long Time, long Duration, bool StartsWithSap, long Timescale)` | One reference of a segment index: a subsegment's place and time. |
+| `Duration` | `long Duration { get; init; }` | Its duration, in the index's time scale. |
+| `Offset` | `long Offset { get; init; }` | Where the subsegment starts, in bytes from the start of the file. |
+| `Size` | `long Size { get; init; }` | How many bytes it is. |
+| `StartsWithSap` | `bool StartsWithSap { get; init; }` | Whether it begins with a stream access point — a key frame. |
+| `Time` | `long Time { get; init; }` | Its earliest presentation time, in the index's time scale. |
+| `Timescale` | `long Timescale { get; init; }` | The units per second `Time` and `Duration` are counted in. |
 
 #### `Mp4Writer`
 
@@ -9898,7 +10277,7 @@ Implements `IVideoContainerWriter<Yuv4MpegWriter>`, `IVideoFormatMetadata<Yuv4Mp
 
 ### Namespace `Hawkynt.FileFormats.Video`
 
-[`MagicSignature`](#magicsignature) · [`VideoCodecEncoderEntry`](#videocodecencoderentry) · [`VideoCodecEntry`](#videocodecentry) · [`VideoFormat`](#videoformat) · [`VideoFormatEntry`](#videoformatentry) · [`VideoFormatRegistry`](#videoformatregistry) · [`VideoMuxer`](#videomuxer)
+[`MagicSignature`](#magicsignature) · [`VideoCodecEncoderEntry`](#videocodecencoderentry) · [`VideoCodecEntry`](#videocodecentry) · [`VideoFileMuxer`](#videofilemuxer) · [`VideoFormat`](#videoformat) · [`VideoFormatEntry`](#videoformatentry) · [`VideoFormatRegistry`](#videoformatregistry) · [`VideoMuxer`](#videomuxer)
 
 #### `MagicSignature`
 
@@ -9940,6 +10319,14 @@ Implements `IEquatable<VideoCodecEntry>`.
 | `CodecName` | `string CodecName { get; init; }` | The codec's name as a person would say it. |
 | `CreateDecoder` | `Func<MediaStreamInfo, IVideoFrameDecoder> CreateDecoder { get; init; }` | Builds a decoder for one stream; throws `NotSupportedException` for a stream this codec names but cannot decode. |
 
+#### `VideoFileMuxer`
+
+Writes coded packets into one container and returns it as the files it is stored as.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `VideoFileMuxer` | `IReadOnlyList<ContainerFile> VideoFileMuxer(string fileName, IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns it as the files it is stored as. |
+
 #### `VideoFormat`
 
 Supported video containers, auto-generated from discovered IVideoContainerReader/IVideoContainerWriter implementations.
@@ -9969,96 +10356,100 @@ Supported video containers, auto-generated from discovered IVideoContainerReader
 | `CavsVideoWriter` | `20` |  |
 | `Cdxl` | `21` |  |
 | `CdxlWriter` | `22` |  |
-| `DeluxePaintAnm` | `23` |  |
-| `DeluxePaintAnmWriter` | `24` |  |
-| `Dfa` | `25` |  |
-| `DfaWriter` | `26` |  |
-| `DiracVideo` | `27` |  |
-| `DiracVideoWriter` | `28` |  |
-| `DnxHdVideo` | `29` |  |
-| `DnxHdVideoWriter` | `30` |  |
-| `Duk` | `31` |  |
-| `DukWriter` | `32` |  |
-| `DvVideo` | `33` |  |
-| `DvVideoWriter` | `34` |  |
-| `Ea` | `35` |  |
-| `EaWriter` | `36` |  |
-| `EvcVideo` | `37` |  |
-| `EvcVideoWriter` | `38` |  |
-| `Filmstrip` | `39` |  |
-| `FilmstripWriter` | `40` |  |
-| `Fli` | `41` |  |
-| `FliWriter` | `42` |  |
-| `Flv` | `43` |  |
-| `FlvWriter` | `44` |  |
-| `H261Video` | `45` |  |
-| `H261VideoWriter` | `46` |  |
-| `H263Video` | `47` |  |
-| `H263VideoWriter` | `48` |  |
-| `H264Video` | `49` |  |
-| `H264VideoWriter` | `50` |  |
-| `H265Video` | `51` |  |
-| `H265VideoWriter` | `52` |  |
-| `Idcin` | `53` |  |
-| `IdcinWriter` | `54` |  |
-| `Ivf` | `55` |  |
-| `IvfWriter` | `56` |  |
-| `Matroska` | `57` |  |
-| `MatroskaWriter` | `58` |  |
-| `Mjpeg` | `59` |  |
-| `MjpegWriter` | `60` |  |
-| `Mp4` | `61` |  |
-| `Mp4Writer` | `62` |  |
-| `Mpeg4Video` | `63` |  |
-| `Mpeg4VideoWriter` | `64` |  |
-| `MpegProgramStream` | `65` |  |
-| `MpegProgramStreamWriter` | `66` |  |
-| `MpegVideo` | `67` |  |
-| `MpegVideoWriter` | `68` |  |
-| `MtvVideo` | `69` |  |
-| `MtvVideoWriter` | `70` |  |
-| `Mve` | `71` |  |
-| `MveWriter` | `72` |  |
-| `Mxf` | `73` |  |
-| `MxfWriter` | `74` |  |
-| `NcVideo` | `75` |  |
-| `NcVideoWriter` | `76` |  |
-| `Ogg` | `77` |  |
-| `OggWriter` | `78` |  |
-| `Pva` | `79` |  |
-| `PvaWriter` | `80` |  |
-| `RealMedia` | `81` |  |
-| `RealMediaWriter` | `82` |  |
-| `Roq` | `83` |  |
-| `RoqWriter` | `84` |  |
-| `Rpl` | `85` |  |
-| `RplWriter` | `86` |  |
-| `SegaFilm` | `87` |  |
-| `SegaFilmWriter` | `88` |  |
-| `SerVideo` | `89` |  |
-| `SerVideoWriter` | `90` |  |
-| `Smacker` | `91` |  |
-| `SmackerWriter` | `92` |  |
-| `Smjpeg` | `93` |  |
-| `SmjpegWriter` | `94` |  |
-| `Str` | `95` |  |
-| `StrWriter` | `96` |  |
-| `Tmv` | `97` |  |
-| `TmvWriter` | `98` |  |
-| `TransportStream` | `99` |  |
-| `TransportStreamWriter` | `100` |  |
-| `Vc1Rcv` | `101` |  |
-| `Vc1RcvWriter` | `102` |  |
-| `Vc1Video` | `103` |  |
-| `Vc1VideoWriter` | `104` |  |
-| `Vmd` | `105` |  |
-| `VmdWriter` | `106` |  |
-| `Vqa` | `107` |  |
-| `VqaWriter` | `108` |  |
-| `VvcVideo` | `109` |  |
-| `VvcVideoWriter` | `110` |  |
-| `Yuv4Mpeg` | `111` |  |
-| `Yuv4MpegWriter` | `112` |  |
+| `Dash` | `23` |  |
+| `DashWriter` | `24` |  |
+| `DeluxePaintAnm` | `25` |  |
+| `DeluxePaintAnmWriter` | `26` |  |
+| `Dfa` | `27` |  |
+| `DfaWriter` | `28` |  |
+| `DiracVideo` | `29` |  |
+| `DiracVideoWriter` | `30` |  |
+| `DnxHdVideo` | `31` |  |
+| `DnxHdVideoWriter` | `32` |  |
+| `Duk` | `33` |  |
+| `DukWriter` | `34` |  |
+| `DvVideo` | `35` |  |
+| `DvVideoWriter` | `36` |  |
+| `Ea` | `37` |  |
+| `EaWriter` | `38` |  |
+| `EvcVideo` | `39` |  |
+| `EvcVideoWriter` | `40` |  |
+| `Filmstrip` | `41` |  |
+| `FilmstripWriter` | `42` |  |
+| `Fli` | `43` |  |
+| `FliWriter` | `44` |  |
+| `Flv` | `45` |  |
+| `FlvWriter` | `46` |  |
+| `H261Video` | `47` |  |
+| `H261VideoWriter` | `48` |  |
+| `H263Video` | `49` |  |
+| `H263VideoWriter` | `50` |  |
+| `H264Video` | `51` |  |
+| `H264VideoWriter` | `52` |  |
+| `H265Video` | `53` |  |
+| `H265VideoWriter` | `54` |  |
+| `Hls` | `55` |  |
+| `HlsWriter` | `56` |  |
+| `Idcin` | `57` |  |
+| `IdcinWriter` | `58` |  |
+| `Ivf` | `59` |  |
+| `IvfWriter` | `60` |  |
+| `Matroska` | `61` |  |
+| `MatroskaWriter` | `62` |  |
+| `Mjpeg` | `63` |  |
+| `MjpegWriter` | `64` |  |
+| `Mp4` | `65` |  |
+| `Mp4Writer` | `66` |  |
+| `Mpeg4Video` | `67` |  |
+| `Mpeg4VideoWriter` | `68` |  |
+| `MpegProgramStream` | `69` |  |
+| `MpegProgramStreamWriter` | `70` |  |
+| `MpegVideo` | `71` |  |
+| `MpegVideoWriter` | `72` |  |
+| `MtvVideo` | `73` |  |
+| `MtvVideoWriter` | `74` |  |
+| `Mve` | `75` |  |
+| `MveWriter` | `76` |  |
+| `Mxf` | `77` |  |
+| `MxfWriter` | `78` |  |
+| `NcVideo` | `79` |  |
+| `NcVideoWriter` | `80` |  |
+| `Ogg` | `81` |  |
+| `OggWriter` | `82` |  |
+| `Pva` | `83` |  |
+| `PvaWriter` | `84` |  |
+| `RealMedia` | `85` |  |
+| `RealMediaWriter` | `86` |  |
+| `Roq` | `87` |  |
+| `RoqWriter` | `88` |  |
+| `Rpl` | `89` |  |
+| `RplWriter` | `90` |  |
+| `SegaFilm` | `91` |  |
+| `SegaFilmWriter` | `92` |  |
+| `SerVideo` | `93` |  |
+| `SerVideoWriter` | `94` |  |
+| `Smacker` | `95` |  |
+| `SmackerWriter` | `96` |  |
+| `Smjpeg` | `97` |  |
+| `SmjpegWriter` | `98` |  |
+| `Str` | `99` |  |
+| `StrWriter` | `100` |  |
+| `Tmv` | `101` |  |
+| `TmvWriter` | `102` |  |
+| `TransportStream` | `103` |  |
+| `TransportStreamWriter` | `104` |  |
+| `Vc1Rcv` | `105` |  |
+| `Vc1RcvWriter` | `106` |  |
+| `Vc1Video` | `107` |  |
+| `Vc1VideoWriter` | `108` |  |
+| `Vmd` | `109` |  |
+| `VmdWriter` | `110` |  |
+| `Vqa` | `111` |  |
+| `VqaWriter` | `112` |  |
+| `VvcVideo` | `113` |  |
+| `VvcVideoWriter` | `114` |  |
+| `Yuv4Mpeg` | `115` |  |
+| `Yuv4MpegWriter` | `116` |  |
 
 #### `VideoFormatEntry`
 
@@ -10075,12 +10466,14 @@ Implements `IEquatable<VideoFormatEntry>`.
 | `MagicSignatures` | `MagicSignature[] MagicSignatures { get; init; }` | Compile-time signatures from `[FormatMagicBytes]`. |
 | `MatchesSignature` | `Func<ReadOnlyMemory<byte>, bool?> MatchesSignature { get; init; }` | The container's own opinion on a header, where it has one. Over a memory rather than an array because detection is handed whole files: copying one out to ask whether its first twelve bytes say `AVI ` would copy the film to answer a question about its head. |
 | `MimeTypes` | `string[] MimeTypes { get; init; }` | Every media type this container claims. |
+| `MuxFiles` | `VideoFileMuxer MuxFiles { get; init; }` | The container's muxer as the files it is stored as, or `null` where it can only be read. |
 | `Mux` | `VideoMuxer Mux { get; init; }` | The container's muxer, or `null` where the package can only read it. |
 | `Name` | `string Name { get; init; }` | Its name as text. |
 | `PrimaryExtension` | `string PrimaryExtension { get; init; }` | The canonical extension, e.g. ".avi". |
 | `PrimaryMimeType` | `string PrimaryMimeType { get; }` | The first/preferred media type, or `"application/octet-stream"` if none is registered. |
 | `ReadMetadata` | `Func<byte[], VideoMetadata> ReadMetadata { get; init; }` | What the container says about itself. |
 | `ReadPackets` | `Func<byte[], IEnumerable<CodedPacket>> ReadPackets { get; init; }` | Every packet, lazily. |
+| `ReadSelfContained` | `Func<FileInfo, byte[]> ReadSelfContained { get; init; }` | Reads a file of this container into bytes its own reader parses without knowing where the file was — for a streaming manifest, with its relative segment references made absolute. |
 | `ReadStreamPackets` | `Func<byte[], int, IEnumerable<CodedPacket>> ReadStreamPackets { get; init; }` | The packets of one stream, lazily. |
 | `ReadStreams` | `Func<byte[], IReadOnlyList<MediaStreamInfo>> ReadStreams { get; init; }` | The streams the container declares. |
 | `SupportsWrite` | `bool SupportsWrite { get; }` | Whether `Mux` is available. |
@@ -10109,7 +10502,9 @@ Public, zero-runtime-reflection registry of every container and codec discovered
 | `Detect` | `static VideoFormat Detect(FileInfo file)` | Identifies the container a file belongs to, reading only its head (and trailer when needed). |
 | `Detect` | `static VideoFormat Detect(ReadOnlyMemory<byte> data)` | Identifies the container a header belongs to, or `Unknown`. |
 | `GetEntry` | `static VideoFormatEntry GetEntry(VideoFormat format)` | The entry for a container, or `null` when nothing registered it. |
+| `MuxToFile` | `static IReadOnlyList<FileInfo> MuxToFile(VideoFormat format, FileInfo file, IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata = null)` | Writes coded packets into the container `format` names and stores it at `file`, with any companion files the container is stored as beside it. |
 | `Mux` | `static byte[] Mux(VideoFormat format, IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata = null)` | Writes coded packets into the container `format` names, chosen at run time. |
+| `ReadFile` | `static byte[] ReadFile(FileInfo file)` | Reads a file into bytes the registry can parse without knowing where it came from. |
 | `ReadMetadata` | `static VideoMetadata ReadMetadata(FileInfo file)` | What a file says about itself. |
 | `ReadMetadata` | `static VideoMetadata ReadMetadata(byte[] data)` | What a file says about itself. |
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(byte[] data)` | Every packet of a file, lazily. |

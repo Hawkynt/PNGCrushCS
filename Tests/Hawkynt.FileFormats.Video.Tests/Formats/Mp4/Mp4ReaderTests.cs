@@ -67,14 +67,13 @@ public sealed class Mp4ReaderTests {
 
   [Test]
   [Category("Unit")]
-  public void AFragmentedFile_IsRefusedByName() {
-    // A fragmented file keeps its sample tables in its moof boxes, so the ones in moov are empty and
-    // walking them reports a film of no packets. That is indistinguishable from a container that
-    // really holds none, which is why this refuses instead of returning nothing.
+  public void AFragmentedFile_IsReadFragmentByFragment() {
+    // Movie fragments are read on from the sample tables in moov: an empty moof adds no samples and
+    // takes none away. (Fragments carrying samples are exercised through the HLS and DASH writers.)
     var fragmented = Mp4TestContainer.Build([new Mp4TestTrack { Samples = [[1, 2, 3]] }], fragment: true);
 
-    var failure = Assert.Throws<NotSupportedException>(() => Mp4Reader.FromBytes(fragmented));
-    Assert.That(failure!.Message, Does.Contain("moof"));
+    var packets = Mp4Container.ReadPackets(Mp4Container.FromBytes(fragmented)).ToList();
+    Assert.That(packets.Select(static p => p.Data.ToArray()), Is.EqualTo(new[] { new byte[] { 1, 2, 3 } }));
   }
 
   [Test]

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using FileFormat.Core;
 
 namespace Hawkynt.FileFormats.Video;
@@ -63,7 +64,25 @@ public sealed record VideoFormatEntry(
 
   /// <summary>Whether <see cref="Mux"/> is available.</summary>
   public bool SupportsWrite => this.Mux != null;
+
+  /// <summary>The container's muxer as the files it is stored as, or <c>null</c> where it can only be read.</summary>
+  /// <remarks>
+  /// One file for nearly every container, the same bytes <see cref="Mux"/> returns. A streaming
+  /// manifest writes its segments beside itself, which a single array cannot express.
+  /// </remarks>
+  public VideoFileMuxer? MuxFiles { get; init; }
+
+  /// <summary>
+  /// Reads a file of this container into bytes its own reader parses without knowing where the file
+  /// was — for a streaming manifest, with its relative segment references made absolute.
+  /// </summary>
+  public Func<FileInfo, byte[]> ReadSelfContained { get; init; } = static file => File.ReadAllBytes(file.FullName);
 }
+
+/// <summary>Writes coded packets into one container and returns it as the files it is stored as.</summary>
+/// <param name="fileName">The name of the first file, which every other name is relative to.</param>
+public delegate IReadOnlyList<ContainerFile> VideoFileMuxer(
+  string fileName, IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata? metadata);
 
 /// <summary>Writes coded packets into one container and returns the finished file.</summary>
 public delegate byte[] VideoMuxer(

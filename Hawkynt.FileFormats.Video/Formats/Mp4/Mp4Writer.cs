@@ -10,7 +10,7 @@ namespace FileFormat.Mp4;
 
 /// <summary>Writes an ISO base media file with one chunk per coded sample and complete classic sample tables.</summary>
 [VerifiedBy(ConformanceOracle.FFmpeg)]
-public sealed class Mp4Writer : IVideoContainerWriter<Mp4Writer> {
+public sealed partial class Mp4Writer : IVideoContainerWriter<Mp4Writer> {
 
   private sealed class TrackState(MediaStreamInfo info) {
     internal MediaStreamInfo Info { get; } = info;
@@ -18,6 +18,12 @@ public sealed class Mp4Writer : IVideoContainerWriter<Mp4Writer> {
     internal List<SampleState> Samples { get; } = [];
     internal long Timescale { get; set; }
     internal long Duration { get; set; }
+
+    /// <summary>
+    /// Where presentation begins in the media timeline, stated by an edit list when not zero. Only a
+    /// fragmented film sets it, shifting a track that starts before zero up into range.
+    /// </summary>
+    internal long MediaStart { get; set; }
   }
 
   private readonly record struct PacketState(CodedPacket Packet, int StorageOrdinal);
@@ -187,6 +193,15 @@ public sealed class Mp4Writer : IVideoContainerWriter<Mp4Writer> {
   private void _WriteTrack(Stream moov, TrackState track, int trackId) {
     ContainerWriterTools.WriteBox(moov, "trak", trak => {
       this._WriteTrackHeader(trak, track, trackId);
+      if (track.MediaStart > 0)
+        ContainerWriterTools.WriteBox(trak, "edts", edts => ContainerWriterTools.WriteBox(edts, "elst", elst => {
+          _FullBox(elst, 1, 0);
+          ContainerWriterTools.WriteUInt32BigEndian(elst, 1);
+          ContainerWriterTools.WriteUInt64BigEndian(elst, 0); // segment_duration: the whole of the fragments that follow
+          ContainerWriterTools.WriteUInt64BigEndian(elst, checked((ulong)track.MediaStart)); // media_time
+          ContainerWriterTools.WriteUInt16BigEndian(elst, 1); // media_rate_integer
+          ContainerWriterTools.WriteUInt16BigEndian(elst, 0); // media_rate_fraction
+        }));
       ContainerWriterTools.WriteBox(trak, "mdia", mdia => {
         this._WriteMediaHeader(mdia, track);
         _WriteHandler(mdia, track.Info);

@@ -16,5 +16,5 @@ internal sealed class Mp4Track {
   internal required MediaStreamInfo Info { get; init; }
 
   /// <summary>The tables that say where the track's samples are.</summary>
-  internal required Mp4SampleTable Table { get; init; }
+  internal required IMp4SampleSource Table { get; init; }
 }

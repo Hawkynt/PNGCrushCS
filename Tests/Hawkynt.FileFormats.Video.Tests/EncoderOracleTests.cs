@@ -6,8 +6,10 @@ using System.Text;
 using FileFormat.Avi;
 using FileFormat.Core;
 using FileFormat.DvVideo;
+using FileFormat.Dash;
 using FileFormat.Ea;
 using FileFormat.FlicVideo;
+using FileFormat.Hls;
 using FileFormat.Flv;
 using FileFormat.H261Video;
 using FileFormat.Matroska;
@@ -292,6 +294,17 @@ public sealed class EncoderOracleTests {
 
   private delegate byte[] Muxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets);
 
+  private delegate IReadOnlyList<ContainerFile> FilesMuxer(string fileName, IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets);
+
+  /// <summary>
+  /// Containers that are a manifest and the segment files it names, judged — like the ones below — on
+  /// the muxer alone: FFmpeg has to follow the playlist to the segments to find a picture at all.
+  /// </summary>
+  private static readonly (string Format, string Extension, FilesMuxer Mux)[] _ManifestContainers = [
+    ("Hls", ".m3u8", static (name, streams, packets) => VideoIO.MuxFiles<HlsWriter>(name, streams, packets)),
+    ("Dash", ".mpd", static (name, streams, packets) => VideoIO.MuxFiles<DashWriter>(name, streams, packets)),
+  ];
+
   /// <summary>The containers tried, with the extension FFmpeg dispatches on.</summary>
   /// <remarks>
   /// A codec has to be named by something a demuxer can carry before any decoder is reached, and no
@@ -414,6 +427,23 @@ public sealed class EncoderOracleTests {
       foreach (var picture in _Pictures(width, height)) {
         if (_Encode(entry, width, height, picture) is not var (described, packets) || packets.Count == 0)
           continue;
+
+        foreach (var (format, extension, mux) in _ManifestContainers.Where(m => m.Format == onlyContainer)) {
+          IReadOnlyList<ContainerFile> files;
+          try {
+            files = mux("clip" + extension, [described!], packets);
+          } catch (Exception) {
+            continue;
+          }
+
+          var manifest = Path.Combine(directory.FullName, "clip" + extension);
+          VideoIO.WriteFiles(new FileInfo(manifest), files);
+          var (read, said) = FFmpegOracle.TryDecodeFirstFrame(manifest, width, height);
+          if (read)
+            return (true, $"read the {width}x{height} clip written as {extension} and {files.Count - 1} segment files");
+
+          detail = $"at {width}x{height} in {extension}, {said}";
+        }
 
         var candidates = onlyContainer == null
           ? _Containers.Select(static c => (c.Format, c.Extension, InputFormat: (string?)null, c.Mux))
