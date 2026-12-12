@@ -39,8 +39,9 @@ public sealed class H264VideoEncoderTests {
     Assert.Multiple(() => {
       Assert.That(packets, Has.Count.EqualTo(frames));
       Assert.That(packets.Select(packet => packet.PresentationTimestamp),
-        Is.EqualTo(new long?[] { 0, 2, 1, 4, 3, 5 }),
-        "B pictures must be emitted after their future reference rather than in display order");
+        Is.EqualTo(new long?[] { 1, 3, 2, 5, 4, 6 }),
+        "B pictures must be emitted after their future reference rather than in display order, "
+        + "and every presentation time carries the one-picture reorder delay of the stream");
       Assert.That(packets.Select(packet => packet.DecodeTimestamp),
         Is.EqualTo(new long?[] { 0, 1, 2, 3, 4, 5 }));
     });
@@ -155,7 +156,7 @@ public sealed class H264VideoEncoderTests {
     Assert.That(encoder.TryEncode(future, 2, out var p), Is.True);
     packets.Add(p);
     packets.AddRange(encoder.Flush());
-    var b = packets.Single(packet => packet.PresentationTimestamp == 1);
+    var b = packets.Single(packet => packet.PresentationTimestamp == 2);
 
     var syntax = _FirstMacroblockSyntax(b, expectedSliceType: 6, referencePicture: false, bPicture: true);
     Assert.Multiple(() => {
@@ -183,7 +184,7 @@ public sealed class H264VideoEncoderTests {
 
     Assert.That(packets, Has.Count.EqualTo(frames));
     var keys = packets.Where(packet => packet.IsKeyFrame).ToArray();
-    Assert.That(keys.Select(packet => packet.PresentationTimestamp), Is.EqualTo(new long?[] { 0, 120 }));
+    Assert.That(keys.Select(packet => packet.PresentationTimestamp), Is.EqualTo(new long?[] { 1, 121 }));
 
     var reset = _SliceHeader(keys[1]);
     Assert.Multiple(() => {
@@ -237,7 +238,7 @@ public sealed class H264VideoEncoderTests {
     Assert.Multiple(() => {
       Assert.That(_SliceType(idr), Is.EqualTo(7));
       Assert.That(_SliceType(trailing), Is.EqualTo(5));
-      Assert.That(trailing.PresentationTimestamp, Is.EqualTo(1));
+      Assert.That(trailing.PresentationTimestamp, Is.EqualTo(2));
       Assert.That(trailing.DecodeTimestamp, Is.EqualTo(1));
       Assert.That(_FirstMacroblockSyntax(
         trailing, expectedSliceType: 5, referencePicture: true, bPicture: false).MacroblockType, Is.Zero);
@@ -287,7 +288,8 @@ public sealed class H264VideoEncoderTests {
     Assert.That(encoder.TryEncode(frame, 7, out var packet), Is.True);
     Assert.Multiple(() => {
       Assert.That(packet.IsKeyFrame, Is.True);
-      Assert.That(packet.PresentationTimestamp, Is.EqualTo(7));
+      Assert.That(packet.PresentationTimestamp, Is.EqualTo(8),
+        "the first picture is shown one frame duration after the decode timeline starts — the stream's reorder delay");
       Assert.That(packet.DecodeTimestamp, Is.EqualTo(7));
       Assert.That(packet.Data.Span[..4].ToArray(), Is.Not.EqualTo(new byte[] { 0, 0, 0, 1 }),
         "the codec emits AVC length-prefixed samples rather than Annex B");
