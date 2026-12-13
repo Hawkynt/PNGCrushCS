@@ -6074,3 +6074,7 @@ for the evidence and required oracle capture.
 ## 📜 License
 
 LGPL-3.0-or-later.
+
+## LEAD MCMP (`LEAD`)
+
+Rung 1: Peter Ross's LGPL-2.1-or-later FFmpeg `leaddec.c`, `leaddata.h`, and JPEG tables, with the shared DV integer IDCT and MPEG forward DCT. See `Codecs/Lead/FORMAT.md` for the derived bitstream specification. The writer emits mode 0x2000, quantizer 1, with twenty opaque private bytes required by FFmpeg and no inter-frame state. Tests construct neutral packets for all seven modes and a progressive AVI oracle comparison with a gradient. No corpus measurements or successful external decode have yet been recorded; the writer's oracle remains `none` until measured.

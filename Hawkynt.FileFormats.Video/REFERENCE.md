@@ -10774,3 +10774,7 @@ Writes coded packets into one container and returns the finished file.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
+
+#### `LeadVideoDecoder` / `LeadVideoEncoder`
+
+LEAD MCMP (`LEAD`/ `lead`), independent DCT pictures. Decoder accepts known 4:2:0 and 4:4:4 modes; writer emits progressive 4:4:4 at quantizer 1. See [bitstream specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Lead/FORMAT.md).

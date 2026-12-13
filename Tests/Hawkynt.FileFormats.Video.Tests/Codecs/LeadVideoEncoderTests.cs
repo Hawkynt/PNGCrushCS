@@ -4,6 +4,7 @@ using System.Linq;
 using FileFormat.Avi;
 using FileFormat.Codecs;
 using FileFormat.Core;
+using Hawkynt.FileFormats.Video;
 
 namespace Hawkynt.FileFormats.Video.Tests.Codecs;
 
