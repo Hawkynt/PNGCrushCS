@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using FileFormat.Core;
+using FileFormat.Codecs.Mpeg;
 using FileFormat.MpegVideo;
 
 namespace FileFormat.Ty;
@@ -70,6 +71,18 @@ public sealed class TyContainer : IVideoContainerReader<TyContainer> {
       streams.Add(new() { Index = index, Kind = kind, Codec = CodecTag.FromCharacters(tag), CodecId = name, TimeBase = new(1, 90000) });
     }
     this._streams = [.. streams];
+    if (this._indices.TryGetValue(Video, out var videoIndex)) {
+      foreach (var packet in ReadPackets(this, videoIndex)) {
+        if (_Sequence(packet.Data) is not { } sequence)
+          continue;
+        this._streams[videoIndex] = new() {
+          Index = videoIndex, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("MPG2"),
+          CodecId = "MPEG-2 video", TimeBase = new(1, 90000), Width = sequence.Width, Height = sequence.Height,
+          FrameRate = sequence.FrameRate,
+        };
+        break;
+      }
+    }
   }
 
   /// <summary>The original recording bytes.</summary>
@@ -259,6 +272,32 @@ public sealed class TyContainer : IVideoContainerReader<TyContainer> {
       audioPts = null;
       return packet;
     }
+  }
+
+  // Geometry is carried by the elementary sequence, not by the TY record table.
+  // Use the codec's existing parser so the demuxer and decoder cannot disagree.
+  private static MpegSequenceHeader? _Sequence(ReadOnlyMemory<byte> data) {
+    using var codes = MpegVideoReader.StartCodes(data).GetEnumerator();
+    while (codes.MoveNext()) {
+      if (codes.Current.Code != MpegVideoReader.SequenceHeaderCode)
+        continue;
+      var start = codes.Current.Position + 4;
+      var hasNext = codes.MoveNext();
+      var end = hasNext ? codes.Current.Position : data.Length;
+      try {
+        var reader = new MpegBitReader(data.Span[start..end]);
+        var sequence = MpegSequenceHeader.Parse(ref reader, null);
+        if (hasNext && codes.Current.Code == MpegVideoReader.ExtensionStartCode && end + 10 <= data.Length) {
+          var extension = new MpegBitReader(data.Span[(end + 4)..]);
+          if (extension.ReadBits(4) == 1)
+            sequence.ApplySequenceExtension(ref extension);
+        }
+        return sequence;
+      } catch (InvalidDataException) {
+        return null;
+      }
+    }
+    return null;
   }
 
   private static int _Key(Record record)

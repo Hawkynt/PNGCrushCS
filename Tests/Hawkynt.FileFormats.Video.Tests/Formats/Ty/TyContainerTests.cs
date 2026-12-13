@@ -216,6 +216,21 @@ public sealed class TyContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void SequenceHeaderAndExtension_DescribePictureGeometryAndExactRate() {
+    byte[] sequence = [0, 0, 1, 0xB3, 0x2D, 0x01, 0xE0, 0x34, 0x12, 0x34, 0x60, 0,
+      0, 0, 1, 0xB5, 0x14, 0x8a, 0x00, 0x01, 0x00, 0x22, 0, 0, 1, 0, 0, 8];
+    var data = _Master().Concat(_Chunk(true, (0xE0, 7, sequence[..10])))
+      .Concat(_Chunk(true, (0xE0, 2, sequence[10..]))).ToArray();
+    var video = TyContainer.Streams(TyContainer.FromBytes(data)).Single();
+    Assert.Multiple(() => {
+      Assert.That(video.Width, Is.EqualTo(720));
+      Assert.That(video.Height, Is.EqualTo(480));
+      Assert.That(video.FrameRate, Is.EqualTo(new Rational(20000, 1001)));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
   public void TruncatedMasterAndUnrelatedBytesAreRejected() {
     Assert.That(TyContainer.MatchesSignature(new byte[12]), Is.Null);
     Assert.That(() => TyContainer.FromBytes(_Master()[..12]), Throws.TypeOf<InvalidDataException>());
