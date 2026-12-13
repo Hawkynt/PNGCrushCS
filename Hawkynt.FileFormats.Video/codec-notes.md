@@ -149,9 +149,12 @@ a fact about the codec rather than anything an ASF file contains.
 DVR-MS shares the ASF signature and uses SBE stream declarations and recording metadata.
 The embedded audio WAVEFORMATEX and native `DVR ` MPEG-2 tag are recognized using
 FFmpeg's `asfdec_f.c`, `asf_tags.c` and `riff.c` (LGPL-2.1-or-later; factual wire values).
-Constructed tests cover these declarations, protection refusal and recording metadata remux.
+Constructed tests cover these declarations, protection refusal, recording metadata remux,
+file-level Metadata Library records, and native timing/frame payload extensions. The extension
+GUIDs and masks are factual values from VLC's ASF demuxer; timing layout follows FFmpeg.
+A dedicated FFmpeg oracle test exercises MPEG-2 output via the ASF writer under .dvr-ms.
 No native DVR-MS corpus measurement is claimed; media-object/access-unit boundaries,
-timestamp extensions, and native SBE authoring remain unverified or incomplete.
+closed captions, typed metadata preservation and native SBE authoring remain incomplete.
 See `Formats/Asf/DVR-MS.md` for the supported subset.
 
 FLV is the one container here that declares nothing. Its nine-byte header says whether sound and
