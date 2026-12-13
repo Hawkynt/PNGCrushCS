@@ -163,7 +163,7 @@ internal static class ArrirawHdeEssence {
     throw new InvalidDataException($"Invalid HDE sample size indicator {indicator}.");
   }
 
-  private static void _ReadValues(ref ReadOnlySpan<byte> row, Span<int> values, int bits) {
+  private static void _ReadValues(ref ReadOnlySpan<byte> row, scoped Span<int> values, int bits) {
     // All callers request eight or sixteen values, so the groups end at a byte boundary.
     var size = values.Length * bits / 8;
     if (size > row.Length)
@@ -184,7 +184,7 @@ internal static class ArrirawHdeEssence {
     }
   }
 
-  private static void _ReadReordered(ref ReadOnlySpan<byte> row, Span<int> values, ushort mask, int large, int small) {
+  private static void _ReadReordered(ref ReadOnlySpan<byte> row, scoped Span<int> values, ushort mask, int large, int small) {
     Span<int> encoded = stackalloc int[16];
     _ReadValues(ref row, encoded[..8], large);
     _ReadValues(ref row, encoded[8..], small);
