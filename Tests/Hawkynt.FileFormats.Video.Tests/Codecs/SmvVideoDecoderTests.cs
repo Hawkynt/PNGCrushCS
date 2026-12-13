@@ -1,9 +1,11 @@
+extern alias Images;
+
 using System;
 using System.IO;
 using System.Linq;
 using FileFormat.Codecs;
 using FileFormat.Core;
-using FileFormat.Jpeg;
+using Images::FileFormat.Jpeg;
 
 namespace Hawkynt.FileFormats.Video.Tests.Codecs;
 

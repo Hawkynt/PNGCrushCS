@@ -1,3 +1,5 @@
+extern alias Images;
+
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
@@ -5,7 +7,7 @@ using System.IO;
 using System.Linq;
 using FileFormat.Codecs;
 using FileFormat.Core;
-using FileFormat.Jpeg;
+using Images::FileFormat.Jpeg;
 using FileFormat.Smv;
 
 namespace Hawkynt.FileFormats.Video.Tests.Formats.Smv;
