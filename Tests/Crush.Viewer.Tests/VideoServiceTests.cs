@@ -243,6 +243,30 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void TrueMotion2RtCanBeSavedOpenedSteppedAndRemuxed() {
+    using var scratch = new ScratchFolder("video-tr20");
+    var (source, _) = _Film(scratch.Directory, "source.avi");
+    var encoded = new FileInfo(Path.Combine(scratch.Directory.FullName, "tr20.avi"));
+    var result = VideoService.Convert(source, VideoFormat.Avi, CodecTag.FromCharacters("TR20"), encoded, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+
+    var stream = VideoFormatRegistry.ReadStreams(File.ReadAllBytes(encoded.FullName)).Single();
+    Assert.That(stream.Codec, Is.EqualTo(CodecTag.FromCharacters("TR20")));
+    var expected = _Frames(encoded);
+    Assert.That(expected, Has.Count.EqualTo(_FRAMES));
+    var video = VideoService.Open(encoded);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.FrameCount, Is.EqualTo(_FRAMES));
+    for (var i = _FRAMES - 1; i >= 0; --i)
+      Assert.That(video.Frame(i)!.ToRgb24(), Is.EqualTo(expected[i]));
+
+    var remuxed = new FileInfo(Path.Combine(scratch.Directory.FullName, "tr20.mkv"));
+    var remux = VideoService.Convert(encoded, VideoFormat.Matroska, codec: null, remuxed, overwrite: false);
+    Assert.That(remux.Succeeded, Is.True, remux.Message);
+    Assert.That(_Frames(remuxed), Is.EqualTo(expected));
+  }
+
+  [Test]
   public void ACodecWithoutAnEncoderIsRefusedByNameAndWritesNothing() {
     using var scratch = new ScratchFolder("video-refuse");
     var (file, _) = _Film(scratch.Directory, "clip.avi");
