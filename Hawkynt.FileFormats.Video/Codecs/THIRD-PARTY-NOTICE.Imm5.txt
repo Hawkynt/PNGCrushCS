@@ -1,0 +1,12 @@
+Infinity IMM5 envelope and fixed parameter-set table adapted from FFmpeg libavcodec/imm5.c.
+Copyright (c) 2019 Paul B Mahol
+https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/imm5.c
+Source blob: 1ca9972e0f7b678ec22f86769fce04e1eedc555a
+
+FFmpeg is free software; you can redistribute it and/or modify it under the terms
+of the GNU Lesser General Public License as published by the Free Software
+Foundation; either version 2.1 of the License, or (at your option) any later version.
+FFmpeg is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
+PURPOSE. See the GNU Lesser General Public License for more details.
+This conversion is distributed under LGPL-3.0-or-later with PNGCrushCS.

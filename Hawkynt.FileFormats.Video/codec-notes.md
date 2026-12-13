@@ -6619,3 +6619,8 @@ Sourcing rung 1: FFmpeg's LGPL-2.1-or-later [lmlm4.c](https://github.com/FFmpeg/
 Rung 1: Peter Ross's LGPL-2.1-or-later FFmpeg `leaddec.c`, `leaddata.h`, and JPEG tables, with the shared DV integer IDCT and MPEG forward DCT. See `Codecs/Lead/FORMAT.md` for the derived bitstream specification. The writer emits mode 0x2000, quantizer 1, with twenty opaque private bytes required by FFmpeg and no inter-frame state. Tests construct neutral packets for all seven modes and a progressive AVI oracle comparison with a gradient. No corpus measurements or successful external decode have yet been recorded; the writer's oracle remains `none` until measured.
 
 FFmpeg's four [FATE sample files](https://fate-suite.ffmpeg.org/lead/) are available publicly. `LeadRealSampleOracleTests` compares each to the exact committed `framecrc` from FFmpeg's `tests/ref/fate/lead-yuv420p`, `lead-yuv420p-half`, `lead-yuv420p-zero` and `lead-yuv444p` references; set `LEAD_SAMPLES` to the downloaded files and run the explicit tests. `lead_0x0.avi` is 352x288 and uses the mode-zero layout, not zero stream dimensions. Viewer integration exercises an AVI conversion to LEAD, opening and seeking, and conversion to I420 using generated flat frames (no chroma information lost by subsampling).
+
+
+### Infinity IMM5
+
+Sourcing rung 1: FFmpeg `imm5.c`, copyright (c) 2019 Paul B Mahol, LGPL-2.1-or-later. See [IMM5 packet specification](Imm5-spec.md). Fixed-table and in-band AVC IDR writer tests compare native YUV420 samples against FFmpeg in AVI; real sample and hardware validation remain outstanding.
