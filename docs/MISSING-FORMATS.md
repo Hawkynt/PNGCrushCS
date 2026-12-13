@@ -49,7 +49,7 @@ issue quotes the recorded blocker and the route around it.
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 9 | 0 | 0 | 9 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 6 | 6 | 0 | 12 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 1 | 0 | 1 |
-| **All** | | **549** | **141** | **248** | **2** | **940** |
+| **All** | | **549** | **140** | **248** | **2** | **939** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -998,7 +998,6 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Matrox MPEG-2 I-frame-only elementary (MMIF) | Codec | `MMIF` | decode + encode | missing | low | [#1454](https://github.com/Hawkynt/PNGCrushCS/issues/1454) |
 | MidiVid 3.0 | Codec | `.avi` | decode + encode | missing | low | [#1457](https://github.com/Hawkynt/PNGCrushCS/issues/1457) |
 | Mimic (MSN Messenger webcam) | Codec | `.cam` | decode + encode | missing | low | [#1460](https://github.com/Hawkynt/PNGCrushCS/issues/1460) |
-| Miro VideoXL (VIXL) | Codec | `.avi` | decode + encode | missing | low | [#1461](https://github.com/Hawkynt/PNGCrushCS/issues/1461) |
 | Mobotix MxPEG | Codec | `.mxg` | decode + encode | partial | low | [#1464](https://github.com/Hawkynt/PNGCrushCS/issues/1464) |
 | Motion Pixels Video | Codec | `.mvi`, `.avi` | decode + encode | missing | low | [#1467](https://github.com/Hawkynt/PNGCrushCS/issues/1467) |
 | MSU Lossless Video Codec | Codec | `MSUD` | decode + encode | missing | low | [#1469](https://github.com/Hawkynt/PNGCrushCS/issues/1469) |

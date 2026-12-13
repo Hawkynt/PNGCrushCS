@@ -9,8 +9,7 @@ namespace FileFormat.Codecs;
 /// chroma pair for every four columns, every row its own.
 /// </summary>
 /// <remarks>
-/// <see cref="PixelFormat"/> has no 4:1:1 layout of its own, so the two codecs that pack one — y41p
-/// and CLJR — share this step rather than each inventing a different way of getting there. An
+/// <see cref="PixelFormat"/> supports native 4:1:1, and codecs packing that layout share this step rather than each inventing a different way of getting there. An
 /// eight-bit planar source is taken as it is, its samples passed through untouched and its chroma
 /// averaged down to one pair per four columns where the source carried more; anything else is first
 /// converted to 4:4:4 under the same ITU-R BT.601 studio-swing convention the package's decoders of
@@ -53,7 +52,7 @@ internal static class Yuv411Planes {
   }
 
   private static bool _IsEightBitPlanar(PixelFormat format)
-    => format is PixelFormat.Yuv420P8 or PixelFormat.Yuv422P8 or PixelFormat.Yuv440P8 or PixelFormat.Yuv444P8;
+    => format is PixelFormat.Yuv411P8 or PixelFormat.Yuv420P8 or PixelFormat.Yuv422P8 or PixelFormat.Yuv440P8 or PixelFormat.Yuv444P8;
 
   /// <summary>One pair per four columns, the mean of the source samples those columns fall on.</summary>
   private static void _Average(
