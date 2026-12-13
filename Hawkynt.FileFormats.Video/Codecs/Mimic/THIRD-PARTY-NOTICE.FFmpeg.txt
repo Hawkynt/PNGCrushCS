@@ -1,0 +1,15 @@
+Mimic decoding and fixed VLC data adapted from FFmpeg libavcodec/mimic.c:
+https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/mimic.c
+
+Copyright (C) 2005 Ole André Vadla Ravnås <oleavr@gmail.com>
+Copyright (C) 2008 Ramiro Polla
+
+FFmpeg is free software; you can redistribute it and/or modify it under the
+terms of the GNU Lesser General Public License as published by the Free Software
+Foundation; either version 2.1 of the License, or (at your option) any later
+version. FFmpeg is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License for more details.
+
+This conversion is distributed under LGPL-3.0-or-later with the repository's LICENSE.
+The shared integer IDCT is the existing DvInverseDct; see its FFmpeg attribution.
