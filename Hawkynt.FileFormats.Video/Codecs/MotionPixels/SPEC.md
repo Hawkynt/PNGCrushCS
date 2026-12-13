@@ -8,7 +8,7 @@ Bits are most significant first inside little-endian 32-bit words; an incomplete
 
 ## Video for Windows packet contract
 
-The updated [MultimediaWiki revision 16125](https://wiki.multimedia.cx/index.php?title=Motion_Pixels&oldid=16125) distinguishes native DOS packets from MVI1, MVI2.0, MVI2.1 and MVI2.2. AVI carries MVI1/MVI2 in fccHandler, while biCompression contains a 16-bit flags word followed by ASCII i1/i2. Do not treat this word as native DOS extradata. Both MVI1 and MVI2.0 packets begin with an intra flag, followed by a retained map only on inter pictures, then the fill map and delta count. This subset accepts the five documented colours space identifiers for fill-only pictures, with no optional flags; offsets use ceil(log2(width*height)), and rows are bottom-up. A zero delta-code count ends the fill-only picture. Nonzero delta codes are refused for Video for Windows: its distinct field/line order and optional coding modes require further implementation. The decoder refuses golden-frame, cropping, low-resolution, dynamic/smooth delta, alternative output, orientation, trial watermark and single-field flags instead of interpreting them as DOS packets. MVI2.1/2.2 also have a different rectangle map format.
+The updated [MultimediaWiki revision 16125](https://wiki.multimedia.cx/index.php?title=Motion_Pixels&oldid=16125) distinguishes native DOS packets from MVI1, MVI2.0, MVI2.1 and MVI2.2. AVI carries MVI1/MVI2 in fccHandler, while biCompression contains a 16-bit flags word followed by ASCII i1/i2. Do not treat this word as native DOS extradata. Both MVI1 and MVI2.0 packets begin with an intra flag, followed by a retained map only on inter pictures, then the fill map and delta count. This subset accepts the five documented colours space identifiers for fill-only pictures, with no optional flags other than bit 13; offsets use ceil(log2(width*height)). Rows are bottom-up unless bit 13 is set, in which case they are top-down. The compression suffix must match the handler. A zero delta-code count ends the fill-only picture. Nonzero delta codes are refused for Video for Windows: its distinct field/line order and optional coding modes require further implementation. The decoder refuses golden-frame, cropping, low-resolution, dynamic/smooth delta, alternative output, trial watermark and single-field flags instead of interpreting them as DOS packets. MVI2.1/2.2 also have a different rectangle map format.
 
 All output expands each five-bit sample by bit replication to RGB24. Empty packets repeat the previous picture. Invalid/truncated packets fail without committing partial state.
 
@@ -25,6 +25,9 @@ With native two-byte configuration or the codec ID motionpixels, write independe
 - Given a small RGB picture, when encoded and decoded, then each channel differs by at most seven.
 - Given a dense large native picture, when encoded, then a legal delta packet is produced rather than overflowing the rectangle count.
 - Given an AVI MVI1 or MVI2.0 fill packet with the intra flag and real compression flags, when decoded, then its stored bottom row is displayed at the bottom.
+- Given AVI orientation bit 13, when decoded, then stored rows are displayed top-down.
+- Given a mismatched AVI handler and compression suffix, when created, then the stream is refused.
+- Given an AVI fill-only clip, when opened in the viewer, then it can be stepped and converted to and from a lossless AVI codec.
 - Given an unsupported AVI delta or optional coding mode, when decoded, then the specific unsupported dialect is refused.
 - Given a dense AVI picture, when encoded, then the bounded tile fallback writes an independently decodable fill map.
 
