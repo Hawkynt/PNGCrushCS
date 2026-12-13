@@ -1,6 +1,8 @@
 using System;
 using System.Buffers.Binary;
 using System.Linq;
+using System.IO;
+using System.Security.Cryptography;
 using FileFormat.Core;
 using Hawkynt.FileFormats.Video;
 
@@ -57,6 +59,44 @@ public sealed class SclsTransportTests {
       Assert.That(actual.CodecPrivateData.ToArray(), Is.EqualTo(format));
       Assert.That(read.Select(p => p.Data.ToArray()), Is.EqualTo(packets.Select(p => p.Data.ToArray())));
       Assert.That(read.Select(p => p.IsKeyFrame), Is.EqualTo(packets.Select(p => p.IsKeyFrame)));
+    });
+  }
+
+  [Test]
+  [Category("Conformance")]
+  public void PublishedSampleRetainsItsOpaquePacketsAndIndexFlagsOnRemux() {
+    var directory = Environment.GetEnvironmentVariable("SCLS_SAMPLES");
+    if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
+      Assert.Inconclusive("Set SCLS_SAMPLES to the directory containing somewins.avi.");
+
+    var original = File.ReadAllBytes(Path.Combine(directory!, "somewins.avi"));
+    Assert.That(Convert.ToHexString(MD5.HashData(original)),
+      Is.EqualTo("7B59D2E0844B612B3A8E98A1BF802865"), "Published archive fixture identity");
+
+    var container = AviReader.FromBytes(original);
+    var streams = AviContainer.Streams(container);
+    var video = streams.Single(s => s.Kind == MediaStreamKind.Video);
+    Assert.Multiple(() => {
+      Assert.That(video.Codec, Is.EqualTo(CodecTag.FromCharacters("SCLS")));
+      Assert.That(video.Width, Is.EqualTo(640));
+      Assert.That(video.Height, Is.EqualTo(480));
+    });
+
+    var packets = AviContainer.ReadPackets(container).ToArray();
+    Assert.That(packets.Any(p => p.StreamIndex == video.Index && !p.Data.IsEmpty), Is.True);
+    var writer = AviWriter.Create(streams, VideoFormatRegistry.ReadMetadata(original));
+    foreach (var packet in packets)
+      writer.WritePacket(packet);
+
+    var remuxed = AviReader.FromBytes(writer.Finish());
+    var actual = AviContainer.Streams(remuxed).Single(s => s.Index == video.Index);
+    var expectedPackets = packets.Where(p => p.StreamIndex == video.Index).ToArray();
+    var actualPackets = AviContainer.ReadPackets(remuxed, video.Index).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(actual.Codec, Is.EqualTo(video.Codec));
+      Assert.That(actual.CodecPrivateData.ToArray(), Is.EqualTo(video.CodecPrivateData.ToArray()));
+      Assert.That(actualPackets.Select(p => p.Data.ToArray()), Is.EqualTo(expectedPackets.Select(p => p.Data.ToArray())));
+      Assert.That(actualPackets.Select(p => p.IsKeyFrame), Is.EqualTo(expectedPackets.Select(p => p.IsKeyFrame)));
     });
   }
 
