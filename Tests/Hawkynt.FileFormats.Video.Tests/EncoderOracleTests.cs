@@ -129,6 +129,51 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  [Test]
+  [Category("ExternalTool")]
+  public void UltiMotionAviMatchesFFmpegNativePlanes() {
+    FFmpegOracle.RequireAvailable();
+    const int width = 16;
+    const int height = 8;
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("ULTI"),
+      Width = width, Height = height, FrameRate = new Rational(25, 1), TimeBase = new Rational(1, 25),
+    };
+    var encoder = VideoFormatRegistry.CreateEncoder(stream);
+    var decoder = VideoFormatRegistry.CreateDecoder(encoder.DescribeStream());
+    var packets = new List<CodedPacket>();
+    var expected = new List<byte>();
+    for (var i = 0; i < 3; ++i) {
+      var data = new byte[width * height * 9 / 8];
+      for (var j = 0; j < width * height; ++j)
+        data[j] = (byte)(16 + (j * 17 + i * 31) % 220);
+      for (var j = width * height; j < data.Length; ++j)
+        data[j] = (byte)(96 + (j * 13 + i * 7) % 97);
+      Assert.That(encoder.TryEncode(new RawImage {
+        Width = width, Height = height, Format = PixelFormat.Yuv410P8, PixelData = data,
+      }, i, out var packet), Is.True);
+      packets.Add(packet);
+      Assert.That(decoder.TryDecode(packet, out var frame), Is.True);
+      expected.AddRange(frame.PixelData);
+    }
+
+    var directory = Directory.CreateTempSubdirectory("ulti-oracle");
+    try {
+      var file = Path.Combine(directory.FullName, "ulti.avi");
+      File.WriteAllBytes(file, VideoFormatRegistry.Mux(VideoFormat.Avi, [encoder.DescribeStream()], packets));
+      var (decoded, detail, pictures) = FFmpegOracle.TryDecodePicturesAs(file, width, height, packets.Count, "yuv410p", width * height * 9 / 8);
+      Assert.That(decoded, Is.True, detail);
+      Assert.That(pictures, Is.EqualTo(expected.ToArray()));
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
+  [Test]
+  [Explicit("Point ULTI_SAMPLES at the FFmpeg ULTI sample corpus, including hit12w.avi.")]
+  public void EveryUltiMotionSampleMatchesFFmpeg()
+    => RealSampleComparison.Run("ULTI_SAMPLES", FileFormat.Codecs.UltiMotionVideoDecoder.Accepts, "yuv410p");
+
   private static IEnumerable<TestCaseData> Claims() {
     var claims = VideoFormatRegistry.AllEncoders
       .Where(static encoder => encoder.VerifiedBy.Length != 0)

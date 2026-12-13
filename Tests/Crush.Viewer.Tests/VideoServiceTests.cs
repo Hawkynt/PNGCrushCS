@@ -110,6 +110,27 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void UltiMotionCanBeConvertedAndSteppedInTheViewer() {
+    using var scratch = new ScratchFolder("video-ulti");
+    var (source, _) = _Film(scratch.Directory, "source.avi");
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "ulti.avi"));
+    var result = VideoService.Convert(source, VideoFormat.Avi, CodecTag.FromCharacters("ULTI"), target, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    var expected = _Frames(target);
+    Assert.That(expected, Has.Count.EqualTo(_FRAMES));
+    var video = VideoService.Open(target);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.CodecName, Does.Contain("IBM UltiMotion"));
+    for (var i = _FRAMES - 1; i >= 0; --i)
+      Assert.That(video.Frame(i)!.ToRgb24(), Is.EqualTo(expected[i]));
+
+    var converted = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
+    result = VideoService.Convert(target, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), converted, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(converted), Is.EqualTo(expected));
+  }
+
+  [Test]
   public void AVideoOpensWithOneFramePerPictureAndItsOwnFrameRate() {
     using var scratch = new ScratchFolder("video-open");
     var (file, pictures) = _Film(scratch.Directory, "clip.avi");
