@@ -180,6 +180,61 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void LvfRecordingOpensStepsAndConvertsOutButCannotBeWritten() {
+    using var scratch = new ScratchFolder("video-lvf");
+    var (avi, pictures) = _Film(scratch.Directory, "source.avi");
+    var packets = VideoFormatRegistry.ReadPackets(File.ReadAllBytes(avi.FullName)).ToArray();
+
+    // Construct the documented LVFF layout around packets from the existing lossless encoder.
+    // This is a reader fixture, not a recorder-compatible muxer.
+    using var recording = new MemoryStream();
+    using var writer = new BinaryWriter(recording);
+    writer.Write("LVFF"u8);
+    recording.Position = 16;
+    writer.Write(1u);
+    recording.Position = 1032;
+    writer.Write("00fm"u8);
+    writer.Write(20u);
+    writer.Write(0u);
+    writer.Write((uint)_WIDTH);
+    writer.Write((uint)_HEIGHT);
+    writer.Write(0u);
+    writer.Write("ZMBV"u8);
+    recording.SetLength(2056);
+    recording.Position = 2056;
+    for (var i = 0; i < packets.Length; ++i) {
+      var packet = packets[i];
+      writer.Write("00dc"u8);
+      writer.Write((uint)packet.Data.Length + 8);
+      writer.Write((uint)i * 100);
+      writer.Write(packet.IsKeyFrame ? 0x1000u : 0u);
+      writer.Write(packet.Data.Span);
+    }
+
+    var source = new FileInfo(Path.Combine(scratch.Directory.FullName, "recording.lvf"));
+    File.WriteAllBytes(source.FullName, recording.ToArray());
+    Assert.That(VideoFormatRegistry.Detect(source), Is.EqualTo(VideoFormat.Lvf));
+    var video = VideoService.Open(source);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.FrameCount, Is.EqualTo(_FRAMES));
+    Assert.That(video.Frame(_FRAMES - 1)!.ToRgb24(), Is.EqualTo(pictures[^1].ToRgb24()));
+    Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(pictures[0].ToRgb24()));
+
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
+    var result = VideoService.Convert(source, VideoFormat.Avi, null, target, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(target), Is.EqualTo(pictures.Select(p => p.ToRgb24()).ToList()));
+    Assert.That(VideoFormatRegistry.ReadPackets(File.ReadAllBytes(target.FullName)).Select(p => p.Data.ToArray()), Is.EqualTo(packets.Select(p => p.Data.ToArray())));
+
+    var refused = new FileInfo(Path.Combine(scratch.Directory.FullName, "refused.lvf"));
+    var refusal = VideoService.Convert(source, VideoFormat.Lvf, null, refused, overwrite: false);
+    Assert.That(refusal.Succeeded, Is.False);
+    Assert.That(refusal.Message, Does.Contain("Lvf"));
+    Assert.That(File.Exists(refused.FullName), Is.False);
+    Assert.That(VideoService.WritableContainers.Any(e => e.Format == VideoFormat.Lvf), Is.False);
+  }
+
+  [Test]
   public void ChangingOnlyTheContainerCopiesThePacketsUnchanged() {
     using var scratch = new ScratchFolder("video-remux");
     var (file, _) = _Film(scratch.Directory, "clip.avi");
