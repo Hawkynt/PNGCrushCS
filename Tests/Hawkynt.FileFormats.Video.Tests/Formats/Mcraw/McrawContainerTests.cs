@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using FileFormat.Core;
+using FileFormat.Mcraw;
 
 namespace Hawkynt.FileFormats.Video.Tests.Formats.Mcraw;
 
@@ -31,7 +32,7 @@ public sealed class McrawContainerTests {
     writer.Write(1L);
     writer.Write(0L);
     writer.Write(audio);
-    writer.Write(110L);
+    writer.Write(0L); // Audio index timestamp is independent of the adjacent type-6 timestamp.
     writer.Write(1u);
     writer.Write(32u);
     var index = output.Position;
@@ -75,6 +76,8 @@ public sealed class McrawContainerTests {
     Assert.That(packets.Select(p => p.PresentationTimestamp), Is.EqualTo(new long?[] { 100, 110, 200 }));
     Assert.That(packets[0].IsKeyFrame, Is.True);
     Assert.That(packets[1].Data.ToArray(), Is.EqualTo(new byte[] { 0x12, 0x34 }));
+    Assert.That(packets[1].ContainerPrivateData.Length, Is.EqualTo(16));
+    Assert.That(System.Buffers.Binary.BinaryPrimitives.ReadInt64LittleEndian(packets[1].ContainerPrivateData.Span[8..]), Is.Zero);
     Assert.That(Encoding.UTF8.GetString(streams[0].ContainerPrivateData.Span), Does.Contain("whiteLevel"));
     Assert.That(Encoding.UTF8.GetString(packets[0].ContainerPrivateData.Span), Does.Contain("compressionType"));
     var remuxed = VideoFormatRegistry.Mux(format, streams, packets, VideoFormatRegistry.ReadMetadata(bytes));
@@ -84,6 +87,53 @@ public sealed class McrawContainerTests {
       Assert.That(copied.Select(p => p.ContainerPrivateData.ToArray()), Is.EqualTo(packets.Select(p => p.ContainerPrivateData.ToArray())));
       Assert.That(copied.Select(p => p.PresentationTimestamp), Is.EqualTo(packets.Select(p => p.PresentationTimestamp)));
     });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void SensorOnlyClipPreservesGyroOisAndAcceleration() {
+    using var output = new MemoryStream();
+    using var writer = new BinaryWriter(output);
+    writer.Write("MOTION "u8);
+    writer.Write((byte)3);
+    writer.Write(3u);
+    writer.Write(2u);
+    writer.Write("{}"u8);
+    foreach (var (kind, size) in new (uint, uint)[] { (9, 24), (11, 16), (13, 24) }) {
+      var offset = output.Position;
+      var timestamp = 1000L + kind;
+      writer.Write(kind);
+      writer.Write(8u + size);
+      writer.Write(1u);
+      writer.Write(1u);
+      writer.Write(timestamp);
+      writer.Write(1.25f);
+      writer.Write(-2.5f);
+      if (size == 24) {
+        writer.Write(3.75f);
+        writer.Write(0x12345678u);
+      }
+      writer.Write(kind - 1);
+      writer.Write(24u);
+      writer.Write(1u);
+      writer.Write(1u);
+      writer.Write(offset);
+      writer.Write(timestamp);
+    }
+    var indexOffset = output.Position;
+    writer.Write(0u);
+    writer.Write(16u);
+    writer.Write(0x8A905612u);
+    writer.Write(0u);
+    writer.Write(indexOffset);
+    var bytes = output.ToArray();
+    var streams = VideoFormatRegistry.ReadStreams(bytes);
+    Assert.That(streams.Select(s => s.Kind), Is.EqualTo(new[] { MediaStreamKind.Data, MediaStreamKind.Data, MediaStreamKind.Data }));
+    Assert.That(streams.Select(s => s.CodecId), Is.EqualTo(new[] { "mcraw/gyro", "mcraw/ois", "mcraw/accelerometer" }));
+    var packets = VideoFormatRegistry.ReadPackets(bytes).ToArray();
+    Assert.That(packets.Select(p => p.PresentationTimestamp), Is.EqualTo(new long?[] { 1009, 1011, 1013 }));
+    var copy = VideoFormatRegistry.Mux(VideoFormatRegistry.Detect(bytes), streams, packets, VideoFormatRegistry.ReadMetadata(bytes));
+    Assert.That(VideoFormatRegistry.ReadPackets(copy).Select(p => p.Data.ToArray()), Is.EqualTo(packets.Select(p => p.Data.ToArray())));
   }
 
   [Test]
