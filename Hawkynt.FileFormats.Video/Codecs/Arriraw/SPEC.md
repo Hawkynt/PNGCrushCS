@@ -60,8 +60,14 @@ For ALEV 4, use the same phase-aware bilinear interpolation and explicit black l
 - Given the vendor's matching RAW/HDE footage, when extracted and decoded, then every stored sample matches exactly. Record source, camera, sample identifiers and hashes before claiming conformance.
 - Given vendor reference renderings, when the separate colour pipeline is implemented, then compare the same metadata, crop and processing parameters with ART. Report measured error rather than declaring an arbitrary tolerance.
 
+## Independent corpus comparison
+
+For opt-in oracle testing, set ARRIRAW_ORACLE_DIR to a directory of independently extracted camera frames. Each case subdirectory contains a UTF-8 frame.json descriptor (Width, Height, Precision, Phase as one of Grbg/Gbrg/Bggr/Rggb, SwapPairs, Provenance), expected.cfa16 (right-justified little-endian 16-bit samples from an independent raw export), and packed.bin and/or hde.bin (stripped camera elementary payload). Provenance must identify the camera clip/frame and the export/extraction tool and version. Keep the source files and their SHA-256 hashes with the corpus; do not generate expected.cfa16 using this codec. Match the same camera frame and stored raster (not the cropped, demosaiced EXR).
+
+The EncoderOracleTests corpus case compares every sample exactly, and, for packed.bin, compares the re-encoded expected mosaic with the original bytes. This is opt-in: absence of the corpus reports an inconclusive/ignored test, not successful independent verification. Supply both depths and both packing orders and paired HDE captures before claiming conformance. The public Frame.io collections and FTP workflow evaluation material are listed in ARRI's sample page; no footage has been acquired for this change.
+
 ## Remaining integration and verification gates
 
-Legacy header parsing (#1555), ARX wrapper interpretation, HDE indicators 16–28, MXF labels and image-start padding, metadata, colour processing, Viewer integration and real-file tests must be completed and verified before the issue is closed. The sample listing above establishes availability, not a completed download or oracle result.
+Legacy header parsing (#1555), ARX wrapper interpretation, HDE indicators 16–28, MXF labels and image-start padding, metadata, automatic camera calibration, Viewer integration and real-file tests must be completed and verified before the issue is closed. The sample listing above establishes availability, not a completed download or oracle result.
 
 RDD 30 and RDD 54 cover decoding but reserve ARRIRAW file creation (in RDD 54, from scratch) to parties with ARRI agreements. RDD 51 excludes HDE encoding and file format creation from its scope; encoder identifiers are assigned by Codex. The packed-payload encoder is only the mathematical inverse of the disclosed packing and does not create ARRIRAW files or encoder IDs. Obtain applicable permissions or a documented maintainer decision before shipping a camera-file writer; do not make up identifiers or claim ART verification. No third-party SDK, native runtime or NuGet dependency is required for the pure decoding primitives.
