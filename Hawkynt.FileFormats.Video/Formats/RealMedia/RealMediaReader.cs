@@ -307,6 +307,24 @@ public static class RealMediaReader {
     drafts.Add(draft);
   }
 
+  internal static MediaStreamInfo DescribeStream(
+    int index, string? name, string mimeType, ReadOnlyMemory<byte> description) {
+    var draft = new _Draft {
+      Name = name,
+      Kind = mimeType.Contains("realvideo", StringComparison.OrdinalIgnoreCase) ? MediaStreamKind.Video
+        : mimeType.Contains("realaudio", StringComparison.OrdinalIgnoreCase) ? MediaStreamKind.Audio
+        : mimeType.Contains("realtext", StringComparison.OrdinalIgnoreCase) ? MediaStreamKind.Subtitle
+        : MediaStreamKind.Data,
+    };
+    if (draft.Kind == MediaStreamKind.Video)
+      _DescribeVideo(description, draft);
+    else if (draft.Kind == MediaStreamKind.Audio)
+      _DescribeAudio(description, draft);
+    else
+      draft.Private = description;
+    return draft.ToStreamInfo(index);
+  }
+
   /// <summary>
   /// Reads a video stream's description.
   /// </summary>
