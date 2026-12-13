@@ -1,0 +1,56 @@
+The LEAD Screen Capture bitstream read by LscrVideoDecoder in this package is adapted from FFmpeg
+(https://github.com/FFmpeg/FFmpeg), in particular libavcodec/lscrdec.c: the packet opening with a
+little-endian count of fragments and then that many twelve-byte records of left, top, right and bottom
+as little-endian words — the right and bottom being edges and not sizes — and then the little-endian
+length of each fragment's coded image; the fragment table running on into the fragments' data one after
+another, each its stated length; the floor checked before a single record is read, the table and, for
+every fragment, at least the eight bytes of a chunk header; the packet of the two count bytes alone
+returning without a picture; the packet stating no fragment handing back the picture before it; the
+fragment's image walked as a run of PNG-shaped chunks — a big-endian length, the four characters IDAT,
+that many bytes of one zlib stream and a four-byte CRC stepped over without checking — closed by an
+IEND the decoder never parses, the walk counted down by each chunk's length plus sixteen and stopping
+at the IEND; every fragment its own zlib stream reset per fragment; the rows coming out
+width × 3 + 1 bytes at a time, a filter byte and then the row's filtered samples in blue, green, red
+order, each unfiltered against the one coded above it within the same rectangle and the first against
+nought; the rows laid bottom-up, the first landing on the picture's row height − y − 1 and each row
+after it one higher; the key-frame test of a single fragment covering the whole picture; and the
+BGR24 full-range picture that comes out.
+
+The first row's reference is the one place the reference does something undefined and this package
+makes a decision of. FFmpeg points it at a buffer it allocates and never writes, so a first row that
+predicts from it reads whatever the allocator left there; the FATE film's first rows that predict from
+it turn out to read as nought, and nought is what a PNG says the missing row above the first is
+defined to be, so this package unfilters the first row against nought. The encoder beside this one is
+the reverse of the decoder and is this package's own: FFmpeg has no LSCR encoder, so LscrVideoEncoder
+codes each picture as a fragment over the picture before it and is checked by reading its packets back
+through FFmpeg's decoder.
+
+FFmpeg is distributed under the LGPL-2.1-or-later, which this package's LGPL-3.0-or-later can absorb.
+
+ * LEAD Screen Capture codec
+ * Copyright (c) 2019 Paul B Mahol
+ *
+ * This file is part of FFmpeg.
+ *
+ * FFmpeg is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * FFmpeg is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with FFmpeg; if not, write to the Free Software
+ * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+
+What the reference sets down was checked against the format's own output rather than taken on reading
+alone. The record layout, the chunk walk, the five PNG filters, the bottom-up placement and the
+chaining over the previous picture were reproduced against the FATE lscr_compr9_short.avi film, whose
+sixteen pictures decode byte for byte into ffmpeg's own bgr24 decode of the same file — three million
+six hundred and eighty-six thousand four hundred bytes with not one differing.
+
+This notice names the codec in its file name because the directory it sits in holds more than one
+codec's source.
