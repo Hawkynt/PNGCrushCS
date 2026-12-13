@@ -198,6 +198,33 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void LeadMcmpCanBeWrittenOpenedSteppedAndConverted() {
+    using var scratch = new ScratchFolder("video-lead");
+    var (source, _) = _Film(scratch.Directory, "source.avi");
+    var lead = new FileInfo(Path.Combine(scratch.Directory.FullName, "lead.avi"));
+    var tag = CodecTag.FromCharacters("LEAD");
+    var encoded = VideoService.Convert(source, VideoFormat.Avi, tag, lead, overwrite: false);
+    Assert.That(encoded.Succeeded, Is.True, encoded.Message);
+
+    var stream = VideoFormatRegistry.ReadStreams(File.ReadAllBytes(lead.FullName)).Single();
+    Assert.That(stream.Codec, Is.EqualTo(tag));
+    var expected = _Frames(lead);
+    Assert.That(expected, Has.Count.EqualTo(_FRAMES));
+
+    var video = VideoService.Open(lead);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.CodecName, Is.EqualTo("LEAD MCMP"));
+    Assert.That(video.FrameCount, Is.EqualTo(_FRAMES));
+    Assert.That(video.Frame(_FRAMES - 1)!.ToRgb24(), Is.EqualTo(expected[^1]));
+    Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
+
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "decoded.avi"));
+    var decoded = VideoService.Convert(lead, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), target, overwrite: false);
+    Assert.That(decoded.Succeeded, Is.True, decoded.Message);
+    Assert.That(_Frames(target), Is.EqualTo(expected));
+  }
+
+  [Test]
   public void ChangingTheCodecReEncodesEveryFrame() {
     using var scratch = new ScratchFolder("video-transcode");
     var (file, pictures) = _Film(scratch.Directory, "clip.avi");
