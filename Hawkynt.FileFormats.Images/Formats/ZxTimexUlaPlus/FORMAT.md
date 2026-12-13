@@ -1,0 +1,5 @@
+# Timex hi-colour ULAplus
+
+TCU and 12352-byte SCR comprise two 6144-byte Spectrum-interleaved planes and 64 G3R3B2 registers. Each eight-pixel strip independently selects an ink/paper pair in one of four groups. RGB expansion follows RECOIL (two blue bits replicated), which differs from the later hardware specification's optional blue mapping. The decoder exposes the exact palette indices, allowing the generic writer to reconstruct all representable indexed strips with their native palette; other rasters are quantized to up to 8 colors replicated across ink/paper pools, then the best pair per strip is selected. This deliberately conservative generic encoder does not optimize the full four-group palette allocation for arbitrary RGB input. Native file-level round trips preserve all bytes. Headerless detection is low priority and exact size only, with common foreign signatures refused; collisions cannot be eliminated entirely.
+
+Reference: https://github.com/pfusik/recoil/blob/master/recoil.fu (compatible permissive license, sourcing rung 1). No new dependencies. Independent oracle tests are present but not yet executed.
