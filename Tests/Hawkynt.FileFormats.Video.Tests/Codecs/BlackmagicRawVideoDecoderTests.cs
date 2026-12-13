@@ -126,6 +126,40 @@ public sealed class BlackmagicRawVideoDecoderTests {
   public void GivenBrawTag_NoEncoderIsRegistered()
     => Assert.That(VideoFormatRegistry.CanEncode(_Stream()), Is.False);
 
+  [Test]
+  [Category("Unit")]
+  public void GivenPacket_DecodedPlanesPreserveMetadataAndSideByte() {
+    var data = _Packet(2);
+    data[8] = 0xD5;
+    data[0x1303] = 0xA7;
+    var decoder = BlackmagicRawVideoDecoder.Create(_Stream());
+    Assert.That(decoder.TryDecodeSensorPlanes(new(0, data), out var planes), Is.True);
+    Assert.That(planes.Width, Is.EqualTo(16));
+    Assert.That(planes.Height, Is.EqualTo(8));
+    Assert.That(planes.Brightness.Length, Is.EqualTo(128));
+    Assert.That(planes.BlueDifference.Length, Is.EqualTo(32));
+    Assert.That(planes.RedDifference.Length, Is.EqualTo(32));
+    Assert.That(planes.Brightness, Is.All.EqualTo(2048));
+    Assert.That(planes.BlueDifference, Is.All.EqualTo(2048));
+    Assert.That(planes.RedDifference, Is.All.EqualTo(2048));
+    Assert.That(planes.MetadataBox, Is.EqualTo(data[..0x100]));
+    Assert.That(planes.MacroblockSideBytes, Is.EqualTo(new byte[] { 0xA7 }));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenLargePositiveDc_ClipsBiasedCoefficientRatherThanWrapping() {
+    var data = _Packet(1);
+    Array.Resize(ref data, 0x1306);
+    _U32(data, 0x104, data.Length - 0x100);
+    _U16(data, 0x1180, 32768);
+    // DC +8, then zero differences; biased DC exceeds signed 16-bit and saturates.
+    _Bits(data.AsSpan(0x1300), "10110001010" + "001010001010001010" + "00000000");
+    var decoder = BlackmagicRawVideoDecoder.Create(_Stream());
+    Assert.That(decoder.TryDecodeSensorPlanes(new(0, data), out var planes), Is.True);
+    Assert.That(planes.Brightness, Is.All.EqualTo(4095));
+  }
+
   private static void _Bits(Span<byte> destination, string bits) {
     destination.Clear();
     for (var i = 0; i < bits.Length; ++i)
