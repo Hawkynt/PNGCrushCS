@@ -20,7 +20,7 @@ public sealed class FlvWriter : IVideoContainerWriter<FlvWriter> {
   private readonly MemoryStream _output = new();
   private bool _finished;
 
-  private FlvWriter(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) {
+  private FlvWriter(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata, bool includeStreamMeasurements = false) {
     ArgumentNullException.ThrowIfNull(streams);
     ArgumentNullException.ThrowIfNull(metadata);
     if (streams.Count == 0 || streams.Count > 2)
@@ -70,7 +70,7 @@ public sealed class FlvWriter : IVideoContainerWriter<FlvWriter> {
     // the format puts it and where a reader looks for it without walking the film. Without this a
     // remux read the title, the author and the comments out of one container and dropped them into
     // nothing.
-    var announcement = Amf0Writer.OnMetaData(metadata);
+    var announcement = Amf0Writer.OnMetaData(metadata, includeStreamMeasurements ? streams : null);
     if (announcement != null)
       this._WriteTag(18, 0, announcement);
 
@@ -89,6 +89,8 @@ public sealed class FlvWriter : IVideoContainerWriter<FlvWriter> {
   public static string[] FileExtensions => [".flv", ".f4v"];
 
   public static FlvWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) => new(streams, metadata);
+
+  internal static FlvWriter CreateWithStreamMeasurements(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) => new(streams, metadata, true);
 
   public void WritePacket(CodedPacket packet) {
     if (this._finished)
