@@ -140,6 +140,8 @@ public static class AsfReader {
       // Walking to the end of the object is the only thing that reads such a file at all.
       PacketCount = properties is { IsBroadcast: false } ? (long)properties.DataPacketCount : 0L,
       PacketSize = (int)properties.MaximumPacketSize,
+      MinimumPacketSize = properties.MinimumPacketSize,
+      FileId = properties.FileId,
       Preroll = (long)properties.Preroll,
       StreamIndexByNumber = numbers,
       PayloadExtensions = header.PayloadExtensions,
@@ -465,6 +467,7 @@ public static class AsfReader {
       if (infoLength > (uint)(body.Length - at))
         return;
 
+      contents.HasDvrMsStream |= id == AsfPayloadExtension.TimingId || id == AsfPayloadExtension.VideoFrameId;
       extensions.Add(new(id, size));
       at += (int)infoLength;
     }
@@ -673,7 +676,7 @@ public static class AsfReader {
 
       if (name != null) {
         contents.RawMetadata.Add((DvrMsAttributes.MetadataRecord, name, dataType, value, stream, language));
-        if (stream != 0 && _MetadataText(dataType, value) is { } text)
+        if (stream != 0 && MetadataText(dataType, value) is { } text)
           DvrMsAttributes.RefuseProtected(name, text);
       }
 
@@ -682,7 +685,7 @@ public static class AsfReader {
     }
   }
 
-  private static string? _MetadataText(ushort dataType, ReadOnlyMemory<byte> value) => dataType switch {
+  internal static string? MetadataText(ushort dataType, ReadOnlyMemory<byte> value) => dataType switch {
     0 => _Utf16(value.Span),
     2 when value.Length >= 4 => (BinaryPrimitives.ReadUInt32LittleEndian(value.Span) != 0).ToString(),
     2 when value.Length >= 2 => (BinaryPrimitives.ReadUInt16LittleEndian(value.Span) != 0).ToString(),
@@ -710,7 +713,7 @@ public static class AsfReader {
       return;
     }
 
-    var text = _MetadataText(dataType, value);
+    var text = MetadataText(dataType, value);
 
     if (text == null)
       return;
@@ -849,9 +852,9 @@ public static class AsfReader {
 
     for (var i = 0; i < streams.Length; ++i) {
       var declaration = contents.Streams[i];
-      contents.ExtendedStreams.TryGetValue(declaration.Number, out var extended);
+      var hasExtended = contents.ExtendedStreams.TryGetValue(declaration.Number, out var extended);
 
-      var language = extended.LanguageIndex < contents.Languages.Count
+      var language = hasExtended && extended.LanguageIndex < contents.Languages.Count
         ? contents.Languages[extended.LanguageIndex]
         : null;
 

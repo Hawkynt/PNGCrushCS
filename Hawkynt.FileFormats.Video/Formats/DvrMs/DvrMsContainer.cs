@@ -2,6 +2,7 @@ using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using FileFormat.Asf;
 using FileFormat.Core;
 
@@ -105,4 +106,57 @@ public sealed class DvrMsContainer : IVideoContainerReader<DvrMsContainer> {
   public static VideoMetadata Metadata(DvrMsContainer container) => AsfContainer.Metadata(container._asf);
   public static IEnumerable<CodedPacket> ReadPackets(DvrMsContainer container) => AsfContainer.ReadPackets(container._asf);
   public static IEnumerable<CodedPacket> ReadPackets(DvrMsContainer container, int streamIndex) => AsfContainer.ReadPackets(container._asf, streamIndex);
+
+  /// <summary>Reads a video stream from a restartable key picture at or before the requested millisecond timestamp.</summary>
+  /// <remarks>A valid fixed-packet ASF Simple Index is used as a hint. Missing, malformed or
+  /// unsuitable indexes fall back to scanning; no index is trusted to prove a decoder restart.</remarks>
+  public static IEnumerable<CodedPacket> ReadPacketsFrom(DvrMsContainer container, int streamIndex, long timestamp) {
+    ArgumentNullException.ThrowIfNull(container);
+    var asf = container._asf;
+    if ((uint)streamIndex >= (uint)asf.StreamInfos.Count)
+      throw new ArgumentOutOfRangeException(nameof(streamIndex));
+    if (asf.StreamInfos[streamIndex].Kind != MediaStreamKind.Video)
+      throw new NotSupportedException("DVR-MS key-picture seeking requires a video stream.");
+
+    return _Seek(asf, streamIndex, timestamp);
+  }
+
+  private static IEnumerable<CodedPacket> _Seek(AsfContainer asf, int streamIndex, long timestamp) {
+    // Simple Index entries describe the first video stream, not every video stream.
+    var firstVideo = asf.StreamInfos.First(s => s.Kind == MediaStreamKind.Video).Index;
+    if (firstVideo == streamIndex && AsfSimpleIndex.FindPacket(asf, timestamp) is > 0 and var packetNumber) {
+      var indexed = AsfContainer.ReadPacketsFromPacket(asf, streamIndex, packetNumber);
+      var restart = _FindRestart(indexed, timestamp);
+      if (restart >= 0) {
+        foreach (var packet in indexed.Skip(restart))
+          yield return packet;
+        yield break;
+      }
+    }
+
+    var packets = AsfContainer.ReadPackets(asf, streamIndex);
+    var ordinal = Math.Max(0, _FindRestart(packets, timestamp));
+    foreach (var packet in packets.Skip(ordinal))
+      yield return packet;
+  }
+
+  private static int _FindRestart(IEnumerable<CodedPacket> packets, long timestamp) {
+    var ordinal = 0;
+    var restart = -1;
+    foreach (var packet in packets) {
+      if (packet.IsKeyFrame && packet.PresentationTimestamp is { } time && _HasSequenceHeader(packet.Data.Span)) {
+        if (time > timestamp)
+          break;
+        restart = ordinal;
+      }
+      ++ordinal;
+    }
+    return restart;
+  }
+
+  private static bool _HasSequenceHeader(ReadOnlySpan<byte> data) {
+    var sequence = data.IndexOf(new byte[] { 0, 0, 1, 0xB3 });
+    var picture = data.IndexOf(new byte[] { 0, 0, 1, 0 });
+    return sequence >= 0 && picture > sequence;
+  }
 }

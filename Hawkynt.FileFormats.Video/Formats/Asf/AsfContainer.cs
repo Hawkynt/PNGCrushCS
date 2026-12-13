@@ -67,6 +67,8 @@ public sealed class AsfContainer : IVideoContainerReader<AsfContainer> {
   /// this container's streams differently from every other one here.
   /// </remarks>
   internal int[] StreamIndexByNumber { get; init; } = [];
+  internal uint MinimumPacketSize { get; init; }
+  internal ReadOnlyMemory<byte> FileId { get; init; }
 
   internal IReadOnlyDictionary<int, AsfPayloadExtension[]> PayloadExtensions { get; init; } = new Dictionary<int, AsfPayloadExtension[]>();
 
@@ -137,9 +139,12 @@ public sealed class AsfContainer : IVideoContainerReader<AsfContainer> {
     public bool IsKeyFrame;
   }
 
-  private static IEnumerable<CodedPacket> _Walk(AsfContainer container, int? onlyStream) {
+  internal static IEnumerable<CodedPacket> ReadPacketsFromPacket(AsfContainer container, int streamIndex, long packetNumber)
+    => _Walk(container, streamIndex, packetNumber);
+
+  private static IEnumerable<CodedPacket> _Walk(AsfContainer container, int? onlyStream, long startPacket = 0) {
     var assemblers = new Dictionary<int, DvrMsPictureAssembler>();
-    foreach (var packet in _WalkMediaObjects(container, onlyStream)) {
+    foreach (var packet in _WalkMediaObjects(container, onlyStream, startPacket)) {
       if (!DvrMsAttributes.IsNativeVideo(container.StreamInfos[packet.StreamIndex])) {
         yield return packet;
         continue;
@@ -167,12 +172,17 @@ public sealed class AsfContainer : IVideoContainerReader<AsfContainer> {
     return true;
   }
 
-  private static IEnumerable<CodedPacket> _WalkMediaObjects(AsfContainer container, int? onlyStream) {
+  private static IEnumerable<CodedPacket> _WalkMediaObjects(AsfContainer container, int? onlyStream, long startPacket) {
     var pending = new Dictionary<int, Pending>();
 
+    var start = checked((int)(container.DataStart + startPacket * container.PacketSize));
+    var count = container.PacketCount > 0 ? container.PacketCount - startPacket : 0;
+    if (start >= container.DataEnd || container.PacketCount > 0 && count <= 0)
+      yield break;
+
     foreach (var payload in AsfPacketReader.Walk(
-               container.File, container.DataStart, container.DataEnd,
-               container.PacketCount, container.PacketSize, container.Preroll, container.PayloadExtensions)) {
+               container.File, start, container.DataEnd,
+               count, container.PacketSize, container.Preroll, container.PayloadExtensions)) {
       var number = payload.StreamNumber;
       var index = (uint)number < (uint)container.StreamIndexByNumber.Length
         ? container.StreamIndexByNumber[number]
@@ -181,7 +191,7 @@ public sealed class AsfContainer : IVideoContainerReader<AsfContainer> {
       // A payload for a stream the header never declared has nowhere to go: its index would be a
       // position in a list that has no such entry, and inventing one would renumber every stream after
       // it. ffprobe reports no such stream either.
-      if (index < 0)
+      if (index < 0 || onlyStream != null && index != onlyStream)
         continue;
 
       // A whole media object in one payload, which is the ordinary case for anything small enough to

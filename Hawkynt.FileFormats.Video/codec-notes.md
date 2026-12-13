@@ -146,16 +146,18 @@ all 549 packets. The one difference is the key frame flag on sound: ffprobe repo
 as a key frame whatever the file says, because an audio frame is independently decodable, and that is
 a fact about the codec rather than anything an ASF file contains.
 
-DVR-MS shares the ASF signature and uses SBE stream declarations and recording metadata.
+DVR-MS shares the ASF signature and has its own `DvrMs` registry target backed by ASF.
 The embedded audio WAVEFORMATEX and native `DVR ` MPEG-2 tag are recognized using
 FFmpeg's `asfdec_f.c`, `asf_tags.c` and `riff.c` (LGPL-2.1-or-later; factual wire values).
-Constructed tests cover these declarations, protection refusal, recording metadata remux,
-file-level Metadata Library records, and native timing/frame payload extensions. The extension
-GUIDs and masks are factual values from VLC's ASF demuxer; timing layout follows FFmpeg.
-A dedicated FFmpeg oracle test exercises MPEG-2 output via the ASF writer under .dvr-ms.
-No native DVR-MS corpus measurement is claimed; media-object/access-unit boundaries,
-closed captions, typed metadata preservation and native SBE authoring remain incomplete.
-See `Formats/Asf/DVR-MS.md` for the supported subset.
+The extension GUIDs and masks are factual values from VLC's ASF demuxer; the NTSC and ATSC
+caption media type GUIDs are from CCExtractor's ASF constants (no implementation copied).
+Constructed tests cover native remux, MPEG access-unit reconstruction, bounded MP2/AC-3 probing,
+DRM refusal, opaque caption streams, typed metadata and fixed-packet Simple Index seeking.
+An opt-in corpus test compares elementary stream hashes with FFmpeg; the writer oracle authors
+native MPEG-2 descriptions. Neither external test has supplied a verified result yet.
+Native audio-only authoring without an embedded stream declaration, caption rendering,
+unsupported indexes, real-sample packet parity and Windows Media Center authoring remain
+limited or unverified. See `Formats/Asf/DVR-MS.md` for the wire layout and limitations.
 
 FLV is the one container here that declares nothing. Its nine-byte header says whether sound and
 pictures are present and stops, so the streams are discovered from the tags and each codec from the

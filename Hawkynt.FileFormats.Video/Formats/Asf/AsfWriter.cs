@@ -37,6 +37,11 @@ public sealed class AsfWriter : IVideoContainerWriter<AsfWriter> {
       _ValidateStream(stream);
     }
 
+    foreach (var entry in metadata.ContainerEntries)
+      if ((entry.Container == DvrMsAttributes.ExtendedDescriptor || entry.Container == DvrMsAttributes.MetadataRecord)
+          && AsfReader.MetadataText(entry.DataType, entry.Value) is { } value)
+        DvrMsAttributes.RefuseProtected(entry.Name, value);
+
     this._streams = streams;
     this._metadata = metadata;
   }
@@ -185,8 +190,11 @@ public sealed class AsfWriter : IVideoContainerWriter<AsfWriter> {
       if (entry.Container == DvrMsAttributes.MetadataRecord && entry.LanguageTag is { Length: > 0 } language && !languages.Contains(language))
         languages.Add(language);
 
-    if (languages.Count != 0)
+    if (languages.Count != 0) {
+      if (!languages.Contains("und"))
+        languages.Insert(0, "und");
       extended.Write(_LanguageList(languages));
+    }
 
     for (var i = 0; i < streams.Count; ++i) {
       var stream = streams[i];
@@ -216,11 +224,11 @@ public sealed class AsfWriter : IVideoContainerWriter<AsfWriter> {
   }
 
   private static ushort _LanguageIndex(IReadOnlyList<string> languages, string? language) {
-    if (language != null)
-      for (var i = 0; i < languages.Count; ++i)
-        if (languages[i] == language)
-          return checked((ushort)i);
-    return ushort.MaxValue;
+    language ??= "und";
+    for (var i = 0; i < languages.Count; ++i)
+      if (languages[i] == language)
+        return checked((ushort)i);
+    return 0;
   }
 
   private static byte[] _LanguageList(IReadOnlyList<string> languages) {
