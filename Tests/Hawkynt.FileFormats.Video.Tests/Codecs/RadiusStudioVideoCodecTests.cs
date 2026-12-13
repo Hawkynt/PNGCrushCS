@@ -100,4 +100,51 @@ public sealed class RadiusStudioVideoCodecTests {
     Assert.That(decoded.Height, Is.EqualTo(height));
     Assert.That(decoded.ToRgb24().All(v => v == 128), Is.True);
   }
+  [TestCase(VideoFormat.Avi)]
+  [TestCase(VideoFormat.Mp4)]
+  [TestCase(VideoFormat.Matroska)]
+  [Category("Unit")]
+  public void GivenPgvvPacket_WhenMuxedAndDemuxed_ThenTagAndPayloadSurvive(VideoFormat format) {
+    var stream = _Stream();
+    var encoder = VideoFormatRegistry.CreateEncoder(stream);
+    var image = new RawImage { Width = 16, Height = 8, Format = PixelFormat.Rgb24,
+      PixelData = Enumerable.Repeat((byte)128, 16 * 8 * 3).ToArray() };
+    Assert.That(encoder.TryEncode(image, 0, out var packet), Is.True);
+    var file = VideoFormatRegistry.Mux(format, [encoder.DescribeStream()], [packet]);
+    var readStream = VideoFormatRegistry.ReadStreams(file).Single();
+    Assert.That(readStream.Codec, Is.EqualTo(stream.Codec));
+    Assert.That(readStream.Width, Is.EqualTo(16));
+    Assert.That(readStream.Height, Is.EqualTo(8));
+    Assert.That(VideoFormatRegistry.ReadPackets(file).Single().Data.ToArray(), Is.EqualTo(packet.Data.ToArray()));
+    Assert.That(VideoFormatRegistry.DecodeFrames(file).Single().Image.ToRgb24(), Is.All.EqualTo(128));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenOpaqueBgra_WhenEncoded_ThenColorSurvivesButTransparencyIsRefused() {
+    var encoder = RadiusStudioVideoEncoder.Create(_Stream());
+    var pixels = new byte[16 * 8 * 4];
+    for (var i = 0; i < pixels.Length; i += 4) {
+      pixels[i] = 90;
+      pixels[i + 1] = 120;
+      pixels[i + 2] = 150;
+      pixels[i + 3] = 255;
+    }
+    var image = new RawImage { Width = 16, Height = 8, Format = PixelFormat.Bgra32, PixelData = pixels };
+    Assert.That(encoder.TryEncode(image, 0, out var packet), Is.True);
+    var rgb = _Decode(_Stream(), packet.Data.ToArray()).ToRgb24();
+    Assert.That(rgb.Zip(image.ToRgb24(), (a, b) => Math.Abs(a - b)), Is.All.LessThanOrEqualTo(4));
+    pixels[3] = 0;
+    Assert.Throws<NotSupportedException>(() => encoder.TryEncode(image, 0, out _));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenInvalidSecondFieldExtentOrOddHeight_WhenDecoded_ThenRefused() {
+    var packet = _Packet(2, _Neutral, _Neutral);
+    BinaryPrimitives.WriteUInt32BigEndian(packet.AsSpan(4), uint.MaxValue);
+    Assert.Throws<InvalidDataException>(() => _Decode(_Stream(16, 16), packet));
+    Assert.Throws<NotSupportedException>(() => _Decode(_Stream(16, 15), _Packet(2, _Neutral, _Neutral)));
+    Assert.Throws<InvalidDataException>(() => _Decode(_Stream(), []));
+  }
 }

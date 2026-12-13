@@ -17,7 +17,7 @@ Each field is independently coded, with raster-order 16x8 MCUs, four 8x8 blocks 
 
 ## Writer profile
 
-Progressive version 0, fixed multiplier 10, RGB input (opaque only if other formats are later supported), edge replication, standard luma/chroma tables, shared chroma DC predictor, unstuffed entropy. Every packet is a key frame. No claim of vendor interoperability until verified. No undocumented metadata or alternate FourCCs are synthesized.
+Progressive version 0, fixed multiplier 10, opaque input converted through the shared RGB24 conversion (non-opaque input rejected), edge replication, standard luma/chroma tables, shared chroma DC predictor, unstuffed entropy. Every packet is a key frame. No claim of vendor interoperability until verified. No undocumented metadata or alternate FourCCs are synthesized.
 
 ## Observable behaviors
 
@@ -28,6 +28,9 @@ Progressive version 0, fixed multiplier 10, RGB input (opaque only if other form
 - Given an RGB frame, encoding returns a PGVV key packet; the decoder recovers a constant neutral frame within quantization rounding. General color is lossy (4:2:2 and quantization).
 - Given an unrelated FourCC, the decoder does not claim it.
 
+- Given a PGVV packet muxed into AVI, QuickTime/MP4 or Matroska, demuxing preserves its FourCC and coded bytes.
+- Given an opaque picture in another pixel layout, the writer converts it to RGB24; transparency is refused rather than silently discarded.
+
 ## Unverified
 
-Vendor BGR24 frame comparisons, real sample decode, quantization-selector discrepancy, unknown flags/extradata, field order on actual interlaced samples, vendor acceptance of written packets, and Viewer integration require external validation. Constructed tests are not evidence of interoperability.
+Vendor BGR24 frame comparisons, real sample decode, quantization-selector discrepancy, unknown flags/extradata, field order on actual interlaced samples, vendor acceptance of written packets, and Viewer integration require validation. Constructed tests are not evidence of interoperability.
