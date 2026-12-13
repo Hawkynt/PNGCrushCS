@@ -1,6 +1,8 @@
 using System;
 using System.Buffers.Binary;
 using System.IO;
+using System.Diagnostics;
+using System.Security.Cryptography;
 using System.Linq;
 using FileFormat.Core;
 using FileFormat.Ty;
@@ -129,6 +131,87 @@ public sealed class TyContainerTests {
     var data = _Master().Concat(corrupt).Concat(wide).ToArray();
     var container = TyContainer.FromBytes(data);
     Assert.That(TyContainer.ReadPackets(container).Count(), Is.EqualTo(257));
+  }
+
+  [Test]
+  [Category("Conformance")]
+  public void FFmpegDemuxesConstructedSeries2RecordingToSameElementaryStreams() {
+    FFmpegOracle.RequireAvailable();
+    var directory = Directory.CreateTempSubdirectory("ty-oracle");
+    try {
+      var videoPath = Path.Combine(directory.FullName, "source.m2v");
+      var audioPath = Path.Combine(directory.FullName, "source.mp2");
+      var tyPath = Path.Combine(directory.FullName, "capture.ty");
+      _RunFFmpeg("-f", "lavfi", "-i", "testsrc2=size=64x48:rate=25", "-frames:v", "3", "-c:v", "mpeg2video", "-bf", "0", "-f", "mpeg2video", videoPath);
+      _RunFFmpeg("-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-frames:a", "3", "-c:a", "mp2", "-b:a", "192k", "-f", "mp2", audioPath);
+
+      byte[] videoPes = [0, 0, 1, 0xE0, 0, 0, 0x80, 0x80, 7, 0x21, 0, 5, 0, 1, 0xFF, 0xFF, .. File.ReadAllBytes(videoPath)];
+      byte[] audioPes = [0, 0, 1, 0xC0, 0, 0, 0x80, 0x80, 7, 0x21, 0, 5, 0, 1, 0xFF, 0xFF, .. File.ReadAllBytes(audioPath)];
+      // FFmpeg probes the first three chunks and needs five records to identify the recording type.
+      var bytes = _Master().Concat(_Chunk(true, (0xE0, 0xB, videoPes), (0xC0, 3, audioPes),
+        (5, 0, []), (5, 0, []), (5, 0, []))).Concat(_Master()).ToArray();
+      File.WriteAllBytes(tyPath, bytes);
+
+      var container = TyContainer.FromBytes(bytes);
+      var demuxedVideo = TyContainer.ReadPackets(container, 0).SelectMany(static p => p.Data.ToArray()).ToArray();
+      var demuxedAudio = TyContainer.ReadPackets(container, 1).SelectMany(static p => p.Data.ToArray()).ToArray();
+      var extractedVideo = Path.Combine(directory.FullName, "extracted.m2v");
+      var extractedAudio = Path.Combine(directory.FullName, "extracted.mp2");
+      _RunFFmpeg("-f", "ty", "-i", tyPath, "-map", "0:v:0", "-c", "copy", "-f", "mpeg2video", extractedVideo);
+      _RunFFmpeg("-f", "ty", "-i", tyPath, "-map", "0:a:0", "-c", "copy", "-f", "mp2", extractedAudio);
+      Assert.Multiple(() => {
+        Assert.That(demuxedVideo, Is.EqualTo(File.ReadAllBytes(videoPath)));
+        Assert.That(demuxedVideo, Is.EqualTo(File.ReadAllBytes(extractedVideo)));
+        Assert.That(demuxedAudio, Is.EqualTo(File.ReadAllBytes(audioPath)));
+        Assert.That(demuxedAudio, Is.EqualTo(File.ReadAllBytes(extractedAudio)));
+      });
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
+  [Test]
+  [Category("Conformance")]
+  public void RealTyCorpus_VideoElementaryStreamMatchesFFmpeg() {
+    var corpus = Environment.GetEnvironmentVariable("TY_SAMPLE_DIRECTORY");
+    if (string.IsNullOrWhiteSpace(corpus) || !Directory.Exists(corpus))
+      Assert.Inconclusive("Set TY_SAMPLE_DIRECTORY to the extracted FFmpeg TiVo sample corpus.");
+    FFmpegOracle.RequireAvailable();
+    var files = Directory.GetFiles(corpus!).Where(static f => Path.GetExtension(f) is ".ty" or ".ty+").ToArray();
+    Assert.That(files, Is.Not.Empty);
+    var directory = Directory.CreateTempSubdirectory("ty-corpus");
+    try {
+      foreach (var file in files) {
+        var extracted = Path.Combine(directory.FullName, "video.m2v");
+        _RunFFmpeg("-y", "-f", "ty", "-i", file, "-map", "0:v:0", "-c", "copy", "-f", "mpeg2video", extracted);
+        var container = TyContainer.FromFile(new(file));
+        var index = TyContainer.Streams(container).Single(static s => s.Kind == MediaStreamKind.Video).Index;
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        foreach (var packet in TyContainer.ReadPackets(container, index))
+          hash.AppendData(packet.Data.Span);
+        using var expected = File.OpenRead(extracted);
+        Assert.That(hash.GetHashAndReset(), Is.EqualTo(SHA256.HashData(expected)), Path.GetFileName(file));
+      }
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
+  private static void _RunFFmpeg(params string[] args) {
+    var info = new ProcessStartInfo(FFmpegOracle.ExecutablePath!) {
+      UseShellExecute = false,
+      RedirectStandardError = true,
+      CreateNoWindow = true,
+    };
+    foreach (var argument in new[] { "-nostdin", "-v", "error" }.Concat(args))
+      info.ArgumentList.Add(argument);
+    using var process = Process.Start(info) ?? throw new InvalidOperationException("FFmpeg did not start.");
+    var diagnostics = process.StandardError.ReadToEndAsync();
+    if (!process.WaitForExit(120000)) {
+      process.Kill(entireProcessTree: true);
+      Assert.Fail("FFmpeg timed out.");
+    }
+    Assert.That(process.ExitCode, Is.Zero, diagnostics.GetAwaiter().GetResult());
   }
 
   [Test]
