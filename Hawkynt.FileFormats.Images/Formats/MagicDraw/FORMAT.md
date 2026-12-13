@@ -1,0 +1,5 @@
+# MagicDraw SHR
+
+TRS-80 640×240 monochrome raster (19200 MSB-first bytes), rendered at 640×480 with duplicated rows to match RECOIL and the existing HR reader. No metadata or header. Commands 0–127 copy that number of literal bytes; commands 128–255 repeat the following byte command-128 times. The reader refuses truncation, over-expansion and under-expansion; trailing packets must be structurally valid. The writer emits runs of at least three bytes and packs other bytes in literal groups. The SHR extension collides with Apple IIgs; detection is low priority and requires exact expansion. Headerless data can still be ambiguous; verify the sample corpus against both readers. Known common image signatures are rejected. Arbitrary raster inputs are thresholded and downsampled using the existing TRS-80 implementation.
+
+Reference: [RECOIL](https://github.com/pfusik/recoil/blob/master/recoil.fu), MIT, rung 1. No new dependencies. Set MAGICDRAW_CORPUS for archived samples. Independent verification is pending.

@@ -529,6 +529,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | MadStudioMissile | `.msl` | ✅ | ✅ | — | — | — | none |
 | MadStudioTile | `.tl4` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | Mag | `.mag`, `.mki` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
+| MagicDraw | `.shr` | ✅ | ✅ | ✅ | — | — | none |
 | MagicPainter | `.mgp` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | Mamut | `.rys` | ✅ | ✅ | — | — | — | recoil2png |
 | MapletownMl1 | `.ml1` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
