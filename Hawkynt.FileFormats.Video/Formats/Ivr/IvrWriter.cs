@@ -17,13 +17,15 @@ public sealed class IvrWriter : IVideoContainerWriter<IvrWriter> {
   private readonly MemoryStream _packets = new();
   private readonly uint[] _duration;
   private readonly byte[] _picture;
+  private readonly IvrContainer? _original;
   private bool _finished;
 
-  private IvrWriter(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) {
+  private IvrWriter(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata, IvrContainer? original = null) {
     ArgumentNullException.ThrowIfNull(streams);
     ArgumentNullException.ThrowIfNull(metadata);
     if (streams.Count is < 1 or > 65536)
       throw new NotSupportedException("IVR requires 1 to 65536 streams.");
+    this._original = original;
     this._streams = streams;
     this._metadata = metadata;
     this._duration = new uint[streams.Count];
@@ -32,6 +34,8 @@ public sealed class IvrWriter : IVideoContainerWriter<IvrWriter> {
       var stream = streams[i];
       if (stream.Index != i)
         throw new ArgumentException("IVR requires densely indexed streams.", nameof(streams));
+      if (original != null)
+        continue; // the original stream declarations are retained verbatim
       if (!stream.ContainerPrivateData.IsEmpty)
         throw new NotSupportedException($"IVR cannot serialize foreign container data for stream {i}.");
       if (stream.Kind == MediaStreamKind.Video) {
@@ -49,6 +53,12 @@ public sealed class IvrWriter : IVideoContainerWriter<IvrWriter> {
   public static string PrimaryExtension => ".ivr";
   public static string[] FileExtensions => [".ivr"];
   public static IvrWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) => new(streams, metadata);
+
+  /// <summary>Starts a packet-copy writer retaining the selected record's original property blocks.</summary>
+  public static IvrWriter Create(IvrContainer original) {
+    ArgumentNullException.ThrowIfNull(original);
+    return new(IvrContainer.Streams(original), IvrContainer.Metadata(original), original);
+  }
 
   public void WritePacket(CodedPacket packet) {
     if (this._finished)
@@ -133,6 +143,28 @@ public sealed class IvrWriter : IVideoContainerWriter<IvrWriter> {
     using var output = new MemoryStream();
     output.Write(".REC"u8);
     output.WriteByte(0);
+    if (this._original != null) {
+      _Properties(output, this._original.Properties);
+      foreach (var entries in this._original.StreamProperties) {
+        output.WriteByte(1);
+        _Properties(output, entries);
+      }
+    } else
+      this._WriteHeaders(output);
+
+    output.WriteByte(6);
+    output.Write(new byte[12]);
+    ContainerWriterTools.WriteUInt64BigEndian(output, (ulong)output.Position + 8);
+    output.WriteByte(8);
+    ContainerWriterTools.WriteUInt64BigEndian(output, 0);
+    this._packets.Position = 0;
+    this._packets.CopyTo(output);
+    output.WriteByte(7);
+    ContainerWriterTools.WriteUInt64BigEndian(output, 0);
+    return output.ToArray();
+  }
+
+  private void _WriteHeaders(Stream output) {
     var properties = new List<IvrProperty> { _Number("StreamCount", (uint)this._streams.Count) };
     if (this._metadata.Duration is { } duration) {
       if (duration.TotalMilliseconds is < 0 or > uint.MaxValue)
@@ -161,16 +193,6 @@ public sealed class IvrWriter : IVideoContainerWriter<IvrWriter> {
       ]);
     }
 
-    output.WriteByte(6);
-    output.Write(new byte[12]);
-    ContainerWriterTools.WriteUInt64BigEndian(output, (ulong)output.Position + 8);
-    output.WriteByte(8);
-    ContainerWriterTools.WriteUInt64BigEndian(output, 0);
-    this._packets.Position = 0;
-    this._packets.CopyTo(output);
-    output.WriteByte(7);
-    ContainerWriterTools.WriteUInt64BigEndian(output, 0);
-    return output.ToArray();
   }
 
   private static IvrProperty _String(string key, string value) => new(5, key, Encoding.UTF8.GetBytes(value));
