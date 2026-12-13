@@ -85,20 +85,37 @@ public sealed class Lmlm4ContainerTests {
     Assert.Throws<InvalidDataException>(() => Lmlm4Container.ReadPackets(Lmlm4Container.FromBytes(file)).ToArray());
   }
 
-  [TestCase(5, "mu-law")]
-  [TestCase(6, "ADPCM")]
-  [TestCase(7, "7")]
+  [Test]
   [Category("Unit")]
-  public void UnsupportedAudioOrUnknownTypeIsRefusedByName(int type, string name) {
-    byte[] file = [.. _Record(0, _I), .. _Record((ushort)type, _AUDIO)];
-    Assert.That(Assert.Throws<NotSupportedException>(() => Lmlm4Container.FromBytes(file))!.Message, Does.Contain(name));
+  public void UnknownTypeIsRefusedByName() {
+    byte[] file = [.. _Record(0, _I), .. _Record(7, _AUDIO)];
+    Assert.That(Assert.Throws<NotSupportedException>(() => Lmlm4Container.FromBytes(file))!.Message, Does.Contain("7"));
   }
 
   [Test]
   [Category("Unit")]
-  public void NonzeroChannelIsNotSilentlyMerged() {
-    byte[] file = [.. _Record(0, _I), .. _Record(0, _I, 1)];
-    Assert.Throws<NotSupportedException>(() => Lmlm4Container.FromBytes(file));
+  public void ChannelsAndOpaqueAudioHaveSeparateStreams() {
+    byte[] muLaw = [1, 2, 3];
+    byte[] adpcm = [4, 5, 6];
+    byte[] file = [.. _Record(0, _I, 2), .. _Record(5, muLaw), .. _Record(0, _I),
+      .. _Record(6, adpcm, 2), .. _Record(4, _AUDIO)];
+    var container = Lmlm4Container.FromBytes(file);
+    var streams = Lmlm4Container.Streams(container);
+    var packets = Lmlm4Container.ReadPackets(container).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(container.ChannelNumbers, Is.EqualTo(new ushort[] { 0, 0, 0, 2, 2 }));
+      Assert.That(streams[2].Codec, Is.EqualTo(CodecTag.FromCharacters("ulaw")));
+      Assert.That(streams[4].Codec, Is.EqualTo(CodecTag.None));
+      Assert.That(streams[4].CodecId, Does.Contain("ADPCM"));
+      Assert.That(streams[1].SampleRate, Is.EqualTo(44100));
+      Assert.That(streams[1].Channels, Is.EqualTo(2));
+      Assert.That(packets.Select(p => p.StreamIndex), Is.EqualTo(new[] { 3, 2, 0, 4, 1 }));
+      Assert.That(packets[1].Data.ToArray(), Is.EqualTo(muLaw));
+      Assert.That(packets[3].Data.ToArray(), Is.EqualTo(adpcm));
+      Assert.That(packets[3].IsKeyFrame, Is.False);
+      Assert.That(Lmlm4Container.MatchesSignature(file), Is.Not.True);
+      Assert.That(Lmlm4Container.MatchesSignature(_Record(5, muLaw)), Is.Not.True);
+    });
   }
 
   [Test]
