@@ -10,7 +10,7 @@ namespace FileFormat.Codecs;
 /// <remarks>
 /// Packet and reference semantics adapted from FFmpeg libavcodec/mxpegdec.c,
 /// copyright (c) 2011 Anatoly Nenashev, LGPL-2.1-or-later.
-/// JPEG tables, inverse DCT and colour conversion are shared with the image package.
+/// JPEG tables and inverse DCT are shared with the image package. Output is native full-range YUV420.
 /// </remarks>
 public sealed class MxpegVideoDecoder : IVideoCodecDecoder<MxpegVideoDecoder> {
   internal static readonly CodecTag Tag = CodecTag.FromCharacters("MXPG");
@@ -256,16 +256,22 @@ public sealed class MxpegVideoDecoder : IVideoCodecDecoder<MxpegVideoDecoder> {
     var cw = (w + 1) / 2;
     var ch = (h + 1) / 2;
     var stride = ((w + 15) / 16) * 16;
-    static byte[] Crop(byte[] plane, int stride, int w, int h) {
-      var result = new byte[w * h];
-      for (var y = 0; y < h; ++y)
-        plane.AsSpan(y * stride, w).CopyTo(result.AsSpan(y * w));
-      return result;
+    var lumaSize = checked(w * h);
+    var chromaSize = checked(cw * ch);
+    var pixels = new byte[checked(lumaSize + 2 * chromaSize)];
+    static void CopyPlane(byte[] source, int stride, int width, int height, Span<byte> destination) {
+      for (var y = 0; y < height; ++y)
+        source.AsSpan(y * stride, width).CopyTo(destination.Slice(y * width, width));
     }
-    var rgb = JpegColorConverter.YCbCrToRgb(Crop(planes[0], stride, w, h),
-      JpegColorConverter.Upsample(Crop(planes[1], stride / 2, cw, ch), cw, ch, w, h),
-      JpegColorConverter.Upsample(Crop(planes[2], stride / 2, cw, ch), cw, ch, w, h), w, h);
-    return new() { Width = w, Height = h, Format = PixelFormat.Rgb24, PixelData = rgb };
+    CopyPlane(planes[0], stride, w, h, pixels.AsSpan(0, lumaSize));
+    CopyPlane(planes[1], stride / 2, cw, ch, pixels.AsSpan(lumaSize, chromaSize));
+    CopyPlane(planes[2], stride / 2, cw, ch, pixels.AsSpan(lumaSize + chromaSize, chromaSize));
+    return new() {
+      Width = w, Height = h, Format = PixelFormat.Yuv420P8, PixelData = pixels,
+      ColorInfo = new() {
+        Range = RawColorRange.Full, Matrix = RawMatrixCoefficients.Bt601, ChromaLocation = RawChromaLocation.Center,
+      },
+    };
   }
 
   private static void _Require(bool condition, string reason) {

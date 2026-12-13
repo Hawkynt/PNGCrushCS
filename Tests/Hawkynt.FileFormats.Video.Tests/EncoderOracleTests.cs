@@ -365,7 +365,7 @@ public sealed class EncoderOracleTests {
       Assert.That(encoder.TryEncode(image, i, out var packet), Is.True);
       Assert.That(packet.IsKeyFrame, Is.EqualTo(i == 0));
       Assert.That(decoder.TryDecode(packet, out var decoded), Is.True);
-      expected.AddRange(decoded.ToRgb24());
+      expected.AddRange(decoded.PixelData);
       // The MXG muxer belongs to #1465. Construct only the documented MXF timestamp
       // comment here to exercise the independently implemented MXG demuxer and MxPEG decoder.
       clip.Write(packet.Data.Span[..2]);
@@ -377,11 +377,11 @@ public sealed class EncoderOracleTests {
     var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".mxg");
     try {
       File.WriteAllBytes(path, clip.ToArray());
-      var (ok, detail, pictures) = FFmpegOracle.TryDecodePictures(path, width, height, 2, "mxg");
+      var (ok, detail, pictures) = FFmpegOracle.TryDecodePicturesAs(path, width, height, 2, "yuvj420p", width * height * 3 / 2, "mxg");
       Assert.That(ok, Is.True, detail);
       Assert.That(pictures.Length, Is.EqualTo(expected.Count));
       for (var i = 0; i < pictures.Length; ++i)
-        Assert.That(Math.Abs(pictures[i] - expected[i]), Is.LessThanOrEqualTo(3), $"RGB sample {i}");
+        Assert.That(Math.Abs(pictures[i] - expected[i]), Is.LessThanOrEqualTo(3), $"Native YUV sample {i}");
     } finally {
       File.Delete(path);
     }
