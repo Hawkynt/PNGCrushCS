@@ -273,13 +273,36 @@ public sealed class VideoFormatRegistryTests {
   [Test]
   [Category("Unit")]
   public void EveryContainerWithAMuxerCanBeWrittenByNameAtRunTime() {
-    // Every container the README ticks Mux for has a writer type, and the generator joins each to
-    // its reader; a container without one would leave this list.
-    var unwritable = VideoFormatRegistry.AllFormats.Where(static e => !e.SupportsWrite).Select(static e => e.Name).ToList();
+    // Every container except an explicitly documented read-only format has a writer type,
+    // and the generator joins each writer to its reader. RDD 30 restricts ARRIRAW file
+    // creation; the ARRIRAW issue and README deliberately leave public muxing disabled.
+    VideoFormat[] readOnly = [VideoFormat.Arriraw];
+    var all = VideoFormatRegistry.AllFormats.ToArray();
+    var unwritable = all.Where(static e => !e.SupportsWrite).Select(static e => e.Format).ToArray();
+    var writable = VideoFormatRegistry.WritableFormats.Select(static e => e.Format).ToArray();
+    var expectedWritable = all.Select(static e => e.Format).Except(readOnly).ToArray();
     Assert.Multiple(() => {
-      Assert.That(unwritable, Is.Empty);
-      Assert.That(VideoFormatRegistry.WritableFormats.Count(), Is.EqualTo(VideoFormatRegistry.AllFormats.Count()));
+      Assert.That(unwritable, Is.EquivalentTo(readOnly));
+      Assert.That(writable, Is.Unique);
+      Assert.That(writable, Is.EquivalentTo(expectedWritable));
+      foreach (var entry in all)
+        Assert.That(entry.SupportsWrite, Is.EqualTo(Enum.IsDefined(typeof(VideoFormat), entry.Name + "Writer")), entry.Name);
     });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void AReadOnlyArrirawContainerIsRefusedByNameAtRunTime() {
+    var stream = new MediaStreamInfo {
+      Index = 0,
+      Kind = MediaStreamKind.Video,
+      Codec = CodecTag.FromCharacters("AR12"),
+      Width = 8,
+      Height = 2,
+    };
+
+    var failure = Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.Mux(VideoFormat.Arriraw, [stream], []));
+    Assert.That(failure!.Message, Does.Contain(nameof(VideoFormat.Arriraw)));
   }
 
   [Test]
