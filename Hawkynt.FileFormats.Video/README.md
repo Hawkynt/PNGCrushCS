@@ -331,6 +331,8 @@ sufficiently to implement a compatible codec. See the
 [IgCodec investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#igcodec-igc1igc4-container-contract-and-missing-bitstream-specification)
 and [#1542](https://github.com/Hawkynt/PNGCrushCS/issues/1542).
 
+**[FastCodec (FCKK)](https://videosoft.org/codecs/fastcodec/):** AVI packet demux/remux preserves the tag and stream format, but no decoder or encoder is registered. Both the older and 1.0 beta bitstreams, lossless and near-lossless modes, and preview decoding remain unsupported: the vendor publishes driver capabilities but not the wire format, and the proprietary binary has not been used as an oracle. See the [investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#fastcodec-fckk--videosoftorg-1539).
+
 ### Adapted from somebody else's code, and named
 
 Forty-six decoders are adaptations of FFmpeg's own LGPL-2.1-or-later decoders rather than
