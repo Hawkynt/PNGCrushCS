@@ -3620,3 +3620,59 @@ Constructed container tests use arbitrary opaque payloads; they are not valid Mc
 ### Remaining work
 
 Acquire the vendor component in a suitable isolated Windows/QuickTime environment and determine whether VfW is actually available. Generate or obtain redistributable real Mczm clips and capture full-precision RGBA output (as well as the requested BGR24 comparison), including alpha, odd dimensions, 8/16-bit channels, and successive frames. Record frame layout, coding and inter-frame state from independently derived observations; check those observations against further vectors before implementing managed decode and encode. Check vendor compatibility, external container interoperability, seek/repeat handling, malformed input, and viewer playback/save/conversion. None of these pixel-level claims has been verified.
+
+## MSU Lossless Video Codec (MSUD)
+
+Issue [#1469](https://github.com/Hawkynt/PNGCrushCS/issues/1469). This is an evidence and
+container-boundary specification, not a recovered compressed-bitstream specification.
+
+### Evidence and provenance
+
+- [Vendor product and version history](https://www.compression.ru/video/ls-codec/index_en.html):
+  version 0.6.0 (19 September 2005) introduces a second compression algorithm while retaining
+  the 0.5.x method. RGB24, RGB32, YUY2, YUYV and YV12 are documented inputs from 0.5.2 onward.
+  Strict losslessness, optional conversion to YV12, two denoising strengths, interlacing,
+  key-frame intervals, and prediction from one or two prior pictures are documented settings,
+  not a description of their packet fields. Conversion and denoising are not universally lossless.
+- [MultimediaWiki](https://wiki.multimedia.cx/index.php/MSU_Lossless_Video) identifies the AVI
+  FourCC as `MSUD` but supplies no compressed syntax.
+- [Sample directory](https://samples.ffmpeg.org/V-codecs/msud/) lists `msud.avi` (4.5 MB),
+  `MSUlvc06.dll`, [checksums](https://samples.ffmpeg.org/V-codecs/msud/md5sum), and
+  [historical VfW notes](https://samples.ffmpeg.org/V-codecs/msud/msud.txt). The published MD5
+  of the AVI is `371c8feeebee42ef5799495db65b68c4`; the DLL's is
+  `fbe8e5eec22d0d656eb077f7f9cb29ce`. The notes report BGR24 and BGR32 output
+  with flipped row orientation and describe loader trouble on Linux. These are reported
+  observations, not measurements performed by this repository.
+- Sourcing ladder: no licence-compatible implementation was found (rung 1); the vendor
+  distributes the binary under non-commercial-use terms, not LGPL-compatible source
+  terms (rung 2 oracle only). The vendor's descriptions (rung 3) and wiki (rung 4) do not
+  provide enough information to implement either compression generation. No vendor code,
+  binary, or sample is redistributed here.
+
+### Observable behaviour at the supported boundary
+
+- Given an AVI video stream with `biCompression = MSUD`, when it is demuxed, then the
+  FourCC, dimensions, full BITMAPINFOHEADER and any trailing private bytes are preserved;
+  coded payloads remain opaque. Muxing those packets back into AVI must not rewrite them.
+- Given such an AVI stream remuxed into Matroska using the existing VfW mapping, when
+  demuxed again, then `V_MS/VFW/FOURCC`, the embedded `MSUD` tag, private bytes and packet
+  payloads remain identifiable. A decoder refusal must name the embedded FourCC, not just
+  the generic Matroska codec ID.
+- Given a synthetic QuickTime visual sample entry named `MSUD`, when demuxed and
+  remuxed with its whole sample description, then its entry and opaque packets survive.
+  This exercises the generic container contract only; real MSUD MOV interoperability
+  is not established by the available AVI corpus.
+- Given an MSUD stream or a request to encode MSUD, when the registry is asked for a
+  decoder or encoder, then it refuses with the FourCC and advertises neither capability.
+  No constructed opaque packet is a valid compressed-frame test vector.
+
+### Work still required
+
+Capture output from the original DLL in a controlled, licensed 32-bit VfW environment.
+Record input/output pixel format, stride, orientation, packet bytes and BGR24 frame hashes,
+including the archive's entire AVI and independently generated key/delta sequences for both
+compression methods. Recover frame headers, extradata, entropy coding, predictors, reference
+state and bounds from those observations before implementing managed code. Verify old/new
+algorithms, RGB/YUV modes, interlacing, conversion/denoising, frame seeking, empty frames and
+malformed packets independently. The writing format and vendor-readable encoder output,
+including the Viewer integration, remain unverified and unsupported.
