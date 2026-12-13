@@ -16,6 +16,7 @@ public sealed class MotionPixelsVideoDecoder : IVideoCodecDecoder<MotionPixelsVi
   private readonly byte _version;
   private readonly byte _flags;
   private readonly bool _avi;
+  private readonly bool _bottomUp;
   private ushort[] _canvas;
 
   public static string CodecName => "Motion Pixels Video";
@@ -33,22 +34,26 @@ public sealed class MotionPixelsVideoDecoder : IVideoCodecDecoder<MotionPixelsVi
       var compression = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(data[16..]);
       if (!IsAviCompression(compression))
         throw new NotSupportedException("Motion Pixels AVI requires the flags-plus-i1/i2 compression field.");
+      var tag = IsTag(stream.Handler) ? stream.Handler : stream.Codec;
+      if (IsTag(tag) && ((compression >> 16) == 0x3169) != tag.EqualsIgnoringCase(_Mvi1))
+        throw new InvalidDataException("Motion Pixels AVI handler and compression suffix disagree.");
       var flags = (ushort)compression;
-      if ((flags & 0xFFF0) != 0 || (flags & 15) > 4)
-        throw new NotSupportedException($"Motion Pixels AVI flags 0x{flags:X4}: golden-frame, cropping, low-resolution, dynamic/smooth delta, alternative output, orientation, trial watermark and single-field modes are not supported.");
-      return new(stream.Width, stream.Height, 0, 0, true);
+      if ((flags & 0xDFF0) != 0 || (flags & 15) > 4)
+        throw new NotSupportedException($"Motion Pixels AVI flags 0x{flags:X4}: golden-frame, cropping, low-resolution, dynamic/smooth delta, alternative output, trial watermark and single-field modes are not supported.");
+      return new(stream.Width, stream.Height, 0, 0, true, (flags & 0x2000) == 0);
     }
     if (data.Length != 2)
       throw new InvalidDataException("Native Motion Pixels requires exactly two codec configuration bytes.");
-    return new(stream.Width, stream.Height, data[0], data[1], false);
+    return new(stream.Width, stream.Height, data[0], data[1], false, false);
   }
 
-  private MotionPixelsVideoDecoder(int width, int height, byte version, byte flags, bool avi) {
+  private MotionPixelsVideoDecoder(int width, int height, byte version, byte flags, bool avi, bool bottomUp) {
     this._width = width;
     this._height = height;
     this._version = version;
     this._flags = flags;
     this._avi = avi;
+    this._bottomUp = bottomUp;
     this._canvas = new ushort[width * height];
   }
 
@@ -61,7 +66,7 @@ public sealed class MotionPixelsVideoDecoder : IVideoCodecDecoder<MotionPixelsVi
 
     var rgb = new byte[this._canvas.Length * 3];
     for (var i = 0; i < this._canvas.Length; ++i) {
-      var source = this._avi ? (this._height - 1 - i / this._width) * this._width + i % this._width : i;
+      var source = this._bottomUp ? (this._height - 1 - i / this._width) * this._width + i % this._width : i;
       var c = this._canvas[source];
       rgb[i * 3] = Expand((c >> 10) & 31);
       rgb[i * 3 + 1] = Expand((c >> 5) & 31);
