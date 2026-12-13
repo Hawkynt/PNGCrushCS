@@ -57,7 +57,7 @@ public sealed class DvrMsRealSampleOracleTests {
         ++compared;
       }
 
-      var remux = VideoFormatRegistry.Mux(VideoFormat.Asf, streams, packets, VideoFormatRegistry.ReadMetadata(bytes));
+      var remux = VideoFormatRegistry.Mux(VideoFormat.DvrMs, streams, packets, VideoFormatRegistry.ReadMetadata(bytes));
       var again = VideoFormatRegistry.ReadPackets(remux).ToArray();
       foreach (var stream in streams) {
         var before = packets.Where(p => p.StreamIndex == stream.Index).Select(_Fingerprint).ToArray();

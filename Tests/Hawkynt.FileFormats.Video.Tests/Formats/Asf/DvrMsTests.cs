@@ -336,6 +336,59 @@ public sealed class DvrMsTests {
     });
   }
 
+  [TestCase(false)]
+  [TestCase(true)]
+  [Category("Unit")]
+  public void Seek_UsesValidIndexOrScansWhenDamaged(bool damaged) {
+    byte[] first = [0, 0, 1, 0xB3, 0x11, 0x22, 0, 0, 1, 0, 0, 8, 0, 0, 1, 1, 0xAA];
+    byte[] second = [..first[..^1], 0xBB];
+    byte[] third = [..first[..^1], 0xCC];
+    var file = AsfTestContainer.Build(
+      [new AsfTestStream { FourCharacterCode = "DVR " }],
+      [
+        new AsfTestPacket { Payloads = [new AsfTestPayload { Data = first, PresentationTime = 0, KeyFrame = true, MediaObjectNumber = 1 }] },
+        new AsfTestPacket { Payloads = [new AsfTestPayload { Data = second, PresentationTime = 1000, KeyFrame = true, MediaObjectNumber = 2 }] },
+        new AsfTestPacket { Payloads = [new AsfTestPayload { Data = third, PresentationTime = 2000, KeyFrame = true, MediaObjectNumber = 3 }] },
+      ], preroll: 0);
+
+    // Simple Index Object: file identifier (zero in the fixture), one-second interval,
+    // maximum packet count, three entries of packet number + packet count.
+    var index = new byte[24 + 32 + 3 * 6];
+    new Guid("33000890-E5B1-11CF-89F4-00A0C90349CB").TryWriteBytes(index);
+    BinaryPrimitives.WriteUInt64LittleEndian(index.AsSpan(16), (ulong)index.Length);
+    BinaryPrimitives.WriteUInt64LittleEndian(index.AsSpan(40), 10_000_000);
+    BinaryPrimitives.WriteUInt32LittleEndian(index.AsSpan(48), 1);
+    BinaryPrimitives.WriteUInt32LittleEndian(index.AsSpan(52), 3);
+    for (var i = 0; i < 3; ++i) {
+      BinaryPrimitives.WriteUInt32LittleEndian(index.AsSpan(56 + i * 6), damaged ? uint.MaxValue : (uint)i);
+      BinaryPrimitives.WriteUInt16LittleEndian(index.AsSpan(60 + i * 6), 1);
+    }
+
+    var source = FileFormat.DvrMs.DvrMsContainer.FromBytes([..file, ..index]);
+    var packets = FileFormat.DvrMs.DvrMsContainer.ReadPacketsFrom(source, 0, 1500).ToArray();
+    Assert.That(packets.Length, Is.EqualTo(2));
+    Assert.Multiple(() => {
+      Assert.That(packets[0].Data.ToArray(), Is.EqualTo(second));
+      Assert.That(packets[0].PresentationTimestamp, Is.EqualTo(1000L));
+      Assert.That(packets[1].Data.ToArray(), Is.EqualTo(third));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void TypedProtection_CannotBeAuthored() {
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("MPG2"),
+      Width = 32, Height = 16, TimeBase = new Rational(1, 25),
+    };
+    var metadata = new VideoMetadata {
+      ContainerEntries = [new("ASF/MetadataLibrary", "WM/WMRVContentProtected", 2, new byte[] { 1, 0 })],
+    };
+    var error = Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.Mux(VideoFormat.DvrMs, [stream],
+      [new CodedPacket(0, new byte[] { 1, 2, 3 }, 0)], metadata));
+    Assert.That(error!.Message, Does.Contain("DRM"));
+  }
+
   private static byte[] _Recording(ushort formatTag, bool encrypted = false, byte[]? audio = null) {
     var file = AsfTestContainer.Build(
       [
