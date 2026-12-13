@@ -1,5 +1,6 @@
 using System;
 using System.Buffers.Binary;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -102,6 +103,30 @@ public sealed class IngenientContainerTests {
       var rawPath = Path.Combine(folder.FullName, "clip.mjpg");
       File.WriteAllBytes(path, bytes);
       File.WriteAllBytes(rawPath, jpegs.SelectMany(static j => j).ToArray());
+
+      // Packet-copy output is independent of the managed JPEG decoder.
+      var copiedPath = Path.Combine(folder.FullName, "copy.mjpg");
+      var start = new ProcessStartInfo(FFmpegOracle.ExecutablePath!) {
+        RedirectStandardOutput = true,
+        RedirectStandardError = true,
+        UseShellExecute = false,
+      };
+      foreach (var argument in new[] {
+        "-hide_banner", "-loglevel", "error", "-y", "-f", "ingenient", "-i", path,
+        "-map", "0:v:0", "-c:v", "copy", "-f", "mjpeg", copiedPath,
+      })
+        start.ArgumentList.Add(argument);
+      using (var process = Process.Start(start)!) {
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
+        if (!process.WaitForExit(30000)) {
+          process.Kill(entireProcessTree: true);
+          Assert.Fail("FFmpeg packet copy timed out.");
+        }
+        // Some versions report invalid data when trying to read a header at EOF.
+        Assert.That(File.Exists(copiedPath), Is.True, stdout.Result + stderr.Result);
+        Assert.That(File.ReadAllBytes(copiedPath), Is.EqualTo(File.ReadAllBytes(rawPath)));
+      }
 
       var (ok, detail, pictures) = FFmpegOracle.TryDecodeUnscaled(path, "rgb24", tolerateDiagnostics: true);
       var (rawOk, rawDetail, rawPictures) = FFmpegOracle.TryDecodeUnscaled(rawPath, "rgb24");
