@@ -1,0 +1,100 @@
+using System;
+using System.Buffers.Binary;
+using System.IO;
+using System.Linq;
+using FileFormat.Core;
+using FileFormat.Ty;
+
+namespace Hawkynt.FileFormats.Video.Tests.Formats.Ty;
+
+[TestFixture]
+public sealed class TyContainerTests {
+
+  private const int ChunkSize = 131072;
+
+  private static byte[] _Master() {
+    var bytes = new byte[ChunkSize];
+    BinaryPrimitives.WriteUInt32BigEndian(bytes, 0xF5467ABD);
+    BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(4), 2);
+    BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(8), ChunkSize);
+    return bytes;
+  }
+
+  private static byte[] _Chunk(bool wide, params (byte Type, byte Subtype, byte[] Payload)[] records) {
+    var bytes = new byte[ChunkSize];
+    bytes[0] = (byte)records.Length;
+    if (wide)
+      bytes[3] = 0x80;
+    var offset = 4 + 16 * records.Length;
+    for (var i = 0; i < records.Length; ++i) {
+      var (type, subtype, payload) = records[i];
+      var h = 4 + i * 16;
+      bytes[h] = (byte)(payload.Length >> 12);
+      bytes[h + 1] = (byte)(payload.Length >> 4);
+      bytes[h + 2] = (byte)((payload.Length << 4) | subtype);
+      bytes[h + 3] = type;
+      payload.CopyTo(bytes, offset);
+      offset += payload.Length;
+    }
+    return bytes;
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void Series2VideoAndAudio_ReassembleAcrossChunksAndPreservePts() {
+    byte[] videoPes = [0, 0, 1, 0xE0, 0, 0, 0x80, 0x80, 7, 0x21, 0, 5, 0, 1, 0xFF, 0xFF, 0, 0, 1, 0xB3];
+    byte[] audioPes = [0, 0, 1, 0xC0, 0, 0, 0x80, 0x80, 7, 0x21, 0, 5, 0, 1, 0xFF, 0xFF];
+    var data = _Master().Concat(_Chunk(true, (0xE0, 0xB, videoPes), (0xC0, 3, audioPes)))
+      .Concat(_Chunk(false, (0xE0, 2, new byte[] { 0x12, 0x34 }), (0xC0, 4, new byte[] { 0xFF, 0xFD }))).ToArray();
+    var container = TyContainer.FromBytes(data);
+    var packets = TyContainer.ReadPackets(container).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(VideoFormatRegistry.Detect(data), Is.EqualTo(VideoFormat.Ty));
+      Assert.That(TyContainer.Streams(container)[1].Codec, Is.EqualTo(CodecTag.FromCharacters(".mp2")));
+      Assert.That(packets.Single(p => p.StreamIndex == 0).Data.ToArray(), Is.EqualTo(new byte[] { 0, 0, 1, 0xB3, 0x12, 0x34 }));
+      Assert.That(packets.Single(p => p.StreamIndex == 0).PresentationTimestamp, Is.EqualTo(65536));
+      Assert.That(packets.Single(p => p.StreamIndex == 1).Data.ToArray(), Is.EqualTo(new byte[] { 0xFF, 0xFD }));
+      Assert.That(packets.Single(p => p.StreamIndex == 1).PresentationTimestamp, Is.EqualTo(65536));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void CorruptTableIsSkippedAndInlineCaptionSurvives() {
+    var corrupt = new byte[ChunkSize];
+    corrupt[0] = corrupt[1] = 0xFF;
+    corrupt[3] = 0x80;
+    var caption = _Chunk(false, (1, 0, []));
+    caption[4] = 0x84;
+    caption[5] = 0x14;
+    caption[6] = 0x20;
+    var data = _Master().Concat(corrupt).Concat(caption).ToArray();
+    var container = TyContainer.FromBytes(data);
+    var packets = TyContainer.ReadPackets(container).ToArray();
+    Assert.That(packets.Single().Data.ToArray(), Is.EqualTo(new byte[] { 0x41, 0x42 }));
+    Assert.That(TyContainer.Streams(container)[packets[0].StreamIndex].Kind, Is.EqualTo(MediaStreamKind.Data));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void Series2Ac3_SplitHeaderAndPaddingAreRemoved() {
+    byte[] pes = [0, 0, 1, 0xBD, 0, 0, 0x80, 0x80, 5, 0x21, 0, 5, 0, 1];
+    var audio = new byte[1538];
+    audio[0] = 0x0B;
+    audio[1] = 0x77;
+    var data = _Master().Concat(_Chunk(true, (0xE0, 0xB, new byte[] { 0, 0, 1, 0xB3 }), (0xC0, 9, pes[..8])))
+      .Concat(_Chunk(true, (0xC0, 2, pes[8..].Concat(audio).ToArray()))).ToArray();
+    var container = TyContainer.FromBytes(data);
+    var packet = TyContainer.ReadPackets(container, 1).Single();
+    Assert.That(TyContainer.Streams(container)[1].Codec, Is.EqualTo(CodecTag.FromCharacters("ac-3")));
+    Assert.That(packet.Data.ToArray(), Is.EqualTo(audio[..1536]));
+    Assert.That(packet.PresentationTimestamp, Is.EqualTo(65536));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void TruncatedMasterAndUnrelatedBytesAreRejected() {
+    Assert.That(TyContainer.MatchesSignature(new byte[12]), Is.Null);
+    Assert.That(() => TyContainer.FromBytes(_Master()[..12]), Throws.TypeOf<InvalidDataException>());
+  }
+}
