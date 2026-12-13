@@ -127,7 +127,7 @@ public sealed class MotionPixelsVideoCodecTests {
     Assert.That(decoder.TryDecode(new(0, repeat), out var repeated), Is.True);
     Assert.That(repeated.PixelData, Is.EqualTo(frame.PixelData));
     var unsupported = _Packet((1, 1), (0, 24), (1, 4));
-    Assert.Throws<NotSupportedException>(() => decoder.TryDecode(new(0, unsupported), out _));
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, unsupported), out _));
     Assert.That(decoder.TryDecode(new(0, Array.Empty<byte>()), out repeated), Is.True);
     Assert.That(repeated.PixelData, Is.EqualTo(frame.PixelData));
   }
@@ -155,7 +155,68 @@ public sealed class MotionPixelsVideoCodecTests {
     Assert.Throws<InvalidDataException>(() => MotionPixelsVideoDecoder.Create(stream));
   }
 
-  [TestCase(0x0200)]
+  [TestCase("MVI1")]
+  [TestCase("MVI2")]
+  [Category("Unit")]
+  public void GivenVfwRgbDeltasWhenDecodedThenFieldsReconstructRgbRamp(string tag) {
+    var decoder = MotionPixelsVideoDecoder.Create(_AviStream(4, 4, tag, 0x2000));
+    // Origin RGB555 black, one implicit +1 symbol. Nine vertical symbols plus
+    // eighteen on odd rows in field zero; eighteen on even rows in field one.
+    var packet = _Packet((1, 1), (0, 24), (1, 4), (0, 15), (8, 4), (27, 18), (18, 18));
+    Assert.That(decoder.TryDecode(new(0, packet), out var frame), Is.True);
+    var expected = new byte[48];
+    for (var y = 0; y < 4; ++y)
+      for (var x = 0; x < 4; ++x) {
+        var sample = (byte)(((x + y) << 3) | ((x + y) >> 2));
+        expected.AsSpan((y * 4 + x) * 3, 3).Fill(sample);
+      }
+    Assert.That(frame.PixelData, Is.EqualTo(expected));
+    // A one-symbol stream still needs the declared number of symbols.
+    var shortField = _Packet((1, 1), (0, 24), (1, 4), (0, 15), (8, 4), (26, 18), (18, 18));
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, shortField), out _));
+    Assert.That(decoder.TryDecode(new(0, Array.Empty<byte>()), out frame), Is.True);
+    Assert.That(frame.PixelData, Is.EqualTo(expected));
+  }
+
+  [TestCase(0x2200)]
+  [TestCase(0x2080)]
+  [Category("Unit")]
+  public void GivenExtendedVfwMapsWhenDecodedThenSecondChunkAndInterFrameAreIndependent(int flags) {
+    var decoder = MotionPixelsVideoDecoder.Create(_AviStream(128, 128, "MVI2", (ushort)flags));
+    // Extended intra parameters: RGB, no lowres, smooth, no serial or crop.
+    // Two 8192-pixel chunks, each containing one large fill.
+    var intra = _Packet((1, 1), (0, 3), (0, 1), (1, 1), (0, 1), (0, 1),
+      (1, 8), (0, 8), (0, 13), (127, 8), (63, 8), (0x7C00, 15),
+      (1, 8), (0, 8), (0, 13), (127, 8), (63, 8), (0x001F, 15), (0, 4));
+    Assert.That(decoder.TryDecode(new(0, intra), out var frame), Is.True);
+    Assert.That(frame.PixelData.AsSpan(0, 3).ToArray(), Is.EqualTo(new byte[] { 255, 0, 0 }));
+    Assert.That(frame.PixelData.AsSpan(8192 * 3, 3).ToArray(), Is.EqualTo(new byte[] { 0, 0, 255 }));
+    // Inter: two empty skip maps; first fill chunk empty, second changes one pixel.
+    var inter = _Packet((0, 1), (0, 16), (0, 16), (0, 16), (0, 8), (1, 8),
+      (0, 13), (0, 4), (0, 4), (0x03E0, 15), (0, 4));
+    Assert.That(decoder.TryDecode(new(0, inter), out frame), Is.True);
+    Assert.That(frame.PixelData.AsSpan(0, 3).ToArray(), Is.EqualTo(new byte[] { 255, 0, 0 }));
+    Assert.That(frame.PixelData.AsSpan(8192 * 3, 6).ToArray(), Is.EqualTo(new byte[] { 0, 255, 0, 0, 0, 255 }));
+  }
+
+  [TestCase(1)]
+  [TestCase(2)]
+  [TestCase(3)]
+  [TestCase(4)]
+  [Category("Unit")]
+  public void GivenVfwSubsamplingWhenDecodedThenZeroDeltasUseBothFields(int mode) {
+    var decoder = MotionPixelsVideoDecoder.Create(_AviStream(4, 4, "MVI1", (ushort)(0x2000 | mode)));
+    // A black fill at the origin avoids ambiguity about the RGB-to-YUV table.
+    // Field counts: vertical 9/7/7/5, horizontal 6 luma per field plus
+    // the chroma positions for each block geometry.
+    var first = mode switch { 1 => 19, 2 => 17, 3 => 13, _ => 11 };
+    var second = mode == 1 ? 10 : 6;
+    var packet = _Packet((1, 1), (0, 24), (1, 4), (0, 15), (7, 4), (first, 18), (second, 18));
+    Assert.That(decoder.TryDecode(new(0, packet), out var frame), Is.True);
+    Assert.That(frame.PixelData, Is.EqualTo(new byte[48]));
+  }
+
+  [TestCase(0x0400)]
   [TestCase(0x0804)]
   [TestCase(0x1004)]
   [Category("Unit")]
