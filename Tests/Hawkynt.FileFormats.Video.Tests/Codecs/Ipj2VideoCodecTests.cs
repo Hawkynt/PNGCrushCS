@@ -97,6 +97,42 @@ public sealed class Ipj2VideoCodecTests {
   }
 
   [Test]
+  public void IncompleteTileAndConcatenatedCodestreamAreRefused() {
+    var image = new Jpeg2000File { Width = 1, Height = 1, ComponentCount = 1, BitsPerComponent = 8, PixelData = [127] };
+    var bytes = Jpeg2000Writer.ToCodestreamBytes(image);
+    var decoder = Ipj2VideoDecoder.Create(_Stream(1, 1));
+    var sot = bytes.AsSpan().IndexOf(new byte[] { 0xff, 0x90 });
+    Assert.That(sot, Is.GreaterThan(0));
+    byte[] missingTile = [.. bytes[..sot], 0xff, 0xd9];
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new CodedPacket(0, missingTile), out _));
+    byte[] concatenated = [.. bytes, .. bytes];
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new CodedPacket(0, concatenated), out _));
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(sot + 6), uint.MaxValue);
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new CodedPacket(0, bytes), out _));
+  }
+
+  [Test]
+  public void BoxedUnsupportedColourSpaceIsRefused() {
+    var image = new Jpeg2000File { Width = 1, Height = 1, ComponentCount = 1, BitsPerComponent = 8, PixelData = [127] };
+    var bytes = Jpeg2000Writer.ToBytes(image);
+    var colr = bytes.AsSpan().IndexOf("colr"u8);
+    Assert.That(colr, Is.GreaterThan(0));
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(colr + 7), 18);
+    Assert.Throws<NotSupportedException>(() => Ipj2VideoDecoder.Create(_Stream()).TryDecode(new CodedPacket(0, bytes), out _));
+  }
+
+  [Test]
+  [Category("Slow")]
+  public void FullHdGrayscaleRoundTrip() {
+    const int width = 1920, height = 1080;
+    var stream = _Stream(width, height);
+    var image = new RawImage { Width = width, Height = height, Format = PixelFormat.Gray8, PixelData = Enumerable.Repeat((byte)127, width * height).ToArray() };
+    Assert.That(Ipj2VideoEncoder.Create(stream).TryEncode(image, 0, out var packet), Is.True);
+    Assert.That(Ipj2VideoDecoder.Create(stream).TryDecode(packet, out var frame), Is.True);
+    Assert.That(frame.PixelData, Is.EqualTo(image.PixelData));
+  }
+
+  [Test]
   public void RefusesAlphaInsteadOfDroppingIt() {
     var encoder = Ipj2VideoEncoder.Create(_Stream(1, 1));
     var image = new RawImage { Width = 1, Height = 1, Format = PixelFormat.Rgba32, PixelData = [1, 2, 3, 4] };
