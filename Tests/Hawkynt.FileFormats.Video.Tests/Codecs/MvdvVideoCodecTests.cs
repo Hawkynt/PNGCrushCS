@@ -94,9 +94,25 @@ public sealed class MvdvVideoCodecTests {
     Assert.Throws<NotSupportedException>(() => MvdvVideoDecoder.Create(_Stream(5, 4)));
   }
 
+  [Test]
+  public void EncoderChoosesCompressionAndSkipFramesWithPeriodicKeys() {
+    var encoder = MvdvVideoEncoder.Create(_Stream(64, 48));
+    var image = new RawImage { Width = 64, Height = 48, Format = PixelFormat.Yuv444P8,
+      PixelData = Enumerable.Repeat((byte)77, 64 * 48 * 3).ToArray() };
+    var decoder = MvdvVideoDecoder.Create(encoder.DescribeStream());
+    for (var i = 0; i <= 30; ++i) {
+      Assert.That(encoder.TryEncode(image, i, out var packet), Is.True);
+      Assert.That(packet.IsKeyFrame, Is.EqualTo(i is 0 or 30));
+      if (i == 0)
+        Assert.That(BinaryPrimitives.ReadUInt32LittleEndian(packet.Data.Span[8..]), Is.Zero);
+      Assert.That(decoder.TryDecode(packet, out var decoded), Is.True);
+      Assert.That(decoded.PixelData, Is.EqualTo(image.PixelData));
+    }
+  }
+
   [TestCase(4, 4)]
   [TestCase(1920, 1080)]
-  public void NativeFlatPictureRoundTripsAndEveryPacketIsIndependent(int width, int height) {
+  public void NativeFlatPictureRoundTripsFromKeyFrame(int width, int height) {
     var encoder = MvdvVideoEncoder.Create(_Stream(width, height));
     var image = new RawImage { Width = width, Height = height, Format = PixelFormat.Yuv444P8,
       PixelData = Enumerable.Repeat((byte)77, width * height * 3).ToArray() };
