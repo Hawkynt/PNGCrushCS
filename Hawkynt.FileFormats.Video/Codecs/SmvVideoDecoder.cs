@@ -12,6 +12,7 @@ public sealed class SmvVideoDecoder : IVideoCodecDecoder<SmvVideoDecoder> {
   private readonly int _group;
   private ReadOnlyMemory<byte> _cachedPacket;
   private RawImage? _stack;
+  private long _cachedGroup = -1;
   private long _nextOrdinal;
 
   private SmvVideoDecoder(MediaStreamInfo stream) {
@@ -35,14 +36,19 @@ public sealed class SmvVideoDecoder : IVideoCodecDecoder<SmvVideoDecoder> {
       throw new InvalidDataException("Invalid SMV logical picture ordinal or empty JPEG.");
 
     var slice = (int)(ordinal % this._group);
-    if (this._stack == null || !this._cachedPacket.Equals(packet.Data)) {
+    if (this._stack == null || this._cachedGroup != ordinal - slice || !this._cachedPacket.Equals(packet.Data)) {
       var visible = this._stream.DeclaredFrameCount is { } total
         ? (int)Math.Min(this._group, total - (ordinal - slice)) : this._group;
       SmvJpegLayout.ValidateJpeg(packet.Data.Span, this._stream.Width, this._stream.Height, this._group, visible);
-      var decoded = JpegFile.ToRawImage(JpegReader.FromSpan(packet.Data.Span));
+      var decoded = JpegReader.FromSpan(packet.Data.Span);
+      if (decoded.Width != this._stream.Width || decoded.Height < (long)this._stream.Height * visible
+          || decoded.Height > (long)this._stream.Height * this._group
+          || decoded.RgbPixelData is not { } pixels || pixels.LongLength != (long)decoded.Width * decoded.Height * 3)
+        throw new InvalidDataException("Invalid decoded SMV JPEG geometry or pixels.");
       this._stack = new() {
-        Width = decoded.Width, Height = decoded.Height, Format = PixelFormat.Rgb24, PixelData = decoded.ToRgb24(),
+        Width = decoded.Width, Height = decoded.Height, Format = PixelFormat.Rgb24, PixelData = pixels,
       };
+      this._cachedGroup = ordinal - slice;
       this._cachedPacket = packet.Data;
     }
 
