@@ -75,8 +75,9 @@ public sealed class VideoServiceTests {
     Assert.That(video.FramesPerSecond, Is.EqualTo(25));
     var second = video.Frame(1)!;
     Assert.That(second.Format, Is.EqualTo(PixelFormat.Cfa16));
-    Assert.That(ImageBridge.ToArgb(second), Has.Length.EqualTo(256));
-    Assert.That(ImageBridge.ToArgb(video.Frame(0)!), Is.Not.EqualTo(ImageBridge.ToArgb(second)));
+    Assert.That(FileFormat.Mcraw.McrawRendering.ForDisplay(second).ToBgra32(), Has.Length.EqualTo(256 * 4));
+    Assert.That(FileFormat.Mcraw.McrawRendering.ForDisplay(video.Frame(0)!).ToBgra32(),
+      Is.Not.EqualTo(FileFormat.Mcraw.McrawRendering.ForDisplay(second).ToBgra32()));
     var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.mcraw"));
     var remux = VideoService.Convert(file, VideoFormat.Mcraw, null, copy, false);
     Assert.That(remux.Succeeded, Is.True, remux.Message);
