@@ -419,6 +419,29 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void MidiVidVqCanBeConvertedOpenedSteppedAndSaved() {
+    using var scratch = new ScratchFolder("video-mvdv");
+    var (source, _) = _Film(scratch.Directory, "source.avi");
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "mvdv.avi"));
+    var converted = VideoService.Convert(source, VideoFormat.Avi, CodecTag.FromCharacters("MVDV"), target, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    var expected = _Frames(target);
+    Assert.That(expected, Has.Count.EqualTo(_FRAMES));
+
+    var video = VideoService.Open(target);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.CodecName, Is.EqualTo("MidiVid VQ (MVDV)"));
+    Assert.That(video.FrameCount, Is.EqualTo(_FRAMES));
+    for (var i = _FRAMES - 1; i >= 0; --i)
+      Assert.That(video.Frame(i)!.ToRgb24(), Is.EqualTo(expected[i]));
+
+    var saved = new FileInfo(Path.Combine(scratch.Directory.FullName, "saved.avi"));
+    var result = VideoService.Convert(target, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), saved, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(saved), Is.EqualTo(expected));
+  }
+
+  [Test]
   public void ACodecWithoutAnEncoderIsRefusedByNameAndWritesNothing() {
     using var scratch = new ScratchFolder("video-refuse");
     var (file, _) = _Film(scratch.Directory, "clip.avi");

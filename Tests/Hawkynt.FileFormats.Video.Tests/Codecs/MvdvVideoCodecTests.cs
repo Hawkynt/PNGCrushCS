@@ -62,6 +62,32 @@ public sealed class MvdvVideoCodecTests {
   }
 
   [Test]
+  public void PartialInterMaskUsesBottomUpRowsAndPaddedMaskStride() {
+    var decoder = MvdvVideoDecoder.Create(_Stream(8, 8));
+    byte[] key = [1,0,1,0, ..Enumerable.Repeat((byte)40, 12), ..new byte[16]];
+    decoder.TryDecode(new(0, _Packet(key)), out var before);
+    byte[] delta = [1,0,0,0,4,0,0,0,2,0, ..Enumerable.Repeat((byte)90, 12), 0,0,0,0];
+    Assert.That(decoder.TryDecode(new(0, _Packet(delta)), out var after), Is.True);
+    for (var plane = 0; plane < 3; ++plane)
+    for (var y = 0; y < 8; ++y)
+    for (var x = 0; x < 8; ++x)
+      Assert.That(after.PixelData[plane * 64 + y * 8 + x], Is.EqualTo(y >= 4 && x >= 4 ? 90 : 40));
+    Assert.That(before.PixelData, Is.All.EqualTo(40));
+    delta[^1] = 1;
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, _Packet(delta)), out _));
+    decoder.TryDecode(new(0, Array.Empty<byte>()), out var retained);
+    Assert.That(retained.PixelData, Is.EqualTo(after.PixelData));
+    decoder.TryDecode(new(0, _Packet(key)), out var sought);
+    Assert.That(sought.PixelData, Is.EqualTo(before.PixelData));
+  }
+
+  [Test]
+  public void InvalidLzssDistanceRefuses() {
+    var decoder = MvdvVideoDecoder.Create(_Stream());
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, _Packet([1,0,0,1], true)), out _));
+  }
+
+  [Test]
   public void TruncatedPacketAndIllegalGeometryRefuse() {
     var decoder = MvdvVideoDecoder.Create(_Stream());
     Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, _Packet(_RawPayload()[..^1])), out _));

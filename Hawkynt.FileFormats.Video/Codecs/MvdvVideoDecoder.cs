@@ -55,7 +55,7 @@ public sealed class MvdvVideoDecoder : IVideoCodecDecoder<MvdvVideoDecoder> {
       var maskBytes = ((this._width + 31) / 32) * (this._height / 4);
       var blocks = this._planeSize / 4;
       var limit = 8 + maskBytes + 512 * 12 + (blocks + 7) / 8 + blocks + 288;
-      var payload = BinaryPrimitives.ReadUInt32LittleEndian(data[8..]) == 0
+      ReadOnlySpan<byte> payload = BinaryPrimitives.ReadUInt32LittleEndian(data[8..]) == 0
         ? _Expand(data[12..], limit)
         : data[12..];
       this._previous = this._Decode(payload, maskBytes, blocks);
@@ -125,7 +125,7 @@ public sealed class MvdvVideoDecoder : IVideoCodecDecoder<MvdvVideoDecoder> {
     return picture;
   }
 
-  private static ReadOnlySpan<byte> _Take(ref ReadOnlySpan<byte> input, int length) {
+  private static ReadOnlySpan<byte> _Take(scoped ref ReadOnlySpan<byte> input, int length) {
     if (input.Length < length)
       throw new InvalidDataException("Truncated MVDV payload.");
     var result = input[..length];

@@ -4,7 +4,7 @@ Implementation contract for #1458. Sources: [FFmpeg midivid.c](https://github.co
 
 ## Wire syntax
 
-- AVI FourCC MVDV, case insensitive; 8-bit planar YUV 4:4:4 output. Width and height must be positive multiples of four.
+- AVI FourCC MVDV, case insensitive; 8-bit planar YUV 4:4:4 output. Width and height must be positive multiples of four; implementation allocation limit is 32 Mi pixels.
 - Packet: two advisory LE32 words (not interpreted by FFmpeg), then LE32 compression flag: zero = LZSS, nonzero = raw. Payload begins with LE16 vector count and LE16 intra flag (nonzero = intra).
 - Inter payload adds LE32 count of updated 2x2 vectors, followed by a bitmap of 4x4 groups, one bit per group, rows padded to a multiple of eight bits. Bits are LSB first; one updates all four vectors, zero retains the previous frame. Map and vector traversal start at the bottom of the picture.
 - Codebook contains 12 bytes per vector: Y,U,V triples for bottom-left, bottom-right, top-left, top-right. Maximum addressable count is 512.
