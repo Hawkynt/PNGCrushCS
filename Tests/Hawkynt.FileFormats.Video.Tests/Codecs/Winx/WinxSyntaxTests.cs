@@ -8,13 +8,14 @@ namespace FileFormat.Codecs.Tests;
 [TestFixture]
 public sealed class WinxSyntaxTests {
 
-  [TestCase(0x00, WinxTileMode.Skipped, 1)]
-  [TestCase(0x03, WinxTileMode.Scale16, 5)]
-  [TestCase(0x07, WinxTileMode.Scale32, 5)]
-  [TestCase(0x1F, WinxTileMode.EndOfStream, 5)]
+  [TestCase(0x00, (int)WinxTileMode.Skipped, 1)]
+  [TestCase(0x03, (int)WinxTileMode.Scale16, 5)]
+  [TestCase(0x07, (int)WinxTileMode.Scale32, 5)]
+  [TestCase(0x1F, (int)WinxTileMode.EndOfStream, 5)]
   [Category("Unit")]
-  public void TileHeadersUseLowBitsFirst(int wire, WinxTileMode mode, int length) {
-    var reader = new WinxBitReader([(byte)wire], length);
+  public void TileHeadersUseLowBitsFirst(int wire, int modeValue, int length) {
+    var mode = (WinxTileMode)modeValue;
+    var reader = new WinxBitReader(new byte[] { (byte)wire }, length);
     Assert.That(reader.ReadTileHeader(), Is.EqualTo(mode));
     Assert.That(reader.BitsConsumed, Is.EqualTo(length));
 
@@ -58,10 +59,11 @@ public sealed class WinxSyntaxTests {
     }
   }
 
-  [TestCase(WinxTileMode.Scale16, 0x1B, 0xBB, 16)]
-  [TestCase(WinxTileMode.Scale32, 0x2D, 0x6D, 17)]
+  [TestCase((int)WinxTileMode.Scale16, 0x1B, 0xBB, 16)]
+  [TestCase((int)WinxTileMode.Scale32, 0x2D, 0x6D, 17)]
   [Category("Unit")]
-  public void RawEscapePreservesBitsAndDoesNotAlignTheNextToken(WinxTileMode mode, int raw, int secondByte, int length) {
+  public void RawEscapePreservesBitsAndDoesNotAlignTheNextToken(int modeValue, int raw, int secondByte, int length) {
+    var mode = (WinxTileMode)modeValue;
     // Escape, raw field, then -1 (101 in consumption order).
     byte[] expected = [0xFF, (byte)secondByte, (byte)(length == 17 ? 1 : 0)];
     var reader = new WinxBitReader(expected, length);
@@ -111,25 +113,25 @@ public sealed class WinxSyntaxTests {
   public void TruncatedTileHeaderRefuses(int length)
     => Assert.Throws<InvalidDataException>(() => _ReadHeader([0x03], length));
 
-  [TestCase(WinxTileMode.Scale16, 0x01, 1)]
-  [TestCase(WinxTileMode.Scale16, 0x01, 2)]
-  [TestCase(WinxTileMode.Scale16, 0xFF, 8)]
-  [TestCase(WinxTileMode.Scale16, 0xFF, 12)]
-  [TestCase(WinxTileMode.Scale32, 0xFF, 13)]
+  [TestCase((int)WinxTileMode.Scale16, 0x01, 1)]
+  [TestCase((int)WinxTileMode.Scale16, 0x01, 2)]
+  [TestCase((int)WinxTileMode.Scale16, 0xFF, 8)]
+  [TestCase((int)WinxTileMode.Scale16, 0xFF, 12)]
+  [TestCase((int)WinxTileMode.Scale32, 0xFF, 13)]
   [Category("Unit")]
-  public void TruncatedDeltaRefuses(WinxTileMode mode, int wire, int length)
-    => Assert.Throws<InvalidDataException>(() => _ReadDelta([(byte)wire, 0x00], length, mode));
+  public void TruncatedDeltaRefuses(int modeValue, int wire, int length)
+    => Assert.Throws<InvalidDataException>(() => _ReadDelta([(byte)wire, 0x00], length, (WinxTileMode)modeValue));
 
-  [TestCase(WinxTileMode.Scale16, false, 1)]
-  [TestCase(WinxTileMode.Scale16, false, 128)]
-  [TestCase(WinxTileMode.Scale32, false, -256)]
-  [TestCase(WinxTileMode.Scale32, false, int.MinValue)]
-  [TestCase(WinxTileMode.Scale16, true, 32)]
-  [TestCase(WinxTileMode.Scale32, true, 64)]
-  [TestCase(WinxTileMode.Scale32, true, -1)]
+  [TestCase((int)WinxTileMode.Scale16, false, 1)]
+  [TestCase((int)WinxTileMode.Scale16, false, 128)]
+  [TestCase((int)WinxTileMode.Scale32, false, -256)]
+  [TestCase((int)WinxTileMode.Scale32, false, int.MinValue)]
+  [TestCase((int)WinxTileMode.Scale16, true, 32)]
+  [TestCase((int)WinxTileMode.Scale32, true, 64)]
+  [TestCase((int)WinxTileMode.Scale32, true, -1)]
   [Category("Unit")]
-  public void UnrepresentableTokenRefuses(WinxTileMode mode, bool escape, int value)
-    => Assert.Throws<ArgumentOutOfRangeException>(() => _WriteDelta(new byte[4], 32, mode, new(escape, value)));
+  public void UnrepresentableTokenRefuses(int modeValue, bool escape, int value)
+    => Assert.Throws<ArgumentOutOfRangeException>(() => _WriteDelta(new byte[4], 32, (WinxTileMode)modeValue, new(escape, value)));
 
   [Test]
   [Category("Unit")]
@@ -139,10 +141,11 @@ public sealed class WinxSyntaxTests {
     Assert.That(output, Is.EqualTo(new byte[] { 0xAA, 0x55 }));
   }
 
-  [TestCase(WinxTileMode.Skipped)]
-  [TestCase(WinxTileMode.EndOfStream)]
+  [TestCase((int)WinxTileMode.Skipped)]
+  [TestCase((int)WinxTileMode.EndOfStream)]
   [Category("Unit")]
-  public void NonCodedTileModesCannotCarryDeltas(WinxTileMode mode) {
+  public void NonCodedTileModesCannotCarryDeltas(int modeValue) {
+    var mode = (WinxTileMode)modeValue;
     Assert.Throws<NotSupportedException>(() => _ReadDelta([0], 1, mode));
     Assert.Throws<NotSupportedException>(() => _WriteDelta(new byte[1], 8, mode, new(false, 0)));
   }
