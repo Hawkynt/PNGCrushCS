@@ -33,12 +33,14 @@ public sealed class BlackmagicRawOracleTests {
       var offset = 0;
       foreach (var plane in new[] { frame.Brightness, frame.BlueDifference, frame.RedDifference }) {
         var maxDelta = 0;
+        var maxReference = 0;
         foreach (var sample in plane) {
           var reference = BinaryPrimitives.ReadUInt16LittleEndian(expected.AsSpan(offset));
-          Assert.That(reference, Is.LessThanOrEqualTo(4095), "Reference sample is not right-aligned 12-bit.");
+          maxReference = Math.Max(maxReference, reference);
           maxDelta = Math.Max(maxDelta, Math.Abs(sample - reference));
           offset += 2;
         }
+        Assert.That(maxReference, Is.LessThanOrEqualTo(4095), "Reference samples are not right-aligned 12-bit.");
         // The reference uses a different floating-point IDCT evaluation order.
         Assert.That(maxDelta, Is.LessThanOrEqualTo(1), $"{path}: maximum plane sample delta");
       }
