@@ -1069,7 +1069,6 @@ Screen recording and remote-desktop codecs. Tracked in [#526](https://github.com
 | Mirillis FIC | Codec | `.avi` | decode + encode | missing | low | [#1523](https://github.com/Hawkynt/PNGCrushCS/issues/1523) |
 | MS Expression Encoder Screen (MTS2) | Codec | `.xesc` | decode + encode | missing | low | [#1525](https://github.com/Hawkynt/PNGCrushCS/issues/1525) |
 | MSU Screen Capture Lossless Codec | Codec | `SCLS` | decode + encode | missing | low | [#1526](https://github.com/Hawkynt/PNGCrushCS/issues/1526) |
-| RivaTuner Video (RTV1) | Codec | `.avi` | decode + encode | missing | low | [#1527](https://github.com/Hawkynt/PNGCrushCS/issues/1527) |
 
 ## Lossless & uncompressed video
 

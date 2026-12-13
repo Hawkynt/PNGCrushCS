@@ -140,6 +140,7 @@ measurement notes are in
 
 | Codec | Decode | Encode | Oracle | Implemented scope / note | Reference |
 | --- | :---: | :---: | --- | --- | --- |
+| RivaTuner Video (RTV1) | ✅ | ✅ | ffmpeg | `RTV1` / `rtv1`, AVI and Matroska VfW; bottom-up BC1, solid, repeat and raw BGR tiles; odd sizes cropped from padded picture. BGR0 padding discarded as `Bgr24`. Lossy writer bounded to 16 per channel with raw fallback. Invalid geometry, truncated commands and excessive runs refused. Synthetic packet and AVI oracle tests; vendor recordings not yet verified | [RTV1 decoder](https://ffmpeg.org/doxygen/trunk/rtv1_8c_source.html) |
 | [Motion JPEG](https://en.wikipedia.org/wiki/Motion_JPEG) | ✅ | ✅ | ffmpeg | `MJPG`, `jpeg`, `V_MJPEG`; each packet one whole JPEG. The encoder writes baseline JPEG through the image package's own writer, every packet a key frame | [ITU-T T.81](https://www.itu.int/rec/T-REC-T.81) |
 | [Apple Motion JPEG-B](https://en.wikipedia.org/wiki/Motion_JPEG) | ✅ | ✅ | ffmpeg | `mjpb`; baseline JPEG behind a 48-byte field header, one or two fields a packet. The header layout is recovered by measurement, not published. The encoder writes one field a sample with its tables inline, every offset the QuickTime description requires aligned to sixteen bytes, and entropy data without JPEG's byte stuffing. The JPEG coding itself is the image package's baseline writer, so the loss is baseline JPEG's and nothing is added on top of it | [MultimediaWiki MJPEG](https://wiki.multimedia.cx/index.php/MJPEG) |
 | [Avid AVRn](https://wiki.multimedia.cx/index.php/Motion_JPEG) | ✅ | ✅ | ffmpeg | `AVRn`; overloaded by history — without Avid's `1:1` codec marker it is Motion JPEG, with it the uncompressed Resolution 1:1 path, and the container's picture size is trusted over the JPEG frame header's. The encoder writes Resolution 1:1: packed UYVY 4:2:2 with no prediction, transform or entropy coding, so a 4:2:2 picture round-trips sample-exactly | [ITU-T T.81](https://www.itu.int/rec/T-REC-T.81) |
@@ -315,6 +316,8 @@ The decoders with no encoder, and every container and codec the package does not
 are tracked one issue each in [`docs/MISSING-FORMATS.md`](https://github.com/Hawkynt/PNGCrushCS/blob/main/docs/MISSING-FORMATS.md).
 
 ### Adapted from somebody else's code, and named
+
+RivaTuner Video (RTV1) packet framing is adapted from FFmpeg's LGPL-2.1-or-later decoder by Paul B Mahol (2023); BC1 uses the existing Hap primitives. See [the attribution notice](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/THIRD-PARTY-NOTICE.Rtv1.txt).
 
 Forty-six decoders are adaptations of FFmpeg's own LGPL-2.1-or-later decoders rather than
 implementations from a published description: Escape 124, Indeo 4 and 5's tables, LCL MSZH's
