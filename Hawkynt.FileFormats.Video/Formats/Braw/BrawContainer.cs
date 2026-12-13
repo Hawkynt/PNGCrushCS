@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.Json;
 using FileFormat.Core;
 using FileFormat.Mp4;
@@ -30,7 +31,7 @@ public sealed class BrawContainer : IVideoContainerReader<BrawContainer> {
 
   internal static bool IsBrawTag(CodecTag codec)
     => codec.ToString() is "brxq" or "brhq" or "brst" or "brlt" or "brvl" or "brvm"
-      or "braw" or "brvn" or "brs2" or "brxh" or "brp ";
+      or "braw" or "brvn" or "brs2" or "brxh";
 
   public static BrawContainer FromSpan(ReadOnlySpan<byte> data) => _Open(Mp4Container.FromSpan(data));
 
@@ -48,8 +49,30 @@ public sealed class BrawContainer : IVideoContainerReader<BrawContainer> {
   public static IReadOnlyList<MediaStreamInfo> Streams(BrawContainer container)
     => Mp4Container.Streams(container._movie);
 
-  public static VideoMetadata Metadata(BrawContainer container)
-    => Mp4Container.Metadata(container._movie);
+  /// <summary>Ordinary MOV metadata and text from the movie-level keyed metadata atom.</summary>
+  public static VideoMetadata Metadata(BrawContainer container) {
+    var metadata = Mp4Container.Metadata(container._movie);
+    var texts = new List<TextMetadataEntry>(metadata.TextEntries);
+    foreach (var entry in ReadClipMetadata(container))
+      if (entry.Namespace == "mdta" && entry.Type == 1)
+        texts.Add(new(entry.Key, Encoding.UTF8.GetString(entry.Value.Span)));
+
+    return new() {
+      Title = metadata.Title,
+      Artist = metadata.Artist,
+      Album = metadata.Album,
+      EncodedBy = metadata.EncodedBy,
+      CreationTime = metadata.CreationTime,
+      Duration = metadata.Duration,
+      Streams = metadata.Streams,
+      CoverArt = metadata.CoverArt,
+      TextEntries = texts,
+    };
+  }
+
+  /// <summary>Movie-level metadata with original types, locales and value bytes intact.</summary>
+  public static IReadOnlyList<BrawMetadataEntry> ReadClipMetadata(BrawContainer container)
+    => BrawClipMetadata.Read(container.File);
 
   public static IEnumerable<CodedPacket> ReadPackets(BrawContainer container)
     => Mp4Container.ReadPackets(container._movie);

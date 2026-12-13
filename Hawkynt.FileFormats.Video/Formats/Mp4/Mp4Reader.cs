@@ -799,7 +799,7 @@ public static class Mp4Reader {
   private static IEnumerable<Mp4Tag> _UserDataItems(ReadOnlyMemory<byte> file, Mp4Box userData) {
     foreach (var box in BoxScanner.Children(file, userData)) {
       if (box.Type == _METADATA) {
-        foreach (var child in BoxScanner.Children(file, box, _MetaPrefix(box))) {
+        foreach (var child in BoxScanner.Children(file, box, MetaPrefix(box))) {
           if (child.Type != _ITEM_LIST)
             continue;
 
@@ -834,7 +834,7 @@ public static class Mp4Reader {
   /// length instead — four bytes that are almost never all printable. Testing the length alone would
   /// misread a <c>meta</c> whose flags happened to be a small number as the QuickTime spelling.
   /// </remarks>
-  private static int _MetaPrefix(Mp4Box meta) {
+  internal static int MetaPrefix(Mp4Box meta) {
     var span = meta.Body.Span;
     if (span.Length < BoxScanner.HEADER_SIZE)
       return 0;

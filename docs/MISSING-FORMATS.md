@@ -1095,7 +1095,7 @@ Cinema/phone camera raw video codecs and containers. Tracked in [#528](https://g
 | Apple ProRes RAW | Codec | `.mov` | decode + encode | missing | medium | [#1550](https://github.com/Hawkynt/PNGCrushCS/issues/1550) |
 | Blackmagic RAW codec | Codec | `.braw` | decode + encode | missing | medium | [#1552](https://github.com/Hawkynt/PNGCrushCS/issues/1552) |
 | REDCODE RAW | Codec | `.r3d` | decode + encode | missing | medium | [#1554](https://github.com/Hawkynt/PNGCrushCS/issues/1554) |
-| Blackmagic RAW (.braw) | Container | `.braw` | demux + mux | missing | medium | [#1551](https://github.com/Hawkynt/PNGCrushCS/issues/1551) |
+| Blackmagic RAW (.braw) | Container | `.braw` | demux + mux | partial (read-only; camera verification pending) | medium | [#1551](https://github.com/Hawkynt/PNGCrushCS/issues/1551) |
 | RED R3D (REDCODE RAW container) | Container | `.r3d`, `.rdc` | demux + mux | missing | medium | [#1553](https://github.com/Hawkynt/PNGCrushCS/issues/1553) |
 | ARRIRAW / ARRIRAW HDE | Codec | `.ari`, `.arx` | decode + encode | missing | low | [#1556](https://github.com/Hawkynt/PNGCrushCS/issues/1556) |
 | Canon Cinema RAW Light | Codec | `.crm` | decode + encode | missing | low | [#1557](https://github.com/Hawkynt/PNGCrushCS/issues/1557) |
