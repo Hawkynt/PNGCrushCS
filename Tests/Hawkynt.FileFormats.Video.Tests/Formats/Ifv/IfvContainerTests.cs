@@ -1,6 +1,8 @@
 using System;
 using System.Buffers.Binary;
 using System.IO;
+using System.Diagnostics;
+using FileFormat.H264Video;
 using System.Linq;
 using FileFormat.Core;
 using FileFormat.Ifv;
@@ -79,6 +81,68 @@ public sealed class IfvContainerTests {
   public void RegistryDetectsIfvButDoesNotOfferMux() {
     Assert.That(VideoFormatRegistry.Detect(_File(false)), Is.EqualTo(VideoFormat.Ifv));
     Assert.That(VideoFormatRegistry.GetEntry(VideoFormat.Ifv)!.Mux, Is.Null);
+  }
+
+  [Test]
+  [Category("Oracle")]
+  public void FFmpegCopiesConstructedIndexedH264AndPcmPayloads() {
+    FFmpegOracle.RequireAvailable();
+    var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("avc1"),
+      Width = 16, Height = 16, TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
+    });
+    Assert.That(encoder.TryEncode(new RawImage {
+      Width = 16, Height = 16, Format = PixelFormat.Rgb24, PixelData = new byte[16 * 16 * 3],
+    }, 0, out var packet), Is.True);
+    var raw = VideoIO.Mux<H264VideoWriter>([encoder.DescribeStream()], [packet]);
+    byte[] pcm = [1, 2, 3, 4, 5, 6, 7, 8];
+    const int start = 0x14918 + 24;
+    var file = _File(true);
+    Array.Resize(ref file, start + raw.Length + pcm.Length);
+    BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(0x5c), 16);
+    BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(0x5e), 16);
+    _U32(file, 0xe4, 1);
+    _Entry(file, 0xf8, start, (uint)raw.Length, 0);
+    _Entry(file, 0x14918, start + raw.Length, (uint)pcm.Length, 20);
+    raw.CopyTo(file, start);
+    pcm.CopyTo(file, start + raw.Length);
+
+    var folder = Directory.CreateTempSubdirectory("ifv-oracle");
+    try {
+      var input = Path.Combine(folder.FullName, "clip.ifv");
+      var video = Path.Combine(folder.FullName, "video.h264");
+      var audio = Path.Combine(folder.FullName, "audio.pcm");
+      File.WriteAllBytes(input, file);
+      _Run("-f", "ifv", "-i", input, "-map", "0:v:0", "-c", "copy", "-f", "h264", video);
+      _Run("-f", "ifv", "-i", input, "-map", "0:a:0", "-c", "copy", "-f", "s16le", audio);
+
+      var packets = IfvContainer.ReadPackets(IfvContainer.FromBytes(file)).ToArray();
+      Assert.Multiple(() => {
+        Assert.That(packets[0].Data.ToArray(), Is.EqualTo(File.ReadAllBytes(video)));
+        Assert.That(packets[1].Data.ToArray(), Is.EqualTo(File.ReadAllBytes(audio)));
+      });
+      var (decoded, detail) = FFmpegOracle.TryDecodeFirstFrame(input, 16, 16, "ifv");
+      Assert.That(decoded, Is.True, detail);
+    } finally {
+      folder.Delete(recursive: true);
+    }
+  }
+
+  private static void _Run(params string[] args) {
+    var info = new ProcessStartInfo(FFmpegOracle.ExecutablePath!) {
+      UseShellExecute = false, RedirectStandardError = true, RedirectStandardOutput = true,
+    };
+    foreach (var argument in new[] { "-hide_banner", "-loglevel", "error", "-y" }.Concat(args))
+      info.ArgumentList.Add(argument);
+    using var process = Process.Start(info)!;
+    var stderr = process.StandardError.ReadToEndAsync();
+    var stdout = process.StandardOutput.ReadToEndAsync();
+    if (!process.WaitForExit(60_000)) {
+      process.Kill(entireProcessTree: true);
+      Assert.Fail("FFmpeg timed out reading the indexed IFV fixture.");
+    }
+    Assert.That(process.ExitCode, Is.Zero, stderr.GetAwaiter().GetResult());
+    _ = stdout.GetAwaiter().GetResult();
   }
 
   private static byte[] _File(bool audio) {
