@@ -190,7 +190,7 @@ internal sealed class Mp4SampleTable : IMp4SampleSource {
           yield break;
 
         var size = this._SampleSize(sampleNumber);
-        if (offset < 0 || size < 0 || (this._strict && size == 0) || offset > this._fileLength - size
+        if (offset < 0 || size < 0 || (this._strict && (size == 0 || size > int.MaxValue)) || offset > this._fileLength - size
             || !this._InsideMedia(offset, size))
           throw new InvalidDataException(
             $"Sample {sampleNumber} is stated as {size} bytes at offset {offset}, which is not inside a file of {this._fileLength} bytes.");
@@ -235,6 +235,100 @@ internal sealed class Mp4SampleTable : IMp4SampleSource {
 
     if (this._strict && sampleNumber != this.SampleCount)
       throw new InvalidDataException("CRM sample table does not cover its declared sample count.");
+  }
+
+  // CRM's unfragmented sample tables also support direct retrieval without
+  // walking any preceding media. Only variable sizes in the selected chunk
+  // have to be summed; the other tables are run-length encoded or indexed.
+  internal Mp4Sample GetSample(long sampleIndex) {
+    if (sampleIndex < 0 || sampleIndex >= this.SampleCount)
+      throw new ArgumentOutOfRangeException(nameof(sampleIndex));
+
+    var firstSample = 0L;
+    for (var run = 0; run < this._chunkRuns.Length; ++run) {
+      var (firstChunk, samplesPerChunk) = this._chunkRuns[run];
+      var endChunk = run + 1 < this._chunkRuns.Length
+        ? this._chunkRuns[run + 1].FirstChunk : (long)this._chunkCount + 1;
+      endChunk = Math.Min(endChunk, (long)this._chunkCount + 1);
+      if (firstChunk >= endChunk)
+        continue;
+
+      var capacity = (Int128)(endChunk - firstChunk) * samplesPerChunk;
+      var relative = sampleIndex - firstSample;
+      if (relative >= capacity) {
+        firstSample += (long)capacity; // capacity <= relative <= SampleCount
+        continue;
+      }
+
+      var chunk = firstChunk + relative / samplesPerChunk - 1;
+      var withinChunk = relative % samplesPerChunk;
+      var offset = (Int128)this._ChunkOffset((int)chunk);
+      if (offset < 0)
+        throw new InvalidDataException("CRM chunk offset is outside the signed file address range.");
+      if (this._fixedSampleSize > 0)
+        offset += (Int128)withinChunk * this._fixedSampleSize;
+      else {
+        for (var previous = sampleIndex - withinChunk; previous < sampleIndex; ++previous) {
+          var sizeBefore = this._SampleSize(previous);
+          if (sizeBefore <= 0)
+            throw new InvalidDataException("CRM chunk contains a zero-length sample.");
+          offset += sizeBefore;
+        }
+      }
+
+      var size = this._SampleSize(sampleIndex);
+      if (offset > long.MaxValue || size <= 0 || size > int.MaxValue
+          || offset > this._fileLength - size || !this._InsideMedia((long)offset, size))
+        throw new InvalidDataException($"CRM sample {sampleIndex} lies outside the supported media range.");
+
+      var decode = (Int128)this._editShift;
+      var remaining = sampleIndex;
+      var duration = 0L;
+      foreach (var timing in this._durations) {
+        if (remaining < timing.Count) {
+          decode += (Int128)remaining * timing.Delta;
+          duration = timing.Delta;
+          break;
+        }
+        remaining -= timing.Count;
+        decode += (Int128)timing.Count * timing.Delta;
+      }
+
+      var presentation = decode;
+      remaining = sampleIndex;
+      foreach (var timing in this._compositionOffsets) {
+        if (remaining < timing.Count) {
+          presentation += timing.Offset;
+          break;
+        }
+        remaining -= timing.Count;
+      }
+      if (decode < long.MinValue || decode > long.MaxValue || presentation < long.MinValue || presentation > long.MaxValue)
+        throw new InvalidDataException("CRM sample timestamp exceeds the supported range.");
+
+      return new((long)offset, (int)size, (long)decode, (long)presentation, duration, this._IsSyncSample(sampleIndex + 1));
+    }
+
+    throw new InvalidDataException("CRM chunk table does not cover the requested sample.");
+  }
+
+  private bool _IsSyncSample(long oneBasedIndex) {
+    if (!this._hasSyncTable)
+      return true;
+
+    var low = 0;
+    var high = this._syncSampleCount - 1;
+    while (low <= high) {
+      var mid = low + (high - low) / 2;
+      var value = this._SyncSample(mid);
+      if (value == oneBasedIndex)
+        return true;
+      if (value < oneBasedIndex)
+        low = mid + 1;
+      else
+        high = mid - 1;
+    }
+    return false;
   }
 
   private bool _InsideMedia(long offset, long size) {

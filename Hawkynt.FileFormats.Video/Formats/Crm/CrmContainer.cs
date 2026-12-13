@@ -116,6 +116,11 @@ public sealed class CrmContainer : IVideoContainerReader<CrmContainer> {
 
   public static VideoMetadata Metadata(CrmContainer container) => Mp4Container.Metadata(container._movie);
 
+  /// <summary>Reads one zero-based track sample directly through the chunk and timing tables.</summary>
+  /// <remarks>No preceding media payload is read; the packet's timing and flags match sequential enumeration.</remarks>
+  public CodedPacket ReadPacket(int streamIndex, long sampleIndex)
+    => Mp4Container.ReadIndexedPacket(this._movie, streamIndex, sampleIndex);
+
   public static IEnumerable<CodedPacket> ReadPackets(CrmContainer container) => Mp4Container.ReadPackets(container._movie);
 
   public static IEnumerable<CodedPacket> ReadPackets(CrmContainer container, int streamIndex)

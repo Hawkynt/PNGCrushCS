@@ -173,6 +173,17 @@ public sealed class Mp4Container : IVideoContainerReader<Mp4Container> {
       yield return _Packet(container, index, sample, source);
   }
 
+  internal static CodedPacket ReadIndexedPacket(Mp4Container container, int streamIndex, long sampleIndex) {
+    if ((uint)streamIndex >= (uint)container.Tracks.Count)
+      throw new ArgumentOutOfRangeException(nameof(streamIndex));
+    if (container.Tracks[streamIndex].Table is not Mp4SampleTable table)
+      throw new NotSupportedException("Indexed sample access requires an unfragmented sample table.");
+
+    var sample = table.GetSample(sampleIndex);
+    using var source = container.SourcePath is { } path ? System.IO.File.OpenRead(path) : null;
+    return _Packet(container, streamIndex, sample, source);
+  }
+
   private static CodedPacket _Packet(Mp4Container container, int index, Mp4Sample sample, FileStream? source)
     => new(
       index,
