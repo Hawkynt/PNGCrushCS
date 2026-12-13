@@ -1,0 +1,6 @@
+PDV container wire-format adaptation from FFmpeg (LGPL-2.1-or-later):
+libavformat/pdvdec.c, Copyright (c) 2023 Paul B Mahol
+libavformat/pdvenc.c, Copyright (c) 2026 Priyanshu Thapliyal <priyanshuthapliyal2005@gmail.com>
+https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/pdvdec.c
+https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/pdvenc.c
+Distributed under LGPL-3.0-or-later with this repository. No warranty; see repository LICENSE.
