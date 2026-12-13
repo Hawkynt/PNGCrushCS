@@ -242,6 +242,27 @@ public sealed class AviReaderTests {
     Assert.That(VideoFormatRegistry.CanEncode(stream), Is.False);
     Assert.That(Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.CreateDecoder(stream))!.Message, Does.Contain("FCKK"));
     Assert.That(Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.CreateEncoder(stream))!.Message, Does.Contain("FCKK"));
+  public void AlparysoftLossless_PreservesOpaqueStreamFormatAndPackets() {
+    // These are synthetic container bytes, not a purported ASLC bitstream or palette.
+    byte[] extension = [0xA7, 0x00, 0xFF];
+    byte[] first = [0x12, 0x34, 0x56];
+    byte[] second = [0xAB, 0xCD];
+    var bytes = AviTestContainer.Build("ASLC", _WIDTH, _HEIGHT, 24, [first, second], palette: extension);
+    var container = AviReader.FromBytes(bytes);
+    var stream = AviContainer.Streams(container).Single();
+    var packets = AviContainer.ReadPackets(container).ToArray();
+
+    Assert.Multiple(() => {
+      Assert.That(stream.Codec, Is.EqualTo(CodecTag.FromCharacters("ASLC")));
+      Assert.That(stream.Handler, Is.EqualTo(CodecTag.FromCharacters("ASLC")));
+      Assert.That(stream.Width, Is.EqualTo(_WIDTH));
+      Assert.That(stream.Height, Is.EqualTo(_HEIGHT));
+      Assert.That(stream.BitsPerPixel, Is.EqualTo(24));
+      Assert.That(stream.CodecPrivateData.ToArray(), Is.EqualTo(bytes.AsSpan(_FindChunk(bytes, "strf"), 40 + extension.Length).ToArray()));
+      Assert.That(packets, Has.Length.EqualTo(2));
+      Assert.That(packets[0].Data.ToArray(), Is.EqualTo(first));
+      Assert.That(packets[1].Data.ToArray(), Is.EqualTo(second));
+    });
   }
 
   [Test]
