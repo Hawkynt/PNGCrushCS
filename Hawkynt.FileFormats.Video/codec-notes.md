@@ -6048,3 +6048,7 @@ All ten encoders are this package's own clean-room inverses of the corresponding
 ## 📜 License
 
 LGPL-3.0-or-later.
+
+## Mirillis FIC (FICV)
+
+Sourcing rung 1: FFmpeg `libavcodec/fic.c`, LGPL-2.1-or-later, Konstantin Shishkov and Derek Buitenhuis. See the [packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Fic/FORMAT.md) and adjacent third-party notice. Synthetic tests cover block decoding, skip/repeat, cropping, cursor suppression and malformed packets. No measured sample deltas or speed results yet; compare FATE `fic/fic-partial-2MB.avi` and the public `ficv.avi` with FFmpeg using `-pix_fmt yuv420p`, both with and without `-skip_cursor 1`. Writing is optional in issue #1523 and is not implemented.
