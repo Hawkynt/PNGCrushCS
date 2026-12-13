@@ -6080,3 +6080,8 @@ for the evidence and required oracle capture.
 ## 📜 License
 
 LGPL-3.0-or-later.
+
+
+### Playdate Video (PDV) container
+
+Rung 1: the LGPL-2.1-or-later [FFmpeg demuxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/pdvdec.c) and [muxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/pdvenc.c), supplemented by [Dave Hayden's format clarification](https://devforum.play.date/t/video-encoder-work-in-progress-mac-only/1390/15). The [wire specification](Formats/Pdv/SPEC.md) describes the 28-byte header, 30-bit offsets, frame types, and the index gap emitted by FFmpeg. The constructed fixtures exercise all three frame types, malformed indexes, timing and packet-copy round trips. The FFmpeg oracle test compares I/P output against two known packed monochrome frames. FFmpeg cannot decode combined type 3; no real corpus or Playdate hardware measurement has been performed. Codec support is tracked in #1346. No external conformance result is claimed yet.

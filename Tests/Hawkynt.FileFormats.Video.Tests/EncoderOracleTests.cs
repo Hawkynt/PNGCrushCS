@@ -177,6 +177,30 @@ public sealed class EncoderOracleTests {
       $"{codecName} says {oracle.DisplayName()} has read what it writes, and it has not: {detail}");
   }
 
+  [Test]
+  [Category("ExternalTool")]
+  public void PlaydateMuxerWritesIntraAndXorFramesFFmpegCanRead() {
+    FFmpegOracle.RequireAvailable();
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("PDV "),
+      Width = 8, Height = 1, BitsPerPixel = 1,
+      FrameRate = new Rational(25, 2), TimeBase = new Rational(2, 25),
+    };
+    var bytes = VideoIO.Mux<FileFormat.Pdv.PdvWriter>([stream], [
+      new CodedPacket(0, Formats.Pdv.PdvContainerTests.Compress(0xF0), 0, 0, 1, true),
+      new CodedPacket(0, Formats.Pdv.PdvContainerTests.Compress(0xFF), 1, 1, 1),
+    ]);
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".pdv");
+    try {
+      File.WriteAllBytes(path, bytes);
+      var (decoded, detail, pictures) = FFmpegOracle.TryDecodePicturesAs(path, 8, 1, 2, "monob", 1, "pdv");
+      Assert.That(decoded, Is.True, detail);
+      Assert.That(pictures, Is.EqualTo(new byte[] { 0xF0, 0x0F }));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
   private static IEnumerable<TestCaseData> ContainerClaims() {
     var claims = VideoFormatRegistry.AllFormats
       .Where(static format => format.VerifiedBy.Length != 0)
