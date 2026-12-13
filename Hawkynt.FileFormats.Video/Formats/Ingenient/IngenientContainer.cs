@@ -48,7 +48,7 @@ public sealed class IngenientContainer : IVideoContainerReader<IngenientContaine
   public static bool? MatchesSignature(ReadOnlySpan<byte> header)
     => header.Length >= _HEADER_SIZE + 2
        && header[..4].SequenceEqual("MJPG"u8)
-       && header[_HEADER_SIZE..].StartsWith(new byte[] { 0xFF, 0xD8 });
+       && header[_HEADER_SIZE] == 0xFF && header[_HEADER_SIZE + 1] == 0xD8;
 
   public static IngenientContainer FromSpan(ReadOnlySpan<byte> data) {
     _RequireSignature(data);

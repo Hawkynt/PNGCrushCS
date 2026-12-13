@@ -16,8 +16,8 @@ public sealed class IngenientContainerTests {
     var record = new byte[48 + jpeg.Length];
     "MJPG"u8.CopyTo(record);
     BinaryPrimitives.WriteUInt32LittleEndian(record.AsSpan(4), (uint)jpeg.Length);
-    BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(8), 16);
-    BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(10), 8);
+    BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(8), 8);
+    BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(10), 4);
     BinaryPrimitives.WriteUInt32LittleEndian(record.AsSpan(16), (uint)jpeg.Length + 7);
     "2005-04-03 02:01:00"u8.CopyTo(record.AsSpan(26));
     jpeg.CopyTo(record, 48);
@@ -37,8 +37,8 @@ public sealed class IngenientContainerTests {
       Assert.That(VideoFormatRegistry.GetEntry(VideoFormat.Ingenient)!.SupportsWrite, Is.False);
       Assert.That(stream.Codec, Is.EqualTo(CodecTag.FromCharacters("MJPG")));
       Assert.That(stream.Kind, Is.EqualTo(MediaStreamKind.Video));
-      Assert.That(stream.Width, Is.EqualTo(16));
-      Assert.That(stream.Height, Is.EqualTo(8));
+      Assert.That(stream.Width, Is.EqualTo(8));
+      Assert.That(stream.Height, Is.EqualTo(4));
       Assert.That(stream.FrameRate, Is.EqualTo(new Rational(25, 1)));
       Assert.That(stream.TimeBase, Is.EqualTo(new Rational(1, 1200000)));
       Assert.That(IngenientContainer.Metadata(container).CreationTime, Is.Null);
@@ -103,11 +103,11 @@ public sealed class IngenientContainerTests {
       File.WriteAllBytes(path, bytes);
       File.WriteAllBytes(rawPath, jpegs.SelectMany(static j => j).ToArray());
 
-      var (ok, detail, pictures) = FFmpegOracle.TryDecodeUnscaled(path, "rgb24");
+      var (ok, detail, pictures) = FFmpegOracle.TryDecodeUnscaled(path, "rgb24", tolerateDiagnostics: true);
       var (rawOk, rawDetail, rawPictures) = FFmpegOracle.TryDecodeUnscaled(rawPath, "rgb24");
       Assert.That(ok, Is.True, detail);
       Assert.That(rawOk, Is.True, rawDetail);
-      Assert.That(pictures, Is.Not.Empty);
+      Assert.That(pictures.Length, Is.EqualTo(8 * 4 * 3 * jpegs.Length));
       Assert.That(pictures, Is.EqualTo(rawPictures));
       Assert.That(VideoFormatRegistry.DecodeFrames(bytes).Count(), Is.EqualTo(jpegs.Length));
     } finally {

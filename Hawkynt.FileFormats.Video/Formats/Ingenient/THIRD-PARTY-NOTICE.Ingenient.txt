@@ -1,0 +1,6 @@
+Ingenient framing reference: FFmpeg libavformat/ingenientdec.c
+Copyright (c) 2005 Alex Beregszaszi
+SPDX-License-Identifier: LGPL-2.1-or-later
+https://ffmpeg.org/doxygen/trunk/ingenientdec_8c_source.html
+Original format notes: https://multimedia.cx/ingenient.txt
+The managed reader follows the documented wire layout; no C source is vendored.
