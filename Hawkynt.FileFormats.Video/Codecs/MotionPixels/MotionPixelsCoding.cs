@@ -10,7 +10,12 @@ internal static class MotionPixelsCoding {
   internal record struct Yuv(int Y, int V, int U);
   internal static readonly Yuv[] Inverse = _BuildInverse();
 
-  internal static int OffsetBits(int width, int height) => BitOperations.Log2((uint)(width * height)) + 1;
+  internal static int OffsetBits(int width, int height, bool avi = false) {
+    var area = width * height;
+    return avi ? area == 1 ? 0 : BitOperations.Log2((uint)(area - 1)) + 1 : BitOperations.Log2((uint)area) + 1;
+  }
+
+  internal static bool IsAviCompression(uint compression) => (compression >> 16) is 0x3169 or 0x3269;
 
   internal static void ValidateSize(int width, int height) {
     if (width <= 0 || height <= 0 || (long)width * height > 32 * 1024 * 1024)

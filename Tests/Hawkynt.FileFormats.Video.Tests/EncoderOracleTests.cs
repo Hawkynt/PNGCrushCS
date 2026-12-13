@@ -69,7 +69,7 @@ public sealed class EncoderOracleTests {
     FFmpegOracle.RequireAvailable();
     var encoder = FileFormat.Codecs.MotionPixelsVideoEncoder.Create(new MediaStreamInfo {
       Index = 0, Kind = MediaStreamKind.Video, Width = width, Height = height,
-      Codec = CodecTag.FromCharacters("MVI1"), TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
+      Codec = CodecTag.FromCharacters("MVI1"), CodecId = "motionpixels", TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
     });
     var pixels = new byte[width * height * 3];
     if (dense)

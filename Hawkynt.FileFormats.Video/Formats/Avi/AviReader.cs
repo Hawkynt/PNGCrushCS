@@ -304,8 +304,9 @@ public static class AviReader {
       Index = index,
       Kind = kind,
       // Motion Pixels uses biCompression for numeric coding flags, and strh for the codec identity.
-      Codec = (uint)info.Compression <= ushort.MaxValue && (handler.EqualsIgnoringCase(CodecTag.FromCharacters("MVI1"))
-        || handler.EqualsIgnoringCase(CodecTag.FromCharacters("MVI2"))) ? handler : new((uint)info.Compression),
+      Codec = (((uint)info.Compression >> 16) is 0x3169 or 0x3269)
+        && (handler.EqualsIgnoringCase(CodecTag.FromCharacters("MVI1"))
+          || handler.EqualsIgnoringCase(CodecTag.FromCharacters("MVI2"))) ? handler : new((uint)info.Compression),
       Handler = handler,
       TimeBase = timeBase,
       FrameRate = frameRate,

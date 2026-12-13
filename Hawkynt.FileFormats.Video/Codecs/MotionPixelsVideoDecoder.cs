@@ -5,7 +5,7 @@ using static FileFormat.Codecs.MotionPixelsCoding;
 
 namespace FileFormat.Codecs;
 
-/// <summary>Decodes the FFmpeg-supported Motion Pixels RGB555 packet dialect.</summary>
+/// <summary>Decodes native Motion Pixels RGB555 packets and the Video for Windows fill-only subset.</summary>
 /// <remarks>Rectangle maps, frame-local Huffman codes and adaptive vertical/horizontal prediction.
 /// Adapted from FFmpeg motionpixels.c, copyright (c) 2008 Gregory Montoir, LGPL-2.1-or-later.</remarks>
 public sealed class MotionPixelsVideoDecoder : IVideoCodecDecoder<MotionPixelsVideoDecoder> {
@@ -15,6 +15,7 @@ public sealed class MotionPixelsVideoDecoder : IVideoCodecDecoder<MotionPixelsVi
   private readonly int _height;
   private readonly byte _version;
   private readonly byte _flags;
+  private readonly bool _avi;
   private ushort[] _canvas;
 
   public static string CodecName => "Motion Pixels Video";
@@ -30,26 +31,24 @@ public sealed class MotionPixelsVideoDecoder : IVideoCodecDecoder<MotionPixelsVi
     var data = stream.CodecPrivateData.Span;
     if (data.Length >= 40) {
       var compression = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(data[16..]);
-      if (IsTag(new(compression))) {
-        if (data.Length < 42)
-          throw new InvalidDataException("Motion Pixels AVI with a FourCC compression field requires two configuration bytes.");
-        data = data[40..];
-      } else {
-        if ((compression & 0xF600) != 0)
-          throw new NotSupportedException("Motion Pixels AVI still-frame, dynamic downsampling, orientation, trial watermark and single-field modes are not supported.");
-        data = data[16..18];
-      }
+      if (!IsAviCompression(compression))
+        throw new NotSupportedException("Motion Pixels AVI requires the flags-plus-i1/i2 compression field.");
+      var flags = (ushort)compression;
+      if ((flags & 0xFFF0) != 0 || (flags & 15) > 4)
+        throw new NotSupportedException($"Motion Pixels AVI flags 0x{flags:X4}: golden-frame, cropping, low-resolution, dynamic/smooth delta, alternative output, orientation, trial watermark and single-field modes are not supported.");
+      return new(stream.Width, stream.Height, 0, 0, true);
     }
-    if (data.Length < 2)
-      throw new InvalidDataException("Motion Pixels requires two codec configuration bytes.");
-    return new(stream.Width, stream.Height, data[0], data[1]);
+    if (data.Length != 2)
+      throw new InvalidDataException("Native Motion Pixels requires exactly two codec configuration bytes.");
+    return new(stream.Width, stream.Height, data[0], data[1], false);
   }
 
-  private MotionPixelsVideoDecoder(int width, int height, byte version, byte flags) {
+  private MotionPixelsVideoDecoder(int width, int height, byte version, byte flags, bool avi) {
     this._width = width;
     this._height = height;
     this._version = version;
     this._flags = flags;
+    this._avi = avi;
     this._canvas = new ushort[width * height];
   }
 
@@ -62,7 +61,8 @@ public sealed class MotionPixelsVideoDecoder : IVideoCodecDecoder<MotionPixelsVi
 
     var rgb = new byte[this._canvas.Length * 3];
     for (var i = 0; i < this._canvas.Length; ++i) {
-      var c = this._canvas[i];
+      var source = this._avi ? (this._height - 1 - i / this._width) * this._width + i % this._width : i;
+      var c = this._canvas[source];
       rgb[i * 3] = Expand((c >> 10) & 31);
       rgb[i * 3 + 1] = Expand((c >> 5) & 31);
       rgb[i * 3 + 2] = Expand(c & 31);
@@ -75,13 +75,21 @@ public sealed class MotionPixelsVideoDecoder : IVideoCodecDecoder<MotionPixelsVi
   private void _Decode(ReadOnlySpan<byte> data, ushort[] canvas) {
     var reader = new Reader(data);
     var map = new byte[canvas.Length];
-    if ((this._flags & 2) != 0)
+    if (this._avi) {
+      var intra = reader.Read(1) != 0;
+      if (intra)
+        Array.Clear(canvas);
+      else
+        this._ReadMap(ref reader, map, canvas, false);
+    } else if ((this._flags & 2) != 0)
       this._ReadMap(ref reader, map, canvas, false);
     this._ReadMap(ref reader, map, canvas, true);
 
     var count = reader.Read(4);
     if (count == 0)
       return;
+    if (this._avi)
+      throw new NotSupportedException("Motion Pixels Video for Windows Huffman delta coding is not implemented; only fill-only pictures are supported.");
     if (map[0] == 0) {
       canvas[0] = (ushort)reader.Read(15);
       map[0] = 1;
@@ -184,7 +192,7 @@ public sealed class MotionPixelsVideoDecoder : IVideoCodecDecoder<MotionPixelsVi
     var small = reader.Read(12);
     for (var i = 0; i < large + small; ++i) {
       var bits = i < large ? 8 : 4;
-      var offset = reader.Read(OffsetBits(this._width, this._height));
+      var offset = reader.Read(OffsetBits(this._width, this._height, this._avi));
       var w = reader.Read(bits) + 1;
       var h = reader.Read(bits) + 1;
       var color = fill ? reader.Read(15) : 0;
