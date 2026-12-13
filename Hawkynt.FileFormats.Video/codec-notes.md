@@ -5394,6 +5394,10 @@ or pixel format; a two-field packet whose row parity nothing states; and a conta
 size larger than the one its own JPEG codes.
 
 
+## REDCODE RAW: partial reconstruction, not a codec
+
+The published 16-bit inverse GAS embodiment has synthetic arithmetic and CFA layout vectors; no camera packet, reference calibration or SDK output was measured. The [reconstruction specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/redcode-raw.md) records the sources, explicit clipping policy, unsupported variants and remaining oracle work. No encoder or decoder is registered.
+
 ## 📜 License
 
 LGPL-3.0-or-later.

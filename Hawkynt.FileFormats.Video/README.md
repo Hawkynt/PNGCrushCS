@@ -308,6 +308,8 @@ Where each one stopped, and what closed it, stays on record in
 The decoders with no encoder, and every container and codec the package does not register at all,
 are tracked one issue each in [`docs/MISSING-FORMATS.md`](https://github.com/Hawkynt/PNGCrushCS/blob/main/docs/MISSING-FORMATS.md).
 
+**REDCODE RAW** ([#1554](https://github.com/Hawkynt/PNGCrushCS/issues/1554)) remains unregistered. A documented inverse green-average-subtraction (GAS) embodiment and explicit inverse-curve conversion are implemented internally, but modified wavelet/DCT packet syntax, camera-specific curves and plane mapping, HDRx, IPP2 and proprietary writing are not supported. No real R3D or RED SDK comparison has been performed. See the [reconstruction specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/redcode-raw.md).
+
 ### Adapted from somebody else's code, and named
 
 Forty-six decoders are adaptations of FFmpeg's own LGPL-2.1-or-later decoders rather than

@@ -3451,3 +3451,7 @@ library.
 For every port, keep the upstream copyright/source notice near the adapted code, keep the implementation
 small enough that its provenance is obvious in review, and verify the result against real bitstreams
 rather than treating licence compatibility as evidence of correctness.
+
+# REDCODE RAW: a published inverse transform, not a published packet format
+
+RED's technical paper distinguishes the earlier wavelet compression from KOMODO's DCT compression. Its patent application US20190124302A1 describes a 16-bit green-average-subtraction embodiment, including neighbour prediction and inverse arithmetic. That is sufficient for an isolated reconstruction stage, not for selecting the right algorithm, coefficients, plane order or inverse pre-emphasis curve for a camera packet. FFmpeg's R3D demuxer is not a REDCODE decoder. See [the reconstruction specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/redcode-raw.md) for provenance and the synthetic test contract. Real sample and RED SDK verification, HDRx, packet decoding and IPP2 remain open; the missing-format entry is deliberately retained.
