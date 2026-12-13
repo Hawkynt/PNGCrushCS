@@ -1020,7 +1020,6 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Panasonic WJ-RT416 DVR (RT4) | Container | `.rt4` | native demux (read-only) | partial: elementary-stream recovery only | low | [#1478](https://github.com/Hawkynt/PNGCrushCS/issues/1478) |
 | Playdate Video (PDV) | Container | `.pdv` | demux + mux | missing | low | [#1480](https://github.com/Hawkynt/PNGCrushCS/issues/1480) |
 | PlayStation Portable PMP | Container | `.pmp` | demux + mux | missing | low | [#1481](https://github.com/Hawkynt/PNGCrushCS/issues/1481) |
-| RealNetworks IVR (Internet Video Recording) | Container | `.ivr` | demux + mux | missing | low | [#1483](https://github.com/Hawkynt/PNGCrushCS/issues/1483) |
 | Silicon Graphics Movie (MV) | Container | `.mv`, `.mov` | demux + mux | partial | low | [#1489](https://github.com/Hawkynt/PNGCrushCS/issues/1489) |
 | VGM / XVD (VideoGram) | Container | `.vgm`, `.vg2`, `.xvd` | demux + mux | partial: documented demux, oracle/index unverified | low | [#1496](https://github.com/Hawkynt/PNGCrushCS/issues/1496) |
 | Vodei multimedia container | Container | `.avi` | demux + mux | missing | low | [#1502](https://github.com/Hawkynt/PNGCrushCS/issues/1502) |
