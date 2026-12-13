@@ -2,8 +2,18 @@
 
 DVR-MS uses the ASF Header and Data Object GUIDs, not a unique file signature.
 Reuse the existing ASF object scanner, stream declarations, packet walk and writer.
-The .dvr-ms extension is a member of this family; an ASF signature alone cannot
-identify a recording as a native SBE file.
+The `.dvr-ms` target is registered separately as `VideoFormat.DvrMs`. An ASF
+signature alone cannot identify a recording as native SBE. Prefer DVR-MS only
+when a bounded header scan finds a declared native `DVR ` video tag, embedded
+SBE audio media type, or native SBE timing/frame extension. Otherwise the
+shared signature identifies ordinary ASF; a marker beyond the registry's
+probe window does not prevent the shared ASF reader from opening the file.
+Selecting the DVR-MS writer explicitly converts ordinary MPEG-2 video stream
+descriptions to the `DVR ` tag and emits native timing/frame extensions. MP2
+and AC-3 with existing WAVEFORMATEX descriptions are carried without rewriting
+coded audio. New audio-only recordings without an existing SBE audio declaration
+are refused rather than inventing the undocumented embedded media type wrapper.
+Unrelated video/audio codecs are refused by name on the DVR-MS writer only.
 
 ## Observable behaviour
 
