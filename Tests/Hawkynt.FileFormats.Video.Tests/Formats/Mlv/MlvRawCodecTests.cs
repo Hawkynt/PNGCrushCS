@@ -32,6 +32,27 @@ public sealed class MlvRawCodecTests {
 
   [Test]
   [Category("Unit")]
+  public void GivenSensorPitchWiderThanRecordedRaster_WhenDecoded_ThenPackedSamplesAreContiguous() {
+    var info = MlvContainerTests._RawInfo(14);
+    BinaryPrimitives.WriteInt32LittleEndian(info.AsSpan(28), 4);
+    BinaryPrimitives.WriteInt32LittleEndian(info.AsSpan(32), 16);
+    BinaryPrimitives.WriteInt32LittleEndian(info.AsSpan(36), 28);
+    BinaryPrimitives.WriteInt32LittleEndian(info.AsSpan(40), 112);
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("MLVR"),
+      Width = 8, Height = 2, BitsPerPixel = 14, CodecPrivateData = info,
+      TimeBase = new(1, 25), FrameRate = new(25, 1),
+    };
+    var row = Convert.FromHexString("0300f0ff6000000002443fa07bc0");
+    var decoder = MlvRawVideoDecoder.Create(stream);
+    Assert.That(decoder.TryDecode(new(0, row.Concat(row).ToArray()), out var frame), Is.True);
+    var samples = new ushort[] { 0, 16383, 1, 8192, 17, 42, 255, 123 };
+    Assert.That(Enumerable.Range(0, 16).Select(i => BinaryPrimitives.ReadUInt16LittleEndian(frame.PixelData.AsSpan(i * 2))),
+      Is.EqualTo(samples.Concat(samples)));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void GivenLosslessJpeg_WhenDecoded_ThenMidpointSamplesArePreserved() {
     // SOF3, predictor 1, one Huffman code (zero difference), 16 samples.
     var jpeg = Convert.FromHexString("FFD8FFC40014000100000000000000000000000000000000FFC3000B0E0002000801011100FFDA00080101000100000000FFD9");
