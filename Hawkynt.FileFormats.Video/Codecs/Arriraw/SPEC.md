@@ -6,7 +6,7 @@ Status: implementation in progress; this is not a declaration of registry suppor
 
 - [RDD 30:2014](https://pub.smpte.org/doc/rdd30/20140816-pub/rdd30-2014.pdf), sections 6.1 and 6.2: legacy V3 single-frame ARI, header and payload.
 - [RDD 31:2014](https://pub.smpte.org/doc/rdd31/20140816-pub/rdd31-2014.pdf): deferred demosaicing and colour processing.
-- [RDD 51:2020](https://pub.smpte.org/doc/rdd51/20200409-pub/rdd51-2020.pdf), sections 5–7: HDE elementary stream.
+- [RDD 51:2020](https://pub.smpte.org/pub/rdd51/rdd51-2020.pdf), sections 5–7: HDE elementary stream.
 - [RDD 54:2022](https://pub.smpte.org/doc/rdd54/20220505-pub/rdd54-2022.pdf), sections 6–8: packed and HDE essence in MXF; [RDD 55](https://pub.smpte.org/doc/rdd55/) describes metadata.
 - [ARRI sample footage](https://www.arri.com/en/learn/camera-systems/camera-sample-footage-reference-image): paired ALEXA LF ARI/ARX, Mini LF and ALEXA 35 MXF RAW/HDE, one-frame MXFs and colour reference outputs.
 - [ARRI Reference Tool](https://www.arri.com/en/software/postproduction-software/arri-reference-tool) is an external oracle, not a library dependency.
@@ -23,6 +23,12 @@ HDE is disclosed, not an undocumented format. The elementary stream starts HDE0,
 
 Linearization is a separate operation following RDD 54 section 6.2.3, equation (1): for code values below 1024 return the code unchanged; otherwise take the upper bits as the exponent and the lower nine as the mantissa, returning ((1025 + 2 * mantissa) << (exponent - 2)) - 1. Return an int rather than silently truncating to ushort or clipping to a nominal sensor range. Reject codes outside the declared 12/13-bit precision. This is not a LogC colour transform.
 
+### HDE elementary Bayer streams
+
+The 13-byte global header is followed by four 10-byte plane descriptors (big-endian sizes). Accept version 1, group shape 0 and Bayer configuration 1, with four planes and either row interleave mode. Plane slots 0,1,2,3 map to the upper-left, upper-right, lower-left, lower-right CFA sites respectively. The IDs G,R,B,g distinguish the four colour roles; use the declared phase to validate them. Plane dimensions must match the corresponding alternating coordinates of the output raster, including odd dimensions; precision must match the requested 12 or 13 bits.
+
+Each row starts with an eight-byte header: RO, big-endian wrapping row index (initially zero), 24-bit payload size, parity. Check all seven Table 6 masks. Require exactly ceil(planeWidth/16) groups and consume exactly the row payload length. Indicator 0 holds sixteen raw samples; equal widths hold sixteen zigzag differences; unequal widths hold a big-endian selection mask with eight set bits, then eight large and eight small differences. Mask MSB selects the first spatial value, set means large. All groups occupy complete bytes. Reject indicators 16–28 (missing from Table 8) and 172–255 (reserved). For the published ranges, derive the large and small sizes from the documented triangular ranges; do not extend the mapping into the missing ranges. Validate real samples against their precision; discard unspecified right-edge filler. No error concealment. Require exact packet consumption and reject dimensions exceeding representable output or impossible given the minimum row/group overhead.
+
 ## Observable behaviour
 
 - Given a word-aligned 12-bit packed packet, when decoded, then adjacent values are restored to sensor order, including values spanning word boundaries.
@@ -32,11 +38,13 @@ Linearization is a separate operation following RDD 54 section 6.2.3, equation (
 - Given the four supported CFA phases, when unpacking the same payload, then only CFA metadata changes, not sample bytes.
 - Given AL codes around the linear threshold and exponent transitions, when linearized, then the integer result equals equation (1), including values above 65535; reject codes outside the declared precision.
 - Given independent valid packets in any order, when decoded, then their output is independent of previous packets.
+- Given a synthetic HDE Bayer frame with raw, equal-width differential and reordered groups, when decoded, then the original CFA values match across both row interleave modes and predictor boundaries.
+- Given truncated, inconsistent or reserved HDE structures, when decoded, then fail explicitly and do not read beyond the row.
 - Given the vendor's matching RAW/HDE footage, when extracted and decoded, then every stored sample matches exactly. Record source, camera, sample identifiers and hashes before claiming conformance.
 - Given vendor reference renderings, when the separate colour pipeline is implemented, then compare the same metadata, crop and processing parameters with ART. Report measured error rather than declaring an arbitrary tolerance.
 
 ## Remaining integration and verification gates
 
-Legacy header parsing, ARX wrapper interpretation, HDE decoding, MXF labels and image-start padding, metadata, colour processing, registry/Viewer integration and real-file tests must be completed and verified before the issue is closed. The sample listing above establishes availability, not a completed download or oracle result.
+Legacy header parsing, ARX wrapper interpretation, HDE indicators 16–28, MXF labels and image-start padding, metadata, colour processing, registry/Viewer integration and real-file tests must be completed and verified before the issue is closed. The sample listing above establishes availability, not a completed download or oracle result.
 
 RDD 30 and RDD 54 cover decoding but reserve ARRIRAW file creation (in RDD 54, from scratch) to parties with ARRI agreements. RDD 51 excludes HDE encoding and file format creation from its scope; encoder identifiers are assigned by Codex. Obtain applicable permissions or a documented maintainer decision before shipping a writer; do not make up identifiers or claim ART verification. No third-party SDK, native runtime or NuGet dependency is required for the pure decoding primitives.
