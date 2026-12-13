@@ -56,6 +56,26 @@ public sealed class Msa1VideoCodecTests {
 
   [Test]
   [Category("Unit")]
+  public void DctDcPredictionAndHaarReconstructNativeSamples() {
+    // Constructed using the specified cumulative intervals with an unbounded integer:
+    // Y: four DCT blocks, first DC delta +1, others zero, all AC EOB.
+    // Cb: Haar low quadrant 10, all detail coefficients zero.
+    // Cr: fill +128. Quality 50 means DC quantizer 16 and Haar scale 10.
+    var header = new byte[27];
+    header[15] = header[17] = 16;
+    header[22] = 50;
+    var entropy = Convert.FromHexString("6ccbc99b0000311e8cc1409f01ffdcdcdadd064f14140dd38282827400009071d3b080");
+    var decoder = Msa1VideoDecoder.Create(_Stream(16, 16));
+    Assert.That(decoder.TryDecode(new(0, (byte[])[.. header, .. entropy]), out var frame), Is.True);
+    var expected = new byte[384];
+    expected.AsSpan(0, 256).Fill(130);
+    expected.AsSpan(256, 64).Fill(100);
+    expected.AsSpan(320).Fill(128);
+    Assert.That(frame.PixelData, Is.EqualTo(expected));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void RefusesOddDimensionsAndTruncatedHeader() {
     Assert.That(() => Msa1VideoDecoder.Create(_Stream(17, 16)), Throws.TypeOf<NotSupportedException>());
     var decoder = Msa1VideoDecoder.Create(_Stream(16, 16));
