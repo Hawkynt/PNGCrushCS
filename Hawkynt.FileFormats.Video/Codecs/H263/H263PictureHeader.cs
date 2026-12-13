@@ -38,6 +38,10 @@ internal sealed class H263PictureHeader {
   /// <summary>Intel PB syntax: zero for ordinary pictures, one for baseline PB, two for extended PB.</summary>
   internal int IntelPbMode { get; init; }
 
+  internal int IntelTrb { get; init; }
+
+  internal int IntelDbquant { get; init; }
+
   internal bool UsesLoopFilter { get; init; }
 
   internal required int TemporalReference { get; init; }
@@ -198,10 +202,8 @@ internal sealed class H263PictureHeader {
     var quantiser = _ReadQuantiser(ref reader, "I263 PQUANT");
     if (reader.ReadBit() != 0)
       throw new NotSupportedException("I263 continuous presence multipoint (CPM) is not supported.");
-    if (pbMode != 0) {
-      reader.ReadBits(3); // TRB
-      reader.ReadBits(2); // DBQUANT; the reference decoder discards the B residuals
-    }
+    var trb = pbMode != 0 ? reader.ReadBits(3) : 0;
+    var dbquant = pbMode != 0 ? reader.ReadBits(2) : 0;
     _ReadExtraPictureInformation(ref reader);
 
     return new() {
@@ -217,6 +219,8 @@ internal sealed class H263PictureHeader {
       UsesExtendedMotionVectorRange = unrestricted,
       UsesAdvancedPrediction = advanced,
       IntelPbMode = pbMode,
+      IntelTrb = trb,
+      IntelDbquant = dbquant,
       UsesLoopFilter = filter,
       TemporalReference = temporalReference,
       PictureKind = intra ? H263PictureKind.Intra : H263PictureKind.Predicted,

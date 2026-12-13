@@ -38,6 +38,12 @@ public sealed class H263VideoDecoder : IVideoCodecDecoder<H263VideoDecoder> {
 
   private readonly bool _isSorenson;
   private readonly bool _isIntel;
+  private readonly bool _intelReferenceOnly;
+  private H263Frame? _intelLastDisplayed;
+  private H263PictureHeader? _intelLastGeometry;
+  private H263Frame? _intelPendingP;
+  private H263PictureHeader? _intelPendingGeometry;
+  private readonly Queue<(H263Frame Frame, H263PictureHeader Header)> _intelReady = new();
   private readonly int _containerWidth;
   private readonly int _containerHeight;
   private H263Frame? _previousReference;
@@ -48,14 +54,15 @@ public sealed class H263VideoDecoder : IVideoCodecDecoder<H263VideoDecoder> {
 
   internal H263Frame? CurrentReference => this._reference;
 
-  private H263VideoDecoder(bool isSorenson, bool isIntel = false, int width = 0, int height = 0) {
+  private H263VideoDecoder(bool isSorenson, bool isIntel = false, int width = 0, int height = 0, bool intelReferenceOnly = false) {
     this._isSorenson = isSorenson;
     this._isIntel = isIntel;
+    this._intelReferenceOnly = intelReferenceOnly;
     this._containerWidth = width;
     this._containerHeight = height;
   }
 
-  internal static H263VideoDecoder CreateIntel(MediaStreamInfo stream) => new(false, true, stream.Width, stream.Height);
+  internal static H263VideoDecoder CreateIntel(MediaStreamInfo stream, bool referenceOnly = false) => new(false, true, stream.Width, stream.Height, referenceOnly);
 
   public static string CodecName => "H.263 / H.263+ (Annex O temporal B-pictures, Sorenson Spark)";
 
@@ -90,6 +97,13 @@ public sealed class H263VideoDecoder : IVideoCodecDecoder<H263VideoDecoder> {
 
   /// <summary>Returns the final reference held behind reordered Annex O B-pictures.</summary>
   public IEnumerable<RawImage> Flush() {
+    if (this._isIntel) {
+      this._QueueIntelP();
+      while (this._TakeIntelPicture(out var intel))
+        yield return intel;
+      yield break;
+    }
+
     if (this._pendingDisplayReference != null) {
       this._ready.Enqueue(this._pendingDisplayReference);
       this._pendingDisplayReference = null;
@@ -102,18 +116,12 @@ public sealed class H263VideoDecoder : IVideoCodecDecoder<H263VideoDecoder> {
   private bool _DecodeIntelPacket(CodedPacket packet, out RawImage frame) {
     var data = packet.Data.Span;
     if (data.Length is 0 or 8) {
-      // The P part of a PB picture has already been returned; the dummy packet
-      // does not generate a second P picture in this reference-compatible mode.
-      if (data.Length == 8 && this._geometry?.IntelPbMode > 0) {
-        frame = null!;
-        return false;
-      }
-      if (this._reference != null && this._geometry != null) {
-        frame = _ToIntelImage(this._reference, this._geometry);
-        return true;
-      }
-      frame = null!;
-      return false;
+      if (data.Length == 8 && this._intelPendingP != null)
+        this._QueueIntelP();
+      else if (!(data.Length == 8 && this._intelReferenceOnly && this._geometry?.IntelPbMode > 0)
+        && this._intelLastDisplayed != null && this._intelLastGeometry != null)
+        this._intelReady.Enqueue((this._intelLastDisplayed, this._intelLastGeometry));
+      return this._TakeIntelPicture(out frame);
     }
 
     var reader = new H263BitReader(data);
@@ -123,11 +131,36 @@ public sealed class H263VideoDecoder : IVideoCodecDecoder<H263VideoDecoder> {
     if (!header.IsIntra)
       this._RefuseGeometryChangeMidStream(header);
     var target = new H263Frame(header.MacroblockWidth, header.MacroblockHeight);
-    var picture = H263PictureDecoder.BeginPicture(header, target, this._reference);
+    var picture = H263PictureDecoder.BeginPicture(header, target, this._reference, reconstructIntelB: !this._intelReferenceOnly);
     picture.DecodePicture(ref reader);
+    this._QueueIntelP();
     this._reference = picture.Target;
     this._geometry = header;
-    frame = _ToIntelImage(picture.Target, header);
+    if (picture.IntelB is { } b) {
+      this._intelReady.Enqueue((b, header));
+      this._intelPendingP = picture.Target;
+      this._intelPendingGeometry = header;
+    } else {
+      this._intelReady.Enqueue((picture.Target, header));
+    }
+    return this._TakeIntelPicture(out frame);
+  }
+
+  private void _QueueIntelP() {
+    if (this._intelPendingP != null && this._intelPendingGeometry != null)
+      this._intelReady.Enqueue((this._intelPendingP, this._intelPendingGeometry));
+    this._intelPendingP = null;
+    this._intelPendingGeometry = null;
+  }
+
+  private bool _TakeIntelPicture(out RawImage frame) {
+    if (!this._intelReady.TryDequeue(out var ready)) {
+      frame = null!;
+      return false;
+    }
+    this._intelLastDisplayed = ready.Frame;
+    this._intelLastGeometry = ready.Header;
+    frame = _ToIntelImage(ready.Frame, ready.Header);
     return true;
   }
 
