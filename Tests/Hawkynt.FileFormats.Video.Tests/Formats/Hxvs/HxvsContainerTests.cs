@@ -1,0 +1,126 @@
+using System;
+using System.IO;
+using System.Linq;
+using FileFormat.Core;
+using FileFormat.Hxvs;
+
+namespace Hawkynt.FileFormats.Video.Tests.Formats.Hxvs;
+
+[TestFixture]
+public sealed class HxvsContainerTests {
+
+  [TestCase("HXVS", "avc1")]
+  [TestCase("HXVT", "hvc1")]
+  [Category("Unit")]
+  public void CameraRecordsExposeStreamsAndPreservePayloads(string magic, string codec) {
+    var data = _Recording(magic, writer => {
+      _Record(writer, "HXVF", 100, 1, [0, 0, 0, 1, 0x67]);
+      _Record(writer, "HXAF", 105, 0, [0, 0, 1, 0xFA, 0xD5, 0x55]);
+      _Record(writer, "HXVF", 100, 0, [0, 0, 0, 1, 0x65]);
+      _Record(writer, "HXVF", 140, 0, [0, 0, 1, 0x41]);
+    });
+
+    Assert.That(VideoFormatRegistry.Detect(data), Is.EqualTo(VideoFormat.Hxvs));
+    var container = HxvsContainer.FromBytes(data);
+    var streams = HxvsContainer.Streams(container);
+    var packets = HxvsContainer.ReadPackets(container).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(streams, Has.Count.EqualTo(2));
+      Assert.That(streams[0].Codec, Is.EqualTo(CodecTag.FromCharacters(codec)));
+      Assert.That(streams[0].Width, Is.EqualTo(640));
+      Assert.That(streams[0].Height, Is.EqualTo(480));
+      Assert.That(streams[0].TimeBase, Is.EqualTo(new Rational(1, 1000)));
+      Assert.That(streams[1].Codec, Is.EqualTo(CodecTag.FromCharacters("alaw")));
+      Assert.That(streams[1].SampleRate, Is.EqualTo(8000));
+      Assert.That(streams[1].Channels, Is.EqualTo(1));
+      Assert.That(packets, Has.Length.EqualTo(3));
+      Assert.That(packets[0].Data.ToArray(), Is.EqualTo(new byte[] { 0, 0, 0, 1, 0x67, 0, 0, 0, 1, 0x65 }));
+      Assert.That(packets[0].Fragments, Is.EqualTo(new[] { 0, 5 }));
+      Assert.That(packets[0].PresentationTimestamp, Is.EqualTo(100L));
+      Assert.That(packets[0].DecodeTimestamp, Is.Null);
+      Assert.That(packets[0].IsKeyFrame, Is.True);
+      Assert.That(packets[1].Data.ToArray(), Is.EqualTo(new byte[] { 0xD5, 0x55 }));
+      Assert.That(packets[1].PresentationTimestamp, Is.EqualTo(105L));
+      Assert.That(packets[2].IsKeyFrame, Is.False);
+      Assert.That(HxvsContainer.ReadRecords(container).Count(), Is.EqualTo(4));
+      Assert.That(HxvsContainer.ReadPackets(container, 1).Single().Data.ToArray(), Is.EqualTo(new byte[] { 0xD5, 0x55 }));
+      Assert.That(HxvsContainer.ReadPackets(container, 99), Is.Empty);
+      Assert.That(VideoFormatRegistry.GetEntry(VideoFormat.Hxvs)!.Mux, Is.Null);
+    });
+  }
+
+  [TestCase(false)]
+  [TestCase(true)]
+  [Category("Unit")]
+  public void IndexSeeksToFirstRecordAndDamagedIndexFallsBack(bool damaged) {
+    var second = 0;
+    var data = _Recording("HXVS", writer => {
+      _Record(writer, "HXVF", 100, 1, [0, 0, 1, 0x67]);
+      _Record(writer, "HXVF", 100, 1, [0, 0, 1, 0x65]);
+      second = (int)writer.BaseStream.Position;
+      _Record(writer, "HXVF", 300, 1, [0, 0, 1, 0x65]);
+      writer.Write("HXFI"u8);
+      writer.Write(200000u);
+      writer.Write(240u);
+      writer.Write(0u);
+      writer.Write(damaged ? uint.MaxValue : 16u);
+      writer.Write(0u);
+      writer.Write(36u);
+      writer.Write(0u);
+      writer.Write((uint)second);
+      writer.Write(200u);
+      writer.Write(new byte[200000 - 24]);
+    });
+
+    var container = HxvsContainer.FromBytes(data);
+    Assert.Multiple(() => {
+      Assert.That(HxvsContainer.Seek(container, 100), Is.EqualTo(16));
+      Assert.That(HxvsContainer.Seek(container, 299), Is.EqualTo(16));
+      Assert.That(HxvsContainer.Seek(container, 300), Is.EqualTo(second));
+      Assert.That(HxvsContainer.ReadPacketsFrom(container, 300).Single().PresentationTimestamp, Is.EqualTo(300L));
+      Assert.That(HxvsContainer.Metadata(container).Duration, Is.EqualTo(damaged ? (TimeSpan?)null : TimeSpan.FromMilliseconds(240)));
+      Assert.That(HxvsContainer.Streams(container), Has.Count.EqualTo(1));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void DamagedRecordingResynchronizesWithoutAllocatingDeclaredSize() {
+    var data = _Recording("HXVS", writer => {
+      _Record(writer, "HXVF", 1, 1, [0, 0, 1, 0x65]);
+      writer.Write(new byte[4096]);
+      writer.Write("HXVF"u8);
+      writer.Write(uint.MaxValue);
+      writer.Write(2u);
+      writer.Write(0u);
+      _Record(writer, "HXVF", 3, 0, [0, 0, 1, 0x41]);
+      writer.Write("HXAF"u8);
+      writer.Write(400u);
+      writer.Write(4u);
+      writer.Write(0u);
+    });
+    var container = HxvsContainer.FromBytes(data);
+    Assert.That(HxvsContainer.ReadPackets(container).Select(p => p.PresentationTimestamp), Is.EqualTo(new long?[] { 1, 3 }));
+    Assert.That(HxvsContainer.MatchesSignature(new byte[64]), Is.Not.True);
+    Assert.That(() => HxvsContainer.FromBytes(new byte[64]), Throws.TypeOf<InvalidDataException>());
+  }
+
+  private static byte[] _Recording(string magic, Action<BinaryWriter> records) {
+    using var stream = new MemoryStream();
+    using var writer = new BinaryWriter(stream);
+    writer.Write(System.Text.Encoding.ASCII.GetBytes(magic));
+    writer.Write(640u);
+    writer.Write(480u);
+    writer.Write(0u);
+    records(writer);
+    return stream.ToArray();
+  }
+
+  private static void _Record(BinaryWriter writer, string tag, uint pts, uint flags, byte[] payload) {
+    writer.Write(System.Text.Encoding.ASCII.GetBytes(tag));
+    writer.Write((uint)payload.Length);
+    writer.Write(pts);
+    writer.Write(flags);
+    writer.Write(payload);
+  }
+}
