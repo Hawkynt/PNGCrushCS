@@ -77,6 +77,61 @@ public sealed class ModsContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void N2VariantWithoutHeaderDoneMarkerRoundTrips() {
+    var file = Fixture();
+    file[5] = (byte)'2';
+    var n2 = new byte[file.Length - 4];
+    file.AsSpan(0, 48).CopyTo(n2);
+    file.AsSpan(52).CopyTo(n2.AsSpan(48));
+    BinaryPrimitives.WriteUInt32LittleEndian(n2.AsSpan(40), 72);
+    BinaryPrimitives.WriteUInt32LittleEndian(n2.AsSpan(76), 48);
+    BinaryPrimitives.WriteUInt32LittleEndian(n2.AsSpan(84), 64);
+    var container = ModsContainer.FromBytes(n2);
+    Assert.That(VideoFormatRegistry.Detect(n2), Is.EqualTo(VideoFormat.Mods));
+    Assert.That(VideoIO.Mux<ModsWriter>(ModsContainer.Streams(container), ModsContainer.ReadPackets(container)), Is.EqualTo(n2));
+  }
+
+  [TestCase("mods_adpcm", 60, 502808643u, 3, 2, 22050u, 52, 980, 30)]
+  [TestCase("mods_sx", 35, 503321513u, 1, 2, 22050u, 52, 376, 8)]
+  [TestCase("mods_noaudio", 25, 209715200u, 0, 0, 0u, 48, 14748, 0)]
+  [TestCase("mods_fastaudio_mono", 30, 209715200u, 2, 1, 16000u, 48, 22176, 0)]
+  [TestCase("mods_fastaudio_stereo", 40, 419430400u, 2, 2, 16000u, 48, 17668, 0)]
+  [Category("ExternalTool")]
+  public void ReferenceCorpusPacketCopy(string sample, int frames, uint fps, int codec, int channels,
+    uint sampleRate, int firstOffset, int firstSize, int seekFrame) {
+    var directory = Environment.GetEnvironmentVariable("MODS_SAMPLE_DIR");
+    if (string.IsNullOrEmpty(directory))
+      Assert.Ignore("Set MODS_SAMPLE_DIR to mobipeg tests/mobiclip/samples (not redistributed).");
+    var path = Path.Combine(directory!, sample + ".mods");
+    if (!File.Exists(path))
+      Assert.Ignore("Reference sample not present: " + path);
+
+    var bytes = File.ReadAllBytes(path);
+    var container = ModsContainer.FromBytes(bytes);
+    var packets = ModsContainer.ReadPackets(container).ToArray();
+    var streams = ModsContainer.Streams(container);
+    Assert.Multiple(() => {
+      Assert.That(VideoFormatRegistry.Detect(bytes), Is.EqualTo(VideoFormat.Mods));
+      Assert.That(packets, Has.Length.EqualTo(frames));
+      Assert.That(streams[0].FrameRate, Is.EqualTo(new Rational(fps, 1 << 24)));
+      Assert.That(container.AudioCodec, Is.EqualTo(codec));
+      Assert.That(container.AudioChannels, Is.EqualTo(channels));
+      Assert.That(container.AudioSampleRate, Is.EqualTo(sampleRate));
+      Assert.That(packets[0].Data.Length, Is.EqualTo(firstSize));
+      Assert.That(packets[0].Data.ToArray(), Is.EqualTo(bytes.AsSpan(firstOffset + 4, firstSize).ToArray()));
+      Assert.That(container.ReadFromKeyFrame((uint)seekFrame).First().PresentationTimestamp, Is.EqualTo(seekFrame));
+    });
+
+    var remux = ModsContainer.FromBytes(VideoIO.Mux<ModsWriter>(streams, packets));
+    var roundTrip = ModsContainer.ReadPackets(remux).ToArray();
+    Assert.That(roundTrip.Select(p => p.Data.ToArray()), Is.EqualTo(packets.Select(p => p.Data.ToArray())));
+    Assert.That(roundTrip.Select(p => p.ContainerPrivateData.ToArray()), Is.EqualTo(packets.Select(p => p.ContainerPrivateData.ToArray())));
+    Assert.That(roundTrip.Select(p => p.IsKeyFrame), Is.EqualTo(packets.Select(p => p.IsKeyFrame)));
+    Assert.That(ModsContainer.Streams(remux)[0].ContainerPrivateData.ToArray(), Is.EqualTo(streams[0].ContainerPrivateData.ToArray()));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void DamagedRecordFailsAfterEarlierCompletePacket() {
     var file = Fixture();
     BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(60), 100u << 14);
