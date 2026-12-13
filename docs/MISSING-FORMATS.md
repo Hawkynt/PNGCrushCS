@@ -49,7 +49,7 @@ issue quotes the recorded blocker and the route around it.
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 9 | 0 | 0 | 9 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 6 | 6 | 0 | 12 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 1 | 0 | 1 |
-| **All** | | **549** | **134** | **245** | **1** | **927** |
+| **All** | | **549** | **134** | **244** | **1** | **926** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -1008,7 +1008,6 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Creative ZEN CMV | Container | `.cmv` | demux + mux | missing | low | [#1431](https://github.com/Hawkynt/PNGCrushCS/issues/1431) |
 | HXVS/HXVF IP camera recording | Container | `.264`, `.265` | demux + mux | missing | low | [#1439](https://github.com/Hawkynt/PNGCrushCS/issues/1439) |
 | IndigoVision 8000 video | Container | `.iv8` | demux + mux | missing | low | [#1443](https://github.com/Hawkynt/PNGCrushCS/issues/1443) |
-| Linux Media Labs MPEG-4 (LMLM4) | Container | `.lmlm4` | demux + mux | missing | low | [#1452](https://github.com/Hawkynt/PNGCrushCS/issues/1452) |
 | LVF | Container | `.lvf` | demux + mux | missing | low | [#1453](https://github.com/Hawkynt/PNGCrushCS/issues/1453) |
 | Microsoft Digital Video Recording (DVR-MS) | Container | `.dvr-ms` | demux + mux | missing | low | [#1456](https://github.com/Hawkynt/PNGCrushCS/issues/1456) |
 | Mobiclip MODS (Nintendo DS) | Container | `.mods` | demux + mux | partial — opaque packet copy; native video/audio decoding and separation pending | low | [#1462](https://github.com/Hawkynt/PNGCrushCS/issues/1462) |
