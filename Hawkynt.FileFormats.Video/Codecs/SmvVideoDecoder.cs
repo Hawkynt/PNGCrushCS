@@ -40,7 +40,12 @@ public sealed class SmvVideoDecoder : IVideoCodecDecoder<SmvVideoDecoder> {
       var visible = this._stream.DeclaredFrameCount is { } total
         ? (int)Math.Min(this._group, total - (ordinal - slice)) : this._group;
       SmvJpegLayout.ValidateJpeg(packet.Data.Span, this._stream.Width, this._stream.Height, this._group, visible);
-      var decoded = JpegReader.FromSpan(packet.Data.Span);
+      JpegFile decoded;
+      try {
+        decoded = JpegReader.FromSpan(packet.Data.Span);
+      } catch (Exception ex) when (ex is IndexOutOfRangeException or ArgumentException or OverflowException or DivideByZeroException) {
+        throw new InvalidDataException("Malformed SMV JPEG payload.", ex);
+      }
       if (decoded.Width != this._stream.Width || decoded.Height < (long)this._stream.Height * visible
           || decoded.Height > (long)this._stream.Height * this._group
           || decoded.RgbPixelData is not { } pixels || pixels.LongLength != (long)decoded.Width * decoded.Height * 3)
