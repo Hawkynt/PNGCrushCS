@@ -21,15 +21,15 @@ public sealed class CreativeCmvDecoder : IVideoCodecDecoder<CreativeCmvDecoder>,
     var config = stream.CodecPrivateData.Span;
     if (config.Length != 9 || stream.Width <= 0 || stream.Height <= 0)
       throw new InvalidDataException("Creative CMV JPEG stack configuration is missing.");
-    var alignX = CreativeCmvContainer._U24(config);
-    var alignY = CreativeCmvContainer._U24(config[3..]);
-    this._slots = CreativeCmvContainer._U24(config[6..]);
+    var alignX = CreativeCmvLayout.ReadUInt24(config);
+    var alignY = CreativeCmvLayout.ReadUInt24(config[3..]);
+    this._slots = CreativeCmvLayout.ReadUInt24(config[6..]);
     if (alignX == 0 || alignY == 0 || this._slots == 0)
       throw new InvalidDataException("Creative CMV JPEG stack alignment is invalid.");
     this._width = stream.Width;
     this._height = stream.Height;
-    var paddedWidth = CreativeCmvContainer._RoundUp(stream.Width, alignX);
-    var paddedHeight = CreativeCmvContainer._RoundUp(stream.Height, alignY);
+    var paddedWidth = CreativeCmvLayout.RoundUp(stream.Width, alignX);
+    var paddedHeight = CreativeCmvLayout.RoundUp(stream.Height, alignY);
     var stackHeight = paddedHeight * this._slots;
     if (paddedWidth > ushort.MaxValue || stackHeight > ushort.MaxValue || paddedWidth * stackHeight > 16_777_216)
       throw new NotSupportedException("Creative CMV JPEG stack exceeds supported dimensions.");

@@ -7,6 +7,8 @@ using FileFormat.Core;
 namespace FileFormat.CreativeCmv;
 
 /// <summary>Creative ZEN MX: a WAVE file followed by fixed-size stacked JPEG chunks.</summary>
+/// <remarks>Read-only, version 001.000, from the community CMV description at
+/// https://wiki.multimedia.cx/index.php?title=CMV&amp;oldid=13693. No independent device file was verified.</remarks>
 [FormatMimeType("video/x-creative-cmv")]
 public sealed class CreativeCmvContainer : IVideoContainerReader<CreativeCmvContainer> {
 
@@ -81,21 +83,21 @@ public sealed class CreativeCmvContainer : IVideoContainerReader<CreativeCmvCont
     if (!HasVideoSignature(header))
       throw new NotSupportedException("Creative CMV requires the CMV 001.000 video header.");
 
-    var width = _U24(header[9..]);
-    var height = _U24(header[12..]);
-    var alignX = _U24(header[15..]);
-    var alignY = _U24(header[18..]);
-    var chunkSize = _U24(header[21..]);
-    var framesPerChunk = _U24(header[24..]);
-    var frameCount = _U24(header[27..]);
-    var fps = _U24(header[36..]);
+    var width = CreativeCmvLayout.ReadUInt24(header[9..]);
+    var height = CreativeCmvLayout.ReadUInt24(header[12..]);
+    var alignX = CreativeCmvLayout.ReadUInt24(header[15..]);
+    var alignY = CreativeCmvLayout.ReadUInt24(header[18..]);
+    var chunkSize = CreativeCmvLayout.ReadUInt24(header[21..]);
+    var framesPerChunk = CreativeCmvLayout.ReadUInt24(header[24..]);
+    var frameCount = CreativeCmvLayout.ReadUInt24(header[27..]);
+    var fps = CreativeCmvLayout.ReadUInt24(header[36..]);
     if (width == 0 || height == 0 || alignX == 0 || alignY == 0 || chunkSize < 7
         || framesPerChunk == 0 || frameCount == 0 || fps == 0)
       throw new InvalidDataException("Creative CMV has invalid picture geometry, chunk size or timing.");
 
     // A JPEG has 16-bit dimensions. Check the stack using wide arithmetic before any decode.
-    var paddedWidth = _RoundUp(width, alignX);
-    var paddedHeight = _RoundUp(height, alignY);
+    var paddedWidth = CreativeCmvLayout.RoundUp(width, alignX);
+    var paddedHeight = CreativeCmvLayout.RoundUp(height, alignY);
     var stackHeight = paddedHeight * framesPerChunk;
     if (paddedWidth > ushort.MaxValue || stackHeight > ushort.MaxValue || paddedWidth * stackHeight > 16_777_216)
       throw new NotSupportedException("Creative CMV JPEG stack exceeds supported dimensions.");
@@ -172,9 +174,6 @@ public sealed class CreativeCmvContainer : IVideoContainerReader<CreativeCmvCont
     return new(data, audio, streams, videoAt + _HEADER_SIZE, chunkSize, framesPerChunk, frameCount, block, samples, audioSamples);
   }
 
-  internal static int _U24(ReadOnlySpan<byte> data) => data[0] | data[1] << 8 | data[2] << 16;
-  internal static long _RoundUp(int size, int alignment) => ((long)size + alignment - 1) / alignment * alignment;
-
   public static IReadOnlyList<MediaStreamInfo> Streams(CreativeCmvContainer container) => container._streams;
 
   public static IEnumerable<CodedPacket> ReadPackets(CreativeCmvContainer container) {
@@ -202,7 +201,7 @@ public sealed class CreativeCmvContainer : IVideoContainerReader<CreativeCmvCont
       if (this._chunkSize > this._data.Length - at)
         throw new InvalidDataException("Creative CMV has a truncated video chunk.");
       var chunk = this._data.Slice(at, this._chunkSize);
-      var size = _U24(chunk.Span);
+      var size = CreativeCmvLayout.ReadUInt24(chunk.Span);
       if (size < 4 || size > this._chunkSize - 3)
         throw new InvalidDataException("Creative CMV JPEG length exceeds its chunk.");
       var jpeg = chunk.Slice(3, size);

@@ -277,8 +277,8 @@ public sealed class VideoFormatRegistryTests {
     // its reader; a container without one would leave this list.
     var unwritable = VideoFormatRegistry.AllFormats.Where(static e => !e.SupportsWrite).Select(static e => e.Name).ToList();
     Assert.Multiple(() => {
-      Assert.That(unwritable, Is.Empty);
-      Assert.That(VideoFormatRegistry.WritableFormats.Count(), Is.EqualTo(VideoFormatRegistry.AllFormats.Count()));
+      Assert.That(unwritable, Is.EqualTo(new[] { nameof(VideoFormat.CreativeCmv) }), "Creative ZEN CMV is intentionally read-only (#1431).");
+      Assert.That(VideoFormatRegistry.WritableFormats.Count(), Is.EqualTo(VideoFormatRegistry.AllFormats.Count() - unwritable.Count));
     });
   }
 

@@ -6048,3 +6048,10 @@ All ten encoders are this package's own clean-room inverses of the corresponding
 ## 📜 License
 
 LGPL-3.0-or-later.
+
+
+### Creative ZEN CMV (read-only)
+
+Sourcing rung 4: [MultimediaWiki CMV revision 13693](https://wiki.multimedia.cx/index.php?title=CMV&oldid=13693), with [WAVE framing](https://mmsp.ece.mcgill.ca/Documents/AudioFormats/WAVE/WAVE.html) and [IMA ADPCM](https://wiki.multimedia.cx/index.php/Microsoft_IMA_ADPCM). The historical [encoder discussion](https://forum.videohelp.com/threads/314874-Creative-Media-Format-(-CMV)-proof-of-concept-encoder) reports both experimental converters and playback failures; neither a usable licensed implementation nor genuine device footage was located. The EA CMV samples linked by the wiki are unrelated. No external code was copied; the existing managed JPEG reader is reused.
+
+The synthetic NUnit fixture checks RIFF boundary detection beyond the normal probe window, exact ADPCM and JPEG packet bytes, timing, crop geometry, last-chunk trimming and truncation. These are specification-derived expectations, not measured device results. The header's alignment and timing interpretations are community observations, not vendor-confirmed. Original sample playback, independent packet comparisons, unknown RIFF metadata and alternate versions remain unverified. Read-only per #1431, so no muxer, encoder, VerifiedBy claim or writer-oracle test is applicable.

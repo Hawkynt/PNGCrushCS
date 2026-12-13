@@ -1,0 +1,101 @@
+using System;
+using System.Buffers.Binary;
+using System.IO;
+using System.Linq;
+using FileFormat.Codecs;
+using FileFormat.Core;
+using Hawkynt.FileFormats.Video;
+
+namespace Crush.Viewer.Tests;
+
+[TestFixture]
+public sealed class CreativeCmvVideoServiceTests {
+
+  [Test]
+  public void GivenStackedJpegVideo_WhenStepping_ThenEachVisibleFrameCanBeVisited() {
+    using var scratch = new ScratchFolder("creative-cmv");
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.cmv"));
+    var (bytes, _) = _File(_Stack());
+    File.WriteAllBytes(file.FullName, bytes);
+
+    var document = VideoService.Open(new FileInfo(file.FullName));
+    Assert.That(document, Is.Not.Null);
+    Assert.Multiple(() => {
+      Assert.That(document!.FrameCount, Is.EqualTo(3));
+      Assert.That(document.FramesPerSecond, Is.EqualTo(25));
+      Assert.That(document.Frame(2)!.ToRgb24()[0], Is.EqualTo(48).Within(4));
+      Assert.That(document.Frame(1)!.ToRgb24()[0], Is.EqualTo(192).Within(4));
+      Assert.That(document.Frame(0)!.ToRgb24()[0], Is.EqualTo(48).Within(4));
+      Assert.That(document.Frame(3), Is.Null);
+    });
+
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.avi"));
+    var conversion = VideoService.Convert(new FileInfo(file.FullName), VideoFormat.Avi, CodecTag.FromCharacters("MJPG"), target, overwrite: false);
+    Assert.That(conversion.Succeeded, Is.True, conversion.Message);
+    Assert.That(VideoFormatRegistry.DecodeFrames(new FileInfo(target.FullName)).Count(), Is.EqualTo(3));
+  }
+
+  private static byte[] _Stack() {
+    var pixels = new byte[16 * 32];
+    pixels.AsSpan(0, 16 * 16).Fill(48);
+    pixels.AsSpan(16 * 16).Fill(192);
+    var encoder = MotionJpegVideoEncoder.Create(new() {
+      Index = 0, Kind = MediaStreamKind.Video, Width = 16, Height = 32,
+    });
+    Assert.That(encoder.TryEncode(new RawImage {
+      Width = 16, Height = 32, Format = PixelFormat.Gray8, PixelData = pixels,
+    }, 0, out var packet), Is.True);
+    return packet.Data.ToArray();
+  }
+
+  private static (byte[] File, int VideoAt) _File(byte[] jpeg) {
+    // RIFF/WAVE: fmt (20 bytes), fact (4), JUNK (4096) and two 16-byte IMA blocks.
+    const int VIDEO_AT = 12 + 28 + 12 + 4104 + 40;
+    var chunkSize = jpeg.Length + 3 + 7;
+    var file = new byte[VIDEO_AT + 51 + 2 * chunkSize];
+    "RIFF"u8.CopyTo(file);
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(4), VIDEO_AT - 8);
+    "WAVEfmt "u8.CopyTo(file.AsSpan(8));
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(16), 20);
+    BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(20), 0x11);
+    BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(22), 2);
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(24), 24000);
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(28), 42666);
+    BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(32), 16);
+    BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(34), 4);
+    BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(36), 2);
+    BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(38), 9);
+    "fact"u8.CopyTo(file.AsSpan(40));
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(44), 4);
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(48), 17);
+    "JUNK"u8.CopyTo(file.AsSpan(52));
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(56), 4096);
+    "data"u8.CopyTo(file.AsSpan(VIDEO_AT - 40));
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(VIDEO_AT - 36), 32);
+    file[VIDEO_AT - 16] = 42;
+
+    "CMV001000"u8.CopyTo(file.AsSpan(VIDEO_AT));
+    _U24(file, VIDEO_AT + 9, 13);
+    _U24(file, VIDEO_AT + 12, 11);
+    _U24(file, VIDEO_AT + 15, 16);
+    _U24(file, VIDEO_AT + 18, 16);
+    _U24(file, VIDEO_AT + 21, chunkSize);
+    _U24(file, VIDEO_AT + 24, 2);
+    _U24(file, VIDEO_AT + 27, 3);
+    _U24(file, VIDEO_AT + 30, 1);
+    _U24(file, VIDEO_AT + 36, 25);
+    file.AsSpan(VIDEO_AT + 39, 12).Fill(1);
+    for (var i = 0; i < 2; ++i) {
+      var at = VIDEO_AT + 51 + i * chunkSize;
+      _U24(file, at, jpeg.Length);
+      jpeg.CopyTo(file, at + 3);
+    }
+    return (file, VIDEO_AT);
+  }
+
+  private static void _U24(byte[] data, int at, int value) {
+    data[at] = (byte)value;
+    data[at + 1] = (byte)(value >> 8);
+    data[at + 2] = (byte)(value >> 16);
+  }
+}

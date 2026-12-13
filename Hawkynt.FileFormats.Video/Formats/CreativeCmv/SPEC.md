@@ -4,7 +4,7 @@ Sources: [MultimediaWiki CMV, revision 13693](https://wiki.multimedia.cx/index.p
 
 ## Framing
 
-A complete little-endian RIFF/WAVE file precedes the video. The RIFF size at byte 4 excludes the initial eight bytes; locate the video at that boundary, never by scanning audio for magic. RIFF subchunks have an eight-byte header and word-aligned payload. The documented audio is stereo, 24000 Hz, 4-bit IMA ADPCM (WAVE format 0x0011). Preserve the full fmt chunk as codec configuration and the coded audio blocks as packets. Use fact sample count, where present, to trim the final block duration. Unknown audio formats and unsupported WAVE layouts are refused by name, not guessed.
+A complete little-endian RIFF/WAVE file precedes the video. The RIFF size at byte 4 excludes the initial eight bytes; locate the video at that boundary, never by scanning audio for magic. RIFF subchunks have an eight-byte header and word-aligned payload. The documented audio is stereo, 24000 Hz, 4-bit IMA ADPCM (WAVE format 0x0011). Preserve the full fmt chunk as codec configuration and the coded audio blocks as packets. Use fact sample count, where present, to trim the final block duration. Unknown audio formats and unsupported WAVE layouts (including partial ADPCM blocks) are refused by name, not guessed. The stream tag ZCMV is an internal discriminator, not a four-character code stored in the file; it must not alias Electronic Arts CMV.
 
 The 51-byte video header starts with ASCII CMV001000. Following fields are unsigned little-endian 24-bit values at offsets relative to the video start:
 
@@ -19,7 +19,7 @@ The 51-byte video header starts with ASCII CMV001000. Following fields are unsig
 | 36 | Frames per second |
 | 39–50 | Reserved, observed 0x01 bytes |
 
-Offsets 15, 18 and the interpretation of 24 versus 36 are reverse-engineered, not vendor-confirmed; use the documented interpretation and refuse invalid geometry. Unknown fields are retained in the stream's codec-independent header, not interpreted.
+Offsets 15, 18 and the interpretation of 24 versus 36 are reverse-engineered, not vendor-confirmed; use the documented interpretation and refuse invalid geometry. Unknown fields are retained in the stream's codec-independent header, not interpreted. Stack dimensions must fit JPEG's 16-bit geometry and at most 16,777,216 pixels to bound decode memory.
 
 Each chunk starts with a 24-bit JPEG byte count; the rest of the fixed chunk is zero padding. Each JPEG contains vertically stacked frames, with width and frame height rounded up to the header's alignment values. Only the visible rectangle at the top left of each slot is displayed. The final chunk can contain fewer visible frames; do not emit its unused slots. A video packet is one whole JPEG with a frame-based timestamp, duration equal to its visible frame count, and key-frame flag. Audio packets precede video packets in storage order. Fixed chunk offsets permit seeking without an on-disk index.
 
