@@ -6624,3 +6624,7 @@ FFmpeg's four [FATE sample files](https://fate-suite.ffmpeg.org/lead/) are avail
 ### Infinity IMM5
 
 Sourcing rung 1: FFmpeg `imm5.c`, copyright (c) 2019 Paul B Mahol, LGPL-2.1-or-later. See [IMM5 packet specification](Imm5-spec.md). Fixed-table and in-band AVC IDR writer tests compare native YUV420 samples against FFmpeg in AVI; real sample and hardware validation remain outstanding.
+
+### IndigoVision 8000 (IV8)
+
+Rung 1: FFmpeg `libavformat/iv8.c` (LGPL-2.1-or-later, Michael Niedermayer), with its `iv8-demux` FATE reference. See [the record layout and recovery policy](Formats/Iv8/SPEC.md). The reference fixture is `iv8/zzz-partial.mpg` (704x576, 90 kHz clock); actual packet checksums and pixel comparisons have not been run here. Constructed fixtures exercise record framing and an external decode. No muxer is claimed, because no consumer or reference writer is documented.
