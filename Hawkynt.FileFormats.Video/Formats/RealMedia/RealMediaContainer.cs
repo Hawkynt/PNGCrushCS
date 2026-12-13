@@ -178,10 +178,14 @@ public sealed class RealMediaContainer : IVideoContainerReader<RealMediaContaine
     public readonly List<int> Offsets = [];
   }
 
-  private static IEnumerable<CodedPacket> _Walk(RealMediaContainer container, int? onlyStream) {
+  private static IEnumerable<CodedPacket> _Walk(RealMediaContainer container, int? onlyStream)
+    => WalkPackets(container, RealMediaPacketReader.Walk(container.File, container.DataStart, container.DataEnd), onlyStream);
+
+  internal static IEnumerable<CodedPacket> WalkPackets(
+    RealMediaContainer container, IEnumerable<RealMediaPacket> packets, int? onlyStream) {
     var pending = new Dictionary<int, Pending>();
 
-    foreach (var packet in RealMediaPacketReader.Walk(container.File, container.DataStart, container.DataEnd)) {
+    foreach (var packet in packets) {
       var number = packet.StreamNumber;
       var index = (uint)number < (uint)container.StreamIndexByNumber.Length
         ? container.StreamIndexByNumber[number]
