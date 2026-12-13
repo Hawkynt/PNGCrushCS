@@ -56,6 +56,6 @@ public sealed class McrawBayerTests {
     Assert.That(encoder.TryEncode(image, 123, out var packet), Is.True);
     var file = VideoIO.Mux<McrawWriter>([encoder.DescribeStream()], [packet]);
     var decoded = VideoFormatRegistry.DecodeFrames(file).Single();
-    Assert.That(decoded.Frame.PixelData, Is.EqualTo(data));
+    Assert.That(decoded.Image.PixelData, Is.EqualTo(data));
   }
 }
