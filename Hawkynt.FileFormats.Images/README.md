@@ -911,6 +911,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | XbmColor | `.xbm` | ✅ | ✅ | — | — | — | none |
 | Xcf | `.xcf` | ✅ | ✅ | — | — | — | ImageMagick, XnView |
 | Xcursor | `.xcur`, `.cursor` | ✅ | ✅ | — | — | — | none |
+| XeroxDoodleBrush | `.brush` | ✅ | ✅ | ✅ | — | — | none |
 | XFliEditor | `.xfl` | ✅ | ✅ | — | — | — | none |
 | Ximage | `.xim` | ✅ | ✅ | — | — | — | XnView |
 | XionicsSmp | `.smp` | ✅ | ✅ | — | — | — | XnView |
