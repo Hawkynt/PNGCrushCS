@@ -8,7 +8,7 @@
 - [SMPTE RDD 51:2020](https://pub.smpte.org/pub/rdd51/rdd51-2020.pdf): HDE bitstream decoding, not the legacy ARX file format.
 - [ARRI sample footage](https://www.arri.com/en/learn/camera-systems/camera-sample-footage-reference-image): legacy ALEXA LF ARRIRAW and ARX, ALEXA Mini LF and ALEXA 35 MXF/ARRIRAW and MXF/HDE. One-frame MXF references are available. [ARRI Reference Tool](https://www.arri.com/en/software/postproduction-software/arri-reference-tool) is the independent oracle.
 
-No reusable LGPL-compatible ARI implementation was identified. FFmpeg's MXF implementation does not name ARRIRAW. GPL-2.0-or-later TestDisk's ARI carver corroborates the magic, marker and header size but does not demux the file; no code is taken from it. Implement independently against the normative field definitions.
+No complete reusable LGPL-compatible ARI/ARX packet demuxer was identified. [telemetry-parser (MIT or Apache-2.0)](https://github.com/AdrianEddy/telemetry-parser/blob/8b3a55035119cee6b805a2d6a2978e509c03454b/src/arri/mod.rs) and [LunaApp (MIT)](https://github.com/shakedex/LunaApp/blob/066023f88d1596f816ee45a311c3a7cda14f1c5f/crates/luna-formats/src/ari.rs) independently recognize legacy ARX headers with CDXA magic and a 4096-byte camera header. They read metadata only, not compressed packet boundaries. [MediaInfoLib (BSD-style)](https://github.com/MediaArea/MediaInfoLib/blob/61b07f5dbff847978dd61e3fc420d5f6f8830ed0/Source/MediaInfo/Image/File_ArriRaw.cpp) recognizes legacy ARI and counts frame files but does not parse the payload. No source code was copied. FFmpeg's MXF implementation does not name ARRIRAW. GPL-2.0-or-later TestDisk's ARI carver corroborates the magic, marker and header size but does not demux the file; no code is taken from it. Implement independently against the normative field definitions.
 
 ## Legacy frame behavior
 
@@ -19,6 +19,14 @@ Given a supported single frame, when demuxed, then expose one video stream, one 
 Given an explicitly selected numbered sequence, when opened, then order matching contiguous frame numbers, refuse gaps and incompatible geometry/rate, and report a count and relative frame timestamps. Read each frame on demand rather than loading the entire clip. The existing byte-array registry treats a single file as a single frame; sequence playback through that registry needs a separate file-backed integration.
 
 Given a bad marker, unsupported version or unsupported data-space identifier, refuse by name. Given a truncated header, zero/overflowing geometry, inconsistent length or out-of-range data, refuse with InvalidDataException. Do not allocate based on untrusted dimensions.
+
+## Bounded ARX direct-bitstream profile
+
+The [ARRI Reference Tool](https://www.arri.com/en/software/postproduction-software/arri-reference-tool) documents ARX as using the legacy V3 metadata header. The two metadata readers cited above corroborate the distinct CDXA magic followed by the same four-byte marker. Neither establishes the actual compressed payload framing. The reader therefore accepts only a structurally verifiable direct-bitstream profile, not a claim that every camera ARX has this representation.
+
+Given CDXA magic, version 3 and the supported legacy metadata layout, when the explicitly declared image interval contains exactly one RDD 51 version-1 HDE0 Bayer bitstream, then expose its bytes unchanged with AH12 and ARRIRAW HDE codec identity. Validate the 13-byte HDE header, four 10-byte plane descriptors (Bayer configuration, matching half-resolution plane geometry and 12-bit precision), and the sequence of row headers, indices, parity and lengths defined by RDD 51 sections 6.1–6.3. Require the exact declared interval to be consumed; row contents remain opaque and are not decoded. Do not locate HDE0 by scanning, assume the compressed size equals the uncompressed size, or silently truncate an interval. Unknown compression or plane layouts are refused by name, malformed bounds/row headers with InvalidDataException. This structural check does not establish that the encoded groups decode or that real ARX files use this interval representation.
+
+Given an explicit numbered .arx sequence, enumerate only files sharing its extension, prefix and suffix width; reject a change of coding mode, dimensions or project rate. The generic registry recognizes either legacy signature and reports both extensions. A genuine ARX corpus and ART comparison are still required before general ARX support is claimed.
 
 ## MXF picture identification
 
@@ -36,7 +44,7 @@ Given a supplemental packet, enumerate its frame capture sets (Table 32, Groups 
 
 RDD 30 reserves creation of ARRIRAW files for parties with ARRI agreements. Keep public ARI writing disabled. RDD 54 does not authorize creation of new non-camera essence; legitimate packet-copy MXF remapping requires RDD 54/55 metadata and partition support, not merely a generic MXF writer. Do not advertise a conformant ARRIRAW MXF muxer until that is implemented and independently tested.
 
-Legacy ARX wrapping is not specified in RDD 51; obtain actual ARX samples before identifying it. HDE encoding and decoding are codec work (#1556); the 13-bit format is documented for MXF, not by the legacy RDD 30 header. Do not infer a 13-bit ARI layout from the MXF specification. Camera-specific sensor mode fields not defined in RDD 30 remain opaque.
+RDD 51 does not specify ARX wrapping; non-direct layouts are explicitly unsupported and actual samples must establish the supported profile's applicability. HDE encoding and decoding are codec work (#1556); the 13-bit format is documented for MXF, not by the legacy RDD 30 header. Do not infer a 13-bit ARI layout from the MXF specification. Camera-specific sensor mode fields not defined in RDD 30 remain opaque.
 
 ## Acceptance evidence
 
