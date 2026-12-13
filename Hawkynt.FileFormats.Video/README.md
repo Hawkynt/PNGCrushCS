@@ -82,6 +82,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [SER astronomical capture](https://free-astro.org/index.php/SER) | `SerVideo` | `.ser` | ✅ | ✅ | ffmpeg | [SER Format Specification v3](https://free-astro.org/index.php/SER) |
 | [Ogg](https://en.wikipedia.org/wiki/Ogg) | `Ogg` | `.ogg`, `.ogv`, `.oga`, `.ogx`, `.opus`, `.spx` | ✅ | ✅ | none | [RFC 3533](https://www.rfc-editor.org/rfc/rfc3533) |
 | [RealMedia](https://en.wikipedia.org/wiki/RealMedia) | `RealMedia` | `.rm`, `.rmvb`, `.ra`, `.rmj`, `.rms` | ✅ | ✅ | none | [MultimediaWiki RealMedia](https://wiki.multimedia.cx/index.php/RealMedia) |
+| [RealNetworks IVR](https://wiki.multimedia.cx/index.php/IVR) | `Ivr` | `.ivr` | ✅ | ✅ | none | [IVR wire format](https://wiki.multimedia.cx/index.php/IVR) |
 | [Autodesk FLIC](https://en.wikipedia.org/wiki/FLIC_(file_format)) | `Fli` | `.fli`, `.flc`, `.flx`, `.flh`, `.flt` | ✅ | ✅ | none | [MultimediaWiki FLIC](https://wiki.multimedia.cx/index.php/FLIC) |
 | [id RoQ](https://en.wikipedia.org/wiki/RoQ) | `Roq` | `.roq` | ✅ | ✅ | ffmpeg | [MultimediaWiki RoQ](https://wiki.multimedia.cx/index.php/RoQ) |
 | [Interplay MVE](https://wiki.multimedia.cx/index.php/Interplay_MVE) | `Mve` | `.mve` | ✅ | ✅ | ffmpeg | [MultimediaWiki MVE](https://wiki.multimedia.cx/index.php/Interplay_MVE) |
@@ -481,6 +482,8 @@ Every public and protected member of all 724 types, generated from the built ass
 | `FrameworkExtensions.Backports` | Framework backports used by the package. |
 
 ## ⚠️ Limitations
+
+- IVR reads `.REC` and the last `.REC` in `.R1M` collections (as FFmpeg does); it writes single recordings only. MLTI alternatives, collection authoring, undocumented seek indexes and flags/checksums are not interpreted. The fixture writer supports RealMedia video/audio streams only; proprietary property blocks are exposed on the reader but not copied by the generic mux API. Audio interleaver blocks remain in wire order. Real recordings and writer compatibility remain unverified.
 
 - Metadata crosses a remux only where the destination container has somewhere to put it. AVI, Matroska, MP4, ASF, RealMedia, RPL, FLV and Ogg write it back; the raw byte streams and most of the game formats have no metadata area at all and drop it, which is a property of those formats rather than of this package. Ogg carries the fields its comment headers define and not a duration, which it states as the granule position of its last page instead.
 - Mux support is packet-level remuxing, not codec transcoding. A writer may require container-specific stream description bytes, timing geometry, fragment offsets, or packet-private state when those cannot be reconstructed from coded payload alone.
