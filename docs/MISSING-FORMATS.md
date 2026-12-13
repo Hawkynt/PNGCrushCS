@@ -1003,7 +1003,6 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Mobotix MxPEG | Codec | `.mxg` | decode + encode | missing | low | [#1464](https://github.com/Hawkynt/PNGCrushCS/issues/1464) |
 | Motion Pixels Video | Codec | `.mvi`, `.avi` | decode + encode | missing | low | [#1467](https://github.com/Hawkynt/PNGCrushCS/issues/1467) |
 | MSU Lossless Video Codec | Codec | `MSUD` | decode + encode | missing | low | [#1469](https://github.com/Hawkynt/PNGCrushCS/issues/1469) |
-| NuppelVideo RTJPEG | Codec | `.nuv` | decode + encode | missing | low | [#1474](https://github.com/Hawkynt/PNGCrushCS/issues/1474) |
 | Pegasus Motion Wavelet 2000 (PVW2) | Codec | `PVW2` | decode + encode | missing | low | [#1479](https://github.com/Hawkynt/PNGCrushCS/issues/1479) |
 | Radius Studio Video (PGVV) | Codec | `PGVV` | decode + encode | missing | low | [#1482](https://github.com/Hawkynt/PNGCrushCS/issues/1482) |
 | SGI RLE 8-bit (rle1) | Codec | `.mv`, `.mov`, `.qt` | decode + encode | missing | low | [#1485](https://github.com/Hawkynt/PNGCrushCS/issues/1485) |
@@ -1041,7 +1040,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Moonshell DPG (Nintendo DS) | Container | `.dpg` | demux + mux | missing | low | [#1466](https://github.com/Hawkynt/PNGCrushCS/issues/1466) |
 | MSN TCP webcam stream | Container | `msnwctcp` | demux + mux | missing | low | [#1468](https://github.com/Hawkynt/PNGCrushCS/issues/1468) |
 | MVR CCTV | Container | `.mvr` | demux + mux | missing | low | [#1471](https://github.com/Hawkynt/PNGCrushCS/issues/1471) |
-| NuppelVideo / MythTV NUV | Container | `.nuv` | demux + mux | missing | low | [#1473](https://github.com/Hawkynt/PNGCrushCS/issues/1473) |
+| NuppelVideo / MythTV NUV | Container | `.nuv` | demux + mux | partial | low | [#1473](https://github.com/Hawkynt/PNGCrushCS/issues/1473) |
 | NXV (Adragon MP4 watch) | Container | `.nxv` | demux + mux | missing | low | [#1475](https://github.com/Hawkynt/PNGCrushCS/issues/1475) |
 | Panasonic WJ-RT416 DVR (RT4) | Container | `.rt4` | native demux (read-only) | partial: elementary-stream recovery only | low | [#1478](https://github.com/Hawkynt/PNGCrushCS/issues/1478) |
 | Playdate Video (PDV) | Container | `.pdv` | demux + mux | missing | low | [#1480](https://github.com/Hawkynt/PNGCrushCS/issues/1480) |

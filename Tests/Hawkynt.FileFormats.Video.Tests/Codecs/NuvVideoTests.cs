@@ -93,4 +93,21 @@ public sealed class NuvVideoTests {
     Assert.That(frames.Length, Is.EqualTo(1));
     Assert.That(frames[0]!.PixelData, Is.EqualTo(pixels));
   }
+
+  [TestCase(NuvCompression.Raw, '0')]
+  [TestCase(NuvCompression.RtJpeg, '1')]
+  [TestCase(NuvCompression.LzoRtJpeg, '2')]
+  [TestCase(NuvCompression.LzoRaw, '3')]
+  public void ExplicitModesRoundTrip(NuvCompression compression, char mode) {
+    var encoder = NuvVideoEncoder.Create(_Stream());
+    encoder.Compression = compression;
+    var pixels = new byte[384];
+    Array.Fill(pixels, (byte)96);
+    var image = new RawImage { Width = 16, Height = 16, Format = PixelFormat.Yuv420P8, PixelData = pixels };
+    Assert.That(encoder.TryEncode(image, 0, out var packet), Is.True);
+    Assert.That(packet.Data.Span[1], Is.EqualTo((byte)mode));
+    var decoder = NuvVideoDecoder.Create(encoder.DescribeStream());
+    Assert.That(decoder.TryDecode(packet, out var decoded), Is.True);
+    Assert.That(decoded.PixelData, Is.EqualTo(pixels));
+  }
 }
