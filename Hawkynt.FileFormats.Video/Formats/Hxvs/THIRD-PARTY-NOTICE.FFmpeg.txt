@@ -1,0 +1,15 @@
+HXVS/HXVT framing and index parsing adapted from FFmpeg libavformat/hxvs.c
+Copyright (c) 2025 Zhao Zhili <quinkblack@foxmail.com>
+
+Source: https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/hxvs.c
+License: GNU Lesser General Public License, version 2.1 or (at your option) any later version.
+https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
+
+FFmpeg is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License for
+more details.
+
+The managed adaptation is distributed under this repository's LGPL-3.0-or-later.
+Changes: managed memory windows, checked record bounds, recovery scanning,
+access-unit grouping, validated index and scan-based seeking.
