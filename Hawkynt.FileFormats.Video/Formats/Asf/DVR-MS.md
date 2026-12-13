@@ -5,7 +5,7 @@ Reuse the existing ASF object scanner, stream declarations, packet walk and writ
 The `.dvr-ms` target is registered separately as `VideoFormat.DvrMs`. An ASF
 signature alone cannot identify a recording as native SBE. Prefer DVR-MS only
 when a bounded header scan finds a declared native `DVR ` video tag, embedded
-SBE audio media type, or native SBE timing/frame extension. Otherwise the
+SBE audio or caption media type, or native SBE timing/frame extension. Otherwise the
 shared signature identifies ordinary ASF; a marker beyond the registry's
 probe window does not prevent the shared ASF reader from opening the file.
 Selecting the DVR-MS writer explicitly converts ordinary MPEG-2 video stream
@@ -36,7 +36,11 @@ Unrelated video/audio codecs are refused by name on the DVR-MS writer only.
   SBE annotations such as WM/MediaStationName, WM/MediaOriginalChannel and
   WM/MediaOriginalBroadcastDateTime. Write these names and values back through
   the ASF extended descriptor mechanism; recording creation time remains in File
-  Properties. Preserve text values, not the original descriptor's binary type.
+  Properties. For native recordings retain the original ASF descriptor type,
+  raw value, file/stream association and language in container metadata entries.
+  Preserve both extended content descriptors and Metadata/Metadata Library
+  records on remux; an original raw record takes precedence over its display
+  text. A recording attribute supplied only as text uses a Unicode descriptor.
 - Given the native video FourCC `DVR `, preserve the tag and route it to the
   existing MPEG-2 video decoder. Header dimensions are not independently validated.
 - Given a DVR-MS audio or video declaration and an encrypted-stream flag, or an ASF
@@ -72,8 +76,12 @@ Unrelated video/audio codecs are refused by name on the DVR-MS writer only.
   zeroes (the radio-recording placeholder identified by FFmpeg). Preserve
   command and binary media as opaque data with their original stream type GUID;
   unknown stream types are refused by GUID on mux, never silently dropped.
-  Do not claim caption decoding, indexed seeking or packet-for-packet ffprobe
-  parity until measured.
+  Recognize the embedded NTSC caption GUID 670AEA80-3A82-11D0-B79B-00AA003767A7
+  and ATSC caption GUID B88B8A89-B049-4C80-ADCF-5898985E22C1 as subtitle
+  streams. Preserve the complete binary declaration and packet bytes with
+  native timing extensions. Rendering or transcoding these captions is not
+  implemented; their MPEG user-data counterparts remain in the video bytes.
+  Do not claim indexed seeking or packet-for-packet ffprobe parity until measured.
 
 ## Sources and validation
 
@@ -86,10 +94,12 @@ Unrelated video/audio codecs are refused by name on the DVR-MS writer only.
 - [FFmpeg RIFF codec mapping](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/riff.c), native `DVR ` MPEG-2 tag.
 - VLC `modules/demux/asf/libasf_guid.h` and `asfpacket.c`: factual extension GUIDs and flag masks only; no implementation code copied.
 - Microsoft, [Editing and Authoring dvr-ms Files](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/mstv/editing-and-authoring-dvr-ms-files): native time scale and non-GOP-aligned samples.
+- [CCExtractor ASF constants](https://github.com/CCExtractor/ccextractor/blob/master/src/lib_ccx/asf_constants.h): factual NTSC/ATSC media type GUIDs; no source code reused.
+- Microsoft, [Attribute List](https://learn.microsoft.com/en-us/windows/win32/wmformat/attribute-list): ASF descriptor data types.
 - [MultimediaWiki DVR-MS](https://wiki.multimedia.cx/index.php/DVR-MS).
 - [Sample corpus](https://samples.ffmpeg.org/dvr_ms/); real-file and independent
   oracle verification remain required. Constructed tests are not oracle results.
-  The dedicated FFmpeg writer test uses MPEG-2 video in ASF with the DVR-MS extension;
-  it tests ASF interoperability, not native SBE authoring. Set DVR_MS_SAMPLES
+  The dedicated FFmpeg writer test uses the DVR-MS writer with native MPEG-2
+  declarations; it has not yet been executed against FFmpeg. Set DVR_MS_SAMPLES
   to a directory of .dvr-ms recordings for the opt-in elementary-stream and
   native remux comparisons. Viewer tests generate a native-tagged MPEG-2 clip.
