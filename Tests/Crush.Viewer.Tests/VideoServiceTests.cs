@@ -110,6 +110,35 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void IvrRecordingOpensStepsAndRemuxesInViewer() {
+    using var scratch = new ScratchFolder("video-ivr");
+    var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("RV10"),
+      Width = 32, Height = 16, FrameRate = new Rational(25, 1), TimeBase = new Rational(1, 25),
+    });
+    var packets = new List<CodedPacket>();
+    for (var i = 0; i < 3; ++i) {
+      Assert.That(encoder.TryEncode(ViewerTestPictures.Flat(32, 16, (byte)(i * 40), 100, 160), i, out var packet), Is.True);
+      packets.Add(packet);
+    }
+    packets.AddRange(encoder.Flush());
+    var source = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.rm"));
+    File.WriteAllBytes(source.FullName, VideoFormatRegistry.Mux(VideoFormat.RealMedia, [encoder.DescribeStream()], packets));
+    var expected = _Frames(source);
+    var recording = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.ivr"));
+    var saved = VideoService.Convert(source, VideoFormat.Ivr, codec: null, recording, overwrite: false);
+    Assert.That(saved.Succeeded, Is.True);
+    var video = VideoService.Open(recording);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.FrameCount, Is.EqualTo(3));
+    Assert.That(video.Frame(2)!.ToRgb24(), Is.EqualTo(expected[2]));
+    Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.rm"));
+    Assert.That(VideoService.Convert(recording, VideoFormat.RealMedia, codec: null, target, overwrite: false).Succeeded, Is.True);
+    Assert.That(_Frames(target), Is.EqualTo(expected));
+  }
+
+  [Test]
   public void AVideoOpensWithOneFramePerPictureAndItsOwnFrameRate() {
     using var scratch = new ScratchFolder("video-open");
     var (file, pictures) = _Film(scratch.Directory, "clip.avi");
