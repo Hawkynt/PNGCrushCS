@@ -44,4 +44,20 @@ public sealed class GlccContainerTests {
         Is.EqualTo(payloads));
     });
   }
+  // Remove this boundary test when a real GLCC decoder/encoder is implemented.
+  [Test]
+  [Category("Unit")]
+  public void GlccTaggedAvi_UnsupportedCodecIsRefusedByName() {
+    var file = AviTestContainer.Build("GLCC", 8, 4, 24, [new byte[96]]);
+    var stream = VideoFormatRegistry.ReadStreams(file).Single();
+
+    Assert.Multiple(() => {
+      Assert.That(VideoFormatRegistry.CanDecode(stream), Is.False);
+      Assert.That(VideoFormatRegistry.CanEncode(stream), Is.False);
+      Assert.That(Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.CreateDecoder(stream))!.Message,
+        Does.Contain("GLCC"));
+      Assert.That(Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.CreateEncoder(stream))!.Message,
+        Does.Contain("GLCC"));
+    });
+  }
 }
