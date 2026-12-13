@@ -103,6 +103,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [Sega FILM / CPK](https://wiki.multimedia.cx/index.php/Sega_FILM) | `SegaFilm` | `.cpk`, `.cak`, `.film` | ✅ | ✅ | ffmpeg | [MultimediaWiki Sega FILM](https://wiki.multimedia.cx/index.php/Sega_FILM) |
 | [MTV (Chinese MP4 player)](https://wiki.multimedia.cx/index.php/MTV) | `MtvVideo` | `.mtv` | ✅ | ✅ | ffmpeg | [MultimediaWiki MTV](https://wiki.multimedia.cx/index.php/MTV) |
 | [NC camera feed](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/ncdec.c) | `NcVideo` | `.v` | ✅ | ✅ | ffmpeg | [FFmpeg `ncdec.c`](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/ncdec.c) |
+| [Linux Media Labs MPEG-4 (LMLM4)](https://wiki.multimedia.cx/index.php/LMLM4) | `Lmlm4` | `.lmlm4` | ✅ | — | — | [Packet layout](https://wiki.multimedia.cx/index.php/LMLM4) / [FFmpeg lmlm4.c](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/lmlm4.c) |
 | [TechnoTrend PVA](https://wiki.multimedia.cx/index.php/PVA) | `Pva` | `.pva` | ✅ | ✅ | ffmpeg | [MultimediaWiki PVA](https://wiki.multimedia.cx/index.php/PVA) |
 | [Material eXchange Format (MXF)](https://en.wikipedia.org/wiki/Material_Exchange_Format) | `Mxf` | `.mxf` | ✅ | ✅ | ffmpeg | [MultimediaWiki MXF](https://wiki.multimedia.cx/index.php/MXF) / [LoC FDD MXF](https://www.loc.gov/preservation/digital/formats/fdd/fdd000013.shtml) |
 
@@ -469,6 +470,8 @@ Every public and protected member of all 722 types, generated from the built ass
 | `FrameworkExtensions.Backports` | Framework backports used by the package. |
 
 ## ⚠️ Limitations
+
+- `Lmlm4` reads channel-zero MPEG-4 Visual and MPEG-1 Layer II packets; mu-law, ADPCM, nonzero channels and unknown packet types are refused by name because their recorder variants lack independent samples. There are no stored timestamps or indexes. Recovery is block-aligned and cannot repair payload corruption. The recorder format is read-only (no documented writing consumer); it is not offered as a conversion destination. See the [packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Lmlm4/SPEC.md).
 
 - Metadata crosses a remux only where the destination container has somewhere to put it. AVI, Matroska, MP4, ASF, RealMedia, RPL, FLV and Ogg write it back; the raw byte streams and most of the game formats have no metadata area at all and drop it, which is a property of those formats rather than of this package. Ogg carries the fields its comment headers define and not a duration, which it states as the granule position of its last page instead.
 - Mux support is packet-level remuxing, not codec transcoding. A writer may require container-specific stream description bytes, timing geometry, fragment offsets, or packet-private state when those cannot be reconstructed from coded payload alone.
