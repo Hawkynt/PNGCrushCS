@@ -202,6 +202,33 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  /// <summary>Compare the original and packet-copy MODS video with the external decoder.</summary>
+  [Test]
+  [Category("ExternalTool")]
+  public void ModsPacketCopyRetainsAllDecodedPictures() {
+    var directory = Environment.GetEnvironmentVariable("MODS_SAMPLE_DIR");
+    if (string.IsNullOrEmpty(directory))
+      Assert.Ignore("Set MODS_SAMPLE_DIR to mobipeg tests/mobiclip/samples (not redistributed).");
+    var original = Path.Combine(directory!, "mods_adpcm.mods");
+    if (!File.Exists(original))
+      Assert.Ignore("MODS N3 reference sample is not present.");
+
+    FFmpegOracle.RequireAvailable();
+    var container = FileFormat.Mods.ModsContainer.FromFile(new FileInfo(original));
+    var output = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".mods");
+    try {
+      File.WriteAllBytes(output, VideoIO.Mux<FileFormat.Mods.ModsWriter>(
+        FileFormat.Mods.ModsContainer.Streams(container), FileFormat.Mods.ModsContainer.ReadPackets(container)));
+      var expected = FFmpegOracle.TryDecodePicturesAs(original, 256, 192, 60, "rgb24", 256 * 192 * 3, "mods");
+      Assert.That(expected.Decoded, Is.True, expected.Output);
+      var actual = FFmpegOracle.TryDecodePicturesAs(output, 256, 192, 60, "rgb24", 256 * 192 * 3, "mods");
+      Assert.That(actual.Decoded, Is.True, actual.Output);
+      Assert.That(actual.Pictures, Is.EqualTo(expected.Pictures));
+    } finally {
+      File.Delete(output);
+    }
+  }
+
   private static IEnumerable<TestCaseData> Claims() {
     var claims = VideoFormatRegistry.AllEncoders
       .Where(static encoder => encoder.VerifiedBy.Length != 0)
