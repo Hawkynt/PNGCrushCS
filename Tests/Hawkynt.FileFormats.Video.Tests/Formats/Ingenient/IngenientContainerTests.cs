@@ -1,9 +1,12 @@
 using System;
 using System.Buffers.Binary;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text.Json;
 using FileFormat.Avi.Tests;
 using FileFormat.Core;
 using FileFormat.Ingenient;
@@ -53,6 +56,8 @@ public sealed class IngenientContainerTests {
       Assert.Multiple(() => {
         Assert.That(packet.Data.ToArray(), Is.EqualTo(jpegs[i]));
         Assert.That(packet.ContainerPrivateData.ToArray(), Is.EqualTo(records[i][..48]));
+        Assert.That(IngenientContainer.GetCaptureTime(packet), Is.EqualTo(new DateTime(2005, 4, 3, 2, 1, 0, DateTimeKind.Unspecified)));
+        Assert.That(IngenientContainer.GetCaptureTime(packet)?.Kind, Is.EqualTo(DateTimeKind.Unspecified));
         Assert.That(packet.StreamIndex, Is.Zero);
         Assert.That(packet.IsKeyFrame, Is.True);
         Assert.That(packet.PresentationTimestamp, Is.EqualTo(i * 48000L));
@@ -80,6 +85,49 @@ public sealed class IngenientContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void ZeroingFourKiBOfAnExistingRecordingRecoversAtTheNextHeader() {
+    var records = Enumerable.Range(0, 20).Select(i => _Record(AviReaderTests._Jpeg(i))).ToArray();
+    var bytes = records.SelectMany(static r => r).ToArray();
+    var start = records[0].Length;
+    var end = start + 4096;
+    Assert.That(bytes.Length, Is.GreaterThan(end));
+    bytes.AsSpan(start, 4096).Clear();
+
+    var offset = 0;
+    var expected = records.Where(record => {
+      var survived = offset < start || offset >= end;
+      offset += record.Length;
+      return survived;
+    }).Select(static record => record[48..]).ToArray();
+    Assert.That(expected.Length, Is.GreaterThan(1));
+    Assert.That(IngenientContainer.ReadPackets(IngenientContainer.FromBytes(bytes)).Select(p => p.Data.ToArray()), Is.EqualTo(expected));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void MissingOrInvalidCameraClockDoesNotInventAnInstant() {
+    var record = _Record(AviReaderTests._Jpeg(0));
+    record.AsSpan(26, 19).Clear();
+    var packet = IngenientContainer.ReadPackets(IngenientContainer.FromBytes(record)).Single();
+    Assert.That(IngenientContainer.GetCaptureTime(packet), Is.Null);
+    Assert.That(IngenientContainer.GetCaptureTime(packet with { ContainerPrivateData = default }), Is.Null);
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GenericFileWithCgiExtensionDoesNotMatchTheSignature() {
+    var folder = Directory.CreateTempSubdirectory("ingenient-probe");
+    try {
+      var file = new FileInfo(Path.Combine(folder.FullName, "script.cgi"));
+      File.WriteAllText(file.FullName, "#!/bin/sh\necho hello");
+      Assert.That(VideoFormatRegistry.Detect(file), Is.EqualTo(VideoFormat.Unknown));
+    } finally {
+      folder.Delete(recursive: true);
+    }
+  }
+
+  [Test]
+  [Category("Unit")]
   public void ProbeRequiresBothMarkersAndOpeningCanBeLazy() {
     var record = _Record(AviReaderTests._Jpeg(0));
     Assert.That(IngenientContainer.MatchesSignature(record[..49]), Is.False);
@@ -97,7 +145,7 @@ public sealed class IngenientContainerTests {
     FFmpegOracle.RequireAvailable();
     var folder = Directory.CreateTempSubdirectory("ingenient-oracle");
     try {
-      var jpegs = Enumerable.Range(0, 3).Select(AviReaderTests._Jpeg).ToArray();
+      var jpegs = Enumerable.Range(0, 100).Select(AviReaderTests._Jpeg).ToArray();
       var bytes = jpegs.SelectMany(_Record).ToArray();
       var path = Path.Combine(folder.FullName, "clip.cgi");
       var rawPath = Path.Combine(folder.FullName, "clip.mjpg");
@@ -139,4 +187,91 @@ public sealed class IngenientContainerTests {
       folder.Delete(recursive: true);
     }
   }
+  [Test]
+  [Category("Conformance")]
+  [Category("ExternalTool")]
+  public void FFprobeReportsTheSameStreamsAndPackets() {
+    FFmpegOracle.RequireAvailable();
+    var name = OperatingSystem.IsWindows() ? "ffprobe.exe" : "ffprobe";
+    var besideFfmpeg = Path.Combine(Path.GetDirectoryName(FFmpegOracle.ExecutablePath!) ?? "", name);
+    var ffprobe = File.Exists(besideFfmpeg) ? besideFfmpeg :
+      (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator)
+      .Where(static directory => !string.IsNullOrWhiteSpace(directory))
+      .Select(directory => Path.Combine(directory, name)).FirstOrDefault(File.Exists);
+    if (ffprobe == null)
+      Assert.Ignore("ffprobe is not installed.");
+
+    var folder = Directory.CreateTempSubdirectory("ingenient-ffprobe");
+    try {
+      var bytes = Enumerable.Range(0, 3).SelectMany(i => _Record(AviReaderTests._Jpeg(i))).ToArray();
+      var path = Path.Combine(folder.FullName, "clip.cgi");
+      File.WriteAllBytes(path, bytes);
+      var start = new ProcessStartInfo(ffprobe!) {
+        RedirectStandardOutput = true,
+        RedirectStandardError = true,
+        UseShellExecute = false,
+      };
+      foreach (var argument in new[] {
+        "-v", "error", "-f", "ingenient", "-show_streams", "-show_packets",
+        "-show_data_hash", "sha256", "-of", "json", path,
+      })
+        start.ArgumentList.Add(argument);
+
+      using var process = Process.Start(start)!;
+      var stdout = process.StandardOutput.ReadToEndAsync();
+      var stderr = process.StandardError.ReadToEndAsync();
+      if (!process.WaitForExit(30000)) {
+        process.Kill(entireProcessTree: true);
+        Assert.Fail("ffprobe timed out.");
+      }
+
+      // The reference demuxer can report an invalid header when it reaches EOF.
+      // Complete JSON and exact stream/packet contents, not a clean EOF diagnostic, are the oracle.
+      var json = stdout.Result;
+      Assert.That(json, Is.Not.Empty, stderr.Result);
+      using var result = JsonDocument.Parse(json);
+      var stream = result.RootElement.GetProperty("streams").EnumerateArray().Single();
+      var container = IngenientContainer.FromBytes(bytes);
+      var info = IngenientContainer.Streams(container).Single();
+      Assert.Multiple(() => {
+        Assert.That(stream.GetProperty("codec_name").GetString(), Is.EqualTo("mjpeg"));
+        Assert.That(stream.GetProperty("codec_type").GetString(), Is.EqualTo("video"));
+        Assert.That(stream.GetProperty("width").GetInt32(), Is.EqualTo(info.Width));
+        Assert.That(stream.GetProperty("height").GetInt32(), Is.EqualTo(info.Height));
+        Assert.That(stream.GetProperty("r_frame_rate").GetString(), Is.EqualTo("25/1"));
+        Assert.That(stream.GetProperty("time_base").GetString(), Is.EqualTo("1/1200000"));
+      });
+
+      var expected = result.RootElement.GetProperty("packets").EnumerateArray().ToArray();
+      var actual = IngenientContainer.ReadPackets(container).ToArray();
+      Assert.That(actual, Has.Length.EqualTo(expected.Length));
+      Assert.That(actual, Has.Length.EqualTo(3));
+      for (var i = 0; i < actual.Length; ++i) {
+        var oracle = expected[i];
+        var packet = actual[i];
+        Assert.Multiple(() => {
+          Assert.That(oracle.GetProperty("stream_index").GetInt32(), Is.EqualTo(packet.StreamIndex));
+          Assert.That(_Number(oracle, "size"), Is.EqualTo(packet.Data.Length));
+          Assert.That(oracle.GetProperty("flags").GetString()!.Contains('K'), Is.EqualTo(packet.IsKeyFrame));
+          Assert.That(oracle.GetProperty("data_hash").GetString(),
+            Is.EqualTo("SHA256:" + Convert.ToHexString(SHA256.HashData(packet.Data.Span))).IgnoreCase);
+          // Some raw-video versions omit timestamps rather than synthesising them.
+          // Compare every reported value; the managed playback convention is tested separately.
+          if (_Number(oracle, "pts") is { } pts)
+            Assert.That(packet.PresentationTimestamp, Is.EqualTo(pts));
+          if (_Number(oracle, "dts") is { } dts)
+            Assert.That(packet.DecodeTimestamp, Is.EqualTo(dts));
+          if (_Number(oracle, "duration") is > 0 and var duration)
+            Assert.That(packet.Duration, Is.EqualTo(duration));
+        });
+      }
+    } finally {
+      folder.Delete(recursive: true);
+    }
+  }
+
+  private static long? _Number(JsonElement element, string property)
+    => element.TryGetProperty(property, out var value)
+       && long.TryParse(value.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var number)
+      ? number : null;
 }
