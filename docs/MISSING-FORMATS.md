@@ -993,7 +993,6 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | MSU Lossless Video Codec | Codec | `MSUD` | decode + encode | missing | low | [#1469](https://github.com/Hawkynt/PNGCrushCS/issues/1469) |
 | Pegasus Motion Wavelet 2000 (PVW2) | Codec | `PVW2` | decode + encode | missing | low | [#1479](https://github.com/Hawkynt/PNGCrushCS/issues/1479) |
 | Radius Studio Video (PGVV) | Codec | `PGVV` | decode + encode | missing | low | [#1482](https://github.com/Hawkynt/PNGCrushCS/issues/1482) |
-| Sigmatel Motion Video (SMV JPEG) | Codec | `.smv` | decode + encode | missing | low | [#1486](https://github.com/Hawkynt/PNGCrushCS/issues/1486) |
 | Softimage AVI Reference Codec (SIRF) | Codec | `SIRF` | decode + encode | missing | low | [#1490](https://github.com/Hawkynt/PNGCrushCS/issues/1490) |
 | Strathclyde Compression Transform (SCT4) | Codec | `SCT4` | decode + encode | missing | low | [#1491](https://github.com/Hawkynt/PNGCrushCS/issues/1491) |
 | Sunplus JPEG (SP5X) | Codec | `.avi` | decode + encode | partial | low | [#1492](https://github.com/Hawkynt/PNGCrushCS/issues/1492) |
