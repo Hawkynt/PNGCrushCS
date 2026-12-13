@@ -58,6 +58,72 @@ public sealed class EncoderOracleTests {
   /// <summary>The oracles this fixture knows how to run.</summary>
   private static readonly ConformanceOracle[] _Runnable = [ConformanceOracle.FFmpeg, ConformanceOracle.VidvoxHap];
 
+  /// <summary>
+  /// Checks the packet writer with FFmpeg's native MVI demuxer rather than its RIFF tag table,
+  /// which does not identify Motion Pixels. The one-frame test wrapper is not a production muxer.
+  /// </summary>
+  [TestCase(16, 16, false)]
+  [TestCase(129, 129, true)]
+  [Category("ExternalTool")]
+  public void MotionPixelsPacketsDecodeToTheSameRgb555AsFFmpeg(int width, int height, bool dense) {
+    FFmpegOracle.RequireAvailable();
+    var encoder = FileFormat.Codecs.MotionPixelsVideoEncoder.Create(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Width = width, Height = height,
+      Codec = CodecTag.FromCharacters("MVI1"), TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
+    });
+    var pixels = new byte[width * height * 3];
+    if (dense)
+      new Random(1467).NextBytes(pixels);
+    else
+      for (var i = 0; i < pixels.Length; i += 3) {
+        pixels[i] = 255;
+        pixels[i + 1] = 66;
+      }
+    var frame = new RawImage { Width = width, Height = height, Format = PixelFormat.Rgb24, PixelData = pixels };
+    Assert.That(encoder.TryEncode(frame, 0, out var packet), Is.True);
+    var decoder = FileFormat.Codecs.MotionPixelsVideoDecoder.Create(encoder.DescribeStream());
+    Assert.That(decoder.TryDecode(packet, out var decoded), Is.True);
+    var expected = new byte[width * height * 2];
+    for (var i = 0; i < width * height; ++i) {
+      var rgb = decoded.PixelData;
+      var word = (ushort)(((rgb[3 * i] >> 3) << 10) | ((rgb[3 * i + 1] >> 3) << 5) | (rgb[3 * i + 2] >> 3));
+      System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(expected.AsSpan(2 * i), word);
+    }
+
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".mvi");
+    try {
+      using (var file = File.Create(path))
+      using (var writer = new BinaryWriter(file)) {
+        // FFmpeg libavformat/mvi.c (LGPL-2.1-or-later): version 7 header, one picture,
+        // positive PCM U8 audio size, a 16-bit packet size for a picture under 65536 pixels.
+        writer.Write((byte)7);
+        writer.Write((byte)5);
+        writer.Write((byte)0);
+        writer.Write(1u);
+        writer.Write(40000u);
+        writer.Write((ushort)width);
+        writer.Write((ushort)height);
+        writer.Write((byte)0);
+        writer.Write((ushort)8000);
+        writer.Write(1u);
+        writer.Write((byte)0);
+        writer.Write(1u);
+        writer.Write((ushort)0);
+        writer.Write((byte)0);
+        writer.Write(checked((ushort)packet.Data.Length));
+        writer.Write((byte)128);
+        writer.Write(packet.Data.Span);
+      }
+      // The MVI demuxer can report invalid data when it reads past the final audio/video pair.
+      // Compare native sample bytes and exact frame size even if it reports that terminal condition.
+      var (ok, detail, actual) = FFmpegOracle.TryDecodeUnscaled(path, "rgb555le", maxFrames: 1, tolerateDiagnostics: true);
+      Assert.That(ok, Is.True, detail);
+      Assert.That(actual, Is.EqualTo(expected), detail);
+    } finally {
+      File.Delete(path);
+    }
+  }
+
   // ============================================================================================
   // Checks that need no tool
   // ============================================================================================

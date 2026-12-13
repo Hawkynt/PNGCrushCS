@@ -74,7 +74,7 @@ public sealed class MotionPixelsVideoDecoder : IVideoCodecDecoder<MotionPixelsVi
 
   private void _Decode(ReadOnlySpan<byte> data, ushort[] canvas) {
     var reader = new Reader(data);
-    var map = new int[canvas.Length];
+    var map = new byte[canvas.Length];
     if ((this._flags & 2) != 0)
       this._ReadMap(ref reader, map, canvas, false);
     this._ReadMap(ref reader, map, canvas, true);
@@ -179,7 +179,7 @@ public sealed class MotionPixelsVideoDecoder : IVideoCodecDecoder<MotionPixelsVi
       }
   }
 
-  private void _ReadMap(ref Reader reader, int[] map, ushort[] canvas, bool fill) {
+  private void _ReadMap(ref Reader reader, byte[] map, ushort[] canvas, bool fill) {
     var large = reader.Read(12);
     var small = reader.Read(12);
     for (var i = 0; i < large + small; ++i) {
@@ -193,7 +193,7 @@ public sealed class MotionPixelsVideoDecoder : IVideoCodecDecoder<MotionPixelsVi
       w = Math.Min(w, this._width - offset % this._width);
       h = Math.Min(h, this._height - offset / this._width);
       for (var row = 0; row < h; ++row, offset += this._width) {
-        map[offset] = w;
+        map[offset] = unchecked((byte)w); // the reference map stores eight-bit run lengths
         if (fill)
           canvas.AsSpan(offset, w).Fill((ushort)color);
       }
