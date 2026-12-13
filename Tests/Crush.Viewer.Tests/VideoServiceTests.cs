@@ -81,6 +81,34 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void IntelH263CanBeConvertedOpenedSteppedAndRemuxed() {
+    using var scratch = new ScratchFolder("video-i263");
+    var (source, _) = _Film(scratch.Directory, "src.avi");
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "i263.avi"));
+    var result = VideoService.Convert(source, VideoFormat.Avi, CodecTag.FromCharacters("I263"), target, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+
+    var expected = _Frames(target);
+    var opened = VideoService.Open(target);
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened!.CodecName, Is.EqualTo("Intel H.263 (I263)"));
+    Assert.That(opened.FrameCount, Is.EqualTo(_FRAMES));
+    Assert.That(expected, Has.Count.EqualTo(_FRAMES));
+    for (var i = _FRAMES - 1; i >= 0; --i)
+      Assert.That(opened.Frame(i)!.ToRgb24(), Is.EqualTo(expected[i]));
+
+    var remuxed = new FileInfo(Path.Combine(scratch.Directory.FullName, "i263.mkv"));
+    var remux = VideoService.Convert(target, VideoFormat.Matroska, codec: null, remuxed, overwrite: false);
+    Assert.That(remux.Succeeded, Is.True, remux.Message);
+    Assert.That(_Frames(remuxed), Is.EqualTo(expected));
+
+    var back = new FileInfo(Path.Combine(scratch.Directory.FullName, "i263-zmbv.avi"));
+    var converted = VideoService.Convert(target, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), back, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    Assert.That(_Frames(back), Is.EqualTo(expected));
+  }
+
+  [Test]
   public void AVideoOpensWithOneFramePerPictureAndItsOwnFrameRate() {
     using var scratch = new ScratchFolder("video-open");
     var (file, pictures) = _Film(scratch.Directory, "clip.avi");
