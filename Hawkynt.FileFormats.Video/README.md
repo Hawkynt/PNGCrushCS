@@ -323,6 +323,12 @@ undocumented; the vendor binary has not yet been measured. See the
 [Luna evidence and container contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/luna-codec-spec.md)
 for the source and oracle acquisition plan.
 
+**Pegasus Motion Wavelet 2000 (`PVW2`):** no decoder or encoder is registered. The proprietary
+VfW module has been located but not exercised; the published descriptions do not define its
+bitstream. The generic AVI and Matroska VfW paths can carry opaque packets without decoding.
+See the [investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#pegasus-motion-wavelet-2000-pvw2-identity-known-frame-coding-not-recovered)
+and [issue #1479](https://github.com/Hawkynt/PNGCrushCS/issues/1479) for the remaining evidence.
+
 ### Adapted from somebody else's code, and named
 
 Forty-six decoders are adaptations of FFmpeg's own LGPL-2.1-or-later decoders rather than
