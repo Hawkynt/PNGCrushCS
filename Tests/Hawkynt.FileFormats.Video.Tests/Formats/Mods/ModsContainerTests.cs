@@ -142,6 +142,18 @@ public sealed class ModsContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void CutBeforeIndexReturnsCompleteRecordsThenReportsTruncation() {
+    var file = Fixture()[..66];
+    var container = ModsContainer.FromBytes(file);
+    using var packets = ModsContainer.ReadPackets(container).GetEnumerator();
+    Assert.That(packets.MoveNext(), Is.True);
+    Assert.That(packets.Current.Data.ToArray(), Is.EqualTo(new byte[] { 0x78, 0x56, 0x34, 0x12 }));
+    Assert.Throws<InvalidDataException>(() => packets.MoveNext());
+    Assert.Throws<InvalidDataException>(() => container.ReadFromKeyFrame(0));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void InvalidIndexAndMissingIndexAreRefused() {
     var file = Fixture();
     Assert.Throws<InvalidDataException>(() => ModsContainer.FromBytes(file[..^1]));
