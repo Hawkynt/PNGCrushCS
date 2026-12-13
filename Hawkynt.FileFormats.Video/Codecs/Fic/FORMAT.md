@@ -12,7 +12,7 @@ A 32x32 BGRA cursor, when present, begins at absolute byte 59, with little-endia
 
 ## Observable behaviour
 
-- Given a single slice of six zero-coefficient blocks at 16x16, decoding yields 384 samples of value 128.
+- Given a single slice of six zero-coefficient blocks at 16x16, decoding yields 384 samples of value 0.
 - Given a decoded picture and a skipped block or repeat packet, decoding retains the corresponding previous samples; a repeat before a reference is rejected.
 - Given a valid cursor on a coded picture, the displayed image changes but the clean prediction does not; suppressing the cursor leaves the clean image.
 - Given invalid slice lengths, missing reference, excessive coefficient counts or truncated bit fields, decoding rejects the packet without modifying the previous picture.
