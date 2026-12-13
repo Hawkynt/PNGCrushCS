@@ -5427,6 +5427,10 @@ Rung 1: FFmpeg's LGPL-2.1-or-later [luodatdec.c](https://ffmpeg.org/doxygen/trun
 Synthetic records test multi-camera packet order, 64-bit PTS, key flags, strict signature probing, zero-length termination and bounded damage recovery.
 The independently documented [16-camera sample](https://github.com/tracewind-world/multicam-dump-player/blob/a52da4794958619d31e6aaa35a9d972419b97899/docs/FORMAT.md) is not bundled. The opt-in LUODAT_SAMPLES test compares ffprobe raw packet sizes, SHA-256, timestamps, flags, stream indices and time bases. The source bytes were inspected separately: 2,107 complete records, 66 key flags, 16 streams, 352×288 at 16 fps, and the same trailing header marker on every record. The optional pinned-sample test records those observations without bundling the footage. The C# and ffprobe comparisons have not yet been executed on that real sample. No proprietary writer or audio/index interpretation is claimed.
 
+## VideoGram VGM1/VGM2 container
+
+Sourcing rung 4: the published [VGM layout](https://wiki.multimedia.cx/index.php?title=VGM&oldid=15527) is a reverse-engineering description by [Kostya Shishkov](https://codecs.multimedia.cx/2021/02/done-with-vgm-xvd/), not a normative vendor specification. No licence-compatible demuxer was found, and no third-party implementation code was reused. The [native corpus](https://samples.ffmpeg.org/internets/bha-xvd-vg2/) lists both VGM1 and VGM2 files; the VTLP-VGPX archive contains AVI instead. Binary sample retrieval and vendor playback could not be performed. Unit fixtures are independent handwritten examples of the documented framing, not measurements from an external oracle. They cover stream declarations, geometry, millisecond timestamps, both byte orders, packet-size field widths, repeatable traversal and malformed input. No claim is made for index semantics, key-frame detection, the proprietary codecs, muxing or viewer playback. See [SPEC.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Vgm/SPEC.md) for precise limitations.
+
 ## 📜 License
 
 LGPL-3.0-or-later.
