@@ -71,6 +71,45 @@ public sealed class CineContainerTests {
     Assert.Throws<InvalidDataException>(() => CineContainer.FromBytes(hugeCount));
   }
 
+  [TestCase(8, 0)]
+  [TestCase(16, 0)]
+  [TestCase(8, 4)]
+  [TestCase(16, 5)]
+  [Category("Unit")]
+  public void RawCodecRetainsSamples(int depth, int cfa) {
+    var stream = CineContainer.CreateRawStream(2, 2, depth, 25, (uint)cfa);
+    var raw = depth == 8 ? new byte[] { 1, 128, 254, 255 } : new byte[] { 1, 0, 0, 128, 254, 255, 255, 255 };
+    var decoder = VideoFormatRegistry.CreateDecoder(stream);
+    Assert.That(decoder.TryDecode(new CodedPacket(0, raw, 0, 0, IsKeyFrame: true), out var image), Is.True);
+    if (cfa != 0) {
+      Assert.That(image.Format, Is.EqualTo(PixelFormat.Cfa16));
+      Assert.That(image.CfaInfo, Is.EqualTo(new RawCfaInfo(cfa == 4 ? RawCfaPattern.Rggb : RawCfaPattern.Grbg, depth)));
+    } else
+      Assert.That(image.Format, Is.EqualTo(depth == 8 ? PixelFormat.Gray8 : PixelFormat.Gray16));
+    var encoder = VideoFormatRegistry.CreateEncoder(stream);
+    Assert.That(encoder.TryEncode(image, 0, out var encoded), Is.True);
+    Assert.That(encoded.Data.ToArray(), Is.EqualTo(raw));
+  }
+
+  [TestCase(0x100u)]
+  [TestCase(0x400u)]
+  [Category("Unit")]
+  public void PackedCfaKeepsLinearizedSamples(uint compression) {
+    var file = _Fixture(1);
+    BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(4), 2);
+    _U32(file, 60, compression);
+    _U32(file, 84 + 0x328, 4);
+    _U32(file, 84 + 0x380, 12);
+    var stream = CineContainer.Streams(CineContainer.FromBytes(file)).Single();
+    var decoder = VideoFormatRegistry.CreateDecoder(stream);
+    var packed = compression == 0x100 ? new byte[] { 0, 4, 0, 7, 255 } : new byte[] { 0, 0x1A, 0xBC, 0x12, 0x3F, 0xFF };
+    Assert.That(decoder.TryDecode(new CodedPacket(0, packed, 0, 0, IsKeyFrame: true), out var frame), Is.True);
+    Assert.That(frame.CfaInfo, Is.EqualTo(new RawCfaInfo(RawCfaPattern.Rggb, 12)));
+    var expected = compression == 0x100 ? new ushort[] { 2, 64, 5, 4095 } : new ushort[] { 1, 0xABC, 0x123, 4095 };
+    var samples = Enumerable.Range(0, 4).Select(i => BinaryPrimitives.ReadUInt16LittleEndian(frame.PixelData.AsSpan(i * 2))).ToArray();
+    Assert.That(samples, Is.EqualTo(expected));
+  }
+
   private static byte[] _Fixture(int version) {
     const int setup = 84;
     const int setupLength = 900;
