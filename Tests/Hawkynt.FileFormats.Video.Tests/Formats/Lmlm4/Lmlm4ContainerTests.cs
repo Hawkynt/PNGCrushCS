@@ -155,10 +155,8 @@ public sealed class Lmlm4ContainerTests {
       var elementaryPath = Path.Combine(dir.FullName, "clip.m4v");
       File.WriteAllBytes(capturePath, recording);
       File.WriteAllBytes(elementaryPath, elementary);
-      var (probeOk, probeDetail) = FFmpegOracle.TryDecodeFirstFrame(capturePath, 32, 24, "lmlm4");
-      Assert.That(probeOk, Is.True, probeDetail);
-      var (rawOk, rawDetail, rawRgb) = FFmpegOracle.TryDecodeUnscaled(elementaryPath, "rgb24");
-      var (captureOk, captureDetail, captureRgb) = FFmpegOracle.TryDecodeUnscaled(capturePath, "rgb24");
+      var (rawOk, rawDetail, rawRgb) = FFmpegOracle.TryDecodePictures(elementaryPath, 32, 24, 3, "m4v");
+      var (captureOk, captureDetail, captureRgb) = FFmpegOracle.TryDecodePictures(capturePath, 32, 24, 3, "lmlm4");
       Assert.That(rawOk, Is.True, rawDetail);
       Assert.That(captureOk, Is.True, captureDetail);
       Assert.That(captureRgb, Is.EqualTo(rawRgb));
