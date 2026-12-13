@@ -9,6 +9,11 @@ public readonly record struct KoalaCompressedFile : IImageFormatReader<KoalaComp
 
   static string IImageFormatMetadata<KoalaCompressedFile>.PrimaryExtension => ".gg";
   static string[] IImageFormatMetadata<KoalaCompressedFile>.FileExtensions => [".gg"];
+
+  /// <summary>Koala Painter loads at $6000; a file under <c>.gg</c> that does not is a Game Gear tile set.</summary>
+  static bool? IImageFormatMetadata<KoalaCompressedFile>.MatchesContent(ReadOnlySpan<byte> data)
+    => data.Length >= 2 && data[0] == 0x00 && data[1] == 0x60 ? null : false;
+
   static KoalaCompressedFile IImageFormatReader<KoalaCompressedFile>.FromSpan(ReadOnlySpan<byte> data) => KoalaCompressedReader.FromSpan(data);
   static byte[] IImageFormatWriter<KoalaCompressedFile>.ToBytes(KoalaCompressedFile file) => KoalaCompressedWriter.ToBytes(file);
 

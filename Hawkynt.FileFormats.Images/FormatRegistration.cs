@@ -53,7 +53,10 @@ internal static partial class FormatRegistration {
       LoadRawImageFromBytes: bytes => { try { return FormatIO.Decode<T>(bytes); } catch { return null; } },
       ConvertFromRawImage: null,
       VideoModes: T.VideoModes,
-      LoadRawImageOrThrow: FormatIO.Decode<T>);
+      LoadRawImageOrThrow: FormatIO.Decode<T>) {
+      MatchesContent = data => T.MatchesContent(data),
+      TryParse = _TryParse<T>,
+    };
     FormatRegistry.Register(entry);
   }
 
@@ -86,8 +89,20 @@ internal static partial class FormatRegistration {
       WriteToFile: FormatIO.WriteToFile<T>) {
       TypedWriteCapabilities = typedWriteCapabilities,
       VerifiedBy = verifiedBy,
+      MatchesContent = data => T.MatchesContent(data),
+      TryParse = _TryParse<T>,
     };
     FormatRegistry.Register(entry);
+  }
+
+  /// <summary>Whether the reader accepts the bytes; the parse is discarded.</summary>
+  private static bool _TryParse<T>(byte[] data) where T : IImageFormatReader<T> {
+    try {
+      _ = T.FromSpan(data);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   /// <summary>

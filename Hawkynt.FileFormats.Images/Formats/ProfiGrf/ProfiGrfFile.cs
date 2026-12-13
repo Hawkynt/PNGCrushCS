@@ -48,6 +48,11 @@ public readonly record struct ProfiGrfFile
 
   static string IImageFormatMetadata<ProfiGrfFile>.PrimaryExtension => ".grf";
   static string[] IImageFormatMetadata<ProfiGrfFile>.FileExtensions => [".grf"];
+
+  /// <summary>The ten-byte header every Profi picture opens with.</summary>
+  static bool? IImageFormatMetadata<ProfiGrfFile>.MatchesSignature(ReadOnlySpan<byte> header)
+    => header.StartsWith(Signature);
+
   static ProfiGrfFile IImageFormatReader<ProfiGrfFile>.FromSpan(ReadOnlySpan<byte> data)
     => ProfiGrfReader.FromSpan(data);
   static byte[] IImageFormatWriter<ProfiGrfFile>.ToBytes(ProfiGrfFile file)

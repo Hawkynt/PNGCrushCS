@@ -9,6 +9,11 @@ public readonly record struct ZxMulticolorFile : IImageFormatReader<ZxMulticolor
 
   static string IImageFormatMetadata<ZxMulticolorFile>.PrimaryExtension => ".mlt";
   static string[] IImageFormatMetadata<ZxMulticolorFile>.FileExtensions => [".mlt", ".mc"];
+
+  /// <summary>Exactly 12288 bytes, which is what tells it from the C64 picture sharing <c>.mlt</c>.</summary>
+  static bool? IImageFormatMetadata<ZxMulticolorFile>.MatchesContent(ReadOnlySpan<byte> data)
+    => data.Length == ZxMulticolorReader.FileSize;
+
   static ZxMulticolorFile IImageFormatReader<ZxMulticolorFile>.FromSpan(ReadOnlySpan<byte> data) => ZxMulticolorReader.FromSpan(data);
 
   /// <summary>The one size this format holds, which its writer accepts and no other.</summary>

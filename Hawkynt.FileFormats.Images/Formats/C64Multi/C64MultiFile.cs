@@ -9,6 +9,11 @@ public readonly record struct C64MultiFile : IImageFormatReader<C64MultiFile>, I
 
   static string IImageFormatMetadata<C64MultiFile>.PrimaryExtension => ".ocp";
   static string[] IImageFormatMetadata<C64MultiFile>.FileExtensions => [".ocp", ".hires", ".ami"];
+
+  /// <summary>One of the two Art Studio file sizes; Amica Paint, sharing <c>.ami</c>, is packed and never comes to either.</summary>
+  static bool? IImageFormatMetadata<C64MultiFile>.MatchesContent(ReadOnlySpan<byte> data)
+    => data.Length is ArtStudioHiresFileSize or ArtStudioMultiFileSize;
+
   static C64MultiFile IImageFormatReader<C64MultiFile>.FromSpan(ReadOnlySpan<byte> data) => C64MultiReader.FromSpan(data);
   static VideoMode[] IImageFormatMetadata<C64MultiFile>.VideoModes => [
     new("Default", [(320, 200)])

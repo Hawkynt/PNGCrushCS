@@ -42,6 +42,61 @@ public static class MacPaintReader {
   
   }
 
+  /// <summary>Whether the bytes are laid out as a MacPaint document, without decoding them.</summary>
+  /// <remarks>
+  /// MacPaint has no signature: a 512-byte header of version and brush patterns, optionally behind a
+  /// MacBinary header, then PackBits that expands to exactly 720 rows of 72 bytes. Walking the
+  /// PackBits counts, without writing a pixel, is what tells it from the other formats sharing
+  /// <c>.pnt</c> and <c>.mac</c>: the stream has to land on the 51840th byte exactly, never run past
+  /// the end of the file, and leave no more than block padding (or, behind MacBinary, the rest of the
+  /// data fork) after it.
+  /// </remarks>
+  public static bool HasPaintStructure(ReadOnlySpan<byte> data) {
+    if (_LandsExactly(data, 0, data.Length))
+      return true;
+
+    if (data.Length <= 128 + MacPaintHeader.StructSize || data[0] != 0 || data[1] is < 1 or > 63)
+      return false;
+
+    var dataFork = (long)((data[83] << 24) | (data[84] << 16) | (data[85] << 8) | data[86]);
+    var end = dataFork > 0 && 128 + dataFork <= data.Length ? (int)(128 + dataFork) : data.Length;
+    return _LandsExactly(data, 128, end);
+  }
+
+  private const int _MAX_PADDING = 4096;
+
+  private static bool _LandsExactly(ReadOnlySpan<byte> data, int offset, int end) {
+    var index = offset + MacPaintHeader.StructSize;
+    if (index >= end)
+      return false;
+
+    var produced = 0;
+    while (produced < _EXPECTED_PIXEL_DATA_SIZE) {
+      if (index >= end)
+        return false;
+
+      int control = data[index++];
+      if (control == 128)
+        continue;
+
+      int count;
+      if (control < 128) {
+        count = control + 1;
+        index += count;
+      } else {
+        count = 257 - control;
+        ++index;
+      }
+
+      if (index > end)
+        return false;
+
+      produced += count;
+    }
+
+    return produced == _EXPECTED_PIXEL_DATA_SIZE && end - index <= _MAX_PADDING;
+  }
+
   public static MacPaintFile FromBytes(byte[] data) {
     ArgumentNullException.ThrowIfNull(data);
     return FromSpan(data);

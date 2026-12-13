@@ -12,6 +12,10 @@ namespace FileFormat.PmView;
 /// <c>.pm</c> was claimed only by Print Master, which is a different format under the same name and
 /// read this one's header as a picture 150192 by 22341.
 /// </remarks>
+[FormatMagicBytes([0x56, 0x49, 0x45, 0x57, 0x00, 0x00])]
+// "VIEW" and the high word of the plane count outrank Jovian VI's two-letter "VI", which it begins
+// with; the zero word keeps a Radiance header opening with a "VIEW=" line out.
+[FormatDetectionPriority(90)]
 [VerifiedBy(ConformanceOracle.XnView)]
 public readonly record struct PmViewFile
   : IImageFormatReader<PmViewFile>, IImageToRawImage<PmViewFile>,
