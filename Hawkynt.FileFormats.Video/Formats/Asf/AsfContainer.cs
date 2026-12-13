@@ -9,9 +9,9 @@ namespace FileFormat.Asf;
 /// An ASF file taken apart into the streams it declares and the packets it holds — and nothing else.
 /// </summary>
 /// <remarks>
-/// Advanced Systems Format is one format under three extensions: <c>.asf</c> is the format's own name,
+/// Advanced Systems Format is one format under several extensions: <c>.asf</c> is the format's own name,
 /// <c>.wmv</c> is an ASF whose first stream carries pictures and <c>.wma</c> one whose streams carry
-/// only sound. Nothing in the file distinguishes them, so nothing here does either — the extension is
+/// only sound. DVR-MS uses the same signature with Stream Buffer Engine extensions. The extension is
 /// the writer's hint about what is inside, and what is inside is answered by reading the streams.
 /// <para/>
 /// This container knows where every packet is and not one thing about what is inside any of them. It
@@ -28,7 +28,7 @@ namespace FileFormat.Asf;
 /// packet count it produced would disagree with every other tool's.
 /// </remarks>
 [FormatMagicBytes([0x30, 0x26, 0xB2, 0x75, 0x8E, 0x66, 0xCF, 0x11, 0xA6, 0xD9, 0x00, 0xAA, 0x00, 0x62, 0xCE, 0x6C])]
-[FormatMimeType("video/x-ms-asf", "video/x-ms-wmv", "audio/x-ms-wma", "video/x-ms-wm", "application/vnd.ms-asf")]
+[FormatMimeType("video/x-ms-asf", "video/x-ms-wmv", "audio/x-ms-wma", "video/x-ms-wm", "application/vnd.ms-asf", "video/x-ms-dvr")]
 public sealed class AsfContainer : IVideoContainerReader<AsfContainer> {
 
   /// <summary>Every stream the file declares, in declaration order.</summary>
@@ -72,7 +72,7 @@ public sealed class AsfContainer : IVideoContainerReader<AsfContainer> {
 
   public static string PrimaryExtension => ".asf";
 
-  public static string[] FileExtensions => [".asf", ".wmv", ".wma", ".wm", ".wmx", ".asx"];
+  public static string[] FileExtensions => [".asf", ".wmv", ".wma", ".wm", ".wmx", ".asx", ".dvr-ms"];
 
   /// <summary>An ASF file begins with the Header Object's identifier and nothing else does.</summary>
   public static bool? MatchesSignature(ReadOnlySpan<byte> header)

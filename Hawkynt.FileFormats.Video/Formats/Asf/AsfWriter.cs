@@ -42,7 +42,7 @@ public sealed class AsfWriter : IVideoContainerWriter<AsfWriter> {
   }
 
   public static string PrimaryExtension => ".asf";
-  public static string[] FileExtensions => [".asf", ".wmv", ".wma", ".wm", ".wmx", ".asx"];
+  public static string[] FileExtensions => [".asf", ".wmv", ".wma", ".wm", ".wmx", ".asx", ".dvr-ms"];
 
   public static AsfWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) => new(streams, metadata);
 
@@ -110,7 +110,8 @@ public sealed class AsfWriter : IVideoContainerWriter<AsfWriter> {
       streamObjects[i] = _StreamProperties(this._streams[i], i + 1);
 
     var content = _ContentDescription(this._metadata);
-    var childCount = 1 + streamObjects.Length + (content.Length == 0 ? 0 : 1);
+    var extendedContent = _RecordingAttributes(this._metadata);
+    var childCount = 1 + streamObjects.Length + (content.Length == 0 ? 0 : 1) + (extendedContent.Length == 0 ? 0 : 1);
 
     var data = _DataObject(fileId, packetBytes);
     var header = _HeaderObject(
@@ -119,7 +120,7 @@ public sealed class AsfWriter : IVideoContainerWriter<AsfWriter> {
         fileId, 0, creationFileTime, checked((ulong)packetBytes.Length), checked((ulong)Math.Max(0, declaredDurationTicks)),
         checked((uint)minimumPacket), checked((uint)maximumPacket)),
       streamObjects,
-      content);
+      content, extendedContent);
 
     var fileSize = checked((ulong)header.Length + (ulong)data.Length);
     header = _HeaderObject(
@@ -128,7 +129,7 @@ public sealed class AsfWriter : IVideoContainerWriter<AsfWriter> {
         fileId, fileSize, creationFileTime, checked((ulong)packetBytes.Length), checked((ulong)Math.Max(0, declaredDurationTicks)),
         checked((uint)minimumPacket), checked((uint)maximumPacket)),
       streamObjects,
-      content);
+      content, extendedContent);
 
     var result = new byte[checked(header.Length + data.Length)];
     header.CopyTo(result, 0);
@@ -136,7 +137,7 @@ public sealed class AsfWriter : IVideoContainerWriter<AsfWriter> {
     return result;
   }
 
-  private static byte[] _HeaderObject(int childCount, byte[] fileProperties, byte[][] streams, byte[] content) {
+  private static byte[] _HeaderObject(int childCount, byte[] fileProperties, byte[][] streams, byte[] content, byte[] extendedContent) {
     using var body = new MemoryStream();
     ContainerWriterTools.WriteUInt32LittleEndian(body, checked((uint)childCount));
     body.WriteByte(1);
@@ -146,6 +147,8 @@ public sealed class AsfWriter : IVideoContainerWriter<AsfWriter> {
       body.Write(stream);
     if (content.Length != 0)
       body.Write(content);
+    if (extendedContent.Length != 0)
+      body.Write(extendedContent);
     return _Object(AsfGuid.Header, body.ToArray());
   }
 
@@ -294,6 +297,36 @@ public sealed class AsfWriter : IVideoContainerWriter<AsfWriter> {
     foreach (var value in encoded)
       body.Write(value);
     return _Object(AsfGuid.ContentDescription, body.ToArray());
+  }
+
+  private static byte[] _RecordingAttributes(VideoMetadata metadata) {
+    using var body = new MemoryStream();
+    ContainerWriterTools.WriteUInt16LittleEndian(body, 0);
+    var count = 0;
+    foreach (var entry in metadata.TextEntries) {
+      DvrMsAttributes.RefuseProtected(entry.Keyword, entry.Text);
+      if (!DvrMsAttributes.IsRecordingAttribute(entry.Keyword))
+        continue;
+
+      var name = Encoding.Unicode.GetBytes(entry.Keyword + '\0');
+      var value = Encoding.Unicode.GetBytes(entry.Text + '\0');
+      if (name.Length > ushort.MaxValue || value.Length > ushort.MaxValue || count == ushort.MaxValue)
+        throw new NotSupportedException("DVR-MS recording attributes exceed ASF descriptor limits.");
+
+      ContainerWriterTools.WriteUInt16LittleEndian(body, (ushort)name.Length);
+      body.Write(name);
+      ContainerWriterTools.WriteUInt16LittleEndian(body, 0); // Unicode string
+      ContainerWriterTools.WriteUInt16LittleEndian(body, (ushort)value.Length);
+      body.Write(value);
+      ++count;
+    }
+
+    if (count == 0)
+      return [];
+
+    body.Position = 0;
+    ContainerWriterTools.WriteUInt16LittleEndian(body, (ushort)count);
+    return _Object(AsfGuid.ExtendedContentDescription, body.ToArray());
   }
 
   private static byte[] _Object(ReadOnlySpan<byte> guid, byte[] body) {
