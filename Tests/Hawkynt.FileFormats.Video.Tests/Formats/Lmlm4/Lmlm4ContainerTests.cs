@@ -122,7 +122,7 @@ public sealed class Lmlm4ContainerTests {
   [Category("Conformance")]
   [Category("ExternalTool")]
   public void FFmpegReadsTheSamePicturesFromConstructedRecordsAndElementaryStream() {
-    FFmpegOracle.RequireAvailable();
+    StreamingOracle.Require("lmlm4", "m4v");
     var encoder = VideoFormatRegistry.CreateEncoder(new() {
       Index = 0,
       Kind = MediaStreamKind.Video,
@@ -142,19 +142,54 @@ public sealed class Lmlm4ContainerTests {
     var elementary = VideoFormatRegistry.Mux(VideoFormat.Mpeg4Video, [encoder.DescribeStream()], packets);
     var rawContainer = FileFormat.Mpeg4Video.Mpeg4VideoContainer.FromBytes(elementary);
     var rawPackets = FileFormat.Mpeg4Video.Mpeg4VideoContainer.ReadPackets(rawContainer).ToArray();
-    var recording = rawPackets.SelectMany(p => _Record(p.IsKeyFrame ? (ushort)0 : (ushort)1, p.Data.ToArray())).ToArray();
-
-    Assert.That(VideoFormatRegistry.Detect(recording), Is.EqualTo(VideoFormat.Lmlm4));
-    var demuxed = VideoFormatRegistry.ReadPackets(recording).ToArray();
-    Assert.That(demuxed.Select(p => p.Data.ToArray()), Is.EqualTo(rawPackets.Select(p => p.Data.ToArray())));
-    Assert.That(VideoFormatRegistry.DecodeFrames(recording).Count(), Is.EqualTo(3));
+    Assert.That(rawPackets, Has.Length.EqualTo(3));
 
     var dir = Directory.CreateTempSubdirectory("lmlm4-oracle");
     try {
+      // MPEG-1 Layer II at 128 kbit/s and 48 kHz occupies 384 bytes per unpadded frame.
+      // Let the independent encoder supply real audio bytes rather than making up a frame body.
+      StreamingOracle.FFmpeg(dir.FullName, "-f lavfi -i sine=frequency=440:sample_rate=48000 -frames:a 3 -c:a mp2 -b:a 128k -f mp2 audio.mp2");
+      var audioPath = Path.Combine(dir.FullName, "audio.mp2");
+      var audio = File.ReadAllBytes(audioPath);
+      Assert.That(audio, Has.Length.EqualTo(3 * 384));
+
+      var recording = new System.Collections.Generic.List<byte>();
+      for (var i = 0; i < rawPackets.Length; ++i) {
+        var p = rawPackets[i];
+        recording.AddRange(_Record(p.IsKeyFrame ? (ushort)0 : (ushort)1, p.Data.ToArray()));
+        recording.AddRange(_Record(4, audio.AsSpan(i * 384, 384).ToArray()));
+      }
+
+      var capture = recording.ToArray();
+      Assert.That(VideoFormatRegistry.Detect(capture), Is.EqualTo(VideoFormat.Lmlm4));
+      var demuxed = VideoFormatRegistry.ReadPackets(capture).ToArray();
+      Assert.That(demuxed.Where(p => p.StreamIndex == 0).Select(p => p.Data.ToArray()), Is.EqualTo(rawPackets.Select(p => p.Data.ToArray())));
+      Assert.That(demuxed.Where(p => p.StreamIndex == 1).SelectMany(p => p.Data.ToArray()), Is.EqualTo(audio));
+      Assert.That(VideoFormatRegistry.DecodeFrames(capture).Count(), Is.EqualTo(3));
+
       var capturePath = Path.Combine(dir.FullName, "clip.lmlm4");
       var elementaryPath = Path.Combine(dir.FullName, "clip.m4v");
-      File.WriteAllBytes(capturePath, recording);
+      File.WriteAllBytes(capturePath, capture);
       File.WriteAllBytes(elementaryPath, elementary);
+
+      // Suppress FFmpeg's timestamp synthesis and codec parser: compare the recorder's own packets.
+      var expectedPackets = StreamingOracle.Packets(capturePath, "-f lmlm4 -fflags +noparse+nofillin");
+      Assert.That(StreamingOracle.Ours(demuxed), Is.EqualTo(expectedPackets));
+      var expectedStreams = StreamingOracle.Streams(capturePath, "-f lmlm4");
+      var actualStreams = VideoFormatRegistry.ReadStreams(capture);
+      Assert.Multiple(() => {
+        Assert.That(expectedStreams.Select(s => s.Codec), Is.EqualTo(new[] { "mpeg4", "mp2" }));
+        Assert.That(actualStreams[0].Width, Is.EqualTo(expectedStreams[0].Width));
+        Assert.That(actualStreams[0].Height, Is.EqualTo(expectedStreams[0].Height));
+        Assert.That(actualStreams[1].SampleRate, Is.EqualTo(48000));
+        Assert.That(actualStreams[1].Channels, Is.EqualTo(1));
+      });
+
+      StreamingOracle.FFmpeg(dir.FullName, "-f lmlm4 -i clip.lmlm4 -map 0:a:0 -c:a copy -f mp2 copied.mp2");
+      Assert.That(File.ReadAllBytes(Path.Combine(dir.FullName, "copied.mp2")), Is.EqualTo(audio));
+      StreamingOracle.FFmpeg(dir.FullName, "-f mp3 -i audio.mp2 -map 0:a:0 -c:a pcm_s16le -f s16le source.pcm");
+      StreamingOracle.FFmpeg(dir.FullName, "-f lmlm4 -i clip.lmlm4 -map 0:a:0 -c:a pcm_s16le -f s16le capture.pcm");
+      Assert.That(File.ReadAllBytes(Path.Combine(dir.FullName, "capture.pcm")), Is.EqualTo(File.ReadAllBytes(Path.Combine(dir.FullName, "source.pcm"))));
       var (rawOk, rawDetail, rawRgb) = FFmpegOracle.TryDecodePictures(elementaryPath, 32, 24, 3, "m4v");
       var (captureOk, captureDetail, captureRgb) = FFmpegOracle.TryDecodePictures(capturePath, 32, 24, 3, "lmlm4");
       Assert.That(rawOk, Is.True, rawDetail);
