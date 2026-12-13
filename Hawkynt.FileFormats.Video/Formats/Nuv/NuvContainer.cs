@@ -172,6 +172,8 @@ public sealed class NuvContainer : IVideoContainerReader<NuvContainer> {
       at += record.Length;
       var header = record.Span[..RecordSize];
       var type = header[0];
+      if (type == 'S' && header[1] == 'M')
+        throw new NotSupportedException("NUV S/M dynamic file header changes cannot be represented by a fixed stream description.");
       if (type is (byte)'R' or (byte)'S' or (byte)'Q' or (byte)'K')
         continue;
       var stream = type switch {

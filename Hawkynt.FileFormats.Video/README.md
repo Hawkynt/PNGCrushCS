@@ -298,7 +298,7 @@ mistaken for evidence.
 
 ### Not supported, and why
 
-NUV packet copy supports native NuppelVideo and MythTV MPEG-4, RAWA PCM, LAME MP3 and opaque text. Native RTjpeg/LZO picture decoding and encoding are tracked in [#1474](https://github.com/Hawkynt/PNGCrushCS/issues/1474); the muxer does not encode frames. Unknown record types and unsupported mux codec tags are refused. Original sync records and Q/K indexes are not reproduced; seeking validates MythTV Q offsets against actual record boundaries and caches safe keyframes, falling back to a scan-built index. Real recordings and external mux verification remain outstanding. See the [NUV specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Nuv/SPEC.md).
+NUV packet copy supports native NuppelVideo and MythTV MPEG-4, RAWA PCM, LAME MP3 and opaque text. Native RTjpeg/LZO picture decoding and encoding are tracked in [#1474](https://github.com/Hawkynt/PNGCrushCS/issues/1474); the muxer does not encode frames. Unknown record types and unsupported mux codec tags are refused. The muxer regenerates R/S-V sync records and sparse MythTV Q indexes; original K ordinal corrections and other sync records are not reproduced. Seeking validates Q offsets and caches safe keyframes, falling back to a scan-built index. Dynamic S/M header changes are refused by name. Real recordings and external mux verification remain outstanding. See the [NUV specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Nuv/SPEC.md).
 
 The package claims the whole domain, so a codec it does not decode is a stated result and not a
 silence. Every codec this table used to hold is decoded now. Each had been investigated against real

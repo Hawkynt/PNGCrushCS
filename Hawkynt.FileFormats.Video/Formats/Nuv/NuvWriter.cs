@@ -14,6 +14,9 @@ public sealed class NuvWriter : IVideoContainerWriter<NuvWriter> {
   private readonly MemoryStream _output = new();
   private readonly byte[] _header;
   private readonly int[] _counts = new int[3];
+  private readonly int _keyFrameDistance;
+  private readonly int _extensionOffset = -1;
+  private readonly List<(long Offset, int Number)> _seekTable = [];
   private bool _finished;
 
   private NuvWriter(IReadOnlyList<MediaStreamInfo> streams) {
@@ -71,8 +74,10 @@ public sealed class NuvWriter : IVideoContainerWriter<NuvWriter> {
       (myth ? "0.07\0"u8 : "0.05\0"u8).CopyTo(header[12..]);
       header[36] = (byte)'P';
       _PutDouble(header[40..], video == null ? 1 : (double)video.Width / video.Height);
-      _PutInt(header[68..], 12);
+      _PutInt(header[68..], 1);
     }
+    this._keyFrameDistance = Math.Max(1, _Int(header[68..]));
+    _PutInt(header[68..], this._keyFrameDistance);
     _PutInt(header[20..], video?.Width ?? 0);
     _PutInt(header[24..], video?.Height ?? 0);
     _PutDouble(header[48..], video?.FrameRate.ToDouble() ?? 0);
@@ -93,6 +98,7 @@ public sealed class NuvWriter : IVideoContainerWriter<NuvWriter> {
       _PutInt(ext[16..], audio?.BitsPerSample ?? 0);
       _PutInt(ext[20..], audio?.Channels ?? 0);
       ext.Slice(60, 16).Clear(); // Original offsets do not describe the new packet layout.
+      this._extensionOffset = checked((int)this._output.Position + NuvContainer.RecordSize);
       this._WriteRecord((byte)'X', 0, ext);
     }
   }
@@ -148,6 +154,15 @@ public sealed class NuvWriter : IVideoContainerWriter<NuvWriter> {
     }
     BinaryPrimitives.WriteUInt32LittleEndian(header[4..], timestamp);
     _PutInt(header[8..], (_Int(header[8..]) & unchecked((int)0xFF000000)) | payload.Length);
+    if (header[0] == 'V' && header[2] == 0 && packet.IsKeyFrame) {
+      var ordinal = Math.Max(0, this._counts[0]);
+      this._output.Write("RTjjjjjjjjjj"u8);
+      var offset = this._output.Position;
+      this._WriteRecord((byte)'S', (byte)'V', ReadOnlySpan<byte>.Empty, (uint)ordinal);
+      if (this._extensionOffset >= 0 && ordinal % this._keyFrameDistance == 0
+          && this._seekTable.Count < NuvContainer.MaxPayload / 12)
+        this._seekTable.Add((offset, ordinal / this._keyFrameDistance));
+    }
     if (header[0] != 'D')
       this._counts[slot] = this._counts[slot] < 0 ? 1 : checked(this._counts[slot] + 1);
     this._output.Write(header);
@@ -158,19 +173,31 @@ public sealed class NuvWriter : IVideoContainerWriter<NuvWriter> {
     if (this._finished)
       throw new InvalidOperationException("The NUV writer has already been finished.");
     this._finished = true;
+    if (this._seekTable.Count != 0) {
+      var position = this._output.Position;
+      var table = new byte[this._seekTable.Count * 12];
+      for (var i = 0; i < this._seekTable.Count; ++i) {
+        var entry = table.AsSpan(i * 12, 12);
+        BinaryPrimitives.WriteInt64LittleEndian(entry, this._seekTable[i].Offset);
+        _PutInt(entry[8..], this._seekTable[i].Number);
+      }
+      this._WriteRecord((byte)'Q', 0, table);
+      BinaryPrimitives.WriteInt64LittleEndian(this._output.GetBuffer().AsSpan(this._extensionOffset + 60), position);
+    }
     var header = this._output.GetBuffer().AsSpan(0, NuvContainer.HeaderSize);
     for (var i = 0; i < this._counts.Length; ++i)
       _PutInt(header[(56 + 4 * i)..], this._counts[i]);
     return this._output.ToArray();
   }
 
-  private void _WriteRecord(byte type, byte subtype, ReadOnlySpan<byte> payload) {
+  private void _WriteRecord(byte type, byte subtype, ReadOnlySpan<byte> payload, uint timestamp = 0) {
     if (payload.Length > NuvContainer.MaxPayload)
       throw new InvalidDataException("NUV configuration exceeds the 24-bit record size.");
     Span<byte> header = stackalloc byte[NuvContainer.RecordSize];
     header.Clear();
     header[0] = type;
     header[1] = subtype;
+    BinaryPrimitives.WriteUInt32LittleEndian(header[4..], timestamp);
     _PutInt(header[8..], payload.Length);
     this._output.Write(header);
     this._output.Write(payload);
