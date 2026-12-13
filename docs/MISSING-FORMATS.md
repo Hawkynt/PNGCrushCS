@@ -1105,7 +1105,7 @@ Cinema/phone camera raw video codecs and containers. Tracked in [#528](https://g
 | ARRIRAW (.ari frame files / .arx / ARRIRAW in MXF) | Container | `.ari`, `.arx` | demux + mux | missing | low | [#1555](https://github.com/Hawkynt/PNGCrushCS/issues/1555) |
 | Canon Cinema RAW Light (.crm) | Container | `.crm`, `.rmf` | demux + mux | missing | low | [#1558](https://github.com/Hawkynt/PNGCrushCS/issues/1558) |
 | Magic Lantern Video (MLV) | Container | `.mlv`, `.m00`, `.m01` | demux + mux | missing | low | [#1559](https://github.com/Hawkynt/PNGCrushCS/issues/1559) |
-| MotionCam RAW (.mcraw) | Container | `.mcraw` | demux + mux | missing | low | [#1560](https://github.com/Hawkynt/PNGCrushCS/issues/1560) |
+| MotionCam RAW (.mcraw) | Container | `.mcraw` | demux + mux | partial (float audio and real-file conformance pending) | low | [#1560](https://github.com/Hawkynt/PNGCrushCS/issues/1560) |
 | Vision Research Phantom Cine | Container | `.cine` | demux + mux | missing | low | [#1562](https://github.com/Hawkynt/PNGCrushCS/issues/1562) |
 
 ## Elementary streams & streaming manifests
