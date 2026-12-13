@@ -98,7 +98,7 @@ internal static class JpegProgressiveDecoder {
           eobRun = 0;
         }
 
-        var block = compData.Blocks[blockY][blockX];
+        var coef = compData.Blocks[blockY][blockX].Coefficients;
 
         if (eobRun > 0) {
           --eobRun;
@@ -127,7 +127,7 @@ internal static class JpegProgressiveDecoder {
           if (k > se)
             break;
 
-          block.Coefficients[k] = (short)(reader.Receive(s) << al);
+          coef[k] = (short)(reader.Receive(s) << al);
           ++k;
         }
 
@@ -168,16 +168,16 @@ internal static class JpegProgressiveDecoder {
           eobRun = 0;
         }
 
-        var block = compData.Blocks[blockY][blockX];
+        var coef = compData.Blocks[blockY][blockX].Coefficients;
 
         if (eobRun > 0) {
           // Refine existing non-zero coefficients
           for (var k = ss; k <= se; ++k)
-            if (block.Coefficients[k] != 0) {
+            if (coef[k] != 0) {
               var bit = reader.ReadBit();
               if (bit != 0)
-                if ((block.Coefficients[k] & p1) == 0)
-                  block.Coefficients[k] += (short)(block.Coefficients[k] > 0 ? p1 : m1);
+                if ((coef[k] & p1) == 0)
+                  coef[k] += (short)(coef[k] > 0 ? p1 : m1);
             }
 
           --eobRun;
@@ -199,11 +199,11 @@ internal static class JpegProgressiveDecoder {
 
               // Refine remaining non-zero
               while (k2 <= se) {
-                if (block.Coefficients[k2] != 0) {
+                if (coef[k2] != 0) {
                   var bit = reader.ReadBit();
                   if (bit != 0)
-                    if ((block.Coefficients[k2] & p1) == 0)
-                      block.Coefficients[k2] += (short)(block.Coefficients[k2] > 0 ? p1 : m1);
+                    if ((coef[k2] & p1) == 0)
+                      coef[k2] += (short)(coef[k2] > 0 ? p1 : m1);
                 }
 
                 ++k2;
@@ -214,11 +214,11 @@ internal static class JpegProgressiveDecoder {
 
             // ZRL: skip 16 zero/refine
             for (var i = 0; i < 16 && k2 <= se;) {
-              if (block.Coefficients[k2] != 0) {
+              if (coef[k2] != 0) {
                 var bit = reader.ReadBit();
                 if (bit != 0)
-                  if ((block.Coefficients[k2] & p1) == 0)
-                    block.Coefficients[k2] += (short)(block.Coefficients[k2] > 0 ? p1 : m1);
+                  if ((coef[k2] & p1) == 0)
+                    coef[k2] += (short)(coef[k2] > 0 ? p1 : m1);
               } else
                 ++i;
 
@@ -228,6 +228,12 @@ internal static class JpegProgressiveDecoder {
             continue;
           }
 
+          // The new coefficient's sign comes first in the stream, ahead of the correction bits of the
+          // coefficients walked past on the way to it (G.1.2.3; libjpeg's decode_mcu_AC_refine reads
+          // it there too). Reading it after them took a correction bit for the sign and every bit
+          // after that one place late, until the next end-of-band.
+          var sign = reader.ReadBit();
+
           // A new coefficient goes at the r-th zero counting from here — and the walk to it has to
           // carry on past any non-zero it meets, refining each. Stopping after r zeros and writing
           // wherever that landed overwrites a coefficient that was already there, which is what this
@@ -235,11 +241,11 @@ internal static class JpegProgressiveDecoder {
           var target = r;
           var placed = false;
           while (k2 <= se) {
-            if (block.Coefficients[k2] != 0) {
+            if (coef[k2] != 0) {
               var bit = reader.ReadBit();
               if (bit != 0)
-                if ((block.Coefficients[k2] & p1) == 0)
-                  block.Coefficients[k2] += (short)(block.Coefficients[k2] > 0 ? p1 : m1);
+                if ((coef[k2] & p1) == 0)
+                  coef[k2] += (short)(coef[k2] > 0 ? p1 : m1);
             } else {
               if (target == 0) {
                 placed = true;
@@ -255,8 +261,7 @@ internal static class JpegProgressiveDecoder {
           if (!placed)
             break;
 
-          var sign = reader.ReadBit();
-          block.Coefficients[k2] = (short)(sign != 0 ? p1 : m1);
+          coef[k2] = (short)(sign != 0 ? p1 : m1);
           ++k2;
         }
 
