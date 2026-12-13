@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Buffers.Binary;
 using System.IO;
 using System.Linq;
 using FileFormat.Avi;
@@ -15,6 +16,21 @@ public sealed class MotionPixelsVideoCodecTests {
     Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters(tag),
     Width = width, Height = height, BitsPerPixel = 16, TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1), CodecPrivateData = new byte[] { 5, 0 },
   };
+
+  private static MediaStreamInfo _AviStream(int width, int height, string tag, ushort flags = 4) {
+    var format = new byte[40];
+    BinaryPrimitives.WriteUInt32LittleEndian(format, 40);
+    BinaryPrimitives.WriteInt32LittleEndian(format.AsSpan(4), width);
+    BinaryPrimitives.WriteInt32LittleEndian(format.AsSpan(8), height);
+    BinaryPrimitives.WriteUInt16LittleEndian(format.AsSpan(12), 1);
+    BinaryPrimitives.WriteUInt16LittleEndian(format.AsSpan(14), 16);
+    BinaryPrimitives.WriteUInt32LittleEndian(format.AsSpan(16), (tag == "MVI2" ? 0x32690000u : 0x31690000u) | flags);
+    return new() {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters(tag), Handler = CodecTag.FromCharacters(tag),
+      Width = width, Height = height, BitsPerPixel = 16, TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
+      CodecPrivateData = format,
+    };
+  }
 
   private static byte[] _Packet(params (int Value, int Bits)[] fields) {
     var bits = new List<int>();
@@ -78,13 +94,55 @@ public sealed class MotionPixelsVideoCodecTests {
   [TestCase("MVI2")]
   [Category("Unit")]
   public void GivenAviWhenMuxedThenRegistryDecodesItsPackets(string tag) {
-    var encoder = VideoFormatRegistry.CreateEncoder(_Stream(2, 1, tag));
+    var encoder = VideoFormatRegistry.CreateEncoder(_AviStream(2, 1, tag));
     var pixels = new byte[] { 255, 0, 0, 0, 0, 255 };
     var image = new RawImage { Width = 2, Height = 1, Format = PixelFormat.Rgb24, PixelData = pixels };
     Assert.That(encoder.TryEncode(image, 0, out var packet), Is.True);
     var avi = VideoIO.Mux<AviWriter>([encoder.DescribeStream()], [packet]);
     var decoded = VideoFormatRegistry.DecodeFrames(avi).Single();
     Assert.That(decoded.Image.PixelData, Is.EqualTo(pixels));
+  }
+
+  [TestCase("MVI1")]
+  [TestCase("MVI2")]
+  [Category("Unit")]
+  public void GivenVfwIntraFlagAndFillMapWhenDecodedThenRowsAreBottomUp(string tag) {
+    var decoder = MotionPixelsVideoDecoder.Create(_AviStream(2, 2, tag));
+    var packet = _Packet((1, 1), (0, 12), (2, 12),
+      (0, 2), (1, 4), (0, 4), (0x7C00, 15),
+      (2, 2), (1, 4), (0, 4), (0x001F, 15), (0, 4));
+    Assert.That(decoder.TryDecode(new(0, packet), out var frame), Is.True);
+    Assert.That(frame.PixelData, Is.EqualTo(new byte[] { 0, 0, 255, 0, 0, 255, 255, 0, 0, 255, 0, 0 }));
+    var repeat = _Packet((0, 1), (0, 12), (1, 12), (0, 2), (1, 4), (1, 4), (0, 24), (0, 4));
+    Assert.That(decoder.TryDecode(new(0, repeat), out var repeated), Is.True);
+    Assert.That(repeated.PixelData, Is.EqualTo(frame.PixelData));
+    var unsupported = _Packet((1, 1), (0, 24), (1, 4));
+    Assert.Throws<NotSupportedException>(() => decoder.TryDecode(new(0, unsupported), out _));
+    Assert.That(decoder.TryDecode(new(0, Array.Empty<byte>()), out repeated), Is.True);
+    Assert.That(repeated.PixelData, Is.EqualTo(frame.PixelData));
+  }
+
+  [TestCase(0x0200)]
+  [TestCase(0x0804)]
+  [TestCase(0x1004)]
+  [Category("Unit")]
+  public void GivenOptionalVfwModeWhenCreatedThenItIsRefused(int flags)
+    => Assert.Throws<NotSupportedException>(() => MotionPixelsVideoDecoder.Create(_AviStream(2, 2, "MVI2", (ushort)flags)));
+
+  [Test]
+  [Category("Unit")]
+  public void GivenDenseVfwPictureWhenEncodedThenTiledFillHasBoundedError() {
+    const int width = 129, height = 129;
+    var encoder = MotionPixelsVideoEncoder.Create(_AviStream(width, height, "MVI2"));
+    var pixels = new byte[width * height * 3];
+    new Random(1467).NextBytes(pixels);
+    var image = new RawImage { Width = width, Height = height, Format = PixelFormat.Rgb24, PixelData = pixels };
+    Assert.That(encoder.TryEncode(image, 0, out var packet), Is.True);
+    Assert.That(BinaryPrimitives.ReadUInt32LittleEndian(encoder.DescribeStream().CodecPrivateData.Span[16..]), Is.EqualTo(0x32690004u));
+    Assert.That(MotionPixelsVideoDecoder.Create(encoder.DescribeStream()).TryDecode(packet, out var decoded), Is.True);
+    Assert.That(decoded.PixelData.Length, Is.EqualTo(pixels.Length));
+    for (var i = 0; i < pixels.Length; ++i)
+      Assert.That(Math.Abs(pixels[i] - decoded.PixelData[i]), Is.LessThanOrEqualTo(135));
   }
 
   [TestCase(1, 1)]
