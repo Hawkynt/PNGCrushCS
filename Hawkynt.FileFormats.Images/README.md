@@ -956,7 +956,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | ZxNextImage | `.nxi` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | ZxPaintbrush | `.zxp` | ✅ | ✅ | — | — | — | none |
 | ZxPaintyOne | `.zp1` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
-| ZxPaintyOneRaw | `.raw` | ✅ | ✅ | ✅ | — | — | none |
+| ZxPaintyOneRaw | `.raw` | ✅ | ✅ | ✅ | — | — | recoil2png |
 | ZxRgb3 | `.3` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | ZxSnapshot | `.sna` | ✅ | ✅ | — | — | — | XnView |
 | ZxSpectrum | `.scr`, `.$s`, `.$c`, `.!s` | ✅ | ✅ | — | — | — | recoil2png, ImageMagick, XnView, IrfanView |

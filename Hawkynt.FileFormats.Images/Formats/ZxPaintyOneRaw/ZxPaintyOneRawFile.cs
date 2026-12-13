@@ -6,6 +6,7 @@ using FileFormat.ZxPaintyOne;
 namespace FileFormat.ZxPaintyOneRaw;
 
 /// <summary>ZXpaintyONE v2 binary screen, with a HALT byte after each row.</summary>
+[VerifiedBy(ConformanceOracle.Recoil2Png)]
 public readonly record struct ZxPaintyOneRawFile
   : IImageFormatReader<ZxPaintyOneRawFile>, IImageToRawImage<ZxPaintyOneRawFile>,
     IImageFromRawImage<ZxPaintyOneRawFile>, IImageFormatWriter<ZxPaintyOneRawFile>,
