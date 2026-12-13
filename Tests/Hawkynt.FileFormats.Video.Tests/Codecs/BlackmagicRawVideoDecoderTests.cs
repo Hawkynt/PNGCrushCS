@@ -77,6 +77,62 @@ public sealed class BlackmagicRawVideoDecoderTests {
     }), Is.False);
   }
 
+  [Test]
+  [Category("Unit")]
+  public void GivenTwoTiles_DcPredictionResetsAndRedDifferenceOnlyAffectsRedSites() {
+    var data = _Packet(2);
+    Array.Resize(ref data, 0x130A);
+    _U32(data, 0x104, data.Length - 0x100);
+    data[0x10A] = 2;
+    _U16(data, 0x10C, 32);
+    _U16(data, 0x142, 16);
+    _U32(data, 0x184, 0x1206);
+    _U16(data, 0x1180, 64);
+    _U16(data, 0x1200, 64);
+    // DC +8 in the first brightness and second difference blocks; other DC deltas zero.
+    _Bits(data.AsSpan(0x1300, 6), "10110001010" + "001010" + "001010" + "10110001010" + "00000000");
+    _Bits(data.AsSpan(0x1306, 4), "00101000101000101000101000000000");
+    var decoder = BlackmagicRawVideoDecoder.Create(new() {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("braw"),
+    });
+    Assert.That(decoder.TryDecode(new(0, data), out var frame), Is.True);
+    for (var y = 0; y < 8; ++y)
+      for (var x = 0; x < 32; ++x) {
+        var expected = x >= 16 ? 2048 : (x % 2 == 0 && y % 2 == 0 ? 2072 : 2056);
+        Assert.That(BinaryPrimitives.ReadUInt16LittleEndian(frame.PixelData.AsSpan((y * 32 + x) * 2)), Is.EqualTo(expected), $"({x},{y})");
+      }
+    Assert.That(decoder.TryDecode(new(0, _Packet(1)), out var next), Is.True);
+    Assert.That(BinaryPrimitives.ReadUInt16LittleEndian(next.PixelData), Is.EqualTo(2048));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenAcCoefficient_DecodesSpatialVariation() {
+    var data = _Packet(1);
+    Array.Resize(ref data, 0x1305);
+    _U32(data, 0x104, data.Length - 0x100);
+    _U16(data, 0x1182, 512);
+    // DC zero, AC run zero with +1 magnitude, EOB, then three zero blocks and side byte.
+    _Bits(data.AsSpan(0x1300), "000011010" + "001010001010001010" + "00000000");
+    var decoder = BlackmagicRawVideoDecoder.Create(_Stream());
+    Assert.That(decoder.TryDecode(new(0, data), out var frame), Is.True);
+    Assert.That(BinaryPrimitives.ReadUInt16LittleEndian(frame.PixelData), Is.EqualTo(2059));
+    Assert.That(BinaryPrimitives.ReadUInt16LittleEndian(frame.PixelData.AsSpan(14)), Is.EqualTo(2037));
+    Assert.That(BinaryPrimitives.ReadUInt16LittleEndian(frame.PixelData.AsSpan(16)), Is.EqualTo(2048));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenBrawTag_NoEncoderIsRegistered()
+    => Assert.That(VideoFormatRegistry.CanEncode(_Stream()), Is.False);
+
+  private static void _Bits(Span<byte> destination, string bits) {
+    destination.Clear();
+    for (var i = 0; i < bits.Length; ++i)
+      if (bits[i] == '1')
+        destination[i / 8] |= (byte)(1 << (7 - i % 8));
+  }
+
   private static MediaStreamInfo _Stream(string tag = "braw") => new() {
     Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters(tag), Width = 16, Height = 8,
   };
