@@ -50,11 +50,12 @@ public sealed class ArrirawVideoEncoderTests {
     Assert.Throws<NotSupportedException>(() => ArrirawVideoEncoder.EncodePacked(frame, 13, RawCfaPattern.Grbg, true));
   }
 
-  [Test]
+  [TestCase("ARRI")]
+  [TestCase("AR12")]
   [Category("Unit")]
-  public void LegacyPacketRoundTripPreservesCodesAndTimestamp() {
+  public void LegacyPacketRoundTripPreservesCodesAndTimestamp(string tag) {
     var stream = new MediaStreamInfo {
-      Index = 3, Kind = MediaStreamKind.Video, Codec = ArrirawVideoEncoder.Codec, CodecId = "ARRIRAW",
+      Index = 3, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters(tag), CodecId = "ARRIRAW",
       Width = 4, Height = 2, BitsPerPixel = 12,
     };
     var encoder = ArrirawVideoEncoder.Create(stream);
@@ -62,6 +63,7 @@ public sealed class ArrirawVideoEncoderTests {
     Assert.That(encoder.TryEncode(frame, 42, out var packet), Is.True);
     Assert.That(packet.PresentationTimestamp, Is.EqualTo(42));
     Assert.That(packet.IsKeyFrame, Is.True);
+    Assert.That(encoder.DescribeStream().Codec, Is.EqualTo(stream.Codec));
     var decoder = ArrirawVideoDecoder.Create(encoder.DescribeStream());
     Assert.That(decoder.TryDecode(packet, out var decoded), Is.True);
     Assert.That(decoded.PixelData, Is.EqualTo(frame.PixelData));

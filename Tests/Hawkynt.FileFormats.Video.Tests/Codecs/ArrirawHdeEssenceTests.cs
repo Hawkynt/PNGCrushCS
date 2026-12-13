@@ -114,6 +114,20 @@ public sealed class ArrirawHdeEssenceTests {
     Assert.That(frame.PixelData, Is.EqualTo(new byte[34 * 4 * 2]));
   }
 
+  [Test]
+  [Category("Unit")]
+  public void LegacyArxStreamDecodesThroughTheRegistry() {
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("AH12"),
+      CodecId = "ARRIRAW HDE", BitsPerPixel = 12, Width = 34, Height = 4,
+    };
+    var decoder = VideoFormatRegistry.CreateDecoder(stream);
+    Assert.That(decoder.TryDecode(new(0, _Frame(0, (_, _) => [1, 1])), out var frame), Is.True);
+    Assert.That(frame.CfaInfo, Is.EqualTo(new RawCfaInfo(RawCfaPattern.Grbg, 12)));
+    Assert.That(frame.PixelData, Is.EqualTo(new byte[34 * 4 * 2]));
+    Assert.That(ArrirawVideoEncoder.Accepts(stream), Is.False);
+  }
+
   private static ushort _Sample(RawImage frame, int x, int y)
     => BinaryPrimitives.ReadUInt16LittleEndian(frame.PixelData.AsSpan((y * frame.Width + x) * 2));
 
