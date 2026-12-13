@@ -1,0 +1,8 @@
+Reference implementation: FFmpeg libavformat/hdsenc.c
+https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/hdsenc.c
+Copyright (c) 2013 Martin Storsjo
+License: LGPL-2.1-or-later
+
+The HDS writer follows the documented wire layout and observed behavior of this
+reference implementation. The managed implementation reuses the project's FLV
+writer; no FFmpeg source code or native dependency is included.
