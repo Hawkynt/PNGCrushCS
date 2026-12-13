@@ -102,6 +102,12 @@ public sealed class H263VideoDecoder : IVideoCodecDecoder<H263VideoDecoder> {
   private bool _DecodeIntelPacket(CodedPacket packet, out RawImage frame) {
     var data = packet.Data.Span;
     if (data.Length is 0 or 8) {
+      // The P part of a PB picture has already been returned; the dummy packet
+      // does not generate a second P picture in this reference-compatible mode.
+      if (data.Length == 8 && this._geometry?.IntelPbMode > 0) {
+        frame = null!;
+        return false;
+      }
       if (this._reference != null && this._geometry != null) {
         frame = _ToIntelImage(this._reference, this._geometry);
         return true;

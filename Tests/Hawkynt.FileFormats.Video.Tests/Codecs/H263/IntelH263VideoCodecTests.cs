@@ -96,9 +96,10 @@ public sealed class IntelH263VideoCodecTests {
     pb.Bits(8, 5).Bits(0, 1).Bits(1, 3).Bits(0, 2).Bits(0, 1);
     // Coded P macroblock with MODB: CBPB present, one B vector difference, one coded B block.
     pb.Coded().Code("1").Code(extended ? "110" : "11").Bits(32, 6)
-      .Code("11").Code("11").Code("11").Code("0111").NotCodedMacroblocks(47);
+      .Code("11").Code("11").Code("11").Code("01110").NotCodedMacroblocks(47);
     Assert.That(decoder.TryDecode(new CodedPacket(0, pb.ToArray()), out var frame), Is.True);
     Assert.That(frame.PixelData, Is.EqualTo(reference.PixelData));
+    Assert.That(decoder.TryDecode(new CodedPacket(0, new byte[8]), out _), Is.False);
     var next = new H263TestStream().PictureHeader(1, isIntra: false).NotCodedMacroblocks(48).ToArray();
     Assert.That(decoder.TryDecode(new CodedPacket(0, next), out var after), Is.True);
     Assert.That(after.PixelData, Is.EqualTo(reference.PixelData));
