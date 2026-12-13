@@ -1,0 +1,57 @@
+name: MotionCam reference oracle
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'Hawkynt.FileFormats.Video/Formats/Mcraw/**'
+      - 'Tests/Hawkynt.FileFormats.Video.Tests/Formats/Mcraw/**'
+      - 'Tests/Hawkynt.FileFormats.Video.Tests/Tools/mcraw-reference-oracle.cpp'
+      - 'Tests/Hawkynt.FileFormats.Video.Tests/EncoderOracleTests.cs'
+      - '.github/workflows/mcraw-oracle.yml'
+  workflow_dispatch: {}
+
+jobs:
+  mcraw-reference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: PNGCrushCS
+      - uses: actions/checkout@v4
+        with:
+          repository: Hawkynt/CompressionWorkbench
+          path: CompressionWorkbench
+      - uses: actions/checkout@v4
+        with:
+          repository: mirsadm/motioncam-decoder
+          ref: b931ec0e2466c8217c49f13df925531b78f76e33
+          path: motioncam-decoder
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.x
+            10.0.x
+      - name: Build pinned MotionCam reference oracle
+        shell: bash
+        run: |
+          set -euo pipefail
+          c++ -std=c++17 -O2 \
+            -I motioncam-decoder/lib/include -I motioncam-decoder/thirdparty \
+            PNGCrushCS/Tests/Hawkynt.FileFormats.Video.Tests/Tools/mcraw-reference-oracle.cpp \
+            motioncam-decoder/lib/Decoder.cpp \
+            motioncam-decoder/lib/RawData.cpp \
+            motioncam-decoder/lib/RawData_Legacy.cpp \
+            -o "$RUNNER_TEMP/mcraw-reference-oracle"
+      - name: Compare original sensor samples and packets with MotionCam
+        working-directory: PNGCrushCS
+        shell: bash
+        env:
+          MCRAW_REFERENCE_ORACLE: ${{ runner.temp }}/mcraw-reference-oracle
+        run: |
+          dotnet test Tests/Hawkynt.FileFormats.Video.Tests/Hawkynt.FileFormats.Video.Tests.csproj \
+            -c Release -p:EnableWindowsTargeting=true \
+            --filter "FullyQualifiedName~Mcraw|FullyQualifiedName~MotionCamReferenceDecoderReadsBackWhatTheWriterProduces"
