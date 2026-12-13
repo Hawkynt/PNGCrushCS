@@ -244,7 +244,7 @@ public sealed class ProResRawVideoDecoder : IVideoCodecDecoder<ProResRawVideoDec
         if (ac < 0)
           return;
         acBook = _AcBook(ac);
-        _PutAc(ref reader, coefficients, blocks, position++, ac);
+        _PutAc(coefficients, blocks, position++, ac, reader.ReadSign());
       }
       if (position == coefficients.Length)
         return;
@@ -261,12 +261,12 @@ public sealed class ProResRawVideoDecoder : IVideoCodecDecoder<ProResRawVideoDec
         return;
       acBook = _AcBook(next);
       lengthBook = _Length[Math.Min(next, 14)];
-      _PutAc(ref reader, coefficients, blocks, position++, next);
+      _PutAc(coefficients, blocks, position++, next, reader.ReadSign());
     }
   }
 
-  private static void _PutAc(ref EntropyReader reader, Span<int> coefficients, int blocks, int position, int value)
-    => coefficients[(position % blocks) * 64 + _Scan[position / blocks]] = reader.ReadSign() ? -(value + 1) : value + 1;
+  private static void _PutAc(Span<int> coefficients, int blocks, int position, int value, bool negative)
+    => coefficients[(position % blocks) * 64 + _Scan[position / blocks]] = negative ? -(value + 1) : value + 1;
 
   private static int _AcBook(int value) => value switch {
     0 => 0x000, 1 => 0x211, <= 3 => 0x111, <= 6 => 0x222, <= 9 => 0x122,
