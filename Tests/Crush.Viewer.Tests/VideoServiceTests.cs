@@ -166,6 +166,28 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void HdsManifestConvertsOpensAndStepsThroughFrames() {
+    using var scratch = new ScratchFolder("video-hds");
+    var (source, _) = _Film(scratch.Directory, "source.avi");
+    var manifest = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.f4m"));
+    var converted = VideoService.Convert(source, VideoFormat.Hds, CodecTag.FromCharacters("MJPG"), manifest, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    Assert.That(VideoFormatRegistry.Detect(new FileInfo(manifest.FullName)), Is.EqualTo(VideoFormat.Hds));
+
+    var video = VideoService.Open(new FileInfo(manifest.FullName));
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.FrameCount, Is.EqualTo(_FRAMES));
+    var first = video.Frame(0)!.ToRgb24();
+    Assert.That(video.Frame(_FRAMES - 1), Is.Not.Null);
+    Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(first));
+
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "back.avi"));
+    var remuxed = VideoService.Convert(new FileInfo(manifest.FullName), VideoFormat.Avi, codec: null, target, overwrite: false);
+    Assert.That(remuxed.Succeeded, Is.True, remuxed.Message);
+    Assert.That(_Frames(target), Is.EqualTo(_Frames(manifest)));
+  }
+
+  [Test]
   public void ChangingTheCodecReEncodesEveryFrame() {
     using var scratch = new ScratchFolder("video-transcode");
     var (file, pictures) = _Film(scratch.Directory, "clip.avi");
