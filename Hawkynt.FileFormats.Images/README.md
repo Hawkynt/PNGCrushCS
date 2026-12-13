@@ -268,6 +268,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | DegasIcon | `.icn` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | DelmPaint | `.del`, `.dph` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | Deluxe | `.dps`, `.dlx` | ✅ | ✅ | — | — | — | none |
+| DeskMatePaint | `.pnt` | ✅ | ✅ | ✅ | — | — | none |
 | DGraphCompressed | `.p3c` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | Dicom | `.dcm`, `.dicom`, `.acr`, `.dic`, `.dc3` | ✅ | ✅ | — | — | — | ImageMagick, XnView |
 | DigiSpec | `.dgs` | ✅ | ✅ | — | — | — | none |
