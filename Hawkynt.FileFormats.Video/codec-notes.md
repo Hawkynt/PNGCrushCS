@@ -6048,3 +6048,7 @@ All ten encoders are this package's own clean-room inverses of the corresponding
 ## 📜 License
 
 LGPL-3.0-or-later.
+
+### MS ATC Screen (MSA1)
+
+Rung 1: FFmpeg `mss3.c` and `mss34dsp.c`, Konstantin Shishkov (2012), LGPL-2.1-or-later. See `Codecs/Msa1/SPEC.md` and the adjacent third-party notice. Native YUV420P comparisons avoid RGB conversion rounding. The writer emits fill, palette/escape and skip; DCT and Haar are read-only. Independent verification against `MSA1.wmv` and the stock decoder remains pending; no measurements are claimed yet.
