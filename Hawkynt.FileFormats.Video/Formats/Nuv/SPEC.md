@@ -53,3 +53,5 @@ Also consulted https://wiki.multimedia.cx/index.php/Nuppelvideo and VLC's GPL de
 (https://github.com/videolan/vlc/blob/master/modules/demux/nuv.c) for wire facts only;
 no VLC implementation code is reused. MythTV fixes/0.22 format.h and NuppelVideoRecorder.cpp establish the Q/K structures and sync-record offsets; GPL implementation code is not reused. Independent fixtures are still needed from
 https://samples.ffmpeg.org/nuv/. No external conformance claim until measured.
+
+The opt-in NUV_SAMPLES corpus test compares raw ffprobe packet boundaries, timing, wire flags and SHA-256 payload hashes with parsing disabled; text is round-tripped separately since FFmpeg omits it. The generated PCM test asks FFmpeg to decode audio-only NUV to signed little-endian 16-bit samples and compares every byte.
