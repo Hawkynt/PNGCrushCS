@@ -53,6 +53,75 @@ public sealed class ProResRawVideoDecoderTests {
     Assert.Throws<NotSupportedException>(() => decoder.TryDecode(new(0, packet), out _));
   }
 
+  [Test]
+  [Category("Unit")]
+  public void TileWidthsHalveAtTheRightEdgeAndTheLastRowIsCropped() {
+    // 34x18: three 16-pixel columns, two rows, alignment 1.
+    // Tile order: 2+1 columns on each row.
+    var tiles = new[] { _FlatTile(2, 0), _FlatTile(1, 2), _FlatTile(2, 4), _FlatTile(1, 6) };
+    var packet = _TiledFrame(34, 18, 2, tiles);
+    var decoder = ProResRawVideoDecoder.Create(_Stream("aprn"));
+    Assert.That(decoder.TryDecode(new(0, packet), out var frame), Is.True);
+    Assert.That(frame.Width, Is.EqualTo(34));
+    Assert.That(frame.Height, Is.EqualTo(18));
+    Assert.That(frame.PixelData.Length, Is.EqualTo(34 * 18 * 2));
+    for (var y = 0; y < 18; ++y)
+      for (var x = 0; x < 34; ++x)
+        Assert.That(BinaryPrimitives.ReadUInt16LittleEndian(frame.PixelData.AsSpan((y * 34 + x) * 2)),
+          Is.EqualTo(4096 + (y >= 16 ? 2 : 0) + (x >= 32 ? 1 : 0)), $"({x},{y})");
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void NonzeroAcChangesVerticalFrequencyOnTheRedSitesOnly() {
+    var tile = new byte[] {
+      64, 1, 0, 2, 0, 2, 0, 2,
+      0x80, 0, 0x80, 0, 0x80, 0,
+      // DC=0, AC length=1, magnitude=8, positive sign, then zero suffix.
+      0x80, 0x05, 0x68,
+    };
+    var packet = _TiledFrame(16, 16, 0, [tile]);
+    var decoder = ProResRawVideoDecoder.Create(_Stream("aprh"));
+    Assert.That(decoder.TryDecode(new(0, packet), out var frame), Is.True);
+    Assert.That(BinaryPrimitives.ReadUInt16LittleEndian(frame.PixelData), Is.EqualTo(4102));
+    Assert.That(BinaryPrimitives.ReadUInt16LittleEndian(frame.PixelData.AsSpan(14 * 16 * 2)), Is.EqualTo(4093));
+    Assert.That(BinaryPrimitives.ReadUInt16LittleEndian(frame.PixelData.AsSpan(2)), Is.EqualTo(4096));
+  }
+
+  private static byte[] _FlatTile(int blocks, int dc) {
+    var length = blocks == 1 ? 2 : 3;
+    var tile = new byte[8 + 4 * length];
+    tile[0] = 64;
+    tile[1] = 1;
+    tile[3] = tile[5] = tile[7] = (byte)length;
+    for (var i = 0; i < 4; ++i) {
+      tile[8 + i * length] = 0x80;
+      // The first DC is signed; for a second block, differential DC=0 starts at bit 13.
+      tile[9 + i * length] = (byte)((dc * 8) | (blocks == 1 ? 0 : 4));
+    }
+    return tile;
+  }
+
+  private static byte[] _TiledFrame(int width, int height, ushort flags, byte[][] tiles) {
+    var length = 80 + 2 * tiles.Length;
+    foreach (var tile in tiles)
+      length += tile.Length;
+    var packet = new byte[length];
+    BinaryPrimitives.WriteUInt32BigEndian(packet, (uint)length);
+    "prrf"u8.CopyTo(packet.AsSpan(4));
+    BinaryPrimitives.WriteUInt16BigEndian(packet.AsSpan(8), 72);
+    BinaryPrimitives.WriteUInt16BigEndian(packet.AsSpan(16), (ushort)width);
+    BinaryPrimitives.WriteUInt16BigEndian(packet.AsSpan(18), (ushort)height);
+    BinaryPrimitives.WriteUInt16BigEndian(packet.AsSpan(78), flags);
+    var at = 80 + 2 * tiles.Length;
+    for (var i = 0; i < tiles.Length; ++i) {
+      BinaryPrimitives.WriteUInt16BigEndian(packet.AsSpan(80 + 2 * i), (ushort)tiles[i].Length);
+      tiles[i].CopyTo(packet, at);
+      at += tiles[i].Length;
+    }
+    return packet;
+  }
+
   private static MediaStreamInfo _Stream(string tag) => new() {
     Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters(tag), Width = 2, Height = 2,
   };
