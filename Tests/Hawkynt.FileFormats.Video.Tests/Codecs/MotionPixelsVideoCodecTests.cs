@@ -116,6 +116,30 @@ public sealed class MotionPixelsVideoCodecTests {
   [TestCase("MVI1")]
   [TestCase("MVI2")]
   [Category("Unit")]
+  public void GivenMatroskaVfwWrapperWhenRemuxedThenCodecAndPacketsArePreserved(string tag) {
+    var encoder = VideoFormatRegistry.CreateEncoder(_AviStream(4, 4, tag));
+    var pixels = new byte[48];
+    for (var i = 0; i < pixels.Length; i += 3)
+      pixels[i + (i < 24 ? 0 : 2)] = 255;
+    var picture = new RawImage { Width = 4, Height = 4, Format = PixelFormat.Rgb24, PixelData = pixels };
+    Assert.That(encoder.TryEncode(picture, 0, out var first), Is.True);
+    Assert.That(encoder.TryEncode(picture, 1, out var repeat), Is.True);
+    var avi = VideoFormatRegistry.Mux(VideoFormat.Avi, [encoder.DescribeStream()], [first, repeat]);
+    var mkv = VideoFormatRegistry.Mux(VideoFormat.Matroska, VideoFormatRegistry.ReadStreams(avi), VideoFormatRegistry.ReadPackets(avi));
+    var stream = VideoFormatRegistry.ReadStreams(mkv).Single();
+    Assert.That(stream.Codec, Is.EqualTo(CodecTag.FromCharacters(tag)));
+    Assert.That(stream.CodecPrivateData.ToArray(), Is.EqualTo(encoder.DescribeStream().CodecPrivateData.ToArray()));
+    var remuxed = VideoFormatRegistry.Mux(VideoFormat.Avi, [stream], VideoFormatRegistry.ReadPackets(mkv));
+    Assert.That(VideoFormatRegistry.ReadPackets(remuxed).Select(p => p.Data.ToArray()).ToArray(),
+      Is.EqualTo(new[] { first.Data.ToArray(), repeat.Data.ToArray() }));
+    foreach (var frame in VideoFormatRegistry.DecodeFrames(remuxed))
+      Assert.That(frame.Image.PixelData, Is.EqualTo(pixels));
+    Assert.That(VideoFormatRegistry.DecodeFrames(mkv).Count(), Is.EqualTo(2));
+  }
+
+  [TestCase("MVI1")]
+  [TestCase("MVI2")]
+  [Category("Unit")]
   public void GivenVfwIntraFlagAndFillMapWhenDecodedThenRowsAreBottomUp(string tag) {
     var decoder = MotionPixelsVideoDecoder.Create(_AviStream(2, 2, tag));
     var packet = _Packet((1, 1), (0, 12), (2, 12),
