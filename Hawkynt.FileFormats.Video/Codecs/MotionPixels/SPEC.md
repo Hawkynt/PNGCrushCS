@@ -20,6 +20,8 @@ Horizontal prediction visits rows in natural order for RGB and classic 2x1, reve
 
 Behavioral evidence for these distinctions is the AGPL-3.0 NihAV mirror [motionpixels.rs](https://github.com/chiririll/nihav/blob/main/nihav-misc/src/codecs/motionpixels.rs) and [render.rs](https://github.com/chiririll/nihav/blob/main/nihav-misc/src/codecs/motionpixels/render.rs), blobs 6e536b3f0732f377d938d3b220079ff095407096 and d2bb5d7a86592851ff8a4b3c482386ebbbfe6cc9. The C# reconstruction is original, using a single parameterized traversal, not a port of its per-mode functions.
 
+The [Matroska VfW codec mapping](https://www.matroska.org/technical/codec_specs.html) preserves the BITMAPINFOHEADER as CodecPrivate. For Motion Pixels, infer MVI1/MVI2 from the i1/i2 suffix (the AVI handler is absent) without changing the original header or packet bytes. This permits AVI-to-Matroska remuxing and the reverse mapping.
+
 All output expands each five-bit sample by bit replication to RGB24. Empty packets repeat the previous picture. Invalid/truncated packets fail without committing partial state.
 
 ## Writer subsets
@@ -39,6 +41,7 @@ With native two-byte configuration or the codec ID motionpixels, write independe
 - Given an AVI MVI1 or MVI2.0 fill packet with the intra flag and real compression flags, when decoded, then its stored bottom row is displayed at the bottom.
 - Given AVI orientation bit 13, when decoded, then stored rows are displayed top-down.
 - Given a mismatched AVI handler and compression suffix, when created, then the stream is refused.
+- Given Motion Pixels in a Matroska VfW wrapper, when remuxed to AVI and decoded, then the codec identity, format bytes, packets and pixels survive.
 - Given an AVI fill-only clip, when opened in the viewer, then it can be stepped and converted to and from a lossless AVI codec.
 - Given a classic RGB predictive packet, when decoded, then both field symbol counts are honored and the vertical/horizontal gradients reconstruct the expected RGB555 ramp.
 - Given an extended MVI2 intra packet with a chunked map, when followed by an inter packet, then its mode is retained and both maps are interpreted in their 8192-pixel address ranges.
