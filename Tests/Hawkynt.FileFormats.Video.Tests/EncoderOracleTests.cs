@@ -94,6 +94,10 @@ public sealed class EncoderOracleTests {
   // The checks that run external codec oracles
   // ============================================================================================
 
+  [Test]
+  public void MotionCamReferenceDecoderReadsBackWhatTheWriterProduces()
+    => Formats.Mcraw.McrawReferenceOracleTests.VerifyWriter();
+
   private static IEnumerable<TestCaseData> Claims() {
     var claims = VideoFormatRegistry.AllEncoders
       .Where(static encoder => encoder.VerifiedBy.Length != 0)
