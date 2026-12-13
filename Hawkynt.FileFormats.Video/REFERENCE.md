@@ -10774,3 +10774,7 @@ Writes coded packets into one container and returns the finished file.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
+
+### Infinity IMM4
+
+See [the derived bitstream specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Imm4/FORMAT.md) and [FFmpeg imm4.c](https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/imm4.c) (Paul B Mahol, LGPL-2.1-or-later). AVI FourCC `IMM4`; native full-range YUV420P8 output. Decoder only; real-sample comparison remains unverified.

@@ -6074,3 +6074,7 @@ for the evidence and required oracle capture.
 ## 📜 License
 
 LGPL-3.0-or-later.
+
+## Infinity IMM4 (`IMM4`)
+
+Sourcing rung 1: Paul B Mahol's LGPL-2.1-or-later [FFmpeg decoder](https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/imm4.c). The bitstream contract and attribution are in `Codecs/Imm4/`. The existing DV integer IDCT and planar image factory are reused. The reference predicts from the last key picture, without displacement vectors. AVI already passes its FourCC through. Synthetic coverage includes cropped DC blocks, a predicted DC residual and skip, repeat, missing reference and truncated data. Set `IMM4_SAMPLES` to a directory containing both AVI files from https://samples.ffmpeg.org/V-codecs/IMM4/ to run the real sample comparison; use native full-range `yuvj420p` to avoid range conversion. No sample-exact measurements or writer interoperability are claimed yet.
