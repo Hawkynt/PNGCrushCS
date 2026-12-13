@@ -1,0 +1,36 @@
+FFmpeg Fraps notice
+===================
+
+The Fraps (FPS1) decoder in this package was converted from FFmpeg, and the encoder mirrors that
+decoder's reading of the format, following the algorithm FFmpeg's own decoders and Huffman machinery
+set down:
+
+  libavcodec/fraps.c       the six-version frame layout, the plane offsets, the prediction and the
+                           byte-swapped, MSB-first reading of the coded data
+  libavcodec/huffman.c     ff_huff_build_tree — the tree built from the 256 plane counts, the sort,
+                           the merge and its tie-breaking, and the depth-first walk that hands every
+                           leaf a code length
+  libavcodec/vlc.c         ff_vlc_init_from_lengths — the canonical assignment of bit patterns to
+                           those lengths (the running code += 1 << (32 - len))
+
+https://github.com/FFmpeg/FFmpeg
+
+The Huffman tree shape, the order equal counts are broken in, and the codeword assignment are
+reproduced operation for operation rather than re-derived: the bitstream was written by the Fraps
+recorder, and a different but equally valid tree over the same counts would assign different bit
+patterns and decode the same bytes to noise. The constants — the FPSx plane tag, the VLC width, the
+prediction and half-shift arithmetic — are FFmpeg's, copied exactly.
+
+Relevant FFmpeg copyright notices include:
+  Fraps decoder: Copyright (c) 2005 Roine Gustafsson
+                  Copyright (c) 2006 Konstantin Shishkov
+  Huffman tree:   Copyright (C) 2007 Aurelien Jacobs
+  VLC tables:     Copyright (c) 2000, 2001 Fabrice Bellard
+                  Copyright (c) 2002-2004 Michael Niedermayer
+
+Those FFmpeg files are licensed under the GNU Lesser General Public License, version 2.1 or later.
+The converted implementation in this package is distributed under this repository's LGPL-3.0-or-later
+license. No FFmpeg binary, native library or NuGet dependency is required at runtime.
+
+The version 0 layout additionally traces to Transcode (www.transcoding.org), as FFmpeg's fraps.c
+notes; it is a plain byte reordering with no licensed code taken from it.
