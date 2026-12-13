@@ -1,7 +1,9 @@
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
+using System.Text;
 using FileFormat.Core;
 using FileFormat.Jpeg;
 
@@ -74,6 +76,19 @@ public sealed class IngenientContainer : IVideoContainerReader<IngenientContaine
   public static VideoMetadata Metadata(IngenientContainer container) {
     ArgumentNullException.ThrowIfNull(container);
     return new() { Streams = [new(0, MediaStreamKind.Video, _Codec)] };
+  }
+
+  /// <summary>Reads the camera's local wall-clock text without assigning it a time zone.</summary>
+  /// <returns>The recorded time with unspecified kind, or null if absent or malformed.</returns>
+  public static DateTime? GetCaptureTime(CodedPacket packet) {
+    var header = packet.ContainerPrivateData.Span;
+    if (header.Length != _HEADER_SIZE || !header[..4].SequenceEqual("MJPG"u8))
+      return null;
+
+    Span<char> timestamp = stackalloc char[19];
+    Encoding.ASCII.GetChars(header.Slice(26, 19), timestamp);
+    return DateTime.TryParseExact(timestamp, "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture,
+      DateTimeStyles.None, out var time) ? time : null;
   }
 
   /// <summary>Walks complete records and searches for the next header after damaged framing.</summary>
