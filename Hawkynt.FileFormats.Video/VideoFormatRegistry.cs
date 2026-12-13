@@ -301,11 +301,13 @@ public static class VideoFormatRegistry {
       if (codec.Accepts(stream))
         return codec.CreateDecoder(stream);
 
-    // The container's own name for the codec goes first where it has one, because for a container
-    // that names codecs with text the four-character code is zero and naming only that says nothing.
-    var named = stream.CodecId != null
-      ? $"'{stream.CodecId}'"
-      : $"'{stream.Codec}' (0x{stream.Codec.Value:X8}, stream handler '{stream.Handler}')";
+    // Keep the container's textual identifier, but also name the actual codec when a wrapper
+    // such as V_MS/VFW/FOURCC carries a separate FourCC.
+    var named = (stream.CodecId, stream.Codec) switch {
+      (null, _) => $"'{stream.Codec}' (0x{stream.Codec.Value:X8}, stream handler '{stream.Handler}')",
+      (_, var code) when code != CodecTag.None => $"'{stream.CodecId}' / '{code}' (0x{code.Value:X8})",
+      _ => $"'{stream.CodecId}'",
+    };
 
     throw new NotSupportedException(
       $"Stream {stream.Index} is coded as {named}, "
