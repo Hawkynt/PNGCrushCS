@@ -72,6 +72,20 @@ public sealed class Mv30VideoCodecTests {
 
   [Test]
   [Category("Unit")]
+  public void NonzeroMotionVectorsSwapMacroblocks() {
+    var decoder = Mv30VideoDecoder.Create(_Stream(32, 16));
+    // First macroblock is neutral; second has four DC-only luma blocks of value 136.
+    byte[] key = [100, 0, 0, 0, 3, 0, 0, 0x50, 5, 0, 4, 248, 0, 64];
+    // Two motion-only macroblocks, with x offsets +16 and -16 respectively.
+    byte[] inter = [100, 0, 1, 0, 0, 0, 2, 0, 0x33, 224, 1, 208, 0, 0, 0, 0];
+    Assert.That(decoder.TryDecode(new(0, key), out var first), Is.True);
+    Assert.That(first.PixelData.Take(32), Is.EqualTo(Enumerable.Repeat((byte)128, 16).Concat(Enumerable.Repeat((byte)136, 16))));
+    Assert.That(decoder.TryDecode(new(0, inter), out var second), Is.True);
+    Assert.That(second.PixelData.Take(32), Is.EqualTo(Enumerable.Repeat((byte)136, 16).Concat(Enumerable.Repeat((byte)128, 16))));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void QualityIsCarriedInThePacket() {
     var stream = _Stream();
     var source = new RawImage { Width = 16, Height = 16, Format = PixelFormat.Yuv420P8, PixelData = Enumerable.Repeat((byte)140, 384).ToArray() };
