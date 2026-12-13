@@ -1036,7 +1036,6 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | MIME multipart JPEG (MJPEG over HTTP) | Container | `.mjpg`, `.mpjpeg` | demux + mux | missing | low | [#1459](https://github.com/Hawkynt/PNGCrushCS/issues/1459) |
 | Mobiclip MODS (Nintendo DS) | Container | `.mods` | demux + mux | missing | low | [#1462](https://github.com/Hawkynt/PNGCrushCS/issues/1462) |
 | Mobiclip MOFLEX (Nintendo 3DS) | Container | `.moflex` | demux + mux | missing | low | [#1463](https://github.com/Hawkynt/PNGCrushCS/issues/1463) |
-| Mobotix MxPEG clip | Container | `.mxg` | demux + mux | missing | low | [#1465](https://github.com/Hawkynt/PNGCrushCS/issues/1465) |
 | Moonshell DPG (Nintendo DS) | Container | `.dpg` | demux + mux | missing | low | [#1466](https://github.com/Hawkynt/PNGCrushCS/issues/1466) |
 | MVR CCTV | Container | `.mvr` | demux + mux | missing | low | [#1471](https://github.com/Hawkynt/PNGCrushCS/issues/1471) |
 | NuppelVideo / MythTV NUV | Container | `.nuv` | demux + mux | partial | low | [#1473](https://github.com/Hawkynt/PNGCrushCS/issues/1473) |

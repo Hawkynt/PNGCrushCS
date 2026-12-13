@@ -11248,3 +11248,7 @@ Writes coded packets into one container and returns the finished file.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
+
+## FileFormat.Mxg
+
+`MxgContainer` implements `IVideoContainerReader<MxgContainer>` for `.mxg`. `FromBytes` retains the caller's array; `FromSpan` copies. `Streams` describes MxPEG video and mono 8 kHz A-law; `ReadPackets` returns lazy storage-order byte windows with microsecond timestamps. `MatchesSignature` requires a structurally reached MXF comment. `Metadata` returns stream identities. No muxer or stored seek index is defined. See the [wire specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Mxg/SPEC.md).
