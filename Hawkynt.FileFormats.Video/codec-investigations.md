@@ -3865,3 +3865,56 @@ The missing-format entry must remain until the codec actually exists.
 ## CRI P256 (Nintendo DS Sofdec)
 
 [CRI P256 / B256 evidence](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/cri-p256-spec.md) records the evidence and its limits. CRI's original articles describe the indexed-colour architecture and byte-indexed symbol sequences, but do not disclose the actual dictionaries, packet grammar, palette updates or prediction syntax. Repository and FFmpeg code searches did not identify a reference codec. The candidate Resident Evil DS archive from the archived XeNTaX thread was retrievable but not unpacked or verified. Nothing is implemented: an isolated B256 lookup without the real tables would decode no actual stream. Do not substitute TrueMotion 1's format-specific tables or invent a wire layout. See [#1220](https://github.com/Hawkynt/PNGCrushCS/issues/1220).
+
+## IgCodec (IGC1–IGC4): container contract and missing bitstream specification
+
+Issue [#1542](https://github.com/Hawkynt/PNGCrushCS/issues/1542).
+
+The [MultimediaWiki description](https://wiki.multimedia.cx/index.php/IgCodec) and the
+[2009 release coverage](https://www.gigazine.net/gsc_news/en/20090928_igcodec/) identify four
+variants. The wiki reports FastLZ, LZF and zlib, differential coding, and RGB24, RGB32, YUY2 and UYVY
+interfaces; none of those facts defines the bytes of a coded frame.
+
+| FourCC | Reported mode |
+| --- | --- |
+| `IGC1` | Speed-oriented |
+| `IGC2` | Speed-oriented, ZeroRemote, without key frames |
+| `IGC3` | Compression-oriented |
+| `IGC4` | Compression-oriented, ZeroRemote, without key frames |
+
+### Observable container behavior
+
+- Given a synthetic AVI with any of the four tags in `biCompression`, when demuxed, then the
+  stream retains that exact tag, dimensions, bit count, complete `strf` and ordered nonempty packet
+  payloads without interpreting them.
+- Given a synthetic QuickTime visual sample entry with any of those tags, when demuxed, then its
+  tag, complete sample description, sample bytes and explicit sync-sample flags are retained.
+  This tests generic container handling, not evidence that the vendor produced MOV files.
+- Given an AVI stream remuxed into Matroska's `V_MS/VFW/FOURCC` mapping, then its bitmap header
+  and packet bytes survive without decoding. This is a generic VfW mapping, not a native IgCodec
+  Matroska identifier.
+- Given any of the four tags or an unknown variant such as `IGC5`, when a decoder or encoder is
+  requested, then it is refused by tag; the registry must not advertise pixel support.
+
+The existing AVI, ISO base media and Matroska readers already have codec-neutral tag and packet
+handling. No additional codec registration, packet sniffing, decompressor selection or implicit
+key-frame inference is justified. Synthetic packet bytes are deliberately opaque, not IgCodec vectors.
+
+### Evidence and remaining work
+
+Sourcing rung 4 for identity only. No licence-compatible implementation or normative bitstream
+description was located. The vendor's original blog links are no longer useful for the specification;
+the author reposted an archive link on [13 August 2013](https://blog.x-row.net/?p=5259)
+(`http://blog.x-row.net/download/igcodec100.zip`). Availability and contents of that archive have
+not been verified. A freely distributed binary is not a licence to translate its implementation.
+Use the vendor VfW DLL as a rung-2 behavioral oracle, independently derive the specification, and
+capture input/output fixtures before implementing a managed codec. No third-party code or binary
+is included.
+
+Recover the frame header, compression selectors, block boundaries, pixel layout and conversion,
+delta state and reset semantics, malformed-input handling, legal dimensions and extradata before
+registering a decoder. Establish whether/how IGC2 and IGC4 can be initialized without key frames.
+Capture vendor-decoded BGR24 frames and test each supported variant and pixel mode, then validate
+encoder output against the vendor decoder. Real AVI/MOV interoperability, encoder interoperability,
+seek/repeat frames, performance, and viewer load/save/convert remain unverified. Keep #1542 in the
+missing-format ledger until these gates are met.
