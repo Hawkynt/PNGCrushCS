@@ -200,6 +200,25 @@ public sealed class ArrirawContainerTests {
   }
 
   [Test]
+  public void GivenNumberedArxFrames_WhenOpenedAsSequence_ThenRejectChangesOfCodingMode() {
+    var directory = Directory.CreateTempSubdirectory();
+    try {
+      var first = Path.Combine(directory.FullName, "clip_0001.arx");
+      var second = Path.Combine(directory.FullName, "clip_0002.arx");
+      File.WriteAllBytes(first, HdeFrame());
+      File.WriteAllBytes(second, HdeFrame());
+      File.WriteAllBytes(Path.Combine(directory.FullName, "clip_0003.ari"), Frame());
+      var container = ArrirawContainer.FromSequence(new FileInfo(second));
+      Assert.That(ArrirawContainer.Streams(container).Single().DeclaredFrameCount, Is.EqualTo(2));
+      Assert.That(ArrirawContainer.ReadPackets(container).Select(p => p.PresentationTimestamp), Is.EqualTo(new long?[] { 0, 1 }));
+      File.WriteAllBytes(second, Frame());
+      Assert.Throws<InvalidDataException>(() => ArrirawContainer.ReadPackets(container).ToArray());
+    } finally {
+      directory.Delete(true);
+    }
+  }
+
+  [Test]
   public void GivenNumberedFrames_WhenOpenedAsSequence_ThenPacketsFollowFrameNumbers() {
     var directory = Directory.CreateTempSubdirectory();
     try {
