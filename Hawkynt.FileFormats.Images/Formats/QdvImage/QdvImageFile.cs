@@ -71,9 +71,11 @@ public readonly record struct QdvImageFile
     PaletteCount = (file.Palette?.Length ?? PaletteSize) / 3,
   };
 
-  public static QdvImageFile FromRawImage(RawImage image) => FromRawImage(image, false);
+  /// <summary>Creates a QDV picture whose palette holds exactly the entries the header's highest-index byte declares.</summary>
+  public static QdvImageFile FromRawImage(RawImage image) => FromRawImage(image, true);
 
-  /// <summary>Creates a QDV picture with a compact or full palette.</summary>
+  /// <summary>Creates a QDV picture with a compact palette, or with the legacy full 256-entry palette that
+  /// readers deriving the palette length from the header byte (Deark among them) misread below 256 colours.</summary>
   public static QdvImageFile FromRawImage(RawImage image, bool compactPalette) {
     ArgumentNullException.ThrowIfNull(image);
     if (image.Width is < 1 or > ushort.MaxValue || image.Height is < 1 or > ushort.MaxValue
