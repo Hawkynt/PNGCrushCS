@@ -29,7 +29,14 @@ identify a recording as a native SBE file.
   authoring compatibility is not established by an ASF round-trip.
 - Walk complete ASF media objects lazily, as for ASF. Native SBE media objects
   may not align with MPEG picture/audio access units; packet key-frame flags
-  may be inaccurate and native timestamp extensions need separate handling.
+  may be inaccurate. Parse per-stream payload extension declarations in order,
+  including variable-length extensions (length word precedes their data). The
+  native timing GUID FD3CC02A-06DB-4CFA-801C-7212D38745E4 carries a signed
+  100 ns presentation time at offset 8, converted to milliseconds less preroll;
+  -1 means unknown. A truncated extension leaves the ordinary timestamp intact.
+  The video frame GUID DD6432CC-E229-40DB-80F6-D26328D2761F carries a DWORD;
+  only a new frame (bit 3) of type I (low three bits = 1) is a key frame.
+  These flags describe media objects, not reconstructed MPEG access units.
   Do not claim codec-level seeking or packet-for-packet ffprobe parity until
   those have been implemented and measured.
 
@@ -42,6 +49,7 @@ identify a recording as a native SBE file.
   (LGPL-2.1-or-later, sourcing rung 1). The wire identifiers and offsets
   are factual interoperability constants; no external implementation code is copied.
 - [FFmpeg RIFF codec mapping](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/riff.c), native `DVR ` MPEG-2 tag.
+- VLC `modules/demux/asf/libasf_guid.h` and `asfpacket.c`: factual extension GUIDs and flag masks only; no implementation code copied.
 - [MultimediaWiki DVR-MS](https://wiki.multimedia.cx/index.php/DVR-MS).
 - [Sample corpus](https://samples.ffmpeg.org/dvr_ms/); real-file and independent
   oracle verification remain required. Constructed tests are not oracle results.
