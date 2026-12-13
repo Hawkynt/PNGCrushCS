@@ -81,7 +81,14 @@ Unrelated video/audio codecs are refused by name on the DVR-MS writer only.
   streams. Preserve the complete binary declaration and packet bytes with
   native timing extensions. Rendering or transcoding these captions is not
   implemented; their MPEG user-data counterparts remain in the video bytes.
-  Do not claim indexed seeking or packet-for-packet ffprobe parity until measured.
+  `DvrMsContainer.ReadPacketsFrom` starts a selected video stream at a restartable
+  key picture (sequence header before the I picture), at or before the requested
+  millisecond timestamp. Use a valid ASF Simple Index when packet sizes are fixed,
+  verifying the File ID, interval, entry count and packet range; confirm the
+  indexed candidate by scanning actual video packets. Missing, unsupported or
+  damaged indexes and unsuitable candidates fall back to a scan from the start.
+  The writer uses explicitly-sized packets and does not emit a fixed-packet
+  Simple Index. Packet-for-packet ffprobe parity is not yet measured.
 
 ## Sources and validation
 
