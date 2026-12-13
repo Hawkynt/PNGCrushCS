@@ -84,6 +84,38 @@ public sealed class Mv30VideoCodecTests {
     Assert.That(second.PixelData.Take(32), Is.EqualTo(Enumerable.Repeat((byte)136, 16).Concat(Enumerable.Repeat((byte)128, 16))));
   }
 
+  [Test]
+  [Category("Unit")]
+  public void EncoderMovesMatchingMacroblocksAndCodesTheChangedOneIntra() {
+    var stream = _Stream(48, 16);
+    var encoder = Mv30VideoEncoder.Create(stream, 100);
+    var decoder = Mv30VideoDecoder.Create(encoder.DescribeStream());
+    var first = new byte[48 * 16 * 3 / 2];
+    var next = new byte[first.Length];
+    Array.Fill(first, (byte)128);
+    Array.Fill(next, (byte)128);
+    var random = new Random(1457);
+    for (var y = 0; y < 16; ++y) {
+      for (var x = 0; x < 32; ++x)
+        first[y * 48 + x] = (byte)random.Next(32, 224);
+      first.AsSpan(y * 48, 16).CopyTo(next.AsSpan(y * 48 + 16));
+      first.AsSpan(y * 48 + 16, 16).CopyTo(next.AsSpan(y * 48));
+      next.AsSpan(y * 48 + 32, 16).Fill(144);
+    }
+
+    Assert.That(encoder.TryEncode(new() { Width = 48, Height = 16, Format = PixelFormat.Yuv420P8, PixelData = first }, 0, out var key), Is.True);
+    Assert.That(decoder.TryDecode(key, out var reference), Is.True);
+    Assert.That(encoder.TryEncode(new() { Width = 48, Height = 16, Format = PixelFormat.Yuv420P8, PixelData = next }, 1, out var inter), Is.True);
+    Assert.That(inter.IsKeyFrame, Is.False);
+    Assert.That(inter.Data.Span[8], Is.EqualTo(0x33), "two moved macroblocks, one intra macroblock");
+    Assert.That(decoder.TryDecode(inter, out var result), Is.True);
+    for (var y = 0; y < 16; ++y) {
+      Assert.That(result.PixelData.AsSpan(y * 48, 16).ToArray(), Is.EqualTo(reference.PixelData.AsSpan(y * 48 + 16, 16).ToArray()));
+      Assert.That(result.PixelData.AsSpan(y * 48 + 16, 16).ToArray(), Is.EqualTo(reference.PixelData.AsSpan(y * 48, 16).ToArray()));
+      Assert.That(result.PixelData.AsSpan(y * 48 + 32, 16).ToArray(), Is.EqualTo(Enumerable.Repeat((byte)144, 16)));
+    }
+  }
+
   [TestCase(2)]
   [TestCase(3)]
   [Category("Unit")]
