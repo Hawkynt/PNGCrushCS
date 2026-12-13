@@ -1,0 +1,80 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using FileFormat.Avi;
+using FileFormat.Core;
+using Hawkynt.FileFormats.Video;
+using Hawkynt.FileFormats.Video.Tests;
+
+namespace FileFormat.Codecs.Vp5.Tests;
+
+[TestFixture]
+public sealed class Vp5VideoEncoderTests {
+  [Test]
+  [Category("Unit")]
+  public void RegisteredEncoderWritesKeyAndInterPictures() {
+    var stream = _Stream(32, 32);
+    Assert.That(VideoFormatRegistry.CanEncode(stream), Is.True);
+    var encoder = VideoFormatRegistry.CreateEncoder(stream);
+    var decoder = new Vp5Decoder();
+    for (var i = 0; i < 13; ++i) {
+      var source = _Picture(i % 3);
+      Assert.That(encoder.TryEncode(source, i, out var packet), Is.True);
+      Assert.That(packet.IsKeyFrame, Is.EqualTo(i % 12 == 0));
+      Assert.That(packet.PresentationTimestamp, Is.EqualTo(i));
+      var actual = decoder.Decode(packet.Data);
+      var expected = source.GetPlaneData(0).ToArray();
+      var mse = expected.Zip(actual.TopDown(0), static (a,b) => (double)(a-b)*(a-b)).Average();
+      Assert.That(mse, Is.LessThanOrEqualTo(255.0 * 255 / Math.Pow(10, 3.5)), $"frame {i}");
+    }
+  }
+
+  [TestCase(15, 16)]
+  [TestCase(16, 17)]
+  [TestCase(4096, 16)]
+  [Category("Unit")]
+  public void UnrepresentableGeometryIsRejected(int width, int height) =>
+    Assert.Throws<NotSupportedException>(() => Vp5VideoEncoder.Create(_Stream(width, height)));
+
+  [Test]
+  [Category("Conformance")]
+  public void FFmpegDecodesTheSameNativePlanesFromAvi() {
+    FFmpegOracle.RequireAvailable();
+    var encoder = Vp5VideoEncoder.Create(_Stream(32, 32));
+    var decoder = new Vp5Decoder();
+    var packets = new List<CodedPacket>();
+    var expected = new List<byte>();
+    foreach (var i in Enumerable.Range(0, 14)) {
+      encoder.TryEncode(_Picture(i % 3), i, out var packet);
+      packets.Add(packet);
+      var frame = decoder.Decode(packet.Data);
+      for (var plane = 0; plane < 3; ++plane)
+        expected.AddRange(frame.TopDown(plane));
+    }
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".avi");
+    try {
+      File.WriteAllBytes(path, VideoIO.Mux<AviWriter>([encoder.DescribeStream()], packets));
+      var (ok, detail, samples) = FFmpegOracle.TryDecodeUnscaled(path, "yuv420p");
+      Assert.That(ok, Is.True, detail);
+      Assert.That(samples, Is.EqualTo(expected.ToArray()));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
+  private static MediaStreamInfo _Stream(int width, int height) => new() {
+    Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("VP50"),
+    Handler = CodecTag.FromCharacters("VP50"), Width = width, Height = height,
+    TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
+  };
+
+  private static RawImage _Picture(int step) {
+    var data = new byte[32 * 32 * 3 / 2];
+    for (var y = 0; y < 32; ++y)
+    for (var x = 0; x < 32; ++x)
+      data[y * 32 + x] = (byte)(64 + (x / 8 + y / 8) * 8 + step * 16);
+    data.AsSpan(1024).Fill(128);
+    return new() { Width = 32, Height = 32, Format = PixelFormat.Yuv420P8, PixelData = data };
+  }
+}
