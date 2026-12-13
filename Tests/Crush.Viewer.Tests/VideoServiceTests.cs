@@ -1021,4 +1021,55 @@ public sealed class VideoServiceTests {
     Assert.That(File.Exists(rejected.FullName), Is.False);
   }
 
+
+  [Test]
+  public void EmblazeVideoOpensStepsAndTranscodesButIsNotWritable() {
+    using var scratch = new ScratchFolder("video-emblaze");
+    var requested = new MediaStreamInfo {
+      Index = 0,
+      Kind = MediaStreamKind.Video,
+      Codec = CodecTag.FromCharacters("H263"),
+      Width = 176,
+      Height = 144,
+      FrameRate = new Rational(10, 1),
+      TimeBase = new Rational(1, 10),
+    };
+    var encoder = VideoFormatRegistry.CreateEncoder(requested);
+    var packets = new List<CodedPacket>();
+    for (var i = 0; i < 2; ++i) {
+      if (encoder.TryEncode(ViewerTestPictures.Flat(176, 144, (byte)(i * 40), 128, 128), i, out var packet))
+        packets.Add(packet);
+    }
+    packets.AddRange(encoder.Flush());
+    Assert.That(packets, Has.Count.EqualTo(2));
+
+    var header = new byte[44];
+    "GEO INTERACTIVE MEDIA GROUP\u001a"u8.CopyTo(header);
+    header[28] = 2;
+    header[33] = 10;
+    header[35] = 2;
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(36), (uint)packets.Max(p => p.Data.Length));
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.ev2"));
+    using (var output = file.Create()) {
+      output.Write(header);
+      using var writer = new BinaryWriter(output);
+      foreach (var packet in packets) {
+        writer.Write((uint)packet.Data.Length | (packet.IsKeyFrame ? 0x80000000u : 0));
+        writer.Write(packet.Data.ToArray());
+      }
+    }
+
+    var video = VideoService.Open(new FileInfo(file.FullName));
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.FrameCount, Is.EqualTo(2));
+    Assert.That(video.FramesPerSecond, Is.EqualTo(10).Within(0.001));
+    Assert.That(video.Frame(1), Is.Not.Null);
+    Assert.That(video.Frame(0), Is.Not.Null);
+    Assert.That(VideoFormatRegistry.WritableFormats.Any(f => f.Format == VideoFormat.Emblaze), Is.False);
+
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.avi"));
+    var converted = VideoService.Convert(new FileInfo(file.FullName), VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), target, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    Assert.That(VideoService.Open(new FileInfo(target.FullName))!.FrameCount, Is.EqualTo(2));
+  }
 }
