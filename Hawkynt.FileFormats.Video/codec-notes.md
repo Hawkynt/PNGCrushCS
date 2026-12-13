@@ -5581,6 +5581,12 @@ The RIFF/WAVE prefix, version 0200 header, 24-bit fields and fixed block stride 
 
 A logical packet identifies one visible picture by its frame ordinal and references the whole stacked JPEG; consecutive logical packets share the underlying bytes. The picture size is the JPEG's width by its height divided by the frames per JPEG, as in FFmpeg; blocks run to the end of the file, and the declared count only trims the last group when it agrees with the blocks present (checked against the five public samples at samples.mplayerhq.hu/smv: identical frame counts to FFmpeg, 37.5-47.4 dB PSNR in RGB24). The writer emits constant-rate JPEG groups and preserves unchanged WAV audio; a video-only stream receives a short silent PCM prefix. Only baseline eight-bit JPEG and version 0200 are supported. JPEG decode yields RGB24, not native chroma planes; conformance comparisons allow RGB conversion and IDCT rounding. No external result or real-file measurement is claimed until the oracle tests have run. The optional SMV_SAMPLES directory can contain clock.smv, Traller_The_Vagalumes_480x272.smv and the other public samples.
 
+## Radius Studio Video (PGVV)
+
+- Sourcing rung 2: the [MultimediaWiki format notes](https://wiki.multimedia.cx/index.php/Radius_Studio_Video) and older/refactored AGPL-3.0 NihAV decoders were consulted as behavioral evidence. No external implementation code was copied; the implementation uses the repository's JPEG primitives.
+- A public [sample archive](https://samples.ffmpeg.org/V-codecs/PGVV-RadiusStudio/) exists. Neither the sample nor the vendor component was executable in the available environment. No independent pixel comparisons, throughput measurements or vendor encoder interoperability are claimed.
+- The [format specification](Codecs/RadiusStudio/FORMAT.md) records the unresolved quantization selector discrepancy, field framing assumptions, and the progressive-only writer profile. Constructed packet, container and Viewer tests cover the supported paths but do not substitute for external measurements.
+
 ## 📜 License
 
 LGPL-3.0-or-later.
