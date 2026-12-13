@@ -53,6 +53,7 @@ public sealed class ClearVideoDecoderTests {
   [Category("Unit")]
   public void GivenAviPrivateDataWhenTileSizeIsReadThenItIsLittleEndian() {
     var extra = new byte[150];
+    BinaryPrimitives.WriteUInt32LittleEndian(extra, 40);
     BinaryPrimitives.WriteUInt32LittleEndian(extra.AsSpan(134), 16);
     var decoder = ClearVideoDecoder.Create(_Stream(extra: extra));
     Assert.That(decoder.TryDecode(new(0, _Intra), out _), Is.True);
@@ -105,6 +106,7 @@ public sealed class ClearVideoDecoderTests {
   [Category("Unit")]
   public void GivenMalformedTileSizeWhenCreatingThenReject() {
     var extra = new byte[150];
+    BinaryPrimitives.WriteUInt32LittleEndian(extra, 40);
     BinaryPrimitives.WriteUInt32LittleEndian(extra.AsSpan(134), 17);
     Assert.Throws<InvalidDataException>(() => ClearVideoDecoder.Create(_Stream(extra: extra)));
   }
