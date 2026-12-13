@@ -211,8 +211,8 @@ public sealed class MotionPixelsVideoEncoder : IVideoCodecEncoder<MotionPixelsVi
       var target = Inverse[colors[y * this._width]];
       p.Y = _WriteGradient(writer, p.Y, target.Y, ref sy, 0, 31);
       if ((y & 3) == 0) {
-        p.V = _WriteGradient(writer, p.V, target.V, ref sv, -16, 15);
-        p.U = _WriteGradient(writer, p.U, target.U, ref su, -16, 15);
+        p.V = _WriteGradient(writer, p.V, target.V, ref sv, -32, 31);
+        p.U = _WriteGradient(writer, p.U, target.U, ref su, -32, 31);
       }
       vertical[y] = p;
     }
@@ -228,8 +228,8 @@ public sealed class MotionPixelsVideoEncoder : IVideoCodecEncoder<MotionPixelsVi
           if ((x & 3) == 0) {
             var index = ((y / 4) * this._width + x) / 4;
             if ((y & 3) == 0) {
-              p.V = _WriteGradient(writer, p.V, target.V, ref sv, -16, 15);
-              p.U = _WriteGradient(writer, p.U, target.U, ref su, -16, 15);
+              p.V = _WriteGradient(writer, p.V, target.V, ref sv, -32, 31);
+              p.U = _WriteGradient(writer, p.U, target.U, ref su, -32, 31);
               horizontal[index] = p;
             } else {
               p.V = horizontal[index].V;

@@ -65,7 +65,7 @@ internal static class MotionPixelsCoding {
   // Unlike HuffYUV, a short final word remains in file order. Do not silently pad a truncated field.
   internal ref struct Reader {
     private readonly ReadOnlySpan<byte> _data;
-    private int _position;
+    private long _position;
 
     internal Reader(ReadOnlySpan<byte> data) => this._data = data;
     internal int Read(int count) {
@@ -73,10 +73,10 @@ internal static class MotionPixelsCoding {
         throw new InvalidDataException("Truncated Motion Pixels bitstream.");
       var value = 0;
       for (var i = 0; i < count; ++i) {
-        var index = this._position >> 3;
+        var index = (int)(this._position >> 3);
         var word = index & ~3;
-        var source = word + 4 <= this._data.Length ? word + 3 - (index & 3) : index;
-        value = (value << 1) | ((this._data[source] >> (7 - (this._position++ & 7))) & 1);
+        var source = word <= this._data.Length - 4 ? word + 3 - (index & 3) : index;
+        value = (value << 1) | ((this._data[source] >> (7 - (int)(this._position++ & 7))) & 1);
       }
       return value;
     }

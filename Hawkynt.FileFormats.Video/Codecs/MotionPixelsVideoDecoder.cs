@@ -141,8 +141,8 @@ public sealed class MotionPixelsVideoDecoder : IVideoCodecDecoder<MotionPixelsVi
       } else {
         p.Y = Gradient(p.Y, _Symbol(ref reader, symbols, lengths, codes, max), ref sy, 0, 31);
         if ((y & 3) == 0) {
-          p.V = Gradient(p.V, _Symbol(ref reader, symbols, lengths, codes, max), ref sv, -16, 15);
-          p.U = Gradient(p.U, _Symbol(ref reader, symbols, lengths, codes, max), ref su, -16, 15);
+          p.V = Gradient(p.V, _Symbol(ref reader, symbols, lengths, codes, max), ref sv, -32, 31);
+          p.U = Gradient(p.U, _Symbol(ref reader, symbols, lengths, codes, max), ref su, -32, 31);
         }
         vertical[y] = p;
         canvas[offset] = (ushort)Pack(p);
@@ -179,8 +179,8 @@ public sealed class MotionPixelsVideoDecoder : IVideoCodecDecoder<MotionPixelsVi
           if ((x & 3) == 0) {
             var index = ((y / 4) * this._width + x) / 4;
             if ((y & 3) == 0) {
-              p.V = Gradient(p.V, _Symbol(ref reader, symbols, lengths, codes, max), ref sv, -16, 15);
-              p.U = Gradient(p.U, _Symbol(ref reader, symbols, lengths, codes, max), ref su, -16, 15);
+              p.V = Gradient(p.V, _Symbol(ref reader, symbols, lengths, codes, max), ref sv, -32, 31);
+              p.U = Gradient(p.U, _Symbol(ref reader, symbols, lengths, codes, max), ref su, -32, 31);
               horizontal[index] = p;
             } else {
               p.V = horizontal[index].V;
