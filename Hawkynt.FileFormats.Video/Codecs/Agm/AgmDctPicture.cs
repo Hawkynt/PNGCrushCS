@@ -158,7 +158,8 @@ internal sealed class AgmDctPicture {
         var add = !key;
         if (vectors != null) {
           var shift = plane == 0 ? 1 : 0;
-          var mvWidth = (this._width + 15) / 16;
+          // The reference indexes motion rows using the complete macroblock width.
+          var mvWidth = this._width / 16;
           var mvCount = vectors.Length / 2;
           var mv = (y >> shift) * mvWidth + (x >> shift);
           var dx = vectors[mv];
@@ -184,7 +185,7 @@ internal sealed class AgmDctPicture {
           for (var col = 0; col < 8; ++col) {
             var value = block[line * 8 + col];
             if (add && vectors != null)
-              value = (unchecked((short)value) + 1) & ~3;
+              value = unchecked((short)((value + 1) & ~3));
             var target = (targetY + line) * stride + targetX + col;
             output[target] = (byte)Math.Clamp(value + (add ? output[target] : 0), 0, 255);
           }
