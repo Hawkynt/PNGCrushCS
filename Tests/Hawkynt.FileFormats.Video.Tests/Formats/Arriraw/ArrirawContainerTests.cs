@@ -8,6 +8,7 @@ using FileFormat.Core;
 namespace Hawkynt.FileFormats.Video.Tests.Formats.Arriraw;
 
 [TestFixture]
+[Category("Unit")]
 public sealed class ArrirawContainerTests {
   private static void Put(byte[] bytes, int offset, uint value)
     => BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(offset), value);
@@ -49,6 +50,8 @@ public sealed class ArrirawContainerTests {
     var packet = ArrirawContainer.ReadPackets(container).Single();
     Assert.Multiple(() => {
       Assert.That(ArrirawContainer.MatchesSignature(bytes), Is.True);
+      Assert.That(VideoFormatRegistry.Detect(bytes), Is.EqualTo(VideoFormat.Arriraw));
+      Assert.That(stream.Codec, Is.EqualTo(CodecTag.FromCharacters("AR12")));
       Assert.That(stream.Width, Is.EqualTo(8));
       Assert.That(stream.Height, Is.EqualTo(2));
       Assert.That(stream.BitsPerPixel, Is.EqualTo(12));
@@ -68,6 +71,32 @@ public sealed class ArrirawContainerTests {
     });
   }
 
+  [Test]
+  public void GivenLookCurveBeforeImage_WhenOpened_ThenBothPayloadsKeepTheirBoundaries() {
+    var bytes = Frame();
+    Put(bytes, 68, 4100);
+    Put(bytes, 240, 4096);
+    bytes[4096] = 123;
+    bytes[4100] = 42;
+    var container = ArrirawContainer.FromBytes(bytes);
+    var packet = ArrirawContainer.ReadPackets(container).Single();
+    Assert.That(container.FirstFrame.LookCurve.ToArray(), Is.EqualTo(bytes[4096..4100]));
+    Assert.That(packet.Data.ToArray(), Is.EqualTo(bytes[4100..]));
+    Assert.That(packet.ContainerPrivateData.ToArray(), Is.EqualTo(bytes[..4100]));
+  }
+
+  [Test]
+  public void GivenUnsetAndInfiniteLensFields_WhenOpened_ThenPreserveTheirDifferentMeanings() {
+    var bytes = Frame();
+    Put(bytes, 888, uint.MaxValue);
+    Put(bytes, 892, 0);
+    Put(bytes, 92, uint.MaxValue);
+    var frame = ArrirawContainer.FromBytes(bytes).FirstFrame;
+    Assert.That(frame.FocusDistance, Is.EqualTo(uint.MaxValue));
+    Assert.That(frame.FocalLengthMicrometers, Is.Null);
+    Assert.That(frame.WhiteBalanceKelvin, Is.Null);
+  }
+
   [TestCase(8, 4095u)]
   [TestCase(16, 59u)]
   [TestCase(20, 0u)]
@@ -75,6 +104,7 @@ public sealed class ArrirawContainerTests {
   [TestCase(68, 4095u)]
   [TestCase(68, uint.MaxValue)]
   [TestCase(72, 23u)]
+  [TestCase(84, 156u)]
   [TestCase(240, 4096u)]
   [TestCase(244, uint.MaxValue)]
   public void GivenInvalidBounds_WhenOpened_ThenRefused(int offset, uint value) {

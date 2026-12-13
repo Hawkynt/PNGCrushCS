@@ -46,10 +46,10 @@ public sealed class ArrirawFrame {
   public uint? MasterTimecodeDropFrame => this._Field(352, 84);
   /// <summary>Lens focus distance unit, if stated.</summary>
   public uint? FocusUnit => this._Field(880, 4);
-  /// <summary>Original lens focus distance, if stated.</summary>
-  public uint? FocusDistance => this._Field(880, 8);
+  /// <summary>Lens focus distance; <see cref="uint.MaxValue"/> means infinity, null means unknown.</summary>
+  public uint? FocusDistance => this._Field(880, 8, allowMaximum: true) is > 0 and var distance ? distance : null;
   /// <summary>Lens focal length in micrometers, if stated.</summary>
-  public uint? FocalLengthMicrometers => this._Field(880, 12);
+  public uint? FocalLengthMicrometers => this._Field(880, 12) is > 0 and var length ? length : null;
   /// <summary>Lens model as recorded by the camera, if stated.</summary>
   public string? LensModel {
     get {
@@ -113,7 +113,9 @@ public sealed class ArrirawFrame {
     _CheckSubheader(bytes, 352, 528);
     _CheckSubheader(bytes, 880, 200);
     ReadOnlyMemory<byte> curve = default;
-    if (_U32(bytes, 84) is >= 164 and <= 268 && _U32(bytes, 236) == 1) {
+    if (_U32(bytes, 84) is >= 156 and <= 268 && _U32(bytes, 236) == 1) {
+      if (_U32(bytes, 84) < 164)
+        throw new InvalidDataException("ARRIRAW look curve is declared without its offset and size.");
       var curveOffset = _U32(bytes, 240);
       var curveSize = _U32(bytes, 244);
       if (curveOffset < _HEADER_SIZE || curveSize == 0 ||
@@ -132,13 +134,13 @@ public sealed class ArrirawFrame {
       throw new InvalidDataException($"Invalid ARRIRAW subheader length at byte {start}.");
   }
 
-  private uint? _Field(int start, int offset) {
+  private uint? _Field(int start, int offset, bool allowMaximum = false) {
     var bytes = this.Header.Span;
     var length = _U32(bytes, start);
     if (length == uint.MaxValue || length < offset + 4)
       return null;
     var value = _U32(bytes, start + offset);
-    return value == uint.MaxValue ? null : value;
+    return value == uint.MaxValue && !allowMaximum ? null : value;
   }
 
   private static uint _U32(ReadOnlySpan<byte> bytes, int offset)
