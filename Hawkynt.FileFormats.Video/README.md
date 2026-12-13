@@ -113,6 +113,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [TiVo TY stream](https://wiki.multimedia.cx/index.php/TiVo) | `Ty` | `.ty`, `.ty+` | ✅ | — | — | [FFmpeg TY demuxer](https://ffmpeg.org/doxygen/trunk/ty_8c_source.html) |
 | [Material eXchange Format (MXF)](https://en.wikipedia.org/wiki/Material_Exchange_Format) | `Mxf` | `.mxf` | ✅ | ✅ | ffmpeg | [MultimediaWiki MXF](https://wiki.multimedia.cx/index.php/MXF) / [LoC FDD MXF](https://www.loc.gov/preservation/digital/formats/fdd/fdd000013.shtml) |
 | [VGM / XVD (VideoGram)](https://wiki.multimedia.cx/index.php/VGM) | `Vgm` | `.vgm`, `.vg2`, `.xvd` | ✅ | — | — | [VGM1/VGM2 layout](https://wiki.multimedia.cx/index.php?title=VGM&oldid=15527) |
+| [MSN TCP webcam stream](https://wiki.multimedia.cx/index.php/Mimic) | `MsnwcTcp` | `.cam`, `.ml20`, `.msnwctcp` | ✅ | — | — | [FFmpeg msnwc_tcp.c](https://ffmpeg.org/doxygen/trunk/msnwc__tcp_8c_source.html) |
 
 **Oracle** names the program outside this repository that has read a file this container's muxer
 wrote — [ffmpeg](https://ffmpeg.org/) throughout. `none` means nothing but this package's own
@@ -311,6 +312,8 @@ mistaken for evidence.
 ### Not supported, and why
 
 - **Canon CRM:** initial demux support for unfragmented clips with one sample description per track; CRAW and timed metadata remain opaque. Canon metadata UUID and its child payloads are preserved on the typed reader; CMP1 coded geometry and valid IAD1 active-area bounds are exposed separately from display dimensions. The typed FromFile reader and file-based registry stream/metadata queries seek over media with 64-bit offsets and caps headers at 128 MiB and packets at 256 MiB. Indexed `CrmContainer.ReadPacket` reads a single track sample without enumerating previous media. Integer PCM version 0/1 `twos`, `sowt`, `in24`, `in32` are supported at ISO sample granularity; other layouts are refused. No CRM muxer, legacy RMF, full maker-note/other metadata interpretation, large-file byte-array registry/viewer access or real-clip oracle validation yet. See [CRM specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/CRM-SPEC.md).
+
+MSN TCP webcam captures are read-only: no supported recorder consumer or reference muxer is known. The stream contains only opaque ML20 (Mimic) video; decoding is tracked separately in [#1460](https://github.com/Hawkynt/PNGCrushCS/issues/1460). No audio, index, fixed frame rate, duration or additional metadata is defined by this framing.
 
 The package claims the whole domain, so a codec it does not decode is a stated result and not a
 silence. Every codec this table used to hold is decoded now. Each had been investigated against real
