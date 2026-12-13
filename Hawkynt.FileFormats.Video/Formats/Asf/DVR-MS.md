@@ -18,7 +18,9 @@ identify a recording as a native SBE file.
   WM/MediaOriginalBroadcastDateTime. Write these names and values back through
   the ASF extended descriptor mechanism; recording creation time remains in File
   Properties. Preserve text values, not the original descriptor's binary type.
-- Given a DVR-MS audio declaration and an encrypted-stream flag, or an ASF
+- Given the native video FourCC `DVR `, preserve the tag and route it to the
+  existing MPEG-2 video decoder. Header dimensions are not independently validated.
+- Given a DVR-MS audio or video declaration and an encrypted-stream flag, or an ASF
   content-encryption object or affirmative SBE protection attribute, refuse
   playback/remux with a DRM-specific diagnostic. No decryption is attempted.
 - Given MPEG-2 video and MP2/AC-3 audio with valid ASF stream descriptions,
@@ -39,6 +41,7 @@ identify a recording as a native SBE file.
   and [GUID definitions](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/asf_tags.c)
   (LGPL-2.1-or-later, sourcing rung 1). The wire identifiers and offsets
   are factual interoperability constants; no external implementation code is copied.
+- [FFmpeg RIFF codec mapping](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/riff.c), native `DVR ` MPEG-2 tag.
 - [MultimediaWiki DVR-MS](https://wiki.multimedia.cx/index.php/DVR-MS).
 - [Sample corpus](https://samples.ffmpeg.org/dvr_ms/); real-file and independent
   oracle verification remain required. Constructed tests are not oracle results.
