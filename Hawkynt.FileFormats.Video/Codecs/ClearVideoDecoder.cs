@@ -69,10 +69,11 @@ public sealed class ClearVideoDecoder : IVideoCodecDecoder<ClearVideoDecoder> {
     uint tile = 16;
     if (extra.Length == 110)
       tile = BinaryPrimitives.ReadUInt32LittleEndian(extra[94..]);
-    else if (extra.Length == 150) {
-      var little = BinaryPrimitives.ReadUInt32LittleEndian(extra[134..]);
-      tile = _ValidTile(little) ? little : BinaryPrimitives.ReadUInt32BigEndian(extra[134..]);
-    } else if (extra.Length != 0 && extra.Length != 40 && extra.Length != 86)
+    else if (extra.Length == 150)
+      tile = BinaryPrimitives.ReadUInt32LittleEndian(extra) == 40
+        ? BinaryPrimitives.ReadUInt32LittleEndian(extra[134..])
+        : BinaryPrimitives.ReadUInt32BigEndian(extra[134..]);
+    else if (extra.Length != 0 && extra.Length != 40 && extra.Length != 86)
       throw new InvalidDataException("Unsupported ClearVideo codec-private header length.");
 
     if (!_ValidTile(tile))
