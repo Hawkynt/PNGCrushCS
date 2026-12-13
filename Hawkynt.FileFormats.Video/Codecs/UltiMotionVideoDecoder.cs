@@ -148,7 +148,7 @@ public sealed class UltiMotionVideoDecoder : IVideoCodecDecoder<UltiMotionVideoD
     return value;
   }
 
-  private static void _ReadFour(ref ReadOnlySpan<byte> data, Span<byte> samples) {
+  private static void _ReadFour(ref ReadOnlySpan<byte> data, scoped Span<byte> samples) {
     var packed = (_Read(ref data) << 16) | (_Read(ref data) << 8) | _Read(ref data);
     for (var i = 0; i < 4; ++i)
       samples[i] = (byte)((packed >> (18 - i * 6)) & 63);

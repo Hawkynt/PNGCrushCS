@@ -977,7 +977,6 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Duck TrueMotion 2.0 Real Time (TR20) | Codec | `.avi` | decode + encode | missing | low | [#1435](https://github.com/Hawkynt/PNGCrushCS/issues/1435) |
 | Euclid Video | Codec | unknown (name: `Euclid`) | decode + encode | blocked: no verified packet syntax, tag or oracle | low | [#1437](https://github.com/Hawkynt/PNGCrushCS/issues/1437) |
 | Eyestream 7 (ES07) | Codec | `ES07` | decode + encode | missing | low | [#1438](https://github.com/Hawkynt/PNGCrushCS/issues/1438) |
-| IBM UltiMotion | Codec | `.avi` | decode + encode | missing | low | [#1440](https://github.com/Hawkynt/PNGCrushCS/issues/1440) |
 | ImagePower Motion JPEG 2000 (IPJ2) | Codec | `IPJ2` | decode + encode | partial | low | [#1442](https://github.com/Hawkynt/PNGCrushCS/issues/1442) |
 | LEAD MCMW wavelet (LCW2) | Codec | `LCW2` | decode + encode | missing | low | [#1451](https://github.com/Hawkynt/PNGCrushCS/issues/1451) |
 | Matrox MPEG-2 I-frame-only elementary (MMIF) | Codec | `MMIF` | decode + encode | missing | low | [#1454](https://github.com/Hawkynt/PNGCrushCS/issues/1454) |
