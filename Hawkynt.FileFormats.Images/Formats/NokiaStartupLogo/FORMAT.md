@@ -10,3 +10,11 @@ Rung 1: [Deark nsl module](https://github.com/jsummers/deark/blob/master/modules
 - No oracle claim yet: [sample corpus](https://sembiance.com/fileFormatSamples/image/nokiaStartupLogo/) lists 580-byte files, but sample contents and acceptance of the minimal writer by Deark/LogoManager still need verification. The tests use deliberately constructed layout vectors, not captured oracle output.
 
 To validate with Deark: `deark -m nsl logo.nsl -od out/`; compare decoded PNG pixels against the original monochrome image. Validate the entire corpus before claiming conformance.
+
+Run the automated comparisons with `deark` on PATH and `NOKIA_NSL_CORPUS` pointing at the directory containing all eleven archive files:
+
+```sh
+dotnet test Tests/Hawkynt.FileFormats.Images.Tests --filter FullyQualifiedName~NokiaStartupLogoOracleTests
+```
+
+The writer comparison runs without the corpus. Missing tools or an unset corpus variable skip their respective cases, not count as evidence.
