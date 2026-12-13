@@ -1,0 +1,218 @@
+using System;
+using System.IO;
+using FileFormat.Core;
+using static FileFormat.Codecs.MotionPixelsCoding;
+
+namespace FileFormat.Codecs;
+
+/// <summary>Decodes the FFmpeg-supported Motion Pixels RGB555 packet dialect.</summary>
+/// <remarks>Rectangle maps, frame-local Huffman codes and adaptive vertical/horizontal prediction.
+/// Adapted from FFmpeg motionpixels.c, copyright (c) 2008 Gregory Montoir, LGPL-2.1-or-later.</remarks>
+public sealed class MotionPixelsVideoDecoder : IVideoCodecDecoder<MotionPixelsVideoDecoder> {
+  private static readonly CodecTag _Mvi1 = CodecTag.FromCharacters("MVI1");
+  private static readonly CodecTag _Mvi2 = CodecTag.FromCharacters("MVI2");
+  private readonly int _width;
+  private readonly int _height;
+  private readonly byte _version;
+  private readonly byte _flags;
+  private ushort[] _canvas;
+
+  public static string CodecName => "Motion Pixels Video";
+  internal static bool IsTag(CodecTag tag) => tag.EqualsIgnoringCase(_Mvi1) || tag.EqualsIgnoringCase(_Mvi2);
+
+  public static bool Accepts(MediaStreamInfo stream)
+    => stream.Kind == MediaStreamKind.Video && (IsTag(stream.Codec) || IsTag(stream.Handler)
+      || string.Equals(stream.CodecId, "motionpixels", StringComparison.OrdinalIgnoreCase));
+
+  public static MotionPixelsVideoDecoder Create(MediaStreamInfo stream) {
+    ArgumentNullException.ThrowIfNull(stream);
+    ValidateSize(stream.Width, stream.Height);
+    var data = stream.CodecPrivateData.Span;
+    if (data.Length >= 42)
+      data = data[40..];
+    else if (data.Length >= 40)
+      data = data[16..18]; // AVI biCompression flags, with the codec identified by strh handler.
+    if (data.Length < 2)
+      throw new InvalidDataException("Motion Pixels requires two codec configuration bytes.");
+    return new(stream.Width, stream.Height, data[0], data[1]);
+  }
+
+  private MotionPixelsVideoDecoder(int width, int height, byte version, byte flags) {
+    this._width = width;
+    this._height = height;
+    this._version = version;
+    this._flags = flags;
+    this._canvas = new ushort[width * height];
+  }
+
+  public bool TryDecode(CodedPacket packet, out RawImage frame) {
+    if (!packet.Data.IsEmpty) {
+      var next = (ushort[])this._canvas.Clone();
+      this._Decode(packet.Data.Span, next);
+      this._canvas = next;
+    }
+
+    var rgb = new byte[this._canvas.Length * 3];
+    for (var i = 0; i < this._canvas.Length; ++i) {
+      var c = this._canvas[i];
+      rgb[i * 3] = Expand((c >> 10) & 31);
+      rgb[i * 3 + 1] = Expand((c >> 5) & 31);
+      rgb[i * 3 + 2] = Expand(c & 31);
+    }
+
+    frame = new() { Width = this._width, Height = this._height, Format = PixelFormat.Rgb24, PixelData = rgb };
+    return true;
+  }
+
+  private void _Decode(ReadOnlySpan<byte> data, ushort[] canvas) {
+    var reader = new Reader(data);
+    var map = new int[canvas.Length];
+    if ((this._flags & 2) != 0)
+      this._ReadMap(ref reader, map, canvas, false);
+    this._ReadMap(ref reader, map, canvas, true);
+
+    var count = reader.Read(4);
+    if (count == 0)
+      return;
+    if (map[0] == 0) {
+      canvas[0] = (ushort)reader.Read(15);
+      map[0] = 1;
+    }
+
+    var symbols = new int[count];
+    var lengths = new int[count];
+    var max = count == 1 ? 0 : reader.Read(4);
+    for (var i = 0; i < count; ++i)
+      symbols[i] = reader.Read(4);
+    if (count > 1) {
+      var index = 0;
+      _ReadLengths(ref reader, lengths, ref index, 0, max);
+      if (index != count)
+        throw new InvalidDataException("Motion Pixels Huffman leaf count disagrees with its header.");
+    }
+
+    var size = reader.Read(18);
+    if (this._version != 5)
+      size += reader.Read(18);
+    if (size == 0)
+      return;
+
+    var codes = new int[count];
+    var canonical = 0;
+    for (var i = count - 1; i >= 0; --i) {
+      codes[i] = canonical >> (max - lengths[i]);
+      canonical += 1 << (max - lengths[i]);
+    }
+    if (canonical != 1 << max)
+      throw new InvalidDataException("Incomplete Motion Pixels Huffman tree.");
+
+    var vertical = new Yuv[this._height];
+    var horizontal = new Yuv[((this._width + 3) / 4) * ((this._height + 3) / 4)];
+    var p = default(Yuv);
+    var sy = 1;
+    var sv = 1;
+    var su = 1;
+    for (var y = 0; y < this._height; ++y) {
+      var offset = y * this._width;
+      if (map[offset] != 0) {
+        sy = sv = su = 1;
+        p = Inverse[canvas[offset]];
+      } else {
+        p.Y = Gradient(p.Y, _Symbol(ref reader, symbols, lengths, codes, max), ref sy, 0, 31);
+        if ((y & 3) == 0) {
+          p.V = Gradient(p.V, _Symbol(ref reader, symbols, lengths, codes, max), ref sv, -16, 15);
+          p.U = Gradient(p.U, _Symbol(ref reader, symbols, lengths, codes, max), ref su, -16, 15);
+        }
+        vertical[y] = p;
+        canvas[offset] = (ushort)Pack(p);
+      }
+    }
+
+    for (var parity = 0; parity < 2; ++parity)
+      for (var y = parity; y < this._height; y += 2) {
+        var offset = y * this._width;
+        p = vertical[y];
+        var x = 0;
+        if (map[offset] == 0) {
+          sy = sv = su = 1;
+          ++x;
+        }
+        while (x < this._width) {
+          var run = map[offset + x];
+          if (run != 0) {
+            if ((y & 3) == 0) {
+              var complete = true;
+              for (var dy = 1; dy <= 3; ++dy)
+                if (y + dy >= this._height || map[offset + x + dy * this._width] < run)
+                  complete = false;
+              if (!complete)
+                for (var i = (x + 3) & ~3; i < x + run; i += 4)
+                  horizontal[((y / 4) * this._width + i) / 4] = Inverse[canvas[offset + i]];
+            }
+            x += run;
+            sy = sv = su = 1;
+            p = Inverse[canvas[offset + x - 1]];
+            continue;
+          }
+          p.Y = Gradient(p.Y, _Symbol(ref reader, symbols, lengths, codes, max), ref sy, 0, 31);
+          if ((x & 3) == 0) {
+            var index = ((y / 4) * this._width + x) / 4;
+            if ((y & 3) == 0) {
+              p.V = Gradient(p.V, _Symbol(ref reader, symbols, lengths, codes, max), ref sv, -16, 15);
+              p.U = Gradient(p.U, _Symbol(ref reader, symbols, lengths, codes, max), ref su, -16, 15);
+              horizontal[index] = p;
+            } else {
+              p.V = horizontal[index].V;
+              p.U = horizontal[index].U;
+            }
+          }
+          canvas[offset + x++] = (ushort)Pack(p);
+        }
+      }
+  }
+
+  private void _ReadMap(ref Reader reader, int[] map, ushort[] canvas, bool fill) {
+    var large = reader.Read(12);
+    var small = reader.Read(12);
+    for (var i = 0; i < large + small; ++i) {
+      var bits = i < large ? 8 : 4;
+      var offset = reader.Read(OffsetBits(this._width, this._height));
+      var w = reader.Read(bits) + 1;
+      var h = reader.Read(bits) + 1;
+      var color = fill ? reader.Read(15) : 0;
+      if (offset >= canvas.Length)
+        continue;
+      w = Math.Min(w, this._width - offset % this._width);
+      h = Math.Min(h, this._height - offset / this._width);
+      for (var row = 0; row < h; ++row, offset += this._width) {
+        map[offset] = w;
+        if (fill)
+          canvas.AsSpan(offset, w).Fill((ushort)color);
+      }
+    }
+  }
+
+  private static void _ReadLengths(ref Reader reader, int[] lengths, ref int index, int depth, int max) {
+    while (reader.Read(1) != 0) {
+      if (++depth > max)
+        throw new InvalidDataException("Motion Pixels Huffman tree exceeds its maximum depth.");
+      _ReadLengths(ref reader, lengths, ref index, depth, max);
+    }
+    if (index >= lengths.Length)
+      throw new InvalidDataException("Too many Motion Pixels Huffman leaves.");
+    lengths[index++] = depth;
+  }
+
+  private static int _Symbol(ref Reader reader, int[] symbols, int[] lengths, int[] codes, int max) {
+    if (symbols.Length == 1)
+      return symbols[0];
+    var code = 0;
+    for (var depth = 1; depth <= max; ++depth) {
+      code = (code << 1) | reader.Read(1);
+      for (var i = 0; i < symbols.Length; ++i)
+        if (lengths[i] == depth && codes[i] == code)
+          return symbols[i];
+    }
+    throw new InvalidDataException("Invalid Motion Pixels Huffman code.");
+  }
+}
