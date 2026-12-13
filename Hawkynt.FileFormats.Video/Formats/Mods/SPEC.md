@@ -37,7 +37,10 @@ private data requests the canonical silent header; empty packet private
 data means zero audio blocks. The writer emits a new index and maximum
 record size, preserving existing payloads and private fields. Independent
 audio tracks and non-MOBI video are refused by name. New packets must
-already be four-byte aligned for DS hardware; no implicit padding.
+already be four-byte aligned for DS hardware; no implicit padding. Foreign
+codec configuration and fragmented packets are refused rather than silently
+losing data. The standard codec identifier is `mobiclip` (tag `MOBI`), as
+used for MOFLEX.
 
 ## Observable behavior
 
@@ -57,6 +60,10 @@ already be four-byte aligned for DS hardware; no implicit padding.
   this recovery mode because the actual index is absent. Seeking is refused.
   A partially present or structurally damaged index is refused at open.
 - Given an invalid signature, when probed, then MODS does not claim it.
+
+For SX codebook carriage the original codebook bytes follow all frame
+records, before the index. The writer patches its offset and the index offset;
+no codebook contents are changed or regenerated.
 
 ## Evidence
 
