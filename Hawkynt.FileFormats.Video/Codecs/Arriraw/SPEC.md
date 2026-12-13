@@ -15,11 +15,13 @@ Sourcing rung 3: implementation-independent vendor disclosures. No licence-compa
 
 ## Domain contract
 
-The essence layer returns the original approximately-logarithmic photosite code values, not linear RGB. Legacy ARI starts in GRBG phase; MXF can declare any of the four CFA phases (RDD 54 section 7.4.1). The current unpacker covers GRBG only and must not be used for other phases until an explicit phase parameter is added. A sensor mosaic is top down, right-justified in little-endian 16-bit samples with the actual precision recorded in CfaInfo. Linearization, active-area cropping, white balance, demosaic and LogC3/LogC4 colour transforms are separate processing steps; simply interpreting the sensor codes as linear RGB is not a conforming render.
+The essence layer returns the original approximately-logarithmic photosite code values, not linear RGB. Legacy ARI starts in GRBG phase; MXF can declare any of the four CFA phases (RDD 54 section 7.4.1). The unpacker accepts an explicit CFA phase and preserves sensor order without spatial rearrangement. Legacy callers may use GRBG by default. A sensor mosaic is top down, right-justified in little-endian 16-bit samples with the actual precision recorded in CfaInfo. Linearization, active-area cropping, white balance, demosaic and LogC3/LogC4 colour transforms are separate processing steps; simply interpreting the sensor codes as linear RGB is not a conforming render.
 
 Packed essence has three explicit modes, never inferred from the payload length alone. Read complete little-endian 32-bit words as an MSB-first bitstream. Extract 12- or 13-bit values, swapping adjacent decoded values only for the ordinary 12-bit packed mode (legacy RDD 30). Reverse-packed 12-bit and 13-bit modes keep the extracted order. The initial core accepts complete word-aligned rasters only; other padding arrangements are refused until established by samples. The number of stored samples must equal width times height, with positive dimensions and bounded output size. Extra or missing payload bytes are invalid; empty packets are not repeat frames. Each valid packet is independent.
 
 HDE is disclosed, not an undocumented format. The elementary stream starts HDE0, version 1. Row groups contain 16 values, including possible filler at the right boundary. A row predictor starts at zero and is shared across its groups; raw groups set the predictor to their last value. Differential groups reconstruct signed zigzag differences; reordered groups use the 16-bit selection mask to restore original order. Row size, parity, index, plane configuration and plane dimensions must be checked before assembly. Unknown versions, reserved indicators and impossible sample values must be refused explicitly. RDD 51 Table 8 in the public PDF omits indicator values 16–28; obtain corroboration for these before claiming complete HDE support.
+
+Linearization is a separate operation following RDD 54 section 6.2.3, equation (1): for code values below 1024 return the code unchanged; otherwise take the upper bits as the exponent and the lower nine as the mantissa, returning ((1025 + 2 * mantissa) << (exponent - 2)) - 1. Return an int rather than silently truncating to ushort or clipping to a nominal sensor range. Reject codes outside the declared 12/13-bit precision. This is not a LogC colour transform.
 
 ## Observable behaviour
 
@@ -27,6 +29,8 @@ HDE is disclosed, not an undocumented format. The elementary stream starts HDE0,
 - Given the same bitstream in reverse-packed mode, when decoded, then no adjacent swap occurs.
 - Given a 13-bit packed packet, when decoded, then values above 4095 and across word boundaries survive exactly.
 - Given insufficient, excess or non-word-aligned data, invalid dimensions or an unsupported depth, when decoding, then fail before allocating an output raster.
+- Given the four supported CFA phases, when unpacking the same payload, then only CFA metadata changes, not sample bytes.
+- Given AL codes around the linear threshold and exponent transitions, when linearized, then the integer result equals equation (1), including values above 65535; reject codes outside the declared precision.
 - Given independent valid packets in any order, when decoded, then their output is independent of previous packets.
 - Given the vendor's matching RAW/HDE footage, when extracted and decoded, then every stored sample matches exactly. Record source, camera, sample identifiers and hashes before claiming conformance.
 - Given vendor reference renderings, when the separate colour pipeline is implemented, then compare the same metadata, crop and processing parameters with ART. Report measured error rather than declaring an arbitrary tolerance.
