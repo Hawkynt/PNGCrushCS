@@ -6,7 +6,12 @@ using FileFormat.ZxUlaPlus;
 namespace FileFormat.ZxTimexUlaPlus;
 
 /// <summary>Timex hi-colour screen with one ULAplus attribute per eight-pixel strip.</summary>
-[FormatDetectionPriority(2000)]
+/// <remarks>
+/// The file is 12352 bytes and nothing else, so it makes no claim during content detection: a
+/// size-only match outranked the extension of any other format that happens to write 12352 bytes
+/// (TIM2 and VIPS among them). <c>.tcu</c> and <c>.scr</c> reach it through the extension instead.
+/// </remarks>
+[VerifiedBy(ConformanceOracle.Recoil2Png)]
 public readonly record struct ZxTimexUlaPlusFile
   : IImageFormatReader<ZxTimexUlaPlusFile>, IImageToRawImage<ZxTimexUlaPlusFile>,
     IImageFromRawImage<ZxTimexUlaPlusFile>, IImageFormatWriter<ZxTimexUlaPlusFile>,
@@ -21,7 +26,6 @@ public readonly record struct ZxTimexUlaPlusFile
   static string IImageFormatMetadata<ZxTimexUlaPlusFile>.PrimaryExtension => ".tcu";
   static string[] IImageFormatMetadata<ZxTimexUlaPlusFile>.FileExtensions => [".tcu", ".scr"];
   static VideoMode[] IImageFormatMetadata<ZxTimexUlaPlusFile>.VideoModes => [new("Timex ULAplus", [(_WIDTH, _HEIGHT)], [64])];
-  static bool? IImageFormatMetadata<ZxTimexUlaPlusFile>.MatchesSignature(ReadOnlySpan<byte> header) => _IsScreen(header);
 
   public int Width => _WIDTH;
   public int Height => _HEIGHT;

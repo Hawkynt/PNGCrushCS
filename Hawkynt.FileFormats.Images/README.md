@@ -959,6 +959,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | ZxSnapshot | `.sna` | ✅ | ✅ | — | — | — | XnView |
 | ZxSpectrum | `.scr`, `.$s`, `.$c`, `.!s` | ✅ | ✅ | — | — | — | recoil2png, ImageMagick, XnView, IrfanView |
 | ZxTimex | `.tmx`, `.scr` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
+| ZxTimexUlaPlus | `.tcu`, `.scr` | ✅ | ✅ | ✅ | — | — | recoil2png |
 | ZxTrefiBorderScreen | `.bsp` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | ZxTricolor | `.3cl` | ✅ | ✅ | — | — | — | none |
 | ZxUlaPlus | `.ulp`, `.scr` | ✅ | ✅ | — | — | — | recoil2png |
