@@ -57,7 +57,7 @@ public sealed class PdvContainerTests {
     var packets = PdvContainer.ReadPackets(container).ToArray();
     Assert.Multiple(() => {
       Assert.That(VideoFormatRegistry.Detect(bytes), Is.EqualTo(VideoFormat.Pdv));
-      Assert.That(VideoFormatRegistry.AllFormats.Count(f => f.MatchesSignature(bytes) == true), Is.EqualTo(1));
+      Assert.That(VideoFormatRegistry.AllFormats.Count(f => f.MatchesSignature?.Invoke(bytes) == true), Is.EqualTo(1));
       Assert.That(stream.Codec, Is.EqualTo(CodecTag.FromCharacters("PDV ")));
       Assert.That(stream.Width, Is.EqualTo(8));
       Assert.That(stream.Height, Is.EqualTo(1));

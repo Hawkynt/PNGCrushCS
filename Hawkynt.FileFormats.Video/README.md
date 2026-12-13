@@ -158,6 +158,9 @@ registry generator, and held to what it says by
 [`EncoderOracleTests`](https://github.com/Hawkynt/PNGCrushCS/blob/main/Tests/Hawkynt.FileFormats.Video.Tests/EncoderOracleTests.cs),
 which writes a clip into the container and requires the named tool to decode a frame of it back at
 the size that went in.
+| [Playdate Video](https://sdk.play.date/3.1.2/Inside%20Playdate.html) | `Pdv` | `.pdv` | ✅ | ✅ | none | [PDV wire format](https://github.com/cranksters/playdate-reverse-engineering/blob/main/formats/pdv.md) |
+
+PDV carries one constant-rate monochrome video stream; audio and descriptive metadata are not representable. I, P and combined I/P packets are preserved without decoding. Codec playback/encoding is tracked separately in [#1346](https://github.com/Hawkynt/PNGCrushCS/issues/1346). FFmpeg's decoder does not understand combined-frame length prefixes; external verification is pending.
 
 Luo CCTV DAT is deliberately read-only: the documented layout carries H.264 camera packets but defines no audio framing, DTS, duration, recorder metadata or on-disk seek index. The reader scans record boundaries to recover after damage; writing proprietary recordings and real-sample decoder coverage remain unverified.
 DXA retains flags and signed timing, copies opaque FRAM/CMAP/NULL packets and preserves embedded RIFF/WAVE format and ancillary bytes. No index or additional tracks exist. New audio needs WAVEFORMAT or PCM geometry; pixel methods without verified layouts remain opaque on remux. Independent writer validation is pending.
