@@ -12,7 +12,7 @@ namespace FileFormat.Codecs;
 public sealed class MimicVideoEncoder : IVideoCodecEncoder<MimicVideoEncoder> {
 
   private const int _QUALITY = 8000;
-  private static readonly CodecTag _Tag = CodecTag.FromCharacters("ML20");
+  private static readonly CodecTag _Tag = CodecTag.FromCharacters("LM20");
   private readonly MediaStreamInfo _stream;
   private byte[]? _previous;
   private int _sinceKey;

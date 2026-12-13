@@ -264,6 +264,32 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void MimicFilmOpensStepsAndRemuxes() {
+    using var scratch = new ScratchFolder("video-mimic");
+    var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("LM20"),
+      Width = 160, Height = 120, TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
+    });
+    var packets = new List<CodedPacket>();
+    for (var i = 0; i < 3; ++i) {
+      var picture = ViewerTestPictures.Flat(160, 120, (byte)(i / 2 * 50 + 40), 100, 160);
+      Assert.That(encoder.TryEncode(picture, i, out var packet), Is.True);
+      packets.Add(packet);
+    }
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "mimic.avi"));
+    File.WriteAllBytes(file.FullName, VideoFormatRegistry.Mux(VideoFormat.Avi, [encoder.DescribeStream()], packets));
+    var expected = _Frames(file);
+    Assert.That(expected, Has.Count.EqualTo(3));
+    var video = VideoService.Open(file)!;
+    Assert.That(video.Frame(2)!.ToRgb24(), Is.EqualTo(expected[2]));
+    Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "mimic.mkv"));
+    var result = VideoService.Convert(file, VideoFormat.Matroska, codec: null, target, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(target), Is.EqualTo(expected));
+  }
+
+  [Test]
   public void AVideoOpensWithOneFramePerPictureAndItsOwnFrameRate() {
     using var scratch = new ScratchFolder("video-open");
     var (file, pictures) = _Film(scratch.Directory, "clip.avi");

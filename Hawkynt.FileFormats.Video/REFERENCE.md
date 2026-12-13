@@ -11535,4 +11535,4 @@ Writes coded packets into one container and returns the finished file.
 
 ### Mimic packet coding
 
-See [Mimic SPEC.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Mimic/SPEC.md) for wire syntax, supported geometry, state and refusals. `MimicVideoDecoder` and `MimicVideoEncoder` implement the video codec interfaces; the canonical writer tag is `ML20`.
+See [Mimic SPEC.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Mimic/SPEC.md) for wire syntax, supported geometry, state and refusals. `MimicVideoDecoder` and `MimicVideoEncoder` implement the video codec interfaces; the canonical AVI/Matroska writer tag is `LM20`.

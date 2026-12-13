@@ -80,6 +80,32 @@ public sealed class MimicVideoCodecTests {
   }
 
   [Test]
+  public void OlderReferenceAndEmptyRepeatDoNotAliasDisplayedPixels() {
+    var decoder = MimicVideoDecoder.Create(_Stream());
+    Assert.That(decoder.TryDecode(_FlatPacket(40, 90, 150), out var first), Is.True);
+    first.PixelData.AsSpan().Fill(0);
+    Assert.That(decoder.TryDecode(_FlatPacket(80, 110, 170), out _), Is.True);
+
+    // Independent wire bits: first luma block uses distance 2, others skip,
+    // chroma skips use the opposite polarity. First coded block is bottom-left.
+    var syntax = "010010" + new string('1', 299) + new string('0', 160);
+    var payload = new byte[((syntax.Length + 31) / 32) * 4];
+    for (var i = 0; i < syntax.Length; ++i)
+      if (syntax[i] == '1')
+        payload[(i / 32) * 4 + 3 - (i % 32) / 8] |= (byte)(1 << (7 - i % 8));
+
+    var data = _FlatPacket(0, 0, 0).Data.Span[..20].ToArray();
+    BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(12), 1);
+    var packet = new CodedPacket(0, data.Concat(payload).ToArray());
+    Assert.That(decoder.TryDecode(packet, out var third), Is.True);
+    Assert.That(third.PixelData[119 * 160], Is.EqualTo(40));
+    Assert.That(third.PixelData[119 * 160 + 8], Is.EqualTo(80));
+    Assert.That(third.PixelData[160 * 120], Is.EqualTo(110));
+    Assert.That(decoder.TryDecode(new CodedPacket(0, ReadOnlyMemory<byte>.Empty), out var repeat), Is.True);
+    Assert.That(repeat.PixelData, Is.EqualTo(third.PixelData));
+  }
+
+  [Test]
   public void UnsupportedGeometryIsRefused()
     => Assert.Throws<NotSupportedException>(() => MimicVideoEncoder.Create(_Stream(161, 120)));
 }
