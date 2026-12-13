@@ -81,6 +81,36 @@ public sealed class WinxSyntaxTests {
     Assert.That(output, Is.EqualTo(expected));
   }
 
+  [TestCase((int)WinxTileMode.Scale16, 5)]
+  [TestCase((int)WinxTileMode.Scale32, 6)]
+  [Category("Unit")]
+  public void EveryEscapeFieldPreservesItsBitsAndLeavesPaddingUntouched(int modeValue, int rawBits) {
+    var mode = (WinxTileMode)modeValue;
+    var limit = 1 << rawBits;
+    for (var raw = 0; raw < limit; ++raw) {
+      // The leading escape occupies byte zero. Bits outside the raw field must survive.
+      byte[] expected = [0xFF, (byte)((0xFF & ~(limit - 1)) | raw)];
+      var output = new byte[] { 0x00, 0xFF };
+      var writer = new WinxBitWriter(output, 8 + rawBits);
+      writer.WriteDelta(mode, new(true, raw));
+      Assert.That(output, Is.EqualTo(expected), $"mode {modeValue}, raw field {raw}");
+      Assert.That(writer.BitsWritten, Is.EqualTo(8 + rawBits));
+
+      var reader = new WinxBitReader(expected, 8 + rawBits);
+      Assert.That(reader.ReadDelta(mode), Is.EqualTo(new WinxDeltaToken(true, raw)));
+      Assert.That(reader.BitsConsumed, Is.EqualTo(8 + rawBits));
+    }
+  }
+
+  [TestCase(-1)]
+  [TestCase(9)]
+  [TestCase(int.MaxValue)]
+  [Category("Unit")]
+  public void BitLengthOutsideTheBufferRefuses(int length) {
+    Assert.Throws<ArgumentOutOfRangeException>(() => _ReadHeader([0], length));
+    Assert.Throws<ArgumentOutOfRangeException>(() => _WriteDelta(new byte[1], length, WinxTileMode.Scale16, new(false, 0)));
+  }
+
   [Test]
   [Category("Unit")]
   public void ConsecutiveTileHeadersAreNotByteAligned() {
