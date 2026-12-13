@@ -34,8 +34,7 @@ Unknown identifiers remain opaque and are named numerically.
 ## Observable behavior
 
 - Given a valid recording, when opened, then streams appear in first
-  declaration order (one video and one audio per channel/subnumber as
-  applicable), with declared geometry, codecs and a 1/1000 time base.
+  declaration order (one video and one audio per channel; subnumber is not used as a stream identifier), with declared geometry, codecs and a 1/1000 time base.
 - Given consecutive packets of a stream, when walked, then payloads are
   zero-copy slices, FD and F0 are key packets, FC is not. PTS is UTC epoch
   milliseconds at the first packet of each calendar second, then advances
@@ -51,8 +50,8 @@ Unknown identifiers remain opaque and are named numerically.
 - No writer is exposed. There is no documented recorder-compatible muxer.
   The footer supports record validation; no on-disk seek index is known.
   Keyframes can be found by walking packets. Checksum semantics and the
-  contents of uninterpreted extension types are not established; extensions
-  are kept in packet-local framing data. Older non-DHAV DAV is not claimed.
+  contents of uninterpreted extension types are not established; uninterpreted extensions
+  are skipped, not presented as codec data. Older non-DHAV DAV is not claimed.
 
-Real-device interoperability and multi-channel/subnumber semantics require
+Real-device interoperability, codec/geometry changes within a channel, and multi-channel/subnumber semantics require
 sample verification; synthetic tests alone do not establish either.
