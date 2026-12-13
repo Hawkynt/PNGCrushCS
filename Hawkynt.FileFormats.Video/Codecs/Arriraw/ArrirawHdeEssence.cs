@@ -22,6 +22,26 @@ internal static class ArrirawHdeEssence {
 
   private readonly record struct Plane(int Width, int Height);
 
+  internal static RawCfaPattern InferPhase(ReadOnlySpan<byte> data) {
+    if (data.Length < _HEADER_SIZE + 4 * _PLANE_SIZE || !data[..4].SequenceEqual("HDE0"u8))
+      throw new InvalidDataException("Missing or truncated HDE0 header or plane descriptors.");
+    if (data[4] != 1 || data[9] != 0 || data[10] != 4 || data[11] > 1 || data[12] != 1)
+      throw new NotSupportedException("HDE requires version 1, group type 0, four Bayer planes and interleave type 0 or 1.");
+
+    Span<byte> ids = stackalloc byte[4];
+    for (var p = 0; p < ids.Length; ++p)
+      ids[p] = data[_HEADER_SIZE + p * _PLANE_SIZE];
+    if (ids.SequenceEqual("GRBg"u8))
+      return RawCfaPattern.Grbg;
+    if (ids.SequenceEqual("gBRG"u8))
+      return RawCfaPattern.Gbrg;
+    if (ids.SequenceEqual("BgGR"u8))
+      return RawCfaPattern.Bggr;
+    if (ids.SequenceEqual("RGgB"u8))
+      return RawCfaPattern.Rggb;
+    throw new NotSupportedException("HDE Bayer plane IDs do not identify a supported CFA phase.");
+  }
+
   internal static RawImage Decode(ReadOnlySpan<byte> data, int width, int height, int precision, RawCfaPattern phase) {
     if (precision is not (12 or 13))
       throw new NotSupportedException($"ARRIRAW HDE does not support {precision}-bit photosite codes.");
