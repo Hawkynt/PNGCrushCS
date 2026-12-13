@@ -30,6 +30,51 @@ public sealed class HdsContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void Writer_MultipleFragmentsPreserveOrderAndSeek() {
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("FLV1"),
+      Width = 64, Height = 48, TimeBase = new Rational(1, 1000),
+      FrameRate = new Rational(1, 1),
+    };
+    var writer = HdsWriter.Create([stream], VideoMetadata.Empty);
+    writer.WritePacket(new CodedPacket(0, new byte[] { 1 }, 0, 0, IsKeyFrame: true));
+    writer.WritePacket(new CodedPacket(0, new byte[] { 2 }, 1000, 1000));
+    writer.WritePacket(new CodedPacket(0, new byte[] { 3 }, 11000, 11000, IsKeyFrame: true));
+    writer.WritePacket(new CodedPacket(0, new byte[] { 4 }, 12000, 12000));
+    var folder = Directory.CreateTempSubdirectory("hds-runs");
+    try {
+      var manifest = new FileInfo(Path.Combine(folder.FullName, "clip #1.f4m"));
+      var files = writer.FinishFiles(manifest.Name);
+      Assert.That(files.Count, Is.EqualTo(3));
+      VideoIO.WriteFiles(manifest, files);
+      var container = HdsContainer.FromFile(manifest);
+      Assert.Multiple(() => {
+        Assert.That(HdsContainer.ReadPackets(container).Select(p => p.Data.Span[0]).ToArray(), Is.EqualTo(new byte[] { 1, 2, 3, 4 }));
+        Assert.That(HdsContainer.ReadPacketsFrom(container, 11.5).Select(p => p.Data.Span[0]).ToArray(), Is.EqualTo(new byte[] { 3, 4 }));
+        Assert.That(HdsContainer.Streams(container).Single().Width, Is.EqualTo(64));
+        Assert.That(VideoFormatRegistry.Detect(new FileInfo(manifest.FullName)), Is.EqualTo(VideoFormat.Hds));
+      });
+    } finally {
+      folder.Delete(recursive: true);
+    }
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void Fragment_SignatureUsesCompleteTagsWithinRegistryPrefix() {
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("FLV1"),
+      Width = 64, Height = 48, TimeBase = new Rational(1, 1000),
+    };
+    var writer = HdsWriter.Create([stream], VideoMetadata.Empty);
+    writer.WritePacket(new CodedPacket(0, new byte[8192], 0, 0, IsKeyFrame: true));
+    var bytes = writer.Finish();
+    Assert.That(HdsContainer.MatchesSignature(bytes.AsSpan(0, 4096)), Is.True);
+    Assert.That(VideoFormatRegistry.Detect(bytes), Is.EqualTo(VideoFormat.Hds));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void Manifest_RefusesInvalidBootstrapAndNetworkReferences() {
     var malformed = Encoding.UTF8.GetBytes("""
       <manifest xmlns="http://ns.adobe.com/f4m/1.0">
