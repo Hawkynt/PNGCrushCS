@@ -177,6 +177,49 @@ public sealed class EncoderOracleTests {
       $"{codecName} says {oracle.DisplayName()} has read what it writes, and it has not: {detail}");
   }
 
+  [TestCase(128, 96)]
+  [TestCase(68, 52)]
+  public void IntelH263AviPicturesAreReadableByFFmpeg(int width, int height) {
+    FFmpegOracle.RequireAvailable();
+    var requested = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("I263"),
+      Width = width, Height = height, TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
+    };
+    var encoder = VideoFormatRegistry.CreateEncoder(requested);
+    var packets = new List<CodedPacket>();
+    var frameBytes = width * height * 3 / 2;
+    var expected = new byte[frameBytes * 3];
+    for (var index = 0; index < 3; ++index) {
+      var data = new byte[frameBytes];
+      data.AsSpan(0, width * height).Fill((byte)(80 + index * 24));
+      data.AsSpan(width * height).Fill(128);
+      var image = new RawImage { Width = width, Height = height, Format = PixelFormat.Yuv420P8, PixelData = data,
+        ColorInfo = RawImageColorInfo.Bt601Limited };
+      data.CopyTo(expected, index * frameBytes);
+      if (encoder.TryEncode(image, index, out var packet))
+        packets.Add(packet);
+    }
+    packets.AddRange(encoder.Flush());
+    var directory = Directory.CreateTempSubdirectory("i263oracle");
+    try {
+      var path = Path.Combine(directory.FullName, "clip.avi");
+      File.WriteAllBytes(path, VideoIO.Mux<AviWriter>([encoder.DescribeStream()], packets));
+      var (decoded, detail, pictures) = FFmpegOracle.TryDecodePicturesAs(path, width, height, 3, "yuv420p", frameBytes);
+      Assert.That(decoded, Is.True, detail);
+      Assert.That(pictures.Length, Is.EqualTo(expected.Length));
+      // The writer uses quantiser eight; a flat predicted residual can round to within one quantisation step.
+      for (var index = 0; index < 3; ++index) {
+        var offset = index * frameBytes;
+        var maximum = 0;
+        for (var sample = 0; sample < frameBytes; ++sample)
+          maximum = Math.Max(maximum, Math.Abs(expected[offset + sample] - pictures[offset + sample]));
+        Assert.That(maximum, Is.LessThanOrEqualTo(8), $"picture {index}");
+      }
+    } finally {
+      try { directory.Delete(recursive: true); } catch { /* best effort */ }
+    }
+  }
+
   private static IEnumerable<TestCaseData> ContainerClaims() {
     var claims = VideoFormatRegistry.AllFormats
       .Where(static format => format.VerifiedBy.Length != 0)

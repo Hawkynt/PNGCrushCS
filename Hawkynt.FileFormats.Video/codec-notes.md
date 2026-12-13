@@ -1679,6 +1679,22 @@ the custom picture clock, Annexes D, E, F, I, J, K, N, P, Q, R, S and T, continu
 multipoint, Improved PB-frames (Annex M), and Annex O's spatial and SNR scalability — EI and EP
 pictures — of which only the temporal B-picture half is implemented.
 
+### Intel H.263 (I263)
+
+Rung 1: the Intel header is adapted from FFmpeg's LGPL-2.1-or-later
+`libavcodec/intelh263dec.c`, cross-checked against the MultimediaWiki I263 description.
+The macroblock decoder and encoder are the existing H.263 engines, including their vector
+prediction and transform. Extended dimensions and PAR fields are consumed before quantisation;
+the native cropped 4:2:0 planes are returned. The writer emits ordinary I/P macroblocks and
+the Intel extension for custom dimensions. AVI and Matroska already carry arbitrary VFW tags.
+The detailed contract and refusals are in [I263.md](Codecs/H263/I263.md).
+
+No corpus measurement or performance measurement has been completed. The constructed fixtures
+exercise the registered codec; the AVI oracle test checks all three frames for each size
+with an eight-level bound for quantised flat residuals. The real-film oracle test is opt-in via
+`I263_SAMPLES`, and uses a two-level tolerance for the H.263 inverse transform.
+Combined PB, improved PB and in-loop filtering are not implemented, so this is not full conformance.
+
 ### RealVideo 1
 
 RealVideo 1 is ITU-T H.263 from the macroblock layer down with a different picture header on top, so
