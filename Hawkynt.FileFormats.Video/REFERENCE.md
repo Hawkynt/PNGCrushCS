@@ -10975,3 +10975,9 @@ Writes coded packets into one container and returns the finished file.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
+
+### Namespace `FileFormat.Braw`
+
+#### `BrawContainer`
+
+Read-only Blackmagic RAW container using the QuickTime sample tables. Implements `IVideoContainerReader<BrawContainer>`; exposes the original file, indexed packet enumeration, stream descriptions and ordinary QuickTime metadata. `ReadSidecar(Stream)` returns a caller-owned JSON document, independently of embedded metadata. No BRAW muxer or image decoder is registered. See the [format contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Braw/FORMAT.md).

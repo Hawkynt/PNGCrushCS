@@ -200,7 +200,7 @@ public static class VideoFormatRegistry {
       if (entry.MatchesSignature != null) {
         // The container's own opinion outranks the attribute: RIFF alone does not tell an AVI from a
         // WAVE or a WebP, and only the container knows which further bytes decide it.
-        var verdict = entry.MatchesSignature(header);
+        var verdict = entry.MatchesSignature(entry.Format == VideoFormat.Braw ? data : header);
         if (verdict == true)
           return entry.Format;
         if (verdict == false)
@@ -238,6 +238,12 @@ public static class VideoFormatRegistry {
       return CrmContainer.IsCanonMovie(header) || CrmContainer.IsCanonMovie(file) ? VideoFormat.Crm : VideoFormat.Unknown;
 
     var detected = Detect(header);
+    // BRAW is a specialised QuickTime container whose distinguishing sample description
+    // may follow an arbitrarily large media atom. Seek over the payload, not through it.
+    if (detected is VideoFormat.Mp4 or VideoFormat.Unknown
+        && FileFormat.Braw.BrawContainer.MatchesFile(stream))
+      return VideoFormat.Braw;
+
     if (detected != VideoFormat.Unknown)
       return detected;
 
