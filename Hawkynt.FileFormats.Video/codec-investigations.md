@@ -3689,7 +3689,10 @@ The [vendor description](https://videosoft.org/codecs/fastcodec/) and
   mode. Preview decoding deliberately sacrifices image fidelity.
 - The [contemporary release description](https://www.digital-digest.com/software/fastcodec.html)
   describes independent pictures, 4x4 or 8x4 blocks, colour transformation and enumerative
-  coding. It also reports an incompatible bitstream change in version 1.0 beta (2006-08-01).
+  coding. The [complete release history](https://www.videohelp.com/software/FastCodec/version-history)
+  records incompatible bitstream changes at both 0.2 beta and 1.0 beta (2006-08-01), so there are
+  at least three generations to distinguish. Version 0.1 beta supports RGB24 and RGB32 only;
+  0.2 beta adds YUY2 and configuration-state save/load; 1.0 beta adds experimental preview.
   This is not sufficient to establish block ordering, colour arithmetic, rank representation,
   framing, bit order, padding or how to distinguish the older stream.
 
@@ -3714,7 +3717,7 @@ mode, and the missing-format entry must remain until there is an actual implemen
 ### Evidence needed to complete the codec
 
 Capture packets, complete BITMAPINFOHEADER bytes, driver version and exact native decoded
-samples from the original VfW driver for both pre-beta and 1.0 beta streams where available.
+samples from the original VfW driver for 0.1 beta, 0.2 beta and 1.0 beta streams where available.
 Start with uniform and single-pixel-perturbed 4x4 RGB and packed-YUV frames, 8x4 near-lossless
 RGB, and successive distinct and repeated pictures. Extend to multiple blocks, gradients,
 extreme values and HD sizes. Establish channel order, alpha handling, the reversible transform,
@@ -3723,3 +3726,48 @@ dimension rejection and empty/repeat packets. Record the near-lossless error bou
 from the exact lossless modes. Derive a managed implementation only from that recovered
 specification and test both directions against the vendor. Do not assign arbitrary synthetic
 packet syntax to this FourCC.
+
+### Reproducible vendor capture procedure
+
+[VideoHelp's archive listing](https://www.videohelp.com/software/FastCodec) offers the
+1.0 beta installer and links to older versions; availability of each older binary remains
+unconfirmed. Freeware distribution is not permission to redistribute or adapt the executable.
+Use an isolated Windows VM, install one version at a time, and record the DLL version,
+SHA-256 and the compression/decompression settings (including whether preview is enabled).
+Keep the original installer outside this repository.
+
+1. Prepare tiny deterministic raw AVI inputs using FFmpeg (for example
+   `ffmpeg -f lavfi -i testsrc=size=8x4:rate=1 -frames:v 3 -c:v rawvideo -pix_fmt bgr24 -threads:v 1 rgb24.avi`).
+   Generate a separate YUY2 source with `-pix_fmt yuyv422 -vtag YUY2` and an RGB32
+   source with `-pix_fmt bgra`. These are uncompressed test inputs, not FCKK fixtures.
+   Add a 4x4 constant image, individual channel ramps, one-pixel impulses at each block
+   position, and repeated frames before attempting to infer the entropy coder.
+2. Open each source in 32-bit VirtualDub with the corresponding VfW driver installed.
+   Select Video → Fast recompress to avoid a needless RGB conversion when probing YUV.
+   Under Video → Compression, select FastCodec, verify the `FCKK` tag and configure the
+   desired mode. Save AVI to a new file, never over the input. Verify the resulting
+   compression tag and actual pixel format; do not infer a mode from the file name.
+3. Reopen the compressed AVI with the same driver, disable preview unless testing preview,
+   and save a separate uncompressed AVI using the intended output pixel format. For
+   RGB24, use full processing and explicitly select RGB24 output. For YUV, require
+   native packed 4:2:2 output and reject a capture that went through RGB. Save the
+   VirtualDub configuration alongside the sample, including the codec state if exposed.
+   Repeat with preview enabled and with the other driver versions where applicable.
+4. Extract packet bytes and complete stream format with the existing AVI demuxer.
+   For an independent check, `ffprobe -show_streams -show_packets -show_data -select_streams v:0 -of json compressed.avi`
+   reports the packet boundaries, data and timestamps. The complete AVI `strf`
+   must still be retained; ffprobe's extradata is not necessarily the complete header.
+   Extract the expected BGR24 bytes from the vendor-decoded uncompressed AVI using
+   `ffmpeg -i decoded.avi -map 0:v:0 -c:v rawvideo -pix_fmt bgr24 -f rawvideo decoded.bgr`.
+   Use the matching native packed pixel format for YUV comparisons rather than converting
+   between colour spaces. Check frame counts and exact lengths before comparing.
+5. Keep the synthetic inputs, compressed AVI, decoded bytes and capture metadata together.
+   For each sample, record the driver hash/version, settings, geometry, input/output layout,
+   frame count, packet sizes, and expected frame hashes. Include failures to compress or
+   decode as observations rather than manufacturing a replacement packet.
+
+References: [VirtualDub codec documentation](https://virtualdub.org/docs_codecs.html),
+[VirtualDub2 scripting reference](https://sourceforge.net/p/vdfiltermod/wiki/sylia_ref/)
+(for repeatable settings using `SetCompression` and `SetCompData`).
+This procedure is a capture plan, not an executed oracle run; no resulting FCKK
+packet or decoded frame is currently available to validate it.
