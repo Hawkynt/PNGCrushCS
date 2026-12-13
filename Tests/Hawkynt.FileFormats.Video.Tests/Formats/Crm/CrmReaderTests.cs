@@ -1,0 +1,109 @@
+using System;
+using System.Buffers.Binary;
+using System.IO;
+using System.Linq;
+using FileFormat.Core;
+using FileFormat.Mp4.Tests;
+using Hawkynt.FileFormats.Video;
+
+namespace FileFormat.Crm.Tests;
+
+[TestFixture]
+public sealed class CrmReaderTests {
+
+  [Test]
+  [Category("Unit")]
+  public void CanonMovieIdentityIsDistinctFromStillAndMp4() {
+    var movie = _Fixture("CanonCRM");
+    var still = _Fixture("CanonCR3");
+    var mp4 = Mp4TestContainer.Build("jpeg", 8, 4, [[1, 2]]);
+    Assert.Multiple(() => {
+      Assert.That(VideoFormatRegistry.Detect(movie), Is.EqualTo(VideoFormat.Crm));
+      Assert.That(VideoFormatRegistry.Detect(still), Is.Not.EqualTo(VideoFormat.Crm));
+      Assert.That(VideoFormatRegistry.Detect(mp4), Is.EqualTo(VideoFormat.Mp4));
+      Assert.That(VideoFormatRegistry.GetEntry(VideoFormat.Crm)!.Mux, Is.Null);
+    });
+    Assert.Throws<InvalidDataException>(() => CrmContainer.FromBytes(still));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void ReadsAllTracksAndCorrectsLegacyPcmSampleStride() {
+    var bytes = _Fixture("CanonCRM");
+    var clip = CrmContainer.FromBytes(bytes);
+    var streams = CrmContainer.Streams(clip);
+    Assert.Multiple(() => {
+      Assert.That(streams.Select(s => s.Codec.ToString()), Is.EqualTo(new[] { "CRAW", "twos", "tmcd", "CTMD" }));
+      Assert.That(streams.Select(s => s.Kind), Is.EqualTo(new[] { MediaStreamKind.Video, MediaStreamKind.Audio, MediaStreamKind.Data, MediaStreamKind.Data }));
+      Assert.That(streams[0].Width, Is.EqualTo(4096));
+      Assert.That(streams[0].Height, Is.EqualTo(2160));
+      Assert.That(streams[0].FrameRate, Is.EqualTo(new Rational(60000, 1001)));
+      Assert.That(streams[1].Channels, Is.EqualTo(1));
+      Assert.That(streams[1].BitsPerSample, Is.EqualTo(16));
+      Assert.That(streams[1].SampleRate, Is.EqualTo(48000));
+      Assert.That(streams[1].DeclaredFrameCount, Is.EqualTo(3));
+      Assert.That(clip.CanonMetadataBox.ToArray(), Is.EqualTo(_Metadata("CanonCRM")));
+    });
+
+    var frames = CrmContainer.ReadPackets(clip, 0).ToArray();
+    var audio = CrmContainer.ReadPackets(clip, 1).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(frames.Select(p => p.Data.ToArray()), Is.EqualTo(new byte[][] { [1, 2, 3], [4, 5] }));
+      Assert.That(frames.Select(p => p.PresentationTimestamp), Is.EqualTo(new long?[] { 0, 1001 }));
+      Assert.That(frames.All(p => p.IsKeyFrame), Is.True);
+      Assert.That(audio.Select(p => p.Data.ToArray()), Is.EqualTo(new byte[][] { [11, 12], [13, 14], [15, 16] }));
+      Assert.That(audio.Select(p => p.Duration), Is.EqualTo(new long?[] { 1, 1, 1 }));
+      Assert.That(CrmContainer.ReadPackets(clip, 3).Single().Data.ToArray(), Is.EqualTo(new byte[] { 31, 32, 33 }));
+      Assert.That(CrmContainer.ReadPackets(clip).Count(), Is.EqualTo(7));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void RejectsPacketOutsideTheFile() {
+    var bytes = _Fixture("CanonCRM");
+    var co64 = bytes.AsSpan().IndexOf("co64"u8);
+    BinaryPrimitives.WriteUInt64BigEndian(bytes.AsSpan(co64 + 12, 8), ulong.MaxValue);
+    var clip = CrmContainer.FromBytes(bytes);
+    Assert.Throws<InvalidDataException>(() => CrmContainer.ReadPackets(clip, 0).ToArray());
+  }
+
+  // The structure follows the published C200 box dump, with small invented
+  // payloads. These are structural tests, not camera-original oracle tests.
+  private static byte[] _Fixture(string compressor) {
+    var file = Mp4TestContainer.Build([
+      new Mp4TestTrack { Codec = "CRAW", Width = 4096, Height = 2160, Timescale = 60000,
+        SampleDuration = 1001, Samples = [[1, 2, 3], [4, 5]], ChunkOffsets64 = true },
+      new Mp4TestTrack { Handler = "soun", Codec = "twos", Timescale = 48000,
+        Samples = [[11, 12], [13, 14], [15, 16]], SamplesPerChunk = 3, FixedSampleSize = true },
+      new Mp4TestTrack { Handler = "tmcd", Codec = "tmcd", Samples = [[21, 22, 23, 24]] },
+      new Mp4TestTrack { Handler = "meta", Codec = "CTMD", Samples = [[31, 32, 33]] },
+    ], brand: "crx ");
+
+    var twos = file.AsSpan().IndexOf("twos"u8);
+    BinaryPrimitives.WriteUInt16BigEndian(file.AsSpan(twos + 20, 2), 1);
+    BinaryPrimitives.WriteUInt32BigEndian(file.AsSpan(twos + 28, 4), 48000u << 16);
+    var stsz = file.AsSpan(twos).IndexOf("stsz"u8) + twos;
+    BinaryPrimitives.WriteUInt32BigEndian(file.AsSpan(stsz + 8, 4), 1);
+
+    // moov is last, so appending a child does not move any chunk offsets.
+    var moov = file.AsSpan().IndexOf("moov"u8) - 4;
+    var metadata = _Metadata(compressor);
+    BinaryPrimitives.WriteUInt32BigEndian(file.AsSpan(moov, 4), (uint)(file.Length - moov + metadata.Length));
+    return [.. file, .. metadata];
+  }
+
+  private static byte[] _Metadata(string compressor) {
+    byte[] uuid = [0x85, 0xc0, 0xb6, 0x87, 0x82, 0x0f, 0x11, 0xe0, 0x81, 0x11, 0xf4, 0xce, 0x46, 0x2b, 0x6a, 0x48];
+    var cncv = _Box("CNCV", System.Text.Encoding.ASCII.GetBytes(compressor + "0001"));
+    return _Box("uuid", [.. uuid, .. cncv, .. _Box("CMT1", [1]), .. _Box("CMT2", [2]), .. _Box("CMT3", [3]), .. _Box("CMT4", [4])]);
+  }
+
+  private static byte[] _Box(string type, byte[] payload) {
+    var result = new byte[8 + payload.Length];
+    BinaryPrimitives.WriteUInt32BigEndian(result, (uint)result.Length);
+    System.Text.Encoding.ASCII.GetBytes(type).CopyTo(result, 4);
+    payload.CopyTo(result, 8);
+    return result;
+  }
+}
