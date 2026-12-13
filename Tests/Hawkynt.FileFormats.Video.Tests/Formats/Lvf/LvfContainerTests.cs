@@ -1,8 +1,11 @@
 using System;
 using System.Buffers.Binary;
-using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text.Json;
 using FileFormat.Core;
 using FileFormat.Lvf;
 
@@ -147,5 +150,98 @@ public sealed class LvfContainerTests {
     BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(16), 1);
     BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(1036), uint.MaxValue);
     Assert.That(() => LvfContainer.FromBytes(bytes), Throws.TypeOf<InvalidDataException>());
+  }
+
+  [Test]
+  [Category("Conformance")]
+  public void FFprobeReadsTheConstructedWireLayout() {
+    FFmpegOracle.RequireAvailable();
+    using var file = _Header();
+    _Packet(file, "00dc"u8, 42, 0x1000, 0, 0, 1, 0x65, 0xab);
+    _Packet(file, "01wb"u8, 43, 0x1000, 0x11, 0x22, 0x33);
+    _Packet(file, "00dc"u8, 80, 0, 0, 0, 1, 0x41, 0xbc);
+    var scratch = Directory.CreateTempSubdirectory("lvf-probe");
+    try {
+      var path = Path.Combine(scratch.FullName, "constructed.lvf");
+      File.WriteAllBytes(path, file.ToArray());
+      _CompareWithFFprobe(path);
+    } finally {
+      scratch.Delete(recursive: true);
+    }
+  }
+
+  [Test]
+  [Category("Conformance")]
+  public void RealRecordings_MatchFFprobeRawDemuxPackets() {
+    var directory = Environment.GetEnvironmentVariable("LVF_SAMPLES");
+    if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
+      Assert.Inconclusive("Set LVF_SAMPLES to a directory of real LVF recordings (e.g. samples.ffmpeg.org/camera-dvr/test.lvf).");
+    FFmpegOracle.RequireAvailable();
+    var files = Directory.GetFiles(directory!).Where(p => Path.GetExtension(p).Equals(".lvf", StringComparison.OrdinalIgnoreCase)).ToArray();
+    Assert.That(files, Is.Not.Empty);
+    foreach (var path in files)
+      _CompareWithFFprobe(path);
+  }
+
+  private static void _CompareWithFFprobe(string path) {
+    var probe = Path.Combine(Path.GetDirectoryName(FFmpegOracle.ExecutablePath!)!, OperatingSystem.IsWindows() ? "ffprobe.exe" : "ffprobe");
+    if (!File.Exists(probe))
+      Assert.Inconclusive("ffprobe is not beside ffmpeg.");
+    var info = new ProcessStartInfo(probe) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+    foreach (var arg in new[] {
+      "-v", "error", "-f", "lvf", "-fflags", "+noparse+nofillin", "-nofind_stream_info",
+      "-show_streams", "-show_packets", "-show_data_hash", "sha256", "-of", "json", path,
+    })
+      info.ArgumentList.Add(arg);
+    using var process = Process.Start(info)!;
+    var errors = process.StandardError.ReadToEndAsync();
+    var output = process.StandardOutput.ReadToEnd();
+    process.WaitForExit();
+    Assert.That(process.ExitCode, Is.Zero, errors.Result);
+    using var json = JsonDocument.Parse(output);
+    var bytes = File.ReadAllBytes(path);
+    Assert.That(VideoFormatRegistry.Detect(bytes), Is.EqualTo(VideoFormat.Lvf));
+    var streams = VideoFormatRegistry.ReadStreams(bytes);
+    var expectedStreams = json.RootElement.GetProperty("streams").EnumerateArray().ToArray();
+    Assert.That(streams.Count, Is.EqualTo(expectedStreams.Length), path);
+    for (var i = 0; i < streams.Count; ++i) {
+      var stream = streams[i];
+      var expected = expectedStreams[i];
+      Assert.That(stream.Index, Is.EqualTo(_Number(expected, "index")));
+      Assert.That(stream.Kind == MediaStreamKind.Video ? "video" : "audio", Is.EqualTo(expected.GetProperty("codec_type").GetString()));
+      Assert.That(stream.TimeBase.ToString(), Is.EqualTo(expected.GetProperty("time_base").GetString()));
+      var tag = expected.GetProperty("codec_tag").GetString()!;
+      Assert.That(stream.Codec.Value, Is.EqualTo(uint.Parse(tag.AsSpan(2), NumberStyles.HexNumber, CultureInfo.InvariantCulture)));
+      if (stream.Kind == MediaStreamKind.Video) {
+        Assert.That(stream.Width, Is.EqualTo(_Number(expected, "width")));
+        Assert.That(stream.Height, Is.EqualTo(_Number(expected, "height")));
+      } else {
+        Assert.That(stream.SampleRate, Is.EqualTo(_Number(expected, "sample_rate")));
+        Assert.That(stream.Channels, Is.EqualTo(_Number(expected, "channels")));
+      }
+    }
+
+    var packets = VideoFormatRegistry.ReadPackets(bytes).ToArray();
+    var expectedPackets = json.RootElement.GetProperty("packets").EnumerateArray().ToArray();
+    Assert.That(packets.Length, Is.EqualTo(expectedPackets.Length), path);
+    for (var i = 0; i < packets.Length; ++i) {
+      var packet = packets[i];
+      var expected = expectedPackets[i];
+      var context = $"{Path.GetFileName(path)} packet {i}";
+      Assert.Multiple(() => {
+        Assert.That(packet.StreamIndex, Is.EqualTo(_Number(expected, "stream_index")), context);
+        Assert.That(packet.Data.Length, Is.EqualTo(_Number(expected, "size")), context);
+        Assert.That(packet.PresentationTimestamp, Is.EqualTo(_Number(expected, "pts")), context);
+        Assert.That(packet.DecodeTimestamp, Is.EqualTo(_Number(expected, "dts")), context);
+        Assert.That(packet.IsKeyFrame, Is.EqualTo(expected.GetProperty("flags").GetString()!.Contains('K')), context);
+        Assert.That("SHA256:" + Convert.ToHexString(SHA256.HashData(packet.Data.Span)), Is.EqualTo(expected.GetProperty("data_hash").GetString()).IgnoreCase, context);
+      });
+    }
+  }
+
+  private static long? _Number(JsonElement item, string name) {
+    if (!item.TryGetProperty(name, out var value))
+      return null;
+    return long.TryParse(value.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) ? number : null;
   }
 }
