@@ -141,6 +141,7 @@ public static class AsfReader {
       PacketSize = (int)properties.MaximumPacketSize,
       Preroll = (long)properties.Preroll,
       StreamIndexByNumber = numbers,
+      PayloadExtensions = header.PayloadExtensions,
     };
   }
 
@@ -182,6 +183,7 @@ public static class AsfReader {
     public bool HasEncryptedStream { get; set; }
     public List<AsfStreamDeclaration> Streams { get; } = [];
     public Dictionary<int, AsfExtendedStream> ExtendedStreams { get; } = [];
+    public Dictionary<int, AsfPayloadExtension[]> PayloadExtensions { get; } = [];
     public List<string> Languages { get; } = [];
     public string? Title { get; set; }
     public string? Author { get; set; }
@@ -436,17 +438,24 @@ public static class AsfReader {
       at += length;
     }
 
-    // The payload extension systems are stepped over rather than read: what they describe is extra data
-    // attached to each payload, which this reader does not hand out, and their combined length is the
-    // only way to reach the Stream Properties Object that may follow them.
-    for (var i = 0; i < extensionCount && at + 22 <= body.Length; ++i) {
-      var infoLength = BinaryPrimitives.ReadUInt32LittleEndian(span[(at + 18)..]);
-      at += 22;
-      if (infoLength > (ulong)(body.Length - at))
+    var extensions = new List<AsfPayloadExtension>();
+    for (var i = 0; i < extensionCount; ++i) {
+      if (body.Length - at < 22)
         return;
 
+      var id = new Guid(span.Slice(at, 16));
+      var size = BinaryPrimitives.ReadUInt16LittleEndian(span[(at + 16)..]);
+      var infoLength = BinaryPrimitives.ReadUInt32LittleEndian(span[(at + 18)..]);
+      at += 22;
+      if (infoLength > (uint)(body.Length - at))
+        return;
+
+      extensions.Add(new(id, size));
       at += (int)infoLength;
     }
+
+    if (number != 0 && extensions.Count != 0)
+      contents.PayloadExtensions[number] = extensions.ToArray();
 
     if (number != 0)
       contents.ExtendedStreams[number] = new(averageTimePerFrame, languageIndex, name);

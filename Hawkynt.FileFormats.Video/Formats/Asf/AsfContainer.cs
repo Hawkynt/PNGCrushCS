@@ -68,6 +68,8 @@ public sealed class AsfContainer : IVideoContainerReader<AsfContainer> {
   /// </remarks>
   internal int[] StreamIndexByNumber { get; init; } = [];
 
+  internal IReadOnlyDictionary<int, AsfPayloadExtension[]> PayloadExtensions { get; init; } = new Dictionary<int, AsfPayloadExtension[]>();
+
   // -------- Format identity --------
 
   public static string PrimaryExtension => ".asf";
@@ -131,7 +133,7 @@ public sealed class AsfContainer : IVideoContainerReader<AsfContainer> {
     public byte[] Buffer = [];
     public int Filled;
     public int Size;
-    public long PresentationTime;
+    public long? PresentationTime;
     public bool IsKeyFrame;
   }
 
@@ -140,7 +142,7 @@ public sealed class AsfContainer : IVideoContainerReader<AsfContainer> {
 
     foreach (var payload in AsfPacketReader.Walk(
                container.File, container.DataStart, container.DataEnd,
-               container.PacketCount, container.PacketSize, container.Preroll)) {
+               container.PacketCount, container.PacketSize, container.Preroll, container.PayloadExtensions)) {
       var number = payload.StreamNumber;
       var index = (uint)number < (uint)container.StreamIndexByNumber.Length
         ? container.StreamIndexByNumber[number]

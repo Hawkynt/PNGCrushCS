@@ -47,7 +47,8 @@ internal static class AsfPacketReader {
   /// at most, and a two-hour recording holds millions of packets.
   /// </remarks>
   internal static IEnumerable<AsfPayload> Walk(
-    ReadOnlyMemory<byte> file, int dataStart, int dataEnd, long packetCount, int packetSize, long preroll) {
+    ReadOnlyMemory<byte> file, int dataStart, int dataEnd, long packetCount, int packetSize, long preroll,
+    IReadOnlyDictionary<int, AsfPayloadExtension[]> extensions) {
     var payloads = new List<AsfPayload>();
     var offset = dataStart;
 
@@ -55,7 +56,7 @@ internal static class AsfPacketReader {
     // keeps a count from before it stopped, so the walk ends at whichever of the two comes first
     // rather than reading past the object or inventing packets that were never written.
     for (long packet = 0; (packetCount <= 0 || packet < packetCount) && offset + 1 <= dataEnd; ++packet) {
-      var consumed = _ReadPacket(file, offset, dataEnd, packetSize, preroll, payloads);
+      var consumed = _ReadPacket(file, offset, dataEnd, packetSize, preroll, extensions, payloads);
       if (consumed <= 0)
         yield break;
 
@@ -71,7 +72,8 @@ internal static class AsfPacketReader {
   /// </summary>
   /// <returns>How many bytes the packet occupied, or zero when it could not be read.</returns>
   private static int _ReadPacket(
-    ReadOnlyMemory<byte> file, int start, int end, int packetSize, long preroll, List<AsfPayload> payloads) {
+    ReadOnlyMemory<byte> file, int start, int end, int packetSize, long preroll,
+    IReadOnlyDictionary<int, AsfPayloadExtension[]> extensions, List<AsfPayload> payloads) {
     payloads.Clear();
 
     var span = file.Span;
@@ -225,16 +227,20 @@ internal static class AsfPacketReader {
       var mediaObjectSize = replicatedLength >= 8
         ? (int)BinaryPrimitives.ReadUInt32LittleEndian(span.Slice(replicated, 4))
         : payloadLength;
-      var presentationTime = replicatedLength >= 8
+      long? presentationTime = (long)(replicatedLength >= 8
         ? BinaryPrimitives.ReadUInt32LittleEndian(span.Slice(replicated + 4, 4))
-        : sendTime;
+        : sendTime) - preroll;
+
+      if (replicatedLength > 8 && extensions.TryGetValue(streamNumber, out var systems))
+        AsfPayloadExtension.Read(span.Slice(replicated + 8, (int)replicatedLength - 8), systems,
+          preroll, ref presentationTime, ref isKeyFrame);
 
       payloads.Add(new(
         streamNumber,
         mediaObjectNumber,
         (int)offsetField,
         mediaObjectSize,
-        (long)presentationTime - preroll,
+        presentationTime,
         isKeyFrame,
         file.Slice(at, payloadLength)));
 
