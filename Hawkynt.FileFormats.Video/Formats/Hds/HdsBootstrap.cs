@@ -18,7 +18,10 @@ public sealed class HdsBootstrap {
   public required uint TimeScale { get; init; }
   public required IReadOnlyList<HdsFragment> Fragments { get; init; }
 
-  public static HdsBootstrap Parse(ReadOnlySpan<byte> bytes) {
+  public static HdsBootstrap Parse(ReadOnlySpan<byte> bytes) => Parse(bytes, null);
+
+  /// <summary>Selects the run tables for a named quality modifier, or the first advertised quality.</summary>
+  public static HdsBootstrap Parse(ReadOnlySpan<byte> bytes, string? quality) {
     var source = new HdsCursor(bytes);
     var box = source.Box();
     if (box.Type != "abst" || source.Remaining != 0)
@@ -39,63 +42,86 @@ public sealed class HdsBootstrap {
     _ = body.UInt64();
     _ = body.String();
     body.Strings();
-    body.Strings();
+    var qualities = body.Strings();
+    quality ??= qualities.FirstOrDefault();
     if (body.String().Length != 0)
       throw new NotSupportedException("HDS DRM bootstrap data.");
     _ = body.String();
 
-    if (body.Byte() != 1)
-      throw new NotSupportedException("HDS multiple or missing quality-specific segment run tables.");
-    var asrt = body.Box();
-    if (asrt.Type != "asrt")
-      throw new InvalidDataException("Expected asrt segment run table.");
-    var sr = new HdsCursor(asrt.Data);
-    sr.FullBox();
-    sr.Strings();
-    var segments = new List<(uint First, uint Count)>();
-    var segmentCount = sr.Count(8);
-    for (var i = 0; i < segmentCount; ++i) {
-      var first = sr.UInt32();
-      var count = sr.UInt32();
-      if (first == 0 || count == 0 || segments.Count > 0 && first <= segments[^1].First)
-        throw new InvalidDataException("Invalid asrt segment run.");
-      segments.Add((first, count));
+    List<(uint First, uint Count)>? segments = null;
+    var segmentTables = body.Byte();
+    for (var table = 0; table < segmentTables; ++table) {
+      var asrt = body.Box();
+      if (asrt.Type != "asrt")
+        throw new InvalidDataException("Expected asrt segment run table.");
+      var sr = new HdsCursor(asrt.Data);
+      sr.FullBox();
+      var names = sr.Strings();
+      var entries = new List<(uint First, uint Count)>();
+      var segmentCount = sr.Count(8);
+      for (var i = 0; i < segmentCount; ++i) {
+        var first = sr.UInt32();
+        var count = sr.UInt32();
+        if (first == 0 || count == 0 || entries.Count > 0 && first <= entries[^1].First)
+          throw new InvalidDataException("Invalid asrt segment run.");
+        entries.Add((first, count));
+      }
+      if (entries.Count == 0 || sr.Remaining != 0)
+        throw new InvalidDataException("Empty or malformed asrt table.");
+      if (names.Length == 0 || names.Contains(quality, StringComparer.Ordinal)) {
+        if (segments != null)
+          throw new InvalidDataException("Overlapping HDS segment quality tables.");
+        segments = entries;
+      }
     }
-    if (segments.Count == 0 || sr.Remaining != 0)
-      throw new InvalidDataException("Empty or malformed asrt table.");
 
-    if (body.Byte() != 1)
-      throw new NotSupportedException("HDS multiple or missing quality-specific fragment run tables.");
-    var afrt = body.Box();
-    if (afrt.Type != "afrt" || body.Remaining != 0)
-      throw new InvalidDataException("Expected afrt fragment run table.");
-    var fr = new HdsCursor(afrt.Data);
-    fr.FullBox();
-    var fragmentScale = fr.UInt32();
-    if (fragmentScale == 0)
-      throw new InvalidDataException("HDS fragment timescale is zero.");
-    fr.Strings();
-    var runs = new List<(uint First, ulong Start, uint Duration)>();
-    var runCount = fr.Count(16);
-    for (var i = 0; i < runCount; ++i) {
-      var first = fr.UInt32();
-      var start = fr.UInt64();
-      var duration = fr.UInt32();
-      if (first == 0 || runs.Count > 0 && first <= runs[^1].First)
-        throw new InvalidDataException("Invalid afrt fragment run number.");
-      if (duration == 0 && (fr.Byte() != 0 || i != runCount - 1))
-        throw new NotSupportedException("HDS fragment numbering or timestamp discontinuity.");
-      runs.Add((first, start, duration));
+    List<(uint First, ulong Start, uint Duration)>? runs = null;
+    uint fragmentScale = 0;
+    var fragmentTables = body.Byte();
+    for (var table = 0; table < fragmentTables; ++table) {
+      var afrt = body.Box();
+      if (afrt.Type != "afrt")
+        throw new InvalidDataException("Expected afrt fragment run table.");
+      var fr = new HdsCursor(afrt.Data);
+      fr.FullBox();
+      var tableScale = fr.UInt32();
+      if (tableScale == 0)
+        throw new InvalidDataException("HDS fragment timescale is zero.");
+      var names = fr.Strings();
+      var entries = new List<(uint First, ulong Start, uint Duration)>();
+      var runCount = fr.Count(16);
+      for (var i = 0; i < runCount; ++i) {
+        var first = fr.UInt32();
+        var start = fr.UInt64();
+        var duration = fr.UInt32();
+        if (first == 0 || entries.Count > 0 && first <= entries[^1].First)
+          throw new InvalidDataException("Invalid afrt fragment run number.");
+        if (duration == 0) {
+          var indicator = fr.Byte();
+          if (indicator > 3 || (indicator == 0) != (i == runCount - 1))
+            throw new InvalidDataException("Invalid HDS fragment discontinuity or end marker.");
+        }
+        entries.Add((first, start, duration));
+      }
+      if (entries.Count == 0 || fr.Remaining != 0)
+        throw new InvalidDataException("Empty or malformed afrt table.");
+      if (names.Length == 0 || names.Contains(quality, StringComparer.Ordinal)) {
+        if (runs != null)
+          throw new InvalidDataException("Overlapping HDS fragment quality tables.");
+        runs = entries;
+        fragmentScale = tableScale;
+      }
     }
-    if (runs.Count == 0 || fr.Remaining != 0)
-      throw new InvalidDataException("Empty or malformed afrt table.");
+    if (segments == null || runs == null || body.Remaining != 0)
+      throw new InvalidDataException("Missing matching HDS quality run tables or trailing bootstrap data.");
 
     var clock = (UInt128)current * fragmentScale / scale;
     var fragments = new List<HdsFragment>();
     for (var i = 0; i < runs.Count; ++i) {
       var (first, start, duration) = runs[i];
+      // A zero-duration run is a gap or end marker, not a downloadable fragment.
       if (duration == 0)
-        break;
+        continue;
       UInt128 count;
       if (i + 1 < runs.Count)
         count = runs[i + 1].First - first;
@@ -194,10 +220,11 @@ internal ref struct HdsCursor(ReadOnlySpan<byte> data) {
       throw new InvalidDataException("Unterminated HDS string.");
     return Encoding.UTF8.GetString(this.Take(end + 1)[..end]);
   }
-  internal void Strings() {
-    var count = this.Byte();
-    for (var i = 0; i < count; ++i)
-      _ = this.String();
+  internal string[] Strings() {
+    var result = new string[this.Byte()];
+    for (var i = 0; i < result.Length; ++i)
+      result[i] = this.String();
+    return result;
   }
   internal void FullBox() {
     var value = this.UInt32();
