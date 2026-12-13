@@ -110,6 +110,11 @@ internal sealed class Vp5Encoder {
       reference = goldenCost < previousCost ? Vp5Reference.Golden : Vp5Reference.Previous;
       prediction = reference == Vp5Reference.Golden ? this._golden : this._previous;
       var mode = reference == Vp5Reference.Golden ? Vp5MacroblockType.InterNoVectorGolden : Vp5MacroblockType.InterNoVectorPrevious;
+      if (_IntraCost(source, row, column) < Math.Min(previousCost, goldenCost)) {
+        reference = Vp5Reference.Current;
+        prediction = null;
+        mode = Vp5MacroblockType.Intra;
+      }
       // No nonzero motion candidates exist in this writer, hence context one.
       Span<byte> probabilities = stackalloc byte[10];
       for (var i = 0; i < 10; ++i)
@@ -245,9 +250,23 @@ internal sealed class Vp5Encoder {
     }
     var previousLast = Math.Min(this._lastCoefficient[predictor], (byte)24);
     this._lastCoefficient[predictor] = (byte)scan;
-    for (var i = scan; i <= previousLast; ++i)
-      this._coefficientContexts[predictor, i] = 5;
+    if (scan < previousLast)
+      for (var i = scan; i <= previousLast; ++i)
+        this._coefficientContexts[predictor, i] = 5;
     this._above[above].NotNullDc = this._coefficientContexts[predictor, 0];
+  }
+
+  private static int _IntraCost(Vp5Frame source, int row, int column) {
+    var cost = 0;
+    for (var plane = 0; plane < 3; ++plane) {
+      var scale = plane == 0 ? 16 : 8;
+      var stride = source.PlaneWidth(plane);
+      var samples = source.Plane(plane);
+      for (var y = 0; y < scale; ++y)
+      for (var x = 0; x < scale; ++x)
+        cost += Math.Abs(samples[(row * scale + y) * stride + column * scale + x] - 128);
+    }
+    return cost;
   }
 
   private static int _Cost(Vp5Frame source, Vp5Frame reference, int row, int column) {
