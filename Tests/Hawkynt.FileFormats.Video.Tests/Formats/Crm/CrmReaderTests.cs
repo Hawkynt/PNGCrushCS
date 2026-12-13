@@ -104,6 +104,56 @@ public sealed class CrmReaderTests {
 
   [Test]
   [Category("Unit")]
+  public void IndexedReadsMatchSequentialPacketsWithoutReadingEarlierMedia() {
+    var bytes = _Fixture("CanonCRM");
+    var clip = CrmContainer.FromBytes(bytes);
+    foreach (var stream in CrmContainer.Streams(clip)) {
+      var packets = CrmContainer.ReadPackets(clip, stream.Index).ToArray();
+      for (var index = packets.Length - 1; index >= 0; --index) {
+        var actual = clip.ReadPacket(stream.Index, index);
+        var expected = packets[index];
+        Assert.Multiple(() => {
+          Assert.That(actual.Data.ToArray(), Is.EqualTo(expected.Data.ToArray()));
+          Assert.That(actual.PresentationTimestamp, Is.EqualTo(expected.PresentationTimestamp));
+          Assert.That(actual.DecodeTimestamp, Is.EqualTo(expected.DecodeTimestamp));
+          Assert.That(actual.Duration, Is.EqualTo(expected.Duration));
+          Assert.That(actual.IsKeyFrame, Is.EqualTo(expected.IsKeyFrame));
+        });
+      }
+      Assert.Throws<ArgumentOutOfRangeException>(() => clip.ReadPacket(stream.Index, -1));
+      Assert.Throws<ArgumentOutOfRangeException>(() => clip.ReadPacket(stream.Index, packets.Length));
+    }
+    Assert.Throws<ArgumentOutOfRangeException>(() => clip.ReadPacket(-1, 0));
+
+    // Damage the first chunk offset. Directly reading the second chunk
+    // must not read or validate the first chunk's media payload.
+    var co64 = bytes.AsSpan().IndexOf("co64"u8);
+    BinaryPrimitives.WriteUInt64BigEndian(bytes.AsSpan(co64 + 12, 8), ulong.MaxValue);
+    var damaged = CrmContainer.FromBytes(bytes);
+    Assert.Throws<InvalidDataException>(() => damaged.ReadPacket(0, 0));
+    Assert.That(damaged.ReadPacket(0, 1).Data.ToArray(), Is.EqualTo(new byte[] { 4, 5 }));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void IndexedReadsHandleChunkRunsCompositionOffsetsAndSyncFlags() {
+    var bytes = _WithMetadata(Mp4TestContainer.Build([
+      new Mp4TestTrack {
+        Codec = "CRAW", Samples = [[1], [2, 3], [4], [5, 6, 7], [8, 9]],
+        ChunkRuns = [(1, 2), (2, 1)], SampleDuration = 1001,
+        CompositionOffsets = [0, 2, -1, 3, 0], SyncSamples = [1, 4], ChunkOffsets64 = true,
+      },
+    ], brand: "crx "), "CanonCRM");
+    var clip = CrmContainer.FromBytes(bytes);
+    var packets = CrmContainer.ReadPackets(clip, 0).ToArray();
+    foreach (var index in new[] { 4, 1, 3, 0, 2 }) {
+      var actual = clip.ReadPacket(0, index);
+      Assert.That(actual, Is.EqualTo(packets[index]));
+    }
+  }
+
+  [Test]
+  [Category("Unit")]
   public void RejectsPacketOutsideTheFile() {
     var bytes = _Fixture("CanonCRM");
     var co64 = bytes.AsSpan().IndexOf("co64"u8);
@@ -197,6 +247,7 @@ public sealed class CrmReaderTests {
 
       var clip = CrmContainer.FromFile(new FileInfo(file));
       Assert.That(CrmContainer.ReadPackets(clip, 0).Single().Data.ToArray(), Is.EqualTo(new byte[] { 51, 52, 53 }));
+      Assert.That(clip.ReadPacket(0, 0).Data.ToArray(), Is.EqualTo(new byte[] { 51, 52, 53 }));
       Assert.That(VideoFormatRegistry.ReadStreams(new FileInfo(file)).Single().Codec.ToString(), Is.EqualTo("CRAW"));
     } finally {
       File.Delete(file);
