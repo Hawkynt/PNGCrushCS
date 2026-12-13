@@ -1,0 +1,7 @@
+# Lotus Manuscript graphics
+
+Sourcing rung 1: [Deark lotus_mscr module](https://github.com/jsummers/deark/blob/master/modules/misc2.c) (MIT, notice included). [Sample corpus](https://sembiance.com/fileFormatSamples/image/lotusManuscriptGraphic/).
+
+Nine-byte header: B or R, two LE16 densities, height and byte stride. BIT is MSB-first; RLE uses a color bit and seven-bit count, zero denotes 128. Both can be explicitly authored by choosing Compressed. Generic conversion uses the primary .bit extension and raw encoding; caller must select RLE via the file object for .rle output. Widths are multiples of eight, and other source widths are resampled upward. Unequal DPI fields survive file-level rewriting; their axis order is undocumented and is intentionally not guessed. Equal DPI is exposed via RawImage metadata. Max 100 million pixels. All five corpus files (three BIT, two RLE) decode pixel-identically to Deark 1.7.3, whose RLE reader is itself marked as reverse-engineered; their run counts fill the stated geometry exactly. Deark reads the writer's output back pixel for pixel in both encodings.
+
+No `[VerifiedBy]` claim yet because `WriterOracleTests` has no Deark runner. No new runtime dependencies. To run independent comparisons, install deark and set LOTUSMANUSCRIPT_CORPUS to the downloaded sample directory, then run `dotnet test Tests/Hawkynt.FileFormats.Images.Tests --filter FullyQualifiedName~LotusManuscriptOracleTests`.
