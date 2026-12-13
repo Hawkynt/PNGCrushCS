@@ -224,7 +224,7 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
       var bootstrapBytes = (string?)bootstrap.Attribute("url") is { } bootstrapUrl
         ? ManifestResources.Fetch(ManifestResources.Resolve(bootstrapUrl, basis))
         : _Base64(bootstrap.Value, "bootstrapInfo");
-      var table = HdsBootstrap.Parse(bootstrapBytes, (string?)item.Attribute("qualitySegmentUrlModifier"));
+      var table = HdsBootstrap.ForMedia(bootstrapBytes, url);
       var prefix = ManifestResources.Resolve(url, basis);
 
       using var output = new MemoryStream();
@@ -236,7 +236,10 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
         var uri = new Uri(prefix);
         if (!uri.IsFile)
           throw new NotSupportedException($"HDS media uses {uri.Scheme}: resources; download the presentation first.");
-        var named = new Uri(uri.GetLeftPart(UriPartial.Path) + suffix + uri.Query).AbsoluteUri;
+        var mediaPath = uri.GetLeftPart(UriPartial.Path);
+        if (table.QualityModifier is { Length: > 0 } quality && !Uri.UnescapeDataString(mediaPath).EndsWith(quality, StringComparison.Ordinal))
+          mediaPath += string.Join("/", quality.Split('/').Select(Uri.EscapeDataString));
+        var named = new Uri(mediaPath + suffix + uri.Query).AbsoluteUri;
         _AppendFragment(output, ManifestResources.Fetch(named));
       }
       flvs.Add(FlvReader.FromBytes(_FinishFlv(output)));
