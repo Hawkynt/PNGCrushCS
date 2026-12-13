@@ -42619,6 +42619,25 @@ Implements `IEquatable<ZxPaintyOneFile>`, `IImageFormatMetadata<ZxPaintyOneFile>
 | --- | --- | --- |
 | `ToBytes` | `static byte[] ToBytes(ZxPaintyOneFile file)` |  |
 
+### Namespace `FileFormat.ZxPaintyOneRaw`
+
+[`ZxPaintyOneRawFile`](#zxpaintyonerawfile)
+
+#### `ZxPaintyOneRawFile`
+
+Implements `IEquatable<ZxPaintyOneRawFile>`, `IImageFormatMetadata<ZxPaintyOneRawFile>`, `IImageFormatReader<ZxPaintyOneRawFile>`, `IImageFormatWriter<ZxPaintyOneRawFile>`, `IImageFromRawImage<ZxPaintyOneRawFile>`, `IImageInfoReader<ZxPaintyOneRawFile>`, `IImageToRawImage<ZxPaintyOneRawFile>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Height` | `int Height { get; }` |  |
+| `Screen` | `byte[] Screen { get; init; }` |  |
+| `Width` | `int Width { get; }` |  |
+| `FromRawImage` | `static ZxPaintyOneRawFile FromRawImage(RawImage image)` |  |
+| `FromSpan` | `static ZxPaintyOneRawFile FromSpan(ReadOnlySpan<byte> data)` |  |
+| `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` |  |
+| `ToBytes` | `static byte[] ToBytes(ZxPaintyOneRawFile file)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(ZxPaintyOneRawFile file)` |  |
+
 ### Namespace `FileFormat.ZxRgb3`
 
 [`ZxRgb3File`](#zxrgb3file) · [`ZxRgb3Reader`](#zxrgb3reader) · [`ZxRgb3Writer`](#zxrgb3writer)
@@ -43937,16 +43956,17 @@ Implements `IEquatable<FormatEntry>`.
 | `ZxNextImage` | `909` |  |
 | `ZxPaintbrush` | `910` |  |
 | `ZxPaintyOne` | `911` |  |
-| `ZxRgb3` | `912` |  |
-| `ZxSnapshot` | `913` |  |
-| `ZxSpectrum` | `914` |  |
-| `ZxTimex` | `915` |  |
-| `ZxTimexUlaPlus` | `916` |  |
-| `ZxTrefiBorderScreen` | `917` |  |
-| `ZxTricolor` | `918` |  |
-| `ZxUlaPlus` | `919` |  |
-| `ZxUnoRadastan` | `920` |  |
-| `ZzRough` | `921` |  |
+| `ZxPaintyOneRaw` | `912` |  |
+| `ZxRgb3` | `913` |  |
+| `ZxSnapshot` | `914` |  |
+| `ZxSpectrum` | `915` |  |
+| `ZxTimex` | `916` |  |
+| `ZxTimexUlaPlus` | `917` |  |
+| `ZxTrefiBorderScreen` | `918` |  |
+| `ZxTricolor` | `919` |  |
+| `ZxUlaPlus` | `920` |  |
+| `ZxUnoRadastan` | `921` |  |
+| `ZzRough` | `922` |  |
 
 #### `MagicSignature`
 
