@@ -52,12 +52,33 @@ public sealed class DeskMatePaintOracleTests {
   }
 
   [Test]
+  public void DearkAgreesOnStreamsThatDoNotFillTheRaster() {
+    var stream = new byte[22 + 2 * 120 + 1];
+    "\x13PNT"u8.CopyTo(stream);
+    for (var i = 0; i < 120; ++i) {
+      stream[22 + 2 * i] = (byte)(i * 37);
+      stream[23 + 2 * i] = (byte)(i * 11 + 1);
+    }
+    stream[^1] = 0xEE;
+    var scratch = Directory.CreateTempSubdirectory("short-805");
+    try {
+      var input = Path.Combine(scratch.FullName, "short.pnt");
+      File.WriteAllBytes(input, stream);
+      _Compare(input, DeskMatePaintFile.ToRawImage(DeskMatePaintFile.FromSpan(stream)));
+    } finally {
+      scratch.Delete(recursive: true);
+    }
+  }
+
+  [Test]
   public void ArchivedSamplesAgreeWithDeark() {
     var root = Environment.GetEnvironmentVariable("DESKMATEPAINT_CORPUS");
     if (string.IsNullOrWhiteSpace(root))
       Assert.Ignore("Set DESKMATEPAINT_CORPUS to the extracted sample corpus.");
     var samples = Directory.EnumerateFiles(root!, "*", SearchOption.AllDirectories)
-      .Where(path => new[] { ".pnt" }.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase)).ToArray();
+      .Where(path => new[] { ".pnt" }.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase))
+      // The corpus also holds a Prism Paint picture under the same extension.
+      .Where(path => File.ReadAllBytes(path).AsSpan().StartsWith("\x13PNT"u8)).ToArray();
     Assert.That(samples, Is.Not.Empty);
     foreach (var sample in samples) {
       var bytes = File.ReadAllBytes(sample);

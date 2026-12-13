@@ -20,7 +20,8 @@ public sealed class DeskMatePaintTests {
     Assert.That(file.Compressed, Is.EqualTo(compressed));
     Assert.That(FormatRegistry.DetectFromBytes(bytes), Is.EqualTo(ImageFormat.DeskMatePaint));
     Assert.That(DeskMatePaintFile.ReadImageInfo(bytes)!.Value.BitsPerPixel, Is.EqualTo(4));
-    Assert.Throws<InvalidDataException>(() => DeskMatePaintFile.FromSpan(bytes[..^1]));
+    Assert.Throws<InvalidDataException>(() => DeskMatePaintFile.FromSpan(bytes[..21]));
+    Assert.That(DeskMatePaintFile.ReadImageInfo(bytes[..21]), Is.Null);
   }
 
   [Test]
@@ -40,16 +41,27 @@ public sealed class DeskMatePaintTests {
     Assert.That(DeskMatePaintFile.ToBytes(decoded), Is.EqualTo(bytes));
   }
 
+  /// <summary>Deark's reading of a stream that does not fill the raster: zero-filled, overlong run cut off.</summary>
   [Test]
   [Category("Unit")]
-  public void RefusesIncompleteRuns() {
-    var bytes = new byte[24];
-    bytes[0] = 0x13;
-    bytes[1] = (byte)'P';
-    bytes[2] = (byte)'N';
-    bytes[3] = (byte)'T';
-    bytes[23] = 255;
-    Assert.Throws<InvalidDataException>(() => DeskMatePaintFile.FromSpan(bytes));
+  public void ShortAndOverlongRunStreamsAreClampedToTheRaster() {
+    var shortStream = new byte[22 + 3];
+    "\x13PNT"u8.CopyTo(shortStream);
+    shortStream[22] = 0x5A;
+    shortStream[23] = 2;
+    shortStream[24] = 0xFF;
+    var decoded = DeskMatePaintFile.FromSpan(shortStream).PixelData;
+    Assert.That(decoded[..4], Is.EqualTo(new byte[] { 5, 10, 5, 10 }));
+    Assert.That(decoded[4..], Is.All.EqualTo(0), "past the stream, and the lone trailing byte has no count");
+
+    var overlong = new byte[22 + 2 * 109];
+    "\x13PNT"u8.CopyTo(overlong);
+    for (var at = 22; at < overlong.Length; at += 2) {
+      overlong[at] = 0x77;
+      overlong[at + 1] = 255;
+    }
+    Assert.That(DeskMatePaintFile.FromSpan(overlong).PixelData, Is.All.EqualTo(7));
+    Assert.That(FormatRegistry.DetectFromBytes(overlong.AsSpan(0, 64)), Is.EqualTo(ImageFormat.DeskMatePaint), "the magic alone identifies it");
   }
 
   [Test]

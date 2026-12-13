@@ -31,39 +31,36 @@ public readonly record struct DeskMatePaintFile
   public byte[] PixelData { get; init; }
   private byte[]? OriginalHeader { get; init; }
 
+  // The four-byte magic is the whole signature, as in Deark: callers probing only a file's first
+  // bytes have to be able to recognise it, and the body is decoded leniently below.
   private static bool _TryHeader(ReadOnlySpan<byte> data, out bool compressed) {
     compressed = false;
     if (data.Length < _HEADER_SIZE || !data[..4].SequenceEqual(_Magic))
       return false;
-    var body = data[_HEADER_SIZE..];
-    if (body.Length == _RASTER_SIZE)
-      return true;
-    compressed = true;
-    if ((body.Length & 1) != 0)
-      return false;
-    var remaining = _RASTER_SIZE;
-    for (var at = 1; at < body.Length; at += 2) {
-      remaining -= body[at];
-      if (remaining < 0)
-        return false;
-    }
-    return remaining == 0;
+    compressed = data.Length - _HEADER_SIZE != _RASTER_SIZE;
+    return true;
   }
 
   public static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)
     => _TryHeader(header, out var compressed)
       ? new ImageInfo(_WIDTH, _HEIGHT, 4, "Indexed EGA", compressed ? "RLE" : "None") : null;
 
+  /// <summary>Decodes a PNT picture; any body other than exactly 27456 bytes is a byte/count stream.</summary>
+  /// <remarks>
+  /// Archived files do not always fill the raster: SHIP3.PNT in the dexvert corpus runs out 407 bytes
+  /// early. Like Deark, a stream that ends early leaves the rest at colour zero, a run past the end
+  /// is cut off, and a lone trailing byte (a value without a count) is ignored.
+  /// </remarks>
   public static DeskMatePaintFile FromSpan(ReadOnlySpan<byte> data) {
     if (!_TryHeader(data, out var compressed))
-      throw new InvalidDataException("Invalid DeskMate PNT signature or raster length.");
+      throw new InvalidDataException("Invalid DeskMate PNT signature or truncated header.");
     var body = data[_HEADER_SIZE..];
     byte[] pixels;
     if (compressed) {
       var packed = new byte[_RASTER_SIZE];
       var position = 0;
-      for (var at = 0; at < body.Length; at += 2) {
-        var count = body[at + 1];
+      for (var at = 0; at + 1 < body.Length && position < _RASTER_SIZE; at += 2) {
+        var count = Math.Min(body[at + 1], _RASTER_SIZE - position);
         packed.AsSpan(position, count).Fill(body[at]);
         position += count;
       }
