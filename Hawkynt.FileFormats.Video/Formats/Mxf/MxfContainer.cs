@@ -964,7 +964,11 @@ public sealed class MxfContainer : IVideoContainerReader<MxfContainer> {
     if (kind == MediaStreamKind.Unknown && containerEntry is { } byContainer)
       kind = byContainer.Kind;
 
-    var codingLabel = descriptor == null ? [] : kind == MediaStreamKind.Audio ? descriptor.Label(0x3D06) : descriptor.Label(0x3201);
+    var codingLabel = descriptor == null ? [] : descriptor.Label(kind switch {
+      MediaStreamKind.Audio => 0x3D06,
+      MediaStreamKind.Data => 0x3E01,
+      _ => 0x3201,
+    });
     var coding = MxfLabels.FindCoding(codingLabel);
     var codec = coding is { Codec.Value: not 0 } byCoding ? byCoding.Codec : containerEntry?.Codec ?? CodecTag.None;
 
