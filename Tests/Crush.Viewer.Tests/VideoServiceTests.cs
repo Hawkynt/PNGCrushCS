@@ -120,10 +120,21 @@ public sealed class VideoServiceTests {
       Assert.That(VideoService.WritableContainers.Select(static e => e.Format), Does.Not.Contain(VideoFormat.Hxvs));
     });
 
-    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "camera.avi"));
-    var result = VideoService.Convert(new FileInfo(file.FullName), VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), target, overwrite: false);
+    // Keep the coded AVC bytes: the decoded YUV 4:2:0 samples cannot be sent to a lossless
+    // RGB encoder without changing their values. That conversion must still be refused.
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "camera.h264"));
+    var result = VideoService.Convert(new FileInfo(file.FullName), VideoFormat.H264Video, codec: null, target, overwrite: false);
     Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(File.ReadAllBytes(target.FullName), Is.EqualTo(annexB));
     Assert.That(_Frames(target).Single(), Is.EqualTo(expected));
+
+    var rgbTarget = new FileInfo(Path.Combine(scratch.Directory.FullName, "camera.avi"));
+    var refused = VideoService.Convert(new FileInfo(file.FullName), VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), rgbTarget, overwrite: false);
+    Assert.Multiple(() => {
+      Assert.That(refused.Succeeded, Is.False);
+      Assert.That(refused.Message, Does.Contain("without changing sample values"));
+      Assert.That(File.Exists(rgbTarget.FullName), Is.False);
+    });
   }
 
   [Test]
