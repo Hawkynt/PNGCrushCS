@@ -77,6 +77,44 @@ public sealed class ModsContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void SxCodebooksStayOutsidePacketAreaAndSurviveRemux() {
+    var original = Fixture();
+    var codebookLength = 0xC34;
+    var file = new byte[original.Length + codebookLength];
+    original.AsSpan(0, 76).CopyTo(file);
+    original.AsSpan(76).CopyTo(file.AsSpan(76 + codebookLength));
+    BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(24), 1);
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(36), 76);
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(40), (uint)(76 + codebookLength));
+    for (var i = 0; i < codebookLength; ++i)
+      file[76 + i] = (byte)(i & 255);
+
+    var container = ModsContainer.FromBytes(file);
+    var packets = ModsContainer.ReadPackets(container).ToArray();
+    Assert.That(packets, Has.Length.EqualTo(3));
+    Assert.That(ModsContainer.Streams(container)[0].CodecId, Is.EqualTo("mobiclip"));
+    Assert.That(VideoIO.Mux<ModsWriter>(ModsContainer.Streams(container), packets), Is.EqualTo(file));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void WriterRefusesUnrepresentablePacketState() {
+    var container = ModsContainer.FromBytes(Fixture());
+    var streams = ModsContainer.Streams(container);
+    var packet = ModsContainer.ReadPackets(container).First();
+    Assert.Throws<InvalidDataException>(() => VideoIO.Mux<ModsWriter>(streams,
+      [packet with { FragmentOffsets = new[] { 0, 2 } }]));
+    Assert.Throws<InvalidDataException>(() => VideoIO.Mux<ModsWriter>(streams,
+      [packet with { PresentationTimestamp = 4 }]));
+    Assert.Throws<NotSupportedException>(() => VideoIO.Mux<ModsWriter>([new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("MOBI"),
+      Width = 16, Height = 16, FrameRate = new Rational(15, 1),
+      CodecPrivateData = new byte[] { 1, 2 },
+    }], [packet]));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void N2VariantWithoutHeaderDoneMarkerRoundTrips() {
     var file = Fixture();
     file[5] = (byte)'2';
