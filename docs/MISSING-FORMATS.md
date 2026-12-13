@@ -1054,7 +1054,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Video CCTV DAT (luo) | Container | `.dat` | demux + mux | missing | low | [#1499](https://github.com/Hawkynt/PNGCrushCS/issues/1499) |
 | Vodei multimedia container | Container | `.avi` | demux + mux | missing | low | [#1502](https://github.com/Hawkynt/PNGCrushCS/issues/1502) |
 | Windows Television (WTV) | Container | `.wtv` | demux + mux | missing | low | [#1505](https://github.com/Hawkynt/PNGCrushCS/issues/1505) |
-| On2 VP5 encoder | Encoder | `VP50` | encode | decoder only | low | [#1477](https://github.com/Hawkynt/PNGCrushCS/issues/1477) |
+| On2 VP5 encoder | Encoder | `VP50` | encode | partial encoder; motion/field modes and validation pending | low | [#1477](https://github.com/Hawkynt/PNGCrushCS/issues/1477) |
 
 ## Screen-capture video
 
