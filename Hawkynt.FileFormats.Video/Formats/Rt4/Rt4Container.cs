@@ -91,7 +91,7 @@ public sealed class Rt4Container : IVideoContainerReader<Rt4Container> {
       var code = span[start + 3];
       position = start + 4;
       if (code is >= 0x20 and <= 0x2F) {
-        if (!Mpeg4VideoReader.LooksLikeByteStream(span[start..])) {
+        if (!Mpeg4VideoReader.IsRectangularVol(span[position..])) {
           candidate = -1;
           continue;
         }
@@ -101,11 +101,7 @@ public sealed class Rt4Container : IVideoContainerReader<Rt4Container> {
           break;
 
         var elementary = Mpeg4VideoReader.FromMemory(data[offset..]);
-        var stream = Mpeg4VideoContainer.Streams(elementary)[0];
-        if (stream.Width > 0 && stream.Height > 0)
-          return new(data[..offset], elementary);
-
-        candidate = -1;
+        return new(data[..offset], elementary);
       } else if (code is 0xB0 or 0xB5 or <= 0x1F) {
         if (candidate < 0 && Mpeg4VideoReader.LooksLikeByteStream(span[start..]))
           candidate = start;
@@ -119,6 +115,10 @@ public sealed class Rt4Container : IVideoContainerReader<Rt4Container> {
 
   private static bool _HasVopHeader(ReadOnlySpan<byte> packet) {
     var start = packet.IndexOf(_VopStart);
-    return start >= 0 && packet.Length - start >= 6;
+    if (start < 0 || packet.Length - start < 6)
+      return false;
+
+    var next = packet[(start + 4)..].IndexOf(_StartCode);
+    return next < 0 || next >= 2;
   }
 }

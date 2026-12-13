@@ -57,6 +57,9 @@ internal static class Mpeg4VideoReader {
   internal static Mpeg4VideoContainer FromMemory(ReadOnlyMemory<byte> data)
     => _Open(data);
 
+  internal static bool IsRectangularVol(ReadOnlySpan<byte> payload)
+    => _TryParseVolHeader(payload, out var width, out var height, out _, out _) && width > 0 && height > 0;
+
   internal static Mpeg4VideoContainer FromBytes(byte[] data) {
     ArgumentNullException.ThrowIfNull(data);
     return _Open(data);

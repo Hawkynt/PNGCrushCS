@@ -83,6 +83,16 @@ public sealed class Rt4RecoveryTests {
 
   [Test]
   [Category("Unit")]
+  public void ConfiguredStreamWithoutPicturesIsRefused() {
+    var elementary = _ElementaryStream();
+    var firstVop = elementary.AsSpan().IndexOf((ReadOnlySpan<byte>)[0, 0, 1, 0xB6]);
+    Assert.That(firstVop, Is.GreaterThan(0));
+    Assert.That(() => Rt4Container.FromBytes([.. _prefix, .. elementary.AsSpan(0, firstVop)]),
+      Throws.TypeOf<InvalidDataException>());
+  }
+
+  [Test]
+  [Category("Unit")]
   public void IncompleteFinalVopReportsTruncationAfterTheEarlierPackets() {
     var elementary = _ElementaryStream();
     var container = Rt4Container.FromBytes([.. _prefix, .. elementary, 0, 0, 1, 0xB6]);
