@@ -31,6 +31,8 @@ public sealed class H263VideoEncoder : IVideoCodecEncoder<H263VideoEncoder> {
   private const int _MAX_BETWEEN_REFERENCES = _GROUP_SIZE - 2;
 
   private readonly MediaStreamInfo _requested;
+  private readonly bool _isIntel;
+  private CodecTag _OutputTag => this._isIntel ? IntelH263VideoEncoder.Codec : _Tag;
   private readonly int _width;
   private readonly int _height;
   private readonly int _sourceFormat;
@@ -47,14 +49,15 @@ public sealed class H263VideoEncoder : IVideoCodecEncoder<H263VideoEncoder> {
 
   private readonly record struct Pending(H263Frame Source, int DisplayIndex, long? PresentationTimestamp);
 
-  private H263VideoEncoder(MediaStreamInfo stream, int sourceFormat) {
+  private H263VideoEncoder(MediaStreamInfo stream, int sourceFormat, bool isIntel) {
+    this._isIntel = isIntel;
     this._requested = stream;
     this._width = stream.Width;
     this._height = stream.Height;
     this._sourceFormat = sourceFormat;
     this._macroblockWidth = (this._width + 15) / 16;
     this._macroblockHeight = (this._height + 15) / 16;
-    this._reconstruction = H263VideoDecoder.Create(stream);
+    this._reconstruction = isIntel ? H263VideoDecoder.CreateIntel(stream) : H263VideoDecoder.Create(stream);
   }
 
   public static string CodecName => "H.263 / H.263+ (Annex O temporal B-pictures, Sorenson Spark)";
@@ -80,7 +83,11 @@ public sealed class H263VideoEncoder : IVideoCodecEncoder<H263VideoEncoder> {
     }
   }
 
-  public static H263VideoEncoder Create(MediaStreamInfo stream) {
+  public static H263VideoEncoder Create(MediaStreamInfo stream) => _Create(stream, false);
+
+  internal static H263VideoEncoder CreateIntel(MediaStreamInfo stream) => _Create(stream, true);
+
+  private static H263VideoEncoder _Create(MediaStreamInfo stream, bool isIntel) {
     ArgumentNullException.ThrowIfNull(stream);
 
     if (stream.Kind != MediaStreamKind.Video)
@@ -97,13 +104,15 @@ public sealed class H263VideoEncoder : IVideoCodecEncoder<H263VideoEncoder> {
 
     if (sourceFormat == 6
         && (stream.Width is < 4 or > 2048
-            || stream.Height is < 4 or > 1152
+            || stream.Height < 4 || stream.Height > (isIntel ? 2048 : 1152)
             || (stream.Width & 3) != 0
             || (stream.Height & 3) != 0))
       throw new NotSupportedException(
-        $"H.263+ custom picture formats must be 4..2048 by 4..1152 pixels with both dimensions divisible by four; {stream.Width}x{stream.Height} was requested.");
+        isIntel
+          ? $"I263 custom picture formats must be 4..2048 on each axis with both dimensions divisible by four; {stream.Width}x{stream.Height} was requested."
+          : $"H.263+ custom picture formats must be 4..2048 by 4..1152 pixels with both dimensions divisible by four; {stream.Width}x{stream.Height} was requested.");
 
-    return new(stream, sourceFormat);
+    return new(stream, sourceFormat, isIntel);
   }
 
   public bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet) {
@@ -151,7 +160,7 @@ public sealed class H263VideoEncoder : IVideoCodecEncoder<H263VideoEncoder> {
       Height: this._height,
       Planes: 1,
       BitsPerPixel: 24,
-      Compression: unchecked((int)_Tag.Value),
+      Compression: unchecked((int)this._OutputTag.Value),
       ImageSize: 0,
       XPixelsPerMeter: 0,
       YPixelsPerMeter: 0,
@@ -164,8 +173,8 @@ public sealed class H263VideoEncoder : IVideoCodecEncoder<H263VideoEncoder> {
     return this._stream = new() {
       Index = this._requested.Index,
       Kind = MediaStreamKind.Video,
-      Codec = _Tag,
-      Handler = _Tag,
+      Codec = this._OutputTag,
+      Handler = this._OutputTag,
       CodecId = "V_MS/VFW/FOURCC",
       TimeBase = this._requested.TimeBase,
       FrameRate = this._requested.FrameRate,
@@ -217,7 +226,26 @@ public sealed class H263VideoEncoder : IVideoCodecEncoder<H263VideoEncoder> {
     var reference = isIntra ? null : this._reconstruction.CurrentReference;
     byte[] bytes;
 
-    if (this._sourceFormat == 6) {
+    if (this._isIntel && this._sourceFormat == 6) {
+      var writer = new H263BitWriter();
+      writer.Write(0x20, 22);
+      writer.Write(pending.DisplayIndex % _TEMPORAL_REFERENCE_PERIOD, 8);
+      writer.Write(0b10000, 5); // marker, ID and unused display flags
+      writer.Write(7, 3);
+      writer.WriteBit(isIntra ? 0 : 1);
+      writer.Write(0, 4); // no optional coding modes
+      writer.Write(6, 3); // extended custom source format
+      writer.Write(0, 10); // reserved flags, deblocking and improved PB off
+      writer.Write(1, 5);
+      writer.Write(1, 4); // square pixels
+      writer.Write(this._width / 4 - 1, 9);
+      writer.WriteBit(1);
+      writer.Write(this._height / 4 - 1, 9);
+      writer.Write(_QUANTISER, 5);
+      writer.Write(0, 2); // CPM, PEI
+      H263PictureEncoder.ForMacroblockLayer(pending.Source, _QUANTISER, reference, writer).EncodeMacroblocks();
+      bytes = writer.ToArray();
+    } else if (this._sourceFormat == 6) {
       bytes = new H263PlusPictureEncoder(
         this._width,
         this._height,
