@@ -38,6 +38,9 @@ public sealed class Mp4Container : IVideoContainerReader<Mp4Container> {
   /// </remarks>
   public required ReadOnlyMemory<byte> File { get; init; }
 
+  // For the Canon file-backed path, File contains just the indexed movie header.
+  internal string? SourcePath { get; init; }
+
   /// <summary>Every track the file declares, in declaration order.</summary>
   /// <remarks>
   /// Internal because a track is half sample tables, which are this reader's own bookkeeping and not
@@ -165,14 +168,15 @@ public sealed class Mp4Container : IVideoContainerReader<Mp4Container> {
   }
 
   private static IEnumerable<CodedPacket> _Walk(Mp4Container container, Mp4Track track, int index) {
+    using var source = container.SourcePath is { } path ? System.IO.File.OpenRead(path) : null;
     foreach (var sample in track.Table.Walk())
-      yield return _Packet(container, track, index, sample);
+      yield return _Packet(container, index, sample, source);
   }
 
-  private static CodedPacket _Packet(Mp4Container container, Mp4Track track, int index, Mp4Sample sample)
+  private static CodedPacket _Packet(Mp4Container container, int index, Mp4Sample sample, FileStream? source)
     => new(
       index,
-      container.File.Slice((int)sample.Offset, sample.Size),
+      _ReadSample(container, sample, source),
       sample.PresentationTimestamp,
       sample.DecodeTimestamp,
       sample.Duration,
@@ -180,6 +184,24 @@ public sealed class Mp4Container : IVideoContainerReader<Mp4Container> {
       // what an all-intra codec like Motion JPEG produces, and what ffprobe reports as a keyframe flag
       // on every packet of such a file.
       sample.IsSync);
+
+  private static ReadOnlyMemory<byte> _ReadSample(Mp4Container container, Mp4Sample sample, FileStream? source) {
+    if (source == null)
+      return container.File.Slice((int)sample.Offset, sample.Size);
+
+    // Refuse hostile sizes before allocating a packet. The metadata and media
+    // are read independently, so a change to the source file is also checked.
+    const int maxPacketSize = 256 * 1024 * 1024;
+    if (sample.Size > maxPacketSize)
+      throw new NotSupportedException($"CRM packet exceeds the {maxPacketSize}-byte file-backed packet limit.");
+    if (sample.Offset < 0 || sample.Size < 0 || sample.Offset > source.Length - sample.Size)
+      throw new InvalidDataException("CRM packet is outside the current file.");
+
+    source.Position = sample.Offset;
+    var packet = new byte[sample.Size];
+    source.ReadExactly(packet);
+    return packet;
+  }
 
   private static IEnumerable<CodedPacket> _Interleave(Mp4Container container) {
     var tracks = container.Tracks;
@@ -191,6 +213,7 @@ public sealed class Mp4Container : IVideoContainerReader<Mp4Container> {
 
   private static IEnumerable<CodedPacket> _Merge(Mp4Container container) {
     var tracks = container.Tracks;
+    using var source = container.SourcePath is { } path ? System.IO.File.OpenRead(path) : null;
     var fronts = new IEnumerator<Mp4Sample>[tracks.Count];
     var live = new bool[tracks.Count];
 
@@ -216,7 +239,7 @@ public sealed class Mp4Container : IVideoContainerReader<Mp4Container> {
         if (chosen < 0)
           yield break;
 
-        yield return _Packet(container, tracks[chosen], chosen, fronts[chosen].Current);
+        yield return _Packet(container, chosen, fronts[chosen].Current, source);
         live[chosen] = fronts[chosen].MoveNext();
       }
     } finally {

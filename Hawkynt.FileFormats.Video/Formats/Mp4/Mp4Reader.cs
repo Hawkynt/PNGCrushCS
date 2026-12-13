@@ -122,7 +122,10 @@ public static class Mp4Reader {
 
   internal static Mp4Container FromCanonBytes(byte[] data) => _Parse(data, canon: true);
 
-  private static Mp4Container _Parse(byte[] data, bool canon = false) {
+  internal static Mp4Container FromCanonHeader(byte[] header, string path, long fileLength)
+    => _Parse(header, canon: true, sourcePath: path, sourceLength: fileLength);
+
+  private static Mp4Container _Parse(byte[] data, bool canon = false, string? sourcePath = null, long? sourceLength = null) {
     if (data.Length < BoxScanner.HEADER_SIZE)
       throw new InvalidDataException("Data is too small to be a valid ISO base media file.");
 
@@ -173,13 +176,14 @@ public static class Mp4Reader {
     var tracks = new List<Mp4Track>();
     foreach (var box in BoxScanner.Children(structure, structureMovie))
       if (box.Type == _TRACK)
-        tracks.Add(_ReadTrack(structure, file, box, tracks.Count, movieTimescale, fragments, canon));
+        tracks.Add(_ReadTrack(structure, file, box, tracks.Count, movieTimescale, fragments, canon, sourceLength));
 
     var metadata = _ReadMetadata(structure, structureMovie, tracks, movieTimescale, duration, created);
 
     return new() {
       MajorBrand = brand,
       File = file,
+      SourcePath = sourcePath,
       Tracks = tracks.ToArray(),
       FileMetadata = metadata,
     };
@@ -314,7 +318,7 @@ public static class Mp4Reader {
   /// <param name="fragments">Samples gathered from movie fragments, by track ID, or null for an unfragmented file.</param>
   private static Mp4Track _ReadTrack(
     ReadOnlyMemory<byte> file, ReadOnlyMemory<byte> dataFile, Mp4Box track, int index, long movieTimescale,
-    Dictionary<uint, List<Mp4Sample>>? fragments, bool canon) {
+    Dictionary<uint, List<Mp4Sample>>? fragments, bool canon, long? sourceLength) {
     Mp4Box? media = null;
     Mp4Box? editList = null;
     string? name = null;
@@ -363,7 +367,7 @@ public static class Mp4Reader {
     IMp4SampleSource table = new Mp4SampleTable(
       dataFile, timeToSample, compositionOffsets, sampleToChunk, sampleSizes, compactSizes,
       chunkOffsets, chunkOffsets64, syncSamples,
-      _EditShift(editList, movieTimescale, timescale), pcmStride, canon);
+      _EditShift(editList, movieTimescale, timescale), pcmStride, canon, sourceLength);
 
     // Fragments add to whatever moov itself holds; a file whose moov tables are empty — the usual
     // case — is then described by its fragments alone. Sound is decodable from every sample whatever

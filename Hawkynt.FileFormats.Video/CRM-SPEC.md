@@ -191,12 +191,13 @@ Canon metadata UUID and a complete CNCV prefix within the bounded box walk,
 not an arbitrary substring of the file. See https://exiftool.org/TagNames/Canon.html
 and the pinned C200 capture above.
 
-The first increment handles array-addressable, unfragmented CRM clips with
+The first increment handles unfragmented CRM clips with
 one sample description per track; it uses the shared ISO sample-table walk.
 PCM version 0/1 descriptions with a known integer PCM tag and stsz=1 use
 physical bytes per audio sample frame (channels × bytes per sample); preserve
 individual ISO audio samples, not FFmpeg's implementation-specific packet
 grouping. Unverified PCM entry versions/layouts are refused by name. Preserve
-the complete Canon movie UUID on the typed container. Large-file registry
-access, full metadata interpretation, RMF and real-clip validation remain
+the complete Canon movie UUID on the typed container. The typed FromFile reader retains only ftyp and moov (128 MiB cap), reads
+individual packets by absolute 64-bit offset (256 MiB packet cap), and opens
+one source stream per packet enumeration. Large-file registry access, full metadata interpretation, RMF and real-clip validation remain
 acceptance requirements, not claims of this increment.

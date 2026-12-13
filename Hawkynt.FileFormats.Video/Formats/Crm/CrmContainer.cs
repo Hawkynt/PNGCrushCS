@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -49,7 +50,10 @@ public sealed class CrmContainer : IVideoContainerReader<CrmContainer> {
     if (metadata.IsEmpty)
       throw new InvalidDataException("Missing Canon CRM movie identity (crx brand and CanonCRM CNCV box).");
 
-    var movie = Mp4Reader.FromCanonBytes(data);
+    return _Create(Mp4Reader.FromCanonBytes(data), metadata);
+  }
+
+  private static CrmContainer _Create(Mp4Container movie, ReadOnlyMemory<byte> metadata) {
     if (!Mp4Container.Streams(movie).Any(s => s.Kind == MediaStreamKind.Video && s.Codec.ToString() == "CRAW"))
       throw new InvalidDataException("CRM movie has no CRAW video track.");
 
@@ -58,9 +62,14 @@ public sealed class CrmContainer : IVideoContainerReader<CrmContainer> {
 
   public static CrmContainer FromFile(FileInfo file) {
     ArgumentNullException.ThrowIfNull(file);
-    if (file.Length > Array.MaxLength)
-      throw new NotSupportedException("CRM clips exceeding the array-backed container size limit require file-backed demuxing.");
-    return FromBytes(File.ReadAllBytes(file.FullName));
+    using var stream = file.OpenRead();
+    var length = stream.Length;
+    var header = _ReadMovieHeader(stream);
+    var metadata = _FindMetadata(header);
+    if (metadata.IsEmpty)
+      throw new InvalidDataException("Missing Canon CRM movie identity (crx brand and CanonCRM CNCV box).");
+
+    return _Create(Mp4Reader.FromCanonHeader(header, file.FullName, length), metadata);
   }
 
   public static IReadOnlyList<MediaStreamInfo> Streams(CrmContainer container) => Mp4Container.Streams(container._movie);
@@ -71,6 +80,64 @@ public sealed class CrmContainer : IVideoContainerReader<CrmContainer> {
 
   public static IEnumerable<CodedPacket> ReadPackets(CrmContainer container, int streamIndex)
     => Mp4Container.ReadPackets(container._movie, streamIndex);
+
+  // Keep only ftyp and moov in memory. All stco/co64 offsets remain absolute
+  // offsets in the original file, which is opened anew for each packet walk.
+  private static byte[] _ReadMovieHeader(FileStream stream) {
+    const int maxHeaderSize = 128 * 1024 * 1024;
+    using var result = new MemoryStream();
+    Span<byte> header = stackalloc byte[16];
+    var hasBrand = false;
+    var hasMovie = false;
+    var length = stream.Length;
+
+    while (stream.Position < length) {
+      var start = stream.Position;
+      if (length - start < 8)
+        throw new InvalidDataException("Truncated CRM box header.");
+
+      stream.ReadExactly(header[..8]);
+      var size32 = BinaryPrimitives.ReadUInt32BigEndian(header);
+      var type = FourCC.ReadFrom(header[4..8]);
+      var headerSize = 8;
+      ulong size = size32;
+      if (size32 == 1) {
+        if (length - start < 16)
+          throw new InvalidDataException("Truncated CRM extended box header.");
+        stream.ReadExactly(header[8..]);
+        size = BinaryPrimitives.ReadUInt64BigEndian(header[8..]);
+        headerSize = 16;
+      } else if (size32 == 0)
+        size = (ulong)(length - start);
+
+      if (size < (ulong)headerSize || size > (ulong)(length - start))
+        throw new InvalidDataException($"CRM box '{type}' extends outside the file.");
+
+      if (type == new FourCC("moof"))
+        throw new NotSupportedException("Fragmented Canon CRM movies are not supported.");
+
+      if (type == _FTYP || type == _MOOV) {
+        if ((type == _FTYP && hasBrand) || (type == _MOOV && hasMovie))
+          throw new InvalidDataException($"Duplicate CRM '{type}' box.");
+        if (size > (ulong)(maxHeaderSize - result.Length))
+          throw new NotSupportedException("CRM movie header exceeds the 128 MiB limit.");
+
+        hasBrand |= type == _FTYP;
+        hasMovie |= type == _MOOV;
+        stream.Position = start;
+        var bytes = new byte[(int)size];
+        stream.ReadExactly(bytes);
+        result.Write(bytes);
+      }
+
+      stream.Position = start + (long)size;
+    }
+
+    if (!hasBrand || !hasMovie)
+      throw new InvalidDataException("CRM is missing ftyp or moov.");
+
+    return result.ToArray();
+  }
 
   private static ReadOnlyMemory<byte> _FindMetadata(ReadOnlyMemory<byte> file) {
     var brand = false;

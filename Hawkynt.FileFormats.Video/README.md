@@ -300,7 +300,7 @@ mistaken for evidence.
 
 ### Not supported, and why
 
-- **Canon CRM:** initial demux support for array-addressable unfragmented clips with one sample description per track; CRAW and timed metadata remain opaque. Canon metadata UUID is preserved on the typed reader, not interpreted. Integer PCM version 0/1 `twos`, `sowt`, `in24`, `in32` are supported at ISO sample granularity; other layouts are refused. No CRM muxer, legacy RMF, full sensor metadata interpretation, large-file registry access or real-clip oracle validation yet. See [CRM specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/CRM-SPEC.md).
+- **Canon CRM:** initial demux support for unfragmented clips with one sample description per track; CRAW and timed metadata remain opaque. Canon metadata UUID is preserved on the typed reader, not interpreted. The typed FromFile reader seeks over media with 64-bit offsets and caps headers at 128 MiB and packets at 256 MiB. Integer PCM version 0/1 `twos`, `sowt`, `in24`, `in32` are supported at ISO sample granularity; other layouts are refused. No CRM muxer, legacy RMF, full sensor metadata interpretation, large-file registry access or real-clip oracle validation yet. See [CRM specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/CRM-SPEC.md).
 
 The package claims the whole domain, so a codec it does not decode is a stated result and not a
 silence. Every codec this table used to hold is decoded now. Each had been investigated against real

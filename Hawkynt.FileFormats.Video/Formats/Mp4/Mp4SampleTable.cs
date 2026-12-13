@@ -78,7 +78,7 @@ internal sealed class Mp4SampleTable : IMp4SampleSource {
   private readonly bool _hasSyncTable;
 
   /// <summary>The file the offsets point into.</summary>
-  private readonly ReadOnlyMemory<byte> _file;
+  private readonly long _fileLength;
 
   /// <summary>What the edit list shifts every timestamp of this track by.</summary>
   private readonly long _editShift;
@@ -105,8 +105,8 @@ internal sealed class Mp4SampleTable : IMp4SampleSource {
     ReadOnlyMemory<byte> chunkOffsets32,
     ReadOnlyMemory<byte> chunkOffsets64,
     ReadOnlyMemory<byte> syncSamples,
-    long editShift, int pcmStride = 0, bool strict = false) {
-    this._file = file;
+    long editShift, int pcmStride = 0, bool strict = false, long? fileLength = null) {
+    this._fileLength = fileLength ?? file.Length;
     this._editShift = editShift;
     this._strict = strict;
 
@@ -175,9 +175,9 @@ internal sealed class Mp4SampleTable : IMp4SampleSource {
           yield break;
 
         var size = this._SampleSize(sampleNumber);
-        if (offset < 0 || size < 0 || (this._strict && size == 0) || offset > this._file.Length - size)
+        if (offset < 0 || size < 0 || (this._strict && size == 0) || offset > this._fileLength - size)
           throw new InvalidDataException(
-            $"Sample {sampleNumber} is stated as {size} bytes at offset {offset}, which is not inside a file of {this._file.Length} bytes.");
+            $"Sample {sampleNumber} is stated as {size} bytes at offset {offset}, which is not inside a file of {this._fileLength} bytes.");
 
         var duration = 0L;
         if (durationRun < this._durations.Length) {
