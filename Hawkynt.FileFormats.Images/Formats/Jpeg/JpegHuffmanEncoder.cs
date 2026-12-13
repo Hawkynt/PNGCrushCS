@@ -14,7 +14,7 @@ internal static class JpegHuffmanEncoder {
   }
 
   /// <summary>Encodes AC coefficients for indices start..end from a coefficient block.</summary>
-  public static void EncodeAcBlock(JpegBitWriter writer, JpegHuffmanTable table, short[] coefficients, int start, int end) {
+  public static void EncodeAcBlock(JpegBitWriter writer, JpegHuffmanTable table, ReadOnlySpan<short> coefficients, int start, int end) {
     var zeroRun = 0;
 
     for (var k = start; k <= end; ++k) {
@@ -49,7 +49,7 @@ internal static class JpegHuffmanEncoder {
   }
 
   /// <summary>Counts AC symbol frequencies for optimal Huffman table construction.</summary>
-  public static void CountAcFrequencies(long[] freq, short[] coefficients, int start, int end) {
+  public static void CountAcFrequencies(long[] freq, ReadOnlySpan<short> coefficients, int start, int end) {
     var zeroRun = 0;
 
     for (var k = start; k <= end; ++k) {

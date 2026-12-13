@@ -121,8 +121,10 @@ internal static class JpegDct {
   }
 
   /// <summary>Inverse DCT: 8x8 frequency coefficients → 8x8 spatial block. Output clamped to [0,255].</summary>
-  public static void InverseDct(short[] coefficients, int[] quantTable, byte[] output, int outputOffset, int outputStride) {
-    var workspace = new int[64];
+  public static void InverseDct(ReadOnlySpan<short> coefficients, int[] quantTable, byte[] output, int outputOffset, int outputStride) {
+    // On the stack: this runs once per block, and a heap array per block was a garbage collection
+    // every few hundred kilobytes of picture.
+    Span<int> workspace = stackalloc int[64];
 
     // Dequantize and reorder from zigzag to natural (row-major) order
     for (var i = 0; i < 64; ++i)
@@ -283,7 +285,7 @@ internal static class JpegDct {
   private static int _Clamp(int value) => Math.Clamp(value, -128, 127);
 
   /// <summary>Forward DCT for encoding: takes pixel block (level-shifted by -128), outputs quantized coefficients.</summary>
-  public static void ForwardDctQuantize(byte[] pixels, int pixelOffset, int pixelStride, int[] quantTable, short[] coefficients) {
+  public static void ForwardDctQuantize(byte[] pixels, int pixelOffset, int pixelStride, int[] quantTable, Span<short> coefficients) {
     var block = new int[64];
 
     // Level shift and copy pixels into block
