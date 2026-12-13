@@ -432,7 +432,14 @@ public static class MatroskaReader {
     if (codecId != _VFW_CODEC_ID || codecPrivate.Length < _BITMAP_INFO_HEADER_SIZE)
       return CodecTag.None;
 
-    return new(BinaryPrimitives.ReadUInt32LittleEndian(codecPrivate.Span.Slice(_BITMAP_COMPRESSION_AT, 4)));
+    var compression = BinaryPrimitives.ReadUInt32LittleEndian(codecPrivate.Span.Slice(_BITMAP_COMPRESSION_AT, 4));
+    // Motion Pixels uses the first two bytes as coding flags, not a FourCC.
+    // Matroska carries the complete BITMAPINFOHEADER but no AVI stream handler.
+    return (compression >> 16) switch {
+      0x3169 => CodecTag.FromCharacters("MVI1"),
+      0x3269 => CodecTag.FromCharacters("MVI2"),
+      _ => new(compression),
+    };
   }
 
   // ------------------------------------------------------------------------------------------
