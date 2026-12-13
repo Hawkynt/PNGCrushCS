@@ -12,12 +12,24 @@ identifies FourCC `SCLS` but does not describe the bitstream.
 The [sample archive](https://samples.ffmpeg.org/V-codecs/SCLS/) lists
 `somewins.avi` (approximately 150 KB). The vendor describes the corresponding
 640×480, 214-frame screen recording. Neither listing establishes its decoded bytes.
+The archive's [checksum manifest](https://samples.ffmpeg.org/V-codecs/SCLS/md5sum)
+identifies this exact fixture as MD5 `7b59d2e0844b612b3a8e98a1bf802865`.
+The opt-in transport test uses `SCLS_SAMPLES` pointing to the directory containing
+`somewins.avi`; it checks the published digest, geometry, opaque packet remux
+and container keyframe flags without claiming a pixel comparison.
 
 Sourcing: rung 2 of AGENTS.md is the prospective path. No compatible source was
 located; the vendor distributes a proprietary binary, free for non-commercial
 use. No implementation code or binary is redistributed. The vendor's page is
 rung 3 evidence for the constraints above, not for compression syntax.
-SCLS is not the MSU Lossless Video Codec or its successor ScreenPressor.
+SCLS is not the MSU Lossless Video Codec; ScreenPressor is a separate successor to SCLS.
+The [vendor license](https://compression.ru/video/license.txt) limits commercial use,
+requires attribution and notification for published results, and restricts modification
+and redistribution. Obtain the necessary permissions before collecting and publishing
+oracle results. The [MPlayer codec configuration](https://github.com/larsmagne/mplayer/blob/master/etc/codecs.conf)
+identifies the VfW codec as `msuscls`, binary `SCLS.DLL`, with BGR32/BGR24/BGR16
+output and flipped orientation. This is interface evidence only: neither the coded
+pixel layout nor the frame syntax follows from that configuration.
 
 ## Transport contract
 
