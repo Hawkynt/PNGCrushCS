@@ -3470,6 +3470,64 @@ half-working because a wrong block type in a still passage is indistinguishable 
 
 ---
 
+
+# AMV3 (AMV3), where the native pixel format is known but the packets are not
+
+Tracked in [#1537](https://github.com/Hawkynt/PNGCrushCS/issues/1537).
+
+## Evidence and sourcing
+
+[MultimediaWiki](https://wiki.multimedia.cx/index.php/AMV3) identifies the FourCC and a Win32
+decoder, but gives no syntax. Its old Vector download (fh481991) no longer resolves. Vector's
+[3.00i distribution](https://www.vector.co.jp/download/file/winnt/art/fh578336.html) lists
+amv300i.zip as shareware, with a trial logo, and describes automatic keyframes and colour
+conversion options for the combined AMV2MT/AMV3 product. No permission to incorporate its
+implementation into an LGPL library was established.
+
+The author's [settings description](https://amalabo.blog35.fc2.com/blog-entry-60.html) identifies
+AMV3 as YV12-only internally and lists modes S0 through S4. The author's
+[2012 benchmark](https://amalabo.blog35.fc2.com/blog-entry-202.html) identifies S0 as uncompressed
+YV12 and S1 as lossless YV12. Even S0 is not a promise of lossless RGB capture: conversion to
+4:2:0 can discard chroma before coding. The published material does not specify frame headers,
+plane storage order within AMV3 packets, prediction, entropy coding, flags, stride, or extradata.
+The label YV12 alone is insufficient to infer any of those packet-level details.
+
+No licence-compatible AMV3 implementation was located (rung 1). The
+[AMV2 FFmpeg patch](https://www.mail-archive.com/ffmpeg-devel@ffmpeg.org/msg191946.html)
+describes the older AMV2 generation, not AMV3; the Actions Media Video codec named AMV is
+unrelated. Neither can be used as an AMV3 oracle. Rung 2 is the proprietary VfW binary,
+which was located by distribution listing but not executed or inspected. Rung 3 vendor
+descriptions and rung 4 wiki establish identity and mode names, not a decodable bitstream.
+No AMV3 sample bytes or reference pixels were obtained. No external code is incorporated.
+
+## Observable contract supported by the evidence
+
+- Given an AVI whose stream format names AMV3, when demuxed, preserve the FourCC, stream
+  format bytes and each opaque packet. Do not reinterpret it as raw YV12 or AMV2.
+- Given those same opaque packets, when remuxed into AVI or Matroska's V_MS/VFW/FOURCC
+  mapping, preserve the stream format and packet bytes. This is container support only;
+  it says nothing about whether the constructed payload is a legal AMV3 picture.
+- Given an AMV3 stream, when asked for pixel decoding or encoding, the registry currently
+  refuses it. Do not advertise a decoder or encoder until its syntax is established.
+
+## Remaining specification and acceptance evidence
+
+Obtain the original vendor codec in a suitable isolated Windows/VfW environment and record
+its exact version and binary hash. Create redistributable fixtures from known input:
+constant and patterned YV12 planes, single-pixel and single-plane changes, repeated frames,
+keyframes and inter frames, and the legal size boundaries. Capture all five mode settings,
+including any interlaced and half-size variants, with original AVI strf bytes and packet
+boundaries; record the decoder's negotiated output formats and colour conversion settings.
+Compare native YV12 output to known input for lossless modes, and BGR24 to the vendor decoder
+with fixed conversion options. Record the trial-logo behaviour rather than treating it as
+a codec discrepancy.
+
+Recover the exact packet syntax and metadata from those observations before implementing
+either direction; measure truncation, invalid flags and seek behaviour. Validate any writer
+against the vendor decoder, not merely its own decoder. MOV sample entries and their
+codec-private layout, bit-depth variants, and viewer load/save/convert remain unverified.
+Keep AMV3 in the missing-format ledger until real codec support exists.
+
 # Licence-compatible reference sources for blocked codecs
 
 `codec-investigations.md` deliberately treats implementation-only knowledge as unavailable because copying
