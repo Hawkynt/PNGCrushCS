@@ -16,12 +16,17 @@ public readonly record struct HdsFragment(uint Segment, uint Number, ulong Times
 public sealed class HdsBootstrap {
   private const int _MAX_FRAGMENTS = 1_000_000;
   public required uint TimeScale { get; init; }
+  public string? QualityModifier { get; init; }
   public required IReadOnlyList<HdsFragment> Fragments { get; init; }
 
-  public static HdsBootstrap Parse(ReadOnlySpan<byte> bytes) => Parse(bytes, null);
+  public static HdsBootstrap Parse(ReadOnlySpan<byte> bytes) => _Parse(bytes, null, null);
 
   /// <summary>Selects the run tables for a named quality modifier, or the first advertised quality.</summary>
-  public static HdsBootstrap Parse(ReadOnlySpan<byte> bytes, string? quality) {
+  public static HdsBootstrap Parse(ReadOnlySpan<byte> bytes, string? quality) => _Parse(bytes, quality, null);
+
+  internal static HdsBootstrap ForMedia(ReadOnlySpan<byte> bytes, string mediaUrl) => _Parse(bytes, null, mediaUrl);
+
+  private static HdsBootstrap _Parse(ReadOnlySpan<byte> bytes, string? quality, string? mediaUrl) {
     var source = new HdsCursor(bytes);
     var box = source.Box();
     if (box.Type != "abst" || source.Remaining != 0)
@@ -43,7 +48,13 @@ public sealed class HdsBootstrap {
     _ = body.String();
     body.Strings();
     var qualities = body.Strings();
-    quality ??= qualities.FirstOrDefault();
+    // F4M media URLs already name a rendition. Choose its advertised modifier when
+    // possible; a standalone bootstrap defaults to its highest advertised quality.
+    quality ??= mediaUrl == null ? qualities.FirstOrDefault() : qualities
+      .Where(q => mediaUrl.EndsWith(q, StringComparison.Ordinal))
+      .OrderByDescending(q => q.Length).FirstOrDefault() ?? qualities.FirstOrDefault();
+    if (quality != null && !qualities.Contains(quality, StringComparer.Ordinal))
+      throw new InvalidDataException($"HDS bootstrap does not advertise quality '{quality}'.");
     if (body.String().Length != 0)
       throw new NotSupportedException("HDS DRM bootstrap data.");
     _ = body.String();
@@ -68,7 +79,7 @@ public sealed class HdsBootstrap {
       }
       if (entries.Count == 0 || sr.Remaining != 0)
         throw new InvalidDataException("Empty or malformed asrt table.");
-      if (names.Length == 0 || names.Contains(quality, StringComparer.Ordinal)) {
+      if (names.Length == 0 || quality != null && names.Contains(quality, StringComparer.Ordinal)) {
         if (segments != null)
           throw new InvalidDataException("Overlapping HDS segment quality tables.");
         segments = entries;
@@ -146,7 +157,7 @@ public sealed class HdsBootstrap {
     if (fragments.Count == 0)
       throw new InvalidDataException("HDS bootstrap contains no media fragments.");
 
-    return new() { TimeScale = fragmentScale, Fragments = fragments };
+    return new() { TimeScale = fragmentScale, Fragments = fragments, QualityModifier = quality };
   }
 
   private static uint _Segment(List<(uint First, uint Count)> runs, uint fragment) {
