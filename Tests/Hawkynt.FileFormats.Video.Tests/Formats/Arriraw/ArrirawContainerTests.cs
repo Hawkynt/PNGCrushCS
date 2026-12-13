@@ -42,6 +42,78 @@ public sealed class ArrirawContainerTests {
     return bytes;
   }
 
+  // RDD 51 tables 4–6 and 8: four 4x1 Bayer planes, one zero-differential group per row.
+  // The parity bytes are independently calculated from the seven masks in table 6.
+  private static byte[] HdeFrame() {
+    byte[] hde = [
+      0x48, 0x44, 0x45, 0x30, 1, 0x43, 0x58, 0x53, 0x30, 0, 4, 0, 1,
+      0x47, 0, 0, 0, 4, 0, 0, 0, 1, 12,
+      0x52, 0, 0, 0, 4, 0, 0, 0, 1, 12,
+      0x42, 0, 0, 0, 4, 0, 0, 0, 1, 12,
+      0x67, 0, 0, 0, 4, 0, 0, 0, 1, 12,
+      0x52, 0x4f, 0x00, 0x00, 0x00, 0x00, 0x01, 0x10, 0x01,
+      0x52, 0x4f, 0x00, 0x01, 0x00, 0x00, 0x01, 0x2e, 0x01,
+      0x52, 0x4f, 0x00, 0x02, 0x00, 0x00, 0x01, 0x53, 0x01,
+      0x52, 0x4f, 0x00, 0x03, 0x00, 0x00, 0x01, 0x6d, 0x01,
+    ];
+    byte[] bytes = [.. Frame()[..4096], .. hde, 123, 0, 0, 0];
+    "CDXA"u8.CopyTo(bytes);
+    Put(bytes, 72, (uint)hde.Length);
+    Put(bytes, 240, (uint)(4096 + hde.Length));
+    return bytes;
+  }
+
+  [Test]
+  public void GivenDirectHdeFrame_WhenDemuxed_ThenPreserveTheEntireBitstream() {
+    var bytes = HdeFrame();
+    var container = ArrirawContainer.FromBytes(bytes);
+    var stream = ArrirawContainer.Streams(container).Single();
+    var packet = ArrirawContainer.ReadPackets(container).Single();
+    Assert.Multiple(() => {
+      Assert.That(VideoFormatRegistry.Detect(bytes), Is.EqualTo(VideoFormat.Arriraw));
+      Assert.That(ArrirawContainer.FileExtensions, Does.Contain(".arx"));
+      Assert.That(container.FirstFrame.IsHde, Is.True);
+      Assert.That(stream.Codec, Is.EqualTo(CodecTag.FromCharacters("AH12")));
+      Assert.That(stream.CodecId, Is.EqualTo("ARRIRAW HDE"));
+      Assert.That(stream.BitsPerPixel, Is.EqualTo(12));
+      Assert.That(packet.Data.ToArray(), Is.EqualTo(bytes[4096..^4]));
+      Assert.That(packet.ContainerPrivateData.ToArray(), Is.EqualTo(bytes[..4096].Concat(bytes[^4..]).ToArray()));
+      Assert.That(container.FirstFrame.LookCurve.ToArray(), Is.EqualTo(bytes[^4..]));
+    });
+  }
+
+  [TestCase(4096, 0)]
+  [TestCase(4100, 2)]
+  [TestCase(4106, 3)]
+  [TestCase(4108, 0)]
+  public void GivenUnsupportedHdeHeader_WhenOpened_ThenRefuse(int offset, byte value) {
+    var bytes = HdeFrame();
+    bytes[offset] = value;
+    Assert.Throws<NotSupportedException>(() => ArrirawContainer.FromBytes(bytes));
+  }
+
+  [TestCase(4113, 5)] // first plane width
+  [TestCase(4149, 0)] // row marker
+  [TestCase(4152, 1)] // row index
+  [TestCase(4155, 0)] // row size
+  [TestCase(4156, 0)] // row header parity
+  public void GivenInvalidHdeStructure_WhenOpened_ThenRefuse(int offset, byte value) {
+    var bytes = HdeFrame();
+    bytes[offset] = value;
+    Assert.Throws<InvalidDataException>(() => ArrirawContainer.FromBytes(bytes));
+  }
+
+  [Test]
+  public void GivenHdeIntervalWithExtraOrMissingByte_WhenOpened_ThenRefuse() {
+    var bytes = HdeFrame();
+    var length = BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(72));
+    Put(bytes, 72, length - 1);
+    Assert.Throws<InvalidDataException>(() => ArrirawContainer.FromBytes(bytes));
+    Put(bytes, 236, 0); // no look curve; trailing byte is inside the declared image interval
+    Put(bytes, 72, length + 1);
+    Assert.Throws<InvalidDataException>(() => ArrirawContainer.FromBytes(bytes));
+  }
+
   [Test]
   public void GivenVersionThreeFrame_WhenDemuxed_ThenMetadataAndPayloadAreSeparate() {
     var bytes = Frame();
