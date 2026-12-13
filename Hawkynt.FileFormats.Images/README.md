@@ -365,6 +365,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | Fuckpaint | `.fp` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | FullscreenKit | `.kid` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | FunGraphicsMachine | `.fgs` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
+| FunnyPaint | `.fun` | ✅ | ✅ | ✅ | — | — | recoil2png |
 | FunPainter | `.fp2`, `.fun` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | FunPhotor | `.fpr` | ✅ | ✅ | — | — | — | XnView, IrfanView |
 | FuntasticPaint | `.fun8`, `.ftp` | ✅ | ✅ | — | — | — | none |

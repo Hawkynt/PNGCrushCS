@@ -31,6 +31,19 @@ public sealed class FunnyPaintOracleTests {
       Assert.That(actual.ToRgb24(), Is.EqualTo(expected.ToRgb24()));
     } finally { folder.Delete(recursive: true); }
   }
+  private static bool _RecoilAccepts(string input) {
+    var folder = Directory.CreateTempSubdirectory("recoil-814-");
+    try {
+      using var process = ExternalTool.StartOrIgnore("recoil2png", $"-o \"{Path.Combine(folder.FullName, "decoded.png")}\" \"{input}\"");
+      var stdout = process.StandardOutput.ReadToEndAsync();
+      var stderr = process.StandardError.ReadToEndAsync();
+      if (!process.WaitForExit(30000)) { process.Kill(); Assert.Fail("RECOIL timed out."); }
+      stdout.GetAwaiter().GetResult();
+      stderr.GetAwaiter().GetResult();
+      return process.ExitCode == 0;
+    } finally { folder.Delete(recursive: true); }
+  }
+
   [TestCase(1)]
   [TestCase(2)]
   [TestCase(4)]
@@ -53,7 +66,14 @@ public sealed class FunnyPaintOracleTests {
     Assert.That(samples, Is.Not.Empty);
     foreach (var sample in samples) {
       var data = File.ReadAllBytes(sample);
-      var file = FunnyPaintFile.FromSpan(data);
+      FunnyPaintFile file;
+      try {
+        file = FunnyPaintFile.FromSpan(data);
+      } catch (InvalidDataException) {
+        // Multi-frame animations (bird2.fun in the sembiance corpus) are refused here and by RECOIL alike.
+        Assert.That(_RecoilAccepts(sample), Is.False, $"{Path.GetFileName(sample)} is refused but RECOIL decodes it");
+        continue;
+      }
       _Compare(sample, FunnyPaintFile.ToRawImage(file));
       Assert.That(FunnyPaintFile.ToBytes(file), Is.EqualTo(data));
     }

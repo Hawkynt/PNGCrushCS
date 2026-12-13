@@ -7,6 +7,7 @@ using FileFormat.FalconScreen;
 namespace FileFormat.FunnyPaint;
 
 /// <summary>Funny Paint for the Atari Falcon, distinct from Commodore 64 Funpaint.</summary>
+[VerifiedBy(ConformanceOracle.Recoil2Png)]
 public readonly record struct FunnyPaintFile
   : IImageFormatReader<FunnyPaintFile>, IImageToRawImage<FunnyPaintFile>,
     IImageFromRawImage<FunnyPaintFile>, IImageFormatWriter<FunnyPaintFile>, IImageInfoReader<FunnyPaintFile> {
