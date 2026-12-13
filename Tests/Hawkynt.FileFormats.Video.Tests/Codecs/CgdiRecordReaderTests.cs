@@ -91,8 +91,18 @@ public sealed class CgdiRecordReaderTests {
     Assert.That(stream.CodecPrivateData.Span[40..].ToArray(), Is.EqualTo(privateBytes));
     Assert.That(AviContainer.ReadPackets(avi).Single().Data.ToArray(), Is.EqualTo(packet));
     Assert.That(VideoFormatRegistry.CanDecode(stream), Is.False);
-    Assert.That(VideoFormatRegistry.AllEncoders.Any(e => e.CodecName.Contains("Camcorder", StringComparison.OrdinalIgnoreCase)), Is.False);
+    Assert.That(VideoFormatRegistry.CanEncode(stream), Is.False);
     var failure = Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.CreateDecoder(stream));
     Assert.That(failure!.Message, Does.Contain("CGDI"));
+    var encodeFailure = Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.CreateEncoder(stream));
+    Assert.That(encodeFailure!.Message, Does.Contain("CGDI"));
+
+    var writer = AviWriter.Create([stream], AviContainer.Metadata(avi));
+    writer.WritePacket(AviContainer.ReadPackets(avi).Single());
+    var remuxed = AviReader.FromBytes(writer.Finish());
+    var remuxedStream = AviContainer.Streams(remuxed).Single();
+    Assert.That(remuxedStream.Codec, Is.EqualTo(stream.Codec));
+    Assert.That(remuxedStream.CodecPrivateData.ToArray(), Is.EqualTo(stream.CodecPrivateData.ToArray()));
+    Assert.That(AviContainer.ReadPackets(remuxed).Single().Data.ToArray(), Is.EqualTo(packet));
   }
 }
