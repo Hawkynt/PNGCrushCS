@@ -242,6 +242,10 @@ public sealed class AviReaderTests {
     Assert.That(VideoFormatRegistry.CanEncode(stream), Is.False);
     Assert.That(Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.CreateDecoder(stream))!.Message, Does.Contain("FCKK"));
     Assert.That(Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.CreateEncoder(stream))!.Message, Does.Contain("FCKK"));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void AlparysoftLossless_PreservesOpaqueStreamFormatAndPackets() {
     // These are synthetic container bytes, not a purported ASLC bitstream or palette.
     byte[] extension = [0xA7, 0x00, 0xFF];
@@ -262,6 +266,32 @@ public sealed class AviReaderTests {
       Assert.That(packets, Has.Length.EqualTo(2));
       Assert.That(packets[0].Data.ToArray(), Is.EqualTo(first));
       Assert.That(packets[1].Data.ToArray(), Is.EqualTo(second));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void AlparysoftLossless_RemuxRetainsFormatPacketsAndKeyframeFlags() {
+    // Opaque synthetic data: the AVI writer must not require a registered ASLC encoder.
+    byte[] first = [0x12, 0x34, 0x56];
+    byte[] second = [0xAB, 0xCD];
+    var source = AviReader.FromBytes(AviTestContainer.Build("ASLC", _WIDTH, _HEIGHT, 24,
+      [first, second], palette: [0xA7, 0x00, 0xFF]));
+    var streams = AviContainer.Streams(source);
+    var writer = AviWriter.Create(streams, AviContainer.Metadata(source));
+    writer.WritePacket(new CodedPacket(0, first, IsKeyFrame: true));
+    writer.WritePacket(new CodedPacket(0, second, IsKeyFrame: false));
+
+    var remuxed = AviReader.FromBytes(writer.Finish());
+    var stream = AviContainer.Streams(remuxed).Single();
+    var packets = AviContainer.ReadPackets(remuxed).ToArray();
+
+    Assert.Multiple(() => {
+      Assert.That(stream.Codec, Is.EqualTo(streams[0].Codec));
+      Assert.That(stream.Handler, Is.EqualTo(streams[0].Handler));
+      Assert.That(stream.CodecPrivateData.ToArray(), Is.EqualTo(streams[0].CodecPrivateData.ToArray()));
+      Assert.That(packets.Select(packet => packet.Data.ToArray()), Is.EqualTo(new[] { first, second }));
+      Assert.That(packets.Select(packet => packet.IsKeyFrame), Is.EqualTo(new[] { true, false }));
     });
   }
 
