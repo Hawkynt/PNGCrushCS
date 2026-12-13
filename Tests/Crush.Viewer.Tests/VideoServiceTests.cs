@@ -81,6 +81,52 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void HxvsRecordingOpensAndConvertsButIsNotAWriteTarget() {
+    using var scratch = new ScratchFolder("video-hxvs");
+    var encoder = VideoFormatRegistry.CreateEncoder(new() {
+      Index = 0,
+      Kind = MediaStreamKind.Video,
+      Codec = CodecTag.FromCharacters("avc1"),
+      Width = 32,
+      Height = 32,
+      FrameRate = new Rational(25, 1),
+      TimeBase = new Rational(1, 25),
+    });
+    var packets = new List<CodedPacket>();
+    if (encoder.TryEncode(ViewerTestPictures.Flat(32, 32, 40, 100, 160), 0, out var packet))
+      packets.Add(packet);
+    packets.AddRange(encoder.Flush());
+    var annexB = VideoFormatRegistry.Mux(VideoFormat.H264Video, [encoder.DescribeStream()], packets);
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "camera.264"));
+    using (var writer = new BinaryWriter(File.Create(file.FullName))) {
+      writer.Write("HXVS"u8);
+      writer.Write(32u);
+      writer.Write(32u);
+      writer.Write(0u);
+      writer.Write("HXVF"u8);
+      writer.Write((uint)annexB.Length);
+      writer.Write(0u);
+      writer.Write(1u);
+      writer.Write(annexB);
+    }
+
+    var expected = VideoFormatRegistry.DecodeFrames(annexB).Single().Image.ToRgb24();
+    var video = VideoService.Open(new FileInfo(file.FullName));
+    Assert.That(video, Is.Not.Null);
+    Assert.Multiple(() => {
+      Assert.That(VideoFormatRegistry.Detect(new FileInfo(file.FullName)), Is.EqualTo(VideoFormat.Hxvs));
+      Assert.That(video!.FrameCount, Is.EqualTo(1));
+      Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(expected));
+      Assert.That(VideoService.WritableContainers.Select(static e => e.Format), Does.Not.Contain(VideoFormat.Hxvs));
+    });
+
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "camera.avi"));
+    var result = VideoService.Convert(new FileInfo(file.FullName), VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), target, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(target).Single(), Is.EqualTo(expected));
+  }
+
+  [Test]
   public void AVideoOpensWithOneFramePerPictureAndItsOwnFrameRate() {
     using var scratch = new ScratchFolder("video-open");
     var (file, pictures) = _Film(scratch.Directory, "clip.avi");
