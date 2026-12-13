@@ -5,28 +5,31 @@ using System.Text;
 
 namespace FileFormat.Arriraw;
 
-/// <summary>A legacy RDD 30 version-3 ARRIRAW frame, with its original metadata and opaque image payload.</summary>
+/// <summary>A legacy version-3 ARRIRAW or bounded direct-HDE frame, with original metadata and opaque image payload.</summary>
 public sealed class ArrirawFrame {
   private const int _HEADER_SIZE = 4096;
   private readonly ReadOnlyMemory<byte> _data;
   private readonly int _imageOffset;
   private readonly int _imageSize;
 
-  private ArrirawFrame(ReadOnlyMemory<byte> data, int width, int height, int offset, int size) {
+  private ArrirawFrame(ReadOnlyMemory<byte> data, int width, int height, int offset, int size, bool isHde) {
     this._data = data;
     this.Width = width;
     this.Height = height;
     this._imageOffset = offset;
     this._imageSize = size;
+    this.IsHde = isHde;
   }
 
   /// <summary>Stored image width in photosites.</summary>
   public int Width { get; }
   /// <summary>Stored image height in photosites.</summary>
   public int Height { get; }
+  /// <summary>Whether the frame carries a direct HDE bitstream rather than packed photosites.</summary>
+  public bool IsHde { get; }
   /// <summary>Original 4096-byte header, including unrecognized metadata.</summary>
   public ReadOnlyMemory<byte> Header => this._data[.._HEADER_SIZE];
-  /// <summary>Opaque 12-bit packed photosites, without the header or look curve.</summary>
+  /// <summary>Opaque packed photosites or HDE bitstream, without the header or look curve.</summary>
   public ReadOnlyMemory<byte> ImageData => this._data.Slice(this._imageOffset, this._imageSize);
   /// <summary>White-balance color temperature, in kelvin, if stated.</summary>
   public uint? WhiteBalanceKelvin => this._Field(84, 8);
@@ -79,7 +82,7 @@ public sealed class ArrirawFrame {
   }
 
   internal static bool Matches(ReadOnlySpan<byte> data)
-    => data.Length >= 8 && data[..8].SequenceEqual("ARRI\x12\x34\x56\x78"u8);
+    => data.Length >= 8 && (data[..8].SequenceEqual("ARRI\x12\x34\x56\x78"u8) || data[..8].SequenceEqual("CDXA\x12\x34\x56\x78"u8));
 
   internal static ArrirawFrame Parse(ReadOnlyMemory<byte> data) {
     var bytes = data.Span;
@@ -87,6 +90,7 @@ public sealed class ArrirawFrame {
       throw new InvalidDataException("Truncated ARRIRAW header.");
     if (!Matches(bytes))
       throw new InvalidDataException("Invalid ARRIRAW signature or byte-order marker.");
+    var isHde = bytes[..4].SequenceEqual("CDXA"u8);
     if (_U32(bytes, 8) != _HEADER_SIZE)
       throw new InvalidDataException("ARRIRAW header must be 4096 bytes.");
     if (_U32(bytes, 12) != 3)
@@ -103,11 +107,14 @@ public sealed class ArrirawFrame {
     var offset = _U32(bytes, 68);
     var size = _U32(bytes, 72);
     var pixels = (ulong)width * height;
-    if (width is 0 or > int.MaxValue || height is 0 or > int.MaxValue ||
-        pixels % 8 != 0 || pixels / 8 > uint.MaxValue / 12 || pixels / 8 * 12 != size)
+    if (width is 0 or > int.MaxValue || height is 0 or > int.MaxValue)
+      throw new InvalidDataException("Invalid ARRIRAW image geometry.");
+    if (!isHde && (pixels % 8 != 0 || pixels / 8 > uint.MaxValue / 12 || pixels / 8 * 12 != size))
       throw new InvalidDataException("ARRIRAW geometry does not match the packed image size.");
-    if (offset < _HEADER_SIZE || (ulong)offset + size > (ulong)bytes.Length)
+    if (offset < _HEADER_SIZE || size == 0 || (ulong)offset + size > (ulong)bytes.Length)
       throw new InvalidDataException("ARRIRAW image extends outside the file.");
+    if (isHde)
+      ArrirawHdeFrameBounds.Validate(bytes.Slice((int)offset, (int)size), width, height);
 
     _CheckSubheader(bytes, 84, 268);
     _CheckSubheader(bytes, 352, 528);
@@ -125,7 +132,7 @@ public sealed class ArrirawFrame {
       curve = data.Slice((int)curveOffset, (int)curveSize);
     }
 
-    return new(data, (int)width, (int)height, (int)offset, (int)size) { LookCurve = curve };
+    return new(data, (int)width, (int)height, (int)offset, (int)size, isHde) { LookCurve = curve };
   }
 
   private static void _CheckSubheader(ReadOnlySpan<byte> bytes, int start, uint capacity) {

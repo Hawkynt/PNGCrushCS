@@ -7,9 +7,9 @@ using FileFormat.Core;
 
 namespace FileFormat.Arriraw;
 
-/// <summary>Read-only legacy ARRIRAW frame files (SMPTE RDD 30 version 3).</summary>
+/// <summary>Read-only legacy ARRIRAW and direct-HDE frame files.</summary>
 /// <remarks>Each frame is one opaque packet. Explicit numbered sequences load later frames on demand.
-/// ARX wrapping and ARRIRAW-specific MXF handling are not implemented by this reader.</remarks>
+/// ARX is limited to the structurally verifiable direct-bitstream profile; other wrapping is refused.</remarks>
 public sealed class ArrirawContainer : IVideoContainerReader<ArrirawContainer> {
   private readonly string[]? _files;
 
@@ -24,9 +24,9 @@ public sealed class ArrirawContainer : IVideoContainerReader<ArrirawContainer> {
   /// <summary>Legacy frame file extension.</summary>
   public static string PrimaryExtension => ".ari";
   /// <summary>Supported file extensions.</summary>
-  public static string[] FileExtensions => [".ari"];
+  public static string[] FileExtensions => [".ari", ".arx"];
 
-  /// <summary>Check the RDD 30 magic and byte-order marker.</summary>
+  /// <summary>Check the legacy ARRI or CDXA magic and byte-order marker.</summary>
   public static bool? MatchesSignature(ReadOnlySpan<byte> header)
     => ArrirawFrame.Matches(header) ? true : null;
 
@@ -51,8 +51,9 @@ public sealed class ArrirawContainer : IVideoContainerReader<ArrirawContainer> {
     ArgumentNullException.ThrowIfNull(file);
     if (!file.Exists)
       throw new FileNotFoundException("ARRIRAW frame not found.", file.FullName);
-    if (!file.Extension.Equals(".ari", StringComparison.OrdinalIgnoreCase))
-      throw new NotSupportedException("Only .ari numbered frame sequences are supported.");
+    var extension = file.Extension;
+    if (!extension.Equals(".ari", StringComparison.OrdinalIgnoreCase) && !extension.Equals(".arx", StringComparison.OrdinalIgnoreCase))
+      throw new NotSupportedException("Only .ari and .arx numbered frame sequences are supported.");
     var stem = Path.GetFileNameWithoutExtension(file.Name);
     var start = stem.Length;
     while (start > 0 && char.IsAsciiDigit(stem[start - 1]))
@@ -63,7 +64,7 @@ public sealed class ArrirawContainer : IVideoContainerReader<ArrirawContainer> {
     var prefix = stem[..start];
     var frames = new List<(ulong Number, string Path)>();
     foreach (var path in Directory.EnumerateFiles(file.DirectoryName!)) {
-      if (!Path.GetExtension(path).Equals(".ari", StringComparison.OrdinalIgnoreCase))
+      if (!Path.GetExtension(path).Equals(extension, StringComparison.OrdinalIgnoreCase))
         continue;
       var name = Path.GetFileNameWithoutExtension(path);
       if (name.Length != stem.Length || !name.StartsWith(prefix, StringComparison.Ordinal))
@@ -80,7 +81,10 @@ public sealed class ArrirawContainer : IVideoContainerReader<ArrirawContainer> {
         throw new InvalidDataException("ARRIRAW sequence has a missing or duplicate frame number.");
 
     var files = frames.Select(static f => f.Path).ToArray();
-    return new(ArrirawFrame.Parse(File.ReadAllBytes(files[0])), files);
+    var first = ArrirawFrame.Parse(File.ReadAllBytes(files[0]));
+    if (first.IsHde != extension.Equals(".arx", StringComparison.OrdinalIgnoreCase))
+      throw new InvalidDataException("ARRIRAW sequence extension does not match the first frame's coding mode.");
+    return new(first, files);
   }
 
   /// <summary>Enumerate individual frames and their metadata in sequence order.</summary>
@@ -90,14 +94,14 @@ public sealed class ArrirawContainer : IVideoContainerReader<ArrirawContainer> {
       yield break;
     for (var i = 1; i < this._files.Length; ++i) {
       var frame = ArrirawFrame.Parse(File.ReadAllBytes(this._files[i]));
-      if (frame.Width != this.FirstFrame.Width || frame.Height != this.FirstFrame.Height ||
+      if (frame.IsHde != this.FirstFrame.IsHde || frame.Width != this.FirstFrame.Width || frame.Height != this.FirstFrame.Height ||
           frame.ProjectFramesPerSecondMilli != this.FirstFrame.ProjectFramesPerSecondMilli)
-        throw new InvalidDataException($"ARRIRAW sequence frame {this._files[i]} changes geometry or project rate.");
+        throw new InvalidDataException($"ARRIRAW sequence frame {this._files[i]} changes coding mode, geometry or project rate.");
       yield return frame;
     }
   }
 
-  /// <summary>Describe the single packed ARRIRAW picture stream.</summary>
+  /// <summary>Describe the single ARRIRAW picture stream.</summary>
   public static IReadOnlyList<MediaStreamInfo> Streams(ArrirawContainer container) {
     ArgumentNullException.ThrowIfNull(container);
     var frame = container.FirstFrame;
@@ -105,8 +109,8 @@ public sealed class ArrirawContainer : IVideoContainerReader<ArrirawContainer> {
     return [new() {
       Index = 0,
       Kind = MediaStreamKind.Video,
-      Codec = CodecTag.FromCharacters("AR12"),
-      CodecId = "ARRIRAW",
+      Codec = CodecTag.FromCharacters(frame.IsHde ? "AH12" : "AR12"),
+      CodecId = frame.IsHde ? "ARRIRAW HDE" : "ARRIRAW",
       Width = frame.Width,
       Height = frame.Height,
       BitsPerPixel = 12,
@@ -135,6 +139,6 @@ public sealed class ArrirawContainer : IVideoContainerReader<ArrirawContainer> {
   /// <summary>Describe the picture stream in the common metadata model.</summary>
   public static VideoMetadata Metadata(ArrirawContainer container) {
     ArgumentNullException.ThrowIfNull(container);
-    return new() { Streams = [new(0, MediaStreamKind.Video, CodecTag.FromCharacters("AR12"))] };
+    return new() { Streams = [new(0, MediaStreamKind.Video, CodecTag.FromCharacters(container.FirstFrame.IsHde ? "AH12" : "AR12"))] };
   }
 }
