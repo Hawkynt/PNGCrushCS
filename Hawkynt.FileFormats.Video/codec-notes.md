@@ -6074,3 +6074,12 @@ for the evidence and required oracle capture.
 ## 📜 License
 
 LGPL-3.0-or-later.
+
+### HXVS / HXVT IP camera recording
+
+Sourcing rung 1: FFmpeg's LGPL-2.1-or-later `libavformat/hxvs.c` (Zhao Zhili,
+2025); the wire layout and behavior are documented in
+[FORMAT.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Hxvs/FORMAT.md).
+Synthetic tests cover both headers, packet boundaries, interleaved audio, timestamps,
+key flags, index seeking, invalid offsets, and recovery after 4 KiB of damage.
+No recorder writer is supported; no real-camera sample measurement is claimed.

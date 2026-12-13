@@ -1026,7 +1026,6 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Creative ZEN CMV | Container | `.cmv` | demux + mux | missing | low | [#1431](https://github.com/Hawkynt/PNGCrushCS/issues/1431) |
 | Dahua DAV (DHAV) recording | Container | `.dav` | demux + mux | missing | low | [#1432](https://github.com/Hawkynt/PNGCrushCS/issues/1432) |
 | Emblaze (Geo Interactive) EV2 | Container | `.ev2` | demux + mux | missing | low | [#1436](https://github.com/Hawkynt/PNGCrushCS/issues/1436) |
-| HXVS/HXVF IP camera recording | Container | `.264`, `.265` | demux + mux | missing | low | [#1439](https://github.com/Hawkynt/PNGCrushCS/issues/1439) |
 | IFV CCTV DVR | Container | `.ifv` | demux + mux | missing | low | [#1441](https://github.com/Hawkynt/PNGCrushCS/issues/1441) |
 | IndigoVision 8000 video | Container | `.iv8` | demux + mux | missing | low | [#1443](https://github.com/Hawkynt/PNGCrushCS/issues/1443) |
 | Ingenient raw MJPEG | Container | `.cgi` | demux + mux | missing | low | [#1446](https://github.com/Hawkynt/PNGCrushCS/issues/1446) |
