@@ -202,6 +202,35 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  /// <summary>Decode a constructed residual-free Mobiclip intra picture from our MODS writer.</summary>
+  [Test]
+  [Category("ExternalTool")]
+  public void ModsMuxWritesAValidSilentIntraPicture() {
+    FFmpegOracle.RequireAvailable();
+
+    // Intra=1, DS=0, DCT table=0, QP=12, shared prediction=0,
+    // residual mask index ue(0)=1, luma DC=3, chroma DC=3.
+    // 17 bits, MSB first in little-endian 16-bit words.
+    byte[] payload = [0x2D, 0x86, 0x00, 0x80];
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("MOBI"),
+      Width = 16, Height = 16, FrameRate = new Rational(15, 1), TimeBase = new Rational(1, 15),
+    };
+    var bytes = VideoIO.Mux<FileFormat.Mods.ModsWriter>([stream], [new CodedPacket(0, payload, 0, 0, 1, true)]);
+    var output = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".mods");
+    try {
+      File.WriteAllBytes(output, bytes);
+      var decoded = FFmpegOracle.TryDecodePicturesAs(output, 16, 16, 1, "yuv420p", 384, "mods");
+      if (!decoded.Decoded && (decoded.Output.Contains("Unknown input format", StringComparison.OrdinalIgnoreCase)
+          || decoded.Output.Contains("Demuxer not found", StringComparison.OrdinalIgnoreCase)))
+        Assert.Inconclusive("This FFmpeg build lacks the MODS demuxer: " + FFmpegOracle.Banner);
+      Assert.That(decoded.Decoded, Is.True, decoded.Output);
+      Assert.That(decoded.Pictures, Is.EqualTo(Enumerable.Repeat((byte)128, 384).ToArray()));
+    } finally {
+      File.Delete(output);
+    }
+  }
+
   /// <summary>Compare the original and packet-copy MODS video with the external decoder.</summary>
   [Test]
   [Category("ExternalTool")]
