@@ -27,10 +27,29 @@ public sealed class MagicDrawTests {
     Assert.That(raw.PixelData[1], Is.Zero);
     Assert.That(raw.PixelData[640], Is.EqualTo(1));
     Assert.That(MagicDrawFile.ReadImageInfo(data)!.Value.BitsPerPixel, Is.EqualTo(1));
-    Assert.That(FormatRegistry.DetectFromBytes(data), Is.EqualTo(ImageFormat.MagicDraw));
+    // No signature: content detection must not claim it.
+    Assert.That(FormatRegistry.DetectFromBytes(data), Is.Not.EqualTo(ImageFormat.MagicDraw));
     Assert.Throws<InvalidDataException>(() => MagicDrawFile.FromSpan(data[..^1]));
     Assert.Throws<InvalidDataException>(() => MagicDrawFile.FromSpan([255, 0]));
-    Assert.Throws<InvalidDataException>(() => MagicDrawFile.FromSpan([..data, 129, 0]));
+    Assert.Throws<InvalidDataException>(() => MagicDrawFile.FromSpan([3, 1, 2]));
+    // Real files carry bytes after the last packet; RECOIL ignores them and so must we.
+    Assert.That(MagicDrawFile.FromSpan([..data, 129, 0, 7]).RawData, Is.EqualTo(file.RawData));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void PacketPastTheEndOfTheScreenIsCutShort() {
+    using var stream = new MemoryStream();
+    for (var remaining = 19200 - 10; remaining > 0;) {
+      var count = Math.Min(127, remaining);
+      stream.WriteByte((byte)(128 | count));
+      stream.WriteByte(0);
+      remaining -= count;
+    }
+    stream.Write(new byte[] { 128 | 100, 0xAA });
+    var file = MagicDrawFile.FromSpan(stream.ToArray());
+    Assert.That(file.RawData[^10..], Is.All.EqualTo(0xAA));
+    Assert.That(file.RawData[^11], Is.Zero);
   }
 
   [Test]

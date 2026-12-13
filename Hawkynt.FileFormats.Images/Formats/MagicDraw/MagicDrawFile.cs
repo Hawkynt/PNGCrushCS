@@ -6,7 +6,13 @@ using FileFormat.Trs80;
 namespace FileFormat.MagicDraw;
 
 /// <summary>MagicDraw SHR: a PGC-style byte-run compressed TRS-80 high-resolution screen.</summary>
-[FormatDetectionPriority(2000)]
+/// <remarks>
+/// Decoding stops once 19200 bytes are out, as RECOIL's does: all four archived samples carry 68 to
+/// 316 bytes after the last packet, so an exact-length rule refused every real file. That leaves
+/// nothing distinctive in the bytes, so content detection makes no claim and <c>.shr</c> reaches
+/// this reader after the Apple IIgs formats that share the extension.
+/// </remarks>
+[VerifiedBy(ConformanceOracle.Recoil2Png)]
 public readonly record struct MagicDrawFile
   : IImageFormatReader<MagicDrawFile>, IImageToRawImage<MagicDrawFile>,
     IImageFromRawImage<MagicDrawFile>, IImageFormatWriter<MagicDrawFile>, IImageInfoReader<MagicDrawFile> {
@@ -15,24 +21,24 @@ public readonly record struct MagicDrawFile
   static VideoMode[] IImageFormatMetadata<MagicDrawFile>.VideoModes => [
     new("TRS-80", [(Trs80File.PixelWidth, Trs80File.PixelHeight)], [2])
   ];
-  static bool? IImageFormatMetadata<MagicDrawFile>.MatchesSignature(ReadOnlySpan<byte> header) => _Decode(header, default);
 
   public int Width => Trs80File.PixelWidth;
   public int Height => Trs80File.PixelHeight;
   public byte[] RawData { get; init; }
 
   private static bool _Decode(ReadOnlySpan<byte> data, Span<byte> output) {
-    // The stream has no signature: require exact decoded length and complete packets.
+    // The stream has no signature; refuse the common foreign ones outright.
     if (data.StartsWith("BM"u8) || data.StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 })
         || data.StartsWith(new byte[] { 255, 216, 255 }))
       return false;
     var at = 0;
     var position = 0;
-    while (at < data.Length) {
-      var command = data[at++];
-      var count = command & 127;
-      if (count > Trs80File.FileSize - position)
+    while (position < Trs80File.FileSize) {
+      if (at >= data.Length)
         return false;
+      var command = data[at++];
+      // A packet running past the end of the screen is cut short, as RECOIL does.
+      var count = Math.Min(command & 127, Trs80File.FileSize - position);
       if ((command & 128) != 0) {
         if (at >= data.Length)
           return false;
@@ -44,11 +50,11 @@ public readonly record struct MagicDrawFile
           return false;
         if (!output.IsEmpty)
           data.Slice(at, count).CopyTo(output[position..]);
-        at += count;
+        at += command & 127;
       }
       position += count;
     }
-    return position == Trs80File.FileSize;
+    return true;
   }
 
   public static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)
@@ -57,7 +63,7 @@ public readonly record struct MagicDrawFile
   public static MagicDrawFile FromSpan(ReadOnlySpan<byte> data) {
     var raw = new byte[Trs80File.FileSize];
     if (!_Decode(data, raw))
-      throw new InvalidDataException("MagicDraw SHR must expand to exactly 19200 bitmap bytes.");
+      throw new InvalidDataException("MagicDraw SHR must expand to 19200 bitmap bytes.");
     return new() { RawData = raw };
   }
 
