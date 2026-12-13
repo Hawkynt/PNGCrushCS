@@ -633,6 +633,7 @@ public sealed class VideoServiceTests {
   [Test]
   [TestCase(VideoFormat.H261Video, "H261", "clip.h261", 176, 144)]
   [TestCase(VideoFormat.DvVideo, "dvsd", "clip.dv", 720, 576)]
+  [TestCase(VideoFormat.Dpg, "MPG1", "clip.dpg", 256, 192)]
   public void FixedSizeElementaryStreamContainersOpenStepAndConvertEndToEnd(VideoFormat format, string fourcc, string name, int width, int height) {
     using var scratch = new ScratchFolder($"video-elementary-{format}");
     const int frames = 3;

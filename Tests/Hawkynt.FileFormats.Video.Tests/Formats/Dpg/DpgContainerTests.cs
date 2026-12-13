@@ -102,6 +102,47 @@ public sealed class DpgContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void IndexSupportsSeekAndVersionFourCanBeWrittenWithoutCoverArt() {
+    var indexed = DpgContainer.FromBytes(_File(3));
+    Assert.That(indexed.FindSeekPoint(0), Is.EqualTo(new DpgGopEntry(0, 12)));
+    Assert.That(indexed.ReadVideoPacketsFromFrame(0).Single().DecodeTimestamp, Is.Zero);
+    var writer = DpgWriter.Create(DpgContainer.Streams(indexed), VideoMetadata.Empty, 4);
+    foreach (var packet in DpgContainer.ReadPackets(indexed))
+      writer.WritePacket(packet);
+    var reopened = DpgContainer.FromBytes(writer.Finish());
+    Assert.That(reopened.Version, Is.EqualTo(4));
+    Assert.That(reopened.DecodeThumbnailRgb24(), Is.All.Zero);
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void ReferenceDpg4HeaderReportsTheIndependentWireValues() {
+    // pawel-slowik/dpgv4 tests/samples/World - 2.header (MIT): only the 52-byte wire header
+    // is available, so provide synthetic sections, not a purported copy of the original movie.
+    var header = Convert.FromBase64String("RFBHNNICAAAAGAAAAH0AAAAAAAA0gAEAAHQHADT0CAB50gkArcYSAOgBAAADAAAAVEhNMA==");
+    var file = new byte[_Get(header, 36) + _Get(header, 40)];
+    header.CopyTo(file, 0);
+    var videoAt = _Get(header, 28);
+    _video.CopyTo(file, videoAt);
+    // The sample header has 61 index entries; synthetic GOP anchors supply the missing payload.
+    for (var i = 0; i < _Get(header, 40) / 8; ++i) {
+      var offset = 12 + i * 8;
+      new byte[] { 0, 0, 1, 0xB8, 0, 8, 0, 0 }.CopyTo(file, videoAt + offset);
+      _Put(file, _Get(header, 36) + i * 8, i * 10);
+      _Put(file, _Get(header, 36) + i * 8 + 4, offset);
+    }
+    var opened = DpgContainer.FromBytes(file);
+    Assert.Multiple(() => {
+      Assert.That(opened.Version, Is.EqualTo(4));
+      Assert.That(DpgContainer.Streams(opened)[0].DeclaredFrameCount, Is.EqualTo(722));
+      Assert.That(DpgContainer.Streams(opened)[0].FrameRate.ToDouble(), Is.EqualTo(24));
+      Assert.That(DpgContainer.Streams(opened)[1].SampleRate, Is.EqualTo(32000));
+      Assert.That(opened.GopIndex, Has.Count.EqualTo(61));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
   public void ThumbnailUsesRedInLowFiveBits() {
     var dpg = DpgContainer.FromBytes(_File(4));
     Assert.That(dpg.DecodeThumbnailRgb24().AsSpan(0, 3).ToArray(), Is.EqualTo(new byte[] { 255, 0, 0 }));

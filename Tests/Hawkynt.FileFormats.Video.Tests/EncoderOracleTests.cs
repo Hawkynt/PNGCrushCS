@@ -1,6 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Buffers.Binary;
+using System.Diagnostics;
+using FileFormat.Dpg;
+using FileFormat.MpegVideo;
 using System.Linq;
 using System.Text;
 using FileFormat.Avi;
@@ -617,6 +621,75 @@ public sealed class EncoderOracleTests {
     } finally {
       try { directory.Delete(recursive: true); } catch { /* best effort */ }
     }
+  }
+
+  // FFmpeg does not demux DPG itself. Judge the extracted elementary streams rather than
+  // claiming a container oracle; the wire header is tested independently in DpgContainerTests.
+  [Test]
+  [Category("ExternalTool")]
+  public void DpgAllVersionsPreserveIndependentlyDecodableElementaryStreams() {
+    FFmpegOracle.RequireAvailable();
+    const int width = 256;
+    const int height = 192;
+    var entry = VideoFormatRegistry.AllEncoders.First(e => e.Codec.EqualsIgnoringCase(CodecTag.FromCharacters("MPG1")));
+    var encoded = _Encode(entry, width, height, _Rgb24(width, height));
+    Assert.That(encoded, Is.Not.Null);
+    var (videoStream, packets) = encoded!.Value;
+    var elementary = VideoIO.Mux<MpegVideoWriter>([videoStream!], packets);
+
+    var directory = Directory.CreateTempSubdirectory("dpgoracle");
+    try {
+      var m1v = Path.Combine(directory.FullName, "reference.m1v");
+      var mp2 = Path.Combine(directory.FullName, "reference.mp2");
+      File.WriteAllBytes(m1v, elementary);
+      _RunDpgAudioOracle("-f", "lavfi", "-i", "anullsrc=r=32000:cl=stereo", "-t", "0.12", "-c:a", "mp2", "-b:a", "128k", "-f", "mp2", mp2);
+      var audio = File.ReadAllBytes(mp2);
+      var expected = FFmpegOracle.TryDecodePictures(m1v, width, height, _FRAMES);
+      Assert.That(expected.Decoded, Is.True, expected.Output);
+
+      var audioStream = new MediaStreamInfo {
+        Index = 1, Kind = MediaStreamKind.Audio, Codec = CodecTag.FromCharacters("mpga"),
+        SampleRate = 32000, Channels = 2, TimeBase = new Rational(1, 32000),
+      };
+
+      for (var version = 0; version <= 4; ++version) {
+        var writer = DpgWriter.Create([videoStream!, audioStream], VideoMetadata.Empty, version);
+        foreach (var packet in packets)
+          writer.WritePacket(packet);
+        writer.WritePacket(new(1, audio));
+        var file = writer.Finish();
+        var videoAt = BinaryPrimitives.ReadInt32LittleEndian(file.AsSpan(28));
+        var videoLength = BinaryPrimitives.ReadInt32LittleEndian(file.AsSpan(32));
+        var audioAt = BinaryPrimitives.ReadInt32LittleEndian(file.AsSpan(20));
+        var audioLength = BinaryPrimitives.ReadInt32LittleEndian(file.AsSpan(24));
+
+        var extractedVideo = Path.Combine(directory.FullName, $"v{version}.m1v");
+        var extractedAudio = Path.Combine(directory.FullName, $"a{version}.mp2");
+        File.WriteAllBytes(extractedVideo, file.AsSpan(videoAt, videoLength).ToArray());
+        File.WriteAllBytes(extractedAudio, file.AsSpan(audioAt, audioLength).ToArray());
+        var actual = FFmpegOracle.TryDecodePictures(extractedVideo, width, height, _FRAMES);
+        Assert.That(actual.Decoded, Is.True, actual.Output);
+        Assert.That(actual.Pictures, Is.EqualTo(expected.Pictures), $"DPG{version} video");
+        _RunDpgAudioOracle("-i", extractedAudio, "-f", "null", "-");
+        var opened = DpgContainer.FromBytes(file);
+        Assert.That(DpgContainer.ReadPackets(opened, 1).SelectMany(p => p.Data.ToArray()).ToArray(), Is.EqualTo(audio));
+        Assert.That(VideoFormatRegistry.DecodeFrames(file).Count(), Is.EqualTo(_FRAMES));
+      }
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
+  private static void _RunDpgAudioOracle(params string[] args) {
+    var start = new ProcessStartInfo(FFmpegOracle.ExecutablePath!) {
+      UseShellExecute = false, RedirectStandardError = true,
+    };
+    foreach (var arg in new[] { "-v", "error", "-nostdin" }.Concat(args))
+      start.ArgumentList.Add(arg);
+    using var process = Process.Start(start)!;
+    var errors = process.StandardError.ReadToEnd();
+    process.WaitForExit();
+    Assert.That(process.ExitCode, Is.Zero, errors);
   }
 
   /// <summary>Runs the encoder, or answers null where it will not take this picture.</summary>
