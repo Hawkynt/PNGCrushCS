@@ -3528,6 +3528,68 @@ LCL ZLIB decoder. FFmpeg's compatible source supplies only the piece that was mi
 upstream author and licence provenance and deliberately exposes RGB24 first, because that packing was
 already independently measured by the sibling LCL ZLIB work.
 
+
+# Pegasus Motion Wavelet 2000 (PVW2): identity known, frame coding not recovered
+
+## Evidence and sourcing
+
+- [MultimediaWiki](https://wiki.multimedia.cx/index.php/Pegasus_Motion_Wavelet_2000) identifies
+  `PVW2` and Pegasus Imaging, but supplies no packet layout or algorithm.
+- [FourCC.org](https://fourcc.org/pvw2/) describes proprietary wavelet coding for 24-bit RGB and
+  8-bit grayscale. These are reported image capabilities, not a specification of coded planes,
+  sample descriptions, wavelet filters or coefficient packing.
+- [MPlayer 1.5's codecs.conf](https://fossies.org/linux/misc/MPlayer-1.5.tar.xz/MPlayer-1.5/etc/codecs.conf?M=634)
+  associates the exact FourCC with the VfW module `pvwv220.dll`, BGR24 output and a flip, but
+  labels this integration as crashing. This is a lead, not a successful decode.
+- The [MPlayer binary archive](https://samples.mplayerhq.hu/drivers32/newcodecpack/) lists
+  [pvwv220.dll](https://samples.mplayerhq.hu/drivers32/newcodecpack/pvwv220.dll), dated 2010-03-31
+  and displayed as 352 KiB. The [FFmpeg sample inventory](https://samples.ffmpeg.org/allsamples.txt)
+  lists the binary but no filename containing PVW2. That does not rule out differently named files.
+
+No licence-compatible decoder or normative bitstream specification was located. The proprietary
+binary is a candidate for rung 2 of the sourcing ladder, not a source to port or redistribute.
+The public identity descriptions are rung 4. No binary was executed, no reverse engineering was
+performed, and no real packet or reference picture has been obtained. Nothing establishes
+compatibility with JPEG 2000 or any other wavelet codec.
+
+## Container contract (testable without a decoder)
+
+Given an AVI video stream with handler and BITMAPINFOHEADER compression set to `PVW2`,
+a declared size, opaque format bytes after the 40-byte bitmap header, and opaque frame chunks:
+
+- When demuxed, the exact FourCC, dimensions, format bytes and packet payloads are preserved.
+- When remuxed into Matroska, the existing VfW fallback uses `V_MS/VFW/FOURCC` and preserves
+  the bitmap header (including trailing bytes) and packet payloads. Remuxing back to AVI
+  preserves the same information. These are container assertions, not claims about the
+  validity of synthetic PVW2 packets.
+- Asking for pictures or for an encoder is currently unsupported. Do not register a decoder
+  or encoder until its bitstream behaviour is independently established.
+
+The AVI/Matroska contracts need no PVW2-specific production code: AVI retains the stream format
+verbatim and Matroska already has a generic VfW route. A QuickTime sample entry, its private
+data and any relationship between `PVW2` and other Pegasus tags remain unverified.
+
+## Evidence required before implementing the codec
+
+1. Obtain the vendor module with permission to use it as an oracle, record its hash/version,
+   and run it in an isolated 32-bit Windows or Wine environment. Confirm its supported input
+   and output formats and whether VfW compression is exposed; do not assume the MPlayer
+   decoder route works.
+2. Obtain real recordings or generate deterministic clips through the vendor encoder if
+   available. Record the exact stream header and packet bytes, the codec settings and the
+   corresponding decoded BGR24 (or other supported output) with orientation and row stride.
+3. Recover the frame header, entropy coding, transforms, quantisation, colour conversion,
+   dimensions, frame dependencies and any configuration data. Derive tests independently
+   from the recovered facts; reject unsupported variants without fabricating pictures.
+4. Verify a managed decoder against every oracle frame, including seek/reset, truncation,
+   small/odd/large sizes and grayscale. Only then derive a writer and verify the vendor
+   decoder accepts its output. Retain the expected results and provenance without committing
+   proprietary code.
+
+Until then the format remains missing for both decoding and encoding. The issue's viewer,
+codec-oracle and interoperability gates are not satisfied by packet preservation.
+
+
 ## Licence rule used here
 
 The package declares `LGPL-3.0-or-later`. Code under LGPL-2.1-or-later can be redistributed under a
