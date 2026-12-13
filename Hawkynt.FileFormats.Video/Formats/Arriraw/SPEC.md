@@ -49,3 +49,7 @@ RDD 51 does not specify ARX wrapping; non-direct layouts are explicitly unsuppor
 ## Acceptance evidence
 
 Run original unit tests for field offsets, bounds, sequence ordering and packet identity. Acquire the vendor files above and capture ART metadata and packet boundaries; compare dimensions, WB, EI, timecode, 12/13-bit essence, and MXF timing/indexing. Use real ARX files to establish framing. Until then, unit fixtures alone do not establish interoperability, and no writer or viewer support is claimed.
+
+### Observed ALEXA 35 MXF header (partial evidence)
+
+The 13,006-byte [LunaApp ALEXA 35 header fixture](https://github.com/shakedex/LunaApp/blob/066023f88d1596f816ee45a311c3a7cda14f1c5f/crates/luna-formats/tests/fixtures/mxf/alexa35_arriraw_header.bin) (Git blob f46f0e0c72a3c91e14651b12cd4d0cbf11019900) contains the actual packed container UL at byte 124 and supplemental container UL at byte 156. The picture descriptor at byte 12275 declares 2048 × 1152, 24/1 edit rate, 40-byte ImageStartOffset, zero ImageEndOffset, and the 13-bit coding UL from RDD 54 table 3. The supplemental descriptor at byte 11643 declares the RDD 55 supplemental container and linked track ID 5. These captured field values corroborate the label constants and padding field; the fixture contains no complete camera picture packet, so it cannot establish demux or codec conformance. No binary data from this fixture is redistributed here.
