@@ -43,23 +43,48 @@ jobs:
           git clone --quiet https://github.com/yratof/braw-pack.git "$RUNNER_TEMP/braw-pack"
           git -C "$RUNNER_TEMP/braw-pack" checkout --quiet --detach 5a03fb465f4317b3876986992e218e47ff8d1595
           cp PNGCrushCS/Tests/Hawkynt.FileFormats.Video.Tests/Tools/BlackmagicRawOracle_test.go "$RUNNER_TEMP/braw-pack/internal/core/pngcrush_oracle_test.go"
-      - name: Fetch vendor camera original and extract one frame
+      - name: Generate independent synthetic reference vectors
         shell: bash
         run: |
           set -euo pipefail
-          # Public sample linked by https://www.blackmagicdesign.com/event/blackmagicrawinstaller.
-          # The source and derived data stay in runner temporary storage; do not upload footage.
-          mkdir -p "$RUNNER_TEMP/braw-clips" "$RUNNER_TEMP/braw-oracle"
-          curl --fail --location --retry 2 --max-time 300 --max-filesize 2147483648 \
-            https://downloads.blackmagicdesign.com/products/blackmagicpocketcinemacamera/originals/generation-zero/The-Hacker.zip \
-            --output "$RUNNER_TEMP/braw-clips/sample.zip"
-          unzip -q "$RUNNER_TEMP/braw-clips/sample.zip" -d "$RUNNER_TEMP/braw-clips"
-          clip="$(find "$RUNNER_TEMP/braw-clips" -type f -iname '*.braw' -print -quit)"
-          test -n "$clip"
+          mkdir -p "$RUNNER_TEMP/braw-oracle"
+          cd "$RUNNER_TEMP/braw-pack"
+          BRAW_ORACLE_DIR="$RUNNER_TEMP/braw-oracle" \
+            go test ./internal/core -run '^TestExportPngCrushSyntheticOracle$' -count=1 -v
+      - name: Attempt vendor camera original and extract one frame
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/braw-clips"
+          archive="$RUNNER_TEMP/braw-clips/sample.zip"
+          entries="$RUNNER_TEMP/braw-clips/entries.txt"
+          # The published sample endpoints sometimes return HTML instead of a ZIP.
+          # Try all three official links; unavailable footage is not a decoder result.
+          found=false
+          for name in The-Hacker Asian-Umbrella-Roof Rabbit-Ear-Clones; do
+            url="https://downloads.blackmagicdesign.com/products/blackmagicpocketcinemacamera/originals/generation-zero/$name.zip"
+            if curl --silent --show-error --fail --location --retry 1 --max-time 180 --max-filesize 2147483648 \
+              "$url" --output "$archive" && unzip -Z1 "$archive" > "$entries"; then
+              found=true
+              break
+            fi
+            echo "::warning::Vendor sample $name is unavailable or not a ZIP."
+            rm -f "$archive"
+          done
+          if [[ "$found" != true ]]; then
+            echo "::warning::Camera footage unavailable; synthetic reference comparison will still run."
+            echo 'Camera-original comparison: NOT RUN (vendor archives unavailable).' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          entry="$(awk 'tolower($0) ~ /[.]braw$/ && !found { print; found=1 }' "$entries")"
+          test -n "$entry"
+          clip="$RUNNER_TEMP/braw-clips/$name.braw"
+          unzip -p "$archive" "$entry" > "$clip"
           cd "$RUNNER_TEMP/braw-pack"
           BRAW_ORACLE_CLIP="$clip" BRAW_ORACLE_DIR="$RUNNER_TEMP/braw-oracle" BRAW_ORACLE_LIMIT=1 \
             go test ./internal/core -run '^TestExportPngCrushOracle$' -count=1 -v
-      - name: Compare managed decoder with captured camera sensor planes
+          echo "Camera-original fixture: $name, first frame exported; managed comparison follows." >> "$GITHUB_STEP_SUMMARY"
+      - name: Compare managed decoder with independent sensor-plane vectors
         working-directory: PNGCrushCS
         shell: bash
         run: |
