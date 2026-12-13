@@ -3995,3 +3995,7 @@ MOV sample-entry semantics and any other container mappings, legal dimensions an
 corruption behavior remain unverified. No decoder or encoder can be specified from the currently
 available evidence without inventing wire-format rules. Keep the missing-format entry until the
 actual codec is implemented.
+
+## CGDI — recorded drawing operations rather than compressed pixels
+
+Issue [#1521](https://github.com/Hawkynt/PNGCrushCS/issues/1521). MultimediaWiki's [Microsoft Camcorder Video](https://wiki.multimedia.cx/index.php/Microsoft_Camcorder_Video) describes the record envelope; the [April 2025 investigation](https://codecs.multimedia.cx/2025/04/a-tale-of-three-formats/) explains the dependence on GDI state and rasterization. No licence-compatible implementation or normative specification was located. The proprietary GDICOD97.DRV is the identified rung-2 oracle, not a source of reusable code. Its execution and binary analysis have not been performed. The record envelope is implemented independently from rung-4 factual documentation; see [SPEC.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Cgdi/SPEC.md). A complete argument schema, stateful replay and real-sample pixel comparison are prerequisites for claiming a decoder; vendor acceptance of generated commands is a prerequisite for claiming an encoder. Keep the missing-formats entry until those requirements are met.
