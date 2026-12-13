@@ -3809,3 +3809,69 @@ References: [VirtualDub codec documentation](https://virtualdub.org/docs_codecs.
 (for repeatable settings using `SetCompression` and `SetCompData`).
 This procedure is a capture plan, not an executed oracle run; no resulting FCKK
 packet or decoded frame is currently available to validate it.
+
+## Alparysoft Lossless (ASLC)
+
+**Status:** container-level identification only; the frame syntax is not recovered. See
+[#1536](https://github.com/Hawkynt/PNGCrushCS/issues/1536).
+
+### Evidence and sourcing
+
+- [MultimediaWiki](https://wiki.multimedia.cx/index.php/Alparysoft_lossless_codec) identifies the
+  FourCC `ASLC`, RGB24, YUY2, YV12 and grayscale RGB8 input modes, prediction and interlace
+  options, and links to archived vendor installers. It does not specify frame syntax.
+- [Kostya's codec notes](https://codecs.multimedia.cx/2015/03/some-notes-on-lossless-video-codecs/)
+  identify median prediction and Huffman coding; they do not define the predictor boundaries,
+  symbol mapping, table representation, bit order or packet framing.
+- [MPlayer's codec configuration](https://fossies.org/linux/MPlayer/etc/codecs.conf) identifies
+  `aslcodec_vfw.dll` and `aslcodec_dshow.dll` as ASLC decoders, with flipped BGR24 output.
+  [MPlayer's VfW encoding guide](https://mplayerhq.hu/DOCS/HTML/de/menc-feat-video-for-windows.html)
+  identifies the VfW binary by MD5 `608af234a6ea4d90cdc7246af5f3f29a`.
+- The [FFmpeg sample index](https://samples.ffmpeg.org/V-codecs/ASLC/) and
+  [MPlayer mirror](https://samples.mplayerhq.hu/V-codecs/ASLC/) list both of the following files.
+  The [published checksums](https://samples.ffmpeg.org/V-codecs/ASLC/md5sum) identify the inputs
+  (not decoded output):
+
+  | File | MD5 |
+  | --- | --- |
+  | max_compres.avi | ec147fa13e5efb33584fec853a789c5e |
+  | real_time.avi | 6223d26a03a5628da8758cf33210acfc |
+
+No compatible source implementation was identified. The vendor binaries have no established
+LGPL-compatible source grant; use them solely as rung-2 behavioral oracles. The published
+descriptions are rung-4 evidence, not sufficient to specify a decoder. No third-party code or
+binary is incorporated. The archive index and checksum text were inspected; the AVI bytes and
+vendor decoder output were not measured.
+
+### Container behavior and acceptance specification
+
+- Given an AVI with `ASLC` in its video stream header and BITMAPINFOHEADER, when demuxed,
+  then the codec identity, dimensions, complete stream-format bytes (including opaque trailing
+  bytes) and compressed packet bytes are retained. The generic AVI reader already owns this
+  behavior; no codec-specific reinterpretation of extradata is justified.
+- Given an ASLC packet, when decoded without a recovered bitstream implementation, then the
+  registry must refuse decoding by FourCC rather than return guessed pixels. Do not register an
+  encoder or advertise pixel-level support until a genuine ASLC bitstream is produced.
+- Given either corpus file and an independently recovered decoder, when decoded from the first
+  frame and from indexed keyframes, then its normalized BGR24 frames must match the vendor VfW
+  output byte for byte. Preserve row orientation explicitly in the comparison.
+- Given vendor-produced test streams for each supported input layout, prediction/interlace mode
+  and compression setting, when decoded, then output must match the oracle. Include odd sizes,
+  the smallest legal dimensions, large pictures, repeated frames and malformed or truncated data.
+- Given a managed encoder, when the vendor decoder reads its AVI-wrapped output, then lossless
+  input is reproduced in the documented output color representation.
+
+### Outstanding bitstream investigation
+
+Capture the two archive files and their decoded frame hashes using the identified 32-bit VfW
+decoder in an isolated host. Capture small controlled inputs with the vendor encoder (constant
+colors, ramps, impulses and alternating rows, with prediction enabled and disabled). Record the
+exact binary version, decoder settings, input/output strides, orientation, registration/watermark
+state and packet hashes. Use those observations to recover the stream-format extension, frame
+headers, entropy code representation, residual mapping, predictor edges, color transforms and
+any inter-frame state. Confirm each recovered rule on independent vectors before implementation.
+
+MOV sample-entry semantics and any other container mappings, legal dimensions and packet
+corruption behavior remain unverified. No decoder or encoder can be specified from the currently
+available evidence without inventing wire-format rules. Keep the missing-format entry until the
+actual codec is implemented.
