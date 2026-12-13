@@ -64,6 +64,13 @@ public sealed class EncoderOracleTests {
 
   [Test]
   [Category("Unit")]
+  public void RadiusStudioDoesNotClaimVendorVerificationWithoutEvidence() {
+    var encoder = VideoFormatRegistry.AllEncoders.Single(e => e.CodecName == "Radius Studio Video");
+    Assert.That(encoder.VerifiedBy, Is.Empty);
+  }
+
+  [Test]
+  [Category("Unit")]
   public void NoEncoderClaimsAnOracleThisFixtureCannotRun() {
     var unrunnable = VideoFormatRegistry.AllEncoders
       .SelectMany(encoder => encoder.VerifiedBy.Select(oracle => (encoder.CodecName, Oracle: oracle)))

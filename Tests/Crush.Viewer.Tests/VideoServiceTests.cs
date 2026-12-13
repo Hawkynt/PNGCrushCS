@@ -243,6 +243,25 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void PgvvCanBeSavedOpenedSteppedAndConvertedBackToLosslessVideo() {
+    using var scratch = new ScratchFolder("video-pgvv");
+    var (source, _) = _Film(scratch.Directory, "source.avi");
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "pgvv.avi"));
+    var result = VideoService.Convert(source, VideoFormat.Avi, CodecTag.FromCharacters("PGVV"), target, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    var expected = _Frames(target);
+    var video = VideoService.Open(target)!;
+    Assert.That(video.CodecName, Does.Contain("Radius Studio"));
+    Assert.That(video.FrameCount, Is.EqualTo(_FRAMES));
+    Assert.That(video.Frame(_FRAMES - 1)!.ToRgb24(), Is.EqualTo(expected[^1]));
+    Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
+    var restored = new FileInfo(Path.Combine(scratch.Directory.FullName, "restored.avi"));
+    var converted = VideoService.Convert(target, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), restored, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    Assert.That(_Frames(restored), Is.EqualTo(expected));
+  }
+
+  [Test]
   public void ACodecWithoutAnEncoderIsRefusedByNameAndWritesNothing() {
     using var scratch = new ScratchFolder("video-refuse");
     var (file, _) = _Film(scratch.Directory, "clip.avi");
