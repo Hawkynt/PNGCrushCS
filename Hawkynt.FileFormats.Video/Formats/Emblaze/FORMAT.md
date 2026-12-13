@@ -32,7 +32,10 @@ audio, starting with video. Payloads are returned verbatim as H.263 and GSM 6.10
 respectively. Video timestamps are derived from packet ordinal in a time base
 reciprocal to the declared rate. Audio timestamps and duration remain unknown
 because the number of GSM samples per container buffer is not documented.
-Geometry is not stated by the container; the video decoder discovers it.
+Geometry is not stated by the container. For stream descriptions and conversion,
+read the first H.263 picture header using the existing codec header parser where
+possible; leave geometry unknown if the header is absent or not understood.
+Do not decode pictures or reject opaque payloads to obtain geometry.
 No explicit index or metadata blocks are described.
 
 ## Observable behaviour
