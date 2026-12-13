@@ -1,7 +1,7 @@
 # Canon Cinema RAW Light (CRAW) — acceptance specification
 
-Issue [#1557](https://github.com/Hawkynt/PNGCrushCS/issues/1557). Status: research,
-not implemented. This specifies the required observable behaviour and records
+Issue [#1557](https://github.com/Hawkynt/PNGCrushCS/issues/1557). Status: incremental shared-core implementation;
+video codec not registered. This specifies the required observable behaviour and records
 which parts of the wire format are established; it is not a complete bitstream
 specification and does not advertise support.
 
@@ -44,8 +44,11 @@ wavelet levels and the length of the frame header.
 For tested EOS R5 CRM footage, upstream investigations establish encoding
 type 3, requiring reconstruction from all four decoded planes rather than
 the direct Bayer-plane assembly used by encoding type 0. Extended CMP1
-configuration can select a median precision different from the output
-precision. Do not assume the median defines the output clamp. Upstream
+configuration can select a median precision different from the base coded
+precision. Current LibRaw and DNGLab both clamp type 3 reconstructed samples
+to the median precision; the original LibRaw #446 revision used the base
+precision for the clamp. The incremental implementation follows the current
+agreement, pending verification against real camera samples. Upstream
 also reports that some LightRaw footage already incorporates white
 balance and that log-enabled footage can have a different sensor-domain
 scale. These observations must not be extrapolated to all cinema cameras
@@ -53,13 +56,49 @@ without a sample-backed comparison.
 
 The existing `FileFormat.Cr3.CrxDecoder` in the image package already
 implements CRX band decoding, quantisation, inverse wavelets and tiling.
-The video package already references that image package. Its current
-internal decoder explicitly rejects encoding types other than 0. Share
+The video package already references that image package. Its internal decoder initially rejected encoding types other than 0. Share
 that implementation through a narrowly scoped, validated API rather than
 copying or rewriting the same entropy decoder. Preserve existing CR3
 behaviour. Type 3 plane reconstruction, distinct precisions, safe
 allocation and the per-frame development/metadata path must be
 established and tested before enabling CRAW in the video registry.
+
+## Incremental type 3 reconstruction contract
+
+The following numerical specification is derived from the observed fixed-point
+behaviour of the current LibRaw CRX decoder and DNGLab's CRX decoder
+(`rawler/src/decompressors/crx/decoder.rs`, blob
+`a8e736f39b0bb678bd78de9a14938e1618c98ac8`). No upstream implementation
+code is converted. Use the existing managed band and inverse-wavelet
+decoder for the four signed coefficient planes.
+
+For each spatial cell, denote the decoded coefficients by Y, U, D and V
+(planes 0 through 3); let M = 2^(median precision - 1) and L = 1024.
+The reconstructed logical samples are:
+
+- R = floor((L * (M + Y) + 1510 * V + 512) / L)
+- G = nearest integer to (L * (M + Y) - 168 * U - 585 * V) / L,
+  ties away from zero.
+- G1 = floor((2 * G + D + 1) / 2)
+- G2 = floor((2 * G - D + 1) / 2)
+- B = floor((L * (M + Y) + 1927 * U + 512) / L)
+
+Clamp the four final samples independently to [0, 2^median precision - 1].
+Use signed wide intermediate arithmetic, including for negative coefficients;
+do not narrow intermediate values to 16 bits. Report the reconstructed
+sample precision for type 3, not the coded coefficient precision.
+Place R/G1/G2/B at the four Bayer sites in RGGB order for CFA 0; mirror
+the cell horizontally for CFA 1, vertically for CFA 2, both for CFA 3,
+as established by LibRaw's CFA mapping. Non-RGGB camera files remain
+unverified. Type 0 behaviour is unchanged.
+
+Given a constructed 2x2 tile with one Rice-coded coefficient per plane,
+when type 3 decoding is invoked, then the four reconstructed sites match
+hand-calculated values. Given a constructed 4x4 tile with one wavelet
+level and all zero bands, then all sites are the median. Given malformed
+type 3 dimensions or precision, refuse before allocating image buffers.
+Test clipping and signed rounding separately; synthetic fixtures verify
+arithmetic and shared decoder wiring only, not real-camera interoperability.
 
 ## Behaviour and acceptance tests
 
@@ -136,7 +175,6 @@ and provenance in the fixture manifest, and arrange a repeatable oracle
 path or commit permitted reference output.
 
 The actual HQ/ST/LT corpus, independently captured expected pixels,
-measured developed-output tolerance, type 3 reconstruction specification,
-safe malformed-input tests, codec registration, and the CRM/viewer
-integration remain unverified or unimplemented. This document does not
+measured developed-output tolerance, full malformed-input fuzzing, codec
+registration, and the CRM/viewer integration remain unverified or unimplemented. This document does not
 satisfy the issue's implementation or Definition of Done.
