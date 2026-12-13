@@ -124,9 +124,18 @@ public sealed class VideoServiceTests {
     for (var i = _FRAMES - 1; i >= 0; --i)
       Assert.That(video.Frame(i)!.ToRgb24(), Is.EqualTo(expected[i]));
 
+    // ZMBV only accepts losslessly convertible RGB input. Dxtory preserves native YUV 4:1:0
+    // without converting or quantizing its planes, so this checks the actual coded samples.
     var converted = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
-    result = VideoService.Convert(target, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), converted, overwrite: false);
+    result = VideoService.Convert(target, VideoFormat.Avi, CodecTag.FromCharacters("xtor"), converted, overwrite: false);
     Assert.That(result.Succeeded, Is.True, result.Message);
+    var native = VideoFormatRegistry.DecodeFrames(new FileInfo(target.FullName)).Select(static f => f.Image).ToList();
+    var roundTrip = VideoFormatRegistry.DecodeFrames(new FileInfo(converted.FullName)).Select(static f => f.Image).ToList();
+    Assert.That(roundTrip, Has.Count.EqualTo(native.Count));
+    for (var i = 0; i < native.Count; ++i) {
+      Assert.That(roundTrip[i].Format, Is.EqualTo(PixelFormat.Yuv410P8), $"frame {i}");
+      Assert.That(roundTrip[i].PixelData, Is.EqualTo(native[i].PixelData), $"frame {i}");
+    }
     Assert.That(_Frames(converted), Is.EqualTo(expected));
   }
 
