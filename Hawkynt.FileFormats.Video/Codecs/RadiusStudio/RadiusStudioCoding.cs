@@ -34,15 +34,16 @@ internal static class RadiusStudioCoding {
 
   // JPEG codebooks are reused, but the field reader has no marker or byte-stuffing semantics.
   internal ref struct EntropyReader(ReadOnlySpan<byte> data) {
+    private readonly ReadOnlySpan<byte> _data = data;
     private int _position;
     private int _remaining;
     private int _current;
 
     private int _Bit() {
       if (this._remaining == 0) {
-        if (this._position == data.Length)
+        if (this._position == this._data.Length)
           throw new InvalidDataException("PGVV field entropy is truncated.");
-        this._current = data[this._position++];
+        this._current = this._data[this._position++];
         this._remaining = 8;
       }
       return (this._current >> --this._remaining) & 1;
