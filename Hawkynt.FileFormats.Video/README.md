@@ -346,6 +346,12 @@ bytes, but no decoder or encoder is registered. The proprietary codec's frame sy
 output layout remain undocumented; see the [SCLS investigation and transport contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/SCLS.md).
 MOV mapping and viewer playback, saving and conversion are not verified or supported as codec operations.
 
+**AMV3 (`AMV3`):** AVI and Matroska's VfW mapping can carry opaque packets, but decoding
+and encoding remain unsupported. The vendor identifies YV12 modes S0–S4 without publishing
+packet syntax; no compatible implementation or independently verified sample was found.
+See the [investigation and acceptance specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#amv3-amv3-where-the-native-pixel-format-is-known-but-the-packets-are-not)
+and [#1537](https://github.com/Hawkynt/PNGCrushCS/issues/1537).
+
 ### Adapted from somebody else's code, and named
 
 RivaTuner Video (RTV1) packet framing is adapted from FFmpeg's LGPL-2.1-or-later decoder by Paul B Mahol (2023); BC1 uses the existing Hap primitives. See [the attribution notice](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/THIRD-PARTY-NOTICE.Rtv1.txt).
