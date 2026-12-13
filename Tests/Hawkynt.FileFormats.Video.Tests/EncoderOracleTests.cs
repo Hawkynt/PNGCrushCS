@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
+using FileFormat.Codecs;
 using FileFormat.Avi;
 using FileFormat.Core;
 using FileFormat.DvVideo;
@@ -126,6 +128,47 @@ public sealed class EncoderOracleTests {
       Assert.That(pictures, Is.EqualTo(expected.ToArray()));
     } finally {
       directory.Delete(recursive: true);
+    }
+  }
+
+  private sealed record ArrirawOracleFrame(int Width, int Height, int Precision, string Phase, bool SwapPairs, string Provenance);
+
+  [Test]
+  [Category("ExternalTool")]
+  public void ArrirawCameraCorpusMatchesIndependentExport() {
+    var root = Environment.GetEnvironmentVariable("ARRIRAW_ORACLE_DIR");
+    if (string.IsNullOrWhiteSpace(root))
+      Assert.Ignore("Set ARRIRAW_ORACLE_DIR to independently exported camera frames; see the ARRIRAW codec specification.");
+
+    var manifests = Directory.GetFiles(root!, "frame.json", SearchOption.AllDirectories);
+    Assert.That(manifests, Is.Not.Empty, "No ARRIRAW oracle frame manifests were supplied.");
+    foreach (var manifest in manifests) {
+      var description = JsonSerializer.Deserialize<ArrirawOracleFrame>(File.ReadAllText(manifest))
+        ?? throw new InvalidDataException($"Invalid ARRIRAW oracle manifest {manifest}.");
+      Assert.That(description.Provenance, Is.Not.Null.And.Not.Empty, manifest);
+      Assert.That(Enum.TryParse<RawCfaPattern>(description.Phase, out var phase) && Enum.IsDefined(phase), Is.True, manifest);
+      var directory = Path.GetDirectoryName(manifest)!;
+      var expected = File.ReadAllBytes(Path.Combine(directory, "expected.cfa16"));
+      var packedPath = Path.Combine(directory, "packed.bin");
+      var hdePath = Path.Combine(directory, "hde.bin");
+      Assert.That(File.Exists(packedPath) || File.Exists(hdePath), Is.True, manifest);
+      var original = new RawImage {
+        Width = description.Width, Height = description.Height, Format = PixelFormat.Cfa16,
+        CfaInfo = new(phase, description.Precision), PixelData = expected,
+      };
+      if (File.Exists(packedPath)) {
+        var packed = File.ReadAllBytes(packedPath);
+        var decoded = ArrirawVideoDecoder.DecodePacked(packed, description.Width, description.Height,
+          description.Precision, phase, description.SwapPairs);
+        Assert.That(decoded.PixelData, Is.EqualTo(expected), description.Provenance);
+        Assert.That(ArrirawVideoEncoder.EncodePacked(original, description.Precision, phase, description.SwapPairs),
+          Is.EqualTo(packed), description.Provenance);
+      }
+      if (File.Exists(hdePath)) {
+        var decoded = ArrirawVideoDecoder.DecodeHde(File.ReadAllBytes(hdePath), description.Width,
+          description.Height, description.Precision, phase);
+        Assert.That(decoded.PixelData, Is.EqualTo(expected), description.Provenance);
+      }
     }
   }
 
