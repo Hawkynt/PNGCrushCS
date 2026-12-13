@@ -1,0 +1,5 @@
+# Lisp Machine bitmap
+
+The 37-byte header contains a 21-byte signature, little-endian dimensions and padded width, depth and nine reserved bytes. Samples are inverted, low-bit-first slots of 1/2/4/8/16/32 bits, padded to 32 pixels per row. Depth zero is the legacy one-bit variant. Native bytes, padding and reserved fields are preserved. Gray8/Gray16 raster conversion retains up to 16 bits; higher-depth data is preserved through native read/write but reduced to 16 bits for display. Color maps are absent from this format, so rendering is grayscale. Only consistent 32-pixel padded geometry is accepted; malformed non-padded historical files are explicitly refused. The generic writer emits depth 8 or 16. Netpbm's PGM oracle cannot validate >16-bit samples; those need native known-answer tests.
+
+Reference: https://github.com/jwilk-mirrors/netpbm/blob/trunk/converter/pgm/lispmtopgm.c (compatible permissive license, sourcing rung 1). No new dependencies. The Netpbm oracle test (pgmtolispm, lispmtopgm) passes, and the archived sample at https://sembiance.com/fileFormatSamples/image/lispMachineBitmap/ decodes identically to lispmtopgm.
