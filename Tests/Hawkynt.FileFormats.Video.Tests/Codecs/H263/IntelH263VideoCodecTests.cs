@@ -74,7 +74,6 @@ public sealed class IntelH263VideoCodecTests {
     }
   }
 
-  [TestCase(1, 0, "PB")]
   [TestCase(0, 1, "SAC")]
   public void GivenUnsupportedPictureFlags_WhenDecoding_ThenTheModeIsNamed(int pb, int sac, string name) {
     var decoder = IntelH263VideoDecoder.Create(_Stream(128, 96));
@@ -82,6 +81,43 @@ public sealed class IntelH263VideoCodecTests {
       .Bits(0, 32).Bits(0, 32).ToArray();
     Assert.That(Assert.Throws<NotSupportedException>(() => decoder.TryDecode(new CodedPacket(0, bytes), out _))!.Message,
       Does.Contain(name));
+  }
+
+  [TestCase(false)]
+  [TestCase(true)]
+  public void GivenPbMacroblocks_WhenDecoding_ThenThePReferenceSurvives(bool extended) {
+    var decoder = IntelH263VideoDecoder.Create(_Stream(128, 96));
+    var intra = new H263TestStream().PictureHeader(1).FlatIntraMacroblocks(48, 96).ToArray();
+    Assert.That(decoder.TryDecode(new CodedPacket(0, intra), out var reference), Is.True);
+    var pb = new H263TestStream().Bits(0x20, 22).Bits(2, 8).Code("10000")
+      .Bits(extended ? 7 : 1, 3).Code("10001");
+    if (extended)
+      pb.Code("001 0000100000 00001");
+    pb.Bits(8, 5).Bits(0, 1).Bits(1, 3).Bits(0, 2).Bits(0, 1);
+    // Coded P macroblock with MODB: CBPB present, one B vector difference, one coded B block.
+    pb.Coded().Code("1").Code(extended ? "110" : "11").Bits(32, 6)
+      .Code("11").Code("11").Code("11").Code("0111").NotCodedMacroblocks(47);
+    Assert.That(decoder.TryDecode(new CodedPacket(0, pb.ToArray()), out var frame), Is.True);
+    Assert.That(frame.PixelData, Is.EqualTo(reference.PixelData));
+    var next = new H263TestStream().PictureHeader(1, isIntra: false).NotCodedMacroblocks(48).ToArray();
+    Assert.That(decoder.TryDecode(new CodedPacket(0, next), out var after), Is.True);
+    Assert.That(after.PixelData, Is.EqualTo(reference.PixelData));
+  }
+
+  [Test]
+  public void GivenDeblocking_WhenDecodingAnIntraEdge_ThenTheFilteredPictureBecomesTheReference() {
+    var decoder = IntelH263VideoDecoder.Create(_Stream(32, 16));
+    var data = new H263TestStream().Bits(0x20, 22).Bits(0, 8).Code("10000 111 00000")
+      .Code("110 0010000000 00001").Bits(1, 4).Bits(7, 9).Bits(1, 1).Bits(3, 9)
+      .Bits(8, 5).Code("00").FlatIntraMacroblock(96).FlatIntraMacroblock(104).ToArray();
+    Assert.That(decoder.TryDecode(new CodedPacket(0, data), out var frame), Is.True);
+    Assert.That(frame.PixelData[15], Is.EqualTo(99));
+    Assert.That(frame.PixelData[16], Is.EqualTo(101));
+    var next = new H263TestStream().Bits(0x20, 22).Bits(1, 8).Code("10000 111 10000")
+      .Code("110 0000000000 00001").Bits(1, 4).Bits(7, 9).Bits(1, 1).Bits(3, 9)
+      .Bits(8, 5).Code("00").NotCodedMacroblocks(2).ToArray();
+    Assert.That(decoder.TryDecode(new CodedPacket(0, next), out var predicted), Is.True);
+    Assert.That(predicted.PixelData, Is.EqualTo(frame.PixelData));
   }
 
   [Test]
