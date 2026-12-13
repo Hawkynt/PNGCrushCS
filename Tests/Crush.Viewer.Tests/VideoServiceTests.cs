@@ -227,6 +227,52 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void Vp5TranscodesOpensStepsAndConvertsBack() {
+    using var scratch = new ScratchFolder("video-vp5");
+    var requested = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("ZMBV"),
+      Handler = CodecTag.FromCharacters("ZMBV"), Width = 32, Height = 32,
+      TimeBase = new Rational(1, 10), FrameRate = new Rational(10, 1),
+    };
+    var encoder = VideoFormatRegistry.CreateEncoder(requested);
+    var packets = new List<CodedPacket>();
+    for (var i = 0; i < _FRAMES; ++i) {
+      Assert.That(encoder.TryEncode(ViewerTestPictures.Flat(32, 32, (byte)(48 + i * 24), 100, 160), i, out var packet), Is.True);
+      packets.Add(packet);
+    }
+    packets.AddRange(encoder.Flush());
+    var source = new FileInfo(Path.Combine(scratch.Directory.FullName, "source.avi"));
+    File.WriteAllBytes(source.FullName, VideoFormatRegistry.Mux(VideoFormat.Avi, [encoder.DescribeStream()], packets));
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "vp5.avi"));
+    var converted = VideoService.Convert(source, VideoFormat.Avi, CodecTag.FromCharacters("VP50"), target, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    var video = VideoService.Open(target);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.FrameCount, Is.EqualTo(_FRAMES));
+    Assert.That(video.CodecName, Does.Contain("On2 VP5"));
+    var decoded = video.Frame(_FRAMES - 1)!.ToRgb24();
+    Assert.That(video.Frame(0), Is.Not.Null);
+    Assert.That(video.Frame(_FRAMES - 1)!.ToRgb24(), Is.EqualTo(decoded));
+    var back = new FileInfo(Path.Combine(scratch.Directory.FullName, "back.avi"));
+    var saved = VideoService.Convert(target, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), back, overwrite: false);
+    Assert.That(saved.Succeeded, Is.True, saved.Message);
+    Assert.That(_Frames(back), Is.EqualTo(_Frames(target)));
+  }
+
+  [TestCase("vp5-three-key-frames.avi", 25)]
+  [TestCase("vp5-interlaced.avi", 10)]
+  public void RealVp5ClipsOpenAndStep(string name, int count) {
+    var file = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", "Vp5", name));
+    Assert.That(file.Exists, Is.True);
+    var video = VideoService.Open(file);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.FrameCount, Is.EqualTo(count));
+    var last = video.Frame(count - 1)!.ToRgb24();
+    Assert.That(video.Frame(0), Is.Not.Null);
+    Assert.That(video.Frame(count - 1)!.ToRgb24(), Is.EqualTo(last));
+  }
+
+  [Test]
   public void ChangingTheCodecReEncodesEveryFrame() {
     using var scratch = new ScratchFolder("video-transcode");
     var (file, pictures) = _Film(scratch.Directory, "clip.avi");
