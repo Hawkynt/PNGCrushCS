@@ -5,6 +5,7 @@ using System.IO;
 using System.Numerics;
 using FileFormat.Codecs.Arriraw;
 using FileFormat.Core;
+using Hawkynt.FileFormats.Video;
 
 namespace FileFormat.Codecs.Tests;
 
@@ -90,6 +91,27 @@ public sealed class ArrirawHdeEssenceTests {
     var frame = ArrirawHdeEssence.Decode(bytes.ToArray(), 2, 2, 13, RawCfaPattern.Grbg);
     Assert.That(_Sample(frame, 0, 0), Is.EqualTo(8191));
     Assert.That(_Sample(frame, 1, 1), Is.EqualTo(8191));
+  }
+
+  [TestCase("GRBg", RawCfaPattern.Grbg)]
+  [TestCase("gBRG", RawCfaPattern.Gbrg)]
+  [TestCase("RGgB", RawCfaPattern.Rggb)]
+  [TestCase("BgGR", RawCfaPattern.Bggr)]
+  [Category("Unit")]
+  public void MxfHdeInfersPhaseFromTheExplicitPlaneIds(string ids, RawCfaPattern phase) {
+    var data = _Frame(1, (_, _) => [1, 1]);
+    for (var p = 0; p < 4; ++p)
+      data[13 + 10 * p] = (byte)ids[p];
+
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("AH12"),
+      CodecId = "urn:smpte:ul:060e2b34.0401010d.04010201.02010201",
+      BitsPerPixel = 12, Width = 34, Height = 4,
+    };
+    var decoder = VideoFormatRegistry.CreateDecoder(stream);
+    Assert.That(decoder.TryDecode(new(0, data), out var frame), Is.True);
+    Assert.That(frame.CfaInfo, Is.EqualTo(new RawCfaInfo(phase, 12)));
+    Assert.That(frame.PixelData, Is.EqualTo(new byte[34 * 4 * 2]));
   }
 
   private static ushort _Sample(RawImage frame, int x, int y)
