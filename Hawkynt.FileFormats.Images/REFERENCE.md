@@ -42737,6 +42737,27 @@ Implements `IEquatable<ZxTimexFile>`, `IImageFormatMetadata<ZxTimexFile>`, `IIma
 | --- | --- | --- |
 | `ToBytes` | `static byte[] ToBytes(ZxTimexFile file)` |  |
 
+### Namespace `FileFormat.ZxTimexUlaPlus`
+
+[`ZxTimexUlaPlusFile`](#zxtimexulaplusfile)
+
+#### `ZxTimexUlaPlusFile`
+
+Implements `IEquatable<ZxTimexUlaPlusFile>`, `IImageFormatMetadata<ZxTimexUlaPlusFile>`, `IImageFormatReader<ZxTimexUlaPlusFile>`, `IImageFormatWriter<ZxTimexUlaPlusFile>`, `IImageFromRawImage<ZxTimexUlaPlusFile>`, `IImageInfoReader<ZxTimexUlaPlusFile>`, `IImageToRawImage<ZxTimexUlaPlusFile>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `AttributeData` | `byte[] AttributeData { get; init; }` |  |
+| `BitmapData` | `byte[] BitmapData { get; init; }` |  |
+| `Height` | `int Height { get; }` |  |
+| `PaletteData` | `byte[] PaletteData { get; init; }` |  |
+| `Width` | `int Width { get; }` |  |
+| `FromRawImage` | `static ZxTimexUlaPlusFile FromRawImage(RawImage image)` |  |
+| `FromSpan` | `static ZxTimexUlaPlusFile FromSpan(ReadOnlySpan<byte> data)` |  |
+| `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` |  |
+| `ToBytes` | `static byte[] ToBytes(ZxTimexUlaPlusFile file)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(ZxTimexUlaPlusFile file)` |  |
+
 ### Namespace `FileFormat.ZxTrefiBorderScreen`
 
 [`ZxTrefiBorderScreenFile`](#zxtrefiborderscreenfile) · [`ZxTrefiBorderScreenReader`](#zxtrefiborderscreenreader) · [`ZxTrefiBorderScreenWriter`](#zxtrefiborderscreenwriter)
@@ -43899,11 +43920,12 @@ Implements `IEquatable<FormatEntry>`.
 | `ZxSnapshot` | `912` |  |
 | `ZxSpectrum` | `913` |  |
 | `ZxTimex` | `914` |  |
-| `ZxTrefiBorderScreen` | `915` |  |
-| `ZxTricolor` | `916` |  |
-| `ZxUlaPlus` | `917` |  |
-| `ZxUnoRadastan` | `918` |  |
-| `ZzRough` | `919` |  |
+| `ZxTimexUlaPlus` | `915` |  |
+| `ZxTrefiBorderScreen` | `916` |  |
+| `ZxTricolor` | `917` |  |
+| `ZxUlaPlus` | `918` |  |
+| `ZxUnoRadastan` | `919` |  |
+| `ZzRough` | `920` |  |
 
 #### `MagicSignature`
 
