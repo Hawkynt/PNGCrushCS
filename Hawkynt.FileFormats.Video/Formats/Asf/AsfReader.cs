@@ -178,7 +178,7 @@ public static class AsfReader {
   private sealed class AsfHeaderContents {
     public AsfFileProperties FileProperties { get; set; }
     public bool HasFileProperties { get; set; }
-    public bool HasDvrMsAudio { get; set; }
+    public bool HasDvrMsStream { get; set; }
     public bool HasEncryptedStream { get; set; }
     public List<AsfStreamDeclaration> Streams { get; } = [];
     public Dictionary<int, AsfExtendedStream> ExtendedStreams { get; } = [];
@@ -252,7 +252,7 @@ public static class AsfReader {
       // is not a broken file, it is a file written by something that knew one more object than this.
     }
 
-    if (contents.HasDvrMsAudio && contents.HasEncryptedStream)
+    if (contents.HasDvrMsStream && contents.HasEncryptedStream)
       throw new NotSupportedException("DVR-MS DRM-protected recording is not supported.");
 
     if (!contents.HasFileProperties)
@@ -315,6 +315,7 @@ public static class AsfReader {
 
     if (AsfGuid.Equals(span, AsfGuid.VideoMedia)) {
       declaration = _ReadVideoStream(number, typeSpecific);
+      contents.HasDvrMsStream |= declaration.Codec == CodecTag.FromCharacters("DVR ");
       return true;
     }
 
@@ -328,7 +329,7 @@ public static class AsfReader {
     }
 
     if (AsfGuid.Equals(span, AsfGuid.BinaryMedia) && AsfGuid.Equals(typeSpecific.Span, DvrMsAttributes.AudioMedia)) {
-      contents.HasDvrMsAudio = true;
+      contents.HasDvrMsStream = true;
       // The embedded media type precedes the WAVEFORMATEX by 64 bytes.
       if (typeSpecific.Length < 64 + 18)
         throw new InvalidDataException($"DVR-MS audio stream {number} has a truncated embedded media type.");

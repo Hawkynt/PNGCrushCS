@@ -54,6 +54,7 @@ public sealed class Mpeg2VideoDecoder : IVideoCodecDecoder<Mpeg2VideoDecoder> {
 
   private static readonly CodecTag[] _Tags = [
     CodecTag.FromCharacters("MPG2"),
+    CodecTag.FromCharacters("DVR "),
     CodecTag.FromCharacters("MPEG"),
     CodecTag.FromCharacters("mp2v"),
     CodecTag.FromCharacters("m2v1"),
