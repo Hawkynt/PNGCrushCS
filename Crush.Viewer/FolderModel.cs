@@ -53,7 +53,8 @@ internal sealed class FolderModel {
   /// no disk access at all — and a header read only for the ones it does not.
   /// </remarks>
   internal static bool IsReadable(FileInfo file)
-    => _readableExtensions.Value.Contains(file.Extension) || _HasReadableHeader(file);
+    => (!file.Extension.Equals(".dat", StringComparison.OrdinalIgnoreCase) && _readableExtensions.Value.Contains(file.Extension))
+       || _HasReadableHeader(file);
 
   /// <summary>Lists a folder and selects <paramref name="select"/> in it if it is there.</summary>
   internal void Open(DirectoryInfo folder, FileInfo? select = null) {
@@ -137,7 +138,9 @@ internal sealed class FolderModel {
       var read = stream.ReadAtLeast(header, header.Length, throwOnEndOfStream: false);
       var format = FormatRegistry.DetectFromBytes(header.AsSpan(0, read));
       return (format != ImageFormat.Unknown && FormatRegistry.GetEntry(format)?.SupportsRead == true)
-        || VideoService.HasVideoHeader(header.AsSpan(0, read));
+        || VideoService.HasVideoHeader(header.AsSpan(0, read))
+        || (header.AsSpan(0, read).StartsWith("luo "u8)
+            && Hawkynt.FileFormats.Video.VideoFormatRegistry.Detect(file) == Hawkynt.FileFormats.Video.VideoFormat.LuoDat);
     } catch (IOException) {
       return false;
     } catch (UnauthorizedAccessException) {

@@ -5421,6 +5421,12 @@ No pixel decoder or encoder is registered. See
 [the investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#igcodec-igc1igc4-container-contract-and-missing-bitstream-specification)
 for source provenance and remaining validation.
 
+### Luo CCTV DAT (read-only)
+
+Rung 1: FFmpeg's LGPL-2.1-or-later [luodatdec.c](https://ffmpeg.org/doxygen/trunk/luodatdec_8c_source.html), copyright 2020 Paul B Mahol. See the [layout and provenance](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/LuoDat/SPEC.md).
+Synthetic records test multi-camera packet order, 64-bit PTS, key flags, strict signature probing, zero-length termination and bounded damage recovery.
+The independently documented [16-camera sample](https://github.com/tracewind-world/multicam-dump-player/blob/a52da4794958619d31e6aaa35a9d972419b97899/docs/FORMAT.md) is not bundled. The opt-in LUODAT_SAMPLES test compares ffprobe raw packet sizes, SHA-256, timestamps, flags, stream indices and time bases. It has not yet been executed on the sample. No proprietary writer or audio/index interpretation is claimed.
+
 ## 📜 License
 
 LGPL-3.0-or-later.

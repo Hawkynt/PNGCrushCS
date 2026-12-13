@@ -121,6 +121,8 @@ registry generator, and held to what it says by
 which writes a clip into the container and requires the named tool to decode a frame of it back at
 the size that went in.
 
+Luo CCTV DAT is deliberately read-only: the documented layout carries H.264 camera packets but defines no audio framing, DTS, duration, recorder metadata or on-disk seek index. The reader scans record boundaries to recover after damage; writing proprietary recordings and real-sample decoder coverage remain unverified.
+
 ### Codec support
 
 Every codec the package registers has a row, and the name in the first column is the codec's own
