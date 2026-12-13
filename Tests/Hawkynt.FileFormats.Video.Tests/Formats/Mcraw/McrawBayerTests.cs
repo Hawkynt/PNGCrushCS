@@ -43,10 +43,10 @@ public sealed class McrawBayerTests {
     Assert.Throws<InvalidDataException>(() => decoder.TryDecode(packet with { Data = data[..^1] }, out _));
   }
 
-  [TestCase(64, 4)]
-  [TestCase(70, 5)]
+  [TestCase(64, 4, 7)]
+  [TestCase(70, 5, 6)]
   [Category("Unit")]
-  public void CurrentEncoderPreservesVaryingMosaicAndCropsPadding(int width, int height) {
+  public void EncoderPreservesVaryingMosaicAndSelectsSafePacking(int width, int height, int compression) {
     var data = new byte[width * height * 2];
     for (var i = 0; i < width * height; ++i)
       BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(i * 2), (ushort)((i * 197 + i / width * 29) & 4095));
@@ -54,6 +54,8 @@ public sealed class McrawBayerTests {
       CfaInfo = new(RawCfaPattern.Gbrg, 12), PixelData = data };
     var encoder = McrawVideoEncoder.Create(_Stream(width, height));
     Assert.That(encoder.TryEncode(image, 123, out var packet), Is.True);
+    using var metadata = System.Text.Json.JsonDocument.Parse(packet.ContainerPrivateData);
+    Assert.That(metadata.RootElement.GetProperty("compressionType").GetInt32(), Is.EqualTo(compression));
     var file = VideoIO.Mux<McrawWriter>([encoder.DescribeStream()], [packet]);
     var decoded = VideoFormatRegistry.DecodeFrames(file).Single();
     Assert.That(decoded.Image.PixelData, Is.EqualTo(data));
