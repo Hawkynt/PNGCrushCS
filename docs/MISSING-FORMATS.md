@@ -49,7 +49,7 @@ issue quotes the recorded blocker and the route around it.
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 9 | 0 | 0 | 9 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 6 | 6 | 0 | 12 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 1 | 0 | 1 |
-| **All** | | **549** | **135** | **246** | **1** | **929** |
+| **All** | | **549** | **135** | **245** | **1** | **928** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -1015,7 +1015,6 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Mobiclip MODS (Nintendo DS) | Container | `.mods` | demux + mux | partial — opaque packet copy; native video/audio decoding and separation pending | low | [#1462](https://github.com/Hawkynt/PNGCrushCS/issues/1462) |
 | MVR CCTV | Container | `.mvr` | demux + mux | missing | low | [#1471](https://github.com/Hawkynt/PNGCrushCS/issues/1471) |
 | NuppelVideo / MythTV NUV | Container | `.nuv` | demux + mux | partial | low | [#1473](https://github.com/Hawkynt/PNGCrushCS/issues/1473) |
-| NXV (Adragon MP4 watch) | Container | `.nxv` | demux + mux | missing | low | [#1475](https://github.com/Hawkynt/PNGCrushCS/issues/1475) |
 | Panasonic WJ-RT416 DVR (RT4) | Container | `.rt4` | native demux (read-only) | partial: elementary-stream recovery only | low | [#1478](https://github.com/Hawkynt/PNGCrushCS/issues/1478) |
 | Silicon Graphics Movie (MV) | Container | `.mv`, `.mov` | demux + mux | partial | low | [#1489](https://github.com/Hawkynt/PNGCrushCS/issues/1489) |
 | VGM / XVD (VideoGram) | Container | `.vgm`, `.vg2`, `.xvd` | demux + mux | partial: documented demux, oracle/index unverified | low | [#1496](https://github.com/Hawkynt/PNGCrushCS/issues/1496) |
