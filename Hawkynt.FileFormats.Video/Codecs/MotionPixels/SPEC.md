@@ -8,7 +8,7 @@ Bits are most significant first inside little-endian 32-bit words; an incomplete
 
 ## Writer subset
 
-Write independent RGB555-quantized pictures with fill rectangles and zero delta codes. Equal-colour rectangles are coalesced; when more than 4095 large rectangles and 4095 small rectangles would be needed, use an independently coded adaptive-delta picture instead. Identical quantized frames may repeat. The writer emits explicit two-byte configuration and AVI handler tags; no claim of stock AVI recognition is made without an oracle result. The fill form has at most seven units of error per 8-bit RGB channel; the delta fallback is lossy and not subject to that bound. Alpha is discarded.
+Write independent RGB555-quantized pictures with fill rectangles and zero delta codes. Equal-colour rectangles are coalesced; when more than 4095 large rectangles and 4095 small rectangles would be needed, use an independently coded adaptive-delta picture instead. The writer currently emits independent frames, including identical inputs. The writer emits explicit two-byte configuration and AVI handler tags; no claim of stock AVI recognition is made without an oracle result. The fill form has at most seven units of error per 8-bit RGB channel; the delta fallback is lossy and not subject to that bound. Alpha is discarded.
 
 ## Observable behaviour
 

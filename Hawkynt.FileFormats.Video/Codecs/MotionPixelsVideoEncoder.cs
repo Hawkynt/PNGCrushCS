@@ -12,7 +12,7 @@ namespace FileFormat.Codecs;
 /// <remarks>Independent pictures use exact quantized fills when the rectangle counts allow it.
 /// Dense pictures fall back to a fixed eight-symbol Huffman tree and predictive quantization.
 /// Native MVI wrapping and independent decoder verification are not yet established.</remarks>
-[VerifiedBy(ConformanceOracle.None)]
+[VerifiedBy()]
 public sealed class MotionPixelsVideoEncoder : IVideoCodecEncoder<MotionPixelsVideoEncoder> {
   private static readonly int[] _Symbols = [0, 2, 4, 6, 7, 9, 11, 14];
   private readonly MediaStreamInfo _stream;
@@ -21,6 +21,9 @@ public sealed class MotionPixelsVideoEncoder : IVideoCodecEncoder<MotionPixelsVi
 
   public static string CodecName => "Motion Pixels Video";
   public static CodecTag Codec => CodecTag.FromCharacters("MVI1");
+  public static bool Accepts(MediaStreamInfo stream) => stream.Kind == MediaStreamKind.Video
+    && (MotionPixelsVideoDecoder.IsTag(stream.Codec) || MotionPixelsVideoDecoder.IsTag(stream.Handler)
+      || string.Equals(stream.CodecId, "motionpixels", StringComparison.OrdinalIgnoreCase));
 
   public static MotionPixelsVideoEncoder Create(MediaStreamInfo stream) {
     ArgumentNullException.ThrowIfNull(stream);
@@ -33,7 +36,8 @@ public sealed class MotionPixelsVideoEncoder : IVideoCodecEncoder<MotionPixelsVi
   private MotionPixelsVideoEncoder(MediaStreamInfo stream) {
     this._width = stream.Width;
     this._height = stream.Height;
-    var tag = MotionPixelsVideoDecoder.IsTag(stream.Codec) ? stream.Codec : Codec;
+    var tag = MotionPixelsVideoDecoder.IsTag(stream.Codec) ? stream.Codec
+      : MotionPixelsVideoDecoder.IsTag(stream.Handler) ? stream.Handler : Codec;
     var format = new byte[42];
     BinaryPrimitives.WriteUInt32LittleEndian(format, 40);
     BinaryPrimitives.WriteInt32LittleEndian(format.AsSpan(4), this._width);

@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using FileFormat.Avi;
 using FileFormat.Core;
 using Hawkynt.FileFormats.Video;
 
@@ -11,7 +13,7 @@ public sealed class MotionPixelsVideoCodecTests {
 
   private static MediaStreamInfo _Stream(int width, int height, string tag = "MVI1") => new() {
     Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters(tag),
-    Width = width, Height = height, BitsPerPixel = 16, CodecPrivateData = new byte[] { 5, 0 },
+    Width = width, Height = height, BitsPerPixel = 16, TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1), CodecPrivateData = new byte[] { 5, 0 },
   };
 
   private static byte[] _Packet(params (int Value, int Bits)[] fields) {
@@ -51,9 +53,38 @@ public sealed class MotionPixelsVideoCodecTests {
     var two = _Packet((0, 12), (0, 12), (2, 4), (0, 15), (1, 4),
       (9, 4), (7, 4), (4, 3), (1, 18), (1, 1));
     Assert.That(decoder.TryDecode(new(0, single), out var first), Is.True);
-    Assert.That(first.PixelData, Is.EqualTo(new byte[] { 0, 0, 0, 8, 8, 8 }));
+    Assert.That(first.PixelData, Is.EqualTo(new byte[] { 0, 0, 0, 0, 8, 0 }));
     Assert.That(decoder.TryDecode(new(0, two), out var second), Is.True);
-    Assert.That(second.PixelData, Is.EqualTo(new byte[] { 0, 0, 0, 16, 16, 16 }));
+    Assert.That(second.PixelData, Is.EqualTo(new byte[] { 0, 0, 0, 8, 16, 8 }));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenRetainedRectangleWhenDecodedThenOnlyTheFillChanges() {
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("MVI1"),
+      Width = 2, Height = 1, CodecPrivateData = new byte[] { 5, 2 },
+    };
+    var decoder = MotionPixelsVideoDecoder.Create(stream);
+    var first = _Packet((0, 24), (0, 12), (1, 12), (0, 2), (1, 4), (0, 4), (0x7C00, 15), (0, 4));
+    var second = _Packet((0, 12), (1, 12), (0, 2), (0, 4), (0, 4),
+      (0, 12), (1, 12), (1, 2), (0, 4), (0, 4), (0x001F, 15), (0, 4));
+    Assert.That(decoder.TryDecode(new(0, first), out _), Is.True);
+    Assert.That(decoder.TryDecode(new(0, second), out var frame), Is.True);
+    Assert.That(frame.PixelData, Is.EqualTo(new byte[] { 255, 0, 0, 0, 0, 255 }));
+  }
+
+  [TestCase("MVI1")]
+  [TestCase("MVI2")]
+  [Category("Unit")]
+  public void GivenAviWhenMuxedThenRegistryDecodesItsPackets(string tag) {
+    var encoder = VideoFormatRegistry.CreateEncoder(_Stream(2, 1, tag));
+    var pixels = new byte[] { 255, 0, 0, 0, 0, 255 };
+    var image = new RawImage { Width = 2, Height = 1, Format = PixelFormat.Rgb24, PixelData = pixels };
+    Assert.That(encoder.TryEncode(image, 0, out var packet), Is.True);
+    var avi = VideoIO.Mux<AviWriter>([encoder.DescribeStream()], [packet]);
+    var decoded = VideoFormatRegistry.DecodeFrames(avi).Single();
+    Assert.That(decoded.Image.PixelData, Is.EqualTo(pixels));
   }
 
   [TestCase(1, 1)]

@@ -28,10 +28,18 @@ public sealed class MotionPixelsVideoDecoder : IVideoCodecDecoder<MotionPixelsVi
     ArgumentNullException.ThrowIfNull(stream);
     ValidateSize(stream.Width, stream.Height);
     var data = stream.CodecPrivateData.Span;
-    if (data.Length >= 42)
-      data = data[40..];
-    else if (data.Length >= 40)
-      data = data[16..18]; // AVI biCompression flags, with the codec identified by strh handler.
+    if (data.Length >= 40) {
+      var compression = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(data[16..]);
+      if (IsTag(new(compression))) {
+        if (data.Length < 42)
+          throw new InvalidDataException("Motion Pixels AVI with a FourCC compression field requires two configuration bytes.");
+        data = data[40..];
+      } else {
+        if ((compression & 0xF600) != 0)
+          throw new NotSupportedException("Motion Pixels AVI still-frame, dynamic downsampling, orientation, trial watermark and single-field modes are not supported.");
+        data = data[16..18];
+      }
+    }
     if (data.Length < 2)
       throw new InvalidDataException("Motion Pixels requires two codec configuration bytes.");
     return new(stream.Width, stream.Height, data[0], data[1]);
