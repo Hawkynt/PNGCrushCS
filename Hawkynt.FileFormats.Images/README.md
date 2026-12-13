@@ -517,6 +517,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | LastWordFont | `.f80` | ✅ | ✅ | — | — | — | recoil2png |
 | LdPic | `.bbg` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | LightWorkImage | `.lwi` | ✅ | ✅ | — | — | — | none |
+| LispMachineBitmap | `.lispm` | ✅ | ✅ | ✅ | — | — | none |
 | LogoPainter | `.lp3` | ✅ | ✅ | — | — | — | recoil2png |
 | LogoSys | `.sys`, `.logo` | ✅ | ✅ | — | — | — | none |
 | LotusManuscript | `.bit`, `.rle` | ✅ | ✅ | ✅ | — | — | none |
