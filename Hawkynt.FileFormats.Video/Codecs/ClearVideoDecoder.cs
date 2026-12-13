@@ -170,7 +170,7 @@ public sealed class ClearVideoDecoder : IVideoCodecDecoder<ClearVideoDecoder> {
       }
   }
 
-  private static void _ReadBlock(ref Bits bits, Span<short> block, bool hasAc, int quant) {
+  private static void _ReadBlock(ref Bits bits, scoped Span<short> block, bool hasAc, int quant) {
     block.Clear();
     block[0] = (short)bits.Vlc(ClearVideoTables.Dc);
     if (!hasAc)
@@ -334,14 +334,14 @@ public sealed class ClearVideoDecoder : IVideoCodecDecoder<ClearVideoDecoder> {
   }
 
   private ref struct Bits(ReadOnlySpan<byte> data) {
-    private int _position;
+    private long _position;
 
     public int Read(int count) {
       if ((long)this._position + count > (long)data.Length * 8)
         throw new InvalidDataException("Truncated ClearVideo entropy data.");
       var value = 0;
       for (var i = 0; i < count; ++i, ++this._position)
-        value = (value << 1) | ((data[this._position >> 3] >> (7 - (this._position & 7))) & 1);
+        value = (value << 1) | ((data[(int)(this._position >> 3)] >> (7 - (int)(this._position & 7))) & 1);
       return value;
     }
 
