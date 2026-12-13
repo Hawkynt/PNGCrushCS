@@ -200,6 +200,10 @@ public static class VideoFormatRegistry {
     if (FileFormat.LuoDat.LuoDatContainer.MatchesSignature(data.Span) == true)
       return VideoFormat.LuoDat;
 
+    // SMV's video header follows the WAVE audio, potentially megabytes beyond the sniff window.
+    if (FileFormat.Smv.SmvContainer.MatchesSignature(data.Span) == true)
+      return VideoFormat.Smv;
+
     var header = data.Length > _HEADER_READ_SIZE ? data[.._HEADER_READ_SIZE] : data;
 
     foreach (var entry in _detectionOrder) {
@@ -257,6 +261,9 @@ public static class VideoFormatRegistry {
 
     if (detected != VideoFormat.Unknown)
       return detected;
+
+    if (FileFormat.Smv.SmvContainer.MatchesFile(stream))
+      return VideoFormat.Smv;
 
     if (stream.Length > _HEADER_READ_SIZE && stream.CanSeek) {
       Span<byte> trailer = stackalloc byte[FileFormat.Filmstrip.FilmstripContainer.TrailerLength];
