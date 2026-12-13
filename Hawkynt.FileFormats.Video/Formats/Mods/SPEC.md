@@ -67,4 +67,11 @@ audio boundary. The mobipeg retail sample corpus contains N2 and N3 files. Heade
 and index geometry was inspected against all five public sample cuts; their
 video payloads are not redistributed here. Optional external sample tests
 use a user-provided directory. Hardware, decoded pixel and audio comparisons
-remain unverified. Synthetic packet payloads test framing, not decoding.
+remain unverified. Synthetic framing fixtures include arbitrary payloads; a
+separate external oracle fixture uses a legal 16x16 intra picture with one
+macroblock, quantizer 12, zero residual mask (Exp-Golomb 0), and DC
+prediction mode 3 for luma and chroma. In the native YUV420 planes all
+384 samples must equal 128. Its 17 bits are stored MSB-first in 16-bit
+little-endian words, padded to four bytes: `2D 86 00 80`. This is a fixed
+fixture, not a general-purpose Mobiclip encoder. It follows FFmpeg's
+LGPL-2.1-or-later `libavcodec/mobiclip.c` intra syntax.
