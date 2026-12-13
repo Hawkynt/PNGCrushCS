@@ -1,0 +1,22 @@
+LEAD MCMP decoder and entropy tables
+
+Adapted from FFmpeg (https://github.com/FFmpeg/FFmpeg):
+  libavcodec/leaddec.c, libavcodec/leaddata.h
+  Copyright (c) 2023 Peter Ross (leaddec.c)
+  libavcodec/jpegtabs.h, libavcodec/jpegquanttables.c
+  Copyright (c) 2000, 2001 Fabrice Bellard
+  Copyright (c) 2003 Alex Beregszaszi
+  Copyright (c) 2003-2004 Michael Niedermayer
+
+FFmpeg is free software; you can redistribute it and/or modify it under
+the terms of the GNU Lesser General Public License as published by the
+Free Software Foundation; either version 2.1 of the License, or (at your
+option) any later version.
+
+FFmpeg is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License for
+more details.
+
+The converted files are distributed under LGPL-3.0-or-later, as permitted
+by the upstream grant. See the repository license.
