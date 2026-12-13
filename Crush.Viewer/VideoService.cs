@@ -278,6 +278,9 @@ internal static class VideoService {
   private static (IReadOnlyList<ContainerFile> Files, string Summary) _Transcode(
     VideoDocument document, VideoFormat container, string fileName, CodecTag codec, Action<int, int>? progress, CancellationToken token) {
     var source = document.Video;
+    // The registry's MLVR encoder takes CFA directly; the viewer's other registered
+    // encoders use display pixels (CineForm's explicit Bayer mode is a separate API).
+    var retainMosaic = codec.EqualsIgnoringCase(CodecTag.FromCharacters("MLVR"));
     var requested = new MediaStreamInfo {
       Index = source.Index,
       Kind = MediaStreamKind.Video,
@@ -285,6 +288,8 @@ internal static class VideoService {
       Handler = codec,
       Width = source.Width,
       Height = source.Height,
+      BitsPerPixel = retainMosaic && source.Codec == CodecTag.FromCharacters("LJ92")
+        ? source.BitsPerPixel : 0,
       TimeBase = source.TimeBase,
       FrameRate = source.FrameRate,
       DeclaredFrameCount = source.DeclaredFrameCount,
@@ -295,14 +300,21 @@ internal static class VideoService {
     var encoder = VideoFormatRegistry.CreateEncoder(requested);
     var packets = new List<CodedPacket>();
     var count = 0;
+    var developed = false;
     foreach (var frame in document.AllFrames(token)) {
       progress?.Invoke(count, document.FrameCount);
-      if (encoder.TryEncode(frame, count, out var packet))
+      var codingFrame = frame;
+      if (!retainMosaic && frame.Format == PixelFormat.Cfa16) {
+        codingFrame = ImageBridge.DevelopForDisplay(frame);
+        developed = true;
+      }
+      if (encoder.TryEncode(codingFrame, count, out var packet))
         packets.Add(packet);
       ++count;
     }
     packets.AddRange(encoder.Flush());
 
+    var development = developed ? "; CFA developed to RGB24" : "";
     var described = encoder.DescribeStream();
     var others = document.Streams.Where(s => s.Index != source.Index).ToList();
     var otherPackets = others.Count == 0
@@ -315,14 +327,14 @@ internal static class VideoService {
       try {
         var streams = document.Streams.Select(s => s.Index == source.Index ? described : s).ToList();
         var merged = packets.Concat(otherPackets).OrderBy(static p => p.DecodeTimestamp ?? p.PresentationTimestamp ?? 0).ToList();
-        return (_Mux(container, fileName, streams, merged), $"{count} frames re-encoded, {others.Count} other stream(s) copied");
+        return (_Mux(container, fileName, streams, merged), $"{count} frames re-encoded, {others.Count} other stream(s) copied{development}");
       } catch (Exception) {
         // fall through to video alone
       }
 
     var summary = others.Count == 0
-      ? $"{count} frames re-encoded"
-      : $"{count} frames re-encoded; the {container} container would not carry the other {others.Count} stream(s)";
+      ? $"{count} frames re-encoded{development}"
+      : $"{count} frames re-encoded{development}; the {container} container would not carry the other {others.Count} stream(s)";
     return (_Mux(container, fileName, [described], packets), summary);
   }
 

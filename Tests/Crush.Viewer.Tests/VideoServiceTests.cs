@@ -185,10 +185,23 @@ public sealed class VideoServiceTests {
     Assert.That(VideoFormatRegistry.ReadPackets(File.ReadAllBytes(copy.FullName)).Select(p => p.Data.ToArray()),
       Is.EqualTo(VideoFormatRegistry.ReadPackets(File.ReadAllBytes(target.FullName)).Select(p => p.Data.ToArray())));
     var back = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
-    // BI_RGB explicitly converts CFA to display RGB. ZMBV deliberately refuses this precision loss.
+    // Explicit viewer transcoding develops the sensor mosaic before invoking a display codec.
     result = VideoService.Convert(new FileInfo(target.FullName), VideoFormat.Avi, CodecTag.None, back, overwrite: false);
     Assert.That(result.Succeeded, Is.True, result.Message);
-    Assert.That(_Frames(back), Is.EqualTo(_Frames(new FileInfo(target.FullName))));
+    Assert.That(result.Message, Does.Contain("CFA developed"));
+    var expected = VideoFormatRegistry.DecodeFrames(new FileInfo(target.FullName))
+      .Select(f => ImageBridge.DevelopForDisplay(f.Image).ToRgb24()).ToList();
+    Assert.That(_Frames(back), Is.EqualTo(expected));
+
+    var first = video.Frame(0)!;
+    var developed = ImageBridge.DevelopForDisplay(first);
+    Assert.That(ImageBridge.ToArgb(first), Is.EqualTo(ImageBridge.ToArgb(developed)));
+    Assert.That(ImageBridge.ToThumbnailArgb(first, 8), Is.EqualTo(ImageBridge.ToThumbnailArgb(developed, 8)));
+    var png = new FileInfo(Path.Combine(scratch.Directory.FullName, "first.png"));
+    var exported = ConversionService.Convert(new FileInfo(target.FullName), FormatRegistry.GetEntry(ImageFormat.Png)!, png, overwrite: false);
+    Assert.That(exported.Succeeded, Is.True, exported.Message);
+    Assert.That(FormatRegistry.Read(png)!.ToRgb24(), Is.EqualTo(expected[0]));
+    Assert.That(first.Format, Is.EqualTo(PixelFormat.Cfa16));
   }
 
   [Test]

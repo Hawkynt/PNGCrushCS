@@ -1,5 +1,6 @@
 using System;
 using FileFormat.Core;
+using FileFormat.Dng;
 using Hawkynt.NativeForms.Backends;
 using Hawkynt.NativeForms.Drawing;
 
@@ -9,14 +10,25 @@ namespace Crush.Viewer;
 /// <remarks>
 /// The toolkit hands a backend an <c>int[]</c> of 0xAARRGGBB values and gives back an opaque
 /// <see cref="IImage"/> that only reports its size, so every conversion has to happen on this side.
-/// <see cref="RawImage.ToBgra32"/> already normalises indexed, grayscale and high-depth sources, which
-/// is why nothing here needs to know about pixel formats.
+/// <see cref="RawImage.ToBgra32"/> normalises display-oriented formats; a sensor mosaic first needs
+/// the camera RAW developer rather than a pixel-layout conversion.
 /// </remarks>
 internal static class ImageBridge {
 
+  /// <summary>Develops a Bayer mosaic for display without changing the original sensor samples.</summary>
+  /// <remarks>Reuse the in-memory DNG sensor renderer with its neutral full-range calibration.
+  /// No DNG file is written; callers that export sensor data retain the original mosaic.</remarks>
+  internal static RawImage DevelopForDisplay(RawImage source) {
+    if (source.Format != PixelFormat.Cfa16)
+      return source;
+    if (source.CfaInfo == null || !source.HasEnoughPixelData)
+      throw new InvalidOperationException("A CFA picture needs its Bayer phase, precision and complete samples.");
+    return DngFile.ToRawImage(DngFile.FromRawImage(source));
+  }
+
   /// <summary>Packs a picture into the toolkit's 0xAARRGGBB layout.</summary>
   internal static int[] ToArgb(RawImage source) {
-    var bgra = source.ToBgra32();
+    var bgra = DevelopForDisplay(source).ToBgra32();
     var count = source.Width * source.Height;
     var argb = new int[count];
     for (var i = 0; i < count; ++i) {
@@ -50,7 +62,7 @@ internal static class ImageBridge {
     var offsetX = (edge - targetWidth) / 2;
     var offsetY = (edge - targetHeight) / 2;
 
-    var bgra = source.ToBgra32();
+    var bgra = DevelopForDisplay(source).ToBgra32();
     var stride = source.Width * 4;
 
     for (var y = 0; y < targetHeight; ++y) {

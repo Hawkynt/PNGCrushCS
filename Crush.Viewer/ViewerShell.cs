@@ -875,7 +875,7 @@ internal sealed class ViewerShell : Form {
         return;
       }
 
-      var shown = DisplayFilterPipeline.Apply(this._raw, this._filterOverride ?? this._formatFilter);
+      var shown = DisplayFilterPipeline.Apply(ImageBridge.DevelopForDisplay(this._raw), this._filterOverride ?? this._formatFilter);
       shown = _ApplyPixelAspect(shown, this._pixelAspect);
 
       var previous = this._displayed;
