@@ -3649,6 +3649,24 @@ container-boundary specification, not a recovered compressed-bitstream specifica
   provide enough information to implement either compression generation. No vendor code,
   binary, or sample is redistributed here.
 
+### Oracle acquisition constraints
+
+The [MPlayer VfW documentation](https://uw714doc.xinuos.com/en/MPlayer/menc-feat-video-for-windows.html)
+lists another binary named `msulvc06.DLL` with MD5 `294bf9288f2f127bb86f00bfcc9ccdda`
+and reports Windows playback but not MPlayer decoding. The archive's historical notes also
+distinguish their modified binary from the original listed above and report an encoder crash.
+These reports do not establish that either the decoder or encoder works under Wine today.
+Start with the unmodified, checksum-identified DLL on an isolated 32-bit Windows VfW host;
+do not silently substitute a different build or modified binary.
+
+For each compression generation, acquire strictly lossless RGB24 vectors first: a constant
+picture, single-channel gradients, a deterministic high-entropy picture, identical consecutive
+pictures, one changed pixel and a translated rectangle. Record the encoder settings and full
+stream format, packet boundaries and key-frame flags, and compare the decoded bytes in a
+documented row order and stride. Repeat with forced key frames and then with inter-frame
+prediction enabled. Only after these vectors match should the remaining input formats and
+lossy preprocessing modes be investigated. None of these vectors has yet been captured.
+
 ### Observable behaviour at the supported boundary
 
 - Given an AVI video stream with `biCompression = MSUD`, when it is demuxed, then the
