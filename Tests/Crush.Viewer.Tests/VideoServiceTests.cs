@@ -131,6 +131,50 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void DvrMsNativeVideo_OpensStepsAndRemuxes() {
+    using var scratch = new ScratchFolder("video-dvr-ms");
+    const int frames = 6;
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("MPG2"),
+      Width = 32, Height = 16, TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
+    };
+    var encoder = VideoFormatRegistry.CreateEncoder(stream);
+    var packets = new List<CodedPacket>();
+    for (var i = 0; i < frames; ++i)
+      if (encoder.TryEncode(ViewerTestPictures.Flat(32, 16, (byte)(i * 12), 100, 50), i, out var packet))
+        packets.Add(packet);
+    packets.AddRange(encoder.Flush());
+
+    var native = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("DVR "),
+      Width = 32, Height = 16, TimeBase = stream.TimeBase, FrameRate = stream.FrameRate, BitsPerPixel = 12,
+    };
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.dvr-ms"));
+    File.WriteAllBytes(file.FullName, VideoFormatRegistry.Mux(VideoFormat.Asf, [native], packets,
+      new VideoMetadata { Title = "Recording", TextEntries = [new("WM/MediaStationName", "Station")] }));
+
+    var expected = _Frames(file);
+    Assert.That(expected, Has.Count.EqualTo(frames));
+    var video = VideoService.Open(file);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.Frame(frames - 1)!.ToRgb24(), Is.EqualTo(expected[^1]));
+    Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
+
+    var output = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.dvr-ms"));
+    var result = VideoService.Convert(file, VideoFormat.Asf, null, output, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.Multiple(() => {
+      Assert.That(_Frames(output), Is.EqualTo(expected));
+      Assert.That(VideoFormatRegistry.ReadMetadata(output).Title, Is.EqualTo("Recording"));
+    });
+
+    var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.avi"));
+    var converted = VideoService.Convert(file, VideoFormat.Avi, null, avi, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    Assert.That(_Frames(avi), Is.EqualTo(expected));
+  }
+
+  [Test]
   public void TheFolderListsAVideoByItsBytesEvenUnderAForeignName() {
     using var scratch = new ScratchFolder("video-list");
     _Film(scratch.Directory, "clip.avi");

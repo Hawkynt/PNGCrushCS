@@ -210,7 +210,47 @@ public sealed class DvrMsTests {
     });
   }
 
-  private static byte[] _Recording(ushort formatTag, bool encrypted = false) {
+  [TestCase(0x0050, 0x2000)]
+  [TestCase(0x2000, 0x0050)]
+  [Category("Unit")]
+  public void EmbeddedAudioTag_UsesConsecutiveFrameEvidence(int declared, int actual) {
+    // 32 kb/s, 48 kHz AC-3: 128 bytes; 128 kb/s, 48 kHz MPEG-1 Layer II: 384 bytes.
+    var frame = new byte[actual == 0x2000 ? 128 : 384];
+    (actual == 0x2000 ? new byte[] { 0x0B, 0x77, 0, 0, 0, 0x40 }
+                      : new byte[] { 0xFF, 0xFD, 0x84, 0 }).CopyTo(frame, 0);
+    var file = _Recording((ushort)declared, audio: [..frame, ..frame]);
+    var source = AsfReader.FromBytes(file);
+    Assert.That(source.StreamInfos[1].Codec, Is.EqualTo(new CodecTag((uint)actual)));
+    var writer = AsfWriter.Create(source.StreamInfos, source.FileMetadata);
+    foreach (var packet in AsfContainer.ReadPackets(source))
+      writer.WritePacket(packet);
+
+    var copy = AsfReader.FromBytes(writer.Finish());
+    Assert.Multiple(() => {
+      Assert.That(copy.StreamInfos[1].Codec, Is.EqualTo(new CodecTag((uint)actual)));
+      Assert.That(BinaryPrimitives.ReadUInt16LittleEndian(copy.StreamInfos[1].CodecPrivateData.Span), Is.EqualTo(actual));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void CommandStream_KeepsItsTypeAndOpaquePackets() {
+    var file = AsfTestContainer.Build(
+      [new AsfTestStream { Media = AsfTestMedia.Command }],
+      [new AsfTestPacket { Payloads = [new AsfTestPayload { Data = [1, 2, 3], KeyFrame = true }] }]);
+    var source = AsfReader.FromBytes(file);
+    var writer = AsfWriter.Create(source.StreamInfos, source.FileMetadata);
+    foreach (var packet in AsfContainer.ReadPackets(source))
+      writer.WritePacket(packet);
+
+    var copy = AsfReader.FromBytes(writer.Finish());
+    Assert.Multiple(() => {
+      Assert.That(copy.StreamInfos[0].CodecId, Is.EqualTo("59DACFC0-59E6-11D0-A3AC-00A0C90348F6"));
+      Assert.That(AsfContainer.ReadPackets(copy).Single().Data.ToArray(), Is.EqualTo(new byte[] { 1, 2, 3 }));
+    });
+  }
+
+  private static byte[] _Recording(ushort formatTag, bool encrypted = false, byte[]? audio = null) {
     var file = AsfTestContainer.Build(
       [
         new AsfTestStream { FourCharacterCode = "DVR " },
@@ -219,7 +259,7 @@ public sealed class DvrMsTests {
           DeclaredInsideExtendedProperties = true, Encrypted = encrypted, ExtraFormatData = new byte[64],
         },
       ],
-      [new AsfTestPacket { Payloads = [new AsfTestPayload { Stream = 2, Data = [1, 2, 3] }] }],
+      [new AsfTestPacket { Payloads = [new AsfTestPayload { Stream = 2, Data = audio ?? [1, 2, 3] }] }],
       title: "News",
       descriptors: [("WM/MediaStationName", (ushort)0, Encoding.Unicode.GetBytes("Station\0"))]);
 
