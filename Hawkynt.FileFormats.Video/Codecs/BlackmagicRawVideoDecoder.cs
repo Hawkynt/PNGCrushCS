@@ -179,9 +179,9 @@ public sealed class BlackmagicRawVideoDecoder : IVideoCodecDecoder<BlackmagicRaw
 
   private static long _Dequant(long value, long quant) {
     // Limit to the coefficient domain before the transform, not by wrapping a signed short.
-    var result = (value * quant + 32768) >> 16;
-    _Require(result is >= short.MinValue and <= short.MaxValue, "dequantised coefficient outside signed 16-bit range");
-    return result;
+    var result = ((Int128)value * quant + 32768) >> 16;
+    _Require(result >= short.MinValue && result <= short.MaxValue, "dequantised coefficient outside signed 16-bit range");
+    return (long)result;
   }
 
   private static double[,] _Basis(int size) {
