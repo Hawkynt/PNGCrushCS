@@ -31,8 +31,9 @@ namespace FileFormat.Mxf;
 /// <c>urn:smpte:ul:</c> text form: MPEG-2 (ST 381, D-10 ST 386), AVC (ST 381-3), DV (ST 383), JPEG 2000
 /// (ST 422), VC-3/DNxHD (ST 2019-4), ProRes (RDD 44/36), VC-1, FFV1, uncompressed 4:2:2 (ST 384) and
 /// PCM/AES3/BWF sound (ST 382). D-10's eight-channel AES3 sound element is unpacked to little-endian PCM
-/// as FFmpeg unpacks it. Labels nothing here knows — Sony X-OCN/F55 RAW and ARRIRAW among them, whose
-/// labels no licence-compatible source publishes — are carried as opaque packets under their label.
+/// as FFmpeg unpacks it. RDD 54 ARRIRAW labels identify the packed and HDE coding modes and their
+/// picture-start padding; RDD 55 metadata is not interpreted here. Unknown labels (including Sony
+/// X-OCN/F55 RAW) are carried as opaque packets under their label.
 /// <para/>
 /// Frame-wrapped essence is one packet per element. Clip-wrapped essence is cut into edit units by its
 /// index table (constant or variable edit-unit byte count), and PCM by sample arithmetic when it has

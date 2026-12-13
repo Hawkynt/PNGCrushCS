@@ -63,6 +63,7 @@ internal readonly record struct MxfCodingLabel(byte[] Label, int MatchLength, Co
 /// identifiers, not anybody's expression — and is copied as FFmpeg's LGPL-2.1-or-later
 /// <c>libavformat/mxf.c</c>, <c>mxfdec.c</c> and <c>mxfenc.c</c> state it, cross-checked against the
 /// BSD-3-Clause BBC libMXF <c>mxf_labels_and_keys.h</c> and SMPTE RP 224 / RP 210.
+/// ARRIRAW labels come directly from SMPTE RDD 54:2022, tables 2 and 3.
 /// </remarks>
 internal static class MxfLabels {
 
