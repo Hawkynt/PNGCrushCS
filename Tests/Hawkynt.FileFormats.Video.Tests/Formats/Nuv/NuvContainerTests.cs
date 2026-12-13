@@ -1,0 +1,100 @@
+using System;
+using System.Buffers.Binary;
+using System.IO;
+using System.Linq;
+using FileFormat.Core;
+using FileFormat.Nuv;
+
+namespace Hawkynt.FileFormats.Video.Tests.Formats.Nuv;
+
+[TestFixture]
+public sealed class NuvContainerTests {
+
+  [TestCase(false)]
+  [TestCase(true)]
+  [Category("Unit")]
+  public void GivenRecording_WhenDemuxed_ThenStreamsAndPacketsRetainWireData(bool myth) {
+    var header = _Header(myth);
+    var tables = _Record('D', myth ? 'F' : 'R', 0, 0, [1, 2]);
+    var extension = new byte[512];
+    "XVID"u8.CopyTo(extension.AsSpan(4));
+    "LAME"u8.CopyTo(extension.AsSpan(8));
+    BinaryPrimitives.WriteInt32LittleEndian(extension.AsSpan(12), 48000);
+    BinaryPrimitives.WriteInt32LittleEndian(extension.AsSpan(16), 16);
+    BinaryPrimitives.WriteInt32LittleEndian(extension.AsSpan(20), 2);
+    var video = _Record('V', myth ? '4' : '2', 0, 40, [9, 8, 7]);
+    var audio = _Record('A', myth ? '3' : '0', 0, 41, [1, 2, 3, 4]);
+    var text = _Record('T', '0', 0, 42, [65]);
+    byte[] file = [..header, ..tables, ..(myth ? _Record('X', '0', 0, 0, extension) : Array.Empty<byte>()),
+      .."RTjjjjjjjjjj"u8, ..video, ..audio, ..text];
+    var container = NuvContainer.FromBytes(file);
+    var streams = NuvContainer.Streams(container);
+    var packets = NuvContainer.ReadPackets(container).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(VideoFormatRegistry.Detect(file), Is.EqualTo(VideoFormat.Nuv));
+      Assert.That(streams, Has.Count.EqualTo(3));
+      Assert.That(streams[0].Codec, Is.EqualTo(CodecTag.FromCharacters(myth ? "XVID" : "RJPG")));
+      Assert.That(streams[0].FrameRate.ToDouble(), Is.EqualTo(25));
+      Assert.That(streams[0].Width, Is.EqualTo(16));
+      Assert.That(streams[0].TimeBase, Is.EqualTo(new Rational(1, 1000)));
+      Assert.That(streams[0].CodecPrivateData.ToArray(), Is.EqualTo(new byte[] { 1, 2 }));
+      Assert.That(streams[1].SampleRate, Is.EqualTo(myth ? 48000 : 44100));
+      Assert.That(streams[2].Kind, Is.EqualTo(MediaStreamKind.Subtitle));
+      Assert.That(packets.Select(p => p.StreamIndex), Is.EqualTo(new[] { 0, 1, 2 }));
+      Assert.That(packets.Select(p => p.PresentationTimestamp), Is.EqualTo(new long?[] { 40, 41, 42 }));
+      Assert.That(packets[0].Data.ToArray(), Is.EqualTo(myth ? new byte[] { 9, 8, 7 } : video));
+      Assert.That(packets[0].IsKeyFrame, Is.True);
+      Assert.That(packets[1].Data.ToArray(), Is.EqualTo(new byte[] { 1, 2, 3, 4 }));
+      Assert.That(NuvContainer.ReadPackets(container, 1).Count(), Is.EqualTo(1));
+    });
+    var remuxed = NuvContainer.FromBytes(VideoIO.Mux<NuvWriter>(streams, packets));
+    var copied = NuvContainer.ReadPackets(remuxed).ToArray();
+    Assert.That(copied.Select(p => p.Data.ToArray()), Is.EqualTo(packets.Select(p => p.Data.ToArray())));
+    Assert.That(copied.Select(p => p.PresentationTimestamp), Is.EqualTo(packets.Select(p => p.PresentationTimestamp)));
+    Assert.That(copied.Select(p => p.IsKeyFrame), Is.EqualTo(packets.Select(p => p.IsKeyFrame)));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenTruncatedPayload_WhenWalking_ThenRejectWithoutAllocating() {
+    var video = _Record('V', '0', 0, 0, [1]);
+    BinaryPrimitives.WriteInt32LittleEndian(video.AsSpan(8), 0xFFFFFF);
+    var container = NuvContainer.FromBytes([.._Header(false), .._Record('D', 'R', 0, 0, []), ..video]);
+    Assert.Throws<InvalidDataException>(() => NuvContainer.ReadPackets(container).ToArray());
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenUnsupportedStream_WhenMuxing_ThenRefuse() {
+    Assert.Throws<NotSupportedException>(() => NuvWriter.Create([
+      new MediaStreamInfo { Index = 0, Kind = MediaStreamKind.Data }
+    ], VideoMetadata.Empty));
+  }
+
+  private static byte[] _Header(bool myth) {
+    var header = new byte[72];
+    (myth ? "MythTVVideo\0"u8 : "NuppelVideo\0"u8).CopyTo(header);
+    "0.05\0"u8.CopyTo(header.AsSpan(12));
+    BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(20), 16);
+    BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(24), 16);
+    header[36] = (byte)'P';
+    BinaryPrimitives.WriteInt64LittleEndian(header.AsSpan(40), BitConverter.DoubleToInt64Bits(4d / 3));
+    BinaryPrimitives.WriteInt64LittleEndian(header.AsSpan(48), BitConverter.DoubleToInt64Bits(25));
+    BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(56), 1);
+    BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(60), 1);
+    BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(64), 1);
+    BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(68), 12);
+    return header;
+  }
+
+  private static byte[] _Record(char type, char compression, byte key, uint timestamp, byte[] payload) {
+    var record = new byte[12 + payload.Length];
+    record[0] = (byte)type;
+    record[1] = (byte)compression;
+    record[2] = key;
+    BinaryPrimitives.WriteUInt32LittleEndian(record.AsSpan(4), timestamp);
+    BinaryPrimitives.WriteInt32LittleEndian(record.AsSpan(8), payload.Length);
+    payload.CopyTo(record, 12);
+    return record;
+  }
+}
