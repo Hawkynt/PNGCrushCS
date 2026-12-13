@@ -273,12 +273,16 @@ public sealed class VideoFormatRegistryTests {
   [Test]
   [Category("Unit")]
   public void EveryContainerWithAMuxerCanBeWrittenByNameAtRunTime() {
-    // Every container the README ticks Mux for has a writer type, and the generator joins each to
-    // its reader; a container without one would leave this list.
-    var unwritable = VideoFormatRegistry.AllFormats.Where(static e => !e.SupportsWrite).Select(static e => e.Name).ToList();
+    // LMLM4 is a proprietary recorder format deliberately registered as read-only (#1452).
+    // Every other container currently has a writer, joined to its reader by the generator.
+    var all = VideoFormatRegistry.AllFormats.ToArray();
+    var unwritable = all.Where(static e => !e.SupportsWrite).Select(static e => e.Format).ToArray();
     Assert.Multiple(() => {
-      Assert.That(unwritable, Is.Empty);
-      Assert.That(VideoFormatRegistry.WritableFormats.Count(), Is.EqualTo(VideoFormatRegistry.AllFormats.Count()));
+      Assert.That(unwritable, Is.EquivalentTo(new[] { VideoFormat.Lmlm4 }));
+      Assert.That(VideoFormatRegistry.WritableFormats.Select(static e => e.Format),
+        Is.EquivalentTo(all.Where(static e => e.Format != VideoFormat.Lmlm4).Select(static e => e.Format)));
+      Assert.That(() => VideoFormatRegistry.Mux(VideoFormat.Lmlm4, [], []),
+        Throws.TypeOf<NotSupportedException>().With.Message.Contains("Lmlm4"));
     });
   }
 
