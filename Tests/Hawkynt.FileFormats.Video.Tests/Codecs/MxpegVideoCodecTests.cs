@@ -10,7 +10,7 @@ namespace Hawkynt.FileFormats.Video.Tests.Codecs;
 public sealed class MxpegVideoCodecTests {
 
   private static MediaStreamInfo _Stream(int width, int height) => new() {
-    Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("MXPG"), CodecId = "mxpeg",
+    Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("MXPG"), CodecId = "mxpeg",
     Width = width, Height = height, TimeBase = new Rational(1, 25),
   };
 
