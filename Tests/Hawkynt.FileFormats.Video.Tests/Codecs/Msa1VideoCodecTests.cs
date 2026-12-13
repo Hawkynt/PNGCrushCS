@@ -9,7 +9,7 @@ namespace FileFormat.Codecs.Tests;
 public sealed class Msa1VideoCodecTests {
 
   private static MediaStreamInfo _Stream(int width, int height) => new() {
-    Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("MSA1"),
+    Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("MSA1"),
     Width = width, Height = height, FrameRate = new Rational(25, 1), TimeBase = new Rational(1, 25),
   };
 
