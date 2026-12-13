@@ -1,0 +1,44 @@
+# DVR-MS (Stream Buffer Engine)
+
+DVR-MS uses the ASF Header and Data Object GUIDs, not a unique file signature.
+Reuse the existing ASF object scanner, stream declarations, packet walk and writer.
+The .dvr-ms extension is a member of this family; an ASF signature alone cannot
+identify a recording as a native SBE file.
+
+## Observable behaviour
+
+- Given a Binary Media stream whose type data begins with the DVR-MS audio
+  GUID 31178C9D-03E1-4528-B582-3DF9DB22F503, when opening its stream
+  declaration (including inside Extended Stream Properties), interpret the
+  WAVEFORMATEX at byte 64 of its type data as audio. Preserve that header.
+  Ordinary Binary Media must remain data. A truncated embedded audio declaration
+  is refused rather than silently classified as data.
+- Given an ASF Extended Content Description, read the title and preserve named
+  SBE annotations such as WM/MediaStationName, WM/MediaOriginalChannel and
+  WM/MediaOriginalBroadcastDateTime. Write these names and values back through
+  the ASF extended descriptor mechanism; recording creation time remains in File
+  Properties. Preserve text values, not the original descriptor's binary type.
+- Given a DVR-MS audio declaration and an encrypted-stream flag, or an ASF
+  content-encryption object or affirmative SBE protection attribute, refuse
+  playback/remux with a DRM-specific diagnostic. No decryption is attempted.
+- Given MPEG-2 video and MP2/AC-3 audio with valid ASF stream descriptions,
+  mux their coded packets via the ASF writer without re-encoding. This is
+  an ASF-compatible recording representation; native Windows Media Center
+  authoring compatibility is not established by an ASF round-trip.
+- Walk complete ASF media objects lazily, as for ASF. Native SBE media objects
+  may not align with MPEG picture/audio access units; packet key-frame flags
+  may be inaccurate and native timestamp extensions need separate handling.
+  Do not claim codec-level seeking or packet-for-packet ffprobe parity until
+  those have been implemented and measured.
+
+## Sources and validation
+
+- Microsoft, [About the dvr-ms File Format](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/mstv/about-the-dvr-ms-file-format).
+- Microsoft, [Detecting Content Protection in Recorded TV Files](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/mstv/detecting-content-protection-in-recorded-tv-files).
+- [FFmpeg ASF demuxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/asfdec_f.c)
+  and [GUID definitions](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/asf_tags.c)
+  (LGPL-2.1-or-later, sourcing rung 1). The wire identifiers and offsets
+  are factual interoperability constants; no external implementation code is copied.
+- [MultimediaWiki DVR-MS](https://wiki.multimedia.cx/index.php/DVR-MS).
+- [Sample corpus](https://samples.ffmpeg.org/dvr_ms/); real-file and independent
+  oracle verification remain required. Constructed tests are not oracle results.
