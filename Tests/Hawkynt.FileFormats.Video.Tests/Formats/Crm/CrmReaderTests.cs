@@ -68,6 +68,57 @@ public sealed class CrmReaderTests {
     Assert.Throws<InvalidDataException>(() => CrmContainer.ReadPackets(clip, 0).ToArray());
   }
 
+  [Test]
+  [Category("Unit")]
+  public void FileBackedWalkMatchesTheArrayReader() {
+    var bytes = _Fixture("CanonCRM");
+    var file = Path.GetTempFileName();
+    try {
+      File.WriteAllBytes(file, bytes);
+      var clip = CrmContainer.FromFile(new FileInfo(file));
+      var expected = CrmContainer.ReadPackets(CrmContainer.FromBytes(bytes)).ToArray();
+      var actual = CrmContainer.ReadPackets(clip).ToArray();
+      Assert.That(actual.Select(p => p.StreamIndex), Is.EqualTo(expected.Select(p => p.StreamIndex)));
+      Assert.That(actual.Select(p => p.Data.ToArray()), Is.EqualTo(expected.Select(p => p.Data.ToArray())));
+      Assert.That(CrmContainer.ReadPackets(clip, 0).Select(p => p.Data.ToArray()), Is.EqualTo(expected.Where(p => p.StreamIndex == 0).Select(p => p.Data.ToArray())));
+    } finally {
+      File.Delete(file);
+    }
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void FileBackedCo64CanAddressMediaBeyondTwoGiB() {
+    if (!OperatingSystem.IsLinux())
+      Assert.Inconclusive("Sparse-file test requires a Linux filesystem.");
+
+    var bytes = _WithMetadata(Mp4TestContainer.Build([
+      new Mp4TestTrack { Codec = "CRAW", Samples = [[1, 2, 3]], ChunkOffsets64 = true },
+    ], brand: "crx "), "CanonCRM");
+    const long mediaOffset = 0x80000000L;
+    var co64 = bytes.AsSpan().IndexOf("co64"u8);
+    BinaryPrimitives.WriteUInt64BigEndian(bytes.AsSpan(co64 + 12, 8), (ulong)(mediaOffset + 8));
+
+    var file = Path.GetTempFileName();
+    try {
+      using (var stream = File.OpenWrite(file)) {
+        stream.Write(bytes);
+        Span<byte> free = stackalloc byte[16];
+        BinaryPrimitives.WriteUInt32BigEndian(free, 1);
+        "free"u8.CopyTo(free[4..]);
+        BinaryPrimitives.WriteUInt64BigEndian(free[8..], (ulong)(mediaOffset - bytes.Length));
+        stream.Write(free);
+        stream.Position = mediaOffset;
+        stream.Write(_Box("mdat", [51, 52, 53]));
+      }
+
+      var clip = CrmContainer.FromFile(new FileInfo(file));
+      Assert.That(CrmContainer.ReadPackets(clip, 0).Single().Data.ToArray(), Is.EqualTo(new byte[] { 51, 52, 53 }));
+    } finally {
+      File.Delete(file);
+    }
+  }
+
   // The structure follows the published C200 box dump, with small invented
   // payloads. These are structural tests, not camera-original oracle tests.
   private static byte[] _Fixture(string compressor) {
@@ -86,6 +137,10 @@ public sealed class CrmReaderTests {
     var stsz = file.AsSpan(twos).IndexOf("stsz"u8) + twos;
     BinaryPrimitives.WriteUInt32BigEndian(file.AsSpan(stsz + 8, 4), 1);
 
+    return _WithMetadata(file, compressor);
+  }
+
+  private static byte[] _WithMetadata(byte[] file, string compressor) {
     // moov is last, so appending a child does not move any chunk offsets.
     var moov = file.AsSpan().IndexOf("moov"u8) - 4;
     var metadata = _Metadata(compressor);
