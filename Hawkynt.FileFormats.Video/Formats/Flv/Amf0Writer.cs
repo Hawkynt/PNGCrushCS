@@ -64,7 +64,7 @@ internal static class Amf0Writer {
   /// file that was written without a script tag, which is what every FLV of the era with nothing to
   /// say looks like.
   /// </remarks>
-  internal static byte[]? OnMetaData(VideoMetadata metadata) {
+  internal static byte[]? OnMetaData(VideoMetadata metadata, IReadOnlyList<MediaStreamInfo>? streams = null) {
     ArgumentNullException.ThrowIfNull(metadata);
 
     var properties = new List<(string Name, Action<MemoryStream> Write)>();
@@ -84,6 +84,21 @@ internal static class Amf0Writer {
 
     if (metadata.Duration is { TotalSeconds: > 0 } duration)
       properties.Add(("duration", output => _WriteNumber(output, duration.TotalSeconds)));
+
+    // HDS manifests need the known stream measurements because their metadata is available
+    // before any fragment is fetched. Ordinary FLV callers retain the annotation-only layout.
+    if (streams != null)
+      foreach (var stream in streams) {
+        if (stream.Kind != MediaStreamKind.Video)
+          continue;
+        if (stream.Width > 0)
+          properties.Add(("width", output => _WriteNumber(output, stream.Width)));
+        if (stream.Height > 0)
+          properties.Add(("height", output => _WriteNumber(output, stream.Height)));
+        if (stream.FrameRate.Numerator > 0 && stream.FrameRate.Denominator > 0)
+          properties.Add(("framerate", output => _WriteNumber(output, (double)stream.FrameRate.Numerator / stream.FrameRate.Denominator)));
+        break;
+      }
 
     var written = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     foreach (var entry in metadata.TextEntries) {
