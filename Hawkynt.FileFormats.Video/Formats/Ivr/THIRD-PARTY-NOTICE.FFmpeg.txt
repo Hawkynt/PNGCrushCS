@@ -1,0 +1,7 @@
+IVR header and packet handling adapted from FFmpeg libavformat/rmdec.c.
+Copyright (c) 2000, 2001 Fabrice Bellard and FFmpeg contributors.
+Source: https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/rmdec.c
+Source blob: 40090489811845fc1704b966bc486c82c6b78a72
+License: GNU Lesser General Public License, version 2.1 or (at your option) any later version.
+License text: https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
+This managed adaptation is distributed under the repository's LGPL-3.0-or-later.
