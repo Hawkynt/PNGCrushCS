@@ -39,6 +39,8 @@ public sealed class R3dAtom {
 /// RED1 packet layouts follow FFmpeg's LGPL-2.1-or-later libavformat/r3d.c (see the
 /// accompanying specification and notice). RED2 has no supported public packet layout.
 /// </remarks>
+// The explicit RED tag outranks elementary-stream start-code heuristics: an atom size can start 00 00 01.
+[FormatDetectionPriority(-10)]
 [FormatMimeType("video/x-red-r3d")]
 public sealed class R3dContainer : IVideoContainerReader<R3dContainer> {
 
