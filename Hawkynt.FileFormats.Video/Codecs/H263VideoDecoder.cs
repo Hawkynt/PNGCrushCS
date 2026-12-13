@@ -37,6 +37,9 @@ public sealed class H263VideoDecoder : IVideoCodecDecoder<H263VideoDecoder> {
   private static readonly CodecTag[] _SorensonTags = [CodecTag.FromCharacters("FLV1")];
 
   private readonly bool _isSorenson;
+  private readonly bool _isIntel;
+  private readonly int _containerWidth;
+  private readonly int _containerHeight;
   private H263Frame? _previousReference;
   private H263Frame? _reference;
   private H263PictureHeader? _geometry;
@@ -45,7 +48,14 @@ public sealed class H263VideoDecoder : IVideoCodecDecoder<H263VideoDecoder> {
 
   internal H263Frame? CurrentReference => this._reference;
 
-  private H263VideoDecoder(bool isSorenson) => this._isSorenson = isSorenson;
+  private H263VideoDecoder(bool isSorenson, bool isIntel = false, int width = 0, int height = 0) {
+    this._isSorenson = isSorenson;
+    this._isIntel = isIntel;
+    this._containerWidth = width;
+    this._containerHeight = height;
+  }
+
+  internal static H263VideoDecoder CreateIntel(MediaStreamInfo stream) => new(false, true, stream.Width, stream.Height);
 
   public static string CodecName => "H.263 / H.263+ (Annex O temporal B-pictures, Sorenson Spark)";
 
@@ -67,6 +77,9 @@ public sealed class H263VideoDecoder : IVideoCodecDecoder<H263VideoDecoder> {
   }
 
   public bool TryDecode(CodedPacket packet, out RawImage frame) {
+    if (this._isIntel)
+      return this._DecodeIntelPacket(packet, out frame);
+
     this._DecodePacket(packet);
     if (this._ready.TryDequeue(out frame!))
       return true;
@@ -84,6 +97,32 @@ public sealed class H263VideoDecoder : IVideoCodecDecoder<H263VideoDecoder> {
 
     while (this._ready.TryDequeue(out var frame))
       yield return frame;
+  }
+
+  private bool _DecodeIntelPacket(CodedPacket packet, out RawImage frame) {
+    var data = packet.Data.Span;
+    if (data.Length is 0 or 8) {
+      if (this._reference != null && this._geometry != null) {
+        frame = _ToImage(this._reference, this._geometry);
+        return true;
+      }
+      frame = null!;
+      return false;
+    }
+
+    var reader = new H263BitReader(data);
+    if (reader.ReadBits(22) != 0x20)
+      throw new InvalidDataException("Invalid I263 picture start code.");
+    var header = H263PictureHeader.ParseIntel(ref reader, this._containerWidth, this._containerHeight);
+    if (!header.IsIntra)
+      this._RefuseGeometryChangeMidStream(header);
+    var target = new H263Frame(header.MacroblockWidth, header.MacroblockHeight);
+    var picture = H263PictureDecoder.BeginPicture(header, target, this._reference);
+    picture.DecodePicture(ref reader);
+    this._reference = picture.Target;
+    this._geometry = header;
+    frame = _ToImage(picture.Target, header);
+    return true;
   }
 
   private void _DecodePacket(CodedPacket packet) {

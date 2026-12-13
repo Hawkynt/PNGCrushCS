@@ -133,6 +133,86 @@ internal sealed class H263PictureHeader {
     };
   }
 
+  // Intel picture header adapted from FFmpeg libavcodec/intelh263dec.c (LGPL-2.1-or-later).
+  // Unlike PLUSPTYPE, the extended Intel flags follow the five baseline picture flags.
+  internal static H263PictureHeader ParseIntel(ref H263BitReader reader, int containerWidth, int containerHeight) {
+    var temporalReference = reader.ReadBits(8);
+    if (reader.ReadBits(2) != 2)
+      throw new InvalidDataException("Invalid I263 picture marker or H.263 ID.");
+    reader.ReadBits(3);
+    var format = reader.ReadBits(3);
+    if (format is 0 or 6)
+      throw new InvalidDataException("Forbidden I263 source format.");
+
+    var intra = reader.ReadBit() == 0;
+    var unrestricted = reader.ReadBit() != 0;
+    if (reader.ReadBit() != 0)
+      throw new NotSupportedException("I263 syntax-based arithmetic coding (SAC) is not supported.");
+    var advanced = reader.ReadBit() != 0;
+    var pb = reader.ReadBit() != 0;
+    var extended = format == 7;
+    if (extended) {
+      format = reader.ReadBits(3);
+      if (format is 0 or 7)
+        throw new InvalidDataException("Forbidden I263 extended source format.");
+      var reserved = reader.ReadBits(2);
+      var filter = reader.ReadBit() != 0;
+      reserved |= reader.ReadBit();
+      var improvedPb = reader.ReadBit() != 0;
+      reserved |= reader.ReadBits(5);
+      if (reserved != 0 || reader.ReadBits(5) != 1)
+        throw new InvalidDataException("Invalid I263 extended picture marker or reserved bits.");
+      if (filter)
+        throw new NotSupportedException("I263 in-loop deblocking filter is not implemented.");
+      if (improvedPb)
+        throw new NotSupportedException("I263 improved PB-frames are not implemented.");
+    }
+    if (pb)
+      throw new NotSupportedException("I263 combined PB-frames are not implemented.");
+
+    int width, height;
+    if (format == 6) {
+      var aspect = reader.ReadBits(4);
+      width = (reader.ReadBits(9) + 1) * 4;
+      if (reader.ReadBit() != 1)
+        throw new InvalidDataException("Invalid I263 custom dimensions marker.");
+      height = (reader.ReadBits(9) + 1) * 4;
+      if (aspect is 0 or >= 6 and <= 14)
+        throw new InvalidDataException("Invalid I263 pixel aspect ratio.");
+      if (aspect == 15) {
+        var numerator = reader.ReadBits(8);
+        var denominator = reader.ReadBits(8);
+        if (numerator == 0 || denominator == 0)
+          throw new InvalidDataException("Invalid I263 extended pixel aspect ratio.");
+      }
+    } else {
+      (width, height, _) = _StandardFormat(format);
+    }
+    if (extended && ((containerWidth > 0 && containerWidth != width) || (containerHeight > 0 && containerHeight != height)))
+      throw new InvalidDataException("I263 extended picture dimensions disagree with the container.");
+
+    var quantiser = _ReadQuantiser(ref reader, "I263 PQUANT");
+    if (reader.ReadBit() != 0)
+      throw new NotSupportedException("I263 continuous presence multipoint (CPM) is not supported.");
+    _ReadExtraPictureInformation(ref reader);
+
+    return new() {
+      Width = width,
+      Height = height,
+      MacroblockRowsPerGroup = _GroupRows(height),
+      IsIntra = intra,
+      IsReference = true,
+      Quantiser = quantiser,
+      HasWideEscapeLevel = false,
+      HasGroupLayer = true,
+      AllowsVectorsOutsidePicture = unrestricted || advanced,
+      UsesExtendedMotionVectorRange = unrestricted,
+      UsesAdvancedPrediction = advanced,
+      TemporalReference = temporalReference,
+      PictureKind = intra ? H263PictureKind.Intra : H263PictureKind.Predicted,
+    };
+  }
+
   /// <summary>Reads PLUSPTYPE and the fields controlled by the subset of it this codec implements.</summary>
   private static H263PictureHeader _ParseExtended(ref H263BitReader reader, int temporalReference) {
     var ufep = reader.ReadBits(3);
