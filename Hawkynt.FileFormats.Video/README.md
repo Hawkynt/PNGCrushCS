@@ -329,7 +329,7 @@ MSN TCP webcam captures are read-only: no supported recorder consumer or referen
 
 Mobotix MxPEG clips (`.mxg`) are demux-only per #1465: no recorder-compatible writer or stored index is provided. MxPEG video packets, including private JPEG comments and sparse-frame masks, are passed through to the separate codec; playback requires #1464. G.711 A-law audio is exposed as coded packets. No nominal frame rate or total duration is invented; damaged marker structure is scanned for the next frame, but entropy corruption cannot always be detected at container level. Real-file oracle comparisons are opt-in and not yet measured.
 
-MIME multipart JPEG reads saved HTTP response bodies (not HTTP transport), one JPEG stream only. It uses nominal 25 fps, not recorded timestamps; dimensions are in the JPEGs. Arbitrary MIME headers, non-JPEG parts, non-binary transfer encodings and container indexes are not supported. Damaged parts are skipped at the next matching boundary. The FFmpeg writer conformance check is pending execution.
+MIME multipart JPEG reads saved HTTP response bodies (not HTTP transport), one JPEG stream only. It uses nominal 25 fps, not recorded timestamps; dimensions are inferred from the first complete JPEG. Arbitrary MIME headers, non-JPEG parts, non-binary transfer encodings and container indexes are not supported. Damaged parts are skipped at the next matching boundary. The FFmpeg writer conformance check is pending execution.
 
 
 The package claims the whole domain, so a codec it does not decode is a stated result and not a
