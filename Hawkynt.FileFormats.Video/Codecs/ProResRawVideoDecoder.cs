@@ -229,7 +229,7 @@ public sealed class ProResRawVideoDecoder : IVideoCodecDecoder<ProResRawVideoDec
     }
   }
 
-  private static void _DecodeAc(ref EntropyReader reader, Span<int> coefficients, int blocks) {
+  private static void _DecodeAc(ref EntropyReader reader, scoped Span<int> coefficients, int blocks) {
     var acBook = 49;
     var runBook = 0;
     var lengthBook = 66;
@@ -269,7 +269,7 @@ public sealed class ProResRawVideoDecoder : IVideoCodecDecoder<ProResRawVideoDec
 
   private static int _AcBook(int value) => value switch {
     0 => 0x000, 1 => 0x211, <= 3 => 0x111, <= 6 => 0x222, <= 9 => 0x122,
-    <= 17 => 0x233, <= 19 => 0x133, <= 39 => 0x244, <= 93 => 0x355, _ => 0x166,
+    <= 17 => 0x233, <= 19 => 0x133, <= 41 => 0x244, <= 93 => 0x355, _ => 0x166,
   };
 
   // Scalar 16-bit IDCT constants from FFmpeg simple_idct_template.c.
