@@ -114,6 +114,23 @@ public sealed class ImageFormatDetectorTests {
     Assert.That(ImageFormatDetector.DetectFromExtension(file), Is.EqualTo(ImageFormat.Tga));
   }
 
+  /// <summary>
+  /// MacPaint has no signature, so a .pnt that nothing recognises by content has to fall back to it;
+  /// DeskMate Paint shares the extension but is caught by its own magic first.
+  /// </summary>
+  [Test]
+  public void DetectFromExtension_PntExtension_ReturnsMacPaint() {
+    var file = new FileInfo("test.pnt");
+    Assert.That(ImageFormatDetector.DetectFromExtension(file), Is.EqualTo(ImageFormat.MacPaint));
+  }
+
+  [Test]
+  public void DetectFromSignature_DeskMatePaintHeader_ReturnsDeskMatePaint() {
+    var header = new byte[132];
+    "\x13PNT"u8.CopyTo(header);
+    Assert.That(ImageFormatDetector.DetectFromSignature(header), Is.EqualTo(ImageFormat.DeskMatePaint));
+  }
+
   [Test]
   public void DetectFromExtension_UnknownExtension_ReturnsUnknown() {
     var file = new FileInfo("test.zzz");

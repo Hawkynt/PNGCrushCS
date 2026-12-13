@@ -42,9 +42,12 @@ public static class ImageFormatDetector {
     var ext = file.Extension.ToLowerInvariant();
 
     // DNG and CameraRaw share TIFF magic bytes — must be resolved by extension
+    // .pnt: MacPaint has no signature, so the extension is all that can name it; DeskMate Paint,
+    // which sorts ahead of it in the registry, carries a magic and never needs this fallback.
     return ext switch {
       ".dng" => ImageFormat.Dng,
       ".cr2" or ".nef" or ".arw" or ".orf" or ".rw2" or ".pef" or ".raf" or ".srw" or ".dcs" => ImageFormat.CameraRaw,
+      ".pnt" => ImageFormat.MacPaint,
       _ => FormatRegistry.DetectFromExtension(ext),
     };
   }
