@@ -69,7 +69,7 @@ public sealed class NuvVideoDecoder : IVideoCodecDecoder<NuvVideoDecoder> {
     var payload = data[12..];
     var lzo = mode is (byte)'2' or (byte)'3';
     if (lzo)
-      payload = Lzo1x.DecompressBounded(payload, this._width * this._height * 3 / 2 + 12);
+      payload = Lzo1x.DecompressBounded(payload, this._secondaryHeader ? 96 * 1024 * 1024 + 12 : this._width * this._height * 3 / 2 + 12);
 
     var width = this._width;
     var height = this._height;

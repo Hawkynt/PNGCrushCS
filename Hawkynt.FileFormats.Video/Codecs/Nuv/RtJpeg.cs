@@ -79,7 +79,8 @@ internal static class RtJpeg {
     Span<int> block = stackalloc int[64];
     block.Clear();
     var index = bits.ReadBits(6);
-    foreach (var size in new ReadOnlySpan<int>([2, 4, 8])) {
+    ReadOnlySpan<int> sizes = [2, 4, 8];
+    foreach (var size in sizes) {
       while (index > 0) {
         var value = bits.ReadBits(size);
         var sign = 1 << (size - 1);
@@ -134,7 +135,8 @@ internal static class RtJpeg {
       --index;
     bits.Write(levels[0], 8);
     bits.Write(index, 6);
-    foreach (var size in new ReadOnlySpan<int>([2, 4, 8])) {
+    ReadOnlySpan<int> sizes = [2, 4, 8];
+    foreach (var size in sizes) {
       var sign = 1 << (size - 1);
       while (index > 0) {
         var value = levels[index];
