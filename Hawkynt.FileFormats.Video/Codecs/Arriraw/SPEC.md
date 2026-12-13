@@ -1,0 +1,38 @@
+# ARRIRAW and HDE (#1556)
+
+Status: implementation in progress; this is not a declaration of registry support or conformance.
+
+## Sources and scope
+
+- [RDD 30:2014](https://pub.smpte.org/doc/rdd30/20140816-pub/rdd30-2014.pdf), sections 6.1 and 6.2: legacy V3 single-frame ARI, header and payload.
+- [RDD 31:2014](https://pub.smpte.org/doc/rdd31/20140816-pub/rdd31-2014.pdf): deferred demosaicing and colour processing.
+- [RDD 51:2020](https://pub.smpte.org/doc/rdd51/20200409-pub/rdd51-2020.pdf), sections 5–7: HDE elementary stream.
+- [RDD 54:2022](https://pub.smpte.org/doc/rdd54/20220505-pub/rdd54-2022.pdf), sections 6–8: packed and HDE essence in MXF; [RDD 55](https://pub.smpte.org/doc/rdd55/) describes metadata.
+- [ARRI sample footage](https://www.arri.com/en/learn/camera-systems/camera-sample-footage-reference-image): paired ALEXA LF ARI/ARX, Mini LF and ALEXA 35 MXF RAW/HDE, one-frame MXFs and colour reference outputs.
+- [ARRI Reference Tool](https://www.arri.com/en/software/postproduction-software/arri-reference-tool) is an external oracle, not a library dependency.
+
+Sourcing rung 3: implementation-independent vendor disclosures. No licence-compatible reference implementation located; no SDK code or third-party expressive implementation is incorporated.
+
+## Domain contract
+
+The essence layer returns the original approximately-logarithmic photosite code values, not linear RGB. A sensor mosaic is GRBG, top down, right-justified in little-endian 16-bit samples with the actual precision recorded in CfaInfo. Linearization, active-area cropping, white balance, demosaic and LogC3/LogC4 colour transforms are separate processing steps; simply interpreting the sensor codes as linear RGB is not a conforming render.
+
+Packed essence has three explicit modes, never inferred from the payload length alone. Read complete little-endian 32-bit words as an MSB-first bitstream. Extract 12- or 13-bit values, swapping adjacent decoded values only for the ordinary 12-bit packed mode (legacy RDD 30). Reverse-packed 12-bit and 13-bit modes keep the extracted order. The initial core accepts complete word-aligned rasters only; other padding arrangements are refused until established by samples. The number of stored samples must equal width times height, with positive dimensions and bounded output size. Extra or missing payload bytes are invalid; empty packets are not repeat frames. Each valid packet is independent.
+
+HDE is disclosed, not an undocumented format. The elementary stream starts HDE0, version 1. Row groups contain 16 values, including possible filler at the right boundary. A row predictor starts at zero and is shared across its groups; raw groups set the predictor to their last value. Differential groups reconstruct signed zigzag differences; reordered groups use the 16-bit selection mask to restore original order. Row size, parity, index, plane configuration and plane dimensions must be checked before assembly. Unknown versions, reserved indicators and impossible sample values must be refused explicitly. RDD 51 Table 8 in the public PDF omits indicator values 16–28; obtain corroboration for these before claiming complete HDE support.
+
+## Observable behaviour
+
+- Given a word-aligned 12-bit packed packet, when decoded, then adjacent values are restored to sensor order, including values spanning word boundaries.
+- Given the same bitstream in reverse-packed mode, when decoded, then no adjacent swap occurs.
+- Given a 13-bit packed packet, when decoded, then values above 4095 and across word boundaries survive exactly.
+- Given insufficient, excess or non-word-aligned data, invalid dimensions or an unsupported depth, when decoding, then fail before allocating an output raster.
+- Given independent valid packets in any order, when decoded, then their output is independent of previous packets.
+- Given the vendor's matching RAW/HDE footage, when extracted and decoded, then every stored sample matches exactly. Record source, camera, sample identifiers and hashes before claiming conformance.
+- Given vendor reference renderings, when the separate colour pipeline is implemented, then compare the same metadata, crop and processing parameters with ART. Report measured error rather than declaring an arbitrary tolerance.
+
+## Remaining integration and verification gates
+
+Legacy header parsing, ARX wrapper interpretation, HDE decoding, MXF labels and image-start padding, metadata, colour processing, registry/Viewer integration and real-file tests must be completed and verified before the issue is closed. The sample listing above establishes availability, not a completed download or oracle result.
+
+RDD 30 and RDD 54 cover decoding but reserve ARRIRAW file creation (in RDD 54, from scratch) to parties with ARRI agreements. RDD 51 excludes HDE encoding and file format creation from its scope; encoder identifiers are assigned by Codex. Obtain applicable permissions or a documented maintainer decision before shipping a writer; do not make up identifiers or claim ART verification. No third-party SDK, native runtime or NuGet dependency is required for the pure decoding primitives.
