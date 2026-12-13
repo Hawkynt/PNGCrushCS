@@ -928,6 +928,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | Xwd | `.xwd`, `.x11` | ✅ | ✅ | — | — | — | ImageMagick, XnView, ffmpeg |
 | Xyz | `.xyz` | ✅ | ✅ | — | — | — | XnView |
 | Ybm | `.ybm` | ✅ | ✅ | — | — | — | none |
+| YoungPicasso | `.yp` | ✅ | ✅ | ✅ | — | — | none |
 | YuvRaw | `.yuv` | ✅ | ✅ | — | — | — | none |
 | ZeissBivas | `.dta` | ✅ | ✅ | — | — | — | none |
 | ZeissLsm | `.lsm` | ✅ | ✅ | — | — | — | none |
