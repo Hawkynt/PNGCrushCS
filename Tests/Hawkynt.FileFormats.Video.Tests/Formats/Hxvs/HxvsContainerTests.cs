@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Diagnostics;
+using System.Collections.Generic;
 using System.Linq;
 using FileFormat.Core;
 using FileFormat.Hxvs;
@@ -105,12 +107,87 @@ public sealed class HxvsContainerTests {
     Assert.That(() => HxvsContainer.FromBytes(new byte[64]), Throws.TypeOf<InvalidDataException>());
   }
 
-  private static byte[] _Recording(string magic, Action<BinaryWriter> records) {
+  [Test]
+  [Category("Oracle")]
+  public void FFmpegDemuxesConstructedCameraRecordsWithIdenticalPayloads() {
+    FFmpegOracle.RequireAvailable();
+    var encoder = VideoFormatRegistry.CreateEncoder(new() {
+      Index = 0,
+      Kind = MediaStreamKind.Video,
+      Codec = CodecTag.FromCharacters("avc1"),
+      Width = 32,
+      Height = 32,
+      FrameRate = new Rational(25, 1),
+      TimeBase = new Rational(1, 25),
+    });
+    var packets = new List<CodedPacket>();
+    if (encoder.TryEncode(new RawImage {
+      Width = 32, Height = 32, Format = PixelFormat.Rgb24, PixelData = new byte[32 * 32 * 3],
+    }, 0, out var packet))
+      packets.Add(packet);
+    packets.AddRange(encoder.Flush());
+    var annexB = VideoFormatRegistry.Mux(VideoFormat.H264Video, [encoder.DescribeStream()], packets);
+    var sound = new byte[] { 0xD5, 0x55, 0xD4, 0x54 };
+    var data = _Recording("HXVS", writer => {
+      // The elementary writer produces Annex B. Each camera record holds one NAL unit.
+      var starts = new List<int>();
+      for (var i = 0; i <= annexB.Length - 3; ++i)
+        if (annexB.AsSpan(i).StartsWith(new byte[] { 0, 0, 0, 1 })) {
+          starts.Add(i);
+          i += 3;
+        } else if (annexB.AsSpan(i).StartsWith(new byte[] { 0, 0, 1 })) {
+          starts.Add(i);
+          i += 2;
+        }
+      starts.Add(annexB.Length);
+      for (var i = 0; i + 1 < starts.Count; ++i)
+        _Record(writer, "HXVF", 100, 1, annexB[starts[i]..starts[i + 1]]);
+      _Record(writer, "HXAF", 100, 0, [0, 0, 1, 0xFA, .. sound]);
+    }, 32, 32);
+
+    var managed = HxvsContainer.ReadPackets(HxvsContainer.FromBytes(data)).ToArray();
+    Assert.That(managed.Single(p => p.StreamIndex == 0).Data.ToArray(), Is.EqualTo(annexB));
+    Assert.That(managed.Single(p => p.StreamIndex == 1).Data.ToArray(), Is.EqualTo(sound));
+
+    var dir = Directory.CreateTempSubdirectory("hxvs-oracle");
+    try {
+      var input = Path.Combine(dir.FullName, "clip.264");
+      var video = Path.Combine(dir.FullName, "video.h264");
+      var audio = Path.Combine(dir.FullName, "audio.alaw");
+      File.WriteAllBytes(input, data);
+      var start = new ProcessStartInfo(FFmpegOracle.ExecutablePath!) {
+        RedirectStandardError = true,
+        UseShellExecute = false,
+      };
+      foreach (var arg in new[] {
+        "-hide_banner", "-loglevel", "error", "-f", "hxvs", "-i", input,
+        "-map", "0:v:0", "-c", "copy", "-f", "h264", video,
+        "-map", "0:a:0", "-c", "copy", "-f", "alaw", audio,
+      })
+        start.ArgumentList.Add(arg);
+      using var process = Process.Start(start)!;
+      var diagnostics = process.StandardError.ReadToEndAsync();
+      if (!process.WaitForExit(60_000)) {
+        process.Kill(entireProcessTree: true);
+        Assert.Fail("FFmpeg HXVS demux timed out.");
+      }
+
+      if (diagnostics.Result.Contains("Unknown input format", StringComparison.OrdinalIgnoreCase))
+        Assert.Inconclusive("This FFmpeg build has no HXVS demuxer.");
+      Assert.That(process.ExitCode, Is.Zero, diagnostics.Result);
+      Assert.That(File.ReadAllBytes(video), Is.EqualTo(annexB));
+      Assert.That(File.ReadAllBytes(audio), Is.EqualTo(sound));
+    } finally {
+      try { dir.Delete(recursive: true); } catch { /* best effort */ }
+    }
+  }
+
+  private static byte[] _Recording(string magic, Action<BinaryWriter> records, uint width = 640, uint height = 480) {
     using var stream = new MemoryStream();
     using var writer = new BinaryWriter(stream);
     writer.Write(System.Text.Encoding.ASCII.GetBytes(magic));
-    writer.Write(640u);
-    writer.Write(480u);
+    writer.Write(width);
+    writer.Write(height);
     writer.Write(0u);
     records(writer);
     return stream.ToArray();
