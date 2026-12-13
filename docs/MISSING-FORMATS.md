@@ -990,7 +990,6 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | IBM UltiMotion | Codec | `.avi` | decode + encode | missing | low | [#1440](https://github.com/Hawkynt/PNGCrushCS/issues/1440) |
 | ImagePower Motion JPEG 2000 (IPJ2) | Codec | `IPJ2` | decode + encode | missing | low | [#1442](https://github.com/Hawkynt/PNGCrushCS/issues/1442) |
 | Infinity IMM4 | Codec | `.avi` | decode + encode | missing | low | [#1444](https://github.com/Hawkynt/PNGCrushCS/issues/1444) |
-| Infinity IMM5 | Codec | `.avi` | decode + encode | missing | low | [#1445](https://github.com/Hawkynt/PNGCrushCS/issues/1445) |
 | Intel H.263 (I263) | Codec | `.avi` | decode + encode | missing | low | [#1447](https://github.com/Hawkynt/PNGCrushCS/issues/1447) |
 | Iterated Systems ClearVideo | Codec | `.avi`, `.mov` | decode + encode | missing | low | [#1448](https://github.com/Hawkynt/PNGCrushCS/issues/1448) |
 | LEAD MCMP | Codec | `.avi` | decode + encode | missing | low | [#1450](https://github.com/Hawkynt/PNGCrushCS/issues/1450) |
