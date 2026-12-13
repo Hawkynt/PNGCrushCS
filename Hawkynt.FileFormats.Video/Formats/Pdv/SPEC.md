@@ -1,0 +1,17 @@
+# Playdate Video (PDV) container
+
+References: [format description](https://github.com/cranksters/playdate-reverse-engineering/blob/main/formats/pdv.md), [format author clarification](https://devforum.play.date/t/video-encoder-work-in-progress-mac-only/1390/15), [FFmpeg demuxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/pdvdec.c), [FFmpeg muxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/pdvenc.c), and [Playdate SDK](https://sdk.play.date/3.1.2/Inside%20Playdate.html). FFmpeg source is LGPL-2.1-or-later (rung 1); wire rules also independently documented. The SDK's audio is separate.
+
+All multibyte values are little-endian. The 28-byte header contains the 16-byte magic `Playdate VID\0\0\0\0`, unsigned 16-bit frame count, reserved zero uint16, IEEE binary32 FPS, unsigned 16-bit width and height. Dimensions and FPS are positive; non-finite FPS is invalid. The frame table immediately follows: count+1 uint32 entries. Upper 30 bits are byte offsets relative to the end of the actual table, lower two bits are types: 1 intra, 2 XOR against the preceding image, 3 combined (uint16 compressed intra length, intra zlib stream, then reverse XOR zlib stream). Type 0 is the terminal entry, not a displayed frame. Both 1 and 3 are random-access key frames. The first offset may be nonzero (FFmpeg reserves extra index space); padding before the first packet is not meaningful. Entries must be strictly increasing for actual frames and terminal type must be zero.
+
+Packets contain unchanged bytes, including the combined-frame length prefix. The model uses codec tag `PDV ` and codec ID `pdv`; packet ContainerPrivateData holds one byte with the original frame type. Without private data, key/non-key packets map to types 1/2. Pixel coding belongs to codec issue #1346: each zlib stream expands to ceil(width/8) bytes per row, MSB first, zero black, one white. FFmpeg does not decode type 3's prefix; use it as pixel oracle for types 1/2 only.
+
+Timing is implicit, one frame per tick, with PTS/DTS equal to the zero-based frame number, duration 1 and reciprocal FPS time base. The writer emits a compact index, retains all frame types and payloads, and refuses extra streams, other codecs, invalid geometry/FPS, invalid packet type or timing, more than 65535 frames or more than 2^30-1 payload bytes. There are no audio, subtitle, or text metadata blocks. Other descriptive metadata is not representable. Malformed/truncated headers and tables fail on open; bad packet bounds fail lazily during walking, leaving preceding complete packets accessible. Direct indexed packet access validates the selected entry and its successor.
+
+## Observable behaviour
+
+- Given a valid index with I, P and combined entries, when opened and walked, then one video stream, exact frame timing, original payloads and both key-frame types are returned.
+- Given a demuxed clip, when remuxed, then stream geometry, timing, frame types, packet bytes and flags survive.
+- Given a truncated final payload, when walking, then preceding frames remain readable and the truncated one raises InvalidDataException.
+- Given an invalid signature, header, index or unsupported stream, when opening/writing, then the input is rejected rather than silently misinterpreted.
+- Given a muxed intra and XOR delta clip, when FFmpeg decodes it, then the native one-bit pictures equal the constructed expected images. Combined packets are tested by wire layout and exact packet copying instead.
