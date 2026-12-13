@@ -31,16 +31,10 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
       var type = header.Slice(4, 4);
       if (type.SequenceEqual("afra"u8))
         return true;
-      // mdat alone is also an ISO media box. Only claim it if its body is a complete FLV tag chain.
+      // mdat alone is also an ISO media box. Require at least one complete, unfiltered FLV
+      // tag with a matching trailing size. The registry supplies only the first 4096 bytes.
       if (type.SequenceEqual("mdat"u8))
-        try {
-          var cursor = new HdsCursor(header);
-          var box = cursor.Box();
-          _ValidateTags(box.Data);
-          return !box.Data.IsEmpty ? true : null;
-        } catch (Exception e) when (e is InvalidDataException or NotSupportedException) {
-          return null;
-        }
+        return _MatchesMediaPrefix(header) ? true : null;
     }
 
     var prefix = header[..Math.Min(header.Length, 4096)];
@@ -163,7 +157,7 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
     return false;
   }
 
-  private static bool _IsNamespace(string ns) => ns is _NAMESPACE + "1.0" or _NAMESPACE + "2.0" or _NAMESPACE + "3.0";
+  private static bool _IsNamespace(string ns) => ns == _NAMESPACE + "1.0" || ns == _NAMESPACE + "2.0" || ns == _NAMESPACE + "3.0";
 
   private static XmlReaderSettings _XmlSettings() => new() {
     DtdProcessing = DtdProcessing.Prohibit,
@@ -319,6 +313,34 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
     if ((data[0] & 31) is not (8 or 9 or 18))
       throw new NotSupportedException($"F4F FLV tag type {data[0] & 31}.");
     return size + 15;
+  }
+
+  private static bool _MatchesMediaPrefix(ReadOnlySpan<byte> header) {
+    var length = (ulong)BinaryPrimitives.ReadUInt32BigEndian(header);
+    var offset = 8;
+    if (length == 1) {
+      if (header.Length < 16)
+        return false;
+      length = BinaryPrimitives.ReadUInt64BigEndian(header[8..]);
+      offset = 16;
+    }
+    if (length != 0 && length < (ulong)offset)
+      return false;
+    var limit = length == 0 ? header.Length : (int)Math.Min((ulong)header.Length, length);
+    var tags = header[offset..limit];
+    var complete = false;
+    while (tags.Length >= 11) {
+      if (tags[0] is not (8 or 9 or 18) || tags[8] != 0 || tags[9] != 0 || tags[10] != 0)
+        return false;
+      var size = 15 + ((tags[1] << 16) | (tags[2] << 8) | tags[3]);
+      if (size > tags.Length)
+        return complete && (length == 0 || length > (ulong)header.Length);
+      if (BinaryPrimitives.ReadUInt32BigEndian(tags.Slice(size - 4, 4)) != size - 4)
+        return false;
+      complete = true;
+      tags = tags[size..];
+    }
+    return complete && (tags.IsEmpty || length == 0 || length > (ulong)header.Length);
   }
 
   private static void _ValidateTags(ReadOnlySpan<byte> data) {
