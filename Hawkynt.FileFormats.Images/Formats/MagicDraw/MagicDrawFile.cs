@@ -57,6 +57,35 @@ public readonly record struct MagicDrawFile
     return true;
   }
 
+  /// <summary>
+  /// Whether the file is a MagicDraw stream and nothing else: it expands to the screen with no empty
+  /// packet on the way, and no more than a block of padding is left after it.
+  /// </summary>
+  /// <remarks>
+  /// The stream decodes from almost any bytes, so <c>.shr</c>, which the Apple IIgs formats share,
+  /// needs more than <see cref="_Decode"/> to tell them apart. MagicDraw's own encoder never writes an
+  /// empty packet and its files end within a few hundred bytes of the screen; an Apple IIgs picture
+  /// read this way leaves thousands of bytes over and is full of empty packets.
+  /// </remarks>
+  static bool? IImageFormatMetadata<MagicDrawFile>.MatchesContent(ReadOnlySpan<byte> data) {
+    if (!_Decode(data, default))
+      return false;
+
+    var at = 0;
+    for (var position = 0; position < Trs80File.FileSize;) {
+      var command = data[at++];
+      if ((command & 127) == 0)
+        return false;
+
+      at += (command & 128) != 0 ? 1 : command & 127;
+      position += command & 127;
+    }
+
+    return data.Length - at <= _MAX_TRAILING;
+  }
+
+  private const int _MAX_TRAILING = 512;
+
   public static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)
     => _Decode(header, default) ? new ImageInfo(Trs80File.PixelWidth, Trs80File.PixelHeight, 1, "Monochrome", "RLE") : null;
 

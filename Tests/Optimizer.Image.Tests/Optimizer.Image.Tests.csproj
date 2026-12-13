@@ -21,6 +21,12 @@
     <ProjectReference Include="..\..\Hawkynt.FileFormats.Images\Hawkynt.FileFormats.Images.csproj" />
   </ItemGroup>
 
+  <!-- The library's shared-extension cases, so the optimizer's detection is held to the same answers. -->
+  <ItemGroup>
+    <Compile Include="..\Hawkynt.FileFormats.Images.Tests\OracleProbePicture.cs" Link="Shared\OracleProbePicture.cs" />
+    <Compile Include="..\Hawkynt.FileFormats.Images.Tests\SharedExtensionCases.cs" Link="Shared\SharedExtensionCases.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <Using Include="NUnit.Framework" />
   </ItemGroup>

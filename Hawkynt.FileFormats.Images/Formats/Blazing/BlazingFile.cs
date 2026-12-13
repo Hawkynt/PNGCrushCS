@@ -53,6 +53,11 @@ public readonly record struct BlazingFile : IImageFormatReader<BlazingFile>, IIm
   static string IImageFormatMetadata<BlazingFile>.PrimaryExtension => ".blz";
   /// <summary>Also .pi, which both samples in the corpus carry.</summary>
   static string[] IImageFormatMetadata<BlazingFile>.FileExtensions => [".blz", ".pi"];
+
+  /// <summary>Anything but the two picture sizes is not a Blazing Paddles screen, whatever else shares <c>.pi</c>.</summary>
+  static bool? IImageFormatMetadata<BlazingFile>.MatchesContent(ReadOnlySpan<byte> data)
+    => data.Length is MulticolorFileSize or ExpectedFileSize ? null : false;
+
   static BlazingFile IImageFormatReader<BlazingFile>.FromSpan(ReadOnlySpan<byte> data) => BlazingReader.FromSpan(data);
   static byte[] IImageFormatWriter<BlazingFile>.ToBytes(BlazingFile file) => BlazingWriter.ToBytes(file);
 

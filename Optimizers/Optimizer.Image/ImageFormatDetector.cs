@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using FileFormat.Core;
 
 namespace Optimizer.Image;
 
@@ -12,7 +13,12 @@ public static class ImageFormatDetector {
     if (!file.Exists)
       throw new FileNotFoundException("File not found.", file.FullName);
 
-    var header = new byte[132];
+    if (FormatRegistry.SharedCandidates(_ExtensionOf(file)) is { } shared) {
+      using var stream = file.OpenRead();
+      return SharedExtensionDetection.Detect(stream, shared, _HEADER_LENGTH, FormatRegistry.MagicMatch, ImageFormat.Unknown);
+    }
+
+    var header = new byte[_HEADER_LENGTH];
     using (var stream = file.OpenRead()) {
       var bytesRead = stream.Read(header, 0, header.Length);
       if (bytesRead < 2)
@@ -28,8 +34,26 @@ public static class ImageFormatDetector {
     if (fileBytes.Length < 2)
       return ImageFormat.Unknown;
 
-    var result = DetectFromSignature(fileBytes.AsSpan(0, Math.Min(fileBytes.Length, 132)));
+    if (FormatRegistry.SharedCandidates(_ExtensionOf(file)) is { } shared)
+      return SharedExtensionDetection.Detect(fileBytes, shared, _HEADER_LENGTH, FormatRegistry.MagicMatch, ImageFormat.Unknown);
+
+    var result = DetectFromSignature(fileBytes.AsSpan(0, Math.Min(fileBytes.Length, _HEADER_LENGTH)));
     return result != ImageFormat.Unknown ? result : DetectFromExtension(file);
+  }
+
+  private const int _HEADER_LENGTH = 132;
+
+  /// <summary>The registered extension a file name ends in, a compound one such as <c>.nii.gz</c> included.</summary>
+  private static string _ExtensionOf(FileInfo file) {
+    var name = file.Name;
+    var last = name.LastIndexOf('.');
+    if (last > 0) {
+      var previous = name.LastIndexOf('.', last - 1);
+      if (previous > 0 && FormatRegistry.DetectCandidatesFromExtension(name[previous..]).Count > 0)
+        return name[previous..];
+    }
+
+    return file.Extension;
   }
 
   /// <summary>Detects image format from magic bytes via the format registry.</summary>
@@ -42,12 +66,9 @@ public static class ImageFormatDetector {
     var ext = file.Extension.ToLowerInvariant();
 
     // DNG and CameraRaw share TIFF magic bytes — must be resolved by extension
-    // .pnt: MacPaint has no signature, so the extension is all that can name it; DeskMate Paint,
-    // which sorts ahead of it in the registry, carries a magic and never needs this fallback.
     return ext switch {
       ".dng" => ImageFormat.Dng,
       ".cr2" or ".nef" or ".arw" or ".orf" or ".rw2" or ".pef" or ".raf" or ".srw" or ".dcs" => ImageFormat.CameraRaw,
-      ".pnt" => ImageFormat.MacPaint,
       _ => FormatRegistry.DetectFromExtension(ext),
     };
   }

@@ -33,4 +33,14 @@ public interface IImageFormatMetadata<TSelf> where TSelf : IImageFormatMetadata<
 
   /// <summary>Tests whether the given file header matches this format's signature. Returns <c>true</c> (match), <c>false</c> (explicitly not this format), or <c>null</c> (no opinion — fall back to attribute-based matching).</summary>
   static virtual bool? MatchesSignature(ReadOnlySpan<byte> header) => null;
+
+  /// <summary>Tests whether a whole file has this format's structure, for a format with no signature to match.</summary>
+  /// <remarks>
+  /// Consulted only to choose among the formats that share the file's extension (see
+  /// <see cref="SharedExtensionDetection"/>), never by magic-byte detection, so a check that would
+  /// accept too much of an arbitrary file is still safe here. <paramref name="data"/> is the file, or
+  /// its first <see cref="SharedExtensionDetection.ContentLimit"/> bytes. Returns <c>true</c> (this
+  /// format), <c>false</c> (not this format) or <c>null</c> (no opinion).
+  /// </remarks>
+  static virtual bool? MatchesContent(ReadOnlySpan<byte> data) => null;
 }

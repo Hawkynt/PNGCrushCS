@@ -21,6 +21,11 @@ public readonly record struct MicroDesignGrfFile
 
   static string IImageFormatMetadata<MicroDesignGrfFile>.PrimaryExtension => ".grf";
   static string[] IImageFormatMetadata<MicroDesignGrfFile>.FileExtensions => [".grf"];
+
+  /// <summary>The header's size accounts for every byte of the file, as the reader insists.</summary>
+  static bool? IImageFormatMetadata<MicroDesignGrfFile>.MatchesContent(ReadOnlySpan<byte> data)
+    => _HasExactRaster(data);
+
   static MicroDesignGrfFile IImageFormatReader<MicroDesignGrfFile>.FromSpan(ReadOnlySpan<byte> data)
     => MicroDesignGrfReader.FromSpan(data);
   static byte[] IImageFormatWriter<MicroDesignGrfFile>.ToBytes(MicroDesignGrfFile file)
@@ -64,6 +69,15 @@ public readonly record struct MicroDesignGrfFile
     var expected = checked(GetRowStride(file.Width) * file.Height);
     if (file.RasterData is null || file.RasterData.Length != expected)
       throw new ArgumentException($"MicroDesign GRF raster length must be exactly {expected} bytes.", parameterName);
+  }
+
+  private static bool _HasExactRaster(ReadOnlySpan<byte> data) {
+    if (data.Length < HeaderSize)
+      return false;
+
+    var width = data[0] | (data[1] << 8);
+    var height = data[2] | (data[3] << 8);
+    return width > 0 && height > 0 && data.Length == HeaderSize + (long)GetRowStride(width) * height;
   }
 
   internal static void ValidateDimensions(int width, int height, string parameterName) {

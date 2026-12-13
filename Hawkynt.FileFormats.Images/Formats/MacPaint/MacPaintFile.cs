@@ -12,6 +12,7 @@ public readonly record struct MacPaintFile : IImageFormatReader<MacPaintFile>, I
   static MacPaintFile IImageFormatReader<MacPaintFile>.FromSpan(ReadOnlySpan<byte> data) => MacPaintReader.FromSpan(data);
   static VideoMode[] IImageFormatMetadata<MacPaintFile>.VideoModes => [new("Default", [(576, 720)], [2])];
   static byte[] IImageFormatWriter<MacPaintFile>.ToBytes(MacPaintFile file) => MacPaintWriter.ToBytes(file);
+  static bool? IImageFormatMetadata<MacPaintFile>.MatchesContent(ReadOnlySpan<byte> data) => MacPaintReader.HasPaintStructure(data) ? true : null;
   /// <summary>Image width in pixels (always 576).</summary>
   public int Width { get; init; }
   /// <summary>Image height in pixels (always 720).</summary>

@@ -13,6 +13,11 @@ public readonly record struct AtariSifFile : IImageFormatReader<AtariSifFile>, I
 
   static string IImageFormatMetadata<AtariSifFile>.PrimaryExtension => ".sif";
   static string[] IImageFormatMetadata<AtariSifFile>.FileExtensions => [".sif"];
+
+  /// <summary>"SIF\0" then an ANTIC mode of 8, 9 or 15 in byte eight; the other SIF puts a little-endian bit depth there.</summary>
+  static bool? IImageFormatMetadata<AtariSifFile>.MatchesSignature(ReadOnlySpan<byte> header)
+    => header.Length >= 9 && header[..4].SequenceEqual("SIF\0"u8) && header[8] is 8 or 9 or 15;
+
   static AtariSifFile IImageFormatReader<AtariSifFile>.FromSpan(ReadOnlySpan<byte> data) => AtariSifReader.FromSpan(data);
   static byte[] IImageFormatWriter<AtariSifFile>.ToBytes(AtariSifFile file) => AtariSifWriter.ToBytes(file);
   static VideoMode[] IImageFormatMetadata<AtariSifFile>.VideoModes => [

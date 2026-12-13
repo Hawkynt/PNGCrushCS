@@ -35,11 +35,29 @@ internal static class FormatRegistry {
     Func<byte[], ChunkRewritePlan, ChunkRewriteResult>? ApplyChunkPlan = null
   ) {
     internal RawImageWriteCapability[] TypedWriteCapabilities { get; init; } = [];
+
+    /// <summary>The format's structural check, for choosing among formats sharing an extension.</summary>
+    internal Func<byte[], bool?>? MatchesContent { get; init; }
+
+    /// <summary>Whether the format's reader accepts the bytes, as a last resort among formats sharing an extension.</summary>
+    internal Func<byte[], bool>? TryParse { get; init; }
   }
 
 
   private static readonly Dictionary<ImageFormat, FormatEntry> _byFormat = new();
   private static readonly Dictionary<string, ImageFormat> _byExtension = new(StringComparer.OrdinalIgnoreCase);
+
+  /// <summary>Every format that claims an extension, in registration order; the first is the extension's default.</summary>
+  private static readonly Dictionary<string, List<ImageFormat>> _candidatesByExtension = new(StringComparer.OrdinalIgnoreCase);
+
+  private static void _AddExtension(string extension, ImageFormat format) {
+    _byExtension.TryAdd(extension, format);
+    if (!_candidatesByExtension.TryGetValue(extension, out var candidates))
+      _candidatesByExtension[extension] = candidates = [];
+
+    if (!candidates.Contains(format))
+      candidates.Add(format);
+  }
 
   private static SignatureEntry[] _signatureEntries = [];
 
@@ -58,7 +76,7 @@ internal static class FormatRegistry {
     if (entry.Format != ImageFormat.Unknown)
       _byFormat.TryAdd(entry.Format, entry);
     foreach (var ext in entry.AllExtensions)
-      _byExtension.TryAdd(ext, entry.Format);
+      _AddExtension(ext, entry.Format);
   }
 
   internal static void RegisterDetectionOnly(
@@ -69,7 +87,7 @@ internal static class FormatRegistry {
     int detectionPriority
   ) {
     foreach (var ext in extensions)
-      _byExtension.TryAdd(ext, format);
+      _AddExtension(ext, format);
     // Detection-only entries are tracked via _detectionOnly for signature table building
     _detectionOnlyEntries.Add(new(format, magicSignatures, matchesSignature, detectionPriority));
   }
@@ -200,6 +218,63 @@ internal static class FormatRegistry {
       }
     }
     return ImageFormat.Unknown;
+  }
+
+  /// <summary>Every format that claims an extension, in registration order.</summary>
+  internal static IReadOnlyList<ImageFormat> DetectCandidatesFromExtension(string extension)
+    => _candidatesByExtension.GetValueOrDefault(extension) ?? (IReadOnlyList<ImageFormat>)[];
+
+  private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, SharedExtensionCandidate<ImageFormat>[]?> _sharedByExtension
+    = new(StringComparer.OrdinalIgnoreCase);
+
+  /// <summary>The candidates of an extension claimed by two or more formats, or <c>null</c>.</summary>
+  internal static SharedExtensionCandidate<ImageFormat>[]? SharedCandidates(string extension) {
+    if (string.IsNullOrEmpty(extension))
+      return null;
+
+    return _sharedByExtension.GetOrAdd(extension, static ext => {
+      var formats = DetectCandidatesFromExtension(ext);
+      if (formats.Count < 2)
+        return null;
+
+      var result = new SharedExtensionCandidate<ImageFormat>[formats.Count];
+      for (var i = 0; i < formats.Count; ++i) {
+        var format = formats[i];
+        var signature = Array.Find(_signatureEntries, e => e.Format == format);
+        var magic = signature.MagicSignatures ?? [];
+        var entry = GetEntry(format);
+        result[i] = new(
+          format,
+          entry?.DetectionPriority ?? signature.DetectionPriority,
+          magic.Length == 0 ? null : data => _MatchesMagic(magic, data),
+          entry?.MatchesSignature ?? signature.MatchesSignature,
+          entry?.MatchesContent,
+          entry?.TryParse);
+      }
+
+      return result;
+    });
+  }
+
+  /// <summary>What the global magic table makes of a header, for <see cref="SharedExtensionDetection"/>.</summary>
+  internal static SharedExtensionDetection.MagicMatch<ImageFormat> MagicMatch(byte[] header) {
+    var format = DetectFormatFromSignature(header);
+    var signature = Array.Find(_signatureEntries, e => e.Format == format);
+    return new(
+      format,
+      signature.DetectionPriority,
+      format != ImageFormat.Unknown && _MatchesMagic(signature.MagicSignatures ?? [], header),
+      GetEntry(format)?.TryParse);
+  }
+
+  private static bool _MatchesMagic(MagicSignature[] signatures, ReadOnlySpan<byte> data) {
+    foreach (var sig in signatures)
+      if (data.Length >= sig.MinHeaderLength
+          && data.Length >= sig.Offset + sig.Signature.Length
+          && data.Slice(sig.Offset, sig.Signature.Length).SequenceEqual(sig.Signature))
+        return true;
+
+    return false;
   }
 
   internal static IEnumerable<FormatEntry> ConversionTargets
