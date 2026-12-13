@@ -308,6 +308,13 @@ Where each one stopped, and what closed it, stays on record in
 The decoders with no encoder, and every container and codec the package does not register at all,
 are tracked one issue each in [`docs/MISSING-FORMATS.md`](https://github.com/Hawkynt/PNGCrushCS/blob/main/docs/MISSING-FORMATS.md).
 
+[VSS Codec Light (VSSV)](https://wiki.multimedia.cx/index.php/VSS_Codec_Light) remains
+unsupported for both decoding and encoding: the proprietary VfW decoder is identified but
+its frame syntax has not been recovered or verified. The AVI reader and writer can transport
+the FourCC, private stream bytes and opaque packets without a codec. See the
+[VSSV evidence and transport specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/vssv-spec.md)
+for the sample corpus and outstanding oracle work.
+
 ### Adapted from somebody else's code, and named
 
 Forty-six decoders are adaptations of FFmpeg's own LGPL-2.1-or-later decoders rather than
