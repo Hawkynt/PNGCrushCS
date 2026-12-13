@@ -6,7 +6,7 @@ using FileFormat.Core;
 
 namespace FileFormat.Mods;
 
-/// <summary>Nintendo DS MODSN3 packet container, including opaque inline audio.</summary>
+/// <summary>Nintendo DS MODSN2/MODSN3 packet container, including opaque inline audio.</summary>
 [FormatMimeType("video/x-mods")]
 public sealed class ModsContainer : IVideoContainerReader<ModsContainer> {
 
@@ -27,7 +27,7 @@ public sealed class ModsContainer : IVideoContainerReader<ModsContainer> {
     this._data = data;
     var span = data.Span;
     if (span.Length < HeaderSize || MatchesSignature(span) != true)
-      throw new InvalidDataException("Invalid or truncated MODSN3 header.");
+      throw new InvalidDataException("Invalid or truncated MODS N2/N3 header.");
 
     this._frameCount = Read32(span, 8);
     var width = Read32(span, 12);
@@ -76,7 +76,7 @@ public sealed class ModsContainer : IVideoContainerReader<ModsContainer> {
   public static string[] FileExtensions => [".mods"];
 
   public static bool? MatchesSignature(ReadOnlySpan<byte> header)
-    => header.Length >= 20 && header[..8].SequenceEqual("MODSN3\x0A\0"u8)
+    => header.Length >= 20 && (header[..8].SequenceEqual("MODSN3\x0A\0"u8) || header[..8].SequenceEqual("MODSN2\x0A\0"u8))
        && Read32(header, 8) != 0 && Read32(header, 12) != 0 && Read32(header, 16) != 0;
 
   public static ModsContainer FromSpan(ReadOnlySpan<byte> data) => new(data.ToArray());
@@ -95,11 +95,12 @@ public sealed class ModsContainer : IVideoContainerReader<ModsContainer> {
     ArgumentNullException.ThrowIfNull(container);
     var prefixLength = container._firstOffset - HeaderSize;
     var suffixLength = container._indexAt - container._packetEnd;
-    var privateData = new byte[checked(12 + prefixLength + suffixLength)];
+    var privateData = new byte[checked(13 + prefixLength + suffixLength)];
     container._data.Span.Slice(24, 8).CopyTo(privateData);
     BinaryPrimitives.WriteUInt32LittleEndian(privateData.AsSpan(8), (uint)prefixLength);
-    container._data.Span.Slice(HeaderSize, prefixLength).CopyTo(privateData.AsSpan(12));
-    container._data.Span.Slice(container._packetEnd, suffixLength).CopyTo(privateData.AsSpan(12 + prefixLength));
+    privateData[12] = container._data.Span[5];
+    container._data.Span.Slice(HeaderSize, prefixLength).CopyTo(privateData.AsSpan(13));
+    container._data.Span.Slice(container._packetEnd, suffixLength).CopyTo(privateData.AsSpan(13 + prefixLength));
 
     return [new() {
       Index = 0, Kind = MediaStreamKind.Video, Codec = Codec,

@@ -14,6 +14,7 @@ public sealed class ModsWriter : IVideoContainerWriter<ModsWriter> {
   private readonly List<(uint Frame, uint Offset)> _keys = [];
   private readonly MediaStreamInfo _stream;
   private readonly uint _fps;
+  private readonly byte _version;
   private readonly ReadOnlyMemory<byte> _audioHeader;
   private readonly ReadOnlyMemory<byte> _codebooks;
   private uint _frameCount;
@@ -47,16 +48,20 @@ public sealed class ModsWriter : IVideoContainerWriter<ModsWriter> {
     var state = this._stream.ContainerPrivateData;
     if (state.IsEmpty) {
       this._audioHeader = new byte[8];
+      this._version = (byte)'3';
       this._output.Write("HE\0\0"u8);
     } else {
-      if (state.Length < 12)
+      if (state.Length < 13)
         throw new InvalidDataException("Invalid MODS stream private data.");
       var prefixSize = ModsContainer.Read32(state.Span, 8);
-      if (prefixSize > state.Length - 12)
+      if (prefixSize > state.Length - 13)
         throw new InvalidDataException("Invalid MODS private header length.");
       this._audioHeader = state[..8];
-      this._output.Write(state.Span.Slice(12, (int)prefixSize));
-      this._codebooks = state[(12 + (int)prefixSize)..];
+      this._version = state.Span[12];
+      if (this._version != (byte)'2' && this._version != (byte)'3')
+        throw new InvalidDataException("Invalid MODS private version.");
+      this._output.Write(state.Span.Slice(13, (int)prefixSize));
+      this._codebooks = state[(13 + (int)prefixSize)..];
     }
 
     if ((this._output.Position & 3) != 0)
@@ -116,6 +121,7 @@ public sealed class ModsWriter : IVideoContainerWriter<ModsWriter> {
 
     var header = this._output.GetBuffer().AsSpan(0, ModsContainer.HeaderSize);
     "MODSN3\x0A\0"u8.CopyTo(header);
+    header[5] = this._version;
     BinaryPrimitives.WriteUInt32LittleEndian(header[8..], this._frameCount);
     BinaryPrimitives.WriteUInt32LittleEndian(header[12..], (uint)this._stream.Width);
     BinaryPrimitives.WriteUInt32LittleEndian(header[16..], (uint)this._stream.Height);
