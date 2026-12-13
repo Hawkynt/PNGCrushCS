@@ -5394,6 +5394,12 @@ or pixel format; a two-field packet whose row parity nothing states; and a conta
 size larger than the one its own JPEG codes.
 
 
+## Blackmagic RAW — preliminary sensor-space decoder (#1552)
+
+Sourcing rung 1: the [April 2025 FFmpeg decoder proposal](https://ffmpeg.org/pipermail/ffmpeg-devel/2025-April/342224.html) and [braw-pack sensor transforms](https://github.com/yratof/braw-pack), LGPL-2.1-or-later. See the [packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/BlackmagicRaw/SPEC.md) for precise layout and refusals.
+
+Constructed vectors cover versions 1 and 2, DC prediction, colour-difference placement, AC variation and truncated/invalid packets. They are mathematical expectations, not captured independent oracle results. No camera clip, quality setting, sensor calibration, SDK colour-development comparison, speed measurement or real-file viewer test has been verified. The [vendor camera-original gallery](https://www.blackmagicdesign.com/products/blackmagicpocketcinemacamera/gallery) supplies prospective fixtures; do not redistribute those files without permission. The GPL librempeg decoder and the LGPL proposal differ in quantisation and reconstruction; a comparison must explicitly account for their sample layouts before any bit-exact claim. This codec is still partial, decode-only, and remains in missing-format tracking.
+
 ## 📜 License
 
 LGPL-3.0-or-later.
