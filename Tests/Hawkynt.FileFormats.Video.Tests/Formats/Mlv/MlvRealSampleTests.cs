@@ -1,6 +1,11 @@
 using System;
 using System.Buffers.Binary;
 using System.IO;
+using System.Diagnostics;
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text.Json;
+using FileFormat.Mlv;
 using System.Linq;
 using FileFormat.Core;
 
@@ -9,6 +14,81 @@ namespace Hawkynt.FileFormats.Video.Tests.Formats.Mlv;
 /// <summary>Opt-in camera corpus, including primary files of split recordings.</summary>
 [TestFixture]
 public sealed class MlvRealSampleTests {
+  [Test]
+  [Category("ExternalTool")]
+  [Category("Slow")]
+  public void FateRecordingMatchesIndependentPacketReference() {
+    var directory = Environment.GetEnvironmentVariable("MLV_SAMPLES");
+    if (string.IsNullOrWhiteSpace(directory))
+      Assert.Inconclusive("Set MLV_SAMPLES to the FATE MLV fixture directory.");
+    var path = Path.Combine(directory!, "M19-0333-cut.MLV");
+    if (!File.Exists(path))
+      Assert.Inconclusive("The FATE M19-0333-cut.MLV recording is not present.");
+    FFmpegOracle.RequireAvailable();
+
+    var probe = Path.Combine(Path.GetDirectoryName(FFmpegOracle.ExecutablePath!)!,
+      OperatingSystem.IsWindows() ? "ffprobe.exe" : "ffprobe");
+    if (!File.Exists(probe))
+      Assert.Inconclusive("ffprobe is required alongside ffmpeg.");
+    var start = new ProcessStartInfo(probe) {
+      RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false,
+    };
+    foreach (var arg in new[] { "-v", "error", "-show_streams", "-show_packets", "-show_data_hash", "sha256", "-of", "json", path })
+      start.ArgumentList.Add(arg);
+    using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start ffprobe.");
+    var stdout = process.StandardOutput.ReadToEndAsync();
+    var stderr = process.StandardError.ReadToEndAsync();
+    if (!process.WaitForExit(60_000)) {
+      process.Kill(entireProcessTree: true);
+      Assert.Fail("ffprobe timed out.");
+    }
+    Assert.That(process.ExitCode, Is.Zero, stderr.GetAwaiter().GetResult());
+    using var document = JsonDocument.Parse(stdout.GetAwaiter().GetResult());
+    var clip = MlvContainer.FromFile(new(path));
+    var streams = MlvContainer.Streams(clip);
+    var oracleStreams = document.RootElement.GetProperty("streams").EnumerateArray().ToArray();
+    Assert.That(streams.Count, Is.EqualTo(oracleStreams.Length));
+    foreach (var oracle in oracleStreams) {
+      var stream = streams[oracle.GetProperty("index").GetInt32()];
+      if (stream.Kind == MediaStreamKind.Video) {
+        Assert.That(stream.Codec, Is.EqualTo(CodecTag.FromCharacters("MLVR")));
+        Assert.That(stream.Width, Is.EqualTo(oracle.GetProperty("width").GetInt32()));
+        Assert.That(stream.Height, Is.EqualTo(oracle.GetProperty("height").GetInt32()));
+        var terms = oracle.GetProperty("time_base").GetString()!.Split('/');
+        var numerator = long.Parse(terms[0], CultureInfo.InvariantCulture);
+        var denominator = long.Parse(terms[1], CultureInfo.InvariantCulture);
+        Assert.That((Int128)stream.TimeBase.Numerator * denominator, Is.EqualTo((Int128)numerator * stream.TimeBase.Denominator));
+      } else {
+        Assert.That(stream.Kind, Is.EqualTo(MediaStreamKind.Audio));
+        Assert.That(stream.SampleRate, Is.EqualTo(int.Parse(oracle.GetProperty("sample_rate").GetString()!, CultureInfo.InvariantCulture)));
+        Assert.That(stream.Channels, Is.EqualTo(oracle.GetProperty("channels").GetInt32()));
+      }
+    }
+
+    var packets = MlvContainer.ReadPackets(clip).ToDictionary(p => (p.StreamIndex,
+      Number: (long)BinaryPrimitives.ReadUInt32LittleEndian(p.ContainerPrivateData.Span[16..])));
+    uint low = 1, high = 0;
+    foreach (var oracle in document.RootElement.GetProperty("packets").EnumerateArray()) {
+      var streamIndex = oracle.GetProperty("stream_index").GetInt32();
+      var pts = oracle.GetProperty("pts").GetInt64();
+      Assert.That(packets.Remove((streamIndex, pts), out var packet), Is.True, $"Missing stream {streamIndex} block {pts}.");
+      Assert.That(packet.Data.Length, Is.EqualTo(int.Parse(oracle.GetProperty("size").GetString()!, CultureInfo.InvariantCulture)));
+      var hash = "SHA256:" + Convert.ToHexString(SHA256.HashData(packet.Data.Span));
+      Assert.That(hash, Is.EqualTo(oracle.GetProperty("data_hash").GetString()).IgnoreCase);
+      if (streams[streamIndex].Kind == MediaStreamKind.Video) {
+        Assert.That(packet.PresentationTimestamp, Is.EqualTo(pts));
+        Assert.That(packet.DecodeTimestamp, Is.EqualTo(oracle.GetProperty("dts").GetInt64()));
+      }
+      Assert.That(packet.IsKeyFrame, Is.EqualTo(oracle.GetProperty("flags").GetString()!.Contains('K')));
+      foreach (var value in packet.Data.Span) {
+        low = (low + value) % 65521;
+        high = (high + low) % 65521;
+      }
+    }
+    Assert.That(packets, Is.Empty, "Extra packets not reported by ffprobe.");
+    Assert.That((high << 16) | low, Is.EqualTo(0x937f8af3u), "Published FFmpeg FATE stream-copy CRC.");
+  }
+
   [Test]
   [Category("ExternalTool")]
   [Category("Slow")]

@@ -1,0 +1,35 @@
+name: MLV conformance
+
+# Independent fixture and oracle checks only when MLV support changes.
+on:
+  push:
+    branches-ignore: [main, master, merge-train]
+    paths:
+      - 'Hawkynt.FileFormats.Video/Formats/Mlv/**'
+      - 'Hawkynt.FileFormats.Video/Codecs/MlvRawVideo*.cs'
+      - 'Tests/Hawkynt.FileFormats.Video.Tests/Formats/Mlv/**'
+      - 'Tests/Hawkynt.FileFormats.Video.Tests/EncoderOracleTests.cs'
+      - '.github/workflows/mlv-conformance.yml'
+  workflow_dispatch: {}
+
+jobs:
+  mlv:
+    uses: Hawkynt/RepositoryTemplate/.github/workflows/dotnet-smoke.yml@v1
+    with:
+      solution: Tests/Hawkynt.FileFormats.Video.Tests/Hawkynt.FileFormats.Video.Tests.csproj
+      dotnet-version: |
+        8.x
+        10.0.x
+      build-args: '-p:EnableWindowsTargeting=true'
+      test-args: '--filter "FullyQualifiedName~Formats.Mlv|FullyQualifiedName~GivenWrittenPackedMlv"'
+      checkout-path: PNGCrushCS
+      working-directory: PNGCrushCS
+      siblings: '[{"repository":"Hawkynt/CompressionWorkbench","path":"CompressionWorkbench"}]'
+      setup-command: |
+        set -euo pipefail
+        sudo apt-get update -qq
+        sudo apt-get install -y --no-install-recommends ffmpeg
+        mkdir -p "$RUNNER_TEMP/mlv-samples"
+        curl --fail --location --retry 2 --max-time 90 --output "$RUNNER_TEMP/mlv-samples/M19-0333-cut.MLV" https://fate-suite.ffmpeg.org/mlv/M19-0333-cut.MLV
+        echo "MLV_SAMPLES=$RUNNER_TEMP/mlv-samples" >> "$GITHUB_ENV"
+        ffmpeg -version | head -1
