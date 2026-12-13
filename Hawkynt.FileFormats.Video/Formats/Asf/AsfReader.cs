@@ -281,6 +281,11 @@ public static class AsfReader {
         continue;
       }
 
+      if (element.Is(DvrMsAttributes.Metadata) || element.Is(DvrMsAttributes.MetadataLibrary)) {
+        _ReadMetadataRecords(element.Body, contents);
+        continue;
+      }
+
       if (!element.Is(AsfGuid.ExtendedStreamProperties))
         continue;
 
@@ -621,63 +626,100 @@ public static class AsfReader {
       var value = body.Slice(at, valueLength);
       at += valueLength;
 
-      if (name == null)
-        continue;
+      _ReadMetadataValue(name, dataType, value, contents);
+    }
+  }
 
-      // A picture is a byte array under a name that says so. Everything else that is not text is a
-      // number the format spells four different ways, and a number rendered as text is what an
-      // annotation is for.
-      if (dataType == 1) {
-        if (name == "WM/Picture") {
-          var cover = _ReadPicture(value);
-          if (cover != null)
-            contents.Covers.Add(cover);
-        }
+  /// <summary>Reads the file-level records in the ASF Metadata and Metadata Library Objects.</summary>
+  private static void _ReadMetadataRecords(ReadOnlyMemory<byte> body, AsfHeaderContents contents) {
+    if (body.Length < 2)
+      return;
 
-        continue;
+    var span = body.Span;
+    var count = BinaryPrimitives.ReadUInt16LittleEndian(span);
+    var at = 2;
+    for (var i = 0; i < count; ++i) {
+      if (body.Length - at < 12)
+        return;
+
+      var stream = BinaryPrimitives.ReadUInt16LittleEndian(span[(at + 2)..]);
+      var nameLength = BinaryPrimitives.ReadUInt16LittleEndian(span[(at + 4)..]);
+      var dataType = BinaryPrimitives.ReadUInt16LittleEndian(span[(at + 6)..]);
+      var valueLength = BinaryPrimitives.ReadUInt32LittleEndian(span[(at + 8)..]);
+      at += 12;
+      if (nameLength > body.Length - at)
+        return;
+
+      var name = _Utf16(span.Slice(at, nameLength));
+      at += nameLength;
+      if (valueLength > (uint)(body.Length - at))
+        return;
+
+      var value = body.Slice(at, (int)valueLength);
+      at += (int)valueLength;
+
+      if (stream == 0)
+        _ReadMetadataValue(name, dataType, value, contents);
+    }
+  }
+
+  private static void _ReadMetadataValue(string? name, ushort dataType, ReadOnlyMemory<byte> value, AsfHeaderContents contents) {
+    if (name == null)
+      return;
+
+    // A picture is a byte array under a name that says so. Everything else that is not text is a
+    // number the format spells four different ways, and a number rendered as text is what an
+    // annotation is for.
+    if (dataType == 1) {
+      if (name == "WM/Picture") {
+        var cover = _ReadPicture(value);
+        if (cover != null)
+          contents.Covers.Add(cover);
       }
 
-      var text = dataType switch {
-        0 => _Utf16(value.Span),
-        2 => value.Length >= 4 ? (BinaryPrimitives.ReadUInt32LittleEndian(value.Span) != 0).ToString() : null,
-        3 => value.Length >= 4 ? BinaryPrimitives.ReadUInt32LittleEndian(value.Span).ToString() : null,
-        4 => value.Length >= 8 ? BinaryPrimitives.ReadUInt64LittleEndian(value.Span).ToString() : null,
-        5 => value.Length >= 2 ? BinaryPrimitives.ReadUInt16LittleEndian(value.Span).ToString() : null,
-        _ => null,
-      };
+      return;
+    }
 
-      if (text == null)
-        continue;
+    var text = dataType switch {
+      0 => _Utf16(value.Span),
+      2 => value.Length >= 4 ? (BinaryPrimitives.ReadUInt32LittleEndian(value.Span) != 0).ToString() : null,
+      3 => value.Length >= 4 ? BinaryPrimitives.ReadUInt32LittleEndian(value.Span).ToString() : null,
+      4 => value.Length >= 8 ? BinaryPrimitives.ReadUInt64LittleEndian(value.Span).ToString() : null,
+      5 => value.Length >= 2 ? BinaryPrimitives.ReadUInt16LittleEndian(value.Span).ToString() : null,
+      _ => null,
+    };
 
-      DvrMsAttributes.RefuseProtected(name, text);
+    if (text == null)
+      return;
 
-      // Compared without regard to case because the writers disagree about it: Microsoft's own tools
-      // write "Title" and "WM/AlbumTitle" where ffmpeg writes "title" and "album" for the same field.
-      // Matching only one spelling would file the other as an annotation beside the value it duplicates,
-      // and a file would appear to carry its title twice.
-      switch (name.ToUpperInvariant()) {
-        case "WM/ALBUMTITLE" or "ALBUM":
-          contents.Album ??= text;
-          break;
-        case "WM/ENCODINGSETTINGS" or "WM/TOOLNAME" or "ENCODER":
-          contents.EncodedBy ??= text;
-          break;
-        case "TITLE":
-          contents.Title ??= text;
-          break;
-        case "AUTHOR" or "ARTIST" or "WM/AUTHOR":
-          contents.Author ??= text;
-          break;
-        case "COPYRIGHT" or "WM/COPYRIGHT":
-          contents.Copyright ??= text;
-          break;
-        case "DESCRIPTION" or "COMMENT" or "WM/DESCRIPTION":
-          contents.Description ??= text;
-          break;
-        default:
-          contents.Texts.Add(new(name, text));
-          break;
-      }
+    DvrMsAttributes.RefuseProtected(name, text);
+
+    // Compared without regard to case because the writers disagree about it: Microsoft's own tools
+    // write "Title" and "WM/AlbumTitle" where ffmpeg writes "title" and "album" for the same field.
+    // Matching only one spelling would file the other as an annotation beside the value it duplicates,
+    // and a file would appear to carry its title twice.
+    switch (name.ToUpperInvariant()) {
+      case "WM/ALBUMTITLE" or "ALBUM":
+        contents.Album ??= text;
+        break;
+      case "WM/ENCODINGSETTINGS" or "WM/TOOLNAME" or "ENCODER":
+        contents.EncodedBy ??= text;
+        break;
+      case "TITLE":
+        contents.Title ??= text;
+        break;
+      case "AUTHOR" or "ARTIST" or "WM/AUTHOR":
+        contents.Author ??= text;
+        break;
+      case "COPYRIGHT" or "WM/COPYRIGHT":
+        contents.Copyright ??= text;
+        break;
+      case "DESCRIPTION" or "COMMENT" or "WM/DESCRIPTION":
+        contents.Description ??= text;
+        break;
+      default:
+        contents.Texts.Add(new(name, text));
+        break;
     }
   }
 
