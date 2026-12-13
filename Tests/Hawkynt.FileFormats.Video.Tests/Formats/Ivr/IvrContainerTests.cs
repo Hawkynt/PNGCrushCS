@@ -25,6 +25,9 @@ public sealed class IvrContainerTests {
       Assert.That(streams[0].FrameRate, Is.EqualTo(new Rational(25, 1)));
       Assert.That(streams[1].Codec, Is.EqualTo(CodecTag.FromCharacters("cook")));
       Assert.That(streams[1].TimeBase, Is.EqualTo(new Rational(1, 1000)));
+      Assert.That(streams[1].SampleRate, Is.EqualTo(44100));
+      Assert.That(streams[1].Channels, Is.EqualTo(2));
+      Assert.That(VideoFormatRegistry.Detect(file), Is.EqualTo(VideoFormat.Ivr));
       Assert.That(IvrContainer.Metadata(container).Title, Is.EqualTo("Recording"));
       var packets = IvrContainer.ReadPackets(container).ToArray();
       Assert.That(packets.Select(p => p.StreamIndex), Is.EqualTo(new[] { 0, 1 }));
@@ -74,12 +77,40 @@ public sealed class IvrContainerTests {
     Assert.Throws<InvalidDataException>(() => IvrContainer.FromBytes(file));
   }
 
-  private static byte[] _Record() {
+  [Test]
+  [Category("Unit")]
+  public void SingleDescriptionMltiAndRawPropertiesSurviveFormatSpecificRemux() {
+    var original = IvrContainer.FromBytes(_Record(mlti: true));
+    Assert.That(IvrContainer.Streams(original)[0].Codec, Is.EqualTo(CodecTag.FromCharacters("RV10")));
+    var writer = IvrWriter.Create(original);
+    foreach (var packet in IvrContainer.ReadPackets(original))
+      writer.WritePacket(packet);
+    var copy = IvrContainer.FromBytes(writer.Finish());
+    Assert.That(copy.Properties.Select(p => p.Key), Is.EqualTo(original.Properties.Select(p => p.Key)));
+    Assert.That(copy.Properties.Select(p => p.Value.ToArray()), Is.EqualTo(original.Properties.Select(p => p.Value.ToArray())));
+    Assert.That(copy.StreamProperties[0].Select(p => p.Value.ToArray()),
+      Is.EqualTo(original.StreamProperties[0].Select(p => p.Value.ToArray())));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void LargeFrameUsesLongFragmentNumbersWithoutLosingSlices() {
+    var original = IvrContainer.FromBytes(_Record());
+    var data = Enumerable.Range(0, 70000).Select(i => (byte)i).ToArray();
+    var file = VideoIO.Mux<IvrWriter>(IvrContainer.Streams(original),
+      [new CodedPacket(0, data, 10, FragmentOffsets: new[] { 0, 35000 })]);
+    var packet = IvrContainer.ReadPackets(IvrContainer.FromBytes(file)).Single();
+    Assert.That(packet.Data.ToArray(), Is.EqualTo(data));
+    Assert.That(packet.FragmentOffsets, Is.EqualTo(new[] { 0, 35000 }));
+  }
+
+  private static byte[] _Record(bool mlti = false) {
     using var output = new MemoryStream();
     output.Write(".REC"u8);
     output.WriteByte(0);
-    _U32(output, 2);
+    _U32(output, 3);
     _Property(output, 3, "StreamCount", [0, 0, 0, 2]);
+    _Property(output, 4, "UnknownBinary", [0x00, 0xFE, 0xC0]);
     _Property(output, 5, "Title", "Recording"u8.ToArray());
 
     var video = new byte[34];
@@ -88,10 +119,20 @@ public sealed class IvrContainerTests {
     BinaryPrimitives.WriteUInt16BigEndian(video.AsSpan(12), 16);
     BinaryPrimitives.WriteUInt16BigEndian(video.AsSpan(14), 8);
     BinaryPrimitives.WriteUInt32BigEndian(video.AsSpan(22), 25u << 16);
+    if (mlti) {
+      using var wrapper = new MemoryStream();
+      wrapper.Write("MLTI"u8);
+      wrapper.Write(new byte[] { 0, 1, 0, 0, 0, 1 });
+      _U32(wrapper, (uint)video.Length);
+      wrapper.Write(video);
+      video = wrapper.ToArray();
+    }
     var audio = new byte[72];
     ".ra"u8.CopyTo(audio);
     audio[3] = 0xFD;
     BinaryPrimitives.WriteUInt16BigEndian(audio.AsSpan(4), 5);
+    BinaryPrimitives.WriteUInt16BigEndian(audio.AsSpan(54), 44100);
+    BinaryPrimitives.WriteUInt16BigEndian(audio.AsSpan(60), 2);
     "cook"u8.CopyTo(audio.AsSpan(0x42));
     foreach (var (mime, opaque) in new[] { ("video/x-pn-realvideo", video), ("audio/x-pn-realaudio", audio) }) {
       output.WriteByte(1);
