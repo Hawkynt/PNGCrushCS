@@ -72,9 +72,7 @@ public sealed class ClearVideoDecoder : IVideoCodecDecoder<ClearVideoDecoder> {
     else if (extra.Length == 150) {
       var little = BinaryPrimitives.ReadUInt32LittleEndian(extra[134..]);
       tile = _ValidTile(little) ? little : BinaryPrimitives.ReadUInt32BigEndian(extra[134..]);
-    } else if (extra.Length == 158)
-      tile = BinaryPrimitives.ReadUInt32BigEndian(extra[142..]);
-    else if (extra.Length != 0 && extra.Length != 40 && extra.Length != 86)
+    } else if (extra.Length != 0 && extra.Length != 40 && extra.Length != 86)
       throw new InvalidDataException("Unsupported ClearVideo codec-private header length.");
 
     if (!_ValidTile(tile))
@@ -105,6 +103,11 @@ public sealed class ClearVideoDecoder : IVideoCodecDecoder<ClearVideoDecoder> {
       throw new InvalidDataException("Truncated ClearVideo intra header.");
     if (!intra && this._previous == null)
       throw new InvalidDataException("ClearVideo predictive picture has no reference.");
+
+    var unit = intra ? 16 : this._tileSize;
+    var units = (long)((this._width + unit - 1) / unit) * ((this._height + unit - 1) / unit);
+    if ((long)(data.Length - (intra ? 6 : 1)) * 8 < units * (intra ? 12 : 1))
+      throw new InvalidDataException("ClearVideo packet is too short for its picture geometry.");
 
     var pixels = this._stride * this._paddedHeight;
     byte[][] planes = [new byte[pixels], new byte[pixels / 4], new byte[pixels / 4]];
@@ -333,15 +336,21 @@ public sealed class ClearVideoDecoder : IVideoCodecDecoder<ClearVideoDecoder> {
     }
   }
 
-  private ref struct Bits(ReadOnlySpan<byte> data) {
+  private ref struct Bits {
+    private readonly ReadOnlySpan<byte> _data;
     private long _position;
 
+    public Bits(ReadOnlySpan<byte> data) {
+      this._data = data;
+      this._position = 0;
+    }
+
     public int Read(int count) {
-      if ((long)this._position + count > (long)data.Length * 8)
+      if ((long)this._position + count > (long)this._data.Length * 8)
         throw new InvalidDataException("Truncated ClearVideo entropy data.");
       var value = 0;
       for (var i = 0; i < count; ++i, ++this._position)
-        value = (value << 1) | ((data[(int)(this._position >> 3)] >> (7 - (int)(this._position & 7))) & 1);
+        value = (value << 1) | ((this._data[(int)(this._position >> 3)] >> (7 - (int)(this._position & 7))) & 1);
       return value;
     }
 
