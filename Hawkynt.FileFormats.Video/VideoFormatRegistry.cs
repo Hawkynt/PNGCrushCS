@@ -301,6 +301,11 @@ public static class VideoFormatRegistry {
       if (codec.Accepts(stream))
         return codec.CreateDecoder(stream);
 
+    if (_IsDpsPerception(stream))
+      throw new NotSupportedException(
+        "DPS Perception (CFCC) picture decoding is unsupported: AVI packets may reference external media, "
+        + "and the proprietary picture coding is undocumented.");
+
     // Keep the container's textual identifier, but also name the actual codec when a wrapper
     // such as V_MS/VFW/FOURCC carries a separate FourCC.
     var named = (stream.CodecId, stream.Codec) switch {
@@ -350,10 +355,17 @@ public static class VideoFormatRegistry {
     if (encoder != null)
       return encoder.CreateEncoder(stream);
 
+    if (_IsDpsPerception(stream))
+      throw new NotSupportedException(
+        "DPS Perception (CFCC) picture encoding is unsupported: the proprietary picture and reference coding is undocumented.");
+
     throw new NotSupportedException(
       $"Stream {stream.Index} asks to be written as '{stream.Codec}' (0x{stream.Codec.Value:X8}), "
       + $"which no registered encoder writes. Encoders present: {string.Join(", ", _encoders.Select(e => $"{e.CodecName} ('{e.Codec}')"))}.");
   }
+
+  private static bool _IsDpsPerception(MediaStreamInfo stream)
+    => stream.Kind == MediaStreamKind.Video && stream.Codec.EqualsIgnoringCase(CodecTag.FromCharacters("CFCC"));
 
   private static VideoCodecEncoderEntry? _EncoderFor(MediaStreamInfo stream) {
     foreach (var (entry, accepts) in _encoderRoutes)
