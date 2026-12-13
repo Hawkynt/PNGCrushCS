@@ -29,7 +29,7 @@ public sealed class McrawContainer : IVideoContainerReader<McrawContainer> {
     internal int End => this.Offset + this.Size;
   }
 
-  private readonly record struct _Packet(int Stream, _Item Payload, _Item Metadata, long? Timestamp);
+  private readonly record struct _Packet(int Stream, _Item Payload, _Item Metadata, long? Timestamp, long? AudioIndexTimestamp = null);
 
   public static string PrimaryExtension => ".mcraw";
   public static string[] FileExtensions => [".mcraw"];
@@ -75,11 +75,18 @@ public sealed class McrawContainer : IVideoContainerReader<McrawContainer> {
       TextEntries = [new("MotionCam camera JSON", Encoding.UTF8.GetString(container._camera.Span))],
     };
 
-  private CodedPacket _Read(_Packet packet)
-    => new(packet.Stream, this._data.Slice(packet.Payload.Offset, packet.Payload.Size),
+  private CodedPacket _Read(_Packet packet) {
+    var privateData = this._data.Slice(packet.Metadata.Offset, packet.Metadata.Size);
+    if (packet.AudioIndexTimestamp is { } indexTime && indexTime != (packet.Timestamp ?? -1)) {
+      var combined = new byte[privateData.Length + 8];
+      privateData.Span.CopyTo(combined);
+      BinaryPrimitives.WriteInt64LittleEndian(combined.AsSpan(privateData.Length), indexTime);
+      privateData = combined;
+    }
+    return new(packet.Stream, this._data.Slice(packet.Payload.Offset, packet.Payload.Size),
       PresentationTimestamp: packet.Timestamp, DecodeTimestamp: packet.Timestamp,
-      IsKeyFrame: true,
-      ContainerPrivateData: this._data.Slice(packet.Metadata.Offset, packet.Metadata.Size));
+      IsKeyFrame: true, ContainerPrivateData: privateData);
+  }
 
   private McrawContainer(ReadOnlyMemory<byte> data) {
     this._data = data;
@@ -119,7 +126,10 @@ public sealed class McrawContainer : IVideoContainerReader<McrawContainer> {
         throw new InvalidDataException("MotionCam video index contains an invalid or duplicate offset.");
     }
 
-    var audioOffsets = new Dictionary<int, long?>();
+    var audioOffsets = new Dictionary<int, int>();
+    var motionOffsets = new Dictionary<int, (uint Kind, long Timestamp)>();
+    var motionKinds = new HashSet<uint>();
+    var motionIndexes = new HashSet<uint>();
     var audioIndexSeen = false;
     ReadOnlyMemory<byte> audioStart = default;
     var width = 0;
@@ -140,7 +150,7 @@ public sealed class McrawContainer : IVideoContainerReader<McrawContainer> {
           var frame = json.RootElement;
           var w = _Number(frame, "width");
           var h = _Number(frame, "height");
-          if (w <= 0 || h <= 0)
+          if (w < 0 || h < 0 || (w == 0) != (h == 0))
             throw new InvalidDataException("MotionCam frame has invalid dimensions.");
           if (width == 0) {
             width = w;
@@ -155,7 +165,7 @@ public sealed class McrawContainer : IVideoContainerReader<McrawContainer> {
           continue;
         }
         case 5: {
-          if (sampleRate <= 0 || channels <= 0 || item.Size == 0 || item.Size % (2L * channels) != 0)
+          if (item.Size == 0 || item.Size % (2L * Math.Max(1, channels)) != 0)
             throw new InvalidDataException("MotionCam PCM chunk has invalid sample geometry.");
           var metadata = default(_Item);
           long? timestamp = null;
@@ -165,7 +175,7 @@ public sealed class McrawContainer : IVideoContainerReader<McrawContainer> {
               throw new InvalidDataException("MotionCam PCM timestamp must be eight bytes.");
             timestamp = _I64(span[metadata.Offset..]);
           }
-          audioOffsets.Add(at, timestamp);
+          audioOffsets.Add(at, this._packets.Count);
           this._packets.Add(new(1, item, metadata, timestamp));
           at = metadata.Size == 0 ? item.End : metadata.End;
           continue;
@@ -181,43 +191,101 @@ public sealed class McrawContainer : IVideoContainerReader<McrawContainer> {
           for (var entry = item.Offset + 16; entry < item.End; entry += 16) {
             var offset = _I64(span[entry..]);
             var timestamp = _I64(span[(entry + 8)..]);
-            if (offset < camera.End || offset >= at || !audioOffsets.Remove((int)offset, out var actual)
-                || actual is { } known && known != timestamp)
+            if (offset < camera.End || offset >= at || !audioOffsets.Remove((int)offset, out var packetIndex))
               throw new InvalidDataException("MotionCam audio index does not match the PCM chunks.");
+            this._packets[packetIndex] = this._packets[packetIndex] with { AudioIndexTimestamp = timestamp };
           }
           break;
         }
         case 7:
           throw new NotSupportedException("MotionCam float32 audio (item 7) is not supported.");
-        case 8 or 9:
-          throw new NotSupportedException("MotionCam gyroscope items (8/9) are not supported.");
-        case 10 or 11:
-          throw new NotSupportedException("MotionCam optical stabilization items (10/11) are not supported.");
-        case 12 or 13:
-          throw new NotSupportedException("MotionCam accelerometer items (12/13) are not supported.");
+        case 9 or 11 or 13: {
+          var timestamp = MotionTimestamp(item.Kind, span.Slice(item.Offset, item.Size));
+          motionKinds.Add(item.Kind);
+          motionOffsets.Add(at, (item.Kind, timestamp));
+          this._packets.Add(new((int)item.Kind, item, default, timestamp));
+          break;
+        }
+        case 8 or 10 or 12: {
+          var kind = item.Kind + 1;
+          if (!motionIndexes.Add(kind) || item.Size < 8)
+            throw new InvalidDataException($"Invalid MotionCam {MotionId(kind)} index.");
+          var payload = span.Slice(item.Offset, item.Size);
+          var version = _U32(payload);
+          if (version != 1)
+            throw new NotSupportedException($"MotionCam {MotionId(kind)} index version {version} is not supported.");
+          var entries = _U32(payload[4..]);
+          if (8 + 16L * entries != item.Size)
+            throw new InvalidDataException($"Invalid MotionCam {MotionId(kind)} index count.");
+          for (var entry = item.Offset + 8; entry < item.End; entry += 16) {
+            var offset = _I64(span[entry..]);
+            var timestamp = _I64(span[(entry + 8)..]);
+            if (offset < camera.End || offset >= at || !motionOffsets.Remove((int)offset, out var actual)
+                || actual != (kind, timestamp))
+              throw new InvalidDataException($"MotionCam {MotionId(kind)} index does not match its chunks.");
+          }
+          motionKinds.Add(kind);
+          break;
+        }
         default:
           throw new NotSupportedException($"MotionCam item {item.Kind} is not supported.");
       }
       at = item.End;
     }
 
-    if (frameIndex.Count != 0 || width == 0 || audioOffsets.Count != 0)
-      throw new InvalidDataException("MotionCam index does not describe every frame or audio chunk.");
+    if (frameIndex.Count != 0 || audioOffsets.Count != 0 || motionOffsets.Count != 0)
+      throw new InvalidDataException("MotionCam indexes do not describe every frame, audio or motion chunk.");
 
-    var streams = new List<MediaStreamInfo> {
-      new() {
-        Index = 0, Kind = MediaStreamKind.Video, Codec = VideoCodec, CodecId = "mcraw",
+    var streams = new List<MediaStreamInfo>();
+    var streamByKind = new Dictionary<int, int>();
+    if (count != 0) {
+      streamByKind.Add(0, streams.Count);
+      streams.Add(new() {
+        Index = streams.Count, Kind = MediaStreamKind.Video, Codec = VideoCodec, CodecId = "mcraw",
         Width = width, Height = height, TimeBase = Nanoseconds, DeclaredFrameCount = count,
         ContainerPrivateData = this._camera,
-      },
-    };
-    if (sampleRate > 0 && channels > 0)
+      });
+    }
+    if (audioIndexSeen || sampleRate > 0 && channels > 0) {
+      streamByKind.Add(1, streams.Count);
       streams.Add(new() {
-        Index = 1, Kind = MediaStreamKind.Audio, Codec = AudioCodec, CodecId = "pcm_s16le",
+        Index = streams.Count, Kind = MediaStreamKind.Audio, Codec = AudioCodec, CodecId = "pcm_s16le",
         SampleRate = sampleRate, Channels = channels, BitsPerSample = 16, TimeBase = Nanoseconds,
         ContainerPrivateData = audioStart,
       });
+    }
+    foreach (var kind in motionKinds.OrderBy(static kind => kind)) {
+      streamByKind.Add((int)kind, streams.Count);
+      streams.Add(new() {
+        Index = streams.Count, Kind = MediaStreamKind.Data, Codec = MotionCodec(kind),
+        CodecId = MotionId(kind), TimeBase = Nanoseconds,
+      });
+    }
+    for (var i = 0; i < this._packets.Count; ++i)
+      this._packets[i] = this._packets[i] with { Stream = streamByKind[this._packets[i].Stream] };
     this._streams = [.. streams];
+  }
+
+  internal static CodecTag MotionCodec(uint kind) => CodecTag.FromCharacters(kind switch {
+    9 => "MGYR", 11 => "MOIS", 13 => "MACC",
+    _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+  });
+
+  internal static string MotionId(uint kind) => kind switch {
+    9 => "mcraw/gyro", 11 => "mcraw/ois", 13 => "mcraw/accelerometer",
+    _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+  };
+
+  internal static long MotionTimestamp(uint kind, ReadOnlySpan<byte> payload) {
+    if (payload.Length < 8)
+      throw new InvalidDataException($"Truncated MotionCam {MotionId(kind)} chunk.");
+    var version = _U32(payload);
+    if (version != 1)
+      throw new NotSupportedException($"MotionCam {MotionId(kind)} data version {version} is not supported.");
+    var count = _U32(payload[4..]);
+    if (count == 0 || 8 + count * (kind == 11 ? 16L : 24L) != payload.Length)
+      throw new InvalidDataException($"Invalid MotionCam {MotionId(kind)} sample count.");
+    return _I64(payload[8..]);
   }
 
   private static _Item _ReadItem(ReadOnlySpan<byte> data, int at, int limit) {
