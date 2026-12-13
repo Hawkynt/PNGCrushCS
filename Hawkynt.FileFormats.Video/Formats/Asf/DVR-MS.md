@@ -45,9 +45,16 @@ identify a recording as a native SBE file.
   -1 means unknown. A truncated timing extension leaves the ordinary timestamp intact.
   The video frame GUID DD6432CC-E229-40DB-80F6-D26328D2761F carries a DWORD;
   only a new frame (bit 3) of type I (low three bits = 1) is a key frame.
-  These flags describe media objects, not reconstructed MPEG access units.
-  Do not claim codec-level seeking or packet-for-packet ffprobe parity until
-  those have been implemented and measured.
+  These flags describe media objects. For `DVR ` video, assemble MPEG-2 pictures
+  across media-object boundaries using the MPEG picture, sequence and GOP start
+  codes, including prefixes divided across consecutive media objects. A new
+  picture, sequence or GOP after a picture starts the next unit. Preserve all
+  bytes including initial and final bytes; a media-object timestamp is claimed
+  at most once, by the first access unit starting in that object. The picture
+  coding type supplies the key flag when a complete picture header is available;
+  otherwise preserve the originating object's flag. Never accumulate more than
+  32 MiB for one unfinished unit. Audio and opaque data remain media objects.
+  Do not claim indexed seeking or packet-for-packet ffprobe parity until measured.
 
 ## Sources and validation
 
