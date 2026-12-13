@@ -9,3 +9,6 @@ The publicly implemented KUX envelope is described by [FFmpeg's KUX demuxer](htt
 - Writing is explicitly read-only in issue #1449: no documented Youku-compatible prefix writer or consumer. Do not register a KUX muxer; conversion out uses existing registered muxers and supported codecs.
 - Constructed fixtures reproduce the public probe/offset contract; they are not genuine Youku recordings. External packet comparison must use FFmpeg's `kux` input format; real-recording variants and vendor playback remain unverified.
 
+## Further format evidence
+
+A [2014 independent extraction report](https://yooooo.us/2014/kux-to-mkv-script) describes recordings with multiple FLV segments aligned to `0x40000` boundaries, separated by zero padding. This is additional behavioral evidence only (CC BY-SA 3.0; no implementation code reused). The report does not establish segment timestamp continuity, codec configuration changes, index semantics or the value of the embedded FLV data-offset field. This reader targets the FFmpeg-documented absolute-offset envelope, not general concatenation of independently timed FLV segments. Recovery may find further FLV tags, but correct reconstruction of that older segmented variant is not verified. Do not infer a seek index or timestamp rebasing from the alignment alone.
