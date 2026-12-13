@@ -1,0 +1,145 @@
+using System;
+using System.Buffers.Binary;
+using System.IO;
+using System.Linq;
+using FileFormat.Core;
+using FileFormat.R3d;
+using Hawkynt.FileFormats.Video;
+
+namespace Hawkynt.FileFormats.Video.Tests.Formats.R3d;
+
+[TestFixture]
+public sealed class R3dContainerTests {
+
+  [Test]
+  [Category("Unit")]
+  public void Red1GeometryAndBothVideoLayoutsAndAudioArePreserved() {
+    var file = _Clip(1, 0, true);
+    var container = R3dContainer.FromBytes(file);
+    var streams = R3dContainer.Streams(container);
+    var packets = R3dContainer.ReadPackets(container).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(VideoFormatRegistry.Detect(file), Is.EqualTo(VideoFormat.R3d));
+      Assert.That(streams, Has.Count.EqualTo(2));
+      Assert.That(streams[0].Codec, Is.EqualTo(CodecTag.FromCharacters("REDV")));
+      Assert.That(streams[0].Width, Is.EqualTo(4096));
+      Assert.That(streams[0].Height, Is.EqualTo(2160));
+      Assert.That(streams[0].TimeBase, Is.EqualTo(new Rational(1, 24000)));
+      Assert.That(streams[0].FrameRate, Is.EqualTo(new Rational(24000, 1001)));
+      Assert.That(streams[0].DeclaredFrameCount, Is.EqualTo(2));
+      Assert.That(streams[1].Channels, Is.EqualTo(2));
+      Assert.That(streams[1].SampleRate, Is.EqualTo(48000));
+      Assert.That(streams[1].BitsPerSample, Is.EqualTo(32));
+      Assert.That(packets.Select(p => p.StreamIndex), Is.EqualTo(new[] { 0, 1, 0 }));
+      Assert.That(packets.Select(p => p.PresentationTimestamp), Is.EqualTo(new long?[] { 0, 5, 1001 }));
+      Assert.That(packets.Select(p => p.DecodeTimestamp), Is.EqualTo(new long?[] { 0, 5, 1001 }));
+      Assert.That(packets.Select(p => p.Duration), Is.EqualTo(new long?[] { 1001, 1, 1001 }));
+      Assert.That(packets[0].Data.ToArray(), Is.EqualTo(new byte[] { 0xff, 0x4f, 1 }));
+      Assert.That(packets[1].Data.ToArray(), Is.EqualTo(new byte[] { 0, 0, 0, 1, 0xff, 0xff, 0xff, 0xff }));
+      Assert.That(packets[2].Data.ToArray(), Is.EqualTo(new byte[] { 0xff, 0x4f, 2 }));
+      Assert.That(packets[2].ContainerPrivateData.Length, Is.EqualTo(28));
+      Assert.That(packets.All(p => p.IsKeyFrame), Is.True);
+      Assert.That(container.ReadVideoFrame(1).Data.ToArray(), Is.EqualTo(packets[2].Data.ToArray()));
+      Assert.That(R3dContainer.ReadPackets(container, 1).Single(), Is.EqualTo(packets[1]));
+      Assert.That(container.Atoms.Any(a => a.Tag == "ZZZZ"), Is.True);
+    });
+  }
+
+  [TestCase(true)]
+  [TestCase(false)]
+  [Category("Unit")]
+  public void ValidOrDamagedIndexReturnsActualFrame(bool valid) {
+    var container = R3dContainer.FromBytes(_Clip(1, 0, valid));
+    Assert.That(container.HasValidVideoIndex, Is.EqualTo(valid));
+    Assert.That(container.ReadVideoFrame(1).PresentationTimestamp, Is.EqualTo(1001));
+    Assert.Throws<ArgumentOutOfRangeException>(() => container.ReadVideoFrame(2));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void InvalidSizesAndTruncatedPrefixesAreRejected() {
+    var file = _Clip(1, 0, true);
+    var broken = file.ToArray();
+    _U32(broken, 324, uint.MaxValue);
+    Assert.Throws<InvalidDataException>(() => R3dContainer.FromBytes(broken));
+    _U32(broken, 324, 0);
+    Assert.Throws<InvalidDataException>(() => R3dContainer.FromBytes(broken));
+    Assert.Throws<InvalidDataException>(() => R3dContainer.FromBytes([..file[..324], .._Atom("REDV"u8, new byte[11])]));
+    "RED2"u8.CopyTo(file.AsSpan(4));
+    Assert.That(R3dContainer.MatchesSignature(file), Is.True);
+    Assert.Throws<NotSupportedException>(() => R3dContainer.FromBytes(file));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void NumberedPartsAndSidecarAreDiscoveredWithoutChangingTimestamps() {
+    var directory = Directory.CreateTempSubdirectory("r3d-test-");
+    try {
+      var first = Path.Combine(directory.FullName, "clip_001.R3D");
+      var second = Path.Combine(directory.FullName, "clip_002.R3D");
+      File.WriteAllBytes(first, _Clip(1, 0, true));
+      File.WriteAllBytes(second, _Clip(2, 2002, true));
+      File.WriteAllText(Path.Combine(directory.FullName, "clip.RMD"), "<look/>");
+      var container = R3dContainer.FromFile(new(second));
+      Assert.That(container.SidecarPath, Is.EqualTo(Path.Combine(directory.FullName, "clip.RMD")));
+      Assert.That(R3dContainer.ReadPackets(container, 0).Select(p => p.PresentationTimestamp),
+        Is.EqualTo(new long?[] { 0, 1001, 2002, 3003 }));
+      Assert.That(container.ReadVideoFrame(2).PresentationTimestamp, Is.EqualTo(2002));
+      File.Move(second, Path.Combine(directory.FullName, "clip_003.R3D"));
+      Assert.Throws<InvalidDataException>(() => R3dContainer.FromFile(new(first)));
+    } finally {
+      directory.Delete(true);
+    }
+  }
+
+  private static byte[] _Clip(uint part, uint start, bool validIndex) {
+    var header = new byte[316];
+    header[0] = 1;
+    _U32(header, 4, 24000);
+    _U32(header, 8, part);
+    _U32(header, 44, 4096);
+    _U32(header, 48, 2160);
+    BinaryPrimitives.WriteUInt16BigEndian(header.AsSpan(54), 24000);
+    BinaryPrimitives.WriteUInt16BigEndian(header.AsSpan(56), 1001);
+    header[58] = 2;
+    "clip"u8.CopyTo(header.AsSpan(59));
+    var h = _Atom("RED1"u8, header);
+    var v1 = _Video(start, false, 1);
+    var a = new byte[32];
+    _U32(a, 0, start + 5);
+    _U32(a, 4, 48000);
+    _U32(a, 8, 1);
+    new byte[] { 0, 0, 0, 1, 0xff, 0xff, 0xff, 0xff }.CopyTo(a, 24);
+    var audio = _Atom("REDA"u8, a);
+    var unknown = _Atom("ZZZZ"u8, [42]);
+    var v2 = _Video(start + 1001, true, 2);
+    var index = new byte[12];
+    _U32(index, 0, (uint)h.Length);
+    _U32(index, 4, validIndex ? (uint)(h.Length + v1.Length + audio.Length + unknown.Length) : 1);
+    var footer = new byte[48];
+    _U32(footer, 0, (uint)(h.Length + v1.Length + audio.Length + unknown.Length + v2.Length));
+    _U32(footer, 16, 2);
+    _U32(footer, 20, 1);
+    return [..h, ..v1, ..audio, ..unknown, ..v2, .._Atom("RDVO"u8, index), .._Atom("REOS"u8, footer)];
+  }
+
+  private static byte[] _Video(uint timestamp, bool extended, byte value) {
+    var prefix = extended ? 28 : 12;
+    var body = new byte[prefix + 3];
+    _U32(body, 0, timestamp);
+    BinaryPrimitives.WriteUInt16BigEndian(body.AsSpan(10), extended ? (ushort)5 : (ushort)4);
+    new byte[] { 0xff, 0x4f, value }.CopyTo(body, prefix);
+    return _Atom("REDV"u8, body);
+  }
+
+  private static byte[] _Atom(ReadOnlySpan<byte> tag, byte[] body) {
+    var result = new byte[8 + body.Length];
+    _U32(result, 0, (uint)result.Length);
+    tag.CopyTo(result.AsSpan(4));
+    body.CopyTo(result, 8);
+    return result;
+  }
+
+  private static void _U32(byte[] data, int offset, uint value)
+    => BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(offset), value);
+}
