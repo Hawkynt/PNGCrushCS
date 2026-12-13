@@ -342,6 +342,14 @@ public sealed class VideoFormatRegistryTests {
 
   [Test]
   [Category("Unit")]
+  public void ReadOnlyMvrRefusesRuntimeMuxing() {
+    Assert.That(VideoFormatRegistry.GetEntry(VideoFormat.Mvr)!.SupportsWrite, Is.False);
+    var failure = Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.Mux(VideoFormat.Mvr, [], []));
+    Assert.That(failure!.Message, Does.Contain("Mvr"));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void ARunTimeMuxProducesWhatTheTypedMuxDoes() {
     var stream = new MediaStreamInfo {
       Index = 0,
