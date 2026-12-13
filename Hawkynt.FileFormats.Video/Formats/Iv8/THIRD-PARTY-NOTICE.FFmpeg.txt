@@ -1,0 +1,11 @@
+FFmpeg IV8 notice
+=================
+
+The IV8 record framing in Iv8Container.cs was converted from FFmpeg's libavformat/iv8.c.
+Copyright (c) 2009 Michael Niedermayer
+https://ffmpeg.org/doxygen/trunk/iv8_8c_source.html
+
+FFmpeg is licensed under the GNU Lesser General Public License, version 2.1 or later.
+The converted implementation is distributed under this repository's LGPL-3.0-or-later license.
+FFmpeg is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
+or FITNESS FOR A PARTICULAR PURPOSE. No FFmpeg binary or native dependency is required at runtime.
