@@ -1,0 +1,12 @@
+# Nokia Startup Logo (.nsl)
+
+Rung 1: [Deark nsl module](https://github.com/jsummers/deark/blob/master/modules/nokia.c) (MIT; accompanying notice). No official specification was located. [LogoManager documentation](https://www.logomanager.co.uk/help/Edit/Files.html) identifies the extension.
+
+- FORM header: four ASCII bytes, then a big-endian unsigned 16-bit payload length.
+- Child chunks: four-byte ID, big-endian unsigned 16-bit data length, payload and a padding byte if odd.
+- NSLD: exactly 504 bytes, six bands of 84 columns, least significant bit first vertically. Clear = white, set = black.
+- Read/write of decoded file objects preserves unknown chunks and their padding verbatim. Conversion through RawImage preserves the picture only. Fresh files contain just FORM and NSLD.
+- Writer samples to the fixed 84 × 48 geometry and thresholds grayscale at 128. Other bitmap sizes are rejected on input, as are duplicate NSLD chunks, truncation and inconsistent lengths.
+- No oracle claim yet: [sample corpus](https://sembiance.com/fileFormatSamples/image/nokiaStartupLogo/) lists 580-byte files, but sample contents and acceptance of the minimal writer by Deark/LogoManager still need verification. The tests use deliberately constructed layout vectors, not captured oracle output.
+
+To validate with Deark: `deark -m nsl logo.nsl -od out/`; compare decoded PNG pixels against the original monochrome image. Validate the entire corpus before claiming conformance.

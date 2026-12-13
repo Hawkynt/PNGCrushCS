@@ -616,6 +616,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | NokiaNlm | `.nlm` | ✅ | ✅ | — | — | — | XnView |
 | NokiaOperatorLogo | `.nol` | ✅ | ✅ | — | — | — | XnView |
 | NokiaPictureMessage | `.npm` | ✅ | ✅ | — | — | — | none |
+| NokiaStartupLogo | `.nsl` | ✅ | ✅ | ✅ | — | — | none |
 | Nrrd | `.nrrd`, `.nhdr` | ✅ | ✅ | — | — | — | none |
 | NufliEditor | `.nuf`, `.nup` | ✅ | ✅ | — | — | — | none |
 | OazFax | `.oaz`, `.xfx` | ✅ | ✅ | — | — | — | none |
