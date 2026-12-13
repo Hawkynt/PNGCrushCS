@@ -3664,6 +3664,9 @@ can preserve opaque packet data. No SCT4-specific parser is required for this ge
   bytes, when demuxed and remuxed through AVI or Matroska VfW, then the FourCC, format bytes and
   nonempty packet payloads must be preserved in order. Constructed container data tests this
   behaviour only; it is not a valid SCT4 sample.
+- Given a synthetic ISO base media/QuickTime visual sample entry tagged SCT4, when demuxed and
+  remuxed with the existing complete sample entry, then the FourCC, whole sample entry and opaque
+  packet payloads must be preserved. No SCT4-specific sample entry may be synthesized from a tag.
 - Given an SCT4 stream description, when picture decoding or encoding is requested without a
   supported codec, then the existing registry refuses by tag rather than interpreting the payload
   as another codec. This is the current limitation, not a requirement to keep SCT4 unsupported.
