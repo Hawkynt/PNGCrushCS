@@ -1,4 +1,6 @@
 using System;
+using System.Buffers.Binary;
+using FileFormat.Nuv;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -204,6 +206,35 @@ public sealed class EncoderOracleTests {
 
     Assert.That(accepted, Is.True,
       $"{container} says ffmpeg has read what its muxer writes, and it has not: {detail}");
+  }
+
+  [Test]
+  [Category("ExternalTool")]
+  public void NuvMuxerPreservesRawYuv420ThroughFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    const int width = 16, height = 16;
+    var pixels = new byte[width * height * 3 / 2];
+    for (var i = 0; i < pixels.Length; ++i)
+      pixels[i] = (byte)(32 + i % 160);
+    var native = new byte[12 + pixels.Length];
+    native[0] = (byte)'V';
+    native[1] = (byte)'0';
+    BinaryPrimitives.WriteInt32LittleEndian(native.AsSpan(8), pixels.Length);
+    pixels.CopyTo(native, 12);
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("RJPG"),
+      Width = width, Height = height, FrameRate = new Rational(25, 1),
+      TimeBase = new Rational(1, 1000), CodecPrivateData = new byte[512],
+    };
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".nuv");
+    try {
+      File.WriteAllBytes(path, VideoIO.Mux<NuvWriter>([stream], [new CodedPacket(0, native, 0, 0, IsKeyFrame: true)]));
+      var (decoded, detail, pictures) = FFmpegOracle.TryDecodePicturesAs(path, width, height, 1, "yuv420p", pixels.Length, "nuv");
+      Assert.That(decoded, Is.True, detail);
+      Assert.That(pictures, Is.EqualTo(pixels));
+    } finally {
+      File.Delete(path);
+    }
   }
 
   /// <summary>Writes a clip into one container with whatever codec that container will carry.</summary>

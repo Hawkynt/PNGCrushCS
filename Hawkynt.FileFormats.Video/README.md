@@ -52,6 +52,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [ISO Base Media / MP4 / QuickTime](https://en.wikipedia.org/wiki/ISO_base_media_file_format) | `Mp4` | `.mp4`, `.m4v`, `.mov`, `.qt`, `.3gp`, `.3g2`, `.m4a` | ✅ | ✅ | ffmpeg | [MP4RA](https://mp4ra.org/) / [Apple QuickTime File Format](https://developer.apple.com/documentation/quicktime-file-format) |
 | [Matroska](https://en.wikipedia.org/wiki/Matroska) / [WebM](https://www.webmproject.org/) | `Matroska` | `.mkv`, `.mka`, `.mks`, `.mk3d`, `.webm` | ✅ | ✅ | ffmpeg | [Matroska elements](https://www.matroska.org/technical/elements.html) / [WebM container](https://www.webmproject.org/docs/container/) |
 | [IVF](https://wiki.multimedia.cx/index.php/IVF) | `Ivf` | `.ivf` | ✅ | ✅ | none | [MultimediaWiki IVF](https://wiki.multimedia.cx/index.php/IVF) |
+| [NuppelVideo / MythTV NUV](https://wiki.multimedia.cx/index.php/Nuppelvideo) | `Nuv` | `.nuv` | ✅ | ✅ | none | [FFmpeg NUV demuxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/nuv.c) |
 | [H.264 Annex B byte stream](https://en.wikipedia.org/wiki/Advanced_Video_Coding) | `H264Video` | `.264`, `.h264`, `.avc`, `.x264` | ✅ | ✅ | none | [ITU-T H.264](https://www.itu.int/rec/T-REC-H.264) |
 | [H.265 / HEVC Annex B byte stream](https://en.wikipedia.org/wiki/High_Efficiency_Video_Coding) | `H265Video` | `.265`, `.h265`, `.hevc`, `.x265` | ✅ | ✅ | none | [ITU-T H.265](https://www.itu.int/rec/T-REC-H.265) |
 | [H.266 / VVC Annex B byte stream](https://en.wikipedia.org/wiki/Versatile_Video_Coding) | `VvcVideo` | `.vvc`, `.266`, `.h266` | ✅ | ✅ | none | [ITU-T H.266](https://www.itu.int/rec/T-REC-H.266) |
@@ -296,6 +297,8 @@ package's own decoder agreeing with its own encoder, which is what the column ex
 mistaken for evidence.
 
 ### Not supported, and why
+
+NUV packet copy supports native NuppelVideo and MythTV MPEG-4, RAWA PCM, LAME MP3 and opaque text. Native RTjpeg/LZO picture decoding and encoding are tracked in [#1474](https://github.com/Hawkynt/PNGCrushCS/issues/1474); the muxer does not encode frames. Unknown record types and unsupported mux codec tags are refused. Original sync records and Q/K indexes are not reproduced; seeking scans keyframes. Real recordings and external mux verification remain outstanding. See the [NUV specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Nuv/SPEC.md).
 
 The package claims the whole domain, so a codec it does not decode is a stated result and not a
 silence. Every codec this table used to hold is decoded now. Each had been investigated against real

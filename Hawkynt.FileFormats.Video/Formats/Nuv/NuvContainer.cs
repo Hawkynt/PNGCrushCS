@@ -2,6 +2,7 @@ using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using FileFormat.Core;
 
@@ -130,7 +131,16 @@ public sealed class NuvContainer : IVideoContainerReader<NuvContainer> {
     return new(data);
   }
 
+  public static NuvContainer FromFile(FileInfo file) {
+    ArgumentNullException.ThrowIfNull(file);
+    return FromBytes(File.ReadAllBytes(file.FullName));
+  }
+
   public static IReadOnlyList<MediaStreamInfo> Streams(NuvContainer container) => container._streams;
+
+  public static VideoMetadata Metadata(NuvContainer container) => new() {
+    Streams = container._streams.Select(static stream => new MediaStreamMetadata(stream.Index, stream.Kind, stream.Codec)).ToArray(),
+  };
 
   public static IEnumerable<CodedPacket> ReadPackets(NuvContainer container) {
     var data = container._data;

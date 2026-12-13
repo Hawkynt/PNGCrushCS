@@ -6080,3 +6080,7 @@ for the evidence and required oracle capture.
 ## 📜 License
 
 LGPL-3.0-or-later.
+
+## NuppelVideo / MythTV NUV
+
+Wire framing follows FFmpeg's LGPL-2.1-or-later `libavformat/nuv.c` (rung 1); VLC was consulted for index field offsets only. Constructed packet-copy cases cover both signatures, native framing, MPEG-4, PCM/MP3, text and truncated payloads. An external FFmpeg raw YUV420 packet-copy test is provided; real corpus comparisons and RTjpeg/LZO decoding remain unmeasured. See [SPEC.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Nuv/SPEC.md).

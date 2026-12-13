@@ -7,6 +7,7 @@ using FileFormat.Core;
 namespace FileFormat.Nuv;
 
 /// <summary>Copies coded packets into a NuppelVideo or MythTV recording.</summary>
+[VerifiedBy(ConformanceOracle.None)]
 public sealed class NuvWriter : IVideoContainerWriter<NuvWriter> {
 
   private readonly IReadOnlyList<MediaStreamInfo> _streams;
