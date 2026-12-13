@@ -121,12 +121,15 @@ public static class Mp4Reader {
     return _Parse(data.ToArray());
   }
 
-  internal static Mp4Container FromCanonBytes(byte[] data) => _Parse(data, canon: true);
+  internal static Mp4Container FromCanonBytes(byte[] data, IReadOnlyList<(long Start, long End)> mediaRanges)
+    => _Parse(data, canon: true, mediaRanges: mediaRanges);
 
-  internal static Mp4Container FromCanonHeader(byte[] header, string path, long fileLength)
-    => _Parse(header, canon: true, sourcePath: path, sourceLength: fileLength);
+  internal static Mp4Container FromCanonHeader(byte[] header, string path, long fileLength,
+    IReadOnlyList<(long Start, long End)> mediaRanges)
+    => _Parse(header, canon: true, sourcePath: path, sourceLength: fileLength, mediaRanges: mediaRanges);
 
-  private static Mp4Container _Parse(byte[] data, bool canon = false, string? sourcePath = null, long? sourceLength = null) {
+  private static Mp4Container _Parse(byte[] data, bool canon = false, string? sourcePath = null, long? sourceLength = null,
+    IReadOnlyList<(long Start, long End)>? mediaRanges = null) {
     if (data.Length < BoxScanner.HEADER_SIZE)
       throw new InvalidDataException("Data is too small to be a valid ISO base media file.");
 
@@ -177,7 +180,7 @@ public static class Mp4Reader {
     var tracks = new List<Mp4Track>();
     foreach (var box in BoxScanner.Children(structure, structureMovie))
       if (box.Type == _TRACK)
-        tracks.Add(_ReadTrack(structure, file, box, tracks.Count, movieTimescale, fragments, canon, sourceLength));
+        tracks.Add(_ReadTrack(structure, file, box, tracks.Count, movieTimescale, fragments, canon, sourceLength, mediaRanges));
 
     var metadata = _ReadMetadata(structure, structureMovie, tracks, movieTimescale, duration, created);
 
@@ -319,7 +322,7 @@ public static class Mp4Reader {
   /// <param name="fragments">Samples gathered from movie fragments, by track ID, or null for an unfragmented file.</param>
   private static Mp4Track _ReadTrack(
     ReadOnlyMemory<byte> file, ReadOnlyMemory<byte> dataFile, Mp4Box track, int index, long movieTimescale,
-    Dictionary<uint, List<Mp4Sample>>? fragments, bool canon, long? sourceLength) {
+    Dictionary<uint, List<Mp4Sample>>? fragments, bool canon, long? sourceLength, IReadOnlyList<(long Start, long End)>? mediaRanges) {
     Mp4Box? media = null;
     Mp4Box? editList = null;
     string? name = null;
@@ -368,7 +371,7 @@ public static class Mp4Reader {
     IMp4SampleSource table = new Mp4SampleTable(
       dataFile, timeToSample, compositionOffsets, sampleToChunk, sampleSizes, compactSizes,
       chunkOffsets, chunkOffsets64, syncSamples,
-      _EditShift(editList, movieTimescale, timescale), pcmStride, canon, sourceLength);
+      _EditShift(editList, movieTimescale, timescale), pcmStride, canon, sourceLength, mediaRanges);
 
     // Fragments add to whatever moov itself holds; a file whose moov tables are empty — the usual
     // case — is then described by its fragments alone. Sound is decodable from every sample whatever

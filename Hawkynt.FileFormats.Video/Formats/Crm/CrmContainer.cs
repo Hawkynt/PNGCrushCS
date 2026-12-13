@@ -16,6 +16,7 @@ public sealed class CrmContainer : IVideoContainerReader<CrmContainer> {
 
   private static readonly FourCC _FTYP = new("ftyp");
   private static readonly FourCC _MOOV = new("moov");
+  private static readonly FourCC _MDAT = new("mdat");
   private static readonly FourCC _UUID = new("uuid");
   private static readonly FourCC _CNCV = new("CNCV");
   private static ReadOnlySpan<byte> _CanonUuid => [0x85, 0xc0, 0xb6, 0x87, 0x82, 0x0f, 0x11, 0xe0, 0x81, 0x11, 0xf4, 0xce, 0x46, 0x2b, 0x6a, 0x48];
@@ -75,7 +76,7 @@ public sealed class CrmContainer : IVideoContainerReader<CrmContainer> {
   internal static bool IsCanonMovie(FileInfo file) {
     try {
       using var stream = file.OpenRead();
-      return IsCanonMovie(_ReadMovieHeader(stream));
+      return IsCanonMovie(_ReadMovieHeader(stream, out _));
     } catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or NotSupportedException) {
       return false;
     }
@@ -89,7 +90,7 @@ public sealed class CrmContainer : IVideoContainerReader<CrmContainer> {
     if (metadata.IsEmpty)
       throw new InvalidDataException("Missing Canon CRM movie identity (crx brand and CanonCRM CNCV box).");
 
-    return _Create(Mp4Reader.FromCanonBytes(data), metadata);
+    return _Create(Mp4Reader.FromCanonBytes(data, _MediaRanges(data)), metadata);
   }
 
   private static CrmContainer _Create(Mp4Container movie, ReadOnlyMemory<byte> metadata) {
@@ -103,12 +104,12 @@ public sealed class CrmContainer : IVideoContainerReader<CrmContainer> {
     ArgumentNullException.ThrowIfNull(file);
     using var stream = file.OpenRead();
     var length = stream.Length;
-    var header = _ReadMovieHeader(stream);
+    var header = _ReadMovieHeader(stream, out var mediaRanges);
     var metadata = _FindMetadata(header);
     if (metadata.IsEmpty)
       throw new InvalidDataException("Missing Canon CRM movie identity (crx brand and CanonCRM CNCV box).");
 
-    return _Create(Mp4Reader.FromCanonHeader(header, file.FullName, length), metadata);
+    return _Create(Mp4Reader.FromCanonHeader(header, file.FullName, length, mediaRanges), metadata);
   }
 
   public static IReadOnlyList<MediaStreamInfo> Streams(CrmContainer container) => Mp4Container.Streams(container._movie);
@@ -122,12 +123,13 @@ public sealed class CrmContainer : IVideoContainerReader<CrmContainer> {
 
   // Keep only ftyp and moov in memory. All stco/co64 offsets remain absolute
   // offsets in the original file, which is opened anew for each packet walk.
-  private static byte[] _ReadMovieHeader(FileStream stream) {
+  private static byte[] _ReadMovieHeader(FileStream stream, out IReadOnlyList<(long Start, long End)> mediaRanges) {
     const int maxHeaderSize = 128 * 1024 * 1024;
     using var result = new MemoryStream();
     Span<byte> header = stackalloc byte[16];
     var hasBrand = false;
     var hasMovie = false;
+    var ranges = new List<(long Start, long End)>();
     var length = stream.Length;
 
     while (stream.Position < length) {
@@ -155,6 +157,9 @@ public sealed class CrmContainer : IVideoContainerReader<CrmContainer> {
       if (type == new FourCC("moof"))
         throw new NotSupportedException("Fragmented Canon CRM movies are not supported.");
 
+      if (type == _MDAT)
+        ranges.Add((start + headerSize, start + (long)size));
+
       if (type == _FTYP || type == _MOOV) {
         if ((type == _FTYP && hasBrand) || (type == _MOOV && hasMovie))
           throw new InvalidDataException($"Duplicate CRM '{type}' box.");
@@ -175,7 +180,36 @@ public sealed class CrmContainer : IVideoContainerReader<CrmContainer> {
     if (!hasBrand || !hasMovie)
       throw new InvalidDataException("CRM is missing ftyp or moov.");
 
+    if (ranges.Count == 0)
+      throw new InvalidDataException("CRM is missing mdat.");
+
+    mediaRanges = ranges;
     return result.ToArray();
+  }
+
+  private static IReadOnlyList<(long Start, long End)> _MediaRanges(ReadOnlyMemory<byte> file) {
+    var ranges = new List<(long Start, long End)>();
+    var end = 0;
+    foreach (var box in BoxScanner.Walk(file, 0, file.Length)) {
+      var whole = box.Whole(file);
+      var size = BinaryPrimitives.ReadUInt32BigEndian(whole.Span);
+      var declared = size switch {
+        0 => (ulong)(file.Length - box.Offset),
+        1 when whole.Length >= 16 => BinaryPrimitives.ReadUInt64BigEndian(whole.Span[8..]),
+        _ => size,
+      };
+      if (box.Offset != end || declared != (ulong)whole.Length)
+        throw new InvalidDataException($"Truncated CRM '{box.Type}' box.");
+
+      end = box.BodyOffset + box.Body.Length;
+      if (box.Type == _MDAT)
+        ranges.Add((box.BodyOffset, end));
+    }
+
+    if (end != file.Length || ranges.Count == 0)
+      throw new InvalidDataException("CRM has truncated box framing or no mdat.");
+
+    return ranges;
   }
 
   private static ReadOnlyMemory<byte> _FindMetadata(ReadOnlyMemory<byte> file) {

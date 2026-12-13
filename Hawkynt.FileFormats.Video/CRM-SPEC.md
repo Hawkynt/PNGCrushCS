@@ -216,3 +216,8 @@ directory of acquired CRM clips. The test compares descriptors, SHA-256 packet
 payloads, timestamps, durations and video key flags. PCM samples are aggregated
 only for comparison to FFmpeg packet boundaries. No original file has been
 checked by this test yet.
+
+The CRM path refuses truncated top-level boxes, missing/duplicate size or
+chunk-offset tables, out-of-bounds table counts, inconsistent timing totals,
+invalid chunk runs/description indexes, and packet ranges outside an mdat
+payload. The shared non-CRM MP4 reader retains its existing recovery policy.

@@ -83,6 +83,7 @@ internal sealed class Mp4SampleTable : IMp4SampleSource {
   /// <summary>What the edit list shifts every timestamp of this track by.</summary>
   private readonly long _editShift;
   private readonly bool _strict;
+  private readonly IReadOnlyList<(long Start, long End)>? _mediaRanges;
 
   /// <summary>How many samples the size table claims the track holds.</summary>
   public long SampleCount { get; }
@@ -105,13 +106,19 @@ internal sealed class Mp4SampleTable : IMp4SampleSource {
     ReadOnlyMemory<byte> chunkOffsets32,
     ReadOnlyMemory<byte> chunkOffsets64,
     ReadOnlyMemory<byte> syncSamples,
-    long editShift, int pcmStride = 0, bool strict = false, long? fileLength = null) {
+    long editShift, int pcmStride = 0, bool strict = false, long? fileLength = null, IReadOnlyList<(long Start, long End)>? mediaRanges = null) {
     this._fileLength = fileLength ?? file.Length;
     this._editShift = editShift;
     this._strict = strict;
+    this._mediaRanges = mediaRanges;
+
+    if (strict)
+      _ValidateTables(timeToSample, compositionOffsets, sampleToChunk, sampleSizes, compactSampleSizes,
+        chunkOffsets32, chunkOffsets64, syncSamples);
 
     this._durations = _ReadPairs(timeToSample, signedSecond: false);
-    this._compositionOffsets = _ReadPairs(compositionOffsets, signedSecond: true);
+    this._compositionOffsets = _ReadPairs(compositionOffsets,
+      signedSecond: !strict || (!compositionOffsets.IsEmpty && compositionOffsets.Span[0] == 1));
     this._chunkRuns = _ReadChunkRuns(sampleToChunk);
 
     var (sizes, fieldBits, fixedSize, sampleCount) = _ReadSizes(sampleSizes, compactSampleSizes);
@@ -119,6 +126,14 @@ internal sealed class Mp4SampleTable : IMp4SampleSource {
     this._sizeFieldBits = fieldBits;
     this._fixedSampleSize = fixedSize == 1 && pcmStride > 0 ? pcmStride : fixedSize;
     this.SampleCount = sampleCount;
+
+    if (strict) {
+      var declared = 0L;
+      foreach (var run in this._durations)
+        declared += run.Count;
+      if (declared != sampleCount || (this._fixedSampleSize > 0 && sampleCount > this._fileLength / this._fixedSampleSize))
+        throw new InvalidDataException("CRM sample size and timing tables disagree with the file or one another.");
+    }
 
     if (!chunkOffsets64.IsEmpty) {
       (this._chunkOffsets, this._chunkCount) = _ReadTable(chunkOffsets64, 8);
@@ -175,7 +190,8 @@ internal sealed class Mp4SampleTable : IMp4SampleSource {
           yield break;
 
         var size = this._SampleSize(sampleNumber);
-        if (offset < 0 || size < 0 || (this._strict && size == 0) || offset > this._fileLength - size)
+        if (offset < 0 || size < 0 || (this._strict && size == 0) || offset > this._fileLength - size
+            || !this._InsideMedia(offset, size))
           throw new InvalidDataException(
             $"Sample {sampleNumber} is stated as {size} bytes at offset {offset}, which is not inside a file of {this._fileLength} bytes.");
 
@@ -219,6 +235,83 @@ internal sealed class Mp4SampleTable : IMp4SampleSource {
 
     if (this._strict && sampleNumber != this.SampleCount)
       throw new InvalidDataException("CRM sample table does not cover its declared sample count.");
+  }
+
+  private bool _InsideMedia(long offset, long size) {
+    if (this._mediaRanges == null)
+      return true;
+
+    var low = 0;
+    var high = this._mediaRanges.Count - 1;
+    while (low <= high) {
+      var mid = low + (high - low) / 2;
+      var range = this._mediaRanges[mid];
+      if (offset < range.Start)
+        high = mid - 1;
+      else if (offset >= range.End)
+        low = mid + 1;
+      else
+        return size <= range.End - offset;
+    }
+
+    return false;
+  }
+
+  private static void _ValidateTables(ReadOnlyMemory<byte> time, ReadOnlyMemory<byte> composition,
+    ReadOnlyMemory<byte> chunks, ReadOnlyMemory<byte> sizes, ReadOnlyMemory<byte> compact,
+    ReadOnlyMemory<byte> offsets32, ReadOnlyMemory<byte> offsets64, ReadOnlyMemory<byte> sync) {
+    _ValidateCount(time.Span, 8, "stts");
+    if (!composition.IsEmpty)
+      _ValidateCount(composition.Span, 8, "ctts");
+    if (!sync.IsEmpty)
+      _ValidateCount(sync.Span, 4, "stss");
+
+    var runs = _ValidateCount(chunks.Span, 12, "stsc");
+    var previous = 0u;
+    for (var i = 0; i < runs; ++i) {
+      var entry = chunks.Span.Slice(8 + i * 12, 12);
+      var first = BinaryPrimitives.ReadUInt32BigEndian(entry);
+      if ((i == 0 && first != 1) || first <= previous
+          || BinaryPrimitives.ReadUInt32BigEndian(entry[4..]) == 0
+          || BinaryPrimitives.ReadUInt32BigEndian(entry[8..]) != 1)
+        throw new InvalidDataException("Invalid CRM stsc chunk run or sample description index.");
+      previous = first;
+    }
+
+    if (offsets32.IsEmpty == offsets64.IsEmpty)
+      throw new InvalidDataException("CRM requires exactly one stco or co64 table.");
+    if (!offsets32.IsEmpty)
+      _ValidateCount(offsets32.Span, 4, "stco");
+    else
+      _ValidateCount(offsets64.Span, 8, "co64");
+
+    if (sizes.IsEmpty == compact.IsEmpty)
+      throw new InvalidDataException("CRM requires exactly one stsz or stz2 table.");
+
+    if (!sizes.IsEmpty) {
+      if (sizes.Length < 12)
+        throw new InvalidDataException("Truncated CRM stsz.");
+      var fixedSize = BinaryPrimitives.ReadUInt32BigEndian(sizes.Span[4..]);
+      var count = BinaryPrimitives.ReadUInt32BigEndian(sizes.Span[8..]);
+      if (fixedSize == 0 && count > (uint)((sizes.Length - 12) / 4))
+        throw new InvalidDataException("Truncated CRM stsz entries.");
+    } else {
+      if (compact.Length < 12)
+        throw new InvalidDataException("Truncated CRM stz2.");
+      var bits = compact.Span[7];
+      var count = BinaryPrimitives.ReadUInt32BigEndian(compact.Span[8..]);
+      if (bits is not (4 or 8 or 16) || (long)count * bits > (long)(compact.Length - 12) * 8)
+        throw new InvalidDataException("Invalid or truncated CRM stz2 entries.");
+    }
+  }
+
+  private static int _ValidateCount(ReadOnlySpan<byte> table, int stride, string name) {
+    if (table.Length < 8)
+      throw new InvalidDataException($"Missing or truncated CRM {name}.");
+    var count = BinaryPrimitives.ReadUInt32BigEndian(table[4..]);
+    if (count > (uint)((table.Length - 8) / stride))
+      throw new InvalidDataException($"Truncated CRM {name} entries.");
+    return (int)count;
   }
 
   private long _ChunkOffset(int chunk) {
@@ -347,7 +440,7 @@ internal sealed class Mp4SampleTable : IMp4SampleSource {
     if (fieldBits is not (4 or 8 or 16))
       throw new InvalidDataException($"A compact sample size table states a field width of {fieldBits} bits, which is not one of 4, 8 or 16.");
 
-    var fits = fieldBits == 4 ? compactEntries.Length * 2 : compactEntries.Length / (fieldBits / 8);
-    return (compactEntries, fieldBits, 0, compactCount > (uint)fits ? fits : compactCount);
+    var fits = fieldBits == 4 ? (long)compactEntries.Length * 2 : compactEntries.Length / (fieldBits / 8);
+    return (compactEntries, fieldBits, 0, Math.Min(fits, compactCount));
   }
 }
