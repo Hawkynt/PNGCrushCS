@@ -33,6 +33,8 @@ public sealed class NuvContainer : IVideoContainerReader<NuvContainer> {
   private readonly int _video;
   private readonly int _audio;
   private readonly int _text;
+  private readonly ReadOnlyMemory<byte> _extension;
+  private readonly Lazy<(CodedPacket[] Keys, bool ValidTable)> _keyFrames;
 
   private NuvContainer(ReadOnlyMemory<byte> data) {
     if (data.Length < HeaderSize || MatchesSignature(data.Span) != true)
@@ -56,7 +58,7 @@ public sealed class NuvContainer : IVideoContainerReader<NuvContainer> {
     var haveCodecData = false;
     var at = HeaderSize;
     // The configuration records precede media. Do not inspect media payloads during opening.
-    while (at < data.Length && data.Span[at] is (byte)'D' or (byte)'X' or (byte)'R' or (byte)'S') {
+    while (at < data.Length && data.Span[at] is (byte)'D' or (byte)'X') {
       var record = _ReadRecord(data, at);
       var prefix = record.Span;
       if (prefix[0] == 'D') {
@@ -73,7 +75,10 @@ public sealed class NuvContainer : IVideoContainerReader<NuvContainer> {
       }
       at += record.Length;
     }
+    // Include leading synchronization records in the walk so Q offsets can name them.
     this._firstPacket = at;
+    this._extension = extension;
+    this._keyFrames = new(this._BuildKeyFrameIndex);
 
     var ext = extension.Span;
     var videoCodec = ext.IsEmpty ? NativeCodec : new CodecTag(BinaryPrimitives.ReadUInt32LittleEndian(ext[4..]));
@@ -154,9 +159,15 @@ public sealed class NuvContainer : IVideoContainerReader<NuvContainer> {
   };
 
   public static IEnumerable<CodedPacket> ReadPackets(NuvContainer container) {
+    foreach (var (_, packet) in _ReadLocatedPackets(container))
+      yield return packet;
+  }
+
+  private static IEnumerable<(int Offset, CodedPacket Packet)> _ReadLocatedPackets(NuvContainer container) {
     var data = container._data;
     var quantizerChanged = false;
     for (var at = container._firstPacket; at < data.Length;) {
+      var offset = at;
       var record = _ReadRecord(data, at);
       at += record.Length;
       var header = record.Span[..RecordSize];
@@ -183,10 +194,10 @@ public sealed class NuvContainer : IVideoContainerReader<NuvContainer> {
       // A cold codec restart cannot reconstruct a repeat frame or earlier quantizer updates.
       var key = type == 'A' || (header[2] == 0 && (!native
         || type == 'V' && header[1] != 'L' && !quantizerChanged));
-      yield return new(stream, native ? record : record[RecordSize..],
+      yield return (offset, new(stream, native ? record : record[RecordSize..],
         PresentationTimestamp: timestamp, DecodeTimestamp: timestamp,
         IsKeyFrame: key,
-        ContainerPrivateData: native ? default : record[..RecordSize]);
+        ContainerPrivateData: native ? default : record[..RecordSize]));
     }
   }
 
@@ -196,15 +207,104 @@ public sealed class NuvContainer : IVideoContainerReader<NuvContainer> {
         yield return packet;
   }
 
-  /// <summary>Finds the last actual video keyframe at or before a millisecond timestamp by scanning.</summary>
+  /// <summary>Whether the optional MythTV Q seek table resolves to valid video restart points.</summary>
+  public bool HasValidSeekTable => this._keyFrames.Value.ValidTable;
+
+  /// <summary>Finds the latest safe video restart at or before a millisecond timestamp.
+  /// The first lookup validates the optional on-disk table and builds the complete index;
+  /// subsequent lookups are binary searches over actual packet timestamps.</summary>
   public CodedPacket? FindKeyFrame(uint timestamp) {
-    CodedPacket? result = null;
-    foreach (var packet in ReadPackets(this, this._video))
-      if (packet.IsKeyFrame && packet.PresentationTimestamp <= timestamp
-          && (!IsNativeCodec(this._streams[this._video].Codec) || packet.Data.Span[0] == 'V')
-          && (result is null || result.Value.PresentationTimestamp <= packet.PresentationTimestamp))
-        result = packet;
-    return result;
+    var keys = this._keyFrames.Value.Keys;
+    var low = 0;
+    var high = keys.Length;
+    while (low < high) {
+      var middle = low + (high - low) / 2;
+      if (keys[middle].PresentationTimestamp <= timestamp)
+        low = middle + 1;
+      else
+        high = middle;
+    }
+    return low == 0 ? null : keys[low - 1];
+  }
+
+  private (CodedPacket[] Keys, bool ValidTable) _BuildKeyFrameIndex() {
+    if (this._video < 0)
+      return ([], false);
+
+    var keys = new Dictionary<int, CodedPacket>();
+    foreach (var (offset, packet) in _ReadLocatedPackets(this))
+      if (packet.StreamIndex == this._video && packet.IsKeyFrame)
+        keys.Add(offset, packet);
+
+    var indexed = new Dictionary<int, CodedPacket>();
+    var valid = this._TryReadSeekTable(keys, indexed);
+    // Keep every restart point, including those omitted by a sparse or damaged table.
+    if (!valid)
+      indexed.Clear();
+    foreach (var (offset, packet) in keys)
+      indexed.TryAdd(offset, packet);
+    return (indexed.OrderBy(static p => p.Value.PresentationTimestamp).ThenBy(static p => p.Key)
+      .Select(static p => p.Value).ToArray(), valid);
+  }
+
+  private bool _TryReadSeekTable(Dictionary<int, CodedPacket> keys, Dictionary<int, CodedPacket> indexed) {
+    if (this._extension.IsEmpty)
+      return false;
+    var ext = this._extension.Span;
+    var tableOffset = BinaryPrimitives.ReadInt64LittleEndian(ext[60..]);
+    var adjustmentOffset = BinaryPrimitives.ReadInt64LittleEndian(ext[68..]);
+    if (tableOffset < this._firstPacket || tableOffset > this._data.Length - RecordSize)
+      return false;
+    try {
+      // Only accept offsets reached by walking real record boundaries, not byte patterns in a payload.
+      var boundaries = new HashSet<int>();
+      for (var at = this._firstPacket; at < this._data.Length;) {
+        var record = _ReadRecord(this._data, at);
+        if (record.Span[0] is (byte)'R' or (byte)'S' or (byte)'Q' or (byte)'K' || keys.ContainsKey(at))
+          boundaries.Add(at);
+        at += record.Length;
+      }
+      if (!boundaries.Contains((int)tableOffset))
+        return false;
+      var table = _ReadRecord(this._data, (int)tableOffset).Span;
+      if (table[0] != 'Q' || table.Length == RecordSize || (table.Length - RecordSize) % 12 != 0)
+        return false;
+      if (adjustmentOffset != 0) {
+        if (adjustmentOffset < this._firstPacket || adjustmentOffset > this._data.Length - RecordSize
+            || !boundaries.Contains((int)adjustmentOffset))
+          return false;
+        var adjustment = _ReadRecord(this._data, (int)adjustmentOffset).Span;
+        if (adjustment[0] != 'K' || (adjustment.Length - RecordSize) % 8 != 0)
+          return false;
+        // K corrects frame ordinals, not the actual millisecond timestamps used here.
+      }
+      long previousOffset = -1;
+      var previousNumber = -1;
+      for (var at = RecordSize; at < table.Length; at += 12) {
+        var offset = BinaryPrimitives.ReadInt64LittleEndian(table[at..]);
+        var number = _Int(table[(at + 8)..]);
+        if (offset <= previousOffset || offset < this._firstPacket || offset >= tableOffset
+            || number <= previousNumber || !boundaries.Contains((int)offset))
+          return false;
+        previousOffset = offset;
+        previousNumber = number;
+        // The original recorder points just after R, at the S/V and S/A sync records.
+        var position = (int)offset;
+        while (position < tableOffset) {
+          var record = _ReadRecord(this._data, position);
+          if (record.Span[0] is not ((byte)'R' or (byte)'S'))
+            break;
+          position += record.Length;
+        }
+        if (!keys.TryGetValue(position, out var packet))
+          return false;
+        if (!indexed.TryAdd(position, packet))
+          return false;
+      }
+      return true;
+    } catch (InvalidDataException) {
+      return false;
+    }
   }
 
   private static ReadOnlyMemory<byte> _ReadRecord(ReadOnlyMemory<byte> data, int at) {
