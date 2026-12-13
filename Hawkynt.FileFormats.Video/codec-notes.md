@@ -123,12 +123,12 @@ a `CodecId` and no tag — the exception being `V_MS/VFW/FOURCC`, whose `BITMAPI
 code. A stream whose blocks were compressed, header-stripped or encrypted before being written is
 refused by name rather than handed on as frames it is not.
 
-ASF is one format under three extensions: `.asf` is its own name, `.wmv` one whose first stream
+ASF is one format under several extensions: `.asf` is its own name, `.wmv` one whose first stream
 carries pictures and `.wma` one whose streams carry only sound. Nothing in the file distinguishes
 them, so nothing in the reader does either. Its whole structure is objects keyed by sixteen-byte
 GUIDs, each stating its own length, which means an object nobody has heard of costs a skip — a file
-carrying rights management, a mutual exclusion or an index reads exactly as fast as one carrying
-none.
+carrying a mutual exclusion or an index reads exactly as fast as one carrying none.
+Known content-encryption objects are refused.
 
 Its packets are a fixed size and frames are not, so a frame larger than a packet is cut across
 several and several small frames share one. Both are put back together, because a reader that handed
@@ -145,6 +145,14 @@ for the forms ffmpeg will not write — agreeing on the count, order, size and p
 all 549 packets. The one difference is the key frame flag on sound: ffprobe reports every audio packet
 as a key frame whatever the file says, because an audio frame is independently decodable, and that is
 a fact about the codec rather than anything an ASF file contains.
+
+DVR-MS shares the ASF signature and uses SBE stream declarations and recording metadata.
+The embedded audio WAVEFORMATEX and native `DVR ` MPEG-2 tag are recognized using
+FFmpeg's `asfdec_f.c`, `asf_tags.c` and `riff.c` (LGPL-2.1-or-later; factual wire values).
+Constructed tests cover these declarations, protection refusal and recording metadata remux.
+No native DVR-MS corpus measurement is claimed; media-object/access-unit boundaries,
+timestamp extensions, and native SBE authoring remain unverified or incomplete.
+See `Formats/Asf/DVR-MS.md` for the supported subset.
 
 FLV is the one container here that declares nothing. Its nine-byte header says whether sound and
 pictures are present and stops, so the streams are discovered from the tags and each codec from the
