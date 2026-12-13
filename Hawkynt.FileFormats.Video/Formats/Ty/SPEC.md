@@ -1,0 +1,14 @@
+# TiVo TY stream
+
+Sources: [FFmpeg ty.c](https://ffmpeg.org/doxygen/trunk/ty_8c_source.html) (LGPL-2.1-or-later), [MultimediaWiki](https://wiki.multimedia.cx/index.php/TiVo), [sample corpus](https://samples.ffmpeg.org/TiVo/).
+
+* A master chunk begins with big-endian F5467ABD, 2, 131072. All chunks are 131072 bytes. Master chunks are skipped. Data chunks begin with four bytes: record count is byte 0, or little-endian bytes 0–1 when byte 3 has bit 7 set.
+* Each 16-byte record header has a 20-bit payload size in bytes 0–2 (upper nibble of byte 2), subtype in the low nibble, type in byte 3. Payloads follow the complete table in record order. Extended records (bit 7 of byte 0) instead carry two inline bytes in the low nibble of byte 0, byte 1 and high nibble of byte 2. Invalid tables are skipped as whole chunks; partial final chunks are ignored.
+* MPEG-2 video (E0), MPEG Layer II audio (C0 subtype 3 or 4), AC-3 audio (C0 subtype 9), continuation (subtype 2), and inline caption/XDS records (types 1 and 2) are exposed. Other record types are opaque data with their type/subtype retained. The time base for PES timestamps is 1/90000; unknown timestamps are not invented.
+* Video subtype 6 identifies Series 1 and is a timestamp-only PES record; subtype B identifies Series 2. Video PES headers have 16 bytes, PTS at 9. Audio headers have 11 bytes on Series 1, 16 on Series 2, 14 for AC-3; MPEG audio PTS at 6 for DTiVo, 9 for SA (MPEG-2 PES flags at offset 6); AC-3 PTS at 9. Header-only SA records carry PTS to subsequent audio data. Series 2 AC-3 may have two padding bytes after 1536 payload bytes. Video subtype C requires picture-header bit 3 of byte 5 set (FFmpeg compatibility).
+* A new non-continuation video record starts a coded unit; continuation records append even across chunk boundaries. A split PES header is buffered until complete. Corruption resets pending reassembly. Unknown dimensions/rates are left to codec parsing. No master index seeking or TY+ XML interpretation. TMF tar wrapper is optional and not registered here; extract its TY members first.
+* Read only: no public TY writer or interoperability target exists (issue #1494). No writer registration, no mux oracle.
+
+## Observable behaviour
+
+Given a master and valid records, when opened via the registry, then MPEG-2 and the actual audio codec are named, with caption/XDS data separate. Given a video PES followed by continuation in a later chunk, when enumerated, then only elementary bytes are returned with original PTS. Given a corrupt record table between valid chunks, when enumerated, then the next valid chunk is found without reading outside a chunk. Given an incomplete master or unrelated bytes, opening refuses it. Real-file FFmpeg packet/decoded output comparison remains required before claiming conformance.
