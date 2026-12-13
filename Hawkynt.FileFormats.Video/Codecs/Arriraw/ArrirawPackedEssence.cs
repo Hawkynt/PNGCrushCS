@@ -10,13 +10,14 @@ namespace FileFormat.Codecs.Arriraw;
 /// SMPTE RDD 54:2022 section 6.2.1 defines three packing modes. Ordinary 12-bit packing (also
 /// RDD 30:2014 section 6.2) exchanges adjacent samples; reverse 12-bit and 13-bit packing do not.
 /// The bytes of each 32-bit word are little-endian, but the samples traverse those words from the
-/// most significant bit. The returned GRBG mosaic contains stored codes, not linear light.
+/// most significant bit. The returned mosaic contains stored codes, not linear light.
 /// </remarks>
 internal static class ArrirawPackedEssence {
-  internal static RawImage Decode(ReadOnlySpan<byte> data, int width, int height, int precision, bool swapPairs) {
+  internal static RawImage Decode(ReadOnlySpan<byte> data, int width, int height, int precision, bool swapPairs, RawCfaPattern phase = RawCfaPattern.Grbg) {
     if (precision is not (12 or 13) || (precision == 13 && swapPairs))
       throw new NotSupportedException($"ARRIRAW does not define packed {precision}-bit samples with adjacent swap={swapPairs}.");
 
+    var cfa = new RawCfaInfo(phase, precision);
     var samples = (long)width * height;
     if (width <= 0 || height <= 0 || samples > Array.MaxLength / 2)
       throw new InvalidDataException($"ARRIRAW cannot hold a {width}x{height} sensor mosaic.");
@@ -49,7 +50,7 @@ internal static class ArrirawPackedEssence {
       Width = width,
       Height = height,
       Format = PixelFormat.Cfa16,
-      CfaInfo = new(RawCfaPattern.Grbg, precision),
+      CfaInfo = cfa,
       PixelData = output,
     };
   }
