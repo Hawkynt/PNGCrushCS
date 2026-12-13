@@ -41678,6 +41678,25 @@ Implements `IEquatable<YbmFile>`, `IImageFormatMetadata<YbmFile>`, `IImageFormat
 | `ToFile` | `static void ToFile(YbmFile file, FileInfo target)` |  |
 | `ToStream` | `static void ToStream(YbmFile file, Stream stream)` |  |
 
+### Namespace `FileFormat.YoungPicasso`
+
+[`YoungPicassoFile`](#youngpicassofile)
+
+#### `YoungPicassoFile`
+
+Implements `IEquatable<YoungPicassoFile>`, `IImageFormatMetadata<YoungPicassoFile>`, `IImageFormatReader<YoungPicassoFile>`, `IImageFormatWriter<YoungPicassoFile>`, `IImageFromRawImage<YoungPicassoFile>`, `IImageInfoReader<YoungPicassoFile>`, `IImageToRawImage<YoungPicassoFile>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Height` | `int Height { get; init; }` |  |
+| `PixelData` | `byte[] PixelData { get; init; }` |  |
+| `Width` | `int Width { get; init; }` |  |
+| `FromRawImage` | `static YoungPicassoFile FromRawImage(RawImage image)` |  |
+| `FromSpan` | `static YoungPicassoFile FromSpan(ReadOnlySpan<byte> data)` |  |
+| `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` |  |
+| `ToBytes` | `static byte[] ToBytes(YoungPicassoFile file)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(YoungPicassoFile file)` |  |
+
 ### Namespace `FileFormat.YuvRaw`
 
 [`YuvRawFile`](#yuvrawfile) · [`YuvRawReader`](#yuvrawreader) · [`YuvRawWriter`](#yuvrawwriter)
@@ -43849,41 +43868,42 @@ Implements `IEquatable<FormatEntry>`.
 | `Xwd` | `881` |  |
 | `Xyz` | `882` |  |
 | `Ybm` | `883` |  |
-| `YuvRaw` | `884` |  |
-| `ZeissBivas` | `885` |  |
-| `ZeissLsm` | `886` |  |
-| `Zinc` | `887` |  |
-| `ZonerBrush` | `888` |  |
-| `Zoom4` | `889` |  |
-| `Zoomatic` | `890` |  |
-| `ZsStaffKid98` | `891` |  |
-| `Zx81` | `892` |  |
-| `ZxArtStudio` | `893` |  |
-| `ZxAttributes` | `894` |  |
-| `ZxAttributesGigascreen` | `895` |  |
-| `ZxBigFont` | `896` |  |
-| `ZxBorderMulticolor` | `897` |  |
-| `ZxBorderScreen` | `898` |  |
-| `ZxChrd` | `899` |  |
-| `ZxFlash` | `900` |  |
-| `ZxFont` | `901` |  |
-| `ZxGigascreen` | `902` |  |
-| `ZxMlg` | `903` |  |
-| `ZxMultiArtist` | `904` |  |
-| `ZxMulticolor` | `905` |  |
-| `ZxNext` | `906` |  |
-| `ZxNextImage` | `907` |  |
-| `ZxPaintbrush` | `908` |  |
-| `ZxPaintyOne` | `909` |  |
-| `ZxRgb3` | `910` |  |
-| `ZxSnapshot` | `911` |  |
-| `ZxSpectrum` | `912` |  |
-| `ZxTimex` | `913` |  |
-| `ZxTrefiBorderScreen` | `914` |  |
-| `ZxTricolor` | `915` |  |
-| `ZxUlaPlus` | `916` |  |
-| `ZxUnoRadastan` | `917` |  |
-| `ZzRough` | `918` |  |
+| `YoungPicasso` | `884` |  |
+| `YuvRaw` | `885` |  |
+| `ZeissBivas` | `886` |  |
+| `ZeissLsm` | `887` |  |
+| `Zinc` | `888` |  |
+| `ZonerBrush` | `889` |  |
+| `Zoom4` | `890` |  |
+| `Zoomatic` | `891` |  |
+| `ZsStaffKid98` | `892` |  |
+| `Zx81` | `893` |  |
+| `ZxArtStudio` | `894` |  |
+| `ZxAttributes` | `895` |  |
+| `ZxAttributesGigascreen` | `896` |  |
+| `ZxBigFont` | `897` |  |
+| `ZxBorderMulticolor` | `898` |  |
+| `ZxBorderScreen` | `899` |  |
+| `ZxChrd` | `900` |  |
+| `ZxFlash` | `901` |  |
+| `ZxFont` | `902` |  |
+| `ZxGigascreen` | `903` |  |
+| `ZxMlg` | `904` |  |
+| `ZxMultiArtist` | `905` |  |
+| `ZxMulticolor` | `906` |  |
+| `ZxNext` | `907` |  |
+| `ZxNextImage` | `908` |  |
+| `ZxPaintbrush` | `909` |  |
+| `ZxPaintyOne` | `910` |  |
+| `ZxRgb3` | `911` |  |
+| `ZxSnapshot` | `912` |  |
+| `ZxSpectrum` | `913` |  |
+| `ZxTimex` | `914` |  |
+| `ZxTrefiBorderScreen` | `915` |  |
+| `ZxTricolor` | `916` |  |
+| `ZxUlaPlus` | `917` |  |
+| `ZxUnoRadastan` | `918` |  |
+| `ZzRough` | `919` |  |
 
 #### `MagicSignature`
 
