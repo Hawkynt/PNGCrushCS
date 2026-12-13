@@ -1,22 +1,17 @@
 using System;
+using System.Buffers.Binary;
 using FileFormat.Core;
 
 namespace FileFormat.QdvImage;
 
 /// <summary>In-memory representation of a QDV picture (.qdv).</summary>
-/// <remarks>
-/// Five bytes of header, a 256-entry palette of RGB triplets, then one byte a pixel. There is no
-/// magic: the size in the header and the length of the file are what identify one.
-/// <para/>
-/// What was here before expected four bytes reading "QDV\0" and a twelve-byte header carrying a
-/// depth and a flags word. No file has that — it was an invention, and the one real sample was
-/// refused by it. The sample states 640 by 480, and 5 plus 768 plus 640 times 480 is its length to
-/// the byte.
-/// </remarks>
+/// <remarks>Five-byte header, RGB palette and one index per pixel. Compact palettes contain
+/// HighestIndex + 1 entries; legacy files may store all 256 entries regardless of that field.</remarks>
+[FormatDetectionPriority(2000)]
 [VerifiedBy(ConformanceOracle.XnView)]
 public readonly record struct QdvImageFile
   : IImageFormatReader<QdvImageFile>, IImageToRawImage<QdvImageFile>,
-    IImageFromRawImage<QdvImageFile>, IImageFormatWriter<QdvImageFile> {
+    IImageFromRawImage<QdvImageFile>, IImageFormatWriter<QdvImageFile>, IImageInfoReader<QdvImageFile> {
 
   static string IImageFormatMetadata<QdvImageFile>.PrimaryExtension => ".qdv";
   static string[] IImageFormatMetadata<QdvImageFile>.FileExtensions => [".qdv"];
@@ -25,6 +20,19 @@ public readonly record struct QdvImageFile
   static VideoMode[] IImageFormatMetadata<QdvImageFile>.VideoModes => [
     new("Default", [(new IntegerRange(1, ushort.MaxValue), new IntegerRange(1, ushort.MaxValue))], [PaletteCount])
   ];
+
+  static bool? IImageFormatMetadata<QdvImageFile>.MatchesSignature(ReadOnlySpan<byte> header)
+    => QdvImageReader.TryLayout(header, out _, out _, out _);
+
+  public static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header) {
+    if (header.Length < HeaderSize) return null;
+    var width = BinaryPrimitives.ReadUInt16BigEndian(header);
+    var height = BinaryPrimitives.ReadUInt16BigEndian(header[2..]);
+    return width > 0 && height > 0 && (long)width * height <= MaxPixels
+      ? new ImageInfo(width, height, 8, "Indexed", "None") : null;
+  }
+
+  internal const int MaxPixels = 64_000_000;
 
   /// <summary>Width and height as big-endian words, then the highest index in use.</summary>
   public const int HeaderSize = 5;
@@ -35,11 +43,11 @@ public readonly record struct QdvImageFile
   /// <summary>Bytes the palette takes: one RGB triplet an entry.</summary>
   public const int PaletteSize = PaletteCount * 3;
 
-  /// <summary>Where the picture starts, the palette lying between it and the header.</summary>
+  /// <summary>Pixel offset for the full-palette variant.</summary>
   public const int PixelOffset = HeaderSize + PaletteSize;
 
   /// <summary>The least a file can be: a header, a palette and one pixel.</summary>
-  public const int MinFileSize = PixelOffset + 1;
+  public const int MinFileSize = HeaderSize + 3 + 1;
 
   public int Width { get; init; }
 
@@ -48,7 +56,7 @@ public readonly record struct QdvImageFile
   /// <summary>The highest palette index the picture uses, as the header states it.</summary>
   public byte HighestIndex { get; init; }
 
-  /// <summary>The palette, 256 RGB triplets.</summary>
+  /// <summary>The stored palette, one to 256 RGB triplets.</summary>
   public byte[] Palette { get; init; }
 
   /// <summary>One byte a pixel.</summary>
@@ -60,15 +68,21 @@ public readonly record struct QdvImageFile
     Format = PixelFormat.Indexed8,
     PixelData = (file.PixelData ?? [])[..],
     Palette = (file.Palette ?? new byte[PaletteSize])[..],
-    PaletteCount = PaletteCount,
+    PaletteCount = (file.Palette?.Length ?? PaletteSize) / 3,
   };
 
-  public static QdvImageFile FromRawImage(RawImage image) {
+  public static QdvImageFile FromRawImage(RawImage image) => FromRawImage(image, false);
+
+  /// <summary>Creates a QDV picture with a compact or full palette.</summary>
+  public static QdvImageFile FromRawImage(RawImage image, bool compactPalette) {
     ArgumentNullException.ThrowIfNull(image);
+    if (image.Width is < 1 or > ushort.MaxValue || image.Height is < 1 or > ushort.MaxValue
+        || (long)image.Width * image.Height > MaxPixels || !image.HasEnoughPixelData)
+      throw new ArgumentException("Invalid QDV image dimensions or raster.", nameof(image));
     var indexed = image.EnsureIndexedAtMost(PaletteCount);
 
-    var palette = new byte[PaletteSize];
-    (indexed.Palette ?? []).AsSpan(0, Math.Min(indexed.PaletteCount * 3, PaletteSize)).CopyTo(palette);
+    var palette = new byte[compactPalette ? indexed.PaletteCount * 3 : PaletteSize];
+    (indexed.Palette ?? []).AsSpan(0, Math.Min(indexed.PaletteCount * 3, palette.Length)).CopyTo(palette);
 
     return new() {
       Width = indexed.Width,

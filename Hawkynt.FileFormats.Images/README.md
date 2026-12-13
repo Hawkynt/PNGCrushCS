@@ -722,7 +722,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | Pvr | `.pvr` | ✅ | ✅ | — | — | — | none |
 | Pwc | `.pwc` | ✅ | ✅ | ✅ | — | — | none |
 | Q0 | `.q0` | ✅ | ✅ | — | — | — | none |
-| QdvImage | `.qdv` | ✅ | ✅ | — | — | — | XnView |
+| QdvImage | `.qdv` | ✅ | ✅ | ✅ | — | — | XnView |
 | Qoi | `.qoi` | ✅ | ✅ | — | — | — | ImageMagick, XnView, IrfanView, ffmpeg |
 | Qrt | `.qrt` | ✅ | ✅ | — | — | — | none |
 | Qtif | `.qtif`, `.qti` | ✅ | ✅ | — | — | — | none |

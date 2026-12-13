@@ -17,28 +17,39 @@ public static class QdvImageReader {
 
   public static QdvImageFile FromStream(Stream stream) => FromBytes(StreamBytes.ReadAll(stream));
 
-  public static QdvImageFile FromSpan(ReadOnlySpan<byte> data) {
+  internal static bool TryLayout(ReadOnlySpan<byte> data, out int width, out int height, out int paletteSize) {
+    width = height = paletteSize = 0;
     if (data.Length < QdvImageFile.MinFileSize)
-      throw new InvalidDataException(
-        $"Data too small for a valid QDV file (need at least {QdvImageFile.MinFileSize} bytes, got {data.Length}).");
+      return false;
 
-    var width = BinaryPrimitives.ReadUInt16BigEndian(data);
-    var height = BinaryPrimitives.ReadUInt16BigEndian(data[2..]);
+    width = BinaryPrimitives.ReadUInt16BigEndian(data);
+    height = BinaryPrimitives.ReadUInt16BigEndian(data[2..]);
+    var count = (long)width * height;
+    if (count < 1 || count > QdvImageFile.MaxPixels)
+      return false;
 
-    if (width == 0 || height == 0)
-      throw new InvalidDataException($"Invalid QDV dimensions: {width}x{height}.");
+    var compact = (data[4] + 1) * 3;
+    paletteSize = data.Length == QdvImageFile.HeaderSize + compact + count ? compact
+      : data.Length == QdvImageFile.HeaderSize + QdvImageFile.PaletteSize + count ? QdvImageFile.PaletteSize : 0;
+    if (paletteSize == 0)
+      return false;
+    var colors = paletteSize / 3;
+    if (colors < 256)
+      foreach (var index in data[(QdvImageFile.HeaderSize + paletteSize)..])
+        if (index >= colors)
+          return false;
+    return true;
+  }
 
-    // Nothing in the file says what it is, so the size stated has to account for the whole of it.
-    var needed = QdvImageFile.PixelOffset + width * height;
-    if (data.Length != needed)
-      throw new InvalidDataException($"A {width}x{height} QDV picture is {needed} bytes, got {data.Length}.");
-
+  public static QdvImageFile FromSpan(ReadOnlySpan<byte> data) {
+    if (!TryLayout(data, out var width, out var height, out var paletteSize))
+      throw new InvalidDataException("Invalid QDV dimensions, palette, pixel indices or file length.");
     return new() {
       Width = width,
       Height = height,
       HighestIndex = data[4],
-      Palette = data.Slice(QdvImageFile.HeaderSize, QdvImageFile.PaletteSize).ToArray(),
-      PixelData = data.Slice(QdvImageFile.PixelOffset, width * height).ToArray(),
+      Palette = data.Slice(QdvImageFile.HeaderSize, paletteSize).ToArray(),
+      PixelData = data[(QdvImageFile.HeaderSize + paletteSize)..].ToArray(),
     };
   }
 
