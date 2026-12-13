@@ -323,6 +323,8 @@ undocumented; the vendor binary has not yet been measured. See the
 [Luna evidence and container contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/luna-codec-spec.md)
 for the source and oracle acquisition plan.
 
+Matrox MPEG-2 elementary I-frame-only (`MMIF`, [#1454](https://github.com/Hawkynt/PNGCrushCS/issues/1454)) remains unregistered. AVI can carry its tag and opaque data, but its packet framing and vendor output have not been established; the ordinary MPEG-2 encoder is not an intra-only MMIF writer. See the [MMIF investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/mmif-investigation.md) for the evidence and required oracle work.
+
 ### Adapted from somebody else's code, and named
 
 Forty-six decoders are adaptations of FFmpeg's own LGPL-2.1-or-later decoders rather than
