@@ -137,7 +137,7 @@ internal sealed class Vp5Encoder {
       var scale = plane == 0 ? 16 : 8;
       var x = column * scale + (plane == 0 && block is 1 or 3 ? 8 : 0);
       var y = row * scale + (plane == 0 && block is 2 or 3 ? this._fieldCoded ? 1 : 8 : 0);
-    var rowStep = plane == 0 && this._fieldCoded ? 2 : 1;
+      var rowStep = plane == 0 && this._fieldCoded ? 2 : 1;
       var stride = source.PlaneWidth(plane);
       var pixels = source.Plane(plane);
       if (prediction == null)
@@ -433,7 +433,7 @@ internal sealed class Vp5Encoder {
     var scale = plane == 0 ? 16 : 8;
     var x = column * scale + (plane == 0 && block is 1 or 3 ? 8 : 0);
     var y = row * scale + (plane == 0 && block is 2 or 3 ? this._fieldCoded ? 1 : 8 : 0);
-      var rowStep = plane == 0 && this._fieldCoded ? 2 : 1;
+    var rowStep = plane == 0 && this._fieldCoded ? 2 : 1;
     var stride = source.PlaneWidth(plane);
     var pixels = source.Plane(plane);
     Span<byte> prediction = stackalloc byte[64];
@@ -493,9 +493,6 @@ internal sealed class Vp5Encoder {
     path[depth] = (tree[node].ProbabilityIndex, 1);
     return _FindLeaf(tree, node + tree[node].Value, value, path, depth + 1);
   }
-
-
-
 
   private void _ResetDirectCurrentPrediction() {
     Array.Clear(this._previousDc);
