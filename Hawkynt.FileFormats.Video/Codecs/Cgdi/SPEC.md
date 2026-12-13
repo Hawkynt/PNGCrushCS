@@ -51,6 +51,32 @@ the vendor treats an empty frame as a repeat.
 - Given a raw image, there is no registered CGDI encoder. Serializing guessed
   drawing commands would not establish compatibility.
 
+## Real-file framing gate
+
+The opt-in NUnit test `CgdiRealSampleTests.EveryPacketHasCompleteCommandRecords`
+takes `CGDI_SAMPLES` as a directory containing the original Resistance.avi.
+Use the [FFmpeg archive](https://samples.ffmpeg.org/V-codecs/CGDI/) or
+[its MPlayer mirror](https://samples.mplayerhq.hu/V-codecs/CGDI/).
+The test checks the published MD5 before demuxing, requires a CGDI video
+stream, reads every nonempty packet and reports the observed command counts.
+A malformed envelope fails with the packet number and byte offset. The
+test requires at least one record and does not silently skip failed packets.
+This checks framing only, not rendering or the vendor's handling of empty
+packets. It is explicitly opt-in because the source AVI is not redistributed.
+
+The original Microsoft support article
+[KB161093](https://legacyupdate.net/kb/article/161093/off97-error-opening-camcorder-.avi-file-in-media-player)
+identifies the driver. Historical [MPlayer codec notes](https://wiki.multimedia.cx/index.php/User:Compn)
+list BGR32, BGR24 and BGR15 as attempted output formats but report an image
+loading failure; these are leads, not confirmed output capabilities.
+[Compatibility notes](https://wiki.multimedia.cx/index.php/Category_talk:Video_FourCCs)
+suggest using Windows 95/98 if a modern VfW harness fails. The oracle must
+first be demonstrated to work on a legally obtained original installation.
+Capture the stream format, packet order, frame sizes and top-down tightly
+packed BGR24 output, recording the driver version and output hashes.
+Do not infer command layouts solely from GDI function signatures: the
+serialized argument order and graphics state may differ.
+
 ## Unresolved
 
 The opaque header bytes, argument encodings, bitmap compression, object lifetime,
