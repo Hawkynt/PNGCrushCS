@@ -42,7 +42,12 @@ public sealed class McrawVideoEncoder : IVideoCodecEncoder<McrawVideoEncoder> {
     if (presentationTimestamp is not { } timestamp)
       throw new InvalidDataException("MotionCam sensor frames need nanosecond timestamps.");
     RawPixelFormats.ValidateDeclaredRepresentation(frame, RawPixelFormats.Get(PixelFormat.Cfa16));
-    var payload = McrawBayerPacking.Encode(frame.PixelData, frame.Width, frame.Height);
+    // The vendor's type-7 decoder writes complete four-row tiles directly into
+    // the output. Use the row-based legacy format for unaligned heights.
+    var compression = frame.Height % 4 == 0 ? 7 : 6;
+    var payload = compression == 7
+      ? McrawBayerPacking.Encode(frame.PixelData, frame.Width, frame.Height)
+      : McrawBayerPacking.EncodeLegacy(frame.PixelData, frame.Width, frame.Height);
 
     // Keep frame calibration/exposure fields when transcoding a decoded MotionCam frame.
     using var json = new MemoryStream();
@@ -59,7 +64,7 @@ public sealed class McrawVideoEncoder : IVideoCodecEncoder<McrawVideoEncoder> {
           }
       writer.WriteNumber("width", frame.Width);
       writer.WriteNumber("height", frame.Height);
-      writer.WriteNumber("compressionType", 7);
+      writer.WriteNumber("compressionType", compression);
       writer.WriteString("timestamp", timestamp.ToString(CultureInfo.InvariantCulture));
       writer.WriteEndObject();
     }
