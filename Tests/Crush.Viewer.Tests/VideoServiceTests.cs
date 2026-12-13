@@ -440,8 +440,13 @@ public sealed class VideoServiceTests {
     Assert.That(video.Frame(2)!.ToRgb24(), Is.EqualTo(_Frames(source)[2]));
     Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(_Frames(source)[0]));
 
+    var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.avi"));
+    var toAvi = VideoService.Convert(source, VideoFormat.Avi, codec: null, avi, overwrite: false);
+    Assert.That(toAvi.Succeeded, Is.True, toAvi.Message);
+    Assert.That(_Frames(avi), Is.EqualTo(_Frames(source)));
+
     var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.mpjpeg"));
-    var result = VideoService.Convert(source, VideoFormat.MpJpeg, codec: null, target, overwrite: false);
+    var result = VideoService.Convert(avi, VideoFormat.MpJpeg, codec: null, target, overwrite: false);
     Assert.That(result.Succeeded, Is.True, result.Message);
     Assert.That(VideoFormatRegistry.ReadPackets(File.ReadAllBytes(target.FullName)).Select(p => p.Data.ToArray()),
       Is.EqualTo(packets.Select(p => p.Data.ToArray())));
