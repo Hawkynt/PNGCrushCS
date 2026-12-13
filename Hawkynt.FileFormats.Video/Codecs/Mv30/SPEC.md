@@ -14,7 +14,7 @@ Entropy is MSB-first: symbols 0..11 have codewords 00, 01, 100, 101, 110, 1110, 
 
 ## Writing
 
-Use the shared forward DCT and MV30 quantisation, quality 1..100 (default 75). Emit zero, DC, reduced or full intra blocks according to quantised coefficients. Write independent key pictures; for identical successive source pictures the encoder may emit motion-only zero-vector inter pictures when the reference mask fits. For other pictures it may choose a new key picture. Edge extend source samples before transforming. Lossy; no universal error bound on arbitrary content. Reject geometry exceeding packet mode/row-count fields instead of truncating. No private metadata defined.
+Use the shared forward DCT and MV30 quantisation, quality 1..100 (default 75). Emit zero, DC, reduced or full intra blocks according to quantised coefficients. Write independent key pictures; for identical successive source pictures the encoder may emit motion-only zero-vector inter pictures when the reference mask fits. For other pictures it may choose a new key picture. Edge extend source samples before transforming. Lossy; no universal error bound on arbitrary content. Refuse dimensions outside 1..8192, and encoder geometry exceeding packet mode/row-count fields instead of truncating. No private metadata defined.
 
 ## Behaviour and verification
 
@@ -23,4 +23,4 @@ Use the shared forward DCT and MV30 quantisation, quality 1..100 (default 75). E
 - Given a row with DC, reduced and full blocks, when decoded, then prediction and transform follow the integer rules above.
 - Given a truncated partition or out-of-range motion, when decoded, then reject without changing the prior picture.
 - Given native or convertible input, when encoded and muxed as AVI, then FFmpeg should decode the same native samples as this decoder. Compare sample-for-sample, not RGB conversion. Check quality changes, edge dimensions and seek to a key frame.
-- Real-file corpus: issue #1457 names https://samples.ffmpeg.org/V-codecs/mv30.avi; availability and frame-exact comparison remain to be verified.
+- Real-file corpus: issue #1457 names https://samples.ffmpeg.org/V-codecs/mv30.avi; the public directory index lists the file (938 KiB); frame-exact comparison remains to be verified.

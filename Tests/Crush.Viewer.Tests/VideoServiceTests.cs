@@ -243,6 +243,26 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void MidiVid3CanBeSavedOpenedSteppedAndConverted() {
+    using var scratch = new ScratchFolder("video-mv30");
+    var (source, _) = _Film(scratch.Directory, "source.avi");
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "mv30.avi"));
+    var result = VideoService.Convert(source, VideoFormat.Avi, CodecTag.FromCharacters("MV30"), target, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    var expected = _Frames(target);
+    Assert.That(expected, Has.Count.EqualTo(_FRAMES));
+    var video = VideoService.Open(target);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.CodecName, Does.Contain("MidiVid 3.0"));
+    Assert.That(video.Frame(_FRAMES - 1)!.ToRgb24(), Is.EqualTo(expected[^1]));
+    Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
+    var converted = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
+    result = VideoService.Convert(target, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), converted, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(converted), Is.EqualTo(expected));
+  }
+
+  [Test]
   public void ACodecWithoutAnEncoderIsRefusedByNameAndWritesNothing() {
     using var scratch = new ScratchFolder("video-refuse");
     var (file, _) = _Film(scratch.Directory, "clip.avi");
