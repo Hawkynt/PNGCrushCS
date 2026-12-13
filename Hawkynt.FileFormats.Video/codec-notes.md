@@ -1232,7 +1232,7 @@ demuxer moves it into extradata, and the writer puts it back.
 
 ### On2 VP5
 
-**Encoder (initial subset).** Original inverse of the existing FFmpeg-derived decoder, using its tables, the shared VP3 forward transform and VP9 bool writer. See `Codecs/Vp5/ENCODING.md` for the bitstream contract and remaining modes. Native-plane AVI oracle, q=20 PSNR and performance results are not yet verified.
+**Encoder.** A managed inverse of the existing FFmpeg-derived decoder (LGPL-2.1-or-later, existing attribution), reusing the VP3 forward transform, VP9 bool writer and shared VP5 probability and reconstruction logic. Version 5 headers, fixed q=0–63, periodic or all-intra keyframes, previous/golden references, explicit and candidate vectors, four-vector prediction and optional adaptive field coding. See `Codecs/Vp5/ENCODING.md` for the coding contract and refused geometry/header features. Native-plane AVI oracle, q=20 PSNR and performance results are pending execution; individual mode selection has not yet been independently verified.
 
 
 VP5 (`VP50`) is the step between VP3 and VP6: VP3's 4:2:0 block structure and VP3's 8x8 integer
@@ -1240,7 +1240,7 @@ inverse transform, with an arithmetic coder and a context-conditioned coefficien
 Huffman tables. All of it is decoded — intra and predicted pictures, all ten macroblock modes across
 the previous and the golden reference, one vector or four, half-sample luminance and quarter-sample
 chrominance motion, the prediction-time edge filter, direct-current prediction from up to four
-neighbours, and interlaced field-coded macroblocks. There is no encoder.
+neighbours, and interlaced field-coded macroblocks.
 
 **Where the implementation came from, and why that rung.** It is a conversion of FFmpeg's `vp5.c`,
 `vp56.c`, `vp5dsp.c`, `vp3dsp.c`, `vp56data.c`, `vp5data.h` and `vpx_rac.h`, which are
