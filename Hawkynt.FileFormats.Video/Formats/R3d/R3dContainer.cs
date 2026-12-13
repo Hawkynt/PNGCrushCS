@@ -9,7 +9,30 @@ using FileFormat.Core;
 namespace FileFormat.R3d;
 
 /// <summary>A bounded R3D atom, including its unmodified body.</summary>
-public sealed record R3dAtom(int Segment, int Offset, string Tag, ReadOnlyMemory<byte> Body);
+public sealed class R3dAtom {
+  private readonly Func<long, int, ReadOnlyMemory<byte>> _read;
+
+  internal R3dAtom(int segment, long offset, string tag, long length, Func<long, int, ReadOnlyMemory<byte>> read) {
+    this.Segment = segment;
+    this.Offset = offset;
+    this.Tag = tag;
+    this.BodyLength = length;
+    this._read = read;
+  }
+
+  /// <summary>Zero-based segment ordinal.</summary>
+  public int Segment { get; }
+  /// <summary>Byte offset of the atom header within its segment.</summary>
+  public long Offset { get; }
+  /// <summary>Four-character atom identifier.</summary>
+  public string Tag { get; }
+  /// <summary>Body size in bytes, excluding the atom header.</summary>
+  public long BodyLength { get; }
+  /// <summary>Unmodified body; file-backed atoms read only when requested.</summary>
+  public ReadOnlyMemory<byte> Body => this.BodyLength > Array.MaxLength
+    ? throw new NotSupportedException($"R3D {this.Tag} atom exceeds the managed packet size limit.")
+    : this._read(this.Offset + 8, (int)this.BodyLength);
+}
 
 /// <summary>Read-only RED1 REDCODE RAW container; coded frames are not decoded here.</summary>
 /// <remarks>
@@ -83,7 +106,7 @@ public sealed class R3dContainer : IVideoContainerReader<R3dContainer> {
 
   public static R3dContainer FromBytes(byte[] data) {
     ArgumentNullException.ThrowIfNull(data);
-    return new([_Parse(data, 0)], null);
+    return new([_Parse(data.LongLength, 0, (at, count) => data.AsMemory((int)at, count), (at, count) => data.AsMemory((int)at, count))], null);
   }
 
   /// <summary>Opens the contiguous numbered R3D files of a clip, and discovers its RMD sidecar.</summary>
@@ -108,13 +131,13 @@ public sealed class R3dContainer : IVideoContainerReader<R3dContainer> {
         throw new InvalidDataException("R3D clip contains duplicate part numbers.");
     }
     if (!numbered || parts.Count == 0)
-      return new([_Parse(File.ReadAllBytes(file.FullName), 0)], sidecar);
+      return new([_ParseFile(file.FullName, 0)], sidecar);
 
     var segments = new List<_Segment>();
     foreach (var (number, part) in parts) {
       if (number != segments.Count + 1)
         throw new InvalidDataException("R3D clip has missing numbered parts.");
-      segments.Add(_Parse(File.ReadAllBytes(part.FullName), segments.Count));
+      segments.Add(_ParseFile(part.FullName, segments.Count));
     }
     return new(segments.ToArray(), sidecar);
   }
@@ -180,22 +203,44 @@ public sealed class R3dContainer : IVideoContainerReader<R3dContainer> {
     return new(1, body[24..], timestamp, timestamp, samples == 0 ? null : ticks, true, ContainerPrivateData: body[..24]);
   }
 
-  private static _Segment _Parse(ReadOnlyMemory<byte> data, int segment) {
+  private static _Segment _ParseFile(string path, int segment) {
+    using var stream = File.OpenRead(path);
+    var length = stream.Length;
+    ReadOnlyMemory<byte> Scan(long at, int count) => _Read(stream, at, count);
+    ReadOnlyMemory<byte> Load(long at, int count) {
+      using var file = File.OpenRead(path);
+      if (file.Length != length)
+        throw new InvalidDataException("R3D clip part changed size after opening.");
+      return _Read(file, at, count);
+    }
+
+    return _Parse(length, segment, Scan, Load);
+  }
+
+  private static ReadOnlyMemory<byte> _Read(Stream stream, long at, int count) {
+    var bytes = new byte[count];
+    stream.Position = at;
+    stream.ReadExactly(bytes);
+    return bytes;
+  }
+
+  private static _Segment _Parse(long length, int segment,
+    Func<long, int, ReadOnlyMemory<byte>> scan, Func<long, int, ReadOnlyMemory<byte>> load) {
     var atoms = new List<R3dAtom>();
     var video = new List<R3dAtom>();
-    for (var at = 0; at < data.Length;) {
-      var tail = data.Span[at..];
-      if (tail.Length < 8)
+    for (long at = 0; at < length;) {
+      if (length - at < 8)
         throw new InvalidDataException("Truncated R3D atom header.");
-      var length = _U32(tail);
-      if (length < 8 || length > tail.Length)
-        throw new InvalidDataException($"Invalid R3D atom size {length} at {at}.");
-      var tag = Encoding.ASCII.GetString(tail.Slice(4, 4));
-      var atom = new R3dAtom(segment, at, tag, data.Slice(at + 8, (int)length - 8));
+      var head = scan(at, 8).Span;
+      var size = _U32(head);
+      if (size < 8 || size > length - at)
+        throw new InvalidDataException($"Invalid R3D atom size {size} at {at}.");
+      var tag = Encoding.ASCII.GetString(head.Slice(4, 4));
+      var atom = new R3dAtom(segment, at, tag, size - 8L, load);
       atoms.Add(atom);
       if (tag == "REDV")
         video.Add(atom);
-      at += (int)length;
+      at += size;
     }
 
     if (atoms.Count == 0 || atoms[0].Tag != "RED1") {
@@ -203,26 +248,31 @@ public sealed class R3dContainer : IVideoContainerReader<R3dContainer> {
         throw new NotSupportedException("R3D RED2 header and packet layout are not supported.");
       throw new InvalidDataException("R3D requires a leading RED1 header.");
     }
-    var header = _ReadHeader(atoms[0].Body.Span);
+    if (atoms[0].BodyLength < 316)
+      throw new InvalidDataException("Truncated R3D RED1 header.");
+    var header = _ReadHeader(scan(8, 316).Span);
     var sampleRate = 0;
     foreach (var atom in atoms) {
-      var body = atom.Body.Span;
       if (atom.Tag == "REDV") {
-        _ = _VideoPrefix(body);
+        if (atom.BodyLength < 12)
+          throw new InvalidDataException("Truncated R3D REDV prefix.");
+        var prefix = _U16(scan(atom.Offset + 8, 12).Span[10..]) > 4 ? 28 : 12;
+        if (atom.BodyLength <= prefix)
+          throw new InvalidDataException("Truncated or empty R3D REDV packet.");
         continue;
       }
       if (atom.Tag != "REDA")
         continue;
-      if (header.Channels == 0 || body.Length < 24)
+      if (header.Channels == 0 || atom.BodyLength < 24)
         throw new InvalidDataException("R3D REDA has no declared channels or is truncated.");
-      var rate = _Positive(_U32(body[4..]), "audio sample rate");
+      var rate = _Positive(_U32(scan(atom.Offset + 12, 4).Span), "audio sample rate");
       if (sampleRate != 0 && sampleRate != rate)
         throw new InvalidDataException("R3D REDA changes the audio sample rate.");
       sampleRate = rate;
-      if ((body.Length - 24) % (4 * header.Channels) != 0)
+      if ((atom.BodyLength - 24) % (4 * header.Channels) != 0)
         throw new InvalidDataException("R3D REDA contains a partial PCM sample frame.");
     }
-    return new(header, atoms.ToArray(), video.ToArray(), _ValidIndex(atoms, video), sampleRate);
+    return new(header, atoms.ToArray(), video.ToArray(), _ValidIndex(atoms, video, scan), sampleRate);
   }
 
   private static _Header _ReadHeader(ReadOnlySpan<byte> body) {
@@ -249,25 +299,29 @@ public sealed class R3dContainer : IVideoContainerReader<R3dContainer> {
     return prefix;
   }
 
-  private static bool _ValidIndex(List<R3dAtom> atoms, List<R3dAtom> video) {
+  private static bool _ValidIndex(List<R3dAtom> atoms, List<R3dAtom> video,
+    Func<long, int, ReadOnlyMemory<byte>> scan) {
     var footer = atoms[^1];
-    if (footer.Tag is not ("REOB" or "REOF" or "REOS") || footer.Body.Length != 48)
+    if (footer.Tag is not ("REOB" or "REOF" or "REOS") || footer.BodyLength != 48)
       return false;
-    var offset = _U32(footer.Body.Span);
+    var offset = _U32(scan(footer.Offset + 8, 4).Span);
     var index = atoms.Find(a => a.Offset == offset && a.Tag == "RDVO");
-    if (index == null || index.Body.Length % 4 != 0)
+    if (index == null || index.BodyLength % 4 != 0 || index.BodyLength / 4 < video.Count)
       return false;
-    var body = index.Body.Span;
-    var count = 0;
-    for (var at = 0; at < body.Length; at += 4) {
-      var entry = _U32(body[at..]);
-      if (entry == 0)
-        break;
-      if (count >= video.Count || entry != video[count].Offset)
-        return false;
-      ++count;
+    // Read only the entries that could describe actual frames, plus the optional terminator.
+    // Padding after a zero is not part of the index. Never allocate from the declared size.
+    const int entriesPerBlock = 1024;
+    for (var first = 0; first < video.Count;) {
+      var count = Math.Min(entriesPerBlock, video.Count - first);
+      var entries = scan(index.Offset + 8 + 4L * first, count * 4).Span;
+      for (var i = 0; i < count; ++i)
+        if (_U32(entries[(4 * i)..]) != video[first + i].Offset)
+          return false;
+      first += count;
     }
-    return count == video.Count;
+
+    return index.BodyLength == 4L * video.Count
+      || _U32(scan(index.Offset + 8 + 4L * video.Count, 4).Span) == 0;
   }
 
   private static int _Positive(uint value, string field)
