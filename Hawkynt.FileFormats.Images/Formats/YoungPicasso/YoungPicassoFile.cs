@@ -12,6 +12,7 @@ public readonly record struct YoungPicassoFile
     IImageFromRawImage<YoungPicassoFile>, IImageFormatWriter<YoungPicassoFile>, IImageInfoReader<YoungPicassoFile> {
 
   private const int _HEADER_SIZE = 24;
+  private const int _BITS_PER_PIXEL_OFFSET = 21;
   private const int _MAX_SIDE = ushort.MaxValue;
   private const int _MAX_PIXELS = 100_000_000;
   private static ReadOnlySpan<byte> _Magic => [(byte)'P', 0, 0, (byte)'P', 0, 0, (byte)'R', 0, 0];
@@ -97,7 +98,7 @@ public readonly record struct YoungPicassoFile
       if (index > 15)
         throw new ArgumentException("Young Picasso indices must be between zero and fifteen.", nameof(file));
 
-    var header = file.OriginalHeader is { Length: _HEADER_SIZE } original ? original[..] : new byte[_HEADER_SIZE];
+    var header = file.OriginalHeader is { Length: _HEADER_SIZE } original ? original[..] : _FreshHeader();
     _Magic.CopyTo(header);
     header[9] = (byte)(file.Width >> 8);
     header[12] = (byte)file.Width;
@@ -115,6 +116,13 @@ public readonly record struct YoungPicassoFile
       output.WriteByte(count2);
     }
     return output.ToArray();
+  }
+
+  // Every archived PPR-style file (.yp, .ppr, .bdw) stores 4 here, presumably the bits per pixel.
+  private static byte[] _FreshHeader() {
+    var header = new byte[_HEADER_SIZE];
+    header[_BITS_PER_PIXEL_OFFSET] = 4;
+    return header;
   }
 
   private static (byte Color, byte Count) _TakeRun(YoungPicassoFile file, ref int position) {

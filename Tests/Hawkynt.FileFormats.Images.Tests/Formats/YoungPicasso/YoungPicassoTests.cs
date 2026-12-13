@@ -40,6 +40,7 @@ public sealed class YoungPicassoTests {
     var file = new YoungPicassoFile { Width = 256, Height = 3, PixelData = pixels };
     var bytes = YoungPicassoFile.ToBytes(file);
     Assert.That(bytes[24..], Is.EqualTo(new byte[] { 255, 255, 255, 255, 255, 3 }));
+    Assert.That(bytes[21], Is.EqualTo(4), "fresh header carries the depth byte every archived file has");
     Assert.That(YoungPicassoFile.FromSpan(bytes).PixelData, Is.EqualTo(pixels));
     var one = YoungPicassoFile.ToBytes(new YoungPicassoFile { Width = 1, Height = 1, PixelData = [5] });
     Assert.That(one[24..], Is.EqualTo(new byte[] { 0x50, 1, 0 }));
