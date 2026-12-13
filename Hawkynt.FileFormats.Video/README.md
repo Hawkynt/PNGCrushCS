@@ -158,7 +158,7 @@ Luo CCTV DAT is deliberately read-only: the documented layout carries H.264 came
 
 DXA retains flags and signed timing, copies opaque FRAM/CMAP/NULL packets and preserves embedded RIFF/WAVE format and ancillary bytes. No index or additional tracks exist. New audio needs WAVEFORMAT or PCM geometry; pixel methods without verified layouts remain opaque on remux. Independent writer validation is pending.
 
-R3D is read-only: RED1 atom demux, opaque REDCODE frames and signed 32-bit big-endian PCM. RED2, proprietary timecode/metadata interpretation, REDCODE decoding, and R3D mux are not supported. Numbered segments and RMD presence are handled by the typed file reader; byte-only opening reads one part, and `.rdc` clip directories must be opened through their R3D file. Real-camera interoperability remains unverified. See the [R3D specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/R3d/SPEC.md).
+R3D is read-only: RED1 atom demux, opaque REDCODE frames and signed 32-bit big-endian PCM. RED2, proprietary timecode/metadata interpretation, REDCODE decoding, and R3D mux are not supported. Numbered segments and RMD presence are handled by the typed file reader, which scans headers and loads atom bodies on demand; byte-only opening reads one part, and `.rdc` clip directories must be opened through their R3D file. Real-camera interoperability remains unverified. See the [R3D specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/R3d/SPEC.md).
 
 ### Codec support
 

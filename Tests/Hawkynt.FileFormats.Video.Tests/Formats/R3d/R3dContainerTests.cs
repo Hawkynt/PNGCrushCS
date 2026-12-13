@@ -1,5 +1,8 @@
 using System;
 using System.Buffers.Binary;
+using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text.Json;
 using System.IO;
 using System.Linq;
 using FileFormat.Core;
@@ -41,7 +44,7 @@ public sealed class R3dContainerTests {
       Assert.That(packets.All(p => p.IsKeyFrame), Is.True);
       Assert.That(container.ReadVideoFrame(1).Data.ToArray(), Is.EqualTo(packets[2].Data.ToArray()));
       Assert.That(R3dContainer.ReadPackets(container, 1).Single(), Is.EqualTo(packets[1]));
-      Assert.That(container.Atoms.Any(a => a.Tag == "ZZZZ"), Is.True);
+      Assert.That(container.Atoms.Single(a => a.Tag == "ZZZZ").Body.ToArray(), Is.EqualTo(new byte[] { 42 }));
     });
   }
 
@@ -92,19 +95,91 @@ public sealed class R3dContainerTests {
     }
   }
 
-  private static byte[] _Clip(uint part, uint start, bool validIndex) {
+  [Test]
+  [Category("Unit")]
+  public void FileBackedPacketsAreLoadedOnDemand() {
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".r3d");
+    try {
+      File.WriteAllBytes(path, _Clip(1, 0, true));
+      var container = R3dContainer.FromFile(new(path));
+      Assert.That(container.ReadVideoFrame(0).Data.ToArray(), Is.EqualTo(new byte[] { 0xff, 0x4f, 1 }));
+      File.WriteAllBytes(path, [0]);
+      Assert.Throws<InvalidDataException>(() => container.ReadVideoFrame(0));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
+  [Test]
+  [Category("ExternalTool")]
+  public void ConstructedClipPacketHashesAndDtsMatchFfprobe() {
+    FFmpegOracle.RequireAvailable();
+    var fixture = Path.Combine(TestContext.CurrentContext.TestDirectory, "Fixtures", "R3d", "grey-default.j2k");
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".r3d");
+    try {
+      File.WriteAllBytes(path, _Clip(1, 0, true, File.ReadAllBytes(fixture)));
+      _CompareWithFfprobe(path);
+    } finally {
+      File.Delete(path);
+    }
+  }
+
+  [Test]
+  [Category("ExternalTool")]
+  public void CameraPartPacketHashesAndDtsMatchFfprobe() {
+    var sample = Environment.GetEnvironmentVariable("R3D_ORACLE_SAMPLE");
+    if (string.IsNullOrEmpty(sample))
+      Assert.Inconclusive("Set R3D_ORACLE_SAMPLE to a real RED1 R3D part.");
+    FFmpegOracle.RequireAvailable();
+    _CompareWithFfprobe(sample!);
+  }
+
+  private static void _CompareWithFfprobe(string path) {
+    var executable = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(FFmpegOracle.ExecutablePath!))!,
+      OperatingSystem.IsWindows() ? "ffprobe.exe" : "ffprobe");
+    if (!File.Exists(executable))
+      Assert.Inconclusive("ffprobe is not beside ffmpeg.");
+    var info = new ProcessStartInfo(executable) {
+      RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false,
+    };
+    foreach (var argument in new[] {
+      "-v", "error", "-f", "r3d", "-show_packets", "-show_data_hash", "sha256",
+      "-show_entries", "packet=stream_index,dts,data_hash", "-of", "json", path,
+    })
+      info.ArgumentList.Add(argument);
+    using var process = Process.Start(info) ?? throw new InvalidOperationException("ffprobe did not start.");
+    var output = process.StandardOutput.ReadToEndAsync();
+    var errors = process.StandardError.ReadToEndAsync();
+    if (!process.WaitForExit(60_000)) {
+      process.Kill(entireProcessTree: true);
+      Assert.Fail("ffprobe timed out.");
+    }
+    Assert.That(process.ExitCode, Is.Zero, errors.Result);
+    using var json = JsonDocument.Parse(output.Result);
+    var expected = json.RootElement.GetProperty("packets").EnumerateArray().Select(p => (
+      Stream: p.GetProperty("stream_index").GetInt32(),
+      Dts: p.GetProperty("dts").GetInt64(),
+      Hash: p.GetProperty("data_hash").GetString()!.ToUpperInvariant())).ToArray();
+    var actual = R3dContainer.ReadPackets(R3dContainer.FromBytes(File.ReadAllBytes(path))).Select(p => (
+      Stream: p.StreamIndex,
+      Dts: p.DecodeTimestamp!.Value,
+      Hash: "SHA256:" + Convert.ToHexString(SHA256.HashData(p.Data.Span)))).ToArray();
+    Assert.That(actual, Is.EqualTo(expected));
+  }
+
+  private static byte[] _Clip(uint part, uint start, bool validIndex, byte[]? codestream = null) {
     var header = new byte[316];
     header[0] = 1;
     _U32(header, 4, 24000);
     _U32(header, 8, part);
-    _U32(header, 44, 4096);
-    _U32(header, 48, 2160);
+    _U32(header, 44, codestream == null ? 4096u : 64u);
+    _U32(header, 48, codestream == null ? 2160u : 48u);
     BinaryPrimitives.WriteUInt16BigEndian(header.AsSpan(54), 24000);
     BinaryPrimitives.WriteUInt16BigEndian(header.AsSpan(56), 1001);
     header[58] = 2;
     "clip"u8.CopyTo(header.AsSpan(59));
     var h = _Atom("RED1"u8, header);
-    var v1 = _Video(start, false, 1);
+    var v1 = _Video(start, false, 1, codestream);
     var a = new byte[32];
     _U32(a, 0, start + 5);
     _U32(a, 4, 48000);
@@ -112,7 +187,7 @@ public sealed class R3dContainerTests {
     new byte[] { 0, 0, 0, 1, 0xff, 0xff, 0xff, 0xff }.CopyTo(a, 24);
     var audio = _Atom("REDA"u8, a);
     var unknown = _Atom("ZZZZ"u8, [42]);
-    var v2 = _Video(start + 1001, true, 2);
+    var v2 = _Video(start + 1001, true, 2, codestream);
     var index = new byte[12];
     _U32(index, 0, (uint)h.Length);
     _U32(index, 4, validIndex ? (uint)(h.Length + v1.Length + audio.Length + unknown.Length) : 1);
@@ -123,12 +198,13 @@ public sealed class R3dContainerTests {
     return [..h, ..v1, ..audio, ..unknown, ..v2, .._Atom("RDVO"u8, index), .._Atom("REOS"u8, footer)];
   }
 
-  private static byte[] _Video(uint timestamp, bool extended, byte value) {
+  private static byte[] _Video(uint timestamp, bool extended, byte value, byte[]? codestream) {
     var prefix = extended ? 28 : 12;
-    var body = new byte[prefix + 3];
+    var payload = codestream ?? new byte[] { 0xff, 0x4f, value };
+    var body = new byte[prefix + payload.Length];
     _U32(body, 0, timestamp);
     BinaryPrimitives.WriteUInt16BigEndian(body.AsSpan(10), extended ? (ushort)5 : (ushort)4);
-    new byte[] { 0xff, 0x4f, value }.CopyTo(body, prefix);
+    payload.CopyTo(body, prefix);
     return _Atom("REDV"u8, body);
   }
 
