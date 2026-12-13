@@ -122,6 +122,29 @@ public sealed class MotionPixelsVideoCodecTests {
     Assert.That(repeated.PixelData, Is.EqualTo(frame.PixelData));
   }
 
+  [TestCase("MVI1")]
+  [TestCase("MVI2")]
+  [Category("Unit")]
+  public void GivenVfwOrientationFlagWhenDecodedThenRowsAreTopDown(string tag) {
+    var decoder = MotionPixelsVideoDecoder.Create(_AviStream(2, 2, tag, 0x2004));
+    var packet = _Packet((1, 1), (0, 12), (2, 12),
+      (0, 2), (1, 4), (0, 4), (0x7C00, 15),
+      (2, 2), (1, 4), (0, 4), (0x001F, 15), (0, 4));
+    Assert.That(decoder.TryDecode(new(0, packet), out var frame), Is.True);
+    Assert.That(frame.PixelData, Is.EqualTo(new byte[] { 255, 0, 0, 255, 0, 0, 0, 0, 255, 0, 0, 255 }));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenMismatchedHandlerAndCompressionSuffixWhenCreatedThenItIsRefused() {
+    var format = _AviStream(2, 2, "MVI2").CodecPrivateData;
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("MVI1"),
+      Handler = CodecTag.FromCharacters("MVI1"), Width = 2, Height = 2, CodecPrivateData = format,
+    };
+    Assert.Throws<InvalidDataException>(() => MotionPixelsVideoDecoder.Create(stream));
+  }
+
   [TestCase(0x0200)]
   [TestCase(0x0804)]
   [TestCase(0x1004)]

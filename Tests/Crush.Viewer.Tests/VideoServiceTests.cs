@@ -181,6 +181,32 @@ public sealed class VideoServiceTests {
     });
   }
 
+  [TestCase("MVI1")]
+  [TestCase("MVI2")]
+  public void MotionPixelsAviCanBeOpenedSteppedAndConverted(string tag) {
+    using var scratch = new ScratchFolder("video-motion-pixels");
+    var (file, pictures) = _Film(scratch.Directory, "source.avi");
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "motion-pixels.avi"));
+    var code = CodecTag.FromCharacters(tag);
+    var result = VideoService.Convert(file, VideoFormat.Avi, code, target, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+
+    var video = VideoService.Open(target);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.CodecName, Does.Contain("Motion Pixels"));
+    Assert.That(video.FrameCount, Is.EqualTo(_FRAMES));
+
+    var expected = pictures.Select(static picture => picture.ToRgb24()
+      .Select(static sample => (byte)(((sample >> 3) << 3) | (sample >> 5))).ToArray()).ToList();
+    for (var i = _FRAMES - 1; i >= 0; --i)
+      Assert.That(video.Frame(i)!.ToRgb24(), Is.EqualTo(expected[i]), $"frame {i}");
+
+    var back = new FileInfo(Path.Combine(scratch.Directory.FullName, "decoded.avi"));
+    result = VideoService.Convert(target, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), back, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(back), Is.EqualTo(expected));
+  }
+
   [Test]
   public void ACodecWithoutAnEncoderIsRefusedByNameAndWritesNothing() {
     using var scratch = new ScratchFolder("video-refuse");
