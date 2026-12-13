@@ -120,6 +120,31 @@ public sealed class DvrMsTests {
     });
   }
 
+  [Test]
+  [Category("Unit")]
+  public void MetadataLibrary_ExposesRecordingAttributes() {
+    var channel = new byte[4];
+    BinaryPrimitives.WriteUInt32LittleEndian(channel, 42);
+    var file = AsfTestContainer.Build([new AsfTestStream { FourCharacterCode = "DVR " }],
+      recordingMetadata: [
+        ("Title", (ushort)0, Encoding.Unicode.GetBytes("News\0")),
+        ("WM/MediaOriginalChannel", (ushort)3, channel),
+      ]);
+    var metadata = AsfReader.FromBytes(file).FileMetadata;
+    Assert.Multiple(() => {
+      Assert.That(metadata.Title, Is.EqualTo("News"));
+      Assert.That(metadata.TextEntries.Any(t => t.Keyword == "WM/MediaOriginalChannel" && t.Text == "42"), Is.True);
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void MetadataLibrary_RefusesProtection() {
+    var file = AsfTestContainer.Build([new AsfTestStream { FourCharacterCode = "DVR " }],
+      recordingMetadata: [("WM/WMRVContentProtected", (ushort)2, new byte[] { 1, 0, 0, 0 })]);
+    Assert.That(Assert.Throws<NotSupportedException>(() => AsfReader.FromBytes(file))!.Message, Does.Contain("DRM"));
+  }
+
   private static byte[] _Recording(ushort formatTag, bool encrypted = false) {
     var file = AsfTestContainer.Build(
       [

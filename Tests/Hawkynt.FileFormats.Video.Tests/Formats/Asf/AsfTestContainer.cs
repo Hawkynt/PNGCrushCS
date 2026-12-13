@@ -200,7 +200,8 @@ internal static class AsfTestContainer {
     int padding = 0,
     bool withoutFileProperties = false,
     bool withoutDataObject = false,
-    int truncateBy = 0) {
+    int truncateBy = 0,
+    IReadOnlyList<(string Name, ushort DataType, byte[] Value)>? recordingMetadata = null) {
     ArgumentNullException.ThrowIfNull(streams);
     packets ??= [];
 
@@ -228,6 +229,22 @@ internal static class AsfTestContainer {
 
     if (languages is { Count: > 0 })
       extension.Write(_Object(_LanguageListId, _LanguageListBody(languages)));
+
+    if (recordingMetadata is { Count: > 0 }) {
+      using var records = new MemoryStream();
+      records.Write(_UInt16((ushort)recordingMetadata.Count));
+      foreach (var (name, dataType, value) in recordingMetadata) {
+        var nameBytes = Encoding.Unicode.GetBytes(name + '\0');
+        records.Write(_UInt16(0)); // language
+        records.Write(_UInt16(0)); // file-level record
+        records.Write(_UInt16((ushort)nameBytes.Length));
+        records.Write(_UInt16(dataType));
+        records.Write(_UInt32((uint)value.Length));
+        records.Write(nameBytes);
+        records.Write(value);
+      }
+      extension.Write(_Object(new Guid("44231C94-9498-49D1-A141-1D134E457054").ToByteArray(), records.ToArray()));
+    }
 
     if (extension.Length > 0) {
       var wrapper = new MemoryStream();
