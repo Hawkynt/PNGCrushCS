@@ -21,6 +21,7 @@ using FileFormat.Mpeg4Video;
 using FileFormat.Ogg;
 using FileFormat.Pva;
 using FileFormat.RealMedia;
+using FileFormat.Ivr;
 using FileFormat.Mp4;
 using FileFormat.Rpl;
 using FileFormat.RoqVideo;
@@ -175,6 +176,38 @@ public sealed class EncoderOracleTests {
 
     Assert.That(accepted, Is.True,
       $"{codecName} says {oracle.DisplayName()} has read what it writes, and it has not: {detail}");
+  }
+
+  [Test]
+  [Category("ExternalTool")]
+  public void IvrRealVideoMuxDecodesIdenticallyToRealMediaInFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    const int width = 64, height = 48;
+    var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("RV10"),
+      Width = width, Height = height, FrameRate = new Rational(25, 1), TimeBase = new Rational(1, 25),
+    });
+    var packets = new List<CodedPacket>();
+    for (var i = 0; i < 3; ++i) {
+      Assert.That(encoder.TryEncode(_Rgb24(width, height), i, out var packet), Is.True);
+      packets.Add(packet);
+    }
+    packets.AddRange(encoder.Flush());
+    var streams = new[] { encoder.DescribeStream() };
+    var directory = Directory.CreateTempSubdirectory("ivr-oracle");
+    try {
+      var rm = Path.Combine(directory.FullName, "clip.rm");
+      var ivr = Path.Combine(directory.FullName, "clip.ivr");
+      File.WriteAllBytes(rm, VideoIO.Mux<RealMediaWriter>(streams, packets));
+      File.WriteAllBytes(ivr, VideoIO.Mux<IvrWriter>(streams, packets));
+      var expected = FFmpegOracle.TryDecodePictures(rm, width, height, 3);
+      var actual = FFmpegOracle.TryDecodePictures(ivr, width, height, 3, "ivr");
+      Assert.That(expected.Decoded, Is.True, expected.Output);
+      Assert.That(actual.Decoded, Is.True, actual.Output);
+      Assert.That(actual.Pictures, Is.EqualTo(expected.Pictures));
+    } finally {
+      directory.Delete(recursive: true);
+    }
   }
 
   private static IEnumerable<TestCaseData> ContainerClaims() {
@@ -413,6 +446,7 @@ public sealed class EncoderOracleTests {
     ("NcVideo", ".v", null, static (streams, packets) => VideoIO.Mux<NcVideoWriter>(streams, packets)),
     // FFmpeg's pva demuxer omits .p.extensions and caps pva_probe at 50 (< mpegvideo_probe's 51 on video-only PVA).
     ("Pva", ".pva", "pva", static (streams, packets) => VideoIO.Mux<PvaWriter>(streams, packets)),
+    ("Ivr", ".ivr", "ivr", static (streams, packets) => VideoIO.Mux<IvrWriter>(streams, packets)),
     ("Filmstrip", ".flm", null, static (streams, packets) => VideoIO.Mux<FileFormat.Filmstrip.FilmstripWriter>(streams, packets)),
     ("SerVideo", ".ser", null, static (streams, packets) => VideoIO.Mux<FileFormat.SerVideo.SerVideoWriter>(streams, packets)),
     ("Mxf", ".mxf", null, static (streams, packets) => VideoIO.Mux<FileFormat.Mxf.MxfWriter>(streams, packets)),
