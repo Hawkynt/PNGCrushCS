@@ -1066,7 +1066,7 @@ Screen recording and remote-desktop codecs. Tracked in [#526](https://github.com
 | Giga Link Video Codec (GLCC) | Codec | `GLCC` | decode + encode | missing | low | [#1515](https://github.com/Hawkynt/PNGCrushCS/issues/1515) |
 | LEAD Screen Capture | Codec | `.avi` | decode + encode | missing | low | [#1518](https://github.com/Hawkynt/PNGCrushCS/issues/1518) |
 | Microsoft Office Camcorder Video (CGDI) | Codec | `CGDI` | decode + encode | missing | low | [#1521](https://github.com/Hawkynt/PNGCrushCS/issues/1521) |
-| Mirillis FIC | Codec | `.avi` | decode + encode | missing | low | [#1523](https://github.com/Hawkynt/PNGCrushCS/issues/1523) |
+| Mirillis FIC | Codec | `.avi` | decode verification pending; encode optional | partial | low | [#1523](https://github.com/Hawkynt/PNGCrushCS/issues/1523) |
 | MS ATC Screen (MSA1) | Codec | `.wmv`, `.avi` | decode + encode | missing | low | [#1524](https://github.com/Hawkynt/PNGCrushCS/issues/1524) |
 | MS Expression Encoder Screen (MTS2) | Codec | `.xesc` | decode + encode | missing | low | [#1525](https://github.com/Hawkynt/PNGCrushCS/issues/1525) |
 | MSU Screen Capture Lossless Codec | Codec | `SCLS` | decode + encode | missing | low | [#1526](https://github.com/Hawkynt/PNGCrushCS/issues/1526) |
