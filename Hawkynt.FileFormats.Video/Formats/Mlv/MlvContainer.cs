@@ -18,11 +18,16 @@ public sealed class MlvContainer : IVideoContainerReader<MlvContainer> {
 
   private readonly MediaStreamInfo[] _streams;
   private readonly CodedPacket[] _packets;
+  private readonly (long Timestamp, int PacketIndex)[][] _keyFrames;
   private readonly VideoMetadata _metadata;
 
   private MlvContainer(MediaStreamInfo[] streams, CodedPacket[] packets, MlvBlock[] blocks, VideoMetadata metadata) {
     this._streams = streams;
     this._packets = packets;
+    this._keyFrames = streams.Select(s => packets.Select((p, i) => (Packet: p, Index: i))
+      .Where(e => e.Packet.StreamIndex == s.Index && e.Packet.IsKeyFrame && e.Packet.PresentationTimestamp.HasValue)
+      .Select(e => (Timestamp: e.Packet.PresentationTimestamp!.Value, PacketIndex: e.Index))
+      .OrderBy(e => e.Timestamp).ThenBy(e => e.PacketIndex).ToArray()).ToArray();
     this.MetadataBlocks = blocks;
     this._metadata = metadata;
   }
@@ -57,6 +62,12 @@ public sealed class MlvContainer : IVideoContainerReader<MlvContainer> {
 
     var stem = Path.GetFileNameWithoutExtension(file.Name);
     var parts = new SortedDictionary<int, string>();
+    // Signature detection also opens renamed, self-contained files. The MLVI number, not a
+    // guessed sibling, identifies whether a file can be the primary recording.
+    var supplied = File.ReadAllBytes(file.FullName);
+    var suppliedHeader = _ReadHeader(supplied);
+    if (suppliedHeader.Number == 0)
+      parts.Add(0, file.FullName);
     foreach (var candidate in Directory.EnumerateFiles(file.DirectoryName!)) {
       if (!string.Equals(Path.GetFileNameWithoutExtension(candidate), stem, StringComparison.OrdinalIgnoreCase))
         continue;
@@ -66,6 +77,9 @@ public sealed class MlvContainer : IVideoContainerReader<MlvContainer> {
         : ext.Length == 4 && (ext[1] is 'm' or 'M') && char.IsAsciiDigit(ext[2]) && char.IsAsciiDigit(ext[3])
           ? (ext[2] - '0') * 10 + ext[3] - '0' + 1
           : -1;
+      if (part == 0 && parts.TryGetValue(0, out var existing)
+          && string.Equals(existing, candidate, StringComparison.Ordinal))
+        continue;
       if (part >= 0 && !parts.TryAdd(part, candidate))
         throw new InvalidDataException($"MLV contains two files for recording part {part}.");
     }
@@ -73,7 +87,7 @@ public sealed class MlvContainer : IVideoContainerReader<MlvContainer> {
     if (!parts.TryGetValue(0, out var primary))
       throw new InvalidDataException("MLV recording is missing its primary .MLV file.");
 
-    var first = File.ReadAllBytes(primary);
+    var first = string.Equals(primary, file.FullName, StringComparison.Ordinal) ? supplied : File.ReadAllBytes(primary);
     var firstHeader = _ReadHeader(first);
     if (firstHeader.Number != 0)
       throw new InvalidDataException("MLV primary file does not declare part zero.");
@@ -94,7 +108,7 @@ public sealed class MlvContainer : IVideoContainerReader<MlvContainer> {
       if (number != expected++)
         throw new InvalidDataException($"MLV recording is missing a part before {Path.GetFileName(path)}.");
 
-      var bytes = File.ReadAllBytes(path);
+      var bytes = string.Equals(path, file.FullName, StringComparison.Ordinal) ? supplied : File.ReadAllBytes(path);
       var header = _ReadHeader(bytes);
       _CheckPart(firstHeader, header, number);
       declared = Math.Max(declared, header.Count);
@@ -120,6 +134,30 @@ public sealed class MlvContainer : IVideoContainerReader<MlvContainer> {
     foreach (var packet in container._packets)
       if (packet.StreamIndex == streamIndex)
         yield return packet;
+  }
+
+  /// <summary>Starts a packet walk at the nearest key frame at or before a stream timestamp.</summary>
+  /// <remarks>The key-frame index is built from checked block offsets, not untrusted XREF entries.
+  /// A stream with no preceding key frame yields no packets.</remarks>
+  public static IEnumerable<CodedPacket> ReadPacketsFrom(MlvContainer container, int streamIndex, long timestamp) {
+    ArgumentNullException.ThrowIfNull(container);
+    if ((uint)streamIndex >= (uint)container._keyFrames.Length)
+      throw new ArgumentOutOfRangeException(nameof(streamIndex));
+    var index = container._keyFrames[streamIndex];
+    var lo = 0;
+    var hi = index.Length;
+    while (lo < hi) {
+      var mid = lo + (hi - lo) / 2;
+      if (index[mid].Timestamp <= timestamp)
+        lo = mid + 1;
+      else
+        hi = mid;
+    }
+    if (lo == 0)
+      yield break;
+    for (var i = index[lo - 1].PacketIndex; i < container._packets.Length; ++i)
+      if (container._packets[i].StreamIndex == streamIndex)
+        yield return container._packets[i];
   }
 
   private static MlvContainer _Open(ReadOnlyMemory<byte> data) {
@@ -288,8 +326,8 @@ public sealed class MlvContainer : IVideoContainerReader<MlvContainer> {
           _Number("wbgain_r", U32(span, 24));
           _Number("wbgain_g", U32(span, 28));
           _Number("wbgain_b", U32(span, 32));
-          _Number("wbs_gm", U32(span, 36));
-          _Number("wbs_ba", U32(span, 40));
+          entries.Add(new("wbs_gm", I32(span, 36).ToString(CultureInfo.InvariantCulture)));
+          entries.Add(new("wbs_ba", I32(span, 40).ToString(CultureInfo.InvariantCulture)));
           break;
         case "RTCI" when span.Length >= 36:
           entries.Add(new("time", FormattableString.Invariant(
@@ -304,9 +342,19 @@ public sealed class MlvContainer : IVideoContainerReader<MlvContainer> {
       }
     }
 
+    TimeSpan? duration = null;
+    var video = streams.FirstOrDefault(s => s.Kind == MediaStreamKind.Video);
+    if (video?.DeclaredFrameCount is { } count && video.TimeBase.IsKnown) {
+      var ticks = (Int128)count * video.TimeBase.Numerator * TimeSpan.TicksPerSecond / video.TimeBase.Denominator;
+      if (ticks <= long.MaxValue)
+        duration = TimeSpan.FromTicks((long)ticks);
+    }
+
     return new() {
       Streams = streams.Select(s => new MediaStreamMetadata(s.Index, s.Kind, s.Codec)).ToArray(),
       TextEntries = entries,
+      Title = entries.Where(e => e.Keyword == "info").Select(e => e.Text).FirstOrDefault(),
+      Duration = duration,
     };
 
     void _Number(string key, ulong value) => entries.Add(new(key, value.ToString(CultureInfo.InvariantCulture)));

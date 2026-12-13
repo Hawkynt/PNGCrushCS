@@ -34,3 +34,5 @@ The single-array registry cannot represent an arbitrarily large (>2 GiB) concate
 ### Implemented codec representation
 
 The decoder returns `Cfa16` with right-justified 10/12/14/16-bit samples and the RAWI CFA phase, preserving sensor values. Packed rows use MSB-first samples within little-endian words. The packed encoder accepts RGGB CFA16 of matching depth or creates a synthetic RGGB mosaic from RGB24 (default 14 bits); it does not reconstruct camera calibration. The LJ92 decoder reuses the shared lossless JPEG decoder; the JPEG raster may be reshaped to match the sample count. Delta, LZMA and JPEG2K payloads can be remuxed but not decoded. No independent execution result is claimed until CI or real-file validation succeeds.
+
+The checked packet index supports `ReadPacketsFrom` at the closest preceding key frame in a stream's time base; no physical XREF offsets are trusted. A renamed standalone primary is recognised from its MLVI signature. Signed white-balance shifts and the declared video duration are exposed as metadata.

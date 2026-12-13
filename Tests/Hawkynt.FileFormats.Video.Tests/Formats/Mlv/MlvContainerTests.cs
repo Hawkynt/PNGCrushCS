@@ -33,6 +33,10 @@ public sealed class MlvContainerTests {
       Assert.That(packets.All(p => p.IsKeyFrame), Is.True);
       Assert.That(packets.Select(p => p.Data.ToArray()), Is.EqualTo(new[] { payload, payload }));
     });
+    Assert.That(MlvContainer.ReadPacketsFrom(clip, 0, 1).Select(p => p.PresentationTimestamp),
+      Is.EqualTo(new long?[] { 1 }));
+    Assert.That(MlvContainer.ReadPacketsFrom(clip, 0, -1), Is.Empty);
+    Assert.That(MlvContainer.Metadata(clip).Duration, Is.EqualTo(new Rational(1001, 24_000).Scale(2)));
     var remux = VideoIO.Mux<MlvWriter>([stream], packets, MlvContainer.Metadata(clip));
     var roundTrip = MlvContainer.ReadPackets(MlvContainer.FromBytes(remux)).ToArray();
     Assert.That(roundTrip.Select(p => p.ContainerPrivateData.ToArray()),
@@ -98,6 +102,20 @@ public sealed class MlvContainerTests {
       Assert.That(VideoFormatRegistry.ReadStreams(new FileInfo(main))[0].DeclaredFrameCount, Is.EqualTo(2));
       File.Delete(part);
       Assert.Throws<InvalidDataException>(() => MlvContainer.FromFile(new(main)));
+    } finally {
+      folder.Delete(true);
+    }
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenRenamedStandaloneMlv_WhenReadByRegistry_ThenSignatureIsSufficient() {
+    var folder = Directory.CreateTempSubdirectory("mlv-renamed-");
+    try {
+      var path = Path.Combine(folder.FullName, "clip.recording");
+      File.WriteAllBytes(path, _Header(1, 0, 1, 0).Concat(_RawInfo(14))
+        .Concat(_Frame("VIDF", 0, 0, new byte[28], 0)).ToArray());
+      Assert.That(VideoFormatRegistry.ReadStreams(new FileInfo(path)).Single().DeclaredFrameCount, Is.EqualTo(1));
     } finally {
       folder.Delete(true);
     }
