@@ -1,0 +1,146 @@
+using System;
+using System.Buffers.Binary;
+using System.IO;
+using System.Text;
+
+namespace FileFormat.Arriraw;
+
+/// <summary>A legacy RDD 30 version-3 ARRIRAW frame, with its original metadata and opaque image payload.</summary>
+public sealed class ArrirawFrame {
+  private const int _HEADER_SIZE = 4096;
+  private readonly ReadOnlyMemory<byte> _data;
+  private readonly int _imageOffset;
+  private readonly int _imageSize;
+
+  private ArrirawFrame(ReadOnlyMemory<byte> data, int width, int height, int offset, int size) {
+    this._data = data;
+    this.Width = width;
+    this.Height = height;
+    this._imageOffset = offset;
+    this._imageSize = size;
+  }
+
+  /// <summary>Stored image width in photosites.</summary>
+  public int Width { get; }
+  /// <summary>Stored image height in photosites.</summary>
+  public int Height { get; }
+  /// <summary>Original 4096-byte header, including unrecognized metadata.</summary>
+  public ReadOnlyMemory<byte> Header => this._data[.._HEADER_SIZE];
+  /// <summary>Opaque 12-bit packed photosites, without the header or look curve.</summary>
+  public ReadOnlyMemory<byte> ImageData => this._data.Slice(this._imageOffset, this._imageSize);
+  /// <summary>White-balance color temperature, in kelvin, if stated.</summary>
+  public uint? WhiteBalanceKelvin => this._Field(84, 8);
+  /// <summary>Camera exposure index, if stated.</summary>
+  public uint? ExposureIndex => this._Field(84, 32);
+  /// <summary>Sensor frame rate in thousandths of a frame per second, if stated.</summary>
+  public uint? SensorFramesPerSecondMilli => this._Field(352, 64);
+  /// <summary>Project frame rate in thousandths of a frame per second, if stated.</summary>
+  public uint? ProjectFramesPerSecondMilli => this._Field(352, 68);
+  /// <summary>Original packed master timecode word, if stated.</summary>
+  public uint? MasterTimecode => this._Field(352, 72);
+  /// <summary>Master timecode frame counter, if stated.</summary>
+  public uint? MasterTimecodeFrameCounter => this._Field(352, 76);
+  /// <summary>Original master timecode base field, if stated.</summary>
+  public uint? MasterTimecodeBase => this._Field(352, 80);
+  /// <summary>Original master timecode drop-frame field, if stated.</summary>
+  public uint? MasterTimecodeDropFrame => this._Field(352, 84);
+  /// <summary>Lens focus distance unit, if stated.</summary>
+  public uint? FocusUnit => this._Field(880, 4);
+  /// <summary>Original lens focus distance, if stated.</summary>
+  public uint? FocusDistance => this._Field(880, 8);
+  /// <summary>Lens focal length in micrometers, if stated.</summary>
+  public uint? FocalLengthMicrometers => this._Field(880, 12);
+  /// <summary>Lens model as recorded by the camera, if stated.</summary>
+  public string? LensModel {
+    get {
+      if (_U32(this.Header.Span, 880) is < 72 or uint.MaxValue)
+        return null;
+      var value = this.Header.Span.Slice(920, 32);
+      var end = value.IndexOf((byte)0);
+      if (end >= 0)
+        value = value[..end];
+      return value.IsEmpty || value[0] == 255 ? null : Encoding.UTF8.GetString(value);
+    }
+  }
+
+  /// <summary>Original optional look curve bytes.</summary>
+  public ReadOnlyMemory<byte> LookCurve { get; private init; }
+
+  internal ReadOnlyMemory<byte> ContainerBytes {
+    get {
+      var end = this._imageOffset + this._imageSize;
+      if (end == this._data.Length)
+        return this._data[..this._imageOffset];
+      var bytes = new byte[this._data.Length - this._imageSize];
+      this._data.Span[..this._imageOffset].CopyTo(bytes);
+      this._data.Span[end..].CopyTo(bytes.AsSpan(this._imageOffset));
+      return bytes;
+    }
+  }
+
+  internal static bool Matches(ReadOnlySpan<byte> data)
+    => data.Length >= 8 && data[..8].SequenceEqual("ARRI\x12\x34\x56\x78"u8);
+
+  internal static ArrirawFrame Parse(ReadOnlyMemory<byte> data) {
+    var bytes = data.Span;
+    if (bytes.Length < _HEADER_SIZE)
+      throw new InvalidDataException("Truncated ARRIRAW header.");
+    if (!Matches(bytes))
+      throw new InvalidDataException("Invalid ARRIRAW signature or byte-order marker.");
+    if (_U32(bytes, 8) != _HEADER_SIZE)
+      throw new InvalidDataException("ARRIRAW header must be 4096 bytes.");
+    if (_U32(bytes, 12) != 3)
+      throw new NotSupportedException($"ARRIRAW header version {_U32(bytes, 12)} is not supported.");
+    if (_U32(bytes, 16) is < 60 or > 68)
+      throw new InvalidDataException("Invalid ARRIRAW image-information length.");
+    if (_U32(bytes, 28) != 1)
+      throw new NotSupportedException($"ARRIRAW image-information version {_U32(bytes, 28)} is not supported.");
+    if (_U32(bytes, 32) != 1)
+      throw new NotSupportedException($"ARRIRAW data space {_U32(bytes, 32)} is not supported.");
+
+    var width = _U32(bytes, 20);
+    var height = _U32(bytes, 24);
+    var offset = _U32(bytes, 68);
+    var size = _U32(bytes, 72);
+    var pixels = (ulong)width * height;
+    if (width is 0 or > int.MaxValue || height is 0 or > int.MaxValue ||
+        pixels % 8 != 0 || pixels / 8 > uint.MaxValue / 12 || pixels / 8 * 12 != size)
+      throw new InvalidDataException("ARRIRAW geometry does not match the packed image size.");
+    if (offset < _HEADER_SIZE || (ulong)offset + size > (ulong)bytes.Length)
+      throw new InvalidDataException("ARRIRAW image extends outside the file.");
+
+    _CheckSubheader(bytes, 84, 268);
+    _CheckSubheader(bytes, 352, 528);
+    _CheckSubheader(bytes, 880, 200);
+    ReadOnlyMemory<byte> curve = default;
+    if (_U32(bytes, 84) is >= 164 and <= 268 && _U32(bytes, 236) == 1) {
+      var curveOffset = _U32(bytes, 240);
+      var curveSize = _U32(bytes, 244);
+      if (curveOffset < _HEADER_SIZE || curveSize == 0 ||
+          (ulong)curveOffset + curveSize > (ulong)bytes.Length ||
+          (curveOffset < (ulong)offset + size && offset < (ulong)curveOffset + curveSize))
+        throw new InvalidDataException("ARRIRAW look curve is outside the file or overlaps the image.");
+      curve = data.Slice((int)curveOffset, (int)curveSize);
+    }
+
+    return new(data, (int)width, (int)height, (int)offset, (int)size) { LookCurve = curve };
+  }
+
+  private static void _CheckSubheader(ReadOnlySpan<byte> bytes, int start, uint capacity) {
+    var length = _U32(bytes, start);
+    if (length != 0 && length != uint.MaxValue && (length < 4 || length > capacity))
+      throw new InvalidDataException($"Invalid ARRIRAW subheader length at byte {start}.");
+  }
+
+  private uint? _Field(int start, int offset) {
+    var bytes = this.Header.Span;
+    var length = _U32(bytes, start);
+    if (length == uint.MaxValue || length < offset + 4)
+      return null;
+    var value = _U32(bytes, start + offset);
+    return value == uint.MaxValue ? null : value;
+  }
+
+  private static uint _U32(ReadOnlySpan<byte> bytes, int offset)
+    => BinaryPrimitives.ReadUInt32LittleEndian(bytes[offset..]);
+}
