@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using FileFormat.Avi;
 using FileFormat.Core;
 using Hawkynt.FileFormats.Video.Tests;
@@ -25,8 +24,8 @@ public sealed class Mv30VideoEncoderOracleTests {
     var decoder = Mv30VideoDecoder.Create(encoder.DescribeStream());
     var packets = new List<CodedPacket>();
     var expected = new List<byte>();
-    for (var i = 0; i < 4; ++i) {
-      // Constant, horizontal low frequencies and high frequencies, with an identical last frame.
+    for (var i = 0; i < 6; ++i) {
+      // Constant, horizontal low frequencies and high frequencies, a repeated frame, then moved blocks.
       var pixels = new byte[width * height + 2 * ((width + 1) / 2) * ((height + 1) / 2)];
       Array.Fill(pixels, (byte)128);
       for (var y = 0; y < height; ++y)
@@ -34,7 +33,9 @@ public sealed class Mv30VideoEncoderOracleTests {
           pixels[y * width + x] = i switch {
             0 => 144,
             1 => (byte)(100 + x % 8 * 4),
-            _ => (byte)(64 + ((x + y) % 2) * 128),
+            2 or 3 => (byte)(64 + ((x + y) % 2) * 128),
+            4 => (byte)(32 + ((x * 11 + y * 17 + (x / 16) * 41) % 192)),
+            _ => (byte)(32 + ((((x + 16) % 32) * 11 + y * 17 + (((x + 16) % 32) / 16) * 41) % 192)),
           };
       var image = new RawImage { Width = width, Height = height, Format = PixelFormat.Yuv420P8, PixelData = pixels };
       Assert.That(encoder.TryEncode(image, i, out var packet), Is.True);

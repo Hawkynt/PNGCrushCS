@@ -166,8 +166,8 @@ public sealed class Mv30VideoEncoder : IVideoCodecEncoder<Mv30VideoEncoder> {
       var values = new List<int>();
       var coded = 0;
       for (var x = 0; x < columns; ++x) {
-        var index = y * columns + x;
-        if (mask != null && (mask[index / 4] & (1 << (index % 4))) != 0)
+        var macroblock = y * columns + x;
+        if (mask != null && (mask[macroblock / 4] & (1 << (macroblock % 4))) != 0)
           continue;
         ++coded;
         for (var b = 0; b < 6; ++b) {
