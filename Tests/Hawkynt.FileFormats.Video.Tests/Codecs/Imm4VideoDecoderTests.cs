@@ -68,6 +68,38 @@ public sealed class Imm4VideoDecoderTests {
   }
 
   [Test]
+  [Category("Unit")]
+  public void GivenNewKeyPicturePredictedPicturesUseTheNewReference() {
+    var decoder = Imm4VideoDecoder.Create(_Stream());
+    decoder.TryDecode(new(0, _Packet(true, "100011" + _Dc(30, 30, 30, 30, 128, 128))), out _);
+    decoder.TryDecode(new(0, _Packet(true, "100011" + _Dc(90, 90, 90, 90, 128, 128))), out var key);
+    decoder.TryDecode(new(0, _Packet(false, "1")), out var predicted);
+    Assert.That(predicted.PixelData, Is.EqualTo(key.PixelData));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenLargePictureWithDcOnlyMacroblocksReturnsAllPlanes() {
+    const int width = 1920, height = 1080;
+    var decoder = Imm4VideoDecoder.Create(_Stream(width, height));
+    var macroblock = "100011" + _Dc(70, 70, 70, 70, 128, 128);
+    var bits = string.Concat(Enumerable.Repeat(macroblock, ((width + 15) / 16) * ((height + 15) / 16)));
+    decoder.TryDecode(new(0, _Packet(true, bits)), out var frame);
+    Assert.That(frame.PixelData.Length, Is.EqualTo(width * height * 3 / 2));
+    Assert.That(frame.PixelData[width * height - 1], Is.EqualTo(70));
+  }
+
+  [TestCase(0, 3)]
+  [TestCase(0, 65535)]
+  [Category("Unit")]
+  public void GivenInvalidQuantizerRejectsPacket(int hi, int lo) {
+    var decoder = Imm4VideoDecoder.Create(_Stream());
+    var packet = _Packet(true, "100011" + _Dc(64, 64, 64, 64, 128, 128));
+    BinaryPrimitives.WriteUInt32LittleEndian(packet.AsSpan(28), ((uint)hi << 16) | (uint)lo);
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, packet), out _));
+  }
+
+  [Test]
   [Category("ExternalTool")]
   public void EveryPictureOfTheRealImm4CorpusMatchesFFmpeg() =>
     RealSampleComparison.Run("IMM4_SAMPLES", Imm4VideoDecoder.Accepts, "yuvj420p");
