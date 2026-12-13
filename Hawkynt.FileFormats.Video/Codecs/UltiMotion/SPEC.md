@@ -1,0 +1,20 @@
+# IBM UltiMotion (ULTI)
+
+Sources: [IBM UltiMotion](https://wiki.multimedia.cx/index.php/IBM_UltiMotion), [FFmpeg decoder](https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/ulti.c) and [codebook](https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/ulti_cb.h), copyright Konstantin Shishkov (2004), LGPL-2.1-or-later (sourcing rung 1).
+
+A packet updates a top-down planar YUV 4:1:0 picture in raster-ordered 8x8 superblocks. Dimensions must be positive multiples of eight; partial superblocks are refused because the reference walk only defines complete blocks. The four 4x4 quadrants are top-left, bottom-left, bottom-right, top-right. Each carries sixteen 6-bit luma indices and a pair of 4-bit chroma indices. Use the reference expansion tables exactly. The reference decoder stores the high chroma nibble in plane 1 and low nibble in plane 2 (despite the wiki's Cb/Cr naming); match its native output.
+
+At packet start modifier, persistent unique-chroma mode, and one-shot unique-chroma flag are zero. Commands 70..77 hex are escapes: 70 followed by modifier 0/1, 71 unique chroma for next superblock, 72 toggle persistent unique chroma, 73 end frame, 74 followed by unsigned count skips superblocks. Reserved commands and invalid modifier values are refused. A skip reaching the final superblock completes the picture (the reference implementation leaves the remainder unchanged even if the skip is too long; this implementation rejects overrun). End-of-frame leaves unpainted blocks unchanged. Empty packets repeat the previous picture; before any decoded picture, unpainted samples are deterministically initialized to studio black/neutral chroma.
+
+Other command bytes carry four two-bit quadrant modes, most significant first. If nonzero, a shared chroma byte follows unless unique mode applies; in unique mode each non-skipped quadrant has its own chroma byte immediately before luma data. Mode 0 retains old samples. Mode 1 reads a byte with angle selector in the high two bits (angles 0,2,6,12) and luma index in low six; nonzero angle uses the next higher index, saturated at 63, for the last two gradient values. Mode 2 with modifier zero reads a big-endian word: angle in high four bits, 4096-entry codebook index in low twelve. With modifier one it reads four packed six-bit samples and paints 2x2 cells. Mode 3 with modifier zero reads four bytes: if first byte has high bit zero, first two bytes form the MSB-first binary mask and final two bytes the six-bit luma indices. Otherwise first two bytes carry angle (bits 14..12) and first two six-bit indices, followed by two six-bit indices in separate bytes. With modifier one, read twelve bytes containing sixteen packed six-bit indices. For angle 8..15 reverse the four samples and use angle minus eight. Gradient layouts and codebook match FFmpeg.
+
+Encoder: emit independent key pictures using modifier one, unique chroma, mode 3 literal quadrants (and optionally mode 1 for uniform quadrants). Choose nearest expansion-table entries, ties toward lower index. Use shared planar conversion and averaging. For native 4:1:0 samples in the representable ranges (Y 16..235, chroma 96..192), maximum errors are two and three respectively; outside these ranges clamp to nearest endpoint. No proprietary rate-control behavior is claimed. AVI uses ULTI and a BITMAPINFOHEADER.
+
+## Observable behavior
+
+- Given a packet of four different solid quadrants, decoding yields the correct spatial order and exact expanded samples.
+- Given a previous picture, skip/empty/end commands preserve it; decoded pictures are immutable snapshots.
+- Given a codebook, gradient, mask or packed literal quadrant, decode its specified sample pattern.
+- Given a native planar picture, encoding and decoding yields the nearest representable samples and an independent key packet.
+- Given invalid dimensions or truncated commands, refuse explicitly without modifying the previous picture.
+- Given an AVI containing generated packets, FFmpeg must decode the same native samples; compare native planes, not RGB.
