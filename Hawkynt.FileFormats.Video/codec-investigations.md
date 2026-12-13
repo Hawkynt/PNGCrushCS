@@ -3538,6 +3538,12 @@ which was located by distribution listing but not executed or inspected. Rung 3 
 descriptions and rung 4 wiki establish identity and mode names, not a decodable bitstream.
 No AMV3 sample bytes or reference pixels were obtained. No external code is incorporated.
 
+Kostya's [April 2015 reverse-engineering report](https://codecs.multimedia.cx/2015/04/decompilation-horror/)
+describes an AMV3 decoding routine larger than one megabyte, but does not publish recovered syntax.
+The author's [64-bit decoder announcement](https://amalabo.blog35.fc2.com/blog-entry-253.html)
+provides another lead for decoding fixtures; it is not an encoder or a packet specification.
+Neither source resolves the missing bitstream evidence.
+
 ## Observable contract supported by the evidence
 
 - Given an AVI whose stream format names AMV3, when demuxed, preserve the FourCC, stream
@@ -3565,6 +3571,45 @@ either direction; measure truncation, invalid flags and seek behaviour. Validate
 against the vendor decoder, not merely its own decoder. MOV sample entries and their
 codec-private layout, bit-depth variants, and viewer load/save/convert remain unverified.
 Keep AMV3 in the missing-format ledger until real codec support exists.
+
+### Reproducible fixture capture (manual oracle, not yet executed)
+
+Use an isolated Windows VM with the vendor codec installed and a VfW-compatible AVI editor of
+the matching bitness (for example VirtualDub). Keep the vendor binaries outside the repository.
+Record the codec DLL SHA-256, editor version, codec settings, any watermark, and Windows version.
+For each run, keep the source AVI, compressed AVI and vendor-decoded uncompressed AVI together.
+A minimal deterministic source can be prepared with FFmpeg (which is not the AMV3 oracle):
+
+```powershell
+ffmpeg -f lavfi -i "testsrc2=size=128x64:rate=5" -frames:v 8 -an -c:v rawvideo -pix_fmt bgr24 amv3-input-rgb.avi
+ffmpeg -f lavfi -i "testsrc2=size=128x64:rate=5" -frames:v 8 -an -c:v rawvideo -pix_fmt yuv420p -vtag YV12 amv3-input-yv12.avi
+```
+
+Open each input in the editor, select AMV3 in the compression dialog and capture separate
+files for S0, S1, S2, S3 and S4. Do not mix the mode settings in a file; keep a note of each
+configuration and the editor's negotiated input format. Reopen each compressed file in the
+editor and export uncompressed BGR24 and, if the editor and decoder negotiate it, native YV12
+without conversion. Record when a requested format cannot be negotiated. Verify that the
+compressed AVI's actual tag is AMV3 rather than AMV2/AMM2 or AMV4.
+
+FFmpeg may inspect or extract packets but must not be used to decode the AMV3 input. Use it
+only on the vendor-decoded uncompressed AVI to normalize pixel ordering. For example, for
+one S0 capture (the input and decoded filenames must reflect the actual settings):
+
+```powershell
+ffprobe -v error -select_streams v:0 -show_streams -show_packets -show_data -of json amv3-s0.avi > amv3-s0-packets.json
+ffmpeg -i amv3-s0-decoded-bgr.avi -map 0:v:0 -an -c:v rawvideo -pix_fmt bgr24 -f rawvideo amv3-s0.bgr24
+Get-FileHash -Algorithm SHA256 amv3-s0.avi, amv3-s0.bgr24, amv3-input-rgb.avi, amv3-input-yv12.avi
+```
+
+For native-plane equality, normalize both the source and the vendor's uncompressed YV12
+export to planar yuv420p using FFmpeg; this changes plane ordering, not the sample values,
+when the source and output are already 8-bit 4:2:0. Preserve the AVI files as well as the
+normalized data. Use the same dimensions, frame count and order in all comparisons.
+The packet dump and raw output are evidence; no packet constants should be inferred solely
+from the chosen capture settings. Repeat with synthetic flat planes and one-plane changes
+to isolate coding from colour conversion. Check the vendor licence before redistributing
+any resulting fixture, and never commit the proprietary DLL or installer.
 
 # Licence-compatible reference sources for blocked codecs
 
