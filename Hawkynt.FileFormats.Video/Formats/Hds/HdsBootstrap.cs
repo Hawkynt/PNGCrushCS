@@ -107,7 +107,7 @@ public sealed class HdsBootstrap {
         if (count == 0)
           count = 1;
       }
-      if (count > _MAX_FRAGMENTS - fragments.Count || count > (UInt128)uint.MaxValue - first + 1)
+      if (count > (uint)(_MAX_FRAGMENTS - fragments.Count) || count > (UInt128)uint.MaxValue - first + 1)
         throw new InvalidDataException("HDS fragment run exceeds the supported expansion limit.");
       for (uint j = 0; j < (uint)count; ++j) {
         var number = first + j;
