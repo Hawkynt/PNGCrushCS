@@ -1693,7 +1693,7 @@ No corpus measurement or performance measurement has been completed. The constru
 exercise the registered codec; the AVI oracle test checks all three frames for each size
 with an eight-level bound for quantised flat residuals. The real-film oracle test is opt-in via
 `I263_SAMPLES`, and uses a two-level tolerance for the H.263 inverse transform.
-Combined and extended PB payloads are consumed with P-only output, matching FFmpeg's ituh263dec.c; independent B-picture reconstruction/display is not implemented. Annex J uses the existing WMV2 filter with per-macroblock quantisers. The older Intel Annex J description differs from FFmpeg's filter, so the selected behaviour is explicitly FFmpeg's; real files remain unmeasured.
+Combined and extended PB payloads reconstruct B using the Annex G temporal scaling, Table 6 quantiser and intra-macroblock backward prediction bounds, or the older Intel Annex M forward-only mode. Native display yields B then P at the eight-byte display packet (or flush). A reference-only decoder is used for FFmpeg's P-only output. B reconstruction has constructed tests but no independent sample oracle. Annex J uses the existing WMV2 filter with per-macroblock quantisers. The older Intel Annex J description differs from FFmpeg's filter, so the selected behaviour is explicitly FFmpeg's; real files remain unmeasured.
 
 ### RealVideo 1
 
