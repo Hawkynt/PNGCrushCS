@@ -22,4 +22,8 @@ The fixture writer emits a single REC with typed record/stream properties, no in
 - Given supported stream descriptions and packets, mux then demux retains bytes, timing and slice boundaries; a flipped signature is not recognized.
 - Given an unknown stream ordinal or impossible offset, reading fails without allocating the claimed length.
 
+## Corpus validation
+
+Set `IVR_SAMPLES` to the directory containing the three named recordings and run the `IvrCorpusTests` fixture with FFmpeg installed. It compares each audio/video stream's FFmpeg frame hashes (RGB24 or PCM S16LE) before and after the format-specific packet-copy mux. The samples are not fetched implicitly by tests. A packed RealMedia payload's subsequent frames do not have a separate outer timestamp in the shared assembly contract; the mux refuses packets whose timestamps cannot be established.
+
 Independent FFmpeg validation is required before claiming VerifiedBy; local round-trip alone is not evidence. Real sample and viewer playback results are not yet measured.
