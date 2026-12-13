@@ -1,0 +1,70 @@
+name: Blackmagic RAW oracle
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'Hawkynt.FileFormats.Video/Codecs/BlackmagicRaw/**'
+      - 'Hawkynt.FileFormats.Video/Codecs/BlackmagicRawVideoDecoder.cs'
+      - 'Tests/Hawkynt.FileFormats.Video.Tests/Codecs/BlackmagicRaw*Tests.cs'
+      - 'Tests/Hawkynt.FileFormats.Video.Tests/Tools/BlackmagicRawOracle_test.go'
+      - '.github/workflows/braw-oracle.yml'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  sensor-planes:
+    name: Blackmagic RAW camera oracle
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: PNGCrushCS
+      - uses: actions/checkout@v4
+        with:
+          repository: Hawkynt/CompressionWorkbench
+          path: CompressionWorkbench
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.x
+            10.0.x
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.x'
+          cache: false
+      - name: Check out pinned LGPL sensor-plane oracle
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --quiet https://github.com/yratof/braw-pack.git "$RUNNER_TEMP/braw-pack"
+          git -C "$RUNNER_TEMP/braw-pack" checkout --quiet --detach 5a03fb465f4317b3876986992e218e47ff8d1595
+          cp PNGCrushCS/Tests/Hawkynt.FileFormats.Video.Tests/Tools/BlackmagicRawOracle_test.go "$RUNNER_TEMP/braw-pack/internal/core/pngcrush_oracle_test.go"
+      - name: Fetch vendor camera original and extract one frame
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Public sample linked by https://www.blackmagicdesign.com/event/blackmagicrawinstaller.
+          # The source and derived data stay in runner temporary storage; do not upload footage.
+          mkdir -p "$RUNNER_TEMP/braw-clips" "$RUNNER_TEMP/braw-oracle"
+          curl --fail --location --retry 2 --max-time 300 --max-filesize 2147483648 \
+            https://downloads.blackmagicdesign.com/products/blackmagicpocketcinemacamera/originals/generation-zero/The-Hacker.zip \
+            --output "$RUNNER_TEMP/braw-clips/sample.zip"
+          unzip -q "$RUNNER_TEMP/braw-clips/sample.zip" -d "$RUNNER_TEMP/braw-clips"
+          clip="$(find "$RUNNER_TEMP/braw-clips" -type f -iname '*.braw' -print -quit)"
+          test -n "$clip"
+          cd "$RUNNER_TEMP/braw-pack"
+          BRAW_ORACLE_CLIP="$clip" BRAW_ORACLE_DIR="$RUNNER_TEMP/braw-oracle" BRAW_ORACLE_LIMIT=1 \
+            go test ./internal/core -run '^TestExportPngCrushOracle$' -count=1 -v
+      - name: Compare managed decoder with captured camera sensor planes
+        working-directory: PNGCrushCS
+        shell: bash
+        run: |
+          set -euo pipefail
+          export BRAW_ORACLE_DIR="$RUNNER_TEMP/braw-oracle"
+          dotnet test Tests/Hawkynt.FileFormats.Video.Tests/Hawkynt.FileFormats.Video.Tests.csproj \
+            -c Release -p:EnableWindowsTargeting=true \
+            --filter 'FullyQualifiedName~BlackmagicRawOracleTests'
