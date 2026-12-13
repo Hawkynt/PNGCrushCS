@@ -2,6 +2,7 @@ using System;
 using System.Buffers.Binary;
 using System.IO;
 using System.Linq;
+using FileFormat.Core;
 using Hawkynt.FileFormats.Images;
 
 namespace Crush.Viewer.Tests;
