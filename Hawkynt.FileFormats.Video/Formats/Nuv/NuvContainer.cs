@@ -1,0 +1,210 @@
+using System;
+using System.Buffers.Binary;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using FileFormat.Core;
+
+namespace FileFormat.Nuv;
+
+/// <summary>Demultiplexes NuppelVideo and MythTV recordings without decoding their packets.</summary>
+[FormatMimeType("video/x-nuv")]
+public sealed class NuvContainer : IVideoContainerReader<NuvContainer> {
+
+  internal const int HeaderSize = 72;
+  internal const int RecordSize = 12;
+  internal const int ExtensionSize = 512;
+  internal const int MaxPayload = 0xFFFFFF;
+  internal static readonly CodecTag NativeCodec = CodecTag.FromCharacters("RJPG");
+  internal static readonly CodecTag PcmCodec = CodecTag.FromCharacters("RAWA");
+  internal static readonly CodecTag Mp3Codec = CodecTag.FromCharacters("LAME");
+  internal static readonly CodecTag TextCodec = CodecTag.FromCharacters("NUVT");
+  internal static readonly Rational Milliseconds = new(1, 1000);
+
+  private readonly ReadOnlyMemory<byte> _data;
+  private readonly IReadOnlyList<MediaStreamInfo> _streams;
+  private readonly int _firstPacket;
+  private readonly int _video;
+  private readonly int _audio;
+  private readonly int _text;
+
+  private NuvContainer(ReadOnlyMemory<byte> data) {
+    if (data.Length < HeaderSize || MatchesSignature(data.Span) != true)
+      throw new InvalidDataException("Missing or incomplete NUV file header.");
+
+    this._data = data;
+    var header = data.Span[..HeaderSize];
+    var videoCount = _Int(header[56..]);
+    var audioCount = _Int(header[60..]);
+    var textCount = _Int(header[64..]);
+    if (videoCount < -1 || audioCount < -1 || textCount < -1)
+      throw new InvalidDataException("NUV declares an invalid stream packet count.");
+    var width = _Int(header[20..]);
+    var height = _Int(header[24..]);
+    var fps = _Double(header[48..]);
+    if (videoCount != 0 && (width <= 0 || height <= 0 || !double.IsFinite(fps) || fps < 0))
+      throw new InvalidDataException("Invalid NUV video geometry or frame rate.");
+
+    ReadOnlyMemory<byte> codecData = default;
+    ReadOnlyMemory<byte> extension = default;
+    var haveCodecData = false;
+    var at = HeaderSize;
+    // The configuration records precede media. Do not inspect media payloads during opening.
+    while (at < data.Length && data.Span[at] is (byte)'D' or (byte)'X' or (byte)'R' or (byte)'S') {
+      var record = _ReadRecord(data, at);
+      var prefix = record.Span;
+      if (prefix[0] == 'D') {
+        if (haveCodecData)
+          break;
+        if (prefix[1] is not ((byte)'R' or (byte)'F'))
+          throw new NotSupportedException($"NUV compressor data subtype {(char)prefix[1]} is not supported.");
+        codecData = record[RecordSize..];
+        haveCodecData = true;
+      } else if (prefix[0] == 'X') {
+        if (!extension.IsEmpty || record.Length != RecordSize + ExtensionSize)
+          throw new InvalidDataException("Invalid NUV X extended header.");
+        extension = record[RecordSize..];
+      }
+      at += record.Length;
+    }
+    this._firstPacket = at;
+
+    var ext = extension.Span;
+    var videoCodec = ext.IsEmpty ? NativeCodec : new CodecTag(BinaryPrimitives.ReadUInt32LittleEndian(ext[4..]));
+    var audioCodec = ext.IsEmpty ? PcmCodec : new CodecTag(BinaryPrimitives.ReadUInt32LittleEndian(ext[8..]));
+    var rate = ext.IsEmpty ? 44100 : _Int(ext[12..]);
+    var bits = ext.IsEmpty ? 16 : _Int(ext[16..]);
+    var channels = ext.IsEmpty ? 2 : _Int(ext[20..]);
+    if (audioCount != 0 && (rate <= 0 || channels <= 0 || bits < 0))
+      throw new InvalidDataException("Invalid NUV audio geometry.");
+
+    // Keep the original header and extension together on the first stream, including the aspect,
+    // desired dimensions, scan mode and encoder parameters that the generic stream model lacks.
+    byte[] privateData = [..header, ..ext];
+    var streams = new List<MediaStreamInfo>(3);
+    this._video = videoCount == 0 ? -1 : streams.Count;
+    if (this._video >= 0)
+      streams.Add(new() {
+        Index = this._video, Kind = MediaStreamKind.Video, Codec = videoCodec,
+        CodecId = videoCodec == NativeCodec ? "nuv" : null,
+        Width = width, Height = height, FrameRate = _Rate(fps), TimeBase = Milliseconds,
+        DeclaredFrameCount = videoCount < 0 ? null : videoCount,
+        CodecPrivateData = codecData, ContainerPrivateData = privateData,
+      });
+    this._audio = audioCount == 0 ? -1 : streams.Count;
+    if (this._audio >= 0)
+      streams.Add(new() {
+        Index = this._audio, Kind = MediaStreamKind.Audio, Codec = audioCodec,
+        SampleRate = rate, Channels = channels, BitsPerSample = bits, TimeBase = Milliseconds,
+        ContainerPrivateData = streams.Count == 0 ? privateData : default,
+      });
+    this._text = textCount == 0 ? -1 : streams.Count;
+    if (this._text >= 0)
+      streams.Add(new() {
+        Index = this._text, Kind = MediaStreamKind.Subtitle, Codec = TextCodec,
+        TimeBase = Milliseconds, ContainerPrivateData = streams.Count == 0 ? privateData : default,
+      });
+    if (streams.Count == 0)
+      throw new InvalidDataException("NUV declares no streams.");
+    this._streams = streams.AsReadOnly();
+  }
+
+  public static string PrimaryExtension => ".nuv";
+  public static string[] FileExtensions => [".nuv"];
+  public bool IsMythTv => this._data.Span[..12].SequenceEqual("MythTVVideo\0"u8);
+  public string Version => Encoding.ASCII.GetString(this._data.Span.Slice(12, 5)).TrimEnd('\0');
+  public int DesiredWidth => _Int(this._data.Span[28..]);
+  public int DesiredHeight => _Int(this._data.Span[32..]);
+  public char ScanMode => (char)this._data.Span[36];
+  public double Aspect => _Double(this._data.Span[40..]);
+  public int KeyFrameDistance => _Int(this._data.Span[68..]);
+
+  public static bool? MatchesSignature(ReadOnlySpan<byte> header)
+    => header.Length >= 12 && (header[..12].SequenceEqual("NuppelVideo\0"u8)
+      || header[..12].SequenceEqual("MythTVVideo\0"u8)) ? true : null;
+
+  public static NuvContainer FromSpan(ReadOnlySpan<byte> data) => new(data.ToArray());
+
+  public static NuvContainer FromBytes(byte[] data) {
+    ArgumentNullException.ThrowIfNull(data);
+    return new(data);
+  }
+
+  public static IReadOnlyList<MediaStreamInfo> Streams(NuvContainer container) => container._streams;
+
+  public static IEnumerable<CodedPacket> ReadPackets(NuvContainer container) {
+    var data = container._data;
+    for (var at = container._firstPacket; at < data.Length;) {
+      var record = _ReadRecord(data, at);
+      at += record.Length;
+      var header = record.Span[..RecordSize];
+      var type = header[0];
+      if (type is (byte)'R' or (byte)'S' or (byte)'Q' or (byte)'K')
+        continue;
+      var stream = type switch {
+        (byte)'V' or (byte)'D' => container._video,
+        (byte)'A' => container._audio,
+        (byte)'T' => container._text,
+        _ => throw new NotSupportedException($"NUV record type {(char)type} is not supported."),
+      };
+      if (stream < 0)
+        throw new InvalidDataException($"NUV record {(char)type} has no declared stream.");
+      var native = stream == container._video && container._streams[stream].Codec == NativeCodec;
+      if (type == 'D' && !native)
+        throw new NotSupportedException("NUV midstream non-RTjpeg compressor data is not supported.");
+      var timestamp = BinaryPrimitives.ReadUInt32LittleEndian(header[4..]);
+      yield return new(stream, native ? record : record[RecordSize..],
+        PresentationTimestamp: timestamp, DecodeTimestamp: timestamp,
+        IsKeyFrame: type == 'A' || header[2] == 0,
+        ContainerPrivateData: native ? default : record[..RecordSize]);
+    }
+  }
+
+  public static IEnumerable<CodedPacket> ReadPackets(NuvContainer container, int streamIndex) {
+    foreach (var packet in ReadPackets(container))
+      if (packet.StreamIndex == streamIndex)
+        yield return packet;
+  }
+
+  /// <summary>Finds the last actual video keyframe at or before a millisecond timestamp by scanning.</summary>
+  public CodedPacket? FindKeyFrame(uint timestamp) {
+    CodedPacket? result = null;
+    foreach (var packet in ReadPackets(this, this._video))
+      if (packet.IsKeyFrame && packet.PresentationTimestamp <= timestamp
+          && (this._streams[this._video].Codec != NativeCodec || packet.Data.Span[0] == 'V')
+          && (result is null || result.Value.PresentationTimestamp <= packet.PresentationTimestamp))
+        result = packet;
+    return result;
+  }
+
+  private static ReadOnlyMemory<byte> _ReadRecord(ReadOnlyMemory<byte> data, int at) {
+    if (at > data.Length - RecordSize)
+      throw new InvalidDataException($"Truncated NUV record header at {at}.");
+    var header = data.Span.Slice(at, RecordSize);
+    var size = header[0] == 'R' ? 0 : _Int(header[8..]) & MaxPayload;
+    if (size > data.Length - at - RecordSize)
+      throw new InvalidDataException($"Truncated NUV record payload at {at}.");
+    return data.Slice(at, RecordSize + size);
+  }
+
+  private static int _Int(ReadOnlySpan<byte> bytes) => BinaryPrimitives.ReadInt32LittleEndian(bytes);
+  private static double _Double(ReadOnlySpan<byte> bytes) => BitConverter.Int64BitsToDouble(BinaryPrimitives.ReadInt64LittleEndian(bytes));
+
+  private static Rational _Rate(double fps) {
+    if (fps <= 0 || fps > int.MaxValue)
+      return Rational.Unknown;
+    // The common fractional television rates are exact ratios even though the wire stores a double.
+    var ntsc = Math.Round(fps * 1001);
+    if (Math.Abs(fps - ntsc / 1001) < 1e-9)
+      return _Reduce((long)ntsc, 1001);
+    return _Reduce((long)Math.Round(fps * 1000000), 1000000);
+  }
+
+  private static Rational _Reduce(long numerator, long denominator) {
+    var a = numerator;
+    var b = denominator;
+    while (b != 0)
+      (a, b) = (b, a % b);
+    return new(numerator / a, denominator / a);
+  }
+}
