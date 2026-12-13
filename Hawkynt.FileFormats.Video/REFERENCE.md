@@ -10802,3 +10802,7 @@ Writes coded packets into one container and returns the finished file.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
+
+### PMP (FileFormat.Pmp)
+
+`PmpContainer` implements `IVideoContainerReader<PmpContainer>` and exposes `FromBytes`, `FromSpan`, `Streams`, `Metadata`, `ReadPackets` and indexed `ReadVideoFrame(PmpContainer, int)`. `PmpWriter` implements `IVideoContainerWriter<PmpWriter>` with `Create`, `WritePacket` and `Finish`. See [PMP v1 specification](Formats/Pmp/SPEC.md) for wire layout and limitations.

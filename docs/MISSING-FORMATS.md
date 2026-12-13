@@ -1045,7 +1045,6 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | NXV (Adragon MP4 watch) | Container | `.nxv` | demux + mux | missing | low | [#1475](https://github.com/Hawkynt/PNGCrushCS/issues/1475) |
 | Panasonic WJ-RT416 DVR (RT4) | Container | `.rt4` | demux + mux | missing | low | [#1478](https://github.com/Hawkynt/PNGCrushCS/issues/1478) |
 | Playdate Video (PDV) | Container | `.pdv` | demux + mux | missing | low | [#1480](https://github.com/Hawkynt/PNGCrushCS/issues/1480) |
-| PlayStation Portable PMP | Container | `.pmp` | demux + mux | missing | low | [#1481](https://github.com/Hawkynt/PNGCrushCS/issues/1481) |
 | RealNetworks IVR (Internet Video Recording) | Container | `.ivr` | demux + mux | missing | low | [#1483](https://github.com/Hawkynt/PNGCrushCS/issues/1483) |
 | SDR2 | Container | `.sdr2` | demux + mux | missing | low | [#1484](https://github.com/Hawkynt/PNGCrushCS/issues/1484) |
 | Silicon Graphics Movie (MV) | Container | `.mv`, `.mov` | demux + mux | missing | low | [#1489](https://github.com/Hawkynt/PNGCrushCS/issues/1489) |

@@ -212,6 +212,13 @@ public sealed class EncoderOracleTests {
   /// container layout, and any codec FFmpeg can find inside the file has proved the layout was
   /// followed well enough to find it.
   /// </remarks>
+  [Test]
+  public void PmpWriterOutputIsReadableByFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    var (accepted, detail) = _AskFFmpegAboutContainer("Pmp");
+    Assert.That(accepted, Is.True, detail);
+  }
+
   private static (bool Accepted, string Detail) _AskFFmpegAboutContainer(string container) {
     var detail = "no encoder here produced packets this container would carry";
 
@@ -354,6 +361,7 @@ public sealed class EncoderOracleTests {
   /// test.
   /// </remarks>
   private static readonly (string Format, string Extension, Muxer Mux)[] _Containers = [
+    ("Pmp", ".pmp", static (streams, packets) => VideoIO.Mux<FileFormat.Pmp.PmpWriter>(streams, packets)),
     ("Avi", ".avi", static (streams, packets) => VideoIO.Mux<AviWriter>(streams, packets)),
     ("Mp4", ".mp4", static (streams, packets) => VideoIO.Mux<Mp4Writer>(streams, packets)),
     ("Matroska", ".mkv", static (streams, packets) => VideoIO.Mux<MatroskaWriter>(streams, packets)),

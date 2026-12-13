@@ -1,0 +1,6 @@
+PMP demux layout adapted from FFmpeg libavformat/pmpdec.c.
+Copyright (c) 2011 Reimar Döffinger.
+Licensed under the GNU Lesser General Public License, version 2.1 or later.
+Source: https://ffmpeg.org/doxygen/trunk/pmpdec_8c_source.html
+Modified to use managed packet windows, explicit bounds checking, index access and the repository's media model.
+Original PMP Mod (jonny, GPL-2.0-or-later) consulted for factual wire field names only; no GPL code incorporated.
