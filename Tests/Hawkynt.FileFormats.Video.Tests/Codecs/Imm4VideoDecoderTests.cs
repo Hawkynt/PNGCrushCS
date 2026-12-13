@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using FileFormat.Core;
 using Hawkynt.FileFormats.Video;
+using Hawkynt.FileFormats.Video.Tests;
 
 namespace FileFormat.Codecs.Tests;
 
@@ -65,6 +66,11 @@ public sealed class Imm4VideoDecoderTests {
     Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, new byte[32]), out _));
     Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, _Packet(true, "100011")), out _));
   }
+
+  [Test]
+  [Category("ExternalTool")]
+  public void EveryPictureOfTheRealImm4CorpusMatchesFFmpeg() =>
+    RealSampleComparison.Run("IMM4_SAMPLES", Imm4VideoDecoder.Accepts, "yuvj420p");
 
   private static string _Dc(params int[] values) => string.Concat(values.Select(v => Convert.ToString(v, 2).PadLeft(8, '0')));
 
