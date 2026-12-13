@@ -56,6 +56,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [Matroska](https://en.wikipedia.org/wiki/Matroska) / [WebM](https://www.webmproject.org/) | `Matroska` | `.mkv`, `.mka`, `.mks`, `.mk3d`, `.webm` | ✅ | ✅ | ffmpeg | [Matroska elements](https://www.matroska.org/technical/elements.html) / [WebM container](https://www.webmproject.org/docs/container/) |
 | [IFV CCTV DVR](https://ffmpeg.org/doxygen/trunk/ifv_8c_source.html) | `Ifv` | `.ifv` | ✅ | — | — | [FFmpeg `ifv.c`](https://ffmpeg.org/doxygen/trunk/ifv_8c_source.html) |
 | [Ecco the Dolphin LMS](https://wiki.multimedia.cx/index.php/LMS) | `Lms` | `.lms` | ✅ | ✅ | none | [LMS block layout](https://wiki.multimedia.cx/index.php/LMS) |
+| [RED R3D (RED1)](https://docs.red.com/955-0004/REDCINE-XProOperationGuide/Content/4_LoadOrganize/R3D_Structure.htm) | `R3d` | `.r3d`, `.rdc` | ✅ | — | — | [FFmpeg R3D demuxer](https://ffmpeg.org/doxygen/trunk/r3d_8c_source.html) |
 | [IVF](https://wiki.multimedia.cx/index.php/IVF) | `Ivf` | `.ivf` | ✅ | ✅ | none | [MultimediaWiki IVF](https://wiki.multimedia.cx/index.php/IVF) |
 | [Mobiclip MOFLEX](https://ffmpeg.org/doxygen/trunk/moflex_8c.html) | `Moflex` | `.moflex` | ✅ | ✅ | none | [Wire contract and limitations](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Moflex/SPEC.md) |
 | [Mobiclip MODS (Nintendo DS)](https://wiki.multimedia.cx/index.php/Mobiclip_Video_Codec) | `Mods` | `.mods` | ✅ | ✅ | none | [FFmpeg MODS demuxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/mods.c) |
@@ -156,6 +157,8 @@ the size that went in.
 Luo CCTV DAT is deliberately read-only: the documented layout carries H.264 camera packets but defines no audio framing, DTS, duration, recorder metadata or on-disk seek index. The reader scans record boundaries to recover after damage; writing proprietary recordings and real-sample decoder coverage remain unverified.
 
 DXA retains flags and signed timing, copies opaque FRAM/CMAP/NULL packets and preserves embedded RIFF/WAVE format and ancillary bytes. No index or additional tracks exist. New audio needs WAVEFORMAT or PCM geometry; pixel methods without verified layouts remain opaque on remux. Independent writer validation is pending.
+
+R3D is read-only: RED1 atom demux, opaque REDCODE frames and signed 32-bit big-endian PCM. RED2, proprietary timecode/metadata interpretation, REDCODE decoding, and R3D mux are not supported. Numbered segments and RMD presence are handled by the typed file reader; byte-only opening reads one part, and `.rdc` clip directories must be opened through their R3D file. Real-camera interoperability remains unverified. See the [R3D specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/R3d/SPEC.md).
 
 ### Codec support
 

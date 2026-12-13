@@ -1,0 +1,8 @@
+FFmpeg R3D REDCODE demuxer
+=========================
+
+Copyright (c) 2008 Baptiste Coudurier <baptiste dot coudurier at gmail dot com>
+Source: https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/r3d.c
+License: GNU Lesser General Public License, version 2.1 or (at your option) any later version.
+The converted C# code is distributed under this repository's LGPL-3.0-or-later license.
+No FFmpeg binary or external dependency is used at runtime.
