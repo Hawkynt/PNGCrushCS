@@ -1,0 +1,85 @@
+using System;
+using System.Buffers.Binary;
+using System.IO;
+using System.Linq;
+using FileFormat.Core;
+
+namespace FileFormat.Codecs.Tests;
+
+[TestFixture]
+public sealed class MimicVideoCodecTests {
+
+  private static MediaStreamInfo _Stream(int width = 160, int height = 120, string tag = "ML20") => new() {
+    Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters(tag),
+    Width = width, Height = height, TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
+  };
+
+  // Independent fixture: one DC octet per block, no AC coefficients, in little-endian words.
+  private static CodedPacket _FlatPacket(byte y, byte u, byte v, int width = 160, int height = 120) {
+    var luma = width / 8 * (height / 8);
+    var chroma = width / 16 * ((height + 15) / 16);
+    var payload = new byte[(luma + chroma * 2 + 3) & ~3];
+    payload.AsSpan(0, luma).Fill(y);
+    payload.AsSpan(luma, chroma).Fill(v);
+    payload.AsSpan(luma + chroma, chroma).Fill(u);
+    for (var i = 0; i < payload.Length; i += 4)
+      payload.AsSpan(i, 4).Reverse();
+
+    var data = new byte[20 + payload.Length];
+    BinaryPrimitives.WriteUInt16LittleEndian(data, 256);
+    BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(2), 8000);
+    BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(4), (ushort)width);
+    BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(6), (ushort)height);
+    data[16] = 1;
+    payload.CopyTo(data, 20);
+    return new(0, data, IsKeyFrame: true);
+  }
+
+  [TestCase(160, 120)]
+  [TestCase(320, 240)]
+  public void FlatKeyPictureHasNativeYuvPlaneOrder(int width, int height) {
+    var decoder = MimicVideoDecoder.Create(_Stream(width, height));
+    Assert.That(decoder.TryDecode(_FlatPacket(45, 98, 171, width, height), out var frame), Is.True);
+    Assert.That(frame.Format, Is.EqualTo(PixelFormat.Yuv420P8));
+    Assert.That(frame.PixelData.Take(width * height), Is.All.EqualTo(45));
+    Assert.That(frame.PixelData.Skip(width * height).Take(width * height / 4), Is.All.EqualTo(98));
+    Assert.That(frame.PixelData.Skip(width * height * 5 / 4), Is.All.EqualTo(171));
+  }
+
+  [TestCase("ML20")]
+  [TestCase("LM20")]
+  public void BothTagsAreRecognised(string tag)
+    => Assert.That(MimicVideoDecoder.Accepts(_Stream(tag: tag)), Is.True);
+
+  [Test]
+  public void TruncatedPictureDoesNotPreventRecoveryAtAKeyPicture() {
+    var decoder = MimicVideoDecoder.Create(_Stream());
+    var key = _FlatPacket(80, 128, 128);
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new CodedPacket(0, key.Data[..24]), out _));
+    Assert.That(decoder.TryDecode(key, out var recovered), Is.True);
+    Assert.That(recovered.PixelData[0], Is.EqualTo(80));
+  }
+
+  [TestCase(160, 120)]
+  [TestCase(320, 240)]
+  public void FlatPictureAndRepeatRoundTrip(int width, int height) {
+    var encoder = MimicVideoEncoder.Create(_Stream(width, height));
+    var decoder = MimicVideoDecoder.Create(encoder.DescribeStream());
+    var image = new RawImage {
+      Width = width, Height = height, Format = PixelFormat.Yuv420P8,
+      PixelData = Enumerable.Repeat((byte)91, width * height * 3 / 2).ToArray(),
+    };
+    Assert.That(encoder.TryEncode(image, 0, out var key), Is.True);
+    Assert.That(key.IsKeyFrame, Is.True);
+    Assert.That(encoder.TryEncode(image, 1, out var delta), Is.True);
+    Assert.That(delta.IsKeyFrame, Is.False);
+    Assert.That(decoder.TryDecode(key, out var first), Is.True);
+    Assert.That(decoder.TryDecode(delta, out var second), Is.True);
+    Assert.That(first.PixelData, Is.EqualTo(image.PixelData));
+    Assert.That(second.PixelData, Is.EqualTo(image.PixelData));
+  }
+
+  [Test]
+  public void UnsupportedGeometryIsRefused()
+    => Assert.Throws<NotSupportedException>(() => MimicVideoEncoder.Create(_Stream(161, 120)));
+}
