@@ -7,7 +7,7 @@ Rung 1: [Deark nsl module](https://github.com/jsummers/deark/blob/master/modules
 - NSLD: exactly 504 bytes, six bands of 84 columns, least significant bit first vertically. Clear = white, set = black.
 - Read/write of decoded file objects preserves unknown chunks and their padding verbatim. Conversion through RawImage preserves the picture only. Fresh files contain just FORM and NSLD.
 - Writer samples to the fixed 84 × 48 geometry and thresholds grayscale at 128. Other bitmap sizes are rejected on input, as are duplicate NSLD chunks, truncation and inconsistent lengths.
-- No oracle claim yet: [sample corpus](https://sembiance.com/fileFormatSamples/image/nokiaStartupLogo/) lists 580-byte files, but sample contents and acceptance of the minimal writer by Deark/LogoManager still need verification. The tests use deliberately constructed layout vectors, not captured oracle output.
+- Verified against Deark 1.7.3 (built from source): all eleven files of the [sample corpus](https://sembiance.com/fileFormatSamples/image/nokiaStartupLogo/) (580 bytes each, `VERS`, `NSLD` and an empty `COMM` chunk) decode pixel-identically, rewrite byte-identically, and Deark reads the minimal writer output back pixel for pixel. Acceptance by LogoManager or a handset is still unverified, so the Oracle column stays `none`.
 
 To validate with Deark: `deark -m nsl logo.nsl -od out/`; compare decoded PNG pixels against the original monochrome image. Validate the entire corpus before claiming conformance.
 
