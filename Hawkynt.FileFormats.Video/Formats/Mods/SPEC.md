@@ -1,0 +1,60 @@
+# Nintendo DS MODS (MODSN3)
+
+## Wire contract
+
+All fields are little-endian. The 48-byte fixed header starts with
+`MODSN3 0A 00`, followed by u32 frame count, width, height and frame rate
+in units of 1/2^24 fps. At 0x18 are u16 audio codec and channel count,
+u32 sample rate, u32 maximum frame record size, u32 audio codebook offset
+(zero when absent), u32 keyframe table offset and u32 keyframe count.
+The usual first record starts at 0x34 after HE plus two zero bytes. The
+first index entry gives its actual position.
+
+A frame record consists of a u32 descriptor (upper 18 bits: payload byte
+count, lower 14 bits: audio block count) followed by that many bytes.
+The trailing keyframe table contains u32 frame-number / absolute record
+offset pairs. Frame numbers are zero-based; one tick is one video frame.
+The index must start at frame zero and increase in both coordinates.
+The audio codebook area, when present, ends at the keyframe table.
+
+The demuxer follows upstream FFmpeg: one opaque MOBI packet per record,
+including any inline audio. It exposes the audio codec (0 none, 1 SX
+codebook, 2 FastAudio, 3 IMA ADPCM, 4 PCM16), channels and sample rate on
+the container. Unknown audio IDs remain opaque. Locating the inline
+audio requires the video decoder's exact consumption; it is not safe to
+guess from the end of the record. Independent audio streams, audio/video
+decoding, and encoding are outside this packet-copy implementation
+(MobiClip video codec tracked by #1325). No audio is discarded from packets.
+
+For packet-copy remux, stream ContainerPrivateData holds the original
+eight audio header bytes, u32 length of the bytes between fixed header
+and first record, those bytes, then the codebook area if any. Packet
+ContainerPrivateData holds the two-byte audio block count. Empty stream
+private data requests the canonical silent header; empty packet private
+data means zero audio blocks. The writer emits a new index and maximum
+record size, preserving existing payloads and private fields. Independent
+audio tracks and non-MOBI video are refused by name. New packets must
+already be four-byte aligned for DS hardware; no implicit padding.
+
+## Observable behavior
+
+- Given an indexed MODSN3 file, when opened, then dimensions, exact frame
+  rate, frame count, audio header and indexed key flags are available.
+- Given complete frame records, when enumerated or accessed from an indexed
+  keyframe, then their payloads and implicit timestamps match the index.
+- Given a packet-copy remux, when reopened, then payloads, audio block
+  counts, private audio metadata and timing are preserved.
+- Given invalid index coordinates, when opened or walked, then an
+  InvalidDataException is raised without speculative allocation.
+- Given a record extending beyond the packet area, when walked, then
+  complete preceding records are returned before an InvalidDataException.
+  A missing/truncated index is refused at open rather than guessing offsets.
+- Given an invalid signature, when probed, then MODS does not claim it.
+
+## Evidence
+
+FFmpeg libavformat/mods.c (LGPL-2.1-or-later) is the upstream packet oracle;
+Gericom/MobiclipDecoder ModsDemuxer documents header fields; the compatible
+mobipeg libavformat/modsenc.c documents canonical writing and the inline
+audio boundary. Real-file, hardware, decoded pixel and audio comparisons
+remain unverified. Synthetic packet payloads test framing, not decoding.
