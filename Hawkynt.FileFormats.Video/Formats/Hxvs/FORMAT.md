@@ -30,7 +30,7 @@ The optional terminal HXFI table has 25000 pairs (absolute file offset,
 relative millisecond timestamp), ending at the first zero offset. Its time
 origin is the timestamp at the first indexed HXVF. Equal-time entries are
 deduplicated to the first (parameter sets may precede the slice). Validate
-offsets and record bounds before using any entry; reject a malformed index as
+table length, offsets, relative timestamps and record bounds before using any entry; reject a malformed index as
 a whole and fall back to scanning for key flags. Expose a seek point at or
 before the requested timestamp and packet iteration from that point.
 The index is not media. Its duration is exposed only for a valid table.

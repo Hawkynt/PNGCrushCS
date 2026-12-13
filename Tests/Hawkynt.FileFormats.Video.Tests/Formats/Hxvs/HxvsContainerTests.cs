@@ -51,10 +51,12 @@ public sealed class HxvsContainerTests {
     });
   }
 
-  [TestCase(false)]
-  [TestCase(true)]
+  [TestCase("valid")]
+  [TestCase("offset")]
+  [TestCase("length")]
+  [TestCase("timestamp")]
   [Category("Unit")]
-  public void IndexSeeksToFirstRecordAndDamagedIndexFallsBack(bool damaged) {
+  public void IndexSeeksToFirstRecordAndDamagedIndexFallsBack(string damage) {
     var second = 0;
     var data = _Recording("HXVS", writer => {
       _Record(writer, "HXVF", 100, 1, [0, 0, 1, 0x67]);
@@ -62,15 +64,15 @@ public sealed class HxvsContainerTests {
       second = (int)writer.BaseStream.Position;
       _Record(writer, "HXVF", 300, 1, [0, 0, 1, 0x65]);
       writer.Write("HXFI"u8);
-      writer.Write(200000u);
+      writer.Write(damage == "length" ? uint.MaxValue : 200000u);
       writer.Write(240u);
       writer.Write(0u);
-      writer.Write(damaged ? uint.MaxValue : 16u);
+      writer.Write(damage == "offset" ? uint.MaxValue : 16u);
       writer.Write(0u);
       writer.Write(36u);
       writer.Write(0u);
       writer.Write((uint)second);
-      writer.Write(200u);
+      writer.Write(damage == "timestamp" ? 201u : 200u);
       writer.Write(new byte[200000 - 24]);
     });
 
@@ -80,7 +82,7 @@ public sealed class HxvsContainerTests {
       Assert.That(HxvsContainer.Seek(container, 299), Is.EqualTo(16));
       Assert.That(HxvsContainer.Seek(container, 300), Is.EqualTo(second));
       Assert.That(HxvsContainer.ReadPacketsFrom(container, 300).Single().PresentationTimestamp, Is.EqualTo(300L));
-      Assert.That(HxvsContainer.Metadata(container).Duration, Is.EqualTo(damaged ? (TimeSpan?)null : TimeSpan.FromMilliseconds(240)));
+      Assert.That(HxvsContainer.Metadata(container).Duration, Is.EqualTo(damage == "valid" ? TimeSpan.FromMilliseconds(240) : (TimeSpan?)null));
       Assert.That(HxvsContainer.Streams(container), Has.Count.EqualTo(1));
     });
   }
@@ -180,6 +182,20 @@ public sealed class HxvsContainerTests {
     } finally {
       try { dir.Delete(recursive: true); } catch { /* best effort */ }
     }
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void CameraSignatureDoesNotClaimRawAnnexBOrRenamedText() {
+    var rawAvc = new byte[] { 0, 0, 0, 1, 0x67, 0x42, 0, 0x1E };
+    var rawHevc = new byte[] { 0, 0, 0, 1, 0x40, 0x01, 0x0C, 0x01 };
+    Assert.Multiple(() => {
+      Assert.That(HxvsContainer.MatchesSignature(rawAvc), Is.False);
+      Assert.That(HxvsContainer.MatchesSignature(rawHevc), Is.False);
+      Assert.That(VideoFormatRegistry.Detect(rawAvc), Is.EqualTo(VideoFormat.H264Video));
+      Assert.That(VideoFormatRegistry.Detect(rawHevc), Is.EqualTo(VideoFormat.H265Video));
+      Assert.That(VideoFormatRegistry.Detect("This file is not a camera recording."u8.ToArray()), Is.Not.EqualTo(VideoFormat.Hxvs));
+    });
   }
 
   private static byte[] _Recording(string magic, Action<BinaryWriter> records, uint width = 640, uint height = 480) {
