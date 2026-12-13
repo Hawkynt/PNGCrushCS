@@ -88,6 +88,7 @@ public sealed class IvrContainerTests {
     var copy = IvrContainer.FromBytes(writer.Finish());
     Assert.That(copy.Properties.Select(p => p.Key), Is.EqualTo(original.Properties.Select(p => p.Key)));
     Assert.That(copy.Properties.Select(p => p.Value.ToArray()), Is.EqualTo(original.Properties.Select(p => p.Value.ToArray())));
+    Assert.That(copy.Properties.Select(p => p.KeyBytes!.Value.ToArray()), Is.EqualTo(original.Properties.Select(p => p.KeyBytes!.Value.ToArray())));
     Assert.That(copy.StreamProperties[0].Select(p => p.Value.ToArray()),
       Is.EqualTo(original.StreamProperties[0].Select(p => p.Value.ToArray())));
   }
@@ -104,7 +105,30 @@ public sealed class IvrContainerTests {
     Assert.That(packet.FragmentOffsets, Is.EqualTo(new[] { 0, 35000 }));
   }
 
-  private static byte[] _Record(bool mlti = false) {
+  [Test]
+  [Category("Unit")]
+  public void UnknownStreamOrdinalAndInvalidDataOffsetAreRejected() {
+    var file = _Record();
+    var marker = file.AsSpan().IndexOf(new byte[] { 8, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 10 });
+    Assert.That(marker, Is.GreaterThanOrEqualTo(8));
+    var badOffset = (byte[])file.Clone();
+    BinaryPrimitives.WriteUInt64BigEndian(badOffset.AsSpan(marker - 8), ulong.MaxValue);
+    Assert.Throws<InvalidDataException>(() => IvrContainer.FromBytes(badOffset));
+    BinaryPrimitives.WriteUInt16BigEndian(file.AsSpan(marker + 14), 2);
+    Assert.Throws<InvalidDataException>(() => IvrContainer.ReadPackets(IvrContainer.FromBytes(file)).ToArray());
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void IncompleteFragmentAtEndMarkerIsRejected() {
+    var file = _Record(firstPayload: new byte[] { 0, 1, 0x40, 4, 0x40, 0, 1, 0xAA });
+    using var packets = IvrContainer.ReadPackets(IvrContainer.FromBytes(file)).GetEnumerator();
+    Assert.That(packets.MoveNext(), Is.True);
+    Assert.That(packets.Current.StreamIndex, Is.EqualTo(1));
+    Assert.Throws<InvalidDataException>(() => packets.MoveNext());
+  }
+
+  private static byte[] _Record(bool mlti = false, byte[]? firstPayload = null) {
     using var output = new MemoryStream();
     output.Write(".REC"u8);
     output.WriteByte(0);
@@ -146,7 +170,7 @@ public sealed class IvrContainerTests {
     _U64(output, (ulong)output.Position + 8);
     output.WriteByte(8);
     _U64(output, 0);
-    _Packet(output, 0, 10, [0x40, 0, 1, 2, 3]);
+    _Packet(output, 0, 10, firstPayload ?? [0x40, 0, 1, 2, 3]);
     _Packet(output, 1, 20, [4, 5]);
     output.WriteByte(7);
     _U64(output, 0);
