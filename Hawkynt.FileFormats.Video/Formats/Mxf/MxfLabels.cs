@@ -96,6 +96,9 @@ internal static class MxfLabels {
   /// <summary>Canopus's private essence element key prefix.</summary>
   internal static ReadOnlySpan<byte> CanopusEssenceElementPrefix => [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x02, 0x01, 0x0A, 0x0E, 0x0F, 0x03, 0x01];
 
+  /// <summary>Sony-private essence element prefix observed by Dec18 Studios' X-OCN tools.</summary>
+  internal static ReadOnlySpan<byte> SonyRawEssenceElementPrefix => [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x02, 0x01, 0x06, 0x0E, 0x06];
+
   /// <summary>SMPTE ST 326/331 content-package system item key prefix (D-10, SDTI-CP).</summary>
   internal static ReadOnlySpan<byte> SystemItemCpPrefix => [0x06, 0x0E, 0x2B, 0x34, 0x02, 0x05, 0x01, 0x01, 0x0D, 0x01, 0x03, 0x01, 0x04];
 
@@ -270,6 +273,24 @@ internal static class MxfLabels {
 
     return null;
   }
+
+  /// <summary>Known Sony-private picture coding labels; see sony-raw.md for provenance and limitations.</summary>
+  internal static string? SonyRawCodingName(ReadOnlySpan<byte> label) {
+    if (label.Length != 16 || !Matches(label, [0x06, 0x0E, 0x2B, 0x34, 0x04, 0x01, 0x01, 0x06, 0x0E, 0x06, 0x04, 0x01, 0x02], 13))
+      return null;
+
+    return (label[13], label[14]) switch {
+      (0x06, 0x05) => "Sony X-OCN ST",
+      (0x06, 0x06) => "Sony X-OCN LT",
+      (0x06, 0x07) => "Sony X-OCN XT",
+      (0x04, 0x02) => "Sony RAW SQ",
+      _ => null,
+    };
+  }
+
+  /// <summary>The Sony X-OCN essence container label identifies the family, not the quality level.</summary>
+  internal static bool IsSonyXocnContainer(ReadOnlySpan<byte> label)
+    => label.Length == 16 && Matches(label, [0x06, 0x0E, 0x2B, 0x34, 0x04, 0x01, 0x01, 0x06, 0x0E, 0x06, 0x0D, 0x03, 0x02, 0x02, 0x01], 15);
 
   /// <summary>What wrapping an essence container label states, after FFmpeg's <c>mxf_get_wrapping_kind</c>.</summary>
   internal static MxfWrapping WrappingOf(ReadOnlySpan<byte> label) {
