@@ -1,4 +1,5 @@
 using System;
+using FileFormat.Core;
 
 namespace FileFormat.Asf;
 
@@ -21,6 +22,14 @@ internal static class DvrMsAttributes {
 
   internal static ReadOnlySpan<byte> MetadataLibrary =>
     [0x94, 0x1C, 0x23, 0x44, 0x98, 0x94, 0xD1, 0x49, 0xA1, 0x41, 0x1D, 0x13, 0x4E, 0x45, 0x70, 0x54];
+
+  internal static bool IsEmbeddedAudio(MediaStreamInfo stream)
+    => stream.Kind == MediaStreamKind.Audio && AsfGuid.Equals(stream.ContainerPrivateData.Span, AudioMedia);
+
+  internal static bool IsNativeVideo(MediaStreamInfo stream)
+    => stream.Kind == MediaStreamKind.Video && stream.Codec == CodecTag.FromCharacters("DVR ");
+
+  internal static bool IsNative(MediaStreamInfo stream) => IsEmbeddedAudio(stream) || IsNativeVideo(stream);
 
   internal static bool IsRecordingAttribute(string name)
     => name.StartsWith("WM/Media", StringComparison.OrdinalIgnoreCase)

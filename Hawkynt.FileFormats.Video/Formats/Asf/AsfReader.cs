@@ -204,7 +204,8 @@ public static class AsfReader {
     int Width,
     int Height,
     int BitsPerPixel,
-    ReadOnlyMemory<byte> FormatData);
+    ReadOnlyMemory<byte> FormatData,
+    ReadOnlyMemory<byte> ContainerData = default);
 
   /// <summary>What an Extended Stream Properties Object adds to a stream (clause 4.1).</summary>
   private readonly record struct AsfExtendedStream(long AverageTimePerFrame, int LanguageIndex, string? Name);
@@ -347,7 +348,7 @@ public static class AsfReader {
         throw new InvalidDataException($"DVR-MS audio stream {number} has truncated WAVEFORMATEX extra data.");
 
       declaration = new(number, MediaStreamKind.Audio, new CodecTag(BinaryPrimitives.ReadUInt16LittleEndian(wave.Span)),
-        0, 0, 0, wave[..waveLength]);
+        0, 0, 0, wave[..waveLength], typeSpecific);
       return true;
     }
 
@@ -812,6 +813,7 @@ public static class AsfReader {
         SampleRate = declaration.Kind == MediaStreamKind.Audio && declaration.FormatData.Length >= 8 ? Math.Max(0, BinaryPrimitives.ReadInt32LittleEndian(declaration.FormatData.Span[4..])) : 0,
         BitsPerSample = declaration.Kind == MediaStreamKind.Audio && declaration.FormatData.Length >= 16 ? BinaryPrimitives.ReadUInt16LittleEndian(declaration.FormatData.Span[14..]) : 0,
         CodecPrivateData = declaration.FormatData,
+        ContainerPrivateData = declaration.ContainerData,
         Language = string.IsNullOrEmpty(language) ? null : language,
         Name = extended.Name,
       };
