@@ -76,6 +76,16 @@ public sealed class MotionPixelsVideoCodecTests {
 
   [Test]
   [Category("Unit")]
+  public void GivenMaximumNativeChromaDeltasWhenDecodedThenChromaUsesSignedSixBitRange() {
+    var decoder = MotionPixelsVideoDecoder.Create(_Stream(13, 1));
+    var packet = _Packet((0, 24), (1, 4), (0, 15), (14, 4), (1, 18));
+    Assert.That(decoder.TryDecode(new(0, packet), out var frame), Is.True);
+    Assert.That(frame.PixelData.AsSpan(8 * 3, 3).ToArray(), Is.EqualTo(new byte[] { 255, 165, 255 }));
+    Assert.That(frame.PixelData.AsSpan(12 * 3, 3).ToArray(), Is.EqualTo(new byte[] { 255, 115, 255 }));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void GivenRetainedRectangleWhenDecodedThenOnlyTheFillChanges() {
     var stream = new MediaStreamInfo {
       Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("MVI1"),
