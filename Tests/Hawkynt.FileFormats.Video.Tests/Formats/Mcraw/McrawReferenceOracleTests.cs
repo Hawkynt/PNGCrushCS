@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using FileFormat.Core;
 using FileFormat.Mcraw;
 
@@ -122,7 +123,7 @@ public sealed class McrawReferenceOracleTests {
     var streams = McrawContainer.Streams(container);
     var video = streams.Single(s => s.Kind == MediaStreamKind.Video);
     using var camera = JsonDocument.Parse(video.ContainerPrivateData);
-    Assert.That(JsonElement.DeepEquals(camera.RootElement, root.GetProperty("camera")), Is.True);
+    Assert.That(JsonNode.DeepEquals(JsonNode.Parse(camera.RootElement.GetRawText()), JsonNode.Parse(root.GetProperty("camera").GetRawText())), Is.True);
     var packets = McrawContainer.ReadPackets(container, video.Index).OrderBy(p => p.PresentationTimestamp).ToArray();
     var frames = root.GetProperty("frames");
     Assert.That(packets, Has.Length.EqualTo(frames.GetArrayLength()));
