@@ -24,6 +24,7 @@ public sealed class DvrMsTests {
       Assert.That(audio.Kind, Is.EqualTo(MediaStreamKind.Audio));
       Assert.That(audio.Codec, Is.EqualTo(new CodecTag((uint)formatTag)));
       Assert.That(audio.CodecPrivateData.Length, Is.EqualTo(18));
+      Assert.That(audio.ContainerPrivateData.Length, Is.EqualTo(82));
       Assert.That(AsfContainer.ReadPackets(container, 1).Single().Data.ToArray(), Is.EqualTo(new byte[] { 1, 2, 3 }));
       Assert.That(container.FileMetadata.Title, Is.EqualTo("News"));
       Assert.That(container.FileMetadata.TextEntries.Any(t => t.Keyword == "WM/MediaStationName" && t.Text == "Station"), Is.True);
@@ -76,6 +77,8 @@ public sealed class DvrMsTests {
     var copy = AsfReader.FromBytes(writer.Finish());
     Assert.Multiple(() => {
       Assert.That(copy.FileMetadata.Title, Is.EqualTo("News"));
+      Assert.That(copy.StreamInfos[1].ContainerPrivateData.ToArray(), Is.EqualTo(source.StreamInfos[1].ContainerPrivateData.ToArray()));
+      Assert.That(copy.StreamInfos[1].CodecPrivateData.ToArray(), Is.EqualTo(source.StreamInfos[1].CodecPrivateData.ToArray()));
       Assert.That(copy.FileMetadata.TextEntries.Any(t => t.Keyword == "WM/MediaStationName" && t.Text == "Station"), Is.True);
       Assert.That(AsfContainer.ReadPackets(copy, 1).Single().Data.ToArray(), Is.EqualTo(new byte[] { 1, 2, 3 }));
     });
@@ -88,6 +91,7 @@ public sealed class DvrMsTests {
 
   [TestCase(40L, 9u, true)]
   [TestCase(80L, 10u, false)]
+  [TestCase(-40L, 9u, true)]
   [TestCase(-1L, 1u, false)]
   [Category("Unit")]
   public void NativeExtensions_OverrideTimestampAndKeyFrame(long time, uint frameFlags, bool keyFrame) {
@@ -109,13 +113,20 @@ public sealed class DvrMsTests {
         PresentationTime = 500, KeyFrame = true, ReplicatedExtensions = extensions, Data = [1, 2, 3],
       }] }]);
 
-    var packet = AsfContainer.ReadPackets(AsfReader.FromBytes(file)).Single();
+    var source = AsfReader.FromBytes(file);
+    var packet = AsfContainer.ReadPackets(source).Single();
+    var writer = AsfWriter.Create(source.StreamInfos, source.FileMetadata);
+    writer.WritePacket(packet);
+    var copy = AsfContainer.ReadPackets(AsfReader.FromBytes(writer.Finish())).Single();
     Assert.Multiple(() => {
       if (time == -1)
         Assert.That(packet.PresentationTimestamp, Is.Null);
       else
         Assert.That(packet.PresentationTimestamp, Is.EqualTo(time));
       Assert.That(packet.IsKeyFrame, Is.EqualTo(keyFrame));
+      Assert.That(copy.PresentationTimestamp, Is.EqualTo(packet.PresentationTimestamp));
+      Assert.That(copy.IsKeyFrame, Is.EqualTo(packet.IsKeyFrame));
+      Assert.That(copy.Data.ToArray(), Is.EqualTo(packet.Data.ToArray()));
       Assert.That(packet.Data.ToArray(), Is.EqualTo(new byte[] { 1, 2, 3 }));
     });
   }
