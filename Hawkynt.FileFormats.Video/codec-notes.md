@@ -5596,6 +5596,23 @@ A logical packet identifies one visible picture by its frame ordinal and referen
 - Synthetic tests cover mixed streams, raw tags, unsigned PTS, key flags, a 4 KiB zeroed region, impossible lengths and truncated tails. The opt-in `LVF_SAMPLES` test compares raw demux packet hashes, sizes, timestamps and flags to ffprobe. Measured on the public sample https://samples.ffmpeg.org/camera-dvr/test.lvf against FFmpeg n9.1: all 630 complete packets match in stream, size, SHA-256, PTS and key flag; the file ends inside a 631st packet, which FFmpeg returns flagged corrupt and this reader omits.
 - Read-only per #1453: no recorder-compatible muxer or proprietary index/metadata layout documented. No external runtime dependency.
 
+### Iterated Systems ClearVideo
+
+Rung 1: the integer intra transform, DC predictors, recursive tile prediction and the VLC codebooks
+are converted from Konstantin Shishkov's LGPL-2.1-or-later FFmpeg decoder
+([clearvideo.c](https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/clearvideo.c),
+[clearvideodata.h](https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/clearvideodata.h)).
+The adjacent notice preserves the upstream copyright and terms. The decoder uses the existing MPEG
+zigzag and returns the native planar 4:2:0 samples without a colour conversion.
+
+The tests construct neutral intra and predictive packets, an AC coefficient, a three-level tile tree
+with a signed bias escape, and an AVI stream. The opt-in ClearVideoRealSampleOracleTests fixture uses
+FFmpeg's yuv420p output with no numerical tolerance; set CLEARVIDEO_SAMPLES to a directory of
+[UCOD samples](https://samples.ffmpeg.org/V-codecs/UCOD/), then run again for the noextradata directory.
+No external sample comparison has yet been executed. Odd dimensions, unknown private headers and
+picture sizes above the managed allocation limit are refused. No writer is provided (optional in
+[#1448](https://github.com/Hawkynt/PNGCrushCS/issues/1448)).
+
 ## 📜 License
 
 LGPL-3.0-or-later.
