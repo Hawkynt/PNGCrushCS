@@ -1032,7 +1032,6 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Ingenient raw MJPEG | Container | `.cgi` | demux + mux | missing | low | [#1446](https://github.com/Hawkynt/PNGCrushCS/issues/1446) |
 | KUX (Youku) | Container | `.kux` | demux + mux | missing | low | [#1449](https://github.com/Hawkynt/PNGCrushCS/issues/1449) |
 | Linux Media Labs MPEG-4 (LMLM4) | Container | `.lmlm4` | demux + mux | missing | low | [#1452](https://github.com/Hawkynt/PNGCrushCS/issues/1452) |
-| LVF | Container | `.lvf` | demux + mux | missing | low | [#1453](https://github.com/Hawkynt/PNGCrushCS/issues/1453) |
 | Microsoft Digital Video Recording (DVR-MS) | Container | `.dvr-ms` | demux + mux | missing | low | [#1456](https://github.com/Hawkynt/PNGCrushCS/issues/1456) |
 | MIME multipart JPEG (MJPEG over HTTP) | Container | `.mjpg`, `.mpjpeg` | demux + mux | missing | low | [#1459](https://github.com/Hawkynt/PNGCrushCS/issues/1459) |
 | Mobiclip MODS (Nintendo DS) | Container | `.mods` | demux + mux | missing | low | [#1462](https://github.com/Hawkynt/PNGCrushCS/issues/1462) |

@@ -5412,6 +5412,12 @@ or pixel format; a two-field packet whose row parity nothing states; and a conta
 size larger than the one its own JPEG codes.
 
 
+### LVF surveillance recording
+
+- Source: FFmpeg `libavformat/lvfdec.c`, LGPL-2.1-or-later, copyright 2012 Paul B Mahol (rung 1). The wire specification records the source blob and known fields. The implementation adds bounded best-effort packet resynchronization.
+- Synthetic tests cover mixed streams, raw tags, unsigned PTS, key flags, a 4 KiB zeroed region, impossible lengths and truncated tails. The opt-in `LVF_SAMPLES` test compares raw demux packet hashes, sizes, timestamps and flags to ffprobe. Public sample: https://samples.ffmpeg.org/camera-dvr/test.lvf. No measured oracle result is claimed until run.
+- Read-only per #1453: no recorder-compatible muxer or proprietary index/metadata layout documented. No external runtime dependency.
+
 ## 📜 License
 
 LGPL-3.0-or-later.

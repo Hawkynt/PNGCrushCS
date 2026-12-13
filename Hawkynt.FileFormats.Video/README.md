@@ -102,6 +102,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [Loki SMJPEG](https://wiki.multimedia.cx/index.php/SMJPEG) | `Smjpeg` | `.smj`, `.smjpeg`, `.mjpg` | ✅ | ✅ | ffmpeg | [MultimediaWiki SMJPEG](https://wiki.multimedia.cx/index.php/SMJPEG) |
 | [Sega FILM / CPK](https://wiki.multimedia.cx/index.php/Sega_FILM) | `SegaFilm` | `.cpk`, `.cak`, `.film` | ✅ | ✅ | ffmpeg | [MultimediaWiki Sega FILM](https://wiki.multimedia.cx/index.php/Sega_FILM) |
 | [MTV (Chinese MP4 player)](https://wiki.multimedia.cx/index.php/MTV) | `MtvVideo` | `.mtv` | ✅ | ✅ | ffmpeg | [MultimediaWiki MTV](https://wiki.multimedia.cx/index.php/MTV) |
+| [LVF surveillance recording](https://fileinfo.com/extension/lvf) | `Lvf` | `.lvf` | ✅ | — | — | [FFmpeg `lvfdec.c`](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/lvfdec.c) |
 | [NC camera feed](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/ncdec.c) | `NcVideo` | `.v` | ✅ | ✅ | ffmpeg | [FFmpeg `ncdec.c`](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/ncdec.c) |
 | [TechnoTrend PVA](https://wiki.multimedia.cx/index.php/PVA) | `Pva` | `.pva` | ✅ | ✅ | ffmpeg | [MultimediaWiki PVA](https://wiki.multimedia.cx/index.php/PVA) |
 | [Material eXchange Format (MXF)](https://en.wikipedia.org/wiki/Material_Exchange_Format) | `Mxf` | `.mxf` | ✅ | ✅ | ffmpeg | [MultimediaWiki MXF](https://wiki.multimedia.cx/index.php/MXF) / [LoC FDD MXF](https://www.loc.gov/preservation/digital/formats/fdd/fdd000013.shtml) |
@@ -295,6 +296,8 @@ package's own decoder agreeing with its own encoder, which is what the column ex
 mistaken for evidence.
 
 ### Not supported, and why
+
+- **LVF (`Lvf`)** is read-only as specified in [#1453](https://github.com/Hawkynt/PNGCrushCS/issues/1453): no documented recorder writer or on-disk index is available. The reader exposes one video and optional audio stream, raw AVI/WAVE codec tags, millisecond PTS and key flags. Unknown descriptors and additional streams are refused; unknown codec tags remain opaque. Frame rate, DTS, duration and proprietary metadata are not inferred. Malformed packet framing is recovered by best-effort scanning; incomplete tails are omitted. See the [wire specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Lvf/SPEC.md) and opt-in `LVF_SAMPLES` oracle test.
 
 The package claims the whole domain, so a codec it does not decode is a stated result and not a
 silence. Every codec this table used to hold is decoded now. Each had been investigated against real

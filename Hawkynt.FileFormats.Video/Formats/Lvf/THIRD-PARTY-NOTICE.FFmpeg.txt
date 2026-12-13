@@ -1,0 +1,11 @@
+LVF demuxer notice
+==================
+
+Wire layout adapted from FFmpeg libavformat/lvfdec.c:
+  https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/lvfdec.c
+  Copyright (c) 2012 Paul B Mahol
+
+FFmpeg's LVF demuxer is licensed under GNU Lesser General Public License,
+version 2.1 or later. This managed adaptation is distributed under the
+repository's LGPL-3.0-or-later license, without warranty. No FFmpeg binary
+or native library is required at runtime.
