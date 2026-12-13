@@ -199,5 +199,6 @@ individual ISO audio samples, not FFmpeg's implementation-specific packet
 grouping. Unverified PCM entry versions/layouts are refused by name. Preserve
 the complete Canon movie UUID on the typed container. The typed FromFile reader retains only ftyp and moov (128 MiB cap), reads
 individual packets by absolute 64-bit offset (256 MiB packet cap), and opens
-one source stream per packet enumeration. Large-file registry access, full metadata interpretation, RMF and real-clip validation remain
+one source stream per packet enumeration. Registry file-based stream/metadata queries use the typed path; registry
+byte-array and viewer access, full metadata interpretation, RMF and real-clip validation remain
 acceptance requirements, not claims of this increment.

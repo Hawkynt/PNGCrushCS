@@ -36,10 +36,33 @@ public sealed class CrmContainer : IVideoContainerReader<CrmContainer> {
   public static bool? MatchesSignature(ReadOnlySpan<byte> header) {
     // CR3 still images have the same ftyp brand. CNCV inside the Canon UUID
     // distinguishes the movie; arbitrary occurrences in mdat do not.
-    if (header.Length < 12 || !header.Slice(4, 8).SequenceEqual("ftypcrx "u8))
+    if (!HasCanonBrand(header))
       return false;
 
-    return !_FindMetadata(header[..Math.Min(header.Length, 4096)].ToArray()).IsEmpty;
+    return IsCanonMovie(header[..Math.Min(header.Length, 4096)].ToArray());
+  }
+
+  internal static bool HasCanonBrand(ReadOnlySpan<byte> header) {
+    if (header.Length < 12 || !header.Slice(4, 4).SequenceEqual("ftyp"u8))
+      return false;
+
+    var size = BinaryPrimitives.ReadUInt32BigEndian(header);
+    if (size == 1)
+      return header.Length >= 20 && BinaryPrimitives.ReadUInt64BigEndian(header[8..]) >= 24
+        && header.Slice(16, 4).SequenceEqual("crx "u8);
+
+    return size >= 16 && header.Slice(8, 4).SequenceEqual("crx "u8);
+  }
+
+  internal static bool IsCanonMovie(ReadOnlyMemory<byte> data) => !_FindMetadata(data).IsEmpty;
+
+  internal static bool IsCanonMovie(FileInfo file) {
+    try {
+      using var stream = file.OpenRead();
+      return IsCanonMovie(_ReadMovieHeader(stream));
+    } catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or NotSupportedException) {
+      return false;
+    }
   }
 
   public static CrmContainer FromSpan(ReadOnlySpan<byte> data) => FromBytes(data.ToArray());

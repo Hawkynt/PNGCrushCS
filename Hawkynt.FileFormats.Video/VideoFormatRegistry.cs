@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using FileFormat.Core;
+using FileFormat.Crm;
 
 namespace Hawkynt.FileFormats.Video;
 
@@ -188,6 +189,11 @@ public static class VideoFormatRegistry {
   /// is copied. Every signature this can decide on lives in the first few bytes.
   /// </remarks>
   public static VideoFormat Detect(ReadOnlyMemory<byte> data) {
+    // CR3 stills share the Canon brand with CRM; the generic MP4 probe
+    // must not claim either before the movie-specific identifier is checked.
+    if (CrmContainer.HasCanonBrand(data.Span))
+      return CrmContainer.IsCanonMovie(data) ? VideoFormat.Crm : VideoFormat.Unknown;
+
     var header = data.Length > _HEADER_READ_SIZE ? data[.._HEADER_READ_SIZE] : data;
 
     foreach (var entry in _detectionOrder) {
@@ -228,6 +234,9 @@ public static class VideoFormatRegistry {
     using var stream = file.OpenRead();
     var header = new byte[(int)Math.Min(_HEADER_READ_SIZE, stream.Length)];
     stream.ReadExactly(header);
+    if (CrmContainer.HasCanonBrand(header))
+      return CrmContainer.IsCanonMovie(header) || CrmContainer.IsCanonMovie(file) ? VideoFormat.Crm : VideoFormat.Unknown;
+
     var detected = Detect(header);
     if (detected != VideoFormat.Unknown)
       return detected;
@@ -261,12 +270,18 @@ public static class VideoFormatRegistry {
 
   /// <summary>The streams a file declares.</summary>
   public static IReadOnlyList<MediaStreamInfo> ReadStreams(FileInfo file) {
+    if (Detect(file) == VideoFormat.Crm)
+      return CrmContainer.Streams(CrmContainer.FromFile(file));
+
     var data = ReadFile(file);
     return _Entry(data, file.Extension).ReadStreams(data);
   }
 
   /// <summary>What a file says about itself.</summary>
   public static VideoMetadata ReadMetadata(FileInfo file) {
+    if (Detect(file) == VideoFormat.Crm)
+      return CrmContainer.Metadata(CrmContainer.FromFile(file));
+
     var data = ReadFile(file);
     return _Entry(data, file.Extension).ReadMetadata(data);
   }
