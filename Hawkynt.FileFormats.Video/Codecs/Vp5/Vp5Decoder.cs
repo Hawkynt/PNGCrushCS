@@ -66,6 +66,9 @@ internal sealed class Vp5Decoder {
   /// <summary>The coded picture width, which is what a VP5 decoder hands out; VP5 does not crop.</summary>
   internal int Width => this.MacroblockWidth * 16;
 
+  /// <summary>The modes and vectors of the most recently reconstructed picture.</summary>
+  internal ReadOnlySpan<Vp5Macroblock> Macroblocks => this._macroblocks;
+
   /// <summary>The coded picture height.</summary>
   internal int Height => this.MacroblockHeight * 16;
 
@@ -83,7 +86,7 @@ internal sealed class Vp5Decoder {
     this._ParseHeader(packet);
 
     if (this._isKeyFrame) {
-      this._InitializeDefaultModels();
+      this._model.InitializeDefaults();
       for (var i = 0; i < this._macroblocks.Length; ++i)
         this._macroblocks[i].Type = Vp5MacroblockType.Intra;
     } else {
@@ -204,21 +207,6 @@ internal sealed class Vp5Decoder {
   // Entropy models
   // ==============================================================================================
 
-  private void _InitializeDefaultModels() {
-    for (var component = 0; component < 2; ++component) {
-      this._model.VectorSign[component] = 0x80;
-      this._model.VectorDeltaCoded[component] = 0x80;
-      this._model.VectorLowBits[component, 0] = 0x55;
-      this._model.VectorLowBits[component, 1] = 0x80;
-      for (var node = 0; node < 7; ++node)
-        this._model.VectorHighBits[component, node] = 0x80;
-    }
-
-    for (var context = 0; context < 3; ++context)
-    for (var type = 0; type < 10; ++type)
-    for (var statistic = 0; statistic < 2; ++statistic)
-      this._model.TypeStats[context, type, statistic] = Vp5Tables.DefaultMacroblockTypeStats[context, type, statistic];
-  }
 
   /// <summary>
   /// Reads the macroblock-type statistics and turns them into the probabilities the type tree uses.
@@ -257,40 +245,7 @@ internal sealed class Vp5Decoder {
       }
     }
 
-    Span<int> weights = stackalloc int[10];
-    for (var context = 0; context < 3; ++context) {
-      for (var type = 0; type < 10; ++type)
-        weights[type] = 100 * this._model.TypeStats[context, type, 1];
-
-      for (var previous = 0; previous < 10; ++previous) {
-        var saved = weights[previous];
-        weights[previous] = 0;
-
-        var p02 = weights[0] + weights[2];
-        var p34 = weights[3] + weights[4];
-        var p0234 = p02 + p34;
-        var p17 = weights[1] + weights[7];
-        var p56 = weights[5] + weights[6];
-        var p89 = weights[8] + weights[9];
-        var p5689 = p56 + p89;
-        var p156789 = p17 + p5689;
-        var same = this._model.TypeStats[context, previous, 0];
-        var other = this._model.TypeStats[context, previous, 1];
-
-        this._model.TypeProbabilities[context, previous, 0] = (byte)(255 - 255 * same / (1 + same + other));
-        this._model.TypeProbabilities[context, previous, 1] = (byte)(1 + 255 * p0234 / (1 + p0234 + p156789));
-        this._model.TypeProbabilities[context, previous, 2] = (byte)(1 + 255 * p02 / (1 + p0234));
-        this._model.TypeProbabilities[context, previous, 3] = (byte)(1 + 255 * p17 / (1 + p156789));
-        this._model.TypeProbabilities[context, previous, 4] = (byte)(1 + 255 * weights[0] / (1 + p02));
-        this._model.TypeProbabilities[context, previous, 5] = (byte)(1 + 255 * weights[3] / (1 + p34));
-        this._model.TypeProbabilities[context, previous, 6] = (byte)(1 + 255 * weights[1] / (1 + p17));
-        this._model.TypeProbabilities[context, previous, 7] = (byte)(1 + 255 * p56 / (1 + p5689));
-        this._model.TypeProbabilities[context, previous, 8] = (byte)(1 + 255 * weights[5] / (1 + p56));
-        this._model.TypeProbabilities[context, previous, 9] = (byte)(1 + 255 * weights[8] / (1 + p89));
-
-        weights[previous] = saved;
-      }
-    }
+    this._model.ComputeTypeProbabilities();
   }
 
   private void _ParseVectorModels() {
@@ -347,24 +302,7 @@ internal sealed class Vp5Decoder {
       } else if (this._isKeyFrame)
         this._model.RunAcValue[planeType, codeType, group, node] = running[node];
 
-    for (var planeType = 0; planeType < 2; ++planeType)
-    for (var context = 0; context < 36; ++context)
-    for (var node = 0; node < 5; ++node) {
-      var scaled = (this._model.DcValue[planeType, node] * Vp5Tables.DcContextLinear[node, context, 0] + 128) >> 8;
-      this._model.DcCodingType[planeType, context, node] =
-        (byte)Math.Clamp(scaled + Vp5Tables.DcContextLinear[node, context, 1], 1, 254);
-    }
-
-    for (var codeType = 0; codeType < 3; ++codeType)
-    for (var planeType = 0; planeType < 2; ++planeType)
-    for (var group = 0; group < 3; ++group)
-    for (var context = 0; context < 6; ++context)
-    for (var node = 0; node < 5; ++node) {
-      var scaled = (this._model.RunAcValue[planeType, codeType, group, node]
-        * Vp5Tables.AcContextLinear[codeType, group, node, context, 0] + 128) >> 8;
-      this._model.AcCodingType[planeType, codeType, group, context, node] =
-        (byte)Math.Clamp(scaled + Vp5Tables.AcContextLinear[codeType, group, node, context, 1], 1, 254);
-    }
+    this._model.ComputeCoefficientContexts();
   }
 
   // ==============================================================================================
@@ -949,4 +887,78 @@ internal sealed class Vp5Model {
   internal readonly byte[,,,,] AcCodingType = new byte[2, 3, 3, 6, 5];
   internal readonly byte[,,] TypeStats = new byte[3, 10, 2];
   internal readonly byte[,,] TypeProbabilities = new byte[3, 10, 10];
+
+  internal void InitializeDefaults() {
+    for (var component = 0; component < 2; ++component) {
+      this.VectorSign[component] = 0x80;
+      this.VectorDeltaCoded[component] = 0x80;
+      this.VectorLowBits[component, 0] = 0x55;
+      this.VectorLowBits[component, 1] = 0x80;
+      for (var node = 0; node < 7; ++node)
+        this.VectorHighBits[component, node] = 0x80;
+    }
+
+    for (var context = 0; context < 3; ++context)
+    for (var type = 0; type < 10; ++type)
+    for (var statistic = 0; statistic < 2; ++statistic)
+      this.TypeStats[context, type, statistic] = Vp5Tables.DefaultMacroblockTypeStats[context, type, statistic];
+  }
+
+  internal void ComputeTypeProbabilities() {
+    Span<int> weights = stackalloc int[10];
+    for (var context = 0; context < 3; ++context) {
+      for (var type = 0; type < 10; ++type)
+        weights[type] = 100 * this.TypeStats[context, type, 1];
+
+      for (var previous = 0; previous < 10; ++previous) {
+        var saved = weights[previous];
+        weights[previous] = 0;
+
+        var p02 = weights[0] + weights[2];
+        var p34 = weights[3] + weights[4];
+        var p0234 = p02 + p34;
+        var p17 = weights[1] + weights[7];
+        var p56 = weights[5] + weights[6];
+        var p89 = weights[8] + weights[9];
+        var p5689 = p56 + p89;
+        var p156789 = p17 + p5689;
+        var same = this.TypeStats[context, previous, 0];
+        var other = this.TypeStats[context, previous, 1];
+
+        this.TypeProbabilities[context, previous, 0] = (byte)(255 - 255 * same / (1 + same + other));
+        this.TypeProbabilities[context, previous, 1] = (byte)(1 + 255 * p0234 / (1 + p0234 + p156789));
+        this.TypeProbabilities[context, previous, 2] = (byte)(1 + 255 * p02 / (1 + p0234));
+        this.TypeProbabilities[context, previous, 3] = (byte)(1 + 255 * p17 / (1 + p156789));
+        this.TypeProbabilities[context, previous, 4] = (byte)(1 + 255 * weights[0] / (1 + p02));
+        this.TypeProbabilities[context, previous, 5] = (byte)(1 + 255 * weights[3] / (1 + p34));
+        this.TypeProbabilities[context, previous, 6] = (byte)(1 + 255 * weights[1] / (1 + p17));
+        this.TypeProbabilities[context, previous, 7] = (byte)(1 + 255 * p56 / (1 + p5689));
+        this.TypeProbabilities[context, previous, 8] = (byte)(1 + 255 * weights[5] / (1 + p56));
+        this.TypeProbabilities[context, previous, 9] = (byte)(1 + 255 * weights[8] / (1 + p89));
+
+        weights[previous] = saved;
+      }
+    }
+  }
+
+  internal void ComputeCoefficientContexts() {
+    for (var planeType = 0; planeType < 2; ++planeType)
+    for (var context = 0; context < 36; ++context)
+    for (var node = 0; node < 5; ++node) {
+      var scaled = (this.DcValue[planeType, node] * Vp5Tables.DcContextLinear[node, context, 0] + 128) >> 8;
+      this.DcCodingType[planeType, context, node] =
+        (byte)Math.Clamp(scaled + Vp5Tables.DcContextLinear[node, context, 1], 1, 254);
+    }
+
+    for (var codeType = 0; codeType < 3; ++codeType)
+    for (var planeType = 0; planeType < 2; ++planeType)
+    for (var group = 0; group < 3; ++group)
+    for (var context = 0; context < 6; ++context)
+    for (var node = 0; node < 5; ++node) {
+      var scaled = (this.RunAcValue[planeType, codeType, group, node]
+        * Vp5Tables.AcContextLinear[codeType, group, node, context, 0] + 128) >> 8;
+      this.AcCodingType[planeType, codeType, group, context, node] =
+        (byte)Math.Clamp(scaled + Vp5Tables.AcContextLinear[codeType, group, node, context, 1], 1, 254);
+    }
+  }
 }

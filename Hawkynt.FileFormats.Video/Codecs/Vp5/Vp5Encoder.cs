@@ -52,7 +52,7 @@ internal sealed class Vp5Encoder {
       writer.WriteLiteral(8, this._height);
       writer.WriteLiteral(8, this._width);
       writer.WriteLiteral(2, 0);
-      this._InitializeDefaultModels();
+      this._model.InitializeDefaults();
       for (var i = 0; i < this._macroblocks.Length; ++i)
         this._macroblocks[i] = new() { Type = Vp5MacroblockType.Intra };
       for (var plane = 0; plane < 2; ++plane)
@@ -67,7 +67,7 @@ internal sealed class Vp5Encoder {
         writer.WriteBool(174, 0);
         writer.WriteBool(254, 0);
       }
-      this._ComputeTypeProbabilities();
+      this._model.ComputeTypeProbabilities();
       for (var component = 0; component < 2; ++component)
       for (var node = 0; node < 4; ++node)
         writer.WriteBool(Vp5Tables.VectorModelUpdate[component, node], 0);
@@ -83,7 +83,7 @@ internal sealed class Vp5Encoder {
     for (var group = 0; group < 6; ++group)
     for (var node = 0; node < 11; ++node)
       writer.WriteBool(Vp5Tables.RunAcCoefficientUpdate[type, plane, group, node], 0);
-    this._ComputeCoefficientContexts();
+    this._model.ComputeCoefficientContexts();
     if (this._interlaced)
       writer.WriteLiteral(8, 128);
     this._ResetDirectCurrentPrediction();
@@ -149,11 +149,19 @@ internal sealed class Vp5Encoder {
         var index = (y + r * rowStep) * stride + x + c;
         samples[r * 8 + c] = pixels[index] - predicted[r * 8 + c];
       }
-      Vp3ForwardDct.Transform(samples, coefficients);
-      for (var i = 0; i < 64; ++i) {
-        var position = Vp5ScanOrder.Positions[i];
-        var dequant = i == 0 ? this._dequantDc : this._dequantAc;
-        levels[i] = (int)Math.Round(coefficients[(position % 8) * 8 + position / 8] / dequant);
+      var uniform = true;
+      for (var i = 1; i < 64 && uniform; ++i)
+        uniform = samples[i] == samples[0];
+      if (uniform) {
+        levels.Clear();
+        levels[0] = (int)Math.Round(samples[0] * 32.0 / this._dequantDc);
+      } else {
+        Vp3ForwardDct.Transform(samples, coefficients);
+        for (var i = 0; i < 64; ++i) {
+          var position = Vp5ScanOrder.Positions[i];
+          var dequant = i == 0 ? this._dequantDc : this._dequantAc;
+          levels[i] = (int)Math.Round(coefficients[(position % 8) * 8 + position / 8] / dequant);
+        }
       }
       levels[0] = this._PredictDc(block, reference, levels[0]);
       this._WriteCoefficients(writer, block, levels);
@@ -271,7 +279,10 @@ internal sealed class Vp5Encoder {
     var bestCost = _IntraCost(source, row, column) + 32;
     var reference = Vp5Reference.Current;
     var mode = Vp5MacroblockType.Intra;
-    foreach (var kind in new[] { Vp5Reference.Previous, Vp5Reference.Golden }) {
+    ReadOnlySpan<Vp5Reference> references = [Vp5Reference.Previous, Vp5Reference.Golden];
+    foreach (var kind in references) {
+      if (bestCost == 0)
+        break;
       var picture = kind == Vp5Reference.Previous ? this._previous! : this._golden!;
       var candidates = kind == Vp5Reference.Previous ? previousCandidates : goldenCandidates;
       var (motion, cost) = this._Search(source, picture, row, column, -1, candidates.First, candidates.Second);
@@ -483,79 +494,8 @@ internal sealed class Vp5Encoder {
     return _FindLeaf(tree, node + tree[node].Value, value, path, depth + 1);
   }
 
-  private void _InitializeDefaultModels() {
-    for (var component = 0; component < 2; ++component) {
-      this._model.VectorSign[component] = 0x80;
-      this._model.VectorDeltaCoded[component] = 0x80;
-      this._model.VectorLowBits[component, 0] = 0x55;
-      this._model.VectorLowBits[component, 1] = 0x80;
-      for (var node = 0; node < 7; ++node)
-        this._model.VectorHighBits[component, node] = 0x80;
-    }
 
-    for (var context = 0; context < 3; ++context)
-    for (var type = 0; type < 10; ++type)
-    for (var statistic = 0; statistic < 2; ++statistic)
-      this._model.TypeStats[context, type, statistic] = Vp5Tables.DefaultMacroblockTypeStats[context, type, statistic];
-  }
 
-  private void _ComputeTypeProbabilities() {
-    Span<int> weights = stackalloc int[10];
-    for (var context = 0; context < 3; ++context) {
-      for (var type = 0; type < 10; ++type)
-        weights[type] = 100 * this._model.TypeStats[context, type, 1];
-
-      for (var previous = 0; previous < 10; ++previous) {
-        var saved = weights[previous];
-        weights[previous] = 0;
-
-        var p02 = weights[0] + weights[2];
-        var p34 = weights[3] + weights[4];
-        var p0234 = p02 + p34;
-        var p17 = weights[1] + weights[7];
-        var p56 = weights[5] + weights[6];
-        var p89 = weights[8] + weights[9];
-        var p5689 = p56 + p89;
-        var p156789 = p17 + p5689;
-        var same = this._model.TypeStats[context, previous, 0];
-        var other = this._model.TypeStats[context, previous, 1];
-
-        this._model.TypeProbabilities[context, previous, 0] = (byte)(255 - 255 * same / (1 + same + other));
-        this._model.TypeProbabilities[context, previous, 1] = (byte)(1 + 255 * p0234 / (1 + p0234 + p156789));
-        this._model.TypeProbabilities[context, previous, 2] = (byte)(1 + 255 * p02 / (1 + p0234));
-        this._model.TypeProbabilities[context, previous, 3] = (byte)(1 + 255 * p17 / (1 + p156789));
-        this._model.TypeProbabilities[context, previous, 4] = (byte)(1 + 255 * weights[0] / (1 + p02));
-        this._model.TypeProbabilities[context, previous, 5] = (byte)(1 + 255 * weights[3] / (1 + p34));
-        this._model.TypeProbabilities[context, previous, 6] = (byte)(1 + 255 * weights[1] / (1 + p17));
-        this._model.TypeProbabilities[context, previous, 7] = (byte)(1 + 255 * p56 / (1 + p5689));
-        this._model.TypeProbabilities[context, previous, 8] = (byte)(1 + 255 * weights[5] / (1 + p56));
-        this._model.TypeProbabilities[context, previous, 9] = (byte)(1 + 255 * weights[8] / (1 + p89));
-
-        weights[previous] = saved;
-      }
-    }
-  }
-
-  private void _ComputeCoefficientContexts() {
-    for (var planeType = 0; planeType < 2; ++planeType)
-    for (var context = 0; context < 36; ++context)
-    for (var node = 0; node < 5; ++node) {
-      var scaled = (this._model.DcValue[planeType, node] * Vp5Tables.DcContextLinear[node, context, 0] + 128) >> 8;
-      this._model.DcCodingType[planeType, context, node] =
-        (byte)Math.Clamp(scaled + Vp5Tables.DcContextLinear[node, context, 1], 1, 254);
-    }
-
-    for (var codeType = 0; codeType < 3; ++codeType)
-    for (var planeType = 0; planeType < 2; ++planeType)
-    for (var group = 0; group < 3; ++group)
-    for (var context = 0; context < 6; ++context)
-    for (var node = 0; node < 5; ++node) {
-      var scaled = (this._model.RunAcValue[planeType, codeType, group, node]
-        * Vp5Tables.AcContextLinear[codeType, group, node, context, 0] + 128) >> 8;
-      this._model.AcCodingType[planeType, codeType, group, context, node] =
-        (byte)Math.Clamp(scaled + Vp5Tables.AcContextLinear[codeType, group, node, context, 1], 1, 254);
-    }
-  }
 
   private void _ResetDirectCurrentPrediction() {
     Array.Clear(this._previousDc);
