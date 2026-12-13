@@ -37,9 +37,9 @@ public sealed class MxpegVideoEncoder : IVideoCodecEncoder<MxpegVideoEncoder> {
     if (frame.Width != this._stream.Width || frame.Height != this._stream.Height || !frame.HasEnoughPixelData)
       throw new InvalidDataException("MxPEG input does not match the encoder's dimensions or is truncated.");
 
-    var full = JpegManagedEncoder.Encode(frame.ToRgb24(), frame.Width, frame.Height, 85,
-      JpegMode.Baseline, JpegSubsampling.Chroma420, optimizeHuffman: false, isGrayscale: false);
-    var current = JpegCoefficientExtractor.Extract(full);
+    var current = JpegManagedEncoder.BuildImage(frame.ToRgb24(), frame.Width, frame.Height, 85,
+      JpegMode.Baseline, JpegSubsampling.Chroma420, isGrayscale: false);
+    var full = JpegCoefficientWriter.Write(current, JpegMode.Baseline, optimizeHuffman: false, stripMetadata: true);
     var key = this._previous == null || this._sinceKey >= 29;
     var bytes = full;
     if (!key) {
@@ -91,6 +91,14 @@ public sealed class MxpegVideoEncoder : IVideoCodecEncoder<MxpegVideoEncoder> {
     };
     JpegMarkerWriter.WriteSos(output, scan);
     var writer = new JpegBitWriter(output);
+    var dc = new[] {
+      _Table(JpegStandardTables.DcLuminanceBits, JpegStandardTables.DcLuminanceValues),
+      _Table(JpegStandardTables.DcChrominanceBits, JpegStandardTables.DcChrominanceValues),
+    };
+    var ac = new[] {
+      _Table(JpegStandardTables.AcLuminanceBits, JpegStandardTables.AcLuminanceValues),
+      _Table(JpegStandardTables.AcChrominanceBits, JpegStandardTables.AcChrominanceValues),
+    };
     var predictors = new int[3];
     for (var tile = 0; tile < count; ++tile) {
       if ((mxm[12 + (tile >> 3)] & (128 >> (tile & 7))) == 0)
@@ -101,15 +109,21 @@ public sealed class MxpegVideoEncoder : IVideoCodecEncoder<MxpegVideoEncoder> {
         for (var y = 0; y < factor; ++y)
           for (var x = 0; x < factor; ++x) {
             var coefficients = current.ComponentData[ci].Blocks[tile / cols * factor + y][tile % cols * factor + x].Coefficients;
-            JpegHuffmanEncoder.EncodeDc(writer, current.DcHuffmanTables[table], coefficients[0] - predictors[ci]);
+            JpegHuffmanEncoder.EncodeDc(writer, dc[table], coefficients[0] - predictors[ci]);
             predictors[ci] = coefficients[0];
-            JpegHuffmanEncoder.EncodeAcBlock(writer, current.AcHuffmanTables[table], coefficients, 1, 63);
+            JpegHuffmanEncoder.EncodeAcBlock(writer, ac[table], coefficients, 1, 63);
           }
       }
     }
     writer.FlushBits();
     JpegMarkerWriter.WriteEoi(output);
     return output.ToArray();
+  }
+
+  private static JpegHuffmanTable _Table(byte[] bits, byte[] values) {
+    var table = new JpegHuffmanTable { Bits = bits, Values = values };
+    table.BuildTables();
+    return table;
   }
 
   private static bool _Changed(JpegImage current, JpegImage previous, int tileX, int tileY) {

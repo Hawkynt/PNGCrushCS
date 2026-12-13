@@ -35,6 +35,17 @@ internal static class JpegManagedEncoder {
     IReadOnlyList<JpegMarkerSegment>? metadataSegments = null,
     IReadOnlyList<int[]>? quantTablesNatural = null
   ) {
+    var image = BuildImage(rgbPixelData, width, height, quality, mode, subsampling, isGrayscale, metadataSegments, quantTablesNatural);
+    return JpegCoefficientWriter.Write(image, mode, optimizeHuffman, stripMetadata);
+  }
+
+  /// <summary>Builds quantised component blocks before choosing the entropy scan layout.</summary>
+  internal static JpegImage BuildImage(
+    byte[] rgbPixelData, int width, int height, int quality, JpegMode mode,
+    JpegSubsampling subsampling, bool isGrayscale,
+    IReadOnlyList<JpegMarkerSegment>? metadataSegments = null,
+    IReadOnlyList<int[]>? quantTablesNatural = null
+  ) {
     ArgumentNullException.ThrowIfNull(rgbPixelData);
     ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
     ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
@@ -98,7 +109,7 @@ internal static class JpegManagedEncoder {
     if (metadataSegments != null)
       image.MarkerSegments.AddRange(metadataSegments);
 
-    return JpegCoefficientWriter.Write(image, mode, optimizeHuffman, stripMetadata);
+    return image;
   }
 
   private static int[] _NaturalToZigzag(int[] natural) {

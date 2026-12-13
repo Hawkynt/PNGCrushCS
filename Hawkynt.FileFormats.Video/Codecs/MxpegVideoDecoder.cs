@@ -19,6 +19,7 @@ public sealed class MxpegVideoDecoder : IVideoCodecDecoder<MxpegVideoDecoder> {
   private JpegHuffmanTable[] _dc = _Tables(true);
   private JpegHuffmanTable[] _ac = _Tables(false);
   private byte[][]? _planes;
+  private bool[]? _coverage;
   private int _restart;
 
   public static string CodecName => "Mobotix MxPEG";
@@ -44,7 +45,7 @@ public sealed class MxpegVideoDecoder : IVideoCodecDecoder<MxpegVideoDecoder> {
   public bool TryDecode(CodedPacket packet, out RawImage frame) {
     frame = null!;
     if (packet.Data.IsEmpty) {
-      if (this._planes == null || this._header == null)
+      if (this._planes == null || this._header == null || this._coverage != null)
         return false;
       frame = _Picture(this._header, this._planes);
       return true;
@@ -118,26 +119,35 @@ public sealed class MxpegVideoDecoder : IVideoCodecDecoder<MxpegVideoDecoder> {
           var rows = (header.Height + 15) / 16;
           if (mask != null) {
             _Require(cols == maskCols && rows == maskRows, "MXM dimensions disagree with SOF");
-            if (this._planes == null || this._header == null)
-              return false;
-            _Require(this._header.Width == header.Width && this._header.Height == header.Height, "delta changes resolution");
+            if (this._header != null)
+              _Require(this._header.Width == header.Width && this._header.Height == header.Height, "delta changes resolution");
           }
           _Require(payload.Length == 10 && payload[0] == 3, "expected one interleaved baseline scan");
           var scan = JpegMarkerParser.ParseSos(data, start);
           _Require(scan.SpectralStart == 0 && scan.SpectralEnd == 63 &&
             scan.SuccessiveApproxHigh == 0 && scan.SuccessiveApproxLow == 0, "non-baseline scan");
-          var planes = mask == null
+          var planes = mask == null || this._planes == null
             ? new[] { new byte[cols * rows * 256], new byte[cols * rows * 64], new byte[cols * rows * 64] }
-            : new[] { (byte[])this._planes![0].Clone(), (byte[])this._planes[1].Clone(), (byte[])this._planes[2].Clone() };
+            : new[] { (byte[])this._planes[0].Clone(), (byte[])this._planes[1].Clone(), (byte[])this._planes[2].Clone() };
           _DecodeScan(data, end, header, scan, quant, dc, ac, restart, mask, planes, cols, rows);
-          frame = _Picture(header, planes);
+          bool[]? coverage = null;
+          if (mask != null && (this._planes == null || this._coverage != null)) {
+            coverage = this._coverage == null ? new bool[cols * rows] : (bool[])this._coverage.Clone();
+            for (var tile = 0; tile < coverage.Length; ++tile)
+              coverage[tile] |= (mask[tile >> 3] & (128 >> (tile & 7))) != 0;
+            if (Array.TrueForAll(coverage, static present => present))
+              coverage = null;
+          }
+          if (coverage == null)
+            frame = _Picture(header, planes);
           this._header = header;
           this._quant = quant;
           this._dc = dc;
           this._ac = ac;
           this._restart = restart;
           this._planes = planes;
-          return true;
+          this._coverage = coverage;
+          return coverage == null;
         default:
           if (marker is >= 0xC0 and <= 0xCF)
             throw new NotSupportedException("MxPEG only supports baseline Huffman JPEG.");
