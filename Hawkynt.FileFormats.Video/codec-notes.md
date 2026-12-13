@@ -6048,3 +6048,7 @@ All ten encoders are this package's own clean-room inverses of the corresponding
 ## 📜 License
 
 LGPL-3.0-or-later.
+
+## Vianet LSVX / LSVM — conventional subset (issue #1498)
+
+The five-byte envelope, optional eight-byte extension and wavelet picture code are documented in [Kostya's investigation](https://codecs.multimedia.cx/2022/11/looking-again-at-lsvx/) and [MultimediaWiki](https://wiki.multimedia.cx/index.php/Lightning_Strike_Video_Codec). See [the subset specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/lsvx-spec.md). The managed conventional picture path reuses H.263 reconstruction; synthetic fixtures check it against that shared decoder, not an external oracle. The archive index was accessible, but the sample download and vendor DLL execution were unavailable. No vendor BGR24 measurements, performance claims or encoder interoperability claims are made. The wavelet, scanline fill and encoder paths remain open.
