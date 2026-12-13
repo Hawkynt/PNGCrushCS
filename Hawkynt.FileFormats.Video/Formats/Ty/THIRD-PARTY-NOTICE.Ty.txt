@@ -1,0 +1,9 @@
+TiVo TY demultiplexing
+
+Based on FFmpeg libavformat/ty.c (https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/ty.c).
+Copyright (c) 2005 VLC authors and VideoLAN
+Copyright (c) 2005 by Neal Symms (tivo@freakinzoo.com)
+Based on code by Christopher Wingert for tivo-mplayer, February 2003
+Copyright (c) 2017 Paul B Mahol
+Licensed under GNU LGPL version 2.1 or (at your option) any later version.
+See https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html and the repository LICENSE.

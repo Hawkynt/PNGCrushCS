@@ -5431,6 +5431,10 @@ The independently documented [16-camera sample](https://github.com/tracewind-wor
 
 Sourcing rung 4: the published [VGM layout](https://wiki.multimedia.cx/index.php?title=VGM&oldid=15527) is a reverse-engineering description by [Kostya Shishkov](https://codecs.multimedia.cx/2021/02/done-with-vgm-xvd/), not a normative vendor specification. No licence-compatible demuxer was found, and no third-party implementation code was reused. The [native corpus](https://samples.ffmpeg.org/internets/bha-xvd-vg2/) lists both VGM1 and VGM2 files; the VTLP-VGPX archive contains AVI instead. Binary sample retrieval and vendor playback could not be performed. Unit fixtures are independent handwritten examples of the documented framing, not measurements from an external oracle. They cover stream declarations, geometry, millisecond timestamps, both byte orders, packet-size field widths, repeatable traversal and malformed input. No claim is made for index semantics, key-frame detection, the proprietary codecs, muxing or viewer playback. See [SPEC.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Vgm/SPEC.md) for precise limitations.
 
+### TiVo TY stream
+
+Rung 1: the record header layout, PES conventions and AC-3 padding rule were adapted from FFmpeg's LGPL-2.1-or-later [ty.c](https://ffmpeg.org/doxygen/trunk/ty_8c_source.html). Constructed records exercise split PES, continuation across chunks, PTS, captions and corrupt tables. No real-sample or external oracle results are claimed; compare the elementary streams and packet timing with FFmpeg using the [TiVo corpus](https://samples.ffmpeg.org/TiVo/). No public muxer is available. See the [specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Ty/SPEC.md).
+
 ## 📜 License
 
 LGPL-3.0-or-later.
