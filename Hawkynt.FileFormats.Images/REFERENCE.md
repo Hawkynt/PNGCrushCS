@@ -41125,6 +41125,25 @@ Implements `IBinarySerializable<XcursorTocEntry>`, `IEquatable<XcursorTocEntry>`
 | --- | --- | --- |
 | `ToBytes` | `static byte[] ToBytes(XcursorFile file)` |  |
 
+### Namespace `FileFormat.XeroxDoodleBrush`
+
+[`XeroxDoodleBrushFile`](#xeroxdoodlebrushfile)
+
+#### `XeroxDoodleBrushFile`
+
+Implements `IEquatable<XeroxDoodleBrushFile>`, `IImageFormatMetadata<XeroxDoodleBrushFile>`, `IImageFormatReader<XeroxDoodleBrushFile>`, `IImageFormatWriter<XeroxDoodleBrushFile>`, `IImageFromRawImage<XeroxDoodleBrushFile>`, `IImageInfoReader<XeroxDoodleBrushFile>`, `IImageToRawImage<XeroxDoodleBrushFile>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Height` | `int Height { get; init; }` |  |
+| `PixelData` | `byte[] PixelData { get; init; }` |  |
+| `Width` | `int Width { get; init; }` |  |
+| `FromRawImage` | `static XeroxDoodleBrushFile FromRawImage(RawImage image)` |  |
+| `FromSpan` | `static XeroxDoodleBrushFile FromSpan(ReadOnlySpan<byte> data)` |  |
+| `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` |  |
+| `ToBytes` | `static byte[] ToBytes(XeroxDoodleBrushFile file)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(XeroxDoodleBrushFile file)` |  |
+
 ### Namespace `FileFormat.Ximage`
 
 [`XimageFile`](#ximagefile) · [`XimageReader`](#ximagereader) · [`XimageWriter`](#ximagewriter)
@@ -43670,49 +43689,50 @@ Implements `IEquatable<FormatEntry>`.
 | `XbmColor` | `865` |  |
 | `Xcf` | `866` |  |
 | `Xcursor` | `867` |  |
-| `Ximage` | `868` |  |
-| `XionicsSmp` | `869` |  |
-| `XlPaint` | `870` |  |
-| `Xld4` | `871` |  |
-| `Xpm` | `872` |  |
-| `XvThumbnail` | `873` |  |
-| `Xwd` | `874` |  |
-| `Xyz` | `875` |  |
-| `Ybm` | `876` |  |
-| `YuvRaw` | `877` |  |
-| `ZeissBivas` | `878` |  |
-| `ZeissLsm` | `879` |  |
-| `Zinc` | `880` |  |
-| `ZonerBrush` | `881` |  |
-| `Zoom4` | `882` |  |
-| `Zoomatic` | `883` |  |
-| `ZsStaffKid98` | `884` |  |
-| `Zx81` | `885` |  |
-| `ZxArtStudio` | `886` |  |
-| `ZxAttributes` | `887` |  |
-| `ZxAttributesGigascreen` | `888` |  |
-| `ZxBigFont` | `889` |  |
-| `ZxBorderMulticolor` | `890` |  |
-| `ZxBorderScreen` | `891` |  |
-| `ZxChrd` | `892` |  |
-| `ZxFlash` | `893` |  |
-| `ZxFont` | `894` |  |
-| `ZxGigascreen` | `895` |  |
-| `ZxMlg` | `896` |  |
-| `ZxMultiArtist` | `897` |  |
-| `ZxMulticolor` | `898` |  |
-| `ZxNext` | `899` |  |
-| `ZxNextImage` | `900` |  |
-| `ZxPaintbrush` | `901` |  |
-| `ZxPaintyOne` | `902` |  |
-| `ZxRgb3` | `903` |  |
-| `ZxSnapshot` | `904` |  |
-| `ZxSpectrum` | `905` |  |
-| `ZxTimex` | `906` |  |
-| `ZxTrefiBorderScreen` | `907` |  |
-| `ZxTricolor` | `908` |  |
-| `ZxUlaPlus` | `909` |  |
-| `ZzRough` | `910` |  |
+| `XeroxDoodleBrush` | `868` |  |
+| `Ximage` | `869` |  |
+| `XionicsSmp` | `870` |  |
+| `XlPaint` | `871` |  |
+| `Xld4` | `872` |  |
+| `Xpm` | `873` |  |
+| `XvThumbnail` | `874` |  |
+| `Xwd` | `875` |  |
+| `Xyz` | `876` |  |
+| `Ybm` | `877` |  |
+| `YuvRaw` | `878` |  |
+| `ZeissBivas` | `879` |  |
+| `ZeissLsm` | `880` |  |
+| `Zinc` | `881` |  |
+| `ZonerBrush` | `882` |  |
+| `Zoom4` | `883` |  |
+| `Zoomatic` | `884` |  |
+| `ZsStaffKid98` | `885` |  |
+| `Zx81` | `886` |  |
+| `ZxArtStudio` | `887` |  |
+| `ZxAttributes` | `888` |  |
+| `ZxAttributesGigascreen` | `889` |  |
+| `ZxBigFont` | `890` |  |
+| `ZxBorderMulticolor` | `891` |  |
+| `ZxBorderScreen` | `892` |  |
+| `ZxChrd` | `893` |  |
+| `ZxFlash` | `894` |  |
+| `ZxFont` | `895` |  |
+| `ZxGigascreen` | `896` |  |
+| `ZxMlg` | `897` |  |
+| `ZxMultiArtist` | `898` |  |
+| `ZxMulticolor` | `899` |  |
+| `ZxNext` | `900` |  |
+| `ZxNextImage` | `901` |  |
+| `ZxPaintbrush` | `902` |  |
+| `ZxPaintyOne` | `903` |  |
+| `ZxRgb3` | `904` |  |
+| `ZxSnapshot` | `905` |  |
+| `ZxSpectrum` | `906` |  |
+| `ZxTimex` | `907` |  |
+| `ZxTrefiBorderScreen` | `908` |  |
+| `ZxTricolor` | `909` |  |
+| `ZxUlaPlus` | `910` |  |
+| `ZzRough` | `911` |  |
 
 #### `MagicSignature`
 
