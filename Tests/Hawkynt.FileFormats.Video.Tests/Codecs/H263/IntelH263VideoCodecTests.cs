@@ -98,11 +98,29 @@ public sealed class IntelH263VideoCodecTests {
     pb.Coded().Code("1").Code(extended ? "110" : "11").Bits(32, 6)
       .Code("11").Code("11").Code("11").Code("01110").NotCodedMacroblocks(47);
     Assert.That(decoder.TryDecode(new CodedPacket(0, pb.ToArray()), out var frame), Is.True);
-    Assert.That(frame.PixelData, Is.EqualTo(reference.PixelData));
-    Assert.That(decoder.TryDecode(new CodedPacket(0, new byte[8]), out _), Is.False);
+    Assert.That(frame.PixelData[0], Is.EqualTo(100), "BQUANT=10 gives a rounded DC residual of four");
+    Assert.That(frame.PixelData[8], Is.EqualTo(96));
+    Assert.That(decoder.TryDecode(new CodedPacket(0, Array.Empty<byte>()), out var dropped), Is.True);
+    Assert.That(dropped.PixelData, Is.EqualTo(frame.PixelData), "drop repeats B, not the reference");
+    Assert.That(decoder.TryDecode(new CodedPacket(0, new byte[8]), out var p), Is.True);
+    Assert.That(p.PixelData, Is.EqualTo(reference.PixelData));
     var next = new H263TestStream().PictureHeader(1, isIntra: false).NotCodedMacroblocks(48).ToArray();
     Assert.That(decoder.TryDecode(new CodedPacket(0, next), out var after), Is.True);
     Assert.That(after.PixelData, Is.EqualTo(reference.PixelData));
+  }
+
+  [Test]
+  public void GivenPbWithoutDummy_WhenFlushing_ThenTheFinalPIsReturned() {
+    var decoder = IntelH263VideoDecoder.Create(_Stream(128, 96));
+    var intra = new H263TestStream().PictureHeader(1).FlatIntraMacroblocks(48, 96).ToArray();
+    Assert.That(decoder.TryDecode(new CodedPacket(0, intra), out _), Is.True);
+    var pb = new H263TestStream().Bits(0x20, 22).Bits(2, 8).Code("10000 001 10001")
+      .Bits(8, 5).Bits(0, 1).Bits(1, 3).Bits(0, 2).Bits(0, 1).NotCodedMacroblocks(48).ToArray();
+    Assert.That(decoder.TryDecode(new CodedPacket(0, pb), out _), Is.True);
+    var tail = System.Linq.Enumerable.ToArray(decoder.Flush());
+    Assert.That(tail.Length, Is.EqualTo(1));
+    Assert.That(tail[0].PixelData[0], Is.EqualTo(96));
+    Assert.That(decoder.Flush(), Is.Empty);
   }
 
   [Test]
