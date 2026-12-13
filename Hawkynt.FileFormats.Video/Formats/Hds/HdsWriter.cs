@@ -109,7 +109,7 @@ public sealed class HdsWriter : IVideoContainerWriter<HdsWriter> {
       var bytes = fragments.Sum(f => (long)f.Bytes.Length);
       var span = end - fragments[0].Index.Timestamp;
       var bitrate = Math.Max(1L, (long)((UInt128)(ulong)bytes * 8 / Math.Max(1UL, span)));
-      var media = new XElement(_NS + "media", new XAttribute("url", prefix),
+      var media = new XElement(_NS + "media", new XAttribute("url", Uri.EscapeDataString(prefix)),
         new XAttribute("bootstrapInfoId", bootstrapId), new XAttribute("bitrate", bitrate));
       if (metadata != null)
         media.Add(new XElement(_NS + "metadata", Convert.ToBase64String(metadata)));
@@ -151,6 +151,7 @@ public sealed class HdsWriter : IVideoContainerWriter<HdsWriter> {
     using var body = new MemoryStream();
     uint start = 0, last = 0, lastDelta = 1;
     var havePackets = false;
+    var seenTimestamp = false;
     var haveVideo = false;
 
     void Flush(uint end) {
@@ -180,7 +181,7 @@ public sealed class HdsWriter : IVideoContainerWriter<HdsWriter> {
       }
       var timestamp = _Timestamp(tag);
       var key = kind == 9 && payload.Length > 0 && (payload[0] >> 4) == 1;
-      if (havePackets && timestamp < last)
+      if (seenTimestamp && timestamp < last)
         throw new NotSupportedException("HDS muxing requires packets in nondecreasing decode time within a rendition.");
 
       if (havePackets && timestamp - start >= _TARGET_DURATION && (key || !hasVideo))
@@ -201,9 +202,10 @@ public sealed class HdsWriter : IVideoContainerWriter<HdsWriter> {
         haveVideo = true;
       }
 
-      if (timestamp > last && body.Length > 0)
+      if (seenTimestamp && timestamp > last)
         lastDelta = timestamp - last;
       last = timestamp;
+      seenTimestamp = true;
       body.Write(tag);
     }
 
