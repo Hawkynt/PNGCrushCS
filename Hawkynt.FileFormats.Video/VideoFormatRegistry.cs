@@ -184,8 +184,8 @@ public static class VideoFormatRegistry {
   /// By the bytes only. An extension is a hint a person typed and a container that went by it would
   /// be wrong about every file that was renamed; the signature is what the writer actually wrote.
   /// <para/>
-  /// Callers hand whole files to this, so only the head of what arrives is looked at and none of it
-  /// is copied. Every signature this can decide on lives in the first few bytes.
+  /// Callers hand whole files to this. Most signatures are in the first few bytes; Filmstrip has a
+  /// trailer and SMV follows WAVE audio. None of the input is copied.
   /// </remarks>
   public static VideoFormat Detect(ReadOnlyMemory<byte> data) {
     // SMV's video header follows the WAVE audio, potentially megabytes beyond the sniff window.
@@ -223,7 +223,7 @@ public static class VideoFormatRegistry {
     return VideoFormat.Unknown;
   }
 
-  /// <summary>Identifies the container a file belongs to, reading only its head (and trailer when needed).</summary>
+  /// <summary>Identifies the container a file belongs to, reading its head (and trailer or SMV chunk headers when needed).</summary>
   public static VideoFormat Detect(FileInfo file) {
     ArgumentNullException.ThrowIfNull(file);
     if (!file.Exists)

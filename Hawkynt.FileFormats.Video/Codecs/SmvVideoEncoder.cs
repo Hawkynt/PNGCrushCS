@@ -49,6 +49,8 @@ public sealed class SmvVideoEncoder : IVideoCodecEncoder<SmvVideoEncoder> {
       throw new InvalidOperationException("SMV encoder has been flushed.");
     if (frame.Width != this._stream.Width || frame.Height != this._stream.Height || !frame.HasEnoughPixelData)
       throw new InvalidDataException("SMV encoder received a picture with invalid dimensions or pixels.");
+    if (presentationTimestamp is { } pts && pts != this._ordinal + this._filled)
+      throw new InvalidDataException("SMV requires contiguous frame-ordinal timestamps starting at zero.");
     if (this._ordinal + this._filled >= SmvJpegLayout.MaxU24)
       throw new InvalidDataException("SMV frame count exceeds the 24-bit header field.");
 
