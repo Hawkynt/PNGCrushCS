@@ -49,6 +49,39 @@ public sealed class VideoServiceTests {
     => VideoFormatRegistry.DecodeFrames(new FileInfo(file.FullName)).Select(static f => f.Image.ToRgb24()).ToList();
 
   [Test]
+  public void FicAviOpensStepsAndRemuxesWithoutAnEncoder() {
+    using var scratch = new ScratchFolder("video-fic");
+    var tag = CodecTag.FromCharacters("FICV");
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = tag, Handler = tag,
+      Width = 16, Height = 16, BitsPerPixel = 24,
+      TimeBase = new Rational(1, 10), FrameRate = new Rational(10, 1),
+    };
+    var key = new byte[37];
+    new byte[] { 0, 0, 1, 70, 73, 67, 86 }.CopyTo(key, 0);
+    key[13] = key[23] = 1;
+    var repeat = (byte[])key.Clone();
+    repeat[17] = 1;
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "fic.avi"));
+    File.WriteAllBytes(file.FullName, VideoFormatRegistry.Mux(VideoFormat.Avi, [stream], [
+      new CodedPacket(0, key, 0, 0, 1, IsKeyFrame: true),
+      new CodedPacket(0, repeat, 1, 1, 1),
+    ]));
+
+    var video = VideoService.Open(file);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.CodecName, Is.EqualTo("Mirillis FIC"));
+    Assert.That(video.FrameCount, Is.EqualTo(2));
+    var last = video.Frame(1)!.ToRgb24();
+    Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(last));
+
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "fic.mkv"));
+    var result = VideoService.Convert(file, VideoFormat.Matroska, null, target, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(target), Is.EqualTo(_Frames(file)));
+  }
+
+  [Test]
   public void AVideoOpensWithOneFramePerPictureAndItsOwnFrameRate() {
     using var scratch = new ScratchFolder("video-open");
     var (file, pictures) = _Film(scratch.Directory, "clip.avi");
