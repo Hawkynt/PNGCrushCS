@@ -97,6 +97,15 @@ public sealed class BlackmagicRawVideoDecoder : IVideoCodecDecoder<BlackmagicRaw
       _Require(i == 0 || offsets[i] > offsets[i - 1], "unordered tile offsets");
     }
 
+    // Even four zero-coefficient blocks and the side byte require 32 bits per macroblock.
+    // Reject impossible geometry before allocating the picture.
+    for (var x = 0; x < columns; ++x)
+      for (var y = 0; y < rows; ++y) {
+        var index = x * rows + y;
+        var blocks = (tileX[x + 1] - tileX[x]) / 16 * (Math.Min(tileHeight, height - y * tileHeight) / 8);
+        _Require((long)offsets[index + 1] - offsets[index] >= (long)blocks * 4, "tile is too short for its macroblocks");
+      }
+
     Span<long> quant = stackalloc long[96];
     var scale = (int)data[0x109];
     for (var i = 0; i < quant.Length; ++i)
@@ -148,8 +157,8 @@ public sealed class BlackmagicRawVideoDecoder : IVideoCodecDecoder<BlackmagicRaw
       }
   }
 
-  private static void _ReadBlock(ref _Bits bits, Span<double> coefficients, ReadOnlySpan<int> scan,
-    ReadOnlySpan<long> quant, ref long predictor) {
+  private static void _ReadBlock(scoped ref _Bits bits, scoped Span<double> coefficients, scoped ReadOnlySpan<int> scan,
+    scoped ReadOnlySpan<long> quant, scoped ref long predictor) {
     coefficients.Clear();
     var dc = bits.Symbol(BlackmagicRawTables.Dc, 13);
     if (dc != 0) {
