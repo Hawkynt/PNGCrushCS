@@ -32440,7 +32440,7 @@ Implements `IEquatable<Q0File>`, `IImageFormatMetadata<Q0File>`, `IImageFormatRe
 
 #### `QdvImageFile`
 
-Implements `IEquatable<QdvImageFile>`, `IImageFormatMetadata<QdvImageFile>`, `IImageFormatReader<QdvImageFile>`, `IImageFormatWriter<QdvImageFile>`, `IImageFromRawImage<QdvImageFile>`, `IImageToRawImage<QdvImageFile>`.
+Implements `IEquatable<QdvImageFile>`, `IImageFormatMetadata<QdvImageFile>`, `IImageFormatReader<QdvImageFile>`, `IImageFormatWriter<QdvImageFile>`, `IImageFromRawImage<QdvImageFile>`, `IImageInfoReader<QdvImageFile>`, `IImageToRawImage<QdvImageFile>`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
@@ -32455,6 +32455,8 @@ Implements `IEquatable<QdvImageFile>`, `IImageFormatMetadata<QdvImageFile>`, `II
 | `PixelData` | `byte[] PixelData { get; init; }` |  |
 | `Width` | `int Width { get; init; }` |  |
 | `FromRawImage` | `static QdvImageFile FromRawImage(RawImage image)` |  |
+| `FromRawImage` | `static QdvImageFile FromRawImage(RawImage image, bool compactPalette)` |  |
+| `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` |  |
 | `ToRawImage` | `static RawImage ToRawImage(QdvImageFile file)` |  |
 
 #### `QdvImageReader`
