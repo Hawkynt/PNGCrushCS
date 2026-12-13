@@ -80,6 +80,25 @@ public sealed class MimicVideoCodecTests {
   }
 
   [Test]
+  public void FirstAcCoefficientUsesVerticalScanAndSignedAmplitude() {
+    var decoder = MimicVideoDecoder.Create(_Stream());
+    var header = _FlatPacket(0, 0, 0).Data.Span[..20].ToArray();
+    header[16] = 2;
+    // DC=100, VLC 00 (one-bit amplitude, no run), amplitude 1 (+1).
+    // All subsequent blocks have DC=100 followed by EOB 1010.
+    var syntax = "01100100001" + string.Concat(Enumerable.Repeat("011001001010", 459));
+    var payload = new byte[((syntax.Length + 31) / 32) * 4];
+    for (var i = 0; i < syntax.Length; ++i)
+      if (syntax[i] == '1')
+        payload[(i / 32) * 4 + 3 - (i % 32) / 8] |= (byte)(1 << (7 - i % 8));
+
+    Assert.That(decoder.TryDecode(new(0, header.Concat(payload).ToArray()), out var frame), Is.True);
+    Assert.That(frame.PixelData[119 * 160], Is.EqualTo(103));
+    Assert.That(frame.PixelData[112 * 160], Is.EqualTo(97));
+    Assert.That(frame.PixelData[119 * 160 + 8], Is.EqualTo(100));
+  }
+
+  [Test]
   public void OlderReferenceAndEmptyRepeatDoNotAliasDisplayedPixels() {
     var decoder = MimicVideoDecoder.Create(_Stream());
     Assert.That(decoder.TryDecode(_FlatPacket(40, 90, 150), out var first), Is.True);

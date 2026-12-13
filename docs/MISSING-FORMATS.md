@@ -997,7 +997,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | LEAD MCMW wavelet (LCW2) | Codec | `LCW2` | decode + encode | missing | low | [#1451](https://github.com/Hawkynt/PNGCrushCS/issues/1451) |
 | Matrox MPEG-2 I-frame-only elementary (MMIF) | Codec | `MMIF` | decode + encode | missing | low | [#1454](https://github.com/Hawkynt/PNGCrushCS/issues/1454) |
 | MidiVid 3.0 | Codec | `.avi` | decode + encode | missing | low | [#1457](https://github.com/Hawkynt/PNGCrushCS/issues/1457) |
-| Mimic (MSN Messenger webcam) | Codec | `.cam` | decode + encode | missing | low | [#1460](https://github.com/Hawkynt/PNGCrushCS/issues/1460) |
+| Mimic (MSN Messenger webcam) | Codec | `.cam` | decode + encode | partial (independent verification pending) | low | [#1460](https://github.com/Hawkynt/PNGCrushCS/issues/1460) |
 | Mobotix MxPEG | Codec | `.mxg` | decode + encode | partial | low | [#1464](https://github.com/Hawkynt/PNGCrushCS/issues/1464) |
 | Motion Pixels Video | Codec | `.mvi`, `.avi` | decode + encode | missing | low | [#1467](https://github.com/Hawkynt/PNGCrushCS/issues/1467) |
 | MSU Lossless Video Codec | Codec | `MSUD` | decode + encode | missing | low | [#1469](https://github.com/Hawkynt/PNGCrushCS/issues/1469) |

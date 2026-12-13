@@ -851,7 +851,7 @@ public sealed class EncoderOracleTests {
     var detail = "no size and no container this encoder takes produced a file";
 
     try {
-      foreach (var (width, height) in sizes ?? _Sizes)
+      foreach (var (width, height) in sizes ?? (entry.CodecName == "Mimic" ? [(160, 120), (320, 240)] : _Sizes))
       foreach (var picture in _Pictures(width, height)) {
         if (_Encode(entry, width, height, picture) is not var (described, packets) || packets.Count == 0)
           continue;
