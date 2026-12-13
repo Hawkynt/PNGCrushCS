@@ -87,6 +87,32 @@ public sealed class MlvContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void GivenAveragedFrameAndDarkCalibration_WhenRemuxed_ThenCalibrationIsNotASecondVideoFrame() {
+    var dark = _Block("DARK", 84 + 28, ulong.MaxValue);
+    BinaryPrimitives.WriteUInt32LittleEndian(dark.AsSpan(16), 32);
+    BinaryPrimitives.WriteUInt16LittleEndian(dark.AsSpan(24), 8);
+    BinaryPrimitives.WriteUInt16LittleEndian(dark.AsSpan(26), 2);
+    BinaryPrimitives.WriteUInt32LittleEndian(dark.AsSpan(28), 8);
+    BinaryPrimitives.WriteUInt32LittleEndian(dark.AsSpan(32), 2);
+    BinaryPrimitives.WriteUInt32LittleEndian(dark.AsSpan(36), 14);
+    BinaryPrimitives.WriteUInt32LittleEndian(dark.AsSpan(44), 16383);
+    var sensor = Enumerable.Range(0, 28).Select(i => (byte)i).ToArray();
+    sensor.CopyTo(dark, 84);
+    var file = _Header(1, 0, 1, 0).Concat(_RawInfo(14)).Concat(dark)
+      .Concat(_Frame("VIDF", 32, 0, sensor, 0)).ToArray();
+    var clip = MlvContainer.FromBytes(file);
+    var packet = MlvContainer.ReadPackets(clip).Single();
+    Assert.That(packet.PresentationTimestamp, Is.EqualTo(32));
+    Assert.That(MlvContainer.Streams(clip).Single().DeclaredFrameCount, Is.EqualTo(1));
+    Assert.That(MlvContainer.Metadata(clip).TextEntries.Any(e => e.Keyword == "samplesAveraged" && e.Text == "32"), Is.True);
+    var copy = MlvContainer.FromBytes(VideoIO.Mux<MlvWriter>(MlvContainer.Streams(clip),
+      MlvContainer.ReadPackets(clip), MlvContainer.Metadata(clip)));
+    Assert.That(copy.MetadataBlocks.Single(b => b.Type == "DARK").Data.ToArray(), Is.EqualTo(dark));
+    Assert.That(MlvContainer.ReadPackets(copy).Single().Data.ToArray(), Is.EqualTo(sensor));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void GivenTwoParts_WhenOpenedFromEitherFile_ThenBothFramesAreIndexed() {
     var folder = Directory.CreateTempSubdirectory("mlv-test-");
     try {

@@ -40,6 +40,7 @@
   <ItemGroup>
     <Compile Include="..\..\Crush.Viewer\ConversionService.cs" Link="Viewer\ConversionService.cs" />
     <Compile Include="..\..\Crush.Viewer\FolderModel.cs" Link="Viewer\FolderModel.cs" />
+    <Compile Include="..\..\Crush.Viewer\ImageBridge.Pixels.cs" Link="Viewer\ImageBridge.Pixels.cs" />
     <Compile Include="..\..\Crush.Viewer\ImageTransforms.cs" Link="Viewer\ImageTransforms.cs" />
     <Compile Include="..\..\Crush.Viewer\PageService.cs" Link="Viewer\PageService.cs" />
     <Compile Include="..\..\Crush.Viewer\PixelCommands.cs" Link="Viewer\PixelCommands.cs" />

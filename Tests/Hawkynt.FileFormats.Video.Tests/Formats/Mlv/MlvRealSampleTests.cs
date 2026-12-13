@@ -87,6 +87,20 @@ public sealed class MlvRealSampleTests {
     }
     Assert.That(packets, Is.Empty, "Extra packets not reported by ffprobe.");
     Assert.That((high << 16) | low, Is.EqualTo(0x937f8af3u), "Published FFmpeg FATE stream-copy CRC.");
+
+    // Real camera remux: compare the full original packet framing and calibration, not just pixels.
+    var original = MlvContainer.ReadPackets(clip).ToArray();
+    var metadata = MlvContainer.Metadata(clip);
+    var remux = MlvContainer.FromBytes(VideoIO.Mux<MlvWriter>(streams, original, metadata));
+    var copied = MlvContainer.ReadPackets(remux).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(copied.Select(p => (p.StreamIndex, p.PresentationTimestamp, p.DecodeTimestamp, p.Duration, p.IsKeyFrame)),
+        Is.EqualTo(original.Select(p => (p.StreamIndex, p.PresentationTimestamp, p.DecodeTimestamp, p.Duration, p.IsKeyFrame))));
+      Assert.That(copied.Select(p => p.Data.ToArray()), Is.EqualTo(original.Select(p => p.Data.ToArray())));
+      Assert.That(copied.Select(p => p.ContainerPrivateData.ToArray()), Is.EqualTo(original.Select(p => p.ContainerPrivateData.ToArray())));
+      Assert.That(remux.MetadataBlocks.Select(b => b.Data.ToArray()),
+        Is.EqualTo(clip.MetadataBlocks.Where(b => b.Type is not ("NULL" or "XREF")).Select(b => b.Data.ToArray())));
+    });
   }
 
   [TestCase(10)]
