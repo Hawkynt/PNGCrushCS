@@ -314,6 +314,17 @@ Where each one stopped, and what closed it, stays on record in
 The decoders with no encoder, and every container and codec the package does not register at all,
 are tracked one issue each in [`docs/MISSING-FORMATS.md`](https://github.com/Hawkynt/PNGCrushCS/blob/main/docs/MISSING-FORMATS.md).
 
+
+**ViVD / SoftMedia ViVD V2 (#1501)** remains unregistered for both decoding and encoding. The
+[ViVD wiki entry](https://wiki.multimedia.cx/index.php/ViVD) names `ViVD`; MPlayer's
+[VfW guide](https://www.mplayerhq.hu/DOCS/HTML/en/menc-feat-video-for-windows.html) names
+`GXVE` for `ViVD2.dll`. The latter is a candidate oracle, not evidence that the two tags
+share a bitstream. AVI demux/mux already preserves these literal tags and opaque packets without
+decoding them. Frame syntax and the codec-private extension layout are undocumented, and no
+vendor frame comparison has been performed. See the
+[ViVD investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#vivd--softmedia-vivd-v2-issue-1501)
+for provenance and the remaining work. Packet remuxing is not viewer playback or codec encoding.
+
 ### Adapted from somebody else's code, and named
 
 Forty-six decoders are adaptations of FFmpeg's own LGPL-2.1-or-later decoders rather than
