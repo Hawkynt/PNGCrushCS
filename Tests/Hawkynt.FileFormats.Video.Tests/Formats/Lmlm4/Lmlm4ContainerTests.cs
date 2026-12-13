@@ -102,6 +102,56 @@ public sealed class Lmlm4ContainerTests {
   }
 
   [Test]
+  [Category("Conformance")]
+  [Category("ExternalTool")]
+  public void FFmpegReadsTheSamePicturesFromConstructedRecordsAndElementaryStream() {
+    FFmpegOracle.RequireAvailable();
+    var encoder = VideoFormatRegistry.CreateEncoder(new() {
+      Index = 0,
+      Kind = MediaStreamKind.Video,
+      Codec = CodecTag.FromCharacters("mp4v"),
+      Width = 32,
+      Height = 24,
+      FrameRate = new Rational(25, 1),
+    });
+    var packets = new System.Collections.Generic.List<CodedPacket>();
+    for (var i = 0; i < 3; ++i) {
+      var rgb = Enumerable.Repeat((byte)(80 + i * 30), 32 * 24 * 3).ToArray();
+      var image = new RawImage { Width = 32, Height = 24, Format = PixelFormat.Rgb24, PixelData = rgb };
+      if (encoder.TryEncode(image, i, out var packet))
+        packets.Add(packet);
+    }
+    packets.AddRange(encoder.Flush());
+    var elementary = VideoFormatRegistry.Mux(VideoFormat.Mpeg4Video, [encoder.DescribeStream()], packets);
+    var rawContainer = FileFormat.Mpeg4Video.Mpeg4VideoContainer.FromBytes(elementary);
+    var rawPackets = FileFormat.Mpeg4Video.Mpeg4VideoContainer.ReadPackets(rawContainer).ToArray();
+    var recording = rawPackets.SelectMany(p => _Record(p.IsKeyFrame ? (ushort)0 : (ushort)1, p.Data.ToArray())).ToArray();
+
+    Assert.That(VideoFormatRegistry.Detect(recording), Is.EqualTo(VideoFormat.Lmlm4));
+    var demuxed = VideoFormatRegistry.ReadPackets(recording).ToArray();
+    Assert.That(demuxed.Select(p => p.Data.ToArray()), Is.EqualTo(rawPackets.Select(p => p.Data.ToArray())));
+    Assert.That(VideoFormatRegistry.DecodeFrames(recording).Count(), Is.EqualTo(3));
+
+    var dir = Directory.CreateTempSubdirectory("lmlm4-oracle");
+    try {
+      var capturePath = Path.Combine(dir.FullName, "clip.lmlm4");
+      var elementaryPath = Path.Combine(dir.FullName, "clip.m4v");
+      File.WriteAllBytes(capturePath, recording);
+      File.WriteAllBytes(elementaryPath, elementary);
+      var (probeOk, probeDetail) = FFmpegOracle.TryDecodeFirstFrame(capturePath, 32, 24, "lmlm4");
+      Assert.That(probeOk, Is.True, probeDetail);
+      var (rawOk, rawDetail, rawRgb) = FFmpegOracle.TryDecodeUnscaled(elementaryPath, "rgb24");
+      var (captureOk, captureDetail, captureRgb) = FFmpegOracle.TryDecodeUnscaled(capturePath, "rgb24");
+      Assert.That(rawOk, Is.True, rawDetail);
+      Assert.That(captureOk, Is.True, captureDetail);
+      Assert.That(captureRgb, Is.EqualTo(rawRgb));
+      Assert.That(captureRgb, Has.Length.EqualTo(3 * 32 * 24 * 3));
+    } finally {
+      try { dir.Delete(recursive: true); } catch { /* best effort */ }
+    }
+  }
+
+  [Test]
   [Category("Unit")]
   public void RegistryRecognizesReaderButDoesNotOfferWriter() {
     var entry = VideoFormatRegistry.GetEntry(VideoFormat.Lmlm4);
