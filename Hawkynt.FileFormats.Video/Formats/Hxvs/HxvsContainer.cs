@@ -208,32 +208,44 @@ public sealed class HxvsContainer : IVideoContainerReader<HxvsContainer> {
 
   private IEnumerable<CodedPacket> _Packets(int offset) {
     var video = new List<CodedPacket>();
-    var audio = new List<CodedPacket>();
+    var groupStart = 0;
     foreach (var record in this._Records(offset)) {
-      var packet = this._Packet(record);
       if (record.Audio) {
         if (video.Count == 0)
-          yield return packet;
-        else
-          audio.Add(packet);
+          yield return this._Packet(record);
         continue;
       }
 
+      var packet = this._Packet(record);
       if (video.Count != 0 && video[0].PresentationTimestamp != packet.PresentationTimestamp) {
         yield return _Join(video);
-        foreach (var sound in audio)
+        foreach (var sound in this._AudioBetween(groupStart, record.Offset))
           yield return sound;
         video.Clear();
-        audio.Clear();
       }
 
+      if (video.Count == 0)
+        groupStart = record.Offset;
       video.Add(packet);
     }
 
-    if (video.Count != 0)
-      yield return _Join(video);
-    foreach (var sound in audio)
+    if (video.Count == 0)
+      yield break;
+
+    yield return _Join(video);
+    foreach (var sound in this._AudioBetween(groupStart, this._end))
       yield return sound;
+  }
+
+  // The next video timestamp determines the access-unit boundary. Walk intervening sound
+  // again instead of retaining a potentially unbounded queue of audio packets in a long gap.
+  private IEnumerable<CodedPacket> _AudioBetween(int start, int end) {
+    foreach (var record in this._Records(start)) {
+      if (record.Offset >= end)
+        yield break;
+      if (record.Audio)
+        yield return this._Packet(record);
+    }
   }
 
   private static CodedPacket _Join(List<CodedPacket> video) {
@@ -260,6 +272,8 @@ public sealed class HxvsContainer : IVideoContainerReader<HxvsContainer> {
       return [];
 
     var span = this.Data.Span;
+    if (_U32(span, this._end + 4) != _INDEX_SIZE)
+      return [];
     var entries = new List<(int Offset, long Timestamp)>();
     uint origin = 0;
     uint? previousTime = null;
@@ -275,8 +289,11 @@ public sealed class HxvsContainer : IVideoContainerReader<HxvsContainer> {
         return [];
       if (entries.Count == 0)
         origin = record.Timestamp;
+      var timestamp = (long)origin + time;
+      if (timestamp != record.Timestamp)
+        return [];
       if (time != previousTime)
-        entries.Add(((int)offset, (long)origin + time));
+        entries.Add(((int)offset, timestamp));
       previousOffset = (int)offset;
       previousTime = time;
     }
