@@ -2986,7 +2986,7 @@ Implements `IVideoCodecDecoder<MvdvVideoDecoder>`.
 
 #### `MvdvVideoEncoder`
 
-Encodes independent MidiVid VQ vector-codebook pictures. External verification pending.
+Encodes MidiVid VQ vector-codebook pictures with optional LZSS and inter updates. External verification pending.
 
 Implements `IVideoCodecEncoder<MvdvVideoEncoder>`.
 

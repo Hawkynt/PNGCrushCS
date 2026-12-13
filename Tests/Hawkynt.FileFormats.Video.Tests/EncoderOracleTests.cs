@@ -402,10 +402,10 @@ public sealed class EncoderOracleTests {
     var decoder = FileFormat.Codecs.MvdvVideoDecoder.Create(encoder.DescribeStream());
     var packets = new List<CodedPacket>();
     var expected = new List<byte>();
-    for (var i = 0; i < 3; ++i) {
+    for (var i = 0; i < 4; ++i) {
       var pixels = new byte[width * height * 3];
       for (var j = 0; j < pixels.Length; ++j)
-        pixels[j] = (byte)((j * 17 + i * 31 + j / width * 7) & 255);
+        pixels[j] = (byte)((j * 17 + Math.Min(i, 2) * 31 + j / width * 7) & 255);
       var image = new RawImage { Width = width, Height = height, Format = PixelFormat.Yuv444P8, PixelData = pixels };
       Assert.That(encoder.TryEncode(image, i, out var packet), Is.True);
       packets.Add(packet);
