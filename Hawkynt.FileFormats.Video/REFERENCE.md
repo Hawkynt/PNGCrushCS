@@ -10802,3 +10802,7 @@ Writes coded packets into one container and returns the finished file.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
+
+## ProResRawVideoDecoder
+
+Decodes Apple ProRes RAW (`aprn`) and RAW HQ (`aprh`) frame packets to little-endian `Cfa16` RGGB with per-frame metadata. `TryDecode` returns false for empty packets. Unsupported Bayer phases and versions are refused; no encoder is registered. See [specification](Codecs/ProResRaw/SPEC.md) for provenance and validation limits.

@@ -3434,8 +3434,8 @@ technical fact on that page was added in September 2022, five years and seven mo
 own decoder, and even taken at face value the page names the compression only as "two types, both
 based on LZ77 scheme" without stating a match length, a literal flag or a window size for either.
 
-**Professional and intermediate** — `pixlet`, `prores_raw`,
-`aic`, `media100`. `prosumer` came out of this group into `codec-investigations.md`: its whole published
+**Professional and intermediate** — `pixlet`,
+`aic`, `media100`. `prores_raw` now has a decoder converted from FFmpeg; real-camera validation and encoding remain outstanding. `prosumer` came out of this group into `codec-investigations.md`: its whole published
 bitstream description is one sentence, added to MultimediaWiki in September 2022 — four years after
 ffmpeg's own decoder — and that sentence's last clause depends on a codebook it does not print, which
 is SVQ1's wall on a smaller format. `hap` came out of this group and reached exact equality — DXT/BC
