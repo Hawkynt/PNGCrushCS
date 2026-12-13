@@ -310,6 +310,8 @@ Where each one stopped, and what closed it, stays on record in
 | --- | --- | --- | --- | --- | --- |
 | [Euclid Video](https://wiki.multimedia.cx/index.php/Euclid_Video) | — | — | — | Proprietary packet syntax, actual container identifiers, and vendor binary/sample corpus not recovered. `Euclid` is a name, not a four-character tag. See [investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#euclid-video). | [Vendor announcement (historical context, not a bitstream specification)](https://www.prnewswire.com/news-releases/euclid-discoveries-announces-video-compression-technology-advancements-182514171.html) |
 
+Microcosm (`Mczm`, [#1544](https://github.com/Hawkynt/PNGCrushCS/issues/1544)) remains unavailable for pixel decoding and encoding: no complete frame specification or executable oracle has been verified. MOV sample descriptions and opaque packets can be remuxed, including through Matroska's `V_QUICKTIME` mapping; the AVI/VfW path retains its own bitmap header. This is container support only, not a registered codec. See [the investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#microcosm-mczm--packet-preservation-not-pixel-decoding).
+
 The decoders with no encoder, and every container and codec the package does not register at all,
 are tracked one issue each in [`docs/MISSING-FORMATS.md`](https://github.com/Hawkynt/PNGCrushCS/blob/main/docs/MISSING-FORMATS.md).
 
