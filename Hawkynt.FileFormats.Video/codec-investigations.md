@@ -3789,6 +3789,14 @@ packet or decoded frame is currently available to validate it.
   `aslcodec_vfw.dll` and `aslcodec_dshow.dll` as ASLC decoders, with flipped BGR24 output.
   [MPlayer's VfW encoding guide](https://mplayerhq.hu/DOCS/HTML/de/menc-feat-video-for-windows.html)
   identifies the VfW binary by MD5 `608af234a6ea4d90cdc7246af5f3f29a`.
+- The [archive's accompanying note](https://samples.ffmpeg.org/V-codecs/ASLC/aslc.txt)
+  points to the 1.6 installer. That is a provenance clue, not proof of the files' exact encoder
+  build. The [MSU comparison report, page 6](https://www.compression.ru/video/codec_comparison/pdf/lossless_codecs_test_en.pdf)
+  records 2.0 build 951.040602 alpha and shows a separate visually-lossless mode, six lossy
+  compression levels, optional lossy YV12 conversion, prediction, interlace adjustment and
+  output flipping. The report also warns of a logo on unregistered output. Do not equate
+  visually-lossless streams with bit-exact round trips or compare watermarked oracle output
+  with unmodified input pixels. The mode flags and lossy reconstruction rules remain unknown.
 - The [FFmpeg sample index](https://samples.ffmpeg.org/V-codecs/ASLC/) and
   [MPlayer mirror](https://samples.mplayerhq.hu/V-codecs/ASLC/) list both of the following files.
   The [published checksums](https://samples.ffmpeg.org/V-codecs/ASLC/md5sum) identify the inputs
@@ -3811,6 +3819,13 @@ vendor decoder output were not measured.
   then the codec identity, dimensions, complete stream-format bytes (including opaque trailing
   bytes) and compressed packet bytes are retained. The generic AVI reader already owns this
   behavior; no codec-specific reinterpretation of extradata is justified.
+- Given an AVI stream description and opaque ASLC packets with explicit keyframe flags,
+  when written and demuxed by the existing AVI container pair, then its FourCC, stream-format
+  bytes, packet contents and indexed keyframe flags survive unchanged. This asserts only
+  container behavior, not that the synthetic packets are valid ASLC frames.
+- Given version 2.0 visually-lossless mode, when supported, then compare reconstruction against
+  the corresponding vendor decoder and document the error bound separately from the exact
+  round-trip guarantee of mathematically lossless mode.
 - Given an ASLC packet, when decoded without a recovered bitstream implementation, then the
   registry must refuse decoding by FourCC rather than return guessed pixels. Do not register an
   encoder or advertise pixel-level support until a genuine ASLC bitstream is produced.
