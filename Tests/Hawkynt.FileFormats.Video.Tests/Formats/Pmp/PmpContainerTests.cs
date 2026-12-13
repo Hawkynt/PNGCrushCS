@@ -69,6 +69,42 @@ public sealed class PmpContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void NewMuxGroupsArbitraryTrackInterleaveByExactSampleClock() {
+    MediaStreamInfo[] streams = [
+      new() { Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("mp4v"),
+        Width = 64, Height = 48, TimeBase = new(1, 25), FrameRate = new(25, 1) },
+      new() { Index = 1, Kind = MediaStreamKind.Audio, Codec = CodecTag.FromCharacters(".mp3"),
+        SampleRate = 44100, Channels = 2, TimeBase = new(1, 44100) },
+      new() { Index = 2, Kind = MediaStreamKind.Audio, Codec = CodecTag.FromCharacters(".mp3"),
+        SampleRate = 44100, Channels = 2, TimeBase = new(1, 44100) },
+    ];
+    CodedPacket[] input = [
+      new(2, new byte[] { 20 }, 0, 0, 1152),
+      new(0, new byte[] { 10 }, 0, 0, 1, true),
+      new(1, new byte[] { 30 }, 0, 0, 1152),
+      new(0, new byte[] { 11 }, 1, 1, 1),
+      new(2, new byte[] { 21 }, 1152, 1152, 1152),
+      new(2, new byte[] { 22 }, 2304, 2304, 1152),
+      new(1, new byte[] { 31 }, 1152, 1152, 1152),
+      new(1, new byte[] { 32 }, 2304, 2304, 1152),
+      new(2, new byte[] { 23 }, 3456, 3456, 1152),
+      new(1, new byte[] { 33 }, 3456, 3456, 1152),
+    ];
+    var file = VideoIO.Mux<PmpWriter>(streams, input);
+    var container = PmpContainer.FromBytes(file);
+    var packets = PmpContainer.ReadPackets(container).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(packets.Select(p => p.StreamIndex), Is.EqualTo(new[] { 0, 1, 1, 2, 2, 0, 1, 1, 2, 2 }));
+      Assert.That(packets.Select(p => p.Data.Span[0]), Is.EqualTo(new byte[] { 10, 30, 31, 20, 21, 11, 32, 33, 22, 23 }));
+      Assert.That(packets.Where(p => p.StreamIndex == 1).Select(p => p.PresentationTimestamp),
+        Is.EqualTo(new long?[] { 0, 1152, 2304, 3456 }));
+      Assert.That(VideoIO.Mux<PmpWriter>(PmpContainer.Streams(container), packets), Is.EqualTo(file));
+    });
+    Assert.Throws<NotSupportedException>(() => VideoIO.Mux<PmpWriter>(streams, input[..^1]));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void ProbeRequiresBothMagicAndVersion() {
     var file = _Fixture();
     Assert.That(PmpContainer.MatchesSignature(file), Is.True);
