@@ -6080,3 +6080,8 @@ for the evidence and required oracle capture.
 ## 📜 License
 
 LGPL-3.0-or-later.
+
+
+## MVR CCTV (#1471)
+
+Sourcing rung 1: FFmpeg `libavformat/mvrdec.c` (Zhao Zhili, 2026, LGPL-2.1-or-later; blob `fe27f08f9bdd0f826c4e88f36a136f6893d932a8`). See [layout and behaviour](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Mvr/SPEC.md). The reader reuses the H.264 access-unit splitter for individual pictures; raw indexed GOP payloads are available separately. No native dependency. The linked camera-dvr directory does not list an MVR sample; tests use constructed indexes and GOPs. External ffprobe packet/timestamp and real-file playback comparisons remain unmeasured; the old ffmpeg in CI may lack MVR. No writer, since recorder-local header fields are undocumented and the issue specifies read-only support.

@@ -1,0 +1,12 @@
+FFmpeg MVR demuxer reference notice
+==================================
+
+Copyright (c) 2026 Zhao Zhili
+Source: FFmpeg libavformat/mvrdec.c
+https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/mvrdec.c
+Blob: fe27f08f9bdd0f826c4e88f36a136f6893d932a8
+
+The index layout, probe and packet walk were adapted into managed C#.
+The original is licensed under GNU Lesser General Public License version
+2.1 or later. The conversion is distributed under LGPL-3.0-or-later; see
+this repository's LICENSE. No FFmpeg binary is required at runtime.
