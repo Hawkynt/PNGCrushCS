@@ -58,9 +58,12 @@ public sealed class NuvWriter : IVideoContainerWriter<NuvWriter> {
 
     var myth = source.Length == NuvContainer.HeaderSize + NuvContainer.ExtensionSize
       || (!source.IsEmpty && source[..12].SequenceEqual("MythTVVideo\0"u8))
-      || (video != null && !NuvContainer.IsNativeCodec(video.Codec))
+      || (video != null && (!NuvContainer.IsNativeCodec(video.Codec) || video.Codec.EqualsIgnoringCase(NuvContainer.MythCodec)))
       || (audio != null && (audio.Codec != NuvContainer.PcmCodec || audio.SampleRate != 44100
         || audio.Channels != 2 || audio.BitsPerSample != 16));
+    if (myth && video != null && NuvContainer.IsNativeCodec(video.Codec)
+        && !video.Codec.EqualsIgnoringCase(NuvContainer.MythCodec))
+      throw new NotSupportedException("Original NUV frames lack MythTV RJPG secondary headers; they cannot be packet-copied to a new MythTV variant.");
     this._header = source.IsEmpty ? new byte[NuvContainer.HeaderSize] : source[..NuvContainer.HeaderSize].ToArray();
     var header = this._header.AsSpan();
     (myth ? "MythTVVideo\0"u8 : "NuppelVideo\0"u8).CopyTo(header);
@@ -84,7 +87,7 @@ public sealed class NuvWriter : IVideoContainerWriter<NuvWriter> {
       var ext = extension.AsSpan();
       if (source.Length <= NuvContainer.HeaderSize)
         _PutInt(ext, 1);
-      BinaryPrimitives.WriteUInt32LittleEndian(ext[4..], video == null ? 0 : NuvContainer.IsNativeCodec(video.Codec) ? NuvContainer.NativeCodec.Value : video.Codec.Value);
+      BinaryPrimitives.WriteUInt32LittleEndian(ext[4..], video == null ? 0 : video.Codec.Value);
       BinaryPrimitives.WriteUInt32LittleEndian(ext[8..], audio?.Codec.Value ?? 0);
       _PutInt(ext[12..], audio?.SampleRate ?? 0);
       _PutInt(ext[16..], audio?.BitsPerSample ?? 0);
@@ -137,7 +140,7 @@ public sealed class NuvWriter : IVideoContainerWriter<NuvWriter> {
 
     if (payload.Length > NuvContainer.MaxPayload)
       throw new InvalidDataException("NUV packets have a 24-bit payload size.");
-    if (slot != 1) {
+    if (slot != 1 && !(slot == 0 && NuvContainer.IsNativeCodec(stream.Codec))) {
       if (packet.IsKeyFrame)
         header[2] = 0;
       else if (header[2] == 0)

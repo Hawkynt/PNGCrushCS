@@ -16,9 +16,11 @@ public sealed class NuvContainer : IVideoContainerReader<NuvContainer> {
   internal const int RecordSize = 12;
   internal const int ExtensionSize = 512;
   internal const int MaxPayload = 0xFFFFFF;
-  internal static readonly CodecTag NativeCodec = CodecTag.FromCharacters("RJPG");
+  internal static readonly CodecTag NativeCodec = CodecTag.FromCharacters("NUV ");
+  internal static readonly CodecTag MythCodec = CodecTag.FromCharacters("RJPG");
   internal static bool IsNativeCodec(CodecTag codec)
-    => codec.EqualsIgnoringCase(NativeCodec) || codec.EqualsIgnoringCase(CodecTag.FromCharacters("NUV1"));
+    => codec.EqualsIgnoringCase(NativeCodec) || codec.EqualsIgnoringCase(MythCodec)
+      || codec.EqualsIgnoringCase(CodecTag.FromCharacters("NUV1"));
 
   internal static readonly CodecTag PcmCodec = CodecTag.FromCharacters("RAWA");
   internal static readonly CodecTag Mp3Codec = CodecTag.FromCharacters("LAME");
@@ -92,6 +94,7 @@ public sealed class NuvContainer : IVideoContainerReader<NuvContainer> {
         Index = this._video, Kind = MediaStreamKind.Video, Codec = videoCodec,
         CodecId = IsNativeCodec(videoCodec) ? "nuv" : null,
         Width = width, Height = height, FrameRate = _Rate(fps), TimeBase = Milliseconds,
+        BitsPerPixel = IsNativeCodec(videoCodec) ? 12 : 0,
         DeclaredFrameCount = videoCount < 0 ? null : videoCount,
         CodecPrivateData = codecData, ContainerPrivateData = privateData,
       });
@@ -100,13 +103,17 @@ public sealed class NuvContainer : IVideoContainerReader<NuvContainer> {
       streams.Add(new() {
         Index = this._audio, Kind = MediaStreamKind.Audio, Codec = audioCodec,
         SampleRate = rate, Channels = channels, BitsPerSample = bits, TimeBase = Milliseconds,
+        DeclaredFrameCount = audioCount < 0 ? null : audioCount,
+        CodecId = audioCodec.EqualsIgnoringCase(PcmCodec) && bits == 16 ? "A_PCM/INT/LIT"
+          : audioCodec.EqualsIgnoringCase(Mp3Codec) ? "A_MPEG/L3" : null,
         ContainerPrivateData = streams.Count == 0 ? privateData : default,
       });
     this._text = textCount == 0 ? -1 : streams.Count;
     if (this._text >= 0)
       streams.Add(new() {
         Index = this._text, Kind = MediaStreamKind.Subtitle, Codec = TextCodec,
-        TimeBase = Milliseconds, ContainerPrivateData = streams.Count == 0 ? privateData : default,
+        TimeBase = Milliseconds, DeclaredFrameCount = textCount < 0 ? null : textCount,
+        ContainerPrivateData = streams.Count == 0 ? privateData : default,
       });
     if (streams.Count == 0)
       throw new InvalidDataException("NUV declares no streams.");
@@ -115,6 +122,7 @@ public sealed class NuvContainer : IVideoContainerReader<NuvContainer> {
 
   public static string PrimaryExtension => ".nuv";
   public static string[] FileExtensions => [".nuv"];
+  public ReadOnlyMemory<byte> Data => this._data;
   public bool IsMythTv => this._data.Span[..12].SequenceEqual("MythTVVideo\0"u8);
   public string Version => Encoding.ASCII.GetString(this._data.Span.Slice(12, 5)).TrimEnd('\0');
   public int DesiredWidth => _Int(this._data.Span[28..]);
@@ -147,6 +155,7 @@ public sealed class NuvContainer : IVideoContainerReader<NuvContainer> {
 
   public static IEnumerable<CodedPacket> ReadPackets(NuvContainer container) {
     var data = container._data;
+    var quantizerChanged = false;
     for (var at = container._firstPacket; at < data.Length;) {
       var record = _ReadRecord(data, at);
       at += record.Length;
@@ -165,10 +174,18 @@ public sealed class NuvContainer : IVideoContainerReader<NuvContainer> {
       var native = stream == container._video && IsNativeCodec(container._streams[stream].Codec);
       if (type == 'D' && !native)
         throw new NotSupportedException("NUV midstream non-RTjpeg compressor data is not supported.");
+      if (type == 'D') {
+        if (header[1] != 'R')
+          throw new NotSupportedException($"NUV midstream compressor subtype {(char)header[1]} is not supported.");
+        quantizerChanged = true;
+      }
       var timestamp = BinaryPrimitives.ReadUInt32LittleEndian(header[4..]);
+      // A cold codec restart cannot reconstruct a repeat frame or earlier quantizer updates.
+      var key = type == 'A' || (header[2] == 0 && (!native
+        || type == 'V' && header[1] != 'L' && !quantizerChanged));
       yield return new(stream, native ? record : record[RecordSize..],
         PresentationTimestamp: timestamp, DecodeTimestamp: timestamp,
-        IsKeyFrame: type == 'A' || header[2] == 0,
+        IsKeyFrame: key,
         ContainerPrivateData: native ? default : record[..RecordSize]);
     }
   }

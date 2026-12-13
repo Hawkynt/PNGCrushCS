@@ -33,7 +33,7 @@ public sealed class NuvContainerTests {
     Assert.Multiple(() => {
       Assert.That(VideoFormatRegistry.Detect(file), Is.EqualTo(VideoFormat.Nuv));
       Assert.That(streams, Has.Count.EqualTo(3));
-      Assert.That(streams[0].Codec, Is.EqualTo(CodecTag.FromCharacters(myth ? "XVID" : "RJPG")));
+      Assert.That(streams[0].Codec, Is.EqualTo(CodecTag.FromCharacters(myth ? "XVID" : "NUV ")));
       Assert.That(streams[0].FrameRate.ToDouble(), Is.EqualTo(25));
       Assert.That(streams[0].Width, Is.EqualTo(16));
       Assert.That(streams[0].TimeBase, Is.EqualTo(new Rational(1, 1000)));
@@ -97,6 +97,20 @@ public sealed class NuvContainerTests {
     };
     var writer = NuvWriter.Create([stream], VideoMetadata.Empty);
     Assert.Throws<NotSupportedException>(() => writer.WritePacket(new CodedPacket(0, new byte[] { 1 }, 1, 1)));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenMidstreamQuantizers_WhenRemuxing_ThenKeepWireFlagsButDoNotAdvertiseColdRestart() {
+    var initial = _Record('V', '0', 0, 0, [1]);
+    var update = _Record('D', 'R', 0, 20, new byte[512]);
+    var after = _Record('V', '1', 0, 40, [2]);
+    byte[] file = [.._Header(false), .._Record('D', 'R', 0, 0, new byte[512]), ..initial, ..update, ..after];
+    var container = NuvContainer.FromBytes(file);
+    var packets = NuvContainer.ReadPackets(container).ToArray();
+    Assert.That(packets.Select(p => p.IsKeyFrame), Is.EqualTo(new[] { true, false, false }));
+    var copied = NuvContainer.ReadPackets(NuvContainer.FromBytes(VideoIO.Mux<NuvWriter>(NuvContainer.Streams(container), packets))).ToArray();
+    Assert.That(copied.Select(p => p.Data.ToArray()), Is.EqualTo(packets.Select(p => p.Data.ToArray())));
   }
 
   private static byte[] _Header(bool myth) {

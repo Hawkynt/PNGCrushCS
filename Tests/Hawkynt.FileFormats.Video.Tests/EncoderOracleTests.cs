@@ -222,7 +222,7 @@ public sealed class EncoderOracleTests {
     BinaryPrimitives.WriteInt32LittleEndian(native.AsSpan(8), pixels.Length);
     pixels.CopyTo(native, 12);
     var stream = new MediaStreamInfo {
-      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("RJPG"),
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("NUV "),
       Width = width, Height = height, FrameRate = new Rational(25, 1),
       TimeBase = new Rational(1, 1000), CodecPrivateData = new byte[512],
     };
