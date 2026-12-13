@@ -10,6 +10,17 @@ Tracked by [#1454](https://github.com/Hawkynt/PNGCrushCS/issues/1454). **Codec s
 - FFmpeg's [RIFF](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/riff.c) and [QuickTime](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/isom_tags.c) tag tables do not map MMIF. The RIFF table does map MMES and M701–M705 to MPEG-2. No licence-compatible MMIF-specific implementation was located (sourcing rung 1).
 - [Matrox VFW software codecs](https://www.matrox.com/apps/video_drivers/pages/video/downloads/download/latest/?editingApplicationID=44&osID=6&productID=85) remain listed by the vendor. This provides a candidate proprietary behavioral oracle (rung 2), not proof that the listed release registers MMIF. No vendor binary was executed or copied.
 
+## Additional vendor documentation
+
+The 2014 Matrox VFW software codec package is documented in [Using the Matrox VFW Software Codecs](https://ftp.matrox.com/pub/video/doc/Using%20the%20Matrox%20VFW%20Software%20Codecs.pdf), especially the license on page 3 and the MPEG-2 I-frame configuration on page 14 (PDF page numbers). The indexed text of the manual establishes these facts about the vendor's broader codec family:
+
+- SD and HD intra-frame options, including variants with alpha;
+- selectable intra DC precision, frame-based DCT, regular or alternate coefficient scan, and standard MPEG-2 or Matrox-specific rounding.
+
+The manual does not establish which FourCC selects which layout, nor how the custom rounding or alpha is represented in MMIF. The [MediaInfo RIFF identifier table](https://github.com/MediaArea/MediaInfoLib/blob/master/Source/Resource/Text/DataBase/CodecID_Video_Riff.csv) additionally labels MMIF YUV 4:2:0; this is catalog metadata, not proof that all MMIF streams have that sampling.
+
+The vendor license describes restricted object-code use and prohibits reverse engineering. Do not copy, redistribute or decompile the package; obtain appropriate permission for any oracle work and use legitimately generated files and observable output. The vendor settings alone are insufficient to derive a compatible encoder or decoder.
+
 The shared MPEG-2 decoder already accepts MMES. Its encoder emits progressive Main Profile I, P and B pictures, so relabelling that encoder MMIF would not even satisfy the advertised intra-only constraint. The MMIF packet framing, private header semantics, supported profiles, pixel layouts, alpha, field coding and rounding are unestablished. Do not register an alias or invent these fields.
 
 ## Established container contract
