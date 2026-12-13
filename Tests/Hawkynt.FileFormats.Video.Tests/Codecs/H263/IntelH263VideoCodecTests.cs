@@ -35,6 +35,34 @@ public sealed class IntelH263VideoCodecTests {
     Assert.That(encoder.Flush(), Is.Empty);
   }
 
+  [TestCase(true, false)]
+  [TestCase(false, true)]
+  [TestCase(true, true)]
+  public void GivenOptionalMotionModes_WhenDecodingZeroVectorPrediction_ThenTheReferenceIsPreserved(bool unrestricted, bool advanced) {
+    var decoder = IntelH263VideoDecoder.Create(_Stream(128, 96));
+    var intra = new H263TestStream().PictureHeader(1).FlatIntraMacroblocks(48, 96).ToArray();
+    Assert.That(decoder.TryDecode(new CodedPacket(0, intra), out var reference), Is.True);
+    var predicted = new H263TestStream().PictureHeader(1, isIntra: false,
+      unrestrictedMotionVectors: unrestricted, advancedPrediction: advanced);
+    predicted.Coded().Code(advanced ? H263TestStream.InterMacroblockWithFourVectors : H263TestStream.InterMacroblock)
+      .Code("11").Code(advanced ? "11111111" : "11").NotCodedMacroblocks(47);
+    Assert.That(decoder.TryDecode(new CodedPacket(0, predicted.ToArray()), out var frame), Is.True);
+    Assert.That(frame.PixelData, Is.EqualTo(reference.PixelData));
+  }
+
+  [Test]
+  public void GivenAnIndependentIntelExtendedHeader_WhenDecoding_ThenTheCustomSizeIsUsed() {
+    var decoder = IntelH263VideoDecoder.Create(_Stream(20, 12));
+    // Intel EPTYPE is after the baseline picture flags. Its width and height are both (n+1)*4.
+    var data = new H263TestStream().Bits(0x20, 22).Bits(3, 8).Code("10000 111 00000")
+      .Code("110 0000000000 00001").Bits(1, 4).Bits(4, 9).Bits(1, 1).Bits(2, 9)
+      .Bits(8, 5).Code("00").FlatIntraMacroblocks(2, 96).ToArray();
+    Assert.That(decoder.TryDecode(new CodedPacket(0, data), out var frame), Is.True);
+    Assert.That((frame.Width, frame.Height), Is.EqualTo((20, 12)));
+    Assert.That(frame.PixelData.Length, Is.EqualTo(20 * 12 * 3 / 2));
+    Assert.That(frame.PixelData[0], Is.EqualTo(96));
+  }
+
   [Test]
   public void GivenAReference_WhenDummyOrEmptyPacketArrives_ThenThePictureRepeats() {
     var decoder = IntelH263VideoDecoder.Create(_Stream(128, 96));
