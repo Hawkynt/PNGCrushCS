@@ -10,8 +10,8 @@ namespace FileFormat.Lmlm4;
 /// <summary>Reads block-aligned Linux Media Labs MPEG-4 capture-card recordings.</summary>
 /// <remarks>
 /// Based on FFmpeg's LGPL-2.1-or-later lmlm4 demuxer (Ivo van Poorten, 2008) and the
-/// MultimediaWiki packet layout. The recorder stores no timestamps or index. Only the
-/// documented channel-zero MPEG-4 Visual and MPEG-1 Layer II subset is supported.
+/// MultimediaWiki packet layout. The recorder stores no timestamps or index. Audio types
+/// beyond MPEG-1 Layer II are carried opaque, as their parameters are not documented.
 /// </remarks>
 [FormatMimeType("video/x-lmlm4")]
 [FormatDetectionPriority(80)]
@@ -20,21 +20,29 @@ public sealed class Lmlm4Container : IVideoContainerReader<Lmlm4Container> {
   private const int _HEADER_SIZE = 8;
   private const int _BLOCK_SIZE = 512;
   private const int _MAX_PACKET_SIZE = 1024 * 1024;
-  private const ushort _AUDIO_TYPE = 4;
+  private const ushort _MP2_TYPE = 4;
+  private const ushort _MULAW_TYPE = 5;
+  private const ushort _ADPCM_TYPE = 6;
   private static readonly CodecTag _VIDEO_CODEC = CodecTag.FromCharacters("mp4v");
-  private static readonly CodecTag _AUDIO_CODEC = CodecTag.FromCharacters(".mp2");
+  private static readonly CodecTag _MP2_CODEC = CodecTag.FromCharacters(".mp2");
+  private static readonly CodecTag _MULAW_CODEC = CodecTag.FromCharacters("ulaw");
 
   private readonly MediaStreamInfo[] _streams;
-  private readonly int _audioIndex;
+  private readonly Dictionary<(ushort Channel, ushort Kind), int> _indices;
 
-  private Lmlm4Container(ReadOnlyMemory<byte> data, MediaStreamInfo[] streams, int audioIndex) {
+  private Lmlm4Container(ReadOnlyMemory<byte> data, MediaStreamInfo[] streams,
+    ushort[] channelNumbers, Dictionary<(ushort Channel, ushort Kind), int> indices) {
     this.Data = data;
     this._streams = streams;
-    this._audioIndex = audioIndex;
+    this.ChannelNumbers = channelNumbers;
+    this._indices = indices;
   }
 
   /// <summary>The original recorder bytes, including packet headers and alignment padding.</summary>
   public ReadOnlyMemory<byte> Data { get; }
+
+  /// <summary>The recorder channel number for each stream index.</summary>
+  public IReadOnlyList<ushort> ChannelNumbers { get; }
 
   public static string PrimaryExtension => ".lmlm4";
   public static string[] FileExtensions => [".lmlm4"];
@@ -66,11 +74,11 @@ public sealed class Lmlm4Container : IVideoContainerReader<Lmlm4Container> {
   /// <summary>Walks complete records in file order, returning views onto the original coded bytes.</summary>
   public static IEnumerable<CodedPacket> ReadPackets(Lmlm4Container container) {
     ArgumentNullException.ThrowIfNull(container);
-    foreach (var (offset, type, size) in _Walk(container.Data))
+    foreach (var (offset, channel, type, size) in _Walk(container.Data))
       yield return new(
-        StreamIndex: type == _AUDIO_TYPE ? container._audioIndex : 0,
+        StreamIndex: container._indices[(channel, _StreamKind(type))],
         Data: container.Data.Slice(offset + _HEADER_SIZE, size - _HEADER_SIZE),
-        IsKeyFrame: type is 0 or _AUDIO_TYPE);
+        IsKeyFrame: type is 0 or _MP2_TYPE or _MULAW_TYPE);
   }
 
   public static IEnumerable<CodedPacket> ReadPackets(Lmlm4Container container, int streamIndex) {
@@ -89,75 +97,122 @@ public sealed class Lmlm4Container : IVideoContainerReader<Lmlm4Container> {
   }
 
   private static Lmlm4Container _Open(ReadOnlyMemory<byte> data) {
-    if (_TryHeader(data.Span, out var channel, out var type, out _))
-      _RequireSupported(channel, type);
+    if (!_TryHeader(data.Span, out _, out var type, out var size))
+      throw new InvalidDataException("Data does not begin with a valid LMLM4 header.");
 
-    if (MatchesSignature(data.Span) != true)
-      throw new InvalidDataException("Data does not begin with a supported LMLM4 packet.");
+    _RequireKnown(type);
+    if (!_IsOpaqueAudio(type) && !_HasCodedPrefix(data.Span, type, size))
+      throw new InvalidDataException("Data does not begin with a recognizable LMLM4 coded packet.");
 
-    var hasVideo = false;
-    var hasAudio = false;
-    MediaStreamInfo? videoInfo = null;
-    foreach (var (offset, frameType, packetSize) in _Walk(data)) {
-      if (frameType == _AUDIO_TYPE) {
-        hasAudio = true;
-        continue;
-      }
-
-      hasVideo = true;
-      if (videoInfo != null || frameType != 0)
-        continue;
-
-      var payload = data.Span.Slice(offset + _HEADER_SIZE, packetSize - _HEADER_SIZE);
-      if (Mpeg4VideoReader.LooksLikeByteStream(payload))
-        videoInfo = Mpeg4VideoContainer.Streams(Mpeg4VideoContainer.FromSpan(payload))[0];
+    // A channel can carry several media kinds. Retain one description payload per stream;
+    // prefer a packet carrying a Visual Object Layer header over a bare VOP.
+    var descriptions = new SortedDictionary<(ushort Channel, ushort Kind), (ReadOnlyMemory<byte> Payload, bool HasVol)>();
+    foreach (var (offset, channel, frameType, packetSize) in _Walk(data)) {
+      var key = (channel, _StreamKind(frameType));
+      var payload = data.Slice(offset + _HEADER_SIZE, packetSize - _HEADER_SIZE);
+      if (!descriptions.TryGetValue(key, out var prior))
+        descriptions.Add(key, (payload, frameType <= 2 && _ContainsVol(payload.Span)));
+      else if (frameType <= 2 && !prior.HasVol && _ContainsVol(payload.Span))
+        descriptions[key] = (payload, true);
     }
 
-    var streams = new List<MediaStreamInfo>(2);
-    if (hasVideo)
-      streams.Add(new() {
-        Index = 0,
+    var streams = new MediaStreamInfo[descriptions.Count];
+    var channelNumbers = new ushort[descriptions.Count];
+    var indices = new Dictionary<(ushort Channel, ushort Kind), int>(descriptions.Count);
+    var index = 0;
+    foreach (var (key, description) in descriptions) {
+      streams[index] = _Describe(index, key.Kind, description.Payload);
+      channelNumbers[index] = key.Channel;
+      indices.Add(key, index++);
+    }
+
+    return new(data, streams, channelNumbers, indices);
+  }
+
+  private static MediaStreamInfo _Describe(int index, ushort type, ReadOnlyMemory<byte> payload) {
+    if (type == 0) {
+      var info = Mpeg4VideoReader.LooksLikeByteStream(payload.Span)
+        ? Mpeg4VideoContainer.Streams(Mpeg4VideoContainer.FromSpan(payload.Span))[0]
+        : null;
+      return new() {
+        Index = index,
         Kind = MediaStreamKind.Video,
         Codec = _VIDEO_CODEC,
         CodecId = "mp4v",
-        Width = videoInfo?.Width ?? 0,
-        Height = videoInfo?.Height ?? 0,
+        Width = info?.Width ?? 0,
+        Height = info?.Height ?? 0,
         TimeBase = new Rational(1001, 30000),
-        FrameRate = videoInfo?.FrameRate ?? Rational.Unknown,
-      });
+        FrameRate = info?.FrameRate ?? Rational.Unknown,
+      };
+    }
 
-    var audioIndex = hasAudio ? streams.Count : -1;
-    if (hasAudio)
-      streams.Add(new() {
-        Index = audioIndex,
-        Kind = MediaStreamKind.Audio,
-        Codec = _AUDIO_CODEC,
-        CodecId = "A_MPEG/L2",
-      });
+    var sampleRate = 0;
+    var channels = 0;
+    if (type == _MP2_TYPE && payload.Length >= 4) {
+      var header = payload.Span;
+      var bitrate = header[2] >> 4;
+      if (bitrate != 15) {
+        sampleRate = ((header[2] >> 2) & 3) switch {
+          0 => 44100,
+          1 => 48000,
+          2 => 32000,
+          _ => 0,
+        };
+        if (sampleRate != 0)
+          channels = header[3] >> 6 == 3 ? 1 : 2;
+      }
+    }
 
-    return new(data, [.. streams], audioIndex);
+    return new() {
+      Index = index,
+      Kind = MediaStreamKind.Audio,
+      Codec = type switch {
+        _MP2_TYPE => _MP2_CODEC,
+        _MULAW_TYPE => _MULAW_CODEC,
+        _ => CodecTag.None,
+      },
+      CodecId = type switch {
+        _MP2_TYPE => "A_MPEG/L2",
+        _MULAW_TYPE => "pcm_mulaw",
+        _ => "LMLM4 ADPCM (unspecified subtype)",
+      },
+      SampleRate = sampleRate,
+      Channels = channels,
+    };
   }
 
-  private static IEnumerable<(int Offset, ushort Type, int Size)> _Walk(ReadOnlyMemory<byte> data) {
+  private static bool _ContainsVol(ReadOnlySpan<byte> payload) {
+    for (var i = 0; i <= payload.Length - 4; ++i)
+      if (payload[i] == 0 && payload[i + 1] == 0 && payload[i + 2] == 1 && payload[i + 3] is >= 0x20 and <= 0x2F)
+        return true;
+
+    return false;
+  }
+
+  private static ushort _StreamKind(ushort type) => type <= 2 ? (ushort)0 : type;
+
+  private static bool _IsOpaqueAudio(ushort type) => type is _MULAW_TYPE or _ADPCM_TYPE;
+
+  private static IEnumerable<(int Offset, ushort Channel, ushort Type, int Size)> _Walk(ReadOnlyMemory<byte> data) {
     var offset = 0;
     while (offset < data.Length) {
-      if (_TryRecord(data.Span[offset..], out var type, out var size)) {
-        yield return (offset, type, size);
+      if (_TryRecord(data.Span[offset..], true, out var channel, out var type, out var size)) {
+        yield return (offset, channel, type, size);
         offset += _AlignedSize(size);
         continue;
       }
 
-      // At the expected record boundary, distinguish an unsupported recording from damage.
+      // At the expected record boundary, distinguish an unknown type from damage.
       var remaining = data.Span[offset..];
-      if (_TryHeader(remaining, out var channel, out type, out size)
+      if (_TryHeader(remaining, out _, out type, out size)
           && _AlignedSize(size) <= remaining.Length && type != 3)
-        _RequireSupported(channel, type);
+        _RequireKnown(type);
 
       // Every record is block-aligned. Require both a bounded complete record and a coded
-      // payload marker before accepting a candidate; zero-filled sectors cannot match.
+      // payload marker before accepting a candidate; opaque audio alone is not a resync marker.
       var next = (long)offset + _BLOCK_SIZE;
       for (; next <= data.Length - _HEADER_SIZE; next += _BLOCK_SIZE)
-        if (_TryRecord(data.Span[(int)next..], out _, out _))
+        if (_TryRecord(data.Span[(int)next..], false, out _, out _, out _))
           break;
 
       if (next > data.Length - _HEADER_SIZE)
@@ -167,9 +222,10 @@ public sealed class Lmlm4Container : IVideoContainerReader<Lmlm4Container> {
     }
   }
 
-  private static bool _TryRecord(ReadOnlySpan<byte> bytes, out ushort type, out int size)
-    => _TryHeader(bytes, out var channel, out type, out size)
-       && channel == 0 && _AlignedSize(size) <= bytes.Length && _HasCodedPrefix(bytes, type, size);
+  private static bool _TryRecord(ReadOnlySpan<byte> bytes, bool allowOpaque, out ushort channel, out ushort type, out int size)
+    => _TryHeader(bytes, out channel, out type, out size)
+       && _AlignedSize(size) <= bytes.Length
+       && (_HasCodedPrefix(bytes, type, size) || allowOpaque && _IsOpaqueAudio(type));
 
   private static bool _TryHeader(ReadOnlySpan<byte> bytes, out ushort channel, out ushort type, out int size) {
     channel = type = 0;
@@ -193,23 +249,16 @@ public sealed class Lmlm4Container : IVideoContainerReader<Lmlm4Container> {
     var available = Math.Min(bytes.Length, size);
     return type switch {
       <= 2 => available >= _HEADER_SIZE + 3 && bytes[_HEADER_SIZE] == 0 && bytes[_HEADER_SIZE + 1] == 0 && bytes[_HEADER_SIZE + 2] == 1,
-      _AUDIO_TYPE => available >= _HEADER_SIZE + 2 && (BinaryPrimitives.ReadUInt16BigEndian(bytes[_HEADER_SIZE..]) & 0xFFFE) == 0xFFFC,
+      _MP2_TYPE => available >= _HEADER_SIZE + 2 && (BinaryPrimitives.ReadUInt16BigEndian(bytes[_HEADER_SIZE..]) & 0xFFFE) == 0xFFFC,
       _ => false,
     };
   }
 
-  private static void _RequireSupported(ushort channel, ushort type) {
-    if (channel != 0)
-      throw new NotSupportedException($"LMLM4 channel {channel} is unsupported; only channel zero is documented by the reference.");
+  private static void _RequireKnown(ushort type) {
+    if (type == 3)
+      throw new InvalidDataException("LMLM4 frame type 3 is reserved and invalid.");
 
-    if (type <= 2 || type == _AUDIO_TYPE)
-      return;
-
-    var name = type switch {
-      5 => "mu-law audio",
-      6 => "ADPCM audio",
-      _ => $"frame type {type}",
-    };
-    throw new NotSupportedException($"LMLM4 {name} is unsupported.");
+    if (type > _ADPCM_TYPE)
+      throw new NotSupportedException($"LMLM4 frame type {type} is unsupported.");
   }
 }
