@@ -44,6 +44,8 @@ internal static class ConversionService {
     var attributed = source ?? destination;
     try {
       destination.Directory?.Create();
+      if (!string.Equals(target.PrimaryExtension, ".dng", StringComparison.OrdinalIgnoreCase))
+        image = FileFormat.Mcraw.McrawRendering.ForDisplay(image);
       return FormatRegistry.Write(image, target.Format, destination)
         ? new(attributed, destination.FullName, true, $"{image.Width} x {image.Height}")
         : new(attributed, destination.FullName, false, $"The {target.Name} writer refused the picture.");
