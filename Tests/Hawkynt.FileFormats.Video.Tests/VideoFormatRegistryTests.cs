@@ -298,6 +298,13 @@ public sealed class VideoFormatRegistryTests {
 
   [Test]
   [Category("Unit")]
+  public void ReadOnlyVideoGramIsRefusedByTheRunTimeMuxer() {
+    var failure = Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.Mux(VideoFormat.Vgm, [], []));
+    Assert.That(failure!.Message, Does.Contain("Vgm"));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void ARunTimeMuxProducesWhatTheTypedMuxDoes() {
     var stream = new MediaStreamInfo {
       Index = 0,
