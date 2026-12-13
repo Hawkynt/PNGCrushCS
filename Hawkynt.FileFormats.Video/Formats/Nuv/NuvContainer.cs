@@ -124,6 +124,7 @@ public sealed class NuvContainer : IVideoContainerReader<NuvContainer> {
   public static IEnumerable<CodedPacket> ReadPackets(NuvContainer container) {
     ArgumentNullException.ThrowIfNull(container);
     var data = container.Data;
+    var quantizerChanged = false;
     for (var pos = HeaderSize; pos < data.Length;) {
       var size = _RecordSize(data, pos);
       var record = data.Slice(pos, size + 12);
@@ -131,7 +132,11 @@ public sealed class NuvContainer : IVideoContainerReader<NuvContainer> {
       var subtype = record.Span[1];
       var time = BinaryPrimitives.ReadUInt32LittleEndian(record.Span[4..]);
       if (type == (byte)'V' || (type == (byte)'D' && subtype == (byte)'R' && pos != container._firstQuantizerOffset)) {
-        var key = type == (byte)'V' && subtype != (byte)'L'
+        // A later quantizer record is decoder state, not part of the stream description.
+        // Do not advertise a cold restart point that would omit that state.
+        if (type == (byte)'D')
+          quantizerChanged = true;
+        var key = !quantizerChanged && type == (byte)'V' && subtype != (byte)'L'
           && (subtype is not ((byte)'1' or (byte)'2') || record.Span[2] == 0);
         yield return new(0, record, time, time, IsKeyFrame: key);
       } else if (type == (byte)'A' && container._streams.Length > 1)
