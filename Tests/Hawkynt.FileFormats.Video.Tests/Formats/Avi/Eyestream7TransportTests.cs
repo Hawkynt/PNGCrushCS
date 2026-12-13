@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using FileFormat.Core;
+using FileFormat.Matroska;
 using Hawkynt.FileFormats.Video;
 
 namespace FileFormat.Avi.Tests;
@@ -31,6 +32,25 @@ public sealed class Eyestream7TransportTests {
     Assert.Multiple(() => {
       Assert.That(copied.Codec, Is.EqualTo(stream.Codec));
       Assert.That(copied.Handler, Is.EqualTo(stream.Handler));
+      Assert.That(copied.CodecPrivateData.ToArray(), Is.EqualTo(stream.CodecPrivateData.ToArray()));
+      Assert.That(VideoFormatRegistry.ReadPackets(remuxed).Select(p => p.Data.ToArray()), Is.EqualTo(payloads));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void Es07AviRemuxToMatroskaRetainsTheOriginalBitmapHeaderAndPackets() {
+    // Exercise the existing VFW wrapper without making assumptions about the codec payload.
+    byte[][] payloads = [[0x17, 0x80, 0x00], [0x00, 0xFF, 0x42, 0x71]];
+    var source = AviTestContainer.Build("ES07", 64, 48, 24, payloads, palette: [0xDE, 0xAD, 0xBE, 0xEF]);
+    var stream = VideoFormatRegistry.ReadStreams(source).Single();
+
+    var remuxed = VideoIO.Mux<MatroskaWriter>([stream], VideoFormatRegistry.ReadPackets(source));
+    var copied = VideoFormatRegistry.ReadStreams(remuxed).Single();
+
+    Assert.Multiple(() => {
+      Assert.That(copied.CodecId, Is.EqualTo("V_MS/VFW/FOURCC"));
+      Assert.That(copied.Codec, Is.EqualTo(stream.Codec));
       Assert.That(copied.CodecPrivateData.ToArray(), Is.EqualTo(stream.CodecPrivateData.ToArray()));
       Assert.That(VideoFormatRegistry.ReadPackets(remuxed).Select(p => p.Data.ToArray()), Is.EqualTo(payloads));
     });
