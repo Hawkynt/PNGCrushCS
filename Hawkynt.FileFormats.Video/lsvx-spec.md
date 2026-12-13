@@ -65,6 +65,12 @@ cannot silently reconstruct from a stale picture.
 The published wavelet description identifies a four-level decomposition
 and a binary entropy coder with context-dependent probabilities, but does
 not establish all the details needed for bit-exact reconstruction here.
+In particular, the normal high-frequency band context selection and initial
+model state values, quantiser interpretation and exact inverse transform
+are not fully specified. The probability and transition tables alone are
+insufficient to reconstruct a picture. The described H.263++ syntax and
+possible motion-vector modifications are also not established as equivalent
+to the shared decoder's syntax by a real-file comparison.
 Motion-vector differences from H.263, scanline fill semantics, private
 configuration, vendor RGB rounding, LSVC, and other vendor-specific modes
 are not verified. Do not write an encoder or claim a verified decoder until
@@ -85,6 +91,12 @@ vendor-oracle comparisons establish the actual bitstream behavior.
   the decoder refuses it rather than inventing pixels.
 - Given a failure followed by a delta or repeat, when decoded, then no stale
   reference is used; an independent intra picture can establish a new one.
+
+- Given a synthetic AVI, ASF or QuickTime movie carrying either literal
+  FourCC and conventional pictures, when demuxed and passed through the
+  generated registry, then the stream retains its tag and geometry, its
+  payload bytes are unchanged, and decoding returns the original picture
+  followed by its repeat. An unclaimed FourCC remains unclaimed.
 
 Synthetic tests establish this limited contract only. They are not vendor
 conformance vectors. The three archive films and lsvxdec.dll still need to

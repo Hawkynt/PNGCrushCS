@@ -1,7 +1,12 @@
 using System;
 using System.IO;
+using System.Linq;
+using FileFormat.Asf.Tests;
+using FileFormat.Avi.Tests;
 using FileFormat.Codecs.H263.Tests;
 using FileFormat.Core;
+using FileFormat.Mp4.Tests;
+using Hawkynt.FileFormats.Video;
 
 namespace FileFormat.Codecs.Tests;
 
@@ -101,6 +106,61 @@ public sealed class LsvxVideoDecoderTests {
     Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, _Packet(5, [])), out _));
     Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, _Packet(9, _Delta())), out _));
     Assert.That(decoder.TryDecode(new(0, _Packet(1, _Intra())), out _), Is.True);
+  }
+
+  [TestCase("AVI", "LSVM")]
+  [TestCase("AVI", "LSVX")]
+  [TestCase("ASF", "LSVM")]
+  [TestCase("ASF", "LSVX")]
+  [TestCase("MOV", "LSVM")]
+  [TestCase("MOV", "LSVX")]
+  [Category("Unit")]
+  public void ContainerKeepsTheTagAndPacketsAndTheRegistryDecodesThem(string container, string tag) {
+    byte[][] packets = [_Packet(1, _Intra()), _Packet(5, [])];
+    var file = container switch {
+      "AVI" => AviTestContainer.Build(tag, 128, 96, 24, packets),
+      "ASF" => AsfTestContainer.Build(
+        [new AsfTestStream { FourCharacterCode = tag, Width = 128, Height = 96 }],
+        [
+          new AsfTestPacket { Payloads = [new AsfTestPayload { Data = packets[0], KeyFrame = true }] },
+          new AsfTestPacket { Payloads = [new AsfTestPayload { Data = packets[1], MediaObjectNumber = 1, PresentationTime = 40 }] },
+        ]),
+      "MOV" => Mp4TestContainer.Build(
+        [new Mp4TestTrack { Codec = tag, Width = 128, Height = 96, Samples = packets, SyncSamples = [1] }],
+        brand: "qt  "),
+      _ => throw new ArgumentOutOfRangeException(nameof(container)),
+    };
+
+    var stream = VideoFormatRegistry.ReadStreams(file).Single();
+    Assert.Multiple(() => {
+      Assert.That(stream.Codec, Is.EqualTo(CodecTag.FromCharacters(tag)));
+      Assert.That(stream.Width, Is.EqualTo(128));
+      Assert.That(stream.Height, Is.EqualTo(96));
+      Assert.That(stream.CodecPrivateData.Length, Is.GreaterThanOrEqualTo(40));
+      Assert.That(VideoFormatRegistry.CreateDecoder(stream), Is.TypeOf<LsvxVideoDecoder>());
+    });
+
+    var demuxed = VideoFormatRegistry.ReadPackets(file).ToArray();
+    Assert.That(demuxed.Length, Is.EqualTo(packets.Length));
+    for (var i = 0; i < packets.Length; ++i)
+      Assert.That(demuxed[i].Data.ToArray(), Is.EqualTo(packets[i]));
+
+    var decoded = VideoFormatRegistry.DecodeFrames(file).ToArray();
+    Assert.That(decoded.Length, Is.EqualTo(2));
+    Assert.Multiple(() => {
+      Assert.That(decoded[0].Image.Width, Is.EqualTo(128));
+      Assert.That(decoded[0].Image.Height, Is.EqualTo(96));
+      Assert.That(decoded[0].Image.PixelData.Length, Is.EqualTo(128 * 96 * 3));
+      Assert.That(decoded[1].Image.PixelData, Is.EqualTo(decoded[0].Image.PixelData));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void RegistryDoesNotClaimTheOutOfScopeLsvcTag() {
+    var file = AviTestContainer.Build("LSVC", 128, 96, 24, [_Packet(1, _Intra())]);
+    var stream = VideoFormatRegistry.ReadStreams(file).Single();
+    Assert.That(VideoFormatRegistry.CanDecode(stream), Is.False);
   }
 
   private static MediaStreamInfo _Stream(string tag)
