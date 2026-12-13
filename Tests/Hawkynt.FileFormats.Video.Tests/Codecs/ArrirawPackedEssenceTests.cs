@@ -86,6 +86,44 @@ public sealed class ArrirawPackedEssenceTests {
     Assert.That(frame.PixelData[^1], Is.Zero);
   }
 
+  [TestCase(RawCfaPattern.Grbg)]
+  [TestCase(RawCfaPattern.Gbrg)]
+  [TestCase(RawCfaPattern.Bggr)]
+  [TestCase(RawCfaPattern.Rggb)]
+  [Category("Unit")]
+  public void CfaPhaseChangesMetadataNotSampleOrder(RawCfaPattern phase) {
+    var baseline = ArrirawPackedEssence.Decode(_Packed12, 4, 2, 12, swapPairs: true);
+    var frame = ArrirawPackedEssence.Decode(_Packed12, 4, 2, 12, swapPairs: true, phase: phase);
+    Assert.That(frame.CfaInfo, Is.EqualTo(new RawCfaInfo(phase, 12)));
+    Assert.That(frame.PixelData, Is.EqualTo(baseline.PixelData));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void InvalidCfaPhaseIsRefused()
+    => Assert.Throws<ArgumentOutOfRangeException>(() => ArrirawPackedEssence.Decode(_Packed12, 4, 2, 12, swapPairs: true, phase: (RawCfaPattern)99));
+
+  [TestCase(0, 12, 0)]
+  [TestCase(1023, 12, 1023)]
+  [TestCase(1024, 12, 1024)]
+  [TestCase(1535, 12, 2046)]
+  [TestCase(1536, 12, 2049)]
+  [TestCase(4095, 12, 65503)]
+  [TestCase(4096, 13, 65599)]
+  [TestCase(5119, 13, 262015)]
+  [TestCase(8191, 13, 16769023)]
+  [Category("Unit")]
+  public void LinearizationFollowsRdd54EquationOne(int code, int precision, int expected)
+    => Assert.That(ArrirawLinearization.Expand(code, precision), Is.EqualTo(expected));
+
+  [TestCase(-1, 12)]
+  [TestCase(4096, 12)]
+  [TestCase(8192, 13)]
+  [TestCase(10, 11)]
+  [Category("Unit")]
+  public void LinearizationRejectsInvalidPrecisionOrCode(int code, int precision)
+    => Assert.Throws<ArgumentOutOfRangeException>(() => ArrirawLinearization.Expand(code, precision));
+
   private static void _AssertMosaic(RawImage frame, int width, int height, int precision, ushort[] expected) {
     Assert.That(frame.Width, Is.EqualTo(width));
     Assert.That(frame.Height, Is.EqualTo(height));
