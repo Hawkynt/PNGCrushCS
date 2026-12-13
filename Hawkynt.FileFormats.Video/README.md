@@ -412,6 +412,14 @@ opaque packets, which is not codec support. No JPEG 2000 or LCMW alias is assume
 [the LCW2 investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#lead-mcmw-20-lcw2--issue-1451)
 and [#1451](https://github.com/Hawkynt/PNGCrushCS/issues/1451).
 
+**IgCodec (`IGC1`, `IGC2`, `IGC3`, `IGC4`)** — decode and encode unsupported. The
+existing AVI and QuickTime readers preserve the tag, stream description and opaque packets;
+AVI-to-Matroska VfW remuxing also preserves the bitmap header. This is container handling only.
+The proprietary frame layout, compression selection and reference-frame state are not documented
+sufficiently to implement a compatible codec. See the
+[IgCodec investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#igcodec-igc1igc4-container-contract-and-missing-bitstream-specification)
+and [#1542](https://github.com/Hawkynt/PNGCrushCS/issues/1542).
+
 ### Adapted from somebody else's code, and named
 
 ATI VCR1 is adapted from Michael Niedermayer's FFmpeg LGPL-2.1-or-later decoder; see [attribution](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/THIRD-PARTY-NOTICE.Vcr1.txt).
