@@ -31,10 +31,9 @@ public sealed class ProResRawVideoDecoderTests {
   public void TheFourComponentsLandOnTheirOwnBayerSites() {
     var packet = _Frame();
     // Rice order 12: first DC codes 0, 2, 4 and 6 (signed 0, 1, 2, 3).
-    packet[91] = 0x10;
-    packet[93] = 0x20;
-    packet[95] = 0x30;
-    // Use a linear curve with slope 1 near the midpoint to expose each DC.
+    packet[93] = 0x10;
+    packet[95] = 0x20;
+    packet[97] = 0x30;
     // The default curve has slope 1/2 there, rounded to the nearest integer.
     var decoder = ProResRawVideoDecoder.Create(_Stream("aprn"));
     Assert.That(decoder.TryDecode(new(0, packet), out var frame), Is.True);
