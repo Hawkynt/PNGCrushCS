@@ -436,9 +436,15 @@ public sealed class VideoServiceTests {
       Assert.That(video.Frame(i)!.ToRgb24(), Is.EqualTo(expected[i]));
 
     var saved = new FileInfo(Path.Combine(scratch.Directory.FullName, "saved.avi"));
-    var result = VideoService.Convert(target, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), saved, overwrite: false);
-    Assert.That(result.Succeeded, Is.True, result.Message);
+    var savedResult = VideoService.Convert(target, VideoFormat.Avi, codec: null, saved, overwrite: false);
+    Assert.That(savedResult.Succeeded, Is.True, savedResult.Message);
     Assert.That(_Frames(saved), Is.EqualTo(expected));
+
+    // BI_RGB accepts planar input and converts to packed RGB; ZMBV intentionally refuses YUV.
+    var rgb = new FileInfo(Path.Combine(scratch.Directory.FullName, "rgb.avi"));
+    var result = VideoService.Convert(saved, VideoFormat.Avi, CodecTag.None, rgb, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(rgb), Is.EqualTo(expected));
   }
 
   [Test]
