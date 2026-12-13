@@ -712,7 +712,7 @@ internal sealed class Vp5Decoder {
           Vp5InverseDct.Add(coefficients, target);
           break;
         default:
-          this._PredictBlock(reference!, block, plane, x, y, fieldCoded, target);
+          this.PredictBlock(reference!, block, plane, x, y, fieldCoded, this._motion[block], target);
           Vp5InverseDct.Add(coefficients, target);
           break;
       }
@@ -786,9 +786,8 @@ internal sealed class Vp5Decoder {
   /// its edge, and the edge can sit anywhere in the block. Outside the picture the nearest sample is
   /// repeated.
   /// </remarks>
-  private void _PredictBlock(
-    Vp5Frame reference, int block, int plane, int originX, int originY, bool fieldCoded, Span<byte> destination) {
-    var motion = this._motion[block];
+  internal void PredictBlock(
+    Vp5Frame reference, int block, int plane, int originX, int originY, bool fieldCoded, Vp5MotionVector motion, Span<byte> destination) {
     var divisor = Vp5Tables.CoordinateDivisor[block];
     var wholeX = motion.X / divisor;
     var wholeY = motion.Y / divisor;
