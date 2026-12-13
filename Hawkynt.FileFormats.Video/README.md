@@ -323,6 +323,12 @@ undocumented; the vendor binary has not yet been measured. See the
 [Luna evidence and container contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/luna-codec-spec.md)
 for the source and oracle acquisition plan.
 
+Strathclyde Compression Transform ([`SCT4`](https://wiki.multimedia.cx/index.php/SCT4)) remains
+unsupported for picture decoding and encoding: the published algorithm does not establish the
+packet grammar or supply the trained codebooks, and no usable vendor oracle was recovered.
+Opaque AVI/VfW packet handling is separate from picture support; see the
+[investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#strathclyde-compression-transform-sct4).
+
 ### Adapted from somebody else's code, and named
 
 Forty-six decoders are adaptations of FFmpeg's own LGPL-2.1-or-later decoders rather than
