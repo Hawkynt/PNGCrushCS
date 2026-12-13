@@ -147,6 +147,7 @@ MOFLEX mux is for packet-copy fixtures only: timeline seek offsets, changing or 
 MODS supports N2 and N3 packet-copy remux of complete interleaved Mobiclip chunks, including opaque inline audio and codebooks. Canonical files truncated before their index can yield complete records before reporting an error. Independent audio tracks, Mobiclip decoding/encoding and non-Mobiclip input are not supported; header and packet geometry was checked against five public reference cuts, but external decoding conformance has not been established. See the [MODS specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Mods/SPEC.md).
 
 **KUX:** read-only, as specified by [#1449](https://github.com/Hawkynt/PNGCrushCS/issues/1449). Reads the fixed-position embedded FLV stream, with conservative tag resynchronization; does not interpret encrypted proprietary metadata at `0xE00004`, filtered/enhanced FLV tags, or a proprietary index. Damage confined to payload bytes cannot be detected by container framing. No documented Youku-compatible writer or real sample corpus was available. See the [format contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Kux/FORMAT.md).
+| [Playdate Video](https://sdk.play.date/3.1.2/Inside%20Playdate.html) | `Pdv` | `.pdv` | ✅ | ✅ | none | [PDV wire format](https://github.com/cranksters/playdate-reverse-engineering/blob/main/formats/pdv.md) |
 
 **Oracle** names the program outside this repository that has read a file this container's muxer
 wrote — [ffmpeg](https://ffmpeg.org/) throughout. `none` means nothing but this package's own
@@ -158,7 +159,6 @@ registry generator, and held to what it says by
 [`EncoderOracleTests`](https://github.com/Hawkynt/PNGCrushCS/blob/main/Tests/Hawkynt.FileFormats.Video.Tests/EncoderOracleTests.cs),
 which writes a clip into the container and requires the named tool to decode a frame of it back at
 the size that went in.
-| [Playdate Video](https://sdk.play.date/3.1.2/Inside%20Playdate.html) | `Pdv` | `.pdv` | ✅ | ✅ | none | [PDV wire format](https://github.com/cranksters/playdate-reverse-engineering/blob/main/formats/pdv.md) |
 
 PDV carries one constant-rate monochrome video stream; audio and descriptive metadata are not representable. I, P and combined I/P packets are preserved without decoding. Codec playback/encoding is tracked separately in [#1346](https://github.com/Hawkynt/PNGCrushCS/issues/1346). FFmpeg's decoder does not understand combined-frame length prefixes; external verification is pending.
 
