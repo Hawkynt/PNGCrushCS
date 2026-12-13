@@ -16,7 +16,11 @@ identify a recording as a native SBE file.
   Extended Stream Properties object; retain declaration order. Reject a wrapper
   whose WAVEFORMATEX does not match the supplied codec private data.
   Ordinary Binary Media must remain data. A truncated embedded audio declaration
-  is refused rather than silently classified as data.
+  is refused rather than silently classified as data. Since the embedded audio
+  tag may be wrong, inspect at most the first 2 MiB of the Data Object and
+  64 KiB of each embedded audio stream. Two consecutive valid MP2 or AC-3
+  frame headers override the declared tag; otherwise keep the declaration.
+  Correct only the WAVEFORMATEX tag on remux if probing disproved it.
 - Given an ASF Extended Content Description or file-level Metadata / Metadata
   Library record (stream number zero), read the title and preserve named
   SBE annotations such as WM/MediaStationName, WM/MediaOriginalChannel and
@@ -54,7 +58,12 @@ identify a recording as a native SBE file.
   coding type supplies the key flag when a complete picture header is available;
   otherwise preserve the originating object's flag. Never accumulate more than
   32 MiB for one unfinished unit. Audio and opaque data remain media objects.
-  Do not claim indexed seeking or packet-for-packet ffprobe parity until measured.
+  Skip native MPEG video media objects longer than 100 bytes containing only
+  zeroes (the radio-recording placeholder identified by FFmpeg). Preserve
+  command and binary media as opaque data with their original stream type GUID;
+  unknown stream types are refused by GUID on mux, never silently dropped.
+  Do not claim caption decoding, indexed seeking or packet-for-packet ffprobe
+  parity until measured.
 
 ## Sources and validation
 
@@ -71,4 +80,6 @@ identify a recording as a native SBE file.
 - [Sample corpus](https://samples.ffmpeg.org/dvr_ms/); real-file and independent
   oracle verification remain required. Constructed tests are not oracle results.
   The dedicated FFmpeg writer test uses MPEG-2 video in ASF with the DVR-MS extension;
-  it tests ASF interoperability, not native SBE authoring.
+  it tests ASF interoperability, not native SBE authoring. Set DVR_MS_SAMPLES
+  to a directory of .dvr-ms recordings for the opt-in elementary-stream and
+  native remux comparisons. Viewer tests generate a native-tagged MPEG-2 clip.
