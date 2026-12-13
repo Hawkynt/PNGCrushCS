@@ -55,6 +55,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [Matroska](https://en.wikipedia.org/wiki/Matroska) / [WebM](https://www.webmproject.org/) | `Matroska` | `.mkv`, `.mka`, `.mks`, `.mk3d`, `.webm` | ✅ | ✅ | ffmpeg | [Matroska elements](https://www.matroska.org/technical/elements.html) / [WebM container](https://www.webmproject.org/docs/container/) |
 | [IVF](https://wiki.multimedia.cx/index.php/IVF) | `Ivf` | `.ivf` | ✅ | ✅ | none | [MultimediaWiki IVF](https://wiki.multimedia.cx/index.php/IVF) |
 | [Mobiclip MOFLEX](https://ffmpeg.org/doxygen/trunk/moflex_8c.html) | `Moflex` | `.moflex` | ✅ | ✅ | none | [Wire contract and limitations](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Moflex/SPEC.md) |
+| [Mobiclip MODS (Nintendo DS)](https://wiki.multimedia.cx/index.php/Mobiclip_Video_Codec) | `Mods` | `.mods` | ✅ | ✅ | none | [FFmpeg MODS demuxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/mods.c) |
 | [H.264 Annex B byte stream](https://en.wikipedia.org/wiki/Advanced_Video_Coding) | `H264Video` | `.264`, `.h264`, `.avc`, `.x264` | ✅ | ✅ | none | [ITU-T H.264](https://www.itu.int/rec/T-REC-H.264) |
 | [H.265 / HEVC Annex B byte stream](https://en.wikipedia.org/wiki/High_Efficiency_Video_Coding) | `H265Video` | `.265`, `.h265`, `.hevc`, `.x265` | ✅ | ✅ | none | [ITU-T H.265](https://www.itu.int/rec/T-REC-H.265) |
 | [H.266 / VVC Annex B byte stream](https://en.wikipedia.org/wiki/Versatile_Video_Coding) | `VvcVideo` | `.vvc`, `.266`, `.h266` | ✅ | ✅ | none | [ITU-T H.266](https://www.itu.int/rec/T-REC-H.266) |
@@ -119,6 +120,8 @@ quietly come to mean "some of it". How each codec was measured is in
 | [MSN TCP webcam stream](https://wiki.multimedia.cx/index.php/Mimic) | `MsnwcTcp` | `.cam`, `.ml20`, `.msnwctcp` | ✅ | — | — | [FFmpeg msnwc_tcp.c](https://ffmpeg.org/doxygen/trunk/msnwc__tcp_8c_source.html) |
 
 MOFLEX mux is for packet-copy fixtures only: timeline seek offsets, changing or unknown descriptor kinds, separate DTS and unsupported metadata are refused. Stereo layout and audio descriptors are retained; Mobiclip picture decoding/encoding is tracked separately in [#1325](https://github.com/Hawkynt/PNGCrushCS/issues/1325). No hardware playback or external oracle result is claimed.
+
+MODS supports packet-copy remux of complete interleaved Mobiclip chunks, including opaque inline audio and codebooks. Independent audio tracks, Mobiclip decoding/encoding and non-Mobiclip input are not supported; no real-file or external decoding conformance has been established. See the [MODS specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Mods/SPEC.md).
 
 **Oracle** names the program outside this repository that has read a file this container's muxer
 wrote — [ffmpeg](https://ffmpeg.org/) throughout. `none` means nothing but this package's own
