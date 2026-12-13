@@ -86,8 +86,43 @@ public sealed class DvrMsTests {
 
   [Test]
   [Category("Unit")]
-  public void RecordingExtension_UsesTheAsfFamily()
-    => Assert.That(VideoFormatRegistry.ByExtension(".dvr-ms"), Does.Contain(VideoFormat.Asf));
+  public void RecordingExtension_UsesItsOwnRegistryEntry() {
+    Assert.Multiple(() => {
+      Assert.That(VideoFormatRegistry.ByExtension(".dvr-ms"), Is.EqualTo(new[] { VideoFormat.DvrMs }));
+      Assert.That(VideoFormatRegistry.ByMimeType("video/x-ms-dvr"), Is.EqualTo(VideoFormat.DvrMs));
+      Assert.That(VideoFormatRegistry.Detect(_Recording(0x0050)), Is.EqualTo(VideoFormat.DvrMs));
+      Assert.That(VideoFormatRegistry.Detect(AsfTestContainer.Build([new AsfTestStream()])), Is.EqualTo(VideoFormat.Asf));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void OrdinaryMpeg2Stream_CanBeAuthoredAsDvrMs() {
+    byte[] data = [0, 0, 1, 0, 0, 8, 0, 0, 1, 1, 0xAA];
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("MPG2"),
+      Width = 32, Height = 16, TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
+    };
+    var file = VideoFormatRegistry.Mux(VideoFormat.DvrMs, [stream], [new CodedPacket(0, data, 0, IsKeyFrame: true)],
+      new VideoMetadata { Title = "Recording" });
+    Assert.Multiple(() => {
+      Assert.That(VideoFormatRegistry.Detect(file), Is.EqualTo(VideoFormat.DvrMs));
+      Assert.That(VideoFormatRegistry.ReadStreams(file).Single().Codec, Is.EqualTo(CodecTag.FromCharacters("DVR ")));
+      Assert.That(VideoFormatRegistry.ReadPackets(file).Single().Data.ToArray(), Is.EqualTo(data));
+      Assert.That(VideoFormatRegistry.ReadMetadata(file).Title, Is.EqualTo("Recording"));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void DvrMsWriter_RefusesUnrelatedVideoCodec() {
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("WMV3"),
+      Width = 32, Height = 16, TimeBase = new Rational(1, 25),
+    };
+    Assert.That(Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.Mux(VideoFormat.DvrMs, [stream], []))!.Message,
+      Does.Contain("WMV3"));
+  }
 
   [TestCase(40L, 9u, true)]
   [TestCase(80L, 10u, false)]

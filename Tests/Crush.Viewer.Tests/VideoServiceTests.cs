@@ -145,12 +145,8 @@ public sealed class VideoServiceTests {
         packets.Add(packet);
     packets.AddRange(encoder.Flush());
 
-    var native = new MediaStreamInfo {
-      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("DVR "),
-      Width = 32, Height = 16, TimeBase = stream.TimeBase, FrameRate = stream.FrameRate, BitsPerPixel = 12,
-    };
     var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.dvr-ms"));
-    File.WriteAllBytes(file.FullName, VideoFormatRegistry.Mux(VideoFormat.Asf, [native], packets,
+    File.WriteAllBytes(file.FullName, VideoFormatRegistry.Mux(VideoFormat.DvrMs, [stream], packets,
       new VideoMetadata { Title = "Recording", TextEntries = [new("WM/MediaStationName", "Station")] }));
 
     var expected = _Frames(file);
@@ -161,7 +157,7 @@ public sealed class VideoServiceTests {
     Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
 
     var output = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.dvr-ms"));
-    var result = VideoService.Convert(file, VideoFormat.Asf, null, output, overwrite: false);
+    var result = VideoService.Convert(file, VideoFormat.DvrMs, null, output, overwrite: false);
     Assert.That(result.Succeeded, Is.True, result.Message);
     Assert.Multiple(() => {
       Assert.That(_Frames(output), Is.EqualTo(expected));
