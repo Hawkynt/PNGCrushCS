@@ -5412,6 +5412,23 @@ or pixel format; a two-field packet whose row parity nothing states; and a conta
 size larger than the one its own JPEG codes.
 
 
+### Iterated Systems ClearVideo
+
+Rung 1: the integer intra transform, DC predictors, recursive tile prediction and the VLC codebooks
+are converted from Konstantin Shishkov's LGPL-2.1-or-later FFmpeg decoder
+([clearvideo.c](https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/clearvideo.c),
+[clearvideodata.h](https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/clearvideodata.h)).
+The adjacent notice preserves the upstream copyright and terms. The decoder uses the existing MPEG
+zigzag and returns the native planar 4:2:0 samples without a colour conversion.
+
+The tests construct neutral intra and predictive packets, an AC coefficient, a three-level tile tree
+with a signed bias escape, and an AVI stream. The opt-in ClearVideoRealSampleOracleTests fixture uses
+FFmpeg's yuv420p output with no numerical tolerance; set CLEARVIDEO_SAMPLES to a directory of
+[UCOD samples](https://samples.ffmpeg.org/V-codecs/UCOD/), then run again for the noextradata directory.
+No external sample comparison has yet been executed. Odd dimensions, unknown private headers and
+picture sizes above the managed allocation limit are refused. No writer is provided (optional in
+[#1448](https://github.com/Hawkynt/PNGCrushCS/issues/1448)).
+
 ## 📜 License
 
 LGPL-3.0-or-later.
