@@ -688,6 +688,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | PicturePublisher4 | `.pp4` | ✅ | ✅ | — | — | — | XnView |
 | PicWorks | `.pwk`, `.pws` | ✅ | ✅ | — | — | — | none |
 | PixarRib | `.pxr`, `.pixar`, `.picio` | ✅ | ✅ | — | — | — | none |
+| PixArt | `.pix` | ✅ | ✅ | ✅ | — | — | recoil2png |
 | Pixel64 | `.px64`, `.px` | ✅ | ✅ | — | — | — | none |
 | PixelPerfect | `.pp`, `.ppp` | ✅ | ✅ | — | — | — | none |
 | PixelPowerCollage | `.i17`, `.i18`, `.ib7`, `.if9` | ✅ | ✅ | — | — | — | none |

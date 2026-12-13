@@ -7,6 +7,7 @@ using FileFormat.FalconScreen;
 namespace FileFormat.PixArt;
 
 /// <summary>Atari Falcon PixArt (PIXT), both documented header versions and all RECOIL pixel depths.</summary>
+[VerifiedBy(ConformanceOracle.Recoil2Png)]
 public readonly record struct PixArtFile
   : IImageFormatReader<PixArtFile>, IImageToRawImage<PixArtFile>,
     IImageFromRawImage<PixArtFile>, IImageFormatWriter<PixArtFile>, IImageInfoReader<PixArtFile> {
