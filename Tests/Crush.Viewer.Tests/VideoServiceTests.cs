@@ -204,6 +204,26 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void NuvCanBeConvertedAndSteppedInTheViewer() {
+    using var scratch = new ScratchFolder("video-nuv");
+    var (source, _) = _Film(scratch.Directory, "source.avi");
+    var nuv = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.nuv"));
+    var result = VideoService.Convert(source, VideoFormat.Nuv, CodecTag.FromCharacters("NUV "), nuv, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    var expected = _Frames(nuv);
+    Assert.That(expected, Has.Count.EqualTo(_FRAMES));
+    var opened = VideoService.Open(nuv)!;
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened.FrameCount, Is.EqualTo(_FRAMES));
+    for (var i = _FRAMES - 1; i >= 0; --i)
+      Assert.That(opened.Frame(i)!.ToRgb24(), Is.EqualTo(expected[i]));
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "decoded.avi"));
+    result = VideoService.Convert(nuv, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), target, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(target), Is.EqualTo(expected));
+  }
+
+  [Test]
   public void AVideoOpensWithOneFramePerPictureAndItsOwnFrameRate() {
     using var scratch = new ScratchFolder("video-open");
     var (file, pictures) = _Film(scratch.Directory, "clip.avi");

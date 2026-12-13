@@ -7,8 +7,7 @@ using FileFormat.Core;
 
 namespace FileFormat.Codecs;
 
-/// <summary>Writes independent NuppelVideo RTJPEG or raw YUV420 frames, optionally LZO-compressed.</summary>
-/// <remarks>External decoding is covered by a proposed oracle test; no verified oracle is claimed yet.</remarks>
+/// <summary>Compression choices for a NuppelVideo frame.</summary>
 public enum NuvCompression {
   Auto,
   Raw,

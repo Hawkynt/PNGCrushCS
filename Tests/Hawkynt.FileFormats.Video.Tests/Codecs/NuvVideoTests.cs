@@ -110,4 +110,31 @@ public sealed class NuvVideoTests {
     Assert.That(decoder.TryDecode(packet, out var decoded), Is.True);
     Assert.That(decoded.PixelData, Is.EqualTo(pixels));
   }
+
+  [TestCase(false)]
+  [TestCase(true)]
+  public void MythTvSecondaryHeaderCanChangeDimensions(bool compressed) {
+    var decoder = NuvVideoDecoder.Create(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("RJPG"),
+      Width = 2, Height = 2,
+    });
+    byte[] pixels = [16, 32, 48, 64, 80, 96, 112, 128, 128, 128, 128, 128];
+    var secondary = new byte[12 + pixels.Length];
+    secondary[4] = 12;
+    BinaryPrimitives.WriteUInt16LittleEndian(secondary.AsSpan(6), 4);
+    BinaryPrimitives.WriteUInt16LittleEndian(secondary.AsSpan(8), 2);
+    secondary[10] = 128;
+    pixels.CopyTo(secondary, 12);
+    byte[] payload = compressed ? [(byte)(17 + secondary.Length), .. secondary, 17, 0, 0] : secondary;
+    Assert.That(decoder.TryDecode(_Packet(compressed ? '3' : '0', payload), out var frame), Is.True);
+    Assert.That(frame.Width, Is.EqualTo(4));
+    Assert.That(frame.Height, Is.EqualTo(2));
+    Assert.That(frame.PixelData, Is.EqualTo(pixels));
+  }
+
+  [Test]
+  [Category("Conformance")]
+  [Explicit("Set NUV_SAMPLES to a directory of original NuppelVideo and MythTV RTJPEG recordings.")]
+  public void RealRecordingsMatchFFmpeg()
+    => Hawkynt.FileFormats.Video.Tests.RealSampleComparison.Run("NUV_SAMPLES", NuvVideoDecoder.Accepts, "yuv420p");
 }
