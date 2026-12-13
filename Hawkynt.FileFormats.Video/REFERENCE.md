@@ -4093,6 +4093,10 @@ Implements `IVideoCodecDecoder<Vp5VideoDecoder>`, `IVideoFrameDecoder`.
 | `Create` | `static Vp5VideoDecoder Create(MediaStreamInfo stream)` | Builds a decoder for one stream. |
 | `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` | Decodes one packet, which for VP5 is exactly one coded picture. |
 
+#### `Vp5VideoEncoder`
+
+Initial progressive VP50 writer; see [encoding contract](Codecs/Vp5/ENCODING.md). FFmpeg output verification pending.
+
 #### `Vp6VideoDecoder`
 
 Decodes On2 VP6 in all three of its forms: `VP60`/`VP61`/`VP62` as AVI carries it, coded bottom-up; `VP6F` as Flash carries it, top-down; and `VP6A`, Flash's form with a second VP6 bitstream coding an alpha plane.
