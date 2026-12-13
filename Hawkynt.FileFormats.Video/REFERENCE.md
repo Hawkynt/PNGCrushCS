@@ -11329,3 +11329,7 @@ Writes coded packets into one container and returns the finished file.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
+
+## Mobiclip MOFLEX
+
+`FileFormat.Moflex.MoflexContainer` reads synchronization blocks, endpoint descriptors and fragmented coded packets; `MoflexWriter` writes minimal variable-block media fixtures. See [the wire contract](Formats/Moflex/SPEC.md). Codec decoding and timeline index rebuilding are not provided.

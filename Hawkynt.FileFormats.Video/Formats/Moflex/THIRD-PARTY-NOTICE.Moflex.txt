@@ -1,0 +1,9 @@
+MOFLEX demuxing algorithm based on FFmpeg libavformat/moflex.c
+https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/moflex.c
+Copyright (c) 2015-2016 Florian Nouwt
+Copyright (c) 2017 Adib Surani
+Copyright (c) 2020 Paul B Mahol
+Licensed under GNU Lesser General Public License version 2.1 or later.
+Converted to managed C# and distributed under this repository's LGPL-3.0-or-later license.
+See the repository LICENSE and https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html.
+Wire behavior corroborated using mobipeg moflexenc.c (quatric, 2026) and Gericom/MobiclipDecoder; no implementation code copied from these corroborating sources.
