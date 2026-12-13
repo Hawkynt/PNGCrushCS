@@ -323,6 +323,8 @@ undocumented; the vendor binary has not yet been measured. See the
 [Luna evidence and container contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/luna-codec-spec.md)
 for the source and oracle acquisition plan.
 
+[DPS Perception (CFCC)](https://wiki.multimedia.cx/index.php/DPS_Perception) remains unsupported for picture decoding and encoding. AVI demux preserves the FourCC, stream format and opaque packets; published observations describe external-media references rather than self-contained JPEG frames. No CFCC pixel codec or writer is registered, no vendor oracle comparison has been made, and MOV carriage is unverified. See the [CFCC evidence and supported boundary](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/CFCC.md) and [#1433](https://github.com/Hawkynt/PNGCrushCS/issues/1433).
+
 ### Adapted from somebody else's code, and named
 
 Forty-six decoders are adaptations of FFmpeg's own LGPL-2.1-or-later decoders rather than
