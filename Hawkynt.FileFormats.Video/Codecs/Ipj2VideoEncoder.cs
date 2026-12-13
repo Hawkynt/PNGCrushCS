@@ -36,12 +36,24 @@ public sealed class Ipj2VideoEncoder : IVideoCodecEncoder<Ipj2VideoEncoder> {
     ArgumentNullException.ThrowIfNull(frame);
     if (frame.Width != this._stream.Width || frame.Height != this._stream.Height)
       throw new InvalidDataException("IPJ2 frame geometry changed.");
-    if (frame.Format is not (PixelFormat.Gray8 or PixelFormat.Rgb24))
-      throw new NotSupportedException("IPJ2 encoding supports Gray8 and RGB24 only.");
     if (!frame.HasEnoughPixelData)
       throw new InvalidDataException("IPJ2 frame pixel data is truncated.");
 
-    var image = Jpeg2000File.FromRawImage(frame) with { DecompositionLevels = 5 };
+    if (frame.Format is PixelFormat.Rgba32 or PixelFormat.Bgra32 or PixelFormat.Argb32) {
+      var rgba = frame.ToRgba32();
+      for (var i = 3; i < frame.Width * frame.Height * 4; i += 4)
+        if (rgba[i] != byte.MaxValue)
+          throw new NotSupportedException("IPJ2 encoding refuses non-opaque alpha.");
+    } else if (frame.Format is not (PixelFormat.Gray8 or PixelFormat.Rgb24 or PixelFormat.Bgr24))
+      throw new NotSupportedException("IPJ2 encoding requires Gray8 or eight-bit packed RGB, without transparency.");
+
+    var color = frame.Format != PixelFormat.Gray8;
+    var pixels = color ? frame.ToRgb24() : frame.PixelData;
+    var image = new Jpeg2000File {
+      Width = frame.Width, Height = frame.Height, ComponentCount = color ? 3 : 1,
+      BitsPerComponent = 8, DecompositionLevels = 5,
+      PixelData = pixels.AsSpan(0, checked(frame.Width * frame.Height * (color ? 3 : 1))).ToArray(),
+    };
     var bytes = Jpeg2000Writer.ToCodestreamBytes(image);
     packet = new(this._stream.Index, bytes, presentationTimestamp, presentationTimestamp, IsKeyFrame: true);
     return true;

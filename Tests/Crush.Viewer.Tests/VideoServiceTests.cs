@@ -569,6 +569,25 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void Ipj2TranscodeAndMatroskaRemuxPreserveEveryFrame() {
+    using var scratch = new ScratchFolder("video-ipj2");
+    var (source, pictures) = _Film(scratch.Directory, "source.avi");
+    var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "ipj2.avi"));
+    var mkv = new FileInfo(Path.Combine(scratch.Directory.FullName, "ipj2.mkv"));
+    var back = new FileInfo(Path.Combine(scratch.Directory.FullName, "back.avi"));
+    var encoded = VideoService.Convert(source, VideoFormat.Avi, CodecTag.FromCharacters("IPJ2"), avi, overwrite: false);
+    Assert.That(encoded.Succeeded, Is.True, encoded.Message);
+    var remuxed = VideoService.Convert(avi, VideoFormat.Matroska, null, mkv, overwrite: false);
+    Assert.That(remuxed.Succeeded, Is.True, remuxed.Message);
+    var transcoded = VideoService.Convert(mkv, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), back, overwrite: false);
+    Assert.That(transcoded.Succeeded, Is.True, transcoded.Message);
+    var expected = pictures.Select(static p => p.ToRgb24()).ToList();
+    Assert.That(_Frames(avi), Is.EqualTo(expected));
+    Assert.That(_Frames(mkv), Is.EqualTo(expected));
+    Assert.That(_Frames(back), Is.EqualTo(expected));
+  }
+
+  [Test]
   public void ChangingTheCodecReEncodesEveryFrame() {
     using var scratch = new ScratchFolder("video-transcode");
     var (file, pictures) = _Film(scratch.Directory, "clip.avi");
@@ -881,6 +900,7 @@ public sealed class VideoServiceTests {
   [TestCase("RSCC", true)]
   [TestCase("tscc", true)]
   [TestCase("MSCC", true)]
+  [TestCase("IPJ2", true)]
   public void ViewerTranscodesOpensAndStepsThroughNewlyAddedLosslessEncoders(string fourcc, bool rgbLossless) {
     using var scratch = new ScratchFolder($"video-transcode-{fourcc}");
     var (file, pictures) = _Film(scratch.Directory, "clip.avi");

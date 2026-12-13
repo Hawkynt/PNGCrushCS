@@ -1,10 +1,12 @@
+extern alias Images;
+
 using System;
 using System.IO;
 using System.Linq;
 using FileFormat.Avi;
 using FileFormat.Codecs;
 using FileFormat.Core;
-using FileFormat.Jpeg2000;
+using Images::FileFormat.Jpeg2000;
 
 namespace Hawkynt.FileFormats.Video.Tests.Codecs;
 
@@ -40,6 +42,23 @@ public sealed class Ipj2VideoCodecTests {
       Assert.That(Ipj2VideoDecoder.Create(stream).TryDecode(packet, out var seek), Is.True);
       Assert.That(seek.PixelData, Is.EqualTo(pixels));
     }
+  }
+
+  [Test]
+  public void NormativeT800AnnexJCodestreamDecodesExactly() {
+    // ITU-T T.800 Annex J's 1x9 worked example; also used by the image codec's conformance tests.
+    var bytes = Convert.FromHexString(
+      "FF4FFF51002900000000000100000009"
+      + "00000000000000000000000100000009"
+      + "00000000000000000001070101FF5C00"
+      + "074040484850FF52000C000000010001"
+      + "04040001FF90000A00000000001E0001"
+      + "FF93C7D40C018F0DC8755DC07C21800F"
+      + "B176FFD9");
+    var decoder = Ipj2VideoDecoder.Create(_Stream(1, 9));
+    Assert.That(decoder.TryDecode(new CodedPacket(0, bytes), out var frame), Is.True);
+    Assert.That((frame.Width, frame.Height), Is.EqualTo((1, 9)));
+    Assert.That(frame.PixelData, Is.EqualTo(new byte[] { 101, 103, 104, 105, 96, 97, 96, 102, 109 }));
   }
 
   [Test]
