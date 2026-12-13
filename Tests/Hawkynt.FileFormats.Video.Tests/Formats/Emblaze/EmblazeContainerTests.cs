@@ -3,6 +3,7 @@ using System.Buffers.Binary;
 using System.IO;
 using System.Linq;
 using FileFormat.Core;
+using FileFormat.Codecs.H263.Tests;
 using FileFormat.Emblaze;
 
 namespace Hawkynt.FileFormats.Video.Tests.Formats.Emblaze;
@@ -92,5 +93,47 @@ public sealed class EmblazeContainerTests {
     BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(44), uint.MaxValue);
     var oversized = EmblazeContainer.FromBytes(file);
     Assert.Throws<InvalidDataException>(() => EmblazeContainer.ReadPackets(oversized).ToArray());
+  }
+
+  private static byte[] _PictureFile() {
+    var picture = new H263TestStream().PictureHeader(sourceFormat: 1)
+      .FlatIntraMacroblocks(48, 255).ToArray();
+    var file = new byte[48 + picture.Length];
+    _File(false).AsSpan(0, 44).CopyTo(file);
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(44), (uint)picture.Length | 0x80000000u);
+    picture.CopyTo(file, 48);
+    return file;
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GeometryAndDecodedPictureComeFromTheH263Payload() {
+    var file = _PictureFile();
+    var stream = VideoFormatRegistry.ReadStreams(file).Single();
+    Assert.That((stream.Width, stream.Height), Is.EqualTo((128, 96)));
+    var frame = VideoFormatRegistry.DecodeFrames(file).Single().Image;
+    Assert.That((frame.Width, frame.Height), Is.EqualTo((128, 96)));
+    Assert.That(frame.ToRgb24().Distinct().ToArray(), Is.EqualTo(new byte[] { 130 }));
+  }
+
+  [Test]
+  [Category("ExternalTool")]
+  public void ExtractedH263IsDecodedByFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    var file = _PictureFile();
+    var extracted = VideoFormatRegistry.ReadPackets(file, 0).SelectMany(p => p.Data.ToArray()).ToArray();
+    Assert.That(extracted, Is.EqualTo(file[48..]));
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".h263");
+    try {
+      File.WriteAllBytes(path, extracted);
+      var (decoded, output, pixels) = FFmpegOracle.TryDecodePictures(path, 128, 96, 1, "h263");
+      Assert.That(decoded, Is.True, output);
+      var managed = VideoFormatRegistry.DecodeFrames(file).Single().Image.ToRgb24();
+      // The decoded YUV is constant; different RGB conversion rounding can differ by one.
+      Assert.That(pixels.Length, Is.EqualTo(managed.Length));
+      Assert.That(pixels.Zip(managed, (a, b) => Math.Abs(a - b)).Max(), Is.LessThanOrEqualTo(1));
+    } finally {
+      File.Delete(path);
+    }
   }
 }
