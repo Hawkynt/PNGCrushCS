@@ -992,7 +992,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Infinity IMM4 | Codec | `.avi` | decode + encode | missing | low | [#1444](https://github.com/Hawkynt/PNGCrushCS/issues/1444) |
 | Infinity IMM5 | Codec | `.avi` | decode + encode | missing | low | [#1445](https://github.com/Hawkynt/PNGCrushCS/issues/1445) |
 | Intel H.263 (I263) | Codec | `.avi` | decode + encode | missing | low | [#1447](https://github.com/Hawkynt/PNGCrushCS/issues/1447) |
-| Iterated Systems ClearVideo | Codec | `.avi`, `.mov` | decode + encode | missing | low | [#1448](https://github.com/Hawkynt/PNGCrushCS/issues/1448) |
+| Iterated Systems ClearVideo | Codec | `.avi`, `.mov` | verified decode; optional encode | partial | low | [#1448](https://github.com/Hawkynt/PNGCrushCS/issues/1448) |
 | LEAD MCMP | Codec | `.avi` | decode + encode | missing | low | [#1450](https://github.com/Hawkynt/PNGCrushCS/issues/1450) |
 | LEAD MCMW wavelet (LCW2) | Codec | `LCW2` | decode + encode | missing | low | [#1451](https://github.com/Hawkynt/PNGCrushCS/issues/1451) |
 | Matrox MPEG-2 I-frame-only elementary (MMIF) | Codec | `MMIF` | decode + encode | missing | low | [#1454](https://github.com/Hawkynt/PNGCrushCS/issues/1454) |
