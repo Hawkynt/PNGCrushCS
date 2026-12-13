@@ -3451,3 +3451,62 @@ library.
 For every port, keep the upstream copyright/source notice near the adapted code, keep the implementation
 small enough that its provenance is obvious in review, and verify the result against real bitstreams
 rather than treating licence compatibility as evidence of correctness.
+
+## VSS Wavelet Video Codec (VSSW) — issue #1504
+
+### Evidence and supported behaviour
+
+The [MultimediaWiki entry](https://wiki.multimedia.cx/index.php/VSS_Wavelet_Video_Codec)
+identifies FourCC `VSSW`, but publishes no bitstream syntax. The
+[MPlayer codec status table](https://www.mplayerhq.hu/DOCS/codecs-status.html)
+identifies the VfW module `vsswlt.dll` and BGR24 output. Its
+[2003 integration discussion](https://www1.mplayerhq.hu/pipermail/mplayer-dev-eng/2003-April/017844.html)
+also names that module. A copy is listed in the
+[MPlayer binary codec archive](https://samples.mplayerhq.hu/drivers32/newcodecpack/).
+This is a proprietary binary oracle (sourcing rung 2), not licensed codec source;
+no redistribution permission or compatible implementation was established.
+Neither its code nor its binary is included here.
+
+The [sample archive](https://samples.ffmpeg.org/V-codecs/VSSW/) lists the following
+AVI files. The hashes below are the archive's published MD5 values, for identifying
+the input corpus, not measured decoder output:
+
+| Sample | Published MD5 |
+| --- | --- |
+| wlt-1000.avi | `57905d774a656f3434b314b5a0014466` |
+| wlt-2000.avi | `4a75c47a2496f76efe1ebce1db0a0d96` |
+
+The container contract is independent of the codec. Given an AVI video stream
+whose handler and BITMAPINFOHEADER compression are `VSSW`, when the container
+is read and remuxed to AVI, then the FourCC, dimensions, format bytes (including
+any extra bytes), packet bytes, order and indexed keyframe flags must survive.
+The payload is opaque: remuxing is not encoding. Constructed packet data can
+exercise this contract without claiming to contain a valid VSSW frame.
+
+### Unknown and not implemented
+
+No frame header, entropy coding, wavelet filters, coefficient layout,
+quantization, prediction, legal dimensions, error handling or private-format
+semantics were recovered from the public descriptions. The BGR24 output
+identifier does not establish row orientation, padding or exact rounding.
+No MOV sample-entry layout was established. No decoder or encoder is
+registered on this evidence, and no VSSW output interoperability is claimed.
+
+### Required oracle work
+
+1. Obtain the two AVI inputs and record their hashes against the archive.
+2. Run the identified DLL in an isolated 32-bit VfW host (or a compatible
+   MPlayer/Wine environment). Record DLL hash/version, input format bytes,
+   packet offsets and flags, output dimensions, stride, orientation, and
+   per-frame hashes of tightly packed top-down BGR24 output.
+3. Derive and independently document frame syntax and prediction state; check
+   the specification against both samples, seek/reset, repeat frames, and
+   malformed inputs. Implement only the recovered behaviour in managed C#.
+4. Establish which legal packets the vendor accepts before implementing a
+   writer; test actual vendor decoding of emitted packets. Retain the missing
+   format entry until both codec directions are supported or explicitly
+   resolved under the issue's quality gate.
+
+The oracle has not been executed and neither sample has been decoded in this
+investigation. The sample listings and binary location are evidence of
+availability, not evidence of conformance.
