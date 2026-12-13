@@ -1,8 +1,8 @@
 # Canon Cinema RAW Light (CRM) / Cinema RAW (RMF)
 
 Issue [#1558](https://github.com/Hawkynt/PNGCrushCS/issues/1558). Status:
-evidence and acceptance specification; no reader or writer is registered
-by this document. The requirements below are not claims of conformance.
+incremental implementation and acceptance specification. The requirements
+below are not claims of conformance.
 
 ## Scope and provenance
 
@@ -180,6 +180,23 @@ redistribution permits. Do not publish evaluation-only original footage.
   candidate corpus. No captured packet JSON, hashes or decoded frame
   comparisons exist yet.
 
-Keep #1558 open and the missing-format entry until the evidence gate and
-implementation acceptance tests are satisfied. Do not mark the README or
-registry as supporting CRM/RMF on the strength of this specification.
+Keep #1558 open until the evidence gate and implementation acceptance tests
+are satisfied. An initial bounded CRM demuxer may be exposed separately from
+unverified RMF, with limitations clearly recorded; synthetic tests based on
+the published C200 layout are not a substitute for real clip verification.
+
+ExifTool distinguishes the two Canon RAW types using the CNCV compressor
+version prefix: CanonCRM for video and CanonCR3 for stills. Require the
+Canon metadata UUID and a complete CNCV prefix within the bounded box walk,
+not an arbitrary substring of the file. See https://exiftool.org/TagNames/Canon.html
+and the pinned C200 capture above.
+
+The first increment handles array-addressable, unfragmented CRM clips with
+one sample description per track; it uses the shared ISO sample-table walk.
+PCM version 0 descriptions with a known integer PCM tag and stsz=1 use
+physical bytes per audio sample frame (channels × bytes per sample); preserve
+individual ISO audio samples, not FFmpeg's implementation-specific packet
+grouping. Unverified PCM entry versions/layouts are refused by name. Preserve
+the complete Canon movie UUID on the typed container. Large-file registry
+access, full metadata interpretation, RMF and real-clip validation remain
+acceptance requirements, not claims of this increment.
