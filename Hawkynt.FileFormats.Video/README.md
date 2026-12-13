@@ -83,6 +83,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [Smooth Streaming](https://en.wikipedia.org/wiki/Smooth_Streaming) | `SmoothStreaming` | `.ismc`, `.ism`, `.isml` | ✅ | ✅ | none | [FFmpeg `smoothstreamingenc.c`](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/smoothstreamingenc.c) |
 | [Motion JPEG stream](https://en.wikipedia.org/wiki/Motion_JPEG) | `Mjpeg` | `.mjpg`, `.mjpeg` | ✅ | ✅ | ffmpeg | [JPEG / ITU-T T.81](https://www.itu.int/rec/T-REC-T.81) |
 | [Mobotix MxPEG clip](https://developer.mobotix.com/docs/mxpeg_frame.html) | `Mxg` | `.mxg` | ✅ | — | — | [Mobotix SDK](https://developer.mobotix.com/) |
+| [MIME multipart JPEG](https://ffmpeg.org/ffmpeg-formats.html#mpjpeg) | `MpJpeg` | `.mpjpeg`, `.mjpg` | ✅ | ✅ | none | [RFC 2046 §5.1.1](https://www.rfc-editor.org/rfc/rfc2046#section-5.1.1) |
 | [MPEG elementary video stream](https://en.wikipedia.org/wiki/Elementary_stream) | `MpegVideo` | `.m1v`, `.m2v`, `.mpv`, `.mpeg1video`, `.mpeg2video`, `.m1v1`, `.m2v1` | ✅ | ✅ | none | [MPEG-1 Video](https://mpeg.chiariglione.org/standards/mpeg-1/video) / [MPEG-2 Video](https://mpeg.chiariglione.org/standards/mpeg-2/video) |
 | [YUV4MPEG2](https://wiki.multimedia.cx/index.php/YUV4MPEG2) | `Yuv4Mpeg` | `.y4m` | ✅ | ✅ | ffmpeg | [MultimediaWiki YUV4MPEG2](https://wiki.multimedia.cx/index.php/YUV4MPEG2) |
 | [Adobe Filmstrip](https://wiki.multimedia.cx/index.php/Adobe_Filmstrip) | `Filmstrip` | `.flm` | ✅ | ✅ | ffmpeg | [MultimediaWiki Adobe Filmstrip](https://wiki.multimedia.cx/index.php/Adobe_Filmstrip) |
@@ -327,6 +328,9 @@ mistaken for evidence.
 MSN TCP webcam captures are read-only: no supported recorder consumer or reference muxer is known. The stream contains only opaque ML20 (Mimic) video; decoding is tracked separately in [#1460](https://github.com/Hawkynt/PNGCrushCS/issues/1460). No audio, index, fixed frame rate, duration or additional metadata is defined by this framing.
 
 Mobotix MxPEG clips (`.mxg`) are demux-only per #1465: no recorder-compatible writer or stored index is provided. MxPEG video packets, including private JPEG comments and sparse-frame masks, are passed through to the separate codec; playback requires #1464. G.711 A-law audio is exposed as coded packets. No nominal frame rate or total duration is invented; damaged marker structure is scanned for the next frame, but entropy corruption cannot always be detected at container level. Real-file oracle comparisons are opt-in and not yet measured.
+
+MIME multipart JPEG reads saved HTTP response bodies (not HTTP transport), one JPEG stream only. It uses nominal 25 fps, not recorded timestamps; dimensions are in the JPEGs. Arbitrary MIME headers, non-JPEG parts, non-binary transfer encodings and container indexes are not supported. Damaged parts are skipped at the next matching boundary. The FFmpeg writer conformance check is pending execution.
+
 
 The package claims the whole domain, so a codec it does not decode is a stated result and not a
 silence. Every codec this table used to hold is decoded now. Each had been investigated against real

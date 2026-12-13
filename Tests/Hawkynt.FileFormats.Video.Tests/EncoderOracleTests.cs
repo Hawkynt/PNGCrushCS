@@ -455,6 +455,31 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  [Test]
+  public void FFmpegReadsMultipartJpegMuxedPackets() {
+    FFmpegOracle.RequireAvailable();
+    var directory = Directory.CreateTempSubdirectory("mpjpeg-oracle");
+    try {
+      var stream = new MediaStreamInfo {
+        Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("MJPG"),
+        Width = 64, Height = 48, TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
+      };
+      var encoder = VideoFormatRegistry.CreateEncoder(stream);
+      var packets = new List<CodedPacket>();
+      for (var i = 0; i < 3; ++i)
+        if (encoder.TryEncode(_Rgb24(64, 48), i, out var packet))
+          packets.Add(packet);
+      packets.AddRange(encoder.Flush());
+      Assert.That(packets, Has.Count.EqualTo(3));
+      var path = Path.Combine(directory.FullName, "clip.mpjpeg");
+      File.WriteAllBytes(path, VideoFormatRegistry.Mux(VideoFormat.MpJpeg, [encoder.DescribeStream()], packets));
+      var (decoded, output, _) = FFmpegOracle.TryDecodePictures(path, 64, 48, 3, "mpjpeg");
+      Assert.That(decoded, Is.True, output);
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
   private static IEnumerable<TestCaseData> ContainerClaims() {
     var claims = VideoFormatRegistry.AllFormats
       .Where(static format => format.VerifiedBy.Length != 0)

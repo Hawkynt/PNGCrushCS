@@ -419,6 +419,35 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void MultipartJpegOpensStepsAndRemuxes() {
+    using var scratch = new ScratchFolder("mpjpeg");
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("MJPG"),
+      Width = _WIDTH, Height = _HEIGHT, TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
+    };
+    var encoder = VideoFormatRegistry.CreateEncoder(stream);
+    var packets = new List<CodedPacket>();
+    for (var i = 0; i < 3; ++i)
+      if (encoder.TryEncode(ViewerTestPictures.Flat(_WIDTH, _HEIGHT, (byte)(i * 40), 100, 50), i, out var packet))
+        packets.Add(packet);
+    packets.AddRange(encoder.Flush());
+    Assert.That(packets, Has.Count.EqualTo(3));
+    var source = new FileInfo(Path.Combine(scratch.Directory.FullName, "camera.mjpg"));
+    File.WriteAllBytes(source.FullName, VideoFormatRegistry.Mux(VideoFormat.MpJpeg, [encoder.DescribeStream()], packets));
+    var video = VideoService.Open(new FileInfo(source.FullName));
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.FrameCount, Is.EqualTo(3));
+    Assert.That(video.Frame(2)!.ToRgb24(), Is.EqualTo(_Frames(source)[2]));
+    Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(_Frames(source)[0]));
+
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.mpjpeg"));
+    var result = VideoService.Convert(source, VideoFormat.MpJpeg, codec: null, target, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(VideoFormatRegistry.ReadPackets(File.ReadAllBytes(target.FullName)).Select(p => p.Data.ToArray()),
+      Is.EqualTo(packets.Select(p => p.Data.ToArray())));
+  }
+
+  [Test]
   public void ChangingOnlyTheContainerCopiesThePacketsUnchanged() {
     using var scratch = new ScratchFolder("video-remux");
     var (file, _) = _Film(scratch.Directory, "clip.avi");
