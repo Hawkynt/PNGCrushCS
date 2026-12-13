@@ -105,6 +105,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [NC camera feed](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/ncdec.c) | `NcVideo` | `.v` | ✅ | ✅ | ffmpeg | [FFmpeg `ncdec.c`](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/ncdec.c) |
 | [TechnoTrend PVA](https://wiki.multimedia.cx/index.php/PVA) | `Pva` | `.pva` | ✅ | ✅ | ffmpeg | [MultimediaWiki PVA](https://wiki.multimedia.cx/index.php/PVA) |
 | [Material eXchange Format (MXF)](https://en.wikipedia.org/wiki/Material_Exchange_Format) | `Mxf` | `.mxf` | ✅ | ✅ | ffmpeg | [MultimediaWiki MXF](https://wiki.multimedia.cx/index.php/MXF) / [LoC FDD MXF](https://www.loc.gov/preservation/digital/formats/fdd/fdd000013.shtml) |
+| [Playdate Video](https://sdk.play.date/3.1.2/Inside%20Playdate.html) | `Pdv` | `.pdv` | ✅ | ✅ | none | [PDV wire format](https://github.com/cranksters/playdate-reverse-engineering/blob/main/formats/pdv.md) |
 
 **Oracle** names the program outside this repository that has read a file this container's muxer
 wrote — [ffmpeg](https://ffmpeg.org/) throughout. `none` means nothing but this package's own
@@ -116,7 +117,6 @@ registry generator, and held to what it says by
 [`EncoderOracleTests`](https://github.com/Hawkynt/PNGCrushCS/blob/main/Tests/Hawkynt.FileFormats.Video.Tests/EncoderOracleTests.cs),
 which writes a clip into the container and requires the named tool to decode a frame of it back at
 the size that went in.
-| [Playdate Video](https://sdk.play.date/3.1.2/Inside%20Playdate.html) | `Pdv` | `.pdv` | ✅ | ✅ | none | [PDV wire format](https://github.com/cranksters/playdate-reverse-engineering/blob/main/formats/pdv.md) |
 
 PDV carries one constant-rate monochrome video stream; audio and descriptive metadata are not representable. I, P and combined I/P packets are preserved without decoding. Codec playback/encoding is tracked separately in [#1346](https://github.com/Hawkynt/PNGCrushCS/issues/1346). FFmpeg's decoder does not understand combined-frame length prefixes; external verification is pending.
 

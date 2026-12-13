@@ -9,6 +9,7 @@ namespace FileFormat.Pdv;
 /// <summary>Writes a compact PDV index and copies compressed frame packets unchanged.</summary>
 /// <remarks>Only the implicit single video stream is representable. The codec, not the muxer,
 /// creates intra and XOR payloads. External conformance is pending; see SPEC.md.</remarks>
+[VerifiedBy(ConformanceOracle.None)] // The FFmpeg test has not yet been measured.
 public sealed class PdvWriter : IVideoContainerWriter<PdvWriter> {
 
   private readonly MediaStreamInfo _stream;

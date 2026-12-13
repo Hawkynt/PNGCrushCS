@@ -578,4 +578,52 @@ public sealed class VideoServiceTests {
       Is.EqualTo(packets.Select(static p => p.Data.ToArray())));
     Assert.That(_Frames(back), Is.EqualTo(expected));
   }
+
+  [Test]
+  public void PlaydateVideoIsRecognisedAndCanBeSavedAndConvertedWhenItsCodecIsRegistered() {
+    using var scratch = new ScratchFolder("video-pdv");
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("PDV "),
+      Width = 16, Height = 8, BitsPerPixel = 1, FrameRate = new Rational(10, 1), TimeBase = new Rational(1, 10),
+    };
+    static byte[] Compress(byte packed) {
+      using var output = new MemoryStream();
+      using (var zlib = new System.IO.Compression.ZLibStream(output, System.IO.Compression.CompressionLevel.Optimal, leaveOpen: true))
+        zlib.Write(Enumerable.Repeat(packed, 16).ToArray());
+      return output.ToArray();
+    }
+    var packets = new CodedPacket[] {
+      new(0, Compress(0x00), 0, 0, 1, true),
+      new(0, Compress(0xFF), 1, 1, 1),
+      new(0, Compress(0xFF), 2, 2, 1, true),
+    };
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.pdv"));
+    var data = VideoFormatRegistry.Mux(VideoFormat.Pdv, [stream], packets);
+    File.WriteAllBytes(file.FullName, data);
+    Assert.Multiple(() => {
+      Assert.That(VideoService.Extensions, Does.Contain(".pdv"));
+      Assert.That(VideoService.HasVideoHeader(data), Is.True);
+      Assert.That(VideoFormatRegistry.Detect(data), Is.EqualTo(VideoFormat.Pdv));
+    });
+
+    if (!VideoFormatRegistry.CanDecode(stream))
+      Assert.Inconclusive("PDV codec playback is tracked separately in #1346.");
+
+    var video = VideoService.Open(file);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.FrameCount, Is.EqualTo(3));
+    Assert.That(video.Frame(1)!.ToRgb24(), Is.All.EqualTo(255));
+    Assert.That(video.Frame(0)!.ToRgb24(), Is.All.EqualTo(0));
+    Assert.That(video.Frame(2)!.ToRgb24(), Is.All.EqualTo(255));
+    var saved = new FileInfo(Path.Combine(scratch.Directory.FullName, "saved.pdv"));
+    var save = VideoService.Convert(file, VideoFormat.Pdv, codec: null, saved, overwrite: false);
+    Assert.That(save.Succeeded, Is.True, save.Message);
+    Assert.That(VideoFormatRegistry.ReadPackets(File.ReadAllBytes(saved.FullName)).Select(p => p.Data.ToArray()),
+      Is.EqualTo(packets.Select(p => p.Data.ToArray())));
+
+    var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
+    var convert = VideoService.Convert(file, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), avi, overwrite: false);
+    Assert.That(convert.Succeeded, Is.True, convert.Message);
+    Assert.That(_Frames(avi), Is.EqualTo(_Frames(file)));
+  }
 }
