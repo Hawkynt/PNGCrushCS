@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 
@@ -76,18 +77,27 @@ internal static class FlvTagScanner {
 
   /// <summary>Walks the tags from an offset to the end of the file, in the order they are stored.</summary>
   /// <exception cref="InvalidDataException">A tag declares more data than the file holds.</exception>
-  internal static IEnumerable<FlvTag> Walk(ReadOnlyMemory<byte> file, int offset) {
+  internal static IEnumerable<FlvTag> Walk(ReadOnlyMemory<byte> file, int offset, bool recover = false) {
     var end = file.Length;
 
     // A complete tag needs the size of the one before it and a header of its own. What is left when
     // that no longer fits is the trailing PreviousTagSize the format ends with, and stopping on it is
     // the ordinary end of a well-formed file rather than a truncation.
-    while (offset + PREVIOUS_TAG_SIZE + HEADER_SIZE <= end) {
+    while (offset <= end - PREVIOUS_TAG_SIZE - HEADER_SIZE) {
       var at = offset + PREVIOUS_TAG_SIZE;
       var (type, filtered, size, timestamp, streamId) = _ReadHeader(file, at);
 
       var body = at + HEADER_SIZE;
       var available = end - body;
+      if (recover && !_HasMatchingTrailer(file, at, size)) {
+        var next = _FindNextTag(file, at + 1);
+        if (next < 0)
+          throw new InvalidDataException($"The KUX tag at offset {at} is damaged and no corroborated tag boundary remains.");
+
+        offset = next - PREVIOUS_TAG_SIZE;
+        continue;
+      }
+
       if (size > available)
         throw new InvalidDataException(
           $"The tag at offset {at} declares {size} bytes of data but the file holds {available} more. "
@@ -97,6 +107,47 @@ internal static class FlvTagScanner {
 
       offset = body + size;
     }
+
+    if (recover && end - offset != PREVIOUS_TAG_SIZE)
+      throw new InvalidDataException("The KUX tag stream ends with an incomplete tag or size field.");
+  }
+
+  // A KUX tag can be recovered without a magic marker: the size at its end must account
+  // for its whole header and payload. Require a second matching tag or the exact end of
+  // the file before trusting a candidate found inside arbitrary damaged bytes.
+  private static bool _HasMatchingTrailer(ReadOnlyMemory<byte> file, int at, int size) {
+    var span = file.Span;
+    if (at < 0 || at > span.Length - HEADER_SIZE - PREVIOUS_TAG_SIZE
+        || size > span.Length - at - HEADER_SIZE - PREVIOUS_TAG_SIZE)
+      return false;
+
+    if ((span[at] & 0xC0) != 0 || (span[at] & _TYPE_MASK) == 0 || _ReadUInt24(span, at + 8) != 0)
+      return false;
+
+    return BinaryPrimitives.ReadUInt32BigEndian(span.Slice(at + HEADER_SIZE + size, PREVIOUS_TAG_SIZE)) == (uint)(HEADER_SIZE + size);
+  }
+
+  private static bool _IsRecoveryCandidate(ReadOnlyMemory<byte> file, int at, out int next) {
+    next = 0;
+    if (at > file.Length - HEADER_SIZE - PREVIOUS_TAG_SIZE)
+      return false;
+
+    var (type, _, size, _, _) = _ReadHeader(file, at);
+    if (type is not (FlvTagType.Audio or FlvTagType.Video or FlvTagType.Script)
+        || size == 0 || !_HasMatchingTrailer(file, at, size))
+      return false;
+
+    next = at + HEADER_SIZE + size + PREVIOUS_TAG_SIZE;
+    return true;
+  }
+
+  private static int _FindNextTag(ReadOnlyMemory<byte> file, int start) {
+    for (var at = start; at <= file.Length - HEADER_SIZE - PREVIOUS_TAG_SIZE; ++at)
+      if (_IsRecoveryCandidate(file, at, out var next)
+          && (next == file.Length || _IsRecoveryCandidate(file, next, out _)))
+        return at;
+
+    return -1;
   }
 
   // A span cannot be a local of an iterator method, so the header is read behind a call.

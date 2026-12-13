@@ -144,11 +144,13 @@ public static class FlvReader {
 
     var file = new ReadOnlyMemory<byte>(data);
     var firstTag = (int)declaredOffset;
-    var (streams, metadata, audio, video) = _Describe(file, firstTag);
+    var recover = headerOffset != 0;
+    var (streams, metadata, audio, video) = _Describe(file, firstTag, recover);
 
     return new() {
       File = file,
       FirstTagOffset = firstTag,
+      RecoverDamagedTags = recover,
       StreamInfos = streams,
       FileMetadata = metadata,
       AudioStream = audio,
@@ -186,12 +188,12 @@ public static class FlvReader {
   /// to a stream nobody declared.
   /// </remarks>
   private static (MediaStreamInfo[] Streams, VideoMetadata Metadata, int Audio, int Video) _Describe(
-    ReadOnlyMemory<byte> file, int firstTag) {
+    ReadOnlyMemory<byte> file, int firstTag, bool recover) {
     var order = new List<_Draft>();
     _Draft? audio = null, video = null;
     Amf0Value? announced = null;
 
-    foreach (var tag in FlvTagScanner.Walk(file, firstTag)) {
+    foreach (var tag in FlvTagScanner.Walk(file, firstTag, recover)) {
       // A filtered tag's payload begins with a filter header rather than with the byte naming the
       // codec, so nothing about the stream can be read out of it. It is not refused here — a file may
       // carry one filtered tag among plain ones — but the packet walk refuses by name on reaching it.
@@ -313,7 +315,7 @@ public static class FlvReader {
 
   /// <summary>Walks the packets of a container, optionally of one stream only.</summary>
   internal static IEnumerable<CodedPacket> Walk(FlvContainer container, int? onlyStream) {
-    foreach (var tag in FlvTagScanner.Walk(container.File, container.FirstTagOffset)) {
+    foreach (var tag in FlvTagScanner.Walk(container.File, container.FirstTagOffset, container.RecoverDamagedTags)) {
       if (tag.Type == FlvTagType.Script)
         continue;
 

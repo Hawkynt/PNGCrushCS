@@ -44,6 +44,9 @@ public sealed class FlvContainer : IVideoContainerReader<FlvContainer> {
   /// </remarks>
   internal int FirstTagOffset { get; init; }
 
+  /// <summary>Whether this tag stream belongs to a damage-recovering KUX envelope.</summary>
+  internal bool RecoverDamagedTags { get; init; }
+
   /// <summary>Every stream the file's tags turn out to belong to, in order of first appearance.</summary>
   public required IReadOnlyList<MediaStreamInfo> StreamInfos { get; init; }
 
