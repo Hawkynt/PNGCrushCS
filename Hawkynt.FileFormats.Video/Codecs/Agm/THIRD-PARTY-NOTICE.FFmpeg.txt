@@ -1,0 +1,8 @@
+Amuse Graphics Movie decoding and AGM4 predictive writing
+
+Derived from FFmpeg libavcodec/agm.c, copyright (c) 2018 Paul B Mahol (verify upstream copyright notice against the linked source), licensed LGPL-2.1-or-later.
+Source: https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/agm.c
+The JPEG quantization matrices are the factual tables of JPEG T.81 Annex K, as published in FFmpeg libavcodec/jpegquanttables.c (copyright Fabrice Bellard, Alex Beregszaszi, Michael Niedermayer; LGPL-2.1-or-later).
+Source: https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/jpegquanttables.c
+
+This adaptation is distributed with PNGCrushCS under LGPL-3.0-or-later, without warranty. See the repository license.
