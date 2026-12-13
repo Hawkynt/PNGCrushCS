@@ -53,7 +53,7 @@ public sealed class HdsWriter : IVideoContainerWriter<HdsWriter> {
 
   private void _Add(List<MediaStreamInfo> group, VideoMetadata metadata) {
     // FlvWriter retains the stream list; take a snapshot before starting the next rendition.
-    this._renditions.Add(new() { Writer = FlvWriter.Create(group.ToArray(), metadata), HasVideo = group.Any(s => s.Kind == MediaStreamKind.Video) });
+    this._renditions.Add(new() { Writer = FlvWriter.CreateWithStreamMeasurements(group.ToArray(), metadata), HasVideo = group.Any(s => s.Kind == MediaStreamKind.Video) });
   }
 
   public static string PrimaryExtension => ".f4m";
