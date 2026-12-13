@@ -13,7 +13,8 @@ identify a recording as a native SBE file.
   WAVEFORMATEX at byte 64 of its type data as audio. Preserve that header.
   Ordinary Binary Media must remain data. A truncated embedded audio declaration
   is refused rather than silently classified as data.
-- Given an ASF Extended Content Description, read the title and preserve named
+- Given an ASF Extended Content Description or file-level Metadata / Metadata
+  Library record (stream number zero), read the title and preserve named
   SBE annotations such as WM/MediaStationName, WM/MediaOriginalChannel and
   WM/MediaOriginalBroadcastDateTime. Write these names and values back through
   the ASF extended descriptor mechanism; recording creation time remains in File
@@ -33,7 +34,7 @@ identify a recording as a native SBE file.
   including variable-length extensions (length word precedes their data). The
   native timing GUID FD3CC02A-06DB-4CFA-801C-7212D38745E4 carries a signed
   100 ns presentation time at offset 8, converted to milliseconds less preroll;
-  -1 means unknown. A truncated extension leaves the ordinary timestamp intact.
+  -1 means unknown. A truncated timing extension leaves the ordinary timestamp intact.
   The video frame GUID DD6432CC-E229-40DB-80F6-D26328D2761F carries a DWORD;
   only a new frame (bit 3) of type I (low three bits = 1) is a key frame.
   These flags describe media objects, not reconstructed MPEG access units.
@@ -53,3 +54,5 @@ identify a recording as a native SBE file.
 - [MultimediaWiki DVR-MS](https://wiki.multimedia.cx/index.php/DVR-MS).
 - [Sample corpus](https://samples.ffmpeg.org/dvr_ms/); real-file and independent
   oracle verification remain required. Constructed tests are not oracle results.
+  The dedicated FFmpeg writer test uses MPEG-2 video in ASF with the DVR-MS extension;
+  it tests ASF interoperability, not native SBE authoring.
