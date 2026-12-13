@@ -20,6 +20,12 @@ Given an explicitly selected numbered sequence, when opened, then order matching
 
 Given a bad marker, unsupported version or unsupported data-space identifier, refuse by name. Given a truncated header, zero/overflowing geometry, inconsistent length or out-of-range data, refuse with InvalidDataException. Do not allocate based on untrusted dimensions.
 
+## MXF picture identification
+
+Reuse the existing MXF reader. RDD 54 Table 2 assigns two frame-wrapped essence container ULs (060e2b34.0401010d.0d010301.02220100 for packed and 060e2b34.0401010d.0d010301.02220200 for HDE). Table 3 assigns five coding ULs with prefix 060e2b34.0401010d.04010201 and suffixes 02010101, 02010102, 02010103, 02010201 and 02010202. Map these respectively to internal codec tags AR12, AR1R, AR13, AH12 and AH13; keep the original coding UL in CodecId. Legacy ARI uses AR12 (RDD 30 is the ordinary packed mode). Do not assign a precision to an unknown coding label.
+
+Given an MXF descriptor bearing one of these labels, when demuxed, then expose its photosite precision and original UL, one opaque packet per frame, and relative timestamps. Strip exactly ImageStartOffset (local tag 3213) bytes from each picture element's value, keep those bytes in ContainerPrivateData, and refuse an offset that consumes or overruns the packet. RDD 54 requires frame wrapping for both labels; neither denotes clip wrapping. Full RDD 55 metadata interpretation, MXF partition validation and conformant remapping are not implemented by label recognition alone.
+
 ## Explicit limitations and follow-up
 
 RDD 30 reserves creation of ARRIRAW files for parties with ARRI agreements. Keep public ARI writing disabled. RDD 54 does not authorize creation of new non-camera essence; legitimate packet-copy MXF remapping requires RDD 54/55 metadata and partition support, not merely a generic MXF writer. Do not advertise a conformant ARRIRAW MXF muxer until that is implemented and independently tested.
