@@ -1,8 +1,10 @@
 using System;
 using System.Buffers.Binary;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using FileFormat.Avi;
+using FileFormat.Codecs.H264;
 using FileFormat.Core;
 using Hawkynt.FileFormats.Video;
 using Hawkynt.FileFormats.Video.Tests;
@@ -118,6 +120,54 @@ public sealed class Imm5VideoCodecTests {
     var decoder = Imm5VideoDecoder.Create(_Stream(352, 240));
     Assert.That(decoder.TryDecode(new(0, ReadOnlyMemory<byte>.Empty), out _), Is.False);
     Assert.Throws<NotSupportedException>(() => Imm5VideoEncoder.Create(_Stream(17, 16)));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void InBandAvcRetainsReferencesAndReorderStateAcrossEmptyPackets() {
+    var stream = _Stream(16, 16);
+    var avc = H264VideoEncoder.Create(stream);
+    var packets = new List<CodedPacket>();
+    for (var index = 0; index < 3; ++index)
+      if (avc.TryEncode(_Image(16, 16, index), index, out var packet))
+        packets.Add(packet);
+    packets.AddRange(avc.Flush());
+
+    var described = avc.DescribeStream();
+    var configuration = H264DecoderConfiguration.TryParse(described.CodecPrivateData)!;
+    var native = H264VideoDecoder.Create(described);
+    var imm5 = Imm5VideoDecoder.Create(stream);
+    var expected = new List<byte[]>();
+    var actual = new List<byte[]>();
+
+    foreach (var packet in packets) {
+      if (native.TryDecode(packet, out var frame))
+        expected.Add(frame.PixelData);
+
+      using var annexB = new MemoryStream();
+      if (packet.IsKeyFrame)
+        foreach (var set in configuration.SequenceParameterSets.Concat(configuration.PictureParameterSets)) {
+          annexB.Write([0, 0, 0, 1]);
+          annexB.Write(set);
+        }
+
+      var data = packet.Data.Span;
+      while (!data.IsEmpty) {
+        var length = BinaryPrimitives.ReadInt32BigEndian(data);
+        annexB.Write([0, 0, 0, 1]);
+        annexB.Write(data.Slice(4, length));
+        data = data[(4 + length)..];
+      }
+
+      if (imm5.TryDecode(packet with { Data = Imm5Packet.Wrap(annexB.ToArray(), 2, 0) }, out var decoded))
+        actual.Add(decoded.PixelData);
+      Assert.That(imm5.TryDecode(new(0, ReadOnlyMemory<byte>.Empty), out _), Is.False);
+    }
+
+    expected.AddRange(native.Flush().Select(frame => frame.PixelData));
+    actual.AddRange(imm5.Flush().Select(frame => frame.PixelData));
+    Assert.That(actual, Has.Count.EqualTo(3));
+    Assert.That(actual, Is.EqualTo(expected));
   }
 
   [TestCase(352, 240)]
