@@ -422,6 +422,31 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void PmpVideoCanBeConvertedOpenedSteppedAndSaved() {
+    using var scratch = new ScratchFolder("video-pmp");
+    var (source, _) = _Film(scratch.Directory, "clip.avi");
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.pmp"));
+    var converted = VideoService.Convert(source, VideoFormat.Pmp, CodecTag.FromCharacters("mp4v"), target, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    Assert.That(VideoFormatRegistry.Detect(new FileInfo(target.FullName)), Is.EqualTo(VideoFormat.Pmp));
+    var opened = VideoService.Open(target);
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened!.FrameCount, Is.EqualTo(_FRAMES));
+    Assert.That(opened.Frame(_FRAMES - 1), Is.Not.Null);
+    Assert.That(opened.Frame(0), Is.Not.Null);
+
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.pmp"));
+    var saved = VideoService.Convert(target, VideoFormat.Pmp, codec: null, copy, overwrite: false);
+    Assert.That(saved.Succeeded, Is.True, saved.Message);
+    Assert.That(File.ReadAllBytes(copy.FullName), Is.EqualTo(File.ReadAllBytes(target.FullName)));
+
+    var back = new FileInfo(Path.Combine(scratch.Directory.FullName, "back.avi"));
+    var result = VideoService.Convert(target, VideoFormat.Avi, CodecTag.FromCharacters("HFYU"), back, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(VideoService.Open(back)!.FrameCount, Is.EqualTo(_FRAMES));
+  }
+
+  [Test]
   public void ElementaryStreamContainersOpenStepAndConvertEndToEnd() {
     using var scratch = new ScratchFolder("video-elementary");
     var (sourceAvi, _) = _Film(scratch.Directory, "clip.avi");
