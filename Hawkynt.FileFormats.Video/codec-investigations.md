@@ -3641,6 +3641,8 @@ Acquire the vendor component in a suitable isolated Windows/QuickTime environmen
   The checksums above are transcribed from the published manifest, not measured locally.
 - [Compn's decoder investigation](https://wiki.multimedia.cx/index.php/User:Compn#codecs_with_problems_loading) reports a DirectShow filter, `EStream7Decoder.dll` (MD5 `e8cf28a0b0589d9af97be1b41c2b0e20`), CLSID `609C770F-94D9-4DDF-B22A-68057164A8DD`, with BGR24 requested as output. The report explicitly describes corrupted video. It is an oracle lead, not a successful reference decode. Neither the VfW nor the QuickTime API in the issue is established by this evidence.
 
+An independent [installed-file inventory for Eyeball Chat 2.2, version 2.20.1010.1](https://www.shouldiremoveit.com/Eyeball-Chat-51566-program.aspx) lists three relevant files: `EStream7Decoder.dll`, `EStream7Encoder.dll` and `EyeStream7.dll`. A [historical Eyeball Chat 2.2 distribution listing](https://fileforum.com/detail/Eyeball-Chat/1017693373/1) identifies an installer candidate. The inventory establishes a concrete acquisition target for both compression and decompression; it does not establish that the installer is still downloadable, that the files match Compn's binary, or that redistribution is permitted. Preserve all three files and record their hashes and versions when acquiring a lawful copy. Confirm imports and DirectShow media-type negotiation in an isolated 32-bit Windows environment before collecting vectors.
+
 No licence-compatible decoder or normative bitstream specification was located. The intended sourcing route is rung 2: derive an independent specification and vectors from a lawfully obtained vendor binary. Its source and redistribution rights have not been established; no binary or implementation code is included. The public descriptions at rung 4 suffice for identification, not for compression or decompression.
 
 ### Established contract
@@ -3648,6 +3650,8 @@ No licence-compatible decoder or normative bitstream specification was located. 
 Given an AVI video stream with handler and BITMAPINFOHEADER compression set to the literal FourCC `ES07`, when the container is demuxed, then the stream retains that codec tag and the entire stream format chunk. Its packets remain opaque byte sequences; no payload interpretation is implied.
 
 Given those packets and that stream description, when remuxed into AVI, then the tag, format bytes and packet payloads remain unchanged. Given a request to decode or encode that stream, the registry must currently refuse it by its tag; it must not substitute a different codec. Synthetic bytes can test this container behavior only, never the ES07 coding syntax.
+
+Given the same AVI stream description and opaque packets, when remuxed into Matroska using the existing generic `V_MS/VFW/FOURCC` mapping, then the original BITMAPINFOHEADER (including codec-private suffix bytes), FourCC and packet payloads survive the transfer. This is a container-level contract, not evidence that a vendor decoder accepts Matroska input.
 
 ### Unresolved requirements
 
