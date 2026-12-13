@@ -75,6 +75,31 @@ public sealed class HdsContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void Bootstrap_QualityTablesAndForwardDiscontinuities() {
+    // Independent wire vector from Adobe FLV 10.1 sections 2.11.2.1/2.
+    var bytes = Convert.FromHexString(
+      "0000010661627374000000000000000100000003E80000000000001770000000000000000000000268696768006C6F77" +
+      "000000020000001E61737274000000000168696768000000000100000001000000020000001D6173727400000000016C" +
+      "6F7700000000010000000100000001020000005C6166727400000000000003E801686967680000000004000000010000" +
+      "000000000000000003E80000000300000000000007D00000000003000000050000000000000FA0000003E80000000700" +
+      "0000000000177000000000000000003A6166727400000000000003E8016C6F7700000000020000000100000000000000" +
+      "0000000BB80000000300000000000017700000000000");
+    var high = HdsBootstrap.Parse(bytes, "high");
+    var low = HdsBootstrap.Parse(bytes, "low");
+    Assert.Multiple(() => {
+      Assert.That(high.TimeScale, Is.EqualTo(1000));
+      Assert.That(high.Fragments.Select(f => f.Number), Is.EqualTo(new uint[] { 1, 2, 5, 6 }));
+      Assert.That(high.Fragments.Select(f => f.Timestamp), Is.EqualTo(new ulong[] { 0, 1000, 4000, 5000 }));
+      Assert.That(low.Fragments.Select(f => f.Segment), Is.EqualTo(new uint[] { 1, 2 }));
+      Assert.That(low.Fragments.Select(f => f.Duration), Is.EqualTo(new uint[] { 3000, 3000 }));
+      Assert.That(HdsBootstrap.Parse(bytes).QualityModifier, Is.EqualTo("high"));
+    });
+    Assert.Throws<InvalidDataException>(() => HdsBootstrap.Parse(bytes, "missing"));
+    Assert.Throws<InvalidDataException>(() => HdsBootstrap.Parse(bytes[..^1]));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void Manifest_RefusesInvalidBootstrapAndNetworkReferences() {
     var malformed = Encoding.UTF8.GetBytes("""
       <manifest xmlns="http://ns.adobe.com/f4m/1.0">
