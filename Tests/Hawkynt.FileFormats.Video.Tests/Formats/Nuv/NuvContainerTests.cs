@@ -149,6 +149,40 @@ public sealed class NuvContainerTests {
     });
   }
 
+  [Test]
+  [Category("Unit")]
+  public void GivenNewMythRecording_WhenMuxed_ThenRebuildSeekTable() {
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("XVID"),
+      Width = 16, Height = 16, TimeBase = new Rational(1, 1000), FrameRate = new Rational(25, 1),
+    };
+    var input = new[] {
+      new CodedPacket(0, new byte[] { 1 }, 0, 0, IsKeyFrame: true),
+      new CodedPacket(0, new byte[] { 2 }, 40, 40),
+      new CodedPacket(0, new byte[] { 3 }, 80, 80, IsKeyFrame: true),
+    };
+    var bytes = VideoIO.Mux<NuvWriter>([stream], input);
+    var container = NuvContainer.FromBytes(bytes);
+    var output = NuvContainer.ReadPackets(container).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(container.IsMythTv, Is.True);
+      Assert.That(container.HasValidSeekTable, Is.True);
+      Assert.That(container.FindKeyFrame(80)!.Value.Data.ToArray(), Is.EqualTo(new byte[] { 3 }));
+      Assert.That(output.Select(static p => p.Data.ToArray()), Is.EqualTo(input.Select(static p => p.Data.ToArray())));
+      Assert.That(output.Select(static p => p.PresentationTimestamp), Is.EqualTo(input.Select(static p => p.PresentationTimestamp)));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenDynamicHeaderChange_WhenWalking_ThenRefuseByName() {
+    byte[] file = [.._Header(false), .._Record('D', 'R', 0, 0, []),
+      .._Record('S', 'M', 0, 0, _Header(false))];
+    var container = NuvContainer.FromBytes(file);
+    var error = Assert.Throws<NotSupportedException>(() => NuvContainer.ReadPackets(container).ToArray());
+    Assert.That(error!.Message, Does.Contain("S/M"));
+  }
+
   private static byte[] _Header(bool myth) {
     var header = new byte[72];
     (myth ? "MythTVVideo\0"u8 : "NuppelVideo\0"u8).CopyTo(header);
