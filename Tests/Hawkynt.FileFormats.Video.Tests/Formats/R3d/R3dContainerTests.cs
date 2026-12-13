@@ -60,6 +60,41 @@ public sealed class R3dContainerTests {
     Assert.That(R3dContainer.Streams(R3dContainer.FromBytes(file))[0].Width, Is.EqualTo(64));
   }
 
+  [Test]
+  [Category("Unit")]
+  public void BoundedClipMetadataPreservesTimecodeWithoutChangingVideoBytes() {
+    var header = _Clip(1, 0, true)[..324];
+    var text = "01:02:03:04"u8;
+    var directory = new byte[4 + text.Length + 1];
+    BinaryPrimitives.WriteUInt16BigEndian(directory, (ushort)directory.Length);
+    BinaryPrimitives.WriteUInt16BigEndian(directory.AsSpan(2), 0x1001);
+    text.CopyTo(directory.AsSpan(4));
+    var body = new byte[28 + directory.Length + 3];
+    BinaryPrimitives.WriteUInt16BigEndian(body.AsSpan(10), 5);
+    BinaryPrimitives.WriteUInt16BigEndian(body.AsSpan(26), (ushort)directory.Length);
+    directory.CopyTo(body, 28);
+    new byte[] { 0xff, 0x4f, 0x01 }.CopyTo(body, 28 + directory.Length);
+    byte[] file = [..header, .._Atom("REDV"u8, body)];
+    var container = R3dContainer.FromBytes(file);
+    Assert.Multiple(() => {
+      Assert.That(R3dContainer.Metadata(container).TextEntries.Single(e => e.Keyword == "start_timecode").Text,
+        Is.EqualTo("01:02:03:04"));
+      Assert.That(container.ReadVideoFrame(0).Data.ToArray(), Is.EqualTo(body[28..]));
+    });
+
+    BinaryPrimitives.WriteUInt16BigEndian(body.AsSpan(28), ushort.MaxValue);
+    var malformed = R3dContainer.FromBytes([..header, .._Atom("REDV"u8, body)]);
+    Assert.That(R3dContainer.Metadata(malformed).TextEntries, Is.Empty);
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void Red2IsRefusedBeforeWalkingItsDifferentAtomLayout() {
+    byte[] data = [0, 0, 0, 8, .."RED2"u8, 0, 0, 0, 0];
+    Assert.That(R3dContainer.MatchesSignature(data), Is.True);
+    Assert.Throws<NotSupportedException>(() => R3dContainer.FromBytes(data));
+  }
+
   [TestCase(true)]
   [TestCase(false)]
   [Category("Unit")]
