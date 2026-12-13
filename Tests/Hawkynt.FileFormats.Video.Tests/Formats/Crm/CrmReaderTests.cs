@@ -114,6 +114,27 @@ public sealed class CrmReaderTests {
 
   [Test]
   [Category("Unit")]
+  public void RejectsPacketPointingIntoAHeader() {
+    var bytes = _Fixture("CanonCRM");
+    var co64 = bytes.AsSpan().IndexOf("co64"u8);
+    BinaryPrimitives.WriteUInt64BigEndian(bytes.AsSpan(co64 + 12, 8), 4);
+    var clip = CrmContainer.FromBytes(bytes);
+    Assert.Throws<InvalidDataException>(() => CrmContainer.ReadPackets(clip, 0).ToArray());
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void RejectsTruncatedTopLevelBoxesAndSampleTables() {
+    var bytes = _Fixture("CanonCRM");
+    Assert.Throws<InvalidDataException>(() => CrmContainer.FromBytes(bytes[..^1]));
+
+    var stsz = bytes.AsSpan().IndexOf("stsz"u8);
+    BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(stsz + 12, 4), uint.MaxValue);
+    Assert.Throws<InvalidDataException>(() => CrmContainer.FromBytes(bytes));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void RegistryFindsAMovieHeaderBeyondTheProbeWindow() {
     var bytes = _WithMetadata(Mp4TestContainer.Build([
       new Mp4TestTrack { Codec = "CRAW", Samples = [new byte[8192]] },
