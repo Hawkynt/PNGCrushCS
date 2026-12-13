@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using FileFormat.Core;
 using Hawkynt.FileFormats.Video;
 
 namespace FileFormat.Avi.Tests;
