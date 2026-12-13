@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using FileFormat.Core;
+using FileFormat.MpegVideo;
 
 namespace FileFormat.Ty;
 
@@ -153,7 +154,8 @@ public sealed class TyContainer : IVideoContainerReader<TyContainer> {
       foreach (var packet in _FinishVideo())
         yield return packet;
     if (picture.Length != 0)
-      yield return _Picture();
+      foreach (var packet in _Pictures())
+        yield return packet;
     if (audioSubtype >= 0 && _FinishAudio() is { } lastAudio)
       yield return lastAudio;
 
@@ -176,22 +178,61 @@ public sealed class TyContainer : IVideoContainerReader<TyContainer> {
       // Sequence/GOP headers belong to the following picture, not the previous one.
       var startsPicture = subtype is 8 or 0xA or 0xB;
       if (hasPicture && (startsPicture || subtype is 7 or 0xC))
-        yield return _Picture();
+        foreach (var packet in _Pictures())
+          yield return packet;
       if (bytes.Length == 0)
         yield break;
       picturePts ??= videoPts;
       videoPts = null;
       keyFrame |= subtype == 8 || bytes.AsSpan().IndexOf(new byte[] { 0, 0, 1, 0xB3 }) >= 0;
-      hasPicture |= startsPicture;
+      hasPicture |= startsPicture || MpegVideoReader.StartCodes(bytes).Any(static code => code.Code == 0);
       _Append(picture, bytes);
     }
 
-    CodedPacket _Picture() {
-      var packet = new CodedPacket(container._indices[Video], picture.ToArray(), picturePts, IsKeyFrame: keyFrame);
+    IEnumerable<CodedPacket> _Pictures() {
+      var bytes = picture.ToArray();
+      var pts = picturePts;
+      var initialKey = keyFrame;
       picture.SetLength(0);
       picturePts = null;
       hasPicture = keyFrame = false;
-      return packet;
+
+      // A TY record is not necessarily a picture. Preserve all elementary bytes, including
+      // sequence end codes, and cut any additional pictures at their own headers.
+      var start = 0;
+      var nextHeader = -1;
+      var sawPicture = false;
+      var first = true;
+      foreach (var (position, code) in MpegVideoReader.StartCodes(bytes)) {
+        if (code == 0) {
+          if (sawPicture) {
+            var end = nextHeader >= 0 ? nextHeader : position;
+            yield return _VideoPacket(bytes.AsMemory(start, end - start), first ? pts : null, first && initialKey);
+            first = false;
+            start = end;
+          }
+          sawPicture = true;
+          nextHeader = -1;
+        } else if (code is >= 1 and <= 0xAF)
+          nextHeader = -1;
+        else if (sawPicture && nextHeader < 0 && code is 0xB3 or 0xB8)
+          nextHeader = position;
+      }
+      if (start < bytes.Length)
+        yield return _VideoPacket(bytes.AsMemory(start), first ? pts : null, first && initialKey);
+    }
+
+    CodedPacket _VideoPacket(ReadOnlyMemory<byte> bytes, long? pts, bool fallbackKey) {
+      var isKey = fallbackKey;
+      foreach (var (position, code) in MpegVideoReader.StartCodes(bytes)) {
+        if (code == 0xB3)
+          isKey = true;
+        if (code == 0 && position + 5 < bytes.Length) {
+          isKey |= ((bytes.Span[position + 5] >> 3) & 7) == 1;
+          break;
+        }
+      }
+      return new(container._indices[Video], bytes, pts, IsKeyFrame: isKey);
     }
 
     CodedPacket? _FinishAudio() {
@@ -202,7 +243,7 @@ public sealed class TyContainer : IVideoContainerReader<TyContainer> {
         if (offset < 0 || bytes.Length - offset < 7)
           return null;
         var modern = (bytes[offset + 6] & 0x80) != 0;
-        var headerSize = audioSubtype == 9 ? 14 : container._series2 || (modern && bytes.Length - offset == 16) ? 16 : 11;
+        var headerSize = audioSubtype == 9 ? 14 : container._series2 || modern ? 16 : 11;
         var ptsOffset = audioSubtype == 9 || modern ? 9 : 6;
         if (bytes.Length - offset < Math.Max(headerSize, ptsOffset + 5))
           return null;
