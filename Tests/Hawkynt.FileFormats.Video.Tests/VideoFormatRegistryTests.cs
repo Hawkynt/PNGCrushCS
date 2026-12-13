@@ -273,12 +273,12 @@ public sealed class VideoFormatRegistryTests {
   [Test]
   [Category("Unit")]
   public void EveryContainerWithAMuxerCanBeWrittenByNameAtRunTime() {
-    // Every container the README ticks Mux for has a writer type, and the generator joins each to
-    // its reader; a container without one would leave this list.
+    // CRM is intentionally read-only; a missing writer for any other container is a regression.
     var unwritable = VideoFormatRegistry.AllFormats.Where(static e => !e.SupportsWrite).Select(static e => e.Name).ToList();
     Assert.Multiple(() => {
-      Assert.That(unwritable, Is.Empty);
-      Assert.That(VideoFormatRegistry.WritableFormats.Count(), Is.EqualTo(VideoFormatRegistry.AllFormats.Count()));
+      Assert.That(unwritable, Is.EqualTo(new[] { nameof(VideoFormat.Crm) }));
+      Assert.That(VideoFormatRegistry.WritableFormats.Count(), Is.EqualTo(VideoFormatRegistry.AllFormats.Count() - 1));
+      Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.Mux(VideoFormat.Crm, [], []));
     });
   }
 

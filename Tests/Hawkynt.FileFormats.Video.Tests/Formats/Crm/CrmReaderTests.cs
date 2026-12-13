@@ -19,7 +19,7 @@ public sealed class CrmReaderTests {
     var mp4 = Mp4TestContainer.Build("jpeg", 8, 4, [[1, 2]]);
     Assert.Multiple(() => {
       Assert.That(VideoFormatRegistry.Detect(movie), Is.EqualTo(VideoFormat.Crm));
-      Assert.That(VideoFormatRegistry.Detect(still), Is.Not.EqualTo(VideoFormat.Crm));
+      Assert.That(VideoFormatRegistry.Detect(still), Is.EqualTo(VideoFormat.Unknown));
       Assert.That(VideoFormatRegistry.Detect(mp4), Is.EqualTo(VideoFormat.Mp4));
       Assert.That(VideoFormatRegistry.GetEntry(VideoFormat.Crm)!.Mux, Is.Null);
     });
@@ -70,6 +70,24 @@ public sealed class CrmReaderTests {
 
   [Test]
   [Category("Unit")]
+  public void RegistryFindsAMovieHeaderBeyondTheProbeWindow() {
+    var bytes = _WithMetadata(Mp4TestContainer.Build([
+      new Mp4TestTrack { Codec = "CRAW", Samples = [new byte[8192]] },
+    ], brand: "crx "), "CanonCRM");
+    Assert.That(VideoFormatRegistry.Detect(bytes), Is.EqualTo(VideoFormat.Crm));
+    var file = Path.GetTempFileName();
+    try {
+      File.WriteAllBytes(file, bytes);
+      var info = new FileInfo(file);
+      Assert.That(VideoFormatRegistry.Detect(info), Is.EqualTo(VideoFormat.Crm));
+      Assert.That(VideoFormatRegistry.ReadStreams(info).Single().Codec.ToString(), Is.EqualTo("CRAW"));
+    } finally {
+      File.Delete(file);
+    }
+  }
+
+  [Test]
+  [Category("Unit")]
   public void FileBackedWalkMatchesTheArrayReader() {
     var bytes = _Fixture("CanonCRM");
     var file = Path.GetTempFileName();
@@ -114,6 +132,7 @@ public sealed class CrmReaderTests {
 
       var clip = CrmContainer.FromFile(new FileInfo(file));
       Assert.That(CrmContainer.ReadPackets(clip, 0).Single().Data.ToArray(), Is.EqualTo(new byte[] { 51, 52, 53 }));
+      Assert.That(VideoFormatRegistry.ReadStreams(new FileInfo(file)).Single().Codec.ToString(), Is.EqualTo("CRAW"));
     } finally {
       File.Delete(file);
     }
