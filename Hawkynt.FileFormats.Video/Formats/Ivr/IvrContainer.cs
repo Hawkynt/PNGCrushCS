@@ -128,10 +128,10 @@ public sealed class IvrContainer : IVideoContainerReader<IvrContainer> {
   public static VideoMetadata Metadata(IvrContainer container) => container._media.FileMetadata;
 
   public static IEnumerable<CodedPacket> ReadPackets(IvrContainer container)
-    => RealMediaContainer.WalkPackets(container._media, _Packets(container._media), null);
+    => RealMediaContainer.WalkPackets(container._media, _Packets(container._media), null, strict: true);
 
   public static IEnumerable<CodedPacket> ReadPackets(IvrContainer container, int streamIndex)
-    => RealMediaContainer.WalkPackets(container._media, _Packets(container._media), streamIndex);
+    => RealMediaContainer.WalkPackets(container._media, _Packets(container._media), streamIndex, strict: true);
 
   private static IEnumerable<RealMediaPacket> _Packets(RealMediaContainer media) {
     var reader = new _Cursor(media.File);
