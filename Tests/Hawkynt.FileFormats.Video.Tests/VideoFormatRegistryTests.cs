@@ -320,6 +320,21 @@ public sealed class VideoFormatRegistryTests {
 
   [Test]
   [Category("Unit")]
+  public void AReadOnlyArrirawContainerIsRefusedByNameAtRunTime() {
+    var stream = new MediaStreamInfo {
+      Index = 0,
+      Kind = MediaStreamKind.Video,
+      Codec = CodecTag.FromCharacters("AR12"),
+      Width = 8,
+      Height = 2,
+    };
+
+    var failure = Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.Mux(VideoFormat.Arriraw, [stream], []));
+    Assert.That(failure!.Message, Does.Contain(nameof(VideoFormat.Arriraw)));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void ARunTimeMuxProducesWhatTheTypedMuxDoes() {
     var stream = new MediaStreamInfo {
       Index = 0,
