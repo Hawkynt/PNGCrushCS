@@ -1,8 +1,11 @@
 using System;
 using System.Buffers.Binary;
+using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text.Json;
 using FileFormat.Core;
 using FileFormat.Pdv;
 
@@ -117,5 +120,71 @@ public sealed class PdvContainerTests {
     var writer = PdvWriter.Create([stream], VideoMetadata.Empty);
     Assert.Throws<InvalidDataException>(() => writer.WritePacket(new(0, Compress(0), PresentationTimestamp: 4, IsKeyFrame: true)));
     Assert.Throws<InvalidDataException>(() => writer.WritePacket(new(0, Compress(0), IsKeyFrame: true, ContainerPrivateData: new byte[] { 0 })));
+  }
+
+  [Test]
+  [Category("ExternalTool")]
+  public void FFprobeReportsTheSameStreamsAndPacketsAsTheReader() {
+    FFmpegOracle.RequireAvailable();
+    var executable = Path.Combine(Path.GetDirectoryName(FFmpegOracle.ExecutablePath!)!,
+      OperatingSystem.IsWindows() ? "ffprobe.exe" : "ffprobe");
+    if (!File.Exists(executable))
+      Assert.Inconclusive("ffprobe is not installed alongside ffmpeg.");
+
+    var file = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".pdv");
+    var bytes = Fixture((1, Compress(0xF0)), (2, Compress(0xFF)), (1, Compress(0xAA)));
+    try {
+      File.WriteAllBytes(file, bytes);
+      var start = new ProcessStartInfo(executable) {
+        UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
+      };
+      foreach (var argument in new[] {
+        "-v", "error", "-f", "pdv", "-show_streams", "-show_packets",
+        "-show_data_hash", "sha256", "-of", "json", file,
+      })
+        start.ArgumentList.Add(argument);
+
+      using var process = Process.Start(start) ?? throw new InvalidOperationException("ffprobe could not start.");
+      var output = process.StandardOutput.ReadToEndAsync();
+      var diagnostics = process.StandardError.ReadToEndAsync();
+      if (!process.WaitForExit(60_000)) {
+        process.Kill(entireProcessTree: true);
+        Assert.Fail("ffprobe timed out.");
+      }
+      Assert.That(process.ExitCode, Is.Zero, diagnostics.GetAwaiter().GetResult());
+      using var document = JsonDocument.Parse(output.GetAwaiter().GetResult());
+      var container = PdvContainer.FromBytes(bytes);
+      var stream = PdvContainer.Streams(container).Single();
+      var oracleStream = document.RootElement.GetProperty("streams").EnumerateArray().Single();
+      Assert.Multiple(() => {
+        Assert.That(oracleStream.GetProperty("codec_name").GetString(), Is.EqualTo(stream.CodecId));
+        Assert.That(oracleStream.GetProperty("width").GetInt32(), Is.EqualTo(stream.Width));
+        Assert.That(oracleStream.GetProperty("height").GetInt32(), Is.EqualTo(stream.Height));
+        Assert.That(oracleStream.GetProperty("avg_frame_rate").GetString(), Is.EqualTo(stream.FrameRate.ToString()));
+        Assert.That(oracleStream.GetProperty("time_base").GetString(), Is.EqualTo(stream.TimeBase.ToString()));
+        Assert.That(oracleStream.GetProperty("nb_frames").GetString(), Is.EqualTo("3"));
+        Assert.That(oracleStream.GetProperty("duration_ts").GetInt64(), Is.EqualTo(stream.DeclaredFrameCount));
+      });
+
+      var packets = PdvContainer.ReadPackets(container).ToArray();
+      var oraclePackets = document.RootElement.GetProperty("packets").EnumerateArray().ToArray();
+      Assert.That(oraclePackets, Has.Length.EqualTo(packets.Length));
+      for (var i = 0; i < packets.Length; ++i) {
+        var packet = packets[i];
+        var oracle = oraclePackets[i];
+        Assert.Multiple(() => {
+          Assert.That(oracle.GetProperty("stream_index").GetInt32(), Is.EqualTo(packet.StreamIndex));
+          Assert.That(oracle.GetProperty("pts").GetInt64(), Is.EqualTo(packet.PresentationTimestamp));
+          Assert.That(oracle.GetProperty("dts").GetInt64(), Is.EqualTo(packet.DecodeTimestamp));
+          Assert.That(oracle.GetProperty("duration").GetInt64(), Is.EqualTo(packet.Duration));
+          Assert.That(oracle.GetProperty("size").GetString(), Is.EqualTo(packet.Data.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+          Assert.That(oracle.GetProperty("flags").GetString()!.Contains('K'), Is.EqualTo(packet.IsKeyFrame));
+          Assert.That(oracle.GetProperty("data_hash").GetString(),
+            Is.EqualTo("SHA256:" + Convert.ToHexString(SHA256.HashData(packet.Data.Span))).IgnoreCase);
+        });
+      }
+    } finally {
+      File.Delete(file);
+    }
   }
 }
