@@ -50,6 +50,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [AVI](https://en.wikipedia.org/wiki/Audio_Video_Interleave) | `Avi` | `.avi` | ✅ | ✅ | ffmpeg | [Microsoft AVI RIFF reference](https://learn.microsoft.com/windows/win32/directshow/avi-riff-file-reference) |
 | [Flash Video](https://en.wikipedia.org/wiki/Flash_Video) | `Flv` | `.flv`, `.f4v` | ✅ | ✅ | ffmpeg | [FLV format description](https://www.loc.gov/preservation/digital/formats/fdd/fdd000131.shtml) |
 | [ISO Base Media / MP4 / QuickTime](https://en.wikipedia.org/wiki/ISO_base_media_file_format) | `Mp4` | `.mp4`, `.m4v`, `.mov`, `.qt`, `.3gp`, `.3g2`, `.m4a` | ✅ | ✅ | ffmpeg | [MP4RA](https://mp4ra.org/) / [Apple QuickTime File Format](https://developer.apple.com/documentation/quicktime-file-format) |
+| [Canon Cinema RAW Light](https://app.ssw.imaging-saas.canon/app/en/crd.html) | `Crm` | `.crm` | ✅ | — | — | [CRM container specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/CRM-SPEC.md) |
 | [Matroska](https://en.wikipedia.org/wiki/Matroska) / [WebM](https://www.webmproject.org/) | `Matroska` | `.mkv`, `.mka`, `.mks`, `.mk3d`, `.webm` | ✅ | ✅ | ffmpeg | [Matroska elements](https://www.matroska.org/technical/elements.html) / [WebM container](https://www.webmproject.org/docs/container/) |
 | [IVF](https://wiki.multimedia.cx/index.php/IVF) | `Ivf` | `.ivf` | ✅ | ✅ | none | [MultimediaWiki IVF](https://wiki.multimedia.cx/index.php/IVF) |
 | [H.264 Annex B byte stream](https://en.wikipedia.org/wiki/Advanced_Video_Coding) | `H264Video` | `.264`, `.h264`, `.avc`, `.x264` | ✅ | ✅ | none | [ITU-T H.264](https://www.itu.int/rec/T-REC-H.264) |
@@ -298,6 +299,8 @@ package's own decoder agreeing with its own encoder, which is what the column ex
 mistaken for evidence.
 
 ### Not supported, and why
+
+- **Canon CRM:** initial demux support for array-addressable unfragmented clips with one sample description per track; CRAW and timed metadata remain opaque. Canon metadata UUID is preserved on the typed reader, not interpreted. Integer PCM version 0/1 `twos`, `sowt`, `in24`, `in32` are supported at ISO sample granularity; other layouts are refused. No CRM muxer, legacy RMF, full sensor metadata interpretation, large-file registry access or real-clip oracle validation yet. See [CRM specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/CRM-SPEC.md).
 
 The package claims the whole domain, so a codec it does not decode is a stated result and not a
 silence. Every codec this table used to hold is decoded now. Each had been investigated against real

@@ -193,7 +193,7 @@ and the pinned C200 capture above.
 
 The first increment handles array-addressable, unfragmented CRM clips with
 one sample description per track; it uses the shared ISO sample-table walk.
-PCM version 0 descriptions with a known integer PCM tag and stsz=1 use
+PCM version 0/1 descriptions with a known integer PCM tag and stsz=1 use
 physical bytes per audio sample frame (channels × bytes per sample); preserve
 individual ISO audio samples, not FFmpeg's implementation-specific packet
 grouping. Unverified PCM entry versions/layouts are refused by name. Preserve

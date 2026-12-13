@@ -82,6 +82,7 @@ internal sealed class Mp4SampleTable : IMp4SampleSource {
 
   /// <summary>What the edit list shifts every timestamp of this track by.</summary>
   private readonly long _editShift;
+  private readonly bool _strict;
 
   /// <summary>How many samples the size table claims the track holds.</summary>
   public long SampleCount { get; }
@@ -104,9 +105,10 @@ internal sealed class Mp4SampleTable : IMp4SampleSource {
     ReadOnlyMemory<byte> chunkOffsets32,
     ReadOnlyMemory<byte> chunkOffsets64,
     ReadOnlyMemory<byte> syncSamples,
-    long editShift) {
+    long editShift, int pcmStride = 0, bool strict = false) {
     this._file = file;
     this._editShift = editShift;
+    this._strict = strict;
 
     this._durations = _ReadPairs(timeToSample, signedSecond: false);
     this._compositionOffsets = _ReadPairs(compositionOffsets, signedSecond: true);
@@ -115,7 +117,7 @@ internal sealed class Mp4SampleTable : IMp4SampleSource {
     var (sizes, fieldBits, fixedSize, sampleCount) = _ReadSizes(sampleSizes, compactSampleSizes);
     this._sizes = sizes;
     this._sizeFieldBits = fieldBits;
-    this._fixedSampleSize = fixedSize;
+    this._fixedSampleSize = fixedSize == 1 && pcmStride > 0 ? pcmStride : fixedSize;
     this.SampleCount = sampleCount;
 
     if (!chunkOffsets64.IsEmpty) {
@@ -173,7 +175,7 @@ internal sealed class Mp4SampleTable : IMp4SampleSource {
           yield break;
 
         var size = this._SampleSize(sampleNumber);
-        if (offset < 0 || size < 0 || offset + size > this._file.Length)
+        if (offset < 0 || size < 0 || (this._strict && size == 0) || offset > this._file.Length - size)
           throw new InvalidDataException(
             $"Sample {sampleNumber} is stated as {size} bytes at offset {offset}, which is not inside a file of {this._file.Length} bytes.");
 
@@ -214,6 +216,9 @@ internal sealed class Mp4SampleTable : IMp4SampleSource {
         ++sampleNumber;
       }
     }
+
+    if (this._strict && sampleNumber != this.SampleCount)
+      throw new InvalidDataException("CRM sample table does not cover its declared sample count.");
   }
 
   private long _ChunkOffset(int chunk) {
