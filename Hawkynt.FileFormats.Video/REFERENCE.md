@@ -10802,3 +10802,7 @@ Writes coded packets into one container and returns the finished file.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
+
+### Namespace `FileFormat.Ivr`
+
+`IvrContainer` implements `IVideoContainerReader<IvrContainer>` for `.ivr`; `FromBytes`, `FromSpan`, `Streams`, `Metadata` and `ReadPackets` expose the selected record's streams and lazy coded packets. `Properties` and `StreamProperties` retain typed `IvrProperty` values. `IvrWriter` implements `IVideoContainerWriter<IvrWriter>` for a single record (`Create`, `WritePacket`, `Finish`). The generated registry exposes `VideoFormat.Ivr`. The wire contract and limitations are documented in [the format notes](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Ivr/README.md). Independent sample/oracle measurements are pending.
