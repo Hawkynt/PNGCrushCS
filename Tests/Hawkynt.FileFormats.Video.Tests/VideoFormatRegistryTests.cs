@@ -313,6 +313,13 @@ public sealed class VideoFormatRegistryTests {
 
   [Test]
   [Category("Unit")]
+  public void ReadOnlyEmblazeMuxIsRefusedByName() {
+    var failure = Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.Mux(VideoFormat.Emblaze, [], []));
+    Assert.That(failure!.Message, Does.Contain("Emblaze"));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void ARunTimeMuxProducesWhatTheTypedMuxDoes() {
     var stream = new MediaStreamInfo {
       Index = 0,
