@@ -590,7 +590,9 @@ public sealed class VideoServiceTests {
     var converted = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.m4v"));
     var result = VideoService.Convert(file, VideoFormat.Mpeg4Video, codec: null, converted, overwrite: false);
     Assert.That(result.Succeeded, Is.True, result.Message);
-    Assert.That(File.ReadAllBytes(converted.FullName), Is.EqualTo(payload));
+    // The elementary-stream writer adds the required VOS/VO prefix to a bare VOL packet.
+    Assert.That(File.ReadAllBytes(converted.FullName).AsSpan().EndsWith(payload), Is.True);
+    Assert.That(VideoService.Open(converted)!.FrameCount, Is.EqualTo(1));
     var refused = VideoService.Convert(converted, VideoFormat.Iv8, codec: null,
       new FileInfo(Path.Combine(scratch.Directory.FullName, "unsupported.iv8")), overwrite: false);
     Assert.That(refused.Succeeded, Is.False);
