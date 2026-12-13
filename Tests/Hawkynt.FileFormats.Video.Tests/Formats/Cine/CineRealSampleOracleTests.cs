@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
@@ -6,6 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using FileFormat.Cine;
 using FileFormat.Core;
 
@@ -18,6 +20,30 @@ namespace Hawkynt.FileFormats.Video.Tests.Formats.Cine;
 [TestFixture]
 [Category("Conformance")]
 public sealed class CineRealSampleOracleTests {
+
+  // FFmpeg 8.0 added CFA_BAYERFLIPB and CFA_BAYERFLIPH (absent from n7.1).
+  internal static bool FFmpegSupportsAllBayerPhases {
+    get {
+      var version = Regex.Match(FFmpegOracle.Banner, @"ffmpeg version n?(?:\d+:)?(\d+)\.");
+      return !version.Success || int.Parse(version.Groups[1].Value, CultureInfo.InvariantCulture) >= 8;
+    }
+  }
+
+  [Test]
+  public void FatePacketChecksumMatchesPublishedReference() {
+    var path = Environment.GetEnvironmentVariable("CINE_FATE_SAMPLE");
+    if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+      Assert.Inconclusive("Set CINE_FATE_SAMPLE to fate-suite.ffmpeg.org/cine/bayer_gbrg8.cine.");
+    // FFmpeg's crc muxer is Adler-32 with initial value 1 (crcenc.c).
+    uint a = 1, b = 0;
+    foreach (var packet in CineContainer.ReadPackets(CineContainer.FromBytes(File.ReadAllBytes(path!))))
+      foreach (var value in packet.Data.Span) {
+        a = (a + value) % 65521;
+        b = (b + a) % 65521;
+      }
+    Assert.That((b << 16) | a, Is.EqualTo(0x8555ed33u),
+      "FFmpeg tests/ref/fate/cine-demux, packet-copy Adler-32");
+  }
 
   [Test]
   public void CameraFilesMatchFFprobeAndRoundTrip() {
@@ -71,7 +97,8 @@ public sealed class CineRealSampleOracleTests {
       var json = stdout.GetAwaiter().GetResult();
       var error = stderr.GetAwaiter().GetResult();
       if (process.ExitCode != 0 && (cine.Version == 0 || cine.Compression == 1
-          || cine.BitmapCompression == 0x400 || (cine.Compression == 2 && (cine.ColorFilterArray & 0xFFFFFF) is not (3 or 4 or 5 or 6)))) {
+          || cine.BitmapCompression == 0x400 || (cine.Compression == 2 && ((cine.ColorFilterArray & 0xFFFFFF) is not (3 or 4 or 5 or 6)
+            || ((cine.ColorFilterArray & 0xFFFFFF) is 5 or 6 && !FFmpegSupportsAllBayerPhases))))) {
         TestContext.Out.WriteLine($"{name}: packet copy checked; ffprobe refused this variant: {error}");
         continue;
       }
@@ -99,10 +126,61 @@ public sealed class CineRealSampleOracleTests {
           Is.EqualTo("SHA256:" + Convert.ToHexString(SHA256.HashData(actual.Data.Span))).IgnoreCase, $"{name}: payload {i}");
       }
 
+      if (cine.BitmapCompression == 0)
+        _CompareNativePixels(path, cine, stream, packets);
+      else
+        TestContext.Out.WriteLine($"{name}: packed pixel values need a separate native unpacking oracle; packet hash checked.");
+
       ++externallyChecked;
       TestContext.Out.WriteLine($"{name}: {packets.Length} packets match ffprobe and remux identically.");
     }
     Assert.That(externallyChecked, Is.GreaterThan(0), "No file could be independently checked by ffprobe.");
+  }
+
+  private static void _CompareNativePixels(string path, CineContainer cine, MediaStreamInfo stream, CodedPacket[] packets) {
+    var pixelFormat = (cine.Compression, stream.BitsPerPixel, cine.ColorFilterArray) switch {
+      (0, 8, _) => "gray",
+      (0, 16, _) => "gray16le",
+      (0, 24, _) => "bgr24",
+      (0, 48, _) => "bgr48le",
+      (2, 8, 3) => "bayer_gbrg8",
+      (2, 8, 4) => "bayer_rggb8",
+      (2, 8, 5) => "bayer_grbg8",
+      (2, 8, 6) => "bayer_bggr8",
+      (2, 16, 3) => "bayer_gbrg16le",
+      (2, 16, 4) => "bayer_rggb16le",
+      (2, 16, 5) => "bayer_grbg16le",
+      (2, 16, 6) => "bayer_bggr16le",
+      _ => null,
+    };
+    if (pixelFormat == null) {
+      TestContext.Out.WriteLine($"{path}: no independent native pixel mapping for this layout.");
+      return;
+    }
+    var frameBytes = checked(stream.Width * stream.Height * (stream.BitsPerPixel / 8));
+    var (decoded, output, pixels) = FFmpegOracle.TryDecodePicturesAs(path, stream.Width, stream.Height, packets.Length, pixelFormat, frameBytes, "cine");
+    Assert.That(decoded, Is.True, $"{path}: {output}");
+    var decoder = VideoFormatRegistry.CreateDecoder(stream);
+    for (var i = 0; i < packets.Length; ++i) {
+      Assert.That(decoder.TryDecode(packets[i], out var picture), Is.True);
+      var expected = pixels.AsSpan(i * frameBytes, frameBytes);
+      var actual = picture.PixelData.AsSpan();
+      var equal = true;
+      if (picture.Format == PixelFormat.Cfa16 && stream.BitsPerPixel == 8) {
+        for (var p = 0; p < expected.Length && equal; ++p)
+          equal = BinaryPrimitives.ReadUInt16LittleEndian(actual[(p * 2)..]) == expected[p];
+      } else if (picture.Format == PixelFormat.Gray16) {
+        for (var p = 0; p < expected.Length && equal; p += 2)
+          equal = BinaryPrimitives.ReadUInt16BigEndian(actual[p..]) == BinaryPrimitives.ReadUInt16LittleEndian(expected[p..]);
+      } else if (picture.Format == PixelFormat.Rgb48) {
+        for (var p = 0; p < expected.Length && equal; p += 6)
+          for (var c = 0; c < 3 && equal; ++c)
+            equal = BinaryPrimitives.ReadUInt16BigEndian(actual[(p + c * 2)..])
+              == BinaryPrimitives.ReadUInt16LittleEndian(expected[(p + (2 - c) * 2)..]);
+      } else
+        equal = actual.SequenceEqual(expected);
+      Assert.That(equal, Is.True, $"{path}: native sample mismatch in frame {i}");
+    }
   }
 
   private static long _Long(JsonElement element)

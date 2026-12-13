@@ -60,6 +60,8 @@ public sealed class EncoderOracleTests {
   [TestCase(16, 6, "bayer_bggr16le")]
   public void PhantomCineWriterPreservesNativeSamples(int depth, int cfa, string pixelFormat) {
     FFmpegOracle.RequireAvailable();
+    if (cfa is 5 or 6 && !Formats.Cine.CineRealSampleOracleTests.FFmpegSupportsAllBayerPhases)
+      Assert.Inconclusive("FFmpeg releases before 8.0 do not demux the GRBG/BGGR Cine phases.");
     const int width = 32, height = 16, count = 3;
     var frameBytes = width * height * depth / 8;
     var expected = new byte[frameBytes * count];
