@@ -238,9 +238,18 @@ public sealed class VideoServiceTests {
     Assert.That(remuxed.Succeeded, Is.True, remuxed.Message);
     Assert.That(_Frames(remux), Is.EqualTo(expected));
 
-    var converted = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
-    var conversion = VideoService.Convert(target, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), converted, overwrite: false);
+    // IMM5 decodes to YUV 4:2:0; lossless RGB-only ZMBV must refuse that sample layout.
+    var refused = new FileInfo(Path.Combine(scratch.Directory.FullName, "refused.avi"));
+    var refusal = VideoService.Convert(target, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), refused, overwrite: false);
+    Assert.That(refusal.Succeeded, Is.False);
+    Assert.That(refusal.Message, Does.Contain("without changing sample values"));
+    Assert.That(File.Exists(refused.FullName), Is.False);
+
+    var converted = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.mp4"));
+    var avc = CodecTag.FromCharacters("avc1");
+    var conversion = VideoService.Convert(target, VideoFormat.Mp4, avc, converted, overwrite: false);
     Assert.That(conversion.Succeeded, Is.True, conversion.Message);
+    Assert.That(VideoFormatRegistry.ReadStreams(File.ReadAllBytes(converted.FullName)).Single().Codec, Is.EqualTo(avc));
     Assert.That(_Frames(converted), Has.Count.EqualTo(_FRAMES));
   }
 
