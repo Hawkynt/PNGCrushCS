@@ -6074,3 +6074,7 @@ for the evidence and required oracle capture.
 ## 📜 License
 
 LGPL-3.0-or-later.
+
+## Linux Media Labs MPEG-4 (`Lmlm4`, `.lmlm4`) container
+
+Sourcing rung 1: FFmpeg's LGPL-2.1-or-later [lmlm4.c](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/lmlm4.c) (Ivo van Poorten, 2008), cross-checked against the [MultimediaWiki packet layout](https://wiki.multimedia.cx/index.php/LMLM4). The reader strips the eight-byte big-endian prefix and 512-byte alignment padding without copying the coded packet. The nominal video time base is 1001/30000; timestamps and indexes are absent. Tests construct records independently and exercise interleaving, recovery, probe and size bounds. No recorder sample corpus or external measurement results are available yet. No muxer is claimed (issue #1452 explicitly specifies read-only).
