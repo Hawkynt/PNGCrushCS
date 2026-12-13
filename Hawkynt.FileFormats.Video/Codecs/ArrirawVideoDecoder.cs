@@ -7,45 +7,101 @@ namespace FileFormat.Codecs;
 
 /// <summary>Decodes ARRIRAW sensor codes without applying camera colour processing.</summary>
 /// <remarks>
-/// The registered stream contract is the legacy 12-bit ARRI / ARRIRAW packet. Other packed and HDE
-/// elementary streams are available through the explicit methods below; the caller must remove
-/// container headers and padding and supply the correct geometry and CFA phase.
+/// Accepts the legacy 12-bit ARRI / ARRIRAW packet and the five RDD 54 MXF coding labels.
+/// The MXF demuxer must remove picture-start padding and provide the CFA layout UL for packed
+/// essence. HDE can derive the CFA phase from its plane IDs when the layout UL is absent.
+/// The explicit elementary methods below require the caller to remove wrappers.
 /// </remarks>
 public sealed class ArrirawVideoDecoder : IVideoCodecDecoder<ArrirawVideoDecoder> {
   private static readonly CodecTag _Tag = CodecTag.FromCharacters("ARRI");
+  private const string _UL_PREFIX = "urn:smpte:ul:060e2b34.0401010d.04010201.";
 
   private readonly int _width;
   private readonly int _height;
+  private readonly int _precision;
+  private readonly bool _swapPairs;
+  private readonly bool _hde;
+  private readonly RawCfaPattern? _phase;
 
-  private ArrirawVideoDecoder(int width, int height) {
-    this._width = width;
-    this._height = height;
+  private ArrirawVideoDecoder(MediaStreamInfo stream, int precision, bool swapPairs, bool hde, RawCfaPattern? phase) {
+    this._width = stream.Width;
+    this._height = stream.Height;
+    this._precision = precision;
+    this._swapPairs = swapPairs;
+    this._hde = hde;
+    this._phase = phase;
   }
 
   /// <summary>The registered codec name.</summary>
   public static string CodecName => "ARRIRAW / ARRIRAW HDE";
 
-  /// <summary>Accepts the explicit legacy 12-bit ARRIRAW stream contract.</summary>
-  public static bool Accepts(MediaStreamInfo stream) {
-    ArgumentNullException.ThrowIfNull(stream);
-    return stream.Kind == MediaStreamKind.Video && stream.Codec.EqualsIgnoringCase(_Tag)
+  internal static bool AcceptsLegacy(MediaStreamInfo stream)
+    => stream.Kind == MediaStreamKind.Video && stream.Codec.EqualsIgnoringCase(_Tag)
       && string.Equals(stream.CodecId, "ARRIRAW", StringComparison.OrdinalIgnoreCase)
       && stream.BitsPerPixel == 12;
+
+  private static (int Precision, bool SwapPairs, bool Hde, string Suffix) _MxfMode(CodecTag tag)
+    => tag.ToString().ToUpperInvariant() switch {
+      "AR12" => (12, true, false, "02010101"),
+      "AR1R" => (12, false, false, "02010102"),
+      "AR13" => (13, false, false, "02010103"),
+      "AH12" => (12, false, true, "02010201"),
+      "AH13" => (13, false, true, "02010202"),
+      _ => (0, false, false, ""),
+    };
+
+  /// <summary>Accepts explicit legacy or RDD 54 MXF coding identities.</summary>
+  public static bool Accepts(MediaStreamInfo stream) {
+    ArgumentNullException.ThrowIfNull(stream);
+    if (AcceptsLegacy(stream))
+      return true;
+    if (stream.Kind != MediaStreamKind.Video)
+      return false;
+    var mode = _MxfMode(stream.Codec);
+    return mode.Precision != 0 && stream.BitsPerPixel == mode.Precision
+      && string.Equals(stream.CodecId, _UL_PREFIX + mode.Suffix, StringComparison.OrdinalIgnoreCase);
   }
 
-  /// <summary>Creates a decoder for a legacy packed ARRIRAW stream.</summary>
+  /// <summary>Creates a decoder for a legacy or MXF ARRIRAW stream.</summary>
   public static ArrirawVideoDecoder Create(MediaStreamInfo stream) {
     ArgumentNullException.ThrowIfNull(stream);
     if (!Accepts(stream))
-      throw new NotSupportedException("The registered ARRIRAW decoder requires the legacy ARRI / ARRIRAW 12-bit stream contract.");
+      throw new NotSupportedException("ARRIRAW requires a matching legacy stream identity or RDD 54 coding label and precision.");
     if (stream.Width <= 0 || stream.Height <= 0 || (long)stream.Width * stream.Height > Array.MaxLength / 2)
       throw new InvalidDataException("Invalid ARRIRAW dimensions.");
-    return new(stream.Width, stream.Height);
+    if (AcceptsLegacy(stream))
+      return new(stream, 12, true, false, RawCfaPattern.Grbg);
+
+    var mode = _MxfMode(stream.Codec);
+    var phase = _ReadCfaLayout(stream.CodecPrivateData.Span);
+    if (!mode.Hde && phase is null)
+      throw new NotSupportedException("Packed MXF ARRIRAW requires its RDD 54 CFA layout UL; the phase cannot be inferred from packed photosite codes.");
+    return new(stream, mode.Precision, mode.SwapPairs, mode.Hde, phase);
   }
 
-  /// <summary>Decodes one independent packed legacy frame.</summary>
+  private static RawCfaPattern? _ReadCfaLayout(ReadOnlySpan<byte> ul) {
+    if (ul.IsEmpty)
+      return null;
+    // RDD 54 Table 4. The registry version byte may vary without changing the layout.
+    ReadOnlySpan<byte> prefix = [0x06, 0x0E, 0x2B, 0x34, 0x04, 0x01, 0x01];
+    ReadOnlySpan<byte> tail = [0x0E, 0x17, 0x01, 0x01, 0x01];
+    if (ul.Length != 16 || !ul[..7].SequenceEqual(prefix) || !ul.Slice(8, 5).SequenceEqual(tail) || ul[14] != 0 || ul[15] != 0)
+      throw new NotSupportedException("Unrecognized ARRIRAW CFA layout UL.");
+    return ul[13] switch {
+      1 => RawCfaPattern.Grbg,
+      2 => RawCfaPattern.Gbrg,
+      3 => RawCfaPattern.Bggr,
+      4 => RawCfaPattern.Rggb,
+      _ => throw new NotSupportedException("Unrecognized ARRIRAW CFA layout UL."),
+    };
+  }
+
+  /// <summary>Decodes one independent elementary frame.</summary>
   public bool TryDecode(CodedPacket packet, out RawImage frame) {
-    frame = DecodePacked(packet.Data.Span, this._width, this._height, 12, RawCfaPattern.Grbg, swapPairs: true);
+    var data = packet.Data.Span;
+    frame = this._hde
+      ? DecodeHde(data, this._width, this._height, this._precision, this._phase ?? ArrirawHdeEssence.InferPhase(data))
+      : DecodePacked(data, this._width, this._height, this._precision, this._phase!.Value, this._swapPairs);
     return true;
   }
 
