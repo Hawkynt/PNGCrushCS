@@ -6048,3 +6048,10 @@ All ten encoders are this package's own clean-room inverses of the corresponding
 ## 📜 License
 
 LGPL-3.0-or-later.
+
+
+## Adobe HTTP Dynamic Streaming (HDS)
+
+The F4M/F4F container implementation follows Adobe HDS 3.0, Adobe F4M 3.0 and the Adobe FLV 10.1 box/tag definitions. The compatible reference writer is FFmpeg `libavformat/hdsenc.c` (LGPL-2.1-or-later); the managed writer independently emits its named-access layout using the existing FLV writer. See `Formats/Hds/SPEC.md` and the adjacent third-party notice for provenance.
+
+The supported subset is local recorded named-access presentations, inline/external bootstrap run tables and FLV-tag media data. DRM, range access, bootstrap updates, discontinuities, multiple quality tables and non-FLV hint-track media are not implemented. FFmpeg has an HDS muxer but no HDS demuxer: its generated presentations serve as input fixtures, and reconstructed FLV can be decoded with FFmpeg. This does not constitute independent validation of the emitted F4M manifest. No throughput benchmark or external interoperability result is claimed until tests have run.
