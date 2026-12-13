@@ -125,11 +125,11 @@ public sealed class McrawContainer : IVideoContainerReader<McrawContainer> {
     var width = 0;
     var height = 0;
     for (var at = camera.End; at < indexAt;) {
+      // Some producers wrap the raw index entries in a type-1 item.
+      if (at == indexAt - 8 && _U32(span[at..]) == 1 && _U32(span[(at + 4)..]) == count * 16L)
+        break;
       var item = _ReadItem(span, at, indexAt);
       switch (item.Kind) {
-        case 1 when item.Offset == indexAt && item.Size == 0:
-          at = indexAt;
-          continue;
         case 2: {
           if (!frameIndex.Remove(at, out var timestamp))
             throw new InvalidDataException("MotionCam frame has no matching video index entry.");
