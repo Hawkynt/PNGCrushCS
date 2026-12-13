@@ -80,6 +80,13 @@ internal sealed class VideoDocument {
 
       var document = new VideoDocument(file, data, container, streams, video);
       document.FrameCount = Math.Max(1, document._packets.Count);
+      if (video.DeclaredFrameCount is > 0 and <= int.MaxValue && video.DeclaredFrameCount > document._packets.Count) {
+        var decoder = VideoFormatRegistry.CreateDecoder(video);
+        if (decoder is IVideoMultiFrameDecoder) {
+          document._decoder = decoder;
+          document.FrameCount = (int)video.DeclaredFrameCount.Value;
+        }
+      }
       return document;
     } catch (Exception) {
       return null;
@@ -165,9 +172,17 @@ internal sealed class VideoDocument {
       var packetIndex = this._nextPacket;
 
       ++this._nextPacket;
-      var gavePicture = this._decoder!.TryDecode(packet, out var picture);
-      if (gavePicture)
-        this._pending.Enqueue(picture);
+      bool gavePicture;
+      if (this._decoder is IVideoMultiFrameDecoder multi) {
+        foreach (var frame in multi.DecodePacket(packet))
+          this._pending.Enqueue(frame);
+        // A multi-picture packet has no held anchor from the preceding packet.
+        gavePicture = false;
+      } else {
+        gavePicture = this._decoder!.TryDecode(packet, out var picture);
+        if (gavePicture)
+          this._pending.Enqueue(picture);
+      }
 
       if (this._restartAdjustment != 0) {
         if (!gavePicture)

@@ -200,6 +200,16 @@ public static class VideoIO {
       var lastTimestamp = (long?)null;
 
       foreach (var packet in packets) {
+        if (decoder is IVideoMultiFrameDecoder multi) {
+          var timestamp = packet.PresentationTimestamp;
+          foreach (var frame in multi.DecodePacket(packet)) {
+            lastTimestamp = timestamp;
+            yield return new(frame, stream.Index, timestamp, packet.IsKeyFrame);
+            ++timestamp;
+          }
+          continue;
+        }
+
         if (!decoder.TryDecode(packet, out var picture))
           continue;
 

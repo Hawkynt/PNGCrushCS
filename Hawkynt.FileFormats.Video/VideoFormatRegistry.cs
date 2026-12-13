@@ -188,6 +188,10 @@ public static class VideoFormatRegistry {
   /// is copied. Every signature this can decide on lives in the first few bytes.
   /// </remarks>
   public static VideoFormat Detect(ReadOnlyMemory<byte> data) {
+    // Creative CMV's signature follows its complete WAVE rather than the initial probe window.
+    if (FileFormat.CreativeCmv.CreativeCmvContainer.MatchesSignature(data.Span) == true)
+      return VideoFormat.CreativeCmv;
+
     var header = data.Length > _HEADER_READ_SIZE ? data[.._HEADER_READ_SIZE] : data;
 
     foreach (var entry in _detectionOrder) {
@@ -228,6 +232,15 @@ public static class VideoFormatRegistry {
     using var stream = file.OpenRead();
     var header = new byte[(int)Math.Min(_HEADER_READ_SIZE, stream.Length)];
     stream.ReadExactly(header);
+    if (FileFormat.CreativeCmv.CreativeCmvContainer.TryGetVideoOffset(header, out var videoAt)
+        && videoAt <= stream.Length - 9) {
+      Span<byte> signature = stackalloc byte[9];
+      stream.Seek(videoAt, SeekOrigin.Begin);
+      stream.ReadExactly(signature);
+      if (FileFormat.CreativeCmv.CreativeCmvContainer.HasVideoSignature(signature))
+        return VideoFormat.CreativeCmv;
+    }
+
     var detected = Detect(header);
     if (detected != VideoFormat.Unknown)
       return detected;

@@ -30,3 +30,10 @@ public interface IVideoFrameDecoder {
   /// </remarks>
   IEnumerable<RawImage> Flush() => [];
 }
+
+/// <summary>A decoder whose independent coded packets can each contain several successive pictures.</summary>
+public interface IVideoMultiFrameDecoder : IVideoFrameDecoder {
+
+  /// <summary>Decodes the pictures in one packet in presentation order, one stream time-base tick apart.</summary>
+  IEnumerable<RawImage> DecodePacket(CodedPacket packet);
+}
