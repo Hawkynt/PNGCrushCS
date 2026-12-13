@@ -40,15 +40,34 @@ public sealed class ModsContainer : IVideoContainerReader<ModsContainer> {
 
     var indexAt = Read32(span, 40);
     var count = Read32(span, 44);
-    if (indexAt < HeaderSize || indexAt > span.Length || count == 0
-        || count > this._frameCount || count * 8L > span.Length - (long)indexAt)
-      throw new InvalidDataException("Missing or truncated MODS keyframe table.");
+    if (indexAt < HeaderSize || count == 0 || count > this._frameCount)
+      throw new InvalidDataException("Invalid MODS keyframe table.");
 
-    this._indexAt = (int)indexAt;
-    this._indexCount = (int)count;
     var audioAt = Read32(span, 36);
     if (audioAt != 0 && (audioAt < HeaderSize || audioAt >= indexAt))
       throw new InvalidDataException("Invalid MODS audio codebook offset.");
+
+    if (indexAt > span.Length) {
+      // Only the two observed canonical header layouts provide a first packet
+      // offset without the index. Do not scan for a plausible descriptor.
+      var first = span[5] == (byte)'2' ? HeaderSize
+        : span.Length >= HeaderSize + 4 && span.Slice(HeaderSize, 4).SequenceEqual("HE\0\0"u8)
+          ? HeaderSize + 4 : -1;
+      if (first < 0 || first > span.Length - 4 || (audioAt != 0 && audioAt < first))
+        throw new InvalidDataException("Missing MODS keyframe table and no canonical first record.");
+
+      this._firstOffset = first;
+      this._indexAt = span.Length;
+      this._packetEnd = audioAt != 0 && audioAt < span.Length ? (int)audioAt : span.Length;
+      this._indexCount = 0;
+      return;
+    }
+
+    if (count * 8L > span.Length - (long)indexAt)
+      throw new InvalidDataException("Truncated MODS keyframe table.");
+
+    this._indexAt = (int)indexAt;
+    this._indexCount = (int)count;
     this._packetEnd = audioAt == 0 ? this._indexAt : (int)audioAt;
 
     var previousFrame = 0u;
@@ -128,6 +147,8 @@ public sealed class ModsContainer : IVideoContainerReader<ModsContainer> {
 
   /// <summary>Walks from the indexed keyframe at or before the requested frame.</summary>
   public IEnumerable<CodedPacket> ReadFromKeyFrame(uint frame) {
+    if (this._indexCount == 0)
+      throw new InvalidDataException("Cannot seek in MODS without its keyframe table.");
     if (frame >= this._frameCount)
       throw new ArgumentOutOfRangeException(nameof(frame));
 
@@ -145,20 +166,20 @@ public sealed class ModsContainer : IVideoContainerReader<ModsContainer> {
   }
 
   private IEnumerable<CodedPacket> _Walk(int key) {
-    var (frame, offset) = this._Entry(key);
+    var (frame, offset) = this._indexCount == 0 ? (0u, (uint)this._firstOffset) : this._Entry(key);
     var at = (int)offset;
     for (; frame < this._frameCount; ++frame) {
       if (at > this._packetEnd - 4)
         throw new InvalidDataException("Truncated MODS frame descriptor.");
 
-      var isKey = key < this._indexCount && this._Entry(key).Frame == frame;
+      var isKey = this._indexCount == 0 ? frame == 0 : key < this._indexCount && this._Entry(key).Frame == frame;
       if (key < this._indexCount) {
         var next = this._Entry(key);
         if (isKey ? next.Offset != at : next.Offset <= at)
           throw new InvalidDataException("MODS keyframe index disagrees with record boundaries.");
       }
 
-      if (isKey)
+      if (isKey && this._indexCount != 0)
         ++key;
 
       var descriptor = Read32(this._data.Span, at);
@@ -175,6 +196,8 @@ public sealed class ModsContainer : IVideoContainerReader<ModsContainer> {
       at = payloadAt + size;
     }
 
+    if (this._indexCount == 0)
+      throw new InvalidDataException("Missing MODS keyframe table after complete records.");
     if (at != this._packetEnd || key != this._indexCount)
       throw new InvalidDataException("MODS frame count or index disagrees with packet area.");
   }
