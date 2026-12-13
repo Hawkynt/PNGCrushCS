@@ -38,9 +38,12 @@ public sealed class MotionPixelsVideoDecoder : IVideoCodecDecoder<MotionPixelsVi
       if (IsTag(tag) && ((compression >> 16) == 0x3169) != tag.EqualsIgnoringCase(_Mvi1))
         throw new InvalidDataException("Motion Pixels AVI handler and compression suffix disagree.");
       var flags = (ushort)compression;
-      if ((flags & ~0x228F) != 0 || (flags & 15) > 4 || (flags & 0x0280) == 0x0280
-          || ((flags & 0x0280) != 0 && (compression >> 16) != 0x3269))
-        throw new NotSupportedException($"Motion Pixels AVI flags 0x{flags:X4}: golden-frame, cropping, low-resolution, dynamic/smooth delta, alternative output, trial watermark and single-field modes are not supported.");
+      var mvi2 = (compression >> 16) == 0x3269;
+      if ((flags & ~(mvi2 ? 0x3F8F : 0x300F)) != 0 || (flags & 15) > 4 || (flags & 0x0280) == 0x0280
+          || ((flags & 0x0100) != 0 && (flags & 0x0080) == 0))
+        throw new NotSupportedException($"Motion Pixels AVI flags 0x{flags:X4}: alternative output, intra-only, trial watermark, single-field and undocumented flag combinations are not supported.");
+      if ((flags & 0x0800) != 0 && (flags & 0x0280) == 0 && (flags & 15) != 4)
+        throw new NotSupportedException("Motion Pixels classic low-resolution coding requires 4x4 chroma blocks.");
       return new(stream.Width, stream.Height, 0, 0,
         new MotionPixelsVfw(stream.Width, stream.Height, flags), (flags & 0x2000) == 0);
     }

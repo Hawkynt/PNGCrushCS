@@ -68,6 +68,7 @@ internal static class MotionPixelsCoding {
     private long _position;
 
     internal Reader(ReadOnlySpan<byte> data) => this._data = data;
+    internal readonly long Position => this._position;
     internal int Read(int count) {
       if ((long)this._position + count > (long)this._data.Length * 8)
         throw new InvalidDataException("Truncated Motion Pixels bitstream.");

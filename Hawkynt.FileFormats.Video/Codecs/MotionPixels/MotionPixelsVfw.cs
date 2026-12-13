@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Buffers.Binary;
 using static FileFormat.Codecs.MotionPixelsCoding;
 
 namespace FileFormat.Codecs;
@@ -12,66 +13,123 @@ internal sealed class MotionPixelsVfw {
   private readonly int _width;
   private readonly int _height;
   private readonly bool _extended;
-  private int _mode;
-  private bool _smooth;
-  private bool _configured;
+  private readonly bool _staticLowResolution;
+  private readonly bool _staticCrop;
+  private readonly bool _goldenEnabled;
+  private Configuration _configuration;
+  private ushort[]? _golden;
+
+  private record struct Configuration(int Mode, bool Smooth, bool LowResolution, int Top, int Bottom, bool Configured);
+  private enum RectangleKind { Retained, Golden, Fill, LowResolution }
 
   internal MotionPixelsVfw(int width, int height, ushort flags) {
     this._width = width;
     this._height = height;
     this._extended = (flags & 0x0280) != 0;
-    this._mode = flags & 15;
-    this._configured = !this._extended;
+    this._staticLowResolution = (flags & 0x0800) != 0;
+    this._staticCrop = (flags & 0x0400) != 0;
+    this._goldenEnabled = (flags & 0x1100) != 0;
+    this._configuration = new(flags & 15, false, this._staticLowResolution, 0, 0, !this._extended);
   }
 
   internal void Decode(ReadOnlySpan<byte> packet, ushort[] canvas) {
     var reader = new Reader(packet);
+    var configuration = this._configuration;
+    var intra = this._DecodePicture(ref reader, canvas, ref configuration);
+
+    // A compound golden packet stores its base picture after the change picture, on a
+    // word boundary. Some streams omit the footer offset; scan aligned intra markers instead.
+    var golden = this._golden;
+    if (this._goldenEnabled && intra) {
+      var minimum = (int)((reader.Position + 31) / 32 * 4);
+      var baseOffset = _FindGoldenOffset(packet, minimum);
+      if (baseOffset >= 0) {
+        var baseReader = new Reader(packet[baseOffset..]);
+        if (!this._DecodePicture(ref baseReader, canvas, ref configuration))
+          throw new InvalidDataException("Motion Pixels golden base must be an intra picture.");
+        golden = (ushort[])canvas.Clone();
+      } else if (golden == null)
+        throw new InvalidDataException("Motion Pixels initial golden base picture is missing.");
+    }
+
+    // Only publish persistent state after every part of the packet has been checked.
+    this._configuration = configuration;
+    this._golden = golden;
+  }
+
+  private static int _FindGoldenOffset(ReadOnlySpan<byte> packet, int minimum) {
+    if (packet.Length - minimum < 4)
+      return -1;
+    var footer = BinaryPrimitives.ReadUInt32LittleEndian(packet[^4..]);
+    if (footer >= (uint)minimum && footer <= (uint)(packet.Length - 8) && (footer & 3) == 0
+        && (packet[(int)footer + 3] & 0x80) != 0)
+      return (int)footer;
+    if (packet.Length - minimum <= 16)
+      return -1;
+    for (var offset = minimum; offset <= packet.Length - 8; offset += 4)
+      if ((packet[offset + 3] & 0x80) != 0)
+        return offset;
+    return -1;
+  }
+
+  private bool _DecodePicture(ref Reader reader, ushort[] canvas, ref Configuration configuration) {
     var intra = reader.Read(1) != 0;
-    var mode = this._mode;
-    var smooth = this._smooth;
-    if (intra && this._extended) {
-      mode = reader.Read(3);
-      if (mode > 4)
-        throw new NotSupportedException($"Motion Pixels VfW color mode {mode} is not supported.");
-      var lowResolution = reader.Read(1) != 0;
-      smooth = reader.Read(1) != 0;
-      var serial = reader.Read(1) != 0;
-      if (lowResolution || serial)
-        throw new NotSupportedException("Motion Pixels extended low-resolution and serial modes are not supported.");
-      if (reader.Read(1) != 0)
-        throw new NotSupportedException("Motion Pixels extended cropping is not supported.");
-    } else if (!this._configured)
+    if (intra) {
+      var crop = this._staticCrop;
+      if (this._extended) {
+        configuration.Mode = reader.Read(3);
+        if (configuration.Mode > 4)
+          throw new NotSupportedException($"Motion Pixels VfW color mode {configuration.Mode} is not supported.");
+        configuration.LowResolution = reader.Read(1) != 0;
+        configuration.Smooth = reader.Read(1) != 0;
+        if (reader.Read(1) != 0)
+          reader.Read(20); // encoder serial is metadata, not a reconstruction parameter
+        crop = reader.Read(1) != 0;
+      }
+
+      configuration.Top = crop ? reader.Read(8) : 0;
+      configuration.Bottom = crop ? reader.Read(8) : 0;
+      if (configuration.Top + configuration.Bottom >= this._height)
+        throw new InvalidDataException("Motion Pixels crop leaves no active rows.");
+      if (configuration.LowResolution && (configuration.Mode == 0 || !configuration.Smooth && configuration.Mode != 4))
+        throw new NotSupportedException("Motion Pixels low-resolution RGB or classic non-4x4 coding is not supported.");
+      configuration.Configured = true;
+    } else if (!configuration.Configured)
       throw new InvalidDataException("Motion Pixels extended inter picture has no preceding intra configuration.");
 
     var marked = new bool[canvas.Length];
-    if (intra)
-      Array.Clear(canvas);
-    else
-      this._ReadRectangles(ref reader, marked, canvas, false);
-    this._ReadRectangles(ref reader, marked, canvas, true);
+    var lowResolution = configuration.LowResolution ? new bool[canvas.Length] : Array.Empty<bool>();
+    var first = configuration.Top * this._width;
+    var end = (this._height - configuration.Bottom) * this._width;
+    marked.AsSpan(0, first).Fill(true);
+    marked.AsSpan(end).Fill(true);
+    if (!intra)
+      this._ReadRectangles(ref reader, marked, lowResolution, canvas, first, end, RectangleKind.Retained);
+    if (this._goldenEnabled)
+      this._ReadRectangles(ref reader, marked, lowResolution, canvas, first, end, RectangleKind.Golden);
+    this._ReadRectangles(ref reader, marked, lowResolution, canvas, first, end, RectangleKind.Fill);
+    if (configuration.LowResolution)
+      this._ReadRectangles(ref reader, marked, lowResolution, canvas, first, end, RectangleKind.LowResolution);
 
     var count = reader.Read(4);
     if (count != 0) {
-      if (!marked[0]) {
-        canvas[0] = (ushort)reader.Read(15);
-        marked[0] = true;
+      if (!marked[first]) {
+        canvas[first] = (ushort)reader.Read(15);
+        marked[first] = true;
       }
-      var fields = _ReadFields(ref reader, count, canvas.Length);
+      var fields = _ReadFields(ref reader, count, end - first);
       if (fields.Total != 0)
-        this._Predict(canvas, marked, mode, smooth, fields);
+        this._Predict(canvas, marked, lowResolution, configuration, fields);
     }
-
-    // Only publish configuration after the complete packet has been checked.
-    this._mode = mode;
-    this._smooth = smooth;
-    this._configured = true;
+    return intra;
   }
 
-  private void _ReadRectangles(ref Reader reader, bool[] marked, ushort[] canvas, bool fill) {
-    var step = this._extended ? 8192 : canvas.Length;
+  private void _ReadRectangles(ref Reader reader, bool[] marked, bool[] lowResolution, ushort[] canvas,
+    int first, int end, RectangleKind kind) {
+    var step = this._extended ? 8192 : end;
     var countBits = this._extended ? 8 : 12;
-    var offsetBits = this._extended ? 13 : OffsetBits(this._width, this._height, true);
-    for (var start = 0; start < canvas.Length; start += step) {
+    var offsetBits = this._extended ? 13 : OffsetBits(this._width, (end - first) / this._width, true);
+    for (var start = this._extended ? first : 0; start < end; start += step) {
       var large = reader.Read(countBits);
       var small = reader.Read(countBits);
       for (var index = 0; index < large + small; ++index) {
@@ -79,17 +137,29 @@ internal sealed class MotionPixelsVfw {
         var bits = index < large ? 8 : 4;
         var width = reader.Read(bits) + 1;
         var height = reader.Read(bits) + 1;
-        var color = fill ? (ushort)reader.Read(15) : (ushort)0;
+        var color = kind == RectangleKind.Fill ? (ushort)reader.Read(15) : (ushort)0;
         if (width == 256)
           throw new InvalidDataException("Motion Pixels VfW rectangle width 256 cannot be represented in the change map.");
-        if (offset >= canvas.Length)
+        if (offset < first || offset >= end)
           continue;
         width = Math.Min(width, this._width - offset % this._width);
-        height = Math.Min(height, this._height - offset / this._width);
+        height = Math.Min(height, (end - offset + this._width - 1) / this._width);
         for (var row = 0; row < height; ++row, offset += this._width) {
           marked.AsSpan(offset, width).Fill(true);
-          if (fill)
-            canvas.AsSpan(offset, width).Fill(color);
+          switch (kind) {
+            case RectangleKind.Fill:
+              canvas.AsSpan(offset, width).Fill(color);
+              break;
+            case RectangleKind.Golden:
+              if (this._golden == null)
+                canvas.AsSpan(offset, width).Clear();
+              else
+                this._golden.AsSpan(offset, width).CopyTo(canvas.AsSpan(offset, width));
+              break;
+            case RectangleKind.LowResolution:
+              lowResolution.AsSpan(offset, width).Fill(true);
+              break;
+          }
         }
       }
     }
@@ -132,18 +202,21 @@ internal sealed class MotionPixelsVfw {
     return new(values, first);
   }
 
-  private void _Predict(ushort[] canvas, bool[] marked, int mode, bool smooth, FieldSymbols fields) {
+  private void _Predict(ushort[] canvas, bool[] marked, bool[] lowResolution, Configuration configuration, FieldSymbols fields) {
+    var mode = configuration.Mode;
+    var smooth = configuration.Smooth;
     var rgb = mode == 0;
     var sampleWidth = mode switch { 0 => 1, 1 or 2 => 2, _ => 4 };
     var sampleHeight = mode switch { 0 or 1 => 1, 2 or 3 => 2, _ => 4 };
     var rowGroup = mode == 1 && smooth ? 2 : sampleHeight;
-    if (this._height % rowGroup != 0)
+    var activeRows = this._height - configuration.Top - configuration.Bottom;
+    if (activeRows % rowGroup != 0 || configuration.Top % rowGroup != 0 && !(mode == 2 && smooth))
       throw new NotSupportedException("Motion Pixels VfW prediction with partial vertical field groups is not supported.");
 
-    var column = new Yuv[this._height];
+    var column = new Yuv[activeRows];
     var predictor = new Predictor(rgb, smooth);
-    for (var y = 0; y < this._height; ++y) {
-      var offset = y * this._width;
+    for (var y = 0; y < activeRows; ++y) {
+      var offset = (y + configuration.Top) * this._width;
       if (marked[offset])
         predictor.Seed(canvas[offset]);
       else {
@@ -154,20 +227,27 @@ internal sealed class MotionPixelsVfw {
     }
 
     var chroma = new Yuv[(this._width + sampleWidth - 1) / sampleWidth];
-    for (var visit = 0; visit < this._height; ++visit) {
+    for (var visit = 0; visit < activeRows; ++visit) {
       var row = visit / rowGroup * rowGroup + rowGroup - 1 - visit % rowGroup;
       var field = rowGroup == 1 ? 1 - (visit & 1) : visit & 1;
       var carrier = visit % sampleHeight == 0;
-      var offset = row * this._width;
+      var offset = (row + configuration.Top) * this._width;
       predictor.Value = column[row];
       predictor.Reset();
       for (var x = marked[offset] ? 0 : 1; x < this._width;) {
+        if (lowResolution.Length != 0 && lowResolution[offset + x]) {
+          x = this._InterpolateSpan(canvas, marked, lowResolution, offset, x, visit,
+            mode, smooth, sampleWidth, carrier, field, fields, chroma, ref predictor);
+          continue;
+        }
+
         if (marked[offset + x]) {
           do {
             if (carrier && x % sampleWidth == 0)
               chroma[x / sampleWidth] = _Components(canvas[offset + x], rgb);
             ++x;
-          } while (x < this._width && marked[offset + x]);
+          } while (x < this._width && marked[offset + x]
+            && (lowResolution.Length == 0 || !lowResolution[offset + x]));
           predictor.Seed(canvas[offset + x - 1]);
           continue;
         }
@@ -186,6 +266,67 @@ internal sealed class MotionPixelsVfw {
     }
 
     fields.ValidateConsumed();
+  }
+
+  // Low-resolution spans consume one luminance delta for an interpolated/full pair.
+  // The pending delta belongs to the pair, not to the pixel; chroma is sampled only
+  // at full positions and reused at the block boundaries on the other field.
+  private int _InterpolateSpan(ushort[] canvas, bool[] marked, bool[] lowResolution, int offset,
+    int x, int visit, int mode, bool smooth, int sampleWidth, bool carrier, int field,
+    FieldSymbols fields, Yuv[] chroma, ref Predictor predictor) {
+    var start = x;
+    var end = x + 1;
+    while (end < this._width && lowResolution[offset + end])
+      ++end;
+    var parity = mode == 1 ? 0 : visit & 1;
+    var interpolateTail = false;
+    if (end < this._width && (end & 1) == parity) {
+      if (marked[offset + end])
+        interpolateTail = true;
+      else
+        ++end;
+    }
+
+    var fullEnd = interpolateTail ? end - 1 : end;
+    int? pending = null;
+    for (; x < fullEnd; ++x) {
+      if ((x & 1) != parity) {
+        var delta = predictor.LumaDelta(fields, field, false);
+        pending = delta;
+        var value = predictor.Value;
+        if (parity == 1 && x % sampleWidth == 0) {
+          value.V = chroma[x / sampleWidth].V;
+          value.U = chroma[x / sampleWidth].U;
+        }
+        value.Y = Math.Clamp(value.Y + (delta >> 1), 0, 31);
+        canvas[offset + x] = (ushort)Pack(value);
+        continue;
+      }
+
+      var firstFull = x == start;
+      var firstOddTwo = smooth && mode == 2 && parity == 1 && firstFull && fullEnd - start > 1;
+      var useSmooth = firstFull && !(smooth && mode == 2 && parity == 1 && !firstOddTwo);
+      var luma = pending ?? predictor.LumaDelta(fields, field, useSmooth);
+      pending = null;
+      predictor.Value.Y = Math.Clamp(predictor.Value.Y + luma, 0, 31);
+      if (x % sampleWidth == parity) {
+        if (carrier) {
+          predictor.AdvanceChroma(fields, field);
+          chroma[x / sampleWidth] = predictor.Value;
+        } else if (!firstOddTwo)
+          predictor.ReuseChroma(chroma[x / sampleWidth]);
+      }
+      canvas[offset + x] = predictor.Color;
+    }
+
+    if (interpolateTail) {
+      var value = predictor.Value;
+      var target = Inverse[canvas[offset + end]];
+      value.Y = Math.Clamp(value.Y + ((target.Y - value.Y) >> 1), 0, 31);
+      canvas[offset + x] = (ushort)Pack(value);
+      ++x;
+    }
+    return x;
   }
 
   private static Yuv _Components(ushort color, bool rgb)
@@ -216,9 +357,15 @@ internal sealed class MotionPixelsVfw {
     }
 
     internal void Advance(FieldSymbols fields, int field, bool allComponents) {
-      this.Value.Y = Math.Clamp(this.Value.Y + this._Delta(fields, field, ref this._aScale), 0, 31);
-      if (!allComponents)
-        return;
+      this.Value.Y = Math.Clamp(this.Value.Y + this.LumaDelta(fields, field, true), 0, 31);
+      if (allComponents)
+        this.AdvanceChroma(fields, field);
+    }
+
+    internal int LumaDelta(FieldSymbols fields, int field, bool allowSmooth)
+      => smooth && !allowSmooth ? fields.Take(field) : this._Delta(fields, field, ref this._aScale);
+
+    internal void AdvanceChroma(FieldSymbols fields, int field) {
       var minimum = rgb ? 0 : -31;
       this.Value.V = Math.Clamp(this.Value.V + this._Delta(fields, field, ref this._bScale), minimum, 31);
       this.Value.U = Math.Clamp(this.Value.U + this._Delta(fields, field, ref this._cScale), minimum, 31);
