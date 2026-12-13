@@ -221,3 +221,15 @@ The CRM path refuses truncated top-level boxes, missing/duplicate size or
 chunk-offset tables, out-of-bounds table counts, inconsistent timing totals,
 invalid chunk runs/description indexes, and packet ranges outside an mdat
 payload. The shared non-CRM MP4 reader retains its existing recovery policy.
+
+### Indexed packet access
+
+`CrmContainer.ReadPacket(streamIndex, sampleIndex)` returns the original coded
+packet at a zero-based track sample index, with the same timestamps and sync
+flag as sequential enumeration. Locate the containing chunk through stsc runs,
+then calculate the byte offset from the fixed sample stride or the preceding
+sample lengths within that chunk. Derive time from stts and ctts runs and sync
+status from stss. Do not enumerate or read preceding media payloads. Out-of-range
+indexes throw ArgumentOutOfRangeException; malformed sample ranges and
+unrepresentable offsets or timestamps throw InvalidDataException. Memory and
+file-backed readers have the same behavior.
