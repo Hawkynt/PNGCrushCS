@@ -71,22 +71,25 @@ public sealed class CreativeCmvDecoder : IVideoCodecDecoder<CreativeCmvDecoder>,
     }
   }
 
-  // Check the SOF dimensions before invoking the JPEG decoder, so corrupt geometry cannot cause
-  // an allocation unrelated to the bounded stack. Stop before entropy-coded data.
+  // Validate the entire marker stream: a later SOF must not override the checked geometry.
   private static void _CheckGeometry(ReadOnlySpan<byte> jpeg, int width, int height) {
     if (jpeg.Length < 4 || jpeg[0] != 0xFF || jpeg[1] != 0xD8)
       throw new InvalidDataException("Creative CMV JPEG is missing SOI.");
+    var found = false;
     for (var at = 2; at < jpeg.Length;) {
       if (jpeg[at++] != 0xFF)
-        break;
+        continue;
       while (at < jpeg.Length && jpeg[at] == 0xFF)
         ++at;
       if (at >= jpeg.Length)
         break;
       var marker = jpeg[at++];
-      if (marker is 0xDA or 0xD9)
+      if (marker == 0xD9) {
+        if (found && at == jpeg.Length)
+          return;
         break;
-      if (marker == 1 || marker is >= 0xD0 and <= 0xD7)
+      }
+      if (marker is 0 or >= 0xD0 and <= 0xD7)
         continue;
       if (jpeg.Length - at < 2)
         break;
@@ -94,13 +97,22 @@ public sealed class CreativeCmvDecoder : IVideoCodecDecoder<CreativeCmvDecoder>,
       if (length < 2 || length > jpeg.Length - at)
         break;
       if (marker is >= 0xC0 and <= 0xCF and not (0xC4 or 0xC8 or 0xCC)) {
-        if (length < 8 || BinaryPrimitives.ReadUInt16BigEndian(jpeg[(at + 3)..]) != height
+        if (found || marker is not (0xC0 or 0xC1 or 0xC2) || length < 11
+            || jpeg[at + 2] != 8 || BinaryPrimitives.ReadUInt16BigEndian(jpeg[(at + 3)..]) != height
             || BinaryPrimitives.ReadUInt16BigEndian(jpeg[(at + 5)..]) != width)
           throw new InvalidDataException("Creative CMV JPEG SOF does not describe the declared stack.");
-        return;
+        var components = jpeg[at + 7];
+        if (components is not (1 or 3) || length != 8 + 3 * components)
+          throw new InvalidDataException("Creative CMV JPEG has unsupported components.");
+        for (var i = 0; i < components; ++i) {
+          var sampling = jpeg[at + 9 + 3 * i];
+          if ((sampling >> 4) is < 1 or > 4 || (sampling & 15) is < 1 or > 4)
+            throw new InvalidDataException("Creative CMV JPEG has invalid sampling factors.");
+        }
+        found = true;
       }
       at += length;
     }
-    throw new InvalidDataException("Creative CMV JPEG has no frame header.");
+    throw new InvalidDataException("Creative CMV JPEG has an incomplete marker stream.");
   }
 }
