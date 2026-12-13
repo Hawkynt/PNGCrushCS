@@ -80,6 +80,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [YUV4MPEG2](https://wiki.multimedia.cx/index.php/YUV4MPEG2) | `Yuv4Mpeg` | `.y4m` | ✅ | ✅ | ffmpeg | [MultimediaWiki YUV4MPEG2](https://wiki.multimedia.cx/index.php/YUV4MPEG2) |
 | [Adobe Filmstrip](https://wiki.multimedia.cx/index.php/Adobe_Filmstrip) | `Filmstrip` | `.flm` | ✅ | ✅ | ffmpeg | [MultimediaWiki Adobe Filmstrip](https://wiki.multimedia.cx/index.php/Adobe_Filmstrip) |
 | [SER astronomical capture](https://free-astro.org/index.php/SER) | `SerVideo` | `.ser` | ✅ | ✅ | ffmpeg | [SER Format Specification v3](https://free-astro.org/index.php/SER) |
+| [Vision Research Phantom Cine](https://phantomhighspeed.my.salesforce-sites.com/articles/Knowledge/The-Cine-File-Format/) | `Cine` | `.cine` | ✅ | ✅ | none | [Cine File Format](https://phantomhighspeed.my.salesforce-sites.com/servlet/fileField?id=0BE1N000000kD2i) |
 | [Ogg](https://en.wikipedia.org/wiki/Ogg) | `Ogg` | `.ogg`, `.ogv`, `.oga`, `.ogx`, `.opus`, `.spx` | ✅ | ✅ | none | [RFC 3533](https://www.rfc-editor.org/rfc/rfc3533) |
 | [RealMedia](https://en.wikipedia.org/wiki/RealMedia) | `RealMedia` | `.rm`, `.rmvb`, `.ra`, `.rmj`, `.rms` | ✅ | ✅ | none | [MultimediaWiki RealMedia](https://wiki.multimedia.cx/index.php/RealMedia) |
 | [Autodesk FLIC](https://en.wikipedia.org/wiki/FLIC_(file_format)) | `Fli` | `.fli`, `.flc`, `.flx`, `.flh`, `.flt` | ✅ | ✅ | none | [MultimediaWiki FLIC](https://wiki.multimedia.cx/index.php/FLIC) |
@@ -449,6 +450,8 @@ if (VideoFormatRegistry.CanDecode(videoStream)) {
 ## 🏗️ Architecture
 
 A few container rules explain much of the implementation shape:
+
+- **Phantom Cine** preserves indexed raw (including packed) and proprietary LEAD packets and camera metadata on same-container packet copy. New files can carry 8/16-bit mono or Bayer pixels. Pixel decoding, real-camera oracle comparisons and viewer conversion are not yet verified; LEAD compression is proprietary and not treated as ordinary JPEG. The [format contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Cine/SPEC.md) details the boundaries.
 
 - **MP4/MOV/3GP** share one ISO-base-media parser. Packet boundaries are reconstructed from sample tables rather than scanned out of `mdat`; QuickTime `cmov` compressed headers are expanded before the same atom parser runs.
 - **Matroska/WebM** share EBML structure. Block lacing is unpacked into individual coded packets and unknown-length live-stream elements are terminated structurally.
