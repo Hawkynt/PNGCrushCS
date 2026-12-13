@@ -95,6 +95,23 @@ public sealed class KuxContainerTests {
   }
 
   [Test]
+  [Category("Unit")]
+  public void GivenZeroedBlock_WhenDemuxed_ThenItResumesAtCorroboratedTagBoundary() {
+    var flv = FlvTestContainer.Build([
+      FlvTestContainer.Video(0, [1, 2]),
+      FlvTestContainer.Video(40, new byte[8192], frameType: 2),
+      FlvTestContainer.Video(80, [3, 4]),
+      FlvTestContainer.Video(120, [5, 6], frameType: 2),
+    ]);
+    var file = _Wrap(flv);
+    // Erase the second tag's header and the first part of its payload.
+    Array.Clear(file, _FLV_OFFSET + 9 + 4 + 11 + 3 + 4, 4096);
+    var packets = KuxContainer.ReadPackets(KuxContainer.FromBytes(file)).ToArray();
+    Assert.That(packets.Select(p => p.PresentationTimestamp), Is.EqualTo(new long?[] { 0, 80, 120 }));
+    Assert.That(packets[1].Data.ToArray(), Is.EqualTo(new byte[] { 3, 4 }));
+  }
+
+  [Test]
   [Category("ExternalTool")]
   public void GivenFfmpegFlvPacketsInKuxEnvelope_WhenProbed_ThenPacketSequenceMatches() {
     StreamingOracle.Require("kux");
