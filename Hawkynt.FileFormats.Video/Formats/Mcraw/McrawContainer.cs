@@ -243,7 +243,7 @@ public sealed class McrawContainer : IVideoContainerReader<McrawContainer> {
       streams.Add(new() {
         Index = streams.Count, Kind = MediaStreamKind.Video, Codec = VideoCodec, CodecId = "mcraw",
         Width = width, Height = height, TimeBase = Nanoseconds, DeclaredFrameCount = count,
-        ContainerPrivateData = this._camera,
+        FrameRate = _FrameRate(this._frames.Keys), ContainerPrivateData = this._camera,
       });
     }
     if (audioIndexSeen || sampleRate > 0 && channels > 0) {
@@ -264,6 +264,15 @@ public sealed class McrawContainer : IVideoContainerReader<McrawContainer> {
     for (var i = 0; i < this._packets.Count; ++i)
       this._packets[i] = this._packets[i] with { Stream = streamByKind[this._packets[i].Stream] };
     this._streams = [.. streams];
+  }
+
+  private static Rational _FrameRate(IEnumerable<long> timestamps) {
+    var values = timestamps.ToArray();
+    if (values.Length < 2)
+      return default;
+    var span = (Int128)values.Max() - values.Min();
+    var intervals = (long)(values.Length - 1) * 1_000_000_000;
+    return span > 0 && span <= long.MaxValue ? new Rational(intervals, (long)span) : default;
   }
 
   internal static CodecTag MotionCodec(uint kind) => CodecTag.FromCharacters(kind switch {
