@@ -37,7 +37,7 @@ public sealed class R3dAtom {
 /// <summary>Read-only RED1 REDCODE RAW container; coded frames are not decoded here.</summary>
 /// <remarks>
 /// RED1 packet layouts follow FFmpeg's LGPL-2.1-or-later libavformat/r3d.c (see the
-/// accompanying specification and notice). RED2 has no supported public packet layout.
+/// accompanying specification and notice). RED2 coded-image and audio payload boundaries are not established.
 /// </remarks>
 // The explicit RED tag outranks elementary-stream start-code heuristics: an atom size can start 00 00 01.
 [FormatDetectionPriority(-10)]
@@ -45,7 +45,7 @@ public sealed class R3dAtom {
 public sealed class R3dContainer : IVideoContainerReader<R3dContainer> {
 
   private sealed record _Header(int Clock, int Width, int Height, Rational Rate, int Channels, string Name);
-  private sealed record _Segment(_Header Header, R3dAtom[] Atoms, R3dAtom[] Video, bool IndexValid, int SampleRate);
+  private sealed record _Segment(_Header Header, R3dAtom[] Atoms, R3dAtom[] Video, bool IndexValid, int SampleRate, TextMetadataEntry[] Metadata);
 
   private readonly _Segment[] _segments;
   private readonly R3dAtom[] _video;
@@ -183,6 +183,7 @@ public sealed class R3dContainer : IVideoContainerReader<R3dContainer> {
 
   public static VideoMetadata Metadata(R3dContainer container) => new() {
     Streams = container._streams.Select(static s => new MediaStreamMetadata(s.Index, s.Kind, s.Codec, s.Language, s.Name)).ToArray(),
+    TextEntries = container._segments[0].Metadata,
     Duration = container._streams[0].FrameRate.IsKnown
       ? new Rational(container._streams[0].FrameRate.Denominator, container._streams[0].FrameRate.Numerator).Scale(container._video.LongLength)
       : null,
@@ -228,6 +229,14 @@ public sealed class R3dContainer : IVideoContainerReader<R3dContainer> {
 
   private static _Segment _Parse(long length, int segment,
     Func<long, int, ReadOnlyMemory<byte>> scan, Func<long, int, ReadOnlyMemory<byte>> load) {
+    if (length < 8)
+      throw new InvalidDataException("Truncated R3D atom header.");
+    var signature = scan(0, 8).Span;
+    if (signature[4..].SequenceEqual("RED2"u8))
+      throw new NotSupportedException("R3D RED2 coded-image and audio packet layout is not supported.");
+    if (!signature[4..].SequenceEqual("RED1"u8))
+      throw new InvalidDataException("R3D requires a leading RED1 header.");
+
     var atoms = new List<R3dAtom>();
     var video = new List<R3dAtom>();
     for (long at = 0; at < length;) {
@@ -245,11 +254,6 @@ public sealed class R3dContainer : IVideoContainerReader<R3dContainer> {
       at += size;
     }
 
-    if (atoms.Count == 0 || atoms[0].Tag != "RED1") {
-      if (atoms.Count != 0 && atoms[0].Tag == "RED2")
-        throw new NotSupportedException("R3D RED2 header and packet layout are not supported.");
-      throw new InvalidDataException("R3D requires a leading RED1 header.");
-    }
     if (atoms[0].BodyLength < 316)
       throw new InvalidDataException("Truncated R3D RED1 header.");
     var header = _ReadHeader(scan(8, 316).Span);
@@ -274,7 +278,52 @@ public sealed class R3dContainer : IVideoContainerReader<R3dContainer> {
       if ((atom.BodyLength - 24) % (4 * header.Channels) != 0)
         throw new InvalidDataException("R3D REDA contains a partial PCM sample frame.");
     }
-    return new(header, atoms.ToArray(), video.ToArray(), _ValidIndex(atoms, video, scan), sampleRate);
+    return new(header, atoms.ToArray(), video.ToArray(), _ValidIndex(atoms, video, scan), sampleRate,
+      atoms.Count > 1 ? _ReadClipMetadata(atoms[1], scan) : []);
+  }
+
+  // The documented RED1 directory is in the first post-header atom, at offset 0x22
+  // including its atom header. Do not search arbitrary image data for apparent metadata.
+  private static TextMetadataEntry[] _ReadClipMetadata(R3dAtom atom, Func<long, int, ReadOnlyMemory<byte>> scan) {
+    const int directoryOffset = 0x22;
+    const int bodyPrefix = directoryOffset - 8 + 2;
+    if (atom.BodyLength < bodyPrefix)
+      return [];
+    var size = _U16(scan(atom.Offset + directoryOffset, 2).Span);
+    if (size == 0 || size > atom.BodyLength - bodyPrefix)
+      return [];
+    var directory = scan(atom.Offset + directoryOffset + 2, size).Span;
+    var entries = new List<TextMetadataEntry>();
+    for (var at = 0; at < directory.Length;) {
+      var tail = directory[at..];
+      if (tail.Length < 4)
+        return [];
+      var count = _U16(tail);
+      if (count < 4 || count > tail.Length)
+        return [];
+      var key = _U16(tail[2..]) switch {
+        0x1000 or 0x10ad => "start_edgecode",
+        0x1001 or 0x10ae => "start_timecode",
+        0x1029 => "reel_timecode",
+        0x101a => "reel",
+        0x101b => "take",
+        0x1019 => "camera_type",
+        0x1006 => "serial_number",
+        0x1025 => "firmware_version",
+        _ => null,
+      };
+      if (key != null) {
+        var value = tail.Slice(4, count - 4);
+        var end = value.IndexOf((byte)0);
+        if (end >= 0)
+          value = value[..end];
+        var text = Encoding.UTF8.GetString(value);
+        if (text.Length != 0)
+          entries.Add(new(key, text));
+      }
+      at += count;
+    }
+    return entries.ToArray();
   }
 
   private static _Header _ReadHeader(ReadOnlySpan<byte> body) {
