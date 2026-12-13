@@ -1,0 +1,7 @@
+FFmpeg Linux Media Labs MPEG-4 demuxer reference notice
+
+Copyright (c) 2008 Ivo van Poorten
+Source: https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/lmlm4.c
+Licensed under the GNU Lesser General Public License, version 2.1 or later.
+The converted C# reader is distributed under this repository's LGPL-3.0-or-later license.
+No FFmpeg binary or native library is required at runtime.
