@@ -58,7 +58,7 @@ public sealed class ProResRawVideoDecoderTests {
   public void TileWidthsHalveAtTheRightEdgeAndTheLastRowIsCropped() {
     // 34x18: three 16-pixel columns, two rows, alignment 1.
     // Tile order: 2+1 columns on each row.
-    var tiles = new[] { _FlatTile(2, 0), _FlatTile(1, 2), _FlatTile(2, 4), _FlatTile(1, 6) };
+    var tiles = new[] { _FlatTile(2, 0), _FlatTile(1, 4), _FlatTile(2, 8), _FlatTile(1, 12) };
     var packet = _TiledFrame(34, 18, 2, tiles);
     var decoder = ProResRawVideoDecoder.Create(_Stream("aprn"));
     Assert.That(decoder.TryDecode(new(0, packet), out var frame), Is.True);
