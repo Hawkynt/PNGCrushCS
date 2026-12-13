@@ -81,6 +81,30 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void ClearVideoAviOpensAndStepsThroughPredictivePictures() {
+    using var scratch = new ScratchFolder("clearvideo-open");
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("UCOD"),
+      Width = 16, Height = 16, BitsPerPixel = 24,
+      TimeBase = new Rational(1, 10), FrameRate = new Rational(10, 1),
+    };
+    byte[] intra = [2, 0, 0, 0, 8, 1, 3, 0xf0];
+    byte[] predicted = [0, 74, 140, 7, 255, 128, 0, 80];
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "clearvideo.avi"));
+    File.WriteAllBytes(file.FullName, VideoFormatRegistry.Mux(VideoFormat.Avi, [stream], [
+      new(0, intra, 0, IsKeyFrame: true), new(0, predicted, 1),
+    ]));
+    var video = VideoService.Open(file);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.FrameCount, Is.EqualTo(2));
+    Assert.That(video.CodecName, Does.Contain("ClearVideo"));
+    var first = video.Frame(0)!.ToRgb24();
+    var second = video.Frame(1)!.ToRgb24();
+    Assert.That(second, Is.Not.EqualTo(first));
+    Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(first));
+  }
+
+  [Test]
   public void AVideoOpensWithOneFramePerPictureAndItsOwnFrameRate() {
     using var scratch = new ScratchFolder("video-open");
     var (file, pictures) = _Film(scratch.Directory, "clip.avi");
