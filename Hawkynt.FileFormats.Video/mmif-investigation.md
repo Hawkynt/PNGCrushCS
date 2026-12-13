@@ -1,0 +1,28 @@
+# Matrox MPEG-2 elementary I-frame-only video (MMIF)
+
+Tracked by [#1454](https://github.com/Hawkynt/PNGCrushCS/issues/1454). **Codec status: not decoded or encoded.** This is an evidence boundary, not a claim that the bitstream has been reverse engineered.
+
+## Evidence and limits
+
+- [MultimediaWiki: MMIF](https://wiki.multimedia.cx/index.php/Matrox_MPEG-2_elementary_I-frame-only_video_stream) identifies the FourCC and explicitly requests a sample. Its suggestion of equivalence to MMES is a hypothesis.
+- [MediaInfo RIFF codec identifiers](https://github.com/MediaArea/MediaInfoLib/blob/master/Source/Resource/Text/DataBase/CodecID_Video_Riff.csv) identify MMIF as Matrox MPEG I-frame. This is a label, not a description of a compressed frame or of the private format data.
+- [MultimediaWiki: MMES](https://wiki.multimedia.cx/index.php/Matrox_MPEG-2_elementary_video_stream) describes a different tag, names digivcap.dll and links an MMES corpus. The [FFmpeg sample index](https://samples.ffmpeg.org/V-codecs/) includes MMES and M705, but no named MMIF corpus. Neither other tag is a substitute for an MMIF fixture.
+- FFmpeg's [RIFF](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/riff.c) and [QuickTime](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/isom_tags.c) tag tables do not map MMIF. The RIFF table does map MMES and M701–M705 to MPEG-2. No licence-compatible MMIF-specific implementation was located (sourcing rung 1).
+- [Matrox VFW software codecs](https://www.matrox.com/apps/video_drivers/pages/video/downloads/download/latest/?editingApplicationID=44&osID=6&productID=85) remain listed by the vendor. This provides a candidate proprietary behavioral oracle (rung 2), not proof that the listed release registers MMIF. No vendor binary was executed or copied.
+
+The shared MPEG-2 decoder already accepts MMES. Its encoder emits progressive Main Profile I, P and B pictures, so relabelling that encoder MMIF would not even satisfy the advertised intra-only constraint. The MMIF packet framing, private header semantics, supported profiles, pixel layouts, alpha, field coding and rounding are unestablished. Do not register an alias or invent these fields.
+
+## Established container contract
+
+Given an AVI video declaration with compression and handler MMIF, arbitrary trailing format bytes and opaque coded packets, when it is muxed and demuxed by the existing generic AVI implementation, then the FourCCs, complete strf bytes, packet payloads and index key-frame flags must be preserved. This is an AVI transport test with synthetic bytes, not a valid MMIF sample or an external oracle.
+
+Given that same declaration, when the codec registry is asked to decode or encode it, then it must refuse by name until the codec contract is established. Container capability is not codec capability. No MOV sample-entry convention is asserted.
+
+## Evidence required before codec implementation
+
+1. Obtain or generate a redistributable AVI whose original handler and compression really are MMIF; record the source, software version, settings, SHA-256, full strf and packet boundaries. Do not retag an MMES or ordinary MPEG-2 file to make a fixture.
+2. Use the vendor VFW decoder in a suitable Windows or Wine harness. Capture BGR24 frames with documented stride, orientation and color conversion settings; record the exact codec binary version and hashes. If the current vendor package does not register MMIF, locate the older matching driver.
+3. Compare packet start codes and extensions against H.262, test independent I-picture access, field structure, private bytes, empty packets and malformed input. Determine whether an ordinary MPEG-2 decoder actually reconstructs the vendor's output within a measured tolerance.
+4. Only then specify the exact supported MMIF subset, implement or reuse the shared MPEG engine, and compare decoding and writing against the vendor. An intra-only writer must emit independently decodable pictures and the verified container framing; vendor acceptance of its output must be tested separately.
+
+Until those observations exist, neither a synthetic MPEG-2 round trip nor an AVI packet round trip establishes MMIF codec support. Keep the missing-formats entry and leave the codec unregistered.
