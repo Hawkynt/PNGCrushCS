@@ -11635,3 +11635,7 @@ Writes coded packets into one container and returns the finished file.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
+
+#### `Ipj2VideoDecoder` / `Ipj2VideoEncoder` (`FileFormat.Codecs`)
+
+Independent standard JPEG 2000 pictures under the IPJ2 FourCC. `Create`, `TryDecode`, `TryEncode` and `DescribeStream` implement the video codec contracts. See [packet profile and limits](Codecs/IPJ2.md).

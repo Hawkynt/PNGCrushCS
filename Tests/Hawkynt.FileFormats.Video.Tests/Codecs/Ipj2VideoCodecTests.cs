@@ -54,7 +54,7 @@ public sealed class Ipj2VideoCodecTests {
   [Test]
   public void RefusesUnknownTagAndMalformedPacket() {
     Assert.That(Ipj2VideoDecoder.Accepts(_Stream()), Is.True);
-    Assert.That(Ipj2VideoDecoder.Accepts(new MediaStreamInfo { Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("MJ2C") }), Is.False);
+    Assert.That(Ipj2VideoDecoder.Accepts(new MediaStreamInfo { Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("MJ2C") }), Is.False);
     var decoder = Ipj2VideoDecoder.Create(_Stream());
     Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new CodedPacket(StreamIndex: 0, Data: new byte[] { 0xff, 0x4f }), out _));
     Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new CodedPacket(StreamIndex: 0, Data: new byte[] { 1, 2, 3 }), out _));
@@ -65,6 +65,23 @@ public sealed class Ipj2VideoCodecTests {
     var encoder = Ipj2VideoEncoder.Create(_Stream());
     var image = new RawImage { Width = 1, Height = 1, Format = PixelFormat.Gray8, PixelData = [42] };
     Assert.Throws<InvalidDataException>(() => encoder.TryEncode(image, 0, out _));
+  }
+
+  [Test]
+  public void MissingEocAndExcessiveGeometryAreRefused() {
+    var image = new Jpeg2000File { Width = 1, Height = 1, ComponentCount = 1, BitsPerComponent = 8, PixelData = [127] };
+    var bytes = Jpeg2000Writer.ToCodestreamBytes(image);
+    var decoder = Ipj2VideoDecoder.Create(_Stream(1, 1));
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new CodedPacket(0, bytes[..^2]), out _));
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(8), uint.MaxValue);
+    Assert.Throws<NotSupportedException>(() => decoder.TryDecode(new CodedPacket(0, bytes), out _));
+  }
+
+  [Test]
+  public void RefusesAlphaInsteadOfDroppingIt() {
+    var encoder = Ipj2VideoEncoder.Create(_Stream(1, 1));
+    var image = new RawImage { Width = 1, Height = 1, Format = PixelFormat.Rgba32, PixelData = [1, 2, 3, 4] };
+    Assert.Throws<NotSupportedException>(() => encoder.TryEncode(image, 0, out _));
   }
 
   [Test]

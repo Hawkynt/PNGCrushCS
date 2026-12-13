@@ -89,6 +89,37 @@ public sealed class EncoderOracleTests {
   /// <summary>Where <c>ORACLE_SURVEY</c> points when every encoder is to be re-measured.</summary>
   private const string _SURVEY_VARIABLE = "ORACLE_SURVEY";
 
+  [Test]
+  [Category("ExternalTool")]
+  public void Ipj2AviDecodesEveryFrameExactlyWithFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    const int width = 17, height = 13;
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("IPJ2"),
+      Width = width, Height = height, TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
+    };
+    var encoder = FileFormat.Codecs.Ipj2VideoEncoder.Create(stream);
+    var packets = new List<CodedPacket>();
+    var expected = new List<byte>();
+    for (var n = 0; n < 3; ++n) {
+      var pixels = Enumerable.Range(0, width * height * 3).Select(i => (byte)(i * 13 + n * 79)).ToArray();
+      var image = new RawImage { Width = width, Height = height, Format = PixelFormat.Rgb24, PixelData = pixels };
+      Assert.That(encoder.TryEncode(image, n, out var packet), Is.True);
+      packets.Add(packet);
+      expected.AddRange(pixels);
+    }
+
+    var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".avi");
+    try {
+      File.WriteAllBytes(path, VideoIO.Mux<AviWriter>([encoder.DescribeStream()], packets));
+      var (decoded, output, pictures) = FFmpegOracle.TryDecodePictures(path, width, height, packets.Count);
+      Assert.That(decoded, Is.True, output);
+      Assert.That(pictures, Is.EqualTo(expected.ToArray()));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
   /// <summary>The oracles this fixture knows how to run.</summary>
   private static readonly ConformanceOracle[] _Runnable = [ConformanceOracle.FFmpeg, ConformanceOracle.VidvoxHap];
 
