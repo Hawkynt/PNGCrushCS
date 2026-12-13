@@ -105,7 +105,7 @@ public sealed class SmvTests {
       Assert.That(decoder.TryDecode(packet, out var picture), Is.True);
       Assert.That((picture.Width, picture.Height), Is.EqualTo((width, height)));
       // Constant grey avoids chroma resampling; allow quantisation and IDCT rounding.
-      Assert.That(picture.ToRgb24()[0], Is.EqualTo(levels[iFrame++]).Within(8));
+      Assert.That(picture.ToRgb24()[((height / 2) * width + width / 2) * 3], Is.EqualTo(levels[iFrame++]).Within(8));
     }
     Assert.That(iFrame, Is.EqualTo(3));
     Assert.That(VideoIO.Mux<SmvWriter>(SmvContainer.Streams(container), SmvContainer.ReadPackets(container)), Is.EqualTo(bytes));
@@ -118,7 +118,7 @@ public sealed class SmvTests {
     bytes[44 + 8192 + 5] = (byte)'9';
     Assert.That(() => SmvContainer.FromBytes(bytes), Throws.TypeOf<NotSupportedException>());
     bytes = _Fixture();
-    Assert.That(() => SmvContainer.FromSpan(bytes.AsSpan(0, bytes.Length - 8)), Throws.TypeOf<InvalidDataException>());
+    Assert.That(() => SmvContainer.FromSpan(bytes.AsSpan(0, bytes.Length - 12)), Throws.TypeOf<InvalidDataException>());
   }
 
   [Test]
@@ -139,7 +139,7 @@ public sealed class SmvTests {
       Assert.That(ok, Is.True, detail);
       Assert.That(rgb.Length, Is.EqualTo(4 * 32 * 32 * 3));
       for (var i = 0; i < 4; ++i)
-        Assert.That(rgb[i * 32 * 32 * 3], Is.EqualTo(32 + i * 48).Within(8));
+        Assert.That(rgb.AsSpan(i * 32 * 32 * 3, 32 * 32 * 3).ToArray(), Is.All.InRange(24 + i * 48, 40 + i * 48));
     } finally {
       dir.Delete(recursive: true);
     }

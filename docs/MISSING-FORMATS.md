@@ -1007,7 +1007,6 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Pegasus Motion Wavelet 2000 (PVW2) | Codec | `PVW2` | decode + encode | missing | low | [#1479](https://github.com/Hawkynt/PNGCrushCS/issues/1479) |
 | Radius Studio Video (PGVV) | Codec | `PGVV` | decode + encode | missing | low | [#1482](https://github.com/Hawkynt/PNGCrushCS/issues/1482) |
 | SGI RLE 8-bit (rle1) | Codec | `.mv`, `.mov`, `.qt` | decode + encode | missing | low | [#1485](https://github.com/Hawkynt/PNGCrushCS/issues/1485) |
-| Sigmatel Motion Video (SMV JPEG) | Codec | `.smv` | decode + encode | missing | low | [#1486](https://github.com/Hawkynt/PNGCrushCS/issues/1486) |
 | Silicon Graphics Motion Video Compressor 1 | Codec | `.mv`, `.movie` | decode + encode | missing | low | [#1487](https://github.com/Hawkynt/PNGCrushCS/issues/1487) |
 | Silicon Graphics Motion Video Compressor 2 | Codec | `.mv`, `.movie` | decode + encode | missing | low | [#1488](https://github.com/Hawkynt/PNGCrushCS/issues/1488) |
 | Softimage AVI Reference Codec (SIRF) | Codec | `SIRF` | decode + encode | missing | low | [#1490](https://github.com/Hawkynt/PNGCrushCS/issues/1490) |

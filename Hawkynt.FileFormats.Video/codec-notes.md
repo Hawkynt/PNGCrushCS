@@ -5412,6 +5412,12 @@ or pixel format; a two-field packet whose row parity nothing states; and a conta
 size larger than the one its own JPEG codes.
 
 
+## Sigmatel Motion Video (SMV JPEG)
+
+The RIFF/WAVE prefix, version 0200 header, 24-bit fields and fixed block stride follow the [SMV description](https://wiki.multimedia.cx/index.php/SMV) and the [FFmpeg WAV demuxer](https://ffmpeg.org/doxygen/trunk/wavdec_8c_source.html). The [FFmpeg MJPEG decoder](https://ffmpeg.org/doxygen/trunk/mjpegdec_8c_source.html) is a behavioural reference (LGPL-2.1-or-later); the existing managed JPEG reader and writer perform the picture coding, without importing external source. See [the format specification](Formats/Smv/SPEC.md).
+
+A logical packet identifies one visible picture by its frame ordinal and references the whole stacked JPEG; consecutive logical packets share the underlying bytes. The last group is bounded by the declared count. The writer emits constant-rate JPEG groups and preserves unchanged WAV audio; a video-only stream receives a short silent PCM prefix. Only baseline eight-bit JPEG and version 0200 are supported. JPEG decode yields RGB24, not native chroma planes; conformance comparisons allow RGB conversion and IDCT rounding. No external result or real-file measurement is claimed until the oracle tests have run. The optional SMV_SAMPLES directory can contain clock.smv, Traller_The_Vagalumes_480x272.smv and the other public samples.
+
 ## 📜 License
 
 LGPL-3.0-or-later.

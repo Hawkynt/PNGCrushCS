@@ -578,4 +578,30 @@ public sealed class VideoServiceTests {
       Is.EqualTo(packets.Select(static p => p.Data.ToArray())));
     Assert.That(_Frames(back), Is.EqualTo(expected));
   }
+  [Test]
+  public void SmvOpensSeeksRemuxesAndConvertsBackToAvi() {
+    using var scratch = new ScratchFolder("video-smv");
+    var (source, _) = _Film(scratch.Directory, "source.avi");
+    var smv = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.smv"));
+    var encoded = VideoService.Convert(source, VideoFormat.Smv, CodecTag.FromCharacters("SMVJ"), smv, overwrite: false);
+    Assert.That(encoded.Succeeded, Is.True, encoded.Message);
+    Assert.That(VideoFormatRegistry.Detect(new FileInfo(smv.FullName)), Is.EqualTo(VideoFormat.Smv));
+    var expected = _Frames(smv);
+    Assert.That(expected, Has.Count.EqualTo(_FRAMES));
+    var video = VideoService.Open(smv)!;
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video.FrameCount, Is.EqualTo(_FRAMES));
+    Assert.That(video.Frame(_FRAMES - 1)!.ToRgb24(), Is.EqualTo(expected[^1]));
+    Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
+
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.smv"));
+    var remuxed = VideoService.Convert(smv, VideoFormat.Smv, null, copy, overwrite: false);
+    Assert.That(remuxed.Succeeded, Is.True, remuxed.Message);
+    Assert.That(_Frames(copy), Is.EqualTo(expected));
+
+    var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "back.avi"));
+    var converted = VideoService.Convert(smv, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), avi, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    Assert.That(_Frames(avi), Is.EqualTo(expected));
+  }
 }
