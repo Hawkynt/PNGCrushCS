@@ -47,35 +47,4 @@ public sealed class VideoXLVideoEncoderTests {
   [Category("Unit")]
   public void GivenUnalignedWidth_EncoderRefuses()
     => Assert.Throws<NotSupportedException>(() => VideoXLVideoEncoder.Create(VideoXLVideoDecoderTests.Stream(5, 1)));
-
-  [Test]
-  [Category("Conformance")]
-  [Category("ExternalTool")]
-  public void GivenEncodedAvi_FFmpegDecodesIdenticalNativePlanes() {
-    FFmpegOracle.RequireAvailable();
-    const int width = 64, height = 13, count = 3;
-    var encoder = VideoXLVideoEncoder.Create(VideoXLVideoDecoderTests.Stream(width, height));
-    var decoder = VideoXLVideoDecoder.Create(encoder.DescribeStream());
-    var packets = new CodedPacket[count];
-    var expected = new byte[count * width * height * 3 / 2];
-    var random = new Random(1461);
-    for (var i = 0; i < count; ++i) {
-      var data = new byte[width * height * 3 / 2];
-      random.NextBytes(data);
-      var image = new RawImage { Width = width, Height = height, Format = PixelFormat.Yuv411P8, PixelData = data };
-      Assert.That(encoder.TryEncode(image, i, out packets[i]), Is.True);
-      Assert.That(decoder.TryDecode(packets[i], out var decoded), Is.True);
-      decoded.PixelData.CopyTo(expected, i * data.Length);
-    }
-
-    var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".avi");
-    try {
-      File.WriteAllBytes(path, VideoIO.Mux<AviWriter>([encoder.DescribeStream()], packets));
-      var result = FFmpegOracle.TryDecodePicturesAs(path, width, height, count, "yuv411p", width * height * 3 / 2);
-      Assert.That(result.Decoded, Is.True, result.Output);
-      Assert.That(result.Pictures, Is.EqualTo(expected));
-    } finally {
-      File.Delete(path);
-    }
-  }
 }

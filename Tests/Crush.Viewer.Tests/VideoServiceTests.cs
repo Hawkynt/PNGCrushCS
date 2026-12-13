@@ -230,6 +230,27 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void VideoXlOpensStepsAndConvertsThroughTheViewer() {
+    using var scratch = new ScratchFolder("video-xl");
+    var (source, _) = _Film(scratch.Directory, "source.avi");
+    var encoded = new FileInfo(Path.Combine(scratch.Directory.FullName, "vixl.avi"));
+    Assert.That(VideoService.Convert(source, VideoFormat.Avi, CodecTag.FromCharacters("VIXL"), encoded, overwrite: false).Succeeded, Is.True);
+    var video = VideoService.Open(encoded);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.FrameCount, Is.EqualTo(_FRAMES));
+    Assert.That(video.CodecName, Does.Contain("VideoXL"));
+    var expected = _Frames(encoded);
+    Assert.That(video.Frame(_FRAMES - 1)!.ToRgb24(), Is.EqualTo(expected[^1]));
+    Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
+    var saved = new FileInfo(Path.Combine(scratch.Directory.FullName, "saved.avi"));
+    Assert.That(VideoService.Convert(encoded, VideoFormat.Avi, null, saved, overwrite: false).Succeeded, Is.True);
+    Assert.That(_Frames(saved), Is.EqualTo(expected));
+    var converted = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
+    Assert.That(VideoService.Convert(encoded, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), converted, overwrite: false).Succeeded, Is.True);
+    Assert.That(VideoService.Open(converted)!.FrameCount, Is.EqualTo(_FRAMES));
+  }
+
+  [Test]
   public void AVideoOpensWithOneFramePerPictureAndItsOwnFrameRate() {
     using var scratch = new ScratchFolder("video-open");
     var (file, pictures) = _Film(scratch.Directory, "clip.avi");
