@@ -3,10 +3,13 @@ using System.Buffers.Binary;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text.Json;
 using FileFormat.Core;
 using FileFormat.Flv.Tests;
 using Hawkynt.FileFormats.Video;
 using Hawkynt.FileFormats.Video.Tests.Formats;
+using Hawkynt.FileFormats.Video.Tests;
 
 namespace FileFormat.Kux.Tests;
 
@@ -111,22 +114,44 @@ public sealed class KuxContainerTests {
     Assert.That(packets[1].Data.ToArray(), Is.EqualTo(new byte[] { 3, 4 }));
   }
 
-  [Test]
+  [TestCase("flv", "flv1")]
+  [TestCase("libx264", "h264")]
   [Category("ExternalTool")]
-  public void GivenFfmpegFlvPacketsInKuxEnvelope_WhenProbed_ThenPacketSequenceMatches() {
+  public void GivenFfmpegFlvPacketsInKuxEnvelope_WhenProbed_ThenPacketSequenceMatches(string encoder, string codec) {
     StreamingOracle.Require("kux");
+    if (encoder == "libx264") {
+      var (_, encoders, _) = StreamingOracle.Run(FFmpegOracle.ExecutablePath!, "-hide_banner -encoders", null);
+      if (!encoders.Split('\n').Any(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Skip(1).FirstOrDefault() == encoder))
+        Assert.Inconclusive("This FFmpeg build does not provide libx264.");
+    }
     var directory = Directory.CreateTempSubdirectory("kux-oracle-");
     try {
       StreamingOracle.FFmpeg(directory.FullName,
-        "-f lavfi -i testsrc2=size=64x48:rate=10 -f lavfi -i sine=frequency=440:sample_rate=44100 -t 0.5 -c:v flv -c:a aac -f flv clip.flv");
+        $"-f lavfi -i testsrc2=size=64x48:rate=10 -f lavfi -i sine=frequency=440:sample_rate=44100 -t 0.5 -c:v {encoder} -bf 0 -c:a aac -f flv clip.flv");
       var bytes = _Wrap(File.ReadAllBytes(Path.Combine(directory.FullName, "clip.flv")));
       var path = Path.Combine(directory.FullName, "clip.kux");
       File.WriteAllBytes(path, bytes);
       var container = KuxContainer.FromBytes(bytes);
-      Assert.That(StreamingOracle.Ours(KuxContainer.ReadPackets(container)),
-        Is.EqualTo(StreamingOracle.Packets(path, "-f kux")));
+      var packets = KuxContainer.ReadPackets(container).ToArray();
+      Assert.That(StreamingOracle.Ours(packets), Is.EqualTo(StreamingOracle.Packets(path, "-f kux")));
+
+      // Hash each demuxed payload, not the container or decoded pictures. Both audio and video
+      // must survive byte for byte, including NAL length fields in AVC packets.
+      var (exit, json, error) = StreamingOracle.Run(StreamingOracle.ProbePath!,
+        $"-v error -fflags +noparse -f kux -show_packets -show_data_hash sha256 -show_entries packet=data_hash -of json \"{path}\"", directory.FullName);
+      Assert.That(exit, Is.Zero, error);
+      using var hashes = JsonDocument.Parse(json);
+      var expectedHashes = hashes.RootElement.GetProperty("packets").EnumerateArray()
+        .Select(p => p.GetProperty("data_hash").GetString()!.ToUpperInvariant()).ToArray();
+      var actualHashes = packets.Select(p => "SHA256:" + Convert.ToHexString(SHA256.HashData(p.Data.Span))).ToArray();
+      Assert.That(actualHashes, Is.EqualTo(expectedHashes));
       var streams = StreamingOracle.Streams(path, "-f kux");
-      Assert.That(streams.Select(s => s.Codec), Is.EquivalentTo(new[] { "flv1", "aac" }));
+      Assert.That(streams.Select(s => s.Codec), Is.EquivalentTo(new[] { codec, "aac" }));
+      var video = KuxContainer.Streams(container).Single(s => s.Kind == MediaStreamKind.Video);
+      var expectedVideo = streams.Single(s => s.Codec == codec);
+      Assert.That((video.Width, video.Height), Is.EqualTo((expectedVideo.Width, expectedVideo.Height)));
+      Assert.That(video.FrameRate, Is.EqualTo(new Rational(10, 1)));
+      Assert.That(streams.All(s => s.TimeBase == "1/1000"), Is.True);
       Assert.That(KuxContainer.Streams(container).Count, Is.EqualTo(streams.Count));
       Assert.That(KuxContainer.Streams(container).All(s => s.TimeBase == new Rational(1, 1000)), Is.True);
     } finally {
