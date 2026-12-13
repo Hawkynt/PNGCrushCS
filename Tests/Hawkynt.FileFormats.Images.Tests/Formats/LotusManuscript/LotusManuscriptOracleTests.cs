@@ -32,19 +32,23 @@ public sealed class LotusManuscriptOracleTests {
     }
   }
 
-  [Test]
-  public void ExternalDecoderReadsWriterPixels() {
-    var pixels = new byte[24 * 3 * 3];
-    for (var y = 0; y < 3; ++y)
-      for (var x = 0; x < 24; ++x) {
-        var at = (y * 24 + x) * 3;
-        pixels[at] = pixels[at + 1] = pixels[at + 2] = (byte)((x * 3 + y * 5 + x * y) % 7 < 3 ? 0 : 255);
+  /// <summary>Both encodings; the long runs in the lower rows exercise the zero-means-128 count.</summary>
+  [TestCase(false)]
+  [TestCase(true)]
+  public void ExternalDecoderReadsWriterPixels(bool compressed) {
+    const int width = 304, height = 6;
+    var pixels = new byte[width * height * 3];
+    for (var y = 0; y < height; ++y)
+      for (var x = 0; x < width; ++x) {
+        var at = (y * width + x) * 3;
+        var dark = y < 3 ? (x * 3 + y * 5 + x * y) % 7 < 3 : (x / (100 + 40 * y) + y) % 2 == 0;
+        pixels[at] = pixels[at + 1] = pixels[at + 2] = (byte)(dark ? 0 : 255);
       }
-    var expected = new RawImage { Width = 24, Height = 3, Format = PixelFormat.Rgb24, PixelData = pixels };
+    var expected = new RawImage { Width = width, Height = height, Format = PixelFormat.Rgb24, PixelData = pixels };
     var scratch = Directory.CreateTempSubdirectory("writer-837");
     try {
-      var input = Path.Combine(scratch.FullName, "writer.bit");
-      File.WriteAllBytes(input, LotusManuscriptFile.ToBytes(LotusManuscriptFile.FromRawImage(expected)));
+      var input = Path.Combine(scratch.FullName, compressed ? "writer.rle" : "writer.bit");
+      File.WriteAllBytes(input, LotusManuscriptFile.ToBytes(LotusManuscriptFile.FromRawImage(expected) with { Compressed = compressed }));
       _Compare(input, expected);
     } finally {
       scratch.Delete(recursive: true);
