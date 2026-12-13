@@ -9,6 +9,7 @@ using FileFormat.Core;
 namespace FileFormat.Mcraw;
 
 /// <summary>Packet-copy muxer for indexed MotionCam version-three recordings.</summary>
+[VerifiedBy(ConformanceOracle.MotionCam)]
 public sealed class McrawWriter : IVideoContainerWriter<McrawWriter> {
 
   private readonly MemoryStream _output = new();

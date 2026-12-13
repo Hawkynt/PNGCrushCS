@@ -17,8 +17,11 @@ public sealed class McrawReferenceOracleTests {
 
   internal static void VerifyWriter() {
     var executable = _RequireOracle();
-    const int width = 64;
-    const int height = 4;
+    _VerifyWriter(executable, 64, 4);
+    _VerifyWriter(executable, 64, 5);
+  }
+
+  private static void _VerifyWriter(string executable, int width, int height) {
     var stream = new MediaStreamInfo {
       Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("MCRW"),
       CodecId = "mcraw", Width = width, Height = height, TimeBase = new Rational(1, 1_000_000_000),
@@ -31,7 +34,7 @@ public sealed class McrawReferenceOracleTests {
     var encoder = McrawVideoEncoder.Create(stream);
     var expected = new List<byte[]>();
     var packets = new List<CodedPacket>();
-    foreach (var depth in new[] { 0, 1, 2, 3, 4, 5, 6, 8, 10, 16 }) {
+    foreach (var depth in new[] { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 16 }) {
       var data = new byte[width * height * 2];
       var mask = (1 << depth) - 1;
       for (var y = 0; y < height; ++y)
@@ -133,6 +136,7 @@ public sealed class McrawReferenceOracleTests {
       var expected = frames[i];
       Assert.That(packet.PresentationTimestamp, Is.EqualTo(expected.GetProperty("timestamp").GetInt64()));
       Assert.That(packet.IsKeyFrame, Is.True);
+      Assert.That(container.ReadFrame(packet.PresentationTimestamp!.Value).Data.ToArray(), Is.EqualTo(packet.Data.ToArray()));
       Assert.That(packet.Data.ToArray(), Is.EqualTo(File.ReadAllBytes(Path.Combine(output, $"frame-{i}.packet"))));
       Assert.That(packet.ContainerPrivateData.ToArray(), Is.EqualTo(File.ReadAllBytes(Path.Combine(output, $"frame-{i}.json"))));
       Assert.That(decoder.TryDecode(packet, out var frame), Is.True);

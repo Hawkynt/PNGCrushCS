@@ -7,6 +7,7 @@ using FileFormat.Core;
 namespace FileFormat.Mcraw;
 
 /// <summary>Encodes existing sensor mosaics; camera calibration must be supplied by the caller.</summary>
+[VerifiedBy(ConformanceOracle.MotionCam)]
 public sealed class McrawVideoEncoder : IVideoCodecEncoder<McrawVideoEncoder> {
 
   private readonly MediaStreamInfo _stream;

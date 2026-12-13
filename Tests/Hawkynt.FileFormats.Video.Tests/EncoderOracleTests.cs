@@ -56,7 +56,7 @@ public sealed class EncoderOracleTests {
   private const string _SURVEY_VARIABLE = "ORACLE_SURVEY";
 
   /// <summary>The oracles this fixture knows how to run.</summary>
-  private static readonly ConformanceOracle[] _Runnable = [ConformanceOracle.FFmpeg, ConformanceOracle.VidvoxHap];
+  private static readonly ConformanceOracle[] _Runnable = [ConformanceOracle.FFmpeg, ConformanceOracle.VidvoxHap, ConformanceOracle.MotionCam];
 
   // ============================================================================================
   // Checks that need no tool
@@ -94,10 +94,6 @@ public sealed class EncoderOracleTests {
   // The checks that run external codec oracles
   // ============================================================================================
 
-  [Test]
-  public void MotionCamReferenceDecoderReadsBackWhatTheWriterProduces()
-    => Formats.Mcraw.McrawReferenceOracleTests.VerifyWriter();
-
   private static IEnumerable<TestCaseData> Claims() {
     var claims = VideoFormatRegistry.AllEncoders
       .Where(static encoder => encoder.VerifiedBy.Length != 0)
@@ -129,6 +125,11 @@ public sealed class EncoderOracleTests {
         FFmpegOracle.RequireAvailable();
         (accepted, detail) = _AskFFmpegAbout(encoder!);
         break;
+
+      case ConformanceOracle.MotionCam:
+        Assert.That(codecName, Is.EqualTo("MotionCam RAW"));
+        Formats.Mcraw.McrawReferenceOracleTests.VerifyWriter();
+        return;
 
       case ConformanceOracle.VidvoxHap:
         Assert.That(codecName, Is.EqualTo("Hap"),
@@ -166,6 +167,12 @@ public sealed class EncoderOracleTests {
   public void TheOracleAContainerClaims_ReadsBackWhatItsMuxerWrites(string container, ConformanceOracle oracle) {
     if (oracle == ConformanceOracle.None)
       Assert.Pass("No container claims an oracle, so there is nothing to hold to one.");
+
+    if (oracle == ConformanceOracle.MotionCam) {
+      Assert.That(container, Is.EqualTo("Mcraw"));
+      Formats.Mcraw.McrawReferenceOracleTests.VerifyWriter();
+      return;
+    }
 
     FFmpegOracle.RequireAvailable();
 

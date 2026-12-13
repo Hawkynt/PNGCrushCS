@@ -272,7 +272,14 @@ public sealed class McrawContainer : IVideoContainerReader<McrawContainer> {
       return default;
     var span = (Int128)values.Max() - values.Min();
     var intervals = (long)(values.Length - 1) * 1_000_000_000;
-    return span > 0 && span <= long.MaxValue ? new Rational(intervals, (long)span) : default;
+    if (span <= 0 || span > long.MaxValue)
+      return Rational.Unknown;
+    var denominator = (long)span;
+    var a = intervals;
+    var b = denominator;
+    while (b != 0)
+      (a, b) = (b, a % b);
+    return new(intervals / a, denominator / a);
   }
 
   internal static CodecTag MotionCodec(uint kind) => CodecTag.FromCharacters(kind switch {
