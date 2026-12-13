@@ -297,7 +297,7 @@ mistaken for evidence.
 ### Not supported, and why
 
 The package claims the whole domain, so a codec it does not decode is a stated result and not a
-silence. Every codec this table used to hold is decoded now. Each had been investigated against real
+silence. Every codec this table previously held is decoded now. Those codecs had been investigated against real
 files and every description that could be found, and each had stopped on a fact no independent source
 publishes; the sourcing ladder in
 [`AGENTS.md`](https://github.com/Hawkynt/PNGCrushCS/blob/main/AGENTS.md#sourcing-an-implementation)
@@ -325,7 +325,7 @@ for the source and oracle acquisition plan.
 
 | Codec | Decode | Encode | Oracle | Notes |
 | --- | --- | --- | --- | --- |
-| [Eyestream 7 (ES07)](https://wiki.multimedia.cx/index.php/Eyestream_7_Codec) | No | No | None | AVI packet transport only; proprietary frame syntax and reliable decoder output are not established. See the [investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#eyestream-7-es07--issue-1438) and [#1438](https://github.com/Hawkynt/PNGCrushCS/issues/1438). |
+| [Eyestream 7 (ES07)](https://wiki.multimedia.cx/index.php/Eyestream_7_Codec) | No | No | None | AVI and Matroska packet transport only; proprietary frame syntax and reliable decoder output are not established. See the [investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#eyestream-7-es07--issue-1438) and [#1438](https://github.com/Hawkynt/PNGCrushCS/issues/1438). |
 
 ### Adapted from somebody else's code, and named
 
