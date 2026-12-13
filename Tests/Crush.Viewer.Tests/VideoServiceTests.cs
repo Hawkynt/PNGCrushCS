@@ -256,8 +256,10 @@ public sealed class VideoServiceTests {
     Assert.That(video!.CodecName, Does.Contain("MidiVid 3.0"));
     Assert.That(video.Frame(_FRAMES - 1)!.ToRgb24(), Is.EqualTo(expected[^1]));
     Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
+    // ZMBV deliberately refuses YUV-to-RGB conversion because it cannot preserve native samples.
+    // Uncompressed BI_RGB explicitly permits the conversion; the displayed RGB frames must match.
     var converted = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
-    result = VideoService.Convert(target, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), converted, overwrite: false);
+    result = VideoService.Convert(target, VideoFormat.Avi, CodecTag.None, converted, overwrite: false);
     Assert.That(result.Succeeded, Is.True, result.Message);
     Assert.That(_Frames(converted), Is.EqualTo(expected));
   }
