@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Buffers.Binary;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -121,6 +123,81 @@ public sealed class EncoderOracleTests {
       Assert.That(actual, Is.EqualTo(expected), detail);
     } finally {
       File.Delete(path);
+    }
+  }
+
+  /// <summary>
+  /// The independent NihAV decoder recognizes the AVI dialects that FFmpeg does not.
+  /// Its raw profile transcodes into an uncompressed AVI; compare that AVI's native
+  /// five-bit color values, not the original eight-bit source.
+  /// </summary>
+  [TestCase("MVI1", 0x0004)]
+  [TestCase("MVI2", 0x2004)]
+  [TestCase("MVI2", 0x0204)]
+  [TestCase("MVI2", 0x0084)]
+  [Category("ExternalTool")]
+  [Explicit("Requires a recent nihav-encoder (NIHAV_ENCODER) and FFmpeg.")]
+  public void MotionPixelsAviWriterIsReadableByNihav(string tag, int flags) {
+    var executable = Environment.GetEnvironmentVariable("NIHAV_ENCODER");
+    if (string.IsNullOrWhiteSpace(executable))
+      Assert.Inconclusive("Set NIHAV_ENCODER to the path of a recent nihav-encoder binary.");
+    FFmpegOracle.RequireAvailable();
+
+    const int width = 16, height = 8;
+    var format = new byte[40];
+    BinaryPrimitives.WriteUInt32LittleEndian(format, 40);
+    BinaryPrimitives.WriteInt32LittleEndian(format.AsSpan(4), width);
+    BinaryPrimitives.WriteInt32LittleEndian(format.AsSpan(8), height);
+    BinaryPrimitives.WriteUInt16LittleEndian(format.AsSpan(12), 1);
+    BinaryPrimitives.WriteUInt16LittleEndian(format.AsSpan(14), 16);
+    BinaryPrimitives.WriteUInt32LittleEndian(format.AsSpan(16),
+      (tag == "MVI2" ? 0x32690000u : 0x31690000u) | (uint)flags);
+    var encoder = FileFormat.Codecs.MotionPixelsVideoEncoder.Create(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters(tag),
+      Width = width, Height = height, BitsPerPixel = 16, CodecPrivateData = format,
+      TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
+    });
+    var packets = new List<CodedPacket>();
+    var expected = new byte[3 * width * height * 2];
+    for (var frame = 0; frame < 3; ++frame) {
+      var pixels = new byte[width * height * 3];
+      for (var i = 0; i < width * height; ++i) {
+        var color = i / width < height / 2 ? 0x7C00 : frame == 0 ? 0x001F : 0x03E0;
+        pixels[3 * i] = (byte)(((color >> 10) & 31) << 3);
+        pixels[3 * i + 1] = (byte)(((color >> 5) & 31) << 3);
+        pixels[3 * i + 2] = (byte)((color & 31) << 3);
+        BinaryPrimitives.WriteUInt16LittleEndian(expected.AsSpan((frame * width * height + i) * 2), (ushort)color);
+      }
+      Assert.That(encoder.TryEncode(new RawImage {
+        Width = width, Height = height, Format = PixelFormat.Rgb24, PixelData = pixels,
+      }, frame, out var packet), Is.True);
+      packets.Add(packet);
+    }
+
+    var directory = Directory.CreateTempSubdirectory("motionpixels-nihav");
+    try {
+      var source = Path.Combine(directory.FullName, "source.avi");
+      var target = Path.Combine(directory.FullName, "decoded.avi");
+      File.WriteAllBytes(source, VideoIO.Mux<AviWriter>([encoder.DescribeStream()], packets));
+      var start = new ProcessStartInfo(executable!) {
+        UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
+      };
+      foreach (var argument in new[] { "--input", source, "--output", target, "--profile", "raw" })
+        start.ArgumentList.Add(argument);
+      using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start nihav-encoder.");
+      var stdout = process.StandardOutput.ReadToEndAsync();
+      var stderr = process.StandardError.ReadToEndAsync();
+      if (!process.WaitForExit(60_000)) {
+        process.Kill(entireProcessTree: true);
+        Assert.Fail("nihav-encoder timed out.");
+      }
+      Assert.That(process.ExitCode, Is.Zero, stdout.Result + stderr.Result);
+      var (ok, detail, actual) = FFmpegOracle.TryDecodePicturesAs(target, width, height, 3,
+        "rgb555le", width * height * 2);
+      Assert.That(ok, Is.True, detail);
+      Assert.That(actual, Is.EqualTo(expected), detail);
+    } finally {
+      directory.Delete(recursive: true);
     }
   }
 
