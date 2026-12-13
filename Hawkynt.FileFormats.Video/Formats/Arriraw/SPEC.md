@@ -26,6 +26,12 @@ Reuse the existing MXF reader. RDD 54 Table 2 assigns two frame-wrapped essence 
 
 Given an MXF descriptor bearing one of these labels, when demuxed, then expose its photosite precision and original UL, one opaque packet per frame, and relative timestamps. Strip exactly ImageStartOffset (local tag 3213) bytes from each picture element's value, keep those bytes in ContainerPrivateData, and refuse an offset that consumes or overruns the packet. RDD 54 requires frame wrapping for both labels; neither denotes clip wrapping. Full RDD 55 metadata interpretation, MXF partition validation and conformant remapping are not implemented by label recognition alone.
 
+## MXF supplemental camera state
+
+RDD 55 Annex A defines frame-wrapped supplemental data (container UL 060e2b34.0401010d.0d010301.02260100). Annex B defines streaming data coding UL 060e2b34.0401010d.04030301.00000000. Expose such tracks as data, tagged SDAT; retain their complete payload bytes as packets. RDD 55 section 6.3.2 and Annex B describe a payload of universal KLV sets, not local tags. Multiple streams and repeated sets may be present in one edit unit.
+
+Given a supplemental packet, enumerate its frame capture sets (Table 32, key 060e2b34.027f0101.0e170102.0e000000) in stored order, preserving each set verbatim and the DataStreamID (Annex B). Read exposure time, averaged frames, exposure index, ND filter index, color temperature, tint, sensor sample rate, ND density and checksum using the fixed-width types in Table 33. Absent properties remain null; an explicitly undefined sensor rate of 0/0 is unknown. Refuse truncated KLVs, invalid BER lengths, wrong fixed field sizes and duplicate known properties, without guessing at boundaries. Skip unrecognized sets and properties during typed interpretation, without modifying the original packet. Required-field presence, other set types, static descriptors and full camera metadata conformance remain separate validation tasks.
+
 ## Explicit limitations and follow-up
 
 RDD 30 reserves creation of ARRIRAW files for parties with ARRI agreements. Keep public ARI writing disabled. RDD 54 does not authorize creation of new non-camera essence; legitimate packet-copy MXF remapping requires RDD 54/55 metadata and partition support, not merely a generic MXF writer. Do not advertise a conformant ARRIRAW MXF muxer until that is implemented and independently tested.
