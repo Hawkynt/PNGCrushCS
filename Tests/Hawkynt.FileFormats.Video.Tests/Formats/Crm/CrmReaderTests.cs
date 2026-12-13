@@ -60,6 +60,50 @@ public sealed class CrmReaderTests {
 
   [Test]
   [Category("Unit")]
+  public void DistinguishesDisplayAndCodedGeometryAndRetainsCanonBlocks() {
+    // The C200 capture reports 4096x2160 display, 4112x2176 readout,
+    // a 10-bit mosaic and inclusive active bounds (8,8)..(4103,2167).
+    var cmp1 = new byte[32];
+    BinaryPrimitives.WriteUInt16BigEndian(cmp1.AsSpan(4), 0x100);
+    BinaryPrimitives.WriteUInt32BigEndian(cmp1.AsSpan(8), 4112);
+    BinaryPrimitives.WriteUInt32BigEndian(cmp1.AsSpan(12), 2176);
+    BinaryPrimitives.WriteUInt32BigEndian(cmp1.AsSpan(16), 4112);
+    BinaryPrimitives.WriteUInt32BigEndian(cmp1.AsSpan(20), 2176);
+    cmp1[24] = 10;
+    cmp1[25] = 0x40;
+    var iad1 = new byte[32];
+    BinaryPrimitives.WriteUInt16BigEndian(iad1.AsSpan(16), 8);
+    BinaryPrimitives.WriteUInt16BigEndian(iad1.AsSpan(18), 8);
+    BinaryPrimitives.WriteUInt16BigEndian(iad1.AsSpan(20), 4103);
+    BinaryPrimitives.WriteUInt16BigEndian(iad1.AsSpan(22), 2167);
+    var privateBoxes = new byte[][] {
+      _Box("CMP1", cmp1), _Box("CDI1", [0, 0, 0, 0, .. _Box("IAD1", iad1)]),
+    };
+
+    var bytes = _WithMetadata(Mp4TestContainer.Build([
+      new Mp4TestTrack { Codec = "CRAW", Width = 4096, Height = 2160,
+        Samples = [[1]], SampleEntryExtension = privateBoxes.SelectMany(b => b).ToArray() },
+    ], brand: "crx "), "CanonCRM");
+    var clip = CrmContainer.FromBytes(bytes);
+    var stream = CrmContainer.Streams(clip).Single();
+    var geometry = clip.CompressionInfo(0);
+    Assert.That(geometry, Is.Not.Null);
+    Assert.Multiple(() => {
+      Assert.That(stream.Width, Is.EqualTo(4096));
+      Assert.That(stream.Height, Is.EqualTo(2160));
+      Assert.That(stream.BitsPerPixel, Is.EqualTo(10));
+      Assert.That(geometry!.CodedWidth, Is.EqualTo(4112));
+      Assert.That(geometry.CodedHeight, Is.EqualTo(2176));
+      Assert.That(geometry.BitsPerSample, Is.EqualTo(10));
+      Assert.That(geometry.PlaneCount, Is.EqualTo(4));
+      Assert.That(geometry.ActiveArea, Is.EqualTo(new CrmActiveArea(8, 8, 4096, 2160)));
+      Assert.That(clip.MetadataBlocks.Select(b => b.Type), Is.EqualTo(new[] { "CNCV", "CMT1", "CMT2", "CMT3", "CMT4" }));
+      Assert.That(clip.MetadataBlocks[2].Data.ToArray(), Is.EqualTo(new byte[] { 2 }));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
   public void RejectsPacketOutsideTheFile() {
     var bytes = _Fixture("CanonCRM");
     var co64 = bytes.AsSpan().IndexOf("co64"u8);
