@@ -3673,3 +3673,53 @@ Capture vendor-decoded BGR24 frames and test each supported variant and pixel mo
 encoder output against the vendor decoder. Real AVI/MOV interoperability, encoder interoperability,
 seek/repeat frames, performance, and viewer load/save/convert remain unverified. Keep #1542 in the
 missing-format ledger until these gates are met.
+
+## FastCodec (FCKK) — VideoSoft.org (#1539)
+
+### Recovered specification and limits
+
+The [vendor description](https://videosoft.org/codecs/fastcodec/) and
+[MultimediaWiki](https://wiki.multimedia.cx/index.php/FastCodec) establish:
+
+- AVI/VfW compression tag: `FCKK`. No MOV sample entry or mapping is established by these sources.
+- The lossless mode accepts dimensions divisible by four in both axes; the near-lossless mode
+  requires width divisible by eight and height divisible by four.
+- The driver accepts and produces RGB24, RGB32 and packed 4:2:2 YUV in YUY2/YUNV/V422/YUYV,
+  YVYU and UYVY/Y422/UYNV layouts. YUV compression is lossless; RGB has an optional near-lossless
+  mode. Preview decoding deliberately sacrifices image fidelity.
+- The [contemporary release description](https://www.digital-digest.com/software/fastcodec.html)
+  describes independent pictures, 4x4 or 8x4 blocks, colour transformation and enumerative
+  coding. It also reports an incompatible bitstream change in version 1.0 beta (2006-08-01).
+  This is not sufficient to establish block ordering, colour arithmetic, rank representation,
+  framing, bit order, padding or how to distinguish the older stream.
+
+No compatible source implementation, bitstream specification or public sample corpus was located.
+The proprietary VfW installer is linked by MultimediaWiki; its availability as a binary is not a
+source licence. Sourcing rung 2 requires observation of the vendor encoder and decoder; the
+vendor's public description is rung 3 and the wiki is rung 4. No binary was executed and no
+expected decoded frame was captured. No external implementation code was reused.
+
+### Observable behaviour (current support boundary)
+
+- Given an AVI video stream with handler and compression tag `FCKK` and opaque format bytes,
+  when the container is demuxed and remuxed as AVI, then the tag, complete stream format and
+  coded payloads must survive without interpreting them as pixels.
+- Given that stream, when a decoder or encoder is requested, then the registry must refuse it
+  with its tag in the diagnostic and must not advertise either capability.
+
+Synthetic AVI data tests only these container contracts; it is not a valid FastCodec sample.
+A decoder, encoder and viewer conversion remain unsupported for every FastCodec version and
+mode, and the missing-format entry must remain until there is an actual implementation.
+
+### Evidence needed to complete the codec
+
+Capture packets, complete BITMAPINFOHEADER bytes, driver version and exact native decoded
+samples from the original VfW driver for both pre-beta and 1.0 beta streams where available.
+Start with uniform and single-pixel-perturbed 4x4 RGB and packed-YUV frames, 8x4 near-lossless
+RGB, and successive distinct and repeated pictures. Extend to multiple blocks, gradients,
+extreme values and HD sizes. Establish channel order, alpha handling, the reversible transform,
+enumerative symbol order and rank packing, headers and version selection, then test truncation,
+dimension rejection and empty/repeat packets. Record the near-lossless error bound separately
+from the exact lossless modes. Derive a managed implementation only from that recovered
+specification and test both directions against the vendor. Do not assign arbitrary synthetic
+packet syntax to this FourCC.
