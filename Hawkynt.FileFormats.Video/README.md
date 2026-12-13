@@ -57,6 +57,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [IFV CCTV DVR](https://ffmpeg.org/doxygen/trunk/ifv_8c_source.html) | `Ifv` | `.ifv` | ✅ | — | — | [FFmpeg `ifv.c`](https://ffmpeg.org/doxygen/trunk/ifv_8c_source.html) |
 | [Ecco the Dolphin LMS](https://wiki.multimedia.cx/index.php/LMS) | `Lms` | `.lms` | ✅ | ✅ | none | [LMS block layout](https://wiki.multimedia.cx/index.php/LMS) |
 | [RED R3D (RED1)](https://docs.red.com/955-0004/REDCINE-XProOperationGuide/Content/4_LoadOrganize/R3D_Structure.htm) | `R3d` | `.r3d`, `.rdc` | ✅ | — | — | [FFmpeg R3D demuxer](https://ffmpeg.org/doxygen/trunk/r3d_8c_source.html) |
+| [PlayStation Portable PMP](https://wiki.multimedia.cx/index.php/PMP) | `Pmp` | `.pmp` | ✅ | ✅ | none | [PMP v1 specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Pmp/SPEC.md) |
 | [IVF](https://wiki.multimedia.cx/index.php/IVF) | `Ivf` | `.ivf` | ✅ | ✅ | none | [MultimediaWiki IVF](https://wiki.multimedia.cx/index.php/IVF) |
 | [Mobiclip MOFLEX](https://ffmpeg.org/doxygen/trunk/moflex_8c.html) | `Moflex` | `.moflex` | ✅ | ✅ | none | [Wire contract and limitations](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Moflex/SPEC.md) |
 | [Mobiclip MODS (Nintendo DS)](https://wiki.multimedia.cx/index.php/Mobiclip_Video_Codec) | `Mods` | `.mods` | ✅ | ✅ | none | [FFmpeg MODS demuxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/mods.c) |
@@ -166,6 +167,8 @@ Luo CCTV DAT is deliberately read-only: the documented layout carries H.264 came
 DXA retains flags and signed timing, copies opaque FRAM/CMAP/NULL packets and preserves embedded RIFF/WAVE format and ancillary bytes. No index or additional tracks exist. New audio needs WAVEFORMAT or PCM geometry; pixel methods without verified layouts remain opaque on remux. Independent writer validation is pending.
 
 R3D is read-only: RED1 atom demux, opaque REDCODE frames and signed 32-bit big-endian PCM. Known RED1 clip-directory strings include start timecode, edge code, reel and take. RED2, other proprietary metadata interpretation, REDCODE decoding, and R3D mux are not supported. Numbered segments and RMD presence are handled by the typed file reader, which scans headers and loads atom bodies on demand; byte-only opening reads one part, and `.rdc` clip directories must be opened through their R3D file. Real-camera interoperability remains unverified. See the [R3D specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/R3d/SPEC.md).
+
+PMP v1 preserves indexed MPEG-4 Part 2 / H.264 video and MP3 / raw AAC tracks. The writer requires fixed-rate decode order and group-major audio, with equal audio packet counts per track; separate reordered PTS and arbitrary metadata have no representation. No external verification claim until FFmpeg has read the writer output; AAC decode and PSP hardware remain unverified. `.pmp` is also a Sony image extension; only the version-one `pmpm` signature identifies PMP video.
 
 ### Codec support
 

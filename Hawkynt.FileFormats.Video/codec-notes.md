@@ -6549,3 +6549,7 @@ Sourcing rung 1: FFmpeg `libavformat/rmdec.c` (LGPL-2.1-or-later), corroborated 
 
 
 
+
+## PlayStation Portable PMP
+
+Rung 1: packet framing and codec mapping from FFmpeg `libavformat/pmpdec.c` (LGPL-2.1-or-later, Reimar Döffinger, 2011); cross-checked against the MultimediaWiki PMP page and the original PMP Mod GPL header definitions (wire facts only). No new dependencies. Constructed groups exercise index, audio tracks, empty slots, delays and truncation. FFmpeg writer-output test is registered separately pending execution. Real samples, PCM/RGB comparisons and PSP playback are unverified; FFmpeg itself warns that AAC support is incomplete.
