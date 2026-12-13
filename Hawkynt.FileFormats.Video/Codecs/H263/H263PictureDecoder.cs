@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using FileFormat.Codecs.Wmv2;
 
 namespace FileFormat.Codecs.H263;
 
@@ -54,6 +55,7 @@ internal sealed class H263PictureDecoder {
   private readonly MacroblockKind[] _macroblockKind;
 
   private readonly bool[] _groupHasHeader;
+  private readonly int[]? _filterQuantisers;
   private int _quantiser;
   private int _runStart;
   private int _runEnd;
@@ -69,6 +71,7 @@ internal sealed class H263PictureDecoder {
     this._vectorY = new short[this._vectorX.Length];
     this._macroblockKind = new MacroblockKind[this._macroblockWidth * this._macroblockHeight];
     this._groupHasHeader = new bool[this._macroblockHeight];
+    this._filterQuantisers = header.UsesLoopFilter ? new int[this._macroblockKind.Length] : null;
     this._quantiser = header.Quantiser;
     target.TemporalReference = header.TemporalReference;
   }
@@ -107,6 +110,9 @@ internal sealed class H263PictureDecoder {
 
       this._DecodeMacroblock(ref reader, address);
     }
+
+    if (this._filterQuantisers != null)
+      Wmv2LoopFilter.Apply(this._target, this._macroblockWidth, this._macroblockHeight, this._filterQuantisers);
   }
 
   internal void DecodeRun(ref H263BitReader reader, int firstAddress, int count, int quantiser) {
@@ -195,12 +201,16 @@ internal sealed class H263PictureDecoder {
         $"Macroblock {address} uses INTER4V although this picture did not enable H.263 Annex F Advanced Prediction.");
 
     var isIntra = macroblockType is _INTRA or _INTRA_WITH_QUANTISER;
+    var (bPattern, bVectorCount) = this._ReadIntelModb(ref reader, isIntra);
     var luminancePattern = H263VlcTables.LuminancePattern.Read(ref reader);
     if (!isIntra)
       luminancePattern ^= 0xF;
 
     if (macroblockType is _INTER_WITH_QUANTISER or _INTRA_WITH_QUANTISER or _INTER_FOUR_VECTORS_WITH_QUANTISER)
       this._ApplyQuantiserDifference(ref reader);
+
+    if (this._filterQuantisers != null)
+      this._filterQuantisers[address] = this._quantiser;
 
     Span<int> vectorX = stackalloc int[4];
     Span<int> vectorY = stackalloc int[4];
@@ -224,18 +234,53 @@ internal sealed class H263PictureDecoder {
       this._SetMacroblockVector(address, vectorX[0], vectorY[0]);
     }
 
+    // FFmpeg's I263 decoder consumes the B motion differences and residuals but displays only P.
+    for (var i = 0; i < bVectorCount; ++i) {
+      H263VlcTables.MotionVectorDifference.Read(ref reader);
+      H263VlcTables.MotionVectorDifference.Read(ref reader);
+    }
+
     this._RecordMotionField(address, hasMotion: !isIntra);
 
     var pattern = (luminancePattern << 2) | chromaPattern;
     if (isIntra) {
       this._ReconstructIntra(ref reader, address, pattern);
+      this._SkipIntelBResiduals(ref reader, bPattern);
       return;
     }
 
     if (this._header.UsesAdvancedPrediction)
-      this._ReconstructAdvancedInter(ref reader, address, pattern, vectorX, vectorY);
-    else
+      this._ReconstructAdvancedInter(ref reader, address, pattern, vectorX, vectorY, bPattern);
+    else {
       this._ReconstructInter(ref reader, address, pattern, vectorX[0], vectorY[0]);
+      this._SkipIntelBResiduals(ref reader, bPattern);
+    }
+  }
+
+  // Intel MODB syntax follows FFmpeg ituh263dec.c (LGPL-2.1-or-later).
+  private (int Pattern, int Vectors) _ReadIntelModb(ref H263BitReader reader, bool intra) {
+    var mode = this._header.IntelPbMode;
+    if (mode == 0)
+      return (0, 0);
+    var vectors = intra ? 1 : 0;
+    var pattern = 0;
+    if (reader.ReadBit() != 0) {
+      var hasPattern = reader.ReadBit() != 0;
+      if (mode == 1 || !hasPattern || reader.ReadBit() == 0)
+        ++vectors;
+      if (hasPattern)
+        pattern = reader.ReadBits(6);
+    }
+    return (pattern, vectors);
+  }
+
+  private void _SkipIntelBResiduals(ref H263BitReader reader, int pattern) {
+    if (pattern == 0)
+      return;
+    Span<int> block = stackalloc int[64];
+    for (var index = 0; index < 6; ++index)
+      if (_IsCoded(pattern, index))
+        H263BlockDecoder.ReadInter(ref reader, block, this._quantiser, this._header.HasWideEscapeLevel);
   }
 
   private void _ApplyQuantiserDifference(ref H263BitReader reader) {
@@ -415,7 +460,7 @@ internal sealed class H263PictureDecoder {
   }
 
   private void _ReconstructAdvancedInter(
-    ref H263BitReader reader, int address, int pattern, scoped ReadOnlySpan<int> vectorX, scoped ReadOnlySpan<int> vectorY) {
+    ref H263BitReader reader, int address, int pattern, scoped ReadOnlySpan<int> vectorX, scoped ReadOnlySpan<int> vectorY, int bPattern) {
     var reference = this._reference
       ?? throw new InvalidDataException("An Advanced Prediction macroblock has no reference picture.");
 
@@ -426,6 +471,7 @@ internal sealed class H263PictureDecoder {
         H263BlockDecoder.ReadInter(
           ref reader, residual.Slice(index * 64, 64), this._quantiser, this._header.HasWideEscapeLevel);
 
+    this._SkipIntelBResiduals(ref reader, bPattern);
     var right = this._PreviewRightMacroblock(reader, address);
     Span<int> prediction = stackalloc int[64];
 
@@ -514,6 +560,7 @@ internal sealed class H263PictureDecoder {
       if (macroblockType is _INTRA or _INTRA_WITH_QUANTISER)
         return new(MacroblockKind.Intra, 0, 0, 0, 0, 0, 0, 0, 0);
 
+      this._ReadIntelModb(ref reader, intra: false);
       _ = H263VlcTables.LuminancePattern.Read(ref reader);
       if (macroblockType is _INTER_WITH_QUANTISER or _INTER_FOUR_VECTORS_WITH_QUANTISER)
         reader.ReadBits(2);
