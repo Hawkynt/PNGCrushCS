@@ -16,7 +16,7 @@ internal static class ImageBridge {
 
   /// <summary>Packs a picture into the toolkit's 0xAARRGGBB layout.</summary>
   internal static int[] ToArgb(RawImage source) {
-    var bgra = source.ToBgra32();
+    var bgra = FileFormat.Mcraw.McrawRendering.ForDisplay(source).ToBgra32();
     var count = source.Width * source.Height;
     var argb = new int[count];
     for (var i = 0; i < count; ++i) {
@@ -50,7 +50,7 @@ internal static class ImageBridge {
     var offsetX = (edge - targetWidth) / 2;
     var offsetY = (edge - targetHeight) / 2;
 
-    var bgra = source.ToBgra32();
+    var bgra = FileFormat.Mcraw.McrawRendering.ForDisplay(source).ToBgra32();
     var stride = source.Width * 4;
 
     for (var y = 0; y < targetHeight; ++y) {
