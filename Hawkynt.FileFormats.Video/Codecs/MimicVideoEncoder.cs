@@ -29,6 +29,8 @@ public sealed class MimicVideoEncoder : IVideoCodecEncoder<MimicVideoEncoder> {
   public static string CodecName => "Mimic";
   public static CodecTag Codec => _Tag;
 
+  public static bool Accepts(MediaStreamInfo stream) => MimicVideoDecoder.Accepts(stream);
+
   public static MimicVideoEncoder Create(MediaStreamInfo stream) {
     ArgumentNullException.ThrowIfNull(stream);
     if (stream.Kind != MediaStreamKind.Video || !MimicTables.LegalSize(stream.Width, stream.Height))
