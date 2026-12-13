@@ -103,7 +103,7 @@ public sealed class H263VideoDecoder : IVideoCodecDecoder<H263VideoDecoder> {
     var data = packet.Data.Span;
     if (data.Length is 0 or 8) {
       if (this._reference != null && this._geometry != null) {
-        frame = _ToImage(this._reference, this._geometry);
+        frame = _ToIntelImage(this._reference, this._geometry);
         return true;
       }
       frame = null!;
@@ -121,8 +121,28 @@ public sealed class H263VideoDecoder : IVideoCodecDecoder<H263VideoDecoder> {
     picture.DecodePicture(ref reader);
     this._reference = picture.Target;
     this._geometry = header;
-    frame = _ToImage(picture.Target, header);
+    frame = _ToIntelImage(picture.Target, header);
     return true;
+  }
+
+  private static RawImage _ToIntelImage(H263Frame frame, H263PictureHeader header) {
+    var width = header.Width;
+    var height = header.Height;
+    var luma = width * height;
+    var chroma = luma / 4;
+    var data = new byte[luma + 2 * chroma];
+    _CopyPlane(frame.Luma, frame.LumaWidth, width, height, data.AsSpan(0, luma));
+    _CopyPlane(frame.Cb, frame.ChromaWidth, width / 2, height / 2, data.AsSpan(luma, chroma));
+    _CopyPlane(frame.Cr, frame.ChromaWidth, width / 2, height / 2, data.AsSpan(luma + chroma, chroma));
+    return new() {
+      Width = width, Height = height, Format = PixelFormat.Yuv420P8,
+      PixelData = data, ColorInfo = RawImageColorInfo.Bt601Limited,
+    };
+  }
+
+  private static void _CopyPlane(byte[] source, int stride, int width, int height, Span<byte> destination) {
+    for (var y = 0; y < height; ++y)
+      source.AsSpan(y * stride, width).CopyTo(destination.Slice(y * width, width));
   }
 
   private void _DecodePacket(CodedPacket packet) {

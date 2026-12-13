@@ -30,7 +30,7 @@ public sealed class IntelH263VideoCodecTests {
       Assert.That(decoder.TryDecode(packet, out var picture), Is.True);
       Assert.That(picture.Width, Is.EqualTo(width));
       Assert.That(picture.Height, Is.EqualTo(height));
-      Assert.That(picture.PixelData, Has.All.InRange(128, 132));
+      Assert.That(picture.PixelData, Is.All.InRange((byte)127, (byte)129));
     }
     Assert.That(encoder.Flush(), Is.Empty);
   }
@@ -61,6 +61,17 @@ public sealed class IntelH263VideoCodecTests {
     var decoder = IntelH263VideoDecoder.Create(_Stream(128, 96));
     Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new CodedPacket(0, new byte[] { 0, 0, 128 }), out _));
   }
+
+  [Test]
+  public void GivenI263_WhenCreatingAFullHdEncoder_ThenTheSizeIsAccepted() {
+    var stream = IntelH263VideoEncoder.Create(_Stream(1920, 1080)).DescribeStream();
+    Assert.That((stream.Width, stream.Height), Is.EqualTo((1920, 1080)));
+  }
+
+  [TestCase(7, 4)]
+  [TestCase(4, 5)]
+  public void GivenAnUnrepresentableSize_WhenCreatingTheEncoder_ThenItIsRefused(int width, int height)
+    => Assert.Throws<NotSupportedException>(() => IntelH263VideoEncoder.Create(_Stream(width, height)));
 
   private static MediaStreamInfo _Stream(int width, int height) => new() {
     Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("I263"),
