@@ -54,6 +54,9 @@ internal static class Mpeg4VideoReader {
   internal static Mpeg4VideoContainer FromSpan(ReadOnlySpan<byte> data)
     => _Open(data.ToArray());
 
+  internal static Mpeg4VideoContainer FromMemory(ReadOnlyMemory<byte> data)
+    => _Open(data);
+
   internal static Mpeg4VideoContainer FromBytes(byte[] data) {
     ArgumentNullException.ThrowIfNull(data);
     return _Open(data);
