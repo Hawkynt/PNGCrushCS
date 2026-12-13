@@ -41,7 +41,10 @@ public sealed class ArrirawVideoEncoder : IVideoCodecEncoder<ArrirawVideoEncoder
   public static CodecTag Codec => CodecTag.FromCharacters("ARRI");
 
   /// <summary>Accepts the explicit legacy 12-bit ARRIRAW stream contract.</summary>
-  public static bool Accepts(MediaStreamInfo stream) => ArrirawVideoDecoder.Accepts(stream);
+  public static bool Accepts(MediaStreamInfo stream) {
+    ArgumentNullException.ThrowIfNull(stream);
+    return ArrirawVideoDecoder.AcceptsLegacy(stream);
+  }
 
   /// <summary>Creates a packet encoder for the legacy stream contract.</summary>
   public static ArrirawVideoEncoder Create(MediaStreamInfo stream) {
