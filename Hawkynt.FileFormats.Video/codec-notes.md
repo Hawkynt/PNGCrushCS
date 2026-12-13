@@ -6080,3 +6080,7 @@ for the evidence and required oracle capture.
 ## 📜 License
 
 LGPL-3.0-or-later.
+
+## RealNetworks IVR (`Ivr`, `.ivr`) container
+
+Sourcing rung 1: FFmpeg `libavformat/rmdec.c` (LGPL-2.1-or-later), corroborated by the [MultimediaWiki layout](https://wiki.multimedia.cx/index.php/IVR). Reuses RealMedia codec descriptions and slice assembly. [Three public recordings](https://samples.mplayerhq.hu/real/ivr/) were located, but no real-file measurements have been executed. Constructed tests cover single-record and collection headers, packet copy, slicing and truncation. An FFmpeg fixture test is provided; the oracle column stays `none` until execution confirms compatibility. See [the format contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Ivr/README.md) for refusals.
