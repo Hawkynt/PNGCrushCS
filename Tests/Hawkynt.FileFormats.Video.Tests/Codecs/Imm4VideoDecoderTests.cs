@@ -3,6 +3,7 @@ using System.Buffers.Binary;
 using System.IO;
 using System.Linq;
 using FileFormat.Core;
+using FileFormat.Avi;
 using Hawkynt.FileFormats.Video;
 using Hawkynt.FileFormats.Video.Tests;
 
@@ -13,7 +14,8 @@ public sealed class Imm4VideoDecoderTests {
 
   private static MediaStreamInfo _Stream(int width = 16, int height = 16) => new() {
     Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("IMM4"),
-    Width = width, Height = height,
+    Width = width, Height = height, BitsPerPixel = 12,
+    TimeBase = new Rational(1, 15), FrameRate = new Rational(15, 1),
   };
 
   [Test]
@@ -100,7 +102,36 @@ public sealed class Imm4VideoDecoderTests {
   }
 
   [Test]
-  [Category("ExternalTool")]
+  [Category("Conformance")]
+  public void GivenConstructedKeyAndPredictedPacketsFfmpegDecodesTheSameNativePlanes() {
+    FFmpegOracle.RequireAvailable();
+    var stream = _Stream();
+    CodedPacket[] packets = [
+      new(0, _Packet(true, "100011" + _Dc(64, 64, 64, 64, 128, 128)), 0, IsKeyFrame: true),
+      new(0, _Packet(false, "01101100" + "0000011" + "1000000" + "00001000"), 1),
+      new(0, _Packet(false, "1"), 2),
+    ];
+    var film = VideoIO.Mux<AviWriter>([stream], packets);
+    var actualStream = VideoFormatRegistry.ReadStreams(film).Single(s => s.Kind == MediaStreamKind.Video);
+    Assert.That(actualStream.Codec.EqualsIgnoringCase(stream.Codec), Is.True);
+    var decoder = VideoFormatRegistry.CreateDecoder(actualStream);
+    var ours = VideoFormatRegistry.ReadPackets(film, actualStream.Index)
+      .Select(p => { Assert.That(decoder.TryDecode(p, out var picture), Is.True); return picture.PixelData; })
+      .SelectMany(p => p).ToArray();
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".avi");
+    try {
+      File.WriteAllBytes(path, film);
+      var (decoded, detail, samples) = FFmpegOracle.TryDecodeUnscaled(path, "yuvj420p");
+      Assert.That(decoded, Is.True, detail);
+      Assert.That(ours, Is.EqualTo(samples));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
+  [Test]
+  [Category("Conformance")]
+  [Explicit("Needs both real IMM4 AVI files; point IMM4_SAMPLES at their directory.")]
   public void EveryPictureOfTheRealImm4CorpusMatchesFFmpeg() =>
     RealSampleComparison.Run("IMM4_SAMPLES", Imm4VideoDecoder.Accepts, "yuvj420p");
 
