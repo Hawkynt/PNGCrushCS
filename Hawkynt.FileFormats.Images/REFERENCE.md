@@ -22693,6 +22693,7 @@ Implements `IEquatable<JpegFile>`, `IFormatChunkLayout<JpegFile>`, `IFormatChunk
 | `FromBytes` | `static JpegFile FromBytes(byte[] data)` |  |
 | `FromFile` | `static JpegFile FromFile(FileInfo file)` |  |
 | `FromSpan` | `static JpegFile FromSpan(ReadOnlySpan<byte> data)` |  |
+| `FromSpan` | `static JpegFile FromSpan(ReadOnlySpan<byte> data, int scaleDenominator)` |  |
 | `FromStream` | `static JpegFile FromStream(Stream stream)` |  |
 
 #### `JpegSubsampling`

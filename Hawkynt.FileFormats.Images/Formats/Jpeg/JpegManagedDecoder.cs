@@ -20,7 +20,33 @@ internal static class JpegManagedDecoder {
   internal readonly record struct ComponentPlanes(int Width, int Height, byte[][] Planes);
 
   /// <summary>Decodes JPEG data into a <see cref="JpegFile"/> with RGB pixel data.</summary>
-  public static JpegFile Decode(ReadOnlySpan<byte> data) {
+  public static JpegFile Decode(ReadOnlySpan<byte> data) => Decode(data, 1);
+
+  /// <summary>
+  /// Decodes JPEG data at 1/<paramref name="scaleDenominator"/> of its size — 1, 2, 4 or 8.
+  /// </summary>
+  /// <remarks>
+  /// <para>
+  /// The reduction happens in the inverse DCT (see <see cref="JpegScaledDct"/>), so the planes,
+  /// the chroma upsampling and the colour conversion all run at the reduced size: a twenty-four
+  /// megapixel photograph decoded at an eighth is a 750 by 500 picture that never existed at full
+  /// size. The output is rounded up, so a 13-pixel-wide picture at a quarter is 4 pixels wide.
+  /// </para>
+  /// <para>
+  /// A component subsampled by two both ways — the chroma of an ordinary 4:2:0 photograph — is
+  /// reduced half as much as the others, which brings it to the picture's size without upsampling.
+  /// </para>
+  /// <para>
+  /// At an eighth a full-resolution component's blocks contribute only their DC coefficient. A
+  /// progressive file stores AC coefficients in scans of one component each, so those scans are
+  /// skipped altogether rather than decoded and thrown away; a baseline file interleaves DC and AC
+  /// and has to be read through.
+  /// </para>
+  /// </remarks>
+  public static JpegFile Decode(ReadOnlySpan<byte> data, int scaleDenominator) {
+    if (scaleDenominator is not (1 or 2 or 4 or 8))
+      throw new ArgumentOutOfRangeException(nameof(scaleDenominator), scaleDenominator, "A JPEG decodes at 1/1, 1/2, 1/4 or 1/8 of its size.");
+
     if (data.Length < 2)
       throw new InvalidDataException("Data too small for a valid JPEG file.");
 
@@ -64,69 +90,60 @@ internal static class JpegManagedDecoder {
 
     image.ComponentData = componentData;
 
-    // 4. Walk through the data a second time to find SOS markers and decode entropy data.
-    _DecodeScanData(dataArray, frame, image, componentData);
+    // 4. How large each component's blocks come out. A subsampled component is scaled less where
+    //    that brings it to the picture's own size.
+    var blockSize = 8 / scaleDenominator;
+    var blockSizes = new int[frame.Components.Length];
+    var dcOnly = new bool[frame.Components.Length];
+    for (var ci = 0; ci < blockSizes.Length; ++ci) {
+      blockSizes[ci] = _ComponentBlockSize(frame.Components[ci], maxH, maxV, blockSize);
+      dcOnly[ci] = blockSizes[ci] == 1;
+    }
 
-    // 5. IDCT: dequantize and transform each 8x8 block to spatial domain.
-    var planes = _InverseDctAllComponents(frame, image.QuantTables, componentData, maxH, maxV);
+    // 5. Walk through the data a second time to find SOS markers and decode entropy data.
+    _DecodeScanData(dataArray, frame, image, componentData, dcOnly);
 
-    // 6. Assemble, upsample chroma, color convert.
+    // 6. IDCT: dequantize and transform each 8x8 block to spatial domain, at the requested scale.
+    var planes = _InverseDctAllComponents(frame, image.QuantTables, componentData, blockSizes);
+
+    // 7. Assemble, upsample chroma, color convert. Every size below is the scaled one; a sample
+    //    count rounds up the way the frame's own does.
     var isGrayscale = frame.Components.Length == 1;
-    var width = frame.Width;
-    var height = frame.Height;
+    var width = _Scaled(frame.Width, scaleDenominator);
+    var height = _Scaled(frame.Height, scaleDenominator);
+
+    // One component's samples, cropped to what it really covers and brought to the picture's size.
+    byte[] Plane(int ci) {
+      var comp = frame.Components[ci];
+      var size = blockSizes[ci];
+      var actualW = ((frame.Width * comp.HSamplingFactor + maxH - 1) / maxH * size + 7) / 8;
+      var actualH = ((frame.Height * comp.VSamplingFactor + maxV - 1) / maxV * size + 7) / 8;
+      var plane = _CropPlane(planes[ci], componentData[ci].WidthInBlocks * size, componentData[ci].HeightInBlocks * size, actualW, actualH);
+      return actualW == width && actualH == height
+        ? plane
+        : JpegColorConverter.Upsample(plane, actualW, actualH, width, height);
+    }
 
     byte[] rgbPixelData;
     if (frame.Components.Length == 4) {
       // Four planes are ink, not colour. Taking the first three as luma and chroma and dropping the
       // fourth — which is what happened before — throws the black plate away.
-      var cropped = new byte[4][];
-      for (var i = 0; i < 4; ++i) {
-        var compW = componentData[i].WidthInBlocks * 8;
-        var compH = componentData[i].HeightInBlocks * 8;
-        var actualW = (width * frame.Components[i].HSamplingFactor + maxH - 1) / maxH;
-        var actualH = (height * frame.Components[i].VSamplingFactor + maxV - 1) / maxV;
-        var plane = _CropPlane(planes[i], compW, compH, actualW, actualH);
-        cropped[i] = actualW == width && actualH == height
-          ? plane
-          : JpegColorConverter.Upsample(plane, actualW, actualH, width, height);
-      }
-
       rgbPixelData = JpegColorConverter.YcckOrCmykToRgb(
-        cropped[0], cropped[1], cropped[2], cropped[3], width, height, _AdobeTransform(image));
-    } else if (isGrayscale) {
-      var yPlane = _CropPlane(planes[0], componentData[0].WidthInBlocks * 8, componentData[0].HeightInBlocks * 8, width, height);
-      rgbPixelData = JpegColorConverter.GrayscaleToRgb(yPlane, width, height);
-    } else {
-      // Crop each plane to its actual pixel dimensions, then upsample to full resolution.
-      var yCompW = componentData[0].WidthInBlocks * 8;
-      var yCompH = componentData[0].HeightInBlocks * 8;
-      var yPlane = _CropPlane(planes[0], yCompW, yCompH, width, height);
-
-      var cbCompW = componentData[1].WidthInBlocks * 8;
-      var cbCompH = componentData[1].HeightInBlocks * 8;
-      var cbActualW = (width * frame.Components[1].HSamplingFactor + maxH - 1) / maxH;
-      var cbActualH = (height * frame.Components[1].VSamplingFactor + maxV - 1) / maxV;
-      var cbPlane = _CropPlane(planes[1], cbCompW, cbCompH, cbActualW, cbActualH);
-
-      var crCompW = componentData[2].WidthInBlocks * 8;
-      var crCompH = componentData[2].HeightInBlocks * 8;
-      var crActualW = (width * frame.Components[2].HSamplingFactor + maxH - 1) / maxH;
-      var crActualH = (height * frame.Components[2].VSamplingFactor + maxV - 1) / maxV;
-      var crPlane = _CropPlane(planes[2], crCompW, crCompH, crActualW, crActualH);
-
-      // Upsample chroma to full image dimensions.
-      cbPlane = JpegColorConverter.Upsample(cbPlane, cbActualW, cbActualH, width, height);
-      crPlane = JpegColorConverter.Upsample(crPlane, crActualW, crActualH, width, height);
-
-      rgbPixelData = JpegColorConverter.YCbCrToRgb(yPlane, cbPlane, crPlane, width, height);
-    }
+        Plane(0), Plane(1), Plane(2), Plane(3), width, height, _AdobeTransform(image));
+    } else if (isGrayscale)
+      rgbPixelData = JpegColorConverter.GrayscaleToRgb(Plane(0), width, height);
+    else
+      rgbPixelData = JpegColorConverter.YCbCrToRgb(Plane(0), Plane(1), Plane(2), width, height);
 
     return new JpegFile {
       Width = width,
       Height = height,
       IsGrayscale = isGrayscale,
       RgbPixelData = rgbPixelData,
-      RawJpegBytes = dataArray
+
+      // A reduced decode is a different picture from the stream it came from, and a writer handed
+      // both would transcode the stream back to full size; only a full decode keeps it.
+      RawJpegBytes = scaleDenominator == 1 ? dataArray : null
     };
   }
 
@@ -189,9 +206,9 @@ internal static class JpegManagedDecoder {
     }
 
     image.ComponentData = componentData;
-    _DecodeScanData(dataArray, frame, image, componentData);
+    _DecodeScanData(dataArray, frame, image, componentData, dcOnly: null);
 
-    var planes = _InverseDctAllComponents(frame, image.QuantTables, componentData, maxH, maxV);
+    var planes = _InverseDctAllComponents(frame, image.QuantTables, componentData, Array.ConvertAll(frame.Components, _ => 8));
     var width = frame.Width;
     var height = frame.Height;
     var full = new byte[frame.Components.Length][];
@@ -237,17 +254,23 @@ internal static class JpegManagedDecoder {
     }
 
     image.ComponentData = componentData;
-    _DecodeScanData(data, frame, image, componentData);
+    _DecodeScanData(data, frame, image, componentData, dcOnly: null);
     return image;
   }
 
   /// <summary>Walks through the raw JPEG data finding SOS markers and dispatching to
   /// the appropriate entropy decoder (baseline or progressive).</summary>
+  /// <param name="dcOnly">
+  /// Per component, whether only its DC coefficients will be used. A progressive file's AC scans of
+  /// such components are then skipped instead of decoded; a baseline file carries DC and AC
+  /// interleaved and is read through regardless.
+  /// </param>
   private static void _DecodeScanData(
     byte[] data,
     JpegFrameHeader frame,
     JpegImage image,
-    JpegComponentData[] componentData
+    JpegComponentData[] componentData,
+    bool[]? dcOnly
   ) {
     var pos = 2; // Skip SOI
 
@@ -287,7 +310,9 @@ internal static class JpegManagedDecoder {
         var entropyStart = JpegMarkerParser.FindSosData(data, pos);
 
         // Decode entropy data
-        if (frame.IsProgressive)
+        if (frame.IsProgressive && scanHeader.SpectralStart > 0 && _OnlyDcWanted(frame, scanHeader, dcOnly)) {
+          // An AC scan contributes nothing to a DC-only picture.
+        } else if (frame.IsProgressive)
           JpegProgressiveDecoder.DecodeScan(
             data, entropyStart, frame, scanHeader,
             image.DcHuffmanTables, image.AcHuffmanTables,
@@ -314,38 +339,106 @@ internal static class JpegManagedDecoder {
     }
   }
 
+  /// <summary>Whether every component a scan carries is one whose AC coefficients go unused.</summary>
+  private static bool _OnlyDcWanted(JpegFrameHeader frame, JpegScanHeader scan, bool[]? dcOnly) {
+    if (dcOnly == null)
+      return false;
+
+    foreach (var (componentId, _, _) in scan.Components) {
+      var index = Array.FindIndex(frame.Components, c => c.Id == componentId);
+      if (index < 0 || !dcOnly[index])
+        return false;
+    }
+
+    return true;
+  }
+
+  /// <summary>How many samples a plane needs before its inverse DCT is spread over threads.</summary>
+  private const int _PARALLEL_IDCT_SAMPLES = 1 << 20;
+
   /// <summary>Runs inverse DCT on every block of every component, producing one spatial byte plane per component.</summary>
+  /// <param name="blockSizes">Samples each component's blocks produce along an edge: 8 for full size, 4, 2 or 1 for a reduction.</param>
+  /// <remarks>
+  /// Block rows are independent of one another, so a large plane's are transformed in parallel. On
+  /// a twenty-megapixel picture this is the larger half of the work after the entropy decoding,
+  /// which has to stay sequential.
+  /// </remarks>
   private static byte[][] _InverseDctAllComponents(
     JpegFrameHeader frame,
     JpegQuantTable[] quantTables,
     JpegComponentData[] componentData,
-    int maxH,
-    int maxV
+    int[] blockSizes
   ) {
     var planes = new byte[frame.Components.Length][];
 
     for (var ci = 0; ci < frame.Components.Length; ++ci) {
       var comp = frame.Components[ci];
       var compData = componentData[ci];
+      var blockSize = blockSizes[ci];
       var qt = quantTables[comp.QuantTableId];
       if (qt == null)
         throw new InvalidDataException($"Missing quantization table {comp.QuantTableId} for component {comp.Id}.");
 
-      var planeWidth = compData.WidthInBlocks * 8;
-      var planeHeight = compData.HeightInBlocks * 8;
+      var planeWidth = compData.WidthInBlocks * blockSize;
+      var planeHeight = compData.HeightInBlocks * blockSize;
       var plane = new byte[planeWidth * planeHeight];
+      var quant = qt.Values;
 
-      for (var by = 0; by < compData.HeightInBlocks; ++by)
-        for (var bx = 0; bx < compData.WidthInBlocks; ++bx) {
-          var block = compData.Blocks[by][bx];
-          JpegDct.InverseDct(block.Coefficients, qt.Values, plane, by * 8 * planeWidth + bx * 8, planeWidth);
+      var coefficients = compData.Coefficients;
+      var blocksPerRow = compData.WidthInBlocks;
+      void TransformRow(int by) {
+        for (var bx = 0; bx < blocksPerRow; ++bx) {
+          var offset = by * blockSize * planeWidth + bx * blockSize;
+          var block = coefficients.AsSpan((by * blocksPerRow + bx) * 64, 64);
+          if (blockSize == 8)
+            JpegDct.InverseDct(block, quant, plane, offset, planeWidth);
+          else
+            JpegScaledDct.InverseDct(blockSize, block, quant, plane, offset, planeWidth);
         }
+      }
+
+      // A reduced plane is too little work to be worth handing out: at an eighth a photograph's
+      // blocks transform in a few milliseconds, less than waking the pool's threads costs, and a
+      // caller decoding thumbnails already keeps every core busy with pictures of its own.
+      if (plane.Length < _PARALLEL_IDCT_SAMPLES)
+        for (var by = 0; by < compData.HeightInBlocks; ++by)
+          TransformRow(by);
+      else
+        System.Threading.Tasks.Parallel.For(0, compData.HeightInBlocks, TransformRow);
 
       planes[ci] = plane;
     }
 
     return planes;
   }
+
+  /// <summary>
+  /// The edge of the square each of a component's blocks becomes, given the edge a full-resolution
+  /// component's blocks become.
+  /// </summary>
+  /// <remarks>
+  /// A component sampled at half the rate in both directions is decoded at twice the block edge of
+  /// the others — 2 at an eighth, where luma gets 1 — so it arrives at the picture's own size and
+  /// needs no upsampling. That is what libjpeg does too, and it matters: stretching a 7-sample chroma
+  /// row to 13 by interpolation put colour fringes of fifteen levels along every edge of a thumbnail,
+  /// where the reduced DCT gives the same colours as the full decode box-filtered. A component
+  /// subsampled unevenly (4:2:2, 4:4:0) or beyond what a block can make up keeps the common edge and
+  /// is upsampled as before.
+  /// </remarks>
+  private static int _ComponentBlockSize(JpegComponentInfo component, int maxH, int maxV, int blockSize) {
+    if (component.HSamplingFactor <= 0 || component.VSamplingFactor <= 0
+        || maxH % component.HSamplingFactor != 0 || maxV % component.VSamplingFactor != 0)
+      return blockSize;
+
+    var factor = maxH / component.HSamplingFactor;
+    if (factor != maxV / component.VSamplingFactor || blockSize * factor > 8)
+      return blockSize;
+
+    return blockSize * factor;
+  }
+
+  /// <summary>A sample count divided by the scale, rounded up.</summary>
+  private static int _Scaled(int samples, int scaleDenominator) => (samples + scaleDenominator - 1) / scaleDenominator;
 
   /// <summary>Crops a plane to the specified target dimensions (removes MCU-edge padding).</summary>
   private static byte[] _CropPlane(byte[] plane, int planeWidth, int planeHeight, int targetWidth, int targetHeight) {

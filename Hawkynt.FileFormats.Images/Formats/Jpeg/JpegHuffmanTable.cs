@@ -11,8 +11,18 @@ internal sealed class JpegHuffmanTable {
   public int[] MaxCode { get; private set; } = new int[18];
   public int[] ValOffset { get; private set; } = new int[18];
 
-  // 8-bit decode lookup table: (symbol, bitsUsed); bitsUsed=0 means fallback needed
-  public (int symbol, int bitsUsed)[]? LookupTable { get; private set; }
+  /// <summary>How many leading bits <see cref="LookupTable"/> is indexed by.</summary>
+  public const int LookupBits = 9;
+
+  /// <summary>
+  /// Decode lookup over the next <see cref="LookupBits"/> bits: the code's length times 256 plus
+  /// its symbol, or 0 where the code is longer and has to be resolved through <see cref="MaxCode"/>.
+  /// </summary>
+  /// <remarks>
+  /// Nine bits rather than eight because a photograph's commonest AC codes run to nine; one packed
+  /// number rather than a tuple keeps the table small enough to stay in cache beside the stream.
+  /// </remarks>
+  public ushort[]? LookupTable { get; private set; }
 
   // Encode accelerators
   public int[] EhufCo { get; private set; } = new int[256]; // Code for each symbol
@@ -59,25 +69,30 @@ internal sealed class JpegHuffmanTable {
       code <<= 1;
     }
 
-    // Build 8-bit decode lookup table
-    LookupTable = new (int, int)[256];
+    // Build the decode lookup table
+    var lookup = new ushort[1 << LookupBits];
     code = 0;
     si = 0;
     for (var l = 0; l < 16; ++l) {
       var codeLen = l + 1;
       for (var j = 0; j < Bits[l]; ++j) {
-        if (codeLen <= 8 && si < Values.Length) {
-          // Fill all 8-bit entries that start with this code
-          var prefix = code << (8 - codeLen);
-          var fillCount = 1 << (8 - codeLen);
+        if (codeLen <= LookupBits && si < Values.Length) {
+          // Fill every entry whose leading bits are this code
+          var prefix = code << (LookupBits - codeLen);
+          var fillCount = 1 << (LookupBits - codeLen);
+          if (prefix + fillCount > lookup.Length)
+            break; // a table claiming more codes than its lengths allow; the rest stay unresolved
+
           for (var f = 0; f < fillCount; ++f)
-            LookupTable[prefix + f] = (Values[si], codeLen);
+            lookup[prefix + f] = (ushort)(codeLen << 8 | Values[si]);
         }
         ++si;
         ++code;
       }
       code <<= 1;
     }
+
+    LookupTable = lookup;
   }
 
   /// <summary>Creates a Huffman table from frequency counts (optimal Huffman construction).
