@@ -173,8 +173,8 @@ public sealed class RealMediaWriter : IVideoContainerWriter<RealMediaWriter> {
       using var element = new MemoryStream();
       element.WriteByte(last ? (byte)0x80 : (byte)0x00);
       element.WriteByte((byte)mediaObjectNumber);
-      _WriteNumber(element, packet.Data.Length);
-      _WriteNumber(element, last ? piece.Length : start);
+      WriteNumber(element, packet.Data.Length);
+      WriteNumber(element, last ? piece.Length : start);
       element.WriteByte((byte)mediaObjectNumber);
       element.Write(piece.Span);
 
@@ -205,7 +205,7 @@ public sealed class RealMediaWriter : IVideoContainerWriter<RealMediaWriter> {
 
   private static byte[] _MediaProperties(MediaStreamInfo stream, int streamNumber) {
     var description = stream.Kind switch {
-      MediaStreamKind.Video => _VideoDescription(stream),
+      MediaStreamKind.Video => VideoDescription(stream),
       MediaStreamKind.Audio => stream.CodecPrivateData.ToArray(),
       _ => throw new NotSupportedException($"RealMedia writer does not currently serialize {stream.Kind} stream declarations."),
     };
@@ -229,7 +229,7 @@ public sealed class RealMediaWriter : IVideoContainerWriter<RealMediaWriter> {
     return body.ToArray();
   }
 
-  private static byte[] _VideoDescription(MediaStreamInfo stream) {
+  internal static byte[] VideoDescription(MediaStreamInfo stream) {
     var privateData = stream.CodecPrivateData;
     var length = checked(26 + privateData.Length);
     using var description = new MemoryStream(length);
@@ -300,7 +300,7 @@ public sealed class RealMediaWriter : IVideoContainerWriter<RealMediaWriter> {
     return chunk.ToArray();
   }
 
-  private static void _WriteNumber(Stream output, int value) {
+  internal static void WriteNumber(Stream output, int value) {
     if (value < 0)
       throw new ArgumentOutOfRangeException(nameof(value));
     if (value < 0x4000) {
