@@ -38,6 +38,7 @@ public sealed class LuoDatContainerTests {
       Assert.That(LuoDatContainer.ReadPackets(container, 1).Single().Data.ToArray(), Is.EqualTo(new byte[] { 4, 5 }));
       Assert.That(LuoDatContainer.ReadPackets(container, 2), Is.Empty);
       Assert.That(VideoFormatRegistry.WritableFormats.Any(e => e.Format == VideoFormat.LuoDat), Is.False);
+      Assert.That(() => VideoFormatRegistry.Mux(VideoFormat.LuoDat, streams, packets), Throws.TypeOf<NotSupportedException>().With.Message.Contains("LuoDat"));
     });
   }
 
@@ -114,6 +115,31 @@ public sealed class LuoDatContainerTests {
     Assert.That(files, Is.Not.Empty);
     foreach (var path in files)
       _CompareProbe(path);
+  }
+
+  [Test]
+  [Category("Conformance")]
+  public void PinnedTracewindSampleMatchesCapturedHeaderObservations() {
+    var directory = Environment.GetEnvironmentVariable("LUODAT_SAMPLES");
+    if (string.IsNullOrWhiteSpace(directory))
+      Assert.Inconclusive("Set LUODAT_SAMPLES to the directory containing the pinned file0000.dat.");
+    var path = Path.Combine(directory!, "file0000.dat");
+    if (!File.Exists(path))
+      Assert.Inconclusive("The pinned Tracewind sample file0000.dat is unavailable.");
+    var bytes = File.ReadAllBytes(path);
+    Assert.That(bytes, Has.Length.EqualTo(8_388_608));
+    var streams = VideoFormatRegistry.ReadStreams(bytes);
+    var packets = VideoFormatRegistry.ReadPackets(bytes).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(streams, Has.Count.EqualTo(16));
+      Assert.That(streams.Select(s => s.Width), Is.All.EqualTo(352));
+      Assert.That(streams.Select(s => s.Height), Is.All.EqualTo(288));
+      Assert.That(streams.Select(s => s.TimeBase), Is.All.EqualTo(new Rational(1, 16)));
+      Assert.That(packets, Has.Length.EqualTo(2107));
+      Assert.That(packets.Count(p => p.IsKeyFrame), Is.EqualTo(66));
+      Assert.That(packets.Take(6).Select(p => p.Data.Length), Is.EqualTo(new[] { 42895, 2464, 2079, 3879, 1988, 2897 }));
+      Assert.That(packets.Take(6).Select(p => p.PresentationTimestamp), Is.EqualTo(new long?[] { 1310209, 1310210, 1310211, 1310212, 1310213, 1310214 }));
+    });
   }
 
   private static void _CompareProbe(string path) {

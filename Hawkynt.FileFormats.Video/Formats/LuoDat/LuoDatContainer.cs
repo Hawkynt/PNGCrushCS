@@ -7,8 +7,12 @@ using FileFormat.Core;
 namespace FileFormat.LuoDat;
 
 /// <summary>A Luo CCTV recorder dump containing interleaved H.264 camera packets.</summary>
-/// <remarks>Record framing converted from FFmpeg's LGPL-2.1-or-later luodatdec.c; see SPEC.md.
-/// No writer is defined for this proprietary recording format.</remarks>
+/// <remarks>
+/// Record framing converted from FFmpeg's LGPL-2.1-or-later luodatdec.c (Paul B Mahol, 2020).
+/// The pinned Tracewind 16-camera sample confirms 128-byte headers and Annex B H.264 payloads.
+/// Camera clocks are independent; only PTS and key flags are recorded by this reader.
+/// Unknown audio, metadata and index layouts are not inferred. No writer is defined.
+/// </remarks>
 [FormatDetectionPriority(60)]
 [FormatMimeType("video/x-luodat")]
 public sealed class LuoDatContainer : IVideoContainerReader<LuoDatContainer> {
@@ -46,6 +50,7 @@ public sealed class LuoDatContainer : IVideoContainerReader<LuoDatContainer> {
   public static string PrimaryExtension => ".dat";
   public static string[] FileExtensions => [".dat"];
 
+  /// <summary>Requires the complete recorder signature, including the first record header.</summary>
   public static bool? MatchesSignature(ReadOnlySpan<byte> header)
     => header.Length >= ProbeSize
        && header[..4].SequenceEqual("luo "u8)
@@ -55,6 +60,7 @@ public sealed class LuoDatContainer : IVideoContainerReader<LuoDatContainer> {
 
   public static LuoDatContainer FromSpan(ReadOnlySpan<byte> data) => FromBytes(data.ToArray());
 
+  /// <summary>Retains the caller\u0027s recording array without copying it.</summary>
   public static LuoDatContainer FromBytes(byte[] data) {
     ArgumentNullException.ThrowIfNull(data);
     if (MatchesSignature(data) != true)
@@ -68,11 +74,13 @@ public sealed class LuoDatContainer : IVideoContainerReader<LuoDatContainer> {
     return FromBytes(File.ReadAllBytes(file.FullName));
   }
 
+  /// <summary>Lists H.264 cameras in first-record order, with their own dimensions and time bases.</summary>
   public static IReadOnlyList<MediaStreamInfo> Streams(LuoDatContainer container) {
     ArgumentNullException.ThrowIfNull(container);
     return container._streams.AsReadOnly();
   }
 
+  /// <summary>Walks complete packets in storage order, recovering at validated record boundaries.</summary>
   public static IEnumerable<CodedPacket> ReadPackets(LuoDatContainer container) {
     ArgumentNullException.ThrowIfNull(container);
     foreach (var record in _Records(container.Data))
@@ -89,6 +97,7 @@ public sealed class LuoDatContainer : IVideoContainerReader<LuoDatContainer> {
         yield return packet;
   }
 
+  /// <summary>Reports only the stream declarations; no recorder metadata layout is known.</summary>
   public static VideoMetadata Metadata(LuoDatContainer container) {
     ArgumentNullException.ThrowIfNull(container);
     var streams = new List<MediaStreamMetadata>();
