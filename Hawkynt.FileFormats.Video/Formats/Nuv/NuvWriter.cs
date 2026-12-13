@@ -35,7 +35,7 @@ public sealed class NuvWriter : IVideoContainerWriter<NuvWriter> {
         video = stream;
         if (stream.Width <= 0 || stream.Height <= 0 || !double.IsFinite(stream.FrameRate.ToDouble()) || stream.FrameRate.ToDouble() < 0)
           throw new NotSupportedException("NUV needs valid video geometry and frame rate.");
-        if (!_Native(stream.Codec) && !_Mpeg4(stream.Codec))
+        if (!NuvContainer.IsNativeCodec(stream.Codec) && !_Mpeg4(stream.Codec))
           throw new NotSupportedException($"NUV video codec {stream.Codec} is not supported for muxing.");
       } else if (kind == 1) {
         audio = stream;
@@ -58,7 +58,7 @@ public sealed class NuvWriter : IVideoContainerWriter<NuvWriter> {
 
     var myth = source.Length == NuvContainer.HeaderSize + NuvContainer.ExtensionSize
       || (!source.IsEmpty && source[..12].SequenceEqual("MythTVVideo\0"u8))
-      || (video != null && !_Native(video.Codec))
+      || (video != null && !NuvContainer.IsNativeCodec(video.Codec))
       || (audio != null && (audio.Codec != NuvContainer.PcmCodec || audio.SampleRate != 44100
         || audio.Channels != 2 || audio.BitsPerSample != 16));
     this._header = source.IsEmpty ? new byte[NuvContainer.HeaderSize] : source[..NuvContainer.HeaderSize].ToArray();
@@ -76,15 +76,15 @@ public sealed class NuvWriter : IVideoContainerWriter<NuvWriter> {
     this._output.Write(header);
 
     if (video != null || myth)
-      this._WriteRecord((byte)'D', (byte)(video != null && _Native(video.Codec) ? 'R' : 'F'),
-        video == null ? ReadOnlySpan<byte>.Empty : video.CodecPrivateData.Span);
+      this._WriteRecord((byte)'D', (byte)(video != null && NuvContainer.IsNativeCodec(video.Codec) ? 'R' : 'F'),
+        video == null ? ReadOnlySpan<byte>.Empty : _CodecData(video));
     if (myth) {
       var extension = source.Length > NuvContainer.HeaderSize
         ? source[NuvContainer.HeaderSize..].ToArray() : new byte[NuvContainer.ExtensionSize];
       var ext = extension.AsSpan();
       if (source.Length <= NuvContainer.HeaderSize)
         _PutInt(ext, 1);
-      BinaryPrimitives.WriteUInt32LittleEndian(ext[4..], video == null ? 0 : _Native(video.Codec) ? NuvContainer.NativeCodec.Value : video.Codec.Value);
+      BinaryPrimitives.WriteUInt32LittleEndian(ext[4..], video == null ? 0 : NuvContainer.IsNativeCodec(video.Codec) ? NuvContainer.NativeCodec.Value : video.Codec.Value);
       BinaryPrimitives.WriteUInt32LittleEndian(ext[8..], audio?.Codec.Value ?? 0);
       _PutInt(ext[12..], audio?.SampleRate ?? 0);
       _PutInt(ext[16..], audio?.BitsPerSample ?? 0);
@@ -116,7 +116,7 @@ public sealed class NuvWriter : IVideoContainerWriter<NuvWriter> {
     var payload = packet.Data.Span;
     Span<byte> header = stackalloc byte[NuvContainer.RecordSize];
     header.Clear();
-    if (slot == 0 && _Native(stream.Codec)) {
+    if (slot == 0 && NuvContainer.IsNativeCodec(stream.Codec)) {
       if (!packet.ContainerPrivateData.IsEmpty || payload.Length < NuvContainer.RecordSize)
         throw new InvalidDataException("A native NUV packet must contain its codec frame header.");
       payload[..NuvContainer.RecordSize].CopyTo(header);
@@ -173,6 +173,16 @@ public sealed class NuvWriter : IVideoContainerWriter<NuvWriter> {
     this._output.Write(payload);
   }
 
+  private static ReadOnlySpan<byte> _CodecData(MediaStreamInfo stream) {
+    var data = stream.CodecPrivateData.Span;
+    // The local MPEG-4 encoder describes its packets using a VFW BITMAPINFOHEADER.
+    // NUV D/F contains only decoder configuration, not that foreign container wrapper.
+    if (!NuvContainer.IsNativeCodec(stream.Codec) && stream.CodecId == "V_MS/VFW/FOURCC"
+        && data.Length >= 40 && _Int(data) >= 40 && _Int(data) <= data.Length)
+      return data[_Int(data)..];
+    return data;
+  }
+
   private static int _Slot(MediaStreamKind kind) => kind switch {
     MediaStreamKind.Video => 0,
     MediaStreamKind.Audio => 1,
@@ -180,11 +190,9 @@ public sealed class NuvWriter : IVideoContainerWriter<NuvWriter> {
     _ => throw new NotSupportedException($"NUV cannot carry a {kind} stream."),
   };
 
-  private static bool _Native(CodecTag codec) => codec == NuvContainer.NativeCodec
-    || codec == CodecTag.FromCharacters("NUV1");
-
   private static bool _Mpeg4(CodecTag codec)
-    => codec.ToString().ToUpperInvariant() is "FMP4" or "XVID" or "DIVX" or "DX50" or "MP4V" or "M4S2";
+    => codec.ToString().ToUpperInvariant() is "FMP4" or "XVID" or "DIVX" or "DX50" or "MP4V" or "M4S2" or "MP4S"
+      or "3IV2" or "FVFW" or "RMP4" or "XVIX" or "BLZ0" or "DM4V" or "DXGM" or "HDX4" or "SEDG" or "SMP4" or "WV1F";
 
   private static uint _Milliseconds(long? value, Rational timeBase) {
     if (value is not { } timestamp || timestamp < 0 || timeBase.Numerator <= 0 || timeBase.Denominator <= 0)

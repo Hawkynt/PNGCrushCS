@@ -192,6 +192,37 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void MythTvNuvOpensStepsSavesAndConvertsMpeg4Pictures() {
+    using var scratch = new ScratchFolder("video-nuv");
+    var codec = CodecTag.FromCharacters("mp4v");
+    var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = codec, Width = 32, Height = 16,
+      TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
+    });
+    var packets = new List<CodedPacket>();
+    for (var i = 0; i < 2; ++i)
+      if (encoder.TryEncode(ViewerTestPictures.Flat(32, 16, (byte)(100 + i * 40), 30, 90), i, out var packet))
+        packets.Add(packet);
+    packets.AddRange(encoder.Flush());
+    var source = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.nuv"));
+    File.WriteAllBytes(source.FullName, VideoFormatRegistry.Mux(VideoFormat.Nuv, [encoder.DescribeStream()], packets));
+    var expected = _Frames(source);
+    Assert.That(expected, Has.Count.EqualTo(2));
+    var document = VideoService.Open(source);
+    Assert.That(document, Is.Not.Null);
+    Assert.That(document!.Frame(1)!.ToRgb24(), Is.EqualTo(expected[1]));
+    Assert.That(document.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
+    var saved = new FileInfo(Path.Combine(scratch.Directory.FullName, "saved.nuv"));
+    var save = VideoService.Convert(source, VideoFormat.Nuv, null, saved, overwrite: false);
+    Assert.That(save.Succeeded, Is.True, save.Message);
+    Assert.That(_Frames(saved), Is.EqualTo(expected));
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
+    var convert = VideoService.Convert(source, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), target, overwrite: false);
+    Assert.That(convert.Succeeded, Is.True, convert.Message);
+    Assert.That(_Frames(target), Is.EqualTo(expected));
+  }
+
+  [Test]
   public void TheFolderListsAVideoByItsBytesEvenUnderAForeignName() {
     using var scratch = new ScratchFolder("video-list");
     _Film(scratch.Directory, "clip.avi");

@@ -16,7 +16,7 @@ record is stream codec private data. MythTV X is 512 bytes, with version, video 
 audio FourCC, sample rate, bits/sample and channels at consecutive four-byte offsets starting
 at zero; seek-table and keyframe-adjust offsets are at 60 and 68. Without X the defaults
 are RJPG and 44100 Hz stereo 16-bit PCM. X tags RAWA and LAME identify PCM and MP3.
-Unknown FourCCs are kept opaque. Native NUV V packets retain the complete 12-byte header
+Unknown FourCCs are kept opaque. The NUV1 tag is accepted as an alias of RJPG. Native NUV V packets retain the complete 12-byte header
 as required by the NUV codec (raw, RTjpeg, LZO, black and repeat frames); later D packets
 are delivered to that codec as well. Other video, audio and text packets retain the frame
 prefix as container-private data and expose the payload alone. Audio is key; text is opaque.
@@ -26,7 +26,7 @@ trusted for packet traversal. Unknown record types are refused by name.
 The reader exposes header fields and a lazy, repeatable packet walk with millisecond time
 base, stream order video/audio/text, and a scan-based keyframe lookup. The file header and
 initial X are retained on the first stream for NUV-to-NUV muxing. The muxer regenerates counts,
-clears stale Q/K offsets, writes D and X where needed, and copies payloads without decoding.
+clears stale Q/K offsets, writes D and X where needed, and copies payloads without decoding. A VFW BITMAPINFOHEADER supplied by the existing MPEG-4 encoder is stripped from D/F; the VOP packets already contain their VOL configuration.
 It accepts native NUV and MythTV MPEG-4 Part 2, PCM and MP3, and opaque NUV text. New
 recordings use MythTV when an extended header is needed. Timestamps must be representable
 as nonnegative integral milliseconds; reordered DTS/PTS and unsupported streams are refused.

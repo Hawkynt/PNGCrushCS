@@ -17,6 +17,9 @@ public sealed class NuvContainer : IVideoContainerReader<NuvContainer> {
   internal const int ExtensionSize = 512;
   internal const int MaxPayload = 0xFFFFFF;
   internal static readonly CodecTag NativeCodec = CodecTag.FromCharacters("RJPG");
+  internal static bool IsNativeCodec(CodecTag codec)
+    => codec.EqualsIgnoringCase(NativeCodec) || codec.EqualsIgnoringCase(CodecTag.FromCharacters("NUV1"));
+
   internal static readonly CodecTag PcmCodec = CodecTag.FromCharacters("RAWA");
   internal static readonly CodecTag Mp3Codec = CodecTag.FromCharacters("LAME");
   internal static readonly CodecTag TextCodec = CodecTag.FromCharacters("NUVT");
@@ -87,7 +90,7 @@ public sealed class NuvContainer : IVideoContainerReader<NuvContainer> {
     if (this._video >= 0)
       streams.Add(new() {
         Index = this._video, Kind = MediaStreamKind.Video, Codec = videoCodec,
-        CodecId = videoCodec == NativeCodec ? "nuv" : null,
+        CodecId = IsNativeCodec(videoCodec) ? "nuv" : null,
         Width = width, Height = height, FrameRate = _Rate(fps), TimeBase = Milliseconds,
         DeclaredFrameCount = videoCount < 0 ? null : videoCount,
         CodecPrivateData = codecData, ContainerPrivateData = privateData,
@@ -159,7 +162,7 @@ public sealed class NuvContainer : IVideoContainerReader<NuvContainer> {
       };
       if (stream < 0)
         throw new InvalidDataException($"NUV record {(char)type} has no declared stream.");
-      var native = stream == container._video && container._streams[stream].Codec == NativeCodec;
+      var native = stream == container._video && IsNativeCodec(container._streams[stream].Codec);
       if (type == 'D' && !native)
         throw new NotSupportedException("NUV midstream non-RTjpeg compressor data is not supported.");
       var timestamp = BinaryPrimitives.ReadUInt32LittleEndian(header[4..]);
@@ -181,7 +184,7 @@ public sealed class NuvContainer : IVideoContainerReader<NuvContainer> {
     CodedPacket? result = null;
     foreach (var packet in ReadPackets(this, this._video))
       if (packet.IsKeyFrame && packet.PresentationTimestamp <= timestamp
-          && (this._streams[this._video].Codec != NativeCodec || packet.Data.Span[0] == 'V')
+          && (!IsNativeCodec(this._streams[this._video].Codec) || packet.Data.Span[0] == 'V')
           && (result is null || result.Value.PresentationTimestamp <= packet.PresentationTimestamp))
         result = packet;
     return result;

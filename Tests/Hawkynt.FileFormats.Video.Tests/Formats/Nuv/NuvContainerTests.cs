@@ -71,6 +71,34 @@ public sealed class NuvContainerTests {
     ], VideoMetadata.Empty));
   }
 
+  [Test]
+  [Category("Unit")]
+  public void GivenSeekMarkersAndIndex_WhenSeeking_ThenFindActualKeyFrame() {
+    var header = _Header(false);
+    var first = _Record('V', '0', 0, 0, [1]);
+    var delta = _Record('V', 'L', 1, 40, []);
+    var second = _Record('V', 'N', 0, 80, []);
+    byte[] file = [..header, .._Record('D', 'R', 0, 0, []), ..first, ..delta,
+      .."RTjjjjjjjjjj"u8, ..second, .._Record('Q', '0', 0, 0, [255, 255, 255])];
+    var container = NuvContainer.FromBytes(file);
+    Assert.Multiple(() => {
+      Assert.That(container.FindKeyFrame(79)!.Value.PresentationTimestamp, Is.Zero);
+      Assert.That(container.FindKeyFrame(80)!.Value.PresentationTimestamp, Is.EqualTo(80));
+      Assert.That(NuvContainer.ReadPackets(container).Count(), Is.EqualTo(3));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenUnrepresentableTimestamp_WhenMuxing_ThenRefuse() {
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("XVID"),
+      Width = 16, Height = 16, TimeBase = new Rational(1, 30), FrameRate = new Rational(30, 1),
+    };
+    var writer = NuvWriter.Create([stream], VideoMetadata.Empty);
+    Assert.Throws<NotSupportedException>(() => writer.WritePacket(new CodedPacket(0, new byte[] { 1 }, 1, 1)));
+  }
+
   private static byte[] _Header(bool myth) {
     var header = new byte[72];
     (myth ? "MythTVVideo\0"u8 : "NuppelVideo\0"u8).CopyTo(header);
