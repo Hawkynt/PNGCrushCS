@@ -192,7 +192,6 @@ public sealed class IvrWriter : IVideoContainerWriter<IvrWriter> {
           ? RealMediaWriter.VideoDescription(stream) : stream.CodecPrivateData),
       ]);
     }
-
   }
 
   private static IvrProperty _String(string key, string value) => new(5, key, Encoding.UTF8.GetBytes(value));
@@ -207,9 +206,9 @@ public sealed class IvrWriter : IVideoContainerWriter<IvrWriter> {
     ContainerWriterTools.WriteUInt32BigEndian(output, (uint)properties.Count);
     foreach (var property in properties) {
       output.WriteByte(property.Type);
-      var key = Encoding.UTF8.GetBytes(property.Key);
+      var key = property.KeyBytes ?? (ReadOnlyMemory<byte>)Encoding.UTF8.GetBytes(property.Key);
       ContainerWriterTools.WriteUInt32BigEndian(output, (uint)key.Length);
-      output.Write(key);
+      output.Write(key.Span);
       ContainerWriterTools.WriteUInt32BigEndian(output, (uint)property.Value.Length);
       output.Write(property.Value.Span);
     }
