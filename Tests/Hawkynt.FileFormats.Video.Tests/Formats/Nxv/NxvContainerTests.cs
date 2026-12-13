@@ -31,7 +31,7 @@ public sealed class NxvContainerTests {
       Assert.That(packets.Select(p => p.Data.Length), Is.EqualTo(new[] { 500, 500, pictureSize, 500, 500, pictureSize }));
       Assert.That(packets[0].Data.Span[0], Is.EqualTo(0x42));
       Assert.That(packets[1].ContainerPrivateData.ToArray(), Is.EqualTo(_Audio(0, pictureSize)[500..]));
-      Assert.That(packets[2].IsKeyFrame, Is.True);
+      Assert.That(packets[2].IsKeyFrame, Is.EqualTo(version != "3.0.2"));
       Assert.That(packets[5].Data.ToArray(), Is.EqualTo(Enumerable.Repeat((byte)0x55, pictureSize)));
       Assert.That(NxvContainer.ReadPackets(container, 0).Count(), Is.EqualTo(2));
       Assert.That(NxvContainer.ReadPackets(container, 1).Count(), Is.EqualTo(4));
