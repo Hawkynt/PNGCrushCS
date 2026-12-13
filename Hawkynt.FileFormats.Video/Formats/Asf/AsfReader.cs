@@ -195,6 +195,7 @@ public static class AsfReader {
     public string? EncodedBy { get; set; }
     public List<TextMetadataEntry> Texts { get; } = [];
     public List<CoverArt> Covers { get; } = [];
+    public List<(string Container, string Name, ushort Type, ReadOnlyMemory<byte> Value, int Stream, int Language)> RawMetadata { get; } = [];
   }
 
   /// <summary>One Stream Properties Object, read but not yet turned into a stream description.</summary>
@@ -351,6 +352,12 @@ public static class AsfReader {
 
       declaration = new(number, MediaStreamKind.Audio, new CodecTag(BinaryPrimitives.ReadUInt16LittleEndian(wave.Span)),
         0, 0, 0, wave[..waveLength], typeSpecific);
+      return true;
+    }
+
+    if (AsfGuid.Equals(span, AsfGuid.BinaryMedia) && DvrMsAttributes.CaptionId(typeSpecific.Span) is { } caption) {
+      contents.HasDvrMsStream = true;
+      declaration = new(number, MediaStreamKind.Subtitle, CodecTag.None, 0, 0, 0, typeSpecific, CodecId: caption);
       return true;
     }
 
@@ -629,11 +636,13 @@ public static class AsfReader {
       var value = body.Slice(at, valueLength);
       at += valueLength;
 
+      if (name != null)
+        contents.RawMetadata.Add((DvrMsAttributes.ExtendedDescriptor, name, dataType, value, 0, -1));
       _ReadMetadataValue(name, dataType, value, contents);
     }
   }
 
-  /// <summary>Reads the file-level records in the ASF Metadata and Metadata Library Objects.</summary>
+  /// <summary>Reads the records in the ASF Metadata and Metadata Library Objects.</summary>
   private static void _ReadMetadataRecords(ReadOnlyMemory<byte> body, AsfHeaderContents contents) {
     if (body.Length < 2)
       return;
@@ -645,6 +654,7 @@ public static class AsfReader {
       if (body.Length - at < 12)
         return;
 
+      var language = BinaryPrimitives.ReadUInt16LittleEndian(span[at..]);
       var stream = BinaryPrimitives.ReadUInt16LittleEndian(span[(at + 2)..]);
       var nameLength = BinaryPrimitives.ReadUInt16LittleEndian(span[(at + 4)..]);
       var dataType = BinaryPrimitives.ReadUInt16LittleEndian(span[(at + 6)..]);
@@ -661,10 +671,27 @@ public static class AsfReader {
       var value = body.Slice(at, (int)valueLength);
       at += (int)valueLength;
 
+      if (name != null) {
+        contents.RawMetadata.Add((DvrMsAttributes.MetadataRecord, name, dataType, value, stream, language));
+        if (stream != 0 && _MetadataText(dataType, value) is { } text)
+          DvrMsAttributes.RefuseProtected(name, text);
+      }
+
       if (stream == 0)
         _ReadMetadataValue(name, dataType, value, contents);
     }
   }
+
+  private static string? _MetadataText(ushort dataType, ReadOnlyMemory<byte> value) => dataType switch {
+    0 => _Utf16(value.Span),
+    2 when value.Length >= 4 => (BinaryPrimitives.ReadUInt32LittleEndian(value.Span) != 0).ToString(),
+    2 when value.Length >= 2 => (BinaryPrimitives.ReadUInt16LittleEndian(value.Span) != 0).ToString(),
+    3 when value.Length >= 4 => BinaryPrimitives.ReadUInt32LittleEndian(value.Span).ToString(System.Globalization.CultureInfo.InvariantCulture),
+    4 when value.Length >= 8 => BinaryPrimitives.ReadUInt64LittleEndian(value.Span).ToString(System.Globalization.CultureInfo.InvariantCulture),
+    5 when value.Length >= 2 => BinaryPrimitives.ReadUInt16LittleEndian(value.Span).ToString(System.Globalization.CultureInfo.InvariantCulture),
+    6 when value.Length == 16 => new Guid(value.Span).ToString("D"),
+    _ => null,
+  };
 
   private static void _ReadMetadataValue(string? name, ushort dataType, ReadOnlyMemory<byte> value, AsfHeaderContents contents) {
     if (name == null)
@@ -683,14 +710,7 @@ public static class AsfReader {
       return;
     }
 
-    var text = dataType switch {
-      0 => _Utf16(value.Span),
-      2 => value.Length >= 4 ? (BinaryPrimitives.ReadUInt32LittleEndian(value.Span) != 0).ToString() : null,
-      3 => value.Length >= 4 ? BinaryPrimitives.ReadUInt32LittleEndian(value.Span).ToString() : null,
-      4 => value.Length >= 8 ? BinaryPrimitives.ReadUInt64LittleEndian(value.Span).ToString() : null,
-      5 => value.Length >= 2 ? BinaryPrimitives.ReadUInt16LittleEndian(value.Span).ToString() : null,
-      _ => null,
-    };
+    var text = _MetadataText(dataType, value);
 
     if (text == null)
       return;
@@ -881,6 +901,16 @@ public static class AsfReader {
     for (var i = 0; i < streams.Length; ++i)
       streamMetadata[i] = new(streams[i].Index, streams[i].Kind, streams[i].Codec, streams[i].Language, streams[i].Name);
 
+    var records = new List<ContainerMetadataEntry>();
+    if (contents.HasDvrMsStream)
+      foreach (var record in contents.RawMetadata) {
+        var index = record.Stream == 0 ? (int?)null : contents.Streams.FindIndex(s => s.Number == record.Stream);
+        if (index == -1)
+          continue;
+        var language = record.Language >= 0 && record.Language < contents.Languages.Count ? contents.Languages[record.Language] : null;
+        records.Add(new(record.Container, record.Name, record.Type, record.Value, index, language));
+      }
+
     var properties = contents.FileProperties;
 
     return new() {
@@ -893,6 +923,7 @@ public static class AsfReader {
       Streams = streamMetadata,
       CoverArt = contents.Covers,
       TextEntries = texts,
+      ContainerEntries = records,
     };
   }
 

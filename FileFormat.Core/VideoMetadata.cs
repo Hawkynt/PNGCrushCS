@@ -39,6 +39,12 @@ public readonly record struct MediaStreamMetadata(
   string? Language = null,
   string? Name = null);
 
+/// <summary>One opaque, typed metadata value for a writer that knows its container representation.</summary>
+/// <remarks>StreamIndex is the zero-based interchange stream index, or null for a file-level value.
+/// Container identifies the wire record representation, not a decoded metadata field.</remarks>
+public readonly record struct ContainerMetadataEntry(string Container, string Name, ushort DataType,
+  ReadOnlyMemory<byte> Value, int? StreamIndex = null, string? LanguageTag = null);
+
 /// <summary>
 /// Container-independent metadata carried alongside a film, the counterpart of
 /// <see cref="ImageMetadata"/> for moving pictures. Every field is optional — a container that
@@ -108,9 +114,12 @@ public sealed class VideoMetadata {
   /// </remarks>
   public IReadOnlyList<TextMetadataEntry> TextEntries { get; init; } = [];
 
+  /// <summary>Typed container metadata retained for lossless remuxing by a compatible writer.</summary>
+  public IReadOnlyList<ContainerMetadataEntry> ContainerEntries { get; init; } = [];
+
   /// <summary>True when every facet is absent.</summary>
   public bool IsEmpty
     => this.Title == null && this.Artist == null && this.Album == null && this.EncodedBy == null
        && this.CreationTime == null && this.Duration == null
-       && this.Streams.Count == 0 && this.CoverArt.Count == 0 && this.TextEntries.Count == 0;
+       && this.Streams.Count == 0 && this.CoverArt.Count == 0 && this.TextEntries.Count == 0 && this.ContainerEntries.Count == 0;
 }

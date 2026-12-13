@@ -63,7 +63,7 @@ public sealed class DvrMsContainer : IVideoContainerReader<DvrMsContainer> {
     var length = BinaryPrimitives.ReadUInt32LittleEndian(body[40..]);
     var type = body[54..(54 + (int)Math.Min(length, (uint)(body.Length - 54)))];
     return AsfGuid.Equals(body, AsfGuid.VideoMedia) && type.Length >= 31 && type[27..31].SequenceEqual("DVR "u8)
-      || AsfGuid.Equals(body, AsfGuid.BinaryMedia) && AsfGuid.Equals(type, DvrMsAttributes.AudioMedia);
+      || AsfGuid.Equals(body, AsfGuid.BinaryMedia) && (AsfGuid.Equals(type, DvrMsAttributes.AudioMedia) || DvrMsAttributes.CaptionId(type) != null);
   }
 
   private static bool _NativeExtension(ReadOnlySpan<byte> body) {

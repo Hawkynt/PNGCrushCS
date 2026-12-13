@@ -110,7 +110,7 @@ public sealed class AsfWriter : IVideoContainerWriter<AsfWriter> {
       ? checked((ulong)Math.Max(0, created.ToFileTime()))
       : 0UL;
 
-    var streamObjects = _StreamObjects(this._streams);
+    var streamObjects = _StreamObjects(this._streams, this._metadata);
 
     var content = _ContentDescription(this._metadata);
     var extendedContent = _RecordingAttributes(this._metadata);
@@ -173,23 +173,35 @@ public sealed class AsfWriter : IVideoContainerWriter<AsfWriter> {
     return _Object(AsfGuid.FileProperties, body.ToArray());
   }
 
-  private static byte[][] _StreamObjects(IReadOnlyList<MediaStreamInfo> streams) {
+  private static byte[][] _StreamObjects(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) {
     var objects = new List<byte[]>();
     using var extended = new MemoryStream();
     var nested = false;
+    var languages = new List<string>();
+    foreach (var stream in streams)
+      if (stream.Language is { Length: > 0 } language && !languages.Contains(language))
+        languages.Add(language);
+    foreach (var entry in metadata.ContainerEntries)
+      if (entry.Container == DvrMsAttributes.MetadataRecord && entry.LanguageTag is { Length: > 0 } language && !languages.Contains(language))
+        languages.Add(language);
+
+    if (languages.Count != 0)
+      extended.Write(_LanguageList(languages));
 
     for (var i = 0; i < streams.Count; ++i) {
       var stream = streams[i];
       var declaration = _StreamProperties(stream, i + 1);
       // A single Header Extension follows the top-level declarations. Once an embedded
       // declaration is needed, put every later declaration there as well to retain stream order.
-      nested |= DvrMsAttributes.IsEmbeddedAudio(stream);
+      nested |= DvrMsAttributes.IsEmbeddedAudio(stream) || DvrMsAttributes.IsEmbeddedCaption(stream);
       if (!nested)
         objects.Add(declaration);
 
-      if (nested || DvrMsAttributes.IsNative(stream))
-        extended.Write(_ExtendedStreamProperties(stream, i + 1, nested ? declaration : []));
+      if (nested || DvrMsAttributes.IsNative(stream) || stream.Name != null || stream.Language != null)
+        extended.Write(_ExtendedStreamProperties(stream, i + 1, nested ? declaration : [], languages));
     }
+
+    extended.Write(_MetadataLibrary(metadata, streams.Count, languages));
 
     if (extended.Length != 0) {
       using var body = new MemoryStream();
@@ -203,11 +215,30 @@ public sealed class AsfWriter : IVideoContainerWriter<AsfWriter> {
     return objects.ToArray();
   }
 
-  private static byte[] _ExtendedStreamProperties(MediaStreamInfo stream, int number, byte[] declaration) {
+  private static ushort _LanguageIndex(IReadOnlyList<string> languages, string? language) {
+    if (language != null)
+      for (var i = 0; i < languages.Count; ++i)
+        if (languages[i] == language)
+          return checked((ushort)i);
+    return ushort.MaxValue;
+  }
+
+  private static byte[] _LanguageList(IReadOnlyList<string> languages) {
+    using var body = new MemoryStream();
+    ContainerWriterTools.WriteUInt16LittleEndian(body, checked((ushort)languages.Count));
+    foreach (var language in languages) {
+      var bytes = Encoding.Unicode.GetBytes(language + '\0');
+      body.WriteByte(checked((byte)bytes.Length));
+      body.Write(bytes);
+    }
+    return _Object(AsfGuid.LanguageList, body.ToArray());
+  }
+
+  private static byte[] _ExtendedStreamProperties(MediaStreamInfo stream, int number, byte[] declaration, IReadOnlyList<string> languages) {
     using var body = new MemoryStream();
     body.Write(new byte[48]); // times, bitrates, buffer sizes and flags not asserted
     ContainerWriterTools.WriteUInt16LittleEndian(body, checked((ushort)number));
-    ContainerWriterTools.WriteUInt16LittleEndian(body, 0); // language index
+    ContainerWriterTools.WriteUInt16LittleEndian(body, _LanguageIndex(languages, stream.Language));
     var frameTime = stream.FrameRate.IsKnown
       ? checked((ulong)((Int128)10_000_000 * stream.FrameRate.Denominator / stream.FrameRate.Numerator))
       : 0UL;
@@ -253,6 +284,7 @@ public sealed class AsfWriter : IVideoContainerWriter<AsfWriter> {
     var type = stream.Kind switch {
       MediaStreamKind.Video => AsfGuid.VideoMedia.ToArray(),
       MediaStreamKind.Audio => embedded ? AsfGuid.BinaryMedia.ToArray() : AsfGuid.AudioMedia.ToArray(),
+      MediaStreamKind.Subtitle when DvrMsAttributes.IsEmbeddedCaption(stream) => AsfGuid.BinaryMedia.ToArray(),
       MediaStreamKind.Data => stream.CodecId == AsfGuid.ToText(AsfGuid.CommandMedia) ? AsfGuid.CommandMedia.ToArray() : AsfGuid.BinaryMedia.ToArray(),
       _ => throw new NotSupportedException($"ASF writer does not currently serialize {stream.Kind} stream declarations."),
     };
@@ -389,21 +421,23 @@ public sealed class AsfWriter : IVideoContainerWriter<AsfWriter> {
     using var body = new MemoryStream();
     ContainerWriterTools.WriteUInt16LittleEndian(body, 0);
     var count = 0;
-    foreach (var entry in metadata.TextEntries) {
-      DvrMsAttributes.RefuseProtected(entry.Keyword, entry.Text);
-      if (!DvrMsAttributes.IsRecordingAttribute(entry.Keyword))
+    var rawNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    foreach (var entry in metadata.ContainerEntries) {
+      if (entry.StreamIndex == null && (entry.Container == DvrMsAttributes.ExtendedDescriptor || entry.Container == DvrMsAttributes.MetadataRecord))
+        rawNames.Add(entry.Name);
+      if (entry.Container != DvrMsAttributes.ExtendedDescriptor || entry.StreamIndex != null)
         continue;
 
-      var name = Encoding.Unicode.GetBytes(entry.Keyword + '\0');
-      var value = Encoding.Unicode.GetBytes(entry.Text + '\0');
-      if (name.Length > ushort.MaxValue || value.Length > ushort.MaxValue || count == ushort.MaxValue)
-        throw new NotSupportedException("DVR-MS recording attributes exceed ASF descriptor limits.");
+      _WriteDescriptor(body, entry.Name, entry.DataType, entry.Value.Span);
+      ++count;
+    }
 
-      ContainerWriterTools.WriteUInt16LittleEndian(body, (ushort)name.Length);
-      body.Write(name);
-      ContainerWriterTools.WriteUInt16LittleEndian(body, 0); // Unicode string
-      ContainerWriterTools.WriteUInt16LittleEndian(body, (ushort)value.Length);
-      body.Write(value);
+    foreach (var entry in metadata.TextEntries) {
+      DvrMsAttributes.RefuseProtected(entry.Keyword, entry.Text);
+      if (!DvrMsAttributes.IsRecordingAttribute(entry.Keyword) || rawNames.Contains(entry.Keyword))
+        continue;
+
+      _WriteDescriptor(body, entry.Keyword, 0, Encoding.Unicode.GetBytes(entry.Text + '\0'));
       ++count;
     }
 
@@ -411,8 +445,45 @@ public sealed class AsfWriter : IVideoContainerWriter<AsfWriter> {
       return [];
 
     body.Position = 0;
-    ContainerWriterTools.WriteUInt16LittleEndian(body, (ushort)count);
+    ContainerWriterTools.WriteUInt16LittleEndian(body, checked((ushort)count));
     return _Object(AsfGuid.ExtendedContentDescription, body.ToArray());
+  }
+
+  private static void _WriteDescriptor(Stream body, string name, ushort type, ReadOnlySpan<byte> value) {
+    var bytes = Encoding.Unicode.GetBytes(name + '\0');
+    ContainerWriterTools.WriteUInt16LittleEndian(body, checked((ushort)bytes.Length));
+    body.Write(bytes);
+    ContainerWriterTools.WriteUInt16LittleEndian(body, type);
+    ContainerWriterTools.WriteUInt16LittleEndian(body, checked((ushort)value.Length));
+    body.Write(value);
+  }
+
+  private static byte[] _MetadataLibrary(VideoMetadata metadata, int streamCount, IReadOnlyList<string> languages) {
+    using var body = new MemoryStream();
+    ContainerWriterTools.WriteUInt16LittleEndian(body, 0);
+    var count = 0;
+    foreach (var entry in metadata.ContainerEntries) {
+      if (entry.Container != DvrMsAttributes.MetadataRecord)
+        continue;
+      if (entry.StreamIndex is { } index && (uint)index >= (uint)streamCount)
+        throw new NotSupportedException($"ASF metadata {entry.Name} refers to an absent stream {index}.");
+
+      var name = Encoding.Unicode.GetBytes(entry.Name + '\0');
+      ContainerWriterTools.WriteUInt16LittleEndian(body, _LanguageIndex(languages, entry.LanguageTag));
+      ContainerWriterTools.WriteUInt16LittleEndian(body, (ushort)((entry.StreamIndex ?? -1) + 1));
+      ContainerWriterTools.WriteUInt16LittleEndian(body, checked((ushort)name.Length));
+      ContainerWriterTools.WriteUInt16LittleEndian(body, entry.DataType);
+      ContainerWriterTools.WriteUInt32LittleEndian(body, checked((uint)entry.Value.Length));
+      body.Write(name);
+      body.Write(entry.Value.Span);
+      ++count;
+    }
+
+    if (count == 0)
+      return [];
+    body.Position = 0;
+    ContainerWriterTools.WriteUInt16LittleEndian(body, checked((ushort)count));
+    return _Object(DvrMsAttributes.MetadataLibrary, body.ToArray());
   }
 
   private static byte[] _Object(ReadOnlySpan<byte> guid, byte[] body) {
@@ -459,6 +530,9 @@ public sealed class AsfWriter : IVideoContainerWriter<AsfWriter> {
         if (stream.CodecPrivateData.Length < 16)
           throw new NotSupportedException(
             $"ASF audio stream {stream.Index} needs a WAVEFORMATEX-compatible description in CodecPrivateData.");
+        break;
+
+      case MediaStreamKind.Subtitle when DvrMsAttributes.IsEmbeddedCaption(stream):
         break;
 
       case MediaStreamKind.Data:
