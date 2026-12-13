@@ -11,8 +11,8 @@ using FileFormat.Codecs.BlackmagicRaw;
 
 namespace FileFormat.Codecs;
 
-/// <summary>Decodes the documented Blackmagic RAW v1/v2 tiled transform packets into a 12-bit RGGB mosaic.</summary>
-/// <remarks>Sensor-space reconstruction only, not the vendor's camera-specific colour development.
+/// <summary>Decodes the documented Blackmagic RAW v1/v2 tiled transform packets into 12-bit sensor-space planes.</summary>
+/// <remarks>The registry output is an experimental RGGB-shaped reconstruction, not an established camera CFA or vendor-developed RGB image.
 /// See BlackmagicRaw/SPEC.md for layout, sourcing and restrictions.</remarks>
 public sealed class BlackmagicRawVideoDecoder : IVideoCodecDecoder<BlackmagicRawVideoDecoder> {
   private static readonly CodecTag[] _Tags = [
@@ -49,10 +49,39 @@ public sealed class BlackmagicRawVideoDecoder : IVideoCodecDecoder<BlackmagicRaw
     this._height = height;
   }
 
+  /// <summary>Returns the experimental RGGB-shaped reconstruction described in the packet specification.</summary>
   public bool TryDecode(CodedPacket packet, out RawImage frame) {
+    if (!this.TryDecodeSensorPlanes(packet, out var planes)) {
+      frame = null!;
+      return false;
+    }
+
+    var width = planes.Width;
+    var height = planes.Height;
+    var output = new byte[width * height * 2];
+    for (var y = 0; y < height; ++y)
+      for (var x = 0; x < width; ++x) {
+        var index = y * width + x;
+        var value = (int)planes.Brightness[index];
+        if ((y & 1) == (x & 1)) {
+          var chromaIndex = y / 2 * (width / 2) + x / 2;
+          value += ((y & 1) == 0 ? planes.RedDifference[chromaIndex] : planes.BlueDifference[chromaIndex]) - 2048;
+        }
+        BinaryPrimitives.WriteUInt16LittleEndian(output.AsSpan(index * 2), (ushort)Math.Clamp(value, 0, 4095));
+      }
+
+    frame = new() {
+      Width = width, Height = height, Format = PixelFormat.Cfa16, PixelData = output,
+      CfaInfo = new(RawCfaPattern.Rggb, 12),
+    };
+    return true;
+  }
+
+  /// <summary>Decodes the three sensor-space planes and retains opaque frame metadata and macroblock side bytes.</summary>
+  public bool TryDecodeSensorPlanes(CodedPacket packet, out BlackmagicRawSensorPlanes planes) {
     var data = packet.Data.Span;
     if (data.IsEmpty) {
-      frame = null!;
+      planes = null!;
       return false;
     }
 
@@ -113,52 +142,60 @@ public sealed class BlackmagicRawVideoDecoder : IVideoCodecDecoder<BlackmagicRaw
     quant[0] = Math.Max(quant[0], _U16(data, 0x120));
     quant[64] = Math.Max(quant[64], _U16(data, 0x122));
 
-    var output = new byte[width * height * 2];
+    var brightness = new ushort[width * height];
+    var blue = new ushort[width * height / 4];
+    var red = new ushort[blue.Length];
+    var side = new byte[width * height / 128];
+    var sideIndex = 0;
     for (var x = 0; x < columns; ++x)
       for (var y = 0; y < rows; ++y) {
         var index = x * rows + y;
         var top = y * tileHeight;
-        _DecodeTile(data[offsets[index]..offsets[index + 1]], output, width, tileX[x], top,
-          tileX[x + 1] - tileX[x], Math.Min(tileHeight, height - top), quant);
+        var w = tileX[x + 1] - tileX[x];
+        var h = Math.Min(tileHeight, height - top);
+        var blocks = w / 16 * (h / 8);
+        _DecodeTile(data[offsets[index]..offsets[index + 1]], brightness, blue, red, side.AsSpan(sideIndex, blocks),
+          width, tileX[x], top, w, h, quant);
+        sideIndex += blocks;
       }
 
-    frame = new() {
-      Width = width, Height = height, Format = PixelFormat.Cfa16, PixelData = output,
-      CfaInfo = new(RawCfaPattern.Rggb, 12),
-    };
+    planes = new(width, height, brightness, blue, red, data[..0x100].ToArray(), side);
     return true;
   }
 
-  private static void _DecodeTile(ReadOnlySpan<byte> data, Span<byte> output, int stride,
-    int left, int top, int width, int height, ReadOnlySpan<long> quant) {
+  private static void _DecodeTile(ReadOnlySpan<byte> data, Span<ushort> brightness, Span<ushort> blue,
+    Span<ushort> red, Span<byte> side, int stride, int left, int top, int width, int height, ReadOnlySpan<long> quant) {
     var bits = new _Bits(data);
     Span<long> predictors = stackalloc long[3];
     predictors.Clear();
     Span<double> coefficients = stackalloc double[64];
-    Span<int> samples = stackalloc int[192];
+    Span<int> samples = stackalloc int[64];
+    var sideIndex = 0;
     for (var y = 0; y < height; y += 8)
       for (var x = 0; x < width; x += 16) {
         for (var block = 0; block < 4; ++block) {
           var full = block < 2;
           var scan = full ? BlackmagicRawTables.FullScan : BlackmagicRawTables.HalfScan;
           var predictor = full ? 0 : block - 1;
-          _ReadBlock(ref bits, coefficients, scan, full ? quant[..64] : quant[64..], ref predictors[predictor]);
-          _Transform(coefficients, samples.Slice(block < 2 ? block * 64 : 128 + (block - 2) * 32, scan.Length), full ? 8 : 4);
-        }
-        bits.Read(8);
-        for (var py = 0; py < 8; ++py)
-          for (var px = 0; px < 16; ++px) {
-            var value = samples[(px / 8) * 64 + py * 8 + px % 8];
-            if ((py & 1) == (px & 1))
-              value += samples[((py & 1) == 0 ? 160 : 128) + py / 2 * 8 + px / 2] - 2048;
-            var target = ((top + y + py) * stride + left + x + px) * 2;
-            BinaryPrimitives.WriteUInt16LittleEndian(output[target..], (ushort)Math.Clamp(value, 0, 4095));
+          _ReadBlock(ref bits, coefficients, scan, full ? quant[..64] : quant[64..], ref predictors[predictor], full ? 16384 : 8192);
+          _Transform(coefficients, samples[..scan.Length], full ? 8 : 4);
+          if (full) {
+            for (var row = 0; row < 8; ++row)
+              for (var col = 0; col < 8; ++col)
+                brightness[(top + y + row) * stride + left + x + block * 8 + col] = (ushort)samples[row * 8 + col];
+          } else {
+            var target = block == 2 ? blue : red;
+            for (var row = 0; row < 4; ++row)
+              for (var col = 0; col < 8; ++col)
+                target[((top + y) / 2 + row) * (stride / 2) + (left + x) / 2 + col] = (ushort)samples[row * 8 + col];
           }
+        }
+        side[sideIndex++] = (byte)bits.Read(8);
       }
   }
 
   private static void _ReadBlock(scoped ref _Bits bits, scoped Span<double> coefficients, scoped ReadOnlySpan<int> scan,
-    scoped ReadOnlySpan<long> quant, scoped ref long predictor) {
+    scoped ReadOnlySpan<long> quant, scoped ref long predictor, int bias) {
     coefficients.Clear();
     var dc = bits.Symbol(BlackmagicRawTables.Dc, 13);
     if (dc != 0) {
@@ -167,7 +204,9 @@ public sealed class BlackmagicRawVideoDecoder : IVideoCodecDecoder<BlackmagicRaw
       predictor += positive ? (1 << (dc - 1)) + suffix : suffix - ((1 << dc) - 1);
     }
     _Require(predictor is >= int.MinValue and <= int.MaxValue, "DC predictor overflow");
-    coefficients[0] = _Dequant(predictor, quant[0]);
+    var dcValue = (((Int128)predictor * quant[0] + 32768) >> 16) + bias;
+    _Require(dcValue >= short.MinValue, "biased DC coefficient outside signed 16-bit range");
+    coefficients[0] = (double)(dcValue > short.MaxValue ? short.MaxValue : dcValue);
     var position = 0;
     while (true) {
       var ac = bits.Symbol(BlackmagicRawTables.Ac, 18);
@@ -218,7 +257,7 @@ public sealed class BlackmagicRawVideoDecoder : IVideoCodecDecoder<BlackmagicRaw
           sum += intermediate[v * 8 + x] * vertical[v, y];
         if (rows == 4)
           sum *= Math.Sqrt(2);
-        samples[y * 8 + x] = Math.Clamp((int)Math.Floor(sum + 2048.5), 0, 4095);
+        samples[y * 8 + x] = Math.Clamp((int)Math.Floor(sum + 0.5), 0, 4095);
       }
   }
 
@@ -256,3 +295,10 @@ public sealed class BlackmagicRawVideoDecoder : IVideoCodecDecoder<BlackmagicRaw
     }
   }
 }
+
+/// <summary>Decoded Blackmagic RAW sensor-space samples, without camera calibration or colour development.</summary>
+/// <remarks>Each sample is right-aligned 12-bit. The difference planes have half the width and height.
+/// They are not conventional YUV colour channels. The opaque side bytes are in column-major tile order.</remarks>
+public sealed record BlackmagicRawSensorPlanes(
+  int Width, int Height, ushort[] Brightness, ushort[] BlueDifference, ushort[] RedDifference,
+  byte[] MetadataBox, byte[] MacroblockSideBytes);
