@@ -1114,4 +1114,4 @@ Raw codec byte streams and adaptive-streaming manifests. Tracked in [#529](https
 
 | Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
-| Adobe HTTP Dynamic Streaming manifest (F4M) / F4F fragments | Container | `.f4m`, `.f4f` | demux + mux | missing | low | [#1573](https://github.com/Hawkynt/PNGCrushCS/issues/1573) |
+| Adobe HTTP Dynamic Streaming manifest (F4M) / F4F fragments | Container | `.f4m`, `.f4f` | demux + mux | partial | low | [#1573](https://github.com/Hawkynt/PNGCrushCS/issues/1573) |
