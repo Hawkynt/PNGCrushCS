@@ -6077,4 +6077,4 @@ LGPL-3.0-or-later.
 
 ### IndigoVision 8000 (IV8)
 
-Rung 1: FFmpeg `libavformat/iv8.c` (LGPL-2.1-or-later, Michael Niedermayer), with its `iv8-demux` FATE reference. See [the record layout and recovery policy](Formats/Iv8/SPEC.md). The reference fixture is `iv8/zzz-partial.mpg` (704x576, 90 kHz clock); actual packet checksums and pixel comparisons have not been run here. Constructed fixtures exercise record framing and an external decode. No muxer is claimed, because no consumer or reference writer is documented.
+Rung 1: FFmpeg `libavformat/iv8.c` (LGPL-2.1-or-later, Michael Niedermayer), with its `iv8-demux` FATE reference. See [the record layout and recovery policy](Formats/Iv8/SPEC.md). The reference fixture is `iv8/zzz-partial.mpg` (704x576, 90 kHz clock); an opt-in test checks the first 23 complete packets against the published FATE sizes, relative PTS, key flags and seed-zero Adler-32 checksums. Set IV8_FATE_SAMPLE to the downloaded fixture. The real-sample test and pixel comparisons have not been run here. Constructed fixtures exercise record framing and an external decode. No muxer is claimed, because no consumer or reference writer is documented.

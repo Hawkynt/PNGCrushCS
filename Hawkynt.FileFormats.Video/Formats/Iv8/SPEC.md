@@ -1,6 +1,6 @@
 # IndigoVision 8000 (IV8) recording
 
-Scope: read-only, as specified by issue #1443. The reference is FFmpeg's [iv8.c](https://ffmpeg.org/doxygen/trunk/iv8_8c_source.html), LGPL-2.1-or-later, copyright 2009 Michael Niedermayer. The source blob consulted is `635675cdc7ee8c0c57fcae2aafb779e5b8cc3789`. Its [FATE regression](https://github.com/FFmpeg/FFmpeg/blob/master/tests/ref/fate/iv8-demux) uses `iv8/zzz-partial.mpg`; the public [camera recording](https://samples.ffmpeg.org/camera-dvr/zzz.mpg) is also listed. No vendor specification or writer is known.
+Scope: read-only, as specified by issue #1443. The reference is FFmpeg's [iv8.c](https://ffmpeg.org/doxygen/trunk/iv8_8c_source.html), LGPL-2.1-or-later, copyright 2009 Michael Niedermayer. The source blob consulted is `635675cdc7ee8c0c57fcae2aafb779e5b8cc3789`. Its [FATE regression](https://github.com/FFmpeg/FFmpeg/blob/master/tests/ref/fate/iv8-demux) uses [iv8/zzz-partial.mpg](https://fate-suite.ffmpeg.org/iv8/zzz-partial.mpg); the public [camera recording](https://samples.ffmpeg.org/camera-dvr/zzz.mpg) is also listed. No vendor specification or writer is known.
 
 ## Wire layout
 
@@ -28,4 +28,4 @@ Payload size is size minus 12, at least one byte. Concatenate video payloads unt
 
 ## Validation
 
-Constructed byte fixtures exercise the probe, fragmentation, timestamps, end flags, skipped records, malformed sizes, resynchronization and truncation. An independently decoded constructed clip exercises the external reader when FFmpeg is installed. Real recording packet comparisons, FATE checksums, recorder-specific metadata and playback remain unverified until the corpus can be executed. The FATE reference reports MPEG-4, 704x576, time base 1/90000; it is not evidence that every IV8 recording has that geometry or frame rate.
+Constructed byte fixtures exercise the probe, fragmentation, timestamps, end flags, skipped records, malformed sizes, resynchronization and truncation. An independently decoded constructed clip exercises the external reader when FFmpeg is installed. The opt-in regression test uses the first 23 complete packets of the published FATE fixture, comparing size, Adler-32 (seed zero), relative PTS and keyframe flags. Set `IV8_FATE_SAMPLE` to the downloaded fixture and run the Regression category. This comparison has not yet been executed; the truncated tail is deliberately excluded. Recorder-specific metadata and real playback remain unverified. The FATE reference reports MPEG-4, 704x576, time base 1/90000; it is not evidence that every IV8 recording has that geometry or frame rate.

@@ -550,6 +550,7 @@ public sealed class VideoServiceTests {
       Is.EqualTo(packets.Select(static p => p.Data.ToArray())));
     Assert.That(_Frames(back), Is.EqualTo(expected));
   }
+
   [Test]
   public void Iv8OpensAndStepsButIsNotAConversionTarget() {
     using var scratch = new ScratchFolder("iv8-open");
@@ -585,5 +586,14 @@ public sealed class VideoServiceTests {
     Assert.That(video!.FrameCount, Is.EqualTo(1));
     Assert.That(video.Frame(0), Is.Not.Null);
     Assert.That(VideoService.WritableContainers.Select(e => e.Format), Does.Not.Contain(VideoFormat.Iv8));
+
+    var converted = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.m4v"));
+    var result = VideoService.Convert(file, VideoFormat.Mpeg4Video, codec: null, converted, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(File.ReadAllBytes(converted.FullName), Is.EqualTo(payload));
+    var refused = VideoService.Convert(converted, VideoFormat.Iv8, codec: null,
+      new FileInfo(Path.Combine(scratch.Directory.FullName, "unsupported.iv8")), overwrite: false);
+    Assert.That(refused.Succeeded, Is.False);
+    Assert.That(refused.Message, Does.Contain("Iv8"));
   }
 }
