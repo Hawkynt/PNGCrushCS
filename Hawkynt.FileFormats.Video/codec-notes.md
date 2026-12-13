@@ -5460,6 +5460,15 @@ The writer's oracle remains None.
 
 Rung 1: the LGPL-2.1-or-later [FFmpeg demuxer](https://ffmpeg.org/doxygen/trunk/ingenientdec_8c_source.html) (Alex Beregszaszi, 2005) and [original camera notes](https://multimedia.cx/ingenient.txt) establish the 48-byte framing. The [wire specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Ingenient/SPEC.md) records the known and unknown fields. Constructed records exercise exact JPEG payloads, private headers, bounded length checks and damage recovery; the external test compares FFmpeg's decoding of the wrapped and raw JPEGs. No external run, real camera sample or vendor writer has been verified yet. Read-only as specified in issue #1446; no encoder performance claim.
 
+## IgCodec container-only coverage
+
+`IgCodecContainerTests` uses constructed AVI, QuickTime and Matroska containers for the four
+reported IgCodec tags. It checks opaque payloads, descriptions, sync flags in QuickTime and
+unsupported-codec diagnostics; these are not real encoded frames or oracle measurements.
+No pixel decoder or encoder is registered. See
+[the investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#igcodec-igc1igc4-container-contract-and-missing-bitstream-specification)
+for source provenance and remaining validation.
+
 ## 📜 License
 
 LGPL-3.0-or-later.
