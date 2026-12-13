@@ -33,12 +33,12 @@ public sealed class MoflexWriter : IVideoContainerWriter<MoflexWriter> {
       var descriptor = stream.ContainerPrivateData.IsEmpty
         ? _BuildDescriptor(stream)
         : stream.ContainerPrivateData.ToArray();
-      if (descriptor.Length < 3 || descriptor[1] != i || descriptor[0] switch {
+      if (descriptor.Length < 3 || descriptor[1] != i || (descriptor[0] switch {
         1 => descriptor.Length != 13,
         2 => descriptor.Length != 7,
         3 => descriptor.Length != 14,
         _ => true,
-      })
+      }))
         throw new InvalidDataException($"Invalid MOFLEX descriptor for endpoint {i}.");
       var declared = MoflexContainer.Describe(descriptor);
       if (declared.Kind != stream.Kind || declared.Width != stream.Width || declared.Height != stream.Height
