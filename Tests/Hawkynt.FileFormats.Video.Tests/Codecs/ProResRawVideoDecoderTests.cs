@@ -155,6 +155,44 @@ public sealed class ProResRawVideoDecoderTests {
     return packet;
   }
 
+  [Test]
+  [Category("Unit")]
+  public void CodecIdentifierIsAcceptedOnlyWithoutAConflictingTag() {
+    Assert.That(ProResRawVideoDecoder.Accepts(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, CodecId = "prores_raw",
+    }), Is.True);
+    Assert.That(ProResRawVideoDecoder.Accepts(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, CodecId = "prores_raw", Codec = CodecTag.FromCharacters("apch"),
+    }), Is.False);
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void OptionalQuantizerAndCurveAndCameraMetadataAreReadFromTheHeader() {
+    var plain = _Frame();
+    var packet = new byte[plain.Length + 80];
+    plain.AsSpan(0, 80).CopyTo(packet);
+    plain.AsSpan(80).CopyTo(packet.AsSpan(160));
+    BinaryPrimitives.WriteUInt32BigEndian(packet, (uint)packet.Length);
+    BinaryPrimitives.WriteUInt16BigEndian(packet.AsSpan(8), 152);
+    BinaryPrimitives.WriteUInt16BigEndian(packet.AsSpan(78), 17);
+    packet.AsSpan(80, 64).Fill(2);
+    for (var i = 0; i < 8; ++i)
+      BinaryPrimitives.WriteUInt16BigEndian(packet.AsSpan(144 + 2 * i), (ushort)(i * 8192));
+    BinaryPrimitives.WriteUInt16BigEndian(packet.AsSpan(26), 4095);
+    BinaryPrimitives.WriteInt32BigEndian(packet.AsSpan(28), BitConverter.SingleToInt32Bits(1.5f));
+    BinaryPrimitives.WriteInt32BigEndian(packet.AsSpan(32), BitConverter.SingleToInt32Bits(2.5f));
+    BinaryPrimitives.WriteInt32BigEndian(packet.AsSpan(36), BitConverter.SingleToInt32Bits(1f));
+    packet[177] = 0x10; // red DC=1, doubled by the quantizer
+    var decoder = ProResRawVideoDecoder.Create(_Stream("aprn"));
+    Assert.That(decoder.TryDecode(new(0, packet), out var frame), Is.True);
+    Assert.That(frame.PixelData, Is.EqualTo(new byte[] { 2, 128, 0, 128, 0, 128, 0, 128 }));
+    Assert.That(frame.Metadata!.TextEntries, Does.Contain(new TextMetadataEntry("ProRes RAW White Level", "4351")));
+    Assert.That(frame.Metadata.TextEntries, Does.Contain(new TextMetadataEntry("ProRes RAW White Balance Red", "1.5")));
+    Assert.That(frame.Metadata.TextEntries, Does.Contain(new TextMetadataEntry("ProRes RAW White Balance Blue", "2.5")));
+    Assert.That(frame.Metadata.TextEntries, Does.Contain(new TextMetadataEntry("ProRes RAW Camera to XYZ Matrix", "1,0,0,0,0,0,0,0,0")));
+  }
+
   private static MediaStreamInfo _Stream(string tag) => new() {
     Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters(tag), Width = 2, Height = 2,
   };
