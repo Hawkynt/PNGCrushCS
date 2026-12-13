@@ -51,6 +51,39 @@ public sealed class DxpImageOracleTests {
     }
   }
 
+  /// <summary>
+  /// The archived corpus is zlib RGB24 throughout, so the RGB565 rounding and the raw payload are held
+  /// to Deark here: 64 by 32 little-endian words cover every red, green and blue code at least once.
+  /// </summary>
+  [TestCase(16, false)]
+  [TestCase(16, true)]
+  [TestCase(24, false)]
+  [TestCase(24, true)]
+  public void DearkAgreesOnEveryDepthAndCompression(int depth, bool compressed) {
+    const int width = 64, height = 32;
+    var native = new byte[width * height * depth / 8];
+    for (var i = 0; i < width * height; ++i)
+      if (depth == 16) {
+        var word = (ushort)(((i & 31) << 11) | (((i >> 5) & 63) << 5) | ((i * 7) & 31));
+        native[i * 2] = (byte)word;
+        native[i * 2 + 1] = (byte)(word >> 8);
+      } else {
+        native[i * 3] = (byte)i;
+        native[i * 3 + 1] = (byte)(i >> 3);
+        native[i * 3 + 2] = (byte)(i * 5);
+      }
+
+    var file = new DxpImageFile { Width = width, Height = height, BitsPerPixel = depth, Compressed = compressed, PixelData = native };
+    var scratch = Directory.CreateTempSubdirectory("modes-807");
+    try {
+      var input = Path.Combine(scratch.FullName, "modes.dxp");
+      File.WriteAllBytes(input, DxpImageFile.ToBytes(file));
+      _Compare(input, DxpImageFile.ToRawImage(file));
+    } finally {
+      scratch.Delete(recursive: true);
+    }
+  }
+
   [Test]
   public void ArchivedSamplesAgreeWithDeark() {
     var root = Environment.GetEnvironmentVariable("DXPIMAGE_CORPUS");
