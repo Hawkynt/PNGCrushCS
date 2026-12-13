@@ -80,6 +80,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | ApplePreferred | `.32k`, `.gs`, `.iigs`, `.shr` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | AppleSh3 | `.sh3`, `.3200` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | AppleShr | `.shr` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
+| AppleVolumeLabel | `.disk_label`, `.vollabel` | ✅ | ✅ | ✅ | — | — | none |
 | Apx | `.apx` | ✅ | ✅ | — | — | — | XnView |
 | Arf | `.arf` | ✅ | ✅ | — | — | — | XnView |
 | Arn | `.arn` | ✅ | ✅ | — | — | — | XnView |
