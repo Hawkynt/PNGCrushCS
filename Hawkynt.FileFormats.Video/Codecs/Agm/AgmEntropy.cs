@@ -4,9 +4,15 @@ using System.IO;
 
 namespace FileFormat.Codecs;
 
-internal ref struct AgmBits(ReadOnlySpan<byte> data) {
+internal ref struct AgmBits {
+  private readonly ReadOnlySpan<byte> _data;
   private long _position;
-  internal long Remaining => (long)data.Length * 8 - this._position;
+
+  internal AgmBits(ReadOnlySpan<byte> data) {
+    this._data = data;
+    this._position = 0;
+  }
+  internal long Remaining => (long)this._data.Length * 8 - this._position;
   internal int BytesThroughNextBoundary => checked((int)(this._position / 8 + 1));
 
   internal uint Peek(int count) {
@@ -14,7 +20,7 @@ internal ref struct AgmBits(ReadOnlySpan<byte> data) {
     var available = (int)Math.Min(count, this.Remaining);
     for (var i = 0; i < available; ++i) {
       var bit = this._position + i;
-      value |= (uint)((data[(int)(bit / 8)] >> (int)(bit & 7)) & 1) << i;
+      value |= (uint)((this._data[(int)(bit / 8)] >> (int)(bit & 7)) & 1) << i;
     }
     return value;
   }
