@@ -1,0 +1,162 @@
+using System;
+using System.Buffers.Binary;
+using System.IO;
+using System.Linq;
+using System.Text;
+using FileFormat.Core;
+using FileFormat.Ivr;
+
+namespace Hawkynt.FileFormats.Video.Tests.Formats.Ivr;
+
+[TestFixture]
+public sealed class IvrContainerTests {
+
+  [Test]
+  [Category("Unit")]
+  public void RecordAndCollectionExposeRealMediaStreamsAndPackets() {
+    foreach (var file in new[] { _Record(), _Collection(_Record()) }) {
+      Assert.That(IvrContainer.MatchesSignature(file), Is.True);
+      var container = IvrContainer.FromBytes(file);
+      var streams = IvrContainer.Streams(container);
+      Assert.That(streams, Has.Count.EqualTo(2));
+      Assert.That(streams[0].Codec, Is.EqualTo(CodecTag.FromCharacters("RV10")));
+      Assert.That(streams[0].Width, Is.EqualTo(16));
+      Assert.That(streams[0].Height, Is.EqualTo(8));
+      Assert.That(streams[0].FrameRate, Is.EqualTo(new Rational(25, 1)));
+      Assert.That(streams[1].Codec, Is.EqualTo(CodecTag.FromCharacters("cook")));
+      Assert.That(streams[1].TimeBase, Is.EqualTo(new Rational(1, 1000)));
+      Assert.That(IvrContainer.Metadata(container).Title, Is.EqualTo("Recording"));
+      var packets = IvrContainer.ReadPackets(container).ToArray();
+      Assert.That(packets.Select(p => p.StreamIndex), Is.EqualTo(new[] { 0, 1 }));
+      Assert.That(packets.Select(p => p.PresentationTimestamp), Is.EqualTo(new long?[] { 10, 20 }));
+      Assert.That(packets[0].Data.ToArray(), Is.EqualTo(new byte[] { 1, 2, 3 }));
+      Assert.That(packets[1].Data.ToArray(), Is.EqualTo(new byte[] { 4, 5 }));
+      Assert.That(IvrContainer.ReadPackets(container, 1).Single().Data.ToArray(), Is.EqualTo(new byte[] { 4, 5 }));
+      Assert.That(VideoFormatRegistry.AllFormats.Single(f => f.Name == "Ivr").MatchesSignature(file), Is.True);
+      file[0] ^= 1;
+      Assert.That(IvrContainer.MatchesSignature(file), Is.Not.True);
+    }
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void TruncatedPacketReportsErrorAfterCompletePackets() {
+    var file = _Record()[..^10];
+    using var packets = IvrContainer.ReadPackets(IvrContainer.FromBytes(file)).GetEnumerator();
+    Assert.That(packets.MoveNext(), Is.True);
+    Assert.That(packets.Current.Data.ToArray(), Is.EqualTo(new byte[] { 1, 2, 3 }));
+    Assert.Throws<InvalidDataException>(() => packets.MoveNext());
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void RemuxKeepsAudioAndVideoAndSliceBoundaries() {
+    var original = IvrContainer.FromBytes(_Record());
+    var streams = IvrContainer.Streams(original);
+    CodedPacket[] packets = [
+      new(0, new byte[] { 1, 2, 3, 4 }, 10, FragmentOffsets: new[] { 0, 2 }),
+      new(1, new byte[] { 5, 6 }, 20),
+    ];
+    var file = VideoIO.Mux<IvrWriter>(streams, packets, IvrContainer.Metadata(original));
+    var roundTrip = IvrContainer.FromBytes(file);
+    var actual = IvrContainer.ReadPackets(roundTrip).ToArray();
+    Assert.That(actual.Select(p => p.Data.ToArray()), Is.EqualTo(packets.Select(p => p.Data.ToArray())));
+    Assert.That(actual.Select(p => p.PresentationTimestamp), Is.EqualTo(new long?[] { 10, 20 }));
+    Assert.That(actual[0].FragmentOffsets, Is.EqualTo(new[] { 0, 2 }));
+    Assert.That(IvrContainer.Metadata(roundTrip).Title, Is.EqualTo("Recording"));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void ImpossiblePropertyLengthIsRejected() {
+    var file = _Record();
+    BinaryPrimitives.WriteUInt32BigEndian(file.AsSpan(10), uint.MaxValue);
+    Assert.Throws<InvalidDataException>(() => IvrContainer.FromBytes(file));
+  }
+
+  private static byte[] _Record() {
+    using var output = new MemoryStream();
+    output.Write(".REC"u8);
+    output.WriteByte(0);
+    _U32(output, 2);
+    _Property(output, 3, "StreamCount", [0, 0, 0, 2]);
+    _Property(output, 5, "Title", "Recording"u8.ToArray());
+
+    var video = new byte[34];
+    BinaryPrimitives.WriteUInt32BigEndian(video, 34);
+    "VIDORV10"u8.CopyTo(video.AsSpan(4));
+    BinaryPrimitives.WriteUInt16BigEndian(video.AsSpan(12), 16);
+    BinaryPrimitives.WriteUInt16BigEndian(video.AsSpan(14), 8);
+    BinaryPrimitives.WriteUInt32BigEndian(video.AsSpan(22), 25u << 16);
+    var audio = new byte[72];
+    ".ra\xFD"u8.CopyTo(audio);
+    audio[3] = 0xFD;
+    BinaryPrimitives.WriteUInt16BigEndian(audio.AsSpan(4), 5);
+    "cook"u8.CopyTo(audio.AsSpan(0x42));
+    foreach (var (mime, opaque) in new[] { ("video/x-pn-realvideo", video), ("audio/x-pn-realaudio", audio) }) {
+      output.WriteByte(1);
+      _U32(output, 2);
+      _Property(output, 5, "MimeType", Encoding.ASCII.GetBytes(mime));
+      _Property(output, 4, "OpaqueData", opaque);
+    }
+
+    output.WriteByte(6);
+    output.Write(new byte[12]);
+    _U64(output, (ulong)output.Position + 8);
+    output.WriteByte(8);
+    _U64(output, 0);
+    _Packet(output, 0, 10, [0x40, 0, 1, 2, 3]);
+    _Packet(output, 1, 20, [4, 5]);
+    output.WriteByte(7);
+    _U64(output, 0);
+    return output.ToArray();
+  }
+
+  private static byte[] _Collection(byte[] record) {
+    using var output = new MemoryStream();
+    output.Write(".R1M"u8);
+    output.Write(new byte[] { 0, 1, 1 });
+    _U32(output, 0);
+    output.Write(new byte[5]);
+    _U64(output, (ulong)output.Position + 16);
+    _U64(output, 0);
+    output.WriteByte(1);
+    _U32(output, 0);
+    output.WriteByte(2);
+    output.Write(new byte[16]);
+    output.Write(record);
+    return output.ToArray();
+  }
+
+  private static void _Packet(Stream output, ushort index, uint timestamp, byte[] payload) {
+    output.WriteByte(2);
+    _U32(output, timestamp);
+    output.WriteByte((byte)(index >> 8));
+    output.WriteByte((byte)index);
+    _U32(output, 0);
+    _U32(output, (uint)payload.Length);
+    _U32(output, 0);
+    output.Write(payload);
+  }
+
+  private static void _Property(Stream output, byte type, string key, byte[] value) {
+    output.WriteByte(type);
+    var bytes = Encoding.ASCII.GetBytes(key);
+    _U32(output, (uint)bytes.Length);
+    output.Write(bytes);
+    _U32(output, (uint)value.Length);
+    output.Write(value);
+  }
+
+  private static void _U32(Stream output, uint value) {
+    Span<byte> bytes = stackalloc byte[4];
+    BinaryPrimitives.WriteUInt32BigEndian(bytes, value);
+    output.Write(bytes);
+  }
+
+  private static void _U64(Stream output, ulong value) {
+    Span<byte> bytes = stackalloc byte[8];
+    BinaryPrimitives.WriteUInt64BigEndian(bytes, value);
+    output.Write(bytes);
+  }
+}
