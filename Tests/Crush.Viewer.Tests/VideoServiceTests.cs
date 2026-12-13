@@ -185,7 +185,8 @@ public sealed class VideoServiceTests {
     Assert.That(VideoFormatRegistry.ReadPackets(File.ReadAllBytes(copy.FullName)).Select(p => p.Data.ToArray()),
       Is.EqualTo(VideoFormatRegistry.ReadPackets(File.ReadAllBytes(target.FullName)).Select(p => p.Data.ToArray())));
     var back = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
-    result = VideoService.Convert(new FileInfo(target.FullName), VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), back, overwrite: false);
+    // BI_RGB explicitly converts CFA to display RGB. ZMBV deliberately refuses this precision loss.
+    result = VideoService.Convert(new FileInfo(target.FullName), VideoFormat.Avi, CodecTag.None, back, overwrite: false);
     Assert.That(result.Succeeded, Is.True, result.Message);
     Assert.That(_Frames(back), Is.EqualTo(_Frames(new FileInfo(target.FullName))));
   }
