@@ -80,6 +80,7 @@ public sealed class Iv8ContainerTests {
     invalid[3] = 12;
     Assert.That(() => Iv8Container.FromBytes(invalid), Throws.TypeOf<InvalidDataException>());
   }
+
   [Test]
   [Category("Conformance")]
   public void FFmpegDecodesConstructedIv8Recording() {
@@ -112,5 +113,67 @@ public sealed class Iv8ContainerTests {
     } finally {
       directory.Delete(recursive: true);
     }
+  }
+  // The upstream FATE file deliberately ends in a damaged frame. The first 23 complete
+  // packets have published independent checksums, and are sufficient to test framing
+  // without assuming that a truncated final frame is safe to return.
+  [Test]
+  [Category("Regression")]
+  public void RealFateRecordingMatchesPublishedPacketReference() {
+    var path = Environment.GetEnvironmentVariable("IV8_FATE_SAMPLE");
+    if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+      Assert.Inconclusive("Set IV8_FATE_SAMPLE to https://fate-suite.ffmpeg.org/iv8/zzz-partial.mpg.");
+
+    (long Pts, int Size, uint Adler32)[] expected = [
+      (0, 20883, 0x347191e2u),
+      (3600, 20882, 0xe1573905u),
+      (7200, 20894, 0xd54f516au),
+      (10800, 20891, 0x1b5c5039u),
+      (14400, 20883, 0x8e785b4du),
+      (18000, 20870, 0xd26ca1f6u),
+      (21600, 21448, 0x946f5b2bu),
+      (25200, 21433, 0xb18687c5u),
+      (28800, 20865, 0xc0eb3fceu),
+      (32399, 20842, 0x9d0728bau),
+      (35999, 20878, 0xf60f5deeu),
+      (39600, 20866, 0x3bde568fu),
+      (43200, 20884, 0x22736993u),
+      (46800, 20860, 0xf56f2fcau),
+      (50400, 20872, 0xf39e3cb3u),
+      (53999, 20835, 0xa3c4363bu),
+      (57600, 20905, 0x552853d1u),
+      (61200, 20874, 0xed0b91ecu),
+      (64799, 20877, 0xe1623e01u),
+      (68399, 20933, 0x19906564u),
+      (72000, 20891, 0x3d064fd3u),
+      (75600, 20834, 0xcb774dbcu),
+      (79200, 20870, 0xbc536589u),
+    ];
+    var container = Iv8Container.FromBytes(File.ReadAllBytes(path!));
+    var stream = Iv8Container.Streams(container).Single();
+    Assert.That(stream.Width, Is.EqualTo(704));
+    Assert.That(stream.Height, Is.EqualTo(576));
+    Assert.That(stream.TimeBase, Is.EqualTo(new Rational(1, 90000)));
+    var packets = Iv8Container.ReadPackets(container).Take(expected.Length).ToArray();
+    Assert.That(packets, Has.Length.EqualTo(expected.Length));
+    for (var i = 0; i < expected.Length; ++i) {
+      var packet = packets[i];
+      Assert.That(packet.Data.Length, Is.EqualTo(expected[i].Size), $"packet {i} length");
+      Assert.That(_Adler32(packet.Data.Span), Is.EqualTo(expected[i].Adler32), $"packet {i} payload");
+      Assert.That(packet.PresentationTimestamp - packets[0].PresentationTimestamp, Is.EqualTo(expected[i].Pts), $"packet {i} relative PTS");
+      Assert.That(packet.IsKeyFrame, Is.True, $"packet {i} key flag");
+    }
+  }
+
+  private static uint _Adler32(ReadOnlySpan<byte> bytes) {
+    // FFmpeg framecrc seeds av_adler32_update with zero, not the zlib default of one.
+    const uint modulus = 65521;
+    uint a = 0, b = 0;
+    foreach (var value in bytes) {
+      a = (a + value) % modulus;
+      b = (b + a) % modulus;
+    }
+
+    return (b << 16) | a;
   }
 }
