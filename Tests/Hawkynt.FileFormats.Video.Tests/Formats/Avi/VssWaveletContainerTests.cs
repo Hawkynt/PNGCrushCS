@@ -1,6 +1,7 @@
+using System;
+using System.Buffers.Binary;
 using System.Linq;
 using FileFormat.Avi;
-using FileFormat.Bmp;
 using FileFormat.Core;
 
 namespace Hawkynt.FileFormats.Video.Tests.Formats;
@@ -13,20 +14,14 @@ public sealed class VssWaveletContainerTests {
   public void AviRemuxPreservesOpaqueVssWaveletStream() {
     // Given a VSSW-tagged AVI declaration and opaque packets, not valid VSSW frames.
     var tag = CodecTag.FromCharacters("VSSW");
-    var header = new BitmapInfoHeader(
-      HeaderSize: BitmapInfoHeader.StructSize,
-      Width: 32,
-      Height: 24,
-      Planes: 1,
-      BitsPerPixel: 24,
-      Compression: unchecked((int)tag.Value),
-      ImageSize: 0,
-      XPixelsPerMeter: 0,
-      YPixelsPerMeter: 0,
-      ColorsUsed: 0,
-      ImportantColors: 0);
-    var format = new byte[BitmapInfoHeader.StructSize + 4];
-    header.WriteTo(format);
+    // BITMAPINFOHEADER (40 bytes), followed by four opaque format bytes.
+    var format = new byte[44];
+    BinaryPrimitives.WriteUInt32LittleEndian(format.AsSpan(0), 40);
+    BinaryPrimitives.WriteInt32LittleEndian(format.AsSpan(4), 32);
+    BinaryPrimitives.WriteInt32LittleEndian(format.AsSpan(8), 24);
+    BinaryPrimitives.WriteUInt16LittleEndian(format.AsSpan(12), 1);
+    BinaryPrimitives.WriteUInt16LittleEndian(format.AsSpan(14), 24);
+    BinaryPrimitives.WriteUInt32LittleEndian(format.AsSpan(16), tag.Value);
     format[^4] = 0xDE;
     format[^3] = 0xAD;
     format[^2] = 0xBE;
