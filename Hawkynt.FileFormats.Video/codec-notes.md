@@ -6074,3 +6074,7 @@ for the evidence and required oracle capture.
 ## 📜 License
 
 LGPL-3.0-or-later.
+
+## RED R3D (RED1 container)
+
+Rung 1: FFmpeg `libavformat/r3d.c` (LGPL-2.1-or-later), converted packet layout, and RED's clip structure documentation. See [R3D specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/R3d/SPEC.md). Constructed tests cover exact packet bytes, timing, PCM geometry, index recovery and numbered parts. No measured camera-file interoperability or performance result is claimed. No writer or REDCODE decoder is registered.
