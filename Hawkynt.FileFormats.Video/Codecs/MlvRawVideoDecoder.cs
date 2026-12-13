@@ -145,7 +145,7 @@ public sealed class MlvRawVideoDecoder : IVideoCodecDecoder<MlvRawVideoDecoder> 
           }
           break;
         case 0xc4:
-          _CheckHuffmanTables(segment, depth);
+          _CheckHuffmanTables(segment);
           break;
         case 0xdd:
           if (segment.Length != 2)
@@ -192,7 +192,7 @@ public sealed class MlvRawVideoDecoder : IVideoCodecDecoder<MlvRawVideoDecoder> 
     throw new InvalidDataException("LJ92 packet has no complete lossless JPEG scan.");
   }
 
-  private static void _CheckHuffmanTables(ReadOnlySpan<byte> tables, int depth) {
+  private static void _CheckHuffmanTables(ReadOnlySpan<byte> tables) {
     while (!tables.IsEmpty) {
       if (tables.Length < 17 || tables[0] > 3)
         throw new InvalidDataException("Invalid LJ92 DC Huffman table header.");
@@ -208,8 +208,10 @@ public sealed class MlvRawVideoDecoder : IVideoCodecDecoder<MlvRawVideoDecoder> 
       if (symbols is < 1 or > 256 || symbols > tables.Length - 17)
         throw new InvalidDataException("Truncated LJ92 Huffman symbols.");
       foreach (var symbol in tables.Slice(17, symbols))
-        if (symbol > depth)
-          throw new InvalidDataException("LJ92 Huffman difference exceeds the sample precision.");
+        // Predictor 6 can overshoot the sample range. liblj92 encodes the difference
+        // modulo 65536, so even a 14-bit picture can legitimately use category 15.
+        if (symbol > 16)
+          throw new InvalidDataException("LJ92 Huffman difference category exceeds 16.");
       tables = tables[(17 + symbols)..];
     }
   }
