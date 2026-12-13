@@ -120,21 +120,25 @@ public static class FlvReader {
     return _Parse(data.ToArray());
   }
 
-  private static FlvContainer _Parse(byte[] data) {
-    if (data.Length < _HEADER_SIZE)
+  private static FlvContainer _Parse(byte[] data) => FromEmbeddedFlv(data, 0);
+
+  // KUX stores the FLV header later in the file but keeps the tag offset absolute.
+  internal static FlvContainer FromEmbeddedFlv(byte[] data, int headerOffset) {
+    if (headerOffset < 0 || headerOffset > data.Length - _HEADER_SIZE)
       throw new InvalidDataException("Data is too small to be a valid FLV file.");
 
-    if (data[0] != (byte)'F' || data[1] != (byte)'L' || data[2] != (byte)'V')
+    if (data[headerOffset] != (byte)'F' || data[headerOffset + 1] != (byte)'L' || data[headerOffset + 2] != (byte)'V')
       throw new InvalidDataException("Invalid FLV signature.");
 
-    if (data[3] != _VERSION)
-      throw new InvalidDataException($"FLV version {data[3]} is not a version of this format; only version {_VERSION} was ever defined.");
+    if (data[headerOffset + 3] != _VERSION)
+      throw new InvalidDataException($"FLV version {data[headerOffset + 3]} is not a version of this format; only version {_VERSION} was ever defined.");
 
     // The offset of the first tag is stated rather than fixed, so a writer may put something of its
     // own between the header and the body. Every file measured here states nine, which is the header
     // and nothing after it.
-    var declaredOffset = BinaryPrimitives.ReadUInt32BigEndian(new ReadOnlySpan<byte>(data, 5, 4));
-    if (declaredOffset < _HEADER_SIZE || declaredOffset > (uint)data.Length)
+    var declaredOffset = BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(headerOffset + 5, 4));
+    if (declaredOffset < (uint)(headerOffset + _HEADER_SIZE) || declaredOffset > (uint)data.Length
+        || (headerOffset != 0 && data.Length - declaredOffset < FlvTagScanner.PREVIOUS_TAG_SIZE))
       throw new InvalidDataException(
         $"The header states the first tag at offset {declaredOffset}, which is outside a file of {data.Length} bytes.");
 
