@@ -368,6 +368,12 @@ sufficiently to implement a compatible codec. See the
 [IgCodec investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#igcodec-igc1igc4-container-contract-and-missing-bitstream-specification)
 and [#1542](https://github.com/Hawkynt/PNGCrushCS/issues/1542).
 
+**LEAD MCMW 2.0 (`LCW2`) — decode and encode unavailable.** The proprietary version-2
+packet syntax and reference output are not recovered. AVI and Matroska's VfW wrapper can carry
+opaque packets, which is not codec support. No JPEG 2000 or LCMW alias is assumed. See
+[the LCW2 investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#lead-mcmw-20-lcw2--issue-1451)
+and [#1451](https://github.com/Hawkynt/PNGCrushCS/issues/1451).
+
 ### Adapted from somebody else's code, and named
 
 RivaTuner Video (RTV1) packet framing is adapted from FFmpeg's LGPL-2.1-or-later decoder by Paul B Mahol (2023); BC1 uses the existing Hap primitives. See [the attribution notice](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/THIRD-PARTY-NOTICE.Rtv1.txt).
