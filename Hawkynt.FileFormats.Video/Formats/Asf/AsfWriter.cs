@@ -253,12 +253,12 @@ public sealed class AsfWriter : IVideoContainerWriter<AsfWriter> {
     var type = stream.Kind switch {
       MediaStreamKind.Video => AsfGuid.VideoMedia.ToArray(),
       MediaStreamKind.Audio => embedded ? AsfGuid.BinaryMedia.ToArray() : AsfGuid.AudioMedia.ToArray(),
-      MediaStreamKind.Data => AsfGuid.BinaryMedia.ToArray(),
+      MediaStreamKind.Data => stream.CodecId == AsfGuid.ToText(AsfGuid.CommandMedia) ? AsfGuid.CommandMedia.ToArray() : AsfGuid.BinaryMedia.ToArray(),
       _ => throw new NotSupportedException($"ASF writer does not currently serialize {stream.Kind} stream declarations."),
     };
     var typeSpecific = stream.Kind switch {
       MediaStreamKind.Video => _VideoTypeData(stream),
-      MediaStreamKind.Audio => embedded ? stream.ContainerPrivateData.ToArray() : stream.CodecPrivateData.ToArray(),
+      MediaStreamKind.Audio => embedded ? _EmbeddedAudioData(stream) : stream.CodecPrivateData.ToArray(),
       _ => stream.CodecPrivateData.ToArray(),
     };
 
@@ -272,6 +272,12 @@ public sealed class AsfWriter : IVideoContainerWriter<AsfWriter> {
     ContainerWriterTools.WriteUInt32LittleEndian(body, 0);
     body.Write(typeSpecific);
     return _Object(AsfGuid.StreamProperties, body.ToArray());
+  }
+
+  private static byte[] _EmbeddedAudioData(MediaStreamInfo stream) {
+    var result = stream.ContainerPrivateData.ToArray();
+    stream.CodecPrivateData.Span.CopyTo(result.AsSpan(64));
+    return result;
   }
 
   private static byte[] _VideoTypeData(MediaStreamInfo stream) {
@@ -439,7 +445,7 @@ public sealed class AsfWriter : IVideoContainerWriter<AsfWriter> {
     if (!stream.ContainerPrivateData.IsEmpty) {
       var data = stream.ContainerPrivateData.Span;
       if (!DvrMsAttributes.IsEmbeddedAudio(stream) || data.Length < 64 + 18
-          || !data[64..].StartsWith(stream.CodecPrivateData.Span))
+          || stream.CodecPrivateData.Length < 18 || !data[66..].StartsWith(stream.CodecPrivateData.Span[2..]))
         throw new NotSupportedException($"ASF stream {stream.Index} has unsupported or mismatched container private data.");
     }
 
@@ -456,10 +462,12 @@ public sealed class AsfWriter : IVideoContainerWriter<AsfWriter> {
         break;
 
       case MediaStreamKind.Data:
+        if (stream.CodecId is { } id && id != AsfGuid.ToText(AsfGuid.CommandMedia) && id != AsfGuid.ToText(AsfGuid.BinaryMedia))
+          throw new NotSupportedException($"ASF writer does not serialize data stream type {id}.");
         break;
 
       default:
-        throw new NotSupportedException($"ASF writer does not currently serialize {stream.Kind} stream declarations.");
+        throw new NotSupportedException($"ASF writer does not currently serialize {stream.Kind} stream declaration {stream.CodecId ?? stream.Codec.ToString()}.");
     }
   }
 }

@@ -145,6 +145,9 @@ public sealed class AsfContainer : IVideoContainerReader<AsfContainer> {
         continue;
       }
 
+      if (packet.Data.Length > 100 && _AllZero(packet.Data.Span))
+        continue;
+
       if (!assemblers.TryGetValue(packet.StreamIndex, out var assembler))
         assemblers[packet.StreamIndex] = assembler = new(packet.StreamIndex);
 
@@ -155,6 +158,13 @@ public sealed class AsfContainer : IVideoContainerReader<AsfContainer> {
     foreach (var assembler in assemblers.Values)
       if (assembler.Finish() is { } picture)
         yield return picture;
+  }
+
+  private static bool _AllZero(ReadOnlySpan<byte> data) {
+    foreach (var value in data)
+      if (value != 0)
+        return false;
+    return true;
   }
 
   private static IEnumerable<CodedPacket> _WalkMediaObjects(AsfContainer container, int? onlyStream) {
@@ -213,7 +223,7 @@ public sealed class AsfContainer : IVideoContainerReader<AsfContainer> {
       // A piece that does not begin where the last one ended means one went missing. What has been
       // collected cannot be completed and cannot be shown, so it is dropped rather than handed on as a
       // frame with a hole in it.
-      if (payload.Offset != state.Filled || payload.Offset + payload.Data.Length > state.Size) {
+      if (payload.Offset != state.Filled || payload.Data.Length > state.Size - state.Filled) {
         pending.Remove(number);
         continue;
       }

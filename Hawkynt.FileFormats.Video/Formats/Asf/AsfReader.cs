@@ -118,6 +118,7 @@ public static class AsfReader {
     var header = _ReadHeader(memory, headerEnd);
     var (dataStart, dataEnd) = _FindDataObject(memory, headerEnd);
 
+    _ProbeDvrAudio(memory, dataStart, dataEnd, header);
     var streams = _BuildStreams(header);
     var numbers = new int[128];
     Array.Fill(numbers, -1);
@@ -205,7 +206,8 @@ public static class AsfReader {
     int Height,
     int BitsPerPixel,
     ReadOnlyMemory<byte> FormatData,
-    ReadOnlyMemory<byte> ContainerData = default);
+    ReadOnlyMemory<byte> ContainerData = default,
+    string? CodecId = null);
 
   /// <summary>What an Extended Stream Properties Object adds to a stream (clause 4.1).</summary>
   private readonly record struct AsfExtendedStream(long AverageTimePerFrame, int LanguageIndex, string? Name);
@@ -356,7 +358,7 @@ public static class AsfReader {
       ? MediaStreamKind.Data
       : MediaStreamKind.Unknown;
 
-    declaration = new(number, kind, CodecTag.None, 0, 0, 0, typeSpecific);
+    declaration = new(number, kind, CodecTag.None, 0, 0, 0, typeSpecific, CodecId: AsfGuid.ToText(span));
     return true;
   }
 
@@ -781,6 +783,47 @@ public static class AsfReader {
   // Assembling what was read
   // ------------------------------------------------------------------------------------------
 
+  private static void _ProbeDvrAudio(ReadOnlyMemory<byte> file, int start, int end, AsfHeaderContents header) {
+    var buffers = new Dictionary<int, MemoryStream>();
+    foreach (var stream in header.Streams)
+      if (!stream.ContainerData.IsEmpty)
+        buffers[stream.Number] = new();
+
+    if (buffers.Count == 0)
+      return;
+
+    try {
+      var properties = header.FileProperties;
+      var probeEnd = start + Math.Min(end - start, 2 * 1024 * 1024);
+      foreach (var payload in AsfPacketReader.Walk(file, start, probeEnd,
+                 properties.IsBroadcast ? 0 : (long)properties.DataPacketCount,
+                 (int)properties.MaximumPacketSize, (long)properties.Preroll, header.PayloadExtensions)) {
+        if (!buffers.TryGetValue(payload.StreamNumber, out var buffer))
+          continue;
+        var length = Math.Min(payload.Data.Length, 64 * 1024 - (int)buffer.Length);
+        if (length > 0)
+          buffer.Write(payload.Data.Span[..length]);
+      }
+
+      for (var i = 0; i < header.Streams.Count; ++i) {
+        var stream = header.Streams[i];
+        if (!buffers.TryGetValue(stream.Number, out var buffer))
+          continue;
+
+        var tag = DvrMsAudioProbe.Probe(buffer.GetBuffer().AsSpan(0, (int)buffer.Length));
+        if (tag == CodecTag.None || tag == stream.Codec)
+          continue;
+
+        var wave = stream.FormatData.ToArray();
+        BinaryPrimitives.WriteUInt16LittleEndian(wave, checked((ushort)tag.Value));
+        header.Streams[i] = stream with { Codec = tag, FormatData = wave };
+      }
+    } finally {
+      foreach (var buffer in buffers.Values)
+        buffer.Dispose();
+    }
+  }
+
   private static MediaStreamInfo[] _BuildStreams(AsfHeaderContents contents) {
     var streams = new MediaStreamInfo[contents.Streams.Count];
 
@@ -804,6 +847,7 @@ public static class AsfReader {
         Index = i,
         Kind = declaration.Kind,
         Codec = declaration.Codec,
+        CodecId = declaration.CodecId,
         TimeBase = _TIME_BASE,
         FrameRate = frameRate,
         Width = declaration.Width,

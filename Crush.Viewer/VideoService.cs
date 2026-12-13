@@ -49,6 +49,7 @@ internal sealed class VideoDocument {
   internal FileInfo File { get; }
   internal VideoFormatEntry Container { get; }
   internal IReadOnlyList<MediaStreamInfo> Streams { get; }
+  internal VideoMetadata Metadata => VideoFormatRegistry.ReadMetadata(this._data);
 
   /// <summary>The first video stream a registered decoder takes.</summary>
   internal MediaStreamInfo Video { get; }
@@ -243,7 +244,7 @@ internal static class VideoService {
       IReadOnlyList<ContainerFile> files;
       string summary;
       if (codec is not { } wanted || wanted.EqualsIgnoringCase(document.Video.Codec)) {
-        files = _Mux(container, destination.Name, document.Streams, document.AllPackets());
+        files = _Mux(container, destination.Name, document.Streams, document.AllPackets(), document.Metadata);
         summary = $"remuxed, {document.CodecName} kept";
       } else {
         (files, summary) = _Transcode(document, container, destination.Name, wanted, progress, token);
@@ -269,10 +270,10 @@ internal static class VideoService {
   }
 
   private static IReadOnlyList<ContainerFile> _Mux(
-    VideoFormat container, string fileName, IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets) {
+    VideoFormat container, string fileName, IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata) {
     var mux = VideoFormatRegistry.GetEntry(container)?.MuxFiles
       ?? throw new NotSupportedException($"No muxer is registered for the {container} container.");
-    return mux(fileName, streams, packets, null);
+    return mux(fileName, streams, packets, metadata);
   }
 
   private static (IReadOnlyList<ContainerFile> Files, string Summary) _Transcode(
@@ -315,7 +316,7 @@ internal static class VideoService {
       try {
         var streams = document.Streams.Select(s => s.Index == source.Index ? described : s).ToList();
         var merged = packets.Concat(otherPackets).OrderBy(static p => p.DecodeTimestamp ?? p.PresentationTimestamp ?? 0).ToList();
-        return (_Mux(container, fileName, streams, merged), $"{count} frames re-encoded, {others.Count} other stream(s) copied");
+        return (_Mux(container, fileName, streams, merged, document.Metadata), $"{count} frames re-encoded, {others.Count} other stream(s) copied");
       } catch (Exception) {
         // fall through to video alone
       }
@@ -323,7 +324,7 @@ internal static class VideoService {
     var summary = others.Count == 0
       ? $"{count} frames re-encoded"
       : $"{count} frames re-encoded; the {container} container would not carry the other {others.Count} stream(s)";
-    return (_Mux(container, fileName, [described], packets), summary);
+    return (_Mux(container, fileName, [described], packets, document.Metadata), summary);
   }
 
   /// <summary>Writes every frame of a video as its own picture.</summary>
