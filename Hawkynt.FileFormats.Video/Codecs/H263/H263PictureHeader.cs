@@ -35,6 +35,11 @@ internal sealed class H263PictureHeader {
   /// <summary>Whether Annex F four-vector prediction and overlapped motion compensation are active.</summary>
   internal bool UsesAdvancedPrediction { get; init; }
 
+  /// <summary>Intel PB syntax: zero for ordinary pictures, one for baseline PB, two for extended PB.</summary>
+  internal int IntelPbMode { get; init; }
+
+  internal bool UsesLoopFilter { get; init; }
+
   internal required int TemporalReference { get; init; }
 
   /// <summary>The picture code type from baseline PTYPE or MPPTYPE.</summary>
@@ -149,26 +154,25 @@ internal sealed class H263PictureHeader {
     if (reader.ReadBit() != 0)
       throw new NotSupportedException("I263 syntax-based arithmetic coding (SAC) is not supported.");
     var advanced = reader.ReadBit() != 0;
-    var pb = reader.ReadBit() != 0;
+    var pbMode = reader.ReadBit();
+    var filter = false;
     var extended = format == 7;
     if (extended) {
       format = reader.ReadBits(3);
       if (format is 0 or 7)
         throw new InvalidDataException("Forbidden I263 extended source format.");
       var reserved = reader.ReadBits(2);
-      var filter = reader.ReadBit() != 0;
+      filter = reader.ReadBit() != 0;
       reserved |= reader.ReadBit();
       var improvedPb = reader.ReadBit() != 0;
       reserved |= reader.ReadBits(5);
       if (reserved != 0 || reader.ReadBits(5) != 1)
         throw new InvalidDataException("Invalid I263 extended picture marker or reserved bits.");
-      if (filter)
-        throw new NotSupportedException("I263 in-loop deblocking filter is not implemented.");
       if (improvedPb)
-        throw new NotSupportedException("I263 improved PB-frames are not implemented.");
+        pbMode = 2;
     }
-    if (pb)
-      throw new NotSupportedException("I263 combined PB-frames are not implemented.");
+    if (intra && pbMode != 0)
+      throw new InvalidDataException("I263 PB mode is forbidden on an intra picture.");
 
     int width, height;
     if (format == 6) {
@@ -194,6 +198,10 @@ internal sealed class H263PictureHeader {
     var quantiser = _ReadQuantiser(ref reader, "I263 PQUANT");
     if (reader.ReadBit() != 0)
       throw new NotSupportedException("I263 continuous presence multipoint (CPM) is not supported.");
+    if (pbMode != 0) {
+      reader.ReadBits(3); // TRB
+      reader.ReadBits(2); // DBQUANT; the reference decoder discards the B residuals
+    }
     _ReadExtraPictureInformation(ref reader);
 
     return new() {
@@ -205,9 +213,11 @@ internal sealed class H263PictureHeader {
       Quantiser = quantiser,
       HasWideEscapeLevel = false,
       HasGroupLayer = true,
-      AllowsVectorsOutsidePicture = unrestricted || advanced,
+      AllowsVectorsOutsidePicture = unrestricted || advanced || filter,
       UsesExtendedMotionVectorRange = unrestricted,
       UsesAdvancedPrediction = advanced,
+      IntelPbMode = pbMode,
+      UsesLoopFilter = filter,
       TemporalReference = temporalReference,
       PictureKind = intra ? H263PictureKind.Intra : H263PictureKind.Predicted,
     };
