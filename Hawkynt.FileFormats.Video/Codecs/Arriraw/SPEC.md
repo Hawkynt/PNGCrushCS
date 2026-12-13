@@ -29,8 +29,14 @@ The 13-byte global header is followed by four 10-byte plane descriptors (big-end
 
 Each row starts with an eight-byte header: RO, big-endian wrapping row index (initially zero), 24-bit payload size, parity. Check all seven Table 6 masks. Require exactly ceil(planeWidth/16) groups and consume exactly the row payload length. Indicator 0 holds sixteen raw samples; equal widths hold sixteen zigzag differences; unequal widths hold a big-endian selection mask with eight set bits, then eight large and eight small differences. Mask MSB selects the first spatial value, set means large. All groups occupy complete bytes. Reject indicators 16–28 (missing from Table 8) and 172–255 (reserved). For the published ranges, derive the large and small sizes from the documented triangular ranges; do not extend the mapping into the missing ranges. Validate real samples against their precision; discard unspecified right-edge filler. No error concealment. Require exact packet consumption and reject dimensions exceeding representable output or impossible given the minimum row/group overhead.
 
+### Codec seam
+
+The legacy reader in #1555 (PR #1633) describes its stripped packed payload as ARRI / ARRIRAW with 12 bits per pixel. The registered decoder accepts that exact stream contract, using legacy ordinary packing and GRBG. It does not interpret MXF KLV padding or guess a packing mode. Expose explicit elementary-payload decoding methods for the three packing modes and HDE, with declared geometry, precision and CFA phase; the caller must strip wrappers first. The registry row is partial, with no encoder. Do not remove the missing-format issue until the remaining scope is addressed.
+
 ## Observable behaviour
 
+- Given the #1555 legacy stream contract, when the registry constructs a decoder and receives the stripped packet, then it returns the same mosaic as the packed-essence primitive.
+- Given an unknown stream identity or depth, when requesting that legacy decoder, then refuse rather than guess.
 - Given a word-aligned 12-bit packed packet, when decoded, then adjacent values are restored to sensor order, including values spanning word boundaries.
 - Given the same bitstream in reverse-packed mode, when decoded, then no adjacent swap occurs.
 - Given a 13-bit packed packet, when decoded, then values above 4095 and across word boundaries survive exactly.
@@ -45,6 +51,6 @@ Each row starts with an eight-byte header: RO, big-endian wrapping row index (in
 
 ## Remaining integration and verification gates
 
-Legacy header parsing, ARX wrapper interpretation, HDE indicators 16–28, MXF labels and image-start padding, metadata, colour processing, registry/Viewer integration and real-file tests must be completed and verified before the issue is closed. The sample listing above establishes availability, not a completed download or oracle result.
+Legacy header parsing (#1555), ARX wrapper interpretation, HDE indicators 16–28, MXF labels and image-start padding, metadata, colour processing, Viewer integration and real-file tests must be completed and verified before the issue is closed. The sample listing above establishes availability, not a completed download or oracle result.
 
 RDD 30 and RDD 54 cover decoding but reserve ARRIRAW file creation (in RDD 54, from scratch) to parties with ARRI agreements. RDD 51 excludes HDE encoding and file format creation from its scope; encoder identifiers are assigned by Codex. Obtain applicable permissions or a documented maintainer decision before shipping a writer; do not make up identifiers or claim ART verification. No third-party SDK, native runtime or NuGet dependency is required for the pure decoding primitives.
