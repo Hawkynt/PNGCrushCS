@@ -35,6 +35,9 @@ public sealed class MsnwcTcpContainerTests {
       Assert.That(MsnwcTcpContainer.ReadPackets(capture, 1), Is.Empty);
       Assert.That(MsnwcTcpContainer.ReadPackets(capture, 0).Count(), Is.EqualTo(2));
       Assert.That(VideoFormatRegistry.GetEntry(VideoFormat.MsnwcTcp)!.Mux, Is.Null);
+      Assert.That(VideoFormatRegistry.WritableFormats.Select(e => e.Format), Does.Not.Contain(VideoFormat.MsnwcTcp));
+      var refusal = Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.Mux(VideoFormat.MsnwcTcp, [stream], packets));
+      Assert.That(refusal!.Message, Does.Contain(nameof(VideoFormat.MsnwcTcp)));
     });
   }
 
