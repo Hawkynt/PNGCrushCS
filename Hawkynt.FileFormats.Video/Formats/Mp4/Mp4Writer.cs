@@ -403,6 +403,7 @@ public sealed partial class Mp4Writer : IVideoContainerWriter<Mp4Writer> {
     CodecTag.FromCharacters("SVQ1"),
     CodecTag.FromCharacters("rle1"),
     CodecTag.FromCharacters("Y216"),
+    CodecTag.FromCharacters("PGVV"),
   ];
 
   private static bool _IsConfigurationFree(MediaStreamInfo info)
