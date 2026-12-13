@@ -19,6 +19,8 @@ public sealed class DvrMsTests {
     var audio = AsfContainer.Streams(container)[1];
 
     Assert.Multiple(() => {
+      Assert.That(container.StreamInfos[0].Codec, Is.EqualTo(CodecTag.FromCharacters("DVR ")));
+      Assert.That(VideoFormatRegistry.CanDecode(container.StreamInfos[0]), Is.True);
       Assert.That(audio.Kind, Is.EqualTo(MediaStreamKind.Audio));
       Assert.That(audio.Codec, Is.EqualTo(new CodecTag((uint)formatTag)));
       Assert.That(audio.CodecPrivateData.Length, Is.EqualTo(18));
@@ -37,6 +39,14 @@ public sealed class DvrMsTests {
 
   [Test]
   [Category("Unit")]
+  public void EncryptedNativeVideo_IsRefusedByName() {
+    var file = AsfTestContainer.Build([new AsfTestStream { FourCharacterCode = "DVR ", Encrypted = true }]);
+    var error = Assert.Throws<NotSupportedException>(() => AsfReader.FromBytes(file));
+    Assert.That(error!.Message, Does.Contain("DRM"));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void ProtectionAttribute_IsRefusedByName() {
     var file = AsfTestContainer.Build([new AsfTestStream()], descriptors: [
       ("WM/WMRVContentProtected", (ushort)2, new byte[] { 1, 0, 0, 0 })
@@ -50,10 +60,7 @@ public sealed class DvrMsTests {
   [Category("Unit")]
   public void TruncatedEmbeddedAudio_IsRefused() {
     var file = _Recording(0x0050);
-    var offset = file.AsSpan().IndexOf(new Guid("B7DC0791-A9B7-11CF-8EE6-00C00C205365").ToByteArray());
-    var audio = offset + 24 + 54;
-    // The first stream is video; locate the embedded audio's own identifier instead.
-    audio = file.AsSpan().IndexOf(new Guid("31178C9D-03E1-4528-B582-3DF9DB22F503").ToByteArray());
+    var audio = file.AsSpan().IndexOf(new Guid("31178C9D-03E1-4528-B582-3DF9DB22F503").ToByteArray());
     BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(audio - 14), 64);
     Assert.Throws<System.IO.InvalidDataException>(() => AsfReader.FromBytes(file));
   }
@@ -82,7 +89,7 @@ public sealed class DvrMsTests {
   private static byte[] _Recording(ushort formatTag, bool encrypted = false) {
     var file = AsfTestContainer.Build(
       [
-        new AsfTestStream { FourCharacterCode = "MPG2" },
+        new AsfTestStream { FourCharacterCode = "DVR " },
         new AsfTestStream {
           Number = 2, Media = AsfTestMedia.Audio, FormatTag = formatTag,
           DeclaredInsideExtendedProperties = true, Encrypted = encrypted, ExtraFormatData = new byte[64],
