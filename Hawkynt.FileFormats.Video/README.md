@@ -118,7 +118,7 @@ registry generator, and held to what it says by
 which writes a clip into the container and requires the named tool to decode a frame of it back at
 the size that went in.
 
-PMP v1 preserves indexed MPEG-4 Part 2 / H.264 video and MP3 / raw AAC tracks. The writer requires fixed-rate decode order and group-major audio, with equal audio packet counts per track; separate reordered PTS and arbitrary metadata have no representation. No external verification claim until FFmpeg has read the writer output; AAC decode and PSP hardware remain unverified. `.pmp` is also a Sony image extension; only the version-one `pmpm` signature identifies PMP video.
+PMP v1 preserves indexed MPEG-4 Part 2 / H.264 video and MP3 / raw AAC tracks. The writer preserves native group-major audio and schedules new interleaves by exact sample clocks. Tracks must have equal coded frame counts, fixed audio frame duration, and one to 255 audio frames per video group; audio beyond the video timeline, discontinuous timestamps and unsupported stream types are refused. Separate reordered PTS and arbitrary metadata have no representation. Newly muxed playback delays are zero; hardware-specific timing has not been measured. No external verification claim until FFmpeg has read the writer output; AAC decode and PSP hardware remain unverified. `.pmp` is also a Sony image extension; only the version-one `pmpm` signature identifies PMP video.
 
 ### Codec support
 
