@@ -51,3 +51,23 @@ or claim of output interoperability. No vendor-specific variants beyond the
 documented layout are claimed. FFmpeg's full codec parser can split or combine
 NAL records differently when malformed or unusual timestamps are present;
 comparison with genuine recordings is still required.
+
+## Real recording and oracle
+
+The issue's generic camera-dvr index does not identify a HXVS sample. FFmpeg's
+[demuxer submission](https://www.mail-archive.com/ffmpeg-devel@ffmpeg.org/msg185622.html)
+identifies the real FATE recording [A231130_171422_171436.265](https://github.com/francescovannini/ipcam26Xconvert/blob/main/test_videos/A231130_171422_171436.265)
+(MD5 `699c55abdde89766a046c9b0f2555024`), also stored as
+`hxvs/A231130_171422_171436.bin` in the FATE sample suite. It has 187 HXVF
+records, 696 HXAF records, 175 grouped video access units, 2560×1920 HEVC,
+mono 8000 Hz A-law, and a 13920 ms HXFI duration with four distinct seek points.
+
+An independent byte-level inspection of the original sample agrees with all 36
+video and 150 audio packet vectors in FFmpeg's published
+[framecrc reference](https://github.com/FFmpeg/FFmpeg/blob/master/tests/ref/fate/hxvs-demux)
+(first three seconds): relative PTS, payload length, Adler-32 (seed zero), and
+key flags. The managed reader preserves absolute timestamps and physical order;
+FFmpeg's parser and framecrc muxer rebase and reorder packets and synthesize DTS.
+The regression test compares each stream separately; supply the original file
+via `HXVS_FATE_SAMPLE` to execute the test. The actual recording is not vendored.
+The C# test and real video decode still require execution.
