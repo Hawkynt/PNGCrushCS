@@ -1232,6 +1232,9 @@ demuxer moves it into extradata, and the writer puts it back.
 
 ### On2 VP5
 
+**Encoder (initial subset).** Original inverse of the existing FFmpeg-derived decoder, using its tables, the shared VP3 forward transform and VP9 bool writer. See `Codecs/Vp5/ENCODING.md` for the bitstream contract and remaining modes. Native-plane AVI oracle, q=20 PSNR and performance results are not yet verified.
+
+
 VP5 (`VP50`) is the step between VP3 and VP6: VP3's 4:2:0 block structure and VP3's 8x8 integer
 inverse transform, with an arithmetic coder and a context-conditioned coefficient model where VP3 had
 Huffman tables. All of it is decoded — intra and predicted pictures, all ten macroblock modes across
