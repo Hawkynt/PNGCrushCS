@@ -124,6 +124,9 @@ public sealed class H263VideoDecoder : IVideoCodecDecoder<H263VideoDecoder> {
       return this._TakeIntelPicture(out frame);
     }
 
+    if (this._intelReady.Count > 1)
+      throw new InvalidDataException("I263 PB display packets are missing; too many pictures are queued.");
+
     var reader = new H263BitReader(data);
     if (reader.ReadBits(22) != 0x20)
       throw new InvalidDataException("Invalid I263 picture start code.");

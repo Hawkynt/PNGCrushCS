@@ -77,11 +77,12 @@ internal sealed class H263PictureDecoder {
     this._quantiser = header.Quantiser;
     target.TemporalReference = header.TemporalReference;
     if (reconstructIntelB && header.IntelPbMode != 0) {
-      this._intelTrd = (header.TemporalReference - reference!.TemporalReference) & 255;
+      var past = reference ?? throw new InvalidDataException("I263 PB picture has no previous reference.");
+      this._intelTrd = (header.TemporalReference - past.TemporalReference) & 255;
       if (header.IntelTrb == 0 || header.IntelTrb >= this._intelTrd)
         throw new InvalidDataException("Invalid I263 PB temporal references.");
       this._intelB = new(this._macroblockWidth, this._macroblockHeight) {
-        TemporalReference = (reference.TemporalReference + header.IntelTrb) & 255,
+        TemporalReference = (past.TemporalReference + header.IntelTrb) & 255,
       };
     }
   }
@@ -125,8 +126,11 @@ internal sealed class H263PictureDecoder {
 
     if (this._filterQuantisers != null) {
       Wmv2LoopFilter.Apply(this._target, this._macroblockWidth, this._macroblockHeight, this._filterQuantisers);
-      if (this._intelB != null)
+      if (this._intelB != null) {
+        for (var address = 0; address < this._filterQuantisers.Length; ++address)
+          this._filterQuantisers[address] = Math.Min(31, this._filterQuantisers[address] * (5 + this._header.IntelDbquant) / 4);
         Wmv2LoopFilter.Apply(this._intelB, this._macroblockWidth, this._macroblockHeight, this._filterQuantisers);
+      }
     }
   }
 
