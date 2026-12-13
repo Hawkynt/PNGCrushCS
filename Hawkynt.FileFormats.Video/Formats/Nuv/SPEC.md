@@ -1,0 +1,54 @@
+# NuppelVideo / MythTV NUV
+
+## Wire contract
+
+The 72-byte little-endian file header starts with either 12-byte NUL-terminated signature.
+Offsets 12–16 contain the version, 20/24 coded width/height, 28/32 desired width/height,
+36 scan mode, 40 display aspect and 48 FPS (IEEE binary64), 56/60/64 signed video/audio/text
+packet counts (zero absent, minus one unknown), 68 keyframe distance.
+Every record has 12 bytes: type, compression, keyframe distance (zero is key), filter flags,
+unsigned millisecond timestamp and length (low 24 bits). R seek markers occupy exactly
+12 bytes regardless of the apparent length. Reject truncated records rather than allocating
+from a declared length.
+
+D/R carries RTjpeg quantizers; D/F may carry other video codec configuration. The initial D
+record is stream codec private data. MythTV X is 512 bytes, with version, video FourCC,
+audio FourCC, sample rate, bits/sample and channels at consecutive four-byte offsets starting
+at zero; seek-table and keyframe-adjust offsets are at 60 and 68. Without X the defaults
+are RJPG and 44100 Hz stereo 16-bit PCM. X tags RAWA and LAME identify PCM and MP3.
+Unknown FourCCs are kept opaque. Native NUV V packets retain the complete 12-byte header
+as required by the NUV codec (raw, RTjpeg, LZO, black and repeat frames); later D packets
+are delivered to that codec as well. Other video, audio and text packets retain the frame
+prefix as container-private data and expose the payload alone. Audio is key; text is opaque.
+S sync records and R markers are navigational; Q/K are optional indexes, which are not
+trusted for packet traversal. Unknown record types are refused by name.
+
+The reader exposes header fields and a lazy, repeatable packet walk with millisecond time
+base, stream order video/audio/text, and a scan-based keyframe lookup. The file header and
+initial X are retained on the first stream for NUV-to-NUV muxing. The muxer regenerates counts,
+clears stale Q/K offsets, writes D and X where needed, and copies payloads without decoding.
+It accepts native NUV and MythTV MPEG-4 Part 2, PCM and MP3, and opaque NUV text. New
+recordings use MythTV when an extended header is needed. Timestamps must be representable
+as nonnegative integral milliseconds; reordered DTS/PTS and unsupported streams are refused.
+Source sync/index records are not reproduced; keyframe lookup scans actual V records.
+RTjpeg and LZO pixel decoding/encoding are a separate codec concern (#1474).
+
+## Observable behaviour
+
+- Given either signature and a valid header, when opening, then declared streams and timing
+  are exposed without decoding.
+- Given native and MPEG-4 video records, when walking packets, then only native NUV retains
+  its codec-required header; PCM, MP3 and text keep their payload and millisecond timecodes.
+- Given a seek marker or bad index, when walking, then actual packet boundaries are used.
+- Given valid packets, when muxing and opening, then data, stream descriptions, timestamps
+  and key flags survive packet copy; unsupported streams and unrepresentable timestamps fail.
+- Given an incomplete record, when walking, then InvalidDataException is raised.
+
+## Provenance and verification
+
+Rung 1: FFmpeg libavformat/nuv.c, copyright 2006 Reimar Doeffinger, LGPL-2.1-or-later,
+https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/nuv.c (header and packet semantics).
+Also consulted https://wiki.multimedia.cx/index.php/Nuppelvideo and VLC's GPL demuxer
+(https://github.com/videolan/vlc/blob/master/modules/demux/nuv.c) for wire facts only;
+no VLC implementation code is reused. Independent fixtures are still needed from
+https://samples.ffmpeg.org/nuv/. No external conformance claim until measured.
