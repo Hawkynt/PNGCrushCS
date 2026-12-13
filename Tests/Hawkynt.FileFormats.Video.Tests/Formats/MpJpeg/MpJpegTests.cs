@@ -35,6 +35,8 @@ public sealed class MpJpegTests {
     var stream = MpJpegContainer.Streams(container).Single();
     Assert.That(stream.Codec, Is.EqualTo(CodecTag.FromCharacters("MJPG")));
     Assert.That(stream.TimeBase, Is.EqualTo(new Rational(1, 25)));
+    Assert.That(stream.Width, Is.EqualTo(8));
+    Assert.That(stream.Height, Is.EqualTo(4));
     var packets = MpJpegContainer.ReadPackets(container).ToArray();
     Assert.That(packets.Select(p => p.Data.ToArray()), Is.EqualTo(frames));
     Assert.That(packets.Select(p => p.PresentationTimestamp), Is.EqualTo(new long?[] { 0, 1 }));
@@ -62,6 +64,22 @@ public sealed class MpJpegTests {
     var second = AviReaderTests._Jpeg(1);
     var data = _Capture(false, "\r\n", first, second[..(second.Length / 2)]);
     Assert.That(MpJpegContainer.ReadPackets(MpJpegContainer.FromBytes(data)).Single().Data.ToArray(), Is.EqualTo(first));
+  }
+
+  [Test]
+  public void LeadingEmptyLinesAndUnterminatedCaptureAreAccepted() {
+    var frame = AviReaderTests._Jpeg(0);
+    var data = "\r\n\r\n--camera\r\nContent-Type: image/jpeg\r\n\r\n"u8.ToArray().Concat(frame).ToArray();
+    Assert.That(VideoFormatRegistry.Detect(data), Is.EqualTo(VideoFormat.MpJpeg));
+    Assert.That(VideoFormatRegistry.ReadPackets(data).Single().Data.ToArray(), Is.EqualTo(frame));
+  }
+
+  [Test]
+  public void InvalidContentLengthDoesNotAllocateOrLoseNextPart() {
+    var frame = AviReaderTests._Jpeg(0);
+    var broken = "--camera\r\nContent-Type: image/jpeg\r\nContent-Length: 2147483647\r\n\r\n"u8.ToArray();
+    var data = broken.Concat(frame).Concat("\r\n"u8.ToArray()).Concat(_Capture(true, "\r\n", frame)).ToArray();
+    Assert.That(VideoFormatRegistry.ReadPackets(data).Single().Data.ToArray(), Is.EqualTo(frame));
   }
 
   [Test]
