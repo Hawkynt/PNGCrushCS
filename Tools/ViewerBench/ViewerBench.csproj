@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Builds the folders the viewer is timed on and times the stages that do not need a window:
+    listing, thumbnail decoding and full-size decoding. The window-bound half — what a person sees
+    while scrolling — is measured by the viewer itself under its benchmark launch option, against a
+    folder this tool generated.
+
+    The viewer's toolkit-free files are compiled in directly, the same way its test project does it,
+    because the viewer is a WinExe that a second executable cannot reference as a project.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <Nullable>enable</Nullable>
+    <Description>Generates realistic picture folders and times the viewer's folder, thumbnail and decode stages.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Hawkynt.FileFormats.Images\Hawkynt.FileFormats.Images.csproj" />
+    <ProjectReference Include="..\..\Hawkynt.FileFormats.Video\Hawkynt.FileFormats.Video.csproj" />
+    <ProjectReference Include="..\..\FileFormat.Core\FileFormat.Core.csproj" />
+    <ProjectReference Include="..\..\Hawkynt.ImageProcessing\Hawkynt.ImageProcessing.csproj" />
+    <ProjectReference Include="..\..\Hawkynt.ColorProcessing.Adapter\Hawkynt.ColorProcessing.Adapter.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\Crush.Viewer\ConversionService.cs" Link="Viewer\ConversionService.cs" />
+    <Compile Include="..\..\Crush.Viewer\FolderModel.cs" Link="Viewer\FolderModel.cs" />
+    <Compile Include="..\..\Crush.Viewer\VideoService.cs" Link="Viewer\VideoService.cs" />
+    <Compile Include="..\..\Crush.Viewer\ImageBridge.Pixels.cs" Link="Viewer\ImageBridge.Pixels.cs" />
+    <Compile Include="..\..\Crush.Viewer\ThumbnailLoader.cs" Link="Viewer\ThumbnailLoader.cs" />
+  </ItemGroup>
+
+</Project>

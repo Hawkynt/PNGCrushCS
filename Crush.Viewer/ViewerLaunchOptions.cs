@@ -25,6 +25,11 @@ namespace Crush.Viewer;
 /// An area of the opened picture, in its pixels, to open the red-eye dialog on — what dragging over
 /// the canvas does, for a capture run that has no mouse.
 /// </param>
+/// <param name="Benchmark">
+/// Drive the window through <paramref name="InitialPath"/>, a folder, timing what a person browsing
+/// it would wait for, print the report and close.
+/// </param>
+/// <param name="ReportPath">Where the benchmark also writes its report, or <c>null</c> for the console only.</param>
 internal sealed record ViewerLaunchOptions(
   string? InitialPath,
   string? ScreenshotPath,
@@ -32,7 +37,9 @@ internal sealed record ViewerLaunchOptions(
   string? Tab,
   string? Command = null,
   bool CommandWithoutAsking = false,
-  PixelRect? RedEyeArea = null) {
+  PixelRect? RedEyeArea = null,
+  bool Benchmark = false,
+  string? ReportPath = null) {
 
   internal static ViewerLaunchOptions Parse(string[] args) {
     string? initialPath = null;
@@ -42,6 +49,8 @@ internal sealed record ViewerLaunchOptions(
     var withoutAsking = false;
     PixelRect? redEye = null;
     var smokeTest = false;
+    var benchmark = false;
+    string? reportPath = null;
 
     for (var i = 0; i < args.Length; ++i)
       switch (args[i]) {
@@ -65,6 +74,12 @@ internal sealed record ViewerLaunchOptions(
         case "--red-eye" when i + 1 < args.Length:
           redEye = _Rectangle(args[++i]);
           break;
+        case "--benchmark":
+          benchmark = true;
+          break;
+        case "--report" when i + 1 < args.Length:
+          reportPath = _FullPath(args[++i]);
+          break;
         case "--open" when i + 1 < args.Length:
           initialPath = _FullPath(args[++i]);
           break;
@@ -74,7 +89,7 @@ internal sealed record ViewerLaunchOptions(
           break;
       }
 
-    return new(initialPath, screenshotPath, smokeTest, tab, command, withoutAsking, redEye);
+    return new(initialPath, screenshotPath, smokeTest, tab, command, withoutAsking, redEye, benchmark, reportPath);
   }
 
   /// <summary>Reads "left,top,width,height"; anything else is taken as not given.</summary>

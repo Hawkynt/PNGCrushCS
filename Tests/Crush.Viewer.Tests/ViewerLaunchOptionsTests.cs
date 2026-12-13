@@ -56,6 +56,23 @@ public sealed class ViewerLaunchOptionsTests {
   }
 
   [Test]
+  public void Parse_BenchmarkIsAFlagAndTheFolderIsTheBarePath() {
+    var options = ViewerLaunchOptions.Parse(["--benchmark", "pictures"]);
+
+    Assert.That(options.Benchmark, Is.True);
+    Assert.That(options.InitialPath, Is.EqualTo(Path.GetFullPath("pictures")));
+    Assert.That(options.ReportPath, Is.Null);
+  }
+
+  [Test]
+  public void Parse_ReportTakesTheFollowingArgumentAndIsNotAPath() {
+    var options = ViewerLaunchOptions.Parse(["--benchmark", "--report", "timings.txt", "pictures"]);
+
+    Assert.That(options.ReportPath, Is.EqualTo(Path.GetFullPath("timings.txt")));
+    Assert.That(options.InitialPath, Is.EqualTo(Path.GetFullPath("pictures")));
+  }
+
+  [Test]
   public void Parse_TabTakesTheFollowingArgumentAndIsNotAPath() {
     var options = ViewerLaunchOptions.Parse(["--tab", "Colour", "picture.png"]);
 
