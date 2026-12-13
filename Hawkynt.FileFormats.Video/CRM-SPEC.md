@@ -1,0 +1,185 @@
+# Canon Cinema RAW Light (CRM) / Cinema RAW (RMF)
+
+Issue [#1558](https://github.com/Hawkynt/PNGCrushCS/issues/1558). Status:
+evidence and acceptance specification; no reader or writer is registered
+by this document. The requirements below are not claims of conformance.
+
+## Scope and provenance
+
+CRM is an ISO base media movie containing Canon RAW video, PCM sound, timecode
+and timed metadata. RMF is the earlier frame-per-file format, not a CRM movie
+with a different extension. The issue's explicit read-only restriction takes
+precedence over the generic muxing checklist: do not advertise a CRM/RMF writer
+without a compatible specification and an independent reader of its output.
+Canon DPP can save a segment of an existing RAW movie, which is not evidence
+that arbitrary new CRM files can be constructed from public documentation.
+
+Sourcing ladder: rung 1 for the container, using the existing managed MP4
+sample-table implementation and the following compatible references. No
+external code has been copied and no new dependency is required.
+
+- [crm-container workspace license](https://github.com/AdrianEddy/canon-raw/blob/main/Cargo.toml)
+  and [parser package](https://github.com/AdrianEddy/canon-raw/blob/1eb3a197ce756198c423fe9ec4ea1b8183182406/crm-container/Cargo.toml):
+  MIT OR Apache-2.0, unlike the original issue's license classification.
+  Use the MIT option if adapting source and retain its notice. The parser
+  can operate independently of the proprietary SDK.
+- [FFmpeg MOV demuxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/mov.c):
+  LGPL-2.1-or-later source; verify the precise file revision and preserve
+  attribution if adapting code. Use ffprobe as a packet/stream oracle.
+- [C200 box-tree capture](https://github.com/lclevy/canon_cr3/blob/b908ef32d73254ca8d7446158cd428e0f7f84159/output/crm.txt):
+  factual observations from a real file, not a normative specification.
+- [FFmpeg stream output from a different C200 clip](https://ffmpeg.org/pipermail/ffmpeg-user/2017-October/037539.html):
+  independent evidence of seven tracks and the codecs.
+- [Canon DPP RAW movie documentation](https://cam.start.canon/en/S002/manual/html/UG-11_RAWvideo_0010.html)
+  and [Cinema RAW Development](https://app.ssw.imaging-saas.canon/app/en/crd.html):
+  vendor behavior and potential independent decode oracle.
+- [DCAJ/METI report, April 2013, appendix 5, printed page 236](https://www.dcaj.or.jp/project/report/pdf/2012/dc_12_02.pdf#page=241):
+  RMF metadata field names, widths and values; it does not establish the
+  frame header, metadata offset or clip assembly rules.
+
+## Observed CRM structure and required behavior
+
+Identify CRM from a bounded ISO box header and Canon movie evidence, not
+merely the extension. The observed major brand is `crx ` (including the
+space), with compatible brand `isom`. CR3 still images share the brand and
+must not be identified as movies just because of that brand: validate the
+movie structure and Canon movie-specific metadata or track evidence.
+An ambiguous header must not cause a generic MP4, CR3 or RealMedia file to
+be reclassified. An explicitly requested CRM with invalid structure must
+fail rather than silently produce another format.
+
+ISO sample table integers are big-endian. Track media time bases are distinct
+from the movie clock. Use stsd, stts, ctts (when present), stsc, stsz/stz2,
+stco/co64 and stss (when present) to locate and timestamp packets; chunk
+offsets are absolute. Keep an index independent of the raw-frame decoder.
+Do not require a registered CRAW decoder to enumerate streams or packets.
+Read sample-entry and unknown metadata bytes verbatim. Validate all declared
+lengths, counts, offsets and arithmetic against parent and file bounds;
+never allocate an array proportional to an unvalidated declared count.
+
+The `vide` handler and `CRAW` sample entry carry CRX frames. Preserve
+the full visual sample entry (including CMP1 compression geometry and
+CDI1/IAD1 active-area data) for the decoder. Display dimensions and coded
+readout dimensions are not interchangeable. Do not interpret the standard
+visual sample-entry depth field as the sensor's bit depth; CMP1 holds codec
+bit-depth information. HQ/ST/LT and sensor variants must survive packet
+enumeration without transcoding or pretending to decode them.
+
+The movie metadata UUID is 85c0b687-820f-11e0-8111-f4ce462b6a48 in on-disk
+byte order. It encloses Canon metadata boxes including CNCV and CMT1–4;
+the C200 trace also shows CTBO, THMB and additional private boxes. Preserve
+these bounded blobs, including unknown children and additional top-level
+UUIDs, even if a particular maker-note tag is not interpreted. Do not treat
+UUID contents as ordinary child boxes before skipping the 16-byte identifier.
+
+Preserve each audio track separately, including codec tag, channel count,
+sample rate, bit depth, byte order and its original sample description.
+For QuickTime PCM, table sample counts can describe audio sample frames
+rather than literal byte counts: the C200 capture has mono 16-bit `twos`
+with stsz constant size 1, but 8,008 audio frames occupy 16,016 bytes in
+each first chunk. Do not blindly use that stsz value as a byte stride.
+Resolve the sample-entry version and PCM layout against the MOV reference;
+compare the physical byte ranges and packet grouping with ffprobe, not
+merely the sample count. Do not assume one audio packet per video frame.
+
+Preserve `tmcd` timecode and `CTMD` timed metadata as separate data
+tracks with their own timestamps, sample descriptions and exact payloads.
+Unknown tracks must remain visible or be refused by name. Do not parse
+arbitrary unknown payloads as CRAW.
+
+The existing MP4 reader is array-backed and returns memory slices. It
+already handles opaque sample entries, track ordering, and sample tables,
+but ignores Canon UUID metadata, does not fill the audio description, and
+cannot address ordinary multi-gigabyte camera clips through a byte array.
+Reuse its domain abstractions and table logic where feasible. Establish
+a bounded, seekable file-backed packet path for real CRM-sized recordings;
+do not narrow co64 offsets to int or load the entire mdat in FromFile.
+
+## Captured structural expectations (not executed tests)
+
+These values are independently published observations and are to be used
+as expected structural values once the corresponding fixture is available.
+They are deliberately not labeled as a packet-level oracle.
+
+| C200 capture field | Expected |
+| --- | --- |
+| File length | 0x21a36e70 bytes |
+| ftyp | major crx-space, minor 1, compatible crx-space/isom |
+| moov | starts at 0x18, length 0x4120 |
+| Canon metadata UUID | at 0x20; CMT1, CMT2, CMT3, CMT4 present |
+| Video | CRAW, 4096 x 2160 display, 4112 x 2176 coded |
+| Video count and time base | 270; 1/60000 |
+| Video sample duration | 1001 ticks (60000/1001 fps) |
+| Audio | 4 independent twos mono tracks, 48000 Hz, 16 bits |
+| Audio sample count | 216216 per track, 8008 per chunk |
+| Timecode | tmcd, 270 samples of 4 bytes |
+| Timed metadata | CTMD, 270 samples of 1616 bytes |
+| Chunk offsets | co64; 27 chunks per track |
+| First video offset | 2097216 |
+| First four audio offsets | 22604752, 22620792, 22636832, 22652872 |
+| First timecode / CTMD offset | 22668912 / 22668976 |
+
+The independent FFmpeg report describes another clip, not this fixture:
+4096 x 2160, approximately 59.94 fps, CRAW, four 48 kHz mono pcm_s16be
+streams, tmcd and CTMD, duration approximately 49.05 seconds. Never combine
+its duration with the 270-frame trace.
+
+## Behavior-driven acceptance scenarios
+
+| Given | When | Then |
+| --- | --- | --- |
+| CRM movie with the captured structure | registry probes and opens it | select CRM and expose all seven tracks |
+| CR3 still, ordinary MP4/MOV or RealMedia RMF | registry probes it | retain its own identity, not CRM |
+| Each real HQ/ST/LT fixture | enumerate streams and packets | match the recorded oracle for dimensions, clocks, lengths, positions, flags, timestamps and payload hashes |
+| CRAW entry with CMP1 and CDI1/IAD1 | inspect the stream | preserve complete entry; expose display dimensions and correctly distinguished sensor geometry |
+| Canon UUID with CMT1–4 and unknown children | inspect metadata | preserve the exact bounded bytes and report the known structure |
+| Multiple PCM tracks including twos/in24 and any additional corpus variants | read samples | preserve every track, byte order, physical sample extent and timing; match FFmpeg packet grouping |
+| Timecode and CTMD tracks | enumerate all packets and an individual track | preserve exact data and order; no dropped tracks |
+| Valid co64 offsets above 2 GiB | open and seek to a frame | read indexed packet bytes without loading the complete media or overflowing |
+| Truncated or malicious boxes, out-of-range sample offsets, oversized counts and inconsistent indexes | open or enumerate | refuse with a named bounded failure, or recover only explicitly documented safe cases |
+| Legacy RMF clip with sibling frames and associated files | open the clip | identify the correct variant and order from verified layout; preserve metadata and audio or refuse specific unsupported structures |
+| Valid CRM with CRAW decoder unavailable | enumerate and request decode | demux succeeds; decoder request names the missing codec |
+| CRM or RMF output requested | registry checks writability | refuse explicitly while no verified writer exists |
+| Existing CRM and decoder once #1557 is available | viewer opens, steps and converts | decoded frames and timing match the SDK export; CRM saving remains unavailable until verified |
+
+Implement the executable NUnit cases before the corresponding production
+change. The synthetic box fixtures should independently construct table
+values and payloads, including malformed inputs. They supplement, not
+replace, real-file tests. Compare exact packet payloads with ffprobe hashes
+where supported and compare box structure with ExifTool/another independent
+parser. Use the existing external-tool categories, and record oracle version,
+source, sample SHA-256, license and expected outputs.
+
+For each actual clip capture:
+
+```sh
+ffprobe -v error -show_format -show_streams -show_packets -show_data_hash sha256 -of json clip.CRM
+exiftool -v3 clip.CRM
+```
+
+Record Canon Cinema RAW Development version and frame count/duration;
+once the codec is available, export corresponding TIFF/DPX frames for
+pixel comparison. Preserve the captures with the test fixtures when
+redistribution permits. Do not publish evaluation-only original footage.
+
+## Corpus gate and outstanding evidence
+
+- C200: structural trace and separately published stream summary found; neither
+  original binary nor complete packet hashes acquired.
+- [C500 Mark II evaluation sample](https://www.cined.com/canon-c500-mark-ii-lowlight-test-6k-raw-clip-download/):
+  camera-original 5952 x 3140, 25 fps, 12 bit, evaluation only. The article
+  is accessible; the actual clip has not been downloaded, hashed or probed.
+- [Historical Canon C200/C700 sample page](https://cweb.canon.jp/cinema-eos/raw-sample/download.html):
+  could not be retrieved. Find an accessible vendor mirror or obtain
+  originals with explicit test/redistribution permission.
+- HQ/ST/LT, other audio layouts, large files, and RMF frame and companion-file
+  sets: no acquired fixtures. The RMF metadata appendix is not a binary
+  layout specification and cannot justify offsets, magic or sequence
+  assembly guesses.
+- Neither ffprobe nor Cinema RAW Development has been executed on the
+  candidate corpus. No captured packet JSON, hashes or decoded frame
+  comparisons exist yet.
+
+Keep #1558 open and the missing-format entry until the evidence gate and
+implementation acceptance tests are satisfied. Do not mark the README or
+registry as supporting CRM/RMF on the strength of this specification.
