@@ -341,6 +341,11 @@ not been measured. RGB24, YUY2, YV12, grayscale RGB8, prediction/interlace modes
 mapping remain unverified. See the [ASLC investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#alparysoft-lossless-aslc)
 and [#1536](https://github.com/Hawkynt/PNGCrushCS/issues/1536).
 
+MSU Screen Capture Lossless Codec (`SCLS`): AVI can carry opaque packets and stream-format
+bytes, but no decoder or encoder is registered. The proprietary codec's frame syntax and
+output layout remain undocumented; see the [SCLS investigation and transport contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/SCLS.md).
+MOV mapping and viewer playback, saving and conversion are not verified or supported as codec operations.
+
 ### Adapted from somebody else's code, and named
 
 RivaTuner Video (RTV1) packet framing is adapted from FFmpeg's LGPL-2.1-or-later decoder by Paul B Mahol (2023); BC1 uses the existing Hap primitives. See [the attribution notice](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/THIRD-PARTY-NOTICE.Rtv1.txt).
