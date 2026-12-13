@@ -1,6 +1,9 @@
 using System;
 using System.Buffers.Binary;
 using System.IO;
+using System.Linq;
+using System.Text;
+using FileFormat.Mp4;
 using FileFormat.Core;
 using Hawkynt.FileFormats.Video;
 
@@ -86,6 +89,36 @@ public sealed class ProResRawVideoDecoderTests {
     Assert.That(BinaryPrimitives.ReadUInt16LittleEndian(frame.PixelData), Is.EqualTo(4102));
     Assert.That(BinaryPrimitives.ReadUInt16LittleEndian(frame.PixelData.AsSpan(14 * 16 * 2)), Is.EqualTo(4093));
     Assert.That(BinaryPrimitives.ReadUInt16LittleEndian(frame.PixelData.AsSpan(2)), Is.EqualTo(4096));
+  }
+
+  [TestCase("aprn")]
+  [TestCase("aprh")]
+  [Category("Unit")]
+  public void QuickTimePreservesTheSampleEntryAndDispatchesThePacket(string tag) {
+    var entry = new byte[86];
+    BinaryPrimitives.WriteUInt32BigEndian(entry, (uint)entry.Length);
+    Encoding.ASCII.GetBytes(tag).CopyTo(entry, 4);
+    entry[15] = 1;
+    entry[33] = entry[35] = 2;
+    entry[37] = entry[41] = 72;
+    entry[49] = 1;
+    entry[83] = 16;
+    entry[84] = entry[85] = 255;
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters(tag),
+      Width = 2, Height = 2, BitsPerPixel = 16, CodecPrivateData = entry,
+      TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
+    };
+    var payload = _Frame();
+    var movie = VideoFormatRegistry.Mux(VideoFormat.Mp4, [stream], [new(0, payload, 0, 0, 1, true)]);
+    var container = Mp4Reader.FromBytes(movie);
+    var described = Mp4Container.Streams(container).Single();
+    Assert.That(described.Codec.ToString(), Is.EqualTo(tag));
+    Assert.That(described.CodecPrivateData.ToArray(), Is.EqualTo(entry));
+    var packet = Mp4Container.ReadPackets(container, described.Index).Single();
+    Assert.That(packet.Data.ToArray(), Is.EqualTo(payload));
+    Assert.That(VideoFormatRegistry.CreateDecoder(described).TryDecode(packet, out var decoded), Is.True);
+    Assert.That(decoded.PixelData, Is.EqualTo(new byte[] { 0, 16, 0, 16, 0, 16, 0, 16 }));
   }
 
   private static byte[] _FlatTile(int blocks, int dc) {
