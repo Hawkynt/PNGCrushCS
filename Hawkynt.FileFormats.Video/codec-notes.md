@@ -6529,3 +6529,7 @@ Rung 1: FFmpeg `libavformat/r3d.c` (LGPL-2.1-or-later), converted packet layout,
 Sourcing rung 1: FFmpeg's LGPL-2.1-or-later [decoder](https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/prores_raw.c) and scalar IDCT. See [the frame specification](Codecs/ProResRaw/SPEC.md) and attribution notice. Native RGGB CFA16, versions 0/1, metadata and adaptive tile codebooks. Synthetic coefficient fixtures only; no independent comparison has been executed. Encoder absent because no verified writing process is available. Camera and viewer validation remain outstanding.
 
 
+
+## RealNetworks IVR (`Ivr`, `.ivr`) container
+
+Sourcing rung 1: FFmpeg `libavformat/rmdec.c` (LGPL-2.1-or-later), corroborated by the [MultimediaWiki layout](https://wiki.multimedia.cx/index.php/IVR). Reuses RealMedia codec descriptions and slice assembly. [Three public recordings](https://samples.mplayerhq.hu/real/ivr/) were located, but no real-file measurements have been executed. Constructed tests cover single-record and collection headers, packet copy, slicing and truncation. An FFmpeg fixture test is provided; the oracle column stays `none` until execution confirms compatibility. See [the format contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Ivr/README.md) for refusals.
