@@ -1,0 +1,100 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Text;
+using FileFormat.Core;
+
+namespace Hawkynt.FileFormats.Video.Tests.Formats.Mcraw;
+
+[TestFixture]
+public sealed class McrawContainerTests {
+
+  private static byte[] _Fixture() {
+    using var output = new MemoryStream();
+    using var writer = new BinaryWriter(output);
+    writer.Write("MOTION "u8);
+    writer.Write((byte)3);
+    _Item(3, """{"blackLevel":[64,64,64,64],"whiteLevel":1023,"extraData":{"audioSampleRate":48000,"audioChannels":1}}"""u8);
+    var first = output.Position;
+    _Item(2, [1, 2, 3]);
+    _Item(3, """{"width":16,"height":8,"compressionType":7,"timestamp":"100"}"""u8);
+    var audio = output.Position;
+    _Item(5, [0x12, 0x34]);
+    writer.Write(6u);
+    writer.Write(8u);
+    writer.Write(110L);
+    var second = output.Position;
+    _Item(2, [4, 5]);
+    _Item(3, """{"width":16,"height":8,"compressionType":6,"timestamp":"200"}"""u8);
+    writer.Write(4u);
+    writer.Write(32u);
+    writer.Write(1L);
+    writer.Write(0L);
+    writer.Write(audio);
+    writer.Write(110L);
+    writer.Write(1u);
+    writer.Write(32u);
+    var index = output.Position;
+    writer.Write(first);
+    writer.Write(100L);
+    writer.Write(second);
+    writer.Write(200L);
+    writer.Write(0u);
+    writer.Write(16u);
+    writer.Write(0x8A905612u);
+    writer.Write(2u);
+    writer.Write(index);
+    return output.ToArray();
+
+    void _Item(uint kind, ReadOnlySpan<byte> payload) {
+      writer.Write(kind);
+      writer.Write((uint)payload.Length);
+      writer.Write(payload);
+    }
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void IndexedCameraFramesAndPcmAreExposedAndRemuxed() {
+    var bytes = _Fixture();
+    var format = VideoFormatRegistry.Detect(bytes);
+    Assert.That(format.ToString(), Is.EqualTo("Mcraw"));
+    var streams = VideoFormatRegistry.ReadStreams(bytes);
+    Assert.That(streams, Has.Count.EqualTo(2));
+    Assert.Multiple(() => {
+      Assert.That(streams[0].CodecId, Is.EqualTo("mcraw"));
+      Assert.That(streams[0].Width, Is.EqualTo(16));
+      Assert.That(streams[0].Height, Is.EqualTo(8));
+      Assert.That(streams[0].TimeBase, Is.EqualTo(new Rational(1, 1_000_000_000)));
+      Assert.That(streams[0].DeclaredFrameCount, Is.EqualTo(2));
+      Assert.That(streams[1].SampleRate, Is.EqualTo(48000));
+      Assert.That(streams[1].Channels, Is.EqualTo(1));
+    });
+    var packets = VideoFormatRegistry.ReadPackets(bytes).ToArray();
+    Assert.That(packets.Select(p => p.StreamIndex), Is.EqualTo(new[] { 0, 1, 0 }));
+    Assert.That(packets.Select(p => p.PresentationTimestamp), Is.EqualTo(new long?[] { 100, 110, 200 }));
+    Assert.That(packets[0].IsKeyFrame, Is.True);
+    Assert.That(packets[1].Data.ToArray(), Is.EqualTo(new byte[] { 0x12, 0x34 }));
+    Assert.That(Encoding.UTF8.GetString(streams[0].ContainerPrivateData.Span), Does.Contain("whiteLevel"));
+    Assert.That(Encoding.UTF8.GetString(packets[0].ContainerPrivateData.Span), Does.Contain("compressionType"));
+    var remuxed = VideoFormatRegistry.Mux(format, streams, packets, VideoFormatRegistry.ReadMetadata(bytes));
+    var copied = VideoFormatRegistry.ReadPackets(remuxed).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(copied.Select(p => p.Data.ToArray()), Is.EqualTo(packets.Select(p => p.Data.ToArray())));
+      Assert.That(copied.Select(p => p.ContainerPrivateData.ToArray()), Is.EqualTo(packets.Select(p => p.ContainerPrivateData.ToArray())));
+      Assert.That(copied.Select(p => p.PresentationTimestamp), Is.EqualTo(packets.Select(p => p.PresentationTimestamp)));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void TruncatedAndOversizedIndexAreRejected() {
+    var bytes = _Fixture();
+    Assert.Throws<InvalidDataException>(() => VideoFormatRegistry.ReadStreams(bytes[..^1]));
+    bytes[^12] = 0xff;
+    bytes[^11] = 0xff;
+    bytes[^10] = 0xff;
+    bytes[^9] = 0xff;
+    Assert.Throws<InvalidDataException>(() => VideoFormatRegistry.ReadStreams(bytes));
+  }
+}
