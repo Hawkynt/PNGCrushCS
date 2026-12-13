@@ -51,7 +51,11 @@ already be four-byte aligned for DS hardware; no implicit padding.
   InvalidDataException is raised without speculative allocation.
 - Given a record extending beyond the packet area, when walked, then
   complete preceding records are returned before an InvalidDataException.
-  A missing/truncated index is refused at open rather than guessing offsets.
+  If the declared index is beyond EOF, canonical N2 (0x30) or N3 (0x34,
+  HE marker) framing permits sequential recovery up to the first incomplete
+  record, then an InvalidDataException. Only frame zero is marked key in
+  this recovery mode because the actual index is absent. Seeking is refused.
+  A partially present or structurally damaged index is refused at open.
 - Given an invalid signature, when probed, then MODS does not claim it.
 
 ## Evidence
