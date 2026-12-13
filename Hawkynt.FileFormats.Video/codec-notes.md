@@ -6650,3 +6650,7 @@ sizes, Adler-32 checksums and key flags agree with the documented grouping rules
 The opt-in managed test uses HXVS_FATE_SAMPLE; execution and real-picture decode
 remain unverified. A constructed AVC packet-copy FFmpeg test and a viewer open /
 conversion test also exist.
+
+### Duck TrueMotion 2.0 Real Time (TR20)
+
+Rung 1: FFmpeg `libavcodec/truemotion2rt.c` (LGPL-2.1-or-later, Paul B Mahol; notice beside the code). The [packet specification](Codecs/TrueMotion/TR20.md) records the predictor, all three tables, corrections, edge policy and inverse encoder. There is no FFmpeg encoder. Native YUV410 samples are compared without RGB conversion in `TrueMotion2RtOracleTests`; the registry's `EncoderOracleTests` also checks writer acceptance. Set `TR20_SAMPLES` to the FATE duck directory and explicitly run the real-sample cases. No sample-backed or writer-oracle measurements have been obtained yet. The default writer chooses 4-bit full-scale deltas by nearest corrected sample and does not promise losslessness or a nontrivial universal error bound.
