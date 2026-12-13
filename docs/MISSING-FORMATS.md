@@ -1022,7 +1022,6 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Xing MPEG I-frame codec (XMPG) | Codec | `XMPG`, `xmpg` | decode + encode | missing | low | [#1508](https://github.com/Hawkynt/PNGCrushCS/issues/1508) |
 | Creative ZEN CMV | Container | `.cmv` | demux + mux | missing | low | [#1431](https://github.com/Hawkynt/PNGCrushCS/issues/1431) |
 | Dahua DAV (DHAV) recording | Container | `.dav` | demux + mux | missing | low | [#1432](https://github.com/Hawkynt/PNGCrushCS/issues/1432) |
-| Emblaze (Geo Interactive) EV2 | Container | `.ev2` | demux + mux | missing | low | [#1436](https://github.com/Hawkynt/PNGCrushCS/issues/1436) |
 | HXVS/HXVF IP camera recording | Container | `.264`, `.265` | demux + mux | missing | low | [#1439](https://github.com/Hawkynt/PNGCrushCS/issues/1439) |
 | IndigoVision 8000 video | Container | `.iv8` | demux + mux | missing | low | [#1443](https://github.com/Hawkynt/PNGCrushCS/issues/1443) |
 | Linux Media Labs MPEG-4 (LMLM4) | Container | `.lmlm4` | demux + mux | missing | low | [#1452](https://github.com/Hawkynt/PNGCrushCS/issues/1452) |
