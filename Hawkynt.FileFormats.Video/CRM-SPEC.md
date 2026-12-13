@@ -202,3 +202,17 @@ individual packets by absolute 64-bit offset (256 MiB packet cap), and opens
 one source stream per packet enumeration. Registry file-based stream/metadata queries use the typed path; registry
 byte-array and viewer access, full metadata interpretation, RMF and real-clip validation remain
 acceptance requirements, not claims of this increment.
+
+The typed reader exposes CMP1 version, coded and tile dimensions, nominal and
+median bit depth, plane count, CFA selector, encoding type, wavelet levels and
+media header size. IAD1 uses inclusive 16-bit bounds at payload offsets
+16/18/20/22; the active area is reported only when it is within the CMP1
+readout and matches the display size. Missing or inconsistent bounds are not
+invented. The complete Canon UUID and each child payload are retained, but
+individual maker-note tags and additional top-level UUIDs are not interpreted.
+
+Run the opt-in camera-original ffprobe test with CRM_SAMPLES pointing at a
+directory of acquired CRM clips. The test compares descriptors, SHA-256 packet
+payloads, timestamps, durations and video key flags. PCM samples are aggregated
+only for comparison to FFmpeg packet boundaries. No original file has been
+checked by this test yet.

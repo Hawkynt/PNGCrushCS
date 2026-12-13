@@ -25,9 +25,25 @@ public sealed class CrmContainer : IVideoContainerReader<CrmContainer> {
   /// <summary>The entire Canon UUID box, including its identifier and private child boxes.</summary>
   public ReadOnlyMemory<byte> CanonMetadataBox { get; }
 
+  /// <summary>Canon metadata children in file order, including unrecognised block types.</summary>
+  public IReadOnlyList<CrmMetadataBlock> MetadataBlocks { get; }
+
   private CrmContainer(Mp4Container movie, ReadOnlyMemory<byte> metadata) {
     this._movie = movie;
     this.CanonMetadataBox = metadata;
+    var blocks = new List<CrmMetadataBlock>();
+    foreach (var uuid in BoxScanner.Walk(metadata, 0, metadata.Length))
+      foreach (var child in BoxScanner.Children(metadata, uuid, 16))
+        blocks.Add(new(child.Type.ToString(), child.Body));
+    this.MetadataBlocks = blocks.AsReadOnly();
+  }
+
+  /// <summary>CRX compression description for a CRAW video track, if CMP1 is present.</summary>
+  public CrmCompressionInfo? CompressionInfo(int streamIndex) {
+    if ((uint)streamIndex >= (uint)this._movie.Tracks.Count)
+      return null;
+    var stream = this._movie.Tracks[streamIndex].Info;
+    return CrmCompressionInfo.Parse(stream.CodecPrivateData, stream.Width, stream.Height);
   }
 
   public static string PrimaryExtension => ".crm";

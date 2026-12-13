@@ -1101,7 +1101,7 @@ Cinema/phone camera raw video codecs and containers. Tracked in [#528](https://g
 | Canon Cinema RAW Light | Codec | `.crm` | decode + encode | missing | low | [#1557](https://github.com/Hawkynt/PNGCrushCS/issues/1557) |
 | Sony X-OCN (eXtended tonal range Original Camera Negative) | Codec | `.mxf` | decode + encode | missing | low | [#1561](https://github.com/Hawkynt/PNGCrushCS/issues/1561) |
 | ARRIRAW (.ari frame files / .arx / ARRIRAW in MXF) | Container | `.ari`, `.arx` | demux + mux | missing | low | [#1555](https://github.com/Hawkynt/PNGCrushCS/issues/1555) |
-| Canon Cinema RAW Light (.crm) | Container | `.crm`, `.rmf` | demux + mux | missing | low | [#1558](https://github.com/Hawkynt/PNGCrushCS/issues/1558) |
+| Canon Cinema RAW Light (.crm) | Container | `.crm`, `.rmf` | demux + mux | partial (CRM demux; RMF and validation pending) | low | [#1558](https://github.com/Hawkynt/PNGCrushCS/issues/1558) |
 | Magic Lantern Video (MLV) | Container | `.mlv`, `.m00`, `.m01` | demux + mux | missing | low | [#1559](https://github.com/Hawkynt/PNGCrushCS/issues/1559) |
 | MotionCam RAW (.mcraw) | Container | `.mcraw` | demux + mux | missing | low | [#1560](https://github.com/Hawkynt/PNGCrushCS/issues/1560) |
 

@@ -5,6 +5,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Text;
 using FileFormat.Core;
+using FileFormat.Crm;
 using FileFormat.Riff;
 
 namespace FileFormat.Mp4;
@@ -404,6 +405,9 @@ public static class Mp4Reader {
       };
 
     var (width, height, depth) = _ReadVisualSampleEntry(entry.Value, index);
+    var codedDepth = canon && entry.Value.Type == new FourCC("CRAW")
+      ? CrmCompressionInfo.Parse(entry.Value.Whole(file), width, height)?.BitsPerSample ?? 0
+      : depth;
 
     // A single-entry stts is the writer stating one duration for every sample, which for pictures is
     // the frame rate the other way up. More than one entry means the samples differ and there is no
@@ -421,7 +425,7 @@ public static class Mp4Reader {
         DeclaredFrameCount = table.SampleCount,
         Width = width,
         Height = height,
-        BitsPerPixel = canon ? 0 : depth,
+        BitsPerPixel = codedDepth,
         // The whole sample entry, verbatim. What describes the codec is inside it as boxes of its
         // own — 'esds' for MPEG-4, 'avcC' for H.264, nothing at all for Motion JPEG — and picking the
         // right one out would mean this container knowing the codecs, which is the one thing the
