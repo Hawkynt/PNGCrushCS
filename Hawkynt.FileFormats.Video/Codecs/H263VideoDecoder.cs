@@ -116,10 +116,13 @@ public sealed class H263VideoDecoder : IVideoCodecDecoder<H263VideoDecoder> {
   private bool _DecodeIntelPacket(CodedPacket packet, out RawImage frame) {
     var data = packet.Data.Span;
     if (data.Length is 0 or 8) {
+      if (this._intelReferenceOnly) {
+        frame = null!;
+        return false;
+      }
       if (data.Length == 8 && this._intelPendingP != null)
         this._QueueIntelP();
-      else if (!(data.Length == 8 && this._intelReferenceOnly && this._geometry?.IntelPbMode > 0)
-        && this._intelLastDisplayed != null && this._intelLastGeometry != null)
+      else if (this._intelLastDisplayed != null && this._intelLastGeometry != null)
         this._intelReady.Enqueue((this._intelLastDisplayed, this._intelLastGeometry));
       return this._TakeIntelPicture(out frame);
     }

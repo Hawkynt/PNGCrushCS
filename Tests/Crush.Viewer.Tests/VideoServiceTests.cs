@@ -102,10 +102,14 @@ public sealed class VideoServiceTests {
     Assert.That(remux.Succeeded, Is.True, remux.Message);
     Assert.That(_Frames(remuxed), Is.EqualTo(expected));
 
-    var back = new FileInfo(Path.Combine(scratch.Directory.FullName, "i263-zmbv.avi"));
-    var converted = VideoService.Convert(target, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), back, overwrite: false);
+    // I420 preserves native 4:2:0 samples; a lossless RGB-only encoder correctly refuses
+    // YUV input rather than pretending that a colour-matrix conversion is lossless.
+    var back = new FileInfo(Path.Combine(scratch.Directory.FullName, "i263-i420.avi"));
+    var converted = VideoService.Convert(target, VideoFormat.Avi, CodecTag.FromCharacters("I420"), back, overwrite: false);
     Assert.That(converted.Succeeded, Is.True, converted.Message);
-    Assert.That(_Frames(back), Is.EqualTo(expected));
+    var native = VideoFormatRegistry.DecodeFrames(target).Select(static f => f.Image.PixelData).ToList();
+    var unpacked = VideoFormatRegistry.DecodeFrames(back).Select(static f => f.Image.PixelData).ToList();
+    Assert.That(unpacked, Is.EqualTo(native));
   }
 
   [Test]
