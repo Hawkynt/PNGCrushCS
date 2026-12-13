@@ -32,7 +32,7 @@ public sealed class IvrContainerTests {
       Assert.That(packets[0].Data.ToArray(), Is.EqualTo(new byte[] { 1, 2, 3 }));
       Assert.That(packets[1].Data.ToArray(), Is.EqualTo(new byte[] { 4, 5 }));
       Assert.That(IvrContainer.ReadPackets(container, 1).Single().Data.ToArray(), Is.EqualTo(new byte[] { 4, 5 }));
-      Assert.That(VideoFormatRegistry.AllFormats.Single(f => f.Name == "Ivr").MatchesSignature(file), Is.True);
+      Assert.That(VideoFormatRegistry.AllFormats.Single(f => f.Name == "Ivr").MatchesSignature!(file), Is.True);
       file[0] ^= 1;
       Assert.That(IvrContainer.MatchesSignature(file), Is.Not.True);
     }
@@ -89,7 +89,7 @@ public sealed class IvrContainerTests {
     BinaryPrimitives.WriteUInt16BigEndian(video.AsSpan(14), 8);
     BinaryPrimitives.WriteUInt32BigEndian(video.AsSpan(22), 25u << 16);
     var audio = new byte[72];
-    ".ra\xFD"u8.CopyTo(audio);
+    ".ra"u8.CopyTo(audio);
     audio[3] = 0xFD;
     BinaryPrimitives.WriteUInt16BigEndian(audio.AsSpan(4), 5);
     "cook"u8.CopyTo(audio.AsSpan(0x42));
