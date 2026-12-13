@@ -1,0 +1,5 @@
+# Atari Falcon Funny Paint
+
+Funny Paint uses signature 000ACFE2, a 13-byte header, 16-pixel-aligned rows and 1/2/4/8 interleaved planes or 16-bit big-endian RGB565. Indexed files carry a 12-byte post-raster block followed by GEM VDI palette entries (RGB thousandths in VDI order); one-plane display uses the fixed monochrome palette. Native data, uninterpreted header/trailer fields and palette bytes survive read/write. RECOIL permits additional bytes after RGB565; they are retained. Two-plane 640×200 displays duplicate rows, and eight-plane 320×480 doubles columns. Explicit mode writer plus default RGB565 authoring. Widths not aligned to 16 are resampled upward. Pixel cap 32 million. Oracle validation and original program acceptance are still pending.
+
+Sources: [RECOIL](https://github.com/pfusik/recoil/blob/master/recoil.fu) (MIT, rung 1), [format documentation](https://www.atari-wiki.com/index.php?title=Funny_Paint_file_format), [archived samples](https://sembiance.com/fileFormatSamples/image/funnyPaint/). No new dependencies. Set FUNNYPAINT_CORPUS to the downloaded sample directory to execute corpus tests.
