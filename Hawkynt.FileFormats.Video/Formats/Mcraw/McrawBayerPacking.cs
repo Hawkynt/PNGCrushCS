@@ -184,6 +184,43 @@ internal static class McrawBayerPacking {
     }
   }
 
+  // Type 6 packs two alternating 16-site groups per 32-site row block.
+  internal static byte[] EncodeLegacy(ReadOnlySpan<byte> pixels, int width, int height) {
+    using var output = new MemoryStream();
+    using var writer = new BinaryWriter(output);
+    Span<ushort> block = stackalloc ushort[16];
+    for (var y = 0; y < height; ++y)
+      for (long x = 0; x < width; x += 32)
+        for (var parity = 0; parity < 2; ++parity) {
+          for (var i = 0; i < block.Length; ++i) {
+            var col = (int)Math.Min(x + i * 2 + parity, width - 1L);
+            block[i] = BinaryPrimitives.ReadUInt16LittleEndian(pixels[((y * width + col) * 2)..]);
+          }
+          var reference = Math.Min(_Minimum(block), (ushort)4095);
+          var maximum = 0;
+          foreach (var sample in block)
+            maximum = Math.Max(maximum, sample - reference);
+          var bits = maximum == 0 ? 0 : System.Numerics.BitOperations.Log2((uint)maximum) + 1;
+          var code = bits > 10 ? 15 : bits;
+          var depth = bits > 10 ? 16 : bits;
+          writer.Write((byte)((code << 4) | (reference >> 8)));
+          writer.Write((byte)reference);
+          uint accumulator = 0;
+          var available = 0;
+          foreach (var sample in block) {
+            accumulator = (accumulator << depth) | (uint)(sample - reference);
+            available += depth;
+            while (available >= 8) {
+              available -= 8;
+              writer.Write((byte)(accumulator >> available));
+            }
+          }
+        }
+    // The reference reader reserves the final byte for its optional offset markers.
+    writer.Write((byte)0);
+    return output.ToArray();
+  }
+
   /// <summary>Writes current-mode tiles, with independently coded bit-width and reference tables.</summary>
   internal static byte[] Encode(ReadOnlySpan<byte> pixels, int width, int height) {
     var encodedWidth = checked((width + 63) / 64 * 64);
