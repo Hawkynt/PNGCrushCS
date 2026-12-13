@@ -487,6 +487,10 @@ and [issue #1479](https://github.com/Hawkynt/PNGCrushCS/issues/1479) for the rem
 
 Matrox MPEG-2 elementary I-frame-only (`MMIF`, [#1454](https://github.com/Hawkynt/PNGCrushCS/issues/1454)) remains unregistered. AVI can carry its tag and opaque data, but its packet framing and vendor output have not been established; the ordinary MPEG-2 encoder is not an intra-only MMIF writer. See the [MMIF investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/mmif-investigation.md) for the evidence and required oracle work.
 
+| Codec | Decode | Encode | Oracle | Notes |
+| --- | --- | --- | --- | --- |
+| [Eyestream 7 (ES07)](https://wiki.multimedia.cx/index.php/Eyestream_7_Codec) | No | No | None | AVI packet transport only; proprietary frame syntax and reliable decoder output are not established. See the [investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#eyestream-7-es07--issue-1438) and [#1438](https://github.com/Hawkynt/PNGCrushCS/issues/1438). |
+
 ### Adapted from somebody else's code, and named
 
 ATI VCR1 is adapted from Michael Niedermayer's FFmpeg LGPL-2.1-or-later decoder; see [attribution](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/THIRD-PARTY-NOTICE.Vcr1.txt).
