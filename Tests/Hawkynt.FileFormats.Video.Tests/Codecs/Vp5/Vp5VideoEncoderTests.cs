@@ -46,7 +46,7 @@ public sealed class Vp5VideoEncoderTests {
     var packets = new List<CodedPacket>();
     var expected = new List<byte>();
     foreach (var i in Enumerable.Range(0, 14)) {
-      encoder.TryEncode(_Picture(i % 3), i, out var packet);
+      encoder.TryEncode(i < 3 ? _Picture(i % 3) : _Moving(i < 8 ? i - 3 : 4), i, out var packet);
       packets.Add(packet);
       var frame = decoder.Decode(packet.Data);
       for (var plane = 0; plane < 3; ++plane)
@@ -68,6 +68,33 @@ public sealed class Vp5VideoEncoderTests {
     Handler = CodecTag.FromCharacters("VP50"), Width = width, Height = height,
     TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
   };
+
+  [Test]
+  [Category("Unit")]
+  public void MovingAndRepeatedPicturesRemainDecodable() {
+    var encoder = Vp5VideoEncoder.Create(_Stream(32, 32));
+    var decoder = new Vp5Decoder();
+    var sizes = new List<int>();
+    for (var i = 0; i < 10; ++i) {
+      var source = _Moving(Math.Min(i, 5));
+      encoder.TryEncode(source, i, out var packet);
+      var decoded = decoder.Decode(packet.Data);
+      sizes.Add(packet.Data.Length);
+      Assert.That(decoded.TopDown(0).Length, Is.EqualTo(1024));
+    }
+    Assert.That(sizes[^1], Is.LessThan(sizes[0]));
+  }
+
+  private static RawImage _Moving(int step) {
+    var data = new byte[32 * 32 * 3 / 2];
+    for (var y = 0; y < 32; ++y)
+    for (var x = 0; x < 32; ++x) {
+      var shifted = (x - 2 * step + 32) % 32;
+      data[y * 32 + x] = (byte)(48 + ((shifted / 4 + y / 4) % 2) * 144);
+    }
+    data.AsSpan(1024).Fill(128);
+    return new() { Width = 32, Height = 32, Format = PixelFormat.Yuv420P8, PixelData = data };
+  }
 
   private static RawImage _Picture(int step) {
     var data = new byte[32 * 32 * 3 / 2];
