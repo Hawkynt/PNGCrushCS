@@ -138,6 +138,26 @@ public sealed class AsfContainer : IVideoContainerReader<AsfContainer> {
   }
 
   private static IEnumerable<CodedPacket> _Walk(AsfContainer container, int? onlyStream) {
+    var assemblers = new Dictionary<int, DvrMsPictureAssembler>();
+    foreach (var packet in _WalkMediaObjects(container, onlyStream)) {
+      if (!DvrMsAttributes.IsNativeVideo(container.StreamInfos[packet.StreamIndex])) {
+        yield return packet;
+        continue;
+      }
+
+      if (!assemblers.TryGetValue(packet.StreamIndex, out var assembler))
+        assemblers[packet.StreamIndex] = assembler = new(packet.StreamIndex);
+
+      foreach (var picture in assembler.Add(packet))
+        yield return picture;
+    }
+
+    foreach (var assembler in assemblers.Values)
+      if (assembler.Finish() is { } picture)
+        yield return picture;
+  }
+
+  private static IEnumerable<CodedPacket> _WalkMediaObjects(AsfContainer container, int? onlyStream) {
     var pending = new Dictionary<int, Pending>();
 
     foreach (var payload in AsfPacketReader.Walk(
