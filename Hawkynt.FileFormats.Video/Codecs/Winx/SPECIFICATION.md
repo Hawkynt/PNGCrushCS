@@ -2,8 +2,8 @@
 
 ## Identity and provenance
 
-- `WINX` (Winnov Video 2) is distinct from `WNV1`. Its coded picture is YUY2 (8-bit 4:2:2), arranged in 8×8 tiles, with inter-frame skipping.
-- [Konstantin Shishkov, November 2023, A look at Winnov WINX](https://codecs.multimedia.cx/2023/11/) is a reverse-engineering report; [MultimediaWiki, Winnow Video, WINX section](https://wiki.multimedia.cx/index.php/Winnow_Video#Winnov_Video_2_(FOURCC:_WINX)) supplies the detailed symbol grammar. These are related sources, not two independent oracles.
+- `WINX` (Winnov Video 2) is distinct from `WNV1`. Its coded picture is YUY2 (8-bit 4:2:2), arranged in 8×8 tiles, with a skip flag whose reference semantics still need to be established.
+- [Konstantin Shishkov, November 2023, A look at Winnov WINX](https://codecs.multimedia.cx/2023/11/a-look-at-winnov-winx/) is a reverse-engineering report; [MultimediaWiki, Winnow Video, WINX section](https://wiki.multimedia.cx/index.php/Winnow_Video#Winnov_Video_2_(FOURCC:_WINX)) supplies the detailed symbol grammar. These are related sources, not two independent oracles.
 - [Sample directory](https://samples.ffmpeg.org/V-codecs/WINX/) lists `winx-codec.avi`, a checksum and a note identifying `wnvwinx.dll`. [MPlayer's codec configuration](https://fossies.org/linux/MPlayer/etc/codecs.conf) identifies the VfW extended driver and BGR32/BGR24/BGR15 output. It does not specify their conversion arithmetic.
 - Sourcing rung 4: the published reverse-engineering description is used for factual syntax only; no compatible decoder or vendor bitstream specification was located. The proprietary binary (rung 2) has not been executed or disassembled, and no vendor code or binary is redistributed. FFmpeg's WNV1 decoder is not a WINX implementation.
 
@@ -38,6 +38,22 @@ The syntax helper reads and emits only individual tile headers and delta tokens.
 - Given a bitstream token writer and the independent literal vectors in the tests, when writing a header or delta, then match the stated low-bit-first bytes, rather than relying solely on a writer/reader round trip.
 
 Synthetic vectors test the published syntax, not the vendor's picture reconstruction.
+
+## Reproducing the external oracle
+
+The archive provides [one AVI](https://samples.ffmpeg.org/V-codecs/WINX/winx-codec.avi) with published [MD5](https://samples.ffmpeg.org/V-codecs/WINX/md5sum) `6cbab3e7e435800927b1a2dd85385b28`. The [sample note](https://samples.ffmpeg.org/V-codecs/WINX/winx.txt) names the decoder. The binary is listed in the [historical driver archive](https://samples.ffmpeg.org/drivers32/newcodecpack/). It is proprietary; obtain it separately, record its SHA-256, and operate it in an isolated 32-bit test environment. Do not add it to the managed library or redistribute it in fixtures.
+
+MPlayer 1.5's [codec configuration](https://fossies.org/linux/MPlayer/etc/codecs.conf) identifies decoder `winx` (driver `vfwex`, FourCC `WINX`, output BGR32/BGR24/BGR15). Use `-vc winx` to select this decoder explicitly, rather than allowing a fallback. For exact reference bytes, prefer a VfW capture harness that requests BGR24 and records the decoder's output before any player conversion, scaling, filtering or frame dropping.
+
+Capture these facts before attempting frame reconstruction:
+
+1. Verify the AVI checksum; preserve the video stream's complete format block, packet bytes, sequence, flags and timestamps. Do not synthesize private data.
+2. Record the negotiated output format, dimensions, stride, orientation, codec version and return status for each decode. Normalize BGR24 to tightly packed top-down rows without modifying color values. Retain the original metadata and per-frame SHA-256.
+3. Decode the sample sequentially, then restart independently at each advertised keyframe. Compare against the sequential output at the same packet position; record empty/repeat packets separately.
+4. Starting from a known-good coded frame, vary one token, tile flag or mode at a time; compare the changed output pixels with the unchanged reference. Probe the raw fields at zero, sign boundary and maximum; examine predictor resets across rows, components, tiles and frames. Establish overflow and clipping from measured results rather than assuming byte wrapping.
+5. Keep original packet bytes and expected decoded bytes for minimized legal examples. Only after these comparisons establish the picture grammar should tests require exact frame output or writer interoperability.
+
+The archive listing, sample note and published checksum were inspected; the AVI download and vendor execution were unavailable. No checksum of a locally acquired AVI or DLL and no frame comparison is claimed.
 
 ## Not established; required before frame support
 
