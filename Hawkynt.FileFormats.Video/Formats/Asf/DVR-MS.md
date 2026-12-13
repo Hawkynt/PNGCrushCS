@@ -10,7 +10,11 @@ identify a recording as a native SBE file.
 - Given a Binary Media stream whose type data begins with the DVR-MS audio
   GUID 31178C9D-03E1-4528-B582-3DF9DB22F503, when opening its stream
   declaration (including inside Extended Stream Properties), interpret the
-  WAVEFORMATEX at byte 64 of its type data as audio. Preserve that header.
+  WAVEFORMATEX at byte 64 of its type data as audio. Preserve that header
+  as codec private data and the full embedded media type as container private
+  data. On ASF remux, restore the Binary Media stream declaration inside an
+  Extended Stream Properties object; retain declaration order. Reject a wrapper
+  whose WAVEFORMATEX does not match the supplied codec private data.
   Ordinary Binary Media must remain data. A truncated embedded audio declaration
   is refused rather than silently classified as data.
 - Given an ASF Extended Content Description or file-level Metadata / Metadata
@@ -25,9 +29,13 @@ identify a recording as a native SBE file.
   content-encryption object or affirmative SBE protection attribute, refuse
   playback/remux with a DRM-specific diagnostic. No decryption is attempted.
 - Given MPEG-2 video and MP2/AC-3 audio with valid ASF stream descriptions,
-  mux their coded packets via the ASF writer without re-encoding. This is
-  an ASF-compatible recording representation; native Windows Media Center
-  authoring compatibility is not established by an ASF round-trip.
+  mux their coded packets via the ASF writer without re-encoding. For native
+  `DVR ` video or an embedded audio declaration, write the declared SBE timing
+  payload extension (48 bytes) and preserve signed/unknown presentation times.
+  Preserve native video frame key flags with the four-byte video extension.
+  An ASF round-trip does not establish native Windows Media Center authoring
+  compatibility, and ordinary MPEG-2 streams without native declarations
+  continue to use ordinary ASF headers.
 - Walk complete ASF media objects lazily, as for ASF. Native SBE media objects
   may not align with MPEG picture/audio access units; packet key-frame flags
   may be inaccurate. Parse per-stream payload extension declarations in order,
@@ -51,6 +59,7 @@ identify a recording as a native SBE file.
   are factual interoperability constants; no external implementation code is copied.
 - [FFmpeg RIFF codec mapping](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/riff.c), native `DVR ` MPEG-2 tag.
 - VLC `modules/demux/asf/libasf_guid.h` and `asfpacket.c`: factual extension GUIDs and flag masks only; no implementation code copied.
+- Microsoft, [Editing and Authoring dvr-ms Files](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/mstv/editing-and-authoring-dvr-ms-files): native time scale and non-GOP-aligned samples.
 - [MultimediaWiki DVR-MS](https://wiki.multimedia.cx/index.php/DVR-MS).
 - [Sample corpus](https://samples.ffmpeg.org/dvr_ms/); real-file and independent
   oracle verification remain required. Constructed tests are not oracle results.
