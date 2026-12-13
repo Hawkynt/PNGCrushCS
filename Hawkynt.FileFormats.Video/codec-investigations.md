@@ -3620,3 +3620,35 @@ Constructed container tests use arbitrary opaque payloads; they are not valid Mc
 ### Remaining work
 
 Acquire the vendor component in a suitable isolated Windows/QuickTime environment and determine whether VfW is actually available. Generate or obtain redistributable real Mczm clips and capture full-precision RGBA output (as well as the requested BGR24 comparison), including alpha, odd dimensions, 8/16-bit channels, and successive frames. Record frame layout, coding and inter-frame state from independently derived observations; check those observations against further vectors before implementing managed decode and encode. Check vendor compatibility, external container interoperability, seek/repeat handling, malformed input, and viewer playback/save/conversion. None of these pixel-level claims has been verified.
+
+## Eyestream 7 (ES07) — issue #1438
+
+**Status: packet transport only; decode and encode remain unsupported.**
+
+### Evidence and sourcing
+
+- [FourCC entry](https://fourcc.org/es07/) identifies ES07 but supplies neither a format description nor a download.
+- [MultimediaWiki](https://wiki.multimedia.cx/index.php/Eyestream_7_Codec) associates the codec with Eyeball Chat and links the AVI corpus. It describes no frame syntax.
+- [Sample directory](https://samples.ffmpeg.org/V-codecs/ES07/) lists four AVI files. Its [checksum manifest](https://samples.ffmpeg.org/V-codecs/ES07/md5sum) records:
+
+  | File | MD5 |
+  | --- | --- |
+  | furby.avi | cdf37e785ca594a79f86417f24a53a5d |
+  | furby2.avi | 7a78542dd86fb869c36bbc4a3a6ab561 |
+  | furby3.avi | 574373458e958ff657bd85e4d58f2b65 |
+  | ricossurprise.avi | 1802619035c128446e79365db811ecb7 |
+
+  The checksums above are transcribed from the published manifest, not measured locally.
+- [Compn's decoder investigation](https://wiki.multimedia.cx/index.php/User:Compn#codecs_with_problems_loading) reports a DirectShow filter, `EStream7Decoder.dll` (MD5 `e8cf28a0b0589d9af97be1b41c2b0e20`), CLSID `609C770F-94D9-4DDF-B22A-68057164A8DD`, with BGR24 requested as output. The report explicitly describes corrupted video. It is an oracle lead, not a successful reference decode. Neither the VfW nor the QuickTime API in the issue is established by this evidence.
+
+No licence-compatible decoder or normative bitstream specification was located. The intended sourcing route is rung 2: derive an independent specification and vectors from a lawfully obtained vendor binary. Its source and redistribution rights have not been established; no binary or implementation code is included. The public descriptions at rung 4 suffice for identification, not for compression or decompression.
+
+### Established contract
+
+Given an AVI video stream with handler and BITMAPINFOHEADER compression set to the literal FourCC `ES07`, when the container is demuxed, then the stream retains that codec tag and the entire stream format chunk. Its packets remain opaque byte sequences; no payload interpretation is implied.
+
+Given those packets and that stream description, when remuxed into AVI, then the tag, format bytes and packet payloads remain unchanged. Given a request to decode or encode that stream, the registry must currently refuse it by its tag; it must not substitute a different codec. Synthetic bytes can test this container behavior only, never the ES07 coding syntax.
+
+### Unresolved requirements
+
+Obtain and identify the original decoder and its dependencies; establish its supported input media type and output layout, and capture trustworthy frame outputs for all four samples in an isolated oracle harness. Determine actual stream extradata, frame headers, entropy and prediction modes, reference-frame state, keyframe flags, repeat frames, dimension limits, and malformed-packet behavior. Confirm whether MOV sample descriptions exist and how they map to the codec. Derive and verify the encoder against the vendor decoder before claiming write support. Until then there are no codec-level known-answer vectors, verified writer, or viewer playback/save support. Retain the missing-format entry and do not register a placeholder codec.
