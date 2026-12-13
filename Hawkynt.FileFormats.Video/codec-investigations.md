@@ -3468,6 +3468,64 @@ recovered, with the evidence in `codec-investigations.md`, and it was deliberate
 half-working because a wrong block type in a still passage is indistinguishable from the codec working.
 
 
+## ViVD / SoftMedia ViVD V2 (issue #1501)
+
+### Evidence and limits
+
+- [MultimediaWiki: ViVD](https://wiki.multimedia.cx/index.php/ViVD) lists the FourCC `ViVD` and a
+  sample directory; it gives no compressed-frame description.
+- The [FFmpeg sample archive](https://samples.ffmpeg.org/V-codecs/ViVD/) and its
+  [MPlayer mirror](https://samples.mplayerhq.hu/V-codecs/ViVD/) list one AVI, `vivd.avi` (460 KiB
+  as rounded by the directory listing), with published
+  [MD5](https://samples.ffmpeg.org/V-codecs/ViVD/md5sum) `4d765542e2681ef1dc2b143278c8b20b`.
+  The [submission note](https://samples.ffmpeg.org/V-codecs/ViVD/readme.txt) identifies it as ViVD V2
+  and mentions a VfW DLL. The archive index and text were retrieved, but neither mirror's AVI bytes
+  could be retrieved for this investigation; its actual stream tag, geometry and frame data remain
+  unmeasured.
+- [MPlayer's codec configuration](https://fossies.org/linux/MPlayer/etc/codecs.conf) identifies
+  SoftMedia ViVD V2 with `GXVE` and `gxve`, using `ViVD2.dll`, and lists YUY2, YV12, I420,
+  YVU9, BGR32, BGR24 and BGR15 as output formats. Its
+  [VfW encoding guide](https://www.mplayerhq.hu/DOCS/HTML/en/menc-feat-video-for-windows.html)
+  names the same DLL as an encoder for `GXVE` and publishes MD5
+  `a7b4bf5cac630bb9262c3f80d8a773a1`.
+- The [binary codec archive](https://samples.mplayerhq.hu/drivers32/newcodecpack/) lists
+  `ViVD2.dll`; the DLL could not be retrieved or exercised here. This is a candidate oracle,
+  not proof that the literal `ViVD` tag is accepted by the same decoder.
+
+Sourcing: rung 1 (licence-compatible implementation) yielded no ViVD decoder or encoder.
+Rung 2 identifies the proprietary VfW binary above, for which no compatible redistribution grant
+or source has been established. Do not copy or ship the binary or its decompiled code. Rungs 3–4
+supply identification and output-format information, not the coded syntax. In particular no frame
+header, entropy coding, prediction, reference-frame rules or codec-private extension layout is
+specified. A decoder or writer cannot be derived from these facts alone. No claim is made that
+`ViVD` and `GXVE` are interchangeable compressed formats, or that a MOV sample entry exists.
+
+### Supported transport contract (not a pixel codec)
+
+Given an AVI declaring any of the literal FourCCs `ViVD`, `GXVE` or `gxve`, when the AVI
+reader demuxes it, then the stream retains its exact compression tag and handler, geometry and
+complete BITMAPINFOHEADER/opaque extension bytes, and nonempty coded packets retain their bytes
+and order. Given indexed packets with different keyframe flags, when they are muxed and demuxed
+again through the existing AVI writer and reader, then those flags survive without interpreting
+the compressed data. No codec-specific alias mapping is required by AVI: the tag is already
+carried verbatim.
+
+Given a stream with one of these tags, when decoding or encoding is requested, then the registry
+must refuse by FourCC until a real implementation exists. Synthetic transport fixtures are not
+ViVD compressed-frame test vectors. They prove no pixel reconstruction, keyframe syntax,
+delta-frame behavior or interoperability with the vendor.
+
+### Next evidence required
+
+Obtain the AVI and DLL from the archives, check the published digests, inspect the actual AVI
+stream header and packet boundaries, and use a 32-bit VfW host (or MPlayer's VfW driver) in an
+isolated environment to capture BGR24 output and frame hashes. Establish which tags the DLL
+accepts before claiming aliases. Probe intra/delta, dropped packets, dimensions and malformed
+inputs; derive an independent syntax specification and known-answer vectors before implementing
+managed decoding. Verify any encoder against that independent reader, not only a self-round-trip.
+Keep #1501 in the missing-format ledger until codec and viewer coverage are demonstrated.
+
+
 ---
 
 # Licence-compatible reference sources for blocked codecs
