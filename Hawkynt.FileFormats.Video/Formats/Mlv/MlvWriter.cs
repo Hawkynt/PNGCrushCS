@@ -8,6 +8,7 @@ using FileFormat.Core;
 namespace FileFormat.Mlv;
 
 /// <summary>Writes MLV v2.0 as a single recording file, preserving original coded packets.</summary>
+[VerifiedBy(ConformanceOracle.FFmpeg)]
 public sealed class MlvWriter : IVideoContainerWriter<MlvWriter> {
 
   private readonly MemoryStream _output = new();

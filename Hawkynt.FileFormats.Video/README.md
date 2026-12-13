@@ -76,7 +76,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [MPEG-DASH manifest (MPD)](https://en.wikipedia.org/wiki/Dynamic_Adaptive_Streaming_over_HTTP) | `Dash` | `.mpd` | ✅ | ✅ | ffmpeg | [ISO/IEC 23009-1](https://www.iso.org/standard/83314.html) / [FFmpeg `dashdec.c`](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/dashdec.c) |
 | [Smooth Streaming](https://en.wikipedia.org/wiki/Smooth_Streaming) | `SmoothStreaming` | `.ismc`, `.ism`, `.isml` | ✅ | ✅ | none | [FFmpeg `smoothstreamingenc.c`](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/smoothstreamingenc.c) |
 | [Motion JPEG stream](https://en.wikipedia.org/wiki/Motion_JPEG) | `Mjpeg` | `.mjpg`, `.mjpeg` | ✅ | ✅ | ffmpeg | [JPEG / ITU-T T.81](https://www.itu.int/rec/T-REC-T.81) |
-| [Magic Lantern Video](https://wiki.multimedia.cx/index.php/MLV) | `Mlv` | `.mlv`, `.m00`, `.m01` | ✅ | ✅ | none | [MLV v2.0 block layout](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Mlv/SPEC.md) |
+| [Magic Lantern Video](https://wiki.multimedia.cx/index.php/MLV) | `Mlv` | `.mlv`, `.m00`, `.m01` | ✅ | ✅ | ffmpeg | [MLV v2.0 block layout](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Mlv/SPEC.md) |
 | [MPEG elementary video stream](https://en.wikipedia.org/wiki/Elementary_stream) | `MpegVideo` | `.m1v`, `.m2v`, `.mpv`, `.mpeg1video`, `.mpeg2video`, `.m1v1`, `.m2v1` | ✅ | ✅ | none | [MPEG-1 Video](https://mpeg.chiariglione.org/standards/mpeg-1/video) / [MPEG-2 Video](https://mpeg.chiariglione.org/standards/mpeg-2/video) |
 | [YUV4MPEG2](https://wiki.multimedia.cx/index.php/YUV4MPEG2) | `Yuv4Mpeg` | `.y4m` | ✅ | ✅ | ffmpeg | [MultimediaWiki YUV4MPEG2](https://wiki.multimedia.cx/index.php/YUV4MPEG2) |
 | [Adobe Filmstrip](https://wiki.multimedia.cx/index.php/Adobe_Filmstrip) | `Filmstrip` | `.flm` | ✅ | ✅ | ffmpeg | [MultimediaWiki Adobe Filmstrip](https://wiki.multimedia.cx/index.php/Adobe_Filmstrip) |
@@ -297,7 +297,7 @@ mistaken for evidence.
 
 ### Not supported, and why
 
-- MLV: reads numbered sibling parts through `.m99` when opened from disk; writes a single recording. The byte-array API limits combined size. Unknown compression classes are retained for remux, not decoded. Repeated RAWI geometry changes are refused. LJ92 supports a single interleaved lossless scan; restart intervals, subsampling, reordered/multiple scans and point transforms are refused. Real camera corpus and independent FFmpeg checks are not yet verified; see [MLV scope](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Mlv/SPEC.md).
+- MLV: reads numbered sibling parts through `.m99` when opened from disk; writes a single recording. The byte-array API limits combined size. Unknown compression classes are retained for remux, not decoded. Repeated RAWI geometry changes are refused. LJ92 supports a single interleaved lossless scan; restart intervals, subsampling, reordered/multiple scans and point transforms are refused. The FFmpeg writer and FATE packet checks passed; real-camera pixel parity and further corpus coverage remain to be verified; see [MLV scope](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Mlv/SPEC.md).
 
 The package claims the whole domain, so a codec it does not decode is a stated result and not a
 silence. Every codec this table used to hold is decoded now. Each had been investigated against real

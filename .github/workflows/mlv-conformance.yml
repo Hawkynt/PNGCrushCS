@@ -9,6 +9,7 @@ on:
       - 'Hawkynt.FileFormats.Video/Codecs/MlvRawVideo*.cs'
       - 'Tests/Hawkynt.FileFormats.Video.Tests/Formats/Mlv/**'
       - 'Tests/Hawkynt.FileFormats.Video.Tests/EncoderOracleTests.cs'
+      - 'Tests/Hawkynt.FileFormats.Video.Tests/Tools/mlv-lj92-oracle.c'
       - '.github/workflows/mlv-conformance.yml'
   workflow_dispatch: {}
 
@@ -33,3 +34,10 @@ jobs:
         curl --fail --location --retry 2 --max-time 90 --output "$RUNNER_TEMP/mlv-samples/M19-0333-cut.MLV" https://fate-suite.ffmpeg.org/mlv/M19-0333-cut.MLV
         echo "MLV_SAMPLES=$RUNNER_TEMP/mlv-samples" >> "$GITHUB_ENV"
         ffmpeg -version | head -1
+        mkdir -p "$RUNNER_TEMP/mlv-lj92"
+        base=https://raw.githubusercontent.com/ilia3101/MLV-App/bef76ea59d4bbb80c8bcf3a5b608abb238cf0497/src/mlv/liblj92
+        for file in lj92.c lj92.h; do
+          curl --fail --location --retry 2 --max-time 60 --output "$RUNNER_TEMP/mlv-lj92/$file" "$base/$file"
+        done
+        cc -std=c17 -O2 -I"$RUNNER_TEMP/mlv-lj92" "$GITHUB_WORKSPACE/PNGCrushCS/Tests/Hawkynt.FileFormats.Video.Tests/Tools/mlv-lj92-oracle.c" "$RUNNER_TEMP/mlv-lj92/lj92.c" -o "$RUNNER_TEMP/mlv-lj92-oracle"
+        echo "MLV_LJ92_ORACLE=$RUNNER_TEMP/mlv-lj92-oracle" >> "$GITHUB_ENV"

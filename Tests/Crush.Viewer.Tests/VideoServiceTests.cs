@@ -200,7 +200,7 @@ public sealed class VideoServiceTests {
     var png = new FileInfo(Path.Combine(scratch.Directory.FullName, "first.png"));
     var exported = ConversionService.Convert(new FileInfo(target.FullName), FormatRegistry.GetEntry(ImageFormat.Png)!, png, overwrite: false);
     Assert.That(exported.Succeeded, Is.True, exported.Message);
-    Assert.That(FormatRegistry.Read(png)!.ToRgb24(), Is.EqualTo(expected[0]));
+    Assert.That(FormatRegistry.Read(new FileInfo(png.FullName))!.ToRgb24(), Is.EqualTo(expected[0]));
     Assert.That(first.Format, Is.EqualTo(PixelFormat.Cfa16));
   }
 

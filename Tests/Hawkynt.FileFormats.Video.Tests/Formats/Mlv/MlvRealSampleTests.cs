@@ -89,6 +89,59 @@ public sealed class MlvRealSampleTests {
     Assert.That((high << 16) | low, Is.EqualTo(0x937f8af3u), "Published FFmpeg FATE stream-copy CRC.");
   }
 
+  [TestCase(10)]
+  [TestCase(12)]
+  [TestCase(14)]
+  [Category("ExternalTool")]
+  public void ReferenceLibLJ92FramesDecodeExactly(int depth) {
+    var oracle = Environment.GetEnvironmentVariable("MLV_LJ92_ORACLE");
+    if (string.IsNullOrWhiteSpace(oracle) || !File.Exists(oracle))
+      Assert.Inconclusive("Set MLV_LJ92_ORACLE to the compiled liblj92 reference harness.");
+
+    var folder = Directory.CreateTempSubdirectory("mlv-lj92-");
+    try {
+      var path = Path.Combine(folder.FullName, "frame.lj92");
+      var start = new ProcessStartInfo(oracle!) {
+        RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false,
+      };
+      start.ArgumentList.Add(path);
+      start.ArgumentList.Add(depth.ToString(CultureInfo.InvariantCulture));
+      using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start liblj92.");
+      var stdout = process.StandardOutput.ReadToEndAsync();
+      var stderr = process.StandardError.ReadToEndAsync();
+      if (!process.WaitForExit(60_000)) {
+        process.Kill(entireProcessTree: true);
+        Assert.Fail("liblj92 timed out.");
+      }
+      Assert.That(process.ExitCode, Is.Zero, stdout.GetAwaiter().GetResult() + stderr.GetAwaiter().GetResult());
+
+      const int width = 32, height = 16;
+      var stream = new MediaStreamInfo {
+        Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("LJ92"),
+        Width = width, Height = height, BitsPerPixel = depth, TimeBase = new(1, 25), FrameRate = new(25, 1),
+      };
+      var jpeg = File.ReadAllBytes(path);
+      var mlv = VideoIO.Mux<MlvWriter>([stream], [new(0, jpeg, 0, 0, 1, true)]);
+      Assert.That(VideoFormatRegistry.ReadPackets(mlv).Single().Data.ToArray(), Is.EqualTo(jpeg));
+      var frame = VideoFormatRegistry.DecodeFrames(mlv).Single().Image;
+      var mask = (1u << depth) - 1;
+      Assert.Multiple(() => {
+        Assert.That(frame.Format, Is.EqualTo(PixelFormat.Cfa16));
+        Assert.That(frame.CfaInfo, Is.EqualTo(new RawCfaInfo(RawCfaPattern.Rggb, depth)));
+        Assert.That((frame.Width, frame.Height), Is.EqualTo((width, height)));
+        Assert.That(Enumerable.Range(0, width * height).Select(i =>
+          BinaryPrimitives.ReadUInt16LittleEndian(frame.PixelData.AsSpan(i * 2))),
+          Is.EqualTo(Enumerable.Range(0, width * height).Select(i => (ushort)((i % 7) switch {
+            0 => 0u,
+            1 => mask,
+            _ => ((uint)i * 1103515245u + 12345u) >> 12 & mask,
+          }))));
+      });
+    } finally {
+      folder.Delete(true);
+    }
+  }
+
   [Test]
   [Category("ExternalTool")]
   [Category("Slow")]

@@ -188,6 +188,13 @@ public sealed class EncoderOracleTests {
 
     FFmpegOracle.RequireAvailable();
 
+    if (container == "Mlv") {
+      // The exact Bayer samples, rather than a developed RGB picture, are the oracle
+      // for this sensor-data container. The same test also runs in focused MLV CI.
+      GivenWrittenPackedMlv_WhenFFmpegDecodes_ThenBayerSamplesMatch();
+      return;
+    }
+
     var (accepted, detail) = _AskFFmpegAboutContainer(container);
 
     Assert.That(accepted, Is.True,
@@ -403,6 +410,7 @@ public sealed class EncoderOracleTests {
     ("Pva", ".pva", "pva", static (streams, packets) => VideoIO.Mux<PvaWriter>(streams, packets)),
     ("Filmstrip", ".flm", null, static (streams, packets) => VideoIO.Mux<FileFormat.Filmstrip.FilmstripWriter>(streams, packets)),
     ("SerVideo", ".ser", null, static (streams, packets) => VideoIO.Mux<FileFormat.SerVideo.SerVideoWriter>(streams, packets)),
+    ("Mlv", ".mlv", "mlv", static (streams, packets) => VideoIO.Mux<FileFormat.Mlv.MlvWriter>(streams, packets)),
     ("Mxf", ".mxf", null, static (streams, packets) => VideoIO.Mux<FileFormat.Mxf.MxfWriter>(streams, packets)),
   ];
 
