@@ -297,7 +297,7 @@ mistaken for evidence.
 
 ### Not supported, and why
 
-- MLV: reads numbered sibling parts through `.m99` when opened from disk; writes a single recording. The byte-array API limits combined size. Unknown compression classes are retained for remux, not decoded. Repeated RAWI geometry changes are refused. Real camera corpus and independent FFmpeg checks are not yet verified; see [MLV scope](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Mlv/SPEC.md).
+- MLV: reads numbered sibling parts through `.m99` when opened from disk; writes a single recording. The byte-array API limits combined size. Unknown compression classes are retained for remux, not decoded. Repeated RAWI geometry changes are refused. LJ92 supports a single interleaved lossless scan; restart intervals, subsampling, reordered/multiple scans and point transforms are refused. Real camera corpus and independent FFmpeg checks are not yet verified; see [MLV scope](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Mlv/SPEC.md).
 
 The package claims the whole domain, so a codec it does not decode is a stated result and not a
 silence. Every codec this table used to hold is decoded now. Each had been investigated against real

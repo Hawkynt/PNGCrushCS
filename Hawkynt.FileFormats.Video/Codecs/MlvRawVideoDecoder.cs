@@ -69,8 +69,10 @@ public sealed class MlvRawVideoDecoder : IVideoCodecDecoder<MlvRawVideoDecoder> 
     var source = packet.Data.Span;
     byte[] output;
     if (this._stream.Codec == JpegTag) {
-      _CheckJpegGeometry(source, count, depth);
-      var decoded = LosslessJpegDecoder.Decode(packet.Data.ToArray());
+      var end = _CheckJpeg(source, count, depth);
+      // The shared decoder pads the bit reservoir at JPEG markers. End the bounded input
+      // before EOI so a short entropy stream throws instead of decoding invented zero bits.
+      var decoded = LosslessJpegDecoder.Decode(source[..end].ToArray());
       if (decoded.Precision != depth || decoded.Samples.Length != count)
         throw new InvalidDataException("LJ92 sample count or precision differs from RAWI.");
       output = new byte[count * 2];
@@ -103,38 +105,112 @@ public sealed class MlvRawVideoDecoder : IVideoCodecDecoder<MlvRawVideoDecoder> 
     return true;
   }
 
-  // Check the allocation dimensions before handing the JPEG to the shared decoder. MLV permits
-  // a reshaped JPEG raster as long as its interleaved sample count equals the sensor mosaic.
-  private static void _CheckJpegGeometry(ReadOnlySpan<byte> data, int count, int depth) {
+  // Validate every header before the shared decoder allocates its sample buffer.
+  // Magic Lantern's liblj92 writes one interleaved SOF3 scan with no point transform
+  // or restart markers. A reshaped raster is legal if the sample count is unchanged.
+  private static int _CheckJpeg(ReadOnlySpan<byte> data, int count, int depth) {
     if (data.Length < 4 || data[0] != 0xff || data[1] != 0xd8)
       throw new InvalidDataException("LJ92 packet does not start with JPEG SOI.");
+    Span<byte> componentIds = stackalloc byte[4];
+    var components = 0;
     var at = 2;
-    while (at < data.Length && data[at++] == 0xff) {
-      while (at < data.Length && data[at] == 0xff)
-        ++at;
-      if (at >= data.Length)
+    while (at <= data.Length - 4) {
+      if (data[at++] != 0xff)
         break;
       var marker = data[at++];
-      if (marker is 0xda or 0xd9)
-        break;
-      if (at > data.Length - 2)
-        break;
+      if (marker is 0xff or 0x00 or 0xd8 or 0xd9 or >= 0xd0 and <= 0xd7)
+        throw new InvalidDataException("Unexpected LJ92 marker before the scan.");
       var length = BinaryPrimitives.ReadUInt16BigEndian(data[at..]);
       if (length < 2 || length > data.Length - at)
-        break;
-      if (marker == 0xc3) {
-        if (length < 8)
-          break;
-        var height = BinaryPrimitives.ReadUInt16BigEndian(data[(at + 3)..]);
-        var width = BinaryPrimitives.ReadUInt16BigEndian(data[(at + 5)..]);
-        var components = data[at + 7];
-        if (data[at + 2] != depth || components is < 1 or > 4
-            || length != 8 + 3 * components || (long)width * height * components != count)
-          throw new InvalidDataException("LJ92 geometry or precision differs from RAWI.");
-        return;
-      }
+        throw new InvalidDataException("Invalid LJ92 segment length.");
+      var segment = data.Slice(at + 2, length - 2);
       at += length;
+      switch (marker) {
+        case 0xc3:
+          if (components != 0 || segment.Length < 6)
+            throw new InvalidDataException("Duplicate or truncated LJ92 frame header.");
+          var height = BinaryPrimitives.ReadUInt16BigEndian(segment[1..]);
+          var width = BinaryPrimitives.ReadUInt16BigEndian(segment[3..]);
+          components = segment[5];
+          if (segment[0] != depth || components is < 1 or > 4
+              || segment.Length != 6 + 3 * components || (long)width * height * components != count)
+            throw new InvalidDataException("LJ92 geometry or precision differs from RAWI.");
+          for (var i = 0; i < components; ++i) {
+            var id = segment[6 + i * 3];
+            if (componentIds[..i].Contains(id))
+              throw new InvalidDataException("Duplicate LJ92 component identifier.");
+            if (segment[7 + i * 3] != 0x11)
+              throw new NotSupportedException("LJ92 subsampled components are not supported.");
+            componentIds[i] = id;
+          }
+          break;
+        case 0xc4:
+          _CheckHuffmanTables(segment, depth);
+          break;
+        case 0xdd:
+          if (segment.Length != 2)
+            throw new InvalidDataException("Invalid LJ92 restart interval.");
+          if (BinaryPrimitives.ReadUInt16BigEndian(segment) != 0)
+            throw new NotSupportedException("LJ92 restart intervals are not supported.");
+          break;
+        case 0xda:
+          if (components == 0 || segment.Length != 4 + 2 * components || segment[0] != components)
+            throw new InvalidDataException("LJ92 scan does not contain all frame components.");
+          for (var i = 0; i < components; ++i)
+            if (segment[1 + i * 2] != componentIds[i] || (segment[2 + i * 2] & 15) != 0)
+              throw new NotSupportedException("LJ92 reordered components or AC tables are not supported.");
+          if (segment[^3] is < 1 or > 7 || segment[^2] != 0 || segment[^1] != 0)
+            throw new NotSupportedException("LJ92 requires a lossless predictor and zero point transform.");
+          var entropyBytes = 0L;
+          for (var i = at; i < data.Length; ++i) {
+            if (data[i] != 0xff) {
+              ++entropyBytes;
+              continue;
+            }
+            if (i + 1 >= data.Length)
+              break;
+            if (data[i + 1] == 0) {
+              ++entropyBytes;
+              ++i;
+              continue;
+            }
+            if (data[i + 1] == 0xd9) {
+              if (entropyBytes * 8 < count)
+                throw new InvalidDataException("Truncated LJ92 entropy data.");
+              return i;
+            }
+            throw new NotSupportedException("LJ92 additional scans or restart markers are not supported.");
+          }
+          throw new InvalidDataException("LJ92 scan is missing its EOI marker.");
+        default:
+          // Other SOF modes would describe a different JPEG coding process.
+          if (marker is >= 0xc0 and <= 0xcf && marker != 0xc8 && marker != 0xcc)
+            throw new NotSupportedException($"Unsupported LJ92 frame marker 0x{marker:X2}.");
+          break;
+      }
     }
-    throw new InvalidDataException("LJ92 packet has no valid lossless JPEG frame header.");
+    throw new InvalidDataException("LJ92 packet has no complete lossless JPEG scan.");
+  }
+
+  private static void _CheckHuffmanTables(ReadOnlySpan<byte> tables, int depth) {
+    while (!tables.IsEmpty) {
+      if (tables.Length < 17 || tables[0] > 3)
+        throw new InvalidDataException("Invalid LJ92 DC Huffman table header.");
+      var symbols = 0;
+      var slots = 1;
+      for (var i = 1; i <= 16; ++i) {
+        var n = tables[i];
+        slots = slots * 2 - n;
+        symbols += n;
+        if (slots < 0)
+          throw new InvalidDataException("Oversubscribed LJ92 Huffman table.");
+      }
+      if (symbols is < 1 or > 256 || symbols > tables.Length - 17)
+        throw new InvalidDataException("Truncated LJ92 Huffman symbols.");
+      foreach (var symbol in tables.Slice(17, symbols))
+        if (symbol > depth)
+          throw new InvalidDataException("LJ92 Huffman difference exceeds the sample precision.");
+      tables = tables[(17 + symbols)..];
+    }
   }
 }

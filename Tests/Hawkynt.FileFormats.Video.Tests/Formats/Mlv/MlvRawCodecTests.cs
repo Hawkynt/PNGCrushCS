@@ -40,6 +40,22 @@ public sealed class MlvRawCodecTests {
     Assert.That(Enumerable.Range(0, 16).Select(i => BinaryPrimitives.ReadUInt16LittleEndian(frame.PixelData.AsSpan(i * 2))), Is.All.EqualTo(8192));
   }
 
+  [Test]
+  [Category("Unit")]
+  public void GivenPrematureJpegEnd_WhenDecoded_ThenNoSamplesAreInvented() {
+    var jpeg = Convert.FromHexString("FFD8FFC40014000100000000000000000000000000000000FFC3000B0E0002000801011100FFDA000801010001000000FFD9");
+    var decoder = MlvRawVideoDecoder.Create(_Stream(14, "LJ92", 8, 2));
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, jpeg), out _));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenDuplicateJpegFrameHeader_WhenDecoded_ThenAllocationIsRefused() {
+    var jpeg = Convert.FromHexString("FFD8FFC40014000100000000000000000000000000000000FFC3000B0E0002000801011100FFC3000B0EFFFFFFFF01011100FFDA00080101000100000000FFD9");
+    var decoder = MlvRawVideoDecoder.Create(_Stream(14, "LJ92", 8, 2));
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, jpeg), out _));
+  }
+
   private static MediaStreamInfo _Stream(int depth, string tag, int width, int height) => new() {
     Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters(tag),
     Width = width, Height = height, BitsPerPixel = depth, TimeBase = new(1, 25), FrameRate = new(25, 1),
