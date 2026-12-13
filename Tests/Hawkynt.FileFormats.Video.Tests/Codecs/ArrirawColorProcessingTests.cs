@@ -64,10 +64,15 @@ public sealed class ArrirawColorProcessingTests {
   [Category("Unit")]
   public void CalibratedLogC4RenderDoesNotClip() {
     var frame = _Frame(13, RawCfaPattern.Grbg, "GRBG");
-    double[] calibration = [-0.001, 0, 0, 0, 0.001, 0, 0, 0, 1];
+    // LogC4 reaches code 1 at relative exposure 469.8. The calibrated blue
+    // exposure is 900, so this fixture actually exercises the super-white range.
+    double[] calibration = [-0.001, 0, 0, 0, 0.001, 0, 0, 0, 2];
     var rgb = ArrirawColorProcessing.RenderLogC4(frame, 256, 2, 1.5, calibration);
-    Assert.That(rgb[0], Is.LessThan(0));
-    Assert.That(rgb[2], Is.GreaterThan(1));
+    for (var i = 0; i < rgb.Length; i += 3) {
+      Assert.That(rgb[i], Is.EqualTo(-1.60165030554394).Within(1e-10));
+      Assert.That(rgb[i + 1], Is.EqualTo(0.2869514389966075).Within(1e-10));
+      Assert.That(rgb[i + 2], Is.EqualTo(1.0607674899412542).Within(1e-10));
+    }
   }
 
   [Test]
