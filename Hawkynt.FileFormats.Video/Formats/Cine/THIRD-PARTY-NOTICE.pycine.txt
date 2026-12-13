@@ -1,0 +1,5 @@
+pycine, https://github.com/ottomatic-io/pycine
+License: GNU Lesser General Public License, version 3.
+Source: pycine/linLUT.py; pycine/raw.py (layout cross-check).
+The numeric P10 linearization table is defined by Vision Research Cine File Format release 705, appendix 1; the transcription was cross-checked against the published pycine table. The packed reader is an independent MSB-first bit accumulator, not translated Python code.
+License: https://www.gnu.org/licenses/lgpl-3.0.html

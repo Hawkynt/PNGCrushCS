@@ -6084,3 +6084,5 @@ LGPL-3.0-or-later.
 ## Phantom Cine (#1562)
 
 Container implementation follows Vision Research Cine File Format release 705 and FFmpeg's LGPL-2.1-or-later `libavformat/cinedec.c`. See [SPEC.md](Formats/Cine/SPEC.md) and the adjacent third-party notice. Synthetic tests cover version 0/1 indexes, annotations, exposure tags, truncation and 8/16-bit raw packet copy. `EncoderOracleTests.PhantomCineWriterPreservesNativeSamples` compares new mono and Bayer clips against FFmpeg in native pixel formats. The test is not evidence of a successful run until CI executes it; real-camera corpus measurements and viewer validation remain outstanding.
+
+Raw pixel handling additionally uses the vendor P10 linearization table (release 705, appendix 1), with the numeric transcription and P12L packing checked against LGPL-3.0 pycine. CFA uses the shared native Cfa16 representation. No proprietary LEAD codec is claimed. Packed sample and viewer tests are included, but not yet run.

@@ -94,7 +94,7 @@ public sealed class CineContainer : IVideoContainerReader<CineContainer> {
       TimeBase = rate == 0 ? Rational.Unknown : new Rational(1, rate),
       DeclaredFrameCount = this.FrameCount,
       CodecPrivateData = _PixelDescription(this.Compression, bitCount, this.BitmapCompression,
-        this.ColorFilterArray, this.ActualBitDepth, height < 0 || settings.Length >= 0x2FC && _U32(settings, 0x2F8) != 0),
+        this.ColorFilterArray, this.ActualBitDepth, height < 0 || ((settings.Length >= 0x2FC && _U32(settings, 0x2F8) != 0) ^ (this.BitmapCompression is 0x100 or 0x400))),
       ContainerPrivateData = data[..this._index],
     };
   }
