@@ -47,6 +47,8 @@ internal enum MxfWrappingRule {
   D10,
   /// <summary>SMPTE ST 422 JPEG 2000: anything but 02 (clip) is frame or interlaced-frame wrapping.</summary>
   Jpeg2000,
+  /// <summary>SMPTE RDD 54: both packed and HDE ARRIRAW containers are frame-wrapped.</summary>
+  ArrirawFrame,
 }
 
 /// <summary>A picture or sound coding label and the codec code it maps to.</summary>
@@ -159,6 +161,9 @@ internal static class MxfLabels {
   /// <c>mxf_get_codec_ul</c> walks its tables.
   /// </remarks>
   internal static readonly MxfContainerLabel[] EssenceContainers = [
+    // SMPTE RDD 54:2022 Table 2: both ARRIRAW variants are frame-wrapped.
+    new([0x06, 0x0E, 0x2B, 0x34, 0x04, 0x01, 0x01, 0x0D, 0x0D, 0x01, 0x03, 0x01, 0x02, 0x22, 0x01, 0x00], 16, MediaStreamKind.Video, CodecTag.None, 14, MxfWrappingRule.ArrirawFrame),
+    new([0x06, 0x0E, 0x2B, 0x34, 0x04, 0x01, 0x01, 0x0D, 0x0D, 0x01, 0x03, 0x01, 0x02, 0x22, 0x02, 0x00], 16, MediaStreamKind.Video, CodecTag.None, 14, MxfWrappingRule.ArrirawFrame),
     // Pictures (FFmpeg mxf_picture_essence_container_uls).
     new([0x06, 0x0E, 0x2B, 0x34, 0x04, 0x01, 0x01, 0x07, 0x0D, 0x01, 0x03, 0x01, 0x02, 0x0C, 0x01, 0x00], 14, MediaStreamKind.Video, CodecTag.FromCharacters("mjp2"), 14, MxfWrappingRule.Jpeg2000),
     new([0x06, 0x0E, 0x2B, 0x34, 0x04, 0x01, 0x01, 0x02, 0x0D, 0x01, 0x03, 0x01, 0x02, 0x10, 0x60, 0x01], 14, MediaStreamKind.Video, CodecTag.FromCharacters("H264"), 15),
@@ -192,6 +197,12 @@ internal static class MxfLabels {
 
   /// <summary>Picture essence coding and sound compression labels (FFmpeg <c>ff_mxf_codec_uls</c>).</summary>
   internal static readonly MxfCodingLabel[] Codings = [
+    // SMPTE RDD 54:2022 Table 3. Each label names a different bitstream layout.
+    new([0x06, 0x0E, 0x2B, 0x34, 0x04, 0x01, 0x01, 0x0D, 0x04, 0x01, 0x02, 0x01, 0x02, 0x01, 0x01, 0x01], 16, CodecTag.FromCharacters("AR12"), "ARRIRAW 12-bit packed"),
+    new([0x06, 0x0E, 0x2B, 0x34, 0x04, 0x01, 0x01, 0x0D, 0x04, 0x01, 0x02, 0x01, 0x02, 0x01, 0x01, 0x02], 16, CodecTag.FromCharacters("AR1R"), "ARRIRAW 12-bit reverse packed"),
+    new([0x06, 0x0E, 0x2B, 0x34, 0x04, 0x01, 0x01, 0x0D, 0x04, 0x01, 0x02, 0x01, 0x02, 0x01, 0x01, 0x03], 16, CodecTag.FromCharacters("AR13"), "ARRIRAW 13-bit packed"),
+    new([0x06, 0x0E, 0x2B, 0x34, 0x04, 0x01, 0x01, 0x0D, 0x04, 0x01, 0x02, 0x01, 0x02, 0x01, 0x02, 0x01], 16, CodecTag.FromCharacters("AH12"), "ARRIRAW HDE 12-bit"),
+    new([0x06, 0x0E, 0x2B, 0x34, 0x04, 0x01, 0x01, 0x0D, 0x04, 0x01, 0x02, 0x01, 0x02, 0x01, 0x02, 0x02], 16, CodecTag.FromCharacters("AH13"), "ARRIRAW HDE 13-bit"),
     new([0x06, 0x0E, 0x2B, 0x34, 0x04, 0x01, 0x01, 0x03, 0x04, 0x01, 0x02, 0x02, 0x01, 0x01, 0x11, 0x00], 14, CodecTag.FromCharacters("MPG2"), "MPEG-2 MP@ML"),
     new([0x06, 0x0E, 0x2B, 0x34, 0x04, 0x01, 0x01, 0x01, 0x04, 0x01, 0x02, 0x02, 0x01, 0x02, 0x01, 0x01], 14, CodecTag.FromCharacters("MPG2"), "MPEG-2 D-10 (IMX)"),
     new([0x06, 0x0E, 0x2B, 0x34, 0x04, 0x01, 0x01, 0x03, 0x04, 0x01, 0x02, 0x02, 0x01, 0x03, 0x03, 0x00], 14, CodecTag.FromCharacters("MPG2"), "MPEG-2 MP@HL"),
@@ -253,6 +264,13 @@ internal static class MxfLabels {
     return true;
   }
 
+  /// <summary>Photosite precision identified by an RDD 54 picture coding label.</summary>
+  internal static int ArrirawPrecision(CodecTag codec) => codec.ToString() switch {
+    "AR12" or "AR1R" or "AH12" => 12,
+    "AR13" or "AH13" => 13,
+    _ => 0,
+  };
+
   /// <summary>Looks up the essence container a label names, or <c>null</c>.</summary>
   internal static MxfContainerLabel? FindContainer(ReadOnlySpan<byte> label) {
     foreach (var entry in EssenceContainers)
@@ -285,6 +303,8 @@ internal static class MxfLabels {
         if (value is 0x03 or 0x04)
           value -= 0x02;
         break;
+      case MxfWrappingRule.ArrirawFrame:
+        return MxfWrapping.Frame;
       case MxfWrappingRule.D10:
         if (value == 0x02)
           value = 0x01;

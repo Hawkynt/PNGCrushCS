@@ -219,6 +219,8 @@ public sealed class MxfContainer : IVideoContainerReader<MxfContainer> {
           + "the key the distributor issues, which a file reader does not have; refusing rather than returning ciphertext as frames.");
 
       if (track.Wrapping == MxfWrapping.Clip) {
+        if (track.IsArriraw)
+          throw new NotSupportedException("RDD 54 ARRIRAW must be frame-wrapped, not clip-wrapped.");
         foreach (var packet in this._CutClip(stream, track, element, counters, ptsTables))
           yield return packet;
         continue;
@@ -232,7 +234,15 @@ public sealed class MxfContainer : IVideoContainerReader<MxfContainer> {
       if (track.Info.Kind == MediaStreamKind.Audio && element.ItemType == 0x06 && element.ElementType == 0x10)
         data = _UnpackD10Aes3(data.Span, track.Info.Channels, track.Info.BitsPerSample);
 
-      yield return this._Packet(stream, track, data, counters, ptsTables);
+      ReadOnlyMemory<byte> padding = default;
+      if (track.IsArriraw) {
+        if (track.ImageStartOffset < 0 || track.ImageStartOffset >= data.Length)
+          throw new InvalidDataException($"MXF ARRIRAW stream {stream} has an invalid ImageStartOffset ({track.ImageStartOffset}) for a {data.Length}-byte picture element.");
+        padding = data[..(int)track.ImageStartOffset];
+        data = data[(int)track.ImageStartOffset..];
+      }
+
+      yield return this._Packet(stream, track, data, counters, ptsTables) with { ContainerPrivateData = padding };
     }
   }
 
@@ -957,6 +967,9 @@ public sealed class MxfContainer : IVideoContainerReader<MxfContainer> {
     var coding = MxfLabels.FindCoding(codingLabel);
     var codec = coding is { Codec.Value: not 0 } byCoding ? byCoding.Codec : containerEntry?.Codec ?? CodecTag.None;
 
+    var arrirawPrecision = MxfLabels.ArrirawPrecision(codec);
+    var isArriraw = arrirawPrecision != 0 || containerEntry?.WrappingRule == MxfWrappingRule.ArrirawFrame;
+
     // RDD 36 names the ProRes profile in byte 14 of its coding label.
     if (codec == CodecTag.FromCharacters("apcn") && codingLabel.Length >= 16 && codingLabel[12] == 0x03 && codingLabel[13] == 0x06)
       codec = MxfLabels.ProResTagForProfile(codingLabel[14]);
@@ -1036,7 +1049,7 @@ public sealed class MxfContainer : IVideoContainerReader<MxfContainer> {
         DeclaredFrameCount = duration > 0 ? duration : null,
         Width = Math.Max(0, width),
         Height = Math.Max(0, height),
-        BitsPerPixel = codec == CodecTag.FromCharacters("UYVY") ? 16 : codec == CodecTag.FromCharacters("v210") ? 20 : 0,
+        BitsPerPixel = isArriraw ? arrirawPrecision : codec == CodecTag.FromCharacters("UYVY") ? 16 : codec == CodecTag.FromCharacters("v210") ? 20 : 0,
         Name = name,
       },
       TrackNumber = trackNumber,
@@ -1048,6 +1061,8 @@ public sealed class MxfContainer : IVideoContainerReader<MxfContainer> {
       Duration = duration,
       IsEncrypted = encrypted,
       IsLongGop = isLongGop,
+      IsArriraw = isArriraw,
+      ImageStartOffset = isArriraw ? descriptor?.Int(0x3213) ?? 0 : 0,
     };
   }
 

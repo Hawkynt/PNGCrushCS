@@ -105,7 +105,7 @@ public sealed class ArrirawContainer : IVideoContainerReader<ArrirawContainer> {
     return [new() {
       Index = 0,
       Kind = MediaStreamKind.Video,
-      Codec = CodecTag.FromCharacters("ARRI"),
+      Codec = CodecTag.FromCharacters("AR12"),
       CodecId = "ARRIRAW",
       Width = frame.Width,
       Height = frame.Height,
@@ -135,6 +135,6 @@ public sealed class ArrirawContainer : IVideoContainerReader<ArrirawContainer> {
   /// <summary>Describe the picture stream in the common metadata model.</summary>
   public static VideoMetadata Metadata(ArrirawContainer container) {
     ArgumentNullException.ThrowIfNull(container);
-    return new() { Streams = [new(0, MediaStreamKind.Video, CodecTag.FromCharacters("ARRI"))] };
+    return new() { Streams = [new(0, MediaStreamKind.Video, CodecTag.FromCharacters("AR12"))] };
   }
 }

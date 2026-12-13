@@ -229,6 +229,8 @@ internal sealed class MxfTrack {
   public int BlockAlign { get; init; }
   public bool IsEncrypted { get; init; }
   public bool IsLongGop { get; init; }
+  public bool IsArriraw { get; init; }
+  public long ImageStartOffset { get; init; }
 
   /// <summary>Elements no declared track claims are still carried, as a stream of their own.</summary>
   public bool IsUnreferenced { get; init; }
