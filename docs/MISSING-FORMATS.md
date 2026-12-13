@@ -1082,7 +1082,7 @@ Lossless intermediate and uncompressed video codecs. Tracked in [#527](https://g
 | AMV3 lossless | Codec | `AMV3` | decode + encode | missing | low | [#1537](https://github.com/Hawkynt/PNGCrushCS/issues/1537) |
 | FastCodec (FCKK) | Codec | `FCKK` | decode + encode | missing | low | [#1539](https://github.com/Hawkynt/PNGCrushCS/issues/1539) |
 | Forward Uncompressed | Codec | `.avi` | decode + encode | missing | low | [#1540](https://github.com/Hawkynt/PNGCrushCS/issues/1540) |
-| IgCodec (IGC1-IGC4) | Codec | `IGC1`, `IGC2`, `IGC3` | decode + encode | missing | low | [#1542](https://github.com/Hawkynt/PNGCrushCS/issues/1542) |
+| IgCodec (IGC1-IGC4) | Codec | `IGC1`, `IGC2`, `IGC3`, `IGC4` | decode + encode | missing | low | [#1542](https://github.com/Hawkynt/PNGCrushCS/issues/1542) |
 | Luna Lossless Video Codec (LR1A, LY1A) | Codec | `LR1A`, `LY1A` | decode + encode | missing | low | [#1543](https://github.com/Hawkynt/PNGCrushCS/issues/1543) |
 | Microcosm (Mczm) | Codec | `Mczm` | decode + encode | missing | low | [#1544](https://github.com/Hawkynt/PNGCrushCS/issues/1544) |
 | Toponoky (LCKK) | Codec | `LCKK` | decode + encode | missing | low | [#1547](https://github.com/Hawkynt/PNGCrushCS/issues/1547) |
