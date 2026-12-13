@@ -18,6 +18,7 @@ With native two-byte configuration or the codec ID motionpixels, write independe
 
 ## Observable behaviour
 
+- Given INTRO.MVI or INTRO-partial.MVI, when the test-only container splitter supplies the coded packets, then each reconstructed RGB555 word matches FFmpeg's native decode. The partial FATE file compares only complete packets.
 - Given a native fill packet, when decoded, then its rectangle colours are reconstructed exactly in RGB555.
 - Given a retained picture or an empty packet, when decoded, then unchanged samples persist.
 - Given different Huffman trees on successive native frames, when decoded, then each frame uses only its own tree.
