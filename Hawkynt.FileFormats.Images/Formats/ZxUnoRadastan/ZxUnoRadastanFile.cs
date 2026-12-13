@@ -5,7 +5,13 @@ using FileFormat.Core;
 namespace FileFormat.ZxUnoRadastan;
 
 /// <summary>ZX-Uno Radastan 128×96 screen with a sixteen-entry G3R3B2 palette.</summary>
-[FormatDetectionPriority(2000)]
+/// <remarks>
+/// The file is nothing but 6160 bytes, so it makes no claim during content detection: a size-only
+/// match outranked the extension of every other headerless format that happens to write 6160 bytes
+/// (Apollo HDRU, BFX Bitware, Calamus, Everex fax and compressed Paint Shop among them). It is found
+/// through <c>.rad</c> instead, after Radiance has had its turn at that extension.
+/// </remarks>
+[VerifiedBy(ConformanceOracle.Recoil2Png)]
 public readonly record struct ZxUnoRadastanFile
   : IImageFormatReader<ZxUnoRadastanFile>, IImageToRawImage<ZxUnoRadastanFile>,
     IImageFromRawImage<ZxUnoRadastanFile>, IImageFormatWriter<ZxUnoRadastanFile>,
@@ -20,7 +26,6 @@ public readonly record struct ZxUnoRadastanFile
   static VideoMode[] IImageFormatMetadata<ZxUnoRadastanFile>.VideoModes => [
     new("Radastan", [(_NATIVE_WIDTH * 2, _NATIVE_HEIGHT * 2)], [_COLORS])
   ];
-  static bool? IImageFormatMetadata<ZxUnoRadastanFile>.MatchesSignature(ReadOnlySpan<byte> header) => _IsScreen(header);
 
   public int Width => _NATIVE_WIDTH * 2;
   public int Height => _NATIVE_HEIGHT * 2;

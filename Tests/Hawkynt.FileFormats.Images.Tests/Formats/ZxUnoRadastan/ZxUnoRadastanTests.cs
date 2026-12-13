@@ -21,7 +21,8 @@ public sealed class ZxUnoRadastanTests {
     Assert.That(raw.PixelData[256..260], Is.EqualTo(new byte[] { 1, 1, 2, 2 }));
     Assert.That(raw.ToRgb24()[..12], Is.EqualTo(new byte[] { 255, 0, 0, 255, 0, 0, 0, 255, 255, 0, 255, 255 }));
     Assert.That(ZxUnoRadastanFile.ToBytes(file), Is.EqualTo(bytes));
-    Assert.That(FormatRegistry.DetectFromBytes(bytes), Is.EqualTo(ImageFormat.ZxUnoRadastan));
+    // Headerless: content detection must not claim every 6160-byte file.
+    Assert.That(FormatRegistry.DetectFromBytes(bytes), Is.Not.EqualTo(ImageFormat.ZxUnoRadastan));
     Assert.That(ZxUnoRadastanFile.ReadImageInfo(bytes)!.Value.BitsPerPixel, Is.EqualTo(4));
     Assert.Throws<InvalidDataException>(() => ZxUnoRadastanFile.FromSpan(bytes[..^1]));
     "#?RADIANCE"u8.CopyTo(bytes);
@@ -41,6 +42,22 @@ public sealed class ZxUnoRadastanTests {
     var decoded = ZxUnoRadastanFile.ToRawImage(ZxUnoRadastanFile.FromSpan(
       ZxUnoRadastanFile.ToBytes(ZxUnoRadastanFile.FromRawImage(raw))));
     Assert.That(decoded.ToRgb24(), Is.EqualTo(raw.ToRgb24()));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void RadExtensionReachesRadastanAfterRadiance() {
+    var bytes = new byte[6160];
+    bytes[0] = 0x12;
+    bytes[6145] = 0x1C;
+    bytes[6146] = 0xE3;
+    var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".rad");
+    try {
+      File.WriteAllBytes(path, bytes);
+      var read = FormatRegistry.Read(new FileInfo(path));
+      Assert.That(read, Is.Not.Null);
+      Assert.That(read!.ToRgb24(), Is.EqualTo(ZxUnoRadastanFile.ToRawImage(ZxUnoRadastanFile.FromSpan(bytes)).ToRgb24()));
+    } finally { File.Delete(path); }
   }
 
   [Test]
