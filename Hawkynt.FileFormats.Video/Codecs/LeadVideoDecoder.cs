@@ -126,7 +126,7 @@ public sealed class LeadVideoDecoder : IVideoCodecDecoder<LeadVideoDecoder> {
     return true;
   }
 
-  private static void _DecodeBlock(ref MpegBitReader bits, scoped Span<int> block, ref short predictor,
+  private static void _DecodeBlock(ref MpegBitReader bits, scoped Span<int> block, scoped ref short predictor,
     bool chroma, bool chromaQuant, int quality) {
     block.Clear();
     var dc = chroma ? LeadTables.ChromaDc : LeadTables.LumaDc;
