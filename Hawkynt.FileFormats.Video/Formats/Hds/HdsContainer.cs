@@ -29,7 +29,7 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
   public static bool? MatchesSignature(ReadOnlySpan<byte> header) {
     if (header.Length >= 8) {
       var type = header.Slice(4, 4);
-      if (type.SequenceEqual("afra"u8))
+      if (type.SequenceEqual("afra"u8) || type.SequenceEqual("abst"u8))
         return true;
       // mdat alone is also an ISO media box. Require at least one complete, unfiltered FLV
       // tag with a matching trailing size. The registry supplies only the first 4096 bytes.
@@ -224,7 +224,7 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
       var bootstrapBytes = (string?)bootstrap.Attribute("url") is { } bootstrapUrl
         ? ManifestResources.Fetch(ManifestResources.Resolve(bootstrapUrl, basis))
         : _Base64(bootstrap.Value, "bootstrapInfo");
-      var table = HdsBootstrap.Parse(bootstrapBytes);
+      var table = HdsBootstrap.Parse(bootstrapBytes, (string?)item.Attribute("qualitySegmentUrlModifier"));
       var prefix = ManifestResources.Resolve(url, basis);
 
       using var output = new MemoryStream();
@@ -236,7 +236,7 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
         var uri = new Uri(prefix);
         if (!uri.IsFile)
           throw new NotSupportedException($"HDS media uses {uri.Scheme}: resources; download the presentation first.");
-        var named = new UriBuilder(uri) { Path = uri.LocalPath + suffix }.Uri.AbsoluteUri;
+        var named = new Uri(uri.GetLeftPart(UriPartial.Path) + suffix + uri.Query).AbsoluteUri;
         _AppendFragment(output, ManifestResources.Fetch(named));
       }
       flvs.Add(FlvReader.FromBytes(_FinishFlv(output)));
@@ -292,6 +292,9 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
         case "skip":
         case "ftyp":
         case "moov":
+        case "styp":
+        case "sidx":
+        case "mfra":
         case "rtmp":
           break;
         default:
