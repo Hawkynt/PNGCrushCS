@@ -76,7 +76,7 @@ public sealed class Mv30VideoDecoder : IVideoCodecDecoder<Mv30VideoDecoder> {
     _Require(data.Length - position >= modeSize, "mode partition");
     var modes = data.Slice(position, modeSize);
     var reader = new MpegBitReader(data[(position + modeSize)..]);
-    var vectors = inter ? Mv30Coding.ReadValues(ref reader, vectorCount * 2) : [];
+    var vectors = inter ? Mv30Coding.ReadValues(ref reader, vectorCount * 2) : Array.Empty<int>();
     var intraTables = new[] { Mv30Coding.QuantTable(quality, false), Mv30Coding.QuantTable(quality, true) };
     var interTables = new[] { Mv30Coding.QuantTable(interQuality, false), Mv30Coding.QuantTable(interQuality, true) };
     var lumaSize = this._width * this._height;

@@ -84,15 +84,49 @@ public sealed class Mv30VideoCodecTests {
     Assert.That(second.PixelData.Take(32), Is.EqualTo(Enumerable.Repeat((byte)136, 16).Concat(Enumerable.Repeat((byte)128, 16))));
   }
 
+  [TestCase(2)]
+  [TestCase(3)]
+  [Category("Unit")]
+  public void ReducedAndFullDctModesDecodeHorizontalFrequency(int mode) {
+    var decoder = Mv30VideoDecoder.Create(_Stream());
+    // DC=0, horizontal frequency=32, all remaining coefficients zero.
+    byte[] packet = mode == 2
+      ? [100, 0, 0, 0, 2, 0, 2, 0, 0, 4, 3, 192, 2]
+      : [100, 0, 0, 0, 2, 0, 3, 0, 0, 64, 3, 192, 29, 64];
+    Assert.That(decoder.TryDecode(new(0, packet), out var frame), Is.True);
+    byte[] expected = [134, 133, 131, 129, 126, 124, 122, 122];
+    for (var y = 0; y < 8; ++y)
+      Assert.That(frame.PixelData.Skip(y * 16).Take(8), Is.EqualTo(expected));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void PredictedDcResidualAndInvalidMotionPreserveReference() {
+    var decoder = Mv30VideoDecoder.Create(_Stream());
+    Assert.That(decoder.TryDecode(new(0, _Neutral), out _), Is.True);
+    // Zero vector, mode 1 in the first luma block, DC residual 64 at quality 100.
+    byte[] residual = [100, 0, 1, 0, 2, 0, 1, 0, 1, 1, 0, 4, 0, 4, 3, 224, 0];
+    Assert.That(decoder.TryDecode(new(0, residual), out var frame), Is.True);
+    Assert.That(frame.PixelData.Take(16), Is.EqualTo(Enumerable.Repeat((byte)136, 8).Concat(Enumerable.Repeat((byte)128, 8))));
+    // A +16 horizontal vector points outside this 16x16 reference.
+    byte[] invalid = [100, 0, 1, 0, 0, 0, 1, 0, 0x11, 224, 0, 0, 0, 0];
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, invalid), out _));
+    Assert.That(decoder.TryDecode(new(0, _Copy), out var repeated), Is.True);
+    Assert.That(repeated.PixelData, Is.EqualTo(frame.PixelData));
+  }
+
   [Test]
   [Category("Unit")]
   public void QualityIsCarriedInThePacket() {
     var stream = _Stream();
-    var source = new RawImage { Width = 16, Height = 16, Format = PixelFormat.Yuv420P8, PixelData = Enumerable.Repeat((byte)140, 384).ToArray() };
+    var source = new RawImage { Width = 16, Height = 16, Format = PixelFormat.Yuv420P8, PixelData = Enumerable.Repeat((byte)141, 384).ToArray() };
     foreach (var quality in new[] { 25, 100 }) {
       var encoder = Mv30VideoEncoder.Create(stream, quality);
       Assert.That(encoder.TryEncode(source, 0, out var packet), Is.True);
       Assert.That(packet.Data.Span[0], Is.EqualTo(quality));
+      var decoder = Mv30VideoDecoder.Create(encoder.DescribeStream());
+      Assert.That(decoder.TryDecode(packet, out var decoded), Is.True);
+      Assert.That(decoded.PixelData[0], Is.EqualTo(quality == 25 ? 140 : 141));
     }
   }
 }
