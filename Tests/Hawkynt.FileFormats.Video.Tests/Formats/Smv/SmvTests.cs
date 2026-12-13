@@ -69,8 +69,8 @@ public sealed class SmvTests {
   public void StackedJpeg_ProducesVisibleFramesInOrderAndSupportsIndependentSeek() {
     var bytes = _Fixture();
     Assert.That(VideoFormatRegistry.Detect(bytes), Is.EqualTo(VideoFormat.Smv));
-    var stream = VideoFormatRegistry.ReadStreams(bytes).Single();
-    var packets = VideoFormatRegistry.ReadPackets(bytes).ToArray();
+    var stream = VideoFormatRegistry.ReadStreams(bytes).Single(s => s.Kind == MediaStreamKind.Video);
+    var packets = VideoFormatRegistry.ReadPackets(bytes, stream.Index).ToArray();
     Assert.That(packets.Select(p => p.PresentationTimestamp), Is.EqualTo(new long?[] { 0, 1, 2 }));
     Assert.That(packets[0].Data.Equals(packets[1].Data), Is.True);
     var decoder = SmvVideoDecoder.Create(stream);
@@ -97,18 +97,18 @@ public sealed class SmvTests {
     Assert.That(packets.Count, Is.EqualTo(3));
     var bytes = VideoIO.Mux<SmvWriter>([encoder.DescribeStream()], packets);
     var container = SmvContainer.FromBytes(bytes);
-    var stream = SmvContainer.Streams(container).Single();
+    var stream = SmvContainer.Streams(container).Single(s => s.Kind == MediaStreamKind.Video);
     Assert.That(stream.DeclaredFrameCount, Is.EqualTo(3));
     var decoder = SmvVideoDecoder.Create(stream);
     var iFrame = 0;
-    foreach (var packet in SmvContainer.ReadPackets(container)) {
+    foreach (var packet in SmvContainer.ReadPackets(container, stream.Index)) {
       Assert.That(decoder.TryDecode(packet, out var picture), Is.True);
       Assert.That((picture.Width, picture.Height), Is.EqualTo((width, height)));
       // Constant grey avoids chroma resampling; allow quantisation and IDCT rounding.
       Assert.That(picture.ToRgb24()[0], Is.EqualTo(levels[iFrame++]).Within(8));
     }
     Assert.That(iFrame, Is.EqualTo(3));
-    Assert.That(VideoIO.Mux<SmvWriter>([stream], SmvContainer.ReadPackets(container)), Is.EqualTo(bytes));
+    Assert.That(VideoIO.Mux<SmvWriter>(SmvContainer.Streams(container), SmvContainer.ReadPackets(container)), Is.EqualTo(bytes));
   }
 
   [Test]
