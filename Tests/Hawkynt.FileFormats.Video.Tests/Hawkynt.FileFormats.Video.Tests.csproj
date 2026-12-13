@@ -75,4 +75,10 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Jpeg2000\Fixtures\grey-default.j2k">
+      <Link>Fixtures\R3d\grey-default.j2k</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
 </Project>

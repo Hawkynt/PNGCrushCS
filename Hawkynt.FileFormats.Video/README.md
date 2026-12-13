@@ -118,7 +118,7 @@ registry generator, and held to what it says by
 which writes a clip into the container and requires the named tool to decode a frame of it back at
 the size that went in.
 
-R3D is read-only: RED1 atom demux, opaque REDCODE frames and signed 32-bit big-endian PCM. RED2, proprietary timecode/metadata interpretation, REDCODE decoding, and R3D mux are not supported. Numbered segments and RMD presence are handled by the typed file reader; byte-only opening reads one part, and `.rdc` clip directories must be opened through their R3D file. Real-camera interoperability remains unverified. See the [R3D specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/R3d/SPEC.md).
+R3D is read-only: RED1 atom demux, opaque REDCODE frames and signed 32-bit big-endian PCM. RED2, proprietary timecode/metadata interpretation, REDCODE decoding, and R3D mux are not supported. Numbered segments and RMD presence are handled by the typed file reader, which scans headers and loads atom bodies on demand; byte-only opening reads one part, and `.rdc` clip directories must be opened through their R3D file. Real-camera interoperability remains unverified. See the [R3D specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/R3d/SPEC.md).
 
 ### Codec support
 
