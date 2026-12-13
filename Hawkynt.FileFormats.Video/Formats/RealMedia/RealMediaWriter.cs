@@ -308,7 +308,7 @@ public sealed class RealMediaWriter : IVideoContainerWriter<RealMediaWriter> {
       return;
     }
     ContainerWriterTools.WriteUInt16BigEndian(output, checked((ushort)(value >> 16)));
-    ContainerWriterTools.WriteUInt16BigEndian(output, checked((ushort)value));
+    ContainerWriterTools.WriteUInt16BigEndian(output, (ushort)(value & 0xFFFF));
   }
 
   private static void _WriteCodec(Stream output, CodecTag codec) {
