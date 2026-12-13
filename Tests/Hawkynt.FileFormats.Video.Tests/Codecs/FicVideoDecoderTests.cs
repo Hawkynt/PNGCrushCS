@@ -12,21 +12,21 @@ public sealed class FicVideoDecoderTests {
 
   [Test]
   [Category("Unit")]
-  public void NeutralIntraPictureIsRegisteredAndDecoded() {
+  public void ZeroIntraPictureIsRegisteredAndDecoded() {
     var stream = _Stream(16, 16);
     Assert.That(VideoFormatRegistry.CanDecode(stream), Is.True);
     var decoder = FicVideoDecoder.Create(stream);
     Assert.That(decoder.TryDecode(new(0, _Packet([0, 0, 0, 0, 0, 0])), out var frame), Is.True);
     Assert.That(frame.Format, Is.EqualTo(PixelFormat.Yuv420P8));
-    Assert.That(frame.PixelData, Is.EqualTo(Enumerable.Repeat((byte)128, 384).ToArray()));
+    Assert.That(frame.PixelData, Is.EqualTo(Enumerable.Repeat((byte)0, 384).ToArray()));
   }
 
   [Test]
   [Category("Unit")]
   public void SkipsAndRepeatPreservePreviousPicture() {
     var decoder = FicVideoDecoder.Create(_Stream(16, 16));
-    // First block: count 1, signed Exp-Golomb +1 (010); five neutral blocks.
-    Assert.That(decoder.TryDecode(new(0, _Packet([1, 0x40, 0, 0, 0, 0, 0])), out var first), Is.True);
+    // First block: count 1, signed Exp-Golomb +8 (000010000); five neutral blocks.
+    Assert.That(decoder.TryDecode(new(0, _Packet([1, 0x08, 0, 0, 0, 0, 0, 0])), out var first), Is.True);
     Assert.That(decoder.TryDecode(new(0, _Packet([0xFC, 0])), out var second), Is.True);
     var repeat = _Packet([0, 0]);
     repeat[17] = 1;
@@ -42,7 +42,7 @@ public sealed class FicVideoDecoderTests {
     Assert.That(decoder.TryDecode(new(0, _Packet([0, 0, 0, 0, 0, 0])), out var frame), Is.True);
     Assert.That(frame.Width, Is.EqualTo(10));
     Assert.That(frame.Height, Is.EqualTo(6));
-    Assert.That(frame.PixelData, Is.EqualTo(Enumerable.Repeat((byte)128, 90).ToArray()));
+    Assert.That(frame.PixelData, Is.EqualTo(Enumerable.Repeat((byte)0, 90).ToArray()));
   }
 
   [Test]
