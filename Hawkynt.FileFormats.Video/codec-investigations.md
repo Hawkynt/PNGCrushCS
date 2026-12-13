@@ -3654,6 +3654,22 @@ No external code, tables, binary or figures have been copied. The algorithm pape
 as factual descriptions. The actual trained codebook vectors are not published in the paper;
 training replacements would produce a different codec.
 
+### Additional recovery leads
+
+The [virtual and remote laboratories report](https://www.academia.edu/24594847/The_Potential_contribution_of_virtual_and_remote_laboratories_to_the_development_of_a_shared_virtual_learning_environment),
+section 4.4.3.1, describes a downloadable Java SCT decoder applet and video files served over HTTP,
+as well as a browser plug-in. The [Orange HSCSD videophone project retrospective](https://www.engagingwithcommunications.com/publications/THG_Papers/Orange_Video_phone/orange_hscsd_videophone.html)
+records Windows 95, Unix and StrongARM implementations and the later Windows CE product, shipped
+with PC software. The November 1999 issue of
+[Electronics and Beyond, pp. 69–70](https://www.worldradiohistory.com/UK/Mapelin/Maplin-Electronics-1999-11.pdf)
+identifies the historical project host as `www.sct.cs.strath.ac.uk`.
+
+These are candidate routes to recovering an independent decoder and encoded samples. Archive
+index and snapshot requests for the historical host were inaccessible during this investigation;
+no applet, installer, firmware or sample was obtained. Their relationship to the precise SCT4
+FourCC variant remains unestablished. Do not equate the research codec, the web delivery format
+or the videophone transport with SCT4 without byte-level evidence.
+
 ### Observable contract at the evidence boundary
 
 The existing container API uses a raw four-byte `CodecTag`, not a list of supported codecs.
