@@ -24,13 +24,13 @@ S sync records and R markers are navigational; Q/K are optional indexes, which a
 trusted for packet traversal. Unknown record types are refused by name.
 
 The reader exposes header fields and a lazy, repeatable packet walk with millisecond time
-base, stream order video/audio/text, and a scan-based keyframe lookup. The file header and
+base, stream order video/audio/text, and a validated, cached keyframe lookup. The file header and
 initial X are retained on the first stream for NUV-to-NUV muxing. The muxer regenerates counts,
 clears stale Q/K offsets, writes D and X where needed, and copies payloads without decoding. A VFW BITMAPINFOHEADER supplied by the existing MPEG-4 encoder is stripped from D/F; the VOP packets already contain their VOL configuration.
 It accepts native NUV and MythTV MPEG-4 Part 2, PCM and MP3, and opaque NUV text. New
 recordings use MythTV when an extended header is needed. Original native packets cannot be promoted to MythTV RJPG without adding the codec's secondary frame headers; such a mux is refused. Timestamps must be representable
 as nonnegative integral milliseconds; reordered DTS/PTS and unsupported streams are refused.
-Source sync/index records are not reproduced; keyframe lookup scans actual V records.
+Source sync/index records are not reproduced. A MythTV Q table contains 12-byte entries (signed 64-bit file offset, signed 32-bit keyframe number); K contains 8-byte adjustment entries (signed 32-bit adjustment, signed 32-bit keyframe number). Q offsets refer to a seek marker, a following S/V sync record, or the V record itself. On the first seek, validate offsets against actual record boundaries, monotonic keyframe numbers and safe video restart points. The keyframe cache includes any safe V records not covered by Q. A malformed table falls back to the same scan-built index; subsequent seeks binary-search actual packet millisecond timestamps, so K corrections to frame ordinals cannot distort timestamp lookup. Native decoder state updates remain non-seekable.
 RTjpeg and LZO pixel decoding/encoding are a separate codec concern (#1474).
 
 ## Observable behaviour
@@ -40,6 +40,7 @@ RTjpeg and LZO pixel decoding/encoding are a separate codec concern (#1474).
 - Given native and MPEG-4 video records, when walking packets, then only native NUV retains
   its codec-required header; PCM, MP3 and text keep their payload and millisecond timecodes.
 - Given a seek marker or bad index, when walking, then actual packet boundaries are used.
+- Given a Q table pointing to real sync records, when seeking, then its offsets resolve to actual V records; given a bogus offset, fall back to the scan-built keyframe cache.
 - Given valid packets, when muxing and opening, then data, stream descriptions, timestamps
   and key flags survive packet copy; unsupported streams and unrepresentable timestamps fail.
 - Given an incomplete record, when walking, then InvalidDataException is raised.
@@ -50,5 +51,5 @@ Rung 1: FFmpeg libavformat/nuv.c, copyright 2006 Reimar Doeffinger, LGPL-2.1-or-
 https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/nuv.c (header and packet semantics).
 Also consulted https://wiki.multimedia.cx/index.php/Nuppelvideo and VLC's GPL demuxer
 (https://github.com/videolan/vlc/blob/master/modules/demux/nuv.c) for wire facts only;
-no VLC implementation code is reused. Independent fixtures are still needed from
+no VLC implementation code is reused. MythTV fixes/0.22 format.h and NuppelVideoRecorder.cpp establish the Q/K structures and sync-record offsets; GPL implementation code is not reused. Independent fixtures are still needed from
 https://samples.ffmpeg.org/nuv/. No external conformance claim until measured.

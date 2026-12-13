@@ -113,6 +113,42 @@ public sealed class NuvContainerTests {
     Assert.That(copied.Select(p => p.Data.ToArray()), Is.EqualTo(packets.Select(p => p.Data.ToArray())));
   }
 
+  [TestCase(false)]
+  [TestCase(true)]
+  [Category("Unit")]
+  public void GivenMythSeekTable_WhenSeeking_ThenValidateOffsetsAndFallBackIfDamaged(bool damaged) {
+    var header = _Header(true);
+    var extension = new byte[512];
+    "XVID"u8.CopyTo(extension.AsSpan(4));
+    "RAWA"u8.CopyTo(extension.AsSpan(8));
+    BinaryPrimitives.WriteInt32LittleEndian(extension.AsSpan(12), 44100);
+    BinaryPrimitives.WriteInt32LittleEndian(extension.AsSpan(16), 16);
+    BinaryPrimitives.WriteInt32LittleEndian(extension.AsSpan(20), 2);
+    var configuration = _Record('D', 'F', 0, 0, []);
+    var marker = "RTjjjjjjjjjj"u8.ToArray();
+    var sync = _Record('S', 'V', 0, 0, []);
+    var first = _Record('V', '4', 0, 0, [1]);
+    var delta = _Record('V', '4', 1, 40, [2]);
+    var second = _Record('V', '4', 0, 80, [3]);
+    var firstOffset = 72 + configuration.Length + 12 + extension.Length;
+    var secondOffset = firstOffset + marker.Length + sync.Length + first.Length + delta.Length;
+    var tableOffset = secondOffset + marker.Length + sync.Length + second.Length;
+    BinaryPrimitives.WriteInt64LittleEndian(extension.AsSpan(60), tableOffset);
+    var table = new byte[24];
+    BinaryPrimitives.WriteInt64LittleEndian(table, firstOffset + marker.Length);
+    BinaryPrimitives.WriteInt64LittleEndian(table.AsSpan(12), damaged ? secondOffset + 1 : secondOffset + marker.Length);
+    BinaryPrimitives.WriteInt32LittleEndian(table.AsSpan(20), 1);
+    byte[] file = [..header, ..configuration, .._Record('X', '0', 0, 0, extension),
+      ..marker, ..sync, ..first, ..delta, ..marker, ..sync, ..second, .._Record('Q', '0', 0, 0, table)];
+    var container = NuvContainer.FromBytes(file);
+    Assert.Multiple(() => {
+      Assert.That(container.HasValidSeekTable, Is.EqualTo(!damaged));
+      Assert.That(container.FindKeyFrame(79)!.Value.Data.ToArray(), Is.EqualTo(new byte[] { 1 }));
+      Assert.That(container.FindKeyFrame(80)!.Value.Data.ToArray(), Is.EqualTo(new byte[] { 3 }));
+      Assert.That(container.FindKeyFrame(0)!.Value.PresentationTimestamp, Is.Zero);
+    });
+  }
+
   private static byte[] _Header(bool myth) {
     var header = new byte[72];
     (myth ? "MythTVVideo\0"u8 : "NuppelVideo\0"u8).CopyTo(header);
