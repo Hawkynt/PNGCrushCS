@@ -6636,3 +6636,12 @@ Sourcing rung 1: Paul B Mahol's LGPL-2.1-or-later [FFmpeg decoder](https://githu
 ## IBM UltiMotion (ULTI)
 
 Sourcing rung 1: FFmpeg's `ulti.c` and `ulti_cb.h` (Konstantin Shishkov, 2004, LGPL-2.1-or-later); the exact 4096-entry codebook and expansion tables are retained. The [format specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/UltiMotion/SPEC.md) records the packet modes and reference chroma-plane ordering. The encoder writes independent solid and literal quadrants, with maximum native in-range errors of two luma and three chroma levels; it clamps out-of-range values. The AVI comparison in EncoderOracleTests checks all three native planes; the real-file test accepts the sample corpus through ULTI_SAMPLES. Neither measurement has been run yet, so the oracle column is none. Partial superblocks, reserved commands, invalid modifiers, overrun skips and truncated payloads are refused; geometry is capped at 64 megapixels to bound allocation.
+
+### HXVS / HXVT IP camera recording
+
+Sourcing rung 1: FFmpeg's LGPL-2.1-or-later `libavformat/hxvs.c` (Zhao Zhili,
+2025); the wire layout and behavior are documented in
+[FORMAT.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Hxvs/FORMAT.md).
+Synthetic tests cover both headers, packet boundaries, interleaved audio, timestamps,
+key flags, index seeking, invalid offsets, and recovery after 4 KiB of damage.
+No recorder writer is supported; no real-camera sample measurement is claimed.
