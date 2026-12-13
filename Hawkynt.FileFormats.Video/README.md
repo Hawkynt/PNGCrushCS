@@ -121,7 +121,7 @@ quietly come to mean "some of it". How each codec was measured is in
 
 MOFLEX mux is for packet-copy fixtures only: timeline seek offsets, changing or unknown descriptor kinds, separate DTS and unsupported metadata are refused. Stereo layout and audio descriptors are retained; Mobiclip picture decoding/encoding is tracked separately in [#1325](https://github.com/Hawkynt/PNGCrushCS/issues/1325). No hardware playback or external oracle result is claimed.
 
-MODS supports packet-copy remux of complete interleaved Mobiclip chunks, including opaque inline audio and codebooks. Independent audio tracks, Mobiclip decoding/encoding and non-Mobiclip input are not supported; no real-file or external decoding conformance has been established. See the [MODS specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Mods/SPEC.md).
+MODS supports N2 and N3 packet-copy remux of complete interleaved Mobiclip chunks, including opaque inline audio and codebooks. Canonical files truncated before their index can yield complete records before reporting an error. Independent audio tracks, Mobiclip decoding/encoding and non-Mobiclip input are not supported; header and packet geometry was checked against five public reference cuts, but external decoding conformance has not been established. See the [MODS specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Mods/SPEC.md).
 
 **Oracle** names the program outside this repository that has read a file this container's muxer
 wrote — [ffmpeg](https://ffmpeg.org/) throughout. `none` means nothing but this package's own
