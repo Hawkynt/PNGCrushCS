@@ -6080,3 +6080,7 @@ for the evidence and required oracle capture.
 ## 📜 License
 
 LGPL-3.0-or-later.
+
+### Adragon NXV watch video
+
+Rung 4, independent implementation from the [MultimediaWiki NXV description](https://wiki.multimedia.cx/index.php?title=NXV&oldid=11519), corroborated by the [MP4 Watch reverse-engineering notes](https://www.improwis.com/projects/reveng_MP4_watch/). The 512-byte audio blocks and sequence-marked RGB565BE payloads are tested using constructed data; no upstream implementation was copied and no dependencies added. The full and half-resolution layouts have primary-colour and replication vectors. Version 3.0.2 is demuxed but its undocumented raster layout is refused by the decoder. The sample directory lists Bear.nxv; binary retrieval failed, so these are not measurements against real samples. Nominal frame rate uses the WAVE byte rate and documented audio-block interval when available. Raster orientation, exact timing, audio playback and the real sample remain unverified. No muxer or encoder is claimed, following the explicit read-only scope. See [FORMAT.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Nxv/FORMAT.md).
