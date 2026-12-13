@@ -17,8 +17,8 @@ and sidecar contract. No GPL decoder or SDK implementation is incorporated.
 ## Observable behaviour
 
 - Given a QuickTime atom tree with a video track whose first sample description
-  has one of the above tags or the issue-listed braw, brvn, brs2, brxh, brp
-  identifiers, when detecting the complete file, then identify it as Braw
+  has one of the above tags or the issue-listed braw, brvn, brs2, brxh
+  identifiers (the latter four still require camera evidence; brp is only three bytes and is not accepted without evidence of its fourth byte), when detecting the complete file, then identify it as Braw
   irrespective of extension or location of moov. Never identify it from a tag
   string in mdat or an unrelated track. An incomplete header without the
   sample description is inconclusive, not proof of BRAW.
@@ -30,6 +30,13 @@ and sidecar contract. No GPL decoder or SDK implementation is incorporated.
 - Given a missing movie or an ordinary MOV with no BRAW video track, when
   explicitly opening as BRAW, then refuse it. Truncated or invalid sample
   tables follow the existing MOV reader's bounded packet-walk behaviour.
+- Given a movie-level QuickTime metadata atom with a keys table and indexed ilst,
+  when reading clip metadata, then preserve each key namespace, key name,
+  type indicator, locale and value bytes; expose UTF-8 text through the
+  standard metadata model. Unknown value types remain opaque. The
+  [Apple metadata atom contract](https://developer.apple.com/documentation/quicktime-file-format/metadata_atoms_and_types)
+  and [keys table](https://developer.apple.com/documentation/quicktime-file-format/metadata_item_keys_atom)
+  define this structure. No private colour-science meaning is inferred.
 - Given an explicitly supplied sidecar, when reading metadata, then parse
   the JSON separately without changing embedded metadata or guessing how
   SDK colour science applies overrides.
@@ -43,7 +50,7 @@ Constructed QuickTime fixtures exercise the container contract independently
 of image reconstruction. They are not real encoded camera frames. The shared
 reader currently exposes the first sample description, not description changes
 within a track; compressed movie-header detection, private clip metadata atom
-interpretation, camera-specific compression/colour science, sidecar override
+semantic interpretation, camera-specific compression/colour science, sidecar override
 semantics, and random-access API beyond indexed packet enumeration are not
 claimed. The existing byte-array reader also cannot open clips exceeding its
 addressable array size. SDK/ffprobe comparisons and viewer playback require

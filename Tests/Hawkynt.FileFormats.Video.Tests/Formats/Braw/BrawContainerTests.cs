@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Buffers.Binary;
 using System.Linq;
 using System.Text;
 using FileFormat.Core;
@@ -21,11 +22,9 @@ public sealed class BrawContainerTests {
   [TestCase("brvn")]
   [TestCase("brs2")]
   [TestCase("brxh")]
-  [TestCase("brp")]
   [Category("Unit")]
   public void KnownSampleEntryIdentifiesClipAndPreservesTag(string tag) {
-    // ISO sample entries are four bytes; the issue's three-letter spelling is space padded.
-    var fourCC = tag.PadRight(4);
+    var fourCC = tag;
     var file = Mp4TestContainer.Build(fourCC, 1920, 1080, [[1, 2, 3]]);
     Assert.That(VideoFormatRegistry.Detect(file), Is.EqualTo(VideoFormat.Braw));
     var stream = VideoFormatRegistry.ReadStreams(file).Single();
@@ -86,6 +85,55 @@ public sealed class BrawContainerTests {
     var data = Mp4TestContainer.Build("brxq", 8, 4, [[1]]);
     Assert.That(BrawContainer.MatchesSignature(data.AsSpan(0, 20)), Is.Not.True);
     Assert.Throws<InvalidDataException>(() => BrawContainer.FromSpan(data.AsSpan(0, 20)));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void MovieMetadataRetainsKeysAndOpaqueValues() {
+    var file = Mp4TestContainer.Build("brxq", 8, 4, [[1]]);
+    // The movie is the last top-level atom; extending it leaves all sample offsets unchanged.
+    var moovOffset = 0;
+    while (!file.AsSpan(moovOffset + 4, 4).SequenceEqual("moov"u8))
+      moovOffset += (int)BinaryPrimitives.ReadUInt32BigEndian(file.AsSpan(moovOffset, 4));
+
+    var keys = _Box("keys"u8, new byte[4], _UInt32(2),
+      _Box("mdta"u8, Encoding.UTF8.GetBytes("camera.gamma")),
+      _Box("mdta"u8, Encoding.UTF8.GetBytes("camera.private")));
+    var items = _Box("ilst"u8,
+      _Box(_UInt32(1), _Box("data"u8, _UInt32(1), _UInt32(0), Encoding.UTF8.GetBytes("Film"))),
+      _Box(_UInt32(2), _Box("data"u8, _UInt32(99), _UInt32(7), [0xCA, 0xFE])),
+      _Box(_UInt32(0), _Box("data"u8, _UInt32(1), _UInt32(0), [88])));
+    var meta = _Box("meta"u8, _Box("hdlr"u8, new byte[8], "mdta"u8.ToArray(), new byte[12]), keys, items);
+    var size = BinaryPrimitives.ReadUInt32BigEndian(file.AsSpan(moovOffset, 4));
+    BinaryPrimitives.WriteUInt32BigEndian(file.AsSpan(moovOffset, 4), size + (uint)meta.Length);
+    var clip = BrawContainer.FromBytes([..file, ..meta]);
+    var entries = BrawContainer.ReadClipMetadata(clip).ToArray();
+    Assert.That(entries.Length, Is.EqualTo(2));
+    Assert.Multiple(() => {
+      Assert.That(entries[0].Key, Is.EqualTo("camera.gamma"));
+      Assert.That(entries[0].Namespace, Is.EqualTo("mdta"));
+      Assert.That(entries[0].Value.ToArray(), Is.EqualTo("Film"u8.ToArray()));
+      Assert.That(entries[1].Type, Is.EqualTo(99u));
+      Assert.That(entries[1].Locale, Is.EqualTo(7u));
+      Assert.That(entries[1].Value.ToArray(), Is.EqualTo(new byte[] { 0xCA, 0xFE }));
+      Assert.That(BrawContainer.Metadata(clip).TextEntries, Does.Contain(new TextMetadataEntry("camera.gamma", "Film")));
+    });
+  }
+
+  private static byte[] _UInt32(uint value) {
+    var bytes = new byte[4];
+    BinaryPrimitives.WriteUInt32BigEndian(bytes, value);
+    return bytes;
+  }
+
+  private static byte[] _Box(ReadOnlySpan<byte> type, params byte[][] parts) {
+    using var stream = new MemoryStream();
+    stream.Write(_UInt32((uint)(8 + parts.Sum(p => p.Length))));
+    stream.Write(type);
+    foreach (var part in parts)
+      stream.Write(part);
+
+    return stream.ToArray();
   }
 
   [Test]
