@@ -218,10 +218,22 @@ public sealed class VideoServiceTests {
     Assert.That(video.Frame(_FRAMES - 1)!.ToRgb24(), Is.EqualTo(expected[^1]));
     Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
 
+    // The source is flat per plane, so 4:2:0 subsampling loses no chroma information here.
+    // ZMBV deliberately refuses YUV input rather than silently converting to RGB.
     var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "decoded.avi"));
-    var decoded = VideoService.Convert(lead, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), target, overwrite: false);
+    var decoded = VideoService.Convert(lead, VideoFormat.Avi, CodecTag.FromCharacters("I420"), target, overwrite: false);
     Assert.That(decoded.Succeeded, Is.True, decoded.Message);
-    Assert.That(_Frames(target), Is.EqualTo(expected));
+    Assert.That(VideoFormatRegistry.ReadStreams(File.ReadAllBytes(target.FullName)).Single().Codec,
+      Is.EqualTo(CodecTag.FromCharacters("I420")));
+    var before = VideoFormatRegistry.DecodeFrames(lead).Select(static f => f.Image).ToList();
+    var after = VideoFormatRegistry.DecodeFrames(target).Select(static f => f.Image).ToList();
+    Assert.That(after, Has.Count.EqualTo(before.Count));
+    for (var i = 0; i < before.Count; ++i) {
+      Assert.That(after[i].Format, Is.EqualTo(PixelFormat.Yuv420P8));
+      Assert.That(after[i].GetPlaneData(0).ToArray(), Is.EqualTo(before[i].GetPlaneData(0).ToArray()));
+      for (var plane = 1; plane < 3; ++plane)
+        Assert.That(after[i].GetPlaneData(plane).ToArray(), Is.All.EqualTo(before[i].GetPlaneData(plane)[0]));
+    }
   }
 
   [Test]
