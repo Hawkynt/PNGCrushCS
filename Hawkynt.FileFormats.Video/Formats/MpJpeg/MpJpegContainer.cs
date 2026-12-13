@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Buffers.Binary;
 using System.Globalization;
 using System.IO;
 using System.Text;
@@ -49,13 +50,15 @@ public sealed class MpJpegContainer : IVideoContainerReader<MpJpegContainer> {
     if (boundary.IsEmpty)
       throw new InvalidDataException("MIME multipart JPEG needs an initial boundary line.");
 
-    return new(data, boundary.ToArray());
+    return new(data[FindBoundary(data.Span, 0, boundary)..], boundary.ToArray());
   }
 
   public static IReadOnlyList<MediaStreamInfo> Streams(MpJpegContainer container) {
     ArgumentNullException.ThrowIfNull(container);
+    var (width, height) = _Dimensions(container);
     return [new() {
       Index = 0, Kind = MediaStreamKind.Video, Codec = _codec,
+      Width = width, Height = height,
       TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
     }];
   }
@@ -104,14 +107,33 @@ public sealed class MpJpegContainer : IVideoContainerReader<MpJpegContainer> {
   public static IEnumerable<CodedPacket> ReadPackets(MpJpegContainer container, int streamIndex)
     => streamIndex == 0 ? ReadPackets(container) : [];
 
+  // Geometry is carried by the first JPEG's SOF, not by the MIME headers.
+  // Read only that packet and reuse the JPEG segment layout; never decode pixels to discover size.
+  private static (int Width, int Height) _Dimensions(MpJpegContainer container) {
+    using var packets = ReadPackets(container).GetEnumerator();
+    if (!packets.MoveNext())
+      return default;
+    var frame = packets.Current.Data.Span;
+    foreach (var chunk in JpegChunkLayout.Enumerate(frame)) {
+      if (!chunk.Name.StartsWith("SOF", StringComparison.Ordinal) || chunk.Length < 10)
+        continue;
+      var header = frame.Slice((int)chunk.Offset, 10);
+      return (BinaryPrimitives.ReadUInt16BigEndian(header[7..]), BinaryPrimitives.ReadUInt16BigEndian(header[5..]));
+    }
+    return default;
+  }
+
   internal static bool IsCompleteJpeg(ReadOnlySpan<byte> frame)
     => frame.Length >= 4 && frame[0] == 0xFF && frame[1] == 0xD8
       && frame[^2] == 0xFF && frame[^1] == 0xD9
       && JpegChunkLayout.FirstImageLength(frame) == frame.Length;
 
   private static ReadOnlySpan<byte> _FirstBoundary(ReadOnlySpan<byte> data, scoped ref int at) {
-    if (!_Line(data, ref at, out var line))
-      return default;
+    ReadOnlySpan<byte> line;
+    do {
+      if (!_Line(data, ref at, out line))
+        return default;
+    } while (line.IsEmpty);
     line = _Trim(line);
     if (line.Length is < 3 or > 72 || !line.StartsWith("--"u8))
       return default;
