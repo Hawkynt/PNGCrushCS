@@ -208,6 +208,44 @@ public sealed class AviReaderTests {
 
   [Test]
   [Category("Unit")]
+  public void FastCodec_OpaqueAviRemuxPreservesFormatAndPacketsWithoutClaimingCodecSupport() {
+    // These are deliberately opaque container test bytes, not FastCodec-coded pictures.
+    byte[][] payloads = [[0x21, 0x43, 0x65], [0x87, 0xA9, 0xCB, 0xED]];
+    byte[] extraFormatBytes = [0x12, 0x34, 0x56, 0x78];
+    var source = AviReader.FromBytes(AviTestContainer.Build("FCKK", 8, 4, 24, payloads, extraFormatBytes));
+    var streams = AviContainer.Streams(source);
+    var packets = AviContainer.ReadPackets(source).ToArray();
+    Assert.That(streams, Has.Count.EqualTo(1));
+    var stream = streams[0];
+
+    Assert.That(stream.Codec.ToString(), Is.EqualTo("FCKK"));
+    Assert.That(stream.Handler.ToString(), Is.EqualTo("FCKK"));
+    Assert.That(stream.CodecPrivateData.Length, Is.EqualTo(44));
+    Assert.That(stream.CodecPrivateData.Span[40..].ToArray(), Is.EqualTo(extraFormatBytes));
+    Assert.That(packets.Select(p => p.Data.ToArray()).ToArray(), Is.EqualTo(payloads));
+
+    var copy = AviReader.FromBytes(VideoIO.Mux<AviWriter>(streams, packets, AviContainer.Metadata(source)));
+    var copied = AviContainer.Streams(copy)[0];
+    Assert.That(copied.Codec, Is.EqualTo(stream.Codec));
+    Assert.That(copied.Handler, Is.EqualTo(stream.Handler));
+    Assert.That(copied.CodecPrivateData.ToArray(), Is.EqualTo(stream.CodecPrivateData.ToArray()));
+    Assert.That(AviContainer.ReadPackets(copy).Select(p => p.Data.ToArray()).ToArray(), Is.EqualTo(payloads));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void FastCodec_UnsupportedCodecRequestsNameTheTag() {
+    var source = AviReader.FromBytes(AviTestContainer.Build("FCKK", 8, 4, 24, [new byte[4]]));
+    var stream = AviContainer.Streams(source)[0];
+
+    Assert.That(VideoFormatRegistry.CanDecode(stream), Is.False);
+    Assert.That(VideoFormatRegistry.CanEncode(stream), Is.False);
+    Assert.That(Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.CreateDecoder(stream))!.Message, Does.Contain("FCKK"));
+    Assert.That(Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.CreateEncoder(stream))!.Message, Does.Contain("FCKK"));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void Uncompressed_SixteenBitFrames_AreFiveFiveFive() {
     // Refused here while the bitmap reader behind this one read BI_RGB at 16 bits as 5-6-5, which
     // put 395 of 2257 pixels of a gradient wrong against ffmpeg. That reader now takes the layout
