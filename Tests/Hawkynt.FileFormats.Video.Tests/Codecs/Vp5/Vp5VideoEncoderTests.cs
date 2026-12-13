@@ -37,16 +37,17 @@ public sealed class Vp5VideoEncoderTests {
   public void UnrepresentableGeometryIsRejected(int width, int height) =>
     Assert.Throws<NotSupportedException>(() => Vp5VideoEncoder.Create(_Stream(width, height)));
 
-  [Test]
+  [TestCase(false)]
+  [TestCase(true)]
   [Category("Conformance")]
-  public void FFmpegDecodesTheSameNativePlanesFromAvi() {
+  public void FFmpegDecodesTheSameNativePlanesFromAvi(bool interlaced) {
     FFmpegOracle.RequireAvailable();
-    var encoder = Vp5VideoEncoder.Create(_Stream(32, 32));
+    var encoder = Vp5VideoEncoder.Create(_Stream(32, 32), 20, interlaced: interlaced);
     var decoder = new Vp5Decoder();
     var packets = new List<CodedPacket>();
     var expected = new List<byte>();
     foreach (var i in Enumerable.Range(0, 14)) {
-      encoder.TryEncode(i < 3 ? _Picture(i % 3) : _Moving(i < 8 ? i - 3 : 4), i, out var packet);
+      encoder.TryEncode(interlaced ? _Fields(i % 3) : i < 3 ? _Picture(i % 3) : _Moving(i < 8 ? i - 3 : 4), i, out var packet);
       packets.Add(packet);
       var frame = decoder.Decode(packet.Data);
       for (var plane = 0; plane < 3; ++plane)
@@ -56,6 +57,8 @@ public sealed class Vp5VideoEncoderTests {
     try {
       File.WriteAllBytes(path, VideoIO.Mux<AviWriter>([encoder.DescribeStream()], packets));
       var (ok, detail, samples) = FFmpegOracle.TryDecodeUnscaled(path, "yuv420p");
+      if (interlaced && FFmpegOracle.SaysItHasNotImplementedThis(detail))
+        Assert.Inconclusive(detail);
       Assert.That(ok, Is.True, detail);
       Assert.That(samples, Is.EqualTo(expected.ToArray()));
     } finally {
@@ -83,6 +86,66 @@ public sealed class Vp5VideoEncoderTests {
       Assert.That(decoded.TopDown(0).Length, Is.EqualTo(1024));
     }
     Assert.That(sizes[^1], Is.LessThan(sizes[0]));
+  }
+
+  [TestCase(false)]
+  [TestCase(true)]
+  [Category("Unit")]
+  public void KeyframeOnlySequenceSupportsFieldCoding(bool interlaced) {
+    var encoder = Vp5VideoEncoder.Create(_Stream(32, 32), 63, keyFrameInterval: 1, interlaced: interlaced);
+    var decoder = new Vp5Decoder();
+    for (var i = 0; i < 3; ++i) {
+      var source = interlaced ? _Fields(i) : _Picture(i);
+      encoder.TryEncode(source, i, out var packet);
+      Assert.That(packet.IsKeyFrame, Is.True);
+      var entropy = new Vp5RangeDecoder(packet.Data);
+      Assert.That(entropy.ReadFlag(), Is.Zero);
+      _ = entropy.ReadFlag();
+      Assert.That(entropy.ReadLiteral(6), Is.EqualTo(63));
+      _ = entropy.ReadLiteral(8);
+      Assert.That(entropy.ReadLiteral(5), Is.EqualTo(5));
+      _ = entropy.ReadLiteral(2);
+      Assert.That(entropy.ReadFlag(), Is.EqualTo(interlaced ? 1 : 0));
+      var frame = decoder.Decode(packet.Data);
+      Assert.That(frame.TopDown(0).Zip(source.GetPlaneData(0).ToArray(),
+        static (a,b) => Math.Abs(a-b)).Max(), Is.LessThanOrEqualTo(4));
+    }
+  }
+
+  [TestCase(-1)]
+  [TestCase(64)]
+  [Category("Unit")]
+  public void InvalidQuantizerIsRejected(int quantizer) =>
+    Assert.Throws<ArgumentOutOfRangeException>(() => Vp5VideoEncoder.Create(_Stream(16, 16), quantizer));
+
+  [TestCase(16, 16)]
+  [TestCase(4080, 4080)]
+  [Category("Unit")]
+  public void LegalGeometryIsAccepted(int width, int height) =>
+    Assert.That(Vp5VideoEncoder.Create(_Stream(width, height)).DescribeStream().Width, Is.EqualTo(width));
+
+  [Test]
+  [Category("Performance")]
+  public void ReportPacketSizeAndThroughput() {
+    var encoder = Vp5VideoEncoder.Create(_Stream(32, 32));
+    var watch = System.Diagnostics.Stopwatch.StartNew();
+    long bytes = 0;
+    const int count = 100;
+    for (var i = 0; i < count; ++i) {
+      encoder.TryEncode(_Moving(i % 8), i, out var packet);
+      bytes += packet.Data.Length;
+    }
+    watch.Stop();
+    TestContext.Out.WriteLine($"VP5 q=20: {bytes} bytes, {count / watch.Elapsed.TotalSeconds:F2} frames/s");
+  }
+
+  private static RawImage _Fields(int step) {
+    var data = new byte[32 * 32 * 3 / 2];
+    for (var y = 0; y < 32; ++y)
+    for (var x = 0; x < 32; ++x)
+      data[y * 32 + x] = (byte)((y % 2 == 0 ? 48 : 176) + x / 8 * 8 + step * 4);
+    data.AsSpan(1024).Fill(128);
+    return new() { Width = 32, Height = 32, Format = PixelFormat.Yuv420P8, PixelData = data };
   }
 
   private static RawImage _Moving(int step) {
