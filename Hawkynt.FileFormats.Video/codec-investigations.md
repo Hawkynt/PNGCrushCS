@@ -4301,3 +4301,65 @@ actual codec is implemented.
 ## CGDI — recorded drawing operations rather than compressed pixels
 
 Issue [#1521](https://github.com/Hawkynt/PNGCrushCS/issues/1521). MultimediaWiki's [Microsoft Camcorder Video](https://wiki.multimedia.cx/index.php/Microsoft_Camcorder_Video) describes the record envelope; the [April 2025 investigation](https://codecs.multimedia.cx/2025/04/a-tale-of-three-formats/) explains the dependence on GDI state and rasterization. No licence-compatible implementation or normative specification was located. The proprietary GDICOD97.DRV is the identified rung-2 oracle, not a source of reusable code. Its execution and binary analysis have not been performed. The record envelope is implemented independently from rung-4 factual documentation; see [SPEC.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Cgdi/SPEC.md). A complete argument schema, stateful replay and real-sample pixel comparison are prerequisites for claiming a decoder; vendor acceptance of generated commands is a prerequisite for claiming an encoder. Keep the missing-formats entry until those requirements are met.
+
+
+
+## Strathclyde Compression Transform (SCT4)
+
+**Status:** packet-level identification only; neither picture decoding nor encoding is specified
+well enough to implement. Tracked by [#1491](https://github.com/Hawkynt/PNGCrushCS/issues/1491).
+
+### Evidence and sourcing
+
+- Rung 3: Lambert, Fryer, Cockshott and McGregor, [Low bandwidth video compression with variable
+  dimension vector quantization](https://multimedia.cx/mirror/sct-codec.pdf), sections 3.1–3.3.
+  The research implementation starts from the previous reconstructed frame and overlays selected
+  patches. A patch uses either a normalized VQ vector adjusted for contrast and mean or a
+  translated block of the previous picture. The paper describes codebooks with 256 entries each for
+  32, 16 and 8 pixel square blocks and 64 entries for 4 pixel square blocks. It describes integer
+  motion offsets of up to 15 pixels. These are research parameters, not verified SCT4 wire syntax.
+- Rung 3: [GB2306840A](https://patents.google.com/patent/GB2306840A/en) describes the patch-selection
+  algorithm; it is not a normative SCT4 file specification.
+- Rung 3 candidate: the [November 1998 ITU-T Q.15/SG16 document index](https://www.itu.int/wftp3/av-arch/video-site/9811_Seo/q15f00r3.html)
+  lists Fryer's Q15-F-18 technical outline and Q15-F-19 demonstration data. The linked binary
+  documents could not be retrieved for this investigation; no claim is made about their contents.
+- Rung 4: [MultimediaWiki SCT4](https://wiki.multimedia.cx/index.php/SCT4) establishes the FourCC and
+  points to the paper but contains no packet grammar.
+- Rung 1: no licence-compatible implementation was located. Rung 2: the vendor VfW/QuickTime
+  decoder mentioned in the issue was not located or executed. The
+  [FFmpeg sample filename index](https://samples.ffmpeg.org/allsamples.txt), video codec directory
+  and drivers32 directory have no SCT4/Strathclyde-named entries. This does not exclude files
+  under unrelated names or other archives.
+
+No external code, tables, binary or figures have been copied. The algorithm papers are used only
+as factual descriptions. The actual trained codebook vectors are not published in the paper;
+training replacements would produce a different codec.
+
+### Observable contract at the evidence boundary
+
+The existing container API uses a raw four-byte `CodecTag`, not a list of supported codecs.
+AVI already reads the compression tag and entire format block, and AVI and Matroska VfW writers
+can preserve opaque packet data. No SCT4-specific parser is required for this generic path.
+
+- Given an AVI tagged SCT4 with opaque packet bytes and a BITMAPINFOHEADER plus trailing private
+  bytes, when demuxed and remuxed through AVI or Matroska VfW, then the FourCC, format bytes and
+  nonempty packet payloads must be preserved in order. Constructed container data tests this
+  behaviour only; it is not a valid SCT4 sample.
+- Given an SCT4 stream description, when picture decoding or encoding is requested without a
+  supported codec, then the existing registry refuses by tag rather than interpreting the payload
+  as another codec. This is the current limitation, not a requirement to keep SCT4 unsupported.
+
+### What remains to specify and verify
+
+Recover a real SCT4 stream and the matching decoder or a normative bitstream description. Record
+source, hashes and legal provenance. Establish frame headers, patch order/addressing, entropy and
+bit order, codebook contents and scaling/rounding, reference-frame initialization and reset,
+colour planes and conversion, supported dimensions and depths, and any codec-private data.
+The paper does not establish these for SCT4. AVI and MOV sample descriptions carrying genuine
+SCT4, and the proposed BGR24 oracle output, remain unverified.
+
+Only then implement the independent parser and writer, compare every frame against the vendor
+decoder, test seeking, repeats, unknown variants, malformed packets and dimensions, and exercise
+viewer loading/saving/conversion. A synthetic self-round-trip using invented syntax cannot
+establish compatibility. Until then keep SCT4 out of the codec registry and in the missing-format
+index; there is no encoder to annotate with an oracle.
