@@ -106,6 +106,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [Sega FILM / CPK](https://wiki.multimedia.cx/index.php/Sega_FILM) | `SegaFilm` | `.cpk`, `.cak`, `.film` | ✅ | ✅ | ffmpeg | [MultimediaWiki Sega FILM](https://wiki.multimedia.cx/index.php/Sega_FILM) |
 | [MTV (Chinese MP4 player)](https://wiki.multimedia.cx/index.php/MTV) | `MtvVideo` | `.mtv` | ✅ | ✅ | ffmpeg | [MultimediaWiki MTV](https://wiki.multimedia.cx/index.php/MTV) |
 | [NC camera feed](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/ncdec.c) | `NcVideo` | `.v` | ✅ | ✅ | ffmpeg | [FFmpeg `ncdec.c`](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/ncdec.c) |
+| [Video CCTV DAT (luo)](https://tracewind.world/formats/open-multi-camera-dat-dump/) | `LuoDat` | `.dat` | ✅ | — | — | [FFmpeg luodatdec.c](https://ffmpeg.org/doxygen/trunk/luodatdec_8c_source.html); [layout and limitations](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/LuoDat/SPEC.md) |
 | [TechnoTrend PVA](https://wiki.multimedia.cx/index.php/PVA) | `Pva` | `.pva` | ✅ | ✅ | ffmpeg | [MultimediaWiki PVA](https://wiki.multimedia.cx/index.php/PVA) |
 | [Material eXchange Format (MXF)](https://en.wikipedia.org/wiki/Material_Exchange_Format) | `Mxf` | `.mxf` | ✅ | ✅ | ffmpeg | [MultimediaWiki MXF](https://wiki.multimedia.cx/index.php/MXF) / [LoC FDD MXF](https://www.loc.gov/preservation/digital/formats/fdd/fdd000013.shtml) |
 
