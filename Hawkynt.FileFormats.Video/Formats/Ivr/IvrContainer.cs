@@ -10,7 +10,7 @@ using FileFormat.RealMedia;
 namespace FileFormat.Ivr;
 
 /// <summary>A typed recording or stream property, retaining its original value bytes.</summary>
-public sealed record IvrProperty(byte Type, string Key, ReadOnlyMemory<byte> Value);
+public sealed record IvrProperty(byte Type, string Key, ReadOnlyMemory<byte> Value, ReadOnlyMemory<byte>? KeyBytes = null);
 
 /// <summary>Reads RealPlayer IVR recording headers and lazily walks their RealMedia packets.</summary>
 [FormatMagicBytes([0x2E, 0x52, 0x45, 0x43])]
@@ -220,9 +220,9 @@ public sealed class IvrContainer : IVideoContainerReader<IvrContainer> {
       var result = new List<IvrProperty>();
       for (uint i = 0; i < count; ++i) {
         var type = this.Byte();
-        var key = _Text(this.Take(this.U32()));
+        var keyBytes = this.Take(this.U32());
         var value = this.Take(this.U32());
-        result.Add(new(type, key, value));
+        result.Add(new(type, _Text(keyBytes), value, keyBytes));
       }
       return result.ToArray();
     }
