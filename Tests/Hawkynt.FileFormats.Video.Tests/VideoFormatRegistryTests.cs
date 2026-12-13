@@ -273,12 +273,20 @@ public sealed class VideoFormatRegistryTests {
   [Test]
   [Category("Unit")]
   public void EveryContainerWithAMuxerCanBeWrittenByNameAtRunTime() {
-    // Every container the README ticks Mux for has a writer type, and the generator joins each to
-    // its reader; a container without one would leave this list.
-    var unwritable = VideoFormatRegistry.AllFormats.Where(static e => !e.SupportsWrite).Select(static e => e.Name).ToList();
+    // LVF is deliberately read-only (issue #1453): no documented recorder-compatible writer.
+    // Keep an explicit exception so an accidentally unregistered muxer still fails this test.
+    VideoFormat[] readOnly = [VideoFormat.Lvf];
+    var entries = VideoFormatRegistry.AllFormats.ToArray();
+    var unwritable = entries.Where(static e => !e.SupportsWrite).Select(static e => e.Format);
+    var expectedWritable = entries.Select(static e => e.Format).Except(readOnly);
     Assert.Multiple(() => {
-      Assert.That(unwritable, Is.Empty);
-      Assert.That(VideoFormatRegistry.WritableFormats.Count(), Is.EqualTo(VideoFormatRegistry.AllFormats.Count()));
+      Assert.That(unwritable, Is.EquivalentTo(readOnly));
+      Assert.That(VideoFormatRegistry.WritableFormats.Select(static e => e.Format), Is.EquivalentTo(expectedWritable));
+      foreach (var format in readOnly) {
+        var entry = VideoFormatRegistry.GetEntry(format)!;
+        Assert.That(entry.Mux, Is.Null, format.ToString());
+        Assert.That(entry.MuxFiles, Is.Null, format.ToString());
+      }
     });
   }
 
