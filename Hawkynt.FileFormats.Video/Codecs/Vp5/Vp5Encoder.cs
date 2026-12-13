@@ -4,11 +4,13 @@ using FileFormat.Codecs.Vp9;
 
 namespace FileFormat.Codecs.Vp5;
 
-/// <summary>Progressive VP5 writer with fixed quantization and reconstructed-reference motion prediction.</summary>
+/// <summary>VP5 writer with fixed quantization and reconstructed-reference motion prediction.</summary>
 internal sealed class Vp5Encoder {
   private readonly int _width;
   private readonly int _height;
   private readonly int _quantizer;
+  private readonly bool _interlaced;
+  private bool _fieldCoded;
   private readonly int _dequantDc;
   private readonly int _dequantAc;
   private readonly Vp5Decoder _decoder = new();
@@ -24,10 +26,11 @@ internal sealed class Vp5Encoder {
   private Vp5Frame? _golden;
   private Vp5MacroblockType _previousType;
 
-  internal Vp5Encoder(int width, int height, int quantizer) {
+  internal Vp5Encoder(int width, int height, int quantizer, bool interlaced) {
     this._width = width;
     this._height = height;
     this._quantizer = quantizer;
+    this._interlaced = interlaced;
     this._dequantDc = Vp5Tables.DcDequant[quantizer] << 2;
     this._dequantAc = Vp5Tables.AcDequant[quantizer] << 2;
     this._above = new Vp5DcPredictor[4 * width + 6];
@@ -43,7 +46,7 @@ internal sealed class Vp5Encoder {
       writer.WriteLiteral(8, 0);
       writer.WriteLiteral(5, 5);
       writer.WriteLiteral(2, 0);
-      writer.WriteFlag(0);
+      writer.WriteFlag(this._interlaced ? 1 : 0);
       writer.WriteLiteral(8, this._height);
       writer.WriteLiteral(8, this._width);
       writer.WriteLiteral(8, this._height);
@@ -81,6 +84,8 @@ internal sealed class Vp5Encoder {
     for (var node = 0; node < 11; ++node)
       writer.WriteBool(Vp5Tables.RunAcCoefficientUpdate[type, plane, group, node], 0);
     this._ComputeCoefficientContexts();
+    if (this._interlaced)
+      writer.WriteLiteral(8, 128);
     this._ResetDirectCurrentPrediction();
     this._previousType = Vp5MacroblockType.InterNoVectorPrevious;
     for (var row = 0; row < this._height; ++row) {
@@ -89,7 +94,13 @@ internal sealed class Vp5Encoder {
       Array.Clear(this._coefficientContexts);
       this._lastCoefficient.AsSpan().Fill(24);
       this._ResetAboveIndices();
+      var previousField = false;
       for (var column = 0; column < this._width; ++column) {
+        this._fieldCoded = this._interlaced && _PreferFields(source, row, column);
+        if (this._interlaced) {
+          writer.WriteBool(column == 0 ? 128 : previousField ? 64 : 192, this._fieldCoded ? 1 : 0);
+          previousField = this._fieldCoded;
+        }
         this._WriteMacroblock(writer, source, row, column, keyFrame);
         this._AdvanceAboveIndices();
       }
@@ -125,16 +136,17 @@ internal sealed class Vp5Encoder {
       var plane = Vp5Tables.BlockToPlane[block];
       var scale = plane == 0 ? 16 : 8;
       var x = column * scale + (plane == 0 && block is 1 or 3 ? 8 : 0);
-      var y = row * scale + (plane == 0 && block is 2 or 3 ? 8 : 0);
+      var y = row * scale + (plane == 0 && block is 2 or 3 ? this._fieldCoded ? 1 : 8 : 0);
+    var rowStep = plane == 0 && this._fieldCoded ? 2 : 1;
       var stride = source.PlaneWidth(plane);
       var pixels = source.Plane(plane);
       if (prediction == null)
         predicted.Fill(128);
       else
-        this._decoder.PredictBlock(prediction, block, plane, x, y, false, vectors[block], predicted);
+        this._decoder.PredictBlock(prediction, block, plane, x, y, this._fieldCoded, vectors[block], predicted);
       for (var r = 0; r < 8; ++r)
       for (var c = 0; c < 8; ++c) {
-        var index = (y + r) * stride + x + c;
+        var index = (y + r * rowStep) * stride + x + c;
         samples[r * 8 + c] = pixels[index] - predicted[r * 8 + c];
       }
       Vp3ForwardDct.Transform(samples, coefficients);
@@ -409,16 +421,33 @@ internal sealed class Vp5Encoder {
     var plane = Vp5Tables.BlockToPlane[block];
     var scale = plane == 0 ? 16 : 8;
     var x = column * scale + (plane == 0 && block is 1 or 3 ? 8 : 0);
-    var y = row * scale + (plane == 0 && block is 2 or 3 ? 8 : 0);
+    var y = row * scale + (plane == 0 && block is 2 or 3 ? this._fieldCoded ? 1 : 8 : 0);
+      var rowStep = plane == 0 && this._fieldCoded ? 2 : 1;
     var stride = source.PlaneWidth(plane);
     var pixels = source.Plane(plane);
     Span<byte> prediction = stackalloc byte[64];
-    this._decoder.PredictBlock(reference, block, plane, x, y, false, motion, prediction);
+    this._decoder.PredictBlock(reference, block, plane, x, y, this._fieldCoded, motion, prediction);
     var cost = 0;
     for (var r = 0; r < 8; ++r)
     for (var c = 0; c < 8; ++c)
-      cost += Math.Abs(pixels[(y + r) * stride + x + c] - prediction[r * 8 + c]);
+      cost += Math.Abs(pixels[(y + r * rowStep) * stride + x + c] - prediction[r * 8 + c]);
     return cost;
+  }
+
+  private static bool _PreferFields(Vp5Frame source, int row, int column) {
+    var stride = source.LumaWidth;
+    var luma = source.Luma;
+    var origin = row * 16 * stride + column * 16;
+    var adjacent = 0;
+    var separated = 0;
+    for (var y = 0; y < 15; ++y)
+    for (var x = 0; x < 16; ++x) {
+      var index = origin + y * stride + x;
+      adjacent += Math.Abs(luma[index] - luma[index + stride]);
+      if (y < 14)
+        separated += Math.Abs(luma[index] - luma[index + 2 * stride]);
+    }
+    return adjacent * 14 > separated * 15;
   }
 
   private static int _IntraCost(Vp5Frame source, int row, int column) {

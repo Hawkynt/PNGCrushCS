@@ -6,16 +6,17 @@ using FileFormat.Core;
 
 namespace FileFormat.Codecs;
 
-/// <summary>Encodes progressive On2 VP5 (VP50) at a fixed quantizer of 20.</summary>
-/// <remarks>VP5 cannot represent a crop smaller than a macroblock. Motion-vector and field-coded
-/// macroblocks are not yet produced. Independent FFmpeg verification is pending.</remarks>
+/// <summary>Encodes On2 VP5 (VP50), with fixed quantization and reconstructed-reference motion prediction.</summary>
+/// <remarks>VP5 cannot represent a crop smaller than a macroblock. Progressive coding, q=20 and a
+/// twelve-picture refresh interval are the defaults; field coding is opt-in. Independent FFmpeg verification is pending.</remarks>
 public sealed class Vp5VideoEncoder : IVideoCodecEncoder<Vp5VideoEncoder> {
   private static readonly CodecTag _Tag = CodecTag.FromCharacters("VP50");
   private readonly MediaStreamInfo _stream;
   private readonly Vp5Encoder _encoder;
-  private int _pictureNumber;
+  private readonly int _keyFrameInterval;
+  private int _untilKey;
 
-  private Vp5VideoEncoder(MediaStreamInfo requested) {
+  private Vp5VideoEncoder(MediaStreamInfo requested, int quantizer, int keyFrameInterval, bool interlaced) {
     var header = new BitmapInfoHeader(
       HeaderSize: BitmapInfoHeader.StructSize, Width: requested.Width, Height: requested.Height,
       Planes: 1, BitsPerPixel: 24, Compression: unchecked((int)_Tag.Value), ImageSize: 0,
@@ -28,7 +29,8 @@ public sealed class Vp5VideoEncoder : IVideoCodecEncoder<Vp5VideoEncoder> {
       DeclaredFrameCount = requested.DeclaredFrameCount, Width = requested.Width, Height = requested.Height,
       BitsPerPixel = 24, CodecPrivateData = privateData, Language = requested.Language, Name = requested.Name,
     };
-    this._encoder = new(requested.Width / 16, requested.Height / 16, 20);
+    this._keyFrameInterval = keyFrameInterval;
+    this._encoder = new(requested.Width / 16, requested.Height / 16, quantizer, interlaced);
   }
 
   public static string CodecName => "On2 VP5";
@@ -37,7 +39,10 @@ public sealed class Vp5VideoEncoder : IVideoCodecEncoder<Vp5VideoEncoder> {
   public static bool Accepts(MediaStreamInfo stream) =>
     stream.Kind == MediaStreamKind.Video && stream.Codec.EqualsIgnoringCase(_Tag);
 
-  public static Vp5VideoEncoder Create(MediaStreamInfo stream) {
+  public static Vp5VideoEncoder Create(MediaStreamInfo stream) => Create(stream, 20);
+
+  /// <summary>Creates an encoder with a fixed quantizer (0–63), refresh interval and optional field coding.</summary>
+  public static Vp5VideoEncoder Create(MediaStreamInfo stream, int quantizer, int keyFrameInterval = 12, bool interlaced = false) {
     ArgumentNullException.ThrowIfNull(stream);
     if (!Accepts(stream))
       throw new NotSupportedException("VP5 requires a VP50 video stream.");
@@ -45,7 +50,11 @@ public sealed class Vp5VideoEncoder : IVideoCodecEncoder<Vp5VideoEncoder> {
       throw new InvalidDataException("VP5 requires positive picture dimensions.");
     if (stream.Width > 4080 || stream.Height > 4080 || (stream.Width & 15) != 0 || (stream.Height & 15) != 0)
       throw new NotSupportedException("VP5 dimensions must be multiples of 16, at most 4080, because it cannot signal a pixel crop.");
-    return new(stream);
+    if ((uint)quantizer > 63)
+      throw new ArgumentOutOfRangeException(nameof(quantizer));
+    if (keyFrameInterval < 1)
+      throw new ArgumentOutOfRangeException(nameof(keyFrameInterval));
+    return new(stream, quantizer, keyFrameInterval, interlaced);
   }
 
   public MediaStreamInfo DescribeStream() => this._stream;
@@ -65,9 +74,9 @@ public sealed class Vp5VideoEncoder : IVideoCodecEncoder<Vp5VideoEncoder> {
       for (var y = 0; y < height; ++y)
         samples.Slice(y * width, width).CopyTo(target.AsSpan((height - 1 - y) * width, width));
     }
-    var keyFrame = this._pictureNumber % 12 == 0;
+    var keyFrame = this._untilKey == 0;
     var data = this._encoder.Encode(source, keyFrame);
-    ++this._pictureNumber;
+    this._untilKey = keyFrame ? this._keyFrameInterval - 1 : this._untilKey - 1;
     packet = new(this._stream.Index, data, PresentationTimestamp: presentationTimestamp,
       DecodeTimestamp: presentationTimestamp, Duration: 1, IsKeyFrame: keyFrame);
     return true;
