@@ -278,6 +278,8 @@ internal static class VideoService {
   private static (IReadOnlyList<ContainerFile> Files, string Summary) _Transcode(
     VideoDocument document, VideoFormat container, string fileName, CodecTag codec, Action<int, int>? progress, CancellationToken token) {
     var source = document.Video;
+    var isMcraw = document.Container.Format == VideoFormat.Mcraw;
+    var rate = source.FrameRate is { Numerator: > 0, Denominator: > 0 } actualRate ? actualRate : new Rational(25, 1);
     var requested = new MediaStreamInfo {
       Index = source.Index,
       Kind = MediaStreamKind.Video,
@@ -285,8 +287,8 @@ internal static class VideoService {
       Handler = codec,
       Width = source.Width,
       Height = source.Height,
-      TimeBase = source.TimeBase,
-      FrameRate = source.FrameRate,
+      TimeBase = isMcraw ? new Rational(rate.Denominator, rate.Numerator) : source.TimeBase,
+      FrameRate = isMcraw ? rate : source.FrameRate,
       DeclaredFrameCount = source.DeclaredFrameCount,
       Language = source.Language,
       Name = source.Name,
@@ -297,7 +299,7 @@ internal static class VideoService {
     var count = 0;
     foreach (var frame in document.AllFrames(token)) {
       progress?.Invoke(count, document.FrameCount);
-      if (encoder.TryEncode(frame, count, out var packet))
+      if (encoder.TryEncode(isMcraw ? FileFormat.Mcraw.McrawRendering.ForDisplay(frame) : frame, count, out var packet))
         packets.Add(packet);
       ++count;
     }
