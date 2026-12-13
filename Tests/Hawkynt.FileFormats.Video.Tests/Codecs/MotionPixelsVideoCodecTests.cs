@@ -298,6 +298,50 @@ public sealed class MotionPixelsVideoCodecTests {
       Assert.That(Math.Abs(pixels[i] - decoded.PixelData[i]), Is.LessThanOrEqualTo(135));
   }
 
+  [TestCase(0x0204)]
+  [TestCase(0x2084)]
+  [Category("Unit")]
+  public void GivenExtendedWriterFlagsWhenEncodedThenChunkedPicturesAndRepeatsRoundTrip(int flags) {
+    const int width = 128, height = 128;
+    var stream = _AviStream(width, height, "MVI2", (ushort)flags);
+    var encoder = MotionPixelsVideoEncoder.Create(stream);
+    var pixels = new byte[width * height * 3];
+    for (var i = 0; i < width * height; ++i)
+      pixels[i * 3 + (i < 8192 ? 0 : 2)] = 255;
+    var image = new RawImage { Width = width, Height = height, Format = PixelFormat.Rgb24, PixelData = pixels };
+    Assert.That(encoder.TryEncode(image, 0, out var first), Is.True);
+    Assert.That(first.IsKeyFrame, Is.True);
+    Assert.That(BinaryPrimitives.ReadUInt16LittleEndian(encoder.DescribeStream().CodecPrivateData.Span[16..]),
+      Is.EqualTo((ushort)flags));
+    var decoder = MotionPixelsVideoDecoder.Create(encoder.DescribeStream());
+    Assert.That(decoder.TryDecode(first, out var frame), Is.True);
+    Assert.That(frame.PixelData, Is.EqualTo(pixels));
+    Assert.That(encoder.TryEncode(image, 1, out var repeat), Is.True);
+    Assert.That(repeat.IsKeyFrame, Is.False);
+    Assert.That(repeat.Data.IsEmpty, Is.False);
+    Assert.That(decoder.TryDecode(repeat, out frame), Is.True);
+    Assert.That(frame.PixelData, Is.EqualTo(pixels));
+  }
+
+  [TestCase(false)]
+  [TestCase(true)]
+  [Category("Unit")]
+  public void GivenIdenticalQuantizedSourceWhenEncodedThenExplicitRepeatPreservesPicture(bool avi) {
+    var stream = avi ? _AviStream(4, 4, "MVI1") : _Stream(4, 4);
+    var encoder = MotionPixelsVideoEncoder.Create(stream);
+    var decoder = MotionPixelsVideoDecoder.Create(encoder.DescribeStream());
+    var pixels = new byte[48];
+    Array.Fill(pixels, (byte)66);
+    var image = new RawImage { Width = 4, Height = 4, Format = PixelFormat.Rgb24, PixelData = pixels };
+    Assert.That(encoder.TryEncode(image, 0, out var first), Is.True);
+    Assert.That(decoder.TryDecode(first, out var picture), Is.True);
+    Assert.That(encoder.TryEncode(image, 1, out var repeat), Is.True);
+    Assert.That(repeat.IsKeyFrame, Is.False);
+    Assert.That(repeat.Data.IsEmpty, Is.False);
+    Assert.That(decoder.TryDecode(repeat, out var same), Is.True);
+    Assert.That(same.PixelData, Is.EqualTo(picture.PixelData));
+  }
+
   [TestCase(1, 1)]
   [TestCase(3, 5)]
   [TestCase(1920, 1080)]
