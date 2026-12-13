@@ -66,4 +66,59 @@ public sealed class ClearVideoDecoderTests {
     Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, new byte[] { 0, 0x80 }), out _));
     Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, _Intra[..^1]), out _));
   }
+  [Test]
+  [Category("Unit")]
+  public void GivenThreeLevelsOfSubdivisionWhenLeafAddsBiasThenOnlyItsTwoByTwoAreaChanges() {
+    var decoder = ClearVideoDecoder.Create(_Stream());
+    Assert.That(decoder.TryDecode(new(0, _Intra), out _), Is.True);
+    // Y0/Y1/Y2 each split their top-left child, Y3 adds signed escape bias +5.
+    byte[] packet = [0, 74, 140, 7, 255, 128, 0, 80];
+    Assert.That(decoder.TryDecode(new(0, packet), out var frame), Is.True);
+    var expected = Enumerable.Repeat((byte)128, 384).ToArray();
+    expected[0] = expected[1] = expected[16] = expected[17] = 133;
+    Assert.That(frame.PixelData, Is.EqualTo(expected));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenAcCoefficientWhenDecodedThenOnlyItsLumaBlockVaries() {
+    var decoder = ClearVideoDecoder.Create(_Stream());
+    // First luma block has a final run-zero level-one AC symbol.
+    byte[] packet = [2, 0, 0, 0, 9, 16, 130, 239, 128];
+    Assert.That(decoder.TryDecode(new(0, packet), out var frame), Is.True);
+    Assert.That(frame.PixelData[0], Is.GreaterThan(128));
+    Assert.That(frame.PixelData[7], Is.LessThan(128));
+    Assert.That(frame.PixelData[8], Is.EqualTo(128));
+    Assert.That(frame.PixelData[256..], Is.EqualTo(Enumerable.Repeat((byte)128, 128).ToArray()));
+  }
+
+  [TestCase(2, 2)]
+  [TestCase(14, 10)]
+  [Category("Unit")]
+  public void GivenPartialMacroblockWhenDecodedThenOutputIsCropped(int width, int height) {
+    var decoder = ClearVideoDecoder.Create(_Stream(width: width, height: height));
+    Assert.That(decoder.TryDecode(new(0, _Intra), out var frame), Is.True);
+    Assert.That(frame.PixelData, Is.EqualTo(Enumerable.Repeat((byte)128, width * height * 3 / 2).ToArray()));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenMalformedTileSizeWhenCreatingThenReject() {
+    var extra = new byte[150];
+    BinaryPrimitives.WriteUInt32LittleEndian(extra.AsSpan(134), 17);
+    Assert.Throws<InvalidDataException>(() => ClearVideoDecoder.Create(_Stream(extra: extra)));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenAviContainerWhenDemuxingThenRegisteredDecoderProducesPlanes() {
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("UCOD"),
+      Width = 16, Height = 16, BitsPerPixel = 24,
+      TimeBase = new Rational(1, 10), FrameRate = new Rational(10, 1),
+    };
+    var avi = VideoFormatRegistry.Mux(VideoFormat.Avi, [stream], [new(0, _Intra, 0, IsKeyFrame: true)]);
+    var decoded = VideoFormatRegistry.DecodeFrames(avi).Single().Image;
+    Assert.That(decoded.PixelData, Is.EqualTo(Enumerable.Repeat((byte)128, 384).ToArray()));
+  }
 }
