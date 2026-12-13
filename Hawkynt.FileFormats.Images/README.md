@@ -297,6 +297,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | DuoMedium | `.du2` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | Dwg | `.dwg` | ✅ | ✅ | — | — | — | XnView |
 | Dxf | `.dxf` | ✅ | ✅ | — | — | — | none |
+| DxpImage | `.dxp` | ✅ | ✅ | ✅ | — | — | none |
 | EccHeader | `.ecc` | ✅ | ✅ | — | — | — | IrfanView |
 | EciGraphicEditor | `.eci`, `.ecp` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | EclipseTile | `.tile` | ✅ | ✅ | — | — | — | none |
