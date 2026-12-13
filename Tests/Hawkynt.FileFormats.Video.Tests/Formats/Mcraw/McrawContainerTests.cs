@@ -91,6 +91,22 @@ public sealed class McrawContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void VideoStreamWalkUsesTimestampOrderWhilePacketCopyUsesFileOrder() {
+    var bytes = _Fixture();
+    var streams = VideoFormatRegistry.ReadStreams(bytes);
+    var packets = VideoFormatRegistry.ReadPackets(bytes).Reverse().ToArray();
+    var copy = VideoFormatRegistry.Mux(VideoFormatRegistry.Detect(bytes), streams, packets,
+      VideoFormatRegistry.ReadMetadata(bytes));
+    Assert.That(VideoFormatRegistry.ReadPackets(copy).Select(p => p.PresentationTimestamp),
+      Is.EqualTo(new long?[] { 200, 110, 100 }));
+    Assert.That(VideoFormatRegistry.ReadPackets(copy, 0).Select(p => p.PresentationTimestamp),
+      Is.EqualTo(new long?[] { 100, 200 }));
+    Assert.That(McrawContainer.FromBytes(copy).ReadFrame(100).Data.ToArray(),
+      Is.EqualTo(new byte[] { 1, 2, 3 }));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void SensorOnlyClipPreservesGyroOisAndAcceleration() {
     using var output = new MemoryStream();
     using var writer = new BinaryWriter(output);

@@ -49,6 +49,33 @@ public sealed class VideoServiceTests {
     => VideoFormatRegistry.DecodeFrames(new FileInfo(file.FullName)).Select(static f => f.Image.ToRgb24()).ToList();
 
   [Test]
+  public void MotionCamVendorRecordingOpensStepsAndSavesWithoutChangingSensorBytes() {
+    var sample = Environment.GetEnvironmentVariable("MCRAW_SAMPLE");
+    if (string.IsNullOrWhiteSpace(sample))
+      Assert.Inconclusive("Set MCRAW_SAMPLE to a real MotionCam recording or the CI vendor cut.");
+    using var scratch = new ScratchFolder("video-mcraw-vendor");
+    var file = new FileInfo(sample!);
+    var video = VideoService.Open(file)!;
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video.FrameCount, Is.GreaterThanOrEqualTo(2));
+    var second = video.Frame(1)!;
+    var first = video.Frame(0)!;
+    Assert.That(second.Format, Is.EqualTo(PixelFormat.Cfa16));
+    Assert.That(first.Format, Is.EqualTo(PixelFormat.Cfa16));
+    Assert.That(FileFormat.Mcraw.McrawRendering.ForDisplay(first).ToBgra32(),
+      Has.Length.EqualTo(first.Width * first.Height * 4));
+    Assert.That(video.Frame(1)!.PixelData, Is.EqualTo(second.PixelData));
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.mcraw"));
+    var result = VideoService.Convert(file, VideoFormat.Mcraw, null, copy, false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    var original = VideoFormatRegistry.ReadPackets(File.ReadAllBytes(file.FullName)).ToArray();
+    var copied = VideoFormatRegistry.ReadPackets(File.ReadAllBytes(copy.FullName)).ToArray();
+    Assert.That(copied.Select(p => p.Data.ToArray()), Is.EqualTo(original.Select(p => p.Data.ToArray())));
+    Assert.That(copied.Select(p => p.ContainerPrivateData.ToArray()), Is.EqualTo(original.Select(p => p.ContainerPrivateData.ToArray())));
+    Assert.That(copied.Select(p => p.PresentationTimestamp), Is.EqualTo(original.Select(p => p.PresentationTimestamp)));
+  }
+
+  [Test]
   public void MotionCamOpensStepsDisplaysRemuxesAndConverts() {
     using var scratch = new ScratchFolder("video-mcraw");
     var stream = new MediaStreamInfo {

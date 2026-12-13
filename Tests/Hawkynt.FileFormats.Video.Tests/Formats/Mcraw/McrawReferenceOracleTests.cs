@@ -127,7 +127,7 @@ public sealed class McrawReferenceOracleTests {
     var video = streams.Single(s => s.Kind == MediaStreamKind.Video);
     using var camera = JsonDocument.Parse(video.ContainerPrivateData);
     Assert.That(JsonNode.DeepEquals(JsonNode.Parse(camera.RootElement.GetRawText()), JsonNode.Parse(root.GetProperty("camera").GetRawText())), Is.True);
-    var packets = McrawContainer.ReadPackets(container, video.Index).OrderBy(p => p.PresentationTimestamp).ToArray();
+    var packets = McrawContainer.ReadPackets(container, video.Index).ToArray();
     var frames = root.GetProperty("frames");
     Assert.That(packets, Has.Length.EqualTo(frames.GetArrayLength()));
     var decoder = McrawVideoDecoder.Create(video);

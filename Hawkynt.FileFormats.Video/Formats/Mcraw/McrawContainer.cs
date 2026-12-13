@@ -58,6 +58,13 @@ public sealed class McrawContainer : IVideoContainerReader<McrawContainer> {
   }
 
   public static IEnumerable<CodedPacket> ReadPackets(McrawContainer container, int streamIndex) {
+    // Capture threads may finish frames out of timestamp order. The reference
+    // reader's frame list is sorted by the video index timestamp, not file offset.
+    if (container._frames.Count != 0 && streamIndex == 0) {
+      foreach (var frame in container._frames.OrderBy(static frame => frame.Key))
+        yield return container._Read(container._packets[frame.Value]);
+      yield break;
+    }
     foreach (var packet in container._packets)
       if (packet.Stream == streamIndex)
         yield return container._Read(packet);

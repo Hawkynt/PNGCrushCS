@@ -6,7 +6,8 @@ on:
     paths:
       - 'Hawkynt.FileFormats.Video/Formats/Mcraw/**'
       - 'Tests/Hawkynt.FileFormats.Video.Tests/Formats/Mcraw/**'
-      - 'Tests/Hawkynt.FileFormats.Video.Tests/Tools/mcraw-reference-oracle.cpp'
+      - 'Tests/Hawkynt.FileFormats.Video.Tests/Tools/mcraw-*'
+      - 'Tests/Crush.Viewer.Tests/VideoServiceTests.cs'
       - 'Tests/Hawkynt.FileFormats.Video.Tests/EncoderOracleTests.cs'
       - '.github/workflows/mcraw-oracle.yml'
   workflow_dispatch: {}
@@ -60,4 +61,13 @@ jobs:
         run: |
           dotnet test Tests/Hawkynt.FileFormats.Video.Tests/Hawkynt.FileFormats.Video.Tests.csproj \
             -c Release -p:EnableWindowsTargeting=true \
-            --filter "FullyQualifiedName~Mcraw|Name~MotionCam"
+            --filter "FullyQualifiedName~Mcraw|Name~MotionCam|FullyQualifiedName~VideoReadmeStateTests"
+      - name: Check viewer playback and saving with the real sensor sample
+        working-directory: PNGCrushCS
+        shell: bash
+        env:
+          MCRAW_SAMPLE: ${{ runner.temp }}/vendor-cut.mcraw
+        run: |
+          dotnet test Tests/Crush.Viewer.Tests/Crush.Viewer.Tests.csproj \
+            -c Release -p:EnableWindowsTargeting=true \
+            --filter "FullyQualifiedName~MotionCam"
