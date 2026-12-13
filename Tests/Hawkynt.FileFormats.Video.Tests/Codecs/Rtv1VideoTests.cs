@@ -84,6 +84,39 @@ public sealed class Rtv1VideoTests {
   }
 
   [Test]
+  public void EmptyPacketDoesNotChangeTheNextIndependentPicture() {
+    var decoder = Rtv1VideoDecoder.Create(_Stream(4, 4));
+    var packet = _Packet(4, 4, 1, 0, 248, 0, 248);
+    Assert.That(decoder.TryDecode(new(0, packet), out var first), Is.True);
+    Assert.That(decoder.TryDecode(new(0, Array.Empty<byte>()), out _), Is.False);
+    Assert.That(decoder.TryDecode(new(0, packet), out var second), Is.True);
+    Assert.That(second.PixelData, Is.EqualTo(first.PixelData));
+  }
+
+  [Test]
+  [Category("ExternalTool")]
+  public void ConstructedCommandStreamAgreesWithFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    const int width = 15, height = 7;
+    // Eight tiles: four-color BC1, repeat across the row, raw BGR, repeat
+    // of the BC1 before the raw tile, solid and three-color BC1.
+    byte[] body = [
+      0, 248, 31, 0, 228, 27, 228, 27,
+      0, 0, 3, 0,
+      1, 0, 255, 255,
+      .. Enumerable.Range(0, 48).Select(i => (byte)(i * 5)),
+      0, 0, 1, 0,
+      224, 7, 224, 7,
+      31, 0, 0, 248, 228, 27, 228, 27,
+    ];
+    var stream = Rtv1VideoEncoder.Create(_Stream(width, height)).DescribeStream();
+    var packet = new CodedPacket(0, _Packet(width, height, 1, body), PresentationTimestamp: 0, IsKeyFrame: true);
+    var avi = VideoIO.Mux<AviWriter>([stream], [packet]);
+    var expected = VideoFormatRegistry.DecodeFrames(avi).Single().Image.PixelData;
+    _CompareWithFFmpeg(avi, width, height, expected);
+  }
+
+  [Test]
   [Category("ExternalTool")]
   public void AviWriterOutputAgreesWithFFmpeg() {
     FFmpegOracle.RequireAvailable();
@@ -95,6 +128,10 @@ public sealed class Rtv1VideoTests {
     Assert.That(encoder.TryEncode(picture, 0, out var packet), Is.True);
     var avi = VideoIO.Mux<AviWriter>([encoder.DescribeStream()], [packet]);
     var expected = VideoFormatRegistry.DecodeFrames(avi).Single().Image.PixelData;
+    _CompareWithFFmpeg(avi, width, height, expected);
+  }
+
+  private static void _CompareWithFFmpeg(byte[] avi, int width, int height, byte[] expected) {
     var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".avi");
     try {
       File.WriteAllBytes(path, avi);
