@@ -15,7 +15,7 @@ internal static class DisplayFilterPipeline {
     };
 
   private static RawImage _NtscComposite(RawImage source) {
-    var src = source.ToBgra32();
+    var src = FileFormat.Mcraw.McrawRendering.ForDisplay(source).ToBgra32();
     var w = source.Width;
     var h = source.Height;
     var dst = new byte[src.Length];
@@ -43,7 +43,7 @@ internal static class DisplayFilterPipeline {
   }
 
   private static RawImage _NtscSvideo(RawImage source) {
-    var src = source.ToBgra32();
+    var src = FileFormat.Mcraw.McrawRendering.ForDisplay(source).ToBgra32();
     var w = source.Width;
     var h = source.Height;
     var dst = new byte[src.Length];
@@ -66,7 +66,7 @@ internal static class DisplayFilterPipeline {
   }
 
   private static RawImage _Pal(RawImage source) {
-    var src = source.ToBgra32();
+    var src = FileFormat.Mcraw.McrawRendering.ForDisplay(source).ToBgra32();
     var w = source.Width;
     var h = source.Height;
     var dst = new byte[src.Length];
