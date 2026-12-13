@@ -156,6 +156,60 @@ public sealed class DvrMsTests {
     Assert.That(Assert.Throws<NotSupportedException>(() => AsfReader.FromBytes(file))!.Message, Does.Contain("DRM"));
   }
 
+  [Test]
+  [Category("Unit")]
+  public void PicturesSpanningMediaObjects_AreAssembledWithoutChangingBytes() {
+    byte[] first = [0, 0, 1, 0xB3, 0x11, 0x22, 0, 0, 1, 0, 0, 8, 0, 0, 1, 1, 0xAB, 0xCD];
+    byte[] second = [0, 0, 1, 0, 0, 16, 0, 0, 1, 1, 0xEE, 0, 0, 1, 0xB7];
+    var file = AsfTestContainer.Build(
+      [new AsfTestStream { FourCharacterCode = "DVR " }],
+      [
+        new AsfTestPacket { Payloads = [new AsfTestPayload {
+          Data = first[..11], PresentationTime = 10, KeyFrame = true, MediaObjectNumber = 1,
+        }] },
+        new AsfTestPacket { Payloads = [new AsfTestPayload {
+          Data = [..first[11..], ..second[..2]], PresentationTime = 40, KeyFrame = true, MediaObjectNumber = 2,
+        }] },
+        new AsfTestPacket { Payloads = [new AsfTestPayload {
+          Data = second[2..], PresentationTime = 80, KeyFrame = true, MediaObjectNumber = 3,
+        }] },
+      ]);
+
+    var packets = AsfContainer.ReadPackets(AsfReader.FromBytes(file)).ToArray();
+    Assert.That(packets.Length, Is.EqualTo(2));
+    Assert.Multiple(() => {
+      Assert.That(packets[0].Data.ToArray(), Is.EqualTo(first));
+      Assert.That(packets[1].Data.ToArray(), Is.EqualTo(second));
+      Assert.That(packets[0].PresentationTimestamp, Is.EqualTo(10L));
+      Assert.That(packets[1].PresentationTimestamp, Is.EqualTo(40L));
+      Assert.That(packets[0].IsKeyFrame, Is.True);
+      Assert.That(packets[1].IsKeyFrame, Is.False);
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void TwoPicturesInOneObject_ClaimTimestampOnlyOnce() {
+    byte[] first = [0, 0, 1, 0, 0, 8, 0, 0, 1, 1, 0xAA];
+    byte[] second = [0, 0, 1, 0, 0, 16, 0, 0, 1, 1, 0xBB];
+    var file = AsfTestContainer.Build(
+      [new AsfTestStream { FourCharacterCode = "DVR " }],
+      [new AsfTestPacket { Payloads = [new AsfTestPayload {
+        Data = [..first, ..second], PresentationTime = 12, KeyFrame = true,
+      }] }]);
+
+    var packets = AsfContainer.ReadPackets(AsfReader.FromBytes(file)).ToArray();
+    Assert.That(packets.Length, Is.EqualTo(2));
+    Assert.Multiple(() => {
+      Assert.That(packets[0].Data.ToArray(), Is.EqualTo(first));
+      Assert.That(packets[1].Data.ToArray(), Is.EqualTo(second));
+      Assert.That(packets[0].PresentationTimestamp, Is.EqualTo(12L));
+      Assert.That(packets[1].PresentationTimestamp, Is.Null);
+      Assert.That(packets[0].IsKeyFrame, Is.True);
+      Assert.That(packets[1].IsKeyFrame, Is.False);
+    });
+  }
+
   private static byte[] _Recording(ushort formatTag, bool encrypted = false) {
     var file = AsfTestContainer.Build(
       [
