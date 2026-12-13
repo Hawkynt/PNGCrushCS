@@ -5590,6 +5590,12 @@ A logical packet identifies one visible picture by its frame ordinal and referen
 - A public [sample archive](https://samples.ffmpeg.org/V-codecs/PGVV-RadiusStudio/) exists. Neither the sample nor the vendor component was executable in the available environment. No independent pixel comparisons, throughput measurements or vendor encoder interoperability are claimed.
 - The [format specification](Codecs/RadiusStudio/FORMAT.md) records the unresolved quantization selector discrepancy, field framing assumptions, and the progressive-only writer profile. Constructed packet, container and Viewer tests cover the supported paths but do not substitute for external measurements.
 
+### LVF surveillance recording
+
+- Source: FFmpeg `libavformat/lvfdec.c`, LGPL-2.1-or-later, copyright 2012 Paul B Mahol (rung 1). The wire specification records the source blob and known fields. The implementation adds bounded best-effort packet resynchronization.
+- Synthetic tests cover mixed streams, raw tags, unsigned PTS, key flags, a 4 KiB zeroed region, impossible lengths and truncated tails. The opt-in `LVF_SAMPLES` test compares raw demux packet hashes, sizes, timestamps and flags to ffprobe. Public sample: https://samples.ffmpeg.org/camera-dvr/test.lvf. No measured oracle result is claimed until run.
+- Read-only per #1453: no recorder-compatible muxer or proprietary index/metadata layout documented. No external runtime dependency.
+
 ## 📜 License
 
 LGPL-3.0-or-later.
