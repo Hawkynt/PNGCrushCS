@@ -390,26 +390,34 @@ internal sealed class MotionPixelsVfw {
     }
   }
 
-  private sealed class FieldSymbols(sbyte[] values, int firstLength) {
+  private sealed class FieldSymbols {
+    private readonly sbyte[] _values;
+    private readonly int _firstLength;
     private int _first;
-    private int _second = firstLength;
+    private int _second;
 
-    internal int Total => values.Length;
+    internal FieldSymbols(sbyte[] values, int firstLength) {
+      this._values = values;
+      this._firstLength = firstLength;
+      this._second = firstLength;
+    }
+
+    internal int Total => this._values.Length;
 
     internal int Take(int field) {
       if (field == 0) {
-        if (this._first >= firstLength)
+        if (this._first >= this._firstLength)
           throw new InvalidDataException("Motion Pixels first field ran out of delta symbols.");
-        return values[this._first++];
+        return this._values[this._first++];
       }
 
-      if (this._second >= values.Length)
+      if (this._second >= this._values.Length)
         throw new InvalidDataException("Motion Pixels second field ran out of delta symbols.");
-      return values[this._second++];
+      return this._values[this._second++];
     }
 
     internal void ValidateConsumed() {
-      if (this._first != firstLength || values.Length - this._second > 2)
+      if (this._first != this._firstLength || this._values.Length - this._second > 2)
         throw new InvalidDataException("Motion Pixels field delta count disagrees with the reconstructed picture.");
     }
   }

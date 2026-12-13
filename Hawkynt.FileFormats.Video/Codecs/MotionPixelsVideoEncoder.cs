@@ -11,7 +11,8 @@ namespace FileFormat.Codecs;
 /// <summary>Writes RGB555 colour rectangles and adaptive delta pictures in the Motion Pixels packet dialect.</summary>
 /// <remarks>Independent pictures use exact quantized fills when the rectangle counts allow it.
 /// Native dense pictures fall back to a fixed eight-symbol Huffman tree and predictive quantization.
-/// AVI writes the documented Video for Windows fill-only subset; dense pictures use bounded tiles.
+/// AVI writes classic or extended Video for Windows fill maps; dense pictures use bounded tiles.
+/// Identical quantized input emits a non-key repeat packet.
 /// Native MVI wrapping and independent AVI decoder verification are not yet established.</remarks>
 [VerifiedBy()]
 public sealed class MotionPixelsVideoEncoder : IVideoCodecEncoder<MotionPixelsVideoEncoder> {
@@ -20,6 +21,11 @@ public sealed class MotionPixelsVideoEncoder : IVideoCodecEncoder<MotionPixelsVi
   private readonly int _width;
   private readonly int _height;
   private readonly bool _avi;
+  private readonly bool _extended;
+  private readonly bool _bottomUp;
+  private ushort[]? _previous;
+  private int _ChunkCount => this._extended ? (this._width * this._height + 8191) / 8192 : 1;
+  private int _RectangleLimit => this._extended ? 255 : 4095;
 
   public static string CodecName => "Motion Pixels Video";
   public static CodecTag Codec => CodecTag.FromCharacters("MVI1");
@@ -42,6 +48,14 @@ public sealed class MotionPixelsVideoEncoder : IVideoCodecEncoder<MotionPixelsVi
       : MotionPixelsVideoDecoder.IsTag(stream.Handler) ? stream.Handler : Codec;
     this._avi = stream.CodecPrivateData.Length != 2
       && !string.Equals(stream.CodecId, "motionpixels", StringComparison.OrdinalIgnoreCase);
+    var requestedFlags = this._avi && stream.CodecPrivateData.Length >= 40
+      ? BinaryPrimitives.ReadUInt16LittleEndian(stream.CodecPrivateData.Span[16..]) : (ushort)0;
+    var extendedFlags = requestedFlags & 0x0280;
+    var mvi2 = tag.EqualsIgnoringCase(CodecTag.FromCharacters("MVI2"));
+    if (extendedFlags == 0x0280 || extendedFlags != 0 && !mvi2)
+      throw new NotSupportedException("Motion Pixels extended writer requires one MVI2 version flag.");
+    this._extended = extendedFlags != 0;
+    this._bottomUp = this._avi && (requestedFlags & 0x2000) == 0;
     byte[] format = [5, 0];
     if (this._avi) {
       if (this._width > ushort.MaxValue || this._height > ushort.MaxValue)
@@ -53,7 +67,7 @@ public sealed class MotionPixelsVideoEncoder : IVideoCodecEncoder<MotionPixelsVi
       BinaryPrimitives.WriteUInt16LittleEndian(format.AsSpan(12), 1);
       BinaryPrimitives.WriteUInt16LittleEndian(format.AsSpan(14), 16);
       BinaryPrimitives.WriteUInt32LittleEndian(format.AsSpan(16),
-        tag.EqualsIgnoringCase(CodecTag.FromCharacters("MVI2")) ? 0x32690004u : 0x31690004u);
+        (mvi2 ? 0x32690004u : 0x31690004u) | (uint)(requestedFlags & 0x2280));
     }
 
     this._stream = new() {
@@ -73,12 +87,14 @@ public sealed class MotionPixelsVideoEncoder : IVideoCodecEncoder<MotionPixelsVi
     var rgb = frame.ToRgb24();
     var colors = new ushort[this._width * this._height];
     for (var i = 0; i < colors.Length; ++i) {
-      var source = this._avi ? (this._height - 1 - i / this._width) * this._width + i % this._width : i;
+      var source = this._bottomUp ? (this._height - 1 - i / this._width) * this._width + i % this._width : i;
       colors[i] = (ushort)(((rgb[source * 3] >> 3) << 10) | ((rgb[source * 3 + 1] >> 3) << 5) | (rgb[source * 3 + 2] >> 3));
     }
-    var data = this._Fill(colors) ?? (this._avi ? this._TiledFill(colors) : this._Delta(colors));
+    var repeat = this._previous != null && colors.AsSpan().SequenceEqual(this._previous);
+    var data = repeat ? this._Repeat() : this._Fill(colors) ?? (this._avi ? this._TiledFill(colors) : this._Delta(colors));
+    this._previous = colors;
     packet = new(this._stream.Index, data, PresentationTimestamp: presentationTimestamp,
-      DecodeTimestamp: presentationTimestamp, IsKeyFrame: true);
+      DecodeTimestamp: presentationTimestamp, IsKeyFrame: !repeat);
     return true;
   }
 
@@ -87,6 +103,8 @@ public sealed class MotionPixelsVideoEncoder : IVideoCodecEncoder<MotionPixelsVi
   private byte[]? _Fill(ushort[] colors) {
     var large = new List<Rectangle>();
     var small = new List<Rectangle>();
+    var largeCounts = new int[this._ChunkCount];
+    var smallCounts = new int[this._ChunkCount];
     var visited = new bool[colors.Length];
     for (var y = 0; y < this._height; ++y)
       for (var x = 0; x < this._width; ++x) {
@@ -114,11 +132,14 @@ public sealed class MotionPixelsVideoEncoder : IVideoCodecEncoder<MotionPixelsVi
           visited.AsSpan(offset + dy * this._width, w).Fill(true);
 
         var rect = new Rectangle(offset, w, h, color);
-        if (w <= 16 && h <= 16 && small.Count < 4095)
+        var chunk = this._extended ? offset / 8192 : 0;
+        if (w <= 16 && h <= 16 && smallCounts[chunk] < this._RectangleLimit) {
           small.Add(rect);
-        else if (large.Count < 4095)
+          ++smallCounts[chunk];
+        } else if (largeCounts[chunk] < this._RectangleLimit) {
           large.Add(rect);
-        else
+          ++largeCounts[chunk];
+        } else
           return null;
       }
 
@@ -127,9 +148,9 @@ public sealed class MotionPixelsVideoEncoder : IVideoCodecEncoder<MotionPixelsVi
 
   private byte[] _TiledFill(ushort[] colors) {
     var side = 1;
-    while ((long)((this._width + side - 1) / side) * ((this._height + side - 1) / side) > 4095)
+    while (side < 256 && !this._TilesFit(side))
       side *= 2;
-    if (side == 256 && (long)((this._width + 254) / 255) * ((this._height + 254) / 255) <= 4095)
+    if (side == 256 && this._TilesFit(255))
       side = 255;
     if (side > 255)
       throw new NotSupportedException("Motion Pixels AVI fill map cannot cover the picture geometry.");
@@ -164,22 +185,71 @@ public sealed class MotionPixelsVideoEncoder : IVideoCodecEncoder<MotionPixelsVi
     return this._WriteFills(rectangles, []);
   }
 
+  private bool _TilesFit(int side) {
+    if (!this._extended)
+      return (long)((this._width + side - 1) / side) * ((this._height + side - 1) / side) <= this._RectangleLimit;
+    var counts = new int[this._ChunkCount];
+    for (var y = 0; y < this._height; y += side)
+      for (var x = 0; x < this._width; x += side)
+        if (++counts[(y * this._width + x) / 8192] > this._RectangleLimit)
+          return false;
+    return true;
+  }
+
+  private byte[] _Repeat() {
+    var writer = new HuffYuvBitWriter(16);
+    if (this._avi) {
+      writer.Write(0, 1);
+      this._WriteEmptyMap(writer);
+    }
+    this._WriteEmptyMap(writer);
+    writer.Write(0, 4);
+    return writer.End();
+  }
+
+  private void _WriteEmptyMap(HuffYuvBitWriter writer) {
+    for (var chunk = 0; chunk < this._ChunkCount; ++chunk)
+      writer.Write(0, this._extended ? 16 : 24);
+  }
+
   private byte[] _WriteFills(List<Rectangle> large, List<Rectangle> small) {
     var writer = new HuffYuvBitWriter(64);
     if (this._avi)
       writer.Write(1, 1);
-    writer.Write((uint)large.Count, 12);
-    writer.Write((uint)small.Count, 12);
-    foreach (var rect in large)
-      this._WriteRectangle(writer, rect, 8);
-    foreach (var rect in small)
-      this._WriteRectangle(writer, rect, 4);
+    if (this._extended) {
+      writer.Write(4, 3); // 4x4 chroma geometry; no deltas are emitted in this subset
+      writer.Write(0, 4); // no lowres, smooth, serial or crop
+      var largeIndex = 0;
+      var smallIndex = 0;
+      for (var chunk = 0; chunk < this._ChunkCount; ++chunk) {
+        var largeEnd = largeIndex;
+        var smallEnd = smallIndex;
+        while (largeEnd < large.Count && large[largeEnd].Offset / 8192 == chunk)
+          ++largeEnd;
+        while (smallEnd < small.Count && small[smallEnd].Offset / 8192 == chunk)
+          ++smallEnd;
+        writer.Write((uint)(largeEnd - largeIndex), 8);
+        writer.Write((uint)(smallEnd - smallIndex), 8);
+        for (; largeIndex < largeEnd; ++largeIndex)
+          this._WriteRectangle(writer, large[largeIndex], 8);
+        for (; smallIndex < smallEnd; ++smallIndex)
+          this._WriteRectangle(writer, small[smallIndex], 4);
+      }
+    } else {
+      writer.Write((uint)large.Count, 12);
+      writer.Write((uint)small.Count, 12);
+      foreach (var rect in large)
+        this._WriteRectangle(writer, rect, 8);
+      foreach (var rect in small)
+        this._WriteRectangle(writer, rect, 4);
+    }
     writer.Write(0, 4);
     return writer.End();
   }
 
   private void _WriteRectangle(HuffYuvBitWriter writer, Rectangle rect, int bits) {
-    writer.Write((uint)rect.Offset, OffsetBits(this._width, this._height, this._avi));
+    writer.Write((uint)(this._extended ? rect.Offset % 8192 : rect.Offset),
+      this._extended ? 13 : OffsetBits(this._width, this._height, this._avi));
     writer.Write((uint)(rect.Width - 1), bits);
     writer.Write((uint)(rect.Height - 1), bits);
     writer.Write(rect.Color, 15);
