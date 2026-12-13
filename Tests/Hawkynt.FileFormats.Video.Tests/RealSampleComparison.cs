@@ -31,7 +31,8 @@ internal static class RealSampleComparison {
   /// </param>
   public static void Run(
     string variable, Func<MediaStreamInfo, bool> accepts, string ffmpegPixelFormat,
-    Func<RawImage, ReadOnlyMemory<byte>, int>? firstDifference = null) {
+    Func<RawImage, ReadOnlyMemory<byte>, int>? firstDifference = null,
+    Func<MediaStreamInfo, IVideoFrameDecoder>? createDecoder = null) {
     firstDifference ??= static (ours, theirs) => {
       var a = ours.PixelData.AsSpan();
       var b = theirs.Span;
@@ -64,7 +65,7 @@ internal static class RealSampleComparison {
         continue;
       }
 
-      var decoder = VideoFormatRegistry.CreateDecoder(stream);
+      var decoder = createDecoder != null ? createDecoder(stream) : VideoFormatRegistry.CreateDecoder(stream);
       var ours = new List<RawImage>();
       var sizes = new HashSet<string>();
       string? refusal = null;

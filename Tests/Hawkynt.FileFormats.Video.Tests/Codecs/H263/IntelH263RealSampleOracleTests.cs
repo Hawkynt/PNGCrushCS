@@ -20,6 +20,6 @@ public sealed class IntelH263RealSampleOracleTests {
         if (Math.Abs(left[i] - right[i]) > 2)
           return i;
       return -1;
-    });
+    }, IntelH263VideoDecoder.CreateReferenceOnly);
   }
 }
