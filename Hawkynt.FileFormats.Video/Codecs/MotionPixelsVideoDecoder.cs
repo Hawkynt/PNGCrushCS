@@ -5,7 +5,7 @@ using static FileFormat.Codecs.MotionPixelsCoding;
 
 namespace FileFormat.Codecs;
 
-/// <summary>Decodes native Motion Pixels RGB555 packets and the Video for Windows fill-only subset.</summary>
+/// <summary>Decodes native Motion Pixels RGB555 packets and the classic and extended Video for Windows predictive dialects.</summary>
 /// <remarks>Rectangle maps, frame-local Huffman codes and adaptive vertical/horizontal prediction.
 /// Adapted from FFmpeg motionpixels.c, copyright (c) 2008 Gregory Montoir, LGPL-2.1-or-later.</remarks>
 public sealed class MotionPixelsVideoDecoder : IVideoCodecDecoder<MotionPixelsVideoDecoder> {
@@ -15,7 +15,7 @@ public sealed class MotionPixelsVideoDecoder : IVideoCodecDecoder<MotionPixelsVi
   private readonly int _height;
   private readonly byte _version;
   private readonly byte _flags;
-  private readonly bool _avi;
+  private readonly MotionPixelsVfw? _vfw;
   private readonly bool _bottomUp;
   private ushort[] _canvas;
 
@@ -38,21 +38,23 @@ public sealed class MotionPixelsVideoDecoder : IVideoCodecDecoder<MotionPixelsVi
       if (IsTag(tag) && ((compression >> 16) == 0x3169) != tag.EqualsIgnoringCase(_Mvi1))
         throw new InvalidDataException("Motion Pixels AVI handler and compression suffix disagree.");
       var flags = (ushort)compression;
-      if ((flags & 0xDFF0) != 0 || (flags & 15) > 4)
+      if ((flags & ~0x228F) != 0 || (flags & 15) > 4 || (flags & 0x0280) == 0x0280
+          || ((flags & 0x0280) != 0 && (compression >> 16) != 0x3269))
         throw new NotSupportedException($"Motion Pixels AVI flags 0x{flags:X4}: golden-frame, cropping, low-resolution, dynamic/smooth delta, alternative output, trial watermark and single-field modes are not supported.");
-      return new(stream.Width, stream.Height, 0, 0, true, (flags & 0x2000) == 0);
+      return new(stream.Width, stream.Height, 0, 0,
+        new MotionPixelsVfw(stream.Width, stream.Height, flags), (flags & 0x2000) == 0);
     }
     if (data.Length != 2)
       throw new InvalidDataException("Native Motion Pixels requires exactly two codec configuration bytes.");
-    return new(stream.Width, stream.Height, data[0], data[1], false, false);
+    return new(stream.Width, stream.Height, data[0], data[1], null, false);
   }
 
-  private MotionPixelsVideoDecoder(int width, int height, byte version, byte flags, bool avi, bool bottomUp) {
+  private MotionPixelsVideoDecoder(int width, int height, byte version, byte flags, MotionPixelsVfw? vfw, bool bottomUp) {
     this._width = width;
     this._height = height;
     this._version = version;
     this._flags = flags;
-    this._avi = avi;
+    this._vfw = vfw;
     this._bottomUp = bottomUp;
     this._canvas = new ushort[width * height];
   }
@@ -60,7 +62,10 @@ public sealed class MotionPixelsVideoDecoder : IVideoCodecDecoder<MotionPixelsVi
   public bool TryDecode(CodedPacket packet, out RawImage frame) {
     if (!packet.Data.IsEmpty) {
       var next = (ushort[])this._canvas.Clone();
-      this._Decode(packet.Data.Span, next);
+      if (this._vfw != null)
+        this._vfw.Decode(packet.Data.Span, next);
+      else
+        this._Decode(packet.Data.Span, next);
       this._canvas = next;
     }
 
@@ -80,21 +85,13 @@ public sealed class MotionPixelsVideoDecoder : IVideoCodecDecoder<MotionPixelsVi
   private void _Decode(ReadOnlySpan<byte> data, ushort[] canvas) {
     var reader = new Reader(data);
     var map = new byte[canvas.Length];
-    if (this._avi) {
-      var intra = reader.Read(1) != 0;
-      if (intra)
-        Array.Clear(canvas);
-      else
-        this._ReadMap(ref reader, map, canvas, false);
-    } else if ((this._flags & 2) != 0)
+    if ((this._flags & 2) != 0)
       this._ReadMap(ref reader, map, canvas, false);
     this._ReadMap(ref reader, map, canvas, true);
 
     var count = reader.Read(4);
     if (count == 0)
       return;
-    if (this._avi)
-      throw new NotSupportedException("Motion Pixels Video for Windows Huffman delta coding is not implemented; only fill-only pictures are supported.");
     if (map[0] == 0) {
       canvas[0] = (ushort)reader.Read(15);
       map[0] = 1;
@@ -107,7 +104,7 @@ public sealed class MotionPixelsVideoDecoder : IVideoCodecDecoder<MotionPixelsVi
       symbols[i] = reader.Read(4);
     if (count > 1) {
       var index = 0;
-      _ReadLengths(ref reader, lengths, ref index, 0, max);
+      ReadLengths(ref reader, lengths, ref index, 0, max);
       if (index != count)
         throw new InvalidDataException("Motion Pixels Huffman leaf count disagrees with its header.");
     }
@@ -139,10 +136,10 @@ public sealed class MotionPixelsVideoDecoder : IVideoCodecDecoder<MotionPixelsVi
         sy = sv = su = 1;
         p = Inverse[canvas[offset]];
       } else {
-        p.Y = Gradient(p.Y, _Symbol(ref reader, symbols, lengths, codes, max), ref sy, 0, 31);
+        p.Y = Gradient(p.Y, ReadSymbol(ref reader, symbols, lengths, codes, max), ref sy, 0, 31);
         if ((y & 3) == 0) {
-          p.V = Gradient(p.V, _Symbol(ref reader, symbols, lengths, codes, max), ref sv, -32, 31);
-          p.U = Gradient(p.U, _Symbol(ref reader, symbols, lengths, codes, max), ref su, -32, 31);
+          p.V = Gradient(p.V, ReadSymbol(ref reader, symbols, lengths, codes, max), ref sv, -32, 31);
+          p.U = Gradient(p.U, ReadSymbol(ref reader, symbols, lengths, codes, max), ref su, -32, 31);
         }
         vertical[y] = p;
         canvas[offset] = (ushort)Pack(p);
@@ -175,12 +172,12 @@ public sealed class MotionPixelsVideoDecoder : IVideoCodecDecoder<MotionPixelsVi
             p = Inverse[canvas[offset + x - 1]];
             continue;
           }
-          p.Y = Gradient(p.Y, _Symbol(ref reader, symbols, lengths, codes, max), ref sy, 0, 31);
+          p.Y = Gradient(p.Y, ReadSymbol(ref reader, symbols, lengths, codes, max), ref sy, 0, 31);
           if ((x & 3) == 0) {
             var index = ((y / 4) * this._width + x) / 4;
             if ((y & 3) == 0) {
-              p.V = Gradient(p.V, _Symbol(ref reader, symbols, lengths, codes, max), ref sv, -32, 31);
-              p.U = Gradient(p.U, _Symbol(ref reader, symbols, lengths, codes, max), ref su, -32, 31);
+              p.V = Gradient(p.V, ReadSymbol(ref reader, symbols, lengths, codes, max), ref sv, -32, 31);
+              p.U = Gradient(p.U, ReadSymbol(ref reader, symbols, lengths, codes, max), ref su, -32, 31);
               horizontal[index] = p;
             } else {
               p.V = horizontal[index].V;
@@ -197,7 +194,7 @@ public sealed class MotionPixelsVideoDecoder : IVideoCodecDecoder<MotionPixelsVi
     var small = reader.Read(12);
     for (var i = 0; i < large + small; ++i) {
       var bits = i < large ? 8 : 4;
-      var offset = reader.Read(OffsetBits(this._width, this._height, this._avi));
+      var offset = reader.Read(OffsetBits(this._width, this._height));
       var w = reader.Read(bits) + 1;
       var h = reader.Read(bits) + 1;
       var color = fill ? reader.Read(15) : 0;
@@ -213,27 +210,4 @@ public sealed class MotionPixelsVideoDecoder : IVideoCodecDecoder<MotionPixelsVi
     }
   }
 
-  private static void _ReadLengths(ref Reader reader, int[] lengths, ref int index, int depth, int max) {
-    while (reader.Read(1) != 0) {
-      if (++depth > max)
-        throw new InvalidDataException("Motion Pixels Huffman tree exceeds its maximum depth.");
-      _ReadLengths(ref reader, lengths, ref index, depth, max);
-    }
-    if (index >= lengths.Length)
-      throw new InvalidDataException("Too many Motion Pixels Huffman leaves.");
-    lengths[index++] = depth;
-  }
-
-  private static int _Symbol(ref Reader reader, int[] symbols, int[] lengths, int[] codes, int max) {
-    if (symbols.Length == 1)
-      return symbols[0];
-    var code = 0;
-    for (var depth = 1; depth <= max; ++depth) {
-      code = (code << 1) | reader.Read(1);
-      for (var i = 0; i < symbols.Length; ++i)
-        if (lengths[i] == depth && codes[i] == code)
-          return symbols[i];
-    }
-    throw new InvalidDataException("Invalid Motion Pixels Huffman code.");
-  }
 }

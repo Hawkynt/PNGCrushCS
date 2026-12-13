@@ -12,7 +12,7 @@ internal static class MotionPixelsCoding {
 
   internal static int OffsetBits(int width, int height, bool avi = false) {
     var area = width * height;
-    return avi ? area == 1 ? 0 : BitOperations.Log2((uint)(area - 1)) + 1 : BitOperations.Log2((uint)area) + 1;
+    return avi ? area == 1 ? 1 : BitOperations.Log2((uint)(area - 1)) + 1 : BitOperations.Log2((uint)area) + 1;
   }
 
   internal static bool IsAviCompression(uint compression) => (compression >> 16) is 0x3169 or 0x3269;
@@ -80,5 +80,29 @@ internal static class MotionPixelsCoding {
       }
       return value;
     }
+  }
+
+  internal static void ReadLengths(ref Reader reader, int[] lengths, ref int index, int depth, int max) {
+    while (reader.Read(1) != 0) {
+      if (++depth > max)
+        throw new InvalidDataException("Motion Pixels Huffman tree exceeds its maximum depth.");
+      ReadLengths(ref reader, lengths, ref index, depth, max);
+    }
+    if (index >= lengths.Length)
+      throw new InvalidDataException("Too many Motion Pixels Huffman leaves.");
+    lengths[index++] = depth;
+  }
+
+  internal static int ReadSymbol(ref Reader reader, int[] symbols, int[] lengths, int[] codes, int max) {
+    if (symbols.Length == 1)
+      return symbols[0];
+    var code = 0;
+    for (var depth = 1; depth <= max; ++depth) {
+      code = (code << 1) | reader.Read(1);
+      for (var i = 0; i < symbols.Length; ++i)
+        if (lengths[i] == depth && codes[i] == code)
+          return symbols[i];
+    }
+    throw new InvalidDataException("Invalid Motion Pixels Huffman code.");
   }
 }

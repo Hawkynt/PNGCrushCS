@@ -95,7 +95,7 @@ public sealed class MotionPixelsVideoEncoder : IVideoCodecEncoder<MotionPixelsVi
           continue;
         var color = colors[offset];
         var w = 1;
-        while (w < 256 && x + w < this._width && !visited[offset + w] && colors[offset + w] == color)
+        while (w < (this._avi ? 255 : 256) && x + w < this._width && !visited[offset + w] && colors[offset + w] == color)
           ++w;
         var h = 1;
         while (h < 256 && y + h < this._height) {
@@ -129,7 +129,9 @@ public sealed class MotionPixelsVideoEncoder : IVideoCodecEncoder<MotionPixelsVi
     var side = 1;
     while ((long)((this._width + side - 1) / side) * ((this._height + side - 1) / side) > 4095)
       side *= 2;
-    if (side > 256)
+    if (side == 256 && (long)((this._width + 254) / 255) * ((this._height + 254) / 255) <= 4095)
+      side = 255;
+    if (side > 255)
       throw new NotSupportedException("Motion Pixels AVI fill map cannot cover the picture geometry.");
     var rectangles = new List<Rectangle>();
     for (var y = 0; y < this._height; y += side)
