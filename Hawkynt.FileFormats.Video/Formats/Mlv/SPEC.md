@@ -30,3 +30,7 @@ Video class 1 = packed RAW, 2 = YUV, 3 = JPEG, 4 = H.264. Flags 0x20 = LJ92, 0x4
 ## Limits to verify
 
 The single-array registry cannot represent an arbitrarily large (>2 GiB) concatenation; splitting output and streaming large recordings require a different API. FFmpeg synthesizes TIFF packets for LJ92, so compare JPEG strips rather than wrapper bytes. FFmpeg ignores the hardware timestamp for packet PTS; preserve it separately. The actual corpus, packed sample decoding, LJ92, viewer conversion, and external conformance remain to be tested before claiming full support.
+
+### Implemented codec representation
+
+The decoder returns `Cfa16` with right-justified 10/12/14/16-bit samples and the RAWI CFA phase, preserving sensor values. Packed rows use MSB-first samples within little-endian words. The packed encoder accepts RGGB CFA16 of matching depth or creates a synthetic RGGB mosaic from RGB24 (default 14 bits); it does not reconstruct camera calibration. The LJ92 decoder reuses the shared lossless JPEG decoder; the JPEG raster may be reshaped to match the sample count. Delta, LZMA and JPEG2K payloads can be remuxed but not decoded. No independent execution result is claimed until CI or real-file validation succeeds.

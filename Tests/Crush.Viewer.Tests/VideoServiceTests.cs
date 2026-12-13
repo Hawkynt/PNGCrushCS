@@ -166,6 +166,27 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void MagicLanternOpensSeeksAndRemuxesPackedBayer() {
+    using var scratch = new ScratchFolder("video-mlv");
+    var (file, _) = _Film(scratch.Directory, "clip.avi");
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.mlv"));
+    var result = VideoService.Convert(file, VideoFormat.Mlv, CodecTag.FromCharacters("MLVR"), target, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    var video = VideoService.Open(new FileInfo(target.FullName));
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.FrameCount, Is.EqualTo(_FRAMES));
+    var last = video.Frame(_FRAMES - 1)!;
+    Assert.That(last.Format, Is.EqualTo(PixelFormat.Cfa16));
+    Assert.That(video.Frame(0)!.Format, Is.EqualTo(PixelFormat.Cfa16));
+    Assert.That(video.Frame(_FRAMES - 1)!.PixelData, Is.EqualTo(last.PixelData));
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.mlv"));
+    result = VideoService.Convert(new FileInfo(target.FullName), VideoFormat.Mlv, codec: null, copy, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(VideoFormatRegistry.ReadPackets(File.ReadAllBytes(copy.FullName)).Select(p => p.Data.ToArray()),
+      Is.EqualTo(VideoFormatRegistry.ReadPackets(File.ReadAllBytes(target.FullName)).Select(p => p.Data.ToArray())));
+  }
+
+  [Test]
   public void ChangingTheCodecReEncodesEveryFrame() {
     using var scratch = new ScratchFolder("video-transcode");
     var (file, pictures) = _Film(scratch.Directory, "clip.avi");

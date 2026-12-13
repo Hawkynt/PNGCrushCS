@@ -6048,3 +6048,7 @@ All ten encoders are this package's own clean-room inverses of the corresponding
 ## 📜 License
 
 LGPL-3.0-or-later.
+
+## Magic Lantern Video (MLV)
+
+See [the wire specification](Formats/Mlv/SPEC.md). The LGPL-2.1-or-later FFmpeg MLV demuxer and raw decoder (rung 1) establish the v2.0 block layout and MSB-first samples in little-endian 16-bit words. GPL Magic Lantern headers were consulted for factual fields only. LJ92 uses the existing managed lossless JPEG implementation. Synthetic fixed packed vectors and an independent FFmpeg decode test are included; no external execution result is claimed yet. The FATE sample `mlv/M19-0333-cut.MLV` is available from the FATE suite, but real-camera samples (including LJ92 and split recordings) still need independent validation.
