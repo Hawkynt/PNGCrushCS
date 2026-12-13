@@ -3,6 +3,7 @@ using System.Buffers.Binary;
 using System.IO;
 using System.Linq;
 using FileFormat.Core;
+using FileFormat.Codecs;
 using FileFormat.Iv8;
 
 namespace Hawkynt.FileFormats.Video.Tests.Formats.Iv8;
@@ -78,5 +79,38 @@ public sealed class Iv8ContainerTests {
     var invalid = _Record(257, 0x80E0, 0, [1]);
     invalid[3] = 12;
     Assert.That(() => Iv8Container.FromBytes(invalid), Throws.TypeOf<InvalidDataException>());
+  }
+  [Test]
+  [Category("Conformance")]
+  public void FFmpegDecodesConstructedIv8Recording() {
+    FFmpegOracle.RequireAvailable();
+    const int size = 64;
+    var rgb = new byte[size * size * 3];
+    new Random(1443).NextBytes(rgb);
+    var encoder = Mpeg4VideoEncoder.Create(new() {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("mp4v"),
+      Width = size, Height = size, FrameRate = new Rational(25, 1),
+    });
+    Assert.That(encoder.TryEncode(new RawImage {
+      Width = size, Height = size, Format = PixelFormat.Rgb24, PixelData = rgb,
+    }, 0, out var packet), Is.True);
+    var payload = packet.Data.ToArray();
+    var split = Math.Min(940, payload.Length - 1);
+    byte[] bytes = [.. _Record(257, 0x8060, 0, payload[..split]),
+      .. _Record(257, 0x80E0, 0, payload[split..])];
+    var demuxed = Iv8Container.ReadPackets(Iv8Container.FromBytes(bytes)).Single();
+    Assert.That(demuxed.Data.ToArray(), Is.EqualTo(payload));
+    var stream = Iv8Container.Streams(Iv8Container.FromBytes(bytes)).Single();
+    Assert.That(stream.Width, Is.EqualTo(size));
+    Assert.That(stream.Height, Is.EqualTo(size));
+    var directory = Directory.CreateTempSubdirectory("iv8-oracle");
+    try {
+      var file = Path.Combine(directory.FullName, "clip.iv8");
+      File.WriteAllBytes(file, bytes);
+      var (decoded, detail) = FFmpegOracle.TryDecodeFirstFrame(file, size, size, "iv8");
+      Assert.That(decoded, Is.True, detail);
+    } finally {
+      directory.Delete(recursive: true);
+    }
   }
 }

@@ -2,6 +2,7 @@ using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using FileFormat.H264Video;
+using System.Buffers.Binary;
 using System.IO;
 using System.Linq;
 using FileFormat.Core;
@@ -2032,5 +2033,41 @@ public sealed class VideoServiceTests {
     var convert = VideoService.Convert(file, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), avi, overwrite: false);
     Assert.That(convert.Succeeded, Is.True, convert.Message);
     Assert.That(_Frames(avi), Is.EqualTo(_Frames(file)));
+  }
+  [Test]
+  public void Iv8OpensAndStepsButIsNotAConversionTarget() {
+    using var scratch = new ScratchFolder("iv8-open");
+    const int size = 128;
+    var pixels = new byte[size * size * 3];
+    new Random(1443).NextBytes(pixels);
+    var encoder = VideoFormatRegistry.CreateEncoder(new() {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("mp4v"),
+      Width = size, Height = size, FrameRate = new Rational(25, 1), TimeBase = new Rational(1, 25),
+    });
+    Assert.That(encoder.TryEncode(new RawImage {
+      Width = size, Height = size, Format = PixelFormat.Rgb24, PixelData = pixels,
+    }, 0, out var packet), Is.True);
+    var payload = packet.Data.ToArray();
+    Assert.That(payload.Length, Is.GreaterThan(940));
+    using var bytes = new MemoryStream();
+    for (var offset = 0; offset < payload.Length;) {
+      var count = Math.Min(940, payload.Length - offset);
+      var header = new byte[16];
+      BinaryPrimitives.WriteUInt16BigEndian(header, 257);
+      BinaryPrimitives.WriteUInt16BigEndian(header.AsSpan(2), (ushort)(count + 12));
+      BinaryPrimitives.WriteUInt16BigEndian(header.AsSpan(4), offset + count == payload.Length ? (ushort)0x80E0 : (ushort)0x8060);
+      bytes.Write(header);
+      bytes.Write(payload, offset, count);
+      offset += count;
+    }
+
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.iv8"));
+    File.WriteAllBytes(file.FullName, bytes.ToArray());
+    Assert.That(VideoFormatRegistry.Detect(file), Is.EqualTo(VideoFormat.Iv8));
+    var video = VideoService.Open(file);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.FrameCount, Is.EqualTo(1));
+    Assert.That(video.Frame(0), Is.Not.Null);
+    Assert.That(VideoService.WritableContainers.Select(e => e.Format), Does.Not.Contain(VideoFormat.Iv8));
   }
 }
