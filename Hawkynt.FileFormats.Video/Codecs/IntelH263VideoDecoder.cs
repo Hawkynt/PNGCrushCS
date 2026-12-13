@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using FileFormat.Core;
 
 namespace FileFormat.Codecs;
@@ -8,7 +9,7 @@ public sealed class IntelH263VideoDecoder : IVideoCodecDecoder<IntelH263VideoDec
 
   private readonly H263VideoDecoder _decoder;
 
-  private IntelH263VideoDecoder(MediaStreamInfo stream) => this._decoder = H263VideoDecoder.CreateIntel(stream);
+  private IntelH263VideoDecoder(MediaStreamInfo stream, bool referenceOnly = false) => this._decoder = H263VideoDecoder.CreateIntel(stream, referenceOnly);
 
   public static string CodecName => "Intel H.263 (I263)";
 
@@ -25,5 +26,10 @@ public sealed class IntelH263VideoDecoder : IVideoCodecDecoder<IntelH263VideoDec
     return new(stream);
   }
 
+  internal static IntelH263VideoDecoder CreateReferenceOnly(MediaStreamInfo stream) => new(stream, true);
+
   public bool TryDecode(CodedPacket packet, out RawImage frame) => this._decoder.TryDecode(packet, out frame);
+
+  /// <summary>Returns a pending P picture if the stream ended without its display packet.</summary>
+  public IEnumerable<RawImage> Flush() => this._decoder.Flush();
 }
