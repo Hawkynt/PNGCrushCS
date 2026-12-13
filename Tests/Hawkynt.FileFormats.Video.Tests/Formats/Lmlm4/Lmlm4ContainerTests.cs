@@ -174,7 +174,10 @@ public sealed class Lmlm4ContainerTests {
 
       // Suppress FFmpeg's timestamp synthesis and codec parser: compare the recorder's own packets.
       var expectedPackets = StreamingOracle.Packets(capturePath, "-f lmlm4 -fflags +noparse+nofillin");
-      Assert.That(StreamingOracle.Ours(demuxed), Is.EqualTo(expectedPackets));
+      // NOFILLIN also disables libavformat's generic intra-only audio key flag.
+      // Compare the raw header flag for video; audio independence is a codec property.
+      Assert.That(StreamingOracle.Ours(demuxed).Select(p => p.Stream == 1 ? p with { Key = false } : p),
+        Is.EqualTo(expectedPackets.Select(p => p.Stream == 1 ? p with { Key = false } : p)));
       var expectedStreams = StreamingOracle.Streams(capturePath, "-f lmlm4");
       var actualStreams = VideoFormatRegistry.ReadStreams(capture);
       Assert.Multiple(() => {
@@ -185,6 +188,8 @@ public sealed class Lmlm4ContainerTests {
         Assert.That(actualStreams[1].Channels, Is.EqualTo(1));
       });
 
+      StreamingOracle.FFmpeg(dir.FullName, "-f lmlm4 -i clip.lmlm4 -map 0:v:0 -c:v copy -f m4v copied.m4v");
+      Assert.That(File.ReadAllBytes(Path.Combine(dir.FullName, "copied.m4v")), Is.EqualTo(elementary));
       StreamingOracle.FFmpeg(dir.FullName, "-f lmlm4 -i clip.lmlm4 -map 0:a:0 -c:a copy -f mp2 copied.mp2");
       Assert.That(File.ReadAllBytes(Path.Combine(dir.FullName, "copied.mp2")), Is.EqualTo(audio));
       StreamingOracle.FFmpeg(dir.FullName, "-f mp3 -i audio.mp2 -map 0:a:0 -c:a pcm_s16le -f s16le source.pcm");
