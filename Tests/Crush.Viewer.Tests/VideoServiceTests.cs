@@ -245,9 +245,22 @@ public sealed class VideoServiceTests {
     var saved = new FileInfo(Path.Combine(scratch.Directory.FullName, "saved.avi"));
     Assert.That(VideoService.Convert(encoded, VideoFormat.Avi, null, saved, overwrite: false).Succeeded, Is.True);
     Assert.That(_Frames(saved), Is.EqualTo(expected));
+    // CLJR accepts native 4:1:1 input; converting it to RGB implicitly would violate the
+    // lossless RGB encoders' input contract.
     var converted = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
-    Assert.That(VideoService.Convert(encoded, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), converted, overwrite: false).Succeeded, Is.True);
-    Assert.That(VideoService.Open(converted)!.FrameCount, Is.EqualTo(_FRAMES));
+    var conversion = VideoService.Convert(encoded, VideoFormat.Avi, CodecTag.FromCharacters("CLJR"), converted, overwrite: false);
+    Assert.That(conversion.Succeeded, Is.True, conversion.Message);
+    var convertedVideo = VideoService.Open(converted);
+    Assert.That(convertedVideo, Is.Not.Null);
+    Assert.That(convertedVideo!.CodecName, Does.Contain("CLJR"));
+    Assert.That(convertedVideo.FrameCount, Is.EqualTo(_FRAMES));
+    Assert.That(convertedVideo.Frame(_FRAMES - 1), Is.Not.Null);
+
+    var refused = new FileInfo(Path.Combine(scratch.Directory.FullName, "refused.avi"));
+    var refusal = VideoService.Convert(encoded, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), refused, overwrite: false);
+    Assert.That(refusal.Succeeded, Is.False);
+    Assert.That(refusal.Message, Does.Contain(nameof(PixelFormat.Yuv411P8)));
+    Assert.That(System.IO.File.Exists(refused.FullName), Is.False);
   }
 
   [Test]
