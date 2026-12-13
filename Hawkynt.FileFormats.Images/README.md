@@ -519,6 +519,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | LightWorkImage | `.lwi` | ✅ | ✅ | — | — | — | none |
 | LogoPainter | `.lp3` | ✅ | ✅ | — | — | — | recoil2png |
 | LogoSys | `.sys`, `.logo` | ✅ | ✅ | — | — | — | none |
+| LotusManuscript | `.bit`, `.rle` | ✅ | ✅ | ✅ | — | — | none |
 | Lss16 | `.lss`, `.16` | ✅ | ✅ | — | — | — | XnView |
 | LucasFilm | `.lff` | ✅ | ✅ | — | — | — | none |
 | LudekMaker | `.ldm` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
