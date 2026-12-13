@@ -61,6 +61,33 @@ public sealed class HdsContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void Seek_UsesEachRenditionsOwnPrecedingKeyFrame() {
+    var streams = new[] {
+      new MediaStreamInfo { Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("FLV1"), TimeBase = new Rational(1, 1000) },
+      new MediaStreamInfo { Index = 1, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("FLV1"), TimeBase = new Rational(1, 1000) },
+    };
+    var writer = HdsWriter.Create(streams, new VideoMetadata { Title = "Two qualities" });
+    foreach (var (index, time, key) in new[] { (0, 0, true), (1, 0, true), (0, 10000, true), (1, 12000, true), (0, 13000, false), (1, 14000, false) })
+      writer.WritePacket(new CodedPacket(index, new byte[] { 1 }, time, time, IsKeyFrame: key));
+    var folder = Directory.CreateTempSubdirectory("hds-seek");
+    try {
+      var manifest = new FileInfo(Path.Combine(folder.FullName, "clip.f4m"));
+      VideoIO.WriteFiles(manifest, writer.FinishFiles(manifest.Name));
+      var container = HdsContainer.FromFile(manifest);
+      var packets = HdsContainer.ReadPacketsFrom(container, 12.5).ToArray();
+      Assert.Multiple(() => {
+        Assert.That(packets.Select(p => p.DecodeTimestamp), Is.EqualTo(new long?[] { 10000, 12000, 13000, 14000 }));
+        Assert.That(packets.Select(p => p.StreamIndex), Is.EqualTo(new[] { 0, 1, 0, 1 }));
+        Assert.That(HdsContainer.Metadata(container).Title, Is.EqualTo("Two qualities"));
+        Assert.That(HdsContainer.Metadata(container).Duration, Is.Not.Null);
+      });
+    } finally {
+      folder.Delete(recursive: true);
+    }
+  }
+
+  [Test]
+  [Category("Unit")]
   public void Fragment_SignatureUsesCompleteTagsWithinRegistryPrefix() {
     var stream = new MediaStreamInfo {
       Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("FLV1"),

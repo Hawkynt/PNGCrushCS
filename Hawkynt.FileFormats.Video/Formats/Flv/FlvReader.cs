@@ -308,8 +308,8 @@ public static class FlvReader {
   // ------------------------------------------------------------------------------------------
 
   /// <summary>Walks the packets of a container, optionally of one stream only.</summary>
-  internal static IEnumerable<CodedPacket> Walk(FlvContainer container, int? onlyStream) {
-    foreach (var tag in FlvTagScanner.Walk(container.File, container.FirstTagOffset)) {
+  internal static IEnumerable<CodedPacket> Walk(FlvContainer container, int? onlyStream, int? firstTagOffset = null) {
+    foreach (var tag in FlvTagScanner.Walk(container.File, firstTagOffset ?? container.FirstTagOffset)) {
       if (tag.Type == FlvTagType.Script)
         continue;
 

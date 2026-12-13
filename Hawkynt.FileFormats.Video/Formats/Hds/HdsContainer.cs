@@ -19,7 +19,9 @@ namespace FileFormat.Hds;
 [FormatMimeType("application/f4m", "video/f4f")]
 public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
   private const string _NAMESPACE = "http://ns.adobe.com/f4m/";
-  private readonly Lazy<(MediaStreamInfo[] Streams, List<(int FirstStream, IReadOnlyList<MediaStreamInfo> Streams, Func<IEnumerable<CodedPacket>> Packets)> Parts, VideoMetadata Metadata)> _opened;
+  private sealed record _FragmentLocation(double Seconds, int Offset);
+  private sealed record _Rendition(FlvContainer Flv, IReadOnlyList<_FragmentLocation> Fragments, TimeSpan? Duration);
+  private readonly Lazy<(MediaStreamInfo[] Streams, List<_Rendition> Renditions, VideoMetadata Metadata)> _opened;
 
   private HdsContainer(byte[] data, string? location) => this._opened = new(() => _Open(data, location));
 
@@ -79,33 +81,70 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
 
   public static IReadOnlyList<MediaStreamInfo> Streams(HdsContainer container) => container._opened.Value.Streams;
   public static VideoMetadata Metadata(HdsContainer container) => container._opened.Value.Metadata;
-  public static IEnumerable<CodedPacket> ReadPackets(HdsContainer container)
-    => StreamingMedia.Interleave(container._opened.Value.Parts);
+  public static IEnumerable<CodedPacket> ReadPackets(HdsContainer container) => _Walk(container, null);
 
-  /// <summary>Scan the packet timeline to the last video key frame at or before the requested time.</summary>
+  /// <summary>Seek through the bootstrap fragment timeline, then locate the preceding video key frame in that rendition.</summary>
   public static IEnumerable<CodedPacket> ReadPacketsFrom(HdsContainer container, double seconds) {
     ArgumentNullException.ThrowIfNull(container);
     if (!double.IsFinite(seconds) || seconds < 0)
       throw new ArgumentOutOfRangeException(nameof(seconds));
-    var streams = Streams(container);
-    var start = 0d;
-    foreach (var packet in ReadPackets(container)) {
-      var time = StreamingMedia._Seconds(packet, streams);
-      if (time > seconds)
-        break;
-      if (packet.IsKeyFrame && streams[packet.StreamIndex].Kind == MediaStreamKind.Video)
-        start = time;
+    return _Walk(container, seconds);
+  }
+
+  private static IEnumerable<CodedPacket> _Walk(HdsContainer container, double? seconds) {
+    ArgumentNullException.ThrowIfNull(container);
+    var parts = new List<(int FirstStream, IReadOnlyList<MediaStreamInfo> Streams, Func<IEnumerable<CodedPacket>> Packets)>();
+    var first = 0;
+    foreach (var rendition in container._opened.Value.Renditions) {
+      var streams = FlvContainer.Streams(rendition.Flv);
+      parts.Add((first, streams, () => seconds is { } time ? _Seek(rendition, time) : FlvContainer.ReadPackets(rendition.Flv)));
+      first += streams.Count;
     }
-    if (!streams.Any(s => s.Kind == MediaStreamKind.Video))
-      start = seconds;
-    var started = new bool[streams.Count];
-    foreach (var packet in ReadPackets(container)) {
-      if (StreamingMedia._Seconds(packet, streams) < start)
-        continue;
-      if (streams[packet.StreamIndex].Kind == MediaStreamKind.Video && !started[packet.StreamIndex]) {
+    return StreamingMedia.Interleave(parts);
+  }
+
+  private static IEnumerable<CodedPacket> _Seek(_Rendition rendition, double seconds) {
+    var flv = rendition.Flv;
+    var streams = FlvContainer.Streams(flv);
+    var locations = rendition.Fragments;
+    var fragment = 0;
+    // afrt clocks are monotonic within ordinary recorded runs. A linear search also handles
+    // timestamp discontinuities without assuming that all quality levels share a timeline.
+    for (var i = 0; i < locations.Count; ++i)
+      if (locations[i].Seconds <= seconds)
+        fragment = i;
+
+    var hasVideo = streams.Any(s => s.Kind == MediaStreamKind.Video);
+    if (!hasVideo) {
+      foreach (var packet in FlvReader.Walk(flv, null, locations[fragment].Offset))
+        if (StreamingMedia._Seconds(packet, streams) >= seconds)
+          yield return packet;
+      yield break;
+    }
+
+    var skip = 0;
+    var found = false;
+    for (; fragment >= 0; --fragment) {
+      var index = 0;
+      foreach (var packet in FlvReader.Walk(flv, null, locations[fragment].Offset)) {
+        if (StreamingMedia._Seconds(packet, streams) > seconds)
+          break;
+        if (packet.IsKeyFrame && streams[packet.StreamIndex].Kind == MediaStreamKind.Video) {
+          skip = index;
+          found = true;
+        }
+        ++index;
+      }
+      if (found)
+        break;
+    }
+
+    var offset = locations[Math.Max(0, fragment)].Offset;
+    foreach (var packet in FlvReader.Walk(flv, null, offset).Skip(skip)) {
+      if (!found && streams[packet.StreamIndex].Kind == MediaStreamKind.Video) {
         if (!packet.IsKeyFrame)
           continue;
-        started[packet.StreamIndex] = true;
+        found = true;
       }
       yield return packet;
     }
@@ -119,31 +158,33 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
     return _FinishFlv(output);
   }
 
-  private static (MediaStreamInfo[], List<(int, IReadOnlyList<MediaStreamInfo>, Func<IEnumerable<CodedPacket>>)>, VideoMetadata) _Open(byte[] bytes, string? location) {
-    var flvs = new List<FlvContainer>();
+  private static (MediaStreamInfo[], List<_Rendition>, VideoMetadata) _Open(byte[] bytes, string? location) {
+    var renditions = new List<_Rendition>();
     if (_IsXml(bytes))
-      _OpenManifest(bytes, location, 0, flvs);
+      _OpenManifest(bytes, location, 0, renditions);
     else
-      flvs.Add(FlvReader.FromBytes(ReconstructFlv(bytes)));
+      renditions.Add(new(FlvReader.FromBytes(ReconstructFlv(bytes)), [new(0, 9)], null));
 
     var streams = new List<MediaStreamInfo>();
-    var parts = new List<(int, IReadOnlyList<MediaStreamInfo>, Func<IEnumerable<CodedPacket>>)>();
-    foreach (var flv in flvs) {
-      var local = FlvContainer.Streams(flv);
-      parts.Add((streams.Count, local, () => FlvContainer.ReadPackets(flv)));
-      foreach (var stream in local)
+    foreach (var rendition in renditions)
+      foreach (var stream in FlvContainer.Streams(rendition.Flv))
         streams.Add(StreamingMedia.Reindex(stream, streams.Count));
-    }
 
     if (streams.Count == 0)
       throw new InvalidDataException("HDS presentation contains no audio or video streams.");
-    var metadata = FlvContainer.Metadata(flvs[0]);
-    if (flvs.Count > 1)
-      metadata = new VideoMetadata {
-        Duration = flvs.Select(f => FlvContainer.Metadata(f).Duration).Max(),
-        Streams = streams.Select(s => new MediaStreamMetadata(s.Index, s.Kind, s.Codec, s.Language, s.Name)).ToArray(),
-      };
-    return ([.. streams], parts, metadata);
+    var first = FlvContainer.Metadata(renditions[0].Flv);
+    var metadata = new VideoMetadata {
+      Title = first.Title,
+      Artist = first.Artist,
+      Album = first.Album,
+      EncodedBy = first.EncodedBy,
+      CreationTime = first.CreationTime,
+      TextEntries = first.TextEntries,
+      CoverArt = first.CoverArt,
+      Duration = renditions.Select(r => r.Duration ?? FlvContainer.Metadata(r.Flv).Duration).Max(),
+      Streams = streams.Select(s => new MediaStreamMetadata(s.Index, s.Kind, s.Codec, s.Language, s.Name)).ToArray(),
+    };
+    return ([.. streams], renditions, metadata);
   }
 
   private static bool _IsXml(ReadOnlySpan<byte> bytes) {
@@ -191,7 +232,7 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
     }
   }
 
-  private static void _OpenManifest(byte[] data, string? location, int depth, List<FlvContainer> flvs) {
+  private static void _OpenManifest(byte[] data, string? location, int depth, List<_Rendition> renditions) {
     if (depth >= 8)
       throw new InvalidDataException("F4M nested manifest depth exceeded.");
     var root = _Manifest(data);
@@ -203,13 +244,13 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
       throw new NotSupportedException("F4M progressive delivery is not HDS.");
 
     var media = root.Descendants(ns + "media").ToArray();
-    if (media.Length == 0 || media.Length > 1024 || flvs.Count + media.Length > 1024)
+    if (media.Length == 0 || media.Length > 1024 || renditions.Count + media.Length > 1024)
       throw new InvalidDataException("F4M media rendition count is empty or too large.");
     var bootstraps = root.Elements(ns + "bootstrapInfo").ToArray();
     foreach (var item in media) {
       if ((string?)item.Attribute("href") is { } href) {
         var reference = ManifestResources.Resolve(href, basis);
-        _OpenManifest(ManifestResources.Fetch(reference), reference, depth + 1, flvs);
+        _OpenManifest(ManifestResources.Fetch(reference), reference, depth + 1, renditions);
         continue;
       }
 
@@ -231,7 +272,10 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
       _Header(output);
       if (item.Element(ns + "metadata") is { } metadata)
         _Script(output, _Base64(metadata.Value, "metadata"));
+      var locations = new List<_FragmentLocation>(table.Fragments.Count);
       foreach (var fragment in table.Fragments) {
+        // FLV's scanner starts at the preceding PreviousTagSize, not at the tag header.
+        locations.Add(new((double)fragment.Timestamp / table.TimeScale, checked((int)output.Position - 4)));
         var suffix = FormattableString.Invariant($"Seg{fragment.Segment}-Frag{fragment.Number}");
         var uri = new Uri(prefix);
         if (!uri.IsFile)
@@ -242,7 +286,14 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
         var named = new Uri(mediaPath + suffix + uri.Query).AbsoluteUri;
         _AppendFragment(output, ManifestResources.Fetch(named));
       }
-      flvs.Add(FlvReader.FromBytes(_FinishFlv(output)));
+      var last = table.Fragments[^1];
+      var durationSeconds = ((double)last.Timestamp + last.Duration) / table.TimeScale;
+      var declared = (string?)root.Element(ns + "duration");
+      if (double.TryParse(declared, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) && double.IsFinite(value) && value > 0)
+        durationSeconds = value;
+      var duration = durationSeconds >= 0 && durationSeconds < TimeSpan.MaxValue.TotalSeconds
+        ? TimeSpan.FromSeconds(durationSeconds) : (TimeSpan?)null;
+      renditions.Add(new(FlvReader.FromBytes(_FinishFlv(output)), locations, duration));
     }
   }
 
