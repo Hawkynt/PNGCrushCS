@@ -112,6 +112,51 @@ public sealed class Vp5VideoEncoderTests {
     }
   }
 
+  [Test]
+  [Category("Unit")]
+  public void AReturnToTheKeyPictureUsesTheGoldenReference() {
+    var encoder = Vp5VideoEncoder.Create(_Stream(32, 32));
+    var decoder = new Vp5Decoder();
+    foreach (var level in new[] { 48, 208, 48 }) {
+      var frame = _Flat(32, 32, (byte)level);
+      encoder.TryEncode(frame, null, out var packet);
+      decoder.Decode(packet.Data);
+    }
+    Assert.That(decoder.Macroblocks.ToArray().All(m => m.Type == Vp5MacroblockType.InterNoVectorGolden), Is.True);
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void ATranslatedPatternUsesMotionVectors() {
+    var encoder = Vp5VideoEncoder.Create(_Stream(32, 32));
+    var decoder = new Vp5Decoder();
+    for (var step = 0; step < 2; ++step) {
+      encoder.TryEncode(_Moving(step), step, out var packet);
+      decoder.Decode(packet.Data);
+    }
+    Assert.That(decoder.Macroblocks.ToArray().Any(m => m.MotionVector != Vp5MotionVector.Zero), Is.True);
+  }
+
+  [TestCase(16, 16)]
+  [TestCase(4080, 4080, Category = "Slow")]
+  [Category("Unit")]
+  public void LegalExtremesEncode(int width, int height) {
+    var encoder = Vp5VideoEncoder.Create(_Stream(width, height));
+    Assert.That(encoder.TryEncode(_Flat(width, height, 128), 0, out var packet), Is.True);
+    var entropy = new Vp5RangeDecoder(packet.Data);
+    Assert.That(entropy.ReadFlag(), Is.Zero);
+    _ = entropy.ReadLiteral(1 + 6 + 8 + 5 + 2 + 1);
+    Assert.That(entropy.ReadLiteral(8), Is.EqualTo(height / 16));
+    Assert.That(entropy.ReadLiteral(8), Is.EqualTo(width / 16));
+  }
+
+  private static RawImage _Flat(int width, int height, byte level) {
+    var data = new byte[width * height * 3 / 2];
+    data.AsSpan(0, width * height).Fill(level);
+    data.AsSpan(width * height).Fill(128);
+    return new() { Width = width, Height = height, Format = PixelFormat.Yuv420P8, PixelData = data };
+  }
+
   [TestCase(-1)]
   [TestCase(64)]
   [Category("Unit")]

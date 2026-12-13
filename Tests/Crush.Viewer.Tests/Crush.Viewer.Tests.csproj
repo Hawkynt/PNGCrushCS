@@ -29,6 +29,15 @@
     </None>
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Video.Tests\Codecs\Vp5\Fixtures\vp5-three-key-frames.avi" Link="Fixtures\Vp5\vp5-three-key-frames.avi">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\Hawkynt.FileFormats.Video.Tests\Codecs\Vp5\Fixtures\vp5-interlaced.avi" Link="Fixtures\Vp5\vp5-interlaced.avi">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!--
     The viewer is a WinExe pinned to a Windows runtime identifier and built as a self-contained
     single file, which a test assembly cannot reference as a project. Its decision-making does not
