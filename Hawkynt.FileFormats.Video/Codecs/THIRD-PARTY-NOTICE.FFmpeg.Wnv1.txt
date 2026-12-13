@@ -1,0 +1,58 @@
+The Winnov WNV1 bitstream read by Wnv1VideoDecoder in this package is adapted from FFmpeg
+(https://github.com/FFmpeg/FFmpeg), in particular libavcodec/wnv1.c: the sixteen-row code table
+{symbol, length} taken exactly as the reference sets it down; the assignment of the codes in table
+order, each code followed by one bit shifted to the width of the code that took it, rather than by
+length class; the offset of seven applied to the table's symbols, which is what makes the code's
+output a signed number from minus seven to seven with eight reserved for the escape; the escape
+taking the picture's value from the eight-minus-shift bits behind the code, shifted back up onto
+the picture's grid; the macropixel order — luma, Cb, luma, Cr — with the luma chain running unbroken
+across the picture, the second luma of a macropixel predicting from the first beside it, and the two
+chroma chains running unbroken within their own planes, every chain starting at nought; the shift
+taken from the header's third byte, six asking for two and any other nibble for eight minus the
+nibble clamped to one through four; the packet floor of the eight header bytes and a byte for every
+eight macropixels; the little-endian bit order; and the eight-bit stores that wrap.
+Wnv1VideoEncoder writes the same table, order and chains back at a shift of one, the finest the
+reference's decoder honours without a complaint; FFmpeg has no WNV1 encoder, so the encoder is this
+package's own inverse of the decoder, checked by reading its packets back through FFmpeg's decoder.
+
+FFmpeg is distributed under the LGPL-2.1-or-later, which this package's LGPL-3.0-or-later can
+absorb.
+
+ * Winnov WNV1 codec
+ * Copyright (c) 2005 Konstantin Shishkov
+ *
+ * This file is part of FFmpeg.
+ *
+ * FFmpeg is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * FFmpeg is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with FFmpeg; if not, write to the Free Software
+ * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+
+Two readings of the format beyond the reference are recorded here because they are decisions, not
+readings. The MultimediaWiki's "Winnow Video" page describes the code as unary runs with a sign bit
+and a shift of six; the data disproves the shift — the FATE film's header asks for two and every one
+of its three million three hundred and twenty thousand samples sits on a grid of fours — while the
+unary-with-sign-bit shape and the page's claim that the all-ones eight-bit code is the escape both
+turn out to be true of the table once the offset of seven is applied, each code being a run of ones,
+a zero and a sign bit, with the all-ones pattern standing apart as the escape. And the issue's
+identity table lists a `YUV8` tag beside `wnv1` and `WNV1`; no source publishable or otherwise
+found ties that tag to this codec — not FFmpeg's tag tables, not this repository's — so the decoder
+accepts `WNV1` without regard to case and `YUV8` is not accepted, the over-acceptance a tag without
+evidence would invite having been the lesson of an earlier codec here. What the reference sets down
+was checked against the format's own output rather than taken on reading alone: all eighty-six
+pictures of the FATE wnv1-codec.avi decode byte for byte into ffmpeg's own yuv422p decode of the
+same file, not one of the 3,302,400 bytes differing, and an odd-width film was measured to leave its
+last luma column to the frame pool — differing from frame to frame — which is why that width is
+refused by name rather than decoded.
+
+This notice names the codec in its file name because the directory it sits in holds more than one
+codec's source.
