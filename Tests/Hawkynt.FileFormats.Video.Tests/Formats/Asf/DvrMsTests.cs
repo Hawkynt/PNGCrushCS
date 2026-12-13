@@ -86,6 +86,40 @@ public sealed class DvrMsTests {
   public void RecordingExtension_UsesTheAsfFamily()
     => Assert.That(VideoFormatRegistry.ByExtension(".dvr-ms"), Does.Contain(VideoFormat.Asf));
 
+  [TestCase(40L, 9u, true)]
+  [TestCase(80L, 10u, false)]
+  [TestCase(-1L, 1u, false)]
+  [Category("Unit")]
+  public void NativeExtensions_OverrideTimestampAndKeyFrame(long time, uint frameFlags, bool keyFrame) {
+    var extensions = new byte[2 + 3 + 48 + 4];
+    BinaryPrimitives.WriteUInt16LittleEndian(extensions, 3);
+    BinaryPrimitives.WriteInt64LittleEndian(extensions.AsSpan(5 + 8),
+      time == -1 ? -1 : (time + AsfTestContainer.PREROLL) * 10_000);
+    BinaryPrimitives.WriteUInt32LittleEndian(extensions.AsSpan(53), frameFlags);
+    var file = AsfTestContainer.Build(
+      [new AsfTestStream {
+        FourCharacterCode = "DVR ",
+        PayloadExtensions = [
+          (Guid.Empty, ushort.MaxValue),
+          (new Guid("FD3CC02A-06DB-4CFA-801C-7212D38745E4"), 48),
+          (new Guid("DD6432CC-E229-40DB-80F6-D26328D2761F"), 4),
+        ],
+      }],
+      [new AsfTestPacket { Payloads = [new AsfTestPayload {
+        PresentationTime = 500, KeyFrame = true, ReplicatedExtensions = extensions, Data = [1, 2, 3],
+      }] }]);
+
+    var packet = AsfContainer.ReadPackets(AsfReader.FromBytes(file)).Single();
+    Assert.Multiple(() => {
+      if (time == -1)
+        Assert.That(packet.PresentationTimestamp, Is.Null);
+      else
+        Assert.That(packet.PresentationTimestamp, Is.EqualTo(time));
+      Assert.That(packet.IsKeyFrame, Is.EqualTo(keyFrame));
+      Assert.That(packet.Data.ToArray(), Is.EqualTo(new byte[] { 1, 2, 3 }));
+    });
+  }
+
   private static byte[] _Recording(ushort formatTag, bool encrypted = false) {
     var file = AsfTestContainer.Build(
       [
