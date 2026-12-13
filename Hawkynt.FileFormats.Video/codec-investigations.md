@@ -3451,3 +3451,9 @@ library.
 For every port, keep the upstream copyright/source notice near the adapted code, keep the implementation
 small enough that its provenance is obvious in review, and verify the result against real bitstreams
 rather than treating licence compatibility as evidence of correctness.
+
+# Winnov WINX — the token grammar is published, the picture reconstruction is not
+
+The November 2023 [reverse-engineering report](https://codecs.multimedia.cx/2023/11/) and its detailed [MultimediaWiki description](https://wiki.multimedia.cx/index.php/Winnow_Video) establish the 8×8 tile headers and delta token syntax. They are related accounts, not independent measurements. The [recovered bitstream specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Winx/SPECIFICATION.md) describes the implemented internal token reader/writer and the literal vectors that exercise it.
+
+The [sample archive](https://samples.ffmpeg.org/V-codecs/WINX/) lists a single AVI and identifies the proprietary `wnvwinx.dll` decoder. Predictor initialization/reset, component and tile order, raw escape arithmetic, skip reference behavior, picture boundaries, container private metadata and BGR conversion are not established by the published grammar. No vendor decode was run and no sample output is claimed. The registry and missing-format ledger therefore remain unchanged. Recover and compare real frames using the vendor oracle before advertising decoding or encoding.

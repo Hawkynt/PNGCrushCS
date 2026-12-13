@@ -308,6 +308,10 @@ Where each one stopped, and what closed it, stays on record in
 The decoders with no encoder, and every container and codec the package does not register at all,
 are tracked one issue each in [`docs/MISSING-FORMATS.md`](https://github.com/Hawkynt/PNGCrushCS/blob/main/docs/MISSING-FORMATS.md).
 
+| Codec | Why not supported |
+| --- | --- |
+| Winnov WINX (`WINX`) | Only the published tile-header and delta-token syntax is implemented internally. Full decode and encode are not registered: predictor state, escape arithmetic, tile traversal, container metadata and vendor BGR output still need independent verification. See the [recovered bitstream specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Winx/SPECIFICATION.md) and [#1506](https://github.com/Hawkynt/PNGCrushCS/issues/1506). |
+
 ### Adapted from somebody else's code, and named
 
 Forty-six decoders are adaptations of FFmpeg's own LGPL-2.1-or-later decoders rather than

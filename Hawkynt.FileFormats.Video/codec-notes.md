@@ -6048,3 +6048,7 @@ All ten encoders are this package's own clean-room inverses of the corresponding
 ## 📜 License
 
 LGPL-3.0-or-later.
+
+## Winnov WINX — token syntax, not frame conformance
+
+The [recovered bitstream specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Winx/SPECIFICATION.md) records the November 2023 reverse-engineering description and its limitations. The internal reader and writer cover the published tile headers, fifteen non-escape symbols and two escape widths. Literal synthetic vectors pin the wire patterns and bounded-buffer behavior. These are not measurements against the vendor decoder: the AVI corpus has not been decoded and no expected picture output has been captured. Neither decode nor encode is registered. Issue #1506 remains open pending vendor-oracle frame comparisons.
