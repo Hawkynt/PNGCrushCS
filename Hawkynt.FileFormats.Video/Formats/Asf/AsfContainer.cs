@@ -28,7 +28,7 @@ namespace FileFormat.Asf;
 /// packet count it produced would disagree with every other tool's.
 /// </remarks>
 [FormatMagicBytes([0x30, 0x26, 0xB2, 0x75, 0x8E, 0x66, 0xCF, 0x11, 0xA6, 0xD9, 0x00, 0xAA, 0x00, 0x62, 0xCE, 0x6C])]
-[FormatMimeType("video/x-ms-asf", "video/x-ms-wmv", "audio/x-ms-wma", "video/x-ms-wm", "application/vnd.ms-asf", "video/x-ms-dvr")]
+[FormatMimeType("video/x-ms-asf", "video/x-ms-wmv", "audio/x-ms-wma", "video/x-ms-wm", "application/vnd.ms-asf")]
 public sealed class AsfContainer : IVideoContainerReader<AsfContainer> {
 
   /// <summary>Every stream the file declares, in declaration order.</summary>
@@ -74,7 +74,7 @@ public sealed class AsfContainer : IVideoContainerReader<AsfContainer> {
 
   public static string PrimaryExtension => ".asf";
 
-  public static string[] FileExtensions => [".asf", ".wmv", ".wma", ".wm", ".wmx", ".asx", ".dvr-ms"];
+  public static string[] FileExtensions => [".asf", ".wmv", ".wma", ".wm", ".wmx", ".asx"];
 
   /// <summary>An ASF file begins with the Header Object's identifier and nothing else does.</summary>
   public static bool? MatchesSignature(ReadOnlySpan<byte> header)

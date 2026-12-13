@@ -42,7 +42,7 @@ public sealed class AsfWriter : IVideoContainerWriter<AsfWriter> {
   }
 
   public static string PrimaryExtension => ".asf";
-  public static string[] FileExtensions => [".asf", ".wmv", ".wma", ".wm", ".wmx", ".asx", ".dvr-ms"];
+  public static string[] FileExtensions => [".asf", ".wmv", ".wma", ".wm", ".wmx", ".asx"];
 
   public static AsfWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) => new(streams, metadata);
 

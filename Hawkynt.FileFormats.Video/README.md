@@ -46,7 +46,8 @@ quietly come to mean "some of it". How each codec was measured is in
 
 | Container / stream format | `VideoFormat` | Extensions | Demux | Mux | Oracle | Reference |
 | --- | --- | --- | :---: | :---: | --- | --- |
-| [Advanced Systems Format (ASF)](https://en.wikipedia.org/wiki/Advanced_Systems_Format) | `Asf` | `.asf`, `.wmv`, `.wma`, `.wm`, `.wmx`, `.asx`, `.dvr-ms` | ✅ | ✅ | none | [Microsoft ASF overview](https://learn.microsoft.com/windows/win32/wmformat/overview-of-the-asf-format); [DVR-MS subset and limitations](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Asf/DVR-MS.md) |
+| [Advanced Systems Format (ASF)](https://en.wikipedia.org/wiki/Advanced_Systems_Format) | `Asf` | `.asf`, `.wmv`, `.wma`, `.wm`, `.wmx`, `.asx` | ✅ | ✅ | none | [Microsoft ASF overview](https://learn.microsoft.com/windows/win32/wmformat/overview-of-the-asf-format) |
+| [Microsoft Digital Video Recording (DVR-MS)](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/mstv/about-the-dvr-ms-file-format) | `DvrMs` | `.dvr-ms` | ✅ | ✅ | none | [Wire layout, subset and limitations](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Asf/DVR-MS.md) |
 | [AVI](https://en.wikipedia.org/wiki/Audio_Video_Interleave) | `Avi` | `.avi` | ✅ | ✅ | ffmpeg | [Microsoft AVI RIFF reference](https://learn.microsoft.com/windows/win32/directshow/avi-riff-file-reference) |
 | [Flash Video](https://en.wikipedia.org/wiki/Flash_Video) | `Flv` | `.flv`, `.f4v` | ✅ | ✅ | ffmpeg | [FLV format description](https://www.loc.gov/preservation/digital/formats/fdd/fdd000131.shtml) |
 | [ISO Base Media / MP4 / QuickTime](https://en.wikipedia.org/wiki/ISO_base_media_file_format) | `Mp4` | `.mp4`, `.m4v`, `.mov`, `.qt`, `.3gp`, `.3g2`, `.m4a` | ✅ | ✅ | ffmpeg | [MP4RA](https://mp4ra.org/) / [Apple QuickTime File Format](https://developer.apple.com/documentation/quicktime-file-format) |
