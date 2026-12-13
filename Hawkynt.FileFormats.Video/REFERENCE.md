@@ -3099,6 +3099,33 @@ Implements `IVideoCodecEncoder<R210VideoEncoder>`, `IVideoPacketEncoder`.
 | `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
 | `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
 
+#### `RadiusStudioVideoDecoder`
+
+Decodes Radius Studio PGVV intra pictures from markerless JPEG-style fields.
+
+Implements `IVideoCodecDecoder<RadiusStudioVideoDecoder>`, `IVideoFrameDecoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static RadiusStudioVideoDecoder Create(MediaStreamInfo stream)` |  |
+| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
+#### `RadiusStudioVideoEncoder`
+
+Encodes progressive version-0 PGVV pictures at a fixed quantizer multiplier.
+
+Implements `IVideoCodecEncoder<RadiusStudioVideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Create` | `static RadiusStudioVideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
+
 #### `RascVideoDecoder`
 
 Decodes RemotelyAnywhere Screen Capture (`RASC`) video.

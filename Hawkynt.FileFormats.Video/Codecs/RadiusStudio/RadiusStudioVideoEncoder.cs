@@ -37,15 +37,19 @@ public sealed class RadiusStudioVideoEncoder : IVideoCodecEncoder<RadiusStudioVi
     var height = this._stream.Height;
     if (frame.Width != width || frame.Height != height || !frame.HasEnoughPixelData)
       throw new InvalidDataException("PGVV input picture has invalid geometry or pixel data.");
-    if (frame.Format != PixelFormat.Rgb24)
-      throw new NotSupportedException("PGVV writer currently accepts RGB24 input only.");
+    if (frame.HasAlpha) {
+      var rgba = frame.ToRgba32();
+      for (var i = 3; i < rgba.Length; i += 4)
+        if (rgba[i] != 255)
+          throw new NotSupportedException("PGVV cannot preserve transparency.");
+    }
 
     var planes = JpegColorConverter.RgbToYCbCr(frame.ToRgb24(), width, height);
     var cb = JpegColorConverter.Downsample(planes[1], width, height, 2, 1);
     var cr = JpegColorConverter.Downsample(planes[2], width, height, 2, 1);
     var chromaWidth = (width + 1) / 2;
-    var yQuant = RadiusStudioCoding.Quantization(JpegStandardTables.LuminanceQuantTable, _Multiplier);
-    var cQuant = RadiusStudioCoding.Quantization(JpegStandardTables.ChrominanceQuantTable, _Multiplier);
+    var yQuant = _NaturalQuantization(JpegStandardTables.LuminanceQuantTable);
+    var cQuant = _NaturalQuantization(JpegStandardTables.ChrominanceQuantTable);
     var samples = new byte[64];
     var natural = new short[64];
     var zigzag = new short[64];
@@ -81,18 +85,21 @@ public sealed class RadiusStudioVideoEncoder : IVideoCodecEncoder<RadiusStudioVi
     return true;
   }
 
+  private static int[] _NaturalQuantization(byte[] table) {
+    var quant = RadiusStudioCoding.Quantization(table, _Multiplier);
+    var natural = new int[64];
+    for (var i = 0; i < 64; ++i)
+      natural[JpegZigZag.Order[i]] = quant[i];
+    return natural;
+  }
+
   private static void _WriteBlock(JpegBitWriter writer, byte[] plane, int width, int height, int x, int row,
     int[] quant, bool chroma, byte[] samples, short[] natural, short[] zigzag, ref int predictor) {
     for (var dy = 0; dy < 8; ++dy)
       for (var dx = 0; dx < 8; ++dx)
         samples[dy * 8 + dx] = plane[Math.Min(row + dy, height - 1) * width + Math.Min(x + dx, width - 1)];
 
-    // ForwardDctQuantize consumes natural-order quantizers, while entropy uses zigzag order.
-    // Reorder once into a stack-independent array accepted by the shared image implementation.
-    var naturalQuant = new int[64];
-    for (var i = 0; i < 64; ++i)
-      naturalQuant[JpegZigZag.Order[i]] = quant[i];
-    JpegDct.ForwardDctQuantize(samples, 0, 8, naturalQuant, natural);
+    JpegDct.ForwardDctQuantize(samples, 0, 8, quant, natural);
     for (var i = 0; i < 64; ++i)
       zigzag[i] = natural[JpegZigZag.Order[i]];
     JpegHuffmanEncoder.EncodeDc(writer, chroma ? RadiusStudioCoding.ChromaDc : RadiusStudioCoding.LumaDc, zigzag[0] - predictor);
