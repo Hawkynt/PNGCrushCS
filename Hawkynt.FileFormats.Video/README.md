@@ -407,7 +407,7 @@ MIME multipart JPEG reads saved HTTP response bodies (not HTTP transport), one J
 - **LVF (`Lvf`)** is read-only as specified in [#1453](https://github.com/Hawkynt/PNGCrushCS/issues/1453): no documented recorder writer or on-disk index is available. The reader exposes one video and optional audio stream, raw AVI/WAVE codec tags, millisecond PTS and key flags. Unknown descriptors and additional streams are refused; unknown codec tags remain opaque. Frame rate, DTS, duration and proprietary metadata are not inferred. Malformed packet framing is recovered by best-effort scanning; incomplete tails are omitted. See the [wire specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Lvf/SPEC.md) and opt-in `LVF_SAMPLES` oracle test.
 
 The package claims the whole domain, so a codec it does not decode is a stated result and not a
-silence. Every codec this table originally held is decoded now. Each had been investigated against real
+silence. Every codec this table originally held is decoded now. Those codecs had been investigated against real
 files and every description that could be found, and each had stopped on a fact no independent source
 publishes; the sourcing ladder in
 [`AGENTS.md`](https://github.com/Hawkynt/PNGCrushCS/blob/main/AGENTS.md#sourcing-an-implementation)
@@ -489,7 +489,7 @@ Matrox MPEG-2 elementary I-frame-only (`MMIF`, [#1454](https://github.com/Hawkyn
 
 | Codec | Decode | Encode | Oracle | Notes |
 | --- | --- | --- | --- | --- |
-| [Eyestream 7 (ES07)](https://wiki.multimedia.cx/index.php/Eyestream_7_Codec) | No | No | None | AVI packet transport only; proprietary frame syntax and reliable decoder output are not established. See the [investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#eyestream-7-es07--issue-1438) and [#1438](https://github.com/Hawkynt/PNGCrushCS/issues/1438). |
+| [Eyestream 7 (ES07)](https://wiki.multimedia.cx/index.php/Eyestream_7_Codec) | No | No | None | AVI and Matroska packet transport only; proprietary frame syntax and reliable decoder output are not established. See the [investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#eyestream-7-es07--issue-1438) and [#1438](https://github.com/Hawkynt/PNGCrushCS/issues/1438). |
 
 ### Adapted from somebody else's code, and named
 
