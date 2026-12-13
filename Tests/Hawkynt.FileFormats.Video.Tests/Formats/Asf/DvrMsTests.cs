@@ -285,6 +285,57 @@ public sealed class DvrMsTests {
     });
   }
 
+  [TestCase("670AEA80-3A82-11D0-B79B-00AA003767A7", "DVR-MS/NTSC-CC")]
+  [TestCase("B88B8A89-B049-4C80-ADCF-5898985E22C1", "DVR-MS/ATSC-CC")]
+  [Category("Unit")]
+  public void CaptionStream_KeepsNativeDeclarationAndPacket(string identifier, string codecId) {
+    var file = _Recording(0x0050);
+    var position = file.AsSpan().IndexOf(new Guid("31178C9D-03E1-4528-B582-3DF9DB22F503").ToByteArray());
+    new Guid(identifier).TryWriteBytes(file.AsSpan(position, 16));
+
+    var source = AsfReader.FromBytes(file);
+    var stream = source.StreamInfos[1];
+    Assert.Multiple(() => {
+      Assert.That(stream.Kind, Is.EqualTo(MediaStreamKind.Subtitle));
+      Assert.That(stream.CodecId, Is.EqualTo(codecId));
+    });
+
+    var result = VideoFormatRegistry.Mux(VideoFormat.DvrMs, source.StreamInfos, AsfContainer.ReadPackets(source), source.FileMetadata);
+    var copy = AsfReader.FromBytes(result);
+    Assert.Multiple(() => {
+      Assert.That(copy.StreamInfos[1].Kind, Is.EqualTo(MediaStreamKind.Subtitle));
+      Assert.That(copy.StreamInfos[1].CodecId, Is.EqualTo(codecId));
+      Assert.That(copy.StreamInfos[1].CodecPrivateData.ToArray(), Is.EqualTo(stream.CodecPrivateData.ToArray()));
+      Assert.That(AsfContainer.ReadPackets(copy, 1).Single().Data.ToArray(), Is.EqualTo(new byte[] { 1, 2, 3 }));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void TypedMetadata_KeepsRawRecordAndStreamAssociation() {
+    var data = new byte[] { 0x12, 0x34, 0x56 };
+    var file = AsfTestContainer.Build(
+      [new AsfTestStream { FourCharacterCode = "DVR " }],
+      [new AsfTestPacket { Payloads = [new AsfTestPayload { Data = [1, 2, 3] }] }],
+      descriptors: [("WM/WMRVEndTime", (ushort)4, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 })],
+      recordingMetadata: [("WM/PrivateCaptionData", (ushort)1, data)],
+      recordingMetadataStream: 1);
+
+    var source = AsfReader.FromBytes(file);
+    var copy = AsfReader.FromBytes(VideoFormatRegistry.Mux(VideoFormat.DvrMs, source.StreamInfos,
+      AsfContainer.ReadPackets(source), source.FileMetadata));
+    var typed = copy.FileMetadata.ContainerEntries.Single(e => e.Name == "WM/WMRVEndTime");
+    var stream = copy.FileMetadata.ContainerEntries.Single(e => e.Name == "WM/PrivateCaptionData");
+    Assert.Multiple(() => {
+      Assert.That(typed.DataType, Is.EqualTo(4));
+      Assert.That(typed.StreamIndex, Is.Null);
+      Assert.That(typed.Value.ToArray(), Is.EqualTo(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 }));
+      Assert.That(stream.DataType, Is.EqualTo(1));
+      Assert.That(stream.StreamIndex, Is.EqualTo(0));
+      Assert.That(stream.Value.ToArray(), Is.EqualTo(data));
+    });
+  }
+
   private static byte[] _Recording(ushort formatTag, bool encrypted = false, byte[]? audio = null) {
     var file = AsfTestContainer.Build(
       [

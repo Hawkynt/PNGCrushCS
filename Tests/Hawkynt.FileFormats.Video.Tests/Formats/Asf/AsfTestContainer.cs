@@ -201,7 +201,8 @@ internal static class AsfTestContainer {
     bool withoutFileProperties = false,
     bool withoutDataObject = false,
     int truncateBy = 0,
-    IReadOnlyList<(string Name, ushort DataType, byte[] Value)>? recordingMetadata = null) {
+    IReadOnlyList<(string Name, ushort DataType, byte[] Value)>? recordingMetadata = null,
+    ushort recordingMetadataStream = 0) {
     ArgumentNullException.ThrowIfNull(streams);
     packets ??= [];
 
@@ -236,7 +237,7 @@ internal static class AsfTestContainer {
       foreach (var (name, dataType, value) in recordingMetadata) {
         var nameBytes = Encoding.Unicode.GetBytes(name + '\0');
         records.Write(_UInt16(0)); // language
-        records.Write(_UInt16(0)); // file-level record
+        records.Write(_UInt16(recordingMetadataStream)); // zero denotes a file-level record
         records.Write(_UInt16((ushort)nameBytes.Length));
         records.Write(_UInt16(dataType));
         records.Write(_UInt32((uint)value.Length));
