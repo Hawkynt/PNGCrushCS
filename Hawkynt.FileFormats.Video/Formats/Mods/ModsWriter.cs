@@ -28,6 +28,8 @@ public sealed class ModsWriter : IVideoContainerWriter<ModsWriter> {
     this._stream = streams[0];
     if (this._stream.Codec != ModsContainer.Codec)
       throw new NotSupportedException($"MODS requires Mobiclip (MOBI), not {this._stream.Codec}.");
+    if (!this._stream.CodecPrivateData.IsEmpty)
+      throw new NotSupportedException("MODS has no representation for separate Mobiclip codec configuration.");
     if (this._stream.Width <= 0 || this._stream.Height <= 0)
       throw new NotSupportedException("MODS requires positive picture dimensions.");
 
@@ -81,6 +83,8 @@ public sealed class ModsWriter : IVideoContainerWriter<ModsWriter> {
       throw new InvalidOperationException("The MODS writer has already been finished.");
     if (packet.StreamIndex != 0)
       throw new InvalidDataException("MODS cannot write independent audio or other streams.");
+    if (packet.FragmentOffsets is { } fragments && (fragments.Count != 1 || fragments[0] != 0))
+      throw new InvalidDataException("MODS has no representation for fragmented packets.");
     if (packet.Data.Length is <= 0 or > 0x3FFFF || (packet.Data.Length & 3) != 0)
       throw new InvalidDataException("MODS packet size must be nonzero, four-byte aligned and fit in 18 bits.");
     if ((packet.PresentationTimestamp is { } pts && pts != this._frameCount)

@@ -123,7 +123,7 @@ public sealed class ModsContainer : IVideoContainerReader<ModsContainer> {
 
     return [new() {
       Index = 0, Kind = MediaStreamKind.Video, Codec = Codec,
-      CodecId = "Mobiclip",
+      CodecId = "mobiclip",
       Width = container._width, Height = container._height,
       FrameRate = new Rational(container._fps, FpsScale),
       TimeBase = new Rational(FpsScale, container._fps),
