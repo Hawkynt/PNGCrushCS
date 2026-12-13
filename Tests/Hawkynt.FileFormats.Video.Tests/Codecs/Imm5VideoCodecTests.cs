@@ -80,6 +80,38 @@ public sealed class Imm5VideoCodecTests {
     Assert.That(VideoFormatRegistry.CanDecode(encoder.DescribeStream()), Is.True);
   }
 
+  [TestCase(1, 352, 240)]
+  [TestCase(2, 704, 240)]
+  [TestCase(3, 704, 480)]
+  [TestCase(4, 352, 288)]
+  [TestCase(5, 704, 288)]
+  [TestCase(6, 704, 576)]
+  [TestCase(7, 352, 240)]
+  [TestCase(8, 704, 240)]
+  [TestCase(9, 704, 480)]
+  [TestCase(10, 352, 288)]
+  [TestCase(11, 704, 288)]
+  [TestCase(12, 704, 576)]
+  [Category("Unit")]
+  public void BothPpsVariantsDecodePicturesUnderEveryFixedSps(int index, int width, int height) {
+    var stream = _Stream(width, height);
+    var avc = H264VideoEncoder.Create(stream);
+    var image = _Image(width, height, 17);
+    Array.Fill(image.PixelData, (byte)128);
+    foreach (var type in new byte[] { 1, 2 }) {
+      var slice = avc.EncodeIndependentIdr(image, Imm5Packet.Sequence((byte)index), Imm5Packet.Picture(type), 0);
+      var decoder = Imm5VideoDecoder.Create(stream);
+      Assert.That(decoder.TryDecode(new(0, Imm5Packet.Wrap(slice, type, (byte)index)), out var result), Is.True);
+      Assert.That(result.PixelData, Is.EqualTo(image.PixelData));
+    }
+  }
+
+  [Test]
+  [Category("Conformance")]
+  [Explicit("Point IMM5_SAMPLES at the public IMM5 AVI sample directory.")]
+  public void EveryPictureOfTheRealImm5SampleMatchesFFmpeg()
+    => RealSampleComparison.Run("IMM5_SAMPLES", Imm5VideoDecoder.Accepts, "yuv420p");
+
   [Test]
   [Category("Unit")]
   public void EmptyPacketsDoNotInventPicturesAndOddDimensionsAreRefused() {
@@ -119,6 +151,6 @@ public sealed class Imm5VideoCodecTests {
   private static RawImage _Image(int width, int height, int seed) {
     var data = new byte[width * height * 3 / 2];
     new Random(seed).NextBytes(data);
-    return new RawImage(width, height, PixelFormat.Yuv420P8, data);
+    return new() { Width = width, Height = height, Format = PixelFormat.Yuv420P8, PixelData = data, ColorInfo = RawImageColorInfo.Bt601Limited };
   }
 }
