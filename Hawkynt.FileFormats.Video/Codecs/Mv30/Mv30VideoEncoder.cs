@@ -8,7 +8,7 @@ using FileFormat.Core;
 
 namespace FileFormat.Codecs;
 
-/// <summary>Encodes lossy MidiVid 3.0 key pictures and motion-only repeated pictures.</summary>
+/// <summary>Encodes lossy MidiVid 3.0 key pictures and motion-compensated inter pictures.</summary>
 /// <remarks>Uses the bitstream specified in SPEC.md. External interoperability has not yet been measured.</remarks>
 public sealed class Mv30VideoEncoder : IVideoCodecEncoder<Mv30VideoEncoder> {
 
@@ -71,10 +71,18 @@ public sealed class Mv30VideoEncoder : IVideoCodecEncoder<Mv30VideoEncoder> {
     var repeat = this._previousSource != null && source.SequenceEqual(this._previousSource)
       && count <= ushort.MaxValue && (w / 16 * (h / 16) + 3) / 4 >= (count + 3) / 4;
 
-    var data = repeat ? this._Repeat(count, rows) : this._Key(source, columns, rows);
+    var data = repeat ? this._Repeat(count, rows) : this._Encode(source, columns, rows);
+    var isInter = repeat;
+    if (!repeat && this._previousSource != null && w % 16 == 0 && h % 16 == 0 && columns <= byte.MaxValue) {
+      var predicted = this._MotionCopy(source, this._previousSource, columns, rows);
+      if (predicted != null && predicted.Length < data.Length) {
+        data = predicted;
+        isInter = true;
+      }
+    }
     this._previousSource = source.ToArray();
     packet = new(this._stream.Index, data, PresentationTimestamp: presentationTimestamp,
-      DecodeTimestamp: presentationTimestamp, Duration: 1, IsKeyFrame: !repeat);
+      DecodeTimestamp: presentationTimestamp, Duration: 1, IsKeyFrame: !isInter);
     return true;
   }
 
@@ -91,10 +99,59 @@ public sealed class Mv30VideoEncoder : IVideoCodecEncoder<Mv30VideoEncoder> {
     return [.. header, .. writer.ToArray()];
   }
 
-  private byte[] _Key(ReadOnlySpan<byte> source, int columns, int rows) {
+  // Match source macroblocks exactly, including chroma. Copying their previous reconstruction
+  // therefore introduces no additional quantisation error, even over successive inter pictures.
+  private byte[]? _MotionCopy(ReadOnlySpan<byte> source, ReadOnlySpan<byte> previous, int columns, int rows) {
+    var mask = new byte[(columns * rows + 3) / 4];
+    var vectors = new List<int>();
+    for (var y = 0; y < rows; ++y)
+      for (var x = 0; x < columns; ++x) {
+        var index = y * columns + x;
+        if (this._Matches(source, previous, x, y, x, y)) {
+          mask[index / 4] |= (byte)(0x11 << (index % 4));
+          vectors.Add(0);
+          vectors.Add(0);
+          continue;
+        }
+
+        var found = false;
+        for (var sy = Math.Max(0, y - 1); sy <= Math.Min(rows - 1, y + 1) && !found; ++sy)
+          for (var sx = Math.Max(0, x - 1); sx <= Math.Min(columns - 1, x + 1); ++sx) {
+            if ((sx == x && sy == y) || !this._Matches(source, previous, x, y, sx, sy))
+              continue;
+            mask[index / 4] |= (byte)(0x11 << (index % 4));
+            vectors.Add((sx - x) * 16);
+            vectors.Add((sy - y) * 16);
+            found = true;
+            break;
+          }
+      }
+
+    return vectors.Count == 0 ? null : this._Encode(source, columns, rows, mask, vectors.ToArray());
+  }
+
+  private bool _Matches(ReadOnlySpan<byte> source, ReadOnlySpan<byte> previous, int x, int y, int sx, int sy) {
+    var w = this._stream.Width;
+    var h = this._stream.Height;
+    for (var plane = 0; plane < 3; ++plane) {
+      var stride = plane == 0 ? w : w / 2;
+      var size = plane == 0 ? 16 : 8;
+      var offset = plane == 0 ? 0 : w * h + (plane - 1) * (w / 2) * (h / 2);
+      for (var row = 0; row < size; ++row)
+        if (!source.Slice(offset + (y * size + row) * stride + x * size, size)
+          .SequenceEqual(previous.Slice(offset + (sy * size + row) * stride + sx * size, size)))
+          return false;
+    }
+
+    return true;
+  }
+
+  private byte[] _Encode(ReadOnlySpan<byte> source, int columns, int rows, byte[]? mask = null, int[]? vectors = null) {
     var modes = new byte[(columns * rows * 6 + 3) / 4];
     var modeIndex = 0;
     var writer = new MpegBitWriter();
+    if (vectors != null)
+      Mv30Coding.WriteValues(writer, vectors);
     var w = this._stream.Width;
     var h = this._stream.Height;
     var cw = (w + 1) / 2;
@@ -107,7 +164,12 @@ public sealed class Mv30VideoEncoder : IVideoCodecEncoder<Mv30VideoEncoder> {
     for (var y = 0; y < rows; ++y) {
       dc.Clear();
       var values = new List<int>();
-      for (var x = 0; x < columns; ++x)
+      var coded = 0;
+      for (var x = 0; x < columns; ++x) {
+        var index = y * columns + x;
+        if (mask != null && (mask[index / 4] & (1 << (index % 4))) != 0)
+          continue;
+        ++coded;
         for (var b = 0; b < 6; ++b) {
           var plane = b < 4 ? 0 : b - 3;
           var width = plane == 0 ? w : cw;
@@ -154,16 +216,26 @@ public sealed class Mv30VideoEncoder : IVideoCodecEncoder<Mv30VideoEncoder> {
           for (var i = 1; i < length; ++i)
             values.Add(q[i]);
         }
+      }
 
       if (values.Count > ushort.MaxValue)
         throw new NotSupportedException("MV30 row exceeds its 16-bit coefficient count.");
       writer.WriteBits(values.Count, 16);
+      if (mask != null)
+        writer.WriteBits(coded, 8);
       Mv30Coding.WriteValues(writer, values.ToArray());
     }
 
-    var header = new byte[6];
+    var modeBytes = (modeIndex + 3) / 4;
+    var header = new byte[mask == null ? 6 : 8 + mask.Length];
     header[0] = (byte)this._quality;
-    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(4), (ushort)modes.Length);
-    return [.. header, .. modes, .. writer.ToArray()];
+    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(4), (ushort)modeBytes);
+    if (mask != null) {
+      header[2] = 1;
+      BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(6), (ushort)(vectors!.Length / 2));
+      mask.CopyTo(header, 8);
+    }
+
+    return [.. header, .. modes.AsSpan(0, modeBytes), .. writer.ToArray()];
   }
 }
