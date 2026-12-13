@@ -216,9 +216,68 @@ public sealed class MotionPixelsVideoCodecTests {
     Assert.That(frame.PixelData, Is.EqualTo(new byte[48]));
   }
 
-  [TestCase(0x0400)]
-  [TestCase(0x0804)]
-  [TestCase(0x1004)]
+  [Test]
+  [Category("Unit")]
+  public void GivenClassicLowResolutionSpanWhenDecodedThenTwoPixelsShareOneDelta() {
+    var decoder = MotionPixelsVideoDecoder.Create(_AviStream(4, 4, "MVI2", 0x2804));
+    var packet = _Packet((1, 1),
+      (0, 12), (1, 12), (0, 4), (3, 4), (3, 4), (0, 15),
+      (0, 12), (1, 12), (13, 4), (1, 4), (0, 4),
+      (1, 4), (9, 4), (1, 18), (0, 18));
+    Assert.That(decoder.TryDecode(new(0, packet), out var frame), Is.True);
+    Assert.That(frame.PixelData.AsSpan(13 * 3, 6).ToArray(), Is.EqualTo(new byte[] { 0, 8, 0, 8, 16, 8 }));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenExtendedLowResolutionSpanWhenDecodedThenFullSampleUpdatesChroma() {
+    var decoder = MotionPixelsVideoDecoder.Create(_AviStream(4, 4, "MVI2", 0x2200));
+    var packet = _Packet((1, 1), (2, 3), (1, 1), (1, 1), (0, 1), (0, 1),
+      (0, 8), (1, 8), (0, 13), (3, 4), (3, 4), (0, 15),
+      (0, 8), (1, 8), (5, 13), (1, 4), (0, 4),
+      (1, 4), (9, 4), (3, 18), (0, 18));
+    Assert.That(decoder.TryDecode(new(0, packet), out var frame), Is.True);
+    Assert.That(frame.PixelData.AsSpan(5 * 3, 6).ToArray(), Is.EqualTo(new byte[] { 0, 8, 0, 16, 8, 16 }));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenCroppedExtendedPictureWhenDecodedThenBorderRowsAreNotPainted() {
+    var decoder = MotionPixelsVideoDecoder.Create(_AviStream(4, 6, "MVI2", 0x2200));
+    var packet = _Packet((1, 1), (2, 3), (0, 1), (1, 1), (0, 1), (1, 1), (1, 8), (1, 8),
+      (0, 8), (1, 8), (0, 13), (3, 4), (3, 4), (0x7C00, 15), (0, 4));
+    Assert.That(decoder.TryDecode(new(0, packet), out var frame), Is.True);
+    Assert.That(frame.PixelData.AsSpan(0, 12).ToArray(), Is.EqualTo(new byte[12]));
+    Assert.That(frame.PixelData.AsSpan(12, 3).ToArray(), Is.EqualTo(new byte[] { 255, 0, 0 }));
+    Assert.That(frame.PixelData.AsSpan(60, 12).ToArray(), Is.EqualTo(new byte[12]));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenCompoundGoldenPictureWhenDecodedThenLaterMapUsesIndependentBase() {
+    var decoder = MotionPixelsVideoDecoder.Create(_AviStream(4, 4, "MVI1", 0x3004));
+    var change = _Packet((1, 1), (0, 24), (0, 12), (1, 12),
+      (0, 4), (3, 4), (3, 4), (0x7C00, 15), (0, 4));
+    var basis = _Packet((1, 1), (0, 24), (0, 12), (1, 12),
+      (0, 4), (3, 4), (3, 4), (0x001F, 15), (0, 4));
+    var compound = new byte[change.Length + basis.Length + 4];
+    change.CopyTo(compound, 0);
+    basis.CopyTo(compound, change.Length);
+    BinaryPrimitives.WriteInt32LittleEndian(compound.AsSpan(compound.Length - 4), change.Length);
+    Assert.That(decoder.TryDecode(new(0, compound), out var frame), Is.True);
+    Assert.That(frame.PixelData.AsSpan(0, 3).ToArray(), Is.EqualTo(new byte[] { 0, 0, 255 }));
+    var inter = _Packet((0, 1), (0, 24), (0, 12), (1, 12),
+      (0, 4), (3, 4), (3, 4),
+      (0, 12), (1, 12), (0, 4), (0, 4), (0, 4), (0x03E0, 15), (0, 4));
+    Assert.That(decoder.TryDecode(new(0, inter), out frame), Is.True);
+    Assert.That(frame.PixelData.AsSpan(0, 6).ToArray(), Is.EqualTo(new byte[] { 0, 255, 0, 0, 0, 255 }));
+    Assert.That(decoder.TryDecode(new(0, inter), out frame), Is.True);
+    Assert.That(frame.PixelData.AsSpan(0, 6).ToArray(), Is.EqualTo(new byte[] { 0, 255, 0, 0, 0, 255 }));
+  }
+
+  [TestCase(0x0024)]
+  [TestCase(0x4004)]
+  [TestCase(0x8004)]
   [Category("Unit")]
   public void GivenOptionalVfwModeWhenCreatedThenItIsRefused(int flags)
     => Assert.Throws<NotSupportedException>(() => MotionPixelsVideoDecoder.Create(_AviStream(2, 2, "MVI2", (ushort)flags)));
