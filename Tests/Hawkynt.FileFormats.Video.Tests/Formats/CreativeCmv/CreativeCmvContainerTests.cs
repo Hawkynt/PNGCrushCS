@@ -111,6 +111,17 @@ public sealed class CreativeCmvContainerTests {
     Assert.That(VideoFormatRegistry.WritableFormats.Any(f => f.Format == format), Is.False);
   }
 
+  [Test]
+  [Category("Unit")]
+  public void GivenSecondFrameHeader_WhenDecoded_ThenStackIsRejectedBeforeJpegAllocation() {
+    var jpeg = _Stack();
+    // A second SOF could override the dimensions seen in the initial header.
+    byte[] secondSof = [0xFF, 0xC0, 0, 11, 8, 0xFF, 0xFF, 0xFF, 0xFF, 1, 1, 0x11, 0];
+    byte[] corrupt = [..jpeg.AsSpan(0, jpeg.Length - 2), ..secondSof, 0xFF, 0xD9];
+    var (file, _) = _File(corrupt);
+    Assert.Throws<InvalidDataException>(() => VideoFormatRegistry.DecodeFrames(file).ToArray());
+  }
+
   private static byte[] _Stack() {
     var pixels = new byte[16 * 32];
     pixels.AsSpan(0, 16 * 16).Fill(48);
