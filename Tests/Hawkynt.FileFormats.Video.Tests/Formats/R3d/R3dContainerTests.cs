@@ -48,6 +48,18 @@ public sealed class R3dContainerTests {
     });
   }
 
+  [Test]
+  [Category("Unit")]
+  public void ExplicitRedSignatureOutranksAnAnnexBLikeAtomSize() {
+    var header = new byte[317]; // 325-byte atom: 00 00 01 45 resembles an H.264 IDR start.
+    _U32(header, 4, 24000);
+    _U32(header, 44, 64);
+    _U32(header, 48, 48);
+    var file = _Atom("RED1"u8, header);
+    Assert.That(VideoFormatRegistry.Detect(file), Is.EqualTo(VideoFormat.R3d));
+    Assert.That(R3dContainer.Streams(R3dContainer.FromBytes(file))[0].Width, Is.EqualTo(64));
+  }
+
   [TestCase(true)]
   [TestCase(false)]
   [Category("Unit")]
