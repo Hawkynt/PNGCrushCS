@@ -81,6 +81,35 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void Rtv1CanBeConvertedOpenedSteppedAndRemuxed() {
+    using var scratch = new ScratchFolder("video-rtv1");
+    var (source, pictures) = _Film(scratch.Directory, "source.avi");
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "rtv1.avi"));
+    var result = VideoService.Convert(source, VideoFormat.Avi, CodecTag.FromCharacters("RTV1"), target, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+
+    var video = VideoService.Open(target);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.CodecName, Is.EqualTo("RivaTuner Video (RTV1)"));
+    Assert.That(video.FrameCount, Is.EqualTo(_FRAMES));
+    for (var i = _FRAMES - 1; i >= 0; --i) {
+      var expected = pictures[i].ToRgb24();
+      var actual = video.Frame(i)!.ToRgb24();
+      Assert.That(actual.Select((v, j) => Math.Abs(v - expected[j])).Max(), Is.LessThanOrEqualTo(16));
+    }
+
+    var remuxed = new FileInfo(Path.Combine(scratch.Directory.FullName, "rtv1.mkv"));
+    result = VideoService.Convert(target, VideoFormat.Matroska, codec: null, remuxed, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(remuxed), Is.EqualTo(_Frames(target)));
+
+    var converted = new FileInfo(Path.Combine(scratch.Directory.FullName, "huffyuv.avi"));
+    result = VideoService.Convert(target, VideoFormat.Avi, CodecTag.FromCharacters("HFYU"), converted, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(converted), Is.EqualTo(_Frames(target)));
+  }
+
+  [Test]
   public void AVideoOpensWithOneFramePerPictureAndItsOwnFrameRate() {
     using var scratch = new ScratchFolder("video-open");
     var (file, pictures) = _Film(scratch.Directory, "clip.avi");
