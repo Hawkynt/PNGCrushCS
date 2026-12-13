@@ -84,7 +84,7 @@ public sealed class IvrContainer : IVideoContainerReader<IvrContainer> {
       var entries = streamProperties[i] = reader.Properties();
       var opaque = entries.FirstOrDefault(p => p.Type == 4 && p.Key == "OpaqueData")?.Value ?? default;
       if (opaque.Span.StartsWith("MLTI"u8))
-        throw new NotSupportedException($"IVR stream {i} uses MLTI alternative codec descriptions.");
+        opaque = _SingleDescription(opaque, i);
       var mime = _String(entries, "MimeType") ?? "";
       if (opaque.Length >= 8 && opaque.Span[4..8].SequenceEqual("VIDO"u8))
         mime = "video/x-pn-realvideo";
@@ -160,6 +160,21 @@ public sealed class IvrContainer : IVideoContainerReader<IvrContainer> {
           throw new InvalidDataException($"Unsupported IVR packet opcode at {reader.Position - 1}.");
       }
     }
+  }
+
+  private static ReadOnlyMemory<byte> _SingleDescription(ReadOnlyMemory<byte> opaque, int streamIndex) {
+    var reader = new _Cursor(opaque);
+    reader.Take(4);
+    var ruleCount = reader.U16();
+    for (var i = 0; i < ruleCount; ++i)
+      if (reader.U16() != 0)
+        throw new NotSupportedException($"IVR stream {streamIndex} selects an MLTI alternative other than zero.");
+    if (reader.U16() != 1)
+      throw new NotSupportedException($"IVR stream {streamIndex} uses multiple MLTI alternative codec descriptions.");
+    var description = reader.Take(reader.U32());
+    if (reader.Position != opaque.Length)
+      throw new InvalidDataException("Unexpected bytes after the IVR MLTI description.");
+    return description;
   }
 
   private static string _Text(ReadOnlyMemory<byte> bytes) => Encoding.UTF8.GetString(bytes.Span).TrimEnd('\0');
