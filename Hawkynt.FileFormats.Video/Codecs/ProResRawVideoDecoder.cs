@@ -39,13 +39,14 @@ public sealed class ProResRawVideoDecoder : IVideoCodecDecoder<ProResRawVideoDec
   public static bool Accepts(MediaStreamInfo stream) {
     ArgumentNullException.ThrowIfNull(stream);
     return stream.Kind == MediaStreamKind.Video &&
-      (stream.Codec.EqualsIgnoringCase(_Raw) || stream.Codec.EqualsIgnoringCase(_Hq));
+      (stream.Codec.EqualsIgnoringCase(_Raw) || stream.Codec.EqualsIgnoringCase(_Hq) ||
+       (stream.Codec.Equals(CodecTag.None) && string.Equals(stream.CodecId, "prores_raw", StringComparison.OrdinalIgnoreCase)));
   }
 
   public static ProResRawVideoDecoder Create(MediaStreamInfo stream) {
     ArgumentNullException.ThrowIfNull(stream);
     if (!Accepts(stream))
-      throw new NotSupportedException("Apple ProRes RAW requires an aprn or aprh video stream.");
+      throw new NotSupportedException("Apple ProRes RAW requires an aprn, aprh or prores_raw video stream.");
     return new();
   }
 
@@ -327,11 +328,13 @@ public sealed class ProResRawVideoDecoder : IVideoCodecDecoder<ProResRawVideoDec
       var available = this._data.Length * 8 - this._position;
       if (available <= 0)
         return -1;
-      var window = 0u;
-      for (var i = 0; i < Math.Min(32, available); ++i) {
-        var bit = this._position + i;
-        window |= (uint)((this._data[bit >> 3] >> (7 - (bit & 7))) & 1) << (31 - i);
-      }
+      // Five bytes suffice for any 32-bit window, including an unaligned one.
+      var byteAt = this._position >> 3;
+      var bitAt = this._position & 7;
+      var packed = 0UL;
+      for (var i = 0; i < Math.Min(5, this._data.Length - byteAt); ++i)
+        packed |= (ulong)this._data[byteAt + i] << (32 - 8 * i);
+      var window = (uint)(packed >> (8 - bitAt));
       if (window == 0)
         return -1;
 
