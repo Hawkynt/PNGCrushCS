@@ -245,6 +245,17 @@ public sealed class HxvsRealSampleTests {
     Assert.That(audio.Sum(p => p.Data.Length), Is.EqualTo(111360));
     _Compare(video, _Video);
     _Compare(audio, _Audio);
+
+    // Destroy the second HXVF marker and the next 4 KiB of the coded picture.
+    // The following intact HXAF and next random-access picture must still be found.
+    data.AsSpan(24067, 4096).Clear();
+    var damaged = HxvsContainer.FromBytes(data);
+    var recovered = HxvsContainer.ReadPackets(damaged, 0).Take(2).ToArray();
+    Assert.That(recovered.Select(p => p.PresentationTimestamp),
+      Is.EqualTo(new long?[] { 562897561, 562897721 }));
+    Assert.That(recovered[1].Data.Length, Is.EqualTo(45582));
+    Assert.That(_Adler32(recovered[1].Data.Span), Is.EqualTo(0x459e018fu));
+    Assert.That(HxvsContainer.ReadRecords(damaged).Any(p => p.StreamIndex == 1 && p.PresentationTimestamp == 562897416), Is.True);
   }
 
   private static void _Compare(CodedPacket[] packets, (long Pts, int Size, uint Checksum, bool Key)[] expected) {
