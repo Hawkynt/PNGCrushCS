@@ -31,6 +31,7 @@ public sealed class FicVideoDecoderTests {
     var repeat = _Packet([0, 0]);
     repeat[17] = 1;
     Assert.That(decoder.TryDecode(new(0, repeat), out var third), Is.True);
+    Assert.That(first.PixelData[0], Is.EqualTo(1));
     Assert.That(second.PixelData, Is.EqualTo(first.PixelData));
     Assert.That(third.PixelData, Is.EqualTo(first.PixelData));
   }
@@ -76,6 +77,36 @@ public sealed class FicVideoDecoderTests {
     Assert.That(painted.PixelData[0], Is.GreaterThan(clean.PixelData[0]));
     Assert.That(decoder.TryDecode(new(0, _Packet([255, 255, 255, 0])), out var skipped), Is.True);
     Assert.That(skipped.PixelData, Is.EqualTo(clean.PixelData));
+  }
+
+  [TestCase(1, 1)]
+  [TestCase(17, 15)]
+  [TestCase(1920, 1080)]
+  [Category("Unit")]
+  public void IntraPictureHasExactlyTheVisiblePlaneSizes(int width, int height) {
+    var decoder = FicVideoDecoder.Create(_Stream(width, height));
+    var blocks = ((width + 15) / 16) * ((height + 15) / 16) * 6;
+    Assert.That(decoder.TryDecode(new(0, _Packet(new byte[blocks])), out var image), Is.True);
+    Assert.That(image.PixelData.Length, Is.EqualTo(width * height + 2 * ((width + 1) / 2) * ((height + 1) / 2)));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void TwoSlicesDecodeAtTheirOwnVerticalOffsets() {
+    var packet = new byte[35 + 6 + 8];
+    _Packet([]).AsSpan(0, 27).CopyTo(packet);
+    packet[13] = 2;
+    BinaryPrimitives.WriteUInt32BigEndian(packet.AsSpan(31), 6);
+    // Second slice starts with a DC coefficient of +8, which reconstructs to 1.
+    packet[41] = 1;
+    packet[42] = 8;
+    var decoder = FicVideoDecoder.Create(_Stream(16, 32));
+    Assert.That(decoder.TryDecode(new(0, packet), out var frame), Is.True);
+    Assert.That(frame.PixelData[0], Is.Zero);
+    Assert.That(frame.PixelData[16 * 16], Is.EqualTo(1));
+    Assert.That(frame.PixelData[16 * 16 + 8], Is.Zero);
+    Assert.That(decoder.TryDecode(new(0, Array.Empty<byte>()), out var repeated), Is.True);
+    Assert.That(repeated.PixelData, Is.EqualTo(frame.PixelData));
   }
 
   private static MediaStreamInfo _Stream(int width, int height) => new() {
