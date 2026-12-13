@@ -91,6 +91,46 @@ public sealed class TyContainerTests {
     Assert.That(packet.PresentationTimestamp, Is.EqualTo(65536));
   }
 
+  [TestCase(false)]
+  [TestCase(true)]
+  [Category("Unit")]
+  public void Series1AudioVariants_PreserveElementaryBytesAndTimestamp(bool standalone) {
+    byte[] videoPes = [0, 0, 1, 0xE0, 0, 0, 0x80, 0x80, 7, 0x21, 0, 5, 0, 1, 0xFF, 0xFF];
+    byte[] audioPayload = [0xFF, 0xFD, 0xAB, 0xCD];
+    byte[] audioPes = standalone
+      ? [0, 0, 1, 0xC0, 0, 0, 0x80, 0x80, 7, 0x21, 0, 5, 0, 1, 0xFF, 0xFF]
+      : [0, 0, 1, 0xC0, 0, 0, 0x21, 0, 5, 0, 1, .. audioPayload];
+    byte[] picture = [0, 0, 1, 0x00, 0, 8, 0x12, 0x34];
+    var data = _Master().Concat(_Chunk(false, (0xE0, 6, videoPes), (0xE0, 8, picture), (0xC0, 3, audioPes)))
+      .Concat(standalone ? _Chunk(false, (0xC0, 4, audioPayload)) : []).ToArray();
+    var container = TyContainer.FromBytes(data);
+    var video = TyContainer.ReadPackets(container, 0).Single();
+    var audio = TyContainer.ReadPackets(container, 1).Single();
+    Assert.Multiple(() => {
+      Assert.That(video.Data.ToArray(), Is.EqualTo(picture));
+      Assert.That(video.PresentationTimestamp, Is.EqualTo(65536));
+      Assert.That(video.IsKeyFrame, Is.True);
+      Assert.That(audio.Data.ToArray(), Is.EqualTo(audioPayload));
+      Assert.That(audio.PresentationTimestamp, Is.EqualTo(65536));
+      Assert.That(Enum.IsDefined(typeof(VideoFormat), "TyWriter"), Is.False);
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void WideRecordCountAndOversizedPayload_DoNotLoseChunkAlignment() {
+    var records = Enumerable.Range(0, 257).Select(_ => ((byte)1, (byte)0, new byte[] { 0x41, 0x42 })).ToArray();
+    var wide = _Chunk(true, records);
+    wide[1] = 1;
+    var corrupt = _Chunk(false, (0xE0, 8, new byte[] { 1 }));
+    corrupt[4] = 0x7F;
+    corrupt[5] = 0xFF;
+    corrupt[6] = 0xF8;
+    var data = _Master().Concat(corrupt).Concat(wide).ToArray();
+    var container = TyContainer.FromBytes(data);
+    Assert.That(TyContainer.ReadPackets(container).Count(), Is.EqualTo(257));
+  }
+
   [Test]
   [Category("Unit")]
   public void TruncatedMasterAndUnrelatedBytesAreRejected() {
