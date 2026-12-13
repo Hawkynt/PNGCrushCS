@@ -323,6 +323,10 @@ undocumented; the vendor binary has not yet been measured. See the
 [Luna evidence and container contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/luna-codec-spec.md)
 for the source and oracle acquisition plan.
 
+| Codec | Decode | Encode | Oracle | Notes |
+| --- | --- | --- | --- | --- |
+| [Eyestream 7 (ES07)](https://wiki.multimedia.cx/index.php/Eyestream_7_Codec) | No | No | None | AVI packet transport only; proprietary frame syntax and reliable decoder output are not established. See the [investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#eyestream-7-es07--issue-1438) and [#1438](https://github.com/Hawkynt/PNGCrushCS/issues/1438). |
+
 ### Adapted from somebody else's code, and named
 
 Forty-six decoders are adaptations of FFmpeg's own LGPL-2.1-or-later decoders rather than
