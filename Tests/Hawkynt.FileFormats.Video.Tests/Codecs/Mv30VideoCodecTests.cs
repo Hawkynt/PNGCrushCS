@@ -1,0 +1,84 @@
+using System;
+using System.IO;
+using System.Linq;
+using FileFormat.Core;
+using Hawkynt.FileFormats.Video;
+
+namespace FileFormat.Codecs.Tests;
+
+[TestFixture]
+public sealed class Mv30VideoCodecTests {
+
+  private static MediaStreamInfo _Stream(int width = 16, int height = 16, string tag = "MV30") => new() {
+    Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters(tag),
+    Width = width, Height = height, BitsPerPixel = 24,
+  };
+
+  // Quality 100, key, two mode bytes (six neutral blocks), zero coefficients.
+  private static readonly byte[] _Neutral = [100, 0, 0, 0, 2, 0, 0, 0, 0, 0];
+  // Motion-only macroblock; one zero vector pair (000001), zero row coefficients and row flag.
+  private static readonly byte[] _Copy = [100, 0, 1, 0, 0, 0, 1, 0, 0x11, 0x04, 0, 0, 0];
+
+  [Test]
+  [Category("Unit")]
+  public void NeutralKeyPictureAndMotionOnlyPicture() {
+    var decoder = Mv30VideoDecoder.Create(_Stream());
+    Assert.That(decoder.TryDecode(new(0, _Neutral), out var frame), Is.True);
+    Assert.That(frame.Format, Is.EqualTo(PixelFormat.Yuv420P8));
+    Assert.That(frame.PixelData, Is.EqualTo(Enumerable.Repeat((byte)128, 384)));
+    Assert.That(decoder.TryDecode(new(0, _Copy), out var copied), Is.True);
+    Assert.That(copied.PixelData, Is.EqualTo(frame.PixelData));
+    Assert.That(decoder.TryDecode(new(0, Array.Empty<byte>()), out var repeat), Is.True);
+    Assert.That(repeat.PixelData, Is.EqualTo(frame.PixelData));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void InterRequiresReferenceAndTruncationIsRefused() {
+    var decoder = Mv30VideoDecoder.Create(_Stream());
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, _Copy), out _));
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, _Neutral[..^1]), out _));
+    Assert.That(decoder.TryDecode(new(0, _Neutral), out _), Is.True);
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void BothTagsAreRegistered() {
+    foreach (var tag in new[] { "mv30", "MV30" }) {
+      Assert.That(VideoFormatRegistry.CanDecode(_Stream(tag: tag)), Is.True);
+      Assert.That(VideoFormatRegistry.CreateDecoder(_Stream(tag: tag)), Is.InstanceOf<Mv30VideoDecoder>());
+    }
+  }
+
+  [TestCase(1, 1)]
+  [TestCase(17, 19)]
+  [TestCase(32, 16)]
+  [TestCase(1920, 1080)]
+  [Category("Unit")]
+  public void ConstantPictureRoundTripsAtQuality100(int width, int height) {
+    var stream = _Stream(width, height);
+    var encoder = Mv30VideoEncoder.Create(stream, 100);
+    var decoder = Mv30VideoDecoder.Create(encoder.DescribeStream());
+    var data = Enumerable.Repeat((byte)144, width * height + 2 * ((width + 1) / 2) * ((height + 1) / 2)).ToArray();
+    var source = new RawImage { Width = width, Height = height, Format = PixelFormat.Yuv420P8, PixelData = data };
+    Assert.That(encoder.TryEncode(source, 0, out var packet), Is.True);
+    Assert.That(packet.IsKeyFrame, Is.True);
+    Assert.That(decoder.TryDecode(packet, out var frame), Is.True);
+    Assert.That(frame.PixelData, Is.EqualTo(data));
+    Assert.That(encoder.TryEncode(source, 1, out packet), Is.True);
+    Assert.That(decoder.TryDecode(packet, out frame), Is.True);
+    Assert.That(frame.PixelData, Is.EqualTo(data));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void QualityIsCarriedInThePacket() {
+    var stream = _Stream();
+    var source = new RawImage { Width = 16, Height = 16, Format = PixelFormat.Yuv420P8, PixelData = Enumerable.Repeat((byte)140, 384).ToArray() };
+    foreach (var quality in new[] { 25, 100 }) {
+      var encoder = Mv30VideoEncoder.Create(stream, quality);
+      Assert.That(encoder.TryEncode(source, 0, out var packet), Is.True);
+      Assert.That(packet.Data.Span[0], Is.EqualTo(quality));
+    }
+  }
+}
