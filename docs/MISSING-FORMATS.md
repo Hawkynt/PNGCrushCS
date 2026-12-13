@@ -1000,7 +1000,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | MidiVid VQ (MVDV) | Codec | `.avi` | decode + encode | missing | low | [#1458](https://github.com/Hawkynt/PNGCrushCS/issues/1458) |
 | Mimic (MSN Messenger webcam) | Codec | `.cam` | decode + encode | missing | low | [#1460](https://github.com/Hawkynt/PNGCrushCS/issues/1460) |
 | Miro VideoXL (VIXL) | Codec | `.avi` | decode + encode | missing | low | [#1461](https://github.com/Hawkynt/PNGCrushCS/issues/1461) |
-| Mobotix MxPEG | Codec | `.mxg` | decode + encode | missing | low | [#1464](https://github.com/Hawkynt/PNGCrushCS/issues/1464) |
+| Mobotix MxPEG | Codec | `.mxg` | decode + encode | partial | low | [#1464](https://github.com/Hawkynt/PNGCrushCS/issues/1464) |
 | Motion Pixels Video | Codec | `.mvi`, `.avi` | decode + encode | missing | low | [#1467](https://github.com/Hawkynt/PNGCrushCS/issues/1467) |
 | MSU Lossless Video Codec | Codec | `MSUD` | decode + encode | missing | low | [#1469](https://github.com/Hawkynt/PNGCrushCS/issues/1469) |
 | Pegasus Motion Wavelet 2000 (PVW2) | Codec | `PVW2` | decode + encode | missing | low | [#1479](https://github.com/Hawkynt/PNGCrushCS/issues/1479) |
