@@ -95,8 +95,8 @@ internal static class Amf0Writer {
           properties.Add(("width", output => _WriteNumber(output, stream.Width)));
         if (stream.Height > 0)
           properties.Add(("height", output => _WriteNumber(output, stream.Height)));
-        if (stream.FrameRate.Numerator > 0 && stream.FrameRate.Denominator > 0)
-          properties.Add(("framerate", output => _WriteNumber(output, (double)stream.FrameRate.Numerator / stream.FrameRate.Denominator)));
+        if (stream.FrameRate is { Numerator: > 0, Denominator: > 0 } rate)
+          properties.Add(("framerate", output => _WriteNumber(output, (double)rate.Numerator / rate.Denominator)));
         break;
       }
 
