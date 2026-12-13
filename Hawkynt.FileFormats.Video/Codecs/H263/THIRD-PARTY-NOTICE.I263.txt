@@ -1,6 +1,9 @@
 Intel H.263 picture header parser adapted from FFmpeg:
 https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/intelh263dec.c
 Source blob 27a3cadbadbdc433c4b8ab63b05a0f3bbbb11e92.
+PB macroblock syntax adapted from FFmpeg libavcodec/ituh263dec.c:
+https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/ituh263dec.c
+The Annex J loop filter already has attribution in the WMV2 implementation.
 
 This file is part of FFmpeg.
 

@@ -181,7 +181,7 @@ internal sealed class H263PictureHeader {
       if (reader.ReadBit() != 1)
         throw new InvalidDataException("Invalid I263 custom dimensions marker.");
       height = (reader.ReadBits(9) + 1) * 4;
-      if (aspect is 0 or >= 6 and <= 14)
+      if (aspect is not (1 or 2 or 3 or 15))
         throw new InvalidDataException("Invalid I263 pixel aspect ratio.");
       if (aspect == 15) {
         var numerator = reader.ReadBits(8);
