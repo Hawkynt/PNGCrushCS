@@ -241,6 +241,9 @@ public enum ConformanceOracle {
   FontTools,
   /// <summary>Binomial's Basis Universal command-line codec, <c>basisu</c>.</summary>
   Basisu,
+  /// <summary>librempeg's DNxUncompressed decoder, run through the small harness committed beside
+  /// the DNxUncompressed tests; the installed FFmpeg lists the codec without a decoder.</summary>
+  Librempeg,
 }
 
 /// <summary>Display names and home pages for <see cref="ConformanceOracle"/>.</summary>
@@ -329,6 +332,7 @@ public static class ConformanceOracles {
     ConformanceOracle.MediaConch => "MediaConch",
     ConformanceOracle.FontTools => "fontTools",
     ConformanceOracle.Basisu => "basisu",
+    ConformanceOracle.Librempeg => "librempeg",
     _ => oracle.ToString(),
   };
 
@@ -411,6 +415,7 @@ public static class ConformanceOracles {
     ConformanceOracle.MediaConch => "https://mediaarea.net/MediaConch",
     ConformanceOracle.FontTools => "https://github.com/fonttools/fonttools",
     ConformanceOracle.Basisu => "https://github.com/BinomialLLC/basis_universal",
+    ConformanceOracle.Librempeg => "https://github.com/librempeg/librempeg",
     _ => null,
   };
 }

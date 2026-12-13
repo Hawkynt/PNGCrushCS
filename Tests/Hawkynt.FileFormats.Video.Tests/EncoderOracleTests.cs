@@ -56,7 +56,7 @@ public sealed class EncoderOracleTests {
   private const string _SURVEY_VARIABLE = "ORACLE_SURVEY";
 
   /// <summary>The oracles this fixture knows how to run.</summary>
-  private static readonly ConformanceOracle[] _Runnable = [ConformanceOracle.FFmpeg, ConformanceOracle.VidvoxHap];
+  private static readonly ConformanceOracle[] _Runnable = [ConformanceOracle.FFmpeg, ConformanceOracle.VidvoxHap, ConformanceOracle.Librempeg];
 
   // ============================================================================================
   // Checks that need no tool
@@ -131,6 +131,13 @@ public sealed class EncoderOracleTests {
           "the Vidvox/bcdec oracle is specific to the Hap encoder and must not be claimed by another codec");
         HapReferenceOracle.RequireAvailable();
         (accepted, detail) = HapReferenceOracle.TryValidate();
+        break;
+
+      case ConformanceOracle.Librempeg:
+        Assert.That(codecName, Is.EqualTo("DNxUncompressed (SMPTE RDD 50)"),
+          "the librempeg oracle is specific to the DNxUncompressed encoder and must not be claimed by another codec");
+        LibrempegOracle.RequireAvailable();
+        (accepted, detail) = LibrempegOracle.TryValidate(encoder!);
         break;
 
       default:

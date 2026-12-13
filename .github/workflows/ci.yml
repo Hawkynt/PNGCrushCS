@@ -123,6 +123,70 @@ jobs:
           path: ${{ runner.temp }}/hap-reference-artifacts
           if-no-files-found: warn
 
+  dnxuc-reference-oracle:
+    name: DNxUncompressed reference oracle
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.x
+            10.0.x
+
+      # The runner's own FFmpeg lists DNxUncompressed without a decoder, so it cannot be the oracle
+      # here; librempeg carries an independent dnxuc decoder the codec was checked against. Built from
+      # source at a pinned revision with everything off but what the harness links — the dnxuc decoder
+      # and parser, the MXF demuxer, the file protocol — and the hardware backends off too, so the
+      # frame allocator's VAAPI/VDPAU/DRM paths are never compiled in and the harness links against
+      # libm and libc alone.
+      - name: Build pinned librempeg and the dnxuc-dump oracle
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git clone --quiet https://github.com/librempeg/librempeg.git "$RUNNER_TEMP/librempeg"
+          git -C "$RUNNER_TEMP/librempeg" checkout --quiet --detach beab66e933938282803b754aed333016e2c1b076
+
+          # FFmpeg builds in tree: configure writes its Makefile and ffbuild/ into the directory it is
+          # run from, so run it from the source checkout rather than the repository root, which would
+          # scatter build files through the workspace and leave make -C without a Makefile to run.
+          cd "$RUNNER_TEMP/librempeg"
+          ./configure \
+            --disable-everything \
+            --enable-decoder=dnxuc \
+            --enable-demuxer=mxf \
+            --enable-parser=dnxuc \
+            --enable-protocol=file \
+            --disable-doc --disable-htmlpages --disable-manpages --disable-podpages --disable-txtpages \
+            --disable-x86asm --disable-hwaccels --disable-zlib \
+            --disable-vaapi --disable-vdpau --disable-libdrm
+          make -j"$(nproc)"
+
+          # The harness lives in the workspace, not in this checkout of librempeg, so it is named by
+          # its absolute path; the static libraries are the ones just built beside us.
+          cc -std=c11 -O2 -Wall -Wextra \
+            -I"$RUNNER_TEMP/librempeg" \
+            "$GITHUB_WORKSPACE/Tests/Hawkynt.FileFormats.Video.Tests/Tools/dnxuc-dump.c" \
+            libavformat/libavformat.a libavcodec/libavcodec.a libavutil/libavutil.a \
+            -lm -lpthread -ldl \
+            -o "$RUNNER_TEMP/dnxuc-dump"
+
+      - name: Run deterministic DNxUncompressed oracle
+        shell: bash
+        env:
+          DNXUC_ORACLE: ${{ runner.temp }}/dnxuc-dump
+        run: |
+          dotnet test Tests/Hawkynt.FileFormats.Video.Tests/Hawkynt.FileFormats.Video.Tests.csproj \
+            -c Release \
+            -p:EnableWindowsTargeting=true \
+            --filter "FullyQualifiedName~EncoderOracleTests&FullyQualifiedName~Librempeg"
+
   # Once on the pull request, not on every push: the matrix is three machines, and the old
   # push-plus-pull_request pair ran it twice per sha, with the superseded run landing as a
   # CANCELLED check that rolled the head up to FAILURE.
