@@ -42701,6 +42701,26 @@ Implements `IEquatable<ZxUlaPlusFile>`, `IImageFormatMetadata<ZxUlaPlusFile>`, `
 | --- | --- | --- |
 | `ToBytes` | `static byte[] ToBytes(ZxUlaPlusFile file)` |  |
 
+### Namespace `FileFormat.ZxUnoRadastan`
+
+[`ZxUnoRadastanFile`](#zxunoradastanfile)
+
+#### `ZxUnoRadastanFile`
+
+Implements `IEquatable<ZxUnoRadastanFile>`, `IImageFormatMetadata<ZxUnoRadastanFile>`, `IImageFormatReader<ZxUnoRadastanFile>`, `IImageFormatWriter<ZxUnoRadastanFile>`, `IImageFromRawImage<ZxUnoRadastanFile>`, `IImageInfoReader<ZxUnoRadastanFile>`, `IImageToRawImage<ZxUnoRadastanFile>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Height` | `int Height { get; }` |  |
+| `PaletteCodes` | `byte[] PaletteCodes { get; init; }` |  |
+| `PixelData` | `byte[] PixelData { get; init; }` |  |
+| `Width` | `int Width { get; }` |  |
+| `FromRawImage` | `static ZxUnoRadastanFile FromRawImage(RawImage image)` |  |
+| `FromSpan` | `static ZxUnoRadastanFile FromSpan(ReadOnlySpan<byte> data)` |  |
+| `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` |  |
+| `ToBytes` | `static byte[] ToBytes(ZxUnoRadastanFile file)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(ZxUnoRadastanFile file)` |  |
+
 ### Namespace `FileFormat.ZzRough`
 
 [`ZzRoughFile`](#zzroughfile) · [`ZzRoughReader`](#zzroughreader) · [`ZzRoughWriter`](#zzroughwriter)
@@ -43732,7 +43752,8 @@ Implements `IEquatable<FormatEntry>`.
 | `ZxTrefiBorderScreen` | `908` |  |
 | `ZxTricolor` | `909` |  |
 | `ZxUlaPlus` | `910` |  |
-| `ZzRough` | `911` |  |
+| `ZxUnoRadastan` | `911` |  |
+| `ZzRough` | `912` |  |
 
 #### `MagicSignature`
 
