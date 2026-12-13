@@ -89,7 +89,7 @@ public sealed class Lmlm4Container : IVideoContainerReader<Lmlm4Container> {
   }
 
   private static Lmlm4Container _Open(ReadOnlyMemory<byte> data) {
-    if (_TryHeader(data.Span, out var channel, out var type, out var size))
+    if (_TryHeader(data.Span, out var channel, out var type, out _))
       _RequireSupported(channel, type);
 
     if (MatchesSignature(data.Span) != true)
@@ -192,7 +192,7 @@ public sealed class Lmlm4Container : IVideoContainerReader<Lmlm4Container> {
   private static bool _HasCodedPrefix(ReadOnlySpan<byte> bytes, ushort type, int size) {
     var available = Math.Min(bytes.Length, size);
     return type switch {
-      <= 2 => available >= _HEADER_SIZE + 3 && bytes.Slice(_HEADER_SIZE, 3).SequenceEqual(new byte[] { 0, 0, 1 }),
+      <= 2 => available >= _HEADER_SIZE + 3 && bytes[_HEADER_SIZE] == 0 && bytes[_HEADER_SIZE + 1] == 0 && bytes[_HEADER_SIZE + 2] == 1,
       _AUDIO_TYPE => available >= _HEADER_SIZE + 2 && (BinaryPrimitives.ReadUInt16BigEndian(bytes[_HEADER_SIZE..]) & 0xFFFE) == 0xFFFC,
       _ => false,
     };
