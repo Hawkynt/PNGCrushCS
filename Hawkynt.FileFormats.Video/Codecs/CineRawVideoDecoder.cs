@@ -42,7 +42,7 @@ public sealed class CineRawVideoDecoder : IVideoCodecDecoder<CineRawVideoDecoder
       throw new NotSupportedException($"Cine storage depth {this._storageDepth} is unsupported.");
 
     this._precision = this._packing != 0 ? 12
-      : precision == 0 ? Math.Min(this._storageDepth, 16) : checked((int)precision);
+      : precision == 0 || this._storageDepth > 16 ? Math.Min(this._storageDepth, 16) : checked((int)precision);
     if (this._precision is < 1 or > 16 || this._storageDepth == 8 && this._precision > 8)
       throw new InvalidDataException("Invalid Cine sensor precision.");
 

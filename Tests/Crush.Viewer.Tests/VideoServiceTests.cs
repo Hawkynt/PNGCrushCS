@@ -127,6 +127,15 @@ public sealed class VideoServiceTests {
     var result = VideoService.Convert(path, VideoFormat.Cine, codec: null, target, overwrite: false);
     Assert.That(result.Succeeded, Is.True, result.Message);
     Assert.That(_Frames(target), Is.EqualTo(_Frames(path)));
+
+    var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
+    var toAvi = VideoService.Convert(path, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), avi, overwrite: false);
+    Assert.That(toAvi.Succeeded, Is.True, toAvi.Message);
+    Assert.That(_Frames(avi), Is.EqualTo(_Frames(path)));
+    var back = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.cine"));
+    var toCine = VideoService.Convert(avi, VideoFormat.Cine, CodecTag.FromCharacters("CINE"), back, overwrite: false);
+    Assert.That(toCine.Succeeded, Is.True, toCine.Message);
+    Assert.That(_Frames(back), Is.EqualTo(_Frames(path)));
   }
 
   [Test]

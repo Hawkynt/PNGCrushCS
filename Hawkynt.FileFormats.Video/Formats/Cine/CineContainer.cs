@@ -12,6 +12,7 @@ public readonly record struct CineTaggedBlock(ushort Type, ushort Reserved, Read
 
 /// <summary>Indexed Vision Research Phantom camera images. Packed and compressed packets remain opaque.</summary>
 [FormatMimeType("video/x-phantom-cine")]
+[FormatDetectionPriority(500)]
 public sealed class CineContainer : IVideoContainerReader<CineContainer> {
 
   internal static readonly CodecTag RawCodec = CodecTag.FromCharacters("CINE");
@@ -222,6 +223,8 @@ public sealed class CineContainer : IVideoContainerReader<CineContainer> {
         .AddTicks((long)((trigger & 0xFFFFFFFCUL) * (ulong)TimeSpan.TicksPerSecond >> 32));
     return new() {
       CreationTime = time,
+      Duration = container._stream.TimeBase.Denominator > 0 && container._stream.TimeBase.Numerator > 0
+        ? TimeSpan.FromSeconds((double)container.FrameCount * container._stream.TimeBase.Numerator / container._stream.TimeBase.Denominator) : null,
       TextEntries = text,
       Streams = [new(0, MediaStreamKind.Video, container._stream.Codec)],
     };

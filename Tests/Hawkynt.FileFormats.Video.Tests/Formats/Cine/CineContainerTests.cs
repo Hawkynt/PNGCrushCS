@@ -97,6 +97,8 @@ public sealed class CineContainerTests {
   public void PackedCfaKeepsLinearizedSamples(uint compression) {
     var file = _Fixture(1);
     BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(4), 2);
+    _U32(file, 48, 4);
+    _U32(file, 52, 1);
     _U32(file, 60, compression);
     _U32(file, 84 + 0x328, 4);
     _U32(file, 84 + 0x380, 12);
