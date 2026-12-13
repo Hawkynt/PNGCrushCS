@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using FileFormat.Core;
+using FileFormat.Codecs.H263;
+using FileFormat.H263Video;
 
 namespace FileFormat.Emblaze;
 
@@ -50,11 +52,14 @@ public sealed class EmblazeContainer : IVideoContainerReader<EmblazeContainer> {
   public static IReadOnlyList<MediaStreamInfo> Streams(EmblazeContainer container) {
     ArgumentNullException.ThrowIfNull(container);
     var rate = container.FramesPerHundredSeconds;
+    var (width, height) = _Geometry(container.Data.Span);
     var video = new MediaStreamInfo {
       Index = 0,
       Kind = MediaStreamKind.Video,
       Codec = CodecTag.FromCharacters("H263"),
       CodecId = "H263",
+      Width = width,
+      Height = height,
       FrameRate = new(rate, 100),
       TimeBase = new(100, rate),
     };
@@ -106,6 +111,30 @@ public sealed class EmblazeContainer : IVideoContainerReader<EmblazeContainer> {
 
   public static VideoMetadata Metadata(EmblazeContainer container)
     => new() { Streams = Streams(container).Select(static s => new MediaStreamMetadata(s.Index, s.Kind, s.Codec)).ToArray() };
+
+  // Geometry is carried by H.263, not by EV2. Inspect just the first bounded
+  // video buffer; unsupported or damaged codec headers must not prevent demux.
+  private static (int Width, int Height) _Geometry(ReadOnlySpan<byte> data) {
+    if (data.Length < _HEADER_SIZE + 4)
+      return default;
+
+    var size = (int)(BinaryPrimitives.ReadUInt32LittleEndian(data[_HEADER_SIZE..]) & 0x7FFFFFFFu);
+    if (size > data.Length - _HEADER_SIZE - 4)
+      return default;
+
+    var picture = data.Slice(_HEADER_SIZE + 4, size);
+    if (!H263VideoContainer.IsPictureStart(picture))
+      return default;
+
+    try {
+      var reader = new H263BitReader(picture);
+      reader.Skip(22);
+      var header = H263PictureHeader.Parse(ref reader);
+      return (header.Width, header.Height);
+    } catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or NotSupportedException) {
+      return default;
+    }
+  }
 
   private static EmblazeContainer _Open(ReadOnlyMemory<byte> data) {
     if (data.Length < _HEADER_SIZE)
