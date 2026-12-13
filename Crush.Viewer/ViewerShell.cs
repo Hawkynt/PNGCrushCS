@@ -741,6 +741,7 @@ internal sealed class ViewerShell : Form {
         raw = video?.Frame(0);
         if (raw == null) {
           this._Note($"{file.Name}: no registered reader could decode it ({format}).");
+          this.PictureShown?.Invoke(this._folder.Index);
           return;
         }
 
@@ -768,6 +769,8 @@ internal sealed class ViewerShell : Form {
     } catch (Exception ex) {
       this._Note($"{file.Name}: {ex.Message}");
     }
+
+    this.PictureShown?.Invoke(this._folder.Index);
   }
 
   private void _GoPage(int delta) {
@@ -845,6 +848,64 @@ internal sealed class ViewerShell : Form {
     this._folder.SelectIndex(index);
     this._thumbnailLoader.Prioritise(index, _THUMBNAIL_LOOKAHEAD);
     this._Load(this._folder.Files[index]);
+  }
+
+  // ============================================================================================
+  // What the benchmark drives and watches
+  // ============================================================================================
+
+  /// <summary>Raised with the folder position once the window has answered a request for a picture.</summary>
+  /// <remarks>Raised for a picture that failed to decode too: the answer then is the message saying so.</remarks>
+  internal event Action<int>? PictureShown;
+
+  /// <summary>How many pictures the open folder lists.</summary>
+  internal int FolderCount => this._folder.Files.Count;
+
+  /// <summary>The folder position of the picture being shown, or -1.</summary>
+  internal int CurrentIndex => this._folder.Index;
+
+  /// <summary>The listed file at a folder position.</summary>
+  internal FileInfo FileAt(int index) => this._folder.Files[index];
+
+  /// <summary>The size of the picture on the canvas, for a report.</summary>
+  internal string ShownDimensions => this._raw == null ? "nothing shown" : $"{this._raw.Width} x {this._raw.Height}";
+
+  /// <summary>Shows the picture at a folder position, the way clicking its thumbnail does.</summary>
+  internal void ShowIndex(int index) => this._OpenIndex(index);
+
+  /// <summary>Whether the thumbnail at a folder position has arrived in the list.</summary>
+  internal bool HasThumbnail(int index)
+    => (uint)index < (uint)this._browser.Items.Count && this._browser.Items[index].ImageIndex >= 0;
+
+  /// <summary>The run of folder positions whose cells are on screen in the thumbnail list.</summary>
+  internal (int First, int Count) VisibleThumbnails {
+    get {
+      var total = this._browser.Items.Count;
+      if (total == 0 || this._browser.Height < 1)
+        return (0, 0);
+
+      var origin = this._browser.GetItemBounds(0);
+      var columns = 1;
+      while (columns < total && this._browser.GetItemBounds(columns).Y == origin.Y)
+        ++columns;
+
+      var first = Math.Min(total - 1, this._browser.TopIndex * columns);
+      var top = this._browser.GetItemBounds(first).Y;
+      var rows = Math.Max(1, (this._browser.Height - top + origin.Height - 1) / origin.Height);
+      return (first, Math.Min(total - first, rows * columns));
+    }
+  }
+
+  /// <summary>Scrolls the thumbnail list until a folder position is on screen.</summary>
+  internal void ScrollThumbnailsTo(int index) {
+    this._browser.EnsureVisible(index);
+    this._browser.Invalidate();
+  }
+
+  /// <summary>Gives the thumbnail list the whole window, or the canvas its share back.</summary>
+  internal void ShowThumbnailsOnly(bool on) {
+    this._outer.Panel1Collapsed = false;
+    this._outer.Panel2Collapsed = on;
   }
 
   // ============================================================================================

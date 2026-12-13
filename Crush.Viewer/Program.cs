@@ -60,6 +60,9 @@ internal static class Program {
   }
 
   private static int _RunInteractive(IPlatformBackend backend, ViewerLaunchOptions options) {
+    if (options.Benchmark)
+      return _RunBenchmark(backend, options);
+
     var shell = new ViewerShell(backend);
     _SelectTab(shell, options);
     if (options.InitialPath != null)
@@ -67,6 +70,25 @@ internal static class Program {
 
     if (options.SmokeTest)
       _CloseAfter(shell, 400);
+
+    Application.Run(shell, backend);
+    return 0;
+  }
+
+  /// <summary>Times browsing the folder the command line named, in the real window, and closes.</summary>
+  private static int _RunBenchmark(IPlatformBackend backend, ViewerLaunchOptions options) {
+    if (options.InitialPath == null || !Directory.Exists(options.InitialPath)) {
+      Console.Error.WriteLine("--benchmark needs a folder of pictures to browse.");
+      return 2;
+    }
+
+    var shell = new ViewerShell(backend);
+    ViewerBenchmark.Attach(shell, new(options.InitialPath), report => {
+      if (options.ReportPath != null)
+        File.WriteAllText(options.ReportPath, report);
+
+      shell.Close();
+    });
 
     Application.Run(shell, backend);
     return 0;
