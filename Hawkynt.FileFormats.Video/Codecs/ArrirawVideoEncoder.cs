@@ -21,7 +21,7 @@ public sealed class ArrirawVideoEncoder : IVideoCodecEncoder<ArrirawVideoEncoder
     this._stream = new() {
       Index = stream.Index,
       Kind = MediaStreamKind.Video,
-      Codec = Codec,
+      Codec = stream.Codec,
       CodecId = "ARRIRAW",
       Width = stream.Width,
       Height = stream.Height,
@@ -50,7 +50,7 @@ public sealed class ArrirawVideoEncoder : IVideoCodecEncoder<ArrirawVideoEncoder
   public static ArrirawVideoEncoder Create(MediaStreamInfo stream) {
     ArgumentNullException.ThrowIfNull(stream);
     if (!Accepts(stream))
-      throw new NotSupportedException("The registered ARRIRAW encoder requires the legacy ARRI / ARRIRAW 12-bit stream contract.");
+      throw new NotSupportedException("The registered ARRIRAW encoder requires a legacy ARRI or AR12 / ARRIRAW 12-bit stream contract.");
     var samples = (long)stream.Width * stream.Height;
     if (stream.Width <= 0 || stream.Height <= 0 || samples > Array.MaxLength / 2 || (samples & 7) != 0)
       throw new InvalidDataException("Invalid or non-word-aligned ARRIRAW dimensions.");

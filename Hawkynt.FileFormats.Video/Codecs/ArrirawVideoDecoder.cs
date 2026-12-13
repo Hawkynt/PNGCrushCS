@@ -7,13 +7,15 @@ namespace FileFormat.Codecs;
 
 /// <summary>Decodes ARRIRAW sensor codes without applying camera colour processing.</summary>
 /// <remarks>
-/// Accepts the legacy 12-bit ARRI / ARRIRAW packet and the five RDD 54 MXF coding labels.
+/// Accepts the legacy 12-bit packed and HDE packet identities and the five RDD 54 MXF coding labels.
 /// The MXF demuxer must remove picture-start padding and provide the CFA layout UL for packed
 /// essence. HDE can derive the CFA phase from its plane IDs when the layout UL is absent.
 /// The explicit elementary methods below require the caller to remove wrappers.
 /// </remarks>
 public sealed class ArrirawVideoDecoder : IVideoCodecDecoder<ArrirawVideoDecoder> {
   private static readonly CodecTag _Tag = CodecTag.FromCharacters("ARRI");
+  private static readonly CodecTag _PackedTag = CodecTag.FromCharacters("AR12");
+  private static readonly CodecTag _HdeTag = CodecTag.FromCharacters("AH12");
   private const string _UL_PREFIX = "urn:smpte:ul:060e2b34.0401010d.04010201.";
 
   private readonly int _width;
@@ -36,8 +38,14 @@ public sealed class ArrirawVideoDecoder : IVideoCodecDecoder<ArrirawVideoDecoder
   public static string CodecName => "ARRIRAW / ARRIRAW HDE";
 
   internal static bool AcceptsLegacy(MediaStreamInfo stream)
-    => stream.Kind == MediaStreamKind.Video && stream.Codec.EqualsIgnoringCase(_Tag)
+    => stream.Kind == MediaStreamKind.Video
+      && (stream.Codec.EqualsIgnoringCase(_Tag) || stream.Codec.EqualsIgnoringCase(_PackedTag))
       && string.Equals(stream.CodecId, "ARRIRAW", StringComparison.OrdinalIgnoreCase)
+      && stream.BitsPerPixel == 12;
+
+  private static bool _AcceptsLegacyHde(MediaStreamInfo stream)
+    => stream.Kind == MediaStreamKind.Video && stream.Codec.EqualsIgnoringCase(_HdeTag)
+      && string.Equals(stream.CodecId, "ARRIRAW HDE", StringComparison.OrdinalIgnoreCase)
       && stream.BitsPerPixel == 12;
 
   private static (int Precision, bool SwapPairs, bool Hde, string Suffix) _MxfMode(CodecTag tag)
@@ -53,7 +61,7 @@ public sealed class ArrirawVideoDecoder : IVideoCodecDecoder<ArrirawVideoDecoder
   /// <summary>Accepts explicit legacy or RDD 54 MXF coding identities.</summary>
   public static bool Accepts(MediaStreamInfo stream) {
     ArgumentNullException.ThrowIfNull(stream);
-    if (AcceptsLegacy(stream))
+    if (AcceptsLegacy(stream) || _AcceptsLegacyHde(stream))
       return true;
     if (stream.Kind != MediaStreamKind.Video)
       return false;
@@ -71,6 +79,8 @@ public sealed class ArrirawVideoDecoder : IVideoCodecDecoder<ArrirawVideoDecoder
       throw new InvalidDataException("Invalid ARRIRAW dimensions.");
     if (AcceptsLegacy(stream))
       return new(stream, 12, true, false, RawCfaPattern.Grbg);
+    if (_AcceptsLegacyHde(stream))
+      return new(stream, 12, false, true, _ReadCfaLayout(stream.CodecPrivateData.Span));
 
     var mode = _MxfMode(stream.Codec);
     var phase = _ReadCfaLayout(stream.CodecPrivateData.Span);
