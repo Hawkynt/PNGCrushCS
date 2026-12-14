@@ -31,6 +31,7 @@
     <Compile Include="..\..\Crush.Viewer\VideoService.cs" Link="Viewer\VideoService.cs" />
     <Compile Include="..\..\Crush.Viewer\ImageBridge.Pixels.cs" Link="Viewer\ImageBridge.Pixels.cs" />
     <Compile Include="..\..\Crush.Viewer\ThumbnailLoader.cs" Link="Viewer\ThumbnailLoader.cs" />
+    <Compile Include="..\..\Crush.Viewer\DecodeSlot.cs" Link="Viewer\DecodeSlot.cs" />
     <Compile Include="..\..\Crush.Viewer\BackgroundPriority.cs" Link="Viewer\BackgroundPriority.cs" />
     <Compile Include="..\..\Crush.Viewer\ThumbnailDecoder.cs" Link="Viewer\ThumbnailDecoder.cs" />
     <Compile Include="..\..\Crush.Viewer\ThumbnailCache.cs" Link="Viewer\ThumbnailCache.cs" />

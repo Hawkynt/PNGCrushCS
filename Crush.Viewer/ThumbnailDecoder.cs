@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using FileFormat.Core;
 using FileFormat.Jpeg;
 using Hawkynt.FileFormats.Images;
@@ -59,9 +60,76 @@ internal static class ThumbnailDecoder {
         return jpeg;
     }
 
+    if (TooLarge(file))
+      return null;
+
     var raw = FormatRegistry.Read(file) ?? VideoService.FirstFrame(file);
     return raw == null ? null : Fit(raw, edge);
   }
+
+  /// <summary>The most pixels a picture may have for its thumbnail to be made by decoding it whole.</summary>
+  /// <remarks>
+  /// Half a gigapixel, or less when memory is short: a decode holds the picture at four bytes a
+  /// pixel, often twice over while it converts. A file that claims more is either a picture too large
+  /// to decode for a 96-pixel cell or a broken one whose header lies, and either way allocating for
+  /// it would take the memory the rest of the viewer runs in.
+  /// </remarks>
+  internal static long MaxPixels => Math.Min(1L << 29, GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / 16);
+
+  /// <summary>Bytes of a file handed to a format's header reader.</summary>
+  private const int _HEADER_BYTES = 1 << 20;
+
+  /// <summary>Whether the file's header states more pixels than <see cref="MaxPixels"/>.</summary>
+  /// <remarks>
+  /// PNG, GIF and JPEG headers are read here; any other format is asked through its registered header
+  /// reader where it has one. The rest are decoded, and a failure to allocate is a broken cell.
+  /// </remarks>
+  internal static bool TooLarge(FileInfo file) {
+    try {
+      byte[] header;
+      using (var stream = file.OpenRead()) {
+        header = new byte[(int)Math.Min(stream.Length, _HEADER_BYTES)];
+        header = header.AsSpan(0, stream.ReadAtLeast(header, header.Length, throwOnEndOfStream: false)).ToArray();
+      }
+
+      var size = StatedSize(header);
+      if (size == null && _HeaderReader(file, header) is { } readInfo && readInfo(header) is { } info)
+        size = (info.Width, info.Height);
+
+      return size is var (width, height) && (width < 0 || height < 0 || (long)width * height > MaxPixels);
+    } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+      // The decode will find the same problem and report it.
+      return false;
+    }
+  }
+
+  /// <summary>The header reader of the format the file's bytes name, when its name does not say it is something else.</summary>
+  /// <remarks>
+  /// Formats share magic numbers: a VDC bitmap starts like a BMP. Trusting the BMP reader with it
+  /// reads a size out of the wrong fields, so the bytes' format has to be one the extension allows.
+  /// </remarks>
+  private static Func<byte[], ImageInfo?>? _HeaderReader(FileInfo file, byte[] header) {
+    var format = FormatRegistry.DetectFromBytes(header);
+    var named = FormatRegistry.DetectCandidatesFromExtension(file.Extension);
+    return named.Count == 0 || named.Contains(format) ? FormatRegistry.GetEntry(format)?.ReadImageInfo : null;
+  }
+
+  /// <summary>The size a PNG, GIF or JPEG header states, read straight from it; <c>null</c> for anything else.</summary>
+  internal static (long Width, long Height)? StatedSize(ReadOnlySpan<byte> header) {
+    // PNG: the signature, then IHDR with width and height as big-endian 32-bit values.
+    if (header.Length >= 24 && header[..8].SequenceEqual(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }) && header[12..16].SequenceEqual("IHDR"u8))
+      return (System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(header[16..]), System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(header[20..]));
+
+    // GIF: the logical screen, little-endian 16-bit values after the six-byte signature.
+    if (header.Length >= 10 && header[..3].SequenceEqual("GIF"u8))
+      return (System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(header[6..]), System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(header[8..]));
+
+    if (header.Length >= 4 && header[0] == 0xFF && header[1] == 0xD8 && JpegFrameSize.Read(header) is var (jpegWidth, jpegHeight))
+      return (jpegWidth, jpegHeight);
+
+    return null;
+  }
+
 
   /// <summary>Box-filters a picture down to fit <paramref name="edge"/> pixels square, keeping its shape.</summary>
   internal static Thumbnail Fit(RawImage source, int edge, int orientation = 1) {
