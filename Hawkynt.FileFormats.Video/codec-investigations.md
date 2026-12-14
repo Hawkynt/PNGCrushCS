@@ -3259,6 +3259,108 @@ according to MPlayer's [VfW encoding guide](http://www.mplayerhq.hu/DOCS/HTML/en
 which would make it the oracle for a writer as well.
 
 
+# VGM Video / VideoGramPiX (VGMV, VTLP, VGPX, WCTc), carried intact but not decoded
+
+[#1497](https://github.com/Hawkynt/PNGCrushCS/issues/1497) — evidence and packet-level specification,
+not a completed codec.
+
+## Sources and limits
+
+No licence-compatible decoder or encoder was found (rung 1). Rung 2 is the proprietary
+vendor implementation, not code to redistribute or translate. The author's
+[2021 investigation](https://codecs.multimedia.cx/2021/02/done-with-vgm-xvd/) and the
+[VT/VGM family notes](https://wiki.multimedia.cx/index.php/VGM_Video) and
+[VideoGramPiX notes](https://wiki.multimedia.cx/index.php/VGPX) provide rung-4 material.
+The family notes associate VTLP with VT and tentatively identify VGMV with V2K-II;
+the latter must not be treated as an established alias for the pixel codec.
+The pixel codec describes an RGB neighbourhood predictor with skip, copy, average and
+component-difference operations. Flags indicate a skipped picture and codebook selection,
+but channel ordering, field/row orientation, edge predictors, initial reference state,
+bit packing and some codebook interpretation are not sufficiently specified to reconstruct
+a picture without further evidence. The published codewords are not prefix-free as printed. Reversing each individual word
+produces six complete binary prefix trees, each with a Kraft sum of exactly one. This
+establishes a usable logical codeword representation, but does not establish the order
+in which bits are extracted from a packet's bytes.
+The WCTc identifier is listed in the issue but its relationship to the family is unverified.
+
+The [sample directory](https://samples.ffmpeg.org/V-codecs/VTLP-VGPX/) lists
+toocool.vgm.avi and vgpix32d.dll; its
+[checksum manifest](https://samples.ffmpeg.org/V-codecs/VTLP-VGPX/md5sum) gives
+MD5 31d7f20c2ed5c8ab1b54b74e45cc0727 and 64d9e816552e38b1c92644a4d3c2e23a,
+respectively; the downloaded toocool.vgm.avi matches its checksum.
+The [parent archive](https://samples.ffmpeg.org/V-codecs/) also lists VGMV.avi.
+The historical [MPlayer configuration](https://hg.honeyplanet.jp/mplayer.hg/file/66c8f7ed3f55/etc/codecs.conf)
+routes VGPX/VTLP to the extended VfW interface of the DLL with UYVY and BGR24 output
+options, but records unsuccessful decoding. It is not proof of correct output or of VGMV
+compatibility. No vendor binary or sample is redistributed.
+
+## Observable packet contract
+
+- Given an AVI video stream with one of the issue's four tags and opaque format bytes,
+  when demuxed and remuxed to AVI, then the FourCC, full BITMAPINFOHEADER with its
+  trailing bytes and ordered packet payloads remain unchanged.
+- Given a synthetic MOV visual sample entry with one of those tags, when demuxed and
+  remuxed within that container family, then the sample entry and packet payloads remain
+  unchanged. This tests opaque transport, not evidence that every tag occurs in MOV.
+- Given an unsupported codec tag, when the registry is asked to create a decoder or
+  encoder, then it refuses with the tag in the diagnostic; no pixel output is fabricated.
+  Codec registration and the supported-codec table must remain unchanged until there is
+  a working implementation.
+
+The existing AVI and MP4/MOV container implementations already transport these tags and
+format data without a codec-specific mapping. Cross-container conversion of extradata is
+not specified by this contract.
+
+## What the real files show
+
+Measured with FFmpeg n9.1's `ffprobe -fflags +noparse` as the packet oracle: toocool.vgm.avi
+(`VTLP`, 160x120) yields 341 video packets and VGMV.avi (`VGMV`, 320x240) 105, identical to
+ffprobe's in size and MD5. Remuxed to AVI by this package, both keep their FourCC, their
+complete stream format (48 and 80 bytes, BITMAPINFOHEADER plus trailing vendor bytes) and
+every packet byte for byte. The registry refuses a decoder or encoder for either tag by name.
+No picture has been decoded: the vendor DLL was not run.
+
+## Logical codebook contract
+
+Given a published codeword, when its characters are reversed, then the existing
+variable-length code table can decode its original integer symbol and encode it back to
+the same logical bit sequence. The six tables contain 4, 10, 5, 12, 31 and 15 entries,
+respectively. Every table covers its complete prefix space, and each symbol is unique.
+The component-difference tables retain the published positive integers verbatim;
+no signedness, bias, predictor addition or clipping semantics are inferred. Tests use
+MSB-first packing solely as a transport for normalized logical bits, not as a claim
+about the VGPixel wire format. These internal tables are not registered codecs.
+
+## Logical token grammar
+
+The [January 2021 reverse-engineering report](https://codecs.multimedia.cx/2021/01/alaris-vgpixel/)
+describes differential coding against the preceding pixel. It does not specify the
+numeric conversion of the component symbols or the predictor's starting value.
+The later family report distinguishes the VGPixel implementation from the VT
+implementation; their related modes do not establish bitstream compatibility.
+
+Given one of the four normalized operation tables and a bounded sequence of logical bits,
+when an operation is read, then exactly its codeword is consumed. Operation 9 additionally
+consumes one first-component symbol and two other-component symbols in that order. The
+symbols are returned unchanged; the other operations do not consume additional codewords.
+A token cut short at the supplied logical bit limit is refused, even if the backing byte
+contains padding that would form a valid code. A failed token must not advance the caller's
+position. Conversely, writing a token to a logical bit sink emits the operation code and exactly
+those three component codes for operation 9. Invalid operations, missing or extraneous
+components and symbols absent from their table are refused before any bits are written.
+Table selection is explicit until packet flags and extradata are verified.
+These are syntax-only tests, not evidence for the packet packing or the pixel predictor.
+
+## Required before codec registration
+
+Capture BGR24 output from a working vendor VfW host (including independent VGMV evidence),
+record source and output hashes and exact decoder settings, then determine the missing
+bitstream and extradata semantics. Use that material to derive clean-room tests for key
+and delta pictures, repeat pictures, seek/reset, boundaries, malformed packets and
+variant-specific behaviour. Only then implement a managed decoder and determine whether
+an interoperable writer is possible. Viewer playback, encoding, pixel comparisons and
+the real-file corpus remain unverified; the missing-format entry stays open.
+
 ---
 
 ## What is left, by family
