@@ -100,7 +100,14 @@ jobs:
         with:
           mode: write
           root: PNGCrushCS
-          project: Hawkynt.FileFormats.Video/Hawkynt.FileFormats.Video.csproj
+          project: PNGCrushCS/Hawkynt.FileFormats.Video/Hawkynt.FileFormats.Video.csproj
+      - name: Require generated HDS API entries
+        working-directory: PNGCrushCS
+        shell: bash
+        run: |
+          grep -F '### Namespace `FileFormat.Hds`' Hawkynt.FileFormats.Video/REFERENCE.md
+          grep -F '#### `HdsContainer`' Hawkynt.FileFormats.Video/REFERENCE.md
+          grep -F '#### `HdsWriter`' Hawkynt.FileFormats.Video/REFERENCE.md
       - name: Report generated documentation changes
         if: always()
         working-directory: PNGCrushCS
