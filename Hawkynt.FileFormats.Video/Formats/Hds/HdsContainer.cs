@@ -20,6 +20,8 @@ namespace FileFormat.Hds;
 public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
   private const string _NAMESPACE = "http://ns.adobe.com/f4m/";
   private sealed record _FragmentLocation(double Seconds, int Offset, bool AudioOnly = false);
+  private readonly record struct _GlobalAccess(double Seconds, uint Segment, uint Fragment, ulong AfraOffset, ulong SampleOffset);
+  private readonly record struct _MediaRange(int AfraOffset, int PayloadOffset, int Length, int OutputOffset);
   private sealed record _Rendition(FlvContainer Flv, IReadOnlyList<_FragmentLocation> Fragments, TimeSpan? Duration);
   private readonly Lazy<(MediaStreamInfo[] Streams, List<_Rendition> Renditions, VideoMetadata Metadata)> _opened;
 
@@ -168,8 +170,12 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
       using var output = new MemoryStream();
       _Header(output);
       var locations = new List<_FragmentLocation> { new(0, 9) };
-      _AppendFragment(output, bytes, locations);
-      renditions.Add(new(FlvReader.FromHdsBytes(_FinishFlv(output)), locations, null));
+      var ranges = new List<_MediaRange>();
+      var global = new List<_GlobalAccess>();
+      _AppendFragment(output, bytes, locations, ranges, global);
+      var flv = _FinishFlv(output);
+      _ResolveGlobal(flv, global, locations, ranges, null);
+      renditions.Add(new(FlvReader.FromHdsBytes(flv), locations, null));
     }
 
     var streams = new List<MediaStreamInfo>();
@@ -280,6 +286,8 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
       if (item.Element(ns + "metadata") is { } metadata)
         _Script(output, _Base64(metadata.Value, "metadata"));
       var locations = new List<_FragmentLocation>(table.Fragments.Count);
+      var ranges = new Dictionary<(uint Segment, uint Fragment), List<_MediaRange>>();
+      var global = new List<_GlobalAccess>();
       foreach (var fragment in table.Fragments) {
         // FLV's scanner starts at the preceding PreviousTagSize, not at the tag header.
         locations.Add(new((double)fragment.Timestamp / table.TimeScale, checked((int)output.Position - 4)));
@@ -291,8 +299,12 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
         if (table.QualityModifier is { Length: > 0 } quality && !Uri.UnescapeDataString(mediaPath).EndsWith(quality, StringComparison.Ordinal))
           mediaPath += string.Join("/", quality.Split('/').Select(Uri.EscapeDataString));
         var named = new Uri(mediaPath + suffix + uri.Query).AbsoluteUri;
-        _AppendFragment(output, ManifestResources.Fetch(named), locations);
+        var mediaRanges = new List<_MediaRange>();
+        _AppendFragment(output, ManifestResources.Fetch(named), locations, mediaRanges, global);
+        ranges.Add((fragment.Segment, fragment.Number), mediaRanges);
       }
+      var flv = _FinishFlv(output);
+      _ResolveGlobal(flv, global, locations, null, ranges);
       var last = table.Fragments[^1];
       var durationSeconds = ((double)last.Timestamp + last.Duration) / table.TimeScale;
       var declared = (string?)root.Element(ns + "duration");
@@ -300,7 +312,7 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
         durationSeconds = value;
       var duration = durationSeconds >= 0 && durationSeconds < TimeSpan.MaxValue.TotalSeconds
         ? TimeSpan.FromSeconds(durationSeconds) : (TimeSpan?)null;
-      renditions.Add(new(FlvReader.FromHdsBytes(_FinishFlv(output)), locations, duration));
+      renditions.Add(new(FlvReader.FromHdsBytes(flv), locations, duration));
     }
   }
 
@@ -329,9 +341,11 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
     WriteUInt32BigEndian(output, (uint)metadata.Length + 11);
   }
 
-  private static void _AppendFragment(Stream output, ReadOnlySpan<byte> data, List<_FragmentLocation>? locations = null) {
+  private static void _AppendFragment(Stream output, ReadOnlySpan<byte> data, List<_FragmentLocation>? locations = null,
+    List<_MediaRange>? ranges = null, List<_GlobalAccess>? global = null) {
     var cursor = new HdsCursor(data);
     var access = new List<(double Seconds, ulong Offset)>();
+    var afraOffset = -1;
     var found = false;
     while (cursor.Remaining != 0) {
       var boxOffset = data.Length - cursor.Remaining;
@@ -339,14 +353,18 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
       switch (box.Type) {
         case "mdat":
           _ValidateTags(box.Data);
+          var payloadOffset = data.Length - cursor.Remaining - box.Data.Length;
           if (locations != null && access.Count != 0)
-            _IndexTags(box.Data, data.Length - cursor.Remaining - box.Data.Length, output.Position, access, locations);
+            _IndexTags(box.Data, payloadOffset, output.Position, access, locations);
+          if (ranges != null && afraOffset >= 0)
+            ranges.Add(new(afraOffset, payloadOffset, box.Data.Length, checked((int)output.Position)));
           output.Write(box.Data);
           access.Clear();
           found = true;
           break;
         case "afra":
-          _ReadAfra(box.Data, boxOffset, data.Length, locations == null ? null : access);
+          afraOffset = boxOffset;
+          _ReadAfra(box.Data, boxOffset, data.Length, locations == null ? null : access, global);
           break;
         case "moof":
           _ValidateMoof(box.Data);
@@ -417,7 +435,8 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
       data = data[_TagLength(data)..];
   }
 
-  private static void _ReadAfra(ReadOnlySpan<byte> data, int boxOffset, int fragmentLength, List<(double Seconds, ulong Offset)>? access) {
+  private static void _ReadAfra(ReadOnlySpan<byte> data, int boxOffset, int fragmentLength,
+    List<(double Seconds, ulong Offset)>? access, List<_GlobalAccess>? globalAccess) {
     var cursor = new HdsCursor(data);
     cursor.FullBox();
     var flags = cursor.Byte();
@@ -438,11 +457,66 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
         access?.Add(((double)time / scale, (ulong)boxOffset + offset));
     }
     if ((flags & 0x20) != 0) {
-      var global = 8 + idLength * 2 + offsetLength * 2;
-      _ = cursor.Take(cursor.Count(global) * global);
+      var entrySize = 8 + idLength * 2 + offsetLength * 2;
+      var countGlobal = cursor.Count(entrySize);
+      if (globalAccess == null)
+        _ = cursor.Take(countGlobal * entrySize);
+      else {
+        if (countGlobal > 1_000_000 - globalAccess.Count)
+          throw new InvalidDataException("Too many F4F global access points.");
+        for (var i = 0; i < countGlobal; ++i) {
+          var time = cursor.UInt64();
+          var segment = idLength == 4 ? cursor.UInt32() : BinaryPrimitives.ReadUInt16BigEndian(cursor.Take(2));
+          var fragment = idLength == 4 ? cursor.UInt32() : BinaryPrimitives.ReadUInt16BigEndian(cursor.Take(2));
+          var offset = offsetLength == 8 ? cursor.UInt64() : cursor.UInt32();
+          var sample = offsetLength == 8 ? cursor.UInt64() : cursor.UInt32();
+          globalAccess.Add(new((double)time / scale, segment, fragment, offset, sample));
+        }
+      }
     }
     if (cursor.Remaining != 0)
       throw new InvalidDataException("Malformed F4F afra index.");
+  }
+
+  private static void _ResolveGlobal(byte[] flv, List<_GlobalAccess> global, List<_FragmentLocation> locations,
+    List<_MediaRange>? standalone, Dictionary<(uint Segment, uint Fragment), List<_MediaRange>>? named) {
+    if (global.Count == 0)
+      return;
+    var byAfra = standalone?.ToLookup(range => (ulong)range.AfraOffset);
+    var targets = new Dictionary<_MediaRange, List<(double Seconds, ulong Offset)>>();
+    foreach (var entry in global) {
+      IEnumerable<_MediaRange> candidates;
+      if (named != null) {
+        if (!named.TryGetValue((entry.Segment, entry.Fragment), out var fragment))
+          continue;
+        // A named resource is the fragment, not the segment: its sole AFRA box may
+        // have a different file-relative offset than the segment-relative index.
+        if (fragment.Count == 0)
+          continue;
+        var firstAfra = fragment[0].AfraOffset;
+        candidates = fragment.All(range => range.AfraOffset == firstAfra)
+          ? fragment
+          : fragment.Where(range => (ulong)range.AfraOffset == entry.AfraOffset);
+      } else
+        candidates = byAfra![entry.AfraOffset];
+
+      foreach (var range in candidates) {
+        if (entry.SampleOffset > ulong.MaxValue - (ulong)range.AfraOffset)
+          continue;
+        var sample = (ulong)range.AfraOffset + entry.SampleOffset;
+        if (sample < (ulong)range.PayloadOffset || sample - (ulong)range.PayloadOffset >= (ulong)range.Length)
+          continue;
+        if (!targets.TryGetValue(range, out var access))
+          targets.Add(range, access = []);
+        access.Add((entry.Seconds, sample));
+        break;
+      }
+    }
+    foreach (var (range, access) in targets)
+      _IndexTags(flv.AsSpan(range.OutputOffset, range.Length), range.PayloadOffset, range.OutputOffset, access, locations);
+    // Global entries may refer to a preceding fragment. Keep storage order for
+    // the same discontinuity-aware selection as the local bootstrap index.
+    locations.Sort(static (a, b) => a.Offset != b.Offset ? a.Offset.CompareTo(b.Offset) : a.Seconds.CompareTo(b.Seconds));
   }
 
   private static void _IndexTags(ReadOnlySpan<byte> tags, int payloadOffset, long outputOffset,
