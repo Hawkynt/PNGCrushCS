@@ -1048,7 +1048,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | PlayStation Portable PMP | Container | `.pmp` | demux + mux | missing | low | [#1481](https://github.com/Hawkynt/PNGCrushCS/issues/1481) |
 | RealNetworks IVR (Internet Video Recording) | Container | `.ivr` | demux + mux | missing | low | [#1483](https://github.com/Hawkynt/PNGCrushCS/issues/1483) |
 | SDR2 | Container | `.sdr2` | demux + mux | missing | low | [#1484](https://github.com/Hawkynt/PNGCrushCS/issues/1484) |
-| Silicon Graphics Movie (MV) | Container | `.mv`, `.mov` | demux + mux | missing | low | [#1489](https://github.com/Hawkynt/PNGCrushCS/issues/1489) |
+| Silicon Graphics Movie (MV) | Container | `.mv`, `.mov` | demux + mux | partial | low | [#1489](https://github.com/Hawkynt/PNGCrushCS/issues/1489) |
 | TiVo TY stream | Container | `.ty`, `.ty+` | demux + mux | missing | low | [#1494](https://github.com/Hawkynt/PNGCrushCS/issues/1494) |
 | VGM / XVD (VideoGram) | Container | `.vgm`, `.vg2`, `.xvd` | demux + mux | missing | low | [#1496](https://github.com/Hawkynt/PNGCrushCS/issues/1496) |
 | Video CCTV DAT (luo) | Container | `.dat` | demux + mux | missing | low | [#1499](https://github.com/Hawkynt/PNGCrushCS/issues/1499) |

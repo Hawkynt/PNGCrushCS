@@ -212,6 +212,28 @@ public sealed class EncoderOracleTests {
   /// container layout, and any codec FFmpeg can find inside the file has proved the layout was
   /// followed well enough to find it.
   /// </remarks>
+  [Test]
+  [Category("ExternalTool")]
+  public void MvRawMuxDecodesExactPixelsInFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("ABGR"),
+      Width = 2, Height = 2, FrameRate = new Rational(25, 1), TimeBase = new Rational(1, 25),
+    };
+    byte[] abgr = [255, 0, 0, 255, 255, 0, 255, 0, 255, 255, 0, 0, 255, 3, 2, 1];
+    byte[] rgb = [255, 0, 0, 0, 255, 0, 0, 0, 255, 1, 2, 3];
+    var data = VideoIO.Mux<FileFormat.Mv.MvWriter>([stream], [new CodedPacket(0, abgr, 0, 0, 1, true)]);
+    var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".mv");
+    try {
+      File.WriteAllBytes(path, data);
+      var (decoded, output, pictures) = FFmpegOracle.TryDecodePictures(path, 2, 2, 1, "mv");
+      Assert.That(decoded, Is.True, output);
+      Assert.That(pictures, Is.EqualTo(rgb));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
   private static (bool Accepted, string Detail) _AskFFmpegAboutContainer(string container) {
     var detail = "no encoder here produced packets this container would carry";
 
@@ -387,6 +409,8 @@ public sealed class EncoderOracleTests {
     // The raw H.261 and DV streams carry one codec each, at the picture sizes it defines.
     ("H261Video", ".h261", static (streams, packets) => VideoIO.Mux<H261VideoWriter>(streams, packets)),
     ("DvVideo", ".dv", static (streams, packets) => VideoIO.Mux<DvVideoWriter>(streams, packets)),
+    // Nor have SGI Movie's raw ARGB/ABGR pictures.
+    ("Mv", ".mv", static (streams, packets) => VideoIO.Mux<FileFormat.Mv.MvWriter>(streams, packets)),
   ];
 
   /// <summary>Containers whose one codec takes no picture of the usual trial size, and the size it does take.</summary>

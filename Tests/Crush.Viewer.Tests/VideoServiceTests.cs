@@ -127,6 +127,25 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void SgiMovieRawVideoOpensStepsAndConvertsLosslessly() {
+    using var scratch = new ScratchFolder("video-mv");
+    var (source, pictures) = _Film(scratch.Directory, "source.avi");
+    var movie = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.mv"));
+    var converted = VideoService.Convert(source, VideoFormat.Mv, CodecTag.FromCharacters("ABGR"), movie, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    Assert.That(VideoFormatRegistry.Detect(new FileInfo(movie.FullName)), Is.EqualTo(VideoFormat.Mv));
+    var opened = VideoService.Open(movie);
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened!.FrameCount, Is.EqualTo(_FRAMES));
+    Assert.That(opened.Frame(_FRAMES - 1)!.ToRgb24(), Is.EqualTo(pictures[^1].ToRgb24()));
+    Assert.That(opened.Frame(0)!.ToRgb24(), Is.EqualTo(pictures[0].ToRgb24()));
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "back.avi"));
+    var roundTrip = VideoService.Convert(movie, VideoFormat.Avi, CodecTag.FromCharacters("HFYU"), target, overwrite: false);
+    Assert.That(roundTrip.Succeeded, Is.True, roundTrip.Message);
+    Assert.That(_Frames(target), Is.EqualTo(pictures.Select(p => p.ToRgb24()).ToList()));
+  }
+
+  [Test]
   public void SteppingBackRestartsAtAKeyFrameAndGivesTheSamePictures() {
     using var scratch = new ScratchFolder("video-seek");
     var (file, pictures) = _Film(scratch.Directory, "clip.avi");
