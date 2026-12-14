@@ -217,6 +217,73 @@ public sealed class BrokenHeaderTests {
 
   [Test]
   [Category("Unit")]
+  public void Jpeg_StatingFarMoreBlocksThanItHasBits_IsRefused() {
+    var jpeg = _Written(ImageFormat.Jpeg);
+    var sof = -1;
+    for (var i = 2; i + 9 < jpeg.Length; ++i)
+      if (jpeg[i] == 0xFF && jpeg[i + 1] is 0xC0 or 0xC1 or 0xC2) {
+        sof = i;
+        break;
+      }
+
+    Assert.That(sof, Is.GreaterThan(0), "the writer's frame header");
+    // Height, then width: 4096 x 65535 is within what the decoder allocates for, and far beyond the data.
+    BinaryPrimitives.WriteUInt16BigEndian(jpeg.AsSpan(sof + 5), 0xFFFF);
+    BinaryPrimitives.WriteUInt16BigEndian(jpeg.AsSpan(sof + 7), 4096);
+    _AssertReadSafely(jpeg, ".jpg", "JPEG of 4096 x 65535 in a few hundred bytes");
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void WebP_StillWhoseCanvasIsNotItsPicture_IsRefused() {
+    // The writer's lossless bitstream, wrapped in a VP8X header whose canvas is four million rows tall.
+    var written = _Written(ImageFormat.WebP);
+    var at = 12;
+    byte[]? vp8l = null;
+    while (at + 8 <= written.Length) {
+      var size = BinaryPrimitives.ReadInt32LittleEndian(written.AsSpan(at + 4));
+      if (Encoding.ASCII.GetString(written, at, 4) == "VP8L") {
+        vp8l = written[(at + 8)..(at + 8 + size)];
+        break;
+      }
+
+      at += 8 + size + (size & 1);
+    }
+
+    Assert.That(vp8l, Is.Not.Null, "the writer's VP8L chunk");
+    using var file = new MemoryStream();
+    void Chunk(string id, byte[] payload) {
+      file.Write(Encoding.ASCII.GetBytes(id));
+      Span<byte> length = stackalloc byte[4];
+      BinaryPrimitives.WriteInt32LittleEndian(length, payload.Length);
+      file.Write(length);
+      file.Write(payload);
+      if ((payload.Length & 1) != 0)
+        file.WriteByte(0);
+    }
+
+    file.Write("RIFF\0\0\0\0WEBP"u8);
+    var vp8x = new byte[10];
+    vp8x[0] = 0x10;                                    // alpha
+    vp8x[4] = 63;                                      // canvas width - 1
+    vp8x[7] = 0x27; vp8x[8] = 0x00; vp8x[9] = 0x40;    // canvas height - 1: 0x400027
+    Chunk("VP8X", vp8x);
+    Chunk("VP8L", vp8l!);
+    var webp = file.ToArray();
+    BinaryPrimitives.WriteInt32LittleEndian(webp.AsSpan(4), webp.Length - 8);
+    _AssertReadSafely(webp, ".webp", "WebP canvas of 64 x 4194344 around a picture of 64 x 40");
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void Jbig_StatingSixteenMillionRows_IsRefused() {
+    var jbig = _Written(ImageFormat.Jbig);
+    BinaryPrimitives.WriteInt32BigEndian(jbig.AsSpan(8), 1 << 24);
+    _AssertReadSafely(jbig, ".jbg", "JBIG of 64 x 16777216 in a few dozen bytes");
+  }
+
+  [Test]
+  [Category("Unit")]
   public void TiffWithDirectoryOffsetPastTheEnd_DoesNotBreakDetection() {
     // A recogniser added its offset to two in 32 bits, wrapped, and threw out of every read.
     var tiff = _Written(ImageFormat.Tiff);
