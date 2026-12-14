@@ -66,22 +66,34 @@ internal static class JpegColorConverter {
     var pixelCount = width * height;
     var rgb = new byte[pixelCount * 3];
 
-    for (var i = 0; i < pixelCount; ++i) {
-      var yVal = yPlane[i];
-      var cbVal = cbPlane[i] - 128;
-      var crVal = crPlane[i] - 128;
+    void Row(int y) {
+      for (int i = y * width, end = i + width; i < end; ++i) {
+        var yVal = yPlane[i];
+        var cbVal = cbPlane[i] - 128;
+        var crVal = crPlane[i] - 128;
 
-      var r = yVal + ((91881 * crVal + 32768) >> 16);
-      var g = yVal - ((22554 * cbVal + 46802 * crVal + 32768) >> 16);
-      var b = yVal + ((116130 * cbVal + 32768) >> 16);
+        var r = yVal + ((91881 * crVal + 32768) >> 16);
+        var g = yVal - ((22554 * cbVal + 46802 * crVal + 32768) >> 16);
+        var b = yVal + ((116130 * cbVal + 32768) >> 16);
 
-      rgb[i * 3] = (byte)Math.Clamp(r, 0, 255);
-      rgb[i * 3 + 1] = (byte)Math.Clamp(g, 0, 255);
-      rgb[i * 3 + 2] = (byte)Math.Clamp(b, 0, 255);
+        rgb[i * 3] = (byte)Math.Clamp(r, 0, 255);
+        rgb[i * 3 + 1] = (byte)Math.Clamp(g, 0, 255);
+        rgb[i * 3 + 2] = (byte)Math.Clamp(b, 0, 255);
+      }
     }
+
+    // Rows are independent; a photograph's are converted side by side, a thumbnail's in one go.
+    if (pixelCount < _PARALLEL_PIXELS)
+      for (var y = 0; y < height; ++y)
+        Row(y);
+    else
+      System.Threading.Tasks.Parallel.For(0, height, Row);
 
     return rgb;
   }
+
+  /// <summary>How many pixels a picture needs before its rows are converted on several threads.</summary>
+  private const int _PARALLEL_PIXELS = 1 << 20;
 
   /// <summary>Downsamples a component plane by the given factors (box filter average).</summary>
   public static byte[] Downsample(byte[] plane, int width, int height, int hFactor, int vFactor) {
@@ -144,9 +156,7 @@ internal static class JpegColorConverter {
     if (_Doubles(inWidth, outWidth) && _Doubles(inHeight, outHeight)) {
       // Vertically the same filter applies, so each output row is three parts of the row it sits on
       // and one of the row it sits nearer. Both are folded into one pass over the columns.
-      var column = new int[inWidth];
-
-      for (var oy = 0; oy < outHeight; ++oy) {
+      int[] Row(int oy, int[] column) {
         var near = Math.Min(oy >> 1, inHeight - 1);
         var far = Math.Clamp((oy & 1) == 0 ? near - 1 : near + 1, 0, inHeight - 1);
 
@@ -154,7 +164,16 @@ internal static class JpegColorConverter {
           column[x] = 3 * plane[near * inWidth + x] + plane[far * inWidth + x];
 
         _TriangleAcross(column, 0, inWidth, result, oy * outWidth, outWidth, 4);
+        return column;
       }
+
+      // Output rows are independent, each with a scratch row of its thread's own.
+      if (result.Length < _PARALLEL_PIXELS) {
+        var column = new int[inWidth];
+        for (var oy = 0; oy < outHeight; ++oy)
+          Row(oy, column);
+      } else
+        System.Threading.Tasks.Parallel.For(0, outHeight, () => new int[inWidth], (oy, _, column) => Row(oy, column), _ => { });
 
       return result;
     }
