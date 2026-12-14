@@ -23,8 +23,6 @@ public readonly record struct KofaxKfxFile : IImageFormatReader<KofaxKfxFile>, I
   /// <summary>Pixels a row holds.</summary>
   internal const int RowWidth = BytesPerRow * 8;
 
-  internal const int HeaderSize = 0;
-
   /// <summary>Black and the light grey the picture is drawn in, which is what RECOIL renders.</summary>
   private static readonly byte[] _BlackWhitePalette = [0, 0, 0, 0xEE, 0xEE, 0xEE];
 

@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 using System.IO;
 
 namespace FileFormat.GfaRaytrace;
@@ -20,20 +21,15 @@ public static class GfaRaytraceReader {
     if (data.Length < GfaRaytraceFile.HeaderSize)
       throw new InvalidDataException("Data too small for a valid GfaRaytrace file.");
 
-    var width = data[0] | (data[1] << 8);
-    var height = data[2] | (data[3] << 8);
-    if (width == 0) width = data[0] | (data[1] << 8) | (data[2] << 16) | (data[3] << 24);
-    if (width <= 0 || width > 65535) width = 320;
+    // Width and height are 32-bit little-endian at 0 and 4. A size of zero or beyond 65535 was
+    // replaced with an invented default and the rest of the file read as that picture; such a
+    // file is refused now, as a short one is.
+    var width = BinaryPrimitives.ReadInt32LittleEndian(data);
+    var height = BinaryPrimitives.ReadInt32LittleEndian(data[4..]);
+    if (width is < 1 or > ushort.MaxValue || height is < 1 or > ushort.MaxValue)
+      throw new InvalidDataException($"GfaRaytrace: {width}x{height} pixels is not a valid size.");
 
-    if (8 >= 8) {
-      height = data[4] | (data[5] << 8);
-      if (height <= 0 || height > 65535) height = 200;
-    } else if (height <= 0 || height > 65535) {
-      height = 200;
-    }
-
-    var pixelBytes = width * height * 3;
-    var pixelData = new byte[pixelBytes];
+    var pixelBytes = (long)width * height * 3;
     // Padding what the file does not contain turns a misread size into a picture: a header taken
     // from the wrong offset asked for millions of pixels, the few hundred bytes present were
     // copied in, and the rest was zeros reported as a successful read.
@@ -41,7 +37,7 @@ public static class GfaRaytraceReader {
     if (available < pixelBytes)
       throw new InvalidDataException($"Expected {pixelBytes} bytes of pixel data, got {available}.");
 
-    data.Slice(GfaRaytraceFile.HeaderSize, pixelBytes).CopyTo(pixelData.AsSpan(0));
+    var pixelData = data.Slice(GfaRaytraceFile.HeaderSize, (int)pixelBytes).ToArray();
 
     return new() {
       Width = width,

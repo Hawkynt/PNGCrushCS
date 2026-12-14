@@ -58,6 +58,14 @@ public sealed class RainbowPainterReaderTests {
     });
   }
 
+  /// <summary>The file has no background register, so a colour there cannot be written without loss.</summary>
+  [Test]
+  [Category("Unit")]
+  public void ToBytes_BackgroundOtherThanBlack_Throws() {
+    var picture = RainbowPainterReader.FromBytes(_Build()) with { BackgroundColor = 6 };
+    Assert.Throws<ArgumentException>(() => RainbowPainterWriter.ToBytes(picture));
+  }
+
   /// <summary>A picture the format can hold has to survive being written and read back.</summary>
   [Test]
   [Category("Unit")]
@@ -95,9 +103,6 @@ public sealed class RainbowPainterReaderTests {
     data[RainbowPainterFile.BitmapOffset + RainbowPainterFile.BitmapDataSize - 1] = 0xCD;
     data[RainbowPainterFile.VideoMatrixOffset] = 0x12;
     data[RainbowPainterFile.ColorRamOffset] = 0x34;
-
-    if (RainbowPainterFile.BackgroundOffset >= 0)
-      data[RainbowPainterFile.BackgroundOffset] = 0x06;
 
     return data;
   }

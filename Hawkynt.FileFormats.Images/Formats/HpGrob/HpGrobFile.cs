@@ -4,6 +4,12 @@ using FileFormat.Core;
 namespace FileFormat.HpGrob;
 
 /// <summary>In-memory representation of a HP-48/49 GROB graphic object image.</summary>
+/// <remarks>
+/// The layout read and written here is this library's own: width and height as 32-bit little-endian
+/// integers at offsets 0 and 4, zeros up to the header size, then the pixels uncompressed. It is
+/// not the HP 48 graphics object: that one opens with <c>HPHP48-</c> and the 02B1E prologue, which
+/// RECOIL reads, and is handled by <see cref="FileFormat.Hp48Grob.Hp48GrobFile"/>.
+/// </remarks>
 public readonly record struct HpGrobFile : IImageFormatReader<HpGrobFile>, IImageToRawImage<HpGrobFile>, IImageFromRawImage<HpGrobFile>, IImageFormatWriter<HpGrobFile> {
 
   internal const int HeaderSize = 10;

@@ -4,6 +4,12 @@ using FileFormat.Core;
 namespace FileFormat.PixarRib;
 
 /// <summary>In-memory representation of a Pixar RIB texture image.</summary>
+/// <remarks>
+/// The layout read and written here is this library's own: width and height as 32-bit little-endian
+/// integers at offsets 0 and 4, zeros up to the header size, then the pixels uncompressed.
+/// RenderMan RIB is a text scene description, not a raster, and no raster Pixar format with this
+/// layout was found; a file another program wrote is not expected to open.
+/// </remarks>
 public readonly record struct PixarRibFile : IImageFormatReader<PixarRibFile>, IImageToRawImage<PixarRibFile>, IImageFromRawImage<PixarRibFile>, IImageFormatWriter<PixarRibFile> {
 
   internal const int HeaderSize = 512;

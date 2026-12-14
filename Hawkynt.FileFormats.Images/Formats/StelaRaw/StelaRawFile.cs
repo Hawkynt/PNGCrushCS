@@ -4,6 +4,12 @@ using FileFormat.Core;
 namespace FileFormat.StelaRaw;
 
 /// <summary>In-memory representation of a Stela/HSI Raw image image.</summary>
+/// <remarks>
+/// The layout read and written here is this library's own: width and height as 32-bit little-endian
+/// integers at offsets 0 and 4, zeros up to the header size, then the pixels uncompressed. No
+/// specification, sample or reader of Stela/HSI raw pictures was found to check it against; a file
+/// another program wrote is not expected to open.
+/// </remarks>
 public readonly record struct StelaRawFile : IImageFormatReader<StelaRawFile>, IImageToRawImage<StelaRawFile>, IImageFromRawImage<StelaRawFile>, IImageFormatWriter<StelaRawFile> {
 
   internal const int HeaderSize = 8;

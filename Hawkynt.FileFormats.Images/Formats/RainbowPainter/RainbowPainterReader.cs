@@ -35,7 +35,7 @@ public static class RainbowPainterReader {
       BitmapData = bitmap,
       VideoMatrix = matrix,
       ColorRam = colors,
-      BackgroundColor = RainbowPainterFile.BackgroundOffset < 0 ? (byte)0 : data[RainbowPainterFile.BackgroundOffset],
+      BackgroundColor = 0,
     };
   }
 
