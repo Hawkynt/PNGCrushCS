@@ -198,6 +198,13 @@ public static class AsepriteReader {
     if (newSize > 256 || first > 255 || last > 255 || last < first)
       throw new InvalidDataException($"Aseprite palette states entries {first}..{last} of {newSize}.");
 
+    // A palette of no entries and no entry data, which aseprite-py writes into every sprite. Read
+    // literally, entry 0 would follow. Aseprite accepts the chunk: it takes that entry from whatever
+    // bytes come next and seeks back to the chunk's end. There is no colour here to take, so the
+    // palette is left as it is.
+    if (newSize == 0 && body.Length == 20)
+      return;
+
     palette ??= new byte[256 * 3];
     count = Math.Max(count, (int)newSize);
 
