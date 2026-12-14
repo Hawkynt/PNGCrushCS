@@ -18,6 +18,11 @@ public sealed class AviContainer : IVideoContainerReader<AviContainer> {
   public required ReadOnlyMemory<byte> MovieList { get; init; }
   internal IReadOnlyList<ReadOnlyMemory<byte>> MovieLists { get; init; } = [];
 
+  /// <summary>Opaque bytes after the declared AVI and consecutive AVIX segments, excluding RIFF alignment padding.</summary>
+  /// <remarks>May include a Vodei private payload or unrelated appended data. The private format is
+  /// undocumented, so these bytes are neither identified as Vodei nor decoded or muxed as AVI packets.</remarks>
+  public ReadOnlyMemory<byte> TrailingData { get; init; }
+
   /// <summary>The <c>idx1</c> chunk's body, or empty where the file carries none.</summary>
   internal ReadOnlyMemory<byte> LegacyIndex { get; init; }
 
@@ -301,6 +306,8 @@ public sealed class AviContainer : IVideoContainerReader<AviContainer> {
     int? onlyStream,
     out CodedPacket packet) {
     packet = default;
+    if (element.IsTruncated)
+      return false;
 
     var id = element.Id.ToString();
     if (id.Length != 4 || !char.IsAsciiDigit(id[0]) || !char.IsAsciiDigit(id[1]))

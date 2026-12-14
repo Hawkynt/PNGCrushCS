@@ -239,6 +239,7 @@ Implements `IVideoContainerReader<AviContainer>`, `IVideoFormatMetadata<AviConta
 | `MovieList` | `ReadOnlyMemory<byte> MovieList { get; init; }` |  |
 | `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
 | `StreamInfos` | `IReadOnlyList<MediaStreamInfo> StreamInfos { get; init; }` |  |
+| `TrailingData` | `ReadOnlyMemory<byte> TrailingData { get; init; }` | Opaque bytes after the declared AVI and consecutive AVIX segments, excluding RIFF alignment padding. |
 | `FromBytes` | `static AviContainer FromBytes(byte[] data)` |  |
 | `FromFile` | `static AviContainer FromFile(FileInfo file)` |  |
 | `FromSpan` | `static AviContainer FromSpan(ReadOnlySpan<byte> data)` |  |

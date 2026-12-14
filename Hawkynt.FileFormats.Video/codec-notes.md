@@ -6086,6 +6086,12 @@ for the evidence and required oracle capture.
 - [Packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/RTV1.md): bottom-up padded raster, solid, repeat, raw and BC1 commands; a 16-channel-value maximum error for the writer, raw fallback where required.
 - Synthetic fixtures cover odd dimensions, reserved commands, punch-through, malformed data and writer output. `Rtv1VideoTests` compares AVI output with FFmpeg's native BGR0, ignoring the unused byte. The independent comparison is pending CI; no original recording has been measured.
 
+## Vodei fallback AVI container
+
+[Vodei](https://wiki.multimedia.cx/index.php/Vodei) wraps an ordinary AVI with a proprietary media portion and private control data; no byte-level signature, layout or oracle is published. The AVI reader opens the fallback as any AVI, exposes whatever follows the declared RIFF `AVI ` and consecutive `AVIX` segments as `AviContainer.TrailingData` without copying it, and names it in the file metadata as unidentified (it is not claimed to be Vodei: other tools append data too). A RIFF segment cut short by the end of the file is reported as truncation, and a packet it cuts is not returned. Remuxing writes the declared AVI only. No external source was copied; see the [specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Avi/Vodei.md).
+
+Measured on `avi/test_vodei.avi` from samples.ffmpeg.org, whose own note calls it an MS-RLE intro chained with a Vodei sample: the AVI part ends at byte 3,597,420 and 9,202,580 opaque bytes follow. All 210 video packets and all 14 audio packets match FFmpeg n9.1's `ffprobe -fflags +noparse` in size and keyframe flag, and all 210 pictures equal FFmpeg's `rgb24` decode. The trailing bytes stay unidentified: nothing in them was decoded.
+
 ## 📜 License
 
 LGPL-3.0-or-later.

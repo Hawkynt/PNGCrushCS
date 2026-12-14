@@ -11,11 +11,13 @@ namespace FileFormat.Avi;
 /// <param name="Body">The element's payload, as a window onto the file rather than a copy. For a list
 /// this is what follows its type, i.e. the elements it contains.</param>
 /// <param name="IsList">Whether this element is a list.</param>
+/// <param name="IsTruncated">Whether the declared payload extends past the available bytes.</param>
 internal readonly record struct RiffElement(
   FourCC Id,
   FourCC ListType,
   ReadOnlyMemory<byte> Body,
-  bool IsList);
+  bool IsList,
+  bool IsTruncated);
 
 /// <summary>
 /// Walks a RIFF file's elements without copying any of them.
@@ -42,23 +44,24 @@ internal static class RiffScanner {
 
       // A size larger than what is left is a truncated file. What is there is still walkable up to
       // the end; what is not there is not invented.
-      var bodyEnd = size > (uint)(end - bodyStart) ? end : bodyStart + (int)size;
+      var truncated = size > (uint)(end - bodyStart);
+      var bodyEnd = truncated ? end : bodyStart + (int)size;
 
       if (id.ToString() == "LIST") {
-        if (bodyStart + 4 > end)
+        if (bodyEnd - bodyStart < 4)
           yield break;
 
-        yield return new(id, _ReadFourCC(data, bodyStart), data[(bodyStart + 4)..bodyEnd], true);
+        yield return new(id, _ReadFourCC(data, bodyStart), data[(bodyStart + 4)..bodyEnd], true, truncated);
       } else
-        yield return new(id, default, data[bodyStart..bodyEnd], false);
+        yield return new(id, default, data[bodyStart..bodyEnd], false, truncated);
 
       // RIFF elements are word-aligned: an odd-sized payload is followed by one pad byte that is not
       // part of it.
-      var advanced = bodyStart + (int)size + (int)(size & 1);
-      if (advanced <= offset)
-        yield break; // a zero-sized element with a broken header would otherwise walk forever
+      var advanced = (long)bodyStart + size + (size & 1u);
+      if (advanced >= end)
+        yield break;
 
-      offset = advanced;
+      offset = (int)advanced;
     }
   }
 
