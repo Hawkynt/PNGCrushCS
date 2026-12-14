@@ -71,6 +71,29 @@ public sealed class CineContainerTests {
     Assert.Throws<InvalidDataException>(() => CineContainer.FromBytes(hugeCount));
   }
 
+  [Test]
+  [Category("Unit")]
+  public void TruncatedAndBitFlippedFilesEitherReadOrRefuseCleanly() {
+    var original = _Fixture(1);
+    var random = new Random(1562);
+    for (var trial = 0; trial < 600; ++trial) {
+      var file = trial < original.Length ? original[..trial] : (byte[])original.Clone();
+      if (trial >= original.Length)
+        for (var flips = random.Next(1, 6); flips > 0; --flips)
+          file[random.Next(file.Length)] ^= (byte)(1 << random.Next(8));
+      try {
+        var cine = CineContainer.FromBytes(file);
+        var stream = CineContainer.Streams(cine).Single();
+        foreach (var packet in CineContainer.ReadPackets(cine)) {
+          var decoder = VideoFormatRegistry.CreateDecoder(stream);
+          decoder.TryDecode(packet, out _);
+        }
+      } catch (InvalidDataException) {
+      } catch (NotSupportedException) {
+      }
+    }
+  }
+
   [TestCase(8, 0)]
   [TestCase(16, 0)]
   [TestCase(8, 4)]
