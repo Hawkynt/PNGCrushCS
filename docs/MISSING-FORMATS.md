@@ -44,12 +44,12 @@ issue quotes the recorded blocker and the route around it.
 | [Embroidery & industrial](#embroidery--industrial) | [#522](https://github.com/Hawkynt/PNGCrushCS/issues/522) | 19 | 0 | 0 | 0 | 19 |
 | [Standard & broadcast video](#standard--broadcast-video) | [#523](https://github.com/Hawkynt/PNGCrushCS/issues/523) | 0 | 31 | 13 | 0 | 44 |
 | [Game & multimedia-title video](#game--multimedia-title-video) | [#524](https://github.com/Hawkynt/PNGCrushCS/issues/524) | 0 | 41 | 195 | 1 | 237 |
-| [Legacy PC & capture-card video](#legacy-pc--capture-card-video) | [#525](https://github.com/Hawkynt/PNGCrushCS/issues/525) | 0 | 48 | 33 | 1 | 82 |
+| [Legacy PC & capture-card video](#legacy-pc--capture-card-video) | [#525](https://github.com/Hawkynt/PNGCrushCS/issues/525) | 0 | 47 | 33 | 1 | 81 |
 | [Screen-capture video](#screen-capture-video) | [#526](https://github.com/Hawkynt/PNGCrushCS/issues/526) | 0 | 7 | 0 | 0 | 7 |
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 9 | 0 | 0 | 9 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 6 | 7 | 0 | 13 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 1 | 0 | 1 |
-| **All** | | **549** | **142** | **249** | **2** | **942** |
+| **All** | | **549** | **141** | **249** | **2** | **941** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -1009,7 +1009,6 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | SGI RLE 8-bit (rle1) | Codec | `.mv`, `.mov`, `.qt` | decode + encode | missing | low | [#1485](https://github.com/Hawkynt/PNGCrushCS/issues/1485) |
 | Sigmatel Motion Video (SMV JPEG) | Codec | `.smv` | decode + encode | missing | low | [#1486](https://github.com/Hawkynt/PNGCrushCS/issues/1486) |
 | Silicon Graphics Motion Video Compressor 1 | Codec | `.mv`, `.movie` | decode + encode | missing | low | [#1487](https://github.com/Hawkynt/PNGCrushCS/issues/1487) |
-| Silicon Graphics Motion Video Compressor 2 | Codec | `.mv`, `.movie` | decode + encode | missing | low | [#1488](https://github.com/Hawkynt/PNGCrushCS/issues/1488) |
 | Softimage AVI Reference Codec (SIRF) | Codec | `SIRF` | decode + encode | missing | low | [#1490](https://github.com/Hawkynt/PNGCrushCS/issues/1490) |
 | Strathclyde Compression Transform (SCT4) | Codec | `SCT4` | decode + encode | missing | low | [#1491](https://github.com/Hawkynt/PNGCrushCS/issues/1491) |
 | Sunplus JPEG (SP5X) | Codec | `.avi` | decode + encode | missing | low | [#1492](https://github.com/Hawkynt/PNGCrushCS/issues/1492) |

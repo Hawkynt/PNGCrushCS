@@ -243,6 +243,33 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void Mvc2OpensStepsAndConvertsInBothDirections() {
+    using var scratch = new ScratchFolder("video-mvc2");
+    var (source, pictures) = _Film(scratch.Directory, "source.avi");
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "mvc2.avi"));
+    var tag = CodecTag.FromCharacters("mvc2");
+    var converted = VideoService.Convert(source, VideoFormat.Avi, tag, target, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    var video = VideoService.Open(target);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.CodecName, Is.EqualTo("Silicon Graphics Motion Video Compressor 2"));
+    Assert.That(video.FrameCount, Is.EqualTo(_FRAMES));
+
+    for (var i = _FRAMES - 1; i >= 0; --i)
+      Assert.That(video.Frame(i)!.ToRgb24(), Is.EqualTo(pictures[i].ToRgb24()), $"frame {i}");
+
+    var remuxed = new FileInfo(Path.Combine(scratch.Directory.FullName, "mvc2.mkv"));
+    var remux = VideoService.Convert(target, VideoFormat.Matroska, codec: null, remuxed, overwrite: false);
+    Assert.That(remux.Succeeded, Is.True, remux.Message);
+    Assert.That(_Frames(remuxed), Is.EqualTo(_Frames(target)));
+
+    var back = new FileInfo(Path.Combine(scratch.Directory.FullName, "back.avi"));
+    var decoded = VideoService.Convert(remuxed, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), back, overwrite: false);
+    Assert.That(decoded.Succeeded, Is.True, decoded.Message);
+    Assert.That(_Frames(back), Is.EqualTo(pictures.Select(static p => p.ToRgb24()).ToList()));
+  }
+
+  [Test]
   public void ACodecWithoutAnEncoderIsRefusedByNameAndWritesNothing() {
     using var scratch = new ScratchFolder("video-refuse");
     var (file, _) = _Film(scratch.Directory, "clip.avi");

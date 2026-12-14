@@ -177,6 +177,47 @@ public sealed class EncoderOracleTests {
       $"{codecName} says {oracle.DisplayName()} has read what it writes, and it has not: {detail}");
   }
 
+  [Test]
+  [Category("ExternalTool")]
+  public void Mvc2AviPacketsDecodeLikeFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    const int width = 8, height = 8;
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("mvc2"),
+      Width = width, Height = height, FrameRate = new Rational(25, 1), TimeBase = new Rational(1, 25),
+    };
+    var encoder = FileFormat.Codecs.Mvc2VideoEncoder.Create(stream);
+    var decoder = FileFormat.Codecs.Mvc2VideoDecoder.Create(encoder.DescribeStream());
+    var packets = new List<CodedPacket>();
+    var expected = new List<byte>();
+    for (var n = 0; n < 3; ++n) {
+      var pixels = new byte[width * height * 3];
+      for (var y = 0; y < height; ++y)
+        for (var x = 0; x < width; ++x) {
+          var p = (y * width + x) * 3;
+          pixels[p] = (byte)((x / 2) * 60);
+          pixels[p + 1] = (byte)((y / 2) * 60);
+          pixels[p + 2] = (byte)((x + y + n) % 2 * 255);
+        }
+      var image = new RawImage { Width = width, Height = height, Format = PixelFormat.Bgr24, PixelData = pixels };
+      Assert.That(encoder.TryEncode(image, n, out var packet), Is.True);
+      packets.Add(packet);
+      Assert.That(decoder.TryDecode(packet, out var decoded), Is.True);
+      expected.AddRange(decoded.PixelData);
+    }
+
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".avi");
+    try {
+      File.WriteAllBytes(path, VideoIO.Mux<AviWriter>([encoder.DescribeStream()], packets));
+      var (accepted, detail, pictures) = FFmpegOracle.TryDecodePicturesAs(
+        path, width, height, packets.Count, "bgra", width * height * 4, inputCodec: "mvc2");
+      Assert.That(accepted, Is.True, detail);
+      Assert.That(pictures, Is.EqualTo(expected.ToArray()));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
   private static IEnumerable<TestCaseData> ContainerClaims() {
     var claims = VideoFormatRegistry.AllFormats
       .Where(static format => format.VerifiedBy.Length != 0)
