@@ -66,6 +66,64 @@ public sealed class Vp5VideoEncoderTests {
     }
   }
 
+  /// <summary>
+  /// Natural-looking content (FFmpeg's <c>testsrc2</c>, 176x144, 36 pictures, so three key pictures
+  /// and moving inter pictures): FFmpeg must decode the encoder's AVI to exactly the planes this
+  /// package's decoder produces, and the luma PSNR against the source must stay above the floor the
+  /// encoding notes state for the default quantiser.
+  /// </summary>
+  [Test]
+  [Category("Conformance")]
+  public void NaturalContentDecodesIdenticallyInFFmpegAtTheStatedQuality() {
+    FFmpegOracle.RequireAvailable();
+    const int width = 176, height = 144, count = 36, frameBytes = width * height * 3 / 2;
+    var directory = Directory.CreateTempSubdirectory("vp5-");
+    try {
+      var source = Path.Combine(directory.FullName, "source.yuv");
+      var start = new System.Diagnostics.ProcessStartInfo(FFmpegOracle.ExecutablePath!) { UseShellExecute = false, RedirectStandardError = true };
+      foreach (var argument in new[] { "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", $"testsrc2=s={width}x{height}:r=25",
+        "-frames:v", count.ToString(System.Globalization.CultureInfo.InvariantCulture), "-pix_fmt", "yuv420p", "-f", "rawvideo", source })
+        start.ArgumentList.Add(argument);
+      using (var process = System.Diagnostics.Process.Start(start)!) {
+        var diagnostics = process.StandardError.ReadToEnd();
+        Assert.That(process.WaitForExit(60_000) && process.ExitCode == 0, Is.True, diagnostics);
+      }
+      var pictures = File.ReadAllBytes(source);
+      Assert.That(pictures, Has.Length.EqualTo(frameBytes * count));
+
+      var encoder = Vp5VideoEncoder.Create(_Stream(width, height));
+      var decoder = new Vp5Decoder();
+      var packets = new List<CodedPacket>();
+      var decoded = new List<byte>();
+      double squared = 0;
+      for (var i = 0; i < count; ++i) {
+        var picture = pictures.AsSpan(i * frameBytes, frameBytes).ToArray();
+        Assert.That(encoder.TryEncode(new() { Width = width, Height = height, Format = PixelFormat.Yuv420P8, PixelData = picture }, i, out var packet), Is.True);
+        packets.Add(packet);
+        var frame = decoder.Decode(packet.Data);
+        var luma = frame.TopDown(0);
+        for (var p = 0; p < width * height; ++p)
+          squared += (double)(picture[p] - luma[p]) * (picture[p] - luma[p]);
+        for (var plane = 0; plane < 3; ++plane)
+          decoded.AddRange(frame.TopDown(plane));
+      }
+      var psnr = 10 * Math.Log10(255.0 * 255 / (squared / ((double)width * height * count)));
+      TestContext.Out.WriteLine($"VP5 q=20 testsrc2 {width}x{height}: luma PSNR {psnr:F2} dB, {packets.Sum(p => p.Data.Length)} bytes");
+
+      var avi = Path.Combine(directory.FullName, "vp5.avi");
+      File.WriteAllBytes(avi, VideoIO.Mux<AviWriter>([encoder.DescribeStream()], packets));
+      var (ok, detail, samples) = FFmpegOracle.TryDecodeUnscaled(avi, "yuv420p");
+      Assert.That(ok, Is.True, detail);
+      Assert.That(samples, Is.EqualTo(decoded.ToArray()));
+      Assert.That(psnr, Is.GreaterThanOrEqualTo(_DEFAULT_QUANTIZER_PSNR_FLOOR));
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
+  // Measured 33.27 dB on testsrc2 176x144 at q=20 (46350 bytes for 36 pictures); the floor leaves about 1 dB of headroom.
+  private const double _DEFAULT_QUANTIZER_PSNR_FLOOR = 32;
+
   private static MediaStreamInfo _Stream(int width, int height) => new() {
     Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("VP50"),
     Handler = CodecTag.FromCharacters("VP50"), Width = width, Height = height,

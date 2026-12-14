@@ -8,7 +8,9 @@ namespace FileFormat.Codecs;
 
 /// <summary>Encodes On2 VP5 (VP50), with fixed quantization and reconstructed-reference motion prediction.</summary>
 /// <remarks>VP5 cannot represent a crop smaller than a macroblock. Progressive coding, q=20 and a
-/// twelve-picture refresh interval are the defaults; field coding is opt-in. Independent FFmpeg verification is pending.</remarks>
+/// twelve-picture refresh interval are the defaults; field coding is opt-in. FFmpeg decodes its output to the
+/// managed decoder's planes exactly.</remarks>
+[VerifiedBy(ConformanceOracle.FFmpeg)]
 public sealed class Vp5VideoEncoder : IVideoCodecEncoder<Vp5VideoEncoder> {
   private static readonly CodecTag _Tag = CodecTag.FromCharacters("VP50");
   private readonly MediaStreamInfo _stream;
