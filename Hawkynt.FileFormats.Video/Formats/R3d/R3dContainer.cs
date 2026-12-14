@@ -244,9 +244,13 @@ public sealed class R3dContainer : IVideoContainerReader<R3dContainer> {
         throw new InvalidDataException("Truncated R3D atom header.");
       var head = scan(at, 8).Span;
       var size = _U32(head);
+      var tag = Encoding.ASCII.GetString(head.Slice(4, 4));
+      // A recording cut inside a media atom keeps the complete packets before the cut, as FFmpeg
+      // returns them; the partial atom itself is dropped.
+      if (size >= 8 && size > length - at && video.Count > 0 && tag is "REDV" or "REDA")
+        break;
       if (size < 8 || size > length - at)
         throw new InvalidDataException($"Invalid R3D atom size {size} at {at}.");
-      var tag = Encoding.ASCII.GetString(head.Slice(4, 4));
       var atom = new R3dAtom(segment, at, tag, size - 8L, load);
       atoms.Add(atom);
       if (tag == "REDV")
@@ -275,8 +279,8 @@ public sealed class R3dContainer : IVideoContainerReader<R3dContainer> {
       if (sampleRate != 0 && sampleRate != rate)
         throw new InvalidDataException("R3D REDA changes the audio sample rate.");
       sampleRate = rate;
-      if ((atom.BodyLength - 24) % (4 * header.Channels) != 0)
-        throw new InvalidDataException("R3D REDA contains a partial PCM sample frame.");
+      // Camera audio atoms can end in alignment padding shorter than one sample frame; FFmpeg
+      // keeps everything after the 24-byte prefix as the packet, and so does this reader.
     }
     return new(header, atoms.ToArray(), video.ToArray(), _ValidIndex(atoms, video, scan), sampleRate,
       atoms.Count > 1 ? _ReadClipMetadata(atoms[1], scan) : []);
