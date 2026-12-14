@@ -23,7 +23,7 @@ public sealed partial class PngOptimizer {
   private readonly ImageStats _imageStats;
   private readonly int _imageWidth;
   private readonly PngOptimizationOptions _options;
-  private readonly PngChunkReader? _preservedChunks;
+  private readonly PngAncillaryChunks? _preservedChunks;
   private readonly RawImage _source;
 
   /// <summary>Constructor for the PNG optimizer</summary>
@@ -40,7 +40,7 @@ public sealed partial class PngOptimizer {
     (this._imageStats, this._imagePixelData) = _ExtractImageData(image);
 
     if (this._options.PreserveAncillaryChunks && originalPngBytes != null)
-      this._preservedChunks = PngChunkReader.Parse(originalPngBytes);
+      this._preservedChunks = PngAncillaryChunks.Parse(originalPngBytes);
   }
 
   /// <summary>Optimize the PNG image and return the best result</summary>
@@ -999,13 +999,14 @@ public sealed partial class PngOptimizer {
       compressedIdat = idatData.AsSpan().ToArray();
     }
 
+    var chunks = this._preservedChunks?.For(colorMode, bitDepth, palette, paletteCount, tRNS);
     return PngWriter.Assemble(
       this._imageWidth, this._imageHeight, bitDepth, colorMode, interlaceMethod,
       compressedIdat,
       palette, paletteCount, tRNS,
-      this._preservedChunks?.BeforePlte,
-      this._preservedChunks?.BetweenPlteAndIdat,
-      this._preservedChunks?.AfterIdat
+      chunks?.BeforePlte,
+      chunks?.BetweenPlteAndIdat,
+      chunks?.AfterIdat
     );
   }
 
