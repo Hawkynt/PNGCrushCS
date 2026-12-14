@@ -83,8 +83,10 @@ public sealed class EncoderOracleTests {
   [Category("Unit")]
   public void NoContainerClaimsAnOracleThisFixtureCannotRun() {
     var unrunnable = VideoFormatRegistry.AllFormats
-      .SelectMany(format => format.VerifiedBy.Select(oracle => (format.Name, Oracle: oracle)))
-      .Where(claim => !_Runnable.Contains(claim.Oracle))
+      .SelectMany(format => format.VerifiedBy.Select(oracle => (format.Name, format.Format, Oracle: oracle)))
+      .Where(claim => claim.Oracle == ConformanceOracle.YtDlp
+        ? claim.Format != VideoFormat.Hds
+        : !_Runnable.Contains(claim.Oracle))
       .Select(claim => $"{claim.Name} claims {claim.Oracle}")
       .OrderBy(static text => text, StringComparer.Ordinal)
       .ToList();
@@ -214,6 +216,13 @@ public sealed class EncoderOracleTests {
     if (oracle == ConformanceOracle.None)
       Assert.Pass("No container claims an oracle, so there is nothing to hold to one.");
 
+    if (oracle == ConformanceOracle.YtDlp) {
+      Assert.That(VideoFormatRegistry.AllFormats.Single(f => f.Name == container).Format, Is.EqualTo(VideoFormat.Hds));
+      Formats.Hds.HdsContainerTests.VerifyNativeWriter();
+      return;
+    }
+
+    Assert.That(oracle, Is.EqualTo(ConformanceOracle.FFmpeg));
     FFmpegOracle.RequireAvailable();
 
     var (accepted, detail) = _AskFFmpegAboutContainer(container);

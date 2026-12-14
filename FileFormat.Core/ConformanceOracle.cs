@@ -241,6 +241,9 @@ public enum ConformanceOracle {
   FontTools,
   /// <summary>Binomial's Basis Universal command-line codec, <c>basisu</c>.</summary>
   Basisu,
+
+  /// <summary>yt-dlp's native Adobe HDS (F4M) downloader, exercised with local manifests.</summary>
+  YtDlp,
 }
 
 /// <summary>Display names and home pages for <see cref="ConformanceOracle"/>.</summary>
@@ -329,6 +332,7 @@ public static class ConformanceOracles {
     ConformanceOracle.MediaConch => "MediaConch",
     ConformanceOracle.FontTools => "fontTools",
     ConformanceOracle.Basisu => "basisu",
+    ConformanceOracle.YtDlp => "yt-dlp",
     _ => oracle.ToString(),
   };
 
@@ -411,6 +415,7 @@ public static class ConformanceOracles {
     ConformanceOracle.MediaConch => "https://mediaarea.net/MediaConch",
     ConformanceOracle.FontTools => "https://github.com/fonttools/fonttools",
     ConformanceOracle.Basisu => "https://github.com/BinomialLLC/basis_universal",
+    ConformanceOracle.YtDlp => "https://github.com/yt-dlp/yt-dlp",
     _ => null,
   };
 }

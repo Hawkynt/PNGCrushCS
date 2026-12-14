@@ -13,6 +13,7 @@ using static Hawkynt.FileFormats.Video.ContainerWriterTools;
 namespace FileFormat.Hds;
 
 /// <summary>Writes FFmpeg-style recorded named-access HDS with FLV-tag mdat fragments.</summary>
+[VerifiedBy(ConformanceOracle.YtDlp)]
 public sealed class HdsWriter : IVideoContainerWriter<HdsWriter> {
   private const uint _TARGET_DURATION = 10_000;
   private static readonly XNamespace _NS = "http://ns.adobe.com/f4m/1.0";

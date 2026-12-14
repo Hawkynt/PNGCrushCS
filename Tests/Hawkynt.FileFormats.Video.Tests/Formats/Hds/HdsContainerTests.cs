@@ -514,7 +514,9 @@ public sealed class HdsContainerTests {
 
   [Test]
   [Category("Oracle")]
-  public void Oracle_YtDlpReadsEveryWrittenNamedFragment() {
+  public void Oracle_YtDlpReadsEveryWrittenNamedFragment() => VerifyNativeWriter();
+
+  internal static void VerifyNativeWriter() {
     FFmpegOracle.RequireAvailable();
     var folder = Directory.CreateTempSubdirectory("hds-native-oracle");
     try {
