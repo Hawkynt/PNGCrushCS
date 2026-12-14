@@ -459,6 +459,31 @@ public sealed class ThumbnailLoaderTests {
   }
 
   [Test]
+  public void ForegroundBusy_HoldsBackEvenTheCellsOnScreen() {
+    // While the window waits on the picture somebody is looking at, no thumbnail may take a processor from it.
+    using var scratch = new ScratchFolder("loader-foreground");
+    var files = Enumerable.Range(0, 4)
+      .Select(i => ViewerTestPictures.WritePng(scratch.Directory, $"p{i}.png", 8, 8, (byte)i, 0, 0))
+      .ToList();
+
+    var busy = true;
+    var arrived = 0;
+    var done = new ManualResetEventSlim();
+    using var loader = new ThumbnailLoader(16, batch => {
+      if (Interlocked.Add(ref arrived, batch.Count) >= files.Count)
+        done.Set();
+    }, action => action(), cache: null, decoders: 2, foregroundBusy: () => Volatile.Read(ref busy));
+
+    loader.SetVisible(0, files.Count);
+    loader.Start(files);
+    Assert.That(done.Wait(TimeSpan.FromMilliseconds(500)), Is.False, "nothing is decoded while the foreground is busy");
+    Assert.That(Volatile.Read(ref arrived), Is.Zero);
+
+    Volatile.Write(ref busy, false);
+    Assert.That(done.Wait(TimeSpan.FromSeconds(30)), Is.True, "and everything once it is not");
+  }
+
+  [Test]
   public void BrokenFile_ArrivesAsNoPixels() {
     using var scratch = new ScratchFolder("loader-broken");
     var broken = new FileInfo(Path.Combine(scratch.Directory.FullName, "broken.png"));
@@ -563,6 +588,34 @@ public sealed class PictureLoaderTests {
 
     Assert.That(bothReady, Is.True, "the neighbours' previews must not wait for a full decode");
     Assert.That(currentDone, Is.False, "and the full decode was still held up when they arrived");
+  }
+
+  [Test]
+  public void LargeJpegWithoutPreview_ArrivesFirstAsAReducedDecode() {
+    // Nothing embedded to show, so the picture on screen is decoded at a quarter while its full decode runs.
+    using var scratch = new ScratchFolder("pictures-reduced");
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "large.jpg"));
+    File.WriteAllBytes(file.FullName, CameraJpegs.Encode(CameraJpegs.Halves(2400, 1600), 2400, 1600));
+
+    // The full decode is held up until the stand-in is in, so the two cannot race.
+    var release = new ManualResetEventSlim();
+    using var loader = new PictureLoader(raw => {
+      if (raw.Width == 2400)
+        release.Wait(TimeSpan.FromSeconds(30));
+      return null;
+    }, _ => { }, action => action(), decoders: 1);
+    loader.Want(file, []);
+
+    var deadline = DateTime.UtcNow.AddSeconds(30);
+    while (loader.TryGetPreview(file) == null && DateTime.UtcNow < deadline)
+      Thread.Sleep(10);
+
+    var stand = loader.TryGetPreview(file);
+    release.Set();
+
+    Assert.That(stand, Is.Not.Null, "a stand-in arrives while the full decode is still under way");
+    Assert.That(stand!.IsPreview, Is.True);
+    Assert.That((stand.Raw!.Width, stand.Raw.Height), Is.EqualTo((600, 400)), "decoded at a quarter");
   }
 
   [Test]
