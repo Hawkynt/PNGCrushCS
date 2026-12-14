@@ -9,7 +9,8 @@ using FileFormat.Core;
 namespace FileFormat.Codecs;
 
 /// <summary>Encodes lossy MidiVid 3.0 key pictures and motion-compensated inter pictures.</summary>
-/// <remarks>Uses the bitstream specified in SPEC.md. External interoperability has not yet been measured.</remarks>
+/// <remarks>Uses the bitstream specified in SPEC.md. FFmpeg decodes what it writes to exactly the pictures this package's decoder returns.</remarks>
+[VerifiedBy(ConformanceOracle.FFmpeg)]
 public sealed class Mv30VideoEncoder : IVideoCodecEncoder<Mv30VideoEncoder> {
 
   private static readonly CodecTag _Tag = CodecTag.FromCharacters("MV30");
