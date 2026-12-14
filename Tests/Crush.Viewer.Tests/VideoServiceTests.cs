@@ -140,8 +140,9 @@ public sealed class VideoServiceTests {
     Assert.That(video.Frame(_FRAMES), Is.Null);
   }
 
-  [Test]
-  public void SteppingBackwardThroughAnMpeg2GroupWithBPicturesGivesEveryPicture() {
+  [TestCase(VideoFormat.MpegProgramStream, ".mpg")]
+  [TestCase(VideoFormat.Wtv, ".wtv")]
+  public void SteppingBackwardThroughAnMpeg2GroupWithBPicturesGivesEveryPicture(VideoFormat container, string extension) {
     using var scratch = new ScratchFolder("video-mpeg2-backward");
     const int frames = 16;
 
@@ -171,8 +172,8 @@ public sealed class VideoServiceTests {
         "a clip with one key frame would only ever restart at the beginning, testing nothing of the middle");
     });
 
-    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.mpg"));
-    File.WriteAllBytes(file.FullName, VideoFormatRegistry.Mux(VideoFormat.MpegProgramStream, [encoder.DescribeStream()], packets));
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip" + extension));
+    File.WriteAllBytes(file.FullName, VideoFormatRegistry.Mux(container, [encoder.DescribeStream()], packets));
 
     var expected = _Frames(file);
     Assert.That(expected, Has.Count.EqualTo(frames));

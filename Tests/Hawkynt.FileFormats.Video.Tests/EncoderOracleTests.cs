@@ -177,6 +177,15 @@ public sealed class EncoderOracleTests {
       $"{codecName} says {oracle.DisplayName()} has read what it writes, and it has not: {detail}");
   }
 
+  [Test]
+  [Category("ExternalTool")]
+  public void FFmpegReadsWtvMpeg2Output() {
+    FFmpegOracle.RequireAvailable();
+    var encoder = VideoFormatRegistry.AllEncoders.Single(e => e.CodecName == "MPEG-2 video (ISO/IEC 13818-2)");
+    var (accepted, detail) = _AskFFmpegAbout(encoder, "Wtv", [(64, 48)]);
+    Assert.That(accepted, Is.True, detail);
+  }
+
   private static IEnumerable<TestCaseData> ContainerClaims() {
     var claims = VideoFormatRegistry.AllFormats
       .Where(static format => format.VerifiedBy.Length != 0)
@@ -416,6 +425,7 @@ public sealed class EncoderOracleTests {
     ("Filmstrip", ".flm", null, static (streams, packets) => VideoIO.Mux<FileFormat.Filmstrip.FilmstripWriter>(streams, packets)),
     ("SerVideo", ".ser", null, static (streams, packets) => VideoIO.Mux<FileFormat.SerVideo.SerVideoWriter>(streams, packets)),
     ("Mxf", ".mxf", null, static (streams, packets) => VideoIO.Mux<FileFormat.Mxf.MxfWriter>(streams, packets)),
+    ("Wtv", ".wtv", "wtv", static (streams, packets) => VideoIO.Mux<FileFormat.Wtv.WtvWriter>(streams, packets)),
   ];
 
   /// <summary>

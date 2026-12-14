@@ -105,6 +105,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [NC camera feed](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/ncdec.c) | `NcVideo` | `.v` | ✅ | ✅ | ffmpeg | [FFmpeg `ncdec.c`](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/ncdec.c) |
 | [TechnoTrend PVA](https://wiki.multimedia.cx/index.php/PVA) | `Pva` | `.pva` | ✅ | ✅ | ffmpeg | [MultimediaWiki PVA](https://wiki.multimedia.cx/index.php/PVA) |
 | [Material eXchange Format (MXF)](https://en.wikipedia.org/wiki/Material_Exchange_Format) | `Mxf` | `.mxf` | ✅ | ✅ | ffmpeg | [MultimediaWiki MXF](https://wiki.multimedia.cx/index.php/MXF) / [LoC FDD MXF](https://www.loc.gov/preservation/digital/formats/fdd/fdd000013.shtml) |
+| [Windows Television (WTV)](https://en.wikipedia.org/wiki/Windows_Recorded_TV_Show) | `Wtv` | `.wtv` | ✅ | ✅ | none | [WTV specification and current limits](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Wtv/SPEC.md) |
 
 **Oracle** names the program outside this repository that has read a file this container's muxer
 wrote — [ffmpeg](https://ffmpeg.org/) throughout. `none` means nothing but this package's own
@@ -116,6 +117,8 @@ registry generator, and held to what it says by
 [`EncoderOracleTests`](https://github.com/Hawkynt/PNGCrushCS/blob/main/Tests/Hawkynt.FileFormats.Video.Tests/EncoderOracleTests.cs),
 which writes a clip into the container and requires the named tool to decode a frame of it back at
 the size that went in.
+
+WTV currently reads SBE timeline packets and legacy metadata, and writes clear MPEG-2 video with MP2/AC-3 audio. DRM and DVB scrambling are refused; independent DTS, unsupported mux codecs (including H.264, AAC, teletext and DVB subtitles), dynamic stream changes and full metadata fidelity are not yet verified or implemented. Native coarse-index seeking and timeline-derived key-frame seeking are available; malformed advisory indexes fall back to the timeline. Broadcast/encoding dates retain their FILETIME representation, scalar metadata is exposed as text, and unknown scalar types are not preserved byte for byte. MPEG-TS MPEG-2 video and MP2/AC-3 audio with incomplete stream descriptions use bounded in-band header lookahead; unsupported audio layers and unresolved geometry are refused. External sample and writer conformance remain pending.
 
 ### Codec support
 
