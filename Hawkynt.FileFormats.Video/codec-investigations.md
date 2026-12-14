@@ -3221,6 +3221,48 @@ syntax from controlled inputs and documenting it independently of the binary. A 
 host to confirm the DLL accepts what is written.
 
 
+# Softimage AVI Reference Codec (SIRF), whose frames are file names
+
+Tracked by [#1490](https://github.com/Hawkynt/PNGCrushCS/issues/1490). SIRF is neither decoded nor
+encoded, and the one real file shows why it cannot be from the AVI alone: its packets hold no pictures.
+
+## What identifies it
+
+[MultimediaWiki](https://wiki.multimedia.cx/index.php/SIRF) names the FourCC and the vendor and gives
+no packet grammar. Avid's [DS Nitris 7.0 Capture and Output Guide, p. 153](https://resources.avid.com/SupportFiles/attach/0557401A_Web.pdf#page=153)
+describes reference movies as composition information pointing at source media on shared storage, and
+the [DS Nitris 8.4 guide](https://www.manualzz.com/doc/o/1j0txf/avid-ds-ds-nitris-8.4-user-guide-capture-and-output)
+separates the AVI reference codec installer from the QuickTime component. The VfW module `siaviref.dll`
+is in the [binary codec archive](https://samples.ffmpeg.org/drivers32/new/); it is a proprietary oracle
+(sourcing rung 2), nothing of it is included here, and no licence-compatible implementation (rung 1) or
+bitstream description (rungs 3-4) was found.
+
+## What the real file shows
+
+The archive's only sample, [`Substanz_materiale.avi`](https://samples.ffmpeg.org/V-codecs/SIRF/)
+(MD5 `952dccadbfa3b7284f68a67a1014d307`, as published), holds one `SIRF` stream, 720x576 at 25 fps,
+40-byte `strf`, and 10220 packets of exactly 584 bytes each. The AVI reader reports the same packet
+count, sizes and keyframe flags as `ffprobe -show_packets`. Every packet begins with the same 44-byte
+binary header and then the UTF-16LE path
+`\\AVIDDS8\ds_media_1\{2483c883-1ddc-41f7-92bb-9b06eb5e6037}\vidcache87ec15e8cmp.gen` - a file on
+the Avid DS workstation's shared media volume - followed by mostly zero bytes that differ only in a
+few fields. The pictures live in that external file, which is not part of the sample, so no decoder can
+produce them from the AVI; the [sidecar report](https://samples.ffmpeg.org/V-codecs/SIRF/Substanz_materiale.txt)
+shows FFmpeg failing on the same file for the same reason.
+
+The AVI reader and writer carry the stream as it is, tag, format bytes and packets included. The
+registry reports SIRF as neither decodable nor encodable and refuses both directions with a message
+that says it is a reference format whose media lives outside the file. `SirfReferenceTests` keeps that
+as unit tests on constructed packets.
+
+## What would change the answer
+
+A SIRF movie together with the media it points at, and the vendor codec to compare against, so the
+44-byte header and the per-frame fields can be mapped to positions in the referenced file. Writing a
+SIRF movie needs that mapping and a referenced file to point at; the frame-only encoder contract has
+no place for either.
+
+
 ---
 
 ## What is left, by family
@@ -3620,3 +3662,5 @@ Constructed container tests use arbitrary opaque payloads; they are not valid Mc
 ### Remaining work
 
 Acquire the vendor component in a suitable isolated Windows/QuickTime environment and determine whether VfW is actually available. Generate or obtain redistributable real Mczm clips and capture full-precision RGBA output (as well as the requested BGR24 comparison), including alpha, odd dimensions, 8/16-bit channels, and successive frames. Record frame layout, coding and inter-frame state from independently derived observations; check those observations against further vectors before implementing managed decode and encode. Check vendor compatibility, external container interoperability, seek/repeat handling, malformed input, and viewer playback/save/conversion. None of these pixel-level claims has been verified.
+
+
