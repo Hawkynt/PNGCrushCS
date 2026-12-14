@@ -187,6 +187,10 @@ public static class MsxGraphics {
   /// Draws the sprite plane over an already-rendered indexed screen.
   /// </summary>
   /// <param name="mode">The screen mode, which decides how sprites behave rather than how they look.</param>
+  /// <param name="pixels">The rendered screen, one palette index per pixel, drawn over.</param>
+  /// <param name="width">Width of the screen in pixels.</param>
+  /// <param name="height">Height of the screen in pixels.</param>
+  /// <param name="data">The video memory holding the sprite tables.</param>
   /// <param name="attributesOffset">Offset of the 32 four-byte sprite attributes.</param>
   /// <param name="patternsOffset">Offset of the sprite patterns.</param>
   /// <remarks>

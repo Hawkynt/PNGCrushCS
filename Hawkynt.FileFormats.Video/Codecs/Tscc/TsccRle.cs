@@ -196,6 +196,9 @@ internal static class TsccRle {
   /// <param name="data">The decompressed bytes, starting at the first opcode.</param>
   /// <param name="canvas">One pixel of <paramref name="bytesPerPixel"/> bytes at
   /// <c>(row * width + column) * bytesPerPixel</c>, which this paints onto.</param>
+  /// <param name="width">Width of the picture in pixels.</param>
+  /// <param name="height">Height of the picture in pixels.</param>
+  /// <param name="bytesPerPixel">Bytes each pixel takes on the canvas.</param>
   internal static void Decode(ReadOnlySpan<byte> data, Span<byte> canvas, int width, int height, int bytesPerPixel) {
     var at = 0;
     var x = 0;

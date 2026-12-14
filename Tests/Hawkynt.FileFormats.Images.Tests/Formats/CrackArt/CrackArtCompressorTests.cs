@@ -56,8 +56,6 @@ public sealed class CrackArtCompressorTests {
     Assert.That(result, Is.All.EqualTo((byte)0));
   }
 
-  [Test]
-  [Category("Unit")]
   /// <summary>
   /// A packed stream always carries its escape byte, even with nothing to say.
   /// </summary>
@@ -66,6 +64,8 @@ public sealed class CrackArtCompressorTests {
   /// has no preamble and can be empty, and CrackArt's names its escape byte before anything else.
   /// A stream with no preamble cannot be read back.
   /// </remarks>
+  [Test]
+  [Category("Unit")]
   public void Compress_Empty_StillNamesItsEscape() {
     var result = CrackArtCompressor.Compress([]);
 

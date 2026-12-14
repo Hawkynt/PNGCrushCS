@@ -21,6 +21,9 @@ internal static class RealSampleComparison {
   private const long _BYTE_BUDGET = 1_500_000_000;
 
   /// <summary>Runs the comparison and returns one line per film, failing the test on any difference.</summary>
+  /// <param name="variable">The environment variable naming the folder of sample films.</param>
+  /// <param name="accepts">Picks the streams to compare.</param>
+  /// <param name="ffmpegPixelFormat">FFmpeg's name for the pixel format our output is laid out in.</param>
   /// <param name="firstDifference">
   /// Where a picture first differs from FFmpeg's bytes for it, or -1; the default compares every byte. A
   /// codec whose coded planes do not cover the whole picture passes one that skips what neither decoder

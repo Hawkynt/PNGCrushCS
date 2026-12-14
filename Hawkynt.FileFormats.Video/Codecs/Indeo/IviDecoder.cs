@@ -348,6 +348,8 @@ internal abstract class IviDecoder {
   /// Reconstructs a tile that carries no data: the same rectangle of the reference frame, moved by
   /// whatever motion vectors this band inherits.
   /// </summary>
+  /// <param name="band">The band the tile belongs to.</param>
+  /// <param name="tile">The empty tile to reconstruct.</param>
   /// <param name="motionScale">
   /// How far to scale inherited motion vectors down, as the ratio of the first luminance band's
   /// macroblock size to this band's.
@@ -817,6 +819,7 @@ internal abstract class IviDecoder {
   /// <summary>
   /// Reads a codebook selection: one of the built-in eight, or a descriptor spelled out in full.
   /// </summary>
+  /// <param name="slot">Receives the codebook chosen.</param>
   /// <param name="coded">Whether the stream selects at all; where it does not, the eighth is used.</param>
   /// <param name="isBlockCodebook">Which of the two families of built-in descriptors to select from.</param>
   protected void ReadCodebook(IviCodebookSlot slot, bool coded, bool isBlockCodebook) {

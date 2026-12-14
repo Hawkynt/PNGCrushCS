@@ -10,7 +10,7 @@ namespace Hawkynt.FileFormats.Images.Tests.Metadata;
 
 /// <summary>Covers <see cref="ChunkOptimizer.SuggestDeduplicationPlan"/> — the "drop redundant/duplicate
 /// blocks" half of the metadata-optimisation requirement, built on the existing chunk-layout substrate
-/// (<see cref="FormatRegistry.EnumerateChunks"/> / <see cref="FormatRegistry.ApplyChunkPlan"/>) rather
+/// (<see cref="FormatRegistry.EnumerateChunks(byte[])"/> / <see cref="FormatRegistry.ApplyChunkPlan(byte[], ChunkRewritePlan)"/>) rather
 /// than a parallel mechanism.</summary>
 [TestFixture]
 public sealed class ChunkOptimizerTests {

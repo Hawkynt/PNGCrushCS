@@ -13,6 +13,9 @@ namespace FileFormat.Codecs.Vp3;
 internal static class Vp3TokenWriter {
   private const int _GROUP_SIZE = 16;
 
+  /// <param name="writer">The bit stream to append to.</param>
+  /// <param name="geometry">The frame's block layout.</param>
+  /// <param name="coefficients">Sixty-four quantised coefficients per block, block after block.</param>
   /// <param name="coded">
   /// Which blocks carry tokens, or <see langword="null"/> when every block does -- which is what an
   /// intra frame means and is why it states no coded-block flags at all.

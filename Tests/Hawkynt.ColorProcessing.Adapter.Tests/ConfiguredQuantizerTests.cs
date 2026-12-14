@@ -10,7 +10,7 @@ namespace Hawkynt.ColorProcessing.Adapter.Tests;
 /// The dispatch used to emit <c>default(T)</c>, which skips the struct's parameterless constructor
 /// and so its property initialisers. <c>PngQuantQuantizer</c> then ran with
 /// <c>MedianCutIterations</c> at 0, never entered the loop that fills its palette, and threw a
-/// <see cref="NullReferenceException"/> in the next stage. Nothing in the name resolution above
+/// <see cref="System.NullReferenceException"/> in the next stage. Nothing in the name resolution above
 /// could see that, so it is checked by running one.
 /// </remarks>
 [TestFixture]

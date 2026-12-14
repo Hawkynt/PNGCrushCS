@@ -209,6 +209,8 @@ internal static class MinimalPeBuilder {
     return (groupId, dir);
   }
 
+  /// <param name="cursorImageData">The cursor resource the group refers to.</param>
+  /// <param name="width">Width of the cursor in pixels.</param>
   /// <param name="height">
   /// The displayed height. It is written into CURSORDIR doubled, because that is what every
   /// producer of an RT_GROUP_CURSOR emits: a cursor DIB stacks its XOR bitmap on its AND mask, so
@@ -218,6 +220,7 @@ internal static class MinimalPeBuilder {
   /// comctl32.dll. Fixtures built here therefore have to state the doubled height, or every test
   /// standing on them pins a convention no Windows tool uses.
   /// </param>
+  /// <param name="groupId">The group resource's ID.</param>
   private static (int GroupId, byte[] GroupDirData) _BuildGroupCursorDir(
     byte[] cursorImageData,
     int width,

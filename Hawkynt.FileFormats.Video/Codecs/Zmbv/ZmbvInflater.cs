@@ -18,9 +18,9 @@ namespace FileFormat.Codecs.Zmbv;
 /// frames before it built.
 /// <para/>
 /// So there is exactly one <see cref="ZLibStream"/> for as long as intraframes keep it, and what
-/// changes between packets is only which bytes <see cref="_Source"/> hands out next. <see cref="Reset"/>
+/// changes between packets is only which bytes <see cref="_PacketSource"/> hands out next. <see cref="Reset"/>
 /// throws the old one away and starts another, which is what an intraframe's own fresh zlib header
-/// demands; <see cref="Continue"/> keeps it and simply points <see cref="_Source"/> at the next
+/// demands; <see cref="Continue"/> keeps it and simply points the <see cref="_PacketSource"/> at the next
 /// packet's bytes, which is what lets an interframe's compressed data mean anything at all.
 /// </remarks>
 internal sealed class ZmbvInflater : IDisposable {

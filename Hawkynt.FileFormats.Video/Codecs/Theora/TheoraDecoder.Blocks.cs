@@ -210,7 +210,12 @@ internal sealed partial class TheoraDecoder {
   /// <summary>
   /// Reads the four vectors of an INTER MV FOUR macro block and derives its chroma vectors.
   /// </summary>
+  /// <param name="reader">The bit stream, positioned at the vectors.</param>
+  /// <param name="geometry">The frame's block layout.</param>
+  /// <param name="macroBlock">The macro block's index.</param>
+  /// <param name="compact">Whether vectors use the fixed-length code rather than the variable-length one.</param>
   /// <param name="lastX">Receives the last vector actually read, which is what the frame remembers.</param>
+  /// <param name="lastY">The last vertical vector read, updated.</param>
   private void _ReadFourMotionVectors(
     TheoraBitReader reader, TheoraGeometry geometry, int macroBlock, bool compact, ref int lastX, ref int lastY) {
     Span<int> x = stackalloc int[4];

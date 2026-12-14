@@ -76,7 +76,13 @@ public sealed class GradientPaint : VectorPaint {
   }
 
   /// <summary>A ramp running from one point to another.</summary>
+  /// <param name="stops">The colours along the ramp and where each sits, from 0 to 1.</param>
+  /// <param name="x0">Horizontal position where the ramp starts.</param>
+  /// <param name="y0">Vertical position where the ramp starts.</param>
+  /// <param name="x1">Horizontal position where the ramp ends.</param>
+  /// <param name="y1">Vertical position where the ramp ends.</param>
   /// <param name="toPaintSpace">The transform taking a surface pixel back into the gradient's own frame.</param>
+  /// <param name="spread">What lies beyond either end of the ramp.</param>
   public static GradientPaint Linear(IEnumerable<GradientStop> stops, double x0, double y0, double x1, double y1, Matrix2D toPaintSpace, GradientSpread spread)
     => new(stops, false, x0, y0, x1, y1, 0, toPaintSpace, spread);
 

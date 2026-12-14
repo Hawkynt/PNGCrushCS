@@ -10,7 +10,7 @@ using Hawkynt.Drawing;
 
 namespace Hawkynt.ImageTransformUI;
 
-/// <summary>Dispatch for <see cref="BitmapQuantizationExtensions.ReduceColors{TQ,TD}"/> using FrameworkExtensions registries.
+/// <summary>Dispatch for <see cref="BitmapQuantizationExtensions.ReduceColors{TQ,TD}(Bitmap, TQ, TD, int, bool)"/> using FrameworkExtensions registries.
 /// Self-contained — no dependency on Optimizer.Image. Caches generic method delegates per quantizer+ditherer pair.</summary>
 public static class ReduceColorsDispatch {
 

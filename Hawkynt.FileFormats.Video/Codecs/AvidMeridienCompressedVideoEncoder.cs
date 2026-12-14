@@ -207,6 +207,8 @@ public sealed class AvidMeridienCompressedVideoEncoder : IVideoCodecEncoder<Avid
     return entry;
   }
 
+  /// <param name="IsInterlaced">Whether the picture is stored as two fields.</param>
+  /// <param name="FirstFieldOnOddRows">Whether the field stored first holds the odd rows.</param>
   /// <param name="Detail">Apple's <c>fiel</c> field-dominance byte, zero when there is one field.</param>
   private readonly record struct InterlaceLayout(bool IsInterlaced, bool FirstFieldOnOddRows, byte Detail);
 }

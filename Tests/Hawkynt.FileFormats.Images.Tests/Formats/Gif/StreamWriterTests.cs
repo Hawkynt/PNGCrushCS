@@ -6,7 +6,7 @@ using FileFormat.Gif;
 namespace FileFormat.Gif.Tests;
 
 /// <summary>The incremental writer. What it exists for is the animation that is generated rather than
-/// loaded: <see cref="GifWriter.ToBytes"/> needs every frame's pixels resident before it emits a
+/// loaded: <see cref="GifWriter.ToBytes(GifFile)"/> needs every frame's pixels resident before it emits a
 /// byte, which for a few hundred full-canvas 8bpp layers is hundreds of megabytes held at once.</summary>
 [TestFixture]
 public sealed class StreamWriterTests {

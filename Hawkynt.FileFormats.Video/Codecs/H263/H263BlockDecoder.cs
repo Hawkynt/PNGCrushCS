@@ -73,11 +73,15 @@ internal static class H263BlockDecoder {
   /// <summary>
   /// Reads TCOEF codes until one says it is the last of its block (ITU-T H.263, 5.4.2).
   /// </summary>
+  /// <param name="reader">The bit stream, positioned at the first TCOEF.</param>
+  /// <param name="block">Receives the dequantised coefficients in scan order.</param>
   /// <param name="position">
   /// The scan position the last coefficient occupied, so that the next code's run counts from the one
   /// after it. Minus one for an inter block, where nothing has been placed yet, and zero for an intra
   /// block, whose DC already occupies scan position zero.
   /// </param>
+  /// <param name="quantiser">The quantiser in force for the block.</param>
+  /// <param name="wideEscapeLevel">Whether an escape starts with a bit choosing a seven- or eleven-bit level, as Sorenson Spark version 1 has it.</param>
   private static void _ReadCoefficients(
     ref H263BitReader reader, scoped Span<int> block, int position, int quantiser, bool wideEscapeLevel) {
     for (; ; ) {

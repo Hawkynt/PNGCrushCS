@@ -18,6 +18,13 @@ namespace FileFormat.Codecs.Indeo;
 internal static class IviMotionCompensation {
 
   /// <summary>Predicts one square block from one reference.</summary>
+  /// <param name="destination">Receives the predicted samples.</param>
+  /// <param name="destinationOffset">Where in <paramref name="destination"/> the block starts.</param>
+  /// <param name="destinationPitch">Samples from one row of <paramref name="destination"/> to the next.</param>
+  /// <param name="reference">The reference plane.</param>
+  /// <param name="referenceOffset">Where in <paramref name="reference"/> the displaced block starts.</param>
+  /// <param name="referencePitch">Samples from one row of <paramref name="reference"/> to the next.</param>
+  /// <param name="size">Width and height of the block.</param>
   /// <param name="type">
   /// Which half-sample position: 0 for a whole sample, 1 shifted half a sample right, 2 half a sample
   /// down, 3 both.

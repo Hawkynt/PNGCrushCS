@@ -5015,7 +5015,7 @@ Primitives shared by the Commodore 64 picture formats.
 | `HexColors` | `static ReadOnlySpan<int> HexColors { get; }` | The fixed sixteen colours as 0xRRGGBB values, in hardware index order. |
 | `CreatePalette` | `static byte[] CreatePalette()` | The palette as RGB triplets, ready for `Palette`. |
 | `DecodeFliMulticolor` | `static RawImage DecodeFliMulticolor(ReadOnlySpan<byte> data, int width, int height, int minPayloadSize, int bitmapSize, int screenBankCount, int screenBankSize, int totalScreenSize)` | Decodes a multicolour FLI screen straight out of an unparsed payload: the bitmap first, then one video matrix per line within a cell, then a single colour RAM. |
-| `DecodeFourColor` | `static byte[] DecodeFourColor(ReadOnlySpan<byte> data, int offset, int shift, int width, int height, ReadOnlySpan<byte> palette)` |  |
+| `DecodeFourColor` | `static byte[] DecodeFourColor(ReadOnlySpan<byte> data, int offset, int shift, int width, int height, ReadOnlySpan<byte> palette)` | Decodes a four-colour bitmap in the C64's cell layout into RGB triplets. |
 | `DecodeHires` | `static RawImage DecodeHires(ReadOnlySpan<byte> bitmap, ReadOnlySpan<byte> screenRam, int width, int height)` | Decodes a standard high-resolution screen: one bit per pixel choosing between the two colours the cell's video matrix byte names, foreground in the high nibble. |
 | `DecodeMulticolor` | `static RawImage DecodeMulticolor(ReadOnlySpan<byte> bitmap, ReadOnlySpan<byte> videoMatrix, ReadOnlySpan<byte> colorRam, byte background, int width, int height)` | Decodes a standard multicolour screen: a bitmap of two bits per pixel, a video matrix holding two colours per cell and a colour RAM holding a third, with pattern 00 taken from the shared background register. |
 | `EncodeHiresFli` | `static void EncodeHiresFli(ReadOnlySpan<byte> rgb, int width, int height, Span<byte> bitmap, Span<byte> screens, int bankStride)` | Encodes a high-resolution FLI screen: one bitmap, and one video matrix for each of the eight raster lines of a character cell. |
@@ -5023,7 +5023,7 @@ Primitives shared by the Commodore 64 picture formats.
 | `EncodeMulticolorFli` | `static void EncodeMulticolorFli(ReadOnlySpan<byte> rgb, int width, int height, byte background, Span<byte> bitmap, Span<byte> screens, int bankStride, Span<byte> colorRam, int fixedColorRam = -1)` | Encodes a multicolour FLI screen: one bitmap, a video matrix for each of the eight raster lines of a character cell, and one colour memory the whole cell shares. |
 | `EncodeMulticolor` | `static byte EncodeMulticolor(ReadOnlySpan<byte> rgb, int width, int height, Span<byte> bitmap, Span<byte> videoMatrix, Span<byte> colorRam, int fixedBackground = -1, int fixedThirdColor = -1)` | Encodes a standard multicolour screen: two bits a pixel, the video matrix holding two of the cell's colours and the colour RAM a third, with pattern 00 taken from the shared background. |
 | `FindNearestColorIndex` | `static int FindNearestColorIndex(byte red, byte green, byte blue)` | The index of the colour closest to a given one, by squared distance in RGB. |
-| `PackFourColor` | `static byte[] PackFourColor(ReadOnlySpan<byte> indices, int offset, int shift, int width, int height, int size)` | Decodes a four-colour bitmap in the C64's cell layout into RGB triplets. |
+| `PackFourColor` | `static byte[] PackFourColor(ReadOnlySpan<byte> indices, int offset, int shift, int width, int height, int size)` | Packs a picture into a four-colour bitmap, the inverse of decoding one. |
 
 #### `ConformanceOracle`
 
@@ -5328,7 +5328,7 @@ Fast conversion boundary used by image writers. It adds the missing RGB↔planar
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `IsSimdAccelerated` | `static bool IsSimdAccelerated { get; }` | Whether the runtime can use the four-pixel vectorized YUV path. |
-| `Convert` | `static RawImage Convert(RawImage source, PixelFormat target)` | Converts an image to `target`. For planar YUV targets, a conventional colour interpretation is chosen when the source does not already carry one; use the overload accepting `targetColorInfo` when a container specifies an exact matrix/range/siting. |
+| `Convert` | `static RawImage Convert(RawImage source, PixelFormat target)` | Converts an image to `target`. For planar YUV targets, a conventional colour interpretation is chosen when the source does not already carry one; use the overload accepting a `RawImageColorInfo` when a container specifies an exact matrix/range/siting. |
 | `Convert` | `static RawImage Convert(RawImage source, PixelFormat target, RawImageColorInfo targetColorInfo)` | Converts an image to `target` with an explicit target colour interpretation. The explicit colour info matters for RGB→YUV because the same YUV sample values mean different colours under BT.601, BT.709, BT.2020, full-range, and studio-range conventions. |
 
 #### `FieldAttribute`
@@ -5847,13 +5847,13 @@ Palettes for indexed pictures whose file does not carry one.
 
 #### `IntegerRange`
 
-An inclusive integer range `[Min, Max]` with optional `Step` granularity. Used to declare allowed-size constraints such as `AllowedPaletteRanges` and `AllowedDimensions`.
+An inclusive integer range `[Min, Max]` with optional `Step` granularity. Used to declare allowed-size constraints such as `AllowedPaletteRanges` and `Dimensions`.
 
 Implements `IEquatable<IntegerRange>`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
-| `IntegerRange` | `IntegerRange(int Min, int Max)` | An inclusive integer range `[Min, Max]` with optional `Step` granularity. Used to declare allowed-size constraints such as `AllowedPaletteRanges` and `AllowedDimensions`. |
+| `IntegerRange` | `IntegerRange(int Min, int Max)` | An inclusive integer range `[Min, Max]` with optional `Step` granularity. Used to declare allowed-size constraints such as `AllowedPaletteRanges` and `Dimensions`. |
 | `IntegerRange` | `IntegerRange(int min, int max, int step)` | Convenience secondary constructor with explicit step. |
 | `Any` | `static readonly IntegerRange Any` | Unbounded positive range `[1, int.MaxValue]`. Used by formats with no dimension constraint (PNG, BMP, etc.). UI consumers can treat `Max == int.MaxValue` as "no spinner cap" — clamp the spinner to a usability ceiling like 16384 while still allowing text-entry of larger values. |
 | `IsFixed` | `bool IsFixed { get; }` | True if this range collapses to a single value (`Min == Max`). |

@@ -55,10 +55,13 @@ internal static class RealVideoTestStream {
   /// <summary>
   /// One flat intra macroblock using RealVideo's predictive DC syntax.
   /// </summary>
+  /// <param name="stream">The stream to append to.</param>
   /// <param name="firstInRun">
   /// Whether this is the first macroblock of the run. The first Y, Cb and Cr blocks consume their
   /// seed from the run header instead of a VLC; every later block uses the supplied difference code.
   /// </param>
+  /// <param name="lumaDifference">The luma DC difference code, as bits.</param>
+  /// <param name="chromaDifference">The chroma DC difference code, as bits.</param>
   internal static H263TestStream FlatPredictiveIntraMacroblock(
     this H263TestStream stream, bool firstInRun, string lumaDifference = "00", string chromaDifference = "00") {
     stream.Code(H263TestStream.IntraMacroblock).Code(H263TestStream.NoLuminanceCoded);

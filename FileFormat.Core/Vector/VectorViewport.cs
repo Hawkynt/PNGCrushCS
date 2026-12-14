@@ -71,8 +71,13 @@ public readonly record struct VectorViewport(int Width, int Height, Matrix2D Tra
   /// <summary>
   /// Fits a drawing into the largest raster of its own aspect ratio that the cap allows.
   /// </summary>
+  /// <param name="minX">Left edge of the drawing in its own units.</param>
+  /// <param name="minY">Top edge of the drawing in its own units.</param>
+  /// <param name="maxX">Right edge of the drawing in its own units.</param>
+  /// <param name="maxY">Bottom edge of the drawing in its own units.</param>
   /// <param name="preferredWidth">How wide the file says it is, in pixels; may exceed the cap.</param>
   /// <param name="preferredHeight">How tall the file says it is, in pixels; may exceed the cap.</param>
+  /// <param name="flipY">Whether the drawing's y axis points up, so it has to be turned over to raster rows.</param>
   public static VectorViewport FitCapped(double minX, double minY, double maxX, double maxY, double preferredWidth, double preferredHeight, bool flipY) {
     var (width, height) = Cap(preferredWidth, preferredHeight);
     return Fit(minX, minY, maxX, maxY, width, height, flipY);

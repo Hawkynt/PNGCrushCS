@@ -214,7 +214,6 @@ internal sealed class JxlVarDctIdctTests {
   /// <summary>BlockSize maps every defined enum value to a sensible (W, H).
   /// Mirrors libjxl's <c>AcStrategy::covered_blocks_x() * 8</c>,
   /// <c>covered_blocks_y() * 8</c>.</summary>
-  [Test]
   /// <remarks>
   /// A shape's name states its rows and then its columns, so the rectangular
   /// ones measure taller than they are wide: a sixteen-by-eight is eight pixels
@@ -222,6 +221,7 @@ internal sealed class JxlVarDctIdctTests {
   /// which handed the inverse transform every rectangle as its own transpose —
   /// the squares could not show it and nothing else looked.
   /// </remarks>
+  [Test]
   public void BlockSize_AllEnumValues_ReturnExpectedDimensions() {
     Assert.Multiple(() => {
       Assert.That(JxlVarDctIdct.BlockSize(JxlAcStrategyType.Dct8x8), Is.EqualTo((8, 8)));

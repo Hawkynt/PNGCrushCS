@@ -293,6 +293,10 @@ internal static class H265ConformanceDecoder {
   /// The picture hash of one decoded plane — clause D.3.19.
   /// </summary>
   /// <param name="type">0 MD5, 1 CRC, 2 checksum, as <c>hash_type</c> numbers them.</param>
+  /// <param name="plane">The plane's samples.</param>
+  /// <param name="width">Width of the plane in samples.</param>
+  /// <param name="height">Height of the plane in samples.</param>
+  /// <param name="depth">Bits each sample takes.</param>
   internal static byte[] PictureHash(int type, ushort[] plane, int width, int height, int depth) {
     var wide = depth > 8;
     switch (type) {

@@ -48,6 +48,7 @@ public sealed class Libjxl16BitParityTests {
     Assert.That(raw.Format, Is.EqualTo(PixelFormat.Rgb48));
   }
 
+  /// <param name="name">The fixture's name without extension.</param>
   /// <param name="allowed">In units of the 16-bit sample. Zero means identical.</param>
   [TestCase("cjxl_16bit_lossless", 0)]
   [TestCase("cjxl_16bit_lossy", 2)]

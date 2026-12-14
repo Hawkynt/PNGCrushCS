@@ -12,6 +12,8 @@ public static class AppleIIGSGraphics {
   public const int PaletteSize = ColorCount * 2;
 
   /// <summary>Reads a sixteen-colour palette, four bits a channel packed into two bytes.</summary>
+  /// <param name="data">The bytes holding the palette.</param>
+  /// <param name="offset">Where in <paramref name="data"/> the sixteen entries start.</param>
   /// <param name="reversed">
   /// Whether the entries are stored last first. The hardware's registers are addressed downwards,
   /// so a program that saved them by dumping the registers gets the palette back to front, and a

@@ -91,7 +91,7 @@ internal static class H261VlcTables {
   // Table 2/H.261 — MTYPE
   // ============================================================================================
 
-  /// <summary>Table 2 — macroblock type. The value indexes <see cref="H261MacroblockTypes.All"/>.</summary>
+  /// <summary>Table 2 — macroblock type. The value indexes <see cref="H261MacroblockType.All"/>.</summary>
   internal static readonly H263VlcTable MacroblockType = new(
     "Table 2/H.261 (MTYPE)",
     ("0001", 0),          // Intra

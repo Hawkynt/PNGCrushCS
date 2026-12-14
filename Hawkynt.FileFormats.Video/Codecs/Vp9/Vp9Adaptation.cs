@@ -76,6 +76,8 @@ internal static class Vp9Adaptation {
   /// <summary>
   /// Adapts the coefficient probabilities.
   /// </summary>
+  /// <param name="probabilities">The probabilities to adapt, in place.</param>
+  /// <param name="counts">How often each symbol was decoded in the frame.</param>
   /// <param name="updateFactor">
   /// 128 when the previous frame was a key frame and 112 otherwise. The frame after a key frame is
   /// allowed to move further because the tables it inherited were the format's defaults rather than

@@ -330,6 +330,9 @@ internal static class FFmpegOracle {
   /// arithmetic it stands for on a scattering of samples, and a film it touched would look like a
   /// decoder fault one level at a time.
   /// </remarks>
+  /// <param name="path">The file to decode.</param>
+  /// <param name="pixelFormat">FFmpeg's name for the pixel format to write.</param>
+  /// <param name="maxFrames">How many pictures to decode at most, or null for all.</param>
   /// <param name="tolerateDiagnostics">Hand the pictures back even when FFmpeg complained, for a damaged film
   /// whose undamaged part is what is being compared; the complaint is returned as the output.</param>
   /// <param name="withoutSimd">Decode with FFmpeg's plain C routines (<c>-cpuflags 0</c>), for the rare decoder

@@ -17,6 +17,9 @@ public static class MonochromePage {
   public static int BytesPerRow(int width) => (width + 7) >> 3;
 
   /// <summary>Unpacks a bitmap into a two-colour indexed image.</summary>
+  /// <param name="data">The bitmap, eight pixels a byte, rows padded to whole bytes.</param>
+  /// <param name="width">Width of the picture in pixels.</param>
+  /// <param name="height">Height of the picture in pixels.</param>
   /// <param name="inkIsWhite">
   /// Whether a set bit is white on black, as a scanner records it, rather than black on white paper.
   /// </param>

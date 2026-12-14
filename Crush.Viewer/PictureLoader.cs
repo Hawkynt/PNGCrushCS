@@ -41,6 +41,11 @@ internal sealed record Picture(
 
 /// <summary>When a picture's decode started and how long each step took, in milliseconds.</summary>
 /// <param name="Started">The <see cref="System.Diagnostics.Stopwatch"/> timestamp the decoder took the job at.</param>
+/// <param name="Read">Milliseconds spent reading the file's bytes.</param>
+/// <param name="Decode">Milliseconds spent decoding them into a picture.</param>
+/// <param name="Upright">Milliseconds spent turning the picture the way its orientation tag says.</param>
+/// <param name="Pages">Milliseconds spent gathering the file's further pages or frames.</param>
+/// <param name="Prepare">Milliseconds spent preparing the picture for the window.</param>
 internal readonly record struct PictureTimings(long Started, double Read, double Decode, double Upright, double Pages, double Prepare) {
   /// <summary>The timestamp the picture was ready to hand to the window.</summary>
   internal long Finished => this.Started + (long)((this.Read + this.Decode + this.Upright + this.Pages + this.Prepare) * System.Diagnostics.Stopwatch.Frequency / 1000);

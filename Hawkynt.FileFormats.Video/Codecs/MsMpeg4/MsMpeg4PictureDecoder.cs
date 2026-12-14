@@ -191,13 +191,17 @@ internal sealed class MsMpeg4PictureDecoder {
     return pattern;
   }
 
-  /// <summary>Reads the six blocks of an intra macroblock, in a picture of either type.</summary>
   /// <summary>WMV1 above its bit rate threshold: a coded macroblock restates its run-level table.</summary>
   private void _ReadMacroblockRunLevel(ref Mpeg4BitReader reader, int pattern) {
     if (this._header.PerMacroblockRunLevel && pattern != 0)
       this._blocks.UseRunLevelTable(MsMpeg4PictureHeader.ReadZeroOneOrTwo(ref reader));
   }
 
+  /// <summary>Reads the six blocks of an intra macroblock, in a picture of either type.</summary>
+  /// <param name="reader">The bit stream, positioned at the macroblock's blocks.</param>
+  /// <param name="address">The macroblock's address.</param>
+  /// <param name="pattern">The coded block pattern, one bit per block.</param>
+  /// <param name="predictCoefficients">Whether AC coefficients are predicted from a neighbour.</param>
   /// <param name="interIntraDirection">WMV1's stated prediction direction for an intra macroblock of a predicted picture, or -1.</param>
   private void _DecodeIntra(ref Mpeg4BitReader reader, int address, int pattern, bool predictCoefficients, int interIntraDirection = -1) {
     this._isDecoded[address] = true;

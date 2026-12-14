@@ -50,6 +50,9 @@ internal static class DnxHdCodingUnitDecoder {
   ];
 
   /// <summary>Decodes the coding unit's macroblocks into the planes.</summary>
+  /// <param name="unit">The coding unit's bytes.</param>
+  /// <param name="header">The frame header the unit belongs to.</param>
+  /// <param name="planes">Receive the decoded samples.</param>
   /// <param name="fieldOffset">First raster row of a classic field coding unit.</param>
   /// <param name="fieldStep">One for frame coding, two when weaving a classic field coding unit.</param>
   internal static void Decode(

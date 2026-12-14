@@ -130,10 +130,10 @@ internal sealed class AsfTestPacket {
 /// </remarks>
 internal static class AsfTestContainer {
 
-  /// <summary>The preroll <see cref="Build"/> states, which is the one ffmpeg writes.</summary>
+  /// <summary>The preroll <see cref="Build(string, IReadOnlyList{byte[]}, long, int)"/> states, which is the one ffmpeg writes.</summary>
   internal const long PREROLL = 3100L;
 
-  /// <summary>The fixed packet size <see cref="Build"/> states, which is the one ffmpeg writes.</summary>
+  /// <summary>The fixed packet size <see cref="Build(string, IReadOnlyList{byte[]}, long, int)"/> states, which is the one ffmpeg writes.</summary>
   internal const int PACKET_SIZE = 3200;
 
   /// <summary>100-nanosecond units in a second, which is what the format counts durations in.</summary>
@@ -169,6 +169,10 @@ internal static class AsfTestContainer {
   /// <param name="broadcast">Sets the broadcast flag, which makes the packet count meaningless.</param>
   /// <param name="declaredPacketCount">Overrides the packet count the header states.</param>
   /// <param name="title">The Content Description Object's Title, and the rest beside it.</param>
+  /// <param name="author">The Content Description Object's Author.</param>
+  /// <param name="copyright">Its Copyright.</param>
+  /// <param name="description">Its Description.</param>
+  /// <param name="rating">Its Rating.</param>
   /// <param name="descriptors">Extended Content Description entries as (name, data type, value).</param>
   /// <param name="languages">The Language List Object's entries, which streams refer to by position.</param>
   /// <param name="codecs">Codec List entries as (type, name, description).</param>
