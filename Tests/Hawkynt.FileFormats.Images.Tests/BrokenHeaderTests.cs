@@ -284,6 +284,40 @@ public sealed class BrokenHeaderTests {
 
   [Test]
   [Category("Unit")]
+  public void JpegLs_StatingSixteenMillionPixels_StopsWhereItsDataEnds() {
+    // The size field read as one little-endian word: 255 rows of 65344 pixels from a few hundred
+    // bytes. Every row past the data was decoded from zero padding, for seconds on end.
+    var jls = _Written(ImageFormat.JpegLs);
+    var sof = -1;
+    for (var i = 2; i + 9 < jls.Length; ++i)
+      if (jls[i] == 0xFF && jls[i + 1] == 0xF7) {
+        sof = i;
+        break;
+      }
+
+    Assert.That(sof, Is.GreaterThan(0), "the writer's frame header");
+    BinaryPrimitives.WriteUInt16BigEndian(jls.AsSpan(sof + 5), 255);
+    BinaryPrimitives.WriteUInt16BigEndian(jls.AsSpan(sof + 7), 65344);
+
+    // Sixteen million pixels are what they are; the memory for them is the picture's. The time spent
+    // decoding padding is not.
+    Exception? escaped = null;
+    var clock = System.Diagnostics.Stopwatch.StartNew();
+    var thread = new Thread(() => {
+      try {
+        _ = FormatRegistry.Read(jls);
+      } catch (Exception ex) {
+        escaped = ex;
+      }
+    }, 16 << 20) { IsBackground = true };
+    thread.Start();
+    Assert.That(thread.Join(_LIMIT), Is.True, $"read within {_LIMIT.TotalSeconds} s");
+    Assert.That(escaped, Is.Null, "the registry answers null rather than throwing");
+    Assert.That(clock.Elapsed, Is.LessThan(TimeSpan.FromSeconds(3)), "rows past the end of the data are not decoded");
+  }
+
+  [Test]
+  [Category("Unit")]
   public void TiffWithDirectoryOffsetPastTheEnd_DoesNotBreakDetection() {
     // A recogniser added its offset to two in 32 bits, wrapped, and threw out of every read.
     var tiff = _Written(ImageFormat.Tiff);
