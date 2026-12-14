@@ -10553,6 +10553,33 @@ Implements `IEquatable<HlsWriterOptions>`.
 | `SegmentFormat` | `HlsSegmentFormat SegmentFormat { get; init; }` | The container of every segment. |
 | `WriteMasterPlaylist` | `bool WriteMasterPlaylist { get; init; }` | Whether the first file written is a master playlist naming the media playlist as its one variant. |
 
+### Namespace `FileFormat.Hxvs`
+
+[`HxvsContainer`](#hxvscontainer)
+
+#### `HxvsContainer`
+
+Reads HXVS (AVC) and HXVT (HEVC) camera recordings with optional G.711 A-law sound.
+
+Implements `IVideoContainerReader<HxvsContainer>`, `IVideoFormatMetadata<HxvsContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Data` | `ReadOnlyMemory<byte> Data { get; }` | The recording, retained without copying when opened from an array. |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `FromBytes` | `static HxvsContainer FromBytes(byte[] data)` |  |
+| `FromFile` | `static HxvsContainer FromFile(FileInfo file)` |  |
+| `FromSpan` | `static HxvsContainer FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `Metadata` | `static VideoMetadata Metadata(HxvsContainer container)` |  |
+| `ReadPacketsFrom` | `static IEnumerable<CodedPacket> ReadPacketsFrom(HxvsContainer container, long timestamp)` | Walks packets beginning at the governing random-access point, or returns none before the first point. |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(HxvsContainer container)` | Walks coded access units and audio packets; same-timestamp video slices are joined. |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(HxvsContainer container, int streamIndex)` |  |
+| `ReadRecords` | `static IEnumerable<CodedPacket> ReadRecords(HxvsContainer container)` | Walks physical HXVF/HXAF records, excluding audio framing and the index. |
+| `Seek` | `static int? Seek(HxvsContainer container, long timestamp)` | Returns the file offset of the last random-access point at or before a millisecond timestamp. |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(HxvsContainer container)` |  |
+
 ### Namespace `FileFormat.Idcin`
 
 [`IdcinContainer`](#idcincontainer) · [`IdcinWriter`](#idcinwriter)
