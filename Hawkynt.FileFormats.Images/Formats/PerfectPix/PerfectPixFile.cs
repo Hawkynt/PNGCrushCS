@@ -190,11 +190,10 @@ public readonly record struct PerfectPixFile
     // A byte holds two pixels and each is drawn two screen positions wide, so a byte covers four
     // columns. The bytes are walked rather than the columns, and each field gets its own half of
     // the pair chosen for the pixel.
+    Span<int> first = stackalloc int[2];
+    Span<int> second = stackalloc int[2];
     for (var y = 0; y < height; ++y)
     for (var at = 0; at < stride; ++at) {
-      Span<int> first = stackalloc int[2];
-      Span<int> second = stackalloc int[2];
-
       for (var half = 0; half < 2; ++half) {
         var x = Math.Min(at * 4 + half * 2, width - 1);
         var source = (y * width + x) * 3;

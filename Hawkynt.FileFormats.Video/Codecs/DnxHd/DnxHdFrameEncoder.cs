@@ -175,9 +175,9 @@ internal sealed class DnxHdFrameEncoder {
   private int _MeasurePayload(double[] coefficients, int qscale) {
     long bytes = 0;
 
+    Span<int> prediction = stackalloc int[3];
     for (var mbY = 0; mbY < this._macroblockHeight; ++mbY) {
       var bits = 0L;
-      Span<int> prediction = stackalloc int[3];
       prediction.Clear();
 
       for (var mbX = 0; mbX < this._macroblockWidth; ++mbX) {

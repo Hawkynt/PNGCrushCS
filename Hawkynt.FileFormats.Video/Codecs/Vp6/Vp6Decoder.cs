@@ -610,6 +610,7 @@ internal sealed class Vp6Decoder {
     var vector = this._vectorCandidatePosition < 2 ? this._candidates[0] : Vp5MotionVector.Zero;
     int x = vector.X, y = vector.Y;
 
+    Span<byte> probabilities = stackalloc byte[7];
     for (var component = 0; component < 2; ++component) {
       var delta = 0;
       if (this._entropy.ReadBool(model.VectorDct[component]) != 0) {
@@ -621,7 +622,6 @@ internal sealed class Vp6Decoder {
         else
           delta |= 8;
       } else {
-        Span<byte> probabilities = stackalloc byte[7];
         for (var node = 0; node < 7; ++node)
           probabilities[node] = model.VectorPdv[component, node];
         delta = this._entropy.ReadTree(Vp5Tables.VectorAdjustmentTree, probabilities);

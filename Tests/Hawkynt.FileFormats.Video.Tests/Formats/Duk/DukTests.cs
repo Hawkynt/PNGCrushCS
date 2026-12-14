@@ -242,6 +242,7 @@ public sealed class DukTests {
     var offsets = new List<uint>();
     var sounds = new List<byte[]>();
     var pictures = new List<byte[]>();
+    Span<byte> lengths = stackalloc byte[8];
     for (var chunk = 0; chunk < 6; ++chunk) {
       var samples = 40 + chunk;
       var sound = new byte[10 + samples];
@@ -267,7 +268,6 @@ public sealed class DukTests {
       }
 
       offsets.Add((uint)duk.Position);
-      Span<byte> lengths = stackalloc byte[8];
       BinaryPrimitives.WriteUInt32BigEndian(lengths, (uint)sound.Length);
       BinaryPrimitives.WriteUInt32BigEndian(lengths[4..], (uint)picture.Count);
       duk.Write(lengths);

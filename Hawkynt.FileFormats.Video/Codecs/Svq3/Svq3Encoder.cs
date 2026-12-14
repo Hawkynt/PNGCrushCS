@@ -246,11 +246,11 @@ internal sealed class Svq3Encoder {
     int dcBits = 0, acBits = 0;
     var anyDc = false;
     var anyAc = false;
+    Span<double> mean = stackalloc double[4];
     for (var p = 0; p < 2; ++p) {
       var plane = p == 0 ? cb : cr;
       var prediction = p == 0 ? predictionCb : predictionCr;
       var residuals = new int[4][];
-      Span<double> mean = stackalloc double[4];
       ac[p] = new short[4][];
       for (var j = 0; j < 4; ++j) {
         int bx = 4 * (j & 1), by = 4 * (j >> 1);

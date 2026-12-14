@@ -188,9 +188,9 @@ public sealed class CanopusLosslessVideoEncoder : IVideoCodecEncoder<CanopusLoss
       alphaStatistics.ToArray(), redStatistics.ToArray(), greenStatistics.ToArray(), blueStatistics.ToArray(),
     };
 
+    Span<int> prediction = stackalloc int[4];
     for (var y = 0; y < this._stream.Height; ++y) {
       var rowAt = y * this._stream.Width * 4;
-      Span<int> prediction = stackalloc int[4];
       topLeft.CopyTo(prediction);
 
       for (var x = 0; x < this._stream.Width; ++x) {

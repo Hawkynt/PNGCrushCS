@@ -308,6 +308,7 @@ public sealed class VqaVideoEncoder : IVideoCodecEncoder<VqaVideoEncoder> {
     var entries = new Dictionary<VectorKey, int>();
     using var pointers = new MemoryStream();
     var usesReference = false;
+    Span<byte> command = stackalloc byte[2];
 
     for (var by = 0; by < this._blocksHigh; ++by) {
       var skipCount = 0;
@@ -331,7 +332,6 @@ public sealed class VqaVideoEncoder : IVideoCodecEncoder<VqaVideoEncoder> {
 
         var type = state.HasTransparency ? 4 : 3;
         usesReference |= state.HasTransparency;
-        Span<byte> command = stackalloc byte[2];
         BinaryPrimitives.WriteUInt16LittleEndian(command, (ushort)((type << 13) | entry));
         pointers.Write(command);
       }
@@ -420,9 +420,9 @@ public sealed class VqaVideoEncoder : IVideoCodecEncoder<VqaVideoEncoder> {
   }
 
   private static void _WriteSkip(Stream output, ref int count) {
+    Span<byte> command = stackalloc byte[2];
     while (count > 0) {
       var part = Math.Min(0x1fff, count);
-      Span<byte> command = stackalloc byte[2];
       BinaryPrimitives.WriteUInt16LittleEndian(command, checked((ushort)part));
       output.Write(command);
       count -= part;

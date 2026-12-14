@@ -23,12 +23,12 @@ internal static class EaForward {
     var basis = new double[64 * 64];
     Span<double> block = stackalloc double[64];
     Span<double> temporary = stackalloc double[64];
+    Span<double> row = stackalloc double[8];
     for (var k = 0; k < 64; ++k) {
       block.Clear();
       block[k] = 1;
       for (var i = 0; i < 8; ++i)
         _Transform(block, i, 8, temporary, i, 8);
-      Span<double> row = stackalloc double[8];
       for (var i = 0; i < 8; ++i) {
         _Transform(temporary, i * 8, 1, row, 0, 1);
         for (var x = 0; x < 8; ++x)
@@ -349,12 +349,12 @@ internal sealed class MadEncoder(int width, int height, int scale, int frameMill
     var writer = new MpegBitWriter();
     Span<int> samples = stackalloc int[64];
     Span<double> coefficients = stackalloc double[64];
+    Span<int> offsets = stackalloc int[6];
     var zigzag = EaTables.ZigZag;
 
     for (var row = 0; row < (height + 15) / 16; ++row)
       for (var column = 0; column < (width + 15) / 16; ++column) {
         if (!keyFrame) {
-          Span<int> offsets = stackalloc int[6];
           if (_Copyable(source, this._reference!, column, row, offsets)) {
             writer.WriteBit(1); // every block copied
             writer.WriteBit(0); // no motion, either way

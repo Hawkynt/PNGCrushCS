@@ -139,12 +139,12 @@ public static class BasisWriter {
       return [];
 
     using var body = new MemoryStream();
+    Span<byte> size = stackalloc byte[4];
     foreach (var (key, value) in keyValues) {
       var keyBytes = Encoding.UTF8.GetBytes(key);
       if (keyBytes.Length is 0 or > 255)
         throw new ArgumentException($"A .basis key must be 1 to 255 bytes long: \"{key}\".");
       body.WriteByte((byte)keyBytes.Length);
-      Span<byte> size = stackalloc byte[4];
       BasisHeader.WritePacked(size, 0, 4, (uint)value.Length);
       body.Write(size);
       body.Write(keyBytes);
