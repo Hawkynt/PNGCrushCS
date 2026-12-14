@@ -87,6 +87,14 @@
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="9.0.0" />
   </ItemGroup>
 
+  <!-- A broken file can claim a picture of billions of pixels, and a reader that believes it
+       allocates for it. Capping the managed heap at three quarters of the machine's memory turns that
+       into an OutOfMemoryException the decoder slot reports as a broken file, instead of the whole
+       desktop swapping until the kernel ends the viewer. -->
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.HeapHardLimitPercent" Value="75" />
+  </ItemGroup>
+
   <Import Project="..\build\CachePepper.targets" />
 
 </Project>

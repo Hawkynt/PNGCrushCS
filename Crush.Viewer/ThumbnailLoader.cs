@@ -51,6 +51,7 @@ internal sealed class ThumbnailLoader : IDisposable {
   private readonly int _decoders;
   private readonly Func<bool> _backgroundAllowed;
   private readonly Func<bool> _foregroundBusy;
+  private readonly TimeSpan _limit;
 
   /// <summary>The folder being decoded, or <c>null</c> when none is.</summary>
   /// <remarks>
@@ -76,6 +77,7 @@ internal sealed class ThumbnailLoader : IDisposable {
   /// Asked before starting on any thumbnail. The window answers yes while the full-size picture it is
   /// showing is still being decoded, so no thumbnail takes the processors that decode needs.
   /// </param>
+  /// <param name="limit">How long one file may take to decode before it is shown as broken; default <see cref="DefaultLimit"/>.</param>
   internal ThumbnailLoader(
     int edge,
     Action<IReadOnlyList<ThumbnailResult>> onDecoded,
@@ -83,7 +85,8 @@ internal sealed class ThumbnailLoader : IDisposable {
     ThumbnailCache? cache = null,
     int decoders = 0,
     Func<bool>? backgroundAllowed = null,
-    Func<bool>? foregroundBusy = null) {
+    Func<bool>? foregroundBusy = null,
+    TimeSpan limit = default) {
     this._edge = edge;
     this._onDecoded = onDecoded;
     this._toUiThread = toUiThread;
@@ -91,7 +94,11 @@ internal sealed class ThumbnailLoader : IDisposable {
     this._decoders = decoders > 0 ? decoders : Math.Max(1, Environment.ProcessorCount - 1);
     this._backgroundAllowed = backgroundAllowed ?? (() => true);
     this._foregroundBusy = foregroundBusy ?? (() => false);
+    this._limit = limit > TimeSpan.Zero ? limit : DefaultLimit;
   }
+
+  /// <summary>How long a thumbnail's file may take to decode before it is given up and shown as broken.</summary>
+  internal static readonly TimeSpan DefaultLimit = TimeSpan.FromSeconds(15);
 
   /// <summary>Abandons the folder being decoded and starts on a new one.</summary>
   internal void Start(IReadOnlyList<FileInfo> files) {
@@ -128,12 +135,15 @@ internal sealed class ThumbnailLoader : IDisposable {
 
   private void _Decode(Batch batch) {
     BackgroundPriority.Lower();
+    using var slot = new DecodeSlot(Thread.CurrentThread.Name ?? "Thumbnail decoder", background: true);
     while (batch.Take(out var index, out var file, out var deliver)) {
       if (!deliver) {
         // Background: only make sure the cache has it.
         try {
-          if (this._cache!.TryGet(file!, this._edge) == null && this._Make(file!) is { } made)
+          if (this._cache!.TryGet(file!, this._edge) == null && this._Make(file!, slot) is { } made)
             this._cache.Put(file!, this._edge, made);
+        } catch (Exception) {
+          // The cache could not be read or written; the thumbnail is made again when it is wanted.
         } finally {
           batch.BackgroundDone();
         }
@@ -141,17 +151,26 @@ internal sealed class ThumbnailLoader : IDisposable {
         continue;
       }
 
-      var thumbnail = this._cache?.TryGet(file!, this._edge);
-      if (thumbnail == null) {
-        thumbnail = this._Make(file!);
-        if (thumbnail != null)
-          this._cache?.Put(file!, this._edge, thumbnail);
+      int[]? cell;
+      try {
+        var thumbnail = this._cache?.TryGet(file!, this._edge);
+        if (thumbnail == null) {
+          thumbnail = this._Make(file!, slot);
+          if (thumbnail != null)
+            this._cache?.Put(file!, this._edge, thumbnail);
+        }
+
+        cell = thumbnail?.ToSquare(this._edge);
+      } catch (Exception) {
+        // Whatever went wrong with this file — the cache, memory for the cell — it is a broken cell,
+        // and the decoder goes on to the next.
+        cell = null;
       }
 
       if (batch.IsAbandoned)
         return;
 
-      batch.Results.Enqueue(new(index, thumbnail?.ToSquare(this._edge)));
+      batch.Results.Enqueue(new(index, cell));
       batch.Delivered(index);
       if (Interlocked.Exchange(ref batch.DrainPosted, 1) == 0)
         try {
@@ -163,11 +182,12 @@ internal sealed class ThumbnailLoader : IDisposable {
     }
   }
 
-  private Thumbnail? _Make(FileInfo file) {
+  private Thumbnail? _Make(FileInfo file, DecodeSlot slot) {
     try {
-      return ThumbnailDecoder.Decode(file, this._edge);
+      return slot.Run(() => ThumbnailDecoder.Decode(file, this._edge), this._limit);
     } catch (Exception) {
-      // A broken file is a cell showing that it is broken, never a stopped decoder.
+      // A broken file is a cell showing that it is broken, never a stopped decoder. That includes one
+      // that runs out of memory or time: the slot has left a slow decode behind and is ready again.
       return null;
     }
   }

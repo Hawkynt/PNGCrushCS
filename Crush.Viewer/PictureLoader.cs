@@ -96,8 +96,8 @@ internal sealed class PictureLoader : IDisposable {
   /// <summary>The files a reduced stand-in was tried for.</summary>
   private readonly HashSet<string> _reduced = new(StringComparer.Ordinal);
 
-  /// <summary>The thread decoding each full-size picture under way.</summary>
-  private readonly Dictionary<string, Thread> _decoding = new(StringComparer.Ordinal);
+  /// <summary>The slot decoding each full-size picture under way.</summary>
+  private readonly Dictionary<string, DecodeSlot> _decoding = new(StringComparer.Ordinal);
   private List<FileInfo> _wanted = [];
   private long _bytes;
   private bool _disposed;
@@ -223,14 +223,22 @@ internal sealed class PictureLoader : IDisposable {
       picture.Prepared?.Dispose();
   }
 
+  /// <summary>How long a full-size picture may take to decode before it is given up as broken.</summary>
+  internal static readonly TimeSpan PictureLimit = TimeSpan.FromSeconds(60);
+
+  /// <summary>How long a preview may take to decode before it is given up.</summary>
+  internal static readonly TimeSpan PreviewLimit = TimeSpan.FromSeconds(15);
+
   private void _Run(_Role role) {
     var preview = role is _Role.Preview or _Role.Reduced;
     var reduce = role == _Role.Reduced;
-    while (this._Take(role, out var file)) {
+    var limit = preview ? PreviewLimit : PictureLimit;
+    using var slot = new DecodeSlot(Thread.CurrentThread.Name ?? "Picture decoder", background: false);
+    while (this._Take(role, slot, out var file)) {
       Picture picture;
       var started = System.Diagnostics.Stopwatch.GetTimestamp();
       try {
-        picture = preview ? _DecodePreview(file, reduce) ?? (_Failed(file, null) with { IsPreview = true }) : Decode(file);
+        picture = slot.Run(() => preview ? _DecodePreview(file, reduce) ?? (_Failed(file, null) with { IsPreview = true }) : Decode(file), limit);
         var prepareFrom = System.Diagnostics.Stopwatch.GetTimestamp();
         if (picture.Raw != null)
           picture.Prepared = this._prepare(picture.Raw);
@@ -283,8 +291,9 @@ internal sealed class PictureLoader : IDisposable {
 
   /// <summary>Waits for the most wanted job of its kind not yet done; false once disposed.</summary>
   /// <param name="role">What the calling decoder works on.</param>
+  /// <param name="slot">Where the calling decoder runs its decodes.</param>
   /// <param name="file">The file to decode.</param>
-  private bool _Take(_Role role, out FileInfo file) {
+  private bool _Take(_Role role, DecodeSlot slot, out FileInfo file) {
     lock (this._gate)
       while (true) {
         if (this._disposed) {
@@ -333,11 +342,11 @@ internal sealed class PictureLoader : IDisposable {
             continue;
 
           this._inFlight.Add((key, _Role.Prefetch));
-          this._decoding[key] = Thread.CurrentThread;
+          this._decoding[key] = slot;
 
           // A prefetch is background work: below normal priority the decoder keeps it to this thread
           // rather than spreading it over the pool. Want raises it again if the picture is asked for.
-          Thread.CurrentThread.Priority = role == _Role.Foreground ? ThreadPriority.Normal : ThreadPriority.BelowNormal;
+          slot.Priority = role == _Role.Foreground ? ThreadPriority.Normal : ThreadPriority.BelowNormal;
           file = candidate;
           return true;
         }
@@ -433,6 +442,9 @@ internal sealed class PictureLoader : IDisposable {
     var stamp = _Stamp(file);
     var format = FormatRegistry.DetectFromFile(file);
     var entry = FormatRegistry.GetEntry(format);
+
+    if (ThumbnailDecoder.TooLarge(file))
+      return new(file, stamp, format, entry, null, null, 1, false, $"it states more than {ThumbnailDecoder.MaxPixels:N0} pixels, more than there is memory to decode");
 
     RawImage? raw = null;
     var orientation = 1;
