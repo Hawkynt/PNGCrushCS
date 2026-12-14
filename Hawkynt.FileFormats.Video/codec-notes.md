@@ -6135,7 +6135,7 @@ Measured on `avi/test_vodei.avi` from samples.ffmpeg.org, whose own note calls i
 
 Rung 1: converted FFmpeg's [AVS decoder](https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/avs.c) and [demuxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/avs.c), copyright 2006 Aurelien Jacobs, LGPL-2.1-or-later. See the notice beside the decoder and the [packet and container specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/CreatureShockAvs/SPEC.md).
 The fixed geometry is 318x198; the four vector modes are tested with hand-built dictionaries and row-padded change maps. Full-palette intra encoding is exact only within the stated six-bit palette and 256-vector limits.
-An FFmpeg comparison test checks two generated pictures and separate corpus tests read OUTATIME.AVS, INT0_0.AVS and THEEND.AVS when supplied via `CREATURE_SHOCK_AVS_CORPUS`. No frame count, timing, pixel comparison or performance measurement has yet been obtained; Oracle remains none. VOC payloads are currently opaque and full container/audio support is tracked by #1189.
+An FFmpeg comparison test checks two generated pictures and separate corpus tests read OUTATIME.AVS, INT0_0.AVS and THEEND.AVS when supplied via `CREATURE_SHOCK_AVS_CORPUS`. No frame count, timing, pixel comparison or performance measurement has yet been obtained; Oracle remains none. VOC type 1/2 headers and payloads can span AVS chunks: the demuxer hands out unsigned 8-bit mono PCM and sample-based timestamps. The sound parser follows FFmpeg's libavformat/voc_packet.c (same author and licence). Other VOC types, nonzero packing and rate changes are refused. Audio mux, game-data remux and independent audio measurements remain #1189.
 
 ## 📜 License
 
