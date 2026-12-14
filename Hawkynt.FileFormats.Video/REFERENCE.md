@@ -122,6 +122,139 @@ Implements `IVideoContainerWriter<ApvVideoWriter>`, `IVideoFormatMetadata<ApvVid
 | `Finish` | `byte[] Finish()` |  |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
+### Namespace `FileFormat.Arriraw`
+
+[`ArrirawCameraMetadata`](#arrirawcamerametadata) · [`ArrirawCameraPosition`](#arrirawcameraposition) · [`ArrirawCameraState`](#arrirawcamerastate) · [`ArrirawContainer`](#arrirawcontainer) · [`ArrirawFrame`](#arrirawframe) · [`ArrirawFrameCapture`](#arrirawframecapture) · [`ArrirawLensConfiguration`](#arrirawlensconfiguration)
+
+#### `ArrirawCameraMetadata`
+
+Reads RDD 55 camera state sets carried by an MXF supplemental data packet.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ReadCameraPositions` | `static IEnumerable<ArrirawCameraPosition> ReadCameraPositions(ReadOnlyMemory<byte> packet)` | Enumerates camera position and orientation sets in storage order. |
+| `ReadFrameCaptures` | `static IEnumerable<ArrirawFrameCapture> ReadFrameCaptures(ReadOnlyMemory<byte> packet)` | Enumerates frame capture sets in a supplemental data packet in storage order. |
+| `ReadLensConfigurations` | `static IEnumerable<ArrirawLensConfiguration> ReadLensConfigurations(ReadOnlyMemory<byte> packet)` | Enumerates lens configuration sets in storage order. |
+
+#### `ArrirawCameraPosition`
+
+Position and orientation measurements carried by an RDD 55 supplemental data set.
+
+Inherits `ArrirawCameraState`. Implements `IEquatable<ArrirawCameraPosition>`, `IEquatable<ArrirawCameraState>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ArrirawCameraPosition` | `ArrirawCameraPosition()` |  |
+| `CoordinateReferenceSystem` | `string CoordinateReferenceSystem { get; }` | Identifier of the geodetic reference system. |
+| `Pan` | `float? Pan { get; }` | Camera pan in degrees. |
+| `Roll` | `float? Roll { get; }` | Camera roll in degrees. |
+| `Tilt` | `float? Tilt { get; }` | Camera tilt in degrees. |
+| `XCoordinate` | `float? XCoordinate { get; }` | Second horizontal coordinate in the recorded reference system. |
+| `YCoordinate` | `float? YCoordinate { get; }` | First horizontal coordinate in the recorded reference system. |
+| `ZCoordinate` | `float? ZCoordinate { get; }` | Vertical coordinate in the recorded reference system. |
+
+#### `ArrirawCameraState`
+
+Common fields of the RDD 55 camera system state sets.
+
+Implements `IEquatable<ArrirawCameraState>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ArrirawCameraState` | `protected ArrirawCameraState()` |  |
+| `CreationTimestamp` | `ReadOnlyMemory<byte> CreationTimestamp { get; }` | Original optional ten-byte IEEE 1588 timestamp, or empty if absent. |
+| `DataStreamId` | `Guid? DataStreamId { get; }` | Identifier of the originating data stream. |
+| `EncodedSet` | `ReadOnlyMemory<byte> EncodedSet { get; }` | The entire original KLV set, including any unknown properties. |
+
+#### `ArrirawContainer`
+
+Read-only legacy ARRIRAW and direct-HDE frame files.
+
+Implements `IVideoContainerReader<ArrirawContainer>`, `IVideoFormatMetadata<ArrirawContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` | Supported file extensions. |
+| `FirstFrame` | `ArrirawFrame FirstFrame { get; }` | Metadata and image data of the first frame. |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` | Legacy frame file extension. |
+| `FromBytes` | `static ArrirawContainer FromBytes(byte[] data)` | Open a single frame without copying its input array. |
+| `FromFile` | `static ArrirawContainer FromFile(FileInfo file)` | Open a single frame file. |
+| `FromSequence` | `static ArrirawContainer FromSequence(FileInfo file)` | Open the contiguous sequence sharing the selected frame's prefix and numeric suffix width. |
+| `FromSpan` | `static ArrirawContainer FromSpan(ReadOnlySpan<byte> data)` | Open a single frame from a copied span. |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` | Check the legacy ARRI or CDXA magic and byte-order marker. |
+| `Metadata` | `static VideoMetadata Metadata(ArrirawContainer container)` | Describe the picture stream in the common metadata model. |
+| `ReadFrames` | `IEnumerable<ArrirawFrame> ReadFrames()` | Enumerate individual frames and their metadata in sequence order. |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(ArrirawContainer container)` | Enumerate independently coded pictures without unpacking their photosites. |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(ArrirawContainer container, int streamIndex)` | Enumerate packets for the selected stream. |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(ArrirawContainer container)` | Describe the single ARRIRAW picture stream. |
+
+#### `ArrirawFrame`
+
+A legacy version-3 ARRIRAW or bounded direct-HDE frame, with original metadata and opaque image payload.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ExposureIndex` | `uint? ExposureIndex { get; }` | Camera exposure index, if stated. |
+| `FocalLengthMicrometers` | `uint? FocalLengthMicrometers { get; }` | Lens focal length in micrometers, if stated. |
+| `FocusDistance` | `uint? FocusDistance { get; }` | Lens focus distance; `MaxValue` means infinity, null means unknown. |
+| `FocusUnit` | `uint? FocusUnit { get; }` | Lens focus distance unit, if stated. |
+| `Header` | `ReadOnlyMemory<byte> Header { get; }` | Original 4096-byte header, including unrecognized metadata. |
+| `Height` | `int Height { get; }` | Stored image height in photosites. |
+| `ImageData` | `ReadOnlyMemory<byte> ImageData { get; }` | Opaque packed photosites or HDE bitstream, without the header or look curve. |
+| `IsHde` | `bool IsHde { get; }` | Whether the frame carries a direct HDE bitstream rather than packed photosites. |
+| `LensModel` | `string LensModel { get; }` | Lens model as recorded by the camera, if stated. |
+| `LookCurve` | `ReadOnlyMemory<byte> LookCurve { get; }` | Original optional look curve bytes. |
+| `MasterTimecodeBase` | `uint? MasterTimecodeBase { get; }` | Original master timecode base field, if stated. |
+| `MasterTimecodeDropFrame` | `uint? MasterTimecodeDropFrame { get; }` | Original master timecode drop-frame field, if stated. |
+| `MasterTimecodeFrameCounter` | `uint? MasterTimecodeFrameCounter { get; }` | Master timecode frame counter, if stated. |
+| `MasterTimecode` | `uint? MasterTimecode { get; }` | Original packed master timecode word, if stated. |
+| `ProjectFramesPerSecondMilli` | `uint? ProjectFramesPerSecondMilli { get; }` | Project frame rate in thousandths of a frame per second, if stated. |
+| `SensorFramesPerSecondMilli` | `uint? SensorFramesPerSecondMilli { get; }` | Sensor frame rate in thousandths of a frame per second, if stated. |
+| `WhiteBalanceKelvin` | `uint? WhiteBalanceKelvin { get; }` | White-balance color temperature, in kelvin, if stated. |
+| `Width` | `int Width { get; }` | Stored image width in photosites. |
+
+#### `ArrirawFrameCapture`
+
+Camera settings for one frame capture, from an RDD 55 supplemental data set.
+
+Inherits `ArrirawCameraState`. Implements `IEquatable<ArrirawCameraState>`, `IEquatable<ArrirawFrameCapture>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ArrirawFrameCapture` | `ArrirawFrameCapture()` |  |
+| `AveragedFrames` | `uint? AveragedFrames { get; }` | Number of sensor frames averaged for this picture. |
+| `ColorTemperature` | `ushort? ColorTemperature { get; }` | White balance color temperature in kelvin. |
+| `ExposureIndex` | `uint? ExposureIndex { get; }` | Exposure index selected on the camera. |
+| `ExposureTime` | `Rational? ExposureTime { get; }` | Exposure duration in seconds. |
+| `ImageChecksum` | `uint? ImageChecksum { get; }` | Recorded checksum; its algorithm is specified separately by the clip descriptor. |
+| `NdFilterDensity` | `float? NdFilterDensity { get; }` | Optical density of the neutral density filter. |
+| `NdFilterIndex` | `ushort? NdFilterIndex { get; }` | Camera-specific neutral density filter index. |
+| `SensorSampleRate` | `Rational? SensorSampleRate { get; }` | Sensor sampling rate, before averaging; Unknown if explicitly undefined. |
+| `Tint` | `float? Tint { get; }` | Green/magenta correction. |
+
+#### `ArrirawLensConfiguration`
+
+Lens settings and raw encoders carried by an RDD 55 supplemental data set.
+
+Inherits `ArrirawCameraState`. Implements `IEquatable<ArrirawCameraState>`, `IEquatable<ArrirawLensConfiguration>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ArrirawLensConfiguration` | `ArrirawLensConfiguration()` |  |
+| `AxialEffectiveFocalLength` | `int? AxialEffectiveFocalLength { get; }` | Effective focal length in micrometers. |
+| `AxialNominalFocalLength` | `int? AxialNominalFocalLength { get; }` | Nominal focal length in micrometers. |
+| `EntrancePupilOffset` | `int? EntrancePupilOffset { get; }` | Entrance pupil offset in micrometers; -1 is infinity. |
+| `FocusDistanceImperial` | `int? FocusDistanceImperial { get; }` | Focus distance in thousandths of an inch; -1 is infinity. |
+| `FocusDistanceMetric` | `int? FocusDistanceMetric { get; }` | Focus distance in millimeters; -1 is infinity. |
+| `LensRawEncoderValueFocalLength` | `uint? LensRawEncoderValueFocalLength { get; }` | Raw focal length lens encoder. |
+| `LensRawEncoderValueFocus` | `uint? LensRawEncoderValueFocus { get; }` | Raw focus lens encoder. |
+| `LensRawEncoderValueIris` | `uint? LensRawEncoderValueIris { get; }` | Raw iris lens encoder. |
+| `LinearIris` | `int? LinearIris { get; }` | Linear T-stop in thousandths; -2 means closed, -3 nearly closed. |
+| `MotorRawEncoderValueFocalLength` | `uint? MotorRawEncoderValueFocalLength { get; }` | Raw focal length motor encoder. |
+| `MotorRawEncoderValueFocus` | `uint? MotorRawEncoderValueFocus { get; }` | Raw focus motor encoder. |
+| `MotorRawEncoderValueIris` | `uint? MotorRawEncoderValueIris { get; }` | Raw iris motor encoder. |
+| `OpticalImageStabilization` | `bool? OpticalImageStabilization { get; }` | Whether optical stabilization was applied. |
+
 ### Namespace `FileFormat.Asf`
 
 [`AsfContainer`](#asfcontainer) · [`AsfReader`](#asfreader) · [`AsfWriter`](#asfwriter)
