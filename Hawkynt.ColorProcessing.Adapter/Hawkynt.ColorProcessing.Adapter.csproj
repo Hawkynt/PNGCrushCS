@@ -32,7 +32,7 @@
        windows-only target framework into the build and it stops with NETSDK1136, which is the reason
        the references below were written by hand in the first place. PackageDownload only puts the
        package in the cache. Nothing is referenced by it, no target framework is negotiated, and the
-       references below go on picking the netcoreapp3.1 asset themselves.
+       references below go on picking the asset they name themselves.
 
        Checked by building against an empty package directory: without these two lines the build
        fails exactly as the agent's did, with them it succeeds. -->
@@ -41,27 +41,43 @@
     <PackageDownload Include="FrameworkExtensions.Backports" Version="[1.0.0.1347]" />
   </ItemGroup>
 
-  <!-- The package's netcoreapp3.1 asset carries the whole of Hawkynt.ColorProcessing and is not
-       tied to Windows; only its Bitmap glue is, and this project replaces that. Referencing the
-       assembly directly rather than the package avoids the package's own windows-only target
-       framework, which would force the whole build back onto Windows. -->
+  <!-- The package's net8.0 asset carries the whole of Hawkynt.ColorProcessing and only its Bitmap glue
+       is tied to Windows; this project replaces that glue. Referencing the assembly directly rather
+       than the package avoids the package's windows-only target framework, which would force the
+       whole build back onto Windows.
+
+       The net8.0 asset rather than the netcoreapp3.1 one, which this used to take: the older target
+       has no static abstract interface members, so that build creates every colour through
+       reflection (Type.GetMethod) and compiled expression trees. A trimmed native-code build keeps
+       neither the metadata those look up nor a way to compile the expressions, and every quantizer,
+       ditherer and pixel-art scaler failed in the native viewer with "Type Bgra8888 does not have a
+       public static Create(Byte, Byte, Byte, Byte) method". The net8.0 build calls the same members
+       directly, which is also faster under the JIT.
+
+       That asset is stamped SupportedOSPlatform("Windows7.0") because the package built it for a
+       windows target framework, and the platform analyzer repeats that on every call (CA1416). The
+       claim is about the Bitmap glue, which nothing here calls; the colour code itself is plain
+       managed arithmetic and runs on any platform, which the test suite exercises on Linux. -->
+  <PropertyGroup>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+
   <ItemGroup>
     <Reference Include="System.Drawing.Extensions">
-      <HintPath>$(FrameworkExtensionsPackageRoot)frameworkextensions.system.drawing/1.0.1.1347/lib/netcoreapp3.1/System.Drawing.Extensions.dll</HintPath>
+      <HintPath>$(FrameworkExtensionsPackageRoot)frameworkextensions.system.drawing/1.0.1.1347/lib/net8.0-windows7.0/System.Drawing.Extensions.dll</HintPath>
       <Private>true</Private>
     </Reference>
 
-    <!-- The netcoreapp3.1 asset of Backports, not the net8.0 one. The colour library was compiled
-         against the older target, where the polyfills its inner loops call are real types; on a
-         modern runtime those APIs exist in the framework, so that build of Backports drops them and
-         the calls fail to bind at run time. Pinning the asset keeps the two in step. -->
+    <!-- The Backports build the colour library was compiled against. Its polyfills differ between
+         target frameworks, so a build of Backports for another one can lack a member the colour
+         library calls; pinning the asset keeps the two in step. -->
     <Reference Include="Backports">
-      <HintPath>$(FrameworkExtensionsPackageRoot)frameworkextensions.backports/1.0.0.1347/lib/netcoreapp3.1/Backports.dll</HintPath>
+      <HintPath>$(FrameworkExtensionsPackageRoot)frameworkextensions.backports/1.0.0.1347/lib/net8.0/Backports.dll</HintPath>
       <Private>true</Private>
     </Reference>
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="$(FrameworkExtensionsPackageRoot)frameworkextensions.backports/1.0.0.1347/lib/netcoreapp3.1/Backports.dll" CopyToOutputDirectory="Always" Link="Backports.dll" Visible="false" />
+    <None Include="$(FrameworkExtensionsPackageRoot)frameworkextensions.backports/1.0.0.1347/lib/net8.0/Backports.dll" CopyToOutputDirectory="Always" Link="Backports.dll" Visible="false" />
   </ItemGroup>
 </Project>
