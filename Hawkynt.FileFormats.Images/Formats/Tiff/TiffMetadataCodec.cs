@@ -107,49 +107,36 @@ public static class TiffMetadataCodec {
     return null;
   }
 
-  /// <summary>Writes every facet the format can hold onto the directory being built.</summary>
+  /// <summary>The directory entries for every facet the format can hold.</summary>
   /// <remarks>
-  /// The tags go on before the pixels because a TIFF directory is written once, when the strips are
-  /// flushed, and a field set afterwards would not reach the file.
-  /// <para/>
   /// EXIF is deliberately not written back as a sub-IFD. Reading takes the picture's own IFD0 as the
   /// EXIF it is, so writing it again as a nested copy would put every tag in the file twice — once
   /// where the format keeps it and once inside a pointer — and the two would then disagree the
   /// moment anything edited one of them. What EXIF carries that this format has a place for is
   /// written to that place instead.
   /// </remarks>
-  internal static void Apply(ImageMetadata metadata, BitMiracle.LibTiff.Classic.Tiff tiff) {
+  internal static IEnumerable<TiffEncoder.Field> Fields(ImageMetadata metadata) {
     ArgumentNullException.ThrowIfNull(metadata);
-    ArgumentNullException.ThrowIfNull(tiff);
 
-    _SetText(tiff, BitMiracle.LibTiff.Classic.TiffTag.IMAGEDESCRIPTION, TextFor(metadata, "Description"));
-    _SetText(tiff, BitMiracle.LibTiff.Classic.TiffTag.SOFTWARE, TextFor(metadata, "Software"));
-    _SetText(tiff, BitMiracle.LibTiff.Classic.TiffTag.ARTIST, TextFor(metadata, "Author"));
-    _SetText(tiff, BitMiracle.LibTiff.Classic.TiffTag.COPYRIGHT, TextFor(metadata, "Copyright"));
+    foreach (var (tag, keyword) in new[] { (TagImageDescription, "Description"), (TagSoftware, "Software"), (TagArtist, "Author"), (TagCopyright, "Copyright") })
+      if (TextFor(metadata, keyword) is { Length: > 0 } text)
+        yield return TiffEncoder.Field.Ascii(tag, text);
 
     if (metadata.XmpPacket is { Length: > 0 } xmp)
-      tiff.SetField(BitMiracle.LibTiff.Classic.TiffTag.XMLPACKET, xmp.Length, xmp);
+      yield return TiffEncoder.Field.Bytes(TagXmp, TiffEncoder.TypeByte, xmp);
 
     if (metadata.IccProfile is { Length: > 0 } icc)
-      tiff.SetField(BitMiracle.LibTiff.Classic.TiffTag.ICCPROFILE, icc.Length, icc);
+      yield return TiffEncoder.Field.Bytes(TagIcc, TiffEncoder.TypeUndefined, icc);
 
-    if (metadata.Iptc != null) {
-      var iptc = IptcCodec.ToPhotoshopSegment(metadata.Iptc);
-      if (iptc.Length > 0)
-        tiff.SetField(BitMiracle.LibTiff.Classic.TiffTag.RICHTIFFIPTC, iptc.Length, iptc);
-    }
+    if (metadata.Iptc != null && IptcCodec.ToPhotoshopSegment(metadata.Iptc) is { Length: > 0 } iptc)
+      yield return TiffEncoder.Field.Bytes(TagIptc, TiffEncoder.TypeUndefined, iptc);
 
     // Both or neither: a file stating one density and not the other says nothing usable, and the
     // unit belongs with them or the numbers are read as a ratio.
     if (metadata.DpiX is > 0 and var x && metadata.DpiY is > 0 and var y) {
-      tiff.SetField(BitMiracle.LibTiff.Classic.TiffTag.RESOLUTIONUNIT, BitMiracle.LibTiff.Classic.ResUnit.INCH);
-      tiff.SetField(BitMiracle.LibTiff.Classic.TiffTag.XRESOLUTION, x);
-      tiff.SetField(BitMiracle.LibTiff.Classic.TiffTag.YRESOLUTION, y);
+      yield return TiffEncoder.Field.Short(TagResolutionUnit, _UnitInch);
+      yield return TiffEncoder.Field.Rational(TagXResolution, x);
+      yield return TiffEncoder.Field.Rational(TagYResolution, y);
     }
-  }
-
-  private static void _SetText(BitMiracle.LibTiff.Classic.Tiff tiff, BitMiracle.LibTiff.Classic.TiffTag tag, string? value) {
-    if (!string.IsNullOrEmpty(value))
-      tiff.SetField(tag, value);
   }
 }

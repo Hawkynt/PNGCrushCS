@@ -10,8 +10,7 @@ namespace FileFormat.Jpeg;
 /// stores coefficients in zigzag order — then delegates the byte-stream emit to
 /// <see cref="JpegCoefficientWriter"/>.
 ///
-/// Exists because <c>BitMiracle.LibJpeg.NET</c> raises "Not implemented yet" for 4:2:2
-/// chroma subsampling. This encoder fills that gap and supports all three modes uniformly.
+/// Handles 4:4:4, 4:2:2 and 4:2:0 chroma subsampling the same way.
 /// </summary>
 internal static class JpegManagedEncoder {
 

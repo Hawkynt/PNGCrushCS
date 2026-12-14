@@ -17,6 +17,8 @@ internal static class TiffConstants {
   public const ushort TagPlanarConfig = 284;
   public const ushort TagPredictor = 317;
   public const ushort TagColorMap = 320;
+  public const ushort TagExtraSamples = 338;
+  public const ushort ExtraSampleUnassociatedAlpha = 2;
   public const ushort TagTileWidth = 322;
   public const ushort TagTileLength = 323;
   public const ushort TagTileOffsets = 324;
@@ -65,4 +67,5 @@ internal static class TiffConstants {
   public const ushort ByteOrderLE = 0x4949; // "II"
   public const ushort ByteOrderBE = 0x4D4D; // "MM"
   public const ushort MagicNumber = 42;
+  public const ushort BigTiffMagicNumber = 43;
 }

@@ -1,9 +1,5 @@
 using System;
-using System.IO;
-using BitMiracle.LibTiff.Classic;
-using Compression.Core;
-using LibTiff = BitMiracle.LibTiff.Classic.Tiff;
-
+using System.Collections.Generic;
 using FileFormat.Core;
 
 namespace FileFormat.Tiff;
@@ -14,104 +10,18 @@ public static class TiffWriter {
   public static byte[] ToBytes(TiffFile file, TiffCompression compression = TiffCompression.None,
     TiffPredictor predictor = TiffPredictor.None, int stripRowCount = 1, int zopfliIterations = 15,
     int tileWidth = 0, int tileHeight = 0) {
-    if (file.Pages.Count == 0) {
-      var photometric = _DeterminePhotometric(file.ColorMap, file.SamplesPerPixel);
-      return Assemble(
-        file.PixelData, file.Width, file.Height, file.Metadata,
-        file.SamplesPerPixel, file.BitsPerSample,
-        compression, predictor, stripRowCount, zopfliIterations,
-        photometric, file.ColorMap,
-        tileWidth, tileHeight
-      );
-    }
+    var pages = new List<TiffEncoder.Page> {
+      _Page(file.PixelData, file.Width, file.Height, file.Metadata, file.SamplesPerPixel, file.BitsPerSample,
+        compression, predictor, stripRowCount, zopfliIterations, _DeterminePhotometric(file.ColorMap, file.SamplesPerPixel),
+        file.ColorMap, tileWidth, tileHeight),
+    };
 
-    return _AssembleMultiPage(file, compression, predictor, stripRowCount, zopfliIterations, tileWidth, tileHeight);
-  }
+    foreach (var page in file.Pages)
+      pages.Add(_Page(page.PixelData, page.Width, page.Height, null, page.SamplesPerPixel, page.BitsPerSample,
+        compression, predictor, stripRowCount, zopfliIterations, _DeterminePhotometric(page.ColorMap, page.SamplesPerPixel),
+        page.ColorMap, tileWidth, tileHeight));
 
-  private static byte[] _AssembleMultiPage(TiffFile file, TiffCompression compression, TiffPredictor predictor,
-    int stripRowCount, int zopfliIterations, int tileWidth, int tileHeight) {
-    using var ms = new MemoryStream();
-    using var tiff = LibTiff.ClientOpen("output", "w", ms, new TiffStream());
-
-    // Write first page (from TiffFile's own properties)
-    _WriteDirectory(tiff, file.Metadata, file.PixelData, file.Width, file.Height, file.SamplesPerPixel, file.BitsPerSample,
-      compression, predictor, stripRowCount, zopfliIterations,
-      _DeterminePhotometric(file.ColorMap, file.SamplesPerPixel), file.ColorMap, tileWidth, tileHeight);
-    tiff.WriteDirectory();
-
-    // Write additional pages
-    foreach (var page in file.Pages) {
-      _WriteDirectory(tiff, null, page.PixelData, page.Width, page.Height, page.SamplesPerPixel, page.BitsPerSample,
-        compression, predictor, stripRowCount, zopfliIterations,
-        _DeterminePhotometric(page.ColorMap, page.SamplesPerPixel), page.ColorMap, tileWidth, tileHeight);
-      tiff.WriteDirectory();
-    }
-
-    tiff.Flush();
-    return ms.ToArray();
-  }
-
-  private static void _WriteDirectory(LibTiff tiff, ImageMetadata? metadata, byte[] pixelData, int width, int height,
-    int samplesPerPixel, int bitsPerSample, TiffCompression compression, TiffPredictor predictor,
-    int stripRowCount, int zopfliIterations, ushort photometric, byte[]? colorMap,
-    int tileWidth, int tileHeight) {
-    tiff.SetField(TiffTag.IMAGEWIDTH, width);
-    tiff.SetField(TiffTag.IMAGELENGTH, height);
-    tiff.SetField(TiffTag.SAMPLESPERPIXEL, samplesPerPixel);
-    tiff.SetField(TiffTag.BITSPERSAMPLE, bitsPerSample);
-    tiff.SetField(TiffTag.ORIENTATION, Orientation.TOPLEFT);
-
-    // While the directory is still open. Set before it is started, the fields do not reach the file.
-    if (metadata != null)
-      TiffMetadataCodec.Apply(metadata, tiff);
-    tiff.SetField(TiffTag.PHOTOMETRIC, (Photometric)photometric);
-    tiff.SetField(TiffTag.PLANARCONFIG, PlanarConfig.CONTIG);
-
-    var isTiled = tileWidth > 0 && tileHeight > 0;
-    if (isTiled) {
-      tiff.SetField(TiffTag.TILEWIDTH, tileWidth);
-      tiff.SetField(TiffTag.TILELENGTH, tileHeight);
-    } else {
-      tiff.SetField(TiffTag.ROWSPERSTRIP, stripRowCount);
-    }
-
-    var libTiffCompression = _MapCompression(compression);
-    tiff.SetField(TiffTag.COMPRESSION, libTiffCompression);
-
-    if (predictor == TiffPredictor.HorizontalDifferencing &&
-        compression is not (TiffCompression.None or TiffCompression.PackBits))
-      tiff.SetField(TiffTag.PREDICTOR, Predictor.HORIZONTAL);
-
-    if (colorMap != null && photometric == (ushort)Photometric.PALETTE) {
-      var paletteSize = 1 << bitsPerSample;
-      var redMap = new ushort[paletteSize];
-      var greenMap = new ushort[paletteSize];
-      var blueMap = new ushort[paletteSize];
-
-      for (var i = 0; i < paletteSize && i * 3 + 2 < colorMap.Length; ++i) {
-        redMap[i] = (ushort)(colorMap[i * 3] * 257);
-        greenMap[i] = (ushort)(colorMap[i * 3 + 1] * 257);
-        blueMap[i] = (ushort)(colorMap[i * 3 + 2] * 257);
-      }
-
-      tiff.SetField(TiffTag.COLORMAP, redMap, greenMap, blueMap);
-    }
-
-    var bytesPerRow = (width * samplesPerPixel * bitsPerSample + 7) / 8;
-    for (var row = 0; row < height; ++row) {
-      var rowOffset = row * bytesPerRow;
-      var rowData = new byte[bytesPerRow];
-      pixelData.AsSpan(rowOffset, Math.Min(bytesPerRow, pixelData.Length - rowOffset)).CopyTo(rowData.AsSpan(0));
-      tiff.WriteScanline(rowData, row);
-    }
-  }
-
-  private static ushort _DeterminePhotometric(byte[]? colorMap, int samplesPerPixel) {
-    if (colorMap != null)
-      return (ushort)Photometric.PALETTE;
-    if (samplesPerPixel == 1)
-      return (ushort)Photometric.MINISBLACK;
-    return (ushort)Photometric.RGB;
+    return TiffEncoder.Write(pages);
   }
 
   internal static byte[] Assemble(
@@ -129,184 +39,150 @@ public static class TiffWriter {
     byte[]? colorMap = null,
     int tileWidth = 0,
     int tileHeight = 0
-  ) {
-    using var ms = new MemoryStream();
-    using var tiff = LibTiff.ClientOpen("output", "w", ms, new TiffStream());
+  ) => TiffEncoder.Write([
+    _Page(pixelData, width, height, metadata, samplesPerPixel, bitsPerSample, compression, predictor, stripRowCount,
+      zopfliIterations, photometric, colorMap, tileWidth, tileHeight),
+  ]);
 
-    tiff.SetField(TiffTag.IMAGEWIDTH, width);
-    tiff.SetField(TiffTag.IMAGELENGTH, height);
-    tiff.SetField(TiffTag.SAMPLESPERPIXEL, samplesPerPixel);
-    tiff.SetField(TiffTag.BITSPERSAMPLE, bitsPerSample);
-    tiff.SetField(TiffTag.ORIENTATION, Orientation.TOPLEFT);
+  private static TiffEncoder.Page _Page(byte[] pixelData, int width, int height, ImageMetadata? metadata,
+    int samplesPerPixel, int bitsPerSample, TiffCompression compression, TiffPredictor predictor,
+    int stripRowCount, int zopfliIterations, ushort photometric, byte[]? colorMap, int tileWidth, int tileHeight) {
+    if (width <= 0 || height <= 0)
+      throw new ArgumentException($"A TIFF page needs a positive size, not {width} x {height}.");
 
-    // A single-page file comes through here and not through the multi-page path, so the tags have to
-    // go on in both places or a one-page TIFF is written without any of them.
+    var tiled = tileWidth > 0 && tileHeight > 0;
+    if (!tiled && stripRowCount <= 0)
+      stripRowCount = height;
+
+    // Differencing is defined for whole-byte samples; libtiff refuses it for narrower ones, and this
+    // leaves it off for them rather than writing a tag that promises it.
+    var differencing = predictor == TiffPredictor.HorizontalDifferencing
+                       && compression is not (TiffCompression.None or TiffCompression.PackBits)
+                       && bitsPerSample is 8 or 16;
+
+    var fields = TiffEncoder.BaseFields(width, height, samplesPerPixel, bitsPerSample, _MapCompression(compression),
+      photometric, differencing, tileWidth, tileHeight, stripRowCount, colorMap);
     if (metadata != null)
-      TiffMetadataCodec.Apply(metadata, tiff);
+      fields.AddRange(TiffMetadataCodec.Fields(metadata));
 
-    tiff.SetField(TiffTag.PHOTOMETRIC, (Photometric)photometric);
-    tiff.SetField(TiffTag.PLANARCONFIG, PlanarConfig.CONTIG);
+    var chunks = tiled
+      ? _Tiles(pixelData, width, height, samplesPerPixel, bitsPerSample, tileWidth, tileHeight, compression, differencing, zopfliIterations)
+      : _Strips(pixelData, width, height, samplesPerPixel, bitsPerSample, stripRowCount, compression, differencing, zopfliIterations);
 
-    var isTiled = tileWidth > 0 && tileHeight > 0;
-    if (isTiled) {
-      tiff.SetField(TiffTag.TILEWIDTH, tileWidth);
-      tiff.SetField(TiffTag.TILELENGTH, tileHeight);
-    } else {
-      tiff.SetField(TiffTag.ROWSPERSTRIP, stripRowCount);
+    return new(fields, chunks, tiled);
+  }
+
+  private static List<byte[]> _Strips(byte[] pixelData, int width, int height, int samplesPerPixel, int bitsPerSample,
+    int stripRowCount, TiffCompression compression, bool differencing, int zopfliIterations) {
+    var bytesPerRow = (width * samplesPerPixel * bitsPerSample + 7) / 8;
+    var chunks = new List<byte[]>();
+    for (var row = 0; row < height; row += stripRowCount) {
+      var rows = Math.Min(stripRowCount, height - row);
+      var strip = new byte[bytesPerRow * rows];
+      var from = row * bytesPerRow;
+      var length = Math.Min(strip.Length, pixelData.Length - from);
+      if (length > 0)
+        pixelData.AsSpan(from, length).CopyTo(strip);
+
+      chunks.Add(_Code(strip, bytesPerRow, rows, samplesPerPixel, bitsPerSample, compression, differencing, zopfliIterations));
     }
 
-    var libTiffCompression = _MapCompression(compression);
-    tiff.SetField(TiffTag.COMPRESSION, libTiffCompression);
+    return chunks;
+  }
 
-    if (predictor == TiffPredictor.HorizontalDifferencing &&
-        compression is not (TiffCompression.None or TiffCompression.PackBits))
-      tiff.SetField(TiffTag.PREDICTOR, Predictor.HORIZONTAL);
+  private static List<byte[]> _Tiles(byte[] pixelData, int width, int height, int samplesPerPixel, int bitsPerSample,
+    int tileWidth, int tileHeight, TiffCompression compression, bool differencing, int zopfliIterations) {
+    var bitsPerPixel = samplesPerPixel * bitsPerSample;
+    var bytesPerRow = (width * bitsPerPixel + 7) / 8;
+    var tileBytesPerRow = (tileWidth * bitsPerPixel + 7) / 8;
+    var chunks = new List<byte[]>();
 
-    if (colorMap != null && photometric == (ushort)Photometric.PALETTE) {
-      var paletteSize = 1 << bitsPerSample;
-      var redMap = new ushort[paletteSize];
-      var greenMap = new ushort[paletteSize];
-      var blueMap = new ushort[paletteSize];
+    for (var ty = 0; ty < height; ty += tileHeight)
+    for (var tx = 0; tx < width; tx += tileWidth) {
+      var tile = new byte[tileBytesPerRow * tileHeight];
+      var rows = Math.Min(tileHeight, height - ty);
+      var columns = Math.Min(tileWidth, width - tx);
+      for (var r = 0; r < rows; ++r) {
+        var rowStart = (ty + r) * bytesPerRow;
+        if (bitsPerPixel % 8 == 0) {
+          var from = rowStart + tx * bitsPerPixel / 8;
+          var length = Math.Min(columns * bitsPerPixel / 8, pixelData.Length - from);
+          if (length > 0)
+            pixelData.AsSpan(from, length).CopyTo(tile.AsSpan(r * tileBytesPerRow));
+          continue;
+        }
 
-      for (var i = 0; i < paletteSize && i * 3 + 2 < colorMap.Length; ++i) {
-        redMap[i] = (ushort)(colorMap[i * 3] * 257);
-        greenMap[i] = (ushort)(colorMap[i * 3 + 1] * 257);
-        blueMap[i] = (ushort)(colorMap[i * 3 + 2] * 257);
+        for (var i = 0; i < columns * bitsPerPixel; ++i) {
+          var s = (long)rowStart * 8 + (long)tx * bitsPerPixel + i;
+          if ((s >> 3) >= pixelData.Length)
+            break;
+          if (((pixelData[s >> 3] >> (7 - (int)(s & 7))) & 1) != 0) {
+            var t = (long)r * tileBytesPerRow * 8 + i;
+            tile[t >> 3] |= (byte)(0x80 >> (int)(t & 7));
+          }
+        }
       }
 
-      tiff.SetField(TiffTag.COLORMAP, redMap, greenMap, blueMap);
+      chunks.Add(_Code(tile, tileBytesPerRow, tileHeight, samplesPerPixel, bitsPerSample, compression, differencing, zopfliIterations));
     }
 
-    if (isTiled)
-      _WriteTiles(tiff, pixelData, width, height, samplesPerPixel, bitsPerSample, tileWidth, tileHeight,
-        compression, predictor, zopfliIterations);
-    else
-      _WriteStrips(tiff, pixelData, width, height, samplesPerPixel, bitsPerSample, stripRowCount, compression,
-        predictor, zopfliIterations);
+    return chunks;
+  }
 
-    tiff.WriteDirectory();
-    tiff.Flush();
+  private static byte[] _Code(byte[] data, int bytesPerRow, int rows, int samplesPerPixel, int bitsPerSample,
+    TiffCompression compression, bool differencing, int zopfliIterations) {
+    if (differencing)
+      _ApplyDifferencing(data, bytesPerRow, rows, samplesPerPixel, bitsPerSample);
 
+    return compression switch {
+      TiffCompression.PackBits => _PackRows(data, bytesPerRow, rows),
+      TiffCompression.Lzw => TiffLzwCompressor.Compress(data),
+      TiffCompression.Deflate => TiffDeflateHelper.Compress(data),
+      TiffCompression.DeflateUltra => TiffDeflateHelper.CompressZopfli(data, false, zopfliIterations),
+      TiffCompression.DeflateHyper => TiffDeflateHelper.CompressZopfli(data, true, zopfliIterations),
+      _ => data,
+    };
+  }
+
+  /// <summary>PackBits one row at a time: TIFF 6.0 (section 9) forbids a run that crosses rows, and readers decode row by row.</summary>
+  private static byte[] _PackRows(byte[] data, int bytesPerRow, int rows) {
+    using var ms = new System.IO.MemoryStream(data.Length + rows);
+    for (var row = 0; row < rows; ++row)
+      ms.Write(PackBitsCompressor.Compress(data.AsSpan(row * bytesPerRow, bytesPerRow)));
     return ms.ToArray();
   }
 
-  private static void _WriteStrips(
-    LibTiff tiff,
-    byte[] pixelData,
-    int width,
-    int height,
-    int samplesPerPixel,
-    int bitsPerSample,
-    int stripRowCount,
-    TiffCompression compression,
-    TiffPredictor predictor,
-    int zopfliIterations
-  ) {
-    var bytesPerRow = (width * samplesPerPixel * bitsPerSample + 7) / 8;
-
-    if (compression is TiffCompression.DeflateUltra or TiffCompression.DeflateHyper) {
-      tiff.SetField(TiffTag.COMPRESSION, BitMiracle.LibTiff.Classic.Compression.DEFLATE);
-
-      for (var row = 0; row < height; row += stripRowCount) {
-        var rowsInStrip = Math.Min(stripRowCount, height - row);
-        var stripSize = bytesPerRow * rowsInStrip;
-        var stripOffset = row * bytesPerRow;
-
-        var stripData = new byte[stripSize];
-        pixelData.AsSpan(stripOffset, Math.Min(stripSize, pixelData.Length - stripOffset)).CopyTo(stripData.AsSpan(0));
-
-        if (predictor == TiffPredictor.HorizontalDifferencing && samplesPerPixel > 0 && bitsPerSample == 8)
-          _ApplyHorizontalDifferencing(stripData, bytesPerRow, rowsInStrip, samplesPerPixel);
-
-        var useHyper = compression == TiffCompression.DeflateHyper;
-        var compressedStrip = ZopfliDeflater.Compress(stripData, useHyper, zopfliIterations);
-        tiff.WriteRawStrip(row / stripRowCount, compressedStrip, compressedStrip.Length);
-      }
-    } else {
-      for (var row = 0; row < height; row += stripRowCount) {
-        var rowsInStrip = Math.Min(stripRowCount, height - row);
-
-        for (var r = 0; r < rowsInStrip; ++r) {
-          var rowOffset = (row + r) * bytesPerRow;
-          var rowData = new byte[bytesPerRow];
-          pixelData.AsSpan(rowOffset, Math.Min(bytesPerRow, pixelData.Length - rowOffset)).CopyTo(rowData.AsSpan(0));
-          tiff.WriteScanline(rowData, row + r);
-        }
-      }
-    }
-  }
-
-  private static void _WriteTiles(
-    LibTiff tiff,
-    byte[] pixelData,
-    int width,
-    int height,
-    int samplesPerPixel,
-    int bitsPerSample,
-    int tileWidth,
-    int tileHeight,
-    TiffCompression compression,
-    TiffPredictor predictor,
-    int zopfliIterations
-  ) {
-    var bytesPerPixel = (samplesPerPixel * bitsPerSample + 7) / 8;
-    var bytesPerRow = width * bytesPerPixel;
-    var tileBytesPerRow = tileWidth * bytesPerPixel;
-    var tileSize = tileBytesPerRow * tileHeight;
-    var isZopfli = compression is TiffCompression.DeflateUltra or TiffCompression.DeflateHyper;
-
-    if (isZopfli)
-      tiff.SetField(TiffTag.COMPRESSION, BitMiracle.LibTiff.Classic.Compression.DEFLATE);
-
-    var tileIndex = 0;
-    for (var ty = 0; ty < height; ty += tileHeight)
-    for (var tx = 0; tx < width; tx += tileWidth) {
-      var tileData = new byte[tileSize];
-
-      var rowsInTile = Math.Min(tileHeight, height - ty);
-      var colsInTile = Math.Min(tileWidth, width - tx);
-      var bytesToCopy = colsInTile * bytesPerPixel;
-
-      for (var r = 0; r < rowsInTile; ++r) {
-        var srcOffset = (ty + r) * bytesPerRow + tx * bytesPerPixel;
-        var dstOffset = r * tileBytesPerRow;
-        if (srcOffset + bytesToCopy <= pixelData.Length)
-          pixelData.AsSpan(srcOffset, bytesToCopy).CopyTo(tileData.AsSpan(dstOffset));
-      }
-
-      if (isZopfli) {
-        if (predictor == TiffPredictor.HorizontalDifferencing && samplesPerPixel > 0 && bitsPerSample == 8)
-          _ApplyHorizontalDifferencing(tileData, tileBytesPerRow, tileHeight, samplesPerPixel);
-
-        var useHyper = compression == TiffCompression.DeflateHyper;
-        var compressedTile = ZopfliDeflater.Compress(tileData, useHyper, zopfliIterations);
-        tiff.WriteRawTile(tileIndex, compressedTile, compressedTile.Length);
-      } else {
-        tiff.WriteEncodedTile(tileIndex, tileData, tileData.Length);
-      }
-
-      ++tileIndex;
-    }
-  }
-
-  private static void _ApplyHorizontalDifferencing(byte[] data, int bytesPerRow, int rows, int samplesPerPixel) {
+  /// <summary>Horizontal differencing (TIFF 6.0, section 14) on 8- or 16-bit little-endian samples, right to left.</summary>
+  private static void _ApplyDifferencing(byte[] data, int bytesPerRow, int rows, int samplesPerPixel, int bitsPerSample) {
     for (var row = 0; row < rows; ++row) {
-      var rowStart = row * bytesPerRow;
-      // Process right to left to avoid overwriting
-      for (var x = bytesPerRow - 1; x >= samplesPerPixel; --x)
-        data[rowStart + x] = (byte)(data[rowStart + x] - data[rowStart + x - samplesPerPixel]);
+      var span = data.AsSpan(row * bytesPerRow, bytesPerRow);
+      if (bitsPerSample == 8) {
+        for (var x = span.Length - 1; x >= samplesPerPixel; --x)
+          span[x] -= span[x - samplesPerPixel];
+        continue;
+      }
+
+      var stride = samplesPerPixel * 2;
+      for (var x = (span.Length & ~1) - 2; x >= stride; x -= 2) {
+        var value = (ushort)((span[x] | span[x + 1] << 8) - (span[x - stride] | span[x - stride + 1] << 8));
+        span[x] = (byte)value;
+        span[x + 1] = (byte)(value >> 8);
+      }
     }
   }
 
-  private static BitMiracle.LibTiff.Classic.Compression _MapCompression(TiffCompression compression) {
-    return compression switch {
-      TiffCompression.None => BitMiracle.LibTiff.Classic.Compression.NONE,
-      TiffCompression.PackBits => BitMiracle.LibTiff.Classic.Compression.PACKBITS,
-      TiffCompression.Lzw => BitMiracle.LibTiff.Classic.Compression.LZW,
-      TiffCompression.Deflate => BitMiracle.LibTiff.Classic.Compression.DEFLATE,
-      TiffCompression.DeflateUltra => BitMiracle.LibTiff.Classic.Compression.DEFLATE,
-      TiffCompression.DeflateHyper => BitMiracle.LibTiff.Classic.Compression.DEFLATE,
-      _ => BitMiracle.LibTiff.Classic.Compression.NONE
-    };
+  private static ushort _DeterminePhotometric(byte[]? colorMap, int samplesPerPixel) {
+    if (colorMap != null)
+      return TiffConstants.PhotometricPalette;
+    if (samplesPerPixel == 1)
+      return TiffConstants.PhotometricMinIsBlack;
+    return TiffConstants.PhotometricRgb;
   }
+
+  private static ushort _MapCompression(TiffCompression compression) => compression switch {
+    TiffCompression.PackBits => TiffConstants.CompressionPackBits,
+    TiffCompression.Lzw => TiffConstants.CompressionLzw,
+    TiffCompression.Deflate or TiffCompression.DeflateUltra or TiffCompression.DeflateHyper => TiffConstants.CompressionDeflate,
+    _ => TiffConstants.CompressionNone,
+  };
 }

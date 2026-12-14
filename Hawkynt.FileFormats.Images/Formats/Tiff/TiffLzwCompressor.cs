@@ -4,233 +4,199 @@ using System.IO;
 
 namespace FileFormat.Tiff;
 
-/// <summary>TIFF LZW codec (MSB-first, 9-bit initial, 12-bit max, CLEAR=256, EOI=257).</summary>
+/// <summary>TIFF LZW (TIFF 6.0, section 13): MSB-first codes of 9 to 12 bits, Clear 256, EndOfInformation 257.</summary>
+/// <remarks>
+/// The code width grows one code earlier than the table's size would suggest: the writer switches to
+/// n+1 bits once the next free code reaches 2^n − 1 ("early change"), and the reader one entry before
+/// that, because it adds each entry a code later than the writer does. This is what libtiff and every
+/// other TIFF reader expect; a coder that switches at 2^n reads its own output and nobody else's.
+/// <para/>
+/// Files from before TIFF 5.0's revision of the scheme pack the codes least significant bit first and
+/// switch widths at 2^n. libtiff tells them by their first bytes — a Clear code written that way
+/// leaves the first byte 0 and the low bit of the second set — and so does this.
+/// </remarks>
 internal static class TiffLzwCompressor {
 
-  private const int ClearCode = 256;
-  private const int EoiCode = 257;
-  private const int FirstCode = 258;
-  private const int MaxBits = 12;
-  private const int MaxTableSize = 1 << MaxBits; // 4096
+  private const int _CLEAR = 256;
+  private const int _END = 257;
+  private const int _FIRST_FREE = 258;
+  private const int _MAX_BITS = 12;
+  private const int _TABLE_SIZE = 1 << _MAX_BITS;
 
-  /// <summary>Decompresses TIFF LZW data.</summary>
+  /// <summary>Decodes up to <paramref name="expectedLength"/> bytes; a stream ending early yields what it holds.</summary>
   public static byte[] Decompress(ReadOnlySpan<byte> data, int expectedLength) {
     var output = new byte[expectedLength];
-    var outPos = 0;
-    var reader = new BitReader(data);
+    var written = 0;
+    var oldStyle = data.Length >= 2 && data[0] == 0 && (data[1] & 1) != 0;
 
-    var codeSize = 9;
-    var table = new List<byte[]>(MaxTableSize);
+    var prefix = new short[_TABLE_SIZE];
+    var suffix = new byte[_TABLE_SIZE];
+    var length = new short[_TABLE_SIZE];
+    for (var i = 0; i < 256; ++i) {
+      suffix[i] = (byte)i;
+      length[i] = 1;
+    }
 
-    // Initialize table with single-byte entries
-    _InitTable(table);
+    var bits = 9;
+    var next = _FIRST_FREE;
+    var old = -1;
+    long position = 0;
+    var totalBits = (long)data.Length * 8;
 
-    byte[]? prevEntry = null;
-
-    while (outPos < expectedLength) {
-      var code = reader.ReadBits(codeSize);
-      if (code < 0)
+    while (written < expectedLength && position + bits <= totalBits) {
+      var code = oldStyle ? _ReadLsb(data, ref position, bits) : _ReadMsb(data, ref position, bits);
+      if (code == _END)
         break;
 
-      if (code == EoiCode)
-        break;
-
-      if (code == ClearCode) {
-        codeSize = 9;
-        table.Clear();
-        _InitTable(table);
-        prevEntry = null;
-
-        code = reader.ReadBits(codeSize);
-        if (code < 0 || code == EoiCode)
-          break;
-
-        if (code >= table.Count)
-          break;
-
-        var entry = table[code];
-        _WriteBytes(output, ref outPos, entry, expectedLength);
-        prevEntry = entry;
+      if (code == _CLEAR) {
+        bits = 9;
+        next = _FIRST_FREE;
+        old = -1;
         continue;
       }
 
-      byte[] current;
-      if (code < table.Count) {
-        current = table[code];
-      } else if (code == table.Count && prevEntry != null) {
-        // KwKwK special case
-        current = new byte[prevEntry.Length + 1];
-        prevEntry.CopyTo(current, 0);
-        current[^1] = prevEntry[0];
-      } else {
-        break; // Invalid code
+      if (old < 0) {
+        if (code >= 256)
+          break;
+
+        output[written++] = (byte)code;
+        old = code;
+        continue;
       }
 
-      _WriteBytes(output, ref outPos, current, expectedLength);
+      byte first;
+      if (code < next && (code < 256 || code >= _FIRST_FREE)) {
+        first = _Emit(code, prefix, suffix, length, output, ref written);
+      } else if (code == next) {
+        // The code being defined right now: the previous string and its own first byte.
+        var start = written;
+        first = _Emit(old, prefix, suffix, length, output, ref written);
+        if (written < output.Length && written > start)
+          output[written++] = first;
+      } else
+        break;
 
-      if (prevEntry != null && table.Count < MaxTableSize) {
-        var newEntry = new byte[prevEntry.Length + 1];
-        prevEntry.CopyTo(newEntry, 0);
-        newEntry[^1] = current[0];
-        table.Add(newEntry);
-
-        // Increase code size when table reaches next power of 2
-        if (table.Count > (1 << codeSize) && codeSize < MaxBits)
-          ++codeSize;
+      if (next < _TABLE_SIZE) {
+        prefix[next] = (short)old;
+        suffix[next] = first;
+        length[next] = (short)(length[old] + 1);
+        ++next;
       }
 
-      prevEntry = current;
+      var limit = oldStyle ? 1 << bits : (1 << bits) - 1;
+      if (next >= limit && bits < _MAX_BITS)
+        ++bits;
+
+      old = code;
     }
 
-    if (outPos < expectedLength)
-      return output[..outPos]; // Return what we got
-
-    return output;
+    return written == expectedLength ? output : output.AsSpan(0, written).ToArray();
   }
 
-  /// <summary>Compresses data using TIFF LZW.</summary>
-  public static byte[] Compress(ReadOnlySpan<byte> data) {
-    if (data.Length == 0)
-      return [];
-
-    var writer = new BitWriter();
-    var codeSize = 9;
-    var nextCode = FirstCode;
-
-    // Hash table for string matching
-    var table = new Dictionary<long, int>(MaxTableSize);
-
-    // Write initial CLEAR code
-    writer.WriteBits(ClearCode, codeSize);
-
-    var prefix = (int)data[0];
-    for (var i = 1; i < data.Length; ++i) {
-      var c = data[i];
-      var key = ((long)prefix << 8) | c;
-
-      if (table.TryGetValue(key, out var existing)) {
-        prefix = existing;
-      } else {
-        writer.WriteBits(prefix, codeSize);
-
-        if (nextCode < MaxTableSize) {
-          table[key] = nextCode;
-          ++nextCode;
-
-          // Check if we need to increase code size
-          if (nextCode > (1 << codeSize) && codeSize < MaxBits)
-            ++codeSize;
-        } else {
-          // Table full — emit CLEAR and reset
-          writer.WriteBits(ClearCode, codeSize);
-          table.Clear();
-          codeSize = 9;
-          nextCode = FirstCode;
-        }
-
-        prefix = c;
-      }
+  /// <summary>Writes a code's string, clipped to the buffer, and returns its first byte.</summary>
+  private static byte _Emit(int code, short[] prefix, byte[] suffix, short[] length, byte[] output, ref int written) {
+    int count = length[code];
+    var end = written + count;
+    var c = code;
+    for (var at = end - 1; at >= written && c >= 0; --at) {
+      if (at < output.Length)
+        output[at] = suffix[c];
+      c = prefix[c];
     }
 
-    // Write final prefix
-    writer.WriteBits(prefix, codeSize);
+    written = Math.Min(end, output.Length);
+    return suffix[_Root(code, prefix, length)];
+  }
 
-    // Write EOI
-    writer.WriteBits(EoiCode, codeSize);
+  private static int _Root(int code, short[] prefix, short[] length) {
+    while (length[code] > 1)
+      code = prefix[code];
+    return code;
+  }
 
+  private static int _ReadMsb(ReadOnlySpan<byte> data, ref long position, int bits) {
+    var value = 0;
+    for (var i = 0; i < bits; ++i, ++position)
+      value = (value << 1) | ((data[(int)(position >> 3)] >> (7 - (int)(position & 7))) & 1);
+    return value;
+  }
+
+  private static int _ReadLsb(ReadOnlySpan<byte> data, ref long position, int bits) {
+    var value = 0;
+    for (var i = 0; i < bits; ++i, ++position)
+      value |= ((data[(int)(position >> 3)] >> (int)(position & 7)) & 1) << i;
+    return value;
+  }
+
+  /// <summary>Encodes data, starting with a Clear code and ending with EndOfInformation.</summary>
+  public static byte[] Compress(ReadOnlySpan<byte> data) {
+    var writer = new _BitWriter(data.Length / 2 + 16);
+    var bits = 9;
+    var next = _FIRST_FREE;
+    var table = new Dictionary<int, int>(_TABLE_SIZE);
+
+    writer.Write(_CLEAR, bits);
+    if (data.Length == 0) {
+      writer.Write(_END, bits);
+      return writer.ToArray();
+    }
+
+    int current = data[0];
+    for (var i = 1; i < data.Length; ++i) {
+      var key = (current << 8) | data[i];
+      if (table.TryGetValue(key, out var code)) {
+        current = code;
+        continue;
+      }
+
+      writer.Write(current, bits);
+      table[key] = next++;
+
+      // The table is nearly full: start over, as libtiff does, before a 13-bit code would be needed.
+      if (next >= _TABLE_SIZE - 2) {
+        writer.Write(_CLEAR, bits);
+        table.Clear();
+        bits = 9;
+        next = _FIRST_FREE;
+      } else if (next > (1 << bits) - 1)
+        ++bits;
+
+      current = data[i];
+    }
+
+    writer.Write(current, bits);
+    // The reader adds an entry for that last code too, which may widen the EndOfInformation code
+    // or, with the table full, call for a Clear first.
+    if (next + 1 >= _TABLE_SIZE - 2) {
+      writer.Write(_CLEAR, bits);
+      bits = 9;
+    } else if (next + 1 > (1 << bits) - 1)
+      ++bits;
+    writer.Write(_END, bits);
     return writer.ToArray();
   }
 
-  private static void _InitTable(List<byte[]> table) {
-    for (var i = 0; i < 258; ++i)
-      table.Add(i < 256 ? [(byte)i] : []); // 256=CLEAR, 257=EOI (placeholders)
-  }
+  private sealed class _BitWriter(int capacity) {
+    private readonly MemoryStream _stream = new(capacity);
+    private int _buffer;
+    private int _count;
 
-  private static void _WriteBytes(byte[] output, ref int outPos, byte[] entry, int maxLen) {
-    var count = Math.Min(entry.Length, maxLen - outPos);
-    if (count > 0) {
-      entry.AsSpan(0, count).CopyTo(output.AsSpan(outPos));
-      outPos += count;
-    }
-  }
-
-  /// <summary>MSB-first bit reader for TIFF LZW.</summary>
-  private ref struct BitReader {
-    private readonly ReadOnlySpan<byte> _data;
-    private int _bytePos;
-    private int _bitPos; // Bits remaining in current byte (MSB-first)
-
-    public BitReader(ReadOnlySpan<byte> data) {
-      this._data = data;
-      this._bytePos = 0;
-      this._bitPos = 8;
-    }
-
-    public int ReadBits(int count) {
-      var result = 0;
-      var bitsNeeded = count;
-
-      while (bitsNeeded > 0) {
-        if (this._bytePos >= this._data.Length)
-          return -1;
-
-        var bitsAvailable = this._bitPos;
-        var bitsToRead = Math.Min(bitsNeeded, bitsAvailable);
-
-        // Extract bits from MSB side
-        var shift = bitsAvailable - bitsToRead;
-        var mask = ((1 << bitsToRead) - 1) << shift;
-        var bits = (this._data[this._bytePos] & mask) >> shift;
-
-        result = (result << bitsToRead) | bits;
-        bitsNeeded -= bitsToRead;
-        this._bitPos -= bitsToRead;
-
-        if (this._bitPos == 0) {
-          ++this._bytePos;
-          this._bitPos = 8;
-        }
+    public void Write(int value, int bits) {
+      this._buffer = (this._buffer << bits) | value;
+      this._count += bits;
+      while (this._count >= 8) {
+        this._count -= 8;
+        this._stream.WriteByte((byte)(this._buffer >> this._count));
       }
 
-      return result;
-    }
-  }
-
-  /// <summary>MSB-first bit writer for TIFF LZW.</summary>
-  private sealed class BitWriter {
-    private readonly MemoryStream _ms = new();
-    private byte _currentByte;
-    private int _bitsUsed; // How many bits filled from MSB side
-
-    public void WriteBits(int value, int count) {
-      var bitsRemaining = count;
-      while (bitsRemaining > 0) {
-        var bitsAvailable = 8 - this._bitsUsed;
-        var bitsToWrite = Math.Min(bitsRemaining, bitsAvailable);
-
-        // Extract the top `bitsToWrite` bits from the remaining value
-        var shift = bitsRemaining - bitsToWrite;
-        var bits = (value >> shift) & ((1 << bitsToWrite) - 1);
-
-        // Place into current byte at MSB position
-        this._currentByte |= (byte)(bits << (bitsAvailable - bitsToWrite));
-        this._bitsUsed += bitsToWrite;
-        bitsRemaining -= bitsToWrite;
-
-        if (this._bitsUsed == 8) {
-          this._ms.WriteByte(this._currentByte);
-          this._currentByte = 0;
-          this._bitsUsed = 0;
-        }
-      }
+      this._buffer &= (1 << this._count) - 1;
     }
 
     public byte[] ToArray() {
-      // Flush partial byte
-      if (this._bitsUsed > 0)
-        this._ms.WriteByte(this._currentByte);
-
-      return this._ms.ToArray();
+      if (this._count > 0)
+        this._stream.WriteByte((byte)(this._buffer << (8 - this._count)));
+      this._count = 0;
+      return this._stream.ToArray();
     }
   }
 }
