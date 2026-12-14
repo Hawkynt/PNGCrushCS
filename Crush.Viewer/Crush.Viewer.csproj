@@ -57,13 +57,13 @@
   </ItemGroup>
 
   <!-- The colour library (System.Drawing.Extensions) is compiled against the net8.0 build of
-       Backports 1.0.0.1347, which the adapter copies into the build output over the older package
+       Backports 1.0.0.241, which the adapter copies into the build output over the older package
        the format libraries reference. Publish resolves the package's copy instead, and its polyfills
        are not the same set: the native compiler stops at the first member the colour library calls
        that the older copy lacks. Hand publish the copy the build runs with. -->
   <Target Name="_PublishColourLibraryBackports" AfterTargets="_ComputeResolvedCopyLocalPublishAssets">
     <PropertyGroup>
-      <_ColourLibraryBackports>$([MSBuild]::EnsureTrailingSlash('$(NuGetPackageRoot)'))frameworkextensions.backports/1.0.0.1347/lib/net8.0/Backports.dll</_ColourLibraryBackports>
+      <_ColourLibraryBackports>$([MSBuild]::EnsureTrailingSlash('$(NuGetPackageRoot)'))frameworkextensions.backports/1.0.0.241/lib/net8.0/Backports.dll</_ColourLibraryBackports>
     </PropertyGroup>
     <ItemGroup>
       <_PackageBackports Include="@(_ResolvedCopyLocalPublishAssets)" Condition="'%(Filename)%(Extension)' == 'Backports.dll'" />
