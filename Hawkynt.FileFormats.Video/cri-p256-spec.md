@@ -1,6 +1,6 @@
-# CRI P256 / B256 — evidence and supported subset
+# CRI P256 / B256 — evidence
 
-Issue [#1220](https://github.com/Hawkynt/PNGCrushCS/issues/1220). Status: P256 frame decoding and encoding are **not implemented**. This document is authoritative for the isolated, documented B256 symbol operation, not a P256 packet specification.
+Issue [#1220](https://github.com/Hawkynt/PNGCrushCS/issues/1220). Status: P256 frame decoding and encoding are **not implemented**. This document records what the published sources establish; it is not a P256 packet specification.
 
 ## Evidence
 
@@ -12,29 +12,9 @@ Issue [#1220](https://github.com/Hawkynt/PNGCrushCS/issues/1220). Status: P256 f
 
 Sourcing rung 3 (original author documentation); no reusable P256 implementation was found on the preceding rungs.
 
-## B256 symbol operation
+## What the B256 description establishes
 
-A codebook has exactly 256 slots, one for each possible encoded byte. A defined slot contains a nonempty ordered sequence of symbols; an undefined slot has no known sequence. Here a symbol is represented by a byte for the internal operation; the actual P256 symbol alphabet is not established.
-
-The internal operation receives the codebook from its caller, rather than inventing the actual tables. It decodes by concatenating the selected sequences in input order. It writes into a caller-provided bounded destination and returns the symbol count, leaving any unused tail untouched. A missing or empty entry or insufficient destination space is invalid data; reject before writing any symbols. A codebook of any size other than 256 is an argument error. Empty input expands to nothing.
-
-Encoding the supplied symbol sequence uses only defined nonempty entries. It chooses an exact segmentation requiring the fewest encoded bytes. Equal-cost segmentations prefer the lowest byte at the first differing position. No padding or end marker is invented; unrepresentable input is refused. Empty input produces no bytes. This deterministic tie-break and bounded API are library decisions, not statements about CRI's original encoder.
-
-### Observable behaviour (given / when / then)
-
-| Given | When | Then |
-| --- | --- | --- |
-| The author's example entries 200 = mrrm, 201 = mrrr, 253 = b, 254 = m, 255 = r | Decode 253, 200, 201, 255 | The output is bmrrmmrrrr, in that order. |
-| A supplied table containing b, m, r and mrrm | Encode bmrrm | The shortest exact representation is 253, 200. |
-| A table with overlapping prefixes and an input whose longest initial phrase prevents completion | Encode | A shorter first phrase is selected if it permits the shortest complete representation. |
-| Equal-cost representations | Encode | The lowest byte wins the tie. |
-| Empty input | Decode or encode | Zero symbols or bytes, respectively. |
-| A missing or empty slot, or a destination too small for expansion | Decode | InvalidDataException; the destination is unchanged. |
-| A sequence not expressible using the supplied table | Encode | InvalidDataException. |
-| A codebook with other than 256 slots | Decode or encode | ArgumentException. |
-| 1000 deterministic single-byte mutations of a constructed code stream | Decode into a bounded destination | Either the exact concatenation is returned or invalid data is reported without modifying the destination. |
-
-The author example is an independent source for the individual illustrative mappings, not an actual P256 fixture or a complete dictionary.
+Each encoded byte selects one of 256 codebook slots, and each slot holds a nonempty ordered sequence of symbols; decoding concatenates the selected sequences in input order, as in Tunstall coding. The author's example prints only some entries of an illustrative dictionary (200 = mrrm, 201 = mrrr, 253 = b, 254 = m, 255 = r, so 253 200 201 255 expands to bmrrmmrrrr). The real tables, their selection and their serialization are not published, so no implementation is attempted: one without the real tables would decode no actual stream.
 
 ## Explicitly unsupported
 
