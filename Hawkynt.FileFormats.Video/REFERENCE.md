@@ -11508,6 +11508,44 @@ Implements `IVideoContainerWriter<OggWriter>`, `IVideoFormatMetadata<OggWriter>`
 | `Finish` | `byte[] Finish()` |  |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
+### Namespace `FileFormat.Pdv`
+
+[`PdvContainer`](#pdvcontainer) · [`PdvWriter`](#pdvwriter)
+
+#### `PdvContainer`
+
+Playdate Video: one indexed, constant-rate stream of opaque monochrome zlib packets.
+
+Implements `IVideoContainerReader<PdvContainer>`, `IVideoFormatMetadata<PdvContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `FromBytes` | `static PdvContainer FromBytes(byte[] data)` |  |
+| `FromFile` | `static PdvContainer FromFile(FileInfo file)` |  |
+| `FromSpan` | `static PdvContainer FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `Metadata` | `static VideoMetadata Metadata(PdvContainer container)` |  |
+| `ReadPacket` | `static CodedPacket ReadPacket(PdvContainer container, int frameIndex)` | Reads one packet directly from the frame index without walking earlier payloads. |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(PdvContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(PdvContainer container, int streamIndex)` |  |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(PdvContainer container)` |  |
+
+#### `PdvWriter`
+
+Writes a compact PDV index and copies compressed frame packets unchanged.
+
+Implements `IVideoContainerWriter<PdvWriter>`, `IVideoFormatMetadata<PdvWriter>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Create` | `static PdvWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
+| `Finish` | `byte[] Finish()` |  |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
+
 ### Namespace `FileFormat.Pva`
 
 [`PvaContainer`](#pvacontainer) · [`PvaWriter`](#pvawriter)
