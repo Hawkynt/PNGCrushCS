@@ -39,6 +39,7 @@ public static class AviReader {
   private const string _STREAM_HEADER_ID = "strh";
   private const string _STREAM_FORMAT_ID = "strf";
   private const string _STREAM_NAME_ID = "strn";
+  private const string _STREAM_DATA_ID = "strd";
 
   public static AviContainer FromFile(FileInfo file) {
     ArgumentNullException.ThrowIfNull(file);
@@ -225,6 +226,7 @@ public static class AviReader {
   private static MediaStreamInfo _ReadStream(RiffElement streamList, int index) {
     AviStreamHeader? streamHeader = null;
     var format = ReadOnlyMemory<byte>.Empty;
+    var streamData = ReadOnlyMemory<byte>.Empty;
     string? name = null;
 
     foreach (var element in RiffScanner.Walk(streamList)) {
@@ -241,6 +243,10 @@ public static class AviReader {
           break;
         case _STREAM_NAME_ID:
           name ??= _ReadZeroTerminated(element.Body.Span);
+          break;
+        case _STREAM_DATA_ID:
+          if (streamData.IsEmpty)
+            streamData = element.Body;
           break;
       }
     }
@@ -314,6 +320,9 @@ public static class AviReader {
       Height = Math.Abs(info.Height),
       BitsPerPixel = info.BitsPerPixel,
       CodecPrivateData = format,
+      // strd is the AVI specification's "stream header data" for the driver: kept beside the
+      // format rather than inside it, so strf goes back out unchanged and strd with it.
+      ContainerPrivateData = streamData,
       Language = language,
       Name = name,
     };

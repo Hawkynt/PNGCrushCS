@@ -444,6 +444,8 @@ public sealed class AviWriter : IVideoContainerWriter<AviWriter> {
 
     var format = stream.CodecPrivateData.IsEmpty ? _BitmapInfoHeader(stream) : stream.CodecPrivateData.ToArray();
     ContainerWriterTools.WriteRiffChunk(destination, "strf", format);
+    if (stream.Kind == MediaStreamKind.Video && !stream.ContainerPrivateData.IsEmpty)
+      ContainerWriterTools.WriteRiffChunk(destination, "strd", stream.ContainerPrivateData.ToArray());
     if (superIndexEntries != null)
       this._WriteSuperIndex(destination, stream, superIndexEntries);
     else if (directIndexEntries != null)

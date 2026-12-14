@@ -192,6 +192,55 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void XingIntraVideoOpensSeeksRemuxesAndConvertsInBothDirections() {
+    using var scratch = new ScratchFolder("video-xmpg");
+    var source = new FileInfo(Path.Combine(scratch.Directory.FullName, "source.avi"));
+    var requested = new MediaStreamInfo {
+      Index = 0,
+      Kind = MediaStreamKind.Video,
+      Codec = CodecTag.FromCharacters("ZMBV"),
+      Width = 32,
+      Height = 16,
+      TimeBase = new Rational(1, 25),
+      FrameRate = new Rational(25, 1),
+    };
+    var encoder = VideoFormatRegistry.CreateEncoder(requested);
+    var packets = new List<CodedPacket>();
+    for (var i = 0; i < 3; ++i) {
+      var grey = (byte)(48 + i * 80);
+      Assert.That(encoder.TryEncode(ViewerTestPictures.Flat(32, 16, grey, grey, grey), i, out var packet), Is.True);
+      packets.Add(packet);
+    }
+    packets.AddRange(encoder.Flush());
+    File.WriteAllBytes(source.FullName, VideoFormatRegistry.Mux(VideoFormat.Avi, [encoder.DescribeStream()], packets));
+
+    var xmpg = new FileInfo(Path.Combine(scratch.Directory.FullName, "xing.avi"));
+    var encoded = VideoService.Convert(source, VideoFormat.Avi, CodecTag.FromCharacters("XMPG"), xmpg, overwrite: false);
+    Assert.That(encoded.Succeeded, Is.True, encoded.Message);
+    var expected = _Frames(xmpg);
+    Assert.That(expected, Has.Count.EqualTo(3));
+
+    var video = VideoService.Open(xmpg);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.CodecName, Is.EqualTo("Xing MPEG I-frame video (XMPG)"));
+    Assert.That(video.FrameCount, Is.EqualTo(3));
+    for (var i = 2; i >= 0; --i) {
+      Assert.That(video.Frame(i)!.ToRgb24(), Is.EqualTo(expected[i]));
+      Assert.That(expected[i].All(value => Math.Abs(value - (48 + i * 80)) <= 4), Is.True);
+    }
+
+    var remuxed = new FileInfo(Path.Combine(scratch.Directory.FullName, "xing.mkv"));
+    var remux = VideoService.Convert(xmpg, VideoFormat.Matroska, codec: null, remuxed, overwrite: false);
+    Assert.That(remux.Succeeded, Is.True, remux.Message);
+    Assert.That(_Frames(remuxed), Is.EqualTo(expected));
+
+    var lossless = new FileInfo(Path.Combine(scratch.Directory.FullName, "lossless.avi"));
+    var converted = VideoService.Convert(xmpg, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), lossless, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    Assert.That(_Frames(lossless), Is.EqualTo(expected));
+  }
+
+  [Test]
   public void TheFolderListsAVideoByItsBytesEvenUnderAForeignName() {
     using var scratch = new ScratchFolder("video-list");
     _Film(scratch.Directory, "clip.avi");

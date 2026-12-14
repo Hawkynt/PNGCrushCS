@@ -177,6 +177,39 @@ public sealed class EncoderOracleTests {
       $"{codecName} says {oracle.DisplayName()} has read what it writes, and it has not: {detail}");
   }
 
+  [Test]
+  [Category("Conformance")]
+  public void FFmpegReadsEveryXingIntraPictureInAnAvi() {
+    FFmpegOracle.RequireAvailable();
+    var stream = FileFormat.Codecs.Mpeg.Tests.XmpgVideoDecoderTests.Stream(width: 64, height: 48);
+    var encoder = VideoFormatRegistry.CreateEncoder(stream);
+    var packets = new List<CodedPacket>();
+    int[] values = [48, 128, 208];
+    for (var i = 0; i < values.Length; ++i) {
+      var picture = FileFormat.Codecs.Mpeg.Tests.XmpgVideoEncoderTests.Picture(64, 48, values[i]);
+      Assert.That(encoder.TryEncode(picture, i, out var packet), Is.True);
+      packets.Add(packet);
+    }
+    packets.AddRange(encoder.Flush());
+
+    var directory = Directory.CreateTempSubdirectory("xmpgoracle");
+    try {
+      var path = Path.Combine(directory.FullName, "clip.avi");
+      File.WriteAllBytes(path, VideoIO.Mux<AviWriter>([encoder.DescribeStream()], packets));
+      var (decoded, detail, pictures) = FFmpegOracle.TryDecodePictures(path, 64, 48, values.Length);
+      Assert.That(decoded, Is.True, detail);
+      const int frameBytes = 64 * 48 * 3;
+      for (var i = 0; i < values.Length; ++i) {
+        var maximumError = pictures.Skip(i * frameBytes).Take(frameBytes)
+          .Max(value => Math.Abs(value - values[i]));
+        // Flat greys isolate quantisation, IDCT rounding and limited-range RGB conversion.
+        Assert.That(maximumError, Is.LessThanOrEqualTo(4), $"frame {i}");
+      }
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
   private static IEnumerable<TestCaseData> ContainerClaims() {
     var claims = VideoFormatRegistry.AllFormats
       .Where(static format => format.VerifiedBy.Length != 0)
