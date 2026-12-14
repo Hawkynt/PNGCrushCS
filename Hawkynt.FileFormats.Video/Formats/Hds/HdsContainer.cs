@@ -552,27 +552,41 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
 
   private static void _ValidateMoof(ReadOnlySpan<byte> data) {
     var cursor = new HdsCursor(data);
+    var foundMovieHeader = false;
     while (cursor.Remaining != 0) {
       var box = cursor.Box();
+      if (box.Type == "mfhd") {
+        if (foundMovieHeader || box.Data.Length != 8 || BinaryPrimitives.ReadUInt32BigEndian(box.Data) != 0)
+          throw new InvalidDataException("Malformed or duplicate F4F mfhd.");
+        foundMovieHeader = true;
+        continue;
+      }
       if (box.Type != "traf")
         continue;
       var track = new HdsCursor(box.Data);
       var foundHeader = false;
+      var durationEmpty = false;
+      var foundRun = false;
       while (track.Remaining != 0) {
         var child = track.Box();
-        if (child.Type != "tfhd")
-          continue;
-        if (foundHeader)
-          throw new InvalidDataException("Duplicate F4F tfhd.");
-        _ValidateTfhd(child.Data);
-        foundHeader = true;
+        if (child.Type == "trun") {
+          _ValidateTrun(child.Data);
+          foundRun = true;
+        } else if (child.Type == "tfhd") {
+          if (foundHeader)
+            throw new InvalidDataException("Duplicate F4F tfhd.");
+          durationEmpty = _ValidateTfhd(child.Data);
+          foundHeader = true;
+        }
       }
       if (!foundHeader)
         throw new InvalidDataException("F4F traf has no tfhd.");
+      if (durationEmpty && foundRun)
+        throw new InvalidDataException("F4F duration-is-empty track has a sample run.");
     }
   }
 
-  private static void _ValidateTfhd(ReadOnlySpan<byte> data) {
+  private static bool _ValidateTfhd(ReadOnlySpan<byte> data) {
     var header = new HdsCursor(data);
     var flags = header.UInt32();
     // Adobe FLV 10.1 §2.12.2.1, plus ISO BMFF default-base-is-moof.
@@ -587,5 +601,24 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
         _ = header.UInt32();
     if (header.Remaining != 0)
       throw new InvalidDataException("Unexpected trailing F4F tfhd data.");
+    return (flags & 0x10000) != 0;
+  }
+
+  private static void _ValidateTrun(ReadOnlySpan<byte> data) {
+    var run = new HdsCursor(data);
+    var versionFlags = run.UInt32();
+    var flags = versionFlags & 0xFFFFFF;
+    if (versionFlags >> 24 > 1 || (flags & ~0xF05u) != 0 || (flags & 0x404) == 0x404)
+      throw new InvalidDataException("Invalid F4F trun version or flags.");
+    var count = run.UInt32();
+    if ((flags & 1) != 0)
+      _ = run.UInt32();
+    if ((flags & 4) != 0)
+      _ = run.UInt32();
+    var fields = System.Numerics.BitOperations.PopCount((flags >> 8) & 15u);
+    // Compare the entire table's byte length without allocating or walking a
+    // potentially enormous number of zero-width default sample records.
+    if ((ulong)count * (uint)fields * 4 != (ulong)run.Remaining)
+      throw new InvalidDataException("F4F trun sample count does not match its fields.");
   }
 }
