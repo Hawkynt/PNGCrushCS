@@ -500,6 +500,66 @@ public sealed class HdsContainerTests {
     }
   }
 
+  [Test]
+  [Category("Oracle")]
+  public void Oracle_YtDlpReadsEveryWrittenNamedFragment() {
+    FFmpegOracle.RequireAvailable();
+    var folder = Directory.CreateTempSubdirectory("hds-native-oracle");
+    try {
+      var source = Path.Combine(folder.FullName, "source.flv");
+      _Run($"-f lavfi -i testsrc2=size=64x48:rate=5 -t 12 -an -c:v flv -b:v 100k -g 5 -f flv \"{source}\"");
+      var flv = FlvContainer.FromFile(new FileInfo(source));
+      var packets = FlvContainer.ReadPackets(flv).ToArray();
+      var writer = HdsWriter.Create(FlvContainer.Streams(flv), FlvContainer.Metadata(flv));
+      foreach (var packet in packets)
+        writer.WritePacket(packet);
+
+      var manifest = new FileInfo(Path.Combine(folder.FullName, "clip.f4m"));
+      var files = writer.FinishFiles(manifest.Name);
+      Assert.That(files.Count, Is.GreaterThanOrEqualTo(3), "multiple named fragments");
+      VideoIO.WriteFiles(manifest, files);
+
+      var target = Path.Combine(folder.FullName, "downloaded.flv");
+      var start = new ProcessStartInfo(Environment.GetEnvironmentVariable("YTDLP") ?? "yt-dlp") {
+        RedirectStandardError = true,
+        RedirectStandardOutput = true,
+        UseShellExecute = false,
+      };
+      // The independent F4M downloader resolves only locally generated fixture URLs.
+      foreach (var arg in new[] {
+        "--ignore-config", "--enable-file-urls", "--force-generic-extractor",
+        "--downloader", "native", "--no-part", "--no-cache-dir",
+        "--abort-on-unavailable-fragments", "--no-playlist", "--fixup", "never",
+        "--no-progress", "--output", target, new Uri(manifest.FullName).AbsoluteUri,
+      })
+        start.ArgumentList.Add(arg);
+      Process process;
+      try {
+        process = Process.Start(start)!;
+      } catch (System.ComponentModel.Win32Exception) {
+        Assert.Inconclusive("yt-dlp is unavailable; set YTDLP to its executable to run the independent native F4M oracle.");
+        throw;
+      }
+      using (process) {
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
+        if (!process.WaitForExit(60000)) {
+          process.Kill(entireProcessTree: true);
+          Assert.Fail("yt-dlp native F4M reader timed out.");
+        }
+        Assert.That(process.ExitCode, Is.Zero, stdout.GetAwaiter().GetResult() + stderr.GetAwaiter().GetResult());
+      }
+
+      Assert.That(File.Exists(target), Is.True);
+      var actual = FlvContainer.ReadPackets(FlvContainer.FromFile(new FileInfo(target))).ToArray();
+      Assert.That(actual.Select(p => (Convert.ToHexString(p.Data.Span), p.DecodeTimestamp, p.PresentationTimestamp, p.IsKeyFrame)),
+        Is.EqualTo(packets.Select(p => (Convert.ToHexString(p.Data.Span), p.DecodeTimestamp, p.PresentationTimestamp, p.IsKeyFrame))));
+      Assert.That(FFmpegOracle.TryDecodeFirstFrame(target, 64, 48).Decoded, Is.True);
+    } finally {
+      folder.Delete(recursive: true);
+    }
+  }
+
   private static JsonDocument _Probe(string path) {
     var name = OperatingSystem.IsWindows() ? "ffprobe.exe" : "ffprobe";
     var beside = Path.Combine(Path.GetDirectoryName(FFmpegOracle.ExecutablePath!) ?? "", name);
