@@ -65,5 +65,15 @@ public sealed class VssWaveletContainerTests {
       Assert.That(actualPackets.Select(p => p.Data.ToArray()), Is.EqualTo(packets.Select(p => p.Data.ToArray())));
       Assert.That(actualPackets.Select(p => p.IsKeyFrame), Is.EqualTo(packets.Select(p => p.IsKeyFrame)));
     });
+
+    // And the registry refuses to turn the opaque payload into pictures, naming the FourCC.
+    Assert.Multiple(() => {
+      Assert.That(VideoFormatRegistry.CanDecode(actualStream), Is.False);
+      Assert.That(VideoFormatRegistry.CanEncode(actualStream), Is.False);
+      Assert.That(Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.CreateDecoder(actualStream))!.Message,
+        Does.Contain("VSSW"));
+      Assert.That(Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.CreateEncoder(actualStream))!.Message,
+        Does.Contain("VSSW"));
+    });
   }
 }
