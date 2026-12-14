@@ -3771,6 +3771,19 @@ Implements `IVideoCodecDecoder<ProResRawVideoDecoder>`, `IVideoFrameDecoder`.
 | `Create` | `static ProResRawVideoDecoder Create(MediaStreamInfo stream)` |  |
 | `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
 
+#### `NxvVideoDecoder`
+
+Decodes the documented full and half-resolution NXV big-endian RGB565 rasters.
+
+Implements `IVideoCodecDecoder<NxvVideoDecoder>`, `IVideoFrameDecoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static NxvVideoDecoder Create(MediaStreamInfo stream)` |  |
+| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
 #### `ProResVideoDecoder`
 
 Decodes Apple ProRes: an intra-only transform codec whose every frame is a whole picture.
@@ -11472,6 +11485,31 @@ Implements `IVideoContainerWriter<NuvWriter>`, `IVideoFormatMetadata<NuvWriter>`
 | `Create` | `static NuvWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
 | `Finish` | `byte[] Finish()` |  |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
+
+### Namespace `FileFormat.Nxv`
+
+[`NxvContainer`](#nxvcontainer)
+
+#### `NxvContainer`
+
+Adragon NXV watch video: 512-byte audio blocks with sequence-marked, length-delimited pictures.
+
+Implements `IVideoContainerReader<NxvContainer>`, `IVideoFormatMetadata<NxvContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Data` | `ReadOnlyMemory<byte> Data { get; }` | The original file, including the undocumented header fields. |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Version` | `string Version { get; }` | The ASCII version from the file header. |
+| `FromBytes` | `static NxvContainer FromBytes(byte[] data)` |  |
+| `FromFile` | `static NxvContainer FromFile(FileInfo file)` |  |
+| `FromSpan` | `static NxvContainer FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `Metadata` | `static VideoMetadata Metadata(NxvContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(NxvContainer container)` | Walks audio blocks and pictures without copying their payloads. |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(NxvContainer container, int streamIndex)` |  |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(NxvContainer container)` |  |
 
 ### Namespace `FileFormat.Ogg`
 
