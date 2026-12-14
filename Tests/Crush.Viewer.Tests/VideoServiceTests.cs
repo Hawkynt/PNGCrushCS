@@ -110,6 +110,35 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void PhantomCineOpensStepsAndSavesMonoPictures() {
+    using var scratch = new ScratchFolder("video-cine");
+    var stream = FileFormat.Cine.CineContainer.CreateRawStream(_WIDTH, _HEIGHT, 8, 25);
+    var frames = Enumerable.Range(0, _FRAMES).Select(f => Enumerable.Range(0, _WIDTH * _HEIGHT)
+      .Select(p => (byte)(p + f * 13)).ToArray()).ToArray();
+    var path = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.cine"));
+    File.WriteAllBytes(path.FullName, VideoFormatRegistry.Mux(VideoFormat.Cine, [stream],
+      frames.Select((pixels, i) => new CodedPacket(0, pixels, i, i, IsKeyFrame: true))));
+    var video = VideoService.Open(path)!;
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video.FrameCount, Is.EqualTo(_FRAMES));
+    Assert.That(video.Frame(_FRAMES - 1)!.PixelData, Is.EqualTo(frames[^1]));
+    Assert.That(video.Frame(0)!.PixelData, Is.EqualTo(frames[0]));
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.cine"));
+    var result = VideoService.Convert(path, VideoFormat.Cine, codec: null, target, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(target), Is.EqualTo(_Frames(path)));
+
+    var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
+    var toAvi = VideoService.Convert(path, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), avi, overwrite: false);
+    Assert.That(toAvi.Succeeded, Is.True, toAvi.Message);
+    Assert.That(_Frames(avi), Is.EqualTo(_Frames(path)));
+    var back = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.cine"));
+    var toCine = VideoService.Convert(avi, VideoFormat.Cine, CodecTag.FromCharacters("CINE"), back, overwrite: false);
+    Assert.That(toCine.Succeeded, Is.True, toCine.Message);
+    Assert.That(_Frames(back), Is.EqualTo(_Frames(path)));
+  }
+
+  [Test]
   public void AVideoOpensWithOneFramePerPictureAndItsOwnFrameRate() {
     using var scratch = new ScratchFolder("video-open");
     var (file, pictures) = _Film(scratch.Directory, "clip.avi");

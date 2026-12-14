@@ -6080,3 +6080,13 @@ for the evidence and required oracle capture.
 ## 📜 License
 
 LGPL-3.0-or-later.
+
+## Phantom Cine (#1562)
+
+Container implementation follows Vision Research Cine File Format release 705 and FFmpeg's LGPL-2.1-or-later `libavformat/cinedec.c`. See [SPEC.md](Formats/Cine/SPEC.md) and the adjacent third-party notice. Synthetic tests cover version 0/1 indexes, annotations, exposure tags, truncation and 8/16-bit raw packet copy. `EncoderOracleTests.PhantomCineWriterPreservesNativeSamples` compares new mono and Bayer clips against FFmpeg in native pixel formats. The test is not evidence of a successful run until CI executes it; real-camera corpus measurements and viewer validation remain outstanding.
+
+Raw pixel handling additionally uses the vendor P10 linearization table (release 705, appendix 1), with the numeric transcription and P12L packing checked against LGPL-3.0 pycine. CFA uses the shared native Cfa16 representation. No proprietary LEAD codec is claimed. Packed sample and viewer tests are included, but not yet run.
+
+Set `CINE_SAMPLES` to the complete camera recordings in the FFmpeg sample corpus (leave the explicitly truncated samples out). `CineRealSampleOracleTests` compares stream geometry, time base, frame count, packet flags, timestamps and SHA-256 payload hashes with ffprobe, and packet-copy preservation of annotations and camera timing tags. FFprobe does not expose the original Cine trigger TIME64 or exposure tags, so these are checked through lossless remux, not claimed as externally measured. The test is opt-in and has not run yet.
+
+Independent header-layout experiment (not a compiled C# test): FFmpeg 7.1.5 accepted equivalent generated 32×16, three-frame Cine files for gray8, gray16le, GBRG8 and RGGB16LE and returned every native byte unchanged. It refused CFA values 5 and 6; FFmpeg n8.0 supports those two phases, so their oracle tests are inconclusive on recognized older releases. The real-file harness now compares every unpacked frame in its native pixel format and includes an opt-in FATE packet checksum (0x8555ed33, FFmpeg tests/ref/fate/cine-demux, initial Adler-32 value 1). The FATE sample could not be downloaded; the FATE and full real-file tests have not yet been executed.

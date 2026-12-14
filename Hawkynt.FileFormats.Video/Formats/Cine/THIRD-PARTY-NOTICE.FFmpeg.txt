@@ -1,0 +1,10 @@
+Phantom Cine demuxer: FFmpeg libavformat/cinedec.c
+Copyright (c) 2010-2011 Peter Ross <pross@xvid.org>
+https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/cinedec.c
+
+The Cine header and indexed packet-reading behavior is adapted from this
+LGPL-2.1-or-later implementation. Legacy index widths and tagged structures
+are additionally based on the publicly documented Vision Research file layout.
+The original FFmpeg file is available under the GNU Lesser General Public
+License version 2.1 or (at your option) any later version, without warranty.
+https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html

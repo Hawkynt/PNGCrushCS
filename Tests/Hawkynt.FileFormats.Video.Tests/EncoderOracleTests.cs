@@ -52,6 +52,34 @@ namespace Hawkynt.FileFormats.Video.Tests;
 [Category("Conformance")]
 public sealed class EncoderOracleTests {
 
+  [TestCase(8, 0, "gray")]
+  [TestCase(16, 0, "gray16le")]
+  [TestCase(8, 3, "bayer_gbrg8")]
+  [TestCase(16, 4, "bayer_rggb16le")]
+  [TestCase(8, 5, "bayer_grbg8")]
+  [TestCase(16, 6, "bayer_bggr16le")]
+  public void PhantomCineWriterPreservesNativeSamples(int depth, int cfa, string pixelFormat) {
+    FFmpegOracle.RequireAvailable();
+    if (cfa is 5 or 6 && !Formats.Cine.CineRealSampleOracleTests.FFmpegSupportsAllBayerPhases)
+      Assert.Inconclusive("FFmpeg releases before 8.0 do not demux the GRBG/BGGR Cine phases.");
+    const int width = 32, height = 16, count = 3;
+    var frameBytes = width * height * depth / 8;
+    var expected = new byte[frameBytes * count];
+    new Random(1562).NextBytes(expected);
+    var stream = FileFormat.Cine.CineContainer.CreateRawStream(width, height, depth, 1000, (uint)cfa);
+    var packets = Enumerable.Range(0, count)
+      .Select(i => new CodedPacket(0, expected.AsMemory(i * frameBytes, frameBytes), i, i, IsKeyFrame: true));
+    var file = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".cine");
+    try {
+      File.WriteAllBytes(file, VideoIO.Mux<FileFormat.Cine.CineWriter>([stream], packets));
+      var (decoded, output, pixels) = FFmpegOracle.TryDecodePicturesAs(file, width, height, count, pixelFormat, frameBytes);
+      Assert.That(decoded, Is.True, output);
+      Assert.That(pixels, Is.EqualTo(expected), "Native samples, including row order and high bits, must survive.");
+    } finally {
+      File.Delete(file);
+    }
+  }
+
   /// <summary>Where <c>ORACLE_SURVEY</c> points when every encoder is to be re-measured.</summary>
   private const string _SURVEY_VARIABLE = "ORACLE_SURVEY";
 
