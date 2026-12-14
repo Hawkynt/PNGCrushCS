@@ -6,6 +6,8 @@ using FileFormat.Core;
 namespace FileFormat.Codecs;
 
 /// <summary>Writes independent IBM UltiMotion pictures with quantized native luma and chroma.</summary>
+/// <remarks>FFmpeg decodes the AVI it writes to exactly the planes this package's decoder returns.</remarks>
+[VerifiedBy(ConformanceOracle.FFmpeg)]
 public sealed class UltiMotionVideoEncoder : IVideoCodecEncoder<UltiMotionVideoEncoder> {
 
   private static readonly CodecTag _Tag = CodecTag.FromCharacters("ULTI");
