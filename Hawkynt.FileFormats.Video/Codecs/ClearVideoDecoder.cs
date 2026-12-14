@@ -66,13 +66,20 @@ public sealed class ClearVideoDecoder : IVideoCodecDecoder<ClearVideoDecoder> {
 
     var extra = stream.CodecPrivateData.Span;
     // AVI supplies the entire BITMAPINFOHEADER; MOV supplies the entire visual sample entry.
+    // biSize is 40 or, as Iterated's own encoder writes it, the whole header's length.
+    var bitmapHeader = extra.Length >= 4 && BinaryPrimitives.ReadUInt32LittleEndian(extra) is var size
+      && (size == 40 || size == extra.Length);
     uint tile = 16;
     if (extra.Length == 110)
       tile = BinaryPrimitives.ReadUInt32LittleEndian(extra[94..]);
     else if (extra.Length == 150)
-      tile = BinaryPrimitives.ReadUInt32LittleEndian(extra) == 40
+      tile = bitmapHeader
         ? BinaryPrimitives.ReadUInt32LittleEndian(extra[134..])
         : BinaryPrimitives.ReadUInt32BigEndian(extra[134..]);
+    else if (extra.Length > 86 && !bitmapHeader)
+      // A QuickTime sample entry with other nested atoms: FFmpeg exposes no extradata for it and
+      // decodes with the default tile size, as CLV1_tony.mov from samples.mplayerhq.hu shows.
+      tile = 16;
     else if (extra.Length != 0 && extra.Length != 40 && extra.Length != 86)
       throw new InvalidDataException("Unsupported ClearVideo codec-private header length.");
 
