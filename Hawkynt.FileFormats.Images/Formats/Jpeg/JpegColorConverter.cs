@@ -153,6 +153,26 @@ internal static class JpegColorConverter {
       return result;
     }
 
+    // Doubled vertically only (4:4:0): libjpeg's h1v2_fancy_upsample, three parts of the row an
+    // output row sits on and one of the row it sits nearer, rounded up by 1 for the upper output row
+    // and by 2 for the lower. Repeating each row instead, as the fallback below does, left the colour
+    // of such a picture tens of levels off along every horizontal edge.
+    if (inWidth == outWidth && _Doubles(inHeight, outHeight)) {
+      for (var oy = 0; oy < outHeight; ++oy) {
+        var near = Math.Min(oy >> 1, inHeight - 1);
+        var upper = (oy & 1) == 0;
+        var far = Math.Clamp(upper ? near - 1 : near + 1, 0, inHeight - 1);
+        var bias = upper ? 1 : 2;
+        var nearRow = plane.AsSpan(near * inWidth, inWidth);
+        var farRow = plane.AsSpan(far * inWidth, inWidth);
+        var target = result.AsSpan(oy * outWidth, outWidth);
+        for (var x = 0; x < inWidth; ++x)
+          target[x] = (byte)((3 * nearRow[x] + farRow[x] + bias) >> 2);
+      }
+
+      return result;
+    }
+
     if (_Doubles(inWidth, outWidth) && _Doubles(inHeight, outHeight)) {
       // Vertically the same filter applies, so each output row is three parts of the row it sits on
       // and one of the row it sits nearer. Both are folded into one pass over the columns.
@@ -211,9 +231,12 @@ internal static class JpegColorConverter {
 
   private static void _TriangleAcross(
     ReadOnlySpan<int> source, int from, int count, byte[] target, int to, int width, int scale) {
+    // libjpeg's rounding, which differs between the two cases: h2v1_fancy_upsample adds 1 to the
+    // left output and 2 to the right one, h2v2_fancy_upsample 8 and 7. Taking the h2v2 pattern for
+    // both put every other 4:2:2 chroma sample one level off, and the colour up to two.
     var shift = scale == 1 ? 2 : 4;
-    var evenBias = scale == 1 ? 2 : 8;
-    var oddBias = scale == 1 ? 1 : 7;
+    var evenBias = scale == 1 ? 1 : 8;
+    var oddBias = scale == 1 ? 2 : 7;
 
     for (var x = 0; x < count; ++x) {
       var here = source[from + x] * 3;
