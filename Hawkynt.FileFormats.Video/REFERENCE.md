@@ -3461,6 +3461,33 @@ Implements `IVideoCodecEncoder<MvdvVideoEncoder>`, `IVideoPacketEncoder`.
 | `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
 | `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
 
+#### `Mts2VideoDecoder`
+
+Decodes Microsoft Expression Encoder Screen into native YUV444 samples.
+
+Implements `IVideoCodecDecoder<Mts2VideoDecoder>`, `IVideoFrameDecoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static Mts2VideoDecoder Create(MediaStreamInfo stream)` |  |
+| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
+#### `Mts2VideoEncoder`
+
+Writes MTS2 at quality 100, preserving all native YUV444 samples using vector and literal coding.
+
+Implements `IVideoCodecEncoder<Mts2VideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Create` | `static Mts2VideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
+
 #### `MveVideoDecoder`
 
 Decodes Interplay Video (`IMVE`): the 8-bit palettised and 16-bit RGB555 0x11 block codec, plus the older 0x06 and 0x10 page-update video forms carried by MVE.
