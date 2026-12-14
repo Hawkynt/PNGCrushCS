@@ -11186,6 +11186,45 @@ Implements `IVideoContainerWriter<PvaWriter>`, `IVideoFormatMetadata<PvaWriter>`
 | `Finish` | `byte[] Finish()` |  |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
+### Namespace `FileFormat.R3d`
+
+[`R3dAtom`](#r3datom) · [`R3dContainer`](#r3dcontainer)
+
+#### `R3dAtom`
+
+A bounded R3D atom, including its unmodified body.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `BodyLength` | `long BodyLength { get; }` | Body size in bytes, excluding the atom header. |
+| `Body` | `ReadOnlyMemory<byte> Body { get; }` | Unmodified body; file-backed atoms read only when requested. |
+| `Offset` | `long Offset { get; }` | Byte offset of the atom header within its segment. |
+| `Segment` | `int Segment { get; }` | Zero-based segment ordinal. |
+| `Tag` | `string Tag { get; }` | Four-character atom identifier. |
+
+#### `R3dContainer`
+
+Read-only RED1 REDCODE RAW container; coded frames are not decoded here.
+
+Implements `IVideoContainerReader<R3dContainer>`, `IVideoFormatMetadata<R3dContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Atoms` | `IEnumerable<R3dAtom> Atoms { get; }` | All atoms, including unknown metadata, in segment and file order. |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `HasValidVideoIndex` | `bool HasValidVideoIndex { get; }` | True when each part carries a valid on-disk video offset index. |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `SidecarPath` | `string SidecarPath { get; }` | Existing clip-level RMD sidecar path, if discovered during file opening. |
+| `FromBytes` | `static R3dContainer FromBytes(byte[] data)` |  |
+| `FromFile` | `static R3dContainer FromFile(FileInfo file)` | Opens the contiguous numbered R3D files of a clip, and discovers its RMD sidecar. |
+| `FromSpan` | `static R3dContainer FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `Metadata` | `static VideoMetadata Metadata(R3dContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(R3dContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(R3dContainer container, int streamIndex)` |  |
+| `ReadVideoFrame` | `CodedPacket ReadVideoFrame(int index)` | Reads an independent frame by zero-based clip ordinal without walking earlier packets. |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(R3dContainer container)` |  |
+
 ### Namespace `FileFormat.RealMedia`
 
 [`RealMediaContainer`](#realmediacontainer) · [`RealMediaReader`](#realmediareader) · [`RealMediaWriter`](#realmediawriter)
