@@ -4200,6 +4200,34 @@ Implements `IVideoCodecDecoder<SgiRawVideoCodec>`, `IVideoCodecEncoder<SgiRawVid
 | `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
 | `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
 
+#### `SgiRleVideoDecoder`
+
+Decodes SGI movie RLE (rle1), preserving the native BGR8 bytes as fixed-palette indices.
+
+Implements `IVideoCodecDecoder<SgiRleVideoDecoder>`, `IVideoFrameDecoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static SgiRleVideoDecoder Create(MediaStreamInfo stream)` |  |
+| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
+#### `SgiRleVideoEncoder`
+
+Encodes independent SGI RLE eight-bit pictures, quantizing RGB to RBG323.
+
+Implements `IVideoCodecEncoder<SgiRleVideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static SgiRleVideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
+
 #### `SheerVideoDecoder`
 
 Decodes BitJazz SheerVideo: lossless RGB, RGBA and 4:4:4 and 4:2:2 YUV with or without alpha, at eight or ten bits, each row stored raw or as Huffman-coded differences from the left or from a gradient.
