@@ -34,15 +34,28 @@ public sealed class CineRealSampleOracleTests {
     var path = Environment.GetEnvironmentVariable("CINE_FATE_SAMPLE");
     if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
       Assert.Inconclusive("Set CINE_FATE_SAMPLE to fate-suite.ffmpeg.org/cine/bayer_gbrg8.cine.");
-    // FFmpeg's crc muxer is Adler-32 with initial value 1 (crcenc.c).
-    uint a = 1, b = 0;
-    foreach (var packet in CineContainer.ReadPackets(CineContainer.FromBytes(File.ReadAllBytes(path!))))
-      foreach (var value in packet.Data.Span) {
-        a = (a + value) % 65521;
-        b = (b + a) % 65521;
-      }
-    Assert.That((b << 16) | a, Is.EqualTo(0x8555ed33u),
+    // The FATE sample is cut inside its second frame. FFmpeg's demuxer returns the complete first
+    // frame and a 60-byte partial second packet (ffmpeg -c copy -f framecrc); this reader returns
+    // the first frame and refuses the partial one.
+    var bytes = File.ReadAllBytes(path!);
+    var cine = CineContainer.FromBytes(bytes);
+    var first = cine.ReadFrame(0).Data.Span;
+    Assert.That(first.Length, Is.EqualTo(1_024_000));
+    Assert.That(_Adler32(0, first), Is.EqualTo(0x7f72eb5cu), "FFmpeg framecrc, packet 0");
+    Assert.Throws<InvalidDataException>(() => cine.ReadFrame(1));
+    // tests/ref/fate/cine-demux: FFmpeg's crc muxer, Adler-32 seeded with 1 over both packets,
+    // the second being the last 60 bytes of the file.
+    Assert.That(_Adler32(_Adler32(1, first), bytes.AsSpan(bytes.Length - 60)), Is.EqualTo(0x8555ed33u),
       "FFmpeg tests/ref/fate/cine-demux, packet-copy Adler-32");
+  }
+
+  private static uint _Adler32(uint seed, ReadOnlySpan<byte> data) {
+    uint a = seed & 0xFFFF, b = seed >> 16;
+    foreach (var value in data) {
+      a = (a + value) % 65521;
+      b = (b + a) % 65521;
+    }
+    return (b << 16) | a;
   }
 
   [Test]
@@ -161,6 +174,11 @@ public sealed class CineRealSampleOracleTests {
     var (decoded, output, pixels) = FFmpegOracle.TryDecodePicturesAs(path, stream.Width, stream.Height, packets.Length, pixelFormat, frameBytes, "cine");
     Assert.That(decoded, Is.True, $"{path}: {output}");
     var decoder = VideoFormatRegistry.CreateDecoder(stream);
+    // FFmpeg's raw decoder widens 9- to 15-bit samples of a 16-bit-per-pixel format to the full
+    // range (rawdec.c SCALE16); this decoder keeps the sensor values and states their precision.
+    var bits = (int)cine.ActualBitDepth;
+    var widen = stream.BitsPerPixel == 16 && bits is > 8 and < 16;
+    ushort Widened(int v) => widen ? (ushort)((v << (16 - bits)) | (v >> (2 * bits - 16))) : (ushort)v;
     for (var i = 0; i < packets.Length; ++i) {
       Assert.That(decoder.TryDecode(packets[i], out var picture), Is.True);
       var expected = pixels.AsSpan(i * frameBytes, frameBytes);
@@ -169,9 +187,12 @@ public sealed class CineRealSampleOracleTests {
       if (picture.Format == PixelFormat.Cfa16 && stream.BitsPerPixel == 8) {
         for (var p = 0; p < expected.Length && equal; ++p)
           equal = BinaryPrimitives.ReadUInt16LittleEndian(actual[(p * 2)..]) == expected[p];
+      } else if (picture.Format == PixelFormat.Cfa16) {
+        for (var p = 0; p < expected.Length && equal; p += 2)
+          equal = Widened(BinaryPrimitives.ReadUInt16LittleEndian(actual[p..])) == BinaryPrimitives.ReadUInt16LittleEndian(expected[p..]);
       } else if (picture.Format == PixelFormat.Gray16) {
         for (var p = 0; p < expected.Length && equal; p += 2)
-          equal = BinaryPrimitives.ReadUInt16BigEndian(actual[p..]) == BinaryPrimitives.ReadUInt16LittleEndian(expected[p..]);
+          equal = Widened(BinaryPrimitives.ReadUInt16BigEndian(actual[p..])) == BinaryPrimitives.ReadUInt16LittleEndian(expected[p..]);
       } else if (picture.Format == PixelFormat.Rgb48) {
         for (var p = 0; p < expected.Length && equal; p += 6)
           for (var c = 0; c < 3 && equal; ++c)
