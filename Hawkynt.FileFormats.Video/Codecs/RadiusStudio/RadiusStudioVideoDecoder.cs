@@ -39,10 +39,14 @@ public sealed class RadiusStudioVideoDecoder : IVideoCodecDecoder<RadiusStudioVi
       throw new InvalidDataException("PGVV packet is shorter than 2048 bytes.");
     var firstSize = BinaryPrimitives.ReadUInt32BigEndian(data[(version == 0 ? 0 : 20)..]);
     var secondSize = BinaryPrimitives.ReadUInt32BigEndian(data[4..]);
-    if (firstSize == 0 || firstSize > (uint)(data.Length - headerSize))
+    if (firstSize == 0)
       throw new InvalidDataException("PGVV first field extent is invalid.");
 
-    var first = data.Slice(headerSize, (int)firstSize);
+    // A progressive picture's entropy data runs to the end of the packet, as NihAV reads it: the
+    // stored length is not a bound in real files (airfone.mov, frame 47: version 1, 4072 bytes
+    // stated after a 32-byte header in a 4096-byte packet). The decoder stops at the last MCU.
+    var first = secondSize == 0 ? data[headerSize..]
+      : data.Slice(headerSize, (int)Math.Min(firstSize, (uint)(data.Length - headerSize)));
     ReadOnlySpan<byte> second = default;
     if (secondSize != 0) {
       var offset = headerSize + (((long)firstSize + RadiusStudioCoding.Alignment - 1) / RadiusStudioCoding.Alignment) * RadiusStudioCoding.Alignment;
