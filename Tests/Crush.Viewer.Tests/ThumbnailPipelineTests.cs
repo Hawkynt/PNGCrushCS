@@ -227,6 +227,49 @@ public sealed class PixelScalerTests {
     Assert.That(argb.Distinct().Single(), Is.EqualTo(128 << 24 | 30 << 16 | 20 << 8 | 10));
   }
 
+  [TestCase(PixelFormat.Rgb24, 641, 479, 96, 72)]
+  [TestCase(PixelFormat.Bgra32, 333, 1001, 31, 96)]
+  [TestCase(PixelFormat.Rgba32, 97, 61, 96, 60)]
+  [TestCase(PixelFormat.Rgb24, 5, 3, 13, 9)]
+  [TestCase(PixelFormat.Bgra32, 1, 700, 1, 1)]
+  [TestCase(PixelFormat.Rgb24, 2000, 600, 7, 2)]
+  public void BoxArgb_MatchesAPlainBoxFilter_ForEveryLayoutAndShape(PixelFormat format, int sourceWidth, int sourceHeight, int width, int height) {
+    var bytesPerPixel = format == PixelFormat.Rgb24 ? 3 : 4;
+    var pixels = new byte[sourceWidth * sourceHeight * bytesPerPixel];
+    new Random(sourceWidth * 31 + sourceHeight).NextBytes(pixels);
+    var raw = new RawImage { Width = sourceWidth, Height = sourceHeight, Format = format, PixelData = pixels };
+
+    Assert.That(PixelScaler.BoxArgb(raw, width, height), Is.EqualTo(_ReferenceBox(raw, width, height)));
+  }
+
+  /// <summary>Each output pixel the rounded-down mean of the source rectangle it covers, added up one pixel at a time.</summary>
+  private static int[] _ReferenceBox(RawImage source, int width, int height) {
+    var bytesPerPixel = source.Format == PixelFormat.Rgb24 ? 3 : 4;
+    var result = new int[width * height];
+    for (var y = 0; y < height; ++y)
+      for (var x = 0; x < width; ++x) {
+        var top = (int)((long)y * source.Height / height);
+        var bottom = Math.Max(top + 1, (int)((long)(y + 1) * source.Height / height));
+        var left = (int)((long)x * source.Width / width);
+        var right = Math.Max(left + 1, (int)((long)(x + 1) * source.Width / width));
+        long c0 = 0, c1 = 0, c2 = 0, c3 = 0;
+        for (var sy = top; sy < bottom; ++sy)
+          for (var sx = left; sx < right; ++sx) {
+            var o = (sy * source.Width + sx) * bytesPerPixel;
+            c0 += source.PixelData[o];
+            c1 += source.PixelData[o + 1];
+            c2 += source.PixelData[o + 2];
+            c3 += bytesPerPixel == 4 ? source.PixelData[o + 3] : 255;
+          }
+
+        long n = (bottom - top) * (right - left);
+        var (r, g, b) = source.Format == PixelFormat.Bgra32 ? (c2 / n, c1 / n, c0 / n) : (c0 / n, c1 / n, c2 / n);
+        result[y * width + x] = (int)(b | g << 8 | r << 16 | (c3 / n) << 24);
+      }
+
+    return result;
+  }
+
   [Test]
   public void CropToAspect_TakesTheBarsOffAFourByThreePreviewOfAThreeByTwoPicture() {
     var raw = ViewerTestPictures.Flat(160, 120, 1, 2, 3);

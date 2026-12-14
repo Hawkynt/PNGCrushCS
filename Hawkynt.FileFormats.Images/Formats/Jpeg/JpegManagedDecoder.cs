@@ -70,7 +70,18 @@ internal static class JpegManagedDecoder {
       if (comp.VSamplingFactor > maxV) maxV = comp.VSamplingFactor;
     }
 
-    // 3. Allocate coefficient storage for each component.
+    // 3. How large each component's blocks come out. A subsampled component is scaled less where
+    //    that brings it to the picture's own size. A component whose blocks come out as one sample
+    //    uses nothing but the DC coefficient, and keeps nothing else.
+    var blockSize = 8 / scaleDenominator;
+    var blockSizes = new int[frame.Components.Length];
+    var dcOnly = new bool[frame.Components.Length];
+    for (var ci = 0; ci < blockSizes.Length; ++ci) {
+      blockSizes[ci] = _ComponentBlockSize(frame.Components[ci], maxH, maxV, blockSize);
+      dcOnly[ci] = blockSizes[ci] == 1;
+    }
+
+    // 4. Allocate coefficient storage for each component.
     var componentData = new JpegComponentData[frame.Components.Length];
     for (var ci = 0; ci < frame.Components.Length; ++ci) {
       var comp = frame.Components[ci];
@@ -85,20 +96,10 @@ internal static class JpegManagedDecoder {
       if (mcuW > widthInBlocks) widthInBlocks = mcuW;
       if (mcuH > heightInBlocks) heightInBlocks = mcuH;
 
-      componentData[ci] = JpegComponentData.Allocate(widthInBlocks, heightInBlocks);
+      componentData[ci] = JpegComponentData.Allocate(widthInBlocks, heightInBlocks, dcOnly[ci]);
     }
 
     image.ComponentData = componentData;
-
-    // 4. How large each component's blocks come out. A subsampled component is scaled less where
-    //    that brings it to the picture's own size.
-    var blockSize = 8 / scaleDenominator;
-    var blockSizes = new int[frame.Components.Length];
-    var dcOnly = new bool[frame.Components.Length];
-    for (var ci = 0; ci < blockSizes.Length; ++ci) {
-      blockSizes[ci] = _ComponentBlockSize(frame.Components[ci], maxH, maxV, blockSize);
-      dcOnly[ci] = blockSizes[ci] == 1;
-    }
 
     // 5. Walk through the data a second time to find SOS markers and decode entropy data.
     _DecodeScanData(dataArray, frame, image, componentData, dcOnly);
@@ -386,10 +387,11 @@ internal static class JpegManagedDecoder {
 
       var coefficients = compData.Coefficients;
       var blocksPerRow = compData.WidthInBlocks;
+      var perBlock = compData.CoefficientsPerBlock;
       void TransformRow(int by) {
         for (var bx = 0; bx < blocksPerRow; ++bx) {
           var offset = by * blockSize * planeWidth + bx * blockSize;
-          var block = coefficients.AsSpan((by * blocksPerRow + bx) * 64, 64);
+          var block = coefficients.AsSpan((by * blocksPerRow + bx) * perBlock, perBlock);
           if (blockSize == 8)
             JpegDct.InverseDct(block, quant, plane, offset, planeWidth);
           else

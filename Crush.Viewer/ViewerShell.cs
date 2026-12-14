@@ -59,6 +59,15 @@ internal sealed class ViewerShell : Form {
   private readonly Timer _playback = new();
   private readonly Timer _visibilityWatch = new() { Interval = _VISIBILITY_POLL_MS };
 
+  /// <summary>The page a turn under way will show, or -1 when none is under way.</summary>
+  private int _pageWanted = -1;
+
+  /// <summary>Counts page turns and picture changes, so a page decoded for an earlier one is dropped.</summary>
+  private int _pageTurn;
+
+  /// <summary>The pages of the file on screen, once they have all been decoded.</summary>
+  private readonly PageCache _pageCache = new();
+
   private readonly ToolStripStatusLabel _statusFormat = new("Ready");
   private readonly ToolStripStatusLabel _statusDimensions = new("");
   private readonly ToolStripStatusLabel _statusBytes = new("");
@@ -837,6 +846,9 @@ internal sealed class ViewerShell : Form {
     this._raw = null;
     this._shown = null;
     this._page = 0;
+    this._pageWanted = -1;
+    ++this._pageTurn;
+    this._pageCache.Clear();
     this._pageCount = 1;
     this._edited = false;
     this._notice = $"Loading {file.Name}…";
@@ -910,6 +922,9 @@ internal sealed class ViewerShell : Form {
       this._entry = picture.Entry;
       this._raw = picture.Raw;
       this._page = 0;
+      this._pageWanted = -1;
+      ++this._pageTurn;
+      this._pageCache.Clear();
       this._edited = false;
       this._pageCount = picture.PageCount;
       this._PickVideoMode();
@@ -926,26 +941,82 @@ internal sealed class ViewerShell : Form {
     this.PictureShown?.Invoke(this._folder.Index);
   }
 
+  /// <summary>Turns to another page or frame; the page is decoded off the window's thread.</summary>
+  /// <remarks>
+  /// A page of a scanned document or a frame of a long animation can take a hundred milliseconds or
+  /// more to decode, and the window used to wait for it. Now it keeps answering: the decode and the
+  /// native image are made on a worker, and presses that arrive meanwhile count on from the page
+  /// asked for last, so holding the key turns as many pages as were pressed and shows the last one.
+  /// A page that arrives after the picture changed, or after a later turn, is dropped.
+  /// </remarks>
   private void _GoPage(int delta) {
     if (this._file == null || this._pageCount < 2)
       return;
 
-    var page = Math.Clamp(this._page + delta, 0, this._pageCount - 1);
-    if (page == this._page)
+    var from = this._pageWanted >= 0 ? this._pageWanted : this._page;
+    var page = Math.Clamp(from + delta, 0, this._pageCount - 1);
+    if (page == from)
       return;
 
-    try {
-      var raw = PageService.LoadPage(this._file, this._entry, page);
-      if (raw == null) {
-        this._Note($"Page {page + 1} could not be decoded.");
-        return;
+    this._pageWanted = page;
+    var turn = ++this._pageTurn;
+    var file = this._file;
+    var entry = this._entry;
+    var backend = this._backend;
+    // The native image can be made on the worker only when nothing changes the pixels on the way to
+    // the screen; otherwise the window filters them as it does for any picture.
+    var prepare = this._filterOverride == null && entry?.VideoModes is not { Length: > 0 };
+    // The pages of one file may take an eighth of what the process may use.
+    var pageBudget = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / 8;
+    this._notice = $"Page {page + 1} of {this._pageCount}…";
+    this._UpdateStatus();
+    Task.Run(() => {
+      RawImage? raw = null;
+      IImage? image = null;
+      string? error = null;
+      try {
+        raw = this._pageCache.Load(file, entry, page, pageBudget);
+        if (raw != null && prepare && turn == System.Threading.Volatile.Read(ref this._pageTurn))
+          image = ImageBridge.ToImage(backend, raw);
+      } catch (Exception ex) {
+        error = ex.Message;
       }
 
+      try {
+        this.BeginInvoke(() => this._OnPageLoaded(turn, file, page, raw, image, error));
+      } catch (Exception) {
+        // The window has gone.
+        image?.Dispose();
+      }
+    });
+  }
+
+  /// <summary>Shows a page decoded by <see cref="_GoPage"/>, unless something later made it stale.</summary>
+  private void _OnPageLoaded(int turn, FileInfo file, int page, RawImage? raw, IImage? image, string? error) {
+    if (turn != this._pageTurn || !ReferenceEquals(file, this._file)) {
+      image?.Dispose();
+      return;
+    }
+
+    this._pageWanted = -1;
+    if (raw == null) {
+      image?.Dispose();
+      this._Note(error != null ? $"Page {page + 1}: {error}" : $"Page {page + 1} could not be decoded.");
+      return;
+    }
+
+    try {
       this._raw = raw;
       this._page = page;
       this._edited = false;
       this._PickVideoMode();
-      this._Render();
+      if (image != null && this._filterOverride == null && this._formatFilter == DisplayFilter.None && Math.Abs(this._pixelAspect - 1) < 0.001) {
+        this._SetCanvas(image, owned: true);
+      } else {
+        image?.Dispose();
+        this._Render();
+      }
+
       this._UpdatePageButtons();
       this._UpdateInformation();
       this._notice = null;
@@ -1011,15 +1082,20 @@ internal sealed class ViewerShell : Form {
     if (this._thumbnails.Count + arrived.Count > _THUMBNAIL_CAPACITY)
       this._LetGoOfThumbnails();
 
+    // Only the cells that changed and are on screen are redrawn. A batch arriving while the list
+    // scrolls used to repaint every cell on screen, each with its picture and its trimmed name, for
+    // the sake of a few that had changed — and the off-screen ones need no paint at all. The
+    // toolkit gathers the invalidated cells into one region and paints that once.
     var items = this._browser.Items;
+    var (first, count) = this.VisibleThumbnails;
     foreach (var (index, pixels) in arrived) {
       if (index >= items.Count)
         continue;
 
       items[index].ImageIndex = pixels == null ? this._ErrorTile() : this._thumbnails.Add(pixels);
+      if (index >= first && index < first + count)
+        this._browser.Invalidate(this._browser.GetItemBounds(index));
     }
-
-    this._browser.Invalidate();
   }
 
   /// <summary>Empties the image list and has the decoders deliver what is on screen again.</summary>
@@ -1096,6 +1172,15 @@ internal sealed class ViewerShell : Form {
 
   /// <summary>Shows the picture at a folder position, the way clicking its thumbnail does.</summary>
   internal void ShowIndex(int index) => this._OpenIndex(index);
+
+  /// <summary>How many pages or frames the picture on screen has, and which one is shown.</summary>
+  internal (int Page, int Count) PageShown => (this._page, this._pageCount);
+
+  /// <summary>Turns the page, as the page buttons do.</summary>
+  internal void GoPage(int delta) => this._GoPage(delta);
+
+  /// <summary>Zooms about the middle of the canvas, as the zoom buttons do.</summary>
+  internal void ZoomBy(double factor) => this._ZoomBy(factor);
 
   /// <summary>Whether the thumbnail at a folder position has arrived in the list.</summary>
   internal bool HasThumbnail(int index)
@@ -1873,6 +1958,10 @@ internal sealed class ViewerShell : Form {
       this._StopPlayback();
       return;
     }
+
+    // A frame still being decoded: this tick is dropped rather than queued behind it.
+    if (this._pageWanted >= 0)
+      return;
 
     this._GoPage(1);
   }

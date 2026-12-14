@@ -11,23 +11,34 @@ namespace FileFormat.Jpeg;
 /// while they were being made walked the lot — so decoders on several threads queued behind the
 /// collector instead of running side by side. One array is a single allocation the collector does
 /// not look into.
+/// <para>
+/// A component decoded at an eighth uses nothing of a block but its DC coefficient, so it keeps one
+/// coefficient a block instead of 64. For a 24-megapixel photograph that is 750 KB of luma instead
+/// of 48 MB, which a thumbnail of it used to allocate, fill and drop.
+/// </para>
 /// </remarks>
 internal sealed class JpegComponentData {
   public int WidthInBlocks { get; init; }
   public int HeightInBlocks { get; init; }
 
-  /// <summary>Every block's coefficients, block (x, y) at <c>(y * WidthInBlocks + x) * 64</c>.</summary>
+  /// <summary>64, or 1 for a component of which only the DC coefficient is kept.</summary>
+  public int CoefficientsPerBlock { get; init; } = 64;
+
+  /// <summary>Every block's coefficients, block (x, y) at <c>(y * WidthInBlocks + x) * CoefficientsPerBlock</c>.</summary>
   public short[] Coefficients { get; init; } = [];
 
   /// <summary>The blocks as rows of blocks, so <c>Blocks[y][x]</c> reads as it always did.</summary>
   public BlockRows Blocks => new(this);
 
-  public static JpegComponentData Allocate(int widthInBlocks, int heightInBlocks)
-    => new() {
+  public static JpegComponentData Allocate(int widthInBlocks, int heightInBlocks, bool dcOnly = false) {
+    var perBlock = dcOnly ? 1 : 64;
+    return new() {
       WidthInBlocks = widthInBlocks,
       HeightInBlocks = heightInBlocks,
-      Coefficients = new short[checked(widthInBlocks * heightInBlocks * 64)]
+      CoefficientsPerBlock = perBlock,
+      Coefficients = new short[checked(widthInBlocks * heightInBlocks * perBlock)]
     };
+  }
 
   /// <summary>Indexes rows of blocks.</summary>
   internal readonly struct BlockRows(JpegComponentData owner) {
@@ -42,7 +53,8 @@ internal sealed class JpegComponentData {
         if ((uint)x >= (uint)owner.WidthInBlocks || (uint)y >= (uint)owner.HeightInBlocks)
           throw new IndexOutOfRangeException();
 
-        return new(owner.Coefficients, (y * owner.WidthInBlocks + x) * 64);
+        var perBlock = owner.CoefficientsPerBlock;
+        return new(owner.Coefficients, (y * owner.WidthInBlocks + x) * perBlock, perBlock);
       }
     }
 

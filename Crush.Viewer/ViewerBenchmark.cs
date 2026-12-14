@@ -35,6 +35,9 @@ internal sealed class ViewerBenchmark {
   private const int _KEY_REPEAT_MS = 33;
   private const int _PREFETCH_STEPS = 12;
   private const int _COLD_JUMPS = 6;
+  private const int _ZOOM_STEPS = 12;
+  private const int _PAGE_STEPS = 30;
+  private const int _PAGE_CANDIDATES = 40;
 
   private readonly ViewerShell _shell;
   private readonly DirectoryInfo _folder;
@@ -76,7 +79,11 @@ internal sealed class ViewerBenchmark {
 
     await this._Thumbnails();
     await this._FullView();
+    await this._Zoom();
+    await this._Pages();
     this._heartbeat.Stop();
+    var fullBlocking = GC.GetGCMemoryInfo(GCKind.FullBlocking);
+    this._Line($"Memory: peak working set {Process.GetCurrentProcess().PeakWorkingSet64 >> 20} MB; GC paused {GC.GetTotalPauseDuration().TotalMilliseconds:F0} ms in all, {GC.CollectionCount(2)} full collections, the last blocking one {(fullBlocking.Index == 0 ? 0 : fullBlocking.PauseDurations[0].TotalMilliseconds):F0} ms");
     return this._report.ToString();
   }
 
@@ -237,6 +244,55 @@ internal sealed class ViewerBenchmark {
     var keyTime = (last - first) * _KEY_REPEAT_MS;
     this._Line($"Held arrow key, {last - first} steps at {1000 / _KEY_REPEAT_MS}/s ({keyTime} ms of key repeat): last picture shown {shownAt - pressed:F0} ms after the first press, {shownAt - released:F0} ms after the last; {distinct.Count} pictures and {previews.Count} previews reached the screen on the way");
     this._ReportStalls("  while the key was held");
+  }
+
+  /// <summary>Zooming the picture on screen in and out a step at a time, at the key-repeat rate.</summary>
+  private async Task _Zoom() {
+    await Task.Delay(1500);
+    var calls = new List<double>();
+    this._StartHeartbeat();
+    for (var step = 0; step < 2 * _ZOOM_STEPS; ++step) {
+      var asked = this._Now;
+      this._shell.ZoomBy(step < _ZOOM_STEPS ? 1.25 : 0.8);
+      calls.Add(this._Now - asked);
+      await Task.Delay(_KEY_REPEAT_MS);
+    }
+
+    this._Line($"Zoom, {_ZOOM_STEPS} steps in and {_ZOOM_STEPS} out on {this._shell.ShownDimensions}: call p50 {_Percentile(calls, 50):F0} ms, max {calls.Max():F0} ms");
+    this._ReportStalls("  while zooming");
+  }
+
+  /// <summary>Turning the pages of the first multi-page file of each kind in the folder, at the key-repeat rate.</summary>
+  private async Task _Pages() {
+    var shown = -1;
+    this._shell.PictureShown += index => shown = index;
+    foreach (var extensions in (string[][])[[".gif"], [".tif", ".tiff"], [".webp", ".png"]]) {
+      var candidates = Enumerable.Range(0, this._shell.FolderCount)
+        .Where(i => extensions.Contains(this._shell.FileAt(i).Extension.ToLowerInvariant()))
+        .Take(_PAGE_CANDIDATES);
+      foreach (var index in candidates) {
+        this._shell.ShowIndex(index);
+        await this._Until(() => shown == index, TimeSpan.FromMinutes(1));
+        if (this._shell.PageShown.Count < 2)
+          continue;
+
+        await Task.Delay(500);
+        var calls = new List<double>();
+        var turns = Math.Min(this._shell.PageShown.Count - 1, _PAGE_STEPS);
+        this._StartHeartbeat();
+        for (var turn = 0; turn < turns; ++turn) {
+          var asked = this._Now;
+          this._shell.GoPage(1);
+          await this._Until(() => this._shell.PageShown.Page == turn + 1, TimeSpan.FromSeconds(30));
+          calls.Add(this._Now - asked);
+          await Task.Delay(_KEY_REPEAT_MS);
+        }
+
+        this._Line($"Pages of {this._shell.FileAt(index).Name} ({this._shell.ShownDimensions}, {this._shell.PageShown.Count} pages), {turns} turns: page shown p50 {_Percentile(calls, 50):F0} ms, max {calls.Max():F0} ms");
+        this._ReportStalls("  while turning pages");
+        break;
+      }
+    }
   }
 
   private async Task _Until(Func<bool> condition, TimeSpan limit) {

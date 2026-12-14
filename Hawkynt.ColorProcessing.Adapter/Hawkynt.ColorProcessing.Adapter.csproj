@@ -13,6 +13,14 @@
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
+  <!-- NuGet writes the package root exactly as it was configured. The default ends in a slash; a root
+       given through NUGET_PACKAGES or globalPackagesFolder usually does not, and pasting a package
+       folder straight onto it then names a path that does not exist ("packagesframeworkextensions..."),
+       so the references below resolve to nothing and every Hawkynt.ColorProcessing type is missing. -->
+  <PropertyGroup>
+    <FrameworkExtensionsPackageRoot>$([MSBuild]::EnsureTrailingSlash('$(NuGetPackageRoot)'))</FrameworkExtensionsPackageRoot>
+  </PropertyGroup>
+
   <!-- Both packages are asked for and then told to contribute nothing. That looks redundant and is
        not: the references below reach into the package cache by path, and nothing was putting the
        packages there. It built on a machine that happened to have them from some earlier day and
@@ -39,7 +47,7 @@
        framework, which would force the whole build back onto Windows. -->
   <ItemGroup>
     <Reference Include="System.Drawing.Extensions">
-      <HintPath>$(NuGetPackageRoot)frameworkextensions.system.drawing/1.0.1.1347/lib/netcoreapp3.1/System.Drawing.Extensions.dll</HintPath>
+      <HintPath>$(FrameworkExtensionsPackageRoot)frameworkextensions.system.drawing/1.0.1.1347/lib/netcoreapp3.1/System.Drawing.Extensions.dll</HintPath>
       <Private>true</Private>
     </Reference>
 
@@ -48,12 +56,12 @@
          modern runtime those APIs exist in the framework, so that build of Backports drops them and
          the calls fail to bind at run time. Pinning the asset keeps the two in step. -->
     <Reference Include="Backports">
-      <HintPath>$(NuGetPackageRoot)frameworkextensions.backports/1.0.0.1347/lib/netcoreapp3.1/Backports.dll</HintPath>
+      <HintPath>$(FrameworkExtensionsPackageRoot)frameworkextensions.backports/1.0.0.1347/lib/netcoreapp3.1/Backports.dll</HintPath>
       <Private>true</Private>
     </Reference>
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="$(NuGetPackageRoot)frameworkextensions.backports/1.0.0.1347/lib/netcoreapp3.1/Backports.dll" CopyToOutputDirectory="Always" Link="Backports.dll" Visible="false" />
+    <None Include="$(FrameworkExtensionsPackageRoot)frameworkextensions.backports/1.0.0.1347/lib/netcoreapp3.1/Backports.dll" CopyToOutputDirectory="Always" Link="Backports.dll" Visible="false" />
   </ItemGroup>
 </Project>

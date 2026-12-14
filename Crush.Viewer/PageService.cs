@@ -120,3 +120,99 @@ internal static class PageService {
     return pages;
   }
 }
+
+/// <summary>The pages of the file on screen, decoded once and kept while they fit a memory budget.</summary>
+/// <remarks>
+/// <para>
+/// <see cref="FormatEntry.LoadRawImageAtIndex"/> reads and parses the whole file for every page it is
+/// asked for: turning through a forty-frame animation decoded the animation forty times, and a
+/// twelve-page scan took seconds a page. Here the first page asked for decodes every page in one pass
+/// with <see cref="FormatEntry.LoadAllRawImages"/>, which the format contract defines as the same
+/// pictures, and the pages after it come from that. Turns that arrive while the pass is under way wait
+/// for it rather than start one of their own.
+/// </para>
+/// <para>
+/// The pages are kept only if they fit <c>budgetBytes</c>; a document too large for it hands out the
+/// page from its one pass and is read a page at a time after that. With a budget of 0 nothing is
+/// decoded ahead. Only one file is held: asking for another drops the previous one's pages.
+/// </para>
+/// </remarks>
+internal sealed class PageCache {
+
+  private readonly object _gate = new();
+  private string? _path;
+  private (long Length, long Ticks) _stamp;
+  private Lazy<IReadOnlyList<RawImage>?>? _pass;
+  private IReadOnlyList<RawImage>? _pages;
+  private bool _tooLarge;
+
+  /// <summary>One page of <paramref name="file"/>, from the kept pages when they are there.</summary>
+  /// <param name="file">The file.</param>
+  /// <param name="entry">Its registry entry, or <c>null</c> for a video.</param>
+  /// <param name="index">The page.</param>
+  /// <param name="budgetBytes">The most the kept pages may take; 0 to keep none.</param>
+  internal RawImage? Load(FileInfo file, FormatEntry? entry, int index, long budgetBytes) {
+    var stamp = _Stamp(file);
+    Lazy<IReadOnlyList<RawImage>?>? pass = null;
+    lock (this._gate) {
+      if (this._path != file.FullName || this._stamp != stamp) {
+        this._path = file.FullName;
+        this._stamp = stamp;
+        this._pass = null;
+        this._pages = null;
+        this._tooLarge = false;
+      }
+
+      if (this._pages != null)
+        return (uint)index < (uint)this._pages.Count ? this._pages[index] : null;
+
+      if (!this._tooLarge && budgetBytes > 0 && entry?.LoadAllRawImages is { } loadAll) {
+        this._pass ??= new(() => {
+          try {
+            return loadAll(file);
+          } catch (Exception) {
+            return null;
+          }
+        }, LazyThreadSafetyMode.ExecutionAndPublication);
+        pass = this._pass;
+      }
+    }
+
+    if (pass == null)
+      return PageService.LoadPage(file, entry, index);
+
+    var pages = pass.Value;
+    if (pages == null || pages.Count == 0)
+      return PageService.LoadPage(file, entry, index);
+
+    long bytes = 0;
+    foreach (var page in pages)
+      bytes += page.PixelData?.LongLength ?? 0;
+
+    lock (this._gate)
+      if (this._path == file.FullName && this._stamp == stamp && ReferenceEquals(this._pass, pass)) {
+        this._pass = null;
+        if (bytes <= budgetBytes)
+          this._pages = pages;
+        else
+          this._tooLarge = true;
+      }
+
+    return (uint)index < (uint)pages.Count ? pages[index] : null;
+  }
+
+  /// <summary>Lets go of the kept pages.</summary>
+  internal void Clear() {
+    lock (this._gate) {
+      this._path = null;
+      this._pass = null;
+      this._pages = null;
+      this._tooLarge = false;
+    }
+  }
+
+  private static (long, long) _Stamp(FileInfo file) {
+    var fresh = new FileInfo(file.FullName);
+    return fresh.Exists ? (fresh.Length, fresh.LastWriteTimeUtc.Ticks) : (-1, 0);
+  }
+}
