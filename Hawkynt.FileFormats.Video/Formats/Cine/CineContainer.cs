@@ -231,6 +231,10 @@ public sealed class CineContainer : IVideoContainerReader<CineContainer> {
   }
 
   /// <summary>Describes new tightly packed mono or Bayer raw frames, in top-down row order.</summary>
+  /// <param name="width">Picture width in pixels.</param>
+  /// <param name="height">Picture height in pixels.</param>
+  /// <param name="depth">Bits per stored sample, 8 or 16.</param>
+  /// <param name="framesPerSecond">Recording rate; one frame is one tick of the stream's time base.</param>
   /// <param name="cfa">0 for mono; 3 GBRG, 4 RGGB, 5 GRBG, 6 BGGR.</param>
   public static MediaStreamInfo CreateRawStream(int width, int height, int depth, uint framesPerSecond, uint cfa = 0) {
     if (width <= 0 || height <= 0 || depth is not (8 or 16) || framesPerSecond == 0 || cfa is not (0 or 3 or 4 or 5 or 6))
