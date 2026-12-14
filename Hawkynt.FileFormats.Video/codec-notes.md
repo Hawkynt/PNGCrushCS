@@ -5412,6 +5412,15 @@ or pixel format; a two-field packet whose row parity nothing states; and a conta
 size larger than the one its own JPEG codes.
 
 
+## IgCodec container-only coverage
+
+`IgCodecContainerTests` uses constructed AVI, QuickTime and Matroska containers for the four
+reported IgCodec tags. It checks opaque payloads, descriptions, sync flags in QuickTime and
+unsupported-codec diagnostics; these are not real encoded frames or oracle measurements.
+No pixel decoder or encoder is registered. See
+[the investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#igcodec-igc1igc4-container-contract-and-missing-bitstream-specification)
+for source provenance and remaining validation.
+
 ## 📜 License
 
 LGPL-3.0-or-later.
