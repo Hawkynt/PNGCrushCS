@@ -19,6 +19,7 @@ public sealed class SmvContainer : IVideoContainerReader<SmvContainer> {
   private readonly int _blockSize;
   private readonly int _group;
   private readonly int _count;
+  private readonly int _blocks;
 
   private SmvContainer(ReadOnlyMemory<byte> data) {
     this._data = data;
@@ -30,28 +31,46 @@ public sealed class SmvContainer : IVideoContainerReader<SmvContainer> {
     if (!header.Slice(4, 4).SequenceEqual("0200"u8))
       throw new NotSupportedException("Unsupported SMV header version; expected 0200.");
 
-    var width = ReadU24(header[9..]);
-    var height = ReadU24(header[12..]);
+    var headerWidth = ReadU24(header[9..]);
+    var headerHeight = ReadU24(header[12..]);
     var headerUnits = ReadU24(header[15..]);
     this._blockSize = ReadU24(header[21..]);
     var fps = ReadU24(header[24..]);
-    this._count = ReadU24(header[27..]);
+    var declared = ReadU24(header[27..]);
     this._group = ReadU24(header[36..]);
-    SmvJpegLayout.ValidateGeometry(width, height, this._group);
     var firstBlock = (long)this._wave.Header + 3L * headerUnits + 3;
-    if (headerUnits < 12 || firstBlock > data.Length || this._blockSize < 7 || fps == 0 || this._count == 0)
-      throw new InvalidDataException("Invalid SMV header size, frame count, frame rate or block size.");
+    if (headerUnits < 12 || firstBlock > data.Length || this._blockSize < 7 || fps == 0 || this._group is 0 or > 65536)
+      throw new InvalidDataException("Invalid SMV header size, frame rate, block size or frames per JPEG.");
     this._firstBlock = (int)firstBlock;
 
-    var blocks = (this._count + this._group - 1) / this._group;
-    var lastBlock = firstBlock + (blocks - 1L) * this._blockSize;
-    if (lastBlock > data.Length - 3L)
-      throw new InvalidDataException("SMV video blocks are truncated.");
-    // Validate the last block eagerly; earlier block lengths are checked when enumerated.
-    var lastSize = ReadU24(data.Span[(int)lastBlock..]);
-    if (lastSize < 4 || lastSize > this._blockSize - 3 || lastSize > data.Length - lastBlock - 3)
-      throw new InvalidDataException("Truncated or oversized final SMV JPEG.");
+    // Blocks run until the file ends or a block's length cannot be right, as in FFmpeg's WAV
+    // demuxer: the header's frame count is not reliable (apple.smv declares 1104 pictures and
+    // carries 65 full blocks of 23, its audio lasting 66 s; Pencil Test@200K.smv declares 199
+    // blocks' worth and carries 186).
+    var blocks = 0;
+    for (var offset = firstBlock; offset <= data.Length - 3L; offset += this._blockSize) {
+      var size = ReadU24(data.Span[(int)offset..]);
+      if (size < 4 || size > this._blockSize - 3 || size > data.Length - offset - 3)
+        break;
+      ++blocks;
+    }
+    if (blocks == 0)
+      throw new InvalidDataException("SMV file holds no complete JPEG block.");
+    this._blocks = blocks;
 
+    // The header's width and height are the visible picture; the JPEG stacks pictures of its own
+    // height divided by the frames per JPEG, which FFmpeg reports as the picture size (bear3.smv:
+    // 215x176 in both; TerryTate60.smv: 220x150 declared, 220x3840 JPEG of 24, so 220x160).
+    var (width, codedHeight) = SmvJpegLayout.FrameSize(data.Span.Slice(this._firstBlock + 3, ReadU24(data.Span[this._firstBlock..])));
+    var height = codedHeight / this._group;
+    SmvJpegLayout.ValidateGeometry(width, height, this._group);
+    _ = headerWidth;
+    _ = headerHeight;
+
+    // The declared count only trims padding from the final block when it is consistent with the
+    // blocks present; otherwise every picture of every block is a picture, as FFmpeg decodes them.
+    var available = (long)blocks * this._group;
+    this._count = declared > available - this._group && declared <= available ? declared : (int)Math.Min(available, int.MaxValue);
     var fmt = data.Slice(this._wave.FormatOffset, this._wave.FormatLength);
     var sampleRate = BinaryPrimitives.ReadInt32LittleEndian(fmt.Span[4..]);
     var channels = BinaryPrimitives.ReadUInt16LittleEndian(fmt.Span[2..]);
@@ -170,11 +189,7 @@ public sealed class SmvContainer : IVideoContainerReader<SmvContainer> {
 
     for (var ordinal = 0; ordinal < container._count;) {
       var offset = container._firstBlock + (long)(ordinal / container._group) * container._blockSize;
-      if (offset > container._data.Length - 3)
-        throw new InvalidDataException("Truncated SMV JPEG block header.");
       var length = _ReadBlockLength(container._data, (int)offset);
-      if (length < 4 || length > container._blockSize - 3 || length > container._data.Length - offset - 3)
-        throw new InvalidDataException("Truncated or oversized SMV JPEG block.");
       var jpeg = container._data.Slice((int)offset + 3, length);
       var visible = Math.Min(container._group, container._count - ordinal);
       for (var i = 0; i < visible; ++i, ++ordinal)
