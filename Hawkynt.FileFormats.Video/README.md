@@ -44,6 +44,12 @@ quietly come to mean "some of it". How each codec was measured is in
 
 ### Container support
 
+**Vodei (.avi), fallback only:** the AVI reader opens the standard fallback and reports opaque
+data outside the declared AVI/AVIX segments. The private payload and control data cannot be
+identified conclusively, demuxed or decoded; no Vodei writer or oracle is available. AVI remuxing
+does not preserve the private trailer. See the [fallback specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Avi/Vodei.md)
+and [issue #1502](https://github.com/Hawkynt/PNGCrushCS/issues/1502).
+
 | Container / stream format | `VideoFormat` | Extensions | Demux | Mux | Oracle | Reference |
 | --- | --- | --- | :---: | :---: | --- | --- |
 | [Advanced Systems Format (ASF)](https://en.wikipedia.org/wiki/Advanced_Systems_Format) | `Asf` | `.asf`, `.wmv`, `.wma`, `.wm`, `.wmx`, `.asx` | ✅ | ✅ | none | [Microsoft ASF overview](https://learn.microsoft.com/windows/win32/wmformat/overview-of-the-asf-format) |

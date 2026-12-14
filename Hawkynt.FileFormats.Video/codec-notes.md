@@ -6080,3 +6080,16 @@ for the evidence and required oracle capture.
 ## 📜 License
 
 LGPL-3.0-or-later.
+
+
+## Vodei fallback AVI (issue #1502)
+
+The [Vodei description](https://wiki.multimedia.cx/index.php/Vodei) establishes a normal AVI,
+a proprietary media portion and private control data, not a byte-level signature.
+The [MediaInfo history](https://github.com/MediaArea/MediaInfoLib/blob/master/History_DLL.txt)
+mentions detection in version 0.7.5.8; no usable detector was established from the inspected
+RIFF sources. No authentic sample or private oracle was located. The tests construct normal
+AVI and AVIX segments with opaque appended bytes, and a fallback cut inside a packet.
+They establish boundary and fallback behavior only, not Vodei identification or compatibility.
+The private stream and control data remain unsupported, with no writer and no oracle.
+No external source was copied; see the [specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Avi/Vodei.md).
