@@ -8,7 +8,7 @@ using FileFormat.Core;
 namespace FileFormat.Smv;
 
 /// <summary>Writes a WAVE prefix and fixed-size SigmaTel JPEG blocks.</summary>
-// No VerifiedBy claim until the external oracle test has run successfully.
+[VerifiedBy(ConformanceOracle.FFmpeg)]
 public sealed class SmvWriter : IVideoContainerWriter<SmvWriter> {
 
   private readonly MediaStreamInfo _video;
