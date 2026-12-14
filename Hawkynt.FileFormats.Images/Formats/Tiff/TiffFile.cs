@@ -97,59 +97,20 @@ public sealed class TiffFile :
     if (index == 0)
       return ToRawImage(file);
 
+    // A later page is decoded exactly as the first one is. It used to have a conversion of its own
+    // that had fallen behind: no sixteen-bit colour, so the second page ImageMagick writes for an
+    // ordinary photograph was refused as "could not be decoded" while the first one opened.
     var page = file.Pages[index - 1];
-    return _PageToRawImage(page);
-  }
-
-  private static RawImage _PageToRawImage(TiffPage page) {
-    PixelFormat format;
-    byte[]? palette = null;
-    var paletteCount = 0;
-
-    switch (page.SamplesPerPixel) {
-      case 3 when page.BitsPerSample == 8:
-        format = PixelFormat.Rgb24;
-        break;
-      case 4 when page.BitsPerSample == 8:
-        format = PixelFormat.Rgba32;
-        break;
-      case 1 when page.BitsPerSample == 8 && page.ColorMap != null:
-        format = PixelFormat.Indexed8;
-        palette = _ConvertTiffColorMap(page.ColorMap);
-        paletteCount = page.ColorMap.Length / 3;
-        break;
-      case 1 when page.BitsPerSample == 8:
-        format = PixelFormat.Gray8;
-        break;
-      case 1 when page.BitsPerSample == 16:
-        format = PixelFormat.Gray16;
-        break;
-      case 1 when page.BitsPerSample is 4 or 2:
-        return _FromShallowSamples(page.Width, page.Height, page.BitsPerSample, page.ColorMap, page.PixelData, null);
-      case 1 when page.BitsPerSample == 1:
-        format = PixelFormat.Indexed1;
-        palette = page.ColorMap is { Length: >= 6 } ? _ConvertTiffColorMap(page.ColorMap) : [0, 0, 0, 255, 255, 255];
-        paletteCount = 2;
-        return new() {
-          Width = page.Width,
-          Height = page.Height,
-          Format = format,
-          PixelData = _Unpad(page.PixelData, page.Width, page.Height, 1),
-          Palette = palette,
-          PaletteCount = paletteCount,
-        };
-      default:
-        throw new ArgumentException($"Unsupported TIFF page configuration: SamplesPerPixel={page.SamplesPerPixel}, BitsPerSample={page.BitsPerSample}.");
-    }
-
-    return new() {
+    return ToRawImage(new TiffFile {
       Width = page.Width,
       Height = page.Height,
-      Format = format,
-      PixelData = page.PixelData[..],
-      Palette = palette,
-      PaletteCount = paletteCount,
-    };
+      SamplesPerPixel = page.SamplesPerPixel,
+      BitsPerSample = page.BitsPerSample,
+      PixelData = page.PixelData,
+      ColorMap = page.ColorMap,
+      ColorMode = page.ColorMode,
+      IsBigEndian = file.IsBigEndian,
+    });
   }
 
   /// <summary>Builds a picture from samples narrower than a byte — one, two or four bits of index.</summary>
@@ -274,6 +235,12 @@ public sealed class TiffFile :
       case 1 when file.BitsPerSample == 16:
         format = PixelFormat.Gray16;
         break;
+      // Grey with an extra sample, which is how ImageMagick writes a grey picture that has alpha.
+      case 2 when file.BitsPerSample == 8:
+        format = PixelFormat.GrayAlpha16;
+        break;
+      case 2 when file.BitsPerSample == 16:
+        return _FromDeepSamples(file, PixelFormat.GrayAlpha16);
       case 3 when file.BitsPerSample == 16:
         return _FromDeepSamples(file, PixelFormat.Rgb24);
       case 4 when file.BitsPerSample == 16:
