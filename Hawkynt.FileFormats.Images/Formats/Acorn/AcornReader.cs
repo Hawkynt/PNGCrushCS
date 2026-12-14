@@ -27,7 +27,8 @@ public static class AcornReader {
     var spriteCount = areaHeader.SpriteCount;
     var firstSpriteOffset = areaHeader.FirstSpriteOffset;
 
-    if (spriteCount < 0)
+    // Every sprite has a header of its own, so the file cannot hold more sprites than it holds headers.
+    if (spriteCount < 0 || spriteCount > data.Length / AcornSpriteHeader.StructSize)
       throw new InvalidDataException($"Invalid sprite count: {spriteCount}.");
 
     // firstSpriteOffset is relative to start of sprite area; in file context it's the offset past the area header fields
@@ -106,6 +107,10 @@ public static class AcornReader {
         MaskData = maskData,
         Palette = palette
       });
+
+      // A sprite that does not point past its own header would be read again and again.
+      if (i < spriteCount - 1 && header.NextSpriteOffset < AcornSpriteHeader.StructSize)
+        throw new InvalidDataException($"Sprite {i} at offset {offset} does not point past itself to the next one.");
 
       offset += header.NextSpriteOffset;
     }

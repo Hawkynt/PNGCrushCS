@@ -116,7 +116,9 @@ public static class IlbmReader {
       var chunkSize = BinaryPrimitives.ReadInt32BigEndian(data[(offset + 4)..]);
       var chunkDataOffset = offset + 8;
 
-      if (chunkDataOffset + chunkSize > data.Length)
+      // In 64 bits: a size near the top of the 32-bit range wrapped the sum negative, passed this
+      // check, and had two gigabytes allocated for a chunk the file does not have.
+      if (chunkSize < 0 || (long)chunkDataOffset + chunkSize > data.Length)
         break;
 
       switch (chunkId) {
@@ -184,6 +186,11 @@ public static class IlbmReader {
     var bytesPerPlaneRow = ((width + 15) / 16) * 2;
     var bytesPerScanline = bytesPerPlaneRow * numPlanes;
     var expectedPlanarSize = bytesPerScanline * height;
+
+    // ByteRun1 makes at most 128 bytes of two, so a header asking for more than that of its BODY
+    // states a size the picture does not have.
+    if (compression == IlbmCompression.ByteRun1 && expectedPlanarSize > (long)body.Length * 64 + (1 << 20))
+      throw new InvalidDataException($"The ILBM states {width} x {height} in {numPlanes} planes; its BODY of {body.Length} bytes cannot hold that.");
 
     var planarData = compression == IlbmCompression.ByteRun1
       ? ByteRun1Compressor.Decode(body, expectedPlanarSize)

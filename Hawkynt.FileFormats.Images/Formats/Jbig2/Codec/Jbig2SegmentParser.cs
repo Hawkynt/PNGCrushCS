@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Collections.Generic;
 
 namespace FileFormat.Jbig2.Codec;
@@ -134,7 +135,12 @@ internal static class Jbig2SegmentParser {
     if (height < 0)
       height = 0;
 
+    // Two gigapixels is past any page a scanner makes; a page stating more is a broken header, and
+    // allocating for it took gigabytes for a file of a few hundred bytes.
     var bytesPerRow = (width + 7) / 8;
+    if (width <= 0 || (long)bytesPerRow * height > 1L << 28)
+      throw new InvalidDataException($"A JBIG2 page of {width} x {height} pixels is not one this reads.");
+
     var bitmap = new byte[bytesPerRow * height];
 
     if (defaultPixel != 0)

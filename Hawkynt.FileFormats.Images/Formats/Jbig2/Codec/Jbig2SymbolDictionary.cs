@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Collections.Generic;
 
 namespace FileFormat.Jbig2.Codec;
@@ -99,6 +100,8 @@ internal static class Jbig2SymbolDictionary {
       return new SymbolDictionaryResult();
     var numNewSymbols = _ReadInt32BE(data, offset);
     offset += 4;
+    if (numNewSymbols < 0)
+      throw new InvalidDataException($"Invalid JBIG2 new symbol count: {numNewSymbols}.");
 
     // Collect all input symbols from referred dictionaries
     var inputSymbols = new List<Symbol>();
@@ -107,9 +110,11 @@ internal static class Jbig2SymbolDictionary {
     var numInputSymbols = inputSymbols.Count;
 
     // Calculate SYMCODELEN = ceil(log2(numInputSymbols + numNewSymbols))
-    var totalSymbols = numInputSymbols + numNewSymbols;
+    // In 64 bits: a count near the top of the 32-bit range would otherwise wrap the doubling to a
+    // negative number that never reaches it.
+    var totalSymbols = (long)numInputSymbols + numNewSymbols;
     var symCodeLen = 0;
-    var temp = 1;
+    var temp = 1L;
     while (temp < totalSymbols) {
       ++symCodeLen;
       temp <<= 1;

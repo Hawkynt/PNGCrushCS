@@ -47,6 +47,14 @@ public static class SgiReader {
     var scanlineSize = width * bytesPerChannel;
     var totalPixelBytes = scanlineSize * height * channels;
 
+    // Stored samples are one byte each, and a run of RLE writes at most 127 of them from two, so a
+    // header stating more than that of the file states a size it does not have; believing it
+    // allocated half a gigabyte for a few hundred bytes.
+    var stated = (long)width * bytesPerChannel * height * channels;
+    var room = (compression == SgiCompression.Rle ? 128L : 2L) * data.Length + (1 << 20);
+    if (width <= 0 || height <= 0 || channels <= 0 || bytesPerChannel <= 0 || stated > room)
+      throw new InvalidDataException($"The SGI picture states {width} x {height} x {channels}, more than its {data.Length} bytes can hold.");
+
     byte[] pixelData;
     var dataArray = data.ToArray();
     if (compression == SgiCompression.Rle) {

@@ -34,7 +34,9 @@ public static class ArtReader {
       throw new InvalidDataException("TileEnd is less than TileStart.");
 
     var arraysOffset = ArtHeader.StructSize;
-    var requiredForArrays = arraysOffset + numTiles * 2 + numTiles * 2 + numTiles * 4;
+    // In 64 bits: a tile range near the top of the 32-bit range wrapped this negative, passed the
+    // check, and had tens of gigabytes allocated for the tables.
+    var requiredForArrays = arraysOffset + numTiles * 8L;
     if (data.Length < requiredForArrays)
       throw new InvalidDataException("Data too small for tile width/height/animation arrays.");
 
@@ -74,13 +76,15 @@ public static class ArtReader {
       if (yOffset >= 128)
         yOffset -= 256;
 
+      if (w < 0 || h < 0)
+        throw new InvalidDataException($"Tile {i} states a size of {w} x {h}.");
+
       var totalPixels = w * h;
+      if (totalPixels > 0 && data.Length < (long)pixelOffset + totalPixels)
+        throw new InvalidDataException($"Data too small for tile {i} pixel data.");
+
       var rowMajor = new byte[totalPixels];
-
       if (totalPixels > 0) {
-        if (data.Length < pixelOffset + totalPixels)
-          throw new InvalidDataException($"Data too small for tile {i} pixel data.");
-
         // Convert column-major to row-major
         for (var x = 0; x < w; ++x)
           for (var y = 0; y < h; ++y)

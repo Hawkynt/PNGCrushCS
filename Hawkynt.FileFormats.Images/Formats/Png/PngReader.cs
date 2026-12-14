@@ -143,13 +143,33 @@ public static class PngReader {
 
   private static byte[][] _DecompressAndDefilter(byte[] compressedData, int width, int height, int bitDepth,
     PngColorType colorType, PngInterlaceMethod interlaceMethod) {
+    // What the header says the rows take once inflated: a filter byte and the samples per row, and
+    // for an interlaced picture a little more, since each pass rounds its rows up. More than that is
+    // not read, so a small file whose data inflates to gigabytes stops where the picture does.
+    var bytesPerScanline = ((long)width * bitDepth * _GetSamplesPerPixel(colorType) + 7) / 8;
+    var expected = height * (bytesPerScanline + 1) + (interlaceMethod == PngInterlaceMethod.Adam7 ? 7L * (height + 1) * 2 + 64 : 0);
+
     byte[] rawData;
     using (var input = new MemoryStream(compressedData))
     using (var zlib = new ZLibStream(input, CompressionMode.Decompress))
     using (var output = new MemoryStream()) {
-      zlib.CopyTo(output);
+      var buffer = new byte[81920];
+      int read;
+      while (output.Length < expected && (read = zlib.Read(buffer, 0, (int)Math.Min(buffer.Length, expected - output.Length))) > 0)
+        output.Write(buffer, 0, read);
+
       rawData = output.ToArray();
     }
+
+    // A header that states far more rows than the data holds is not a picture cut short but a size
+    // made up: allocating for it took gigabytes for a file of a few bytes.
+    var available = rawData.Length / (bytesPerScanline + 1) + 1;
+    // A cut-short file still shows its top: only sizes far beyond the data are refused, and the
+    // interlaced layout, which allocates every row up front, is held to the data it has.
+    var room = Math.Max(2L * rawData.Length, 1L << 26);
+    if (height > Math.Max(2 * available, 1 << 20) || bytesPerScanline > room
+        || interlaceMethod == PngInterlaceMethod.Adam7 && height * bytesPerScanline > room)
+      throw new InvalidDataException($"The PNG states {width} x {height} pixels; its data holds {rawData.Length} bytes of rows.");
 
     if (interlaceMethod == PngInterlaceMethod.Adam7)
       return _DefilterAdam7(rawData, width, height, bitDepth, colorType);

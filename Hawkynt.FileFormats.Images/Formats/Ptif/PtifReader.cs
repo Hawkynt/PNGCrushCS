@@ -131,6 +131,11 @@ public static class PtifReader {
       throw new InvalidDataException("Missing StripByteCounts tag.");
 
     var bytesPerPixel = samplesPerPixel * (bitsPerSample / 8);
+    // Uncompressed: the pixels have to be in the file. A size field gone wrong otherwise had gigabytes
+    // allocated for a file of a few kilobytes.
+    if ((long)width * height * bytesPerPixel > 2L * data.Length + (1 << 20))
+      throw new InvalidDataException($"An uncompressed PTIF of {width} x {height} pixels does not fit in {data.Length} bytes.");
+
     var totalPixelBytes = width * height * bytesPerPixel;
     var pixelData = new byte[totalPixelBytes];
     var destOffset = 0;

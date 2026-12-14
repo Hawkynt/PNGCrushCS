@@ -262,6 +262,11 @@ public static class DngReader {
       }
 
       var bytesPerPixel = samplesPerPixel * (storedBitsPerSample / 8);
+      // Uncompressed: the pixels have to be in the file. A size field gone wrong otherwise had more
+      // than a gigabyte allocated for a file of a few kilobytes.
+      if ((long)width * height * bytesPerPixel > 2L * data.Length + (1 << 20))
+        throw new InvalidDataException($"An uncompressed DNG of {width} x {height} pixels does not fit in {data.Length} bytes.");
+
       var totalSourceBytes = width * height * bytesPerPixel;
       var sourceData = new byte[totalSourceBytes];
       var destOffset = 0;
