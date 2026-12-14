@@ -2947,6 +2947,33 @@ Implements `IVideoCodecDecoder<LmsVideoDecoder>`, `IVideoFrameDecoder`.
 | `Create` | `static LmsVideoDecoder Create(MediaStreamInfo stream)` |  |
 | `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
 
+#### `LeadVideoDecoder`
+
+Decodes LEAD MCMP intra pictures (LEAD/lead), in planar eight-bit YUV.
+
+Implements `IVideoCodecDecoder<LeadVideoDecoder>`, `IVideoFrameDecoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static LeadVideoDecoder Create(MediaStreamInfo stream)` |  |
+| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
+#### `LeadVideoEncoder`
+
+Writes independent LEAD MCMP 4:4:4 eight-bit intra pictures.
+
+Implements `IVideoCodecEncoder<LeadVideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Create` | `static LeadVideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
+
 #### `LocoVideoDecoder`
 
 Decodes the LOCO lossless and near-lossless video codec.
@@ -13366,6 +13393,4 @@ Writes coded packets into one container and returns the finished file.
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
 
-#### `LeadVideoDecoder` / `LeadVideoEncoder`
 
-LEAD MCMP (`LEAD`/ `lead`), independent DCT pictures. Decoder accepts known 4:2:0 and 4:4:4 modes; writer emits progressive 4:4:4 at quantizer 1. See [bitstream specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Lead/FORMAT.md).
