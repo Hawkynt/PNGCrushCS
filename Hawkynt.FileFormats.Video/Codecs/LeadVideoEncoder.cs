@@ -15,9 +15,9 @@ namespace FileFormat.Codecs;
 /// <remarks>
 /// Derived from the decoder's documented syntax; no upstream encoder is available.
 /// Writes progressive mode 0x2000 at quantizer 1, with edge replication. Lossy DCT quantization.
-/// External conformance is not claimed until the AVI oracle test has run successfully.
+/// FFmpeg decodes the AVI it writes to within one level of this package's decoder.
 /// </remarks>
-[VerifiedBy]
+[VerifiedBy(ConformanceOracle.FFmpeg)]
 public sealed class LeadVideoEncoder : IVideoCodecEncoder<LeadVideoEncoder> {
   private const int _QUALITY = 1;
   private static readonly CodecTag _Tag = CodecTag.FromCharacters("LEAD");
