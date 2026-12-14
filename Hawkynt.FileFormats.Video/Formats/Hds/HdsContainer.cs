@@ -19,7 +19,7 @@ namespace FileFormat.Hds;
 [FormatMimeType("application/f4m", "video/f4f")]
 public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
   private const string _NAMESPACE = "http://ns.adobe.com/f4m/";
-  private sealed record _FragmentLocation(double Seconds, int Offset);
+  private sealed record _FragmentLocation(double Seconds, int Offset, bool AudioOnly = false);
   private sealed record _Rendition(FlvContainer Flv, IReadOnlyList<_FragmentLocation> Fragments, TimeSpan? Duration);
   private readonly Lazy<(MediaStreamInfo[] Streams, List<_Rendition> Renditions, VideoMetadata Metadata)> _opened;
 
@@ -106,7 +106,10 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
   private static IEnumerable<CodedPacket> _Seek(_Rendition rendition, double seconds) {
     var flv = rendition.Flv;
     var streams = FlvContainer.Streams(flv);
-    var locations = rendition.Fragments;
+    var hasVideo = streams.Any(s => s.Kind == MediaStreamKind.Video);
+    IReadOnlyList<_FragmentLocation> locations = hasVideo
+      ? rendition.Fragments.Where(location => !location.AudioOnly).ToArray()
+      : rendition.Fragments;
     var fragment = 0;
     // afrt clocks are monotonic within ordinary recorded runs. A linear search also handles
     // timestamp discontinuities without assuming that all quality levels share a timeline.
@@ -114,7 +117,6 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
       if (locations[i].Seconds <= seconds)
         fragment = i;
 
-    var hasVideo = streams.Any(s => s.Kind == MediaStreamKind.Video);
     if (!hasVideo) {
       foreach (var packet in FlvReader.Walk(flv, null, locations[fragment].Offset))
         if (StreamingMedia._Seconds(packet, streams) >= seconds)
@@ -162,8 +164,13 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
     var renditions = new List<_Rendition>();
     if (_IsXml(bytes))
       _OpenManifest(bytes, location, 0, renditions);
-    else
-      renditions.Add(new(FlvReader.FromBytes(ReconstructFlv(bytes)), [new(0, 9)], null));
+    else {
+      using var output = new MemoryStream();
+      _Header(output);
+      var locations = new List<_FragmentLocation> { new(0, 9) };
+      _AppendFragment(output, bytes, locations);
+      renditions.Add(new(FlvReader.FromBytes(_FinishFlv(output)), locations, null));
+    }
 
     var streams = new List<MediaStreamInfo>();
     foreach (var rendition in renditions)
@@ -284,7 +291,7 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
         if (table.QualityModifier is { Length: > 0 } quality && !Uri.UnescapeDataString(mediaPath).EndsWith(quality, StringComparison.Ordinal))
           mediaPath += string.Join("/", quality.Split('/').Select(Uri.EscapeDataString));
         var named = new Uri(mediaPath + suffix + uri.Query).AbsoluteUri;
-        _AppendFragment(output, ManifestResources.Fetch(named));
+        _AppendFragment(output, ManifestResources.Fetch(named), locations);
       }
       var last = table.Fragments[^1];
       var durationSeconds = ((double)last.Timestamp + last.Duration) / table.TimeScale;
@@ -322,19 +329,24 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
     WriteUInt32BigEndian(output, (uint)metadata.Length + 11);
   }
 
-  private static void _AppendFragment(Stream output, ReadOnlySpan<byte> data) {
+  private static void _AppendFragment(Stream output, ReadOnlySpan<byte> data, List<_FragmentLocation>? locations = null) {
     var cursor = new HdsCursor(data);
+    var access = new List<(double Seconds, ulong Offset)>();
     var found = false;
     while (cursor.Remaining != 0) {
+      var boxOffset = data.Length - cursor.Remaining;
       var box = cursor.Box();
       switch (box.Type) {
         case "mdat":
           _ValidateTags(box.Data);
+          if (locations != null && access.Count != 0)
+            _IndexTags(box.Data, data.Length - cursor.Remaining - box.Data.Length, output.Position, access, locations);
           output.Write(box.Data);
+          access.Clear();
           found = true;
           break;
         case "afra":
-          _ValidateAfra(box.Data);
+          _ReadAfra(box.Data, boxOffset, data.Length, locations == null ? null : access);
           break;
         case "moof":
           _ValidateMoof(box.Data);
@@ -405,22 +417,63 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
       data = data[_TagLength(data)..];
   }
 
-  private static void _ValidateAfra(ReadOnlySpan<byte> data) {
+  private static void _ReadAfra(ReadOnlySpan<byte> data, int boxOffset, int fragmentLength, List<(double Seconds, ulong Offset)>? access) {
     var cursor = new HdsCursor(data);
     cursor.FullBox();
     var flags = cursor.Byte();
+    if ((flags & 31) != 0)
+      throw new InvalidDataException("Reserved F4F afra flags are set.");
     var idLength = (flags & 0x80) != 0 ? 4 : 2;
     var offsetLength = (flags & 0x40) != 0 ? 8 : 4;
-    if (cursor.UInt32() == 0)
+    var scale = cursor.UInt32();
+    if (scale == 0)
       throw new InvalidDataException("F4F afra timescale is zero.");
-    var local = 8 + offsetLength;
-    _ = cursor.Take(cursor.Count(local) * local);
+    var count = cursor.Count(8 + offsetLength);
+    for (var i = 0; i < count; ++i) {
+      var time = cursor.UInt64();
+      var offset = offsetLength == 8 ? cursor.UInt64() : cursor.UInt32();
+      // Adobe FLV 10.1 §2.11.1: local offsets are relative to the AFRA box,
+      // not to mdat. An offset outside the associated fragment is unusable.
+      if (offset < (ulong)(fragmentLength - boxOffset))
+        access?.Add(((double)time / scale, (ulong)boxOffset + offset));
+    }
     if ((flags & 0x20) != 0) {
       var global = 8 + idLength * 2 + offsetLength * 2;
       _ = cursor.Take(cursor.Count(global) * global);
     }
     if (cursor.Remaining != 0)
       throw new InvalidDataException("Malformed F4F afra index.");
+  }
+
+  private static void _IndexTags(ReadOnlySpan<byte> tags, int payloadOffset, long outputOffset,
+    List<(double Seconds, ulong Offset)> access, List<_FragmentLocation> locations) {
+    // Match sample offsets to actual tag boundaries, in storage order, with
+    // one linear walk after sorting the index. Never use an offset as a tag header.
+    access.Sort(static (a, b) => a.Offset.CompareTo(b.Offset));
+    var point = 0;
+    for (var at = 0; at < tags.Length && point < access.Count;) {
+      var length = _TagLength(tags[at..]);
+      var tag = tags.Slice(at, length);
+      var start = (ulong)payloadOffset + (uint)at;
+      var end = start + (uint)length - 4;
+      while (point < access.Count && access[point].Offset < start)
+        ++point;
+
+      var kind = tag[0] & 31;
+      var payload = tag[11..^4];
+      var video = kind == 9 && payload.Length != 0 && (payload[0] >> 4) == 1
+        && ((payload[0] & 15) != 7 || payload.Length >= 2 && payload[1] == 1);
+      var audio = kind == 8 && payload.Length != 0
+        && ((payload[0] >> 4) != 10 || payload.Length >= 2 && payload[1] == 1);
+      var timestamp = (uint)tag[7] << 24 | (uint)tag[4] << 16 | (uint)tag[5] << 8 | tag[6];
+      while (point < access.Count && access[point].Offset < end) {
+        if (video || audio)
+          locations.Add(new(Math.Max(access[point].Seconds, timestamp / 1000.0),
+            checked((int)(outputOffset + at - 4)), AudioOnly: audio));
+        ++point;
+      }
+      at += length;
+    }
   }
 
   private static void _ValidateMoof(ReadOnlySpan<byte> data) {
