@@ -30,6 +30,21 @@ public sealed class HdsContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void Fragment_ValidatesConditionalTrackFragmentHeaderFields() {
+    var media = Convert.FromHexString("000000196D646174090000020000020100000012420000000D");
+    // tfhd flags 0x00003B: base offset, description index, duration, size, flags.
+    var valid = Convert.FromHexString("000000386D6F6F66000000307472616600000028746668640000003B00000001000000000000000000000001000000010000000100000000");
+    var missingField = Convert.FromHexString("000000206D6F6F66000000187472616600000010746668640000000100000001");
+    var absentHeader = Convert.FromHexString("000000106D6F6F660000000874726166");
+    var zeroTrack = Convert.FromHexString("000000206D6F6F66000000187472616600000010746668640000000000000000");
+    var duplicateHeader = Convert.FromHexString("000000306D6F6F6600000028747261660000001074666864000000000000000100000010746668640000000000000001");
+    Assert.That(HdsContainer.ReconstructFlv([.. valid, .. media])[13..], Is.EqualTo(media[8..]));
+    foreach (var invalid in new[] { missingField, absentHeader, zeroTrack, duplicateHeader })
+      Assert.Throws<InvalidDataException>(() => HdsContainer.ReconstructFlv([.. invalid, .. media]));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void Writer_MultipleFragmentsPreserveOrderAndSeek() {
     var stream = new MediaStreamInfo {
       Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("FLV1"),
