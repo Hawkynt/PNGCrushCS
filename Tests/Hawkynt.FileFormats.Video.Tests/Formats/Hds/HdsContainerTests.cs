@@ -162,6 +162,35 @@ public sealed class HdsContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void Bootstrap_UsesLatestCumulativeUpdateAgainstFullBaseline() {
+    // Adobe FLV 10.1 §2.11.2: version 7 full, newer update, then stale update.
+    var full = Convert.FromHexString("0000006a61627374000000000000000700000003e800000000000007d000000000000000000000000000010000001961737274000000000000000001000000010000000201000000256166727400000000000003e80000000001000000010000000000000000000003e8");
+    var newer = Convert.FromHexString("0000006a61627374000000000000000710000003e80000000000000fa000000000000000000000000000010000001961737274000000010000000001000000010000000401000000256166727400000001000003e800000000010000000300000000000007d0000003e8");
+    var stale = Convert.FromHexString("0000005161627374000000000000000710000003e800000000000009c4000000000000000000000000000001000000256166727400000001000003e800000000010000000200000000000003e8000001f4");
+    var result = HdsBootstrap.Parse([.. full, .. newer, .. stale]);
+    Assert.Multiple(() => {
+      Assert.That(result.Fragments.Select(f => f.Number), Is.EqualTo(new uint[] { 1, 2, 3, 4 }));
+      Assert.That(result.Fragments.Select(f => f.Timestamp), Is.EqualTo(new ulong[] { 0, 1000, 2000, 3000 }));
+      Assert.That(result.Fragments.Select(f => f.Segment), Is.All.EqualTo(1));
+      Assert.That(result.Fragments.Select(f => f.Duration), Is.All.EqualTo(1000));
+    });
+
+    var orphan = Convert.FromHexString("0000005161627374000000000000000810000003e80000000000000fa0000000000000000000000000000001000000256166727400000001000003e800000000010000000300000000000007d0000003e8");
+    Assert.Throws<NotSupportedException>(() => HdsBootstrap.Parse(newer));
+    Assert.Throws<InvalidDataException>(() => HdsBootstrap.Parse([.. full, .. orphan]));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void Bootstrap_UpdateMayReplaceWholeTables() {
+    var full = Convert.FromHexString("0000006a61627374000000000000000700000003e800000000000007d000000000000000000000000000010000001961737274000000000000000001000000010000000201000000256166727400000000000003e80000000001000000010000000000000000000003e8");
+    var replacement = Convert.FromHexString("0000007a61627374000000000000000710000003e800000000000007d000000000000000000000000000010000001961737274000000000000000001000000010000000201000000356166727400000000000003e80000000002000000010000000000000000000003e80000000200000000000003e8000003e8");
+    Assert.That(HdsBootstrap.Parse([.. full, .. replacement]).Fragments.Select(f => f.Number),
+      Is.EqualTo(new uint[] { 1, 2 }));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void Manifest_RefusesInvalidBootstrapAndNetworkReferences() {
     var malformed = Encoding.UTF8.GetBytes("""
       <manifest xmlns="http://ns.adobe.com/f4m/1.0">
