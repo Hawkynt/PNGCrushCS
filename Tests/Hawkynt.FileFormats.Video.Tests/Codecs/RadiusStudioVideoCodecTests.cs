@@ -74,10 +74,15 @@ public sealed class RadiusStudioVideoCodecTests {
 
   [Test]
   [Category("Unit")]
-  public void GivenImpossibleLengthOrVersion_WhenDecoded_ThenRefused() {
+  public void GivenZeroLengthOrUnknownVersion_WhenDecoded_ThenRefused() {
     var packet = _Packet(0, _Neutral);
-    BinaryPrimitives.WriteUInt32BigEndian(packet, uint.MaxValue);
+    BinaryPrimitives.WriteUInt32BigEndian(packet, 0);
     Assert.Throws<InvalidDataException>(() => _Decode(_Stream(), packet));
+    // A progressive picture's stated length is not a bound in real files (airfone.mov): the
+    // entropy data is read to the end of the packet.
+    packet = _Packet(0, _Neutral);
+    BinaryPrimitives.WriteUInt32BigEndian(packet, uint.MaxValue);
+    Assert.DoesNotThrow(() => _Decode(_Stream(), packet));
     Assert.Throws<NotSupportedException>(() => _Decode(_Stream(), _Packet(3, _Neutral)));
     Assert.That(RadiusStudioVideoDecoder.Accepts(_Stream(tag: "PGV1")), Is.False);
   }
@@ -146,5 +151,44 @@ public sealed class RadiusStudioVideoCodecTests {
     Assert.Throws<InvalidDataException>(() => _Decode(_Stream(16, 16), packet));
     Assert.Throws<NotSupportedException>(() => _Decode(_Stream(16, 15), _Packet(2, _Neutral, _Neutral)));
     Assert.Throws<InvalidDataException>(() => _Decode(_Stream(), []));
+  }
+  [Test]
+  [Category("Unit")]
+  public void GivenCorruptedPackets_WhenDecoded_ThenFailCleanly() {
+    var original = _Packet(2, _Neutral, _Neutral);
+    var random = new Random(1482);
+    for (var trial = 0; trial < 300; ++trial) {
+      var packet = (byte[])original.Clone();
+      if (trial % 4 == 0)
+        packet = packet[..random.Next(packet.Length)];
+      else
+        for (var flips = random.Next(1, 8); flips > 0; --flips)
+          packet[random.Next(Math.Min(packet.Length, 64))] ^= (byte)(1 << random.Next(8));
+      try {
+        _Decode(_Stream(16, 16), packet);
+      } catch (Exception ex) when (ex is InvalidDataException or NotSupportedException) {
+      }
+    }
+  }
+
+  [Test]
+  [Category("Conformance")]
+  public void GivenPublicSample_WhenDecoded_ThenEveryPictureDecodes() {
+    // https://samples.ffmpeg.org/V-codecs/PGVV-RadiusStudio/airfone.mov: 455 version-1 pictures.
+    // No independent decoder is available to compare pixels with; this guards that every real
+    // packet is accepted.
+    var directory = Environment.GetEnvironmentVariable("PGVV_SAMPLES");
+    if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
+      Assert.Inconclusive("Set PGVV_SAMPLES to a directory holding airfone.mov.");
+    var bytes = File.ReadAllBytes(Path.Combine(directory!, "airfone.mov"));
+    var stream = VideoFormatRegistry.ReadStreams(bytes).Single(s => s.Kind == MediaStreamKind.Video);
+    var decoder = VideoFormatRegistry.CreateDecoder(stream);
+    var count = 0;
+    foreach (var packet in VideoFormatRegistry.ReadPackets(bytes, stream.Index)) {
+      Assert.That(decoder.TryDecode(packet, out var frame), Is.True);
+      Assert.That((frame.Width, frame.Height), Is.EqualTo((160, 120)));
+      ++count;
+    }
+    Assert.That(count, Is.EqualTo(455));
   }
 }
