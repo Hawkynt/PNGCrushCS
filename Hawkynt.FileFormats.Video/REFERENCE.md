@@ -86,6 +86,139 @@ Implements `IVideoContainerWriter<ApvVideoWriter>`, `IVideoFormatMetadata<ApvVid
 | `Finish` | `byte[] Finish()` |  |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
+### Namespace `FileFormat.Arriraw`
+
+[`ArrirawCameraMetadata`](#arrirawcamerametadata) · [`ArrirawCameraPosition`](#arrirawcameraposition) · [`ArrirawCameraState`](#arrirawcamerastate) · [`ArrirawContainer`](#arrirawcontainer) · [`ArrirawFrame`](#arrirawframe) · [`ArrirawFrameCapture`](#arrirawframecapture) · [`ArrirawLensConfiguration`](#arrirawlensconfiguration)
+
+#### `ArrirawCameraMetadata`
+
+Reads RDD 55 camera state sets carried by an MXF supplemental data packet.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ReadCameraPositions` | `static IEnumerable<ArrirawCameraPosition> ReadCameraPositions(ReadOnlyMemory<byte> packet)` | Enumerates camera position and orientation sets in storage order. |
+| `ReadFrameCaptures` | `static IEnumerable<ArrirawFrameCapture> ReadFrameCaptures(ReadOnlyMemory<byte> packet)` | Enumerates frame capture sets in a supplemental data packet in storage order. |
+| `ReadLensConfigurations` | `static IEnumerable<ArrirawLensConfiguration> ReadLensConfigurations(ReadOnlyMemory<byte> packet)` | Enumerates lens configuration sets in storage order. |
+
+#### `ArrirawCameraPosition`
+
+Position and orientation measurements carried by an RDD 55 supplemental data set.
+
+Inherits `ArrirawCameraState`. Implements `IEquatable<ArrirawCameraPosition>`, `IEquatable<ArrirawCameraState>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ArrirawCameraPosition` | `ArrirawCameraPosition()` |  |
+| `CoordinateReferenceSystem` | `string CoordinateReferenceSystem { get; }` | Identifier of the geodetic reference system. |
+| `Pan` | `float? Pan { get; }` | Camera pan in degrees. |
+| `Roll` | `float? Roll { get; }` | Camera roll in degrees. |
+| `Tilt` | `float? Tilt { get; }` | Camera tilt in degrees. |
+| `XCoordinate` | `float? XCoordinate { get; }` | Second horizontal coordinate in the recorded reference system. |
+| `YCoordinate` | `float? YCoordinate { get; }` | First horizontal coordinate in the recorded reference system. |
+| `ZCoordinate` | `float? ZCoordinate { get; }` | Vertical coordinate in the recorded reference system. |
+
+#### `ArrirawCameraState`
+
+Common fields of the RDD 55 camera system state sets.
+
+Implements `IEquatable<ArrirawCameraState>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ArrirawCameraState` | `protected ArrirawCameraState()` |  |
+| `CreationTimestamp` | `ReadOnlyMemory<byte> CreationTimestamp { get; }` | Original optional ten-byte IEEE 1588 timestamp, or empty if absent. |
+| `DataStreamId` | `Guid? DataStreamId { get; }` | Identifier of the originating data stream. |
+| `EncodedSet` | `ReadOnlyMemory<byte> EncodedSet { get; }` | The entire original KLV set, including any unknown properties. |
+
+#### `ArrirawContainer`
+
+Read-only legacy ARRIRAW and direct-HDE frame files.
+
+Implements `IVideoContainerReader<ArrirawContainer>`, `IVideoFormatMetadata<ArrirawContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` | Supported file extensions. |
+| `FirstFrame` | `ArrirawFrame FirstFrame { get; }` | Metadata and image data of the first frame. |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` | Legacy frame file extension. |
+| `FromBytes` | `static ArrirawContainer FromBytes(byte[] data)` | Open a single frame without copying its input array. |
+| `FromFile` | `static ArrirawContainer FromFile(FileInfo file)` | Open a single frame file. |
+| `FromSequence` | `static ArrirawContainer FromSequence(FileInfo file)` | Open the contiguous sequence sharing the selected frame's prefix and numeric suffix width. |
+| `FromSpan` | `static ArrirawContainer FromSpan(ReadOnlySpan<byte> data)` | Open a single frame from a copied span. |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` | Check the legacy ARRI or CDXA magic and byte-order marker. |
+| `Metadata` | `static VideoMetadata Metadata(ArrirawContainer container)` | Describe the picture stream in the common metadata model. |
+| `ReadFrames` | `IEnumerable<ArrirawFrame> ReadFrames()` | Enumerate individual frames and their metadata in sequence order. |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(ArrirawContainer container)` | Enumerate independently coded pictures without unpacking their photosites. |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(ArrirawContainer container, int streamIndex)` | Enumerate packets for the selected stream. |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(ArrirawContainer container)` | Describe the single ARRIRAW picture stream. |
+
+#### `ArrirawFrame`
+
+A legacy version-3 ARRIRAW or bounded direct-HDE frame, with original metadata and opaque image payload.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ExposureIndex` | `uint? ExposureIndex { get; }` | Camera exposure index, if stated. |
+| `FocalLengthMicrometers` | `uint? FocalLengthMicrometers { get; }` | Lens focal length in micrometers, if stated. |
+| `FocusDistance` | `uint? FocusDistance { get; }` | Lens focus distance; `MaxValue` means infinity, null means unknown. |
+| `FocusUnit` | `uint? FocusUnit { get; }` | Lens focus distance unit, if stated. |
+| `Header` | `ReadOnlyMemory<byte> Header { get; }` | Original 4096-byte header, including unrecognized metadata. |
+| `Height` | `int Height { get; }` | Stored image height in photosites. |
+| `ImageData` | `ReadOnlyMemory<byte> ImageData { get; }` | Opaque packed photosites or HDE bitstream, without the header or look curve. |
+| `IsHde` | `bool IsHde { get; }` | Whether the frame carries a direct HDE bitstream rather than packed photosites. |
+| `LensModel` | `string LensModel { get; }` | Lens model as recorded by the camera, if stated. |
+| `LookCurve` | `ReadOnlyMemory<byte> LookCurve { get; }` | Original optional look curve bytes. |
+| `MasterTimecodeBase` | `uint? MasterTimecodeBase { get; }` | Original master timecode base field, if stated. |
+| `MasterTimecodeDropFrame` | `uint? MasterTimecodeDropFrame { get; }` | Original master timecode drop-frame field, if stated. |
+| `MasterTimecodeFrameCounter` | `uint? MasterTimecodeFrameCounter { get; }` | Master timecode frame counter, if stated. |
+| `MasterTimecode` | `uint? MasterTimecode { get; }` | Original packed master timecode word, if stated. |
+| `ProjectFramesPerSecondMilli` | `uint? ProjectFramesPerSecondMilli { get; }` | Project frame rate in thousandths of a frame per second, if stated. |
+| `SensorFramesPerSecondMilli` | `uint? SensorFramesPerSecondMilli { get; }` | Sensor frame rate in thousandths of a frame per second, if stated. |
+| `WhiteBalanceKelvin` | `uint? WhiteBalanceKelvin { get; }` | White-balance color temperature, in kelvin, if stated. |
+| `Width` | `int Width { get; }` | Stored image width in photosites. |
+
+#### `ArrirawFrameCapture`
+
+Camera settings for one frame capture, from an RDD 55 supplemental data set.
+
+Inherits `ArrirawCameraState`. Implements `IEquatable<ArrirawCameraState>`, `IEquatable<ArrirawFrameCapture>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ArrirawFrameCapture` | `ArrirawFrameCapture()` |  |
+| `AveragedFrames` | `uint? AveragedFrames { get; }` | Number of sensor frames averaged for this picture. |
+| `ColorTemperature` | `ushort? ColorTemperature { get; }` | White balance color temperature in kelvin. |
+| `ExposureIndex` | `uint? ExposureIndex { get; }` | Exposure index selected on the camera. |
+| `ExposureTime` | `Rational? ExposureTime { get; }` | Exposure duration in seconds. |
+| `ImageChecksum` | `uint? ImageChecksum { get; }` | Recorded checksum; its algorithm is specified separately by the clip descriptor. |
+| `NdFilterDensity` | `float? NdFilterDensity { get; }` | Optical density of the neutral density filter. |
+| `NdFilterIndex` | `ushort? NdFilterIndex { get; }` | Camera-specific neutral density filter index. |
+| `SensorSampleRate` | `Rational? SensorSampleRate { get; }` | Sensor sampling rate, before averaging; Unknown if explicitly undefined. |
+| `Tint` | `float? Tint { get; }` | Green/magenta correction. |
+
+#### `ArrirawLensConfiguration`
+
+Lens settings and raw encoders carried by an RDD 55 supplemental data set.
+
+Inherits `ArrirawCameraState`. Implements `IEquatable<ArrirawCameraState>`, `IEquatable<ArrirawLensConfiguration>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ArrirawLensConfiguration` | `ArrirawLensConfiguration()` |  |
+| `AxialEffectiveFocalLength` | `int? AxialEffectiveFocalLength { get; }` | Effective focal length in micrometers. |
+| `AxialNominalFocalLength` | `int? AxialNominalFocalLength { get; }` | Nominal focal length in micrometers. |
+| `EntrancePupilOffset` | `int? EntrancePupilOffset { get; }` | Entrance pupil offset in micrometers; -1 is infinity. |
+| `FocusDistanceImperial` | `int? FocusDistanceImperial { get; }` | Focus distance in thousandths of an inch; -1 is infinity. |
+| `FocusDistanceMetric` | `int? FocusDistanceMetric { get; }` | Focus distance in millimeters; -1 is infinity. |
+| `LensRawEncoderValueFocalLength` | `uint? LensRawEncoderValueFocalLength { get; }` | Raw focal length lens encoder. |
+| `LensRawEncoderValueFocus` | `uint? LensRawEncoderValueFocus { get; }` | Raw focus lens encoder. |
+| `LensRawEncoderValueIris` | `uint? LensRawEncoderValueIris { get; }` | Raw iris lens encoder. |
+| `LinearIris` | `int? LinearIris { get; }` | Linear T-stop in thousandths; -2 means closed, -3 nearly closed. |
+| `MotorRawEncoderValueFocalLength` | `uint? MotorRawEncoderValueFocalLength { get; }` | Raw focal length motor encoder. |
+| `MotorRawEncoderValueFocus` | `uint? MotorRawEncoderValueFocus { get; }` | Raw focus motor encoder. |
+| `MotorRawEncoderValueIris` | `uint? MotorRawEncoderValueIris { get; }` | Raw iris motor encoder. |
+| `OpticalImageStabilization` | `bool? OpticalImageStabilization { get; }` | Whether optical stabilization was applied. |
+
 ### Namespace `FileFormat.Asf`
 
 [`AsfContainer`](#asfcontainer) · [`AsfReader`](#asfreader) · [`AsfWriter`](#asfwriter)
@@ -10619,120 +10752,121 @@ Supported video containers, auto-generated from discovered IVideoContainerReader
 | `AnimWriter` | `2` |  |
 | `ApvVideo` | `3` |  |
 | `ApvVideoWriter` | `4` |  |
-| `Asf` | `5` |  |
-| `AsfWriter` | `6` |  |
-| `Av1AnnexB` | `7` |  |
-| `Av1AnnexBWriter` | `8` |  |
-| `Av1Video` | `9` |  |
-| `Av1VideoWriter` | `10` |  |
-| `Avi` | `11` |  |
-| `AviWriter` | `12` |  |
-| `Avs2Video` | `13` |  |
-| `Avs2VideoWriter` | `14` |  |
-| `Avs3Video` | `15` |  |
-| `Avs3VideoWriter` | `16` |  |
-| `Bfi` | `17` |  |
-| `BfiWriter` | `18` |  |
-| `CavsVideo` | `19` |  |
-| `CavsVideoWriter` | `20` |  |
-| `Cdxl` | `21` |  |
-| `CdxlWriter` | `22` |  |
-| `Dash` | `23` |  |
-| `DashWriter` | `24` |  |
-| `DeluxePaintAnm` | `25` |  |
-| `DeluxePaintAnmWriter` | `26` |  |
-| `Dfa` | `27` |  |
-| `DfaWriter` | `28` |  |
-| `DiracVideo` | `29` |  |
-| `DiracVideoWriter` | `30` |  |
-| `DnxHdVideo` | `31` |  |
-| `DnxHdVideoWriter` | `32` |  |
-| `Duk` | `33` |  |
-| `DukWriter` | `34` |  |
-| `DvVideo` | `35` |  |
-| `DvVideoWriter` | `36` |  |
-| `Ea` | `37` |  |
-| `EaWriter` | `38` |  |
-| `EvcVideo` | `39` |  |
-| `EvcVideoWriter` | `40` |  |
-| `Filmstrip` | `41` |  |
-| `FilmstripWriter` | `42` |  |
-| `Fli` | `43` |  |
-| `FliWriter` | `44` |  |
-| `Flv` | `45` |  |
-| `FlvWriter` | `46` |  |
-| `H261Video` | `47` |  |
-| `H261VideoWriter` | `48` |  |
-| `H263Video` | `49` |  |
-| `H263VideoWriter` | `50` |  |
-| `H264Video` | `51` |  |
-| `H264VideoWriter` | `52` |  |
-| `H265Video` | `53` |  |
-| `H265VideoWriter` | `54` |  |
-| `Hls` | `55` |  |
-| `HlsWriter` | `56` |  |
-| `Idcin` | `57` |  |
-| `IdcinWriter` | `58` |  |
-| `Ivf` | `59` |  |
-| `IvfWriter` | `60` |  |
-| `Matroska` | `61` |  |
-| `MatroskaWriter` | `62` |  |
-| `Mjpeg` | `63` |  |
-| `MjpegWriter` | `64` |  |
-| `Mp4` | `65` |  |
-| `Mp4Writer` | `66` |  |
-| `Mpeg4Video` | `67` |  |
-| `Mpeg4VideoWriter` | `68` |  |
-| `MpegProgramStream` | `69` |  |
-| `MpegProgramStreamWriter` | `70` |  |
-| `MpegVideo` | `71` |  |
-| `MpegVideoWriter` | `72` |  |
-| `MtvVideo` | `73` |  |
-| `MtvVideoWriter` | `74` |  |
-| `Mve` | `75` |  |
-| `MveWriter` | `76` |  |
-| `Mxf` | `77` |  |
-| `MxfWriter` | `78` |  |
-| `NcVideo` | `79` |  |
-| `NcVideoWriter` | `80` |  |
-| `Ogg` | `81` |  |
-| `OggWriter` | `82` |  |
-| `Pva` | `83` |  |
-| `PvaWriter` | `84` |  |
-| `RealMedia` | `85` |  |
-| `RealMediaWriter` | `86` |  |
-| `Roq` | `87` |  |
-| `RoqWriter` | `88` |  |
-| `Rpl` | `89` |  |
-| `RplWriter` | `90` |  |
-| `SegaFilm` | `91` |  |
-| `SegaFilmWriter` | `92` |  |
-| `SerVideo` | `93` |  |
-| `SerVideoWriter` | `94` |  |
-| `Smacker` | `95` |  |
-| `SmackerWriter` | `96` |  |
-| `Smjpeg` | `97` |  |
-| `SmjpegWriter` | `98` |  |
-| `SmoothStreaming` | `99` |  |
-| `SmoothStreamingWriter` | `100` |  |
-| `Str` | `101` |  |
-| `StrWriter` | `102` |  |
-| `Tmv` | `103` |  |
-| `TmvWriter` | `104` |  |
-| `TransportStream` | `105` |  |
-| `TransportStreamWriter` | `106` |  |
-| `Vc1Rcv` | `107` |  |
-| `Vc1RcvWriter` | `108` |  |
-| `Vc1Video` | `109` |  |
-| `Vc1VideoWriter` | `110` |  |
-| `Vmd` | `111` |  |
-| `VmdWriter` | `112` |  |
-| `Vqa` | `113` |  |
-| `VqaWriter` | `114` |  |
-| `VvcVideo` | `115` |  |
-| `VvcVideoWriter` | `116` |  |
-| `Yuv4Mpeg` | `117` |  |
-| `Yuv4MpegWriter` | `118` |  |
+| `Arriraw` | `5` |  |
+| `Asf` | `6` |  |
+| `AsfWriter` | `7` |  |
+| `Av1AnnexB` | `8` |  |
+| `Av1AnnexBWriter` | `9` |  |
+| `Av1Video` | `10` |  |
+| `Av1VideoWriter` | `11` |  |
+| `Avi` | `12` |  |
+| `AviWriter` | `13` |  |
+| `Avs2Video` | `14` |  |
+| `Avs2VideoWriter` | `15` |  |
+| `Avs3Video` | `16` |  |
+| `Avs3VideoWriter` | `17` |  |
+| `Bfi` | `18` |  |
+| `BfiWriter` | `19` |  |
+| `CavsVideo` | `20` |  |
+| `CavsVideoWriter` | `21` |  |
+| `Cdxl` | `22` |  |
+| `CdxlWriter` | `23` |  |
+| `Dash` | `24` |  |
+| `DashWriter` | `25` |  |
+| `DeluxePaintAnm` | `26` |  |
+| `DeluxePaintAnmWriter` | `27` |  |
+| `Dfa` | `28` |  |
+| `DfaWriter` | `29` |  |
+| `DiracVideo` | `30` |  |
+| `DiracVideoWriter` | `31` |  |
+| `DnxHdVideo` | `32` |  |
+| `DnxHdVideoWriter` | `33` |  |
+| `Duk` | `34` |  |
+| `DukWriter` | `35` |  |
+| `DvVideo` | `36` |  |
+| `DvVideoWriter` | `37` |  |
+| `Ea` | `38` |  |
+| `EaWriter` | `39` |  |
+| `EvcVideo` | `40` |  |
+| `EvcVideoWriter` | `41` |  |
+| `Filmstrip` | `42` |  |
+| `FilmstripWriter` | `43` |  |
+| `Fli` | `44` |  |
+| `FliWriter` | `45` |  |
+| `Flv` | `46` |  |
+| `FlvWriter` | `47` |  |
+| `H261Video` | `48` |  |
+| `H261VideoWriter` | `49` |  |
+| `H263Video` | `50` |  |
+| `H263VideoWriter` | `51` |  |
+| `H264Video` | `52` |  |
+| `H264VideoWriter` | `53` |  |
+| `H265Video` | `54` |  |
+| `H265VideoWriter` | `55` |  |
+| `Hls` | `56` |  |
+| `HlsWriter` | `57` |  |
+| `Idcin` | `58` |  |
+| `IdcinWriter` | `59` |  |
+| `Ivf` | `60` |  |
+| `IvfWriter` | `61` |  |
+| `Matroska` | `62` |  |
+| `MatroskaWriter` | `63` |  |
+| `Mjpeg` | `64` |  |
+| `MjpegWriter` | `65` |  |
+| `Mp4` | `66` |  |
+| `Mp4Writer` | `67` |  |
+| `Mpeg4Video` | `68` |  |
+| `Mpeg4VideoWriter` | `69` |  |
+| `MpegProgramStream` | `70` |  |
+| `MpegProgramStreamWriter` | `71` |  |
+| `MpegVideo` | `72` |  |
+| `MpegVideoWriter` | `73` |  |
+| `MtvVideo` | `74` |  |
+| `MtvVideoWriter` | `75` |  |
+| `Mve` | `76` |  |
+| `MveWriter` | `77` |  |
+| `Mxf` | `78` |  |
+| `MxfWriter` | `79` |  |
+| `NcVideo` | `80` |  |
+| `NcVideoWriter` | `81` |  |
+| `Ogg` | `82` |  |
+| `OggWriter` | `83` |  |
+| `Pva` | `84` |  |
+| `PvaWriter` | `85` |  |
+| `RealMedia` | `86` |  |
+| `RealMediaWriter` | `87` |  |
+| `Roq` | `88` |  |
+| `RoqWriter` | `89` |  |
+| `Rpl` | `90` |  |
+| `RplWriter` | `91` |  |
+| `SegaFilm` | `92` |  |
+| `SegaFilmWriter` | `93` |  |
+| `SerVideo` | `94` |  |
+| `SerVideoWriter` | `95` |  |
+| `Smacker` | `96` |  |
+| `SmackerWriter` | `97` |  |
+| `Smjpeg` | `98` |  |
+| `SmjpegWriter` | `99` |  |
+| `SmoothStreaming` | `100` |  |
+| `SmoothStreamingWriter` | `101` |  |
+| `Str` | `102` |  |
+| `StrWriter` | `103` |  |
+| `Tmv` | `104` |  |
+| `TmvWriter` | `105` |  |
+| `TransportStream` | `106` |  |
+| `TransportStreamWriter` | `107` |  |
+| `Vc1Rcv` | `108` |  |
+| `Vc1RcvWriter` | `109` |  |
+| `Vc1Video` | `110` |  |
+| `Vc1VideoWriter` | `111` |  |
+| `Vmd` | `112` |  |
+| `VmdWriter` | `113` |  |
+| `Vqa` | `114` |  |
+| `VqaWriter` | `115` |  |
+| `VvcVideo` | `116` |  |
+| `VvcVideoWriter` | `117` |  |
+| `Yuv4Mpeg` | `118` |  |
+| `Yuv4MpegWriter` | `119` |  |
 
 #### `VideoFormatEntry`
 
