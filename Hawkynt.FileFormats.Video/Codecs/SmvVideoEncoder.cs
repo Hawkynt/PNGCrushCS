@@ -7,7 +7,7 @@ using FileFormat.Jpeg;
 namespace FileFormat.Codecs;
 
 /// <summary>Stacks consecutive frames and encodes each stack with the managed baseline JPEG writer.</summary>
-// No VerifiedBy claim until the external oracle test has run successfully.
+[VerifiedBy(ConformanceOracle.FFmpeg)]
 public sealed class SmvVideoEncoder : IVideoCodecEncoder<SmvVideoEncoder> {
 
   private readonly MediaStreamInfo _stream;
