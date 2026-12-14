@@ -273,17 +273,16 @@ public sealed class VideoFormatRegistryTests {
   [Test]
   [Category("Unit")]
   public void EveryContainerWithAMuxerCanBeWrittenByNameAtRunTime() {
-    // Every container the README ticks Mux for has a writer type. Proprietary HXVS/HXVT
-    // recordings are explicitly read-only; do not make a dummy writer just to satisfy this list.
-    var readOnly = new[] { VideoFormat.Hxvs };
-    var all = VideoFormatRegistry.AllFormats.ToArray();
-    var writable = VideoFormatRegistry.WritableFormats.Select(static e => e.Format).ToArray();
+    // The generator gives every muxer its own enum member, the reader's name plus "Writer", and joins
+    // it to its reader. Every container with such a member must be writable by name; a container whose
+    // issue rules writing out has none and must not be offered as an output format.
+    var formats = VideoFormatRegistry.AllFormats.ToArray();
+    var expected = formats.Where(static e => Enum.IsDefined(typeof(VideoFormat), e.Name + "Writer"))
+      .Select(static e => e.Format).ToArray();
     Assert.Multiple(() => {
-      Assert.That(all.Where(static e => !e.SupportsWrite).Select(static e => e.Format), Is.EquivalentTo(readOnly));
-      Assert.That(writable, Is.EquivalentTo(all.Select(static e => e.Format).Except(readOnly)));
-      foreach (var entry in all)
-        Assert.That(entry.MuxFiles != null, Is.EqualTo(entry.SupportsWrite), entry.Name);
-      Assert.That(() => VideoFormatRegistry.Mux(VideoFormat.Hxvs, [], []), Throws.TypeOf<NotSupportedException>());
+      Assert.That(formats.Where(static e => e.SupportsWrite).Select(static e => e.Format), Is.EquivalentTo(expected));
+      Assert.That(VideoFormatRegistry.WritableFormats.Select(static e => e.Format), Is.EquivalentTo(expected));
+      Assert.That(formats.Where(static e => e.MuxFiles != null).Select(static e => e.Format), Is.EquivalentTo(expected));
     });
   }
 

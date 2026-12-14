@@ -6088,7 +6088,3 @@ sizes, Adler-32 checksums and key flags agree with the documented grouping rules
 The opt-in managed test uses HXVS_FATE_SAMPLE; execution and real-picture decode
 remain unverified. A constructed AVC packet-copy FFmpeg test and a viewer open /
 conversion test also exist.
-
-## 📜 License
-
-LGPL-3.0-or-later.
