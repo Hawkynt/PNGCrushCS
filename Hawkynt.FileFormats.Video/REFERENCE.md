@@ -11327,6 +11327,31 @@ Implements `IVideoContainerWriter<MvWriter>`, `IVideoFormatMetadata<MvWriter>`.
 | `Finish` | `byte[] Finish()` |  |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
+### Namespace `FileFormat.Mvr`
+
+[`MvrContainer`](#mvrcontainer)
+
+#### `MvrContainer`
+
+Read-only MVR CCTV recordings containing indexed H.264 Annex B groups of pictures.
+
+Implements `IVideoContainerReader<MvrContainer>`, `IVideoFormatMetadata<MvrContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `FromBytes` | `static MvrContainer FromBytes(byte[] data)` |  |
+| `FromFile` | `static MvrContainer FromFile(FileInfo file)` |  |
+| `FromSpan` | `static MvrContainer FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` | Check the version, dimensions and consistent index geometry, not merely the extension. |
+| `Metadata` | `static VideoMetadata Metadata(MvrContainer container)` |  |
+| `ReadChunks` | `static IEnumerable<CodedPacket> ReadChunks(MvrContainer container)` | Walk the raw indexed GOP payloads without splitting or interpreting H.264. |
+| `ReadPacketsFrom` | `static IEnumerable<CodedPacket> ReadPacketsFrom(MvrContainer container, long timestamp)` | Start reading at the indexed GOP at or before the requested millisecond timestamp. |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(MvrContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(MvrContainer container, int streamIndex)` |  |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(MvrContainer container)` |  |
+
 ### Namespace `FileFormat.Mxf`
 
 [`MxfContainer`](#mxfcontainer) · [`MxfSeekPoint`](#mxfseekpoint) · [`MxfWriter`](#mxfwriter)
