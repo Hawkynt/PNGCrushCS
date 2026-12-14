@@ -8326,8 +8326,8 @@ Primitives shared by the Atari 8-bit picture formats: the GTIA colour palette an
 | `Gr7BytesPerRow` | `const int Gr7BytesPerRow` | Bytes per Graphics 7 scanline: 160 pixels at 2 bits each. |
 | `Gr7Width` | `const int Gr7Width` | Logical pixels across a Graphics 7 line. Each is displayed two screen pixels wide. |
 | `RegisterCount` | `const int RegisterCount` | Colour registers the GTIA offers: the border, three players and the playfield. |
-| `MonochromePalette` | `static ReadOnlySpan<byte> MonochromePalette { get; }` | The 256 colours the GTIA produces, as measured from hardware rather than computed. |
-| `Palette` | `static ReadOnlySpan<byte> Palette { get; }` |  |
+| `MonochromePalette` | `static ReadOnlySpan<byte> MonochromePalette { get; }` | The two colours a monochrome Atari picture is drawn in. |
+| `Palette` | `static ReadOnlySpan<byte> Palette { get; }` | The 256 colours the GTIA produces, as measured from hardware rather than computed. |
 | `ApplyPalette` | `static byte[] ApplyPalette(ReadOnlySpan<byte> frame)` | Turns a frame of GTIA colour bytes into RGB triplets. |
 | `BlendFrames` | `static byte[] BlendFrames(ReadOnlySpan<byte> first, ReadOnlySpan<byte> second)` | Averages two frames channel by channel, which is what a display alternating between them looks like. |
 | `BlendGr11Into` | `static void BlendGr11Into(ReadOnlySpan<byte> data, int offset, int stride, Span<byte> frame, int width, int height, int firstRow, int leftSkip = 0)` | Lays a Graphics 11 hue field over a frame that already holds Graphics 9 luminances, starting at `firstRow` and covering every other row. |
@@ -8389,8 +8389,8 @@ Primitives shared by the Atari ST and STE picture formats.
 | `FalconTrueColorToRgb` | `static void FalconTrueColorToRgb(ReadOnlySpan<byte> data, int offset, Span<byte> rgb)` | Converts a Falcon true-colour pixel, which packs 5-6-5 bits into a big-endian word. |
 | `FromPlaneRows` | `static byte[] FromPlaneRows(ReadOnlySpan<byte> planeRows, int width, int height, int planes)` | Puts plane-row-major bytes back into the interleaved layout. |
 | `InterlacedColorToRgb` | `static int InterlacedColorToRgb(int word)` | Expands an STE interlaced colour word — the form Spectrum 512's extended files store — into packed 0xRRGGBB. |
-| `IsStePalette` | `static bool IsStePalette(ReadOnlySpan<byte> data, int offset, int colors)` |  |
-| `MonochromePalette` | `static byte[] MonochromePalette()` | Whether a stored palette is an STE one, which carries four bits per channel rather than three. |
+| `IsStePalette` | `static bool IsStePalette(ReadOnlySpan<byte> data, int offset, int colors)` | Whether a stored palette is an STE one, which carries four bits per channel rather than three. |
+| `MonochromePalette` | `static byte[] MonochromePalette()` | The two colours a high-resolution screen draws: paper then ink. |
 | `PackBitplanes` | `static byte[] PackBitplanes(ReadOnlySpan<byte> indices, int stride, int planes, int width, int height)` | Packs indices back into interleaved bitplanes, the exact inverse of the unpacking. |
 | `ReadFalconPalette` | `static byte[] ReadFalconPalette(ReadOnlySpan<byte> data, int offset, int colors)` | Reads a Falcon palette, which stores four bytes a colour with the third unused. |
 | `ReadPalette` | `static byte[] ReadPalette(ReadOnlySpan<byte> data, int offset, int colors)` | Reads a stored palette as RGB triplets, in whichever of the two forms it is in. |
@@ -9718,10 +9718,10 @@ Primitives shared by the MSX picture formats: the V9938 palette, the BSAVE conta
 | `HasPaletteAt` | `static bool HasPaletteAt(ReadOnlySpan<byte> data, int offset)` | Whether a stored V9938 palette sits at an offset, rather than whatever else happens to. |
 | `OverlaySprites` | `static void OverlaySprites(ReadOnlySpan<byte> data, int attributesOffset, int patternsOffset, int mode, Span<byte> pixels, int width, int height)` | Draws the sprite plane over an already-rendered indexed screen. |
 | `PaletteFromRgb` | `static byte[] PaletteFromRgb(ReadOnlySpan<byte> rgb, int count, int colors)` | Converts RGB triplets to a stored V9938 palette. |
-| `PaletteToRgb` | `static byte[] PaletteToRgb(ReadOnlySpan<byte> palette, int colors)` |  |
+| `PaletteToRgb` | `static byte[] PaletteToRgb(ReadOnlySpan<byte> palette, int colors)` | Converts a stored V9938 palette to RGB triplets. |
 | `ReadBsaveEndAddress` | `static int ReadBsaveEndAddress(ReadOnlySpan<byte> data)` | The end address a BSAVE header declares, or -1 when the header is malformed. |
 | `Screen8Palette` | `static byte[] Screen8Palette()` | The fixed 256 colours of Screen 8, as RGB triplets. |
-| `SetNibble` | `static void SetNibble(Span<byte> data, int offset, int index, int value)` | Converts a stored V9938 palette to RGB triplets. |
+| `SetNibble` | `static void SetNibble(Span<byte> data, int offset, int index, int value)` | Writes one four-bit pixel, high nibble first, which is the order they are read in. |
 | `WriteBsaveHeader` | `static void WriteBsaveHeader(Span<byte> data, int endAddress)` | Writes a BSAVE header describing a bitmap ending at a given address. |
 
 #### `Op`
@@ -9811,10 +9811,10 @@ Converts pixel data between `PixelFormat` variants. Uses SIMD acceleration where
 
 | Member | Signature | Summary |
 | --- | --- | --- |
-| `ArgbToBgra` | `static byte[] ArgbToBgra(byte[] data, int totalPixels)` | Converts ARGB (4 bytes/pixel) to BGRA (4 bytes/pixel). |
+| `ArgbToBgra` | `static byte[] ArgbToBgra(byte[] data, int totalPixels)` | Converts ARGB (4 bytes/pixel) to BGRA (4 bytes/pixel) by reversing byte order per pixel. |
 | `BandSequentialToInterleaved` | `static byte[] BandSequentialToInterleaved(byte[] bsq, int pixelCount, int bands)` | Converts band-sequential pixel data (all of band 0, then all of band 1, ...) to interleaved (pixel 0 band 0, pixel 0 band 1, ...). |
 | `BgrToBgra` | `static byte[] BgrToBgra(byte[] data, int totalPixels)` | Converts BGR (3 bytes/pixel) to BGRA (4 bytes/pixel) with alpha 255. |
-| `BgraToArgb` | `static byte[] BgraToArgb(byte[] data, int totalPixels)` | Converts BGRA (4 bytes/pixel) to ARGB (4 bytes/pixel). |
+| `BgraToArgb` | `static byte[] BgraToArgb(byte[] data, int totalPixels)` | Converts BGRA (4 bytes/pixel) to ARGB (4 bytes/pixel) by reversing byte order per pixel. |
 | `BgraToBgr` | `static byte[] BgraToBgr(byte[] data, int totalPixels)` | Converts BGRA (4 bytes/pixel) to BGR (3 bytes/pixel), discarding alpha. |
 | `BgraToGray10` | `static byte[] BgraToGray10(byte[] data, int totalPixels)` | Converts BGRA to 10-bit grayscale (16-bit little-endian container, values 0..1023). Scales 8→10 bits so `Gray10ToBgra` recovers the original 8-bit value exactly. |
 | `BgraToGray16` | `static byte[] BgraToGray16(byte[] data, int totalPixels)` | Converts BGRA (4 bytes/pixel) to 16-bit big-endian grayscale (2 bytes/pixel) using luminance. Upscales via v*257. |
@@ -9826,7 +9826,7 @@ Converts pixel data between `PixelFormat` variants. Uses SIMD acceleration where
 | `BgraToRgb565` | `static byte[] BgraToRgb565(byte[] data, int totalPixels)` | Converts BGRA (4 bytes/pixel) to RGB565 (2 bytes/pixel, little-endian). |
 | `BgraToRgb` | `static byte[] BgraToRgb(byte[] data, int totalPixels)` | Converts BGRA (4 bytes/pixel) to RGB (3 bytes/pixel), discarding alpha. |
 | `BgraToRgba64` | `static byte[] BgraToRgba64(byte[] data, int totalPixels)` | Converts BGRA (4 bytes/pixel) to RGBA64 big-endian (8 bytes/pixel). Upscales 8→16 bit via v*257. |
-| `BgraToRgba` | `static byte[] BgraToRgba(byte[] data, int totalPixels)` | Converts BGRA (4 bytes/pixel) to RGBA (4 bytes/pixel) by swapping R and B. |
+| `BgraToRgba` | `static byte[] BgraToRgba(byte[] data, int totalPixels)` | Converts BGRA (4 bytes/pixel) to RGBA (4 bytes/pixel) by swapping R and B channels. |
 | `Convert` | `static RawImage Convert(RawImage source, PixelFormat target)` | Converts a `RawImage` to a new `RawImage` with the specified pixel format. |
 | `Gray10ToBgra` | `static byte[] Gray10ToBgra(byte[] data, int totalPixels)` | Converts 10-bit grayscale (16-bit little-endian container, values 0..1023) to BGRA. Scales 10-bit to 8-bit with rounding so output values span the full 0..255 range; without this the source's brightest pixel would render as ~25% intensity. |
 | `Gray16ToBgra` | `static byte[] Gray16ToBgra(byte[] data, int totalPixels)` | Converts 16-bit big-endian grayscale (2 bytes/pixel) to BGRA (4 bytes/pixel). |
