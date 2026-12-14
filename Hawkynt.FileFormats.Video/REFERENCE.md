@@ -9895,6 +9895,43 @@ Implements `IVideoContainerWriter<RplWriter>`, `IVideoFormatMetadata<RplWriter>`
 | `Finish` | `byte[] Finish()` |  |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
+### Namespace `FileFormat.Sdr2`
+
+[`Sdr2Container`](#sdr2container) · [`Sdr2Writer`](#sdr2writer)
+
+#### `Sdr2Container`
+
+Demultiplexes SDR2 surveillance recordings into H.264 video and signed 16-bit PCM audio.
+
+Implements `IVideoContainerReader<Sdr2Container>`, `IVideoFormatMetadata<Sdr2Container>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Data` | `ReadOnlyMemory<byte> Data { get; }` | The recording, retained as the backing storage for its packets. |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `FromBytes` | `static Sdr2Container FromBytes(byte[] data)` | Opens the caller's array without copying it. |
+| `FromSpan` | `static Sdr2Container FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `Metadata` | `static VideoMetadata Metadata(Sdr2Container container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(Sdr2Container container)` | Walks records in file order, leaving unstated timestamps unknown. |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(Sdr2Container container, int streamIndex)` |  |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(Sdr2Container container)` |  |
+
+#### `Sdr2Writer`
+
+Writes H.264 video and optional mono 8 kHz signed 16-bit PCM as an SDR2 recording.
+
+Implements `IVideoContainerWriter<Sdr2Writer>`, `IVideoFormatMetadata<Sdr2Writer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Create` | `static Sdr2Writer Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
+| `Finish` | `byte[] Finish()` |  |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
+
 ### Namespace `FileFormat.SegaFilm`
 
 [`SegaFilmContainer`](#segafilmcontainer) · [`SegaFilmWriter`](#segafilmwriter)
@@ -10705,34 +10742,36 @@ Supported video containers, auto-generated from discovered IVideoContainerReader
 | `RoqWriter` | `88` |  |
 | `Rpl` | `89` |  |
 | `RplWriter` | `90` |  |
-| `SegaFilm` | `91` |  |
-| `SegaFilmWriter` | `92` |  |
-| `SerVideo` | `93` |  |
-| `SerVideoWriter` | `94` |  |
-| `Smacker` | `95` |  |
-| `SmackerWriter` | `96` |  |
-| `Smjpeg` | `97` |  |
-| `SmjpegWriter` | `98` |  |
-| `SmoothStreaming` | `99` |  |
-| `SmoothStreamingWriter` | `100` |  |
-| `Str` | `101` |  |
-| `StrWriter` | `102` |  |
-| `Tmv` | `103` |  |
-| `TmvWriter` | `104` |  |
-| `TransportStream` | `105` |  |
-| `TransportStreamWriter` | `106` |  |
-| `Vc1Rcv` | `107` |  |
-| `Vc1RcvWriter` | `108` |  |
-| `Vc1Video` | `109` |  |
-| `Vc1VideoWriter` | `110` |  |
-| `Vmd` | `111` |  |
-| `VmdWriter` | `112` |  |
-| `Vqa` | `113` |  |
-| `VqaWriter` | `114` |  |
-| `VvcVideo` | `115` |  |
-| `VvcVideoWriter` | `116` |  |
-| `Yuv4Mpeg` | `117` |  |
-| `Yuv4MpegWriter` | `118` |  |
+| `Sdr2` | `91` |  |
+| `Sdr2Writer` | `92` |  |
+| `SegaFilm` | `93` |  |
+| `SegaFilmWriter` | `94` |  |
+| `SerVideo` | `95` |  |
+| `SerVideoWriter` | `96` |  |
+| `Smacker` | `97` |  |
+| `SmackerWriter` | `98` |  |
+| `Smjpeg` | `99` |  |
+| `SmjpegWriter` | `100` |  |
+| `SmoothStreaming` | `101` |  |
+| `SmoothStreamingWriter` | `102` |  |
+| `Str` | `103` |  |
+| `StrWriter` | `104` |  |
+| `Tmv` | `105` |  |
+| `TmvWriter` | `106` |  |
+| `TransportStream` | `107` |  |
+| `TransportStreamWriter` | `108` |  |
+| `Vc1Rcv` | `109` |  |
+| `Vc1RcvWriter` | `110` |  |
+| `Vc1Video` | `111` |  |
+| `Vc1VideoWriter` | `112` |  |
+| `Vmd` | `113` |  |
+| `VmdWriter` | `114` |  |
+| `Vqa` | `115` |  |
+| `VqaWriter` | `116` |  |
+| `VvcVideo` | `117` |  |
+| `VvcVideoWriter` | `118` |  |
+| `Yuv4Mpeg` | `119` |  |
+| `Yuv4MpegWriter` | `120` |  |
 
 #### `VideoFormatEntry`
 

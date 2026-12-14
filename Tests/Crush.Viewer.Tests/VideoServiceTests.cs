@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -578,4 +579,56 @@ public sealed class VideoServiceTests {
       Is.EqualTo(packets.Select(static p => p.Data.ToArray())));
     Assert.That(_Frames(back), Is.EqualTo(expected));
   }
+  [Test]
+  public void Sdr2OpensAsH264ConvertsToAPictureAndRemuxesUnchanged() {
+    using var scratch = new ScratchFolder("sdr2-viewer");
+    var requested = new MediaStreamInfo {
+      Index = 0,
+      Kind = MediaStreamKind.Video,
+      Codec = CodecTag.FromCharacters("avc1"),
+      Width = 16,
+      Height = 16,
+      TimeBase = new Rational(1, 25),
+      FrameRate = new Rational(25, 1),
+    };
+    var encoder = VideoFormatRegistry.CreateEncoder(requested);
+    var packets = new List<CodedPacket>();
+    if (encoder.TryEncode(ViewerTestPictures.Flat(16, 16, 30, 80, 120), 0, out var packet))
+      packets.Add(packet);
+    packets.AddRange(encoder.Flush());
+    var annexB = VideoFormatRegistry.Mux(VideoFormat.H264Video, [encoder.DescribeStream()], packets);
+    var expected = VideoFormatRegistry.DecodeFrames(annexB).Single().Image.ToRgb24();
+
+    // One SDR2 video record, built by hand rather than by the writer under test.
+    var bytes = new byte[168 + 52 + annexB.Length];
+    "SRA\u0001"u8.CopyTo(bytes);
+    BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(20), 25);
+    BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(24), 16);
+    BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(28), 16);
+    BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(168), 0x1000);
+    BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(176), (uint)(52 + annexB.Length));
+    BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(186), 1);
+    annexB.CopyTo(bytes, 220);
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.sdr2"));
+    File.WriteAllBytes(file.FullName, bytes);
+
+    var document = VideoService.Open(file);
+    Assert.That(document, Is.Not.Null);
+    Assert.That(document!.Frame(0)!.ToRgb24(), Is.EqualTo(expected));
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "first.png"));
+    var converted = ConversionService.Convert(file, FormatRegistry.GetEntry(ImageFormat.Png)!, target, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    // Convert's overwrite check cached the destination's nonexistence before writing it.
+    target.Refresh();
+    Assert.That(target.Exists, Is.True);
+    var picture = FormatRegistry.Read(target);
+    Assert.That(picture, Is.Not.Null);
+    Assert.That(picture!.ToRgb24(), Is.EqualTo(expected));
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.sdr2"));
+    var result = VideoService.Convert(file, VideoFormat.Sdr2, null, copy, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    copy.Refresh();
+    Assert.That(File.ReadAllBytes(copy.FullName), Is.EqualTo(bytes));
+  }
+
 }
