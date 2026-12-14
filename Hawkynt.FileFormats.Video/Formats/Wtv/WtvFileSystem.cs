@@ -59,42 +59,49 @@ internal sealed class WtvFileSystem {
 
     var size = (entry.Flags & (1UL << 63)) != 0 ? SectorSize : 262144;
     var length = entry.Flags & 0x0000FFFFFFFFFFFFUL;
-    if (length > (ulong)this._data.Length)
-      throw new InvalidDataException($"WTV virtual file '{name}' exceeds the physical file.");
     if (entry.Depth > 2)
       throw new NotSupportedException($"WTV allocation depth {entry.Depth} is unsupported.");
 
-    var count = (int)((length + (uint)size - 1) / (uint)size);
+    // A stated length beyond what the allocation could ever hold is a broken entry, not a cut file.
+    var count = length / (uint)size + (length % (uint)size == 0 ? 0UL : 1UL);
     if (count == 0)
       return new(this._data, [], size, 0);
     if (entry.Depth == 0 && count != 1 || entry.Depth == 1 && count > 1024 || count > 1024 * 1024)
       throw new InvalidDataException("WTV allocation depth cannot represent its virtual file length.");
 
-    var sectors = new List<uint>(count);
+    // Recordings are often cut short. As FFmpeg's wtvdec.c does, a file whose allocation or data
+    // runs past the physical end is read as far as it goes rather than refused: the allocation
+    // tables that are present decide how many extents exist, and the last extent stops where the
+    // bytes do.
+    var sectors = new List<uint>((int)count);
     var tables = new HashSet<uint>();
     if (entry.Depth == 0)
       sectors.Add(entry.First);
     else if (entry.Depth == 1)
-      this._ReadTable(entry.First, sectors, tables, count);
-    else {
+      this._ReadTable(entry.First, sectors, tables, (int)count);
+    else if (this._HasSector(entry.First)) {
       tables.Add(entry.First);
       var outer = this._Sector(entry.First);
-      for (var i = 0; i < SectorSize && sectors.Count < count; i += 4) {
+      for (var i = 0; i < SectorSize && sectors.Count < (int)count; i += 4) {
         var pointer = U32(outer[i..]);
         if (pointer != 0)
-          this._ReadTable(pointer, sectors, tables, count);
+          this._ReadTable(pointer, sectors, tables, (int)count);
       }
     }
 
-    if (sectors.Count != count)
-      throw new InvalidDataException("WTV allocation table is too short.");
-
+    length = Math.Min(length, (ulong)sectors.Count * (uint)size);
     var occupied = new HashSet<uint>(tables);
     for (var i = 0; i < sectors.Count; ++i) {
       var sector = sectors[i];
+      if (sector == 0)
+        throw new InvalidDataException("WTV allocation table names sector zero.");
+      var start = (long)sector * SectorSize;
       var bytes = Math.Min((long)size, (long)length - (long)i * size);
-      if (sector == 0 || (long)sector * SectorSize + bytes > this._data.Length)
-        throw new InvalidDataException("WTV data extent is outside the physical file.");
+      if (start + bytes > this._data.Length) {
+        length = (ulong)((long)i * size + Math.Max(0, this._data.Length - start));
+        sectors.RemoveRange(i + (start < this._data.Length ? 1 : 0), sectors.Count - i - (start < this._data.Length ? 1 : 0));
+        bytes = Math.Max(0, this._data.Length - start);
+      }
       for (var part = 0; part < (bytes + SectorSize - 1) / SectorSize; ++part)
         if (!occupied.Add(sector + (uint)part))
           throw new InvalidDataException("Overlapping WTV allocation extents.");
@@ -104,6 +111,8 @@ internal sealed class WtvFileSystem {
   }
 
   private void _ReadTable(uint sector, List<uint> sectors, HashSet<uint> tables, int count) {
+    if (!this._HasSector(sector))
+      return; // the table itself lies past a cut-off end
     if (!tables.Add(sector))
       throw new InvalidDataException("Repeated WTV allocation table.");
     var table = this._Sector(sector);
@@ -113,6 +122,8 @@ internal sealed class WtvFileSystem {
         sectors.Add(pointer);
     }
   }
+
+  private bool _HasSector(uint sector) => sector != 0 && (long)sector * SectorSize <= this._data.Length - SectorSize;
 
   private ReadOnlySpan<byte> _Sector(uint sector) {
     var offset = (long)sector * SectorSize;

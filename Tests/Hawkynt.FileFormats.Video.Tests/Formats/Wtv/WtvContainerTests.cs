@@ -65,6 +65,42 @@ public sealed class WtvContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void GivenACutOrCorruptedRecording_WhenOpened_ThenReadAsFarAsItGoesOrRefuseCleanly() {
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("MPG2"),
+      Width = 32, Height = 24, TimeBase = new Rational(1, 1000), FrameRate = new Rational(25, 1),
+    };
+    var packets = Enumerable.Range(0, 40)
+      .Select(i => new CodedPacket(0, Enumerable.Repeat((byte)i, 700).ToArray(), i * 40L, IsKeyFrame: i % 10 == 0))
+      .ToArray();
+    var file = VideoIO.Mux<WtvWriter>([stream], packets);
+    var random = new Random(1505);
+    for (var round = 0; round < 300; ++round) {
+      var damaged = round % 2 == 0
+        ? file[..random.Next(file.Length)]
+        : _Flip(file, random);
+      try {
+        var reader = WtvContainer.FromBytes(damaged);
+        var read = WtvContainer.ReadPackets(reader).ToArray();
+        if (round % 2 == 0)
+          // What a cut file yields is a prefix of what was written, never invented bytes.
+          for (var i = 0; i < read.Length; ++i)
+            Assert.That(read[i].Data.ToArray(), Is.EqualTo(packets[i].Data.ToArray()), $"cut at round {round}");
+      } catch (InvalidDataException) {
+      } catch (NotSupportedException) {
+      }
+    }
+  }
+
+  private static byte[] _Flip(byte[] file, Random random) {
+    var copy = (byte[])file.Clone();
+    for (var i = 0; i < 8; ++i)
+      copy[random.Next(copy.Length)] ^= (byte)(1 << random.Next(8));
+    return copy;
+  }
+
+  [Test]
+  [Category("Unit")]
   public void GivenDrmEvent_WhenOpened_ThenProtectionIsReported() {
     var file = _Fixture();
     new Guid("40749583-6b9d-4eec-b43c-67a1801e1a9b").TryWriteBytes(file.AsSpan(12288 + 128));

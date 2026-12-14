@@ -6077,10 +6077,10 @@ for the evidence and required oracle capture.
 - [Packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/RTV1.md): bottom-up padded raster, solid, repeat, raw and BC1 commands; a 16-channel-value maximum error for the writer, raw fallback where required.
 - Synthetic fixtures cover odd dimensions, reserved commands, punch-through, malformed data and writer output. `Rtv1VideoTests` compares AVI output with FFmpeg's native BGR0, ignoring the unused byte. The independent comparison is pending CI; no original recording has been measured.
 
+## Windows Television (`Wtv`, `.wtv`) container
+
+Issue [#1505](https://github.com/Hawkynt/PNGCrushCS/issues/1505). Sourcing rung 1: FFmpeg's LGPL-2.1-or-later WTV demuxer, muxer and shared GUID definitions converted to managed C#, with the notice beside the implementation. Reading follows FFmpeg on cut recordings: allocation and the last timeline chunk are read as far as the bytes go, and legacy attributes stop where FFmpeg's do. On `law-and-order-partial.wtv` every stream agrees with `ffprobe -fflags +noparse` packet for packet (size and MD5); on `Test1.wtv` the AC-3 and MP2 payloads are byte-identical and the H.264 payload is identical wherever both have it. The writer handles clear MPEG-2 video with MP2/AC-3 audio; FFmpeg reads its output with the same `framemd5` as the source. H.264, AAC, teletext and DVB subtitles are not written, DRM and DVB scrambling are refused. Details and measurements: [SPEC.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Wtv/SPEC.md).
+
 ## 📜 License
 
 LGPL-3.0-or-later.
-
-## Windows Television (WTV)
-
-Issue [#1505](https://github.com/Hawkynt/PNGCrushCS/issues/1505). Sourcing rung 1: the LGPL-2.1-or-later FFmpeg WTV demuxer/muxer and shared GUID definitions were converted to managed C#; see the WTV specification and attribution beside the implementation. No new dependency or native code is required. The constructed fixtures cover sector fragmentation, timing, protected streams and clear multiplexed packets. An FFmpeg writer interoperability test is included, but no successful independent run or real sample comparison has yet been recorded. The Oracle column therefore remains none. Native coarse-index access and exact timeline-marked key-frame access are implemented, with malformed-index fallback. Broadcast timestamps are retained as FILETIME and known scalar metadata is exposed as text. Full media type/metadata fidelity, real sample packetization and audio conformance remain open. Smoke run [#2908](https://github.com/Hawkynt/PNGCrushCS/actions/runs/49167875679) on a1251daba succeeded: 5,543 video tests and 179 viewer tests passed; the FFmpeg writer check was skipped. Later index and metadata changes require a fresh CI run. No size/speed measurements were performed.

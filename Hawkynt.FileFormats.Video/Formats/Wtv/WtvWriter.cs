@@ -13,7 +13,7 @@ using static FileFormat.Wtv.WtvFileSystem;
 namespace FileFormat.Wtv;
 
 /// <summary>Writes clear SBE streams and their WTV virtual filesystem.</summary>
-// No VerifiedBy claim until an external reader has successfully validated the output.
+[VerifiedBy(ConformanceOracle.FFmpeg)]
 public sealed class WtvWriter : IVideoContainerWriter<WtvWriter> {
 
   private static readonly Guid _STREAM1 = new("c2d2c3a1-9a7e-11da-8bf7-0007e95ead8d");

@@ -10518,6 +10518,45 @@ Implements `IVideoContainerWriter<VvcVideoWriter>`, `IVideoFormatMetadata<VvcVid
 | `Finish` | `byte[] Finish()` |  |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
+### Namespace `FileFormat.Wtv`
+
+[`WtvContainer`](#wtvcontainer) · [`WtvWriter`](#wtvwriter)
+
+#### `WtvContainer`
+
+Windows Media Center recording, with a sector-allocated SBE timeline.
+
+Implements `IVideoContainerReader<WtvContainer>`, `IVideoFormatMetadata<WtvContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `FromBytes` | `static WtvContainer FromBytes(byte[] data)` |  |
+| `FromFile` | `static WtvContainer FromFile(FileInfo file)` |  |
+| `FromSpan` | `static WtvContainer FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `Metadata` | `static VideoMetadata Metadata(WtvContainer container)` |  |
+| `ReadPacketsFromIndex` | `static IEnumerable<CodedPacket> ReadPacketsFromIndex(WtvContainer container, long timestamp)` | Starts a coarse packet walk at a native time/event index position at or before the requested absolute timestamp (100 ns units). Missing or invalid indexes fall back to the start. This is not a guarantee of a video key frame; use ReadPacketsFromKeyFrame for that. |
+| `ReadPacketsFromKeyFrame` | `static IEnumerable<CodedPacket> ReadPacketsFromKeyFrame(WtvContainer container, int streamIndex, long timestamp)` | Starts at the latest marked video key frame at or before the requested timestamp, in 100 ns units. If no such marker exists, walks from the start. The index is recovered from timeline headers. |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(WtvContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(WtvContainer container, int streamIndex)` |  |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(WtvContainer container)` |  |
+
+#### `WtvWriter`
+
+Writes clear SBE streams and their WTV virtual filesystem.
+
+Implements `IVideoContainerWriter<WtvWriter>`, `IVideoFormatMetadata<WtvWriter>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Create` | `static WtvWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
+| `Finish` | `byte[] Finish()` |  |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
+
 ### Namespace `FileFormat.Yuv4Mpeg`
 
 [`Yuv4MpegContainer`](#yuv4mpegcontainer) · [`Yuv4MpegWriter`](#yuv4mpegwriter)
@@ -10731,8 +10770,10 @@ Supported video containers, auto-generated from discovered IVideoContainerReader
 | `VqaWriter` | `114` |  |
 | `VvcVideo` | `115` |  |
 | `VvcVideoWriter` | `116` |  |
-| `Yuv4Mpeg` | `117` |  |
-| `Yuv4MpegWriter` | `118` |  |
+| `Wtv` | `117` |  |
+| `WtvWriter` | `118` |  |
+| `Yuv4Mpeg` | `119` |  |
+| `Yuv4MpegWriter` | `120` |  |
 
 #### `VideoFormatEntry`
 
