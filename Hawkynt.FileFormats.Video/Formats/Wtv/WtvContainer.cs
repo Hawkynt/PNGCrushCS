@@ -173,11 +173,17 @@ public sealed class WtvContainer : IVideoContainerReader<WtvContainer> {
 
   private IEnumerable<Chunk> _Chunks(int offset = 0) {
     for (var at = offset; at < this._timeline.Length;) {
+      // A recording cut short ends inside its last chunk; like FFmpeg, read up to there.
+      if (this._timeline.Length - at < 32)
+        yield break;
       var header = this._timeline.Read(at, 32).Span;
       var length = U32(header[16..]);
       var padded = ((long)length + 7) & ~7L;
-      if (length < 32 || padded > this._timeline.Length - at)
+      if (length < 32)
         throw new InvalidDataException($"Invalid WTV timeline chunk length at {at}.");
+      if (length > this._timeline.Length - at)
+        yield break;
+      padded = Math.Min(padded, this._timeline.Length - at);
       yield return new(new Guid(header[..16]), (int)(U32(header[20..]) & 0x7FFF), at + 32, (int)length - 32);
       at += (int)padded;
     }
@@ -281,16 +287,18 @@ public sealed class WtvContainer : IVideoContainerReader<WtvContainer> {
     string? title = null;
     DateTimeOffset? creation = null;
     if (file != null) {
-      for (var at = 0; at < file.Length;) {
+      // FFmpeg's parse_legacy_attrib stops at a zero length or a foreign GUID and ignores what
+      // follows; recordings carry such tails, and the attributes are advisory, so do the same.
+      for (var at = 0; file.Length - at >= 24;) {
         var header = file.Read(at, 24).Span;
-        if (new Guid(header[..16]) != MetadataGuid)
-          throw new InvalidDataException("Invalid WTV metadata entry GUID.");
         var type = U32(header[16..]);
         var size = U32(header[20..]);
+        if (size == 0 || size > int.MaxValue || new Guid(header[..16]) != MetadataGuid)
+          break;
         at += 24;
         var name = _ReadString(file, ref at);
         if (size > file.Length - at)
-          throw new InvalidDataException("Truncated WTV metadata value.");
+          break;
         var value = file.Read(at, (int)size).Span;
         at += (int)size;
         if (name == "WM/MediaThumbType")

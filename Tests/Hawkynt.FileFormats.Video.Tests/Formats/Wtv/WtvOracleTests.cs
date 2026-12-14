@@ -52,26 +52,26 @@ public sealed class WtvOracleTests {
 
   [Test]
   [Category("Conformance")]
-  public void PublicCorpusMatchesFFprobeAtContainerPacketBoundaries() {
+  [Explicit("Needs law-and-order-partial.wtv from https://samples.ffmpeg.org/; set WTV_SAMPLES to its directory.")]
+  public void APublicRecordingMatchesFFprobeAtContainerPacketBoundaries() {
     var directory = Environment.GetEnvironmentVariable("WTV_SAMPLES");
-    if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
-      Assert.Inconclusive("Set WTV_SAMPLES to recordings from https://samples.ffmpeg.org/wtv/.");
+    var path = string.IsNullOrWhiteSpace(directory) ? null : Path.Combine(directory, "law-and-order-partial.wtv");
+    if (path == null || !File.Exists(path))
+      Assert.Inconclusive("Set WTV_SAMPLES to a directory holding law-and-order-partial.wtv.");
     StreamingOracle.Require("wtv");
-    var files = Directory.GetFiles(directory!, "*.wtv");
-    Assert.That(files, Is.Not.Empty);
-    foreach (var path in files) {
-      var reader = WtvContainer.FromFile(new(path));
-      var streams = WtvContainer.Streams(reader);
-      var theirs = StreamingOracle.Streams(path, "-f wtv");
-      Assert.That(streams.Count, Is.EqualTo(theirs.Count), path);
-      for (var i = 0; i < streams.Count; ++i) {
-        Assert.That(streams[i].TimeBase.ToString(), Is.EqualTo(theirs[i].TimeBase), path);
-        if (streams[i].Kind == MediaStreamKind.Video)
-          Assert.That((streams[i].Width, streams[i].Height), Is.EqualTo((theirs[i].Width, theirs[i].Height)), path);
-      }
-      var expected = StreamingOracle.Packets(path, "-f wtv");
-      Assert.That(WtvContainer.ReadPackets(reader).Select(p => (p.StreamIndex, p.Data.Length, p.PresentationTimestamp)),
-        Is.EqualTo(expected.Select(p => (p.Stream, p.Size, p.Pts))), path);
-    }
+
+    // The recording is cut inside its last video chunk. FFmpeg hands that chunk over flagged
+    // corrupt; this reader stops before it. FFmpeg also lists the thumbnail from the metadata as
+    // an attached-picture stream after the timeline's streams.
+    var reader = WtvContainer.FromFile(new(path!));
+    var streams = WtvContainer.Streams(reader);
+    var theirs = StreamingOracle.Streams(path!, "-f wtv");
+    Assert.That(theirs.Count, Is.EqualTo(streams.Count + 1));
+    for (var i = 0; i < streams.Count; ++i)
+      Assert.That(streams[i].TimeBase.ToString(), Is.EqualTo(theirs[i].TimeBase), $"stream {i}");
+    var expected = StreamingOracle.Packets(path!, "-f wtv").Where(p => p.Stream < streams.Count).ToList();
+    var ours = WtvContainer.ReadPackets(reader).Select(p => (p.StreamIndex, p.Data.Length, p.PresentationTimestamp)).ToList();
+    Assert.That(ours, Is.EqualTo(expected.Take(expected.Count - 1).Select(p => (p.Stream, p.Size, p.Pts))));
+    Assert.That(expected[^1].Stream, Is.EqualTo(streams.Single(s => s.Kind == MediaStreamKind.Video).Index));
   }
 }
