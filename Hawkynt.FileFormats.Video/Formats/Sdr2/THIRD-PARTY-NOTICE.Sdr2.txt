@@ -1,0 +1,17 @@
+FFmpeg SDR2 reference notice
+===========================
+
+The SDR2 demuxer is adapted from:
+  libavformat/sdr2.c
+  https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/sdr2.c
+
+Copyright (c) 2014 Paul B Mahol
+
+The source is licensed under the GNU Lesser General Public License, version 2.1
+or (at your option) any later version. The adapted managed implementation is
+distributed under this repository's LGPL-3.0-or-later license.
+FFmpeg is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+A PARTICULAR PURPOSE. See the GNU Lesser General Public License for details.
+
+No FFmpeg binary or native dependency is used at runtime.

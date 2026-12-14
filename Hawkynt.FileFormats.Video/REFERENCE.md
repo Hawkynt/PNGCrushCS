@@ -11687,6 +11687,43 @@ Implements `IVideoContainerReader<Rt4Container>`, `IVideoFormatMetadata<Rt4Conta
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(Rt4Container container, int streamIndex)` |  |
 | `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(Rt4Container container)` |  |
 
+### Namespace `FileFormat.Sdr2`
+
+[`Sdr2Container`](#sdr2container) · [`Sdr2Writer`](#sdr2writer)
+
+#### `Sdr2Container`
+
+Demultiplexes SDR2 surveillance recordings into H.264 video and signed 16-bit PCM audio.
+
+Implements `IVideoContainerReader<Sdr2Container>`, `IVideoFormatMetadata<Sdr2Container>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Data` | `ReadOnlyMemory<byte> Data { get; }` | The recording, retained as the backing storage for its packets. |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `FromBytes` | `static Sdr2Container FromBytes(byte[] data)` | Opens the caller's array without copying it. |
+| `FromSpan` | `static Sdr2Container FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `Metadata` | `static VideoMetadata Metadata(Sdr2Container container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(Sdr2Container container)` | Walks records in file order, leaving unstated timestamps unknown. |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(Sdr2Container container, int streamIndex)` |  |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(Sdr2Container container)` |  |
+
+#### `Sdr2Writer`
+
+Writes H.264 video and optional mono 8 kHz signed 16-bit PCM as an SDR2 recording.
+
+Implements `IVideoContainerWriter<Sdr2Writer>`, `IVideoFormatMetadata<Sdr2Writer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Create` | `static Sdr2Writer Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
+| `Finish` | `byte[] Finish()` |  |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
+
 ### Namespace `FileFormat.SegaFilm`
 
 [`SegaFilmContainer`](#segafilmcontainer) · [`SegaFilmWriter`](#segafilmwriter)

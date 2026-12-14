@@ -1464,6 +1464,7 @@ public sealed class EncoderOracleTests {
     ("SerVideo", ".ser", null, static (streams, packets) => VideoIO.Mux<FileFormat.SerVideo.SerVideoWriter>(streams, packets)),
     ("Mxf", ".mxf", null, static (streams, packets) => VideoIO.Mux<FileFormat.Mxf.MxfWriter>(streams, packets)),
     ("Wtv", ".wtv", "wtv", static (streams, packets) => VideoIO.Mux<FileFormat.Wtv.WtvWriter>(streams, packets)),
+    ("Sdr2", ".sdr2", null, static (streams, packets) => VideoIO.Mux<FileFormat.Sdr2.Sdr2Writer>(streams, packets)),
   ];
 
   /// <summary>
