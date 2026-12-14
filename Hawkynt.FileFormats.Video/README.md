@@ -314,6 +314,13 @@ Where each one stopped, and what closed it, stays on record in
 The decoders with no encoder, and every container and codec the package does not register at all,
 are tracked one issue each in [`docs/MISSING-FORMATS.md`](https://github.com/Hawkynt/PNGCrushCS/blob/main/docs/MISSING-FORMATS.md).
 
+**Luna Lossless Video Codec (`LR1A`, `LY1A`):** neither frame decoding nor encoding is supported.
+The generic AVI/Matroska VfW and ISO base media paths can transport opaque packets with their
+original container configuration, but this is not codec support. The proprietary frame syntax is
+undocumented; the vendor binary has not yet been measured. See the
+[Luna evidence and container contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/luna-codec-spec.md)
+for the source and oracle acquisition plan.
+
 ### Adapted from somebody else's code, and named
 
 Forty-six decoders are adaptations of FFmpeg's own LGPL-2.1-or-later decoders rather than
