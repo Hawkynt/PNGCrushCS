@@ -25,3 +25,5 @@ Mux a recorded named-access presentation: one FLV-compatible video/audio renditi
 - Given a file-backed manifest, when opened via the registry or viewer, then the manifest retains its resource context.
 
 - Given a movie fragment track header, when its flags declare optional fields, then the reader validates their exact lengths and track ID before using the FLV tags; missing fields, duplicate or absent track headers, and unknown flags are rejected. The ISO sample description is not used to reinterpret the FLV hint payload.
+
+- Given an AFRA local entry, when its offset points into the associated fragment's FLV media tag, then seeking may begin at that tag's preceding PreviousTagSize. Use only video key frames (or audio tags for audio-only streams) with a decode time no later than the requested time. A nonmatching offset falls back to the ordinary key-frame walk; structural AFRA errors are rejected. Global AFRA entries are bounded and validated structurally but not used to request another resource; the manifest's named bootstrap addresses those fragments.
