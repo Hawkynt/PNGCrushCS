@@ -4,6 +4,12 @@ using FileFormat.Core;
 namespace FileFormat.SiemensBmx;
 
 /// <summary>In-memory representation of a Siemens mobile bitmap image.</summary>
+/// <remarks>
+/// The layout read and written here is this library's own: width and height as 32-bit little-endian
+/// integers at offsets 0 and 4, zeros up to the header size, then the pixels uncompressed. No
+/// specification, sample or reader of Siemens BMX was found to check it against; a file a phone
+/// wrote is not expected to open.
+/// </remarks>
 public readonly record struct SiemensBmxFile : IImageFormatReader<SiemensBmxFile>, IImageToRawImage<SiemensBmxFile>, IImageFromRawImage<SiemensBmxFile>, IImageFormatWriter<SiemensBmxFile> {
 
   internal const int HeaderSize = 8;

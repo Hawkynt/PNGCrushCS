@@ -4,6 +4,12 @@ using FileFormat.Core;
 namespace FileFormat.EdmicsC4;
 
 /// <summary>In-memory representation of a EDMICS C4 fax image image.</summary>
+/// <remarks>
+/// The layout read and written here is this library's own: width and height as 32-bit little-endian
+/// integers at offsets 0 and 4, zeros up to the header size, then the pixels uncompressed. No
+/// specification, sample or reader of EDMICS C4 was found to check it against, so whether real C4
+/// files look like this is unknown; a file another program wrote is not expected to open.
+/// </remarks>
 public readonly record struct EdmicsC4File : IImageFormatReader<EdmicsC4File>, IImageToRawImage<EdmicsC4File>, IImageFromRawImage<EdmicsC4File>, IImageFormatWriter<EdmicsC4File> {
 
   internal const int HeaderSize = 16;

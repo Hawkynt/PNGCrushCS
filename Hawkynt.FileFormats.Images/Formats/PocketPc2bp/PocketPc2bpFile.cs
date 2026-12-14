@@ -4,6 +4,12 @@ using FileFormat.Core;
 namespace FileFormat.PocketPc2bp;
 
 /// <summary>In-memory representation of a Pocket PC 2bp bitmap image.</summary>
+/// <remarks>
+/// The layout read and written here is this library's own: width and height as 32-bit little-endian
+/// integers at offsets 0 and 4, zeros up to the header size, then the pixels uncompressed. The
+/// extension names two bits a pixel, while this stores one; no specification, sample or reader was
+/// found to settle the real layout, so a file another program wrote is not expected to open.
+/// </remarks>
 public readonly record struct PocketPc2bpFile : IImageFormatReader<PocketPc2bpFile>, IImageToRawImage<PocketPc2bpFile>, IImageFromRawImage<PocketPc2bpFile>, IImageFormatWriter<PocketPc2bpFile> {
 
   internal const int HeaderSize = 8;

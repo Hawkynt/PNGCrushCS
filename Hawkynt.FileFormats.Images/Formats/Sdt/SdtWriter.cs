@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Buffers.Binary;
 
 namespace FileFormat.Sdt;
 
@@ -7,21 +8,17 @@ public static class SdtWriter {
 
   public static byte[] ToBytes(SdtFile file) {
     ArgumentNullException.ThrowIfNull(file);
-    var pixelBytes = file.PixelData.Length;
-    var fileSize = SdtFile.HeaderSize + pixelBytes;
-    var result = new byte[fileSize];
+    if (file.Width is < 1 or > ushort.MaxValue || file.Height is < 1 or > ushort.MaxValue)
+      throw new ArgumentException($"Sdt: a picture must be 1 to 65535 pixels each way, not {file.Width}x{file.Height}.", nameof(file));
 
-    result[0] = (byte)(file.Width & 0xFF);
-    result[1] = (byte)((file.Width >> 8) & 0xFF);
-    if (8 >= 8) {
-      result[4] = (byte)(file.Height & 0xFF);
-      result[5] = (byte)((file.Height >> 8) & 0xFF);
-    } else {
-      result[2] = (byte)(file.Height & 0xFF);
-      result[3] = (byte)((file.Height >> 8) & 0xFF);
-    }
+    var pixelBytes = (long)file.Width * file.Height * 3;
+    if (file.PixelData.Length < pixelBytes)
+      throw new ArgumentException($"A {file.Width}x{file.Height} picture needs {pixelBytes} bytes of pixel data, not {file.PixelData.Length}.", nameof(file));
 
-    file.PixelData.AsSpan(0, Math.Min(pixelBytes, file.PixelData.Length)).CopyTo(result.AsSpan(SdtFile.HeaderSize));
+    var result = new byte[SdtFile.HeaderSize + (int)pixelBytes];
+    BinaryPrimitives.WriteInt32LittleEndian(result, file.Width);
+    BinaryPrimitives.WriteInt32LittleEndian(result.AsSpan(4), file.Height);
+    file.PixelData.AsSpan(0, (int)pixelBytes).CopyTo(result.AsSpan(SdtFile.HeaderSize));
     return result;
   }
 }

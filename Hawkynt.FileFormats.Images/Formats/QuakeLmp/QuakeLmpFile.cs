@@ -4,6 +4,13 @@ using FileFormat.Core;
 namespace FileFormat.QuakeLmp;
 
 /// <summary>In-memory representation of a Quake LMP picture lump image.</summary>
+/// <remarks>
+/// The layout read and written here is this library's own: width and height as 32-bit little-endian
+/// integers at offsets 0 and 4, zeros up to the header size, then the pixels uncompressed. That
+/// matches the picture lump (<c>qpic_t</c>) as the Quake specifications describe it: width, height,
+/// then one palette index a pixel. It has not been checked against a lump from the game or another
+/// reader.
+/// </remarks>
 public readonly record struct QuakeLmpFile : IImageFormatReader<QuakeLmpFile>, IImageToRawImage<QuakeLmpFile>, IImageFromRawImage<QuakeLmpFile>, IImageFormatWriter<QuakeLmpFile> {
 
   internal const int HeaderSize = 8;

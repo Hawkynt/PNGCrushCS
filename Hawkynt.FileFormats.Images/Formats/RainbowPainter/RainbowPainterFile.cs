@@ -52,7 +52,11 @@ public readonly record struct RainbowPainterFile
   /// <summary>Where the colour RAM starts.</summary>
   public const int ColorRamOffset = 9218;
 
-  /// <summary>Where the shared background register sits, or -1 if the file has none.</summary>
+  /// <summary>Where the shared background register sits: -1, because the file has none.</summary>
+  /// <remarks>
+  /// RECOIL 6.4.5 decodes the format the same way: it passes no background offset for .rp and so
+  /// draws pattern 00 black.
+  /// </remarks>
   public const int BackgroundOffset = -1;
 
   /// <summary>Picture width, always 160.</summary>
@@ -73,7 +77,7 @@ public readonly record struct RainbowPainterFile
   /// <summary>Colour RAM: the third colour of each cell.</summary>
   public byte[] ColorRam { get; init; }
 
-  /// <summary>The colour shown behind pattern 00, shared by the whole screen.</summary>
+  /// <summary>The colour shown behind pattern 00, shared by the whole screen; always black (0) in a file.</summary>
   public byte BackgroundColor { get; init; }
 
   public static RawImage ToRawImage(RainbowPainterFile file)
@@ -89,7 +93,7 @@ public readonly record struct RainbowPainterFile
     var matrix = new byte[VideoMatrixSize];
     var colors = new byte[ColorRamSize];
     var background = Commodore64Graphics.EncodeMulticolor(
-      rgb.PixelData, FixedWidth, FixedHeight, bitmap, matrix, colors, BackgroundOffset < 0 ? 0 : -1);
+      rgb.PixelData, FixedWidth, FixedHeight, bitmap, matrix, colors, 0);
 
     return new() {
       LoadAddress = 0x4000,
