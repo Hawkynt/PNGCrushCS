@@ -299,6 +299,40 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void SunplusJpeg_ConvertOpenSeekAndConvertBack() {
+    using var scratch = new ScratchFolder("video-sp5x");
+    var (source, _) = _Film(scratch.Directory, "source.avi");
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "sp54.avi"));
+    var converted = VideoService.Convert(source, VideoFormat.Avi, CodecTag.FromCharacters("SP54"), target, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    var video = VideoService.Open(target);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.CodecName, Is.EqualTo("Sunplus JPEG (SP5X)"));
+    Assert.That(video.FrameCount, Is.EqualTo(_FRAMES));
+    var expected = _Frames(target);
+    Assert.That(video.Frame(_FRAMES - 1)!.ToRgb24(), Is.EqualTo(expected[^1]));
+    Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
+    // Native YUV 4:2:0 cannot be sent to a lossless RGB-only encoder without changing samples.
+    var refused = new FileInfo(Path.Combine(scratch.Directory.FullName, "refused.avi"));
+    var lossless = VideoService.Convert(target, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), refused, overwrite: false);
+    Assert.That(lossless.Succeeded, Is.False);
+    Assert.That(lossless.Message, Does.Contain("Yuv420P8"));
+    Assert.That(File.Exists(refused.FullName), Is.False);
+
+    // A lossy target permits the colour conversion. Compare the decoded flat-colour pictures,
+    // allowing for a second JPEG quantisation and the colour conversion.
+    var restored = new FileInfo(Path.Combine(scratch.Directory.FullName, "restored.avi"));
+    var back = VideoService.Convert(target, VideoFormat.Avi, CodecTag.FromCharacters("MJPG"), restored, overwrite: false);
+    Assert.That(back.Succeeded, Is.True, back.Message);
+    var actual = _Frames(restored);
+    Assert.That(actual, Has.Count.EqualTo(expected.Count));
+    for (var i = 0; i < expected.Count; ++i) {
+      Assert.That(actual[i], Has.Length.EqualTo(expected[i].Length));
+      Assert.That(actual[i].Zip(expected[i], static (a, b) => Math.Abs(a - b)).Max(), Is.LessThanOrEqualTo(12), $"frame {i}");
+    }
+  }
+
+  [Test]
   public void EveryContainerTheConvertDialogOffersCanBeWritten() {
     Assert.That(VideoService.WritableContainers, Is.Not.Empty);
     Assert.That(VideoService.WritableContainers.All(static e => e.SupportsWrite), Is.True);

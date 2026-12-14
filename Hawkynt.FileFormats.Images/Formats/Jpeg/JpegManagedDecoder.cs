@@ -177,8 +177,8 @@ internal static class JpegManagedDecoder {
       throw new InvalidDataException($"A JPEG frame of {frame.Width} x {frame.Height} pixels does not fit in {dataLength} bytes.");
   }
 
-  /// <summary>Decodes to one byte a pixel a component, with no colour model applied.</summary>
-  internal static ComponentPlanes DecodeToPlanes(ReadOnlySpan<byte> data) {
+  /// <summary>Decodes component samples with no colour model applied; optionally retains the native sampling grid.</summary>
+  internal static ComponentPlanes DecodeToPlanes(ReadOnlySpan<byte> data, bool upsample = true) {
     if (data.Length < 2)
       throw new InvalidDataException("Data too small for a valid JPEG file.");
 
@@ -230,7 +230,7 @@ internal static class JpegManagedDecoder {
       var actualW = (width * frame.Components[i].HSamplingFactor + maxH - 1) / maxH;
       var actualH = (height * frame.Components[i].VSamplingFactor + maxV - 1) / maxV;
       var plane = _CropPlane(planes[i], compW, compH, actualW, actualH);
-      full[i] = actualW == width && actualH == height
+      full[i] = !upsample || (actualW == width && actualH == height)
         ? plane
         : JpegColorConverter.Upsample(plane, actualW, actualH, width, height);
     }

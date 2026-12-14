@@ -177,6 +177,45 @@ public sealed class EncoderOracleTests {
       $"{codecName} says {oracle.DisplayName()} has read what it writes, and it has not: {detail}");
   }
 
+  [Test]
+  public void SunplusJpeg_AviFramesDecodeInFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    const int width = 64, height = 48;
+    var encoder = FileFormat.Codecs.SunplusJpegVideoEncoder.Create(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Width = width, Height = height,
+      TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
+    });
+    var packets = new List<CodedPacket>();
+    var expected = new List<byte>();
+    // Flat but distinct color pictures avoid conflating JPEG chroma upsampling differences
+    // with an incorrect table or frame order. Allow five RGB levels for IDCT/rounding/loss.
+    for (var i = 0; i < 3; ++i) {
+      var pixels = new byte[width * height * 3];
+      for (var at = 0; at < pixels.Length; at += 3) {
+        pixels[at] = (byte)(48 + i * 64);
+        pixels[at + 1] = (byte)(96 + i * 16);
+        pixels[at + 2] = (byte)(144 - i * 32);
+      }
+      var image = new RawImage { Width = width, Height = height, Format = PixelFormat.Rgb24, PixelData = pixels };
+      Assert.That(encoder.TryEncode(image, i, out var packet), Is.True);
+      packets.Add(packet);
+      expected.AddRange(pixels);
+    }
+
+    var directory = Directory.CreateTempSubdirectory("sp5x-oracle");
+    try {
+      var path = Path.Combine(directory.FullName, "clip.avi");
+      File.WriteAllBytes(path, VideoIO.Mux<AviWriter>([encoder.DescribeStream()], packets));
+      var (decoded, output, pictures) = FFmpegOracle.TryDecodePictures(path, width, height, packets.Count);
+      Assert.That(decoded, Is.True, output);
+      Assert.That(pictures.Length, Is.EqualTo(expected.Count));
+      var maximumError = pictures.Select((value, i) => Math.Abs(value - expected[i])).Max();
+      Assert.That(maximumError, Is.LessThanOrEqualTo(5), "SP5X flat-color RGB quantization and conversion tolerance");
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
   private static IEnumerable<TestCaseData> ContainerClaims() {
     var claims = VideoFormatRegistry.AllFormats
       .Where(static format => format.VerifiedBy.Length != 0)

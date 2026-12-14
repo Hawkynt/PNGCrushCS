@@ -1012,7 +1012,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Silicon Graphics Motion Video Compressor 2 | Codec | `.mv`, `.movie` | decode + encode | missing | low | [#1488](https://github.com/Hawkynt/PNGCrushCS/issues/1488) |
 | Softimage AVI Reference Codec (SIRF) | Codec | `SIRF` | decode + encode | missing | low | [#1490](https://github.com/Hawkynt/PNGCrushCS/issues/1490) |
 | Strathclyde Compression Transform (SCT4) | Codec | `SCT4` | decode + encode | missing | low | [#1491](https://github.com/Hawkynt/PNGCrushCS/issues/1491) |
-| Sunplus JPEG (SP5X) | Codec | `.avi` | decode + encode | missing | low | [#1492](https://github.com/Hawkynt/PNGCrushCS/issues/1492) |
+| Sunplus JPEG (SP5X) | Codec | `.avi` | decode + encode | partial | low | [#1492](https://github.com/Hawkynt/PNGCrushCS/issues/1492) |
 | VDOWave (VDOM/VDOW) | Codec | `VDOM`, `VDOW` | decode + encode | missing | low | [#1495](https://github.com/Hawkynt/PNGCrushCS/issues/1495) |
 | VGM Video / VideoGramPiX (VGMV, VTLP, VGPX) | Codec | `VGMV`, `VTLP`, `VGPX` | decode + encode | missing | low | [#1497](https://github.com/Hawkynt/PNGCrushCS/issues/1497) |
 | Vianet LSVX / LSVM | Codec | `LSVX`, `LSVM` | decode + encode | missing | low | [#1498](https://github.com/Hawkynt/PNGCrushCS/issues/1498) |
