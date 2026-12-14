@@ -209,7 +209,7 @@ public sealed class MpegProgramStreamWriter : IVideoContainerWriter<MpegProgramS
 
   private static void _WriteTimestamp(Stream output, int prefix, long timestamp) {
     var value = timestamp & 0x1FFFFFFFFL;
-    output.WriteByte((byte)((prefix << 4) | (((value >> 30) & 7) << 1) | 1));
+    output.WriteByte((byte)((prefix << 4) | ((int)((value >> 30) & 7) << 1) | 1));
     output.WriteByte((byte)(value >> 22));
     output.WriteByte((byte)((((value >> 15) & 0x7F) << 1) | 1));
     output.WriteByte((byte)(value >> 7));

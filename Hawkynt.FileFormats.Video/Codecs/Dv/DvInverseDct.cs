@@ -149,7 +149,7 @@ internal static class DvInverseDct {
   /// <summary>One row of the eight-point transform, in place.</summary>
   private static void _Row(Span<short> row) {
     unchecked {
-      if ((row[1] | row[2] | row[3] | row[4] | row[5] | row[6] | row[7]) == 0) {
+      if (((ushort)row[1] | (ushort)row[2] | (ushort)row[3] | (ushort)row[4] | (ushort)row[5] | (ushort)row[6] | (ushort)row[7]) == 0) {
         var flat = (short)(row[0] << _DC_SHIFT);
         row[0] = flat;
         row[1] = flat;

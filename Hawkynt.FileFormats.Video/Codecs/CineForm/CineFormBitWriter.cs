@@ -16,7 +16,7 @@ internal sealed class CineFormBitWriter {
       throw new ArgumentOutOfRangeException(nameof(count));
 
     for (var shift = count - 1; shift >= 0; --shift) {
-      this._current = (byte)((this._current << 1) | ((value >> shift) & 1));
+      this._current = (byte)(((uint)this._current << 1) | ((value >> shift) & 1));
       if (++this._bitCount != 8)
         continue;
 

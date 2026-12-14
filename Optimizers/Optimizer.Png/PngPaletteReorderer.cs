@@ -199,7 +199,7 @@ internal static class PngPaletteReorderer {
   private static long _RgbToHilbert(byte r, byte g, byte b) {
     long result = 0;
     for (var i = 7; i >= 0; --i)
-      result = (result << 3) | (((r >> i) & 1) << 2) | (((g >> i) & 1) << 1) | ((b >> i) & 1);
+      result = (result << 3) | (uint)((((r >> i) & 1) << 2) | (((g >> i) & 1) << 1) | ((b >> i) & 1));
 
     return result;
   }
