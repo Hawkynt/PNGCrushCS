@@ -217,7 +217,7 @@ internal sealed class H263PictureDecoder {
     }
 
     var fourVectors = macroblockType is _INTER_FOUR_VECTORS or _INTER_FOUR_VECTORS_WITH_QUANTISER;
-    if (fourVectors && !this._header.UsesAdvancedPrediction)
+    if (fourVectors && !this._header.UsesAdvancedPrediction && !this._header.AllowsFourVectorsWithoutAdvancedPrediction)
       throw new InvalidDataException(
         $"Macroblock {address} uses INTER4V although this picture did not enable H.263 Annex F Advanced Prediction.");
 
@@ -276,7 +276,7 @@ internal sealed class H263PictureDecoder {
     if (isIntra) {
       this._ReconstructIntra(ref reader, address, pattern);
       this._ReadIntelBResiduals(ref reader, bPattern, bResidual);
-    } else if (this._header.UsesAdvancedPrediction) {
+    } else if (this._header.UsesAdvancedPrediction || fourVectors) {
       this._ReconstructAdvancedInter(ref reader, address, pattern, vectorX, vectorY, bPattern, bResidual);
     } else {
       this._ReconstructInter(ref reader, address, pattern, vectorX[0], vectorY[0]);
@@ -567,6 +567,11 @@ internal sealed class H263PictureDecoder {
       var bottom = block < 2
         ? (X: vectorX[block + 2], Y: vectorY[block + 2])
         : current;
+
+      if (!this._header.UsesAdvancedPrediction)
+        // Intel's four vectors without Annex F (as FFmpeg's ituh263dec.c decodes them): every neighbour
+        // weight falls on the block's own vector, so the overlapped sum (8p + 4) >> 3 is the plain prediction.
+        top = left = rightVector = bottom = current;
 
       var (originX, originY) = this._BlockOrigin(address, block);
       if (!H263MotionCompensation.TryPredictOverlapped(

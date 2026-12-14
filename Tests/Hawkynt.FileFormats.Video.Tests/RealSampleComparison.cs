@@ -29,6 +29,7 @@ internal static class RealSampleComparison {
   /// codec whose coded planes do not cover the whole picture passes one that skips what neither decoder
   /// writes.
   /// </param>
+  /// <param name="createDecoder">Builds the decoder to compare; the default is the registry's.</param>
   public static void Run(
     string variable, Func<MediaStreamInfo, bool> accepts, string ffmpegPixelFormat,
     Func<RawImage, ReadOnlyMemory<byte>, int>? firstDifference = null,
