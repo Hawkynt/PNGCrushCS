@@ -15,10 +15,10 @@
   <!-- One toolkit, three backends. The backend packages are registered explicitly in Program and
        the ones that do not apply to the running platform are dropped again by the trimmer. -->
   <ItemGroup>
-    <PackageReference Include="Hawkynt.NativeForms" Version="1.0.0.333" />
+    <PackageReference Include="Hawkynt.NativeForms" Version="1.0.0.334" />
     <PackageReference Include="Hawkynt.NativeForms.Backends.Windows" Version="1.0.0.90" />
-    <PackageReference Include="Hawkynt.NativeForms.Backends.Gtk" Version="1.0.0.100" />
-    <PackageReference Include="Hawkynt.NativeForms.Backends.MacOS" Version="1.0.0.109" />
+    <PackageReference Include="Hawkynt.NativeForms.Backends.Gtk" Version="1.0.0.101" />
+    <PackageReference Include="Hawkynt.NativeForms.Backends.MacOS" Version="1.0.0.110" />
   </ItemGroup>
 
   <!-- The ribbon's artwork, carried inside the assembly so a single-file build keeps it. The logical
