@@ -8,6 +8,7 @@ namespace FileFormat.Codecs;
 /// <summary>Writes independent 3x3-vector AVS pictures with a complete six-bit RGB palette.</summary>
 /// <remarks>Only exactly representable RGB pictures are accepted. Alpha is not stored.
 /// Independent FFmpeg verification has not yet been performed.</remarks>
+[VerifiedBy(ConformanceOracle.None)]
 public sealed class CreatureShockAvsVideoEncoder : IVideoCodecEncoder<CreatureShockAvsVideoEncoder> {
   private readonly MediaStreamInfo _stream;
 
