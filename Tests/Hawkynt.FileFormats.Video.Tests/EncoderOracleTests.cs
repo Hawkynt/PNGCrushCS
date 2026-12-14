@@ -52,6 +52,13 @@ namespace Hawkynt.FileFormats.Video.Tests;
 [Category("Conformance")]
 public sealed class EncoderOracleTests {
 
+  // MVC1 has no FFmpeg AVI/MOV tag mapping and its production container is pending.
+  // Keep the independent packet comparison executable without claiming a completed measurement.
+  [Test]
+  [Category("ExternalTool")]
+  public void Mvc1PacketsReadBackInFFmpeg()
+    => FileFormat.Codecs.Tests.Mvc1VideoCodecTests.AssertEncodedFramesAgreeWithFFmpegInNativeMovieFixture();
+
   /// <summary>Where <c>ORACLE_SURVEY</c> points when every encoder is to be re-measured.</summary>
   private const string _SURVEY_VARIABLE = "ORACLE_SURVEY";
 

@@ -5411,6 +5411,11 @@ whose second JPEG is missing or truncated; two fields whose decoded pictures dis
 or pixel format; a two-field packet whose row parity nothing states; and a container stating a picture
 size larger than the one its own JPEG codes.
 
+### Silicon Graphics Motion Video Compressor 1 (`mvc1`)
+
+Sourcing rung 1: FFmpeg's `libavcodec/mvcdec.c` (Peter Ross, 2012, LGPL-2.1-or-later), with the original notice beside the conversion. The [packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Mvc1/FORMAT.md) records both block modes and padding. The encoder is original RGB555 two-means fitting.
+
+Measured against FFmpeg n9.1 on real SGI Movie files, with ffprobe supplying the packet boundaries: all 80 pictures of FATE `mv/posture.mv` (384x288) and all 579 of `prod.ov.mv` (320x240, from samples.ffmpeg.org) equal FFmpeg's `rgb555le` output byte for byte. Packets the encoder writes, wrapped in a minimal silent MV v2 envelope, decode in FFmpeg to the same pictures our decoder gives. Truncated and corrupted packets fail with `InvalidDataException`. The encoder carries no FFmpeg conformance mark yet because the generic claim test needs a muxer that carries MVC1; the native SGI Movie container is #1489.
 
 ## 📜 License
 
