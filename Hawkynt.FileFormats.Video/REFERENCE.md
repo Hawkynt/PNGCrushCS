@@ -2729,6 +2729,19 @@ Implements `IVideoCodecEncoder<Imm5VideoEncoder>`, `IVideoPacketEncoder`.
 | `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
 | `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
 
+#### `Imm4VideoDecoder`
+
+Decodes Infinity IMM4 full-range 4:2:0 key and key-relative predicted pictures.
+
+Implements `IVideoCodecDecoder<Imm4VideoDecoder>`, `IVideoFrameDecoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static Imm4VideoDecoder Create(MediaStreamInfo stream)` |  |
+| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
 #### `Indeo2VideoDecoder`
 
 Decodes Intel Indeo 2 (`RT21`): one Huffman code table, four delta tables, and a picture built two samples at a time either from the line above or from the frame before.
@@ -13489,6 +13502,4 @@ Writes coded packets into one container and returns the finished file.
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
 
-### Infinity IMM4
 
-See [the derived bitstream specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Imm4/FORMAT.md) and [FFmpeg imm4.c](https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/imm4.c) (Paul B Mahol, LGPL-2.1-or-later). AVI FourCC `IMM4`; native full-range YUV420P8 output. Decoder only; real-sample comparison remains unverified.
