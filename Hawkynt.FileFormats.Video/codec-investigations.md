@@ -3810,8 +3810,10 @@ packet or decoded frame is currently available to validate it.
 No compatible source implementation was identified. The vendor binaries have no established
 LGPL-compatible source grant; use them solely as rung-2 behavioral oracles. The published
 descriptions are rung-4 evidence, not sufficient to specify a decoder. No third-party code or
-binary is incorporated. The archive index and checksum text were inspected; the AVI bytes and
-vendor decoder output were not measured.
+binary is incorporated. Both AVI files were downloaded and match the published MD5s. Each holds
+95 video packets (560x320, 24-bit, a 1,084-byte stream format); the packets this package demuxes
+match ffprobe's sizes, key flags and MD5s, and ffprobe reads the AVI and Matroska remuxes back as
+`ASLC` with the same packets. Vendor decoder output was not measured.
 
 ### Container behavior and acceptance specification
 
