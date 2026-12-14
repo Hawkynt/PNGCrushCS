@@ -122,6 +122,63 @@ public sealed class R3dContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void TruncatedAndBitFlippedClipsEitherReadOrRefuseCleanly() {
+    var original = _Clip(1, 0, true);
+    var random = new Random(1553);
+    for (var trial = 0; trial < 1500; ++trial) {
+      var file = trial < original.Length ? original[..trial] : (byte[])original.Clone();
+      if (trial >= original.Length)
+        for (var flips = random.Next(1, 6); flips > 0; --flips)
+          file[random.Next(file.Length)] ^= (byte)(1 << random.Next(8));
+      try {
+        var container = R3dContainer.FromBytes(file);
+        _ = R3dContainer.ReadPackets(container).ToArray();
+        _ = R3dContainer.Metadata(container);
+      } catch (InvalidDataException) {
+      } catch (NotSupportedException) {
+      }
+    }
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void ARecordingCutInsideAMediaAtomKeepsTheCompletePacketsBeforeIt() {
+    var file = _Clip(1, 0, true);
+    var pictures = R3dContainer.FromBytes(file).Atoms.Where(static a => a.Tag == "REDV").ToArray();
+    var cut = R3dContainer.FromBytes(file[..(int)(pictures[1].Offset + 9)]);
+    Assert.That(R3dContainer.ReadPackets(cut).Select(static p => p.StreamIndex), Is.EqualTo(new[] { 0, 1 }));
+    Assert.That(cut.HasValidVideoIndex, Is.False);
+    Assert.Throws<InvalidDataException>(() => R3dContainer.FromBytes(file[..(int)(pictures[0].Offset + 9)]));
+  }
+
+  [Test]
+  [Category("Conformance")]
+  public void FateSampleMatchesThePublishedFramecrcUpToTheCut() {
+    var path = Environment.GetEnvironmentVariable("R3D_FATE_SAMPLE");
+    if (string.IsNullOrEmpty(path))
+      Assert.Inconclusive("Set R3D_FATE_SAMPLE to fate-suite.ffmpeg.org/r3d/4MB-sample.r3d.");
+    // FFmpeg tests/ref/fate/redcode-demux (framecrc, Adler-32 seeded with 0). FFmpeg's fifth packet
+    // is the third picture cut short by the end of the file and flagged corrupt; this reader drops it.
+    var expected = new (int Stream, long? Dts, int Size, uint Adler)[] {
+      (0, 0, 1626280, 0x5768c7d6), (1, 0, 14816, 0xd185e8c7),
+      (0, 10010, 1626092, 0x070bd882), (1, 18140, 32736, 0x791b737a),
+    };
+    var packets = R3dContainer.ReadPackets(R3dContainer.FromFile(new FileInfo(path!)));
+    Assert.That(packets.Select(static p => (p.StreamIndex, p.DecodeTimestamp, p.Data.Length, _Adler32(p.Data.Span))),
+      Is.EqualTo(expected));
+  }
+
+  private static uint _Adler32(ReadOnlySpan<byte> data) {
+    uint a = 0, b = 0;
+    foreach (var value in data) {
+      a = (a + value) % 65521;
+      b = (b + a) % 65521;
+    }
+    return (b << 16) | a;
+  }
+
+  [Test]
+  [Category("Unit")]
   public void NumberedPartsAndSidecarAreDiscoveredWithoutChangingTimestamps() {
     var directory = Directory.CreateTempSubdirectory("r3d-test-");
     try {
