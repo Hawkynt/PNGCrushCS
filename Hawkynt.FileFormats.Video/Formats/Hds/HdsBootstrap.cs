@@ -134,8 +134,8 @@ public sealed class HdsBootstrap {
         var first = fr.UInt32();
         var start = fr.UInt64();
         var duration = fr.UInt32();
-        if (first == 0 || entries.Count > 0 && first <= entries[^1].First)
-          throw new InvalidDataException("Invalid afrt fragment run number.");
+        if (entries.Count > 0 && first <= entries[^1].First)
+          throw new InvalidDataException("HDS fragment identifiers must increase, including across discontinuities.");
         var indicator = duration == 0 ? fr.Byte() : (byte)0;
         if (indicator > 3)
           throw new InvalidDataException("Invalid HDS fragment discontinuity indicator.");
@@ -155,12 +155,13 @@ public sealed class HdsBootstrap {
     if (update) {
       // Updates are cumulative relative to the full version, not incremental
       // relative to the last received update (Adobe FLV 10.1 §2.11.2).
-      if (!string.Equals(quality, baseline!.Quality, StringComparison.Ordinal))
+      var full = baseline!;
+      if (!string.Equals(quality, full.Quality, StringComparison.Ordinal))
         throw new NotSupportedException("HDS update changes the selected quality of the full bootstrap.");
-      segments ??= baseline.Segments;
+      segments ??= full.Segments;
       if (runs == null) {
-        runs = baseline.Runs;
-        fragmentScale = baseline.FragmentScale;
+        runs = full.Runs;
+        fragmentScale = full.FragmentScale;
       }
     }
     if (segments == null || runs == null || body.Remaining != 0)
@@ -192,8 +193,8 @@ public sealed class HdsBootstrap {
       UInt128 count;
       if (i + 1 < runs.Count)
         count = runs[i + 1].First - first;
-      else if (segments.Count == 1 && segments[0].First == 1 && segments[0].Count != uint.MaxValue && !live && current == 0)
-        count = segments[0].Count >= first ? segments[0].Count - first + 1u : 0u;
+      else if (segments.Count == 1 && segments[0].Count != uint.MaxValue && !live && current == 0)
+        count = segments[0].Count > (uint)fragments.Count ? segments[0].Count - (uint)fragments.Count : 0u;
       else {
         var elapsed = clock > start ? clock - start : 0;
         count = live ? elapsed / duration + 1 : (elapsed + duration - 1) / duration;
@@ -207,7 +208,7 @@ public sealed class HdsBootstrap {
         var time = (UInt128)start + (UInt128)j * duration;
         if (time > ulong.MaxValue)
           throw new InvalidDataException("HDS fragment timestamp overflows.");
-        fragments.Add(new(_Segment(segments, number), number, (ulong)time, duration));
+        fragments.Add(new(_Segment(segments, (uint)fragments.Count), number, (ulong)time, duration));
       }
     }
     if (fragments.Count == 0)
@@ -216,8 +217,10 @@ public sealed class HdsBootstrap {
     return new() { TimeScale = fragmentScale, Fragments = fragments, QualityModifier = quality };
   }
 
-  private static uint _Segment(List<(uint First, uint Count)> runs, uint fragment) {
-    ulong remaining = fragment - 1UL;
+  private static uint _Segment(List<(uint First, uint Count)> runs, uint ordinal) {
+    // Segment runs count stored fragments, not the numerical distance from an assumed
+    // fragment 1. Naming discontinuities skip identifiers without creating fragments.
+    ulong remaining = ordinal;
     for (var i = 0; i < runs.Count; ++i) {
       var (first, count) = runs[i];
       if (i + 1 < runs.Count) {
