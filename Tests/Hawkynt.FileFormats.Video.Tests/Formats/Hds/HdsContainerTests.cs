@@ -208,6 +208,31 @@ public sealed class HdsContainerTests {
     Assert.Throws<NotSupportedException>(() => HdsContainer.Streams(HdsContainer.FromBytes(remote)));
   }
 
+  [TestCase(0x2F, 44100, 2)] // MP3
+  [TestCase(0x3A, 22050, 1)] // PCM, 16-bit little endian
+  [TestCase(0x42, 16000, 1)] // Nellymoser 16 kHz
+  [TestCase(0x52, 8000, 1)] // Nellymoser 8 kHz
+  [TestCase(0xB2, 16000, 1)] // Speex
+  [Category("Unit")]
+  public void Fragment_RemuxPreservesOriginalAudioHeader(int header, int rate, int channels) {
+    var fragment = Convert.FromHexString("000000196D646174080000020000070000000000420000000D");
+    fragment[19] = (byte)header;
+    var container = HdsContainer.FromBytes(fragment);
+    var stream = HdsContainer.Streams(container).Single();
+    var packet = HdsContainer.ReadPackets(container).Single();
+    Assert.Multiple(() => {
+      Assert.That(stream.SampleRate, Is.EqualTo(rate));
+      Assert.That(stream.Channels, Is.EqualTo(channels));
+      Assert.That(packet.ContainerPrivateData.ToArray(), Is.EqualTo(new byte[] { (byte)header }));
+      Assert.That(packet.Data.ToArray(), Is.EqualTo(new byte[] { 0x42 }));
+    });
+    var writer = HdsWriter.Create([stream], VideoMetadata.Empty);
+    writer.WritePacket(packet);
+    var actual = HdsContainer.ReadPackets(HdsContainer.FromBytes(writer.Finish())).Single();
+    Assert.That(actual.ContainerPrivateData.ToArray(), Is.EqualTo(packet.ContainerPrivateData.ToArray()));
+    Assert.That(actual.Data.ToArray(), Is.EqualTo(packet.Data.ToArray()));
+  }
+
   [Test]
   [Category("Unit")]
   public void Writer_PreservesAudioVideoAndTimedAmf0Data() {
