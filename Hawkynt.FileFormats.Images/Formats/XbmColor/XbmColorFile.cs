@@ -58,12 +58,13 @@ public readonly record struct XbmColorFile : IImageFormatReader<XbmColorFile>, I
     // makes converting into this format someone else's problem, which is the one thing a
     // converter cannot delegate.
     image = image.EnsureIndexedAtMost(256);
-    var count = image.PaletteCount > 0 ? image.PaletteCount : image.Palette.Length / 3;
+    var palette = image.Palette ?? throw new ArgumentException("An indexed picture needs its palette.", nameof(image));
+    var count = image.PaletteCount > 0 ? image.PaletteCount : palette.Length / 3;
     return new() {
       Width = image.Width,
       Height = image.Height,
       Name = "image",
-      Palette = (byte[])image.Palette.Clone(),
+      Palette = (byte[])palette.Clone(),
       ColorCount = count,
       PixelData = (byte[])image.PixelData.Clone(),
     };

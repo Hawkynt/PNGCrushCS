@@ -86,7 +86,7 @@ public sealed class DecoderOracleTests {
   /// <summary>Our samples, in djpeg's channel count.</summary>
   private static byte[] _Ours(byte[] jpeg, int channels) {
     var decoded = JpegReader.FromSpan(jpeg);
-    var rgb = decoded.RgbPixelData;
+    var rgb = decoded.RgbPixelData ?? throw new AssertionException("The JPEG reader returned no RGB samples.");
     if (channels == 3 || rgb.Length == decoded.Width * decoded.Height)
       return rgb;
 

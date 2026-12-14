@@ -276,7 +276,8 @@ public sealed class FontCodepageWindow : Form {
 
   private void _OnAccept() {
     this.PickedFont = this._ResolveSelectedFont() ?? BitmapFontEmbedded.IbmVga8x16;
-    this.PickedCodepage = ((string)_codepageCombo.SelectedItem).Split(' ')[0];
+    if (_codepageCombo.SelectedItem is string codepage)
+      this.PickedCodepage = codepage.Split(' ')[0];
     this.PickedColumns = (int)_columnsInput.Value;
     this.PickedRows = (int)_rowsInput.Value;
   }

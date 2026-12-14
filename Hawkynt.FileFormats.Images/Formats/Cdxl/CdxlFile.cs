@@ -67,7 +67,8 @@ public readonly record struct CdxlFile : IImageFormatReader<CdxlFile>, IImageFor
     // converter cannot delegate.
     image = image.EnsureIndexedAtMost(256);
 
-    var paletteCount = image.PaletteCount > 0 ? image.PaletteCount : image.Palette.Length / 3;
+    var palette = image.Palette ?? throw new ArgumentException("An indexed picture needs its palette.", nameof(image));
+    var paletteCount = image.PaletteCount > 0 ? image.PaletteCount : palette.Length / 3;
     var planes = _BitPlanesForColours(paletteCount);
     var rowBytes = (image.Width + 7) >> 3;
     var planeSize = rowBytes * image.Height;
@@ -89,7 +90,7 @@ public readonly record struct CdxlFile : IImageFormatReader<CdxlFile>, IImageFor
       Width = image.Width,
       Height = image.Height,
       BitPlanes = planes,
-      Palette = _RgbToDepal(image.Palette, paletteCount),
+      Palette = _RgbToDepal(palette, paletteCount),
       PixelData = bitmap,
     };
   }

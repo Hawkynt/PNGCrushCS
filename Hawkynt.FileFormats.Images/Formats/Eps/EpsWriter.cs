@@ -35,7 +35,9 @@ public static class EpsWriter {
       + $"%%HiResBoundingBox: 0 0 {width} {height}\n"
       + $"%%EndComments\n"
     );
-    var raster = PostScriptRaster.Draw(pixelData ?? [], width, height, width, height);
+    // A default EpsFile carries no pixels; the PostScript and the TIFF preview both draw it empty.
+    pixelData ??= [];
+    var raster = PostScriptRaster.Draw(pixelData, width, height, width, height);
     var trailer = Encoding.ASCII.GetBytes("showpage\n%%EOF\n");
 
     var ps = new byte[checked(header.Length + raster.Length + trailer.Length)];

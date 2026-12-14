@@ -54,4 +54,11 @@ public sealed class XbmColorTests {
        XbmColorReader.FromBytes(System.Text.Encoding.ASCII.GetBytes(
          "#define img_width 8\n#define img_height 1\nstatic unsigned char img_bits[] = { 0xFF };\n"
          + new string(' ', 32))));
+
+  [Test]
+  [Category("Unit")]
+  public void FromRawImage_IndexedWithoutPalette_ThrowsArgumentException() {
+    var image = new FileFormat.Core.RawImage { Width = 2, Height = 1, Format = FileFormat.Core.PixelFormat.Indexed8, PixelData = [0, 1] };
+    Assert.Throws<ArgumentException>(() => XbmColorFile.FromRawImage(image));
+  }
 }
