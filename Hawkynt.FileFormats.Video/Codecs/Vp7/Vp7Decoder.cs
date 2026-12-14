@@ -359,11 +359,6 @@ internal sealed class Vp7Decoder {
   }
 
   /// <summary>
-  /// The census over twelve neighbours and the inter mode it selects probabilities for:
-  /// FFmpeg's <c>vp7_decode_mvs</c>, including the reference decoder's wrap of a column offset
-  /// across the padding column into the row before, which <c>vp7_calculate_mb_offset</c> replicates.
-  /// </summary>
-  /// <summary>
   /// The census over twelve neighbours: FFmpeg's <c>vp7_decode_mvs</c> up to the mode, including
   /// the reference decoder's wrap of a column offset across the padding column into the row before,
   /// which <c>vp7_calculate_mb_offset</c> replicates. <paramref name="near"/> receives zero, nearest

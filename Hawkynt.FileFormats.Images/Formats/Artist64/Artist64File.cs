@@ -70,10 +70,10 @@ public readonly record struct Artist64File : IImageFormatReader<Artist64File>, I
   /// <summary>Color RAM (1000 bytes, lower nybble = 3rd color per cell).</summary>
   public byte[] ColorRam { get; init; }
 
-  /// <summary>Converts this Artist 64 image to a platform-independent <see cref="RawImage"/> in Rgb24 format.</summary>
   /// <summary>The colour shown behind pattern 00, which the file keeps in its last byte.</summary>
   public byte BackgroundColor { get; init; }
 
+  /// <summary>Converts this Artist 64 image to a platform-independent <see cref="RawImage"/> in Rgb24 format.</summary>
   public static RawImage ToRawImage(Artist64File file)
     => Commodore64Graphics.DecodeMulticolor(
       file.BitmapData, file.VideoMatrix, file.ColorRam, file.BackgroundColor, FixedWidth, FixedHeight);

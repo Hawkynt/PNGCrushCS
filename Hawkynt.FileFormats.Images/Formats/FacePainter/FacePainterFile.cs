@@ -63,10 +63,10 @@ public readonly record struct FacePainterFile : IImageFormatReader<FacePainterFi
   /// <summary>Color RAM (1000 bytes, lower nybble = 3rd color per cell).</summary>
   public byte[] ColorRam { get; init; }
 
-  /// <summary>Converts this Face Painter image to a platform-independent <see cref="RawImage"/> in Rgb24 format.</summary>
   /// <summary>The colour shown behind pattern 00, which the file stores after the colour RAM.</summary>
   public byte BackgroundColor { get; init; }
 
+  /// <summary>Converts this Face Painter image to a platform-independent <see cref="RawImage"/> in Rgb24 format.</summary>
   public static RawImage ToRawImage(FacePainterFile file)
     => Commodore64Graphics.DecodeMulticolor(
       file.BitmapData, file.VideoMatrix, file.ColorRam, file.BackgroundColor, FixedWidth, FixedHeight);

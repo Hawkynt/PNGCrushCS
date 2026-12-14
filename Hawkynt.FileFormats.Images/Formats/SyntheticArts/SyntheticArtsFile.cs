@@ -7,7 +7,6 @@ namespace FileFormat.SyntheticArts;
 [VerifiedBy(ConformanceOracle.Recoil2Png, ConformanceOracle.IrfanView)]
 public readonly record struct SyntheticArtsFile : IImageFormatReader<SyntheticArtsFile>, IImageToRawImage<SyntheticArtsFile>, IImageFromRawImage<SyntheticArtsFile>, IImageFormatWriter<SyntheticArtsFile> {
 
-  /// <summary>Total file size: 32-byte palette + 32000 bytes planar data.</summary>
   /// <summary>Bitmap size in bytes; it occupies the start of the file.</summary>
   public const int PixelDataSize = 32000;
 
@@ -20,6 +19,7 @@ public readonly record struct SyntheticArtsFile : IImageFormatReader<SyntheticAr
   /// <summary>Offset of the 32-byte palette, after the tag and its two-byte version field.</summary>
   public const int PaletteOffset = TagOffset + 6;
 
+  /// <summary>Total file size: the 32000-byte bitmap, a six-byte tag, then the 32-byte palette.</summary>
   public const int FileSize = PaletteOffset + SyntheticArtsHeader.StructSize;
 
   /// <summary>Image width (always 640).</summary>

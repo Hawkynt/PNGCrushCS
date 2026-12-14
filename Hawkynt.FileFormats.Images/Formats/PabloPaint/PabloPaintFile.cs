@@ -13,7 +13,6 @@ public readonly record struct PabloPaintFile : IImageFormatReader<PabloPaintFile
   /// <summary>Image height (always 400).</summary>
   internal const int PixelHeight = 400;
 
-  /// <summary>Exact file size in bytes (640/8 * 400 = 32000).</summary>
   /// <summary>Uncompressed bitmap size: one bit per pixel.</summary>
   public const int PixelDataSize = PixelWidth / 8 * PixelHeight;
 
@@ -34,6 +33,7 @@ public readonly record struct PabloPaintFile : IImageFormatReader<PabloPaintFile
   /// <summary>Atari ST high resolution — 640x400 monochrome, which is all Pablo Paint produces.</summary>
   public const byte HighResolutionMode = 2;
 
+  /// <summary>Exact file size: the 79-byte header followed by the 32000-byte bitmap.</summary>
   public const int FileSize = PixelDataOffset + PixelDataSize;
 
   static string IImageFormatMetadata<PabloPaintFile>.PrimaryExtension => ".pa3";

@@ -22,7 +22,6 @@ public readonly record struct SinbadSlideshowFile : IImageFormatReader<SinbadSli
   /// <summary>Size of the planar pixel data in bytes.</summary>
   internal const int PixelDataSize = 32000;
 
-  /// <summary>Exact file size (palette + pixel data).</summary>
   /// <summary>Offset of the 32-byte palette: it follows the bitmap rather than preceding it.</summary>
   internal const int PaletteOffset = PixelDataSize;
 

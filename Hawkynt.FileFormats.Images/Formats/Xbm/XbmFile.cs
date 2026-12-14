@@ -9,18 +9,16 @@ namespace FileFormat.Xbm;
 public readonly record struct XbmFile : IImageFormatReader<XbmFile>, IImageToRawImage<XbmFile>, IImageFromRawImage<XbmFile>, IImageFormatWriter<XbmFile> {
 
   static string IImageFormatMetadata<XbmFile>.PrimaryExtension => ".xbm";
-  /// <summary>
-  /// Also <c>.icon</c>, which is what X11 calls the same thing.
-  /// </summary>
+  /// <summary>Every name an X bitmap is found under.</summary>
   /// <remarks>
-  /// Only the Sun icon claimed that name, and a Sun icon opens with a C comment where this opens
-  /// with a #define — so a real X11 icon was refused for not being the other format.
-  /// </remarks>
-  /// <summary>
+  /// <c>.icon</c> is what X11 calls the same thing. Only the Sun icon claimed that name, and a Sun
+  /// icon opens with a C comment where this opens with a #define — so a real X11 icon was refused
+  /// for not being the other format.
+  /// <para/>
   /// <c>.cbm</c> and <c>.x</c> are names X bitmaps are found under as often as <c>.xbm</c> — the
   /// former from Photon/QNX widget sets, the latter from X11 source trees. The file is the same C
   /// fragment either way, and the parser refuses anything without the <c>#define</c> pair.
-  /// </summary>
+  /// </remarks>
   static string[] IImageFormatMetadata<XbmFile>.FileExtensions => [".xbm", ".icon", ".ico", ".cbm", ".x"];
   static XbmFile IImageFormatReader<XbmFile>.FromSpan(ReadOnlySpan<byte> data) => XbmReader.FromSpan(data);
   static VideoMode[] IImageFormatMetadata<XbmFile>.VideoModes => [new("Default", [(IntegerRange.Any, IntegerRange.Any)], [2])];

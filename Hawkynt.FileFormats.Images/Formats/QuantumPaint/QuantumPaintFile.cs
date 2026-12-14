@@ -22,7 +22,6 @@ public readonly record struct QuantumPaintFile : IImageFormatReader<QuantumPaint
   /// <summary>Size of the planar pixel data in bytes.</summary>
   internal const int PixelDataSize = 32000;
 
-  /// <summary>Minimum file size (palette + pixel data).</summary>
   /// <summary>Offset of the first palette block. QuantumPaint stores a table of 48-byte blocks
   /// between here and <see cref="PixelDataOffset"/>, each carrying 16 colours plus the scanline it
   /// takes effect on, which is how the format changes palette part-way down the screen.</summary>
@@ -34,6 +33,7 @@ public readonly record struct QuantumPaintFile : IImageFormatReader<QuantumPaint
   /// <summary>Bitmap offset; the palette table occupies everything before it.</summary>
   internal const int PixelDataOffset = 512;
 
+  /// <summary>Minimum file size: the header and palette blocks, then the 32000-byte bitmap.</summary>
   internal const int MinFileSize = PixelDataOffset + PixelDataSize;
 
   static string IImageFormatMetadata<QuantumPaintFile>.PrimaryExtension => ".pbx";

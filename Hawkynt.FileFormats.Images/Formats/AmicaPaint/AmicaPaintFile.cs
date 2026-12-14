@@ -69,7 +69,6 @@ public readonly record struct AmicaPaintFile : IImageFormatReader<AmicaPaintFile
   /// <summary>Background color index (0-15).</summary>
   public byte BackgroundColor { get; init; }
 
-  /// <summary>Converts this Amica Paint image to a platform-independent <see cref="RawImage"/> in Rgb24 format using multicolor decode.</summary>
   /// <summary>Reduces a picture to the multicolour screen this program saved.</summary>
   public static AmicaPaintFile FromRawImage(RawImage image) {
     ArgumentNullException.ThrowIfNull(image);
@@ -90,6 +89,7 @@ public readonly record struct AmicaPaintFile : IImageFormatReader<AmicaPaintFile
     };
   }
 
+  /// <summary>Converts this Amica Paint image to a platform-independent <see cref="RawImage"/> in Rgb24 format using multicolor decode.</summary>
   public static RawImage ToRawImage(AmicaPaintFile file) {
 
     const int width = FixedWidth;

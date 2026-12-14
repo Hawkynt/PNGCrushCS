@@ -22,7 +22,6 @@ public readonly record struct AtariGr7File : IImageFormatReader<AtariGr7File>, I
   /// <summary>Number of colors.</summary>
   internal const int ColorCount = 4;
 
-  /// <summary>Exact file size in bytes (40 x 96 = 3840).</summary>
   /// <summary>The four colour registers that follow the rows: background, then the three playfields.</summary>
   /// <remarks>
   /// They are a trailer rather than a header, which is why the length of one of these files is four
@@ -31,6 +30,7 @@ public readonly record struct AtariGr7File : IImageFormatReader<AtariGr7File>, I
   /// </remarks>
   internal const int RegisterCount = 4;
 
+  /// <summary>Exact file size: the 40 x 96 bitmap (3840 bytes) followed by the four colour registers.</summary>
   internal const int FileSize = BytesPerRow * PixelHeight + RegisterCount;
 
   static string IImageFormatMetadata<AtariGr7File>.PrimaryExtension => ".gr7";

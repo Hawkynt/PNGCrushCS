@@ -13,14 +13,15 @@ public readonly record struct JpegFile :
 
   static string IImageFormatMetadata<JpegFile>.PrimaryExtension => ".jpg";
   /// <summary>Every name a JPEG is saved under, including the two shortest.</summary>
-  /// <summary><c>.fsy</c> is what Photodex CompuPic wrote its JPEGs under; the bytes are a plain JFIF.</summary>
-  /// <summary><c>.mph</c> is MonkeyPhoto's name for the same thing, and is likewise a plain JFIF.</summary>
-  /// <summary>
+  /// <remarks>
+  /// <c>.fsy</c> is what Photodex CompuPic wrote its JPEGs under; the bytes are a plain JFIF.
+  /// <c>.mph</c> is MonkeyPhoto's name for the same thing, and is likewise a plain JFIF.
+  /// <para/>
   /// <c>.ncy</c> is a FlashCam frame. XnView reads it with the same function it reads a JPEG with —
   /// one entry in its format table names the other's loader — and its converter, told to read a
   /// plain JFIF as a FlashCam frame, returns the picture. So the extension is the camera's and the
   /// bytes are a JPEG.
-  /// </summary>
+  /// </remarks>
   static string[] IImageFormatMetadata<JpegFile>.FileExtensions => [".jpg", ".jpeg", ".jpe", ".jfif", ".jps", ".thm", ".j", ".jif", ".fsy", ".mph", ".ncy", ".frm"];
   // .frm is XnView's "PhotoFrame", whose reader is this same JPEG reader — the two names share one
   // function in its binary. The name is also claimed there by "Album", which is its PNG reader, so

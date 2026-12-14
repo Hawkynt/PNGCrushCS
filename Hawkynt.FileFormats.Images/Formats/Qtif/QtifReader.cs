@@ -14,10 +14,10 @@ public static class QtifReader {
   /// <summary>Minimum size: one atom header (8 bytes).</summary>
   private const int _MIN_SIZE = 8;
 
-  /// <summary>Size of the fixed image description structure.</summary>
   /// <summary>The compressor a QuickTime picture states when its data is a JPEG stream.</summary>
   private const string _COMPRESSOR_JPEG = "jpeg";
 
+  /// <summary>Size of the fixed image description structure.</summary>
   private const int _IDSC_SIZE = 86;
 
   public static QtifFile FromFile(FileInfo file) {

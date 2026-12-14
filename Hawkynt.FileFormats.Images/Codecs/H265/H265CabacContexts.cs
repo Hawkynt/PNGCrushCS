@@ -104,15 +104,6 @@ internal static class H265CabacContexts {
   private static readonly byte[][] _InitialValues = _Build();
 
   /// <summary>
-  /// Sets every context to the state clause 9.3.2.2 gives it for this slice.
-  /// </summary>
-  /// <param name="states">
-  /// The context states, packed one byte each: the probability state in the upper seven bits and the
-  /// most probable symbol in the lowest.
-  /// </param>
-  /// <param name="initType">0 for an intra slice, 1 and 2 for the two predicted flavours.</param>
-  /// <param name="sliceQpY">The slice's quantiser, which is what the tabulated line is evaluated at.</param>
-  /// <summary>
   /// Which of the three initialisation columns a slice starts from — clause 9.3.2.2.
   /// </summary>
   /// <remarks>
@@ -130,6 +121,15 @@ internal static class H265CabacContexts {
     _ => cabacInitFlag ? 1 : 2,
   };
 
+  /// <summary>
+  /// Sets every context to the state clause 9.3.2.2 gives it for this slice.
+  /// </summary>
+  /// <param name="states">
+  /// The context states, packed one byte each: the probability state in the upper seven bits and the
+  /// most probable symbol in the lowest.
+  /// </param>
+  /// <param name="initType">0 for an intra slice, 1 and 2 for the two predicted flavours.</param>
+  /// <param name="sliceQpY">The slice's quantiser, which is what the tabulated line is evaluated at.</param>
   internal static void Initialize(byte[] states, int initType, int sliceQpY) {
     var values = _InitialValues[initType];
     var qp = Math.Clamp(sliceQpY, 0, 51);

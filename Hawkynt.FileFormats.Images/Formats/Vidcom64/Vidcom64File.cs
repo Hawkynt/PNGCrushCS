@@ -33,7 +33,6 @@ public readonly record struct Vidcom64File : IImageFormatReader<Vidcom64File>, I
   /// <summary>Size of the load address in bytes.</summary>
   internal const int LoadAddressSize = 2;
 
-  /// <summary>Size of the header data section in bytes.</summary>
   /// <summary>Bytes of padding after each of the first two sections, which use 1000 of a kilobyte.</summary>
   internal const int HeaderDataSize = 24;
 
@@ -70,7 +69,6 @@ public readonly record struct Vidcom64File : IImageFormatReader<Vidcom64File>, I
   /// <summary>Background color index (0-15).</summary>
   public byte BackgroundColor { get; init; }
 
-  /// <summary>Converts this Vidcom 64 image to a platform-independent <see cref="RawImage"/> in Rgb24 format.</summary>
   /// <summary>
   /// Reduces a picture to the multicolour screen Vidcom 64 saved.
   /// </summary>
@@ -103,6 +101,7 @@ public readonly record struct Vidcom64File : IImageFormatReader<Vidcom64File>, I
     };
   }
 
+  /// <summary>Converts this Vidcom 64 image to a platform-independent <see cref="RawImage"/> in Rgb24 format.</summary>
   public static RawImage ToRawImage(Vidcom64File file) {
 
     const int width = FixedWidth;

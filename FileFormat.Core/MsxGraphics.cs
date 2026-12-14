@@ -65,7 +65,6 @@ public static class MsxGraphics {
   /// <summary>Expands one of YJK's five-bit channels to eight bits.</summary>
   private static byte _Expand5(int value) => (byte)((value << 3) | (value >> 2));
 
-  /// <summary>Converts a stored V9938 palette to RGB triplets.</summary>
   /// <summary>Writes one four-bit pixel, high nibble first, which is the order they are read in.</summary>
   public static void SetNibble(Span<byte> data, int offset, int index, int value) {
     var position = offset + (index >> 1);
@@ -88,6 +87,7 @@ public static class MsxGraphics {
     113, 1, 115, 3, 97, 6, 100, 6, 17, 4, 101, 2, 85, 5, 119, 7,
   ];
 
+  /// <summary>Converts a stored V9938 palette to RGB triplets.</summary>
   public static byte[] PaletteToRgb(ReadOnlySpan<byte> palette, int colors) {
     var rgb = new byte[colors * 3];
     for (var i = 0; i < colors && i * PaletteEntrySize + 1 < palette.Length; ++i) {

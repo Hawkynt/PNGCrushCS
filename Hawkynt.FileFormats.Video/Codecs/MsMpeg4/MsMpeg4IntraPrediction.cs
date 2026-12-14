@@ -125,15 +125,15 @@ internal sealed class MsMpeg4IntraPrediction {
     this.Record(address, block, coefficients);
   }
 
-  /// <summary>
-  /// What a block's DC is predicted to be, which an encoder subtracts where a decoder adds.
-  /// </summary>
   /// <summary>The DCs of the left, above-left and above neighbours, the absent value standing in for any missing.</summary>
   internal (int Left, int AboveLeft, int Above) NeighbourDcs(int address, int block, int absentDc) {
     var (left, aboveLeft, above) = this._Neighbours(address, block);
     return (this._DcOf(left, absentDc), this._DcOf(aboveLeft, absentDc), this._DcOf(above, absentDc));
   }
 
+  /// <summary>
+  /// What a block's DC is predicted to be, which an encoder subtracts where a decoder adds.
+  /// </summary>
   internal int PredictedDc(int address, int block, bool fromAbove, int absentDc) {
     var (left, _, above) = this._Neighbours(address, block);
     return this._DcOf(fromAbove ? above : left, absentDc);
