@@ -10607,6 +10607,59 @@ Implements `IVideoContainerReader<MagicLanternDiffContainer>`, `IVideoFormatMeta
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(MagicLanternDiffContainer container, int streamIndex)` |  |
 | `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(MagicLanternDiffContainer container)` |  |
 
+### Namespace `FileFormat.Ivr`
+
+[`IvrContainer`](#ivrcontainer) · [`IvrProperty`](#ivrproperty) · [`IvrWriter`](#ivrwriter)
+
+#### `IvrContainer`
+
+Reads RealPlayer IVR recording headers and lazily walks their RealMedia packets.
+
+Implements `IVideoContainerReader<IvrContainer>`, `IVideoFormatMetadata<IvrContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Properties` | `IReadOnlyList<IvrProperty> Properties { get; }` | Recording-level properties in wire order, including unrecognized types. |
+| `StreamProperties` | `IReadOnlyList<IReadOnlyList<IvrProperty>> StreamProperties { get; }` | The original properties of each stream, in declaration order. |
+| `FromBytes` | `static IvrContainer FromBytes(byte[] data)` |  |
+| `FromSpan` | `static IvrContainer FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `Metadata` | `static VideoMetadata Metadata(IvrContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(IvrContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(IvrContainer container, int streamIndex)` |  |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(IvrContainer container)` |  |
+
+#### `IvrProperty`
+
+A typed recording or stream property, retaining its original value bytes.
+
+Implements `IEquatable<IvrProperty>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `IvrProperty` | `IvrProperty(byte Type, string Key, ReadOnlyMemory<byte> Value, ReadOnlyMemory<byte>? KeyBytes = null)` | A typed recording or stream property, retaining its original value bytes. |
+| `KeyBytes` | `ReadOnlyMemory<byte>? KeyBytes { get; init; }` |  |
+| `Key` | `string Key { get; init; }` |  |
+| `Type` | `byte Type { get; init; }` |  |
+| `Value` | `ReadOnlyMemory<byte> Value { get; init; }` |  |
+
+#### `IvrWriter`
+
+Writes a single IVR recording without re-encoding its RealMedia packets.
+
+Implements `IVideoContainerWriter<IvrWriter>`, `IVideoFormatMetadata<IvrWriter>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Create` | `static IvrWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
+| `Create` | `static IvrWriter Create(IvrContainer original)` | Starts a packet-copy writer retaining the selected record's original property blocks. |
+| `Finish` | `byte[] Finish()` |  |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
+
 ### Namespace `FileFormat.Matroska`
 
 [`MatroskaContainer`](#matroskacontainer) · [`MatroskaReader`](#matroskareader) · [`MatroskaWriter`](#matroskawriter)
@@ -12979,6 +13032,4 @@ Writes coded packets into one container and returns the finished file.
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
 
-### Namespace `FileFormat.Ivr`
 
-`IvrContainer` implements `IVideoContainerReader<IvrContainer>` for `.ivr`; `FromBytes`, `FromSpan`, `Streams`, `Metadata` and `ReadPackets` expose the selected record's streams and lazy coded packets. `Properties` and `StreamProperties` retain typed `IvrProperty` values. `IvrWriter` implements `IVideoContainerWriter<IvrWriter>` for a single record (`Create`, `WritePacket`, `Finish`). Its `Create(IvrContainer)` overload retains the original typed recording/stream properties, including unknown values. The generated registry exposes `VideoFormat.Ivr`. The wire contract and limitations are documented in [the format notes](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Ivr/README.md). Independent sample/oracle measurements are pending.
