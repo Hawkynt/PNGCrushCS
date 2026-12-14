@@ -194,6 +194,14 @@ public static class WebPReader {
       ? (chunks.TryGetValue(_CHUNK_VP8L, out var vp8lData) ? vp8lData : [])
       : (chunks.TryGetValue(_CHUNK_VP8, out var vp8Data) ? vp8Data : []);
 
+    // A still picture's canvas is its bitstream's size, and libwebp refuses a file where they differ.
+    // Taken on trust, a canvas field gone wrong had a gigabyte allocated for a picture of 64 x 40.
+    if (hasVp8X && frames.Count == 0 && imageData.Length > 0) {
+      var own = isLossless ? _ParseVp8L(imageData) : _ParseVp8(imageData);
+      if (own.Width != features.Width || own.Height != features.Height)
+        throw new InvalidDataException($"The WebP canvas of {features.Width} x {features.Height} differs from its picture of {own.Width} x {own.Height}.");
+    }
+
     // ALPH chunk (only present for VP8 lossy + alpha — lossless format carries alpha inline).
     // An animation's frames each carry their own, at their own size, and are decoded when the frame
     // is composited; the canvas-sized decode here would be asking the wrong picture's question.
