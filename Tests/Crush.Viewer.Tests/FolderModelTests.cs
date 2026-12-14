@@ -22,6 +22,37 @@ public sealed class FolderModelTests {
   }
 
   [Test]
+  public void ListThenAssign_IsWhatOpenGives() {
+    // The window lists off its own thread and takes the result in afterwards; the two halves must
+    // add up to the one-step Open the rest of the model is tested through.
+    using var scratch = new ScratchFolder("listing-split");
+    ViewerTestPictures.WritePng(scratch.Directory, "b10.png", 2, 2, 0, 0, 0);
+    ViewerTestPictures.WritePng(scratch.Directory, "b9.png", 2, 2, 0, 0, 0);
+    var select = ViewerTestPictures.WritePng(scratch.Directory, "a.png", 2, 2, 0, 0, 0);
+
+    var opened = new FolderModel();
+    opened.Open(scratch.Directory, select);
+    var assigned = new FolderModel();
+    assigned.Assign(scratch.Directory, FolderModel.List(scratch.Directory), select);
+
+    Assert.That(assigned.Files.Select(f => f.Name), Is.EqualTo(opened.Files.Select(f => f.Name)));
+    Assert.That(assigned.Index, Is.EqualTo(opened.Index));
+    Assert.That(assigned.Folder!.FullName, Is.EqualTo(scratch.Directory.FullName));
+  }
+
+  [Test]
+  public void Clear_ForgetsTheFolder() {
+    using var scratch = new ScratchFolder("listing-clear");
+    var picture = ViewerTestPictures.WritePng(scratch.Directory, "a.png", 2, 2, 0, 0, 0);
+    var model = new FolderModel();
+    model.Open(scratch.Directory, picture);
+
+    model.Clear();
+
+    Assert.That((model.Folder, model.Files.Count, model.Index, model.Current), Is.EqualTo(((DirectoryInfo?)null, 0, -1, (FileInfo?)null)));
+  }
+
+  [Test]
   public void Open_ListsBasisAndKtx2Textures() {
     using var scratch = new ScratchFolder("textures");
     var picture = ViewerTestPictures.Flat(8, 8, 40, 80, 120);
