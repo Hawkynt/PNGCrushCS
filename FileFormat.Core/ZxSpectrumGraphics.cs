@@ -88,6 +88,7 @@ public static class ZxSpectrumGraphics {
     var best = (byte)0;
     var bestCost = long.MaxValue;
     Span<byte> bestBits = stackalloc byte[8];
+    Span<byte> pattern = stackalloc byte[8];
 
     for (var bright = 0; bright < 2; ++bright)
     for (var ink = 0; ink < 8; ++ink)
@@ -95,7 +96,6 @@ public static class ZxSpectrumGraphics {
       var inkEntry = (bright * 8 + ink) * 3;
       var paperEntry = (bright * 8 + paper) * 3;
       var cost = 0L;
-      Span<byte> pattern = stackalloc byte[8];
 
       for (var y = 0; y < 8; ++y) {
         var value = 0;

@@ -113,19 +113,19 @@ public readonly record struct MadStudioTileFile
     candidates[1] = Color1;
     candidates[2] = Color2;
 
+    Span<byte> bestRows = stackalloc byte[TileSize];
+    Span<byte> pattern = stackalloc byte[TileSize];
     for (var tileY = 0; tileY < rows; ++tileY)
     for (var tileX = 0; tileX < columns; ++tileX) {
       var tile = TileOffset + (tileY * columns + tileX) * TileLength;
 
       var bestFlag = 0;
       var bestCost = long.MaxValue;
-      Span<byte> bestRows = stackalloc byte[TileSize];
 
       for (var flag = 0; flag < 2; ++flag) {
         candidates[3] = flag != 0 ? Color3Alternate : Color3;
 
         var cost = 0L;
-        Span<byte> pattern = stackalloc byte[TileSize];
 
         for (var y = 0; y < TileSize; ++y) {
           var value = 0;

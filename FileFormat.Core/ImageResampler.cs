@@ -100,9 +100,9 @@ public static class ImageResampler {
     double fx = x - left, fy = y - top;
 
     Span<double> column = stackalloc double[4];
+    Span<double> line = stackalloc double[4];
     for (var channel = 0; channel < 4; ++channel) {
       for (var row = 0; row < 4; ++row) {
-        Span<double> line = stackalloc double[4];
         for (var i = 0; i < 4; ++i)
           line[i] = _At(pixels, width, height, left - 1 + i, top - 1 + row, channel);
 

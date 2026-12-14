@@ -23,6 +23,7 @@ internal static class SheerEncoder {
     var writer = new HqxBitWriter();
     void Put(int table, int residual) => codes[table].TryWrite(writer, residual & 0xFF);
 
+    Span<int> predictedRgb = stackalloc int[3];
     for (var row = 0; row < height; ++row) {
       writer.Write(0, 1); // predicted
       switch (tag) {
@@ -35,20 +36,19 @@ internal static class SheerEncoder {
             for (var c = 0; c < 3; ++c)
               left[c] = topLeft[c] = p[o - strides[0] + c];
           for (var x = 0; x < width; ++x) {
-            Span<int> predicted = stackalloc int[3];
             for (var c = 0; c < 3; ++c) {
               if (row == 0)
-                predicted[c] = left[c];
+                predictedRgb[c] = left[c];
               else {
                 var top = p[o - strides[0] + 4 * x + c];
-                predicted[c] = _Gradient(top, left[c], topLeft[c]);
+                predictedRgb[c] = _Gradient(top, left[c], topLeft[c]);
                 topLeft[c] = top;
               }
             }
             int t0 = p[o + 4 * x], t1 = p[o + 4 * x + 1], t2 = p[o + 4 * x + 2];
-            var r = t0 - predicted[0];
-            var g = t1 - predicted[1] - r;
-            var b = t2 - predicted[2] - r - g;
+            var r = t0 - predictedRgb[0];
+            var g = t1 - predictedRgb[1] - r;
+            var b = t2 - predictedRgb[2] - r - g;
             Put(0, r);
             Put(1, g);
             Put(1, b);

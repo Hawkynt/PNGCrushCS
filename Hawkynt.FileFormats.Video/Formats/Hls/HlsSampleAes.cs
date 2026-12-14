@@ -239,6 +239,7 @@ internal static class HlsSampleAes {
     using var aes = Aes.Create();
     aes.Key = key;
     using var output = new System.IO.MemoryStream();
+    Span<byte> chain = stackalloc byte[16];
     var at = 0;
     while (at < packet.Length) {
       var startCode = _StartCodeAt(packet, at);
@@ -256,7 +257,6 @@ internal static class HlsSampleAes {
       var nal = packet[body..end];
       var clear = nal.ToArray();
       if (nal.Length > 0 && (nal[0] & 0x1F) is 1 or 5 && clear.Length > 48) {
-        Span<byte> chain = stackalloc byte[16];
         iv.CopyTo(chain);
         var position = 32;
         var remaining = clear.Length - 32;

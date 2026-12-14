@@ -74,8 +74,8 @@ public static class UleadAlbumTemplateWriter {
     output.Write(header);
     output.Write(body.ToArray());
 
+    Span<byte> entry = stackalloc byte[UleadAlbumTemplateFile.DirectoryEntrySize];
     for (var i = 0; i < file.Templates.Count; ++i) {
-      Span<byte> entry = stackalloc byte[UleadAlbumTemplateFile.DirectoryEntrySize];
       BinaryPrimitives.WriteInt32LittleEndian(entry, recordOffsets[i]);
       BinaryPrimitives.WriteInt32LittleEndian(entry[4..], nameOffsets[i]);
       output.Write(entry);

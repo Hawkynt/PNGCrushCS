@@ -257,10 +257,10 @@ internal static class HapBc7Encoding {
     var bestError = int.MaxValue;
     pBit = 0;
     Span<byte> bestQuantized = stackalloc byte[4];
+    Span<byte> trial = stackalloc byte[4];
 
     for (byte candidatePBit = 0; candidatePBit < 2; ++candidatePBit) {
       var error = 0;
-      Span<byte> trial = stackalloc byte[4];
       for (var channel = 0; channel < 4; ++channel) {
         var bestChannelError = int.MaxValue;
         var bestValue = 0;

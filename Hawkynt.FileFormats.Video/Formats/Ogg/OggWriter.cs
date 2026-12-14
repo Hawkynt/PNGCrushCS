@@ -184,9 +184,10 @@ public sealed class OggWriter : IVideoContainerWriter<OggWriter> {
     // has a final zero segment. Zero-length packets are represented by that zero alone.
     var totalSegments = packet.Length / 255 + 1;
     var segmentIndex = 0;
+    Span<byte> lacingTable = stackalloc byte[255];
     while (segmentIndex < totalSegments) {
       var segmentCount = Math.Min(255, totalSegments - segmentIndex);
-      Span<byte> lacing = stackalloc byte[segmentCount];
+      var lacing = lacingTable[..segmentCount];
       var bodyLength = 0;
       for (var i = 0; i < segmentCount; ++i) {
         var global = segmentIndex + i;
