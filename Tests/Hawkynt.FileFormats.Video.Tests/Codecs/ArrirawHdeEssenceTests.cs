@@ -74,6 +74,27 @@ public sealed class ArrirawHdeEssenceTests {
 
   [Test]
   [Category("Unit")]
+  public void TruncatedAndBitFlippedStreamsEitherDecodeOrRefuseCleanly() {
+    var random = new Random(1556);
+    var original = _Frame(1, (_, _) => [6, 0x99, 0x99, 0x99, 0x9A, 1]);
+    Assert.That(ArrirawHdeEssence.Decode(original, 34, 4, 12, RawCfaPattern.Grbg).Width, Is.EqualTo(34));
+    for (var trial = 0; trial < 2000; ++trial) {
+      var data = (byte[])original.Clone();
+      if (trial % 3 == 0)
+        data = data[..random.Next(data.Length)];
+      else
+        for (var flips = random.Next(1, 7); flips > 0; --flips)
+          data[random.Next(data.Length)] ^= (byte)(1 << random.Next(8));
+      try {
+        _ = ArrirawHdeEssence.Decode(data, 34, 4, 12, RawCfaPattern.Grbg);
+      } catch (InvalidDataException) {
+      } catch (NotSupportedException) {
+      }
+    }
+  }
+
+  [Test]
+  [Category("Unit")]
   public void NegativeRealSampleIsRefused()
     => Assert.Throws<InvalidDataException>(() => ArrirawHdeEssence.Decode(_Frame(0, (_, _) => [3, 0x80, 0, 1]), 34, 4, 12, RawCfaPattern.Grbg));
 
