@@ -10652,6 +10652,30 @@ Implements `IVideoContainerWriter<MveWriter>`, `IVideoFormatMetadata<MveWriter>`
 | `Finish` | `byte[] Finish()` |  |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
+### Namespace `FileFormat.Iv8`
+
+[`Iv8Container`](#iv8container)
+
+#### `Iv8Container`
+
+Read-only IndigoVision 8000 recording: fragmented MPEG-4 Part 2 video with a 90 kHz clock.
+
+Implements `IVideoContainerReader<Iv8Container>`, `IVideoFormatMetadata<Iv8Container>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Data` | `ReadOnlyMemory<byte> Data { get; }` | The recording bytes, retained for lazy packet enumeration. |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `FromBytes` | `static Iv8Container FromBytes(byte[] data)` |  |
+| `FromFile` | `static Iv8Container FromFile(FileInfo file)` |  |
+| `FromSpan` | `static Iv8Container FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `Metadata` | `static VideoMetadata Metadata(Iv8Container container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(Iv8Container container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(Iv8Container container, int streamIndex)` |  |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(Iv8Container container)` |  |
+
 ### Namespace `FileFormat.Ivf`
 
 [`IvfContainer`](#ivfcontainer) · [`IvfWriter`](#ivfwriter)
