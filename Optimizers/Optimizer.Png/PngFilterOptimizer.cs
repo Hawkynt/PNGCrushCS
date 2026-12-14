@@ -8,8 +8,11 @@ using FileFormat.Png;
 namespace Optimizer.Png;
 
 /// <summary>Class for optimizing PNG filters for an entire image</summary>
+/// <remarks>
+/// The filters work on the bytes of each scanline, so the scanlines themselves say how wide the
+/// picture is; only its height and the byte layout of a pixel are needed beside them.
+/// </remarks>
 public sealed class PngFilterOptimizer(
-  int width,
   int height,
   int bytesPerPixel,
   bool isGrayscale,

@@ -63,8 +63,6 @@ public sealed class G2mVideoDecoder : IVideoCodecDecoder<G2mVideoDecoder> {
   private uint[] _epicBuffer = [];
   private int _epicStride;
   private byte[] _kempfFlags = [];
-  private int _oldTileWidth;
-  private int _oldTileHeight;
 
   private byte[]? _cursor;
   private int _cursorStride;
@@ -203,13 +201,15 @@ public sealed class G2mVideoDecoder : IVideoCodecDecoder<G2mVideoDecoder> {
       return Fail();
 
     // g2m_init_buffers: the frame buffer only ever grows, keeping what it holds; the tile buffers are
-    // made afresh, zeroed, when the tiles grow.
+    // made afresh, zeroed. FFmpeg means to do that only when the tiles grow, but it compares against
+    // old_tile_w/old_tile_h, which it never assigns, so they stay zero and every non-empty tile size
+    // re-creates them. That is the behaviour the oracle has, and so the one kept here.
     this._frameStride = ((this._width + 15 + 15) & ~15) * 3;
     var frameSize = this._frameStride * (this._height + 15);
     if (this._frame == null || this._frame.Length < frameSize)
       this._frame = new byte[frameSize];
     if (this._jpegTile.Length == 0 || (this._compression == 2 && this._epicBuffer.Length == 0)
-        || this._oldTileWidth < this._tileWidth || this._oldTileHeight < this._tileHeight) {
+        || this._tileWidth > 0 || this._tileHeight > 0) {
       this._tileStride = ((this._tileWidth + 15) & ~15) * 3;
       this._epicStride = ((this._tileWidth * 4 + 15) & ~15) / 4;
       var alignedHeight = (this._tileHeight + 15) & ~15;

@@ -19,7 +19,7 @@ public sealed class PngFilterOptimizerTests {
       [90, 100, 110, 120]
     ];
 
-    var optimizer = new PngFilterOptimizer(4, 3, 1, false, false, 8, imageData);
+    var optimizer = new PngFilterOptimizer(3, 1, false, false, 8, imageData);
     var filters = optimizer.OptimizeFilters(FilterStrategy.SingleFilter);
 
     Assert.That(filters, Has.Length.EqualTo(3));
@@ -36,7 +36,7 @@ public sealed class PngFilterOptimizerTests {
       [10, 20, 30]
     ];
 
-    var optimizer = new PngFilterOptimizer(3, 4, 1, false, false, 8, imageData);
+    var optimizer = new PngFilterOptimizer(4, 1, false, false, 8, imageData);
     var filters = optimizer.OptimizeFilters(FilterStrategy.ScanlineAdaptive);
 
     Assert.That(filters, Has.Length.EqualTo(4));
@@ -51,7 +51,7 @@ public sealed class PngFilterOptimizerTests {
       [10, 20, 30, 40, 50]
     ];
 
-    var optimizer = new PngFilterOptimizer(5, 2, 1, false, false, 8, imageData);
+    var optimizer = new PngFilterOptimizer(2, 1, false, false, 8, imageData);
     var filters = optimizer.OptimizeFilters(FilterStrategy.ScanlineAdaptive);
 
     Assert.That(filters[1], Is.AnyOf(PngFilterType.Up, PngFilterType.None, PngFilterType.Sub));
@@ -65,7 +65,7 @@ public sealed class PngFilterOptimizerTests {
       [7, 8, 9]
     ];
 
-    var optimizer = new PngFilterOptimizer(3, 3, 1, false, false, 8, imageData);
+    var optimizer = new PngFilterOptimizer(3, 1, false, false, 8, imageData);
     var filters = optimizer.OptimizeFilters(FilterStrategy.WeightedContinuity);
 
     Assert.That(filters, Has.Length.EqualTo(3));
@@ -78,7 +78,7 @@ public sealed class PngFilterOptimizerTests {
       [3, 4, 5]
     ];
 
-    var optimizer = new PngFilterOptimizer(3, 2, 1, false, true, 8, imageData);
+    var optimizer = new PngFilterOptimizer(2, 1, false, true, 8, imageData);
     var filters = optimizer.OptimizeFilters(FilterStrategy.SingleFilter);
 
     Assert.That(filters, Has.Length.EqualTo(2));
@@ -93,7 +93,7 @@ public sealed class PngFilterOptimizerTests {
       [3, 4, 5]
     ];
 
-    var optimizer = new PngFilterOptimizer(3, 2, 1, false, true, 8, imageData);
+    var optimizer = new PngFilterOptimizer(2, 1, false, true, 8, imageData);
     var filters = optimizer.OptimizeFilters(FilterStrategy.ScanlineAdaptive);
 
     Assert.That(filters, Has.Length.EqualTo(2));
@@ -108,7 +108,7 @@ public sealed class PngFilterOptimizerTests {
       [0x56, 0x78]
     ];
 
-    var optimizer = new PngFilterOptimizer(2, 2, 1, false, true, 4, imageData);
+    var optimizer = new PngFilterOptimizer(2, 1, false, true, 4, imageData);
     var filters = optimizer.OptimizeFilters(FilterStrategy.SingleFilter);
 
     Assert.That(filters, Has.All.EqualTo(PngFilterType.None));
@@ -121,7 +121,7 @@ public sealed class PngFilterOptimizerTests {
       [0x56, 0x78]
     ];
 
-    var optimizer = new PngFilterOptimizer(2, 2, 1, true, false, 4, imageData);
+    var optimizer = new PngFilterOptimizer(2, 1, true, false, 4, imageData);
     var filters = optimizer.OptimizeFilters(FilterStrategy.ScanlineAdaptive);
 
     Assert.That(filters, Has.All.EqualTo(PngFilterType.None));
@@ -131,7 +131,7 @@ public sealed class PngFilterOptimizerTests {
   public void SingleRow_SingleFilter_ReturnsSingleElement() {
     byte[][] imageData = [[100, 150, 200]];
 
-    var optimizer = new PngFilterOptimizer(3, 1, 1, false, false, 8, imageData);
+    var optimizer = new PngFilterOptimizer(1, 1, false, false, 8, imageData);
     var filters = optimizer.OptimizeFilters(FilterStrategy.SingleFilter);
 
     Assert.That(filters, Has.Length.EqualTo(1));
@@ -145,7 +145,7 @@ public sealed class PngFilterOptimizerTests {
       [90, 100, 110, 120]
     ];
 
-    var optimizer = new PngFilterOptimizer(4, 3, 1, false, false, 8, imageData);
+    var optimizer = new PngFilterOptimizer(3, 1, false, false, 8, imageData);
     var filters = optimizer.OptimizeFilters(FilterStrategy.BruteForce);
 
     Assert.That(filters, Has.Length.EqualTo(3));
@@ -162,7 +162,7 @@ public sealed class PngFilterOptimizerTests {
       [0x56, 0x78]
     ];
 
-    var optimizer = new PngFilterOptimizer(2, 2, 1, false, true, 4, imageData);
+    var optimizer = new PngFilterOptimizer(2, 1, false, true, 4, imageData);
     var filters = optimizer.OptimizeFilters(FilterStrategy.BruteForce);
 
     Assert.That(filters, Has.All.EqualTo(PngFilterType.None));
@@ -177,7 +177,7 @@ public sealed class PngFilterOptimizerTests {
       [90, 80, 70, 60, 50, 40, 30, 20]
     ];
 
-    var optimizer = new PngFilterOptimizer(8, 4, 1, false, false, 8, imageData);
+    var optimizer = new PngFilterOptimizer(4, 1, false, false, 8, imageData);
     var singleFilters = optimizer.OptimizeFilters(FilterStrategy.SingleFilter);
     var bruteFilters = optimizer.OptimizeFilters(FilterStrategy.BruteForce);
 
@@ -214,7 +214,7 @@ public sealed class PngFilterOptimizerTests {
       [90, 100, 110, 120]
     ];
 
-    var optimizer = new PngFilterOptimizer(4, 3, 1, false, false, 8, imageData);
+    var optimizer = new PngFilterOptimizer(3, 1, false, false, 8, imageData);
     var filters = optimizer.OptimizeFilters(FilterStrategy.BruteForceAdaptive);
 
     Assert.That(filters, Has.Length.EqualTo(3));
@@ -238,7 +238,7 @@ public sealed class PngFilterOptimizerTests {
         rng.NextBytes(imageData[y]);
     }
 
-    var optimizer = new PngFilterOptimizer(64, 8, 1, false, false, 8, imageData);
+    var optimizer = new PngFilterOptimizer(8, 1, false, false, 8, imageData);
     var filters = optimizer.OptimizeFilters(FilterStrategy.BruteForceAdaptive);
 
     Assert.That(filters, Has.Length.EqualTo(8));
@@ -254,7 +254,7 @@ public sealed class PngFilterOptimizerTests {
       [0x56, 0x78]
     ];
 
-    var optimizer = new PngFilterOptimizer(2, 2, 1, false, true, 4, imageData);
+    var optimizer = new PngFilterOptimizer(2, 1, false, true, 4, imageData);
     var filters = optimizer.OptimizeFilters(FilterStrategy.BruteForceAdaptive);
 
     Assert.That(filters, Has.All.EqualTo(PngFilterType.None));
@@ -269,7 +269,7 @@ public sealed class PngFilterOptimizerTests {
       rng.NextBytes(imageData[y]);
     }
 
-    var optimizer = new PngFilterOptimizer(32, 16, 1, false, false, 8, imageData);
+    var optimizer = new PngFilterOptimizer(16, 1, false, false, 8, imageData);
     var bruteFilters = optimizer.OptimizeFilters(FilterStrategy.BruteForce);
     var adaptiveFilters = optimizer.OptimizeFilters(FilterStrategy.BruteForceAdaptive);
 
