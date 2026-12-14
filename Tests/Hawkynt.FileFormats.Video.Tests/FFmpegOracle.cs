@@ -337,8 +337,11 @@ internal static class FFmpegOracle {
   /// whose undamaged part is what is being compared; the complaint is returned as the output.</param>
   /// <param name="withoutSimd">Decode with FFmpeg's plain C routines (<c>-cpuflags 0</c>), for the rare decoder
   /// whose vector routine writes past a row into one already decoded.</param>
+  /// <param name="uncropped">Write the whole coded picture (<c>-apply_cropping 0</c>); FFmpeg otherwise cuts it
+  /// to the QuickTime clean aperture, which a codec reader does not apply.</param>
   public static (bool Decoded, string Output, byte[] Pictures) TryDecodeUnscaled(
-    string path, string pixelFormat, int? maxFrames = null, bool tolerateDiagnostics = false, bool withoutSimd = false) {
+    string path, string pixelFormat, int? maxFrames = null, bool tolerateDiagnostics = false, bool withoutSimd = false,
+    bool uncropped = false) {
     var raw = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".raw");
 
     try {
@@ -350,6 +353,10 @@ internal static class FFmpegOracle {
 
       if (withoutSimd) {
         startInfo.ArgumentList.Add("-cpuflags");
+        startInfo.ArgumentList.Add("0");
+      }
+      if (uncropped) {
+        startInfo.ArgumentList.Add("-apply_cropping");
         startInfo.ArgumentList.Add("0");
       }
       foreach (var argument in new[] {
