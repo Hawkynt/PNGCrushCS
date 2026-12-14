@@ -459,7 +459,19 @@ public sealed class HdsContainerTests {
           Assert.That(stream.Width, Is.EqualTo(expected.GetProperty("width").GetInt32()));
           Assert.That(stream.Height, Is.EqualTo(expected.GetProperty("height").GetInt32()));
           var fps = expected.GetProperty("r_frame_rate").GetString()!.Split('/');
-          Assert.That(stream.FrameRate, Is.EqualTo(new Rational(long.Parse(fps[0], CultureInfo.InvariantCulture), long.Parse(fps[1], CultureInfo.InvariantCulture))));
+          var probeRate = new Rational(long.Parse(fps[0], CultureInfo.InvariantCulture), long.Parse(fps[1], CultureInfo.InvariantCulture));
+          // FFmpeg hdsenc creates an internal FLV stream but does not copy avg_frame_rate
+          // from the original stream (hds_write_header). flvenc only writes the property
+          // when avg_frame_rate is known. Missing declared metadata is not a timing error.
+          if (stream.FrameRate.IsKnown)
+            Assert.That(stream.FrameRate, Is.EqualTo(probeRate));
+          else {
+            var timestamps = packets.Where(p => p.StreamIndex == stream.Index).Select(p => p.DecodeTimestamp!.Value).ToArray();
+            Assert.That(timestamps.Length, Is.GreaterThan(1));
+            for (var i = 1; i < timestamps.Length; ++i)
+              Assert.That((timestamps[i] - timestamps[i - 1]) * probeRate.Numerator,
+                Is.EqualTo(1000 * probeRate.Denominator), "observed fixture cadence");
+          }
         } else {
           Assert.That(stream.SampleRate, Is.EqualTo(int.Parse(expected.GetProperty("sample_rate").GetString()!, CultureInfo.InvariantCulture)));
           Assert.That(stream.Channels, Is.EqualTo(expected.GetProperty("channels").GetInt32()));
