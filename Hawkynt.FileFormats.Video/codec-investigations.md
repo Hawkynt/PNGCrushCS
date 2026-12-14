@@ -3136,6 +3136,11 @@ and from what, the way this project would need for LOCO, VBLE or Canopus Lossles
 
 Tracked by [#1504](https://github.com/Hawkynt/PNGCrushCS/issues/1504). VSSW is neither decoded nor
 encoded. What the package does with a VSSW file is demux and remux it, and that part was measured
+
+# VSS Codec Light (VSSV), carried intact but not decoded
+
+Tracked by [#1503](https://github.com/Hawkynt/PNGCrushCS/issues/1503). VSSV is neither decoded nor
+encoded. What the package does with a VSSV file is demux and remux it, and that part was measured
 against real files.
 
 ## What identifies it
@@ -3180,6 +3185,40 @@ Running `vsswlt.dll` in an isolated 32-bit VfW host (Wine plus an `ICDecompress`
 MPlayer's VfW loader) against both files to capture per-frame BGR24 hashes, then deriving the frame
 syntax from controlled inputs and documenting it independently of the binary. A writer needs the
 same host to confirm the DLL accepts what is written.
+
+[MultimediaWiki](https://wiki.multimedia.cx/index.php/VSS_Codec_Light) identifies the FourCC `VSSV`
+and describes no frame syntax. MPlayer's [codec status table](http://www.mplayerhq.hu/DOCS/codecs-status.html)
+lists "VSS Codec Light", `VSSV`, `vsslight.dll`, BGR24 output, and the DLL is in the
+[binary codec archive](https://samples.ffmpeg.org/drivers32/newcodecpack/). That is a proprietary
+binary oracle (sourcing rung 2); nothing of it is included here, and no licence-compatible
+implementation (rung 1) or bitstream description (rungs 3-4) was found. No frame header, entropy coder,
+prediction, transform or private-data structure is inferred from the name, the BGR24 output or the
+other Vanguard codecs.
+
+## What the two real files show
+
+Both files in the [sample directory](https://samples.ffmpeg.org/V-codecs/VSSV/) were downloaded and
+match its [published MD5 values](https://samples.ffmpeg.org/V-codecs/VSSV/md5sum):
+
+| Sample | MD5 (published and measured) | Video stream | Packets |
+| --- | --- | --- | --- |
+| strv4-vss-150.avi | `88fdd07c1115418225708d74f05cba10` | 320x240, 24 bpp, 14.985 fps, 44-byte `strf` | 1499 |
+| strv4-vss-300.avi | `97a11a08e9700407a5ed50ad8268831f` | 320x240, 24 bpp, 14.985 fps, 44-byte `strf` | 1499 |
+
+Both also carry an MP3 audio stream. The package's AVI reader reports the same video packet count,
+every packet size and every keyframe flag that `ffprobe -show_packets` reports, and remuxing the video
+stream of `strv4-vss-150.avi` through the AVI writer gives packets that `ffmpeg -f framemd5` hashes
+identically to the original's. The four bytes after the 40-byte BITMAPINFOHEADER are carried verbatim;
+what they mean is not known. The registry reports VSSV as neither decodable nor encodable and refuses
+both by naming the FourCC. `VssvAviTransportTests` keeps that contract as a unit test on constructed
+packets, which are deliberately not VSSV frames.
+
+## What would change the answer
+
+Running `vsslight.dll` in an isolated 32-bit VfW host (Wine plus an `ICDecompress` harness, or
+MPlayer's VfW loader) against both files to capture per-frame BGR24 hashes, then deriving the frame
+syntax from controlled inputs and documenting it independently of the binary. A writer needs the same
+host to confirm the DLL accepts what is written.
 
 
 ---
