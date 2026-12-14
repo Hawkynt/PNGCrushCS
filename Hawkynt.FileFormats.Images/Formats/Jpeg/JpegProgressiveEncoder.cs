@@ -1,6 +1,8 @@
 using System;
 using System.IO;
 using System.Numerics;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 
 namespace FileFormat.Jpeg;
 
@@ -210,16 +212,19 @@ internal sealed class JpegProgressiveEncoder {
   }
 
   private void _EncodeAcFirst(ReadOnlySpan<short> block, int ss, int se, int al) {
-    var run = 0;
-    for (var k = ss; k <= se; ++k) {
-      int value = block[k];
-      if (value == 0) {
-        ++run;
-        continue;
-      }
+    // Only the coefficients visible at this precision, |c| >> Al != 0, are visited; the zeros
+    // between two of them are the run.
+    var mask = _MagnitudeMask(block, 1 << al) & _RangeMask(ss, se);
+    var previous = ss - 1;
+    while (mask != 0) {
+      var k = BitOperations.TrailingZeroCount(mask);
+      mask &= mask - 1;
+      var run = k - previous - 1;
+      previous = k;
 
       // The AC point transform drops the low bits of the magnitude, not of the two's complement
       // (G.1.2.2): an arithmetic shift would send -1 to -1 instead of to zero.
+      int value = block[k];
       int magnitude;
       int bits;
       if (value < 0) {
@@ -230,11 +235,6 @@ internal sealed class JpegProgressiveEncoder {
         bits = magnitude;
       }
 
-      if (magnitude == 0) {
-        ++run;
-        continue;
-      }
-
       this._EmitEobRun();
 
       for (; run > 15; run -= 16)
@@ -243,37 +243,32 @@ internal sealed class JpegProgressiveEncoder {
       var size = 32 - BitOperations.LeadingZeroCount((uint)magnitude);
       this._EmitAcSymbol((run << 4) | size);
       this._writer?.WriteBits(bits, size);
-      run = 0;
     }
 
-    if (run > 0 && ++this._eobRun >= this._maxEobRun)
+    if (previous < se && ++this._eobRun >= this._maxEobRun)
       this._EmitEobRun();
   }
 
   private void _EncodeAcRefine(ReadOnlySpan<short> block, int ss, int se, int al) {
-    // The magnitudes at this scan's precision: 0 is still zero, 1 becomes non-zero in this scan,
-    // and anything larger was non-zero already and only gains a correction bit.
-    Span<int> magnitudes = stackalloc int[64];
-    var lastNew = 0;
-    for (var k = ss; k <= se; ++k) {
-      int value = block[k];
-      var magnitude = (value < 0 ? -value : value) >> al;
-      magnitudes[k] = magnitude;
-      if (magnitude == 1)
-        lastNew = k;
-    }
+    // At this scan's precision a coefficient is still zero (|c| >> Al == 0), becomes non-zero in
+    // this scan (== 1), or was non-zero already and only gains a correction bit (> 1).
+    var range = _RangeMask(ss, se);
+    var nonZero = _MagnitudeMask(block, 1 << al) & range;
+    var history = _MagnitudeMask(block, 2 << al) & range;
+    var fresh = nonZero & ~history;
+    var lastNew = fresh == 0 ? -1 : 63 - BitOperations.LeadingZeroCount(fresh);
 
-    var run = 0;
     // This block's correction bits are held after those of the run before it, and move to the
     // front of the buffer once everything ahead of them has gone out.
     var pendingStart = this._bufferedEnd;
     var pending = 0;
-    for (var k = ss; k <= se; ++k) {
-      var magnitude = magnitudes[k];
-      if (magnitude == 0) {
-        ++run;
-        continue;
-      }
+    var run = 0; // zeros since the last new coefficient, the old ones in between not counting
+    var previous = ss - 1;
+    while (nonZero != 0) {
+      var k = BitOperations.TrailingZeroCount(nonZero);
+      nonZero &= nonZero - 1;
+      run += k - previous - 1;
+      previous = k;
 
       // A ZRL goes out at the first non-zero coefficient past the run, before that coefficient's
       // own correction bit, unless an EOB will absorb the run anyway.
@@ -286,20 +281,22 @@ internal sealed class JpegProgressiveEncoder {
         pending = 0;
       }
 
-      if (magnitude > 1) {
-        this._correctionBits[pendingStart + pending++] = (byte)(magnitude & 1);
+      int value = block[k];
+      if ((history >> k & 1) != 0) {
+        this._correctionBits[pendingStart + pending++] = (byte)(((value < 0 ? -value : value) >> al) & 1);
         continue;
       }
 
       this._EmitEobRun();
       this._EmitAcSymbol((run << 4) | 1);
-      this._writer?.WriteBits(block[k] < 0 ? 0 : 1, 1);
+      this._writer?.WriteBits(value < 0 ? 0 : 1, 1);
       this._EmitCorrectionBits(pendingStart, pending);
       pendingStart = 0;
       pending = 0;
       run = 0;
     }
 
+    run += se - previous;
     if (run > 0 || pending > 0) {
       ++this._eobRun;
       this._bufferedEnd = pendingStart + pending;
@@ -307,6 +304,41 @@ internal sealed class JpegProgressiveEncoder {
         this._EmitEobRun();
     }
   }
+
+  /// <summary>Bit k set where |coefficient k| is at least <paramref name="minimum"/>.</summary>
+  private static ulong _MagnitudeMask(ReadOnlySpan<short> block, int minimum) {
+    if (Vector256.IsHardwareAccelerated) {
+      ref var first = ref MemoryMarshal.GetReference(block);
+      var floor = Vector256.Create((short)(minimum - 1));
+      var q0 = Vector256.GreaterThan(Vector256.Abs(Vector256.LoadUnsafe(ref first, 0)), floor).ExtractMostSignificantBits();
+      var q1 = Vector256.GreaterThan(Vector256.Abs(Vector256.LoadUnsafe(ref first, 16)), floor).ExtractMostSignificantBits();
+      var q2 = Vector256.GreaterThan(Vector256.Abs(Vector256.LoadUnsafe(ref first, 32)), floor).ExtractMostSignificantBits();
+      var q3 = Vector256.GreaterThan(Vector256.Abs(Vector256.LoadUnsafe(ref first, 48)), floor).ExtractMostSignificantBits();
+      return q0 | ((ulong)q1 << 16) | ((ulong)q2 << 32) | ((ulong)q3 << 48);
+    }
+
+    if (Vector128.IsHardwareAccelerated) {
+      ref var first = ref MemoryMarshal.GetReference(block);
+      var floor = Vector128.Create((short)(minimum - 1));
+      ulong lanes = 0;
+      for (var i = 0; i < 8; ++i)
+        lanes |= (ulong)Vector128.GreaterThan(Vector128.Abs(Vector128.LoadUnsafe(ref first, (nuint)(i * 8))), floor).ExtractMostSignificantBits() << (i * 8);
+      return lanes;
+    }
+
+    ulong mask = 0;
+    for (var k = 0; k < 64; ++k) {
+      int value = block[k];
+      if ((value < 0 ? -value : value) >= minimum)
+        mask |= 1UL << k;
+    }
+
+    return mask;
+  }
+
+  /// <summary>Bits start..end inclusive.</summary>
+  private static ulong _RangeMask(int start, int end)
+    => (end >= 63 ? ulong.MaxValue : (1UL << (end + 1)) - 1) & ~((1UL << start) - 1);
 
   /// <summary>Writes the pending end-of-band run and the correction bits it carries.</summary>
   private void _EmitEobRun() {
