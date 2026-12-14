@@ -1,8 +1,10 @@
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Xml.Linq;
 using FileFormat.Avi;
 using FileFormat.Core;
 using FileFormat.DvVideo;
@@ -10,6 +12,7 @@ using FileFormat.Dash;
 using FileFormat.Ea;
 using FileFormat.FlicVideo;
 using FileFormat.Hls;
+using FileFormat.Hds;
 using FileFormat.Flv;
 using FileFormat.H261Video;
 using FileFormat.Matroska;
@@ -140,6 +143,54 @@ public sealed class EncoderOracleTests {
 
     Assert.That(accepted, Is.True,
       $"{codecName} says {oracle.DisplayName()} has read what it writes, and it has not: {detail}");
+  }
+
+  // FFmpeg writes HDS but cannot open F4M. Check the emitted manifest's named
+  // resource and mdat independently of HdsContainer, then require a decoded frame.
+  [Test]
+  [Category("Oracle")]
+  public void HdsNamedFragmentContainsIndependentlyDecodableFlvTags() {
+    FFmpegOracle.RequireAvailable();
+    const int width = 64, height = 48;
+    var encoder = VideoFormatRegistry.AllEncoders.First(e => e.Codec == CodecTag.FromCharacters("FSV1"));
+    var encoded = _Encode(encoder, width, height, _Rgb24(width, height));
+    Assert.That(encoded.HasValue, Is.True, "Flash Screen Video fixture");
+    var (stream, packets) = encoded!.Value;
+    Assert.That(stream, Is.Not.Null);
+    Assert.That(packets, Is.Not.Empty);
+    var writer = HdsWriter.Create([stream!], VideoMetadata.Empty);
+    foreach (var packet in packets)
+      writer.WritePacket(packet);
+
+    var files = writer.FinishFiles("clip.f4m");
+    var root = XDocument.Parse(Encoding.UTF8.GetString(files.Single(f => f.Name == "clip.f4m").Data)).Root!;
+    XNamespace ns = "http://ns.adobe.com/f4m/1.0";
+    Assert.That(root.Name, Is.EqualTo(ns + "manifest"));
+    var media = root.Elements(ns + "media").Single();
+    var bootstrap = root.Elements(ns + "bootstrapInfo").Single();
+    Assert.That((string?)media.Attribute("bootstrapInfoId"), Is.EqualTo((string?)bootstrap.Attribute("id")));
+    Assert.That((string?)bootstrap.Attribute("profile"), Is.EqualTo("named"));
+    var abst = Convert.FromBase64String(bootstrap.Value);
+    Assert.That(abst.AsSpan(4, 4).ToArray(), Is.EqualTo("abst"u8.ToArray()));
+    Assert.That(BinaryPrimitives.ReadUInt32BigEndian(abst), Is.EqualTo((uint)abst.Length));
+
+    var prefix = Uri.UnescapeDataString((string)media.Attribute("url")!);
+    var fragment = files.Single(f => f.Name == prefix + "Seg1-Frag1").Data;
+    Assert.That(fragment.AsSpan(4, 4).ToArray(), Is.EqualTo("mdat"u8.ToArray()));
+    Assert.That(BinaryPrimitives.ReadUInt32BigEndian(fragment), Is.EqualTo((uint)fragment.Length));
+
+    var folder = Directory.CreateTempSubdirectory("hds-encoder-oracle");
+    try {
+      var path = Path.Combine(folder.FullName, "fragment.flv");
+      using (var output = File.Create(path)) {
+        output.Write(new byte[] { 70, 76, 86, 1, 1, 0, 0, 0, 9, 0, 0, 0, 0 });
+        output.Write(fragment.AsSpan(8));
+      }
+      var (decoded, detail) = FFmpegOracle.TryDecodeFirstFrame(path, width, height);
+      Assert.That(decoded, Is.True, detail);
+    } finally {
+      folder.Delete(recursive: true);
+    }
   }
 
   private static IEnumerable<TestCaseData> ContainerClaims() {
