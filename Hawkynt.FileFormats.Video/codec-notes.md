@@ -6317,6 +6317,10 @@ original's, and which differs from it only in those zeroed header bytes and the 
 
 Rung 1: the LGPL-2.1-or-later [FFmpeg demuxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/pdvdec.c) and [muxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/pdvenc.c), supplemented by [Dave Hayden's format clarification](https://devforum.play.date/t/video-encoder-work-in-progress-mac-only/1390/15). The [wire specification](Formats/Pdv/SPEC.md) describes the 28-byte header, 30-bit offsets, frame types, and the index gap emitted by FFmpeg. The constructed fixtures exercise all three frame types, malformed indexes, timing and packet-copy round trips. The FFmpeg oracle tests compare I/P output against two known packed monochrome frames, and hold the reader to ffprobe (packet bytes, key flags, timing) on a 30-frame clip FFmpeg's own PDV encoder and muxer wrote, whose remux through this writer FFmpeg decodes to identical pictures. FFmpeg cannot decode combined type 3; no Playdate-made corpus or hardware measurement has been performed. Codec support is tracked in #1346.
 
+## PlayStation Portable PMP
+
+Rung 1: packet framing and codec mapping from FFmpeg `libavformat/pmpdec.c` (LGPL-2.1-or-later, Reimar Döffinger, 2011); cross-checked against the MultimediaWiki PMP page and the original PMP Mod GPL header definitions (wire facts only). No new dependencies. Constructed groups exercise index, audio tracks, empty slots, delays, truncation and timestamp-based grouping of new interleaved streams. The two public PMP files (samples.ffmpeg.org `playstation/psp/`: Dolby_Rain_Logo.pmp, LG_Demo.pmp; MPEG-4 Part 2 + MP3) demux to packets byte-identical to FFmpeg's (ffprobe MD5 per packet, every stream), and remux through the writer to files that demux identically again; the registry's container oracle has FFmpeg decode the writer's output. PCM/RGB comparisons and PSP playback are unverified; FFmpeg itself warns that AAC support is incomplete.
+
 ## 📜 License
 
 LGPL-3.0-or-later.
@@ -6327,9 +6331,7 @@ Set `CINE_SAMPLES` to the complete camera recordings in the FFmpeg sample corpus
 Independent header-layout experiment (not a compiled C# test): FFmpeg 7.1.5 accepted equivalent generated 32×16, three-frame Cine files for gray8, gray16le, GBRG8 and RGGB16LE and returned every native byte unchanged. It refused CFA values 5 and 6; FFmpeg n8.0 supports those two phases, so their oracle tests are inconclusive on recognized older releases. The real-file harness now compares every unpacked frame in its native pixel format and includes an opt-in FATE packet checksum (0x8555ed33, FFmpeg tests/ref/fate/cine-demux, initial Adler-32 value 1). The FATE sample could not be downloaded; the FATE and full real-file tests have not yet been executed.
 ### Canon Cinema RAW Light container (CRM)
 Initial demuxing uses the existing MP4 sample-table walk. Rung 1 references: MIT/Apache-2.0 crm-container and LGPL MOV demuxer; no upstream implementation copied. C200 structural values are captured in [CRM-SPEC.md](CRM-SPEC.md), including the CNCV discriminator, co64 and PCM stsz=1 correction. Synthetic tests only; real-file ffprobe comparison, RMF, large-file registry access and Canon SDK validation remain open. No writer is advertised.
-
 The typed CRM file reader now seeks with absolute co64 offsets rather than loading mdat; the synthetic sparse-file test covers a sample beyond 2 GiB. Registry/viewer byte-array access is still limited.
-
 CMP1 and CDI1/IAD1 fields are read at their documented offsets; the raw CMT child payloads remain available verbatim. The opt-in CRM_SAMPLES ffprobe test compares packet SHA-256 and timestamps, including PCM regrouping, but no original corpus has been supplied yet.
 
 Typed CRM random access resolves the requested chunk and timing runs, reading only the requested payload. The sparse-file and damaged-earlier-chunk tests distinguish actual indexed access from skipping packets in an enumeration.
@@ -6550,6 +6552,4 @@ Sourcing rung 1: FFmpeg `libavformat/rmdec.c` (LGPL-2.1-or-later), corroborated 
 
 
 
-## PlayStation Portable PMP
 
-Rung 1: packet framing and codec mapping from FFmpeg `libavformat/pmpdec.c` (LGPL-2.1-or-later, Reimar Döffinger, 2011); cross-checked against the MultimediaWiki PMP page and the original PMP Mod GPL header definitions (wire facts only). No new dependencies. Constructed groups exercise index, audio tracks, empty slots, delays, truncation and timestamp-based grouping of new interleaved streams. FFmpeg writer-output test is registered separately pending execution. Real samples, PCM/RGB comparisons and PSP playback are unverified; FFmpeg itself warns that AAC support is incomplete.

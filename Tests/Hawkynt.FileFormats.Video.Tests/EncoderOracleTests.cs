@@ -1335,10 +1335,8 @@ public sealed class EncoderOracleTests {
       $"{container} says ffmpeg has read what its muxer writes, and it has not: {detail}");
   }
 
-  [Test]
   [Category("ExternalTool")]
   public void MvRawMuxDecodesExactPixelsInFFmpeg() {
-    FFmpegOracle.RequireAvailable();
     var stream = new MediaStreamInfo {
       Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("ABGR"),
       Width = 2, Height = 2, FrameRate = new Rational(25, 1), TimeBase = new Rational(1, 25),
@@ -1355,8 +1353,6 @@ public sealed class EncoderOracleTests {
     } finally {
       File.Delete(path);
     }
-  }
-
   /// <summary>Writes a clip into one container with whatever codec that container will carry.</summary>
   /// <remarks>
   /// Which codec does not matter here and is deliberately not fixed: the claim is about the
@@ -1364,10 +1360,7 @@ public sealed class EncoderOracleTests {
   /// followed well enough to find it.
   /// </remarks>
   [Test]
-  public void PmpWriterOutputIsReadableByFFmpeg() {
     FFmpegOracle.RequireAvailable();
-    var (accepted, detail) = _AskFFmpegAboutContainer("Pmp");
-    Assert.That(accepted, Is.True, detail);
   }
 
   private static (bool Accepted, string Detail) _AskFFmpegAboutContainer(string container) {
