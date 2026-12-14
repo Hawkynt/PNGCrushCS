@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
+using System.Runtime.Versioning;
 using FileFormat.Jpeg;
 using NUnit.Framework;
 
@@ -32,6 +33,7 @@ public sealed class JpegWriterTests {
     return data;
   }
 
+  [SupportedOSPlatform("windows")]
   private static byte[] _CreateTestJpegBytes(int width = 8, int height = 8) {
     using var bmp = new Bitmap(width, height, PixelFormat.Format32bppArgb);
     for (var y = 0; y < height; ++y)
@@ -86,6 +88,7 @@ public sealed class JpegWriterTests {
   [Test]
   [Category("Unit")]
   [Platform("Win", Reason = "Builds the test JPEG through System.Drawing.Bitmap → GDI+ (Windows-only).")]
+  [SupportedOSPlatform("windows")]
   public void LosslessTranscode_BaselineToProgressive_ProducesOutput() {
     var jpegBytes = _CreateTestJpegBytes();
 

@@ -1,10 +1,12 @@
 using System;
 using System.Drawing;
 using System.Drawing.Imaging;
+using System.Runtime.Versioning;
 
 namespace Crush.TestUtilities;
 
 /// <summary>Factory for creating test bitmaps with reproducible patterns</summary>
+[SupportedOSPlatform("windows")]
 public static class TestBitmapFactory {
 
   /// <summary>Create a test bitmap with a gradient color pattern</summary>

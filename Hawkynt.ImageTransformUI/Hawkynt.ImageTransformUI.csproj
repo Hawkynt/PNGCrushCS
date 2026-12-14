@@ -5,6 +5,11 @@
     <TargetFrameworks>net48;net8.0-windows;net10.0-windows</TargetFrameworks>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <UseWindowsForms>true</UseWindowsForms>
+    <!-- On .NET Framework the Backports polyfill brings its own System.Runtime.CompilerServices.RuntimeHelpers
+         (for GetSubArray, which array range expressions compile to), so mscorlib's and the polyfill's are
+         both visible and CS1685 names the one the compiler takes. The duplicate is how the package works
+         on that framework, not something this project can resolve; silencing it changes no output. -->
+    <NoWarn Condition="'$(TargetFramework)' == 'net48'">$(NoWarn);CS1685</NoWarn>
 
     <!-- NuGet metadata -->
     <PackageId>Hawkynt.ImageTransformUI</PackageId>
