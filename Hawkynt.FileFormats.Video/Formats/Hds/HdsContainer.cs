@@ -430,11 +430,35 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
       if (box.Type != "traf")
         continue;
       var track = new HdsCursor(box.Data);
+      var foundHeader = false;
       while (track.Remaining != 0) {
         var child = track.Box();
-        if (child.Type == "tfhd" && child.Data.Length < 8)
-          throw new InvalidDataException("Truncated F4F tfhd.");
+        if (child.Type != "tfhd")
+          continue;
+        if (foundHeader)
+          throw new InvalidDataException("Duplicate F4F tfhd.");
+        _ValidateTfhd(child.Data);
+        foundHeader = true;
       }
+      if (!foundHeader)
+        throw new InvalidDataException("F4F traf has no tfhd.");
     }
+  }
+
+  private static void _ValidateTfhd(ReadOnlySpan<byte> data) {
+    var header = new HdsCursor(data);
+    var flags = header.UInt32();
+    // Adobe FLV 10.1 §2.12.2.1, plus ISO BMFF default-base-is-moof.
+    if ((flags & ~0x0003003Bu) != 0)
+      throw new NotSupportedException("Unsupported F4F tfhd version or flags.");
+    if (header.UInt32() == 0)
+      throw new InvalidDataException("F4F tfhd track ID is zero.");
+    if ((flags & 1) != 0)
+      _ = header.UInt64();
+    foreach (var flag in new uint[] { 2, 8, 16, 32 })
+      if ((flags & flag) != 0)
+        _ = header.UInt32();
+    if (header.Remaining != 0)
+      throw new InvalidDataException("Unexpected trailing F4F tfhd data.");
   }
 }
