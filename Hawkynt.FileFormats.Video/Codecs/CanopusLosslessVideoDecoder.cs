@@ -109,10 +109,10 @@ public sealed class CanopusLosslessVideoDecoder : IVideoCodecDecoder<CanopusLoss
     var tables = new[] { _ReadTable(ref bits), _ReadTable(ref bits), _ReadTable(ref bits), _ReadTable(ref bits) };
     var output = new byte[checked(this._width * this._height * 4)];
     Span<int> topLeft = stackalloc int[] { 0, 128, 128, 128 };
+    Span<int> prediction = stackalloc int[4];
 
     for (var y = 0; y < this._height; ++y) {
       var rowAt = y * this._width * 4;
-      Span<int> prediction = stackalloc int[4];
       topLeft.CopyTo(prediction);
       for (var x = 0; x < this._width; ++x) {
         var at = rowAt + x * 4;

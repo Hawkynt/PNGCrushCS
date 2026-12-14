@@ -24,12 +24,13 @@ public static class MapletownMx1Reader {
     int width = 0, height = 0;
 
     if (!MapletownDecoder.FindImage(ref stream, data)
-        || MapletownDecoder.Decode(ref stream, ref pixels, ref width, ref height, -1) < 0)
+        || MapletownDecoder.Decode(ref stream, ref pixels, ref width, ref height, -1) < 0
+        || pixels == null)
       throw new InvalidDataException("Not a Mapletown MX1 picture.");
 
     // One image is the whole picture; the rest of this is working out what several add up to.
     if (!MapletownDecoder.FindImage(ref stream, data))
-      return new() { Width = width, Height = height, Pixels = MapletownDecoder.ToRgb(pixels!) };
+      return new() { Width = width, Height = height, Pixels = MapletownDecoder.ToRgb(pixels) };
 
     var sameSize = 1;
     var totalWidth = width;
@@ -67,7 +68,10 @@ public static class MapletownMx1Reader {
     if (sameSize > 0)
       totalHeight *= sameSize;
 
-    pixels = new int[totalWidth * totalHeight];
+    // The decoder draws into the array it is handed and only replaces it when asked for a fresh one,
+    // which an offset of zero or more never does, so this is the picture the images land in.
+    var picture = new int[totalWidth * totalHeight];
+    pixels = picture;
     var offset = 0;
     while (MapletownDecoder.FindImage(ref stream, data)) {
       var rows = MapletownDecoder.Decode(ref stream, ref pixels, ref totalWidth, ref totalHeight, offset);
@@ -77,7 +81,7 @@ public static class MapletownMx1Reader {
       offset += rows * totalWidth;
     }
 
-    return new() { Width = totalWidth, Height = totalHeight, Pixels = MapletownDecoder.ToRgb(pixels) };
+    return new() { Width = totalWidth, Height = totalHeight, Pixels = MapletownDecoder.ToRgb(picture) };
   }
 
   /// <summary>Lays equal images out as a square grid rather than a column.</summary>

@@ -115,6 +115,7 @@ public sealed class Escape124VideoDecoder : IVideoCodecDecoder<Escape124VideoDec
     var codebookIndex = 1;
     var skip = -1;
 
+    Span<ushort> superblock = stackalloc ushort[64];
     for (var superblockIndex = 0; superblockIndex < this._superblockCount; ++superblockIndex) {
       if (skip < 0)
         skip = _ReadSkipCount(ref bits);
@@ -126,7 +127,6 @@ public sealed class Escape124VideoDecoder : IVideoCodecDecoder<Escape124VideoDec
       if (skip != 0) {
         this._CopyPreviousSuperblock(current, origin);
       } else {
-        Span<ushort> superblock = stackalloc ushort[64];
         this._LoadPreviousSuperblock(superblock, origin);
 
         var multiMask = 0;

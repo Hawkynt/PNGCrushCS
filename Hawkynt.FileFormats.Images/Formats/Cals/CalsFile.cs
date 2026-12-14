@@ -42,7 +42,7 @@ public readonly record struct CalsFile() : IImageFormatReader<CalsFile>, IImageT
   public const string DefaultOrientation = "000,270";
 
   /// <summary>1bpp packed pixel data, MSB first, ceil(width/8) bytes per row.</summary>
-  public byte[] PixelData { get; init; }
+  public byte[] PixelData { get; init; } = [];
 
   /// <summary>Source document identifier.</summary>
   public string SrcDocId { get; init; } = "NONE";

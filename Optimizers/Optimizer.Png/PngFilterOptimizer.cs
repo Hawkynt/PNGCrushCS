@@ -8,8 +8,11 @@ using FileFormat.Png;
 namespace Optimizer.Png;
 
 /// <summary>Class for optimizing PNG filters for an entire image</summary>
+/// <remarks>
+/// The filters work on the bytes of each scanline, so the scanlines themselves say how wide the
+/// picture is; only its height and the byte layout of a pixel are needed beside them.
+/// </remarks>
 public sealed class PngFilterOptimizer(
-  int width,
   int height,
   int bytesPerPixel,
   bool isGrayscale,
@@ -98,13 +101,13 @@ public sealed class PngFilterOptimizer(
 
     var selectedFilters = new PngFilterType[height];
     var filteredLine = new byte[this._bytesPerScanline];
+    Span<int> scores = stackalloc int[5];
 
     for (var y = 0; y < height; ++y) {
       var scanline = imageData[y];
       var previousScanline = y > 0 ? imageData[y - 1] : null;
 
       // Score all 5 filters
-      Span<int> scores = stackalloc int[5];
       foreach (var filterType in FilterTools.AllPngFilterTypes) {
         FilterTools.ApplyFilterTo(filterType, scanline, previousScanline, bytesPerPixel, filteredLine);
         scores[(int)filterType] = PngFilterSelector.CalculateDeflateAwareScore(filteredLine);

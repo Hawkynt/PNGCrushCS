@@ -124,13 +124,14 @@ public readonly record struct HiResEditorFile
     var bitmap = new byte[BitmapDataSize];
     var screen = new byte[ScreenDataSize];
 
+    Span<int> counts = stackalloc int[ColorCount];
     for (var row = 0; row < Rows; ++row)
     for (var col = 0; col < Columns; ++col) {
       var cell = row * Columns + col;
 
       // A cell can show two of the sixteen colours; take the two most common in it, which is
       // exactly optimal once every pixel has already been mapped into the palette.
-      Span<int> counts = stackalloc int[ColorCount];
+      counts.Clear();
       for (var y = 0; y < 8; ++y)
       for (var x = 0; x < 8; ++x)
         ++counts[mapped.Indices[(row * 8 + y) * PixelWidth + col * 8 + x]];

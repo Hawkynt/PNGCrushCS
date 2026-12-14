@@ -59,7 +59,7 @@ public sealed class AnimPainterFile
   public ushort LoadAddress { get; init; }
 
   /// <summary>Animation frames.</summary>
-  public IReadOnlyList<AnimPainterFrame> Frames { get; init; }
+  public IReadOnlyList<AnimPainterFrame> Frames { get; init; } = [];
 
   /// <summary>Number of animation frames.</summary>
   public int FrameCount => Frames.Count;

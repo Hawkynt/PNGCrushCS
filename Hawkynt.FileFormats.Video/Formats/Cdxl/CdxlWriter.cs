@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using FileFormat.Core;
 
-namespace FileFormat.Cdxl;
+namespace FileFormat.CdxlVideo;
 
 /// <summary>Writes CDXL chunks by pairing each demux-shaped video packet with its following PCM packet.</summary>
 public sealed class CdxlWriter : IVideoContainerWriter<CdxlWriter> {

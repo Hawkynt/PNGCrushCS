@@ -244,7 +244,7 @@ public sealed class EndToEndTests {
   }
 
   [Test]
-  [Timeout(60000)]
+  [CancelAfter(60000)]
   public async Task StressTestPng_Integration() {
     var fixturePath = Path.Combine(TestContext.CurrentContext.TestDirectory, "Fixtures", "StressTest.png");
     if (!File.Exists(fixturePath))
@@ -260,7 +260,7 @@ public sealed class EndToEndTests {
     };
 
     var optimizer = new PngOptimizer(bmp.ToRawImage(), options);
-    var result = await optimizer.OptimizeAsync();
+    var result = await optimizer.OptimizeAsync(TestContext.CurrentContext.CancellationToken);
 
     Assert.That(result.FileContents.Length, Is.GreaterThan(0));
     VerifyPngSignature(result.FileContents);

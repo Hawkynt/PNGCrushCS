@@ -34,7 +34,7 @@ public readonly record struct Gd2File() : IImageFormatReader<Gd2File>, IImageToR
   public int Format { get; init; } = 1;
 
   /// <summary>Raw ARGB pixel data in GD2 byte order (4 bytes per pixel, big-endian, 7-bit alpha: 0=opaque, 127=transparent).</summary>
-  public byte[] PixelData { get; init; }
+  public byte[] PixelData { get; init; } = [];
 
   public static RawImage ToRawImage(Gd2File file) {
 

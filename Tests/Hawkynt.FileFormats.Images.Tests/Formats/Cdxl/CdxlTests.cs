@@ -72,4 +72,11 @@ public sealed class CdxlTests {
     // width=0, height=0 → invalid
     Assert.Throws<InvalidDataException>(() => CdxlReader.FromBytes(bad));
   }
+
+  [Test]
+  [Category("Unit")]
+  public void FromRawImage_IndexedWithoutPalette_ThrowsArgumentException() {
+    var image = new RawImage { Width = 2, Height = 1, Format = PixelFormat.Indexed8, PixelData = [0, 1] };
+    Assert.Throws<ArgumentException>(() => CdxlFile.FromRawImage(image));
+  }
 }

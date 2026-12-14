@@ -362,6 +362,8 @@ internal sealed class Wmv2PictureDecoder {
     Span<int> first = stackalloc int[64];
     Span<int> second = stackalloc int[64];
     Span<int> residual = stackalloc int[64];
+    Span<int> left = stackalloc int[64];
+    Span<int> right = stackalloc int[64];
     this._Predict(prediction, address, vectorX, vectorY, this._quarterShift);
 
     for (var index = 0; index < 6; ++index) {
@@ -388,8 +390,6 @@ internal sealed class Wmv2PictureDecoder {
             Wmv2Transform.Transform84(first, residual);
             Wmv2Transform.Transform84(second, residual[32..]);
           } else {
-            Span<int> left = stackalloc int[64];
-            Span<int> right = stackalloc int[64];
             Wmv2Transform.Transform48(first, left);
             Wmv2Transform.Transform48(second, right);
             for (var y = 0; y < 8; ++y)

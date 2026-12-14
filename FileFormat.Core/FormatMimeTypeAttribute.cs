@@ -10,5 +10,5 @@ namespace FileFormat.Core;
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Struct)]
 public sealed class FormatMimeTypeAttribute(params string[] mimeTypes) : Attribute {
   public string[] MimeTypes { get; } = mimeTypes;
-  public string PrimaryMimeType => mimeTypes.Length > 0 ? mimeTypes[0] : "application/octet-stream";
+  public string PrimaryMimeType => this.MimeTypes.Length > 0 ? this.MimeTypes[0] : "application/octet-stream";
 }

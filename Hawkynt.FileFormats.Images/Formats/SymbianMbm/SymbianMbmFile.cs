@@ -268,5 +268,5 @@ public sealed class SymbianMbmBitmap {
   public uint DataSize { get; init; }
 
   /// <summary>Raw pixel data bytes.</summary>
-  public byte[] PixelData { get; init; }
+  public byte[] PixelData { get; init; } = [];
 }

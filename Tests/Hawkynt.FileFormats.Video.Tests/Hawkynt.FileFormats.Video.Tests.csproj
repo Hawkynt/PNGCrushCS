@@ -18,14 +18,12 @@
     <!-- The frame comparisons decode the same JPEG on its own to check the container against, and the
          test JPEGs are written with the image package's own encoder. -->
     <!--
-      Aliased on purpose. The H.264 core is compiled into the image assembly as well as the video
-      one from a single source location. The H.265 core lives in the image assembly alone, and the
-      files that test it name it with extern alias. This project sees
-      both sets of internals, so without an alias every one of those types is ambiguous here.
-      Files that genuinely want something from the image assembly say so with extern alias.
+      Also reachable as the Images alias, which the tests of the H.265 core and a few others name with
+      extern alias. The H.264 and H.265 cores live in the image assembly alone, so nothing here is
+      defined twice any more and the reference sits in the global namespace as well.
     -->
     <ProjectReference Include="..\..\Hawkynt.FileFormats.Images\Hawkynt.FileFormats.Images.csproj"
-                      Aliases="Images" />
+                      Aliases="global,Images" />
     <ProjectReference Include="..\..\FileFormat.Core\FileFormat.Core.csproj" />
   </ItemGroup>
 

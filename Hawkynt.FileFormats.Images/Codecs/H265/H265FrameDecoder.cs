@@ -381,6 +381,7 @@ internal sealed partial class H265FrameDecoder : IH265MotionContext {
       return;
     }
 
+    Span<int> magnitudes = stackalloc int[4];
     for (var component = 0; component < 3; ++component) {
       var slot = ctb * 3 + component;
       this._saoTypeIdx[slot] = 0;
@@ -400,7 +401,6 @@ internal sealed partial class H265FrameDecoder : IH265MotionContext {
       if (this._saoTypeIdx[slot] == 0)
         continue;
 
-      Span<int> magnitudes = stackalloc int[4];
       var depth = component == 0 ? this._sps.BitDepthLuma : this._sps.BitDepthChroma;
       var maximum = (1 << (Math.Min(depth, 10) - 5)) - 1;
       for (var i = 0; i < 4; ++i) {

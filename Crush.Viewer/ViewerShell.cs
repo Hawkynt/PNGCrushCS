@@ -133,7 +133,8 @@ internal sealed class ViewerShell : Form {
       this._OnThumbnailsDecoded,
       action => this.BeginInvoke(action),
       ThumbnailCache.ForCurrentUser(),
-      backgroundAllowed: () => this._pictures?.IsIdle ?? true);
+      backgroundAllowed: () => this._pictures?.IsIdle ?? true,
+      foregroundBusy: () => this._pictures?.IsForegroundPending ?? false);
     this._pictures = new(raw => ImageBridge.ToImage(this._backend, raw), this._OnPictureLoaded, action => this.BeginInvoke(action));
     this._visibilityWatch.Tick += (_, _) => this._FollowThumbnailScroll();
 
@@ -897,6 +898,7 @@ internal sealed class ViewerShell : Form {
       return;
 
     this._SetCanvas(image, owned: false);
+    this.PreviewOnScreen = preview;
     this.PreviewShown?.Invoke(this._folder.Index);
   }
 
@@ -1154,6 +1156,12 @@ internal sealed class ViewerShell : Form {
 
   /// <summary>Raised with the folder position when a stand-in went on the canvas ahead of the picture itself.</summary>
   internal event Action<int>? PreviewShown;
+
+  /// <summary>The picture on screen, decoded in full, for the benchmark.</summary>
+  internal Picture? PictureOnScreen => this._shown;
+
+  /// <summary>The stand-in shown last, for the benchmark.</summary>
+  internal Picture? PreviewOnScreen { get; private set; }
 
   /// <summary>Raised once a folder listing has been taken in and the browser holds it.</summary>
   internal event Action? FolderListed;

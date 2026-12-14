@@ -396,7 +396,7 @@ public sealed class EncoderOracleTests {
     ("Vmd", ".vmd", static (streams, packets) => VideoIO.Mux<VmdWriter>(streams, packets)),
     // Nor have BFI, Commodore CDXL, or id Cinematic.
     ("Bfi", ".bfi", static (streams, packets) => VideoIO.Mux<FileFormat.Bfi.BfiWriter>(streams, packets)),
-    ("Cdxl", ".cdxl", static (streams, packets) => VideoIO.Mux<FileFormat.Cdxl.CdxlWriter>(streams, packets)),
+    ("Cdxl", ".cdxl", static (streams, packets) => VideoIO.Mux<FileFormat.CdxlVideo.CdxlWriter>(streams, packets)),
     ("Idcin", ".cin", static (streams, packets) => VideoIO.Mux<FileFormat.Idcin.IdcinWriter>(streams, packets)),
     ("Mpeg4Video", ".m4v", static (streams, packets) => VideoIO.Mux<Mpeg4VideoWriter>(streams, packets)),
     ("Vc1Rcv", ".rcv", static (streams, packets) => VideoIO.Mux<Vc1RcvWriter>(streams, packets)),

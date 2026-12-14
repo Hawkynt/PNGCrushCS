@@ -35,16 +35,19 @@ public sealed partial class HeaderSerializerGenerator : IIncrementalGenerator {
       static (ctx, _) => _TryExtractModel(ctx)
     ).Where(static m => m != null);
 
-    context.RegisterSourceOutput(structs, static (spc, model) => _Generate(spc, model));
+    context.RegisterSourceOutput(structs, static (spc, model) => {
+      if (model != null)
+        _Generate(spc, model);
+    });
   }
 
-  private static HeaderModel _TryExtractModel(GeneratorSyntaxContext ctx) {
+  private static HeaderModel? _TryExtractModel(GeneratorSyntaxContext ctx) {
     var tds = (TypeDeclarationSyntax)ctx.Node;
 
     if (ctx.SemanticModel.GetDeclaredSymbol(tds) is not INamedTypeSymbol symbol)
       return null;
 
-    AttributeData serializerAttr = null;
+    AttributeData? serializerAttr = null;
     foreach (var a in symbol.GetAttributes())
       if (a.AttributeClass?.ToDisplayString() == _GENERATE_SERIALIZER_ATTRIBUTE_NAME) {
         serializerAttr = a;
@@ -60,7 +63,7 @@ public sealed partial class HeaderSerializerGenerator : IIncrementalGenerator {
     return _ExtractModelFromSymbol(symbol, !hasPrimaryConstructor, serializerAttr);
   }
 
-  private static HeaderModel _ExtractModelFromSymbol(INamedTypeSymbol symbol, bool useInitSyntax, AttributeData serializerAttr) {
+  private static HeaderModel? _ExtractModelFromSymbol(INamedTypeSymbol symbol, bool useInitSyntax, AttributeData? serializerAttr) {
     byte fillByte = 0;
     var modeExplicit = false;
     var isSequential = false;
@@ -73,7 +76,7 @@ public sealed partial class HeaderSerializerGenerator : IIncrementalGenerator {
 
       foreach (var named in serializerAttr.NamedArguments)
         switch (named.Key) {
-          case "FillByte": fillByte = (byte)named.Value.Value; break;
+          case "FillByte" when named.Value.Value is byte fill: fillByte = fill; break;
           case "Mode":
             if (named.Value.Value is int namedMode) {
               isSequential = namedMode == 1;
@@ -92,8 +95,8 @@ public sealed partial class HeaderSerializerGenerator : IIncrementalGenerator {
     // Read [StructSize] for compile-time assertion
     var declaredStructSize = -1;
     foreach (var a in symbol.GetAttributes())
-      if (a.AttributeClass?.ToDisplayString() == _STRUCT_SIZE_ATTRIBUTE_NAME && a.ConstructorArguments.Length >= 1)
-        declaredStructSize = (int)a.ConstructorArguments[0].Value;
+      if (a.AttributeClass?.ToDisplayString() == _STRUCT_SIZE_ATTRIBUTE_NAME && a.ConstructorArguments.Length >= 1 && a.ConstructorArguments[0].Value is int declared)
+        declaredStructSize = declared;
 
     var fields = new List<FieldModel>();
 
@@ -135,7 +138,7 @@ public sealed partial class HeaderSerializerGenerator : IIncrementalGenerator {
       }
 
       // Read [StringField] and [NullTermString] from the property
-      string stringEncoding = null;
+      string? stringEncoding = null;
       var isNullTermString = false;
       var strFieldAttr = _FindAttribute(prop, _STRING_ATTRIBUTE_NAME);
       if (strFieldAttr != null)
@@ -150,7 +153,7 @@ public sealed partial class HeaderSerializerGenerator : IIncrementalGenerator {
       int size;
       var isSeqField = attr == null; // no [Field]/[HeaderField] → sequential (implicit or explicit)
 
-      if (isSeqField) {
+      if (attr == null) {
         // Sequential field — offset is computed at codegen time, size from [SeqField] attribute or inferred from type
         offset = -1; // sentinel: sequential
         size = 0;
@@ -171,52 +174,50 @@ public sealed partial class HeaderSerializerGenerator : IIncrementalGenerator {
         }
         // byte[] size from [Valid] magic is deferred until after validation extraction
       } else {
+        // [Field(offset, size)]: a missing or non-constant argument is already a compile error at the
+        // attribute, so the property is skipped rather than given a made-up position.
         var args = attr.ConstructorArguments;
-        if (args.Length < 2)
+        if (args.Length < 2 || args[0].Value is not int fieldOffsetArgument || args[1].Value is not int fieldSizeArgument)
           continue;
 
-        offset = (int)args[0].Value;
-        size = (int)args[1].Value;
+        offset = fieldOffsetArgument;
+        size = fieldSizeArgument;
       }
 
-      var fieldEndianExplicit = false;
       var endianness = classEndianness; // inherit class-level default
-      string endianFieldName = null;
+      string? endianFieldName = null;
       var arrayLength = 0;
       var bitOffset = -1;
       var bitCount = 0;
       var endianComputeValue = int.MinValue;
-      var namedArgs = isSeqField
-        ? (seqAttr?.NamedArguments ?? System.Collections.Immutable.ImmutableArray<KeyValuePair<string, TypedConstant>>.Empty)
-        : attr.NamedArguments;
+      var namedArgs = attr?.NamedArguments
+        ?? seqAttr?.NamedArguments
+        ?? System.Collections.Immutable.ImmutableArray<KeyValuePair<string, TypedConstant>>.Empty;
       foreach (var named in namedArgs) {
         switch (named.Key) {
           case "Endianness":
           case "Endian":
             var val = named.Value.Value;
             // [Field] uses sentinel (-1) for "not set"; [HeaderField] always sets a value
-            if (val is int intVal && intVal >= 0) {
+            if (val is int intVal && intVal >= 0)
               endianness = intVal == 1 ? "Big" : "Little";
-              fieldEndianExplicit = true;
-            } else if (val != null) {
+            else if (val != null)
               endianness = val.ToString() == "1" ? "Big" : "Little";
-              fieldEndianExplicit = true;
-            }
             break;
           case "EndianFieldName":
             endianFieldName = named.Value.Value as string;
             break;
-          case "ArrayLength":
-            arrayLength = (int)named.Value.Value;
+          case "ArrayLength" when named.Value.Value is int length:
+            arrayLength = length;
             break;
-          case "BitOffset":
-            bitOffset = (int)named.Value.Value;
+          case "BitOffset" when named.Value.Value is int offsetInBits:
+            bitOffset = offsetInBits;
             break;
-          case "BitCount":
-            bitCount = (int)named.Value.Value;
+          case "BitCount" when named.Value.Value is int countOfBits:
+            bitCount = countOfBits;
             break;
-          case "EndianComputeValue":
-            endianComputeValue = (int)named.Value.Value;
+          case "EndianComputeValue" when named.Value.Value is int computeValue:
+            endianComputeValue = computeValue;
             break;
           // AsciiEncoding removed — use [TypeOverride(WireType.DecimalString)] instead
         }
@@ -224,7 +225,7 @@ public sealed partial class HeaderSerializerGenerator : IIncrementalGenerator {
 
       var typeName = prop.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
       var isEnum = prop.Type.TypeKind == TypeKind.Enum;
-      string underlyingEnumType = null;
+      string? underlyingEnumType = null;
       if (isEnum) {
         var namedType = (INamedTypeSymbol)prop.Type;
         underlyingEnumType = namedType.EnumUnderlyingType?.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
@@ -236,7 +237,7 @@ public sealed partial class HeaderSerializerGenerator : IIncrementalGenerator {
                         && !typeName.EndsWith("[]");
 
       // Extract validation attributes
-      ValidationModel validation = null;
+      ValidationModel? validation = null;
 
       var validAttr = _FindAttribute(prop, _VALID_ATTRIBUTE_NAME);
       if (validAttr != null && validAttr.ConstructorArguments.Length >= 1) {
@@ -290,8 +291,8 @@ public sealed partial class HeaderSerializerGenerator : IIncrementalGenerator {
       // Extract [FieldOffset(N)] for cursor positioning
       var fieldOffset = -1;
       var fieldOffsetAttr = _FindAttribute(prop, _FIELD_OFFSET_ATTRIBUTE_NAME);
-      if (fieldOffsetAttr != null && fieldOffsetAttr.ConstructorArguments.Length >= 1)
-        fieldOffset = (int)fieldOffsetAttr.ConstructorArguments[0].Value;
+      if (fieldOffsetAttr != null && fieldOffsetAttr.ConstructorArguments.Length >= 1 && fieldOffsetAttr.ConstructorArguments[0].Value is int absoluteOffset)
+        fieldOffset = absoluteOffset;
 
       // Extract [TypeOverride(WireType.X)]
       var wireType = 0; // 0 = Native
@@ -300,7 +301,7 @@ public sealed partial class HeaderSerializerGenerator : IIncrementalGenerator {
         wireType = wt;
 
       // Extract [If(field, op, value)]
-      IfModel ifModel = null;
+      IfModel? ifModel = null;
       var ifAttr = _FindAttribute(prop, _IF_ATTRIBUTE_NAME);
       if (ifAttr != null && ifAttr.ConstructorArguments.Length >= 3) {
         ifModel = new IfModel {
@@ -311,13 +312,13 @@ public sealed partial class HeaderSerializerGenerator : IIncrementalGenerator {
       }
 
       // Extract [SizedBy(field)]
-      string sizedByField = null;
+      string? sizedByField = null;
       var sizedByAttr = _FindAttribute(prop, _SIZED_BY_ATTRIBUTE_NAME);
       if (sizedByAttr != null && sizedByAttr.ConstructorArguments.Length >= 1)
         sizedByField = sizedByAttr.ConstructorArguments[0].Value as string;
 
       // Extract [Repeat(N)] or [Repeat(field)]
-      RepeatModel repeatModel = null;
+      RepeatModel? repeatModel = null;
       var repeatAttr = _FindAttribute(prop, _REPEAT_ATTRIBUTE_NAME);
       if (repeatAttr != null && repeatAttr.ConstructorArguments.Length >= 1) {
         var arg = repeatAttr.ConstructorArguments[0];
@@ -455,9 +456,8 @@ public sealed partial class HeaderSerializerGenerator : IIncrementalGenerator {
       var name = attr.AttributeClass?.ToDisplayString();
 
       // [Filler(offset, size)]
-      if (name == _FILLER_ATTRIBUTE_NAME && attr.ConstructorArguments.Length >= 2) {
-        var offset = (int)attr.ConstructorArguments[0].Value;
-        var size = (int)attr.ConstructorArguments[1].Value;
+      if (name == _FILLER_ATTRIBUTE_NAME && attr.ConstructorArguments.Length >= 2
+          && attr.ConstructorArguments[0].Value is int offset && attr.ConstructorArguments[1].Value is int size) {
         var end = offset + size;
         if (end > max) max = end;
       }
@@ -480,7 +480,7 @@ public sealed partial class HeaderSerializerGenerator : IIncrementalGenerator {
     return true;
   }
 
-  private static AttributeData _FindAttribute(ISymbol symbol, string fullName) {
+  private static AttributeData? _FindAttribute(ISymbol symbol, string fullName) {
     foreach (var attr in symbol.GetAttributes())
       if (attr.AttributeClass?.ToDisplayString() == fullName)
         return attr;
@@ -641,8 +641,8 @@ public sealed partial class HeaderSerializerGenerator : IIncrementalGenerator {
 
         // Emit validation checks
         foreach (var f in model.Fields) {
-          if (f.Validation == null) continue;
-          _EmitValidation(sb, f);
+          if (f.Validation is { } validation)
+            _EmitValidation(sb, f, validation);
         }
 
         sb.AppendLine("    return _result;");
@@ -717,8 +717,7 @@ public sealed partial class HeaderSerializerGenerator : IIncrementalGenerator {
     }
   }
 
-  private static void _EmitValidation(StringBuilder sb, FieldModel f) {
-    var v = f.Validation;
+  private static void _EmitValidation(StringBuilder sb, FieldModel f, ValidationModel v) {
     var accessor = "_result." + f.Name;
 
     if (v.ValidString != null || v.ValidBytes != null)
@@ -735,7 +734,7 @@ public sealed partial class HeaderSerializerGenerator : IIncrementalGenerator {
     return false;
   }
 
-  private static FieldModel _FindFieldByName(HeaderModel model, string name) {
+  private static FieldModel? _FindFieldByName(HeaderModel model, string name) {
     foreach (var f in model.Fields)
       if (f.Name == name)
         return f;
@@ -786,8 +785,8 @@ public sealed partial class HeaderSerializerGenerator : IIncrementalGenerator {
     }
   }
 
-  private static string _GetEndianVarName(FieldModel f)
-    => f.EndianComputeValue != int.MinValue ? "_isBE" : f.EndianFieldName;
+  private static string _GetEndianVarName(FieldModel f, string endianFieldName)
+    => f.EndianComputeValue != int.MinValue ? "_isBE" : endianFieldName;
 
   private static void _EmitReadExpression(StringBuilder sb, FieldModel f, byte fillByte) {
     // WireType.DecimalString (legacy AsciiEncoding or explicit [TypeOverride])
@@ -849,7 +848,7 @@ public sealed partial class HeaderSerializerGenerator : IIncrementalGenerator {
   private static void _EmitPrimitiveRead(StringBuilder sb, FieldModel f) {
     var endian = f.Endianness;
     var hasRuntimeEndian = f.EndianFieldName != null;
-    var endianVar = hasRuntimeEndian ? _GetEndianVarName(f) : null;
+    var endianVar = f.EndianFieldName is { } endianFieldName ? _GetEndianVarName(f, endianFieldName) : null;
 
     switch (f.Size) {
       case 1:
@@ -1118,7 +1117,7 @@ public sealed partial class HeaderSerializerGenerator : IIncrementalGenerator {
     }
 
     var hasRuntimeEndian = f.EndianFieldName != null;
-    var endianVar = hasRuntimeEndian ? _GetEndianVarName(f) : null;
+    var endianVar = f.EndianFieldName is { } endianFieldName ? _GetEndianVarName(f, endianFieldName) : null;
 
     switch (f.TypeName) {
       case "byte[]":
@@ -1272,8 +1271,7 @@ public sealed partial class HeaderSerializerGenerator : IIncrementalGenerator {
   // [Repeat] codegen
   // ============================================================================
 
-  private static void _EmitRepeatRead(StringBuilder sb, FieldModel f, string endianSuffix, string indent, string localName, bool hasCondition) {
-    var r = f.Repeat;
+  private static void _EmitRepeatRead(StringBuilder sb, FieldModel f, RepeatModel r, string endianSuffix, string indent, string localName, bool hasCondition) {
     var countExpr = r.FixedCount >= 0 ? r.FixedCount.ToString() : "_" + r.CountField;
 
     // Determine element type from array type
@@ -1571,7 +1569,7 @@ public sealed partial class HeaderSerializerGenerator : IIncrementalGenerator {
 
   private static string _ParseStringEncoding(AttributeData attr) => _ParseStringEncodingFull(attr).encoding;
 
-  private static string _GetEncodingExpression(string encoding) {
+  private static string _GetEncodingExpression(string? encoding) {
     switch (encoding?.ToUpperInvariant()) {
       case "ASCII": return "global::System.Text.Encoding.ASCII";
       case "UTF-8":
@@ -1604,8 +1602,8 @@ public sealed partial class HeaderSerializerGenerator : IIncrementalGenerator {
     if (hasValidation) {
       sb.AppendLine();
       foreach (var f in model.Fields) {
-        if (f.Validation == null) continue;
-        _EmitSeqValidation(sb, f);
+        if (f.Validation is { } validation)
+          _EmitSeqValidation(sb, f, validation);
       }
     }
 
@@ -1636,8 +1634,7 @@ public sealed partial class HeaderSerializerGenerator : IIncrementalGenerator {
 
     // [If] — conditional field
     var hasCondition = f.Condition != null;
-    if (hasCondition) {
-      var c = f.Condition;
+    if (f.Condition is { } c) {
       var condField = "_" + c.FieldName;
       var opExpr = c.Op switch {
         0 => $"{condField} == {c.Value}",      // Equal
@@ -1656,8 +1653,8 @@ public sealed partial class HeaderSerializerGenerator : IIncrementalGenerator {
     var indent = hasCondition ? "      " : "    ";
 
     // [Repeat] — array field
-    if (f.Repeat != null) {
-      _EmitRepeatRead(sb, f, endianSuffix, indent, localName, hasCondition);
+    if (f.Repeat is { } repeat) {
+      _EmitRepeatRead(sb, f, repeat, endianSuffix, indent, localName, hasCondition);
       if (hasCondition) sb.AppendLine("    }");
       return;
     }
@@ -1793,8 +1790,7 @@ public sealed partial class HeaderSerializerGenerator : IIncrementalGenerator {
     }
   }
 
-  private static void _EmitSeqValidation(StringBuilder sb, FieldModel f) {
-    var v = f.Validation;
+  private static void _EmitSeqValidation(StringBuilder sb, FieldModel f, ValidationModel v) {
     var accessor = "_" + f.Name;
 
     if (v.ValidString != null || v.ValidBytes != null)

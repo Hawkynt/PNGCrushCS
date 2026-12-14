@@ -106,22 +106,8 @@ internal static class H263MotionCompensation {
     int topX, int topY, int leftX, int leftY, int rightX, int rightY, int bottomX, int bottomY,
     bool clampToEdge) {
     Span<int> current = stackalloc int[64];
-    Span<int> vertical = stackalloc int[64];
-    Span<int> horizontal = stackalloc int[64];
-
     if (!TryPredict(current, plane, planeWidth, blockX, blockY, currentX, currentY, clampToEdge))
       return false;
-
-    for (var y = 0; y < 8; ++y) {
-      var useTop = y < 4;
-      var verticalX = useTop ? topX : bottomX;
-      var verticalY = useTop ? topY : bottomY;
-      Span<int> rowPrediction = stackalloc int[64];
-      if (!TryPredict(rowPrediction, plane, planeWidth, blockX, blockY, verticalX, verticalY, clampToEdge))
-        return false;
-      rowPrediction.CopyTo(vertical);
-      break;
-    }
 
     // Only two complete predictions are needed for each axis. Building both halves explicitly keeps
     // the filter independent of any implementation-specific scratch-buffer layout.

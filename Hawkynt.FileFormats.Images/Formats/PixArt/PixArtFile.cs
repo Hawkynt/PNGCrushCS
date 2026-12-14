@@ -125,9 +125,10 @@ public readonly record struct PixArtFile
     if (depth <= 8) {
       var indexed = depth == 1 ? image.EnsureIndexed(PixelFormat.Indexed8, AtariStGraphics.MonochromePalette())
         : image.EnsureIndexedAtMost(1 << depth);
+      var source = indexed.Palette ?? throw new ArgumentException("An indexed picture needs its palette.", nameof(image));
       palette = new byte[_PaletteSize(depth)];
       if (palette.Length != 0)
-        indexed.Palette!.AsSpan(0, Math.Min(indexed.Palette.Length, palette.Length)).CopyTo(palette);
+        source.AsSpan(0, Math.Min(source.Length, palette.Length)).CopyTo(palette);
       raster = depth == 8 ? indexed.PixelData[..] : AtariStGraphics.PackBitplanes(indexed.PixelData,
         AtariStGraphics.BytesPerRow(width, depth), depth, width, image.Height);
     } else {

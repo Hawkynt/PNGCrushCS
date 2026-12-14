@@ -396,12 +396,12 @@ public sealed class AnimVideoEncoder : IVideoCodecEncoder<AnimVideoEncoder> {
     output.Write(new byte[4]);
     output.Write("ILBM"u8);
 
+    Span<byte> size = stackalloc byte[4];
     foreach (var (id, data) in chunks) {
       if (id.Length != 4)
         throw new InvalidOperationException("IFF chunk identifiers are exactly four characters.");
       for (var i = 0; i < 4; ++i)
         output.WriteByte((byte)id[i]);
-      Span<byte> size = stackalloc byte[4];
       BinaryPrimitives.WriteUInt32BigEndian(size, checked((uint)data.Length));
       output.Write(size);
       output.Write(data);

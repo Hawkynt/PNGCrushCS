@@ -158,6 +158,10 @@ The PDF page renderer under `Formats/Pdf` is written from ISO 32000 except for t
 - `Formats/Pdf/Fonts/Data/Substitutes/` — a substitute for non-embedded Symbol and ZapfDingbats subset from **Noto** fonts (SIL Open Font License 1.1, Google; no Reserved Font Names), licence in `OFL-Noto.txt`.
 - The DeviceCMYK conversion uses the sixteen CMYK cube corner colours published with xpdf, as constants; poppler (GPL) was used only as a rendering oracle.
 
+## H.264 CABAC (OxideAV)
+
+`Codecs/H264` is the H.264 decoder core that AVCI still images and the video package's H.264 decoder share. Its CABAC arithmetic decoder and context tables are adapted from [OxideAV/oxideav-h264](https://github.com/OxideAV/oxideav-h264)'s `src/cabac.rs` and `src/cabac_ctx.rs`, under the MIT licence. The verbatim licence and the statement of what was taken are in `Codecs/H264/THIRD-PARTY-NOTICE.OxideAV.txt`.
+
 ## Iterated Systems fractal images (FIF / FTC)
 
 `Formats/Fif` is a conversion into C# of `fractalImageFormat.py` from the dexvert project (Sembiance), a decoder released under the Unlicense, corrected wherever it disagreed with the reference: Iterated Systems' own `DECO_32.DLL` 6.1, run under Wine and decompiled for the points of disagreement. The corrections are recorded in the code — per-region colour conversion and its edge clamp, doubled-precision error-UV interpolation, linear domain addressing, averaged FTT template sampling, the FTC 3.3 refined quantizers, and the deblocking filters. The writer is original.

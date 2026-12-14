@@ -69,7 +69,7 @@ public static class RawImageQuantization {
 
     for (var i = 0; i < colors; ++i) {
       var pixel = _ToStorage(palette[i * 3], palette[i * 3 + 1], palette[i * 3 + 2]);
-      working[i] = decoder.Decode(ref pixel);
+      working[i] = decoder.Decode(in pixel);
     }
 
     return _Place(source, working, ditherer);
@@ -116,7 +116,7 @@ public static class RawImageQuantization {
     for (var i = 0; i < pixels; ++i) {
       var at = i * _BYTES_PER_PIXEL;
       var pixel = _ToStorage((uint)(bgra[at] | (bgra[at + 1] << 8) | (bgra[at + 2] << 16) | (bgra[at + 3] << 24)));
-      working[i] = decoder.Decode(ref pixel);
+      working[i] = decoder.Decode(in pixel);
     }
 
     return working;
@@ -141,7 +141,7 @@ public static class RawImageQuantization {
     var result = new List<(LinearRgbaF, uint)>(counts.Count);
     foreach (var pair in counts) {
       var pixel = _ToStorage(pair.Key);
-      result.Add((decoder.Decode(ref pixel), pair.Value));
+      result.Add((decoder.Decode(in pixel), pair.Value));
     }
 
     return result;
@@ -163,7 +163,7 @@ public static class RawImageQuantization {
     var rgb = new byte[palette.Length * 3];
 
     for (var i = 0; i < palette.Length; ++i) {
-      var stored = encoder.Encode(ref palette[i]);
+      var stored = encoder.Encode(in palette[i]);
       uint packed;
       unsafe {
         packed = *(uint*)&stored;

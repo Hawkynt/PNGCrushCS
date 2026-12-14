@@ -58,7 +58,7 @@ public readonly record struct ArtDirectorFile() : IImageFormatReader<ArtDirector
   public short Resolution { get; init; }
 
   /// <summary>The 16-entry palette used to render the picture.</summary>
-  public short[] Palette { get; init; }
+  public short[] Palette { get; init; } = [];
 
   /// <summary>
   /// Optional flat array containing all sixteen stored palettes, 16 words per palette.
@@ -70,7 +70,7 @@ public readonly record struct ArtDirectorFile() : IImageFormatReader<ArtDirector
   public short[]? PaletteCycle { get; init; }
 
   /// <summary>Exactly 32,000 bytes of Atari ST four-plane low-resolution screen memory.</summary>
-  public byte[] PixelData { get; init; }
+  public byte[] PixelData { get; init; } = [];
 
   /// <summary>Converts the picture to indexed RGB using the displayed palette.</summary>
   public static RawImage ToRawImage(ArtDirectorFile file) {

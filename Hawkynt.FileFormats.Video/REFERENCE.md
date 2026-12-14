@@ -523,7 +523,7 @@ Implements `IVideoContainerWriter<CavsVideoWriter>`, `IVideoFormatMetadata<CavsV
 | `Finish` | `byte[] Finish()` |  |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
-### Namespace `FileFormat.Cdxl`
+### Namespace `FileFormat.CdxlVideo`
 
 [`CdxlContainer`](#cdxlcontainer) · [`CdxlWriter`](#cdxlwriter)
 

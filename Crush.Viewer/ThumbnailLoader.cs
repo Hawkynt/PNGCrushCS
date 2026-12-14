@@ -24,7 +24,9 @@ internal readonly record struct ThumbnailResult(int Index, int[]? Pixels);
 /// the disk in a fraction of a millisecond. That keeps a ten-thousand-file folder from filling the
 /// window's image list with pictures nobody has looked at. Without a cache the background results go
 /// to the window directly, up to <see cref="_BACKGROUND_DELIVERY_CAP"/>. Background work runs on half the
-/// decoders at most, and not at all while the window waits on a full-size picture.
+/// decoders at most. No thumbnail at all is started while the window waits on a full-size picture,
+/// and the decoders run at a lower priority (<see cref="BackgroundPriority"/>), so the ones already
+/// under way when such a picture is asked for give the processors up to it.
 /// </para>
 /// <para>
 /// Results are handed over in batches: each decoder drops its result in a queue and the first to find
@@ -48,6 +50,7 @@ internal sealed class ThumbnailLoader : IDisposable {
   private readonly ThumbnailCache? _cache;
   private readonly int _decoders;
   private readonly Func<bool> _backgroundAllowed;
+  private readonly Func<bool> _foregroundBusy;
 
   /// <summary>The folder being decoded, or <c>null</c> when none is.</summary>
   /// <remarks>
@@ -67,8 +70,11 @@ internal sealed class ThumbnailLoader : IDisposable {
   /// <param name="decoders">How many decoders to run; 0 for one fewer than there are processors.</param>
   /// <param name="backgroundAllowed">
   /// Asked before starting on a picture nobody is looking at. The window answers no while it is
-  /// waiting on a full-size decode, so the thumbnail decoders do not take the processors that decode
-  /// needs; cells on screen are decoded regardless.
+  /// decoding full-size pictures, the ones on screen or prepared next.
+  /// </param>
+  /// <param name="foregroundBusy">
+  /// Asked before starting on any thumbnail. The window answers yes while the full-size picture it is
+  /// showing is still being decoded, so no thumbnail takes the processors that decode needs.
   /// </param>
   internal ThumbnailLoader(
     int edge,
@@ -76,13 +82,15 @@ internal sealed class ThumbnailLoader : IDisposable {
     Action<Action> toUiThread,
     ThumbnailCache? cache = null,
     int decoders = 0,
-    Func<bool>? backgroundAllowed = null) {
+    Func<bool>? backgroundAllowed = null,
+    Func<bool>? foregroundBusy = null) {
     this._edge = edge;
     this._onDecoded = onDecoded;
     this._toUiThread = toUiThread;
     this._cache = cache;
     this._decoders = decoders > 0 ? decoders : Math.Max(1, Environment.ProcessorCount - 1);
     this._backgroundAllowed = backgroundAllowed ?? (() => true);
+    this._foregroundBusy = foregroundBusy ?? (() => false);
   }
 
   /// <summary>Abandons the folder being decoded and starts on a new one.</summary>
@@ -91,7 +99,7 @@ internal sealed class ThumbnailLoader : IDisposable {
     if (files.Count == 0)
       return;
 
-    var batch = new Batch(files, this._cache != null, this._backgroundAllowed, Math.Max(1, this._decoders / 2));
+    var batch = new Batch(files, this._cache != null, this._backgroundAllowed, this._foregroundBusy, Math.Max(1, this._decoders / 2));
     batch.SetVisible(this._visible.First, this._visible.Count);
     this._batch = batch;
 
@@ -119,6 +127,7 @@ internal sealed class ThumbnailLoader : IDisposable {
   internal void Cancel() => Interlocked.Exchange(ref this._batch, null)?.Abandon();
 
   private void _Decode(Batch batch) {
+    BackgroundPriority.Lower();
     while (batch.Take(out var index, out var file, out var deliver)) {
       if (!deliver) {
         // Background: only make sure the cache has it.
@@ -190,6 +199,7 @@ internal sealed class ThumbnailLoader : IDisposable {
     private readonly bool[] _warmed;
     private readonly bool _cached;
     private readonly Func<bool> _backgroundAllowed;
+    private readonly Func<bool> _foregroundBusy;
     private readonly int _backgroundLimit;
     private readonly List<int> _prioritised = [];
     private readonly object _gate = new();
@@ -203,8 +213,9 @@ internal sealed class ThumbnailLoader : IDisposable {
     internal readonly ConcurrentQueue<ThumbnailResult> Results = new();
     internal int DrainPosted;
 
-    internal Batch(IReadOnlyList<FileInfo> files, bool cached, Func<bool> backgroundAllowed, int backgroundLimit) {
+    internal Batch(IReadOnlyList<FileInfo> files, bool cached, Func<bool> backgroundAllowed, Func<bool> foregroundBusy, int backgroundLimit) {
       this._backgroundAllowed = backgroundAllowed;
+      this._foregroundBusy = foregroundBusy;
       this._backgroundLimit = backgroundLimit;
       this._files = new FileInfo[files.Count];
       for (var i = 0; i < files.Count; ++i)
@@ -287,6 +298,12 @@ internal sealed class ThumbnailLoader : IDisposable {
     private int _Next(out bool deliver) {
       deliver = true;
       var count = this._files.Length;
+
+      // While the window waits on a full-size picture nothing else is started, not even the cells on
+      // screen: that picture is what the person is looking at, and a thumbnail taking a processor
+      // from it is felt as the picture coming late.
+      if (this._foregroundBusy())
+        return -2;
 
       // On screen.
       var end = Math.Min(count, this._visibleFirst + this._visibleCount);

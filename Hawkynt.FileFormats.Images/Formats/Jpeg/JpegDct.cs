@@ -122,6 +122,16 @@ internal static class JpegDct {
 
   /// <summary>Inverse DCT: 8x8 frequency coefficients → 8x8 spatial block. Output clamped to [0,255].</summary>
   public static void InverseDct(ReadOnlySpan<short> coefficients, int[] quantTable, byte[] output, int outputOffset, int outputStride) {
+    if (JpegDctVector.IsSupported && coefficients.Length >= 64 && quantTable.Length >= 64) {
+      JpegDctVector.InverseDct(coefficients, quantTable, output, outputOffset, outputStride);
+      return;
+    }
+
+    InverseDctScalar(coefficients, quantTable, output, outputOffset, outputStride);
+  }
+
+  /// <summary>The inverse DCT a block at a time, without vector instructions; what <see cref="JpegDctVector"/> has to match.</summary>
+  internal static void InverseDctScalar(ReadOnlySpan<short> coefficients, int[] quantTable, byte[] output, int outputOffset, int outputStride) {
     // On the stack: this runs once per block, and a heap array per block was a garbage collection
     // every few hundred kilobytes of picture.
     Span<int> workspace = stackalloc int[64];

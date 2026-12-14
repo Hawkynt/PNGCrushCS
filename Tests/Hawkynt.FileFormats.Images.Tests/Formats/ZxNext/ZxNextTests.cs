@@ -185,6 +185,6 @@ public class DataTypeTests {
     var file = new ZxNextFile { PixelData = new byte[49152] };
     var raw = ZxNextFile.ToRawImage(file);
     Assert.That(raw.PaletteCount, Is.EqualTo(256));
-    Assert.That(raw.Palette.Length, Is.EqualTo(768));
+    Assert.That(raw.Palette?.Length, Is.EqualTo(768));
   }
 }

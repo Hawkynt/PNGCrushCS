@@ -144,7 +144,7 @@ public sealed class WriterOracleComparisonTests {
       Assert.Ignore($"{entry.Name} declined the probe, so there is no file to judge a decode of.");
     }
 
-    var ours = entry.LoadRawImage(new(path));
+    var ours = entry.LoadRawImage(new(path)) ?? throw new AssertionException($"{entry.Name} could not read back what it wrote.");
     Assert.That(ours.Width, Is.EqualTo(_CODED_WIDTH), "the coded width this fixture is built on");
     Assert.That(ours.Height, Is.EqualTo(_CODED_HEIGHT), "the coded height this fixture is built on");
 

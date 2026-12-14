@@ -59,7 +59,7 @@ internal sealed class Vp9TestStream {
     internal int Width = 8;
     internal int Height = 8;
     internal int FrameMarker = 2;
-    internal int Profile;
+    internal int Profile = 0;
     internal int ColorSpace = CS_BT_601;
     internal byte[] SyncCode = [0x49, 0x83, 0x42];
     internal bool ShowFrame = true;
@@ -75,7 +75,7 @@ internal sealed class Vp9TestStream {
 
     internal int ResetFrameContext;
     internal int RefreshFrameFlags = 0xFF;
-    internal int FrameContextIndex;
+    internal int FrameContextIndex = 0;
     internal bool ErrorResilient;
 
     internal int BaseQIndex = 100;

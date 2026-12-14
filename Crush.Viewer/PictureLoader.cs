@@ -32,8 +32,18 @@ internal sealed record Picture(
   /// <summary>Whatever the window prepared for display off its own thread, owned by this picture.</summary>
   internal IDisposable? Prepared { get; set; }
 
+  /// <summary>Where the time to make this picture went, for the benchmark.</summary>
+  internal PictureTimings Timings { get; set; }
+
   /// <summary>Roughly what holding this picture costs in memory, decoded and prepared.</summary>
   internal long Bytes => this.Raw == null ? 1024 : this.Raw.PixelData.LongLength + 4L * this.Raw.Width * this.Raw.Height;
+}
+
+/// <summary>When a picture's decode started and how long each step took, in milliseconds.</summary>
+/// <param name="Started">The <see cref="System.Diagnostics.Stopwatch"/> timestamp the decoder took the job at.</param>
+internal readonly record struct PictureTimings(long Started, double Read, double Decode, double Upright, double Pages, double Prepare) {
+  /// <summary>The timestamp the picture was ready to hand to the window.</summary>
+  internal long Finished => this.Started + (long)((this.Read + this.Decode + this.Upright + this.Pages + this.Prepare) * System.Diagnostics.Stopwatch.Frequency / 1000);
 }
 
 /// <summary>Decodes full-size pictures ahead of the window, keeps the recent ones, and drops what is no longer wanted.</summary>
@@ -75,7 +85,14 @@ internal sealed class PictureLoader : IDisposable {
   private readonly LinkedList<Picture> _recent = new();
   private readonly Dictionary<string, LinkedListNode<Picture>> _cached = new(StringComparer.Ordinal);
   private readonly Dictionary<string, Picture> _previews = new(StringComparer.Ordinal);
-  private readonly HashSet<(string, bool)> _inFlight = [];
+  /// <summary>The jobs under way: full decodes under <see cref="_Role.Prefetch"/> whichever decoder has them, stand-ins under their own role.</summary>
+  private readonly HashSet<(string, _Role)> _inFlight = [];
+
+  /// <summary>The files a reduced stand-in was tried for.</summary>
+  private readonly HashSet<string> _reduced = new(StringComparer.Ordinal);
+
+  /// <summary>The thread decoding each full-size picture under way.</summary>
+  private readonly Dictionary<string, Thread> _decoding = new(StringComparer.Ordinal);
   private List<FileInfo> _wanted = [];
   private long _bytes;
   private bool _disposed;
@@ -98,9 +115,36 @@ internal sealed class PictureLoader : IDisposable {
       ? capacityBytes
       : Math.Clamp(GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / 4, 512L << 20, 2L << 30);
 
-    new Thread(() => this._Run(preview: true)) { IsBackground = true, Name = "Preview decoder" }.Start();
+    new Thread(() => this._Run(_Role.Preview)) { IsBackground = true, Name = "Preview decoder" }.Start();
+    new Thread(() => this._Run(_Role.Reduced)) { IsBackground = true, Name = "Reduced preview decoder" }.Start();
+    for (var i = 0; i < _FOREGROUND_DECODERS; ++i)
+      new Thread(() => this._Run(_Role.Foreground)) { IsBackground = true, Name = $"Picture decoder {i + 1}" }.Start();
     for (var i = 0; i < Math.Max(1, decoders); ++i)
-      new Thread(() => this._Run(preview: false)) { IsBackground = true, Name = $"Picture decoder {i + 1}" }.Start();
+      new Thread(() => this._Run(_Role.Prefetch)) { IsBackground = true, Name = $"Prefetch decoder {i + 1}" }.Start();
+  }
+
+  /// <summary>What a decoder thread works on.</summary>
+  private enum _Role {
+    /// <summary>The embedded previews, of the picture on screen and the neighbours.</summary>
+    Preview,
+    /// <summary>A reduced decode of the picture on screen when it has no embedded preview; on a thread of its own, so it does not hold up the neighbours' previews.</summary>
+    Reduced,
+    /// <summary>The picture on screen, and nothing else.</summary>
+    Foreground,
+    /// <summary>The neighbours, once the picture on screen is done, at a lower priority.</summary>
+    Prefetch,
+  }
+
+  /// <summary>Decoders kept for the picture on screen: two, so a jump while one is still busy with the last picture finds the other free.</summary>
+  private const int _FOREGROUND_DECODERS = 2;
+
+  /// <summary>Whether the picture on screen is still being decoded or waiting to be.</summary>
+  /// <remarks>Read by the thumbnail decoders, which start nothing while it is.</remarks>
+  internal bool IsForegroundPending {
+    get {
+      lock (this._gate)
+        return this._wanted.Count > 0 && !this._IsDone(this._wanted[0]);
+    }
   }
 
   /// <summary>Whether nothing wanted is still being decoded or waiting to be.</summary>
@@ -144,6 +188,12 @@ internal sealed class PictureLoader : IDisposable {
       var wanted = new List<FileInfo>(next.Count + 1) { current };
       wanted.AddRange(next);
       this._wanted = wanted;
+
+      // A neighbour being prefetched that has just become the picture on screen is now what somebody
+      // waits for: its decoder gets the priority back that lets the decode spread over the processors.
+      if (this._decoding.TryGetValue(current.FullName, out var decoder))
+        decoder.Priority = ThreadPriority.Normal;
+
       Monitor.PulseAll(this._gate);
     }
   }
@@ -156,6 +206,7 @@ internal sealed class PictureLoader : IDisposable {
       this._recent.Clear();
       this._cached.Clear();
       this._previews.Clear();
+      this._reduced.Clear();
       this._bytes = 0;
     }
 
@@ -163,27 +214,43 @@ internal sealed class PictureLoader : IDisposable {
       picture.Prepared?.Dispose();
   }
 
-  private void _Run(bool preview) {
-    while (this._Take(preview, out var file)) {
+  private void _Run(_Role role) {
+    var preview = role is _Role.Preview or _Role.Reduced;
+    var reduce = role == _Role.Reduced;
+    while (this._Take(role, out var file)) {
       Picture picture;
+      var started = System.Diagnostics.Stopwatch.GetTimestamp();
       try {
-        picture = preview ? _DecodePreview(file) ?? (_Failed(file, null) with { IsPreview = true }) : Decode(file);
+        picture = preview ? _DecodePreview(file, reduce) ?? (_Failed(file, null) with { IsPreview = true }) : Decode(file);
+        var prepareFrom = System.Diagnostics.Stopwatch.GetTimestamp();
         if (picture.Raw != null)
           picture.Prepared = this._prepare(picture.Raw);
+
+        picture.Timings = picture.Timings with {
+          Started = started,
+          Decode = preview ? System.Diagnostics.Stopwatch.GetElapsedTime(started, prepareFrom).TotalMilliseconds : picture.Timings.Decode,
+          Prepare = System.Diagnostics.Stopwatch.GetElapsedTime(prepareFrom).TotalMilliseconds,
+        };
       } catch (Exception ex) {
         picture = _Failed(file, ex.Message);
       }
 
       lock (this._gate) {
-        this._inFlight.Remove((file.FullName, preview));
+        this._inFlight.Remove((file.FullName, role == _Role.Foreground ? _Role.Prefetch : role));
+        if (!preview)
+          this._decoding.Remove(file.FullName);
         if (this._disposed) {
           picture.Prepared?.Dispose();
           return;
         }
 
-        if (preview)
+        if (reduce)
+          this._reduced.Add(file.FullName);
+
+        // A preview found missing is remembered, but never in place of one that was found.
+        if (preview && (picture.Raw != null || !this._previews.ContainsKey(file.FullName)))
           this._previews[file.FullName] = picture;
-        else
+        else if (!preview)
           this._Store(picture);
 
         Monitor.PulseAll(this._gate);
@@ -206,9 +273,9 @@ internal sealed class PictureLoader : IDisposable {
   }
 
   /// <summary>Waits for the most wanted job of its kind not yet done; false once disposed.</summary>
-  /// <param name="previews">Whether the caller is the preview decoder, which takes nothing else.</param>
+  /// <param name="role">What the calling decoder works on.</param>
   /// <param name="file">The file to decode.</param>
-  private bool _Take(bool previews, out FileInfo file) {
+  private bool _Take(_Role role, out FileInfo file) {
     lock (this._gate)
       while (true) {
         if (this._disposed) {
@@ -219,16 +286,33 @@ internal sealed class PictureLoader : IDisposable {
         for (var i = 0; i < this._wanted.Count; ++i) {
           var candidate = this._wanted[i];
           var key = candidate.FullName;
-          if (previews) {
-            if (this._previews.ContainsKey(key) || this._inFlight.Contains((key, true)) || this._IsDone(candidate) || !_MayHavePreview(candidate))
+          if (role == _Role.Preview) {
+            if (this._previews.ContainsKey(key) || this._inFlight.Contains((key, role)) || this._IsDone(candidate) || !_MayHavePreview(candidate))
               continue;
 
-            this._inFlight.Add((key, true));
+            this._inFlight.Add((key, role));
             file = candidate;
             return true;
           }
 
-          if (this._inFlight.Contains((key, false)))
+          if (role == _Role.Reduced) {
+            if (i > 0)
+              break;
+
+            if (this._reduced.Contains(key) || this._previews.TryGetValue(key, out var had) && had.Raw != null
+                || this._inFlight.Contains((key, role)) || this._IsDone(candidate) || !_MayHavePreview(candidate))
+              continue;
+
+            this._inFlight.Add((key, role));
+            file = candidate;
+            return true;
+          }
+
+          // The picture on screen has decoders of its own; the others leave it to them.
+          if ((role == _Role.Foreground) != (i == 0))
+            continue;
+
+          if (this._inFlight.Contains((key, _Role.Prefetch)))
             continue;
 
           // The neighbours wait until the picture on screen is decoded: started together, they
@@ -239,7 +323,12 @@ internal sealed class PictureLoader : IDisposable {
           if (this._IsDone(candidate))
             continue;
 
-          this._inFlight.Add((key, false));
+          this._inFlight.Add((key, _Role.Prefetch));
+          this._decoding[key] = Thread.CurrentThread;
+
+          // A prefetch is background work: below normal priority the decoder keeps it to this thread
+          // rather than spreading it over the pool. Want raises it again if the picture is asked for.
+          Thread.CurrentThread.Priority = role == _Role.Foreground ? ThreadPriority.Normal : ThreadPriority.BelowNormal;
           file = candidate;
           return true;
         }
@@ -285,6 +374,9 @@ internal sealed class PictureLoader : IDisposable {
         node = previous;
       }
 
+      if (this._reduced.Count > 4096)
+        this._reduced.Clear();
+
       // Previews are tiny, but a long walk leaves one per picture passed.
       if (this._previews.Count > 256)
         foreach (var key in new List<string>(this._previews.Keys))
@@ -308,16 +400,25 @@ internal sealed class PictureLoader : IDisposable {
   /// is a cost the window would otherwise pay on every picture.
   /// </remarks>
   internal static Picture Decode(FileInfo file) {
+    var clock = System.Diagnostics.Stopwatch.StartNew();
+    double Lap() {
+      var lap = clock.Elapsed.TotalMilliseconds;
+      clock.Restart();
+      return lap;
+    }
+
     var stamp = _Stamp(file);
     var format = FormatRegistry.DetectFromFile(file);
     var entry = FormatRegistry.GetEntry(format);
 
     RawImage? raw = null;
     var orientation = 1;
+    var read = 0.0;
     if (format == ImageFormat.Jpeg && entry != null) {
       var bytes = File.ReadAllBytes(file.FullName);
       orientation = ExifPeek.Read(bytes).Orientation;
-      raw = entry.LoadRawImageFromBytes(bytes) is { HasEnoughPixelData: true } decoded ? decoded : null;
+      read = Lap();
+      raw = _DecodeJpeg(bytes) is { HasEnoughPixelData: true } decoded ? decoded : null;
     }
 
     raw ??= FormatRegistry.Read(file);
@@ -332,11 +433,53 @@ internal sealed class PictureLoader : IDisposable {
       entry = null;
     }
 
-    return new(file, stamp, format, entry, Upright.Apply(raw, orientation), video, PageService.PageCount(file, entry), false, null);
+    var decode = Lap();
+    var upright = Upright.Apply(raw, orientation);
+    var turned = Lap();
+    var pages = PageService.PageCount(file, entry);
+    return new(file, stamp, format, entry, upright, video, pages, false, null) {
+      Timings = new(0, read, decode, turned, Lap(), 0),
+    };
   }
 
-  /// <summary>The embedded EXIF preview, turned upright, or <c>null</c> when there is none.</summary>
-  private static Picture? _DecodePreview(FileInfo file) {
+  /// <summary>What the registry's JPEG entry decodes, without copying the pixels once more; <c>null</c> where it cannot be decoded.</summary>
+  /// <remarks>
+  /// The registry's decode is the reader followed by <see cref="JpegFile.ToRawImage"/>, which copies
+  /// the pixels so the picture it returns does not share them with the file it was given — seventy
+  /// megabytes for a camera picture, and tens of milliseconds, for a file nobody else holds. Here the
+  /// decoder's buffer becomes the picture's; the metadata is taken from the same conversion run on
+  /// the file without its pixels, so it is the registry's to the letter.
+  /// </remarks>
+  private static RawImage? _DecodeJpeg(byte[] bytes) {
+    try {
+      var jpeg = JpegReader.FromBytes(bytes);
+      if (jpeg.IsGrayscale || jpeg.RgbPixelData is not { } pixels)
+        return JpegFile.ToRawImage(jpeg);
+
+      return new() {
+        Width = jpeg.Width,
+        Height = jpeg.Height,
+        Format = PixelFormat.Rgb24,
+        PixelData = pixels,
+        Metadata = JpegFile.ToRawImage(jpeg with { RgbPixelData = [] }).Metadata,
+      };
+    } catch (Exception ex) when (ex is not OutOfMemoryException) {
+      return null;
+    }
+  }
+
+  /// <summary>A stand-in for the full decode, turned upright, or <c>null</c> when there is none to be had quickly.</summary>
+  /// <param name="file">The JPEG.</param>
+  /// <param name="reduce">Whether a picture without an embedded preview may be decoded at a reduced size instead.</param>
+  /// <remarks>
+  /// The embedded EXIF preview is first choice: it decodes in a millisecond or two. A picture without
+  /// one — anything not straight from a camera — is decoded at an eighth or a quarter of its size, the
+  /// reduction done in the inverse DCT. A progressive file at an eighth needs only its DC scans and
+  /// comes up in a fraction of the time its full decode takes; a sequential one has to be read
+  /// through either way, but skips most of the transform, the upsampling and the conversion, and
+  /// what comes out is small enough to hand to the window at once.
+  /// </remarks>
+  private static Picture? _DecodePreview(FileInfo file, bool reduce) {
     var stamp = _Stamp(file);
     byte[] prefix;
     using (var stream = file.OpenRead()) {
@@ -345,11 +488,57 @@ internal sealed class PictureLoader : IDisposable {
     }
 
     var exif = ExifPeek.Read(prefix);
-    if (!exif.HasPreview)
+    RawImage raw;
+    if (exif.HasPreview)
+      raw = JpegFile.ToRawImage(JpegReader.FromSpan(exif.Preview(prefix)));
+    else if (reduce && _ReducedScale(prefix) is var scale and > 1)
+      raw = JpegFile.ToRawImage(JpegReader.FromSpan(File.ReadAllBytes(file.FullName), scale));
+    else
       return null;
 
-    var raw = Upright.Apply(JpegFile.ToRawImage(JpegReader.FromSpan(exif.Preview(prefix))), exif.Orientation);
+    raw = Upright.Apply(raw, exif.Orientation);
     return new(file, stamp, ImageFormat.Jpeg, FormatRegistry.GetEntry(ImageFormat.Jpeg), raw, null, 1, true, null);
+  }
+
+  /// <summary>Pictures whose longer side is below this decode in full fast enough to need no stand-in.</summary>
+  private const int _REDUCE_FROM = 2048;
+
+  /// <summary>The reduction a stand-in is decoded at, or 1 for none, from the frame header in the file's first bytes.</summary>
+  /// <remarks>
+  /// An eighth for a progressive file, whose DC scans are all an eighth needs; a quarter for a
+  /// sequential one, which costs hardly more than an eighth once the whole stream has to be read anyway,
+  /// unless that still leaves more than a screen's width.
+  /// </remarks>
+  private static int _ReducedScale(ReadOnlySpan<byte> jpeg) {
+    var at = 2;
+    while (at + 9 < jpeg.Length) {
+      if (jpeg[at] != 0xFF)
+        return 1;
+
+      var marker = jpeg[at + 1];
+      if (marker == 0xFF) {
+        ++at;
+        continue;
+      }
+
+      var length = (jpeg[at + 2] << 8) | jpeg[at + 3];
+      if (marker is >= 0xC0 and <= 0xCF and not 0xC4 and not 0xC8 and not 0xCC) {
+        var height = (jpeg[at + 5] << 8) | jpeg[at + 6];
+        var width = (jpeg[at + 7] << 8) | jpeg[at + 8];
+        var longer = Math.Max(width, height);
+        if (longer < _REDUCE_FROM)
+          return 1;
+
+        return marker == 0xC2 || longer / 4 > 2 * _REDUCE_FROM ? 8 : 4;
+      }
+
+      if (marker == 0xDA)
+        return 1;
+
+      at += 2 + length;
+    }
+
+    return 1;
   }
 
   private static Picture _Failed(FileInfo file, string? message)

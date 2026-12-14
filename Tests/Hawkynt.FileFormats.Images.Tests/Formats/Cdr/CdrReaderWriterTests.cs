@@ -268,8 +268,8 @@ public sealed class CdrReaderWriterTests {
     using var stream = new MemoryStream();
     stream.Write(new byte[12]);
 
+    Span<byte> chunkHeader = stackalloc byte[8];
     foreach (var (id, payload) in chunks) {
-      Span<byte> chunkHeader = stackalloc byte[8];
       _Ascii4(id, chunkHeader);
       BinaryPrimitives.WriteUInt32LittleEndian(chunkHeader[4..], checked((uint)payload.Length));
       stream.Write(chunkHeader);

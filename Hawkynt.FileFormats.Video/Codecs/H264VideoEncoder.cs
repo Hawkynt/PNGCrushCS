@@ -238,6 +238,9 @@ public sealed class H264VideoEncoder : IVideoCodecEncoder<H264VideoEncoder> {
     var residualContext = new ResidualContext(this._macroblockWidth, this._macroblockHeight);
     var vectors = new MotionVector[this._macroblockWidth * this._macroblockHeight];
     var usesList0 = new bool[vectors.Length];
+    Span<byte> predY = stackalloc byte[16 * 16];
+    Span<byte> predCb = stackalloc byte[8 * 8];
+    Span<byte> predCr = stackalloc byte[8 * 8];
 
     for (var mbAddr = 0; mbAddr < vectors.Length; ++mbAddr) {
       rbsp.WriteUnsignedExpGolomb(0); // mb_skip_run: explicitly code every P macroblock.
@@ -250,9 +253,6 @@ public sealed class H264VideoEncoder : IVideoCodecEncoder<H264VideoEncoder> {
       rbsp.WriteSignedExpGolomb(motion.X - predictor.X);
       rbsp.WriteSignedExpGolomb(motion.Y - predictor.Y);
 
-      Span<byte> predY = stackalloc byte[16 * 16];
-      Span<byte> predCb = stackalloc byte[8 * 8];
-      Span<byte> predCr = stackalloc byte[8 * 8];
       this._PredictMacroblock(reference, mbX, mbY, motion, predY, predCb, predCr);
       var residual = this._QuantizeMacroblock(
         frame.Samples, predY, predCb, predCr, mbX, mbY, reconstructed);
@@ -281,6 +281,16 @@ public sealed class H264VideoEncoder : IVideoCodecEncoder<H264VideoEncoder> {
     var usesList1 = new bool[count];
     var residualContext = new ResidualContext(this._macroblockWidth, this._macroblockHeight);
     var reconstructed = this._EmptyFrame();
+    Span<byte> y0 = stackalloc byte[16 * 16];
+    Span<byte> cb0 = stackalloc byte[8 * 8];
+    Span<byte> cr0 = stackalloc byte[8 * 8];
+    Span<byte> y1 = stackalloc byte[16 * 16];
+    Span<byte> cb1 = stackalloc byte[8 * 8];
+    Span<byte> cr1 = stackalloc byte[8 * 8];
+    Span<byte> biY = stackalloc byte[16 * 16];
+    Span<byte> predY = stackalloc byte[16 * 16];
+    Span<byte> predCb = stackalloc byte[8 * 8];
+    Span<byte> predCr = stackalloc byte[8 * 8];
 
     for (var mbAddr = 0; mbAddr < count; ++mbAddr) {
       rbsp.WriteUnsignedExpGolomb(0); // mb_skip_run: explicit L0/L1/Bi motion follows.
@@ -291,16 +301,9 @@ public sealed class H264VideoEncoder : IVideoCodecEncoder<H264VideoEncoder> {
       var motion0 = this._SearchMotion(frame.Samples, previous, mbX, mbY, predictor0);
       var motion1 = this._SearchMotion(frame.Samples, future, mbX, mbY, predictor1);
 
-      Span<byte> y0 = stackalloc byte[16 * 16];
-      Span<byte> cb0 = stackalloc byte[8 * 8];
-      Span<byte> cr0 = stackalloc byte[8 * 8];
-      Span<byte> y1 = stackalloc byte[16 * 16];
-      Span<byte> cb1 = stackalloc byte[8 * 8];
-      Span<byte> cr1 = stackalloc byte[8 * 8];
       this._PredictMacroblock(previous, mbX, mbY, motion0, y0, cb0, cr0);
       this._PredictMacroblock(future, mbX, mbY, motion1, y1, cb1, cr1);
 
-      Span<byte> biY = stackalloc byte[16 * 16];
       _Average(y0, y1, biY);
       var cost0 = this._PredictionSad(frame.Samples.Y, mbX * 16, mbY * 16, this._codedWidth, y0, 16, 16);
       var cost1 = this._PredictionSad(frame.Samples.Y, mbX * 16, mbY * 16, this._codedWidth, y1, 16, 16);
@@ -319,9 +322,6 @@ public sealed class H264VideoEncoder : IVideoCodecEncoder<H264VideoEncoder> {
         rbsp.WriteSignedExpGolomb(motion1.Y - predictor1.Y);
       }
 
-      Span<byte> predY = stackalloc byte[16 * 16];
-      Span<byte> predCb = stackalloc byte[8 * 8];
-      Span<byte> predCr = stackalloc byte[8 * 8];
       switch (mode) {
         case BPredictionMode.L0:
           y0.CopyTo(predY);

@@ -436,7 +436,6 @@ public sealed partial class PngOptimizer {
     }
 
     var filterOptimizer = new PngFilterOptimizer(
-      width,
       height,
       filterStride,
       combo.ColorMode is PngColorType.Grayscale or PngColorType.GrayscaleAlpha,
