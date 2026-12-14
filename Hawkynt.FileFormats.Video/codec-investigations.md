@@ -3132,6 +3132,56 @@ Fox Magic's own documentation, or a reverse-engineering write-up that says plain
 and from what, the way this project would need for LOCO, VBLE or Canopus Lossless above.
 
 
+# VSS Wavelet Video Codec (VSSW), carried intact but not decoded
+
+Tracked by [#1504](https://github.com/Hawkynt/PNGCrushCS/issues/1504). VSSW is neither decoded nor
+encoded. What the package does with a VSSW file is demux and remux it, and that part was measured
+against real files.
+
+## What identifies it
+
+The [MultimediaWiki entry](https://wiki.multimedia.cx/index.php/VSS_Wavelet_Video_Codec)
+identifies FourCC `VSSW` and publishes no bitstream syntax. MPlayer's
+[codec status table](http://www.mplayerhq.hu/DOCS/codecs-status.html) lists "VSS Wavelet Video
+Codec", `VSSW`, `vsswlt.dll`, BGR24 output, and the
+[2003 patch that added the Vanguard Software Solutions codecs to MPlayer](http://lists.mplayerhq.hu/pipermail/mplayer-dev-eng/2003-April/017844.html)
+names the same module and notes that it was a time-limited release. The DLL is in the
+[MPlayer binary codec archive](https://samples.mplayerhq.hu/drivers32/newcodecpack/). That is a
+proprietary binary oracle (sourcing rung 2), not source code: nothing of it is included here, and no
+licence-compatible implementation (rung 1) or bitstream description (rungs 3-4) was found.
+
+## What the two real files show
+
+Both files in the [sample archive](https://samples.ffmpeg.org/V-codecs/VSSW/) were downloaded and
+match the archive's published MD5 values:
+
+| Sample | MD5 (published and measured) | Stream | Packets |
+| --- | --- | --- | --- |
+| wlt-1000.avi | `57905d774a656f3434b314b5a0014466` | 640x480, 24 bpp, 29.97 fps, 40-byte `strf` | 300 |
+| wlt-2000.avi | `4a75c47a2496f76efe1ebce1db0a0d96` | 640x480, 24 bpp, 29.97 fps, 40-byte `strf` | 300 |
+
+The package's AVI reader reports the same packet count, every packet size and every keyframe flag
+that `ffprobe -show_packets` reports for both files, and remuxing `wlt-1000.avi` through the AVI
+writer gives a file whose packets `ffmpeg -f framemd5` hashes identically to the original's. The
+registry reports VSSW as neither decodable nor encodable and refuses both by naming the FourCC.
+`VssWaveletContainerTests` keeps the remux contract as a unit test on constructed packets, which are
+deliberately not VSSW frames.
+
+## What is not known
+
+No frame header, entropy coding, wavelet filter, coefficient layout, quantisation, prediction rule,
+legal dimension range or private-data semantics was recovered. The BGR24 output named by MPlayer does
+not settle row orientation, padding or rounding, and no MOV sample-entry mapping is documented
+anywhere.
+
+## What would change the answer
+
+Running `vsswlt.dll` in an isolated 32-bit VfW host (Wine plus an `ICDecompress` harness, or
+MPlayer's VfW loader) against both files to capture per-frame BGR24 hashes, then deriving the frame
+syntax from controlled inputs and documenting it independently of the binary. A writer needs the
+same host to confirm the DLL accepts what is written.
+
+
 ---
 
 ## What is left, by family
