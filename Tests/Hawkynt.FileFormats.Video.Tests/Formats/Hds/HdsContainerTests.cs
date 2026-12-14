@@ -1,8 +1,12 @@
 using System;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
+using System.Xml.Linq;
 using FileFormat.Core;
 using FileFormat.Flv;
 using FileFormat.Hds;
@@ -360,6 +364,107 @@ public sealed class HdsContainerTests {
       _Run($"-i \"{target}\" -f null -");
     } finally {
       directory.Delete(recursive: true);
+    }
+  }
+
+  [Test]
+  [Category("Oracle")]
+  public void Oracle_FfprobeMatchesFfmpegHdsAudioAndVideoPackets() {
+    FFmpegOracle.RequireAvailable();
+    var folder = Directory.CreateTempSubdirectory("hds-av-oracle");
+    try {
+      var source = Path.Combine(folder.FullName, "source.flv");
+      var destination = Path.Combine(folder.FullName, "hds");
+      _Run($"-f lavfi -i testsrc2=size=64x48:rate=5 -f lavfi -i sine=frequency=440:sample_rate=44100 -t 2 -c:v flv -b:v 100k -g 5 -c:a aac -b:a 64k -f flv \"{source}\"");
+      _Run($"-i \"{source}\" -c copy -f hds -min_frag_duration 500000 \"{destination}\"");
+
+      using var probe = _Probe(source);
+      var manifest = new FileInfo(Path.Combine(destination, "index.f4m"));
+      var container = HdsContainer.FromFile(manifest);
+      var streams = HdsContainer.Streams(container);
+      var packets = HdsContainer.ReadPackets(container).ToArray();
+      var expectedStreams = probe.RootElement.GetProperty("streams").EnumerateArray().ToArray();
+      Assert.That(streams.Count, Is.EqualTo(expectedStreams.Length));
+
+      foreach (var expected in expectedStreams) {
+        var index = expected.GetProperty("index").GetInt32();
+        var video = expected.GetProperty("codec_type").GetString() == "video";
+        var stream = streams.Single(s => s.Kind == (video ? MediaStreamKind.Video : MediaStreamKind.Audio));
+        Assert.That(stream.Codec, Is.EqualTo(CodecTag.FromCharacters(video ? "FLV1" : "mp4a")));
+        Assert.That(expected.GetProperty("codec_name").GetString(), Is.EqualTo(video ? "flv1" : "aac"));
+        Assert.That(stream.TimeBase, Is.EqualTo(new Rational(1, 1000)));
+        Assert.That(expected.GetProperty("time_base").GetString(), Is.EqualTo("1/1000"));
+        if (video) {
+          Assert.That(stream.Width, Is.EqualTo(expected.GetProperty("width").GetInt32()));
+          Assert.That(stream.Height, Is.EqualTo(expected.GetProperty("height").GetInt32()));
+          var fps = expected.GetProperty("r_frame_rate").GetString()!.Split('/');
+          Assert.That(stream.FrameRate, Is.EqualTo(new Rational(long.Parse(fps[0], CultureInfo.InvariantCulture), long.Parse(fps[1], CultureInfo.InvariantCulture))));
+        } else {
+          Assert.That(stream.SampleRate, Is.EqualTo(int.Parse(expected.GetProperty("sample_rate").GetString()!, CultureInfo.InvariantCulture)));
+          Assert.That(stream.Channels, Is.EqualTo(expected.GetProperty("channels").GetInt32()));
+        }
+
+        var original = probe.RootElement.GetProperty("packets").EnumerateArray()
+          .Where(p => p.GetProperty("stream_index").GetInt32() == index).ToArray();
+        var actual = packets.Where(p => p.StreamIndex == stream.Index).ToArray();
+        Assert.That(actual.Length, Is.EqualTo(original.Length), stream.Kind.ToString());
+        for (var i = 0; i < original.Length; ++i) {
+          var expectedPacket = original[i];
+          var packet = actual[i];
+          var hash = "MD5:" + Convert.ToHexString(MD5.HashData(packet.Data.Span)).ToLowerInvariant();
+          Assert.Multiple(() => {
+            Assert.That(packet.Data.Length, Is.EqualTo(int.Parse(expectedPacket.GetProperty("size").GetString()!, CultureInfo.InvariantCulture)));
+            Assert.That(hash, Is.EqualTo(expectedPacket.GetProperty("data_hash").GetString()));
+            Assert.That(packet.PresentationTimestamp, Is.EqualTo(expectedPacket.GetProperty("pts").GetInt64()));
+            Assert.That(packet.DecodeTimestamp, Is.EqualTo(expectedPacket.GetProperty("dts").GetInt64()));
+            Assert.That(packet.IsKeyFrame, Is.EqualTo(expectedPacket.GetProperty("flags").GetString()!.Contains('K')));
+          });
+        }
+      }
+
+      var root = XDocument.Load(manifest.FullName).Root!;
+      var duration = double.Parse(root.Element(root.Name.Namespace + "duration")!.Value, CultureInfo.InvariantCulture);
+      Assert.That(HdsContainer.Metadata(container).Duration!.Value.TotalSeconds, Is.EqualTo(duration).Within(0.001));
+
+      var writer = HdsWriter.Create(streams, HdsContainer.Metadata(container));
+      foreach (var packet in packets)
+        writer.WritePacket(packet);
+      var remux = new FileInfo(Path.Combine(folder.FullName, "copy.f4m"));
+      VideoIO.WriteFiles(remux, writer.FinishFiles(remux.Name));
+      var copy = HdsContainer.FromFile(remux);
+      Assert.That(HdsContainer.ReadPackets(copy).Select(p => (p.StreamIndex, Convert.ToHexString(p.Data.Span), p.DecodeTimestamp, p.PresentationTimestamp, p.IsKeyFrame)),
+        Is.EqualTo(packets.Select(p => (p.StreamIndex, Convert.ToHexString(p.Data.Span), p.DecodeTimestamp, p.PresentationTimestamp, p.IsKeyFrame))));
+    } finally {
+      folder.Delete(recursive: true);
+    }
+  }
+
+  private static JsonDocument _Probe(string path) {
+    var name = OperatingSystem.IsWindows() ? "ffprobe.exe" : "ffprobe";
+    var beside = Path.Combine(Path.GetDirectoryName(FFmpegOracle.ExecutablePath!) ?? "", name);
+    var start = new ProcessStartInfo(File.Exists(beside) ? beside : name) {
+      RedirectStandardError = true,
+      RedirectStandardOutput = true,
+      UseShellExecute = false,
+    };
+    foreach (var arg in new[] { "-v", "error", "-show_streams", "-show_packets", "-show_data_hash", "md5", "-of", "json", path })
+      start.ArgumentList.Add(arg);
+    Process process;
+    try {
+      process = Process.Start(start)!;
+    } catch (System.ComponentModel.Win32Exception) {
+      Assert.Inconclusive("ffprobe is unavailable.");
+      throw;
+    }
+    using (process) {
+      var output = process.StandardOutput.ReadToEndAsync();
+      var errors = process.StandardError.ReadToEndAsync();
+      if (!process.WaitForExit(60000)) {
+        process.Kill(entireProcessTree: true);
+        Assert.Fail("ffprobe timed out.");
+      }
+      Assert.That(process.ExitCode, Is.Zero, errors.GetAwaiter().GetResult());
+      return JsonDocument.Parse(output.GetAwaiter().GetResult());
     }
   }
 
