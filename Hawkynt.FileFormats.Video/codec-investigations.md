@@ -3590,3 +3590,33 @@ Next recover a legally accessible original decoder or encoder and an original st
 record version and hashes, establish the host interface, and capture oracle frames.
 Only then derive an independent specification and implement a managed codec. Until that
 evidence exists, no decoder, encoder, mapping, or Viewer support is claimed.
+
+## Microcosm (Mczm) — packet preservation, not pixel decoding
+
+Tracked in [#1544](https://github.com/Hawkynt/PNGCrushCS/issues/1544).
+
+### Evidence and limits
+
+- [Digital Anarchy's discontinued products page](https://digitalanarchy.com/support/discontinued-plugins/) confirms the lossless QuickTime codec and links the last Windows installer ([micro13.zip](https://digitalanarchy.com/downloads/micro13.zip)). The installer link was located, but its binary was not acquired or executed for this investigation.
+- [MultimediaWiki](https://wiki.multimedia.cx/index.php/Microcosm) identifies the case-sensitive `Mczm` tag and 64-bpp RGBA editing use. Its observations about range coding, optional run-length coding and prediction do not specify a frame header, symbol model, predictor, byte order, or state transitions.
+- [MediaInfo's RIFF codec catalogue](https://github.com/MediaArea/MediaInfoLib/blob/master/Source/Resource/Text/DataBase/CodecID_Video_Riff.csv) lists `MCZM`; this is evidence of an identifier, not evidence that QuickTime and VfW configuration are interchangeable.
+- No licence-compatible frame implementation was located. One public sample exists, [`Mczm.mov`](https://samples.mplayerhq.hu/V-codecs/Mczm.mov) (MD5 `c072b079bf2918fbad9c1b6ee2e21e9e`, 320x136, depth 32 in its sample description, 164 packets). The proprietary component is a prospective rung-2 oracle, not code to incorporate. No vendor bytes are redistributed. The container work below is independently implemented from published container descriptions (rung 3).
+- [Apple QuickTime file format](https://developer.apple.com/documentation/quicktime-file-format/video_sample_description) describes the visual sample description. [Matroska codec mappings](https://www.matroska.org/technical/codec_specs.html) define `V_QUICKTIME`; FFmpeg's [Matroska demuxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/matroskadec.c) also recognises QuickTime image descriptions with a size and FourCC. These sources specify container fields, not Mczm compressed frames.
+
+### Container behaviour (specification)
+
+- Given a MOV track with a complete visual sample description whose FourCC is exactly `Mczm`, when demuxed and muxed as MOV, the existing ISO base media reader/writer must preserve the sample entry and opaque packet bytes.
+- Given that same track when muxed to Matroska, use `V_QUICKTIME` and preserve the entire sample description as CodecPrivate; do not manufacture a VfW header. On reading a complete, size-consistent Mczm description of at least 86 bytes from that mapping, recover the original tag and declared depth (big-endian 16-bit field at byte 82). Preserve the private bytes verbatim. Reading takes the FourCC and depth from any complete `V_QUICKTIME` description, as FFmpeg's Matroska demuxer does; writing uses `V_QUICKTIME` only for `Mczm`, a QuickTime-only codec.
+- Given a truncated or size-inconsistent description, do not identify it as a valid Mczm sample entry or read its depth. A MOV writer must not invent a missing Mczm sample description.
+- Given an AVI track tagged `Mczm` or `MCZM` with BITMAPINFOHEADER private bytes, the existing AVI and Matroska VfW paths preserve those bytes and packet payloads without translating them to a QuickTime description.
+- Given a request to decode or encode Mczm pixels, the registry must not claim either capability until the bitstream is recovered. A request to decode must refuse by tag.
+
+Checked against the real `Mczm.mov`: all 164 packets this package demuxes match ffprobe's sizes, key
+flags and MD5s, and its MOV and Matroska remuxes are read back by ffprobe as `Mczm` with the same 164
+packet sizes and MD5s. That checks transport only.
+
+Constructed container tests use arbitrary opaque payloads; they are not valid Mczm frames and cannot establish pixel interoperability. Do not remove the missing-format entry or register a placeholder codec.
+
+### Remaining work
+
+Acquire the vendor component in a suitable isolated Windows/QuickTime environment and determine whether VfW is actually available. Generate or obtain redistributable real Mczm clips and capture full-precision RGBA output (as well as the requested BGR24 comparison), including alpha, odd dimensions, 8/16-bit channels, and successive frames. Record frame layout, coding and inter-frame state from independently derived observations; check those observations against further vectors before implementing managed decode and encode. Check vendor compatibility, external container interoperability, seek/repeat handling, malformed input, and viewer playback/save/conversion. None of these pixel-level claims has been verified.

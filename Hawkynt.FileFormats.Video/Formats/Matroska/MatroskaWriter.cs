@@ -237,6 +237,12 @@ public sealed class MatroskaWriter : IVideoContainerWriter<MatroskaWriter> {
     if (code.EqualsIgnoringCase(CodecTag.FromCharacters("ac-3"))) return "A_AC3";
     if (code.EqualsIgnoringCase(CodecTag.FromCharacters("dts "))) return "A_DTS";
 
+    // Mczm from QuickTime carries a visual sample description, not a BITMAPINFOHEADER.
+    // Keep its complete private data under the container's QuickTime mapping.
+    if (stream.Kind == MediaStreamKind.Video && code.Equals(CodecTag.FromCharacters("Mczm"))
+      && MatroskaReader.TryReadQuickTimeDescription(stream.CodecPrivateData.Span, out var described, out _) && described.Equals(code))
+      return MatroskaReader.QUICKTIME_CODEC_ID;
+
     // Anything else Matroska carries the way FFmpeg does: a VfW video stream as V_MS/VFW/FOURCC with
     // its BITMAPINFOHEADER as CodecPrivate, an ACM sound stream as A_MS/ACM with its WAVEFORMATEX.
     // An AVI stream arrives with exactly those structures; a video stream from anywhere else gets a
