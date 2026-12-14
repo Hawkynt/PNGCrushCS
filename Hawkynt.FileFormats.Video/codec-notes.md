@@ -6074,11 +6074,3 @@ for the evidence and required oracle capture.
 ## 📜 License
 
 LGPL-3.0-or-later.
-
-## ViVD / SoftMedia ViVD V2 — evidence only (issue #1501)
-
-No pixel comparison or encoder measurement was performed. The [investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#vivd--softmedia-vivd-v2-issue-1501)
-records the sample and candidate VfW oracle, their published checksums, and the distinction between
-the `ViVD` and `GXVE` tags. Synthetic AVI transport tests exercise packet/header preservation,
-index flags and explicit registry refusal; they do not establish compressed-frame conformance.
-No encoder or decoder API is registered, so the generated API reference has no new entry.
