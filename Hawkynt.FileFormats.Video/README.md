@@ -384,6 +384,10 @@ opaque packets, which is not codec support. No JPEG 2000 or LCMW alias is assume
 [the LCW2 investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#lead-mcmw-20-lcw2--issue-1451)
 and [#1451](https://github.com/Hawkynt/PNGCrushCS/issues/1451).
 
+| Unregistered codec | Decode | Encode | Oracle | Reason |
+| --- | --- | --- | --- | --- |
+| [CRI P256](https://wiki.multimedia.cx/index.php/CRI_P256) | — | — | — | [Published evidence](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/cri-p256-spec.md) describes B256 symbol expansion, but omits the P256 dictionaries, palette and prediction syntax, packet boundaries and container mapping. The isolated B256 operation is not a frame codec. |
+
 ### Adapted from somebody else's code, and named
 
 RivaTuner Video (RTV1) packet framing is adapted from FFmpeg's LGPL-2.1-or-later decoder by Paul B Mahol (2023); BC1 uses the existing Hap primitives. See [the attribution notice](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/THIRD-PARTY-NOTICE.Rtv1.txt).
