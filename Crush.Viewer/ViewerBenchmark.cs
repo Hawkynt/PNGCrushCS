@@ -34,7 +34,7 @@ internal sealed class ViewerBenchmark {
   private const int _HELD_KEY_STEPS = 60;
   private const int _KEY_REPEAT_MS = 33;
   private const int _PREFETCH_STEPS = 12;
-  private const int _COLD_JUMPS = 6;
+  private const int _COLD_JUMPS = 12;
   private const int _ZOOM_STEPS = 12;
   private const int _PAGE_STEPS = 30;
   private const int _PAGE_CANDIDATES = 40;
@@ -183,11 +183,16 @@ internal sealed class ViewerBenchmark {
     for (var j = 0; j < Math.Min(_COLD_JUMPS, jpegs.Length); ++j) {
       var index = jpegs[jpegs.Length * (2 * j + 1) / (2 * _COLD_JUMPS)];
       var asked = this._Now;
+      var askedAt = Stopwatch.GetTimestamp();
       this._shell.ShowIndex(index);
       await this._Until(() => shown == index, TimeSpan.FromMinutes(1));
       cold.Add(shownAt - asked);
       coldFirst.Add(appearedAt - asked);
-      this._Line($"Cold jump to {this._shell.FileAt(index).Name} ({this._shell.ShownDimensions}): something on screen after {appearedAt - asked:F0} ms, the picture itself after {shownAt - asked:F0} ms");
+      this._Line($"Cold jump to {this._shell.FileAt(index).Name} ({this._shell.ShownDimensions}): something on screen after {appearedAt - asked:F0} ms, the picture itself after {shownAt - asked:F0} ms; load {_LoadAverage()}");
+      if (this._shell.PreviewOnScreen is { } stand && stand.File.FullName == this._shell.FileAt(index).FullName)
+        this._Line($"  preview: {_Stages(stand.Timings, askedAt)}");
+      if (this._shell.PictureOnScreen is { } full && full.File.FullName == this._shell.FileAt(index).FullName)
+        this._Line($"  picture: {_Stages(full.Timings, askedAt)}, handed over {Stopwatch.GetElapsedTime(full.Timings.Finished).TotalMilliseconds - (this._Now - shownAt):F0} ms after it was ready");
       await Task.Delay(1500);
     }
 
@@ -292,6 +297,19 @@ internal sealed class ViewerBenchmark {
         this._ReportStalls("  while turning pages");
         break;
       }
+    }
+  }
+
+  /// <summary>How long a picture waited for a decoder and what each step took, counted from when it was asked for.</summary>
+  private static string _Stages(PictureTimings t, long askedAt)
+    => $"waited {(t.Started - askedAt) * 1000.0 / Stopwatch.Frequency:F0} ms, read {t.Read:F0}, decode {t.Decode:F0}, upright {t.Upright:F0}, pages {t.Pages:F0}, native image {t.Prepare:F0} ms";
+
+  /// <summary>The machine's one-minute load average, where the system reports one.</summary>
+  private static string _LoadAverage() {
+    try {
+      return File.Exists("/proc/loadavg") ? File.ReadAllText("/proc/loadavg").Split(' ')[0] : "n/a";
+    } catch (IOException) {
+      return "n/a";
     }
   }
 

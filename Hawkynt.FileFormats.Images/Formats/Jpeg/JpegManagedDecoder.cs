@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 
 namespace FileFormat.Jpeg;
@@ -113,28 +114,22 @@ internal static class JpegManagedDecoder {
     var width = _Scaled(frame.Width, scaleDenominator);
     var height = _Scaled(frame.Height, scaleDenominator);
 
-    // One component's samples, cropped to what it really covers and brought to the picture's size.
-    byte[] Plane(int ci) {
+    // One component's samples and the part of them the picture covers, padding blocks left in place.
+    JpegPlaneAssembler.Plane Plane(int ci) {
       var comp = frame.Components[ci];
       var size = blockSizes[ci];
       var actualW = ((frame.Width * comp.HSamplingFactor + maxH - 1) / maxH * size + 7) / 8;
       var actualH = ((frame.Height * comp.VSamplingFactor + maxV - 1) / maxV * size + 7) / 8;
-      var plane = _CropPlane(planes[ci], componentData[ci].WidthInBlocks * size, componentData[ci].HeightInBlocks * size, actualW, actualH);
-      return actualW == width && actualH == height
-        ? plane
-        : JpegColorConverter.Upsample(plane, actualW, actualH, width, height);
+      return new(planes[ci], componentData[ci].WidthInBlocks * size, actualW, actualH);
     }
 
-    byte[] rgbPixelData;
-    if (frame.Components.Length == 4) {
-      // Four planes are ink, not colour. Taking the first three as luma and chroma and dropping the
-      // fourth — which is what happened before — throws the black plate away.
-      rgbPixelData = JpegColorConverter.YcckOrCmykToRgb(
-        Plane(0), Plane(1), Plane(2), Plane(3), width, height, _AdobeTransform(image));
-    } else if (isGrayscale)
-      rgbPixelData = JpegColorConverter.GrayscaleToRgb(Plane(0), width, height);
-    else
-      rgbPixelData = JpegColorConverter.YCbCrToRgb(Plane(0), Plane(1), Plane(2), width, height);
+    // Four planes are ink, not colour. Taking the first three as luma and chroma and dropping the
+    // fourth — which is what happened before — throws the black plate away.
+    var rgbPixelData = frame.Components.Length == 4
+      ? JpegPlaneAssembler.ToRgb([Plane(0), Plane(1), Plane(2), Plane(3)], JpegPlaneAssembler.Model.Ink, _AdobeTransform(image), width, height)
+      : isGrayscale
+        ? JpegPlaneAssembler.ToRgb([Plane(0)], JpegPlaneAssembler.Model.Grey, 0, width, height)
+        : JpegPlaneAssembler.ToRgb([Plane(0), Plane(1), Plane(2)], JpegPlaneAssembler.Model.YCbCr, 0, width, height);
 
     return new JpegFile {
       Width = width,
@@ -281,6 +276,9 @@ internal static class JpegManagedDecoder {
     // file desynchronised every such scan at its first restart marker.
     var restartInterval = 0;
 
+    // A progressive file's scans are gathered and decoded at the end, side by side where they can be.
+    var scans = frame.IsProgressive ? new List<JpegProgressiveScans.Scan>() : null;
+
     while (pos < data.Length - 1) {
       if (data[pos] != 0xFF) {
         ++pos;
@@ -319,12 +317,12 @@ internal static class JpegManagedDecoder {
         // Decode entropy data
         if (frame.IsProgressive && scanHeader.SpectralStart > 0 && _OnlyDcWanted(frame, scanHeader, dcOnly)) {
           // An AC scan contributes nothing to a DC-only picture.
-        } else if (frame.IsProgressive)
-          JpegProgressiveDecoder.DecodeScan(
-            data, entropyStart, frame, scanHeader,
-            image.DcHuffmanTables, image.AcHuffmanTables,
-            componentData, restartInterval);
-        else
+        } else if (scans != null)
+          scans.Add(new(entropyStart, scanHeader, (JpegHuffmanTable[])image.DcHuffmanTables.Clone(), (JpegHuffmanTable[])image.AcHuffmanTables.Clone(), restartInterval));
+        else if (!JpegParallelBaseline.TryDecode(
+                   data, entropyStart, frame, scanHeader,
+                   image.DcHuffmanTables, image.AcHuffmanTables,
+                   componentData, restartInterval))
           JpegBaselineDecoder.Decode(
             data, entropyStart, frame, scanHeader,
             image.DcHuffmanTables, image.AcHuffmanTables,
@@ -347,6 +345,9 @@ internal static class JpegManagedDecoder {
 
       pos += segLen;
     }
+
+    if (scans != null)
+      JpegProgressiveScans.Decode(data, frame, scans, componentData);
   }
 
   /// <summary>Whether every component a scan carries is one whose AC coefficients go unused.</summary>
@@ -362,9 +363,6 @@ internal static class JpegManagedDecoder {
 
     return true;
   }
-
-  /// <summary>How many samples a plane needs before its inverse DCT is spread over threads.</summary>
-  private const int _PARALLEL_IDCT_SAMPLES = 1 << 20;
 
   /// <summary>Runs inverse DCT on every block of every component, producing one spatial byte plane per component.</summary>
   /// <param name="blockSizes">Samples each component's blocks produce along an edge: 8 for full size, 4, 2 or 1 for a reduction.</param>
@@ -411,7 +409,7 @@ internal static class JpegManagedDecoder {
       // A reduced plane is too little work to be worth handing out: at an eighth a photograph's
       // blocks transform in a few milliseconds, less than waking the pool's threads costs, and a
       // caller decoding thumbnails already keeps every core busy with pictures of its own.
-      if (plane.Length < _PARALLEL_IDCT_SAMPLES)
+      if (!JpegParallel.Spread(plane.Length))
         for (var by = 0; by < compData.HeightInBlocks; ++by)
           TransformRow(by);
       else

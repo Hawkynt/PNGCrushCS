@@ -55,6 +55,7 @@
     <Compile Include="..\..\Crush.Viewer\ThumbnailCache.cs" Link="Viewer\ThumbnailCache.cs" />
     <Compile Include="..\..\Crush.Viewer\ThumbnailDecoder.cs" Link="Viewer\ThumbnailDecoder.cs" />
     <Compile Include="..\..\Crush.Viewer\ThumbnailLoader.cs" Link="Viewer\ThumbnailLoader.cs" />
+    <Compile Include="..\..\Crush.Viewer\BackgroundPriority.cs" Link="Viewer\BackgroundPriority.cs" />
     <Compile Include="..\..\Crush.Viewer\Upright.cs" Link="Viewer\Upright.cs" />
   </ItemGroup>
 
