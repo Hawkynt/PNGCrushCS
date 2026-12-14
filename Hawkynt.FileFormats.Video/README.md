@@ -445,11 +445,6 @@ and [#1537](https://github.com/Hawkynt/PNGCrushCS/issues/1537).
 
 **[Microsoft Office Camcorder Video (CGDI)](https://wiki.multimedia.cx/index.php/Microsoft_Camcorder_Video)** — AVI packets can be demuxed and inspected as length-prefixed drawing-command records, not decoded to pixels. The proprietary GDI/WINUSER replay, argument layouts and state transitions are not fully specified; a managed decoder and compatible encoder are not registered. See the [record specification and outstanding evidence](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Cgdi/SPEC.md) and [#1521](https://github.com/Hawkynt/PNGCrushCS/issues/1521). No vendor-oracle comparison has been performed.
 
-Strathclyde Compression Transform ([`SCT4`](https://wiki.multimedia.cx/index.php/SCT4)) remains
-unsupported for picture decoding and encoding: the published algorithm does not establish the
-packet grammar or supply the trained codebooks, and no usable vendor oracle was recovered.
-Opaque AVI/VfW packet handling is separate from picture support; see the
-[investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#strathclyde-compression-transform-sct4).
 
 ### Adapted from somebody else's code, and named
 
