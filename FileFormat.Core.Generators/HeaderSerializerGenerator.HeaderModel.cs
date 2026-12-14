@@ -2,7 +2,7 @@ namespace FileFormat.Core.Generators;
 
 public sealed partial class HeaderSerializerGenerator {
   private sealed class HeaderModel(
-    string ns,
+    string? ns,
     string name,
     string accessibility,
     bool isReadOnly,
@@ -14,7 +14,7 @@ public sealed partial class HeaderSerializerGenerator {
     int declaredStructSize = -1,
     string classEndianness = "Little",
     bool isSequential = false) {
-    public string Namespace { get; } = ns;
+    public string? Namespace { get; } = ns;
     public string Name { get; } = name;
     public string Accessibility { get; } = accessibility;
     public bool IsReadOnly { get; } = isReadOnly;
