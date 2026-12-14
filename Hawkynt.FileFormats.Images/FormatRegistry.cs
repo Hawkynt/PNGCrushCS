@@ -303,10 +303,17 @@ public static class FormatRegistry {
 
   /// <summary>Identify a format from raw header bytes by walking the priority-sorted magic-byte table.
   /// Returns <see cref="ImageFormat.Unknown"/> if no match.</summary>
-  public static ImageFormat DetectFromBytes(ReadOnlySpan<byte> header) {
+  public static ImageFormat DetectFromBytes(ReadOnlySpan<byte> header) => _DetectFromBytes(header, null);
+
+  /// <summary>As <see cref="DetectFromBytes(ReadOnlySpan{byte})"/>, handing <paramref name="owned"/> to the
+  /// signature matchers that need an array instead of copying the header into one.</summary>
+  /// <param name="header">The bytes to identify.</param>
+  /// <param name="owned">An array holding exactly <paramref name="header"/> that nobody else sees, or
+  /// <c>null</c>. A whole file read only to be identified would otherwise be copied once more.</param>
+  private static ImageFormat _DetectFromBytes(ReadOnlySpan<byte> header, byte[]? owned) {
     if (header.Length < 2) return ImageFormat.Unknown;
 
-    byte[]? headerArray = null;
+    byte[]? headerArray = owned;
     foreach (var entry in _signatureEntries) {
       if (entry.MatchesSignature != null) {
         headerArray ??= header.ToArray();
@@ -442,7 +449,8 @@ public static class FormatRegistry {
       return resolved;
 
     // Magic bytes first: they describe the file rather than its name.
-    var byMagic = DetectFromBytes(File.ReadAllBytes(file.FullName));
+    var bytes = File.ReadAllBytes(file.FullName);
+    var byMagic = _DetectFromBytes(bytes, bytes);
     if (byMagic != ImageFormat.Unknown && GetEntry(byMagic)?.LoadRawImage(file) is { } decoded && decoded.HasEnoughPixelData)
       return decoded;
 
