@@ -3,7 +3,7 @@ using System.Buffers.Binary;
 using System.Linq;
 using FileFormat.Core;
 
-namespace FileFormat.Cdxl.Tests;
+namespace FileFormat.CdxlVideo.Tests;
 
 /// <summary>
 /// CDXL's demuxing behaviour: how a chunk's own header sizes its video and audio packets, how many

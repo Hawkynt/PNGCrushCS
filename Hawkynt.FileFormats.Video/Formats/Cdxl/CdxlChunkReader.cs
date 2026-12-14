@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using FileFormat.Core;
 
-namespace FileFormat.Cdxl;
+namespace FileFormat.CdxlVideo;
 
 /// <summary>
 /// Splits a Commodore CDXL file (the Amiga CDTV's own motion-video format) into the flat run of chunks
