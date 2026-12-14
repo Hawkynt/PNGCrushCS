@@ -57,6 +57,14 @@ public sealed class Pvw2ContainerTests {
     var backToAvi = VideoIO.Mux<AviWriter>([fromMkv], VideoFormatRegistry.ReadPackets(mkv));
     var back = _AssertPreserved(backToAvi, tag, format, payloads);
     Assert.That(back.BitsPerPixel, Is.EqualTo(bitsPerPixel));
+
+    // No PVW2 decoder or encoder exists: both are refused by name, never answered with pictures.
+    Assert.Multiple(() => {
+      Assert.That(VideoFormatRegistry.CanDecode(fromAvi), Is.False);
+      Assert.That(VideoFormatRegistry.CanEncode(fromAvi), Is.False);
+      Assert.That(Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.CreateDecoder(fromAvi))!.Message, Does.Contain("PVW2"));
+      Assert.That(Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.CreateEncoder(fromAvi))!.Message, Does.Contain("PVW2"));
+    });
   }
 
   private static MediaStreamInfo _AssertPreserved(byte[] container, CodecTag tag, byte[] format, byte[][] payloads) {
