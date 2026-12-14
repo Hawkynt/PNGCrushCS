@@ -1092,7 +1092,7 @@ Cinema/phone camera raw video codecs and containers. Tracked in [#528](https://g
 
 | Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
-| Apple ProRes RAW | Codec | `.mov` | decode + encode | partial (decoder; encoder and oracle validation outstanding) | medium | [#1550](https://github.com/Hawkynt/PNGCrushCS/issues/1550) |
+| Apple ProRes RAW | Codec | `.mov` | decode + encode | partial (decoder, checked against FFmpeg on RAW HQ; encoder outstanding) | medium | [#1550](https://github.com/Hawkynt/PNGCrushCS/issues/1550) |
 | Blackmagic RAW codec | Codec | `.braw` | decode + encode | missing | medium | [#1552](https://github.com/Hawkynt/PNGCrushCS/issues/1552) |
 | REDCODE RAW | Codec | `.r3d` | decode + encode | missing | medium | [#1554](https://github.com/Hawkynt/PNGCrushCS/issues/1554) |
 | Blackmagic RAW (.braw) | Container | `.braw` | demux + mux | missing | medium | [#1551](https://github.com/Hawkynt/PNGCrushCS/issues/1551) |
