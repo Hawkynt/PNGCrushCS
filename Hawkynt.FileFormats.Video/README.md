@@ -423,6 +423,7 @@ Where each one stopped, and what closed it, stays on record in
 | [DPS Perception (CFCC)](https://wiki.multimedia.cx/index.php/DPS_Perception) | — | — | — | The AVI packets reference media outside the file (a frame number and a Windows path to a `.PVD` file in the only public sample); the picture coding and the external file layout are undocumented. AVI demux keeps the FourCC, format bytes and packets; decode and encode are refused by name. See [CFCC evidence](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/CFCC.md) and [#1433](https://github.com/Hawkynt/PNGCrushCS/issues/1433). | [FFmpeg sample archive (Frame4.avi)](https://samples.ffmpeg.org/V-codecs/CFCC/) |
 | [CRI P256](https://wiki.multimedia.cx/index.php/CRI_P256) | — | — | — | Nintendo DS Sofdec's paletted codec. CRI's articles describe its B256 byte-to-symbol-sequence entropy coding, but not the real dictionaries, palette and prediction syntax, packet boundaries or container mapping, and no reference decoder or verified sample exists. See [investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#cri-p256-nintendo-ds-sofdec). | [Evidence](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/cri-p256-spec.md) |
 | [MSU Lossless Video Codec](https://wiki.multimedia.cx/index.php/MSU_Lossless_Video) (`MSUD`) | — | — | — | The proprietary vendor codec has two undocumented compression generations; neither packet syntax nor prediction/entropy coding is published. AVI and generic container packet handling do not imply pixel decoding. No encoder can be claimed before vendor interoperability is established. See the [MSUD investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#msu-lossless-video-codec-msud). | [MultimediaWiki: MSU Lossless Video](https://wiki.multimedia.cx/index.php/MSU_Lossless_Video) |
+| [Eyestream 7 (ES07)](https://wiki.multimedia.cx/index.php/Eyestream_7_Codec) | — | — | — | Proprietary frame syntax and trustworthy decoder output are not established; AVI and Matroska carry its packets opaquely. See [investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#eyestream-7-es07--issue-1438) and [#1438](https://github.com/Hawkynt/PNGCrushCS/issues/1438). | [DirectShow decoder notes (corrupted output reported)](https://wiki.multimedia.cx/index.php/User:Compn#codecs_with_problems_loading) |
 
 Microcosm (`Mczm`, [#1544](https://github.com/Hawkynt/PNGCrushCS/issues/1544)) remains unavailable for pixel decoding and encoding: no complete frame specification or executable oracle has been verified. MOV sample descriptions and opaque packets can be remuxed, including through Matroska's `V_QUICKTIME` mapping; the AVI/VfW path retains its own bitmap header. This is container support only, not a registered codec. See [the investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#microcosm-mczm--packet-preservation-not-pixel-decoding).
 
@@ -448,7 +449,6 @@ packet syntax and reference output are not recovered. AVI and Matroska's VfW wra
 opaque packets, which is not codec support. No JPEG 2000 or LCMW alias is assumed. See
 [the LCW2 investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#lead-mcmw-20-lcw2--issue-1451)
 and [#1451](https://github.com/Hawkynt/PNGCrushCS/issues/1451).
-
 **IgCodec (`IGC1`, `IGC2`, `IGC3`, `IGC4`)** — decode and encode unsupported. The
 existing AVI and QuickTime readers preserve the tag, stream description and opaque packets;
 AVI-to-Matroska VfW remuxing also preserves the bitmap header. This is container handling only.
@@ -487,9 +487,6 @@ and [issue #1479](https://github.com/Hawkynt/PNGCrushCS/issues/1479) for the rem
 
 Matrox MPEG-2 elementary I-frame-only (`MMIF`, [#1454](https://github.com/Hawkynt/PNGCrushCS/issues/1454)) remains unregistered. AVI can carry its tag and opaque data, but its packet framing and vendor output have not been established; the ordinary MPEG-2 encoder is not an intra-only MMIF writer. See the [MMIF investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/mmif-investigation.md) for the evidence and required oracle work.
 
-| Codec | Decode | Encode | Oracle | Notes |
-| --- | --- | --- | --- | --- |
-| [Eyestream 7 (ES07)](https://wiki.multimedia.cx/index.php/Eyestream_7_Codec) | No | No | None | AVI and Matroska packet transport only; proprietary frame syntax and reliable decoder output are not established. See the [investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#eyestream-7-es07--issue-1438) and [#1438](https://github.com/Hawkynt/PNGCrushCS/issues/1438). |
 
 ### Adapted from somebody else's code, and named
 
