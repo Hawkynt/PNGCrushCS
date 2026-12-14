@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using FileFormat.Core;
 
-namespace FileFormat.Cdxl;
+namespace FileFormat.CdxlVideo;
 
 /// <summary>
 /// A Commodore CDXL file (the Amiga CDTV's own motion-video format, and later the AGA machines') taken

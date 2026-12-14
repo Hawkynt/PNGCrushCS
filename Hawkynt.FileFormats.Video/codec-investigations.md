@@ -1872,7 +1872,7 @@ decode to FFmpeg's pictures on every public film read; `codec-notes.md` has the 
 one FFmpeg quirk that took finding.
 
 SVQ3 — Sorenson Vector Quantizer 3, FourCC `SVQ3` — sits differently from SVQ1: this package already
-carries a verified H.264 decoder (`Codecs/H264/`), and every account of SVQ3 agrees it is a variant of
+carries a verified H.264 decoder (`Codecs/H264/` of the image package), and every account of SVQ3 agrees it is a variant of
 that same family — the reason to look at it at all. What stops it is not a shortage of shared machinery;
 it is that the parts where SVQ3 diverges from H.264 are exactly the parts nobody has published
 independently of the one implementation that reverse-engineered them.
