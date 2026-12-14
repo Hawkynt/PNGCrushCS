@@ -332,12 +332,13 @@ the missing piece existed nowhere but an implementation. Reading a licence-compa
 is what closed them. The entries recording why they could not be closed the other way are kept,
 because that reasoning still holds for everything reached without one.
 
-FFmpeg is not the only source. The H.264 decoder's CABAC engine — `Codecs/H264/`, the arithmetic
-decoder and its context tables — is adapted from
+FFmpeg is not the only source. The H.264 decoder's CABAC engine — the arithmetic decoder and its
+context tables in `Codecs/H264/` of the image package, which carries the H.264 core so AVCI stills
+can use it too — is adapted from
 [OxideAV/oxideav-h264](https://github.com/OxideAV/oxideav-h264)'s `src/cabac.rs` and
 `src/cabac_ctx.rs`, under the MIT licence. A verbatim copy of that licence and the statement of what
 was taken sit beside the code in
-[`Codecs/H264/THIRD-PARTY-NOTICE.OxideAV.txt`](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/H264/THIRD-PARTY-NOTICE.OxideAV.txt),
+[`Codecs/H264/THIRD-PARTY-NOTICE.OxideAV.txt`](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Codecs/H264/THIRD-PARTY-NOTICE.OxideAV.txt),
 which is where the licence requires it to be rather than only here.
 
 ## 🚀 Quick start
