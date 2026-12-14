@@ -328,6 +328,43 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void CreatureShockAvsOpensSeeksAndConvertsWithoutLosingRepresentableColours() {
+    using var scratch = new ScratchFolder("video-creature-shock-avs");
+    var pictures = new[] {
+      ViewerTestPictures.Flat(318, 198, 255, 0, 0),
+      ViewerTestPictures.Flat(318, 198, 0, 255, 0),
+      ViewerTestPictures.Flat(318, 198, 0, 0, 255),
+    };
+    var requested = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("avs "),
+      Width = 318, Height = 198, TimeBase = new Rational(1, 15), FrameRate = new Rational(15, 1),
+    };
+    var encoder = VideoFormatRegistry.CreateEncoder(requested);
+    var packets = new List<CodedPacket>();
+    for (var i = 0; i < pictures.Length; ++i) {
+      Assert.That(encoder.TryEncode(pictures[i], i, out var packet), Is.True);
+      packets.Add(packet);
+    }
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.avs"));
+    File.WriteAllBytes(file.FullName, VideoFormatRegistry.Mux(VideoFormat.CreatureShockAvs, [encoder.DescribeStream()], packets));
+    var video = VideoService.Open(file);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.FrameCount, Is.EqualTo(pictures.Length));
+    Assert.That(video.Frame(2)!.ToRgb24(), Is.EqualTo(pictures[2].ToRgb24()));
+    Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(pictures[0].ToRgb24()));
+
+    var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.avi"));
+    var converted = VideoService.Convert(file, VideoFormat.Avi, CodecTag.FromCharacters("HFYU"), avi, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    Assert.That(_Frames(avi), Is.EqualTo(pictures.Select(static p => p.ToRgb24()).ToList()));
+
+    var avs = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avs"));
+    var back = VideoService.Convert(avi, VideoFormat.CreatureShockAvs, CodecTag.FromCharacters("avs "), avs, overwrite: false);
+    Assert.That(back.Succeeded, Is.True, back.Message);
+    Assert.That(_Frames(avs), Is.EqualTo(pictures.Select(static p => p.ToRgb24()).ToList()));
+  }
+
+  [Test]
   public void AVideoOpensWithOneFramePerPictureAndItsOwnFrameRate() {
     using var scratch = new ScratchFolder("video-open");
     var (file, pictures) = _Film(scratch.Directory, "clip.avi");
