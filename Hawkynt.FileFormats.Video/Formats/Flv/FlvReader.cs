@@ -152,6 +152,7 @@ public static class FlvReader {
       AudioStream = audio,
       VideoStream = video,
       DataStream = script,
+      PreserveAudioHeaders = includeTimedData,
     };
   }
 
@@ -166,6 +167,7 @@ public static class FlvReader {
     public MediaStreamKind Kind;
     public int Code = -1;
     public ReadOnlyMemory<byte> Configuration;
+    public ReadOnlyMemory<byte> AudioHeader;
   }
 
   /// <summary>
@@ -227,7 +229,7 @@ public static class FlvReader {
     for (var i = 0; i < order.Count; ++i)
       streams[i] = order[i].Kind switch {
         MediaStreamKind.Video => _VideoStream(order[i], announced),
-        MediaStreamKind.Audio => _AudioStream(order[i]),
+        MediaStreamKind.Audio => _AudioStream(order[i], includeTimedData, announced),
         _ => new() { Index = i, Kind = MediaStreamKind.Data, Codec = CodecTag.FromCharacters("AMF0"), TimeBase = _TIME_BASE },
       };
 
@@ -273,8 +275,10 @@ public static class FlvReader {
       order.Add(audio);
     }
 
-    if (audio.Code < 0)
+    if (audio.Code < 0) {
       audio.Code = payload[0] >> 4;
+      audio.AudioHeader = tag.Data[..1];
+    }
 
     // The AAC audio specific config, for the same reason the AVC one is taken: ffprobe reports it as
     // extradata and counts the packets from the tag after it.
@@ -305,15 +309,41 @@ public static class FlvReader {
     };
   }
 
-  private static MediaStreamInfo _AudioStream(_Draft draft)
-    => new() {
+  private static MediaStreamInfo _AudioStream(_Draft draft, bool hds, Amf0Value? metadata) {
+    var rate = 0;
+    var channels = 0;
+    var bits = 0;
+    if (hds && !draft.AudioHeader.IsEmpty) {
+      var header = draft.AudioHeader.Span[0];
+      if (draft.Code == _AAC_FORMAT) {
+        // AAC ignores the legacy rate/channel bits; use the manifest's stated geometry.
+        rate = _Whole(metadata?["audiosamplerate"]);
+        bits = _Whole(metadata?["audiosamplesize"]);
+        if (metadata?["stereo"] is { Kind: Amf0Kind.Boolean or Amf0Kind.Number } stereo)
+          channels = stereo.Number != 0 ? 2 : 1;
+      } else {
+        rate = draft.Code switch {
+          4 or 11 => 16000,
+          5 or 14 => 8000,
+          _ => 44100 >> (3 - ((header >> 2) & 3)),
+        };
+        channels = draft.Code is 4 or 5 or 11 ? 1 : (header & 1) + 1;
+        bits = draft.Code is 0 or 3 && (header & 2) == 0 ? 8 : 16;
+      }
+    }
+    return new() {
       Index = draft.Index,
       Kind = MediaStreamKind.Audio,
       Codec = _AudioCodec(draft.Code),
       Handler = draft.Code < 0 ? CodecTag.None : new((uint)draft.Code),
       TimeBase = _TIME_BASE,
+      SampleRate = rate,
+      Channels = channels,
+      BitsPerSample = bits,
       CodecPrivateData = draft.Configuration,
+      ContainerPrivateData = hds && draft.Code != _AAC_FORMAT ? draft.AudioHeader : ReadOnlyMemory<byte>.Empty,
     };
+  }
 
   // ------------------------------------------------------------------------------------------
   // Packets
@@ -348,12 +378,12 @@ public static class FlvReader {
       if (index < 0 || (onlyStream != null && index != onlyStream))
         continue;
 
-      if (_TryPacket(tag, index, out var packet))
+      if (_TryPacket(tag, index, container.PreserveAudioHeaders, out var packet))
         yield return packet;
     }
   }
 
-  private static bool _TryPacket(FlvTag tag, int index, out CodedPacket packet) {
+  private static bool _TryPacket(FlvTag tag, int index, bool preserveAudioHeaders, out CodedPacket packet) {
     packet = default;
 
     var payload = tag.Data.Span;
@@ -411,7 +441,8 @@ public static class FlvReader {
         return false;
 
       start = _AAC_PREFIX;
-    }
+    } else if (preserveAudioHeaders)
+      containerPrivate = tag.Data[..1];
 
     // A tag holding its header and nothing else carries no coded bytes. ffprobe does not invent a
     // packet for one, and neither does the AVI reader for a zero-length chunk.
@@ -635,7 +666,7 @@ public static class FlvReader {
   /// other reader would ever produce; the number is reported instead and stays readable in
   /// <see cref="MediaStreamInfo.Handler"/> either way.
   /// </remarks>
-  private static CodecTag _AudioCodec(int code)
+  internal static CodecTag _AudioCodec(int code)
     => code switch {
       2 or 14 => CodecTag.FromCharacters(".mp3"),
       3 => CodecTag.FromCharacters("sowt"),

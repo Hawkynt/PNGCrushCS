@@ -99,6 +99,18 @@ internal static class Amf0Writer {
           properties.Add(("framerate", output => _WriteNumber(output, (double)rate.Numerator / rate.Denominator)));
         break;
       }
+    if (streams != null)
+      foreach (var stream in streams) {
+        if (stream.Kind != MediaStreamKind.Audio)
+          continue;
+        if (stream.SampleRate > 0)
+          properties.Add(("audiosamplerate", output => _WriteNumber(output, stream.SampleRate)));
+        if (stream.BitsPerSample > 0)
+          properties.Add(("audiosamplesize", output => _WriteNumber(output, stream.BitsPerSample)));
+        if (stream.Channels is 1 or 2)
+          properties.Add(("stereo", output => { output.WriteByte(1); output.WriteByte(stream.Channels == 2 ? (byte)1 : (byte)0); }));
+        break;
+      }
 
     var written = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     foreach (var entry in metadata.TextEntries) {

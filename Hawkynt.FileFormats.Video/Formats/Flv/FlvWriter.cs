@@ -44,11 +44,13 @@ public sealed class FlvWriter : IVideoContainerWriter<FlvWriter> {
           break;
         case MediaStreamKind.Audio when !audioSeen:
           audioSeen = true;
-          this._formats[i] = _AudioFormat(stream);
-          if (this._formats[i] != 10)
+          this._formats[i] = _AudioFormat(stream, includeTimedData);
+          if (this._formats[i] != 10 && !includeTimedData)
             throw new NotSupportedException("This FLV writer currently emits AAC audio; other FLV audio mappings need sample-rate/channel fields the stream model does not preserve.");
-          if (stream.CodecPrivateData.IsEmpty)
+          if (this._formats[i] == 10 && stream.CodecPrivateData.IsEmpty)
             throw new NotSupportedException("FLV AAC needs an AudioSpecificConfig in CodecPrivateData.");
+          if (this._formats[i] != 10)
+            _ = _OriginalAudioHeader(stream, this._formats[i], default);
           break;
         case MediaStreamKind.Data when includeTimedData && !dataSeen:
           if (!stream.Codec.EqualsIgnoringCase(CodecTag.FromCharacters("AMF0")))
@@ -143,7 +145,14 @@ public sealed class FlvWriter : IVideoContainerWriter<FlvWriter> {
       }
       this._WriteTag(9, checked((uint)timestamp), body);
     } else {
-      body = _AacBody(stream, packet, sequenceHeader: false);
+      var format = this._formats[packet.StreamIndex];
+      if (format == 10)
+        body = _AacBody(stream, packet, sequenceHeader: false);
+      else {
+        body = new byte[packet.Data.Length + 1];
+        body[0] = _OriginalAudioHeader(stream, format, packet.ContainerPrivateData);
+        packet.Data.CopyTo(body.AsMemory(1));
+      }
       this._WriteTag(8, checked((uint)timestamp), body);
     }
   }
@@ -207,11 +216,53 @@ public sealed class FlvWriter : IVideoContainerWriter<FlvWriter> {
     throw new NotSupportedException($"FLV has no original-header video codec number for '{stream.Codec}'.");
   }
 
-  private static int _AudioFormat(MediaStreamInfo stream) {
+  private static int _AudioFormat(MediaStreamInfo stream, bool hds) {
+    if (hds && stream.ContainerPrivateData.Length == 1) {
+      var format = stream.ContainerPrivateData.Span[0] >> 4;
+      if (stream.Codec.EqualsIgnoringCase(FlvReader._AudioCodec(format)))
+        return format;
+    }
     if (stream.Handler.Value is > 0 and <= 15)
       return (int)stream.Handler.Value;
     if (stream.Codec.EqualsIgnoringCase(CodecTag.FromCharacters("mp4a")))
       return 10;
+    if (hds) {
+      if (stream.Codec.EqualsIgnoringCase(CodecTag.FromCharacters(".mp3"))) return stream.SampleRate == 8000 ? 14 : 2;
+      if (stream.Codec.EqualsIgnoringCase(CodecTag.FromCharacters("sowt"))) return 3;
+      if (stream.Codec.EqualsIgnoringCase(CodecTag.FromCharacters("alaw"))) return 7;
+      if (stream.Codec.EqualsIgnoringCase(CodecTag.FromCharacters("ulaw"))) return 8;
+    }
     throw new NotSupportedException($"FLV has no supported audio mapping for '{stream.Codec}'.");
+  }
+
+  private static byte _OriginalAudioHeader(MediaStreamInfo stream, int format, ReadOnlyMemory<byte> packetHeader) {
+    var saved = packetHeader.IsEmpty ? stream.ContainerPrivateData : packetHeader;
+    if (!saved.IsEmpty) {
+      if (saved.Length != 1 || saved.Span[0] >> 4 != format)
+        throw new NotSupportedException("HDS audio container header does not match the declared SoundFormat.");
+      return saved.Span[0];
+    }
+    if (format is not (1 or 2 or 3 or 4 or 5 or 6 or 7 or 8 or 11 or 14))
+      throw new NotSupportedException($"HDS SoundFormat {format} requires its original header for opaque packet copy.");
+    if (stream.Channels is not (1 or 2) || format == 3 && stream.BitsPerSample is not (8 or 16))
+      throw new NotSupportedException("HDS original audio header needs a representable channel count and PCM sample size.");
+
+    var rate = stream.SampleRate switch {
+      5512 or 5513 => 0,
+      11025 => 1,
+      22050 => 2,
+      44100 => 3,
+      _ => -1,
+    };
+    if (format is 4 or 5 or 11 or 14) {
+      var expectedRate = format is 4 or 11 ? 16000 : 8000;
+      if (stream.SampleRate != expectedRate || stream.Channels != 1)
+        throw new NotSupportedException($"HDS SoundFormat {format} requires mono {expectedRate} Hz.");
+      rate = 0;
+    }
+    if (rate < 0)
+      throw new NotSupportedException($"HDS SoundFormat {format} cannot signal {stream.SampleRate} Hz without an original header.");
+    var size = format == 3 && stream.BitsPerSample == 8 ? 0 : 2;
+    return (byte)(format << 4 | rate << 2 | size | (stream.Channels - 1));
   }
 }
