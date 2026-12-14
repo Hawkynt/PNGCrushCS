@@ -3543,6 +3543,34 @@ Implements `IVideoCodecEncoder<MvdvVideoEncoder>`, `IVideoPacketEncoder`.
 | `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
 | `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
 
+#### `Mv30VideoDecoder`
+
+Decodes MidiVid 3.0 (MV30) to full-range planar YUV 4:2:0.
+
+Implements `IVideoCodecDecoder<Mv30VideoDecoder>`, `IVideoFrameDecoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static Mv30VideoDecoder Create(MediaStreamInfo stream)` |  |
+| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
+#### `Mv30VideoEncoder`
+
+Encodes lossy MidiVid 3.0 key pictures and motion-compensated inter pictures.
+
+Implements `IVideoCodecEncoder<Mv30VideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Create` | `static Mv30VideoEncoder Create(MediaStreamInfo stream)` |  |
+| `Create` | `static Mv30VideoEncoder Create(MediaStreamInfo stream, int quality)` | Creates a writer with JPEG-style quality from 1 to 100. |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
+
 #### `MveVideoDecoder`
 
 Decodes Interplay Video (`IMVE`): the 8-bit palettised and 16-bit RGB555 0x11 block codec, plus the older 0x06 and 0x10 page-update video forms carried by MVE.
