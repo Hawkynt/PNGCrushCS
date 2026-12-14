@@ -11546,6 +11546,42 @@ Implements `IVideoContainerWriter<PdvWriter>`, `IVideoFormatMetadata<PdvWriter>`
 | `Finish` | `byte[] Finish()` |  |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
+### Namespace `FileFormat.Pmp`
+
+[`PmpContainer`](#pmpcontainer) · [`PmpWriter`](#pmpwriter)
+
+#### `PmpContainer`
+
+Version-one PlayStation Portable PMP movie container.
+
+Implements `IVideoContainerReader<PmpContainer>`, `IVideoFormatMetadata<PmpContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `FromBytes` | `static PmpContainer FromBytes(byte[] data)` |  |
+| `FromSpan` | `static PmpContainer FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `Metadata` | `static VideoMetadata Metadata(PmpContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(PmpContainer container)` |  |
+| `ReadVideoFrame` | `static CodedPacket ReadVideoFrame(PmpContainer container, int frameIndex)` | Read a video access unit directly via its index entry, without walking earlier groups. |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(PmpContainer container)` |  |
+
+#### `PmpWriter`
+
+Writes version-one PMP groups, preserving native framing or interleaving new tracks by their sample clocks.
+
+Implements `IVideoContainerWriter<PmpWriter>`, `IVideoFormatMetadata<PmpWriter>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Create` | `static PmpWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
+| `Finish` | `byte[] Finish()` |  |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
+
 ### Namespace `FileFormat.Pva`
 
 [`PvaContainer`](#pvacontainer) · [`PvaWriter`](#pvawriter)
@@ -13168,6 +13204,4 @@ Writes coded packets into one container and returns the finished file.
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
 
-### PMP (FileFormat.Pmp)
 
-`PmpContainer` implements `IVideoContainerReader<PmpContainer>` and exposes `FromBytes`, `FromSpan`, `Streams`, `Metadata`, `ReadPackets` and indexed `ReadVideoFrame(PmpContainer, int)`. `PmpWriter` implements `IVideoContainerWriter<PmpWriter>` with `Create`, `WritePacket` and `Finish`. See [PMP v1 specification](Formats/Pmp/SPEC.md) for wire layout and limitations.
