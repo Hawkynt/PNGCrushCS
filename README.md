@@ -127,6 +127,21 @@ The viewer remembers its window size, the thumbnail browser's width and visibili
 
 The thumbnail cache is not settings and stays in the user's cache folder (`$XDG_CACHE_HOME` or `~/.cache`, `~/Library/Caches`, the local application data folder) in portable use too.
 
+### Thumbnail cache
+
+Thumbnails are kept on disk between sessions, in `CrushViewer/thumbnails-v2` under the user's cache directory (`%LOCALAPPDATA%` on Windows, `~/Library/Caches` on macOS, `$XDG_CACHE_HOME` or `~/.cache` elsewhere). Every entry is encrypted; the cache never holds a picture, a file name or a path in the clear, and there is no index.
+
+- **Key.** A random 256-bit key, kept by the operating system: sealed with DPAPI for the current user on Windows, in the kernel's per-user keyring on Linux. Neither writes it to disk in the clear. Where there is no such store (or it refuses), the viewer uses a key that lives only as long as the process and logs that the cache does not survive the session; it never falls back to a key file. The Linux keyring empties at reboot, after which the old entries no longer open and age out.
+- **Pepper.** Each clean build compiles in 256 fresh random bits, generated into `obj/` by `build/CachePepper.targets`; they are neither committed nor printed, and deterministic builds do not fix them. The cache directory carries an HMAC of the pepper (which reveals nothing about it); a viewer from another build finds a different marker and deletes the whole cache on start, so every release begins empty.
+- **Per-entry keys.** An entry is described by the file's normalised full path (absolute, Unicode NFC, upper case where the file system ignores case), its size, its modification time in ticks and the thumbnail size. With `ikm = key ‖ pepper`, the entry key is `HKDF-SHA256(ikm, salt = SHA-256(description), info = "thumb-v1")`, and the file name is the hex of `HMAC-SHA256(HKDF-SHA256(ikm, info = "name-v1"), description)`. Entries are sealed with AES-256-GCM under a fresh 96-bit nonce, with the name as associated data. An entry that fails authentication is a miss and is deleted, as is one renamed or swapped with another, or one whose file has since changed. Derived keys and plaintext buffers are zeroed after use; the derivations cost some 15–25 µs per entry.
+- **Files.** Directories are created `0700` and files `0600` on Unix; on Windows the cache directory gets a protected access list admitting only the current user, which its contents inherit; entries are written to a temporary file of the same protection and moved into place, so no plaintext touches the disk. The cache is capped (512 MiB by default) and trimmed least recently used first. **Clear thumbnail cache** on the View tab deletes the entries and forgets the key, which also makes any copy of them unreadable.
+
+What it protects against: someone who copies the cache directory, a backup of it, or a disk image, learns neither which files were viewed nor what they showed, even if they also obtain the stored key, because the entries are bound to the build's pepper and to the paths, sizes and times of the original files. What it does not protect against: an attacker who can run code as the same user, who can read the key store and the files the thumbnails were made from in the first place.
+
+### Memory
+
+The decoded pictures and the thumbnail list are held to a share of the memory the process may use (`GCMemoryInfo.TotalAvailableMemoryBytes`, which follows container limits and `DOTNET_GCHeapHardLimit`): a quarter for decoded pictures, between 96 MiB and 2 GiB, and up to the picture on screen plus three neighbours, fewer when the pictures are large; a sixteenth for thumbnails, between 300 and 3000. When the runtime reports a high memory load, or Linux reports little memory available, only what is on screen is kept and nothing is decoded ahead. Minimised, or idle for a minute, the window lets go of what is not on screen; the large-object heap is compacted only when that frees a lot at once.
+
 ## ⌨️ CLI usage
 
 ```bash

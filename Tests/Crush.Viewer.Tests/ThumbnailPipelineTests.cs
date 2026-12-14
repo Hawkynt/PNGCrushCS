@@ -638,4 +638,63 @@ public sealed class PictureLoaderTests {
     Assert.That(answer!.Raw, Is.Null);
     Assert.That(answer.Error, Is.Not.Null);
   }
+
+  [Test]
+  public void Trim_LetsGoOfEverythingButThePictureOnScreen() {
+    using var scratch = new ScratchFolder("pictures-trim");
+    var files = Enumerable.Range(0, 3)
+      .Select(i => ViewerTestPictures.WritePng(scratch.Directory, $"p{i}.png", 64, 32, (byte)(i * 50), 0, 0))
+      .ToList();
+
+    var all = new CountdownEvent(3);
+    var disposed = 0;
+    using var loader = new PictureLoader(_ => new Disposer(() => Interlocked.Increment(ref disposed)), _ => all.Signal(), action => action(), decoders: 2);
+    loader.Want(files[0], [files[1], files[2]]);
+    Assert.That(all.Wait(TimeSpan.FromSeconds(30)), Is.True);
+
+    loader.Want(files[0], []);
+    var freed = loader.Trim();
+
+    Assert.Multiple(() => {
+      Assert.That(loader.TryGet(files[0]), Is.Not.Null, "the picture on screen stays");
+      Assert.That(loader.TryGet(files[1]), Is.Null);
+      Assert.That(loader.TryGet(files[2]), Is.Null);
+      Assert.That(freed, Is.GreaterThanOrEqualTo(2 * 4L * 64 * 32), "at least the two prepared pictures' worth");
+      Assert.That(disposed, Is.EqualTo(2), "what the window prepared for them is released");
+      Assert.That(loader.LargestPicture, Is.GreaterThan(0));
+    });
+  }
+
+  private sealed class Disposer(Action onDispose) : IDisposable {
+    public void Dispose() => onDispose();
+  }
+}
+
+/// <summary>The memory the viewer's caches may hold.</summary>
+[TestFixture]
+public sealed class MemoryBudgetTests {
+
+  private const long _MIB = 1024 * 1024;
+
+  [TestCase(64 * _MIB, 32 * _MIB, TestName = "PictureBytes_ATinyLimit_GetsHalfOfIt")]
+  [TestCase(512 * _MIB, 128 * _MIB, TestName = "PictureBytes_ASmallLimit_GetsAQuarter")]
+  [TestCase(16384 * _MIB, 2048 * _MIB, TestName = "PictureBytes_ABigMachine_IsCappedAtTwoGiB")]
+  public void PictureBytes_FollowsWhatTheProcessMayUse(long available, long expected)
+    => Assert.That(MemoryBudget.PictureBytes(available), Is.EqualTo(expected));
+
+  [Test]
+  public void ThumbnailCount_StaysBetweenItsBounds() {
+    Assert.Multiple(() => {
+      Assert.That(MemoryBudget.ThumbnailCount(96, 128 * _MIB), Is.EqualTo(300));
+      Assert.That(MemoryBudget.ThumbnailCount(96, 1024 * _MIB), Is.InRange(300, 3000));
+      Assert.That(MemoryBudget.ThumbnailCount(96, 65536 * _MIB), Is.EqualTo(3000));
+    });
+  }
+
+  [TestCase(2048, 0, 3, TestName = "Neighbours_NothingDecodedYet_AllOfThem")]
+  [TestCase(2048, 100, 3, TestName = "Neighbours_SmallPictures_AllOfThem")]
+  [TestCase(2048, 700, 1, TestName = "Neighbours_BigPictures_AsManyAsFitBesideTheOneOnScreen")]
+  [TestCase(128, 200, 0, TestName = "Neighbours_APictureBiggerThanTheBudget_None")]
+  public void Neighbours_FitTheBudget(long capacityMib, long largestMib, int expected)
+    => Assert.That(MemoryBudget.Neighbours(capacityMib * _MIB, largestMib * _MIB, 3), Is.EqualTo(expected));
 }
