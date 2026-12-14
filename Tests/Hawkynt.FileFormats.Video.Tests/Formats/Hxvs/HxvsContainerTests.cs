@@ -198,6 +198,30 @@ public sealed class HxvsContainerTests {
     });
   }
 
+  [Test]
+  [Category("Unit")]
+  public void DamagedRecordingsAreReadOrRefusedCleanly() {
+    var data = _Recording("HXVS", writer => {
+      _Record(writer, "HXVF", 100, 1, [0, 0, 0, 1, 0x67, 0x42]);
+      _Record(writer, "HXAF", 105, 0, [0, 0, 1, 0xFA, 0xD5, 0x55]);
+      _Record(writer, "HXVF", 140, 0, [0, 0, 1, 0x41, 0x9A]);
+    });
+    MalformedInputProbe.Run(data, static bytes => {
+      var container = HxvsContainer.FromBytes(bytes);
+      _ = HxvsContainer.Streams(container);
+      foreach (var packet in HxvsContainer.ReadPackets(container))
+        _ = packet.Data.Length;
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void HxvsIsReadOnlyAndMuxingIsRefusedByName() {
+    Assert.That(VideoFormatRegistry.GetEntry(VideoFormat.Hxvs)!.SupportsWrite, Is.False);
+    Assert.That(() => VideoFormatRegistry.Mux(VideoFormat.Hxvs, [], []),
+      Throws.TypeOf<NotSupportedException>().With.Message.Contains("Hxvs"));
+  }
+
   private static byte[] _Recording(string magic, Action<BinaryWriter> records, uint width = 640, uint height = 480) {
     using var stream = new MemoryStream();
     using var writer = new BinaryWriter(stream);
