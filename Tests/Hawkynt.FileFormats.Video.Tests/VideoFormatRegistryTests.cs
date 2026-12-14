@@ -273,20 +273,16 @@ public sealed class VideoFormatRegistryTests {
   [Test]
   [Category("Unit")]
   public void EveryContainerWithAMuxerCanBeWrittenByNameAtRunTime() {
-    // LVF is deliberately read-only (issue #1453): no documented recorder-compatible writer.
-    // Keep an explicit exception so an accidentally unregistered muxer still fails this test.
-    VideoFormat[] readOnly = [VideoFormat.Lvf];
-    var entries = VideoFormatRegistry.AllFormats.ToArray();
-    var unwritable = entries.Where(static e => !e.SupportsWrite).Select(static e => e.Format);
-    var expectedWritable = entries.Select(static e => e.Format).Except(readOnly);
+    // The generator gives every muxer its own enum member, the reader's name plus "Writer", and joins
+    // it to its reader. Every container with such a member must be writable by name; a container whose
+    // issue rules writing out has none and must not be offered as an output format.
+    var formats = VideoFormatRegistry.AllFormats.ToArray();
+    var expected = formats.Where(static e => Enum.IsDefined(typeof(VideoFormat), e.Name + "Writer"))
+      .Select(static e => e.Format).ToArray();
     Assert.Multiple(() => {
-      Assert.That(unwritable, Is.EquivalentTo(readOnly));
-      Assert.That(VideoFormatRegistry.WritableFormats.Select(static e => e.Format), Is.EquivalentTo(expectedWritable));
-      foreach (var format in readOnly) {
-        var entry = VideoFormatRegistry.GetEntry(format)!;
-        Assert.That(entry.Mux, Is.Null, format.ToString());
-        Assert.That(entry.MuxFiles, Is.Null, format.ToString());
-      }
+      Assert.That(formats.Where(static e => e.SupportsWrite).Select(static e => e.Format), Is.EquivalentTo(expected));
+      Assert.That(VideoFormatRegistry.WritableFormats.Select(static e => e.Format), Is.EquivalentTo(expected));
+      Assert.That(formats.Where(static e => e.MuxFiles != null).Select(static e => e.Format), Is.EquivalentTo(expected));
     });
   }
 
