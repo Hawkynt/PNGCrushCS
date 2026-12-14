@@ -72,7 +72,7 @@ public sealed class AsfContainer : IVideoContainerReader<AsfContainer> {
 
   public static string PrimaryExtension => ".asf";
 
-  public static string[] FileExtensions => [".asf", ".wmv", ".wma", ".wm", ".wmx", ".asx"];
+  public static string[] FileExtensions => [".asf", ".wmv", ".wma", ".wm", ".wmx", ".asx", ".xesc"];
 
   /// <summary>An ASF file begins with the Header Object's identifier and nothing else does.</summary>
   public static bool? MatchesSignature(ReadOnlySpan<byte> header)

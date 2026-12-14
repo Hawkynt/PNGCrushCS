@@ -578,4 +578,37 @@ public sealed class VideoServiceTests {
       Is.EqualTo(packets.Select(static p => p.Data.ToArray())));
     Assert.That(_Frames(back), Is.EqualTo(expected));
   }
+  [Test]
+  public void Mts2XescOpensSeeksAndRemuxes() {
+    using var scratch = new ScratchFolder("mts2");
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("MTS2"),
+      Width = 32, Height = 16, TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
+    };
+    var encoder = VideoFormatRegistry.CreateEncoder(stream);
+    var packets = new List<CodedPacket>();
+    var expected = new List<byte[]>();
+    for (var i = 0; i < 4; ++i) {
+      var pixels = new byte[32 * 16 * 3];
+      Array.Fill(pixels, (byte)128);
+      pixels[0] = (byte)(100 + 10 * i);
+      var image = new RawImage { Width = 32, Height = 16, Format = PixelFormat.Yuv444P8, PixelData = pixels, ColorInfo = RawImageColorInfo.Bt601Limited };
+      expected.Add(image.ToRgb24());
+      Assert.That(encoder.TryEncode(image, i, out var packet), Is.True);
+      packets.Add(packet);
+    }
+
+    var source = new FileInfo(Path.Combine(scratch.Directory.FullName, "screen.xesc"));
+    File.WriteAllBytes(source.FullName, VideoFormatRegistry.Mux(VideoFormat.Asf, [encoder.DescribeStream()], packets));
+    var video = VideoService.Open(source);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.FrameCount, Is.EqualTo(expected.Count));
+    for (var i = expected.Count - 1; i >= 0; --i)
+      Assert.That(video.Frame(i)!.ToRgb24(), Is.EqualTo(expected[i]));
+
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "screen.avi"));
+    var converted = VideoService.Convert(source, VideoFormat.Avi, codec: null, target, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    Assert.That(_Frames(target), Is.EqualTo(expected));
+  }
 }

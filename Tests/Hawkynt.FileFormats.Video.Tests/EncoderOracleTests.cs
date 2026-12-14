@@ -129,6 +129,47 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  [TestCase(17, 9)]
+  [TestCase(64, 48)]
+  [Category("Conformance")]
+  public void Mts2NativeSamplesAreReadExactlyByFFmpeg(int width, int height) {
+    FFmpegOracle.RequireAvailable();
+    var encoder = FileFormat.Codecs.Mts2VideoEncoder.Create(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("MTS2"),
+      Width = width, Height = height, TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
+    });
+    var packets = new List<CodedPacket>();
+    var expected = new List<byte>();
+    var samples = new byte[width * height * 3];
+    for (var i = 0; i < samples.Length; ++i)
+      samples[i] = (byte)(i % 2 == 0 ? 20 : 200);
+    for (var frame = 0; frame < 5; ++frame) {
+      if (frame == 1)
+        new Random(1525).NextBytes(samples);
+      if (frame == 2)
+        samples[0] ^= 0xFF;
+      if (frame == 4)
+        Array.Fill(samples, (byte)128);
+      var image = new RawImage {
+        Width = width, Height = height, Format = PixelFormat.Yuv444P8,
+        PixelData = samples, ColorInfo = RawImageColorInfo.Bt601Limited,
+      };
+      Assert.That(encoder.TryEncode(image, frame, out var packet), Is.True);
+      packets.Add(packet);
+      expected.AddRange(samples);
+    }
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".avi");
+    try {
+      File.WriteAllBytes(path, VideoIO.Mux<AviWriter>([encoder.DescribeStream()], packets));
+      var (decoded, detail, pictures) = FFmpegOracle.TryDecodePicturesAs(path, width, height, packets.Count,
+        "yuv444p", width * height * 3);
+      Assert.That(decoded, Is.True, detail);
+      Assert.That(pictures, Is.EqualTo(expected.ToArray()));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
   private static IEnumerable<TestCaseData> Claims() {
     var claims = VideoFormatRegistry.AllEncoders
       .Where(static encoder => encoder.VerifiedBy.Length != 0)
