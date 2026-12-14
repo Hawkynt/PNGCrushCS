@@ -141,8 +141,6 @@
        transitive dependencies of the package, which is the correct behavior — consumers get them
        installed automatically. -->
   <ItemGroup>
-    <PackageReference Include="BitMiracle.LibTiff.NET" Version="2.4.649" />
-    <PackageReference Include="BitMiracle.LibJpeg.NET" Version="1.5.324" />
     <PackageReference Include="FrameworkExtensions.Backports" Version="1.0.0.256" />
     <!-- 10.0.3, not the 9.0.4 the PNG-family projects used to pin: FrameworkExtensions.Backports
          now sits in the same graph and requires it, and a downgrade is an error here. -->

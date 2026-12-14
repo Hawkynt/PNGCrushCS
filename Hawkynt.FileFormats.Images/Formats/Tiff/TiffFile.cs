@@ -344,7 +344,7 @@ public sealed class TiffFile :
   /// <remarks>
   /// <see cref="ColorMap"/> is eight-bit RGB triplets, one per palette entry. That is what
   /// <see cref="TiffReader"/> builds from the file's three sixteen-bit arrays and what
-  /// <see cref="TiffWriter"/> and <see cref="TiffBinaryWriter"/> expand back into them. These two
+  /// <see cref="TiffWriter"/> expands back into them. These two
   /// converters alone treated it as the file's own layout — three sixteen-bit planes — so a palette
   /// went out through one of them and came back scrambled: a third of the entries dropped for the
   /// length being divided by six instead of three, and the survivors taking a green byte for a red.

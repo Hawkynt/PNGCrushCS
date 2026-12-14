@@ -1,13 +1,12 @@
 using System;
+using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Threading;
-using BitMiracle.LibTiff.Classic;
 using Crush.TestUtilities;
 using NUnit.Framework;
 using FileFormat.Tiff;
-using LibTiff = BitMiracle.LibTiff.Classic.Tiff;
 
 namespace Optimizer.Tiff.Tests;
 
@@ -28,13 +27,10 @@ public sealed class EndToEndTests {
     using var tempFile = new TempFileScope(".tiff");
     File.WriteAllBytes(tempFile.Path, result.FileContents);
 
-    using var readBack = LibTiff.Open(tempFile.Path, "r");
-    Assert.That(readBack, Is.Not.Null);
-
-    var w = readBack!.GetField(TiffTag.IMAGEWIDTH)[0].ToInt();
-    var h = readBack.GetField(TiffTag.IMAGELENGTH)[0].ToInt();
-    Assert.That(w, Is.EqualTo(16));
-    Assert.That(h, Is.EqualTo(16));
+    var readBack = TiffReader.FromBytes(result.FileContents);
+    Assert.That(readBack.Width, Is.EqualTo(16));
+    Assert.That(readBack.Height, Is.EqualTo(16));
+    _AssertLibtiffReads(tempFile.Path);
   }
 
   [Test]
@@ -95,17 +91,44 @@ public sealed class EndToEndTests {
     using var tempFile = new TempFileScope(".tiff");
     File.WriteAllBytes(tempFile.Path, result.FileContents);
 
-    using var readBack = LibTiff.Open(tempFile.Path, "r");
-    Assert.That(readBack, Is.Not.Null);
-
-    var w = readBack!.GetField(TiffTag.IMAGEWIDTH)[0].ToInt();
-    var h = readBack.GetField(TiffTag.IMAGELENGTH)[0].ToInt();
-    Assert.That(w, Is.EqualTo(64));
-    Assert.That(h, Is.EqualTo(64));
+    var readBack = TiffReader.FromBytes(result.FileContents);
+    Assert.That(readBack.Width, Is.EqualTo(64));
+    Assert.That(readBack.Height, Is.EqualTo(64));
 
     if (result.IsTiled) {
-      var tw = readBack.GetField(TiffTag.TILEWIDTH);
-      Assert.That(tw, Is.Not.Null, "Tiled result should have TILEWIDTH tag");
+      var (bigEndian, bigTiff, offset) = TiffDirectory.ReadHeader(result.FileContents);
+      var directory = TiffDirectory.Read(result.FileContents, offset, bigEndian, bigTiff);
+      Assert.That(directory.Has(TiffConstants.TagTileWidth), "Tiled result should have TILEWIDTH tag");
+    }
+
+    _AssertLibtiffReads(tempFile.Path);
+  }
+
+  /// <summary>
+  /// Has libtiff's <c>tiffinfo</c> decode every strip or tile of the file, where it is installed.
+  /// Without it the check is left out rather than the test skipped: the read-back above stands alone.
+  /// </summary>
+  private static void _AssertLibtiffReads(string path) {
+    Process? process;
+    try {
+      process = Process.Start(new ProcessStartInfo("tiffinfo", $"-D \"{path}\"") {
+        RedirectStandardOutput = true,
+        RedirectStandardError = true,
+        UseShellExecute = false,
+      });
+    } catch (System.ComponentModel.Win32Exception) {
+      return;
+    }
+
+    if (process == null)
+      return;
+
+    using (process) {
+      process.StandardOutput.ReadToEnd();
+      var complaint = process.StandardError.ReadToEnd();
+      process.WaitForExit();
+      Assert.That(process.ExitCode, Is.Zero, complaint);
+      Assert.That(complaint, Is.Empty, "tiffinfo warned about the file");
     }
   }
 
