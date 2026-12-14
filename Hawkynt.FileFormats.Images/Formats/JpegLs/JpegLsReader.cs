@@ -223,7 +223,10 @@ public static class JpegLsReader {
     var samples = new int[width * height];
     var reader = new BitReader(scanData);
 
-    for (var y = 0; y < height; ++y) {
+    // Rows the data has run out for are left as they are, as a truncated file's always were; decoding
+    // them from the reader's zero padding took more than ten seconds for a broken header that stated
+    // sixteen million pixels in a file of a few hundred bytes.
+    for (var y = 0; y < height && !reader.Exhausted; ++y) {
       var x = 0;
       while (x < width) {
         JpegLsPredictor.GetNeighbors(samples, width, height, x, y, out var a, out var b, out var c, out var d);
@@ -273,9 +276,17 @@ internal sealed class BitReader {
     _bitPos = 7;
   }
 
+  /// <summary>Bits handed out past the end of the data, as zeros.</summary>
+  private long _pastEnd;
+
+  /// <summary>Whether the reader has gone well past the end of its data, more than any coder flush or marker padding accounts for.</summary>
+  internal bool Exhausted => this._pastEnd > 64 * 8;
+
   internal int ReadBit() {
-    if (_bytePos >= _data.Length)
+    if (_bytePos >= _data.Length) {
+      ++this._pastEnd;
       return 0;
+    }
 
     var bit = (_data[_bytePos] >> _bitPos) & 1;
     --_bitPos;
