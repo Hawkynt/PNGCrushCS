@@ -210,6 +210,65 @@ public sealed class HdsContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void Writer_PreservesAudioVideoAndTimedAmf0Data() {
+    var streams = new[] {
+      new MediaStreamInfo { Index = 0, Kind = MediaStreamKind.Audio, Codec = CodecTag.FromCharacters("mp4a"),
+        TimeBase = new Rational(1, 1000), CodecPrivateData = new byte[] { 0x12, 0x10 } },
+      new MediaStreamInfo { Index = 1, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("FLV1"),
+        TimeBase = new Rational(1, 1000), Width = 64, Height = 48 },
+      new MediaStreamInfo { Index = 2, Kind = MediaStreamKind.Data, Codec = CodecTag.FromCharacters("AMF0"),
+        TimeBase = new Rational(1, 1000) },
+    };
+    // AMF0 string onCuePoint followed by AMF0 null.
+    var cue = Convert.FromHexString("02000A6F6E437565506F696E7405");
+    CodedPacket[] packets = [
+      new(0, new byte[] { 1, 2 }, 0, 0, IsKeyFrame: true),
+      new(1, new byte[] { 3, 4 }, 0, 0, IsKeyFrame: true),
+      new(2, cue, 10, 10, IsKeyFrame: true),
+      new(1, new byte[] { 5, 6 }, 11000, 11000, IsKeyFrame: true),
+      new(2, cue, 11010, 11010, IsKeyFrame: true),
+    ];
+    var folder = Directory.CreateTempSubdirectory("hds-amf");
+    try {
+      var writer = HdsWriter.Create(streams, new VideoMetadata { Title = "Cue points" });
+      foreach (var packet in packets)
+        writer.WritePacket(packet);
+      var manifest = new FileInfo(Path.Combine(folder.FullName, "clip.f4m"));
+      VideoIO.WriteFiles(manifest, writer.FinishFiles(manifest.Name));
+      var container = HdsContainer.FromFile(manifest);
+      Assert.Multiple(() => {
+        Assert.That(HdsContainer.Streams(container).Select(s => (s.Kind, s.Codec)), Is.EqualTo(streams.Select(s => (s.Kind, s.Codec))));
+        Assert.That(HdsContainer.ReadPackets(container).Select(p => (p.StreamIndex, Convert.ToHexString(p.Data.Span), p.DecodeTimestamp, p.PresentationTimestamp, p.IsKeyFrame)),
+          Is.EqualTo(packets.Select(p => (p.StreamIndex, Convert.ToHexString(p.Data.Span), p.DecodeTimestamp, p.PresentationTimestamp, p.IsKeyFrame))));
+        Assert.That(HdsContainer.Metadata(container).Title, Is.EqualTo("Cue points"));
+        Assert.That(HdsContainer.ReadPacketsFrom(container, 11.01).Select(p => p.StreamIndex), Is.EqualTo(new[] { 1, 2 }));
+      });
+    } finally {
+      folder.Delete(recursive: true);
+    }
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void Fragment_PreservesDataOnlyWithoutChangingOrdinaryFlvApi() {
+    var fragment = Convert.FromHexString("000000256D6461741200000E0000050000000002000A6F6E437565506F696E740500000019");
+    var container = HdsContainer.FromBytes(fragment);
+    var stream = HdsContainer.Streams(container).Single();
+    var packet = HdsContainer.ReadPackets(container).Single();
+    Assert.Multiple(() => {
+      Assert.That(stream.Kind, Is.EqualTo(MediaStreamKind.Data));
+      Assert.That(stream.Codec, Is.EqualTo(CodecTag.FromCharacters("AMF0")));
+      Assert.That(packet.DecodeTimestamp, Is.EqualTo(5));
+      Assert.That(packet.Data.ToArray(), Is.EqualTo(fragment[19..^4]));
+      Assert.That(FlvContainer.ReadPackets(FlvContainer.FromBytes(HdsContainer.ReconstructFlv(fragment))), Is.Empty);
+    });
+    var writer = HdsWriter.Create([stream], VideoMetadata.Empty);
+    writer.WritePacket(packet);
+    Assert.That(HdsContainer.ReadPackets(HdsContainer.FromBytes(writer.Finish())).Single().Data.ToArray(), Is.EqualTo(packet.Data.ToArray()));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void Writer_RecordedManifestRemuxAndRegistryPreservePackets() {
     var original = HdsContainer.FromBytes(Convert.FromHexString("000000196D646174090000020000020100000012420000000D"));
     var packets = HdsContainer.ReadPackets(original).ToArray();
