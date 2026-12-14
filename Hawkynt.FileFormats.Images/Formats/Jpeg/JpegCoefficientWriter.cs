@@ -152,11 +152,13 @@ internal static class JpegCoefficientWriter {
       }
 
       // Write Huffman tables needed for this scan
-      _WriteDhtTables(stream, dcTables, acTables, scan);
+      _WriteProgressiveDhtTables(stream, dcTables, acTables, scan);
 
-      // Write SOS + entropy
+      // Write SOS + entropy. The standard tables have no EOBn symbols for runs of bands.
       JpegMarkerWriter.WriteSos(stream, scan);
-      JpegProgressiveEncoder.EncodeScan(stream, frame, scan, dcTables, acTables, image.ComponentData, image.RestartInterval);
+      JpegProgressiveEncoder.EncodeScan(
+        stream, frame, scan, dcTables, acTables, image.ComponentData, image.RestartInterval,
+        allowEobRuns: optimizeHuffman);
     }
   }
 
@@ -191,51 +193,16 @@ internal static class JpegCoefficientWriter {
     JpegFrameHeader frame, JpegScanHeader scan, JpegComponentData[] componentData,
     JpegHuffmanTable[] dcTables, JpegHuffmanTable[] acTables, int restartInterval
   ) {
-    // For progressive scans, we count frequencies specifically for this scan's spectral range
-    // and build tables only for the referenced table IDs
+    // The counts come from the coder that writes the scan, run without a stream, so a table never
+    // lacks a symbol the scan then asks it for.
     var dcFreqs = new long[4][];
     var acFreqs = new long[4][];
     for (var i = 0; i < 4; ++i) {
-      dcFreqs[i] = new long[256];
-      acFreqs[i] = new long[256];
+      dcFreqs[i] = new long[257];
+      acFreqs[i] = new long[257];
     }
 
-    // Simple approach: count from the coefficient data for this scan's spectral range
-    foreach (var scanComp in scan.Components) {
-      var compIdx = _FindComponent(frame.Components, scanComp.ComponentId);
-      if (compIdx < 0)
-        continue;
-
-      var compData = componentData[compIdx];
-      var al = scan.SuccessiveApproxLow;
-
-      if (scan.SpectralStart == 0 && scan.SuccessiveApproxHigh == 0) {
-        // DC first pass
-        var dcPred = 0;
-        for (var by = 0; by < compData.HeightInBlocks; ++by)
-          for (var bx = 0; bx < compData.WidthInBlocks; ++bx) {
-            var dcVal = compData.Blocks[by][bx].Coefficients[0] >> al;
-            JpegHuffmanEncoder.CountDcFrequencies(dcFreqs[scanComp.DcTableId], dcVal - dcPred);
-            dcPred = dcVal;
-          }
-      } else if (scan.SpectralStart > 0 && scan.SuccessiveApproxHigh == 0) {
-        // AC first pass
-        for (var by = 0; by < compData.HeightInBlocks; ++by)
-          for (var bx = 0; bx < compData.WidthInBlocks; ++bx) {
-            var block = compData.Blocks[by][bx];
-            // The same point transform the encoder applies, which drops the low bits of the
-            // magnitude rather than of the two's complement. Counting one way and emitting the
-            // other builds a table missing the very symbols the encoder then asks it for.
-            var shifted = new short[64];
-            for (var i = 0; i < 64; ++i) {
-              int coefficient = block.Coefficients[i];
-              var magnitude = (coefficient < 0 ? -coefficient : coefficient) >> al;
-              shifted[i] = (short)(coefficient < 0 ? -magnitude : magnitude);
-            }
-            JpegHuffmanEncoder.CountAcFrequencies(acFreqs[scanComp.AcTableId], shifted, scan.SpectralStart, scan.SpectralEnd);
-          }
-      }
-    }
+    JpegProgressiveEncoder.CountScan(frame, scan, componentData, restartInterval, dcFreqs, acFreqs);
 
     for (var i = 0; i < 4; ++i) {
       if (_HasFrequencies(dcFreqs[i]))
@@ -243,12 +210,30 @@ internal static class JpegCoefficientWriter {
       if (_HasFrequencies(acFreqs[i]))
         acTables[i] = JpegHuffmanTable.FromFrequencies(acFreqs[i], 255);
     }
+  }
 
-    // Fallback to standard tables
-    dcTables[0] ??= _MakeTable(JpegStandardTables.DcLuminanceBits, JpegStandardTables.DcLuminanceValues);
-    dcTables[1] ??= _MakeTable(JpegStandardTables.DcChrominanceBits, JpegStandardTables.DcChrominanceValues);
-    acTables[0] ??= _MakeTable(JpegStandardTables.AcLuminanceBits, JpegStandardTables.AcLuminanceValues);
-    acTables[1] ??= _MakeTable(JpegStandardTables.AcChrominanceBits, JpegStandardTables.AcChrominanceValues);
+  /// <summary>Writes the tables a progressive scan uses: DC ones for a first DC scan, the AC one for
+  /// an AC scan, none for a DC refinement, whose bits are not Huffman-coded.</summary>
+  private static void _WriteProgressiveDhtTables(MemoryStream stream, JpegHuffmanTable[] dcTables, JpegHuffmanTable[] acTables, JpegScanHeader scan) {
+    var written = new bool[4];
+    if (scan.SpectralStart == 0) {
+      if (scan.SuccessiveApproxHigh != 0)
+        return;
+
+      foreach (var comp in scan.Components)
+        if (!written[comp.DcTableId] && dcTables[comp.DcTableId] != null) {
+          JpegMarkerWriter.WriteDht(stream, 0, comp.DcTableId, dcTables[comp.DcTableId]);
+          written[comp.DcTableId] = true;
+        }
+
+      return;
+    }
+
+    foreach (var comp in scan.Components)
+      if (!written[comp.AcTableId] && acTables[comp.AcTableId] != null) {
+        JpegMarkerWriter.WriteDht(stream, 1, comp.AcTableId, acTables[comp.AcTableId]);
+        written[comp.AcTableId] = true;
+      }
   }
 
   private static void _WriteDhtTables(MemoryStream stream, JpegHuffmanTable[] dcTables, JpegHuffmanTable[] acTables, JpegScanHeader scan) {
