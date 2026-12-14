@@ -212,8 +212,6 @@ public sealed class RealMediaContainer : IVideoContainerReader<RealMediaContaine
       foreach (var frame in _Frames(container, packet, index, pending, wanted, strict))
         yield return frame;
     }
-    if (strict && pending.Count != 0)
-      throw new InvalidDataException("IVR ended with an incomplete RealMedia frame.");
   }
 
   /// <summary>
@@ -255,8 +253,7 @@ public sealed class RealMediaContainer : IVideoContainerReader<RealMediaContaine
         if (fragment.Kind == RealMediaFragmentKind.WholeFrame && !packet.IsComplete)
           yield break;
 
-        if (pending.Remove(packet.StreamNumber) && strict)
-          throw new InvalidDataException("IVR replaced an incomplete RealMedia frame.");
+        pending.Remove(packet.StreamNumber);
         if (wanted && fragment.DataLength > 0)
           yield return new(index, file.Slice(fragment.DataOffset, fragment.DataLength), timestamp, IsKeyFrame: isKeyFrame);
 

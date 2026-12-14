@@ -120,12 +120,35 @@ public sealed class IvrContainerTests {
 
   [Test]
   [Category("Unit")]
-  public void IncompleteFragmentAtEndMarkerIsRejected() {
+  public void IncompleteFragmentAtEndMarkerIsDropped() {
+    // A recording that stops mid-picture (SherwinWilliamsCommercial.ivr in the public corpus does)
+    // loses that picture and keeps everything before it, as FFmpeg's demuxer does.
     var file = _Record(firstPayload: new byte[] { 0, 1, 0x40, 4, 0x40, 0, 1, 0xAA });
-    using var packets = IvrContainer.ReadPackets(IvrContainer.FromBytes(file)).GetEnumerator();
-    Assert.That(packets.MoveNext(), Is.True);
-    Assert.That(packets.Current.StreamIndex, Is.EqualTo(1));
-    Assert.Throws<InvalidDataException>(() => packets.MoveNext());
+    var packets = IvrContainer.ReadPackets(IvrContainer.FromBytes(file)).ToArray();
+    Assert.That(packets.Select(static p => p.StreamIndex), Is.EqualTo(new[] { 1 }));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void CorruptedRecordsFailCleanly() {
+    var original = _Record();
+    var random = new Random(1483);
+    for (var trial = 0; trial < 400; ++trial) {
+      var file = (byte[])original.Clone();
+      if (trial % 4 == 0)
+        file = file[..random.Next(file.Length)];
+      else
+        for (var flips = random.Next(1, 6); flips > 0; --flips)
+          file[random.Next(file.Length)] ^= (byte)(1 << random.Next(8));
+      if (trial % 7 == 0 && file.Length > 20)
+        BinaryPrimitives.WriteUInt32BigEndian(file.AsSpan(random.Next(file.Length - 4)), 0xFFFFFFF0);
+      try {
+        var container = IvrContainer.FromBytes(file);
+        _ = IvrContainer.Streams(container);
+        _ = IvrContainer.ReadPackets(container).ToArray();
+      } catch (Exception ex) when (ex is InvalidDataException or NotSupportedException) {
+      }
+    }
   }
 
   private static byte[] _Record(bool mlti = false, byte[]? firstPayload = null) {
