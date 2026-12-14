@@ -26,28 +26,57 @@ public sealed class HdsBootstrap {
 
   internal static HdsBootstrap ForMedia(ReadOnlySpan<byte> bytes, string mediaUrl) => _Parse(bytes, null, mediaUrl);
 
+  private sealed record _Snapshot(uint Version, bool Live, uint Scale, ulong Current, string[] Qualities,
+    string? Quality, List<(uint First, uint Count)> Segments, uint FragmentScale,
+    List<(uint First, ulong Start, uint Duration, byte Indicator)> Runs);
+
   private static HdsBootstrap _Parse(ReadOnlySpan<byte> bytes, string? quality, string? mediaUrl) {
     var source = new HdsCursor(bytes);
-    var box = source.Box();
-    if (box.Type != "abst" || source.Remaining != 0)
-      throw new InvalidDataException("Expected a single abst bootstrap box.");
-    var body = new HdsCursor(box.Data);
+    _Snapshot? baseline = null;
+    _Snapshot? latest = null;
+    while (source.Remaining != 0) {
+      var box = source.Box();
+      if (box.Type != "abst")
+        throw new InvalidDataException("Expected abst bootstrap boxes.");
+      var snapshot = _ReadSnapshot(box.Data, quality, mediaUrl, baseline, out var update);
+      if (!update) {
+        baseline = latest = snapshot;
+      } else if (latest == null || snapshot.Current >= latest.Current)
+        latest = snapshot;
+    }
+    if (latest == null)
+      throw new InvalidDataException("Expected an abst bootstrap box.");
+    return _Expand(latest);
+  }
+
+  private static _Snapshot _ReadSnapshot(ReadOnlySpan<byte> bytes, string? quality, string? mediaUrl,
+    _Snapshot? baseline, out bool update) {
+    var body = new HdsCursor(bytes);
     body.FullBox();
-    _ = body.UInt32();
+    var version = body.UInt32();
     var flags = body.Byte();
     if ((flags & 0xC0) != 0)
       throw new NotSupportedException("HDS range-access or reserved bootstrap profile.");
-    if ((flags & 0x10) != 0)
+    if ((flags & 15) != 0)
+      throw new InvalidDataException("Reserved HDS bootstrap flags are set.");
+    update = (flags & 0x10) != 0;
+    if (update && baseline == null)
       throw new NotSupportedException("HDS bootstrap update requires an earlier full bootstrap.");
+    if (update && baseline!.Version != version)
+      throw new InvalidDataException("HDS bootstrap update version does not match the full bootstrap.");
     var live = (flags & 0x20) != 0;
     var scale = body.UInt32();
     if (scale == 0)
       throw new InvalidDataException("HDS bootstrap timescale is zero.");
+    if (update && baseline!.Scale != scale)
+      throw new InvalidDataException("HDS bootstrap update changes the baseline timescale.");
     var current = body.UInt64();
     _ = body.UInt64();
     _ = body.String();
     body.Strings();
     var qualities = body.Strings();
+    if (update && qualities.Length == 0)
+      qualities = baseline!.Qualities;
     // F4M media URLs already name a rendition. Choose its advertised modifier when
     // possible; a standalone bootstrap defaults to its highest advertised quality.
     quality ??= mediaUrl == null ? qualities.FirstOrDefault() : qualities
@@ -66,7 +95,7 @@ public sealed class HdsBootstrap {
       if (asrt.Type != "asrt")
         throw new InvalidDataException("Expected asrt segment run table.");
       var sr = new HdsCursor(asrt.Data);
-      sr.FullBox();
+      var delta = sr.FullBox(update) == 1;
       var names = sr.Strings();
       var entries = new List<(uint First, uint Count)>();
       var segmentCount = sr.Count(8);
@@ -82,11 +111,11 @@ public sealed class HdsBootstrap {
       if (names.Length == 0 || quality != null && names.Contains(quality, StringComparer.Ordinal)) {
         if (segments != null)
           throw new InvalidDataException("Overlapping HDS segment quality tables.");
-        segments = entries;
+        segments = delta ? _Merge(baseline!.Segments, entries, static entry => entry.First) : entries;
       }
     }
 
-    List<(uint First, ulong Start, uint Duration)>? runs = null;
+    List<(uint First, ulong Start, uint Duration, byte Indicator)>? runs = null;
     uint fragmentScale = 0;
     var fragmentTables = body.Byte();
     for (var table = 0; table < fragmentTables; ++table) {
@@ -94,12 +123,12 @@ public sealed class HdsBootstrap {
       if (afrt.Type != "afrt")
         throw new InvalidDataException("Expected afrt fragment run table.");
       var fr = new HdsCursor(afrt.Data);
-      fr.FullBox();
+      var delta = fr.FullBox(update) == 1;
       var tableScale = fr.UInt32();
       if (tableScale == 0)
         throw new InvalidDataException("HDS fragment timescale is zero.");
       var names = fr.Strings();
-      var entries = new List<(uint First, ulong Start, uint Duration)>();
+      var entries = new List<(uint First, ulong Start, uint Duration, byte Indicator)>();
       var runCount = fr.Count(16);
       for (var i = 0; i < runCount; ++i) {
         var first = fr.UInt32();
@@ -107,29 +136,56 @@ public sealed class HdsBootstrap {
         var duration = fr.UInt32();
         if (first == 0 || entries.Count > 0 && first <= entries[^1].First)
           throw new InvalidDataException("Invalid afrt fragment run number.");
-        if (duration == 0) {
-          var indicator = fr.Byte();
-          if (indicator > 3 || (indicator == 0) != (i == runCount - 1))
-            throw new InvalidDataException("Invalid HDS fragment discontinuity or end marker.");
-        }
-        entries.Add((first, start, duration));
+        var indicator = duration == 0 ? fr.Byte() : (byte)0;
+        if (indicator > 3)
+          throw new InvalidDataException("Invalid HDS fragment discontinuity indicator.");
+        entries.Add((first, start, duration, indicator));
       }
       if (entries.Count == 0 || fr.Remaining != 0)
         throw new InvalidDataException("Empty or malformed afrt table.");
       if (names.Length == 0 || names.Contains(quality, StringComparer.Ordinal)) {
         if (runs != null)
           throw new InvalidDataException("Overlapping HDS fragment quality tables.");
-        runs = entries;
+        if (delta && baseline!.FragmentScale != tableScale)
+          throw new InvalidDataException("HDS fragment table update changes the baseline timescale.");
+        runs = delta ? _Merge(baseline!.Runs, entries, static entry => entry.First) : entries;
         fragmentScale = tableScale;
+      }
+    }
+    if (update) {
+      // Updates are cumulative relative to the full version, not incremental
+      // relative to the last received update (Adobe FLV 10.1 §2.11.2).
+      if (!string.Equals(quality, baseline!.Quality, StringComparison.Ordinal))
+        throw new NotSupportedException("HDS update changes the selected quality of the full bootstrap.");
+      segments ??= baseline.Segments;
+      if (runs == null) {
+        runs = baseline.Runs;
+        fragmentScale = baseline.FragmentScale;
       }
     }
     if (segments == null || runs == null || body.Remaining != 0)
       throw new InvalidDataException("Missing matching HDS quality run tables or trailing bootstrap data.");
+    for (var i = 0; i < runs.Count; ++i)
+      if (runs[i].Duration == 0 && (runs[i].Indicator == 0) != (i == runs.Count - 1))
+        throw new InvalidDataException("Invalid HDS fragment discontinuity or end marker.");
+    return new(version, live, scale, current, qualities, quality, segments, fragmentScale, runs);
+  }
 
+  private static List<T> _Merge<T>(List<T> baseline, List<T> delta, Func<T, uint> key) {
+    var entries = baseline.ToDictionary(key);
+    foreach (var entry in delta)
+      entries[key(entry)] = entry;
+    if (entries.Count > _MAX_FRAGMENTS)
+      throw new InvalidDataException("HDS updated run table exceeds the supported entry limit.");
+    return entries.Values.OrderBy(key).ToList();
+  }
+
+  private static HdsBootstrap _Expand(_Snapshot snapshot) {
+    var (_, live, scale, current, _, quality, segments, fragmentScale, runs) = snapshot;
     var clock = (UInt128)current * fragmentScale / scale;
     var fragments = new List<HdsFragment>();
     for (var i = 0; i < runs.Count; ++i) {
-      var (first, start, duration) = runs[i];
+      var (first, start, duration, _) = runs[i];
       // A zero-duration run is a gap or end marker, not a downloadable fragment.
       if (duration == 0)
         continue;
@@ -237,10 +293,12 @@ internal ref struct HdsCursor(ReadOnlySpan<byte> data) {
       result[i] = this.String();
     return result;
   }
-  internal void FullBox() {
+  internal uint FullBox(bool allowUpdate = false) {
     var value = this.UInt32();
-    if ((value >> 24) > 1 || (value & 0xFFFFFF) != 0)
+    var flags = value & 0xFFFFFF;
+    if ((value >> 24) > 1 || flags > (allowUpdate ? 1u : 0u))
       throw new NotSupportedException("HDS unsupported full-box version or update flags.");
+    return flags;
   }
   internal int Count(int minimumBytes) {
     var count = this.UInt32();
