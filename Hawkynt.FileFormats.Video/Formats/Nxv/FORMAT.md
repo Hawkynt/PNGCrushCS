@@ -60,8 +60,11 @@ Rung 4: [MultimediaWiki NXV](https://wiki.multimedia.cx/index.php?title=NXV&oldi
 and [MP4 Watch reverse engineering](https://www.improwis.com/projects/reveng_MP4_watch/).
 No source code copied; no extra dependencies. The wiki's converter link was
 unavailable. The [FFmpeg sample directory](https://samples.ffmpeg.org/internets/nxv/)
-lists Bear.nxv but its binary could not be retrieved for this change.
+holds Bear.nxv (version 1.0.0, 128x128): all 201 pictures decode upright and in
+natural colour by visual inspection, and its 402 audio blocks concatenate to an
+MP3 stream FFmpeg reads as 16 kHz stereo; the opt-in `NXV_SAMPLES` test pins
+this. Its first audio block has no RIFF/WAVE header, so its timing stays unknown.
 Synthetic vectors establish the documented layout, not device interoperability.
 No runnable external oracle was found. Muxing is deliberately not provided:
 the issue designates NXV read-only and the playback-critical header bytes are
-not fully documented. Viewer playback of real files and exact timing remain unverified.
+not fully documented. Exact timing and the 3.0.x variants remain unverified on real files.

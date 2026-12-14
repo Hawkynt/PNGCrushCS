@@ -2,6 +2,7 @@ using System;
 using System.Buffers.Binary;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using FileFormat.Codecs;
 using FileFormat.Core;
 using FileFormat.Nxv;
@@ -117,6 +118,81 @@ public sealed class NxvContainerTests {
       Assert.That(entry.VerifiedBy, Is.Empty);
       Assert.That(NxvContainer.MatchesSignature(_Header("1.0.0")), Is.True);
       Assert.That(NxvContainer.MatchesSignature(new byte[512]), Is.Null);
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void CorruptedFilesFailCleanly() {
+    var file = _Header("1.0.0").Concat(_Audio(0, 8)).Concat(new byte[8]).Concat(_Audio(1, 8)).Concat(new byte[8]).ToArray();
+    var random = new Random(1475);
+    for (var trial = 0; trial < 600; ++trial) {
+      var corrupt = (byte[])file.Clone();
+      switch (trial % 4) {
+        case 0:
+          corrupt = corrupt[..random.Next(corrupt.Length)];
+          break;
+        case 1:
+          for (var flips = random.Next(1, 6); flips > 0; --flips)
+            corrupt[random.Next(corrupt.Length)] ^= (byte)(1 << random.Next(8));
+          break;
+        case 2:
+          // Huge declared geometry.
+          corrupt[20 + random.Next(4)] = (byte)random.Next(256);
+          break;
+        default:
+          // Huge declared picture length after an audio block.
+          BinaryPrimitives.WriteUInt16LittleEndian(corrupt.AsSpan(512 + 508), (ushort)random.Next(9, 65536));
+          break;
+      }
+      try {
+        var container = NxvContainer.FromBytes(corrupt);
+        var streams = NxvContainer.Streams(container);
+        foreach (var packet in NxvContainer.ReadPackets(container)) {
+          Assert.That(packet.Data.Length, Is.LessThanOrEqualTo(corrupt.Length));
+          if (packet.StreamIndex == 0 && NxvVideoDecoder.Accepts(streams[0]))
+            NxvVideoDecoder.Create(streams[0]).TryDecode(packet, out _);
+        }
+      } catch (InvalidDataException) {
+        // A clean refusal.
+      } catch (NotSupportedException) {
+        // An unknown version, or the undocumented 3.0.2 raster, refused by name.
+      }
+    }
+  }
+
+  /// <summary>
+  /// The public Bear.nxv (samples.ffmpeg.org <c>internets/nxv/</c>, version 1.0.0, MD5
+  /// 34887804ae111b1ea0a4967291d65900). No program decodes NXV to compare against, so the pictures
+  /// were inspected by eye (a bear in a river with gulls, upright, natural colour) and the first
+  /// one's hash pins that result. Concatenated, the 500-byte audio blocks are an MP3 stream FFmpeg
+  /// reads as 16 kHz stereo.
+  /// </summary>
+  [Test]
+  [Category("Conformance")]
+  public void PublicBearSampleDecodesEveryPicture() {
+    var directory = Environment.GetEnvironmentVariable("NXV_SAMPLES");
+    var path = string.IsNullOrWhiteSpace(directory) ? null : Path.Combine(directory, "Bear.nxv");
+    if (path == null || !File.Exists(path))
+      Assert.Inconclusive("Set NXV_SAMPLES to a directory holding Bear.nxv.");
+
+    var container = NxvContainer.FromBytes(File.ReadAllBytes(path!));
+    var streams = NxvContainer.Streams(container);
+    var decoder = NxvVideoDecoder.Create(streams[0]);
+    var pictures = 0;
+    string? first = null;
+    foreach (var packet in NxvContainer.ReadPackets(container, 0)) {
+      Assert.That(decoder.TryDecode(packet, out var picture), Is.True, $"picture {pictures}");
+      Assert.That((picture.Width, picture.Height), Is.EqualTo((128, 128)));
+      first ??= Convert.ToHexString(MD5.HashData(picture.PixelData));
+      ++pictures;
+    }
+    var audio = NxvContainer.ReadPackets(container, 1).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(pictures, Is.EqualTo(201));
+      Assert.That(first, Is.EqualTo("4912F2FC3EF4C511F4B3EB5BEE9AD06A"));
+      Assert.That(audio, Has.Length.EqualTo(402));
+      Assert.That(audio.All(static a => a.Data.Length == 500), Is.True);
     });
   }
 
