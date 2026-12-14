@@ -3,9 +3,10 @@ name: Build artifacts
 # Shared artifact-build block. Called by release.yml (tag push) and nightly.yml
 # (workflow_run on CI success).
 #
-# Two shippables, both net10.0-windows (so Windows host only):
-#   * Crush.Image    -- unified CLI (AssemblyName=crush.exe)
-#   * Crush.Viewer   -- NativeForms GUI (500+ formats, zoom/pan/convert)
+# Two shippables:
+#   * Crush.Image    -- unified CLI (AssemblyName=crush.exe), net10.0-windows, built here on Windows
+#   * Crush.Viewer   -- NativeForms GUI (500+ formats, zoom/pan/convert), compiled natively into one
+#                       executable per platform by _viewer.yml on Linux, Windows and macOS runners
 #
 # Depends on one sibling repo checked out side-by-side:
 #   * CompressionWorkbench — FileFormat.Jpeg (and others) link source files from
@@ -30,9 +31,9 @@ on:
       cli-artifact:
         description: "CLI artifact name"
         value: ${{ jobs.build.outputs.cli-artifact }}
-      ui-artifact:
-        description: "UI (viewer) artifact name"
-        value: ${{ jobs.build.outputs.ui-artifact }}
+      ui-artifact-pattern:
+        description: "Pattern matching every viewer artifact (one executable per platform)"
+        value: ${{ jobs.build.outputs.ui-artifact-pattern }}
 
 # Force JavaScript-based actions to run on Node 24 instead of the deprecated Node 20 ahead of
 # the 2026-06-16 hard cutover, until we bump each action to a Node-24-native major version.
@@ -45,7 +46,7 @@ jobs:
     timeout-minutes: 20
     outputs:
       cli-artifact: PNGCrushCS-cli-win-x64-${{ inputs.version }}
-      ui-artifact:  PNGCrushCS-Viewer-win-x64-${{ inputs.version }}
+      ui-artifact-pattern: PNGCrushCS-Viewer-*
     steps:
       - name: Checkout PNGCrushCS
         uses: actions/checkout@v4
@@ -91,10 +92,6 @@ jobs:
         working-directory: PNGCrushCS
         run: dotnet publish Crush.Image/Crush.Image.csproj -r win-x64 -c Release --self-contained --nologo -p:Version=${{ inputs.version }} -p:PublishSingleFile=true -p:EnableSingleFileBundle=false
 
-      - name: Publish Crush.Viewer UI (win-x64, single-file, self-contained)
-        working-directory: PNGCrushCS
-        run: dotnet publish Crush.Viewer/Crush.Viewer.csproj -r win-x64 -c Release --self-contained --nologo -p:Version=${{ inputs.version }} -p:EnableSingleFileBundle=false
-
       - name: Package CLI zip
         shell: pwsh
         working-directory: PNGCrushCS
@@ -103,24 +100,15 @@ jobs:
           $pubDir = "Crush.Image/bin/Release/net10.0-windows/win-x64/publish"
           Compress-Archive -Path "$pubDir/*" -DestinationPath "PNGCrushCS-cli-win-x64-$v.zip"
 
-      - name: Package Viewer zip
-        shell: pwsh
-        working-directory: PNGCrushCS
-        run: |
-          $v = "${{ inputs.version }}"
-          # net10.0, not net10.0-windows: the viewer became a cross-platform browser and dropped
-          # the windows TFM. Crush.Image above is still windows-targeted, so only this one moved.
-          $pubDir = "Crush.Viewer/bin/Release/net10.0/win-x64/publish"
-          Compress-Archive -Path "$pubDir/*" -DestinationPath "PNGCrushCS-Viewer-win-x64-$v.zip"
-
       - name: Upload CLI artifact
         uses: actions/upload-artifact@v4
         with:
           name: PNGCrushCS-cli-win-x64-${{ inputs.version }}
           path: PNGCrushCS/PNGCrushCS-cli-win-x64-${{ inputs.version }}.zip
 
-      - name: Upload Viewer artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: PNGCrushCS-Viewer-win-x64-${{ inputs.version }}
-          path: PNGCrushCS/PNGCrushCS-Viewer-win-x64-${{ inputs.version }}.zip
+  viewer:
+    uses: ./.github/workflows/_viewer.yml
+    with:
+      version: ${{ inputs.version }}
+      ref: ${{ inputs.ref }}
+      retention-days: 30

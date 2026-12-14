@@ -123,64 +123,17 @@ jobs:
           path: ${{ runner.temp }}/hap-reference-artifacts
           if-no-files-found: warn
 
-  # Once on the pull request, not on every push: the matrix is three machines, and the old
-  # push-plus-pull_request pair ran it twice per sha, with the superseded run landing as a
-  # CANCELLED check that rolled the head up to FAILURE.
+  # The viewer compiled natively on every platform it ships for, each executable started from an
+  # empty folder (see _viewer.yml). The same build the releases ship, so a trim or AOT regression -
+  # a code path that works under the JIT and throws in the native executable - stops the merge
+  # rather than the next release. Once on the pull request, not on every push.
   viewer-platforms:
-    name: Viewer (${{ matrix.os }})
+    name: Viewer
     permissions:
       contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    steps:
-      - name: Checkout PNGCrushCS
-        uses: actions/checkout@v4
-        with:
-          path: PNGCrushCS
-          fetch-depth: 1
-
-      - name: Checkout CompressionWorkbench sibling
-        uses: actions/checkout@v4
-        with:
-          repository: Hawkynt/CompressionWorkbench
-          path: CompressionWorkbench
-          fetch-depth: 1
-
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: |
-            8.x
-            9.x
-            10.x
-
-      # The viewer draws through native widgets rather than bundling a renderer, so on Linux it needs
-      # GTK 3 on the machine. The runner image ships it for the browsers it preinstalls, but that is
-      # their dependency and not a promise to us; asking for it explicitly costs a no-op when present.
-      - name: Install GTK 3 (Linux)
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libgtk-3-0 || sudo apt-get install -y --no-install-recommends libgtk-3-0t64
-
-      - name: Build viewer
-        working-directory: PNGCrushCS
-        run: dotnet build Crush.Viewer/Crush.Viewer.csproj -c Debug --nologo -p:EnableSingleFileBundle=false
-
-      - name: Smoke-test empty startup (Linux)
-        if: runner.os == 'Linux'
-        shell: bash
-        working-directory: PNGCrushCS
-        run: xvfb-run -a dotnet run --project Crush.Viewer/Crush.Viewer.csproj -c Debug --no-build --no-restore -p:EnableSingleFileBundle=false -- --smoke-test
-
-      - name: Smoke-test empty startup (Windows/macOS)
-        if: runner.os != 'Linux'
-        working-directory: PNGCrushCS
-        run: dotnet run --project Crush.Viewer/Crush.Viewer.csproj -c Debug --no-build --no-restore -p:EnableSingleFileBundle=false -- --smoke-test
+    uses: ./.github/workflows/_viewer.yml
+    with:
+      retention-days: 3
 
   # Pull requests from this repository only: a fork's token cannot write, and a release calls this
   # workflow from main, where nothing may be committed. The bot commit's own CI run is held until
