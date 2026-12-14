@@ -16,7 +16,7 @@ namespace Optimizer.Png.Tests;
 [SupportedOSPlatform("windows")]
 public sealed class PerformanceTests {
   [Test]
-  [Timeout(60000)]
+  [CancelAfter(60000)]
   public async Task StressTestPng_CompletesWithinTimeout() {
     var fixturePath = Path.Combine(TestContext.CurrentContext.TestDirectory, "Fixtures", "StressTest.png");
     if (!File.Exists(fixturePath))
@@ -32,7 +32,7 @@ public sealed class PerformanceTests {
     };
 
     var optimizer = new PngOptimizer(bmp.ToRawImage(), options);
-    var result = await optimizer.OptimizeAsync();
+    var result = await optimizer.OptimizeAsync(TestContext.CurrentContext.CancellationToken);
 
     Assert.That(result.CompressedSize, Is.GreaterThan(0));
   }
@@ -72,7 +72,7 @@ public sealed class PerformanceTests {
       Random.Shared.NextBytes(imageData[y]);
     }
 
-    var optimizer = new PngFilterOptimizer(scanlineLength, rowCount, 3, false, false, 8, imageData);
+    var optimizer = new PngFilterOptimizer(rowCount, 3, false, false, 8, imageData);
 
     var sw = Stopwatch.StartNew();
     var filters = optimizer.OptimizeFilters(FilterStrategy.ScanlineAdaptive);

@@ -63,8 +63,6 @@ public sealed class IvfWriter : IVideoContainerWriter<IvfWriter> {
       throw new InvalidOperationException("The IVF writer has already been finished.");
     if (packet.StreamIndex != 0)
       throw new InvalidDataException($"IVF has only stream zero; packet stream {packet.StreamIndex} cannot be written.");
-    if (packet.Data.Length > uint.MaxValue)
-      throw new InvalidDataException($"An IVF frame may be at most {uint.MaxValue} bytes.");
     if (packet.PresentationTimestamp is not { } timestamp)
       throw new InvalidDataException("IVF stores an explicit 64-bit timestamp for every frame; the packet has none.");
     if (this._frameCount == uint.MaxValue)

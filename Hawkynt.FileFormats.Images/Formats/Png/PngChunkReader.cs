@@ -33,8 +33,12 @@ public sealed class PngChunkReader {
     if (pngBytes.Length < 8)
       return reader;
 
+    // Only the side of IDAT a chunk was on is remembered, not its side of PLTE. The known chunks are
+    // placed by type, which is what their own ordering rules ask for (bKGD and hIST after PLTE, gAMA
+    // and the colour-space chunks before it), and for an unknown safe-to-copy chunk the PNG
+    // specification (section 14.2) only forbids moving it across IDAT. Keeping the PLTE side as well
+    // would put bKGD and hIST in front of a palette the optimizer adds to a truecolour picture.
     var offset = 8;
-    var seenPlte = false;
     var seenIdat = false;
 
     while (offset + 8 <= pngBytes.Length) {
@@ -57,9 +61,7 @@ public sealed class PngChunkReader {
 
       offset += 4;
 
-      if (type == "PLTE")
-        seenPlte = true;
-      else if (type == "IDAT")
+      if (type == "IDAT")
         seenIdat = true;
 
       if (_CriticalChunks.Contains(type))
