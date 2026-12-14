@@ -42,11 +42,10 @@ public sealed class RadiusStudioVideoDecoder : IVideoCodecDecoder<RadiusStudioVi
     if (firstSize == 0)
       throw new InvalidDataException("PGVV first field extent is invalid.");
 
-    // A progressive picture's entropy data runs to the end of the packet, as NihAV reads it: the
-    // stored length is not a bound in real files (airfone.mov, frame 47: version 1, 4072 bytes
-    // stated after a 32-byte header in a 4096-byte packet). The decoder stops at the last MCU.
-    var first = secondSize == 0 ? data[headerSize..]
-      : data.Slice(headerSize, (int)Math.Min(firstSize, (uint)(data.Length - headerSize)));
+    // A stated length running past the end of the packet is cut to the packet, as NihAV reads a
+    // progressive picture to the packet end: real files state more than the packet holds
+    // (airfone.mov, frame 47: version 1, 4072 bytes after a 32-byte header in a 4096-byte packet).
+    var first = data.Slice(headerSize, (int)Math.Min(firstSize, (uint)(data.Length - headerSize)));
     ReadOnlySpan<byte> second = default;
     if (secondSize != 0) {
       var offset = headerSize + (((long)firstSize + RadiusStudioCoding.Alignment - 1) / RadiusStudioCoding.Alignment) * RadiusStudioCoding.Alignment;
