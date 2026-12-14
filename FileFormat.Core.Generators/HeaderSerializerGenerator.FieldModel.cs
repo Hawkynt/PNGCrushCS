@@ -7,18 +7,18 @@ public sealed partial class HeaderSerializerGenerator {
     int offset,
     int size,
     string endianness,
-    string endianFieldName,
+    string? endianFieldName,
     int arrayLength,
     int bitOffset,
     int bitCount,
     bool isEnum,
-    string underlyingEnumType,
+    string? underlyingEnumType,
     bool isSubStruct,
     int endianComputeValue,
     int asciiEncoding,
-    ValidationModel validation = null,
+    ValidationModel? validation = null,
     bool isSequential = false,
-    string stringEncoding = null,
+    string? stringEncoding = null,
     bool isNullTermString = false,
     int fieldOffset = -1) {
     public string Name { get; } = name;
@@ -26,16 +26,16 @@ public sealed partial class HeaderSerializerGenerator {
     public int Offset { get; } = offset;
     public int Size { get; } = size;
     public string Endianness { get; } = endianness;
-    public string EndianFieldName { get; } = endianFieldName;
+    public string? EndianFieldName { get; } = endianFieldName;
     public int ArrayLength { get; } = arrayLength;
     public int BitOffset { get; } = bitOffset;
     public int BitCount { get; } = bitCount;
     public bool IsEnum { get; } = isEnum;
-    public string UnderlyingEnumType { get; } = underlyingEnumType;
+    public string? UnderlyingEnumType { get; } = underlyingEnumType;
     public bool IsSubStruct { get; } = isSubStruct;
     public int EndianComputeValue { get; } = endianComputeValue;
     public int AsciiEncoding { get; } = asciiEncoding;
-    public ValidationModel Validation { get; } = validation;
+    public ValidationModel? Validation { get; } = validation;
     /// <summary>True if this field uses [SeqField] (sequential positioning).</summary>
     public bool IsSequential { get; } = isSequential;
     /// <summary>Encoding name for [StringField] or [NullTermString] (e.g. "ASCII", "UTF-8", "Latin1"). Null if not a string field.</summary>
@@ -57,9 +57,9 @@ public sealed partial class HeaderSerializerGenerator {
   }
 
   private sealed class IfModel {
-    public string FieldName { get; set; }
+    public string FieldName { get; set; } = "";
     public int Op { get; set; } // Op enum value
-    public string Value { get; set; }
+    public string Value { get; set; } = "";
   }
 
   private sealed class RepeatModel {
