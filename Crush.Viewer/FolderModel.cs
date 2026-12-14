@@ -62,6 +62,24 @@ internal sealed class FolderModel {
     this.Select(select);
   }
 
+  /// <summary>Lists a folder without taking the listing in, so it can be done off the window's thread.</summary>
+  /// <remarks>Touches nothing of any model: hand the result to <see cref="Assign"/> on the thread that owns this one.</remarks>
+  internal static FileInfo[] List(DirectoryInfo folder) => _Enumerate(folder);
+
+  /// <summary>Takes in a listing made by <see cref="List"/> and selects <paramref name="select"/> in it if it is there.</summary>
+  internal void Assign(DirectoryInfo folder, FileInfo[] files, FileInfo? select) {
+    this.Folder = folder;
+    this._files = files;
+    this.Select(select);
+  }
+
+  /// <summary>Forgets the folder, for a picture whose folder is still being listed.</summary>
+  internal void Clear() {
+    this.Folder = null;
+    this._files = [];
+    this.Index = -1;
+  }
+
   /// <summary>Lists the folder again, keeping the current picture selected if it survived.</summary>
   internal void Refresh() {
     if (this.Folder == null)
@@ -85,14 +103,20 @@ internal sealed class FolderModel {
   /// The position <paramref name="delta"/> steps away under the current <see cref="WalkMode"/>,
   /// or -1 when there is nowhere to go.
   /// </summary>
-  internal int Step(int delta) {
+  internal int Step(int delta) => this.StepFrom(this.Index, delta);
+
+  /// <summary>
+  /// The position <paramref name="delta"/> steps away from <paramref name="index"/> under the current
+  /// <see cref="WalkMode"/>, or -1 when there is nowhere to go — where the picture after next is, say.
+  /// </summary>
+  internal int StepFrom(int index, int delta) {
     if (this._files.Length == 0)
       return -1;
 
-    if (this.Index < 0)
+    if (index < 0)
       return delta >= 0 ? 0 : this._files.Length - 1;
 
-    var next = this.Index + delta;
+    var next = index + delta;
     if (this.WalkMode == WalkMode.Wrap)
       return (next % this._files.Length + this._files.Length) % this._files.Length;
 

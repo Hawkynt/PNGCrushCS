@@ -29,9 +29,21 @@ internal sealed class ViewerShell : Form {
   /// <summary>How many thumbnails around the shown picture are decoded ahead of the rest.</summary>
   private const int _THUMBNAIL_LOOKAHEAD = 24;
 
+  /// <summary>How many thumbnails the list holds before the ones off screen are let go again.</summary>
+  /// <remarks>
+  /// Some 3000 of 96 pixels is a little over 100 MiB of pixels, plus as much again in native images
+  /// for the ones drawn. Past that the list is cleared down to what is on screen; the rest come back
+  /// from the thumbnail cache when scrolled to, in a fraction of a millisecond each.
+  /// </remarks>
+  private const int _THUMBNAIL_CAPACITY = 3000;
+
+  /// <summary>How often the thumbnail list is asked what it shows, so the decoders can follow a scroll.</summary>
+  private const int _VISIBILITY_POLL_MS = 40;
+
   private readonly IPlatformBackend _backend;
   private readonly FolderModel _folder = new();
   private readonly ThumbnailLoader _thumbnailLoader;
+  private readonly PictureLoader _pictures;
   private readonly ShortcutTable _shortcuts = new();
   private readonly IconSet _icons = new();
 
@@ -45,6 +57,7 @@ internal sealed class ViewerShell : Form {
   private readonly TextBox _information = new() { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true };
   private readonly Timer _slideshow = new();
   private readonly Timer _playback = new();
+  private readonly Timer _visibilityWatch = new() { Interval = _VISIBILITY_POLL_MS };
 
   private readonly ToolStripStatusLabel _statusFormat = new("Ready");
   private readonly ToolStripStatusLabel _statusDimensions = new("");
@@ -68,6 +81,11 @@ internal sealed class ViewerShell : Form {
   private readonly RibbonButton _convertVideo = new("Convert video…", RibbonItemSize.Small);
 
   private IImage? _displayed;
+  private bool _displayedOwned;
+  private Picture? _shown;
+  private int _walkDirection = 1;
+  private (int First, int Count) _lastVisible = (-1, -1);
+  private int _errorTile = -1;
   private RawImage? _raw;
   private FileInfo? _file;
   private FormatEntry? _entry;
@@ -87,6 +105,9 @@ internal sealed class ViewerShell : Form {
   private int _zoomGuard;
   private bool _fullScreen;
   private bool _busy;
+
+  /// <summary>The listing being waited for, counted up per request; 0 when none is.</summary>
+  private int _listing;
   private Form? _openDialog;
   private FormBorderStyle _framedBorderStyle;
   private FormWindowState _framedWindowState;
@@ -98,7 +119,18 @@ internal sealed class ViewerShell : Form {
     this.MinimumSize = new(720, 520);
     this.StartPosition = FormStartPosition.CenterScreen;
 
-    this._thumbnailLoader = new(_THUMBNAIL_EDGE, this._OnThumbnailDecoded, action => this.BeginInvoke(action));
+    this._thumbnailLoader = new(
+      _THUMBNAIL_EDGE,
+      this._OnThumbnailsDecoded,
+      action => this.BeginInvoke(action),
+      ThumbnailCache.ForCurrentUser(),
+      backgroundAllowed: () => this._pictures?.IsIdle ?? true);
+    this._pictures = new(raw => ImageBridge.ToImage(this._backend, raw), this._OnPictureLoaded, action => this.BeginInvoke(action));
+    this._visibilityWatch.Tick += (_, _) => this._FollowThumbnailScroll();
+
+    // The format registry builds its tables on first use, which takes a second or two. Starting that
+    // now means the first folder or picture opened does not wait for it on the window's thread.
+    Task.Run(() => FolderModel.ReadableExtensions.Count);
     this._browser.LargeImageList = this._thumbnails;
     this._browser.SelectedIndexChanged += this._OnBrowserSelectionChanged;
     this._viewport.WalkRequested += (_, delta) => this.Walk(delta);
@@ -124,7 +156,11 @@ internal sealed class ViewerShell : Form {
     this.ActiveControl = this._viewport;
 
     this.Load += (_, _) => this._OnLoad();
-    this.FormClosing += (_, _) => this._thumbnailLoader.Cancel();
+    this.FormClosing += (_, _) => {
+      this._listing = -1; // a listing still under way finds nobody to hand its result to
+      this._visibilityWatch.Stop();
+      this._thumbnailLoader.Cancel();
+    };
     this.FormClosed += (_, _) => this._ReleaseImages();
     this._UpdateInformation();
     this._UpdateStatus();
@@ -609,12 +645,14 @@ internal sealed class ViewerShell : Form {
 
   /// <summary>Lists a folder and shows the given picture, or the first one.</summary>
   internal void OpenFolder(DirectoryInfo folder, FileInfo? select) {
-    this._folder.Open(folder, select);
-    this._RefreshBrowser();
-    if (this._folder.Index >= 0)
-      this._Load(this._folder.Files[this._folder.Index]);
-    else if (this._folder.Files.Count > 0)
-      this._OpenIndex(0);
+    this._notice = $"Listing {folder.Name}…";
+    this._UpdateStatus();
+    this._ListFolder(folder, select, () => {
+      if (this._folder.Index >= 0)
+        this._Load(this._folder.Files[this._folder.Index]);
+      else if (this._folder.Files.Count > 0)
+        this._OpenIndex(0);
+    });
   }
 
   /// <summary>Shows one picture and lists the folder it sits in.</summary>
@@ -622,14 +660,52 @@ internal sealed class ViewerShell : Form {
     var folder = file.Directory;
     if (folder != null && (this._folder.Folder == null
         || !string.Equals(this._folder.Folder.FullName, folder.FullName, StringComparison.OrdinalIgnoreCase))) {
-      this._folder.Open(folder, file);
+      // The picture does not wait for its folder: it is shown at once, and the browser fills in
+      // around it once the listing is done.
+      this._folder.Clear();
       this._RefreshBrowser();
+      this._ListFolder(folder, file, null);
     } else {
       this._folder.Select(file);
       this._SyncBrowserSelection();
     }
 
     this._Load(file);
+  }
+
+  /// <summary>
+  /// Lists a folder off the window's thread, then takes the listing in, selects
+  /// <paramref name="select"/> and runs <paramref name="then"/>.
+  /// </summary>
+  /// <remarks>
+  /// Listing reads every name in the folder and the first kilobyte of every file whose extension
+  /// says nothing, to see whether a reader knows it. On a folder of ten thousand files, or one on a
+  /// network share, that is long enough to freeze the window, so it runs on the thread pool. Only
+  /// the newest request is taken in: a folder opened while another was still being listed wins.
+  /// </remarks>
+  private void _ListFolder(DirectoryInfo folder, FileInfo? select, Action? then) {
+    var generation = ++this._listing;
+    Task.Run(() => FolderModel.List(folder)).ContinueWith(listed => {
+      var files = listed.IsCompletedSuccessfully ? listed.Result : [];
+      try {
+        this.BeginInvoke(() => {
+          if (generation != this._listing)
+            return;
+
+          this._listing = 0;
+          if (this._notice != null && this._notice.StartsWith("Listing ", StringComparison.Ordinal))
+            this._notice = null;
+
+          this._folder.Assign(folder, files, select);
+          this._RefreshBrowser();
+          then?.Invoke();
+          this._UpdateStatus();
+          this.FolderListed?.Invoke();
+        });
+      } catch (Exception) {
+        // The window closed while the folder was being listed.
+      }
+    }, TaskScheduler.Default);
   }
 
   private void _OpenPicturePicker() {
@@ -668,10 +744,10 @@ internal sealed class ViewerShell : Form {
     if (this._folder.Folder == null)
       return;
 
-    this._folder.Refresh();
-    this._RefreshBrowser();
-    if (this._folder.Index < 0 && this._folder.Files.Count > 0)
-      this._OpenIndex(0);
+    this._ListFolder(this._folder.Folder, this._folder.Current, () => {
+      if (this._folder.Index < 0 && this._folder.Files.Count > 0)
+        this._OpenIndex(0);
+    });
   }
 
   private void _ToggleFullScreen() => this._SetFullScreen(!this._fullScreen);
@@ -726,39 +802,116 @@ internal sealed class ViewerShell : Form {
     if (next < 0 || next == this._folder.Index)
       return;
 
+    this._walkDirection = Math.Sign(delta);
+
     this._OpenIndex(next);
   }
 
+  /// <summary>Shows a picture: at once when it is ready, otherwise as soon as it is.</summary>
+  /// <remarks>
+  /// <para>
+  /// Decoding happens on the <see cref="PictureLoader"/>'s threads, never on this one. A picture
+  /// prefetched while the previous one was being looked at is on screen before this returns; one
+  /// that is not is shown by its embedded preview when it has one, and replaced by the full decode
+  /// when that lands. In between, the window has no picture to edit or save — the previous one stays
+  /// on the canvas so the screen does not flash, but the commands that act on a picture are off —
+  /// and the keys keep working, so holding one down walks on instead of queueing behind decodes.
+  /// </para>
+  /// <para>
+  /// Each call also says what to prepare next: the two pictures further along in the direction of
+  /// travel and the one behind. A change of direction drops what was queued for the old one.
+  /// </para>
+  /// </remarks>
   private void _Load(FileInfo file) {
+    this._pictures.Want(file, this._Neighbours());
+    if (this._pictures.TryGet(file) is { } ready) {
+      this._Display(ready);
+      return;
+    }
+
+    this._StopPlayback();
+    this._video = null;
+    this._file = file;
+    this._format = ImageFormat.Unknown;
+    this._entry = null;
+    this._raw = null;
+    this._shown = null;
+    this._page = 0;
+    this._pageCount = 1;
+    this._edited = false;
+    this._notice = $"Loading {file.Name}…";
+    if (this._pictures.TryGetPreview(file) is { } preview)
+      this._ShowPreview(preview);
+
+    this._UpdatePageButtons();
+    this._UpdateInformation();
+    this._UpdateStatus();
+  }
+
+  /// <summary>The pictures worth decoding before they are asked for, most likely first.</summary>
+  private List<FileInfo> _Neighbours() {
+    var result = new List<FileInfo>(3);
+    var index = this._folder.Index;
+    if (index < 0)
+      return result;
+
+    foreach (var delta in (ReadOnlySpan<int>)[this._walkDirection, 2 * this._walkDirection, -this._walkDirection]) {
+      var next = this._folder.StepFrom(index, delta);
+      if (next >= 0 && next != index && !result.Contains(this._folder.Files[next]))
+        result.Add(this._folder.Files[next]);
+    }
+
+    return result;
+  }
+
+  /// <summary>Takes a finished decode, if it is for the picture that is wanted on screen.</summary>
+  private void _OnPictureLoaded(Picture picture) {
+    if (this._file == null || !string.Equals(picture.File.FullName, this._file.FullName, StringComparison.Ordinal))
+      return;
+
+    if (picture.IsPreview) {
+      if (this._raw == null)
+        this._ShowPreview(picture);
+      return;
+    }
+
+    if (this._shown == null)
+      this._Display(picture);
+  }
+
+  /// <summary>Puts a stand-in on the canvas while the picture itself is still being decoded.</summary>
+  private void _ShowPreview(Picture preview) {
+    if (preview.Prepared is not IImage image)
+      return;
+
+    this._SetCanvas(image, owned: false);
+    this.PreviewShown?.Invoke(this._folder.Index);
+  }
+
+  /// <summary>Makes a decoded picture the one the window shows and works on.</summary>
+  private void _Display(Picture picture) {
+    var file = picture.File;
+    if (picture.Raw == null) {
+      this._shown = picture;
+      this._raw = null;
+      this._file = file;
+      this._Note($"{file.Name}: {picture.Error}.");
+      this.PictureShown?.Invoke(this._folder.Index);
+      return;
+    }
+
     try {
-      var format = ImageRegistry.DetectFromFile(file);
-      var entry = ImageRegistry.GetEntry(format);
-      var raw = ImageRegistry.Read(file);
-      VideoDocument? video = null;
-      if (raw == null) {
-        // Not a picture any reader takes; a video's frames are its pages.
-        video = VideoService.Open(file);
-        raw = video?.Frame(0);
-        if (raw == null) {
-          this._Note($"{file.Name}: no registered reader could decode it ({format}).");
-          this.PictureShown?.Invoke(this._folder.Index);
-          return;
-        }
-
-        format = ImageFormat.Unknown;
-        entry = null;
-      }
-
       this._StopPlayback();
-      this._video = video;
+      this._video = picture.Video;
+      this._shown = picture;
 
       this._file = file;
-      this._format = format;
-      this._entry = entry;
-      this._raw = raw;
+      this._format = picture.Format;
+      this._entry = picture.Entry;
+      this._raw = picture.Raw;
       this._page = 0;
       this._edited = false;
-      this._pageCount = PageService.PageCount(file, entry);
+      this._pageCount = picture.PageCount;
       this._PickVideoMode();
       this._Render();
       this._ApplyZoomMode();
@@ -811,15 +964,25 @@ internal sealed class ViewerShell : Form {
     this._suppressBrowserSelection = true;
     this._browser.Items.Clear();
     this._thumbnails.Clear();
+    this._errorTile = -1;
 
-    foreach (var file in this._folder.Files)
-      this._browser.Items.Add(new ListViewItem(file.Name) { ImageIndex = -1, Tag = file });
+    var items = new ListViewItem[this._folder.Files.Count];
+    for (var i = 0; i < items.Length; ++i)
+      items[i] = new ListViewItem(this._folder.Files[i].Name) { ImageIndex = -1, Tag = this._folder.Files[i] };
+    this._browser.Items.AddRange(items);
 
     this._browser.SelectedIndex = this._folder.Index;
     this._suppressBrowserSelection = false;
+
+    // What is on screen is said before the decoders start, so the first thing they pick up is a
+    // cell somebody is looking at.
+    this._lastVisible = (-1, -1);
+    this._FollowThumbnailScroll();
     this._thumbnailLoader.Start(this._folder.Files);
     if (this._folder.Index > 0)
       this._thumbnailLoader.Prioritise(this._folder.Index, _THUMBNAIL_LOOKAHEAD);
+
+    this._visibilityWatch.Start();
   }
 
   private void _SyncBrowserSelection() {
@@ -828,13 +991,68 @@ internal sealed class ViewerShell : Form {
     this._suppressBrowserSelection = false;
   }
 
-  private void _OnThumbnailDecoded(int index, int[] pixels) {
-    if (index >= this._browser.Items.Count)
+  /// <summary>Tells the decoders which cells are on screen, when that changed since the last look.</summary>
+  /// <remarks>
+  /// The list raises no event when it scrolls, so it is asked on a short timer; asking costs a few
+  /// rectangle calculations. A hidden list shows nothing, and the decoders then work through the
+  /// folder in order.
+  /// </remarks>
+  private void _FollowThumbnailScroll() {
+    var visible = this._outer.Panel1Collapsed || !this._browser.Visible ? (0, 0) : this.VisibleThumbnails;
+    if (visible == this._lastVisible)
       return;
 
-    var slot = this._thumbnails.Add(pixels);
-    this._browser.Items[index].ImageIndex = slot;
+    this._lastVisible = visible;
+    this._thumbnailLoader.SetVisible(visible.Item1, visible.Item2);
+  }
+
+  /// <summary>Puts a batch of arrived thumbnails into the list and redraws it once.</summary>
+  private void _OnThumbnailsDecoded(IReadOnlyList<ThumbnailResult> arrived) {
+    if (this._thumbnails.Count + arrived.Count > _THUMBNAIL_CAPACITY)
+      this._LetGoOfThumbnails();
+
+    var items = this._browser.Items;
+    foreach (var (index, pixels) in arrived) {
+      if (index >= items.Count)
+        continue;
+
+      items[index].ImageIndex = pixels == null ? this._ErrorTile() : this._thumbnails.Add(pixels);
+    }
+
     this._browser.Invalidate();
+  }
+
+  /// <summary>Empties the image list and has the decoders deliver what is on screen again.</summary>
+  /// <remarks>
+  /// The image list can only grow, so a long scroll through a huge folder would otherwise keep every
+  /// thumbnail passed in memory twice over. Clearing it and asking again is cheap because the
+  /// thumbnails come back from the disk cache, and it happens once every few thousand thumbnails.
+  /// </remarks>
+  private void _LetGoOfThumbnails() {
+    this._thumbnails.Clear();
+    this._errorTile = -1;
+    foreach (var item in this._browser.Items)
+      item.ImageIndex = -1;
+
+    this._thumbnailLoader.ForgetDelivered();
+  }
+
+  /// <summary>The cell a file nothing could read gets: a grey tile with a red cross.</summary>
+  private int _ErrorTile() {
+    if (this._errorTile >= 0)
+      return this._errorTile;
+
+    const int edge = _THUMBNAIL_EDGE;
+    var pixels = new int[edge * edge];
+    var margin = edge / 6;
+    for (var y = margin; y < edge - margin; ++y)
+      for (var x = margin; x < edge - margin; ++x) {
+        var onCross = Math.Abs(x - y) <= 2 || Math.Abs(x + y - (edge - 1)) <= 2;
+        var onFrame = x < margin + 2 || y < margin + 2 || x >= edge - margin - 2 || y >= edge - margin - 2;
+        pixels[y * edge + x] = onCross ? unchecked((int)0xFFD03030) : onFrame ? unchecked((int)0xFF808080) : unchecked((int)0xFFE8E8E8);
+      }
+
+    return this._errorTile = this._thumbnails.Add(pixels);
   }
 
   private void _OnBrowserSelectionChanged(object? sender, EventArgs e) {
@@ -857,6 +1075,12 @@ internal sealed class ViewerShell : Form {
   /// <summary>Raised with the folder position once the window has answered a request for a picture.</summary>
   /// <remarks>Raised for a picture that failed to decode too: the answer then is the message saying so.</remarks>
   internal event Action<int>? PictureShown;
+
+  /// <summary>Raised with the folder position when a stand-in went on the canvas ahead of the picture itself.</summary>
+  internal event Action<int>? PreviewShown;
+
+  /// <summary>Raised once a folder listing has been taken in and the browser holds it.</summary>
+  internal event Action? FolderListed;
 
   /// <summary>How many pictures the open folder lists.</summary>
   internal int FolderCount => this._folder.Files.Count;
@@ -900,6 +1124,7 @@ internal sealed class ViewerShell : Form {
   internal void ScrollThumbnailsTo(int index) {
     this._browser.EnsureVisible(index);
     this._browser.Invalidate();
+    this._FollowThumbnailScroll();
   }
 
   /// <summary>Gives the thumbnail list the whole window, or the canvas its share back.</summary>
@@ -936,18 +1161,40 @@ internal sealed class ViewerShell : Form {
         return;
       }
 
-      var shown = DisplayFilterPipeline.Apply(this._raw, this._filterOverride ?? this._formatFilter);
-      shown = _ApplyPixelAspect(shown, this._pixelAspect);
-
-      var previous = this._displayed;
-      this._displayed = ImageBridge.ToImage(this._backend, shown);
-      this._viewport.Image = this._displayed;
-      previous?.Dispose();
+      // A picture shown as decoded — no display filter, square pixels, not edited — was already made
+      // into a native image on the decoder's thread; using it is what makes a prefetched picture
+      // appear at once.
+      var filter = this._filterOverride ?? this._formatFilter;
+      if (!this._edited && filter == DisplayFilter.None && Math.Abs(this._pixelAspect - 1) < 0.001
+          && this._shown is { Prepared: IImage prepared } shown && ReferenceEquals(shown.Raw, this._raw)) {
+        this._SetCanvas(prepared, owned: false);
+      } else {
+        var picture = DisplayFilterPipeline.Apply(this._raw, filter);
+        picture = _ApplyPixelAspect(picture, this._pixelAspect);
+        this._SetCanvas(ImageBridge.ToImage(this._backend, picture), owned: true);
+      }
     } finally {
       --this._zoomGuard;
     }
 
     this._UpdateStatus();
+  }
+
+  /// <summary>Hands the canvas an image, disposing the previous one if this window made it.</summary>
+  /// <remarks>Images prepared by the picture loader belong to its cache, which disposes them when it lets them go.</remarks>
+  private void _SetCanvas(IImage? image, bool owned) {
+    ++this._zoomGuard;
+    try {
+      var previous = this._displayed;
+      var previousOwned = this._displayedOwned;
+      this._displayed = image;
+      this._displayedOwned = owned;
+      this._viewport.Image = image;
+      if (previousOwned && !ReferenceEquals(previous, image))
+        previous?.Dispose();
+    } finally {
+      --this._zoomGuard;
+    }
   }
 
   /// <summary>Widens a picture whose pixels are not square, so it is shown at its real shape.</summary>
@@ -1040,8 +1287,11 @@ internal sealed class ViewerShell : Form {
     }
   }
 
-  /// <summary>Whether a pixel operation is running on the picture in the background.</summary>
-  internal bool IsBusy => this._busy;
+  /// <summary>
+  /// Whether something is still on its way to the canvas: a pixel operation running on the picture,
+  /// the folder being listed, or the picture asked for being decoded.
+  /// </summary>
+  internal bool IsBusy => this._busy || this._listing != 0 || (this._file != null && this._shown == null);
 
   /// <summary>The dialog a command has open over the window, if any.</summary>
   internal Form? OpenDialog => this._openDialog;
@@ -1446,9 +1696,7 @@ internal sealed class ViewerShell : Form {
 
     if (this._folder.Folder != null && target.Directory != null
         && string.Equals(this._folder.Folder.FullName, target.Directory.FullName, StringComparison.OrdinalIgnoreCase)) {
-      this._folder.Refresh();
-      this._folder.Select(target);
-      this._RefreshBrowser();
+      this._ListFolder(this._folder.Folder, target, null);
     }
 
     this._UpdateInformation();
@@ -1494,8 +1742,8 @@ internal sealed class ViewerShell : Form {
       Path.GetFileNameWithoutExtension(this._file.Name) + dialog.Target.PrimaryExtension));
     var result = ConversionService.Convert(this._file, dialog.Target, target, dialog.Overwrite);
     ConvertOptionsDialog.ShowReport(this, "Convert this picture", [result]);
-    this._folder.Refresh();
-    this._RefreshBrowser();
+    if (this._folder.Folder != null)
+      this._ListFolder(this._folder.Folder, this._folder.Current, null);
   }
 
   private void _ConvertFolder() {
@@ -1645,8 +1893,8 @@ internal sealed class ViewerShell : Form {
       Path.GetFileNameWithoutExtension(this._file.Name) + dialog.Container.PrimaryExtension));
     var result = VideoService.Convert(this._file, dialog.Container.Format, dialog.Codec, target, dialog.Overwrite);
     ConvertOptionsDialog.ShowReport(this, "Convert this video", [result]);
-    this._folder.Refresh();
-    this._RefreshBrowser();
+    if (this._folder.Folder != null)
+      this._ListFolder(this._folder.Folder, this._folder.Current, null);
   }
 
   private void _OnSlideshowTick() {
@@ -1752,6 +2000,7 @@ internal sealed class ViewerShell : Form {
   /// </remarks>
   private void _ReleaseImages() {
     this._ReleaseDisplayed();
+    this._pictures.Dispose();
     this._thumbnails.Dispose();
     this._icons.Dispose();
   }
@@ -1764,8 +2013,10 @@ internal sealed class ViewerShell : Form {
       --this._zoomGuard;
     }
 
-    this._displayed?.Dispose();
+    if (this._displayedOwned)
+      this._displayed?.Dispose();
     this._displayed = null;
+    this._displayedOwned = false;
   }
 
   private void _Complain(string caption, string message)

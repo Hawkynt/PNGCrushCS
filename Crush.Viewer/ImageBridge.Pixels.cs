@@ -11,14 +11,49 @@ namespace Crush.Viewer;
 internal static partial class ImageBridge {
 
   /// <summary>Packs a picture into the toolkit's 0xAARRGGBB layout.</summary>
+  /// <remarks>
+  /// The layouts decoders hand out most — 24-bit RGB, 8-bit grey, 32-bit BGRA and RGBA — are packed
+  /// straight from the decoder's buffer, row by row in parallel. Going through
+  /// <see cref="RawImage.ToBgra32"/> first, as everything else still does, costs a second full-size
+  /// copy, which for a camera picture is a hundred megabytes and a good share of the time it takes
+  /// to show it.
+  /// </remarks>
   internal static int[] ToArgb(RawImage source) {
-    var bgra = source.ToBgra32();
-    var count = source.Width * source.Height;
-    var argb = new int[count];
-    for (var i = 0; i < count; ++i) {
-      var o = i * 4;
-      argb[i] = bgra[o] | bgra[o + 1] << 8 | bgra[o + 2] << 16 | bgra[o + 3] << 24;
-    }
+    var width = source.Width;
+    var height = source.Height;
+    var argb = new int[width * height];
+    var (pixels, layout) = source.Format switch {
+      PixelFormat.Rgb24 => (source.PixelData, 0),
+      PixelFormat.Gray8 => (source.PixelData, 1),
+      PixelFormat.Rgba32 => (source.PixelData, 2),
+      PixelFormat.Bgra32 => (source.PixelData, 3),
+      _ => (source.ToBgra32(), 3),
+    };
+
+    System.Threading.Tasks.Parallel.For(0, height, y => {
+      var row = y * width;
+      switch (layout) {
+        case 0:
+          for (int x = 0, o = row * 3; x < width; ++x, o += 3)
+            argb[row + x] = pixels[o + 2] | pixels[o + 1] << 8 | pixels[o] << 16 | 255 << 24;
+          break;
+        case 1:
+          for (var x = 0; x < width; ++x) {
+            var v = pixels[row + x];
+            argb[row + x] = v | v << 8 | v << 16 | 255 << 24;
+          }
+
+          break;
+        case 2:
+          for (int x = 0, o = row * 4; x < width; ++x, o += 4)
+            argb[row + x] = pixels[o + 2] | pixels[o + 1] << 8 | pixels[o] << 16 | pixels[o + 3] << 24;
+          break;
+        default:
+          for (int x = 0, o = row * 4; x < width; ++x, o += 4)
+            argb[row + x] = pixels[o] | pixels[o + 1] << 8 | pixels[o + 2] << 16 | pixels[o + 3] << 24;
+          break;
+      }
+    });
 
     return argb;
   }

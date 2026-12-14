@@ -89,10 +89,13 @@ internal sealed class ViewerBenchmark {
     await Task.Delay(300);
 
     this._StartHeartbeat();
+    var listed = false;
+    this._shell.FolderListed += () => listed = true;
     var start = this._Now;
     this._shell.OpenFolder(this._folder, null);
     var opened = this._Now - start;
-    this._Line($"Open folder: {this._shell.FolderCount} pictures; the call held the window for {opened:F0} ms");
+    await this._Until(() => listed, TimeSpan.FromMinutes(5));
+    this._Line($"Open folder: {this._shell.FolderCount} pictures listed after {this._Now - start:F0} ms; the call held the window for {opened:F0} ms");
 
     var firstScreen = await this._UntilScreenFilled(TimeSpan.FromMinutes(5)) - start;
     var (first, count) = this._shell.VisibleThumbnails;
@@ -147,9 +150,21 @@ internal sealed class ViewerBenchmark {
     await Task.Delay(300);
     var shown = -1;
     var shownAt = 0.0;
+    var appeared = -1;
+    var appearedAt = 0.0;
     this._shell.PictureShown += index => {
       shown = index;
       shownAt = this._Now;
+      if (appeared != index) {
+        appeared = index;
+        appearedAt = shownAt;
+      }
+    };
+    this._shell.PreviewShown += index => {
+      if (appeared != index) {
+        appeared = index;
+        appearedAt = this._Now;
+      }
     };
 
     // Cold: a jump to a picture nobody asked for before, which nothing can have prepared.
@@ -157,24 +172,27 @@ internal sealed class ViewerBenchmark {
       .Where(i => this._shell.FileAt(i).Extension.Equals(".jpg", StringComparison.OrdinalIgnoreCase) && this._shell.FileAt(i).Length > 1 << 20)
       .ToArray();
     var cold = new List<double>();
+    var coldFirst = new List<double>();
     for (var j = 0; j < Math.Min(_COLD_JUMPS, jpegs.Length); ++j) {
       var index = jpegs[jpegs.Length * (2 * j + 1) / (2 * _COLD_JUMPS)];
       var asked = this._Now;
       this._shell.ShowIndex(index);
       await this._Until(() => shown == index, TimeSpan.FromMinutes(1));
       cold.Add(shownAt - asked);
-      this._Line($"Cold jump to {this._shell.FileAt(index).Name} ({this._shell.ShownDimensions}): {shownAt - asked:F0} ms");
+      coldFirst.Add(appearedAt - asked);
+      this._Line($"Cold jump to {this._shell.FileAt(index).Name} ({this._shell.ShownDimensions}): something on screen after {appearedAt - asked:F0} ms, the picture itself after {shownAt - asked:F0} ms");
       await Task.Delay(1500);
     }
 
     if (cold.Count > 0)
-      this._Line($"Cold jump: p50 {_Percentile(cold, 50):F0} ms, max {cold.Max():F0} ms");
+      this._Line($"Cold jump: picture p50 {_Percentile(cold, 50):F0} ms, max {cold.Max():F0} ms; first appearance p50 {_Percentile(coldFirst, 50):F0} ms, max {coldFirst.Max():F0} ms");
 
     // Prefetched: a step to the next picture after a pause long enough to have prepared it.
     var stepped = new List<double>();
     var startAt = jpegs.Length > 0 ? jpegs[0] : 0;
     this._shell.ShowIndex(startAt);
     await this._Until(() => shown == startAt, TimeSpan.FromMinutes(1));
+    this._StartHeartbeat();
     for (var step = 0; step < _PREFETCH_STEPS; ++step) {
       await Task.Delay(1500);
       var target = this._shell.CurrentIndex + 1;
@@ -189,6 +207,7 @@ internal sealed class ViewerBenchmark {
 
     if (stepped.Count > 0)
       this._Line($"Next picture after a pause ({stepped.Count} steps): p50 {_Percentile(stepped, 50):F0} ms, p95 {_Percentile(stepped, 95):F0} ms, max {stepped.Max():F0} ms");
+    this._ReportStalls("  while stepping, painting included");
 
     // Held arrow key: steps arrive at the key-repeat rate whether or not the window kept up. A
     // window that blocks while it loads receives them late and in a burst, which is what this
@@ -197,7 +216,9 @@ internal sealed class ViewerBenchmark {
     var first = this._shell.CurrentIndex;
     var last = Math.Min(this._shell.FolderCount - 1, first + _HELD_KEY_STEPS);
     var distinct = new HashSet<int>();
+    var previews = new HashSet<int>();
     this._shell.PictureShown += index => distinct.Add(index);
+    this._shell.PreviewShown += index => previews.Add(index);
     this._StartHeartbeat();
     var pressed = this._Now;
     var sent = 0;
@@ -214,7 +235,7 @@ internal sealed class ViewerBenchmark {
     var released = this._Now;
     await this._Until(() => shown == last, TimeSpan.FromMinutes(5));
     var keyTime = (last - first) * _KEY_REPEAT_MS;
-    this._Line($"Held arrow key, {last - first} steps at {1000 / _KEY_REPEAT_MS}/s ({keyTime} ms of key repeat): last picture shown {shownAt - pressed:F0} ms after the first press, {shownAt - released:F0} ms after the last; {distinct.Count} pictures reached the screen on the way");
+    this._Line($"Held arrow key, {last - first} steps at {1000 / _KEY_REPEAT_MS}/s ({keyTime} ms of key repeat): last picture shown {shownAt - pressed:F0} ms after the first press, {shownAt - released:F0} ms after the last; {distinct.Count} pictures and {previews.Count} previews reached the screen on the way");
     this._ReportStalls("  while the key was held");
   }
 

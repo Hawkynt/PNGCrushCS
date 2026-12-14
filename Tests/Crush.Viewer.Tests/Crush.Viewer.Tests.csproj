@@ -48,6 +48,14 @@
     <Compile Include="..\..\Crush.Viewer\VideoService.cs" Link="Viewer\VideoService.cs" />
     <Compile Include="..\..\Crush.Viewer\ViewerLaunchOptions.cs" Link="Viewer\ViewerLaunchOptions.cs" />
     <Compile Include="..\..\Crush.Viewer\WindowCapture.cs" Link="Viewer\WindowCapture.cs" />
+    <Compile Include="..\..\Crush.Viewer\ExifPeek.cs" Link="Viewer\ExifPeek.cs" />
+    <Compile Include="..\..\Crush.Viewer\ImageBridge.Pixels.cs" Link="Viewer\ImageBridge.Pixels.cs" />
+    <Compile Include="..\..\Crush.Viewer\PictureLoader.cs" Link="Viewer\PictureLoader.cs" />
+    <Compile Include="..\..\Crush.Viewer\PixelScaler.cs" Link="Viewer\PixelScaler.cs" />
+    <Compile Include="..\..\Crush.Viewer\ThumbnailCache.cs" Link="Viewer\ThumbnailCache.cs" />
+    <Compile Include="..\..\Crush.Viewer\ThumbnailDecoder.cs" Link="Viewer\ThumbnailDecoder.cs" />
+    <Compile Include="..\..\Crush.Viewer\ThumbnailLoader.cs" Link="Viewer\ThumbnailLoader.cs" />
+    <Compile Include="..\..\Crush.Viewer\Upright.cs" Link="Viewer\Upright.cs" />
   </ItemGroup>
 
   <ItemGroup>

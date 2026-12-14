@@ -123,12 +123,22 @@ internal static class Program {
       var opened = path;
       shell.Load += (_, _) => shell.OpenPath(opened);
 
-      // Posted rather than run from Load: a command with settings opens a modal dialog, and a modal
-      // loop started before the window's own loop exists never gets to paint.
-      if (options.Command is { } command)
-        shell.Load += (_, _) => shell.BeginInvoke(() => shell.RunCommand(command, options.CommandWithoutAsking));
-      else if (options.RedEyeArea is { } eye)
-        shell.Load += (_, _) => shell.BeginInvoke(() => shell.ReduceRedEye(eye));
+      // Run once the picture is on the canvas, which is after Load now that pictures are decoded off
+      // the window's thread, and posted: a command with settings opens a modal dialog, and a modal
+      // loop started from inside the window's own event never gets to paint.
+      Action? atFirstPicture = options.Command is { } command
+        ? () => shell.RunCommand(command, options.CommandWithoutAsking)
+        : options.RedEyeArea is { } eye
+          ? () => shell.ReduceRedEye(eye)
+          : null;
+      if (atFirstPicture != null) {
+        void OnShown(int _) {
+          shell.PictureShown -= OnShown;
+          shell.BeginInvoke(atFirstPicture);
+        }
+
+        shell.PictureShown += OnShown;
+      }
 
       // The window has to be mapped and painted before the screen holds anything worth reading, and
       // the thumbnail decoder needs a moment to fill the browser, so the capture waits rather than
