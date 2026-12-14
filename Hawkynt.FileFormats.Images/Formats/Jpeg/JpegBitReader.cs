@@ -165,6 +165,16 @@ internal sealed class JpegBitReader {
     this._bitsLeft = bits;
   }
 
+  /// <summary>Reads one block's AC coefficients from <paramref name="start"/> to <paramref name="end"/> and discards them.</summary>
+  /// <remarks>
+  /// For a component of which only the DC coefficient is used: in a baseline scan the AC codes sit
+  /// between one DC and the next, so they have to be read, but there is no need to keep them.
+  /// </remarks>
+  public void SkipAc(JpegHuffmanTable table, int start, int end) {
+    Span<short> discard = stackalloc short[64];
+    this.DecodeAc(table, discard, start, end);
+  }
+
   private void _DecodeAcSlowly(JpegHuffmanTable table, Span<short> coefficients, int start, int end) {
     for (var k = start; k <= end;) {
       var rs = this.DecodeHuffman(table);
