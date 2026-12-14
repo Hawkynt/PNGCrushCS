@@ -105,7 +105,7 @@ internal sealed class PictureLoader : IDisposable {
   /// <param name="prepare">Turns decoded pixels into what the window draws; runs on a decoder thread.</param>
   /// <param name="onLoaded">Called on the window's thread with every picture (or preview) that finished.</param>
   /// <param name="toUiThread">Marshals a callback onto the window's thread.</param>
-  /// <param name="capacityBytes">The memory the cache may hold; 0 for a quarter of what the process may use, at most 2 GiB.</param>
+  /// <param name="capacityBytes">The memory the cache may hold; 0 for <see cref="MemoryBudget.PictureBytes"/>.</param>
   /// <param name="decoders">How many pictures may be decoded at once.</param>
   internal PictureLoader(
     Func<RawImage, IDisposable?> prepare,
@@ -116,9 +116,7 @@ internal sealed class PictureLoader : IDisposable {
     this._prepare = prepare;
     this._onLoaded = onLoaded;
     this._toUiThread = toUiThread;
-    this._capacity = capacityBytes > 0
-      ? capacityBytes
-      : Math.Clamp(GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / 4, 512L << 20, 2L << 30);
+    this._capacity = capacityBytes > 0 ? capacityBytes : MemoryBudget.PictureBytes();
 
     new Thread(() => this._Run(_Role.Preview)) { IsBackground = true, Name = "Preview decoder" }.Start();
     new Thread(() => this._Run(_Role.Reduced)) { IsBackground = true, Name = "Reduced preview decoder" }.Start();
@@ -151,6 +149,12 @@ internal sealed class PictureLoader : IDisposable {
         return this._wanted.Count > 0 && !this._IsDone(this._wanted[0]);
     }
   }
+
+  /// <summary>The memory the cache may hold.</summary>
+  internal long Capacity => this._capacity;
+
+  /// <summary>What the largest picture decoded so far costs, for deciding how many neighbours fit beside it.</summary>
+  internal long LargestPicture { get; private set; }
 
   /// <summary>Whether nothing wanted is still being decoded or waiting to be.</summary>
   /// <remarks>Read by the thumbnail decoders, which stand back from background work while this is false.</remarks>
@@ -268,7 +272,7 @@ internal sealed class PictureLoader : IDisposable {
       try {
         this._toUiThread(() => {
           this._onLoaded(picture);
-          this._Evict();
+          _ = this._Evict();
         });
       } catch (Exception) {
         // The window has gone; nothing is left to hand the picture to.
@@ -355,24 +359,34 @@ internal sealed class PictureLoader : IDisposable {
 
     this._cached[key] = this._recent.AddFirst(picture);
     this._bytes += picture.Bytes;
+    this.LargestPicture = Math.Max(this.LargestPicture, picture.Bytes);
     this._previews.Remove(key);
   }
 
+  /// <summary>Drops every picture and preview that is not wanted right now; on the window's thread.</summary>
+  /// <returns>Roughly how many bytes were let go of.</returns>
+  /// <remarks>For memory pressure, a minimised window or a long idle spell: what was dropped is decoded again when asked for.</remarks>
+  internal long Trim() => this._Evict(0, keepPreviews: 0);
+
   /// <summary>Drops least recently used pictures past the cap; on the window's thread, which owns what was prepared.</summary>
-  private void _Evict() {
+  private long _Evict() => this._Evict(this._capacity, keepPreviews: 256);
+
+  private long _Evict(long limit, int keepPreviews) {
     var dropped = new List<Picture>();
+    long freed = 0;
     lock (this._gate) {
       var wanted = new HashSet<string>(StringComparer.Ordinal);
       foreach (var file in this._wanted)
         wanted.Add(file.FullName);
 
       var node = this._recent.Last;
-      while (this._bytes > this._capacity && node != null) {
+      while (this._bytes > limit && node != null) {
         var previous = node.Previous;
         if (!wanted.Contains(node.Value.File.FullName)) {
           this._recent.Remove(node);
           this._cached.Remove(node.Value.File.FullName);
           this._bytes -= node.Value.Bytes;
+          freed += node.Value.Bytes;
           dropped.Add(node.Value);
         }
 
@@ -383,14 +397,18 @@ internal sealed class PictureLoader : IDisposable {
         this._reduced.Clear();
 
       // Previews are tiny, but a long walk leaves one per picture passed.
-      if (this._previews.Count > 256)
+      if (this._previews.Count > keepPreviews)
         foreach (var key in new List<string>(this._previews.Keys))
-          if (!wanted.Contains(key) && this._previews.Remove(key, out var preview))
+          if (!wanted.Contains(key) && this._previews.Remove(key, out var preview)) {
+            freed += preview.Bytes;
             dropped.Add(preview);
+          }
     }
 
     foreach (var picture in dropped)
       picture.Prepared?.Dispose();
+
+    return freed;
   }
 
   // ============================================================================================
