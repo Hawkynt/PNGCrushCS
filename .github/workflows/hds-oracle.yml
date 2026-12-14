@@ -1,0 +1,72 @@
+name: HDS oracle
+
+# Run the independent HDS readers on changes to this format even while the PR
+# is a draft. The general Smoke tier remains free of external tool installs.
+on:
+  push:
+    branches-ignore: [main, master, merge-train]
+    paths:
+      - 'Hawkynt.FileFormats.Video/Formats/Hds/**'
+      - 'Hawkynt.FileFormats.Video/Formats/Flv/**'
+      - 'Tests/Hawkynt.FileFormats.Video.Tests/Formats/Hds/**'
+      - '.github/workflows/hds-oracle.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hds-oracle-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hds:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: PNGCrushCS
+      - uses: actions/checkout@v4
+        with:
+          repository: Hawkynt/CompressionWorkbench
+          path: CompressionWorkbench
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.x
+            10.0.x
+      - name: Install independent readers
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg yt-dlp
+          ffmpeg -version | head -1
+          ffprobe -version | head -1
+          yt-dlp --version
+          echo "FFMPEG=$(command -v ffmpeg)" >> "$GITHUB_ENV"
+          echo "YTDLP=$(command -v yt-dlp)" >> "$GITHUB_ENV"
+      - name: Compare HDS against independent tools
+        working-directory: PNGCrushCS
+        run: |
+          dotnet test Tests/Hawkynt.FileFormats.Video.Tests/Hawkynt.FileFormats.Video.Tests.csproj \
+            -c Release -p:EnableWindowsTargeting=true \
+            --filter 'FullyQualifiedName~HdsContainerTests.Oracle_|FullyQualifiedName~HdsNamedFragmentContainsIndependentlyDecodableFlvTags' \
+            --results-directory "$RUNNER_TEMP/hds-results" --logger 'trx;LogFileName=hds-oracle.trx'
+      - name: Require actual oracle verdicts
+        run: |
+          python3 - <<'PY'
+          import os
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          root = ET.parse(Path(os.environ["RUNNER_TEMP"]) / "hds-results/hds-oracle.trx").getroot()
+          results = root.findall(".//{*}UnitTestResult")
+          assert len(results) >= 4, "Expected at least four HDS oracle cases"
+          for test in results:
+              print(test.attrib["testName"], test.attrib["outcome"])
+              assert test.attrib["outcome"] == "Passed", "Oracle test did not pass"
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hds-oracle-results
+          path: ${{ runner.temp }}/hds-results
+          if-no-files-found: warn
