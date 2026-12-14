@@ -39,6 +39,11 @@ internal static class StructuredStorageOracle {
   private const int _S_OK = 0;
 
   /// <summary>Whether this machine has an implementation to ask.</summary>
+  /// <remarks>
+  /// Every entry point tests this itself before touching structured storage, which is what lets the
+  /// platform analyzer see the Windows-only calls after it are guarded.
+  /// </remarks>
+  [SupportedOSPlatformGuard("windows")]
   public static bool IsAvailable => OperatingSystem.IsWindows();
 
   /// <summary>One element structured storage found directly under the root.</summary>
@@ -54,6 +59,9 @@ internal static class StructuredStorageOracle {
   /// <param name="container">The bytes this package wrote.</param>
   /// <returns>The root's elements, in the order the enumerator produced them.</returns>
   public static IReadOnlyList<Element> RootElementsOrIgnore(byte[] container) {
+    if (!IsAvailable)
+      throw new IgnoreException("no structured storage on this machine to ask");
+
     var (storage, path) = _OpenOrIgnore(container);
     try {
       return _Enumerate(storage);
@@ -70,6 +78,9 @@ internal static class StructuredStorageOracle {
   /// <param name="name">The stream wanted, as the writer named it.</param>
   /// <returns>Everything that stream holds, as structured storage walked its chain.</returns>
   public static byte[] ReadStreamOrIgnore(byte[] container, string name) {
+    if (!IsAvailable)
+      throw new IgnoreException("no structured storage on this machine to ask");
+
     var (storage, path) = _OpenOrIgnore(container);
     try {
       return _ReadStream(storage, name);
@@ -85,6 +96,9 @@ internal static class StructuredStorageOracle {
   /// <param name="container">The bytes this package wrote.</param>
   /// <returns>The root CLSID, which is how a shell or an application picks the program that owns the file.</returns>
   public static Guid RootClassIdOrIgnore(byte[] container) {
+    if (!IsAvailable)
+      throw new IgnoreException("no structured storage on this machine to ask");
+
     var (storage, path) = _OpenOrIgnore(container);
     try {
       storage.Stat(out var status, 1 /* STATFLAG_NONAME */);
@@ -153,10 +167,9 @@ internal static class StructuredStorageOracle {
     }
   }
 
+  [SupportedOSPlatform("windows")]
   private static (IStorage Storage, string Path) _OpenOrIgnore(byte[] container) {
     ArgumentNullException.ThrowIfNull(container);
-    if (!IsAvailable)
-      Assert.Ignore("no structured storage on this machine to ask");
 
     var path = Path.Combine(Path.GetTempPath(), $"cfb-oracle-{Guid.NewGuid():N}.bin");
     File.WriteAllBytes(path, container);

@@ -3,6 +3,7 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
+using System.Runtime.Versioning;
 using FileFormat.Jpeg;
 using NUnit.Framework;
 
@@ -11,6 +12,7 @@ namespace FileFormat.Jpeg.Tests;
 [TestFixture]
 public sealed class JpegReaderTests {
 
+  [SupportedOSPlatform("windows")]
   private static byte[] _CreateTestJpegBytes(int width = 4, int height = 4) {
     using var bmp = new Bitmap(width, height, PixelFormat.Format32bppArgb);
     for (var y = 0; y < height; ++y)
@@ -50,6 +52,7 @@ public sealed class JpegReaderTests {
   [Test]
   [Category("Unit")]
   [Platform("Win", Reason = "Builds the test JPEG through System.Drawing.Bitmap → GDI+ (Windows-only).")]
+  [SupportedOSPlatform("windows")]
   public void FromBytes_ValidJpeg_ParsesCorrectly() {
     var jpegBytes = _CreateTestJpegBytes();
 
@@ -64,6 +67,7 @@ public sealed class JpegReaderTests {
   [Test]
   [Category("Unit")]
   [Platform("Win", Reason = "Builds the test JPEG through System.Drawing.Bitmap → GDI+ (Windows-only).")]
+  [SupportedOSPlatform("windows")]
   public void FromBytes_ValidJpeg_HasRgbPixelData() {
     const int width = 4;
     const int height = 4;
