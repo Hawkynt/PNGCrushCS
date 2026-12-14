@@ -1,7 +1,9 @@
 using System;
 using System.Buffers.Binary;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using FileFormat.Core;
 using FileFormat.Pmp;
 
@@ -117,5 +119,107 @@ public sealed class PmpContainerTests {
     sony[11] = 124;
     new byte[] { 255, 216, 255 }.CopyTo(sony, 124);
     Assert.That(PmpContainer.MatchesSignature(sony), Is.False);
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void CorruptedFilesFailCleanly() {
+    var file = _Fixture();
+    var random = new Random(1481);
+    for (var trial = 0; trial < 600; ++trial) {
+      var corrupt = (byte[])file.Clone();
+      switch (trial % 4) {
+        case 0:
+          corrupt = corrupt[..random.Next(corrupt.Length)];
+          break;
+        case 1:
+          for (var flips = random.Next(1, 6); flips > 0; --flips)
+            corrupt[random.Next(8, corrupt.Length)] ^= (byte)(1 << random.Next(8));
+          break;
+        case 2:
+          // Huge declared frame count, audio track count, or group length.
+          var field = new[] { 12, 36, 56, 60 }[random.Next(4)];
+          BinaryPrimitives.WriteUInt32LittleEndian(corrupt.AsSpan(field), (uint)random.Next() | 0x4000_0000u);
+          break;
+        default:
+          // Huge per-packet lengths inside a group.
+          BinaryPrimitives.WriteUInt32LittleEndian(corrupt.AsSpan(64 + 24 * random.Next(2) + 9 + 4 * random.Next(3)), (uint)random.Next() | 0x8000_0000u);
+          break;
+      }
+      try {
+        var container = PmpContainer.FromBytes(corrupt);
+        foreach (var packet in PmpContainer.ReadPackets(container))
+          Assert.That(packet.Data.Length, Is.LessThanOrEqualTo(corrupt.Length));
+      } catch (InvalidDataException) {
+        // A clean refusal.
+      } catch (NotSupportedException) {
+        // An unknown codec number or version is refused by name.
+      }
+    }
+  }
+
+  /// <summary>
+  /// The public PMP files (samples.ffmpeg.org <c>playstation/psp/</c>): every packet of every stream must be
+  /// byte-identical to FFmpeg's demuxer's, and the writer's remux must demux identically again.
+  /// </summary>
+  [Test]
+  [Category("Conformance")]
+  public void PublicSamplesDemuxLikeFFmpegAndRemuxUnchanged() {
+    var directory = Environment.GetEnvironmentVariable("PMP_SAMPLES");
+    if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
+      Assert.Inconclusive("Set PMP_SAMPLES to a directory holding real .pmp files.");
+    FFmpegOracle.RequireAvailable();
+    var ffprobe = Path.Combine(Path.GetDirectoryName(FFmpegOracle.ExecutablePath!)!,
+      OperatingSystem.IsWindows() ? "ffprobe.exe" : "ffprobe");
+    if (!File.Exists(ffprobe))
+      Assert.Inconclusive("ffprobe is not installed alongside ffmpeg.");
+
+    var files = Directory.GetFiles(directory!, "*.pmp").OrderBy(static f => f, StringComparer.Ordinal).ToArray();
+    Assert.That(files, Is.Not.Empty);
+    var scratch = Directory.CreateTempSubdirectory("pmp-");
+    try {
+      foreach (var path in files) {
+        var bytes = File.ReadAllBytes(path);
+        var container = PmpContainer.FromBytes(bytes);
+        var streams = PmpContainer.Streams(container);
+        var packets = PmpContainer.ReadPackets(container).ToArray();
+        var remuxed = Path.Combine(scratch.FullName, Path.GetFileName(path));
+        File.WriteAllBytes(remuxed, VideoIO.Mux<PmpWriter>(streams, packets, PmpContainer.Metadata(container)));
+        var again = PmpContainer.ReadPackets(PmpContainer.FromBytes(File.ReadAllBytes(remuxed))).ToArray();
+        Assert.That(again.Select(static p => (p.StreamIndex, Convert.ToHexString(p.Data.Span))),
+          Is.EqualTo(packets.Select(static p => (p.StreamIndex, Convert.ToHexString(p.Data.Span)))), Path.GetFileName(path));
+
+        foreach (var file in new[] { path, remuxed })
+          for (var stream = 0; stream < streams.Count; ++stream) {
+            var expected = _FFprobePacketHashes(ffprobe, file, stream);
+            var actual = packets.Where(p => p.StreamIndex == stream)
+              .Select(static p => $"{p.Data.Length},{Convert.ToHexString(MD5.HashData(p.Data.Span)).ToLowerInvariant()}")
+              .ToArray();
+            Assert.That(actual, Is.EqualTo(expected), $"{file} stream {stream}");
+          }
+      }
+    } finally {
+      scratch.Delete(recursive: true);
+    }
+  }
+
+  private static string[] _FFprobePacketHashes(string ffprobe, string path, int stream) {
+    var start = new ProcessStartInfo(ffprobe) {
+      UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
+    };
+    foreach (var argument in new[] { "-v", "error", "-select_streams", stream.ToString(System.Globalization.CultureInfo.InvariantCulture),
+      "-show_entries", "packet=size,data_hash", "-show_data_hash", "md5", "-of", "csv=p=0", path })
+      start.ArgumentList.Add(argument);
+    using var process = Process.Start(start) ?? throw new InvalidOperationException("ffprobe could not start.");
+    var output = process.StandardOutput.ReadToEndAsync();
+    _ = process.StandardError.ReadToEndAsync();
+    if (!process.WaitForExit(120_000)) {
+      process.Kill(entireProcessTree: true);
+      Assert.Fail("ffprobe timed out.");
+    }
+    return output.GetAwaiter().GetResult()
+      .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+      .Select(static line => line.Replace("MD5:", "", StringComparison.Ordinal))
+      .ToArray();
   }
 }

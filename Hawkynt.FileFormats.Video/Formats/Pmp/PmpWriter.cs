@@ -11,6 +11,7 @@ using Hawkynt.FileFormats.Video;
 namespace FileFormat.Pmp;
 
 /// <summary>Writes version-one PMP groups, preserving native framing or interleaving new tracks by their sample clocks.</summary>
+[VerifiedBy(ConformanceOracle.FFmpeg)]
 public sealed class PmpWriter : IVideoContainerWriter<PmpWriter> {
 
   private readonly IReadOnlyList<MediaStreamInfo> _streams;

@@ -437,6 +437,7 @@ internal static class FFmpegOracle {
                  || _IsSmjpegReachingTheEndOfItsFile(line)
                  || _IsNcReachingTheEndOfItsFile(line)
                  || _IsPvaReachingTheEndOfItsFile(line)
+                 || _IsPmpReachingTheEndOfItsFile(line)
                  || _IsIdcinReachingTheEndOfItsFile(line)
                  || (isFilmstrip && _IsFilmstripTrailerReadAsPacket(line));
       lastDropped = drop;
@@ -519,6 +520,15 @@ internal static class FFmpegOracle {
   private static bool _IsPvaReachingTheEndOfItsFile(string line)
     => _IsFromDemuxer(line, "pva")
        && (line.EndsWith("invalid syncword", StringComparison.Ordinal) || _IsDemuxerGivingUpAtTheEnd(line));
+
+  /// <summary>
+  /// The EOF line FFmpeg's PMP demuxer prints on every valid file, the two public PSP films included:
+  /// <c>pmp_packet</c> tests <c>avio_feof</c> before the read that would set it, so after the last
+  /// group <c>avio_r8</c> returns 0 and it reports <c>No audio packets.</c> with <c>AVERROR_INVALIDDATA</c>.
+  /// </summary>
+  private static bool _IsPmpReachingTheEndOfItsFile(string line)
+    => _IsFromDemuxer(line, "pmp")
+       && (line.EndsWith("No audio packets.", StringComparison.Ordinal) || _IsDemuxerGivingUpAtTheEnd(line));
 
   /// <summary>Whether a line was logged by the named demuxer, in either FFmpeg's 8 or 9 spelling.</summary>
   /// <remarks>

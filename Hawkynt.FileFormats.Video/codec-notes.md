@@ -6077,10 +6077,10 @@ for the evidence and required oracle capture.
 - [Packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/RTV1.md): bottom-up padded raster, solid, repeat, raw and BC1 commands; a 16-channel-value maximum error for the writer, raw fallback where required.
 - Synthetic fixtures cover odd dimensions, reserved commands, punch-through, malformed data and writer output. `Rtv1VideoTests` compares AVI output with FFmpeg's native BGR0, ignoring the unused byte. The independent comparison is pending CI; no original recording has been measured.
 
+## PlayStation Portable PMP
+
+Rung 1: packet framing and codec mapping from FFmpeg `libavformat/pmpdec.c` (LGPL-2.1-or-later, Reimar Döffinger, 2011); cross-checked against the MultimediaWiki PMP page and the original PMP Mod GPL header definitions (wire facts only). No new dependencies. Constructed groups exercise index, audio tracks, empty slots, delays, truncation and timestamp-based grouping of new interleaved streams. The two public PMP files (samples.ffmpeg.org `playstation/psp/`: Dolby_Rain_Logo.pmp, LG_Demo.pmp; MPEG-4 Part 2 + MP3) demux to packets byte-identical to FFmpeg's (ffprobe MD5 per packet, every stream), and remux through the writer to files that demux identically again; the registry's container oracle has FFmpeg decode the writer's output. PCM/RGB comparisons and PSP playback are unverified; FFmpeg itself warns that AAC support is incomplete.
+
 ## 📜 License
 
 LGPL-3.0-or-later.
-
-## PlayStation Portable PMP
-
-Rung 1: packet framing and codec mapping from FFmpeg `libavformat/pmpdec.c` (LGPL-2.1-or-later, Reimar Döffinger, 2011); cross-checked against the MultimediaWiki PMP page and the original PMP Mod GPL header definitions (wire facts only). No new dependencies. Constructed groups exercise index, audio tracks, empty slots, delays, truncation and timestamp-based grouping of new interleaved streams. FFmpeg writer-output test is registered separately pending execution. Real samples, PCM/RGB comparisons and PSP playback are unverified; FFmpeg itself warns that AAC support is incomplete.

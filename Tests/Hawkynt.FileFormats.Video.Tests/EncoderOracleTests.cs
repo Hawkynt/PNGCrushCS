@@ -212,13 +212,6 @@ public sealed class EncoderOracleTests {
   /// container layout, and any codec FFmpeg can find inside the file has proved the layout was
   /// followed well enough to find it.
   /// </remarks>
-  [Test]
-  public void PmpWriterOutputIsReadableByFFmpeg() {
-    FFmpegOracle.RequireAvailable();
-    var (accepted, detail) = _AskFFmpegAboutContainer("Pmp");
-    Assert.That(accepted, Is.True, detail);
-  }
-
   private static (bool Accepted, string Detail) _AskFFmpegAboutContainer(string container) {
     var detail = "no encoder here produced packets this container would carry";
 
