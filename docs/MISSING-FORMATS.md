@@ -47,9 +47,9 @@ issue quotes the recorded blocker and the route around it.
 | [Legacy PC & capture-card video](#legacy-pc--capture-card-video) | [#525](https://github.com/Hawkynt/PNGCrushCS/issues/525) | 0 | 48 | 33 | 1 | 82 |
 | [Screen-capture video](#screen-capture-video) | [#526](https://github.com/Hawkynt/PNGCrushCS/issues/526) | 0 | 7 | 0 | 0 | 7 |
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 9 | 0 | 0 | 9 |
-| [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 6 | 7 | 0 | 13 |
+| [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 6 | 6 | 0 | 12 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 1 | 0 | 1 |
-| **All** | | **549** | **142** | **249** | **2** | **942** |
+| **All** | | **549** | **142** | **248** | **2** | **941** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -1104,7 +1104,6 @@ Cinema/phone camera raw video codecs and containers. Tracked in [#528](https://g
 | Canon Cinema RAW Light (.crm) | Container | `.crm`, `.rmf` | demux + mux | missing | low | [#1558](https://github.com/Hawkynt/PNGCrushCS/issues/1558) |
 | Magic Lantern Video (MLV) | Container | `.mlv`, `.m00`, `.m01` | demux + mux | missing | low | [#1559](https://github.com/Hawkynt/PNGCrushCS/issues/1559) |
 | MotionCam RAW (.mcraw) | Container | `.mcraw` | demux + mux | missing | low | [#1560](https://github.com/Hawkynt/PNGCrushCS/issues/1560) |
-| Vision Research Phantom Cine | Container | `.cine` | demux + mux | missing | low | [#1562](https://github.com/Hawkynt/PNGCrushCS/issues/1562) |
 
 ## Elementary streams & streaming manifests
 
