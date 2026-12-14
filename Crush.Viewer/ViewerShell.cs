@@ -52,7 +52,9 @@ internal sealed class ViewerShell : Form {
   private readonly SplitContainer _outer = new() { Dock = DockStyle.Fill, Orientation = Orientation.Vertical };
   private readonly SplitContainer _inner = new() { Dock = DockStyle.Fill, Orientation = Orientation.Vertical };
   private readonly ListView _browser = new() { Dock = DockStyle.Fill, View = ListViewView.LargeIcon, MultiSelect = false };
-  private readonly ImageList _thumbnails = new(_THUMBNAIL_EDGE);
+  // Thumbnails are pictures, not icon art: on a HiDPI screen the list leaves the enlargement to the
+  // platform's smooth filter instead of making a pixel-art (xBRZ) copy of every photograph.
+  private readonly ImageList _thumbnails = new(_THUMBNAIL_EDGE) { Scaling = ImageScaling.Smooth };
   private readonly ViewportPanel _viewport = new() { Dock = DockStyle.Fill, MinZoom = 1.0 / 64, MaxZoom = 64 };
   private readonly TextBox _information = new() { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true };
   private readonly Timer _slideshow = new();
