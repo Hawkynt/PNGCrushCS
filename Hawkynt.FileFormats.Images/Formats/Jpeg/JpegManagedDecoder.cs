@@ -274,6 +274,12 @@ internal static class JpegManagedDecoder {
   ) {
     var pos = 2; // Skip SOI
 
+    // The restart interval in force for the next scan. A DRI segment may come before any scan, and
+    // libjpeg writes one before every scan when the interval is given in MCU rows, because a
+    // non-interleaved scan has a different number of MCUs per row; taking one interval for the whole
+    // file desynchronised every such scan at its first restart marker.
+    var restartInterval = 0;
+
     while (pos < data.Length - 1) {
       if (data[pos] != 0xFF) {
         ++pos;
@@ -316,12 +322,12 @@ internal static class JpegManagedDecoder {
           JpegProgressiveDecoder.DecodeScan(
             data, entropyStart, frame, scanHeader,
             image.DcHuffmanTables, image.AcHuffmanTables,
-            componentData, image.RestartInterval);
+            componentData, restartInterval);
         else
           JpegBaselineDecoder.Decode(
             data, entropyStart, frame, scanHeader,
             image.DcHuffmanTables, image.AcHuffmanTables,
-            componentData, image.RestartInterval);
+            componentData, restartInterval);
 
         // Skip past the entropy data to find the next marker
         var entropyEnd = JpegMarkerParser.FindEntropyEnd(data, entropyStart);
@@ -334,6 +340,9 @@ internal static class JpegManagedDecoder {
       if (marker == JpegMarker.DHT) {
         JpegMarkerParser._ParseDhtDirect(data, segData, segLen - 2, image.DcHuffmanTables, image.AcHuffmanTables);
       }
+
+      if (marker == JpegMarker.DRI && segLen >= 4 && segData + 1 < data.Length)
+        restartInterval = (data[segData] << 8) | data[segData + 1];
 
       pos += segLen;
     }

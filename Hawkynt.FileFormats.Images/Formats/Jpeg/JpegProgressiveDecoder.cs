@@ -90,8 +90,9 @@ internal static class JpegProgressiveDecoder {
     var rstCounter = 0;
     var mcuCount = 0;
 
-    for (var blockY = 0; blockY < compData.HeightInBlocks; ++blockY)
-      for (var blockX = 0; blockX < compData.WidthInBlocks; ++blockX) {
+    var (cols, rows) = _ScanGrid(frame, compIdx, compData);
+    for (var blockY = 0; blockY < rows; ++blockY)
+      for (var blockX = 0; blockX < cols; ++blockX) {
         if (restartInterval > 0 && mcuCount > 0 && mcuCount % restartInterval == 0) {
           reader.TryConsumeRestart(rstCounter);
           ++rstCounter;
@@ -160,8 +161,9 @@ internal static class JpegProgressiveDecoder {
     var rstCounter = 0;
     var mcuCount = 0;
 
-    for (var blockY = 0; blockY < compData.HeightInBlocks; ++blockY)
-      for (var blockX = 0; blockX < compData.WidthInBlocks; ++blockX) {
+    var (cols, rows) = _ScanGrid(frame, compIdx, compData);
+    for (var blockY = 0; blockY < rows; ++blockY)
+      for (var blockX = 0; blockX < cols; ++blockX) {
         if (restartInterval > 0 && mcuCount > 0 && mcuCount % restartInterval == 0) {
           reader.TryConsumeRestart(rstCounter);
           ++rstCounter;
@@ -344,6 +346,29 @@ internal static class JpegProgressiveDecoder {
           ++blockCount;
         }
     }
+  }
+
+  /// <summary>The blocks a non-interleaved scan of one component carries: its own grid, not the MCU grid.</summary>
+  /// <remarks>
+  /// A scan of one component covers ceil(componentWidth/8) by ceil(componentHeight/8) blocks in the
+  /// component's raster order (ITU-T T.81 A.2.2). The store is allocated on the interleaved grid, which
+  /// for a subsampled picture whose size is not a multiple of the MCU has padding blocks to the right
+  /// and below; walking those as well put every block from the end of the first row onwards one
+  /// position late, so the luma of a 17x9 4:2:2 progressive picture came out right only in its first
+  /// block row.
+  /// </remarks>
+  private static (int Cols, int Rows) _ScanGrid(JpegFrameHeader frame, int compIdx, JpegComponentData compData) {
+    var maxH = 1;
+    var maxV = 1;
+    foreach (var c in frame.Components) {
+      if (c.HSamplingFactor > maxH) maxH = c.HSamplingFactor;
+      if (c.VSamplingFactor > maxV) maxV = c.VSamplingFactor;
+    }
+
+    var comp = frame.Components[compIdx];
+    var cols = (frame.Width * comp.HSamplingFactor + maxH * 8 - 1) / (maxH * 8);
+    var rows = (frame.Height * comp.VSamplingFactor + maxV * 8 - 1) / (maxV * 8);
+    return (Math.Min(cols, compData.WidthInBlocks), Math.Min(rows, compData.HeightInBlocks));
   }
 
   private static int _FindComponent(JpegComponentInfo[] components, byte id) {
