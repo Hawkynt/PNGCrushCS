@@ -303,6 +303,10 @@ public static class Mp4Reader {
   /// always counted from here: they name a place in <c>mdat</c>, which a compressed movie header never
   /// touches, so they stay correct however the atom tree above them was stored.
   /// </param>
+  /// <param name="track">The <c>trak</c> box.</param>
+  /// <param name="index">The track's position in the movie.</param>
+  /// <param name="movieTimescale">The <c>mvhd</c> time scale, which edit lists are stated in.</param>
+  /// <param name="fragments">Samples gathered from movie fragments, by track ID, or null for an unfragmented file.</param>
   private static Mp4Track _ReadTrack(
     ReadOnlyMemory<byte> file, ReadOnlyMemory<byte> dataFile, Mp4Box track, int index, long movieTimescale,
     Dictionary<uint, List<Mp4Sample>>? fragments) {

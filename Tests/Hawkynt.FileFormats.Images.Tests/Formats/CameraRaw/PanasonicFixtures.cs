@@ -353,7 +353,7 @@ internal static class PanasonicFixtures {
     return bytes;
   }
 
-  /// <summary>A RawFormat 8 RW2: the strips laid out <paramref name="columns"/> across and <paramref name="rows"/> down.</summary>
+  /// <summary>A RawFormat 8 RW2: the strips laid out one per entry of <paramref name="stripWidths"/> across and of <paramref name="stripHeights"/> down.</summary>
   internal static byte[] Rw2V8(Header header, ushort[] samples, int[] stripWidths, int[] stripHeights, ushort[]? initial = null, Action<RawTiffBuilder.Ifd>? more = null) {
     initial ??= [2048, 2048, 2048, 2048];
     int columns = stripWidths.Length, rows = stripHeights.Length;

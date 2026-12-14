@@ -76,6 +76,7 @@ public sealed class WebPAnimationCompositingTests {
   }
 
   /// <summary>Assembles an animated WebP from the given frame descriptions.</summary>
+  /// <param name="frames">The frames, in order.</param>
   /// <param name="backgroundBgra">The ANIM background colour, in the [B, G, R, A] byte order the
   /// container specification prescribes. Deliberately garish in these tests: if a decoder ever
   /// paints it, the picture says so immediately.</param>

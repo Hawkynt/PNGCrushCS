@@ -470,6 +470,9 @@ public sealed class SmoothStreamingContainer : IVideoContainerReader<SmoothStrea
   private static readonly FileFormat.Riff.FourCC _Uuid = new("uuid");
 
   /// <summary>Reads one <c>trun</c>'s samples against its fragment's <c>tfhd</c>.</summary>
+  /// <param name="file">The whole fragment file.</param>
+  /// <param name="run">The <c>trun</c> box.</param>
+  /// <param name="moof">The <c>moof</c> box the run belongs to.</param>
   /// <param name="tfxdStart">The fragment's <c>tfxd</c> start — the first sample's presentation time —
   /// or <c>null</c> where the fragment carries none.</param>
   /// <param name="decodeTimeBase">Where the samples' clock starts when there is no <c>tfxd</c>: the

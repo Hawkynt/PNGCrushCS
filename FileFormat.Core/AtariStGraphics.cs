@@ -155,7 +155,12 @@ public static class AtariStGraphics {
   public static int BytesPerRow(int width, int planes) => ((width + 15) >> 4) * planes * 2;
 
   /// <summary>Unpacks word-interleaved bitplanes into one palette index per pixel.</summary>
+  /// <param name="data">The interleaved bitplane words.</param>
+  /// <param name="offset">Where in <paramref name="data"/> the first row starts.</param>
   /// <param name="stride">Bytes one row of the picture occupies across all its planes.</param>
+  /// <param name="planes">Bitplanes a pixel is built from.</param>
+  /// <param name="width">Width of the picture in pixels.</param>
+  /// <param name="height">Rows to unpack.</param>
   /// <remarks>
   /// The planes interleave every sixteen pixels rather than every scanline or not at all: a row is
   /// a run of words, the first word of each group belonging to plane 0, the second to plane 1 and so

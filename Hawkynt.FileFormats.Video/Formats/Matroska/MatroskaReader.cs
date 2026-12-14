@@ -17,7 +17,7 @@ namespace FileFormat.Matroska;
 /// are the same bytes in both, so a second reader would be the same reader with a different name.
 /// <para/>
 /// The clusters are not read here. Where a track's frames are is not a table anywhere in this format;
-/// it is the clusters themselves, in order, which is why <see cref="MatroskaContainer.ReadPackets"/>
+/// it is the clusters themselves, in order, which is why <see cref="MatroskaContainer.ReadPackets(MatroskaContainer)"/>
 /// walks them lazily and why opening a two-hour recording costs its header and nothing per frame. The
 /// <c>Cues</c> element is an index, but only of keyframes and only of the clusters they start, so it
 /// answers "where do I seek to" and not "where is packet <c>n</c>".

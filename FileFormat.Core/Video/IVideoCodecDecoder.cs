@@ -16,7 +16,7 @@ namespace FileFormat.Core;
 /// a predicted frame means nothing without the frames before it, so the state has to live somewhere,
 /// and one decoder per stream is where.
 /// <para/>
-/// <see cref="TryDecode"/> returns a picture only sometimes on purpose. A packet may be a fragment of
+/// <see cref="IVideoFrameDecoder.TryDecode"/> returns a picture only sometimes on purpose. A packet may be a fragment of
 /// a frame, or a frame that cannot be shown until a later one has been decoded; either way the
 /// answer for that packet is "not yet", not a picture invented to have something to return.
 /// </remarks>

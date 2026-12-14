@@ -12,7 +12,7 @@ namespace FileFormat.JpegXl.Tests;
 /// <para>The decoder has two entry points: a no-op
 /// <see cref="JxlAcStrategyDecoder.CreateAllDct8x8"/> that synthesises a
 /// uniform DCT8x8 grid (used as a fixture and as a fallback for simple
-/// frames), and the full <see cref="JxlAcStrategyDecoder.DecodeForGroup"/>
+/// frames), and the full <see cref="JxlAcStrategyDecoder.DecodeForGroup(JxlBitReader, JxlEntropyDecoder, int, int)"/>
 /// which decodes the 4-channel modular sub-image (cmap_x, cmap_y,
 /// (strategy &lt;&lt; 4) | qf_idx, epf_sharpness) per the spec.</para>
 /// </summary>
@@ -304,10 +304,10 @@ public sealed class JxlAcStrategyTests {
   }
 
   /// <summary>
-  /// Strategy values >= 27 (kNumValidStrategies) are rejected. Use 27<<4 = 0x1B0
+  /// Strategy values &gt;= 27 (kNumValidStrategies) are rejected. Use 27&lt;&lt;4 = 0x1B0
   /// (encoded as 27 in the high nibble after a 4-bit shift). Since the high
   /// nibble is 4 bits, raw values up to 15 fit; 27 needs to be a higher
-  /// packed value to validate. Use the 27<<4 = 432 directly — the >> 4
+  /// packed value to validate. Use the 27&lt;&lt;4 = 432 directly — the &gt;&gt; 4
   /// extraction yields 27.
   /// </summary>
   [Test]

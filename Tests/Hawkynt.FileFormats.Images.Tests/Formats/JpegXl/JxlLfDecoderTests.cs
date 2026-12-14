@@ -8,7 +8,7 @@ namespace FileFormat.JpegXl.Tests;
 ///
 /// <para>
 /// The LF decoder reads a 2-bit <c>extra_precision</c> prefix and then defers
-/// the entire body to <see cref="JxlModularSpecDecoder.Decode"/>. As such these
+/// the entire body to <see cref="JxlModularSpecDecoder.Decode(JxlBitReader, int, int, int, int)"/>. As such these
 /// tests cover argument validation in detail; the body-decode integration test
 /// would require a hand-crafted, spec-conformant modular sub-image bitstream
 /// (MA tree + entropy block + per-pixel residuals) which is co-evolving with

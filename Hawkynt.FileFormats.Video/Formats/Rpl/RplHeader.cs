@@ -130,7 +130,7 @@ public readonly record struct RplHeader(
 }
 
 /// <summary>A tiny ASCII-decimal parser over spans, since the header's fields are plain digits and
-/// nothing here wants to allocate a string just to call <see cref="int.TryParse(string)"/>.</summary>
+/// nothing here wants to allocate a string just to call <see cref="int.TryParse(string, out int)"/>.</summary>
 internal static class Utf8Parser {
   internal static bool TryParseInt(ReadOnlySpan<byte> token, out int value) {
     if (!TryParseLong(token, out var longValue) || longValue is < int.MinValue or > int.MaxValue) {

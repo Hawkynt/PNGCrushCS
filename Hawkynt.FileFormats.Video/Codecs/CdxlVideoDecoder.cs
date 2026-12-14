@@ -12,7 +12,7 @@ namespace FileFormat.Codecs;
 /// as a colour of its own.
 /// </summary>
 /// <remarks>
-/// Every packet carries a complete chunk — the thirty-two byte header <see cref="Formats.Cdxl.CdxlContainer"/>
+/// Every packet carries a complete chunk — the thirty-two byte header <see cref="FileFormat.CdxlVideo.CdxlContainer"/>
 /// demuxed rather than stripped, followed by that frame's own palette and pixel bytes — because CDXL
 /// states its width, height, plane count and encoding freshly in every chunk rather than once for the
 /// whole stream, and later, AGA-era extensions of the format are documented as varying some of those
@@ -20,7 +20,7 @@ namespace FileFormat.Codecs;
 /// thing for both cases without a container having to know which one a file uses.
 /// <para/>
 /// <b>Bitplanes are plane-major.</b> Plane arrangement zero — the only one this decoder or <see
-/// cref="Formats.Cdxl.CdxlContainer"/> reads, see that type's remarks — lays out all of bitplane zero
+/// cref="FileFormat.CdxlVideo.CdxlContainer"/> reads, see that type's remarks — lays out all of bitplane zero
 /// top to bottom, then all of bitplane one, and so on; each row is <c>ceil(width / 8)</c> bytes with the
 /// leftmost pixel in the most significant bit of the first byte. Plane zero contributes bit zero of the
 /// combined pixel value and the last plane contributes the most significant bit. Confirmed against

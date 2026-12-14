@@ -600,6 +600,11 @@ internal sealed class Vp7Encoder {
   /// Quantises into raster positions and answers what the decoder will count: one past the last
   /// scan position coded, or zero.
   /// </summary>
+  /// <param name="transformed">The transformed block, sixteen coefficients in raster order.</param>
+  /// <param name="levels">Receives the quantised levels at their raster positions.</param>
+  /// <param name="start">The first scan position to quantise; 1 when the DC goes to the second-order block.</param>
+  /// <param name="dc">The DC quantiser step.</param>
+  /// <param name="ac">The AC quantiser step.</param>
   /// <param name="dcPrediction">What the decoder will add to the DC, when it will.</param>
   private static int _QuantizeTransformed(ReadOnlySpan<double> transformed, Span<short> levels, int start, int dc, int ac, short? dcPrediction) {
     var zigzag = Vp8Trees.ZigZag;

@@ -108,6 +108,16 @@ internal sealed class H263TestStream {
   /// A baseline H.263 picture header.
   /// </summary>
   /// <param name="sourceFormat">Table 5's code: 1 sub-QCIF, 2 QCIF, 3 CIF, 4 4CIF, 5 16CIF.</param>
+  /// <param name="isIntra">Whether the picture is an I picture.</param>
+  /// <param name="quantiser">PQUANT.</param>
+  /// <param name="temporalReference">TR.</param>
+  /// <param name="unrestrictedMotionVectors">The unrestricted motion vector mode bit.</param>
+  /// <param name="arithmeticCoding">The syntax-based arithmetic coding mode bit.</param>
+  /// <param name="advancedPrediction">The advanced prediction mode bit.</param>
+  /// <param name="pbFrames">The PB-frames mode bit.</param>
+  /// <param name="continuousPresenceMultipoint">The CPM bit.</param>
+  /// <param name="firstPtypeBit">PTYPE bit 1, always 1 in a valid header.</param>
+  /// <param name="secondPtypeBit">PTYPE bit 2, always 0 in a valid header.</param>
   internal H263TestStream PictureHeader(
     int sourceFormat = 1, bool isIntra = true, int quantiser = 1, int temporalReference = 0,
     bool unrestrictedMotionVectors = false, bool arithmeticCoding = false, bool advancedPrediction = false,
@@ -137,9 +147,16 @@ internal sealed class H263TestStream {
   /// <summary>
   /// A Sorenson Spark picture header.
   /// </summary>
+  /// <param name="version">The Sorenson version field.</param>
   /// <param name="sizeCode">
   /// 0 and 1 carry the size in the bitstream, in one byte or two per dimension; 2 to 6 name a size.
   /// </param>
+  /// <param name="width">Width written when the size code is 0 (eight bits) or 1 (sixteen).</param>
+  /// <param name="height">Height written when the size code is 0 (eight bits) or 1 (sixteen).</param>
+  /// <param name="pictureType">0 intra, 1 inter, 2 disposable inter.</param>
+  /// <param name="deblocking">The deblocking flag.</param>
+  /// <param name="quantiser">The picture's quantiser.</param>
+  /// <param name="temporalReference">TR.</param>
   internal H263TestStream SorensonPictureHeader(
     int version = 0, int sizeCode = 0, int width = 16, int height = 16, int pictureType = 0,
     bool deblocking = false, int quantiser = 1, int temporalReference = 0) {

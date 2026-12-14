@@ -10,6 +10,14 @@ internal static class H263MotionCompensation {
   /// <summary>
   /// Predicts one 8x8 block from a reference plane.
   /// </summary>
+  /// <param name="prediction">Receives the sixty-four predicted samples.</param>
+  /// <param name="plane">The reference plane.</param>
+  /// <param name="planeWidth">Width of the reference plane in samples.</param>
+  /// <param name="blockX">Left edge of the block in the plane.</param>
+  /// <param name="blockY">Top edge of the block in the plane.</param>
+  /// <param name="vectorX">Horizontal motion in half samples.</param>
+  /// <param name="vectorY">Vertical motion in half samples.</param>
+  /// <param name="clampToEdge">Whether a block reaching outside the plane repeats the plane's edge samples; otherwise the prediction fails.</param>
   /// <param name="roundingControl">
   /// RCONTROL from H.263 6.1.2. Baseline pictures use zero; PLUSPTYPE P-pictures may use RTYPE=1.
   /// </param>

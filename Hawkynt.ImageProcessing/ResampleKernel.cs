@@ -58,7 +58,7 @@ public enum ResampleKernel {
 /// truncated at, the B and C that name each cubic, and the windowing that turns a sinc into a
 /// Lanczos.
 /// <para/>
-/// The one deliberate difference is that <see cref="Lanczos"/> evaluates a real
+/// The one deliberate difference is that <see cref="ResampleKernel.Lanczos"/> evaluates a real
 /// <c>sin(pi x)/(pi x)</c> where ImageMagick evaluates a minimax polynomial approximation of it,
 /// accurate to about one part in 4x10^7. That is far below a 16-bit component, let alone an 8-bit
 /// one, so the approximation buys speed at a precision nobody can observe — and the exact form is

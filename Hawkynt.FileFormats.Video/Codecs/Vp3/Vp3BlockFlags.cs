@@ -30,6 +30,9 @@ internal static class Vp3BlockFlags {
       coded[i] = true;
   }
 
+  /// <param name="reader">The bit stream, positioned at the block flags.</param>
+  /// <param name="geometry">The frame's block layout.</param>
+  /// <param name="coded">Receives whether each block is coded.</param>
   /// <param name="partial">Scratch, one entry per super block.</param>
   /// <param name="whole">Scratch, one entry per super block.</param>
   /// <param name="inside">Scratch, one entry per block.</param>

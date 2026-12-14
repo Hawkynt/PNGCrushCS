@@ -70,8 +70,6 @@ public sealed class BbcMicroScreenTests {
   public void FromBytes_RejectsAnyOtherLength()
     => Assert.Throws<InvalidDataException>(() => BbcMicroScreenReader.FromBytes(new byte[1234]));
 
-  [Test]
-  [Category("Unit")]
   /// <summary>
   /// The encoder writes mode 4, which is what the primary extension names.
   /// </summary>
@@ -80,6 +78,8 @@ public sealed class BbcMicroScreenTests {
   /// format gets a file named .bb4, and putting a sixteen-colour screen inside one is a file no
   /// other tool reads — RECOIL refused exactly that, which is how the attempt was caught.
   /// </remarks>
+  [Test]
+  [Category("Unit")]
   public void FromRawImage_ProducesAMode4Screen() {
     var width = BbcMicroScreenFile.DisplayWidth(BbcMicroMode.Mode4);
     var height = BbcMicroScreenFile.DisplayHeight(BbcMicroMode.Mode4);

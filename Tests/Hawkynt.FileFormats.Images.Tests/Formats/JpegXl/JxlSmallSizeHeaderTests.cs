@@ -38,6 +38,7 @@ internal sealed class JxlSmallSizeHeaderTests {
   }
 
   /// <param name="ratio">The three-bit shape, as the format numbers them.</param>
+  /// <param name="expectedWidth">The width the shape gives a picture 256 high.</param>
   [TestCase(1, 256, TestName = "square")]
   [TestCase(3, 341, TestName = "four by three")]
   [TestCase(7, 512, TestName = "two by one")]

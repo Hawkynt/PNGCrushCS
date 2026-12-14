@@ -37,6 +37,8 @@ public sealed class JxlLossyAnimationTests {
   /// which is what makes the colour transform part of what is measured rather
   /// than something a grey picture happens not to exercise.
   /// </param>
+  /// <param name="moments">Frames libjxl shows.</param>
+  /// <param name="parts">Colour and extra components each frame carries.</param>
   [TestCase("cjxl_lossy_animation", 4, 3)]
   [TestCase("cjxl_lossy_animation_alpha", 4, 4)]
   [TestCase("cjxl_lossy_animation_groups", 3, 3)]

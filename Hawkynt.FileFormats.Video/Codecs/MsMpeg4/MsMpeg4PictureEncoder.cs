@@ -108,6 +108,16 @@ internal sealed class MsMpeg4PictureEncoder {
   /// <summary>Which WMV2 predicted macroblocks were skipped, stated in the picture header ahead of them all.</summary>
   private readonly bool[]? _skipped;
 
+  /// <param name="version">Which of the Microsoft MPEG-4 versions to write.</param>
+  /// <param name="quantiser">The picture's quantiser.</param>
+  /// <param name="intraPicture">Whether the picture is coded without reference to another.</param>
+  /// <param name="frameRate">Frames per second, which version 1 and 2 headers state.</param>
+  /// <param name="source">The picture to encode.</param>
+  /// <param name="target">Receives the picture as a decoder will reconstruct it.</param>
+  /// <param name="reference">The previous reconstructed picture, or null for an intra picture.</param>
+  /// <param name="macroblockWidth">Macroblocks across.</param>
+  /// <param name="macroblockHeight">Macroblocks down.</param>
+  /// <param name="sliceHeight">Macroblock rows in each slice.</param>
   /// <param name="rounding">One where the half-sample averages round down, which only WMV2 alternates.</param>
   internal MsMpeg4PictureEncoder(
     MsMpeg4Version version, int quantiser, bool intraPicture, int frameRate,

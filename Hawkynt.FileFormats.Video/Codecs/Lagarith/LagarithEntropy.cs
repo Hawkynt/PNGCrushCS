@@ -128,6 +128,7 @@ internal static class LagarithEntropy {
   /// Reads a plane's 256 probabilities and turns them into the cumulative table the coder uses,
   /// rescaled to a power of two exactly as the reference decoder does.
   /// </summary>
+  /// <param name="reader">The bit stream, positioned at the probabilities.</param>
   /// <param name="probabilities">Receives 258 cumulative entries.</param>
   /// <returns>The scale: the cumulative total is two to this power.</returns>
   internal static int ReadProbabilities(ref LagarithBitReader reader, Span<uint> probabilities) {

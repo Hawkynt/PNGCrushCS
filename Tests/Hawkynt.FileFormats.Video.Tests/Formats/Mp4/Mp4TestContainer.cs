@@ -85,7 +85,7 @@ internal sealed class Mp4TestTrack {
 /// The layout copied here is the one ffmpeg writes, read off a hexdump of its own output rather than
 /// off the specification: <c>ftyp</c>, then <c>mdat</c>, then <c>moov</c> — which is the order a
 /// writer producing a file in one pass ends up with, and the order both of the files this reader was
-/// measured against are in. <see cref="Build"/> can put <c>moov</c> first instead, because a file
+/// measured against are in. The full <c>Build</c> can put <c>moov</c> first instead, because a file
 /// prepared for streaming has it there and the two have to read alike.
 /// <para/>
 /// Nothing here is a valid picture. The samples are whatever bytes a test hands over, which is all a
@@ -97,7 +97,7 @@ internal static class Mp4TestContainer {
   public const int FRAME_WIDTH = 8;
   public const int FRAME_HEIGHT = 4;
 
-  /// <summary>The movie time scale <see cref="Build"/> states, in units a second.</summary>
+  /// <summary>The movie time scale <see cref="Build(string, int, int, IReadOnlyList{byte[]})"/> states, in units a second.</summary>
   public const int MOVIE_TIMESCALE = 1000;
 
   /// <summary>Seconds between 1904-01-01 UTC, which MP4 counts from, and the Unix epoch.</summary>
@@ -119,7 +119,7 @@ internal static class Mp4TestContainer {
   /// <c>dcom</c> naming <c>zlib</c> and <c>cmvd</c> holding the real <c>moov</c>, inflated size first,
   /// deflated after — rather than the plain, uncompressed atom. Combining this with
   /// <paramref name="movieFirst"/> is not supported: deflating changes length with the bytes it is fed,
-  /// so the two-pass trick <see cref="Build"/> uses to place <c>moov</c> before <c>mdat</c> cannot also
+  /// so the two-pass trick the full <c>Build</c> uses to place <c>moov</c> before <c>mdat</c> cannot also
   /// predict a compressed length before the real chunk offsets are known.
   /// </param>
   public static byte[] Build(

@@ -81,6 +81,9 @@ public sealed record VideoFormatEntry(
 
 /// <summary>Writes coded packets into one container and returns it as the files it is stored as.</summary>
 /// <param name="fileName">The name of the first file, which every other name is relative to.</param>
+/// <param name="streams">The streams the packets belong to.</param>
+/// <param name="packets">The coded packets in decoding order.</param>
+/// <param name="metadata">Title and other tags to store, or null for none.</param>
 public delegate IReadOnlyList<ContainerFile> VideoFileMuxer(
   string fileName, IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata? metadata);
 

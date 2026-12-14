@@ -157,8 +157,14 @@ internal static class Vp8LoopFilter {
   /// <summary>
   /// Filters one edge between macroblocks, which reaches three samples either side (RFC 6386, 15.3).
   /// </summary>
+  /// <param name="plane">The samples being filtered.</param>
+  /// <param name="at">Index of the first sample past the edge.</param>
   /// <param name="advance">The step from one segment of the edge to the next, along the edge.</param>
   /// <param name="step">The step from one sample of a segment to the next, across the edge.</param>
+  /// <param name="count">Samples along the edge.</param>
+  /// <param name="edgeLimit">The limit on the difference across the edge.</param>
+  /// <param name="interiorLimit">The limit on differences either side of it.</param>
+  /// <param name="highEdgeVarianceThreshold">The difference above which only the inner two samples are adjusted.</param>
   private static void _FilterMacroblockEdge(
     byte[] plane, int at, int advance, int step, int count,
     int edgeLimit, int interiorLimit, int highEdgeVarianceThreshold) {
@@ -241,6 +247,9 @@ internal static class Vp8LoopFilter {
   /// Brings the two samples straddling an edge towards each other, and optionally the two beyond
   /// them (RFC 6386, 15.2).
   /// </summary>
+  /// <param name="plane">The samples being filtered.</param>
+  /// <param name="at">Index of the first sample past the edge.</param>
+  /// <param name="step">Distance between samples across the edge.</param>
   /// <param name="useOuterTaps">
   /// Whether the samples one step out from the edge take part in the calculation. When they do not,
   /// they are instead adjusted by half of what the edge samples were.

@@ -27,6 +27,13 @@ internal static class Vp8IntraPrediction {
   /// Collects the samples above a block: the one diagonally above-left, the row itself, and however
   /// many above and to the right the caller needs.
   /// </summary>
+  /// <param name="plane">The plane to read from.</param>
+  /// <param name="stride">Bytes from one row of the plane to the next.</param>
+  /// <param name="planeWidth">Width of the picture area in the plane.</param>
+  /// <param name="x">Left edge of the block.</param>
+  /// <param name="y">Top edge of the block.</param>
+  /// <param name="count">Samples to collect directly above the block.</param>
+  /// <param name="extra">Samples to collect above and to the right, past those.</param>
   /// <param name="edge">
   /// Receives <paramref name="count"/> + <paramref name="extra"/> + 1 samples, the first being the
   /// one above and to the left.
@@ -73,7 +80,14 @@ internal static class Vp8IntraPrediction {
   /// Fills a whole 16x16 luma or 8x8 chroma block with one of the four full-block modes
   /// (RFC 6386, 12.2 and 12.3).
   /// </summary>
+  /// <param name="plane">The plane to predict into.</param>
+  /// <param name="stride">Bytes from one row of the plane to the next.</param>
+  /// <param name="x">Left edge of the block.</param>
+  /// <param name="y">Top edge of the block.</param>
   /// <param name="size">16 for luma, 8 for chroma.</param>
+  /// <param name="mode">The prediction mode.</param>
+  /// <param name="edge">The samples above the block as <see cref="GatherAbove"/> collects them, starting with the one above-left.</param>
+  /// <param name="left">The samples to the left of the block, top to bottom.</param>
   /// <param name="hasAbove">Whether there is a macroblock row above this one.</param>
   /// <param name="hasLeft">Whether there is a macroblock to the left.</param>
   internal static void PredictBlock(
@@ -150,6 +164,11 @@ internal static class Vp8IntraPrediction {
   /// <summary>
   /// Predicts one 4x4 luma subblock into the plane (RFC 6386, 12.3).
   /// </summary>
+  /// <param name="plane">The plane to predict into.</param>
+  /// <param name="stride">Bytes from one row of the plane to the next.</param>
+  /// <param name="x">Left edge of the subblock.</param>
+  /// <param name="y">Top edge of the subblock.</param>
+  /// <param name="mode">The subblock prediction mode.</param>
   /// <param name="edge">
   /// Nine samples: the four to the left in reverse order, the one diagonally above-left, and the
   /// four above — the arrangement the four diagonal modes walk along.

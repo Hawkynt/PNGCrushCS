@@ -177,8 +177,13 @@ public abstract class GtiaRenderer {
   /// <summary>
   /// Draws one span of a scanline and returns where it stopped.
   /// </summary>
+  /// <param name="y">The scanline being drawn.</param>
+  /// <param name="hpos">The horizontal position to start at, in colour clocks.</param>
+  /// <param name="untilHpos">The horizontal position to stop before.</param>
   /// <param name="anticMode">What ANTIC is fetching, which decides how the playfield byte is read.</param>
   /// <param name="frame">Receives one GTIA colour byte per pixel.</param>
+  /// <param name="width">Width of the frame in pixels.</param>
+  /// <param name="yOffset">Added to <paramref name="y"/> to find the frame row the scanline goes to.</param>
   public int DrawSpan(
     int y, int hpos, int untilHpos, AnticMode anticMode, Span<byte> frame, int width, int yOffset) {
     var gtiaMode = this.Priority >> 6;

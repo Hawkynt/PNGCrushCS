@@ -263,6 +263,7 @@ internal static class ProResAlpha {
   /// sample width. The escaped form is the one 7.1.2 calls a modulo difference, and the caller masks
   /// unconditionally because masking the short form has no effect.
   /// </remarks>
+  /// <param name="bits">The bit stream, positioned at the difference.</param>
   /// <param name="magnitudeBits">Three for 8-bit alpha, six for 16-bit.</param>
   /// <param name="escapeBits">Eight for 8-bit alpha, sixteen for 16-bit.</param>
   private static int _ReadDifference(ProResBitReader bits, int magnitudeBits, int escapeBits) {

@@ -18,6 +18,8 @@ internal static class Asv2BlockDecoder {
   /// <summary>
   /// Reads one block into sixty-four raster-order samples, already dequantised and transformed.
   /// </summary>
+  /// <param name="reader">The bit stream, positioned at the block.</param>
+  /// <param name="block">Receives the sixty-four samples.</param>
   /// <param name="dequantFactors">
   /// <c>floor(128 * q[i] / QP)</c> for every raster position, clause 3.6 — built once for the whole
   /// stream from its single, per-file quantisation parameter.

@@ -73,6 +73,9 @@ public sealed class VectorCanvas {
   public void Fill(VectorPath path, FillRule rule, Rgba32 colour) => this.Fill(path, rule, VectorPaint.Solid(colour), null, null);
 
   /// <summary>Paints everything the rule calls inside the path, through a stipple.</summary>
+  /// <param name="path">The outline to fill.</param>
+  /// <param name="rule">Which side of the outline counts as inside.</param>
+  /// <param name="colour">The colour to paint.</param>
   /// <param name="stipple">
   /// A dot pattern the paint only reaches through, or null for a solid fill. It is aligned to the
   /// pixel grid rather than to the shape, which is what the machines these patterns come from do:
@@ -83,6 +86,10 @@ public sealed class VectorCanvas {
     => this.Fill(path, rule, VectorPaint.Solid(colour), stipple, null);
 
   /// <summary>Paints everything the rule calls inside the path, through a stipple and a mask.</summary>
+  /// <param name="path">The outline to fill.</param>
+  /// <param name="rule">Which side of the outline counts as inside.</param>
+  /// <param name="paint">What to paint with.</param>
+  /// <param name="stipple">A repeating pattern that lets only its set pixels through, or null for none.</param>
   /// <param name="mask">What the fill is allowed to reach, or null for the whole surface.</param>
   public void Fill(VectorPath path, FillRule rule, VectorPaint paint, VectorStipple? stipple, VectorMask? mask) {
     ArgumentNullException.ThrowIfNull(path);
@@ -216,7 +223,7 @@ public sealed class VectorCanvas {
   /// The area a stroke covers, as a path that can be filled by the non-zero rule.
   /// </summary>
   /// <remarks>
-  /// Separate from <see cref="Stroke"/> so it can be tested on its own and so a caller that wants
+  /// Separate from <see cref="Stroke(VectorPath, double, VectorPaint, VectorMask?, LineJoin, LineCap, double)"/> so it can be tested on its own and so a caller that wants
   /// the stroke and the fill in one shape can have it.
   /// </remarks>
   public static VectorPath StrokeOutline(VectorPath path, double width, LineJoin join = LineJoin.Miter, LineCap cap = LineCap.Butt, double miterLimit = 4) {
