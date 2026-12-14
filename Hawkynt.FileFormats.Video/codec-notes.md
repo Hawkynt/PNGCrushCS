@@ -6045,6 +6045,14 @@ All ten encoders are this package's own clean-room inverses of the corresponding
 - **Mandsoft / Screen Recorder Gold (`MSCC` / `SRGC`)**: writes intra-only generalized bottom-up Microsoft RLE behind obfuscated (`MSCC`) or plain (`SRGC`) zlib at 8 (palettised), 16 (RGB555), 24 (BGR24), and 32 (BGRA32) bpp. Verified bit-exact in FFmpeg n9.1 for both tags across all four depths at 320x240, 64x48, 33x17, and 1x1.
 
 
+## Euclid Video (not measured)
+
+No real packet, original decoder output, or independent encoder conformance result was
+available for [#1437](https://github.com/Hawkynt/PNGCrushCS/issues/1437). No timing, pixel
+comparison, round-trip, or output size is claimed. See the
+[Euclid investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#euclid-video)
+for the evidence and required oracle capture.
+
 ## 📜 License
 
 LGPL-3.0-or-later.

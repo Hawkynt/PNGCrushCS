@@ -3501,3 +3501,53 @@ library.
 For every port, keep the upstream copyright/source notice near the adapted code, keep the implementation
 small enough that its provenance is obvious in review, and verify the result against real bitstreams
 rather than treating licence compatibility as evidence of correctness.
+
+## Euclid Video
+
+**Blocked, both directions — [#1437](https://github.com/Hawkynt/PNGCrushCS/issues/1437).**
+The investigation does not establish a byte-level format. Do not register a codec until its
+identity and packet syntax have been recovered.
+
+### Evidence and sourcing
+
+- [MultimediaWiki](https://wiki.multimedia.cx/index.php/Euclid_Video) names Euclid Discoveries
+  and describes object-based motion modelling, but gives no identifiers, frame grammar,
+  bit depths, or sample links. It classifies the codec as undiscovered (rung 4).
+- The [vendor's December 2012 announcement](https://www.prnewswire.com/news-releases/euclid-discoveries-announces-video-compression-technology-advancements-182514171.html)
+  distinguishes its earlier proprietary codec from later H.264-compatible EuclidVision
+  technology. Standard H.264 decoding is not evidence of compatibility with the earlier codec.
+- [US20060133681A1](https://patents.google.com/patent/US20060133681A1/en) and
+  [US20110182352A1](https://patents.google.com/patent/US20110182352A1/en) describe modelling
+  and feature-based compression (rung 3); they do not establish the serialized syntax of a
+  released Euclid stream or identify a compatible decoder. No patent implementation was copied.
+- No compatible implementation (rung 1) was located. FFmpeg's LGPL-2.1-or-later
+  [codec descriptors](https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/codec_desc.c),
+  [RIFF tags](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/riff.c), and
+  [ISO media tags](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/isom_tags.c)
+  were checked for the Euclid name without a match.
+- Searches of the [FFmpeg sample archive](https://samples.ffmpeg.org/),
+  [MPlayer sample archive](https://samples.mplayerhq.hu/), and
+  [FOURCC codec download index](https://fourcc.org/downloads/) did not locate an identified
+  Euclid sample or binary. The proposed proprietary VfW/QuickTime oracle (rung 2)
+  remains a lead, not a recovered or verified executable. No binary license or supported
+  host interface has been established.
+
+### Observable requirements before implementation
+
+| Given | When | Then |
+| --- | --- | --- |
+| A genuine vendor-produced file | Its container headers and configuration are inspected | Record exact codec identifier bytes, dimensions, extradata, packet boundaries and keyframe flags. |
+| A reproducible vendor decoder and captured input | A sequence is decoded from the start and from a keyframe | Record the actual output layout, stride, frame order and reference pixels; compare managed decoding against them. |
+| A verified packet grammar | Truncated, malformed, or unsupported packets are supplied | Refuse or conceal according to recovered behavior, with bounded reads and allocations. |
+| A verified grammar and independently decodable encoder output | Packets are muxed and played by the vendor decoder | Match the documented reconstruction bound and preserve configuration and keyframe semantics. |
+
+These are acceptance scenarios, not tests with invented expected bytes. The issue's label
+`Euclid` is six characters; `CodecTag.FromCharacters` accepts exactly four, so neither
+truncating the label nor inventing an AVI/MOV tag is valid. Actual container support,
+BITMAPINFOHEADER/sample description, output formats (including the suggested BGR24),
+key/delta/repeat semantics, bitstream and writer interoperability all remain unverified.
+
+Next recover a legally accessible original decoder or encoder and an original stream,
+record version and hashes, establish the host interface, and capture oracle frames.
+Only then derive an independent specification and implement a managed codec. Until that
+evidence exists, no decoder, encoder, mapping, or Viewer support is claimed.

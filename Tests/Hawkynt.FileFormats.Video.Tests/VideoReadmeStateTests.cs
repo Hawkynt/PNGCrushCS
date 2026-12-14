@@ -164,6 +164,38 @@ public sealed class VideoReadmeStateTests {
 
   [Test]
   [Category("Unit")]
+  public void InvestigatedUnsupportedCodecsHaveEvidenceAndAreNotRegistered() {
+    var rows = _Rows("### Not supported, and why", "### Adapted from somebody else's code, and named", allowEmpty: true);
+    var registered = VideoFormatRegistry.AllCodecs.Select(c => c.CodecName)
+      .Concat(VideoFormatRegistry.AllEncoders.Select(e => e.CodecName))
+      .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    Assert.That(rows.Select(r => _LinkText(r.Cell("Codec"))), Is.Unique);
+
+    foreach (var row in rows) {
+      var name = _LinkText(row.Cell("Codec"));
+      var reference = row.Cell("Reference");
+
+      Assert.Multiple(() => {
+        Assert.That(registered.Contains(name), Is.False, $"{name} is documented as unsupported but registered.");
+        Assert.That(row.Cell("Decode"), Is.EqualTo(_ABSENT), $"{name}.Decode");
+        Assert.That(row.Cell("Encode"), Is.EqualTo(_ABSENT), $"{name}.Encode");
+        Assert.That(row.Cell("Oracle"), Is.EqualTo(_ABSENT), $"{name}.Oracle");
+        Assert.That(row.Cell("Reason"), Is.Not.Empty.And.Not.EqualTo(_ABSENT), $"{name}.Reason");
+        Assert.That(reference == _ABSENT || Regex.IsMatch(reference, @"\]\(https?://[^)]+\)"), Is.True,
+          $"{name}.Reference must link to the available source or explicitly state its absence.");
+      });
+    }
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void EuclidNameCannotBeUsedAsAFourCharacterCodecTag() {
+    Assert.Throws<ArgumentException>(() => CodecTag.FromCharacters("Euclid"));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void EveryRegisteredEncoderIsTickedInTheCodecTable() {
     var ticked = _CodecRows().Where(r => r.Encode == _SUPPORTED).Select(r => r.Name).ToList();
     var registered = VideoFormatRegistry.AllEncoders.Select(e => e.CodecName).ToList();
@@ -240,7 +272,7 @@ public sealed class VideoReadmeStateTests {
     }
   }
 
-  private static List<_Row> _Rows(string startHeading, string endHeading) {
+  private static List<_Row> _Rows(string startHeading, string endHeading, bool allowEmpty = false) {
     var section = _Slice(_Readme(), startHeading, endHeading);
     var rows = new List<_Row>();
     List<string>? columns = null;
@@ -270,7 +302,8 @@ public sealed class VideoReadmeStateTests {
         rows.Add(new(columns, cells));
     }
 
-    Assert.That(rows, Is.Not.Empty, $"No table rows found under '{startHeading}'.");
+    if (!allowEmpty)
+      Assert.That(rows, Is.Not.Empty, $"No table rows found under '{startHeading}'.");
     return rows;
   }
 
