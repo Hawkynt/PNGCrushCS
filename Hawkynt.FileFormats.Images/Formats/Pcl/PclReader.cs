@@ -27,10 +27,10 @@ public static class PclReader {
   /// <summary>How many blank rows a single offset may skip.</summary>
   private const int _MaxOffset = 1 << 16;
 
-  /// <summary>Black and white, which is what a printer starts in.</summary>
   /// <summary>ESC*v#W's pixel-encoding byte for a palette of indices.</summary>
   private const byte _IndexedPalette = 1;
 
+  /// <summary>Black and white, which is what a printer starts in.</summary>
   private static readonly byte[] _Bilevel = PclFile.BilevelPalette;
 
   /// <summary>The eight-entry device RGB palette of <c>ESC*r3U</c>.</summary>

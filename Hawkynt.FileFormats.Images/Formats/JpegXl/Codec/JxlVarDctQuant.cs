@@ -43,8 +43,6 @@ internal static class JxlVarDctQuant {
   /// from the distance bands using the libjxl `GetQuantWeights` algorithm.</summary>
   private static readonly float[][] _kDefaultDct8Weights = _BuildDefaultDct8Weights();
 
-  /// <summary>libjxl's `Mult`: maps a distance-band parameter to a multiplicative
-  /// step. From `quant_weights.cc`: `Mult(v) = v > 0 ? 1+v : 1/(1-v)`.</summary>
   /// <summary>
   /// What a quantised coefficient is worth before its weight is applied
   /// (libjxl <c>quantizer-inl.h::AdjustQuantBias</c>).
@@ -84,6 +82,8 @@ internal static class JxlVarDctQuant {
   /// itself.</summary>
   private const float _QuantBiasDivisor = 0.145f;
 
+  /// <summary>libjxl's `Mult`: maps a distance-band parameter to a multiplicative
+  /// step. From `quant_weights.cc`: `Mult(v) = v > 0 ? 1+v : 1/(1-v)`.</summary>
   private static float _Mult(float v) => v > 0.0f ? 1.0f + v : 1.0f / (1.0f - v);
 
   /// <summary>libjxl's `InterpolateVec` (the path actually taken at runtime):
@@ -311,15 +311,15 @@ internal static class JxlVarDctQuant {
     return new JxlQuantTableSet { Tables = tables };
   }
 
-  /// <summary>libjxl per-strategy default distance bands. Sources:
-  /// <c>quant_weights.cc::DequantMatricesLibraryDef::DCT/IDENTITY/DCT2X2/
-  /// DCT4X4/DCT16X16/DCT32X32/DCT8X16/DCT8X32/DCT16X32/DCT4X8</c>.
-  /// Returns null for strategies not yet covered.</summary>
   /// <summary>The curve the format states for a shape, or null where the shape
   /// states its weights outright instead.</summary>
   internal static float[][]? DistanceBandsForStrategy(JxlAcStrategyType strategy)
     => _DefaultBandsForStrategy(strategy);
 
+  /// <summary>libjxl per-strategy default distance bands. Sources:
+  /// <c>quant_weights.cc::DequantMatricesLibraryDef::DCT/IDENTITY/DCT2X2/
+  /// DCT4X4/DCT16X16/DCT32X32/DCT8X16/DCT8X32/DCT16X32/DCT4X8</c>.
+  /// Returns null for strategies not yet covered.</summary>
   private static float[][]? _DefaultBandsForStrategy(JxlAcStrategyType s) => s switch {
     JxlAcStrategyType.Dct8x8 => _kDefaultDct8DistanceBands,
     JxlAcStrategyType.Dct16x16 => _kDct16Bands,

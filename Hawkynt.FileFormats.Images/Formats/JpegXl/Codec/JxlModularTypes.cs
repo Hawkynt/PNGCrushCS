@@ -28,9 +28,6 @@ internal sealed class JxlChannel {
   public void Set(int x, int y, int v) => Pixels[y * Width + x] = v;
 }
 
-/// <summary>Result of decoding a modular image: the list of channels after all
-/// transforms have been inverted. Channels are in canonical color order
-/// (Y or R-G-B, then alpha, then any extras).</summary>
 /// <summary>
 /// A picture assembled from several frames, already blended and already in
 /// float, one plane per channel.
@@ -60,6 +57,9 @@ internal sealed class JxlComposedImage {
   public float[][][] Frames { get; init; } = [];
 }
 
+/// <summary>Result of decoding a modular image: the list of channels after all
+/// transforms have been inverted. Channels are in canonical color order
+/// (Y or R-G-B, then alpha, then any extras).</summary>
 internal sealed class JxlModularImage {
   public required JxlChannel[] Channels { get; init; }
 

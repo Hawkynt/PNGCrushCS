@@ -47,9 +47,6 @@ internal static class DvInverseDct {
   private const int _C_SHIFT = 4 + 1 + 12;
 
   /// <summary>
-  /// Transforms a block and writes it as eight-bit samples.
-  /// </summary>
-  /// <summary>
   /// The same transform in place, unclamped: FFmpeg's <c>ff_simple_idct_int16_8bit</c>, for a caller
   /// that adds the result to a prediction or clamps it itself. The coefficients are held in sixteen
   /// bits on the way in, as FFmpeg's blocks hold them.
@@ -101,6 +98,9 @@ internal static class DvInverseDct {
     }
   }
 
+  /// <summary>
+  /// Transforms a block and writes it as eight-bit samples.
+  /// </summary>
   internal static void Put(Span<short> block, byte[] plane, int offset, int stride) {
     for (var i = 0; i < 8; ++i)
       _Row(block.Slice(i * 8, 8));

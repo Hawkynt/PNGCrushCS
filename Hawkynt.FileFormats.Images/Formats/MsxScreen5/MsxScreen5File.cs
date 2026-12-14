@@ -166,7 +166,6 @@ public readonly record struct MsxScreen5File : IImageFormatReader<MsxScreen5File
     };
   }
 
-  /// <summary>Converts MSX V9938 palette (16 entries x 2 bytes: 0RRR0BBB, 00000GGG) to RGB triplets.</summary>
   /// <summary>
   /// Turns the machine's palette into whole bytes a channel.
   /// </summary>

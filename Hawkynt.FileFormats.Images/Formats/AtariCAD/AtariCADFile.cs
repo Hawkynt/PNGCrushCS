@@ -7,7 +7,6 @@ namespace FileFormat.AtariCAD;
 [VerifiedBy(ConformanceOracle.Recoil2Png, ConformanceOracle.IrfanView)]
 public readonly record struct AtariCADFile : IImageFormatReader<AtariCADFile>, IImageToRawImage<AtariCADFile>, IImageFromRawImage<AtariCADFile>, IImageFormatWriter<AtariCADFile> {
 
-  /// <summary>Exact file size: 40 bytes/row x 192 rows.</summary>
   /// <summary>Bytes a drawing occupies: forty to a row, a hundred and sixty rows.</summary>
   /// <remarks>
   /// This was written as 192 rows, which is the height of a full Graphics 8 screen rather than the

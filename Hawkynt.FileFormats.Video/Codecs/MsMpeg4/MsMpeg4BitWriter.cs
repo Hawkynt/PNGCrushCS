@@ -42,7 +42,6 @@ internal sealed class MsMpeg4BitWriter {
     this._partialBits = 0;
   }
 
-  /// <summary>The picture as bytes, its last byte padded with zeroes.</summary>
   /// <summary>Appends every bit another writer holds, in order.</summary>
   internal void Append(MsMpeg4BitWriter other) {
     ArgumentNullException.ThrowIfNull(other);
@@ -51,6 +50,7 @@ internal sealed class MsMpeg4BitWriter {
     this.Write(other._partial, other._partialBits);
   }
 
+  /// <summary>The picture as bytes, its last byte padded with zeroes.</summary>
   internal byte[] ToArray() {
     var bytes = this._count;
     if (this._partialBits > 0)

@@ -160,7 +160,6 @@ public static class PcdReader {
     rgb[2] = _Fit(l + c1);
   }
 
-  /// <summary>Fits one channel of the extended range into a byte.</summary>
   /// <summary>One chrominance sample, doubled up from the half-resolution plane it comes from.</summary>
   /// <remarks>
   /// The doubling is not a plain repeat and not a centred interpolation either: every second output
@@ -206,6 +205,7 @@ public static class PcdReader {
     return _At(data, row * groupBytes + width * 2 + plane + column);
   }
 
+  /// <summary>Fits one channel of the extended range into a byte.</summary>
   private static byte _Fit(double value) {
     var scaled = value * 255.0 / ExtendedRange;
 

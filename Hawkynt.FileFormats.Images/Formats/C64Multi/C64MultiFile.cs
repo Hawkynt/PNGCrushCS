@@ -41,7 +41,6 @@ public readonly record struct C64MultiFile : IImageFormatReader<C64MultiFile>, I
   /// <summary>Hires padding after border color byte.</summary>
   internal const int HiresPaddingSize = 6;
 
-  /// <summary>Multicolor padding after background color byte.</summary>
   /// <summary>Where the background colour sits, a byte after the screen rather than at the end.</summary>
   /// <remarks>
   /// The order is bitmap, screen, then sixteen bytes of which the second is the background, and only
@@ -54,6 +53,7 @@ public readonly record struct C64MultiFile : IImageFormatReader<C64MultiFile>, I
   /// <summary>Where the colour RAM starts.</summary>
   internal const int MultiColorOffset = 9018;
 
+  /// <summary>Multicolor padding after background color byte.</summary>
   internal const int MultiPaddingSize = 15;
 
   /// <summary>Image width in pixels (320 for hires, 160 for multicolor).</summary>
@@ -90,7 +90,6 @@ public readonly record struct C64MultiFile : IImageFormatReader<C64MultiFile>, I
     };
   }
 
-  /// <summary>Creates an Art Studio Hires (320x200, 1bpp) C64 image from a <see cref="RawImage"/>. Each 8x8 cell picks the two most-common C64 colors.</summary>
   /// <summary>Builds a multicolour screen, which is what the extension this is written under means.</summary>
   /// <remarks>
   /// This used to produce the high-resolution variant whatever it was asked for — a different length

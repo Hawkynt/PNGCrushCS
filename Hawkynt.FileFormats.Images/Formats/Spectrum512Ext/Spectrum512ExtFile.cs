@@ -8,7 +8,6 @@ namespace FileFormat.Spectrum512Ext;
 [VerifiedBy(ConformanceOracle.Recoil2Png, ConformanceOracle.IrfanView)]
 public readonly record struct Spectrum512ExtFile : IImageFormatReader<Spectrum512ExtFile>, IImageToRawImage<Spectrum512ExtFile>, IImageFromRawImage<Spectrum512ExtFile>, IImageFormatWriter<Spectrum512ExtFile> {
 
-  /// <summary>Expected file size: 32000 bytes pixel data + 199 lines * 48 entries * 2 bytes = 51104 bytes.</summary>
   /// <summary>Bytes of Atari ST interleaved planar pixel data.</summary>
   public const int PixelDataSize = 32000;
 
@@ -34,6 +33,7 @@ public readonly record struct Spectrum512ExtFile : IImageFormatReader<Spectrum51
   /// <summary>Total palette size: 48 big-endian entries for each scanline.</summary>
   public const int PaletteDataSize = ScanlineCount * PaletteEntriesPerLine * 2;
 
+  /// <summary>Expected file size: the header, the 32000-byte bitmap, then 199 lines of 48 two-byte palette entries.</summary>
   public const int FileSize = PaletteOffset + PaletteDataSize;
 
   /// <summary>Number of scanlines.</summary>

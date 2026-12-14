@@ -61,15 +61,6 @@ public class ProResVideoEncoderAdvancedTests {
   }
 
   /// <summary>
-  /// The 4:4:4 profiles over the geometries the 4:2:2 ones are walked over.
-  /// </summary>
-  /// <remarks>
-  /// Sizes that are and are not a whole number of macroblocks, because right and bottom padding are
-  /// where an encoder and a decoder most easily lay a picture out differently and still produce
-  /// something that decodes. 4:4:4 reaches it by a different route than 4:2:2 — four chroma blocks a
-  /// macroblock instead of two, and no horizontal subsampling to round the chroma width up from.
-  /// </remarks>
-  /// <summary>
   /// A slice whose coded alpha stops early is read as far as it goes, and says how far that was.
   /// </summary>
   /// <remarks>
@@ -143,6 +134,15 @@ public class ProResVideoEncoderAdvancedTests {
       () => ProResAlpha.Decode(coded[..(coded.Length / 2)], 1, target, WIDTH, HEIGHT, 0, 0, WIDTH, HEIGHT, 0, 1));
   }
 
+  /// <summary>
+  /// The 4:4:4 profiles over the geometries the 4:2:2 ones are walked over.
+  /// </summary>
+  /// <remarks>
+  /// Sizes that are and are not a whole number of macroblocks, because right and bottom padding are
+  /// where an encoder and a decoder most easily lay a picture out differently and still produce
+  /// something that decodes. 4:4:4 reaches it by a different route than 4:2:2 — four chroma blocks a
+  /// macroblock instead of two, and no horizontal subsampling to round the chroma width up from.
+  /// </remarks>
   [TestCase("ap4h")]
   [TestCase("ap4x")]
   [Category("Unit")]

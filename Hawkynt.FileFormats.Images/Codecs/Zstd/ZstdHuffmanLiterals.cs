@@ -434,10 +434,6 @@ internal static class ZstdHuffmanLiterals {
   }
 
   /// <summary>
-  /// Reads a Zstandard backward bitstream: the highest set bit of the last byte is the
-  /// sentinel, data bits are below it, consumed from the most significant downward.
-  /// </summary>
-  /// <summary>
   /// Zstandard's backward bit reader: a sixty-four bit window over the stream,
   /// with bits counted from the top of it.
   /// </summary>
@@ -513,6 +509,10 @@ internal static class ZstdHuffmanLiterals {
     }
   }
 
+  /// <summary>
+  /// Reads a Zstandard backward bitstream: the highest set bit of the last byte is the
+  /// sentinel, data bits are below it, consumed from the most significant downward.
+  /// </summary>
   private ref struct ReverseBitReader {
     private readonly ReadOnlySpan<byte> _data;
     private int _bitPos;

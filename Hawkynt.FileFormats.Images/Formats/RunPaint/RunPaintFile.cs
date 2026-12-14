@@ -55,7 +55,6 @@ public readonly record struct RunPaintFile : IImageFormatReader<RunPaintFile>, I
   /// <summary>Background color index (0-15).</summary>
   public byte BackgroundColor { get; init; }
 
-  /// <summary>Converts this image to a platform-independent <see cref="RawImage"/> in Rgb24 format.</summary>
   /// <summary>Reduces a picture to the multicolour screen this program saved.</summary>
   public static RunPaintFile FromRawImage(RawImage image) {
     ArgumentNullException.ThrowIfNull(image);
@@ -76,6 +75,7 @@ public readonly record struct RunPaintFile : IImageFormatReader<RunPaintFile>, I
     };
   }
 
+  /// <summary>Converts this image to a platform-independent <see cref="RawImage"/> in Rgb24 format.</summary>
   public static RawImage ToRawImage(RunPaintFile file) {
 
     const int width = FixedWidth;

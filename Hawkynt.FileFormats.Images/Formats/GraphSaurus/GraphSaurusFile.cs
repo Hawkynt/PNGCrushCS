@@ -83,7 +83,6 @@ public readonly record struct GraphSaurusFile : IImageFormatReader<GraphSaurusFi
   /// <summary>Bytes a row of this file takes.</summary>
   public int Stride => this.IsScreen8 ? Screen8Stride : Screen5Stride;
 
-  /// <summary>Which mode a file of a given length is.</summary>
   /// <summary>
   /// Which screen a file of this length holds, taking a length at or above a screen's as that screen.
   /// </summary>
@@ -134,12 +133,6 @@ public readonly record struct GraphSaurusFile : IImageFormatReader<GraphSaurusFi
       PaletteCount = PaletteColors,
     };
 
-  /// <summary>Writes a Screen 5 picture: sixteen colours the file chooses, at four bits a pixel.</summary>
-  /// <remarks>
-  /// Screen 8's byte a pixel reaches more colours but only the 256 the chip fixes, none of them a
-  /// clean primary; Screen 5 gets sixteen of the 512 the palette can name. For a picture that came
-  /// from elsewhere the free choice is worth more than the count.
-  /// </remarks>
   /// <summary>Decodes a Screen 12 picture, four pixels at a time sharing one pair of chroma values.</summary>
   private static RawImage _DecodeYjk(GraphSaurusFile file) {
     var pixels = file.PixelData ?? [];
@@ -163,6 +156,12 @@ public readonly record struct GraphSaurusFile : IImageFormatReader<GraphSaurusFi
     };
   }
 
+  /// <summary>Writes a Screen 5 picture: sixteen colours the file chooses, at four bits a pixel.</summary>
+  /// <remarks>
+  /// Screen 8's byte a pixel reaches more colours but only the 256 the chip fixes, none of them a
+  /// clean primary; Screen 5 gets sixteen of the 512 the palette can name. For a picture that came
+  /// from elsewhere the free choice is worth more than the count.
+  /// </remarks>
   public static GraphSaurusFile FromRawImage(RawImage image) {
     ArgumentNullException.ThrowIfNull(image);
 

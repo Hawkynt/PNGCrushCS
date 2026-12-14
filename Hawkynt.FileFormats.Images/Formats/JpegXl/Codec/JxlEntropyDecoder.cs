@@ -65,20 +65,9 @@ internal sealed class JxlEntropyDecoder {
   private bool _ansInitDone;
 
   /// <summary>
-  /// Reset the per-ModularDecode-call state. Mirrors libjxl's contract that
-  /// <c>ANSSymbolReader</c> is constructed FRESH per <c>ModularDecode</c>
-  /// invocation: zero-LZ77 window/counters and recompute
-  /// <see cref="_specialDistances"/> for the per-call distance multiplier
-  /// (which is the max channel width across the sub-image's channels).
-  /// </summary>
-  /// <remarks>
-  /// For the prefix-code path (use_prefix_code=1), the rANS state is
-  /// irrelevant and Init isn't called. For the rANS path, the next ReadInt
-  /// will re-trigger <see cref="JxlAnsDecoder.Init"/> via the
-  /// <see cref="_ansInitDone"/> guard.
-  /// </remarks>
-  /// <summary>
-  /// Point this decoder at the stream that is about to be read.
+  /// Point this decoder at the stream that is about to be read, and reset the state that belongs to
+  /// one modular stream: the LZ77 window and counters, and the special distances recomputed for
+  /// <paramref name="distanceMultiplier"/> (the widest channel of the sub-image).
   /// </summary>
   /// <remarks>
   /// libjxl builds a new arithmetic reader for every modular stream, sharing
@@ -91,6 +80,11 @@ internal sealed class JxlEntropyDecoder {
   /// references: the arithmetic state is a word read at the start of each
   /// stream, and a stream that does not re-read it is decoding from the last
   /// one's.</para>
+  ///
+  /// <para>This mirrors libjxl's contract that <c>ANSSymbolReader</c> is constructed fresh per
+  /// <c>ModularDecode</c> invocation. On the prefix-code path the rANS state is irrelevant and
+  /// <see cref="JxlAnsDecoder.Init"/> is never called; on the rANS path the next read re-triggers it
+  /// through the <see cref="_ansInitDone"/> guard.</para>
   /// </remarks>
   public void ResetForGroup(JxlBitReader reader, uint distanceMultiplier) {
     ArgumentNullException.ThrowIfNull(reader);

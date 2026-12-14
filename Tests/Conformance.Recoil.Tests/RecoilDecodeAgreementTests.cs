@@ -2961,7 +2961,6 @@ public sealed class RecoilDecodeAgreementTests {
     return data;
   }
 
-  /// <summary>A sized-header 16-colour picture whose nibbles walk every palette entry.</summary>
   /// <summary>
   /// A Screen 7 picture using all sixteen colours, behind the BSAVE header that identifies it.
   /// </summary>
@@ -2986,6 +2985,7 @@ public sealed class RecoilDecodeAgreementTests {
     return data;
   }
 
+  /// <summary>A sized-header 16-colour picture whose nibbles walk every palette entry.</summary>
   private static byte[] _Gl16(int width, int height) {
     var data = new byte[4 + (width * height + 1) / 2];
     data[0] = (byte)width;

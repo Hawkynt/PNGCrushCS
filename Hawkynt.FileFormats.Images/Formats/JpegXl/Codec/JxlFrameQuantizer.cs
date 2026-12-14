@@ -62,21 +62,6 @@ internal static class JxlFrameQuantizer {
   // Public API
   // ---------------------------------------------------------------------
 
-  /// <summary>
-  /// Read the global quantizer scalar(s) at the start of a VarDCT frame
-  /// payload. Mirrors <c>Quantizer::Decode</c> in libjxl
-  /// <c>lib/jxl/quantizer.cc</c>: reads the two-field <c>QuantizerParams</c>
-  /// bundle (<c>global_scale</c> followed by <c>quant_dc</c>) and returns the
-  /// raw <c>global_scale</c> integer. Both fields are consumed regardless of
-  /// the return value so the bit reader is left correctly positioned for the
-  /// caller's next read.
-  /// </summary>
-  /// <param name="reader">Bit reader positioned at the first bit of the
-  /// frame's quantizer params bundle.</param>
-  /// <returns>The frame's <c>global_scale</c> integer. The encoder-side
-  /// perceptual interpretation is <c>kGlobalScaleDenom / global_scale</c>
-  /// (libjxl <c>kGlobalScaleDenom = 1 &lt;&lt; 16 = 65536</c>); callers that
-  /// need the float scale should perform that division themselves.</returns>
   /// <summary>libjxl <c>kInvDCQuant</c> defaults from <c>quant_weights.h</c>:
   /// the per-channel inverse DC quant scalars used when DC quant is at its
   /// default (no per-frame override). XYB channel order: X=4096, Y=512, B=256.
@@ -157,6 +142,21 @@ internal static class JxlFrameQuantizer {
     return new QuantizerParams(globalScale, quantDc, invGlobalScale, invQuantDc);
   }
 
+  /// <summary>
+  /// Read the global quantizer scalar(s) at the start of a VarDCT frame
+  /// payload. Mirrors <c>Quantizer::Decode</c> in libjxl
+  /// <c>lib/jxl/quantizer.cc</c>: reads the two-field <c>QuantizerParams</c>
+  /// bundle (<c>global_scale</c> followed by <c>quant_dc</c>) and returns the
+  /// raw <c>global_scale</c> integer. Both fields are consumed regardless of
+  /// the return value so the bit reader is left correctly positioned for the
+  /// caller's next read.
+  /// </summary>
+  /// <param name="reader">Bit reader positioned at the first bit of the
+  /// frame's quantizer params bundle.</param>
+  /// <returns>The frame's <c>global_scale</c> integer. The encoder-side
+  /// perceptual interpretation is <c>kGlobalScaleDenom / global_scale</c>
+  /// (libjxl <c>kGlobalScaleDenom = 1 &lt;&lt; 16 = 65536</c>); callers that
+  /// need the float scale should perform that division themselves.</returns>
   public static int ReadGlobalScale(JxlBitReader reader) => ReadQuantizerParams(reader).GlobalScale;
 
   /// <summary>

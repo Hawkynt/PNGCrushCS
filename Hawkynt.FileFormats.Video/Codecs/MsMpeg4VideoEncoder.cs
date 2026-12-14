@@ -174,7 +174,6 @@ public sealed class MsMpeg4VideoEncoder : IVideoCodecEncoder<MsMpeg4VideoEncoder
     return new(stream, version, tag);
   }
 
-  /// <summary>Codes one picture, either whole or against the one before it.</summary>
   /// <summary>The same encoder writing Windows Media Video 7, which <see cref="Wmv1VideoEncoder"/> hands out.</summary>
   internal static MsMpeg4VideoEncoder CreateWmv1(MediaStreamInfo stream) {
     ArgumentNullException.ThrowIfNull(stream);
@@ -195,6 +194,7 @@ public sealed class MsMpeg4VideoEncoder : IVideoCodecEncoder<MsMpeg4VideoEncoder
     return new(stream, MsMpeg4Version.Wmv2, CodecTag.FromCharacters("WMV2"));
   }
 
+  /// <summary>Codes one picture, either whole or against the one before it.</summary>
   public bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet) {
     ArgumentNullException.ThrowIfNull(frame);
 

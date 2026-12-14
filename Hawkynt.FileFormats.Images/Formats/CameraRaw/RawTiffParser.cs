@@ -92,7 +92,6 @@ internal static class RawTiffParser {
     throw new System.IO.InvalidDataException($"Invalid TIFF byte order marker: 0x{data[0]:X2} 0x{data[1]:X2}.");
   }
 
-  /// <summary>Validates the TIFF magic number (42).</summary>
   /// <summary>
   /// Accepts the magic numbers the camera makers put where TIFF puts 42.
   /// </summary>

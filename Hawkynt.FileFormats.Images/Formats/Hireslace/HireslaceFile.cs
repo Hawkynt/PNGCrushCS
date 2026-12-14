@@ -25,7 +25,6 @@ public readonly record struct HireslaceFile : IImageFormatReader<HireslaceFile>,
   /// <summary>Load address size in bytes.</summary>
   internal const int LoadAddressSize = 2;
 
-  /// <summary>Total payload size: 2 + 8000 + 1000 + 8000 + 1000 = 18002.</summary>
   /// <summary>Each section occupies a fixed 8 KB slot regardless of how much of it is used —
   /// the file mirrors C64 memory pages, so the 8000-byte bitmaps and 1000-byte video matrices are
   /// each padded out to 8192.</summary>
@@ -36,6 +35,7 @@ public readonly record struct HireslaceFile : IImageFormatReader<HireslaceFile>,
   internal const int Screen2Offset = Screen1Offset + SlotSize;
   internal const int Bitmap2Offset = Screen2Offset + SlotSize;
 
+  /// <summary>Exact file size: the load address followed by four 8 KB slots.</summary>
   internal const int ExpectedFileSize = Bitmap2Offset + SlotSize;
 
   /// <summary>Always 320.</summary>

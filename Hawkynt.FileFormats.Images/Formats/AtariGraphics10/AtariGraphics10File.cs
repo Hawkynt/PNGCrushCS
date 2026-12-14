@@ -63,7 +63,6 @@ public sealed class AtariGraphics10File : IImageFormatReader<AtariGraphics10File
     0xC0, 0xC0, 0x40, // 8: PM3 (yellow)
   ];
 
-  /// <summary>Converts the Graphics 10 image to an Indexed8 raw image (80x192) with the default 9-color palette.</summary>
   /// <summary>
   /// The nine colours this picture states, or the stock ones where it states none.
   /// </summary>
@@ -89,6 +88,7 @@ public sealed class AtariGraphics10File : IImageFormatReader<AtariGraphics10File
     return palette;
   }
 
+  /// <summary>Converts the Graphics 10 image to an Indexed8 raw image (80x192) in the nine colours it states, or the stock ones where it states none.</summary>
   public static RawImage ToRawImage(AtariGraphics10File file) {
     ArgumentNullException.ThrowIfNull(file);
 

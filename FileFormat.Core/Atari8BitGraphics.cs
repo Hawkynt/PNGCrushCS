@@ -684,17 +684,6 @@ public static class Atari8BitGraphics {
   }
 
   /// <summary>
-  /// The 256 colours the GTIA produces, as measured from hardware rather than computed.
-  /// </summary>
-  /// <remarks>
-  /// A colour byte is a hue in the high nibble and a luminance in the low one, but the chip does
-  /// not lay them out on any tidy colour wheel: hue spacing is uneven, saturation falls off at the
-  /// extremes of luminance, and the result differs between PAL and NTSC machines. A formula
-  /// therefore gets the greys right and everything else visibly wrong, which is why this is a
-  /// table. These are Altirra's PAL measurements, the same ones RECOIL decodes with, so our output
-  /// and the reference agree exactly instead of approximately.
-  /// </remarks>
-  /// <summary>
   /// The two colours a monochrome Atari picture is drawn in.
   /// </summary>
   /// <remarks>
@@ -706,6 +695,17 @@ public static class Atari8BitGraphics {
   /// </remarks>
   public static ReadOnlySpan<byte> MonochromePalette => [0x00, 0x00, 0x00, 0xEE, 0xEE, 0xEE];
 
+  /// <summary>
+  /// The 256 colours the GTIA produces, as measured from hardware rather than computed.
+  /// </summary>
+  /// <remarks>
+  /// A colour byte is a hue in the high nibble and a luminance in the low one, but the chip does
+  /// not lay them out on any tidy colour wheel: hue spacing is uneven, saturation falls off at the
+  /// extremes of luminance, and the result differs between PAL and NTSC machines. A formula
+  /// therefore gets the greys right and everything else visibly wrong, which is why this is a
+  /// table. These are Altirra's PAL measurements, the same ones RECOIL decodes with, so our output
+  /// and the reference agree exactly instead of approximately.
+  /// </remarks>
   public static ReadOnlySpan<byte> Palette => [
     0x00, 0x00, 0x00, 0x11, 0x11, 0x11, 0x22, 0x22, 0x22, 0x33, 0x33, 0x33, 0x44, 0x44, 0x44, 0x55, 0x55, 0x55, 0x66, 0x66, 0x66, 0x77, 0x77, 0x77,
     0x88, 0x88, 0x88, 0x99, 0x99, 0x99, 0xAA, 0xAA, 0xAA, 0xBB, 0xBB, 0xBB, 0xCC, 0xCC, 0xCC, 0xDD, 0xDD, 0xDD, 0xEE, 0xEE, 0xEE, 0xFF, 0xFF, 0xFF,

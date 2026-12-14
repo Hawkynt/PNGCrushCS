@@ -16,7 +16,6 @@ public readonly record struct AtariGraphics9File : IImageFormatReader<AtariGraph
   /// <summary>Bytes per scanline (40 bytes = 80 pixels / 2 pixels per byte).</summary>
   internal const int BytesPerLine = 40;
 
-  /// <summary>Exact file size in bytes (40 bytes/line x 192 lines).</summary>
   /// <summary>Size of the picture once unpacked; the SFDN variants pack these same bytes.</summary>
   internal const int FileSize = BytesPerLine * PixelHeight;
 

@@ -52,7 +52,6 @@ public sealed class AniFile : IImageFormatReader<AniFile>, IImageToRawImage<AniF
   public static AniFile FromStream(Stream stream) => AniReader.FromStream(stream);
   public static byte[] ToBytes(AniFile file) => AniWriter.ToBytes(file);
 
-  /// <summary>Returns the number of frames in this ANI file.</summary>
   /// <summary>
   /// Builds an animation of one frame holding the picture.
   /// </summary>
@@ -91,6 +90,7 @@ public sealed class AniFile : IImageFormatReader<AniFile>, IImageToRawImage<AniF
     };
   }
 
+  /// <summary>Returns the number of frames in this ANI file.</summary>
   public static int ImageCount(AniFile file) => file.Frames.Count;
 
   /// <summary>Converts the frame at the given index to a <see cref="RawImage"/> (uses largest image in each ICO frame).</summary>
