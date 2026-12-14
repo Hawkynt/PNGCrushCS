@@ -61,6 +61,28 @@ public sealed class ClearVideoDecoderTests {
 
   [Test]
   [Category("Unit")]
+  public void GivenBitmapHeaderSizedToTheWholeHeaderWhenTileSizeIsReadThenItIsLittleEndian() {
+    // Iterated's encoder writes biSize as the full 150 bytes (funfair.avi, TalkingHead_352x288.avi).
+    var extra = new byte[150];
+    BinaryPrimitives.WriteUInt32LittleEndian(extra, 150);
+    BinaryPrimitives.WriteUInt32LittleEndian(extra.AsSpan(134), 32);
+    // Read big-endian, these bytes would be 0x20000000 and refused as a tile size.
+    Assert.DoesNotThrow(() => ClearVideoDecoder.Create(_Stream(width: 64, height: 64, extra: extra)));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenQuickTimeSampleEntryWithNestedAtomsWhenCreatingThenDefaultTilesAreUsed() {
+    // CLV1_tony.mov's 170-byte entry: FFmpeg exposes no extradata and decodes with 16-pixel tiles.
+    var extra = new byte[170];
+    BinaryPrimitives.WriteUInt32BigEndian(extra, 170);
+    "UCOD"u8.CopyTo(extra.AsSpan(4));
+    var decoder = ClearVideoDecoder.Create(_Stream(extra: extra));
+    Assert.That(decoder.TryDecode(new(0, _Intra), out _), Is.True);
+  }
+
+  [Test]
+  [Category("Unit")]
   public void GivenTruncationOrMissingReferenceThenReject() {
     var decoder = ClearVideoDecoder.Create(_Stream());
     Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, new byte[] { 2, 0 }), out _));
