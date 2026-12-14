@@ -246,15 +246,30 @@ internal static class WriterOracleTool {
   /// <remarks>
   /// The control in <see cref="CannotReadThisFormatAtAll"/>. It has to be a file this package did not
   /// write, or the question it answers is circular; and it has to be the same shape as what the
-  /// writer produces, or a refusal of it says nothing about a refusal of ours. HEIF is the format
-  /// that needs one and the only one that has one: <c>main10.heic</c> is libheif's, branded
+  /// writer produces, or a refusal of it says nothing about a refusal of ours. For HEIF,
+  /// <c>main10.heic</c> is libheif's, branded
   /// <c>heix</c>/<c>miaf</c> where this writer brands <c>heic</c>/<c>mif1</c>, and it carries the
   /// same thing inside — one intra-coded HEVC item.
+  /// <para/>
+  /// Aseprite has one because ImageMagick's reader stopped reading the format. The specification
+  /// gives the header's magic as the little-endian word 0xA5E0, the bytes E0 A5 on disk, and
+  /// Aseprite, LibreSprite and every independent reader check for exactly that. ImageMagick's
+  /// <c>ase.c</c> compared against 0xA5E0 too until its commit 816368f007 (2026-10-22, its answer
+  /// to issue #9057, which was about the swapped byte order of its format-detection signature in
+  /// <c>ase.h</c>), which swapped the constant in the reader instead. From 7.1.2-36 on it refuses
+  /// every real sprite with "improper image header", and writes its own with the bytes reversed.
+  /// <c>aseprite_py_control.aseprite</c> is a 4x3 RGBA sprite written by aseprite-py 0.1.1
+  /// (Apache-2.0), an implementation of the specification independent of this one, which reads it
+  /// and reads what this writer produces pixel for pixel. A build that refuses it cannot read
+  /// Aseprite at all, and a build that reads it is still held to this writer's output.
   /// </remarks>
   private static (string File, string What)? _ControlFileFor(FormatEntry entry) => entry.Format switch {
     ImageFormat.Heif => (
       Path.Combine(AppContext.BaseDirectory, "Fixtures", "Heif", "main10.heic"),
       "a HEIC libheif wrote, not this package"),
+    ImageFormat.Aseprite => (
+      Path.Combine(AppContext.BaseDirectory, "Fixtures", "Aseprite", "aseprite_py_control.aseprite"),
+      "an Aseprite sprite aseprite-py wrote to the specification, not this package"),
     _ => null,
   };
 
