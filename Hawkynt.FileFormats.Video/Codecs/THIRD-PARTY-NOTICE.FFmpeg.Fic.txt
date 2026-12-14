@@ -1,0 +1,64 @@
+The Mirillis FIC bitstream read by FicVideoDecoder in this package is adapted from FFmpeg
+(https://github.com/FFmpeg/FFmpeg), in particular libavcodec/fic.c: the twenty-seven-byte header carrying
+the slice count, the skip-frame flag, the quantisation-matrix selector and the size of a cursor region
+that follows; the cursor region's layout — thirty-two unknown bytes, the cursor's position and size as
+little-endian words, and the thirty-two-by-thirty-two blue-green-red-alpha sprite at a fixed offset of
+fifty-nine; the big-endian table of the slices' cumulative offsets and the slice geometry built from it,
+the aligned height divided by the slice count and rounded to the block grid the way the reference rounds
+it, the last slice taking all the data left and its own height; the band read as three planes, all the
+luma blocks then all the U then all the V; every block a skip bit or a seven-bit coefficient count and
+that many signed Exp-Golomb coefficients through one of the two quantisation matrices the header's
+selector names, scattered through the zigzag both tables are copied from the reference exactly; the
+two-pass fixed-point transform with its constants, its wrapping products, its reinterpretations, its
+arithmetic shifts and its truncations to a signed short, reproduced operation for operation; the
+skip-frame packet handing back the picture before it whole; and the cursor's compositing — the sprite to
+YUVA with the division truncating toward zero, the chroma a 2x2 box average, the blend a row pair at a
+time with the chroma column one to the right of where the geometry would put it, and the row pair dropped
+at the picture's last row.
+
+Three things the reference does are decisions this package makes knowingly, because no published
+description carries them. First, a slice whose coded data runs out does not refuse the packet: the
+reference hands a null return array to its execute, which swallows the slice's error and emits the
+picture with the undecoded blocks standing, and this decoder stops the slice the same way — the eight
+hundred and sixty-five verified pictures include slices that stop exactly so. Second, the cursor is drawn
+into a writable copy of the picture, the reference's reget copying a frame nothing else holds a writable
+reference to, so the picture the next packet decodes over is the one before the cursor and a moving
+cursor leaves no smear of itself in what follows; this decoder keeps the pre-cursor picture as the one it
+decodes over and composites onto a copy. Third, where the reference's bit reader would answer a read past
+a slice's end with stale or nought bits — a version's habit, not the format's — this decoder stops the
+slice; only a corrupt packet ever reaches it, and both answers leave the picture's remaining blocks
+standing. The reference's first frame buffer is one it allocates and never writes, which reads as nought
+on the systems its films are made on; this decoder starts from nought. The reference warns on a packet
+whose magic is not its magic and reads on; so does this decoder.
+
+FFmpeg is distributed under the LGPL-2.1-or-later, which this package's LGPL-3.0-or-later can absorb.
+
+ * Mirillis FIC decoder
+ * Copyright (c) 2014 Konstantin Shishkov
+ * Copyright (c) 2014 Derek Buitenhuis
+ *
+ * This file is part of FFmpeg.
+ *
+ * FFmpeg is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * FFmpeg is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with FFmpeg; if not, write to the Free Software
+ * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+
+What the reference sets down was checked against the format's own output rather than taken on reading
+alone. Every picture of samples.ffmpeg.org's ficv.avi — seven hundred and forty-four of them, at a height
+the block grid does not divide evenly — and every picture of the FATE fic-partial-2MB.avi film decode
+byte for byte into ffmpeg's own yuv420p decode of the same packets, eight hundred and sixty-five pictures
+in all with not one differing; the FATE film's own framecrc references, which ffmpeg's decode of it
+matches, stand behind that oracle.
+
+This notice names the codec in its file name because the directory it sits in holds more than one
+codec's source.
