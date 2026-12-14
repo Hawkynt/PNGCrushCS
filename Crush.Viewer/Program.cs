@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.IO;
+using System.Runtime;
 using FileFormat.Core;
 using Hawkynt.FileFormats.Images;
 using Hawkynt.NativeForms;
@@ -20,6 +21,11 @@ internal static class Program {
     BackendRegistry.Register(new CocoaBackend());
 
     var options = ViewerLaunchOptions.Parse(args);
+
+    // Browsing a folder allocates large pictures on a dozen threads at once, and a blocking full
+    // collection then holds the window's thread along with every other. In this mode the collector
+    // does its full collections in the background and blocks only when memory runs short.
+    GCSettings.LatencyMode = GCLatencyMode.SustainedLowLatency;
     if (options.ScreenshotPath == null && Array.IndexOf(args, "--screenshot") >= 0) {
       Console.Error.WriteLine("--screenshot needs a usable file path to write the picture to.");
       return 2;
