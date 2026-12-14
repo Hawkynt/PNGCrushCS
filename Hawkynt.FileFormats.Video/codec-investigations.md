@@ -3220,6 +3220,60 @@ MPlayer's VfW loader) against both files to capture per-frame BGR24 hashes, then
 syntax from controlled inputs and documenting it independently of the binary. A writer needs the same
 host to confirm the DLL accepts what is written.
 
+# Strathclyde Compression Transform (SCT4), described but never specified
+
+Tracked by [#1491](https://github.com/Hawkynt/PNGCrushCS/issues/1491). SCT4 is neither decoded nor
+encoded, and unlike the codecs above there is not even a file to carry: no SCT4 sample was found.
+
+## What is published
+
+- Lambert, Fryer, Cockshott and McGregor, [Low bandwidth video compression with variable dimension
+  vector quantisation](https://multimedia.cx/mirror/sct-codec.pdf), sections 3.1-3.3 (rung 3). Each
+  frame starts from the previous reconstruction and overlays patches, each either a codebook vector
+  adjusted for contrast and mean or a translated block of the previous picture, with motion searched
+  over +/-15 pixels.
+- Fryer's two contributions to ITU-T Q.15/SG16 in November 1998, listed in the
+  [meeting's document index](https://www.itu.int/wftp3/av-arch/video-site/9811_Seo/q15f00r3.html):
+  Q15-F-18, "The Strathclyde compression transform: an outline technical description", and
+  Q15-F-19, its comparison against the H.263 anchors. Both were retrieved and read. Q15-F-18 states
+  that the codebook has four codepages, for 32x32, 16x16, 8x8 and 4x4 patches, trained by a
+  proprietary self-organising neural network, and that a codebook match is a triple of index, contrast
+  and mean offset; Q15-F-19 notes that block addressing is the heaviest part of the datastream. Neither
+  gives a packet layout, a field width, the addressing scheme or a single codebook vector.
+- [GB2306840A](https://patents.google.com/patent/GB2306840A/en) describes the patch selection, not a
+  file format (rung 3).
+- [MultimediaWiki SCT4](https://wiki.multimedia.cx/index.php/SCT4) gives the FourCC and points to the
+  paper (rung 4).
+
+No licence-compatible implementation exists (rung 1) and no vendor decoder was found (rung 2): the
+[FFmpeg sample index](https://samples.ffmpeg.org/allsamples.txt) and its `drivers32` directories hold
+nothing named SCT or Strathclyde. Later descriptions of the project - a
+[report on virtual laboratories](https://www.academia.edu/24594847/The_Potential_contribution_of_virtual_and_remote_laboratories_to_the_development_of_a_shared_virtual_learning_environment)
+(section 4.4.3.1, a Java decoder applet), the
+[Orange HSCSD videophone retrospective](https://www.engagingwithcommunications.com/publications/THG_Papers/Orange_Video_phone/orange_hscsd_videophone.html)
+(Windows 95, Unix, StrongARM and Windows CE implementations) and
+[Electronics and Beyond, November 1999, pp. 69-70](https://www.worldradiohistory.com/UK/Mapelin/Maplin-Electronics-1999-11.pdf)
+(the project host `www.sct.cs.strath.ac.uk`) - are leads to a decoder, not evidence about SCT4's bytes.
+
+## Why that is not enough
+
+The trained codebook vectors are not published anywhere, and training a replacement would make a
+different codec. Neither is the frame layout: patch order and addressing, how contrast, mean and motion
+are quantised and coded, bit order, colour handling and reference reset. A self-round-trip through an
+invented syntax would prove nothing.
+
+## What the package does with an SCT4 stream
+
+It carries it. AVI, Matroska (`V_MS/VFW/FOURCC`) and ISO base media keep the tag, the format bytes and
+the opaque packets as they found them, and the registry refuses decoding and encoding by naming the
+FourCC rather than handing the payload to another codec. `Sct4PacketTests` (AVI and MP4) keeps that as
+unit tests on constructed packets, which are deliberately not SCT4 frames.
+
+## What would change the answer
+
+A real SCT4 file together with the decoder that plays it - the Java applet or the Windows software
+named above - so the codebooks and the frame syntax can be recovered and checked frame by frame.
+
 
 ---
 
@@ -3622,82 +3676,3 @@ Constructed container tests use arbitrary opaque payloads; they are not valid Mc
 Acquire the vendor component in a suitable isolated Windows/QuickTime environment and determine whether VfW is actually available. Generate or obtain redistributable real Mczm clips and capture full-precision RGBA output (as well as the requested BGR24 comparison), including alpha, odd dimensions, 8/16-bit channels, and successive frames. Record frame layout, coding and inter-frame state from independently derived observations; check those observations against further vectors before implementing managed decode and encode. Check vendor compatibility, external container interoperability, seek/repeat handling, malformed input, and viewer playback/save/conversion. None of these pixel-level claims has been verified.
 
 
-
-## Strathclyde Compression Transform (SCT4)
-
-**Status:** packet-level identification only; neither picture decoding nor encoding is specified
-well enough to implement. Tracked by [#1491](https://github.com/Hawkynt/PNGCrushCS/issues/1491).
-
-### Evidence and sourcing
-
-- Rung 3: Lambert, Fryer, Cockshott and McGregor, [Low bandwidth video compression with variable
-  dimension vector quantization](https://multimedia.cx/mirror/sct-codec.pdf), sections 3.1–3.3.
-  The research implementation starts from the previous reconstructed frame and overlays selected
-  patches. A patch uses either a normalized VQ vector adjusted for contrast and mean or a
-  translated block of the previous picture. The paper describes codebooks with 256 entries each for
-  32, 16 and 8 pixel square blocks and 64 entries for 4 pixel square blocks. It describes integer
-  motion offsets of up to 15 pixels. These are research parameters, not verified SCT4 wire syntax.
-- Rung 3: [GB2306840A](https://patents.google.com/patent/GB2306840A/en) describes the patch-selection
-  algorithm; it is not a normative SCT4 file specification.
-- Rung 3 candidate: the [November 1998 ITU-T Q.15/SG16 document index](https://www.itu.int/wftp3/av-arch/video-site/9811_Seo/q15f00r3.html)
-  lists Fryer's Q15-F-18 technical outline and Q15-F-19 demonstration data. The linked binary
-  documents could not be retrieved for this investigation; no claim is made about their contents.
-- Rung 4: [MultimediaWiki SCT4](https://wiki.multimedia.cx/index.php/SCT4) establishes the FourCC and
-  points to the paper but contains no packet grammar.
-- Rung 1: no licence-compatible implementation was located. Rung 2: the vendor VfW/QuickTime
-  decoder mentioned in the issue was not located or executed. The
-  [FFmpeg sample filename index](https://samples.ffmpeg.org/allsamples.txt), video codec directory
-  and drivers32 directory have no SCT4/Strathclyde-named entries. This does not exclude files
-  under unrelated names or other archives.
-
-No external code, tables, binary or figures have been copied. The algorithm papers are used only
-as factual descriptions. The actual trained codebook vectors are not published in the paper;
-training replacements would produce a different codec.
-
-### Additional recovery leads
-
-The [virtual and remote laboratories report](https://www.academia.edu/24594847/The_Potential_contribution_of_virtual_and_remote_laboratories_to_the_development_of_a_shared_virtual_learning_environment),
-section 4.4.3.1, describes a downloadable Java SCT decoder applet and video files served over HTTP,
-as well as a browser plug-in. The [Orange HSCSD videophone project retrospective](https://www.engagingwithcommunications.com/publications/THG_Papers/Orange_Video_phone/orange_hscsd_videophone.html)
-records Windows 95, Unix and StrongARM implementations and the later Windows CE product, shipped
-with PC software. The November 1999 issue of
-[Electronics and Beyond, pp. 69–70](https://www.worldradiohistory.com/UK/Mapelin/Maplin-Electronics-1999-11.pdf)
-identifies the historical project host as `www.sct.cs.strath.ac.uk`.
-
-These are candidate routes to recovering an independent decoder and encoded samples. Archive
-index and snapshot requests for the historical host were inaccessible during this investigation;
-no applet, installer, firmware or sample was obtained. Their relationship to the precise SCT4
-FourCC variant remains unestablished. Do not equate the research codec, the web delivery format
-or the videophone transport with SCT4 without byte-level evidence.
-
-### Observable contract at the evidence boundary
-
-The existing container API uses a raw four-byte `CodecTag`, not a list of supported codecs.
-AVI already reads the compression tag and entire format block, and AVI and Matroska VfW writers
-can preserve opaque packet data. No SCT4-specific parser is required for this generic path.
-
-- Given an AVI tagged SCT4 with opaque packet bytes and a BITMAPINFOHEADER plus trailing private
-  bytes, when demuxed and remuxed through AVI or Matroska VfW, then the FourCC, format bytes and
-  nonempty packet payloads must be preserved in order. Constructed container data tests this
-  behaviour only; it is not a valid SCT4 sample.
-- Given a synthetic ISO base media/QuickTime visual sample entry tagged SCT4, when demuxed and
-  remuxed with the existing complete sample entry, then the FourCC, whole sample entry and opaque
-  packet payloads must be preserved. No SCT4-specific sample entry may be synthesized from a tag.
-- Given an SCT4 stream description, when picture decoding or encoding is requested without a
-  supported codec, then the existing registry refuses by tag rather than interpreting the payload
-  as another codec. This is the current limitation, not a requirement to keep SCT4 unsupported.
-
-### What remains to specify and verify
-
-Recover a real SCT4 stream and the matching decoder or a normative bitstream description. Record
-source, hashes and legal provenance. Establish frame headers, patch order/addressing, entropy and
-bit order, codebook contents and scaling/rounding, reference-frame initialization and reset,
-colour planes and conversion, supported dimensions and depths, and any codec-private data.
-The paper does not establish these for SCT4. AVI and MOV sample descriptions carrying genuine
-SCT4, and the proposed BGR24 oracle output, remain unverified.
-
-Only then implement the independent parser and writer, compare every frame against the vendor
-decoder, test seeking, repeats, unknown variants, malformed packets and dimensions, and exercise
-viewer loading/saving/conversion. A synthetic self-round-trip using invented syntax cannot
-establish compatibility. Until then keep SCT4 out of the codec registry and in the missing-format
-index; there is no encoder to annotate with an oracle.
