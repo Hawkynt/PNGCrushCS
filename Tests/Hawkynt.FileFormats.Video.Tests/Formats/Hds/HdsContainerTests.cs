@@ -151,6 +151,7 @@ public sealed class HdsContainerTests {
     Assert.Multiple(() => {
       Assert.That(high.TimeScale, Is.EqualTo(1000));
       Assert.That(high.Fragments.Select(f => f.Number), Is.EqualTo(new uint[] { 1, 2, 5, 6 }));
+      Assert.That(high.Fragments.Select(f => f.Segment), Is.EqualTo(new uint[] { 1, 1, 2, 2 }));
       Assert.That(high.Fragments.Select(f => f.Timestamp), Is.EqualTo(new ulong[] { 0, 1000, 4000, 5000 }));
       Assert.That(low.Fragments.Select(f => f.Segment), Is.EqualTo(new uint[] { 1, 2 }));
       Assert.That(low.Fragments.Select(f => f.Duration), Is.EqualTo(new uint[] { 3000, 3000 }));
@@ -158,6 +159,20 @@ public sealed class HdsContainerTests {
     });
     Assert.Throws<InvalidDataException>(() => HdsBootstrap.Parse(bytes, "missing"));
     Assert.Throws<InvalidDataException>(() => HdsBootstrap.Parse(bytes[..^1]));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void Bootstrap_UsesAdvertisedFragmentOriginAndCountsActualFragments() {
+    var zero = HdsBootstrap.Parse(Convert.FromHexString("0000006a61627374000000000000000100000003e8000000000000000000000000000000000000000000010000001961737274000000000000000001000000010000000201000000256166727400000000000003e80000000001000000000000000000000000000003e8"));
+    Assert.That(zero.Fragments.Select(f => f.Number), Is.EqualTo(new uint[] { 0, 1 }));
+    Assert.That(zero.Fragments.Select(f => f.Segment), Is.All.EqualTo(1));
+    var offset = HdsBootstrap.Parse(Convert.FromHexString("000000a461627374000000000000000100000003e80000000000000000000000000000000000000000000100000021617372740000000000000000020000000700000002000000080000000101000000576166727400000000000003e80000000004000000640000000000000000000003e80000006600000000000007d000000000030000006b0000000000000fa0000003e80000006c00000000000013880000000000"));
+    Assert.Multiple(() => {
+      Assert.That(offset.Fragments.Select(f => f.Number), Is.EqualTo(new uint[] { 100, 101, 107 }));
+      Assert.That(offset.Fragments.Select(f => f.Segment), Is.EqualTo(new uint[] { 7, 7, 8 }));
+      Assert.That(offset.Fragments.Select(f => f.Timestamp), Is.EqualTo(new ulong[] { 0, 1000, 4000 }));
+    });
   }
 
   [Test]
