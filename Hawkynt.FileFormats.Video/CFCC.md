@@ -5,7 +5,7 @@ Issue [#1433](https://github.com/Hawkynt/PNGCrushCS/issues/1433).
 ## Evidence
 
 - [MultimediaWiki: DPS Perception](https://wiki.multimedia.cx/index.php/DPS_Perception) identifies the AVI FourCC and reports that the available samples contain Windows-path-like strings instead of video data.
-- [FFmpeg sample archive](https://samples.ffmpeg.org/V-codecs/CFCC/) lists Frame4.avi and its provenance. This investigation could read the directory and provenance text, not the AVI bytes; no referenced picture file or captured decoder output was obtained.
+- [FFmpeg sample archive](https://samples.ffmpeg.org/V-codecs/CFCC/) holds Frame4.avi (5,205,404 bytes, MD5 as in the archive's manifest) and its provenance. FFmpeg n9.1 reports a 720x576 `CFCC` video stream it cannot decode beside 16-bit PCM audio. All 726 video packets are 35 bytes: a little-endian 16-bit counter that increases by one per frame (`0x5566` in the first), five zero bytes, and the NUL-terminated string `2:\George\Angiogram-src.PVD`. The packets therefore name a frame inside an external `.PVD` file and carry no picture data; that file is not in the archive, and no decoder output was obtained.
 - [MediaInfo's codec database](https://fossies.org/linux/misc/MediaInfo_CLI_GNU_FromSource/MediaInfoLib/Source/Resource/Text/DataBase/Codec.csv) identifies CFCC as a dummy AVI format. This is classification, not a coding specification.
 - [AVI RIFF reference](https://learn.microsoft.com/en-us/windows/win32/directshow/avi-riff-file-reference) defines stream headers, BITMAPINFO and opaque packet storage, but not CFCC packet semantics.
 

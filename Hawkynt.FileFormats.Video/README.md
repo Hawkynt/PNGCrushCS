@@ -310,6 +310,7 @@ Where each one stopped, and what closed it, stays on record in
 | Codec | Decode | Encode | Oracle | Reason | Reference |
 | --- | --- | --- | --- | --- | --- |
 | [Euclid Video](https://wiki.multimedia.cx/index.php/Euclid_Video) | — | — | — | Proprietary packet syntax, actual container identifiers, and vendor binary/sample corpus not recovered. `Euclid` is a name, not a four-character tag. See [investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#euclid-video). | [Vendor announcement (historical context, not a bitstream specification)](https://www.prnewswire.com/news-releases/euclid-discoveries-announces-video-compression-technology-advancements-182514171.html) |
+| [DPS Perception (CFCC)](https://wiki.multimedia.cx/index.php/DPS_Perception) | — | — | — | The AVI packets reference media outside the file (a frame number and a Windows path to a `.PVD` file in the only public sample); the picture coding and the external file layout are undocumented. AVI demux keeps the FourCC, format bytes and packets; decode and encode are refused by name. See [CFCC evidence](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/CFCC.md) and [#1433](https://github.com/Hawkynt/PNGCrushCS/issues/1433). | [FFmpeg sample archive (Frame4.avi)](https://samples.ffmpeg.org/V-codecs/CFCC/) |
 
 Microcosm (`Mczm`, [#1544](https://github.com/Hawkynt/PNGCrushCS/issues/1544)) remains unavailable for pixel decoding and encoding: no complete frame specification or executable oracle has been verified. MOV sample descriptions and opaque packets can be remuxed, including through Matroska's `V_QUICKTIME` mapping; the AVI/VfW path retains its own bitmap header. This is container support only, not a registered codec. See [the investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#microcosm-mczm--packet-preservation-not-pixel-decoding).
 
@@ -322,8 +323,6 @@ original container configuration, but this is not codec support. The proprietary
 undocumented; the vendor binary has not yet been measured. See the
 [Luna evidence and container contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/luna-codec-spec.md)
 for the source and oracle acquisition plan.
-
-[DPS Perception (CFCC)](https://wiki.multimedia.cx/index.php/DPS_Perception) remains unsupported for picture decoding and encoding. AVI demux preserves the FourCC, stream format and opaque packets; published observations describe external-media references rather than self-contained JPEG frames. No CFCC pixel codec or writer is registered, no vendor oracle comparison has been made, and MOV carriage is unverified. See the [CFCC evidence and supported boundary](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/CFCC.md) and [#1433](https://github.com/Hawkynt/PNGCrushCS/issues/1433).
 
 ### Adapted from somebody else's code, and named
 
