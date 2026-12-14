@@ -1,6 +1,5 @@
 using System;
 using System.Buffers.Binary;
-using FileFormat.Nuv;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -32,6 +31,7 @@ using FileFormat.Vmd;
 using FileFormat.Vc1Rcv;
 using FileFormat.Vqa;
 using FileFormat.Yuv4Mpeg;
+using FileFormat.Nuv;
 
 namespace Hawkynt.FileFormats.Video.Tests;
 

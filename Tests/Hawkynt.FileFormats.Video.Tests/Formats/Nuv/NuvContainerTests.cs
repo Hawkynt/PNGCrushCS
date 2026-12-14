@@ -56,11 +56,14 @@ public sealed class NuvContainerTests {
 
   [Test]
   [Category("Unit")]
-  public void GivenTruncatedPayload_WhenWalking_ThenRejectWithoutAllocating() {
+  public void GivenTruncatedPayload_WhenWalking_ThenTheBytesPresentEndTheWalkWithoutAllocating() {
+    // FFmpeg's nuv_packet shrinks a cut-off final packet to what was read; the public
+    // mythtvexample.nuv, a 5 MiB cut of a recording, ends that way.
     var video = _Record('V', '0', 0, 0, [1]);
     BinaryPrimitives.WriteInt32LittleEndian(video.AsSpan(8), 0xFFFFFF);
-    var container = NuvContainer.FromBytes([.._Header(false), .._Record('D', 'R', 0, 0, []), ..video]);
-    Assert.Throws<InvalidDataException>(() => NuvContainer.ReadPackets(container).ToArray());
+    var container = NuvContainer.FromBytes([.._Header(false), .._Record('D', 'R', 0, 0, []), ..video, 0, 0, 0]);
+    var packets = NuvContainer.ReadPackets(container).ToArray();
+    Assert.That(packets.Last().Data.Length, Is.LessThanOrEqualTo(12 + 4));
   }
 
   [Test]
@@ -181,6 +184,43 @@ public sealed class NuvContainerTests {
     var container = NuvContainer.FromBytes(file);
     var error = Assert.Throws<NotSupportedException>(() => NuvContainer.ReadPackets(container).ToArray());
     Assert.That(error!.Message, Does.Contain("S/M"));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void CorruptedFilesFailCleanly() {
+    byte[] file = [.._Header(false), .._Record('D', 'R', 0, 0, []), .._Record('V', '0', 0, 0, [1, 2, 3, 4]),
+      .._Record('A', '0', 0, 40, [5, 6, 7, 8]), .._Record('V', '0', 1, 40, [9, 10])];
+    var random = new Random(1473);
+    for (var trial = 0; trial < 600; ++trial) {
+      var corrupt = (byte[])file.Clone();
+      switch (trial % 4) {
+        case 0:
+          corrupt = corrupt[..random.Next(corrupt.Length)];
+          break;
+        case 1:
+          for (var flips = random.Next(1, 6); flips > 0; --flips)
+            corrupt[random.Next(corrupt.Length)] ^= (byte)(1 << random.Next(8));
+          break;
+        case 2:
+          // Huge declared geometry, rate or record counts in the file header.
+          BinaryPrimitives.WriteInt32LittleEndian(corrupt.AsSpan(20 + 4 * random.Next(13)), random.Next() | 0x4000_0000);
+          break;
+        default:
+          // Huge declared record payload length.
+          BinaryPrimitives.WriteInt32LittleEndian(corrupt.AsSpan(72 + 12 + 8 + 16 * random.Next(2)), random.Next() | 0x4000_0000);
+          break;
+      }
+      try {
+        var container = NuvContainer.FromBytes(corrupt);
+        foreach (var packet in NuvContainer.ReadPackets(container))
+          Assert.That(packet.Data.Length, Is.LessThanOrEqualTo(corrupt.Length));
+      } catch (InvalidDataException) {
+        // A clean refusal.
+      } catch (NotSupportedException) {
+        // A record type or header change the format model cannot represent, refused by name.
+      }
+    }
   }
 
   private static byte[] _Header(bool myth) {

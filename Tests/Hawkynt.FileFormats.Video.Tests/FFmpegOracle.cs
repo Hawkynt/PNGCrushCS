@@ -437,6 +437,7 @@ internal static class FFmpegOracle {
                  || _IsSmjpegReachingTheEndOfItsFile(line)
                  || _IsNcReachingTheEndOfItsFile(line)
                  || _IsPvaReachingTheEndOfItsFile(line)
+                 || _IsNuvReachingTheEndOfItsFile(line)
                  || _IsIdcinReachingTheEndOfItsFile(line)
                  || (isFilmstrip && _IsFilmstripTrailerReadAsPacket(line));
       lastDropped = drop;
@@ -519,6 +520,15 @@ internal static class FFmpegOracle {
   private static bool _IsPvaReachingTheEndOfItsFile(string line)
     => _IsFromDemuxer(line, "pva")
        && (line.EndsWith("invalid syncword", StringComparison.Ordinal) || _IsDemuxerGivingUpAtTheEnd(line));
+
+  /// <summary>
+  /// The EOF line FFmpeg's NuppelVideo demuxer prints when a file ends on a record boundary that its
+  /// read buffer has not yet run past: <c>nuv_packet</c> tests <c>avio_feof</c>, then
+  /// <c>ffio_read_size</c> of the next 12-byte header reads nothing and returns
+  /// <c>AVERROR_INVALIDDATA</c>. Whether it shows depends only on where the buffer ends.
+  /// </summary>
+  private static bool _IsNuvReachingTheEndOfItsFile(string line)
+    => _IsFromDemuxer(line, "nuv") && _IsDemuxerGivingUpAtTheEnd(line);
 
   /// <summary>Whether a line was logged by the named demuxer, in either FFmpeg's 8 or 9 spelling.</summary>
   /// <remarks>

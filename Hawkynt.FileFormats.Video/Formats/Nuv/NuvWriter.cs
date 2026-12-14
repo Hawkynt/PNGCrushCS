@@ -225,17 +225,17 @@ public sealed class NuvWriter : IVideoContainerWriter<NuvWriter> {
       or "3IV2" or "FVFW" or "RMP4" or "XVIX" or "BLZ0" or "DM4V" or "DXGM" or "HDX4" or "SEDG" or "SMP4" or "WV1F";
 
   private static uint _Milliseconds(long? value, Rational timeBase) {
-    if (value is not { } timestamp || timestamp < 0 || timeBase.Numerator <= 0 || timeBase.Denominator <= 0)
-      throw new NotSupportedException("NUV needs a nonnegative timestamp with a positive time base.");
+    if (value is not { } timestamp || timeBase.Numerator <= 0 || timeBase.Denominator <= 0)
+      throw new NotSupportedException("NUV needs a timestamp with a positive time base.");
     Int128 scaled;
     try {
       scaled = checked((Int128)timestamp * timeBase.Numerator * 1000);
     } catch (OverflowException) {
       throw new NotSupportedException("NUV timestamp exceeds its 32-bit millisecond representation.");
     }
-    if (scaled % timeBase.Denominator != 0 || scaled / timeBase.Denominator > uint.MaxValue)
-      throw new NotSupportedException("NUV timestamp is not representable as a 32-bit integer millisecond value.");
-    return (uint)(scaled / timeBase.Denominator);
+    if (scaled % timeBase.Denominator != 0 || scaled / timeBase.Denominator is var milliseconds && (milliseconds > int.MaxValue || milliseconds < int.MinValue))
+      throw new NotSupportedException("NUV timestamp is not representable as a signed 32-bit integer millisecond value.");
+    return unchecked((uint)(int)(scaled / timeBase.Denominator));
   }
 
   private static int _Int(ReadOnlySpan<byte> bytes) => BinaryPrimitives.ReadInt32LittleEndian(bytes);

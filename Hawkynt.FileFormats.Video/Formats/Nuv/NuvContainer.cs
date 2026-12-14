@@ -168,7 +168,11 @@ public sealed class NuvContainer : IVideoContainerReader<NuvContainer> {
     var quantizerChanged = false;
     for (var at = container._firstPacket; at < data.Length;) {
       var offset = at;
-      var record = _ReadRecord(data, at);
+      // As FFmpeg's nuv_packet does, a recording cut off mid-record ends the walk: a partial header
+      // stops it, and a partial payload is handed out as the bytes that are there.
+      if (at > data.Length - RecordSize)
+        yield break;
+      var record = _ReadRecordToEnd(data, at);
       at += record.Length;
       var header = record.Span[..RecordSize];
       var type = header[0];
@@ -192,7 +196,9 @@ public sealed class NuvContainer : IVideoContainerReader<NuvContainer> {
           throw new NotSupportedException($"NUV midstream compressor subtype {(char)header[1]} is not supported.");
         quantizerChanged = true;
       }
-      var timestamp = BinaryPrimitives.ReadUInt32LittleEndian(header[4..]);
+      // FFmpeg reads the 32-bit millisecond clock with 32-bit wrap-around, so the recordings whose
+      // audio starts a few milliseconds before the picture carry small negative times.
+      var timestamp = BinaryPrimitives.ReadInt32LittleEndian(header[4..]);
       // A cold codec restart cannot reconstruct a repeat frame or earlier quantizer updates.
       var key = type == 'A' || (header[2] == 0 && (!native
         || type == 'V' && header[1] != 'L' && !quantizerChanged));
@@ -317,6 +323,12 @@ public sealed class NuvContainer : IVideoContainerReader<NuvContainer> {
     if (size > data.Length - at - RecordSize)
       throw new InvalidDataException($"Truncated NUV record payload at {at}.");
     return data.Slice(at, RecordSize + size);
+  }
+
+  private static ReadOnlyMemory<byte> _ReadRecordToEnd(ReadOnlyMemory<byte> data, int at) {
+    var header = data.Span.Slice(at, RecordSize);
+    var size = header[0] == 'R' ? 0 : _Int(header[8..]) & MaxPayload;
+    return data.Slice(at, RecordSize + Math.Min(size, data.Length - at - RecordSize));
   }
 
   private static int _Int(ReadOnlySpan<byte> bytes) => BinaryPrimitives.ReadInt32LittleEndian(bytes);
