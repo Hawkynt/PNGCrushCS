@@ -205,7 +205,7 @@ public sealed class Lmlm4Container : IVideoContainerReader<Lmlm4Container> {
       // At the expected record boundary, distinguish an unknown type from damage.
       var remaining = data.Span[offset..];
       if (_TryHeader(remaining, out _, out type, out size)
-          && _AlignedSize(size) <= remaining.Length && type != 3)
+          && size <= remaining.Length && type != 3)
         _RequireKnown(type);
 
       // Every record is block-aligned. Require both a bounded complete record and a coded
@@ -215,8 +215,13 @@ public sealed class Lmlm4Container : IVideoContainerReader<Lmlm4Container> {
         if (_TryRecord(data.Span[(int)next..], false, out _, out _, out _))
           break;
 
-      if (next > data.Length - _HEADER_SIZE)
+      if (next > data.Length - _HEADER_SIZE) {
+        // A recording cut off inside its last record ends there; anything else is damage.
+        if (_TryHeader(remaining, out _, out type, out size) && size > remaining.Length && type is <= 2 or >= _MP2_TYPE and <= _ADPCM_TYPE)
+          yield break;
+
         throw new InvalidDataException($"Invalid or truncated LMLM4 record at byte {offset}; no aligned successor.");
+      }
 
       offset = (int)next;
     }
@@ -224,7 +229,7 @@ public sealed class Lmlm4Container : IVideoContainerReader<Lmlm4Container> {
 
   private static bool _TryRecord(ReadOnlySpan<byte> bytes, bool allowOpaque, out ushort channel, out ushort type, out int size)
     => _TryHeader(bytes, out channel, out type, out size)
-       && _AlignedSize(size) <= bytes.Length
+       && size <= bytes.Length
        && (_HasCodedPrefix(bytes, type, size) || allowOpaque && _IsOpaqueAudio(type));
 
   private static bool _TryHeader(ReadOnlySpan<byte> bytes, out ushort channel, out ushort type, out int size) {

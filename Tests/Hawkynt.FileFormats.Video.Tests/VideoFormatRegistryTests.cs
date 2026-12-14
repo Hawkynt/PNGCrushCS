@@ -273,16 +273,16 @@ public sealed class VideoFormatRegistryTests {
   [Test]
   [Category("Unit")]
   public void EveryContainerWithAMuxerCanBeWrittenByNameAtRunTime() {
-    // LMLM4 is a proprietary recorder format deliberately registered as read-only (#1452).
-    // Every other container currently has a writer, joined to its reader by the generator.
-    var all = VideoFormatRegistry.AllFormats.ToArray();
-    var unwritable = all.Where(static e => !e.SupportsWrite).Select(static e => e.Format).ToArray();
+    // The generator gives every muxer its own enum member, the reader's name plus "Writer", and joins
+    // it to its reader. Every container with such a member must be writable by name; a container whose
+    // issue rules writing out has none and must not be offered as an output format.
+    var formats = VideoFormatRegistry.AllFormats.ToArray();
+    var expected = formats.Where(static e => Enum.IsDefined(typeof(VideoFormat), e.Name + "Writer"))
+      .Select(static e => e.Format).ToArray();
     Assert.Multiple(() => {
-      Assert.That(unwritable, Is.EquivalentTo(new[] { VideoFormat.Lmlm4 }));
-      Assert.That(VideoFormatRegistry.WritableFormats.Select(static e => e.Format),
-        Is.EquivalentTo(all.Where(static e => e.Format != VideoFormat.Lmlm4).Select(static e => e.Format)));
-      Assert.That(() => VideoFormatRegistry.Mux(VideoFormat.Lmlm4, [], []),
-        Throws.TypeOf<NotSupportedException>().With.Message.Contains("Lmlm4"));
+      Assert.That(formats.Where(static e => e.SupportsWrite).Select(static e => e.Format), Is.EquivalentTo(expected));
+      Assert.That(VideoFormatRegistry.WritableFormats.Select(static e => e.Format), Is.EquivalentTo(expected));
+      Assert.That(formats.Where(static e => e.MuxFiles != null).Select(static e => e.Format), Is.EquivalentTo(expected));
     });
   }
 

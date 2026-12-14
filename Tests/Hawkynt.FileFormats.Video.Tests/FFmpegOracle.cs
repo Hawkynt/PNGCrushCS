@@ -438,6 +438,7 @@ internal static class FFmpegOracle {
                  || _IsNcReachingTheEndOfItsFile(line)
                  || _IsPvaReachingTheEndOfItsFile(line)
                  || _IsIdcinReachingTheEndOfItsFile(line)
+                 || _IsLmlm4ReachingTheEndOfItsFile(line)
                  || (isFilmstrip && _IsFilmstripTrailerReadAsPacket(line));
       lastDropped = drop;
       if (!drop)
@@ -510,6 +511,15 @@ internal static class FFmpegOracle {
   /// </summary>
   private static bool _IsNcReachingTheEndOfItsFile(string line)
     => _IsFromDemuxer(line, "nc") && _IsDemuxerGivingUpAtTheEnd(line);
+
+  /// <summary>
+  /// The EOF lines FFmpeg's LMLM4 demuxer prints on every valid file: <c>lmlm4_read_packet</c> reads a
+  /// header without testing <c>avio_feof</c>, so past the last record it sees a zero size, logs
+  /// <c>packet size 0 is invalid</c> and returns <c>AVERROR_INVALIDDATA</c> after every packet was read.
+  /// </summary>
+  private static bool _IsLmlm4ReachingTheEndOfItsFile(string line)
+    => _IsFromDemuxer(line, "lmlm4")
+       && (line.EndsWith("packet size 0 is invalid", StringComparison.Ordinal) || _IsDemuxerGivingUpAtTheEnd(line));
 
   /// <summary>
   /// The EOF lines FFmpeg's TechnoTrend PVA demuxer prints on every valid file: <c>read_part_of_packet</c>
