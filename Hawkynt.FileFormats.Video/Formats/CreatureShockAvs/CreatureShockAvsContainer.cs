@@ -4,12 +4,13 @@ using System.Collections.Generic;
 using System.IO;
 using FileFormat.Codecs;
 using FileFormat.Core;
+using FileFormat.Tmv;
 
 namespace FileFormat.CreatureShockAvs;
 
 /// <summary>Reads the native Creature Shock AVS container, independently of the picture decoder.</summary>
 /// <remarks>Adapted from FFmpeg libavformat/avs.c (Aurelien Jacobs, LGPL-2.1-or-later).
-/// VOC audio blocks are exposed verbatim, not interpreted as complete VOC files.</remarks>
+/// The documented VOC type 1/2 sound blocks are read as unsigned mono PCM with independent sample timestamps.</remarks>
 [FormatMimeType("video/x-creature-shock-avs")]
 public sealed class CreatureShockAvsContainer : IVideoContainerReader<CreatureShockAvsContainer> {
   private readonly byte[] _data;
@@ -45,14 +46,25 @@ public sealed class CreatureShockAvsContainer : IVideoContainerReader<CreatureSh
   public static CreatureShockAvsContainer FromFile(FileInfo file) => new(File.ReadAllBytes(file.FullName));
 
   public static IReadOnlyList<MediaStreamInfo> Streams(CreatureShockAvsContainer container) {
-    foreach (var block in container._Blocks())
-      if (block.Span[1] == 2)
-        return [container._video, new() { Index = 1, Kind = MediaStreamKind.Audio, Codec = CodecTag.FromCharacters("VOC "), CodecId = "voc" }];
+    var audio = new VocSound();
+    foreach (var block in container._Blocks()) {
+      if (block.Span[1] != 2)
+        continue;
+      foreach (var _ in audio.Feed(block[4..])) { }
+      if (audio.SampleRate != 0)
+        return [container._video, new() {
+          Index = 1, Kind = MediaStreamKind.Audio, Codec = new(1),
+          TimeBase = new(1, audio.SampleRate), SampleRate = audio.SampleRate,
+          Channels = 1, BitsPerSample = 8, CodecPrivateData = TmvContainer.WaveFormat(audio.SampleRate, 1),
+        }];
+    }
+    audio.Finish();
     return [container._video];
   }
 
   public static IEnumerable<CodedPacket> ReadPackets(CreatureShockAvsContainer container) {
     var pending = new List<ReadOnlyMemory<byte>>();
+    var audio = new VocSound();
     long frame = 0;
     var fullPalette = false;
     foreach (var block in container._Blocks()) {
@@ -85,7 +97,8 @@ public sealed class CreatureShockAvsContainer : IVideoContainerReader<CreatureSh
           fullPalette = false;
           break;
         case 2:
-          yield return new(1, block[4..]);
+          foreach (var packet in audio.Feed(block[4..]))
+            yield return packet;
           break;
         case 4:
           // Game-specific commands do not affect decoded pictures or sound.
@@ -93,6 +106,80 @@ public sealed class CreatureShockAvsContainer : IVideoContainerReader<CreatureSh
         default:
           throw new NotSupportedException($"Unknown Creature Shock AVS block type {block.Span[1]}.");
       }
+    }
+    audio.Finish();
+  }
+
+  // VOC blocks are a continuous byte stream even where AVS splits them around video frames.
+  private sealed class VocSound {
+    private readonly byte[] _header = new byte[6];
+    private int _headerLength;
+    private int _remaining;
+    private bool _ended;
+    private long _position;
+
+    public int SampleRate { get; private set; }
+
+    public IEnumerable<CodedPacket> Feed(ReadOnlyMemory<byte> data) {
+      var cursor = 0;
+      while (cursor < data.Length) {
+        if (this._ended) {
+          if (data.Span[cursor++] != 0)
+            throw new InvalidDataException("AVS VOC data follows its end marker.");
+          continue;
+        }
+
+        if (this._remaining != 0) {
+          var count = Math.Min(this._remaining, data.Length - cursor);
+          yield return new(1, data.Slice(cursor, count), this._position, this._position, count, true);
+          cursor += count;
+          this._remaining -= count;
+          this._position += count;
+          continue;
+        }
+
+        if (this._headerLength == 0) {
+          var type = data.Span[cursor++];
+          if (type == 0) {
+            this._ended = true;
+            continue;
+          }
+          if (type is not (1 or 2))
+            throw new NotSupportedException($"Creature Shock AVS VOC block type {type} is not supported.");
+          this._header[0] = type;
+          this._headerLength = 1;
+        }
+
+        var headerSize = this._header[0] == 1 ? 6 : 4;
+        var needed = Math.Min(headerSize - this._headerLength, data.Length - cursor);
+        data.Span.Slice(cursor, needed).CopyTo(this._header.AsSpan(this._headerLength));
+        this._headerLength += needed;
+        cursor += needed;
+        if (this._headerLength != headerSize)
+          continue;
+
+        var length = this._header[1] | this._header[2] << 8 | this._header[3] << 16;
+        if (this._header[0] == 1) {
+          if (length < 2)
+            throw new InvalidDataException("AVS VOC sound length excludes its required format bytes.");
+          if (this._header[5] != 0)
+            throw new NotSupportedException($"Creature Shock AVS VOC packing {this._header[5]} is not unsigned 8-bit PCM.");
+          var rate = 1000000 / (256 - this._header[4]);
+          if (this.SampleRate != 0 && this.SampleRate != rate)
+            throw new NotSupportedException("Creature Shock AVS VOC sample rate changes mid-stream.");
+          this.SampleRate = rate;
+          length -= 2;
+        } else if (this.SampleRate == 0 || length == 0)
+          throw new InvalidDataException("AVS VOC continuation lacks a sound format or a positive length.");
+
+        this._remaining = length;
+        this._headerLength = 0;
+      }
+    }
+
+    public void Finish() {
+      if (this._remaining != 0 || this._headerLength != 0)
+        throw new InvalidDataException("Truncated AVS VOC sound block.");
     }
   }
 
