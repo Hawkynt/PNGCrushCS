@@ -43,11 +43,29 @@ public sealed class TrueMotion2RtVideoCodecTests {
   public void GivenTruncatedAndInvalidPackets_RefuseThemWithoutState() {
     var decoder = TrueMotion2RtVideoDecoder.Create(_Stream(4, 4));
     var packet = _Packet(4, 4, 4, 8, false);
-    for (var length = 1; length < packet.Length; ++length)
+    for (var length = 1; length <= TrueMotion2RtFormat.HeaderSize; ++length)
       Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, packet[..length]), out _), $"length {length}");
+    var oversized = _Packet(4, 4, 4, 8, false);
+    oversized[9] ^= 0xFF; // width becomes 0xFFFB: far more indices than 32 per packet byte
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, oversized), out _));
     Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, _Packet(4, 4, 1, 0, false)), out _));
     Assert.That(decoder.TryDecode(new(0, Array.Empty<byte>()), out _), Is.False);
     Assert.That(decoder.TryDecode(new(0, packet), out _), Is.True);
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenAPayloadShortOfItsLastBytes_MissingIndicesReadAsZeroBitsAsInFFmpeg() {
+    // tr20_mid.avi from the FFmpeg FATE suite carries one byte fewer than its indices need.
+    var decoder = TrueMotion2RtVideoDecoder.Create(_Stream(8, 8));
+    var packet = _Packet(8, 8, 3, 0xB6, false);
+    for (var cut = 1; cut <= 4; ++cut) {
+      var padded = (byte[])packet.Clone();
+      Array.Clear(padded, padded.Length - cut, cut);
+      Assert.That(decoder.TryDecode(new(0, packet[..^cut]), out var shortened), Is.True);
+      Assert.That(decoder.TryDecode(new(0, padded), out var reference), Is.True);
+      Assert.That(shortened.PixelData, Is.EqualTo(reference.PixelData), $"cut {cut}");
+    }
   }
 
   [Test]

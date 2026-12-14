@@ -37,7 +37,7 @@ internal static class TrueMotion2RtFormat {
     if (packet.IsEmpty)
       throw new InvalidDataException("TR20 packet has no header.");
     var size = ((packet[0] >> 5) | (packet[0] << 3)) & 127;
-    if (size < HeaderSize || packet.Length < size + 4)
+    if (size < HeaderSize || packet.Length < size + 1)
       throw new InvalidDataException($"TR20 header length {size} is invalid or truncated.");
 
     Span<byte> header = stackalloc byte[9];
@@ -52,9 +52,10 @@ internal static class TrueMotion2RtFormat {
     var width = BinaryPrimitives.ReadUInt16LittleEndian(header[7..]);
     if (!ValidSize(width, height))
       throw new InvalidDataException($"TR20 frame size {width}x{height} is invalid or exceeds the allocation limit.");
-    var offset = size + 4;
-    if (packet.Length - offset < PayloadBytes(width, height, bits, step))
+    // FFmpeg's bound: indices past the packet end read as zero bits, so encoders may drop the tail byte.
+    if (((long)width + step - 1) / step * height * bits > packet.Length * 32L)
       throw new InvalidDataException("TR20 delta payload is truncated.");
+    var offset = Math.Min(size + 4, packet.Length);
 
     return new(width, height, bits, step, offset);
   }
@@ -75,8 +76,8 @@ internal static class TrueMotion2RtFormat {
   internal static int ReadIndex(ReadOnlySpan<byte> payload, ref int position, int bits) {
     var at = position >> 3;
     var shift = position & 7;
-    var word = (int)payload[at];
-    if (shift + bits > 8)
+    var word = at < payload.Length ? payload[at] : 0;
+    if (shift + bits > 8 && at + 1 < payload.Length)
       word |= payload[at + 1] << 8;
     position += bits;
     return (word >> shift) & ((1 << bits) - 1);
