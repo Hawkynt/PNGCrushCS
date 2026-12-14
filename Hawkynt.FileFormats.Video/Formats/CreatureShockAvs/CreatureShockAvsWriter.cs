@@ -9,6 +9,7 @@ namespace FileFormat.CreatureShockAvs;
 
 /// <summary>Muxes video-only Creature Shock AVS packets into their native frame envelopes.</summary>
 /// <remarks>VOC audio muxing is not supported. The writer has not yet been verified externally.</remarks>
+[VerifiedBy(ConformanceOracle.None)]
 public sealed class CreatureShockAvsWriter : IVideoContainerWriter<CreatureShockAvsWriter> {
   private readonly MemoryStream _output = new();
   private readonly int _streamIndex;
