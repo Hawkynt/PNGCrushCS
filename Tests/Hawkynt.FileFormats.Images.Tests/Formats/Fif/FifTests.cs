@@ -264,7 +264,9 @@ public sealed class FifTests {
   [Category("Unit")]
   public void Writer_IsDeterministic() {
     var picture = _Picture(40, 24);
-    Assert.That(FifWriter.ToBytes(picture), Is.EqualTo(FifWriter.ToBytes(picture)));
+    var first = FifWriter.ToBytes(picture);
+    var second = FifWriter.ToBytes(picture);
+    Assert.That(second, Is.EqualTo(first));
   }
 
   [Test]
