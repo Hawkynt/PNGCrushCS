@@ -87,19 +87,21 @@ public readonly record struct X3fFile
   /// as <see cref="PixelFormat.Rgb48"/>, top layer first, linear and uncorrected.
   /// </summary>
   public static RawImage ToRawImage(X3fFile file) {
-    if (file.PixelData == null && file.Sensor is { } sensor) {
-      var pixels = new byte[sensor.Layers.Length * 2];
-      for (var i = 0; i < sensor.Layers.Length; ++i)
-        System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(pixels.AsSpan(2 * i), sensor.Layers[i]);
-      return new() { Width = sensor.Width, Height = sensor.Height, Format = PixelFormat.Rgb48, PixelData = pixels };
-    }
+    if (file.PixelData is { } rgb)
+      return new() {
+        Width = file.Width,
+        Height = file.Height,
+        Format = PixelFormat.Rgb24,
+        PixelData = rgb[..],
+      };
 
-    return new() {
-      Width = file.Width,
-      Height = file.Height,
-      Format = PixelFormat.Rgb24,
-      PixelData = file.PixelData[..],
-    };
+    if (file.Sensor is not { } sensor)
+      throw new InvalidDataException("This X3F carries neither an RGB picture nor sensor layers.");
+
+    var pixels = new byte[sensor.Layers.Length * 2];
+    for (var i = 0; i < sensor.Layers.Length; ++i)
+      System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(pixels.AsSpan(2 * i), sensor.Layers[i]);
+    return new() { Width = sensor.Width, Height = sensor.Height, Format = PixelFormat.Rgb48, PixelData = pixels };
   }
 
   public static X3fFile FromRawImage(RawImage image) {

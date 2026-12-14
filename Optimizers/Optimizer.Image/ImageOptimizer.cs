@@ -275,9 +275,9 @@ public sealed partial class ImageOptimizer {
         break;
       // All other registered formats — use FormatRegistry
       default:
-        var entry = FormatRegistry.GetEntry(targetFormat);
-        if (entry != null)
-          _AddRawImageConversion(candidates, targetFormat, entry.PrimaryExtension, entry.ConvertFromRawImage);
+        // A format that can only be read has no converter, and so no candidate either.
+        if (FormatRegistry.GetEntry(targetFormat) is { ConvertFromRawImage: { } convert } entry)
+          _AddRawImageConversion(candidates, targetFormat, entry.PrimaryExtension, convert);
 
         break;
     }
@@ -331,7 +331,8 @@ public sealed partial class ImageOptimizer {
       if (!_CanHoldColours(entry, stats.UniqueColors))
         continue;
 
-      _AddRawImageConversion(candidates, entry.Format, entry.PrimaryExtension, entry.ConvertFromRawImage);
+      if (entry.ConvertFromRawImage is { } convert)
+        _AddRawImageConversion(candidates, entry.Format, entry.PrimaryExtension, convert);
     }
   }
 

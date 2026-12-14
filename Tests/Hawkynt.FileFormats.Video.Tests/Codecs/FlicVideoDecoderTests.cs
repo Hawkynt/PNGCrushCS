@@ -360,9 +360,7 @@ public sealed class FlicVideoDecoderTests {
 
     var frames = _Decode(1, 1, [[colour, picture], [picture]]);
 
-    Assert.That(frames[1].Palette![0], Is.EqualTo(11));
-    Assert.That(frames[1].Palette[1], Is.EqualTo(22));
-    Assert.That(frames[1].Palette[2], Is.EqualTo(33));
+    Assert.That(frames[1].Palette?[..3], Is.EqualTo(new byte[] { 11, 22, 33 }));
   }
 
   // ============================================================================================

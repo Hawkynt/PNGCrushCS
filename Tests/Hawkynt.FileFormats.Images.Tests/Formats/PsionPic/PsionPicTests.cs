@@ -113,7 +113,7 @@ public class PsionPicReaderTests {
     Assert.Multiple(() => {
       Assert.That(raw.Format, Is.EqualTo(PixelFormat.Indexed8));
       Assert.That(raw.PaletteCount, Is.EqualTo(2));
-      Assert.That(raw.Palette[..3], Is.EqualTo(new byte[] { 255, 255, 255 }));
+      Assert.That(raw.Palette?[..3], Is.EqualTo(new byte[] { 255, 255, 255 }));
     });
   }
 }
