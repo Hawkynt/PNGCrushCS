@@ -6077,11 +6077,10 @@ for the evidence and required oracle capture.
 - [Packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/RTV1.md): bottom-up padded raster, solid, repeat, raw and BC1 commands; a 16-channel-value maximum error for the writer, raw fallback where required.
 - Synthetic fixtures cover odd dimensions, reserved commands, punch-through, malformed data and writer output. `Rtv1VideoTests` compares AVI output with FFmpeg's native BGR0, ignoring the unused byte. The independent comparison is pending CI; no original recording has been measured.
 
+## Playdate Video (PDV) container
+
+Rung 1: the LGPL-2.1-or-later [FFmpeg demuxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/pdvdec.c) and [muxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/pdvenc.c), supplemented by [Dave Hayden's format clarification](https://devforum.play.date/t/video-encoder-work-in-progress-mac-only/1390/15). The [wire specification](Formats/Pdv/SPEC.md) describes the 28-byte header, 30-bit offsets, frame types, and the index gap emitted by FFmpeg. The constructed fixtures exercise all three frame types, malformed indexes, timing and packet-copy round trips. The FFmpeg oracle tests compare I/P output against two known packed monochrome frames, and hold the reader to ffprobe (packet bytes, key flags, timing) on a 30-frame clip FFmpeg's own PDV encoder and muxer wrote, whose remux through this writer FFmpeg decodes to identical pictures. FFmpeg cannot decode combined type 3; no Playdate-made corpus or hardware measurement has been performed. Codec support is tracked in #1346.
+
 ## 📜 License
 
 LGPL-3.0-or-later.
-
-
-### Playdate Video (PDV) container
-
-Rung 1: the LGPL-2.1-or-later [FFmpeg demuxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/pdvdec.c) and [muxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/pdvenc.c), supplemented by [Dave Hayden's format clarification](https://devforum.play.date/t/video-encoder-work-in-progress-mac-only/1390/15). The [wire specification](Formats/Pdv/SPEC.md) describes the 28-byte header, 30-bit offsets, frame types, and the index gap emitted by FFmpeg. The constructed fixtures exercise all three frame types, malformed indexes, timing and packet-copy round trips. The FFmpeg oracle test compares I/P output against two known packed monochrome frames. FFmpeg cannot decode combined type 3; no real corpus or Playdate hardware measurement has been performed. Codec support is tracked in #1346. No external conformance result is claimed yet.

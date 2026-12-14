@@ -118,7 +118,7 @@ registry generator, and held to what it says by
 which writes a clip into the container and requires the named tool to decode a frame of it back at
 the size that went in.
 
-PDV carries one constant-rate monochrome video stream; audio and descriptive metadata are not representable. I, P and combined I/P packets are preserved without decoding. Codec playback/encoding is tracked separately in [#1346](https://github.com/Hawkynt/PNGCrushCS/issues/1346). FFmpeg's decoder does not understand combined-frame length prefixes; external verification is pending.
+PDV carries one constant-rate monochrome video stream; audio and descriptive metadata are not representable. I, P and combined I/P packets are preserved without decoding. Codec playback/encoding is tracked separately in [#1346](https://github.com/Hawkynt/PNGCrushCS/issues/1346). The reader matches ffprobe packet for packet on a clip FFmpeg's own PDV muxer wrote, and FFmpeg decodes the writer's remux of it to the same pictures; FFmpeg's decoder does not understand combined (type 3) packets, so those are checked by wire layout only. The oracle column stays `none` because no PDV encoder is registered for the generic container check.
 
 ### Codec support
 
