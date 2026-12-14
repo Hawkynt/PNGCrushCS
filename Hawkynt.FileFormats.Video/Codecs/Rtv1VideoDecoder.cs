@@ -73,8 +73,7 @@ public sealed class Rtv1VideoDecoder : IVideoCodecDecoder<Rtv1VideoDecoder> {
           remaining = remaining[48..];
           continue;
         } else if (a == 0 && b != 0) {
-          if (b > blockCount - index)
-            throw new InvalidDataException("RTV1 repeat exceeds the picture.");
+          // A run may reach past the last block; FFmpeg simply stops at the picture's end.
           run = b;
         } else {
           if (remaining.Length < 4)

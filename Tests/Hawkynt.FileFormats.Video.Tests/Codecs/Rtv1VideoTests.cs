@@ -61,8 +61,48 @@ public sealed class Rtv1VideoTests {
   public void InvalidCommandsAndDimensionsRefuse() {
     var decoder = Rtv1VideoDecoder.Create(_Stream(4, 4));
     Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, _Packet(4, 4, 0, 1, 0, 255, 255)), out _));
-    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, _Packet(4, 4, 0, 0, 0, 2, 0)), out _));
     Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, _Packet(int.MaxValue, 4, 0, 0, 0, 0, 0)), out _));
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, _Packet(-4, 4, 0, 0, 0, 0, 0)), out _));
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, _Packet(65536, 65536, 0, 0, 0, 0, 0)), out _));
+  }
+
+  [Test]
+  public void ARunReachingPastTheLastBlockStopsAtThePictureEdgeAsFFmpegDoes() {
+    // FFmpeg's decode_rtv1 leaves its loops when the picture is full; the rest of the run is unused.
+    var decoder = Rtv1VideoDecoder.Create(_Stream(4, 4));
+    Assert.That(decoder.TryDecode(new(0, _Packet(4, 4, 0, 0, 0, 2, 0)), out var frame), Is.True);
+    Assert.That(frame.PixelData, Is.EqualTo(new byte[4 * 4 * 3]));
+  }
+
+  [Test]
+  public void TruncatedAndBitFlippedPacketsEitherDecodeOrRefuseCleanly() {
+    const int width = 37, height = 23;
+    var encoder = Rtv1VideoEncoder.Create(_Stream(width, height));
+    var pixels = new byte[width * height * 3];
+    var random = new Random(1527);
+    random.NextBytes(pixels);
+    for (var i = 0; i < pixels.Length / 2; ++i)
+      pixels[i] = (byte)(i / 97);
+    Assert.That(encoder.TryEncode(new RawImage { Width = width, Height = height, Format = PixelFormat.Bgr24, PixelData = pixels }, 0, out var packet), Is.True);
+    var original = packet.Data.ToArray();
+    var decoder = Rtv1VideoDecoder.Create(_Stream(width, height));
+
+    void Attempt(byte[] data) {
+      try {
+        if (decoder.TryDecode(new(0, data), out var frame))
+          Assert.That(frame.PixelData.Length, Is.EqualTo(frame.Width * frame.Height * 3));
+      } catch (InvalidDataException) {
+      }
+    }
+
+    for (var length = 0; length < original.Length; length += 7)
+      Attempt(original[..length]);
+    for (var trial = 0; trial < 500; ++trial) {
+      var damaged = (byte[])original.Clone();
+      for (var flips = 0; flips < 4; ++flips)
+        damaged[16 + random.Next(damaged.Length - 16)] ^= (byte)(1 << random.Next(8));
+      Attempt(damaged);
+    }
   }
 
   [TestCase(1, 1)]
