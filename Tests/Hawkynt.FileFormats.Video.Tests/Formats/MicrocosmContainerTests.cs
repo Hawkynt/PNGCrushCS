@@ -81,7 +81,7 @@ public sealed class MicrocosmContainerTests {
   [TestCase(86, 87)]
   [TestCase(86, 85)]
   [Category("Unit")]
-  public void GivenAnIncompleteQuickTimeDescription_WhenRead_ThenNoMczmTagOrDepthIsInvented(int length, int declared) {
+  public void GivenAnIncompleteQuickTimeDescription_WhenRead_ThenNoTagOrDepthIsInvented(int length, int declared) {
     var entry = new byte[length];
     BinaryPrimitives.WriteUInt32BigEndian(entry, (uint)declared);
     "Mczm"u8.CopyTo(entry.AsSpan(4));
@@ -91,6 +91,21 @@ public sealed class MicrocosmContainerTests {
       Assert.That(stream.Codec, Is.EqualTo(CodecTag.None));
       Assert.That(stream.BitsPerPixel, Is.Zero);
       Assert.That(stream.CodecPrivateData.ToArray(), Is.EqualTo(entry));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenAnyCompleteQuickTimeDescription_WhenRead_ThenItsOwnFourCcAndDepthAreReported() {
+    var entry = new byte[86];
+    BinaryPrimitives.WriteUInt32BigEndian(entry, 86);
+    "abcd"u8.CopyTo(entry.AsSpan(4));
+    BinaryPrimitives.WriteUInt16BigEndian(entry.AsSpan(82), 24);
+    var mkv = MatroskaTestContainer.Build([new MatroskaTestTrack { CodecId = "V_QUICKTIME", CodecPrivate = entry }]);
+    var stream = VideoFormatRegistry.ReadStreams(mkv).Single();
+    Assert.Multiple(() => {
+      Assert.That(stream.Codec, Is.EqualTo(CodecTag.FromCharacters("abcd")));
+      Assert.That(stream.BitsPerPixel, Is.EqualTo(24));
     });
   }
 

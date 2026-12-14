@@ -345,7 +345,7 @@ public static class MatroskaReader {
         Width = width,
         Height = height,
         BitsPerPixel = kind == MediaStreamKind.Video && codecId == QUICKTIME_CODEC_ID
-          && TryReadMicrocosmDescription(codecPrivate.Span, out var depth) ? depth : 0,
+          && TryReadQuickTimeDescription(codecPrivate.Span, out _, out var depth) ? depth : 0,
         // Verbatim, whatever it is: a BITMAPINFOHEADER for a Video for Windows track, a Vorbis
         // identification header for A_VORBIS, an AVC decoder configuration record for H.264. What is
         // in it is defined by the codec and not by this container.
@@ -427,14 +427,15 @@ public static class MatroskaReader {
   /// a track's tag as <c>MJPG</c> where the same picture written as <c>V_MJPEG</c> gets no tag at
   /// all, which is exactly the distinction kept here.
   /// <para/>
-  /// A complete Microcosm QuickTime description also states a real FourCC. Everything else gets
+  /// <c>V_QUICKTIME</c> carries a complete QuickTime visual sample description, whose own FourCC
+  /// is read the way FFmpeg's Matroska demuxer reads it. Everything else gets
   /// <see cref="CodecTag.None"/> and states its name through
   /// <see cref="MediaStreamInfo.CodecId"/> instead. Inventing a code for <c>V_VP9</c> would put a
   /// number in the file's description that is in no file.
   /// </remarks>
   private static CodecTag _CodecTagOf(string codecId, ReadOnlyMemory<byte> codecPrivate, MediaStreamKind kind) {
-    if (kind == MediaStreamKind.Video && codecId == QUICKTIME_CODEC_ID && TryReadMicrocosmDescription(codecPrivate.Span, out _))
-      return CodecTag.FromCharacters("Mczm");
+    if (kind == MediaStreamKind.Video && codecId == QUICKTIME_CODEC_ID && TryReadQuickTimeDescription(codecPrivate.Span, out var quickTimeCode, out _))
+      return quickTimeCode;
 
     if (codecId != _VFW_CODEC_ID || codecPrivate.Length < _BITMAP_INFO_HEADER_SIZE)
       return CodecTag.None;
@@ -442,17 +443,18 @@ public static class MatroskaReader {
     return new(BinaryPrimitives.ReadUInt32LittleEndian(codecPrivate.Span.Slice(_BITMAP_COMPRESSION_AT, 4)));
   }
 
-  /// <summary>Recognises a complete Mczm visual sample description, not its compressed payload.</summary>
-  /// <remarks>The QuickTime description starts with its size and FourCC; its fixed visual portion
-  /// is 86 bytes including the header. Any following codec-specific bytes remain opaque.
+  /// <summary>Recognises a complete QuickTime visual sample description, not its compressed payload.</summary>
+  /// <remarks>The description starts with its own size and FourCC; its fixed visual portion is 86 bytes
+  /// including that header, with the depth at offset 82. Any following codec-specific bytes stay opaque.
   /// See https://developer.apple.com/documentation/quicktime-file-format/video_sample_description
   /// and https://www.matroska.org/technical/codec_specs.html (V_QUICKTIME).</remarks>
-  internal static bool TryReadMicrocosmDescription(ReadOnlySpan<byte> data, out int depth) {
+  internal static bool TryReadQuickTimeDescription(ReadOnlySpan<byte> data, out CodecTag code, out int depth) {
+    code = CodecTag.None;
     depth = 0;
-    if (data.Length < 86 || BinaryPrimitives.ReadUInt32BigEndian(data) != (uint)data.Length
-      || !data.Slice(4, 4).SequenceEqual("Mczm"u8))
+    if (data.Length < 86 || BinaryPrimitives.ReadUInt32BigEndian(data) != (uint)data.Length)
       return false;
 
+    code = new(BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(4, 4)));
     depth = BinaryPrimitives.ReadUInt16BigEndian(data.Slice(82, 2));
     return true;
   }

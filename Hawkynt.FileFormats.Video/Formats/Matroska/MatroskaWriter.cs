@@ -240,7 +240,7 @@ public sealed class MatroskaWriter : IVideoContainerWriter<MatroskaWriter> {
     // Mczm from QuickTime carries a visual sample description, not a BITMAPINFOHEADER.
     // Keep its complete private data under the container's QuickTime mapping.
     if (stream.Kind == MediaStreamKind.Video && code.Equals(CodecTag.FromCharacters("Mczm"))
-      && MatroskaReader.TryReadMicrocosmDescription(stream.CodecPrivateData.Span, out _))
+      && MatroskaReader.TryReadQuickTimeDescription(stream.CodecPrivateData.Span, out var described, out _) && described.Equals(code))
       return MatroskaReader.QUICKTIME_CODEC_ID;
 
     // Anything else Matroska carries the way FFmpeg does: a VfW video stream as V_MS/VFW/FOURCC with
