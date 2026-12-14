@@ -116,6 +116,7 @@ internal static class JpegCoefficientWriter {
     if (image.RestartInterval > 0)
       JpegMarkerWriter.WriteDri(stream, image.RestartInterval);
 
+    var scans = new System.Collections.Generic.List<JpegScanHeader>();
     foreach (var (ss, se, ah, al, components) in scanScript) {
       // Skip scans referencing components that don't exist
       var validComponents = true;
@@ -136,29 +137,41 @@ internal static class JpegCoefficientWriter {
         scanComps[i] = (frame.Components[ci].Id, dcId, acId);
       }
 
-      var scan = new JpegScanHeader {
+      scans.Add(new JpegScanHeader {
         Components = scanComps,
         SpectralStart = (byte)ss,
         SpectralEnd = (byte)se,
         SuccessiveApproxHigh = (byte)ah,
         SuccessiveApproxLow = (byte)al
-      };
+      });
+    }
 
+    // Every scan is its own entropy-coded segment, starting byte-aligned with fresh state and
+    // reading the coefficients only, so the scans are coded side by side and written in order.
+    var coded = new (JpegHuffmanTable[] Dc, JpegHuffmanTable[] Ac, byte[] Entropy)[scans.Count];
+    System.Threading.Tasks.Parallel.For(0, scans.Count, index => {
+      var scan = scans[index];
+      var scanDc = dcTables;
+      var scanAc = acTables;
       if (optimizeHuffman) {
         // Build per-scan optimal tables
-        dcTables = new JpegHuffmanTable[4];
-        acTables = new JpegHuffmanTable[4];
-        _BuildOptimalTablesForScan(frame, scan, image.ComponentData, dcTables, acTables, image.RestartInterval);
+        scanDc = new JpegHuffmanTable[4];
+        scanAc = new JpegHuffmanTable[4];
+        _BuildOptimalTablesForScan(frame, scan, image.ComponentData, scanDc, scanAc, image.RestartInterval);
       }
 
-      // Write Huffman tables needed for this scan
-      _WriteProgressiveDhtTables(stream, dcTables, acTables, scan);
-
-      // Write SOS + entropy. The standard tables have no EOBn symbols for runs of bands.
-      JpegMarkerWriter.WriteSos(stream, scan);
+      // The standard tables have no EOBn symbols for runs of bands.
+      using var entropy = new MemoryStream();
       JpegProgressiveEncoder.EncodeScan(
-        stream, frame, scan, dcTables, acTables, image.ComponentData, image.RestartInterval,
+        entropy, frame, scan, scanDc, scanAc, image.ComponentData, image.RestartInterval,
         allowEobRuns: optimizeHuffman);
+      coded[index] = (scanDc, scanAc, entropy.ToArray());
+    });
+
+    for (var index = 0; index < scans.Count; ++index) {
+      _WriteProgressiveDhtTables(stream, coded[index].Dc, coded[index].Ac, scans[index]);
+      JpegMarkerWriter.WriteSos(stream, scans[index]);
+      stream.Write(coded[index].Entropy);
     }
   }
 

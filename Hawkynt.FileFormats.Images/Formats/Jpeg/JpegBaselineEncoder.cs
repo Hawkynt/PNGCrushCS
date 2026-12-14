@@ -65,15 +65,15 @@ internal static class JpegBaselineEncoder {
                 continue;
               }
 
-              var block = compData.Blocks[by][bx];
+              var block = compData.Coefficients.AsSpan((by * compData.WidthInBlocks + bx) * 64, 64);
 
               // Encode DC
-              var dcDiff = block.Coefficients[0] - dcPred[compIdx];
-              dcPred[compIdx] = block.Coefficients[0];
+              var dcDiff = block[0] - dcPred[compIdx];
+              dcPred[compIdx] = block[0];
               JpegHuffmanEncoder.EncodeDc(writer, dcTable, dcDiff);
 
               // Encode AC
-              JpegHuffmanEncoder.EncodeAcBlock(writer, acTable, block.Coefficients, 1, 63);
+              JpegHuffmanEncoder.EncodeAcBlock(writer, acTable, block, 1, 63);
             }
         }
 
@@ -84,6 +84,12 @@ internal static class JpegBaselineEncoder {
   }
 
   /// <summary>Counts symbol frequencies for two-pass optimal Huffman (pass 1).</summary>
+  /// <remarks>
+  /// Counts are sums, and the only thing a block's symbols depend on beyond its own coefficients is
+  /// the DC predictor, which is the DC of the component's previous block in MCU order, or zero
+  /// after a restart. So bands of MCU rows are counted side by side, each starting from the
+  /// predictors it can read straight off the coefficients, and their counts added up.
+  /// </remarks>
   public static void CountFrequencies(
     JpegFrameHeader frame,
     JpegScanHeader scan,
@@ -92,8 +98,6 @@ internal static class JpegBaselineEncoder {
     long[][] acFreqs,
     int restartInterval
   ) {
-    var dcPred = new int[frame.Components.Length];
-
     var maxH = 1;
     var maxV = 1;
     foreach (var comp in frame.Components) {
@@ -103,9 +107,63 @@ internal static class JpegBaselineEncoder {
 
     var mcuCols = (frame.Width + maxH * 8 - 1) / (maxH * 8);
     var mcuRows = (frame.Height + maxV * 8 - 1) / (maxV * 8);
-    var mcuCount = 0;
 
-    for (var mcuRow = 0; mcuRow < mcuRows; ++mcuRow)
+    const int rowsPerBand = 8;
+    var bands = (mcuRows + rowsPerBand - 1) / rowsPerBand;
+    if (bands <= 1) {
+      _CountMcuRows(frame, scan, componentData, dcFreqs, acFreqs, restartInterval, mcuCols, 0, mcuRows);
+      return;
+    }
+
+    var partials = new (long[][] Dc, long[][] Ac)[bands];
+    System.Threading.Tasks.Parallel.For(0, bands, band => {
+      var dc = new long[dcFreqs.Length][];
+      var ac = new long[acFreqs.Length][];
+      for (var i = 0; i < dc.Length; ++i) dc[i] = new long[dcFreqs[i].Length];
+      for (var i = 0; i < ac.Length; ++i) ac[i] = new long[acFreqs[i].Length];
+      var first = band * rowsPerBand;
+      _CountMcuRows(frame, scan, componentData, dc, ac, restartInterval, mcuCols, first, Math.Min(mcuRows, first + rowsPerBand));
+      partials[band] = (dc, ac);
+    });
+
+    foreach (var (dc, ac) in partials) {
+      for (var i = 0; i < dc.Length; ++i)
+        for (var s = 0; s < dc[i].Length; ++s)
+          dcFreqs[i][s] += dc[i][s];
+      for (var i = 0; i < ac.Length; ++i)
+        for (var s = 0; s < ac[i].Length; ++s)
+          acFreqs[i][s] += ac[i][s];
+    }
+  }
+
+  private static void _CountMcuRows(
+    JpegFrameHeader frame, JpegScanHeader scan, JpegComponentData[] componentData,
+    long[][] dcFreqs, long[][] acFreqs, int restartInterval, int mcuCols, int firstRow, int endRow
+  ) {
+    var dcPred = new int[frame.Components.Length];
+    var mcuCount = firstRow * mcuCols;
+
+    // The predictors the band starts from: each component's last block of the MCU before it,
+    // unless a restart falls on the band's first MCU.
+    if (mcuCount > 0 && !(restartInterval > 0 && mcuCount % restartInterval == 0)) {
+      var previousRow = (mcuCount - 1) / mcuCols;
+      var previousCol = (mcuCount - 1) % mcuCols;
+      foreach (var scanComp in scan.Components) {
+        var compIdx = _FindComponent(frame.Components, scanComp.ComponentId);
+        if (compIdx < 0)
+          continue;
+
+        var comp = frame.Components[compIdx];
+        var compData = componentData[compIdx];
+        var bx = previousCol * comp.HSamplingFactor + comp.HSamplingFactor - 1;
+        var by = previousRow * comp.VSamplingFactor + comp.VSamplingFactor - 1;
+        dcPred[compIdx] = bx < compData.WidthInBlocks && by < compData.HeightInBlocks
+          ? compData.Coefficients[(by * compData.WidthInBlocks + bx) * 64]
+          : 0;
+      }
+    }
+
+    for (var mcuRow = firstRow; mcuRow < endRow; ++mcuRow)
       for (var mcuCol = 0; mcuCol < mcuCols; ++mcuCol) {
         if (restartInterval > 0 && mcuCount > 0 && mcuCount % restartInterval == 0)
           Array.Clear(dcPred);
@@ -131,12 +189,12 @@ internal static class JpegBaselineEncoder {
                 continue;
               }
 
-              var block = compData.Blocks[by][bx];
+              var block = compData.Coefficients.AsSpan((by * compData.WidthInBlocks + bx) * 64, 64);
 
-              var dcDiff = block.Coefficients[0] - dcPred[compIdx];
-              dcPred[compIdx] = block.Coefficients[0];
+              var dcDiff = block[0] - dcPred[compIdx];
+              dcPred[compIdx] = block[0];
               JpegHuffmanEncoder.CountDcFrequencies(dcFreqs[scanComp.DcTableId], dcDiff);
-              JpegHuffmanEncoder.CountAcFrequencies(acFreqs[scanComp.AcTableId], block.Coefficients, 1, 63);
+              JpegHuffmanEncoder.CountAcFrequencies(acFreqs[scanComp.AcTableId], block, 1, 63);
             }
         }
 

@@ -180,11 +180,13 @@ Source: https://github.com/Sembiance/dexvert
 
 The Zstandard codec under `Codecs/Zstd`, used for KTX2 supercompression scheme 2, is this author's own implementation of RFC 8878 carried over from the sibling CompressionWorkbench project; KTX2's zlib scheme uses the runtime's `ZLibStream`. basisu and KTX-Software's `ktx` (Apache License 2.0) were used as test oracles only.
 
-## JPEG reduced-size inverse DCT and progressive Huffman coder (IJG)
+## JPEG transforms and Huffman coders (IJG)
 
 `Formats/Jpeg/JpegScaledDct.cs`, which decodes a JPEG at 1/2, 1/4 or 1/8 of its size by producing 4x4, 2x2 or 1x1 samples straight from each 8x8 block, is converted from `src/jidctred.c` of libjpeg-turbo (commit `639af4659d27f267b6aad19107d22a23ae8922e7`), which carries that file from the Independent JPEG Group's libjpeg. The constants, the butterfly arithmetic and the descaling are the original's; what changed is the language, the dequantisation (done up front from the zigzag-ordered coefficients this decoder keeps) and the output (one plane per component instead of libjpeg's sample rows).
 
 `Formats/Jpeg/JpegProgressiveEncoder.cs`, which writes the scans of a progressive JPEG, is converted from `src/jcphuff.c` of libjpeg-turbo 3.x, carried there from the IJG's libjpeg: the DC and AC first and refinement coders, the end-of-band run with its buffered correction bits, and the restart handling. One instance either writes a scan or, without a stream, counts the symbols that writing it would use, as libjpeg's `gather_statistics` mode does.
+
+The forward DCT of `Formats/Jpeg/JpegDct.cs` and its eight-lane form in `Formats/Jpeg/JpegForwardTransform.cs` are libjpeg's accurate integer transform, `src/jfdctint.c`, with its constants and descaling. The Huffman coder in `Formats/Jpeg/JpegHuffmanEncoder.cs` walks a block by a bit mask of its non-zero coefficients, as libjpeg-turbo's `src/jchuff.c` does.
 
 This software is based in part on the work of the Independent JPEG Group.
 
