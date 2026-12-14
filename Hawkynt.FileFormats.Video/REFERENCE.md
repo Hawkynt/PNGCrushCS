@@ -9529,6 +9529,31 @@ Implements `IVideoContainerWriter<MtvVideoWriter>`, `IVideoFormatMetadata<MtvVid
 | `Finish` | `byte[] Finish()` |  |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
+### Namespace `FileFormat.Mvr`
+
+[`MvrContainer`](#mvrcontainer)
+
+#### `MvrContainer`
+
+Read-only MVR CCTV recordings containing indexed H.264 Annex B groups of pictures.
+
+Implements `IVideoContainerReader<MvrContainer>`, `IVideoFormatMetadata<MvrContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `FromBytes` | `static MvrContainer FromBytes(byte[] data)` |  |
+| `FromFile` | `static MvrContainer FromFile(FileInfo file)` |  |
+| `FromSpan` | `static MvrContainer FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` | Check the version, dimensions and consistent index geometry, not merely the extension. |
+| `Metadata` | `static VideoMetadata Metadata(MvrContainer container)` |  |
+| `ReadChunks` | `static IEnumerable<CodedPacket> ReadChunks(MvrContainer container)` | Walk the raw indexed GOP payloads without splitting or interpreting H.264. |
+| `ReadPacketsFrom` | `static IEnumerable<CodedPacket> ReadPacketsFrom(MvrContainer container, long timestamp)` | Start reading at the indexed GOP at or before the requested millisecond timestamp. |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(MvrContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(MvrContainer container, int streamIndex)` |  |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(MvrContainer container)` |  |
+
 ### Namespace `FileFormat.Mxf`
 
 [`MxfContainer`](#mxfcontainer) · [`MxfSeekPoint`](#mxfseekpoint) · [`MxfWriter`](#mxfwriter)
@@ -10691,48 +10716,49 @@ Supported video containers, auto-generated from discovered IVideoContainerReader
 | `MtvVideoWriter` | `74` |  |
 | `Mve` | `75` |  |
 | `MveWriter` | `76` |  |
-| `Mxf` | `77` |  |
-| `MxfWriter` | `78` |  |
-| `NcVideo` | `79` |  |
-| `NcVideoWriter` | `80` |  |
-| `Ogg` | `81` |  |
-| `OggWriter` | `82` |  |
-| `Pva` | `83` |  |
-| `PvaWriter` | `84` |  |
-| `RealMedia` | `85` |  |
-| `RealMediaWriter` | `86` |  |
-| `Roq` | `87` |  |
-| `RoqWriter` | `88` |  |
-| `Rpl` | `89` |  |
-| `RplWriter` | `90` |  |
-| `SegaFilm` | `91` |  |
-| `SegaFilmWriter` | `92` |  |
-| `SerVideo` | `93` |  |
-| `SerVideoWriter` | `94` |  |
-| `Smacker` | `95` |  |
-| `SmackerWriter` | `96` |  |
-| `Smjpeg` | `97` |  |
-| `SmjpegWriter` | `98` |  |
-| `SmoothStreaming` | `99` |  |
-| `SmoothStreamingWriter` | `100` |  |
-| `Str` | `101` |  |
-| `StrWriter` | `102` |  |
-| `Tmv` | `103` |  |
-| `TmvWriter` | `104` |  |
-| `TransportStream` | `105` |  |
-| `TransportStreamWriter` | `106` |  |
-| `Vc1Rcv` | `107` |  |
-| `Vc1RcvWriter` | `108` |  |
-| `Vc1Video` | `109` |  |
-| `Vc1VideoWriter` | `110` |  |
-| `Vmd` | `111` |  |
-| `VmdWriter` | `112` |  |
-| `Vqa` | `113` |  |
-| `VqaWriter` | `114` |  |
-| `VvcVideo` | `115` |  |
-| `VvcVideoWriter` | `116` |  |
-| `Yuv4Mpeg` | `117` |  |
-| `Yuv4MpegWriter` | `118` |  |
+| `Mvr` | `77` |  |
+| `Mxf` | `78` |  |
+| `MxfWriter` | `79` |  |
+| `NcVideo` | `80` |  |
+| `NcVideoWriter` | `81` |  |
+| `Ogg` | `82` |  |
+| `OggWriter` | `83` |  |
+| `Pva` | `84` |  |
+| `PvaWriter` | `85` |  |
+| `RealMedia` | `86` |  |
+| `RealMediaWriter` | `87` |  |
+| `Roq` | `88` |  |
+| `RoqWriter` | `89` |  |
+| `Rpl` | `90` |  |
+| `RplWriter` | `91` |  |
+| `SegaFilm` | `92` |  |
+| `SegaFilmWriter` | `93` |  |
+| `SerVideo` | `94` |  |
+| `SerVideoWriter` | `95` |  |
+| `Smacker` | `96` |  |
+| `SmackerWriter` | `97` |  |
+| `Smjpeg` | `98` |  |
+| `SmjpegWriter` | `99` |  |
+| `SmoothStreaming` | `100` |  |
+| `SmoothStreamingWriter` | `101` |  |
+| `Str` | `102` |  |
+| `StrWriter` | `103` |  |
+| `Tmv` | `104` |  |
+| `TmvWriter` | `105` |  |
+| `TransportStream` | `106` |  |
+| `TransportStreamWriter` | `107` |  |
+| `Vc1Rcv` | `108` |  |
+| `Vc1RcvWriter` | `109` |  |
+| `Vc1Video` | `110` |  |
+| `Vc1VideoWriter` | `111` |  |
+| `Vmd` | `112` |  |
+| `VmdWriter` | `113` |  |
+| `Vqa` | `114` |  |
+| `VqaWriter` | `115` |  |
+| `VvcVideo` | `116` |  |
+| `VvcVideoWriter` | `117` |  |
+| `Yuv4Mpeg` | `118` |  |
+| `Yuv4MpegWriter` | `119` |  |
 
 #### `VideoFormatEntry`
 
