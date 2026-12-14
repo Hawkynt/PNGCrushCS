@@ -69,7 +69,10 @@ internal static class Program {
     if (options.Benchmark)
       return _RunBenchmark(backend, options);
 
-    var shell = new ViewerShell(backend);
+    // Only a window somebody uses remembers anything: the settings are read (and written with the
+    // defaults on a first run) here, never for a capture or a benchmark, which must start the same
+    // way every time whatever the last interactive session left behind.
+    var shell = new ViewerShell(backend, ViewerSettingsStore.ForThisProgram());
     _SelectTab(shell, options);
     if (options.InitialPath != null)
       shell.Load += (_, _) => shell.OpenPath(options.InitialPath);

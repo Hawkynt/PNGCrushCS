@@ -121,11 +121,24 @@ internal sealed class ViewerShell : Form {
   private FormBorderStyle _framedBorderStyle;
   private FormWindowState _framedWindowState;
 
-  internal ViewerShell(IPlatformBackend backend) {
+  /// <summary>Where the remembered settings are written back to on closing; null when nothing is kept.</summary>
+  private readonly ViewerSettingsStore? _settingsStore;
+  private readonly ViewerSettings _settings;
+
+  /// <summary>Builds the window.</summary>
+  /// <param name="backend">The toolkit backend that draws it.</param>
+  /// <param name="settingsStore">
+  /// Where the window's layout and browsing choices are remembered between runs; null for a window
+  /// that starts from the defaults and remembers nothing, which is what a capture or a benchmark wants.
+  /// </param>
+  internal ViewerShell(IPlatformBackend backend, ViewerSettingsStore? settingsStore = null) {
     this._backend = backend;
+    this._settingsStore = settingsStore;
+    this._settings = settingsStore?.Load() ?? new ViewerSettings();
+    this._slideshowSeconds = this._settings.SlideshowSeconds;
     this.Text = _TITLE;
-    this.ClientSize = new(1280, 820);
-    this.MinimumSize = new(720, 520);
+    this.ClientSize = new(this._settings.WindowWidth, this._settings.WindowHeight);
+    this.MinimumSize = new(ViewerSettings.MinimumWindowWidth, ViewerSettings.MinimumWindowHeight);
     this.StartPosition = FormStartPosition.CenterScreen;
 
     this._thumbnailLoader = new(
@@ -166,13 +179,58 @@ internal sealed class ViewerShell : Form {
 
     this.Load += (_, _) => this._OnLoad();
     this.FormClosing += (_, _) => {
+      this._SaveSettings();
       this._listing = -1; // a listing still under way finds nobody to hand its result to
       this._visibilityWatch.Stop();
       this._thumbnailLoader.Cancel();
     };
     this.FormClosed += (_, _) => this._ReleaseImages();
+    this._ApplySettings();
     this._UpdateInformation();
     this._UpdateStatus();
+  }
+
+  // ============================================================================================
+  // Settings
+  // ============================================================================================
+
+  /// <summary>Puts the remembered toggles back; the sizes follow once the window is laid out.</summary>
+  private void _ApplySettings() {
+    this._showBrowser.Checked = this._settings.ShowThumbnails;
+    this._outer.Panel1Collapsed = !this._settings.ShowThumbnails;
+    this._wrapToggle.Checked = this._settings.WrapAround;
+    this._folder.WalkMode = this._settings.WrapAround ? WalkMode.Wrap : WalkMode.Stop;
+    if (this._settings.Maximized)
+      this.WindowState = FormWindowState.Maximized;
+  }
+
+  /// <summary>The folder the open and save dialogs start in.</summary>
+  private string _StartFolder
+    => this._folder.Folder?.FullName
+      ?? (this._settings.LastFolder is { } last && Directory.Exists(last) ? last : "");
+
+  /// <summary>Writes the window's state back, as it was before any full-screen excursion.</summary>
+  /// <remarks>
+  /// Full screen is not remembered: it is a way of looking at one picture, and a viewer that came up
+  /// without its chrome would look broken. The size is taken only from a normal window, because the
+  /// size of a maximised one is the screen's and would be the restored size on the next run.
+  /// </remarks>
+  private void _SaveSettings() {
+    if (this._settingsStore == null)
+      return;
+
+    var state = this._fullScreen ? this._framedWindowState : this.WindowState;
+    var normal = state == FormWindowState.Normal && !this._fullScreen;
+    this._settingsStore.Save(this._settings with {
+      WindowWidth = normal ? this.ClientSize.Width : this._settings.WindowWidth,
+      WindowHeight = normal ? this.ClientSize.Height : this._settings.WindowHeight,
+      Maximized = state == FormWindowState.Maximized,
+      BrowserWidth = this._showBrowser.Checked && !this._fullScreen ? this._outer.SplitterDistance : this._settings.BrowserWidth,
+      ShowThumbnails = this._showBrowser.Checked,
+      WrapAround = this._wrapToggle.Checked,
+      SlideshowSeconds = this._slideshowSeconds,
+      LastFolder = this._folder.Folder?.FullName ?? this._settings.LastFolder,
+    });
   }
 
   // ============================================================================================
@@ -514,7 +572,7 @@ internal sealed class ViewerShell : Form {
     this._inner.Panel2.Controls.Add(this._information);
     this._outer.Panel1.Controls.Add(this._browser);
     this._outer.Panel2.Controls.Add(this._inner);
-    this._outer.Panel1MinSize = 160;
+    this._outer.Panel1MinSize = ViewerSettings.MinimumBrowserWidth;
     this._outer.Panel2MinSize = 320;
     this._inner.Panel1MinSize = 240;
     this._inner.Panel2MinSize = 180;
@@ -609,7 +667,7 @@ internal sealed class ViewerShell : Form {
   }
 
   private void _OnLoad() {
-    this._outer.SplitterDistance = 270;
+    this._outer.SplitterDistance = this._settings.BrowserWidth;
     this._inner.SplitterDistance = Math.Max(320, this._inner.Width - 330);
     this._SizeRibbon();
   }
@@ -721,7 +779,7 @@ internal sealed class ViewerShell : Form {
     var dialog = new OpenFileDialog {
       Title = "Open picture",
       Filter = _ReadableFilter(),
-      InitialDirectory = this._folder.Folder?.FullName ?? "",
+      InitialDirectory = this._StartFolder,
     };
 
     if (dialog.ShowDialog() == DialogResult.OK && File.Exists(dialog.FileName))
@@ -731,7 +789,7 @@ internal sealed class ViewerShell : Form {
   private void _OpenFolderPicker() {
     var dialog = new FolderBrowserDialog {
       Title = "Open a folder of pictures",
-      SelectedPath = this._folder.Folder?.FullName ?? "",
+      SelectedPath = this._StartFolder,
     };
 
     if (dialog.ShowDialog() == DialogResult.OK && Directory.Exists(dialog.SelectedPath))
@@ -1749,7 +1807,7 @@ internal sealed class ViewerShell : Form {
     var dialog = new SaveFileDialog {
       Title = "Save picture as",
       Filter = $"Writable formats|{string.Join(";", patterns)}|All files|*.*",
-      InitialDirectory = this._folder.Folder?.FullName ?? "",
+      InitialDirectory = this._StartFolder,
       FileName = Path.GetFileNameWithoutExtension(this._file?.Name ?? "picture") + (this._entry?.PrimaryExtension ?? ".png"),
     };
 
@@ -1904,6 +1962,9 @@ internal sealed class ViewerShell : Form {
   // Slideshow
   // ============================================================================================
 
+  /// <summary>The slideshow's rate last asked for, offered again the next time.</summary>
+  private int _slideshowSeconds;
+
   private void _ToggleSlideshow() {
     if (!this._slideshowToggle.Checked) {
       this._slideshow.Stop();
@@ -1915,12 +1976,13 @@ internal sealed class ViewerShell : Form {
       return;
     }
 
-    var dialog = new NumberDialog("Slideshow", "Steps through the folder on a timer.", "Seconds per picture", 1, 600, 3, "Start");
+    var dialog = new NumberDialog("Slideshow", "Steps through the folder on a timer.", "Seconds per picture", 1, 600, this._slideshowSeconds, "Start");
     if (dialog.ShowDialog(this) != DialogResult.OK) {
       this._slideshowToggle.Checked = false;
       return;
     }
 
+    this._slideshowSeconds = dialog.Value;
     this._slideshow.Interval = dialog.Value * 1000;
     this._slideshow.Start();
   }
