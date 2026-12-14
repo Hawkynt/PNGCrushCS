@@ -310,6 +310,7 @@ Where each one stopped, and what closed it, stays on record in
 | Codec | Decode | Encode | Oracle | Reason | Reference |
 | --- | --- | --- | --- | --- | --- |
 | [Euclid Video](https://wiki.multimedia.cx/index.php/Euclid_Video) | — | — | — | Proprietary packet syntax, actual container identifiers, and vendor binary/sample corpus not recovered. `Euclid` is a name, not a four-character tag. See [investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#euclid-video). | [Vendor announcement (historical context, not a bitstream specification)](https://www.prnewswire.com/news-releases/euclid-discoveries-announces-video-compression-technology-advancements-182514171.html) |
+| [Eyestream 7 (ES07)](https://wiki.multimedia.cx/index.php/Eyestream_7_Codec) | — | — | — | Proprietary frame syntax and trustworthy decoder output are not established; AVI and Matroska carry its packets opaquely. See [investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#eyestream-7-es07--issue-1438) and [#1438](https://github.com/Hawkynt/PNGCrushCS/issues/1438). | [DirectShow decoder notes (corrupted output reported)](https://wiki.multimedia.cx/index.php/User:Compn#codecs_with_problems_loading) |
 
 Microcosm (`Mczm`, [#1544](https://github.com/Hawkynt/PNGCrushCS/issues/1544)) remains unavailable for pixel decoding and encoding: no complete frame specification or executable oracle has been verified. MOV sample descriptions and opaque packets can be remuxed, including through Matroska's `V_QUICKTIME` mapping; the AVI/VfW path retains its own bitmap header. This is container support only, not a registered codec. See [the investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#microcosm-mczm--packet-preservation-not-pixel-decoding).
 
@@ -322,10 +323,6 @@ original container configuration, but this is not codec support. The proprietary
 undocumented; the vendor binary has not yet been measured. See the
 [Luna evidence and container contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/luna-codec-spec.md)
 for the source and oracle acquisition plan.
-
-| Codec | Decode | Encode | Oracle | Notes |
-| --- | --- | --- | --- | --- |
-| [Eyestream 7 (ES07)](https://wiki.multimedia.cx/index.php/Eyestream_7_Codec) | No | No | None | AVI and Matroska packet transport only; proprietary frame syntax and reliable decoder output are not established. See the [investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#eyestream-7-es07--issue-1438) and [#1438](https://github.com/Hawkynt/PNGCrushCS/issues/1438). |
 
 ### Adapted from somebody else's code, and named
 
