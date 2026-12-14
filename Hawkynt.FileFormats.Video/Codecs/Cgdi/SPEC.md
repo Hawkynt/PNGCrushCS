@@ -14,13 +14,15 @@ The proprietary reference decoder is GDICOD97.DRV; it has not been run here.
 No source code from the vendor or other implementations is incorporated.
 
 The [sample archive](https://samples.ffmpeg.org/V-codecs/CGDI/) lists Resistance.avi
-and publishes MD5 b7ac0f7185f5ac815374966401ad787a. The binary download did not
-succeed in this environment; the checksum and decoded pixels are not verified.
+and publishes MD5 b7ac0f7185f5ac815374966401ad787a. The downloaded file matches that
+checksum; decoded pixels are not verified.
 
 ## Record envelope
 
 The following is the documented envelope, interpreted as little-endian Windows
-integers (byte order not explicitly stated in the wiki and not yet sample-verified).
+integers. The wiki does not state the byte order; little-endian framing was checked against
+Resistance.avi: with ffprobe's packet offsets and sizes, all 484 nonempty video packets split into
+exactly 17,495 complete records with no remainder.
 A frame is treated as a concatenation of records without extra alignment:
 
 | Offset | Size | Meaning |

@@ -53,8 +53,9 @@ public sealed class CgdiRealSampleTests {
       Assert.That(offset, Is.EqualTo(packet.Data.Length), $"CGDI packet {packets}");
     }
 
-    Assert.That(nonemptyPackets, Is.Positive);
-    Assert.That(counts, Is.Not.Empty);
+    // Counted independently from ffprobe's packet offsets and sizes over the same file.
+    Assert.That(nonemptyPackets, Is.EqualTo(484));
+    Assert.That(counts.Values.Sum(), Is.EqualTo(17_495));
     TestContext.Out.WriteLine($"{packets} packets, {nonemptyPackets} nonempty, {counts.Values.Sum()} records");
     foreach (var (command, count) in counts)
       TestContext.Out.WriteLine($"0x{command:X4}: {count}");
