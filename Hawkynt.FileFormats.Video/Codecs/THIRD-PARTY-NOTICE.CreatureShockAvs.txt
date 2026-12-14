@@ -3,6 +3,7 @@ Creature Shock AVS decoder and container reader
 Adapted from FFmpeg:
 https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/avs.c
 https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/avs.c
+https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/voc_packet.c
 
 Copyright (c) 2006 Aurelien Jacobs <aurel@gnuage.org>
 
