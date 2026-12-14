@@ -46,7 +46,13 @@ public static class JbigReader {
       l0 = height;
 
     var tpbon = (header.Options & JbigHeader.OptionTPBON) != 0;
+    // Two gigapixels is past any page a scanner makes. Arithmetic coding shrinks a blank page to
+    // almost nothing, so the data cannot say how large a page may honestly be; a size field with a
+    // bit flipped stated 67 million pixels a row, and decoding them from the padding took minutes.
     var bytesPerRow = (width + 7) / 8;
+    if ((long)bytesPerRow * height > 1L << 28)
+      throw new InvalidDataException($"A JBIG page of {width} x {height} pixels is larger than any page this reads.");
+
     var pixelData = new byte[bytesPerRow * height];
 
     var dataArray = data.ToArray();

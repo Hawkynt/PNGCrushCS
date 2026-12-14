@@ -232,7 +232,9 @@ internal static class RawTiffParser {
         pos += 12;
       }
 
-      if (hasImageWidth && ifd.Width > 0 && ifd.Height > 0)
+      // An image stating far more pixels than any compression could have packed into the file is
+      // a broken directory; reading it had gigabytes allocated for a file of a few kilobytes.
+      if (hasImageWidth && ifd.Width > 0 && ifd.Height > 0 && (long)ifd.Width * ifd.Height <= Math.Max((long)data.Length * 2048, 1L << 28))
         images.Add(ifd);
 
       // Read next IFD offset

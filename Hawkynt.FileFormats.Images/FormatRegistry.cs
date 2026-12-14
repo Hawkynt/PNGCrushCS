@@ -317,7 +317,15 @@ public static class FormatRegistry {
     foreach (var entry in _signatureEntries) {
       if (entry.MatchesSignature != null) {
         headerArray ??= header.ToArray();
-        var result = entry.MatchesSignature(headerArray);
+        bool? result;
+        try {
+          result = entry.MatchesSignature(headerArray);
+        } catch (Exception) {
+          // A recogniser that trips over bytes it was never meant for has not recognised them; one
+          // broken check must not stop every other format from being asked.
+          result = false;
+        }
+
         if (result == true) return entry.Format;
         if (result == false) continue;
       }
