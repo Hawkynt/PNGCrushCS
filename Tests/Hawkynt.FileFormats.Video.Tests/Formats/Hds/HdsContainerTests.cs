@@ -32,6 +32,28 @@ public sealed class HdsContainerTests {
     Assert.Throws<InvalidDataException>(() => HdsContainer.ReconstructFlv(fragment[..^1]));
   }
 
+  [TestCase(false)]
+  [TestCase(true)]
+  [Category("Unit")]
+  public void Fragment_ResolvesGlobalAfraAcrossMediaBoxes(bool longFields) {
+    // First fragment has a global entry for the second fragment's key frame.
+    // The target's own AFRA has no local entries. The timestamp resets from 5000 to 1000.
+    var firstMedia = Convert.FromHexString("000000196D646174090000020013880000000012410000000D");
+    var secondAfra = Convert.FromHexString("00000015616672610000000000000003E800000000");
+    var secondMedia = Convert.FromHexString("000000196D646174090000020003E80000000012420000000D");
+    var global = longFields
+      ? Convert.FromHexString("000000396166726100000000E0000003E8000000000000000100000000000003E800000001000000020000000000000052000000000000001D")
+      : Convert.FromHexString("0000002D616672610000000020000003E8000000000000000100000000000003E800010002000000460000001D");
+    var data = new byte[] { }.Concat(global).Concat(firstMedia).Concat(secondAfra).Concat(secondMedia).ToArray();
+    var container = HdsContainer.FromBytes(data);
+    Assert.That(HdsContainer.ReadPacketsFrom(container, 1.1).Single().Data.ToArray(), Is.EqualTo(new byte[] { 0x42 }));
+
+    // Wrong target offset is not accepted as a key frame index.
+    global[^1] = 0xFF;
+    container = HdsContainer.FromBytes([.. global, .. firstMedia, .. secondAfra, .. secondMedia]);
+    Assert.That(HdsContainer.ReadPacketsFrom(container, 1.1).Count(), Is.EqualTo(2));
+  }
+
   [Test]
   [Category("Unit")]
   public void Fragment_SeeksUsingLocalAfraOffsetAfterTimestampDiscontinuity() {
