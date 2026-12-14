@@ -10,6 +10,10 @@ on:
       - 'Hawkynt.FileFormats.Video/Formats/Flv/**'
       - 'Tests/Hawkynt.FileFormats.Video.Tests/Formats/Hds/**'
       - '.github/workflows/hds-oracle.yml'
+      - 'FileFormat.Core/ConformanceOracle.cs'
+      - 'Tests/Hawkynt.FileFormats.Video.Tests/EncoderOracleTests.cs'
+      - 'Hawkynt.FileFormats.Video/README.md'
+      - 'Hawkynt.FileFormats.Video/REFERENCE.md'
 
 permissions:
   contents: read
@@ -70,3 +74,46 @@ jobs:
           name: hds-oracle-results
           path: ${{ runner.temp }}/hds-results
           if-no-files-found: warn
+
+  reference:
+    name: Generate video API reference
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: PNGCrushCS
+      - uses: actions/checkout@v4
+        with:
+          repository: Hawkynt/CompressionWorkbench
+          path: CompressionWorkbench
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.x
+            10.0.x
+      - name: Build video package
+        working-directory: PNGCrushCS
+        run: dotnet build Hawkynt.FileFormats.Video/Hawkynt.FileFormats.Video.csproj -c Release -p:EnableWindowsTargeting=true
+      - name: Generate using the standard repository action
+        uses: Hawkynt/RepositoryTemplate/package-readme@v1
+        with:
+          mode: write
+          root: PNGCrushCS
+          project: Hawkynt.FileFormats.Video/Hawkynt.FileFormats.Video.csproj
+      - name: Report generated documentation changes
+        if: always()
+        working-directory: PNGCrushCS
+        shell: bash
+        run: |
+          echo 'BEGIN GENERATED VIDEO DOCUMENTATION PATCH'
+          git -c core.quotepath=false diff --no-color --no-ext-diff -- Hawkynt.FileFormats.Video/README.md Hawkynt.FileFormats.Video/REFERENCE.md
+          echo 'END GENERATED VIDEO DOCUMENTATION PATCH'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hds-generated-reference
+          path: |
+            PNGCrushCS/Hawkynt.FileFormats.Video/README.md
+            PNGCrushCS/Hawkynt.FileFormats.Video/REFERENCE.md
+          if-no-files-found: error
