@@ -153,9 +153,11 @@ jobs:
         with:
           name: ${{ needs.build.outputs.cli-artifact }}
           path: dist
+      # One executable per platform, each its own artifact.
       - uses: actions/download-artifact@v4
         with:
-          name: ${{ needs.build.outputs.ui-artifact }}
+          pattern: ${{ needs.build.outputs.ui-artifact-pattern }}
+          merge-multiple: true
           path: dist
 
       # Notes = curated header + commit-prefix changelog (+ - * # !), not PR notes.
@@ -167,8 +169,12 @@ jobs:
           echo "## PNGCrushCS v$V" > RELEASE_NOTES.md
           cat >> RELEASE_NOTES.md <<'EOF'
 
-          Windows self-contained single-file **CLI** (`crush.exe`) and **Viewer**
-          (WinForms GUI). No runtime installation required.
+          Windows self-contained single-file **CLI** (`crush.exe`), and the **Viewer** as one
+          native executable per platform: Windows x64/arm64 (`.exe`), Linux x64/arm64 and a
+          universal macOS binary (each a `.tar.gz` holding the one executable, so that its
+          executable bit survives). No runtime installation required. Linux needs GTK 3 and
+          glibc 2.35 or later. The macOS binary is ad-hoc signed, not notarised: clear the
+          download's quarantine with `xattr -d com.apple.quarantine Crush.Viewer`.
           EOF
           echo >> RELEASE_NOTES.md
           cat CHANGES.md >> RELEASE_NOTES.md
@@ -178,5 +184,5 @@ jobs:
         with:
           tag_name: v${{ needs.version.outputs.version }}
           name: v${{ needs.version.outputs.version }}
-          files: dist/*.zip
+          files: dist/*
           body_path: RELEASE_NOTES.md

@@ -1,0 +1,211 @@
+name: Viewer (native)
+
+# Compiles Crush.Viewer ahead of time into one self-contained executable per platform, proves each
+# one starts on its own machine, and uploads it. Native AOT has no cross-OS compiler, so every
+# platform builds on a runner of its own kind:
+#
+#   * linux-x64, linux-arm64 -- on Ubuntu 22.04, the oldest supported runner, because the executable
+#                               links against the glibc it was built with and runs on that version
+#                               or newer only (Ubuntu 22.04, Debian 12, Fedora 36 and later).
+#   * win-x64, win-arm64     -- one .exe each.
+#   * macOS                  -- osx-arm64 and osx-x64 built on one Apple-silicon runner and joined
+#                               with lipo into one universal executable, ad-hoc signed.
+#
+# The shipped file is the executable alone; its debug symbols go to a separate artifact
+# (PNGCrushCS-ViewerSymbols-*) that is never attached to a release. Called by ci.yml as part of the
+# gate, and by _build.yml for nightly and stable releases.
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: "Version stamped into the executable and the artifact names; empty for a check build."
+        required: false
+        type: string
+        default: ""
+      ref:
+        required: false
+        type: string
+        default: ""
+      retention-days:
+        required: false
+        type: number
+        default: 7
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version stamped into the executable and the artifact names; empty for a check build."
+        required: false
+        type: string
+        default: ""
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+
+jobs:
+  native:
+    name: Viewer ${{ matrix.label }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { label: linux-x64,       os: ubuntu-22.04,     rids: linux-x64,         exe: Crush.Viewer }
+          - { label: linux-arm64,     os: ubuntu-22.04-arm, rids: linux-arm64,       exe: Crush.Viewer }
+          - { label: win-x64,         os: windows-latest,   rids: win-x64,           exe: Crush.Viewer.exe }
+          - { label: win-arm64,       os: windows-11-arm,   rids: win-arm64,         exe: Crush.Viewer.exe }
+          - { label: macos-universal, os: macos-latest,     rids: osx-arm64 osx-x64, exe: Crush.Viewer }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout PNGCrushCS
+        uses: actions/checkout@v4
+        with:
+          path: PNGCrushCS
+          ref: ${{ inputs.ref || github.ref }}
+          fetch-depth: 1
+
+      - name: Checkout CompressionWorkbench sibling
+        uses: actions/checkout@v4
+        with:
+          repository: Hawkynt/CompressionWorkbench
+          path: CompressionWorkbench
+          fetch-depth: 1
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.x
+            10.x
+
+      # The native compiler links with clang and needs zlib's headers; GTK 3 and an X server are for
+      # the start-up check only, the executable itself loads GTK from the system at run time.
+      - name: Install native toolchain and GTK 3 (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends clang zlib1g-dev libgtk-3-0 xvfb xauth
+
+      - name: Publish
+        working-directory: PNGCrushCS
+        run: |
+          version_args=()
+          if [ -n "${{ inputs.version }}" ]; then version_args=("-p:Version=${{ inputs.version }}"); fi
+          for rid in ${{ matrix.rids }}; do
+            dotnet publish Crush.Viewer/Crush.Viewer.csproj -c Release -r "$rid" -o "out/$rid" "${version_args[@]}"
+          done
+
+      # One executable and its symbols per platform, nothing else: anything beside them would mean
+      # the executable is not self-contained, and that is the whole point of the build.
+      - name: Separate executable from symbols
+        working-directory: PNGCrushCS
+        run: |
+          mkdir -p ship symbols
+          for rid in ${{ matrix.rids }}; do
+            dir="out/$rid"
+            ls -la "$dir"
+            mkdir -p "symbols/$rid"
+            for entry in "$dir"/*; do
+              name=$(basename "$entry")
+              case "$name" in
+                "${{ matrix.exe }}") ;;
+                *.dbg|*.pdb|*.dSYM) mv "$entry" "symbols/$rid/" ;;
+                *) echo "::error::publish left '$name' beside the executable for $rid"; exit 1 ;;
+              esac
+            done
+          done
+
+          if [ "${{ matrix.label }}" = "macos-universal" ]; then
+            lipo -create out/osx-arm64/Crush.Viewer out/osx-x64/Crush.Viewer -output ship/Crush.Viewer
+            lipo -info ship/Crush.Viewer
+            # Ad-hoc: enough for the executable to run where it is unpacked. A browser download is
+            # still quarantined by Gatekeeper; the release notes say how to clear that.
+            codesign --force --sign - ship/Crush.Viewer
+          else
+            cp "out/${{ matrix.rids }}/${{ matrix.exe }}" "ship/${{ matrix.exe }}"
+          fi
+          ls -la ship
+
+      # The executable alone in an empty folder, with a home of its own where the platform allows:
+      # proves that it needs nothing beside it and that a first run writes its settings file.
+      - name: Start-up check
+        working-directory: PNGCrushCS
+        run: |
+          run_dir="$RUNNER_TEMP/viewer-run"
+          home_dir="$RUNNER_TEMP/viewer-home"
+          mkdir -p "$run_dir" "$home_dir"
+          cp "ship/${{ matrix.exe }}" "$run_dir/"
+          cd "$run_dir"
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            export HOME="$home_dir" XDG_CONFIG_HOME="$home_dir/.config" XDG_CACHE_HOME="$home_dir/.cache"
+            settings="$home_dir/.config/CrushViewer/settings.json"
+            timeout 300 xvfb-run -a ./Crush.Viewer --smoke-test
+            GDK_BACKEND=x11 timeout 300 xvfb-run -a -s '-screen 0 1600x1000x24' ./Crush.Viewer --screenshot "$run_dir/viewer.png"
+          elif [ "$RUNNER_OS" = "macOS" ]; then
+            export HOME="$home_dir"
+            settings="$home_dir/Library/Application Support/CrushViewer/settings.json"
+            ./Crush.Viewer --smoke-test
+          else
+            # The roaming application-data folder comes from the known-folder API, not from
+            # %APPDATA%, so the runner's own one is where the first run writes. A GUI-subsystem
+            # executable returns to the shell at once; Start-Process waits and hands back its code.
+            settings="$(cygpath -u "$APPDATA")/CrushViewer/settings.json"
+            rm -f "$settings"
+            shot="$(cygpath -w "$run_dir/viewer.png")"
+            pwsh -NoProfile -Command '$p = Start-Process -FilePath ".\Crush.Viewer.exe" -ArgumentList "--smoke-test" -Wait -PassThru; exit $p.ExitCode'
+            SHOT="$shot" pwsh -NoProfile -Command '$p = Start-Process -FilePath ".\Crush.Viewer.exe" -ArgumentList "--screenshot",$env:SHOT -Wait -PassThru; exit $p.ExitCode'
+          fi
+          if [ ! -s "$settings" ]; then
+            echo "::error::the first run did not write $settings"
+            exit 1
+          fi
+          cat "$settings"
+          ls -la "$run_dir"
+
+      - name: Package
+        id: package
+        working-directory: PNGCrushCS
+        run: |
+          suffix="${{ inputs.version }}"
+          suffix="${suffix:+-$suffix}"
+          name="PNGCrushCS-Viewer-${{ matrix.label }}$suffix"
+          mkdir -p dist
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            cp "ship/${{ matrix.exe }}" "dist/$name.exe"
+          else
+            # A tarball rather than the bare file only so that the executable bit survives the download.
+            tar -C ship -czf "dist/$name.tar.gz" Crush.Viewer
+          fi
+          ls -la dist
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "suffix=$suffix" >> "$GITHUB_OUTPUT"
+
+      - name: Upload executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.package.outputs.name }}
+          path: PNGCrushCS/dist/*
+          retention-days: ${{ inputs.retention-days || 7 }}
+          if-no-files-found: error
+
+      - name: Upload symbols
+        uses: actions/upload-artifact@v4
+        with:
+          name: PNGCrushCS-ViewerSymbols-${{ matrix.label }}${{ steps.package.outputs.suffix }}
+          path: PNGCrushCS/symbols
+          retention-days: ${{ inputs.retention-days || 7 }}
+          if-no-files-found: warn
+
+      - name: Upload start-up screenshot
+        if: always() && runner.os != 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: PNGCrushCS-ViewerScreenshot-${{ matrix.label }}${{ steps.package.outputs.suffix }}
+          path: ${{ runner.temp }}/viewer-run/viewer.png
+          retention-days: ${{ inputs.retention-days || 7 }}
+          if-no-files-found: warn
