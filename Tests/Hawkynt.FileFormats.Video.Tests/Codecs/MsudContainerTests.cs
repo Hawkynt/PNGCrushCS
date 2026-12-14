@@ -1,5 +1,7 @@
 using System;
+using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using FileFormat.Avi;
 using FileFormat.Avi.Tests;
 using FileFormat.Core;
@@ -74,6 +76,33 @@ public sealed class MsudContainerTests {
       Assert.That(packets.Select(p => p.IsKeyFrame), Is.EqualTo(new[] { true, false }));
     });
     _AssertUnsupported(back);
+  }
+
+  /// <summary>
+  /// The public msud.avi (samples.mplayerhq.hu/V-codecs/MSUD) carries 274 MSUD packets; FFmpeg's
+  /// AVI demuxer (<c>-c copy -f framemd5</c>) reports byte-identical packets with key frames at 0, 85
+  /// and 86. The first packet's MD5 and the key-frame positions are pinned here.
+  /// </summary>
+  [Test]
+  [Category("Conformance")]
+  public void GivenPublicMsudSample_WhenRead_ThenPacketsMatchFFmpegAndCodingIsRefused() {
+    var directory = Environment.GetEnvironmentVariable("MSUD_SAMPLES");
+    var path = string.IsNullOrWhiteSpace(directory) ? null : Path.Combine(directory, "msud.avi");
+    if (path == null || !File.Exists(path))
+      Assert.Inconclusive("Set MSUD_SAMPLES to a directory holding msud.avi.");
+
+    var file = File.ReadAllBytes(path!);
+    var stream = VideoFormatRegistry.ReadStreams(file).Single();
+    var packets = VideoFormatRegistry.ReadPackets(file, stream.Index).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(stream.Codec, Is.EqualTo(_Tag));
+      Assert.That((stream.Width, stream.Height), Is.EqualTo((480, 256)));
+      Assert.That(packets, Has.Length.EqualTo(274));
+      Assert.That(Convert.ToHexString(MD5.HashData(packets[0].Data.Span)), Is.EqualTo("1EB6023989F7CB5523A13DD0902217AB"));
+      Assert.That(packets[0].Data.Length, Is.EqualTo(27865));
+      Assert.That(packets.Select(static (p, i) => (p.IsKeyFrame, i)).Where(static t => t.IsKeyFrame).Select(static t => t.i), Is.EqualTo(new[] { 0, 85, 86 }));
+    });
+    _AssertUnsupported(stream);
   }
 
   private static void _AssertUnsupported(MediaStreamInfo stream) {
