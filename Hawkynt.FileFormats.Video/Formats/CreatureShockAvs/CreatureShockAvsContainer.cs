@@ -67,9 +67,13 @@ public sealed class CreatureShockAvsContainer : IVideoContainerReader<CreatureSh
     var audio = new VocSound();
     long frame = 0;
     var fullPalette = false;
+    var paletteBytes = 0;
     foreach (var block in container._Blocks()) {
       switch (block.Span[1]) {
         case 3:
+          if (block.Length is < 8 or > 776 || paletteBytes > ushort.MaxValue - block.Length)
+            throw new InvalidDataException("Invalid or excessive pending AVS palette data.");
+          paletteBytes += block.Length;
           pending.Add(block);
           if (block.Length >= 8 && BinaryPrimitives.ReadUInt16LittleEndian(block.Span[4..]) == 0
               && BinaryPrimitives.ReadUInt16LittleEndian(block.Span[6..]) == 256)
@@ -91,14 +95,15 @@ public sealed class CreatureShockAvsContainer : IVideoContainerReader<CreatureSh
             block.Span.CopyTo(bytes.AsSpan(offset));
             packet = bytes;
             pending.Clear();
+            paletteBytes = 0;
           }
           yield return new(0, packet, frame, frame, 1, key);
           ++frame;
           fullPalette = false;
           break;
         case 2:
-          foreach (var packet in audio.Feed(block[4..]))
-            yield return packet;
+          foreach (var audioPacket in audio.Feed(block[4..]))
+            yield return audioPacket;
           break;
         case 4:
           // Game-specific commands do not affect decoded pictures or sound.
