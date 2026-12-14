@@ -1,4 +1,20 @@
 <Project>
+  <!-- Every warning is an error in Release builds and on CI: a warning that is allowed to stay is one
+       nobody reads, and several here have hidden real faults (stack overflows, null dereferences,
+       documentation on the wrong member). Kept in the targets file rather than the props because
+       Hawkynt.FileFormats.Images has its own Directory.Build.props and so never sees the root one,
+       while this file reaches every project. Debug builds outside CI stay lenient for work in progress.
+
+       Exceptions, each with its reason:
+       - NU1901-NU1904 (a package has a known vulnerability) stay warnings: a new advisory would
+         otherwise break every build overnight without a line of this repository changing.
+       - Compression.Core and Compression.Tests are on their way out with the move to the shared
+         compression package; their remaining warnings go with them. -->
+  <PropertyGroup Condition="('$(Configuration)' == 'Release' Or '$(CI)' == 'true') And '$(MSBuildProjectName)' != 'Compression.Core' And '$(MSBuildProjectName)' != 'Compression.Tests'">
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
+  </PropertyGroup>
+
   <!-- Source generators target netstandard2.0 — disable trimming/AOT for them -->
   <PropertyGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
     <PublishTrimmed>false</PublishTrimmed>
