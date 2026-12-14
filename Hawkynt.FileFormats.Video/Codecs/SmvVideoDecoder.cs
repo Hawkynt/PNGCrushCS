@@ -46,8 +46,7 @@ public sealed class SmvVideoDecoder : IVideoCodecDecoder<SmvVideoDecoder> {
       } catch (Exception ex) when (ex is IndexOutOfRangeException or ArgumentException or OverflowException or DivideByZeroException) {
         throw new InvalidDataException("Malformed SMV JPEG payload.", ex);
       }
-      if (decoded.Width != this._stream.Width || decoded.Height < (long)this._stream.Height * visible
-          || decoded.Height > (long)this._stream.Height * this._group
+      if (decoded.Width != this._stream.Width || decoded.Height / this._group != this._stream.Height
           || decoded.RgbPixelData is not { } pixels || pixels.LongLength != (long)decoded.Width * decoded.Height * 3)
         throw new InvalidDataException("Invalid decoded SMV JPEG geometry or pixels.");
       this._stack = new() {

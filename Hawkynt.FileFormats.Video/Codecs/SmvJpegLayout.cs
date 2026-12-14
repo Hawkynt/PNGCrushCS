@@ -36,6 +36,32 @@ internal static class SmvJpegLayout {
     return bytes;
   }
 
+  /// <summary>Reads the coded width and height from a baseline JPEG's frame header.</summary>
+  internal static (int Width, int Height) FrameSize(ReadOnlySpan<byte> jpeg) {
+    var pos = 2;
+    if (jpeg.Length < 4 || jpeg[0] != 0xff || jpeg[1] != 0xd8)
+      throw new InvalidDataException("SMV block does not start with a JPEG.");
+    while (pos <= jpeg.Length - 4) {
+      if (jpeg[pos] != 0xff)
+        break;
+      var marker = jpeg[pos + 1];
+      if (marker == 0xff) {
+        ++pos;
+        continue;
+      }
+      var size = BinaryPrimitives.ReadUInt16BigEndian(jpeg[(pos + 2)..]);
+      if (size < 2 || size > jpeg.Length - pos - 2 || marker is 0xd9 or 0xda)
+        break;
+      if (marker is >= 0xc0 and <= 0xcf and not (0xc4 or 0xc8 or 0xcc)) {
+        if (marker != 0xc0 || size < 8)
+          throw new NotSupportedException("SMV JPEG supports only eight-bit baseline JPEG (SOF0).");
+        return (BinaryPrimitives.ReadUInt16BigEndian(jpeg[(pos + 7)..]), BinaryPrimitives.ReadUInt16BigEndian(jpeg[(pos + 5)..]));
+      }
+      pos += 2 + size;
+    }
+    throw new InvalidDataException("SMV JPEG has no frame header before its scan.");
+  }
+
   // Inspect the SOF before the JPEG reader can allocate from untrusted coded dimensions.
   internal static void ValidateJpeg(ReadOnlySpan<byte> jpeg, int width, int height, int count, int visibleCount) {
     if (jpeg.Length < 4 || jpeg[0] != 0xff || jpeg[1] != 0xd8
@@ -78,8 +104,10 @@ internal static class SmvJpegLayout {
         }
         var h = BinaryPrimitives.ReadUInt16BigEndian(jpeg[(pos + 3)..]);
         var w = BinaryPrimitives.ReadUInt16BigEndian(jpeg[(pos + 5)..]);
-        if (w != width || h < (long)height * visibleCount || h > (long)height * count
-            || (long)w * h > MaxPixels)
+        // FFmpeg's picture height is the JPEG's divided by the frames per JPEG (mjpegdec.c);
+        // the rows left over by that division belong to no picture.
+        _ = visibleCount;
+        if (w != width || h / count != height || (long)w * h > MaxPixels)
           throw new InvalidDataException("SMV JPEG coded dimensions disagree with the visible stack.");
         foundFrame = true;
       }

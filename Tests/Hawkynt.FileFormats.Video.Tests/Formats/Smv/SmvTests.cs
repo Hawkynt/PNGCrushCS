@@ -115,12 +115,43 @@ public sealed class SmvTests {
 
   [Test]
   [Category("Unit")]
-  public void UnknownVersionAndTruncatedBlocks_AreRefused() {
+  public void UnknownVersionIsRefusedAndTruncatedBlockIsDropped() {
     var bytes = _Fixture();
     bytes[44 + 8192 + 5] = (byte)'9';
     Assert.That(() => SmvContainer.FromBytes(bytes), Throws.TypeOf<NotSupportedException>());
+    // Real recordings stop mid-block (Pencil Test@200K.smv): the complete blocks stay readable, as
+    // in FFmpeg, and the declared count no longer applies.
     bytes = _Fixture();
-    Assert.That(() => SmvContainer.FromSpan(bytes.AsSpan(0, bytes.Length - 12)), Throws.TypeOf<InvalidDataException>());
+    var truncated = SmvContainer.FromSpan(bytes.AsSpan(0, bytes.Length - 12));
+    var stream = SmvContainer.Streams(truncated).Single(s => s.Kind == MediaStreamKind.Video);
+    Assert.That(stream.DeclaredFrameCount, Is.EqualTo(2));
+    Assert.That(SmvContainer.ReadPackets(truncated, stream.Index).Count(), Is.EqualTo(2));
+    Assert.That(() => SmvContainer.FromSpan(bytes.AsSpan(0, 44 + 8192 + 60)), Throws.TypeOf<InvalidDataException>());
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void CorruptedFilesFailCleanly() {
+    var original = _Fixture();
+    var random = new Random(1486);
+    for (var trial = 0; trial < 300; ++trial) {
+      var file = (byte[])original.Clone();
+      if (trial % 4 == 0)
+        file = file[..random.Next(file.Length)];
+      else
+        for (var flips = random.Next(1, 8); flips > 0; --flips) {
+          // Concentrate on the RIFF/SMV headers and the JPEG headers, where the lengths live.
+          var at = random.Next(2) == 0 ? random.Next(Math.Min(file.Length, 44)) : 44 + 8192 + random.Next(Math.Min(file.Length - 44 - 8192, 400));
+          file[at] ^= (byte)(1 << random.Next(8));
+        }
+      if (trial % 5 == 0 && file.Length > 44 + 8192 + 40)
+        file[44 + 8192 + 9 + 3 * random.Next(10) + 2] = 0xFF;
+      try {
+        foreach (var frame in VideoFormatRegistry.DecodeFrames(file))
+          _ = frame.Image.PixelData.Length;
+      } catch (Exception ex) when (ex is InvalidDataException or NotSupportedException) {
+      }
+    }
   }
 
   [Test]
