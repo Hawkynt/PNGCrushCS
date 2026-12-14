@@ -297,7 +297,7 @@ mistaken for evidence.
 ### Not supported, and why
 
 The package claims the whole domain, so a codec it does not decode is a stated result and not a
-silence. Every codec this table used to hold is decoded now. Each had been investigated against real
+silence. Every codec this table originally held is decoded now. Each had been investigated against real
 files and every description that could be found, and each had stopped on a fact no independent source
 publishes; the sourcing ladder in
 [`AGENTS.md`](https://github.com/Hawkynt/PNGCrushCS/blob/main/AGENTS.md#sourcing-an-implementation)
@@ -310,6 +310,7 @@ Where each one stopped, and what closed it, stays on record in
 | Codec | Decode | Encode | Oracle | Reason | Reference |
 | --- | --- | --- | --- | --- | --- |
 | [Euclid Video](https://wiki.multimedia.cx/index.php/Euclid_Video) | — | — | — | Proprietary packet syntax, actual container identifiers, and vendor binary/sample corpus not recovered. `Euclid` is a name, not a four-character tag. See [investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#euclid-video). | [Vendor announcement (historical context, not a bitstream specification)](https://www.prnewswire.com/news-releases/euclid-discoveries-announces-video-compression-technology-advancements-182514171.html) |
+| [MSU Lossless Video Codec](https://wiki.multimedia.cx/index.php/MSU_Lossless_Video) (`MSUD`) | — | — | — | The proprietary vendor codec has two undocumented compression generations; neither packet syntax nor prediction/entropy coding is published. AVI and generic container packet handling do not imply pixel decoding. No encoder can be claimed before vendor interoperability is established. See the [MSUD investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#msu-lossless-video-codec-msud). | [MultimediaWiki: MSU Lossless Video](https://wiki.multimedia.cx/index.php/MSU_Lossless_Video) |
 
 Microcosm (`Mczm`, [#1544](https://github.com/Hawkynt/PNGCrushCS/issues/1544)) remains unavailable for pixel decoding and encoding: no complete frame specification or executable oracle has been verified. MOV sample descriptions and opaque packets can be remuxed, including through Matroska's `V_QUICKTIME` mapping; the AVI/VfW path retains its own bitmap header. This is container support only, not a registered codec. See [the investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#microcosm-mczm--packet-preservation-not-pixel-decoding).
 
