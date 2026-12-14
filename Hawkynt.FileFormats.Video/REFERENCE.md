@@ -9680,6 +9680,44 @@ Implements `IVideoContainerWriter<OggWriter>`, `IVideoFormatMetadata<OggWriter>`
 | `Finish` | `byte[] Finish()` |  |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
+### Namespace `FileFormat.Pdv`
+
+[`PdvContainer`](#pdvcontainer) · [`PdvWriter`](#pdvwriter)
+
+#### `PdvContainer`
+
+Playdate Video: one indexed, constant-rate stream of opaque monochrome zlib packets.
+
+Implements `IVideoContainerReader<PdvContainer>`, `IVideoFormatMetadata<PdvContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `FromBytes` | `static PdvContainer FromBytes(byte[] data)` |  |
+| `FromFile` | `static PdvContainer FromFile(FileInfo file)` |  |
+| `FromSpan` | `static PdvContainer FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `Metadata` | `static VideoMetadata Metadata(PdvContainer container)` |  |
+| `ReadPacket` | `static CodedPacket ReadPacket(PdvContainer container, int frameIndex)` | Reads one packet directly from the frame index without walking earlier payloads. |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(PdvContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(PdvContainer container, int streamIndex)` |  |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(PdvContainer container)` |  |
+
+#### `PdvWriter`
+
+Writes a compact PDV index and copies compressed frame packets unchanged.
+
+Implements `IVideoContainerWriter<PdvWriter>`, `IVideoFormatMetadata<PdvWriter>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Create` | `static PdvWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
+| `Finish` | `byte[] Finish()` |  |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
+
 ### Namespace `FileFormat.Pva`
 
 [`PvaContainer`](#pvacontainer) · [`PvaWriter`](#pvawriter)
@@ -10697,42 +10735,44 @@ Supported video containers, auto-generated from discovered IVideoContainerReader
 | `NcVideoWriter` | `80` |  |
 | `Ogg` | `81` |  |
 | `OggWriter` | `82` |  |
-| `Pva` | `83` |  |
-| `PvaWriter` | `84` |  |
-| `RealMedia` | `85` |  |
-| `RealMediaWriter` | `86` |  |
-| `Roq` | `87` |  |
-| `RoqWriter` | `88` |  |
-| `Rpl` | `89` |  |
-| `RplWriter` | `90` |  |
-| `SegaFilm` | `91` |  |
-| `SegaFilmWriter` | `92` |  |
-| `SerVideo` | `93` |  |
-| `SerVideoWriter` | `94` |  |
-| `Smacker` | `95` |  |
-| `SmackerWriter` | `96` |  |
-| `Smjpeg` | `97` |  |
-| `SmjpegWriter` | `98` |  |
-| `SmoothStreaming` | `99` |  |
-| `SmoothStreamingWriter` | `100` |  |
-| `Str` | `101` |  |
-| `StrWriter` | `102` |  |
-| `Tmv` | `103` |  |
-| `TmvWriter` | `104` |  |
-| `TransportStream` | `105` |  |
-| `TransportStreamWriter` | `106` |  |
-| `Vc1Rcv` | `107` |  |
-| `Vc1RcvWriter` | `108` |  |
-| `Vc1Video` | `109` |  |
-| `Vc1VideoWriter` | `110` |  |
-| `Vmd` | `111` |  |
-| `VmdWriter` | `112` |  |
-| `Vqa` | `113` |  |
-| `VqaWriter` | `114` |  |
-| `VvcVideo` | `115` |  |
-| `VvcVideoWriter` | `116` |  |
-| `Yuv4Mpeg` | `117` |  |
-| `Yuv4MpegWriter` | `118` |  |
+| `Pdv` | `83` |  |
+| `PdvWriter` | `84` |  |
+| `Pva` | `85` |  |
+| `PvaWriter` | `86` |  |
+| `RealMedia` | `87` |  |
+| `RealMediaWriter` | `88` |  |
+| `Roq` | `89` |  |
+| `RoqWriter` | `90` |  |
+| `Rpl` | `91` |  |
+| `RplWriter` | `92` |  |
+| `SegaFilm` | `93` |  |
+| `SegaFilmWriter` | `94` |  |
+| `SerVideo` | `95` |  |
+| `SerVideoWriter` | `96` |  |
+| `Smacker` | `97` |  |
+| `SmackerWriter` | `98` |  |
+| `Smjpeg` | `99` |  |
+| `SmjpegWriter` | `100` |  |
+| `SmoothStreaming` | `101` |  |
+| `SmoothStreamingWriter` | `102` |  |
+| `Str` | `103` |  |
+| `StrWriter` | `104` |  |
+| `Tmv` | `105` |  |
+| `TmvWriter` | `106` |  |
+| `TransportStream` | `107` |  |
+| `TransportStreamWriter` | `108` |  |
+| `Vc1Rcv` | `109` |  |
+| `Vc1RcvWriter` | `110` |  |
+| `Vc1Video` | `111` |  |
+| `Vc1VideoWriter` | `112` |  |
+| `Vmd` | `113` |  |
+| `VmdWriter` | `114` |  |
+| `Vqa` | `115` |  |
+| `VqaWriter` | `116` |  |
+| `VvcVideo` | `117` |  |
+| `VvcVideoWriter` | `118` |  |
+| `Yuv4Mpeg` | `119` |  |
+| `Yuv4MpegWriter` | `120` |  |
 
 #### `VideoFormatEntry`
 
