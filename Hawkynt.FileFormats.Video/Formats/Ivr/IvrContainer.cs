@@ -128,10 +128,40 @@ public sealed class IvrContainer : IVideoContainerReader<IvrContainer> {
   public static VideoMetadata Metadata(IvrContainer container) => container._media.FileMetadata;
 
   public static IEnumerable<CodedPacket> ReadPackets(IvrContainer container)
-    => RealMediaContainer.WalkPackets(container._media, _Packets(container._media), null, strict: true);
+    => _MarkKeyFrames(container, RealMediaContainer.WalkPackets(container._media, _Packets(container._media), null, strict: true));
 
   public static IEnumerable<CodedPacket> ReadPackets(IvrContainer container, int streamIndex)
-    => RealMediaContainer.WalkPackets(container._media, _Packets(container._media), streamIndex, strict: true);
+    => _MarkKeyFrames(container, RealMediaContainer.WalkPackets(container._media, _Packets(container._media), streamIndex, strict: true));
+
+  /// <summary>Marks RealVideo 3/4 intra pictures as key frames from their picture header.</summary>
+  /// <remarks>
+  /// The IVR packet record has no documented key-frame flag (its four flag bytes are skipped by
+  /// FFmpeg as well), so the picture type is taken from the frame itself the way FFmpeg's
+  /// <c>rv34_parser.c</c> does: two bits at bit 3 (RV30) or bit 5 (RV40) of the first slice header
+  /// byte, where 0 and 1 are intra pictures. A recording that starts or ends mid-picture loses
+  /// that picture, as FFmpeg's demuxer does. FFmpeg's IVR demuxer returns only the first picture of
+  /// a multi-picture (type 3) element and skips the rest of the record; this reader returns them all.
+  /// </remarks>
+  private static IEnumerable<CodedPacket> _MarkKeyFrames(IvrContainer container, IEnumerable<CodedPacket> rawPackets) {
+    var streams = container._media.StreamInfos;
+    var last = new long?[streams.Count];
+    foreach (var raw in rawPackets) {
+      // The second and later pictures of a multi-picture element share their record's timestamp,
+      // which is the one FFmpeg gives the first of them as well.
+      var packet = raw.PresentationTimestamp is null ? raw with { PresentationTimestamp = last[raw.StreamIndex] } : raw;
+      last[raw.StreamIndex] = packet.PresentationTimestamp;
+      var codec = streams[packet.StreamIndex].Codec;
+      var shift = codec == _RV40 ? 5 : codec == _RV30 ? 3 : -1;
+      if (shift < 0 || packet.Data.IsEmpty) {
+        yield return packet;
+        continue;
+      }
+      yield return packet with { IsKeyFrame = ((packet.Data.Span[0] >> shift) & 3) <= 1 };
+    }
+  }
+
+  private static readonly CodecTag _RV30 = CodecTag.FromCharacters("RV30");
+  private static readonly CodecTag _RV40 = CodecTag.FromCharacters("RV40");
 
   private static IEnumerable<RealMediaPacket> _Packets(RealMediaContainer media) {
     var reader = new _Cursor(media.File);

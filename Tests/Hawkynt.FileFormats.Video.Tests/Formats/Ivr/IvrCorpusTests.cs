@@ -34,25 +34,60 @@ public sealed class IvrCorpusTests {
 
     var copy = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".ivr");
     try {
-      File.WriteAllBytes(copy, writer.Finish());
+      var written = writer.Finish();
+      File.WriteAllBytes(copy, written);
+      var reread = IvrContainer.FromBytes(written);
+      foreach (var stream in streams) {
+        var before = IvrContainer.ReadPackets(container, stream.Index).Select(static p => Convert.ToHexString(p.Data.Span)).ToArray();
+        var after = IvrContainer.ReadPackets(reread, stream.Index).Select(static p => Convert.ToHexString(p.Data.Span)).ToArray();
+        Assert.That(after, Is.EqualTo(before), $"stream {stream.Index} packets after remux");
+      }
       foreach (var stream in streams.Where(s => s.Kind is MediaStreamKind.Video or MediaStreamKind.Audio)) {
         var originalHashes = _FrameHashes(path, stream);
         var copiedHashes = _FrameHashes(copy, stream);
         Assert.That(originalHashes, Is.Not.Empty, $"stream {stream.Index}");
-        Assert.That(copiedHashes, Is.EqualTo(originalHashes), $"stream {stream.Index} ({stream.Codec})");
+        // FFmpeg's IVR demuxer drops the second and later pictures of a multi-picture element
+        // (Opener_rm_hi.ivr has 4705 of them). Its RealMedia demuxer does not: fed the same records
+        // it returns exactly the pictures this reader does. The copy writes each picture as its own
+        // record, so there FFmpeg's IVR demuxer must hand back every picture this reader produced,
+        // byte for byte, in its own framing (slice count, slice table, picture).
+        if (copiedHashes.Length == originalHashes.Length)
+          Assert.That(copiedHashes, Is.EqualTo(originalHashes), $"stream {stream.Index} ({stream.Codec})");
+        else {
+          Assert.That(stream.Kind, Is.EqualTo(MediaStreamKind.Video));
+          var expected = IvrContainer.ReadPackets(container, stream.Index).Select(static p => _RealVideoPacketHash(p)).ToArray();
+          Assert.That(_FrameHashes(copy, stream, copy: true).Select(_Hash).ToArray(), Is.EqualTo(expected), $"stream {stream.Index} packets");
+        }
       }
     } finally {
       File.Delete(copy);
     }
   }
 
-  private static string[] _FrameHashes(string path, MediaStreamInfo stream) {
+  private static string _Hash(string line) => line[(line.LastIndexOf(',') + 1)..].Trim();
+
+  private static string _RealVideoPacketHash(CodedPacket packet) {
+    var offsets = packet.FragmentOffsets ?? [0];
+    var framed = new byte[1 + 8 * offsets.Count + packet.Data.Length];
+    framed[0] = (byte)(offsets.Count - 1);
+    for (var i = 0; i < offsets.Count; ++i) {
+      framed[1 + 8 * i] = 1;
+      System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(framed.AsSpan(5 + 8 * i), offsets[i]);
+    }
+    packet.Data.Span.CopyTo(framed.AsSpan(1 + 8 * offsets.Count));
+    return Convert.ToHexString(System.Security.Cryptography.MD5.HashData(framed)).ToLowerInvariant();
+  }
+
+  private static string[] _FrameHashes(string path, MediaStreamInfo stream, bool copy = false) {
     var start = new ProcessStartInfo(FFmpegOracle.ExecutablePath!) {
       RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false,
     };
     foreach (var argument in new[] { "-hide_banner", "-loglevel", "error", "-f", "ivr", "-i", path, "-map", $"0:{stream.Index}" })
       start.ArgumentList.Add(argument);
-    if (stream.Kind == MediaStreamKind.Video) {
+    if (copy) {
+      start.ArgumentList.Add("-c");
+      start.ArgumentList.Add("copy");
+    } else if (stream.Kind == MediaStreamKind.Video) {
       start.ArgumentList.Add("-pix_fmt");
       start.ArgumentList.Add("rgb24");
     } else {
