@@ -45,6 +45,36 @@ public sealed class ProResRawVideoDecoderTests {
 
   [Test]
   [Category("Unit")]
+  public void TruncatedBitFlippedAndOversizedFramesEitherDecodeOrRefuseCleanly() {
+    var random = new Random(1558);
+    var original = _Frame();
+    for (var trial = 0; trial < 2000; ++trial) {
+      var packet = (byte[])original.Clone();
+      switch (trial % 4) {
+        case 0:
+          packet = packet[..random.Next(packet.Length)];
+          break;
+        case 1:
+          // Header sizes and counts: maximal values must not allocate or loop unboundedly.
+          packet[random.Next(Math.Min(packet.Length, 96))] = 0xFF;
+          packet[random.Next(Math.Min(packet.Length, 96))] = 0xFF;
+          break;
+        default:
+          for (var flips = random.Next(1, 7); flips > 0; --flips)
+            packet[random.Next(packet.Length)] ^= (byte)(1 << random.Next(8));
+          break;
+      }
+      var decoder = ProResRawVideoDecoder.Create(_Stream(trial % 2 == 0 ? "aprn" : "aprh"));
+      try {
+        _ = decoder.TryDecode(new(0, packet), out _);
+      } catch (InvalidDataException) {
+      } catch (NotSupportedException) {
+      }
+    }
+  }
+
+  [Test]
+  [Category("Unit")]
   public void TruncatedTileAndUnknownPhaseRefuse() {
     var decoder = ProResRawVideoDecoder.Create(_Stream("aprh"));
     var packet = _Frame();
