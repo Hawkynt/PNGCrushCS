@@ -32,6 +32,45 @@ public sealed class HdsContainerTests {
     Assert.Throws<InvalidDataException>(() => HdsContainer.ReconstructFlv(fragment[..^1]));
   }
 
+  [Test]
+  [Category("Unit")]
+  public void Fragment_ValidatesMovieAndTrackRunHeaders() {
+    var media = Convert.FromHexString("000000196D646174090000020000020100000012420000000D");
+    var valid = Convert.FromHexString("000000586d6f6f66000000106d6668640000000000000001000000407472616600000010746668640000000000000001000000287472756e01000305000000020000000000000000000003e800000002000003e800000002");
+    Assert.That(HdsContainer.ReconstructFlv([.. valid, .. media])[13..], Is.EqualTo(media[8..]));
+    foreach (var invalid in new[] {
+      "000000446d6f6f66000000106d66686400000000000000010000002c7472616600000010746668640000000000000001000000147472756e000002000000000200000002", // missing one sample size
+      "000000446d6f6f66000000106d66686400000000000000010000002c7472616600000010746668640000000000000001000000147472756e000004040000000000000000", // conflicting flags
+      "000000586d6f6f66000000106d6668640000000000000001000000407472616600000010746668640001000000000001000000287472756e01000305000000020000000000000000000003e800000002000003e800000002", // empty duration with run
+      "0000002c6d6f6f660000000c6d66686400000000000000187472616600000010746668640000000000000001", // truncated sequence number
+    })
+      Assert.Throws<InvalidDataException>(() => HdsContainer.ReconstructFlv([.. Convert.FromHexString(invalid), .. media]));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void Manifest_ResolvesGlobalAfraByFragmentIdentity() {
+    // Bootstrap advertises fragment 2 at 5000ms but its AFRA points at a key frame
+    // after a reset to 1000ms. The named file starts at AFRA, not its segment offset.
+    var bootstrap = Convert.FromHexString("0000007a61627374000000000000000100000003e8000000000000177000000000000000000000000000010000001961737274000000000000000001000000010000000201000000356166727400000000000003e8000000000200000001000000000000000000001388000000020000000000001388000003e8");
+    var global = Convert.FromHexString("0000002D616672610000000020000003E8000000000000000100000000000003E800010002000000460000001D");
+    var first = Convert.FromHexString("000000196D646174090000020013880000000012410000000D");
+    var target = Convert.FromHexString("00000015616672610000000000000003E800000000000000196D646174090000020003E80000000012420000000D");
+    var folder = Directory.CreateTempSubdirectory("hds-global");
+    try {
+      var manifest = new FileInfo(Path.Combine(folder.FullName, "clip.f4m"));
+      File.WriteAllText(manifest.FullName, $"<manifest xmlns=\"http://ns.adobe.com/f4m/1.0\"><bootstrapInfo id=\"b\" profile=\"named\">{Convert.ToBase64String(bootstrap)}</bootstrapInfo><media url=\"clip\" bootstrapInfoId=\"b\"/></manifest>");
+      File.WriteAllBytes(Path.Combine(folder.FullName, "clipSeg1-Frag1"), [.. global, .. first]);
+      File.WriteAllBytes(Path.Combine(folder.FullName, "clipSeg1-Frag2"), target);
+      Assert.That(HdsContainer.ReadPacketsFrom(HdsContainer.FromFile(manifest), 1.1).Single().Data.ToArray(), Is.EqualTo(new byte[] { 0x42 }));
+      global[36] = 3; // point to an unadvertised fragment, not a resource to fetch
+      File.WriteAllBytes(Path.Combine(folder.FullName, "clipSeg1-Frag1"), [.. global, .. first]);
+      Assert.That(HdsContainer.ReadPacketsFrom(HdsContainer.FromFile(manifest), 1.1).Count(), Is.EqualTo(2));
+    } finally {
+      folder.Delete(recursive: true);
+    }
+  }
+
   [TestCase(false)]
   [TestCase(true)]
   [Category("Unit")]
