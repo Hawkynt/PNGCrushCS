@@ -3516,6 +3516,33 @@ Implements `IVideoCodecEncoder<MvdvVideoEncoder>`, `IVideoPacketEncoder`.
 | `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
 | `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
 
+#### `Mvc2VideoDecoder`
+
+Decodes Silicon Graphics MVC2 4x4 blocks into BGRA32 pictures.
+
+Implements `IVideoCodecDecoder<Mvc2VideoDecoder>`, `IVideoFrameDecoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static Mvc2VideoDecoder Create(MediaStreamInfo stream)` |  |
+| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` | Decodes a complete intra picture; an empty packet supplies no picture. |
+
+#### `Mvc2VideoEncoder`
+
+Encodes independent MVC2 pictures using a frame palette and 4x4 block truncation coding.
+
+Implements `IVideoCodecEncoder<Mvc2VideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Create` | `static Mvc2VideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
+
 #### `MveVideoDecoder`
 
 Decodes Interplay Video (`IMVE`): the 8-bit palettised and 16-bit RGB555 0x11 block codec, plus the older 0x06 and 0x10 page-update video forms carried by MVE.

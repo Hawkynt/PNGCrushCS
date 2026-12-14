@@ -252,7 +252,7 @@ internal static class FFmpegOracle {
   /// layout's stride: 4:2:2 planar is two bytes a pixel, ARGB four, RGB24 three.
   /// </remarks>
   public static (bool Decoded, string Output, byte[] Pictures) TryDecodePicturesAs(
-    string path, int width, int height, int expectedFrames, string pixelFormat, int frameBytes, string? inputFormat = null) {
+    string path, int width, int height, int expectedFrames, string pixelFormat, int frameBytes, string? inputFormat = null, string? inputCodec = null) {
     var raw = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".raw");
 
     try {
@@ -267,6 +267,10 @@ internal static class FFmpegOracle {
       if (!string.IsNullOrEmpty(inputFormat)) {
         startInfo.ArgumentList.Add("-f");
         startInfo.ArgumentList.Add(inputFormat);
+      }
+      if (!string.IsNullOrEmpty(inputCodec)) {
+        startInfo.ArgumentList.Add("-c:v");
+        startInfo.ArgumentList.Add(inputCodec);
       }
       foreach (var argument in new[] {
         "-i", path,
