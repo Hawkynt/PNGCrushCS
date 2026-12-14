@@ -48,6 +48,43 @@ public sealed class VideoServiceTests {
   private static List<byte[]> _Frames(FileInfo file)
     => VideoFormatRegistry.DecodeFrames(new FileInfo(file.FullName)).Select(static f => f.Image.ToRgb24()).ToList();
 
+  [TestCase("VQC1")]
+  [TestCase("VQC2")]
+  public void ViewQuestVideoOpensStepsAndConverts(string tag) {
+    using var scratch = new ScratchFolder("video-vqc");
+    const int width = 32, height = 8;
+    var requested = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("I420"),
+      Width = width, Height = height, TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
+    };
+    var encoder = VideoFormatRegistry.CreateEncoder(requested);
+    var packets = new List<CodedPacket>();
+    foreach (var value in new byte[] { 100, 128, 160 }) {
+      var pixels = new byte[width * height * 3 / 2];
+      Array.Fill(pixels, value);
+      Assert.That(encoder.TryEncode(new RawImage {
+        Width = width, Height = height, Format = PixelFormat.Yuv420P8, PixelData = pixels,
+      }, packets.Count, out var packet), Is.True);
+      packets.Add(packet);
+    }
+    var source = new FileInfo(Path.Combine(scratch.Directory.FullName, "source.avi"));
+    File.WriteAllBytes(source.FullName, VideoFormatRegistry.Mux(VideoFormat.Avi, [encoder.DescribeStream()], packets));
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "vqc.avi"));
+    var result = VideoService.Convert(source, VideoFormat.Avi, CodecTag.FromCharacters(tag), target, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    var video = VideoService.Open(target);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.CodecName, Is.EqualTo("ViewQuest VQC"));
+    Assert.That(video.FrameCount, Is.EqualTo(3));
+    var expected = _Frames(target);
+    Assert.That(video.Frame(2)!.ToRgb24(), Is.EqualTo(expected[2]));
+    Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
+    var converted = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
+    var back = VideoService.Convert(target, VideoFormat.Avi, CodecTag.FromCharacters("I420"), converted, overwrite: false);
+    Assert.That(back.Succeeded, Is.True, back.Message);
+    Assert.That(_Frames(converted), Has.Count.EqualTo(3));
+  }
+
   [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");

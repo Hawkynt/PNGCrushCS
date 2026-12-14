@@ -1016,7 +1016,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | VDOWave (VDOM/VDOW) | Codec | `VDOM`, `VDOW` | decode + encode | missing | low | [#1495](https://github.com/Hawkynt/PNGCrushCS/issues/1495) |
 | VGM Video / VideoGramPiX (VGMV, VTLP, VGPX) | Codec | `VGMV`, `VTLP`, `VGPX` | decode + encode | missing | low | [#1497](https://github.com/Hawkynt/PNGCrushCS/issues/1497) |
 | Vianet LSVX / LSVM | Codec | `LSVX`, `LSVM` | decode + encode | missing | low | [#1498](https://github.com/Hawkynt/PNGCrushCS/issues/1498) |
-| ViewQuest VQC | Codec | `.avi` | decode + encode | missing | low | [#1500](https://github.com/Hawkynt/PNGCrushCS/issues/1500) |
+| ViewQuest VQC | Codec | `.avi` | decode + encode | partial | low | [#1500](https://github.com/Hawkynt/PNGCrushCS/issues/1500) |
 | ViVD | Codec | `ViVD` | decode + encode | missing | low | [#1501](https://github.com/Hawkynt/PNGCrushCS/issues/1501) |
 | VSS Codec Light (VSSV) | Codec | `VSSV` | decode + encode | missing | low | [#1503](https://github.com/Hawkynt/PNGCrushCS/issues/1503) |
 | VSS Wavelet Video Codec (VSSW) | Codec | `VSSW` | decode + encode | missing | low | [#1504](https://github.com/Hawkynt/PNGCrushCS/issues/1504) |
