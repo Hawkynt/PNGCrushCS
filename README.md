@@ -106,6 +106,27 @@ The screenshot is not maintained by hand. Every pull request from a branch of th
 
 NativeForms has no capture of its own, so `--screenshot` goes to the platform. On Windows it asks the window itself to draw into a bitmap (`PrintWindow`), which is the window whether or not it is in front; on X11 it reads the screen with `XGetImage`, where the job runs against a headless server with a single client. It refuses rather than writing a picture it cannot vouch for: a flat-colour capture is retried and then reported as a failure, Wayland is rejected outright because a client cannot read back a compositor's screen, and where the screen has to be read the rectangle is declined unless the window in front of it belongs to this process.
 
+### Running it
+
+Each release and nightly carries the viewer as one natively compiled executable per platform, with no .NET installation and nothing beside it: `PNGCrushCS-Viewer-win-x64.exe` and `-win-arm64.exe`, `-linux-x64` and `-linux-arm64`, and `-macos-universal` (Apple silicon and Intel in one file). The Linux and macOS executables come in a `.tar.gz` only so that the executable bit survives the download.
+
+| Platform | Needs |
+| --- | --- |
+| Windows | Windows 10 or later. |
+| Linux | glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora 36 and newer) and GTK 3 (`libgtk-3-0` / `gtk3`), which every GTK desktop already has. ICU is used when present for local number formats; without it the viewer runs with invariant formatting. |
+| macOS | A macOS release .NET 10 supports. The executable is ad-hoc signed, not notarised: a downloaded copy is quarantined by Gatekeeper until it is cleared with `xattr -d com.apple.quarantine Crush.Viewer` or opened once from Finder with Open. |
+
+The viewer remembers its window size, the thumbnail browser's width and visibility, **Wrap around**, the slideshow rate and the last folder in a small JSON file. A first run writes it with the defaults, and a file that cannot be read is renamed to `.corrupt` and replaced; neither stops the viewer from starting.
+
+| Where | Settings file |
+| --- | --- |
+| Next to the executable, when `CrushViewer.settings.json` or an empty file named `portable` is there | `CrushViewer.settings.json` (portable use: nothing is written anywhere else) |
+| Linux | `$XDG_CONFIG_HOME/CrushViewer/settings.json`, else `~/.config/CrushViewer/settings.json` |
+| Windows | `%APPDATA%\CrushViewer\settings.json` |
+| macOS | `~/Library/Application Support/CrushViewer/settings.json` |
+
+The thumbnail cache is not settings and stays in the user's cache folder (`$XDG_CACHE_HOME` or `~/.cache`, `~/Library/Caches`, the local application data folder) in portable use too.
+
 ## ⌨️ CLI usage
 
 ```bash
@@ -134,7 +155,7 @@ Every optimizer follows the same basic pipeline:
 
 ## 🤖 CI
 
-`ci.yml` is the merge gate and runs on pull requests only — nothing runs on a push to `main`, because a pull request has to be green to merge and re-running the same matrix on the merge commit proves nothing. The same pull-request run also builds the viewer on all three operating systems and refreshes the README screenshot. A push to a working branch gets only `smoke.yml`, the fast tier on one runner. `coverage.yml` reports coverage on a daily schedule, gating nobody. `release.yml` handles coordinated releases and NuGet publishing. Version stamping is performed by `.github/workflows/scripts/version.pl --stamp` during CI.
+`ci.yml` is the merge gate and runs on pull requests only — nothing runs on a push to `main`, because a pull request has to be green to merge and re-running the same matrix on the merge commit proves nothing. The same pull-request run also compiles the viewer natively on Windows, Linux and macOS (x64 and arm64 each), starts every executable from an empty folder and refreshes the README screenshot. A push to a working branch gets only `smoke.yml`, the fast tier on one runner. `coverage.yml` reports coverage on a daily schedule, gating nobody. `release.yml` handles coordinated releases and NuGet publishing. Version stamping is performed by `.github/workflows/scripts/version.pl --stamp` during CI.
 
 Stable releases are manual. Nightlies are built from `main`, which only ever receives merges of green pull requests. The pipeline is documented in full in [`.github/workflows/README.md`](.github/workflows/README.md).
 
@@ -222,6 +243,10 @@ dotnet run --project Crush.Image -- auto -i input.png -o output.png
 
 # Run the viewer
 dotnet run --project Crush.Viewer -- input.png
+
+# Compile the viewer to one native executable (needs the platform's C toolchain: clang and zlib on
+# Linux, Xcode's command-line tools on macOS, Visual Studio's C++ build tools on Windows)
+dotnet publish Crush.Viewer -c Release -r linux-x64   # or win-x64, osx-arm64, ...
 ```
 
 The cross-repo links are conditional; consumers of the published packages do not need the sibling checkout.

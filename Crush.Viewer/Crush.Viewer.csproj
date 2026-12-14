@@ -4,12 +4,28 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <Description>Cross-platform image browser, viewer, converter, and page assembler for the PNGCrushCS format suite.</Description>
-    <PublishSingleFile Condition="'$(OS)' == 'Windows_NT'">true</PublishSingleFile>
-    <SelfContained Condition="'$(OS)' == 'Windows_NT'">true</SelfContained>
-    <RuntimeIdentifier Condition="'$(OS)' == 'Windows_NT' And '$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
-    <EnableCompressionInSingleFile Condition="'$(OS)' == 'Windows_NT'">true</EnableCompressionInSingleFile>
-    <IncludeNativeLibrariesForSelfExtract Condition="'$(OS)' == 'Windows_NT'">true</IncludeNativeLibrariesForSelfExtract>
-    <EnableSingleFileBundle Condition="'$(OS)' == 'Windows_NT'">true</EnableSingleFileBundle>
+  </PropertyGroup>
+
+  <!-- Shipped as one native executable per platform: `dotnet publish -c Release -r <rid>` compiles
+       the viewer, the format libraries, the toolkit and the runtime ahead of time into a single file
+       that needs no .NET installation and nothing beside it. A plain `dotnet build` stays an ordinary
+       JIT build for debugging; only publish does the native compile.
+
+       Trim and AOT warnings fail the publish rather than scroll past: each one is a code path that
+       works under the JIT and throws in the shipped executable, which is exactly how every quantizer
+       once failed there while the tests stayed green. TrimmerSingleWarn is off so a warning names its
+       call site instead of collapsing into one line per assembly.
+
+       Speed over size: the viewer is judged on how fast it decodes and draws. Stack traces stay in,
+       because a crash report without them is no report, and so do the framework's exception
+       messages (UseSystemResourceKeys), because the viewer shows them to the user. -->
+  <PropertyGroup>
+    <PublishAot>true</PublishAot>
+    <IlcTreatWarningsAsErrors>true</IlcTreatWarningsAsErrors>
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    <OptimizationPreference>Speed</OptimizationPreference>
+    <PublishDocumentationFiles>false</PublishDocumentationFiles>
+    <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
   </PropertyGroup>
 
   <!-- One toolkit, three backends. The backend packages are registered explicitly in Program and
@@ -40,6 +56,30 @@
     <ProjectReference Include="..\Hawkynt.ColorProcessing.Adapter\Hawkynt.ColorProcessing.Adapter.csproj" />
   </ItemGroup>
 
-  <Import Project="..\build\SingleFileBundle.targets" />
+  <!-- The colour library (System.Drawing.Extensions) is compiled against the net8.0 build of
+       Backports 1.0.0.1347, which the adapter copies into the build output over the older package
+       the format libraries reference. Publish resolves the package's copy instead, and its polyfills
+       are not the same set: the native compiler stops at the first member the colour library calls
+       that the older copy lacks. Hand publish the copy the build runs with. -->
+  <Target Name="_PublishColourLibraryBackports" AfterTargets="_ComputeResolvedCopyLocalPublishAssets">
+    <PropertyGroup>
+      <_ColourLibraryBackports>$([MSBuild]::EnsureTrailingSlash('$(NuGetPackageRoot)'))frameworkextensions.backports/1.0.0.1347/lib/net8.0/Backports.dll</_ColourLibraryBackports>
+    </PropertyGroup>
+    <ItemGroup>
+      <_PackageBackports Include="@(_ResolvedCopyLocalPublishAssets)" Condition="'%(Filename)%(Extension)' == 'Backports.dll'" />
+      <_ResolvedCopyLocalPublishAssets Remove="@(_PackageBackports)" />
+      <_ResolvedCopyLocalPublishAssets Include="$(_ColourLibraryBackports)" DestinationSubPath="Backports.dll" AssetType="runtime" />
+    </ItemGroup>
+  </Target>
+
+  <!-- Publish leaves the native executable and its debug symbols (.dbg, .pdb or .dSYM) and nothing
+       else. What the managed pipeline would otherwise copy beside it - the libraries' documentation
+       and symbol files, the colour library's Backports.dll - is already compiled into the executable
+       and would only suggest that it needs them. -->
+  <Target Name="_PublishOnlyTheExecutable" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(PublishAot)' == 'true'">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.dll' Or '%(Extension)' == '.pdb' Or '%(Extension)' == '.xml' Or '%(Extension)' == '.json'" />
+    </ItemGroup>
+  </Target>
 
 </Project>
