@@ -35,6 +35,12 @@ internal sealed class H263PictureHeader {
   /// <summary>Whether Annex F four-vector prediction and overlapped motion compensation are active.</summary>
   internal bool UsesAdvancedPrediction { get; init; }
 
+  /// <summary>
+  /// Intel H.263 pictures use INTER4V without switching Annex F on; FFmpeg's decoder honours them, and
+  /// only the overlapped prediction stays tied to the Annex F flag.
+  /// </summary>
+  internal bool AllowsFourVectorsWithoutAdvancedPrediction { get; init; }
+
   /// <summary>Intel PB syntax: zero for ordinary pictures, one for baseline PB, two for extended PB.</summary>
   internal int IntelPbMode { get; init; }
 
@@ -218,6 +224,7 @@ internal sealed class H263PictureHeader {
       AllowsVectorsOutsidePicture = unrestricted || advanced || filter,
       UsesExtendedMotionVectorRange = unrestricted,
       UsesAdvancedPrediction = advanced,
+      AllowsFourVectorsWithoutAdvancedPrediction = true,
       IntelPbMode = pbMode,
       IntelTrb = trb,
       IntelDbquant = dbquant,

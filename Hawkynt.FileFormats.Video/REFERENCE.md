@@ -2850,6 +2850,35 @@ Implements `IVideoCodecEncoder<Ipj2VideoEncoder>`, `IVideoPacketEncoder`.
 | `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
 | `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
 
+#### `IntelH263VideoDecoder`
+
+Decodes Intel's pre-standard H.263 picture headers and shared H.263 macroblocks.
+
+Implements `IVideoCodecDecoder<IntelH263VideoDecoder>`, `IVideoFrameDecoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static IntelH263VideoDecoder Create(MediaStreamInfo stream)` |  |
+| `Flush` | `IEnumerable<RawImage> Flush()` | Returns a pending P picture if the stream ended without its display packet. |
+| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
+#### `IntelH263VideoEncoder`
+
+Encodes lossy Intel H.263 I/P pictures using the shared H.263 macroblock writer.
+
+Implements `IVideoCodecEncoder<IntelH263VideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Create` | `static IntelH263VideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `Flush` | `IEnumerable<CodedPacket> Flush()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
+
 #### `IyuvVideoDecoder`
 
 Decodes IYUV: uncompressed 4:2:0 YUV, three separate planes, and nothing else.

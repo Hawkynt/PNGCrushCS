@@ -5,6 +5,8 @@ using FileFormat.Core;
 namespace FileFormat.Codecs;
 
 /// <summary>Encodes lossy Intel H.263 I/P pictures using the shared H.263 macroblock writer.</summary>
+/// <remarks>FFmpeg decodes the AVI it writes to within one quantisation step of the source.</remarks>
+[VerifiedBy(ConformanceOracle.FFmpeg)]
 public sealed class IntelH263VideoEncoder : IVideoCodecEncoder<IntelH263VideoEncoder> {
 
   private readonly H263VideoEncoder _encoder;
