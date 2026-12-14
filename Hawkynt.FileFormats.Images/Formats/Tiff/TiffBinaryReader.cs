@@ -182,13 +182,7 @@ internal static class TiffBinaryReader {
     // Build color map
     byte[]? colorMap = null;
     if (photometric == TiffConstants.PhotometricPalette && colorMapRed != null) {
-      var paletteSize = 1 << bitsPerSample;
-      colorMap = new byte[paletteSize * 3];
-      for (var i = 0; i < paletteSize && i < colorMapRed.Length; ++i) {
-        colorMap[i * 3] = (byte)(colorMapRed[i] / 257);
-        colorMap[i * 3 + 1] = (byte)(colorMapGreen![i] / 257);
-        colorMap[i * 3 + 2] = (byte)(colorMapBlue![i] / 257);
-      }
+      colorMap = TiffReader.NarrowColorMap(colorMapRed, colorMapGreen!, colorMapBlue!, 1 << bitsPerSample);
     }
 
     // A min-is-white picture stores nought for white, which is the opposite of everything

@@ -177,13 +177,7 @@ public static class TiffReader {
         var redMap = cmField[0].ToUShortArray();
         var greenMap = cmField[1].ToUShortArray();
         var blueMap = cmField[2].ToUShortArray();
-        var paletteSize = 1 << bitsPerSample;
-        colorMap = new byte[paletteSize * 3];
-        for (var i = 0; i < paletteSize && i < redMap.Length; ++i) {
-          colorMap[i * 3] = (byte)(redMap[i] / 257);
-          colorMap[i * 3 + 1] = (byte)(greenMap[i] / 257);
-          colorMap[i * 3 + 2] = (byte)(blueMap[i] / 257);
-        }
+        colorMap = NarrowColorMap(redMap, greenMap, blueMap, 1 << bitsPerSample);
       }
     }
 
@@ -316,5 +310,30 @@ public static class TiffReader {
       return TiffColorMode.Rgb;
 
     return TiffColorMode.Original;
+  }
+
+  /// <summary>Turns a TIFF colormap's three 16-bit channels into 8-bit RGB triples the way libtiff does.</summary>
+  /// <remarks>
+  /// libtiff keeps the high byte of each entry rather than rounding, so an entry that is not a
+  /// multiple of 257 lands on the lower of its two neighbours, and it takes a map whose entries all
+  /// fit in a byte for one written by old software that stored 8-bit values, which it uses as they
+  /// are. Narrowing differently gives a palette picture colours one step away from every other
+  /// TIFF reader built on libtiff.
+  /// </remarks>
+  internal static byte[] NarrowColorMap(ushort[] red, ushort[] green, ushort[] blue, int paletteSize) {
+    var count = Math.Min(paletteSize, Math.Min(red.Length, Math.Min(green.Length, blue.Length)));
+    var shift = 0;
+    for (var i = 0; i < count && shift == 0; ++i)
+      if (red[i] > byte.MaxValue || green[i] > byte.MaxValue || blue[i] > byte.MaxValue)
+        shift = 8;
+
+    var colorMap = new byte[paletteSize * 3];
+    for (var i = 0; i < count; ++i) {
+      colorMap[i * 3] = (byte)(red[i] >> shift);
+      colorMap[i * 3 + 1] = (byte)(green[i] >> shift);
+      colorMap[i * 3 + 2] = (byte)(blue[i] >> shift);
+    }
+
+    return colorMap;
   }
 }
