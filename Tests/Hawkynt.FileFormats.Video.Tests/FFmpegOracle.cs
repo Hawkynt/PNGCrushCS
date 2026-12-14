@@ -438,6 +438,7 @@ internal static class FFmpegOracle {
                  || _IsNcReachingTheEndOfItsFile(line)
                  || _IsPvaReachingTheEndOfItsFile(line)
                  || _IsIdcinReachingTheEndOfItsFile(line)
+                 || _IsIv8ReachingTheEndOfItsFile(line)
                  || (isFilmstrip && _IsFilmstripTrailerReadAsPacket(line));
       lastDropped = drop;
       if (!drop)
@@ -510,6 +511,14 @@ internal static class FFmpegOracle {
   /// </summary>
   private static bool _IsNcReachingTheEndOfItsFile(string line)
     => _IsFromDemuxer(line, "nc") && _IsDemuxerGivingUpAtTheEnd(line);
+
+  /// <summary>
+  /// The EOF line FFmpeg's IndigoVision 8000 demuxer prints on every valid file: <c>read_packet</c>
+  /// reads the next record header without testing <c>avio_feof</c>, finds a size below twelve past the
+  /// last record and returns <c>-1</c>, which the demux thread reports as <c>EPERM</c>.
+  /// </summary>
+  private static bool _IsIv8ReachingTheEndOfItsFile(string line)
+    => _IsFromDemuxer(line, "iv8") && line.EndsWith("Error during demuxing: Operation not permitted", StringComparison.Ordinal);
 
   /// <summary>
   /// The EOF lines FFmpeg's TechnoTrend PVA demuxer prints on every valid file: <c>read_part_of_packet</c>

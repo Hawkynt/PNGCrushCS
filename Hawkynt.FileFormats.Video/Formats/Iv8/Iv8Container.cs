@@ -89,6 +89,10 @@ public sealed class Iv8Container : IVideoContainerReader<Iv8Container> {
 
     while (position < data.Length) {
       if (!_TryReadHeader(data.Span[position..], out var header)) {
+        // A recording cut off inside its last record ends there, dropping the unfinished frame.
+        if (_IsCutOffRecord(data.Span[position..]))
+          yield break;
+
         fragments.Clear();
         frameLength = 0;
         var recovered = _FindFrameStart(data.Span, position + 1);
@@ -137,8 +141,8 @@ public sealed class Iv8Container : IVideoContainerReader<Iv8Container> {
       yield return new(0, frame, PresentationTimestamp: pts, IsKeyFrame: key, FragmentOffsets: offsets);
     }
 
-    if (fragments.Count != 0)
-      throw new InvalidDataException("Unfinished IV8 video frame at end of recording.");
+    // Fragments without the end-of-frame record are what a recording cut off mid-frame leaves; the
+    // unfinished picture is dropped, as FFmpeg flags its copy of it corrupt.
   }
 
   public static IEnumerable<CodedPacket> ReadPackets(Iv8Container container, int streamIndex)
@@ -164,6 +168,15 @@ public sealed class Iv8Container : IVideoContainerReader<Iv8Container> {
     header = new(type, length, BinaryPrimitives.ReadUInt16BigEndian(data[4..]),
       BinaryPrimitives.ReadInt32BigEndian(data[8..]));
     return true;
+  }
+
+  private static bool _IsCutOffRecord(ReadOnlySpan<byte> rest) {
+    if (rest.Length < 4)
+      return true;
+
+    var type = BinaryPrimitives.ReadUInt16BigEndian(rest);
+    var length = BinaryPrimitives.ReadUInt16BigEndian(rest[2..]) - 12;
+    return type is _VIDEO or _SKIPPED && length > 0 && length > rest.Length - _HEADER_SIZE;
   }
 
   private static int _FindFrameStart(ReadOnlySpan<byte> data, int start) {

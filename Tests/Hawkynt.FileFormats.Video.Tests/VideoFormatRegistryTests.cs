@@ -273,13 +273,16 @@ public sealed class VideoFormatRegistryTests {
   [Test]
   [Category("Unit")]
   public void EveryContainerWithAMuxerCanBeWrittenByNameAtRunTime() {
-    // Every container the README ticks Mux for has a writer type, and the generator joins each to
-    // its reader; a container without one would leave this list.
-    var unwritable = VideoFormatRegistry.AllFormats.Where(static e => !e.SupportsWrite).Select(static e => e.Name).ToList();
+    // The generator gives every muxer its own enum member, the reader's name plus "Writer", and joins
+    // it to its reader. Every container with such a member must be writable by name; a container whose
+    // issue rules writing out has none and must not be offered as an output format.
+    var formats = VideoFormatRegistry.AllFormats.ToArray();
+    var expected = formats.Where(static e => Enum.IsDefined(typeof(VideoFormat), e.Name + "Writer"))
+      .Select(static e => e.Format).ToArray();
     Assert.Multiple(() => {
-      Assert.That(unwritable, Is.EquivalentTo(VideoFormatRegistry.AllFormats
-        .Where(static e => !Enum.IsDefined(typeof(VideoFormat), e.Name + "Writer")).Select(static e => e.Name)));
-      Assert.That(VideoFormatRegistry.WritableFormats.Count(), Is.EqualTo(VideoFormatRegistry.AllFormats.Count() - unwritable.Count));
+      Assert.That(formats.Where(static e => e.SupportsWrite).Select(static e => e.Format), Is.EquivalentTo(expected));
+      Assert.That(VideoFormatRegistry.WritableFormats.Select(static e => e.Format), Is.EquivalentTo(expected));
+      Assert.That(formats.Where(static e => e.MuxFiles != null).Select(static e => e.Format), Is.EquivalentTo(expected));
     });
   }
 

@@ -73,9 +73,11 @@ public sealed class Iv8ContainerTests {
     Assert.That(() => Iv8Container.FromBytes(new byte[64]), Throws.TypeOf<InvalidDataException>());
     var valid = _Record(257, 0x80E0, 0, [0, 0, 1, 0xB6, 0x10]);
     Assert.That(() => Iv8Container.FromBytes(valid[..^1]), Throws.TypeOf<InvalidDataException>());
+    // A recording cut off mid-frame, or inside its last record, ends with the last whole frame.
     byte[] unfinished = [.. valid, .. _Record(257, 0x8060, 5, [0])];
-    var container = Iv8Container.FromBytes(unfinished);
-    Assert.That(() => Iv8Container.ReadPackets(container).ToArray(), Throws.TypeOf<InvalidDataException>());
+    Assert.That(Iv8Container.ReadPackets(Iv8Container.FromBytes(unfinished)).Count(), Is.EqualTo(1));
+    byte[] cutOff = [.. valid, .. _Record(257, 0x80E0, 5, [0, 0, 1, 0xB6, 0x50])[..^2]];
+    Assert.That(Iv8Container.ReadPackets(Iv8Container.FromBytes(cutOff)).Count(), Is.EqualTo(1));
     var invalid = _Record(257, 0x80E0, 0, [1]);
     invalid[3] = 12;
     Assert.That(() => Iv8Container.FromBytes(invalid), Throws.TypeOf<InvalidDataException>());
@@ -175,5 +177,24 @@ public sealed class Iv8ContainerTests {
     }
 
     return (b << 16) | a;
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void DamagedRecordingsAreReadOrRefusedCleanly() {
+    byte[] bytes = [.. _Record(257, 0x8060, 0, [0, 0, 1, 0xB6, 0x10, 1, 2]), .. _Record(258, 0x0000, 0, [9, 9, 9]),
+      .. _Record(257, 0x80E0, 0, [3, 4]), .. _Record(257, 0x80E0, 3600, [0, 0, 1, 0xB6, 0x50])];
+    MalformedInputProbe.Run(bytes, static data => {
+      foreach (var packet in Iv8Container.ReadPackets(Iv8Container.FromBytes(data)))
+        _ = packet.Data.Length;
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void Iv8IsReadOnlyAndMuxingIsRefusedByName() {
+    Assert.That(VideoFormatRegistry.GetEntry(VideoFormat.Iv8)!.SupportsWrite, Is.False);
+    Assert.That(() => VideoFormatRegistry.Mux(VideoFormat.Iv8, [], []),
+      Throws.TypeOf<NotSupportedException>().With.Message.Contains("Iv8"));
   }
 }
