@@ -10773,6 +10773,31 @@ Implements `IVideoContainerReader<MagicLanternDiffContainer>`, `IVideoFormatMeta
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(MagicLanternDiffContainer container, int streamIndex)` |  |
 | `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(MagicLanternDiffContainer container)` |  |
 
+### Namespace `FileFormat.Lmlm4`
+
+[`Lmlm4Container`](#lmlm4container)
+
+#### `Lmlm4Container`
+
+Reads block-aligned Linux Media Labs MPEG-4 capture-card recordings.
+
+Implements `IVideoContainerReader<Lmlm4Container>`, `IVideoFormatMetadata<Lmlm4Container>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ChannelNumbers` | `IReadOnlyList<ushort> ChannelNumbers { get; }` | The recorder channel number for each stream index. |
+| `Data` | `ReadOnlyMemory<byte> Data { get; }` | The original recorder bytes, including packet headers and alignment padding. |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `FromBytes` | `static Lmlm4Container FromBytes(byte[] data)` |  |
+| `FromFile` | `static Lmlm4Container FromFile(FileInfo file)` |  |
+| `FromSpan` | `static Lmlm4Container FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `Metadata` | `static VideoMetadata Metadata(Lmlm4Container container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(Lmlm4Container container)` | Walks complete records in file order, returning views onto the original coded bytes. |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(Lmlm4Container container, int streamIndex)` |  |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(Lmlm4Container container)` |  |
+
 ### Namespace `FileFormat.Matroska`
 
 [`MatroskaContainer`](#matroskacontainer) · [`MatroskaReader`](#matroskareader) · [`MatroskaWriter`](#matroskawriter)

@@ -80,9 +80,28 @@ public sealed class Lmlm4ContainerTests {
 
   [Test]
   [Category("Unit")]
-  public void TruncatedFinalRecordIsRejected() {
+  public void RecordingCutOffInsideItsLastRecordEndsThere() {
+    // FFmpeg's FATE sample LMLM4_CIFat30fps.divx ends this way: a recorder stopped mid-write.
     byte[] file = [.. _Record(0, _I), .. _Record(1, _P).AsSpan(0, 10)];
+    var packets = Lmlm4Container.ReadPackets(Lmlm4Container.FromBytes(file)).ToArray();
+    Assert.That(packets.Select(static p => p.Data.ToArray()), Is.EqualTo(new[] { _I }));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GarbageAfterTheLastRecordIsRejected() {
+    byte[] file = [.. _Record(0, _I), .. new byte[] { 0x12, 0x34, 0x56, 0x78, 0x9A, 0xBC, 0xDE, 0xF0, 1, 2 }];
     Assert.Throws<InvalidDataException>(() => Lmlm4Container.ReadPackets(Lmlm4Container.FromBytes(file)).ToArray());
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void DamagedRecordingsAreReadOrRefusedCleanly() {
+    byte[] file = [.. _Record(0, _I), .. _Record(4, _AUDIO), .. _Record(1, _P), .. _Record(2, _B, channel: 1)];
+    MalformedInputProbe.Run(file, static bytes => {
+      foreach (var packet in Lmlm4Container.ReadPackets(Lmlm4Container.FromBytes(bytes)))
+        _ = packet.Data.Length;
+    });
   }
 
   [Test]
@@ -150,8 +169,12 @@ public sealed class Lmlm4ContainerTests {
       // Let the independent encoder supply real audio bytes rather than making up a frame body.
       StreamingOracle.FFmpeg(dir.FullName, "-f lavfi -i sine=frequency=440:sample_rate=48000 -frames:a 3 -c:a mp2 -b:a 128k -f mp2 audio.mp2");
       var audioPath = Path.Combine(dir.FullName, "audio.mp2");
+      // FFmpeg releases differ in how many frames "-frames:a 3" flushes; keep exactly the first three.
       var audio = File.ReadAllBytes(audioPath);
-      Assert.That(audio, Has.Length.EqualTo(3 * 384));
+      Assert.That(audio.Length, Is.GreaterThanOrEqualTo(3 * 384));
+      Assert.That(audio.Length % 384, Is.Zero);
+      audio = audio[..(3 * 384)];
+      File.WriteAllBytes(audioPath, audio);
 
       var recording = new System.Collections.Generic.List<byte>();
       for (var i = 0; i < rawPackets.Length; ++i) {
@@ -213,5 +236,8 @@ public sealed class Lmlm4ContainerTests {
     Assert.That(entry, Is.Not.Null);
     Assert.That(entry!.Mux, Is.Null);
     Assert.That(entry.AllExtensions, Is.EqualTo(new[] { ".lmlm4" }));
+    Assert.That(entry.SupportsWrite, Is.False);
+    Assert.That(() => VideoFormatRegistry.Mux(VideoFormat.Lmlm4, [], []),
+      Throws.TypeOf<NotSupportedException>().With.Message.Contains("Lmlm4"));
   }
 }
