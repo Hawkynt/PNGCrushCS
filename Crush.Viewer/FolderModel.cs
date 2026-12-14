@@ -149,19 +149,26 @@ internal sealed class FolderModel {
   /// The header reads run in parallel: a folder holding a few hundred files a reader does not claim
   /// costs one small read each, and doing them one after another is what would make opening such a
   /// folder feel slow. <c>AsOrdered</c> is deliberately absent — the sort that follows decides the
-  /// order, so the partitions may finish in any order they like.
+  /// order, so the partitions may finish in any order they like. The sort itself runs on the result
+  /// rather than inside the parallel query: the parallel <c>OrderBy</c> recurses through generic
+  /// types the native-code compiler cannot finish expanding, and would throw at run time there.
+  /// Names the natural order calls equal (<c>a01</c>, <c>a1</c>) fall back to ordinal order, so the
+  /// listing does not depend on which partition finished first.
   /// </remarks>
   private static FileInfo[] _Enumerate(DirectoryInfo folder) {
     if (!folder.Exists)
       return [];
 
     try {
-      return folder
+      var files = folder
         .EnumerateFiles()
         .AsParallel()
         .Where(IsReadable)
-        .OrderBy(f => f.Name, NaturalStringComparer.Instance)
         .ToArray();
+      Array.Sort(files, static (a, b) => NaturalStringComparer.Instance.Compare(a.Name, b.Name) is var order and not 0
+        ? order
+        : string.CompareOrdinal(a.Name, b.Name));
+      return files;
     } catch (UnauthorizedAccessException) {
       return [];
     } catch (IOException) {

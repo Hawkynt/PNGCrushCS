@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using System.IO;
 using System.Runtime;
+using System.Runtime.InteropServices;
 using FileFormat.Core;
 using Hawkynt.FileFormats.Images;
 using Hawkynt.NativeForms;
@@ -16,6 +17,7 @@ internal static class Program {
 
   [STAThread]
   public static int Main(string[] args) {
+    _UseInvariantCultureWithoutIcu();
     BackendRegistry.Register(new Win32Backend());
     BackendRegistry.Register(new GtkBackend());
     BackendRegistry.Register(new CocoaBackend());
@@ -54,6 +56,66 @@ internal static class Program {
     }
   }
 
+  /// <summary>Runs without culture data rather than not at all on a Linux machine that has no ICU.</summary>
+  /// <remarks>
+  /// <para>
+  /// The runtime takes its culture data from the system's ICU on Linux and refuses to start without
+  /// it unless invariant mode was asked for. The viewer ships as one executable meant to run on any
+  /// desktop, and a minimal one may not carry ICU; showing sizes with a decimal point rather than the
+  /// local decimal comma is a far smaller loss than not opening. Where ICU is present nothing
+  /// changes.
+  /// </para>
+  /// <para>
+  /// This has to run before anything touches a culture, because the runtime decides the mode once,
+  /// on first use. The probe mirrors the runtime's own: an explicit CLR_ICU_VERSION_OVERRIDE is the
+  /// only version it will load, otherwise the unversioned name and then the major versions it knows.
+  /// Windows and macOS always have ICU (or NLS) and are left alone.
+  /// </para>
+  /// </remarks>
+  private static void _UseInvariantCultureWithoutIcu() {
+    if (!OperatingSystem.IsLinux() && !OperatingSystem.IsFreeBSD())
+      return;
+
+    if (AppContext.TryGetSwitch("System.Globalization.Invariant", out var invariant) && invariant)
+      return;
+
+    if (Environment.GetEnvironmentVariable("DOTNET_SYSTEM_GLOBALIZATION_INVARIANT") is { } variable
+        && (variable == "1" || variable.Equals("true", StringComparison.OrdinalIgnoreCase)))
+      return;
+
+    if (!_HasIcu())
+      AppContext.SetSwitch("System.Globalization.Invariant", true);
+  }
+
+  private static bool _HasIcu() {
+    var pinned = Environment.GetEnvironmentVariable("CLR_ICU_VERSION_OVERRIDE");
+    if (!string.IsNullOrEmpty(pinned))
+      return _CanLoad($"libicuuc.so.{pinned}") || _CanLoad($"libicuuc.so.{pinned.Split('.')[0]}");
+
+    if (_CanLoad("libicuuc.so"))
+      return true;
+
+    // The runtime accepts 50 to 255. Today's distributions carry a version in the seventies, so the
+    // two-digit range is walked first and newest first, which stops after a handful of attempts.
+    for (var major = 99; major >= 50; --major)
+      if (_CanLoad($"libicuuc.so.{major}"))
+        return true;
+
+    for (var major = 100; major <= 255; ++major)
+      if (_CanLoad($"libicuuc.so.{major}"))
+        return true;
+
+    return false;
+  }
+
+  private static bool _CanLoad(string library) {
+    if (!NativeLibrary.TryLoad(library, out var handle))
+      return false;
+
+    NativeLibrary.Free(handle);
+    return true;
+  }
+
   private static int _NoBackend(string reason, ViewerLaunchOptions options) {
     Console.Error.WriteLine($"No user-interface backend supports this platform: {reason}.");
     if (!options.SmokeTest)
@@ -69,7 +131,10 @@ internal static class Program {
     if (options.Benchmark)
       return _RunBenchmark(backend, options);
 
-    var shell = new ViewerShell(backend);
+    // Only a window somebody uses remembers anything: the settings are read (and written with the
+    // defaults on a first run) here, never for a capture or a benchmark, which must start the same
+    // way every time whatever the last interactive session left behind.
+    var shell = new ViewerShell(backend, ViewerSettingsStore.ForThisProgram());
     _SelectTab(shell, options);
     if (options.InitialPath != null)
       shell.Load += (_, _) => shell.OpenPath(options.InitialPath);

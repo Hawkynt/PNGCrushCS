@@ -3,6 +3,9 @@
     <TargetFramework>net8.0</TargetFramework>
     <IsPackable>false</IsPackable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- The colour library's net8.0 asset claims Windows for the sake of its Bitmap glue; see the
+         adapter's project file. -->
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
@@ -38,15 +41,13 @@
        colour library too in order to name a ditherer at compile time. -->
   <ItemGroup>
     <Reference Include="System.Drawing.Extensions">
-      <HintPath>$(FrameworkExtensionsPackageRoot)frameworkextensions.system.drawing/1.0.1.1347/lib/netcoreapp3.1/System.Drawing.Extensions.dll</HintPath>
+      <HintPath>$(FrameworkExtensionsPackageRoot)frameworkextensions.system.drawing/1.0.1.1347/lib/net8.0-windows7.0/System.Drawing.Extensions.dll</HintPath>
     </Reference>
 
-    <!-- The netcoreapp3.1 asset of Backports, not the net8.0 one. The colour library was compiled
-         against the older target, where the polyfills its inner loops call are real types; on a
-         modern runtime those APIs exist in the framework, so that build of Backports drops them and
-         the calls fail to bind at run time. Pinning the asset keeps the two in step. -->
+    <!-- The same assets the adapter takes (see its project file for why the net8.0 ones): the
+         Backports build the colour library was compiled against, so every member it calls exists. -->
     <Reference Include="Backports">
-      <HintPath>$(FrameworkExtensionsPackageRoot)frameworkextensions.backports/1.0.0.1347/lib/netcoreapp3.1/Backports.dll</HintPath>
+      <HintPath>$(FrameworkExtensionsPackageRoot)frameworkextensions.backports/1.0.0.1347/lib/net8.0/Backports.dll</HintPath>
       <Private>true</Private>
     </Reference>
   </ItemGroup>
