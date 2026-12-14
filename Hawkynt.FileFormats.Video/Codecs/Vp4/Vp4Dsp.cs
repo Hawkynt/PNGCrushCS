@@ -29,7 +29,7 @@ internal static class Vp4Dsp {
   internal static void Idct(byte[] plane, int offset, int stride, short[] block, bool add) {
     unchecked {
       for (var i = 0; i < 8; ++i) {
-        if ((block[i] | block[8 + i] | block[16 + i] | block[24 + i] | block[32 + i] | block[40 + i] | block[48 + i] | block[56 + i]) != 0) {
+        if (((ushort)block[i] | (ushort)block[8 + i] | (ushort)block[16 + i] | (ushort)block[24 + i] | (ushort)block[32 + i] | (ushort)block[40 + i] | (ushort)block[48 + i] | (ushort)block[56 + i]) != 0) {
           var a = _M(_C1S7, block[8 + i]) + _M(_C7S1, block[56 + i]);
           var b = _M(_C7S1, block[8 + i]) - _M(_C1S7, block[56 + i]);
           var c = _M(_C3S5, block[24 + i]) + _M(_C5S3, block[40 + i]);
@@ -62,7 +62,7 @@ internal static class Vp4Dsp {
       for (var i = 0; i < 8; ++i) {
         var ip = i * 8;
         var dst = offset + i;
-        if ((block[ip + 1] | block[ip + 2] | block[ip + 3] | block[ip + 4] | block[ip + 5] | block[ip + 6] | block[ip + 7]) != 0) {
+        if (((ushort)block[ip + 1] | (ushort)block[ip + 2] | (ushort)block[ip + 3] | (ushort)block[ip + 4] | (ushort)block[ip + 5] | (ushort)block[ip + 6] | (ushort)block[ip + 7]) != 0) {
           var a = _M(_C1S7, block[ip + 1]) + _M(_C7S1, block[ip + 7]);
           var b = _M(_C7S1, block[ip + 1]) - _M(_C1S7, block[ip + 7]);
           var c = _M(_C3S5, block[ip + 3]) + _M(_C5S3, block[ip + 5]);

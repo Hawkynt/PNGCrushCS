@@ -110,6 +110,7 @@
   <ItemGroup>
     <_InternalsConsumer Include="..\Tests\*\*.csproj" />
     <_InternalsConsumer Include="..\Optimizers\*\*.csproj" />
+    <_InternalsConsumer Include="..\Tools\ViewerBench\ViewerBench.csproj" />
     <InternalsVisibleTo Include="@(_InternalsConsumer->'%(Filename)'->Distinct())" />
     <!--
       The video package's Motion JPEG splitter needs JpegChunkLayout.FirstImageLength. Splitting a

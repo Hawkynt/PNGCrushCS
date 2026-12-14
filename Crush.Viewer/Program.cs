@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.IO;
+using System.Runtime;
 using FileFormat.Core;
 using Hawkynt.FileFormats.Images;
 using Hawkynt.NativeForms;
@@ -20,6 +21,11 @@ internal static class Program {
     BackendRegistry.Register(new CocoaBackend());
 
     var options = ViewerLaunchOptions.Parse(args);
+
+    // Browsing a folder allocates large pictures on a dozen threads at once, and a blocking full
+    // collection then holds the window's thread along with every other. In this mode the collector
+    // does its full collections in the background and blocks only when memory runs short.
+    GCSettings.LatencyMode = GCLatencyMode.SustainedLowLatency;
     if (options.ScreenshotPath == null && Array.IndexOf(args, "--screenshot") >= 0) {
       Console.Error.WriteLine("--screenshot needs a usable file path to write the picture to.");
       return 2;
@@ -60,6 +66,9 @@ internal static class Program {
   }
 
   private static int _RunInteractive(IPlatformBackend backend, ViewerLaunchOptions options) {
+    if (options.Benchmark)
+      return _RunBenchmark(backend, options);
+
     var shell = new ViewerShell(backend);
     _SelectTab(shell, options);
     if (options.InitialPath != null)
@@ -67,6 +76,25 @@ internal static class Program {
 
     if (options.SmokeTest)
       _CloseAfter(shell, 400);
+
+    Application.Run(shell, backend);
+    return 0;
+  }
+
+  /// <summary>Times browsing the folder the command line named, in the real window, and closes.</summary>
+  private static int _RunBenchmark(IPlatformBackend backend, ViewerLaunchOptions options) {
+    if (options.InitialPath == null || !Directory.Exists(options.InitialPath)) {
+      Console.Error.WriteLine("--benchmark needs a folder of pictures to browse.");
+      return 2;
+    }
+
+    var shell = new ViewerShell(backend);
+    ViewerBenchmark.Attach(shell, new(options.InitialPath), report => {
+      if (options.ReportPath != null)
+        File.WriteAllText(options.ReportPath, report);
+
+      shell.Close();
+    });
 
     Application.Run(shell, backend);
     return 0;
@@ -101,12 +129,22 @@ internal static class Program {
       var opened = path;
       shell.Load += (_, _) => shell.OpenPath(opened);
 
-      // Posted rather than run from Load: a command with settings opens a modal dialog, and a modal
-      // loop started before the window's own loop exists never gets to paint.
-      if (options.Command is { } command)
-        shell.Load += (_, _) => shell.BeginInvoke(() => shell.RunCommand(command, options.CommandWithoutAsking));
-      else if (options.RedEyeArea is { } eye)
-        shell.Load += (_, _) => shell.BeginInvoke(() => shell.ReduceRedEye(eye));
+      // Run once the picture is on the canvas, which is after Load now that pictures are decoded off
+      // the window's thread, and posted: a command with settings opens a modal dialog, and a modal
+      // loop started from inside the window's own event never gets to paint.
+      Action? atFirstPicture = options.Command is { } command
+        ? () => shell.RunCommand(command, options.CommandWithoutAsking)
+        : options.RedEyeArea is { } eye
+          ? () => shell.ReduceRedEye(eye)
+          : null;
+      if (atFirstPicture != null) {
+        void OnShown(int _) {
+          shell.PictureShown -= OnShown;
+          shell.BeginInvoke(atFirstPicture);
+        }
+
+        shell.PictureShown += OnShown;
+      }
 
       // The window has to be mapped and painted before the screen holds anything worth reading, and
       // the thumbnail decoder needs a moment to fill the browser, so the capture waits rather than

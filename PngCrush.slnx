@@ -23,6 +23,7 @@
   </Folder>
   <Folder Name="/Tools/">
     <Project Path="Tools/FontBaker/FontBaker.csproj" />
+    <Project Path="Tools/ViewerBench/ViewerBench.csproj" />
   </Folder>
   <Folder Name="/Crush/">
     <Project Path="Crush.Image/Crush.Image.csproj" />

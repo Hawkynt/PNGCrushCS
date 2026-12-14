@@ -58,6 +58,14 @@ public readonly record struct PrismPaintFile : IImageFormatReader<PrismPaintFile
   static VideoMode[] IImageFormatMetadata<PrismPaintFile>.VideoModes => [new("Default", [(IntegerRange.Any, IntegerRange.Any)], [new IntegerRange(2, 256)])];
   static byte[] IImageFormatWriter<PrismPaintFile>.ToBytes(PrismPaintFile file) => PrismPaintWriter.ToBytes(file);
 
+  /// <summary>"PNT\0", then a size and one to eight bitplanes; the extension is shared with MacPaint and DeskMate Paint.</summary>
+  static bool? IImageFormatMetadata<PrismPaintFile>.MatchesSignature(ReadOnlySpan<byte> header)
+    => header.Length >= PlanesOffset + 2
+       && header.StartsWith(Signature)
+       && ((header[WidthOffset] << 8) | header[WidthOffset + 1]) > 0
+       && ((header[HeightOffset] << 8) | header[HeightOffset + 1]) > 0
+       && ((header[PlanesOffset] << 8) | header[PlanesOffset + 1]) is >= 1 and <= 8;
+
   /// <summary>Image width in pixels.</summary>
   public int Width { get; init; }
 

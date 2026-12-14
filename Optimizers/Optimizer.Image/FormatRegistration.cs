@@ -45,7 +45,10 @@ internal static partial class FormatRegistration {
       MatchesSignature: matchSig,
       DetectionPriority: priority,
       VideoModes: T.VideoModes
-    );
+    ) {
+      MatchesContent = data => T.MatchesContent(data),
+      TryParse = _TryParse<T>,
+    };
 
     FormatRegistry.Register(entry);
   }
@@ -80,9 +83,21 @@ internal static partial class FormatRegistration {
       VideoModes: T.VideoModes
     ) {
       TypedWriteCapabilities = typedWriteCapabilities,
+      MatchesContent = data => T.MatchesContent(data),
+      TryParse = _TryParse<T>,
     };
 
     FormatRegistry.Register(entry);
+  }
+
+  /// <summary>Whether the reader accepts the bytes; the parse is discarded.</summary>
+  private static bool _TryParse<T>(byte[] data) where T : IImageFormatReader<T> {
+    try {
+      _ = T.FromSpan(data);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   /// <summary>

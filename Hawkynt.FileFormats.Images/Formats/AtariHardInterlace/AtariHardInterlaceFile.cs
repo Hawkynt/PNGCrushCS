@@ -40,6 +40,11 @@ public readonly record struct AtariHardInterlaceFile
 
   static string IImageFormatMetadata<AtariHardInterlaceFile>.PrimaryExtension => ".hip";
   static string[] IImageFormatMetadata<AtariHardInterlaceFile>.FileExtensions => [".hip", ".hps"];
+
+  /// <summary>Two whole fields of scanlines, with or without the colour registers, or SFDN-packed; anything else under <c>.hip</c> is some other format.</summary>
+  static bool? IImageFormatMetadata<AtariHardInterlaceFile>.MatchesContent(ReadOnlySpan<byte> data)
+    => FileFormat.Core.SfdnDecompressor.IsSfdn(data) || (data.Length / PairStride is >= 1 and <= MaxHeight && data.Length % PairStride is 0 or RegisterBlockSize) ? null : false;
+
   static AtariHardInterlaceFile IImageFormatReader<AtariHardInterlaceFile>.FromSpan(ReadOnlySpan<byte> data)
     => AtariHardInterlaceReader.FromSpan(data);
   static byte[] IImageFormatWriter<AtariHardInterlaceFile>.ToBytes(AtariHardInterlaceFile file)

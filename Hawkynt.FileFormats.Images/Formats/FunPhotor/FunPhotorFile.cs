@@ -17,6 +17,11 @@ public readonly record struct FunPhotorFile
 
   static string IImageFormatMetadata<FunPhotorFile>.PrimaryExtension => ".fpr";
   static string[] IImageFormatMetadata<FunPhotorFile>.FileExtensions => [".fpr"];
+
+  /// <summary>A PNG signature four bytes in.</summary>
+  static bool? IImageFormatMetadata<FunPhotorFile>.MatchesSignature(ReadOnlySpan<byte> header)
+    => header.Length >= HeaderSize + 8 && header.Slice(HeaderSize, 8).SequenceEqual((ReadOnlySpan<byte>)[0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A]);
+
   static FunPhotorFile IImageFormatReader<FunPhotorFile>.FromSpan(ReadOnlySpan<byte> data) => FunPhotorReader.FromSpan(data);
   static byte[] IImageFormatWriter<FunPhotorFile>.ToBytes(FunPhotorFile file) => FunPhotorWriter.ToBytes(file);
   static VideoMode[] IImageFormatMetadata<FunPhotorFile>.VideoModes => [

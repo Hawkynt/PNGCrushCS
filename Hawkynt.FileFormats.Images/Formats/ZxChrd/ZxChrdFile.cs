@@ -10,6 +10,11 @@ public readonly record struct ZxChrdFile
 
   static string IImageFormatMetadata<ZxChrdFile>.PrimaryExtension => ".chr";
   static string[] IImageFormatMetadata<ZxChrdFile>.FileExtensions => [".chr", ".chrd"];
+
+  /// <summary>Exactly 256 characters of eight bytes: the size is what tells a Spectrum character set from a NES pattern table under <c>.chr</c>.</summary>
+  static bool? IImageFormatMetadata<ZxChrdFile>.MatchesContent(ReadOnlySpan<byte> data)
+    => data.Length == ZxChrdReader.FileSize;
+
   static ZxChrdFile IImageFormatReader<ZxChrdFile>.FromSpan(ReadOnlySpan<byte> data) => ZxChrdReader.FromSpan(data);
   static VideoMode[] IImageFormatMetadata<ZxChrdFile>.VideoModes => [new("Default", [(128, 128)], [2])];
   static byte[] IImageFormatWriter<ZxChrdFile>.ToBytes(ZxChrdFile file) => ZxChrdWriter.ToBytes(file);

@@ -303,10 +303,17 @@ public static class FormatRegistry {
 
   /// <summary>Identify a format from raw header bytes by walking the priority-sorted magic-byte table.
   /// Returns <see cref="ImageFormat.Unknown"/> if no match.</summary>
-  public static ImageFormat DetectFromBytes(ReadOnlySpan<byte> header) {
+  public static ImageFormat DetectFromBytes(ReadOnlySpan<byte> header) => _DetectFromBytes(header, null);
+
+  /// <summary>As <see cref="DetectFromBytes(ReadOnlySpan{byte})"/>, handing <paramref name="owned"/> to the
+  /// signature matchers that need an array instead of copying the header into one.</summary>
+  /// <param name="header">The bytes to identify.</param>
+  /// <param name="owned">An array holding exactly <paramref name="header"/> that nobody else sees, or
+  /// <c>null</c>. A whole file read only to be identified would otherwise be copied once more.</param>
+  private static ImageFormat _DetectFromBytes(ReadOnlySpan<byte> header, byte[]? owned) {
     if (header.Length < 2) return ImageFormat.Unknown;
 
-    byte[]? headerArray = null;
+    byte[]? headerArray = owned;
     foreach (var entry in _signatureEntries) {
       if (entry.MatchesSignature != null) {
         headerArray ??= header.ToArray();
@@ -339,11 +346,90 @@ public static class FormatRegistry {
     => StreamDetector.DetectAndRewind(stream, peekBytes);
 
   /// <summary>Identify a format from a file: tries magic-byte detection first, falls back to extension.</summary>
+  /// <remarks>
+  /// When several formats share the file's extension, the content decides among them rather than a
+  /// per-extension default; see <see cref="SharedExtensionDetection"/>. Every other file costs one
+  /// 64-byte read, as before.
+  /// </remarks>
   public static ImageFormat DetectFromFile(FileInfo file) {
     if (file == null || !file.Exists) return ImageFormat.Unknown;
     using var fs = file.OpenRead();
-    var byMagic = DetectFromStream(fs);
-    return byMagic != ImageFormat.Unknown ? byMagic : DetectFromExtension(file.Extension);
+    var extension = _ExtensionOf(file);
+    var candidates = _SharedCandidates(extension);
+    if (candidates == null) {
+      var byMagic = DetectFromStream(fs);
+      return byMagic != ImageFormat.Unknown ? byMagic : DetectFromExtension(file.Extension);
+    }
+
+    var byContent = SharedExtensionDetection.Detect(fs, candidates, 64, _MagicMatch, ImageFormat.Unknown);
+    return byContent != ImageFormat.Unknown ? byContent : DetectFromExtension(extension);
+  }
+
+  /// <summary>The registered extension a file name ends in, a compound one such as <c>.nii.gz</c> included.</summary>
+  private static string _ExtensionOf(FileInfo file) {
+    var name = file.Name;
+    var last = name.LastIndexOf('.');
+    if (last > 0) {
+      var previous = name.LastIndexOf('.', last - 1);
+      if (previous > 0 && _candidatesByExtension.ContainsKey(name[previous..]))
+        return name[previous..];
+    }
+
+    return file.Extension;
+  }
+
+  private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, SharedExtensionCandidate<ImageFormat>[]?> _sharedByExtension
+    = new(StringComparer.OrdinalIgnoreCase);
+
+  /// <summary>The candidates of an extension claimed by two or more formats, or <c>null</c>.</summary>
+  private static SharedExtensionCandidate<ImageFormat>[]? _SharedCandidates(string extension) {
+    if (string.IsNullOrEmpty(extension))
+      return null;
+
+    return _sharedByExtension.GetOrAdd(extension, static ext => {
+      var formats = DetectCandidatesFromExtension(ext);
+      if (formats.Count < 2)
+        return null;
+
+      var result = new SharedExtensionCandidate<ImageFormat>[formats.Count];
+      for (var i = 0; i < formats.Count; ++i)
+        result[i] = _Candidate(formats[i]);
+
+      return result;
+    });
+  }
+
+  private static SharedExtensionCandidate<ImageFormat> _Candidate(ImageFormat format) {
+    var signature = Array.Find(_signatureEntries, e => e.Format == format);
+    var magic = signature.MagicSignatures ?? [];
+    var entry = GetEntry(format);
+    return new(
+      format,
+      entry?.DetectionPriority ?? signature.DetectionPriority,
+      magic.Length == 0 ? null : data => _MatchesMagic(magic, data),
+      entry?.MatchesSignature ?? signature.MatchesSignature,
+      entry?.MatchesContent,
+      entry?.TryParse);
+  }
+
+  private static bool _MatchesMagic(MagicSignature[] signatures, ReadOnlySpan<byte> data) {
+    foreach (var sig in signatures)
+      if (data.Length >= sig.MinHeaderLength
+          && data.Length >= sig.Offset + sig.Signature.Length
+          && data.Slice(sig.Offset, sig.Signature.Length).SequenceEqual(sig.Signature))
+        return true;
+
+    return false;
+  }
+
+  private static SharedExtensionDetection.MagicMatch<ImageFormat> _MagicMatch(byte[] header) {
+    var format = DetectFromBytes(header);
+    var signature = Array.Find(_signatureEntries, e => e.Format == format);
+    return new(
+      format,
+      signature.DetectionPriority,
+      format != ImageFormat.Unknown && _MatchesMagic(signature.MagicSignatures ?? [], header),
+      GetEntry(format)?.TryParse);
   }
 
   // ============================================================================================
@@ -356,14 +442,21 @@ public static class FormatRegistry {
     if (file == null || !file.Exists)
       return null;
 
+    // An extension several formats share is settled by the content first, so the format a caller
+    // was told by DetectFromFile is the one that decodes the file.
+    if (_SharedCandidates(_ExtensionOf(file)) != null
+        && GetEntry(DetectFromFile(file))?.LoadRawImage(file) is { } resolved && resolved.HasEnoughPixelData)
+      return resolved;
+
     // Magic bytes first: they describe the file rather than its name.
-    var byMagic = DetectFromBytes(File.ReadAllBytes(file.FullName));
+    var bytes = File.ReadAllBytes(file.FullName);
+    var byMagic = _DetectFromBytes(bytes, bytes);
     if (byMagic != ImageFormat.Unknown && GetEntry(byMagic)?.LoadRawImage(file) is { } decoded && decoded.HasEnoughPixelData)
       return decoded;
 
     // Then every format the extension names, in turn. One extension can belong to several formats
     // that share nothing, so the only way to tell them apart is to let each try the bytes.
-    foreach (var candidate in DetectCandidatesFromExtension(file.Extension))
+    foreach (var candidate in DetectCandidatesFromExtension(_ExtensionOf(file)))
       if (GetEntry(candidate)?.LoadRawImage(file) is { } image && image.HasEnoughPixelData)
         return image;
 

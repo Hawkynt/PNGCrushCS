@@ -22,4 +22,15 @@ public static class JpegReader {
   }
 
   public static JpegFile FromSpan(ReadOnlySpan<byte> data) => JpegManagedDecoder.Decode(data);
+
+  /// <summary>Decodes a JPEG at a reduced size, which costs a fraction of decoding it whole.</summary>
+  /// <param name="data">The JPEG file's bytes.</param>
+  /// <param name="scaleDenominator">
+  /// 1, 2, 4 or 8: the picture comes back at 1/<paramref name="scaleDenominator"/> of its width and
+  /// height, rounded up. The reduction is done by the inverse DCT, so a thumbnail of a large
+  /// photograph never exists at full size.
+  /// </param>
+  /// <returns>The decoded picture. <see cref="JpegFile.RawJpegBytes"/> is only kept for a full-size decode.</returns>
+  /// <exception cref="ArgumentOutOfRangeException"><paramref name="scaleDenominator"/> is not 1, 2, 4 or 8.</exception>
+  public static JpegFile FromSpan(ReadOnlySpan<byte> data, int scaleDenominator) => JpegManagedDecoder.Decode(data, scaleDenominator);
 }

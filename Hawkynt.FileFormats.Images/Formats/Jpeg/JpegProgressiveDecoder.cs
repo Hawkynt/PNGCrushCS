@@ -90,15 +90,16 @@ internal static class JpegProgressiveDecoder {
     var rstCounter = 0;
     var mcuCount = 0;
 
-    for (var blockY = 0; blockY < compData.HeightInBlocks; ++blockY)
-      for (var blockX = 0; blockX < compData.WidthInBlocks; ++blockX) {
+    var (cols, rows) = _ScanGrid(frame, compIdx, compData);
+    for (var blockY = 0; blockY < rows; ++blockY)
+      for (var blockX = 0; blockX < cols; ++blockX) {
         if (restartInterval > 0 && mcuCount > 0 && mcuCount % restartInterval == 0) {
           reader.TryConsumeRestart(rstCounter);
           ++rstCounter;
           eobRun = 0;
         }
 
-        var block = compData.Blocks[blockY][blockX];
+        var coef = compData.Blocks[blockY][blockX].Coefficients;
 
         if (eobRun > 0) {
           --eobRun;
@@ -127,7 +128,7 @@ internal static class JpegProgressiveDecoder {
           if (k > se)
             break;
 
-          block.Coefficients[k] = (short)(reader.Receive(s) << al);
+          coef[k] = (short)(reader.Receive(s) << al);
           ++k;
         }
 
@@ -160,24 +161,25 @@ internal static class JpegProgressiveDecoder {
     var rstCounter = 0;
     var mcuCount = 0;
 
-    for (var blockY = 0; blockY < compData.HeightInBlocks; ++blockY)
-      for (var blockX = 0; blockX < compData.WidthInBlocks; ++blockX) {
+    var (cols, rows) = _ScanGrid(frame, compIdx, compData);
+    for (var blockY = 0; blockY < rows; ++blockY)
+      for (var blockX = 0; blockX < cols; ++blockX) {
         if (restartInterval > 0 && mcuCount > 0 && mcuCount % restartInterval == 0) {
           reader.TryConsumeRestart(rstCounter);
           ++rstCounter;
           eobRun = 0;
         }
 
-        var block = compData.Blocks[blockY][blockX];
+        var coef = compData.Blocks[blockY][blockX].Coefficients;
 
         if (eobRun > 0) {
           // Refine existing non-zero coefficients
           for (var k = ss; k <= se; ++k)
-            if (block.Coefficients[k] != 0) {
+            if (coef[k] != 0) {
               var bit = reader.ReadBit();
               if (bit != 0)
-                if ((block.Coefficients[k] & p1) == 0)
-                  block.Coefficients[k] += (short)(block.Coefficients[k] > 0 ? p1 : m1);
+                if ((coef[k] & p1) == 0)
+                  coef[k] += (short)(coef[k] > 0 ? p1 : m1);
             }
 
           --eobRun;
@@ -199,11 +201,11 @@ internal static class JpegProgressiveDecoder {
 
               // Refine remaining non-zero
               while (k2 <= se) {
-                if (block.Coefficients[k2] != 0) {
+                if (coef[k2] != 0) {
                   var bit = reader.ReadBit();
                   if (bit != 0)
-                    if ((block.Coefficients[k2] & p1) == 0)
-                      block.Coefficients[k2] += (short)(block.Coefficients[k2] > 0 ? p1 : m1);
+                    if ((coef[k2] & p1) == 0)
+                      coef[k2] += (short)(coef[k2] > 0 ? p1 : m1);
                 }
 
                 ++k2;
@@ -214,11 +216,11 @@ internal static class JpegProgressiveDecoder {
 
             // ZRL: skip 16 zero/refine
             for (var i = 0; i < 16 && k2 <= se;) {
-              if (block.Coefficients[k2] != 0) {
+              if (coef[k2] != 0) {
                 var bit = reader.ReadBit();
                 if (bit != 0)
-                  if ((block.Coefficients[k2] & p1) == 0)
-                    block.Coefficients[k2] += (short)(block.Coefficients[k2] > 0 ? p1 : m1);
+                  if ((coef[k2] & p1) == 0)
+                    coef[k2] += (short)(coef[k2] > 0 ? p1 : m1);
               } else
                 ++i;
 
@@ -228,6 +230,12 @@ internal static class JpegProgressiveDecoder {
             continue;
           }
 
+          // The new coefficient's sign comes first in the stream, ahead of the correction bits of the
+          // coefficients walked past on the way to it (G.1.2.3; libjpeg's decode_mcu_AC_refine reads
+          // it there too). Reading it after them took a correction bit for the sign and every bit
+          // after that one place late, until the next end-of-band.
+          var sign = reader.ReadBit();
+
           // A new coefficient goes at the r-th zero counting from here — and the walk to it has to
           // carry on past any non-zero it meets, refining each. Stopping after r zeros and writing
           // wherever that landed overwrites a coefficient that was already there, which is what this
@@ -235,11 +243,11 @@ internal static class JpegProgressiveDecoder {
           var target = r;
           var placed = false;
           while (k2 <= se) {
-            if (block.Coefficients[k2] != 0) {
+            if (coef[k2] != 0) {
               var bit = reader.ReadBit();
               if (bit != 0)
-                if ((block.Coefficients[k2] & p1) == 0)
-                  block.Coefficients[k2] += (short)(block.Coefficients[k2] > 0 ? p1 : m1);
+                if ((coef[k2] & p1) == 0)
+                  coef[k2] += (short)(coef[k2] > 0 ? p1 : m1);
             } else {
               if (target == 0) {
                 placed = true;
@@ -255,8 +263,7 @@ internal static class JpegProgressiveDecoder {
           if (!placed)
             break;
 
-          var sign = reader.ReadBit();
-          block.Coefficients[k2] = (short)(sign != 0 ? p1 : m1);
+          coef[k2] = (short)(sign != 0 ? p1 : m1);
           ++k2;
         }
 
@@ -339,6 +346,29 @@ internal static class JpegProgressiveDecoder {
           ++blockCount;
         }
     }
+  }
+
+  /// <summary>The blocks a non-interleaved scan of one component carries: its own grid, not the MCU grid.</summary>
+  /// <remarks>
+  /// A scan of one component covers ceil(componentWidth/8) by ceil(componentHeight/8) blocks in the
+  /// component's raster order (ITU-T T.81 A.2.2). The store is allocated on the interleaved grid, which
+  /// for a subsampled picture whose size is not a multiple of the MCU has padding blocks to the right
+  /// and below; walking those as well put every block from the end of the first row onwards one
+  /// position late, so the luma of a 17x9 4:2:2 progressive picture came out right only in its first
+  /// block row.
+  /// </remarks>
+  private static (int Cols, int Rows) _ScanGrid(JpegFrameHeader frame, int compIdx, JpegComponentData compData) {
+    var maxH = 1;
+    var maxV = 1;
+    foreach (var c in frame.Components) {
+      if (c.HSamplingFactor > maxH) maxH = c.HSamplingFactor;
+      if (c.VSamplingFactor > maxV) maxV = c.VSamplingFactor;
+    }
+
+    var comp = frame.Components[compIdx];
+    var cols = (frame.Width * comp.HSamplingFactor + maxH * 8 - 1) / (maxH * 8);
+    var rows = (frame.Height * comp.VSamplingFactor + maxV * 8 - 1) / (maxV * 8);
+    return (Math.Min(cols, compData.WidthInBlocks), Math.Min(rows, compData.HeightInBlocks));
   }
 
   private static int _FindComponent(JpegComponentInfo[] components, byte id) {

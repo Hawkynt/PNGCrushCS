@@ -170,9 +170,9 @@ internal static class HapBlockDecoding {
   /// exactly what this decoder does and not what some other reading of S3TC would do.
   /// </remarks>
   public static bool TryPack565(byte r, byte g, byte b, out ushort word) {
-    var r5 = _Quantised5[r];
-    var g6 = _Quantised6[g];
-    var b5 = _Quantised5[b];
+    int r5 = _Quantised5[r];
+    int g6 = _Quantised6[g];
+    int b5 = _Quantised5[b];
     if (r5 < 0 || g6 < 0 || b5 < 0) {
       word = 0;
       return false;

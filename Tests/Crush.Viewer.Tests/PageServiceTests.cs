@@ -126,4 +126,52 @@ public sealed class PageServiceTests {
       Is.Empty,
       "IMultiImageFileFormat now takes a list of pictures, so 'Assemble pages…' can be built and enabled");
   }
+
+  [Test]
+  public void PageCache_HandsBackTheSamePagesAsReadingThemOneAtATime() {
+    using var scratch = new ScratchFolder("page-cache");
+    var icon = _TwoPageIcon(scratch);
+    var entry = FormatRegistry.GetEntry(FormatRegistry.DetectFromFile(icon));
+    var cache = new PageCache();
+
+    // The first turn decodes every page in one pass; the turns after it are answered from it.
+    _ = cache.Load(icon, entry, 0, long.MaxValue);
+
+    for (var page = 0; page < 2; ++page) {
+      var single = PageService.LoadPage(icon, entry, page)!;
+      var cached = cache.Load(icon, entry, page, long.MaxValue)!;
+      Assert.That((cached.Width, cached.Height, cached.Format), Is.EqualTo((single.Width, single.Height, single.Format)), $"page {page}");
+      Assert.That(cached.PixelData, Is.EqualTo(single.PixelData), $"page {page}");
+    }
+
+    Assert.That(ReferenceEquals(cache.Load(icon, entry, 1, long.MaxValue), cache.Load(icon, entry, 1, long.MaxValue)), Is.True, "kept, not read again");
+  }
+
+  [Test]
+  public void PageCache_KeepsNothingPastItsBudget() {
+    using var scratch = new ScratchFolder("page-cache-budget");
+    var icon = _TwoPageIcon(scratch);
+    var entry = FormatRegistry.GetEntry(FormatRegistry.DetectFromFile(icon));
+    var cache = new PageCache();
+
+    _ = cache.Load(icon, entry, 0, budgetBytes: 1);
+
+    var first = cache.Load(icon, entry, 1, budgetBytes: 1);
+    var second = cache.Load(icon, entry, 1, budgetBytes: 1);
+    Assert.That(first, Is.Not.Null);
+    Assert.That(ReferenceEquals(first, second), Is.False, "read anew every time");
+    Assert.That((second!.Width, second.Height), Is.EqualTo((32, 32)));
+  }
+
+  [Test]
+  public void PageCache_WithNoBudget_ReadsPageByPage() {
+    using var scratch = new ScratchFolder("page-cache-none");
+    var icon = _TwoPageIcon(scratch);
+    var entry = FormatRegistry.GetEntry(FormatRegistry.DetectFromFile(icon));
+    var cache = new PageCache();
+
+    var page = cache.Load(icon, entry, 1, budgetBytes: 0);
+    Assert.That((page!.Width, page.Height), Is.EqualTo((32, 32)));
+    Assert.That(ReferenceEquals(page, cache.Load(icon, entry, 1, budgetBytes: 0)), Is.False);
+  }
 }

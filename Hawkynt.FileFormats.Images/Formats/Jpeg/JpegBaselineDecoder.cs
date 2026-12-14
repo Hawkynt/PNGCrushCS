@@ -92,8 +92,11 @@ internal static class JpegBaselineDecoder {
               dcPred[compIdx] += dcDiff;
               block.Coefficients[0] = (short)dcPred[compIdx];
 
-              // Decode AC
-              JpegHuffmanDecoder.DecodeAcBlock(reader, acTable, block.Coefficients, 1, 63);
+              // Decode AC; a DC-only component reads past them without keeping them.
+              if (block.HasAc)
+                JpegHuffmanDecoder.DecodeAcBlock(reader, acTable, block.Coefficients, 1, 63);
+              else
+                reader.SkipAc(acTable, 1, 63);
             }
         }
 
@@ -147,7 +150,10 @@ internal static class JpegBaselineDecoder {
         var block = compData.Blocks[blockY][blockX];
         dcPred += JpegHuffmanDecoder.DecodeDc(reader, dcTable);
         block.Coefficients[0] = (short)dcPred;
-        JpegHuffmanDecoder.DecodeAcBlock(reader, acTable, block.Coefficients, 1, 63);
+        if (block.HasAc)
+          JpegHuffmanDecoder.DecodeAcBlock(reader, acTable, block.Coefficients, 1, 63);
+        else
+          reader.SkipAc(acTable, 1, 63);
 
         ++unitCount;
       }

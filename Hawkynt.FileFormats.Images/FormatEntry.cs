@@ -70,6 +70,12 @@ public sealed record FormatEntry(
   /// </remarks>
   public ConformanceOracle[] VerifiedBy { get; init; } = [];
 
+  /// <summary>The format's structural check, for choosing among formats sharing an extension.</summary>
+  internal Func<byte[], bool?>? MatchesContent { get; init; }
+
+  /// <summary>Whether the format's reader accepts the bytes, as a last resort among formats sharing an extension.</summary>
+  internal Func<byte[], bool>? TryParse { get; init; }
+
   /// <summary>True if any tool outside this repository has read this writer's output.</summary>
   public bool HasWriterOracle => this.VerifiedBy.Length != 0;
 
