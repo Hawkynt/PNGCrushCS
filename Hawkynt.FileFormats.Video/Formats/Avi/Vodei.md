@@ -30,8 +30,11 @@ or codec mapping. The name Vodei is not itself a four-byte AVI codec tag.
 - [MediaInfo history](https://github.com/MediaArea/MediaInfoLib/blob/master/History_DLL.txt)
   records Vodei detection in 0.7.5.8; the inspected current RIFF parser and historical
   source did not establish its detection rule.
-- No authentic sample or usable private-stream oracle was located. Constructed tests
-  establish AVI boundary behavior, not Vodei identification, private-stream extraction,
-  decryption, control-data parsing or interoperability. Those remain unsupported.
+- One public file, [`avi/test_vodei.avi`](https://samples.ffmpeg.org/avi/test_vodei.avi), is
+  described by its own note as an MS-RLE intro chained with a Vodei sample. Its AVI part
+  (3,597,420 bytes) demuxes and decodes exactly as FFmpeg n9.1 does (210 video and 14 audio
+  packets, 210 identical pictures); the 9,202,580 bytes after it are reported as trailing data.
+  No private-stream oracle exists, so Vodei identification, private-stream extraction,
+  decryption, control-data parsing and interoperability remain unsupported.
   Vodei has no separate registry entry until a discriminating signature is established.
   The fallback remains accessible through the existing AVI entry and viewer.
