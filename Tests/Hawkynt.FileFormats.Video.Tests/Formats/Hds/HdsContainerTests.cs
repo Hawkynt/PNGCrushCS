@@ -30,6 +30,26 @@ public sealed class HdsContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void Fragment_SeeksUsingLocalAfraOffsetAfterTimestampDiscontinuity() {
+    // The local AFRA entry identifies the second tag, 58 bytes from the AFRA box.
+    // The decode clock has reset from 5000 to 1000 ms, so scanning from the start
+    // would stop before reaching the indexed key frame.
+    var afra = Convert.FromHexString("00000021616672610000000000000003E80000000100000000000003E80000003A");
+    var media = Convert.FromHexString("0000002A6D646174090000020013880000000012410000000D090000020003E80000000012420000000D");
+    var container = HdsContainer.FromBytes([.. afra, .. media]);
+    Assert.That(HdsContainer.ReadPacketsFrom(container, 1.1).Single().Data.ToArray(), Is.EqualTo(new byte[] { 0x42 }));
+
+    // Unusable offsets are not trusted as FLV headers. Fall back to the full packet walk.
+    afra[^1] = 0xFF;
+    Assert.That(HdsContainer.ReadPacketsFrom(HdsContainer.FromBytes([.. afra, .. media]), 1.1).Count(), Is.EqualTo(2));
+
+    // The low five flag bits are reserved in Adobe FLV 10.1 §2.11.1.
+    afra[12] = 1;
+    Assert.Throws<InvalidDataException>(() => HdsContainer.ReconstructFlv([.. afra, .. media]));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void Fragment_ValidatesConditionalTrackFragmentHeaderFields() {
     var media = Convert.FromHexString("000000196D646174090000020000020100000012420000000D");
     // tfhd flags 0x00003B: base offset, description index, duration, size, flags.
