@@ -59,7 +59,7 @@ internal static class EaIdct {
     Span<short> temporary = stackalloc short[64];
     block[0] += 4;
     for (var i = 0; i < 8; ++i) {
-      if ((block[i + 8] | block[i + 16] | block[i + 24] | block[i + 32] | block[i + 40] | block[i + 48] | block[i + 56]) == 0) {
+      if (((ushort)block[i + 8] | (ushort)block[i + 16] | (ushort)block[i + 24] | (ushort)block[i + 32] | (ushort)block[i + 40] | (ushort)block[i + 48] | (ushort)block[i + 56]) == 0) {
         for (var k = 0; k < 8; ++k)
           temporary[i + k * 8] = block[i];
       } else

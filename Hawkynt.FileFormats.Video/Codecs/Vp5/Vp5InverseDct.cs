@@ -71,8 +71,8 @@ internal static class Vp5InverseDct {
   /// </remarks>
   private static void _FirstPass(Span<short> block) {
     for (var column = 0; column < 8; ++column) {
-      if ((block[column] | block[column + 8] | block[column + 16] | block[column + 24]
-           | block[column + 32] | block[column + 40] | block[column + 48] | block[column + 56]) == 0)
+      if (((ushort)block[column] | (ushort)block[column + 8] | (ushort)block[column + 16] | (ushort)block[column + 24]
+           | (ushort)block[column + 32] | (ushort)block[column + 40] | (ushort)block[column + 48] | (ushort)block[column + 56]) == 0)
         continue;
 
       var a = _M(_C1, block[column + 8]) + _M(_C7, block[column + 56]);
@@ -121,8 +121,8 @@ internal static class Vp5InverseDct {
     for (var column = 0; column < 8; ++column) {
       var at = column * 8;
 
-      if ((block[at + 1] | block[at + 2] | block[at + 3] | block[at + 4]
-           | block[at + 5] | block[at + 6] | block[at + 7]) == 0) {
+      if (((ushort)block[at + 1] | (ushort)block[at + 2] | (ushort)block[at + 3] | (ushort)block[at + 4]
+           | (ushort)block[at + 5] | (ushort)block[at + 6] | (ushort)block[at + 7]) == 0) {
         _DirectCurrentColumn(block[at], destination, column, add);
         continue;
       }
