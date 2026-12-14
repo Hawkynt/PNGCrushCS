@@ -116,9 +116,36 @@ public static class TiffReader {
       for (var i = 0; i < pixelData.Length; ++i)
         pixelData[i] = (byte)~pixelData[i];
 
+    // Separated samples are ink, cyan, magenta, yellow and black, which nothing downstream knows;
+    // read as they stand they came out as RGB and alpha, so a cyan page showed red. They are turned
+    // into light here the way libtiff's RGBA interface does it, keeping a fifth sample as alpha.
+    if (photometric == Photometric.SEPARATED && bitsPerSample == 8 && samplesPerPixel is 4 or 5
+        && (tiff.GetField(TiffTag.INKSET)?[0].ToInt() ?? 1) == 1) {
+      pixelData = _InkToRgb(pixelData, samplesPerPixel);
+      samplesPerPixel -= 1;
+      photometric = Photometric.RGB;
+    }
+
     var colorMode = _DetectColorMode(photometric, samplesPerPixel, bitsPerSample);
 
     return (width, height, samplesPerPixel, bitsPerSample, colorMap, pixelData, colorMode);
+  }
+
+  /// <summary>Cyan, magenta, yellow and black samples, with an optional fifth, as red, green and blue with that fifth kept.</summary>
+  private static byte[] _InkToRgb(byte[] ink, int samplesPerPixel) {
+    var pixels = ink.Length / samplesPerPixel;
+    var outputSamples = samplesPerPixel - 1;
+    var rgb = new byte[pixels * outputSamples];
+    for (int i = 0, from = 0, to = 0; i < pixels; ++i, from += samplesPerPixel, to += outputSamples) {
+      var white = 255 - ink[from + 3];
+      rgb[to] = (byte)((255 - ink[from]) * white / 255);
+      rgb[to + 1] = (byte)((255 - ink[from + 1]) * white / 255);
+      rgb[to + 2] = (byte)((255 - ink[from + 2]) * white / 255);
+      if (outputSamples == 4)
+        rgb[to + 3] = ink[from + 4];
+    }
+
+    return rgb;
   }
 
   private static byte[] _ReadStrippedPixelData(LibTiff tiff, int width, int height, int samplesPerPixel, int bitsPerSample) {
