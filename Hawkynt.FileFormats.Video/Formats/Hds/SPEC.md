@@ -23,3 +23,5 @@ Mux a recorded named-access presentation: one FLV-compatible video/audio renditi
 - Given FLV-compatible packets, when muxed to a recorded presentation and demuxed again, then packets and available stream metadata survive without decoding.
 - Given an FFmpeg-generated HDS presentation, when reconstructed as FLV, then ffprobe/FFmpeg can inspect and decode the result; compare against the original FLV packets.
 - Given a file-backed manifest, when opened via the registry or viewer, then the manifest retains its resource context.
+
+- Given a movie fragment track header, when its flags declare optional fields, then the reader validates their exact lengths and track ID before using the FLV tags; missing fields, duplicate or absent track headers, and unknown flags are rejected. The ISO sample description is not used to reinterpret the FLV hint payload.
