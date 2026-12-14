@@ -324,6 +324,8 @@ undocumented; the vendor binary has not yet been measured. See the
 [Luna evidence and container contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/luna-codec-spec.md)
 for the source and oracle acquisition plan.
 
+VGM Video / VideoGramPiX (`VGMV`, `VTLP`, `VGPX`; `WCTc` is an unverified identifier in the issue) has no registered decoder or encoder. All six published VGPixel variable-length codebooks are represented internally as complete logical prefix codes, but the packet bit order, channel order and predictor boundaries remain unverified, and the proprietary decoder has not been validated as an oracle. AVI and MOV can transport opaque packets with their original container-specific format data; this is not pixel decoding or encoding. See [the investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#vgm-video--videogrampix-vgmv-vtlp-vgpx-wctc) and [#1497](https://github.com/Hawkynt/PNGCrushCS/issues/1497).
+
 ### Adapted from somebody else's code, and named
 
 RivaTuner Video (RTV1) packet framing is adapted from FFmpeg's LGPL-2.1-or-later decoder by Paul B Mahol (2023); BC1 uses the existing Hap primitives. See [the attribution notice](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/THIRD-PARTY-NOTICE.Rtv1.txt).
