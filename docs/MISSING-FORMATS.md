@@ -745,7 +745,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | CDToons (Broderbund Living Books) | Codec | `.mov` | decode + encode | missing | low | [#1210](https://github.com/Hawkynt/PNGCrushCS/issues/1210) |
 | Cinepak for Sega | Codec | `sega`, `SEGA` | decode + encode | missing | low | [#1215](https://github.com/Hawkynt/PNGCrushCS/issues/1215) |
 | Creature Shock AVS | Codec | `.avs` | decode + encode | missing | low | [#1219](https://github.com/Hawkynt/PNGCrushCS/issues/1219) |
-| CRI P256 | Codec | `P256`, `B256` | decode + encode | missing | low | [#1220](https://github.com/Hawkynt/PNGCrushCS/issues/1220) |
+| CRI P256 | Codec | `P256`, `B256` | decode + encode | blocked: no published dictionaries, packet grammar, reference decoder or verified sample | low | [#1220](https://github.com/Hawkynt/PNGCrushCS/issues/1220) |
 | Cryo HNM4 video | Codec | `.hnm` | decode + encode | missing | low | [#1225](https://github.com/Hawkynt/PNGCrushCS/issues/1225) |
 | Delphine Software CIN video | Codec | `.cin` | decode + encode | missing | low | [#1235](https://github.com/Hawkynt/PNGCrushCS/issues/1235) |
 | Digital Pictures SGA Video | Codec | `.sga` | decode + encode | missing | low | [#1241](https://github.com/Hawkynt/PNGCrushCS/issues/1241) |
