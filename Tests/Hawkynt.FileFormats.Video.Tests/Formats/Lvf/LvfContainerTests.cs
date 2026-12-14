@@ -223,6 +223,9 @@ public sealed class LvfContainerTests {
 
     var packets = VideoFormatRegistry.ReadPackets(bytes).ToArray();
     var expectedPackets = json.RootElement.GetProperty("packets").EnumerateArray().ToArray();
+    // FFmpeg hands out a final packet the file ends inside of, flagged corrupt; this reader omits it.
+    if (expectedPackets.Length > 0 && expectedPackets[^1].GetProperty("flags").GetString()!.Contains('C'))
+      expectedPackets = expectedPackets[..^1];
     Assert.That(packets.Length, Is.EqualTo(expectedPackets.Length), path);
     for (var i = 0; i < packets.Length; ++i) {
       var packet = packets[i];
@@ -243,5 +246,31 @@ public sealed class LvfContainerTests {
     if (!item.TryGetProperty(name, out var value))
       return null;
     return long.TryParse(value.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) ? number : null;
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void DamagedRecordings_AreReadOrRefusedCleanly() {
+    using var file = _Header();
+    _Packet(file, "00dc"u8, 42, 0x1000, 0, 0, 1, 0x65, 0xab);
+    _Packet(file, "01wb"u8, 43, 0, 0x11, 0x22, 0x33);
+    _Packet(file, "00dc"u8, 80, 0, 0, 0, 1, 0x41, 0xbc);
+    MalformedInputProbe.Run(file.ToArray(), static bytes => {
+      var container = LvfContainer.FromBytes(bytes);
+      foreach (var packet in LvfContainer.ReadPackets(container))
+        _ = packet.Data.Length;
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void Lvf_IsReadOnly_AndMuxingIsRefusedByName() {
+    var entry = VideoFormatRegistry.GetEntry(VideoFormat.Lvf)!;
+    Assert.Multiple(() => {
+      Assert.That(entry.SupportsWrite, Is.False);
+      Assert.That(entry.MuxFiles, Is.Null);
+      Assert.That(() => VideoFormatRegistry.Mux(VideoFormat.Lvf, [], []),
+        Throws.TypeOf<NotSupportedException>().With.Message.Contains("Lvf"));
+    });
   }
 }
