@@ -61,6 +61,15 @@
     </None>
   </ItemGroup>
 
+  <!-- Willem van Schaik's PngSuite (2017-07-19), freely redistributable as its licence file says:
+       every valid file the PNG specification allows, and the x*.png files no reader should accept. -->
+  <ItemGroup>
+    <None Include="Formats\Png\Fixtures\PngSuite\*.png">
+      <Link>PngSuite\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- Small self-made PDFs and the poppler renders they are held to. Copied under Fixtures\Pdf\
        keeping their folders, so each stage of the renderer has its own set. -->
   <ItemGroup>
