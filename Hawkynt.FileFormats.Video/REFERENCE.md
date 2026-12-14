@@ -3488,6 +3488,34 @@ Implements `IVideoCodecEncoder<MvdvVideoEncoder>`, `IVideoPacketEncoder`.
 | `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
 | `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
 
+#### `Mvc1VideoDecoder`
+
+Decodes Silicon Graphics Motion Video Compressor 1 (mvc1), both RGB555 block modes.
+
+Implements `IVideoCodecDecoder<Mvc1VideoDecoder>`, `IVideoFrameDecoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static Mvc1VideoDecoder Create(MediaStreamInfo stream)` |  |
+| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
+#### `Mvc1VideoEncoder`
+
+Encodes intra-only MVC1 pictures with deterministic RGB555 two-means block fitting.
+
+Implements `IVideoCodecEncoder<Mvc1VideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static Mvc1VideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
+
 #### `MveVideoDecoder`
 
 Decodes Interplay Video (`IMVE`): the 8-bit palettised and 16-bit RGB555 0x11 block codec, plus the older 0x06 and 0x10 page-update video forms carried by MVE.
