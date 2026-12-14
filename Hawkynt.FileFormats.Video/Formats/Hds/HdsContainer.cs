@@ -169,7 +169,7 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
       _Header(output);
       var locations = new List<_FragmentLocation> { new(0, 9) };
       _AppendFragment(output, bytes, locations);
-      renditions.Add(new(FlvReader.FromBytes(_FinishFlv(output)), locations, null));
+      renditions.Add(new(FlvReader.FromHdsBytes(_FinishFlv(output)), locations, null));
     }
 
     var streams = new List<MediaStreamInfo>();
@@ -178,7 +178,7 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
         streams.Add(StreamingMedia.Reindex(stream, streams.Count));
 
     if (streams.Count == 0)
-      throw new InvalidDataException("HDS presentation contains no audio or video streams.");
+      throw new InvalidDataException("HDS presentation contains no audio, video or data streams.");
     var first = FlvContainer.Metadata(renditions[0].Flv);
     var metadata = new VideoMetadata {
       Title = first.Title,
@@ -300,7 +300,7 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
         durationSeconds = value;
       var duration = durationSeconds >= 0 && durationSeconds < TimeSpan.MaxValue.TotalSeconds
         ? TimeSpan.FromSeconds(durationSeconds) : (TimeSpan?)null;
-      renditions.Add(new(FlvReader.FromBytes(_FinishFlv(output)), locations, duration));
+      renditions.Add(new(FlvReader.FromHdsBytes(_FinishFlv(output)), locations, duration));
     }
   }
 

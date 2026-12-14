@@ -31,7 +31,7 @@ public sealed class HdsWriter : IVideoContainerWriter<HdsWriter> {
     ArgumentNullException.ThrowIfNull(streams);
     ArgumentNullException.ThrowIfNull(metadata);
     if (streams.Count == 0)
-      throw new ArgumentException("HDS requires at least one audio or video stream.", nameof(streams));
+      throw new ArgumentException("HDS requires at least one audio, video or data stream.", nameof(streams));
 
     this._routes = new (int, int)[streams.Count];
     var group = new List<MediaStreamInfo>();
@@ -39,7 +39,7 @@ public sealed class HdsWriter : IVideoContainerWriter<HdsWriter> {
       var stream = streams[i];
       if (stream.Index != i)
         throw new ArgumentException("HDS streams must be indexed densely from zero.", nameof(streams));
-      if (stream.Kind is not (MediaStreamKind.Video or MediaStreamKind.Audio))
+      if (stream.Kind is not (MediaStreamKind.Video or MediaStreamKind.Audio or MediaStreamKind.Data))
         throw new NotSupportedException($"HDS cannot write {stream.Kind} stream {stream.Index} ({stream.Codec}).");
       if (group.Any(s => s.Kind == stream.Kind)) {
         this._Add(group, metadata);
@@ -76,7 +76,7 @@ public sealed class HdsWriter : IVideoContainerWriter<HdsWriter> {
   /// <summary>A standalone F4F fragment. Use FinishFiles with .f4m for a named-access presentation.</summary>
   public byte[] Finish() {
     if (this._renditions.Count != 1)
-      throw new NotSupportedException("A standalone F4F fragment carries only one audio/video rendition; write an F4M presentation instead.");
+      throw new NotSupportedException("A standalone F4F fragment carries only one rendition; write an F4M presentation instead.");
     this._BeginFinish();
     return _Box(this._renditions[0].Writer.Finish()[13..]);
   }
@@ -170,7 +170,7 @@ public sealed class HdsWriter : IVideoContainerWriter<HdsWriter> {
       at += size;
       var kind = tag[0] & 31;
       var payload = tag[11..^4];
-      if (kind == 18) {
+      if (kind == 18 && FlvReader.IsMetadata(payload)) {
         metadata ??= payload.ToArray();
         continue;
       }

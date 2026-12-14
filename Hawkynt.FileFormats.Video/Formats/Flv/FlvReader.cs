@@ -120,7 +120,9 @@ public static class FlvReader {
     return _Parse(data.ToArray());
   }
 
-  private static FlvContainer _Parse(byte[] data) {
+  internal static FlvContainer FromHdsBytes(byte[] data) => _Parse(data, includeTimedData: true);
+
+  private static FlvContainer _Parse(byte[] data, bool includeTimedData = false) {
     if (data.Length < _HEADER_SIZE)
       throw new InvalidDataException("Data is too small to be a valid FLV file.");
 
@@ -140,7 +142,7 @@ public static class FlvReader {
 
     var file = new ReadOnlyMemory<byte>(data);
     var firstTag = (int)declaredOffset;
-    var (streams, metadata, audio, video) = _Describe(file, firstTag);
+    var (streams, metadata, audio, video, script) = _Describe(file, firstTag, includeTimedData);
 
     return new() {
       File = file,
@@ -149,6 +151,7 @@ public static class FlvReader {
       FileMetadata = metadata,
       AudioStream = audio,
       VideoStream = video,
+      DataStream = script,
     };
   }
 
@@ -181,10 +184,10 @@ public static class FlvReader {
   /// no codec, and one whose flags forgot to mention its pictures would have every video tag belong
   /// to a stream nobody declared.
   /// </remarks>
-  private static (MediaStreamInfo[] Streams, VideoMetadata Metadata, int Audio, int Video) _Describe(
-    ReadOnlyMemory<byte> file, int firstTag) {
+  private static (MediaStreamInfo[] Streams, VideoMetadata Metadata, int Audio, int Video, int Script) _Describe(
+    ReadOnlyMemory<byte> file, int firstTag, bool includeTimedData) {
     var order = new List<_Draft>();
-    _Draft? audio = null, video = null;
+    _Draft? audio = null, video = null, script = null;
     Amf0Value? announced = null;
 
     foreach (var tag in FlvTagScanner.Walk(file, firstTag)) {
@@ -196,7 +199,12 @@ public static class FlvReader {
 
       switch (tag.Type) {
         case FlvTagType.Script:
-          announced ??= _ReadScript(tag);
+          if (!includeTimedData || IsMetadata(tag.Data.Span))
+            announced ??= _ReadScript(tag);
+          else if (script == null) {
+            script = new() { Index = order.Count, Kind = MediaStreamKind.Data };
+            order.Add(script);
+          }
           break;
 
         case FlvTagType.Video:
@@ -217,9 +225,13 @@ public static class FlvReader {
 
     var streams = new MediaStreamInfo[order.Count];
     for (var i = 0; i < order.Count; ++i)
-      streams[i] = order[i].Kind == MediaStreamKind.Video ? _VideoStream(order[i], announced) : _AudioStream(order[i]);
+      streams[i] = order[i].Kind switch {
+        MediaStreamKind.Video => _VideoStream(order[i], announced),
+        MediaStreamKind.Audio => _AudioStream(order[i]),
+        _ => new() { Index = i, Kind = MediaStreamKind.Data, Codec = CodecTag.FromCharacters("AMF0"), TimeBase = _TIME_BASE },
+      };
 
-    return (streams, _Metadata(announced, streams), audio?.Index ?? -1, video?.Index ?? -1);
+    return (streams, _Metadata(announced, streams), audio?.Index ?? -1, video?.Index ?? -1, script?.Index ?? -1);
   }
 
   private static void _NoteVideo(FlvTag tag, List<_Draft> order, ref _Draft? video) {
@@ -310,8 +322,15 @@ public static class FlvReader {
   /// <summary>Walks the packets of a container, optionally of one stream only.</summary>
   internal static IEnumerable<CodedPacket> Walk(FlvContainer container, int? onlyStream, int? firstTagOffset = null) {
     foreach (var tag in FlvTagScanner.Walk(container.File, firstTagOffset ?? container.FirstTagOffset)) {
-      if (tag.Type == FlvTagType.Script)
+      if (tag.Type == FlvTagType.Script) {
+        if (container.DataStream >= 0 && (onlyStream == null || onlyStream == container.DataStream)
+            && !IsMetadata(tag.Data.Span)) {
+          if (tag.Filtered)
+            throw new NotSupportedException("Filtered HDS AMF0 script tag.");
+          yield return new(container.DataStream, tag.Data, tag.Timestamp, tag.Timestamp, IsKeyFrame: true);
+        }
         continue;
+      }
 
       // A payload behind a filter header is not the codec's bytes: it is the filter's, and what the
       // filter did to them is stated in a header this reader does not read. Handing it out as a
@@ -424,6 +443,11 @@ public static class FlvReader {
   /// film rather than statements about the file, and there is nowhere in
   /// <see cref="VideoMetadata"/> for a thing that happens at a time.
   /// </remarks>
+  internal static bool IsMetadata(ReadOnlySpan<byte> data) {
+    var at = 0;
+    return Amf0Reader.TryReadValue(data, ref at, out var name) && name.Kind == Amf0Kind.String && name.Text == "onMetaData";
+  }
+
   private static Amf0Value? _ReadScript(FlvTag tag) {
     var data = tag.Data.Span;
     var at = 0;

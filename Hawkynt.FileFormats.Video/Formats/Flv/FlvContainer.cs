@@ -60,6 +60,9 @@ public sealed class FlvContainer : IVideoContainerReader<FlvContainer> {
   /// <summary>Which stream the video tags belong to, or <c>-1</c> where the file has none.</summary>
   internal int VideoStream { get; init; } = -1;
 
+  /// <summary>Timed AMF0 data stream, enabled only when the enclosing HDS container requests it.</summary>
+  internal int DataStream { get; init; } = -1;
+
   // -------- Format identity --------
 
   public static string PrimaryExtension => ".flv";

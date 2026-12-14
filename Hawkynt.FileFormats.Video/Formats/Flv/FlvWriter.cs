@@ -20,14 +20,15 @@ public sealed class FlvWriter : IVideoContainerWriter<FlvWriter> {
   private readonly MemoryStream _output = new();
   private bool _finished;
 
-  private FlvWriter(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata, bool includeStreamMeasurements = false) {
+  private FlvWriter(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata, bool includeStreamMeasurements = false, bool includeTimedData = false) {
     ArgumentNullException.ThrowIfNull(streams);
     ArgumentNullException.ThrowIfNull(metadata);
-    if (streams.Count == 0 || streams.Count > 2)
-      throw new NotSupportedException("FLV carries at most one audio and one video stream.");
+    if (streams.Count == 0 || streams.Count > (includeTimedData ? 3 : 2))
+      throw new NotSupportedException("FLV carries at most one audio and one video stream, plus one AMF0 data stream in HDS.");
 
     var videoSeen = false;
     var audioSeen = false;
+    var dataSeen = false;
     this._formats = new int[streams.Count];
     for (var i = 0; i < streams.Count; ++i) {
       var stream = streams[i] ?? throw new ArgumentException($"Stream {i} is null.", nameof(streams));
@@ -48,6 +49,11 @@ public sealed class FlvWriter : IVideoContainerWriter<FlvWriter> {
             throw new NotSupportedException("This FLV writer currently emits AAC audio; other FLV audio mappings need sample-rate/channel fields the stream model does not preserve.");
           if (stream.CodecPrivateData.IsEmpty)
             throw new NotSupportedException("FLV AAC needs an AudioSpecificConfig in CodecPrivateData.");
+          break;
+        case MediaStreamKind.Data when includeTimedData && !dataSeen:
+          if (!stream.Codec.EqualsIgnoringCase(CodecTag.FromCharacters("AMF0")))
+            throw new NotSupportedException($"HDS script data requires AMF0, not '{stream.Codec}'.");
+          dataSeen = true;
           break;
         case MediaStreamKind.Video:
           throw new NotSupportedException("FLV has only one video tag stream.");
@@ -90,7 +96,7 @@ public sealed class FlvWriter : IVideoContainerWriter<FlvWriter> {
 
   public static FlvWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) => new(streams, metadata);
 
-  internal static FlvWriter CreateWithStreamMeasurements(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) => new(streams, metadata, true);
+  internal static FlvWriter CreateWithStreamMeasurements(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) => new(streams, metadata, true, true);
 
   public void WritePacket(CodedPacket packet) {
     if (this._finished)
@@ -103,6 +109,15 @@ public sealed class FlvWriter : IVideoContainerWriter<FlvWriter> {
     var timestamp = ContainerWriterTools.Rescale(dts, stream.TimeBase, 1000);
     if (timestamp is < 0 or > uint.MaxValue)
       throw new NotSupportedException($"FLV timestamp {timestamp} ms is outside its unsigned 32-bit timestamp field.");
+
+    if (stream.Kind == MediaStreamKind.Data) {
+      if (FlvReader.IsMetadata(packet.Data.Span))
+        throw new NotSupportedException("HDS onMetaData is container metadata, not a timed script packet.");
+      if (packet.PresentationTimestamp is { } pts && packet.DecodeTimestamp is { } decode && pts != decode)
+        throw new NotSupportedException("HDS AMF0 data has one timestamp, not separate PTS and DTS.");
+      this._WriteTag(18, checked((uint)timestamp), packet.Data.Span);
+      return;
+    }
 
     byte[] body;
     if (stream.Kind == MediaStreamKind.Video) {
