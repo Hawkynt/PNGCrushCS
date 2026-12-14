@@ -338,6 +338,11 @@ public static class VideoFormatRegistry {
         "DPS Perception (CFCC) picture decoding is unsupported: AVI packets may reference external media, "
         + "and the proprietary picture coding is undocumented.");
 
+    if (_IsSirfReference(stream))
+      throw new NotSupportedException(
+        $"Stream {stream.Index} is coded as Softimage AVI Reference Codec (SIRF); "
+        + "the proprietary reference records and external reference media are not supported.");
+
     // Keep the container's textual identifier, but also name the actual codec when a wrapper
     // such as V_MS/VFW/FOURCC carries a separate FourCC.
     var named = (stream.CodecId, stream.Codec) switch {
@@ -391,6 +396,11 @@ public static class VideoFormatRegistry {
       throw new NotSupportedException(
         "DPS Perception (CFCC) picture encoding is unsupported: the proprietary picture and reference coding is undocumented.");
 
+    if (_IsSirfReference(stream))
+      throw new NotSupportedException(
+        $"Stream {stream.Index} asks to be written as Softimage AVI Reference Codec (SIRF); "
+        + "writing its proprietary composition records and reference media is not supported.");
+
     throw new NotSupportedException(
       $"Stream {stream.Index} asks to be written as '{stream.Codec}' (0x{stream.Codec.Value:X8}), "
       + $"which no registered encoder writes. Encoders present: {string.Join(", ", _encoders.Select(e => $"{e.CodecName} ('{e.Codec}')"))}.");
@@ -398,6 +408,12 @@ public static class VideoFormatRegistry {
 
   private static bool _IsDpsPerception(MediaStreamInfo stream)
     => stream.Kind == MediaStreamKind.Video && stream.Codec.EqualsIgnoringCase(CodecTag.FromCharacters("CFCC"));
+
+  // SIRF is a reference format, not a raster codec: each packet of the one public sample is the
+  // UNC path of a media file on the Avid DS workstation that wrote it. Saying so beats the generic
+  // "no decoder" message, which would suggest a codec that could be added.
+  private static bool _IsSirfReference(MediaStreamInfo stream)
+    => stream.Kind == MediaStreamKind.Video && stream.Codec.EqualsIgnoringCase(CodecTag.FromCharacters("SIRF"));
 
   private static VideoCodecEncoderEntry? _EncoderFor(MediaStreamInfo stream) {
     foreach (var (entry, accepts) in _encoderRoutes)
