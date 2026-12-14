@@ -129,6 +129,48 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  [Test]
+  [Category("ExternalTool")]
+  public void SgiRleMovieMatchesNativeBgr8InFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    const int width = 17, height = 16;
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("rle1"),
+      Width = width, Height = height, TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
+    };
+    var encoder = FileFormat.Codecs.SgiRleVideoEncoder.Create(stream);
+    var packets = new List<CodedPacket>();
+    var expected = new List<byte>();
+    for (var f = 0; f < 3; ++f) {
+      var rgb = new byte[width * height * 3];
+      for (var i = 0; i < width * height; ++i) {
+        var value = (byte)(f == 0 ? 173 : (i + f) & 255);
+        rgb[3 * i] = (byte)((value & 7) << 5);
+        rgb[3 * i + 1] = (byte)(((value >> 3) & 7) << 5);
+        rgb[3 * i + 2] = (byte)((value >> 6) << 6);
+        expected.Add(value);
+      }
+      Assert.That(encoder.TryEncode(new RawImage {
+        Width = width, Height = height, Format = PixelFormat.Rgb24, PixelData = rgb,
+      }, f, out var packet), Is.True);
+      packets.Add(packet);
+    }
+
+    var movie = VideoIO.Mux<Mp4Writer>([encoder.DescribeStream()], packets);
+    var directory = Directory.CreateTempSubdirectory("sgirle-oracle");
+    try {
+      var path = Path.Combine(directory.FullName, "clip.mov");
+      File.WriteAllBytes(path, movie);
+      var (decoded, detail, pictures) = FFmpegOracle.TryDecodePicturesAs(path, width, height, 3, "bgr8", width * height);
+      Assert.That(decoded, Is.True, detail);
+      Assert.That(pictures, Is.EqualTo(expected.ToArray()));
+      Assert.That(VideoFormatRegistry.DecodeFrames(movie).SelectMany(f => f.Image.PixelData).ToArray(),
+        Is.EqualTo(expected.ToArray()));
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
   private static IEnumerable<TestCaseData> Claims() {
     var claims = VideoFormatRegistry.AllEncoders
       .Where(static encoder => encoder.VerifiedBy.Length != 0)

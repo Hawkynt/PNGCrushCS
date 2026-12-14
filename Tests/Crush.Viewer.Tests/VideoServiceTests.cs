@@ -110,6 +110,35 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void SgiRleMovieOpensStepsAndConverts() {
+    using var scratch = new ScratchFolder("sgirle");
+    var (source, pictures) = _Film(scratch.Directory, "source.avi");
+    var movie = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.mov"));
+    var result = VideoService.Convert(source, VideoFormat.Mp4, CodecTag.FromCharacters("rle1"), movie, overwrite: false);
+    Assert.That(result.Succeeded, Is.True);
+    var video = VideoService.Open(movie);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.FrameCount, Is.EqualTo(_FRAMES));
+    Assert.That(video.CodecName, Does.Contain("SGI RLE"));
+    for (var i = _FRAMES - 1; i >= 0; --i) {
+      var rgb = pictures[i].ToRgb24();
+      var expected = new byte[rgb.Length];
+      for (var j = 0; j < rgb.Length; j += 3) {
+        expected[j] = (byte)(((rgb[j] >> 5) * 255 + 3) / 7);
+        expected[j + 1] = (byte)(((rgb[j + 1] >> 5) * 255 + 3) / 7);
+        expected[j + 2] = (byte)((rgb[j + 2] >> 6) * 85);
+      }
+      Assert.That(video.Frame(i)!.ToRgb24(), Is.EqualTo(expected), $"frame {i}");
+    }
+    var back = new FileInfo(Path.Combine(scratch.Directory.FullName, "back.avi"));
+    Assert.That(VideoService.Convert(movie, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), back, overwrite: false).Succeeded, Is.True);
+    var actual = _Frames(back);
+    Assert.That(actual.Count, Is.EqualTo(_FRAMES));
+    for (var i = 0; i < _FRAMES; ++i)
+      Assert.That(actual[i], Is.EqualTo(video.Frame(i)!.ToRgb24()));
+  }
+
+  [Test]
   public void AVideoOpensWithOneFramePerPictureAndItsOwnFrameRate() {
     using var scratch = new ScratchFolder("video-open");
     var (file, pictures) = _Film(scratch.Directory, "clip.avi");
