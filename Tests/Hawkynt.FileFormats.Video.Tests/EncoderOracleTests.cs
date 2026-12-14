@@ -177,14 +177,6 @@ public sealed class EncoderOracleTests {
       $"{codecName} says {oracle.DisplayName()} has read what it writes, and it has not: {detail}");
   }
 
-  [Test]
-  public void Vp5AviIsReadableByFFmpeg() {
-    FFmpegOracle.RequireAvailable();
-    var encoder = VideoFormatRegistry.AllEncoders.Single(e => e.CodecName == "On2 VP5");
-    var (accepted, detail) = _AskFFmpegAbout(encoder, "Avi", [(64, 48)]);
-    Assert.That(accepted, Is.True, detail);
-  }
-
   private static IEnumerable<TestCaseData> ContainerClaims() {
     var claims = VideoFormatRegistry.AllFormats
       .Where(static format => format.VerifiedBy.Length != 0)
