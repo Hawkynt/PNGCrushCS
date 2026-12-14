@@ -8,7 +8,8 @@ using FileFormat.Core;
 namespace FileFormat.Codecs;
 
 /// <summary>Encodes MSA1 using lossless native fill, palette/escape and skip blocks.</summary>
-/// <remarks>RGB input is converted to the native 4:2:0 sample grid. External verification is pending.</remarks>
+/// <remarks>RGB input is converted to the native 4:2:0 sample grid; native 4:2:0 input is written exactly.</remarks>
+[VerifiedBy(ConformanceOracle.FFmpeg)]
 public sealed class Msa1VideoEncoder : IVideoCodecEncoder<Msa1VideoEncoder> {
   private readonly MediaStreamInfo _stream;
   private byte[]? _previous;
