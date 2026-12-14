@@ -73,7 +73,7 @@ public sealed class PdvContainer : IVideoContainerReader<PdvContainer> {
     var type = (int)(entry & 3);
     var start = entry >> 2;
     var end = next >> 2;
-    if (type == 0 || end <= start || (frameIndex == count - 1 && (next & 3) != 0))
+    if (type == 0 || end <= start)
       throw new InvalidDataException($"PDV frame {frameIndex} has an invalid type or index range.");
     if (container._payloadStart + (long)end > container._data.Length)
       throw new InvalidDataException($"PDV frame {frameIndex} extends past the end of the file.");
@@ -98,8 +98,6 @@ public sealed class PdvContainer : IVideoContainerReader<PdvContainer> {
 
     var header = data.Span;
     var count = BinaryPrimitives.ReadUInt16LittleEndian(header[16..]);
-    if (BinaryPrimitives.ReadUInt16LittleEndian(header[18..]) != 0)
-      throw new NotSupportedException("PDV reserved header field is nonzero.");
     var fps = BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32LittleEndian(header[20..]));
     if (!TryFrameRate(fps, out var rate))
       throw new InvalidDataException("PDV frame rate is not positive, finite and representable.");
@@ -111,9 +109,6 @@ public sealed class PdvContainer : IVideoContainerReader<PdvContainer> {
     var payloadStart = HeaderSize + 4 * (count + 1);
     if (data.Length < payloadStart)
       throw new InvalidDataException("PDV frame table is truncated.");
-    if (count == 0 && ((BinaryPrimitives.ReadUInt32LittleEndian(header[HeaderSize..]) & 3) != 0
-        || (BinaryPrimitives.ReadUInt32LittleEndian(header[HeaderSize..]) >> 2) > data.Length - payloadStart))
-      throw new InvalidDataException("PDV empty frame table has an invalid terminal entry.");
 
     return new(data, payloadStart, new() {
       Index = 0, Kind = MediaStreamKind.Video, Codec = Tag, CodecId = "pdv",
