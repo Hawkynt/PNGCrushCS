@@ -1,13 +1,16 @@
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using FileFormat.Ca2;
 using FileFormat.Codecs;
 using FileFormat.Core;
 
 namespace Hawkynt.FileFormats.Video.Tests.Formats.Ca2;
 
 [TestFixture]
+[Category("Unit")]
 public sealed class Ca2VideoDecoderTests {
 
   private static MediaStreamInfo _Stream() {
@@ -45,6 +48,45 @@ public sealed class Ca2VideoDecoderTests {
   }
 
   private static byte[] _Update(byte[] firstGroup) => [.. firstGroup, 2, 0x81, 2, 0x81, 2, 0x81];
+
+  // Test-only writer: the published mode-0 run syntax needs no production encoder.
+  internal static byte[] BuildFixture(bool bigEndian) {
+    var payloads = new[] { _Intra(1), _Intra(5), _Update([2, 0x81]) };
+    var packets = new CodedPacket[payloads.Length];
+    for (var i = 0; i < payloads.Length; ++i) {
+      var prefix = new byte[4];
+      if (bigEndian)
+        BinaryPrimitives.WriteUInt16BigEndian(prefix.AsSpan(2), (ushort)payloads[i].Length);
+      else
+        BinaryPrimitives.WriteUInt16LittleEndian(prefix.AsSpan(2), (ushort)payloads[i].Length);
+      packets[i] = new(0, payloads[i], ContainerPrivateData: prefix);
+    }
+
+    return VideoIO.Mux<Ca2Writer>([_Stream()], packets);
+  }
+
+  [TestCase(false)]
+  [TestCase(true)]
+  public void GivenTruncatedThirdRecord_WhenDecoding_ThenCompletePicturesSurvive(bool bigEndian) {
+    var file = BuildFixture(bigEndian);
+    var complete = Ca2Container.FromBytes(file);
+    var packets = Ca2Container.ReadPackets(complete).ToArray();
+    var expected = VideoIO.Decode<Ca2VideoDecoder>(packets, Ca2Container.Streams(complete).Single()).ToArray();
+    Assert.That(expected, Has.Length.EqualTo(3));
+
+    var thirdStart = file.Length - 4 - 4 - packets[2].Data.Length;
+    for (var cut = thirdStart; cut < file.Length - 4; ++cut) {
+      var truncated = Ca2Container.FromBytes(file[..cut]);
+      using var decoded = VideoIO.Decode<Ca2VideoDecoder>(Ca2Container.ReadPackets(truncated),
+        Ca2Container.Streams(truncated).Single()).GetEnumerator();
+      for (var i = 0; i < 2; ++i) {
+        Assert.That(decoded.MoveNext(), Is.True, $"cut {cut}, picture {i}");
+        Assert.That(decoded.Current.Image.ToRgb24(), Is.EqualTo(expected[i].Image.ToRgb24()), $"cut {cut}, picture {i}");
+      }
+
+      Assert.Throws<InvalidDataException>(() => decoded.MoveNext(), $"cut {cut}");
+    }
+  }
 
   [TestCase(0)]
   [TestCase(1)]
