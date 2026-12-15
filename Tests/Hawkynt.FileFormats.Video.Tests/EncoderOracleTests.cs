@@ -80,6 +80,40 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  [TestCase(false)]
+  [TestCase(true)]
+  [Category("ExternalTool")]
+  public void Rl2WriterPreservesPaletteAndBackground(bool background) {
+    FFmpegOracle.RequireAvailable();
+    const int width = 320, height = 200, frameBytes = width * height * 3;
+    // A solid color run covering exactly one picture, independent of the container implementation.
+    var runs = Enumerable.Range(0, 251)
+      .SelectMany(i => new byte[] { 0x81, (byte)(i == 250 ? 250 : 255) }).ToArray();
+    var configuration = new byte[774 + (background ? runs.Length : 0)];
+    configuration[9] = 255; // palette entry 1: red
+    configuration[6 + 129 * 3 + 1] = 255; // palette entry 129: green
+    if (background)
+      runs.CopyTo(configuration, 774);
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("RL2V"),
+      Width = width, Height = height, BitsPerPixel = 8, TimeBase = new(1103, 11025),
+      CodecPrivateData = configuration,
+    };
+    var expected = new byte[frameBytes];
+    for (var i = 0; i < frameBytes; i += 3)
+      expected[i + (background ? 1 : 0)] = 255;
+    var file = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".rl2");
+    try {
+      File.WriteAllBytes(file, VideoIO.Mux<FileFormat.Rl2.Rl2Writer>([stream],
+        [new CodedPacket(0, runs, 0, 0, 1, true)]));
+      var (decoded, output, pixels) = FFmpegOracle.TryDecodePicturesAs(file, width, height, 1, "rgb24", frameBytes);
+      Assert.That(decoded, Is.True, output);
+      Assert.That(pixels, Is.EqualTo(expected));
+    } finally {
+      File.Delete(file);
+    }
+  }
+
   /// <summary>Where <c>ORACLE_SURVEY</c> points when every encoder is to be re-measured.</summary>
   private const string _SURVEY_VARIABLE = "ORACLE_SURVEY";
 
