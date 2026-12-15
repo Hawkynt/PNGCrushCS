@@ -88,4 +88,65 @@ public sealed class Q3ContainerTests {
     Assert.Throws<NotSupportedException>(() => Q3Writer.Create([stream, audio], VideoMetadata.Empty));
     Assert.Throws<NotSupportedException>(() => Q3Writer.Create([audio], VideoMetadata.Empty));
   }
+  [TestCase(768, true)]
+  [TestCase(3, false)]
+  [Category("Unit")]
+  public void GivenExplicitPaletteUpdate_WhenDemuxed_ThenOnlyFullPaletteIsIndependent(int paletteSize, bool independent) {
+    var first = RawRecord();
+    var update = new byte[5 + 4 + paletteSize + 64];
+    update[0] = 0x21;
+    BinaryPrimitives.WriteUInt32LittleEndian(update.AsSpan(1), (uint)(update.Length - 5));
+    BinaryPrimitives.WriteUInt32LittleEndian(update.AsSpan(5), (uint)paletteSize);
+    update[9] = 123;
+    byte[] file = [65, 78, 73, 77, 2, 0, 8, 0, 8, 0, 0, 0, ..first, ..update];
+    var container = Q3Container.FromBytes(file);
+    var packets = Q3Container.ReadPackets(container).ToArray();
+    Assert.That(packets[1].IsKeyFrame, Is.EqualTo(independent));
+    Assert.That(packets[1].Data.ToArray(), Is.EqualTo(update));
+    Assert.That(VideoIO.Mux<Q3Writer>(Q3Container.Streams(container), packets), Is.EqualTo(file));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenDeclaredCountMismatch_WhenWalked_ThenTrailingBytesAreRejected() {
+    var file = _Movie();
+    file[4] = 2;
+    Assert.Throws<InvalidDataException>(() => Q3Container.ReadPackets(Q3Container.FromBytes(file)).ToArray());
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenUnrepresentablePacket_WhenMuxed_ThenWriterRefusesWithoutChangingCount() {
+    var stream = Q3Container.Streams(Q3Container.FromBytes(_Movie())).Single();
+    var writer = Q3Writer.Create([stream], VideoMetadata.Empty);
+    var record = RawRecord();
+    Assert.Throws<InvalidDataException>(() => writer.WritePacket(new(0, record[..^1])));
+    Assert.Throws<NotSupportedException>(() => writer.WritePacket(new(0, record, PresentationTimestamp: 4)));
+    writer.WritePacket(new(0, record));
+    var file = writer.Finish();
+    Assert.That(Q3Container.ReadPackets(Q3Container.FromBytes(file)).Count(), Is.EqualTo(1));
+  }
+
+  [Test]
+  [Category("ExternalTool")]
+  public void OriginalHindCorpusRoundTripsByteForByte() {
+    var directory = Environment.GetEnvironmentVariable("Q3_SAMPLE_DIR");
+    if (string.IsNullOrWhiteSpace(directory))
+      Assert.Inconclusive("Set Q3_SAMPLE_DIR to a legally obtained Hind installation.");
+
+    var paths = Directory.EnumerateFiles(directory!, "*", SearchOption.AllDirectories)
+      .Where(static path => string.Equals(Path.GetExtension(path), ".q3", StringComparison.OrdinalIgnoreCase))
+      .ToArray();
+    Assert.That(paths, Is.Not.Empty, "No Q3 assets found in Q3_SAMPLE_DIR.");
+    foreach (var path in paths) {
+      var bytes = File.ReadAllBytes(path);
+      Assert.That(VideoFormatRegistry.Detect(bytes), Is.EqualTo(VideoFormat.Q3), path);
+      var container = Q3Container.FromBytes(bytes);
+      var streams = Q3Container.Streams(container);
+      var remux = VideoIO.Mux<Q3Writer>(streams, Q3Container.ReadPackets(container), Q3Container.Metadata(container));
+      Assert.That(remux, Is.EqualTo(bytes), path);
+      bytes[0] ^= 1;
+      Assert.That(VideoFormatRegistry.Detect(bytes), Is.Not.EqualTo(VideoFormat.Q3), path);
+    }
+  }
 }
