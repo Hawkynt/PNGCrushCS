@@ -1,7 +1,7 @@
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using FileFormat.Core;
 using Hawkynt.FileFormats.Video;
 
@@ -41,7 +41,7 @@ public sealed class Escape122VideoDecoderTests {
   public void SkipsPreserveIndicesAndPaletteUpdatesDoNotChangeEarlierSnapshots() {
     var decoder = Escape122VideoDecoder.Create(_Stream());
     Assert.That(decoder.TryDecode(new(0, _Pattern()), out var first), Is.True);
-    Assert.That(decoder.TryDecode(new(0, new byte[] { 3, 0, 0, 63, 0, 1 }), out var next), Is.True);
+    Assert.That(decoder.TryDecode(new(0, _Frame([3, 0, 0, 63, 0, 1])), out var next), Is.True);
     Assert.That(next.PixelData, Is.EqualTo(first.PixelData));
     Assert.That(next.Palette!.AsSpan(0, 3).ToArray(), Is.EqualTo(new byte[] { 0, 255, 0 }));
     Assert.That(first.Palette!.AsSpan(0, 3).ToArray(), Is.EqualTo(new byte[3]));
@@ -77,8 +77,8 @@ public sealed class Escape122VideoDecoderTests {
   public void InvalidPacketsCannotCommitPaletteOrRasterChanges() {
     var decoder = Escape122VideoDecoder.Create(_Stream());
     Assert.That(decoder.TryDecode(new(0, _Pattern()), out var first), Is.True);
-    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, new byte[] { 3, 0, 0, 63, 0, 0 }), out _));
-    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, new byte[] { 0, 0, 3 }), out _));
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, _Frame([3, 0, 0, 63, 0, 0])), out _));
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, _Frame([0, 0, 3])), out _));
     Assert.That(decoder.TryDecode(new(0, Array.Empty<byte>()), out var repeated), Is.True);
     Assert.That(repeated.PixelData, Is.EqualTo(first.PixelData));
     Assert.That(repeated.Palette, Is.EqualTo(first.Palette));
@@ -146,7 +146,41 @@ public sealed class Escape122VideoDecoderTests {
     bits.Put(1, 16); // first macroblock only
     bits.Put(0, 4); // even solid index
     bits.Put(1, 7);
-    return bits.Packet([0, 0, 0, 0, 0, 63, 63, 0, 0, 99]);
+    return bits.Packet([0, 0, 0, 63, 0, 0, 0, 0, 63, 99]);
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void PacketMarkerAndInclusiveLengthAreValidated() {
+    var decoder = Escape122VideoDecoder.Create(_Stream());
+    var wrongMarker = _Pattern();
+    wrongMarker[0] = 0x14;
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, wrongMarker), out _));
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, _Pattern()[..^1]), out _));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void AllSetPixelMaskSpellsAnOddSolidIndex() {
+    var bits = new Bits();
+    bits.Put(0, 1);
+    bits.Put(0, 1);
+    bits.Put(15, 4);
+    bits.Put(127, 7);
+    bits.Put(65535, 16);
+    bits.Put(1, 1);
+    bits.Put(1, 1);
+    var decoder = Escape122VideoDecoder.Create(_Stream());
+    Assert.That(decoder.TryDecode(new(0, bits.Packet([])), out var frame), Is.True);
+    Assert.That(frame.PixelData, Is.All.EqualTo(255));
+  }
+
+  private static byte[] _Frame(byte[] payload) {
+    var packet = new byte[8 + payload.Length];
+    BinaryPrimitives.WriteUInt32LittleEndian(packet, 0x116);
+    BinaryPrimitives.WriteUInt32LittleEndian(packet.AsSpan(4), (uint)packet.Length);
+    payload.CopyTo(packet, 8);
+    return packet;
   }
 
   private sealed class Bits {
@@ -161,6 +195,6 @@ public sealed class Escape122VideoDecoderTests {
       }
     }
 
-    internal byte[] Packet(byte[] palette) => [(byte)palette.Length, (byte)(palette.Length >> 8), .. palette, .. this._bytes];
+    internal byte[] Packet(byte[] palette) => _Frame([(byte)palette.Length, (byte)(palette.Length >> 8), .. palette, .. this._bytes]);
   }
 }
