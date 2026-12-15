@@ -75,7 +75,7 @@ public sealed class DataEastSegaCdWriter : IVideoContainerWriter<DataEastSegaCdW
       this._record[i] = stereo[2 * i];
       this._record[DataEastSegaCdContainer.SectorSize + i] = stereo[2 * i + 1];
     }
-    if (!DataEastSegaCdContainer.TryLayout(this._record, out var layout)
+    if (!DataEastSegaCdContainer.TryLayout(this._record, out var layout, this._layout)
         || layout.RecordSize != this._record.Length || layout.Samples != this._samples
         || layout.CodecId != this._video.CodecId || layout.Width != this._video.Width || layout.Height != this._video.Height
         || (this._layout is { } previous && previous != layout))

@@ -80,6 +80,9 @@ until the decoder's dependencies have been verified.
 Probe checks a complete first record, audio padding, image header and
 bounds; all-zero input is never identified. The unmarked Cobra layout is
 necessarily heuristic and is checked only after the marked layouts.
+After the first record establishes the layout, later records are checked
+against it rather than probed anew. A silent black Cobra frame and a
+short compressed frame without identification bytes remain valid.
 A corrupted explicit marker is rejected rather than retried as raw where
 its remaining identifying bytes are recognisable. No claim is made that
 a changed PCM byte or every arbitrary corruption can be detected.

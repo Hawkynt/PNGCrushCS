@@ -50,19 +50,23 @@ public sealed class DataEastSegaCdContainer : IVideoContainerReader<DataEastSega
     return new(data, layout);
   }
 
-  internal static bool TryLayout(ReadOnlySpan<byte> data, out Layout layout) {
+  internal static bool TryLayout(ReadOnlySpan<byte> data, out Layout layout, Layout? expected = null) {
     layout = default;
     if (data.Length < 0x5000)
       return false;
 
     var image = data[_IMAGE_OFFSET..];
-    var compressed = image[..8].SequenceEqual("sarc20\0\b"u8);
-    var dimensioned = image[..2].SequenceEqual(new byte[] { 1, 1 });
+    var marker = image[..8].SequenceEqual("sarc20\0\b"u8);
+    var compressed = expected?.Compressed ?? marker;
+    var dimensioned = expected is { } known ? known.CodecId == "ninja-bin" : image[0] == 1 && image[1] == 1;
+    if (compressed && !marker)
+      return false;
     // Do not reinterpret a damaged explicit compressed header as an unmarked Cobra record.
-    if (!compressed && (image[..4].SequenceEqual("sarc"u8) || image.Slice(1, 7).SequenceEqual("arc20\0\b"u8)))
+    if (expected == null && !compressed && (image[..4].SequenceEqual("sarc"u8) || image.Slice(1, 7).SequenceEqual("arc20\0\b"u8)))
       return false;
 
-    var longRecord = compressed ? _Zero(data.Slice(0x1020, 32)) : !dimensioned;
+    var longRecord = expected is { } selected ? selected.RecordSize == MaximumRecordSize
+      : compressed ? _Zero(data.Slice(0x1020, 32)) : !dimensioned;
     var recordSize = longRecord ? MaximumRecordSize : 0x5000;
     var samples = longRecord ? 0x7d0 : 0x640;
     if (data.Length < recordSize
@@ -93,7 +97,7 @@ public sealed class DataEastSegaCdContainer : IVideoContainerReader<DataEastSega
       var bytes = width * height / 2;
       if (bytes > recordSize - payloadAt || !_Zero(record[(payloadAt + bytes)..]))
         return false;
-      if (!dimensioned && (!_Zero(record.Slice(0x1020, 32)) || _Zero(record[..(payloadAt + bytes)])))
+      if (!dimensioned && (!_Zero(record.Slice(0x1020, 32)) || (expected == null && _Zero(record[..(payloadAt + bytes)]))))
         return false;
     }
 
@@ -153,7 +157,7 @@ public sealed class DataEastSegaCdContainer : IVideoContainerReader<DataEastSega
       if (data.Length - at < layout.RecordSize)
         throw new InvalidDataException($"Truncated Data East Sega CD movie record at byte {at}.");
       var record = data.Slice(at, layout.RecordSize);
-      if (!TryLayout(record.Span, out var current) || current != layout)
+      if (!TryLayout(record.Span, out var current, layout) || current != layout)
         throw new InvalidDataException($"Invalid or changed Data East Sega CD movie layout at byte {at}.");
 
       if (streamIndex is null or 0)

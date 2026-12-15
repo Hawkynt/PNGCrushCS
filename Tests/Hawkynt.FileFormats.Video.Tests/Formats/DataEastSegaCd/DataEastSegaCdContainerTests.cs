@@ -132,6 +132,22 @@ public sealed class DataEastSegaCdContainerTests {
     Assert.Throws<NotSupportedException>(() => decoder.TryDecode(packet, out _));
   }
 
+  [TestCase(false)]
+  [TestCase(true)]
+  [Category("Unit")]
+  public void LaterRecordsRetainEstablishedLayout(bool compressed) {
+    var size = compressed ? 0x5000 : 0x6000;
+    var first = _Record(size, compressed);
+    var second = compressed ? _Record(size, true) : new byte[size];
+    second[0x1020] = 0;
+    var file = first.Concat(second).ToArray();
+    var container = DataEastSegaCdContainer.FromBytes(file);
+    var packets = DataEastSegaCdContainer.ReadPackets(container).ToArray();
+    Assert.That(packets.Length, Is.EqualTo(4));
+    Assert.That(VideoIO.Mux<DataEastSegaCdWriter>(DataEastSegaCdContainer.Streams(container), packets),
+      Is.EqualTo(file));
+  }
+
   private static byte[] _Record(int size, bool compressed) {
     var data = new byte[size];
     data[0] = 0x11;
