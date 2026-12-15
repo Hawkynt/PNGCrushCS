@@ -9,10 +9,10 @@ namespace FileFormat.Cfdf;
 
 /// <summary>CyberFlix DreamFactory indexed movie and sound resources. Reads linear v4 and D5
 /// timelines and independent D5 sounds without decoding their compressed contents.</summary>
-/// <remarks>Interactive timelines, legacy sound banks and scheduled audio are not implemented.
+/// <remarks>Interactive timelines and scheduled movie audio are not implemented.
 /// See cfdf-format.md for the resource layout and its provenance.</remarks>
 [FormatMimeType("video/x-cfdf")]
-public sealed class CfdfContainer : IVideoContainerReader<CfdfContainer> {
+public sealed partial class CfdfContainer : IVideoContainerReader<CfdfContainer> {
 
   private const int _INDEX_START = 0x400;
   private const int _MAX_RESOURCES = short.MaxValue;
@@ -127,15 +127,19 @@ public sealed class CfdfContainer : IVideoContainerReader<CfdfContainer> {
 
   private void _ReadLegacy(ReadOnlyMemory<byte>[] resources, bool bigEndian, bool prototypeTag) {
     var h = resources[0].Span;
-    if (h.Length >= 0x87c && _U32(h, 0, bigEndian) == 0x40000)
+    if (h.Length >= 0x87c && _U32(h, 0, bigEndian) == 0x40000 && _U32(h, 0x878, bigEndian) > 0
+      && 0x87c + _U32(h, 0x878, bigEndian) * 42L <= h.Length
+      && _U16(h, 0x870, bigEndian) is > 0 and <= 2048 && _U16(h, 0x872, bigEndian) is > 0 and <= 2048)
       _ReadV4(resources, bigEndian);
     else if (h.Length >= 0x8c2 && _U16(h, bigEndian ? 0 : 2, bigEndian) == 1
       && _EarlyShape(h, false, bigEndian))
       _ReadEarly(resources, false, bigEndian);
     else if (prototypeTag && _EarlyShape(h, true, bigEndian))
       _ReadEarly(resources, true, bigEndian);
+    else if (h.Length >= 0x24 && _U16(h, bigEndian ? 0 : 2, bigEndian) is 1 or 4)
+      _ReadBank(resources, bigEndian, _U16(h, bigEndian ? 0 : 2, bigEndian));
     else
-      throw new NotSupportedException("CFDF legacy audio bank or unknown movie revision is not supported.");
+      throw new NotSupportedException("CFDF unknown movie or audio bank revision is not supported.");
   }
 
   private static bool _EarlyShape(ReadOnlySpan<byte> h, bool prototype, bool bigEndian) {
