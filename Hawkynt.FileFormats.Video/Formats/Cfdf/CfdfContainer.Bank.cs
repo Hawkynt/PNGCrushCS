@@ -18,7 +18,23 @@ public sealed partial class CfdfContainer {
     var order = new List<int>();
     string title;
     bool disk = false;
-    if (revision == 1) {
+    if (revision == 0) {
+      _RequireLength(header, 0x86);
+      var singles = _U16(header, 0, bigEndian);
+      var loops = _U16(header, 2, bigEndian);
+      var count = _U16(header, 4, bigEndian);
+      if (singles + loops != resources.Length - 1 || count > 64)
+        throw new InvalidDataException("CFDF prototype bank group counts or loop order are invalid.");
+      title = "Theme";
+      for (var i = 1; i < resources.Length; ++i)
+        labels[i] = $"Sound {i}";
+      for (var i = 0; i < count; ++i) {
+        var selector = _U16(header, 6 + 2 * i, bigEndian);
+        if (selector == 0 || selector > loops)
+          throw new InvalidDataException("CFDF prototype bank loop selector is out of range.");
+        order.Add(singles + selector);
+      }
+    } else if (revision == 1) {
       _RequireLength(header, 0xba);
       var singles = _U16(header, 0x18, bigEndian);
       var loops = _U16(header, 0x1a, bigEndian);
@@ -76,7 +92,11 @@ public sealed partial class CfdfContainer {
       if (!labels.ContainsKey(id) && (h.Length < 0x30 || _U32(h, 0, bigEndian) != 0x10000
         || _U16(h, 0x1a, bigEndian) is not (1 or 2)))
         continue;
-      sounds[id] = _ParseBankSound(resource, id, bigEndian);
+      if (revision == 0) {
+        var sound = _EarlySound(resources, id, true, bigEndian);
+        sounds[id] = new(sound.Data, sound.Codec, sound.Rate, sound.Samples, 0);
+      } else
+        sounds[id] = _ParseBankSound(resource, id, bigEndian);
     }
     foreach (var id in labels.Keys)
       if (!sounds.ContainsKey(id))

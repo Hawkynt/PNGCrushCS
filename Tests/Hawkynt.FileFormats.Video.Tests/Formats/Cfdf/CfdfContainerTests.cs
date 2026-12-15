@@ -462,6 +462,34 @@ public sealed class CfdfContainerTests {
     });
   }
 
+  [Test]
+  [Category("Unit")]
+  public void PrototypeBankExposesOrderedThemeAndIndependentV40Chunks() {
+    var header = new byte[0x86];
+    BinaryPrimitives.WriteUInt16BigEndian(header, 1);
+    BinaryPrimitives.WriteUInt16BigEndian(header.AsSpan(2), 1);
+    BinaryPrimitives.WriteUInt16BigEndian(header.AsSpan(4), 2);
+    BinaryPrimitives.WriteUInt16BigEndian(header.AsSpan(6), 1);
+    BinaryPrimitives.WriteUInt16BigEndian(header.AsSpan(8), 1);
+    // Seed plus five repeats of 64, then 49 => 370 samples.
+    byte[] sound = [0, 1, 64, 255, 255, 255, 255, 255, 240];
+    var file = _File("MOVEDFME"u8, header, sound, sound);
+    foreach (var at in new[] { 0, 4, 0x14, 0x400, 0x404, 0x408 })
+      Array.Reverse(file, at, 4);
+    var position = 0x40c;
+    foreach (var size in new[] { header.Length, sound.Length, sound.Length }) {
+      Array.Reverse(file, position, 4);
+      Array.Reverse(file, position + 4, 4);
+      position += size + 8;
+    }
+    var reader = CfdfContainer.FromBytes(file);
+    Assert.Multiple(() => {
+      Assert.That(CfdfContainer.Streams(reader).Count, Is.EqualTo(3));
+      Assert.That(CfdfContainer.Streams(reader)[0].SampleRate, Is.EqualTo(22255));
+      Assert.That(CfdfContainer.ReadPackets(reader, 0).Select(p => p.Duration), Is.EqualTo(new long?[] { 370, 370 }));
+    });
+  }
+
   private static byte[] _D5(ReadOnlySpan<byte> tag, int length) {
     var result = new byte[length];
     _Put32(result, 0, 0x50000);

@@ -146,6 +146,8 @@ public sealed partial class CfdfContainer : IVideoContainerReader<CfdfContainer>
       _ReadEarly(resources, true, bigEndian);
     else if (h.Length >= 0x24 && _U16(h, bigEndian ? 0 : 2, bigEndian) is 1 or 4)
       _ReadBank(resources, bigEndian, _U16(h, bigEndian ? 0 : 2, bigEndian));
+    else if (prototypeTag)
+      _ReadBank(resources, bigEndian, 0);
     else
       throw new NotSupportedException("CFDF unknown movie or audio bank revision is not supported.");
   }
