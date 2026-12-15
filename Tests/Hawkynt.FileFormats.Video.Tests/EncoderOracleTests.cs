@@ -52,9 +52,13 @@ namespace Hawkynt.FileFormats.Video.Tests;
 [Category("Conformance")]
 public sealed class EncoderOracleTests {
 
-  [Test]
+  [TestCase(false)]
+  [TestCase(true)]
   [Category("ExternalTool")]
-  public void DxaWriterRoundTripsThroughFFmpeg() {
+  public void DxaWriterRoundTripsThroughFFmpeg(bool usePackageMuxer) {
+    var muxer = VideoFormatRegistry.WritableFormats.SingleOrDefault(f => f.PrimaryExtension == ".dxa");
+    if (usePackageMuxer && muxer is null)
+      Assert.Inconclusive("The native DXA container writer is tracked in #1249.");
     FFmpegOracle.RequireAvailable();
     const int width = 16, height = 16, count = 3;
     var stream = new MediaStreamInfo {
@@ -66,6 +70,7 @@ public sealed class EncoderOracleTests {
     // Native DEXA header: 3 frames, 40 ms per frame, 16x16, no audio.
     using var native = new MemoryStream();
     native.Write(new byte[] { 68, 69, 88, 65, 0, 0, count, 0, 0, 0, 40, 0, width, 0, height, 78, 85, 76, 76 });
+    var packets = new List<CodedPacket>();
     using var expected = new MemoryStream();
     var indices = new byte[width * height];
     new Random(1262).NextBytes(indices);
@@ -78,12 +83,16 @@ public sealed class EncoderOracleTests {
         PixelData = indices, Palette = palette, PaletteCount = 256,
       };
       Assert.That(encoder.TryEncode(picture, i, out var packet), Is.True);
+      packets.Add(packet);
       native.Write(packet.Data.Span);
       expected.Write(picture.ToRgb24());
     }
     var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".dxa");
     try {
-      File.WriteAllBytes(path, native.ToArray());
+      var file = usePackageMuxer
+        ? VideoFormatRegistry.Mux(muxer!.Format, [encoder.DescribeStream()], packets)
+        : native.ToArray();
+      File.WriteAllBytes(path, file);
       var (decoded, output, pixels) = FFmpegOracle.TryDecodePicturesAs(path, width, height, count, "rgb24", width * height * 3);
       Assert.That(decoded, Is.True, output);
       Assert.That(pixels, Is.EqualTo(expected.ToArray()));

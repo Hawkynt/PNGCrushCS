@@ -6109,3 +6109,5 @@ Independent header-layout experiment (not a compiled C# test): FFmpeg 7.1.5 acce
 ### Feeble Files / ScummVM DXA
 
 Rung 1: FFmpeg `libavcodec/dxa.c` (Konstantin Shishkov, LGPL-2.1-or-later), with MultimediaWiki DXA format notes. See [the packet specification](dxa-codec-spec.md). Constructed block, palette and prediction vectors, both method-12 layouts, and an FFmpeg native-file comparison are included; no external comparison has yet been observed. Native container and Viewer integration depend on #1249 and #512. Methods 4, 6 and 7 remain unverified and refused. No performance measurements were made.
+
+Native integration tests discover the `.dxa` writer through the registry: the codec oracle runs with both constructed and package-muxed framing, and a Viewer test exercises DXA save/step and conversion to/from ZMBV AVI. The package-mux and Viewer cases are inconclusive until the independent container change (#1249) is present. The opt-in `DXA_SAMPLES` comparison covers the union of the FATE and game-formats directories (five distinct filenames).

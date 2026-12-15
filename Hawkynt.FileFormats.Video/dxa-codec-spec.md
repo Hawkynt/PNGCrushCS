@@ -55,5 +55,8 @@ are unchanged. Emit palette changes even for NULL. Preserve opaque Indexed8 inpu
 - Given representable frames, when encoded and decoded (including from a fresh
   decoder at a key frame), then displayed RGB values match exactly. Given RGB input above 256 colours, the result must match the shared quantizer's palette and indices.
 - Given native DXA framing, when FFmpeg reads encoded packets, then RGB24 output
-  must match the input. Real samples and external execution remain validation
-  requirements, not claimed measurements.
+  must match the input. Exercise both a constructed header (codec isolation) and
+  the registered native muxer when it is available. Given the native container,
+  Viewer conversion, saving and stepping a DXA film must preserve representable
+  RGB pictures through a lossless AVI round trip. Real samples and external
+  execution remain validation requirements, not claimed measurements.

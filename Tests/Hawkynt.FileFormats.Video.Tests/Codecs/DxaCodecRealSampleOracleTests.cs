@@ -14,11 +14,14 @@ namespace FileFormat.Codecs.Tests;
 public sealed class DxaCodecRealSampleOracleTests {
   [TestCase("meetsquid.dxa")]
   [TestCase("scummvm.dxa")]
-  [Explicit("Point DXA_SAMPLES at the FFmpeg FATE DXA corpus; requires native DXA container support.")]
+  [TestCase("MUSOSP1.dxa")]
+  [TestCase("OUTMIN~1.dxa")]
+  [TestCase("epic.dxa")]
+  [Explicit("Point DXA_SAMPLES at the FFmpeg FATE and game-formats DXA corpora; requires native DXA container support.")]
   public void EveryPictureMatchesFFmpeg(string name) {
     var directory = Environment.GetEnvironmentVariable("DXA_SAMPLES");
     if (string.IsNullOrEmpty(directory))
-      Assert.Inconclusive("Set DXA_SAMPLES to https://fate-suite.ffmpeg.org/dxa/ sample directory.");
+      Assert.Inconclusive("Set DXA_SAMPLES to a directory containing files from https://fate-suite.ffmpeg.org/dxa/ and https://samples.ffmpeg.org/game-formats/dxa/.");
     var path = Path.Combine(directory!, name);
     Assert.That(File.Exists(path), Is.True, $"Missing corpus file {path}");
     FFmpegOracle.RequireAvailable();
