@@ -104,6 +104,39 @@ public sealed class EtvContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void GivenSilentVideo_WhenRemuxed_ThenUnusedAudioWordsSurvive() {
+    var file = new byte[840 + 11];
+    "ETV\n"u8.CopyTo(file);
+    int[] words = [4, 4, 1, 25, 0, 22050, 16, 5, 6, 11];
+    for (var i = 0; i < words.Length; ++i)
+      BinaryPrimitives.WriteInt32LittleEndian(file.AsSpan(4 + i * 4), words[i]);
+    BinaryPrimitives.WriteInt32LittleEndian(file.AsSpan(840), 11);
+    new byte[] { 0, 2, 0, 0, 0, 0x52, 0x4e }.CopyTo(file, 844);
+    var container = EtvContainer.FromBytes(file);
+    Assert.That(EtvContainer.Streams(container), Has.Count.EqualTo(1));
+    Assert.That(EtvContainer.Metadata(container).Duration, Is.EqualTo(TimeSpan.FromMilliseconds(40)));
+    Assert.That(VideoIO.Mux<EtvWriter>(EtvContainer.Streams(container),
+      EtvContainer.ReadPackets(container), EtvContainer.Metadata(container)), Is.EqualTo(file));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenMoreThan200Seconds_WhenOpened_ThenHeaderIsRejected() {
+    var file = _Fixture();
+    BinaryPrimitives.WriteInt32LittleEndian(file.AsSpan(12), 401);
+    Assert.Throws<InvalidDataException>(() => EtvContainer.FromBytes(file));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenTruncatedPalette_WhenWalking_ThenItIsRejected() {
+    var file = _Fixture();
+    file[846] = 1;
+    Assert.Throws<InvalidDataException>(() => EtvContainer.ReadPackets(EtvContainer.FromBytes(file)).ToArray());
+  }
+
+  [Test]
+  [Category("Unit")]
   public void GivenMissingAudioPacket_WhenMuxing_ThenItIsRejected() {
     var container = EtvContainer.FromBytes(_Fixture());
     var writer = EtvWriter.Create(EtvContainer.Streams(container), EtvContainer.Metadata(container));

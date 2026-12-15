@@ -27,8 +27,9 @@ A palette change alone does not establish a random-access picture; no video
 key-frame flags are asserted without decoding. The index locates seconds, not
 independent key frames. Stream 0 uses time base 1/fps; stream 1 uses 1/sample rate.
 The audio packet precedes the pictures of its second and lasts one second.
-Unknown header words and unused table entries are retained as video stream
-container-private data. No other metadata representation is defined.
+Audio header words, unknown header words and unused table entries are retained
+as video stream container-private data (unused audio fields survive a silent-file
+remux). Active audio geometry is set from the audio stream. No other metadata representation is defined.
 
 ## Observable behavior
 
@@ -50,6 +51,8 @@ Packet-copy muxing is not picture encoding. No raw/intra ETV encoder is
 claimed (RNC and noise-filter picture decoding are separate codec work).
 There is no established consumer for newly encoded files. The writer supports
 only already-coded ETV packets. No oracle verification is claimed until real
-files and the NihAV tool have been exercised; sample frame/PCM equality,
-random access, viewer playback and conversion remain unverified. Synthetic
+files and the NihAV tool have been exercised. The opt-in EncoderOracleTests case
+uses ETV_SAMPLES, NA_GAME_TOOL and FFmpeg to compare original and remuxed
+RGB24 output, PCM and packet preservation. Sample frame/PCM equality, random
+access, viewer playback and conversion remain unverified. Synthetic
 fixtures test the documented framing, not the picture codec.

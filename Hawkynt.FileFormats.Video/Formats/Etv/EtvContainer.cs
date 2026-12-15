@@ -79,7 +79,7 @@ public sealed class EtvContainer : IVideoContainerReader<EtvContainer> {
       Width = container._width, Height = container._height, BitsPerPixel = 8,
       TimeBase = new(1, container._fps), FrameRate = new(container._fps, 1),
       DeclaredFrameCount = container._frames,
-      ContainerPrivateData = container._data.Slice(32, HeaderSize - 32),
+      ContainerPrivateData = container._data.Slice(20, HeaderSize - 20),
     };
     if (container._channels == 0)
       return [video];
@@ -103,7 +103,7 @@ public sealed class EtvContainer : IVideoContainerReader<EtvContainer> {
     var metadata = new MediaStreamMetadata[streams.Count];
     for (var i = 0; i < streams.Count; ++i)
       metadata[i] = new(streams[i].Index, streams[i].Kind, streams[i].Codec);
-    return new() { Streams = metadata };
+    return new() { Streams = metadata, Duration = new Rational(1, container._fps).Scale(container._frames) };
   }
 
   public static IEnumerable<CodedPacket> ReadPackets(EtvContainer container) {
@@ -175,9 +175,9 @@ public sealed class EtvWriter : IVideoContainerWriter<EtvWriter> {
       throw new NotSupportedException("ETV requires positive dimensions and an integer picture rate with matching time base.");
     this._fps = (int)rate.Numerator;
     if (!video.ContainerPrivateData.IsEmpty) {
-      if (video.ContainerPrivateData.Length != EtvContainer.HeaderSize - 32)
-        throw new NotSupportedException("ETV stream private data must contain the two unknown words and size table.");
-      video.ContainerPrivateData.Span.CopyTo(this._header.AsSpan(32));
+      if (video.ContainerPrivateData.Length != EtvContainer.HeaderSize - 20)
+        throw new NotSupportedException("ETV stream private data must contain the audio geometry, two unknown words and size table.");
+      video.ContainerPrivateData.Span.CopyTo(this._header.AsSpan(20));
     }
     "ETV\n"u8.CopyTo(this._header);
     this._SetWord(4, video.Width);
@@ -196,6 +196,8 @@ public sealed class EtvWriter : IVideoContainerWriter<EtvWriter> {
       this._SetWord(28, audio.BitsPerSample);
     }
 
+    if (streams.Count == 1)
+      this._SetWord(20, 0); // Retain otherwise unused rate and bit depth from the original header.
     this._output.Write(this._header);
   }
 
