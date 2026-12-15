@@ -6119,3 +6119,7 @@ Typed CRM random access resolves the requested chunk and timing runs, reading on
 ### Blackmagic RAW container
 
 Container-only support reuses the MOV atom and sample-table reader. The April 2025 FFmpeg MOV demux proposal identifies brxq, brhq, brst, brlt, brvl and brvm; additional issue-listed identifiers are accepted provisionally without assigning compression profiles. The three-letter brp spelling is not recognised without evidence of the missing fourth byte. Movie-level QuickTime keys/ilst metadata retains original typed and localised bytes; UTF-8 text is exposed in the standard metadata model. No external implementation code was copied. Vendor sample downloads are identified but not measured; constructed fixtures test packet bytes and timing only. No BRAW writer or sensor decoder is claimed. See [FORMAT.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Braw/FORMAT.md).
+
+## Delphine CIN (#1236)
+
+Container framing adapted from FFmpeg `libavformat/dsicin.c` (LGPL-2.1-or-later, rung 1). Synthetic sequential/indexed palette and DPCM packet vectors cover demux and packet-copy mux; an FFmpeg RGB24 fixture test is provided but no oracle result is claimed yet. Native DSIV/DSIA decoding, sample-corpus comparisons and viewer playback are unverified. Stereo is refused because FFmpeg rejects it. No external runtime dependency was added.

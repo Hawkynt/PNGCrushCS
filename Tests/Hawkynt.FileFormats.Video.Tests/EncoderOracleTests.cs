@@ -52,6 +52,24 @@ namespace Hawkynt.FileFormats.Video.Tests;
 [Category("Conformance")]
 public sealed class EncoderOracleTests {
 
+  [Test]
+  [Category("ExternalTool")]
+  public void DelphineCinWriterPreservesPaletteUpdatesThroughFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    var container = FileFormat.Dsicin.DsicinContainer.FromBytes(Formats.Dsicin.DsicinContainerTests.Fixture());
+    var file = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".cin");
+    try {
+      File.WriteAllBytes(file, VideoIO.Mux<FileFormat.Dsicin.DsicinWriter>(
+        FileFormat.Dsicin.DsicinContainer.Streams(container), FileFormat.Dsicin.DsicinContainer.ReadPackets(container)));
+      var (decoded, output, pixels) = FFmpegOracle.TryDecodePicturesAs(file, 2, 1, 2, "rgb24", 6);
+      Assert.That(decoded, Is.True, output);
+      Assert.That(pixels, Is.EqualTo(new byte[] { 0, 0, 255, 0, 255, 0, 0, 0, 255, 255, 0, 0 }));
+    } finally {
+      File.Delete(file);
+    }
+  }
+
+
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
   [TestCase(8, 3, "bayer_gbrg8")]

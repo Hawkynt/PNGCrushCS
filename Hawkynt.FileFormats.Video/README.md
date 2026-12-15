@@ -89,6 +89,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [id RoQ](https://en.wikipedia.org/wiki/RoQ) | `Roq` | `.roq` | ✅ | ✅ | ffmpeg | [MultimediaWiki RoQ](https://wiki.multimedia.cx/index.php/RoQ) |
 | [Interplay MVE](https://wiki.multimedia.cx/index.php/Interplay_MVE) | `Mve` | `.mve` | ✅ | ✅ | ffmpeg | [MultimediaWiki MVE](https://wiki.multimedia.cx/index.php/Interplay_MVE) |
 | [id Cinematic](https://wiki.multimedia.cx/index.php/Id_Cinematic) | `Idcin` | `.cin` | ✅ | ✅ | none | [MultimediaWiki CIN](https://wiki.multimedia.cx/index.php/Id_Cinematic) |
+| [Delphine Software International CIN](https://wiki.multimedia.cx/index.php/Delphine_CIN) | `Dsicin` | `.cin` | ✅ | ✅ | none | [Packet specification (opaque DSIV/DSIA; no native codec or stereo decoding)](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Dsicin/SPEC.md) |
 | [8088flex TMV](http://www.oldskool.org/pc/8088_Corruption) | `Tmv` | `.tmv` | ✅ | ✅ | ffmpeg | [8088 Corruption (Jim Leonard)](http://www.oldskool.org/pc/8088_Corruption) |
 | [Chronomaster DFA](https://wiki.multimedia.cx/index.php/DFA) | `Dfa` | `.dfa` | ✅ | ✅ | ffmpeg | [MultimediaWiki DFA](https://wiki.multimedia.cx/index.php/DFA) |
 | [Star Control II 3DO cutscene](https://wiki.uqm.stack.nl/The_Ur-Quan_Masters_Technical_FAQ) | `Duk` | `.duk` | ✅ | ✅ | none | [NihAV na_game_tool (`duck-uqm`)](https://nihav.org/game_tool.html) |

@@ -11018,3 +11018,7 @@ Writes coded packets into one container and returns the finished file.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
+
+### Namespace `FileFormat.Dsicin`
+
+`DsicinContainer` implements `IVideoContainerReader<DsicinContainer>`; `DsicinWriter` implements `IVideoContainerWriter<DsicinWriter>`. Registry ID: `Dsicin`, extension `.cin`. See [packet framing specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Dsicin/SPEC.md). Codec tags `DSIV` and `DSIA` carry opaque data; native codec decoding and sample-corpus validation are not established.
