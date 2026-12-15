@@ -8070,6 +8070,82 @@ Implements `IEquatable<VectorViewport>`.
 | `PixelsFromMillimetres` | `static double PixelsFromMillimetres(double millimetres)` | How many pixels a length in millimetres comes to at the default density. |
 | `PixelsFromPoints` | `static double PixelsFromPoints(double points)` | How many pixels a length in PostScript points comes to at the default density. |
 
+### Namespace `FileFormat.Crm`
+
+[`CrmActiveArea`](#crmactivearea) · [`CrmCompressionInfo`](#crmcompressioninfo) · [`CrmContainer`](#crmcontainer) · [`CrmMetadataBlock`](#crmmetadatablock)
+
+#### `CrmActiveArea`
+
+Visible sensor rectangle within the coded readout, in pixels.
+
+Implements `IEquatable<CrmActiveArea>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CrmActiveArea` | `CrmActiveArea(int Left, int Top, int Width, int Height)` | Visible sensor rectangle within the coded readout, in pixels. |
+| `Height` | `int Height { get; init; }` |  |
+| `Left` | `int Left { get; init; }` |  |
+| `Top` | `int Top { get; init; }` |  |
+| `Width` | `int Width { get; init; }` |  |
+
+#### `CrmCompressionInfo`
+
+Canon CMP1 compression parameters, distinct from the visual sample entry's display size.
+
+Implements `IEquatable<CrmCompressionInfo>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CrmCompressionInfo` | `CrmCompressionInfo(ushort Version, uint CodedWidth, uint CodedHeight, uint TileWidth, uint TileHeight, byte BitsPerSample, byte MedianBits, byte PlaneCount, byte CfaLayout, byte EncodingType, byte WaveletLevels, uint MediaHeaderSize, CrmActiveArea? ActiveArea)` | Canon CMP1 compression parameters, distinct from the visual sample entry's display size. |
+| `ActiveArea` | `CrmActiveArea? ActiveArea { get; init; }` |  |
+| `BitsPerSample` | `byte BitsPerSample { get; init; }` |  |
+| `CfaLayout` | `byte CfaLayout { get; init; }` |  |
+| `CodedHeight` | `uint CodedHeight { get; init; }` |  |
+| `CodedWidth` | `uint CodedWidth { get; init; }` |  |
+| `EncodingType` | `byte EncodingType { get; init; }` |  |
+| `MediaHeaderSize` | `uint MediaHeaderSize { get; init; }` |  |
+| `MedianBits` | `byte MedianBits { get; init; }` |  |
+| `PlaneCount` | `byte PlaneCount { get; init; }` |  |
+| `TileHeight` | `uint TileHeight { get; init; }` |  |
+| `TileWidth` | `uint TileWidth { get; init; }` |  |
+| `Version` | `ushort Version { get; init; }` |  |
+| `WaveletLevels` | `byte WaveletLevels { get; init; }` |  |
+
+#### `CrmContainer`
+
+Canon Cinema RAW Light movie; coded samples and metadata without CRX decoding.
+
+Implements `IVideoContainerReader<CrmContainer>`, `IVideoFormatMetadata<CrmContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CanonMetadataBox` | `ReadOnlyMemory<byte> CanonMetadataBox { get; }` | The entire Canon UUID box, including its identifier and private child boxes. |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `MetadataBlocks` | `IReadOnlyList<CrmMetadataBlock> MetadataBlocks { get; }` | Canon metadata children in file order, including unrecognised block types. |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `CompressionInfo` | `CrmCompressionInfo CompressionInfo(int streamIndex)` | CRX compression description for a CRAW video track, if CMP1 is present. |
+| `FromBytes` | `static CrmContainer FromBytes(byte[] data)` |  |
+| `FromFile` | `static CrmContainer FromFile(FileInfo file)` |  |
+| `FromSpan` | `static CrmContainer FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `Metadata` | `static VideoMetadata Metadata(CrmContainer container)` |  |
+| `ReadPacket` | `CodedPacket ReadPacket(int streamIndex, long sampleIndex)` | Reads one zero-based track sample directly through the chunk and timing tables. |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(CrmContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(CrmContainer container, int streamIndex)` |  |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(CrmContainer container)` |  |
+
+#### `CrmMetadataBlock`
+
+A bounded, uninterpreted child of the Canon metadata UUID.
+
+Implements `IEquatable<CrmMetadataBlock>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CrmMetadataBlock` | `CrmMetadataBlock(string Type, ReadOnlyMemory<byte> Data)` | A bounded, uninterpreted child of the Canon metadata UUID. |
+| `Data` | `ReadOnlyMemory<byte> Data { get; init; }` |  |
+| `Type` | `string Type { get; init; }` |  |
+
 ### Namespace `FileFormat.Dash`
 
 [`DashContainer`](#dashcontainer) · [`DashContentProtection`](#dashcontentprotection) · [`DashManifest`](#dashmanifest) · [`DashPeriod`](#dashperiod) · [`DashRepresentation`](#dashrepresentation) · [`DashSegment`](#dashsegment) · [`DashWriter`](#dashwriter) · [`DashWriterOptions`](#dashwriteroptions)
@@ -10733,102 +10809,103 @@ Supported video containers, auto-generated from discovered IVideoContainerReader
 | `CdxlWriter` | `22` |  |
 | `Cine` | `23` |  |
 | `CineWriter` | `24` |  |
-| `Dash` | `25` |  |
-| `DashWriter` | `26` |  |
-| `DeluxePaintAnm` | `27` |  |
-| `DeluxePaintAnmWriter` | `28` |  |
-| `Dfa` | `29` |  |
-| `DfaWriter` | `30` |  |
-| `DiracVideo` | `31` |  |
-| `DiracVideoWriter` | `32` |  |
-| `DnxHdVideo` | `33` |  |
-| `DnxHdVideoWriter` | `34` |  |
-| `Duk` | `35` |  |
-| `DukWriter` | `36` |  |
-| `DvVideo` | `37` |  |
-| `DvVideoWriter` | `38` |  |
-| `Ea` | `39` |  |
-| `EaWriter` | `40` |  |
-| `EvcVideo` | `41` |  |
-| `EvcVideoWriter` | `42` |  |
-| `Filmstrip` | `43` |  |
-| `FilmstripWriter` | `44` |  |
-| `Fli` | `45` |  |
-| `FliWriter` | `46` |  |
-| `Flv` | `47` |  |
-| `FlvWriter` | `48` |  |
-| `H261Video` | `49` |  |
-| `H261VideoWriter` | `50` |  |
-| `H263Video` | `51` |  |
-| `H263VideoWriter` | `52` |  |
-| `H264Video` | `53` |  |
-| `H264VideoWriter` | `54` |  |
-| `H265Video` | `55` |  |
-| `H265VideoWriter` | `56` |  |
-| `Hls` | `57` |  |
-| `HlsWriter` | `58` |  |
-| `Idcin` | `59` |  |
-| `IdcinWriter` | `60` |  |
-| `Ivf` | `61` |  |
-| `IvfWriter` | `62` |  |
-| `Matroska` | `63` |  |
-| `MatroskaWriter` | `64` |  |
-| `Mjpeg` | `65` |  |
-| `MjpegWriter` | `66` |  |
-| `Mp4` | `67` |  |
-| `Mp4Writer` | `68` |  |
-| `Mpeg4Video` | `69` |  |
-| `Mpeg4VideoWriter` | `70` |  |
-| `MpegProgramStream` | `71` |  |
-| `MpegProgramStreamWriter` | `72` |  |
-| `MpegVideo` | `73` |  |
-| `MpegVideoWriter` | `74` |  |
-| `MtvVideo` | `75` |  |
-| `MtvVideoWriter` | `76` |  |
-| `Mve` | `77` |  |
-| `MveWriter` | `78` |  |
-| `Mxf` | `79` |  |
-| `MxfWriter` | `80` |  |
-| `NcVideo` | `81` |  |
-| `NcVideoWriter` | `82` |  |
-| `Ogg` | `83` |  |
-| `OggWriter` | `84` |  |
-| `Pva` | `85` |  |
-| `PvaWriter` | `86` |  |
-| `RealMedia` | `87` |  |
-| `RealMediaWriter` | `88` |  |
-| `Roq` | `89` |  |
-| `RoqWriter` | `90` |  |
-| `Rpl` | `91` |  |
-| `RplWriter` | `92` |  |
-| `SegaFilm` | `93` |  |
-| `SegaFilmWriter` | `94` |  |
-| `SerVideo` | `95` |  |
-| `SerVideoWriter` | `96` |  |
-| `Smacker` | `97` |  |
-| `SmackerWriter` | `98` |  |
-| `Smjpeg` | `99` |  |
-| `SmjpegWriter` | `100` |  |
-| `SmoothStreaming` | `101` |  |
-| `SmoothStreamingWriter` | `102` |  |
-| `Str` | `103` |  |
-| `StrWriter` | `104` |  |
-| `Tmv` | `105` |  |
-| `TmvWriter` | `106` |  |
-| `TransportStream` | `107` |  |
-| `TransportStreamWriter` | `108` |  |
-| `Vc1Rcv` | `109` |  |
-| `Vc1RcvWriter` | `110` |  |
-| `Vc1Video` | `111` |  |
-| `Vc1VideoWriter` | `112` |  |
-| `Vmd` | `113` |  |
-| `VmdWriter` | `114` |  |
-| `Vqa` | `115` |  |
-| `VqaWriter` | `116` |  |
-| `VvcVideo` | `117` |  |
-| `VvcVideoWriter` | `118` |  |
-| `Yuv4Mpeg` | `119` |  |
-| `Yuv4MpegWriter` | `120` |  |
+| `Crm` | `25` |  |
+| `Dash` | `26` |  |
+| `DashWriter` | `27` |  |
+| `DeluxePaintAnm` | `28` |  |
+| `DeluxePaintAnmWriter` | `29` |  |
+| `Dfa` | `30` |  |
+| `DfaWriter` | `31` |  |
+| `DiracVideo` | `32` |  |
+| `DiracVideoWriter` | `33` |  |
+| `DnxHdVideo` | `34` |  |
+| `DnxHdVideoWriter` | `35` |  |
+| `Duk` | `36` |  |
+| `DukWriter` | `37` |  |
+| `DvVideo` | `38` |  |
+| `DvVideoWriter` | `39` |  |
+| `Ea` | `40` |  |
+| `EaWriter` | `41` |  |
+| `EvcVideo` | `42` |  |
+| `EvcVideoWriter` | `43` |  |
+| `Filmstrip` | `44` |  |
+| `FilmstripWriter` | `45` |  |
+| `Fli` | `46` |  |
+| `FliWriter` | `47` |  |
+| `Flv` | `48` |  |
+| `FlvWriter` | `49` |  |
+| `H261Video` | `50` |  |
+| `H261VideoWriter` | `51` |  |
+| `H263Video` | `52` |  |
+| `H263VideoWriter` | `53` |  |
+| `H264Video` | `54` |  |
+| `H264VideoWriter` | `55` |  |
+| `H265Video` | `56` |  |
+| `H265VideoWriter` | `57` |  |
+| `Hls` | `58` |  |
+| `HlsWriter` | `59` |  |
+| `Idcin` | `60` |  |
+| `IdcinWriter` | `61` |  |
+| `Ivf` | `62` |  |
+| `IvfWriter` | `63` |  |
+| `Matroska` | `64` |  |
+| `MatroskaWriter` | `65` |  |
+| `Mjpeg` | `66` |  |
+| `MjpegWriter` | `67` |  |
+| `Mp4` | `68` |  |
+| `Mp4Writer` | `69` |  |
+| `Mpeg4Video` | `70` |  |
+| `Mpeg4VideoWriter` | `71` |  |
+| `MpegProgramStream` | `72` |  |
+| `MpegProgramStreamWriter` | `73` |  |
+| `MpegVideo` | `74` |  |
+| `MpegVideoWriter` | `75` |  |
+| `MtvVideo` | `76` |  |
+| `MtvVideoWriter` | `77` |  |
+| `Mve` | `78` |  |
+| `MveWriter` | `79` |  |
+| `Mxf` | `80` |  |
+| `MxfWriter` | `81` |  |
+| `NcVideo` | `82` |  |
+| `NcVideoWriter` | `83` |  |
+| `Ogg` | `84` |  |
+| `OggWriter` | `85` |  |
+| `Pva` | `86` |  |
+| `PvaWriter` | `87` |  |
+| `RealMedia` | `88` |  |
+| `RealMediaWriter` | `89` |  |
+| `Roq` | `90` |  |
+| `RoqWriter` | `91` |  |
+| `Rpl` | `92` |  |
+| `RplWriter` | `93` |  |
+| `SegaFilm` | `94` |  |
+| `SegaFilmWriter` | `95` |  |
+| `SerVideo` | `96` |  |
+| `SerVideoWriter` | `97` |  |
+| `Smacker` | `98` |  |
+| `SmackerWriter` | `99` |  |
+| `Smjpeg` | `100` |  |
+| `SmjpegWriter` | `101` |  |
+| `SmoothStreaming` | `102` |  |
+| `SmoothStreamingWriter` | `103` |  |
+| `Str` | `104` |  |
+| `StrWriter` | `105` |  |
+| `Tmv` | `106` |  |
+| `TmvWriter` | `107` |  |
+| `TransportStream` | `108` |  |
+| `TransportStreamWriter` | `109` |  |
+| `Vc1Rcv` | `110` |  |
+| `Vc1RcvWriter` | `111` |  |
+| `Vc1Video` | `112` |  |
+| `Vc1VideoWriter` | `113` |  |
+| `Vmd` | `114` |  |
+| `VmdWriter` | `115` |  |
+| `Vqa` | `116` |  |
+| `VqaWriter` | `117` |  |
+| `VvcVideo` | `118` |  |
+| `VvcVideoWriter` | `119` |  |
+| `Yuv4Mpeg` | `120` |  |
+| `Yuv4MpegWriter` | `121` |  |
 
 #### `VideoFormatEntry`
 
