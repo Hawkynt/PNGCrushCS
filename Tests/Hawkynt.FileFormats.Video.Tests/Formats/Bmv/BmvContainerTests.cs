@@ -68,6 +68,30 @@ public sealed class BmvContainerTests {
   }
 
   [Test]
+  public void WriterCombinesSeparateAudioWithNewVideoAndPreservesKeyFrameSemantics() {
+    var streams = BmvContainer.Streams(BmvContainer.FromBytes([1]));
+    var audio = new byte[66];
+    audio[0] = 1;
+    var picture = new byte[770];
+    picture[0] = 0x0B; // intra with complete palette, no scroll
+    picture[769] = 4;
+    var file = VideoIO.Mux<BmvWriter>(streams, [
+      new CodedPacket(1, audio, 0, 0, 32),
+      new CodedPacket(0, picture, 0, 0, 1, IsKeyFrame: true),
+      new CodedPacket(0, new byte[] { 3, 4 }, 1, 1, 1),
+    ]);
+    var packets = BmvContainer.ReadPackets(BmvContainer.FromBytes(file)).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(packets[0].Data.ToArray(), Is.EqualTo(audio));
+      Assert.That(packets[1].Data.Span[0], Is.EqualTo(0x2B));
+      Assert.That(packets[1].Data.Span[1..67].ToArray(), Is.EqualTo(audio));
+      Assert.That(packets[1].Data.Span[67..].ToArray(), Is.EqualTo(picture[1..]));
+      Assert.That(packets[1].IsKeyFrame, Is.True);
+      Assert.That(packets[2].IsKeyFrame, Is.False);
+    });
+  }
+
+  [Test]
   public void ExtensionIsRegisteredWithoutClaimingArbitraryBytes() {
     Assert.That(VideoFormatRegistry.ByExtension(".bmv"), Does.Contain(VideoFormat.Bmv));
     Assert.That(VideoFormatRegistry.GetEntry(VideoFormat.Bmv)!.Mux, Is.Not.Null);
