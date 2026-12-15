@@ -6,6 +6,8 @@ Scope: issue #1239, packet demux and packet-copy mux, not the picture codec.
 
 [MultimediaWiki Q3](https://wiki.multimedia.cx/index.php/Digital_Integration_Q3) describes the ANIM header and frame modes. [NihAV Game Tool 0.6.0](https://nihav.org/game_tool.html) lists Q3 as supported; its GPL-3.0 source archive was not accessible for inspection. No compatible implementation or redistributable standalone sample was found. Rung 4 documentation; no external implementation code reused.
 
+The [Hind Steam depot manifest](https://steamdb.info/depot/2577401/) lists 28 Q3 assets (169 MiB); owners can use an installed copy as the corpus without redistributing the media. A [public playable demo](https://www.dosgamesarchive.com/download/hind-the-russian-combat-helicopter-simulation/) is also available, but its Q3 contents have not been established.
+
 ## Wire layout
 
 The header has 12 bytes: ASCII ANIM, 16-bit frame count, width, height and an uninterpreted 16-bit word. Preserve the final two bytes as container private data. Frame records have a flags octet followed by a 32-bit length and coded bytes. For the initial implementation, multibyte values are interpreted little-endian and length counts bytes following the five-byte prefix; these details are provisional pending a real sample or NihAV comparison.
@@ -22,6 +24,9 @@ The reader validates the header and walks exactly the declared number of frame r
 - Given a flipped signature or a FORM ANIM file, when probed, then Q3 is not claimed.
 - Given an extra stream or foreign codec, when muxed, then it is refused rather than silently discarded.
 
+- Given a directory of original Q3 files, when remuxed, then each file is detected as Q3, all declared frame records are consumed, and the original bytes are reconstructed exactly. A flipped signature must not be detected as Q3.
+- Given a raw frame with an explicit full palette after the first frame, when demuxed, then the palette and record are preserved and that frame is independently decodable; a partial palette must not imply a key frame.
+
 ## Verification limits
 
-Synthetic fixtures are not oracle evidence. Verify size accounting, byte order, raw palette representation, timing, frame boundaries and actual extensions with NihAV or original Hind media before marking this format complete. No audio or separate palette chunks are documented; do not synthesize them. Viewer playback/conversion needs a Q3 picture codec. No index or independently verifiable picture output is claimed.
+Synthetic fixtures are not oracle evidence. Verify size accounting, byte order, raw palette representation, timing, frame boundaries and actual extensions with NihAV or original Hind media before marking this format complete. No audio or separate palette chunks are documented; do not synthesize them. Viewer playback/conversion needs a Q3 picture codec. No index or independently verifiable picture output is claimed. Set `Q3_SAMPLE_DIR` to the directory of a legally obtained Hind installation to run the opt-in corpus test; set `NA_GAME_TOOL` and `FFMPEG` for the separate synthetic writer oracle test. The tests do not download game assets.
