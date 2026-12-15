@@ -7,6 +7,7 @@ using FileFormat.Core;
 namespace FileFormat.Sga;
 
 /// <summary>Writes sectorless SGA from already coded chunks, without encoding pictures or sound.</summary>
+[VerifiedBy(ConformanceOracle.None)]
 public sealed class SgaWriter : IVideoContainerWriter<SgaWriter> {
 
   private readonly IReadOnlyList<MediaStreamInfo> _streams;
