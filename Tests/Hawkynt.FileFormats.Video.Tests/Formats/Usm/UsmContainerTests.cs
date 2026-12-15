@@ -66,6 +66,41 @@ public sealed class UsmContainerTests {
     Assert.Throws<InvalidDataException>(() => walk.MoveNext());
   }
 
+  [Test]
+  [Category("Unit")]
+  public void ExplicitMaskKeyUnmasksVideoAndAdxKnownAnswer() {
+    const ulong key = 0x01020304050607;
+    // Independently calculated from the published key schedule with zero plaintext:
+    // 8 first-window repetitions and 9 second-window repetitions for a 608-byte video packet.
+    var first = Convert.FromHexString("070605D0FC1162F80B0EFAF9073BC4010AF2FEC0CAFE91BFF661752203CC800C");
+    var second = Convert.FromHexString("F8F9FA2F03EE9D07F4F10506F8C43BFEF50D013F35016E40099E8ADDFC337FF3");
+    var audioMask = Convert.FromHexString("F855FA5203559D43F4550552F8553B43F555015235556E4309558A52FC557F43");
+    var video = new byte[608];
+    for (var i = 64; i < 320; i += 32)
+      first.CopyTo(video, i);
+    for (var i = 320; i < video.Length; i += 32)
+      second.CopyTo(video, i);
+    var audio = new byte[352];
+    audioMask.CopyTo(audio, 320);
+    var streams = new MediaStreamInfo[] {
+      new() { Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("VP90"),
+        Width = 16, Height = 8, TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1) },
+      new() { Index = 1, Kind = MediaStreamKind.Audio, Codec = CodecTag.FromCharacters("ADX "),
+        SampleRate = 48000, Channels = 2, TimeBase = new Rational(1, 25), CodecPrivateData = new byte[] { 0x80, 0 } },
+    };
+    var bytes = VideoIO.Mux<UsmWriter>(streams, [
+      new CodedPacket(0, video, 0), new CodedPacket(1, audio, 0),
+    ]);
+    var opaque = UsmContainer.ReadPackets(UsmContainer.FromBytes(bytes)).ToArray();
+    var plain = UsmContainer.ReadPackets(UsmContainer.FromBytes(bytes, key)).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(opaque.Single(p => p.Data.Length == video.Length).Data.ToArray(), Is.EqualTo(video));
+      Assert.That(plain.Single(p => p.Data.Length == video.Length).Data.ToArray(), Is.EqualTo(new byte[video.Length]));
+      Assert.That(plain.Single(p => p.Data.Length == audio.Length).Data.ToArray(), Is.EqualTo(new byte[audio.Length]));
+      Assert.Throws<ArgumentOutOfRangeException>(() => UsmContainer.FromBytes(bytes, 1UL << 56));
+    });
+  }
+
   private static byte[] _Chunk(string tag, byte type, uint time, byte[] payload, ushort padding) {
     var bytes = new byte[32 + payload.Length + padding];
     System.Text.Encoding.ASCII.GetBytes(tag).CopyTo(bytes, 0);

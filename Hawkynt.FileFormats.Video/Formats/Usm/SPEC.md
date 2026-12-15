@@ -22,3 +22,9 @@ The initial writer is a packet-copy fixture writer, not a Sofdec encoder. Real C
 References: [FFmpeg USM demuxer](https://ffmpeg.org/doxygen/trunk/usmdec_8c_source.html) (Paul B Mahol, LGPL-2.1-or-later, rung 1), [MultimediaWiki USM](https://wiki.multimedia.cx/index.php/USM), [CRI UTF layout](https://github.com/vgmstream/vgmstream/blob/master/src/util/cri_utf.c) (layout facts only). CRI's Unity manual mentions sample_256x256.usm but a redistributable corpus has not been established.
 
 Given video packets marked as key frames, when muxed, then VIDEO_SEEKINFO rows before packet data preserve their frame numbers and absolute chunk offsets. A damaged seek table must not turn a missing frame number into a key-frame flag.
+
+## Explicit mask key
+
+Given a caller-supplied 56-bit key and masked video/alpha or ADX packets, expose unmasked elementary bytes. No key means opaque packet bytes, not proof of plaintext. HCA's own encryption is outside this layer. The two independent descriptions (WannaCRI and CriCodecs) agree on the key schedule and 32-byte feedback lanes for aligned packets larger than 0x240 bytes. They differ at the exact video threshold, on non-word-aligned tails and padding handling. The keyed reader therefore supports only unpadded word-aligned packets in that common subset; ambiguous cases fail explicitly. Short packets below the threshold pass unchanged. No key recovery or automatic encryption detection is claimed.
+
+Mask reference facts: https://github.com/donmai-me/WannaCRI and https://github.com/Youjose/CriCodecs (no compatible license established; independently derived lane equations and test vectors, no source conversion).
