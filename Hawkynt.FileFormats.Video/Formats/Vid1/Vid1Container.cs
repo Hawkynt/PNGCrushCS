@@ -57,12 +57,19 @@ public sealed class Vid1Container : IVideoContainerReader<Vid1Container> {
   public static IReadOnlyList<MediaStreamInfo> Streams(Vid1Container container) => container._streams;
 
   public static VideoMetadata Metadata(Vid1Container container) {
+    ArgumentNullException.ThrowIfNull(container);
+
     var video = container._streams.FirstOrDefault(s => s.Kind == MediaStreamKind.Video);
+    TimeSpan? duration = null;
+    if (video != null && video.DeclaredFrameCount is { } count) {
+      var ticks = (Int128)count * video.TimeBase.Numerator * TimeSpan.TicksPerSecond / video.TimeBase.Denominator;
+      if (ticks <= long.MaxValue)
+        duration = TimeSpan.FromTicks((long)ticks);
+    }
+
     return new() {
       Streams = container._streams.Select(s => new MediaStreamMetadata(s.Index, s.Kind, s.Codec)).ToArray(),
-      Duration = video?.DeclaredFrameCount is { } count
-        ? TimeSpan.FromSeconds(count * (double)video.TimeBase.Numerator / video.TimeBase.Denominator)
-        : null,
+      Duration = duration,
     };
   }
 
