@@ -492,6 +492,8 @@ Auravision AURA's table selection adapts FFmpeg's LGPL-2.1-or-later CYUV decoder
 
 - ClearVideo decoder and VLC tables: Konstantin Shishkov, FFmpeg (LGPL-2.1-or-later); see [notice](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/ClearVideo/THIRD-PARTY-NOTICE.ClearVideo.txt).
 
+Infinity IMM5 packet handling and fixed parameter sets are adapted from FFmpeg's `imm5.c`, copyright (c) 2019 Paul B Mahol, LGPL-2.1-or-later; see the [notice](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/THIRD-PARTY-NOTICE.Imm5.txt).
+
 RivaTuner Video (RTV1) packet framing is adapted from FFmpeg's LGPL-2.1-or-later decoder by Paul B Mahol (2023); BC1 uses the existing Hap primitives. See [the attribution notice](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/THIRD-PARTY-NOTICE.Rtv1.txt).
 
 Sixty-six decoders are adaptations of FFmpeg's own LGPL-2.1-or-later decoders rather than
