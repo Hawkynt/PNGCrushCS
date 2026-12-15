@@ -1,0 +1,84 @@
+using System;
+using System.Buffers.Binary;
+using System.IO;
+using FileFormat.Core;
+
+namespace FileFormat.Codecs.Tests;
+
+[TestFixture]
+public sealed class Hnm4VideoDecoderTests {
+
+  private static MediaStreamInfo _Stream(byte version) => new() {
+    Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("HNM4"),
+    Width = 4, Height = 2, BitsPerPixel = 8, CodecPrivateData = new byte[] { version },
+  };
+
+  private static CodedPacket _Chunk(string id, byte[] payload, byte flags = 0) {
+    var bytes = new byte[8 + payload.Length];
+    BinaryPrimitives.WriteInt32LittleEndian(bytes, bytes.Length);
+    bytes[4] = (byte)id[0];
+    bytes[5] = (byte)id[1];
+    bytes[7] = flags;
+    payload.CopyTo(bytes, 8);
+    return new(0, bytes);
+  }
+
+  private static CodedPacket _Key() => _Chunk("IZ", [
+    4, 0, 2, 0xfe,
+    0, 0, 0x40, 0xff, // eight literals, then long-copy terminator (01)
+    1, 2, 3, 4, 5, 6, 7, 8, 0, 0, 0,
+  ]);
+
+  [TestCase(0x40, new byte[] { 1, 3, 5, 7, 2, 4, 6, 8 })]
+  [TestCase(0x4a, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 })]
+  [Category("Unit")]
+  public void KeyFrameUsesVariantDisplayOrder(int version, byte[] expected) {
+    var decoder = Hnm4VideoDecoder.Create(_Stream((byte)version));
+    Assert.That(decoder.TryDecode(_Key(), out var frame), Is.True);
+    Assert.That(frame.Format, Is.EqualTo(PixelFormat.Indexed8));
+    Assert.That(frame.PixelData, Is.EqualTo(expected));
+  }
+
+  [TestCase(0x40, 0, 252)]
+  [TestCase(0x4a, 128, 63)]
+  [Category("Unit")]
+  public void PaletteUpdatesDoNotEmitFrames(int version, int flags, int red) {
+    var decoder = Hnm4VideoDecoder.Create(_Stream((byte)version));
+    Assert.That(decoder.TryDecode(_Chunk("PL", [1, 1, 63, 2, 1, 255, 255], (byte)flags), out _), Is.False);
+    Assert.That(decoder.TryDecode(_Key(), out var frame), Is.True);
+    Assert.That(frame.Palette![3], Is.EqualTo(red));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void Hnm4DeltaUsesAlternatingBuffersAndRepeatDoesNotSwap() {
+    var decoder = Hnm4VideoDecoder.Create(_Stream(0x40));
+    decoder.TryDecode(_Key(), out _);
+    decoder.TryDecode(_Chunk("IU", [0, 9, 10, 0x80]), out var first);
+    Assert.That(first.PixelData, Is.EqualTo(new byte[] { 9, 3, 5, 7, 10, 4, 6, 8 }));
+    decoder.TryDecode(new(0, ReadOnlyMemory<byte>.Empty), out var repeat);
+    Assert.That(repeat.PixelData, Is.EqualTo(first.PixelData));
+    decoder.TryDecode(_Chunk("IU", [0x80]), out var second);
+    Assert.That(second.PixelData, Is.EqualTo(new byte[] { 1, 3, 5, 7, 2, 4, 6, 8 }));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void Hnm4aCopiesVerticalPairsFromPreviousBuffer() {
+    var decoder = Hnm4VideoDecoder.Create(_Stream(0x4a));
+    decoder.TryDecode(_Key(), out _);
+    decoder.TryDecode(_Chunk("IU", [0x40, 9, 10, 0xc0]), out _);
+    decoder.TryDecode(_Chunk("IU", [0x41, 0, 0, 0xc0]), out var frame);
+    Assert.That(frame.PixelData, Is.EqualTo(new byte[] { 9, 2, 3, 4, 10, 6, 7, 8 }));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void TruncatedAndOutOfBoundsOperationsAreRefused() {
+    var decoder = Hnm4VideoDecoder.Create(_Stream(0x40));
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(_Chunk("IZ", [4, 0, 2, 0xfe, 0]), out _));
+    decoder.TryDecode(_Key(), out _);
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(_Chunk("IU", [0x20, 5]), out _));
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(_Chunk("IU", [0, 1]), out _));
+  }
+}
