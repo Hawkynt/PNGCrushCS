@@ -198,6 +198,42 @@ public sealed class XanthContainerTests {
     Assert.Throws<NotSupportedException>(() => XanthWriter.Create([foreign], VideoMetadata.Empty));
   }
 
+  [TestCase(4)]
+  [TestCase(12)]
+  [Category("Unit")]
+  public void ZeroOffsetIndexTerminatorSurvivesPacketCopy(int padding) {
+    var original = _File();
+    var file = new byte[original.Length + padding];
+    original.AsSpan(0, 24).CopyTo(file);
+    original.AsSpan(24).CopyTo(file.AsSpan(24 + padding));
+    BinaryPrimitives.WriteUInt32LittleEndian(file, (uint)(24 + padding));
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(12),
+      BinaryPrimitives.ReadUInt32LittleEndian(original.AsSpan(12)) + (uint)padding);
+    var container = XanthContainer.FromBytes(file);
+    var stream = XanthContainer.Streams(container).Single();
+    Assert.That(XanthContainer.MatchesSignature(file), Is.True);
+    Assert.That(container.PictureCount, Is.EqualTo(2));
+    Assert.That(stream.ContainerPrivateData.ToArray(), Is.EqualTo(new byte[padding]));
+    Assert.That(VideoIO.Mux<XanthWriter>([stream], XanthContainer.ReadPackets(container)), Is.EqualTo(file));
+
+    file[24 + padding - 1] = 1;
+    Assert.That(XanthContainer.MatchesSignature(file), Is.Not.True);
+    Assert.Throws<InvalidDataException>(() => XanthContainer.FromBytes(file));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void SignedCoordinatePairsArePreservedWithoutAssumingClipping() {
+    var packet = XanthContainer.FromBytes(_File()).ReadPicturePacket(0);
+    var attributes = packet.ContainerPrivateData.ToArray();
+    BinaryPrimitives.WriteInt16LittleEndian(attributes.AsSpan(8), -1);
+    BinaryPrimitives.WriteInt16LittleEndian(attributes.AsSpan(10), -2);
+    packet = packet with { ContainerPrivateData = attributes };
+    Assert.That(XanthContainer.ReadPictureOrigin(packet, 1), Is.EqualTo((-1, -2)));
+    var canvas = new XanthPictureCanvas(13, 1);
+    Assert.Throws<InvalidDataException>(() => canvas.Apply(packet, XanthPictureUpdate.Full, 1));
+  }
+
   [Test]
   [Category("Unit")]
   public void BrokenIndexIsRejected() {
