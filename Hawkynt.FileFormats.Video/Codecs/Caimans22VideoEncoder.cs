@@ -36,6 +36,7 @@ public sealed class Caimans22VideoEncoder : IVideoCodecEncoder<Caimans22VideoEnc
       TimeBase = stream.TimeBase,
       FrameRate = stream.FrameRate,
       DeclaredFrameCount = stream.DeclaredFrameCount,
+      ContainerPrivateData = stream.ContainerPrivateData,
       Language = stream.Language,
       Name = stream.Name,
     };
