@@ -81,4 +81,35 @@ public sealed class Hnm4VideoDecoderTests {
     Assert.Throws<InvalidDataException>(() => decoder.TryDecode(_Chunk("IU", [0x20, 5]), out _));
     Assert.Throws<InvalidDataException>(() => decoder.TryDecode(_Chunk("IU", [0, 1]), out _));
   }
+  [Test]
+  [Category("Unit")]
+  public void IntraOverlappingShortAndLongCopiesFillThePicture() {
+    var decoder = Hnm4VideoDecoder.Create(_Stream(0x4a));
+    // 1 (literal), 00 01 (short copy of 3), 01 (long copy of 4).
+    // Both references start one index behind the write cursor.
+    var packet = _Chunk("IZ", [4, 0, 2, 0xfe, 0, 0, 0, 0x8a, 17, 255, 0xfa, 0xff]);
+    Assert.That(decoder.TryDecode(packet, out var frame), Is.True);
+    Assert.That(frame.PixelData, Is.EqualTo(new byte[] { 17, 17, 17, 17, 17, 17, 17, 17 }));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void PairFillSkipAndReversedSwappedCopyReachTheLastPixel() {
+    var decoder = Hnm4VideoDecoder.Create(_Stream(0x40));
+    decoder.TryDecode(_Key(), out _);
+    // Fill first pair, skip next pair, copy two pairs from the other buffer
+    // backwards beginning at its last pair, then swap within each pair.
+    var packet = _Chunk("IU", [0x60, 1, 9, 0x20, 1, 0xa2, 3, 0x80, 0x80]);
+    Assert.That(decoder.TryDecode(packet, out var frame), Is.True);
+    Assert.That(frame.PixelData, Is.EqualTo(new byte[] { 9, 3, 8, 6, 9, 4, 7, 5 }));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void WordSkipMayReachTheEndOfThePicture() {
+    var decoder = Hnm4VideoDecoder.Create(_Stream(0x40));
+    decoder.TryDecode(_Key(), out var key);
+    Assert.That(decoder.TryDecode(_Chunk("IU", [0x40, 4, 0, 0x80]), out var frame), Is.True);
+    Assert.That(frame.PixelData, Is.EqualTo(key.PixelData));
+  }
 }
