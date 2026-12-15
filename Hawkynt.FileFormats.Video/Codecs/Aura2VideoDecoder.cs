@@ -34,7 +34,7 @@ public sealed class Aura2VideoDecoder : IVideoCodecDecoder<Aura2VideoDecoder> {
     if ((stream.Width & 3) != 0)
       throw new NotSupportedException($"AUR2 width {stream.Width} must be divisible by four.");
     var samples = (long)stream.Width * stream.Height;
-    if (samples > int.MaxValue / 2)
+    if (samples > Array.MaxLength / 2)
       throw new NotSupportedException("AUR2 frame exceeds the maximum managed buffer size.");
     return (int)samples;
   }
