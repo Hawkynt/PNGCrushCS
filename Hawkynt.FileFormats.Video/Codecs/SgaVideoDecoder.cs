@@ -41,10 +41,8 @@ public sealed class SgaVideoDecoder : IVideoCodecDecoder<SgaVideoDecoder> {
     var columns = (int)data[10];
     var rows = (int)data[11];
     _Require(banks <= 4 && columns > 0 && rows > 0, "palette count or geometry");
-    if ((flags & 0x20) != 0 && (flags & 0x80) != 0)
-      throw new NotSupportedException("SGA compressed tile maps (flag 0x20) are not supported by the reference decoder.");
-
     var mapped = (flags & 0x80) != 0;
+    var shortMap = mapped && (flags & 0x20) != 0;
     var metadata = mapped ? 14 : 12;
     _Require(data.Length >= metadata, "tile count");
     var cells = columns * rows;
@@ -98,7 +96,7 @@ public sealed class SgaVideoDecoder : IVideoCodecDecoder<SgaVideoDecoder> {
     var paletteOffset = tileFirst ? tileBytes : 0;
     var mapOffset = paletteOffset + paletteBytes;
     var bankBits = (banks + 1) / 2;
-    var mapBytes = mapped ? cells * 2 : banks < 2 ? 0 : (cells * bankBits + 7) / 8;
+    var mapBytes = mapped ? cells * (shortMap ? 1 : 2) : banks < 2 ? 0 : (cells * bankBits + 7) / 8;
     _Require(payload.Length >= tileOffset + tileBytes && payload.Length >= mapOffset + mapBytes, "tile or attribute data");
     _Require(payload.Length >= paletteOffset + paletteBytes, "palette data");
 
@@ -118,18 +116,33 @@ public sealed class SgaVideoDecoder : IVideoCodecDecoder<SgaVideoDecoder> {
     var height = rows * 8;
     var pixels = new byte[width * height];
     var tileData = payload.Slice(tileOffset, tileBytes);
-    var map = payload.Slice(mapOffset, mapBytes);
+    var map = shortMap ? payload[mapOffset..] : payload.Slice(mapOffset, mapBytes);
+    var mapPosition = 0;
+    var nextTile = 0;
     for (var cell = 0; cell < cells; ++cell) {
       var tile = cell;
       var bank = 0;
       var flipX = false;
       var flipY = false;
       if (mapped) {
-        var entry = BinaryPrimitives.ReadUInt16BigEndian(map[(cell * 2)..]);
-        tile = Math.Clamp((entry & 511) - 1, 0, tiles - 1);
-        bank = (entry >> 13) & 3;
-        flipX = (entry & 0x800) != 0;
-        flipY = (entry & 0x1000) != 0;
+        _Require(mapPosition < map.Length, "tile attribute");
+        var first = map[mapPosition];
+        if (shortMap && (first & 0x80) != 0) {
+          if ((first & 0x1F) != 0)
+            throw new NotSupportedException("SGA compressed tile-map entry uses undocumented low five bits.");
+          _Require(nextTile < tiles, "sequential tile index");
+          tile = nextTile++;
+          bank = (first >> 5) & 3;
+          ++mapPosition;
+        } else {
+          _Require(map.Length - mapPosition >= 2, "raw tile attribute");
+          var entry = BinaryPrimitives.ReadUInt16BigEndian(map[mapPosition..]);
+          mapPosition += 2;
+          tile = Math.Clamp((entry & 511) - 1, 0, tiles - 1);
+          bank = (entry >> 13) & 3;
+          flipX = (entry & 0x800) != 0;
+          flipY = (entry & 0x1000) != 0;
+        }
       } else if (mapBytes != 0) {
         for (var bit = 0; bit < bankBits; ++bit)
           bank = (bank << 1) | _Bit(map, cell * bankBits + bit);
