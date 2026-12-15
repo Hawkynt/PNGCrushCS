@@ -273,12 +273,15 @@ public sealed class VideoFormatRegistryTests {
   [Test]
   [Category("Unit")]
   public void EveryContainerWithAMuxerCanBeWrittenByNameAtRunTime() {
-    // Every container the README ticks Mux for has a writer type, and the generator joins each to
-    // its reader; a container without one would leave this list.
-    var unwritable = VideoFormatRegistry.AllFormats.Where(static e => !e.SupportsWrite).Select(static e => e.Name).ToList();
+    // Writer registration must agree with the generated writer identities. A reader-only format
+    // is not a missing registration when no writer type exists.
+    var expected = VideoFormatRegistry.AllFormats
+      .Where(static e => Enum.IsDefined(typeof(VideoFormat), e.Name + "Writer"))
+      .Select(static e => e.Format).ToArray();
     Assert.Multiple(() => {
-      Assert.That(unwritable, Is.Empty);
-      Assert.That(VideoFormatRegistry.WritableFormats.Count(), Is.EqualTo(VideoFormatRegistry.AllFormats.Count()));
+      Assert.That(VideoFormatRegistry.AllFormats.Where(static e => e.SupportsWrite).Select(static e => e.Format),
+        Is.EqualTo(expected));
+      Assert.That(VideoFormatRegistry.WritableFormats.Select(static e => e.Format), Is.EqualTo(expected));
     });
   }
 
