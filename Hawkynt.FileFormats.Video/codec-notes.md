@@ -6282,3 +6282,8 @@ Sourcing rung 4: [MultimediaWiki SMA](https://wiki.multimedia.cx/index.php?title
 ## EVA animation (T. Yamamoto)
 
 EVA3, EVA4 and EVA5 packet framing and two-bit picture decoding are independently implemented from the [MultimediaWiki EVA description](https://wiki.multimedia.cx/index.php/EVA) (sourcing rung 4; no external code copied). The [S.U.P.E.R. archive](https://casio.ledudu.com/HPLX/super2.html) lists the original EVA5FMT document, player and films, but the ZIP was not retrievable. Hand-authored fixtures exercise raw packets, the four RLE commands, skipped bytes and interleaved audio; they are not external conformance measurements. Read-only; no oracle or muxer. Non-two-bit picture depths, non-byte-aligned rows and audio decoding are unsupported. Byte order, palette, raster ordering and delta initialisation remain to be verified. See [the format specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Eva/eva-format.md).
+
+
+### Manic Karts AMF Video
+
+See [AMF wire specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/amf-format.md). Independent implementation of the documented format (rung 4); NihAV is GPL-3.0 and is an oracle candidate only. No external code was copied. Constructed tests cover palette changes, delta RLE, PCM records, opaque records, BMP trailer and truncation. No independent output comparison or performance measurement has been performed. Nominal 10 fps and 11025 Hz clocks, palette initial state, and real-file compatibility remain unverified. No picture encoder or seek index; packet-copy mux only.
