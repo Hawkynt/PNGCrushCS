@@ -54,6 +54,27 @@ public sealed class EncoderOracleTests {
 
   [Test]
   [Category("ExternalTool")]
+  public void Ca2FixtureWriterCanBeReadByNihavWithoutGameSamples() {
+    var executable = Environment.GetEnvironmentVariable("NA_GAME_TOOL");
+    if (string.IsNullOrWhiteSpace(executable)) {
+      Assert.Inconclusive("Set NA_GAME_TOOL to the NihAV executable; no game sample is required.");
+      return;
+    }
+
+    var directory = Directory.CreateTempSubdirectory("ca2-fixture");
+    try {
+      var sample = Path.Combine(directory.FullName, "fixture.ca2");
+      // Provisional little-endian fixture, generated from the documented mode-0 runs.
+      // An oracle refusal is a test failure, not a reason to silently accept another layout.
+      File.WriteAllBytes(sample, Formats.Ca2.Ca2VideoDecoderTests.BuildFixture(bigEndian: false));
+      _VerifyCa2Sample(executable, sample);
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
+  [Test]
+  [Category("ExternalTool")]
   public void Ca2PacketCopyCanBeReadByNihavWhenSampleIsAvailable() {
     var executable = Environment.GetEnvironmentVariable("NA_GAME_TOOL");
     var sample = Environment.GetEnvironmentVariable("CA2_SAMPLE");
