@@ -46,6 +46,7 @@ quietly come to mean "some of it". How each codec was measured is in
 
 | Container / stream format | `VideoFormat` | Extensions | Demux | Mux | Oracle | Reference |
 | --- | --- | --- | :---: | :---: | --- | --- |
+| [CyberFlix DreamFactory (CFDF)](https://www.danielhobi.ch/dreamrefactory/docs/engine/formats/mov.html) | `Cfdf` | `.move`, `.trk`, `.mov`, `.trak` | ✅ | — | — | [DFile and D5 layout](https://www.danielhobi.ch/dreamrefactory/docs/engine/formats/dreamfactory-5.html) |
 | [Advanced Systems Format (ASF)](https://en.wikipedia.org/wiki/Advanced_Systems_Format) | `Asf` | `.asf`, `.wmv`, `.wma`, `.wm`, `.wmx`, `.asx` | ✅ | ✅ | none | [Microsoft ASF overview](https://learn.microsoft.com/windows/win32/wmformat/overview-of-the-asf-format) |
 | [AVI](https://en.wikipedia.org/wiki/Audio_Video_Interleave) | `Avi` | `.avi` | ✅ | ✅ | ffmpeg | [Microsoft AVI RIFF reference](https://learn.microsoft.com/windows/win32/directshow/avi-riff-file-reference) |
 | [Flash Video](https://en.wikipedia.org/wiki/Flash_Video) | `Flv` | `.flv`, `.f4v` | ✅ | ✅ | ffmpeg | [FLV format description](https://www.loc.gov/preservation/digital/formats/fdd/fdd000131.shtml) |
@@ -494,6 +495,9 @@ Every public and protected member of all 729 types, generated from the built ass
 | `FrameworkExtensions.Backports` | Framework backports used by the package. |
 
 ## ⚠️ Limitations
+
+- CFDF is read-only and partial: linear v4 and D5 movie resources and independent D5 SOUN blocks are exposed as opaque coded packets. Legacy banks, prototype/revision 1, non-empty sound directories and playlists, interactive cue/hold/jump scheduling, changing movie canvases and D5 MTRG are refused by name. CFDF video, D5 video, DPCM and ADPCM decoding and viewer playback are not registered or verified. See the [CFDF specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/cfdf-format.md).
+
 
 - Metadata crosses a remux only where the destination container has somewhere to put it. AVI, Matroska, MP4, ASF, RealMedia, RPL, FLV and Ogg write it back; the raw byte streams and most of the game formats have no metadata area at all and drop it, which is a property of those formats rather than of this package. Ogg carries the fields its comment headers define and not a duration, which it states as the granule position of its last page instead.
 - Mux support is packet-level remuxing, not codec transcoding. A writer may require container-specific stream description bytes, timing geometry, fragment offsets, or packet-private state when those cannot be reconstructed from coded payload alone.
