@@ -6108,4 +6108,4 @@ Independent header-layout experiment (not a compiled C# test): FFmpeg 7.1.5 acce
 
 ### Coktel Vision IMD (#1216)
 
-Rung 2: ScummVM GPL-3.0-or-later playback behavior, with MultimediaWiki IMD as secondary documentation. Independent managed demux implementation; no source translation. Synthetic header, PCM and packet fixtures only; no real-file or external oracle results, muxing or performance measurements. Candidate samples: https://www.scummvm.org/demos/.
+Rung 2: ScummVM GPL-3.0-or-later playback behavior, with MultimediaWiki IMD as secondary documentation. Independent managed demux and indexed picture decoder; reused the existing LGPL-derived VMD LZSS implementation. no source translation. Synthetic header, PCM, packet, raw, sparse, scaled and LZ fixtures only; no real-file or external oracle results, muxing or performance measurements. Candidate samples: https://www.scummvm.org/demos/.

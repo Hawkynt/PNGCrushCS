@@ -10902,3 +10902,5 @@ Writes coded packets into one container and returns the finished file.
 ### Coktel Vision IMD (`FileFormat.Imd.ImdContainer`)
 
 Read-only `IVideoContainerReader<ImdContainer>`: `FromBytes`, `FromSpan`, `FromFile`, `Streams`, `ReadPackets`, `Metadata`. Header palette, geometry, flags and frame offsets are available on the container. See [format contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Imd/FORMAT.md).
+
+`FileFormat.Codecs.ImdVideoDecoder` implements `IVideoCodecDecoder<ImdVideoDecoder>` for the IMD tag; `Create`, `Accepts` and `TryDecode` expose persistent indexed picture decoding.
