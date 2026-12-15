@@ -75,7 +75,7 @@ public sealed class MotionWaveletsVideoDecoderTests {
   [Category("Unit")]
   public void GivenAnUnknownTagItIsRefused() {
     var packet = _Packet();
-    packet[16] = 0xDD; // first band identifier (12-byte header payload plus marker)
+    packet[20] = 0xDD; // first band identifier after the frame header and marker
     var decoder = MotionWaveletsVideoDecoder.Create(_Stream());
     Assert.Throws<NotSupportedException>(() => decoder.TryDecode(new(0, packet), out _));
   }
