@@ -10852,6 +10852,44 @@ Implements `IVideoContainerWriter<RealMediaWriter>`, `IVideoFormatMetadata<RealM
 | `Finish` | `byte[] Finish()` |  |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
+### Namespace `FileFormat.Rl2`
+
+[`Rl2Container`](#rl2container) · [`Rl2Writer`](#rl2writer)
+
+#### `Rl2Container`
+
+Indexed Entertainment Software Partners RL2 video and unsigned PCM audio.
+
+Implements `IVideoContainerReader<Rl2Container>`, `IVideoFormatMetadata<Rl2Container>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `FromBytes` | `static Rl2Container FromBytes(byte[] data)` |  |
+| `FromFile` | `static Rl2Container FromFile(FileInfo file)` |  |
+| `FromSpan` | `static Rl2Container FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `Metadata` | `static VideoMetadata Metadata(Rl2Container container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(Rl2Container container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(Rl2Container container, int streamIndex)` |  |
+| `ReadVideoFrame` | `static CodedPacket ReadVideoFrame(Rl2Container container, int frameIndex)` | Reads one independently coded picture directly through the chunk index. |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(Rl2Container container)` |  |
+
+#### `Rl2Writer`
+
+Writes RL2 picture and optional PCM packets without re-encoding.
+
+Implements `IVideoContainerWriter<Rl2Writer>`, `IVideoFormatMetadata<Rl2Writer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Create` | `static Rl2Writer Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
+| `Finish` | `byte[] Finish()` |  |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
+
 ### Namespace `FileFormat.RoqVideo`
 
 [`RoqContainer`](#roqcontainer) · [`RoqWriter`](#roqwriter)
@@ -12039,42 +12077,44 @@ Supported video containers, auto-generated from discovered IVideoContainerReader
 | `PvaWriter` | `114` |  |
 | `RealMedia` | `115` |  |
 | `RealMediaWriter` | `116` |  |
-| `Roq` | `117` |  |
-| `RoqWriter` | `118` |  |
-| `Rpl` | `119` |  |
-| `RplWriter` | `120` |  |
-| `Rt4` | `121` |  |
-| `SegaFilm` | `122` |  |
-| `SegaFilmWriter` | `123` |  |
-| `SerVideo` | `124` |  |
-| `SerVideoWriter` | `125` |  |
-| `Smacker` | `126` |  |
-| `SmackerWriter` | `127` |  |
-| `Smjpeg` | `128` |  |
-| `SmjpegWriter` | `129` |  |
-| `SmoothStreaming` | `130` |  |
-| `SmoothStreamingWriter` | `131` |  |
-| `Str` | `132` |  |
-| `StrWriter` | `133` |  |
-| `Tmv` | `134` |  |
-| `TmvWriter` | `135` |  |
-| `TransportStream` | `136` |  |
-| `TransportStreamWriter` | `137` |  |
-| `Ty` | `138` |  |
-| `Vc1Rcv` | `139` |  |
-| `Vc1RcvWriter` | `140` |  |
-| `Vc1Video` | `141` |  |
-| `Vc1VideoWriter` | `142` |  |
-| `Vgm` | `143` |  |
-| `Vid1` | `144` |  |
-| `Vmd` | `145` |  |
-| `VmdWriter` | `146` |  |
-| `Vqa` | `147` |  |
-| `VqaWriter` | `148` |  |
-| `VvcVideo` | `149` |  |
-| `VvcVideoWriter` | `150` |  |
-| `Yuv4Mpeg` | `151` |  |
-| `Yuv4MpegWriter` | `152` |  |
+| `Rl2` | `117` |  |
+| `Rl2Writer` | `118` |  |
+| `Roq` | `119` |  |
+| `RoqWriter` | `120` |  |
+| `Rpl` | `121` |  |
+| `RplWriter` | `122` |  |
+| `Rt4` | `123` |  |
+| `SegaFilm` | `124` |  |
+| `SegaFilmWriter` | `125` |  |
+| `SerVideo` | `126` |  |
+| `SerVideoWriter` | `127` |  |
+| `Smacker` | `128` |  |
+| `SmackerWriter` | `129` |  |
+| `Smjpeg` | `130` |  |
+| `SmjpegWriter` | `131` |  |
+| `SmoothStreaming` | `132` |  |
+| `SmoothStreamingWriter` | `133` |  |
+| `Str` | `134` |  |
+| `StrWriter` | `135` |  |
+| `Tmv` | `136` |  |
+| `TmvWriter` | `137` |  |
+| `TransportStream` | `138` |  |
+| `TransportStreamWriter` | `139` |  |
+| `Ty` | `140` |  |
+| `Vc1Rcv` | `141` |  |
+| `Vc1RcvWriter` | `142` |  |
+| `Vc1Video` | `143` |  |
+| `Vc1VideoWriter` | `144` |  |
+| `Vgm` | `145` |  |
+| `Vid1` | `146` |  |
+| `Vmd` | `147` |  |
+| `VmdWriter` | `148` |  |
+| `Vqa` | `149` |  |
+| `VqaWriter` | `150` |  |
+| `VvcVideo` | `151` |  |
+| `VvcVideoWriter` | `152` |  |
+| `Yuv4Mpeg` | `153` |  |
+| `Yuv4MpegWriter` | `154` |  |
 
 #### `VideoFormatEntry`
 
