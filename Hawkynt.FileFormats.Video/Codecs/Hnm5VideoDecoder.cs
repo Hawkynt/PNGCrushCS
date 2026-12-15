@@ -16,6 +16,7 @@ public sealed class Hnm5VideoDecoder : IVideoCodecDecoder<Hnm5VideoDecoder> {
   private byte[] _reference;
   private byte[] _work;
   private byte[] _palette = new byte[768];
+  private bool _deferredPicture;
 
   // Width indices 0..15 are identical for all band heights; remaining indices are wire constants.
   private static ReadOnlySpan<byte> _Wide2 => [18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 44, 48, 52, 56];
@@ -45,24 +46,38 @@ public sealed class Hnm5VideoDecoder : IVideoCodecDecoder<Hnm5VideoDecoder> {
 
   public bool TryDecode(CodedPacket packet, out RawImage frame) {
     var descriptor = packet.ContainerPrivateData.Span;
-    if (descriptor.Length != 5)
+    if (descriptor.Length is not (5 or 6 or 14))
       throw new InvalidDataException("HNM5 requires an IV or PL packet descriptor.");
     if (descriptor.Slice(1, 2).SequenceEqual("PL"u8)) {
       this._UpdatePalette(packet.Data.Span);
+      if (descriptor.Length > 5 && descriptor[5] == 2 && this._deferredPicture) {
+        this._deferredPicture = false;
+        frame = this._Snapshot();
+        return true;
+      }
       frame = null!;
       return false;
     }
     if (!descriptor.Slice(1, 2).SequenceEqual("IV"u8))
       throw new NotSupportedException("HNM5 picture decoder accepts IV and PL packets only.");
 
+    if (this._deferredPicture)
+      throw new InvalidDataException("HNM5 deferred picture is missing its final palette update.");
     this._ReadPicture(packet.Data.Span);
     (this._reference, this._work) = (this._work, this._reference);
-    frame = new() {
-      Width = this._width, Height = this._height, Format = PixelFormat.Indexed8,
-      PixelData = (byte[])this._reference.Clone(), Palette = (byte[])this._palette.Clone(), PaletteCount = 256,
-    };
+    if (descriptor.Length > 5 && descriptor[5] == 1) {
+      this._deferredPicture = true;
+      frame = null!;
+      return false;
+    }
+    frame = this._Snapshot();
     return true;
   }
+
+  private RawImage _Snapshot() => new() {
+    Width = this._width, Height = this._height, Format = PixelFormat.Indexed8,
+    PixelData = (byte[])this._reference.Clone(), Palette = (byte[])this._palette.Clone(), PaletteCount = 256,
+  };
 
   private void _UpdatePalette(ReadOnlySpan<byte> input) {
     var next = (byte[])this._palette.Clone();

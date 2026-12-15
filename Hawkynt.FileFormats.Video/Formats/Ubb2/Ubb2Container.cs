@@ -65,13 +65,13 @@ public sealed class Ubb2Container : IVideoContainerReader<Ubb2Container> {
       Width = BinaryPrimitives.ReadUInt16LittleEndian(header[8..]),
       Height = BinaryPrimitives.ReadUInt16LittleEndian(header[10..]),
       BitsPerPixel = 8,
-      TimeBase = hasAudio ? Rational.Unknown : new(2, 25),
+      TimeBase = audioChannels > 0 ? new(1, 22050) : hasAudio ? Rational.Unknown : new(2, 25),
       FrameRate = hasAudio ? Rational.Unknown : new(25, 2),
       DeclaredFrameCount = BinaryPrimitives.ReadUInt32LittleEndian(header[16..]),
       ContainerPrivateData = container._data[..HeaderSize],
     };
     return hasAudio
-      ? [video, new() { Index = 1, Kind = MediaStreamKind.Audio, Codec = AudioCodec, SampleRate = 22050, Channels = audioChannels, BitsPerSample = audioChannels == 0 ? 0 : 16 }]
+      ? [video, new() { Index = 1, Kind = MediaStreamKind.Audio, Codec = AudioCodec, SampleRate = 22050, Channels = audioChannels, BitsPerSample = audioChannels == 0 ? 0 : 16, TimeBase = audioChannels > 0 ? new(1, 22050) : Rational.Unknown }]
       : [video];
   }
 
@@ -139,31 +139,90 @@ public sealed class Ubb2Container : IVideoContainerReader<Ubb2Container> {
     return (int)size;
   }
 
+  // Count sample frames without decoding or allocating the PCM payload.
+  private static long? _SampleFrames(ReadOnlySpan<byte> child, int channels, ref bool table) {
+    var prefix = !table || child[4] == (byte)'D' ? 512 : 0;
+    var bytes = child.Length - 8 - prefix;
+    if (bytes < 0 || bytes % channels != 0)
+      return null;
+    table = true;
+    return bytes / channels;
+  }
+
   public static IEnumerable<CodedPacket> ReadPackets(Ubb2Container container) {
     ArgumentNullException.ThrowIfNull(container);
     var data = container._data;
     var end = container._end;
     var at = HeaderSize;
     long group = 0;
+    var channels = container._ProbeAudioChannels();
+    var timed = channels > 0;
+    var table = false;
+    long? audioTick = 0, videoTick = 0, previousSd = 0;
+    var seenSd = false;
     while (at < end) {
       var size = _GroupSize(data.Span[at..end]);
       if (size == 0)
         break;
 
       var limit = at + size;
-      // Validate the entire group before exposing even its first child.
-      for (var check = at + 4; check < limit;)
-        check += _ChildSize(data.Span[check..limit]);
+      // Validate the group and derive playback information before exposing any child.
+      var lastPalette = -1;
+      var lastPicture = -1;
+      var scanTable = table;
+      long? currentSd = 0;
+      var hasSd = false;
+      for (var check = at + 4; check < limit;) {
+        var length = _ChildSize(data.Span[check..limit]);
+        var chunk = data.Span.Slice(check, length);
+        if (chunk.Slice(4, 2).SequenceEqual("PL"u8))
+          lastPalette = check;
+        else if (chunk.Slice(4, 2).SequenceEqual("IV"u8))
+          lastPicture = check;
+        else if (timed) {
+          var count = _SampleFrames(chunk, channels, ref scanTable);
+          if (chunk[4] == (byte)'S') {
+            hasSd = true;
+            currentSd = count;
+          }
+        }
+        check += length;
+      }
+      var deferred = lastPicture >= 0 && lastPalette > lastPicture;
+      long? videoDuration = timed ? (seenSd || hasSd ? previousSd : 1764) : null;
 
       var flags = data.Span[at + 3];
       for (var child = at + 4; child < limit;) {
         var length = _ChildSize(data.Span[child..limit]);
         var header = data.Span.Slice(child + 4, 4);
         var stream = StreamFor(header[..2]);
-        byte[] framing = [flags, header[0], header[1], header[2], header[3]];
-        yield return new(stream, data.Slice(child + 8, length - 8), group, group,
+        var marker = deferred && child == lastPicture ? (byte)1 : deferred && child == lastPalette ? (byte)2 : (byte)0;
+        var framing = new byte[timed ? 14 : marker != 0 ? 6 : 5];
+        framing[0] = flags;
+        header.CopyTo(framing.AsSpan(1));
+        if (framing.Length > 5)
+          framing[5] = marker;
+        long? tick = group;
+        long? duration = null;
+        if (timed) {
+          BinaryPrimitives.WriteInt64LittleEndian(framing.AsSpan(6), group);
+          if (stream == 0) {
+            tick = videoTick;
+            duration = header[0] == (byte)'I' ? videoDuration : null;
+          } else {
+            tick = audioTick;
+            duration = _SampleFrames(data.Span.Slice(child, length), channels, ref table);
+            audioTick += duration;
+          }
+        }
+        yield return new(stream, data.Slice(child + 8, length - 8), tick, tick, duration,
           ContainerPrivateData: framing);
         child += length;
+      }
+      if (timed) {
+        videoTick += videoDuration;
+        previousSd = currentSd;
+        seenSd |= hasSd;
       }
       at = limit;
       ++group;

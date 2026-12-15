@@ -47,11 +47,14 @@ public sealed class Ubb2Writer : IVideoContainerWriter<Ubb2Writer> {
     if (this._finished)
       throw new InvalidOperationException("UBB2 writer has already been finished.");
     var framing = packet.ContainerPrivateData.Span;
-    if (framing.Length != 5 || packet.StreamIndex < 0 || packet.StreamIndex >= this._streamCount
+    var timed = framing.Length == 14;
+    var ordinal = timed ? BinaryPrimitives.ReadInt64LittleEndian(framing[6..]) : packet.PresentationTimestamp ?? -1;
+    if (framing.Length is not (5 or 6 or 14) || packet.StreamIndex < 0 || packet.StreamIndex >= this._streamCount
         || Ubb2Container.StreamFor(framing.Slice(1, 2)) != packet.StreamIndex
-        || packet.PresentationTimestamp is not { } ordinal || packet.DecodeTimestamp != ordinal
+        || packet.DecodeTimestamp != packet.PresentationTimestamp
+        || packet.PresentationTimestamp is < 0 || packet.Duration is < 0
         || ordinal < 0 || ordinal > this._ordinal + 1 || ordinal < this._ordinal
-        || packet.IsKeyFrame || packet.Duration != null)
+        || packet.IsKeyFrame || (!timed && packet.Duration != null))
       throw new InvalidDataException("UBB2 packet requires valid child framing and a contiguous frame group ordinal.");
 
     var nextGroup = ordinal != this._ordinal;
@@ -71,7 +74,7 @@ public sealed class Ubb2Writer : IVideoContainerWriter<Ubb2Writer> {
 
     Span<byte> child = stackalloc byte[8];
     BinaryPrimitives.WriteUInt32LittleEndian(child, (uint)(8 + packet.Data.Length));
-    framing[1..].CopyTo(child[4..]);
+    framing.Slice(1, 4).CopyTo(child[4..]);
     this._output.Write(child);
     this._output.Write(packet.Data.Span);
   }
