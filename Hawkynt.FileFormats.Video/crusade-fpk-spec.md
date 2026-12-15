@@ -51,3 +51,7 @@ fixtures test the stated container interpretation only; they are not oracle
 outputs. Do not claim picture decoding, palette expansion, LZSS decoding,
 audio, seeking, viewer playback or independent writer verification until
 supported by evidence. No external implementation code was reused.
+
+The [original programmer's account](https://www.tim-wellhausen.de/de/Projekte/Crusade.html) confirms a DOS VGA title using 256 colours at 320 by 200 pixels. This supports an 8-bit palette interpretation, but does not establish FPK canvas dimensions or palette placement. A [game demo listing](https://www.dosgamesarchive.com/download/crusade) is a possible source of legally obtained VDF members, not a verified FPK sample corpus.
+
+To run the opt-in packet-copy oracle test, set `NIHAV_GAME_TOOL` to the built na_game_tool 0.6.0 executable and `CRUSADE_FPK_SAMPLES` to a directory of extracted `.fpk` files. The test asks the external tool to decode both the original and the remuxed file to AVI and compares the resulting coded frame bytes. It does not establish conformance of an FPK pixel decoder.

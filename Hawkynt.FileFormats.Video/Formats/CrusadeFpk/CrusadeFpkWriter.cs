@@ -8,6 +8,7 @@ namespace FileFormat.CrusadeFpk;
 
 /// <summary>Reassembles existing FPK frame records; does not encode pictures.</summary>
 // No independent writer conformance has been established.
+[VerifiedBy(ConformanceOracle.None)]
 public sealed class CrusadeFpkWriter : IVideoContainerWriter<CrusadeFpkWriter> {
 
   private readonly MemoryStream _output = new();

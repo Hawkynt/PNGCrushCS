@@ -93,4 +93,21 @@ public sealed class CrusadeFpkContainerTests {
     Assert.Throws<InvalidDataException>(() => VideoFormatRegistry.Mux(VideoFormat.CrusadeFpk, streams, [packet with { PresentationTimestamp = 4 }]));
     Assert.Throws<InvalidDataException>(() => VideoFormatRegistry.Mux(VideoFormat.CrusadeFpk, streams, [packet with { Data = packet.Data[..^1] }]));
   }
+
+  [TestCase(0x10)]
+  [TestCase(0x11)]
+  [TestCase(0x12)]
+  [TestCase(0x13)]
+  [TestCase(0x17)]
+  [Category("Unit")]
+  public void GivenCompressionFlags_WhenRemuxing_ThenKeepOpaqueStreams(int flags) {
+    var file = _Fixture();
+    file[12] = (byte)flags;
+    if ((flags & 4) != 0)
+      file = [..file[..24], ..new byte[765], ..file[24..]];
+    var packets = VideoFormatRegistry.ReadPackets(file).ToArray();
+    Assert.That(packets[0].Data.ToArray(), Is.EqualTo(file[12..(12 + ((flags & 4) != 0 ? 783 : 18))]));
+    Assert.That(VideoFormatRegistry.Mux(VideoFormat.CrusadeFpk,
+      VideoFormatRegistry.ReadStreams(file), packets), Is.EqualTo(file));
+  }
 }
