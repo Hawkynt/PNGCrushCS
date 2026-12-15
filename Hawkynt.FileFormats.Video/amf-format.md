@@ -19,3 +19,5 @@ Given a constructed palette and two pictures, when demuxed and decoded, then lit
 ## Evidence still required
 
 The sample index lists intro.amf (MD5 3deff41b6d1abc712703636841430c11) and manic.amf (3d042294783f82e9d659292e4d6f4010). Compare their decoded RGB24 frames with na_game_tool 0.6.0; compare C.I.T.Y. 2000 PCM with a real sample when located. Run the independent oracle on a written fixture. Do not mark the writer externally verified until that succeeds.
+
+The opt-in `EncoderOracleTests` use `NIHAV_GAME_TOOL` (executable path) and `NIHAV_AMF_SAMPLES` (directory containing the two public samples) with the existing FFmpeg RGB24 reader. They report inconclusive when the executable or samples are not configured. No external verification is claimed until these tests actually pass.

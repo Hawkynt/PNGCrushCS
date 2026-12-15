@@ -180,15 +180,7 @@ public sealed class EncoderOracleTests {
       var output = Path.Combine(directory.FullName, "clip.avi");
       File.WriteAllBytes(input, VideoIO.Mux<FileFormat.Amf.AmfWriter>([stream],
         [new(0, paletteRecord), new(0, picture, 0, 0, 1)]));
-      var start = new System.Diagnostics.ProcessStartInfo(executable!) { UseShellExecute = false };
-      foreach (var argument in new[] { "-f", "amf", input, output })
-        start.ArgumentList.Add(argument);
-      using var process = System.Diagnostics.Process.Start(start)!;
-      if (!process.WaitForExit(30000)) {
-        process.Kill(entireProcessTree: true);
-        Assert.Fail("NihAV AMF conversion timed out.");
-      }
-      Assert.That(process.ExitCode, Is.Zero);
+      _ConvertAmfWithNihav(executable!, input, output);
       var (decoded, detail, pixels) = FFmpegOracle.TryDecodePicturesAs(output, width, height, 1, "rgb24", width * height * 3);
       Assert.That(decoded, Is.True, detail);
       var expected = new byte[width * height * 3];
@@ -198,6 +190,54 @@ public sealed class EncoderOracleTests {
     } finally {
       directory.Delete(recursive: true);
     }
+  }
+
+  [TestCase("intro.amf")]
+  [TestCase("manic.amf")]
+  [Category("ExternalTool")]
+  public void AmfRealSamplesAgreeWithNihav(string name) {
+    var samples = Environment.GetEnvironmentVariable("NIHAV_AMF_SAMPLES");
+    var executable = Environment.GetEnvironmentVariable("NIHAV_GAME_TOOL");
+    if (string.IsNullOrWhiteSpace(samples) || string.IsNullOrWhiteSpace(executable))
+      Assert.Inconclusive("Set NIHAV_AMF_SAMPLES and NIHAV_GAME_TOOL for the public AMF corpus.");
+    var input = Path.Combine(samples!, name);
+    if (!File.Exists(input))
+      Assert.Inconclusive($"AMF sample not found: {input}");
+    FFmpegOracle.RequireAvailable();
+
+    var data = File.ReadAllBytes(input);
+    Assert.That(VideoFormatRegistry.Detect(data), Is.EqualTo(VideoFormat.Amf));
+    var stream = VideoFormatRegistry.ReadStreams(data)[0];
+    var frames = VideoFormatRegistry.DecodeFrames(data).ToArray();
+    Assert.That(frames.Length, Is.EqualTo(stream.DeclaredFrameCount));
+    Assert.That(frames.All(f => f.Image.Width == stream.Width && f.Image.Height == stream.Height), Is.True);
+    var remux = VideoFormatRegistry.Mux(VideoFormat.Amf, VideoFormatRegistry.ReadStreams(data), VideoFormatRegistry.ReadPackets(data));
+    Assert.That(remux, Is.EqualTo(data));
+
+    var directory = Directory.CreateTempSubdirectory("amf-sample");
+    try {
+      var output = Path.Combine(directory.FullName, "clip.avi");
+      _ConvertAmfWithNihav(executable!, input, output);
+      var (decoded, detail, pixels) = FFmpegOracle.TryDecodePicturesAs(output, stream.Width, stream.Height, frames.Length, "rgb24", checked(stream.Width * stream.Height * 3));
+      Assert.That(decoded, Is.True, detail);
+      var frameBytes = checked(stream.Width * stream.Height * 3);
+      for (var i = 0; i < frames.Length; ++i)
+        Assert.That(frames[i].Image.ToRgb24(), Is.EqualTo(pixels.AsSpan(i * frameBytes, frameBytes).ToArray()), $"frame {i}");
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
+  private static void _ConvertAmfWithNihav(string executable, string input, string output) {
+    var start = new System.Diagnostics.ProcessStartInfo(executable) { UseShellExecute = false };
+    foreach (var argument in new[] { "-f", "amf", input, output })
+      start.ArgumentList.Add(argument);
+    using var process = System.Diagnostics.Process.Start(start)!;
+    if (!process.WaitForExit(120000)) {
+      process.Kill(entireProcessTree: true);
+      Assert.Fail("NihAV AMF conversion timed out.");
+    }
+    Assert.That(process.ExitCode, Is.Zero);
   }
 
   private static IEnumerable<TestCaseData> Claims() {

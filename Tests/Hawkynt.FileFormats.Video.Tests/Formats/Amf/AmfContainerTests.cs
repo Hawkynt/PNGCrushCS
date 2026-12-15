@@ -78,6 +78,22 @@ public sealed class AmfContainerTests {
   }
 
   [Test]
+  public void GivenUnsupportedStream_WhenCreatingWriter_ThenItIsRefusedByName() {
+    var video = AmfContainer.Streams(AmfContainer.FromBytes(Fixture()))[0];
+    var unsupported = new MediaStreamInfo { Index = 1, Kind = MediaStreamKind.Subtitle, Codec = CodecTag.FromCharacters("TEST") };
+    var failure = Assert.Throws<NotSupportedException>(() => AmfWriter.Create([video, unsupported], VideoMetadata.Empty));
+    Assert.That(failure!.Message, Does.Contain("TEST"));
+  }
+
+  [Test]
+  public void GivenInvalidPalette_WhenOpening_ThenItIsRefused() {
+    var bytes = Fixture();
+    bytes[12] = 64;
+    Assert.That(AmfContainer.MatchesSignature(bytes), Is.Not.True);
+    Assert.Throws<InvalidDataException>(() => AmfContainer.FromBytes(bytes));
+  }
+
+  [Test]
   public void GivenTruncatedLastPicture_WhenEnumerated_ThenCompleteRecordsPrecedeError() {
     var container = AmfContainer.FromBytes(Fixture()[..^5]);
     using var packets = AmfContainer.ReadPackets(container).GetEnumerator();
