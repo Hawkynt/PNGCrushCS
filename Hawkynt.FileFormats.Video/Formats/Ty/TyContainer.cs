@@ -319,7 +319,7 @@ public sealed class TyContainer : IVideoContainerReader<TyContainer> {
 
   private static long? _Pts(ReadOnlySpan<byte> p)
     => (p[0] & p[2] & p[4] & 1) == 0 ? null
-      : ((long)(p[0] & 0x0E) << 29) | ((long)p[1] << 22) | ((long)(p[2] & 0xFE) << 14) | ((long)p[3] << 7) | (p[4] >> 1);
+      : ((long)(p[0] & 0x0E) << 29) | ((long)p[1] << 22) | ((long)(p[2] & 0xFE) << 14) | ((long)p[3] << 7) | (long)(p[4] >> 1);
 
   private static IEnumerable<Record[]?> _Chunks(ReadOnlyMemory<byte> data) {
     for (var offset = 0; offset <= data.Length - ChunkSize; offset += ChunkSize) {
