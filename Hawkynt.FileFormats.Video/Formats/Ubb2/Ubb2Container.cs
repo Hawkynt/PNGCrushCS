@@ -122,7 +122,7 @@ public sealed class Ubb2Container : IVideoContainerReader<Ubb2Container> {
         throw new InvalidDataException("Truncated UBB2 frame group header.");
       var size = (int)(BinaryPrimitives.ReadUInt32LittleEndian(data.Span[at..]) & MaximumGroupSize);
       if (size == 0)
-        yield break;
+        break;
       if (size <= 4 || size > end - at)
         throw new InvalidDataException("Invalid or truncated UBB2 frame group.");
 

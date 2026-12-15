@@ -82,4 +82,73 @@ public sealed class Ubb2ContainerTests {
     file[72] = 88;
     Assert.Throws<NotSupportedException>(() => Ubb2Container.ReadPackets(Ubb2Container.FromBytes(file)).ToArray());
   }
+
+  [Test]
+  public void GivenPrematureTerminator_WhenEnumerated_ThenDeclaredMissingFramesAreReported() {
+    var file = Fixture();
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(16), 3);
+    Assert.Throws<InvalidDataException>(() => Ubb2Container.ReadPackets(Ubb2Container.FromBytes(file)).ToArray());
+  }
+
+  [Test]
+  public void GivenDamagedChild_WhenEnumerated_ThenNoPartialGroupIsExposed() {
+    var file = Fixture();
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(78), uint.MaxValue);
+    using var packets = Ubb2Container.ReadPackets(Ubb2Container.FromBytes(file)).GetEnumerator();
+    Assert.Throws<InvalidDataException>(() => packets.MoveNext());
+  }
+
+  [Test]
+  public void GivenMismatchedGroupFlags_WhenMuxed_ThenRefused() {
+    var container = Ubb2Container.FromBytes(Fixture());
+    var packets = Ubb2Container.ReadPackets(container).ToArray();
+    var writer = Ubb2Writer.Create(Ubb2Container.Streams(container), Ubb2Container.Metadata(container));
+    writer.WritePacket(packets[0]);
+    var altered = packets[1].ContainerPrivateData.ToArray();
+    altered[0] ^= 1;
+    Assert.Throws<InvalidDataException>(() => writer.WritePacket(packets[1] with { ContainerPrivateData = altered }));
+  }
+
+  [Test]
+  public void GivenTabOffset_WhenRemuxed_ThenSequentialPacketsRemainAndIndexIsOmitted() {
+    var original = Fixture();
+    var file = new byte[original.Length + 8];
+    original.CopyTo(file, 0);
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(12), (uint)file.Length);
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(20), (uint)original.Length);
+    var container = Ubb2Container.FromBytes(file);
+    Assert.That(VideoIO.Mux<Ubb2Writer>(Ubb2Container.Streams(container), Ubb2Container.ReadPackets(container)), Is.EqualTo(original));
+  }
+
+  // A full picture of palette index zero using only the documented two-row fill mode.
+  // This is a coded fixture, not an encoder API. All palette entries are black, avoiding
+  // differences in six-bit to eight-bit palette expansion between playback implementations.
+  internal static byte[] BlackClip() {
+    const int width = 320, height = 200;
+    var header = new byte[64];
+    "UBB2"u8.CopyTo(header);
+    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(8), width);
+    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(10), height);
+    BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(28), width * height);
+
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("hnm5"),
+      Width = width, Height = height, ContainerPrivateData = header,
+    };
+    var picture = new byte[height / 2 * 10 + 2];
+    for (var i = 0; i < height / 2; ++i) {
+      byte[] row = [0xe0, 2, 0xe0, 0, 159, 0, 0xe0, 0, 159, 0];
+      row.CopyTo(picture, i * row.Length);
+    }
+    picture[^2] = 0xe0;
+    picture[^1] = 1;
+
+    var palette = new byte[2 + 768 + 2];
+    palette[^2] = palette[^1] = 255;
+    return VideoIO.Mux<Ubb2Writer>([stream], [
+      new CodedPacket(0, palette, 0, 0, ContainerPrivateData: new byte[] { 0, 80, 76, 0, 0 }),
+      new CodedPacket(0, picture, 0, 0, ContainerPrivateData: new byte[] { 0, 73, 86, 0, 0 }),
+      new CodedPacket(0, picture, 1, 1, ContainerPrivateData: new byte[] { 0, 73, 86, 0, 0 }),
+    ]);
+  }
 }

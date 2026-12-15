@@ -52,6 +52,39 @@ namespace Hawkynt.FileFormats.Video.Tests;
 [Category("Conformance")]
 public sealed class EncoderOracleTests {
 
+
+  [Test]
+  [Category("ExternalTool")]
+  public void Ubb2PacketCopyCanBeReadByNihav() {
+    var tool = Environment.GetEnvironmentVariable("NIHAV_GAME_TOOL");
+    if (string.IsNullOrWhiteSpace(tool))
+      Assert.Inconclusive("Set NIHAV_GAME_TOOL to the na_game_tool 0.6.0 executable.");
+    FFmpegOracle.RequireAvailable();
+
+    var folder = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+    Directory.CreateDirectory(folder);
+    try {
+      var input = Path.Combine(folder, "black.ubb");
+      var output = Path.Combine(folder, "black.avi");
+      File.WriteAllBytes(input, Formats.Ubb2.Ubb2ContainerTests.BlackClip());
+      var start = new System.Diagnostics.ProcessStartInfo(tool!) { UseShellExecute = false };
+      foreach (var arg in new[] { "-f", "hnm5", input, output })
+        start.ArgumentList.Add(arg);
+      using var process = System.Diagnostics.Process.Start(start)
+        ?? throw new InvalidOperationException("Could not start na_game_tool.");
+      if (!process.WaitForExit(30000)) {
+        process.Kill(entireProcessTree: true);
+        Assert.Fail("na_game_tool did not exit within 30 seconds.");
+      }
+      Assert.That(process.ExitCode, Is.Zero);
+      var (decoded, detail, pictures) = FFmpegOracle.TryDecodePictures(output, 320, 200, 2);
+      Assert.That(decoded, Is.True, detail);
+      Assert.That(pictures, Is.EqualTo(new byte[320 * 200 * 3 * 2]));
+    } finally {
+      Directory.Delete(folder, recursive: true);
+    }
+  }
+
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
   [TestCase(8, 3, "bayer_gbrg8")]

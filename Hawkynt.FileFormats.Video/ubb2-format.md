@@ -26,3 +26,5 @@ A declared nonzero TAB offset bounds the sequential scan; the index is not inter
 - https://github.com/scummvm/scummvm/blob/master/video/hnm_decoder.cpp — GPL-3.0-or-later; HNM5 chunk identity and audio signalling, factual behaviour only, no code reused.
 - https://ffmpeg.org/doxygen/trunk/hnm_8c_source.html — LGPL-2.1-or-later HNM4 only; confirms related framing but not UBB2 support.
 - https://nihav.org/game_tool.html — GPL-3.0 na_game_tool 0.6.0 supports HNM5. No execution or real sample comparison yet; constructed fixtures are not oracle results. Decoded RGB, PCM, palette timing and Viewer playback remain unverified.
+
+The optional `EncoderOracleTests.Ubb2PacketCopyCanBeReadByNihav` uses `NIHAV_GAME_TOOL` to run a synthetic full-frame fill-mode clip through na_game_tool, then checks RGB24 via FFmpeg. It is not a recorded successful run. A terminator before the declared frame count is treated as truncation.
