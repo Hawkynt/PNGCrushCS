@@ -7,6 +7,7 @@ namespace FileFormat.Codecs;
 
 /// <summary>Writes lossless C6 pictures in Digital Pictures SGA's representable indexed color space.</summary>
 /// <remarks>The zero-reference literal tail is defined by FFmpeg's decoder; independent execution is pending.</remarks>
+[VerifiedBy] // No external tool has yet verified this encoder's output.
 public sealed class SgaVideoEncoder : IVideoCodecEncoder<SgaVideoEncoder> {
   private readonly MediaStreamInfo _stream;
   private SgaVideoEncoder(MediaStreamInfo stream) => this._stream = stream;

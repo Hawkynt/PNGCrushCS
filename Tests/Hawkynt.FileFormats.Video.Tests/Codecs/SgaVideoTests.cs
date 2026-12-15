@@ -2,6 +2,7 @@ using System;
 using System.Buffers.Binary;
 using System.IO;
 using FileFormat.Core;
+using Hawkynt.FileFormats.Video;
 
 namespace FileFormat.Codecs.Tests;
 
@@ -68,6 +69,55 @@ public sealed class SgaVideoTests {
     Assert.That(decoder.TryDecode(packet, out var decoded), Is.True);
     Assert.That(decoded.PixelData, Is.EqualTo(pixels));
     Assert.That(decoded.Palette!.AsSpan(0, palette.Length).ToArray(), Is.EqualTo(palette));
+  }
+
+  [TestCase(0xC6, 13, 0)]
+  [TestCase(0xC7, 13, 1)]
+  [TestCase(0xC8, 13, 0)]
+  [TestCase(0xC9, 13, 1)]
+  [TestCase(0xCB, 12, 1)]
+  [TestCase(0xCD, 12, 1)]
+  [Category("Unit")]
+  public void GivenOverlappingReference_WhenDecoded_ThenCopiesBytes(int type, int shift, int bias) {
+    var packet = new byte[12 + 8 + 44];
+    packet[0] = (byte)type;
+    packet[8] = 4;
+    packet[9] = packet[10] = packet[11] = 1;
+    BinaryPrimitives.WriteUInt16BigEndian(packet.AsSpan(2), (ushort)(packet.Length - 4));
+    packet[12] = 0x60; // literal, backreference, zero terminator
+    packet[14] = packet[15] = 0x33;
+    BinaryPrimitives.WriteUInt16BigEndian(packet.AsSpan(16), (ushort)(((2 - bias) << shift) | 1));
+    Array.Fill(packet, (byte)0x33, 20, 26);
+    var decoder = VideoFormatRegistry.CreateDecoder(_Stream());
+    Assert.That(decoder, Is.InstanceOf<SgaVideoDecoder>());
+    Assert.That(decoder.TryDecode(new(0, packet), out var frame), Is.True);
+    Assert.That(frame.PixelData, Is.All.EqualTo(3));
+    packet[16] = 0xFF;
+    packet[17] = 0xFF;
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, packet), out _));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenTileAttributes_WhenDecoded_ThenFlipAndSelectBank() {
+    var data = new byte[14 + 32 + 36 + 4];
+    data[0] = 0xC1;
+    data[8] = 0x84;
+    data[9] = 2;
+    data[10] = 2;
+    data[11] = 1;
+    BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(2), (ushort)(data.Length - 4));
+    BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(12), 1);
+    data[14] = 0x12;
+    data[14 + 31] = 0x34;
+    BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(82), 1);
+    BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(84), 0x3801);
+    var decoder = SgaVideoDecoder.Create(_Stream(16, 8));
+    Assert.That(decoder.TryDecode(new(0, data), out var frame), Is.True);
+    Assert.That(frame.PixelData[0], Is.EqualTo(1));
+    Assert.That(frame.PixelData[8], Is.EqualTo(20));
+    Assert.That(frame.PixelData[9], Is.EqualTo(19));
+    Assert.That(frame.PixelData[7 * 16 + 15], Is.EqualTo(17));
   }
 
   [Test]
