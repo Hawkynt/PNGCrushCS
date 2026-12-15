@@ -210,6 +210,46 @@ public sealed class SgaVideoTests {
 
   [Test]
   [Category("Unit")]
+  public void GivenPaletteShrinks_WhenSeeking_ThenEntirePaletteMatchesSequentialDecode() {
+    var encoder = SgaVideoEncoder.Create(_Stream());
+    var firstPalette = new byte[192];
+    firstPalette[63 * 3] = 252;
+    var pixels = new byte[64];
+    var first = new RawImage { Width = 8, Height = 8, Format = PixelFormat.Indexed8,
+      PixelData = pixels, Palette = firstPalette, PaletteCount = 64 };
+    var second = new RawImage { Width = 8, Height = 8, Format = PixelFormat.Indexed8,
+      PixelData = pixels, Palette = new byte[48], PaletteCount = 16 };
+    Assert.That(encoder.TryEncode(first, 0, out var a), Is.True);
+    Assert.That(encoder.TryEncode(second, 1, out var b), Is.True);
+    var sequential = SgaVideoDecoder.Create(_Stream());
+    Assert.That(sequential.TryDecode(a, out var firstPicture), Is.True);
+    Assert.That(firstPicture.Palette![63 * 3], Is.EqualTo(252));
+    Assert.That(sequential.TryDecode(b, out var sequentialPicture), Is.True);
+    Assert.That(SgaVideoDecoder.Create(_Stream()).TryDecode(b, out var seekPicture), Is.True);
+    Assert.That(b.IsKeyFrame, Is.True);
+    Assert.That(sequentialPicture.Palette, Is.EqualTo(seekPicture.Palette));
+    Assert.That(seekPicture.Palette, Is.EqualTo(new byte[192]));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenRepeatingTiles_WhenEncoded_ThenLzssIsSmallerThanRaw() {
+    const int width = 64, height = 64;
+    var encoder = SgaVideoEncoder.Create(_Stream(width, height));
+    var pixels = new byte[width * height];
+    Array.Fill(pixels, (byte)3);
+    var picture = new RawImage { Width = width, Height = height, Format = PixelFormat.Indexed8,
+      PixelData = pixels, Palette = new byte[48], PaletteCount = 16 };
+    Assert.That(encoder.TryEncode(picture, 0, out var packet), Is.True);
+    Assert.That(packet.Data.Span[0], Is.EqualTo(0xC6));
+    Assert.That(packet.Data.Length, Is.LessThan(12 + 2048 + 72 + 16));
+    Assert.That(SgaVideoDecoder.Create(encoder.DescribeStream()).TryDecode(packet, out var decoded), Is.True);
+    Assert.That(decoded.PixelData, Is.EqualTo(pixels));
+    Assert.That(decoded.Palette, Is.EqualTo(new byte[192]));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void GivenInvalidData_WhenDecoded_ThenReject() {
     var decoder = SgaVideoDecoder.Create(_Stream());
     Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, new byte[12]), out _));
