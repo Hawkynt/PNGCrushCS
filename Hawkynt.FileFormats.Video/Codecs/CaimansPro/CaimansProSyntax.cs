@@ -198,8 +198,11 @@ internal sealed class CaimansProSyntax(ReadOnlyMemory<byte> data) {
       throw new InvalidDataException($"Invalid Caimans Pro {field}.");
   }
 
-  internal ref struct Bits(ReadOnlySpan<byte> bytes) {
+  internal ref struct Bits {
+    private readonly ReadOnlySpan<byte> _bytes;
     private int _position;
+
+    internal Bits(ReadOnlySpan<byte> bytes) => this._bytes = bytes;
     internal readonly int Position => this._position;
 
     internal readonly uint Peek(int count) {
@@ -207,8 +210,8 @@ internal sealed class CaimansProSyntax(ReadOnlyMemory<byte> data) {
       for (var i = 0; i < count; ++i) {
         var bit = (long)this._position + i;
         value <<= 1;
-        if (bit < (long)bytes.Length * 8)
-          value |= (uint)((bytes[(int)(bit >> 3)] >> (7 - ((int)bit & 7))) & 1);
+        if (bit < (long)this._bytes.Length * 8)
+          value |= (uint)((this._bytes[(int)(bit >> 3)] >> (7 - ((int)bit & 7))) & 1);
       }
       return value;
     }
@@ -220,7 +223,7 @@ internal sealed class CaimansProSyntax(ReadOnlyMemory<byte> data) {
     }
 
     internal void Skip(int count) {
-      Require(count >= 0 && (long)this._position + count <= (long)bytes.Length * 8
+      Require(count >= 0 && (long)this._position + count <= (long)this._bytes.Length * 8
         && this._position <= int.MaxValue - count, "truncated bitstream");
       this._position += count;
     }
