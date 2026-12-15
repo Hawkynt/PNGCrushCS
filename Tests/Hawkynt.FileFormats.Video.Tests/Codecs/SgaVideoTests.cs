@@ -24,7 +24,7 @@ public sealed class SgaVideoTests {
   public void GivenFrameType_WhenDecoded_ThenTileAndPaletteMatch(int type) {
     var payload = new byte[50];
     Array.Fill(payload, (byte)0x12, 0, 32);
-    payload[32 + 1] = 0x40; // red low plane, entry 1
+    payload[32 + 1] = 0x02; // red low plane, entry 1
     var prefix = type == 0xC1 ? 0 : type == 0xE7 ? 6 : 4;
     var packet = new byte[12 + prefix + payload.Length];
     packet[0] = (byte)type;
