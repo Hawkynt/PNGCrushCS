@@ -191,6 +191,9 @@ public static class VideoFormatRegistry {
     if (data.Length > FileFormat.Caimans22.Caimans22Container.AudioOffset
         && FileFormat.Caimans22.Caimans22Container.MatchesSignature(data.Span) == true)
       return VideoFormat.Caimans22;
+    if (data.Length > FileFormat.CaimansPro.CaimansProContainer.AudioOffset
+        && FileFormat.CaimansPro.CaimansProContainer.MatchesSignature(data.Span) == true)
+      return VideoFormat.CaimansPro;
 
     var header = data.Length > _HEADER_READ_SIZE ? data[.._HEADER_READ_SIZE] : data;
 
@@ -240,6 +243,15 @@ public static class VideoFormatRegistry {
       stream.ReadExactly(probe);
       if (FileFormat.Caimans22.Caimans22Container.MatchesSignature(probe) == true)
         return VideoFormat.Caimans22;
+    }
+
+    if (header.Length > 0xb2 && header[0xb2] == 0x96
+        && stream.Length > FileFormat.CaimansPro.CaimansProContainer.AudioOffset) {
+      var probe = new byte[FileFormat.CaimansPro.CaimansProContainer.ProbeLength];
+      stream.Position = 0;
+      stream.ReadExactly(probe);
+      if (FileFormat.CaimansPro.CaimansProContainer.MatchesSignature(probe) == true)
+        return VideoFormat.CaimansPro;
     }
 
     var detected = Detect(header);
