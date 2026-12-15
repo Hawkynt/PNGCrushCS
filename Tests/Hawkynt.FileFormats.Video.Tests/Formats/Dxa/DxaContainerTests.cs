@@ -95,4 +95,40 @@ public sealed class DxaContainerTests {
     Assert.That(packets.MoveNext(), Is.True);
     Assert.Throws<InvalidDataException>(() => packets.MoveNext());
   }
+
+  internal static byte[] Compress(byte[] raw) {
+    using var buffer = new MemoryStream();
+    using (var zlib = new ZLibStream(buffer, CompressionLevel.Optimal, true))
+      zlib.Write(raw);
+    return buffer.ToArray();
+  }
+
+  [TestCase(12, false)]
+  [TestCase(12, true)]
+  [TestCase(13, true)]
+  [Category("Unit")]
+  public void GivenBlockDelta_WhenDecoded_ThenFillAndPaletteRepeatApply(int method, bool split) {
+    var payload = split
+      ? new byte[] { 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2 }
+      : new byte[] { 2, 2 };
+    var palette = new byte[772];
+    "CMAP"u8.CopyTo(palette);
+    palette[4 + 2 * 3 + 1] = 255;
+    byte[] file = [.. Header(), .. "NULL"u8, .. KeyFrame(), .. Frame((byte)method, Compress(payload)), .. palette, .. "NULL"u8];
+    var frames = VideoFormatRegistry.DecodeFrames(file).Select(f => f.Image.ToRgb24()).ToArray();
+    Assert.That(frames.Length, Is.EqualTo(3));
+    Assert.That(frames[0], Is.EqualTo(Enumerable.Range(0, 48).Select(i => (byte)(i % 3 == 0 ? 255 : 0))));
+    Assert.That(frames[1], Is.EqualTo(new byte[48]));
+    Assert.That(frames[2], Is.EqualTo(Enumerable.Range(0, 48).Select(i => (byte)(i % 3 == 1 ? 255 : 0))));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenXorDelta_WhenDecoded_ThenIndicesArePredicted() {
+    var delta = Frame(3, Compress(Enumerable.Repeat((byte)1, 16).ToArray()));
+    byte[] file = [.. Header(), .. "NULL"u8, .. KeyFrame(), .. delta, .. "NULL"u8];
+    var frames = VideoFormatRegistry.DecodeFrames(file).ToArray();
+    Assert.That(frames[1].Image.PixelData, Is.EqualTo(new byte[16]));
+    Assert.That(frames[2].Image.PixelData, Is.EqualTo(new byte[16]));
+  }
 }
