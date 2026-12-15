@@ -31,7 +31,7 @@ public sealed class Hnm6ContainerTests {
       Assert.That(packets.Select(p => p.PresentationTimestamp), Is.EqualTo(new long?[] { 0, 0, 1, 1 }));
       Assert.That(packets[0].Data.ToArray(), Is.EqualTo(new byte[] { 1, 2, 3 }));
       Assert.That(packets[1].IsKeyFrame, Is.True);
-      Assert.That(packets[2].IsKeyFrame, Is.False);
+      Assert.That(packets[2].IsKeyFrame, Is.True);
       Assert.That(Hnm6Container.ReadPackets(container, 1).Count(), Is.EqualTo(2));
     });
     file[0] ^= 1;
@@ -86,6 +86,40 @@ public sealed class Hnm6ContainerTests {
     "ZZ"u8.CopyTo(file.AsSpan(72));
     var container = Hnm6Container.FromBytes(file);
     Assert.That(Assert.Throws<NotSupportedException>(() => Hnm6Container.ReadPackets(container).ToArray())!.Message, Does.Contain("ZZ"));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenApcHeaderAndIncorrectSoundFlags_WhenProbed_ThenApcGeometryWins() {
+    var header = _File(false)[..64];
+    header[6] = 0;
+    var apc = new byte[35];
+    "CRYO_APC1.20"u8.CopyTo(apc);
+    BinaryPrimitives.WriteUInt32LittleEndian(apc.AsSpan(16), 44100);
+    BinaryPrimitives.WriteUInt32LittleEndian(apc.AsSpan(28), 1);
+    using var file = new MemoryStream();
+    file.Write(header);
+    _Group(file, _Member("AA"u8, apc), _Member("IV"u8, new byte[24]));
+    var container = Hnm6Container.FromBytes(file.ToArray());
+    var audio = Hnm6Container.Streams(container)[1];
+    Assert.Multiple(() => {
+      Assert.That(audio.SampleRate, Is.EqualTo(44100));
+      Assert.That(audio.Channels, Is.EqualTo(2));
+      Assert.That(Hnm6Container.ReadPackets(container).Last().IsKeyFrame, Is.False);
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenSoundHintWithoutAudioMembers_WhenProbed_ThenNoAudioStreamIsInvented() {
+    var header = _File(false)[..64];
+    using var file = new MemoryStream();
+    file.Write(header);
+    _Group(file, _Member("IX"u8, new byte[24]));
+    file.Write(new byte[4]);
+    var container = Hnm6Container.FromBytes(file.ToArray());
+    Assert.That(Hnm6Container.Streams(container), Has.Count.EqualTo(1));
+    Assert.That(Hnm6Container.ReadPackets(container).Count(), Is.EqualTo(1));
   }
 
   private static byte[] _File(bool riverworld) {
