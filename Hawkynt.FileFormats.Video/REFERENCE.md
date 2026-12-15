@@ -10898,3 +10898,7 @@ Writes coded packets into one container and returns the finished file.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
+
+### Coktel Vision IMD (`FileFormat.Imd.ImdContainer`)
+
+Read-only `IVideoContainerReader<ImdContainer>`: `FromBytes`, `FromSpan`, `FromFile`, `Streams`, `ReadPackets`, `Metadata`. Header palette, geometry, flags and frame offsets are available on the container. See [format contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Imd/FORMAT.md).
