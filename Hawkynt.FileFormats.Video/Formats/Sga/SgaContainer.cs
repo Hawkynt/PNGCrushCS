@@ -140,8 +140,14 @@ public sealed class SgaContainer : IVideoContainerReader<SgaContainer> {
           continue;
         }
 
-        if (!IsVideo(data.Span[at]) && !IsAudio(data.Span[at]))
+        if (marker <= _SECTOR_SIZE - 2) {
+          // A fresh sector can also carry a two-byte count; it is not part of the media header.
+          at += 2;
+          if (at == data.Length)
+            throw new InvalidDataException("Truncated SGA sector data.");
+        } else if (!IsVideo(data.Span[at]) && !IsAudio(data.Span[at])) {
           throw new NotSupportedException($"SGA unexpected continuation or indexed sector 0x{marker:X4}.");
+        }
       }
 
       if (data.Span[at] == 0) {
