@@ -81,7 +81,7 @@ public sealed class Hnm6Container : IVideoContainerReader<Hnm6Container> {
       DeclaredFrameCount = BinaryPrimitives.ReadUInt32LittleEndian(header[16..]),
       FrameRate = new Rational(rate, 1),
       TimeBase = timeBase,
-      ContainerPrivateData = container._data[..container._headerSize],
+      ContainerPrivateData = container._PrivateHeader(),
     };
     var riverworld = container._headerSize == RiverworldHeaderSize;
     var audio = riverworld ? default : container._FindAudio();
@@ -97,6 +97,44 @@ public sealed class Hnm6Container : IVideoContainerReader<Hnm6Container> {
       Channels = riverworld ? _AudioField(header[72..]) : audio.Channels,
       TimeBase = timeBase,
     }];
+  }
+
+  private ReadOnlyMemory<byte> _PrivateHeader() {
+    var header = this._data[..this._headerSize];
+    if (!this._HasTerminator())
+      return header;
+
+    var result = new byte[this._headerSize + 4];
+    header.Span.CopyTo(result);
+    return result;
+  }
+
+  private bool _HasTerminator() {
+    var data = this._data.Span;
+    if (data.Length - this._headerSize < 4 || BinaryPrimitives.ReadUInt32LittleEndian(data[^4..]) != 0)
+      return false;
+
+    var at = this._headerSize;
+    while (data.Length - at >= 4) {
+      var word = BinaryPrimitives.ReadUInt32LittleEndian(data[at..]);
+      if (word == 0)
+        return at == data.Length - 4;
+      var size = (int)(word & GroupSizeMask);
+      if (size < 4 || size > data.Length - at)
+        return false;
+      at += size;
+
+      if (this._headerSize == RiverworldHeaderSize) {
+        if (data.Length - at < 8 || !data[at..].StartsWith("SOUN"u8))
+          return false;
+        var soundSize = BinaryPrimitives.ReadUInt32LittleEndian(data[(at + 4)..]);
+        if (soundSize < 8 || soundSize > data.Length - at)
+          return false;
+        at += (int)soundSize;
+      }
+    }
+
+    return false;
   }
 
   private static int _AudioField(ReadOnlySpan<byte> data)
