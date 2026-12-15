@@ -9,6 +9,7 @@ namespace FileFormat.Hnm6;
 
 /// <summary>Reassembles existing HNM6 coded packets for remuxing and fixture construction.</summary>
 /// <remarks>No external tool has verified this writer. It does not encode compressed pictures or sound.</remarks>
+[VerifiedBy(ConformanceOracle.None)]
 public sealed class Hnm6Writer : IVideoContainerWriter<Hnm6Writer> {
 
   private readonly MemoryStream _output = new();
