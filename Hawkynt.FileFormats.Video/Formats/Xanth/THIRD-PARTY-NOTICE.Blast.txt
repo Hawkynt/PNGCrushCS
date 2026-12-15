@@ -1,7 +1,7 @@
-PKWARE DCL: managed adaptation for Xanth picture payloads; not the original blast implementation.
+PKWARE DCL: independent reference and published known-answer test vector for Xanth picture payloads.
 Source: https://github.com/madler/zlib/blob/master/contrib/blast/blast.c
 License: https://github.com/madler/zlib/blob/master/contrib/blast/blast.h
-The format-defined code lengths, length bases, and published example are retained.
+The published example is retained; the final decoder is adapted from CompressionWorkbench and attributed separately.
 
 blast.h -- interface for blast.c
   Copyright (C) 2003, 2012, 2013 Mark Adler
