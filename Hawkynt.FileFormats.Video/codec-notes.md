@@ -6109,3 +6109,5 @@ Independent header-layout experiment (not a compiled C# test): FFmpeg 7.1.5 acce
 ## CyberFlix DreamFactory (#1228)
 
 [Rung 2 specification](cfdf-format.md) derived from Librempeg's GPL-3.0-or-later CFDF and D5 demuxers and dreamREfactory's reverse-engineering documentation; the older audio bank helper is LGPL-2.1-or-later. No external implementation code copied. NUnit fixtures construct DFile resources and check v4/D5 frame tables, D5 audio selectors, timestamps and damaged sizes. No real files or Librempeg binary were available; no frame/sample-exact result, writer interoperability, viewer playback or performance result is claimed. Legacy banks and non-linear/scheduled movie behavior remain open.
+
+Continuation: synthetic fixtures now cover tagged prototype/revision 1 frame tables and STEP literal, row prediction, delta, palette and dirty-rectangle output. No independent execution yet. Early/D5 sound packets are exposed, but audio decoding and scheduled movie sound remain incomplete.
