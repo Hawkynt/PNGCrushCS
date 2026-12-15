@@ -9819,6 +9819,43 @@ Implements `IVideoContainerWriter<Mp4Writer>`, `IVideoFormatMetadata<Mp4Writer>`
 | `Finish` | `byte[] Finish()` |  |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
+### Namespace `FileFormat.MpJpeg`
+
+[`MpJpegContainer`](#mpjpegcontainer) · [`MpJpegWriter`](#mpjpegwriter)
+
+#### `MpJpegContainer`
+
+A saved multipart/x-mixed-replace JPEG response body.
+
+Implements `IVideoContainerReader<MpJpegContainer>`, `IVideoFormatMetadata<MpJpegContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `FromBytes` | `static MpJpegContainer FromBytes(byte[] data)` |  |
+| `FromFile` | `static MpJpegContainer FromFile(FileInfo file)` |  |
+| `FromSpan` | `static MpJpegContainer FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `Metadata` | `static VideoMetadata Metadata(MpJpegContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(MpJpegContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(MpJpegContainer container, int streamIndex)` |  |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(MpJpegContainer container)` |  |
+
+#### `MpJpegWriter`
+
+Writes a saved multipart JPEG body with one complete JPEG per part.
+
+Implements `IVideoContainerWriter<MpJpegWriter>`, `IVideoFormatMetadata<MpJpegWriter>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Create` | `static MpJpegWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
+| `Finish` | `byte[] Finish()` |  |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
+
 ### Namespace `FileFormat.Mpeg4Video`
 
 [`Mpeg4VideoContainer`](#mpeg4videocontainer) · [`Mpeg4VideoWriter`](#mpeg4videowriter)
@@ -11365,65 +11402,67 @@ Supported video containers, auto-generated from discovered IVideoContainerReader
 | `MoflexWriter` | `75` |  |
 | `Mp4` | `76` |  |
 | `Mp4Writer` | `77` |  |
-| `Mpeg4Video` | `78` |  |
-| `Mpeg4VideoWriter` | `79` |  |
-| `MpegProgramStream` | `80` |  |
-| `MpegProgramStreamWriter` | `81` |  |
-| `MpegVideo` | `82` |  |
-| `MpegVideoWriter` | `83` |  |
-| `MsnwcTcp` | `84` |  |
-| `MtvVideo` | `85` |  |
-| `MtvVideoWriter` | `86` |  |
-| `Mve` | `87` |  |
-| `MveWriter` | `88` |  |
-| `Mxf` | `89` |  |
-| `MxfWriter` | `90` |  |
-| `Mxg` | `91` |  |
-| `NcVideo` | `92` |  |
-| `NcVideoWriter` | `93` |  |
-| `Nuv` | `94` |  |
-| `NuvWriter` | `95` |  |
-| `Ogg` | `96` |  |
-| `OggWriter` | `97` |  |
-| `Pva` | `98` |  |
-| `PvaWriter` | `99` |  |
-| `RealMedia` | `100` |  |
-| `RealMediaWriter` | `101` |  |
-| `Roq` | `102` |  |
-| `RoqWriter` | `103` |  |
-| `Rpl` | `104` |  |
-| `RplWriter` | `105` |  |
-| `Rt4` | `106` |  |
-| `SegaFilm` | `107` |  |
-| `SegaFilmWriter` | `108` |  |
-| `SerVideo` | `109` |  |
-| `SerVideoWriter` | `110` |  |
-| `Smacker` | `111` |  |
-| `SmackerWriter` | `112` |  |
-| `Smjpeg` | `113` |  |
-| `SmjpegWriter` | `114` |  |
-| `SmoothStreaming` | `115` |  |
-| `SmoothStreamingWriter` | `116` |  |
-| `Str` | `117` |  |
-| `StrWriter` | `118` |  |
-| `Tmv` | `119` |  |
-| `TmvWriter` | `120` |  |
-| `TransportStream` | `121` |  |
-| `TransportStreamWriter` | `122` |  |
-| `Ty` | `123` |  |
-| `Vc1Rcv` | `124` |  |
-| `Vc1RcvWriter` | `125` |  |
-| `Vc1Video` | `126` |  |
-| `Vc1VideoWriter` | `127` |  |
-| `Vgm` | `128` |  |
-| `Vmd` | `129` |  |
-| `VmdWriter` | `130` |  |
-| `Vqa` | `131` |  |
-| `VqaWriter` | `132` |  |
-| `VvcVideo` | `133` |  |
-| `VvcVideoWriter` | `134` |  |
-| `Yuv4Mpeg` | `135` |  |
-| `Yuv4MpegWriter` | `136` |  |
+| `MpJpeg` | `78` |  |
+| `MpJpegWriter` | `79` |  |
+| `Mpeg4Video` | `80` |  |
+| `Mpeg4VideoWriter` | `81` |  |
+| `MpegProgramStream` | `82` |  |
+| `MpegProgramStreamWriter` | `83` |  |
+| `MpegVideo` | `84` |  |
+| `MpegVideoWriter` | `85` |  |
+| `MsnwcTcp` | `86` |  |
+| `MtvVideo` | `87` |  |
+| `MtvVideoWriter` | `88` |  |
+| `Mve` | `89` |  |
+| `MveWriter` | `90` |  |
+| `Mxf` | `91` |  |
+| `MxfWriter` | `92` |  |
+| `Mxg` | `93` |  |
+| `NcVideo` | `94` |  |
+| `NcVideoWriter` | `95` |  |
+| `Nuv` | `96` |  |
+| `NuvWriter` | `97` |  |
+| `Ogg` | `98` |  |
+| `OggWriter` | `99` |  |
+| `Pva` | `100` |  |
+| `PvaWriter` | `101` |  |
+| `RealMedia` | `102` |  |
+| `RealMediaWriter` | `103` |  |
+| `Roq` | `104` |  |
+| `RoqWriter` | `105` |  |
+| `Rpl` | `106` |  |
+| `RplWriter` | `107` |  |
+| `Rt4` | `108` |  |
+| `SegaFilm` | `109` |  |
+| `SegaFilmWriter` | `110` |  |
+| `SerVideo` | `111` |  |
+| `SerVideoWriter` | `112` |  |
+| `Smacker` | `113` |  |
+| `SmackerWriter` | `114` |  |
+| `Smjpeg` | `115` |  |
+| `SmjpegWriter` | `116` |  |
+| `SmoothStreaming` | `117` |  |
+| `SmoothStreamingWriter` | `118` |  |
+| `Str` | `119` |  |
+| `StrWriter` | `120` |  |
+| `Tmv` | `121` |  |
+| `TmvWriter` | `122` |  |
+| `TransportStream` | `123` |  |
+| `TransportStreamWriter` | `124` |  |
+| `Ty` | `125` |  |
+| `Vc1Rcv` | `126` |  |
+| `Vc1RcvWriter` | `127` |  |
+| `Vc1Video` | `128` |  |
+| `Vc1VideoWriter` | `129` |  |
+| `Vgm` | `130` |  |
+| `Vmd` | `131` |  |
+| `VmdWriter` | `132` |  |
+| `Vqa` | `133` |  |
+| `VqaWriter` | `134` |  |
+| `VvcVideo` | `135` |  |
+| `VvcVideoWriter` | `136` |  |
+| `Yuv4Mpeg` | `137` |  |
+| `Yuv4MpegWriter` | `138` |  |
 
 #### `VideoFormatEntry`
 
