@@ -188,6 +188,10 @@ public static class VideoFormatRegistry {
   /// is copied. Every signature this can decide on lives in the first few bytes.
   /// </remarks>
   public static VideoFormat Detect(ReadOnlyMemory<byte> data) {
+    if (data.Length > FileFormat.Caimans22.Caimans22Container.AudioOffset
+        && FileFormat.Caimans22.Caimans22Container.MatchesSignature(data.Span) == true)
+      return VideoFormat.Caimans22;
+
     var header = data.Length > _HEADER_READ_SIZE ? data[.._HEADER_READ_SIZE] : data;
 
     foreach (var entry in _detectionOrder) {
@@ -228,6 +232,16 @@ public static class VideoFormatRegistry {
     using var stream = file.OpenRead();
     var header = new byte[(int)Math.Min(_HEADER_READ_SIZE, stream.Length)];
     stream.ReadExactly(header);
+    // The cartridge player identifies its media beyond the normal 4 KiB probe.
+    if (header.Length > 0xb2 && header[0xb2] == 0x96
+        && stream.Length > FileFormat.Caimans22.Caimans22Container.AudioOffset) {
+      var probe = new byte[FileFormat.Caimans22.Caimans22Container.ProbeLength];
+      stream.Position = 0;
+      stream.ReadExactly(probe);
+      if (FileFormat.Caimans22.Caimans22Container.MatchesSignature(probe) == true)
+        return VideoFormat.Caimans22;
+    }
+
     var detected = Detect(header);
     if (detected != VideoFormat.Unknown)
       return detected;
