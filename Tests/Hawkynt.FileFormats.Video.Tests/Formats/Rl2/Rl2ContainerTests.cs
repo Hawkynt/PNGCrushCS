@@ -88,8 +88,34 @@ public sealed class Rl2ContainerTests {
     var file = Fixture(false, false);
     file[0] ^= 1;
     Assert.That(Rl2Container.MatchesSignature(file), Is.Not.True);
+    Assert.That(VideoFormatRegistry.Detect(file).ToString(), Is.Not.EqualTo("Rl2"));
     file[0] ^= 1;
     BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(16), uint.MaxValue);
     Assert.Throws<InvalidDataException>(() => Rl2Container.FromBytes(file));
   }
+
+  [Test]
+  [Category("Unit")]
+  public void WriterRejectsUnknownStreamsAndDiscontinuousTiming() {
+    var container = Rl2Container.FromBytes(Fixture(false, true));
+    var streams = Rl2Container.Streams(container);
+    var writer = Rl2Writer.Create(streams, Rl2Container.Metadata(container));
+    Assert.Throws<NotSupportedException>(() => writer.WritePacket(new CodedPacket(2, new byte[] { 1 })));
+    Assert.Throws<NotSupportedException>(() => writer.WritePacket(new CodedPacket(0, new byte[] { 1 }, 7)));
+    writer.WritePacket(new CodedPacket(1, new byte[] { 1, 2 }, 0, 0, 2, true));
+    Assert.Throws<InvalidDataException>(() => writer.Finish());
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void IndexPointsIntoHeaderOrOverlappingChunksAreRejected() {
+    var file = Fixture(false, false);
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(804 + 8), 0);
+    Assert.Throws<InvalidDataException>(() => Rl2Container.FromBytes(file));
+    file = Fixture(false, false);
+    var offset = BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(804 + 8));
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(804 + 12), offset + 1);
+    Assert.Throws<InvalidDataException>(() => Rl2Container.FromBytes(file));
+  }
+
 }
