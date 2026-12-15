@@ -10903,8 +10903,8 @@ Writes coded packets into one container and returns the finished file.
 
 #### `UsmContainer`
 
-Implements `IVideoContainerReader<UsmContainer>` for CRID and USM channel headers and coded packets. Static `FromBytes`, `FromSpan`, `FromFile`, `Streams`, `ReadPackets`, and `Metadata` follow the standard container contract. The explicit `FromBytes(byte[], ulong)` overload accepts a 56-bit mask key for the documented aligned packet subset. It does not detect encryption. `ReadKeyFrame(int, long)` accesses a validated absolute VIDEO_SEEKINFO entry; `ReadMetadataChunks()` enumerates borrowed payloads of directory/header/metadata/end chunks.
+Implements `IVideoContainerReader<UsmContainer>` for CRID and USM channel headers and coded packets. Static `FromBytes`, `FromSpan`, `FromFile`, `Streams`, `ReadPackets`, and `Metadata` follow the standard container contract. The explicit `FromBytes(byte[], ulong)` overload accepts a 56-bit mask key for the documented aligned packet subset. The `FromBytes(byte[], ulong, UsmMaskLayout)` overload explicitly selects payload-byte or padded-word semantics. It does not detect encryption. `ReadKeyFrame(int, long)` accesses a validated absolute VIDEO_SEEKINFO entry; `ReadMetadataChunks()` enumerates borrowed payloads of directory/header/metadata/end chunks.
 
 #### `UsmWriter`
 
-Implements `IVideoContainerWriter<UsmWriter>` for unmasked packet-copy fixtures (`Create`, `WritePacket`, `Finish`), including VIDEO_SEEKINFO rows for video key frames. External conformance: none. See [wire contract](Formats/Usm/SPEC.md).
+Implements `IVideoContainerWriter<UsmWriter>` for packet-copy fixtures (`Create`, `WritePacket`, `Finish`), including CRIUSF_DIR_STREAM rows, section end markers and VIDEO_SEEKINFO rows for video key frames. The keyed `Create` overload emits payload-byte masking. External conformance: none. See [wire contract](Formats/Usm/SPEC.md).

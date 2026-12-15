@@ -10,6 +10,7 @@ namespace FileFormat.Usm;
 public sealed class UsmWriter : IVideoContainerWriter<UsmWriter> {
   private sealed record _Track(string Tag, byte Channel, uint Rate, uint CodecId) {
     internal uint FrameCount;
+    internal uint PayloadBytes;
     internal List<uint[]> KeyFrames { get; } = [];
   }
   private readonly Dictionary<int, _Track> _tracks = new();
@@ -17,6 +18,7 @@ public sealed class UsmWriter : IVideoContainerWriter<UsmWriter> {
   private bool _finished;
   private readonly UsmMask? _mask;
   private readonly int _packetStart;
+  private readonly int _directoryLength;
 
   private UsmWriter(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata, ulong? key = null) {
     this._mask = key is { } value ? new UsmMask(value) : null;
@@ -28,7 +30,6 @@ public sealed class UsmWriter : IVideoContainerWriter<UsmWriter> {
         || metadata.CreationTime != null || metadata.CoverArt.Count != 0 || metadata.TextEntries.Count != 0)
       throw new NotSupportedException("USM fixture muxing cannot preserve descriptive file metadata.");
     var channels = new Dictionary<string, int>();
-    List<uint[]> directory = [[0, uint.MaxValue]];
     var headers = new List<(MediaStreamInfo Stream, _Track Track, byte[] Header)>();
     foreach (var stream in streams) {
       var tag = stream.Kind switch {
@@ -73,17 +74,21 @@ public sealed class UsmWriter : IVideoContainerWriter<UsmWriter> {
         _ => UsmUtf.Write("DATA_HDRINFO", ["reserved"], [[0]]),
       };
       headers.Add((stream, track, header));
-      var tagNumber = System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(System.Text.Encoding.ASCII.GetBytes(tag));
-      directory.Add([tagNumber, (uint)channel]);
+
     }
-    UsmChunk.Write(this._output, "CRID", 0, 1, 0, 0, UsmUtf.Write("CRIUSF_DIR_STREAM", ["stmid", "chno"], directory));
+    this._WriteDirectory(this._output, 0);
+    this._directoryLength = checked((int)this._output.Position);
     foreach (var (stream, track, header) in headers) {
       UsmChunk.Write(this._output, track.Tag, track.Channel, 1, 0, track.Rate, header);
     }
+    foreach (var track in this._tracks.Values)
+      _WriteEnd(this._output, track, "#HEADER END     ===============\0"u8);
     this._packetStart = checked((int)this._output.Position);
     foreach (var (stream, track, _) in headers)
-      if (!stream.CodecPrivateData.IsEmpty)
+      if (!stream.CodecPrivateData.IsEmpty) {
+        track.PayloadBytes = checked((uint)stream.CodecPrivateData.Length);
         UsmChunk.Write(this._output, track.Tag, track.Channel, 0, 0, track.Rate, stream.CodecPrivateData.Span);
+      }
   }
 
   public static string PrimaryExtension => ".usm";
@@ -116,6 +121,7 @@ public sealed class UsmWriter : IVideoContainerWriter<UsmWriter> {
       else if (track.Tag == "@SFA" && track.CodecId == 2)
         payload = mask.Audio(payload, payload, UsmMaskLayout.PayloadBytes);
     }
+    track.PayloadBytes = checked(track.PayloadBytes + (uint)payload.Length);
     UsmChunk.Write(this._output, track.Tag, track.Channel, 0, (uint)timestamp, track.Rate, payload.Span);
   }
 
@@ -123,6 +129,8 @@ public sealed class UsmWriter : IVideoContainerWriter<UsmWriter> {
     if (this._finished)
       throw new InvalidOperationException("The USM writer has already finished.");
     this._finished = true;
+    foreach (var track in this._tracks.Values)
+      _WriteEnd(this._output, track, "#CONTENTS END   ===============\0"u8);
     using var index = new MemoryStream();
     this._WriteIndex(index, 0);
     var size = checked((uint)index.Length);
@@ -131,7 +139,10 @@ public sealed class UsmWriter : IVideoContainerWriter<UsmWriter> {
     this._WriteIndex(index, size);
     using var result = new MemoryStream();
     var bytes = this._output.GetBuffer().AsSpan(0, checked((int)this._output.Length));
-    result.Write(bytes[..this._packetStart]);
+    this._WriteDirectory(result, checked((uint)(this._output.Length + index.Length)));
+    if (result.Position != this._directoryLength)
+      throw new InvalidOperationException("USM directory size changed during finalization.");
+    result.Write(bytes[this._directoryLength..this._packetStart]);
     result.Write(index.GetBuffer().AsSpan(0, checked((int)index.Length)));
     result.Write(bytes[this._packetStart..]);
     return result.ToArray();
@@ -146,8 +157,26 @@ public sealed class UsmWriter : IVideoContainerWriter<UsmWriter> {
         rows.Add([checked(row[0] + shift), row[1], 0, 0]);
       var table = UsmUtf.Write("VIDEO_SEEKINFO", ["ofs_byte", "ofs_frmid", "num_skip", "resv"], rows, [6, 5, 3, 3]);
       UsmChunk.Write(output, track.Tag, track.Channel, 3, 0, track.Rate, table);
+      _WriteEnd(output, track, "#METADATA END   ===============\0"u8);
     }
   }
+
+  private void _WriteDirectory(Stream output, uint fileSize) {
+    List<uint[]> rows = [[0, 0, fileSize, 0, 0, ushort.MaxValue, 1, 0, 0]];
+    List<string> names = ["movie.usm"];
+    foreach (var track in this._tracks.Values) {
+      var tag = System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(System.Text.Encoding.ASCII.GetBytes(track.Tag));
+      rows.Add([0, 0, track.PayloadBytes, 0, tag, track.Channel, 1, 0, 0]);
+      names.Add($"{track.Tag[1..]}_{track.Channel:D3}.bin");
+    }
+    var directory = UsmUtf.Write("CRIUSF_DIR_STREAM",
+      ["fmtver", "filename", "filesize", "datasize", "stmid", "chno", "minchk", "minbuf", "avbps"],
+      rows, [4, 10, 4, 4, 4, 2, 2, 4, 4], names);
+    UsmChunk.Write(output, "CRID", 0, 1, 0, 0, directory, alignment: 0x800);
+  }
+
+  private static void _WriteEnd(Stream output, _Track track, ReadOnlySpan<byte> marker)
+    => UsmChunk.Write(output, track.Tag, track.Channel, 2, 0, track.Rate, marker);
 
   private static uint _Unsigned(long value) => value is >= 0 and <= uint.MaxValue
     ? (uint)value : throw new NotSupportedException("USM metadata field exceeds uint32.");

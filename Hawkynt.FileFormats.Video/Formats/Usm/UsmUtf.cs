@@ -129,8 +129,8 @@ internal sealed class UsmUtf {
     _ => throw new NotSupportedException($"USM @UTF type {type} is unsupported."),
   };
 
-  // The fixture writer uses numeric per-row columns and a string pool.
-  internal static byte[] Write(string name, string[] columns, IReadOnlyList<uint[]> rows, byte[]? types = null) {
+  // The fixture writer uses numeric per-row columns and optional per-row string names.
+  internal static byte[] Write(string name, string[] columns, IReadOnlyList<uint[]> rows, byte[]? types = null, IReadOnlyList<string>? rowNames = null) {
     if (types != null && types.Length != columns.Length)
       throw new ArgumentException("USM @UTF types do not match the column schema.");
     using var strings = new MemoryStream();
@@ -144,6 +144,14 @@ internal sealed class UsmUtf {
     var names = new uint[columns.Length];
     for (var i = 0; i < names.Length; ++i)
       names[i] = AddString(columns[i]);
+    uint[]? rowNameOffsets = null;
+    if (rowNames != null) {
+      if (rowNames.Count != rows.Count)
+        throw new ArgumentException("USM @UTF row names do not match the row count.");
+      rowNameOffsets = new uint[rowNames.Count];
+      for (var i = 0; i < rowNames.Count; ++i)
+        rowNameOffsets[i] = AddString(rowNames[i]);
+    }
     var rowsAt = 24 + 5 * columns.Length;
     var rowWidth = 0;
     for (var i = 0; i < columns.Length; ++i)
@@ -166,11 +174,12 @@ internal sealed class UsmUtf {
       BinaryPrimitives.WriteUInt32BigEndian(body[(25 + i * 5)..], names[i]);
     }
     var at = rowsAt;
-    foreach (var row in rows) {
+    for (var rowIndex = 0; rowIndex < rows.Count; ++rowIndex) {
+      var row = rows[rowIndex];
       if (row.Length != columns.Length)
         throw new ArgumentException("USM @UTF row does not match the column schema.");
       for (var i = 0; i < row.Length; ++i) {
-        var value = row[i];
+        var value = types?[i] == 10 && rowNameOffsets != null ? rowNameOffsets[rowIndex] : row[i];
         var width = _Width(types?[i] ?? 4);
         switch (width) {
           case 1: body[at] = checked((byte)value); break;

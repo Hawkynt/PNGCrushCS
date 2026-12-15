@@ -24,7 +24,7 @@ internal readonly record struct UsmChunk(string Tag, byte Channel, byte Type, ui
 
   internal static void Write(Stream output, string tag, byte channel, byte type, uint time, uint rate,
     ReadOnlySpan<byte> payload, int alignment = 32) {
-    var padding = (alignment - payload.Length % alignment) % alignment;
+    var padding = (int)((alignment - (32L + payload.Length) % alignment) % alignment);
     Span<byte> header = stackalloc byte[32];
     header.Clear();
     Encoding.ASCII.GetBytes(tag, header[..4]);
