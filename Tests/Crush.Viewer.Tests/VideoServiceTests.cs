@@ -315,6 +315,29 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void AuraCanBeConvertedOpenedSteppedAndRemuxed() {
+    using var scratch = new ScratchFolder("video-aura");
+    var (source, _) = _Film(scratch.Directory, "source.avi");
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "aura.avi"));
+    var converted = VideoService.Convert(source, VideoFormat.Avi, CodecTag.FromCharacters("AURA"), target, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    var video = VideoService.Open(target)!;
+    Assert.That(video.CodecName, Is.EqualTo("Auravision AURA"));
+    Assert.That(video.FrameCount, Is.EqualTo(_FRAMES));
+    var expected = _Frames(target);
+    Assert.That(video.Frame(_FRAMES - 1)!.ToRgb24(), Is.EqualTo(expected[_FRAMES - 1]));
+    Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
+    var remuxed = new FileInfo(Path.Combine(scratch.Directory.FullName, "remux.avi"));
+    var remux = VideoService.Convert(target, VideoFormat.Avi, codec: null, remuxed, overwrite: false);
+    Assert.That(remux.Succeeded, Is.True, remux.Message);
+    Assert.That(_Frames(remuxed), Is.EqualTo(expected));
+    var decoded = new FileInfo(Path.Combine(scratch.Directory.FullName, "decoded.avi"));
+    var transcode = VideoService.Convert(target, VideoFormat.Avi, CodecTag.FromCharacters("HFYU"), decoded, overwrite: false);
+    Assert.That(transcode.Succeeded, Is.True, transcode.Message);
+    Assert.That(_Frames(decoded), Is.EqualTo(expected));
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
