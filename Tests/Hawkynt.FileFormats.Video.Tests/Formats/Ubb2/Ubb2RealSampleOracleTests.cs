@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Buffers.Binary;
 using System.IO;
 using System.Linq;
 using FileFormat.Core;
@@ -71,7 +72,15 @@ public sealed class Ubb2RealSampleOracleTests {
           var copiedPcm = Path.Combine(folder, "copy.pcm");
           _Run(FFmpegOracle.ExecutablePath!, "-v", "error", "-y", "-i", originalAvi, "-map", "0:a:0", "-f", "s16le", originalPcm);
           _Run(FFmpegOracle.ExecutablePath!, "-v", "error", "-y", "-i", copiedAvi, "-map", "0:a:0", "-f", "s16le", copiedPcm);
-          Assert.That(File.ReadAllBytes(copiedPcm), Is.EqualTo(File.ReadAllBytes(originalPcm)), path + ": remux PCM");
+          var oraclePcm = File.ReadAllBytes(originalPcm);
+          Assert.That(File.ReadAllBytes(copiedPcm), Is.EqualTo(oraclePcm), path + ": remux PCM");
+          Assert.That(streams[1].Channels, Is.InRange(1, 2), path + ": inferred channel count");
+          var decoder = new Ubb2AudioDecoder(streams[1].Channels);
+          var samples16 = packets.Where(p => p.StreamIndex == 1).SelectMany(decoder.Decode).ToArray();
+          var managedPcm = new byte[checked(samples16.Length * 2)];
+          for (var i = 0; i < samples16.Length; ++i)
+            BinaryPrimitives.WriteInt16LittleEndian(managedPcm.AsSpan(i * 2), samples16[i]);
+          Assert.That(managedPcm, Is.EqualTo(oraclePcm), path + ": managed PCM16");
         }
         File.Delete(originalAvi);
         File.Delete(copiedAvi);
