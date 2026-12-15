@@ -133,7 +133,7 @@ public sealed class MxpegVideoEncoder : IVideoCodecEncoder<MxpegVideoEncoder> {
         for (var x = 0; x < factor; ++x) {
           var bx = tileX * factor + x;
           var by = tileY * factor + y;
-          if (!current.ComponentData[ci].Blocks[by][bx].Coefficients.AsSpan()
+          if (!current.ComponentData[ci].Blocks[by][bx].Coefficients
             .SequenceEqual(previous.ComponentData[ci].Blocks[by][bx].Coefficients))
             return true;
         }
