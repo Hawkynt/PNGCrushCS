@@ -14,6 +14,7 @@ public sealed class XanthWriter : IVideoContainerWriter<XanthWriter> {
   private readonly List<byte[]> _attributes = [];
   private readonly List<int> _offsets = [];
   private readonly MemoryStream _records = new();
+  private readonly int _terminatorSize;
   private bool _finished;
 
   private XanthWriter(IReadOnlyList<MediaStreamInfo> streams) {
@@ -23,9 +24,10 @@ public sealed class XanthWriter : IVideoContainerWriter<XanthWriter> {
       throw new NotSupportedException("Xanth PIC packet copy requires one XANT video stream at index zero.");
     if (streams[0].TimeBase.IsKnown || streams[0].FrameRate.IsKnown)
       throw new NotSupportedException("Xanth PIC does not store a documented time base or frame rate.");
-    if (!streams[0].ContainerPrivateData.IsEmpty || !streams[0].CodecPrivateData.IsEmpty
+    if (!XanthContainer.IsIndexTerminator(streams[0].ContainerPrivateData.Span) || !streams[0].CodecPrivateData.IsEmpty
         || streams[0].Name != null || streams[0].Language != null)
-      throw new NotSupportedException("Xanth PIC cannot represent stream-level private data, names or language metadata.");
+      throw new NotSupportedException("Xanth PIC cannot represent foreign stream-level private data, names or language metadata.");
+    this._terminatorSize = streams[0].ContainerPrivateData.Length;
   }
 
   public static string PrimaryExtension => ".pic";
@@ -54,7 +56,7 @@ public sealed class XanthWriter : IVideoContainerWriter<XanthWriter> {
 
     _ = XanthDcl.Validate(packet.Data.Span);
 
-    var indexLength = ((long)this._attributes.Count + 1) * XanthContainer.IndexEntrySize;
+    var indexLength = ((long)this._attributes.Count + 1) * XanthContainer.IndexEntrySize + this._terminatorSize;
     if (indexLength + this._records.Length + framing.Length - XanthContainer.AttributeSize + packet.Data.Length > int.MaxValue)
       throw new InvalidDataException("Xanth PIC exceeds the maximum supported file size.");
 
@@ -70,7 +72,7 @@ public sealed class XanthWriter : IVideoContainerWriter<XanthWriter> {
     if (this._attributes.Count == 0)
       throw new InvalidDataException("Xanth PIC requires at least one picture record.");
 
-    var indexLength = this._attributes.Count * XanthContainer.IndexEntrySize;
+    var indexLength = this._attributes.Count * XanthContainer.IndexEntrySize + this._terminatorSize;
     var file = new byte[indexLength + (int)this._records.Length];
     for (var i = 0; i < this._attributes.Count; ++i) {
       var entry = file.AsSpan(i * XanthContainer.IndexEntrySize, XanthContainer.IndexEntrySize);
