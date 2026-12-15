@@ -79,7 +79,11 @@ internal sealed class VideoDocument {
         return null;
 
       var document = new VideoDocument(file, data, container, streams, video);
-      document.FrameCount = Math.Max(1, document._packets.Count);
+      // HNM4 includes palette-only video packets. Its reader validates the declared picture
+      // count during the complete packet walk above, so counting all packets overstates it.
+      document.FrameCount = Math.Max(1, format == VideoFormat.Hnm4
+        ? (int)video.DeclaredFrameCount.GetValueOrDefault()
+        : document._packets.Count);
       return document;
     } catch (Exception) {
       return null;
