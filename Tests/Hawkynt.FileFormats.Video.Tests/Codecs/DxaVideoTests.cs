@@ -108,6 +108,28 @@ public sealed class DxaVideoTests {
   }
 
   [Test]
+  public void Method12InterleavesBlockOpcodesAndOperands() {
+    var decoder = DxaVideoDecoder.Create(_Stream(8, 4));
+    decoder.TryDecode(new(0, _Packet(2, new byte[32])), out _);
+    // Fill the left block; set only the first pixel of the right block.
+    Assert.That(decoder.TryDecode(new(0, _Packet(12, [2, 9, 1, 0x80, 0, 7])), out var frame), Is.True);
+    Assert.That(frame.PixelData, Is.EqualTo(new byte[] {
+      9, 9, 9, 9, 7, 0, 0, 0,
+      9, 9, 9, 9, 0, 0, 0, 0,
+      9, 9, 9, 9, 0, 0, 0, 0,
+      9, 9, 9, 9, 0, 0, 0, 0,
+    }));
+  }
+
+  [Test]
+  public void Method12PartitionedReferenceVariantIsAccepted() {
+    var decoder = DxaVideoDecoder.Create(_Stream());
+    decoder.TryDecode(new(0, _Packet(2, new byte[16])), out _);
+    Assert.That(decoder.TryDecode(new(0, _Packet(12, _Block(2, [9], [], []))), out var frame), Is.True);
+    Assert.That(frame.PixelData, Is.All.EqualTo(9));
+  }
+
+  [Test]
   public void InvalidDeltaDoesNotPoisonReference() {
     var decoder = DxaVideoDecoder.Create(_Stream());
     decoder.TryDecode(new(0, _Packet(2, new byte[16])), out _);
