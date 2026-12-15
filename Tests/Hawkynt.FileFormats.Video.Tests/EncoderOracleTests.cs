@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -77,6 +78,91 @@ public sealed class EncoderOracleTests {
       Assert.That(pixels, Is.EqualTo(expected), "Native samples, including row order and high bits, must survive.");
     } finally {
       File.Delete(file);
+    }
+  }
+
+  /// <summary>Checks packet-copy ETV muxing through the independent NihAV game tool.</summary>
+  [Test]
+  [Category("ExternalTool")]
+  public void HerculesEtvPacketCopyPreservesOraclePicturesAndPcm() {
+    var corpus = Environment.GetEnvironmentVariable("ETV_SAMPLES");
+    var tool = Environment.GetEnvironmentVariable("NA_GAME_TOOL");
+    if (string.IsNullOrWhiteSpace(corpus) || !Directory.Exists(corpus)
+        || string.IsNullOrWhiteSpace(tool) || !File.Exists(tool))
+      Assert.Inconclusive("Set ETV_SAMPLES to the ETV sample directory and NA_GAME_TOOL to the NihAV executable.");
+    FFmpegOracle.RequireAvailable();
+
+    var samples = Directory.EnumerateFiles(corpus!)
+      .Where(static path => Path.GetExtension(path).Equals(".etv", StringComparison.OrdinalIgnoreCase))
+      .OrderBy(static path => path, StringComparer.Ordinal).ToArray();
+    Assert.That(samples, Is.Not.Empty);
+    var scratch = Directory.CreateTempSubdirectory("etv-oracle");
+    try {
+      foreach (var path in samples) {
+        var original = File.ReadAllBytes(path);
+        Assert.That(VideoFormatRegistry.Detect(original), Is.EqualTo(VideoFormat.Etv), path);
+        var wrongMagic = (byte[])original.Clone();
+        wrongMagic[0] ^= 1;
+        Assert.That(VideoFormatRegistry.Detect(wrongMagic), Is.Not.EqualTo(VideoFormat.Etv), path);
+        var streams = VideoFormatRegistry.ReadStreams(original);
+        var packets = VideoFormatRegistry.ReadPackets(original).ToArray();
+        var remux = VideoFormatRegistry.Mux(VideoFormat.Etv, streams, packets, VideoFormatRegistry.ReadMetadata(original));
+        var again = VideoFormatRegistry.ReadPackets(remux).ToArray();
+        Assert.That(again.Length, Is.EqualTo(packets.Length), path);
+        for (var i = 0; i < packets.Length; ++i) {
+          Assert.That(again[i] with { Data = default }, Is.EqualTo(packets[i] with { Data = default }), path);
+          Assert.That(again[i].Data.ToArray(), Is.EqualTo(packets[i].Data.ToArray()), path);
+        }
+
+        var copyPath = Path.Combine(scratch.FullName, "copy.etv");
+        var originalAvi = Path.Combine(scratch.FullName, "original.avi");
+        var copyAvi = Path.Combine(scratch.FullName, "copy.avi");
+        File.WriteAllBytes(copyPath, remux);
+        _Convert(path, originalAvi);
+        _Convert(copyPath, copyAvi);
+
+        var (originalDecoded, originalDetail, originalRgb) = FFmpegOracle.TryDecodeUnscaled(originalAvi, "rgb24");
+        var (copyDecoded, copyDetail, copyRgb) = FFmpegOracle.TryDecodeUnscaled(copyAvi, "rgb24");
+        Assert.That(originalDecoded, Is.True, originalDetail);
+        Assert.That(copyDecoded, Is.True, copyDetail);
+        var video = streams[0];
+        var frameSize = checked(video.Width * video.Height * 3);
+        Assert.That(originalRgb.LongLength, Is.EqualTo((long)frameSize * packets.Count(p => p.StreamIndex == 0)), path);
+        Assert.That(copyRgb, Is.EqualTo(originalRgb), path);
+
+        if (streams.Count == 2) {
+          var expectedPcm = packets.Where(p => p.StreamIndex == 1).SelectMany(p => p.Data.ToArray()).ToArray();
+          Assert.That(_Pcm(originalAvi), Is.EqualTo(expectedPcm), path);
+          Assert.That(_Pcm(copyAvi), Is.EqualTo(expectedPcm), path);
+        }
+        File.Delete(originalAvi);
+        File.Delete(copyAvi);
+      }
+    } finally {
+      scratch.Delete(recursive: true);
+    }
+
+    void _Convert(string input, string output) {
+      var start = new ProcessStartInfo(tool!) {
+        UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
+      };
+      foreach (var argument in new[] { "-f", "etv", input, output })
+        start.ArgumentList.Add(argument);
+      using var process = Process.Start(start) ?? throw new InvalidOperationException("NihAV did not start.");
+      var stdout = process.StandardOutput.ReadToEndAsync();
+      var stderr = process.StandardError.ReadToEndAsync();
+      if (!process.WaitForExit(120_000)) {
+        process.Kill(entireProcessTree: true);
+        Assert.Fail("NihAV timed out.");
+      }
+      Assert.That(process.ExitCode, Is.Zero, stdout.Result + stderr.Result);
+      Assert.That(File.Exists(output), Is.True, "NihAV produced no AVI.");
+    }
+
+    static byte[] _Pcm(string path) {
+      var bytes = File.ReadAllBytes(path);
+      var audio = VideoFormatRegistry.ReadStreams(bytes).Single(s => s.Kind == MediaStreamKind.Audio);
+      return VideoFormatRegistry.ReadPackets(bytes, audio.Index).SelectMany(p => p.Data.ToArray()).ToArray();
     }
   }
 
