@@ -27,6 +27,7 @@ public sealed class SgaContainerTests {
   }
 
   [Test]
+  [Category("Unit")]
   public void SectorlessVideoAndAudioPreserveCodedBytesAndClock() {
     var video = _Chunk(0xC1, 120);
     var audio = _Chunk(0xA1, 40);
@@ -46,11 +47,12 @@ public sealed class SgaContainerTests {
       Assert.That(packets[1].Duration, Is.EqualTo(40));
       Assert.That(VideoIO.Mux<SgaWriter>(streams, packets), Is.EqualTo(file));
     });
-    file[0] ^= 0x10;
+    file[0] ^= 0x80;
     Assert.That(SgaContainer.MatchesSignature(file), Is.Not.True);
   }
 
   [Test]
+  [Category("Unit")]
   public void ClassicSectorContinuationIsNotPartOfThePacket() {
     var video = _Chunk(0xC6, 2200);
     var file = new byte[4096];
@@ -62,6 +64,7 @@ public sealed class SgaContainerTests {
   }
 
   [Test]
+  [Category("Unit")]
   public void TruncatedChunkFailsAfterCompletePrecedingPacket() {
     var video = _Chunk(0xC1, 120);
     byte[] file = [..video, .._Chunk(0xC8, 80)[..20]];
