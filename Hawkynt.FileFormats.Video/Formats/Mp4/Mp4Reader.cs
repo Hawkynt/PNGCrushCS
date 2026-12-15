@@ -320,6 +320,9 @@ public static class Mp4Reader {
   /// <param name="index">The track's position in the movie.</param>
   /// <param name="movieTimescale">The <c>mvhd</c> time scale, which edit lists are stated in.</param>
   /// <param name="fragments">Samples gathered from movie fragments, by track ID, or null for an unfragmented file.</param>
+  /// <param name="canon">True for a Canon Cinema RAW Light movie, whose sample tables are checked strictly.</param>
+  /// <param name="sourceLength">The length of the backing file when only its header is in memory, otherwise null.</param>
+  /// <param name="mediaRanges">The <c>mdat</c> payload ranges every sample must fall inside, or null for no such check.</param>
   private static Mp4Track _ReadTrack(
     ReadOnlyMemory<byte> file, ReadOnlyMemory<byte> dataFile, Mp4Box track, int index, long movieTimescale,
     Dictionary<uint, List<Mp4Sample>>? fragments, bool canon, long? sourceLength, IReadOnlyList<(long Start, long End)>? mediaRanges) {
