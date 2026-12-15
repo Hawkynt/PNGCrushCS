@@ -172,7 +172,7 @@ internal static class HnmRaster {
     return nibble == 0 ? 20 + input.Byte() : 4 + nibble;
   }
 
-  internal static byte[] ExpandRows(ReadOnlySpan<byte> data, int width, int height, bool reverseCommands) {
+  internal static byte[] ExpandRows(ReadOnlySpan<byte> data, int width, int height, bool reverseCommands, bool requireEnd = false) {
     var output = new byte[checked(width * height)];
     var input = new HnmRasterInput(data);
     for (var row = 0; row < height; ++row) {
@@ -190,6 +190,8 @@ internal static class HnmRaster {
         destination = destination[count..];
       }
     }
+    if (requireEnd && input.Remaining != 0)
+      throw new InvalidDataException("HNM RLE raster has trailing bytes.");
     return output;
   }
 }
