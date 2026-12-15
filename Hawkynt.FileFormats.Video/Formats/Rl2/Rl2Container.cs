@@ -89,10 +89,15 @@ public sealed class Rl2Container : IVideoContainerReader<Rl2Container> {
     }];
   }
 
-  public static VideoMetadata Metadata(Rl2Container container)
-    => new() { Streams = container._channels == 0
-      ? [new(0, MediaStreamKind.Video, VideoCodec)]
-      : [new(0, MediaStreamKind.Video, VideoCodec), new(1, MediaStreamKind.Audio, AudioCodec)] };
+  public static VideoMetadata Metadata(Rl2Container container) {
+    var streams = Streams(container);
+    return new() {
+      Duration = streams[0].TimeBase.Scale(container._count),
+      Streams = container._channels == 0
+        ? [new(0, MediaStreamKind.Video, VideoCodec)]
+        : [new(0, MediaStreamKind.Video, VideoCodec), new(1, MediaStreamKind.Audio, AudioCodec)],
+    };
+  }
 
   public static IEnumerable<CodedPacket> ReadPackets(Rl2Container container) => _Walk(container, null);
 
