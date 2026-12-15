@@ -49,6 +49,25 @@ public sealed class VideoServiceTests {
     => VideoFormatRegistry.DecodeFrames(new FileInfo(file.FullName)).Select(static f => f.Image.ToRgb24()).ToList();
 
   [Test]
+  public void Eva3OpensStepsAndConvertsToLosslessVideo() {
+    using var scratch = new ScratchFolder("video-eva3");
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.eva"));
+    byte[] header = [(byte)'E', (byte)'V', (byte)'A', (byte)'3', 0x1A, 2, 0, 10, 0];
+    byte[] first = new byte[2208], second = new byte[2208];
+    Array.Fill(second, (byte)0xFF);
+    File.WriteAllBytes(file.FullName, [..header, ..first, ..second]);
+    var video = VideoService.Open(file)!;
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video.FrameCount, Is.EqualTo(2));
+    Assert.That(video.Frame(1)!.ToRgb24(), Is.EqualTo(Enumerable.Repeat((byte)255, 96 * 92 * 3)));
+    Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(new byte[96 * 92 * 3]));
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
+    var result = VideoService.Convert(file, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), target, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(target), Is.EqualTo(_Frames(file)));
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
