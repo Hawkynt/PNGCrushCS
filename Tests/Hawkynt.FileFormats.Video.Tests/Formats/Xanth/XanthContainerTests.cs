@@ -236,6 +236,37 @@ public sealed class XanthContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void LargeIndexIsDetectedFromMemoryAndFileWithoutReadingPayloads() {
+    var container = XanthContainer.FromBytes(_File());
+    var stream = XanthContainer.Streams(container).Single();
+    var packet = container.ReadPicturePacket(1);
+    var file = VideoIO.Mux<XanthWriter>([stream], Enumerable.Repeat(packet, 400));
+    Assert.That(XanthContainer.MatchesSignature(file.AsSpan(0, 4096)), Is.Null);
+    Assert.That(VideoFormatRegistry.Detect(file), Is.EqualTo(VideoFormat.Xanth));
+    Assert.That(VideoFormatRegistry.ReadStreams(file).Single().DeclaredFrameCount, Is.EqualTo(400));
+
+    var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".bin");
+    try {
+      File.WriteAllBytes(path, file);
+      Assert.That(VideoFormatRegistry.Detect(new FileInfo(path)), Is.EqualTo(VideoFormat.Xanth));
+      using (var probe = File.OpenRead(path)) {
+        Assert.That(XanthContainer.MatchesFile(probe), Is.True);
+        Assert.That(probe.Position, Is.EqualTo(0));
+      }
+
+      BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(399 * 12), 1);
+      Assert.That(XanthContainer.MatchesSignature(file), Is.False);
+      File.WriteAllBytes(path, file);
+      using var invalid = File.OpenRead(path);
+      Assert.That(XanthContainer.MatchesFile(invalid), Is.False);
+      Assert.That(invalid.Position, Is.EqualTo(0));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
+  [Test]
+  [Category("Unit")]
   public void BrokenIndexIsRejected() {
     var file = _File();
     file[0] ^= 1;
