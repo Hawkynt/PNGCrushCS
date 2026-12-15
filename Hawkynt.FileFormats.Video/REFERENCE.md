@@ -10641,6 +10641,29 @@ Implements `IVideoContainerWriter<Vc1VideoWriter>`, `IVideoFormatMetadata<Vc1Vid
 | `Finish` | `byte[] Finish()` |  |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
+### Namespace `FileFormat.Vgm`
+
+[`VgmContainer`](#vgmcontainer)
+
+#### `VgmContainer`
+
+Read-only VideoGram VGM1 and VGM2 (XVD) packet container.
+
+Implements `IVideoContainerReader<VgmContainer>`, `IVideoFormatMetadata<VgmContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `FromBytes` | `static VgmContainer FromBytes(byte[] data)` |  |
+| `FromFile` | `static VgmContainer FromFile(FileInfo file)` |  |
+| `FromSpan` | `static VgmContainer FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `Metadata` | `static VideoMetadata Metadata(VgmContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(VgmContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(VgmContainer container, int streamIndex)` |  |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(VgmContainer container)` |  |
+
 ### Namespace `FileFormat.Vmd`
 
 [`VmdContainer`](#vmdcontainer) · [`VmdWriter`](#vmdwriter)
@@ -10993,14 +11016,15 @@ Supported video containers, auto-generated from discovered IVideoContainerReader
 | `Vc1RcvWriter` | `113` |  |
 | `Vc1Video` | `114` |  |
 | `Vc1VideoWriter` | `115` |  |
-| `Vmd` | `116` |  |
-| `VmdWriter` | `117` |  |
-| `Vqa` | `118` |  |
-| `VqaWriter` | `119` |  |
-| `VvcVideo` | `120` |  |
-| `VvcVideoWriter` | `121` |  |
-| `Yuv4Mpeg` | `122` |  |
-| `Yuv4MpegWriter` | `123` |  |
+| `Vgm` | `116` |  |
+| `Vmd` | `117` |  |
+| `VmdWriter` | `118` |  |
+| `Vqa` | `119` |  |
+| `VqaWriter` | `120` |  |
+| `VvcVideo` | `121` |  |
+| `VvcVideoWriter` | `122` |  |
+| `Yuv4Mpeg` | `123` |  |
+| `Yuv4MpegWriter` | `124` |  |
 
 #### `VideoFormatEntry`
 
