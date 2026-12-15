@@ -79,7 +79,9 @@ public sealed class DxaVideoDecoder : IVideoCodecDecoder<DxaVideoDecoder> {
       if (method != 2 && this._previous is null)
         throw new InvalidDataException("DXA delta has no reference picture.");
       var data = _Inflate(bytes[9..], method is 12 or 13 ? this._size * 2 + 12 : this._size);
-      if (method is 12 or 13)
+      if (method == 12)
+        pixels = this._DecodeMethod12(data, this._previous!);
+      else if (method == 13)
         pixels = this._DecodeBlocks(data, this._previous!);
       else {
         if (data.Length != this._size)
@@ -114,6 +116,52 @@ public sealed class DxaVideoDecoder : IVideoCodecDecoder<DxaVideoDecoder> {
     if (zlib.ReadByte() != -1)
       throw new InvalidDataException("DXA inflated payload exceeds its picture bound.");
     return result.AsSpan(0, length).ToArray();
+  }
+
+  // ScummVM method 12 is an inline stream. FFmpeg also accepts method 12
+  // with the method 13 partition layout. Require complete consumption for the
+  // inline form so a partitioned header is not mistaken for a string of skips.
+  private byte[] _DecodeMethod12(ReadOnlySpan<byte> payload, byte[] previous) {
+    try {
+      return this._DecodeInlineBlocks(payload, previous);
+    } catch (InvalidDataException) when (payload.Length >= 12 + this._size / 16) {
+      return this._DecodeBlocks(payload, previous);
+    }
+  }
+
+  private byte[] _DecodeInlineBlocks(ReadOnlySpan<byte> stream, byte[] previous) {
+    var result = (byte[])previous.Clone();
+    for (var y = 0; y < this._height; y += 4)
+      for (var x = 0; x < this._width; x += 4) {
+        var opcode = _Byte(ref stream);
+        switch (opcode) {
+          case 0 or 5:
+            break;
+          case 2:
+            this._Fill(result, x, y, 4, _Byte(ref stream));
+            break;
+          case 3:
+            this._Raw(result, x, y, 4, ref stream);
+            break;
+          case 4:
+            this._Motion(result, previous, x, y, 4, _Byte(ref stream));
+            break;
+          case 1 or >= 10 and <= 15: {
+            var mask = opcode == 1
+              ? _Word(ref stream, 2)
+              : _ExpandMask(opcode, _Byte(ref stream));
+            for (var i = 0; i < 16; ++i)
+              if ((mask & (0x8000u >> i)) != 0)
+                result[(y + i / 4) * this._width + x + i % 4] = _Byte(ref stream);
+            break;
+          }
+          default:
+            throw new InvalidDataException($"Unknown DXA method 12 block opcode {opcode}.");
+        }
+      }
+    if (!stream.IsEmpty)
+      throw new InvalidDataException("DXA method 12 inline stream has trailing bytes.");
+    return result;
   }
 
   private byte[] _DecodeBlocks(ReadOnlySpan<byte> payload, byte[] previous) {
