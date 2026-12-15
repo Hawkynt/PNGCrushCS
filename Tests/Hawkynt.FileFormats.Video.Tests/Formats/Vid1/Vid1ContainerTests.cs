@@ -1,8 +1,12 @@
 using System;
 using System.Buffers.Binary;
+using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using FileFormat.Core;
 using FileFormat.Vid1;
 
@@ -117,6 +121,95 @@ public sealed class Vid1ContainerTests {
     file = _File(true, [_Video(true)], [_Frame(true, _Chunk(true, "SUBT", [1]))]);
     var error = Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.ReadPackets(file).ToArray());
     Assert.That(error!.Message, Does.Contain("SUBT"));
+  }
+
+  [Test]
+  [Category("ExternalTool")]
+  public void LibrempegReadsTheSameRawPcmPackets() {
+    var probe = _RequireLibrempeg();
+    var file = _File(false, [_Audio(false, "PC16")], [
+      _Frame(false, _Sound(false, [0, 1, 2, 3, 4, 5, 6, 7])),
+      _Frame(false, _Sound(false, [8, 9, 10, 11])),
+    ]);
+    var path = Path.GetTempFileName();
+    try {
+      File.WriteAllBytes(path, file);
+      _CompareRawPackets(probe, path);
+    } finally {
+      File.Delete(path);
+    }
+  }
+
+  [Test]
+  [Category("ExternalTool")]
+  [Category("Regression")]
+  public void RealVid1CorpusMatchesLibrempegRawPacketBoundaries() {
+    var probe = _RequireLibrempeg();
+    var folder = Environment.GetEnvironmentVariable("VID1_SAMPLES");
+    if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
+      Assert.Inconclusive("Set VID1_SAMPLES to a directory of legally obtained VID1 files.");
+
+    var files = Directory.EnumerateFiles(folder!, "*.vid", SearchOption.AllDirectories).ToArray();
+    Assert.That(files, Is.Not.Empty);
+    foreach (var file in files)
+      _CompareRawPackets(probe, file);
+  }
+
+  private static string _RequireLibrempeg() {
+    var probe = Environment.GetEnvironmentVariable("VID1_FFPROBE");
+    if (string.IsNullOrWhiteSpace(probe))
+      Assert.Inconclusive("Set VID1_FFPROBE to an ffprobe built from librempeg with VID1 enabled.");
+    return probe!;
+  }
+
+  private static void _CompareRawPackets(string probe, string path) {
+    // Disable the codec parser: librempeg currently advertises the proprietary video as MPEG-2.
+    // Compare the demuxer's packet boundaries and data independently of this placeholder.
+    var start = new ProcessStartInfo(probe) {
+      RedirectStandardOutput = true,
+      RedirectStandardError = true,
+      UseShellExecute = false,
+    };
+    foreach (var argument in new[] {
+      "-v", "error", "-fflags", "+noparse+nofillin", "-f", "vid1", "-i", path,
+      "-show_streams", "-show_packets", "-show_data_hash", "sha256", "-of", "json",
+    })
+      start.ArgumentList.Add(argument);
+
+    using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start librempeg ffprobe.");
+    var stdout = process.StandardOutput.ReadToEndAsync();
+    var stderr = process.StandardError.ReadToEndAsync();
+    if (!process.WaitForExit(60_000)) {
+      process.Kill(entireProcessTree: true);
+      Assert.Fail($"librempeg ffprobe timed out on {path}.");
+    }
+
+    Assert.That(process.ExitCode, Is.Zero, stderr.Result);
+    using var result = JsonDocument.Parse(stdout.Result);
+    var file = File.ReadAllBytes(path);
+    var streams = VideoFormatRegistry.ReadStreams(file);
+    var externalStreams = result.RootElement.GetProperty("streams").EnumerateArray().ToArray();
+    Assert.That(streams.Count, Is.EqualTo(externalStreams.Length), path);
+    for (var i = 0; i < streams.Count; ++i) {
+      var stream = streams[i];
+      var external = externalStreams[i];
+      Assert.That(external.GetProperty("index").GetInt32(), Is.EqualTo(stream.Index), path);
+      if (stream.Kind == MediaStreamKind.Video) {
+        Assert.That(external.GetProperty("width").GetInt32(), Is.EqualTo(stream.Width), path);
+        Assert.That(external.GetProperty("height").GetInt32(), Is.EqualTo(stream.Height), path);
+      } else {
+        Assert.That(external.GetProperty("channels").GetInt32(), Is.EqualTo(stream.Channels), path);
+        Assert.That(external.GetProperty("sample_rate").GetString(), Is.EqualTo(stream.SampleRate.ToString(CultureInfo.InvariantCulture)), path);
+      }
+    }
+
+    var expected = result.RootElement.GetProperty("packets").EnumerateArray().Select(p => (
+      p.GetProperty("stream_index").GetInt32(),
+      p.GetProperty("data_hash").GetString()!.ToUpperInvariant())).ToArray();
+    var actual = VideoFormatRegistry.ReadPackets(file).Select(p => (
+      p.StreamIndex,
+      "SHA256:" + Convert.ToHexString(SHA256.HashData(p.Data.Span)))).ToArray();
+    Assert.That(actual, Is.EqualTo(expected), path);
   }
 
   private static byte[] _File(bool be, byte[][] headers, byte[][] frames) {
