@@ -21,7 +21,7 @@ public sealed class DxaVideoTests {
     using var buffer = new MemoryStream();
     using (var zlib = new ZLibStream(buffer, CompressionLevel.Optimal, true))
       zlib.Write(bytes);
-    var result = new byte[9 + buffer.Length];
+    var result = new byte[9 + (int)buffer.Length];
     "FRAM"u8.CopyTo(result);
     result[4] = method;
     BinaryPrimitives.WriteInt32BigEndian(result.AsSpan(5), (int)buffer.Length);
@@ -113,7 +113,7 @@ public sealed class DxaVideoTests {
     decoder.TryDecode(new(0, _Packet(2, new byte[16])), out _);
     Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, _Packet(12, _Block(4, [], [0x10], []))), out _));
     Assert.That(decoder.TryDecode(new(0, "NULL"u8.ToArray()), out var frame), Is.True);
-    Assert.That(frame.PixelData, Is.All.Zero);
+    Assert.That(frame.PixelData, Is.All.EqualTo(0));
   }
 
   [TestCase(4, 4)]
