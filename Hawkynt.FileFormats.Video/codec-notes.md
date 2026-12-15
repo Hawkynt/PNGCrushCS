@@ -6250,3 +6250,7 @@ Sourcing rung 4: independent implementation of the [MultimediaWiki layout](https
 Read-only demux, sourcing rung 1: [FFmpeg `dhav.c`](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/dhav.c), LGPL-2.1-or-later, copyright 2018 Paul B Mahol. See the [wire specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Dhav/SPEC.md) for record, extension and timing semantics and refusals. Tests construct interleaved records, counter repeats, channel separation, unknown codec IDs, corrupt lengths and footers, a preamble and a truncated tail. No real recording, external oracle run or viewer result has been measured yet. No muxer is claimed.
 
 
+
+### Dwarf Fortress CMV / CCMV
+
+Sourcing rung 1: [Ben Lubar's MIT df2014 CMV reader](https://github.com/BenLubar/df2014/tree/master/cmv), with [MultimediaWiki](https://wiki.multimedia.cx/index.php/Bay_12_CMV) and [DF wiki](https://dwarffortresswiki.org/index.php/CMV) for the wrapper and version notes. The specification is in `Formats/DwarfCmv/SPEC.md`. Synthetic independent wire-layout tests exercise both wrappers, clocks, sound headers and plane order. The Go reader has not been executed against writer output; no FFmpeg or other conformance claim is made. Real samples and measurements remain to be verified. Default rendering uses the existing CP437 bitmap font resampled to 8×12, not an original DF tileset.

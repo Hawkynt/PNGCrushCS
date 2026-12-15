@@ -43,7 +43,7 @@ issue quotes the recorded blocker and the route around it.
 | [Editor & application native](#editor--application-native) | [#521](https://github.com/Hawkynt/PNGCrushCS/issues/521) | 49 | 0 | 0 | 0 | 49 |
 | [Embroidery & industrial](#embroidery--industrial) | [#522](https://github.com/Hawkynt/PNGCrushCS/issues/522) | 19 | 0 | 0 | 0 | 19 |
 | [Standard & broadcast video](#standard--broadcast-video) | [#523](https://github.com/Hawkynt/PNGCrushCS/issues/523) | 0 | 31 | 13 | 0 | 44 |
-| [Game & multimedia-title video](#game--multimedia-title-video) | [#524](https://github.com/Hawkynt/PNGCrushCS/issues/524) | 0 | 40 | 195 | 1 | 236 |
+| [Game & multimedia-title video](#game--multimedia-title-video) | [#524](https://github.com/Hawkynt/PNGCrushCS/issues/524) | 0 | 40 | 194 | 1 | 236 |
 | [Legacy PC & capture-card video](#legacy-pc--capture-card-video) | [#525](https://github.com/Hawkynt/PNGCrushCS/issues/525) | 0 | 47 | 32 | 1 | 81 |
 | [Screen-capture video](#screen-capture-video) | [#526](https://github.com/Hawkynt/PNGCrushCS/issues/526) | 0 | 7 | 0 | 0 | 7 |
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 9 | 0 | 0 | 9 |
@@ -829,7 +829,6 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Disney's Hercules ETV | Container | `.etv` | demux + mux | missing | low | [#1245](https://github.com/Hawkynt/PNGCrushCS/issues/1245) |
 | Dorling Kindersley animation | Container | `.ani` | demux + mux | missing | low | [#1246](https://github.com/Hawkynt/PNGCrushCS/issues/1246) |
 | DPEG (Bloodwings: Pumpkinhead's Revenge) | Container | `.dpg` | demux + mux | missing | low | [#1247](https://github.com/Hawkynt/PNGCrushCS/issues/1247) |
-| Dwarf Fortress CMV / CCMV | Container | `.cmv`, `.ccmv` | demux + mux | missing | low | [#1248](https://github.com/Hawkynt/PNGCrushCS/issues/1248) |
 | DXA (Feeble Files / ScummVM) | Container | `.dxa` | demux + mux | missing | low | [#1249](https://github.com/Hawkynt/PNGCrushCS/issues/1249) |
 | Ecco the Dolphin LMS | Container | `.lms` | demux + mux | missing | low | [#1250](https://github.com/Hawkynt/PNGCrushCS/issues/1250) |
 | Elige Tu Muerte FX | Container | `.mov` | demux + mux | missing | low | [#1257](https://github.com/Hawkynt/PNGCrushCS/issues/1257) |

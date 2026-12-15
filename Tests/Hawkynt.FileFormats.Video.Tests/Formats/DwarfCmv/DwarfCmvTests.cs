@@ -58,6 +58,11 @@ public sealed class DwarfCmvTests {
     Assert.That(VideoFormatRegistry.ReadStreams(remux).Single().ContainerPrivateData.ToArray(), Is.EqualTo(stream.ContainerPrivateData.ToArray()));
     Assert.That(VideoFormatRegistry.ReadPackets(remux).SelectMany(p => p.Data.ToArray()), Is.EqualTo(grids));
     Assert.That(VideoFormatRegistry.DecodeFrames(remux).First().Image.Height, Is.EqualTo(24));
+    var grid = FileFormat.Codecs.DwarfCmvVideoDecoder.Create(stream).ReadGrid(packets[0]);
+    Assert.That(grid.GetCell(1, 0).CodePoint, Is.EqualTo(67));
+    Assert.That(grid.GetCell(0, 1).CodePoint, Is.EqualTo(66));
+    Assert.That(grid.GetCell(0, 0).Foreground, Is.EqualTo(9));
+    Assert.That(grid.GetCell(0, 1).Background, Is.EqualTo(2));
     Array.Clear(file, 0, Math.Min(16, file.Length));
     Assert.That(DwarfCmvContainer.MatchesSignature(file), Is.Not.True);
   }

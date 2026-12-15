@@ -48,6 +48,8 @@ public sealed class DwarfCmvContainer : IVideoContainerReader<DwarfCmvContainer>
       using var zlib = new ZLibStream(input, CompressionMode.Decompress);
       Span<byte> plain = stackalloc byte[16];
       return zlib.ReadAtLeast(plain, plain.Length, false) == plain.Length && ValidHeader(plain);
+    } catch (InvalidDataException) {
+      return false;
     } catch (IOException) {
       return false;
     }

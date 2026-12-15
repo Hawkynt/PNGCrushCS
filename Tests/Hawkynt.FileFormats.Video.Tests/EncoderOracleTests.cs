@@ -58,6 +58,29 @@ namespace Hawkynt.FileFormats.Video.Tests;
 [Category("Conformance")]
 public sealed class EncoderOracleTests {
 
+  [Test]
+  public void DwarfCmvWriterHasExpectedWireLayout() {
+    // Specification check, not an external-tool claim: independently read the length prefix and zlib payload.
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = FileFormat.DwarfCmv.DwarfCmvContainer.VideoCodec,
+      Width = 16, Height = 12, TimeBase = new Rational(1, 25),
+    };
+    byte[] grid = [65, 66, 0x41, 0x18];
+    var data = VideoIO.Mux<FileFormat.DwarfCmv.DwarfCmvWriter>([stream], [new CodedPacket(0, grid, 0, 0, 1, true)]);
+    using var input = new MemoryStream(data);
+    using var header = new BinaryReader(input);
+    Assert.That(header.ReadUInt32(), Is.EqualTo(10000));
+    Assert.That(header.ReadUInt32(), Is.EqualTo(2));
+    Assert.That(header.ReadUInt32(), Is.EqualTo(1));
+    Assert.That(header.ReadUInt32(), Is.EqualTo(4));
+    var length = header.ReadInt32();
+    Assert.That(length, Is.EqualTo(data.Length - 20));
+    using var zlib = new System.IO.Compression.ZLibStream(input, System.IO.Compression.CompressionMode.Decompress);
+    using var output = new MemoryStream();
+    zlib.CopyTo(output);
+    Assert.That(output.ToArray(), Is.EqualTo(grid));
+  }
+
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
   [TestCase(8, 3, "bayer_gbrg8")]
