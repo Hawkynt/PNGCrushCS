@@ -54,6 +54,24 @@ public sealed class Vcr1VideoCodecTests {
       Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, new byte[length]), out _));
   }
 
+  [Test]
+  [Category("Unit")]
+  public void GivenIndependentPackets_WhenSeeking_ThenNoPreviousPictureIsRequired() {
+    var stream = _Stream();
+    var encoder = Vcr1VideoEncoder.Create(stream);
+    var first = new RawImage { Width = 8, Height = 4, Format = PixelFormat.Yuv410P8, PixelData = new byte[36] };
+    var second = new RawImage { Width = 8, Height = 4, Format = PixelFormat.Yuv410P8, PixelData = Enumerable.Repeat((byte)255, 36).ToArray() };
+    Assert.That(encoder.TryEncode(first, 0, out var a), Is.True);
+    Assert.That(encoder.TryEncode(second, 2, out var b), Is.True);
+    var decoder = Vcr1VideoDecoder.Create(stream);
+    Assert.That(decoder.TryDecode(a, out _), Is.True);
+    Assert.That(decoder.TryDecode(new(0, Array.Empty<byte>()), out _), Is.False);
+    Assert.That(decoder.TryDecode(b, out var afterDrop), Is.True);
+    Assert.That(Vcr1VideoDecoder.Create(stream).TryDecode(b, out var afterSeek), Is.True);
+    Assert.That(afterDrop.PixelData, Is.EqualTo(second.PixelData));
+    Assert.That(afterSeek.PixelData, Is.EqualTo(afterDrop.PixelData));
+  }
+
   [TestCase(7, 4)]
   [TestCase(8, 3)]
   [TestCase(0, 4)]
