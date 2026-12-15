@@ -8,9 +8,9 @@ namespace FileFormat.Codecs.Tests;
 [TestFixture]
 public sealed class Hnm4VideoDecoderTests {
 
-  private static MediaStreamInfo _Stream(byte version) => new() {
+  private static MediaStreamInfo _Stream(byte version, int width = 4, int height = 2) => new() {
     Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("HNM4"),
-    Width = 4, Height = 2, BitsPerPixel = 8, CodecPrivateData = new byte[] { version },
+    Width = width, Height = height, BitsPerPixel = 8, CodecPrivateData = new byte[] { version },
   };
 
   private static CodedPacket _Chunk(string id, byte[] payload, byte flags = 0) {
@@ -81,6 +81,7 @@ public sealed class Hnm4VideoDecoderTests {
     Assert.Throws<InvalidDataException>(() => decoder.TryDecode(_Chunk("IU", [0x20, 5]), out _));
     Assert.Throws<InvalidDataException>(() => decoder.TryDecode(_Chunk("IU", [0, 1]), out _));
   }
+
   [Test]
   [Category("Unit")]
   public void IntraOverlappingShortAndLongCopiesFillThePicture() {
@@ -112,6 +113,7 @@ public sealed class Hnm4VideoDecoderTests {
     Assert.That(decoder.TryDecode(_Chunk("IU", [0x40, 4, 0, 0x80]), out var frame), Is.True);
     Assert.That(frame.PixelData, Is.EqualTo(key.PixelData));
   }
+
   [Test]
   [Category("Unit")]
   public void IvIsRefusedByNameWithoutChangingReferences() {
@@ -154,5 +156,53 @@ public sealed class Hnm4VideoDecoderTests {
     Assert.Throws<InvalidDataException>(() => decoder.TryDecode(_Chunk("IU", [0, 9, 10, 0x20, 10]), out _));
     decoder.TryDecode(_Chunk("IU", [0x80]), out var frame);
     Assert.That(frame.PixelData, Is.EqualTo(key.PixelData));
+  }
+  [Test]
+  [Category("Unit")]
+  public void CurrentBufferPairCopyMayOverlapTheDestination() {
+    var decoder = Hnm4VideoDecoder.Create(_Stream(0x40));
+    decoder.TryDecode(_Key(), out _);
+    decoder.TryDecode(_Chunk("IU", [0, 9, 10, 3, 0xfe, 0x7f, 0x80]), out var frame);
+    Assert.That(frame.PixelData, Is.EqualTo(new byte[] { 9, 9, 9, 9, 10, 10, 10, 10 }));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void BacklineUsesFirstIndexFromThePreviousPairOfRows() {
+    var decoder = Hnm4VideoDecoder.Create(_Stream(0x40, 4, 4));
+    decoder.TryDecode(_Chunk("IZ", [4, 0, 4, 0xfe, 0, 0x40, 0xff, 0xff,
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 0, 0, 0]), out _);
+    decoder.TryDecode(_Chunk("IU", [0x61, 8, 0x80, 0x80]), out var frame);
+    Assert.That(frame.PixelData, Is.EqualTo(new byte[] {
+      2, 3, 5, 7, 9, 4, 6, 8, 9, 11, 13, 15, 10, 12, 14, 16,
+    }));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void Hnm4aNegativeDisplacementMayCopyOverlappingColumns() {
+    var decoder = Hnm4VideoDecoder.Create(_Stream(0x4a));
+    decoder.TryDecode(_Key(), out _);
+    decoder.TryDecode(_Chunk("IU", [0x40, 9, 10, 0x83, 0xff, 0xff, 0xc0]), out var frame);
+    Assert.That(frame.PixelData, Is.EqualTo(new byte[] { 9, 9, 9, 9, 10, 10, 10, 10 }));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void SmallestPictureAndOddWidthHaveExactDisplayOrder() {
+    var smallest = Hnm4VideoDecoder.Create(_Stream(0x40, 1, 2));
+    smallest.TryDecode(_Chunk("IZ", [1, 0, 2, 0xfe, 0, 0, 0, 0xc0, 8, 9]), out var pair);
+    Assert.That(pair.PixelData, Is.EqualTo(new byte[] { 8, 9 }));
+    var odd = Hnm4VideoDecoder.Create(_Stream(0x40, 3, 2));
+    odd.TryDecode(_Chunk("IZ", [3, 0, 2, 0xfe, 0, 0, 0, 0xfc, 1, 2, 3, 4, 5, 6]), out var frame);
+    Assert.That(frame.PixelData, Is.EqualTo(new byte[] { 1, 3, 5, 2, 4, 6 }));
+  }
+
+  [TestCase(0, 2)]
+  [TestCase(4, 3)]
+  [TestCase(65535, 65534)]
+  [Category("Unit")]
+  public void InvalidGeometryIsRefusedBeforeAllocation(int width, int height) {
+    Assert.Throws<NotSupportedException>(() => Hnm4VideoDecoder.Create(_Stream(0x40, width, height)));
   }
 }
