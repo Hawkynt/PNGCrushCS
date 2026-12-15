@@ -28,3 +28,7 @@ Given video packets marked as key frames, when muxed, then VIDEO_SEEKINFO rows b
 Given a caller-supplied 56-bit key and masked video/alpha or ADX packets, expose unmasked elementary bytes. No key means opaque packet bytes, not proof of plaintext. HCA's own encryption is outside this layer. The two independent descriptions (WannaCRI and CriCodecs) agree on the key schedule and 32-byte feedback lanes for aligned packets larger than 0x240 bytes. They differ at the exact video threshold, on non-word-aligned tails and padding handling. The keyed reader therefore supports only unpadded word-aligned packets in that common subset; ambiguous cases fail explicitly. Short packets below the threshold pass unchanged. No key recovery or automatic encryption detection is claimed.
 
 Mask reference facts: https://github.com/donmai-me/WannaCRI and https://github.com/Youjose/CriCodecs (no compatible license established; independently derived lane equations and test vectors, no source conversion).
+
+## Metadata inspection
+
+Given a USM container, enumerate all non-media chunk payloads (including CRID directory, headers, end markers, cue and other metadata) in file order as borrowed byte ranges with tag, channel and payload type. @UTF also accepts the documented name/default/row flag combination (default wins), and type 12 as a 16-byte GUID value. Generic muxing does not reconstruct arbitrary metadata; raw access allows inspection without silently hiding the information.

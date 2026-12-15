@@ -143,6 +143,22 @@ public sealed class UsmContainerTests {
     Assert.That(UsmContainer.ReadPackets(container).Single().Data.ToArray(), Is.EqualTo(elementary));
   }
 
+  [Test]
+  [Category("Unit")]
+  public void MetadataWalkRetainsUnknownMetadataAndCueData() {
+    var file = _Chunk("CRID", 1, 0, [], 0)
+      .Concat(_Chunk("@USR", 3, 0, [0xAA, 0xBB], 3))
+      .Concat(_Chunk("@CUE", 0, 100, [9], 0)).ToArray();
+    var container = UsmContainer.FromBytes(file);
+    var chunks = container.ReadMetadataChunks().ToArray();
+    Assert.Multiple(() => {
+      Assert.That(chunks.Select(c => c.Tag), Is.EqualTo(new[] { "CRID", "@USR" }));
+      Assert.That(chunks[1].Payload.ToArray(), Is.EqualTo(new byte[] { 0xAA, 0xBB }));
+      Assert.That(UsmContainer.Streams(container).Single().Kind, Is.EqualTo(MediaStreamKind.Data));
+      Assert.That(UsmContainer.ReadPackets(container).Single().Data.ToArray(), Is.EqualTo(new byte[] { 9 }));
+    });
+  }
+
   private static byte[] _Chunk(string tag, byte type, uint time, byte[] payload, ushort padding) {
     var bytes = new byte[32 + payload.Length + padding];
     System.Text.Encoding.ASCII.GetBytes(tag).CopyTo(bytes, 0);
