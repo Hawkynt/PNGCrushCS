@@ -92,6 +92,44 @@ public sealed class SgaContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void IndexedSectorsCanInterruptAndResumeAnEarlierChunk() {
+    var longVideo = _Chunk(0xC6, 2500);
+    var shortAudio = _Chunk(0xA1, 120);
+    var file = new byte[3 * 2048];
+    BinaryPrimitives.WriteUInt16BigEndian(file, 0x1000);
+    longVideo.AsSpan(0, 2046).CopyTo(file.AsSpan(2));
+    BinaryPrimitives.WriteUInt16BigEndian(file.AsSpan(2048), 0x2000);
+    shortAudio.CopyTo(file, 2050);
+    BinaryPrimitives.WriteUInt16BigEndian(file.AsSpan(4096), (ushort)(0x1000 | (longVideo.Length - 2046)));
+    longVideo.AsSpan(2046).CopyTo(file.AsSpan(4098));
+    var container = SgaContainer.FromBytes(file);
+    var packets = SgaContainer.ReadPackets(container).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(SgaContainer.MatchesSignature(file), Is.True);
+      Assert.That(packets, Has.Length.EqualTo(2));
+      Assert.That(packets[0].Data.ToArray(), Is.EqualTo(shortAudio[12..]));
+      Assert.That(packets[1].Data.ToArray(), Is.EqualTo(longVideo));
+      Assert.That(SgaContainer.Streams(container)[0].Kind, Is.EqualTo(MediaStreamKind.Audio));
+      var remux = VideoIO.Mux<SgaWriter>(SgaContainer.Streams(container), packets);
+      Assert.That(SgaContainer.ReadPackets(SgaContainer.FromBytes(remux)).Select(p => p.Data.ToArray()),
+        Is.EqualTo(packets.Select(p => p.Data.ToArray())));
+    });
+  }
+
+  [TestCase(0x1000)]
+  [TestCase(0x2001)]
+  [Category("Unit")]
+  public void IndexedSectorsRejectReusedOrUnmatchedIndices(int marker) {
+    var video = _Chunk(0xC6, 2500);
+    var file = new byte[4096];
+    BinaryPrimitives.WriteUInt16BigEndian(file, 0x1000);
+    video.AsSpan(0, 2046).CopyTo(file.AsSpan(2));
+    BinaryPrimitives.WriteUInt16BigEndian(file.AsSpan(2048), (ushort)marker);
+    Assert.Throws<InvalidDataException>(() => SgaContainer.ReadPackets(SgaContainer.FromBytes(file)).ToArray());
+  }
+
+  [Test]
+  [Category("Unit")]
   public void ClassicSectorContinuationIsNotPartOfThePacket() {
     var video = _Chunk(0xC6, 2200);
     var file = new byte[4096];
