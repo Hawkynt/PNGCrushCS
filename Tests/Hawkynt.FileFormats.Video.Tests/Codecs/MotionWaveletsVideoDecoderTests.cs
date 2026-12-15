@@ -45,6 +45,39 @@ public sealed class MotionWaveletsVideoDecoderTests {
     Assert.That(frame.PixelData[0], Is.EqualTo(144));
   }
 
+  [TestCase(1, 130)]
+  [TestCase(2, 130)]
+  [TestCase(9, 131)]
+  [TestCase(10, 131)]
+  [Category("Unit")]
+  public void GivenAbsoluteModesTheQuantizationBiasIsAppliedOnlyWhenSignaled(int mode, int expected) {
+    var decoder = MotionWaveletsVideoDecoder.Create(_Stream());
+    // Sixteen +1 symbols, quantizer 4. Ordinary book: 010; alternate book: 01.
+    byte[] entropy = mode is 1 or 9 ? [0x49, 0x24, 0x92, 0x49, 0x24, 0x92] : [0x55, 0x55, 0x55, 0x55];
+    byte[] band = [(byte)mode, 0, 2, 0, 0, .. entropy];
+    Assert.That(decoder.TryDecode(new(0, _Packet(band)), out var frame), Is.True);
+    Assert.That(frame.PixelData.AsSpan(0, 64).ToArray(), Is.All.EqualTo(expected));
+    Assert.That(frame.PixelData.AsSpan(64).ToArray(), Is.All.EqualTo(128));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenAnAlternateBookRunTheBandStaysZero() {
+    var decoder = MotionWaveletsVideoDecoder.Create(_Stream());
+    // Alternate book symbol 80 (0xEF/8): 16 zero coefficients, exactly one LL band.
+    Assert.That(decoder.TryDecode(new(0, _Packet([2, 0, 0, 0x80, 0, 0xEF])), out var frame), Is.True);
+    Assert.That(frame.PixelData, Is.All.EqualTo(128));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenAnEightBitEscapeItsPositiveMagnitudeIsRestored() {
+    var decoder = MotionWaveletsVideoDecoder.Create(_Stream());
+    // Ordinary book escape symbol 0 (FF6B/16), payload 80 gives +124, then 15 repeats.
+    Assert.That(decoder.TryDecode(new(0, _Packet([5, 0, 0, 0x80, 0, 0xFF, 0x6B, 0x80, 0xA5, 0])), out var frame), Is.True);
+    Assert.That(frame.PixelData.AsSpan(0, 64).ToArray(), Is.All.EqualTo(190));
+  }
+
   [Test]
   [Category("Unit")]
   public void GivenARunBeyondTheBandItIsRefused() {
