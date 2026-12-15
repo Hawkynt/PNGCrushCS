@@ -11,7 +11,6 @@ using System.Text.Json;
 using FileFormat.Codecs;
 using FileFormat.Avi;
 using FileFormat.Core;
-using FileFormat.Codecs;
 using FileFormat.Nuv;
 using FileFormat.DvVideo;
 using FileFormat.Dash;
