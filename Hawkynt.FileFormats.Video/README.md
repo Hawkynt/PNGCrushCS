@@ -104,6 +104,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [ARMovie/RPL](https://wiki.multimedia.cx/index.php/ARMovie) | `Rpl` | `.rpl` | ✅ | ✅ | none | [MultimediaWiki ARMovie](https://wiki.multimedia.cx/index.php/ARMovie) |
 | [Loki SMJPEG](https://wiki.multimedia.cx/index.php/SMJPEG) | `Smjpeg` | `.smj`, `.smjpeg`, `.mjpg` | ✅ | ✅ | ffmpeg | [MultimediaWiki SMJPEG](https://wiki.multimedia.cx/index.php/SMJPEG) |
 | [Sega FILM / CPK](https://wiki.multimedia.cx/index.php/Sega_FILM) | `SegaFilm` | `.cpk`, `.cak`, `.film` | ✅ | ✅ | ffmpeg | [MultimediaWiki Sega FILM](https://wiki.multimedia.cx/index.php/Sega_FILM) |
+| [Digital Pictures SGA](https://wiki.multimedia.cx/index.php/SGA) | `Sga` | `.sga` | ✅ | ✅ | none | [MultimediaWiki SGA](https://wiki.multimedia.cx/index.php/SGA) |
 | [MTV (Chinese MP4 player)](https://wiki.multimedia.cx/index.php/MTV) | `MtvVideo` | `.mtv` | ✅ | ✅ | ffmpeg | [MultimediaWiki MTV](https://wiki.multimedia.cx/index.php/MTV) |
 | [NC camera feed](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/ncdec.c) | `NcVideo` | `.v` | ✅ | ✅ | ffmpeg | [FFmpeg `ncdec.c`](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/ncdec.c) |
 | [TechnoTrend PVA](https://wiki.multimedia.cx/index.php/PVA) | `Pva` | `.pva` | ✅ | ✅ | ffmpeg | [MultimediaWiki PVA](https://wiki.multimedia.cx/index.php/PVA) |
@@ -498,6 +499,8 @@ Every public and protected member of all 735 types, generated from the built ass
 | `FrameworkExtensions.Backports` | Framework backports used by the package. |
 
 ## ⚠️ Limitations
+
+- **Digital Pictures SGA:** classic sector and sectorless media chunks are demuxed as opaque SGA video and sign/magnitude PCM packets. Sectorless packet-copy writing requires original audio headers and branch identifiers; no picture encoder or decoder is registered ([#1241](https://github.com/Hawkynt/PNGCrushCS/issues/1241)). Indexed overlapping sectors, F0/F1/F2 container/metadata chunks, changing audio clocks and non-mono audio are refused by name. Other extensions (SGx/Sxx, CLP, PT1) may be detected by content; only `.sga` is claimed by extension. No fixed magic or index exists. Real-sample, key-frame/timing and viewer validation remain outstanding. See the [SGA specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Sga/SPEC.md).
 
 - Blackmagic RAW (`.braw`) reads indexed QuickTime tracks and preserves coded sample bytes, including frame-local metadata, PCM and data tracks. BRAW-specific muxing and sensor decoding are not supported: the writing contract is unpublished and the decoder is tracked separately in #1552. Movie-level keyed metadata is available with its original types, locales and value bytes; UTF-8 values are exposed as text. Private metadata semantics, profile-to-tag mapping, automatic sidecar override application and camera colour science are not interpreted. The incomplete three-byte brp identifier is not recognised without evidence of its fourth byte. Sidecar JSON can be read explicitly with `BrawContainer.ReadSidecar`. See the [container specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Braw/FORMAT.md) for evidence and unverified cases.
 

@@ -9,6 +9,7 @@ namespace FileFormat.Sga;
 
 /// <summary>Digital Pictures SGA chunk demuxer; picture coding remains opaque.</summary>
 [FormatMimeType("video/x-sga")]
+[FormatDetectionPriority(999)]
 public sealed class SgaContainer : IVideoContainerReader<SgaContainer> {
 
   private const int _SECTOR_SIZE = 2048;
