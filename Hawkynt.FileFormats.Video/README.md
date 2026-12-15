@@ -89,6 +89,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [id Cinematic](https://wiki.multimedia.cx/index.php/Id_Cinematic) | `Idcin` | `.cin` | ✅ | ✅ | none | [MultimediaWiki CIN](https://wiki.multimedia.cx/index.php/Id_Cinematic) |
 | [8088flex TMV](http://www.oldskool.org/pc/8088_Corruption) | `Tmv` | `.tmv` | ✅ | ✅ | ffmpeg | [8088 Corruption (Jim Leonard)](http://www.oldskool.org/pc/8088_Corruption) |
 | [Chronomaster DFA](https://wiki.multimedia.cx/index.php/DFA) | `Dfa` | `.dfa` | ✅ | ✅ | ffmpeg | [MultimediaWiki DFA](https://wiki.multimedia.cx/index.php/DFA) |
+| [Cryo HNM0/HNM1](https://wiki.multimedia.cx/index.php/HNM) | `Hnm` | `.hnm` | ✅ | ✅ | none | [Early HNM container contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/hnm01-container-spec.md) |
 | [Star Control II 3DO cutscene](https://wiki.uqm.stack.nl/The_Ur-Quan_Masters_Technical_FAQ) | `Duk` | `.duk` | ✅ | ✅ | none | [NihAV na_game_tool (`duck-uqm`)](https://nihav.org/game_tool.html) |
 | [Deluxe Paint Animation](https://wiki.multimedia.cx/index.php/DeluxePaint_Animation) | `DeluxePaintAnm` | `.anm` | ✅ | ✅ | ffmpeg | [MultimediaWiki DeluxePaint Animation](https://wiki.multimedia.cx/index.php/DeluxePaint_Animation) |
 | [Westwood VQA](https://wiki.multimedia.cx/index.php/VQA) | `Vqa` | `.vqa` | ✅ | ✅ | none | [MultimediaWiki VQA](https://wiki.multimedia.cx/index.php/VQA) |
@@ -117,6 +118,8 @@ registry generator, and held to what it says by
 [`EncoderOracleTests`](https://github.com/Hawkynt/PNGCrushCS/blob/main/Tests/Hawkynt.FileFormats.Video.Tests/EncoderOracleTests.cs),
 which writes a clip into the container and requires the named tool to decode a frame of it back at
 the size that went in.
+
+**Early Cryo HNM:** packet-copy mux only; HNM0/HNM1 picture decoding, VOC audio decoding, game-controlled palettes/timing, new picture encoding, viewer playback and external writer verification remain unsupported or unverified. Only the documented header variants are recognised. See the [wire contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/hnm01-container-spec.md).
 
 ### Codec support
 
