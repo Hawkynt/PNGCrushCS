@@ -828,7 +828,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Discworld II BMV | Container | `.bmv` | demux + mux | missing | low | [#1242](https://github.com/Hawkynt/PNGCrushCS/issues/1242) |
 | Disney Animation Studio CFAST | Container | `.cft` | demux + mux | missing | low | [#1244](https://github.com/Hawkynt/PNGCrushCS/issues/1244) |
 | Disney's Hercules ETV | Container | `.etv` | demux + mux | missing | low | [#1245](https://github.com/Hawkynt/PNGCrushCS/issues/1245) |
-| Dorling Kindersley animation | Container | `.ani` | demux + mux | missing | low | [#1246](https://github.com/Hawkynt/PNGCrushCS/issues/1246) |
+| Dorling Kindersley animation | Container | `.ani` | demux + mux | partial (read-only demux; playback and oracle pending) | low | [#1246](https://github.com/Hawkynt/PNGCrushCS/issues/1246) |
 | DPEG (Bloodwings: Pumpkinhead's Revenge) | Container | `.dpg` | demux + mux | missing | low | [#1247](https://github.com/Hawkynt/PNGCrushCS/issues/1247) |
 | Dwarf Fortress CMV / CCMV | Container | `.cmv`, `.ccmv` | demux + mux | missing | low | [#1248](https://github.com/Hawkynt/PNGCrushCS/issues/1248) |
 | DXA (Feeble Files / ScummVM) | Container | `.dxa` | demux + mux | missing | low | [#1249](https://github.com/Hawkynt/PNGCrushCS/issues/1249) |
