@@ -11018,3 +11018,7 @@ Writes coded packets into one container and returns the finished file.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
+
+### DK Animation container provenance
+
+`FileFormat.DkAnimation.DkAnimationContainer` exposes the declared chunk count, chunk rate, image offset multiplier, WAVE format, and lazy packet enumeration. An explicit background may be supplied to `FromBytes(byte[], ReadOnlyMemory<byte>)`. See [format specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/DkAnimation/FORMAT.md) for wire layout, GPL behavioral references, and unverified cases. This is read-only demux, not a playback or encoding implementation.
