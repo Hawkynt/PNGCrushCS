@@ -49,6 +49,57 @@ public sealed class VideoServiceTests {
     => VideoFormatRegistry.DecodeFrames(new FileInfo(file.FullName)).Select(static f => f.Image.ToRgb24()).ToList();
 
   [Test]
+  public void SignaturelessCa2OpensStepsPacketCopiesAndConvertsOut() {
+    using var scratch = new ScratchFolder("ca2-video");
+    var bytes = new List<byte> { 3, 0, 0, 0, 3, 200, 5, 120, 0, 40 };
+    for (var frame = 0; frame < 3; ++frame) {
+      var payload = new List<byte>();
+      for (var group = 0; group < 4; ++group) {
+        if (frame == 2) {
+          payload.AddRange([2, 0x81]); // Retain frame zero, not frame one.
+          continue;
+        }
+        payload.Add(0);
+        for (var left = 16000; left > 0;) {
+          var count = Math.Min(255, left);
+          payload.AddRange([0, (byte)count, (byte)(frame + 1)]);
+          left -= count;
+        }
+        payload.AddRange([0, 0]);
+      }
+      bytes.AddRange([0, 0, (byte)payload.Count, (byte)(payload.Count >> 8)]);
+      bytes.AddRange(payload);
+    }
+    bytes.AddRange([0, 0, 0, 0]);
+    var source = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.ca2"));
+    File.WriteAllBytes(source.FullName, bytes.ToArray());
+
+    var video = VideoService.Open(source);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.FrameCount, Is.EqualTo(3));
+    Assert.That(video.FramesPerSecond, Is.EqualTo(25), "Viewer fallback, not CA2 wire metadata.");
+    var expected = new[] {
+      ViewerTestPictures.Flat(320, 200, 200, 5, 3).ToRgb24(),
+      ViewerTestPictures.Flat(320, 200, 0, 40, 120).ToRgb24(),
+      ViewerTestPictures.Flat(320, 200, 200, 5, 3).ToRgb24(),
+    };
+    Assert.That(video.Frame(2)!.ToRgb24(), Is.EqualTo(expected[2]));
+    Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
+    Assert.That(video.Frame(1)!.ToRgb24(), Is.EqualTo(expected[1]));
+
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.ca2"));
+    var result = VideoService.Convert(source, VideoFormat.Ca2, null, copy, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(File.ReadAllBytes(copy.FullName), Is.EqualTo(bytes.ToArray()));
+
+    var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
+    result = VideoService.Convert(source, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), avi, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(avi), Is.EqualTo(expected));
+    Assert.That(VideoFormatRegistry.ReadStreams(avi).Single().FrameRate, Is.EqualTo(new Rational(25, 1)));
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
