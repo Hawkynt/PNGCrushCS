@@ -445,7 +445,6 @@ and [#1537](https://github.com/Hawkynt/PNGCrushCS/issues/1537).
 
 **[Microsoft Office Camcorder Video (CGDI)](https://wiki.multimedia.cx/index.php/Microsoft_Camcorder_Video)** — AVI packets can be demuxed and inspected as length-prefixed drawing-command records, not decoded to pixels. The proprietary GDI/WINUSER replay, argument layouts and state transitions are not fully specified; a managed decoder and compatible encoder are not registered. See the [record specification and outstanding evidence](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Cgdi/SPEC.md) and [#1521](https://github.com/Hawkynt/PNGCrushCS/issues/1521). No vendor-oracle comparison has been performed.
 
-
 ### Adapted from somebody else's code, and named
 
 ATI VCR1 is adapted from Michael Niedermayer's FFmpeg LGPL-2.1-or-later decoder; see [attribution](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/THIRD-PARTY-NOTICE.Vcr1.txt).
