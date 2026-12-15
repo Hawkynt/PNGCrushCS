@@ -148,6 +148,17 @@ public sealed class DataEastSegaCdContainerTests {
       Is.EqualTo(file));
   }
 
+  [Test]
+  [Category("Unit")]
+  public void LinearPcmConversionPreservesChannelOrderAndUsesHardwarePolarity() {
+    var samples = new byte[] { 0, 0x80, 1, 0x81, 0x7f, 0xfe, 0x11, 0x82 };
+    var converted = DataEastSegaCdPcm.DecodeUnsigned8(samples);
+    Assert.That(converted, Is.EqualTo(new byte[] { 128, 128, 127, 129, 1, 254, 111, 130 }));
+    Assert.That(samples, Is.EqualTo(new byte[] { 0, 0x80, 1, 0x81, 0x7f, 0xfe, 0x11, 0x82 }));
+    Assert.Throws<NotSupportedException>(() => DataEastSegaCdPcm.DecodeUnsigned8(new byte[] { 0xff, 0 }));
+    Assert.Throws<InvalidDataException>(() => DataEastSegaCdPcm.DecodeUnsigned8(new byte[] { 1 }));
+  }
+
   private static byte[] _Record(int size, bool compressed) {
     var data = new byte[size];
     data[0] = 0x11;

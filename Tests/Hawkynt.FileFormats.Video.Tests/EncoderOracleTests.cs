@@ -80,6 +80,11 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  [Test]
+  [Category("ExternalTool")]
+  public void DataEastSegaCdPacketCopyWriterIsReadableByNihav()
+    => Formats.DataEastSegaCd.DataEastSegaCdOracleTests.CheckConstructedWriter();
+
   /// <summary>Where <c>ORACLE_SURVEY</c> points when every encoder is to be re-measured.</summary>
   private const string _SURVEY_VARIABLE = "ORACLE_SURVEY";
 
