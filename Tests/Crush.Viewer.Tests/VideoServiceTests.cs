@@ -128,6 +128,19 @@ public sealed class VideoServiceTests {
     var result = VideoService.Convert(file, VideoFormat.CaimansPro, null, copy, overwrite: false);
     Assert.That(result.Succeeded, Is.True, result.Message);
     Assert.That(File.ReadAllBytes(copy.FullName), Is.EqualTo(File.ReadAllBytes(file.FullName)));
+    var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "decoded.avi"));
+    var converted = VideoService.Convert(file, VideoFormat.Avi, CodecTag.None, avi, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    // Compare each RGB picture as it is read back, without retaining an entire movie.
+    using var expected = VideoFormatRegistry.DecodeFrames(file).GetEnumerator();
+    var count = 0;
+    foreach (var frame in VideoFormatRegistry.DecodeFrames(avi)) {
+      Assert.That(expected.MoveNext(), Is.True);
+      Assert.That(frame.Image.ToRgb24(), Is.EqualTo(expected.Current.Image.ToRgb24()), $"picture {count}");
+      ++count;
+    }
+    Assert.That(expected.MoveNext(), Is.False);
+    Assert.That(count, Is.EqualTo(1068));
   }
 
   [Test]
