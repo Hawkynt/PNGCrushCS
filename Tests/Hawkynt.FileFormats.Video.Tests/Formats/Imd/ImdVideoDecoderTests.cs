@@ -42,6 +42,40 @@ public sealed class ImdVideoDecoderTests {
     Assert.Throws<InvalidDataException>(() => _Decode(decoder, [1, 0x83, 1], 4, 1));
   }
 
+  [TestCase(false)]
+  [TestCase(true)]
+  [Category("Unit")]
+  public void LzOverlappingBackReferencesRepeatTheLiteral(bool marker) {
+    var decoder = _Decoder(4, 1);
+    byte[] data = marker
+      ? [0x82, 4, 0, 0, 0, 0x34, 0x12, 0x78, 0x56, 1, 7, 0x11, 0x10]
+      : [0x82, 4, 0, 0, 0, 1, 7, 0xEE, 0xF0];
+    Assert.That(_Decode(decoder, data, 4, 1).PixelData, Is.EqualTo(new byte[] { 7, 7, 7, 7 }));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void PartialPaletteAndPaletteOnlyFrameChangeColorsWithoutLosingPixels() {
+    var decoder = _Decoder(2, 1);
+    var payload = new byte[52];
+    payload[0] = 0x12;
+    payload[1] = 1;
+    payload[2] = 63;
+    payload[50] = 1;
+    payload[51] = 1;
+    var first = _Decode(decoder, payload, 2, 1);
+    Assert.That(first.PixelData, Is.EqualTo(new byte[] { 1, 1 }));
+    Assert.That(first.Palette![3], Is.EqualTo(252));
+
+    var metadata = new byte[784];
+    metadata[16 + 4] = 63;
+    Assert.That(decoder.TryDecode(new(0, ReadOnlyMemory<byte>.Empty, ContainerPrivateData: metadata), out var second), Is.True);
+    Assert.That(second.PixelData, Is.EqualTo(first.PixelData));
+    Assert.That(second.Palette![3], Is.Zero);
+    Assert.That(second.Palette[4], Is.EqualTo(252));
+    Assert.That(first.Palette[3], Is.EqualTo(252), "Earlier returned frames own their palette.");
+  }
+
   private static ImdVideoDecoder _Decoder(int width, int height) {
     var header = new byte[786];
     return ImdVideoDecoder.Create(new() {
