@@ -15,9 +15,11 @@ public sealed class Hnm6Writer : IVideoContainerWriter<Hnm6Writer> {
   private readonly MemoryStream _output = new();
   private readonly byte[] _header;
   private readonly bool _riverworld;
+  private readonly bool _terminator;
   private readonly bool _audio;
   private readonly int _rate;
   private long _group = -1;
+  private uint _frameCount;
   private long _groupStart;
   private byte _groupFlag;
   private bool _hasSound;
@@ -31,7 +33,15 @@ public sealed class Hnm6Writer : IVideoContainerWriter<Hnm6Writer> {
       throw new NotSupportedException("HNM6 requires a coded hnm6 video stream at index zero.");
 
     var video = streams[0];
-    this._header = video.ContainerPrivateData.ToArray();
+    var privateHeader = video.ContainerPrivateData.Span;
+    this._terminator = privateHeader.Length is (Hnm6Container.HeaderSize + 4) or (Hnm6Container.RiverworldHeaderSize + 4);
+    if (this._terminator) {
+      if (BinaryPrimitives.ReadUInt32LittleEndian(privateHeader[^4..]) != 0)
+        throw new NotSupportedException("HNM6 private header has an invalid end marker.");
+      privateHeader = privateHeader[..^4];
+    }
+
+    this._header = privateHeader.ToArray();
     if (this._header.Length is not (Hnm6Container.HeaderSize or Hnm6Container.RiverworldHeaderSize)
         || Hnm6Container.MatchesSignature(this._header) != true)
       throw new NotSupportedException("HNM6 packet copy requires the original 64- or 128-byte HNM6 header.");
@@ -125,6 +135,7 @@ public sealed class Hnm6Writer : IVideoContainerWriter<Hnm6Writer> {
       if (key != packet.IsKeyFrame || packet.Duration != 1)
         throw new NotSupportedException("HNM6 picture flags or duration do not match its coded packet.");
       this._hasPicture = true;
+      ++this._frameCount;
     }
 
     if (this._output.Position - this._groupStart + 8L + packet.Data.Length + padding > Hnm6Container.GroupSizeMask)
@@ -141,9 +152,11 @@ public sealed class Hnm6Writer : IVideoContainerWriter<Hnm6Writer> {
       throw new InvalidOperationException("The HNM6 writer has already been finished.");
 
     this._FinishGroup();
+    if (this._terminator)
+      this._WriteUInt32(0);
     this._finished = true;
     BinaryPrimitives.WriteUInt32LittleEndian(this._header.AsSpan(12), checked((uint)this._output.Length));
-    BinaryPrimitives.WriteUInt32LittleEndian(this._header.AsSpan(16), checked((uint)(this._group + 1)));
+    BinaryPrimitives.WriteUInt32LittleEndian(this._header.AsSpan(16), this._frameCount);
     this._header.CopyTo(this._output.GetBuffer(), 0);
     return this._output.ToArray();
   }
