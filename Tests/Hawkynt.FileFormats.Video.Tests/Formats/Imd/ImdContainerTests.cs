@@ -117,6 +117,56 @@ public sealed class ImdContainerTests {
     Assert.That(packets[1].Data.ToArray(), Is.EqualTo(new byte[] { 2, 7, 8 }));
   }
 
+  [Test]
+  [Category("Unit")]
+  public void ExtendedLengthAndPaletteCommandsRetainTheCompletePalette() {
+    var payload = new byte[4 + 768 + 6 + 3 + 2];
+    _Word(payload, 0, 0xFFF4);
+    payload[4 + 3] = 63;
+    _Word(payload, 772, 0xFFFC);
+    BinaryPrimitives.WriteUInt32LittleEndian(payload.AsSpan(774), 1);
+    payload[778] = 2;
+    payload[779] = 1;
+    payload[780] = 0;
+    var file = _File(2, 0, payload);
+    var packets = ImdContainer.ReadPackets(ImdContainer.FromBytes(file)).ToArray();
+    Assert.That(packets[0].Data.ToArray(), Is.EqualTo(new byte[] { 2, 1, 0 }));
+    Assert.That(packets[0].ContainerPrivateData.Length, Is.EqualTo(784));
+    Assert.That(packets[0].ContainerPrivateData.Span[19], Is.EqualTo(63));
+    Assert.That(packets[1].Data.IsEmpty, Is.True);
+  }
+
+  [TestCase(0xFFF1)]
+  [TestCase(0xFFF2)]
+  [TestCase(0xFFF3)]
+  [Category("Unit")]
+  public void FlowBreakConsumesOnlyItsDeclaredBytes(int command) {
+    byte[] prefix = command switch {
+      0xFFF1 => [0xF1, 0xFF],
+      0xFFF2 => [0xF2, 0xFF, 2, 0, 0xA1, 0xB2],
+      _ => [0xF3, 0xFF, 2, 0, 0, 0, 0xA1, 0xB2],
+    };
+    var file = _File(2, 0, [0xF0, 0xFF, 0xAA, 0xBB, ..prefix, 1, 0, 2, 7, 8]);
+    var packets = ImdContainer.ReadPackets(ImdContainer.FromBytes(file)).ToArray();
+    Assert.That(packets[0].Data.IsEmpty, Is.True);
+    Assert.That(packets[1].Data.ToArray(), Is.EqualTo(new byte[] { 2, 7, 8 }));
+  }
+
+  [TestCase(false)]
+  [TestCase(true)]
+  [Category("Unit")]
+  public void BufferHintsDoNotControlAllocation(bool extended) {
+    var file = _File(2, 0x20, [1, 0, 2, 7, 8, 0, 0]);
+    if (extended) {
+      BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(788), uint.MaxValue);
+      BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(792), uint.MaxValue);
+    } else {
+      _Word(file, 786, ushort.MaxValue);
+      _Word(file, 788, ushort.MaxValue);
+    }
+    Assert.That(ImdContainer.ReadPackets(ImdContainer.FromBytes(file)).Count(), Is.EqualTo(2));
+  }
+
   private static byte[] _File(byte version, byte features, byte[] payload, int extra = 0) {
     var file = new byte[816 + payload.Length + extra];
     file[2] = version;
