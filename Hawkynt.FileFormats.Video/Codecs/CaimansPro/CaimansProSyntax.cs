@@ -36,12 +36,14 @@ internal sealed class CaimansProSyntax(ReadOnlyMemory<byte> data) {
     => plane == 0 ? (0, width, height)
       : (plane == 1 ? 0x9600 : 0xa200, (width + 3) / 4, (height + 3) / 4);
 
-  internal static byte[] Descramble(ReadOnlySpan<byte> packet) {
+  internal static byte[] DescramblePrefix(ReadOnlySpan<byte> packet) {
     Require(packet.Length >= 36, "obfuscated picture header");
-    var copy = packet.ToArray();
+    // Only the first four words after the start code are changed. A lengthless
+    // chunk may hold many pictures, so copying the whole remainder is wasteful.
+    var copy = packet[..20].ToArray();
     for (var i = 0; i < 4; ++i) {
       var word = BinaryPrimitives.ReadUInt32LittleEndian(copy.AsSpan(4 + 4 * i));
-      var other = BinaryPrimitives.ReadUInt32LittleEndian(copy.AsSpan(4 + 4 * (7 - i)));
+      var other = BinaryPrimitives.ReadUInt32LittleEndian(packet[(4 + 4 * (7 - i))..]);
       BinaryPrimitives.WriteUInt32LittleEndian(copy.AsSpan(4 + 4 * i), ((word >> 16) | (word << 16)) ^ other);
     }
     return copy;
@@ -200,9 +202,13 @@ internal sealed class CaimansProSyntax(ReadOnlyMemory<byte> data) {
 
   internal ref struct Bits {
     private readonly ReadOnlySpan<byte> _bytes;
+    private readonly ReadOnlySpan<byte> _prefix;
     private int _position;
 
-    internal Bits(ReadOnlySpan<byte> bytes) => this._bytes = bytes;
+    internal Bits(ReadOnlySpan<byte> bytes, ReadOnlySpan<byte> prefix = default) {
+      this._bytes = bytes;
+      this._prefix = prefix;
+    }
     internal readonly int Position => this._position;
 
     internal readonly uint Peek(int count) {
@@ -210,8 +216,11 @@ internal sealed class CaimansProSyntax(ReadOnlyMemory<byte> data) {
       for (var i = 0; i < count; ++i) {
         var bit = (long)this._position + i;
         value <<= 1;
-        if (bit < (long)this._bytes.Length * 8)
-          value |= (uint)((this._bytes[(int)(bit >> 3)] >> (7 - ((int)bit & 7))) & 1);
+        if (bit < (long)this._bytes.Length * 8) {
+          var index = (int)(bit >> 3);
+          var sample = index < this._prefix.Length ? this._prefix[index] : this._bytes[index];
+          value |= (uint)((sample >> (7 - ((int)bit & 7))) & 1);
+        }
       }
       return value;
     }
