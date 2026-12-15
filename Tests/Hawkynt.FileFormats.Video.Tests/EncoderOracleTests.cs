@@ -52,6 +52,62 @@ namespace Hawkynt.FileFormats.Video.Tests;
 [Category("Conformance")]
 public sealed class EncoderOracleTests {
 
+  [TestCase(320, 200)]
+  [TestCase(640, 480)]
+  [Category("ExternalTool")]
+  public void Hnm4PacketCopyPreservesPixelsAndPaletteChanges(int width, int height) {
+    FFmpegOracle.RequireAvailable();
+
+    // A literal-only IZ bitstream: each all-one 32-bit control word precedes
+    // 32 palette indices. Two frames reuse index zero but change its colour.
+    var raster = new byte[width * height / 32 * 36 + 4];
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(raster, (ushort)width);
+    raster[2] = (byte)(height & 255);
+    raster[3] = 0xfe;
+    for (var at = 4; at < raster.Length; at += 36)
+      raster.AsSpan(at, 4).Fill(255);
+
+    static byte[] Chunk(string tag, byte[] payload) {
+      var chunk = new byte[8 + payload.Length];
+      System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(chunk, (uint)chunk.Length);
+      chunk[4] = (byte)tag[0];
+      chunk[5] = (byte)tag[1];
+      payload.CopyTo(chunk, 8);
+      return chunk;
+    }
+
+    var header = new byte[64];
+    "HNM4"u8.CopyTo(header);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(8), (ushort)width);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(10), (ushort)height);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(28), (uint)(width * height));
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("HNM4"),
+      Width = width, Height = height, TimeBase = new Rational(1, 24), ContainerPrivateData = header,
+    };
+    var packets = new CodedPacket[] {
+      new(0, Chunk("PL", [0, 1, 63, 0, 0, 255, 255]), 0, 0, ContainerPrivateData: new byte[] { 0, 0 }),
+      new(0, Chunk("IZ", raster), 0, 0, IsKeyFrame: true, ContainerPrivateData: new byte[] { 0, 1 }),
+      new(0, Chunk("PL", [0, 1, 0, 63, 0, 255, 255]), 1, 1, ContainerPrivateData: new byte[] { 0, 0 }),
+      new(0, Chunk("IZ", raster), 1, 1, IsKeyFrame: true, ContainerPrivateData: new byte[] { 0, 1 }),
+    };
+    var expected = new byte[width * height * 6];
+    for (var at = 0; at < width * height * 3; at += 3) {
+      expected[at] = 252;
+      expected[width * height * 3 + at + 1] = 252;
+    }
+
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".hnm");
+    try {
+      File.WriteAllBytes(path, VideoIO.Mux<FileFormat.Hnm4.Hnm4Writer>([stream], packets));
+      var (decoded, output, pixels) = FFmpegOracle.TryDecodePictures(path, width, height, 2, "hnm");
+      Assert.That(decoded, Is.True, output);
+      Assert.That(pixels, Is.EqualTo(expected));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
   [TestCase(8, 3, "bayer_gbrg8")]
