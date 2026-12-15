@@ -52,6 +52,54 @@ namespace Hawkynt.FileFormats.Video.Tests;
 [Category("Conformance")]
 public sealed class EncoderOracleTests {
 
+  [Test]
+  [Category("ExternalTool")]
+  public void DelphineCinMode9PixelsMatchFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    const int width = 3, height = 5, frames = 2;
+    var encoder = FileFormat.Codecs.DelphineCinVideoEncoder.Create(new() {
+      Index = 0, Kind = MediaStreamKind.Video, Width = width, Height = height,
+    });
+    var expected = new List<byte>();
+    // Minimal native test wrapper; production demux/mux is tracked separately in #1236.
+    using var file = new MemoryStream();
+    using var writer = new BinaryWriter(file);
+    writer.Write(0x55AA0000u);
+    writer.Write((uint)(width * height * 2 + 768));
+    writer.Write((ushort)width);
+    writer.Write((ushort)height);
+    writer.Write(22050u);
+    writer.Write((byte)16);
+    writer.Write((byte)0);
+    writer.Write((ushort)0);
+    for (var i = 0; i < frames; ++i) {
+      var rgb = new byte[width * height * 3];
+      new Random(1235 + i).NextBytes(rgb);
+      expected.AddRange(rgb);
+      Assert.That(encoder.TryEncode(new RawImage {
+        Width = width, Height = height, Format = PixelFormat.Rgb24, PixelData = rgb,
+      }, i, out var packet), Is.True);
+      var data = packet.Data.Span;
+      writer.Write(data[3]);
+      writer.Write((byte)0);
+      writer.Write((ushort)256);
+      writer.Write((uint)(data.Length - 772));
+      writer.Write(0u);
+      writer.Write(0xAA55AA55u);
+      writer.Write(data[4..]);
+    }
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".cin");
+    try {
+      File.WriteAllBytes(path, file.ToArray());
+      var (decoded, output, pixels) = FFmpegOracle.TryDecodePicturesAs(path, width, height, frames, "rgb24", width * height * 3);
+      Assert.That(decoded, Is.True, output);
+      Assert.That(pixels, Is.EqualTo(expected.ToArray()));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
+
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
   [TestCase(8, 3, "bayer_gbrg8")]
