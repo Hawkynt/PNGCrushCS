@@ -12658,27 +12658,3 @@ Writes coded packets into one container and returns the finished file.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
