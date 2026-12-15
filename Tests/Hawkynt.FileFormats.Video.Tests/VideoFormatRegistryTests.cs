@@ -273,12 +273,29 @@ public sealed class VideoFormatRegistryTests {
   [Test]
   [Category("Unit")]
   public void EveryContainerWithAMuxerCanBeWrittenByNameAtRunTime() {
-    // Every container the README ticks Mux for has a writer type, and the generator joins each to
-    // its reader; a container without one would leave this list.
-    var unwritable = VideoFormatRegistry.AllFormats.Where(static e => !e.SupportsWrite).Select(static e => e.Name).ToList();
+    // The generator emits a separate enum member for each writer. A reader alone does not
+    // promise muxing: a playback-only container such as VID1 must not appear in WritableFormats.
+    var expected = VideoFormatRegistry.AllFormats
+      .Where(static e => Enum.IsDefined(typeof(VideoFormat), e.Name + "Writer"))
+      .Select(static e => e.Format).ToArray();
+    var attached = VideoFormatRegistry.AllFormats
+      .Where(static e => e.SupportsWrite).Select(static e => e.Format).ToArray();
     Assert.Multiple(() => {
-      Assert.That(unwritable, Is.Empty);
-      Assert.That(VideoFormatRegistry.WritableFormats.Count(), Is.EqualTo(VideoFormatRegistry.AllFormats.Count()));
+      Assert.That(attached, Is.EquivalentTo(expected));
+      Assert.That(VideoFormatRegistry.WritableFormats.Select(static e => e.Format), Is.EquivalentTo(expected));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void ReadOnlyVid1CannotBeMuxedByNameAtRunTime() {
+    var entry = VideoFormatRegistry.GetEntry(VideoFormat.Vid1);
+    Assert.That(entry, Is.Not.Null);
+    Assert.Multiple(() => {
+      Assert.That(entry!.SupportsWrite, Is.False);
+      Assert.That(VideoFormatRegistry.WritableFormats.Select(static e => e.Format), Does.Not.Contain(VideoFormat.Vid1));
+      var failure = Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.Mux(VideoFormat.Vid1, [], []));
+      Assert.That(failure!.Message, Does.Contain("Vid1"));
     });
   }
 
