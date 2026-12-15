@@ -1,0 +1,97 @@
+using System;
+using System.Buffers.Binary;
+using System.IO;
+using System.Linq;
+using FileFormat.Core;
+using FileFormat.Xanth;
+
+namespace Hawkynt.FileFormats.Video.Tests.Formats.Xanth;
+
+[TestFixture]
+public sealed class XanthContainerTests {
+
+  // DCL binary literal mode, dictionary parameter 4, followed by the published blast example.
+  private static readonly byte[] _Picture = [0, 4, 0x82, 0x24, 0x25, 0x8f, 0x80, 0x7f];
+
+  private static byte[] _File() {
+    var second = 24 + 4 + 768 + _Picture.Length;
+    var file = new byte[second + _Picture.Length];
+    BinaryPrimitives.WriteUInt32LittleEndian(file, 24);
+    file[4] = 1;
+    file[5] = 0x13;
+    BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(6), 13);
+    BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(8), 1);
+    file[10] = 0x12;
+    file[11] = 0x34;
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(12), (uint)second);
+    file[17] = 3;
+    BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(18), 13);
+    BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(20), 1);
+    file[24] = 7;
+    file[26] = 9;
+    file[28] = 63;
+    _Picture.CopyTo(file, second - _Picture.Length);
+    _Picture.CopyTo(file, second);
+    return file;
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void IndexedPicturesPreservePaletteCoordinatesAndOpaquePayloads() {
+    var file = _File();
+    var container = XanthContainer.FromBytes(file);
+    var stream = XanthContainer.Streams(container).Single();
+    var packets = XanthContainer.ReadPackets(container).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(XanthContainer.MatchesSignature(file), Is.True);
+      Assert.That(stream.CodecId, Is.EqualTo("xanth"));
+      Assert.That(stream.Width, Is.EqualTo(13));
+      Assert.That(stream.Height, Is.EqualTo(1));
+      Assert.That(stream.DeclaredFrameCount, Is.EqualTo(2));
+      Assert.That(stream.TimeBase.IsKnown, Is.False);
+      Assert.That(packets, Has.Length.EqualTo(2));
+      Assert.That(packets[0].Data.ToArray(), Is.EqualTo(_Picture));
+      Assert.That(packets[1].Data.ToArray(), Is.EqualTo(_Picture));
+      Assert.That(packets[0].ContainerPrivateData.Length, Is.EqualTo(780));
+      Assert.That(packets[0].ContainerPrivateData.Span[12], Is.EqualTo(63));
+      Assert.That(packets[1].ContainerPrivateData.Length, Is.EqualTo(8));
+      Assert.That(packets[0].PresentationTimestamp, Is.Null);
+    });
+    Assert.That(VideoIO.Mux<XanthWriter>([stream], packets), Is.EqualTo(file));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void BrokenIndexIsRejected() {
+    var file = _File();
+    file[0] ^= 1;
+    Assert.That(XanthContainer.MatchesSignature(file), Is.Not.True);
+    Assert.Throws<InvalidDataException>(() => XanthContainer.FromBytes(file));
+    file = _File();
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(12), 24);
+    Assert.Throws<InvalidDataException>(() => XanthContainer.FromBytes(file));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void LaterTruncatedRecordDoesNotHideEarlierPacket() {
+    var file = _File()[..^(_Picture.Length - 1)];
+    var container = XanthContainer.FromBytes(file);
+    using var packets = XanthContainer.ReadPackets(container).GetEnumerator();
+    Assert.That(packets.MoveNext(), Is.True);
+    Assert.That(packets.Current.Data.ToArray(), Is.EqualTo(_Picture));
+    Assert.Throws<InvalidDataException>(() => packets.MoveNext());
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void ForeignAndTimedPacketsAreRefused() {
+    var container = XanthContainer.FromBytes(_File());
+    var stream = XanthContainer.Streams(container).Single();
+    var packet = XanthContainer.ReadPackets(container).First();
+    var writer = XanthWriter.Create([stream], VideoMetadata.Empty);
+    Assert.Throws<InvalidDataException>(() => writer.WritePacket(packet with { PresentationTimestamp = 1 }));
+    Assert.Throws<InvalidDataException>(() => writer.WritePacket(packet with { StreamIndex = 1 }));
+    Assert.Throws<InvalidDataException>(() => writer.WritePacket(packet with { ContainerPrivateData = default }));
+  }
+}
