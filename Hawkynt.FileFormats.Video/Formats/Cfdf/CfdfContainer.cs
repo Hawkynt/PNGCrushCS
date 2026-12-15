@@ -9,7 +9,7 @@ namespace FileFormat.Cfdf;
 
 /// <summary>CyberFlix DreamFactory indexed movie and sound resources. Reads linear v4 and D5
 /// timelines and independent D5 sounds without decoding their compressed contents.</summary>
-/// <remarks>Engine-driven branching and earlier movie audio scheduling are not implemented.
+/// <remarks>Engine-driven branching is not implemented.
 /// See cfdf-format.md for the resource layout and its provenance.</remarks>
 [FormatMimeType("video/x-cfdf")]
 public sealed partial class CfdfContainer : IVideoContainerReader<CfdfContainer> {
@@ -166,7 +166,11 @@ public sealed partial class CfdfContainer : IVideoContainerReader<CfdfContainer>
     var countAt = prototype ? 0 : 0x18;
     var dimensions = prototype ? 0x0a : 0x22;
     var frames = new List<CodedPacket>();
-    var sounds = new HashSet<int>();
+    var sounds = new SortedDictionary<int, MovieSound>();
+    var effects = new List<MovieEffect>();
+    var playlists = new List<MoviePlaylist>();
+    var used = new HashSet<int>();
+    long effectEnd = 0;
     var visited = new HashSet<int>();
     ReadOnlyMemory<byte> initialPalette = default;
     long timestamp = 0;
@@ -192,13 +196,32 @@ public sealed partial class CfdfContainer : IVideoContainerReader<CfdfContainer>
       if (initialPalette.IsEmpty)
         initialPalette = palette;
 
-      var groupCount = _U16(h, countAt + 2, bigEndian) + _U16(h, countAt + 4, bigEndian);
+      var groupA = _U16(h, countAt + 2, bigEndian);
+      var groupB = _U16(h, countAt + 4, bigEndian);
+      var groupCount = groupA + groupB;
       if (segment + 1L + groupCount > resources.Length)
         throw new InvalidDataException("CFDF early movie sound groups exceed its resource table.");
-      for (var i = 1; i <= groupCount; ++i)
-        sounds.Add(segment + i);
-      if (_U16(h, prototype ? 0x1c : 0x34, bigEndian) != 0)
-        throw new NotSupportedException("CFDF early movie sound playlist is not supported.");
+      for (var i = 1; i <= groupCount; ++i) {
+        var id = segment + i;
+        if (!sounds.ContainsKey(id))
+          sounds.Add(id, _EarlySound(resources, id, prototype, bigEndian));
+      }
+      var selectors = _U16(h, prototype ? 0x1c : 0x34, bigEndian);
+      if (selectors > 64)
+        throw new InvalidDataException("CFDF early movie playlist has too many selectors.");
+      if (selectors != 0) {
+        var sequence = new MovieSound[selectors];
+        for (var i = 0; i < selectors; ++i) {
+          var selector = _U16(h, (prototype ? 0x822 : 0x83e) + 2 * i, bigEndian);
+          if (selector == 0 || selector > groupB)
+            throw new InvalidDataException("CFDF early movie playlist selector is out of range.");
+          var id = segment + groupA + selector;
+          sequence[i] = sounds[id];
+          used.Add(id);
+        }
+        var loop = prototype ? 0u : _U32(h, 0x8be, bigEndian);
+        playlists.Add(new(sequence, timestamp, loop < sequence.Length ? (int)loop : -1));
+      }
 
       var count = _U16(h, countAt, bigEndian);
       if (frames.Count + count > _MAX_RESOURCES)
@@ -206,11 +229,30 @@ public sealed partial class CfdfContainer : IVideoContainerReader<CfdfContainer>
       var floor = _Ticks(_U32(h, dimensions + 4, bigEndian), 1);
       for (var i = 0; i < count; ++i) {
         var entry = h.Slice(table + i * 80, 80);
-        if (_U32(entry, 0x20, bigEndian) != 0 || (_U16(entry, 0x1a, bigEndian) & 1) != 0)
-          throw new NotSupportedException("CFDF early movie sound trigger or hold is not supported.");
+        var selector = unchecked((int)_U32(entry, 0x20, bigEndian));
         var pictureId = unchecked((int)_U32(entry, 0x1c, bigEndian));
         var picture = _Resource(resources, segment + (long)pictureId, 4);
         var duration = Math.Max(floor, _Ticks(_U32(entry, 2, bigEndian), 0));
+        if (selector != 0) {
+          var id = selector < 0 ? (prototype ? 0L : segment) - selector : segment + (long)selector;
+          if (selector > groupA || id <= 0 || id >= resources.Length)
+            throw new InvalidDataException("CFDF early movie sound selector is out of range.");
+          var soundId = (int)id;
+          if (!sounds.TryGetValue(soundId, out var sound)) {
+            sound = _EarlySound(resources, soundId, prototype, bigEndian);
+            sounds.Add(soundId, sound);
+          }
+          if (effects.Count != 0)
+            effects[^1] = effects[^1] with { StopTicks = timestamp };
+          effectEnd = timestamp + (sound.Samples * 60 + sound.Rate - 1) / sound.Rate;
+          effects.Add(new(sound, timestamp, effectEnd));
+          used.Add(soundId);
+        }
+        if ((_U16(entry, 0x1a, bigEndian) & 1) != 0) {
+          if (effectEnd - timestamp > int.MaxValue)
+            throw new InvalidDataException("CFDF early movie hold exceeds the supported duration.");
+          duration = Math.Max(duration, (int)Math.Max(0, effectEnd - timestamp));
+        }
         var geometry = new byte[16 + (i == 0 ? palette.Length : 0)];
         BinaryPrimitives.WriteUInt16LittleEndian(geometry.AsSpan(4), ht);
         BinaryPrimitives.WriteUInt16LittleEndian(geometry.AsSpan(6), w);
@@ -231,11 +273,20 @@ public sealed partial class CfdfContainer : IVideoContainerReader<CfdfContainer>
     }
 
     _AddVideo(frames, width, height, timestamp, "cfdf_video", initialPalette, bigEndian);
-    foreach (var id in sounds.OrderBy(i => i))
-      _AddLegacySound(_Resource(resources, id, prototype ? 3 : 0x30), id, prototype, bigEndian);
+    foreach (var effect in effects)
+      _AddMovieAudio([effect.Sound], effect.Sound.Name, effect.StartTicks, effect.StopTicks, -1);
+    for (var i = 0; i < playlists.Count; ++i) {
+      var playlist = playlists[i];
+      _AddMovieAudio(playlist.Sounds, "Background", playlist.StartTicks,
+        i + 1 < playlists.Count ? playlists[i + 1].StartTicks : timestamp, playlist.LoopIndex);
+    }
+    foreach (var (id, sound) in sounds)
+      if (!used.Contains(id))
+        _AddMovieAudio([sound], sound.Name, 0, null, -1);
   }
 
-  private void _AddLegacySound(ReadOnlyMemory<byte> resource, int id, bool prototype, bool bigEndian) {
+  private static MovieSound _EarlySound(ReadOnlyMemory<byte>[] resources, int id, bool prototype, bool bigEndian) {
+    var resource = _Resource(resources, id, prototype ? 3 : 0x30);
     var h = resource.Span;
     var codec = prototype ? 1 : _U16(h, 0x1a, bigEndian);
     var rate = prototype ? (bigEndian ? 22255u : 22050u) : _U32(h, 0x1c, bigEndian);
@@ -249,17 +300,7 @@ public sealed partial class CfdfContainer : IVideoContainerReader<CfdfContainer>
     if (prototype && samples != _U16(h, 0, bigEndian) * 370L
       && samples != _U16(h, 0, !bigEndian) * 370L)
       throw new InvalidDataException($"CFDF prototype sound {id} duration disagrees with its control stream.");
-    if (_packets.Count >= _MAX_RESOURCES)
-      throw new InvalidDataException("CFDF has too many packets.");
-
-    var index = _streams.Count;
-    _streams.Add(new() {
-      Index = index, Kind = MediaStreamKind.Audio, CodecId = codec == 1 ? "adpcm_cfdf" : "cfdf_dpcm",
-      Codec = CodecTag.FromCharacters(codec == 1 ? "CFDA" : "CFDD"),
-      Channels = 1, SampleRate = (int)rate, TimeBase = new(1, rate),
-      CodecPrivateData = new byte[] { 1 }, Name = $"Sound {id}",
-    });
-    _packets.Add(new(index, data, 0, 0, samples, true));
+    return new(id, $"Sound {id}", data, codec, (int)rate, samples, false);
   }
 
   private void _ReadV4(ReadOnlyMemory<byte>[] resources, bool bigEndian) {

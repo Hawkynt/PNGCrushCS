@@ -436,6 +436,32 @@ public sealed class CfdfContainerTests {
     Assert.That(CfdfContainer.ReadPackets(reader).Single().Data.ToArray(), Is.EqualTo(new byte[] { 4, 5 }));
   }
 
+  [Test]
+  [Category("Unit")]
+  public void RevisionOneMovieSchedulesGroupSelectorsAndHold() {
+    var head = new byte[0x8c2 + 2 * 80];
+    _Put32(head, 0, 0x10000);
+    _Put16(head, 0x18, 2);
+    _Put16(head, 0x1a, 1);
+    _Put16(head, 0x1c, 1);
+    _Put16(head, 0x22, 8);
+    _Put16(head, 0x24, 16);
+    _Put32(head, 0x26, 2);
+    _Put16(head, 0x34, 1);
+    _Put16(head, 0x83e, 1);
+    _Put32(head, 0x8c2 + 0x1c, 3);
+    _Put32(head, 0x8c2 + 0x20, 1);
+    _Put16(head, 0x8c2 + 0x1a, 1);
+    _Put32(head, 0x8c2 + 80 + 0x1c, 3);
+    var reader = CfdfContainer.FromBytes(_File("LPPALPPA"u8, head,
+      _LegacySound(new byte[1470], 2), _LegacySound(new byte[500], 2), [8, 0, 16, 0]));
+    Assert.Multiple(() => {
+      Assert.That(CfdfContainer.ReadPackets(reader, 0).Select(p => p.Duration), Is.EqualTo(new long?[] { 4, 2 }));
+      Assert.That(CfdfContainer.ReadPackets(reader, 1).Single().Duration, Is.EqualTo(1470));
+      Assert.That(CfdfContainer.ReadPackets(reader, 2).Select(p => p.Duration), Is.EqualTo(new long?[] { 500, 500, 500, 500, 205 }));
+    });
+  }
+
   private static byte[] _D5(ReadOnlySpan<byte> tag, int length) {
     var result = new byte[length];
     _Put32(result, 0, 0x50000);
