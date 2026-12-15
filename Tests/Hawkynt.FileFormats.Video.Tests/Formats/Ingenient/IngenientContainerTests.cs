@@ -238,7 +238,7 @@ public sealed class IngenientContainerTests {
         Assert.That(stream.GetProperty("codec_type").GetString(), Is.EqualTo("video"));
         Assert.That(stream.GetProperty("width").GetInt32(), Is.EqualTo(info.Width));
         Assert.That(stream.GetProperty("height").GetInt32(), Is.EqualTo(info.Height));
-        Assert.That(stream.GetProperty("r_frame_rate").GetString(), Is.EqualTo("25/1"));
+        Assert.That(stream.GetProperty("avg_frame_rate").GetString(), Is.EqualTo("25/1"));
         Assert.That(stream.GetProperty("time_base").GetString(), Is.EqualTo("1/1200000"));
       });
 
