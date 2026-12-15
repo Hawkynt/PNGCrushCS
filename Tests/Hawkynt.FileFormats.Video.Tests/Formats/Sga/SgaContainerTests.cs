@@ -1,0 +1,73 @@
+using System;
+using System.Buffers.Binary;
+using System.IO;
+using System.Linq;
+using FileFormat.Core;
+using FileFormat.Sga;
+
+namespace Hawkynt.FileFormats.Video.Tests.Formats.Sga;
+
+[TestFixture]
+public sealed class SgaContainerTests {
+
+  private static byte[] _Chunk(byte type, int dataLength) {
+    var chunk = new byte[12 + dataLength];
+    chunk[0] = type;
+    BinaryPrimitives.WriteUInt16BigEndian(chunk.AsSpan(2), (ushort)(8 + dataLength));
+    if (type == 0xA1) {
+      BinaryPrimitives.WriteUInt16BigEndian(chunk.AsSpan(8), 1024);
+      chunk[10] = 1;
+    } else {
+      chunk[9] = 1;
+      chunk[10] = 2;
+      chunk[11] = 3;
+    }
+    chunk.AsSpan(12).Fill(0x55);
+    return chunk;
+  }
+
+  [Test]
+  public void SectorlessVideoAndAudioPreserveCodedBytesAndClock() {
+    var video = _Chunk(0xC1, 120);
+    var audio = _Chunk(0xA1, 40);
+    byte[] file = [..video, ..audio];
+    var container = SgaContainer.FromBytes(file);
+    var streams = SgaContainer.Streams(container);
+    var packets = SgaContainer.ReadPackets(container).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(VideoFormatRegistry.Detect(file), Is.EqualTo(VideoFormat.Sga));
+      Assert.That(streams[0].Width, Is.EqualTo(16));
+      Assert.That(streams[0].Height, Is.EqualTo(24));
+      Assert.That(streams[1].SampleRate, Is.EqualTo(16276));
+      Assert.That(streams[1].Channels, Is.EqualTo(1));
+      Assert.That(packets[0].Data.ToArray(), Is.EqualTo(video));
+      Assert.That(packets[1].Data.ToArray(), Is.EqualTo(audio[12..]));
+      Assert.That(packets[1].ContainerPrivateData.ToArray(), Is.EqualTo(audio[..12]));
+      Assert.That(packets[1].Duration, Is.EqualTo(40));
+      Assert.That(VideoIO.Mux<SgaWriter>(streams, packets), Is.EqualTo(file));
+    });
+    file[0] ^= 0x10;
+    Assert.That(SgaContainer.MatchesSignature(file), Is.Not.True);
+  }
+
+  [Test]
+  public void ClassicSectorContinuationIsNotPartOfThePacket() {
+    var video = _Chunk(0xC6, 2200);
+    var file = new byte[4096];
+    video.AsSpan(0, 2048).CopyTo(file);
+    BinaryPrimitives.WriteUInt16BigEndian(file.AsSpan(2048), (ushort)(video.Length - 2048));
+    video.AsSpan(2048).CopyTo(file.AsSpan(2050));
+    var packet = SgaContainer.ReadPackets(SgaContainer.FromBytes(file)).Single();
+    Assert.That(packet.Data.ToArray(), Is.EqualTo(video));
+  }
+
+  [Test]
+  public void TruncatedChunkFailsAfterCompletePrecedingPacket() {
+    var video = _Chunk(0xC1, 120);
+    byte[] file = [..video, .._Chunk(0xC8, 80)[..20]];
+    using var packets = SgaContainer.ReadPackets(SgaContainer.FromBytes(file)).GetEnumerator();
+    Assert.That(packets.MoveNext(), Is.True);
+    Assert.That(packets.Current.Data.ToArray(), Is.EqualTo(video));
+    Assert.Throws<InvalidDataException>(() => packets.MoveNext());
+  }
+}
