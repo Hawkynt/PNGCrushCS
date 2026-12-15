@@ -12,7 +12,7 @@ public sealed class Defcon5ContainerTests {
 
   private static byte[] _Picture() => [1, 0, 0, 255, 0, .. Enumerable.Repeat((byte)1, 60)];
 
-  private static byte[] _File(bool audio = true) {
+  internal static byte[] CreateFixture(bool audio = true) {
     byte[] first = [0, 0, 0, 0, .. (audio ? new byte[] { 11, 12, 13, 14 } : []), .. _Picture()];
     byte[] second = [1, 0, 1, 0, 0, 63, 0, .. (audio ? new byte[] { 21, 22, 23, 24 } : []), .. _Picture()];
     return [
@@ -27,7 +27,7 @@ public sealed class Defcon5ContainerTests {
   [TestCase(false)]
   [Category("Unit")]
   public void GivenTwoRecords_WhenDemuxedAndRemuxed_ThenEveryByteIsPreserved(bool audio) {
-    var file = _File(audio);
+    var file = CreateFixture(audio);
     var container = Defcon5Container.FromBytes(file);
     var streams = Defcon5Container.Streams(container);
     var video = streams[0];
@@ -66,7 +66,7 @@ public sealed class Defcon5ContainerTests {
   [Test]
   [Category("Unit")]
   public void GivenPaletteChange_WhenDecoded_ThenOnlyTheNextFrameChanges() {
-    var container = Defcon5Container.FromBytes(_File());
+    var container = Defcon5Container.FromBytes(CreateFixture());
     var stream = Defcon5Container.Streams(container)[0];
     var decoder = VideoFormatRegistry.CreateDecoder(stream);
     var packets = Defcon5Container.ReadPackets(container).Where(p => p.StreamIndex == 0).ToArray();
@@ -81,7 +81,7 @@ public sealed class Defcon5ContainerTests {
   [Test]
   [Category("Unit")]
   public void GivenTruncatedFinalRecord_WhenWalking_ThenEarlierRecordSurvives() {
-    var container = Defcon5Container.FromBytes(_File()[..^1]);
+    var container = Defcon5Container.FromBytes(CreateFixture()[..^1]);
     using var packets = Defcon5Container.ReadPackets(container).GetEnumerator();
     Assert.That(packets.MoveNext(), Is.True);
     Assert.That(packets.Current.Data.ToArray(), Is.EqualTo(new byte[] { 11, 12, 13, 14 }));
@@ -97,20 +97,20 @@ public sealed class Defcon5ContainerTests {
   [TestCase(24)]
   [Category("Unit")]
   public void IncompleteHeaderOrTableIsRejected(int length)
-    => Assert.Throws<InvalidDataException>(() => Defcon5Container.FromBytes(_File()[..length]));
+    => Assert.Throws<InvalidDataException>(() => Defcon5Container.FromBytes(CreateFixture()[..length]));
 
   [Test]
   [Category("Unit")]
   public void InvalidPaletteRangeAndEmptyRecordAreRejected() {
-    var file = _File();
+    var file = CreateFixture();
     file[12] = 255;
     file[14] = 2;
     Assert.Throws<InvalidDataException>(() => Defcon5Container.FromBytes(file));
-    file = _File();
+    file = CreateFixture();
     file[21] = 0;
     Assert.Throws<InvalidDataException>(() => Defcon5Container.FromBytes(file));
 
-    file = _File();
+    file = CreateFixture();
     file[25] = 255;
     file[27] = 2;
     var container = Defcon5Container.FromBytes(file);
@@ -120,7 +120,7 @@ public sealed class Defcon5ContainerTests {
   [Test]
   [Category("Unit")]
   public void ExtraStreamAndTrailingBytesAreRejected() {
-    var file = _File();
+    var file = CreateFixture();
     var streams = Defcon5Container.Streams(Defcon5Container.FromBytes(file));
     Assert.Throws<NotSupportedException>(() => Defcon5Writer.Create([.. streams, new() { Index = 2, Kind = MediaStreamKind.Audio }], VideoMetadata.Empty));
     var extra = Defcon5Container.FromBytes([.. file, 0]);
@@ -130,7 +130,7 @@ public sealed class Defcon5ContainerTests {
   [Test]
   [Category("Unit")]
   public void WriterRebuildsTableAndRefusesUnrepresentablePackets() {
-    var container = Defcon5Container.FromBytes(_File(false));
+    var container = Defcon5Container.FromBytes(CreateFixture(false));
     var streams = Defcon5Container.Streams(container);
     var packets = Defcon5Container.ReadPackets(container).ToArray();
     var output = VideoIO.Mux<Defcon5Writer>(streams, [packets[0]]);
@@ -149,10 +149,10 @@ public sealed class Defcon5ContainerTests {
   [Test]
   [Category("Unit")]
   public void AudioChunkLengthsCannotExceedTheRecord() {
-    var file = _File();
+    var file = CreateFixture();
     file[6] = 255;
     Assert.Throws<InvalidDataException>(() => Defcon5Container.FromBytes(file));
-    var container = Defcon5Container.FromBytes(_File());
+    var container = Defcon5Container.FromBytes(CreateFixture());
     var writer = Defcon5Writer.Create(Defcon5Container.Streams(container), VideoMetadata.Empty);
     var packets = Defcon5Container.ReadPackets(container).ToArray();
     Assert.Throws<InvalidDataException>(() => writer.WritePacket(packets[1]));
