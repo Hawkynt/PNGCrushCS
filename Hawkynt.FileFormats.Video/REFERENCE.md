@@ -10898,3 +10898,13 @@ Writes coded packets into one container and returns the finished file.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
+
+### Namespace `FileFormat.Usm`
+
+#### `UsmContainer`
+
+Implements `IVideoContainerReader<UsmContainer>` for CRID and USM channel headers and coded packets. Static `FromBytes`, `FromSpan`, `FromFile`, `Streams`, `ReadPackets`, and `Metadata` follow the standard container contract.
+
+#### `UsmWriter`
+
+Implements `IVideoContainerWriter<UsmWriter>` for unmasked packet-copy fixtures (`Create`, `WritePacket`, `Finish`). External conformance: none. See [wire contract](Formats/Usm/SPEC.md).
