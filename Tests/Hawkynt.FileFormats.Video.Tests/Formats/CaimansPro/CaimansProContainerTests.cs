@@ -58,6 +58,7 @@ public sealed class CaimansProContainerTests {
     const int terminal = 0x147354;
     const int audio = 0x1473e1;
     var rom = new byte[audio + 3];
+    rom[0xb2] = 0x96;
     // Synthetic resident image: root mode zero and one 20-bit value code, zero -> 77.
     rom.AsSpan(0x4f6c + 0x12c0 + 5 * 128, 128).Fill(1);
     rom[0x4f6c + 0x0e20] = 20;
