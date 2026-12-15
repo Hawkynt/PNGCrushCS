@@ -19,12 +19,14 @@ public sealed class UsmContainer : IVideoContainerReader<UsmContainer> {
     internal int Index = -1;
     internal bool SeenData;
     internal ReadOnlyMemory<byte> Private;
-    internal HashSet<long> KeyFrames = [];
+    internal Dictionary<long, int> IndexCandidates = new();
+    internal Dictionary<long, int> KeyFrames = new();
+    internal bool IsMpeg2;
   }
 
-  private UsmContainer(ReadOnlyMemory<byte> data, ulong? key = null) {
+  private UsmContainer(ReadOnlyMemory<byte> data, ulong? maskKey = null) {
     this._data = data;
-    this._mask = key is { } value ? new UsmMask(value) : null;
+    this._mask = maskKey is { } value ? new UsmMask(value) : null;
     if (MatchesSignature(data.Span) != true)
       throw new InvalidDataException("USM must start with CRID.");
     var first = UsmChunk.Read(data, 0);
@@ -62,19 +64,23 @@ public sealed class UsmContainer : IVideoContainerReader<UsmContainer> {
           track.Rate = chunk.Rate;
         if (chunk.Tag == "@SFA" && track.Header?.Number("audio_codec") == 2)
           track.Private = chunk.Payload;
+        if ((chunk.Tag is "@SFV" or "@ALP") && track.Header?.Number("mpeg_codec") == 1)
+          track.IsMpeg2 = _HasSequenceExtension(chunk.Payload.Span);
       } else if (chunk.Type == 3 && chunk.Payload.Span.StartsWith("@UTF"u8)) {
-        // Index frame numbers identify key frames; offsets are not trusted for random access.
+        // Keep only numeric index candidates, then validate them against actual packet boundaries.
         try {
           var table = new UsmUtf(chunk.Payload);
           if (table.Name == "VIDEO_SEEKINFO" && table.Count <= chunk.Payload.Length / 4)
             for (var i = 0; i < table.Count; ++i)
-              if (table.Value("ofs_frmid", i) != null && table.Number("ofs_frmid", i) >= 0)
-                track.KeyFrames.Add(table.Number("ofs_frmid", i));
+              if (table.Value("ofs_frmid", i) != null && table.Number("ofs_frmid", i) is >= 0 and var frame
+                  && table.Number("ofs_byte", i) is > 0 and <= int.MaxValue and var offset)
+                track.IndexCandidates.TryAdd(frame, (int)offset);
         } catch (Exception ex) when (ex is InvalidDataException or NotSupportedException) {
-          track.KeyFrames.Clear();
+          track.IndexCandidates.Clear();
         }
       }
     }
+    this._ValidateIndex();
     this._streams = new MediaStreamInfo[ordered.Count];
     for (var i = 0; i < ordered.Count; ++i) {
       var key = ordered[i];
@@ -123,28 +129,81 @@ public sealed class UsmContainer : IVideoContainerReader<UsmContainer> {
       var number = frameNumbers[track.Index]++;
       if (number == 0 && !track.Private.IsEmpty)
         continue;
-      long? timestamp = null;
-      if (chunk.Rate != 0 && track.Rate != 0) {
-        var ticks = (ulong)chunk.Time * track.Rate;
-        if (ticks % chunk.Rate != 0)
-          throw new NotSupportedException("USM packet clock changes to a rate not exactly representable in its stream time base.");
-        if (ticks / chunk.Rate > long.MaxValue)
-          throw new InvalidDataException("USM packet timestamp exceeds Int64.");
-        timestamp = (long)(ticks / chunk.Rate);
-      }
-      var payload = chunk.Payload;
-      if (container._mask is { } mask) {
-        if (chunk.Tag is "@SFV" or "@ALP")
-          payload = mask.Video(chunk.Payload, chunk.Padding);
-        else if (chunk.Tag == "@SFA" && track.Header?.Number("audio_codec") == 2)
-          payload = mask.Audio(chunk.Payload, chunk.Padding);
-      }
-      yield return new(track.Index, payload, timestamp, IsKeyFrame: track.KeyFrames.Contains(number));
+      yield return container._Packet(track, chunk, number);
     }
   }
 
   public static IEnumerable<CodedPacket> ReadPackets(UsmContainer container, int streamIndex)
     => ReadPackets(container).Where(p => p.StreamIndex == streamIndex);
+
+  /// <summary>Returns a key frame by its validated on-disk stream index and zero-based frame number.</summary>
+  public CodedPacket ReadKeyFrame(int streamIndex, long frameNumber) {
+    foreach (var track in this._tracks.Values)
+      if (track.Index == streamIndex && track.KeyFrames.TryGetValue(frameNumber, out var offset))
+        return this._Packet(track, UsmChunk.Read(this._data, offset), frameNumber);
+    throw new ArgumentOutOfRangeException(nameof(frameNumber), "USM has no validated key-frame index entry for that stream and frame.");
+  }
+
+  private CodedPacket _Packet(_Track track, UsmChunk chunk, long number) {
+    long? timestamp = null;
+    if (chunk.Rate != 0 && track.Rate != 0) {
+      var ticks = (ulong)chunk.Time * track.Rate;
+      if (ticks % chunk.Rate != 0)
+        throw new NotSupportedException("USM packet clock changes to a rate not exactly representable in its stream time base.");
+      if (ticks / chunk.Rate > long.MaxValue)
+        throw new InvalidDataException("USM packet timestamp exceeds Int64.");
+      timestamp = (long)(ticks / chunk.Rate);
+    }
+    var payload = chunk.Payload;
+    if (this._mask is { } mask) {
+      if (chunk.Tag is "@SFV" or "@ALP")
+        payload = mask.Video(chunk.Payload, chunk.Padding);
+      else if (chunk.Tag == "@SFA" && track.Header?.Number("audio_codec") == 2)
+        payload = mask.Audio(chunk.Payload, chunk.Padding);
+    }
+    return new(track.Index, payload, timestamp, IsKeyFrame: track.KeyFrames.ContainsKey(number));
+  }
+
+  private void _ValidateIndex() {
+    if (!this._tracks.Values.Any(t => t.IndexCandidates.Count != 0))
+      return;
+    var counts = new Dictionary<(string Tag, byte Channel), long>();
+    for (var at = 0; at < this._data.Length;) {
+      UsmChunk chunk;
+      try {
+        chunk = UsmChunk.Read(this._data, at);
+      } catch (InvalidDataException) {
+        break;
+      }
+      var offset = at;
+      at = chunk.Next;
+      if (chunk.Type != 0 || !this._tracks.TryGetValue((chunk.Tag, chunk.Channel), out var track))
+        continue;
+      var id = (chunk.Tag, chunk.Channel);
+      var ordinal = counts.GetValueOrDefault(id);
+      counts[id] = ordinal + 1;
+      if (track.IndexCandidates.TryGetValue(ordinal, out var expected) && expected == offset)
+        track.KeyFrames.TryAdd(ordinal, offset);
+    }
+    foreach (var track in this._tracks.Values)
+      track.IndexCandidates.Clear();
+  }
+
+  private static bool _HasSequenceExtension(ReadOnlySpan<byte> payload) {
+    // ISO/IEC 13818-2: sequence_extension follows a sequence header and has extension ID 1.
+    var sequence = payload.IndexOf(new byte[] { 0, 0, 1, 0xB3 });
+    if (sequence < 0)
+      return false;
+    for (var i = sequence + 4; i <= payload.Length - 5; ++i) {
+      if (payload[i] != 0 || payload[i + 1] != 0 || payload[i + 2] != 1)
+        continue;
+      if (payload[i + 3] == 0x00)
+        return false;
+      if (payload[i + 3] == 0xB5 && (payload[i + 4] >> 4) == 1)
+        return true;
+    }
+    return false;
+  }
 
   private static bool _Known(string tag) => tag is "@SFV" or "@SFA" or "@ALP" or "@SBT" or "@CUE";
 
@@ -160,7 +219,7 @@ public sealed class UsmContainer : IVideoContainerReader<UsmContainer> {
     };
     var id = Number(kind == MediaStreamKind.Audio ? "audio_codec" : "mpeg_codec");
     var codec = (kind, id) switch {
-      (MediaStreamKind.Video, 1) => "MPG1",
+      (MediaStreamKind.Video, 1) => track.IsMpeg2 ? "MPG2" : "MPG1",
       (MediaStreamKind.Video, 5) => "H264",
       (MediaStreamKind.Video, 9) => "VP90",
       (MediaStreamKind.Audio, 2) => "ADX ",

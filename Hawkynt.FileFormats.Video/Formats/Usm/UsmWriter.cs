@@ -38,7 +38,7 @@ public sealed class UsmWriter : IVideoContainerWriter<UsmWriter> {
         _ => throw new NotSupportedException($"USM cannot mux stream {stream.Index}: {stream.Kind} / {stream.Codec}."),
       };
       var id = (stream.Kind, stream.Codec.ToString()) switch {
-        (MediaStreamKind.Video, "MPG1") => 1u,
+        (MediaStreamKind.Video, "MPG1" or "MPG2") => 1u,
         (MediaStreamKind.Video, "H264") => 5u,
         (MediaStreamKind.Video, "VP90") => 9u,
         (MediaStreamKind.Audio, "ADX ") => 2u,
