@@ -242,7 +242,9 @@ internal static class VideoService {
     try {
       IReadOnlyList<ContainerFile> files;
       string summary;
-      if (codec is not { } wanted || wanted.EqualsIgnoringCase(document.Video.Codec)) {
+      // A zero FourCC in a Caimans stream means a textual codec identity, not raw RGB.
+      if (codec is not { } wanted || (wanted.EqualsIgnoringCase(document.Video.Codec)
+          && document.Video.CodecId is not ("caimans22" or "caimanspro"))) {
         files = _Mux(container, destination.Name, document.Streams, document.AllPackets());
         summary = $"remuxed, {document.CodecName} kept";
       } else {
