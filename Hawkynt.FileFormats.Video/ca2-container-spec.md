@@ -15,6 +15,24 @@ After the palette, each record begins with two zero bytes and a 16-bit size. A z
 
 A packet walk returns complete frames in storage order and reports incomplete headers, payloads, missing terminators or unexpected trailing bytes with InvalidDataException. No packet is allocated from a length field. Do not advertise random access or inferred key frames. A writer accepts only a CA2 stream with a valid native palette and original frame prefixes, preserves packet bytes, and writes the zero terminator. The finished file must not admit two distinct complete packet walks under opposite byte orders, even if each individual input packet has a consistent prefix. Byte-order-neutral records (equal size bytes) remain valid. It is not a CA2 encoder; arbitrary RGB frames, audio and unsupported metadata cannot be saved as CA2.
 
+## Scalable-RLE picture contract (provisional wire interpretation)
+
+The published description defines four 80 × 200 groups of columns. Within a group, positions advance in row order; group g, position p maps to display pixel (4 × (p mod 80) + g, p / 80). Picture n updates picture n−2, not n−1. The two prediction histories are independent; a first picture on either chain must initialize every pixel, because no initial background is specified. Retain the previous picture on a malformed update.
+
+The mode selector is interpreted as one byte immediately preceding each group. Each group ends with its mode's terminator; the next byte begins the next group. A complete packet must contain exactly four terminated groups. No trailing bytes, out-of-range palette indices, truncated commands, or writes/skips outside the 16,000-position group are accepted. Palette bytes are exposed as RGB triplets reordered from the documented BRG triplets, without assuming undocumented VGA scaling.
+
+| Mode | Command ranges and actions |
+| --- | --- |
+| 0 | 00 00 terminates; 00 count value repeats value count times; 01–7F advances that many unchanged positions; 80–FF copies 256 minus command literal bytes |
+| 1 | 00–7F masks seven positions, high bit first (read one index for each set bit); 80–BF skips C0 minus command positions; C0 terminates; C1–FF reads two indices and writes command minus C0 alternating pixels |
+| 2 | 00–7F writes one index; 81 terminates; other 80–FF skips 256 minus command positions |
+| 3 | Like mode 1 with 16-bit commands: 0000–7FFF masks fifteen positions, 8000–BFFF skips C000 minus command positions, C000 terminates, C001–FFFF writes command minus C000 alternating indices |
+| 4 | Mode 1's masks, terminator and alternating runs; 80–9F skips command minus 80 positions; A0–BF skips command minus A0 pairs of 80-position lines |
+
+For 16-bit mode 3 commands the documentation omits endianness. Try both complete packet interpretations; choose the only valid one, or accept equivalent decoded index buffers. Refuse distinct valid pictures. The one-byte mode selector, row order, palette precision, frame-size basis, initial state and timing remain unconfirmed against a real file. Do not claim independent conformance.
+
+The viewer can use a recognized filename extension when no signature is detected, without promoting CA2 to a global signature match. Packet-copy save uses the existing writer; pixel conversion out uses a registered destination encoder and the viewer's existing 25 fps fallback if no source cadence is known. Encoding new CA2 pictures is not supported (read-only game playback format).
+
 ## Behavioral scenarios
 
 - Given a palette and unambiguous sequence of records, when demuxed, then the stream retains the palette and each packet retains its payload and framing.
@@ -24,6 +42,10 @@ A packet walk returns complete frames in storage order and reports incomplete he
 - Given an unrelated stream or a packet without compatible framing, when muxed, then the writer refuses by name.
 - Given a packet sequence whose serialized bytes admit two distinct complete packet walks, when finished, then the writer refuses the ambiguous file instead of emitting a file the reader cannot parse.
 
+- Given two independently initialized prediction chains and an update in any of the five modes, when decoded, then only the specified positions change on the correct chain; interleaved columns and native palette ordering are preserved.
+- Given invalid indices, oversized commands, missing terminators, or an uninitialized prediction, when decoded, then the update is rejected without advancing the history.
+- Given a signatureless constructed CA2 film, when opened in the viewer, then it can be stepped forward and backward, packet-copy saved and converted out.
+
 ## Remaining conformance work
 
-Confirm size semantics, byte order, palette scaling and playback cadence against the listed sample and NihAV. Compare each expanded RGB24 picture with the independent oracle; do not mark the writer verified until the oracle reads it. Pixel decoding, encoding and viewer conversion remain unavailable until the scalable RLE codec is implemented and independently validated. The issue's generic audio and mid-stream palette tests are not supported by the documented CA2 layout.
+Confirm size semantics, byte order, palette scaling and playback cadence against the listed sample and NihAV. Compare each expanded RGB24 picture with the independent oracle; do not mark the writer verified until the oracle reads it. The decoder and viewer paths are provisional until validated. New CA2 encoding is outside the read-only playback scope; the muxer only accepts existing packets. The issue's generic audio and mid-stream palette tests are not supported by the documented CA2 layout.
