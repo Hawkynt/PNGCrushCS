@@ -357,6 +357,67 @@ public sealed class CfdfContainerTests {
     });
   }
 
+  [Test]
+  [Category("Unit")]
+  public void D5MovieSchedulesNamedEffectAndFiniteHold() {
+    var head = _D5("DEHM"u8, 0x7c + 46);
+    _Put32(head, 0x1c, 2);
+    _Put32(head, 0x60, 3);
+    _Put32(head, 0x78, 1);
+    _Put32(head, 0x7c + 0x10, 1);
+    _Put32(head, 0x7c + 0x14, 2);
+    var step = _D5("PETS"u8, 0x429);
+    _Put16(step, 0x20, 2);
+    _Put16(step, 0x22, 4);
+    var logic = _D5("MRFM"u8, 0x42);
+    logic[0x1e] = 1;
+    logic[0x2a] = 3;
+    "hit"u8.CopyTo(logic.AsSpan(0x2b));
+    var names = _D5("DNSM"u8, 0x20 + 48);
+    _Put32(names, 0x1c, 1);
+    _Put32(names, 0x20 + 10, 4);
+    names[0x20 + 16] = 3;
+    "hit"u8.CopyTo(names.AsSpan(0x20 + 17));
+    var sound = _D5Sound(new byte[1470]);
+    var reader = CfdfContainer.FromBytes(_File("EVOMEM5D"u8, head, step, logic, names, sound));
+    var packet = CfdfContainer.ReadPackets(reader, 0).Single();
+    var effect = CfdfContainer.ReadPackets(reader, 1).Single();
+    Assert.Multiple(() => {
+      Assert.That(CfdfContainer.Streams(reader).Count, Is.EqualTo(2));
+      Assert.That(CfdfContainer.Streams(reader)[1].Name, Is.EqualTo("hit"));
+      Assert.That(packet.Duration, Is.EqualTo(4));
+      Assert.That(effect.PresentationTimestamp, Is.Zero);
+      Assert.That(effect.Duration, Is.EqualTo(1470));
+    });
+
+    names[0x20 + 6] = 2;
+    Assert.Throws<NotSupportedException>(() => CfdfContainer.FromBytes(_File("EVOMEM5D"u8, head, step, logic, names, sound)));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void D5MovieThemeRepeatsTailAndStopsAtPictureEnd() {
+    var head = _D5("DEHM"u8, 0x7c + 46);
+    _Put32(head, 0x1c, 2);
+    _Put32(head, 0x64, 2);
+    _Put32(head, 0x78, 1);
+    _Put32(head, 0x7c + 0x10, 1);
+    var step = _D5("PETS"u8, 0x429);
+    _Put16(step, 0x20, 2);
+    _Put16(step, 0x22, 4);
+    var theme = _D5("MHTM"u8, 0x226 + 34);
+    _Put16(theme, 0x1c, 1);
+    _Put16(theme, 0x1e, 1);
+    _Put32(theme, 0x222, 1);
+    _Put32(theme, 0x226 + 12, 3);
+    var reader = CfdfContainer.FromBytes(_File("EVOMEM5D"u8, head, step, theme, _D5Sound(new byte[500])));
+    var packets = CfdfContainer.ReadPackets(reader, 1).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(packets.Select(p => p.Duration), Is.EqualTo(new long?[] { 500, 235 }));
+      Assert.That(BinaryPrimitives.ReadUInt32LittleEndian(packets[1].ContainerPrivateData.Span), Is.EqualTo(265));
+    });
+  }
+
   private static byte[] _D5(ReadOnlySpan<byte> tag, int length) {
     var result = new byte[length];
     _Put32(result, 0, 0x50000);
