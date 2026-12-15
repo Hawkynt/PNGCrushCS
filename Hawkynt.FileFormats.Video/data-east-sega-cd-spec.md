@@ -89,6 +89,9 @@ until the decoder's dependencies have been verified.
 Probe checks a complete first record, audio padding, image header and
 bounds; all-zero input is never identified. The unmarked Cobra layout is
 necessarily heuristic and is checked only after the marked layouts.
+The dimensioned raw marker requires both 0x0101 and the four reserved zero
+bytes, as in the reference probe. The first two bytes alone are valid
+packed pixels in Cobra Command and are not sufficient to choose Ninja.
 After the first record establishes the layout, later records are checked
 against it rather than probed anew. A silent black Cobra frame and a
 short compressed frame without identification bytes remain valid.
@@ -99,7 +102,11 @@ a changed PCM byte or every arbitrary corruption can be detected.
 Packet-copy muxing is restricted to this packet representation and fixed
 record timing; it regenerates zero audio padding, keeps the full visual
 area and refuses unsupported streams, incomplete pairs, changed geometry
-and inconsistent timestamps. It is not a game authoring encoder. There is
+and inconsistent timestamps. Unknown compressed token semantics do not
+prevent packet copying: token framing is checked without decoding the
+picture. Extra codec/stream private data or nontrivial packet fragments
+have no representation in these records and must be refused instead of
+being discarded. It is not a game authoring encoder. There is
 no claim of compatibility with an arbitrary new clip or disc image.
 
 ## Observable behaviour
@@ -116,6 +123,12 @@ no claim of compatibility with an arbitrary new clip or disc image.
 - Given the reader's packets, when remuxed and read again, then bytes and
   timing are preserved for the supported zero-padding layout.
 - Given a generic BIN of zero bytes, when probed, then it is not claimed.
+- Given Cobra pixels starting with 01 01 but nonzero reserved-header positions,
+  when probed, then they are interpreted as raw tile bytes, not a Ninja header.
+- Given structurally valid but undecodable compressed tokens, when copied,
+  then all original bytes survive even though decoding refuses the token.
+- Given extra stream private data or nontrivial packet fragmentation,
+  when muxing, then the unsupported data is refused.
 - Given raw or supported sarc20 tile bytes, when decoded, then RGB pixels use the palette of that packet in raster order; unsupported token modes fail by name.
 
 ## External conformance tests
