@@ -44,3 +44,5 @@ The packet writer is a fixture/remux tool, not a pixel encoder. Synthetic header
 ## Running the independent check
 
 Set `NIHAV_GAME_TOOL` to the built na_game_tool 0.6.0 executable and make FFmpeg available. `EncoderOracleTests.EligeFxFixture_IsReadableByNihav` writes one synthetic common-plane frame, asks NihAV to convert it to AVI and checks the resulting RGB24 picture. This is a proposed test vector, not captured oracle output; the check has not yet been executed.
+
+Set `ELIGE_FX_SAMPLES` to the extracted original `anima/muere` directory as well. `EligeFxOracleTests` enumerates all fourteen named corpus files, checks signature and stream dimensions against NihAV's AVI output, compares its actual frame count with the packet count, requires byte-identical remuxing and compares the oracle's RGB24 output before and after remux. It also checks truncation within a frame. A mask-bearing file is intentionally a test failure, not a skipped sample. These opt-in checks have not been run, and do not yet test our own picture decoder.

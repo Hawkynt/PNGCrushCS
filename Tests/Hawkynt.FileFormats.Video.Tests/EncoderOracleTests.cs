@@ -55,11 +55,7 @@ public sealed class EncoderOracleTests {
   [Test]
   [Category("ExternalTool")]
   public void EligeFxFixture_IsReadableByNihav() {
-    var executable = Environment.GetEnvironmentVariable("NIHAV_GAME_TOOL");
-    if (string.IsNullOrWhiteSpace(executable))
-      Assert.Inconclusive("Set NIHAV_GAME_TOOL to the na_game_tool 0.6.0 executable.");
-
-    FFmpegOracle.RequireAvailable();
+    var executable = Formats.EligeFx.EligeFxOracleTests.RequireOracle();
     const int width = 320, height = 200;
     var stream = new MediaStreamInfo {
       Index = 0,
@@ -77,18 +73,7 @@ public sealed class EncoderOracleTests {
       var input = Path.Combine(directory.FullName, "fixture.mov");
       var output = Path.Combine(directory.FullName, "fixture.avi");
       File.WriteAllBytes(input, VideoIO.Mux<FileFormat.EligeFx.EligeFxWriter>([stream], [new CodedPacket(0, frame)]));
-      var start = new System.Diagnostics.ProcessStartInfo(executable!) { UseShellExecute = false };
-      foreach (var argument in new[] { "-f", "fx", input, output })
-        start.ArgumentList.Add(argument);
-
-      using var process = System.Diagnostics.Process.Start(start)
-        ?? throw new InvalidOperationException("Could not start na_game_tool.");
-      if (!process.WaitForExit(60_000)) {
-        process.Kill(entireProcessTree: true);
-        Assert.Fail("na_game_tool did not finish in 60 seconds.");
-      }
-
-      Assert.That(process.ExitCode, Is.Zero, "na_game_tool rejected the provisional fixture.");
+      Formats.EligeFx.EligeFxOracleTests.Convert(executable, input, output);
       var (decoded, diagnostic, pixels) = FFmpegOracle.TryDecodePicturesAs(
         output, width, height, 1, "rgb24", width * height * 3);
       Assert.That(decoded, Is.True, diagnostic);
