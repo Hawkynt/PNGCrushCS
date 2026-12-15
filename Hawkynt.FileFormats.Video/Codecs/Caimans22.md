@@ -40,4 +40,4 @@ Given a synthetic template with a full video region and compressed audio, demux 
 
 ## Evidence still required
 
-The above packet syntax is supported by source, not a local oracle run. Vendor ROMs and the fork's decoder/encoder have not been executed here. Pro decoding/writing, other ROM layouts, audio encoding/decoding, real-ROM frame comparisons and viewer integration remain outstanding. Do not mark the overall format complete until these are resolved; do not remove the missing-format entry.
+The above packet syntax is supported by source, not a local oracle run. Vendor ROMs and the fork's decoder/encoder have not been executed here. Pro decoding/writing, other ROM layouts, audio encoding/decoding, real-ROM frame comparisons and viewer validation remain outstanding. Synthetic viewer and cartridge tests are present but unrun. The published hardware cell capture is covered by a known-answer test; independent full-ROM comparison is opt-in via CAIMANS22_SAMPLE, CAIMANS22_ORACLE and FFMPEG pointing at mobipeg. Do not mark the overall format complete until these are resolved; do not remove the missing-format entry.
