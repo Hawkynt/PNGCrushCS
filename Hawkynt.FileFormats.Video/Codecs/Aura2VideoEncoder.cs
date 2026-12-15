@@ -7,7 +7,8 @@ namespace FileFormat.Codecs;
 
 /// <summary>Encodes independent AUR2 frames with a packet-local uniform delta table.</summary>
 /// <remarks>Native YUV samples are quantized to multiples of sixteen, with absolute error at most fifteen.</remarks>
-[VerifiedBy(ConformanceOracle.FFmpeg)]
+// The FFmpeg oracle fixture exists; no successful external run has been recorded yet.
+[VerifiedBy(ConformanceOracle.None)]
 public sealed class Aura2VideoEncoder : IVideoCodecEncoder<Aura2VideoEncoder> {
   private static readonly CodecTag _Tag = CodecTag.FromCharacters("AUR2");
   private readonly MediaStreamInfo _stream;
