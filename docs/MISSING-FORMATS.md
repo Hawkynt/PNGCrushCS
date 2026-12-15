@@ -807,7 +807,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | CD+Graphics (CD+G) | Container | `.cdg` | demux + mux | missing | low | [#1209](https://github.com/Hawkynt/PNGCrushCS/issues/1209) |
 | Celestial Impact DXV | Container | `.dxv` | demux + mux | missing | low | [#1211](https://github.com/Hawkynt/PNGCrushCS/issues/1211) |
 | Chewy: Esc from F5 CFO | Container | `.cfo` | demux + mux | missing | low | [#1212](https://github.com/Hawkynt/PNGCrushCS/issues/1212) |
-| Coktel Vision IMD | Container | `.imd` | demux and decode (read-only) | partial — playback jumps and oracle verification pending | low | [#1216](https://github.com/Hawkynt/PNGCrushCS/issues/1216) |
+| Coktel Vision IMD | Container | `.imd` | demux and decode (read-only) | partial — real-file and oracle verification pending | low | [#1216](https://github.com/Hawkynt/PNGCrushCS/issues/1216) |
 | Companions of Xanth cutscenes (XANTH_9x.PIC) | Container | `xanth` | demux + mux | missing | low | [#1218](https://github.com/Hawkynt/PNGCrushCS/issues/1218) |
 | CRI USM (Sofdec 2) | Container | `.usm` | demux + mux | missing | low | [#1221](https://github.com/Hawkynt/PNGCrushCS/issues/1221) |
 | Crusade FPK | Container | `.fpk` | demux + mux | missing | low | [#1222](https://github.com/Hawkynt/PNGCrushCS/issues/1222) |

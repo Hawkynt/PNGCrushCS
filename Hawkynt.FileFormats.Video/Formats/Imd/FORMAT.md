@@ -1,6 +1,6 @@
 # Coktel Vision IMD demultiplexing
 
-Sources: [MultimediaWiki IMD](https://wiki.multimedia.cx/index.php/IMD), [ScummVM Coktel decoder](https://github.com/scummvm/scummvm/blob/master/video/coktel_decoder.cpp) (GPL-3.0-or-later, behavioral reference only, no code reuse). The latter resolves ambiguities in the wiki. [ScummVM demos](https://www.scummvm.org/demos/) are candidate sample sources; no extracted files or captured oracle outputs are available yet.
+Sources: [MultimediaWiki IMD](https://wiki.multimedia.cx/index.php/IMD), [ScummVM Coktel decoder](https://github.com/scummvm/scummvm/blob/master/video/coktel_decoder.cpp) (GPL-3.0-or-later, behavioral reference only, no code reuse). The latter resolves ambiguities in the wiki. [ScummVM demos](https://www.scummvm.org/demos/) are candidate sample sources; the official Gobliins 2 and Goblins Quest 3 DOS demo downloads were attempted but unavailable in the current environment. No extracted files or captured oracle outputs are available yet.
 
 ## Wire contract
 
