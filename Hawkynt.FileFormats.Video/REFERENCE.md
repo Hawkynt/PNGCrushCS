@@ -12372,3 +12372,11 @@ Writes coded packets into one container and returns the finished file.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
+
+
+### Auravision Aura 2 provenance
+
+- [FFmpeg aura.c](https://ffmpeg.org/doxygen/trunk/aura_8c_source.html), LGPL-2.1-or-later, decoder conversion (rung 1).
+- [MultimediaWiki AUR2](https://wiki.multimedia.cx/index.php/AUR2), packet structure; reference decoder resolves chroma order.
+- [Public AVI corpus](https://samples.ffmpeg.org/V-codecs/AUR2/), comparison pending.
+- [Packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Aura2/SPEC.md).
