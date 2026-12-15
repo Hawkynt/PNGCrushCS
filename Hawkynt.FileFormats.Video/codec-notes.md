@@ -6337,6 +6337,12 @@ not nibble order. AUR2 is a separate codec.
   dimensions or packet sizes, refuse by name. Empty packets produce no new
   picture; container-level repeat handling remains separate.
 
+Container mapping: AVI uses the AURA bitmap compression FourCC. Matroska uses the existing
+V_MS/VFW/FOURCC fallback with that same BITMAPINFOHEADER. No AURA-specific QuickTime
+sample-entry mapping is documented; no MOV/MP4 writer mapping is claimed.
+The AVI and Matroska tests compare three independently quantised pictures, including
+changing chroma and wrapped differences, against FFmpeg's native planar output.
+
 Corpus locations: [AURA samples](https://samples.ffmpeg.org/V-codecs/AURA/)
 and [FATE](https://fate-suite.ffmpeg.org/auravision/). Real sample comparison,
 encoder interoperability and performance measurements are not yet executed.

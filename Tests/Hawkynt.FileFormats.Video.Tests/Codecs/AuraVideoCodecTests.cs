@@ -112,30 +112,59 @@ public sealed class AuraVideoEncoderTests {
     Assert.That(AuraVideoDecoder.Create(stream).DecodeCodedPlanes(packet.Data.Span)[0], Is.EqualTo(planes[0]));
   }
 
-  [Test]
+  [TestCase(VideoFormat.Avi, ".avi")]
+  [TestCase(VideoFormat.Matroska, ".mkv")]
   [Category("Conformance")]
-  public void AviWriterOutputMatchesFFmpegPlanarSamples() {
+  public void ContainerWriterOutputMatchesFFmpegPlanarSamples(VideoFormat format, string extension) {
     FFmpegOracle.RequireAvailable();
-    const int width = 12, height = 7, n = width * height;
-    var source = new byte[n * 3];
-    for (var i = 0; i < n; ++i)
-      source[i] = (byte)(i * 3);
-    source.AsSpan(n, n).Fill(80);
-    source.AsSpan(n * 2, n).Fill(160);
-    var image = new RawImage { Width = width, Height = height, Format = PixelFormat.Yuv444P8, PixelData = source };
-    var encoder = AuraVideoEncoder.Create(AuraVideoDecoderTests.Stream(width, height));
-    Assert.That(encoder.TryEncode(image, 0, out var packet), Is.True);
-    var path = Path.Combine(Path.GetTempPath(), $"aura-{Guid.NewGuid():N}.avi");
+    const int width = 12, height = 7, n = width * height, frames = 3;
+    var stream = AuraVideoDecoderTests.Stream(width, height);
+    var encoder = AuraVideoEncoder.Create(stream);
+    var packets = new CodedPacket[frames];
+    var expected = new byte[frames * n * 3 / 2];
+    var decoder = AuraVideoDecoder.Create(stream);
+
+    for (var frame = 0; frame < frames; ++frame) {
+      var source = new byte[n * 3];
+      var expectedAt = frame * n * 3 / 2;
+      for (var i = 0; i < n; ++i) {
+        source[i] = (byte)((i * 3 + frame * 109) & 255);
+        source[n + i] = (byte)(((i / 4) * 31 + frame * 47) & 255);
+        source[2 * n + i] = (byte)(((i / 4) * 67 + frame * 83) & 255);
+        expected[expectedAt + i] = _Quantised(source[i]);
+        if (i % 4 == 0) {
+          expected[expectedAt + n + i / 4] = _Quantised(source[n + i]);
+          expected[expectedAt + n + n / 4 + i / 4] = _Quantised(source[2 * n + i]);
+        }
+      }
+
+      var image = new RawImage { Width = width, Height = height, Format = PixelFormat.Yuv444P8, PixelData = source };
+      Assert.That(encoder.TryEncode(image, frame, out packets[frame]), Is.True);
+      Assert.That(packets[frame].IsKeyFrame, Is.True);
+      var planes = decoder.DecodeCodedPlanes(packets[frame].Data.Span);
+      Assert.That(planes.SelectMany(static p => p).ToArray(), Is.EqualTo(expected.AsSpan(expectedAt, n * 3 / 2).ToArray()));
+    }
+
+    var path = Path.Combine(Path.GetTempPath(), $"aura-{Guid.NewGuid():N}{extension}");
     try {
-      File.WriteAllBytes(path, VideoIO.Mux<AviWriter>([encoder.DescribeStream()], [packet]));
-      var (decoded, output, raw) = FFmpegOracle.TryDecodePicturesAs(path, width, height, 1, "yuv411p", n * 3 / 2);
+      var container = VideoFormatRegistry.Mux(format, [encoder.DescribeStream()], packets);
+      var demuxedStream = VideoFormatRegistry.ReadStreams(container).Single();
+      Assert.That(AuraVideoDecoder.Accepts(demuxedStream), Is.True);
+      var demuxed = VideoFormatRegistry.ReadPackets(container, demuxedStream.Index).ToArray();
+      Assert.That(demuxed.Length, Is.EqualTo(frames));
+      for (var i = 0; i < frames; ++i)
+        Assert.That(demuxed[i].Data.ToArray(), Is.EqualTo(packets[i].Data.ToArray()));
+
+      File.WriteAllBytes(path, container);
+      var (decoded, output, raw) = FFmpegOracle.TryDecodePicturesAs(path, width, height, frames, "yuv411p", n * 3 / 2);
       Assert.That(decoded, Is.True, output);
-      var expected = AuraVideoDecoder.Create(encoder.DescribeStream()).DecodeCodedPlanes(packet.Data.Span);
-      Assert.That(raw, Is.EqualTo(expected.SelectMany(static p => p).ToArray()));
+      Assert.That(raw, Is.EqualTo(expected));
     } finally {
       File.Delete(path);
     }
   }
+
+  private static byte _Quantised(byte value) => (byte)Math.Min(240, ((value + 8) / 16) * 16);
 }
 
 
