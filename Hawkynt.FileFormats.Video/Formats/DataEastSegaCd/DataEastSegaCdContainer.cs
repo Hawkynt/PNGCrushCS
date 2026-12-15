@@ -58,7 +58,8 @@ public sealed class DataEastSegaCdContainer : IVideoContainerReader<DataEastSega
     var image = data[_IMAGE_OFFSET..];
     var marker = image[..8].SequenceEqual("sarc20\0\b"u8);
     var compressed = expected?.Compressed ?? marker;
-    var dimensioned = expected is { } known ? known.CodecId == "ninja-bin" : image[0] == 1 && image[1] == 1;
+    var dimensioned = expected is { } known ? known.CodecId == "ninja-bin"
+      : image[0] == 1 && image[1] == 1 && _Zero(image.Slice(4, 4));
     if (compressed && !marker)
       return false;
     // Do not reinterpret a damaged explicit compressed header as an unmarked Cobra record.

@@ -26,6 +26,9 @@ public sealed class DataEastSegaCdWriter : IVideoContainerWriter<DataEastSegaCdW
 
     this._video = streams[0];
     var audio = streams[1];
+    if (!this._video.CodecPrivateData.IsEmpty || !this._video.ContainerPrivateData.IsEmpty
+        || !audio.CodecPrivateData.IsEmpty || !audio.ContainerPrivateData.IsEmpty)
+      throw new NotSupportedException("Data East Sega CD records cannot represent additional stream private data.");
     if (this._video.CodecId is not ("avenger" or "ccommand" or "ninja-bin")
         || this._video.Codec != DataEastSegaCdContainer.VideoTag(this._video.CodecId)
         || audio.CodecId != "sega-pcm-sm8" || audio.Codec != DataEastSegaCdContainer.AudioTag
@@ -59,6 +62,9 @@ public sealed class DataEastSegaCdWriter : IVideoContainerWriter<DataEastSegaCdW
     if (packet.PresentationTimestamp != this._timestamp || packet.DecodeTimestamp != this._timestamp
         || packet.Duration != this._samples || !packet.ContainerPrivateData.IsEmpty)
       throw new InvalidDataException("Data East Sega CD packets must follow the original fixed record timing.");
+
+    if (packet.FragmentOffsets is { } fragments && (fragments.Count != 1 || fragments[0] != 0))
+      throw new InvalidDataException("Data East Sega CD packets cannot represent external fragment boundaries.");
 
     if (!this._hasVideo) {
       if (packet.StreamIndex != 0 || packet.Data.Length != this._record.Length - DataEastSegaCdContainer.VisualOffset)
