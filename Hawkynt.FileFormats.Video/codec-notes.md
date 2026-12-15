@@ -6106,6 +6106,20 @@ Set `CINE_SAMPLES` to the complete camera recordings in the FFmpeg sample corpus
 
 Independent header-layout experiment (not a compiled C# test): FFmpeg 7.1.5 accepted equivalent generated 32×16, three-frame Cine files for gray8, gray16le, GBRG8 and RGGB16LE and returned every native byte unchanged. It refused CFA values 5 and 6; FFmpeg n8.0 supports those two phases, so their oracle tests are inconclusive on recognized older releases. The real-file harness now compares every unpacked frame in its native pixel format and includes an opt-in FATE packet checksum (0x8555ed33, FFmpeg tests/ref/fate/cine-demux, initial Adler-32 value 1). The FATE sample could not be downloaded; the FATE and full real-file tests have not yet been executed.
 
+### Canon Cinema RAW Light container (CRM)
+
+Initial demuxing uses the existing MP4 sample-table walk. Rung 1 references: MIT/Apache-2.0 crm-container and LGPL MOV demuxer; no upstream implementation copied. C200 structural values are captured in [CRM-SPEC.md](CRM-SPEC.md), including the CNCV discriminator, co64 and PCM stsz=1 correction. Synthetic tests only; real-file ffprobe comparison, RMF, large-file registry access and Canon SDK validation remain open. No writer is advertised.
+
+The typed CRM file reader now seeks with absolute co64 offsets rather than loading mdat; the synthetic sparse-file test covers a sample beyond 2 GiB. Registry/viewer byte-array access is still limited.
+
+CMP1 and CDI1/IAD1 fields are read at their documented offsets; the raw CMT child payloads remain available verbatim. The opt-in CRM_SAMPLES ffprobe test compares packet SHA-256 and timestamps, including PCM regrouping, but no original corpus has been supplied yet.
+
+Typed CRM random access resolves the requested chunk and timing runs, reading only the requested payload. The sparse-file and damaged-earlier-chunk tests distinguish actual indexed access from skipping packets in an enumeration.
+
+### Blackmagic RAW container
+
+Container-only support reuses the MOV atom and sample-table reader. The April 2025 FFmpeg MOV demux proposal identifies brxq, brhq, brst, brlt, brvl and brvm; additional issue-listed identifiers are accepted provisionally without assigning compression profiles. The three-letter brp spelling is not recognised without evidence of the missing fourth byte. Movie-level QuickTime keys/ilst metadata retains original typed and localised bytes; UTF-8 text is exposed in the standard metadata model. No external implementation code was copied. Vendor sample downloads are identified but not measured; constructed fixtures test packet bytes and timing only. No BRAW writer or sensor decoder is claimed. See [FORMAT.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Braw/FORMAT.md).
+
 ## CRI USM (Sofdec 2) container (#1221)
 
 Sourcing rung 1: FFmpeg `libavformat/usmdec.c` (Paul B Mahol, LGPL-2.1-or-later), with the MultimediaWiki chunk layout and CRI @UTF column layout corroboration. See [SPEC.md](Formats/Usm/SPEC.md) and the attribution alongside the implementation. Constructed packet tests are not independent oracle evidence. An FFmpeg development submission identifies an [encrypted HCA USM sample](https://ffmpeg.org/pipermail/ffmpeg-devel/2025-June/345785.html); the sample is not redistributed and its contents have not been independently checked. Set USM_SAMPLES to independently obtained unmasked files for opt-in ffprobe packet hash and geometry tests. No external mux verification was obtained; explicit-key unmasking is derived independently from WannaCRI and CriCodecs wire-layout facts (WannaCRI declares MIT; CriCodecs license compatibility not established). Constructed known-answer vectors, a VP9 FFmpeg comparison and Viewer integration tests are provided but have not run. Automatic encryption detection, selection of mask layout without caller guidance, full metadata preservation and real-file playback remain incomplete. No new dependencies.
