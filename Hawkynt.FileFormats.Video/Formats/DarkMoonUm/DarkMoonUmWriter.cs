@@ -6,6 +6,7 @@ using FileFormat.Core;
 namespace FileFormat.DarkMoonUm;
 
 /// <summary>Copies complete Dark Moon UM frame records without changing the pixels or palettes.</summary>
+[VerifiedBy(ConformanceOracle.None)]
 public sealed class DarkMoonUmWriter : IVideoContainerWriter<DarkMoonUmWriter> {
 
   private readonly List<byte[]> _records = [];

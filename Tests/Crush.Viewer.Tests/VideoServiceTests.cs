@@ -66,6 +66,10 @@ public sealed class VideoServiceTests {
     var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.um"));
     Assert.That(VideoService.Convert(source, VideoFormat.DarkMoonUm, null, target, overwrite: false).Succeeded, Is.True);
     Assert.That(File.ReadAllBytes(target.FullName), Is.EqualTo(data));
+    var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
+    var conversion = VideoService.Convert(source, VideoFormat.Avi, CodecTag.None, avi, overwrite: false);
+    Assert.That(conversion.Succeeded, Is.True, conversion.Message);
+    Assert.That(_Frames(avi), Is.EqualTo(_Frames(source)));
   }
 
   [Test]

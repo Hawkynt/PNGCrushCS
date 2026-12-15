@@ -37,3 +37,7 @@ probe. A changed first pixel is not a changed signature.
 - External validation: run `na_game_tool -f um input.um output.avi`, compare
   frame count, dimensions and RGB24 pixels, and establish the tool's assumed
   frame rate. Constructed vectors are specification tests, not captured oracle output.
+
+The opt-in `EncoderOracleTests.NihavReadsDarkMoonUmPacketCopy` test runs the
+constructed clip through the oracle; set `NA_GAME_TOOL` to the executable and
+provide FFmpeg on PATH (or set `FFMPEG`). No oracle run is claimed until it passes.
