@@ -68,6 +68,7 @@ public sealed class DwarfCmvVideoDecoder : IVideoCodecDecoder<DwarfCmvVideoDecod
 }
 
 /// <summary>Lossy pixel-to-grid conversion using the existing CP437 text quantizer.</summary>
+[VerifiedBy(ConformanceOracle.None)]
 public sealed class DwarfCmvVideoEncoder : IVideoCodecEncoder<DwarfCmvVideoEncoder> {
   private readonly MediaStreamInfo _stream;
   private DwarfCmvVideoEncoder(MediaStreamInfo stream) => this._stream = stream;
@@ -77,7 +78,19 @@ public sealed class DwarfCmvVideoEncoder : IVideoCodecEncoder<DwarfCmvVideoEncod
 
   public static DwarfCmvVideoEncoder Create(MediaStreamInfo stream) {
     _ = DwarfCmvVideoDecoder.Create(stream);
-    return new(stream);
+    var clock = stream.FrameRate.IsKnown
+      ? new Rational(stream.FrameRate.Denominator, stream.FrameRate.Numerator)
+      : stream.TimeBase;
+    var ticks = (Int128)clock.Numerator * 100;
+    if (clock.Denominator <= 0 || ticks <= 0 || ticks % clock.Denominator != 0 || ticks / clock.Denominator > uint.MaxValue)
+      throw new NotSupportedException("CMV requires an integral centisecond frame duration.");
+    var delay = (long)(ticks / clock.Denominator);
+    return new(new MediaStreamInfo {
+      Index = stream.Index, Kind = MediaStreamKind.Video, Codec = Codec, Handler = Codec,
+      Width = stream.Width, Height = stream.Height,
+      TimeBase = new Rational(delay, 100), FrameRate = new Rational(100, delay),
+      DeclaredFrameCount = stream.DeclaredFrameCount,
+    });
   }
 
   public MediaStreamInfo DescribeStream() => this._stream;

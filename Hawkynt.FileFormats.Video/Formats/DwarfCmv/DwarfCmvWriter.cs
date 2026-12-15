@@ -8,6 +8,8 @@ using FileFormat.Core;
 namespace FileFormat.DwarfCmv;
 
 /// <summary>Muxes complete text grids into CMV chunks; CCMV adds an outer zlib stream.</summary>
+// No independent player has been run against the muxer's output yet.
+[VerifiedBy(ConformanceOracle.None)]
 public sealed class DwarfCmvWriter : IVideoContainerWriter<DwarfCmvWriter> {
   private readonly MemoryStream _output = new();
   private readonly MemoryStream _chunk = new();

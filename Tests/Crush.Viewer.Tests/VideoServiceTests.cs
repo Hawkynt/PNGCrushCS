@@ -71,6 +71,9 @@ public sealed class VideoServiceTests {
     var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.avi"));
     Assert.That(VideoService.Convert(file, VideoFormat.Avi, CodecTag.FromCharacters("HFYU"), avi, overwrite: false).Succeeded, Is.True);
     Assert.That(_Frames(avi), Is.EqualTo(_Frames(file)));
+    var encoded = new FileInfo(Path.Combine(scratch.Directory.FullName, "encoded.cmv"));
+    Assert.That(VideoService.Convert(avi, VideoFormat.DwarfCmv, stream.Codec, encoded, overwrite: false).Succeeded, Is.True);
+    Assert.That(VideoService.Open(encoded)!.FrameCount, Is.EqualTo(2));
   }
 
   [Test]
