@@ -47,6 +47,8 @@ public sealed class XanthWriter : IVideoContainerWriter<XanthWriter> {
         || !XanthContainer.HasDclHeader(packet.Data.Span))
       throw new InvalidDataException("Xanth PIC packet lacks valid record attributes or a DCL picture header.");
 
+    _ = XanthDcl.Validate(packet.Data.Span);
+
     var indexLength = ((long)this._attributes.Count + 1) * XanthContainer.IndexEntrySize;
     if (indexLength + this._records.Length + framing.Length - XanthContainer.AttributeSize + packet.Data.Length > int.MaxValue)
       throw new InvalidDataException("Xanth PIC exceeds the maximum supported file size.");
