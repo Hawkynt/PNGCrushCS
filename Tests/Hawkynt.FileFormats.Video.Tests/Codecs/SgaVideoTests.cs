@@ -1,0 +1,80 @@
+using System;
+using System.Buffers.Binary;
+using System.IO;
+using FileFormat.Core;
+
+namespace FileFormat.Codecs.Tests;
+
+[TestFixture]
+public sealed class SgaVideoTests {
+  private static MediaStreamInfo _Stream(int width = 8, int height = 8) => new() {
+    Index = 0, Kind = MediaStreamKind.Video, Codec = SgaVideoEncoder.Codec, Width = width, Height = height, BitsPerPixel = 8,
+    TimeBase = new Rational(1, 15),
+  };
+
+  [TestCase(0xC1)]
+  [TestCase(0xC6)]
+  [TestCase(0xC7)]
+  [TestCase(0xC8)]
+  [TestCase(0xC9)]
+  [TestCase(0xCB)]
+  [TestCase(0xCD)]
+  [TestCase(0xE7)]
+  [Category("Unit")]
+  public void GivenFrameType_WhenDecoded_ThenTileAndPaletteMatch(int type) {
+    var payload = new byte[50];
+    Array.Fill(payload, (byte)0x12, 0, 32);
+    payload[32 + 1] = 0x40; // red low plane, entry 1
+    var prefix = type == 0xC1 ? 0 : type == 0xE7 ? 6 : 4;
+    var packet = new byte[12 + prefix + payload.Length];
+    packet[0] = (byte)type;
+    packet[8] = 4;
+    packet[9] = packet[10] = packet[11] = 1;
+    BinaryPrimitives.WriteUInt16BigEndian(packet.AsSpan(2), (ushort)(packet.Length - 4));
+    if (type == 0xE7) {
+      BinaryPrimitives.WriteUInt16BigEndian(packet.AsSpan(12), 0x8032);
+      BinaryPrimitives.WriteUInt16BigEndian(packet.AsSpan(14), 0x8000);
+      BinaryPrimitives.WriteUInt16BigEndian(packet.AsSpan(16), 0x8000);
+    } else if (prefix != 0)
+      packet[12] = 0x80;
+    payload.CopyTo(packet, 12 + prefix);
+    var decoder = SgaVideoDecoder.Create(_Stream());
+    Assert.That(decoder.TryDecode(new(0, packet), out var frame), Is.True);
+    Assert.That(frame.Format, Is.EqualTo(PixelFormat.Indexed8));
+    Assert.That(frame.PixelData[0], Is.EqualTo(1));
+    Assert.That(frame.PixelData[1], Is.EqualTo(2));
+    Assert.That(frame.PixelData[8], Is.EqualTo(type is 0xC8 or 0xC9 or 0xCB or 0xCD or 0xE7 ? 2 : 1));
+    Assert.That(frame.Palette![3], Is.EqualTo(36));
+    Assert.That(decoder.TryDecode(new(0, ReadOnlyMemory<byte>.Empty), out var repeated), Is.True);
+    Assert.That(repeated.PixelData, Is.EqualTo(frame.PixelData));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenExactIndexedPicture_WhenEncoded_ThenIndicesAndPaletteSurvive() {
+    var palette = new byte[96];
+    palette[3] = 252;
+    palette[16 * 3 + 1] = 72;
+    var pixels = new byte[128];
+    for (var y = 0; y < 8; ++y) {
+      pixels.AsSpan(y * 16, 8).Fill(1);
+      pixels.AsSpan(y * 16 + 8, 8).Fill(16);
+    }
+    var image = new RawImage { Width = 16, Height = 8, Format = PixelFormat.Indexed8, PixelData = pixels, Palette = palette, PaletteCount = 32 };
+    var encoder = SgaVideoEncoder.Create(_Stream(16, 8));
+    Assert.That(encoder.TryEncode(image, 0, out var packet), Is.True);
+    Assert.That(packet.IsKeyFrame, Is.True);
+    var decoder = SgaVideoDecoder.Create(encoder.DescribeStream());
+    Assert.That(decoder.TryDecode(packet, out var decoded), Is.True);
+    Assert.That(decoded.PixelData, Is.EqualTo(pixels));
+    Assert.That(decoded.Palette!.AsSpan(0, palette.Length).ToArray(), Is.EqualTo(palette));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenInvalidData_WhenDecoded_ThenReject() {
+    var decoder = SgaVideoDecoder.Create(_Stream());
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, new byte[12]), out _));
+    Assert.Throws<NotSupportedException>(() => SgaVideoEncoder.Create(_Stream(9, 8)));
+  }
+}
