@@ -126,6 +126,44 @@ public sealed class CfdfContainerTests {
     Assert.Throws<InvalidDataException>(() => CfdfContainer.FromBytes(file));
   }
 
+  [TestCase(false)]
+  [TestCase(true)]
+  [Category("Unit")]
+  public void GivenEarlyMovie_WhenDemuxed_ThenFullCanvasFramesAndClockArePreserved(bool prototype) {
+    var table = prototype ? 0x8a2 : 0x8c2;
+    var head = new byte[table + 80];
+    if (!prototype)
+      _Put32(head, 0, 0x10000);
+    _Put16(head, prototype ? 0 : 0x18, 1);
+    _Put16(head, prototype ? 0x0a : 0x22, 8);
+    _Put16(head, prototype ? 0x0c : 0x24, 16);
+    _Put32(head, prototype ? 0x0e : 0x26, 3);
+    _Put32(head, table + 2, 5);
+    _Put32(head, table + 0x1c, 1);
+    var file = _File(prototype ? "MOVEDFME"u8 : "LPPALPPA"u8, head, [0, 8, 0, 16, 0x42]);
+    if (prototype) {
+      // The tagged prototype has native big-endian scalar fields.
+      foreach (var at in new[] { 0, 0x0a, 0x0c })
+        Array.Reverse(file, 0x410 + at, 2);
+      foreach (var at in new[] { 0x0e, table + 2, table + 0x1c })
+        Array.Reverse(file, 0x410 + at, 4);
+      var image = 0x410 + head.Length;
+      foreach (var at in new[] { 0, 4, 0x14, 0x400, 0x404, 0x408, 0x40c, image, image + 4 })
+        Array.Reverse(file, at, 4);
+    }
+
+    var reader = CfdfContainer.FromBytes(file);
+    var stream = CfdfContainer.Streams(reader).Single();
+    var packet = CfdfContainer.ReadPackets(reader).Single();
+    Assert.Multiple(() => {
+      Assert.That(stream.Width, Is.EqualTo(16));
+      Assert.That(stream.Height, Is.EqualTo(8));
+      Assert.That(packet.Duration, Is.EqualTo(5));
+      Assert.That(packet.Data.ToArray(), Is.EqualTo(new byte[] { 0, 8, 0, 16, 0x42 }));
+      Assert.That(packet.IsKeyFrame, Is.True);
+    });
+  }
+
   private static byte[] _D5(ReadOnlySpan<byte> tag, int length) {
     var result = new byte[length];
     _Put32(result, 0, 0x50000);
