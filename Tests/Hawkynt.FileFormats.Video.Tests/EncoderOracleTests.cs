@@ -52,10 +52,11 @@ namespace Hawkynt.FileFormats.Video.Tests;
 [Category("Conformance")]
 public sealed class EncoderOracleTests {
 
-  [TestCase(320, 200)]
-  [TestCase(640, 480)]
+  [TestCase(320, 200, false)]
+  [TestCase(640, 480, false)]
+  [TestCase(640, 480, true)]
   [Category("ExternalTool")]
-  public void Hnm4PacketCopyPreservesPixelsAndPaletteChanges(int width, int height) {
+  public void Hnm4PacketCopyPreservesPixelsAndPaletteChanges(int width, int height, bool eightBitPalette) {
     FFmpegOracle.RequireAvailable();
 
     // A literal-only IZ bitstream: each all-one 32-bit control word precedes
@@ -67,11 +68,13 @@ public sealed class EncoderOracleTests {
     for (var at = 4; at < raster.Length; at += 36)
       raster.AsSpan(at, 4).Fill(255);
 
-    static byte[] Chunk(string tag, byte[] payload) {
+    byte[] Chunk(string tag, byte[] payload) {
       var chunk = new byte[8 + payload.Length];
       System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(chunk, (uint)chunk.Length);
       chunk[4] = (byte)tag[0];
       chunk[5] = (byte)tag[1];
+      if (tag == "PL" && eightBitPalette)
+        chunk[7] = 0x80;
       payload.CopyTo(chunk, 8);
       return chunk;
     }
@@ -85,16 +88,17 @@ public sealed class EncoderOracleTests {
       Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("HNM4"),
       Width = width, Height = height, TimeBase = new Rational(1, 24), ContainerPrivateData = header,
     };
+    var component = eightBitPalette ? (byte)197 : (byte)63;
     var packets = new CodedPacket[] {
-      new(0, Chunk("PL", [0, 1, 63, 0, 0, 255, 255]), 0, 0, ContainerPrivateData: new byte[] { 0, 0 }),
+      new(0, Chunk("PL", [0, 1, component, 0, 0, 255, 255]), 0, 0, ContainerPrivateData: new byte[] { 0, 0 }),
       new(0, Chunk("IZ", raster), 0, 0, IsKeyFrame: true, ContainerPrivateData: new byte[] { 0, 1 }),
-      new(0, Chunk("PL", [0, 1, 0, 63, 0, 255, 255]), 1, 1, ContainerPrivateData: new byte[] { 0, 0 }),
+      new(0, Chunk("PL", [0, 1, 0, component, 0, 255, 255]), 1, 1, ContainerPrivateData: new byte[] { 0, 0 }),
       new(0, Chunk("IZ", raster), 1, 1, IsKeyFrame: true, ContainerPrivateData: new byte[] { 0, 1 }),
     };
     var expected = new byte[width * height * 6];
     for (var at = 0; at < width * height * 3; at += 3) {
-      expected[at] = 252;
-      expected[width * height * 3 + at + 1] = 252;
+      expected[at] = eightBitPalette ? component : (byte)(component << 2);
+      expected[width * height * 3 + at + 1] = expected[at];
     }
 
     var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".hnm");
