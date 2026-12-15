@@ -120,6 +120,38 @@ public sealed class EncoderOracleTests {
     }
   }
 
+
+  [TestCase(12)]
+  [TestCase(13)]
+  [Category("ExternalTool")]
+  public void DxaWriterPreservesBlockDeltaAndPaletteThroughFFmpeg(int method) {
+    FFmpegOracle.RequireAvailable();
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("DEXA"),
+      Width = 4, Height = 4, TimeBase = new Rational(1, 25),
+    };
+    var key = Formats.Dxa.DxaContainerTests.KeyFrame();
+    var palette = new byte[772];
+    "CMAP"u8.CopyTo(palette);
+    palette[11] = 255;
+    var block = Formats.Dxa.DxaContainerTests.Frame((byte)method,
+      Formats.Dxa.DxaContainerTests.Compress([0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2]));
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".dxa");
+    try {
+      var file = VideoIO.Mux<FileFormat.Dxa.DxaWriter>([stream], [
+        new(0, key, 0, 0), new(0, block, 1, 1), new(0, (byte[])[.. palette, .. "NULL"u8], 2, 2),
+      ]);
+      File.WriteAllBytes(path, file);
+      var (decoded, output, pixels) = FFmpegOracle.TryDecodePicturesAs(path, 4, 4, 3, "rgb24", 48);
+      Assert.That(decoded, Is.True, output);
+      var expected = Enumerable.Range(0, 144).Select(i => (byte)(i < 48 && i % 3 == 0 || i >= 96 && i % 3 == 1 ? 255 : 0)).ToArray();
+      Assert.That(pixels, Is.EqualTo(expected));
+      Assert.That(VideoFormatRegistry.DecodeFrames(file).SelectMany(f => f.Image.ToRgb24()), Is.EqualTo(expected));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
   [TestCase(8, 3, "bayer_gbrg8")]
