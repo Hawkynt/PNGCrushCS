@@ -50,6 +50,28 @@ public sealed class VideoServiceTests {
   private static List<byte[]> _Frames(FileInfo file)
     => VideoFormatRegistry.DecodeFrames(new FileInfo(file.FullName)).Select(static f => f.Image.ToRgb24()).ToList();
 
+
+  [Test]
+  public void DxaConvertsOpensStepsAndRemuxesInViewer() {
+    using var scratch = new ScratchFolder("video-dxa");
+    var (source, pictures) = _Film(scratch.Directory, "source.avi");
+    var dxa = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.dxa"));
+    var result = VideoService.Convert(source, VideoFormat.Dxa, CodecTag.FromCharacters("DEXA"), dxa, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    var video = VideoService.Open(dxa)!;
+    Assert.That(video.FrameCount, Is.EqualTo(_FRAMES));
+    Assert.That(video.Frame(_FRAMES - 1)!.ToRgb24(), Is.EqualTo(pictures[^1].ToRgb24()));
+    Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(pictures[0].ToRgb24()));
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.dxa"));
+    result = VideoService.Convert(dxa, VideoFormat.Dxa, codec: null, copy, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(copy), Is.EqualTo(_Frames(dxa)));
+    var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
+    result = VideoService.Convert(dxa, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), avi, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(avi), Is.EqualTo(_Frames(dxa)));
+  }
+
   [Test]
   public void DwarfCmvOpensStepsAndConvertsInViewer() {
     using var scratch = new ScratchFolder("dwarf-cmv");
