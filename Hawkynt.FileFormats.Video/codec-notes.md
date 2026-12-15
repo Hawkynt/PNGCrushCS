@@ -6105,3 +6105,43 @@ Raw pixel handling additionally uses the vendor P10 linearization table (release
 Set `CINE_SAMPLES` to the complete camera recordings in the FFmpeg sample corpus (leave the explicitly truncated samples out). `CineRealSampleOracleTests` compares stream geometry, time base, frame count, packet flags, timestamps and SHA-256 payload hashes with ffprobe, and packet-copy preservation of annotations and camera timing tags. FFprobe does not expose the original Cine trigger TIME64 or exposure tags, so these are checked through lossless remux, not claimed as externally measured. The test is opt-in and has not run yet.
 
 Independent header-layout experiment (not a compiled C# test): FFmpeg 7.1.5 accepted equivalent generated 32×16, three-frame Cine files for gray8, gray16le, GBRG8 and RGGB16LE and returned every native byte unchanged. It refused CFA values 5 and 6; FFmpeg n8.0 supports those two phases, so their oracle tests are inconclusive on recognized older releases. The real-file harness now compares every unpacked frame in its native pixel format and includes an opt-in FATE packet checksum (0x8555ed33, FFmpeg tests/ref/fate/cine-demux, initial Adler-32 value 1). The FATE sample could not be downloaded; the FATE and full real-file tests have not yet been executed.
+
+
+### Auravision AURA
+
+Specification for #1425. Sources: [Auravision](https://wiki.multimedia.cx/index.php/Auravision)
+and FFmpeg's [cyuv.c](https://ffmpeg.org/doxygen/trunk/cyuv_8c_source.html)
+(LGPL-2.1-or-later, Mike Melanson, rung 1). The latter also resolves the raw
+packet shape and modulo arithmetic. AURA differs from CYUV in table offsets,
+not nibble order. AUR2 is a separate codec.
+
+* AVI FourCC AURA (case insensitive), 8-bit components, width divisible by four,
+  positive height. Every nonempty packet is independently decodable.
+* Coded packet: 48-byte header, conventionally beginning with ASCII YUV411;
+  bytes 16–31 are signed luma differences, 32–47 shared Cb/Cr differences.
+  Tables are per **frame**, not per row. Exactly three bytes per four pixels,
+  rows top-down. At the start of each row the first byte's high/low nibbles
+  seed Cb/Y0, and the second byte's high nibble seeds Cr (shift left four).
+  Other nibbles are delta indices: second byte low is Y1, third byte low
+  is Y2, third byte high is Y3. Subsequent groups use the first and second
+  high nibbles for Cb and Cr differences, first low for Y0; remaining order
+  unchanged. Each addition wraps modulo 256.
+* The reference decoder also accepts an exactly width × height × 2 byte
+  packet of bottom-up UYVY, without tables. No other lengths are valid.
+  Display conversion follows the existing CYUV BT.601 RGB24 path.
+* Encoder policy: write coded 4:1:1, with both delta tables containing
+  multiples of 16 modulo 256. Quantise each plane sample to the nearest
+  multiple of 16 in [0,240], ties upward. The maximum absolute error is 15
+  on the 4:1:1 grid, before RGB conversion and excluding chroma resampling.
+  This is an independently chosen quantisation policy, not a vendor
+  encoder reconstruction. No inter-frame prediction.
+* Given two rows with different seeds and nonidentical luma/chroma tables,
+  when decoded, then each row starts independently and every sample follows
+  its own table. Given an encoded frame, when FFmpeg reads its AVI packet,
+  then its planar samples equal the expected quantised samples. Given bad
+  dimensions or packet sizes, refuse by name. Empty packets produce no new
+  picture; container-level repeat handling remains separate.
+
+Corpus locations: [AURA samples](https://samples.ffmpeg.org/V-codecs/AURA/)
+and [FATE](https://fate-suite.ffmpeg.org/auravision/). Real sample comparison,
+encoder interoperability and performance measurements are not yet executed.
