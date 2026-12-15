@@ -14,6 +14,7 @@ public sealed class DxaWriter : IVideoContainerWriter<DxaWriter> {
 
   private readonly byte[] _header = new byte[15];
   private readonly MediaStreamInfo? _audio;
+  private readonly bool _omitSoundMarker;
   private readonly MemoryStream _videoData = new();
   private readonly MemoryStream _audioData = new();
   private int _frames;
@@ -41,9 +42,12 @@ public sealed class DxaWriter : IVideoContainerWriter<DxaWriter> {
     byte flags = 0;
     int interval;
     if (!privateData.IsEmpty) {
-      if (privateData.Length != 5)
+      if (privateData.Length != 5 && (privateData.Length != 6 || privateData[5] != 1))
         throw new NotSupportedException("Unknown DXA video container configuration.");
       flags = privateData[0];
+      this._omitSoundMarker = privateData.Length == 6;
+      if (this._omitSoundMarker && this._audio != null)
+        throw new NotSupportedException("DXA direct-video layout cannot carry embedded audio.");
       interval = BinaryPrimitives.ReadInt32BigEndian(privateData[1..]);
       if (DxaContainer.TimeBase(interval) != timeBase)
         throw new NotSupportedException("DXA packet-copy requires unchanged timing.");
@@ -110,8 +114,10 @@ public sealed class DxaWriter : IVideoContainerWriter<DxaWriter> {
     BinaryPrimitives.WriteUInt16BigEndian(this._header.AsSpan(5), (ushort)this._frames);
     using var output = new MemoryStream();
     output.Write(this._header);
-    if (this._audio == null)
-      output.Write("NULL"u8);
+    if (this._audio == null) {
+      if (!this._omitSoundMarker)
+        output.Write("NULL"u8);
+    }
     else {
       var wave = DxaWave.Build(this._audio, this._audioData.ToArray());
       output.Write("WAVE"u8);

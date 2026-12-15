@@ -29,13 +29,19 @@ public sealed class DxaContainer : IVideoContainerReader<DxaContainer> {
     var width = BinaryPrimitives.ReadUInt16BigEndian(header[11..]);
     var height = BinaryPrimitives.ReadUInt16BigEndian(header[13..]);
     var flags = header[4];
-    if ((flags & 0xC0) != 0)
+    if ((flags & 0xC0) != 0) {
+      if ((height & 1) != 0)
+        throw new InvalidDataException("DXA scaled height must be even.");
       height >>= 1;
+    }
     if (width == 0 || height == 0 || this._frameCount == 0)
       throw new InvalidDataException("DXA requires nonzero dimensions and frame count.");
     var interval = BinaryPrimitives.ReadInt32BigEndian(header[7..]);
     var timeBase = TimeBase(interval);
-    var privateData = new byte[5];
+    var directVideo = header.Slice(15, 4).SequenceEqual("CMAP"u8) || header.Slice(15, 4).SequenceEqual("FRAM"u8);
+    var privateData = new byte[directVideo ? 6 : 5];
+    if (directVideo)
+      privateData[5] = 1;
     privateData[0] = flags;
     header.Slice(7, 4).CopyTo(privateData.AsSpan(1));
     MediaStreamInfo video = new() {
@@ -45,8 +51,8 @@ public sealed class DxaContainer : IVideoContainerReader<DxaContainer> {
       DeclaredFrameCount = this._frameCount, ContainerPrivateData = privateData,
     };
 
-    this._videoOffset = 19;
-    if (header.Slice(15, 4).SequenceEqual("NULL"u8)) {
+    this._videoOffset = directVideo ? 15 : 19;
+    if (directVideo || header.Slice(15, 4).SequenceEqual("NULL"u8)) {
       this._streams = [video];
       return;
     }

@@ -750,7 +750,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Digital Pictures SGA Video | Codec | `.sga` | decode + encode | missing | low | [#1241](https://github.com/Hawkynt/PNGCrushCS/issues/1241) |
 | Discworld II BMV video | Codec | `.bmv` | decode + encode | missing | low | [#1243](https://github.com/Hawkynt/PNGCrushCS/issues/1243) |
 | Eidos Escape 122 | Codec | `ESCP 122` | decode + encode | missing | low | [#1251](https://github.com/Hawkynt/PNGCrushCS/issues/1251) |
-| Feeble Files / ScummVM DXA | Codec | `.dxa` | decode + encode | missing | low | [#1262](https://github.com/Hawkynt/PNGCrushCS/issues/1262) |
+| Feeble Files / ScummVM DXA | Codec | `.dxa` | decode + encode | partial | low | [#1262](https://github.com/Hawkynt/PNGCrushCS/issues/1262) |
 | Gremlin Digital Video | Codec | `.gdv` | decode + encode | missing | low | [#1272](https://github.com/Hawkynt/PNGCrushCS/issues/1272) |
 | Gryphon Software ARBC | Codec | `arbc`, `ARBC` | decode + encode | missing | low | [#1274](https://github.com/Hawkynt/PNGCrushCS/issues/1274) |
 | Imagination Pilots Matte Animation (Ipma, Ip20) | Codec | `Ipma`, `Ip20` | decode + encode | missing | low | [#1286](https://github.com/Hawkynt/PNGCrushCS/issues/1286) |
@@ -829,7 +829,6 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Disney's Hercules ETV | Container | `.etv` | demux + mux | missing | low | [#1245](https://github.com/Hawkynt/PNGCrushCS/issues/1245) |
 | Dorling Kindersley animation | Container | `.ani` | demux + mux | missing | low | [#1246](https://github.com/Hawkynt/PNGCrushCS/issues/1246) |
 | DPEG (Bloodwings: Pumpkinhead's Revenge) | Container | `.dpg` | demux + mux | missing | low | [#1247](https://github.com/Hawkynt/PNGCrushCS/issues/1247) |
-| DXA (Feeble Files / ScummVM) | Container | `.dxa` | demux + mux | missing | low | [#1249](https://github.com/Hawkynt/PNGCrushCS/issues/1249) |
 | Ecco the Dolphin LMS | Container | `.lms` | demux + mux | missing | low | [#1250](https://github.com/Hawkynt/PNGCrushCS/issues/1250) |
 | Elige Tu Muerte FX | Container | `.mov` | demux + mux | missing | low | [#1257](https://github.com/Hawkynt/PNGCrushCS/issues/1257) |
 | Entertainment Software Partners RL2 | Container | `.rl2` | demux + mux | missing | low | [#1258](https://github.com/Hawkynt/PNGCrushCS/issues/1258) |

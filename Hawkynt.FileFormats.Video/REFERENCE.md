@@ -12041,3 +12041,9 @@ Writes coded packets into one container and returns the finished file.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
+
+### Namespace `FileFormat.Dxa`
+
+`DxaContainer` implements `IVideoContainerReader<DxaContainer>` for the DEXA header, coded frame chunks and optional embedded WAVE track. `DxaWriter` implements `IVideoContainerWriter<DxaWriter>` for packet-copy remux. The generated registry exposes `VideoFormat.Dxa` and `VideoFormat.DxaWriter`.
+
+`FileFormat.Codecs.DxaVideoDecoder` and `DxaVideoEncoder` register the DEXA codec; see the [DXA wire contract and limitations](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Dxa/SPEC.md).
