@@ -282,6 +282,81 @@ public sealed class CfdfContainerTests {
     return result;
   }
 
+  [Test]
+  [Category("Unit")]
+  public void V4MovieSchedulesNamedSoundAtFrameTickAndKeepsUntimedSound() {
+    var head = new byte[0x87c + 2 * 42];
+    _Put32(head, 0, 0x40000);
+    _Put32(head, 0x1c, 3);
+    _Put16(head, 0x870, 8);
+    _Put16(head, 0x872, 16);
+    _Put32(head, 0x878, 2);
+    _Put32(head, 0x60, 3);
+    for (var i = 0; i < 2; ++i) {
+      var at = 0x87c + 42 * i;
+      _Put16(head, at + 8, 8);
+      _Put16(head, at + 10, 16);
+      _Put32(head, at + 12, 1);
+    }
+    _Put32(head, 0x87c + 42 + 16, 2);
+    var logic = new byte[0x42];
+    logic[0x12] = 3;
+    "hit"u8.CopyTo(logic.AsSpan(0x13));
+    logic[6] = 1;
+    var directory = new byte[8 + 2 * 42];
+    _Put32(directory, 4, 2);
+    _Put32(directory, 12, 4);
+    directory[18] = 3;
+    "HIT"u8.CopyTo(directory.AsSpan(19));
+    _Put32(directory, 12 + 42, 5);
+    directory[18 + 42] = 4;
+    "idle"u8.CopyTo(directory.AsSpan(19 + 42));
+    var sound = _LegacySound(new byte[1470], 2);
+    var reader = CfdfContainer.FromBytes(_File("LPPALPPA"u8, head, [8, 0, 16, 0], logic, directory,
+      sound, _LegacySound([1, 2], 2)));
+    var streams = CfdfContainer.Streams(reader);
+    var video = CfdfContainer.ReadPackets(reader, 0).ToArray();
+    var effect = CfdfContainer.ReadPackets(reader, 1).Single();
+    Assert.Multiple(() => {
+      Assert.That(streams.Count, Is.EqualTo(3));
+      Assert.That(video.Select(p => p.Duration), Is.EqualTo(new long?[] { 3, 4 }));
+      Assert.That(streams[1].Name, Is.EqualTo("HIT"));
+      Assert.That(effect.PresentationTimestamp, Is.EqualTo(1103));
+      Assert.That(effect.Duration, Is.EqualTo(1470));
+      Assert.That(streams[2].Name, Is.EqualTo("idle"));
+      Assert.That(CfdfContainer.ReadPackets(reader, 2).Single().PresentationTimestamp, Is.Zero);
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void V4MovieRepeatsBackgroundPlaylistAndClipsAtMovieEnd() {
+    var head = new byte[0x87c + 42];
+    _Put32(head, 0, 0x40000);
+    _Put32(head, 0x1c, 2);
+    _Put16(head, 0x870, 8);
+    _Put16(head, 0x872, 16);
+    _Put32(head, 0x878, 1);
+    _Put16(head, 0x87c + 8, 8);
+    _Put16(head, 0x87c + 10, 16);
+    _Put32(head, 0x87c + 12, 1);
+    _Put32(head, 0x64, 2);
+    var playlist = new byte[0x10e + 26];
+    _Put16(playlist, 4, 1);
+    _Put16(playlist, 6, 1);
+    _Put32(playlist, 0x10a, 1);
+    _Put32(playlist, 0x10e + 4, 3);
+    var reader = CfdfContainer.FromBytes(_File("LPPALPPA"u8, head, [8, 0, 16, 0], playlist,
+      _LegacySound(new byte[500], 2)));
+    var packets = CfdfContainer.ReadPackets(reader, 1).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(packets.Select(p => p.PresentationTimestamp), Is.EqualTo(new long?[] { 0, 500 }));
+      Assert.That(packets.Select(p => p.Duration), Is.EqualTo(new long?[] { 500, 235 }));
+      Assert.That(packets[1].Data.Length, Is.EqualTo(500));
+      Assert.That(BinaryPrimitives.ReadUInt32LittleEndian(packets[1].ContainerPrivateData.Span), Is.EqualTo(265));
+    });
+  }
+
   private static byte[] _D5(ReadOnlySpan<byte> tag, int length) {
     var result = new byte[length];
     _Put32(result, 0, 0x50000);
