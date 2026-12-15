@@ -142,7 +142,7 @@ internal sealed class ThumbnailCache {
 
       var sealedEntry = File.ReadAllBytes(path);
       if (sealedEntry.Length < _ENVELOPE + _HEADER || !sealedEntry.AsSpan(0, 4).SequenceEqual(_Magic)) {
-        _TryDelete(path);
+        this._DropEntry(path);
         return null;
       }
 
@@ -150,7 +150,7 @@ internal sealed class ThumbnailCache {
       plain = ArrayPool<byte>.Shared.Rent(plainLength);
       if (!_Open(keys, salt, name!, sealedEntry, plain.AsSpan(0, plainLength))) {
         // Tampered with, truncated, or sealed under a key that has since been replaced.
-        _TryDelete(path);
+        this._DropEntry(path);
         return null;
       }
 
@@ -386,6 +386,23 @@ internal sealed class ThumbnailCache {
       options.UnixCreateMode = _FILE_MODE;
 
     return new(path, options);
+  }
+
+  private void _DropEntry(string path) {
+    lock (this._sizeGate) {
+      try {
+        var entry = new FileInfo(path);
+        if (!entry.Exists)
+          return;
+
+        var length = entry.Length;
+        entry.Delete();
+        if (this._total >= 0)
+          this._total -= length;
+      } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+        // It is a miss either way.
+      }
+    }
   }
 
   private static void _TryDelete(string path) {
