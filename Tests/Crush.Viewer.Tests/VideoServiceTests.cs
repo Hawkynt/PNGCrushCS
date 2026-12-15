@@ -48,6 +48,65 @@ public sealed class VideoServiceTests {
   private static List<byte[]> _Frames(FileInfo file)
     => VideoFormatRegistry.DecodeFrames(new FileInfo(file.FullName)).Select(static f => f.Image.ToRgb24()).ToList();
 
+  [TestCase("RLV2")]
+  [TestCase("RLV3")]
+  public void Rl2ContainerIsDiscoverableAndOfferedForWriting(string variant) {
+    var header = new byte[12];
+    "FORM"u8.CopyTo(header);
+    System.Text.Encoding.ASCII.GetBytes(variant).CopyTo(header, 8);
+    Assert.Multiple(() => {
+      Assert.That(VideoService.HasVideoHeader(header), Is.True);
+      Assert.That(VideoService.Extensions, Does.Contain(".rl2"));
+      Assert.That(VideoService.WritableContainers.Select(static e => e.Format), Does.Contain(VideoFormat.Rl2));
+    });
+    header[8] ^= 1;
+    Assert.That(VideoService.HasVideoHeader(header), Is.False);
+  }
+
+  [TestCase(false)]
+  [TestCase(true)]
+  public void Rl2OpensStepsAndRemuxesOnceItsPictureDecoderIsAvailable(bool background) {
+    using var scratch = new ScratchFolder("video-rl2");
+    var runs = Enumerable.Range(0, 251)
+      .SelectMany(i => new byte[] { 0x81, (byte)(i == 250 ? 250 : 255) }).ToArray();
+    var configuration = new byte[774 + (background ? runs.Length : 0)];
+    configuration[9] = 255;
+    configuration[12 + 2] = 255;
+    configuration[6 + 129 * 3 + 1] = 255;
+    if (background)
+      runs.CopyTo(configuration, 774);
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("RL2V"),
+      CodecId = "rl2", Width = 320, Height = 200, BitsPerPixel = 8,
+      TimeBase = new Rational(1103, 11025), CodecPrivateData = configuration,
+    };
+    var second = background ? new byte[] { 0x80, 0 } : runs.Select((value, i) => i % 2 == 0 ? (byte)0x82 : value).ToArray();
+    var packets = new CodedPacket[] { new(0, runs, 0, 0, 1, true), new(0, second, 1, 1, 1, true) };
+    var bytes = VideoFormatRegistry.Mux(VideoFormat.Rl2, [stream], packets);
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.rl2"));
+    File.WriteAllBytes(file.FullName, bytes);
+    Assert.That(VideoService.HasVideoHeader(bytes), Is.True);
+    if (!VideoFormatRegistry.CanDecode(VideoFormatRegistry.ReadStreams(bytes)[0]))
+      Assert.Inconclusive("RL2 picture decoding is tracked in #1365.");
+    var document = VideoService.Open(file);
+    Assert.That(document, Is.Not.Null);
+    Assert.That(document!.FrameCount, Is.EqualTo(2));
+    var expected = new[] {
+      ViewerTestPictures.Flat(320, 200, background ? (byte)0 : (byte)255, background ? (byte)255 : (byte)0, 0).ToRgb24(),
+      ViewerTestPictures.Flat(320, 200, background ? (byte)255 : (byte)0, 0, background ? (byte)0 : (byte)255).ToRgb24(),
+    };
+    Assert.That(document.Frame(1)!.ToRgb24(), Is.EqualTo(expected[1]));
+    Assert.That(document.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.rl2"));
+    var remux = VideoService.Convert(file, VideoFormat.Rl2, codec: null, target, overwrite: false);
+    Assert.That(remux.Succeeded, Is.True, remux.Message);
+    Assert.That(_Frames(target), Is.EqualTo(expected));
+    var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.avi"));
+    var transcode = VideoService.Convert(file, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), avi, overwrite: false);
+    Assert.That(transcode.Succeeded, Is.True, transcode.Message);
+    Assert.That(_Frames(avi), Is.EqualTo(expected));
+  }
+
   [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
