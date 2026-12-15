@@ -252,7 +252,7 @@ internal static class FFmpegOracle {
   /// layout's stride: 4:2:2 planar is two bytes a pixel, ARGB four, RGB24 three.
   /// </remarks>
   public static (bool Decoded, string Output, byte[] Pictures) TryDecodePicturesAs(
-    string path, int width, int height, int expectedFrames, string pixelFormat, int frameBytes, string? inputFormat = null) {
+    string path, int width, int height, int expectedFrames, string pixelFormat, int frameBytes, string? inputFormat = null, bool limitToExpectedFrames = false) {
     var raw = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".raw");
 
     try {
@@ -268,8 +268,13 @@ internal static class FFmpegOracle {
         startInfo.ArgumentList.Add("-f");
         startInfo.ArgumentList.Add(inputFormat);
       }
+      foreach (var argument in new[] { "-i", path })
+        startInfo.ArgumentList.Add(argument);
+      if (limitToExpectedFrames) {
+        startInfo.ArgumentList.Add("-frames:v");
+        startInfo.ArgumentList.Add(expectedFrames.ToString(System.Globalization.CultureInfo.InvariantCulture));
+      }
       foreach (var argument in new[] {
-        "-i", path,
         // -fps_mode, not -vsync: the old spelling was removed in ffmpeg 7 and this machine runs 9, where
         // passing it aborts the whole command before a frame is read.
         "-map", "0:v:0", "-an", "-sn", "-dn", "-fps_mode", "passthrough",
