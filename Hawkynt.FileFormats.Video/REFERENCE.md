@@ -5108,6 +5108,7 @@ A tool from outside this repository used as an independent conformance oracle.
 | `MediaConch` | `74` | MediaArea's preservation-oriented conformance checker, `mediaconch`. |
 | `FontTools` | `75` | fontTools, the Python font library, reading sfnt, CFF, CFF2 and glyf outlines. |
 | `Basisu` | `76` | Binomial's Basis Universal command-line codec, `basisu`. |
+| `YtDlp` | `77` | yt-dlp's native Adobe HDS (F4M) downloader, exercised with local manifests. |
 
 #### `ConformanceOracles`
 
@@ -8732,6 +8733,73 @@ Implements `IVideoContainerWriter<H265VideoWriter>`, `IVideoFormatMetadata<H265V
 | `Finish` | `byte[] Finish()` |  |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
+### Namespace `FileFormat.Hds`
+
+[`HdsBootstrap`](#hdsbootstrap) · [`HdsContainer`](#hdscontainer) · [`HdsFragment`](#hdsfragment) · [`HdsWriter`](#hdswriter)
+
+#### `HdsBootstrap`
+
+Adobe named-access bootstrap information.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `HdsBootstrap` | `HdsBootstrap()` |  |
+| `Fragments` | `IReadOnlyList<HdsFragment> Fragments { get; init; }` |  |
+| `QualityModifier` | `string QualityModifier { get; init; }` |  |
+| `TimeScale` | `uint TimeScale { get; init; }` |  |
+| `Parse` | `static HdsBootstrap Parse(ReadOnlySpan<byte> bytes)` |  |
+| `Parse` | `static HdsBootstrap Parse(ReadOnlySpan<byte> bytes, string quality)` | Selects the run tables for a named quality modifier, or the first advertised quality. |
+
+#### `HdsContainer`
+
+Adobe HTTP Dynamic Streaming manifest or FLV-tag F4F fragment.
+
+Implements `IVideoContainerReader<HdsContainer>`, `IVideoFormatMetadata<HdsContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `FromBytes` | `static HdsContainer FromBytes(byte[] data)` |  |
+| `FromFile` | `static HdsContainer FromFile(FileInfo file)` |  |
+| `FromSpan` | `static HdsContainer FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `Metadata` | `static VideoMetadata Metadata(HdsContainer container)` |  |
+| `ReadPacketsFrom` | `static IEnumerable<CodedPacket> ReadPacketsFrom(HdsContainer container, double seconds)` | Seek through the bootstrap fragment timeline, then locate the preceding video key frame in that rendition. |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(HdsContainer container)` |  |
+| `ReadSelfContained` | `static byte[] ReadSelfContained(FileInfo file)` |  |
+| `ReconstructFlv` | `static byte[] ReconstructFlv(ReadOnlySpan<byte> fragment)` | Reconstruct an ordinary FLV file from the original tags of one or more F4F boxes. |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(HdsContainer container)` |  |
+
+#### `HdsFragment`
+
+A named fragment and its clock in the fragment run table's time scale.
+
+Implements `IEquatable<HdsFragment>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `HdsFragment` | `HdsFragment(uint Segment, uint Number, ulong Timestamp, uint Duration)` | A named fragment and its clock in the fragment run table's time scale. |
+| `Duration` | `uint Duration { get; init; }` |  |
+| `Number` | `uint Number { get; init; }` |  |
+| `Segment` | `uint Segment { get; init; }` |  |
+| `Timestamp` | `ulong Timestamp { get; init; }` |  |
+
+#### `HdsWriter`
+
+Writes FFmpeg-style recorded named-access HDS with FLV-tag mdat fragments.
+
+Implements `IVideoContainerWriter<HdsWriter>`, `IVideoFormatMetadata<HdsWriter>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Create` | `static HdsWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
+| `FinishFiles` | `IReadOnlyList<ContainerFile> FinishFiles(string fileName)` | A standalone .f4f, or an F4M manifest and its named fragment files. |
+| `Finish` | `byte[] Finish()` | A standalone F4F fragment. Use FinishFiles with .f4m for a named-access presentation. |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
+
 ### Namespace `FileFormat.Hls`
 
 [`HlsContainer`](#hlscontainer) · [`HlsKey`](#hlskey) · [`HlsMap`](#hlsmap) · [`HlsMediaPlaylist`](#hlsmediaplaylist) · [`HlsPlaylist`](#hlsplaylist) · [`HlsRendition`](#hlsrendition) · [`HlsSegment`](#hlssegment) · [`HlsSegmentFormat`](#hlssegmentformat) · [`HlsVariant`](#hlsvariant) · [`HlsWriter`](#hlswriter) · [`HlsWriterOptions`](#hlswriteroptions)
@@ -10614,70 +10682,72 @@ Supported video containers, auto-generated from discovered IVideoContainerReader
 | `H264VideoWriter` | `52` |  |
 | `H265Video` | `53` |  |
 | `H265VideoWriter` | `54` |  |
-| `Hls` | `55` |  |
-| `HlsWriter` | `56` |  |
-| `Idcin` | `57` |  |
-| `IdcinWriter` | `58` |  |
-| `Ivf` | `59` |  |
-| `IvfWriter` | `60` |  |
-| `Matroska` | `61` |  |
-| `MatroskaWriter` | `62` |  |
-| `Mjpeg` | `63` |  |
-| `MjpegWriter` | `64` |  |
-| `Mp4` | `65` |  |
-| `Mp4Writer` | `66` |  |
-| `Mpeg4Video` | `67` |  |
-| `Mpeg4VideoWriter` | `68` |  |
-| `MpegProgramStream` | `69` |  |
-| `MpegProgramStreamWriter` | `70` |  |
-| `MpegVideo` | `71` |  |
-| `MpegVideoWriter` | `72` |  |
-| `MtvVideo` | `73` |  |
-| `MtvVideoWriter` | `74` |  |
-| `Mve` | `75` |  |
-| `MveWriter` | `76` |  |
-| `Mxf` | `77` |  |
-| `MxfWriter` | `78` |  |
-| `NcVideo` | `79` |  |
-| `NcVideoWriter` | `80` |  |
-| `Ogg` | `81` |  |
-| `OggWriter` | `82` |  |
-| `Pva` | `83` |  |
-| `PvaWriter` | `84` |  |
-| `RealMedia` | `85` |  |
-| `RealMediaWriter` | `86` |  |
-| `Roq` | `87` |  |
-| `RoqWriter` | `88` |  |
-| `Rpl` | `89` |  |
-| `RplWriter` | `90` |  |
-| `SegaFilm` | `91` |  |
-| `SegaFilmWriter` | `92` |  |
-| `SerVideo` | `93` |  |
-| `SerVideoWriter` | `94` |  |
-| `Smacker` | `95` |  |
-| `SmackerWriter` | `96` |  |
-| `Smjpeg` | `97` |  |
-| `SmjpegWriter` | `98` |  |
-| `SmoothStreaming` | `99` |  |
-| `SmoothStreamingWriter` | `100` |  |
-| `Str` | `101` |  |
-| `StrWriter` | `102` |  |
-| `Tmv` | `103` |  |
-| `TmvWriter` | `104` |  |
-| `TransportStream` | `105` |  |
-| `TransportStreamWriter` | `106` |  |
-| `Vc1Rcv` | `107` |  |
-| `Vc1RcvWriter` | `108` |  |
-| `Vc1Video` | `109` |  |
-| `Vc1VideoWriter` | `110` |  |
-| `Vmd` | `111` |  |
-| `VmdWriter` | `112` |  |
-| `Vqa` | `113` |  |
-| `VqaWriter` | `114` |  |
-| `VvcVideo` | `115` |  |
-| `VvcVideoWriter` | `116` |  |
-| `Yuv4Mpeg` | `117` |  |
-| `Yuv4MpegWriter` | `118` |  |
+| `Hds` | `55` |  |
+| `HdsWriter` | `56` |  |
+| `Hls` | `57` |  |
+| `HlsWriter` | `58` |  |
+| `Idcin` | `59` |  |
+| `IdcinWriter` | `60` |  |
+| `Ivf` | `61` |  |
+| `IvfWriter` | `62` |  |
+| `Matroska` | `63` |  |
+| `MatroskaWriter` | `64` |  |
+| `Mjpeg` | `65` |  |
+| `MjpegWriter` | `66` |  |
+| `Mp4` | `67` |  |
+| `Mp4Writer` | `68` |  |
+| `Mpeg4Video` | `69` |  |
+| `Mpeg4VideoWriter` | `70` |  |
+| `MpegProgramStream` | `71` |  |
+| `MpegProgramStreamWriter` | `72` |  |
+| `MpegVideo` | `73` |  |
+| `MpegVideoWriter` | `74` |  |
+| `MtvVideo` | `75` |  |
+| `MtvVideoWriter` | `76` |  |
+| `Mve` | `77` |  |
+| `MveWriter` | `78` |  |
+| `Mxf` | `79` |  |
+| `MxfWriter` | `80` |  |
+| `NcVideo` | `81` |  |
+| `NcVideoWriter` | `82` |  |
+| `Ogg` | `83` |  |
+| `OggWriter` | `84` |  |
+| `Pva` | `85` |  |
+| `PvaWriter` | `86` |  |
+| `RealMedia` | `87` |  |
+| `RealMediaWriter` | `88` |  |
+| `Roq` | `89` |  |
+| `RoqWriter` | `90` |  |
+| `Rpl` | `91` |  |
+| `RplWriter` | `92` |  |
+| `SegaFilm` | `93` |  |
+| `SegaFilmWriter` | `94` |  |
+| `SerVideo` | `95` |  |
+| `SerVideoWriter` | `96` |  |
+| `Smacker` | `97` |  |
+| `SmackerWriter` | `98` |  |
+| `Smjpeg` | `99` |  |
+| `SmjpegWriter` | `100` |  |
+| `SmoothStreaming` | `101` |  |
+| `SmoothStreamingWriter` | `102` |  |
+| `Str` | `103` |  |
+| `StrWriter` | `104` |  |
+| `Tmv` | `105` |  |
+| `TmvWriter` | `106` |  |
+| `TransportStream` | `107` |  |
+| `TransportStreamWriter` | `108` |  |
+| `Vc1Rcv` | `109` |  |
+| `Vc1RcvWriter` | `110` |  |
+| `Vc1Video` | `111` |  |
+| `Vc1VideoWriter` | `112` |  |
+| `Vmd` | `113` |  |
+| `VmdWriter` | `114` |  |
+| `Vqa` | `115` |  |
+| `VqaWriter` | `116` |  |
+| `VvcVideo` | `117` |  |
+| `VvcVideoWriter` | `118` |  |
+| `Yuv4Mpeg` | `119` |  |
+| `Yuv4MpegWriter` | `120` |  |
 
 #### `VideoFormatEntry`
 
