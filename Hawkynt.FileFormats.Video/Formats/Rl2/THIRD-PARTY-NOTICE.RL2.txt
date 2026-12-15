@@ -1,0 +1,6 @@
+RL2 container framing derived from FFmpeg libavformat/rl2.c
+Copyright (c) 2008 Sascha Sommer (saschasommer@freenet.de)
+https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/rl2.c
+Licensed under the GNU Lesser General Public License, version 2.1 or later.
+https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
+Adapted into managed C# for this package, distributed under LGPL-3.0-or-later.
