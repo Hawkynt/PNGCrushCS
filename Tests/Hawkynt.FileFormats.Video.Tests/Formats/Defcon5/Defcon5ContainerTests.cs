@@ -10,34 +10,72 @@ namespace Hawkynt.FileFormats.Video.Tests.Formats.Defcon5;
 [TestFixture]
 public sealed class Defcon5ContainerTests {
 
-  // Two 8x8 frames, one fixed palette entry and one square size. These are constructed
-  // framing records, not an independently validated game clip.
-  private static byte[] _File() => [
-    2, 0, 1, 0, 1, 0, 0, 0, 0x34, 0x12, 0x78, 0x56, 1, 0, 1, 0,
-    63, 0, 0, 1, 2,
-    3, 0, 4, 0,
-    11, 12, 13, 21, 22, 23, 24,
-  ];
+  private static byte[] _Picture() => [1, 0, 0, 255, 0, .. Enumerable.Repeat((byte)1, 60)];
 
-  [Test]
+  private static byte[] _File(bool audio = true) {
+    byte[] first = [0, 0, 0, 0, .. (audio ? new byte[] { 11, 12, 13, 14 } : []), .. _Picture()];
+    byte[] second = [1, 0, 1, 0, 0, 63, 0, .. (audio ? new byte[] { 21, 22, 23, 24 } : []), .. _Picture()];
+    return [
+      2, 0, 1, 0, 1, 0, audio ? (byte)2 : (byte)0, 0, 0x34, 0x12, 0x78, 0x56, 1, 0, 1, 0,
+      63, 0, 0, 1, 2,
+      (byte)first.Length, 0, (byte)second.Length, 0,
+      .. first, .. second,
+    ];
+  }
+
+  [TestCase(true)]
+  [TestCase(false)]
   [Category("Unit")]
-  public void GivenTwoRecords_WhenDemuxedAndRemuxed_ThenEveryByteIsPreserved() {
-    var file = _File();
+  public void GivenTwoRecords_WhenDemuxedAndRemuxed_ThenEveryByteIsPreserved(bool audio) {
+    var file = _File(audio);
     var container = Defcon5Container.FromBytes(file);
-    var stream = Defcon5Container.Streams(container).Single();
+    var streams = Defcon5Container.Streams(container);
+    var video = streams[0];
     var packets = Defcon5Container.ReadPackets(container).ToArray();
     Assert.Multiple(() => {
-      Assert.That(stream.Kind, Is.EqualTo(MediaStreamKind.Data));
-      Assert.That(stream.CodecId, Is.EqualTo("defcon5-frame"));
-      Assert.That(stream.Width, Is.EqualTo(8));
-      Assert.That(stream.Height, Is.EqualTo(8));
-      Assert.That(stream.DeclaredFrameCount, Is.EqualTo(2));
-      Assert.That(packets.Select(p => p.Data.ToArray()), Is.EqualTo(new byte[][] { [11, 12, 13], [21, 22, 23, 24] }));
-      Assert.That(packets.All(p => p.PresentationTimestamp == null && !p.IsKeyFrame), Is.True);
-      Assert.That(VideoIO.Mux<Defcon5Writer>([stream], packets), Is.EqualTo(file));
+      Assert.That(streams.Count, Is.EqualTo(audio ? 2 : 1));
+      Assert.That(video.Kind, Is.EqualTo(MediaStreamKind.Video));
+      Assert.That(video.CodecId, Is.EqualTo("defcon5"));
+      Assert.That(video.Width, Is.EqualTo(8));
+      Assert.That(video.Height, Is.EqualTo(8));
+      Assert.That(video.DeclaredFrameCount, Is.EqualTo(2));
+      Assert.That(video.TimeBase.IsKnown, Is.False);
+      Assert.That(packets.Length, Is.EqualTo(audio ? 4 : 2));
+      Assert.That(packets.All(p => p.PresentationTimestamp == null), Is.True);
+      Assert.That(packets.Where(p => p.StreamIndex == 0).Select(p => p.IsKeyFrame), Is.EqualTo(new[] { true, false }));
+      Assert.That(VideoIO.Mux<Defcon5Writer>(streams, packets), Is.EqualTo(file));
+      Assert.That(VideoFormatRegistry.Mux(VideoFormat.Defcon5, streams, packets), Is.EqualTo(file));
       Assert.That(VideoFormatRegistry.ByExtension(".vid"), Does.Contain(VideoFormat.Defcon5));
       Assert.That(Defcon5Container.MatchesSignature(file), Is.Null);
     });
+
+    if (audio) {
+      Assert.That(streams[1].Kind, Is.EqualTo(MediaStreamKind.Audio));
+      Assert.That(streams[1].Channels, Is.EqualTo(2));
+      Assert.That(streams[1].SampleRate, Is.Zero);
+      Assert.That(packets[0].StreamIndex, Is.EqualTo(1));
+      Assert.That(packets[0].Data.ToArray(), Is.EqualTo(new byte[] { 11, 12, 13, 14 }));
+      Assert.That(packets[2].Data.ToArray(), Is.EqualTo(new byte[] { 21, 22, 23, 24 }));
+    }
+
+    Assert.That(packets.Where(p => p.StreamIndex == 0).Select(p => p.Data.ToArray()), Is.EqualTo(new byte[][] {
+      [0, 0, 0, 0, .. _Picture()], [1, 0, 1, 0, 0, 63, 0, .. _Picture()],
+    }));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenPaletteChange_WhenDecoded_ThenOnlyTheNextFrameChanges() {
+    var container = Defcon5Container.FromBytes(_File());
+    var stream = Defcon5Container.Streams(container)[0];
+    var decoder = VideoFormatRegistry.CreateDecoder(stream);
+    var packets = Defcon5Container.ReadPackets(container).Where(p => p.StreamIndex == 0).ToArray();
+    Assert.That(decoder.TryDecode(packets[0], out var first), Is.True);
+    Assert.That(decoder.TryDecode(packets[1], out var second), Is.True);
+    Assert.That(first.PixelData, Is.EqualTo(Enumerable.Repeat((byte)1, 64).ToArray()));
+    Assert.That(second.PixelData, Is.EqualTo(first.PixelData));
+    Assert.That(first.ToRgb24(), Is.EqualTo(Enumerable.Range(0, 192).Select(i => i % 3 == 0 ? (byte)255 : (byte)0).ToArray()));
+    Assert.That(second.ToRgb24(), Is.EqualTo(Enumerable.Range(0, 192).Select(i => i % 3 == 1 ? (byte)255 : (byte)0).ToArray()));
   }
 
   [Test]
@@ -46,7 +84,9 @@ public sealed class Defcon5ContainerTests {
     var container = Defcon5Container.FromBytes(_File()[..^1]);
     using var packets = Defcon5Container.ReadPackets(container).GetEnumerator();
     Assert.That(packets.MoveNext(), Is.True);
-    Assert.That(packets.Current.Data.ToArray(), Is.EqualTo(new byte[] { 11, 12, 13 }));
+    Assert.That(packets.Current.Data.ToArray(), Is.EqualTo(new byte[] { 11, 12, 13, 14 }));
+    Assert.That(packets.MoveNext(), Is.True);
+    Assert.That(packets.Current.StreamIndex, Is.Zero);
     Assert.Throws<InvalidDataException>(() => packets.MoveNext());
   }
 
@@ -69,14 +109,20 @@ public sealed class Defcon5ContainerTests {
     file = _File();
     file[21] = 0;
     Assert.Throws<InvalidDataException>(() => Defcon5Container.FromBytes(file));
+
+    file = _File();
+    file[25] = 255;
+    file[27] = 2;
+    var container = Defcon5Container.FromBytes(file);
+    Assert.Throws<InvalidDataException>(() => Defcon5Container.ReadPackets(container).ToArray());
   }
 
   [Test]
   [Category("Unit")]
   public void ExtraStreamAndTrailingBytesAreRejected() {
     var file = _File();
-    var stream = Defcon5Container.Streams(Defcon5Container.FromBytes(file)).Single();
-    Assert.Throws<NotSupportedException>(() => Defcon5Writer.Create([stream, new() { Index = 1, Kind = MediaStreamKind.Audio }], VideoMetadata.Empty));
+    var streams = Defcon5Container.Streams(Defcon5Container.FromBytes(file));
+    Assert.Throws<NotSupportedException>(() => Defcon5Writer.Create([.. streams, new() { Index = 2, Kind = MediaStreamKind.Audio }], VideoMetadata.Empty));
     var extra = Defcon5Container.FromBytes([.. file, 0]);
     Assert.Throws<InvalidDataException>(() => Defcon5Container.ReadPackets(extra).ToArray());
   }
@@ -84,37 +130,41 @@ public sealed class Defcon5ContainerTests {
   [Test]
   [Category("Unit")]
   public void WriterRebuildsTableAndRefusesUnrepresentablePackets() {
-    var container = Defcon5Container.FromBytes(_File());
-    var stream = Defcon5Container.Streams(container).Single();
+    var container = Defcon5Container.FromBytes(_File(false));
+    var streams = Defcon5Container.Streams(container);
     var packets = Defcon5Container.ReadPackets(container).ToArray();
-    var output = VideoIO.Mux<Defcon5Writer>([stream], [packets[1]]);
+    var output = VideoIO.Mux<Defcon5Writer>(streams, [packets[0]]);
     Assert.That(output[0], Is.EqualTo(1));
-    Assert.That(output[21], Is.EqualTo(4));
+    Assert.That(output[21], Is.EqualTo(packets[0].Data.Length));
     Assert.That(Defcon5Container.ReadPackets(Defcon5Container.FromBytes(output)).Single().Data.ToArray(),
-      Is.EqualTo(packets[1].Data.ToArray()));
+      Is.EqualTo(packets[0].Data.ToArray()));
 
-    var writer = Defcon5Writer.Create([stream], VideoMetadata.Empty);
+    var writer = Defcon5Writer.Create(streams, VideoMetadata.Empty);
     Assert.Throws<InvalidDataException>(() => writer.WritePacket(new(0, new byte[65536])));
-    Assert.Throws<NotSupportedException>(() => writer.WritePacket(new(0, new byte[] { 1 }, PresentationTimestamp: 0)));
+    Assert.Throws<NotSupportedException>(() => writer.WritePacket(packets[0] with { PresentationTimestamp = 0 }));
     Assert.Throws<InvalidDataException>(() => writer.Finish());
-    Assert.Throws<NotSupportedException>(() => Defcon5Writer.Create([stream], new() { Title = "unrepresentable" }));
+    Assert.Throws<NotSupportedException>(() => Defcon5Writer.Create(streams, new() { Title = "unrepresentable" }));
   }
 
   [Test]
   [Category("Unit")]
-  public void AudioChunkLengthsCannotExceedTheCompoundRecord() {
+  public void AudioChunkLengthsCannotExceedTheRecord() {
     var file = _File();
-    file[6] = 2;
+    file[6] = 255;
     Assert.Throws<InvalidDataException>(() => Defcon5Container.FromBytes(file));
+    var container = Defcon5Container.FromBytes(_File());
+    var writer = Defcon5Writer.Create(Defcon5Container.Streams(container), VideoMetadata.Empty);
+    var packets = Defcon5Container.ReadPackets(container).ToArray();
+    Assert.Throws<InvalidDataException>(() => writer.WritePacket(packets[1]));
+    writer.WritePacket(packets[0]);
+    Assert.Throws<InvalidDataException>(() => writer.Finish());
   }
 
   [Test]
   [Category("Unit")]
   public void GivenOverlappingSquaresAndLiterals_WhenDecoded_ThenLaterSquaresWin() {
-    byte[] data = [1, 0, 0, 255, 0, 2, 0, 1, 255, 0, 0, 3, 4, 5, 6, 7];
-    // A 3x3 square at offset 0 and a 2x2 square at offset 1 overlap.
+    byte[] data = [1, 0, 0, 255, 0, 2, 0, 1, 255, 0, 0, 3, 4, 5, 6, 7, 8];
     byte[] expected = [1, 2, 2, 0, 1, 2, 2, 3, 1, 1, 1, 4, 5, 6, 7, 8];
-    data = [.. data, 8];
     Assert.That(Defcon5Picture.DecodeIndices(data, 4, 4, [3, 2]), Is.EqualTo(expected));
   }
 
