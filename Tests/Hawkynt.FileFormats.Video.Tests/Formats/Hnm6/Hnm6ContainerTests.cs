@@ -122,6 +122,49 @@ public sealed class Hnm6ContainerTests {
     Assert.That(Hnm6Container.ReadPackets(container).Count(), Is.EqualTo(1));
   }
 
+  [TestCase(false)]
+  [TestCase(true)]
+  [Category("Unit")]
+  public void GivenExplicitEndMarker_WhenRemuxed_ThenItIsPreserved(bool riverworld) {
+    var file = _File(riverworld);
+    Array.Resize(ref file, file.Length + 4);
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(12), (uint)file.Length);
+    var container = Hnm6Container.FromBytes(file);
+    Assert.That(Hnm6Container.Streams(container)[0].ContainerPrivateData.Length, Is.EqualTo(riverworld ? 132 : 68));
+    Assert.That(VideoIO.Mux<Hnm6Writer>(Hnm6Container.Streams(container), Hnm6Container.ReadPackets(container)), Is.EqualTo(file));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenZeroBytesAtEndOfPicture_WhenRemuxed_ThenNoEndMarkerIsInvented() {
+    var header = _File(false)[..64];
+    header[6] = 0;
+    BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(16), 1);
+    using var file = new MemoryStream();
+    file.Write(header);
+    _Group(file, _Member("IX"u8, new byte[24]));
+    var bytes = file.ToArray();
+    BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), (uint)bytes.Length);
+    var container = Hnm6Container.FromBytes(bytes);
+    Assert.That(Hnm6Container.Streams(container)[0].ContainerPrivateData.Length, Is.EqualTo(64));
+    Assert.That(VideoIO.Mux<Hnm6Writer>(Hnm6Container.Streams(container), Hnm6Container.ReadPackets(container)), Is.EqualTo(bytes));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenAudioOnlyGroup_WhenRemuxed_ThenOnlyPicturesContributeToFrameCount() {
+    var header = _File(false)[..64];
+    BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(16), 1);
+    using var file = new MemoryStream();
+    file.Write(header);
+    _Group(file, _Member("AA"u8, [1, 2, 3]));
+    _Group(file, _Member("IX"u8, new byte[24]), _Member("BB"u8, [4, 5]));
+    var bytes = file.ToArray();
+    BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), (uint)bytes.Length);
+    var container = Hnm6Container.FromBytes(bytes);
+    Assert.That(VideoIO.Mux<Hnm6Writer>(Hnm6Container.Streams(container), Hnm6Container.ReadPackets(container)), Is.EqualTo(bytes));
+  }
+
   private static byte[] _File(bool riverworld) {
     var header = new byte[riverworld ? 128 : 64];
     "HNM6"u8.CopyTo(header);
