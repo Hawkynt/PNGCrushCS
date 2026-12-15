@@ -11114,6 +11114,33 @@ Implements `IVideoContainerWriter<SerVideoWriter>`, `IVideoFormatMetadata<SerVid
 | `Finish` | `byte[] Finish()` |  |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
+### Namespace `FileFormat.Sma`
+
+[`SmaContainer`](#smacontainer)
+
+#### `SmaContainer`
+
+Makh-Shevet version-one paletted animation, retaining opaque coded frames.
+
+Implements `IVideoContainerReader<SmaContainer>`, `IVideoFormatMetadata<SmaContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Data` | `ReadOnlyMemory<byte> Data { get; }` | The original file buffer, including header, frame table and coded payloads. |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `FrameCount` | `int FrameCount { get; }` | Number of frame records, validated against the body length. |
+| `Height` | `int Height { get; }` | Height declared by the animation header, in pixels. |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Width` | `int Width { get; }` | Width declared by the animation header, in pixels. |
+| `FromBytes` | `static SmaContainer FromBytes(byte[] data)` | Opens the caller's array without copying it; the caller must not modify the array. |
+| `FromFile` | `static SmaContainer FromFile(FileInfo file)` |  |
+| `FromSpan` | `static SmaContainer FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` | Checks version, dimensions and the portion of the frame table present in a probe prefix. |
+| `Metadata` | `static VideoMetadata Metadata(SmaContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(SmaContainer container)` | Enumerates every indexed payload in storage order, including skip modes, without copying. |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(SmaContainer container, int streamIndex)` |  |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(SmaContainer container)` |  |
+
 ### Namespace `FileFormat.SmackerVideo`
 
 [`SmackerContainer`](#smackercontainer) · [`SmackerWriter`](#smackerwriter)
@@ -12088,33 +12115,34 @@ Supported video containers, auto-generated from discovered IVideoContainerReader
 | `SegaFilmWriter` | `125` |  |
 | `SerVideo` | `126` |  |
 | `SerVideoWriter` | `127` |  |
-| `Smacker` | `128` |  |
-| `SmackerWriter` | `129` |  |
-| `Smjpeg` | `130` |  |
-| `SmjpegWriter` | `131` |  |
-| `SmoothStreaming` | `132` |  |
-| `SmoothStreamingWriter` | `133` |  |
-| `Str` | `134` |  |
-| `StrWriter` | `135` |  |
-| `Tmv` | `136` |  |
-| `TmvWriter` | `137` |  |
-| `TransportStream` | `138` |  |
-| `TransportStreamWriter` | `139` |  |
-| `Ty` | `140` |  |
-| `Vc1Rcv` | `141` |  |
-| `Vc1RcvWriter` | `142` |  |
-| `Vc1Video` | `143` |  |
-| `Vc1VideoWriter` | `144` |  |
-| `Vgm` | `145` |  |
-| `Vid1` | `146` |  |
-| `Vmd` | `147` |  |
-| `VmdWriter` | `148` |  |
-| `Vqa` | `149` |  |
-| `VqaWriter` | `150` |  |
-| `VvcVideo` | `151` |  |
-| `VvcVideoWriter` | `152` |  |
-| `Yuv4Mpeg` | `153` |  |
-| `Yuv4MpegWriter` | `154` |  |
+| `Sma` | `128` |  |
+| `Smacker` | `129` |  |
+| `SmackerWriter` | `130` |  |
+| `Smjpeg` | `131` |  |
+| `SmjpegWriter` | `132` |  |
+| `SmoothStreaming` | `133` |  |
+| `SmoothStreamingWriter` | `134` |  |
+| `Str` | `135` |  |
+| `StrWriter` | `136` |  |
+| `Tmv` | `137` |  |
+| `TmvWriter` | `138` |  |
+| `TransportStream` | `139` |  |
+| `TransportStreamWriter` | `140` |  |
+| `Ty` | `141` |  |
+| `Vc1Rcv` | `142` |  |
+| `Vc1RcvWriter` | `143` |  |
+| `Vc1Video` | `144` |  |
+| `Vc1VideoWriter` | `145` |  |
+| `Vgm` | `146` |  |
+| `Vid1` | `147` |  |
+| `Vmd` | `148` |  |
+| `VmdWriter` | `149` |  |
+| `Vqa` | `150` |  |
+| `VqaWriter` | `151` |  |
+| `VvcVideo` | `152` |  |
+| `VvcVideoWriter` | `153` |  |
+| `Yuv4Mpeg` | `154` |  |
+| `Yuv4MpegWriter` | `155` |  |
 
 #### `VideoFormatEntry`
 
