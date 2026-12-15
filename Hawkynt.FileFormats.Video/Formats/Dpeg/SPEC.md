@@ -44,15 +44,15 @@ flag 4) and audio length establish one of the three possible size conventions
 throughout; refuse an initial inter record whose size cannot be established.
 This is a defensive interpretation, not a verified list of on-disk variants.
 Do not invent a frame rate from unknown header fields; video timestamps are
-frame ordinals with unknown time base. Audio timestamps count coded samples
+frame ordinals with unknown time base (timestamps are ordinal, not seconds). Audio timestamps count coded samples
 where the sample count is unambiguous (mono).
 
 ## Packet contract
 
 Video stream zero has tag dpeg and eight-bit palette indices. Audio stream
-one, when declared, has the DPEG-specific IMA layout. Video packet bytes
+one, when declared, has tag `dpad` (a local identifier for the DPEG-specific IMA layout). Video packet bytes
 retain palette and coded tile data unchanged, with the original flag byte
-in packet-local container private data. Audio packet bytes retain the
+and the original size word (the complete five-byte prefix) in packet-local container private data. Audio packet bytes retain the
 complete coded block. Report intra frames as key frames. Never interpret
 unknown flags as a known mode. Reject malformed or truncated records during
 enumeration, after yielding preceding complete records.
@@ -63,7 +63,8 @@ nonzero dimensions; no universal magic is known. A mutation of one printable
 character cannot in general be distinguished from another valid string.
 
 Writing is restricted to packet-copy fixtures with an original 256-byte
-header, a known framing convention and no opaque trailer. Do not fabricate
+header (video stream container private data), original five-byte record
+prefixes, and a zero trailer offset. Do not fabricate
 unrecovered footer/index fields or advertise a general-purpose encoder.
 Preserve original flags and coded bytes; refuse unsupported packet ordering,
 unknown flags or incompatible stream descriptions. No codec or viewer
