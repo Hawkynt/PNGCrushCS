@@ -87,6 +87,48 @@ public sealed class CaimansProContainerTests {
     Assert.That(ordinal, Is.EqualTo(count));
   }
 
+  [Test]
+  [Category("ExternalTool")]
+  public void MobipegDecodesAReplacementProPictureWrittenIntoTheTemplate() {
+    if (Environment.GetEnvironmentVariable("CAIMANS_PRO_ORACLE") != "1")
+      Assert.Inconclusive("Set CAIMANS_PRO_ORACLE=1 and FFMPEG to mobipeg's ffmpeg.");
+    FFmpegOracle.RequireAvailable();
+
+    var original = CaimansProContainer.FromBytes(_Cartridge());
+    var streams = CaimansProContainer.Streams(original);
+    var encoder = VideoFormatRegistry.CreateEncoder(streams[0]);
+    var writer = CaimansProWriter.Create(streams, VideoMetadata.Empty);
+    const int width = 240, height = 160;
+    const int frameBytes = width * height + 2 * (width / 4) * (height / 4);
+    var pixels = new byte[frameBytes];
+    pixels.AsSpan().Fill(128);
+    var picture = new RawImage { Width = width, Height = height, Format = PixelFormat.Yuv410P8, PixelData = pixels };
+    var replaced = false;
+    foreach (var packet in CaimansProContainer.ReadPackets(original)) {
+      if (!replaced && packet.StreamIndex == 0) {
+        Assert.That(encoder.TryEncode(picture, packet.PresentationTimestamp, out var output), Is.True);
+        Assert.That(output.Data.Length, Is.EqualTo(packet.Data.Length));
+        writer.WritePacket(output);
+        replaced = true;
+      } else
+        writer.WritePacket(packet);
+    }
+    Assert.That(replaced, Is.True);
+
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".gba");
+    try {
+      File.WriteAllBytes(path, writer.Finish());
+      var first = VideoFormatRegistry.DecodeFrames(new FileInfo(path)).First();
+      Assert.That(first.Image.PixelData, Is.EqualTo(pixels));
+      var (decoded, output, pictures) = FFmpegOracle.TryDecodePicturesAs(path, width, height,
+        1, "yuv410p", frameBytes, "caimanspro", limitToExpectedFrames: true);
+      Assert.That(decoded, Is.True, output);
+      Assert.That(pictures, Is.EqualTo(pixels));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
   private static byte[] _Cartridge() {
     const int data = 0xc768;
     const int start = data + 16;
@@ -94,10 +136,12 @@ public sealed class CaimansProContainerTests {
     const int audio = 0x1473e1;
     var rom = new byte[audio + 3];
     rom[0xb2] = 0x96;
-    // Synthetic resident image: root mode zero and one 20-bit value code, zero -> 77.
+    // Synthetic resident image: root mode zero and two 20-bit value codes, zero -> 77 and one -> 128.
     rom.AsSpan(0x4f6c + 0x12c0 + 5 * 128, 128).Fill(1);
     rom[0x4f6c + 0x0e20] = 20;
     rom[0x4f6c + 0x0e60] = 77;
+    rom[0x4f6c + 0x0e21] = 20;
+    rom[0x4f6c + 0x0e61] = 128;
     var regular = _Picture(0);
     Assert.That(regular.Length, Is.EqualTo(492));
     var last = Enumerable.Range(1, 200).Select(_Picture).First(p => p.Length == 632);
