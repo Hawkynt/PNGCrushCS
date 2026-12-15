@@ -6119,3 +6119,7 @@ Typed CRM random access resolves the requested chunk and timing runs, reading on
 ### Blackmagic RAW container
 
 Container-only support reuses the MOV atom and sample-table reader. The April 2025 FFmpeg MOV demux proposal identifies brxq, brhq, brst, brlt, brvl and brvm; additional issue-listed identifiers are accepted provisionally without assigning compression profiles. The three-letter brp spelling is not recognised without evidence of the missing fourth byte. Movie-level QuickTime keys/ilst metadata retains original typed and localised bytes; UTF-8 text is exposed in the standard metadata model. No external implementation code was copied. Vendor sample downloads are identified but not measured; constructed fixtures test packet bytes and timing only. No BRAW writer or sensor decoder is claimed. See [FORMAT.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Braw/FORMAT.md).
+
+### DPEG (container, provisional)
+
+Rung 4: the [MultimediaWiki description](https://wiki.multimedia.cx/index.php/DPEG) and its author's reverse-engineering notes. No compatible source was located; the GPL-3.0 [NihAV Game Tool](https://nihav.org/game_tool.html) archive was not retrievable. The initial raw picture establishes framing; synthetic tests exercise size conventions, scaled intra and inter packets, audio, truncation and exact trailer-free copying. No timings, real files, independent oracle output, decoder or viewer behavior have been measured. No new dependency or external implementation code was introduced.

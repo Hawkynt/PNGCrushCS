@@ -53,6 +53,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [ISO Base Media / MP4 / QuickTime](https://en.wikipedia.org/wiki/ISO_base_media_file_format) | `Mp4` | `.mp4`, `.m4v`, `.mov`, `.qt`, `.3gp`, `.3g2`, `.m4a` | ✅ | ✅ | ffmpeg | [MP4RA](https://mp4ra.org/) / [Apple QuickTime File Format](https://developer.apple.com/documentation/quicktime-file-format) |
 | [Canon Cinema RAW Light](https://app.ssw.imaging-saas.canon/app/en/crd.html) | `Crm` | `.crm` | ✅ | — | — | [CRM container specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/CRM-SPEC.md) |
 | [Matroska](https://en.wikipedia.org/wiki/Matroska) / [WebM](https://www.webmproject.org/) | `Matroska` | `.mkv`, `.mka`, `.mks`, `.mk3d`, `.webm` | ✅ | ✅ | ffmpeg | [Matroska elements](https://www.matroska.org/technical/elements.html) / [WebM container](https://www.webmproject.org/docs/container/) |
+| [DPEG](https://wiki.multimedia.cx/index.php/DPEG) | `Dpeg` | `.dpg` | ✅ | ✅ | none | [MultimediaWiki DPEG](https://wiki.multimedia.cx/index.php/DPEG) |
 | [IVF](https://wiki.multimedia.cx/index.php/IVF) | `Ivf` | `.ivf` | ✅ | ✅ | none | [MultimediaWiki IVF](https://wiki.multimedia.cx/index.php/IVF) |
 | [H.264 Annex B byte stream](https://en.wikipedia.org/wiki/Advanced_Video_Coding) | `H264Video` | `.264`, `.h264`, `.avc`, `.x264` | ✅ | ✅ | none | [ITU-T H.264](https://www.itu.int/rec/T-REC-H.264) |
 | [H.265 / HEVC Annex B byte stream](https://en.wikipedia.org/wiki/High_Efficiency_Video_Coding) | `H265Video` | `.265`, `.h265`, `.hevc`, `.x265` | ✅ | ✅ | none | [ITU-T H.265](https://www.itu.int/rec/T-REC-H.265) |
@@ -119,6 +120,12 @@ registry generator, and held to what it says by
 [`EncoderOracleTests`](https://github.com/Hawkynt/PNGCrushCS/blob/main/Tests/Hawkynt.FileFormats.Video.Tests/EncoderOracleTests.cs),
 which writes a clip into the container and requires the named tool to decode a frame of it back at
 the size that went in.
+
+DPEG is packet-only and its muxer is limited to trailer-free packet-copy fixtures with the
+original header and record prefixes. Initial inter records, audio-only records, unknown flags,
+footer/index writing, new-file authoring, tile decoding, DPEG IMA decoding and viewer playback
+are unsupported. Video timing and the original signature are not fully recovered. No real sample
+or independent reader has verified these fixtures; see the [DPEG framing notes](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Dpeg/SPEC.md).
 
 ### Codec support
 

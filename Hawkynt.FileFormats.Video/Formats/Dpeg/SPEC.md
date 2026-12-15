@@ -24,13 +24,14 @@ and channel count at 0x6C and 0x6E. A 32-bit offset at 0x8C points to
 trailing information. Preserve the header verbatim; unknown fields are not
 interpreted. A zero trailer offset denotes no located trailer for synthetic
 fixtures. A nonzero offset bounds the packet walk; no trailer index semantics
-are claimed.
+are claimed. Undocumented bytes between the terminator and trailer are refused.
 
 The records begin at 256: a 32-bit size, byte flags and payload. A zero size
 and zero flags terminates the walk. Flag bits: 1 audio present (tentative in
 the published description), 2 intra picture with 768-byte palette, 4
 horizontal doubling of an intra picture, 8 inter picture. No other flag
-bits are documented. If audio is declared, a 16-bit audio byte count precedes
+bits are documented. Audio-only records are not supported because their
+packet framing and timing have not been established. If audio is declared, a 16-bit audio byte count precedes
 the audio bytes and the remaining video bytes. A nonempty audio block
 begins with a 16-bit sample count, then predictor and step-index bytes, and
 low-nibble-first IMA codes. The DPEG-specific audio block is not a WAVE IMA
