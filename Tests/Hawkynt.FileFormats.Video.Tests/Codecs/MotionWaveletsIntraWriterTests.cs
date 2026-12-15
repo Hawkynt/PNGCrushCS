@@ -2,8 +2,10 @@ using System;
 using System.Buffers.Binary;
 using System.IO;
 using System.Linq;
+using FileFormat.Avi;
 using FileFormat.Codecs.MotionWavelets;
 using FileFormat.Core;
+using Hawkynt.FileFormats.Video;
 
 namespace FileFormat.Codecs.Tests;
 
@@ -52,6 +54,33 @@ public sealed class MotionWaveletsIntraWriterTests {
 
   [Test]
   [Category("Unit")]
+  public void GivenTwoIntraPicturesAviPreservesTheConfigurationAndAllowsIndependentSeek() {
+    var stream = _Stream(8, 8, 1, avi: true);
+    var writer = MotionWaveletsIntraWriter.Create(stream, _Header);
+    var first = _Image(8, 8, Enumerable.Repeat((byte)100, 96).ToArray());
+    var second = _Image(8, 8, Enumerable.Repeat((byte)160, 96).ToArray());
+    CodedPacket[] packets = [
+      new(0, writer.Encode(first), PresentationTimestamp: 0, IsKeyFrame: true),
+      new(0, writer.Encode(second), PresentationTimestamp: 1, IsKeyFrame: true),
+    ];
+    var avi = VideoIO.Mux<AviWriter>([stream], packets);
+    var container = AviContainer.FromBytes(avi);
+    var actualStream = AviContainer.Streams(container).Single();
+    var actualPackets = AviContainer.ReadPackets(container).ToArray();
+    Assert.That(actualStream.Codec, Is.EqualTo(stream.Codec));
+    Assert.That(actualStream.CodecPrivateData.ToArray(), Is.EqualTo(stream.CodecPrivateData.ToArray()));
+    Assert.That(actualPackets.Length, Is.EqualTo(2));
+    Assert.That(actualPackets.Select(p => p.IsKeyFrame), Is.All.True);
+    Assert.That(actualPackets.Select(p => p.Data.ToArray()), Is.EqualTo(packets.Select(p => p.Data.ToArray())));
+    var decoder = VideoFormatRegistry.CreateDecoder(actualStream);
+    Assert.That(decoder.TryDecode(actualPackets[1], out var decoded), Is.True);
+    Assert.That(decoded.PixelData, Is.EqualTo(second.PixelData));
+    Assert.That(decoder.TryDecode(actualPackets[0], out decoded), Is.True);
+    Assert.That(decoded.PixelData, Is.EqualTo(first.PixelData));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void GivenInvalidOrMissingFrameHeaderItIsRefused() {
     var stream = _Stream(8, 8, 1);
     Assert.Throws<InvalidDataException>(() => MotionWaveletsIntraWriter.Create(stream, []));
@@ -78,7 +107,7 @@ public sealed class MotionWaveletsIntraWriterTests {
     Width = width, Height = height, Format = PixelFormat.Yuv420P8, PixelData = pixels,
   };
 
-  private static MediaStreamInfo _Stream(int width, int height, int levels, int version = 3) {
+  private static MediaStreamInfo _Stream(int width, int height, int levels, int version = 3, bool avi = false) {
     var extra = new byte[64];
     BinaryPrimitives.WriteUInt32BigEndian(extra, 64);
     BinaryPrimitives.WriteUInt32BigEndian(extra.AsSpan(4), 7);
@@ -90,9 +119,22 @@ public sealed class MotionWaveletsIntraWriterTests {
     BinaryPrimitives.WriteInt32BigEndian(extra.AsSpan(28), width * height * 3 / 2);
     for (var i = 52; i < 64; i += 2)
       BinaryPrimitives.WriteUInt16BigEndian(extra.AsSpan(i), (ushort)levels);
+    var tag = CodecTag.FromCharacters("MWV1");
+    var format = extra;
+    if (avi) {
+      format = new byte[40 + extra.Length];
+      BinaryPrimitives.WriteUInt32LittleEndian(format, 40);
+      BinaryPrimitives.WriteInt32LittleEndian(format.AsSpan(4), width);
+      BinaryPrimitives.WriteInt32LittleEndian(format.AsSpan(8), height);
+      BinaryPrimitives.WriteUInt16LittleEndian(format.AsSpan(12), 1);
+      BinaryPrimitives.WriteUInt16LittleEndian(format.AsSpan(14), 12);
+      BinaryPrimitives.WriteUInt32LittleEndian(format.AsSpan(16), tag.Value);
+      extra.CopyTo(format, 40);
+    }
     return new() {
-      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("MWV1"),
-      Width = width, Height = height, CodecPrivateData = extra,
+      Index = 0, Kind = MediaStreamKind.Video, Codec = tag, Handler = tag,
+      Width = width, Height = height, BitsPerPixel = 12, CodecPrivateData = format,
+      TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
     };
   }
 }

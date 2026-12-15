@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using FileFormat.Core;
 using Hawkynt.FileFormats.Video;
 
@@ -17,6 +18,40 @@ namespace FileFormat.Codecs.Tests;
 [TestFixture]
 [Category("Conformance")]
 public sealed class MotionWaveletsRealSampleOracleTests {
+
+  // From NihAV's test_mwv1 in nihav-misc/src/codecs/mwv1.rs, blob
+  // fd9b8b44f7fff6b492b682850e291f82ba77968c. Hashes cover its full allocated YUV buffer.
+  [Test]
+  [Explicit("Requires the public test.avi sample in MWV1_SAMPLES; no vendor dump is needed.")]
+  public void FirstThreePicturesMatchPublishedNihavDigests() {
+    var directory = Environment.GetEnvironmentVariable("MWV1_SAMPLES");
+    if (string.IsNullOrWhiteSpace(directory))
+      Assert.Inconclusive("Set MWV1_SAMPLES to the directory holding test.avi.");
+    var film = Path.Combine(directory!, "test.avi");
+    if (!File.Exists(film))
+      Assert.Inconclusive($"The sample {film} is required.");
+    var bytes = File.ReadAllBytes(film);
+    Assert.That(Convert.ToHexString(MD5.HashData(bytes)), Is.EqualTo("A9518C62319154CED657800BF2BD62F5"),
+      "Sample checksum from the public corpus md5sum file.");
+    string[] expected = [
+      "9F2E0E5BA767C1AE8C009DCA7159D0CD",
+      "FC00BE21899736D06B18DD405261AF2C",
+      "F113305DFFAC919F0B64890E18C60420",
+    ];
+    var stream = VideoFormatRegistry.ReadStreams(bytes).Single(MotionWaveletsVideoDecoder.Accepts);
+    var decoder = MotionWaveletsVideoDecoder.Create(stream);
+    // NihAV allocates dimensions aligned to four before chroma subsampling. Compare tight frames
+    // directly only where this matches our storage, otherwise require the independent tight dump.
+    if ((stream.Width & 3) != 0 || (stream.Height & 3) != 0)
+      Assert.Inconclusive("NihAV's published hash includes alignment padding; use the tight YUV dump test instead.");
+    var packets = VideoFormatRegistry.ReadPackets(bytes, stream.Index).Take(expected.Length).ToArray();
+    Assert.That(packets.Length, Is.EqualTo(expected.Length));
+    for (var i = 0; i < packets.Length; ++i) {
+      Assert.That(decoder.TryDecode(packets[i], out var frame), Is.True);
+      Assert.That(frame.Format, Is.EqualTo(PixelFormat.Yuv420P8));
+      Assert.That(Convert.ToHexString(MD5.HashData(frame.PixelData)), Is.EqualTo(expected[i]), $"Frame {i}");
+    }
+  }
 
   [TestCase("test.avi", false)]
   [TestCase("crash-wavelets.avi", false)]

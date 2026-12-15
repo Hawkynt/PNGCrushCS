@@ -78,6 +78,27 @@ public sealed class MotionWaveletsVideoDecoderTests {
     Assert.That(frame.PixelData.AsSpan(0, 64).ToArray(), Is.All.EqualTo(190));
   }
 
+  [TestCase(3, true, false)]
+  [TestCase(6, false, true)]
+  [TestCase(9, true, true)]
+  [Category("Unit")]
+  public void GivenAConstantDetailBandItsOrientationDeterminesTheAlternatingSamples(int bandIndex, bool horizontal, bool vertical) {
+    var decoder = MotionWaveletsVideoDecoder.Create(_Stream());
+    // Mode 1, unit quantizer, 16 absolute coefficients of +32 (ordinary codeword 0x1FE5/13).
+    var payload = new List<byte> { 1, 0, 0, 0x80, 0 };
+    var bits = new FileFormat.Codecs.Mpeg.MpegBitWriter();
+    for (var i = 0; i < 16; ++i)
+      bits.WriteBits(0x1FE5, 13);
+    payload.AddRange(bits.ToArray());
+    Assert.That(decoder.TryDecode(new(0, _Packet(payload.ToArray(), bandIndex)), out var frame), Is.True);
+    for (var y = 0; y < 8; ++y)
+      for (var x = 0; x < 8; ++x) {
+        var negative = (horizontal && (x & 1) != 0) ^ (vertical && (y & 1) != 0);
+        Assert.That(frame.PixelData[y * 8 + x], Is.EqualTo(negative ? 112 : 144), $"Sample ({x},{y})");
+      }
+    Assert.That(frame.PixelData.AsSpan(64).ToArray(), Is.All.EqualTo(128));
+  }
+
   [Test]
   [Category("Unit")]
   public void GivenARunBeyondTheBandItIsRefused() {
@@ -136,12 +157,12 @@ public sealed class MotionWaveletsVideoDecoderTests {
     return new() { Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters(tag), Width = 8, Height = 8, CodecPrivateData = data };
   }
 
-  private static byte[] _Packet(byte[]? firstBand = null) {
+  private static byte[] _Packet(byte[]? firstBand = null, int bandIndex = 0) {
     // AA size includes the four-byte size field; three biases and one additional byte.
     var bytes = new List<byte> { 255, 255, 255, 255, 0xAA, 0, 0, 0, 11, 0, 0, 0, 0, 0, 0, 0 };
     for (var i = 0; i < 12; ++i) {
       bytes.AddRange([255, 255, 255, 255, 0xD1]);
-      bytes.AddRange(i == 0 && firstBand != null ? firstBand : [0]);
+      bytes.AddRange(i == bandIndex && firstBand != null ? firstBand : [0]);
     }
     return bytes.ToArray();
   }
