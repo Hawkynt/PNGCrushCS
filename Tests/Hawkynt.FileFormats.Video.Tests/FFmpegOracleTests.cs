@@ -17,6 +17,18 @@ public sealed class FFmpegOracleTests {
   /// <summary>Exactly what FFmpeg 4.2.2 prints for any H.261 clip, its own encoder's included.</summary>
   private const string _BENIGN = "[h261 @ 0x5618b4c22b80] warning: first frame is no keyframe";
 
+  // FFmpeg's dsicin_read_frame_header returns AVERROR_INVALIDDATA at physical EOF.
+  [TestCase("[in#0/dsicin @ 0x1] Error during demuxing: Invalid data found when processing input")]
+  [TestCase("[dsicin @ 0x1] Error during demuxing: Input/output error")]
+  public void DelphineCinEndOfFileDoesNotCount(string line)
+    => Assert.That(FFmpegOracle.SignificantDiagnostics(line), Is.Empty);
+
+  [TestCase("[dsicinvideo @ 0x1] RLE overread")]
+  [TestCase("[dsicin @ 0x1] Invalid palette")]
+  [TestCase("[in#0/other @ 0x1] Error during demuxing: Invalid data found when processing input")]
+  public void DelphineCinDecodeErrorsStillCount(string line)
+    => Assert.That(FFmpegOracle.SignificantDiagnostics(line), Is.EqualTo(line));
+
   [Test]
   public void SilenceStaysSilence() => Assert.That(FFmpegOracle.SignificantDiagnostics(string.Empty), Is.Empty);
 
