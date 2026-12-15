@@ -158,6 +158,51 @@ public sealed class Ubb2ContainerTests {
     Assert.That(VideoFormatRegistry.Detect(file), Is.Not.EqualTo(VideoFormat.Ubb2));
   }
 
+  [Test]
+  public void GivenTrailingPalette_WhenDecoded_ThenPictureUsesItAndPacketCopyKeepsOrder() {
+    var source = Ubb2Container.FromBytes(BlackClip());
+    var streams = Ubb2Container.Streams(source);
+    var packets = Ubb2Container.ReadPackets(source).ToArray();
+    var picture = new byte[] { 0xe0, 2, 0xe0, 0, 159, 1, 0xe0, 0, 159, 1, 0xe0, 1 };
+    var palette = new byte[] { 1, 1, 63, 0, 0, 255, 255 };
+    var file = VideoIO.Mux<Ubb2Writer>(streams, [
+      packets[1] with { Data = picture },
+      packets[0] with { Data = palette },
+    ]);
+    var container = Ubb2Container.FromBytes(file);
+    var children = Ubb2Container.ReadPackets(container).ToArray();
+    Assert.That(children.Select(p => p.ContainerPrivateData.Span[1]), Is.EqualTo(new byte[] { 73, 80 }));
+    var frame = VideoFormatRegistry.DecodeFrames(file).Single();
+    Assert.That(frame.Image.Palette!.Skip(3).Take(3), Is.EqualTo(new byte[] { 252, 0, 0 }));
+    Assert.That(frame.Image.PixelData[0], Is.EqualTo(1));
+    Assert.That(VideoIO.Mux<Ubb2Writer>(Ubb2Container.Streams(container), children), Is.EqualTo(file));
+  }
+
+  [Test]
+  public void GivenAudioBuffers_WhenDemuxed_ThenSampleTimingDoesNotChangeRemuxGrouping() {
+    var source = Ubb2Container.FromBytes(BlackClip());
+    var video = Ubb2Container.Streams(source)[0];
+    var picture = Ubb2Container.ReadPackets(source).First(p => p.ContainerPrivateData.Span[1] == 73);
+    var audio = new MediaStreamInfo { Index = 1, Kind = MediaStreamKind.Audio, Codec = CodecTag.FromCharacters("HNDA") };
+    var file = VideoIO.Mux<Ubb2Writer>([video, audio], [
+      new CodedPacket(1, new byte[515], 0, 0, ContainerPrivateData: new byte[] { 0, 83, 68, 0, 0 }),
+      picture,
+      new CodedPacket(1, new byte[2], 1, 1, ContainerPrivateData: new byte[] { 0, 83, 68, 0, 0 }),
+      picture with { PresentationTimestamp = 1, DecodeTimestamp = 1 },
+      picture with { PresentationTimestamp = 2, DecodeTimestamp = 2 },
+    ]);
+    var container = Ubb2Container.FromBytes(file);
+    var streams = Ubb2Container.Streams(container);
+    var packets = Ubb2Container.ReadPackets(container).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(streams.Select(s => s.TimeBase), Is.EqualTo(new[] { new Rational(1, 22050), new Rational(1, 22050) }));
+      Assert.That(packets.Where(p => p.StreamIndex == 1).Select(p => p.PresentationTimestamp), Is.EqualTo(new long?[] { 0, 3 }));
+      Assert.That(packets.Where(p => p.StreamIndex == 0).Select(p => p.PresentationTimestamp), Is.EqualTo(new long?[] { 0, 0, 3 }));
+      Assert.That(packets.Where(p => p.StreamIndex == 0).Select(p => p.Duration), Is.EqualTo(new long?[] { 0, 3, 2 }));
+      Assert.That(VideoIO.Mux<Ubb2Writer>(streams, packets), Is.EqualTo(file));
+    });
+  }
+
   // A full picture of palette index zero using only the documented two-row fill mode.
   // This is a coded fixture, not an encoder API. All palette entries are black, avoiding
   // differences in six-bit to eight-bit palette expansion between playback implementations.
