@@ -5,6 +5,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Text;
 using FileFormat.Core;
+using FileFormat.Crm;
 using FileFormat.Riff;
 
 namespace FileFormat.Mp4;
@@ -120,7 +121,15 @@ public static class Mp4Reader {
     return _Parse(data.ToArray());
   }
 
-  private static Mp4Container _Parse(byte[] data) {
+  internal static Mp4Container FromCanonBytes(byte[] data, IReadOnlyList<(long Start, long End)> mediaRanges)
+    => _Parse(data, canon: true, mediaRanges: mediaRanges);
+
+  internal static Mp4Container FromCanonHeader(byte[] header, string path, long fileLength,
+    IReadOnlyList<(long Start, long End)> mediaRanges)
+    => _Parse(header, canon: true, sourcePath: path, sourceLength: fileLength, mediaRanges: mediaRanges);
+
+  private static Mp4Container _Parse(byte[] data, bool canon = false, string? sourcePath = null, long? sourceLength = null,
+    IReadOnlyList<(long Start, long End)>? mediaRanges = null) {
     if (data.Length < BoxScanner.HEADER_SIZE)
       throw new InvalidDataException("Data is too small to be a valid ISO base media file.");
 
@@ -137,6 +146,9 @@ public static class Mp4Reader {
       else if (box.Type == _FILE_TYPE && box.Body.Length >= 4)
         brand ??= _Ascii(box.Body.Span[..4]);
     }
+
+    if (canon && fragmented)
+      throw new NotSupportedException("Fragmented Canon CRM movies are not supported.");
 
     if (movie == null)
       throw new InvalidDataException($"Missing '{_MOVIE}' box.");
@@ -168,13 +180,14 @@ public static class Mp4Reader {
     var tracks = new List<Mp4Track>();
     foreach (var box in BoxScanner.Children(structure, structureMovie))
       if (box.Type == _TRACK)
-        tracks.Add(_ReadTrack(structure, file, box, tracks.Count, movieTimescale, fragments));
+        tracks.Add(_ReadTrack(structure, file, box, tracks.Count, movieTimescale, fragments, canon, sourceLength, mediaRanges));
 
     var metadata = _ReadMetadata(structure, structureMovie, tracks, movieTimescale, duration, created);
 
     return new() {
       MajorBrand = brand,
       File = file,
+      SourcePath = sourcePath,
       Tracks = tracks.ToArray(),
       FileMetadata = metadata,
     };
@@ -307,9 +320,12 @@ public static class Mp4Reader {
   /// <param name="index">The track's position in the movie.</param>
   /// <param name="movieTimescale">The <c>mvhd</c> time scale, which edit lists are stated in.</param>
   /// <param name="fragments">Samples gathered from movie fragments, by track ID, or null for an unfragmented file.</param>
+  /// <param name="canon">True for a Canon Cinema RAW Light movie, whose sample tables are checked strictly.</param>
+  /// <param name="sourceLength">The length of the backing file when only its header is in memory, otherwise null.</param>
+  /// <param name="mediaRanges">The <c>mdat</c> payload ranges every sample must fall inside, or null for no such check.</param>
   private static Mp4Track _ReadTrack(
     ReadOnlyMemory<byte> file, ReadOnlyMemory<byte> dataFile, Mp4Box track, int index, long movieTimescale,
-    Dictionary<uint, List<Mp4Sample>>? fragments) {
+    Dictionary<uint, List<Mp4Sample>>? fragments, bool canon, long? sourceLength, IReadOnlyList<(long Start, long End)>? mediaRanges) {
     Mp4Box? media = null;
     Mp4Box? editList = null;
     string? name = null;
@@ -346,10 +362,19 @@ public static class Mp4Reader {
     var (description, timeToSample, compositionOffsets, sampleToChunk, sampleSizes, compactSizes, chunkOffsets, chunkOffsets64, syncSamples)
       = _ReadSampleTableBoxes(file, sampleTable);
 
+    var entry = _FirstSampleEntry(file, description);
+    if (canon && (entry == null || description is not { } sampleDescription || sampleDescription.Body.Length < 8 || BinaryPrimitives.ReadUInt32BigEndian(sampleDescription.Body.Span[4..]) != 1))
+      throw new NotSupportedException($"CRM track {index} must have exactly one sample description.");
+
+    var (channels, bits, rate) = canon && kind == MediaStreamKind.Audio && entry is { } audio
+      ? _ReadCanonAudioEntry(audio, index)
+      : (0, 0, 0);
+    var pcmStride = channels * (bits / 8);
+
     IMp4SampleSource table = new Mp4SampleTable(
       dataFile, timeToSample, compositionOffsets, sampleToChunk, sampleSizes, compactSizes,
       chunkOffsets, chunkOffsets64, syncSamples,
-      _EditShift(editList, movieTimescale, timescale));
+      _EditShift(editList, movieTimescale, timescale), pcmStride, canon, sourceLength, mediaRanges);
 
     // Fragments add to whatever moov itself holds; a file whose moov tables are empty — the usual
     // case — is then described by its fragments alone. Sound is decodable from every sample whatever
@@ -361,8 +386,6 @@ public static class Mp4Reader {
         combined.Add(kind == MediaStreamKind.Audio ? sample with { IsSync = true } : sample);
       table = new Mp4FragmentSamples(combined);
     }
-
-    var entry = _FirstSampleEntry(file, description);
 
     // A track's time base is one unit of its own media time scale, which is the clock every timestamp
     // this reader hands out is counted in. It is not the movie's — those are two different clocks and
@@ -377,6 +400,9 @@ public static class Mp4Reader {
           Codec = entry == null ? CodecTag.None : _CodecOf(entry.Value.Type),
           TimeBase = timeBase,
           DeclaredFrameCount = table.SampleCount,
+          Channels = channels,
+          BitsPerSample = bits,
+          SampleRate = rate,
           CodecPrivateData = entry?.Whole(file) ?? ReadOnlyMemory<byte>.Empty,
           Language = language,
           Name = name,
@@ -385,6 +411,9 @@ public static class Mp4Reader {
       };
 
     var (width, height, depth) = _ReadVisualSampleEntry(entry.Value, index);
+    var codedDepth = canon && entry.Value.Type == new FourCC("CRAW")
+      ? CrmCompressionInfo.Parse(entry.Value.Whole(file), width, height)?.BitsPerSample ?? 0
+      : depth;
 
     // A single-entry stts is the writer stating one duration for every sample, which for pictures is
     // the frame rate the other way up. More than one entry means the samples differ and there is no
@@ -402,7 +431,7 @@ public static class Mp4Reader {
         DeclaredFrameCount = table.SampleCount,
         Width = width,
         Height = height,
-        BitsPerPixel = depth,
+        BitsPerPixel = codedDepth,
         // The whole sample entry, verbatim. What describes the codec is inside it as boxes of its
         // own — 'esds' for MPEG-4, 'avcC' for H.264, nothing at all for Motion JPEG — and picking the
         // right one out would mean this container knowing the codecs, which is the one thing the
@@ -563,6 +592,30 @@ public static class Mp4Reader {
       return entry;
 
     return null;
+  }
+
+  // QuickTime integer PCM descriptions, including the version-one entry
+  // observed in the C200 capture. The fixed stsz value of one is a sample
+  // frame count, not the physical byte stride for these formats.
+  private static (int Channels, int Bits, int Rate) _ReadCanonAudioEntry(Mp4Box entry, int index) {
+    var body = entry.Body.Span;
+    if (body.Length < 28)
+      throw new InvalidDataException($"CRM audio track {index} has a truncated sample entry.");
+
+    var version = BinaryPrimitives.ReadUInt16BigEndian(body[8..]);
+    var channels = BinaryPrimitives.ReadUInt16BigEndian(body[16..]);
+    var rate = BinaryPrimitives.ReadUInt16BigEndian(body[24..]);
+    var bits = entry.Type.ToString() switch {
+      "twos" or "sowt" => BinaryPrimitives.ReadUInt16BigEndian(body[18..]),
+      "in24" => 24,
+      "in32" => 32,
+      _ => 0,
+    };
+    if (version > 1 || (version == 1 && body.Length < 44)
+        || channels == 0 || rate == 0 || bits is not (8 or 16 or 24 or 32))
+      throw new NotSupportedException($"CRM audio track {index}: unsupported '{entry.Type}' PCM layout (version {version}).");
+
+    return (channels, bits, rate);
   }
 
   /// <summary>Reads the picture size and depth out of a visual sample entry.</summary>
@@ -746,7 +799,7 @@ public static class Mp4Reader {
   private static IEnumerable<Mp4Tag> _UserDataItems(ReadOnlyMemory<byte> file, Mp4Box userData) {
     foreach (var box in BoxScanner.Children(file, userData)) {
       if (box.Type == _METADATA) {
-        foreach (var child in BoxScanner.Children(file, box, _MetaPrefix(box))) {
+        foreach (var child in BoxScanner.Children(file, box, MetaPrefix(box))) {
           if (child.Type != _ITEM_LIST)
             continue;
 
@@ -781,7 +834,7 @@ public static class Mp4Reader {
   /// length instead — four bytes that are almost never all printable. Testing the length alone would
   /// misread a <c>meta</c> whose flags happened to be a small number as the QuickTime spelling.
   /// </remarks>
-  private static int _MetaPrefix(Mp4Box meta) {
+  internal static int MetaPrefix(Mp4Box meta) {
     var span = meta.Body.Span;
     if (span.Length < BoxScanner.HEADER_SIZE)
       return 0;
