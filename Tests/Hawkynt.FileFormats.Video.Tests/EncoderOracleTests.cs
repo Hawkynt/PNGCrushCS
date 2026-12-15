@@ -80,6 +80,54 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  [Test]
+  [Category("ExternalTool")]
+  public void Q3WriterProducesReadableRawFrame() {
+    var executable = Environment.GetEnvironmentVariable("NA_GAME_TOOL");
+    if (string.IsNullOrWhiteSpace(executable))
+      Assert.Inconclusive("Set NA_GAME_TOOL to NihAV Game Tool 0.6.0 to verify Q3 framing.");
+
+    FFmpegOracle.RequireAvailable();
+    var record = Formats.Q3.Q3ContainerTests.RawRecord();
+    // Black is independent of the palette's channel ordering or component scaling.
+    record.AsSpan(5, 768).Clear();
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("Q3  "),
+      Width = 8, Height = 8, BitsPerPixel = 8,
+    };
+
+    var directory = Directory.CreateTempSubdirectory("q3-oracle-");
+    try {
+      var input = Path.Combine(directory.FullName, "raw.q3");
+      var output = Path.Combine(directory.FullName, "decoded.avi");
+      File.WriteAllBytes(input, VideoIO.Mux<FileFormat.Q3.Q3Writer>([stream], [new CodedPacket(0, record)]));
+      var start = new System.Diagnostics.ProcessStartInfo(executable!) {
+        UseShellExecute = false,
+        RedirectStandardOutput = true,
+        RedirectStandardError = true,
+      };
+      foreach (var argument in new[] { "-f", "q3", input, output })
+        start.ArgumentList.Add(argument);
+
+      using var process = System.Diagnostics.Process.Start(start)
+        ?? throw new InvalidOperationException("Could not start NihAV Game Tool.");
+      var stdout = process.StandardOutput.ReadToEndAsync();
+      var stderr = process.StandardError.ReadToEndAsync();
+      if (!process.WaitForExit(60_000)) {
+        process.Kill(entireProcessTree: true);
+        Assert.Fail("NihAV Game Tool timed out.");
+      }
+
+      Assert.That(process.ExitCode, Is.Zero, stdout.GetAwaiter().GetResult() + stderr.GetAwaiter().GetResult());
+      Assert.That(File.Exists(output), Is.True, "NihAV did not produce an AVI.");
+      var (decoded, diagnostics, pixels) = FFmpegOracle.TryDecodePictures(output, 8, 8, 1);
+      Assert.That(decoded, Is.True, diagnostics);
+      Assert.That(pixels, Is.EqualTo(new byte[8 * 8 * 3]));
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
   /// <summary>Where <c>ORACLE_SURVEY</c> points when every encoder is to be re-measured.</summary>
   private const string _SURVEY_VARIABLE = "ORACLE_SURVEY";
 
