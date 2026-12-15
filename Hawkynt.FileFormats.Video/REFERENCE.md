@@ -10562,6 +10562,30 @@ Implements `IVideoContainerWriter<TmvWriter>`, `IVideoFormatMetadata<TmvWriter>`
 | `Finish` | `byte[] Finish()` |  |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
+### Namespace `FileFormat.Ty`
+
+[`TyContainer`](#tycontainer)
+
+#### `TyContainer`
+
+TiVo Series 1/2 recording stream, containing MPEG-2 video and MPEG or AC-3 audio.
+
+Implements `IVideoContainerReader<TyContainer>`, `IVideoFormatMetadata<TyContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Data` | `ReadOnlyMemory<byte> Data { get; }` | The original recording bytes. |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `FromBytes` | `static TyContainer FromBytes(byte[] data)` |  |
+| `FromFile` | `static TyContainer FromFile(FileInfo file)` |  |
+| `FromSpan` | `static TyContainer FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `Metadata` | `static VideoMetadata Metadata(TyContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(TyContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(TyContainer container, int streamIndex)` |  |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(TyContainer container)` |  |
+
 ### Namespace `FileFormat.Vc1Rcv`
 
 [`Vc1RcvContainer`](#vc1rcvcontainer) · [`Vc1RcvWriter`](#vc1rcvwriter)
@@ -11012,19 +11036,20 @@ Supported video containers, auto-generated from discovered IVideoContainerReader
 | `TmvWriter` | `109` |  |
 | `TransportStream` | `110` |  |
 | `TransportStreamWriter` | `111` |  |
-| `Vc1Rcv` | `112` |  |
-| `Vc1RcvWriter` | `113` |  |
-| `Vc1Video` | `114` |  |
-| `Vc1VideoWriter` | `115` |  |
-| `Vgm` | `116` |  |
-| `Vmd` | `117` |  |
-| `VmdWriter` | `118` |  |
-| `Vqa` | `119` |  |
-| `VqaWriter` | `120` |  |
-| `VvcVideo` | `121` |  |
-| `VvcVideoWriter` | `122` |  |
-| `Yuv4Mpeg` | `123` |  |
-| `Yuv4MpegWriter` | `124` |  |
+| `Ty` | `112` |  |
+| `Vc1Rcv` | `113` |  |
+| `Vc1RcvWriter` | `114` |  |
+| `Vc1Video` | `115` |  |
+| `Vc1VideoWriter` | `116` |  |
+| `Vgm` | `117` |  |
+| `Vmd` | `118` |  |
+| `VmdWriter` | `119` |  |
+| `Vqa` | `120` |  |
+| `VqaWriter` | `121` |  |
+| `VvcVideo` | `122` |  |
+| `VvcVideoWriter` | `123` |  |
+| `Yuv4Mpeg` | `124` |  |
+| `Yuv4MpegWriter` | `125` |  |
 
 #### `VideoFormatEntry`
 
