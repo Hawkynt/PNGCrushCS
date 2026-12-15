@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -107,6 +108,53 @@ public sealed class VideoServiceTests {
     result = VideoService.Convert(target, VideoFormat.Avi, CodecTag.FromCharacters("HFYU"), converted, overwrite: false);
     Assert.That(result.Succeeded, Is.True, result.Message);
     Assert.That(_Frames(converted), Is.EqualTo(_Frames(target)));
+  }
+
+  [Test]
+  public void CaimansCartridgeOpensStepsCopiesAndConvertsInViewer() {
+    using var scratch = new ScratchFolder("video-caimans22");
+    const int count = 120; // enough records for the fixed region with 16-bit chunk lengths
+    var player = new byte[0x2710];
+    player[0xb2] = 0x96;
+    BinaryPrimitives.WriteUInt32LittleEndian(player.AsSpan(0x213c), 0x08707720);
+    BinaryPrimitives.WriteUInt32LittleEndian(player.AsSpan(0x2154), 0x08002710);
+    var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, CodecId = "caimans22",
+      Width = 240, Height = 160, FrameRate = new(16, 1), TimeBase = new(1, 16),
+      DeclaredFrameCount = count, ContainerPrivateData = player,
+    });
+    var audio = new MediaStreamInfo {
+      Index = 1, Kind = MediaStreamKind.Audio, CodecId = "caimans22_audio",
+      SampleRate = 10512, Channels = 1, BitsPerSample = 4, TimeBase = new(1, 10512),
+    };
+    var writer = FileFormat.Caimans22.Caimans22Writer.Create([encoder.DescribeStream(), audio], VideoMetadata.Empty);
+    var white = new byte[240 * 160 * 3];
+    white.AsSpan().Fill(255);
+    var black = new byte[white.Length];
+    for (var i = 0; i < count; ++i) {
+      var frame = new RawImage { Width = 240, Height = 160, Format = PixelFormat.Bgr24, PixelData = i % 2 == 0 ? white : black };
+      Assert.That(encoder.TryEncode(frame, i, out var packet), Is.True);
+      writer.WritePacket(packet);
+    }
+    writer.WritePacket(new(1, new byte[count * 657 / 2]));
+    var path = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.gba"));
+    var original = writer.Finish();
+    File.WriteAllBytes(path.FullName, original);
+    var opened = VideoService.Open(path)!;
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened.FrameCount, Is.EqualTo(count));
+    Assert.That(opened.FramesPerSecond, Is.EqualTo(16));
+    Assert.That(opened.Frame(119)!.PixelData, Is.EqualTo(black));
+    Assert.That(opened.Frame(0)!.PixelData[(28 * 240) * 3], Is.EqualTo(255));
+    Assert.That(opened.Frame(0)!.PixelData[0], Is.Zero);
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.gba"));
+    var copied = VideoService.Convert(path, VideoFormat.Caimans22, null, copy, overwrite: false);
+    Assert.That(copied.Succeeded, Is.True, copied.Message);
+    Assert.That(File.ReadAllBytes(copy.FullName), Is.EqualTo(original));
+    var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.avi"));
+    var converted = VideoService.Convert(path, VideoFormat.Avi, CodecTag.FromCharacters("HFYU"), avi, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    Assert.That(_Frames(avi), Is.EqualTo(_Frames(path)));
   }
 
   [Test]
