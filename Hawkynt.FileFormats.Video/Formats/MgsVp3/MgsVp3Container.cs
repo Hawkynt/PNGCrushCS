@@ -57,7 +57,14 @@ public sealed class MgsVp3Container : IVideoContainerReader<MgsVp3Container> {
 
   public static VideoMetadata Metadata(MgsVp3Container container) {
     ArgumentNullException.ThrowIfNull(container);
-    return new() { Streams = [new(0, MediaStreamKind.Video, container._stream.Codec)] };
+    var stream = container._stream;
+    var timeBase = stream.TimeBase;
+    var ticks = (Int128)stream.DeclaredFrameCount.GetValueOrDefault() * timeBase.Numerator
+                * TimeSpan.TicksPerSecond / timeBase.Denominator;
+    return new() {
+      Duration = ticks <= long.MaxValue ? TimeSpan.FromTicks((long)ticks) : null,
+      Streams = [new(0, MediaStreamKind.Video, stream.Codec)],
+    };
   }
 
   public static IEnumerable<CodedPacket> ReadPackets(MgsVp3Container container) {

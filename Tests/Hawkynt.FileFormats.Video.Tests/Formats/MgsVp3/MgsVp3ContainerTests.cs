@@ -24,6 +24,7 @@ public sealed class MgsVp3ContainerTests {
       Assert.That(stream.FrameRate, Is.EqualTo(new Rational(25, 2)));
       Assert.That(stream.TimeBase, Is.EqualTo(new Rational(2, 25)));
       Assert.That(stream.DeclaredFrameCount, Is.EqualTo(2));
+      Assert.That(VideoFormatRegistry.ReadMetadata(data).Duration, Is.EqualTo(TimeSpan.FromTicks(1_600_000)));
       Assert.That(packets.Select(p => p.Data.ToArray()), Is.EqualTo(new[] { new byte[] { 0x01, 2, 3 }, new byte[] { 0x80, 4 } }));
       Assert.That(packets.Select(p => p.PresentationTimestamp), Is.EqualTo(new long?[] { 0, 1 }));
       Assert.That(packets.Select(p => p.DecodeTimestamp), Is.EqualTo(new long?[] { 0, 1 }));
@@ -57,6 +58,7 @@ public sealed class MgsVp3ContainerTests {
 
   [TestCase(4, 0u)]
   [TestCase(4, 0xfffffff0u)]
+  [TestCase(4, 31u)]
   [TestCase(12, 0xffffffffu)]
   [TestCase(0, 0u)]
   [Category("Unit")]
