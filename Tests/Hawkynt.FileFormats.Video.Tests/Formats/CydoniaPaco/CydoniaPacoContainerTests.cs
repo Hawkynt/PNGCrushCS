@@ -30,6 +30,7 @@ public sealed class CydoniaPacoContainerTests {
     var packets = CydoniaPacoContainer.ReadPackets(container).ToArray();
     Assert.Multiple(() => {
       Assert.That(CydoniaPacoContainer.MatchesSignature(file), Is.True);
+      Assert.That(VideoFormatRegistry.Detect(file), Is.EqualTo(VideoFormat.CydoniaPaco));
       Assert.That(CydoniaPacoContainer.MatchesSignature(file.AsSpan(0, 8)), Is.Not.True);
       Assert.That(streams.Select(s => s.Kind), Is.EqualTo(new[] { MediaStreamKind.Video, MediaStreamKind.Audio, MediaStreamKind.Data }));
       Assert.That(streams[0].CodecId, Is.EqualTo("cydonia"));
@@ -64,6 +65,26 @@ public sealed class CydoniaPacoContainerTests {
     file.AsSpan(17, 4).Fill(255);
     var container = CydoniaPacoContainer.FromBytes(file);
     Assert.Throws<InvalidDataException>(() => CydoniaPacoContainer.ReadPackets(container).ToArray());
+  }
+
+  [TestCase(22050, 11025, 1)]
+  [TestCase(44100, 22050, 1)]
+  [TestCase(88200, 22050, 2)]
+  [TestCase(2, 0, 0)]
+  [Category("Unit")]
+  public void AudioGeometryUsesOnlyTheDocumentedFirstBlockHeuristic(int size, int rate, int channels) {
+    var file = new byte[16 + 5 + size];
+    _File().AsSpan(0, 16).CopyTo(file);
+    file[16] = 5;
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(17), (uint)size);
+    var container = CydoniaPacoContainer.FromBytes(file);
+    var streams = CydoniaPacoContainer.Streams(container);
+    Assert.Multiple(() => {
+      Assert.That(streams.Count, Is.EqualTo(2));
+      Assert.That(streams[1].SampleRate, Is.EqualTo(rate));
+      Assert.That(streams[1].Channels, Is.EqualTo(channels));
+      Assert.That(CydoniaPacoContainer.ReadPackets(container).Single().Data.Length, Is.EqualTo(size));
+    });
   }
 
   [Test]

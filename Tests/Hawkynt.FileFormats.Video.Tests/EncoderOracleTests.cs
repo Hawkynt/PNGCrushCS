@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Diagnostics;
+using System.Security.Cryptography;
 using System.Linq;
 using System.Text;
 using FileFormat.Avi;
@@ -51,6 +53,63 @@ namespace Hawkynt.FileFormats.Video.Tests;
 [TestFixture]
 [Category("Conformance")]
 public sealed class EncoderOracleTests {
+
+  [Test]
+  [Category("ExternalTool")]
+  public void CydoniaPacoPacketCopyIsReadableByNihav() {
+    var directory = Environment.GetEnvironmentVariable("CYDONIA_PACO_SAMPLES");
+    var executable = Environment.GetEnvironmentVariable("NIHAV_GAME_TOOL");
+    if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory)
+        || string.IsNullOrEmpty(executable) || !File.Exists(executable)) {
+      Assert.Inconclusive("Set CYDONIA_PACO_SAMPLES and NIHAV_GAME_TOOL to the corpus and na_game_tool executable.");
+      return;
+    }
+    var samples = Directory.EnumerateFiles(directory)
+      .Where(path => Path.GetExtension(path).Equals(".pac", StringComparison.OrdinalIgnoreCase)).ToArray();
+    if (samples.Length == 0) {
+      Assert.Inconclusive("The configured corpus contains no PAC files.");
+      return;
+    }
+
+    var temporary = Directory.CreateTempSubdirectory("cydonia-paco-");
+    try {
+      foreach (var sample in samples) {
+        var original = File.ReadAllBytes(sample);
+        var container = FileFormat.CydoniaPaco.CydoniaPacoContainer.FromBytes(original);
+        var remux = VideoIO.Mux<FileFormat.CydoniaPaco.CydoniaPacoWriter>(
+          FileFormat.CydoniaPaco.CydoniaPacoContainer.Streams(container),
+          FileFormat.CydoniaPaco.CydoniaPacoContainer.ReadPackets(container));
+        var input = Path.Combine(temporary.FullName, "copy.pac");
+        var expected = Path.Combine(temporary.FullName, "original.avi");
+        var actual = Path.Combine(temporary.FullName, "copy.avi");
+        File.WriteAllBytes(input, remux);
+        _Convert(sample, expected);
+        _Convert(input, actual);
+        using (var originalAvi = File.OpenRead(expected))
+        using (var remuxAvi = File.OpenRead(actual))
+          Assert.That(SHA256.HashData(remuxAvi), Is.EqualTo(SHA256.HashData(originalAvi)), sample);
+        File.Delete(expected);
+        File.Delete(actual);
+      }
+    } finally {
+      temporary.Delete(recursive: true);
+    }
+
+    void _Convert(string input, string output) {
+      var start = new ProcessStartInfo(executable) { UseShellExecute = false };
+      foreach (var argument in new[] { "-f", "cydonia", Path.GetFullPath(input), output })
+        start.ArgumentList.Add(argument);
+      using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start na_game_tool.");
+      if (!process.WaitForExit(120000)) {
+        process.Kill(entireProcessTree: true);
+        process.WaitForExit();
+        Assert.Fail("na_game_tool timed out.");
+      }
+      Assert.That(process.ExitCode, Is.Zero, input);
+      Assert.That(File.Exists(output), Is.True, output);
+    }
+  }
+
 
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
