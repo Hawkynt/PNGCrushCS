@@ -168,61 +168,82 @@ public sealed class ImdContainer : IVideoContainerReader<ImdContainer> {
     long samples = 0;
     var silence = new byte[this._sliceSize];
     Array.Fill(silence, (byte)128);
-    for (var frame = 0; frame < this.FrameCount; ++frame) {
-      if (frame != 0 && this._offsets.Length != 0)
-        at = this._offsets[frame];
-      var end = this._PacketLimit(at);
-      var command = _TakeWord(this._data.Span[..end], ref at);
-      if (command == 0xFFF0) {
-        _Take(ref at, 2, end);
-        command = _TakeWord(this._data.Span[..end], ref at);
-      }
-
-      if (command is 0xFFF1 or 0xFFF2 or 0xFFF3) {
-        var skip = command switch {
-          0xFFF2 => (long)_TakeWord(this._data.Span[..end], ref at),
-          0xFFF3 => _TakeDword(this._data.Span[..end], ref at),
-          _ => 0,
-        };
-        _Take(ref at, skip, end);
-        yield return new(0, ReadOnlyMemory<byte>.Empty, frame, frame, 1, IsKeyFrame: frame == 0, ContainerPrivateData: this._PictureMetadata(frame, default));
-        continue;
-      }
-
-      if (command is 0xFF00 or 0xFF01) {
-        if (this.AudioSampleRate == 0)
-          throw new InvalidDataException("IMD audio command without audio header.");
-        var length = this._sliceSize * (command == 0xFF01 ? this._initialSlices : 1);
-        var audioAt = _Take(ref at, length, end);
-        if (length != 0) {
-          yield return new(1, this._data.Slice(audioAt, length), samples, samples, length, true);
-          samples += length;
-        }
-        command = _TakeWord(this._data.Span[..end], ref at);
-      } else if (this.AudioSampleRate != 0) {
-        yield return new(1, silence, samples, samples, silence.Length, true);
-        samples += silence.Length;
-      }
+    var useIndex = true;
+    var logicalFrame = 0;
+    for (var frame = 0; frame < this.FrameCount && logicalFrame < this.FrameCount; ++frame, ++logicalFrame) {
+      if (frame != 0 && useIndex && this._offsets.Length != 0)
+        at = this._offsets[logicalFrame];
 
       ReadOnlyMemory<byte> palette = default;
-      if (command == 0xFFF4) {
-        _Take(ref at, 2, end);
-        palette = this._data.Slice(_Take(ref at, 768, end), 768);
-        command = _TakeWord(this._data.Span[..end], ref at);
-      }
-      if (command == 0xFFFD)
-        throw new NotSupportedException("IMD FFFD playback jump is not supported by the linear demuxer.");
-      if (command >= 0xFF00 && command != 0xFFFC)
-        throw new NotSupportedException($"Unsupported IMD frame command 0x{command:X4}.");
+      ReadOnlyMemory<byte> picture = default;
+      HashSet<int>? visited = null;
+      var redirected = false;
+      while (true) {
+        var recordStart = at;
+        var end = this._PacketLimit(at);
+        var command = _TakeWord(this._data.Span[..end], ref at);
+        if (command == 0xFFF0) {
+          _Take(ref at, 2, end);
+          command = _TakeWord(this._data.Span[..end], ref at);
+        }
 
-      var size = command switch {
-        0 => 0L,
-        0xFFFC => (long)_TakeDword(this._data.Span[..end], ref at) + 2,
-        _ => command + 2L,
-      };
-      var picture = this._data.Slice(_Take(ref at, size, end), (int)size);
+        if (command is 0xFFF1 or 0xFFF2 or 0xFFF3) {
+          var skip = command switch {
+            0xFFF2 => (long)_TakeWord(this._data.Span[..end], ref at),
+            0xFFF3 => _TakeDword(this._data.Span[..end], ref at),
+            _ => 0,
+          };
+          _Take(ref at, skip, end);
+          break;
+        }
+
+        if (command is 0xFF00 or 0xFF01) {
+          if (this.AudioSampleRate == 0)
+            throw new InvalidDataException("IMD audio command without audio header.");
+          var length = this._sliceSize * (command == 0xFF01 ? this._initialSlices : 1);
+          var audioAt = _Take(ref at, length, end);
+          if (!redirected && length != 0) {
+            yield return new(1, this._data.Slice(audioAt, length), samples, samples, length, true);
+            samples += length;
+          }
+          command = _TakeWord(this._data.Span[..end], ref at);
+        } else if (!redirected && this.AudioSampleRate != 0) {
+          yield return new(1, silence, samples, samples, silence.Length, true);
+          samples += silence.Length;
+        }
+
+        if (command == 0xFFF4) {
+          _Take(ref at, 2, end);
+          palette = this._data.Slice(_Take(ref at, 768, end), 768);
+          command = _TakeWord(this._data.Span[..end], ref at);
+        }
+
+        if (command == 0xFFFD) {
+          var target = (short)_TakeWord(this._data.Span[..end], ref at);
+          if (this._offsets.Length == 0)
+            break;
+          if (target < 0 || target >= this._offsets.Length)
+            throw new InvalidDataException($"IMD playback jump target {target} is outside the position table.");
+          visited ??= [recordStart];
+          at = this._offsets[target];
+          if (!visited.Add(at))
+            throw new InvalidDataException("Cyclic IMD playback jump within one picture.");
+          logicalFrame = target - 1;
+          redirected = true;
+          useIndex = false;
+          continue;
+        }
+
+        var size = command switch {
+          0 => 0L,
+          0xFFFC => (long)_TakeDword(this._data.Span[..end], ref at) + 2,
+          _ => command + 2L,
+        };
+        picture = this._data.Slice(_Take(ref at, size, end), (int)size);
+        break;
+      }
       yield return new(0, picture, frame, frame, 1, frame == 0,
-        ContainerPrivateData: this._PictureMetadata(frame, palette));
+        ContainerPrivateData: this._PictureMetadata(logicalFrame, palette));
     }
   }
 
@@ -244,7 +265,7 @@ public sealed class ImdContainer : IVideoContainerReader<ImdContainer> {
 
   private byte[] _PictureMetadata(int frame, ReadOnlyMemory<byte> palette) {
     var rectangle = this._canvas;
-    if (frame != 0) {
+    if (frame > 0) {
       rectangle = this._standard ?? rectangle;
       if (this._coordinateTable != 0) {
         var entry = this._data.Span[(this._coordinateTable + frame * 8)..];
