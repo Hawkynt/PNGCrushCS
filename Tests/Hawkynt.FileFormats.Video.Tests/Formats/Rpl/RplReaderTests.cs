@@ -170,6 +170,7 @@ public sealed class RplReaderTests {
     var file = _Build(8, 8, [_Chunk([.. first, .. second], [9, 8])],
       videoFormat: 122, soundFormat: 1, sampleRate: 8000, framesPerChunk: 2);
     var container = RplContainer.FromBytes(file);
+    Assert.That(RplContainer.Streams(container)[0].DeclaredFrameCount, Is.EqualTo(2L));
     var packets = RplContainer.ReadPackets(container).ToArray();
     Assert.That(packets, Has.Length.EqualTo(3));
     Assert.That(packets[0].Data.ToArray(), Is.EqualTo(first));
