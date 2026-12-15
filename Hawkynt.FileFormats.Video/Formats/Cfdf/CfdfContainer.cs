@@ -1,0 +1,389 @@
+using System;
+using System.Buffers.Binary;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using FileFormat.Core;
+
+namespace FileFormat.Cfdf;
+
+/// <summary>CyberFlix DreamFactory indexed movie and sound resources. Reads linear v4 and D5
+/// timelines and independent D5 sounds without decoding their compressed contents.</summary>
+/// <remarks>Interactive timelines, legacy sound banks and scheduled audio are not implemented.
+/// See cfdf-format.md for the resource layout and its provenance.</remarks>
+[FormatMimeType("video/x-cfdf")]
+public sealed class CfdfContainer : IVideoContainerReader<CfdfContainer> {
+
+  private const int _INDEX_START = 0x400;
+  private const int _MAX_RESOURCES = short.MaxValue;
+
+  private readonly List<MediaStreamInfo> _streams = [];
+  private readonly List<CodedPacket> _packets = [];
+
+  private CfdfContainer() { }
+
+  public static string PrimaryExtension => ".move";
+  public static string[] FileExtensions => [".move", ".trk", ".mov", ".trak"];
+
+  /// <summary>Checks the resource envelope, not merely the ambiguous MOV extension.</summary>
+  public static bool? MatchesSignature(ReadOnlySpan<byte> header) {
+    if (header.Length < _INDEX_START + 4 || !_Identity(header, out var bigEndian, out _))
+      return false;
+
+    var count = _U32(header, 0x14, bigEndian);
+    var size = _U32(header, 4, bigEndian);
+    var tableEnd = _INDEX_START + 4L * count;
+    if (count is 0 or > _MAX_RESOURCES || tableEnd > size)
+      return false;
+
+    var available = Math.Min((int)count, (header.Length - _INDEX_START) / 4);
+    for (var i = 0; i < available; ++i) {
+      var offset = _U32(header, _INDEX_START + i * 4, bigEndian);
+      if (offset != 0 && (offset < tableEnd || offset + 8L > size))
+        return false;
+    }
+
+    return _U32(header, _INDEX_START, bigEndian) != 0;
+  }
+
+  public static CfdfContainer FromSpan(ReadOnlySpan<byte> data) => _Open(data.ToArray());
+
+  public static CfdfContainer FromBytes(byte[] data) {
+    ArgumentNullException.ThrowIfNull(data);
+    return _Open(data);
+  }
+
+  public static CfdfContainer FromFile(FileInfo file) {
+    ArgumentNullException.ThrowIfNull(file);
+    return FromBytes(File.ReadAllBytes(file.FullName));
+  }
+
+  public static IReadOnlyList<MediaStreamInfo> Streams(CfdfContainer container) => container._streams.AsReadOnly();
+
+  /// <summary>Enumerates packet windows in timestamp order without copying compressed bytes.</summary>
+  public static IEnumerable<CodedPacket> ReadPackets(CfdfContainer container) => container._packets;
+
+  public static IEnumerable<CodedPacket> ReadPackets(CfdfContainer container, int streamIndex)
+    => container._packets.Where(p => p.StreamIndex == streamIndex);
+
+  public static VideoMetadata Metadata(CfdfContainer container)
+    => new() { Streams = container._streams.Select(s => new MediaStreamMetadata(s.Index, s.Kind, s.Codec)).ToArray() };
+
+  private static bool _Identity(ReadOnlySpan<byte> header, out bool bigEndian, out bool d5) {
+    bigEndian = d5 = false;
+    if (header.Length < 0x28)
+      return false;
+
+    var tag = header.Slice(0x20, 8);
+    d5 = tag.SequenceEqual("EVOMEM5D"u8) || tag.SequenceEqual("EVOMEMFD"u8) || tag.SequenceEqual("KARTTS5D"u8);
+    bigEndian = tag.SequenceEqual("MOVEDFME"u8) || tag.SequenceEqual("SONGDFST"u8)
+      || (!d5 && _U32(header, 0, true) == 0x10000 && _U32(header, 0, false) != 0x10000);
+
+    return (d5 || bigEndian && (tag.SequenceEqual("MOVEDFME"u8) || tag.SequenceEqual("SONGDFST"u8))
+      || tag.SequenceEqual("LPPALPPA"u8)) && _U32(header, 0, bigEndian) == 0x10000;
+  }
+
+  private static CfdfContainer _Open(ReadOnlyMemory<byte> data) {
+    var header = data.Span;
+    if (!_Identity(header, out var bigEndian, out var d5))
+      throw new NotSupportedException("The file does not identify a tagged CFDF or CFDF D5 resource container.");
+    if (!MatchesSignature(header).GetValueOrDefault() || _U32(header, 4, bigEndian) != data.Length)
+      throw new InvalidDataException("CFDF file size or resource index is invalid.");
+
+    var count = (int)_U32(header, 0x14, bigEndian);
+    var resources = new ReadOnlyMemory<byte>[count];
+    for (var i = 0; i < count; ++i) {
+      var offset = _U32(header, _INDEX_START + i * 4, bigEndian);
+      if (offset == 0)
+        continue;
+
+      var at = (int)offset;
+      var length = _U32(header, at + 4, bigEndian);
+      if (_U32(header, at, bigEndian) != i || offset + 8L + length > data.Length)
+        throw new InvalidDataException($"CFDF resource {i} has an invalid number or payload size.");
+
+      resources[i] = data.Slice(at + 8, (int)length);
+    }
+
+    var result = new CfdfContainer();
+    if (d5)
+      result._ReadD5(resources, header.Slice(0x20, 8).SequenceEqual("KARTTS5D"u8));
+    else
+      result._ReadV4(resources, bigEndian);
+
+    if (result._streams.Count == 0)
+      throw new InvalidDataException("CFDF contains no supported movie or sound streams.");
+
+    result._packets.Sort((a, b) => {
+      // Exact time ordering across the 60 Hz movie clock and sample-rate clocks.
+      var ta = result._streams[a.StreamIndex].TimeBase.Denominator;
+      var tb = result._streams[b.StreamIndex].TimeBase.Denominator;
+      var compare = ((Int128)a.PresentationTimestamp.GetValueOrDefault() * tb)
+        .CompareTo((Int128)b.PresentationTimestamp.GetValueOrDefault() * ta);
+      return compare != 0 ? compare : a.StreamIndex.CompareTo(b.StreamIndex);
+    });
+    return result;
+  }
+
+  private void _ReadV4(ReadOnlyMemory<byte>[] resources, bool bigEndian) {
+    if (resources[0].Length < 0x87c || _U32(resources[0].Span, 0, bigEndian) != 0x40000)
+      throw new NotSupportedException("CFDF legacy audio bank, prototype or revision 1 movie layout is not supported.");
+
+    var visited = new HashSet<int>();
+    var frames = new List<CodedPacket>();
+    ReadOnlyMemory<byte> firstPalette = default;
+    var width = 0;
+    var height = 0;
+    long timestamp = 0;
+    var segment = 0;
+    while (true) {
+      if (!visited.Add(segment))
+        throw new InvalidDataException("CFDF movie segment chain contains a cycle.");
+
+      var head = _Resource(resources, segment, 0x87c);
+      var h = head.Span;
+      if (_U32(h, 0, bigEndian) != 0x40000)
+        throw new NotSupportedException("CFDF movie chain changes to an unsupported revision.");
+
+      var w = _U16(h, 0x872, bigEndian);
+      var ht = _U16(h, 0x870, bigEndian);
+      if (w == 0 || ht == 0 || w > 2048 || ht > 2048)
+        throw new InvalidDataException("CFDF movie canvas dimensions are invalid.");
+      if (width != 0 && (width != w || height != ht))
+        throw new NotSupportedException("CFDF movie changes segment canvas dimensions.");
+
+      width = w;
+      height = ht;
+      var palette = head.Slice(0x6c, 2048);
+      if (firstPalette.IsEmpty)
+        firstPalette = palette;
+
+      // The tables can be empty, but non-empty sound/cue directories require a scheduler.
+      _RequireEmptyDirectory(resources, segment, _U32(h, 0x60, bigEndian), 4, bigEndian, "named sound");
+      _RequireEmptyDirectory(resources, segment, _U32(h, 0x64, bigEndian), 0x10a, bigEndian, "sound playlist");
+      _RequireEmptyDirectory(resources, segment, _U32(h, 0x68, bigEndian), 0, bigEndian, "cue");
+
+      var count = _U32(h, 0x878, bigEndian);
+      if (count is 0 or > _MAX_RESOURCES || 0x87c + count * 42L > h.Length || frames.Count + count > _MAX_RESOURCES)
+        throw new InvalidDataException("CFDF v4 frame table is invalid or too large.");
+
+      var floor = _Ticks(_U32(h, 0x1c, bigEndian), 1);
+      var firstInSegment = true;
+      for (var i = 0; i < (int)count; ++i) {
+        var entry = h.Slice(0x87c + i * 42, 42);
+        var logicId = _U32(entry, 16, bigEndian);
+        var duration = floor;
+        if (logicId != 0) {
+          var logic = _Resource(resources, segment + (long)logicId, 0x42).Span;
+          var action = _U16(logic, 0, bigEndian);
+          if (action is not (0 or 6) || (logic[6] & 0x11) != 0 || logic[0x12] != 0
+            || (logic.Length >= 0x446 && _U32(logic, 0x442, bigEndian) != 0))
+            throw new NotSupportedException("CFDF interactive frame action, named sound or hold is not supported.");
+
+          duration = Math.Max(floor, _Ticks(_U32(logic, 2, bigEndian), 0));
+        }
+
+        if (_U16(entry, 8, bigEndian) == 0 && _U16(entry, 10, bigEndian) == 0) {
+          if (frames.Count == 0)
+            throw new NotSupportedException("CFDF leading timeline marker has no preceding picture.");
+          var previous = frames[^1];
+          frames[^1] = previous with { Duration = previous.Duration.GetValueOrDefault() + duration };
+        } else {
+          var image = _Resource(resources, segment + (long)_U32(entry, 12, bigEndian), 4);
+          var geometry = new byte[16 + (firstInSegment ? palette.Length : 0)];
+          for (var field = 0; field < 4; ++field)
+            BinaryPrimitives.WriteUInt16LittleEndian(geometry.AsSpan(field * 2), _U16(entry, 4 + field * 2, bigEndian));
+          BinaryPrimitives.WriteUInt16LittleEndian(geometry.AsSpan(8), w);
+          BinaryPrimitives.WriteUInt16LittleEndian(geometry.AsSpan(10), ht);
+          if (firstInSegment)
+            palette.Span.CopyTo(geometry.AsSpan(16));
+
+          frames.Add(new(0, image, timestamp, timestamp, duration, frames.Count == 0, ContainerPrivateData: geometry));
+          firstInSegment = false;
+        }
+        timestamp += duration;
+      }
+
+      var next = _U32(h, 0x2c, bigEndian);
+      if (next == 0)
+        break;
+      if (next >= resources.Length)
+        throw new InvalidDataException("CFDF next movie segment is out of range.");
+      segment = (int)next;
+    }
+
+    _AddVideo(frames, width, height, timestamp, "cfdf_video", firstPalette);
+  }
+
+  private static void _RequireEmptyDirectory(ReadOnlyMemory<byte>[] resources, int segment, uint id, int countOffset, bool bigEndian, string name) {
+    if (id == 0)
+      return;
+    var directory = _Resource(resources, segment + (long)id, countOffset + 4).Span;
+    if (_U32(directory, countOffset, bigEndian) != 0)
+      throw new NotSupportedException($"CFDF {name} scheduling is not supported.");
+  }
+
+  private void _ReadD5(ReadOnlyMemory<byte>[] resources, bool track) {
+    if (!_HasKind(resources[0].Span, track ? "DEHS"u8 : "DEHM"u8))
+      throw new InvalidDataException("CFDF D5 first resource is not a matching MHED or SHED.");
+
+    if (!track) {
+      var frames = new List<CodedPacket>();
+      long timestamp = 0;
+      var width = 0;
+      var height = 0;
+      for (var segment = 0; segment < resources.Length; ++segment) {
+        var h = resources[segment].Span;
+        if (!_HasKind(h, "DEHM"u8))
+          continue;
+        _RequireLength(h, 0x7c);
+        var count = _U32(h, 0x78);
+        if (count > _MAX_RESOURCES || 0x7c + count * 46L > h.Length || frames.Count + count > _MAX_RESOURCES)
+          throw new InvalidDataException("CFDF D5 frame table is invalid or too large.");
+
+        var floor = _Ticks(_U32(h, 0x1c), 4);
+        for (var i = 0; i < (int)count; ++i) {
+          var entry = h.Slice(0x7c + i * 46, 46);
+          var image = _Resource(resources, segment + (long)_U32(entry, 0x10), 0x428);
+          var logic = _Resource(resources, segment + (long)_U32(entry, 0x14), 0x2b).Span;
+          if (!_HasKind(image.Span, "PETS"u8) || !_HasKind(logic, "MRFM"u8))
+            throw new InvalidDataException("CFDF D5 frame references a resource other than STEP or MFRM.");
+          if ((logic[0x1e] & 0x11) != 0 || logic[0x2a] != 0)
+            throw new NotSupportedException("CFDF D5 frame sound trigger or hold scheduling is not supported.");
+
+          var w = _U16(image.Span, 0x22);
+          var ht = _U16(image.Span, 0x20);
+          if (w == 0 || ht == 0 || w > 2048 || ht > 2048)
+            throw new InvalidDataException("CFDF D5 STEP dimensions are invalid.");
+          if (width != 0 && (width != w || height != ht))
+            throw new NotSupportedException("CFDF D5 movie changes canvas dimensions.");
+
+          width = w;
+          height = ht;
+          var duration = Math.Max(floor, _Ticks(_U32(logic, 0x1a), 0));
+          frames.Add(new(0, image, timestamp, timestamp, duration, frames.Count == 0));
+          timestamp += duration;
+        }
+      }
+      _AddVideo(frames, width, height, timestamp, "cfdf_d5_video");
+    }
+
+    for (var i = 0; i < resources.Length; ++i) {
+      var resource = resources[i];
+      var h = resource.Span;
+      if (_HasKind(h, "NUOS"u8))
+        _AddD5Sound(resource, i);
+      else if (_HasKind(h, "MHTM"u8) || _HasKind(h, "MHTS"u8)) {
+        _RequireLength(h, 0x226);
+        if (_U16(h, 0x1c) != 0 || _U32(h, 0x222) != 0)
+          throw new NotSupportedException("CFDF D5 theme playlist scheduling is not supported.");
+      } else if (_HasKind(h, "GRTM"u8)) {
+        throw new NotSupportedException("CFDF D5 cue resource MTRG is not supported.");
+      }
+    }
+  }
+
+  private void _AddVideo(List<CodedPacket> frames, int width, int height, long ticks, string codec, ReadOnlyMemory<byte> palette = default) {
+    if (frames.Count == 0)
+      throw new InvalidDataException("CFDF movie has no picture frames.");
+
+    _streams.Add(new() {
+      Index = 0, Kind = MediaStreamKind.Video, CodecId = codec,
+      Codec = CodecTag.FromCharacters(codec == "cfdf_video" ? "CFDF" : "CFD5"),
+      Width = width, Height = height, BitsPerPixel = 8,
+      TimeBase = new(1, 60), FrameRate = new(frames.Count * 60L, ticks),
+      DeclaredFrameCount = frames.Count, CodecPrivateData = palette,
+    });
+    _packets.AddRange(frames);
+  }
+
+  private void _AddD5Sound(ReadOnlyMemory<byte> sound, int resourceId) {
+    var h = sound.Span;
+    _RequireLength(h, 0x30);
+    var rate = _U32(h, 0x1c);
+    if (rate is not (11025 or 22050 or 44100))
+      throw new NotSupportedException($"CFDF D5 SOUN sample rate {rate} is not supported.");
+    var codec = _U16(h, 0x1a) switch {
+      1 => "adpcm_cfdf",
+      2 when _U16(h, 0x18) == 0 => "cfdf_dpcm",
+      2 => "adpcm_ima_cfdf",
+      var unknown => throw new NotSupportedException($"CFDF D5 SOUN codec selector {unknown} is not supported."),
+    };
+    var count = _U32(h, 0x28);
+    var tableEnd = 0x2c + (count + 1L) * 4;
+    if (count is 0 or > _MAX_RESOURCES || tableEnd > h.Length || _packets.Count + count > _MAX_RESOURCES)
+      throw new InvalidDataException("CFDF D5 SOUN block table is invalid or too large.");
+
+    var index = _streams.Count;
+    _streams.Add(new() {
+      Index = index, Kind = MediaStreamKind.Audio, CodecId = codec,
+      Codec = CodecTag.FromCharacters(codec switch { "adpcm_cfdf" => "CFDA", "cfdf_dpcm" => "CFDD", _ => "CFDI" }),
+      Channels = 1, SampleRate = (int)rate, TimeBase = new(1, rate),
+      Name = $"SOUN {resourceId}",
+    });
+
+    long timestamp = 0;
+    for (var i = 0; i < (int)count; ++i) {
+      var start = _U32(h, 0x2c + i * 4);
+      var end = _U32(h, 0x30 + i * 4);
+      if (start < tableEnd || end <= start || end > h.Length)
+        throw new InvalidDataException("CFDF D5 SOUN block exceeds its resource or overlaps its table.");
+      var block = sound.Slice((int)start, (int)(end - start));
+      long samples = codec switch {
+        "cfdf_dpcm" => block.Length,
+        "adpcm_ima_cfdf" when block.Length >= 4 && block.Span[2] <= 88 => 2L * (block.Length - 3),
+        "adpcm_ima_cfdf" => throw new InvalidDataException("CFDF D5 IMA block predictor header is invalid."),
+        _ => _V40Samples(block.Span),
+      };
+      if (samples == 0)
+        throw new InvalidDataException("CFDF D5 SOUN block produces no samples.");
+
+      _packets.Add(new(index, block, timestamp, timestamp, samples, true));
+      timestamp += samples;
+    }
+  }
+
+  private static long _V40Samples(ReadOnlySpan<byte> block) {
+    long samples = 0;
+    var offset = 1; // D5 uses a seed that is not emitted.
+    while (offset < block.Length) {
+      var control = block[offset++];
+      if (control < 0x80) {
+        ++samples;
+        continue;
+      }
+
+      var run = 1 + (control & 0x3f);
+      if (control < 0xc0) {
+        if (run > block.Length - offset)
+          throw new InvalidDataException("CFDF V40 delta run extends past the sound block.");
+        offset += run;
+        samples += 2 * run;
+      } else
+        samples += run;
+    }
+    return samples;
+  }
+
+  private static ReadOnlyMemory<byte> _Resource(ReadOnlyMemory<byte>[] resources, long index, int minimum) {
+    if (index < 0 || index >= resources.Length || resources[(int)index].Length < minimum)
+      throw new InvalidDataException($"CFDF resource {index} is missing, truncated or out of range.");
+    return resources[(int)index];
+  }
+
+  private static void _RequireLength(ReadOnlySpan<byte> data, int length) {
+    if (data.Length < length)
+      throw new InvalidDataException("CFDF resource is truncated.");
+  }
+
+  private static bool _HasKind(ReadOnlySpan<byte> data, ReadOnlySpan<byte> reversedTag)
+    => data.Length >= 8 && _U32(data, 0) == 0x50000 && data.Slice(4, 4).SequenceEqual(reversedTag);
+
+  private static int _Ticks(uint value, int fallback) => value is > 0 and <= ushort.MaxValue ? (int)value : fallback;
+
+  private static ushort _U16(ReadOnlySpan<byte> data, int at, bool bigEndian = false)
+    => bigEndian ? BinaryPrimitives.ReadUInt16BigEndian(data[at..]) : BinaryPrimitives.ReadUInt16LittleEndian(data[at..]);
+
+  private static uint _U32(ReadOnlySpan<byte> data, int at, bool bigEndian = false)
+    => bigEndian ? BinaryPrimitives.ReadUInt32BigEndian(data[at..]) : BinaryPrimitives.ReadUInt32LittleEndian(data[at..]);
+}
