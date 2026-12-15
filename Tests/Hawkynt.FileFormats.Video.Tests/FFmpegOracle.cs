@@ -436,6 +436,7 @@ internal static class FFmpegOracle {
                  || _IsWestwoodVqaReachingTheEndOfItsFile(line)
                  || _IsSmjpegReachingTheEndOfItsFile(line)
                  || _IsNcReachingTheEndOfItsFile(line)
+                 || _IsNuvReachingTheEndOfItsFile(line)
                  || _IsPvaReachingTheEndOfItsFile(line)
                  || _IsIdcinReachingTheEndOfItsFile(line)
                  || (isFilmstrip && _IsFilmstripTrailerReadAsPacket(line));
@@ -510,6 +511,14 @@ internal static class FFmpegOracle {
   /// </summary>
   private static bool _IsNcReachingTheEndOfItsFile(string line)
     => _IsFromDemuxer(line, "nc") && _IsDemuxerGivingUpAtTheEnd(line);
+
+  /// <summary>
+  /// The EOF line FFmpeg's NuppelVideo demuxer prints on every file that ends after its last frame:
+  /// <c>nuv_packet</c> tests <c>avio_feof</c> and then reads a 12-byte frame header with
+  /// <c>ffio_read_size</c>, whose short read at exact EOF is an error rather than <c>AVERROR_EOF</c>.
+  /// </summary>
+  private static bool _IsNuvReachingTheEndOfItsFile(string line)
+    => _IsFromDemuxer(line, "nuv") && _IsDemuxerGivingUpAtTheEnd(line);
 
   /// <summary>
   /// The EOF lines FFmpeg's TechnoTrend PVA demuxer prints on every valid file: <c>read_part_of_packet</c>
