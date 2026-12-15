@@ -53,6 +53,45 @@ public sealed class SgaContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void FreshSectorCountIsNotPartOfTheNextChunk() {
+    var first = _Chunk(0xC1, 2036);
+    var second = _Chunk(0xC6, 120);
+    var file = new byte[4096];
+    first.CopyTo(file, 0);
+    BinaryPrimitives.WriteUInt16BigEndian(file.AsSpan(2048), (ushort)second.Length);
+    second.CopyTo(file, 2050);
+    Assert.That(SgaContainer.ReadPackets(SgaContainer.FromBytes(file)).Select(p => p.Data.ToArray()),
+      Is.EqualTo(new[] { first, second }));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void BlankSectorDoesNotInterruptAChunk() {
+    var video = _Chunk(0xC6, 2200);
+    var file = new byte[6144];
+    video.AsSpan(0, 2048).CopyTo(file);
+    BinaryPrimitives.WriteUInt16BigEndian(file.AsSpan(4096), (ushort)(video.Length - 2048));
+    video.AsSpan(2048).CopyTo(file.AsSpan(4098));
+    Assert.That(SgaContainer.ReadPackets(SgaContainer.FromBytes(file)).Single().Data.ToArray(), Is.EqualTo(video));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void OddAudioPayloadIsPaddedOnMuxButPaddingIsNotASample() {
+    var audio = _Chunk(0xA1, 3);
+    var video = _Chunk(0xC1, 120);
+    byte[] file = [..audio, 0, ..video];
+    var container = SgaContainer.FromBytes(file);
+    var packets = SgaContainer.ReadPackets(container).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(packets[0].Data.ToArray(), Is.EqualTo(audio[12..]));
+      Assert.That(packets[0].Duration, Is.EqualTo(3));
+      Assert.That(VideoIO.Mux<SgaWriter>(SgaContainer.Streams(container), packets), Is.EqualTo(file));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
   public void ClassicSectorContinuationIsNotPartOfThePacket() {
     var video = _Chunk(0xC6, 2200);
     var file = new byte[4096];
