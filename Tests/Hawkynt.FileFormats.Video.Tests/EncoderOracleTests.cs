@@ -52,6 +52,32 @@ namespace Hawkynt.FileFormats.Video.Tests;
 [Category("Conformance")]
 public sealed class EncoderOracleTests {
 
+  [Test]
+  [Category("ExternalTool")]
+  public void SgaPacketCopyDecodesBlackC1TileThroughFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    // One 8x8 tile, one 18-byte all-black palette; no tile map.
+    var chunk = new byte[12 + 32 + 18];
+    chunk[0] = 0xC1;
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(chunk.AsSpan(2), (ushort)(chunk.Length - 4));
+    chunk[8] = 4;
+    chunk[9] = 1;
+    chunk[10] = 1;
+    chunk[11] = 1;
+    var container = FileFormat.Sga.SgaContainer.FromBytes(chunk);
+    var file = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".sga");
+    try {
+      File.WriteAllBytes(file, VideoIO.Mux<FileFormat.Sga.SgaWriter>(
+        FileFormat.Sga.SgaContainer.Streams(container), FileFormat.Sga.SgaContainer.ReadPackets(container)));
+      var (decoded, output, pixels) = FFmpegOracle.TryDecodePicturesAs(file, 8, 8, 1, "rgb24", 8 * 8 * 3, "sga");
+      Assert.That(decoded, Is.True, output);
+      Assert.That(pixels, Is.EqualTo(new byte[8 * 8 * 3]));
+    } finally {
+      File.Delete(file);
+    }
+  }
+
+
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
   [TestCase(8, 3, "bayer_gbrg8")]
