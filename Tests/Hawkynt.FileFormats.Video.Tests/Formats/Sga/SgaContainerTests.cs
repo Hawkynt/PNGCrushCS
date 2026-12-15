@@ -65,6 +65,57 @@ public sealed class SgaContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void ZeroFilledSectorContinuationIsNotMistakenForLinearPadding() {
+    var video = _Chunk(0xC6, 2200);
+    video.AsSpan(12).Clear();
+    var file = new byte[4096];
+    video.AsSpan(0, 2048).CopyTo(file);
+    BinaryPrimitives.WriteUInt16BigEndian(file.AsSpan(2048), (ushort)(video.Length - 2048));
+    video.AsSpan(2048).CopyTo(file.AsSpan(2050));
+    Assert.That(SgaContainer.ReadPackets(SgaContainer.FromBytes(file)).Single().Data.ToArray(), Is.EqualTo(video));
+  }
+
+  [TestCase(0xC1)]
+  [TestCase(0xC6)]
+  [TestCase(0xC8)]
+  [TestCase(0xCA)]
+  [Category("Unit")]
+  public void TileCodingDoesNotChangeTheContainerPacketBoundary(int type) {
+    var video = _Chunk((byte)type, 120);
+    var container = SgaContainer.FromBytes(video);
+    Assert.That(SgaContainer.ReadPackets(container).Single().Data.ToArray(), Is.EqualTo(video));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void BranchIdentifiersDoNotCollapseStreams() {
+    var first = _Chunk(0xC1, 120);
+    var second = _Chunk(0xC8, 120);
+    second[1] = 1;
+    byte[] file = [..first, ..second, ..first];
+    var container = SgaContainer.FromBytes(file);
+    var streams = SgaContainer.Streams(container);
+    var packets = SgaContainer.ReadPackets(container).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(streams, Has.Count.EqualTo(2));
+      Assert.That(packets.Select(p => p.StreamIndex), Is.EqualTo(new[] { 0, 1, 0 }));
+      Assert.That(packets.Select(p => p.PresentationTimestamp), Is.EqualTo(new long?[] { 0, 0, 1 }));
+      Assert.That(VideoIO.Mux<SgaWriter>(streams, packets), Is.EqualTo(file));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void UndocumentedMetadataIsRefusedInsteadOfDropped() {
+    var video = _Chunk(0xC1, 120);
+    byte[] file = [..video, 0xF2, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0];
+    using var packets = SgaContainer.ReadPackets(SgaContainer.FromBytes(file)).GetEnumerator();
+    Assert.That(packets.MoveNext(), Is.True);
+    Assert.That(Assert.Throws<NotSupportedException>(() => packets.MoveNext())!.Message, Does.Contain("SGA"));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void TruncatedChunkFailsAfterCompletePrecedingPacket() {
     var video = _Chunk(0xC1, 120);
     byte[] file = [..video, .._Chunk(0xC8, 80)[..20]];
