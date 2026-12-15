@@ -157,6 +157,42 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  [Test]
+  [Category("ExternalTool")]
+  public void Aura2AviRoundTripsGridSamplesThroughFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    const int width = 12, height = 5, bytes = width * height * 2;
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("AUR2"),
+      Width = width, Height = height, FrameRate = new Rational(25, 1), TimeBase = new Rational(1, 25),
+    };
+    var encoder = VideoFormatRegistry.CreateEncoder(stream);
+    var packets = new List<CodedPacket>();
+    var expected = new List<byte>();
+    var random = new Random(1426);
+    for (var i = 0; i < 3; ++i) {
+      var pixels = new byte[bytes];
+      random.NextBytes(pixels);
+      for (var j = 0; j < pixels.Length; ++j)
+        pixels[j] &= 0xF0;
+      expected.AddRange(pixels);
+      Assert.That(encoder.TryEncode(new RawImage {
+        Width = width, Height = height, Format = PixelFormat.Yuv422P8, PixelData = pixels,
+      }, i, out var packet), Is.True);
+      packets.Add(packet);
+    }
+    var directory = Directory.CreateTempSubdirectory("aura2");
+    try {
+      var path = Path.Combine(directory.FullName, "clip.avi");
+      File.WriteAllBytes(path, VideoIO.Mux<AviWriter>([encoder.DescribeStream()], packets));
+      var (decoded, output, pictures) = FFmpegOracle.TryDecodePicturesAs(path, width, height, 3, "yuv422p", bytes);
+      Assert.That(decoded, Is.True, output);
+      Assert.That(pictures, Is.EqualTo(expected.ToArray()));
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
   private static IEnumerable<TestCaseData> Claims() {
     var claims = VideoFormatRegistry.AllEncoders
       .Where(static encoder => encoder.VerifiedBy.Length != 0)
