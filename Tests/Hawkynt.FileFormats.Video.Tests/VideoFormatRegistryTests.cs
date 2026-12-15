@@ -273,12 +273,12 @@ public sealed class VideoFormatRegistryTests {
   [Test]
   [Category("Unit")]
   public void EveryContainerWithAMuxerCanBeWrittenByNameAtRunTime() {
-    // Every container the README ticks Mux for has a writer type, and the generator joins each to
-    // its reader; a container without one would leave this list.
-    var unwritable = VideoFormatRegistry.AllFormats.Where(static e => !e.SupportsWrite).Select(static e => e.Name).ToList();
+    // Every container with a writer type must be writable through the registry. CFDF is
+    // explicitly read-only; do not make a fake writer just to satisfy this invariant.
+    var unwritable = VideoFormatRegistry.AllFormats.Where(static e => !e.SupportsWrite).Select(static e => e.Format).ToList();
     Assert.Multiple(() => {
-      Assert.That(unwritable, Is.Empty);
-      Assert.That(VideoFormatRegistry.WritableFormats.Count(), Is.EqualTo(VideoFormatRegistry.AllFormats.Count()));
+      Assert.That(unwritable, Is.EquivalentTo(new[] { VideoFormat.Cfdf }));
+      Assert.That(VideoFormatRegistry.WritableFormats.Count(), Is.EqualTo(VideoFormatRegistry.AllFormats.Count() - unwritable.Count));
     });
   }
 
