@@ -80,6 +80,50 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  [Test]
+  [Category("ExternalTool")]
+  [Explicit("Needs NA_GAME_TOOL and CYCLEMANIA_SAMPLES (complete HED/COL/FRM/VID sets).")]
+  public void CyclemaniaPacketCopyPreservesWhatNaGameToolDecodes() {
+    var tool = Environment.GetEnvironmentVariable("NA_GAME_TOOL");
+    var samples = Environment.GetEnvironmentVariable("CYCLEMANIA_SAMPLES");
+    if (string.IsNullOrEmpty(tool) || !File.Exists(tool) || string.IsNullOrEmpty(samples) || !Directory.Exists(samples))
+      Assert.Ignore("Set NA_GAME_TOOL and CYCLEMANIA_SAMPLES.");
+    var inputs = Directory.EnumerateFiles(samples!).Where(f => string.Equals(Path.GetExtension(f), ".hed", StringComparison.OrdinalIgnoreCase)).ToArray();
+    Assert.That(inputs, Is.Not.Empty);
+    foreach (var input in inputs) {
+      var temp = Directory.CreateTempSubdirectory();
+      try {
+        var film = FileFormat.Cyclemania.CyclemaniaContainer.FromFile(new(input));
+        var streams = FileFormat.Cyclemania.CyclemaniaContainer.Streams(film);
+        var remux = new FileInfo(Path.Combine(temp.FullName, "copy.hed"));
+        VideoFormatRegistry.MuxToFile(VideoFormat.Cyclemania, remux, streams,
+          FileFormat.Cyclemania.CyclemaniaContainer.ReadPackets(film));
+
+        byte[] Decode(string source, string destination) {
+          using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+            tool!, ["-ifmt", "cyclemania", source, "-ofmt", "avi", destination]) { UseShellExecute = false })!;
+          if (!process.WaitForExit(120000)) {
+            process.Kill(entireProcessTree: true);
+            throw new TimeoutException("na_game_tool did not finish.");
+          }
+          Assert.That(process.ExitCode, Is.Zero, source);
+          return File.ReadAllBytes(destination);
+        }
+
+        var original = Decode(input, Path.Combine(temp.FullName, "original.avi"));
+        var rewritten = Decode(remux.FullName, Path.Combine(temp.FullName, "copy.avi"));
+        var originalStreams = VideoFormatRegistry.ReadStreams(original);
+        var rewrittenStreams = VideoFormatRegistry.ReadStreams(rewritten);
+        Assert.That(rewrittenStreams.Select(s => (s.Kind, s.Codec, s.Width, s.Height, s.SampleRate, s.Channels)),
+          Is.EqualTo(originalStreams.Select(s => (s.Kind, s.Codec, s.Width, s.Height, s.SampleRate, s.Channels))), input);
+        Assert.That(VideoFormatRegistry.ReadPackets(rewritten).Select(p => (p.StreamIndex, Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(p.Data.Span)))),
+          Is.EqualTo(VideoFormatRegistry.ReadPackets(original).Select(p => (p.StreamIndex, Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(p.Data.Span))))), input);
+      } finally {
+        temp.Delete(true);
+      }
+    }
+  }
+
   /// <summary>Where <c>ORACLE_SURVEY</c> points when every encoder is to be re-measured.</summary>
   private const string _SURVEY_VARIABLE = "ORACLE_SURVEY";
 
