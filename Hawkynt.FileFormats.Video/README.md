@@ -93,6 +93,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [Deluxe Paint Animation](https://wiki.multimedia.cx/index.php/DeluxePaint_Animation) | `DeluxePaintAnm` | `.anm` | ✅ | ✅ | ffmpeg | [MultimediaWiki DeluxePaint Animation](https://wiki.multimedia.cx/index.php/DeluxePaint_Animation) |
 | [Westwood VQA](https://wiki.multimedia.cx/index.php/VQA) | `Vqa` | `.vqa` | ✅ | ✅ | none | [MultimediaWiki VQA](https://wiki.multimedia.cx/index.php/VQA) |
 | [Smacker](https://en.wikipedia.org/wiki/Smacker_video) | `Smacker` | `.smk` | ✅ | ✅ | none | [RAD Game Tools](https://www.radgametools.com/smkmain.htm) |
+| [Makh-Shevet SMA](https://wiki.multimedia.cx/index.php/SMA) | `Sma` | `.sma` | ✅ | — | — | [SMA container specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Sma/SPEC.md) |
 | [Electronic Arts Multimedia](https://wiki.multimedia.cx/index.php/Electronic_Arts_Formats) | `Ea` | `.wve`, `.cmv`, `.tgv`, `.uv`, `.uv2`, `.mad`, `.tgq`, `.tqi` | ✅ | ✅ | ffmpeg | [MultimediaWiki EA formats](https://wiki.multimedia.cx/index.php/Electronic_Arts_Formats) |
 | [BFI](https://wiki.multimedia.cx/index.php/Brute_Force_%26_Ignorance) | `Bfi` | `.bfi` | ✅ | ✅ | none | [MultimediaWiki BFI](https://wiki.multimedia.cx/index.php/BFI) |
 | [Commodore CDXL](https://en.wikipedia.org/wiki/CDXL) | `Cdxl` | `.cdxl` | ✅ | ✅ | none | [MultimediaWiki CDXL](https://wiki.multimedia.cx/index.php/CDXL) |
@@ -461,6 +462,7 @@ if (VideoFormatRegistry.CanDecode(videoStream)) {
 
 A few container rules explain much of the implementation shape:
 
+- **Makh-Shevet SMA** reads version-one frame tables and preserves all coded modes (including skips 3/32, tiled mode 4 and scanline RLE) as opaque packets. Writing is intentionally absent per #1318. Pixel decoding, skip rendering, key-frame seeking and viewer playback/conversion are unavailable: the palette/background context and complete coding grammar are not established. No independent sample or oracle was available; see the [format contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Sma/SPEC.md).
 - **Phantom Cine** preserves indexed raw (including packed) and proprietary LEAD packets and camera metadata on same-container packet copy. New files can carry 8/16-bit mono or Bayer pixels. Raw mono/Bayer decoding (including P10/P12L) and mono/Bayer encoding are implemented; real-camera oracle comparisons and viewer conversion are not yet verified; LEAD compression is proprietary and not treated as ordinary JPEG. The [format contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Cine/SPEC.md) details the boundaries.
 
 - **MP4/MOV/3GP** share one ISO-base-media parser. Packet boundaries are reconstructed from sample tables rather than scanned out of `mdat`; QuickTime `cmov` compressed headers are expanded before the same atom parser runs.
