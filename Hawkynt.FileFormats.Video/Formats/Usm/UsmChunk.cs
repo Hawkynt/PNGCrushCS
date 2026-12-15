@@ -6,7 +6,7 @@ using System.Text;
 namespace FileFormat.Usm;
 
 internal readonly record struct UsmChunk(string Tag, byte Channel, byte Type, uint Time, uint Rate,
-  ReadOnlyMemory<byte> Payload, int Next) {
+  ReadOnlyMemory<byte> Payload, int Next, int Padding) {
 
   internal static UsmChunk Read(ReadOnlyMemory<byte> data, int at) {
     if (at > data.Length - 32)
@@ -19,7 +19,7 @@ internal readonly record struct UsmChunk(string Tag, byte Channel, byte Type, ui
       throw new InvalidDataException($"USM chunk at {at} has invalid size, offset, padding or is truncated.");
     return new(Encoding.ASCII.GetString(header[..4]), header[12], (byte)(header[15] & 3),
       BinaryPrimitives.ReadUInt32BigEndian(header[16..]), BinaryPrimitives.ReadUInt32BigEndian(header[20..]),
-      data.Slice(at + 8 + offset, (int)size - offset - padding), at + 8 + (int)size);
+      data.Slice(at + 8 + offset, (int)size - offset - padding), at + 8 + (int)size, padding);
   }
 
   internal static void Write(Stream output, string tag, byte channel, byte type, uint time, uint rate,

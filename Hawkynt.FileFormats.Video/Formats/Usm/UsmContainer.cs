@@ -10,6 +10,7 @@ namespace FileFormat.Usm;
 [FormatMimeType("video/x-usm")]
 public sealed class UsmContainer : IVideoContainerReader<UsmContainer> {
   private readonly ReadOnlyMemory<byte> _data;
+  private readonly UsmMask? _mask;
   private readonly Dictionary<(string Tag, byte Channel), _Track> _tracks = new();
   private readonly MediaStreamInfo[] _streams;
   private sealed class _Track {
@@ -21,8 +22,9 @@ public sealed class UsmContainer : IVideoContainerReader<UsmContainer> {
     internal HashSet<long> KeyFrames = [];
   }
 
-  private UsmContainer(ReadOnlyMemory<byte> data) {
+  private UsmContainer(ReadOnlyMemory<byte> data, ulong? key = null) {
     this._data = data;
+    this._mask = key is { } value ? new UsmMask(value) : null;
     if (MatchesSignature(data.Span) != true)
       throw new InvalidDataException("USM must start with CRID.");
     var first = UsmChunk.Read(data, 0);
@@ -93,6 +95,12 @@ public sealed class UsmContainer : IVideoContainerReader<UsmContainer> {
     ArgumentNullException.ThrowIfNull(data);
     return new(data);
   }
+  /// <summary>Open a stream with a caller-supplied mask key. This does not auto-detect encryption.</summary>
+  public static UsmContainer FromBytes(byte[] data, ulong key) {
+    ArgumentNullException.ThrowIfNull(data);
+    return new(data, key);
+  }
+
   public static UsmContainer FromFile(FileInfo file) {
     ArgumentNullException.ThrowIfNull(file);
     return FromBytes(File.ReadAllBytes(file.FullName));
@@ -126,7 +134,14 @@ public sealed class UsmContainer : IVideoContainerReader<UsmContainer> {
           throw new InvalidDataException("USM packet timestamp exceeds Int64.");
         timestamp = (long)(ticks / chunk.Rate);
       }
-      yield return new(track.Index, chunk.Payload, timestamp, IsKeyFrame: track.KeyFrames.Contains(number));
+      var payload = chunk.Payload;
+      if (container._mask is { } mask) {
+        if (chunk.Tag is "@SFV" or "@ALP")
+          payload = mask.Video(chunk.Payload, chunk.Padding);
+        else if (chunk.Tag == "@SFA" && track.Header?.Number("audio_codec") == 2)
+          payload = mask.Audio(chunk.Payload, chunk.Padding);
+      }
+      yield return new(track.Index, payload, timestamp, IsKeyFrame: track.KeyFrames.Contains(number));
     }
   }
 
