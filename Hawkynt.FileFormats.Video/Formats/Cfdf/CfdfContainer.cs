@@ -260,6 +260,10 @@ public sealed partial class CfdfContainer : IVideoContainerReader<CfdfContainer>
 
     var visited = new HashSet<int>();
     var frames = new List<CodedPacket>();
+    var effects = new List<MovieEffect>();
+    var playlists = new List<MoviePlaylist>();
+    var knownSounds = new SortedDictionary<int, MovieSound>();
+    var usedSounds = new HashSet<int>();
     ReadOnlyMemory<byte> firstPalette = default;
     var width = 0;
     var height = 0;
@@ -293,9 +297,18 @@ public sealed partial class CfdfContainer : IVideoContainerReader<CfdfContainer>
       if (firstPalette.IsEmpty)
         firstPalette = palette;
 
-      // The tables can be empty, but non-empty sound/cue directories require a scheduler.
-      _RequireEmptyDirectory(resources, segment, _U32(h, 0x60, bigEndian), 4, bigEndian, "named sound");
-      _RequireEmptyDirectory(resources, segment, _U32(h, 0x64, bigEndian), 0x10a, bigEndian, "sound playlist");
+      var names = _MovieNames(resources, segment, _U32(h, 0x60, bigEndian), bigEndian);
+      foreach (var sound in names.Values)
+        knownSounds.TryAdd(sound.Id, sound);
+      var playlist = _MoviePlaylist(resources, segment, _U32(h, 0x64, bigEndian), bigEndian, timestamp);
+      if (playlist != null) {
+        playlists.Add(playlist);
+        foreach (var sound in playlist.Sounds)
+          usedSounds.Add(sound.Id);
+      }
+      var activeV40 = -1;
+      long activeEnd = 0;
+      long independentEnd = 0;
       _RequireEmptyDirectory(resources, segment, _U32(h, 0x68, bigEndian), 0, bigEndian, "cue");
 
       var count = _U32(h, 0x878, bigEndian);
@@ -311,11 +324,37 @@ public sealed partial class CfdfContainer : IVideoContainerReader<CfdfContainer>
         if (logicId != 0) {
           var logic = _Resource(resources, segment + (long)logicId, 0x42).Span;
           var action = _U16(logic, 0, bigEndian);
-          if (action is not (0 or 6) || (logic[6] & 0x11) != 0 || logic[0x12] != 0
+          var flags = logic[6];
+          if (action is not (0 or 6) || (_U32(entry, 0, bigEndian) == 2 && (flags & 4) == 0)
             || (logic.Length >= 0x446 && _U32(logic, 0x442, bigEndian) != 0))
-            throw new NotSupportedException("CFDF interactive frame action, named sound or hold is not supported.");
+            throw new NotSupportedException("CFDF interactive frame action or input gate is not supported.");
 
           duration = Math.Max(floor, _Ticks(_U32(logic, 2, bigEndian), 0));
+          var name = _Name(logic, 0x12, 16);
+          if (name.Length != 0) {
+            if (!names.TryGetValue(name, out var sound))
+              throw new InvalidDataException($"CFDF frame names missing sound '{name}'.");
+            usedSounds.Add(sound.Id);
+            var end = timestamp + (sound.Samples * 60 + sound.Rate - 1) / sound.Rate;
+            if (sound.Codec == 1) {
+              if (activeV40 >= 0)
+                effects[activeV40] = effects[activeV40] with { StopTicks = timestamp };
+              activeV40 = effects.Count;
+              effects.Add(new(sound, timestamp, long.MaxValue));
+              activeEnd = sound.Repeat ? long.MaxValue : end;
+            } else {
+              if (sound.Repeat)
+                throw new NotSupportedException("CFDF repeating V41 named effect is not supported.");
+              effects.Add(new(sound, timestamp, end));
+              independentEnd = Math.Max(independentEnd, end);
+            }
+          }
+          if ((flags & 0x11) != 0) {
+            var end = Math.Max(activeEnd, independentEnd);
+            if (end == long.MaxValue)
+              throw new NotSupportedException("CFDF hold on a repeating effect is not supported.");
+            duration = Math.Max(duration, checked((int)Math.Max(0, end - timestamp)));
+          }
         }
 
         if (_U16(entry, 8, bigEndian) == 0 && _U16(entry, 10, bigEndian) == 0) {
@@ -339,6 +378,8 @@ public sealed partial class CfdfContainer : IVideoContainerReader<CfdfContainer>
         timestamp += duration;
       }
 
+      if (activeV40 >= 0)
+        effects[activeV40] = effects[activeV40] with { StopTicks = timestamp };
       var next = _U32(h, 0x2c, bigEndian);
       if (next == 0)
         break;
@@ -348,6 +389,16 @@ public sealed partial class CfdfContainer : IVideoContainerReader<CfdfContainer>
     }
 
     _AddVideo(frames, width, height, timestamp, "cfdf_video", firstPalette, bigEndian);
+    foreach (var effect in effects)
+      _AddMovieAudio([effect.Sound], effect.Sound.Name, effect.StartTicks, effect.StopTicks, effect.Sound.Repeat ? 0 : -1);
+    for (var i = 0; i < playlists.Count; ++i) {
+      var playlist = playlists[i];
+      _AddMovieAudio(playlist.Sounds, "Background", playlist.StartTicks,
+        i + 1 < playlists.Count ? playlists[i + 1].StartTicks : timestamp, playlist.LoopIndex);
+    }
+    foreach (var (id, sound) in knownSounds)
+      if (!usedSounds.Contains(id))
+        _AddMovieAudio([sound], sound.Name, 0, null, -1);
   }
 
   private static void _RequireEmptyDirectory(ReadOnlyMemory<byte>[] resources, int segment, uint id, int countOffset, bool bigEndian, string name) {
