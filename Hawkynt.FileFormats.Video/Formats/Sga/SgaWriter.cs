@@ -91,6 +91,8 @@ public sealed class SgaWriter : IVideoContainerWriter<SgaWriter> {
     if (audio)
       this._output.Write(header);
     this._output.Write(packet.Data.Span);
+    if ((this._output.Position & 1) != 0)
+      this._output.WriteByte(0);
     this._next[index] += duration;
   }
 
