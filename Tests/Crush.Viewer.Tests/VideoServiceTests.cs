@@ -49,6 +49,33 @@ public sealed class VideoServiceTests {
     => VideoFormatRegistry.DecodeFrames(new FileInfo(file.FullName)).Select(static f => f.Image.ToRgb24()).ToList();
 
   [Test]
+  public void AmfOpensStepsRemuxesAndConvertsInViewer() {
+    using var scratch = new ScratchFolder("amf-video");
+    var palette = new byte[577];
+    palette[0] = 64;
+    palette[1] = 63;
+    palette[5] = 63;
+    byte[] bytes = [2, 0, 16, 0, 8, 0, 2, 0, 0x3e, 65, 2, .. palette,
+      0x3f, 3, 0, 63, 96, 64, 0x3f, 5, 0, 32, 32, 63, 32, 65];
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.amf"));
+    File.WriteAllBytes(file.FullName, bytes);
+    var video = VideoService.Open(file);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.FrameCount, Is.EqualTo(2));
+    Assert.That(video.Frame(1)!.PixelData.Take(64), Is.All.EqualTo(64));
+    Assert.That(video.Frame(1)!.PixelData.Skip(64), Is.All.EqualTo(65));
+    Assert.That(video.Frame(0)!.PixelData, Is.All.EqualTo(64));
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.amf"));
+    var remux = VideoService.Convert(file, VideoFormat.Amf, null, copy, overwrite: false);
+    Assert.That(remux.Succeeded, Is.True, remux.Message);
+    Assert.That(File.ReadAllBytes(copy.FullName), Is.EqualTo(bytes));
+    var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.avi"));
+    var transcode = VideoService.Convert(file, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), avi, overwrite: false);
+    Assert.That(transcode.Succeeded, Is.True, transcode.Message);
+    Assert.That(_Frames(avi), Is.EqualTo(_Frames(file)));
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {

@@ -79,7 +79,10 @@ internal sealed class VideoDocument {
         return null;
 
       var document = new VideoDocument(file, data, container, streams, video);
-      document.FrameCount = Math.Max(1, document._packets.Count);
+      // AMF palette records update decoder state but never produce a picture.
+      document.FrameCount = Math.Max(1, format == VideoFormat.Amf
+        ? document._packets.Count(static p => p.Duration == 1)
+        : document._packets.Count);
       return document;
     } catch (Exception) {
       return null;

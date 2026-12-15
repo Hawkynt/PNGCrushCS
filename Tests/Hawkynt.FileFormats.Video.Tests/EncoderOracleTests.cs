@@ -157,6 +157,49 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  [Test]
+  [Category("ExternalTool")]
+  public void AmfWriterIsReadableByNihav() {
+    var executable = Environment.GetEnvironmentVariable("NIHAV_GAME_TOOL");
+    if (string.IsNullOrWhiteSpace(executable))
+      Assert.Inconclusive("Set NIHAV_GAME_TOOL to the na_game_tool 0.6.0 executable.");
+    FFmpegOracle.RequireAvailable();
+    const int width = 16, height = 8;
+    var palette = new byte[577];
+    palette[0] = 64;
+    palette[1] = 63;
+    byte[] paletteRecord = [0x3e, 65, 2, .. palette];
+    byte[] picture = [0x3f, 3, 0, 63, 96, 64];
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("AMF "),
+      Width = width, Height = height, FrameRate = new(10, 1), TimeBase = new(1, 10),
+    };
+    var directory = Directory.CreateTempSubdirectory("amf-oracle");
+    try {
+      var input = Path.Combine(directory.FullName, "clip.amf");
+      var output = Path.Combine(directory.FullName, "clip.avi");
+      File.WriteAllBytes(input, VideoIO.Mux<FileFormat.Amf.AmfWriter>([stream],
+        [new(0, paletteRecord), new(0, picture, 0, 0, 1)]));
+      var start = new System.Diagnostics.ProcessStartInfo(executable!) { UseShellExecute = false };
+      foreach (var argument in new[] { "-f", "amf", input, output })
+        start.ArgumentList.Add(argument);
+      using var process = System.Diagnostics.Process.Start(start)!;
+      if (!process.WaitForExit(30000)) {
+        process.Kill(entireProcessTree: true);
+        Assert.Fail("NihAV AMF conversion timed out.");
+      }
+      Assert.That(process.ExitCode, Is.Zero);
+      var (decoded, detail, pixels) = FFmpegOracle.TryDecodePicturesAs(output, width, height, 1, "rgb24", width * height * 3);
+      Assert.That(decoded, Is.True, detail);
+      var expected = new byte[width * height * 3];
+      for (var i = 0; i < expected.Length; i += 3)
+        expected[i] = 255;
+      Assert.That(pixels, Is.EqualTo(expected));
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
   private static IEnumerable<TestCaseData> Claims() {
     var claims = VideoFormatRegistry.AllEncoders
       .Where(static encoder => encoder.VerifiedBy.Length != 0)
