@@ -222,10 +222,10 @@ public static class VideoFormatRegistry {
           data.Length))
       return VideoFormat.Filmstrip;
 
-    return VideoFormat.Unknown;
+    return FileFormat.Haf.HafContainer.MatchesFile(data.Span) ? VideoFormat.Haf : VideoFormat.Unknown;
   }
 
-  /// <summary>Identifies the container a file belongs to, reading only its head (and trailer when needed).</summary>
+  /// <summary>Identifies the container a file belongs to, reading its head, trailer or HAF structure as needed.</summary>
   public static VideoFormat Detect(FileInfo file) {
     ArgumentNullException.ThrowIfNull(file);
     if (!file.Exists)
@@ -255,7 +255,9 @@ public static class VideoFormatRegistry {
         return VideoFormat.Filmstrip;
     }
 
-    return VideoFormat.Unknown;
+    return string.Equals(file.Extension, ".haf", StringComparison.OrdinalIgnoreCase)
+        && FileFormat.Haf.HafContainer.MatchesFile(File.ReadAllBytes(file.FullName))
+      ? VideoFormat.Haf : VideoFormat.Unknown;
   }
 
   // ============================================================================================
