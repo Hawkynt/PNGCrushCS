@@ -141,9 +141,18 @@ public sealed class BmvVideoDecoder : IVideoCodecDecoder<BmvVideoDecoder> {
 
   // Code nibbles and literal bytes share a cursor. The held high nibble survives
   // literal reads, and is consumed before fetching the next code byte.
-  private ref struct RunReader(ReadOnlySpan<byte> data, bool forward) {
-    private int _cursor = forward ? 0 : data.Length - 1;
-    private int _held = -1;
+  private ref struct RunReader {
+    private readonly ReadOnlySpan<byte> _data;
+    private readonly bool _forward;
+    private int _cursor;
+    private int _held;
+
+    public RunReader(ReadOnlySpan<byte> data, bool forward) {
+      this._data = data;
+      this._forward = forward;
+      this._cursor = forward ? 0 : data.Length - 1;
+      this._held = -1;
+    }
 
     private int _ReadNibble() {
       if (this._held >= 0) {
@@ -152,11 +161,11 @@ public sealed class BmvVideoDecoder : IVideoCodecDecoder<BmvVideoDecoder> {
         return result;
       }
 
-      if ((uint)this._cursor >= (uint)data.Length)
+      if ((uint)this._cursor >= (uint)this._data.Length)
         throw new InvalidDataException("Truncated BMV run code.");
 
-      var value = data[this._cursor];
-      this._cursor += forward ? 1 : -1;
+      var value = this._data[this._cursor];
+      this._cursor += this._forward ? 1 : -1;
       this._held = value >> 4;
       return value & 15;
     }
@@ -174,12 +183,12 @@ public sealed class BmvVideoDecoder : IVideoCodecDecoder<BmvVideoDecoder> {
     }
 
     public ReadOnlySpan<byte> ReadLiteral(int length) {
-      var start = forward ? this._cursor : this._cursor - length + 1;
-      if (start < 0 || start > data.Length - length)
+      var start = this._forward ? this._cursor : this._cursor - length + 1;
+      if (start < 0 || start > this._data.Length - length)
         throw new InvalidDataException("Truncated BMV literal run.");
 
-      this._cursor += forward ? length : -length;
-      return data.Slice(start, length);
+      this._cursor += this._forward ? length : -length;
+      return this._data.Slice(start, length);
     }
   }
 }
