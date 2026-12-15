@@ -86,6 +86,11 @@ public sealed class HafContainerTests {
   [Category("Unit")]
   public void RegistryRoutesExtensionWithoutClaimingMagic() {
     Assert.That(HafContainer.MatchesSignature(_File()), Is.Null);
+    Assert.That(VideoFormatRegistry.Detect(_File()), Is.EqualTo(VideoFormat.Haf));
+    Assert.That(VideoFormatRegistry.Detect(_File()[..^1]), Is.Not.EqualTo(VideoFormat.Haf));
+    var damaged = _File();
+    damaged[0] ^= 1;
+    Assert.That(VideoFormatRegistry.Detect(damaged), Is.Not.EqualTo(VideoFormat.Haf));
     Assert.That(VideoFormatRegistry.ByExtension(".haf"), Does.Contain(VideoFormat.Haf));
     Assert.That(VideoFormatRegistry.GetEntry(VideoFormat.Haf)!.Mux, Is.Not.Null);
   }
