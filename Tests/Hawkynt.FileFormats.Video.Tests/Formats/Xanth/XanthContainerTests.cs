@@ -139,6 +139,67 @@ public sealed class XanthContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void IndexAllowsDirectAccessWithoutValidatingEarlierRecords() {
+    var file = _File();
+    file[24 + 4 + 768] = 2;
+    var container = XanthContainer.FromBytes(file);
+    Assert.That(container.PictureCount, Is.EqualTo(2));
+    Assert.That(container.ReadPicturePacket(1).Data.ToArray(), Is.EqualTo(_Picture));
+    Assert.Throws<InvalidDataException>(() => container.ReadPicturePacket(0));
+    Assert.Throws<InvalidDataException>(() => XanthContainer.ReadPackets(container).ToArray());
+    Assert.Throws<ArgumentOutOfRangeException>(() => container.ReadPicturePacket(-1));
+    Assert.Throws<ArgumentOutOfRangeException>(() => container.ReadPicturePacket(2));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void ExplicitCompositionPreservesIndicesAndAppliesPaletteToWholeCanvas() {
+    var full = XanthContainer.FromBytes(_File()).ReadPicturePacket(0);
+    var palette = full.ContainerPrivateData.ToArray();
+    palette[12 + 65 * 3] = 63;
+    palette[12 + 73 * 3 + 2] = 63;
+    palette[12 + 8 * 3 + 1] = 63;
+    full = full with { ContainerPrivateData = palette };
+    byte[] data = [0, 4, 0x82, 0x02, 0xfe, 0x01]; // one literal A
+    byte[] attributes = [1, 3, 1, 0, 1, 0, 0, 0, 1, 0, 0, 0];
+    var delta = new CodedPacket(0, data, ContainerPrivateData: attributes);
+    var canvas = new XanthPictureCanvas(13, 1);
+    Assert.Throws<InvalidDataException>(() => canvas.Apply(delta, XanthPictureUpdate.Replace, 1));
+
+    var first = canvas.Apply(full, XanthPictureUpdate.Full);
+    Assert.That(first[..6], Is.EqualTo(new byte[] { 255, 0, 0, 0, 0, 255 }));
+    var xor = canvas.Apply(delta, XanthPictureUpdate.Xor, 1);
+    Assert.That(xor[..6], Is.EqualTo(new byte[] { 255, 0, 0, 0, 255, 0 }));
+    Assert.That(first[..6], Is.EqualTo(new byte[] { 255, 0, 0, 0, 0, 255 }));
+    var replace = canvas.Apply(delta, XanthPictureUpdate.Replace, 1);
+    Assert.That(replace[..6], Is.EqualTo(new byte[] { 255, 0, 0, 255, 0, 0 }));
+
+    var moved = (byte[])attributes.Clone();
+    moved[8] = 13;
+    Assert.Throws<InvalidDataException>(() => canvas.Apply(delta with { ContainerPrivateData = moved }, XanthPictureUpdate.Xor, 1));
+    Assert.Throws<ArgumentOutOfRangeException>(() => canvas.Apply(delta, XanthPictureUpdate.Xor, 2));
+    Assert.Throws<ArgumentOutOfRangeException>(() => canvas.Apply(delta, (XanthPictureUpdate)99, 1));
+
+    byte[] newPalette = [1, 0x13, 1, 0, 1, 0, 0, 0, 1, 0, 0, 0, .. new byte[768]];
+    newPalette[12 + 65 * 3 + 1] = 63;
+    var changed = canvas.Apply(delta with { ContainerPrivateData = newPalette }, XanthPictureUpdate.Replace, 1);
+    Assert.That(changed[..9], Is.EqualTo(new byte[] { 0, 255, 0, 0, 255, 0, 0, 255, 0 }));
+    Assert.Throws<ArgumentOutOfRangeException>(() => new XanthPictureCanvas(13, 1, 38));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void WriterRefusesUnrepresentableMetadata() {
+    var stream = XanthContainer.Streams(XanthContainer.FromBytes(_File())).Single();
+    Assert.Throws<NotSupportedException>(() => XanthWriter.Create([stream], new VideoMetadata { Title = "foreign title" }));
+    var foreign = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = stream.Codec, ContainerPrivateData = new byte[] { 1 },
+    };
+    Assert.Throws<NotSupportedException>(() => XanthWriter.Create([foreign], VideoMetadata.Empty));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void BrokenIndexIsRejected() {
     var file = _File();
     file[0] ^= 1;
