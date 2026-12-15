@@ -928,8 +928,10 @@ public sealed class EncoderOracleTests {
       $"{codecName} says {oracle.DisplayName()} has read what it writes, and it has not: {detail}");
   }
 
+  [Test]
   [Category("ExternalTool")]
   public void Agm4AviReturnsEveryBgrSampleUnchanged() {
+    FFmpegOracle.RequireAvailable();
     const int width = 17, height = 11, frames = 3;
     var stream = new MediaStreamInfo {
       Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("AGM4"),
@@ -954,6 +956,8 @@ public sealed class EncoderOracleTests {
     var (decoded, output, pictures) = FFmpegOracle.TryDecodePicturesAs(path, width, height, frames, "bgr24", width * height * 3);
     Assert.That(decoded, Is.True, output);
     Assert.That(pictures, Is.EqualTo(expected.ToArray()));
+  }
+
   private sealed class AgmOracleDirectory : IDisposable {
     private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("agm-oracle");
     internal string Path => this._directory.FullName;
@@ -1163,6 +1167,7 @@ public sealed class EncoderOracleTests {
     FFmpegOracle.RequireAvailable();
     var encoder = VideoFormatRegistry.AllEncoders.Single(e => e.CodecName == "MPEG-2 video (ISO/IEC 13818-2)");
     var (accepted, detail) = _AskFFmpegAbout(encoder, "Wtv", [(64, 48)]);
+    Assert.That(accepted, Is.True, detail);
   }
 
   [Test]
@@ -1299,11 +1304,6 @@ public sealed class EncoderOracleTests {
     } finally {
       File.Delete(path);
     }
-  }
-
-  [Test]
-    FFmpegOracle.RequireAvailable();
-    Assert.That(accepted, Is.True, detail);
   }
 
   private static IEnumerable<TestCaseData> ContainerClaims() {
