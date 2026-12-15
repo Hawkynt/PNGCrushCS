@@ -111,6 +111,26 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void PublishedCaimansProCartridgeOpensStepsAndRemuxesInViewer() {
+    var path = Environment.GetEnvironmentVariable("CAIMANS_PRO_SAMPLE");
+    if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+      Assert.Inconclusive("Set CAIMANS_PRO_SAMPLE to the recovered Pooh HQ cartridge.");
+    using var scratch = new ScratchFolder("video-caimans-pro");
+    var file = new FileInfo(path!);
+    var opened = VideoService.Open(file)!;
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened.FrameCount, Is.EqualTo(1068));
+    Assert.That(opened.CodecName, Is.EqualTo("Caimans Pro GBA Video"));
+    var first = opened.Frame(0)!.PixelData.ToArray();
+    Assert.That(opened.Frame(1067), Is.Not.Null);
+    Assert.That(opened.Frame(0)!.PixelData, Is.EqualTo(first));
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.gba"));
+    var result = VideoService.Convert(file, VideoFormat.CaimansPro, null, copy, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(File.ReadAllBytes(copy.FullName), Is.EqualTo(File.ReadAllBytes(file.FullName)));
+  }
+
+  [Test]
   public void CaimansCartridgeOpensStepsCopiesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("video-caimans22");
     const int count = 120; // enough records for the fixed region with 16-bit chunk lengths
