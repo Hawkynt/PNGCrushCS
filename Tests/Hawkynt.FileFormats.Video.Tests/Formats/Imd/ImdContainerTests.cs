@@ -1,0 +1,95 @@
+using System;
+using System.Buffers.Binary;
+using System.IO;
+using System.Linq;
+using FileFormat.Core;
+using Hawkynt.FileFormats.Video;
+
+namespace FileFormat.Imd.Tests;
+
+[TestFixture]
+public sealed class ImdContainerTests {
+  [Test]
+  [Category("Unit")]
+  public void SilentAnimationPreservesOpaqueFramesAndTiming() {
+    var file = _File(2, 0, [1, 0, 2, 7, 8, 1, 0, 0x81, 9, 10]);
+    var container = ImdContainer.FromBytes(file);
+    var stream = ImdContainer.Streams(container).Single();
+    Assert.That(stream.Width, Is.EqualTo(2));
+    Assert.That(stream.Height, Is.EqualTo(1));
+    Assert.That(stream.FrameRate, Is.EqualTo(new Rational(12, 1)));
+    Assert.That(stream.CodecPrivateData.Span[18], Is.EqualTo(63));
+    var packets = ImdContainer.ReadPackets(container).ToArray();
+    Assert.That(packets.Select(p => p.PresentationTimestamp), Is.EqualTo(new long?[] { 0, 1 }));
+    Assert.That(packets[0].Data.ToArray(), Is.EqualTo(new byte[] { 2, 7, 8 }));
+    Assert.That(packets[1].Data.ToArray(), Is.EqualTo(new byte[] { 0x81, 9, 10 }));
+    Assert.That(packets[0].IsKeyFrame, Is.True);
+    Assert.That(packets[1].IsKeyFrame, Is.False);
+    Assert.That(VideoFormatRegistry.ByExtension(".imd"), Does.Contain(VideoFormat.Imd));
+    Assert.That(VideoFormatRegistry.GetEntry(VideoFormat.Imd)!.Mux, Is.Null);
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void AudioSlicesAreSeparateAndMissingSliceIsSilence() {
+    var file = _File(2, 0x40, [1, 0xFF, 1, 2, 3, 4, 1, 0, 2, 7, 8, 0, 0]);
+    _Word(file, 786, 12000);
+    _Word(file, 788, 2);
+    _Word(file, 790, 2);
+    var container = ImdContainer.FromBytes(file);
+    var streams = ImdContainer.Streams(container);
+    Assert.That(streams.Count, Is.EqualTo(2));
+    Assert.That(streams[0].FrameRate, Is.EqualTo(new Rational(12000, 2)));
+    var audio = ImdContainer.ReadPackets(container).Where(p => p.StreamIndex == 1).ToArray();
+    Assert.That(audio[0].Data.ToArray(), Is.EqualTo(new byte[] { 1, 2, 3, 4 }));
+    Assert.That(audio[1].Data.ToArray(), Is.EqualTo(new byte[] { 128, 128 }));
+    Assert.That(audio[1].PresentationTimestamp, Is.EqualTo(4));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void VersionFourTablesRetainFramePositionsAndRectangles() {
+    var file = _File(4, 0x80, [1, 0, 2, 7, 8, 1, 0, 1, 0x80, 9], extra: 24);
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(788), 826);
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(792), 834);
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(826), 816);
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(830), 821);
+    _Word(file, 842, 1);
+    _Word(file, 846, 1);
+    var container = ImdContainer.FromBytes(file);
+    Assert.That(container.FrameOffsets, Is.EqualTo(new[] { 816, 821 }));
+    var packet = ImdContainer.ReadPackets(container).Last();
+    Assert.That(BinaryPrimitives.ReadInt16LittleEndian(packet.ContainerPrivateData.Span), Is.EqualTo(1));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void TruncatedPayloadIsRejectedDuringEnumeration() {
+    var container = ImdContainer.FromBytes(_File(2, 0, [9, 0, 2]));
+    Assert.Throws<InvalidDataException>(() => ImdContainer.ReadPackets(container).ToArray());
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void DamagedIndexIsRejected() {
+    var file = _File(4, 0, [0, 0]);
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(788), uint.MaxValue);
+    Assert.Throws<InvalidDataException>(() => ImdContainer.FromBytes(file));
+  }
+
+  private static byte[] _File(byte version, byte features, byte[] payload, int extra = 0) {
+    var file = new byte[816 + payload.Length + extra];
+    file[2] = version;
+    file[3] = features;
+    _Word(file, 4, 2);
+    _Word(file, 10, 2);
+    _Word(file, 12, 1);
+    _Word(file, 16, 816);
+    file[18] = 63;
+    payload.CopyTo(file, 816);
+    return file;
+  }
+
+  private static void _Word(byte[] data, int offset, ushort value)
+    => BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(offset), value);
+}
