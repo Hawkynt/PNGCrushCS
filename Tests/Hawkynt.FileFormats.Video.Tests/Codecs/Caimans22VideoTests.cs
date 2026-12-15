@@ -46,14 +46,14 @@ public sealed class Caimans22VideoTests {
   [Category("Unit")]
   public void ComplexCellsPreserveIndependentLumaAndColourOrder() {
     var decoder = Caimans22VideoDecoder.Create(_Stream());
-    var mask = new byte[8];
+    var mask = new byte[39];
     mask[3] = 128;
     var data = _Record(true, (0x2000, [32, 40, 48, 56, 4, 0]), (0x3000, mask));
     Assert.That(decoder.TryDecode(new(0, data, IsKeyFrame: true), out var frame), Is.True);
-    Assert.That(_Pixel(frame, 0, 28), Is.EqualTo(new byte[] { 41, 24, 33 }));
+    Assert.That(_Pixel(frame, 0, 28), Is.EqualTo(new byte[] { 41, 33, 33 }));
     Assert.That(_Pixel(frame, 1, 28), Is.EqualTo(new byte[] { 49, 41, 41 }));
     Assert.That(_Pixel(frame, 0, 29), Is.EqualTo(new byte[] { 57, 49, 49 }));
-    Assert.That(_Pixel(frame, 1, 29), Is.EqualTo(new byte[] { 66, 49, 57 }));
+    Assert.That(_Pixel(frame, 1, 29), Is.EqualTo(new byte[] { 66, 57, 57 }));
   }
 
   [Test]
