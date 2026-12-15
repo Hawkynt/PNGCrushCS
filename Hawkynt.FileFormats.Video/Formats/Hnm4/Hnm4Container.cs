@@ -51,6 +51,7 @@ public sealed class Hnm4Container : IVideoContainerReader<Hnm4Container> {
       Index = 0,
       Kind = MediaStreamKind.Video,
       Codec = VideoCodec,
+      CodecId = "hnm4video",
       Width = container.Width,
       Height = container.Height,
       BitsPerPixel = 8,
@@ -81,6 +82,7 @@ public sealed class Hnm4Container : IVideoContainerReader<Hnm4Container> {
     var limit = _PacketLimit(container);
     var at = HeaderSize;
     long frame = 0;
+    var hasPalette = false;
     while (at < limit) {
       if (limit - at < 4)
         throw new InvalidDataException("Truncated HNM4 superchunk header.");
@@ -106,9 +108,10 @@ public sealed class Hnm4Container : IVideoContainerReader<Hnm4Container> {
         if (isFrame && hasFrame)
           throw new InvalidDataException("Multiple pictures in an HNM4 superchunk.");
         hasFrame |= isFrame;
+        hasPalette |= type == 0x4c50;
         at += length;
         yield return new(audio ? 1 : 0, packet, frame, frame,
-          Duration: isFrame ? 1 : null, IsKeyFrame: type == 0x5a49,
+          Duration: isFrame ? 1 : null, IsKeyFrame: type == 0x5a49 && !hasPalette,
           ContainerPrivateData: new byte[] { flags, at == end ? (byte)1 : (byte)0 });
       }
 
