@@ -2,6 +2,7 @@ using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
+using System.Security.Cryptography;
 using FileFormat.Core;
 
 namespace FileFormat.Hnm4;
@@ -16,6 +17,9 @@ public sealed class Hnm4Writer : IVideoContainerWriter<Hnm4Writer> {
   private bool _hasFrame;
   private bool _finished;
   private readonly bool _audio;
+  private readonly ReadOnlyMemory<byte> _index;
+  private readonly ReadOnlyMemory<byte> _indexDigest;
+  private readonly uint _tableOffset;
 
   private Hnm4Writer(IReadOnlyList<MediaStreamInfo> streams) {
     ArgumentNullException.ThrowIfNull(streams);
@@ -27,17 +31,25 @@ public sealed class Hnm4Writer : IVideoContainerWriter<Hnm4Writer> {
       throw new NotSupportedException("HNM4 picture dimensions are unsupported.");
     if (video.TimeBase != new Rational(1, 24))
       throw new NotSupportedException("HNM4 packet copying requires its 24 fps time base.");
-    if (video.ContainerPrivateData.Length != Hnm4Container.HeaderSize ||
+    if (video.ContainerPrivateData.Length < Hnm4Container.HeaderSize ||
         Hnm4Container.MatchesSignature(video.ContainerPrivateData.Span) != true)
       throw new NotSupportedException("HNM4 packet copying requires an original HNM4 header.");
     this._audio = streams.Count == 2;
     if (this._audio && (streams[1].Index != 1 || streams[1].Kind != MediaStreamKind.Audio ||
         streams[1].Codec != Hnm4Container.AudioCodec || streams[1].TimeBase != new Rational(1, 24)))
       throw new NotSupportedException("HNM4 supports only its original HNMS sound stream.");
-    var header = video.ContainerPrivateData.ToArray();
+    var header = video.ContainerPrivateData[..Hnm4Container.HeaderSize].ToArray();
+    this._tableOffset = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(20));
+    if (this._tableOffset != 0) {
+      var indexStart = Hnm4Container.HeaderSize + Hnm4Container.IndexDigestSize;
+      if (video.ContainerPrivateData.Length <= indexStart || this._tableOffset < Hnm4Container.HeaderSize)
+        throw new NotSupportedException("HNM4 indexed packet copying requires the original TAB and layout digest.");
+      this._indexDigest = video.ContainerPrivateData.Slice(Hnm4Container.HeaderSize, Hnm4Container.IndexDigestSize);
+      this._index = video.ContainerPrivateData[indexStart..];
+    } else if (video.ContainerPrivateData.Length != Hnm4Container.HeaderSize)
+      throw new NotSupportedException("Unrecognized HNM4 stream private data.");
     BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(8), (ushort)video.Width);
     BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(10), (ushort)video.Height);
-    BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(20), 0);
     this._output.Write(header);
   }
 
@@ -95,8 +107,16 @@ public sealed class Hnm4Writer : IVideoContainerWriter<Hnm4Writer> {
       throw new InvalidDataException("Unfinished HNM4 superchunk.");
     this._finished = true;
     var header = this._output.GetBuffer().AsSpan(0, Hnm4Container.HeaderSize);
-    BinaryPrimitives.WriteUInt32LittleEndian(header[12..], (uint)this._output.Length);
-    BinaryPrimitives.WriteUInt32LittleEndian(header[16..], this._frameCount);
+    if (this._tableOffset != 0) {
+      if (this._output.Length != this._tableOffset ||
+          this._frameCount != BinaryPrimitives.ReadUInt32LittleEndian(header[16..]) ||
+          !SHA256.HashData(this._output.GetBuffer().AsSpan(0, (int)this._output.Length)).AsSpan().SequenceEqual(this._indexDigest.Span))
+        throw new NotSupportedException("HNM4 TAB cannot be safely reused after changing the indexed bytes.");
+      this._output.Write(this._index.Span);
+    } else {
+      BinaryPrimitives.WriteUInt32LittleEndian(header[12..], (uint)this._output.Length);
+      BinaryPrimitives.WriteUInt32LittleEndian(header[16..], this._frameCount);
+    }
     return this._output.ToArray();
   }
 }
