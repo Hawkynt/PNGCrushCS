@@ -122,6 +122,71 @@ public sealed class SgaVideoTests {
 
   [Test]
   [Category("Unit")]
+  public void GivenMixedWidthMap_WhenDecoded_ThenShortEntriesUseSequentialTiles() {
+    var data = new byte[14 + 64 + 36 + 4];
+    data[0] = 0xC1;
+    data[8] = 0xA4;
+    data[9] = 2;
+    data[10] = 3;
+    data[11] = 1;
+    BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(2), (ushort)(data.Length - 4));
+    BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(12), 2);
+    data.AsSpan(14, 32).Fill(0x11);
+    data.AsSpan(46, 32).Fill(0x22);
+    data[114] = 0x80;
+    BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(115), 2);
+    data[117] = 0xA0;
+    var decoder = SgaVideoDecoder.Create(_Stream(24, 8));
+    Assert.That(decoder.TryDecode(new(0, data), out var frame), Is.True);
+    Assert.That(frame.PixelData[0], Is.EqualTo(1));
+    Assert.That(frame.PixelData[8], Is.EqualTo(2));
+    Assert.That(frame.PixelData[16], Is.EqualTo(18));
+    data[117] |= 1;
+    Assert.Throws<NotSupportedException>(() => decoder.TryDecode(new(0, data), out _));
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, data.AsMemory(0, 117)), out _));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenLargeRepeatedTilePicture_WhenEncoded_ThenRawMapFitsTheChunk() {
+    const int width = 1920, height = 1080;
+    var pixels = new byte[width * height];
+    for (var y = 0; y < height; ++y)
+      for (var x = 0; x < width; ++x)
+        pixels[y * width + x] = (byte)(((x + y) & 7) + ((x / 8 & 1) * 16));
+    var image = new RawImage {
+      Width = width, Height = height, Format = PixelFormat.Indexed8,
+      PixelData = pixels, Palette = new byte[96], PaletteCount = 32,
+    };
+    var encoder = SgaVideoEncoder.Create(_Stream(width, height));
+    Assert.That(encoder.TryEncode(image, 0, out var packet), Is.True);
+    Assert.That(packet.Data.Span[0], Is.EqualTo(0xC1));
+    Assert.That(packet.Data.Length, Is.LessThanOrEqualTo(65539));
+    Assert.That(BinaryPrimitives.ReadUInt16BigEndian(packet.Data.Span[12..]), Is.EqualTo(1));
+    var decoder = SgaVideoDecoder.Create(encoder.DescribeStream());
+    Assert.That(decoder.TryDecode(packet, out var decoded), Is.True);
+    Assert.That(decoded.PixelData, Is.EqualTo(pixels));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenMixedBanksOrNonrepresentableColor_WhenEncoded_ThenReject() {
+    var pixels = new byte[64];
+    var palette = new byte[96];
+    var image = new RawImage {
+      Width = 8, Height = 8, Format = PixelFormat.Indexed8,
+      PixelData = pixels, Palette = palette, PaletteCount = 32,
+    };
+    var encoder = SgaVideoEncoder.Create(_Stream());
+    pixels[0] = 16;
+    Assert.Throws<NotSupportedException>(() => encoder.TryEncode(image, 0, out _));
+    pixels[0] = 0;
+    palette[0] = 255;
+    Assert.Throws<NotSupportedException>(() => encoder.TryEncode(image, 0, out _));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void GivenInvalidData_WhenDecoded_ThenReject() {
     var decoder = SgaVideoDecoder.Create(_Stream());
     Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, new byte[12]), out _));
