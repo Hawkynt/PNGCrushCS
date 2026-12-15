@@ -12673,8 +12673,10 @@ Supported video containers, auto-generated from discovered IVideoContainerReader
 | `VqaWriter` | `157` |  |
 | `VvcVideo` | `158` |  |
 | `VvcVideoWriter` | `159` |  |
-| `Yuv4Mpeg` | `160` |  |
-| `Yuv4MpegWriter` | `161` |  |
+| `Wtv` | `160` |  |
+| `WtvWriter` | `161` |  |
+| `Yuv4Mpeg` | `162` |  |
+| `Yuv4MpegWriter` | `163` |  |
 
 #### `VideoFormatEntry`
 

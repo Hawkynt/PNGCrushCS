@@ -160,7 +160,6 @@ DXA retains flags and signed timing, copies opaque FRAM/CMAP/NULL packets and pr
 
 R3D is read-only: RED1 atom demux, opaque REDCODE frames and signed 32-bit big-endian PCM. Known RED1 clip-directory strings include start timecode, edge code, reel and take. RED2, other proprietary metadata interpretation, REDCODE decoding, and R3D mux are not supported. Numbered segments and RMD presence are handled by the typed file reader, which scans headers and loads atom bodies on demand; byte-only opening reads one part, and `.rdc` clip directories must be opened through their R3D file. Real-camera interoperability remains unverified. See the [R3D specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/R3d/SPEC.md).
 
-
 ### Codec support
 
 Every codec the package registers has a row, and the name in the first column is the codec's own
