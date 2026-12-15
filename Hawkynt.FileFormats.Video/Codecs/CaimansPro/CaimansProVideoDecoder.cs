@@ -35,14 +35,22 @@ public sealed class CaimansProVideoDecoder : IVideoCodecDecoder<CaimansProVideoD
       return true;
     }
 
-    var source = packet.Data.Span;
-    Require(source.Length >= 4, "picture header");
-    var bits = new Bits(source);
-    if (bits.Peek(22) != 0x20)
-      bits = new Bits(Descramble(source));
+    this._ReadPicture(packet.Data.Span, reconstruct: true);
+    frame = this._Snapshot();
+    return true;
+  }
 
+  /// <summary>Walks syntax only to locate a picture in a lengthless cartridge chunk.</summary>
+  internal (int Length, bool IsKeyFrame, int Width, int Height) MeasurePicture(ReadOnlySpan<byte> source)
+    => this._ReadPicture(source, reconstruct: false);
+
+  private (int Length, bool IsKeyFrame, int Width, int Height) _ReadPicture(ReadOnlySpan<byte> source, bool reconstruct) {
+    Require(source.Length >= 4, "picture header");
+    var probe = new Bits(source);
+    var descrambled = probe.Peek(22) == 0x20 ? null : Descramble(source);
+    var bits = new Bits(descrambled == null ? source : descrambled.AsSpan());
     var (intra, width, height) = ReadHeader(ref bits, this._width, this._height);
-    var candidate = intra ? new byte[BufferSize] : (byte[])this._reference.Clone();
+    var candidate = !reconstruct ? Array.Empty<byte>() : intra ? new byte[BufferSize] : (byte[])this._reference.Clone();
     for (var p = 0; p < 3; ++p) {
       var (offset, w, h) = Plane(p, width, height);
       var stride = Align(w);
@@ -55,14 +63,16 @@ public sealed class CaimansProVideoDecoder : IVideoCodecDecoder<CaimansProVideoD
         this._InterPlane(ref bits, candidate, offset, stride, rows);
     }
 
-    // The recovered reader advances by whole words, retaining 24 bits of lookahead.
     var extent = 4L * ((bits.Position + 55L) / 32);
-    Require(source.Length <= extent, "packet contains more than one picture");
+    if (reconstruct)
+      Require(source.Length <= extent, "packet contains more than one picture");
+    else
+      Require(extent <= source.Length, "truncated picture lookahead at chunk boundary");
     this._width = width;
     this._height = height;
-    this._reference = candidate;
-    frame = this._Snapshot();
-    return true;
+    if (reconstruct)
+      this._reference = candidate;
+    return ((int)Math.Min(extent, source.Length), intra, width, height);
   }
 
   private RawImage _Snapshot() {
@@ -108,13 +118,14 @@ public sealed class CaimansProVideoDecoder : IVideoCodecDecoder<CaimansProVideoD
     var height = _LEAF_HEIGHT[level];
     var mode = this._syntax.ReadMode(ref bits, intra, level);
     if (mode == -1) {
-      if (intra)
+      if (intra && !target.IsEmpty)
         _Fill(target, offset, stride, width == 0 ? 16 : width, height == 0 ? 16 : height, 0);
       return;
     }
     var value = this._syntax.ReadValue(ref bits, intra);
     if (mode == 0 && intra) {
-      _Fill(target, offset, stride, width == 0 ? 16 : width, height == 0 ? 16 : height, (byte)value);
+      if (!target.IsEmpty)
+        _Fill(target, offset, stride, width == 0 ? 16 : width, height == 0 ? 16 : height, (byte)value);
       return;
     }
 
@@ -126,6 +137,8 @@ public sealed class CaimansProVideoDecoder : IVideoCodecDecoder<CaimansProVideoD
       for (var layer = 0; layer < mode; ++layer)
         indices[layer] = (16 * layer + (int)bits.Read(4)) * area;
     }
+    if (target.IsEmpty)
+      return;
     for (var y = 0; y < height; ++y)
       for (var x = 0; x < width; ++x) {
         var index = offset + y * stride + x;
@@ -194,6 +207,8 @@ public sealed class CaimansProVideoDecoder : IVideoCodecDecoder<CaimansProVideoD
   }
 
   private void _MotionCopy(Span<byte> target, int offset, int stride, int x, int y, Motion vector, int size) {
+    if (target.IsEmpty)
+      return;
     var mx = x + (vector.X >> 1) < 0 ? 0 : vector.X;
     var my = y + (vector.Y >> 1) < 0 ? 0 : vector.Y;
     for (var row = 0; row < size; ++row) {
