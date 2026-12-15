@@ -116,11 +116,7 @@ public sealed class XanthContainer : IVideoContainerReader<XanthContainer> {
   /// <remarks>The palette, coordinate pairs and composition flags remain in the packet's private data.</remarks>
   public static byte[] DecodePictureIndices(CodedPacket packet, int maximumBytes = 64 * 1024 * 1024) {
     ArgumentOutOfRangeException.ThrowIfNegative(maximumBytes);
-    var attributes = packet.ContainerPrivateData.Span;
-    if (packet.StreamIndex != 0 || attributes.Length < AttributeSize
-        || attributes.Length != AttributeSize + PrefixSize(attributes))
-      throw new InvalidDataException("Xanth PIC packet has invalid picture attributes.");
-
+    var attributes = _PictureAttributes(packet);
     var width = PictureWidth(attributes);
     var height = PictureHeight(attributes);
     var size = (long)width * height;
@@ -132,6 +128,48 @@ public sealed class XanthContainer : IVideoContainerReader<XanthContainer> {
     var pixels = new byte[(int)size];
     XanthDcl.Decode(packet.Data.Span, pixels);
     return pixels;
+  }
+
+  /// <summary>Returns the packet's local VGA palette as 256 RGB24 entries, or null when absent.</summary>
+  public static byte[]? ReadPicturePalette(CodedPacket packet) {
+    var attributes = _PictureAttributes(packet);
+    if ((attributes[1] & 0x10) == 0)
+      return null;
+
+    var source = attributes.Slice(AttributeSize + attributes[0] * 4, 768);
+    var palette = new byte[768];
+    for (var i = 0; i < palette.Length; ++i) {
+      if (source[i] > 63)
+        throw new InvalidDataException("Xanth PIC palette contains a component outside VGA six-bit range.");
+      palette[i] = (byte)(source[i] * 255 / 63);
+    }
+
+    return palette;
+  }
+
+  /// <summary>Unpacks one picture rectangle to RGB24, using its local palette or an explicit inherited RGB24 palette.</summary>
+  /// <remarks>No frame composition or implicit palette state is performed.</remarks>
+  public static byte[] DecodePictureRgb24(CodedPacket packet, ReadOnlySpan<byte> inheritedPalette = default,
+    int maximumBytes = 64 * 1024 * 1024) {
+    ArgumentOutOfRangeException.ThrowIfNegative(maximumBytes);
+    var local = ReadPicturePalette(packet);
+    ReadOnlySpan<byte> palette = local is null ? inheritedPalette : local;
+    if (palette.Length != 768)
+      throw new InvalidDataException("Xanth PIC rectangle needs a local or inherited 256-entry RGB24 palette.");
+
+    var indices = DecodePictureIndices(packet, maximumBytes / 3);
+    var pixels = new byte[indices.Length * 3];
+    for (var i = 0; i < indices.Length; ++i)
+      palette.Slice(indices[i] * 3, 3).CopyTo(pixels.AsSpan(i * 3, 3));
+    return pixels;
+  }
+
+  private static ReadOnlySpan<byte> _PictureAttributes(CodedPacket packet) {
+    var attributes = packet.ContainerPrivateData.Span;
+    if (packet.StreamIndex != 0 || attributes.Length < AttributeSize
+        || attributes.Length != AttributeSize + PrefixSize(attributes))
+      throw new InvalidDataException("Xanth PIC packet has invalid picture attributes.");
+    return attributes;
   }
 
   internal static int PrefixSize(ReadOnlySpan<byte> attributes)
