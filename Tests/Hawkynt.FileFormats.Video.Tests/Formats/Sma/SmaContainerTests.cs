@@ -96,4 +96,42 @@ public sealed class SmaContainerTests {
     Assert.That(SmaContainer.MatchesSignature(file), Is.Not.True);
     Assert.Throws<NotSupportedException>(() => SmaContainer.FromBytes(file));
   }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenTableLargerThanRegistryProbe_WhenDemuxed_ThenEveryPacketIsRetained() {
+    const int count = 600;
+    const int body = 12 + count * 8;
+    var file = new byte[body + count];
+    _Fixture().AsSpan(0, 8).CopyTo(file);
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(8), count);
+    for (var i = 0; i < count; ++i) {
+      BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(16 + i * 8), 1);
+      file[body + i] = (byte)(i % 256);
+    }
+
+    Assert.That(VideoFormatRegistry.Detect(file), Is.EqualTo(VideoFormat.Sma));
+    var packets = VideoFormatRegistry.ReadPackets(file).ToArray();
+    Assert.That(packets, Has.Length.EqualTo(count));
+    for (var i = 0; i < count; ++i) {
+      Assert.That(packets[i].Data.Length, Is.EqualTo(1));
+      Assert.That(packets[i].Data.Span[0], Is.EqualTo((byte)(i % 256)));
+    }
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenSurplusBody_WhenOpened_ThenReject() {
+    byte[] file = [.. _Fixture(), 0];
+    Assert.That(SmaContainer.MatchesSignature(file), Is.False);
+    Assert.Throws<InvalidDataException>(() => SmaContainer.FromBytes(file));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenIndexedAnimation_WhenReadThroughRegistry_ThenMetadataIdentifiesItsOnlyStream() {
+    var metadata = VideoFormatRegistry.ReadMetadata(_Fixture());
+    Assert.That(metadata.Streams, Has.Count.EqualTo(1));
+    Assert.That(VideoFormatRegistry.ByMimeType("video/x-makh-shevet-sma"), Is.EqualTo(VideoFormat.Sma));
+  }
 }
