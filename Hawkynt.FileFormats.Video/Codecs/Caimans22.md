@@ -20,7 +20,7 @@ Two persistent 256-entry codebooks contain six-byte entries: four unsigned lumin
 
 ## Initial encoder
 
-Use the same packet contract, independently generated simple entries with a bounded 256-entry palette and a complete 0x3200 raster; write every picture as an intra record. Quantisation is lossy (4x4 shared chroma and 2x2 shared luminance, further reduced to 256 entries and five-bit channels). No general per-channel error bound smaller than 255 is claimed; solid neutral black and white are exact. Input is tightly packed BGR24 or RGB24 at 240x160; the letterbox rows are discarded. No Pro writing, ROM template/muxing, audio or invented AVI/MOV tags are included in this initial packet implementation.
+Use the same packet contract, independently generated simple entries with a bounded 256-entry palette and a complete 0x3200 raster; write every picture as an intra record. Quantisation is lossy (4x4 shared chroma and 2x2 shared luminance, further reduced to 256 entries and five-bit channels). No general per-channel error bound smaller than 255 is claimed; solid neutral black and white are exact. Input is tightly packed BGR24 or RGB24 at 240x160; the letterbox rows are discarded. No Pro writing, audio encoding or invented AVI/MOV tags are included.
 
 ## Observable behaviour
 
@@ -30,6 +30,14 @@ Use the same packet contract, independently generated simple entries with a boun
 - Given a corrupt record, then it throws without changing previous state; a delta without a prior intra is rejected.
 - Given a 240x160 neutral black or white picture, when encoding and decoding, then the coded rectangle is exactly reproduced, the letterbox is black and the output is a self-contained key packet. Other geometry and pixel layouts are refused.
 
+## Cartridge layout (one recovered 2.2 layout)
+
+The mobipeg [ROM demuxer](https://github.com/quatric/mobipeg/blob/master/libavformat/caimans22.c) and [muxer](https://github.com/quatric/mobipeg/blob/master/libavformat/caimans22enc.c) describe the Bad Boys 2 demo's layout, not all vendor revisions. The byte at 0xb2 is 0x96, and little-endian addresses at 0x213c and 0x2154 are 0x08707720 and 0x08002710. The player prefix ends at 0x2710. Video records, each followed by an eight-byte spacer, fill the region up to 0x707720 exactly. The opening record must be intra. Video runs at 16 fps. Audio begins at 0x707720, mono modified IMA ADPCM, 10512 Hz; the recovered demuxer emits 657 samples per video record, low nibble first, with 32 samples per full audio packet. Any remaining ROM bytes are opaque tail, not additional audio.
+
+The demuxer exposes video and compressed audio separately, retaining the player prefix in video ContainerPrivateData, each spacer in video packet ContainerPrivateData, and the unused ROM tail in audio ContainerPrivateData. No executable player bytes are distributed. A writer requires those template bytes and the original frame count, at 16 fps and 10512 Hz. It accepts precisely that many records and the exact audio byte count, preserving supplied spacers and tail. Exact-fit packet copy reproduces the input ROM. Smaller even-sized records may be padded at the end of their final raster chunk to fill the fixed video region (the recovered player ignores raster padding); larger records or a missing template are refused. Audio transcoding and changes to duration are not provided. Other ROM layouts and Pro remain unsupported.
+
+Given a synthetic template with a full video region and compressed audio, demux exposes both streams with exact timestamps and packet boundaries; mux of unchanged packets reproduces the original bytes. Given a replacement sequence with the same count and smaller records, mux pads the last raster chunks without changing decoded pixels. Given missing template data or truncated regions, fail by name.
+
 ## Evidence still required
 
-The above packet syntax is supported by source, not a local oracle run. Vendor ROMs and the fork's decoder/encoder have not been executed here. Pro decoding/writing, template-specific ROM demux/mux, audio, real-ROM frame comparisons and viewer integration remain outstanding. Do not mark the overall format complete until these are resolved; do not remove the missing-format entry.
+The above packet syntax is supported by source, not a local oracle run. Vendor ROMs and the fork's decoder/encoder have not been executed here. Pro decoding/writing, other ROM layouts, audio encoding/decoding, real-ROM frame comparisons and viewer integration remain outstanding. Do not mark the overall format complete until these are resolved; do not remove the missing-format entry.
