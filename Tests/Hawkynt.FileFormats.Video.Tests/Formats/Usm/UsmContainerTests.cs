@@ -101,6 +101,48 @@ public sealed class UsmContainerTests {
     });
   }
 
+  [Test]
+  [Category("Unit")]
+  public void IndexedKeyFrameAccessAndCorruptIndexFallback() {
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("VP90"),
+      Width = 16, Height = 8, FrameRate = new Rational(25, 1), TimeBase = new Rational(1, 25),
+    };
+    var file = VideoIO.Mux<UsmWriter>([stream], [
+      new CodedPacket(0, new byte[] { 1 }, 0, IsKeyFrame: true),
+      new CodedPacket(0, new byte[] { 2 }, 1),
+      new CodedPacket(0, new byte[] { 3 }, 2, IsKeyFrame: true),
+    ]);
+    var container = UsmContainer.FromBytes(file);
+    Assert.That(container.ReadKeyFrame(0, 2).Data.ToArray(), Is.EqualTo(new byte[] { 3 }));
+    Assert.Throws<ArgumentOutOfRangeException>(() => container.ReadKeyFrame(0, 1));
+
+    // Locate the metadata chunk and damage the second row's absolute offset.
+    var at = 0;
+    while (file[at + 15] != 3)
+      at += 8 + (int)BinaryPrimitives.ReadUInt32BigEndian(file.AsSpan(at + 4));
+    var utf = at + 8 + file[at + 9];
+    var rows = utf + 8 + BinaryPrimitives.ReadUInt16BigEndian(file.AsSpan(utf + 10));
+    BinaryPrimitives.WriteUInt64BigEndian(file.AsSpan(rows + 16), ulong.MaxValue);
+    var damaged = UsmContainer.FromBytes(file);
+    Assert.That(damaged.ReadKeyFrame(0, 0).Data.ToArray(), Is.EqualTo(new byte[] { 1 }));
+    Assert.Throws<ArgumentOutOfRangeException>(() => damaged.ReadKeyFrame(0, 2));
+    Assert.That(UsmContainer.ReadPackets(damaged).Select(p => p.Data.ToArray()[0]), Is.EqualTo(new byte[] { 1, 2, 3 }));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void Mpeg2SequenceExtensionDistinguishesMpegFamily() {
+    var utf = Convert.FromHexString("40555446000000310000001D00000021000000310000000000010004000000015400000000000000016D7065675F636F646563000000000000");
+    byte[] elementary = [0, 0, 1, 0xB3, 1, 2, 3, 4, 0, 0, 1, 0xB5, 0x10];
+    var file = _Chunk("CRID", 1, 0, [], 0)
+      .Concat(_Chunk("@SFV", 1, 0, utf, 0))
+      .Concat(_Chunk("@SFV", 0, 0, elementary, 0)).ToArray();
+    var container = UsmContainer.FromBytes(file);
+    Assert.That(UsmContainer.Streams(container).Single().Codec, Is.EqualTo(CodecTag.FromCharacters("MPG2")));
+    Assert.That(UsmContainer.ReadPackets(container).Single().Data.ToArray(), Is.EqualTo(elementary));
+  }
+
   private static byte[] _Chunk(string tag, byte type, uint time, byte[] payload, ushort padding) {
     var bytes = new byte[32 + payload.Length + padding];
     System.Text.Encoding.ASCII.GetBytes(tag).CopyTo(bytes, 0);
