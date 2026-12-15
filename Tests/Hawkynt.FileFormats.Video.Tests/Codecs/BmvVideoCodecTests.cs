@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using FileFormat.Core;
 using Hawkynt.FileFormats.Video;
+using Hawkynt.FileFormats.Video.Tests;
 
 namespace FileFormat.Codecs.Tests;
 
@@ -91,6 +92,55 @@ public sealed class BmvVideoCodecTests {
   public void MalformedPacketIsRefused(byte[] data) {
     var decoder = BmvVideoDecoder.Create(_Stream());
     Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, data), out _));
+  }
+
+  [Test]
+  [Category("Conformance")]
+  [Explicit("Point BMV_SAMPLES at the FATE and game-format BMV samples.")]
+  public void EveryRealSampleFrameMatchesFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    var directory = Environment.GetEnvironmentVariable("BMV_SAMPLES");
+    if (string.IsNullOrWhiteSpace(directory))
+      Assert.Inconclusive("Set BMV_SAMPLES to the directory containing SURFING-partial.BMV.");
+
+    var files = Directory.EnumerateFiles(directory!, "*", SearchOption.AllDirectories)
+      .Where(path => string.Equals(Path.GetExtension(path), ".bmv", StringComparison.OrdinalIgnoreCase)).ToArray();
+    Assert.That(files, Is.Not.Empty);
+    foreach (var path in files) {
+      var (decoded, detail, samples) = FFmpegOracle.TryDecodeUnscaled(path, "rgb24", tolerateDiagnostics: true);
+      Assert.That(decoded, Is.True, detail);
+      var data = File.ReadAllBytes(path);
+      var decoder = BmvVideoDecoder.Create(_Stream());
+      var position = 0;
+      var frameCount = 0;
+      while (position < data.Length) {
+        var type = data[position++];
+        if (type == 0)
+          continue;
+        if (type == 1)
+          break;
+        // Test-side framing until the container from #1242 is available.
+        if (position > data.Length - 3)
+          break;
+        var length = data[position] | data[position + 1] << 8 | data[position + 2] << 16;
+        position += 3;
+        if (length > data.Length - position)
+          break; // FATE's partial sample can end inside its last record.
+        var packet = new byte[length + 1];
+        packet[0] = type;
+        data.AsSpan(position, length).CopyTo(packet.AsSpan(1));
+        position += length;
+        Assert.That(decoder.TryDecode(new(0, packet), out var frame), Is.True);
+        var rgb = frame.ToRgb24();
+        Assert.That(samples.Length - frameCount * rgb.Length, Is.GreaterThanOrEqualTo(rgb.Length));
+        Assert.That(samples.AsSpan(frameCount * rgb.Length, rgb.Length).SequenceEqual(rgb), Is.True,
+          $"{Path.GetFileName(path)} frame {frameCount}");
+        ++frameCount;
+      }
+
+      Assert.That(frameCount, Is.GreaterThan(0));
+      Assert.That(samples.Length, Is.EqualTo(frameCount * _PIXELS * 3));
+    }
   }
 
   [Test]
