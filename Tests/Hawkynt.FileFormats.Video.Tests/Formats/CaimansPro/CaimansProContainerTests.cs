@@ -6,6 +6,7 @@ using System.Linq;
 using FileFormat.CaimansPro;
 using FileFormat.Core;
 using Hawkynt.FileFormats.Video;
+using Hawkynt.FileFormats.Video.Tests;
 
 namespace FileFormat.CaimansPro.Tests;
 
@@ -50,6 +51,40 @@ public sealed class CaimansProContainerTests {
     Assert.That(() => writer.WritePacket(first with { Data = first.Data[..^4] }), Throws.TypeOf<NotSupportedException>());
     BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(0xc4b4), 16);
     Assert.That(() => CaimansProContainer.FromBytes(rom), Throws.TypeOf<InvalidDataException>());
+  }
+
+  [Test]
+  [Category("ExternalTool")]
+  public void PublishedPoohCartridgeMatchesMobipegNativePlanes() {
+    var path = Environment.GetEnvironmentVariable("CAIMANS_PRO_SAMPLE");
+    if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+      Assert.Inconclusive("Set CAIMANS_PRO_SAMPLE to the recovered Pooh HQ cartridge and FFMPEG to mobipeg's ffmpeg.");
+    FFmpegOracle.RequireAvailable();
+
+    const int count = 1068;
+    const int width = 240;
+    const int height = 128;
+    const int frameBytes = width * height + 2 * (width / 4) * (height / 4);
+    var container = CaimansProContainer.FromFile(new FileInfo(path!));
+    var stream = CaimansProContainer.Streams(container)[0];
+    Assert.That(stream.Width, Is.EqualTo(width));
+    Assert.That(stream.Height, Is.EqualTo(height));
+    Assert.That(CaimansProContainer.ReadPackets(container, 0).Count(), Is.EqualTo(count));
+
+    // The upstream decoder deliberately stops on the opaque terminal record after these
+    // 1068 pictures; avoid treating that documented refusal as a picture mismatch.
+    var (decoded, output, pictures) = FFmpegOracle.TryDecodePicturesAs(path!, width, height,
+      count, "yuv410p", frameBytes, "caimanspro", limitToExpectedFrames: true);
+    Assert.That(decoded, Is.True, output);
+    var ordinal = 0;
+    foreach (var frame in VideoFormatRegistry.DecodeFrames(new FileInfo(path!))) {
+      Assert.That(ordinal, Is.LessThan(count));
+      Assert.That(frame.Image.Format, Is.EqualTo(PixelFormat.Yuv410P8));
+      Assert.That(frame.Image.PixelData.AsSpan().SequenceEqual(pictures.AsSpan(ordinal * frameBytes, frameBytes)),
+        Is.True, $"Native YUV410 picture {ordinal}");
+      ++ordinal;
+    }
+    Assert.That(ordinal, Is.EqualTo(count));
   }
 
   private static byte[] _Cartridge() {
