@@ -24,7 +24,9 @@ internal sealed class VideoConvertDialog : DialogForm {
   internal VideoConvertDialog(VideoDocument video, string destination) : base("Convert this video") {
     this.AddNote($"{video.File.Name}: {video.Container.Name}, {video.CodecName}, {video.Video.Width} x {video.Video.Height}.");
 
-    var containers = VideoService.WritableContainers;
+    // Caimans cartridge writers need a matching player/template from the source ROM.
+    var containers = VideoService.WritableContainers.Where(e => e.Format == video.Container.Format
+      || e.Format is not (VideoFormat.Caimans22 or VideoFormat.CaimansPro)).ToList();
     this._container = this.AddRow("Container", new ComboBox {
       DropDownStyle = ComboBoxStyle.DropDownList,
       DisplaySelector = static o => o is VideoFormatEntry entry ? $"{entry.Name} ({entry.PrimaryExtension})" : "",
@@ -42,7 +44,10 @@ internal sealed class VideoConvertDialog : DialogForm {
       },
     });
     this._codec.Items.Add(_KEEP);
-    foreach (var encoder in VideoService.Encoders)
+    // The dialog routes by FourCC. A Caimans encoder instead needs an explicit textual
+    // identity and a cartridge template; never offer it as an uncompressed (zero-tag) codec.
+    foreach (var encoder in VideoService.Encoders.Where(static e => e.CodecName is not
+      ("Caimans 2.2 GBA Video" or "Caimans Pro GBA Video")))
       this._codec.Items.Add(encoder);
     this._codec.SelectedIndex = 0;
 
