@@ -106,6 +106,9 @@ quietly come to mean "some of it". How each codec was measured is in
 | [NC camera feed](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/ncdec.c) | `NcVideo` | `.v` | ✅ | ✅ | ffmpeg | [FFmpeg `ncdec.c`](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/ncdec.c) |
 | [TechnoTrend PVA](https://wiki.multimedia.cx/index.php/PVA) | `Pva` | `.pva` | ✅ | ✅ | ffmpeg | [MultimediaWiki PVA](https://wiki.multimedia.cx/index.php/PVA) |
 | [Material eXchange Format (MXF)](https://en.wikipedia.org/wiki/Material_Exchange_Format) | `Mxf` | `.mxf` | ✅ | ✅ | ffmpeg | [MultimediaWiki MXF](https://wiki.multimedia.cx/index.php/MXF) / [LoC FDD MXF](https://www.loc.gov/preservation/digital/formats/fdd/fdd000013.shtml) |
+| [Cyclemania video](https://wiki.multimedia.cx/index.php/Cyclemania_Video) | `Cyclemania` | `.hed` | ✅ | ✅ | none | [MultimediaWiki Cyclemania Video](https://wiki.multimedia.cx/index.php/Cyclemania_Video) |
+
+**Cyclemania:** indexed four-file packet copy only; `.hed` needs same-stem `.col`, `.frm` and `.vid`. No registered picture decoder, timing, non-indexed VID, palette changes or audio; native signature does not exist. Byte mux returns an internal transport envelope; file mux writes the quartet. No independent oracle has read the output. See [specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Cyclemania/SPEC.md).
 
 **Oracle** names the program outside this repository that has read a file this container's muxer
 wrote — [ffmpeg](https://ffmpeg.org/) throughout. `none` means nothing but this package's own
