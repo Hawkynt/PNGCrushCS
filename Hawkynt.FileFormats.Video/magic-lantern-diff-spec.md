@@ -6,7 +6,21 @@
 - [NihAV na_eofdec 0.1.5](https://nihav.org/eofdec.html), GPL-3.0, is the intended independent decoder (`na_eofdec -f diff input.diff output.avi`). The archive was not retrievable during this investigation. No implementation code is copied.
 - [May 2024 investigation](https://codecs.multimedia.cx/2024/05/oh-no-more-amiga-formats/) identifies the format, but supplies no further layout details.
 
-No confirmed sample was accessible. Historical Aminet catalog entries ML_EGS.lzh and ML_HAM6.lzh are potential leads, not verified fixtures. The following is a deliberately limited framing contract based on the published description, not a claim of playback interoperability.
+Aminet's [ML-HAM6 package](https://aminet.net/package/pix/anim/ML-HAM6) confirms an original Magic Lantern 1.5 demo, dated 13 April 1994, containing `HAM6demo.diff` (351686 bytes uncompressed, LHA CRC 307c) and PlayDiff. Its publisher's readme identifies the HAM6 demo as 320 × 400 and HAM8 as 640 × 400. It also describes 8-bit frame-buffer demos (generally 640 × 480), a 15-bit Opalvision demo (640 × 200), 16/24-bit display support and stereo audio support. This establishes that display mode and audio must be investigated, not inferred from the five documented video chunk types.
+
+The [Aminet mirror directory](https://ftpmirror2.infania.net/sites/aminet.net/pix/anim/) lists seven contemporary demo archives:
+
+| Archive | Display |
+| --- | --- |
+| [ML-HAM6.lzh](https://aminet.net/pix/anim/ML-HAM6.lzh) | HAM6 |
+| [ML-HAM8.lzh](https://aminet.net/pix/anim/ML-HAM8.lzh) | HAM8 (AGA) |
+| [ML-EGS.lzh](https://aminet.net/pix/anim/ML-EGS.lzh) | EGS |
+| [ML-OPAL.lzh](https://aminet.net/pix/anim/ML-OPAL.lzh) | Opalvision |
+| [ML-PICASSO.lzh](https://aminet.net/pix/anim/ML-PICASSO.lzh) | Picasso II |
+| [ML-RETINA.lzh](https://aminet.net/pix/anim/ML-RETINA.lzh) | Retina |
+| [ML-SPECTRUM.lzh](https://aminet.net/pix/anim/ML-SPECTRUM.lzh) | Spectrum |
+
+The archive downloads and the [na_eofdec source archive](https://nihav.org/na_eofdec-0.1.5.tar.bz2) were inaccessible from the available environment. No sample bytes have been inspected, and the archive contents (other than the HAM6 listing) and redistribution terms have not been verified. Extract the demos locally; do not vendor their artwork or player binaries without establishing permission. The following is a deliberately limited framing contract based on the published description, not a claim of playback interoperability.
 
 ## Framing contract
 
@@ -36,3 +50,7 @@ The published description identifies signed RLE controls, a 127 terminator and a
 - Given a request to decode or mux, the registry refuses the unsupported operation by name.
 
 The synthetic framing fixtures are not real playable files or oracle-captured vectors. Confirm the full header, palette, pixel modes, delta rules, packet timing, index and RGB output using actual files and na_eofdec before claiming complete support.
+
+## External sample validation
+
+Set `DIFF_SAMPLES` to a directory of extracted `.diff` demos and `NA_EOFDEC` to the absolute path of the compiled na_eofdec executable. The opt-in conformance fixture checks signature, complete packet enumeration, truncation recovery and the number of pictures reported by the oracle's AVI. It does not claim RGB equivalence or full metadata validation. The tests are inconclusive when their required input is unavailable.
