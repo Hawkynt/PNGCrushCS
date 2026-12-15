@@ -971,7 +971,6 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Shockwave Flash video streams (SWF) | Container | `.swf` | demux + mux | missing | medium | [#1420](https://github.com/Hawkynt/PNGCrushCS/issues/1420) |
 | AJPG camera Motion JPEG | Codec | `AJPG` | decode + encode | missing | low | [#1423](https://github.com/Hawkynt/PNGCrushCS/issues/1423) |
 | Auravision AURA | Codec | `aura`, `AURA` | decode + encode | missing | low | [#1425](https://github.com/Hawkynt/PNGCrushCS/issues/1425) |
-| Auravision Aura 2 | Codec | `aura2`, `AUR2` | decode + encode | missing | low | [#1426](https://github.com/Hawkynt/PNGCrushCS/issues/1426) |
 | Aware Motion Wavelets (MWV1) | Codec | `MWV1` | decode + encode | missing | low | [#1427](https://github.com/Hawkynt/PNGCrushCS/issues/1427) |
 | Caimans Video Codec for GBA | Codec | `Caimans` | decode + encode | missing | low | [#1429](https://github.com/Hawkynt/PNGCrushCS/issues/1429) |
 | CPiA webcam video | Codec | `cpia` | decode + encode | missing | low | [#1430](https://github.com/Hawkynt/PNGCrushCS/issues/1430) |
