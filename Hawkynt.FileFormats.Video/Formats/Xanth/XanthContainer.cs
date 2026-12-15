@@ -18,12 +18,14 @@ public sealed class XanthContainer : IVideoContainerReader<XanthContainer> {
 
   private readonly ReadOnlyMemory<byte> _data;
   private readonly int _indexEnd;
+  private readonly int _terminatorSize;
   private readonly int _width;
   private readonly int _height;
 
-  private XanthContainer(ReadOnlyMemory<byte> data, int indexEnd, int width, int height) {
+  private XanthContainer(ReadOnlyMemory<byte> data, int indexEnd, int terminatorSize, int width, int height) {
     this._data = data;
     this._indexEnd = indexEnd;
+    this._terminatorSize = terminatorSize;
     this._width = width;
     this._height = height;
   }
@@ -36,16 +38,16 @@ public sealed class XanthContainer : IVideoContainerReader<XanthContainer> {
       return null;
 
     var end = BinaryPrimitives.ReadUInt32LittleEndian(header);
-    if (end < IndexEntrySize || end % IndexEntrySize != 0 || end > int.MaxValue)
+    if (end < IndexEntrySize || end % IndexEntrySize is not (0 or 4) || end > int.MaxValue)
       return false;
     if (end > header.Length)
       return null;
 
-    if (!_TryIndex(header, (int)end, out _, out _))
+    if (!_TryIndex(header, (int)end, out var entriesEnd, out _, out _))
       return false;
 
     var start = (long)end + PrefixSize(header.Slice(4, AttributeSize));
-    if (end > IndexEntrySize && start + 3 > BinaryPrimitives.ReadUInt32LittleEndian(header[IndexEntrySize..]))
+    if (entriesEnd > IndexEntrySize && start + 3 > BinaryPrimitives.ReadUInt32LittleEndian(header[IndexEntrySize..]))
       return false;
     if (start + 3 > header.Length)
       return null;
@@ -61,11 +63,11 @@ public sealed class XanthContainer : IVideoContainerReader<XanthContainer> {
       throw new InvalidDataException("Xanth PIC has no complete index entry.");
 
     var indexEnd = BinaryPrimitives.ReadUInt32LittleEndian(data);
-    if (indexEnd < IndexEntrySize || indexEnd % IndexEntrySize != 0 || indexEnd > data.Length
-        || !_TryIndex(data, (int)indexEnd, out var width, out var height))
+    if (indexEnd < IndexEntrySize || indexEnd % IndexEntrySize is not (0 or 4) || indexEnd > data.Length
+        || !_TryIndex(data, (int)indexEnd, out var entriesEnd, out var width, out var height))
       throw new InvalidDataException("Xanth PIC has an invalid picture index.");
 
-    return new(data, (int)indexEnd, width, height);
+    return new(data, entriesEnd, (int)indexEnd - entriesEnd, width, height);
   }
 
   public static IReadOnlyList<MediaStreamInfo> Streams(XanthContainer container) {
@@ -79,6 +81,7 @@ public sealed class XanthContainer : IVideoContainerReader<XanthContainer> {
       Height = container._height,
       DeclaredFrameCount = container._indexEnd / IndexEntrySize,
       BitsPerPixel = 8,
+      ContainerPrivateData = container._data.Slice(container._indexEnd, container._terminatorSize),
     }];
   }
 
@@ -192,8 +195,8 @@ public sealed class XanthContainer : IVideoContainerReader<XanthContainer> {
       return (0, 0);
 
     var offset = AttributeSize + (selector - 1) * 4;
-    return (BinaryPrimitives.ReadUInt16LittleEndian(attributes[offset..]),
-      BinaryPrimitives.ReadUInt16LittleEndian(attributes[(offset + 2)..]));
+    return (BinaryPrimitives.ReadInt16LittleEndian(attributes[offset..]),
+      BinaryPrimitives.ReadInt16LittleEndian(attributes[(offset + 2)..]));
   }
 
   internal static int PrefixSize(ReadOnlySpan<byte> attributes)
@@ -208,10 +211,23 @@ public sealed class XanthContainer : IVideoContainerReader<XanthContainer> {
   internal static int PictureHeight(ReadOnlySpan<byte> attributes)
     => BinaryPrimitives.ReadUInt16LittleEndian(attributes[4..]);
 
-  private static bool _TryIndex(ReadOnlySpan<byte> data, int indexEnd, out int width, out int height) {
+  internal static bool IsIndexTerminator(ReadOnlySpan<byte> data)
+    => data.Length is 0 or 4 or 12 && data.IndexOfAnyExcept((byte)0) < 0;
+
+  private static bool _TryIndex(ReadOnlySpan<byte> data, int indexEnd, out int entriesEnd, out int width, out int height) {
     width = height = 0;
+    entriesEnd = indexEnd;
+    if (indexEnd % IndexEntrySize == 4) {
+      if (!IsIndexTerminator(data.Slice(indexEnd - 4, 4)))
+        return false;
+      entriesEnd -= 4;
+    } else if (indexEnd >= 2 * IndexEntrySize && IsIndexTerminator(data.Slice(indexEnd - IndexEntrySize, IndexEntrySize)))
+      entriesEnd -= IndexEntrySize;
+    if (entriesEnd < IndexEntrySize)
+      return false;
+
     long previousEnd = indexEnd;
-    for (var entry = 0; entry < indexEnd; entry += IndexEntrySize) {
+    for (var entry = 0; entry < entriesEnd; entry += IndexEntrySize) {
       var offset = BinaryPrimitives.ReadUInt32LittleEndian(data[entry..]);
       var attributes = data.Slice(entry + 4, AttributeSize);
       var w = PictureWidth(attributes);
