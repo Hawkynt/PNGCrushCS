@@ -32,3 +32,7 @@ Mask reference facts: https://github.com/donmai-me/WannaCRI and https://github.c
 ## Metadata inspection
 
 Given a USM container, enumerate all non-media chunk payloads (including CRID directory, headers, end markers and non-media cue or other metadata) in file order as borrowed byte ranges with tag, channel and payload type. @UTF also accepts the documented name/default/row flag combination (default wins), and type 12 as a 16-byte GUID value. Generic muxing does not reconstruct arbitrary metadata; raw access allows inspection without silently hiding the information.
+
+## Packet-copy directory and section framing
+
+The fixture writer emits CRIUSF_DIR_STREAM with the documented nine columns (fmtver, filename, filesize, datasize, stmid, chno, minchk, minbuf, avbps). The root uses stmid 0 and chno 0xffff, records the complete file length, and has a generated name. Track rows record elementary payload lengths including separate codec configuration, generated names and the original tag/channel. Unverified version, bitrate and buffer hints are zero (not asserted as production playback parameters). CRID is padded to a multiple of 0x800 bytes. Header, metadata and content end markers use the observed ASCII section labels and a terminating NUL. Metadata indexes refer to the final file offsets including section markers. The writer is still a fixture writer: no claim of correct proprietary player buffer scheduling.

@@ -63,6 +63,7 @@ public sealed class UsmContainerTests {
     using var walk = UsmContainer.ReadPackets(UsmContainer.FromBytes(file[..^1])).GetEnumerator();
     Assert.That(walk.MoveNext(), Is.True);
     Assert.That(walk.MoveNext(), Is.True);
+    Assert.That(walk.MoveNext(), Is.True); // All three media packets precede the damaged content-end marker.
     Assert.Throws<InvalidDataException>(() => walk.MoveNext());
   }
 
@@ -210,6 +211,30 @@ public sealed class UsmContainerTests {
     var container = UsmContainer.FromBytes(file, key, UsmMaskLayout.PaddedWords);
     Assert.That(UsmContainer.ReadPackets(container).Single().Data.ToArray(), Is.EqualTo(new byte[575]));
     Assert.Throws<NotSupportedException>(() => UsmContainer.ReadPackets(UsmContainer.FromBytes(file, key)).ToArray());
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void FixtureDirectoryDescribesCompleteFileAndSectionBoundaries() {
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("VP90"),
+      Width = 16, Height = 8, FrameRate = new Rational(25, 1), TimeBase = new Rational(1, 25),
+    };
+    var file = VideoIO.Mux<UsmWriter>([stream], [new CodedPacket(0, new byte[] { 1, 2, 3 }, 0, IsKeyFrame: true)]);
+    Assert.That(8 + BinaryPrimitives.ReadUInt32BigEndian(file.AsSpan(4)), Is.EqualTo(0x800));
+    var utf = 32;
+    var row = utf + 8 + BinaryPrimitives.ReadUInt16BigEndian(file.AsSpan(utf + 10));
+    // Nine columns, 32 bytes per row; filesize is the third column.
+    Assert.That(BinaryPrimitives.ReadUInt32BigEndian(file.AsSpan(row + 8)), Is.EqualTo(file.Length));
+    Assert.That(BinaryPrimitives.ReadUInt16BigEndian(file.AsSpan(row + 20)), Is.EqualTo(ushort.MaxValue));
+    Assert.That(BinaryPrimitives.ReadUInt32BigEndian(file.AsSpan(row + 32 + 8)), Is.EqualTo(3));
+    var container = UsmContainer.FromBytes(file);
+    var markers = container.ReadMetadataChunks().Where(chunk => chunk.PayloadType == 2)
+      .Select(chunk => System.Text.Encoding.ASCII.GetString(chunk.Payload.Span)).ToArray();
+    Assert.That(markers, Is.EqualTo(new[] {
+      "#HEADER END     ===============\0", "#METADATA END   ===============\0", "#CONTENTS END   ===============\0",
+    }));
+    Assert.That(container.ReadKeyFrame(0, 0).Data.ToArray(), Is.EqualTo(new byte[] { 1, 2, 3 }));
   }
 
   private static byte[] _Chunk(string tag, byte type, uint time, byte[] payload, ushort padding) {
