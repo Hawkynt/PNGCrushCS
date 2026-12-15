@@ -49,6 +49,29 @@ public sealed class VideoServiceTests {
     => VideoFormatRegistry.DecodeFrames(new FileInfo(file.FullName)).Select(static f => f.Image.ToRgb24()).ToList();
 
   [Test]
+  public void SignaturelessVideoUsesTheExtensionForOpeningAndRemuxing() {
+    using var scratch = new ScratchFolder("video-extension");
+    Assert.That(VideoService.Extensions, Does.Contain(".bmv"));
+    var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("MJPG"),
+      Width = 16, Height = 16, TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
+    });
+    Assert.That(encoder.TryEncode(ViewerTestPictures.Flat(16, 16, 40, 80, 120), 0, out var packet), Is.True);
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.mjpg"));
+    var bytes = VideoFormatRegistry.Mux(VideoFormat.Mjpeg, [encoder.DescribeStream()], [packet]);
+    File.WriteAllBytes(file.FullName, bytes);
+    Assert.That(VideoFormatRegistry.Detect(bytes), Is.EqualTo(VideoFormat.Unknown));
+    var opened = VideoService.Open(file);
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened!.Container.Format, Is.EqualTo(VideoFormat.Mjpeg));
+    Assert.That(opened.Frame(0), Is.Not.Null);
+    var output = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.mjpg"));
+    var result = VideoService.Convert(file, VideoFormat.Mjpeg, codec: null, output, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(File.ReadAllBytes(output.FullName), Is.EqualTo(bytes));
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
