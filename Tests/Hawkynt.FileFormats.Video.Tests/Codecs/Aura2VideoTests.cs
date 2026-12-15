@@ -34,6 +34,38 @@ public sealed class Aura2VideoTests {
     Assert.That(image.PixelData[1], Is.EqualTo(4));
   }
 
+  [Test]
+  [Category("Unit")]
+  public void AllDeltaNibblesAreReadFromTheMiddleTable() {
+    var decoder = Aura2VideoDecoder.Create(_Stream(20, 1));
+    var packet = new byte[68];
+    packet.AsSpan(0, 16).Fill(0xFF);
+    packet.AsSpan(32, 16).Fill(0xFF);
+    for (var i = 0; i < 16; ++i)
+      packet[16 + i] = unchecked((byte)(i - 8));
+    for (var i = 1; i < 20; ++i)
+      packet[48 + i] = (byte)((i - 1) & 15);
+
+    Assert.That(decoder.TryDecode(new(0, packet), out var frame), Is.True);
+    Assert.That(frame.PixelData[..20], Is.EqualTo(new byte[] {
+      0, 248, 241, 235, 230, 226, 223, 221, 220, 220,
+      221, 223, 226, 230, 235, 241, 248, 240, 233, 227,
+    }));
+    Assert.That(decoder.TryDecode(new(0, Array.Empty<byte>()), out _), Is.False);
+    Assert.That(decoder.TryDecode(new(0, packet), out var afterDrop), Is.True);
+    Assert.That(afterDrop.PixelData, Is.EqualTo(frame.PixelData));
+  }
+
+  [TestCase(0, 1)]
+  [TestCase(4, 0)]
+  [TestCase(4, -1)]
+  [TestCase(1073741820, 1)]
+  [Category("Unit")]
+  public void ImpossibleManagedFrameSizesAreRefused(int width, int height) {
+    Assert.Throws<NotSupportedException>(() => Aura2VideoDecoder.Create(_Stream(width, height)));
+    Assert.Throws<NotSupportedException>(() => Aura2VideoEncoder.Create(_Stream(width, height)));
+  }
+
   [TestCase(1)]
   [TestCase(2)]
   [TestCase(5)]
