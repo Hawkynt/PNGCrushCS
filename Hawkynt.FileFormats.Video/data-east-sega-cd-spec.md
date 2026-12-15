@@ -72,7 +72,16 @@ is not identified by that layout) and stereo audio stream 1 (codec ID
 sega-pcm-sm8). Video packets retain the complete visual area, starting at
 0x1000, including palette, identification, encoded tile bytes and padding.
 Audio packets interleave the original sign/magnitude sample bytes without
-conversion. Video and audio use a common 1/12572 time base; PTS/DTS start
+conversion. A separate linear PCM conversion produces unsigned PCM8
+(center 128) with the RF5C164 hardware convention: bit 7 set means
+positive, clear means negative, bits 0–6 magnitude. Both zero
+representations yield 128. Byte 0xff is the hardware loop marker, not a
+linear sample; conversion refuses it because the container has no loop
+address. The [MAME device model](https://sources.debian.org/src/mame/0.289%2Bdfsg1-1/src/devices/sound/rf5c68.cpp)
+documents this polarity and marker behavior; scdtools WAV export uses
+the opposite polarity, so exact NihAV PCM parity still needs measurement.
+Remuxing must retain even the original zero representations and any
+marker bytes, independent of linear conversion. Video and audio use a common 1/12572 time base; PTS/DTS start
 at zero and increase by the samples per channel, with the same duration.
 Raw video is intra; compressed key-frame status remains conservative
 until the decoder's dependencies have been verified.
@@ -108,6 +117,23 @@ no claim of compatibility with an arbitrary new clip or disc image.
   timing are preserved for the supported zero-padding layout.
 - Given a generic BIN of zero bytes, when probed, then it is not claimed.
 - Given raw or supported sarc20 tile bytes, when decoded, then RGB pixels use the palette of that packet in raster order; unsupported token modes fail by name.
+
+## External conformance tests
+
+Set `NIHAV_GAME_TOOL` to an absolute path to the executable from
+[version 0.6.0](https://nihav.org/game_tool.html) and `DATA_EAST_SEGA_CD_SAMPLES`
+to a directory of extracted BIN clips (not whole-disc images). Decompress
+the two FFmpeg-hosted Road Avenger samples first. Place other game clips
+in the same directory or subdirectories; the stream codec ID determines
+the NihAV format argument. The external test converts each original
+and its remux to AVI, uses FFmpeg to export RGB24 and unsigned PCM8,
+checks dimensions, frame count and audio geometry, and compares decoded
+frames and audio byte for byte. It also checks the remux against the
+original file. The test is inconclusive only when prerequisites are
+absent; a format refusal or mismatch with prerequisites present is a
+failure. The `EncoderOracleTests` case uses a constructed raw fixture
+with a changing palette to exercise the packet-copy writer independently.
+No oracle pass is claimed until these tests actually execute successfully.
 
 ## Verification still required
 
