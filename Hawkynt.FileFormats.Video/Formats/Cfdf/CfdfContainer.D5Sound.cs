@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -96,16 +97,113 @@ public sealed partial class CfdfContainer {
     return new((int)rate, variant, blocks);
   }
 
-  private void _AddD5Track(IEnumerable<D5Sound> sounds, string title, long startTicks = 0) {
+  private sealed record D5NamedSound(int Id, int Key, string Name, bool Pooled, bool Repeat);
+  private sealed record D5Occurrence(D5NamedSound Sound, long StartTicks, long StopTicks);
+  private sealed record D5Theme(int[] Ids, long StartTicks, int LoopIndex);
+
+  private static int _D5PoolSlot(List<D5Occurrence> effects, int[] slots, long[] ends, int key, long timestamp) {
+    for (var i = 0; i < 2; ++i)
+      if (slots[i] >= 0 && effects[slots[i]].Sound.Key == key)
+        return i;
+    for (var i = 0; i < 2; ++i)
+      if (slots[i] < 0 || ends[i] <= timestamp)
+        return i;
+    var lower = effects[slots[0]].Sound.Key < effects[slots[1]].Sound.Key ? 0 : 1;
+    return key > effects[slots[lower]].Sound.Key ? lower : -1;
+  }
+
+  private static void _D5MovieSound(ReadOnlyMemory<byte>[] resources, int id, SortedDictionary<int, D5Sound> sounds) {
+    if (sounds.ContainsKey(id))
+      return;
+    var resource = _Resource(resources, id, 0x30);
+    if (!_HasKind(resource.Span, "NUOS"u8))
+      throw new InvalidDataException("CFDF D5 movie sound reference is not SOUN.");
+    sounds.Add(id, _ParseD5Sound(resource));
+  }
+
+  private static Dictionary<string, D5NamedSound> _D5MovieNames(ReadOnlyMemory<byte>[] resources, int segment, uint id,
+    SortedDictionary<int, D5Sound> sounds, Dictionary<int, string> labels) {
+    var names = new Dictionary<string, D5NamedSound>(StringComparer.Ordinal);
+    if (id == 0)
+      return names;
+    var directory = _Resource(resources, segment + (long)id, 0x20).Span;
+    if (!_HasKind(directory, "DNSM"u8))
+      throw new InvalidDataException("CFDF D5 movie sound directory is not MSND.");
+    var count = _U32(directory, 0x1c);
+    if (count > _MAX_RESOURCES || 0x20 + 48L * count > directory.Length)
+      throw new InvalidDataException("CFDF D5 movie sound directory is invalid.");
+    for (var i = 0; i < count; ++i) {
+      var record = directory.Slice(0x20 + i * 48, 48);
+      var relative = _U32(record, 10);
+      var resourceId = segment + (long)relative;
+      if (resourceId >= resources.Length)
+        throw new InvalidDataException("CFDF D5 named sound id is out of range.");
+      var soundId = (int)resourceId;
+      _D5MovieSound(resources, soundId, sounds);
+      var name = _Name(record, 16, 16);
+      if (name.Length == 0 || !names.TryAdd(name, new(soundId, i, name, (record[6] & 8) != 0, (record[6] & 2) != 0)))
+        throw new InvalidDataException("CFDF D5 movie has an empty or duplicate sound name.");
+      labels.TryAdd(soundId, name);
+    }
+    return names;
+  }
+
+  private static D5Theme? _D5MovieTheme(ReadOnlyMemory<byte>[] resources, int segment, uint id,
+    SortedDictionary<int, D5Sound> sounds, Dictionary<int, string> labels, long timestamp) {
+    if (id == 0)
+      return null;
+    var directory = _Resource(resources, segment + (long)id, 0x226).Span;
+    if (!_HasKind(directory, "MHTM"u8))
+      throw new InvalidDataException("CFDF D5 movie theme is not MTHM.");
+    var count = _U16(directory, 0x1c);
+    var records = _U32(directory, 0x222);
+    if (count > (0x222 - 0x1e) / 2 || records > _MAX_RESOURCES || 0x226 + records * 34L > directory.Length)
+      throw new InvalidDataException("CFDF D5 movie theme table is invalid.");
+    if (records == 0) {
+      if (count != 0)
+        throw new InvalidDataException("CFDF D5 movie theme has selectors but no records.");
+      return null;
+    }
+
+    var ids = new int[(int)records];
+    for (var i = 0; i < ids.Length; ++i) {
+      var record = directory.Slice(0x226 + i * 34, 34);
+      var resourceId = segment + (long)_U32(record, 12);
+      if (resourceId >= resources.Length)
+        throw new InvalidDataException("CFDF D5 movie theme sound id is out of range.");
+      ids[i] = (int)resourceId;
+      _D5MovieSound(resources, ids[i], sounds);
+      var name = _Name(record, 18, 16);
+      if (name.Length != 0)
+        labels.TryAdd(ids[i], name);
+    }
+    if ((_U32(directory, 0x14) & 1) != 0)
+      return new(ids, timestamp, -1);
+    if (count == 0)
+      return null;
+    var order = new int[count];
+    for (var i = 0; i < count; ++i) {
+      var selector = _U16(directory, 0x1e + i * 2);
+      if (selector == 0 || selector > records)
+        throw new InvalidDataException("CFDF D5 movie theme selector is out of range.");
+      order[i] = ids[selector - 1];
+    }
+    var loop = _U32(directory, 0x18);
+    return new(order, timestamp, loop < order.Length ? (int)loop : -1);
+  }
+
+  private void _AddD5Track(IEnumerable<D5Sound> sounds, string title, long startTicks = 0, long? stopTicks = null, int loopIndex = -1) {
     var parts = sounds.ToArray();
     if (parts.Length == 0)
       return;
     var first = parts[0];
     if (parts.Any(part => part.Rate != first.Rate || part.Variant != first.Variant))
       throw new NotSupportedException("CFDF D5 theme mixes codecs or sample rates; coded packets cannot be concatenated safely.");
-    if (parts.Sum(part => (long)part.Blocks.Length) + _packets.Count > _MAX_RESOURCES)
-      throw new InvalidDataException("CFDF D5 theme exceeds the maximum packet count.");
 
+    var timestamp = (startTicks * first.Rate + 30) / 60;
+    var stop = stopTicks.HasValue ? (stopTicks.Value * first.Rate + 30) / 60 : long.MaxValue;
+    if (timestamp >= stop)
+      return;
     var index = _streams.Count;
     var tag = first.Variant switch { 1 => "CFDD", 2 => "CFDA", _ => "CFDI" };
     var codec = first.Variant switch { 1 => "cfdf_dpcm", 2 => "adpcm_cfdf", _ => "adpcm_ima_cfdf" };
@@ -116,11 +214,28 @@ public sealed partial class CfdfContainer {
       Name = title,
     });
 
-    var timestamp = (startTicks * first.Rate + 30) / 60;
-    foreach (var part in parts)
-      foreach (var block in part.Blocks) {
-        _packets.Add(new(index, block.Data, timestamp, timestamp, block.Samples, true));
-        timestamp += block.Samples;
+    var cursor = 0;
+    while (timestamp < stop) {
+      foreach (var block in parts[cursor].Blocks) {
+        if (timestamp >= stop)
+          break;
+        if (_packets.Count >= _MAX_RESOURCES)
+          throw new InvalidDataException("CFDF D5 theme exceeds the maximum packet count.");
+        var samples = Math.Min(block.Samples, stop - timestamp);
+        var discard = block.Samples - samples;
+        if (discard > uint.MaxValue)
+          throw new InvalidDataException("CFDF D5 audio discard exceeds the packet annotation range.");
+        var padding = discard == 0 ? Array.Empty<byte>() : new byte[4];
+        if (padding.Length != 0)
+          BinaryPrimitives.WriteUInt32LittleEndian(padding, (uint)discard);
+        _packets.Add(new(index, block.Data, timestamp, timestamp, samples, true, ContainerPrivateData: padding));
+        timestamp += samples;
       }
+      if (++cursor == parts.Length) {
+        if (loopIndex < 0 || !stopTicks.HasValue)
+          break;
+        cursor = loopIndex;
+      }
+    }
   }
 }

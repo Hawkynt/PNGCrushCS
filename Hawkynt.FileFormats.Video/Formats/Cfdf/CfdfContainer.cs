@@ -418,71 +418,123 @@ public sealed partial class CfdfContainer : IVideoContainerReader<CfdfContainer>
       return;
     }
 
-    {
-      var frames = new List<CodedPacket>();
-      long timestamp = 0;
-      var width = 0;
-      var height = 0;
-      for (var segment = 0; segment < resources.Length; ++segment) {
-        var h = resources[segment].Span;
-        if (!_HasKind(h, "DEHM"u8))
-          continue;
-        _RequireLength(h, 0x7c);
-        var count = _U32(h, 0x78);
-        if (count > _MAX_RESOURCES || 0x7c + count * 46L > h.Length || frames.Count + count > _MAX_RESOURCES)
-          throw new InvalidDataException("CFDF D5 frame table is invalid or too large.");
+    var frames = new List<CodedPacket>();
+    var effects = new List<D5Occurrence>();
+    var themes = new List<D5Theme>();
+    var sounds = new SortedDictionary<int, D5Sound>();
+    var labels = new Dictionary<int, string>();
+    var used = new HashSet<int>();
+    long timestamp = 0;
+    var width = 0;
+    var height = 0;
+    for (var segment = 0; segment < resources.Length; ++segment) {
+      var h = resources[segment].Span;
+      if (!_HasKind(h, "DEHM"u8))
+        continue;
+      _RequireLength(h, 0x7c);
+      var count = _U32(h, 0x78);
+      if (count > _MAX_RESOURCES || 0x7c + count * 46L > h.Length || frames.Count + count > _MAX_RESOURCES)
+        throw new InvalidDataException("CFDF D5 frame table is invalid or too large.");
 
-        var floor = _Ticks(_U32(h, 0x1c), 4);
-        for (var i = 0; i < (int)count; ++i) {
-          var entry = h.Slice(0x7c + i * 46, 46);
-          var image = _Resource(resources, segment + (long)_U32(entry, 0x10), 0x428);
-          if (!_HasKind(image.Span, "PETS"u8))
-            throw new InvalidDataException("CFDF D5 frame does not reference STEP.");
-          var duration = floor;
-          var logicId = _U32(entry, 0x14);
-          if (logicId != 0) {
-            var logic = _Resource(resources, segment + (long)logicId, 0x2b).Span;
-            if (!_HasKind(logic, "MRFM"u8))
-              throw new InvalidDataException("CFDF D5 frame descriptor does not reference MFRM.");
-            if (_U16(logic, 0x18) is not (0 or 6) || (logic[0x1e] & 0x11) != 0 || logic[0x2a] != 0
-              || (logic.Length > 0x3a && logic[0x3a] != 0) || (logic.Length > 0x4a && logic[0x4a] != 0)
-              || (logic.Length >= 0x5e && _U32(logic, 0x5a) != 0))
-              throw new NotSupportedException("CFDF D5 interactive frame action, sound trigger or hold scheduling is not supported.");
-            duration = Math.Max(floor, _Ticks(_U32(logic, 0x1a), 0));
-          }
-
-          var w = _U16(image.Span, 0x22);
-          var ht = _U16(image.Span, 0x20);
-          if (w == 0 || ht == 0 || w > 2048 || ht > 2048)
-            throw new InvalidDataException("CFDF D5 STEP dimensions are invalid.");
-          if (width != 0 && (width != w || height != ht))
-            throw new NotSupportedException("CFDF D5 movie changes canvas dimensions.");
-
-          width = w;
-          height = ht;
-          frames.Add(new(0, image, timestamp, timestamp, duration, frames.Count == 0));
-          timestamp += duration;
-        }
+      var names = _D5MovieNames(resources, segment, _U32(h, 0x60), sounds, labels);
+      var theme = _D5MovieTheme(resources, segment, _U32(h, 0x64), sounds, labels, timestamp);
+      if (theme != null) {
+        themes.Add(theme);
+        foreach (var id in theme.Ids)
+          used.Add(id);
       }
-      _AddVideo(frames, width, height, timestamp, "cfdf_d5_video");
+
+      // Each scene owns a fixed effect slot and two priority-selected pool slots.
+      int[] slots = [-1, -1, -1];
+      long[] ends = [0, 0, 0];
+      var floor = _Ticks(_U32(h, 0x1c), 4);
+      for (var i = 0; i < (int)count; ++i) {
+        var entry = h.Slice(0x7c + i * 46, 46);
+        var image = _Resource(resources, segment + (long)_U32(entry, 0x10), 0x428);
+        if (!_HasKind(image.Span, "PETS"u8))
+          throw new InvalidDataException("CFDF D5 frame does not reference STEP.");
+        var duration = floor;
+        var logicId = _U32(entry, 0x14);
+        if (logicId != 0) {
+          var logic = _Resource(resources, segment + (long)logicId, 0x2b).Span;
+          if (!_HasKind(logic, "MRFM"u8))
+            throw new InvalidDataException("CFDF D5 frame descriptor does not reference MFRM.");
+          var flags = logic[0x1e];
+          if (_U16(logic, 0x18) is not (0 or 6)
+            || (_U32(entry, 0, false) == 2 && (flags & 4) == 0)
+            || (logic.Length > 0x4a && logic[0x4a] != 0)
+            || (logic.Length >= 0x45e && _U32(logic, 0x45a) != 0))
+            throw new NotSupportedException("CFDF D5 interactive frame action or input gate is not supported.");
+          duration = Math.Max(floor, _Ticks(_U32(logic, 0x1a), 0));
+          var name = _Name(logic, 0x2a, 16);
+          if (name.Length != 0) {
+            if (!names.TryGetValue(name, out var sound))
+              throw new InvalidDataException($"CFDF D5 frame names missing sound '{name}'.");
+            var slot = sound.Pooled ? _D5PoolSlot(effects, slots, ends, sound.Key, timestamp) : 2;
+            if (slot >= 0) {
+              if (slots[slot] >= 0)
+                effects[slots[slot]] = effects[slots[slot]] with { StopTicks = timestamp };
+              slots[slot] = effects.Count;
+              effects.Add(new(sound, timestamp, long.MaxValue));
+              used.Add(sound.Id);
+              var samples = sounds[sound.Id].Blocks.Sum(block => block.Samples);
+              ends[slot] = sound.Repeat ? long.MaxValue : timestamp + (samples * 60 + sounds[sound.Id].Rate - 1) / sounds[sound.Id].Rate;
+            }
+          }
+          if ((flags & 0x11) != 0) {
+            var end = timestamp + duration;
+            if ((flags & 1) != 0)
+              end = Math.Max(end, ends[2]);
+            if ((flags & 16) != 0)
+              end = Math.Max(end, Math.Max(ends[0], ends[1]));
+            if (end == long.MaxValue)
+              throw new NotSupportedException("CFDF D5 hold on a repeating effect is not supported.");
+            if (end - timestamp > int.MaxValue)
+              throw new InvalidDataException("CFDF D5 hold exceeds the supported frame duration.");
+            duration = (int)(end - timestamp);
+          }
+        }
+
+        var w = _U16(image.Span, 0x22);
+        var ht = _U16(image.Span, 0x20);
+        if (w == 0 || ht == 0 || w > 2048 || ht > 2048)
+          throw new InvalidDataException("CFDF D5 STEP dimensions are invalid.");
+        if (width != 0 && (width != w || height != ht))
+          throw new NotSupportedException("CFDF D5 movie changes canvas dimensions.");
+
+        width = w;
+        height = ht;
+        frames.Add(new(0, image, timestamp, timestamp, duration, frames.Count == 0));
+        timestamp += duration;
+      }
+      foreach (var slot in slots)
+        if (slot >= 0)
+          effects[slot] = effects[slot] with { StopTicks = timestamp };
     }
+    _AddVideo(frames, width, height, timestamp, "cfdf_d5_video");
 
     for (var i = 0; i < resources.Length; ++i) {
-      var resource = resources[i];
-      var h = resource.Span;
+      var h = resources[i].Span;
       if (_HasKind(h, "NUOS"u8))
-        _AddD5Sound(resource, i);
-      else if (_HasKind(h, "MHTM"u8) || _HasKind(h, "MHTS"u8)) {
-        _RequireLength(h, 0x226);
-        if (_U16(h, 0x1c) != 0 || _U32(h, 0x222) != 0)
-          throw new NotSupportedException("CFDF D5 theme playlist scheduling is not supported.");
-      } else if (_HasKind(h, "GRTM"u8)) {
+        _D5MovieSound(resources, i, sounds);
+      else if (_HasKind(h, "GRTM"u8)) {
         _RequireLength(h, 24);
         foreach (var value in h[24..])
           if (value != 0)
             throw new NotSupportedException("CFDF D5 non-empty cue resource MTRG is not supported.");
       }
     }
+
+    foreach (var effect in effects)
+      _AddD5Track([sounds[effect.Sound.Id]], effect.Sound.Name, effect.StartTicks, effect.StopTicks, effect.Sound.Repeat ? 0 : -1);
+    for (var i = 0; i < themes.Count; ++i) {
+      var theme = themes[i];
+      _AddD5Track(theme.Ids.Select(id => sounds[id]), "Background", theme.StartTicks,
+        i + 1 < themes.Count ? themes[i + 1].StartTicks : timestamp, theme.LoopIndex);
+    }
+    foreach (var (id, sound) in sounds)
+      if (!used.Contains(id))
+        _AddD5Track([sound], labels.TryGetValue(id, out var label) ? label : $"SOUN {id}");
   }
 
   private void _AddVideo(List<CodedPacket> frames, int width, int height, long ticks, string codec, ReadOnlyMemory<byte> palette = default, bool bigEndian = false) {
