@@ -48,6 +48,12 @@ A packet-level picture API unpacks exactly width times height VGA palette indice
 
 Given the published blast input 00 04 82 24 25 8F 80 7F, when a 13×1 picture is unpacked, then the expected ASCII bytes are AIAIAIAIAIAIA. Truncating any byte from that stream must fail. Synthetic raw and coded literal cases cover all three dictionary parameters and reject references before the start of the output.
 
+## Palette expansion
+
+The later Legend engine's [screen palette conversion](https://github.com/dreammaster/scummvm/blob/legend/engines/legend/gfx/screen.cpp) treats the PIC palette as VGA six-bit components, scaling each to 8 bits by floor(component × 255 / 63). Palette bytes follow the coordinate pairs in RGB order. Expose a packet's local palette as 768 RGB24 bytes; no local palette returns null, and values above 63 are malformed. A caller may explicitly supply a previously expanded 768-byte palette to decode a rectangle without its own palette; a local palette takes precedence. Refuse an absent effective palette or output exceeding the byte ceiling. This decodes rectangle colors, not XOR or replacement composition.
+
+Given two records with different local palettes, each rectangle uses its own palette, including the first pixel after a change. Given an unpaletted record, the caller's prior palette can be used without changing it.
+
 ## Outstanding playback evidence
 
-The exact full/delta mode flags, composition coordinates, palette scale, frame timing, audio presence, real cutscene sequence requires the Xanth-specific oracle or real files. RGB24 comparisons, audio comparisons, viewer playback and game consumption of output are not verified. Do not remove the format from the missing-format ledger until this work is complete.
+The exact full/delta mode flags, composition coordinates, frame timing, audio presence, real cutscene sequence requires the Xanth-specific oracle or real files. RGB24 comparisons, audio comparisons, viewer playback and game consumption of output are not verified. Do not remove the format from the missing-format ledger until this work is complete.
