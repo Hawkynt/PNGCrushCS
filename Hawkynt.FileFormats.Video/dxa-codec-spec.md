@@ -40,9 +40,7 @@ the reference. Inflate is bounded by the picture size.
 
 Write independently decodable method 2 with a complete CMAP on the first frame
 and periodically thereafter; choose method 3 when smaller, or NULL when indices
-are unchanged. Emit palette changes even for NULL. Accept opaque indexed input
-or exact RGB colours representable in 256 entries; refuse more colours and alpha
-rather than silently quantise. Preserve timestamps; no delayed packets.
+are unchanged. Emit palette changes even for NULL. Preserve opaque Indexed8 input exactly. For opaque eight-bit RGB input use the shared ColorQuantizer, exact for up to 256 distinct colours and explicitly lossy above that limit. Refuse alpha. The codec is lossless relative to the selected palette and indices. Preserve timestamps; no delayed packets.
 
 ## Observable behaviour
 
@@ -55,7 +53,7 @@ rather than silently quantise. Preserve timestamps; no delayed packets.
 - Given a malformed or unsupported packet, when decoded, then an explicit
   exception is raised and the previous picture is still available.
 - Given representable frames, when encoded and decoded (including from a fresh
-  decoder at a key frame), then displayed RGB values match exactly.
+  decoder at a key frame), then displayed RGB values match exactly. Given RGB input above 256 colours, the result must match the shared quantizer's palette and indices.
 - Given native DXA framing, when FFmpeg reads encoded packets, then RGB24 output
   must match the input. Real samples and external execution remain validation
   requirements, not claimed measurements.

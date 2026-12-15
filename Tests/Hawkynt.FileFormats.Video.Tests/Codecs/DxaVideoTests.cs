@@ -160,6 +160,52 @@ public sealed class DxaVideoTests {
   }
 
   [Test]
+  public void AChangedIndexChoosesXorAndPeriodicKeysCarryThePalette() {
+    var encoder = DxaVideoEncoder.Create(_Stream(16, 16));
+    var pixels = new byte[256];
+    new Random(1262).NextBytes(pixels);
+    var palette = Enumerable.Range(0, 768).Select(i => (byte)i).ToArray();
+    var picture = new RawImage {
+      Width = 16, Height = 16, Format = PixelFormat.Indexed8,
+      PixelData = pixels, Palette = palette, PaletteCount = 256,
+    };
+    encoder.TryEncode(picture, 0, out var first);
+    pixels[0] ^= 1;
+    encoder.TryEncode(picture, 1, out var delta);
+    Assert.That(delta.IsKeyFrame, Is.False);
+    Assert.That(delta.Data.Span[4], Is.EqualTo(3));
+    var decoder = DxaVideoDecoder.Create(encoder.DescribeStream());
+    decoder.TryDecode(first, out _);
+    decoder.TryDecode(delta, out var changed);
+    Assert.That(changed.PixelData, Is.EqualTo(pixels));
+    for (var i = 2; i < 30; ++i)
+      encoder.TryEncode(picture, i, out _);
+    encoder.TryEncode(picture, 30, out var key);
+    Assert.That(key.IsKeyFrame, Is.True);
+    Assert.That(key.Data.Span.StartsWith("CMAP"u8), Is.True);
+    DxaVideoDecoder.Create(encoder.DescribeStream()).TryDecode(key, out var seek);
+    Assert.That(seek.ToRgb24(), Is.EqualTo(picture.ToRgb24()));
+  }
+
+  [Test]
+  public void TrueColourConversionUsesTheExistingQuantizer() {
+    const int width = 32, height = 16;
+    var rgb = new byte[width * height * 3];
+    for (var i = 0; i < width * height; ++i) {
+      rgb[i * 3] = (byte)i;
+      rgb[i * 3 + 1] = (byte)(i >> 8);
+      rgb[i * 3 + 2] = 123;
+    }
+    var picture = new RawImage { Width = width, Height = height, Format = PixelFormat.Rgb24, PixelData = rgb };
+    var quantized = ColorQuantizer.Quantize(picture.ToBgra32(), width * height, 256);
+    var encoder = DxaVideoEncoder.Create(_Stream(width, height));
+    encoder.TryEncode(picture, 0, out var packet);
+    DxaVideoDecoder.Create(encoder.DescribeStream()).TryDecode(packet, out var decoded);
+    Assert.That(decoded.PixelData, Is.EqualTo(ColorQuantizer.PackIndices(quantized.Indices, PixelFormat.Indexed8)));
+    Assert.That(decoded.Palette!.AsSpan(0, quantized.Palette.Length).ToArray(), Is.EqualTo(quantized.Palette));
+  }
+
+  [Test]
   public void OddDimensionsAreRefused() {
     Assert.Throws<NotSupportedException>(() => DxaVideoDecoder.Create(_Stream(5, 4)));
     Assert.Throws<NotSupportedException>(() => DxaVideoEncoder.Create(_Stream(5, 4)));

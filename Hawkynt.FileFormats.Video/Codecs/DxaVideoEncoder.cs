@@ -1,15 +1,15 @@
 using System;
 using System.Buffers.Binary;
-using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using FileFormat.Core;
 
 namespace FileFormat.Codecs;
 
-/// <summary>Encodes opaque indexed or exactly palette-representable DXA pictures with zlib and XOR prediction.</summary>
+/// <summary>Encodes opaque indexed or palette-quantized DXA pictures with zlib and XOR prediction.</summary>
 /// <remarks>Key frames repeat the complete palette, making them independently decodable.
 /// FFmpeg interoperability is not yet measured; see dxa-codec-spec.md.</remarks>
+[VerifiedBy(ConformanceOracle.None)]
 public sealed class DxaVideoEncoder : IVideoCodecEncoder<DxaVideoEncoder> {
   private readonly MediaStreamInfo _stream;
   private readonly int _size;
@@ -40,7 +40,7 @@ public sealed class DxaVideoEncoder : IVideoCodecEncoder<DxaVideoEncoder> {
     Name = this._stream.Name, Language = this._stream.Language,
   };
 
-  /// <summary>Encodes one frame; no quantization or alpha loss is implicit.</summary>
+  /// <summary>Encodes one frame; non-indexed RGB uses the shared palette quantizer, while alpha is refused.</summary>
   public bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet) {
     ArgumentNullException.ThrowIfNull(frame);
     if (frame.Width != this._stream.Width || frame.Height != this._stream.Height || !frame.HasEnoughPixelData)
@@ -107,24 +107,13 @@ public sealed class DxaVideoEncoder : IVideoCodecEncoder<DxaVideoEncoder> {
 
     if (frame.Format is not (PixelFormat.Rgb24 or PixelFormat.Bgr24 or PixelFormat.Rgba32 or PixelFormat.Bgra32))
       throw new NotSupportedException($"DXA cannot exactly encode {frame.Format} without a separate pixel conversion.");
-    var rgba = frame.ToRgba32();
-    var colors = new Dictionary<int, byte>();
-    var pixels = new byte[this._size];
-    for (var i = 0; i < pixels.Length; ++i) {
-      var offset = i * 4;
-      if (rgba[offset + 3] != 255)
+    var bgra = frame.ToBgra32();
+    for (var i = 0; i < this._size; ++i)
+      if (bgra[i * 4 + 3] != 255)
         throw new NotSupportedException("DXA cannot store alpha.");
-      var color = rgba[offset] << 16 | rgba[offset + 1] << 8 | rgba[offset + 2];
-      if (!colors.TryGetValue(color, out var index)) {
-        if (colors.Count == 256)
-          throw new NotSupportedException("DXA cannot store more than 256 exact colours per picture.");
-        index = (byte)colors.Count;
-        colors.Add(color, index);
-        rgba.AsSpan(offset, 3).CopyTo(palette.AsSpan(index * 3, 3));
-      }
-      pixels[i] = index;
-    }
-    return (pixels, palette);
+    var quantized = ColorQuantizer.Quantize(bgra, this._size, 256);
+    quantized.Palette.CopyTo(palette, 0);
+    return (ColorQuantizer.PackIndices(quantized.Indices, PixelFormat.Indexed8), palette);
   }
 
   private static byte[] _Compress(byte[] pixels) {

@@ -6108,4 +6108,4 @@ Independent header-layout experiment (not a compiled C# test): FFmpeg 7.1.5 acce
 
 ### Feeble Files / ScummVM DXA
 
-Rung 1: FFmpeg `libavcodec/dxa.c` (Konstantin Shishkov, LGPL-2.1-or-later), with MultimediaWiki DXA format notes. See [the packet specification](dxa-codec-spec.md). Constructed block, palette and prediction vectors and an FFmpeg native-file comparison are included; no external comparison has yet been observed. Native container and Viewer integration depend on #1249 and #512. Methods 4, 6 and 7 remain unverified and refused. No performance measurements were made.
+Rung 1: FFmpeg `libavcodec/dxa.c` (Konstantin Shishkov, LGPL-2.1-or-later), with MultimediaWiki DXA format notes. See [the packet specification](dxa-codec-spec.md). Constructed block, palette and prediction vectors, both method-12 layouts, and an FFmpeg native-file comparison are included; no external comparison has yet been observed. Native container and Viewer integration depend on #1249 and #512. Methods 4, 6 and 7 remain unverified and refused. No performance measurements were made.
