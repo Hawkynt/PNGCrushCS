@@ -25,6 +25,7 @@
     <ProjectReference Include="..\..\Hawkynt.FileFormats.Images\Hawkynt.FileFormats.Images.csproj"
                       Aliases="global,Images" />
     <ProjectReference Include="..\..\FileFormat.Core\FileFormat.Core.csproj" />
+    <ProjectReference Include="..\..\FileFormat.TextMode\FileFormat.TextMode.csproj" />
   </ItemGroup>
 
   <ItemGroup>
