@@ -134,7 +134,7 @@ public sealed class Hnm4Container : IVideoContainerReader<Hnm4Container> {
       return data[..HeaderSize];
 
     var table = (int)container.TableOffset;
-    var result = new byte[checked(HeaderSize + IndexDigestSize + data.Length - table)];
+    var result = new byte[checked(data.Length - table + HeaderSize + IndexDigestSize)];
     data.Span[..HeaderSize].CopyTo(result);
     SHA256.HashData(data.Span[..table]).CopyTo(result, HeaderSize);
     data.Span[table..].CopyTo(result.AsSpan(HeaderSize + IndexDigestSize));
