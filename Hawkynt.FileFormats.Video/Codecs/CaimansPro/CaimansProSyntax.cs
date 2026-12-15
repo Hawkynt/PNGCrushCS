@@ -169,10 +169,11 @@ internal sealed class CaimansProSyntax(ReadOnlyMemory<byte> data) {
     return value;
   }
 
+  internal (int Type, int Length) Macroblock(int index)
+    => (this.S16(0x1d00 + index * 4), this.U8(0x1d02 + index * 4));
+
   internal int ReadMacroblock(ref Bits bits) {
-    var index = (int)bits.Peek(3) * 4;
-    var type = this.S16(0x1d00 + index);
-    var length = this.U8(0x1d02 + index);
+    var (type, length) = this.Macroblock((int)bits.Peek(3));
     Require(type is >= 0 and <= 3 && length is >= 1 and <= 3, "macroblock VLC");
     bits.Skip(length);
     return type;

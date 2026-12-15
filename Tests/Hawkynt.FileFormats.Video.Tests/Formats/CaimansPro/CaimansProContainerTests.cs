@@ -96,7 +96,7 @@ public sealed class CaimansProContainerTests {
 
     var original = CaimansProContainer.FromBytes(_Cartridge());
     var streams = CaimansProContainer.Streams(original);
-    var encoder = VideoFormatRegistry.CreateEncoder(streams[0]);
+    var encoder = FileFormat.Codecs.CaimansProVideoEncoder.Create(streams[0]);
     var writer = CaimansProWriter.Create(streams, VideoMetadata.Empty);
     const int width = 240, height = 160;
     const int frameBytes = width * height + 2 * (width / 4) * (height / 4);
@@ -105,8 +105,8 @@ public sealed class CaimansProContainerTests {
     var picture = new RawImage { Width = width, Height = height, Format = PixelFormat.Yuv410P8, PixelData = pixels };
     var replaced = false;
     foreach (var packet in CaimansProContainer.ReadPackets(original)) {
-      if (!replaced && packet.StreamIndex == 0) {
-        Assert.That(encoder.TryEncode(picture, packet.PresentationTimestamp, out var output), Is.True);
+      if (!replaced && packet.StreamIndex == 0 && packet.Data.Length == 632) {
+        Assert.That(encoder.TryEncodeToExtent(picture, packet, out var output), Is.True);
         Assert.That(output.Data.Length, Is.EqualTo(packet.Data.Length));
         writer.WritePacket(output);
         replaced = true;
@@ -118,12 +118,19 @@ public sealed class CaimansProContainerTests {
     var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".gba");
     try {
       File.WriteAllBytes(path, writer.Finish());
-      var first = VideoFormatRegistry.DecodeFrames(new FileInfo(path)).First();
-      Assert.That(first.Image.PixelData, Is.EqualTo(pixels));
+      // The final synthetic picture has a larger extent than the minimal encoder
+      // output. Check its header padding in isolation before asking the independent
+      // demuxer to walk the entire cartridge to the replacement.
+      var result = CaimansProContainer.FromFile(new FileInfo(path));
+      var last = CaimansProContainer.ReadPackets(result, 0).Last();
+      var decoder = VideoFormatRegistry.CreateDecoder(CaimansProContainer.Streams(result)[0]);
+      Assert.That(decoder.TryDecode(last, out var actual), Is.True);
+      Assert.That(actual.PixelData, Is.EqualTo(pixels));
+      const int count = 2620;
       var (decoded, output, pictures) = FFmpegOracle.TryDecodePicturesAs(path, width, height,
-        1, "yuv410p", frameBytes, "caimanspro", limitToExpectedFrames: true);
+        count, "yuv410p", frameBytes, "caimanspro", limitToExpectedFrames: true);
       Assert.That(decoded, Is.True, output);
-      Assert.That(pictures, Is.EqualTo(pixels));
+      Assert.That(pictures.AsSpan((count - 1) * frameBytes).SequenceEqual(pixels), Is.True);
     } finally {
       File.Delete(path);
     }

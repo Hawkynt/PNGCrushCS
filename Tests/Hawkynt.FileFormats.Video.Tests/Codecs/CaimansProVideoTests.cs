@@ -24,8 +24,10 @@ public sealed class CaimansProVideoTests {
     data[0x11e0 + 0x81 - 0x25] = 128;
     data[0x11e0 + 0x82 - 0x25] = 190;
     data.AsSpan(0x1100 + 0x80 - 0x25, 3).Fill(8);
-    for (var i = 0; i < 8; ++i)
+    for (var i = 0; i < 8; ++i) {
+      data[0x1d00 + 4 * i] = i < 4 ? (byte)0 : (byte)3;
       data[0x1d00 + 4 * i + 2] = 1;
+    }
     return data;
   }
 
@@ -69,6 +71,42 @@ public sealed class CaimansProVideoTests {
     var decoder = CaimansProVideoDecoder.Create(encoder.DescribeStream());
     Assert.That(decoder.TryDecode(packet, out var actual), Is.True);
     Assert.That(actual.PixelData, Is.EqualTo(frame.PixelData));
+  }
+
+  [TestCase(20)]
+  [TestCase(24)]
+  [TestCase(64)]
+  [TestCase(1024)]
+  [Category("Unit")]
+  public void TemplateEncoderPadsIntraAndInterPicturesWithoutChangingTheirExtents(int extent) {
+    var stream = _Stream();
+    var encoder = CaimansProVideoEncoder.Create(stream);
+    var decoder = CaimansProVideoDecoder.Create(stream);
+    var pixels = _Expected();
+    var frame = new RawImage { Width = 17, Height = 13, Format = PixelFormat.Yuv410P8, PixelData = pixels };
+    var template = new CodedPacket(0, new byte[extent], PresentationTimestamp: 12, DecodeTimestamp: 12,
+      Duration: 3, IsKeyFrame: true, ContainerPrivateData: new byte[] { 1, 2, 3, 4 });
+    Assert.That(encoder.TryEncodeToExtent(frame, template, out var key), Is.True);
+    Assert.That(key.Data.Length, Is.EqualTo(extent));
+    Assert.That(key.PresentationTimestamp, Is.EqualTo(template.PresentationTimestamp));
+    Assert.That(key.Duration, Is.EqualTo(template.Duration));
+    Assert.That(key.ContainerPrivateData, Is.EqualTo(template.ContainerPrivateData));
+    Assert.That(key.IsKeyFrame, Is.True);
+    Assert.That(decoder.MeasurePicture(key.Data.Span).Length, Is.EqualTo(extent));
+    Assert.That(decoder.TryDecode(key, out var first), Is.True);
+    Assert.That(first.PixelData, Is.EqualTo(pixels));
+
+    var next = new byte[pixels.Length];
+    next.AsSpan().Fill(190);
+    var second = new RawImage { Width = 17, Height = 13, Format = PixelFormat.Yuv410P8, PixelData = next };
+    var interTemplate = template with { IsKeyFrame = false, PresentationTimestamp = 15, DecodeTimestamp = 15 };
+    Assert.That(encoder.TryEncodeToExtent(second, interTemplate, out var inter), Is.True);
+    Assert.That(inter.Data.Length, Is.EqualTo(extent));
+    Assert.That(inter.IsKeyFrame, Is.False);
+    Assert.That(decoder.MeasurePicture(inter.Data.Span).Length, Is.EqualTo(extent));
+    Assert.That(decoder.TryDecode(inter, out var actual), Is.True);
+    Assert.That(actual.PixelData, Is.EqualTo(next));
+    Assert.That(encoder.TryEncodeToExtent(frame, template with { Data = new byte[4] }, out _), Is.False);
   }
 
   [Test]

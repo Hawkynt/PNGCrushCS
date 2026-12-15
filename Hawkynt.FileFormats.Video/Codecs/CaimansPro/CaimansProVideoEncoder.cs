@@ -13,13 +13,14 @@ public sealed class CaimansProVideoEncoder : IVideoCodecEncoder<CaimansProVideoE
 
   private readonly MediaStreamInfo _stream;
   private readonly Code _mode;
+  private readonly CaimansProSyntax _syntax;
   private readonly Code[] _nearest = new Code[256];
 
   private readonly record struct Code(uint Bits, int Length);
 
   private CaimansProVideoEncoder(MediaStreamInfo stream) {
     this._stream = stream;
-    var syntax = new CaimansProSyntax(stream.CodecPrivateData);
+    var syntax = this._syntax = new CaimansProSyntax(stream.CodecPrivateData);
     this._mode = _FlatMode(syntax);
     var values = new Code[256];
 
@@ -63,6 +64,33 @@ public sealed class CaimansProVideoEncoder : IVideoCodecEncoder<CaimansProVideoE
   public MediaStreamInfo DescribeStream() => this._stream;
 
   public bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet) {
+    var data = this._Encode(frame, true, null);
+    packet = new(this._stream.Index, data!, PresentationTimestamp: presentationTimestamp,
+      DecodeTimestamp: presentationTimestamp, IsKeyFrame: true);
+    return true;
+  }
+
+  /// <summary>Encodes a flat picture to fit the exact original cartridge packet extent and key status.</summary>
+  /// <remarks>
+  /// Uses the recovered optional-header continuation field as padding. Inter pictures consist of
+  /// intra-coded macroblocks and inherit the preceding picture geometry. Returns false if the
+  /// minimum coded picture does not fit or the table has no intra-macroblock VLC.
+  /// The padding strategy has not been validated on hardware.
+  /// </remarks>
+  public bool TryEncodeToExtent(RawImage frame, CodedPacket template, out CodedPacket packet) {
+    if (template.StreamIndex != this._stream.Index || template.Data.Length is < 4 or > 32 * 1024 * 1024
+        || (template.Data.Length & 3) != 0)
+      throw new ArgumentException("Caimans Pro template must have the same stream and a bounded word-aligned picture extent.", nameof(template));
+    var data = this._Encode(frame, template.IsKeyFrame, template.Data.Length);
+    if (data == null) {
+      packet = default;
+      return false;
+    }
+    packet = template with { Data = data };
+    return true;
+  }
+
+  private byte[]? _Encode(RawImage frame, bool intra, int? extent) {
     ArgumentNullException.ThrowIfNull(frame);
     if (frame.Width != this._stream.Width || frame.Height != this._stream.Height)
       throw new InvalidDataException("Caimans Pro picture geometry must match the requested stream.");
@@ -73,15 +101,14 @@ public sealed class CaimansProVideoEncoder : IVideoCodecEncoder<CaimansProVideoE
     if (frame.PixelData.Length < frame.Width * frame.Height + 2 * chroma)
       throw new InvalidDataException("Truncated Caimans Pro source picture.");
 
-    var writer = new BitWriter();
-    writer.Put(0x20, 22);
-    writer.Put(0, 8);
-    writer.Put(0, 2);
-    writer.Put(7, 8); // five unused bits, explicit-size format 7
-    writer.Put((uint)frame.Width, 12);
-    writer.Put((uint)frame.Height, 12);
-    writer.Put(0, 2); // no optional fields
+    var macroblock = intra ? default : this._IntraMacroblock();
+    if (!intra && macroblock.Length == 0)
+      return null;
 
+    // Calculate the complete payload length before writing the header, so padding
+    // can never move the next picture or require a second pass over source pixels.
+    var blocks = new List<Code>();
+    var bits = intra ? 66 : 34;
     var origin = 0;
     for (var plane = 0; plane < 3; ++plane) {
       var (_, width, height) = Plane(plane, frame.Width, frame.Height);
@@ -92,16 +119,72 @@ public sealed class CaimansProVideoEncoder : IVideoCodecEncoder<CaimansProVideoE
             for (var col = 0; col < 16; ++col)
               total += frame.PixelData[origin + Math.Min(y + row, height - 1) * width + Math.Min(x + col, width - 1)];
           var code = this._nearest[(total + 128) / 256];
-          writer.Put(0, 1); // no subdivision
-          writer.Put(this._mode.Bits, this._mode.Length);
-          writer.Put(code.Bits, code.Length);
+          blocks.Add(code);
+          bits += macroblock.Length + 1 + this._mode.Length + code.Length;
         }
       origin += width * height;
     }
 
-    packet = new(this._stream.Index, writer.Finish(), PresentationTimestamp: presentationTimestamp,
-      DecodeTimestamp: presentationTimestamp, IsKeyFrame: true);
-    return true;
+    var groups = 0;
+    if (extent is { } length) {
+      if (4 * ((bits + 55) / 32) > length)
+        return null;
+      // To occupy length bytes, bits+24 must exceed the preceding word
+      // boundary. A group adds nine bits, less than a full 32-bit word.
+      var missing = (long)(length - 4) * 8 + 1 - 24 - bits;
+      if (missing > 0)
+        groups = (int)((missing + 8) / 9);
+    }
+
+    var writer = new BitWriter();
+    writer.Put(0x20, 22);
+    writer.Put(0, 8);
+    writer.Put(intra ? 0u : 1u, 2);
+    if (intra) {
+      writer.Put(7, 8);
+      writer.Put((uint)frame.Width, 12);
+      writer.Put((uint)frame.Height, 12);
+    }
+    writer.Put(0, 1);
+    writer.Put(groups == 0 ? 0u : 1u, 1);
+    if (groups != 0) {
+      writer.Put(0, 6);
+      writer.Put(0, 2);
+      for (var group = 1; group < groups; ++group) {
+        writer.Put(1, 1);
+        writer.Put(0, 8);
+      }
+      writer.Put(0, 1);
+    }
+    foreach (var code in blocks) {
+      if (!intra)
+        writer.Put(macroblock.Bits, macroblock.Length);
+      writer.Put(0, 1);
+      writer.Put(this._mode.Bits, this._mode.Length);
+      writer.Put(code.Bits, code.Length);
+    }
+    var data = writer.Finish();
+    return extent == null || data.Length == extent ? data : null;
+  }
+
+  private Code _IntraMacroblock() {
+    for (var index = 0; index < 8; ++index) {
+      var (type, length) = this._syntax.Macroblock(index);
+      if (type != 3 || length is < 1 or > 3)
+        continue;
+      var code = index >> (3 - length);
+      var start = code << (3 - length);
+      var end = start + (1 << (3 - length));
+      var valid = true;
+      for (var i = start; i < end; ++i)
+        if (this._syntax.Macroblock(i) != (3, length)) {
+          valid = false;
+          break;
+        }
+      if (valid)
+        return new((uint)code, length);
+    }
+    return default;
   }
 
   private static Code _FlatMode(CaimansProSyntax syntax) {
