@@ -57,21 +57,22 @@ public sealed class UsmRealSampleOracleTests {
       var expectedPackets = doc.RootElement.GetProperty("packets").EnumerateArray().ToArray();
       Assert.That(streams.Count, Is.EqualTo(expectedStreams.Length), path);
 
-      // FFmpeg assigns indices on first data; USM declares them in header order. Match streams
-      // by the first packet hash rather than conflating these two valid orders.
+      // FFmpeg assigns indices on first data; USM declares them in header order. Compare
+      // complete per-stream hash sequences, allowing identical tracks to match interchangeably.
+      var groups = expectedPackets.GroupBy(packet => packet.GetProperty("stream_index").GetInt32())
+        .ToDictionary(group => group.Key, group => group.ToArray());
       var matched = new HashSet<int>();
       foreach (var stream in streams) {
         var actual = packets.Where(packet => packet.StreamIndex == stream.Index).ToArray();
         Assert.That(actual, Is.Not.Empty, $"{path}: stream {stream.Index}");
-        var hash = _Hash(actual[0]);
-        var candidates = expectedPackets.Where(packet => packet.GetProperty("data_hash").GetString()!
-          .Equals(hash, StringComparison.OrdinalIgnoreCase))
-          .Select(packet => packet.GetProperty("stream_index").GetInt32()).Distinct()
-          .Where(index => !matched.Contains(index)).ToArray();
-        Assert.That(candidates, Has.Length.EqualTo(1), $"{path}: stream {stream.Index} identity");
+        var hashes = actual.Select(_Hash).ToArray();
+        var candidates = groups.Where(group => !matched.Contains(group.Key)
+          && hashes.SequenceEqual(group.Value.Select(packet => packet.GetProperty("data_hash").GetString()!),
+            StringComparer.OrdinalIgnoreCase)).Select(group => group.Key).ToArray();
+        Assert.That(candidates, Is.Not.Empty, $"{path}: stream {stream.Index} packet sequence");
         var oracleIndex = candidates[0];
         matched.Add(oracleIndex);
-        var expected = expectedPackets.Where(packet => packet.GetProperty("stream_index").GetInt32() == oracleIndex).ToArray();
+        var expected = groups[oracleIndex];
         var header = expectedStreams.Single(value => value.GetProperty("index").GetInt32() == oracleIndex);
         Assert.That(actual.Length, Is.EqualTo(expected.Length), path);
         for (var i = 0; i < actual.Length; ++i)
