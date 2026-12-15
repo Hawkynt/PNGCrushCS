@@ -39,7 +39,10 @@ public sealed class Mvc2VideoDecoder : IVideoCodecDecoder<Mvc2VideoDecoder> {
         || (long)width * height * 4 > int.MaxValue)
       throw new NotSupportedException($"MVC2 cannot represent a {stream.Width}x{stream.Height} picture.");
 
-    return new(width, height, stream.CodecPrivateData.Span.EndsWith("BottomUp\0"u8));
+    // FFmpeg's mv demuxer stores the marker with its terminator (av_strdup, nine bytes); this
+    // package's SGI Movie container and raw codec use the eight bytes without it. Both mean the same.
+    var marker = stream.CodecPrivateData.Span;
+    return new(width, height, marker.EndsWith("BottomUp\0"u8) || marker.EndsWith("BottomUp"u8));
   }
 
   /// <summary>Decodes a complete intra picture; an empty packet supplies no picture.</summary>

@@ -43,10 +43,12 @@ public sealed class Mvc2VideoDecoderTests {
     Pixel(4, 7, 0, 255, 0);
   }
 
-  [Test]
-  public void PaletteSolidBlocksCrossRowsAndBottomUpFlipsPixels() {
+  [TestCase(true, TestName = "PaletteSolidBlocksCrossRowsAndBottomUpFlipsPixels(FFmpeg marker)")]
+  [TestCase(false, TestName = "PaletteSolidBlocksCrossRowsAndBottomUpFlipsPixels(SGI Movie container marker)")]
+  public void PaletteSolidBlocksCrossRowsAndBottomUpFlipsPixels(bool terminated) {
     byte[] data = [0, 8, 0, 8, 0, 1, 1, 2, 3, 0, 0x80, 0, 0x80, 0, 0x80, 0xFF];
-    var decoder = Mvc2VideoDecoder.Create(Stream(8, 8, "BottomUp\0"u8.ToArray()));
+    var marker = terminated ? "BottomUp\0"u8.ToArray() : "BottomUp"u8.ToArray();
+    var decoder = Mvc2VideoDecoder.Create(Stream(8, 8, marker));
     Assert.That(decoder.TryDecode(new(0, data), out var frame), Is.True);
     Assert.That(frame.PixelData.AsSpan(0, 4).ToArray(), Is.EqualTo(new byte[] { 3, 2, 1, 255 }));
     Assert.That(frame.PixelData.AsSpan(16, 4).ToArray(), Is.EqualTo(new byte[] { 255, 255, 255, 255 }));
