@@ -5,6 +5,7 @@ using System.Linq;
 using FileFormat.Caimans22;
 using FileFormat.Core;
 using Hawkynt.FileFormats.Video;
+using Hawkynt.FileFormats.Video.Tests;
 
 namespace FileFormat.Caimans22.Tests;
 
@@ -73,6 +74,73 @@ public sealed class Caimans22ContainerTests {
     var decoder = FileFormat.Codecs.Caimans22VideoDecoder.Create(streams[0]);
     Assert.That(decoder.TryDecode(first, out var decoded), Is.True);
     Assert.That(decoded.PixelData, Is.EqualTo(picture.PixelData));
+  }
+
+  [Test]
+  [Category("ExternalTool")]
+  public void PublishedCartridgeMatchesMobipegNativePixels() {
+    var path = Environment.GetEnvironmentVariable("CAIMANS22_SAMPLE");
+    if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+      Assert.Inconclusive("Set CAIMANS22_SAMPLE to the recovered Bad Boys 2 cartridge and FFMPEG to mobipeg's ffmpeg.");
+    FFmpegOracle.RequireAvailable();
+    var rom = Caimans22Container.FromBytes(File.ReadAllBytes(path!));
+    var stream = Caimans22Container.Streams(rom)[0];
+    _CompareOracle(path!, checked((int)stream.DeclaredFrameCount!.Value));
+  }
+
+  [Test]
+  [Category("ExternalTool")]
+  public void EncoderOracleAcceptsPaddedCartridgeAndMatchesOurPixels() {
+    if (Environment.GetEnvironmentVariable("CAIMANS22_ORACLE") != "1")
+      Assert.Inconclusive("Set CAIMANS22_ORACLE=1 and FFMPEG to a mobipeg build with the caimans22 demuxer.");
+    FFmpegOracle.RequireAvailable();
+    var rom = Caimans22Container.FromBytes(_Template());
+    var streams = Caimans22Container.Streams(rom);
+    var encoder = FileFormat.Codecs.Caimans22VideoEncoder.Create(streams[0]);
+    var writer = Caimans22Writer.Create([encoder.DescribeStream(), streams[1]], VideoMetadata.Empty);
+    foreach (var packet in Caimans22Container.ReadPackets(rom)) {
+      if (packet.StreamIndex == 1) {
+        writer.WritePacket(packet);
+        continue;
+      }
+
+      var pixels = new byte[240 * 160 * 3];
+      for (var i = 0; i < pixels.Length; i += 3) {
+        pixels[i] = (byte)(i / 3 % 240);
+        pixels[i + 1] = (byte)(i / 720);
+        pixels[i + 2] = (byte)(packet.PresentationTimestamp!.Value * 2);
+      }
+      var frame = new RawImage { Width = 240, Height = 160, Format = PixelFormat.Bgr24, PixelData = pixels };
+      Assert.That(encoder.TryEncode(frame, packet.PresentationTimestamp, out var output), Is.True);
+      writer.WritePacket(output);
+    }
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".gba");
+    try {
+      File.WriteAllBytes(path, writer.Finish());
+      _CompareOracle(path, _FRAMES);
+    } finally {
+      File.Delete(path);
+    }
+  }
+
+  private static void _CompareOracle(string path, int count) {
+    // Compare the original 15-bit samples, not FFmpeg's RGB expansion.
+    const int frameBytes = 240 * 160 * 2;
+    var (decoded, output, pictures) = FFmpegOracle.TryDecodePicturesAs(path, 240, 160, count, "bgr555le", frameBytes, "caimans22");
+    Assert.That(decoded, Is.True, output);
+    var ordinal = 0;
+    foreach (var frame in VideoFormatRegistry.DecodeFrames(new FileInfo(path))) {
+      Assert.That(ordinal, Is.LessThan(count));
+      var expected = pictures.AsSpan(ordinal * frameBytes, frameBytes);
+      var actual = frame.Image.PixelData;
+      for (var i = 0; i < 240 * 160; ++i) {
+        var packed = (actual[i * 3 + 2] >> 3) | ((actual[i * 3 + 1] >> 3) << 5) | ((actual[i * 3] >> 3) << 10);
+        if (packed != BinaryPrimitives.ReadUInt16LittleEndian(expected[(i * 2)..]))
+          Assert.Fail($"Frame {ordinal}, pixel {i}: native colour differs from mobipeg.");
+      }
+      ++ordinal;
+    }
+    Assert.That(ordinal, Is.EqualTo(count));
   }
 
   private static byte[] _Template() {
