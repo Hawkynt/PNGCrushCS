@@ -274,29 +274,32 @@ public sealed class Hnm4VideoDecoder : IVideoCodecDecoder<Hnm4VideoDecoder> {
       throw new InvalidDataException($"Invalid or truncated HNM4 {field}.");
   }
 
-  private ref struct _Reader(ReadOnlySpan<byte> data) {
+  private ref struct _Reader {
+    private readonly ReadOnlySpan<byte> _data;
+
+    public _Reader(ReadOnlySpan<byte> data) => this._data = data;
     private int _position;
     private uint _bits;
     private int _remaining;
 
-    public readonly bool End => this._position == data.Length;
+    public readonly bool End => this._position == this._data.Length;
 
     public byte Byte() {
-      _Require(this._position < data.Length, "byte");
-      return data[this._position++];
+      _Require(this._position < this._data.Length, "byte");
+      return this._data[this._position++];
     }
 
     public ushort Word() {
-      _Require(data.Length - this._position >= 2, "word");
-      var value = BinaryPrimitives.ReadUInt16LittleEndian(data[this._position..]);
+      _Require(this._data.Length - this._position >= 2, "word");
+      var value = BinaryPrimitives.ReadUInt16LittleEndian(this._data[this._position..]);
       this._position += 2;
       return value;
     }
 
     public bool Bit() {
       if (this._remaining == 0) {
-        _Require(data.Length - this._position >= 4, "control word");
-        this._bits = BinaryPrimitives.ReadUInt32LittleEndian(data[this._position..]);
+        _Require(this._data.Length - this._position >= 4, "control word");
+        this._bits = BinaryPrimitives.ReadUInt32LittleEndian(this._data[this._position..]);
         this._position += 4;
         this._remaining = 32;
       }
