@@ -43,13 +43,13 @@ issue quotes the recorded blocker and the route around it.
 | [Editor & application native](#editor--application-native) | [#521](https://github.com/Hawkynt/PNGCrushCS/issues/521) | 49 | 0 | 0 | 0 | 49 |
 | [Embroidery & industrial](#embroidery--industrial) | [#522](https://github.com/Hawkynt/PNGCrushCS/issues/522) | 19 | 0 | 0 | 0 | 19 |
 | [Standard & broadcast video](#standard--broadcast-video) | [#523](https://github.com/Hawkynt/PNGCrushCS/issues/523) | 0 | 31 | 13 | 0 | 44 |
-| [Game & multimedia-title video](#game--multimedia-title-video) | [#524](https://github.com/Hawkynt/PNGCrushCS/issues/524) | 0 | 41 | 195 | 1 | 237 |
+| [Game & multimedia-title video](#game--multimedia-title-video) | [#524](https://github.com/Hawkynt/PNGCrushCS/issues/524) | 0 | 40 | 195 | 1 | 236 |
 | [Legacy PC & capture-card video](#legacy-pc--capture-card-video) | [#525](https://github.com/Hawkynt/PNGCrushCS/issues/525) | 0 | 48 | 33 | 1 | 82 |
 | [Screen-capture video](#screen-capture-video) | [#526](https://github.com/Hawkynt/PNGCrushCS/issues/526) | 0 | 7 | 0 | 0 | 7 |
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 9 | 0 | 0 | 9 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 6 | 6 | 0 | 12 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 1 | 0 | 1 |
-| **All** | | **549** | **142** | **248** | **2** | **941** |
+| **All** | | **549** | **141** | **248** | **2** | **940** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -749,7 +749,6 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Cryo HNM4 video | Codec | `.hnm` | decode + encode | missing | low | [#1225](https://github.com/Hawkynt/PNGCrushCS/issues/1225) |
 | Delphine Software CIN video | Codec | `.cin` | decode + encode | missing | low | [#1235](https://github.com/Hawkynt/PNGCrushCS/issues/1235) |
 | Digital Pictures SGA Video | Codec | `.sga` | decode + encode | missing | low | [#1241](https://github.com/Hawkynt/PNGCrushCS/issues/1241) |
-| Discworld II BMV video | Codec | `.bmv` | decode + encode | missing | low | [#1243](https://github.com/Hawkynt/PNGCrushCS/issues/1243) |
 | Eidos Escape 122 | Codec | `ESCP 122` | decode + encode | missing | low | [#1251](https://github.com/Hawkynt/PNGCrushCS/issues/1251) |
 | Feeble Files / ScummVM DXA | Codec | `.dxa` | decode + encode | missing | low | [#1262](https://github.com/Hawkynt/PNGCrushCS/issues/1262) |
 | Gremlin Digital Video | Codec | `.gdv` | decode + encode | missing | low | [#1272](https://github.com/Hawkynt/PNGCrushCS/issues/1272) |
