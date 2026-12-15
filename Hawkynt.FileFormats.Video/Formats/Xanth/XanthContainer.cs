@@ -98,8 +98,7 @@ public sealed class XanthContainer : IVideoContainerReader<XanthContainer> {
 
       var payloadStart = (int)offset + prefixSize;
       var payload = data.Slice(payloadStart, (int)end - payloadStart);
-      if (!HasDclHeader(payload.Span))
-        throw new InvalidDataException($"Xanth PIC record {entry / IndexEntrySize} has an invalid DCL header.");
+      _ = XanthDcl.Validate(payload.Span);
 
       var framing = new byte[AttributeSize + prefixSize];
       attributes.Span.CopyTo(framing);
@@ -110,6 +109,30 @@ public sealed class XanthContainer : IVideoContainerReader<XanthContainer> {
 
   public static IEnumerable<CodedPacket> ReadPackets(XanthContainer container, int streamIndex)
     => streamIndex == 0 ? ReadPackets(container) : [];
+
+  /// <summary>Unpacks one VGA picture rectangle into row-major palette indices, without composing a cutscene frame.</summary>
+  /// <param name="packet">A picture packet with its PIC record attributes.</param>
+  /// <param name="maximumBytes">Maximum number of output bytes permitted.</param>
+  /// <remarks>The palette, coordinate pairs and composition flags remain in the packet's private data.</remarks>
+  public static byte[] DecodePictureIndices(CodedPacket packet, int maximumBytes = 64 * 1024 * 1024) {
+    ArgumentOutOfRangeException.ThrowIfNegative(maximumBytes);
+    var attributes = packet.ContainerPrivateData.Span;
+    if (packet.StreamIndex != 0 || attributes.Length < AttributeSize
+        || attributes.Length != AttributeSize + PrefixSize(attributes))
+      throw new InvalidDataException("Xanth PIC packet has invalid picture attributes.");
+
+    var width = PictureWidth(attributes);
+    var height = PictureHeight(attributes);
+    var size = (long)width * height;
+    if (size == 0 || size > maximumBytes)
+      throw new InvalidDataException("Xanth PIC picture exceeds the allowed output size or has empty dimensions.");
+    if (XanthDcl.Validate(packet.Data.Span) != size)
+      throw new InvalidDataException("Xanth PIC picture does not expand to its indexed rectangle size.");
+
+    var pixels = new byte[(int)size];
+    XanthDcl.Decode(packet.Data.Span, pixels);
+    return pixels;
+  }
 
   internal static int PrefixSize(ReadOnlySpan<byte> attributes)
     => attributes[0] * 4 + ((attributes[1] & 0x10) != 0 ? 768 : 0);
