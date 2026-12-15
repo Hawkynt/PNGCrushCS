@@ -188,6 +188,14 @@ public sealed class EncoderOracleTests {
       var (decoded, output, pictures) = FFmpegOracle.TryDecodePicturesAs(path, width, height, 3, "yuv422p", bytes);
       Assert.That(decoded, Is.True, output);
       Assert.That(pictures, Is.EqualTo(expected.ToArray()));
+
+      var avi = File.ReadAllBytes(path);
+      var mkv = Path.Combine(directory.FullName, "clip.mkv");
+      File.WriteAllBytes(mkv, VideoIO.Mux<MatroskaWriter>(
+        VideoFormatRegistry.ReadStreams(avi), VideoFormatRegistry.ReadPackets(avi)));
+      var (decodedMkv, mkvOutput, mkvPictures) = FFmpegOracle.TryDecodePicturesAs(mkv, width, height, 3, "yuv422p", bytes);
+      Assert.That(decodedMkv, Is.True, mkvOutput);
+      Assert.That(mkvPictures, Is.EqualTo(expected.ToArray()));
     } finally {
       directory.Delete(recursive: true);
     }
