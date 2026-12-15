@@ -1,0 +1,151 @@
+using System;
+using System.Buffers.Binary;
+using System.IO;
+using System.Linq;
+using FileFormat.Cfdf;
+using FileFormat.Core;
+
+namespace Hawkynt.FileFormats.Video.Tests.Formats.Cfdf;
+
+[TestFixture]
+public sealed class CfdfContainerTests {
+
+  [Test]
+  [Category("Unit")]
+  public void GivenV4Movie_WhenDemuxed_ThenFrameOrderAndDurationsFollowTheTable() {
+    var header = new byte[0x87c + 84];
+    _Put32(header, 0, 0x40000);
+    _Put32(header, 0x1c, 3);
+    _Put16(header, 0x870, 8);
+    _Put16(header, 0x872, 16);
+    _Put32(header, 0x878, 2);
+    for (var i = 0; i < 2; ++i) {
+      var at = 0x87c + 42 * i;
+      _Put16(header, at + 8, 8);
+      _Put16(header, at + 10, 16);
+      _Put32(header, at + 12, 2 - i);
+    }
+    _Put32(header, 0x87c + 42 + 16, 3);
+    var descriptor = new byte[0x42];
+    _Put32(descriptor, 2, 5);
+    var file = _File("LPPALPPA"u8, header, [8, 0, 16, 0, 11], [8, 0, 16, 0, 22], descriptor);
+
+    Assert.That(VideoFormatRegistry.Detect(file), Is.EqualTo(VideoFormat.Cfdf));
+    var stream = VideoFormatRegistry.ReadStreams(file).Single();
+    var packets = VideoFormatRegistry.ReadPackets(file).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(stream.CodecId, Is.EqualTo("cfdf_video"));
+      Assert.That(stream.Width, Is.EqualTo(16));
+      Assert.That(stream.Height, Is.EqualTo(8));
+      Assert.That(stream.TimeBase, Is.EqualTo(new Rational(1, 60)));
+      Assert.That(stream.DeclaredFrameCount, Is.EqualTo(2));
+      Assert.That(stream.CodecPrivateData.Length, Is.EqualTo(2048));
+      Assert.That(packets.Select(p => p.Data.ToArray()), Is.EqualTo(new byte[][] { [8, 0, 16, 0, 22], [8, 0, 16, 0, 11] }));
+      Assert.That(packets.Select(p => p.PresentationTimestamp), Is.EqualTo(new long?[] { 0, 3 }));
+      Assert.That(packets.Select(p => p.Duration), Is.EqualTo(new long?[] { 3, 5 }));
+      Assert.That(packets.Select(p => p.IsKeyFrame), Is.EqualTo(new[] { true, false }));
+      Assert.That(VideoFormatRegistry.GetEntry(VideoFormat.Cfdf)!.Mux, Is.Null);
+    });
+
+    Array.Clear(file, 0, 16);
+    Assert.That(CfdfContainer.MatchesSignature(file), Is.Not.True);
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenD5Movie_WhenDemuxed_ThenStepPayloadAndClockArePreserved() {
+    var head = _D5("DEHM"u8, 0x7c + 46);
+    _Put32(head, 0x1c, 4);
+    _Put32(head, 0x78, 1);
+    _Put32(head, 0x7c + 0x10, 2);
+    _Put32(head, 0x7c + 0x14, 1);
+    var logic = _D5("MRFM"u8, 0x2b);
+    _Put32(logic, 0x1a, 7);
+    var step = _D5("PETS"u8, 0x429);
+    _Put16(step, 0x20, 10);
+    _Put16(step, 0x22, 20);
+    step[^1] = 0x7e;
+    var file = _File("EVOMEM5D"u8, head, logic, step);
+
+    var reader = CfdfContainer.FromBytes(file);
+    var stream = CfdfContainer.Streams(reader).Single();
+    var packet = CfdfContainer.ReadPackets(reader).Single();
+    Assert.Multiple(() => {
+      Assert.That(VideoFormatRegistry.Detect(file), Is.EqualTo(VideoFormat.Cfdf));
+      Assert.That(stream.Width, Is.EqualTo(20));
+      Assert.That(stream.Height, Is.EqualTo(10));
+      Assert.That(packet.Data.ToArray(), Is.EqualTo(step));
+      Assert.That(packet.Duration, Is.EqualTo(7));
+      Assert.That(packet.DecodeTimestamp, Is.Zero);
+      Assert.That(packet.IsKeyFrame, Is.True);
+    });
+  }
+
+  [TestCase(1, 0, "adpcm_cfdf", 3)]
+  [TestCase(2, 0, "cfdf_dpcm", 4)]
+  [TestCase(2, 1, "adpcm_ima_cfdf", 2)]
+  [Category("Unit")]
+  public void GivenD5Sound_WhenDemuxed_ThenBlockBoundariesAndSampleClockAreExact(int codec, int alternate, string name, int duration) {
+    var bank = _D5("DEHS"u8, 24);
+    var sound = _D5("NUOS"u8, 0x34 + 4);
+    _Put16(sound, 0x18, alternate);
+    _Put16(sound, 0x1a, codec);
+    _Put32(sound, 0x1c, 22050);
+    _Put32(sound, 0x28, 1);
+    _Put32(sound, 0x2c, 0x34);
+    _Put32(sound, 0x30, 0x38);
+    var file = _File("KARTTS5D"u8, bank, sound);
+    var reader = CfdfContainer.FromBytes(file);
+    var stream = CfdfContainer.Streams(reader).Single();
+    var packet = CfdfContainer.ReadPackets(reader).Single();
+    Assert.Multiple(() => {
+      Assert.That(stream.Kind, Is.EqualTo(MediaStreamKind.Audio));
+      Assert.That(stream.CodecId, Is.EqualTo(name));
+      Assert.That(stream.SampleRate, Is.EqualTo(22050));
+      Assert.That(stream.Channels, Is.EqualTo(1));
+      Assert.That(stream.TimeBase, Is.EqualTo(new Rational(1, 22050)));
+      Assert.That(packet.Data.Length, Is.EqualTo(4));
+      Assert.That(packet.Duration, Is.EqualTo(duration));
+      Assert.That(packet.IsKeyFrame, Is.True);
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenTruncatedResource_WhenOpened_ThenInvalidDataIsReported() {
+    var file = _File("KARTTS5D"u8, _D5("DEHS"u8, 24), _D5("NUOS"u8, 0x38));
+    var offset = BinaryPrimitives.ReadInt32LittleEndian(file.AsSpan(0x404));
+    _Put32(file, offset + 4, int.MaxValue);
+    Assert.Throws<InvalidDataException>(() => CfdfContainer.FromBytes(file));
+  }
+
+  private static byte[] _D5(ReadOnlySpan<byte> tag, int length) {
+    var result = new byte[length];
+    _Put32(result, 0, 0x50000);
+    tag.CopyTo(result.AsSpan(4));
+    return result;
+  }
+
+  private static byte[] _File(ReadOnlySpan<byte> tag, params byte[][] resources) {
+    var start = 0x400 + resources.Length * 4;
+    var file = new byte[start + resources.Sum(p => p.Length + 8)];
+    _Put32(file, 0, 0x10000);
+    _Put32(file, 4, file.Length);
+    _Put32(file, 0x14, resources.Length);
+    tag.CopyTo(file.AsSpan(0x20));
+    for (var i = 0; i < resources.Length; ++i) {
+      _Put32(file, 0x400 + 4 * i, start);
+      _Put32(file, start, i);
+      _Put32(file, start + 4, resources[i].Length);
+      resources[i].CopyTo(file, start + 8);
+      start += 8 + resources[i].Length;
+    }
+    return file;
+  }
+
+  private static void _Put16(byte[] data, int offset, int value)
+    => BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(offset), (ushort)value);
+
+  private static void _Put32(byte[] data, int offset, int value)
+    => BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(offset), value);
+}
