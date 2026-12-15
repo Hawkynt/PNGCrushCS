@@ -121,7 +121,7 @@ public sealed class Hnm6Writer : IVideoContainerWriter<Hnm6Writer> {
     if (video) {
       if (packet.Data.Length < 24)
         throw new InvalidDataException("Truncated HNM6 picture header.");
-      var key = (id is "IX" or "IV") && BinaryPrimitives.ReadInt32LittleEndian(packet.Data.Span) < 0;
+      var key = Hnm6Container.IsKeyFrame(id, packet.Data.Span);
       if (key != packet.IsKeyFrame || packet.Duration != 1)
         throw new NotSupportedException("HNM6 picture flags or duration do not match its coded packet.");
       this._hasPicture = true;
