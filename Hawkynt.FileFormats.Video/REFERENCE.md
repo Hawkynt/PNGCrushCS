@@ -11022,4 +11022,4 @@ Writes coded packets into one container and returns the finished file.
 
 ### Namespace `FileFormat.DataEastSegaCd`
 
-`DataEastSegaCdContainer` reads fixed-sector Road Avenger, Cobra Command, Revenge of the Ninja and shared IPL.BIN records. `DataEastSegaCdWriter` copies complete video/audio record pairs. See [the record specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/data-east-sega-cd-spec.md) for packet representations and limitations.
+`DataEastSegaCdContainer` reads fixed-sector Road Avenger, Cobra Command, Revenge of the Ninja and shared IPL.BIN records. `DataEastSegaCdWriter` copies complete video/audio record pairs. The registered picture decoder handles raw tiles and the evidenced sarc20 token subset; unsupported token modes fail explicitly. See [the record specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/data-east-sega-cd-spec.md) for packet representations and limitations.
