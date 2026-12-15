@@ -250,6 +250,32 @@ public sealed class SgaVideoTests {
 
   [Test]
   [Category("Unit")]
+  public void GivenE7MixedRawAndCompressedSegments_WhenDecoded_ThenConcatenateAndSwap() {
+    // Compressed first tile: literal 12 12, followed by a 30-byte overlapping
+    // reference with distance one would flatten the pattern, so use distance two.
+    var packet = new byte[12 + 6 + 8 + 18];
+    packet[0] = 0xE7;
+    packet[8] = 4;
+    packet[9] = packet[10] = packet[11] = 1;
+    BinaryPrimitives.WriteUInt16BigEndian(packet.AsSpan(2), (ushort)(packet.Length - 4));
+    BinaryPrimitives.WriteUInt16BigEndian(packet.AsSpan(12), 8);
+    BinaryPrimitives.WriteUInt16BigEndian(packet.AsSpan(14), 0x8000);
+    BinaryPrimitives.WriteUInt16BigEndian(packet.AsSpan(16), 0x8000);
+    packet[18] = 0x60; // literal, backreference, zero-reference terminator
+    packet[20] = packet[21] = 0x12;
+    BinaryPrimitives.WriteUInt16BigEndian(packet.AsSpan(22), 0xE002);
+    packet[27] = 0x02; // raw tail: entry 1 red low bit
+    var decoder = SgaVideoDecoder.Create(_Stream());
+    Assert.That(decoder.TryDecode(new(0, packet), out var frame), Is.True);
+    Assert.That(frame.PixelData[0], Is.EqualTo(1));
+    Assert.That(frame.PixelData[1], Is.EqualTo(2));
+    Assert.That(frame.PixelData[8], Is.EqualTo(2));
+    Assert.That(frame.PixelData[9], Is.EqualTo(1));
+    Assert.That(frame.Palette![3], Is.EqualTo(36));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void GivenInvalidData_WhenDecoded_ThenReject() {
     var decoder = SgaVideoDecoder.Create(_Stream());
     Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, new byte[12]), out _));

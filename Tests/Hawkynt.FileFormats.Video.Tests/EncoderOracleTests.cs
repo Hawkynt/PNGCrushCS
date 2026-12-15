@@ -181,11 +181,17 @@ public sealed class EncoderOracleTests {
     }, 0, out var packet), Is.True);
     var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".sga");
     try {
-      // The SGA codec packet includes its native chunk header. Place it in one CD sector;
-      // the separately tracked SGA muxer is not yet available on main.
-      var sector = new byte[2048];
-      packet.Data.Span.CopyTo(sector);
-      File.WriteAllBytes(path, sector);
+      // Prefer our native muxer once the independently tracked container is registered.
+      // Before then the packet already includes the chunk header, so one padded sector
+      // isolates encoder interoperability from container development.
+      var sga = VideoFormatRegistry.WritableFormats.FirstOrDefault(f => f.AllExtensions.Contains(".sga"));
+      if (sga != null)
+        File.WriteAllBytes(path, VideoFormatRegistry.Mux(sga.Format, [encoder.DescribeStream()], [packet]));
+      else {
+        var sector = new byte[2048];
+        packet.Data.Span.CopyTo(sector);
+        File.WriteAllBytes(path, sector);
+      }
       var (decoded, output, pictures) = FFmpegOracle.TryDecodePicturesAs(path, width, height, 1, "pal8", 64 + 1024, "sga");
       Assert.That(decoded, Is.True, output);
       Assert.That(pictures.AsSpan(0, 64).ToArray(), Is.EqualTo(pixels));
@@ -194,8 +200,10 @@ public sealed class EncoderOracleTests {
         expected[i * 4] = palette[i * 3 + 2];
         expected[i * 4 + 1] = palette[i * 3 + 1];
         expected[i * 4 + 2] = palette[i * 3];
-        expected[i * 4 + 3] = 255;
       }
+      // Every written bank has opaque entries, including the zero-filled banks.
+      for (var i = 0; i < 64; ++i)
+        expected[i * 4 + 3] = 255;
 
       Assert.That(pictures.AsSpan(64).ToArray(), Is.EqualTo(expected));
     } finally {

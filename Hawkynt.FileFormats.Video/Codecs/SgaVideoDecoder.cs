@@ -35,6 +35,7 @@ public sealed class SgaVideoDecoder : IVideoCodecDecoder<SgaVideoDecoder> {
     }
 
     _Require(data.Length >= 12, "frame header");
+    _Require(data.Length == BinaryPrimitives.ReadUInt16BigEndian(data[2..]) + 4, "chunk length");
     var type = data[0];
     var flags = data[8];
     var banks = (int)data[9];
