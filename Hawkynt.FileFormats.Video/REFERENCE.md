@@ -10487,6 +10487,59 @@ Implements `IVideoContainerWriter<IvfWriter>`, `IVideoFormatMetadata<IvfWriter>`
 | `Finish` | `byte[] Finish()` |  |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
+### Namespace `FileFormat.Ivr`
+
+[`IvrContainer`](#ivrcontainer) · [`IvrProperty`](#ivrproperty) · [`IvrWriter`](#ivrwriter)
+
+#### `IvrContainer`
+
+Reads RealPlayer IVR recording headers and lazily walks their RealMedia packets.
+
+Implements `IVideoContainerReader<IvrContainer>`, `IVideoFormatMetadata<IvrContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Properties` | `IReadOnlyList<IvrProperty> Properties { get; }` | Recording-level properties in wire order, including unrecognized types. |
+| `StreamProperties` | `IReadOnlyList<IReadOnlyList<IvrProperty>> StreamProperties { get; }` | The original properties of each stream, in declaration order. |
+| `FromBytes` | `static IvrContainer FromBytes(byte[] data)` |  |
+| `FromSpan` | `static IvrContainer FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `Metadata` | `static VideoMetadata Metadata(IvrContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(IvrContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(IvrContainer container, int streamIndex)` |  |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(IvrContainer container)` |  |
+
+#### `IvrProperty`
+
+A typed recording or stream property, retaining its original value bytes.
+
+Implements `IEquatable<IvrProperty>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `IvrProperty` | `IvrProperty(byte Type, string Key, ReadOnlyMemory<byte> Value, ReadOnlyMemory<byte>? KeyBytes = null)` | A typed recording or stream property, retaining its original value bytes. |
+| `KeyBytes` | `ReadOnlyMemory<byte>? KeyBytes { get; init; }` |  |
+| `Key` | `string Key { get; init; }` |  |
+| `Type` | `byte Type { get; init; }` |  |
+| `Value` | `ReadOnlyMemory<byte> Value { get; init; }` |  |
+
+#### `IvrWriter`
+
+Writes a single IVR recording without re-encoding its RealMedia packets.
+
+Implements `IVideoContainerWriter<IvrWriter>`, `IVideoFormatMetadata<IvrWriter>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Create` | `static IvrWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
+| `Create` | `static IvrWriter Create(IvrContainer original)` | Starts a packet-copy writer retaining the selected record's original property blocks. |
+| `Finish` | `byte[] Finish()` |  |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
+
 ### Namespace `FileFormat.Kux`
 
 [`KuxContainer`](#kuxcontainer)
@@ -10606,59 +10659,6 @@ Implements `IVideoContainerReader<MagicLanternDiffContainer>`, `IVideoFormatMeta
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(MagicLanternDiffContainer container)` | Groups initial information and palette updates with the following coded frame. |
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(MagicLanternDiffContainer container, int streamIndex)` |  |
 | `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(MagicLanternDiffContainer container)` |  |
-
-### Namespace `FileFormat.Ivr`
-
-[`IvrContainer`](#ivrcontainer) · [`IvrProperty`](#ivrproperty) · [`IvrWriter`](#ivrwriter)
-
-#### `IvrContainer`
-
-Reads RealPlayer IVR recording headers and lazily walks their RealMedia packets.
-
-Implements `IVideoContainerReader<IvrContainer>`, `IVideoFormatMetadata<IvrContainer>`.
-
-| Member | Signature | Summary |
-| --- | --- | --- |
-| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
-| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
-| `Properties` | `IReadOnlyList<IvrProperty> Properties { get; }` | Recording-level properties in wire order, including unrecognized types. |
-| `StreamProperties` | `IReadOnlyList<IReadOnlyList<IvrProperty>> StreamProperties { get; }` | The original properties of each stream, in declaration order. |
-| `FromBytes` | `static IvrContainer FromBytes(byte[] data)` |  |
-| `FromSpan` | `static IvrContainer FromSpan(ReadOnlySpan<byte> data)` |  |
-| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
-| `Metadata` | `static VideoMetadata Metadata(IvrContainer container)` |  |
-| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(IvrContainer container)` |  |
-| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(IvrContainer container, int streamIndex)` |  |
-| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(IvrContainer container)` |  |
-
-#### `IvrProperty`
-
-A typed recording or stream property, retaining its original value bytes.
-
-Implements `IEquatable<IvrProperty>`.
-
-| Member | Signature | Summary |
-| --- | --- | --- |
-| `IvrProperty` | `IvrProperty(byte Type, string Key, ReadOnlyMemory<byte> Value, ReadOnlyMemory<byte>? KeyBytes = null)` | A typed recording or stream property, retaining its original value bytes. |
-| `KeyBytes` | `ReadOnlyMemory<byte>? KeyBytes { get; init; }` |  |
-| `Key` | `string Key { get; init; }` |  |
-| `Type` | `byte Type { get; init; }` |  |
-| `Value` | `ReadOnlyMemory<byte> Value { get; init; }` |  |
-
-#### `IvrWriter`
-
-Writes a single IVR recording without re-encoding its RealMedia packets.
-
-Implements `IVideoContainerWriter<IvrWriter>`, `IVideoFormatMetadata<IvrWriter>`.
-
-| Member | Signature | Summary |
-| --- | --- | --- |
-| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
-| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
-| `Create` | `static IvrWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
-| `Create` | `static IvrWriter Create(IvrContainer original)` | Starts a packet-copy writer retaining the selected record's original property blocks. |
-| `Finish` | `byte[] Finish()` |  |
-| `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
 ### Namespace `FileFormat.Matroska`
 
@@ -12875,93 +12875,95 @@ Supported video containers, auto-generated from discovered IVideoContainerReader
 | `Ingenient` | `78` |  |
 | `Ivf` | `79` |  |
 | `IvfWriter` | `80` |  |
-| `Kux` | `81` |  |
-| `Lms` | `82` |  |
-| `LmsWriter` | `83` |  |
-| `LuoDat` | `84` |  |
-| `MagicLanternDiff` | `85` |  |
-| `Matroska` | `86` |  |
-| `MatroskaWriter` | `87` |  |
-| `Mjpeg` | `88` |  |
-| `MjpegWriter` | `89` |  |
-| `Mods` | `90` |  |
-| `ModsWriter` | `91` |  |
-| `Moflex` | `92` |  |
-| `MoflexWriter` | `93` |  |
-| `Mp4` | `94` |  |
-| `Mp4Writer` | `95` |  |
-| `MpJpeg` | `96` |  |
-| `MpJpegWriter` | `97` |  |
-| `Mpeg4Video` | `98` |  |
-| `Mpeg4VideoWriter` | `99` |  |
-| `MpegProgramStream` | `100` |  |
-| `MpegProgramStreamWriter` | `101` |  |
-| `MpegVideo` | `102` |  |
-| `MpegVideoWriter` | `103` |  |
-| `MsnwcTcp` | `104` |  |
-| `MtvVideo` | `105` |  |
-| `MtvVideoWriter` | `106` |  |
-| `Mv` | `107` |  |
-| `MvWriter` | `108` |  |
-| `Mve` | `109` |  |
-| `MveWriter` | `110` |  |
-| `Mxf` | `111` |  |
-| `MxfWriter` | `112` |  |
-| `Mxg` | `113` |  |
-| `NcVideo` | `114` |  |
-| `NcVideoWriter` | `115` |  |
-| `Nuv` | `116` |  |
-| `NuvWriter` | `117` |  |
-| `Ogg` | `118` |  |
-| `OggWriter` | `119` |  |
-| `Pva` | `120` |  |
-| `PvaWriter` | `121` |  |
-| `R3d` | `122` |  |
-| `RealMedia` | `123` |  |
-| `RealMediaWriter` | `124` |  |
-| `Rl2` | `125` |  |
-| `Rl2Writer` | `126` |  |
-| `Roq` | `127` |  |
-| `RoqWriter` | `128` |  |
-| `Rpl` | `129` |  |
-| `RplWriter` | `130` |  |
-| `Rt4` | `131` |  |
-| `Sdr2` | `132` |  |
-| `Sdr2Writer` | `133` |  |
-| `SegaFilm` | `134` |  |
-| `SegaFilmWriter` | `135` |  |
-| `SerVideo` | `136` |  |
-| `SerVideoWriter` | `137` |  |
-| `Sma` | `138` |  |
-| `Smacker` | `139` |  |
-| `SmackerWriter` | `140` |  |
-| `Smjpeg` | `141` |  |
-| `SmjpegWriter` | `142` |  |
-| `SmoothStreaming` | `143` |  |
-| `SmoothStreamingWriter` | `144` |  |
-| `Str` | `145` |  |
-| `StrWriter` | `146` |  |
-| `Tmv` | `147` |  |
-| `TmvWriter` | `148` |  |
-| `TransportStream` | `149` |  |
-| `TransportStreamWriter` | `150` |  |
-| `Ty` | `151` |  |
-| `Vc1Rcv` | `152` |  |
-| `Vc1RcvWriter` | `153` |  |
-| `Vc1Video` | `154` |  |
-| `Vc1VideoWriter` | `155` |  |
-| `Vgm` | `156` |  |
-| `Vid1` | `157` |  |
-| `Vmd` | `158` |  |
-| `VmdWriter` | `159` |  |
-| `Vqa` | `160` |  |
-| `VqaWriter` | `161` |  |
-| `VvcVideo` | `162` |  |
-| `VvcVideoWriter` | `163` |  |
-| `Wtv` | `164` |  |
-| `WtvWriter` | `165` |  |
-| `Yuv4Mpeg` | `166` |  |
-| `Yuv4MpegWriter` | `167` |  |
+| `Ivr` | `81` |  |
+| `IvrWriter` | `82` |  |
+| `Kux` | `83` |  |
+| `Lms` | `84` |  |
+| `LmsWriter` | `85` |  |
+| `LuoDat` | `86` |  |
+| `MagicLanternDiff` | `87` |  |
+| `Matroska` | `88` |  |
+| `MatroskaWriter` | `89` |  |
+| `Mjpeg` | `90` |  |
+| `MjpegWriter` | `91` |  |
+| `Mods` | `92` |  |
+| `ModsWriter` | `93` |  |
+| `Moflex` | `94` |  |
+| `MoflexWriter` | `95` |  |
+| `Mp4` | `96` |  |
+| `Mp4Writer` | `97` |  |
+| `MpJpeg` | `98` |  |
+| `MpJpegWriter` | `99` |  |
+| `Mpeg4Video` | `100` |  |
+| `Mpeg4VideoWriter` | `101` |  |
+| `MpegProgramStream` | `102` |  |
+| `MpegProgramStreamWriter` | `103` |  |
+| `MpegVideo` | `104` |  |
+| `MpegVideoWriter` | `105` |  |
+| `MsnwcTcp` | `106` |  |
+| `MtvVideo` | `107` |  |
+| `MtvVideoWriter` | `108` |  |
+| `Mv` | `109` |  |
+| `MvWriter` | `110` |  |
+| `Mve` | `111` |  |
+| `MveWriter` | `112` |  |
+| `Mxf` | `113` |  |
+| `MxfWriter` | `114` |  |
+| `Mxg` | `115` |  |
+| `NcVideo` | `116` |  |
+| `NcVideoWriter` | `117` |  |
+| `Nuv` | `118` |  |
+| `NuvWriter` | `119` |  |
+| `Ogg` | `120` |  |
+| `OggWriter` | `121` |  |
+| `Pva` | `122` |  |
+| `PvaWriter` | `123` |  |
+| `R3d` | `124` |  |
+| `RealMedia` | `125` |  |
+| `RealMediaWriter` | `126` |  |
+| `Rl2` | `127` |  |
+| `Rl2Writer` | `128` |  |
+| `Roq` | `129` |  |
+| `RoqWriter` | `130` |  |
+| `Rpl` | `131` |  |
+| `RplWriter` | `132` |  |
+| `Rt4` | `133` |  |
+| `Sdr2` | `134` |  |
+| `Sdr2Writer` | `135` |  |
+| `SegaFilm` | `136` |  |
+| `SegaFilmWriter` | `137` |  |
+| `SerVideo` | `138` |  |
+| `SerVideoWriter` | `139` |  |
+| `Sma` | `140` |  |
+| `Smacker` | `141` |  |
+| `SmackerWriter` | `142` |  |
+| `Smjpeg` | `143` |  |
+| `SmjpegWriter` | `144` |  |
+| `SmoothStreaming` | `145` |  |
+| `SmoothStreamingWriter` | `146` |  |
+| `Str` | `147` |  |
+| `StrWriter` | `148` |  |
+| `Tmv` | `149` |  |
+| `TmvWriter` | `150` |  |
+| `TransportStream` | `151` |  |
+| `TransportStreamWriter` | `152` |  |
+| `Ty` | `153` |  |
+| `Vc1Rcv` | `154` |  |
+| `Vc1RcvWriter` | `155` |  |
+| `Vc1Video` | `156` |  |
+| `Vc1VideoWriter` | `157` |  |
+| `Vgm` | `158` |  |
+| `Vid1` | `159` |  |
+| `Vmd` | `160` |  |
+| `VmdWriter` | `161` |  |
+| `Vqa` | `162` |  |
+| `VqaWriter` | `163` |  |
+| `VvcVideo` | `164` |  |
+| `VvcVideoWriter` | `165` |  |
+| `Wtv` | `166` |  |
+| `WtvWriter` | `167` |  |
+| `Yuv4Mpeg` | `168` |  |
+| `Yuv4MpegWriter` | `169` |  |
 
 #### `VideoFormatEntry`
 
@@ -13031,5 +13033,3 @@ Writes coded packets into one container and returns the finished file.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
-
-
