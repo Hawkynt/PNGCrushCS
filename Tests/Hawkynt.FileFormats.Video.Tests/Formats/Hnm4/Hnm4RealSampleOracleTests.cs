@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
+using System.Text.Json;
 using FileFormat.Hnm4;
 
 namespace Hawkynt.FileFormats.Video.Tests.Formats.Hnm4;
@@ -36,6 +37,16 @@ public sealed class Hnm4RealSampleOracleTests {
         Assert.That(VideoFormatRegistry.Detect(wrongMagic), Is.Not.EqualTo(VideoFormat.Hnm4), name);
         var container = Hnm4Container.FromBytes(data);
         var streams = Hnm4Container.Streams(container);
+        var streamProbe = _Run(ffprobe, "-v", "error", "-f", "hnm", "-select_streams", "v:0",
+          "-show_entries", "stream=codec_name,width,height,time_base", "-of", "json", path);
+        using var description = JsonDocument.Parse(streamProbe);
+        var video = description.RootElement.GetProperty("streams")[0];
+        Assert.Multiple(() => {
+          Assert.That(video.GetProperty("codec_name").GetString(), Is.EqualTo(streams[0].CodecId), name);
+          Assert.That(video.GetProperty("width").GetInt32(), Is.EqualTo(streams[0].Width), name);
+          Assert.That(video.GetProperty("height").GetInt32(), Is.EqualTo(streams[0].Height), name);
+          Assert.That(video.GetProperty("time_base").GetString(), Is.EqualTo(streams[0].TimeBase.ToString()), name);
+        });
         var packets = Hnm4Container.ReadPackets(container).ToArray();
         var remux = VideoFormatRegistry.Mux(VideoFormat.Hnm4, streams, packets, Hnm4Container.Metadata(container));
         var again = VideoFormatRegistry.ReadPackets(remux).ToArray();
@@ -65,6 +76,8 @@ public sealed class Hnm4RealSampleOracleTests {
         var copiedFrames = _FrameHashes(destination);
         Assert.That(originalFrames, Is.Not.Empty, name);
         Assert.That(copiedFrames, Is.EqualTo(originalFrames), name);
+        if (!packets.Any(p => p.StreamIndex == 0 && p.Data.Span[5] == (byte)'V'))
+          Assert.That(originalFrames.Length, Is.EqualTo(container.DeclaredFrameCount), name);
       }
     } finally {
       scratch.Delete(recursive: true);
