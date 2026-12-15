@@ -77,6 +77,46 @@ public sealed class ImdContainerTests {
     Assert.Throws<InvalidDataException>(() => ImdContainer.FromBytes(file));
   }
 
+  [Test]
+  [Category("Unit")]
+  public void IndexedJumpFollowsTargetWithoutDuplicatingAudio() {
+    // First record jumps to the second index, whose audio belongs to the redirected picture.
+    var file = _File(4, 0x40, [0xFD, 0xFF, 1, 0, 0, 0xFF, 9, 8, 1, 0, 2, 5, 6, 0, 0], extra: 8);
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(788), 831);
+    _Word(file, 792, 12000);
+    _Word(file, 794, 2);
+    _Word(file, 796, 1);
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(831), 816);
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(835), 820);
+    var packets = ImdContainer.ReadPackets(ImdContainer.FromBytes(file)).ToArray();
+    Assert.That(packets.Where(p => p.StreamIndex == 0).Select(p => p.Data.ToArray()),
+      Is.EqualTo(new byte[][] { [2, 5, 6], [] }));
+    Assert.That(packets.Where(p => p.StreamIndex == 1).Select(p => p.Data.ToArray()),
+      Is.EqualTo(new byte[][] { [128, 128], [128, 128] }));
+  }
+
+  [TestCase(0)]
+  [TestCase(2)]
+  [TestCase(65535)]
+  [Category("Unit")]
+  public void CyclicOrOutOfRangeJumpFails(int target) {
+    var file = _File(4, 0, [0xFD, 0xFF, 0, 0, 0, 0], extra: 8);
+    _Word(file, 818, (ushort)target);
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(788), 822);
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(822), 816);
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(826), 820);
+    Assert.Throws<InvalidDataException>(() => ImdContainer.ReadPackets(ImdContainer.FromBytes(file)).ToArray());
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void UnindexedJumpRepeatsAndConsumesOperand() {
+    var file = _File(2, 0, [0xFD, 0xFF, 1, 0, 1, 0, 2, 7, 8]);
+    var packets = ImdContainer.ReadPackets(ImdContainer.FromBytes(file)).ToArray();
+    Assert.That(packets[0].Data.IsEmpty, Is.True);
+    Assert.That(packets[1].Data.ToArray(), Is.EqualTo(new byte[] { 2, 7, 8 }));
+  }
+
   private static byte[] _File(byte version, byte features, byte[] payload, int extra = 0) {
     var file = new byte[816 + payload.Length + extra];
     file[2] = version;
