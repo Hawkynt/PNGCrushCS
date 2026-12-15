@@ -171,6 +171,17 @@ public sealed class VideoServiceTests {
     var copied = VideoService.Convert(path, VideoFormat.Caimans22, null, copy, overwrite: false);
     Assert.That(copied.Succeeded, Is.True, copied.Message);
     Assert.That(File.ReadAllBytes(copy.FullName), Is.EqualTo(original));
+    var recompressed = new FileInfo(Path.Combine(scratch.Directory.FullName, "reencoded.gba"));
+    var encoded = VideoService.Convert(path, VideoFormat.Caimans22, null, recompressed, overwrite: false, reencodeCaimans22: true);
+    Assert.That(encoded.Succeeded, Is.True, encoded.Message);
+    Assert.That(encoded.Message, Does.Contain("re-encoded"));
+    var replacement = File.ReadAllBytes(recompressed.FullName);
+    Assert.That(replacement.AsSpan(0, 0x2710).SequenceEqual(original.AsSpan(0, 0x2710)), Is.True);
+    Assert.That(replacement.AsSpan(0x707720).SequenceEqual(original.AsSpan(0x707720)), Is.True);
+    Assert.That(_Frames(recompressed), Is.EqualTo(_Frames(path)));
+    var wrong = new FileInfo(Path.Combine(scratch.Directory.FullName, "wrong.avi"));
+    Assert.That(VideoService.Convert(path, VideoFormat.Avi, null, wrong, overwrite: false, reencodeCaimans22: true).Succeeded, Is.False);
+    Assert.That(File.Exists(wrong.FullName), Is.False);
     var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.avi"));
     var converted = VideoService.Convert(path, VideoFormat.Avi, CodecTag.FromCharacters("HFYU"), avi, overwrite: false);
     Assert.That(converted.Succeeded, Is.True, converted.Message);
