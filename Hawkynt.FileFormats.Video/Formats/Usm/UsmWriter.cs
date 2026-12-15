@@ -5,19 +5,21 @@ using FileFormat.Core;
 
 namespace FileFormat.Usm;
 
-/// <summary>Writes an unmasked USM packet-copy fixture, not a Sofdec elementary-stream encoder.</summary>
+/// <summary>Writes a USM packet-copy fixture, not a Sofdec elementary-stream encoder.</summary>
 [VerifiedBy(ConformanceOracle.None)]
 public sealed class UsmWriter : IVideoContainerWriter<UsmWriter> {
-  private sealed record _Track(string Tag, byte Channel, uint Rate) {
+  private sealed record _Track(string Tag, byte Channel, uint Rate, uint CodecId) {
     internal uint FrameCount;
     internal List<uint[]> KeyFrames { get; } = [];
   }
   private readonly Dictionary<int, _Track> _tracks = new();
   private readonly MemoryStream _output = new();
   private bool _finished;
+  private readonly UsmMask? _mask;
   private readonly int _packetStart;
 
-  private UsmWriter(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) {
+  private UsmWriter(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata, ulong? key = null) {
+    this._mask = key is { } value ? new UsmMask(value) : null;
     ArgumentNullException.ThrowIfNull(streams);
     ArgumentNullException.ThrowIfNull(metadata);
     if (streams.Count == 0)
@@ -58,7 +60,7 @@ public sealed class UsmWriter : IVideoContainerWriter<UsmWriter> {
       if (channel > byte.MaxValue)
         throw new NotSupportedException($"USM cannot represent another {tag} channel.");
       channels[tag] = channel + 1;
-      var track = new _Track(tag, (byte)channel, (uint)stream.TimeBase.Denominator);
+      var track = new _Track(tag, (byte)channel, (uint)stream.TimeBase.Denominator, id);
       if (!this._tracks.TryAdd(stream.Index, track))
         throw new InvalidDataException($"USM stream index {stream.Index} is repeated.");
       var header = stream.Kind switch {
@@ -88,6 +90,10 @@ public sealed class UsmWriter : IVideoContainerWriter<UsmWriter> {
   public static string[] FileExtensions => [".usm"];
   public static UsmWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) => new(streams, metadata);
 
+  /// <summary>Creates a fixture with payload-byte masking for video, alpha and ADX.</summary>
+  public static UsmWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata, ulong key)
+    => new(streams, metadata, key);
+
   public void WritePacket(CodedPacket packet) {
     if (this._finished)
       throw new InvalidOperationException("The USM writer has already finished.");
@@ -103,7 +109,14 @@ public sealed class UsmWriter : IVideoContainerWriter<UsmWriter> {
         track.KeyFrames.Add([checked((uint)this._output.Position), track.FrameCount, 0, 0]);
       ++track.FrameCount;
     }
-    UsmChunk.Write(this._output, track.Tag, track.Channel, 0, (uint)timestamp, track.Rate, packet.Data.Span);
+    var payload = packet.Data;
+    if (this._mask is { } mask) {
+      if (track.Tag is "@SFV" or "@ALP")
+        payload = mask.Video(payload, payload, UsmMaskLayout.PayloadBytes, encrypt: true);
+      else if (track.Tag == "@SFA" && track.CodecId == 2)
+        payload = mask.Audio(payload, payload, UsmMaskLayout.PayloadBytes);
+    }
+    UsmChunk.Write(this._output, track.Tag, track.Channel, 0, (uint)timestamp, track.Rate, payload.Span);
   }
 
   public byte[] Finish() {

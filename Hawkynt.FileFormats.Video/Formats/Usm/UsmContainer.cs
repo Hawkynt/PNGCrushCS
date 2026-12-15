@@ -11,6 +11,7 @@ namespace FileFormat.Usm;
 public sealed class UsmContainer : IVideoContainerReader<UsmContainer> {
   private readonly ReadOnlyMemory<byte> _data;
   private readonly UsmMask? _mask;
+  private readonly UsmMaskLayout _maskLayout;
   private readonly Dictionary<(string Tag, byte Channel), _Track> _tracks = new();
   private readonly MediaStreamInfo[] _streams;
   private sealed class _Track {
@@ -24,8 +25,11 @@ public sealed class UsmContainer : IVideoContainerReader<UsmContainer> {
     internal bool IsMpeg2;
   }
 
-  private UsmContainer(ReadOnlyMemory<byte> data, ulong? maskKey = null) {
+  private UsmContainer(ReadOnlyMemory<byte> data, ulong? maskKey = null, UsmMaskLayout maskLayout = UsmMaskLayout.CommonAligned) {
     this._data = data;
+    if (!Enum.IsDefined(maskLayout))
+      throw new ArgumentOutOfRangeException(nameof(maskLayout));
+    this._maskLayout = maskLayout;
     this._mask = maskKey is { } value ? new UsmMask(value) : null;
     if (MatchesSignature(data.Span) != true)
       throw new InvalidDataException("USM must start with CRID.");
@@ -105,6 +109,12 @@ public sealed class UsmContainer : IVideoContainerReader<UsmContainer> {
     return new(data, key);
   }
 
+  /// <summary>Open a masked stream with explicit byte-coverage semantics.</summary>
+  public static UsmContainer FromBytes(byte[] data, ulong key, UsmMaskLayout layout) {
+    ArgumentNullException.ThrowIfNull(data);
+    return new(data, key, layout);
+  }
+
   public static UsmContainer FromFile(FileInfo file) {
     ArgumentNullException.ThrowIfNull(file);
     return FromBytes(File.ReadAllBytes(file.FullName));
@@ -167,9 +177,9 @@ public sealed class UsmContainer : IVideoContainerReader<UsmContainer> {
     var payload = chunk.Payload;
     if (this._mask is { } mask) {
       if (chunk.Tag is "@SFV" or "@ALP")
-        payload = mask.Video(chunk.Payload, chunk.Padding);
+        payload = mask.Video(chunk.Payload, chunk.StoredPayload, this._maskLayout);
       else if (chunk.Tag == "@SFA" && track.Header?.Number("audio_codec") == 2)
-        payload = mask.Audio(chunk.Payload, chunk.Padding);
+        payload = mask.Audio(chunk.Payload, chunk.StoredPayload, this._maskLayout);
     }
     return new(track.Index, payload, timestamp, IsKeyFrame: track.KeyFrames.ContainsKey(number));
   }

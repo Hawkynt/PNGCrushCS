@@ -2,7 +2,7 @@ using System;
 
 namespace FileFormat.Usm;
 
-/// <summary>Common aligned-packet subset of the CRI USM 56-bit masking scheme.</summary>
+/// <summary>CRI USM 56-bit masking scheme with explicitly selected byte coverage.</summary>
 internal sealed class UsmMask {
   private readonly byte[] _seed;
   private readonly byte[] _audio;
@@ -11,7 +11,7 @@ internal sealed class UsmMask {
     if (key >= 1UL << 56)
       throw new ArgumentOutOfRangeException(nameof(key), "USM mask keys contain 56 bits.");
     static byte B(int n) => unchecked((byte)n);
-    int K(int i) => (byte)(key >> (i * 8));
+    int K(int i) => unchecked((byte)(key >> (i * 8)));
     int a = K(0), b = K(1), c = K(2), d = B(K(3) - 0x34), e = B(K(4) + 0xF9),
       f = K(5) ^ 0x13, g = B(K(6) + 0x61);
     int h = d ^ 0x10, j = B(e - 0x32), k = B(f + 0xED), l = g ^ 0xF3, n = B(h - b + c);
@@ -26,36 +26,58 @@ internal sealed class UsmMask {
       this._audio[i] = (i & 1) == 0 ? B(~this._seed[i]) : "URUC"u8[(i / 2) % 4];
   }
 
-  internal ReadOnlyMemory<byte> Video(ReadOnlyMemory<byte> packet, int padding) {
-    if (packet.Length + padding < 0x240)
+  internal ReadOnlyMemory<byte> Video(ReadOnlyMemory<byte> packet, ReadOnlyMemory<byte> stored, UsmMaskLayout layout, bool encrypt = false) {
+    var length = layout == UsmMaskLayout.PaddedWords ? stored.Length : packet.Length;
+    if (layout == UsmMaskLayout.CommonAligned) {
+      if (stored.Length < 576)
+        return packet;
+      if (length == 576 || stored.Length != length || (length & 7) != 0)
+        throw new NotSupportedException("USM video mask layout is ambiguous; select a layout explicitly.");
+    }
+    var end = layout == UsmMaskLayout.PaddedWords ? length & ~7 : length;
+    if (end < 576 || (layout == UsmMaskLayout.PaddedWords && end == 576))
       return packet;
-    if (packet.Length == 0x240 || padding != 0 || (packet.Length & 7) != 0)
-      throw new NotSupportedException("USM video mask threshold, padding or partial-word variant is ambiguous.");
-    var bytes = packet.ToArray();
-    // Decode the independent feedback lanes of the later window before the earlier one.
+    var bytes = (layout == UsmMaskLayout.PaddedWords ? stored : packet).ToArray();
+    // The early window depends on later plaintext, so direction determines phase order.
+    if (encrypt)
+      this._Early(bytes);
     for (var lane = 0; lane < 32; ++lane) {
       var previous = 0;
-      for (var i = 320 + lane; i < bytes.Length; i += 32) {
+      for (var i = 320 + lane; i < end; i += 32) {
+        var before = bytes[i];
         bytes[i] ^= unchecked((byte)(~this._seed[lane] ^ previous));
-        previous = bytes[i];
+        previous = encrypt ? before : bytes[i];
       }
+    }
+    if (!encrypt)
+      this._Early(bytes);
+    return bytes.AsMemory(0, packet.Length);
+  }
+
+  private void _Early(byte[] bytes) {
+    for (var lane = 0; lane < 32; ++lane) {
       var state = this._seed[lane];
       for (var i = 64 + lane; i < 320; i += 32) {
         state ^= bytes[i + 256];
         bytes[i] ^= state;
       }
     }
-    return bytes;
   }
 
-  internal ReadOnlyMemory<byte> Audio(ReadOnlyMemory<byte> packet, int padding) {
-    if (packet.Length + padding <= 320)
+  internal ReadOnlyMemory<byte> Audio(ReadOnlyMemory<byte> packet, ReadOnlyMemory<byte> stored, UsmMaskLayout layout) {
+    var length = layout == UsmMaskLayout.PaddedWords ? stored.Length : packet.Length;
+    if (layout == UsmMaskLayout.CommonAligned) {
+      if (stored.Length <= 320)
+        return packet;
+      if (stored.Length != length || (length & 7) != 0)
+        throw new NotSupportedException("USM ADX mask layout is ambiguous; select a layout explicitly.");
+    }
+    var end = layout == UsmMaskLayout.PaddedWords ? length & ~7 : length;
+    if (end <= 320)
       return packet;
-    if (padding != 0 || (packet.Length & 7) != 0)
-      throw new NotSupportedException("USM ADX mask padding or partial-word variant is ambiguous.");
-    var bytes = packet.ToArray();
-    for (var i = 320; i < bytes.Length; ++i)
+    var bytes = (layout == UsmMaskLayout.PaddedWords ? stored : packet).ToArray();
+    for (var i = 320; i < end; ++i)
       bytes[i] ^= this._audio[i & 31];
-    return bytes;
+    return bytes.AsMemory(0, packet.Length);
   }
 }
