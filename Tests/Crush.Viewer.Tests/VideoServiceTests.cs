@@ -49,6 +49,34 @@ public sealed class VideoServiceTests {
     => VideoFormatRegistry.DecodeFrames(new FileInfo(file.FullName)).Select(static f => f.Image.ToRgb24()).ToList();
 
   [Test]
+  public void Vcr1ConvertsOpensSeeksAndRemuxesInViewer() {
+    using var scratch = new ScratchFolder("vcr1-video");
+    var (source, _) = _Film(scratch.Directory, "source.avi");
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "vcr1.avi"));
+    var result = VideoService.Convert(source, VideoFormat.Avi, CodecTag.FromCharacters("VCR1"), target, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+
+    var expected = _Frames(target);
+    var opened = VideoService.Open(target)!;
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened.CodecName, Is.EqualTo("ATI VCR1"));
+    Assert.That(opened.FrameCount, Is.EqualTo(_FRAMES));
+    Assert.That(expected.Count, Is.EqualTo(_FRAMES));
+    for (var i = _FRAMES - 1; i >= 0; --i)
+      Assert.That(opened.Frame(i)!.ToRgb24(), Is.EqualTo(expected[i]));
+
+    var mkv = new FileInfo(Path.Combine(scratch.Directory.FullName, "vcr1.mkv"));
+    result = VideoService.Convert(target, VideoFormat.Matroska, null, mkv, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(mkv), Is.EqualTo(expected));
+
+    var lossless = new FileInfo(Path.Combine(scratch.Directory.FullName, "lossless.avi"));
+    result = VideoService.Convert(target, VideoFormat.Avi, CodecTag.FromCharacters("HFYU"), lossless, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(lossless), Is.EqualTo(expected));
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
