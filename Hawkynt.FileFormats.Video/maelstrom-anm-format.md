@@ -47,3 +47,42 @@ Once confirmed, demux complete BPIC/DFRM chunks lazily, preserve packet bytes, u
 - [FFmpeg sample index](https://samples.ffmpeg.org/game-formats/anm-maeldemo/) and [dexvert mirror](https://sembiance.com/fileFormatSamples/video/maelstromANM/): nine listed samples; binary downloads were unavailable.
 
 Tests for the isolated primitives use constructed command bytes and expected indices, not oracle-captured data. No claim of real-file conformance, palette expansion, audio support or mux compatibility is made. Keep the missing-formats entry and support table unchanged until the container actually works.
+
+## Reproducing the corpus investigation
+
+NihAV first added this format in [release 0.4.0](https://nihav.org/game_tool.html) (June 2025). The original sample directory's readme identifies the files as coming from the maeldemo directory on a demo CD-ROM. The mirror has matching listed sizes; verify the bytes before treating a mirror file as the same sample.
+
+Expected MD5 fingerprints from the [original corpus manifest](https://samples.ffmpeg.org/game-formats/anm-maeldemo/md5sum), and byte lengths listed by the [mirror](https://sembiance.com/fileFormatSamples/video/maelstromANM/). MD5 is used here only for corpus identity, not security.
+
+| Sample | Bytes | MD5 |
+| --- | ---: | --- |
+| mldemo1.anm | 142231 | 07517b577079ad7396a46dd3473ac1e1 |
+| mldemo2.anm | 176044 | e8de5cfa9fb854f931b445b91725ccde |
+| mldemo3.anm | 289152 | 9fe982bd45dcff5d316420ec869b21a8 |
+| mldemo4.anm | 55195 | 9eaebb9bd77cd18a62886bf18be6d533 |
+| mldemo5.anm | 110314 | a5add0d9c68118a193684755ff4c7789 |
+| mldemo6.anm | 189766 | e134e6ad5a1a1f83f8393fb75e77240e |
+| mldemo7.anm | 83494 | d0e1535ad09879cf31db458e899d9e22 |
+| mldemo8.anm | 108689 | 087ccf79dc228ddcd530dfd11c2240f7 |
+| mldemo9.anm | 51388 | 03cbc10a80190966f3afd9407ece24e0 |
+
+Start with mldemo9.anm, the smallest sample. Record the first 32 bytes, the exact root length, the first BPIC end offset and the first DFRM header. Check each candidate length convention against the entire file and all nine files, not just the first apparent tag. Compare the resulting dimensions, palette and frame boundaries with the GPL oracle's observable output; retain the resulting factual layout and expected frame hashes, not its implementation code.
+
+On a network-enabled development machine, download the corpus and verify the manifest:
+
+```sh
+base=https://samples.ffmpeg.org/game-formats/anm-maeldemo
+mkdir -p maeldemo
+cd maeldemo
+curl --fail --location --remote-name "$base/md5sum"
+curl --fail --location --remote-name "$base/readme.txt"
+for n in 1 2 3 4 5 6 7 8 9; do
+  curl --fail --location --remote-name "$base/mldemo$n.anm" || exit 1
+done
+md5sum -c md5sum
+xxd -l 32 mldemo9.anm
+```
+
+Build the separately downloaded NihAV release using its documented Rust toolchain, then run `na_game_tool -f maelstrom-anm mldemo9.anm mldemo9.avi`. Confirm actual supported output and extract frame-level hashes with an independent AVI reader. Do not infer audio or timing metadata solely from AVI conversion defaults.
+
+Binary retrieval was retried against the original sample server, mirror and older oracle release; the indexes and manifest are reachable but binary retrieval is still blocked. No corpus hash in this table was computed locally; the expected values are the publisher's manifest.
