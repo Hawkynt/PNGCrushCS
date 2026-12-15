@@ -40,8 +40,8 @@ internal static class RplReader {
     if (header.FramesPerChunk != 1 && header.VideoCompressionFormat is not (_ESCAPE_122 or _ESCAPE_124))
       throw new NotSupportedException(
         $"This ARMovie/RPL file states {header.FramesPerChunk} frames a chunk for video format "
-        + $"{header.VideoCompressionFormat}. Splitting a chunk needs a per-frame header, and the only one this "
-        + "container knows is Escape 124's — every other format measured against this reader states "
+        + $"{header.VideoCompressionFormat}. Splitting a chunk needs a per-frame header, and the only ones this "
+        + "container knows are Escape 122 and 124 — every other format measured against this reader states "
         + "one frame a chunk.");
 
     var chunkCount = header.HighestChunkIndex + 1;
