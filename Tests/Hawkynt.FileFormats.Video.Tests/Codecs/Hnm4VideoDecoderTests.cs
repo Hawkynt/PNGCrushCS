@@ -112,4 +112,47 @@ public sealed class Hnm4VideoDecoderTests {
     Assert.That(decoder.TryDecode(_Chunk("IU", [0x40, 4, 0, 0x80]), out var frame), Is.True);
     Assert.That(frame.PixelData, Is.EqualTo(key.PixelData));
   }
+  [Test]
+  [Category("Unit")]
+  public void IvIsRefusedByNameWithoutChangingReferences() {
+    var decoder = Hnm4VideoDecoder.Create(_Stream(0x40));
+    decoder.TryDecode(_Key(), out var key);
+    Assert.That(Assert.Throws<NotSupportedException>(() => decoder.TryDecode(_Chunk("IV", [0]), out _))!.Message,
+      Does.Contain("IV"));
+    decoder.TryDecode(new(0, ReadOnlyMemory<byte>.Empty), out var repeat);
+    Assert.That(repeat.PixelData, Is.EqualTo(key.PixelData));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void KeyFrameAfterDeltaReinitializesBothReferences() {
+    var decoder = Hnm4VideoDecoder.Create(_Stream(0x40));
+    decoder.TryDecode(_Key(), out var key);
+    decoder.TryDecode(_Chunk("IU", [0, 9, 10, 0x80]), out _);
+    decoder.TryDecode(_Key(), out _);
+    decoder.TryDecode(_Chunk("IU", [0x80]), out var frame);
+    Assert.That(frame.PixelData, Is.EqualTo(key.PixelData));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void PaletteRangeWrapsAndPreviouslyReturnedFrameIsIndependent() {
+    var decoder = Hnm4VideoDecoder.Create(_Stream(0x4a));
+    decoder.TryDecode(_Chunk("PL", [255, 2, 1, 2, 3, 4, 5, 6, 255, 255], 128), out _);
+    decoder.TryDecode(_Key(), out var frame);
+    Assert.That(frame.Palette!.AsSpan(255 * 3, 3).ToArray(), Is.EqualTo(new byte[] { 1, 2, 3 }));
+    Assert.That(frame.Palette.AsSpan(0, 3).ToArray(), Is.EqualTo(new byte[] { 4, 5, 6 }));
+    decoder.TryDecode(_Chunk("PL", [0, 1, 9, 9, 9], 128), out _);
+    Assert.That(frame.Palette.AsSpan(0, 3).ToArray(), Is.EqualTo(new byte[] { 4, 5, 6 }));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void InvalidDeltaDoesNotPartiallyMutateTheReferenceBuffers() {
+    var decoder = Hnm4VideoDecoder.Create(_Stream(0x40));
+    decoder.TryDecode(_Key(), out var key);
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(_Chunk("IU", [0, 9, 10, 0x20, 10]), out _));
+    decoder.TryDecode(_Chunk("IU", [0x80]), out var frame);
+    Assert.That(frame.PixelData, Is.EqualTo(key.PixelData));
+  }
 }
