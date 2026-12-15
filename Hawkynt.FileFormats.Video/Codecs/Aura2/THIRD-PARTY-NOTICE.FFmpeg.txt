@@ -1,0 +1,11 @@
+Aura 2 decoder adapted from FFmpeg, libavcodec/aura.c.
+https://ffmpeg.org/doxygen/trunk/aura_8c_source.html
+
+The upstream file has no individual copyright author notice.
+It is part of FFmpeg, licensed under the GNU Lesser General Public
+License, version 2.1 or (at your option) any later version.
+FFmpeg is distributed WITHOUT ANY WARRANTY; without even the implied
+warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+This managed conversion is distributed under LGPL-3.0-or-later.
+The encoder is an independently derived inverse of the packet syntax.
