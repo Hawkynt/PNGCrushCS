@@ -77,6 +77,34 @@ public sealed class Aura2VideoTests {
         Assert.Fail($"Sample {i}: {pixels[i]} became {actual[i]}.");
   }
 
+  [TestCase("Salma Hayek in Ugly Betty.avi")]
+  [TestCase("family guy raiders of the lost ark parody.avi")]
+  [Category("ExternalTool")]
+  [Category("Conformance")]
+  public void PublishedCorpusMatchesFFmpeg(string name) {
+    var root = Environment.GetEnvironmentVariable("AUR2_SAMPLES");
+    if (string.IsNullOrWhiteSpace(root))
+      Assert.Inconclusive("Set AUR2_SAMPLES to the directory containing the two AVI files from samples.ffmpeg.org/V-codecs/AUR2/.");
+    var path = Path.Combine(root!, name);
+    if (!File.Exists(path))
+      Assert.Inconclusive($"Missing corpus file: {path}");
+    Hawkynt.FileFormats.Video.Tests.FFmpegOracle.RequireAvailable();
+    var file = new FileInfo(path);
+    var frames = VideoFormatRegistry.DecodeFrames(file).Select(f => f.Image).ToArray();
+    Assert.That(frames, Is.Not.Empty);
+    var width = frames[0].Width;
+    var height = frames[0].Height;
+    var bytes = checked(width * height * 2);
+    var (decoded, detail, expected) = Hawkynt.FileFormats.Video.Tests.FFmpegOracle.TryDecodePicturesAs(
+      path, width, height, frames.Length, "yuv422p", bytes);
+    Assert.That(decoded, Is.True, detail);
+    for (var i = 0; i < frames.Length; ++i) {
+      Assert.That(frames[i].Format, Is.EqualTo(PixelFormat.Yuv422P8));
+      Assert.That(frames[i].PixelData.AsSpan().SequenceEqual(expected.AsSpan(i * bytes, bytes)), Is.True,
+        $"{name}: frame {i}");
+    }
+  }
+
   [Test]
   [Category("Unit")]
   public void GridSamplesSurviveAviAndSeek() {
