@@ -41,7 +41,28 @@ and four zero bytes. Dimensions must remain constant. Raw tiles occupy
 start at 0x1040 and end at 0x4c40. Compressed data starts at 0x1050 with a
 BE16 count of two-byte tokens; each group of up to 16 tokens has a
 two-byte flags word. Token framing must fit within the record. The
-compression semantics are not implemented by this container.
+compression semantics belong to the separate picture decoder.
+
+## Picture decoding subset
+
+The scdtools observations describe row-major tiles, each 8 rows of 4 bytes,
+high nibble before low nibble; the palette consists of big-endian words
+with red in bits 1–3, green in 5–7 and blue in 9–11. The scdtools RGB24
+export scales each masked four-bit component by 17 (0–238); this convention
+is used until NihAV comparison establishes whether its expansion differs.
+
+For sarc20 tokens, flags are consumed most-significant bit first. A clear
+flag denotes two literal bytes. A set flag and token below 0x8000 denotes
+a repeated low byte, twice the high byte plus two bytes. A token in
+0x8000–0xbfff references an absolute even output position (bits 4–13
+times two) for twice the low nibble plus four bytes. Only copies entirely
+within the already reconstructed picture are supported. The source does
+not establish the meaning of out-of-range references or 0xc000–0xffff
+tokens; refuse those explicitly rather than substitute black pixels.
+The reconstructed tile size must match exactly. Neither trailing
+compressed padding nor unused bits in the last flags word are decoded.
+Each packet carries its own palette, including changes between frames.
+This subset has no claim of external oracle parity.
 
 ## Container contract
 
@@ -83,13 +104,14 @@ no claim of compatibility with an arbitrary new clip or disc image.
 - Given the reader's packets, when remuxed and read again, then bytes and
   timing are preserved for the supported zero-padding layout.
 - Given a generic BIN of zero bytes, when probed, then it is not claimed.
+- Given raw or supported sarc20 tile bytes, when decoded, then RGB pixels use the palette of that packet in raster order; unsupported token modes fail by name.
 
 ## Verification still required
 
 Run NihAV against real files for all four layouts; confirm rate, packet
 boundaries, palette expansion, PCM sample conversion, key-frame semantics
-and the short/long identification heuristic. Implement and independently
-verify the tile/palette decoder and any required audio decoder before
-claiming viewer playback or conversion. The issue's game-authoring
+and the short/long identification heuristic. Independently verify the supported tile/palette decoder, establish and
+implement the unresolved sarc20 token modes and any required audio decoder
+before claiming complete viewer playback or conversion. The issue's game-authoring
 restriction remains in force. Constructed packet tests are not oracle
 verification.
