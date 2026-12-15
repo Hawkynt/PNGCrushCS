@@ -8,6 +8,7 @@ namespace FileFormat.EligeFx;
 
 /// <summary>Reassembles ordinary FX coded packets without re-encoding the animation.</summary>
 /// <remarks>No external tool has verified the output. Update masks and pixel encoding are unsupported.</remarks>
+[VerifiedBy(ConformanceOracle.None)]
 public sealed class EligeFxWriter : IVideoContainerWriter<EligeFxWriter> {
 
   private readonly MemoryStream _output = new();
@@ -58,8 +59,9 @@ public sealed class EligeFxWriter : IVideoContainerWriter<EligeFxWriter> {
     if (packet.StreamIndex != 0)
       throw new InvalidDataException("FX has only stream zero.");
     if (packet.PresentationTimestamp.HasValue || packet.DecodeTimestamp.HasValue || packet.Duration.HasValue
+        || packet.IsKeyFrame || packet.Fragments.Count != 1 || packet.Fragments[0] != 0
         || !packet.ContainerPrivateData.IsEmpty)
-      throw new NotSupportedException("FX cannot store explicit packet timing or additional framing metadata.");
+      throw new NotSupportedException("FX cannot store explicit packet timing, key-frame flags or additional framing metadata.");
     if (EligeFxFraming.FrameLength(packet.Data.Span) != packet.Data.Length)
       throw new InvalidDataException("An FX packet must contain exactly one complete frame.");
 

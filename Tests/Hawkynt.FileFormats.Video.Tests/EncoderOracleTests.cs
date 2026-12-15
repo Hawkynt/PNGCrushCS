@@ -52,6 +52,52 @@ namespace Hawkynt.FileFormats.Video.Tests;
 [Category("Conformance")]
 public sealed class EncoderOracleTests {
 
+  [Test]
+  [Category("ExternalTool")]
+  public void EligeFxFixture_IsReadableByNihav() {
+    var executable = Environment.GetEnvironmentVariable("NIHAV_GAME_TOOL");
+    if (string.IsNullOrWhiteSpace(executable))
+      Assert.Inconclusive("Set NIHAV_GAME_TOOL to the na_game_tool 0.6.0 executable.");
+
+    FFmpegOracle.RequireAvailable();
+    const int width = 320, height = 200;
+    var stream = new MediaStreamInfo {
+      Index = 0,
+      Kind = MediaStreamKind.Video,
+      Codec = CodecTag.FromCharacters("fx  "),
+      Width = width,
+      Height = height,
+      BitsPerPixel = 8,
+    };
+
+    // Palette entry one is black; the common plane fills all four VGA planes.
+    byte[] frame = [0x30, 1, 1, 0, 0, 0, 0x25, 0x12, 0x7F, 0x3E, 1, 0];
+    var directory = Directory.CreateTempSubdirectory("fxoracle");
+    try {
+      var input = Path.Combine(directory.FullName, "fixture.mov");
+      var output = Path.Combine(directory.FullName, "fixture.avi");
+      File.WriteAllBytes(input, VideoIO.Mux<FileFormat.EligeFx.EligeFxWriter>([stream], [new CodedPacket(0, frame)]));
+      var start = new System.Diagnostics.ProcessStartInfo(executable!) { UseShellExecute = false };
+      foreach (var argument in new[] { "-f", "fx", input, output })
+        start.ArgumentList.Add(argument);
+
+      using var process = System.Diagnostics.Process.Start(start)
+        ?? throw new InvalidOperationException("Could not start na_game_tool.");
+      if (!process.WaitForExit(60_000)) {
+        process.Kill(entireProcessTree: true);
+        Assert.Fail("na_game_tool did not finish in 60 seconds.");
+      }
+
+      Assert.That(process.ExitCode, Is.Zero, "na_game_tool rejected the provisional fixture.");
+      var (decoded, diagnostic, pixels) = FFmpegOracle.TryDecodePicturesAs(
+        output, width, height, 1, "rgb24", width * height * 3);
+      Assert.That(decoded, Is.True, diagnostic);
+      Assert.That(pixels, Is.EqualTo(new byte[width * height * 3]));
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
   [TestCase(8, 3, "bayer_gbrg8")]

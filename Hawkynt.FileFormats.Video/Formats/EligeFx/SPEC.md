@@ -36,7 +36,11 @@ Opcode 24 introduces an update mask. Its length codes overlap normal opcodes, in
 - Given a palette change or an empty frame, when enumerated, then keep it with its frame, without interpreting pixel data.
 - Given a cut operand or missing terminator, when enumerated, then deliver earlier complete frames and throw InvalidDataException at the damaged frame.
 - Given an update mask, when enumerated, then report NotSupportedException naming the mask.
-- Given packets and their original stream header, when remuxed, then reproduce all header and packet bytes with a corrected file length. Reject extra streams, other codecs, malformed packet framing and explicit timing, which cannot be stored.
+- Given packets and their original stream header, when remuxed, then reproduce all header and packet bytes with a corrected file length. Reject extra streams, other codecs, malformed packet framing and explicit timing/key-frame flags, which cannot be stored.
 - Given a different signature, when probed, then do not claim the file.
 
 The packet writer is a fixture/remux tool, not a pixel encoder. Synthetic headers use zero for unspecified fields, which is not yet oracle-verified. No decoder or encoder for the RLE pictures is claimed. Real-file frame boundaries, mask syntax, exact palette semantics, timing, unknown header fields and viewer playback/conversion remain open. No external oracle claim is made.
+
+## Running the independent check
+
+Set `NIHAV_GAME_TOOL` to the built na_game_tool 0.6.0 executable and make FFmpeg available. `EncoderOracleTests.EligeFxFixture_IsReadableByNihav` writes one synthetic common-plane frame, asks NihAV to convert it to AVI and checks the resulting RGB24 picture. This is a proposed test vector, not captured oracle output; the check has not yet been executed.

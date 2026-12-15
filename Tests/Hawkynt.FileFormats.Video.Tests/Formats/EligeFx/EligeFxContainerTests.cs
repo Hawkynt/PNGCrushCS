@@ -58,7 +58,7 @@ public sealed class EligeFxContainerTests {
   [Test]
   [Category("Unit")]
   public void GivenMask_WhenWalked_ThenUnsupportedSyntaxIsNamed() {
-    var container = EligeFxContainer.FromBytes(_File([0x24, 0]));
+    var container = EligeFxContainer.FromBytes(_File(new byte[] { 0x24, 0 }));
     Assert.That(() => EligeFxContainer.ReadPackets(container).ToArray(),
       Throws.TypeOf<NotSupportedException>().With.Message.Contains("mask"));
   }
@@ -66,11 +66,12 @@ public sealed class EligeFxContainerTests {
   [Test]
   [Category("Unit")]
   public void GivenInvalidPacketOrExtraStream_WhenMuxed_ThenRefuse() {
-    var stream = EligeFxContainer.Streams(EligeFxContainer.FromBytes(_File([0]))).Single();
+    var stream = EligeFxContainer.Streams(EligeFxContainer.FromBytes(_File(new byte[] { 0 }))).Single();
     Assert.Throws<NotSupportedException>(() => EligeFxWriter.Create([stream, stream], VideoMetadata.Empty));
     var writer = EligeFxWriter.Create([stream], VideoMetadata.Empty);
     Assert.Throws<InvalidDataException>(() => writer.WritePacket(new(0, new byte[] { 0, 0 })));
     Assert.Throws<NotSupportedException>(() => writer.WritePacket(new(0, new byte[] { 0 }, PresentationTimestamp: 1)));
+    Assert.Throws<NotSupportedException>(() => writer.WritePacket(new(0, new byte[] { 0 }, IsKeyFrame: true)));
   }
 
   private static byte[] _File(params byte[][] frames) {
