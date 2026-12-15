@@ -3,6 +3,7 @@ using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using FileFormat.Core;
 
 namespace FileFormat.Hnm4;
@@ -13,6 +14,7 @@ public sealed class Hnm4Container : IVideoContainerReader<Hnm4Container> {
   internal const int HeaderSize = 64;
   internal const int ChunkHeaderSize = 8;
   internal const int MaximumChunkSize = 0xffffff;
+  internal const int IndexDigestSize = 32;
   internal static readonly CodecTag VideoCodec = CodecTag.FromCharacters("HNM4");
   internal static readonly CodecTag AudioCodec = CodecTag.FromCharacters("HNMS");
 
@@ -56,7 +58,7 @@ public sealed class Hnm4Container : IVideoContainerReader<Hnm4Container> {
       FrameRate = new Rational(24, 1),
       DeclaredFrameCount = container.DeclaredFrameCount,
       CodecPrivateData = new byte[] { container.Width == 640 ? (byte)0x4a : (byte)0x40 },
-      ContainerPrivateData = container.Data[..HeaderSize],
+      ContainerPrivateData = _StreamPrivateData(container),
     };
     return !_ContainsSound(container) ? [video] : [video, new() {
       Index = 1,
@@ -116,13 +118,28 @@ public sealed class Hnm4Container : IVideoContainerReader<Hnm4Container> {
         ++frame;
     }
 
-    if (container.TableOffset > data.Length || frame != container.DeclaredFrameCount ||
+    if ((container.TableOffset != 0 && container.TableOffset >= data.Length) || frame != container.DeclaredFrameCount ||
         (container.DeclaredFileSize != 0 && container.DeclaredFileSize != data.Length))
       throw new InvalidDataException("HNM4 header size or frame count does not match the file.");
   }
 
   public static IEnumerable<CodedPacket> ReadPackets(Hnm4Container container, int streamIndex)
     => ReadPackets(container).Where(p => p.StreamIndex == streamIndex);
+
+  // TAB's internal layout is not documented. Keep its exact bytes and a digest of
+  // the preceding file so the writer can prove that reusing it is safe.
+  private static ReadOnlyMemory<byte> _StreamPrivateData(Hnm4Container container) {
+    var data = container.Data;
+    if (container.TableOffset == 0 || container.TableOffset >= data.Length)
+      return data[..HeaderSize];
+
+    var table = (int)container.TableOffset;
+    var result = new byte[checked(HeaderSize + IndexDigestSize + data.Length - table)];
+    data.Span[..HeaderSize].CopyTo(result);
+    SHA256.HashData(data.Span[..table]).CopyTo(result, HeaderSize);
+    data.Span[table..].CopyTo(result.AsSpan(HeaderSize + IndexDigestSize));
+    return result;
+  }
 
   private static int _PacketLimit(Hnm4Container container)
     => container.TableOffset == 0 ? container.Data.Length : (int)Math.Min(container.TableOffset, (uint)container.Data.Length);
