@@ -6295,3 +6295,8 @@ The [framing specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawk
 ## ATI VCR1
 
 Rung 1: FFmpeg vcr1.c (LGPL-2.1-or-later); [packet specification](Codecs/Vcr1.md). Native planar 4:1:0; constructed packet vectors and bounded luma round trip, AVI and independent FFmpeg comparison tests. No real-sample or external-tool measurement has been completed yet.
+
+
+### Auravision Aura 2
+
+Rung 1: FFmpeg `libavcodec/aura.c` (LGPL-2.1-or-later). Its per-packet signed table at offset 16, row seeds and modulo-256 reconstruction define the native planar output. The uniform-grid writer bounds native sample error by 15; the AVI oracle fixture compares three grid-aligned frames exactly. No executed oracle result or real-file measurement is claimed. Both AVI samples listed at https://samples.ffmpeg.org/V-codecs/AUR2/ remain to be compared frame-exactly.
