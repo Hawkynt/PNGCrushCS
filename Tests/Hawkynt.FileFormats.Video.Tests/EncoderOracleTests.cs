@@ -124,6 +124,43 @@ public sealed class EncoderOracleTests {
 
   [Test]
   [Category("ExternalTool")]
+  public void Vcr1AviRoundTripsReconstructedNativeSamplesThroughFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    const int width = 32, height = 12, bytes = width * height * 9 / 8;
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("VCR1"),
+      Width = width, Height = height, FrameRate = new Rational(25, 1), TimeBase = new Rational(1, 25),
+    };
+    var encoder = VideoFormatRegistry.CreateEncoder(stream);
+    var decoder = VideoFormatRegistry.CreateDecoder(encoder.DescribeStream());
+    var packets = new List<CodedPacket>();
+    var expected = new List<byte>();
+    var random = new Random(1424);
+    for (var i = 0; i < 3; ++i) {
+      var pixels = new byte[bytes];
+      random.NextBytes(pixels);
+      Assert.That(encoder.TryEncode(new RawImage {
+        Width = width, Height = height, Format = PixelFormat.Yuv410P8, PixelData = pixels,
+      }, i, out var packet), Is.True);
+      packets.Add(packet);
+      Assert.That(decoder.TryDecode(packet, out var frame), Is.True);
+      expected.AddRange(frame.PixelData);
+    }
+
+    var directory = Directory.CreateTempSubdirectory("vcr1");
+    try {
+      var path = Path.Combine(directory.FullName, "clip.avi");
+      File.WriteAllBytes(path, VideoIO.Mux<AviWriter>([encoder.DescribeStream()], packets));
+      var (decoded, output, pictures) = FFmpegOracle.TryDecodePicturesAs(path, width, height, 3, "yuv410p", bytes);
+      Assert.That(decoded, Is.True, output);
+      Assert.That(pictures, Is.EqualTo(expected.ToArray()));
+    } finally {
+      directory.Delete(true);
+    }
+  }
+
+  [Test]
+  [Category("ExternalTool")]
   public void Msa1AviRoundTripsNativeSamplesThroughFFmpeg() {
     FFmpegOracle.RequireAvailable();
     const int width = 32, height = 16, bytes = width * height * 3 / 2;
