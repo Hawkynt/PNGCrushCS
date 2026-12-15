@@ -114,17 +114,20 @@ internal static class XanthDcl {
     return table;
   }
 
-  private ref struct _Bits(ReadOnlySpan<byte> data) {
+  private ref struct _Bits {
+    private readonly ReadOnlySpan<byte> _data;
     private int _offset;
     private uint _buffer;
     private int _available;
 
+    public _Bits(ReadOnlySpan<byte> data) => this._data = data;
+
     public int Read(int count) {
       while (this._available < count) {
-        if (this._offset == data.Length)
+        if (this._offset == this._data.Length)
           throw new InvalidDataException("Xanth DCL picture ends before its terminating code.");
 
-        this._buffer |= (uint)data[this._offset++] << this._available;
+        this._buffer |= (uint)this._data[this._offset++] << this._available;
         this._available += 8;
       }
 
