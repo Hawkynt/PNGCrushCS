@@ -1,7 +1,10 @@
 using System;
 using System.Buffers.Binary;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text.Json;
 using FileFormat.Core;
 using FileFormat.Cfast;
 
@@ -104,5 +107,109 @@ public sealed class CfastContainerTests {
     BinaryPrimitives.WriteUInt32BigEndian(file.AsSpan(34), uint.MaxValue);
     var container = CfastContainer.FromBytes(file);
     Assert.Throws<InvalidDataException>(() => CfastContainer.ReadPackets(container).ToArray());
+  }
+
+  [TestCase("GUCF")]
+  [TestCase("STDY")]
+  [Category("ExternalTool")]
+  public void ConstructedFileAgreesWithLibrempegPacketOracle(string signature) {
+    var probe = _OraclePath();
+    var folder = Directory.CreateTempSubdirectory("cfast-oracle-");
+    try {
+      var path = Path.Combine(folder.FullName, "constructed.cft");
+      File.WriteAllBytes(path, _File(signature));
+      _CompareWithOracle(probe, path);
+    } finally {
+      folder.Delete(recursive: true);
+    }
+  }
+
+  [Test]
+  [Category("ExternalTool")]
+  public void RealCfastCorpusAgreesWithLibrempegPacketOracle() {
+    var probe = _OraclePath();
+    var corpus = Environment.GetEnvironmentVariable("CFAST_SAMPLES");
+    if (string.IsNullOrWhiteSpace(corpus) || !Directory.Exists(corpus))
+      Assert.Inconclusive("Set CFAST_SAMPLES to a directory of original CFT files.");
+
+    var paths = Directory.EnumerateFiles(corpus!)
+      .Where(static path => Path.GetExtension(path).Equals(".cft", StringComparison.OrdinalIgnoreCase))
+      .OrderBy(static path => path, StringComparer.Ordinal).ToArray();
+    Assert.That(paths, Is.Not.Empty);
+    var compared = 0;
+    foreach (var path in paths) {
+      var file = File.ReadAllBytes(path);
+      Assert.That(VideoFormatRegistry.Detect(file), Is.EqualTo(VideoFormat.Cfast), path);
+      if (file.AsSpan().StartsWith("LOCK"u8)) {
+        TestContext.Out.WriteLine($"{path}: LOCK is not supported by the Librempeg probe.");
+        continue;
+      }
+
+      _CompareWithOracle(probe, path);
+      ++compared;
+      Array.Clear(file, 0, Math.Min(16, file.Length));
+      Assert.That(VideoFormatRegistry.Detect(file), Is.Not.EqualTo(VideoFormat.Cfast), path);
+    }
+    Assert.That(compared, Is.GreaterThan(0), "No GUCF or STDY sample was compared.");
+  }
+
+  private static string _OraclePath() {
+    var path = Environment.GetEnvironmentVariable("LIBREMPEG_FFPROBE");
+    if (string.IsNullOrWhiteSpace(path))
+      Assert.Inconclusive("Set LIBREMPEG_FFPROBE to an ffprobe executable built from Librempeg.");
+    return path!;
+  }
+
+  private static void _CompareWithOracle(string probe, string path) {
+    var file = File.ReadAllBytes(path);
+    var stream = VideoFormatRegistry.ReadStreams(file).Single();
+    var packets = VideoFormatRegistry.ReadPackets(file).ToArray();
+    var start = new ProcessStartInfo(probe) {
+      UseShellExecute = false,
+      RedirectStandardOutput = true,
+      RedirectStandardError = true,
+    };
+    foreach (var argument in new[] {
+      "-v", "error", "-f", "cfast", "-show_streams", "-show_packets",
+      "-show_data_hash", "sha256", "-of", "json", path,
+    })
+      start.ArgumentList.Add(argument);
+
+    using var process = Process.Start(start) ?? throw new InvalidOperationException("Librempeg ffprobe failed to start.");
+    var output = process.StandardOutput.ReadToEndAsync();
+    var errors = process.StandardError.ReadToEndAsync();
+    if (!process.WaitForExit(60_000)) {
+      process.Kill(entireProcessTree: true);
+      Assert.Fail($"Librempeg ffprobe timed out: {path}");
+    }
+
+    Assert.That(process.ExitCode, Is.Zero, errors.GetAwaiter().GetResult());
+    using var document = JsonDocument.Parse(output.GetAwaiter().GetResult());
+    var reportedStream = document.RootElement.GetProperty("streams").EnumerateArray().Single();
+    var reportedPackets = document.RootElement.GetProperty("packets").EnumerateArray().ToArray();
+    Assert.Multiple(() => {
+      Assert.That(reportedStream.GetProperty("codec_name").GetString(), Is.EqualTo(stream.CodecId), path);
+      Assert.That(reportedStream.GetProperty("width").GetInt32(), Is.EqualTo(stream.Width), path);
+      Assert.That(reportedStream.GetProperty("height").GetInt32(), Is.EqualTo(stream.Height), path);
+      Assert.That(reportedStream.GetProperty("time_base").GetString(), Is.EqualTo("1/15"), path);
+      Assert.That(reportedStream.GetProperty("r_frame_rate").GetString(), Is.EqualTo("15/1"), path);
+      Assert.That(reportedStream.GetProperty("nb_frames").GetString(), Is.EqualTo(stream.DeclaredFrameCount?.ToString(System.Globalization.CultureInfo.InvariantCulture)), path);
+      Assert.That(reportedStream.GetProperty("duration_ts").GetInt64(), Is.EqualTo(stream.DeclaredFrameCount), path);
+      Assert.That(reportedPackets, Has.Length.EqualTo(packets.Length), path);
+    });
+
+    for (var i = 0; i < packets.Length; ++i) {
+      var ours = packets[i];
+      var theirs = reportedPackets[i];
+      var hash = "SHA256:" + Convert.ToHexString(SHA256.HashData(ours.Data.Span));
+      Assert.Multiple(() => {
+        Assert.That(theirs.GetProperty("stream_index").GetInt32(), Is.EqualTo(ours.StreamIndex), $"packet {i}: {path}");
+        Assert.That(theirs.GetProperty("pts").GetInt64(), Is.EqualTo(ours.PresentationTimestamp), $"packet {i}: {path}");
+        Assert.That(theirs.GetProperty("dts").GetInt64(), Is.EqualTo(ours.DecodeTimestamp), $"packet {i}: {path}");
+        Assert.That(theirs.GetProperty("duration").GetInt64(), Is.EqualTo(ours.Duration), $"packet {i}: {path}");
+        Assert.That(theirs.GetProperty("flags").GetString()!.Contains('K'), Is.EqualTo(ours.IsKeyFrame), $"packet {i}: {path}");
+        Assert.That(theirs.GetProperty("data_hash").GetString(), Is.EqualTo(hash).IgnoreCase, $"packet {i}: {path}");
+      });
+    }
   }
 }
