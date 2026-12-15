@@ -1,0 +1,31 @@
+# Flashpoint Noctropolis VID (version 2)
+
+Read-only container, as specified in #1264. All multibyte fields are little endian.
+
+Header: 15 bytes; VID followed by NUL, version byte 2, frame count (u16), width (u16), height (u16), regular frame delay (u16, in 1/60-second ticks), and an unidentified u16 preserved verbatim. Width, height and delay must be positive.
+
+Chunk boundaries:
+- 00: u16 frame delay/sync followed by width × height palette indices.
+- 01: u16 delay/sync, delta raster runs, terminated by zero (including after a full raster).
+- 02: 768 bytes of RGB DAC palette components; not a picture.
+- 03: u16 delay/sync, full raster runs; no terminator.
+- 04: same as 01 with a u16 starting row after delay/sync.
+- 7C: u16 sync, VOC time constant byte, u16 sample count, unsigned mono PCM bytes.
+- 7D: u16 sample count and PCM bytes; requires preceding 7C.
+- 14: end marker. Physical EOF at a chunk boundary also ends the walk.
+
+Run counts are the low seven bits. Low-bit commands carry that many literal pixels; high-bit commands skip pixels for delta frames or carry one fill value for full RLE frames. Runs cannot exceed the remaining raster. Zero terminates delta frames only. Unknown chunk types and truncated chunks are refused rather than guessed. No on-disk seek index is defined.
+
+Video packets carry complete typed chunks, including palettes, with picture timestamps on a 1/60 time base and nominal duration equal to header delay. Palette packets have no duration or timestamp. Raster independence alone does not guarantee independent color reproduction; key-frame flags are conservative. Nonzero per-frame sync values are retained; their exact timing semantics are not established. Audio packets carry PCM payload only; sample rate is 1000000 / (256 - time constant), timestamps count samples. Audio rate changes are refused. Header frame count is checked against picture chunks. No decoder or writer is implied by demux support.
+
+## Observable behavior
+
+Given a version-2 header and all known chunk kinds, when demuxed, then frame count, dimensions, nominal time base, chunk boundaries, palette data and PCM sample positions are preserved. Given invalid signature/version, truncated chunks, raster overruns or unknown types, then probe rejects the signature or the reader refuses the malformed data. Given a palette update, then it does not increment the picture count.
+
+## Evidence
+
+- [MultimediaWiki](https://wiki.multimedia.cx/index.php/Noctropolis_VID): layout and run semantics.
+- [ScummVM Access player](https://github.com/scummvm/scummvm/blob/master/engines/access/video/movie_decoder.cpp) and [chunk IDs](https://github.com/scummvm/scummvm/blob/master/engines/access/video/movie_decoder.h): GPL-3.0-or-later, behavioral reference only; clarifies 60 Hz delay and end marker. No code copied.
+- [ScummVM demos](https://www.scummvm.org/demos/): two Noctropolis demos listed; actual VID files not extracted or tested here.
+
+Constructed fixtures are specification-derived, not captured oracle output. Real-file and independent playback validation remain open. Other VID formats and versions, muxing (explicitly read-only scope), and pixel decoding are not supported by this container.
