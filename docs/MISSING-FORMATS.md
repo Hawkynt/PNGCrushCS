@@ -823,7 +823,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Death Rally HAF | Container | `.haf` | demux + mux | missing | low | [#1233](https://github.com/Hawkynt/PNGCrushCS/issues/1233) |
 | Defcon 5 VID | Container | `defcon5` | demux + mux | missing | low | [#1234](https://github.com/Hawkynt/PNGCrushCS/issues/1234) |
 | Delphine Software International CIN | Container | `.cin` | demux + mux | missing | low | [#1236](https://github.com/Hawkynt/PNGCrushCS/issues/1236) |
-| Digital Integration Q3 (Hind) | Container | `.q3` | demux + mux | missing | low | [#1239](https://github.com/Hawkynt/PNGCrushCS/issues/1239) |
+| Digital Integration Q3 (Hind) | Container | `.q3` | demux + mux | partial — provisional packet framing and remux; oracle and viewer not verified | low | [#1239](https://github.com/Hawkynt/PNGCrushCS/issues/1239) |
 | Digital Pictures SGA | Container | `.sga` | demux + mux | missing | low | [#1240](https://github.com/Hawkynt/PNGCrushCS/issues/1240) |
 | Discworld II BMV | Container | `.bmv` | demux + mux | missing | low | [#1242](https://github.com/Hawkynt/PNGCrushCS/issues/1242) |
 | Disney Animation Studio CFAST | Container | `.cft` | demux + mux | missing | low | [#1244](https://github.com/Hawkynt/PNGCrushCS/issues/1244) |
