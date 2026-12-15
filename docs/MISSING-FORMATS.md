@@ -887,7 +887,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Makh-Shevet SMA | Container | `.sma` | demux + mux | missing | low | [#1318](https://github.com/Hawkynt/PNGCrushCS/issues/1318) |
 | Manic Karts AMF | Container | `.amf` | demux + mux | missing | low | [#1319](https://github.com/Hawkynt/PNGCrushCS/issues/1319) |
 | Metal Gear Solid: The Twin Snakes VP3 container | Container | `MGS VP3` | demux + mux | missing | low | [#1320](https://github.com/Hawkynt/PNGCrushCS/issues/1320) |
-| Microcosm CA2 | Container | `.ca2` | demux + mux | missing | low | [#1321](https://github.com/Hawkynt/PNGCrushCS/issues/1321) |
+| Microcosm CA2 | Container | `.ca2` | demux + mux | partial | low | [#1321](https://github.com/Hawkynt/PNGCrushCS/issues/1321) |
 | Microids GRN | Container | `.grn` | demux + mux | missing | low | [#1322](https://github.com/Hawkynt/PNGCrushCS/issues/1322) |
 | Microsoft Xbox XMV | Container | `.xmv` | demux + mux | missing | low | [#1323](https://github.com/Hawkynt/PNGCrushCS/issues/1323) |
 | Midnight Raiders JOE/CMD (Sega CD) | Container | `.joe`, `.cmd` | demux + mux | missing | low | [#1324](https://github.com/Hawkynt/PNGCrushCS/issues/1324) |

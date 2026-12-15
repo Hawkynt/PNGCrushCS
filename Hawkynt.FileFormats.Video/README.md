@@ -52,6 +52,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [ISO Base Media / MP4 / QuickTime](https://en.wikipedia.org/wiki/ISO_base_media_file_format) | `Mp4` | `.mp4`, `.m4v`, `.mov`, `.qt`, `.3gp`, `.3g2`, `.m4a` | ✅ | ✅ | ffmpeg | [MP4RA](https://mp4ra.org/) / [Apple QuickTime File Format](https://developer.apple.com/documentation/quicktime-file-format) |
 | [Matroska](https://en.wikipedia.org/wiki/Matroska) / [WebM](https://www.webmproject.org/) | `Matroska` | `.mkv`, `.mka`, `.mks`, `.mk3d`, `.webm` | ✅ | ✅ | ffmpeg | [Matroska elements](https://www.matroska.org/technical/elements.html) / [WebM container](https://www.webmproject.org/docs/container/) |
 | [IVF](https://wiki.multimedia.cx/index.php/IVF) | `Ivf` | `.ivf` | ✅ | ✅ | none | [MultimediaWiki IVF](https://wiki.multimedia.cx/index.php/IVF) |
+| [Microcosm CA2](https://wiki.multimedia.cx/index.php/CA2) | `Ca2` | `.ca2` | ✅ | ✅ | none | [CA2 format notes](https://codecs.multimedia.cx/2024/09/) |
 | [H.264 Annex B byte stream](https://en.wikipedia.org/wiki/Advanced_Video_Coding) | `H264Video` | `.264`, `.h264`, `.avc`, `.x264` | ✅ | ✅ | none | [ITU-T H.264](https://www.itu.int/rec/T-REC-H.264) |
 | [H.265 / HEVC Annex B byte stream](https://en.wikipedia.org/wiki/High_Efficiency_Video_Coding) | `H265Video` | `.265`, `.h265`, `.hevc`, `.x265` | ✅ | ✅ | none | [ITU-T H.265](https://www.itu.int/rec/T-REC-H.265) |
 | [H.266 / VVC Annex B byte stream](https://en.wikipedia.org/wiki/Versatile_Video_Coding) | `VvcVideo` | `.vvc`, `.266`, `.h266` | ✅ | ✅ | none | [ITU-T H.266](https://www.itu.int/rec/T-REC-H.266) |
@@ -494,6 +495,8 @@ Every public and protected member of all 729 types, generated from the built ass
 | `FrameworkExtensions.Backports` | Framework backports used by the package. |
 
 ## ⚠️ Limitations
+
+- Microcosm CA2 (`Ca2`, [#1321](https://github.com/Hawkynt/PNGCrushCS/issues/1321)) is provisional packet-level support only. No signature, fixed playback cadence, embedded audio, palette updates or index are documented. The original BRG palette and frame prefixes are required for packet-copy muxing. The size field is interpreted as payload length and its byte order is inferred from record boundaries; ambiguous framing is refused. No scalable-RLE decoder or encoder is registered, so viewer playback and conversion are not supported. The public sample is listed but has not been retrieved or compared against NihAV. See the [CA2 specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/ca2-container-spec.md).
 
 - Metadata crosses a remux only where the destination container has somewhere to put it. AVI, Matroska, MP4, ASF, RealMedia, RPL, FLV and Ogg write it back; the raw byte streams and most of the game formats have no metadata area at all and drop it, which is a property of those formats rather than of this package. Ogg carries the fields its comment headers define and not a duration, which it states as the granule position of its last page instead.
 - Mux support is packet-level remuxing, not codec transcoding. A writer may require container-specific stream description bytes, timing geometry, fragment offsets, or packet-private state when those cannot be reconstructed from coded payload alone.

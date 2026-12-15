@@ -131,7 +131,7 @@ public sealed class Ca2Container : IVideoContainerReader<Ca2Container> {
       return false;
     var next = payloadAt + size;
     // A cut immediately after the payload or in the next marker is reported by the next walk step.
-    return data.Length - next switch {
+    return (data.Length - next) switch {
       0 => true,
       1 => data[next] == 0,
       _ => data[next] == 0 && data[next + 1] == 0,
