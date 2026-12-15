@@ -19,10 +19,16 @@ public sealed class SgaContainer : IVideoContainerReader<SgaContainer> {
 
   private readonly ReadOnlyMemory<byte> _data;
   private readonly bool _sectorized;
+  private readonly bool _indexed;
 
   private SgaContainer(ReadOnlyMemory<byte> data) {
     if (data.Length < HeaderSize)
       throw new InvalidDataException("SGA media header is truncated.");
+    this._indexed = _HasIndexedStart(data.Span);
+    if (this._indexed) {
+      this._data = data;
+      return;
+    }
     if (!IsAudio(data.Span[0]) && !IsVideo(data.Span[0]))
       throw new NotSupportedException($"SGA initial chunk/sector type 0x{data.Span[0]:X2} is unsupported (including indexed overlapping sectors).");
 
@@ -35,6 +41,8 @@ public sealed class SgaContainer : IVideoContainerReader<SgaContainer> {
   public static string[] FileExtensions => [".sga"];
 
   public static bool? MatchesSignature(ReadOnlySpan<byte> header) {
+    if (_HasIndexedStart(header))
+      header = header[2..];
     if (header.Length < HeaderSize || !IsAudio(header[0]) && !IsVideo(header[0]) || header[1] > 1)
       return null;
     if (ChunkSize(header) <= HeaderSize)
@@ -127,7 +135,74 @@ public sealed class SgaContainer : IVideoContainerReader<SgaContainer> {
 
   private static int _SectorRemaining(int at) => _SECTOR_SIZE - at % _SECTOR_SIZE;
 
+  private static bool _HasIndexedStart(ReadOnlySpan<byte> data)
+    => data.Length >= HeaderSize + 2 && (data[0] & 15) == 0 && data[0] != 0 && data[1] == 0
+       && (IsVideo(data[2]) || IsAudio(data[2]) || data[2] is 0xF0 or 0xF1 or 0xF2)
+       && data[3] <= 1;
+
+  private IEnumerable<ReadOnlyMemory<byte>> _IndexedChunks() {
+    var pending = new (byte[]? Data, int Written)[16];
+    var data = this._data;
+    var at = 0;
+    while (at < data.Length) {
+      var available = Math.Min(_SECTOR_SIZE, data.Length - at);
+      if (available < 2)
+        throw new InvalidDataException("Truncated indexed SGA sector header.");
+      var sector = data.Slice(at, available);
+      at += available;
+      var marker = BinaryPrimitives.ReadUInt16BigEndian(sector.Span);
+      if (marker == 0)
+        continue;
+      var index = marker >> 12;
+      var remaining = marker & 0xFFF;
+      if (index == 0)
+        throw new InvalidDataException("Indexed SGA sector has a zero chunk index.");
+
+      var (chunk, written) = pending[index];
+      if (remaining == 0) {
+        if (chunk != null)
+          throw new InvalidDataException($"SGA chunk index {index} was reused before completion.");
+        if (available < HeaderSize + 2)
+          throw new InvalidDataException("Truncated indexed SGA chunk header.");
+        var payload = sector[2..];
+        ValidateHeader(payload.Span);
+        var size = ChunkSize(payload.Span);
+        if (size <= payload.Length) {
+          yield return payload[..size];
+          continue;
+        }
+
+        chunk = new byte[size];
+        written = 0;
+      } else {
+        if (chunk == null)
+          throw new InvalidDataException($"SGA continuation for inactive chunk index {index}.");
+        if (remaining != Math.Min(chunk.Length - written, _SECTOR_SIZE - 2))
+          throw new InvalidDataException($"Invalid SGA continuation count for chunk index {index}.");
+      }
+
+      var count = Math.Min(chunk.Length - written, available - 2);
+      sector.Span.Slice(2, count).CopyTo(chunk.AsSpan(written));
+      written += count;
+      if (written == chunk.Length) {
+        pending[index] = default;
+        yield return chunk;
+      } else {
+        pending[index] = (chunk, written);
+      }
+    }
+
+    if (pending.Any(p => p.Data != null))
+      throw new InvalidDataException("Truncated indexed SGA chunk at end of file.");
+  }
+
   private IEnumerable<ReadOnlyMemory<byte>> _Chunks() {
+    if (this._indexed) {
+      foreach (var chunk in this._IndexedChunks())
+        yield return chunk;
+      yield break;
+    }
+
     var at = 0;
     var data = this._data;
     while (at < data.Length) {
