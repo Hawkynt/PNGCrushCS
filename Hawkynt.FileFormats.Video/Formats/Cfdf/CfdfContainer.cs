@@ -134,6 +134,8 @@ public sealed class CfdfContainer : IVideoContainerReader<CfdfContainer> {
     ReadOnlyMemory<byte> firstPalette = default;
     var width = 0;
     var height = 0;
+    var originX = 0;
+    var originY = 0;
     long timestamp = 0;
     var segment = 0;
     while (true) {
@@ -149,8 +151,12 @@ public sealed class CfdfContainer : IVideoContainerReader<CfdfContainer> {
       var ht = _U16(h, 0x870, bigEndian);
       if (w == 0 || ht == 0 || w > 2048 || ht > 2048)
         throw new InvalidDataException("CFDF movie canvas dimensions are invalid.");
-      if (width != 0 && (width != w || height != ht))
-        throw new NotSupportedException("CFDF movie changes segment canvas dimensions.");
+      var x = _U16(h, 0x24, bigEndian);
+      var y = _U16(h, 0x26, bigEndian);
+      if (width != 0 && (width != w || height != ht || originX != x || originY != y))
+        throw new NotSupportedException("CFDF movie changes segment canvas dimensions or origin.");
+      originX = x;
+      originY = y;
 
       width = w;
       height = ht;
@@ -245,11 +251,20 @@ public sealed class CfdfContainer : IVideoContainerReader<CfdfContainer> {
         for (var i = 0; i < (int)count; ++i) {
           var entry = h.Slice(0x7c + i * 46, 46);
           var image = _Resource(resources, segment + (long)_U32(entry, 0x10), 0x428);
-          var logic = _Resource(resources, segment + (long)_U32(entry, 0x14), 0x2b).Span;
-          if (!_HasKind(image.Span, "PETS"u8) || !_HasKind(logic, "MRFM"u8))
-            throw new InvalidDataException("CFDF D5 frame references a resource other than STEP or MFRM.");
-          if ((logic[0x1e] & 0x11) != 0 || logic[0x2a] != 0)
-            throw new NotSupportedException("CFDF D5 frame sound trigger or hold scheduling is not supported.");
+          if (!_HasKind(image.Span, "PETS"u8))
+            throw new InvalidDataException("CFDF D5 frame does not reference STEP.");
+          var duration = floor;
+          var logicId = _U32(entry, 0x14);
+          if (logicId != 0) {
+            var logic = _Resource(resources, segment + (long)logicId, 0x2b).Span;
+            if (!_HasKind(logic, "MRFM"u8))
+              throw new InvalidDataException("CFDF D5 frame descriptor does not reference MFRM.");
+            if (_U16(logic, 0x18) is not (0 or 6) || (logic[0x1e] & 0x11) != 0 || logic[0x2a] != 0
+              || (logic.Length > 0x3a && logic[0x3a] != 0) || (logic.Length > 0x4a && logic[0x4a] != 0)
+              || (logic.Length >= 0x5e && _U32(logic, 0x5a) != 0))
+              throw new NotSupportedException("CFDF D5 interactive frame action, sound trigger or hold scheduling is not supported.");
+            duration = Math.Max(floor, _Ticks(_U32(logic, 0x1a), 0));
+          }
 
           var w = _U16(image.Span, 0x22);
           var ht = _U16(image.Span, 0x20);
@@ -260,7 +275,6 @@ public sealed class CfdfContainer : IVideoContainerReader<CfdfContainer> {
 
           width = w;
           height = ht;
-          var duration = Math.Max(floor, _Ticks(_U32(logic, 0x1a), 0));
           frames.Add(new(0, image, timestamp, timestamp, duration, frames.Count == 0));
           timestamp += duration;
         }
@@ -278,7 +292,10 @@ public sealed class CfdfContainer : IVideoContainerReader<CfdfContainer> {
         if (_U16(h, 0x1c) != 0 || _U32(h, 0x222) != 0)
           throw new NotSupportedException("CFDF D5 theme playlist scheduling is not supported.");
       } else if (_HasKind(h, "GRTM"u8)) {
-        throw new NotSupportedException("CFDF D5 cue resource MTRG is not supported.");
+        _RequireLength(h, 24);
+        foreach (var value in h[24..])
+          if (value != 0)
+            throw new NotSupportedException("CFDF D5 non-empty cue resource MTRG is not supported.");
       }
     }
   }
