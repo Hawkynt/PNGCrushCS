@@ -49,6 +49,28 @@ public sealed class VideoServiceTests {
     => VideoFormatRegistry.DecodeFrames(new FileInfo(file.FullName)).Select(static f => f.Image.ToRgb24()).ToList();
 
   [Test]
+  public void Vid1IsRecognisedButNotMisroutedToAnMpegDecoder() {
+    using var scratch = new ScratchFolder("video-vid1");
+    byte[] file = [
+      0x56, 0x49, 0x44, 0x31, 0, 0, 0, 8, // VID1
+      0x48, 0x45, 0x41, 0x44, 0, 0, 0, 42, 0, 0, 0, 0, // HEAD
+      0x56, 0x49, 0x44, 0x48, 0, 0, 0, 30, // VIDH
+      0, 0, 0, 0, 1, 64, 0, 240, 0, 0, 0, 1,
+      0, 0, 0, 0, 0, 0, 0, 30, 0, 1,
+    ];
+    var source = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.vid"));
+    File.WriteAllBytes(source.FullName, file);
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.avi"));
+    Assert.Multiple(() => {
+      Assert.That(VideoService.Extensions, Does.Contain(".vid"));
+      Assert.That(VideoService.HasVideoHeader(file), Is.True);
+      Assert.That(VideoService.Open(source), Is.Null);
+      Assert.That(VideoService.Convert(source, VideoFormat.Avi, null, target, overwrite: false).Succeeded, Is.False);
+      Assert.That(File.Exists(target.FullName), Is.False);
+    });
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
