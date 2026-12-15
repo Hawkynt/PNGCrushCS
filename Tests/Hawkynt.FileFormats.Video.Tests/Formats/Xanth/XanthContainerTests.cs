@@ -44,6 +44,7 @@ public sealed class XanthContainerTests {
     var packets = XanthContainer.ReadPackets(container).ToArray();
     Assert.Multiple(() => {
       Assert.That(XanthContainer.MatchesSignature(file), Is.True);
+      Assert.That(VideoFormatRegistry.Detect(file), Is.EqualTo(VideoFormat.Xanth));
       Assert.That(stream.CodecId, Is.EqualTo("xanth"));
       Assert.That(stream.Width, Is.EqualTo(13));
       Assert.That(stream.Height, Is.EqualTo(1));
@@ -169,5 +170,9 @@ public sealed class XanthContainerTests {
     Assert.Throws<InvalidDataException>(() => writer.WritePacket(packet with { PresentationTimestamp = 1 }));
     Assert.Throws<InvalidDataException>(() => writer.WritePacket(packet with { StreamIndex = 1 }));
     Assert.Throws<InvalidDataException>(() => writer.WritePacket(packet with { ContainerPrivateData = default }));
+    Assert.Throws<InvalidDataException>(() => writer.WritePacket(packet with { Data = packet.Data[..^1] }));
+    writer.WritePacket(packet);
+    var result = XanthContainer.FromBytes(writer.Finish());
+    Assert.That(XanthContainer.ReadPackets(result).Single().Data.ToArray(), Is.EqualTo(_Picture));
   }
 }
