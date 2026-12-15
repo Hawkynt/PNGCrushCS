@@ -48,7 +48,7 @@ public sealed class XanthPictureCanvas {
     var width = XanthContainer.PictureWidth(attributes);
     var height = XanthContainer.PictureHeight(attributes);
     var (x, y) = XanthContainer.ReadPictureOrigin(packet, originSelector);
-    if (width <= 0 || height <= 0 || x > this._width - width || y > this._height - height)
+    if (width <= 0 || height <= 0 || x < 0 || y < 0 || x > this._width - width || y > this._height - height)
       throw new InvalidDataException("Xanth PIC rectangle is outside the canvas.");
     if (update == XanthPictureUpdate.Full) {
       if (x != 0 || y != 0 || width != this._width || height != this._height)
