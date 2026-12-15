@@ -78,6 +78,21 @@ public sealed class AmfContainerTests {
   }
 
   [Test]
+  public void GivenTwoPcmRecords_WhenDemuxed_ThenSampleClockIsCumulative() {
+    byte[] bytes = [1, 0, 1, 0, 1, 0, 2, 0, .. _Palette(),
+      .. Chunk(0x3d, 0, 0, 0, 0, 0, 0, 1, 2),
+      .. Chunk(0x3f, 64),
+      .. Chunk(0x3d, 0, 0, 0, 0, 0, 0, 3, 4, 5)];
+    var container = AmfContainer.FromBytes(bytes);
+    var streams = AmfContainer.Streams(container);
+    var packets = AmfContainer.ReadPackets(container).ToArray();
+    var audio = packets.Where(p => p.StreamIndex == 1).ToArray();
+    Assert.That(audio.Select(p => p.PresentationTimestamp), Is.EqualTo(new long?[] { 0, 2 }));
+    Assert.That(audio.Select(p => p.Duration), Is.EqualTo(new long?[] { 2, 3 }));
+    Assert.That(VideoIO.Mux<AmfWriter>(streams, packets), Is.EqualTo(bytes));
+  }
+
+  [Test]
   public void GivenUnsupportedStream_WhenCreatingWriter_ThenItIsRefusedByName() {
     var video = AmfContainer.Streams(AmfContainer.FromBytes(Fixture()))[0];
     var unsupported = new MediaStreamInfo { Index = 1, Kind = MediaStreamKind.Subtitle, Codec = CodecTag.FromCharacters("TEST") };

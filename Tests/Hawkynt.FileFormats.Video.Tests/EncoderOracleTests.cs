@@ -604,6 +604,49 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  [Test]
+  [Category("ExternalTool")]
+  public void AmfCityAudioAgreesWithNihav() {
+    var input = Environment.GetEnvironmentVariable("NIHAV_AMF_CITY_SAMPLE");
+    var executable = Environment.GetEnvironmentVariable("NIHAV_GAME_TOOL");
+    if (string.IsNullOrWhiteSpace(input) || !File.Exists(input) || string.IsNullOrWhiteSpace(executable))
+      Assert.Inconclusive("Set NIHAV_AMF_CITY_SAMPLE and NIHAV_GAME_TOOL for a C.I.T.Y. 2000 audio sample.");
+    FFmpegOracle.RequireAvailable();
+
+    var data = File.ReadAllBytes(input!);
+    var audio = VideoFormatRegistry.ReadStreams(data).Single(s => s.Kind == MediaStreamKind.Audio);
+    var packets = VideoFormatRegistry.ReadPackets(data, audio.Index).ToArray();
+    long sampleCount = 0;
+    foreach (var packet in packets) {
+      Assert.That(packet.PresentationTimestamp, Is.EqualTo(sampleCount));
+      Assert.That(packet.DecodeTimestamp, Is.EqualTo(sampleCount));
+      sampleCount += packet.Data.Length;
+    }
+    var expected = packets.SelectMany(p => p.Data.ToArray()).ToArray();
+
+    var directory = Directory.CreateTempSubdirectory("amf-city-audio");
+    try {
+      var output = Path.Combine(directory.FullName, "clip.avi");
+      _ConvertAmfWithNihav(executable!, input!, output);
+      var oracleAudio = VideoFormatRegistry.ReadStreams(new FileInfo(output)).Single(s => s.Kind == MediaStreamKind.Audio);
+      Assert.That(oracleAudio.SampleRate, Is.EqualTo(audio.SampleRate));
+      Assert.That(oracleAudio.Channels, Is.EqualTo(audio.Channels));
+      var raw = Path.Combine(directory.FullName, "audio.pcm");
+      var start = new System.Diagnostics.ProcessStartInfo(FFmpegOracle.ExecutablePath!) { UseShellExecute = false };
+      foreach (var argument in new[] { "-v", "error", "-y", "-i", output, "-map", "0:a:0", "-vn", "-c:a", "pcm_u8", "-f", "u8", raw })
+        start.ArgumentList.Add(argument);
+      using var process = System.Diagnostics.Process.Start(start)!;
+      if (!process.WaitForExit(30000)) {
+        process.Kill(entireProcessTree: true);
+        Assert.Fail("FFmpeg PCM extraction timed out.");
+      }
+      Assert.That(process.ExitCode, Is.Zero);
+      Assert.That(File.ReadAllBytes(raw), Is.EqualTo(expected));
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
   private static void _ConvertAmfWithNihav(string executable, string input, string output) {
     var start = new System.Diagnostics.ProcessStartInfo(executable) { UseShellExecute = false };
     foreach (var argument in new[] { "-f", "amf", input, output })
