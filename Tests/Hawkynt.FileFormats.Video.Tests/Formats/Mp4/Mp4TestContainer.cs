@@ -30,6 +30,9 @@ internal sealed class Mp4TestTrack {
   /// <summary>The <c>biBitCount</c> equivalent — a visual sample entry's depth field.</summary>
   public int Depth { get; init; } = 24;
 
+  /// <summary>Additional boxes after the fixed visual sample-entry header.</summary>
+  public byte[]? SampleEntryExtension { get; init; }
+
   /// <summary>The <c>mdhd</c> time scale: how many units of this track's clock make a second.</summary>
   public int Timescale { get; init; } = 10;
 
@@ -465,7 +468,8 @@ internal static class Mp4TestContainer {
       _UInt16(1),                         // frame count
       new byte[32],                       // compressor name
       _UInt16((ushort)track.Depth),
-      _UInt16(0xFFFF));                   // pre-defined
+      _UInt16(0xFFFF),                   // pre-defined
+      track.SampleEntryExtension ?? []);
   }
 
   // ------------------------------------------------------------------------------------------

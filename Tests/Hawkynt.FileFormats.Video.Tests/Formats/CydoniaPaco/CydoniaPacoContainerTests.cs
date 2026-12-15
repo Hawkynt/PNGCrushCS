@@ -89,6 +89,39 @@ public sealed class CydoniaPacoContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void UnpalettedVideoAndUnknownControlRoundTripWithoutAudio() {
+    byte[] file = [
+      80, 97, 99, 111, 1, 7, 0, 0, 0, 128, 2, 64, 1, 1, 0, 0,
+      3, 1, 0, 0, 0, 42,
+      255, 0, 0, 0, 0,
+    ];
+    var container = CydoniaPacoContainer.FromBytes(file);
+    var streams = CydoniaPacoContainer.Streams(container);
+    var packets = CydoniaPacoContainer.ReadPackets(container).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(streams.Select(s => s.Kind), Is.EqualTo(new[] { MediaStreamKind.Video, MediaStreamKind.Data }));
+      Assert.That(streams[0].BitsPerPixel, Is.EqualTo(16));
+      Assert.That(packets[1].ContainerPrivateData.Span[0], Is.EqualTo(255));
+      Assert.That(packets[1].Data.IsEmpty, Is.True);
+      Assert.That(VideoIO.Mux<CydoniaPacoWriter>(streams, packets), Is.EqualTo(file));
+      Assert.That(VideoFormatRegistry.Mux(VideoFormat.CydoniaPaco, streams, packets), Is.EqualTo(file));
+    });
+  }
+
+  [TestCase(1, 0)]
+  [TestCase(20, 1)]
+  [Category("Unit")]
+  public void RejectsDuplicateInitializationAndMalformedSilence(byte type, int length) {
+    var file = new byte[16 + 5 + length];
+    _File().AsSpan(0, 16).CopyTo(file);
+    file[16] = type;
+    file[17] = (byte)length;
+    var container = CydoniaPacoContainer.FromBytes(file);
+    Assert.Throws<InvalidDataException>(() => CydoniaPacoContainer.ReadPackets(container).ToArray());
+  }
+
+  [Test]
+  [Category("Unit")]
   public void MuxRejectsMissingChunkIdentity() {
     var container = CydoniaPacoContainer.FromBytes(_File());
     var writer = CydoniaPacoWriter.Create(CydoniaPacoContainer.Streams(container), VideoMetadata.Empty);

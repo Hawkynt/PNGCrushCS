@@ -8,6 +8,7 @@ namespace FileFormat.CydoniaPaco;
 
 /// <summary>Packet-copy muxer for existing Cydonia Paco records. No picture encoder is implied.</summary>
 /// <remarks>No external oracle has verified the output; only the documented chunk layout is implemented.</remarks>
+[VerifiedBy(ConformanceOracle.None)]
 public sealed class CydoniaPacoWriter : IVideoContainerWriter<CydoniaPacoWriter> {
 
   private readonly MemoryStream _output = new();

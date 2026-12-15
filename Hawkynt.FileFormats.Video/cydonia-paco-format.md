@@ -2,7 +2,7 @@
 
 ## Evidence and scope
 
-[MultimediaWiki](https://wiki.multimedia.cx/index.php/Cydonia_Paco) and [reverse-engineering notes](https://codecs.multimedia.cx/2024/10/31/another-annoying-game-video-format/) describe the container. [NihAV game tool](https://nihav.org/game_tool.html) is GPL-3.0; use as an external oracle, not as implementation code. No compatible source was located. [Public sample corpus](https://sembiance.com/fileFormatSamples/video/cydoniaPaco/) is available but has not been measured here.
+[MultimediaWiki](https://wiki.multimedia.cx/index.php/Cydonia_Paco) and [reverse-engineering notes](https://codecs.multimedia.cx/2024/10/) describe the container. [NihAV game tool](https://nihav.org/game_tool.html) is GPL-3.0; use as an external oracle, not as implementation code. No compatible source was located. [Public sample corpus](https://sembiance.com/fileFormatSamples/video/cydoniaPaco/) is available but has not been measured here.
 
 The packet-copy contract does not claim to encode Cydonia's compressed pictures or to reproduce game playback effects. It differs from the unrelated PACo format.
 

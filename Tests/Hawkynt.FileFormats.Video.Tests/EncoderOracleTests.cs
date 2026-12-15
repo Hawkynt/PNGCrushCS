@@ -79,6 +79,7 @@ public sealed class EncoderOracleTests {
         var remux = VideoIO.Mux<FileFormat.CydoniaPaco.CydoniaPacoWriter>(
           FileFormat.CydoniaPaco.CydoniaPacoContainer.Streams(container),
           FileFormat.CydoniaPaco.CydoniaPacoContainer.ReadPackets(container));
+        Assert.That(remux, Is.EqualTo(original), sample);
         var input = Path.Combine(temporary.FullName, "copy.pac");
         var expected = Path.Combine(temporary.FullName, "original.avi");
         var actual = Path.Combine(temporary.FullName, "copy.avi");
