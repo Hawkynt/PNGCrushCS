@@ -36,7 +36,7 @@ public sealed class MxpegVideoCodecTests {
     Assert.That(picture.Width, Is.EqualTo(width));
     Assert.That(picture.Height, Is.EqualTo(height));
     Assert.That(picture.Format, Is.EqualTo(PixelFormat.Yuv420P8));
-    Assert.That(picture.ColorInfo.Range, Is.EqualTo(RawColorRange.Full));
+    Assert.That(picture.ColorInfo?.Range, Is.EqualTo(RawColorRange.Full));
     Assert.That(picture.PixelData.Length, Is.EqualTo(width * height + 2 * ((width + 1) / 2) * ((height + 1) / 2)));
     Assert.That(picture.ToRgb24().All(value => value is >= 61 and <= 67), Is.True);
   }
