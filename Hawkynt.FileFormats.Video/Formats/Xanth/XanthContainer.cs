@@ -55,6 +55,56 @@ public sealed class XanthContainer : IVideoContainerReader<XanthContainer> {
     return HasDclHeader(header[(int)start..]);
   }
 
+  /// <summary>Probes a seekable file's index and first DCL header using fixed-size scratch storage.</summary>
+  /// <remarks>The stream's position is restored, including on an unsuccessful probe.</remarks>
+  public static bool MatchesFile(Stream stream) {
+    ArgumentNullException.ThrowIfNull(stream);
+    if (!stream.CanRead || !stream.CanSeek)
+      return false;
+
+    var saved = stream.Position;
+    try {
+      stream.Position = 0;
+      Span<byte> entry = stackalloc byte[IndexEntrySize];
+      if (stream.ReadAtLeast(entry, IndexEntrySize, throwOnEndOfStream: false) != IndexEntrySize)
+        return false;
+
+      var end = BinaryPrimitives.ReadUInt32LittleEndian(entry);
+      if (end < IndexEntrySize || end % IndexEntrySize is not (0 or 4) || end > int.MaxValue || end > stream.Length)
+        return false;
+
+      var start = (long)end + PrefixSize(entry[4..]);
+      if (start + 3 > stream.Length)
+        return false;
+
+      long previousEnd = end;
+      for (var offset = 0L; offset < end;) {
+        if (offset != 0) {
+          var count = (int)Math.Min(IndexEntrySize, end - offset);
+          if (stream.ReadAtLeast(entry[..count], count, throwOnEndOfStream: false) != count)
+            return false;
+          if (offset + count == end && IsIndexTerminator(entry[..count]))
+            break;
+          if (count != IndexEntrySize)
+            return false;
+        }
+
+        var record = BinaryPrimitives.ReadUInt32LittleEndian(entry);
+        var attributes = entry[4..];
+        if (record < previousEnd || record > int.MaxValue || PictureWidth(attributes) == 0 || PictureHeight(attributes) == 0)
+          return false;
+
+        previousEnd = (long)record + PrefixSize(attributes) + 3;
+        offset += IndexEntrySize;
+      }
+
+      stream.Position = start;
+      return stream.ReadAtLeast(entry[..3], 3, throwOnEndOfStream: false) == 3 && HasDclHeader(entry[..3]);
+    } finally {
+      stream.Position = saved;
+    }
+  }
+
   public static XanthContainer FromSpan(ReadOnlySpan<byte> data) => FromBytes(data.ToArray());
 
   public static XanthContainer FromBytes(byte[] data) {
