@@ -48,6 +48,7 @@ public sealed class Hnm4ContainerTests {
     Assert.Multiple(() => {
       Assert.That(VideoFormatRegistry.Detect(file), Is.EqualTo(VideoFormat.Hnm4));
       Assert.That(streams, Has.Count.EqualTo(2));
+      Assert.That(streams[0].CodecId, Is.EqualTo("hnm4video"));
       Assert.That(streams[0].Width, Is.EqualTo(width));
       Assert.That(streams[0].Height, Is.EqualTo(height));
       Assert.That(streams[0].CodecPrivateData.ToArray(), Is.EqualTo(new byte[] { (byte)variant }));
@@ -56,11 +57,23 @@ public sealed class Hnm4ContainerTests {
       Assert.That(streams[1].Channels, Is.Zero);
       Assert.That(packets.Select(p => p.StreamIndex), Is.EqualTo(new[] { 0, 1, 0, 0 }));
       Assert.That(packets.Select(p => p.PresentationTimestamp), Is.EqualTo(new long?[] { 0, 0, 0, 1 }));
-      Assert.That(packets.Select(p => p.IsKeyFrame), Is.EqualTo(new[] { false, false, true, false }));
+      Assert.That(packets.Select(p => p.IsKeyFrame), Is.EqualTo(new[] { false, false, false, false }));
       Assert.That(Hnm4Container.ReadPackets(container, 1).Count(), Is.EqualTo(1));
     });
     var remux = VideoIO.Mux<Hnm4Writer>(streams, packets);
     Assert.That(remux, Is.EqualTo(file));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void IntraWithoutPriorPaletteIsAnIndependentRestartPoint() {
+    var file = _File();
+    // Replace the palette with another sound chunk: no palette state exists yet.
+    file[72] = (byte)'S';
+    file[73] = (byte)'D';
+    var packets = Hnm4Container.ReadPackets(Hnm4Container.FromBytes(file)).ToArray();
+    Assert.That(packets[2].IsKeyFrame, Is.True);
+    Assert.That(packets[3].IsKeyFrame, Is.False);
   }
 
   [Test]
