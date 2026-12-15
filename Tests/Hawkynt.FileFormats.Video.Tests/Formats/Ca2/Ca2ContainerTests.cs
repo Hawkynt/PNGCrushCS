@@ -84,6 +84,31 @@ public sealed class Ca2ContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void GivenTwoCompleteByteOrderInterpretations_WhenReadOrWritten_ThenAmbiguityIsRejected() {
+    // LE: one byte, then 251 bytes. BE: one 256-byte record.
+    // Both chains arrive at precisely the same terminator.
+    var first = new CodedPacket(0, new byte[] { 0x7f }, ContainerPrivateData: new byte[] { 0, 0, 1, 0 });
+    var second = new CodedPacket(0, new byte[251], ContainerPrivateData: new byte[] { 0, 0, 251, 0 });
+    byte[] ambiguous = [1, 1, 2, 3, .. first.ContainerPrivateData.ToArray(), .. first.Data.ToArray(),
+      .. second.ContainerPrivateData.ToArray(), .. second.Data.ToArray(), 0, 0, 0, 0];
+
+    var container = Ca2Container.FromBytes(ambiguous);
+    Assert.Throws<InvalidDataException>(() => Ca2Container.ReadPackets(container).ToArray());
+    Assert.Throws<InvalidDataException>(() => VideoIO.Mux<Ca2Writer>(Ca2Container.Streams(container), [first, second]));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenSymmetricSizeBytes_WhenRemuxed_ThenNoEndianChoiceIsRequired() {
+    byte[] file = [1, 1, 2, 3, 0, 0, 1, 1, .. new byte[257], 0, 0, 0, 0];
+    var container = Ca2Container.FromBytes(file);
+    var packets = Ca2Container.ReadPackets(container).ToArray();
+    Assert.That(packets.Single().Data.Length, Is.EqualTo(257));
+    Assert.That(VideoIO.Mux<Ca2Writer>(Ca2Container.Streams(container), packets), Is.EqualTo(file));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void GivenIncompatiblePacketsOrStreams_WhenMuxed_ThenWriterRefuses() {
     var container = Ca2Container.FromBytes(_Film(false));
     var streams = Ca2Container.Streams(container);
