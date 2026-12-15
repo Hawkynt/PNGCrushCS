@@ -83,8 +83,6 @@ public sealed class DxaWriter : IVideoContainerWriter<DxaWriter> {
   public void WritePacket(CodedPacket packet) {
     if (this._finished)
       throw new InvalidOperationException("The DXA writer has already finished.");
-    if (!packet.ContainerPrivateData.IsEmpty)
-      throw new NotSupportedException("DXA cannot represent extra packet metadata.");
     switch (packet.StreamIndex) {
       case 0:
         if (this._frames == ushort.MaxValue
@@ -92,12 +90,19 @@ public sealed class DxaWriter : IVideoContainerWriter<DxaWriter> {
             || packet.DecodeTimestamp is { } dts && dts != this._frames
             || packet.Duration is { } duration && duration != 1)
           throw new InvalidDataException("DXA video requires consecutive frame ticks and at most 65535 frames.");
-        if (DxaContainer.PacketLength(packet.Data.Span, out _, out _) != packet.Data.Length)
+        if (DxaContainer.PacketLength(packet.Data.Span, out _, out var palette) != packet.Data.Length)
           throw new InvalidDataException("DXA video packet must hold exactly one frame.");
+        if (!packet.ContainerPrivateData.IsEmpty) {
+          if (palette || !packet.ContainerPrivateData.Span.SequenceEqual("NULL"u8))
+            throw new NotSupportedException("DXA video packet metadata must be an unchanged-palette NULL tag.");
+          this._videoData.Write(packet.ContainerPrivateData.Span);
+        }
         this._videoData.Write(packet.Data.Span);
         ++this._frames;
         break;
       case 1 when this._audio != null:
+        if (!packet.ContainerPrivateData.IsEmpty)
+          throw new NotSupportedException("DXA WAVE cannot store extra packet metadata.");
         this._audioData.Write(packet.Data.Span);
         break;
       default:

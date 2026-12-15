@@ -111,6 +111,7 @@ public sealed class DxaContainer : IVideoContainerReader<DxaContainer> {
   public static IEnumerable<CodedPacket> ReadPackets(DxaContainer container) {
     ArgumentNullException.ThrowIfNull(container);
     var at = container._videoOffset;
+    var paired = !container._FitsLayout(false) && container._FitsLayout(true);
     var audioAt = 0;
     var audio = container._audio;
     var audioChunk = audio.IsEmpty ? 0L : ((audio.Length + (long)container._frameCount - 1) / container._frameCount
@@ -125,10 +126,12 @@ public sealed class DxaContainer : IVideoContainerReader<DxaContainer> {
         yield return new(1, audio.Slice(audioAt, size), pts, pts, duration, true);
         audioAt += size;
       }
-      var sizeOfPacket = PacketLength(container._data.Span[at..], out var method, out var palette);
-      yield return new(0, container._data.Slice(at, sizeOfPacket), frame, frame, 1,
-        (method is 2 or 4 && (palette || frame == 0)) || (method == -1 && frame == 0));
-      at += sizeOfPacket;
+      var prefixLength = _PalettePlaceholder(container._data.Span[at..], paired);
+      var sizeOfPacket = PacketLength(container._data.Span[(at + prefixLength)..], out var method, out var palette);
+      yield return new(0, container._data.Slice(at + prefixLength, sizeOfPacket), frame, frame, 1,
+        (method is 2 or 4 && (palette || frame == 0)) || (method == -1 && frame == 0),
+        ContainerPrivateData: container._data.Slice(at, prefixLength));
+      at += prefixLength + sizeOfPacket;
     }
     if (at != container._data.Length)
       throw new InvalidDataException("DXA contains bytes after its declared final frame.");
@@ -136,6 +139,34 @@ public sealed class DxaContainer : IVideoContainerReader<DxaContainer> {
 
   public static IEnumerable<CodedPacket> ReadPackets(DxaContainer container, int streamIndex)
     => ReadPackets(container).Where(p => p.StreamIndex == streamIndex);
+
+  // The two wire grammars overlap at NULL + FRAM. A length-only preflight resolves
+  // complete files without allocating packets or reading compressed pixels. On damage,
+  // the lazy original-layout walk still reports the error after its complete prefix.
+  private bool _FitsLayout(bool paired) {
+    var at = this._videoOffset;
+    try {
+      for (var frame = 0; frame < this._frameCount; ++frame) {
+        at += _PalettePlaceholder(this._data.Span[at..], paired);
+        at += PacketLength(this._data.Span[at..], out _, out _);
+      }
+      return at == this._data.Length;
+    } catch (InvalidDataException) {
+      return false;
+    }
+  }
+
+  private static int _PalettePlaceholder(ReadOnlySpan<byte> data, bool paired) {
+    if (!paired)
+      return 0;
+    if (data.Length < 4)
+      throw new InvalidDataException("Truncated DXA palette tag.");
+    if (data[..4].SequenceEqual("NULL"u8))
+      return 4;
+    if (data[..4].SequenceEqual("CMAP"u8))
+      return 0;
+    throw new InvalidDataException("ScummVM frame has no palette tag.");
+  }
 
   internal static Rational TimeBase(int interval) {
     long numerator = interval > 0 ? interval : interval < 0 && interval != int.MinValue ? -(long)interval : 1;
