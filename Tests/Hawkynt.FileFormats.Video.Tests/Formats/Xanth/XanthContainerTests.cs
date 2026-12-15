@@ -62,6 +62,55 @@ public sealed class XanthContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void PublishedBlastVectorUnpacksToOriginalIndices() {
+    var packet = XanthContainer.ReadPackets(XanthContainer.FromBytes(_File())).First();
+    Assert.That(XanthContainer.DecodePictureIndices(packet), Is.EqualTo("AIAIAIAIAIAIA"u8.ToArray()));
+    Assert.Throws<InvalidDataException>(() => XanthContainer.DecodePictureIndices(packet, 12));
+    for (var length = 0; length < _Picture.Length; ++length) {
+      var truncated = packet with { Data = _Picture.AsMemory(0, length) };
+      Assert.Throws<InvalidDataException>(() => XanthContainer.DecodePictureIndices(truncated), $"Length {length}");
+    }
+  }
+
+  [TestCase(4)]
+  [TestCase(5)]
+  [TestCase(6)]
+  [Category("Unit")]
+  public void BothLiteralModesAndAllDictionarySizesAreSupported(int dictionary) {
+    // Canonical DCL codes for ASCII A and the terminating length 519.
+    byte[] raw = [0, (byte)dictionary, 0x82, 0x02, 0xfe, 0x01];
+    byte[] coded = [1, (byte)dictionary, 0xe2, 0x80, 0x7f];
+    byte[] attributes = [0, 3, 1, 0, 1, 0, 0, 0];
+    foreach (var bytes in new[] { raw, coded })
+      Assert.That(XanthContainer.DecodePictureIndices(new CodedPacket(0, bytes, ContainerPrivateData: attributes)),
+        Is.EqualTo(new byte[] { 65 }));
+
+    byte[] invalidDistance = [0, (byte)dictionary, 0x3b, 0x01, 0xff];
+    Assert.Throws<InvalidDataException>(() => XanthContainer.DecodePictureIndices(
+      new CodedPacket(0, invalidDistance, ContainerPrivateData: attributes)));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void TruncatedFinalBitstreamIsRejectedAfterCompleteRecord() {
+    var container = XanthContainer.FromBytes(_File()[..^1]);
+    using var packets = XanthContainer.ReadPackets(container).GetEnumerator();
+    Assert.That(packets.MoveNext(), Is.True);
+    Assert.Throws<InvalidDataException>(() => packets.MoveNext());
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void PaddingAfterDclTerminatorSurvivesPacketCopy() {
+    byte[] file = [.. _File(), 0xaa, 0xbb];
+    var container = XanthContainer.FromBytes(file);
+    var packets = XanthContainer.ReadPackets(container).ToArray();
+    Assert.That(XanthContainer.DecodePictureIndices(packets[1]), Is.EqualTo("AIAIAIAIAIAIA"u8.ToArray()));
+    Assert.That(VideoIO.Mux<XanthWriter>(XanthContainer.Streams(container), packets), Is.EqualTo(file));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void BrokenIndexIsRejected() {
     var file = _File();
     file[0] ^= 1;
