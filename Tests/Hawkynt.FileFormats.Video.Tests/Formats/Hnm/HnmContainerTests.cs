@@ -161,6 +161,88 @@ public sealed class HnmContainerTests {
     });
   }
 
+  [Test]
+  [Category("Unit")]
+  public void RawHnm0WithDifferentPaletteLengthIsRecognisedAndPreserved() {
+    // OpenRakis raw fixture: 775-byte palette record, then a 64010-byte raw record.
+    var file = new byte[775 + 64010];
+    BinaryPrimitives.WriteUInt16LittleEndian(file, 775);
+    file[3] = 255;
+    file[769] = 255;
+    file[770] = 1;
+    file[774] = 255;
+    BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(775), 64010);
+    BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(777), 320);
+    BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(779), 0xFEC8);
+    Assert.That(HnmContainer.MatchesSignature(file.AsSpan(0, 4096)), Is.True);
+    var container = HnmContainer.FromBytes(file);
+    Assert.That(HnmContainer.Streams(container)[0].Codec, Is.EqualTo(CodecTag.FromCharacters("hnm0")));
+    Assert.That(VideoIO.Mux<HnmWriter>(HnmContainer.Streams(container), HnmContainer.ReadPackets(container)), Is.EqualTo(file));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void ExplicitHnm0AllowsAValidPaletteWithoutLegacyMagic() {
+    byte[] file = [8, 0, 1, 1, 4, 5, 6, 255, 6, 0, 0, 0x82, 0, 0xFF];
+    var container = HnmContainer.FromBytes(file, 0);
+    Assert.That(VideoIO.Mux<HnmWriter>(HnmContainer.Streams(container), HnmContainer.ReadPackets(container)), Is.EqualTo(file));
+  }
+
+  [TestCase(64)]
+  [TestCase(256)]
+  [Category("Unit")]
+  public void Hnm1HeaderLengthIsNotRestrictedToTheKnownMagicValues(int size) {
+    var file = _Hnm1(size);
+    Assert.That(HnmContainer.MatchesSignature(file), Is.True);
+    var container = HnmContainer.FromBytes(file);
+    Assert.That(VideoIO.Mux<HnmWriter>(HnmContainer.Streams(container), HnmContainer.ReadPackets(container)), Is.EqualTo(file));
+    Assert.That(HnmContainer.ReadPacketsAtSuperchunk(container, 1).Single().Data.ToArray(),
+      Is.EqualTo(new byte[] { 0, 0, 0, 0xFF }));
+    Assert.Throws<ArgumentOutOfRangeException>(() => HnmContainer.ReadPacketsAtSuperchunk(container, 2).ToArray());
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void PaletteReconstructionAppliesCurrentFrameAndRetainsGameColors() {
+    // The initial palette sets index 2; frame 1 sets index 2 again and index 3.
+    byte[] first = [6, 0, 0, 0, 0, 0xFF];
+    byte[] second = [20, 0, (byte)'p', (byte)'l', 14, 0, 2, 2, 7, 8, 9, 10, 11, 12, 255, 255, 0, 0, 0, 0xFF];
+    const int size = 64;
+    var file = new byte[size + first.Length + second.Length];
+    BinaryPrimitives.WriteUInt16LittleEndian(file, size);
+    byte[] initial = [2, 1, 1, 2, 3, 255, 255];
+    initial.CopyTo(file, 2);
+    file.AsSpan(9, size - 12 - 9).Fill(255);
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(size - 8), (uint)first.Length);
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(size - 4), (uint)(first.Length + second.Length));
+    first.CopyTo(file, size);
+    second.CopyTo(file, size + first.Length);
+    var container = HnmContainer.FromBytes(file);
+    var palette = Enumerable.Repeat((byte)42, 768).ToArray();
+    HnmContainer.ApplyPaletteAtSuperchunk(container, 0, palette);
+    Assert.That(palette[6..12], Is.EqualTo(new byte[] { 1, 2, 3, 42, 42, 42 }));
+    HnmContainer.ApplyPaletteAtSuperchunk(container, 1, palette);
+    Assert.That(palette[6..12], Is.EqualTo(new byte[] { 7, 8, 9, 10, 11, 12 }));
+    Assert.That(palette[0..6], Is.EqualTo(Enumerable.Repeat((byte)42, 6)));
+    Assert.That(palette[12..], Is.EqualTo(Enumerable.Repeat((byte)42, 756)));
+
+    var cut = HnmContainer.FromBytes(file[..^1], 1);
+    var unchanged = palette.ToArray();
+    Assert.Throws<InvalidDataException>(() => HnmContainer.ApplyPaletteAtSuperchunk(cut, 1, palette));
+    Assert.That(palette, Is.EqualTo(unchanged));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void IndexedPacketAccessDoesNotWalkAnEarlierBrokenSuperchunk() {
+    var file = _Hnm1(108);
+    file[108] = 0;
+    var container = HnmContainer.FromBytes(file);
+    Assert.That(HnmContainer.ReadPacketsAtSuperchunk(container, 1).Single().Data.ToArray(),
+      Is.EqualTo(new byte[] { 0, 0, 0, 0xFF }));
+    Assert.Throws<InvalidDataException>(() => HnmContainer.ReadPackets(container).ToArray());
+  }
+
   private static byte[] _Hnm1(int headerSize) {
     byte[] first = [
       25, 0,
