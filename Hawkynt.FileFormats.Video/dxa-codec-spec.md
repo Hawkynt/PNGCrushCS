@@ -4,7 +4,7 @@ Sources: [FFmpeg decoder](https://ffmpeg.org/doxygen/trunk/libavcodec_2dxa_8c_so
 (Konstantin Shishkov, 2007, LGPL-2.1-or-later, sourcing rung 1),
 [DXA format notes](https://wiki.multimedia.cx/index.php/DXA), and
 [FFmpeg demuxer](https://svn.ffmpeg.org/doxygen/trunk/libavformat_2dxa_8c_source.html).
-Container timing, audio and vertical scaling flags belong to #1249, not the codec.
+ScummVM's GPL decoder ([video/dxa_decoder.cpp](https://github.com/scummvm/scummvm/blob/master/video/dxa_decoder.cpp)) is consulted only for its public method-12 packet behaviour, not copied. Container timing, audio and vertical scaling flags belong to #1249, not the codec.
 
 ## Packet contract
 
@@ -21,7 +21,7 @@ Method 2 is a zlib-compressed full index plane. Methods 3 and 5 inflate a plane
 and XOR it with the preceding indices. Method 4 is undocumented by the wiki and
 the reference decoder does not actually load its payload; methods 4, 6, 7 and
 other undocumented methods are refused by name rather than inventing semantics.
-Methods 12 and 13 inflate separate block opcode, literal, motion and mask streams:
+ScummVM method 12 instead interleaves each block opcode with its own mask, literals or motion operand in raster order; the documented method-12 opcode set is 0–5 and 10–15. FFmpeg interprets both 12 and 13 as partitioned data, so method 12 also accepts a structurally valid partitioned stream as a fallback. Method 13 inflates separate block opcode, literal, motion and mask streams:
 three big-endian 32-bit sizes (literal, motion, mask), then one opcode per 4x4
 block in row order, then the three streams. The reference derives mask extent
 from the actual payload. Opcodes 0/5 copy the prior block, 1 changes pixels
