@@ -62,6 +62,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [Emblaze (Geo Interactive) EV2](https://wiki.multimedia.cx/index.php/Emblaze) | `Emblaze` | `.ev2` | ✅ | — | — | [MultimediaWiki Emblaze](https://wiki.multimedia.cx/index.php/Emblaze) |
 | [Dwarf Fortress CMV / CCMV](https://wiki.multimedia.cx/index.php/Bay_12_CMV) | `DwarfCmv` | `.cmv`, `.ccmv` | ✅ | ✅ | none | [Bay 12 CMV](https://wiki.multimedia.cx/index.php/Bay_12_CMV) |
 | [DXA (Feeble Files / ScummVM)](https://wiki.multimedia.cx/index.php/DXA) | `Dxa` | `.dxa` | ✅ | ✅ | none | [DXA format](https://wiki.multimedia.cx/index.php/DXA) |
+| [Magic Lantern DIFF (Amiga)](https://wiki.multimedia.cx/index.php/Magic_Lantern_DIFF) | `MagicLanternDiff` | `.diff` | ✅ | — | — | [Framing subset; no playback, timing, index or mux](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/magic-lantern-diff-spec.md) |
 | [H.264 Annex B byte stream](https://en.wikipedia.org/wiki/Advanced_Video_Coding) | `H264Video` | `.264`, `.h264`, `.avc`, `.x264` | ✅ | ✅ | none | [ITU-T H.264](https://www.itu.int/rec/T-REC-H.264) |
 | [H.265 / HEVC Annex B byte stream](https://en.wikipedia.org/wiki/High_Efficiency_Video_Coding) | `H265Video` | `.265`, `.h265`, `.hevc`, `.x265` | ✅ | ✅ | none | [ITU-T H.265](https://www.itu.int/rec/T-REC-H.265) |
 | [H.266 / VVC Annex B byte stream](https://en.wikipedia.org/wiki/Versatile_Video_Coding) | `VvcVideo` | `.vvc`, `.266`, `.h266` | ✅ | ✅ | none | [ITU-T H.266](https://www.itu.int/rec/T-REC-H.266) |

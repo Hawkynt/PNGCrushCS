@@ -877,7 +877,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | LZANIM (LZA) | Container | `.lza` | demux + mux | missing | low | [#1314](https://github.com/Hawkynt/PNGCrushCS/issues/1314) |
 | Machine Hunter / Eurocom FMV | Container | `.fmv` | demux + mux | missing | low | [#1315](https://github.com/Hawkynt/PNGCrushCS/issues/1315) |
 | Maelstrom ANM | Container | `.anm` | demux + mux | missing | low | [#1316](https://github.com/Hawkynt/PNGCrushCS/issues/1316) |
-| Magic Lantern DIFF (Amiga) | Container | `.diff` | demux + mux | missing | low | [#1317](https://github.com/Hawkynt/PNGCrushCS/issues/1317) |
+| Magic Lantern DIFF (Amiga) | Container | `.diff` | complete demux / decode | partial (opaque chunks) | low | [#1317](https://github.com/Hawkynt/PNGCrushCS/issues/1317) |
 | Makh-Shevet SMA | Container | `.sma` | pixel decoding / real-file validation (read-only demux present) | partial | low | [#1318](https://github.com/Hawkynt/PNGCrushCS/issues/1318) |
 | Metal Gear Solid: The Twin Snakes VP3 container | Container | `MGS VP3` | demux + mux | missing | low | [#1320](https://github.com/Hawkynt/PNGCrushCS/issues/1320) |
 | Microcosm CA2 | Container | `.ca2` | demux + mux | missing | low | [#1321](https://github.com/Hawkynt/PNGCrushCS/issues/1321) |

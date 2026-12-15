@@ -6287,3 +6287,7 @@ EVA3, EVA4 and EVA5 packet framing and two-bit picture decoding are independentl
 ### Manic Karts AMF Video
 
 See [AMF wire specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/amf-format.md). Independent implementation of the documented format (rung 4); NihAV is GPL-3.0 and is an oracle candidate only. No external code was copied. Constructed tests cover palette changes, delta RLE, PCM records, opaque records, BMP trailer and truncation. No independent output comparison or performance measurement has been performed. Nominal 10 fps and 11025 Hz clocks, palette initial state, and real-file compatibility remain unverified. No picture encoder or seek index; packet-copy mux only.
+
+## Magic Lantern DIFF (Amiga)
+
+The [framing specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/magic-lantern-diff-spec.md) records the MultimediaWiki evidence and the unavailable GPL-3.0 na_eofdec oracle. Synthetic fixtures exercise only signature, chunk boundaries, palette ordering and truncation. No RGB output, timing, dimensions, index, mux or real-file interoperability has been verified. No external code is reused.
