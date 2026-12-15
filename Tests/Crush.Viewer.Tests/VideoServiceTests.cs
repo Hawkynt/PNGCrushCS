@@ -273,6 +273,48 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void Aura2ConvertsOpensStepsAndRemuxesInViewer() {
+    using var scratch = new ScratchFolder("aura2-video");
+    var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("YUY2"),
+      Width = 16, Height = 8, TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
+    });
+    var packets = new List<CodedPacket>();
+    var expected = new List<byte[]>();
+    for (var i = 0; i < 3; ++i) {
+      var pixels = new byte[16 * 8 * 2];
+      pixels.AsSpan(0, 16 * 8).Fill((byte)(64 + i * 32));
+      pixels.AsSpan(16 * 8).Fill(128);
+      expected.Add(pixels);
+      Assert.That(encoder.TryEncode(new RawImage {
+        Width = 16, Height = 8, Format = PixelFormat.Yuv422P8, PixelData = pixels,
+      }, i, out var packet), Is.True);
+      packets.Add(packet);
+    }
+    var source = new FileInfo(Path.Combine(scratch.Directory.FullName, "source.avi"));
+    File.WriteAllBytes(source.FullName, VideoFormatRegistry.Mux(VideoFormat.Avi, [encoder.DescribeStream()], packets));
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "aura2.avi"));
+    var result = VideoService.Convert(source, VideoFormat.Avi, CodecTag.FromCharacters("AUR2"), target, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    var video = VideoService.Open(target);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.CodecName, Is.EqualTo("Auravision Aura 2"));
+    Assert.That(video.FrameCount, Is.EqualTo(3));
+    Assert.That(video.Frame(2)!.PixelData, Is.EqualTo(expected[2]));
+    Assert.That(video.Frame(0)!.PixelData, Is.EqualTo(expected[0]));
+
+    var mkv = new FileInfo(Path.Combine(scratch.Directory.FullName, "aura2.mkv"));
+    result = VideoService.Convert(target, VideoFormat.Matroska, null, mkv, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(VideoFormatRegistry.DecodeFrames(mkv).Select(f => f.Image.PixelData).ToList(), Is.EqualTo(expected));
+
+    var back = new FileInfo(Path.Combine(scratch.Directory.FullName, "back.avi"));
+    result = VideoService.Convert(target, VideoFormat.Avi, CodecTag.FromCharacters("YUY2"), back, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(VideoFormatRegistry.DecodeFrames(back).Select(f => f.Image.PixelData).ToList(), Is.EqualTo(expected));
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
