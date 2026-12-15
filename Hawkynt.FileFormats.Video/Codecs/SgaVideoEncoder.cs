@@ -40,12 +40,16 @@ public sealed class SgaVideoEncoder : IVideoCodecEncoder<SgaVideoEncoder> {
     var height = this._stream.Height;
     if (frame.Width != width || frame.Height != height || !frame.HasEnoughPixelData)
       throw new InvalidDataException("SGA picture geometry or pixel buffer is invalid.");
-    if (frame.Format != PixelFormat.Indexed8 || frame.PaletteCount is < 1 or > 64 || frame.HasAlpha
+    if (frame.Format != PixelFormat.Indexed8 || frame.PaletteCount is < 1 or > 256 || frame.HasAlpha
       || frame.Palette == null || frame.Palette.Length < frame.PaletteCount * 3)
-      throw new NotSupportedException("SGA needs Indexed8 pictures with up to 64 opaque palette entries.");
+      throw new NotSupportedException("SGA needs Indexed8 pictures with up to 64 opaque palette entries (or a black, unused padding tail).");
 
     var palette = frame.Palette;
-    var banks = (frame.PaletteCount + 15) / 16;
+    var paletteCount = Math.Min(64, frame.PaletteCount);
+    for (var i = paletteCount * 3; i < frame.PaletteCount * 3; ++i)
+      if (palette[i] != 0)
+        throw new NotSupportedException("SGA palette entries above index 63 must be unused black padding.");
+    var banks = (paletteCount + 15) / 16;
     var cells = width / 8 * (height / 8);
     var bankBits = (banks + 1) / 2;
     var mapLength = banks == 1 ? 0 : (cells * bankBits + 7) / 8;
@@ -53,7 +57,7 @@ public sealed class SgaVideoEncoder : IVideoCodecEncoder<SgaVideoEncoder> {
     var tileBanks = new byte[cells];
     var packedPalette = new byte[banks * 18];
 
-    for (var index = 0; index < frame.PaletteCount; ++index)
+    for (var index = 0; index < paletteCount; ++index)
       for (var channel = 0; channel < 3; ++channel) {
         var value = palette[index * 3 + channel];
         if (value % 36 != 0 || value > 252)
@@ -70,7 +74,7 @@ public sealed class SgaVideoEncoder : IVideoCodecEncoder<SgaVideoEncoder> {
       for (var y = 0; y < 8; ++y)
         for (var x = 0; x < 8; ++x) {
           var index = frame.PixelData[origin + y * width + x];
-          if (index >= frame.PaletteCount || index / 16 != bank)
+          if (index >= paletteCount || index / 16 != bank)
             throw new NotSupportedException("SGA each tile must use a single palette bank and defined indices.");
           tiles[cell * 32 + y * 4 + x / 2] |= (byte)((index & 15) << ((x & 1) == 0 ? 4 : 0));
         }

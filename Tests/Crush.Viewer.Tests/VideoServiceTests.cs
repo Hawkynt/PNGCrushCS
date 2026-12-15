@@ -49,6 +49,56 @@ public sealed class VideoServiceTests {
     => VideoFormatRegistry.DecodeFrames(new FileInfo(file.FullName)).Select(static f => f.Image.ToRgb24()).ToList();
 
   [Test]
+  public void SgaOpensStepsRemuxesAndConvertsInViewer() {
+    var sga = VideoFormatRegistry.WritableFormats.FirstOrDefault(f => f.AllExtensions.Contains(".sga"));
+    if (sga == null)
+      Assert.Inconclusive("SGA container writer (#1240) is not registered.");
+
+    using var scratch = new ScratchFolder("sga-video");
+    var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("SGA "),
+      Width = _WIDTH, Height = _HEIGHT, TimeBase = new Rational(1, 15), FrameRate = new Rational(15, 1),
+    });
+    var packets = new List<CodedPacket>();
+    var expected = new List<byte[]>();
+    for (var i = 0; i < 3; ++i) {
+      var palette = new byte[48];
+      palette[3] = (byte)(36 * (i + 1));
+      var pixels = new byte[_WIDTH * _HEIGHT];
+      Array.Fill(pixels, (byte)1);
+      var image = new RawImage {
+        Width = _WIDTH, Height = _HEIGHT, Format = PixelFormat.Indexed8,
+        PixelData = pixels, Palette = palette, PaletteCount = 16,
+      };
+      expected.Add(image.ToRgb24());
+      Assert.That(encoder.TryEncode(image, i, out var packet), Is.True);
+      packets.Add(packet);
+    }
+
+    var source = new FileInfo(Path.Combine(scratch.Directory.FullName, "source.sga"));
+    File.WriteAllBytes(source.FullName, VideoFormatRegistry.Mux(sga!.Format, [encoder.DescribeStream()], packets));
+    var opened = VideoService.Open(source)!;
+    Assert.That(opened.FrameCount, Is.EqualTo(3));
+    Assert.That(opened.Frame(2)!.ToRgb24(), Is.EqualTo(expected[2]));
+    Assert.That(opened.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
+
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.sga"));
+    var result = VideoService.Convert(source, sga.Format, null, copy, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(copy), Is.EqualTo(expected));
+
+    var flic = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.flc"));
+    result = VideoService.Convert(source, VideoFormat.Fli, CodecTag.FromCharacters("FLIC"), flic, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(flic), Is.EqualTo(expected));
+
+    var back = new FileInfo(Path.Combine(scratch.Directory.FullName, "back.sga"));
+    result = VideoService.Convert(flic, sga.Format, CodecTag.FromCharacters("SGA "), back, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(back), Is.EqualTo(expected));
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {

@@ -187,6 +187,29 @@ public sealed class SgaVideoTests {
 
   [Test]
   [Category("Unit")]
+  public void GivenBlackPadding_WhenEncoded_ThenOnlyRepresentableBanksAreWritten() {
+    var palette = new byte[256 * 3];
+    palette[3] = 36;
+    var pixels = new byte[64];
+    Array.Fill(pixels, (byte)1);
+    var image = new RawImage {
+      Width = 8, Height = 8, Format = PixelFormat.Indexed8,
+      PixelData = pixels, Palette = palette, PaletteCount = 256,
+    };
+    var encoder = SgaVideoEncoder.Create(_Stream());
+    Assert.That(encoder.TryEncode(image, 0, out var packet), Is.True);
+    Assert.That(SgaVideoDecoder.Create(_Stream()).TryDecode(packet, out var decoded), Is.True);
+    Assert.That(decoded.PixelData, Is.EqualTo(pixels));
+    Assert.That(decoded.Palette, Is.EqualTo(palette.AsSpan(0, 192).ToArray()));
+    palette[192] = 36;
+    Assert.Throws<NotSupportedException>(() => encoder.TryEncode(image, 0, out _));
+    palette[192] = 0;
+    pixels[0] = 64;
+    Assert.Throws<NotSupportedException>(() => encoder.TryEncode(image, 0, out _));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void GivenInvalidData_WhenDecoded_ThenReject() {
     var decoder = SgaVideoDecoder.Create(_Stream());
     Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, new byte[12]), out _));

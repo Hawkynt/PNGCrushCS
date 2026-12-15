@@ -3498,7 +3498,7 @@ Implements `IVideoCodecDecoder<SgaVideoDecoder>`, `IVideoFrameDecoder`.
 
 #### `SgaVideoEncoder`
 
-Writes lossless C6 pictures in Digital Pictures SGA's representable indexed color space.
+Writes lossless C6 or raw mapped C1 pictures in Digital Pictures SGA's representable indexed color space.
 
 Implements `IVideoCodecEncoder<SgaVideoEncoder>`, `IVideoPacketEncoder`.
 
