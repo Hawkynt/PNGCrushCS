@@ -159,6 +159,59 @@ public sealed class UsmContainerTests {
     });
   }
 
+  [TestCase(575)]
+  [TestCase(576)]
+  [TestCase(577)]
+  [TestCase(601)]
+  [Category("Unit")]
+  public void BytePayloadMaskHandlesThresholdAndPadding(int length) {
+    const ulong key = 0x01020304050607;
+    var seed = Convert.FromHexString("070605D0FC1162F80B0EFAF9073BC4010AF2FEC0CAFE91BFF661752203CC800C");
+    var later = seed.Select(value => (byte)(value ^ 255)).ToArray();
+    var cipher = new byte[length];
+    if (length >= 576) {
+      for (var i = 64; i < 320; ++i)
+        cipher[i] = seed[i % 32];
+      for (var i = 320; i < length; ++i)
+        cipher[i] = later[i % 32];
+    }
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("VP90"),
+      Width = 16, Height = 8, FrameRate = new Rational(25, 1), TimeBase = new Rational(1, 25),
+    };
+    var file = VideoIO.Mux<UsmWriter>([stream], [new CodedPacket(0, cipher, 0)]);
+    var decoded = UsmContainer.FromBytes(file, key, UsmMaskLayout.PayloadBytes);
+    Assert.That(UsmContainer.ReadPackets(decoded).Single().Data.ToArray(), Is.EqualTo(new byte[length]));
+
+    var writer = UsmWriter.Create([stream], new VideoMetadata(), key);
+    writer.WritePacket(new CodedPacket(0, new byte[length], 0));
+    var masked = writer.Finish();
+    Assert.That(UsmContainer.ReadPackets(UsmContainer.FromBytes(masked)).Single().Data.ToArray(), Is.EqualTo(cipher));
+    var nonzero = Enumerable.Range(0, length).Select(i => unchecked((byte)(i * 13 + 19))).ToArray();
+    writer = UsmWriter.Create([stream], new VideoMetadata(), key);
+    writer.WritePacket(new CodedPacket(0, nonzero, 0));
+    Assert.That(UsmContainer.ReadPackets(UsmContainer.FromBytes(writer.Finish(), key, UsmMaskLayout.PayloadBytes))
+      .Single().Data.ToArray(), Is.EqualTo(nonzero));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void PaddedWordMaskIncludesStoredPadding() {
+    const ulong key = 0x01020304050607;
+    var seed = Convert.FromHexString("070605D0FC1162F80B0EFAF9073BC4010AF2FEC0CAFE91BFF661752203CC800C");
+    var utf = Convert.FromHexString("40555446000000310000001D00000021000000310000000000010004000000015400000000000000096D7065675F636F646563000000000000");
+    var chunk = _Chunk("@SFV", 0, 0, new byte[575], 33);
+    // 608 stored bytes, including encrypted padding; 575 media bytes.
+    for (var i = 64; i < 320; ++i)
+      chunk[32 + i] = seed[i % 32];
+    for (var i = 320; i < 608; ++i)
+      chunk[32 + i] = (byte)(seed[i % 32] ^ 255);
+    var file = _Chunk("CRID", 1, 0, [], 0).Concat(_Chunk("@SFV", 1, 0, utf, 0)).Concat(chunk).ToArray();
+    var container = UsmContainer.FromBytes(file, key, UsmMaskLayout.PaddedWords);
+    Assert.That(UsmContainer.ReadPackets(container).Single().Data.ToArray(), Is.EqualTo(new byte[575]));
+    Assert.Throws<NotSupportedException>(() => UsmContainer.ReadPackets(UsmContainer.FromBytes(file, key)).ToArray());
+  }
+
   private static byte[] _Chunk(string tag, byte type, uint time, byte[] payload, ushort padding) {
     var bytes = new byte[32 + payload.Length + padding];
     System.Text.Encoding.ASCII.GetBytes(tag).CopyTo(bytes, 0);
