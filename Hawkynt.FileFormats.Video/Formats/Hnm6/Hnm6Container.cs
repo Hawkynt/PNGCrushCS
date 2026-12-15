@@ -19,7 +19,6 @@ public sealed class Hnm6Container : IVideoContainerReader<Hnm6Container> {
 
   private readonly ReadOnlyMemory<byte> _data;
   private readonly int _headerSize;
-  private readonly bool _hasAudio;
 
   private Hnm6Container(ReadOnlyMemory<byte> data) {
     this._data = data;
@@ -33,7 +32,6 @@ public sealed class Hnm6Container : IVideoContainerReader<Hnm6Container> {
     if (data.Length < this._headerSize)
       throw new InvalidDataException("Truncated HNM6 Riverworld audio descriptor.");
 
-    this._hasAudio = this._headerSize == RiverworldHeaderSize || this._FindAudio();
   }
 
   /// <summary>The canonical HNM6 extension.</summary>
@@ -49,8 +47,10 @@ public sealed class Hnm6Container : IVideoContainerReader<Hnm6Container> {
   internal static bool IsRiverworld(ReadOnlySpan<byte> data)
     => data.Length >= 108 && data[84..].StartsWith("HNMS 1.1 by SARRET Hubert"u8);
 
-  internal static int NominalRate(ReadOnlySpan<byte> header)
-    => BinaryPrimitives.ReadUInt16LittleEndian(header[24..]) is var rate && rate != 0 ? rate : 15;
+  internal static int NominalRate(ReadOnlySpan<byte> header) {
+    var rate = BinaryPrimitives.ReadUInt16LittleEndian(header[24..]);
+    return rate == 0 ? 15 : rate;
+  }
 
   public static Hnm6Container FromSpan(ReadOnlySpan<byte> data) => new(data.ToArray());
 
@@ -83,7 +83,7 @@ public sealed class Hnm6Container : IVideoContainerReader<Hnm6Container> {
       TimeBase = timeBase,
       ContainerPrivateData = container._data[..container._headerSize],
     };
-    if (!container._hasAudio)
+    if (container._headerSize != RiverworldHeaderSize && !container._FindAudio())
       return [video];
 
     var riverworld = container._headerSize == RiverworldHeaderSize;
@@ -104,14 +104,34 @@ public sealed class Hnm6Container : IVideoContainerReader<Hnm6Container> {
       ? (int)value : throw new InvalidDataException("HNM6 audio descriptor value exceeds supported range.");
 
   private bool _FindAudio() {
-    try {
-      return this._Walk().Any(packet => packet.StreamIndex == 1);
-    } catch (InvalidDataException) {
-      // Preserve lazy failure semantics for the packet walk.
-      return this._data.Span[6] != 0;
-    } catch (NotSupportedException) {
-      return this._data.Span[6] != 0;
+    var data = this._data.Span;
+    var at = this._headerSize;
+    // Inspect only framing, without constructing packet objects or copying payloads.
+    while (data.Length - at >= 4) {
+      var word = BinaryPrimitives.ReadUInt32LittleEndian(data[at..]);
+      if (word == 0)
+        return false;
+      var size = (int)(word & GroupSizeMask);
+      if (size < 4 || size > data.Length - at)
+        break;
+      var end = at + size;
+      at += 4;
+      while (at < end) {
+        if (end - at < 8)
+          return data[6] != 0;
+        var member = BinaryPrimitives.ReadUInt32LittleEndian(data[at..]);
+        var padded = ((long)member + 3) & ~3L;
+        if (member < 8 || padded > end - at)
+          return data[6] != 0;
+        var id = data.Slice(at + 4, 2);
+        if (id.SequenceEqual("AA"u8) || id.SequenceEqual("BB"u8))
+          return true;
+        at += (int)padded;
+      }
     }
+
+    // A damaged tail may hide the first audio member. The header is only a fallback hint.
+    return at != data.Length && data[6] != 0;
   }
 
   /// <summary>Walks frame groups in file order, retaining the member type and padding.</summary>
@@ -178,7 +198,7 @@ public sealed class Hnm6Container : IVideoContainerReader<Hnm6Container> {
         data.Span.Slice(at + 4, 4).CopyTo(framing);
         framing[4] = groupFlag;
         data.Span.Slice(at + (int)memberSize, framing.Length - 5).CopyTo(framing.AsSpan(5));
-        var key = id is "IX" or "IV" && BinaryPrimitives.ReadInt32LittleEndian(payload.Span) < 0;
+        var key = (id is "IX" or "IV") && BinaryPrimitives.ReadInt32LittleEndian(payload.Span) < 0;
         yield return new(IsVideo(id) ? 0 : 1, payload, group, group, IsVideo(id) ? 1 : null, key,
           ContainerPrivateData: framing);
         at += (int)padded;
