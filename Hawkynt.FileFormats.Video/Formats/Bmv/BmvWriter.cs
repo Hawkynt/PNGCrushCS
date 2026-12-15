@@ -59,17 +59,22 @@ public sealed class BmvWriter : IVideoContainerWriter<BmvWriter> {
       throw new InvalidDataException("BMV requires a frame type and a nonempty 24-bit-sized payload.");
     _CheckTiming(packet, this._frame, 1);
     var audioLength = BmvContainer.AudioLength(bytes[0], bytes[1..]);
-    if (audioLength == 0 ? this._pendingAudio != null
-        : this._pendingAudio == null || !bytes.Slice(1, audioLength).SequenceEqual(this._pendingAudio))
+    if (audioLength != 0
+        && (this._pendingAudio == null || !bytes.Slice(1, audioLength).SequenceEqual(this._pendingAudio)))
       throw new InvalidDataException("BMV embedded audio must match the preceding audio packet.");
 
-    var size = bytes.Length - 1;
+    var insertAudio = audioLength == 0 && this._pendingAudio != null;
+    var size = bytes.Length - 1 + (insertAudio ? this._pendingAudio!.Length : 0);
+    if (size > BmvContainer.MaxPayload)
+      throw new InvalidDataException("BMV combined audio and video payload exceeds its 24-bit length.");
     Span<byte> header = stackalloc byte[4];
-    header[0] = bytes[0];
+    header[0] = insertAudio ? (byte)(bytes[0] | BmvContainer.AudioFlag) : bytes[0];
     header[1] = (byte)size;
     header[2] = (byte)(size >> 8);
     header[3] = (byte)(size >> 16);
     this._output.Write(header);
+    if (insertAudio)
+      this._output.Write(this._pendingAudio!);
     this._output.Write(bytes[1..]);
     if (this._pendingAudio != null)
       this._sample += this._pendingAudio[0] * 32;

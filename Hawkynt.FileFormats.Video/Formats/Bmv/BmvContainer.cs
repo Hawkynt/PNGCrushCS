@@ -87,7 +87,8 @@ public sealed class BmvContainer : IVideoContainerReader<BmvContainer> {
       var video = new byte[size + 1];
       video[0] = type;
       payload.Span.CopyTo(video.AsSpan(1));
-      yield return new(0, video, frame, frame, 1);
+      // An intra picture with its own palette and the implicit -640 offset needs no earlier picture.
+      yield return new(0, video, frame, frame, 1, IsKeyFrame: (type & 0x0F) == 0x0B);
       ++frame;
       at += size;
     }
