@@ -400,7 +400,7 @@ foreach (var frame in VideoFormatRegistry.DecodeFrames(file)) {
 
 ### Demux without decoding
 
-Data East Sega CD FMV exposes opaque tile/palette and sign/magnitude PCM packets; packet-copy muxing is limited to the four documented record layouts. The picture decoder handles raw and documented sarc20 tokens; unresolved modes, audio decoding, game authoring and real-file oracle verification remain unsupported or unverified. Unmarked Cobra Command detection is heuristic.
+Data East Sega CD FMV exposes opaque tile/palette and sign/magnitude PCM packets; packet-copy muxing is limited to the four documented record layouts. The picture decoder handles raw and documented sarc20 tokens; unresolved modes, game authoring and real-file oracle verification remain unsupported or unverified. RF5C164 linear PCM8 conversion is available separately; loop markers are refused and original PCM packets are kept for exact remuxing. Unmarked Cobra Command detection is heuristic.
 
 ```csharp
 var data = File.ReadAllBytes("movie.avi");
