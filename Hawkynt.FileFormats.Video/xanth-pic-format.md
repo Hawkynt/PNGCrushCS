@@ -54,6 +54,22 @@ The later Legend engine's [screen palette conversion](https://github.com/dreamma
 
 Given two records with different local palettes, each rectangle uses its own palette, including the first pixel after a change. Given an unpaletted record, the caller's prior palette can be used without changing it.
 
+## Direct record access and explicit composition
+
+The first index entry determines the record count. Accessing a record by its zero-based index reads only that entry and its payload; it does not decode or validate preceding records. This is indexed picture access, not random access to a composed movie frame. Invalid indices throw ArgumentOutOfRangeException; damaged addressed records throw InvalidDataException.
+
+The reverse-engineering description establishes full replacement and rectangular replacement/XOR operations. The Legend picture reader establishes one-based coordinate-pair selection, with selection zero meaning (0,0). Neither source establishes which selector or update operation the Xanth cutscene engine chooses for each record. Accordingly the composition API requires the caller to choose Full, Replace, or Xor and a coordinate-pair index, instead of guessing those choices from the flags.
+
+A canvas has fixed positive dimensions and an RGB24 byte ceiling. Full updates must cover the whole canvas at origin zero. Replace/Xor updates require a previously initialized canvas and a rectangle wholly inside it. A packet-local palette replaces the effective palette before rendering; otherwise retain the previous palette. XOR applies to the eight-bit indices, not to expanded RGB components. After applying an update, expand the entire canvas through the effective palette, including unchanged indices. Return an independent RGB24 snapshot. Refuse missing palettes, malformed rectangles, unknown update modes, invalid coordinate selectors, and deltas before a full frame without changing the existing canvas state.
+
+The packet-copy writer refuses foreign stream private data and metadata that cannot be represented; it does not silently discard those fields.
+
+Observable cases:
+- Given a valid second indexed record and a corrupt first payload, direct access to record two returns the second packet; walking from the start rejects the first record.
+- Given a full canvas, a replacement at a selected coordinate and an XOR update at that coordinate, each output reflects the exact index operation; a changed palette also recolors untouched pixels.
+- Given a delta before initialization or a rectangle extending past the canvas, reject it without changing the previous state.
+- Given metadata or foreign stream-private fields, reject mux initialization explicitly.
+
 ## Outstanding playback evidence
 
 The exact full/delta mode flags, composition coordinates, frame timing, audio presence and real cutscene sequence require the Xanth-specific oracle or real files. RGB24 comparisons, audio comparisons, viewer playback and game consumption of output are not verified. Do not remove the format from the missing-format ledger until this work is complete.
