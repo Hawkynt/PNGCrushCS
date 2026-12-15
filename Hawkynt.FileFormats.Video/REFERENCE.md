@@ -11018,3 +11018,8 @@ Writes coded packets into one container and returns the finished file.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
+
+
+### Namespace `FileFormat.DataEastSegaCd`
+
+`DataEastSegaCdContainer` reads fixed-sector Road Avenger, Cobra Command, Revenge of the Ninja and shared IPL.BIN records. `DataEastSegaCdWriter` copies complete video/audio record pairs. See [the record specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/data-east-sega-cd-spec.md) for packet representations and limitations.

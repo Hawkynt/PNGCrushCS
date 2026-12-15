@@ -54,6 +54,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [Canon Cinema RAW Light](https://app.ssw.imaging-saas.canon/app/en/crd.html) | `Crm` | `.crm` | ✅ | — | — | [CRM container specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/CRM-SPEC.md) |
 | [Matroska](https://en.wikipedia.org/wiki/Matroska) / [WebM](https://www.webmproject.org/) | `Matroska` | `.mkv`, `.mka`, `.mks`, `.mk3d`, `.webm` | ✅ | ✅ | ffmpeg | [Matroska elements](https://www.matroska.org/technical/elements.html) / [WebM container](https://www.webmproject.org/docs/container/) |
 | [IVF](https://wiki.multimedia.cx/index.php/IVF) | `Ivf` | `.ivf` | ✅ | ✅ | none | [MultimediaWiki IVF](https://wiki.multimedia.cx/index.php/IVF) |
+| [Data East Sega CD FMV](https://nihav.org/game_tool.html) | `DataEastSegaCd` | `.bin` | ✅ | ✅ | none | [Record specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/data-east-sega-cd-spec.md) |
 | [H.264 Annex B byte stream](https://en.wikipedia.org/wiki/Advanced_Video_Coding) | `H264Video` | `.264`, `.h264`, `.avc`, `.x264` | ✅ | ✅ | none | [ITU-T H.264](https://www.itu.int/rec/T-REC-H.264) |
 | [H.265 / HEVC Annex B byte stream](https://en.wikipedia.org/wiki/High_Efficiency_Video_Coding) | `H265Video` | `.265`, `.h265`, `.hevc`, `.x265` | ✅ | ✅ | none | [ITU-T H.265](https://www.itu.int/rec/T-REC-H.265) |
 | [H.266 / VVC Annex B byte stream](https://en.wikipedia.org/wiki/Versatile_Video_Coding) | `VvcVideo` | `.vvc`, `.266`, `.h266` | ✅ | ✅ | none | [ITU-T H.266](https://www.itu.int/rec/T-REC-H.266) |
@@ -397,6 +398,8 @@ foreach (var frame in VideoFormatRegistry.DecodeFrames(file)) {
 ```
 
 ### Demux without decoding
+
+Data East Sega CD FMV exposes opaque tile/palette and sign/magnitude PCM packets; packet-copy muxing is limited to the four documented record layouts. No tile decoder, game authoring encoder or real-file oracle verification is claimed. Unmarked Cobra Command detection is heuristic.
 
 ```csharp
 var data = File.ReadAllBytes("movie.avi");

@@ -6119,3 +6119,8 @@ Typed CRM random access resolves the requested chunk and timing runs, reading on
 ### Blackmagic RAW container
 
 Container-only support reuses the MOV atom and sample-table reader. The April 2025 FFmpeg MOV demux proposal identifies brxq, brhq, brst, brlt, brvl and brvm; additional issue-listed identifiers are accepted provisionally without assigning compression profiles. The three-letter brp spelling is not recognised without evidence of the missing fourth byte. Movie-level QuickTime keys/ilst metadata retains original typed and localised bytes; UTF-8 text is exposed in the standard metadata model. No external implementation code was copied. Vendor sample downloads are identified but not measured; constructed fixtures test packet bytes and timing only. No BRAW writer or sensor decoder is claimed. See [FORMAT.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Braw/FORMAT.md).
+
+
+### Data East Sega CD FMV
+
+Sourcing rung 2: [scdtools format observations](https://github.com/classiccoding/scdtools/blob/653b45e22216e41a1c954fb9a85b59c505d7519d/scdmoviedecode#L263-L420) (GPL-2.0-or-later) and [NihAV notes](https://codecs.multimedia.cx/2025/04/). No code copied. Constructed record tests cover the four layouts and packet-copy round trip; neither real samples nor NihAV output was available for measurement. Tile decode, PCM parity and viewer playback remain unverified. No speed or size measurement was performed.
