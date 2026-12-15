@@ -53,6 +53,7 @@ public sealed class Hnm4ContainerTests {
       Assert.That(streams[0].CodecPrivateData.ToArray(), Is.EqualTo(new byte[] { (byte)variant }));
       Assert.That(streams[0].TimeBase, Is.EqualTo(new Rational(1, 24)));
       Assert.That(streams[1].Kind, Is.EqualTo(MediaStreamKind.Audio));
+      Assert.That(streams[1].Channels, Is.Zero);
       Assert.That(packets.Select(p => p.StreamIndex), Is.EqualTo(new[] { 0, 1, 0, 0 }));
       Assert.That(packets.Select(p => p.PresentationTimestamp), Is.EqualTo(new long?[] { 0, 0, 0, 1 }));
       Assert.That(packets.Select(p => p.IsKeyFrame), Is.EqualTo(new[] { false, false, true, false }));
@@ -80,6 +81,33 @@ public sealed class Hnm4ContainerTests {
     Assert.Throws<InvalidDataException>(() => Hnm4Container.ReadPackets(Hnm4Container.FromBytes(file)).ToArray());
     file[0] ^= 1;
     Assert.That(Hnm4Container.MatchesSignature(file), Is.Not.True);
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void SoundFormatFieldDoesNotInventAudioOrChannels() {
+    var file = _File();
+    BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(26), 2);
+    var container = Hnm4Container.FromBytes(file);
+    Assert.That(Hnm4Container.Streams(container)[1].SampleRate, Is.EqualTo(22050));
+    file[81] = (byte)'P';
+    file[82] = (byte)'L';
+    container = Hnm4Container.FromBytes(file);
+    var streams = Hnm4Container.Streams(container);
+    Assert.That(streams, Has.Count.EqualTo(1));
+    Assert.That(VideoIO.Mux<Hnm4Writer>(streams, Hnm4Container.ReadPackets(container)), Is.EqualTo(file));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void MissingTailIndexDoesNotHideCompletePackets() {
+    var file = _File();
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(12), (uint)file.Length + 8);
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(20), (uint)file.Length);
+    using var packets = Hnm4Container.ReadPackets(Hnm4Container.FromBytes(file[..^1])).GetEnumerator();
+    for (var i = 0; i < 3; ++i)
+      Assert.That(packets.MoveNext(), Is.True);
+    Assert.Throws<InvalidDataException>(() => packets.MoveNext());
   }
 
   [Test]
