@@ -12,6 +12,7 @@ namespace FileFormat.Cfdf;
 /// <remarks>Engine-driven branching is not implemented.
 /// See cfdf-format.md for the resource layout and its provenance.</remarks>
 [FormatMimeType("video/x-cfdf")]
+[FormatDetectionPriority(-2)]
 public sealed partial class CfdfContainer : IVideoContainerReader<CfdfContainer> {
 
   private const int _INDEX_START = 0x400;

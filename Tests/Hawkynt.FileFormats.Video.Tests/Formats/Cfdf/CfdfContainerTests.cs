@@ -521,6 +521,19 @@ public sealed class CfdfContainerTests {
     });
   }
 
+  [TestCase("LPPALPPA")]
+  [TestCase("EVOMEM5D")]
+  [TestCase("KARTTS5D")]
+  [Category("Unit")]
+  public void TaggedDFileSignatureOutranksHeuristicElementaryStreamProbes(string identity) {
+    var file = _File(System.Text.Encoding.ASCII.GetBytes(identity), new byte[0x90], new byte[4]);
+    Assert.That(CfdfContainer.MatchesSignature(file), Is.True);
+    Assert.That(VideoFormatRegistry.Detect(file), Is.EqualTo(VideoFormat.Cfdf));
+    Array.Clear(file, 0, 16);
+    Assert.That(CfdfContainer.MatchesSignature(file), Is.False);
+    Assert.That(VideoFormatRegistry.Detect(file), Is.Not.EqualTo(VideoFormat.Cfdf));
+  }
+
   private static byte[] _D5(ReadOnlySpan<byte> tag, int length) {
     var result = new byte[length];
     _Put32(result, 0, 0x50000);
