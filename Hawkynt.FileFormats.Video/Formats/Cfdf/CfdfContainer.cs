@@ -362,7 +362,12 @@ public sealed partial class CfdfContainer : IVideoContainerReader<CfdfContainer>
     if (!_HasKind(resources[0].Span, track ? "DEHS"u8 : "DEHM"u8))
       throw new InvalidDataException("CFDF D5 first resource is not a matching MHED or SHED.");
 
-    if (!track) {
+    if (track) {
+      _ReadD5Bank(resources);
+      return;
+    }
+
+    {
       var frames = new List<CodedPacket>();
       long timestamp = 0;
       var width = 0;
@@ -442,52 +447,6 @@ public sealed partial class CfdfContainer : IVideoContainerReader<CfdfContainer>
       ContainerPrivateData = bigEndian ? new byte[] { 1 } : ReadOnlyMemory<byte>.Empty,
     });
     _packets.AddRange(frames);
-  }
-
-  private void _AddD5Sound(ReadOnlyMemory<byte> sound, int resourceId) {
-    var h = sound.Span;
-    _RequireLength(h, 0x30);
-    var rate = _U32(h, 0x1c);
-    if (rate is not (11025 or 22050 or 44100))
-      throw new NotSupportedException($"CFDF D5 SOUN sample rate {rate} is not supported.");
-    var codec = _U16(h, 0x1a) switch {
-      1 => "adpcm_cfdf",
-      2 when _U16(h, 0x18) == 0 => "cfdf_dpcm",
-      2 => "adpcm_ima_cfdf",
-      var unknown => throw new NotSupportedException($"CFDF D5 SOUN codec selector {unknown} is not supported."),
-    };
-    var count = _U32(h, 0x28);
-    var tableEnd = 0x2c + (count + 1L) * 4;
-    if (count is 0 or > _MAX_RESOURCES || tableEnd > h.Length || _packets.Count + count > _MAX_RESOURCES)
-      throw new InvalidDataException("CFDF D5 SOUN block table is invalid or too large.");
-
-    var index = _streams.Count;
-    _streams.Add(new() {
-      Index = index, Kind = MediaStreamKind.Audio, CodecId = codec,
-      Codec = CodecTag.FromCharacters(codec switch { "adpcm_cfdf" => "CFDA", "cfdf_dpcm" => "CFDD", _ => "CFDI" }),
-      Channels = 1, SampleRate = (int)rate, TimeBase = new(1, rate),
-      Name = $"SOUN {resourceId}",
-    });
-
-    long timestamp = 0;
-    for (var i = 0; i < (int)count; ++i) {
-      var start = _U32(h, 0x2c + i * 4);
-      var end = _U32(h, 0x30 + i * 4);
-      if (start < tableEnd || end <= start || end > h.Length)
-        throw new InvalidDataException("CFDF D5 SOUN block exceeds its resource or overlaps its table.");
-      var block = sound.Slice((int)start, (int)(end - start));
-      long samples = codec switch {
-        "cfdf_dpcm" => block.Length,
-        "adpcm_ima_cfdf" when block.Length >= 4 && block.Span[2] <= 88 => 2L * (block.Length - 3),
-        "adpcm_ima_cfdf" => throw new InvalidDataException("CFDF D5 IMA block predictor header is invalid."),
-        _ => _V40Samples(block.Span),
-      };
-      if (samples == 0)
-        throw new InvalidDataException("CFDF D5 SOUN block produces no samples.");
-
-      _packets.Add(new(index, block, timestamp, timestamp, samples, true));
-      timestamp += samples;
-    }
   }
 
   private static long _V40Samples(ReadOnlySpan<byte> block) {
