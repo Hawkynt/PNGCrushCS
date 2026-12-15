@@ -7,13 +7,15 @@ using FileFormat.Core;
 namespace FileFormat.Amf;
 
 /// <summary>Copies AMF coded pictures, palette records, PCM and opaque records without re-encoding.</summary>
+// No external decoder has yet read this writer's output.
+[VerifiedBy]
 public sealed class AmfWriter : IVideoContainerWriter<AmfWriter> {
 
   private readonly MemoryStream _output = new();
   private readonly ReadOnlyMemory<byte> _trailer;
   private readonly int _audioIndex = -1, _dataIndex = -1;
   private int _frames;
-  private bool _finished;
+  private bool _finished, _wroteAudio, _wroteData;
   private long _samples;
 
   private AmfWriter(IReadOnlyList<MediaStreamInfo> streams) {
@@ -21,6 +23,8 @@ public sealed class AmfWriter : IVideoContainerWriter<AmfWriter> {
         || !streams[0].Codec.EqualsIgnoringCase(AmfContainer.VideoTag))
       throw new NotSupportedException("AMF requires AMF video at stream 0.");
     var video = streams[0];
+    if (!video.CodecPrivateData.IsEmpty)
+      throw new NotSupportedException("AMF palette records must be supplied as packets, not codec private data.");
     if (video.Width is < 1 or > 4096 || video.Height is < 1 or > 4096
         || video.TimeBase.IsKnown && video.TimeBase != new Rational(1, AmfContainer.FrameRate)
         || video.FrameRate.IsKnown && video.FrameRate != new Rational(AmfContainer.FrameRate, 1))
@@ -30,6 +34,8 @@ public sealed class AmfWriter : IVideoContainerWriter<AmfWriter> {
       throw new NotSupportedException("AMF only preserves a BMP attachment trailer.");
     for (var i = 1; i < streams.Count; ++i) {
       var stream = streams[i];
+      if (!stream.CodecPrivateData.IsEmpty || !stream.ContainerPrivateData.IsEmpty)
+        throw new NotSupportedException($"AMF cannot preserve private data for stream {i}.");
       if (stream.Index != i)
         throw new NotSupportedException("AMF streams must have consecutive indices.");
       if (i == 1 && stream.Kind == MediaStreamKind.Audio && stream.Codec == AmfContainer.AudioTag
@@ -60,6 +66,8 @@ public sealed class AmfWriter : IVideoContainerWriter<AmfWriter> {
     if (packet.StreamIndex == 0 || packet.StreamIndex == this._dataIndex && this._dataIndex >= 0) {
       if (!AmfContainer.TryRecord(data, out var size) || size != data.Length)
         throw new InvalidDataException("AMF packet must contain exactly one complete record.");
+      if (!packet.ContainerPrivateData.IsEmpty)
+        throw new InvalidDataException("AMF video and opaque records cannot carry additional packet headers.");
       var type = data[0];
       if (packet.StreamIndex == 0) {
         if (type == AmfContainer.Palette) {
@@ -73,6 +81,8 @@ public sealed class AmfWriter : IVideoContainerWriter<AmfWriter> {
           throw new InvalidDataException($"AMF video cannot carry record {type:X2}.");
       } else if (type is AmfContainer.Audio or AmfContainer.Palette or AmfContainer.Picture)
         throw new InvalidDataException("AMF opaque stream cannot carry a known record.");
+      if (packet.StreamIndex == this._dataIndex)
+        this._wroteData = true;
       this._output.Write(data);
     } else if (packet.StreamIndex == this._audioIndex && this._audioIndex >= 0) {
       if (packet.ContainerPrivateData.Length != 6 || data.Length > ushort.MaxValue - 6
@@ -83,6 +93,7 @@ public sealed class AmfWriter : IVideoContainerWriter<AmfWriter> {
       this._output.Write(packet.ContainerPrivateData.Span);
       this._output.Write(data);
       this._samples += data.Length;
+      this._wroteAudio = true;
     } else
       throw new NotSupportedException($"AMF cannot carry packet on stream {packet.StreamIndex}.");
   }
@@ -92,6 +103,8 @@ public sealed class AmfWriter : IVideoContainerWriter<AmfWriter> {
       throw new InvalidOperationException("AMF writer has finished.");
     if (this._frames == 0)
       throw new InvalidDataException("AMF needs at least one picture.");
+    if (this._audioIndex >= 0 && !this._wroteAudio || this._dataIndex >= 0 && !this._wroteData)
+      throw new InvalidDataException("AMF declared audio or opaque stream without any records.");
     this._output.Write(this._trailer.Span);
     this._output.Position = 0;
     this._WriteU16(this._frames);
