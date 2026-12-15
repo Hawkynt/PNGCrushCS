@@ -117,8 +117,8 @@ public sealed class Ca2Container : IVideoContainerReader<Ca2Container> {
       return bigBoundary;
 
     if (littleBoundary) {
-      var littleComplete = _HasCompleteChain(data, at, false);
-      var bigComplete = _HasCompleteChain(data, at, true);
+      var littleComplete = HasCompleteChain(data, at, false);
+      var bigComplete = HasCompleteChain(data, at, true);
       if (littleComplete != bigComplete)
         return bigComplete;
     }
@@ -138,7 +138,7 @@ public sealed class Ca2Container : IVideoContainerReader<Ca2Container> {
     };
   }
 
-  private static bool _HasCompleteChain(ReadOnlySpan<byte> data, int at, bool bigEndian) {
+  internal static bool HasCompleteChain(ReadOnlySpan<byte> data, int at, bool bigEndian) {
     while (data.Length - at >= _FRAME_HEADER_SIZE) {
       var header = data.Slice(at, _FRAME_HEADER_SIZE);
       if (header[0] != 0 || header[1] != 0)
@@ -163,11 +163,15 @@ public sealed class Ca2Container : IVideoContainerReader<Ca2Container> {
 public sealed class Ca2Writer : IVideoContainerWriter<Ca2Writer> {
 
   private readonly MemoryStream _output = new();
+  private readonly int _paletteLength;
   private bool _allowsLittleEndian = true;
   private bool _allowsBigEndian = true;
   private bool _finished;
 
-  private Ca2Writer(ReadOnlySpan<byte> palette) => this._output.Write(palette);
+  private Ca2Writer(ReadOnlySpan<byte> palette) {
+    this._paletteLength = palette.Length;
+    this._output.Write(palette);
+  }
 
   /// <summary>The native file extension.</summary>
   public static string PrimaryExtension => ".ca2";
@@ -233,6 +237,12 @@ public sealed class Ca2Writer : IVideoContainerWriter<Ca2Writer> {
       throw new InvalidOperationException("The CA2 writer has already been finished.");
     this._finished = true;
     this._output.Write(new byte[4]);
+    // Consistent input prefixes can nevertheless serialize into two complete, distinct walks.
+    // Neutral prefixes have identical lengths under both orders and need no such check.
+    if (this._allowsLittleEndian != this._allowsBigEndian
+        && Ca2Container.HasCompleteChain(this._output.GetBuffer().AsSpan(0, (int)this._output.Length),
+          this._paletteLength, bigEndian: this._allowsLittleEndian))
+      throw new InvalidDataException("CA2 output admits two distinct complete frame chains.");
     return this._output.ToArray();
   }
 }
