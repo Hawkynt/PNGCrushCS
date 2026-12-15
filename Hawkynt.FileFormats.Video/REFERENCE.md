@@ -10907,4 +10907,4 @@ Reads HNM4/HNM4A headers and lazily enumerates complete PL, IZ, IU, IV and SD ch
 
 #### `Hnm4Writer`
 
-Copies HNM4 packets with original stream header and superchunk framing, regenerating size and count without encoding or generating TAB.
+Copies HNM4 packets with original stream header and superchunk framing, regenerating size and count for non-indexed files. Indexed files preserve the original opaque TAB only when the preceding bytes match the source digest; otherwise the writer refuses. No video or audio encoding.
