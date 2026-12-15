@@ -49,6 +49,37 @@ public sealed class VideoServiceTests {
     => VideoFormatRegistry.DecodeFrames(new FileInfo(file.FullName)).Select(static f => f.Image.ToRgb24()).ToList();
 
   [Test]
+  public void UsmVp9OpensStepsAndRemuxesInViewer() {
+    using var scratch = new ScratchFolder("usm-video");
+    var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("VP90"),
+      Width = 32, Height = 16, TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
+    });
+    var packets = new List<CodedPacket>();
+    var expected = new List<byte[]>();
+    for (var i = 0; i < 3; ++i) {
+      var pixels = new byte[32 * 16 * 3 / 2];
+      pixels.AsSpan(0, 32 * 16).Fill((byte)(64 + i * 32));
+      pixels.AsSpan(32 * 16).Fill(128);
+      var image = new RawImage { Width = 32, Height = 16, Format = PixelFormat.Yuv420P8, PixelData = pixels };
+      expected.Add(image.ToRgb24());
+      Assert.That(encoder.TryEncode(image, i, out var packet), Is.True);
+      packets.Add(packet);
+    }
+    packets.AddRange(encoder.Flush());
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.usm"));
+    File.WriteAllBytes(file.FullName, VideoFormatRegistry.Mux(VideoFormat.Usm, [encoder.DescribeStream()], packets));
+    var opened = VideoService.Open(file)!;
+    Assert.That(opened.FrameCount, Is.EqualTo(3));
+    Assert.That(opened.Frame(2)!.ToRgb24(), Is.EqualTo(expected[2]));
+    Assert.That(opened.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.usm"));
+    var result = VideoService.Convert(file, VideoFormat.Usm, null, copy, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(copy), Is.EqualTo(expected));
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {

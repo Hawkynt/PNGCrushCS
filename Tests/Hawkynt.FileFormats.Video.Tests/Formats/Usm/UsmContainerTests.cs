@@ -43,7 +43,7 @@ public sealed class UsmContainerTests {
       SampleRate = 48000, Channels = 2, TimeBase = new Rational(1, 3000),
     };
     var file = VideoIO.Mux<UsmWriter>([video, audio], [
-      new CodedPacket(0, new byte[] { 1, 2 }, 0),
+      new CodedPacket(0, new byte[] { 1, 2 }, 0, IsKeyFrame: true),
       new CodedPacket(1, new byte[] { 3, 4 }, 0),
       new CodedPacket(0, new byte[] { 5, 6 }, 100),
     ]);
@@ -54,6 +54,7 @@ public sealed class UsmContainerTests {
       Assert.That(streams.Select(s => s.Codec), Is.EqualTo(new[] { video.Codec, audio.Codec }));
       Assert.That(streams[0].Width, Is.EqualTo(16));
       Assert.That(streams[1].SampleRate, Is.EqualTo(48000));
+      Assert.That(packets.Select(p => p.IsKeyFrame), Is.EqualTo(new[] { true, false, false }));
       Assert.That(packets.Select(p => p.StreamIndex), Is.EqualTo(new[] { 0, 1, 0 }));
       Assert.That(packets.Select(p => p.PresentationTimestamp), Is.EqualTo(new long?[] { 0, 0, 100 }));
       Assert.That(packets.SelectMany(p => p.Data.ToArray()), Is.EqualTo(new byte[] { 1, 2, 3, 4, 5, 6 }));

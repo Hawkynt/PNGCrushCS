@@ -20,3 +20,5 @@ Each (tag, channel) identifies a separate stream: @SFV video, @ALP alpha video, 
 The initial writer is a packet-copy fixture writer, not a Sofdec encoder. Real CRID directory conventions, SEEKINFO, subtitle/cue interpretation, alpha composition, encrypted payload detection and key-based unmasking require separate verification; a mask need not be signalled by a reliable header flag. No claim of external writer compatibility without an oracle run.
 
 References: [FFmpeg USM demuxer](https://ffmpeg.org/doxygen/trunk/usmdec_8c_source.html) (Paul B Mahol, LGPL-2.1-or-later, rung 1), [MultimediaWiki USM](https://wiki.multimedia.cx/index.php/USM), [CRI UTF layout](https://github.com/vgmstream/vgmstream/blob/master/src/util/cri_utf.c) (layout facts only). CRI's Unity manual mentions sample_256x256.usm but a redistributable corpus has not been established.
+
+Given video packets marked as key frames, when muxed, then VIDEO_SEEKINFO rows before packet data preserve their frame numbers and absolute chunk offsets. A damaged seek table must not turn a missing frame number into a key-frame flag.

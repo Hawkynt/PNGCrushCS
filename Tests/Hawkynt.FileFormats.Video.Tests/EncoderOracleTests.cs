@@ -157,6 +157,39 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  [Test]
+  [Category("ExternalTool")]
+  public void UsmVp9FixtureDecodesThroughFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    const int width = 32, height = 16, count = 3, bytes = width * height * 3 / 2;
+    var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("VP90"),
+      Width = width, Height = height, FrameRate = new Rational(25, 1), TimeBase = new Rational(1, 25),
+    });
+    var packets = new List<CodedPacket>();
+    var expected = new List<byte>();
+    for (var i = 0; i < count; ++i) {
+      var pixels = new byte[bytes];
+      pixels.AsSpan(0, width * height).Fill((byte)(64 + i * 32));
+      pixels.AsSpan(width * height).Fill(128);
+      expected.AddRange(pixels);
+      Assert.That(encoder.TryEncode(new RawImage {
+        Width = width, Height = height, Format = PixelFormat.Yuv420P8, PixelData = pixels,
+      }, i, out var packet), Is.True);
+      packets.Add(packet);
+    }
+    packets.AddRange(encoder.Flush());
+    var file = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".usm");
+    try {
+      File.WriteAllBytes(file, VideoIO.Mux<FileFormat.Usm.UsmWriter>([encoder.DescribeStream()], packets));
+      var (decoded, output, pixels) = FFmpegOracle.TryDecodePicturesAs(file, width, height, count, "yuv420p", bytes);
+      Assert.That(decoded, Is.True, output);
+      Assert.That(pixels, Is.EqualTo(expected.ToArray()));
+    } finally {
+      File.Delete(file);
+    }
+  }
+
   private static IEnumerable<TestCaseData> Claims() {
     var claims = VideoFormatRegistry.AllEncoders
       .Where(static encoder => encoder.VerifiedBy.Length != 0)
