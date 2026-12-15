@@ -40,7 +40,7 @@ public sealed record BitmapFont {
 
   /// <summary>
   /// Active font used by format writers/renderers when no explicit font is passed. The
-  /// <see cref="FontCodepageWindow"/> UI picker writes here before save so the user's choice
+  /// <c>FontCodepageWindow</c> UI picker writes here before save so the user's choice
   /// flows through to NFO/ANSI/XBIN quantizers without changing the IImageFormatWriter contract.
   /// </summary>
   public static BitmapFont Default { get; set; } = DefaultVga8x16;

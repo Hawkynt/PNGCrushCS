@@ -61,7 +61,6 @@ public readonly record struct FunGraphicsMachineFile : IImageFormatReader<FunGra
   /// <summary>Hires bitmap data (8000 bytes, 1 bit per pixel within 8x8 cells).</summary>
   public byte[] BitmapData { get; init; }
 
-  /// <summary>Converts this Fun Graphics Machine image to a platform-independent <see cref="RawImage"/> in Rgb24 format.</summary>
   /// <summary>
   /// Reduces a picture to the bitmap-only form, which is what these files are.
   /// </summary>
@@ -95,6 +94,7 @@ public readonly record struct FunGraphicsMachineFile : IImageFormatReader<FunGra
     return new() { LoadAddress = 0x4000, BitmapData = bitmap, ScreenRam = screen };
   }
 
+  /// <summary>Converts this Fun Graphics Machine image to a platform-independent <see cref="RawImage"/> in Rgb24 format.</summary>
   public static RawImage ToRawImage(FunGraphicsMachineFile file)
     => Commodore64Graphics.DecodeHires(file.BitmapData, file.ScreenRam, FixedWidth, FixedHeight);
 

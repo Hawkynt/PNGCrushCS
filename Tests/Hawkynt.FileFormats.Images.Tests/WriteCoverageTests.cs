@@ -7,7 +7,7 @@ using FileFormat.Core;
 namespace Hawkynt.FileFormats.Images.Tests;
 
 /// <summary>
-/// <see cref="FormatRegistry.Write"/> takes an arbitrary <see cref="RawImage"/>, so a writer that
+/// <see cref="FormatRegistry.Write(RawImage, ImageFormat)"/> takes an arbitrary <see cref="RawImage"/>, so a writer that
 /// only accepts its own internal layout is unusable through the public API. These tests pin the
 /// coverage so it can't silently regress.
 /// </summary>

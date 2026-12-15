@@ -972,6 +972,24 @@ unchanged pixels, of the row above and of one colour, with the frame's own Huffm
 255 colours or fewer comes back exactly; one needing a colour the palette lacks starts a new key frame,
 and one of more colours is mapped to a 6x7x6 cube.
 
+### MS ATC Screen
+
+Converted from FFmpeg's `libavcodec/mss3.c` and `mss34dsp.c`, Konstantin Shishkov, LGPL-2.1-or-later
+(rung 1); `Codecs/Msa1/SPEC.md` and the notice beside it carry the details. A packet is a 27-byte header
+and a range-coded rectangle of 16x16 macroblocks, each plane's block a fill, palette/escape, DCT, Haar
+or skip block. Pictures come out in their native `Yuv420P8`, so the comparison is free of any RGB
+conversion.
+
+Measured against FFmpeg's `yuv420p` output: all 232 pictures FFmpeg produces from
+`samples.ffmpeg.org/V-codecs/MSA1.wmv` (1920x1200, 234 packets) are identical. Both decoders reject
+packet 87 (FFmpeg: "Error decoding block 2,0"; here "invalid AC run") and then wait for the next key
+frame, and the pictures after it still agree.
+
+FFmpeg has no MSA1 encoder, so the encoder is the package's own. It writes fill, palette/escape and
+skip blocks, which hold the native samples exactly. Re-encoding the first twelve pictures of
+`MSA1.wmv` into AVI gives a file FFmpeg decodes to the same planes as this decoder, and those planes
+equal the source's (PSNR infinite).
+
 ### Go2Meeting
 
 Converted from FFmpeg's `libavcodec/g2meet.c` and `elsdec.c`, LGPL-2.1-or-later, with the ELS ladder,
@@ -5394,6 +5412,15 @@ or pixel format; a two-field packet whose row parity nothing states; and a conta
 size larger than the one its own JPEG codes.
 
 
+## IgCodec container-only coverage
+
+`IgCodecContainerTests` uses constructed AVI, QuickTime and Matroska containers for the four
+reported IgCodec tags. It checks opaque payloads, descriptions, sync flags in QuickTime and
+unsupported-codec diagnostics; these are not real encoded frames or oracle measurements.
+No pixel decoder or encoder is registered. See
+[the investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#igcodec-igc1igc4-container-contract-and-missing-bitstream-specification)
+for source provenance and remaining validation.
+
 ## 📜 License
 
 LGPL-3.0-or-later.
@@ -6045,9 +6072,39 @@ All ten encoders are this package's own clean-room inverses of the corresponding
 - **Mandsoft / Screen Recorder Gold (`MSCC` / `SRGC`)**: writes intra-only generalized bottom-up Microsoft RLE behind obfuscated (`MSCC`) or plain (`SRGC`) zlib at 8 (palettised), 16 (RGB555), 24 (BGR24), and 32 (BGRA32) bpp. Verified bit-exact in FFmpeg n9.1 for both tags across all four depths at 320x240, 64x48, 33x17, and 1x1.
 
 
+## Euclid Video (not measured)
+
+No real packet, original decoder output, or independent encoder conformance result was
+available for [#1437](https://github.com/Hawkynt/PNGCrushCS/issues/1437). No timing, pixel
+comparison, round-trip, or output size is claimed. See the
+[Euclid investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#euclid-video)
+for the evidence and required oracle capture.
+
+## RivaTuner Video (RTV1)
+
+- Rung 1: FFmpeg's LGPL-2.1-or-later `rtv1.c` (Paul B Mahol, 2023) and MIT texture DSP, reusing this package's Hap BC1 compressor and palette.
+- [Packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/RTV1.md): bottom-up padded raster, solid, repeat, raw and BC1 commands; a 16-channel-value maximum error for the writer, raw fallback where required.
+- Synthetic fixtures cover odd dimensions, reserved commands, punch-through, malformed data and writer output. `Rtv1VideoTests` compares AVI output with FFmpeg's native BGR0, ignoring the unused byte. The independent comparison is pending CI; no original recording has been measured.
+
+## Vodei fallback AVI container
+
+[Vodei](https://wiki.multimedia.cx/index.php/Vodei) wraps an ordinary AVI with a proprietary media portion and private control data; no byte-level signature, layout or oracle is published. The AVI reader opens the fallback as any AVI, exposes whatever follows the declared RIFF `AVI ` and consecutive `AVIX` segments as `AviContainer.TrailingData` without copying it, and names it in the file metadata as unidentified (it is not claimed to be Vodei: other tools append data too). A RIFF segment cut short by the end of the file is reported as truncation, and a packet it cuts is not returned. Remuxing writes the declared AVI only. No external source was copied; see the [specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Avi/Vodei.md).
+
+Measured on `avi/test_vodei.avi` from samples.ffmpeg.org, whose own note calls it an MS-RLE intro chained with a Vodei sample: the AVI part ends at byte 3,597,420 and 9,202,580 opaque bytes follow. All 210 video packets and all 14 audio packets match FFmpeg n9.1's `ffprobe -fflags +noparse` in size and keyframe flag, and all 210 pictures equal FFmpeg's `rgb24` decode. The trailing bytes stay unidentified: nothing in them was decoded.
+
 ## 📜 License
 
 LGPL-3.0-or-later.
+
+## Phantom Cine (#1562)
+
+Container implementation follows Vision Research Cine File Format release 705 and FFmpeg's LGPL-2.1-or-later `libavformat/cinedec.c`. See [SPEC.md](Formats/Cine/SPEC.md) and the adjacent third-party notice. Synthetic tests cover version 0/1 indexes, annotations, exposure tags, truncation and 8/16-bit raw packet copy. `EncoderOracleTests.PhantomCineWriterPreservesNativeSamples` compares new mono and Bayer clips against FFmpeg in native pixel formats. The test is not evidence of a successful run until CI executes it; real-camera corpus measurements and viewer validation remain outstanding.
+
+Raw pixel handling additionally uses the vendor P10 linearization table (release 705, appendix 1), with the numeric transcription and P12L packing checked against LGPL-3.0 pycine. CFA uses the shared native Cfa16 representation. No proprietary LEAD codec is claimed. Packed sample and viewer tests are included, but not yet run.
+
+Set `CINE_SAMPLES` to the complete camera recordings in the FFmpeg sample corpus (leave the explicitly truncated samples out). `CineRealSampleOracleTests` compares stream geometry, time base, frame count, packet flags, timestamps and SHA-256 payload hashes with ffprobe, and packet-copy preservation of annotations and camera timing tags. FFprobe does not expose the original Cine trigger TIME64 or exposure tags, so these are checked through lossless remux, not claimed as externally measured. The test is opt-in and has not run yet.
+
+Independent header-layout experiment (not a compiled C# test): FFmpeg 7.1.5 accepted equivalent generated 32×16, three-frame Cine files for gray8, gray16le, GBRG8 and RGGB16LE and returned every native byte unchanged. It refused CFA values 5 and 6; FFmpeg n8.0 supports those two phases, so their oracle tests are inconclusive on recognized older releases. The real-file harness now compares every unpacked frame in its native pixel format and includes an opt-in FATE packet checksum (0x8555ed33, FFmpeg tests/ref/fate/cine-demux, initial Adler-32 value 1). The FATE sample could not be downloaded; the FATE and full real-file tests have not yet been executed.
 
 
 ## Adobe HTTP Dynamic Streaming (HDS)

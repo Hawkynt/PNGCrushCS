@@ -3132,6 +3132,235 @@ Fox Magic's own documentation, or a reverse-engineering write-up that says plain
 and from what, the way this project would need for LOCO, VBLE or Canopus Lossless above.
 
 
+# VSS Wavelet Video Codec (VSSW), carried intact but not decoded
+
+Tracked by [#1504](https://github.com/Hawkynt/PNGCrushCS/issues/1504). VSSW is neither decoded nor
+encoded. What the package does with a VSSW file is demux and remux it, and that part was measured
+
+# VSS Codec Light (VSSV), carried intact but not decoded
+
+Tracked by [#1503](https://github.com/Hawkynt/PNGCrushCS/issues/1503). VSSV is neither decoded nor
+encoded. What the package does with a VSSV file is demux and remux it, and that part was measured
+against real files.
+
+## What identifies it
+
+The [MultimediaWiki entry](https://wiki.multimedia.cx/index.php/VSS_Wavelet_Video_Codec)
+identifies FourCC `VSSW` and publishes no bitstream syntax. MPlayer's
+[codec status table](http://www.mplayerhq.hu/DOCS/codecs-status.html) lists "VSS Wavelet Video
+Codec", `VSSW`, `vsswlt.dll`, BGR24 output, and the
+[2003 patch that added the Vanguard Software Solutions codecs to MPlayer](http://lists.mplayerhq.hu/pipermail/mplayer-dev-eng/2003-April/017844.html)
+names the same module and notes that it was a time-limited release. The DLL is in the
+[MPlayer binary codec archive](https://samples.mplayerhq.hu/drivers32/newcodecpack/). That is a
+proprietary binary oracle (sourcing rung 2), not source code: nothing of it is included here, and no
+licence-compatible implementation (rung 1) or bitstream description (rungs 3-4) was found.
+
+## What the two real files show
+
+Both files in the [sample archive](https://samples.ffmpeg.org/V-codecs/VSSW/) were downloaded and
+match the archive's published MD5 values:
+
+| Sample | MD5 (published and measured) | Stream | Packets |
+| --- | --- | --- | --- |
+| wlt-1000.avi | `57905d774a656f3434b314b5a0014466` | 640x480, 24 bpp, 29.97 fps, 40-byte `strf` | 300 |
+| wlt-2000.avi | `4a75c47a2496f76efe1ebce1db0a0d96` | 640x480, 24 bpp, 29.97 fps, 40-byte `strf` | 300 |
+
+The package's AVI reader reports the same packet count, every packet size and every keyframe flag
+that `ffprobe -show_packets` reports for both files, and remuxing `wlt-1000.avi` through the AVI
+writer gives a file whose packets `ffmpeg -f framemd5` hashes identically to the original's. The
+registry reports VSSW as neither decodable nor encodable and refuses both by naming the FourCC.
+`VssWaveletContainerTests` keeps the remux contract as a unit test on constructed packets, which are
+deliberately not VSSW frames.
+
+## What is not known
+
+No frame header, entropy coding, wavelet filter, coefficient layout, quantisation, prediction rule,
+legal dimension range or private-data semantics was recovered. The BGR24 output named by MPlayer does
+not settle row orientation, padding or rounding, and no MOV sample-entry mapping is documented
+anywhere.
+
+## What would change the answer
+
+Running `vsswlt.dll` in an isolated 32-bit VfW host (Wine plus an `ICDecompress` harness, or
+MPlayer's VfW loader) against both files to capture per-frame BGR24 hashes, then deriving the frame
+syntax from controlled inputs and documenting it independently of the binary. A writer needs the
+same host to confirm the DLL accepts what is written.
+
+[MultimediaWiki](https://wiki.multimedia.cx/index.php/VSS_Codec_Light) identifies the FourCC `VSSV`
+and describes no frame syntax. MPlayer's [codec status table](http://www.mplayerhq.hu/DOCS/codecs-status.html)
+lists "VSS Codec Light", `VSSV`, `vsslight.dll`, BGR24 output, and the DLL is in the
+[binary codec archive](https://samples.ffmpeg.org/drivers32/newcodecpack/). That is a proprietary
+binary oracle (sourcing rung 2); nothing of it is included here, and no licence-compatible
+implementation (rung 1) or bitstream description (rungs 3-4) was found. No frame header, entropy coder,
+prediction, transform or private-data structure is inferred from the name, the BGR24 output or the
+other Vanguard codecs.
+
+## What the two real files show
+
+Both files in the [sample directory](https://samples.ffmpeg.org/V-codecs/VSSV/) were downloaded and
+match its [published MD5 values](https://samples.ffmpeg.org/V-codecs/VSSV/md5sum):
+
+| Sample | MD5 (published and measured) | Video stream | Packets |
+| --- | --- | --- | --- |
+| strv4-vss-150.avi | `88fdd07c1115418225708d74f05cba10` | 320x240, 24 bpp, 14.985 fps, 44-byte `strf` | 1499 |
+| strv4-vss-300.avi | `97a11a08e9700407a5ed50ad8268831f` | 320x240, 24 bpp, 14.985 fps, 44-byte `strf` | 1499 |
+
+Both also carry an MP3 audio stream. The package's AVI reader reports the same video packet count,
+every packet size and every keyframe flag that `ffprobe -show_packets` reports, and remuxing the video
+stream of `strv4-vss-150.avi` through the AVI writer gives packets that `ffmpeg -f framemd5` hashes
+identically to the original's. The four bytes after the 40-byte BITMAPINFOHEADER are carried verbatim;
+what they mean is not known. The registry reports VSSV as neither decodable nor encodable and refuses
+both by naming the FourCC. `VssvAviTransportTests` keeps that contract as a unit test on constructed
+packets, which are deliberately not VSSV frames.
+
+## What would change the answer
+
+Running `vsslight.dll` in an isolated 32-bit VfW host (Wine plus an `ICDecompress` harness, or
+MPlayer's VfW loader) against both files to capture per-frame BGR24 hashes, then deriving the frame
+syntax from controlled inputs and documenting it independently of the binary. A writer needs the same
+host to confirm the DLL accepts what is written.
+
+# ViVD / SoftMedia ViVD V2 (GXVE), carried intact but not decoded
+
+Tracked by [#1501](https://github.com/Hawkynt/PNGCrushCS/issues/1501). ViVD is neither decoded nor
+encoded. What the package does with the one known file is demux and remux it, and that part was
+measured.
+
+## What identifies it, and which tag it really uses
+
+[MultimediaWiki](https://wiki.multimedia.cx/index.php/ViVD) files the codec under the name `ViVD` and
+gives no frame syntax. The only sample, [`vivd.avi`](https://samples.ffmpeg.org/V-codecs/ViVD/)
+(published MD5 `4d765542e2681ef1dc2b143278c8b20b`, which the downloaded file matches), is described
+by its [submission note](https://samples.ffmpeg.org/V-codecs/ViVD/readme.txt) as "ViVD v2". Its video
+stream is not tagged `ViVD`: both its `strh` handler and its `biCompression` are `GXVE`. That agrees
+with MPlayer's [`codecs.conf`](https://fossies.org/linux/MPlayer/etc/codecs.conf), whose entry `vivd2`
+("SoftMedia ViVD V2 codec VfW") claims FourCCs `GXVE` and `gxve`, drives `ViVD2.dll` through VfW and
+lists YUY2, YV12, I420, YVU9, BGR32, BGR24 and BGR15 output. Nothing found uses a literal `ViVD`
+FourCC. `ViVD2.dll` is in the [binary codec archive](https://samples.mplayerhq.hu/drivers32/newcodecpack/);
+it is a proprietary oracle (sourcing rung 2), nothing of it is included here, and no licence-compatible
+implementation (rung 1) or bitstream description (rungs 3-4) was found.
+
+## What the real file shows
+
+`vivd.avi` holds one 320x240, 24 bpp, 25 fps `GXVE` video stream with a 44-byte `strf` (four bytes
+past the BITMAPINFOHEADER, meaning unknown) and 225 packets, plus two MP3 audio streams. The
+package's AVI reader reports the same video packet count, every packet size and every keyframe flag
+that `ffprobe -show_packets` reports, and remuxing the video stream through the AVI writer gives
+packets that `ffmpeg -f framemd5` hashes identically to the original's. The registry reports `GXVE`
+as neither decodable nor encodable and refuses both by naming the FourCC. `ViVdAviTransportTests`
+keeps that contract as a unit test on constructed packets, which are deliberately not ViVD frames.
+
+## What would change the answer
+
+Running `ViVD2.dll` in an isolated 32-bit VfW host (Wine plus an `ICDecompress` harness, or MPlayer's
+VfW loader) against `vivd.avi` to capture per-frame reference output, then deriving the frame syntax
+from controlled inputs and documenting it independently of the binary. The same DLL encodes `GXVE`
+according to MPlayer's [VfW encoding guide](http://www.mplayerhq.hu/DOCS/HTML/en/menc-feat-video-for-windows.html),
+which would make it the oracle for a writer as well.
+
+
+# VGM Video / VideoGramPiX (VGMV, VTLP, VGPX, WCTc), carried intact but not decoded
+
+[#1497](https://github.com/Hawkynt/PNGCrushCS/issues/1497) — evidence and packet-level specification,
+not a completed codec.
+
+## Sources and limits
+
+No licence-compatible decoder or encoder was found (rung 1). Rung 2 is the proprietary
+vendor implementation, not code to redistribute or translate. The author's
+[2021 investigation](https://codecs.multimedia.cx/2021/02/done-with-vgm-xvd/) and the
+[VT/VGM family notes](https://wiki.multimedia.cx/index.php/VGM_Video) and
+[VideoGramPiX notes](https://wiki.multimedia.cx/index.php/VGPX) provide rung-4 material.
+The family notes associate VTLP with VT and tentatively identify VGMV with V2K-II;
+the latter must not be treated as an established alias for the pixel codec.
+The pixel codec describes an RGB neighbourhood predictor with skip, copy, average and
+component-difference operations. Flags indicate a skipped picture and codebook selection,
+but channel ordering, field/row orientation, edge predictors, initial reference state,
+bit packing and some codebook interpretation are not sufficiently specified to reconstruct
+a picture without further evidence. The published codewords are not prefix-free as printed. Reversing each individual word
+produces six complete binary prefix trees, each with a Kraft sum of exactly one. This
+establishes a usable logical codeword representation, but does not establish the order
+in which bits are extracted from a packet's bytes.
+The WCTc identifier is listed in the issue but its relationship to the family is unverified.
+
+The [sample directory](https://samples.ffmpeg.org/V-codecs/VTLP-VGPX/) lists
+toocool.vgm.avi and vgpix32d.dll; its
+[checksum manifest](https://samples.ffmpeg.org/V-codecs/VTLP-VGPX/md5sum) gives
+MD5 31d7f20c2ed5c8ab1b54b74e45cc0727 and 64d9e816552e38b1c92644a4d3c2e23a,
+respectively; the downloaded toocool.vgm.avi matches its checksum.
+The [parent archive](https://samples.ffmpeg.org/V-codecs/) also lists VGMV.avi.
+The historical [MPlayer configuration](https://hg.honeyplanet.jp/mplayer.hg/file/66c8f7ed3f55/etc/codecs.conf)
+routes VGPX/VTLP to the extended VfW interface of the DLL with UYVY and BGR24 output
+options, but records unsuccessful decoding. It is not proof of correct output or of VGMV
+compatibility. No vendor binary or sample is redistributed.
+
+## Observable packet contract
+
+- Given an AVI video stream with one of the issue's four tags and opaque format bytes,
+  when demuxed and remuxed to AVI, then the FourCC, full BITMAPINFOHEADER with its
+  trailing bytes and ordered packet payloads remain unchanged.
+- Given a synthetic MOV visual sample entry with one of those tags, when demuxed and
+  remuxed within that container family, then the sample entry and packet payloads remain
+  unchanged. This tests opaque transport, not evidence that every tag occurs in MOV.
+- Given an unsupported codec tag, when the registry is asked to create a decoder or
+  encoder, then it refuses with the tag in the diagnostic; no pixel output is fabricated.
+  Codec registration and the supported-codec table must remain unchanged until there is
+  a working implementation.
+
+The existing AVI and MP4/MOV container implementations already transport these tags and
+format data without a codec-specific mapping. Cross-container conversion of extradata is
+not specified by this contract.
+
+## What the real files show
+
+Measured with FFmpeg n9.1's `ffprobe -fflags +noparse` as the packet oracle: toocool.vgm.avi
+(`VTLP`, 160x120) yields 341 video packets and VGMV.avi (`VGMV`, 320x240) 105, identical to
+ffprobe's in size and MD5. Remuxed to AVI by this package, both keep their FourCC, their
+complete stream format (48 and 80 bytes, BITMAPINFOHEADER plus trailing vendor bytes) and
+every packet byte for byte. The registry refuses a decoder or encoder for either tag by name.
+No picture has been decoded: the vendor DLL was not run.
+
+## Logical codebook contract
+
+Given a published codeword, when its characters are reversed, then the existing
+variable-length code table can decode its original integer symbol and encode it back to
+the same logical bit sequence. The six tables contain 4, 10, 5, 12, 31 and 15 entries,
+respectively. Every table covers its complete prefix space, and each symbol is unique.
+The component-difference tables retain the published positive integers verbatim;
+no signedness, bias, predictor addition or clipping semantics are inferred. Tests use
+MSB-first packing solely as a transport for normalized logical bits, not as a claim
+about the VGPixel wire format. These internal tables are not registered codecs.
+
+## Logical token grammar
+
+The [January 2021 reverse-engineering report](https://codecs.multimedia.cx/2021/01/alaris-vgpixel/)
+describes differential coding against the preceding pixel. It does not specify the
+numeric conversion of the component symbols or the predictor's starting value.
+The later family report distinguishes the VGPixel implementation from the VT
+implementation; their related modes do not establish bitstream compatibility.
+
+Given one of the four normalized operation tables and a bounded sequence of logical bits,
+when an operation is read, then exactly its codeword is consumed. Operation 9 additionally
+consumes one first-component symbol and two other-component symbols in that order. The
+symbols are returned unchanged; the other operations do not consume additional codewords.
+A token cut short at the supplied logical bit limit is refused, even if the backing byte
+contains padding that would form a valid code. A failed token must not advance the caller's
+position. Conversely, writing a token to a logical bit sink emits the operation code and exactly
+those three component codes for operation 9. Invalid operations, missing or extraneous
+components and symbols absent from their table are refused before any bits are written.
+Table selection is explicit until packet flags and extradata are verified.
+These are syntax-only tests, not evidence for the packet packing or the pixel predictor.
+
+## Required before codec registration
+
+Capture BGR24 output from a working vendor VfW host (including independent VGMV evidence),
+record source and output hashes and exact decoder settings, then determine the missing
+bitstream and extradata semantics. Use that material to derive clean-room tests for key
+and delta pictures, repeat pictures, seek/reset, boundaries, malformed packets and
+variant-specific behaviour. Only then implement a managed decoder and determine whether
+an interoperable writer is possible. Viewer playback, encoding, pixel comparisons and
+the real-file corpus remain unverified; the missing-format entry stays open.
+
 ---
 
 ## What is left, by family
@@ -3451,3 +3680,136 @@ library.
 For every port, keep the upstream copyright/source notice near the adapted code, keep the implementation
 small enough that its provenance is obvious in review, and verify the result against real bitstreams
 rather than treating licence compatibility as evidence of correctness.
+
+## Euclid Video
+
+**Blocked, both directions — [#1437](https://github.com/Hawkynt/PNGCrushCS/issues/1437).**
+The investigation does not establish a byte-level format. Do not register a codec until its
+identity and packet syntax have been recovered.
+
+### Evidence and sourcing
+
+- [MultimediaWiki](https://wiki.multimedia.cx/index.php/Euclid_Video) names Euclid Discoveries
+  and describes object-based motion modelling, but gives no identifiers, frame grammar,
+  bit depths, or sample links. It classifies the codec as undiscovered (rung 4).
+- The [vendor's December 2012 announcement](https://www.prnewswire.com/news-releases/euclid-discoveries-announces-video-compression-technology-advancements-182514171.html)
+  distinguishes its earlier proprietary codec from later H.264-compatible EuclidVision
+  technology. Standard H.264 decoding is not evidence of compatibility with the earlier codec.
+- [US20060133681A1](https://patents.google.com/patent/US20060133681A1/en) and
+  [US20110182352A1](https://patents.google.com/patent/US20110182352A1/en) describe modelling
+  and feature-based compression (rung 3); they do not establish the serialized syntax of a
+  released Euclid stream or identify a compatible decoder. No patent implementation was copied.
+- No compatible implementation (rung 1) was located. FFmpeg's LGPL-2.1-or-later
+  [codec descriptors](https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/codec_desc.c),
+  [RIFF tags](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/riff.c), and
+  [ISO media tags](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/isom_tags.c)
+  were checked for the Euclid name without a match.
+- Searches of the [FFmpeg sample archive](https://samples.ffmpeg.org/),
+  [MPlayer sample archive](https://samples.mplayerhq.hu/), and
+  [FOURCC codec download index](https://fourcc.org/downloads/) did not locate an identified
+  Euclid sample or binary. The proposed proprietary VfW/QuickTime oracle (rung 2)
+  remains a lead, not a recovered or verified executable. No binary license or supported
+  host interface has been established.
+
+### Observable requirements before implementation
+
+| Given | When | Then |
+| --- | --- | --- |
+| A genuine vendor-produced file | Its container headers and configuration are inspected | Record exact codec identifier bytes, dimensions, extradata, packet boundaries and keyframe flags. |
+| A reproducible vendor decoder and captured input | A sequence is decoded from the start and from a keyframe | Record the actual output layout, stride, frame order and reference pixels; compare managed decoding against them. |
+| A verified packet grammar | Truncated, malformed, or unsupported packets are supplied | Refuse or conceal according to recovered behavior, with bounded reads and allocations. |
+| A verified grammar and independently decodable encoder output | Packets are muxed and played by the vendor decoder | Match the documented reconstruction bound and preserve configuration and keyframe semantics. |
+
+These are acceptance scenarios, not tests with invented expected bytes. The issue's label
+`Euclid` is six characters; `CodecTag.FromCharacters` accepts exactly four, so neither
+truncating the label nor inventing an AVI/MOV tag is valid. Actual container support,
+BITMAPINFOHEADER/sample description, output formats (including the suggested BGR24),
+key/delta/repeat semantics, bitstream and writer interoperability all remain unverified.
+
+Next recover a legally accessible original decoder or encoder and an original stream,
+record version and hashes, establish the host interface, and capture oracle frames.
+Only then derive an independent specification and implement a managed codec. Until that
+evidence exists, no decoder, encoder, mapping, or Viewer support is claimed.
+
+## Microcosm (Mczm) — packet preservation, not pixel decoding
+
+Tracked in [#1544](https://github.com/Hawkynt/PNGCrushCS/issues/1544).
+
+### Evidence and limits
+
+- [Digital Anarchy's discontinued products page](https://digitalanarchy.com/support/discontinued-plugins/) confirms the lossless QuickTime codec and links the last Windows installer ([micro13.zip](https://digitalanarchy.com/downloads/micro13.zip)). The installer link was located, but its binary was not acquired or executed for this investigation.
+- [MultimediaWiki](https://wiki.multimedia.cx/index.php/Microcosm) identifies the case-sensitive `Mczm` tag and 64-bpp RGBA editing use. Its observations about range coding, optional run-length coding and prediction do not specify a frame header, symbol model, predictor, byte order, or state transitions.
+- [MediaInfo's RIFF codec catalogue](https://github.com/MediaArea/MediaInfoLib/blob/master/Source/Resource/Text/DataBase/CodecID_Video_Riff.csv) lists `MCZM`; this is evidence of an identifier, not evidence that QuickTime and VfW configuration are interchangeable.
+- No licence-compatible frame implementation was located. One public sample exists, [`Mczm.mov`](https://samples.mplayerhq.hu/V-codecs/Mczm.mov) (MD5 `c072b079bf2918fbad9c1b6ee2e21e9e`, 320x136, depth 32 in its sample description, 164 packets). The proprietary component is a prospective rung-2 oracle, not code to incorporate. No vendor bytes are redistributed. The container work below is independently implemented from published container descriptions (rung 3).
+- [Apple QuickTime file format](https://developer.apple.com/documentation/quicktime-file-format/video_sample_description) describes the visual sample description. [Matroska codec mappings](https://www.matroska.org/technical/codec_specs.html) define `V_QUICKTIME`; FFmpeg's [Matroska demuxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/matroskadec.c) also recognises QuickTime image descriptions with a size and FourCC. These sources specify container fields, not Mczm compressed frames.
+
+### Container behaviour (specification)
+
+- Given a MOV track with a complete visual sample description whose FourCC is exactly `Mczm`, when demuxed and muxed as MOV, the existing ISO base media reader/writer must preserve the sample entry and opaque packet bytes.
+- Given that same track when muxed to Matroska, use `V_QUICKTIME` and preserve the entire sample description as CodecPrivate; do not manufacture a VfW header. On reading a complete, size-consistent Mczm description of at least 86 bytes from that mapping, recover the original tag and declared depth (big-endian 16-bit field at byte 82). Preserve the private bytes verbatim. Reading takes the FourCC and depth from any complete `V_QUICKTIME` description, as FFmpeg's Matroska demuxer does; writing uses `V_QUICKTIME` only for `Mczm`, a QuickTime-only codec.
+- Given a truncated or size-inconsistent description, do not identify it as a valid Mczm sample entry or read its depth. A MOV writer must not invent a missing Mczm sample description.
+- Given an AVI track tagged `Mczm` or `MCZM` with BITMAPINFOHEADER private bytes, the existing AVI and Matroska VfW paths preserve those bytes and packet payloads without translating them to a QuickTime description.
+- Given a request to decode or encode Mczm pixels, the registry must not claim either capability until the bitstream is recovered. A request to decode must refuse by tag.
+
+Checked against the real `Mczm.mov`: all 164 packets this package demuxes match ffprobe's sizes, key
+flags and MD5s, and its MOV and Matroska remuxes are read back by ffprobe as `Mczm` with the same 164
+packet sizes and MD5s. That checks transport only.
+
+Constructed container tests use arbitrary opaque payloads; they are not valid Mczm frames and cannot establish pixel interoperability. Do not remove the missing-format entry or register a placeholder codec.
+
+### Remaining work
+
+Acquire the vendor component in a suitable isolated Windows/QuickTime environment and determine whether VfW is actually available. Generate or obtain redistributable real Mczm clips and capture full-precision RGBA output (as well as the requested BGR24 comparison), including alpha, odd dimensions, 8/16-bit channels, and successive frames. Record frame layout, coding and inter-frame state from independently derived observations; check those observations against further vectors before implementing managed decode and encode. Check vendor compatibility, external container interoperability, seek/repeat handling, malformed input, and viewer playback/save/conversion. None of these pixel-level claims has been verified.
+
+## IgCodec (IGC1–IGC4): container contract and missing bitstream specification
+
+Issue [#1542](https://github.com/Hawkynt/PNGCrushCS/issues/1542).
+
+The [MultimediaWiki description](https://wiki.multimedia.cx/index.php/IgCodec) and the
+[2009 release coverage](https://www.gigazine.net/gsc_news/en/20090928_igcodec/) identify four
+variants. The wiki reports FastLZ, LZF and zlib, differential coding, and RGB24, RGB32, YUY2 and UYVY
+interfaces; none of those facts defines the bytes of a coded frame.
+
+| FourCC | Reported mode |
+| --- | --- |
+| `IGC1` | Speed-oriented |
+| `IGC2` | Speed-oriented, ZeroRemote, without key frames |
+| `IGC3` | Compression-oriented |
+| `IGC4` | Compression-oriented, ZeroRemote, without key frames |
+
+### Observable container behavior
+
+- Given a synthetic AVI with any of the four tags in `biCompression`, when demuxed, then the
+  stream retains that exact tag, dimensions, bit count, complete `strf` and ordered nonempty packet
+  payloads without interpreting them.
+- Given a synthetic QuickTime visual sample entry with any of those tags, when demuxed, then its
+  tag, complete sample description, sample bytes and explicit sync-sample flags are retained.
+  This tests generic container handling, not evidence that the vendor produced MOV files.
+- Given an AVI stream remuxed into Matroska's `V_MS/VFW/FOURCC` mapping, then its bitmap header
+  and packet bytes survive without decoding. This is a generic VfW mapping, not a native IgCodec
+  Matroska identifier.
+- Given any of the four tags or an unknown variant such as `IGC5`, when a decoder or encoder is
+  requested, then it is refused by tag; the registry must not advertise pixel support.
+
+The existing AVI, ISO base media and Matroska readers already have codec-neutral tag and packet
+handling. No additional codec registration, packet sniffing, decompressor selection or implicit
+key-frame inference is justified. Synthetic packet bytes are deliberately opaque, not IgCodec vectors.
+
+### Evidence and remaining work
+
+Sourcing rung 4 for identity only. No licence-compatible implementation or normative bitstream
+description was located. The vendor's original blog links are no longer useful for the specification;
+the author reposted an archive link on [13 August 2013](https://blog.x-row.net/?p=5259)
+(`http://blog.x-row.net/download/igcodec100.zip`). Availability and contents of that archive have
+not been verified. A freely distributed binary is not a licence to translate its implementation.
+Use the vendor VfW DLL as a rung-2 behavioral oracle, independently derive the specification, and
+capture input/output fixtures before implementing a managed codec. No third-party code or binary
+is included.
+
+Recover the frame header, compression selectors, block boundaries, pixel layout and conversion,
+delta state and reset semantics, malformed-input handling, legal dimensions and extradata before
+registering a decoder. Establish whether/how IGC2 and IGC4 can be initialized without key frames.
+Capture vendor-decoded BGR24 frames and test each supported variant and pixel mode, then validate
+encoder output against the vendor decoder. Real AVI/MOV interoperability, encoder interoperability,
+seek/repeat frames, performance, and viewer load/save/convert remain unverified. Keep #1542 in the
+missing-format ledger until these gates are met.

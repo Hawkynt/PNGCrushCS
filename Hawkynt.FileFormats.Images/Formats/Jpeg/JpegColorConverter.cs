@@ -124,7 +124,6 @@ internal static class JpegColorConverter {
     return result;
   }
 
-  /// <summary>Upsamples a component plane by the given factors (nearest-neighbor).</summary>
   /// <summary>Brings a subsampled component plane back up to the picture's size.</summary>
   /// <remarks>
   /// Chrominance is usually stored at half resolution, and how it is brought back matters more than

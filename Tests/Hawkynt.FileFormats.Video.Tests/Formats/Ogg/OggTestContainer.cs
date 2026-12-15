@@ -168,6 +168,14 @@ internal static class OggTestContainer {
   /// </summary>
   /// <param name="width">The picture width, which is not the frame width for a picture that is not a
   /// whole number of macroblocks across.</param>
+  /// <param name="height">Height in pixels.</param>
+  /// <param name="rateNumerator">Frame rate numerator.</param>
+  /// <param name="rateDenominator">Frame rate denominator.</param>
+  /// <param name="granuleShift">KFGSHIFT.</param>
+  /// <param name="pixelFormat">PF: 0 for 4:2:0, 2 for 4:2:2, 3 for 4:4:4.</param>
+  /// <param name="major">VMAJ.</param>
+  /// <param name="minor">VMIN.</param>
+  /// <param name="revision">VREV.</param>
   internal static byte[] TheoraIdentification(
     int width = 176, int height = 144, int rateNumerator = 25, int rateDenominator = 1,
     int granuleShift = THEORA_GRANULE_SHIFT, int pixelFormat = 0,
@@ -277,6 +285,7 @@ internal static class OggTestContainer {
   /// <summary>
   /// A FLAC-in-Ogg mapping header — RFC 9639 section 10.1.
   /// </summary>
+  /// <param name="sampleRate">Sample rate in the STREAMINFO, in hertz.</param>
   /// <param name="followingHeaders">What the header states about how many header packets come after
   /// it; zero means the writer did not know, and the metadata blocks then say so themselves.</param>
   internal static byte[] FlacMapping(int sampleRate = 44100, int followingHeaders = 1) {

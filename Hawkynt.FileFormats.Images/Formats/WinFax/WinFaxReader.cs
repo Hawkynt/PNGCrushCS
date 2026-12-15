@@ -33,6 +33,11 @@ public static class WinFaxReader {
     if (width <= 0 || height <= 0)
       throw new InvalidDataException($"A WinFax page states {width}x{height}, which is no size.");
 
+    // A fax page is a few thousand pixels a side; both decoders below allocate the stated page, so a
+    // size field set to all ones asked for one and a half gigabytes before a single code was read.
+    if ((long)width * height > 1L << 28)
+      throw new InvalidDataException($"A WinFax page states {width}x{height}, larger than any fax.");
+
     // The page is fax-coded, which is the whole point of the format: a 1728 by 2200 page is 475200
     // bytes flat and these files are a fraction of that.
     // Nothing in the header says which coding a page uses — three samples differ only in size and

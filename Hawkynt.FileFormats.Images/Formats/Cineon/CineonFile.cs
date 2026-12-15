@@ -20,7 +20,6 @@ public sealed class CineonFile :
   public int ImageDataOffset { get; init; }
   public byte[] PixelData { get; init; } = [];
 
-  /// <summary>Converts a Cineon image to a 16-bit <see cref="RawImage"/> by scaling 10-bit values to Rgb48.</summary>
   /// <summary>Reference white: the code that stands for a fully exposed frame.</summary>
   private const int _ReferenceWhite = 685;
 
@@ -71,6 +70,10 @@ public sealed class CineonFile :
     return linear <= 0.0031308 ? linear * 12.92 : 1.055 * Math.Pow(linear, 1.0 / 2.4) - 0.055;
   }
 
+  /// <summary>
+  /// Converts a Cineon image to an Rgb48 <see cref="RawImage"/>, taking its printing-density codes
+  /// through the film curve to display-referred sRGB.
+  /// </summary>
   public static RawImage ToRawImage(CineonFile file) {
     // Ten bits packed three to a word is what the format was made for, but eight and sixteen are
     // both written in practice and neither needs unpacking — the samples are already whole bytes.
@@ -145,14 +148,12 @@ public sealed class CineonFile :
     };
   }
 
-  /// <summary>Builds a picture from samples that already occupy whole bytes.</summary>
+  /// <summary>Reads the depths whose samples are already whole bytes, density and all.</summary>
   /// <remarks>
   /// The packing is what makes ten bits awkward — three samples share a thirty-two bit word with
   /// two bits left over. Eight and sixteen need none of that, so they are read straight; the format
   /// stores the wide ones most significant byte first, whatever the machine.
-  /// </remarks>
-  /// <summary>Reads the depths whose samples are already whole bytes, density and all.</summary>
-  /// <remarks>
+  /// <para/>
   /// The codes are printing density whatever their width, so they go through the same curve as the
   /// packed ten-bit ones — scaled into that range first, since the curve is defined against it.
   /// </remarks>

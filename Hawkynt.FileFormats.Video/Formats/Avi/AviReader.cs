@@ -98,6 +98,7 @@ public static class AviReader {
       throw new InvalidDataException("Invalid AVI RIFF size: the form type is not included in the declared chunk.");
 
     var firstRiffEnd = _RiffEnd(0, riffHeader.Size, data.Length);
+    var truncated = 8L + riffHeader.Size > data.Length;
     RiffElement? headerList = null;
     RiffElement? infoList = null;
     var movieLists = new List<ReadOnlyMemory<byte>>();
@@ -128,7 +129,8 @@ public static class AviReader {
     if (movieLists.Count == 0)
       throw new InvalidDataException($"Missing '{_MOVIE_LIST}' list.");
 
-    for (var position = _NextRiffOffset(0, riffHeader.Size, data.Length); position < data.Length;) {
+    var position = _NextRiffOffset(0, riffHeader.Size, data.Length);
+    for (; position < data.Length;) {
       if (data.Length - position < RiffHeader.StructSize)
         break; // a cut-off trailing RIFF header has no complete form type to inspect.
 
@@ -138,6 +140,7 @@ public static class AviReader {
       if (extendedHeader.Size < 4)
         throw new InvalidDataException("Invalid OpenDML AVIX RIFF size: the form type is not included in the declared chunk.");
 
+      truncated |= (long)position + 8 + extendedHeader.Size > data.Length;
       var extendedEnd = _RiffEnd(position, extendedHeader.Size, data.Length);
       foreach (var element in RiffScanner.Walk(memory, checked(position + RiffHeader.StructSize), extendedEnd))
         if (element.IsList && element.ListType.ToString() == _MOVIE_LIST)
@@ -150,6 +153,7 @@ public static class AviReader {
     }
 
     var (header, streams, extendedTotalFrames) = _ReadHeaderList(headerList.Value);
+    var trailingData = memory[position..];
 
     return new() {
       Header = header,
@@ -157,7 +161,8 @@ public static class AviReader {
       MovieList = movieLists[0],
       MovieLists = movieLists,
       LegacyIndex = legacyIndex,
-      FileMetadata = _ReadMetadata(header, streams, infoList, extendedTotalFrames),
+      TrailingData = trailingData,
+      FileMetadata = _ReadMetadata(header, streams, infoList, extendedTotalFrames, trailingData.Length, truncated),
     };
   }
 
@@ -329,7 +334,9 @@ public static class AviReader {
     AviMainHeader header,
     MediaStreamInfo[] streams,
     RiffElement? infoList,
-    uint? extendedTotalFrames
+    uint? extendedTotalFrames,
+    int trailingBytes,
+    bool truncated
   ) {
     string? title = null, artist = null, album = null, encodedBy = null;
     DateTimeOffset? created = null;
@@ -362,6 +369,11 @@ public static class AviReader {
           default: texts.Add(new(element.Id.ToString(), value)); break;
         }
       }
+
+    if (trailingBytes != 0)
+      texts.Add(new("AVI trailing data", $"{trailingBytes} bytes outside the AVI/AVIX segments; interpretation unsupported (possibly a Vodei private payload; identity unverified)."));
+    if (truncated)
+      texts.Add(new("AVI truncation", "A declared RIFF segment extends beyond the end of the file; incomplete packets are not returned."));
 
     var streamMetadata = new MediaStreamMetadata[streams.Length];
     for (var i = 0; i < streams.Length; ++i)

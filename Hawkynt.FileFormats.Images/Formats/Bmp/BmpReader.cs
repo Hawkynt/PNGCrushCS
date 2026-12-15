@@ -183,6 +183,14 @@ public static class BmpReader {
 
     var colorMode = _DetectColorMode(bitsPerPixel, palette, paletteColorCount);
 
+    // A run of RLE paints at most 255 pixels from two bytes and stored rows are what they are, so a
+    // header stating more than that of the data states a size the picture does not have. Allocated
+    // as stated, a few hundred bytes asked for two gigabytes.
+    var stated = ((long)width * bitsPerPixel + 7) / 8 * height;
+    var room = (compression == BmpCompression.None ? 2L : 256L) * remainingBytes + (1 << 20);
+    if (width <= 0 || height == 0 || stated > room)
+      throw new InvalidDataException($"The bitmap states {width} x {height} at {bitsPerPixel} bits, more than its {remainingBytes} bytes of pixels can hold.");
+
     byte[] pixelData;
     if (compression == BmpCompression.Rle8) {
       pixelData = RleCompressor.DecompressRle8(rawPixelData, width, height);

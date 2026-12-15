@@ -171,6 +171,7 @@ internal static class Vp8InterPrediction {
   /// </summary>
   /// <param name="motionVectors">The macroblock's sixteen subblock vectors.</param>
   /// <param name="first">The top-left of the four subblocks — 0, 2, 8 or 10.</param>
+  /// <param name="wholePixelsOnly">Whether the stream uses full-pixel chroma vectors, so the fraction is dropped (version 3).</param>
   internal static Vp8MotionVector ChromaVector(
     ReadOnlySpan<Vp8MotionVector> motionVectors, int first, bool wholePixelsOnly) {
     var row = motionVectors[first].Row + motionVectors[first + 1].Row

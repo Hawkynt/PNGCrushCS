@@ -106,6 +106,42 @@ The screenshot is not maintained by hand. Every pull request from a branch of th
 
 NativeForms has no capture of its own, so `--screenshot` goes to the platform. On Windows it asks the window itself to draw into a bitmap (`PrintWindow`), which is the window whether or not it is in front; on X11 it reads the screen with `XGetImage`, where the job runs against a headless server with a single client. It refuses rather than writing a picture it cannot vouch for: a flat-colour capture is retried and then reported as a failure, Wayland is rejected outright because a client cannot read back a compositor's screen, and where the screen has to be read the rectangle is declined unless the window in front of it belongs to this process.
 
+### Running it
+
+Each release and nightly carries the viewer as one natively compiled executable per platform, with no .NET installation and nothing beside it: `PNGCrushCS-Viewer-win-x64.exe` and `-win-arm64.exe`, `-linux-x64` and `-linux-arm64`, and `-macos-universal` (Apple silicon and Intel in one file). The Linux and macOS executables come in a `.tar.gz` only so that the executable bit survives the download.
+
+| Platform | Needs |
+| --- | --- |
+| Windows | Windows 10 or later. |
+| Linux | glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora 36 and newer) and GTK 3 (`libgtk-3-0` / `gtk3`), which every GTK desktop already has. ICU is used when present for local number formats; without it the viewer runs with invariant formatting. |
+| macOS | A macOS release .NET 10 supports. The executable is ad-hoc signed, not notarised: a downloaded copy is quarantined by Gatekeeper until it is cleared with `xattr -d com.apple.quarantine Crush.Viewer` or opened once from Finder with Open. |
+
+The viewer remembers its window size, the thumbnail browser's width and visibility, **Wrap around**, the slideshow rate and the last folder in a small JSON file. A first run writes it with the defaults, and a file that cannot be read is renamed to `.corrupt` and replaced; neither stops the viewer from starting.
+
+| Where | Settings file |
+| --- | --- |
+| Next to the executable, when `CrushViewer.settings.json` or an empty file named `portable` is there | `CrushViewer.settings.json` (portable use: nothing is written anywhere else) |
+| Linux | `$XDG_CONFIG_HOME/CrushViewer/settings.json`, else `~/.config/CrushViewer/settings.json` |
+| Windows | `%APPDATA%\CrushViewer\settings.json` |
+| macOS | `~/Library/Application Support/CrushViewer/settings.json` |
+
+The thumbnail cache is not settings and stays in the user's cache folder (`$XDG_CACHE_HOME` or `~/.cache`, `~/Library/Caches`, the local application data folder) in portable use too.
+
+### Thumbnail cache
+
+Thumbnails are kept on disk between sessions, in `CrushViewer/thumbnails-v2` under the user's cache directory (`%LOCALAPPDATA%` on Windows, `~/Library/Caches` on macOS, `$XDG_CACHE_HOME` or `~/.cache` elsewhere). Every entry is encrypted; the cache never holds a picture, a file name or a path in the clear, and there is no index.
+
+- **Key.** A random 256-bit key, kept by the operating system: sealed with DPAPI for the current user on Windows, in the kernel's per-user keyring on Linux. Neither writes it to disk in the clear. Where there is no such store (or it refuses), the viewer uses a key that lives only as long as the process and logs that the cache does not survive the session; it never falls back to a key file. The Linux keyring empties at reboot, after which the old entries no longer open and age out.
+- **Pepper.** Each clean build compiles in 256 fresh random bits, generated into `obj/` by `build/CachePepper.targets`; they are neither committed nor printed, and deterministic builds do not fix them. The cache directory carries an HMAC of the pepper (which reveals nothing about it); a viewer from another build finds a different marker and deletes the whole cache on start, so every release begins empty.
+- **Per-entry keys.** An entry is described by the file's normalised full path (absolute, Unicode NFC, upper case where the file system ignores case), its size, its modification time in ticks and the thumbnail size. With `ikm = key ‖ pepper`, the entry key is `HKDF-SHA256(ikm, salt = SHA-256(description), info = "thumb-v1")`, and the file name is the hex of `HMAC-SHA256(HKDF-SHA256(ikm, info = "name-v1"), description)`. Entries are sealed with AES-256-GCM under a fresh 96-bit nonce, with the name as associated data. An entry that fails authentication is a miss and is deleted, as is one renamed or swapped with another, or one whose file has since changed. Derived keys and plaintext buffers are zeroed after use; the derivations cost some 15–25 µs per entry.
+- **Files.** Directories are created `0700` and files `0600` on Unix; on Windows the cache directory gets a protected access list admitting only the current user, which its contents inherit; entries are written to a temporary file of the same protection and moved into place, so no plaintext touches the disk. The cache is capped (512 MiB by default) and trimmed least recently used first. **Clear thumbnail cache** on the View tab deletes the entries and forgets the key, which also makes any copy of them unreadable.
+
+What it protects against: someone who copies the cache directory, a backup of it, or a disk image, learns neither which files were viewed nor what they showed, even if they also obtain the stored key, because the entries are bound to the build's pepper and to the paths, sizes and times of the original files. What it does not protect against: an attacker who can run code as the same user, who can read the key store and the files the thumbnails were made from in the first place.
+
+### Memory
+
+The decoded pictures and the thumbnail list are held to a share of the memory the process may use (`GCMemoryInfo.TotalAvailableMemoryBytes`, which follows container limits and `DOTNET_GCHeapHardLimit`): a quarter for decoded pictures, between 96 MiB and 2 GiB, and up to the picture on screen plus three neighbours, fewer when the pictures are large; a sixteenth for thumbnails, between 300 and 3000. When the runtime reports a high memory load, or Linux reports little memory available, only what is on screen is kept and nothing is decoded ahead. Minimised, or idle for a minute, the window lets go of what is not on screen; the large-object heap is compacted only when that frees a lot at once.
+
 ## ⌨️ CLI usage
 
 ```bash
@@ -134,7 +170,7 @@ Every optimizer follows the same basic pipeline:
 
 ## 🤖 CI
 
-`ci.yml` is the merge gate and runs on pull requests only — nothing runs on a push to `main`, because a pull request has to be green to merge and re-running the same matrix on the merge commit proves nothing. The same pull-request run also builds the viewer on all three operating systems and refreshes the README screenshot. A push to a working branch gets only `smoke.yml`, the fast tier on one runner. `coverage.yml` reports coverage on a daily schedule, gating nobody. `release.yml` handles coordinated releases and NuGet publishing. Version stamping is performed by `.github/workflows/scripts/version.pl --stamp` during CI.
+`ci.yml` is the merge gate and runs on pull requests only — nothing runs on a push to `main`, because a pull request has to be green to merge and re-running the same matrix on the merge commit proves nothing. The same pull-request run also compiles the viewer natively on Windows, Linux and macOS (x64 and arm64 each), starts every executable from an empty folder and refreshes the README screenshot. A push to a working branch gets only `smoke.yml`, the fast tier on one runner. `coverage.yml` reports coverage on a daily schedule, gating nobody. `release.yml` handles coordinated releases and NuGet publishing. Version stamping is performed by `.github/workflows/scripts/version.pl --stamp` during CI.
 
 Stable releases are manual. Nightlies are built from `main`, which only ever receives merges of green pull requests. The pipeline is documented in full in [`.github/workflows/README.md`](.github/workflows/README.md).
 
@@ -222,6 +258,10 @@ dotnet run --project Crush.Image -- auto -i input.png -o output.png
 
 # Run the viewer
 dotnet run --project Crush.Viewer -- input.png
+
+# Compile the viewer to one native executable (needs the platform's C toolchain: clang and zlib on
+# Linux, Xcode's command-line tools on macOS, Visual Studio's C++ build tools on Windows)
+dotnet publish Crush.Viewer -c Release -r linux-x64   # or win-x64, osx-arm64, ...
 ```
 
 The cross-repo links are conditional; consumers of the published packages do not need the sibling checkout.

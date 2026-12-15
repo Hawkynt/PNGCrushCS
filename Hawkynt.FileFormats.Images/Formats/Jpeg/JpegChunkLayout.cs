@@ -180,8 +180,6 @@ internal static class JpegChunkLayout {
     };
   }
 
-  /// <summary>Scans entropy-coded data starting at <paramref name="pos"/>, returning the offset of the
-  /// next genuine marker (0xFF followed by a non-zero, non-RST byte) or end of file.</summary>
   /// <summary>
   /// The length of the JPEG beginning at offset zero, or 0 if it has no end-of-image marker.
   /// </summary>
@@ -234,6 +232,8 @@ internal static class JpegChunkLayout {
     return 0;
   }
 
+  /// <summary>Scans entropy-coded data starting at <paramref name="pos"/>, returning the offset of the
+  /// next genuine marker (0xFF followed by a non-zero, non-RST byte) or end of file.</summary>
   private static int _ScanEntropyData(ReadOnlySpan<byte> data, int pos) {
     while (pos < data.Length - 1) {
       if (data[pos] != 0xFF) { pos++; continue; }

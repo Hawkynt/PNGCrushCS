@@ -10,12 +10,13 @@ pull request (`ci.yml`) and release (`release.yml`); `nightly.yml` and `coverage
 
 | File                            | Trigger                                  | Purpose                                          |
 |---------------------------------|------------------------------------------|--------------------------------------------------|
-| `ci.yml`                        | pull request + `workflow_call`           | The merge gate: full tests on ubuntu + windows, oracles, viewer on ubuntu + windows + macos, README screenshot refresh |
+| `ci.yml`                        | pull request + `workflow_call`           | The merge gate: full tests on ubuntu + windows, oracles, native viewer on linux + windows + macos, README screenshot refresh |
 | `smoke.yml`                     | push to branches other than `main`       | Fast tier on one runner: "did I just break it?"  |
 | `coverage.yml`                  | daily cron 03:41 UTC + manual            | Coverage report, gating nobody                   |
 | `nightly.yml`                   | push to `main`                           | Publish `nightly-YYYYMMDD` prerelease            |
 | `release.yml`                   | manual dispatch only                     | Cut a release, push the NuGet packages, tag it   |
 | `_build.yml`                    | `workflow_call` (internal)               | Shared CLI + Viewer publish/zip block            |
+| `_viewer.yml`                   | `workflow_call` (internal) + manual      | The viewer compiled natively, one executable per platform, each started from an empty folder |
 | `scripts/version.pl`            | invoked by the workflows                 | Compute `X.Y.Z.BUILD` + stamp csprojs            |
 | `scripts/update-changelog.mjs`  | invoked by the workflows                 | Bucketise commits into release notes             |
 | `scripts/prune-nightlies.mjs`   | invoked by the workflows                 | 3-gen (GFS) retention of nightlies               |
@@ -62,8 +63,9 @@ that adding one does not silently lengthen the fast tier.
 
 - Every pull request is built and tested on ubuntu + windows before it can merge.
 - Every push to a working branch gets the fast tier back in minutes, on one runner.
-- Every pull request builds the viewer on all three operating systems and refreshes the checked-in
-  screenshot when the rendered UI changes.
+- Every pull request compiles the viewer natively on Linux, Windows (x64 and arm64 each) and macOS,
+  starts every executable on its own, and refreshes the checked-in screenshot when the rendered UI
+  changes.
 - Every merge to `main` produces a **tested** nightly prerelease.
 - A stable release is cut by hand, and pushes `Hawkynt.FileFormats.Images`,
   `Hawkynt.FileFormats.Video` and `Hawkynt.ImageTransformUI` to nuget.org before it tags anything.
@@ -83,9 +85,15 @@ that adding one does not silently lengthen the fast tier.
   that somebody did, and it skips only the coverage leg.
 - **`publish` waits on `nuget`.** A release tagged `v<version>` whose packages never reached
   nuget.org is a release in name only, and until that dependency existed it could happen silently.
-- **`_build.yml` runs on windows-latest.** `Crush.Viewer` is WinForms (net10.0-windows), so
-  cross-platform publish isn't possible for the viewer. The `viewer-platforms` job in `ci.yml`
-  covers the other two operating systems for the parts that do build there.
+- **The CLI builds on windows-latest, the viewer on every platform's own runner.** `Crush.Image` is
+  net10.0-windows. `Crush.Viewer` ships as one Native AOT executable per platform, and Native AOT
+  has no cross-OS compiler, so `_viewer.yml` builds each on its own kind of machine: Linux on
+  Ubuntu 22.04 (the executable needs the glibc it was linked against or newer, so the oldest runner
+  gives the widest reach), Windows on windows-latest and windows-11-arm, macOS for both
+  architectures on one Apple-silicon runner, joined with `lipo` and ad-hoc signed. Each executable
+  is started from an empty folder before it is uploaded, and must be the only file the publish
+  left besides its debug symbols, which go to a separate artifact that is never released. `ci.yml`
+  runs the same workflow, so a code path that only fails natively stops the merge, not a release.
 - **Viewer screenshots come from the viewer itself.** The `screenshot` job opens a generated PNG
   through the real decoder and captures the window instead of using brittle mouse-coordinate
   automation. The capture is deterministic, fixture folder name included, so a commit appears only
@@ -134,6 +142,8 @@ its own copy. When changing it, prototype here then mirror the change to the sib
 | Artifact                                            | Produced by         | What it is                          |
 |-----------------------------------------------------|---------------------|-------------------------------------|
 | `PNGCrushCS-cli-win-x64-<version>.zip`              | release + nightly   | Unified `crush.exe` CLI             |
-| `PNGCrushCS-Viewer-win-x64-<version>.zip`           | release + nightly   | WinForms viewer                     |
+| `PNGCrushCS-Viewer-win-x64-<version>.exe`, `-win-arm64-<version>.exe` | release + nightly | Viewer, one native executable |
+| `PNGCrushCS-Viewer-linux-x64-<version>.tar.gz`, `-linux-arm64-<version>.tar.gz` | release + nightly | Viewer, the one executable in a tarball |
+| `PNGCrushCS-Viewer-macos-universal-<version>.tar.gz` | release + nightly  | Viewer, arm64 + x64 universal executable |
 | `Hawkynt.FileFormats.*` / `Hawkynt.ImageTransformUI`| release             | The three published NuGet packages  |
 | Coverage HTML report                                 | coverage.yml        | Daily, not attached to a release    |

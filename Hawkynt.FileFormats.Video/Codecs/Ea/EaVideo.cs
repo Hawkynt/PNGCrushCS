@@ -350,7 +350,6 @@ internal static class TgqCodec {
       plane.AsSpan(offset + r * stride, 8).Fill(value);
   }
 
-  /// <summary>FFmpeg's <c>tgq_decode_block</c>.</summary>
   /// <summary>TGQ reads its blocks least significant bit first: FFmpeg builds it with <c>BITSTREAM_READER_LE</c>.</summary>
   internal ref struct LsbReader(ReadOnlySpan<byte> data) {
     private readonly ReadOnlySpan<byte> _data = data;
@@ -377,6 +376,7 @@ internal static class TgqCodec {
     internal readonly int BitsRemaining => this._data.Length * 8 - this._bit;
   }
 
+  /// <summary>FFmpeg's <c>tgq_decode_block</c>.</summary>
   private static void _ReadBlock(ref LsbReader reader, Span<short> block, int[] table) {
     var zigzag = EaTables.ZigZag;
     block.Clear();

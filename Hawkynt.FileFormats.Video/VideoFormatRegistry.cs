@@ -301,11 +301,18 @@ public static class VideoFormatRegistry {
       if (codec.Accepts(stream))
         return codec.CreateDecoder(stream);
 
-    // The container's own name for the codec goes first where it has one, because for a container
-    // that names codecs with text the four-character code is zero and naming only that says nothing.
-    var named = stream.CodecId != null
-      ? $"'{stream.CodecId}'"
-      : $"'{stream.Codec}' (0x{stream.Codec.Value:X8}, stream handler '{stream.Handler}')";
+    if (_IsDpsPerception(stream))
+      throw new NotSupportedException(
+        "DPS Perception (CFCC) picture decoding is unsupported: AVI packets may reference external media, "
+        + "and the proprietary picture coding is undocumented.");
+
+    // Keep the container's textual identifier, but also name the actual codec when a wrapper
+    // such as V_MS/VFW/FOURCC carries a separate FourCC.
+    var named = (stream.CodecId, stream.Codec) switch {
+      (null, _) => $"'{stream.Codec}' (0x{stream.Codec.Value:X8}, stream handler '{stream.Handler}')",
+      (_, var code) when code != CodecTag.None => $"'{stream.CodecId}' / '{code}' (0x{code.Value:X8})",
+      _ => $"'{stream.CodecId}'",
+    };
 
     throw new NotSupportedException(
       $"Stream {stream.Index} is coded as {named}, "
@@ -348,10 +355,17 @@ public static class VideoFormatRegistry {
     if (encoder != null)
       return encoder.CreateEncoder(stream);
 
+    if (_IsDpsPerception(stream))
+      throw new NotSupportedException(
+        "DPS Perception (CFCC) picture encoding is unsupported: the proprietary picture and reference coding is undocumented.");
+
     throw new NotSupportedException(
       $"Stream {stream.Index} asks to be written as '{stream.Codec}' (0x{stream.Codec.Value:X8}), "
       + $"which no registered encoder writes. Encoders present: {string.Join(", ", _encoders.Select(e => $"{e.CodecName} ('{e.Codec}')"))}.");
   }
+
+  private static bool _IsDpsPerception(MediaStreamInfo stream)
+    => stream.Kind == MediaStreamKind.Video && stream.Codec.EqualsIgnoringCase(CodecTag.FromCharacters("CFCC"));
 
   private static VideoCodecEncoderEntry? _EncoderFor(MediaStreamInfo stream) {
     foreach (var (entry, accepts) in _encoderRoutes)

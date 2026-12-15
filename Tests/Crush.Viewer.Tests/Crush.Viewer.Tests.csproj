@@ -51,15 +51,24 @@
     <Compile Include="..\..\Crush.Viewer\ExifPeek.cs" Link="Viewer\ExifPeek.cs" />
     <Compile Include="..\..\Crush.Viewer\ImageBridge.Pixels.cs" Link="Viewer\ImageBridge.Pixels.cs" />
     <Compile Include="..\..\Crush.Viewer\PictureLoader.cs" Link="Viewer\PictureLoader.cs" />
+    <Compile Include="..\..\Crush.Viewer\MemoryBudget.cs" Link="Viewer\MemoryBudget.cs" />
     <Compile Include="..\..\Crush.Viewer\PixelScaler.cs" Link="Viewer\PixelScaler.cs" />
     <Compile Include="..\..\Crush.Viewer\ThumbnailCache.cs" Link="Viewer\ThumbnailCache.cs" />
+    <Compile Include="..\..\Crush.Viewer\CacheKeyStore.cs" Link="Viewer\CacheKeyStore.cs" />
     <Compile Include="..\..\Crush.Viewer\ThumbnailDecoder.cs" Link="Viewer\ThumbnailDecoder.cs" />
     <Compile Include="..\..\Crush.Viewer\ThumbnailLoader.cs" Link="Viewer\ThumbnailLoader.cs" />
+    <Compile Include="..\..\Crush.Viewer\DecodeSlot.cs" Link="Viewer\DecodeSlot.cs" />
     <Compile Include="..\..\Crush.Viewer\BackgroundPriority.cs" Link="Viewer\BackgroundPriority.cs" />
     <Compile Include="..\..\Crush.Viewer\Upright.cs" Link="Viewer\Upright.cs" />
+    <Compile Include="..\..\Crush.Viewer\ViewerSettings.cs" Link="Viewer\ViewerSettings.cs" />
   </ItemGroup>
 
   <ItemGroup>
     <Using Include="NUnit.Framework" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="9.0.0" />
+  </ItemGroup>
+
+  <Import Project="..\..\build\CachePepper.targets" />
 </Project>

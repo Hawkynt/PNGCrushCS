@@ -9,16 +9,6 @@ public static class AtariStGraphics {
   public const int PaletteEntrySize = 2;
 
   /// <summary>
-  /// Whether a stored palette is an STE one, which carries four bits per channel rather than three.
-  /// </summary>
-  /// <remarks>
-  /// The STE gained a bit per channel and put it at the bottom of the word rather than the top, so
-  /// that a picture written on an ST still reads correctly on the newer machine. The consequence is
-  /// that the two palettes cannot be told apart by size or position — only by whether any entry has
-  /// bits an ST would never have set. A file that happens to use only the eight ST levels reads the
-  /// same either way, so guessing wrong is harmless exactly when it is undetectable.
-  /// </remarks>
-/// <summary>
   /// The two colours a high-resolution screen draws: paper then ink.
   /// </summary>
   /// <remarks>
@@ -39,7 +29,17 @@ public static class AtariStGraphics {
   public static byte[] ScreenPalette(ReadOnlySpan<short> storedPalette, int planes)
     => planes == 1 ? MonochromePalette() : PlanarConverter.StPaletteToRgb(storedPalette);
 
-    public static bool IsStePalette(ReadOnlySpan<byte> data, int offset, int colors) {
+  /// <summary>
+  /// Whether a stored palette is an STE one, which carries four bits per channel rather than three.
+  /// </summary>
+  /// <remarks>
+  /// The STE gained a bit per channel and put it at the bottom of the word rather than the top, so
+  /// that a picture written on an ST still reads correctly on the newer machine. The consequence is
+  /// that the two palettes cannot be told apart by size or position — only by whether any entry has
+  /// bits an ST would never have set. A file that happens to use only the eight ST levels reads the
+  /// same either way, so guessing wrong is harmless exactly when it is undetectable.
+  /// </remarks>
+  public static bool IsStePalette(ReadOnlySpan<byte> data, int offset, int colors) {
     for (var i = 0; i < colors; ++i) {
       var entry = offset + i * PaletteEntrySize;
       if (entry + 1 >= data.Length)
@@ -155,7 +155,12 @@ public static class AtariStGraphics {
   public static int BytesPerRow(int width, int planes) => ((width + 15) >> 4) * planes * 2;
 
   /// <summary>Unpacks word-interleaved bitplanes into one palette index per pixel.</summary>
+  /// <param name="data">The interleaved bitplane words.</param>
+  /// <param name="offset">Where in <paramref name="data"/> the first row starts.</param>
   /// <param name="stride">Bytes one row of the picture occupies across all its planes.</param>
+  /// <param name="planes">Bitplanes a pixel is built from.</param>
+  /// <param name="width">Width of the picture in pixels.</param>
+  /// <param name="height">Rows to unpack.</param>
   /// <remarks>
   /// The planes interleave every sixteen pixels rather than every scanline or not at all: a row is
   /// a run of words, the first word of each group belonging to plane 0, the second to plane 1 and so

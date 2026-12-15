@@ -239,6 +239,7 @@ Implements `IVideoContainerReader<AviContainer>`, `IVideoFormatMetadata<AviConta
 | `MovieList` | `ReadOnlyMemory<byte> MovieList { get; init; }` |  |
 | `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
 | `StreamInfos` | `IReadOnlyList<MediaStreamInfo> StreamInfos { get; init; }` |  |
+| `TrailingData` | `ReadOnlyMemory<byte> TrailingData { get; init; }` | Opaque bytes after the declared AVI and consecutive AVIX segments, excluding RIFF alignment padding. |
 | `FromBytes` | `static AviContainer FromBytes(byte[] data)` |  |
 | `FromFile` | `static AviContainer FromFile(FileInfo file)` |  |
 | `FromSpan` | `static AviContainer FromSpan(ReadOnlySpan<byte> data)` |  |
@@ -566,9 +567,75 @@ Implements `IVideoContainerWriter<CdxlWriter>`, `IVideoFormatMetadata<CdxlWriter
 | `Finish` | `byte[] Finish()` |  |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
+### Namespace `FileFormat.Cine`
+
+[`CineContainer`](#cinecontainer) · [`CineTaggedBlock`](#cinetaggedblock) · [`CineWriter`](#cinewriter)
+
+#### `CineContainer`
+
+Indexed Vision Research Phantom camera images. Packed and compressed packets remain opaque.
+
+Implements `IVideoContainerReader<CineContainer>`, `IVideoFormatMetadata<CineContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ActualBitDepth` | `uint ActualBitDepth { get; }` |  |
+| `BitmapCompression` | `uint BitmapCompression { get; }` |  |
+| `ColorFilterArray` | `uint ColorFilterArray { get; }` |  |
+| `Compression` | `ushort Compression { get; }` |  |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `FirstImageNumber` | `int FirstImageNumber { get; }` |  |
+| `FirstMovieImage` | `int FirstMovieImage { get; }` |  |
+| `FrameCount` | `int FrameCount { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Setup` | `ReadOnlyMemory<byte> Setup { get; }` | Original variable-length camera SETUP, including extension fields. |
+| `TaggedBlocks` | `IReadOnlyList<CineTaggedBlock> TaggedBlocks { get; }` |  |
+| `TotalImageCount` | `uint TotalImageCount { get; }` |  |
+| `TriggerTime` | `ulong TriggerTime { get; }` | Raw TIME64 including the status bits in the fraction. |
+| `Version` | `ushort Version { get; }` |  |
+| `CreateRawStream` | `static MediaStreamInfo CreateRawStream(int width, int height, int depth, uint framesPerSecond, uint cfa = 0)` | Describes new tightly packed mono or Bayer raw frames, in top-down row order. |
+| `FromBytes` | `static CineContainer FromBytes(byte[] data)` |  |
+| `FromFile` | `static CineContainer FromFile(FileInfo file)` |  |
+| `FromSpan` | `static CineContainer FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `Metadata` | `static VideoMetadata Metadata(CineContainer container)` |  |
+| `ReadExposureFraction` | `uint? ReadExposureFraction(int frame)` | Returns exposure as an unsigned binary fraction of one second. |
+| `ReadFrame` | `CodedPacket ReadFrame(int frame)` | Accesses one frame without walking any preceding packets. |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(CineContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(CineContainer container, int streamIndex)` |  |
+| `ReadTimestamp` | `ulong? ReadTimestamp(int frame)` | Returns the stored TIME64 for a saved frame, without discarding its status bits. |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(CineContainer container)` |  |
+
+#### `CineTaggedBlock`
+
+A Phantom Cine tagged information record, including its original reserved field.
+
+Implements `IEquatable<CineTaggedBlock>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CineTaggedBlock` | `CineTaggedBlock(ushort Type, ushort Reserved, ReadOnlyMemory<byte> Data)` | A Phantom Cine tagged information record, including its original reserved field. |
+| `Data` | `ReadOnlyMemory<byte> Data { get; init; }` |  |
+| `Reserved` | `ushort Reserved { get; init; }` |  |
+| `Type` | `ushort Type { get; init; }` |  |
+
+#### `CineWriter`
+
+Writes indexed Cine images, preserving original camera metadata on packet-copy remux.
+
+Implements `IVideoContainerWriter<CineWriter>`, `IVideoFormatMetadata<CineWriter>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Create` | `static CineWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
+| `Finish` | `byte[] Finish()` |  |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
+
 ### Namespace `FileFormat.Codecs`
 
-[`AascVideoDecoder`](#aascvideodecoder) · [`AascVideoEncoder`](#aascvideoencoder) · [`AnimVideoDecoder`](#animvideodecoder) · [`AnimVideoEncoder`](#animvideoencoder) · [`AppleGraphicsDecoder`](#applegraphicsdecoder) · [`AppleGraphicsEncoder`](#applegraphicsencoder) · [`AppleVideoDecoder`](#applevideodecoder) · [`AppleVideoEncoder`](#applevideoencoder) · [`Asv1VideoDecoder`](#asv1videodecoder) · [`Asv1VideoEncoder`](#asv1videoencoder) · [`Asv2VideoDecoder`](#asv2videodecoder) · [`Asv2VideoEncoder`](#asv2videoencoder) · [`AvidMeridienCompressedVideoDecoder`](#avidmeridiencompressedvideodecoder) · [`AvidMeridienCompressedVideoEncoder`](#avidmeridiencompressedvideoencoder) · [`AvrnVideoDecoder`](#avrnvideodecoder) · [`AvrnVideoEncoder`](#avrnvideoencoder) · [`AvrpVideoDecoder`](#avrpvideodecoder) · [`AvrpVideoEncoder`](#avrpvideoencoder) · [`AvuiVideoDecoder`](#avuivideodecoder) · [`AvuiVideoEncoder`](#avuivideoencoder) · [`AyuvVideoDecoder`](#ayuvvideodecoder) · [`AyuvVideoEncoder`](#ayuvvideoencoder) · [`BfiVideoDecoder`](#bfivideodecoder) · [`BfiVideoEncoder`](#bfivideoencoder) · [`BitpackedVideoDecoder`](#bitpackedvideodecoder) · [`BitpackedVideoEncoder`](#bitpackedvideoencoder) · [`CanopusLosslessVideoDecoder`](#canopuslosslessvideodecoder) · [`CanopusLosslessVideoEncoder`](#canopuslosslessvideoencoder) · [`CdxlVideoDecoder`](#cdxlvideodecoder) · [`CdxlVideoEncoder`](#cdxlvideoencoder) · [`CineFormEncodingFormat`](#cineformencodingformat) · [`CineFormMultiViewDecoder`](#cineformmultiviewdecoder) · [`CineFormMultiViewEncoder`](#cineformmultiviewencoder) · [`CineFormScanMode`](#cineformscanmode) · [`CineFormVideoDecoder`](#cineformvideodecoder) · [`CineFormVideoEncoder`](#cineformvideoencoder) · [`CinepakVideoDecoder`](#cinepakvideodecoder) · [`CinepakVideoEncoder`](#cinepakvideoencoder) · [`CljrVideoDecoder`](#cljrvideodecoder) · [`CljrVideoEncoder`](#cljrvideoencoder) · [`CreativeYuvVideoDecoder`](#creativeyuvvideodecoder) · [`CreativeYuvVideoEncoder`](#creativeyuvvideoencoder) · [`CscdCompressionMode`](#cscdcompressionmode) · [`CscdVideoDecoder`](#cscdvideodecoder) · [`CscdVideoEncoder`](#cscdvideoencoder) · [`DeluxePaintAnmVideoDecoder`](#deluxepaintanmvideodecoder) · [`DeluxePaintAnmVideoEncoder`](#deluxepaintanmvideoencoder) · [`DfaVideoDecoder`](#dfavideodecoder) · [`DfaVideoEncoder`](#dfavideoencoder) · [`DnxHdVideoDecoder`](#dnxhdvideodecoder) · [`DnxHdVideoEncoder`](#dnxhdvideoencoder) · [`DukVideoDecoder`](#dukvideodecoder) · [`DvVideoDecoder`](#dvvideodecoder) · [`DvVideoEncoder`](#dvvideoencoder) · [`DxtoryVideoDecoder`](#dxtoryvideodecoder) · [`DxtoryVideoEncoder`](#dxtoryvideoencoder) · [`EaCmvVideoDecoder`](#eacmvvideodecoder) · [`EaCmvVideoEncoder`](#eacmvvideoencoder) · [`EaMadVideoDecoder`](#eamadvideodecoder) · [`EaMadVideoEncoder`](#eamadvideoencoder) · [`EaTgqVideoDecoder`](#eatgqvideodecoder) · [`EaTgqVideoEncoder`](#eatgqvideoencoder) · [`EaTgvVideoDecoder`](#eatgvvideodecoder) · [`EaTgvVideoEncoder`](#eatgvvideoencoder) · [`EaTqiVideoDecoder`](#eatqivideodecoder) · [`EaTqiVideoEncoder`](#eatqivideoencoder) · [`EaVideoEncoderBase`](#eavideoencoderbase) · [`EightBpsVideoDecoder`](#eightbpsvideodecoder) · [`EightBpsVideoEncoder`](#eightbpsvideoencoder) · [`Escape124VideoDecoder`](#escape124videodecoder) · [`Escape124VideoEncoder`](#escape124videoencoder) · [`Escape130VideoDecoder`](#escape130videodecoder) · [`Escape130VideoEncoder`](#escape130videoencoder) · [`Ffv1ContextModel`](#ffv1contextmodel) · [`Ffv1Decoder`](#ffv1decoder) · [`Ffv1Encoder`](#ffv1encoder) · [`Ffv1EncoderOptions`](#ffv1encoderoptions) · [`Ffv1EntropyCoder`](#ffv1entropycoder) · [`FlashSv2VideoDecoder`](#flashsv2videodecoder) · [`FlashSv2VideoEncoder`](#flashsv2videoencoder) · [`FlashSvVideoDecoder`](#flashsvvideodecoder) · [`FlashSvVideoEncoder`](#flashsvvideoencoder) · [`FlicVideoDecoder`](#flicvideodecoder) · [`FlicVideoEncoder`](#flicvideoencoder) · [`FmvcVideoDecoder`](#fmvcvideodecoder) · [`FmvcVideoEncoder`](#fmvcvideoencoder) · [`FrapsVideoDecoder`](#frapsvideodecoder) · [`FrapsVideoEncoder`](#frapsvideoencoder) · [`G2mVideoDecoder`](#g2mvideodecoder) · [`G2mVideoEncoder`](#g2mvideoencoder) · [`H261VideoDecoder`](#h261videodecoder) · [`H261VideoEncoder`](#h261videoencoder) · [`H263VideoDecoder`](#h263videodecoder) · [`H263VideoEncoder`](#h263videoencoder) · [`H264VideoDecoder`](#h264videodecoder) · [`H264VideoEncoder`](#h264videoencoder) · [`H265VideoDecoder`](#h265videodecoder) · [`H265VideoEncoder`](#h265videoencoder) · [`HapDecoder`](#hapdecoder) · [`HapVideoEncoder`](#hapvideoencoder) · [`HqHqaVideoDecoder`](#hqhqavideodecoder) · [`HqHqaVideoEncoder`](#hqhqavideoencoder) · [`HqxVideoDecoder`](#hqxvideodecoder) · [`HqxVideoEncoder`](#hqxvideoencoder) · [`HuffYuvDecoder`](#huffyuvdecoder) · [`HuffYuvEncoder`](#huffyuvencoder) · [`HuffYuvPredictionMethod`](#huffyuvpredictionmethod) · [`HymtVideoDecoder`](#hymtvideodecoder) · [`HymtVideoEncoder`](#hymtvideoencoder) · [`I420VideoDecoder`](#i420videodecoder) · [`I420VideoEncoder`](#i420videoencoder) · [`IdcinVideoDecoder`](#idcinvideodecoder) · [`IdcinVideoEncoder`](#idcinvideoencoder) · [`Indeo2VideoDecoder`](#indeo2videodecoder) · [`Indeo2VideoEncoder`](#indeo2videoencoder) · [`Indeo3VideoDecoder`](#indeo3videodecoder) · [`Indeo3VideoEncoder`](#indeo3videoencoder) · [`Indeo4VideoDecoder`](#indeo4videodecoder) · [`Indeo4VideoEncoder`](#indeo4videoencoder) · [`Indeo5FrameMode`](#indeo5framemode) · [`Indeo5VideoDecoder`](#indeo5videodecoder) · [`Indeo5VideoEncoder`](#indeo5videoencoder) · [`IyuvVideoDecoder`](#iyuvvideodecoder) · [`IyuvVideoEncoder`](#iyuvvideoencoder) · [`LagarithVideoDecoder`](#lagarithvideodecoder) · [`LagarithVideoEncoder`](#lagarithvideoencoder) · [`LclZlibVideoDecoder`](#lclzlibvideodecoder) · [`LclZlibVideoEncoder`](#lclzlibvideoencoder) · [`LclZlibVideoEncoder.ImageType`](#lclzlibvideoencoderimagetype) · [`LocoVideoDecoder`](#locovideodecoder) · [`LocoVideoEncoder`](#locovideoencoder) · [`M101VideoDecoder`](#m101videodecoder) · [`M101VideoEncoder`](#m101videoencoder) · [`MagicYuvDecoder`](#magicyuvdecoder) · [`MagicYuvEncoder`](#magicyuvencoder) · [`MagicYuvEncoder.Predictor`](#magicyuvencoderpredictor) · [`MicrosoftRleDecoder`](#microsoftrledecoder) · [`MicrosoftRleEncoder`](#microsoftrleencoder) · [`MicrosoftVideo1Decoder`](#microsoftvideo1decoder) · [`MicrosoftVideo1Encoder`](#microsoftvideo1encoder) · [`MjpegBVideoDecoder`](#mjpegbvideodecoder) · [`MjpegBVideoEncoder`](#mjpegbvideoencoder) · [`MotionJpegDecoder`](#motionjpegdecoder) · [`MotionJpegVideoEncoder`](#motionjpegvideoencoder) · [`Mpeg1VideoDecoder`](#mpeg1videodecoder) · [`Mpeg1VideoEncoder`](#mpeg1videoencoder) · [`Mpeg2VideoDecoder`](#mpeg2videodecoder) · [`Mpeg2VideoEncoder`](#mpeg2videoencoder) · [`Mpeg4VideoDecoder`](#mpeg4videodecoder) · [`Mpeg4VideoEncoder`](#mpeg4videoencoder) · [`MsMpeg4VideoDecoder`](#msmpeg4videodecoder) · [`MsMpeg4VideoEncoder`](#msmpeg4videoencoder) · [`MsccVideoDecoder`](#msccvideodecoder) · [`MsccVideoEncoder`](#msccvideoencoder) · [`Mss1VideoDecoder`](#mss1videodecoder) · [`Mss1VideoEncoder`](#mss1videoencoder) · [`Mss2VideoDecoder`](#mss2videodecoder) · [`Mss2VideoEncoder`](#mss2videoencoder) · [`MszhVideoDecoder`](#mszhvideodecoder) · [`MszhVideoEncoder`](#mszhvideoencoder) · [`MveVideoDecoder`](#mvevideodecoder) · [`MveVideoEncoder`](#mvevideoencoder) · [`MvhaCompressionMode`](#mvhacompressionmode) · [`MvhaVideoDecoder`](#mvhavideodecoder) · [`MvhaVideoEncoder`](#mvhavideoencoder) · [`MwscVideoDecoder`](#mwscvideodecoder) · [`MwscVideoEncoder`](#mwscvideoencoder) · [`Nv12VideoDecoder`](#nv12videodecoder) · [`Nv12VideoEncoder`](#nv12videoencoder) · [`Nv21VideoDecoder`](#nv21videodecoder) · [`Nv21VideoEncoder`](#nv21videoencoder) · [`ProResVideoDecoder`](#proresvideodecoder) · [`ProResVideoEncoder`](#proresvideoencoder) · [`ProSumerVideoDecoder`](#prosumervideodecoder) · [`ProSumerVideoEncoder`](#prosumervideoencoder) · [`QpegVideoDecoder`](#qpegvideodecoder) · [`QpegVideoEncoder`](#qpegvideoencoder) · [`QuickTimeRleDecoder`](#quicktimerledecoder) · [`QuickTimeRleEncoder`](#quicktimerleencoder) · [`R10kVideoDecoder`](#r10kvideodecoder) · [`R10kVideoEncoder`](#r10kvideoencoder) · [`R210VideoDecoder`](#r210videodecoder) · [`R210VideoEncoder`](#r210videoencoder) · [`RascVideoDecoder`](#rascvideodecoder) · [`RascVideoEncoder`](#rascvideoencoder) · [`RawPlanarVideoDecoder`](#rawplanarvideodecoder) · [`RawPlanarVideoEncoder`](#rawplanarvideoencoder) · [`RawVideoDecoder`](#rawvideodecoder) · [`RawVideoEncoder`](#rawvideoencoder) · [`RealVideoDecoder`](#realvideodecoder) · [`RealVideoEncoder`](#realvideoencoder) · [`RoqVideoDecoder`](#roqvideodecoder) · [`RoqVideoEncoder`](#roqvideoencoder) · [`RsccVideoDecoder`](#rsccvideodecoder) · [`RsccVideoEncoder`](#rsccvideoencoder) · [`ScprVideoDecoder`](#scprvideodecoder) · [`ScprVideoEncoder`](#scprvideoencoder) · [`ScreenpressoVideoDecoder`](#screenpressovideodecoder) · [`ScreenpressoVideoEncoder`](#screenpressovideoencoder) · [`SheerVideoDecoder`](#sheervideodecoder) · [`SheerVideoEncoder`](#sheervideoencoder) · [`SmackerVideoDecoder`](#smackervideodecoder) · [`SpeedHqVideoDecoder`](#speedhqvideodecoder) · [`SpeedHqVideoEncoder`](#speedhqvideoencoder) · [`Svq1VideoDecoder`](#svq1videodecoder) · [`Svq1VideoEncoder`](#svq1videoencoder) · [`Svq3VideoDecoder`](#svq3videodecoder) · [`Svq3VideoEncoder`](#svq3videoencoder) · [`TargaY216VideoDecoder`](#targay216videodecoder) · [`TargaY216VideoEncoder`](#targay216videoencoder) · [`TdscVideoDecoder`](#tdscvideodecoder) · [`TdscVideoEncoder`](#tdscvideoencoder) · [`TheoraVideoDecoder`](#theoravideodecoder) · [`TheoraVideoEncoder`](#theoravideoencoder) · [`TmvVideoDecoder`](#tmvvideodecoder) · [`TmvVideoEncoder`](#tmvvideoencoder) · [`TrueMotion1VideoDecoder`](#truemotion1videodecoder) · [`TrueMotion1VideoEncoder`](#truemotion1videoencoder) · [`TrueMotion2VideoDecoder`](#truemotion2videodecoder) · [`TrueMotion2VideoEncoder`](#truemotion2videoencoder) · [`Tscc2VideoDecoder`](#tscc2videodecoder) · [`Tscc2VideoEncoder`](#tscc2videoencoder) · [`TsccVideoDecoder`](#tsccvideodecoder) · [`TsccVideoEncoder`](#tsccvideoencoder) · [`Uncompressed012vVideoDecoder`](#uncompressed012vvideodecoder) · [`Uncompressed012vVideoEncoder`](#uncompressed012vvideoencoder) · [`UtVideoDecoder`](#utvideodecoder) · [`UtVideoEncoder`](#utvideoencoder) · [`UtVideoT2Decoder`](#utvideot2decoder) · [`UtVideoT2Encoder`](#utvideot2encoder) · [`UyvyVideoDecoder`](#uyvyvideodecoder) · [`UyvyVideoEncoder`](#uyvyvideoencoder) · [`V210VideoDecoder`](#v210videodecoder) · [`V210VideoEncoder`](#v210videoencoder) · [`V210XVideoDecoder`](#v210xvideodecoder) · [`V210XVideoEncoder`](#v210xvideoencoder) · [`V308VideoDecoder`](#v308videodecoder) · [`V308VideoEncoder`](#v308videoencoder) · [`V408VideoDecoder`](#v408videodecoder) · [`V408VideoEncoder`](#v408videoencoder) · [`VbleVideoDecoder`](#vblevideodecoder) · [`VbleVideoEncoder`](#vblevideoencoder) · [`Vc1VideoDecoder`](#vc1videodecoder) · [`Vc1VideoEncoder`](#vc1videoencoder) · [`VmdVideoDecoder`](#vmdvideodecoder) · [`VmdVideoEncoder`](#vmdvideoencoder) · [`VmncVideoDecoder`](#vmncvideodecoder) · [`VmncVideoEncoder`](#vmncvideoencoder) · [`Vp3VideoDecoder`](#vp3videodecoder) · [`Vp3VideoEncoder`](#vp3videoencoder) · [`Vp4VideoDecoder`](#vp4videodecoder) · [`Vp4VideoEncoder`](#vp4videoencoder) · [`Vp5VideoDecoder`](#vp5videodecoder) · [`Vp6VideoDecoder`](#vp6videodecoder) · [`Vp6VideoEncoder`](#vp6videoencoder) · [`Vp7VideoDecoder`](#vp7videodecoder) · [`Vp7VideoEncoder`](#vp7videoencoder) · [`Vp8VideoDecoder`](#vp8videodecoder) · [`Vp8VideoEncoder`](#vp8videoencoder) · [`Vp9VideoDecoder`](#vp9videodecoder) · [`Vp9VideoEncoder`](#vp9videoencoder) · [`VqaVideoDecoder`](#vqavideodecoder) · [`VqaVideoEncoder`](#vqavideoencoder) · [`VyuyVideoDecoder`](#vyuyvideodecoder) · [`VyuyVideoEncoder`](#vyuyvideoencoder) · [`WcmvVideoDecoder`](#wcmvvideodecoder) · [`WcmvVideoEncoder`](#wcmvvideoencoder) · [`Wmv1VideoDecoder`](#wmv1videodecoder) · [`Wmv1VideoEncoder`](#wmv1videoencoder) · [`Wmv2VideoDecoder`](#wmv2videodecoder) · [`Wmv2VideoEncoder`](#wmv2videoencoder) · [`Y41pVideoDecoder`](#y41pvideodecoder) · [`Y41pVideoEncoder`](#y41pvideoencoder) · [`Y800VideoDecoder`](#y800videodecoder) · [`Y800VideoEncoder`](#y800videoencoder) · [`YlcVideoDecoder`](#ylcvideodecoder) · [`YlcVideoEncoder`](#ylcvideoencoder) · [`Yuy2VideoDecoder`](#yuy2videodecoder) · [`Yuy2VideoEncoder`](#yuy2videoencoder) · [`Yv12VideoDecoder`](#yv12videodecoder) · [`Yv12VideoEncoder`](#yv12videoencoder) · [`YvyuVideoDecoder`](#yvyuvideodecoder) · [`YvyuVideoEncoder`](#yvyuvideoencoder) · [`ZeroCodecVideoDecoder`](#zerocodecvideodecoder) · [`ZeroCodecVideoEncoder`](#zerocodecvideoencoder) · [`ZmbvVideoDecoder`](#zmbvvideodecoder) · [`ZmbvVideoEncoder`](#zmbvvideoencoder)
+[`AascVideoDecoder`](#aascvideodecoder) · [`AascVideoEncoder`](#aascvideoencoder) · [`AnimVideoDecoder`](#animvideodecoder) · [`AnimVideoEncoder`](#animvideoencoder) · [`AppleGraphicsDecoder`](#applegraphicsdecoder) · [`AppleGraphicsEncoder`](#applegraphicsencoder) · [`AppleVideoDecoder`](#applevideodecoder) · [`AppleVideoEncoder`](#applevideoencoder) · [`Asv1VideoDecoder`](#asv1videodecoder) · [`Asv1VideoEncoder`](#asv1videoencoder) · [`Asv2VideoDecoder`](#asv2videodecoder) · [`Asv2VideoEncoder`](#asv2videoencoder) · [`AvidMeridienCompressedVideoDecoder`](#avidmeridiencompressedvideodecoder) · [`AvidMeridienCompressedVideoEncoder`](#avidmeridiencompressedvideoencoder) · [`AvrnVideoDecoder`](#avrnvideodecoder) · [`AvrnVideoEncoder`](#avrnvideoencoder) · [`AvrpVideoDecoder`](#avrpvideodecoder) · [`AvrpVideoEncoder`](#avrpvideoencoder) · [`AvuiVideoDecoder`](#avuivideodecoder) · [`AvuiVideoEncoder`](#avuivideoencoder) · [`AyuvVideoDecoder`](#ayuvvideodecoder) · [`AyuvVideoEncoder`](#ayuvvideoencoder) · [`BfiVideoDecoder`](#bfivideodecoder) · [`BfiVideoEncoder`](#bfivideoencoder) · [`BitpackedVideoDecoder`](#bitpackedvideodecoder) · [`BitpackedVideoEncoder`](#bitpackedvideoencoder) · [`CanopusLosslessVideoDecoder`](#canopuslosslessvideodecoder) · [`CanopusLosslessVideoEncoder`](#canopuslosslessvideoencoder) · [`CdxlVideoDecoder`](#cdxlvideodecoder) · [`CdxlVideoEncoder`](#cdxlvideoencoder) · [`CineFormEncodingFormat`](#cineformencodingformat) · [`CineFormMultiViewDecoder`](#cineformmultiviewdecoder) · [`CineFormMultiViewEncoder`](#cineformmultiviewencoder) · [`CineFormScanMode`](#cineformscanmode) · [`CineFormVideoDecoder`](#cineformvideodecoder) · [`CineFormVideoEncoder`](#cineformvideoencoder) · [`CineRawVideoDecoder`](#cinerawvideodecoder) · [`CineRawVideoEncoder`](#cinerawvideoencoder) · [`CinepakVideoDecoder`](#cinepakvideodecoder) · [`CinepakVideoEncoder`](#cinepakvideoencoder) · [`CljrVideoDecoder`](#cljrvideodecoder) · [`CljrVideoEncoder`](#cljrvideoencoder) · [`CreativeYuvVideoDecoder`](#creativeyuvvideodecoder) · [`CreativeYuvVideoEncoder`](#creativeyuvvideoencoder) · [`CscdCompressionMode`](#cscdcompressionmode) · [`CscdVideoDecoder`](#cscdvideodecoder) · [`CscdVideoEncoder`](#cscdvideoencoder) · [`DeluxePaintAnmVideoDecoder`](#deluxepaintanmvideodecoder) · [`DeluxePaintAnmVideoEncoder`](#deluxepaintanmvideoencoder) · [`DfaVideoDecoder`](#dfavideodecoder) · [`DfaVideoEncoder`](#dfavideoencoder) · [`DnxHdVideoDecoder`](#dnxhdvideodecoder) · [`DnxHdVideoEncoder`](#dnxhdvideoencoder) · [`DukVideoDecoder`](#dukvideodecoder) · [`DvVideoDecoder`](#dvvideodecoder) · [`DvVideoEncoder`](#dvvideoencoder) · [`DxtoryVideoDecoder`](#dxtoryvideodecoder) · [`DxtoryVideoEncoder`](#dxtoryvideoencoder) · [`EaCmvVideoDecoder`](#eacmvvideodecoder) · [`EaCmvVideoEncoder`](#eacmvvideoencoder) · [`EaMadVideoDecoder`](#eamadvideodecoder) · [`EaMadVideoEncoder`](#eamadvideoencoder) · [`EaTgqVideoDecoder`](#eatgqvideodecoder) · [`EaTgqVideoEncoder`](#eatgqvideoencoder) · [`EaTgvVideoDecoder`](#eatgvvideodecoder) · [`EaTgvVideoEncoder`](#eatgvvideoencoder) · [`EaTqiVideoDecoder`](#eatqivideodecoder) · [`EaTqiVideoEncoder`](#eatqivideoencoder) · [`EaVideoEncoderBase`](#eavideoencoderbase) · [`EightBpsVideoDecoder`](#eightbpsvideodecoder) · [`EightBpsVideoEncoder`](#eightbpsvideoencoder) · [`Escape124VideoDecoder`](#escape124videodecoder) · [`Escape124VideoEncoder`](#escape124videoencoder) · [`Escape130VideoDecoder`](#escape130videodecoder) · [`Escape130VideoEncoder`](#escape130videoencoder) · [`Ffv1ContextModel`](#ffv1contextmodel) · [`Ffv1Decoder`](#ffv1decoder) · [`Ffv1Encoder`](#ffv1encoder) · [`Ffv1EncoderOptions`](#ffv1encoderoptions) · [`Ffv1EntropyCoder`](#ffv1entropycoder) · [`FlashSv2VideoDecoder`](#flashsv2videodecoder) · [`FlashSv2VideoEncoder`](#flashsv2videoencoder) · [`FlashSvVideoDecoder`](#flashsvvideodecoder) · [`FlashSvVideoEncoder`](#flashsvvideoencoder) · [`FlicVideoDecoder`](#flicvideodecoder) · [`FlicVideoEncoder`](#flicvideoencoder) · [`FmvcVideoDecoder`](#fmvcvideodecoder) · [`FmvcVideoEncoder`](#fmvcvideoencoder) · [`FrapsVideoDecoder`](#frapsvideodecoder) · [`FrapsVideoEncoder`](#frapsvideoencoder) · [`G2mVideoDecoder`](#g2mvideodecoder) · [`G2mVideoEncoder`](#g2mvideoencoder) · [`H261VideoDecoder`](#h261videodecoder) · [`H261VideoEncoder`](#h261videoencoder) · [`H263VideoDecoder`](#h263videodecoder) · [`H263VideoEncoder`](#h263videoencoder) · [`H264VideoDecoder`](#h264videodecoder) · [`H264VideoEncoder`](#h264videoencoder) · [`H265VideoDecoder`](#h265videodecoder) · [`H265VideoEncoder`](#h265videoencoder) · [`HapDecoder`](#hapdecoder) · [`HapVideoEncoder`](#hapvideoencoder) · [`HqHqaVideoDecoder`](#hqhqavideodecoder) · [`HqHqaVideoEncoder`](#hqhqavideoencoder) · [`HqxVideoDecoder`](#hqxvideodecoder) · [`HqxVideoEncoder`](#hqxvideoencoder) · [`HuffYuvDecoder`](#huffyuvdecoder) · [`HuffYuvEncoder`](#huffyuvencoder) · [`HuffYuvPredictionMethod`](#huffyuvpredictionmethod) · [`HymtVideoDecoder`](#hymtvideodecoder) · [`HymtVideoEncoder`](#hymtvideoencoder) · [`I420VideoDecoder`](#i420videodecoder) · [`I420VideoEncoder`](#i420videoencoder) · [`IdcinVideoDecoder`](#idcinvideodecoder) · [`IdcinVideoEncoder`](#idcinvideoencoder) · [`Indeo2VideoDecoder`](#indeo2videodecoder) · [`Indeo2VideoEncoder`](#indeo2videoencoder) · [`Indeo3VideoDecoder`](#indeo3videodecoder) · [`Indeo3VideoEncoder`](#indeo3videoencoder) · [`Indeo4VideoDecoder`](#indeo4videodecoder) · [`Indeo4VideoEncoder`](#indeo4videoencoder) · [`Indeo5FrameMode`](#indeo5framemode) · [`Indeo5VideoDecoder`](#indeo5videodecoder) · [`Indeo5VideoEncoder`](#indeo5videoencoder) · [`IyuvVideoDecoder`](#iyuvvideodecoder) · [`IyuvVideoEncoder`](#iyuvvideoencoder) · [`LagarithVideoDecoder`](#lagarithvideodecoder) · [`LagarithVideoEncoder`](#lagarithvideoencoder) · [`LclZlibVideoDecoder`](#lclzlibvideodecoder) · [`LclZlibVideoEncoder`](#lclzlibvideoencoder) · [`LclZlibVideoEncoder.ImageType`](#lclzlibvideoencoderimagetype) · [`LocoVideoDecoder`](#locovideodecoder) · [`LocoVideoEncoder`](#locovideoencoder) · [`M101VideoDecoder`](#m101videodecoder) · [`M101VideoEncoder`](#m101videoencoder) · [`MagicYuvDecoder`](#magicyuvdecoder) · [`MagicYuvEncoder`](#magicyuvencoder) · [`MagicYuvEncoder.Predictor`](#magicyuvencoderpredictor) · [`MicrosoftRleDecoder`](#microsoftrledecoder) · [`MicrosoftRleEncoder`](#microsoftrleencoder) · [`MicrosoftVideo1Decoder`](#microsoftvideo1decoder) · [`MicrosoftVideo1Encoder`](#microsoftvideo1encoder) · [`MjpegBVideoDecoder`](#mjpegbvideodecoder) · [`MjpegBVideoEncoder`](#mjpegbvideoencoder) · [`MotionJpegDecoder`](#motionjpegdecoder) · [`MotionJpegVideoEncoder`](#motionjpegvideoencoder) · [`Mpeg1VideoDecoder`](#mpeg1videodecoder) · [`Mpeg1VideoEncoder`](#mpeg1videoencoder) · [`Mpeg2VideoDecoder`](#mpeg2videodecoder) · [`Mpeg2VideoEncoder`](#mpeg2videoencoder) · [`Mpeg4VideoDecoder`](#mpeg4videodecoder) · [`Mpeg4VideoEncoder`](#mpeg4videoencoder) · [`MsMpeg4VideoDecoder`](#msmpeg4videodecoder) · [`MsMpeg4VideoEncoder`](#msmpeg4videoencoder) · [`Msa1VideoDecoder`](#msa1videodecoder) · [`Msa1VideoEncoder`](#msa1videoencoder) · [`MsccVideoDecoder`](#msccvideodecoder) · [`MsccVideoEncoder`](#msccvideoencoder) · [`Mss1VideoDecoder`](#mss1videodecoder) · [`Mss1VideoEncoder`](#mss1videoencoder) · [`Mss2VideoDecoder`](#mss2videodecoder) · [`Mss2VideoEncoder`](#mss2videoencoder) · [`MszhVideoDecoder`](#mszhvideodecoder) · [`MszhVideoEncoder`](#mszhvideoencoder) · [`MveVideoDecoder`](#mvevideodecoder) · [`MveVideoEncoder`](#mvevideoencoder) · [`MvhaCompressionMode`](#mvhacompressionmode) · [`MvhaVideoDecoder`](#mvhavideodecoder) · [`MvhaVideoEncoder`](#mvhavideoencoder) · [`MwscVideoDecoder`](#mwscvideodecoder) · [`MwscVideoEncoder`](#mwscvideoencoder) · [`Nv12VideoDecoder`](#nv12videodecoder) · [`Nv12VideoEncoder`](#nv12videoencoder) · [`Nv21VideoDecoder`](#nv21videodecoder) · [`Nv21VideoEncoder`](#nv21videoencoder) · [`ProResVideoDecoder`](#proresvideodecoder) · [`ProResVideoEncoder`](#proresvideoencoder) · [`ProSumerVideoDecoder`](#prosumervideodecoder) · [`ProSumerVideoEncoder`](#prosumervideoencoder) · [`QpegVideoDecoder`](#qpegvideodecoder) · [`QpegVideoEncoder`](#qpegvideoencoder) · [`QuickTimeRleDecoder`](#quicktimerledecoder) · [`QuickTimeRleEncoder`](#quicktimerleencoder) · [`R10kVideoDecoder`](#r10kvideodecoder) · [`R10kVideoEncoder`](#r10kvideoencoder) · [`R210VideoDecoder`](#r210videodecoder) · [`R210VideoEncoder`](#r210videoencoder) · [`RascVideoDecoder`](#rascvideodecoder) · [`RascVideoEncoder`](#rascvideoencoder) · [`RawPlanarVideoDecoder`](#rawplanarvideodecoder) · [`RawPlanarVideoEncoder`](#rawplanarvideoencoder) · [`RawVideoDecoder`](#rawvideodecoder) · [`RawVideoEncoder`](#rawvideoencoder) · [`RealVideoDecoder`](#realvideodecoder) · [`RealVideoEncoder`](#realvideoencoder) · [`RoqVideoDecoder`](#roqvideodecoder) · [`RoqVideoEncoder`](#roqvideoencoder) · [`RsccVideoDecoder`](#rsccvideodecoder) · [`RsccVideoEncoder`](#rsccvideoencoder) · [`Rtv1VideoDecoder`](#rtv1videodecoder) · [`Rtv1VideoEncoder`](#rtv1videoencoder) · [`ScprVideoDecoder`](#scprvideodecoder) · [`ScprVideoEncoder`](#scprvideoencoder) · [`ScreenpressoVideoDecoder`](#screenpressovideodecoder) · [`ScreenpressoVideoEncoder`](#screenpressovideoencoder) · [`SheerVideoDecoder`](#sheervideodecoder) · [`SheerVideoEncoder`](#sheervideoencoder) · [`SmackerVideoDecoder`](#smackervideodecoder) · [`SpeedHqVideoDecoder`](#speedhqvideodecoder) · [`SpeedHqVideoEncoder`](#speedhqvideoencoder) · [`Svq1VideoDecoder`](#svq1videodecoder) · [`Svq1VideoEncoder`](#svq1videoencoder) · [`Svq3VideoDecoder`](#svq3videodecoder) · [`Svq3VideoEncoder`](#svq3videoencoder) · [`TargaY216VideoDecoder`](#targay216videodecoder) · [`TargaY216VideoEncoder`](#targay216videoencoder) · [`TdscVideoDecoder`](#tdscvideodecoder) · [`TdscVideoEncoder`](#tdscvideoencoder) · [`TheoraVideoDecoder`](#theoravideodecoder) · [`TheoraVideoEncoder`](#theoravideoencoder) · [`TmvVideoDecoder`](#tmvvideodecoder) · [`TmvVideoEncoder`](#tmvvideoencoder) · [`TrueMotion1VideoDecoder`](#truemotion1videodecoder) · [`TrueMotion1VideoEncoder`](#truemotion1videoencoder) · [`TrueMotion2VideoDecoder`](#truemotion2videodecoder) · [`TrueMotion2VideoEncoder`](#truemotion2videoencoder) · [`Tscc2VideoDecoder`](#tscc2videodecoder) · [`Tscc2VideoEncoder`](#tscc2videoencoder) · [`TsccVideoDecoder`](#tsccvideodecoder) · [`TsccVideoEncoder`](#tsccvideoencoder) · [`Uncompressed012vVideoDecoder`](#uncompressed012vvideodecoder) · [`Uncompressed012vVideoEncoder`](#uncompressed012vvideoencoder) · [`UtVideoDecoder`](#utvideodecoder) · [`UtVideoEncoder`](#utvideoencoder) · [`UtVideoT2Decoder`](#utvideot2decoder) · [`UtVideoT2Encoder`](#utvideot2encoder) · [`UyvyVideoDecoder`](#uyvyvideodecoder) · [`UyvyVideoEncoder`](#uyvyvideoencoder) · [`V210VideoDecoder`](#v210videodecoder) · [`V210VideoEncoder`](#v210videoencoder) · [`V210XVideoDecoder`](#v210xvideodecoder) · [`V210XVideoEncoder`](#v210xvideoencoder) · [`V308VideoDecoder`](#v308videodecoder) · [`V308VideoEncoder`](#v308videoencoder) · [`V408VideoDecoder`](#v408videodecoder) · [`V408VideoEncoder`](#v408videoencoder) · [`VbleVideoDecoder`](#vblevideodecoder) · [`VbleVideoEncoder`](#vblevideoencoder) · [`Vc1VideoDecoder`](#vc1videodecoder) · [`Vc1VideoEncoder`](#vc1videoencoder) · [`VmdVideoDecoder`](#vmdvideodecoder) · [`VmdVideoEncoder`](#vmdvideoencoder) · [`VmncVideoDecoder`](#vmncvideodecoder) · [`VmncVideoEncoder`](#vmncvideoencoder) · [`Vp3VideoDecoder`](#vp3videodecoder) · [`Vp3VideoEncoder`](#vp3videoencoder) · [`Vp4VideoDecoder`](#vp4videodecoder) · [`Vp4VideoEncoder`](#vp4videoencoder) · [`Vp5VideoDecoder`](#vp5videodecoder) · [`Vp6VideoDecoder`](#vp6videodecoder) · [`Vp6VideoEncoder`](#vp6videoencoder) · [`Vp7VideoDecoder`](#vp7videodecoder) · [`Vp7VideoEncoder`](#vp7videoencoder) · [`Vp8VideoDecoder`](#vp8videodecoder) · [`Vp8VideoEncoder`](#vp8videoencoder) · [`Vp9VideoDecoder`](#vp9videodecoder) · [`Vp9VideoEncoder`](#vp9videoencoder) · [`VqaVideoDecoder`](#vqavideodecoder) · [`VqaVideoEncoder`](#vqavideoencoder) · [`VyuyVideoDecoder`](#vyuyvideodecoder) · [`VyuyVideoEncoder`](#vyuyvideoencoder) · [`WcmvVideoDecoder`](#wcmvvideodecoder) · [`WcmvVideoEncoder`](#wcmvvideoencoder) · [`Wmv1VideoDecoder`](#wmv1videodecoder) · [`Wmv1VideoEncoder`](#wmv1videoencoder) · [`Wmv2VideoDecoder`](#wmv2videodecoder) · [`Wmv2VideoEncoder`](#wmv2videoencoder) · [`Y41pVideoDecoder`](#y41pvideodecoder) · [`Y41pVideoEncoder`](#y41pvideoencoder) · [`Y800VideoDecoder`](#y800videodecoder) · [`Y800VideoEncoder`](#y800videoencoder) · [`YlcVideoDecoder`](#ylcvideodecoder) · [`YlcVideoEncoder`](#ylcvideoencoder) · [`Yuy2VideoDecoder`](#yuy2videodecoder) · [`Yuy2VideoEncoder`](#yuy2videoencoder) · [`Yv12VideoDecoder`](#yv12videodecoder) · [`Yv12VideoEncoder`](#yv12videoencoder) · [`YvyuVideoDecoder`](#yvyuvideodecoder) · [`YvyuVideoEncoder`](#yvyuvideoencoder) · [`ZeroCodecVideoDecoder`](#zerocodecvideodecoder) · [`ZeroCodecVideoEncoder`](#zerocodecvideoencoder) · [`ZmbvVideoDecoder`](#zmbvvideodecoder) · [`ZmbvVideoEncoder`](#zmbvvideoencoder)
 
 #### `AascVideoDecoder`
 
@@ -1049,6 +1116,33 @@ Implements `IVideoCodecEncoder<CineFormVideoEncoder>`, `IVideoPacketEncoder`.
 | `Create` | `static CineFormVideoEncoder Create(MediaStreamInfo stream, CineFormEncodingFormat encodingFormat, CineFormScanMode scanMode)` | Creates a CineForm writer with an explicit scan mode. |
 | `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
 | `Flush` | `IEnumerable<CodedPacket> Flush()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
+
+#### `CineRawVideoDecoder`
+
+Decodes independent Phantom Cine raw sensor and interpolated frames.
+
+Implements `IVideoCodecDecoder<CineRawVideoDecoder>`, `IVideoFrameDecoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static CineRawVideoDecoder Create(MediaStreamInfo stream)` |  |
+| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
+#### `CineRawVideoEncoder`
+
+Writes native uncompressed Phantom Cine mono or matching Bayer samples.
+
+Implements `IVideoCodecEncoder<CineRawVideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Create` | `static CineRawVideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
 | `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
 
 #### `CinepakVideoDecoder`
@@ -2649,6 +2743,33 @@ Implements `IVideoCodecEncoder<MsMpeg4VideoEncoder>`, `IVideoPacketEncoder`.
 | `Create` | `static MsMpeg4VideoEncoder Create(MediaStreamInfo stream)` | Builds an encoder for the stream described, taking the version from the code it names. |
 | `DescribeStream` | `MediaStreamInfo DescribeStream()` | The stream as a muxer needs it: a `BITMAPINFOHEADER` naming the version being written. |
 | `Flush` | `IEnumerable<CodedPacket> Flush()` | Nothing is ever held back, so there is nothing left at the end. |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` | Codes one picture, either whole or against the one before it. |
+
+#### `Msa1VideoDecoder`
+
+Decodes Microsoft ATC Screen (MSA1) into native 8-bit 4:2:0 planes.
+
+Implements `IVideoCodecDecoder<Msa1VideoDecoder>`, `IVideoFrameDecoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static Msa1VideoDecoder Create(MediaStreamInfo stream)` |  |
+| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
+#### `Msa1VideoEncoder`
+
+Encodes MSA1 using lossless native fill, palette/escape and skip blocks.
+
+Implements `IVideoCodecEncoder<Msa1VideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Create` | `static Msa1VideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
 | `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
 
 #### `MsccVideoDecoder`
@@ -3234,6 +3355,34 @@ Implements `IVideoCodecEncoder<RsccVideoEncoder>`, `IVideoPacketEncoder`.
 | `CodecName` | `static string CodecName { get; }` |  |
 | `Codec` | `static CodecTag Codec { get; }` |  |
 | `Create` | `static RsccVideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
+
+#### `Rtv1VideoDecoder`
+
+Decodes RivaTuner Video's bottom-up BC1, solid, repeat and raw texture blocks.
+
+Implements `IVideoCodecDecoder<Rtv1VideoDecoder>`, `IVideoFrameDecoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Rtv1VideoDecoder` | `Rtv1VideoDecoder()` |  |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static Rtv1VideoDecoder Create(MediaStreamInfo stream)` |  |
+| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
+#### `Rtv1VideoEncoder`
+
+Encodes independently decodable RivaTuner Video pictures with a bounded BC1 error.
+
+Implements `IVideoCodecEncoder<Rtv1VideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Create` | `static Rtv1VideoEncoder Create(MediaStreamInfo stream)` |  |
 | `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
 | `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
 
@@ -4626,8 +4775,8 @@ Primitives shared by the Atari 8-bit picture formats: the GTIA colour palette an
 | `Gr7BytesPerRow` | `const int Gr7BytesPerRow` | Bytes per Graphics 7 scanline: 160 pixels at 2 bits each. |
 | `Gr7Width` | `const int Gr7Width` | Logical pixels across a Graphics 7 line. Each is displayed two screen pixels wide. |
 | `RegisterCount` | `const int RegisterCount` | Colour registers the GTIA offers: the border, three players and the playfield. |
-| `MonochromePalette` | `static ReadOnlySpan<byte> MonochromePalette { get; }` | The 256 colours the GTIA produces, as measured from hardware rather than computed. |
-| `Palette` | `static ReadOnlySpan<byte> Palette { get; }` |  |
+| `MonochromePalette` | `static ReadOnlySpan<byte> MonochromePalette { get; }` | The two colours a monochrome Atari picture is drawn in. |
+| `Palette` | `static ReadOnlySpan<byte> Palette { get; }` | The 256 colours the GTIA produces, as measured from hardware rather than computed. |
 | `ApplyPalette` | `static byte[] ApplyPalette(ReadOnlySpan<byte> frame)` | Turns a frame of GTIA colour bytes into RGB triplets. |
 | `BlendFrames` | `static byte[] BlendFrames(ReadOnlySpan<byte> first, ReadOnlySpan<byte> second)` | Averages two frames channel by channel, which is what a display alternating between them looks like. |
 | `BlendGr11Into` | `static void BlendGr11Into(ReadOnlySpan<byte> data, int offset, int stride, Span<byte> frame, int width, int height, int firstRow, int leftSkip = 0)` | Lays a Graphics 11 hue field over a frame that already holds Graphics 9 luminances, starting at `firstRow` and covering every other row. |
@@ -4689,8 +4838,8 @@ Primitives shared by the Atari ST and STE picture formats.
 | `FalconTrueColorToRgb` | `static void FalconTrueColorToRgb(ReadOnlySpan<byte> data, int offset, Span<byte> rgb)` | Converts a Falcon true-colour pixel, which packs 5-6-5 bits into a big-endian word. |
 | `FromPlaneRows` | `static byte[] FromPlaneRows(ReadOnlySpan<byte> planeRows, int width, int height, int planes)` | Puts plane-row-major bytes back into the interleaved layout. |
 | `InterlacedColorToRgb` | `static int InterlacedColorToRgb(int word)` | Expands an STE interlaced colour word — the form Spectrum 512's extended files store — into packed 0xRRGGBB. |
-| `IsStePalette` | `static bool IsStePalette(ReadOnlySpan<byte> data, int offset, int colors)` |  |
-| `MonochromePalette` | `static byte[] MonochromePalette()` | Whether a stored palette is an STE one, which carries four bits per channel rather than three. |
+| `IsStePalette` | `static bool IsStePalette(ReadOnlySpan<byte> data, int offset, int colors)` | Whether a stored palette is an STE one, which carries four bits per channel rather than three. |
+| `MonochromePalette` | `static byte[] MonochromePalette()` | The two colours a high-resolution screen draws: paper then ink. |
 | `PackBitplanes` | `static byte[] PackBitplanes(ReadOnlySpan<byte> indices, int stride, int planes, int width, int height)` | Packs indices back into interleaved bitplanes, the exact inverse of the unpacking. |
 | `ReadFalconPalette` | `static byte[] ReadFalconPalette(ReadOnlySpan<byte> data, int offset, int colors)` | Reads a Falcon palette, which stores four bytes a colour with the third unused. |
 | `ReadPalette` | `static byte[] ReadPalette(ReadOnlySpan<byte> data, int offset, int colors)` | Reads a stored palette as RGB triplets, in whichever of the two forms it is in. |
@@ -5015,7 +5164,7 @@ Primitives shared by the Commodore 64 picture formats.
 | `HexColors` | `static ReadOnlySpan<int> HexColors { get; }` | The fixed sixteen colours as 0xRRGGBB values, in hardware index order. |
 | `CreatePalette` | `static byte[] CreatePalette()` | The palette as RGB triplets, ready for `Palette`. |
 | `DecodeFliMulticolor` | `static RawImage DecodeFliMulticolor(ReadOnlySpan<byte> data, int width, int height, int minPayloadSize, int bitmapSize, int screenBankCount, int screenBankSize, int totalScreenSize)` | Decodes a multicolour FLI screen straight out of an unparsed payload: the bitmap first, then one video matrix per line within a cell, then a single colour RAM. |
-| `DecodeFourColor` | `static byte[] DecodeFourColor(ReadOnlySpan<byte> data, int offset, int shift, int width, int height, ReadOnlySpan<byte> palette)` |  |
+| `DecodeFourColor` | `static byte[] DecodeFourColor(ReadOnlySpan<byte> data, int offset, int shift, int width, int height, ReadOnlySpan<byte> palette)` | Decodes a four-colour bitmap in the C64's cell layout into RGB triplets. |
 | `DecodeHires` | `static RawImage DecodeHires(ReadOnlySpan<byte> bitmap, ReadOnlySpan<byte> screenRam, int width, int height)` | Decodes a standard high-resolution screen: one bit per pixel choosing between the two colours the cell's video matrix byte names, foreground in the high nibble. |
 | `DecodeMulticolor` | `static RawImage DecodeMulticolor(ReadOnlySpan<byte> bitmap, ReadOnlySpan<byte> videoMatrix, ReadOnlySpan<byte> colorRam, byte background, int width, int height)` | Decodes a standard multicolour screen: a bitmap of two bits per pixel, a video matrix holding two colours per cell and a colour RAM holding a third, with pattern 00 taken from the shared background register. |
 | `EncodeHiresFli` | `static void EncodeHiresFli(ReadOnlySpan<byte> rgb, int width, int height, Span<byte> bitmap, Span<byte> screens, int bankStride)` | Encodes a high-resolution FLI screen: one bitmap, and one video matrix for each of the eight raster lines of a character cell. |
@@ -5023,7 +5172,7 @@ Primitives shared by the Commodore 64 picture formats.
 | `EncodeMulticolorFli` | `static void EncodeMulticolorFli(ReadOnlySpan<byte> rgb, int width, int height, byte background, Span<byte> bitmap, Span<byte> screens, int bankStride, Span<byte> colorRam, int fixedColorRam = -1)` | Encodes a multicolour FLI screen: one bitmap, a video matrix for each of the eight raster lines of a character cell, and one colour memory the whole cell shares. |
 | `EncodeMulticolor` | `static byte EncodeMulticolor(ReadOnlySpan<byte> rgb, int width, int height, Span<byte> bitmap, Span<byte> videoMatrix, Span<byte> colorRam, int fixedBackground = -1, int fixedThirdColor = -1)` | Encodes a standard multicolour screen: two bits a pixel, the video matrix holding two of the cell's colours and the colour RAM a third, with pattern 00 taken from the shared background. |
 | `FindNearestColorIndex` | `static int FindNearestColorIndex(byte red, byte green, byte blue)` | The index of the colour closest to a given one, by squared distance in RGB. |
-| `PackFourColor` | `static byte[] PackFourColor(ReadOnlySpan<byte> indices, int offset, int shift, int width, int height, int size)` | Decodes a four-colour bitmap in the C64's cell layout into RGB triplets. |
+| `PackFourColor` | `static byte[] PackFourColor(ReadOnlySpan<byte> indices, int offset, int shift, int width, int height, int size)` | Packs a picture into a four-colour bitmap, the inverse of decoding one. |
 
 #### `ConformanceOracle`
 
@@ -5329,7 +5478,7 @@ Fast conversion boundary used by image writers. It adds the missing RGB↔planar
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `IsSimdAccelerated` | `static bool IsSimdAccelerated { get; }` | Whether the runtime can use the four-pixel vectorized YUV path. |
-| `Convert` | `static RawImage Convert(RawImage source, PixelFormat target)` | Converts an image to `target`. For planar YUV targets, a conventional colour interpretation is chosen when the source does not already carry one; use the overload accepting `targetColorInfo` when a container specifies an exact matrix/range/siting. |
+| `Convert` | `static RawImage Convert(RawImage source, PixelFormat target)` | Converts an image to `target`. For planar YUV targets, a conventional colour interpretation is chosen when the source does not already carry one; use the overload accepting a `RawImageColorInfo` when a container specifies an exact matrix/range/siting. |
 | `Convert` | `static RawImage Convert(RawImage source, PixelFormat target, RawImageColorInfo targetColorInfo)` | Converts an image to `target` with an explicit target colour interpretation. The explicit colour info matters for RGB→YUV because the same YUV sample values mean different colours under BT.601, BT.709, BT.2020, full-range, and studio-range conventions. |
 
 #### `FieldAttribute`
@@ -5848,13 +5997,13 @@ Palettes for indexed pictures whose file does not carry one.
 
 #### `IntegerRange`
 
-An inclusive integer range `[Min, Max]` with optional `Step` granularity. Used to declare allowed-size constraints such as `AllowedPaletteRanges` and `AllowedDimensions`.
+An inclusive integer range `[Min, Max]` with optional `Step` granularity. Used to declare allowed-size constraints such as `AllowedPaletteRanges` and `Dimensions`.
 
 Implements `IEquatable<IntegerRange>`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
-| `IntegerRange` | `IntegerRange(int Min, int Max)` | An inclusive integer range `[Min, Max]` with optional `Step` granularity. Used to declare allowed-size constraints such as `AllowedPaletteRanges` and `AllowedDimensions`. |
+| `IntegerRange` | `IntegerRange(int Min, int Max)` | An inclusive integer range `[Min, Max]` with optional `Step` granularity. Used to declare allowed-size constraints such as `AllowedPaletteRanges` and `Dimensions`. |
 | `IntegerRange` | `IntegerRange(int min, int max, int step)` | Convenience secondary constructor with explicit step. |
 | `Any` | `static readonly IntegerRange Any` | Unbounded positive range `[1, int.MaxValue]`. Used by formats with no dimension constraint (PNG, BMP, etc.). UI consumers can treat `Max == int.MaxValue` as "no spinner cap" — clamp the spinner to a usability ceiling like 16384 while still allowing text-entry of larger values. |
 | `IsFixed` | `bool IsFixed { get; }` | True if this range collapses to a single value (`Min == Max`). |
@@ -6019,10 +6168,10 @@ Primitives shared by the MSX picture formats: the V9938 palette, the BSAVE conta
 | `HasPaletteAt` | `static bool HasPaletteAt(ReadOnlySpan<byte> data, int offset)` | Whether a stored V9938 palette sits at an offset, rather than whatever else happens to. |
 | `OverlaySprites` | `static void OverlaySprites(ReadOnlySpan<byte> data, int attributesOffset, int patternsOffset, int mode, Span<byte> pixels, int width, int height)` | Draws the sprite plane over an already-rendered indexed screen. |
 | `PaletteFromRgb` | `static byte[] PaletteFromRgb(ReadOnlySpan<byte> rgb, int count, int colors)` | Converts RGB triplets to a stored V9938 palette. |
-| `PaletteToRgb` | `static byte[] PaletteToRgb(ReadOnlySpan<byte> palette, int colors)` |  |
+| `PaletteToRgb` | `static byte[] PaletteToRgb(ReadOnlySpan<byte> palette, int colors)` | Converts a stored V9938 palette to RGB triplets. |
 | `ReadBsaveEndAddress` | `static int ReadBsaveEndAddress(ReadOnlySpan<byte> data)` | The end address a BSAVE header declares, or -1 when the header is malformed. |
 | `Screen8Palette` | `static byte[] Screen8Palette()` | The fixed 256 colours of Screen 8, as RGB triplets. |
-| `SetNibble` | `static void SetNibble(Span<byte> data, int offset, int index, int value)` | Converts a stored V9938 palette to RGB triplets. |
+| `SetNibble` | `static void SetNibble(Span<byte> data, int offset, int index, int value)` | Writes one four-bit pixel, high nibble first, which is the order they are read in. |
 | `WriteBsaveHeader` | `static void WriteBsaveHeader(Span<byte> data, int endAddress)` | Writes a BSAVE header describing a bitmap ending at a given address. |
 
 #### `Op`
@@ -6112,10 +6261,10 @@ Converts pixel data between `PixelFormat` variants. Uses SIMD acceleration where
 
 | Member | Signature | Summary |
 | --- | --- | --- |
-| `ArgbToBgra` | `static byte[] ArgbToBgra(byte[] data, int totalPixels)` | Converts ARGB (4 bytes/pixel) to BGRA (4 bytes/pixel). |
+| `ArgbToBgra` | `static byte[] ArgbToBgra(byte[] data, int totalPixels)` | Converts ARGB (4 bytes/pixel) to BGRA (4 bytes/pixel) by reversing byte order per pixel. |
 | `BandSequentialToInterleaved` | `static byte[] BandSequentialToInterleaved(byte[] bsq, int pixelCount, int bands)` | Converts band-sequential pixel data (all of band 0, then all of band 1, ...) to interleaved (pixel 0 band 0, pixel 0 band 1, ...). |
 | `BgrToBgra` | `static byte[] BgrToBgra(byte[] data, int totalPixels)` | Converts BGR (3 bytes/pixel) to BGRA (4 bytes/pixel) with alpha 255. |
-| `BgraToArgb` | `static byte[] BgraToArgb(byte[] data, int totalPixels)` | Converts BGRA (4 bytes/pixel) to ARGB (4 bytes/pixel). |
+| `BgraToArgb` | `static byte[] BgraToArgb(byte[] data, int totalPixels)` | Converts BGRA (4 bytes/pixel) to ARGB (4 bytes/pixel) by reversing byte order per pixel. |
 | `BgraToBgr` | `static byte[] BgraToBgr(byte[] data, int totalPixels)` | Converts BGRA (4 bytes/pixel) to BGR (3 bytes/pixel), discarding alpha. |
 | `BgraToGray10` | `static byte[] BgraToGray10(byte[] data, int totalPixels)` | Converts BGRA to 10-bit grayscale (16-bit little-endian container, values 0..1023). Scales 8→10 bits so `Gray10ToBgra` recovers the original 8-bit value exactly. |
 | `BgraToGray16` | `static byte[] BgraToGray16(byte[] data, int totalPixels)` | Converts BGRA (4 bytes/pixel) to 16-bit big-endian grayscale (2 bytes/pixel) using luminance. Upscales via v*257. |
@@ -6127,7 +6276,7 @@ Converts pixel data between `PixelFormat` variants. Uses SIMD acceleration where
 | `BgraToRgb565` | `static byte[] BgraToRgb565(byte[] data, int totalPixels)` | Converts BGRA (4 bytes/pixel) to RGB565 (2 bytes/pixel, little-endian). |
 | `BgraToRgb` | `static byte[] BgraToRgb(byte[] data, int totalPixels)` | Converts BGRA (4 bytes/pixel) to RGB (3 bytes/pixel), discarding alpha. |
 | `BgraToRgba64` | `static byte[] BgraToRgba64(byte[] data, int totalPixels)` | Converts BGRA (4 bytes/pixel) to RGBA64 big-endian (8 bytes/pixel). Upscales 8→16 bit via v*257. |
-| `BgraToRgba` | `static byte[] BgraToRgba(byte[] data, int totalPixels)` | Converts BGRA (4 bytes/pixel) to RGBA (4 bytes/pixel) by swapping R and B. |
+| `BgraToRgba` | `static byte[] BgraToRgba(byte[] data, int totalPixels)` | Converts BGRA (4 bytes/pixel) to RGBA (4 bytes/pixel) by swapping R and B channels. |
 | `Convert` | `static RawImage Convert(RawImage source, PixelFormat target)` | Converts a `RawImage` to a new `RawImage` with the specified pixel format. |
 | `Gray10ToBgra` | `static byte[] Gray10ToBgra(byte[] data, int totalPixels)` | Converts 10-bit grayscale (16-bit little-endian container, values 0..1023) to BGRA. Scales 10-bit to 8-bit with rounding so output values span the full 0..255 range; without this the source's brightest pixel would render as ~25% intensity. |
 | `Gray16ToBgra` | `static byte[] Gray16ToBgra(byte[] data, int totalPixels)` | Converts 16-bit big-endian grayscale (2 bytes/pixel) to BGRA (4 bytes/pixel). |
@@ -10650,104 +10799,106 @@ Supported video containers, auto-generated from discovered IVideoContainerReader
 | `CavsVideoWriter` | `20` |  |
 | `Cdxl` | `21` |  |
 | `CdxlWriter` | `22` |  |
-| `Dash` | `23` |  |
-| `DashWriter` | `24` |  |
-| `DeluxePaintAnm` | `25` |  |
-| `DeluxePaintAnmWriter` | `26` |  |
-| `Dfa` | `27` |  |
-| `DfaWriter` | `28` |  |
-| `DiracVideo` | `29` |  |
-| `DiracVideoWriter` | `30` |  |
-| `DnxHdVideo` | `31` |  |
-| `DnxHdVideoWriter` | `32` |  |
-| `Duk` | `33` |  |
-| `DukWriter` | `34` |  |
-| `DvVideo` | `35` |  |
-| `DvVideoWriter` | `36` |  |
-| `Ea` | `37` |  |
-| `EaWriter` | `38` |  |
-| `EvcVideo` | `39` |  |
-| `EvcVideoWriter` | `40` |  |
-| `Filmstrip` | `41` |  |
-| `FilmstripWriter` | `42` |  |
-| `Fli` | `43` |  |
-| `FliWriter` | `44` |  |
-| `Flv` | `45` |  |
-| `FlvWriter` | `46` |  |
-| `H261Video` | `47` |  |
-| `H261VideoWriter` | `48` |  |
-| `H263Video` | `49` |  |
-| `H263VideoWriter` | `50` |  |
-| `H264Video` | `51` |  |
-| `H264VideoWriter` | `52` |  |
-| `H265Video` | `53` |  |
-| `H265VideoWriter` | `54` |  |
-| `Hds` | `55` |  |
-| `HdsWriter` | `56` |  |
-| `Hls` | `57` |  |
-| `HlsWriter` | `58` |  |
-| `Idcin` | `59` |  |
-| `IdcinWriter` | `60` |  |
-| `Ivf` | `61` |  |
-| `IvfWriter` | `62` |  |
-| `Matroska` | `63` |  |
-| `MatroskaWriter` | `64` |  |
-| `Mjpeg` | `65` |  |
-| `MjpegWriter` | `66` |  |
-| `Mp4` | `67` |  |
-| `Mp4Writer` | `68` |  |
-| `Mpeg4Video` | `69` |  |
-| `Mpeg4VideoWriter` | `70` |  |
-| `MpegProgramStream` | `71` |  |
-| `MpegProgramStreamWriter` | `72` |  |
-| `MpegVideo` | `73` |  |
-| `MpegVideoWriter` | `74` |  |
-| `MtvVideo` | `75` |  |
-| `MtvVideoWriter` | `76` |  |
-| `Mve` | `77` |  |
-| `MveWriter` | `78` |  |
-| `Mxf` | `79` |  |
-| `MxfWriter` | `80` |  |
-| `NcVideo` | `81` |  |
-| `NcVideoWriter` | `82` |  |
-| `Ogg` | `83` |  |
-| `OggWriter` | `84` |  |
-| `Pva` | `85` |  |
-| `PvaWriter` | `86` |  |
-| `RealMedia` | `87` |  |
-| `RealMediaWriter` | `88` |  |
-| `Roq` | `89` |  |
-| `RoqWriter` | `90` |  |
-| `Rpl` | `91` |  |
-| `RplWriter` | `92` |  |
-| `SegaFilm` | `93` |  |
-| `SegaFilmWriter` | `94` |  |
-| `SerVideo` | `95` |  |
-| `SerVideoWriter` | `96` |  |
-| `Smacker` | `97` |  |
-| `SmackerWriter` | `98` |  |
-| `Smjpeg` | `99` |  |
-| `SmjpegWriter` | `100` |  |
-| `SmoothStreaming` | `101` |  |
-| `SmoothStreamingWriter` | `102` |  |
-| `Str` | `103` |  |
-| `StrWriter` | `104` |  |
-| `Tmv` | `105` |  |
-| `TmvWriter` | `106` |  |
-| `TransportStream` | `107` |  |
-| `TransportStreamWriter` | `108` |  |
-| `Vc1Rcv` | `109` |  |
-| `Vc1RcvWriter` | `110` |  |
-| `Vc1Video` | `111` |  |
-| `Vc1VideoWriter` | `112` |  |
-| `Vmd` | `113` |  |
-| `VmdWriter` | `114` |  |
-| `Vqa` | `115` |  |
-| `VqaWriter` | `116` |  |
-| `VvcVideo` | `117` |  |
-| `VvcVideoWriter` | `118` |  |
-| `Yuv4Mpeg` | `119` |  |
-| `Yuv4MpegWriter` | `120` |  |
+| `Cine` | `23` |  |
+| `CineWriter` | `24` |  |
+| `Dash` | `25` |  |
+| `DashWriter` | `26` |  |
+| `DeluxePaintAnm` | `27` |  |
+| `DeluxePaintAnmWriter` | `28` |  |
+| `Dfa` | `29` |  |
+| `DfaWriter` | `30` |  |
+| `DiracVideo` | `31` |  |
+| `DiracVideoWriter` | `32` |  |
+| `DnxHdVideo` | `33` |  |
+| `DnxHdVideoWriter` | `34` |  |
+| `Duk` | `35` |  |
+| `DukWriter` | `36` |  |
+| `DvVideo` | `37` |  |
+| `DvVideoWriter` | `38` |  |
+| `Ea` | `39` |  |
+| `EaWriter` | `40` |  |
+| `EvcVideo` | `41` |  |
+| `EvcVideoWriter` | `42` |  |
+| `Filmstrip` | `43` |  |
+| `FilmstripWriter` | `44` |  |
+| `Fli` | `45` |  |
+| `FliWriter` | `46` |  |
+| `Flv` | `47` |  |
+| `FlvWriter` | `48` |  |
+| `H261Video` | `49` |  |
+| `H261VideoWriter` | `50` |  |
+| `H263Video` | `51` |  |
+| `H263VideoWriter` | `52` |  |
+| `H264Video` | `53` |  |
+| `H264VideoWriter` | `54` |  |
+| `H265Video` | `55` |  |
+| `H265VideoWriter` | `56` |  |
+| `Hds` | `57` |  |
+| `HdsWriter` | `58` |  |
+| `Hls` | `59` |  |
+| `HlsWriter` | `60` |  |
+| `Idcin` | `61` |  |
+| `IdcinWriter` | `62` |  |
+| `Ivf` | `63` |  |
+| `IvfWriter` | `64` |  |
+| `Matroska` | `65` |  |
+| `MatroskaWriter` | `66` |  |
+| `Mjpeg` | `67` |  |
+| `MjpegWriter` | `68` |  |
+| `Mp4` | `69` |  |
+| `Mp4Writer` | `70` |  |
+| `Mpeg4Video` | `71` |  |
+| `Mpeg4VideoWriter` | `72` |  |
+| `MpegProgramStream` | `73` |  |
+| `MpegProgramStreamWriter` | `74` |  |
+| `MpegVideo` | `75` |  |
+| `MpegVideoWriter` | `76` |  |
+| `MtvVideo` | `77` |  |
+| `MtvVideoWriter` | `78` |  |
+| `Mve` | `79` |  |
+| `MveWriter` | `80` |  |
+| `Mxf` | `81` |  |
+| `MxfWriter` | `82` |  |
+| `NcVideo` | `83` |  |
+| `NcVideoWriter` | `84` |  |
+| `Ogg` | `85` |  |
+| `OggWriter` | `86` |  |
+| `Pva` | `87` |  |
+| `PvaWriter` | `88` |  |
+| `RealMedia` | `89` |  |
+| `RealMediaWriter` | `90` |  |
+| `Roq` | `91` |  |
+| `RoqWriter` | `92` |  |
+| `Rpl` | `93` |  |
+| `RplWriter` | `94` |  |
+| `SegaFilm` | `95` |  |
+| `SegaFilmWriter` | `96` |  |
+| `SerVideo` | `97` |  |
+| `SerVideoWriter` | `98` |  |
+| `Smacker` | `99` |  |
+| `SmackerWriter` | `100` |  |
+| `Smjpeg` | `101` |  |
+| `SmjpegWriter` | `102` |  |
+| `SmoothStreaming` | `103` |  |
+| `SmoothStreamingWriter` | `104` |  |
+| `Str` | `105` |  |
+| `StrWriter` | `106` |  |
+| `Tmv` | `107` |  |
+| `TmvWriter` | `108` |  |
+| `TransportStream` | `109` |  |
+| `TransportStreamWriter` | `110` |  |
+| `Vc1Rcv` | `111` |  |
+| `Vc1RcvWriter` | `112` |  |
+| `Vc1Video` | `113` |  |
+| `Vc1VideoWriter` | `114` |  |
+| `Vmd` | `115` |  |
+| `VmdWriter` | `116` |  |
+| `Vqa` | `117` |  |
+| `VqaWriter` | `118` |  |
+| `VvcVideo` | `119` |  |
+| `VvcVideoWriter` | `120` |  |
+| `Yuv4Mpeg` | `121` |  |
+| `Yuv4MpegWriter` | `122` |  |
 
 #### `VideoFormatEntry`
 

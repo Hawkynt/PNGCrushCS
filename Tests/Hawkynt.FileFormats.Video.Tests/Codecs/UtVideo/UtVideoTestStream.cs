@@ -17,7 +17,7 @@ namespace FileFormat.Codecs.UtVideo.Tests;
 /// The default table gives every one of the 256 symbols a code eight bits long. Under the format's
 /// own rule — longest length first, and within a length the highest symbol first — that makes
 /// symbol <c>s</c>'s code <c>255 - s</c>, so a frame is a sequence of bytes that are the
-/// differences complemented. <see cref="Symbol"/> hides that, so a test says what it means.
+/// differences complemented. <see cref="Symbols"/> hides that, so a test says what it means.
 /// </remarks>
 internal sealed class UtVideoTestStream {
 

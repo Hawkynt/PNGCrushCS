@@ -53,6 +53,13 @@ public static class CharacterRoms {
   /// Draws a screen of Atari 8-bit character codes into a frame of GTIA colour bytes.
   /// </summary>
   /// <param name="font">The character set, which need not be the ROM one.</param>
+  /// <param name="frame">Receives one GTIA colour byte per pixel.</param>
+  /// <param name="width">Width of the frame in pixels.</param>
+  /// <param name="height">Height of the frame in pixels.</param>
+  /// <param name="background">The GTIA colour byte behind the text (PF2).</param>
+  /// <param name="foregroundLuminance">The luminance of lit pixels (PF1); their hue is the background's.</param>
+  /// <param name="characters">The screen's character codes.</param>
+  /// <param name="charactersOffset">Where in <paramref name="characters"/> the first code is.</param>
   /// <param name="stride">Character codes per row of the screen.</param>
   /// <remarks>
   /// The two colours are not free: the text mode takes its hue from PF2 and its luminance for lit
@@ -89,6 +96,9 @@ public static class CharacterRoms {
   /// One byte a pixel, non-zero where the glyph's bit should be set. Which of the two values is ink
   /// depends on the machine, so the caller resolves that before asking.
   /// </param>
+  /// <param name="columns">Character cells across.</param>
+  /// <param name="rows">Character cells down.</param>
+  /// <param name="font">The character set to choose from, eight bytes a glyph.</param>
   /// <param name="glyphs">How many shapes the set holds before the inverting bit is counted.</param>
   /// <remarks>
   /// A screen of character codes cannot show an arbitrary picture: every cell has to be one of the

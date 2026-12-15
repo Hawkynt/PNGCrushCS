@@ -49,6 +49,21 @@ public sealed class AsepriteTests {
   }
 
   [Test]
+  public void SpriteAnIndependentWriterProducedDecodesToThePixelsItWasGiven() {
+    // aseprite-py 0.1.1 wrote this from pixel (x, y) = (80x, 120y, 200 - 40x, 255). It is also the
+    // control WriterOracleTool hands ImageMagick, so it has to be a sprite this reader accepts.
+    var image = AsepriteFile.ToRawImage(AsepriteReader.FromBytes(_Fixture("aseprite_py_control.aseprite")));
+    var rgba = image.ToRgba32();
+
+    Assert.That((image.Width, image.Height), Is.EqualTo((4, 3)));
+    for (var y = 0; y < 3; ++y)
+    for (var x = 0; x < 4; ++x) {
+      var at = (y * 4 + x) * 4;
+      Assert.That(rgba[at..(at + 4)], Is.EqualTo(new[] { (byte)(80 * x), (byte)(120 * y), (byte)(200 - 40 * x), (byte)255 }), $"({x}, {y})");
+    }
+  }
+
+  [Test]
   public void AnIndexedSpriteThisWritesReadsBackWithTheSameIndicesAndPalette() {
     var sprite = AsepriteReader.FromBytes(_Fixture("imagemagick_gradient.ase"));
     var again = AsepriteReader.FromBytes(AsepriteWriter.ToBytes(sprite));

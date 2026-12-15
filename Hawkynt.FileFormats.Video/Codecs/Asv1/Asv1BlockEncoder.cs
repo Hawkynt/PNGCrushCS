@@ -33,6 +33,7 @@ internal static class Asv1BlockEncoder {
   private static readonly AsvCodeTable _Level = new(Asv1VlcTables.Level);
 
   /// <summary>Writes one block from its quantised direct-current field and levels.</summary>
+  /// <param name="writer">The bit stream to append to.</param>
   /// <param name="directCurrent">The eight-bit field of clause 3.5.</param>
   /// <param name="levels">Sixty-four quantised levels in raster order; position zero is ignored.</param>
   internal static void Write(AsvBitWriter writer, int directCurrent, scoped ReadOnlySpan<int> levels) {

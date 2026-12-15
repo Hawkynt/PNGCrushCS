@@ -62,6 +62,7 @@ internal static class JpegManagedDecoder {
 
     if (frame.Width == 0 || frame.Height == 0)
       throw new InvalidDataException("JPEG frame has zero dimensions.");
+    _RefuseSizeTheDataCannotHold(frame, data.Length);
 
     // 2. Determine sampling factors.
     var maxH = 1;
@@ -163,6 +164,19 @@ internal static class JpegManagedDecoder {
     return JpegColorConverter.AdobeTransformNone;
   }
 
+  /// <summary>Refuses a frame stating more blocks than its data has bits.</summary>
+  /// <remarks>
+  /// Every 8 x 8 block costs at least two bits of entropy-coded data, a DC difference and an end of
+  /// block, so a whole file holds at most half as many blocks as it has bits. A file stating more has
+  /// lost nearly all of its scan or never had one; believing it, a size field set to 65535 in a
+  /// camera's 5 KB thumbnail had more than a gigabyte allocated for grey.
+  /// </remarks>
+  private static void _RefuseSizeTheDataCannotHold(JpegFrameHeader frame, long dataLength) {
+    var blocks = (long)((frame.Width + 7) / 8) * ((frame.Height + 7) / 8);
+    if (blocks > Math.Max(dataLength * 8, 1L << 16))
+      throw new InvalidDataException($"A JPEG frame of {frame.Width} x {frame.Height} pixels does not fit in {dataLength} bytes.");
+  }
+
   /// <summary>Decodes to one byte a pixel a component, with no colour model applied.</summary>
   internal static ComponentPlanes DecodeToPlanes(ReadOnlySpan<byte> data) {
     if (data.Length < 2)
@@ -177,6 +191,7 @@ internal static class JpegManagedDecoder {
 
     if (frame.Width == 0 || frame.Height == 0)
       throw new InvalidDataException("JPEG frame has zero dimensions.");
+    _RefuseSizeTheDataCannotHold(frame, data.Length);
 
     var maxH = 1;
     var maxV = 1;
@@ -231,6 +246,7 @@ internal static class JpegManagedDecoder {
 
     if (frame.Width == 0 || frame.Height == 0)
       throw new InvalidDataException("JPEG frame has zero dimensions.");
+    _RefuseSizeTheDataCannotHold(frame, data.Length);
 
     var maxH = 1;
     var maxV = 1;

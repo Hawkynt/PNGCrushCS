@@ -323,6 +323,9 @@ public sealed class PeResourceSafetyTests {
     return group;
   }
 
+  /// <param name="componentId">The ID of the cursor resource the group points to.</param>
+  /// <param name="componentSize">The byte count the group states for it.</param>
+  /// <param name="width">Width the group states.</param>
   /// <param name="height">
   /// The CURSORDIR value, which is the DIB's height and so twice the displayed one -- a cursor
   /// stacks its XOR bitmap on its AND mask. A 16-pixel cursor is written here as 32.

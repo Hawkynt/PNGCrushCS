@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using Crush.Viewer;
@@ -53,13 +54,19 @@ internal static class StageBenchmark {
     if (cacheRoot.Exists)
       cacheRoot.Delete(true);
 
-    var cold = _FirstScreen(model.Files, new ThumbnailCache(cacheRoot));
+    // Both runs share a key and a pepper, as two starts of the same build do; each cache made with
+    // no store would run on a key of its own and retire what the other wrote.
+    var store = new _SessionKeyStore();
+    var pepper = RandomNumberGenerator.GetBytes(32);
+    var cold = _FirstScreen(model.Files, new ThumbnailCache(cacheRoot, store: store, pepper: pepper));
     report.AppendLine($"Thumbnails, first screen ({Math.Min(FirstScreen, model.Files.Count)} cells), cold cache: {cold.TotalMilliseconds:F0} ms");
     // The cold run's decoders finish the file in hand after they are abandoned; left running, they
     // would take processors from the cached run and make it look slower than a window ever sees.
     Thread.Sleep(_SETTLE_MS);
-    var cached = _FirstScreen(model.Files, new ThumbnailCache(cacheRoot));
+    var reopened = new ThumbnailCache(cacheRoot, store: store, pepper: pepper);
+    var cached = _FirstScreen(model.Files, reopened);
     report.AppendLine($"Thumbnails, first screen ({Math.Min(FirstScreen, model.Files.Count)} cells), cached: {cached.TotalMilliseconds:F0} ms");
+    report.AppendLine(_CacheCost(model.Files, reopened));
     var all = _WholeFolder(model.Files);
     report.AppendLine($"Thumbnails, whole folder ({model.Files.Count}) without a cache: {all.TotalMilliseconds:F0} ms");
     cacheRoot.Delete(true);
@@ -114,6 +121,48 @@ internal static class StageBenchmark {
     loader.Start(files);
     done.Wait(TimeSpan.FromMinutes(30));
     return clock.Elapsed;
+  }
+
+  /// <summary>What reading the encrypted cache costs per entry, and how much of it is the key derivation.</summary>
+  private static string _CacheCost(IReadOnlyList<FileInfo> files, ThumbnailCache cache) {
+    var sample = files.Take(FirstScreen).ToArray();
+    var clock = Stopwatch.StartNew();
+    var hits = 0;
+    foreach (var file in sample)
+      if (cache.TryGet(file, ThumbnailEdge) != null)
+        ++hits;
+
+    var read = clock.Elapsed.TotalMicroseconds / Math.Max(1, sample.Length);
+
+    // The derivations of one entry, alone: the description's hash, the name's HMAC, the entry key's HKDF.
+    var material = RandomNumberGenerator.GetBytes(64);
+    var naming = RandomNumberGenerator.GetBytes(32);
+    var described = Encoding.UTF8.GetBytes($"{ThumbnailCache.NormalisePath(sample[0].FullName)}\n{sample[0].Length}\n{sample[0].LastWriteTimeUtc.Ticks}\n{ThumbnailEdge}");
+    Span<byte> salt = stackalloc byte[32];
+    Span<byte> mac = stackalloc byte[32];
+    Span<byte> key = stackalloc byte[32];
+    const int rounds = 20000;
+    clock.Restart();
+    for (var i = 0; i < rounds; ++i) {
+      SHA256.HashData(described, salt);
+      HMACSHA256.HashData(naming, described, mac);
+      HKDF.DeriveKey(HashAlgorithmName.SHA256, material, key, salt, "thumb-v1"u8);
+    }
+
+    var derive = clock.Elapsed.TotalMicroseconds / rounds;
+    CryptographicOperations.ZeroMemory(material);
+    CryptographicOperations.ZeroMemory(naming);
+    CryptographicOperations.ZeroMemory(key);
+    return $"Encrypted cache: {hits}/{sample.Length} hits, {read:F0} µs per read (file, decryption, pixels); hash + HMAC + HKDF per entry {derive:F1} µs";
+  }
+
+  /// <summary>A key store that lives as long as the benchmark: the user's real one is left alone.</summary>
+  private sealed class _SessionKeyStore : ICacheKeyStore {
+    private byte[]? _key;
+    public string Name => "benchmark session";
+    public byte[]? Load() => this._key?.ToArray();
+    public void Save(ReadOnlySpan<byte> key) => this._key = key.ToArray();
+    public void Delete() => this._key = null;
   }
 
   /// <summary>How many files of one extension are timed one by one; enough for a p95, few enough to finish.</summary>

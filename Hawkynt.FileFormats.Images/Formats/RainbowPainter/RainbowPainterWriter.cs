@@ -22,8 +22,10 @@ public static class RainbowPainterWriter {
     colors.AsSpan(0, Math.Min(colors.Length, RainbowPainterFile.ColorRamSize))
       .CopyTo(result.AsSpan(RainbowPainterFile.ColorRamOffset));
 
-    if (RainbowPainterFile.BackgroundOffset >= 0)
-      result[RainbowPainterFile.BackgroundOffset] = file.BackgroundColor;
+    // The file has no byte for the background register; a colour other than black would be lost
+    // without a trace and the picture read back differently.
+    if (file.BackgroundColor != 0)
+      throw new ArgumentException($"Rainbow Painter keeps no background colour, so it can only be black (0), not {file.BackgroundColor}.", nameof(file));
 
     return result;
   }

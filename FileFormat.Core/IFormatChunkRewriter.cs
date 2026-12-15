@@ -37,7 +37,7 @@ public readonly record struct ChunkRewriteRule(string Name, ChunkPlacement Place
 /// control the caller can pre-rename ordinals via the format's own API and then issue rules — most consumers
 /// only need by-name semantics.
 /// <para/>
-/// Rules referencing names that don't appear in <paramref name="data"/> are silently ignored. Rules whose
+/// Rules referencing names that don't appear in the data handed to <see cref="Rewrite"/> are silently ignored. Rules whose
 /// chunk's <see cref="ChunkMobility"/> doesn't permit the requested placement are also ignored (no exception)
 /// to keep the API resilient for "best-effort" callers — use
 /// <see cref="IFormatChunkLayout{TSelf}.EnumerateChunks(ReadOnlySpan{byte})"/> first if strict validation is wanted.

@@ -209,23 +209,6 @@ internal sealed class JxlBlockContextMap {
   }
 
   /// <summary>
-  /// Look up the entropy context for one (channel, ac_strategy, qf_index) combination.
-  /// DC bucket is fixed to 0 (caller does not yet supply DC prediction in the
-  /// integration boundary). The libjxl formula is:
-  /// <code>
-  /// idx = c &lt; 2 ? c ^ 1 : 2
-  /// idx = idx * kNumOrders + ord
-  /// idx = idx * (qf_thresholds.size() + 1) + qf_idx
-  /// idx = idx * num_dc_ctxs + dc_idx
-  /// return ctx_map[idx]
-  /// </code>
-  /// </summary>
-  /// <param name="channel">XYB channel (0=X, 1=Y, 2=B).</param>
-  /// <param name="strategy">AC strategy type, used to look up the size-class
-  /// "order" in <see cref="StrategyOrder"/>.</param>
-  /// <param name="qfIndex">Pre-computed quant-field bucket
-  /// <c>0..qf_thresholds.size()</c>.</param>
-  /// <summary>
   /// Which quantisation bucket a block's quant field falls in, per libjxl
   /// <c>BlockCtxMap::Context</c>'s opening loop.
   /// </summary>
@@ -242,6 +225,23 @@ internal sealed class JxlBlockContextMap {
     return index;
   }
 
+  /// <summary>
+  /// Look up the entropy context for one (channel, ac_strategy, qf_index) combination.
+  /// DC bucket is fixed to 0 (caller does not yet supply DC prediction in the
+  /// integration boundary). The libjxl formula is:
+  /// <code>
+  /// idx = c &lt; 2 ? c ^ 1 : 2
+  /// idx = idx * kNumOrders + ord
+  /// idx = idx * (qf_thresholds.size() + 1) + qf_idx
+  /// idx = idx * num_dc_ctxs + dc_idx
+  /// return ctx_map[idx]
+  /// </code>
+  /// </summary>
+  /// <param name="channel">XYB channel (0=X, 1=Y, 2=B).</param>
+  /// <param name="strategy">AC strategy type, used to look up the size-class
+  /// "order" in <see cref="StrategyOrder"/>.</param>
+  /// <param name="qfIndex">Pre-computed quant-field bucket
+  /// <c>0..qf_thresholds.size()</c>.</param>
   public int GetContext(int channel, JxlAcStrategyType strategy, int qfIndex) {
     if ((uint)channel >= 3u)
       throw new ArgumentOutOfRangeException(nameof(channel), "Must be 0..2.");

@@ -4,6 +4,12 @@ using FileFormat.Core;
 namespace FileFormat.Pi;
 
 /// <summary>In-memory representation of a Pi format (NEC PC-88/98) image.</summary>
+/// <remarks>
+/// The layout read and written here is this library's own: width and height as 32-bit little-endian
+/// integers at offsets 0 and 4, zeros up to the header size, then the pixels uncompressed. It is
+/// not the PC-98 Pi format: that one opens with the letters <c>Pi</c> and is compressed, which is
+/// what RECOIL decodes for .pi. Nothing here decodes it.
+/// </remarks>
 public readonly record struct PiFile : IImageFormatReader<PiFile>, IImageToRawImage<PiFile>, IImageFromRawImage<PiFile>, IImageFormatWriter<PiFile> {
 
   internal const int HeaderSize = 18;

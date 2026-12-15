@@ -331,7 +331,6 @@ public static class PixelConverter {
     return result;
   }
 
-  /// <summary>Converts ARGB (4 bytes/pixel) to BGRA (4 bytes/pixel).</summary>
   /// <summary>Converts ARGB (4 bytes/pixel) to BGRA (4 bytes/pixel) by reversing byte order per pixel.</summary>
   public static byte[] ArgbToBgra(byte[] data, int totalPixels) => _Shuffle4To4(data, totalPixels, _ArgbBgraSwapMask, 3, 2, 1, 0);
 
@@ -342,7 +341,6 @@ public static class PixelConverter {
   /// <summary>Converts BGRA (4 bytes/pixel) to RGB (3 bytes/pixel), discarding alpha.</summary>
   public static byte[] BgraToRgb(byte[] data, int totalPixels) => _Compact4To3(data, totalPixels, _BgraToRgbCompactMask, 2, 1, 0);
 
-  /// <summary>Converts BGRA (4 bytes/pixel) to RGBA (4 bytes/pixel) by swapping R and B.</summary>
   /// <summary>Converts BGRA (4 bytes/pixel) to RGBA (4 bytes/pixel) by swapping R and B channels.</summary>
   public static byte[] BgraToRgba(byte[] data, int totalPixels) => _Shuffle4To4(data, totalPixels, _RgbaBgraSwapMask, 2, 1, 0, 3);
 
@@ -463,7 +461,6 @@ public static class PixelConverter {
     return result;
   }
 
-  /// <summary>Converts BGRA (4 bytes/pixel) to ARGB (4 bytes/pixel).</summary>
   /// <summary>Converts BGRA (4 bytes/pixel) to ARGB (4 bytes/pixel) by reversing byte order per pixel.</summary>
   public static byte[] BgraToArgb(byte[] data, int totalPixels) => _Shuffle4To4(data, totalPixels, _ArgbBgraSwapMask, 3, 2, 1, 0);
 

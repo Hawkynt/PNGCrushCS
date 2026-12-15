@@ -48,6 +48,11 @@ public static class PaletteQuantizer {
   }
 
   /// <summary>Reduces an RGB picture to indices into a palette.</summary>
+  /// <param name="rgb">The picture as RGB triplets.</param>
+  /// <param name="width">Width of the picture in pixels.</param>
+  /// <param name="height">Height of the picture in pixels.</param>
+  /// <param name="palette">The palette as RGB triplets.</param>
+  /// <param name="colors">How many of the palette's entries may be used.</param>
   /// <param name="dither">
   /// Whether to diffuse what each pixel could not represent on to its neighbours.
   /// </param>

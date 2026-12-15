@@ -46,7 +46,14 @@ public static class JbigReader {
       l0 = height;
 
     var tpbon = (header.Options & JbigHeader.OptionTPBON) != 0;
+    // Arithmetic coding shrinks a blank page to almost nothing, so the floor is generous: sixteen
+    // megabytes of bitmap, a blank A3 page at 600 dpi and more. Past that the data has to carry some
+    // of the page; a size field with a bit flipped stated 67 million pixels a row, and decoding them
+    // from the padding took minutes and hundreds of megabytes for a file of 37 bytes.
     var bytesPerRow = (width + 7) / 8;
+    if ((long)bytesPerRow * height > Math.Max(data.Length * 4096L, 1L << 24))
+      throw new InvalidDataException($"A JBIG page of {width} x {height} pixels is far larger than its {data.Length} bytes can hold.");
+
     var pixelData = new byte[bytesPerRow * height];
 
     var dataArray = data.ToArray();

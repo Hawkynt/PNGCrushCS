@@ -180,10 +180,6 @@ internal static class JxlVarDctIdct {
     }
   }
 
-  /// <summary>Returns the (width, height) in pixels that the given AC strategy
-  /// covers. DCT8x8 -> (8, 8), DCT16x16 -> (16, 16), DCT8x16 -> (8, 16),
-  /// AFV0..3 -> (8, 8), Hornuss -> (8, 8). Matches libjxl's
-  /// AcStrategy::covered_blocks_x() * 8, covered_blocks_y() * 8.</summary>
   /// <summary>The pixels a transform covers, wide by high.</summary>
   /// <remarks>
   /// Taken from how many 8x8 blocks the transform covers in each direction,
@@ -419,13 +415,6 @@ internal static class JxlVarDctIdct {
     }
   }
 
-  /// <summary>Generic 2-D separable IDCT writing into a sub-rectangle of a
-  /// destination buffer with arbitrary stride. Used by composite strategies
-  /// (Dct4x4, Dct4x8, Dct8x4, Afv*) that tile multiple sub-block IDCTs into an
-  /// 8x8 output. <paramref name="srcCoeffs"/> is a contiguous W*H buffer in
-  /// row-major order; the result is written into
-  /// <paramref name="dst"/>[dstY..dstY+H-1, dstX..dstX+W-1] using
-  /// <paramref name="dstStride"/> as the row pitch.</summary>
   /// <summary>
   /// A square sub-transform's coefficients, turned the way this decoder's
   /// transform wants them.
@@ -448,6 +437,13 @@ internal static class JxlVarDctIdct {
     return turned;
   }
 
+  /// <summary>Generic 2-D separable IDCT writing into a sub-rectangle of a
+  /// destination buffer with arbitrary stride. Used by composite strategies
+  /// (Dct4x4, Dct4x8, Dct8x4, Afv*) that tile multiple sub-block IDCTs into an
+  /// 8x8 output. <paramref name="srcCoeffs"/> is a contiguous W*H buffer in
+  /// row-major order; the result is written into
+  /// <paramref name="dst"/>[dstY..dstY+H-1, dstX..dstX+W-1] using
+  /// <paramref name="dstStride"/> as the row pitch.</summary>
   private static void _InverseDct2DToRect(
     float[] srcCoeffs, int width, int height,
     float[] dst, int dstX, int dstY, int dstStride

@@ -215,15 +215,6 @@ internal sealed class MsMpeg4PictureHeader {
   }
 
   /// <summary>
-  /// Reads the five-bit slice field, which version 1 reads as a height and the other two as a count.
-  /// </summary>
-  /// <remarks>
-  /// The division is a truncating one, so a picture whose macroblock rows do not divide evenly among
-  /// its slices gives every slice the smaller height and the last one whatever is left over. Rounding
-  /// the other way looks more natural and puts the boundary in the wrong place, which shows up as a
-  /// row of macroblocks predicted from neighbours the encoder treated as absent.
-  /// </remarks>
-  /// <summary>
   /// A WMV1 intra picture: the slice count, then the extension header that version 3 puts after the
   /// picture — frame rate, bit rate and the rounding flag — and the tables, as FFmpeg's
   /// <c>msmpeg4_decode_picture_header</c> reads them.
@@ -282,6 +273,15 @@ internal sealed class MsMpeg4PictureHeader {
   /// <summary>Zero, one or two, written as 0, 10 and 11: FFmpeg's <c>decode012</c>.</summary>
   internal static int ReadZeroOneOrTwo(ref Mpeg4BitReader reader) => _ReadZeroOneOrTwo(ref reader);
 
+  /// <summary>
+  /// Reads the five-bit slice field, which version 1 reads as a height and the other two as a count.
+  /// </summary>
+  /// <remarks>
+  /// The division is a truncating one, so a picture whose macroblock rows do not divide evenly among
+  /// its slices gives every slice the smaller height and the last one whatever is left over. Rounding
+  /// the other way looks more natural and puts the boundary in the wrong place, which shows up as a
+  /// row of macroblocks predicted from neighbours the encoder treated as absent.
+  /// </remarks>
   private static int _ParseSliceField(ref Mpeg4BitReader reader, MsMpeg4Version version, int macroblockHeight) {
     var code = reader.ReadBits(5);
 

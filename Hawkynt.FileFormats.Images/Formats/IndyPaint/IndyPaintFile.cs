@@ -7,7 +7,6 @@ namespace FileFormat.IndyPaint;
 [VerifiedBy(ConformanceOracle.Recoil2Png, ConformanceOracle.IrfanView)]
 public readonly record struct IndyPaintFile : IImageFormatReader<IndyPaintFile>, IImageToRawImage<IndyPaintFile>, IImageFromRawImage<IndyPaintFile>, IImageFormatWriter<IndyPaintFile> {
 
-  /// <summary>The exact file size: 320 x 240 x 2 bytes per pixel.</summary>
   /// <summary>ASCII signature every IndyPaint file starts with.</summary>
   public static ReadOnlySpan<byte> Signature => "Indy"u8;
 

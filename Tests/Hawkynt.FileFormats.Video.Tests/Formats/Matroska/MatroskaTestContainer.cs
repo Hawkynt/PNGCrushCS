@@ -132,7 +132,7 @@ internal sealed class MatroskaTestTrack {
 /// </remarks>
 internal static class MatroskaTestContainer {
 
-  /// <summary>The <c>TimestampScale</c> <see cref="Build"/> states: one millisecond a tick.</summary>
+  /// <summary>The <c>TimestampScale</c> <see cref="Build(string, IReadOnlyList{byte[]}, long)"/> states: one millisecond a tick.</summary>
   public const long TIMESTAMP_SCALE = 1_000_000L;
 
   /// <summary>Nanoseconds from 2001-01-01 UTC, which is what <c>DateUTC</c> counts.</summary>
@@ -439,6 +439,8 @@ internal static class MatroskaTestContainer {
   // ------------------------------------------------------------------------------------------
 
   /// <summary>An element: its identifier as stored, its length, and its payload.</summary>
+  /// <param name="id">The element ID as stored, its length marker included.</param>
+  /// <param name="payload">The element's body.</param>
   /// <param name="sizeWidth">How many bytes the length is to occupy, or 0 for the shortest that fits.</param>
   private static byte[] _Element(uint id, byte[] payload, int sizeWidth) {
     var element = new MemoryStream();

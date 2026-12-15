@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Runtime;
 using System.Text;
 using System.Threading.Tasks;
 using FileFormat.Core;
@@ -29,19 +30,21 @@ internal sealed class ViewerShell : Form {
   /// <summary>How many thumbnails around the shown picture are decoded ahead of the rest.</summary>
   private const int _THUMBNAIL_LOOKAHEAD = 24;
 
-  /// <summary>How many thumbnails the list holds before the ones off screen are let go again.</summary>
-  /// <remarks>
-  /// Some 3000 of 96 pixels is a little over 100 MiB of pixels, plus as much again in native images
-  /// for the ones drawn. Past that the list is cleared down to what is on screen; the rest come back
-  /// from the thumbnail cache when scrolled to, in a fraction of a millisecond each.
-  /// </remarks>
-  private const int _THUMBNAIL_CAPACITY = 3000;
+  /// <summary>How often the window looks at the machine's memory and at whether it is minimised or idle.</summary>
+  private const int _MEMORY_POLL_MS = 2000;
+
+  /// <summary>How long without walking or scrolling before the pictures not on screen are let go.</summary>
+  private const int _IDLE_TRIM_MS = 60_000;
+
+  /// <summary>Freed at once past this, the large-object heap is compacted, so the memory goes back to the system.</summary>
+  private const long _COMPACT_AFTER_BYTES = 256L * 1024 * 1024;
 
   /// <summary>How often the thumbnail list is asked what it shows, so the decoders can follow a scroll.</summary>
   private const int _VISIBILITY_POLL_MS = 40;
 
   private readonly IPlatformBackend _backend;
   private readonly FolderModel _folder = new();
+  private readonly ThumbnailCache? _thumbnailCache;
   private readonly ThumbnailLoader _thumbnailLoader;
   private readonly PictureLoader _pictures;
   private readonly ShortcutTable _shortcuts = new();
@@ -52,12 +55,33 @@ internal sealed class ViewerShell : Form {
   private readonly SplitContainer _outer = new() { Dock = DockStyle.Fill, Orientation = Orientation.Vertical };
   private readonly SplitContainer _inner = new() { Dock = DockStyle.Fill, Orientation = Orientation.Vertical };
   private readonly ListView _browser = new() { Dock = DockStyle.Fill, View = ListViewView.LargeIcon, MultiSelect = false };
-  private readonly ImageList _thumbnails = new(_THUMBNAIL_EDGE);
+  // Thumbnails are pictures, not icon art: on a HiDPI screen the list leaves the enlargement to the
+  // platform's smooth filter instead of making a pixel-art (xBRZ) copy of every photograph.
+  private readonly ImageList _thumbnails = new(_THUMBNAIL_EDGE) { Scaling = ImageScaling.Smooth };
   private readonly ViewportPanel _viewport = new() { Dock = DockStyle.Fill, MinZoom = 1.0 / 64, MaxZoom = 64 };
   private readonly TextBox _information = new() { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true };
   private readonly Timer _slideshow = new();
   private readonly Timer _playback = new();
   private readonly Timer _visibilityWatch = new() { Interval = _VISIBILITY_POLL_MS };
+  private readonly Timer _memoryWatch = new() { Interval = _MEMORY_POLL_MS };
+
+  /// <summary>How many thumbnails the list holds before the ones off screen are let go again.</summary>
+  /// <remarks>
+  /// A share of the machine's memory (<see cref="MemoryBudget.ThumbnailCount"/>): 3000 of 96 pixels
+  /// is a little over 100 MiB of pixels, plus as much again in native images for the ones drawn. Past
+  /// that the list is cleared down to what is on screen; the rest come back from the thumbnail cache
+  /// when scrolled to, in a fraction of a millisecond each.
+  /// </remarks>
+  private readonly int _thumbnailCapacity = MemoryBudget.ThumbnailCount(_THUMBNAIL_EDGE);
+
+  /// <summary>When the person last walked or scrolled, in <see cref="Environment.TickCount64"/> milliseconds.</summary>
+  private long _lastActivity = Environment.TickCount64;
+
+  /// <summary>Why memory was last trimmed and not yet needed since: 0 not trimmed, 1 idle, 2 minimised.</summary>
+  private int _trimmedFor;
+
+  /// <summary>Whether the machine was short of memory at the last look; nothing is then decoded ahead.</summary>
+  private bool _memoryShort;
 
   /// <summary>The page a turn under way will show, or -1 when none is under way.</summary>
   private int _pageWanted = -1;
@@ -121,22 +145,37 @@ internal sealed class ViewerShell : Form {
   private FormBorderStyle _framedBorderStyle;
   private FormWindowState _framedWindowState;
 
-  internal ViewerShell(IPlatformBackend backend) {
+  /// <summary>Where the remembered settings are written back to on closing; null when nothing is kept.</summary>
+  private readonly ViewerSettingsStore? _settingsStore;
+  private readonly ViewerSettings _settings;
+
+  /// <summary>Builds the window.</summary>
+  /// <param name="backend">The toolkit backend that draws it.</param>
+  /// <param name="settingsStore">
+  /// Where the window's layout and browsing choices are remembered between runs; null for a window
+  /// that starts from the defaults and remembers nothing, which is what a capture or a benchmark wants.
+  /// </param>
+  internal ViewerShell(IPlatformBackend backend, ViewerSettingsStore? settingsStore = null) {
     this._backend = backend;
+    this._settingsStore = settingsStore;
+    this._settings = settingsStore?.Load() ?? new ViewerSettings();
+    this._slideshowSeconds = this._settings.SlideshowSeconds;
     this.Text = _TITLE;
-    this.ClientSize = new(1280, 820);
-    this.MinimumSize = new(720, 520);
+    this.ClientSize = new(this._settings.WindowWidth, this._settings.WindowHeight);
+    this.MinimumSize = new(ViewerSettings.MinimumWindowWidth, ViewerSettings.MinimumWindowHeight);
     this.StartPosition = FormStartPosition.CenterScreen;
 
+    this._thumbnailCache = ThumbnailCache.ForCurrentUser();
     this._thumbnailLoader = new(
       _THUMBNAIL_EDGE,
       this._OnThumbnailsDecoded,
       action => this.BeginInvoke(action),
-      ThumbnailCache.ForCurrentUser(),
+      this._thumbnailCache,
       backgroundAllowed: () => this._pictures?.IsIdle ?? true,
       foregroundBusy: () => this._pictures?.IsForegroundPending ?? false);
     this._pictures = new(raw => ImageBridge.ToImage(this._backend, raw), this._OnPictureLoaded, action => this.BeginInvoke(action));
     this._visibilityWatch.Tick += (_, _) => this._FollowThumbnailScroll();
+    this._memoryWatch.Tick += (_, _) => this._WatchMemory();
 
     // The format registry builds its tables on first use, which takes a second or two. Starting that
     // now means the first folder or picture opened does not wait for it on the window's thread.
@@ -165,15 +204,64 @@ internal sealed class ViewerShell : Form {
     // somebody is actually using it.
     this.ActiveControl = this._viewport;
 
-    this.Load += (_, _) => this._OnLoad();
+    this.Load += (_, _) => {
+      this._memoryWatch.Start();
+      this._OnLoad();
+    };
     this.FormClosing += (_, _) => {
+      this._SaveSettings();
       this._listing = -1; // a listing still under way finds nobody to hand its result to
       this._visibilityWatch.Stop();
+      this._memoryWatch.Stop();
       this._thumbnailLoader.Cancel();
     };
     this.FormClosed += (_, _) => this._ReleaseImages();
+    this._ApplySettings();
     this._UpdateInformation();
     this._UpdateStatus();
+  }
+
+  // ============================================================================================
+  // Settings
+  // ============================================================================================
+
+  /// <summary>Puts the remembered toggles back; the sizes follow once the window is laid out.</summary>
+  private void _ApplySettings() {
+    this._showBrowser.Checked = this._settings.ShowThumbnails;
+    this._outer.Panel1Collapsed = !this._settings.ShowThumbnails;
+    this._wrapToggle.Checked = this._settings.WrapAround;
+    this._folder.WalkMode = this._settings.WrapAround ? WalkMode.Wrap : WalkMode.Stop;
+    if (this._settings.Maximized)
+      this.WindowState = FormWindowState.Maximized;
+  }
+
+  /// <summary>The folder the open and save dialogs start in.</summary>
+  private string _StartFolder
+    => this._folder.Folder?.FullName
+      ?? (this._settings.LastFolder is { } last && Directory.Exists(last) ? last : "");
+
+  /// <summary>Writes the window's state back, as it was before any full-screen excursion.</summary>
+  /// <remarks>
+  /// Full screen is not remembered: it is a way of looking at one picture, and a viewer that came up
+  /// without its chrome would look broken. The size is taken only from a normal window, because the
+  /// size of a maximised one is the screen's and would be the restored size on the next run.
+  /// </remarks>
+  private void _SaveSettings() {
+    if (this._settingsStore == null)
+      return;
+
+    var state = this._fullScreen ? this._framedWindowState : this.WindowState;
+    var normal = state == FormWindowState.Normal && !this._fullScreen;
+    this._settingsStore.Save(this._settings with {
+      WindowWidth = normal ? this.ClientSize.Width : this._settings.WindowWidth,
+      WindowHeight = normal ? this.ClientSize.Height : this._settings.WindowHeight,
+      Maximized = state == FormWindowState.Maximized,
+      BrowserWidth = this._showBrowser.Checked && !this._fullScreen ? this._outer.SplitterDistance : this._settings.BrowserWidth,
+      ShowThumbnails = this._showBrowser.Checked,
+      WrapAround = this._wrapToggle.Checked,
+      SlideshowSeconds = this._slideshowSeconds,
+      LastFolder = this._folder.Folder?.FullName ?? this._settings.LastFolder,
+    });
   }
 
   // ============================================================================================
@@ -341,6 +429,7 @@ internal sealed class ViewerShell : Form {
     // A plain button rather than a toggle: full screen hides the ribbon, so a checked state nobody
     // can see is state to keep in step for nothing. Escape and F11 both come back out.
     panes.Items.Add(this._Button("Full screen", this._ToggleFullScreen, RibbonItemSize.Small, "view-fullscreen"));
+    panes.Items.Add(this._Button("Clear thumbnail cache", this._ClearThumbnailCache));
     tab.Groups.Add(panes);
 
     var rotate = new RibbonGroup("Rotate");
@@ -515,7 +604,7 @@ internal sealed class ViewerShell : Form {
     this._inner.Panel2.Controls.Add(this._information);
     this._outer.Panel1.Controls.Add(this._browser);
     this._outer.Panel2.Controls.Add(this._inner);
-    this._outer.Panel1MinSize = 160;
+    this._outer.Panel1MinSize = ViewerSettings.MinimumBrowserWidth;
     this._outer.Panel2MinSize = 320;
     this._inner.Panel1MinSize = 240;
     this._inner.Panel2MinSize = 180;
@@ -610,7 +699,7 @@ internal sealed class ViewerShell : Form {
   }
 
   private void _OnLoad() {
-    this._outer.SplitterDistance = 270;
+    this._outer.SplitterDistance = this._settings.BrowserWidth;
     this._inner.SplitterDistance = Math.Max(320, this._inner.Width - 330);
     this._SizeRibbon();
   }
@@ -722,7 +811,7 @@ internal sealed class ViewerShell : Form {
     var dialog = new OpenFileDialog {
       Title = "Open picture",
       Filter = _ReadableFilter(),
-      InitialDirectory = this._folder.Folder?.FullName ?? "",
+      InitialDirectory = this._StartFolder,
     };
 
     if (dialog.ShowDialog() == DialogResult.OK && File.Exists(dialog.FileName))
@@ -732,7 +821,7 @@ internal sealed class ViewerShell : Form {
   private void _OpenFolderPicker() {
     var dialog = new FolderBrowserDialog {
       Title = "Open a folder of pictures",
-      SelectedPath = this._folder.Folder?.FullName ?? "",
+      SelectedPath = this._StartFolder,
     };
 
     if (dialog.ShowDialog() == DialogResult.OK && Directory.Exists(dialog.SelectedPath))
@@ -833,6 +922,7 @@ internal sealed class ViewerShell : Form {
   /// </para>
   /// </remarks>
   private void _Load(FileInfo file) {
+    this._lastActivity = Environment.TickCount64;
     this._pictures.Want(file, this._Neighbours());
     if (this._pictures.TryGet(file) is { } ready) {
       this._Display(ready);
@@ -865,10 +955,13 @@ internal sealed class ViewerShell : Form {
   private List<FileInfo> _Neighbours() {
     var result = new List<FileInfo>(3);
     var index = this._folder.Index;
-    if (index < 0)
+    if (index < 0 || this._memoryShort)
       return result;
 
-    foreach (var delta in (ReadOnlySpan<int>)[this._walkDirection, 2 * this._walkDirection, -this._walkDirection]) {
+    // As many as the pictures' budget holds beside the one on screen, judged by the largest seen.
+    var most = MemoryBudget.Neighbours(this._pictures.Capacity, this._pictures.LargestPicture, 3);
+    ReadOnlySpan<int> deltas = [this._walkDirection, 2 * this._walkDirection, -this._walkDirection];
+    foreach (var delta in deltas[..most]) {
       var next = this._folder.StepFrom(index, delta);
       if (next >= 0 && next != index && !result.Contains(this._folder.Files[next]))
         result.Add(this._folder.Files[next]);
@@ -968,8 +1061,8 @@ internal sealed class ViewerShell : Form {
     // The native image can be made on the worker only when nothing changes the pixels on the way to
     // the screen; otherwise the window filters them as it does for any picture.
     var prepare = this._filterOverride == null && entry?.VideoModes is not { Length: > 0 };
-    // The pages of one file may take an eighth of what the process may use.
-    var pageBudget = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / 8;
+    // Short of memory, the pages are read one at a time rather than all kept.
+    var pageBudget = this._memoryShort ? 0 : this._pictures.Capacity / 2;
     this._notice = $"Page {page + 1} of {this._pageCount}…";
     this._UpdateStatus();
     Task.Run(() => {
@@ -1058,6 +1151,16 @@ internal sealed class ViewerShell : Form {
     this._visibilityWatch.Start();
   }
 
+  /// <summary>Deletes every cached thumbnail and forgets the cache's key, so none of them can be read again.</summary>
+  private void _ClearThumbnailCache() {
+    if (this._thumbnailCache is not { } cache) {
+      this._Note("There is no thumbnail cache to clear.");
+      return;
+    }
+
+    Task.Run(cache.Clear).ContinueWith(_ => this.BeginInvoke(() => this._Note("Thumbnail cache cleared; its key is forgotten.")));
+  }
+
   private void _SyncBrowserSelection() {
     this._suppressBrowserSelection = true;
     this._browser.SelectedIndex = this._folder.Index;
@@ -1076,12 +1179,57 @@ internal sealed class ViewerShell : Form {
       return;
 
     this._lastVisible = visible;
+    this._lastActivity = Environment.TickCount64;
     this._thumbnailLoader.SetVisible(visible.Item1, visible.Item2);
+  }
+
+  /// <summary>Lets go of what is not on screen when the machine runs short, the window is minimised, or nobody has used it for a while.</summary>
+  /// <remarks>
+  /// Under pressure this happens on every look, and the pictures next to the one on screen are no
+  /// longer decoded ahead; minimised or idle it happens once, until the window is used again. What
+  /// was let go is decoded again, or read from the thumbnail cache, when it is asked for. The
+  /// large-object heap is compacted only when a lot was freed at once: compacting costs a pause, and
+  /// pays only when there are big holes to close.
+  /// </remarks>
+  private void _WatchMemory() {
+    var wasShort = this._memoryShort;
+    this._memoryShort = MemoryBudget.IsUnderPressure();
+    if (this._memoryShort != wasShort && this._file != null)
+      // Into a shortage the neighbours stop being wanted, so the trim below can let them go; out
+      // of it they are worth decoding again.
+      this._pictures.Want(this._file, this._Neighbours());
+
+    if (!this._memoryShort) {
+      var reason = this.WindowState == FormWindowState.Minimized ? 2 : Environment.TickCount64 - this._lastActivity > _IDLE_TRIM_MS ? 1 : 0;
+      if (reason == 0)
+        this._trimmedFor = 0;
+
+      if (reason <= this._trimmedFor)
+        return;
+
+      this._trimmedFor = reason;
+    }
+
+    var freed = this._pictures.Trim();
+    this._pageCache.Clear();
+    if (this._memoryShort || this._trimmedFor == 2) {
+      var (_, visibleCount) = this.VisibleThumbnails;
+      if (this._thumbnails.Count > 2 * visibleCount + 1) {
+        freed += 8L * _THUMBNAIL_EDGE * _THUMBNAIL_EDGE * this._thumbnails.Count;
+        this._LetGoOfThumbnails();
+      }
+    }
+
+    if (freed < _COMPACT_AFTER_BYTES)
+      return;
+
+    GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
+    GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
   }
 
   /// <summary>Puts a batch of arrived thumbnails into the list and redraws it once.</summary>
   private void _OnThumbnailsDecoded(IReadOnlyList<ThumbnailResult> arrived) {
-    if (this._thumbnails.Count + arrived.Count > _THUMBNAIL_CAPACITY)
+    if (this._thumbnails.Count + arrived.Count > this._thumbnailCapacity)
       this._LetGoOfThumbnails();
 
     // Only the cells that changed and are on screen are redrawn. A batch arriving while the list
@@ -1757,7 +1905,7 @@ internal sealed class ViewerShell : Form {
     var dialog = new SaveFileDialog {
       Title = "Save picture as",
       Filter = $"Writable formats|{string.Join(";", patterns)}|All files|*.*",
-      InitialDirectory = this._folder.Folder?.FullName ?? "",
+      InitialDirectory = this._StartFolder,
       FileName = Path.GetFileNameWithoutExtension(this._file?.Name ?? "picture") + (this._entry?.PrimaryExtension ?? ".png"),
     };
 
@@ -1912,6 +2060,9 @@ internal sealed class ViewerShell : Form {
   // Slideshow
   // ============================================================================================
 
+  /// <summary>The slideshow's rate last asked for, offered again the next time.</summary>
+  private int _slideshowSeconds;
+
   private void _ToggleSlideshow() {
     if (!this._slideshowToggle.Checked) {
       this._slideshow.Stop();
@@ -1923,12 +2074,13 @@ internal sealed class ViewerShell : Form {
       return;
     }
 
-    var dialog = new NumberDialog("Slideshow", "Steps through the folder on a timer.", "Seconds per picture", 1, 600, 3, "Start");
+    var dialog = new NumberDialog("Slideshow", "Steps through the folder on a timer.", "Seconds per picture", 1, 600, this._slideshowSeconds, "Start");
     if (dialog.ShowDialog(this) != DialogResult.OK) {
       this._slideshowToggle.Checked = false;
       return;
     }
 
+    this._slideshowSeconds = dialog.Value;
     this._slideshow.Interval = dialog.Value * 1000;
     this._slideshow.Start();
   }

@@ -8,7 +8,7 @@ namespace FileFormat.Core;
 /// </summary>
 /// <remarks>
 /// When a format declares one or more <see cref="FixedPalette"/>s via
-/// <see cref="IImageFormatMetadata{TSelf}.FixedPalettes"/>, the colour-reduction UI hides the
+/// <see cref="VideoMode.AvailablePalettes"/> of its <see cref="IImageFormatMetadata{TSelf}.VideoModes"/>, the colour-reduction UI hides the
 /// quantizer selection and offers the user a choice between these palettes instead. The
 /// ditherer remains user-selectable.
 /// <para/>

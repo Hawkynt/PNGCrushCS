@@ -129,8 +129,13 @@ public static class Jbig2Reader {
 
       var longCount = ((referredCountByte & 0x1F) << 24) | (data[offset] << 16) | (data[offset + 1] << 8) | data[offset + 2];
       offset += 3;
-      referredSegments = new int[longCount];
       var refNumSize = segmentNumber <= 255 ? 1 : segmentNumber <= 65535 ? 2 : 4;
+      // Each referred segment takes bytes of the file; a count of more than the file can hold had
+      // up to two gigabytes allocated before the first one was found missing.
+      if ((long)longCount * refNumSize > data.Length - offset)
+        return null;
+
+      referredSegments = new int[longCount];
       for (var i = 0; i < longCount; ++i) {
         if (offset + refNumSize > data.Length)
           return null;
@@ -168,7 +173,9 @@ public static class Jbig2Reader {
 
     // For end-of-file and end-of-page, data length may be 0
     byte[] segmentData;
-    if (dataLength > 0 && offset + dataLength <= data.Length) {
+    // In 64 bits: a length near the top of the 32-bit range wrapped the sum negative and had two
+    // gigabytes allocated for a segment the file does not have.
+    if (dataLength > 0 && (long)offset + dataLength <= data.Length) {
       segmentData = new byte[dataLength];
       data.AsSpan(offset, dataLength).CopyTo(segmentData.AsSpan(0));
       offset += dataLength;

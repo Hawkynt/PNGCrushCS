@@ -59,7 +59,22 @@ internal static class Vc1TestStream {
 
   /// <summary>Assembles a <c>STRUCT_C</c>, the thirty-two bits a container carries as private data.</summary>
   /// <param name="profile">0 for Simple, 4 for Main, 12 for Advanced.</param>
+  /// <param name="loopFilter">LOOPFILTER.</param>
+  /// <param name="multiResolution">MULTIRES.</param>
+  /// <param name="fastUvMotionCompensation">FASTUVMC.</param>
+  /// <param name="extendedMotionVectors">EXTENDED_MV.</param>
+  /// <param name="differentialQuantisation">DQUANT.</param>
+  /// <param name="variableSizedTransform">VSTRANSFORM.</param>
+  /// <param name="overlap">OVERLAP.</param>
+  /// <param name="syncMarker">SYNCMARKER.</param>
+  /// <param name="rangeReduction">RANGERED.</param>
+  /// <param name="maxBFrames">MAXBFRAMES.</param>
   /// <param name="quantiser">0 implicit, 1 stated per picture, 2 nonuniform throughout, 3 uniform throughout.</param>
+  /// <param name="frameInterpolation">FINTERPFLAG.</param>
+  /// <param name="reserved3">RES_X8, which must be 0.</param>
+  /// <param name="reserved4">RES_FASTTX, which must be 1.</param>
+  /// <param name="reserved5">RES_TRANSTAB, which must be 0.</param>
+  /// <param name="reserved6">RES_RTM_FLAG, which must be 1.</param>
   internal static byte[] SequenceHeader(
     int profile = 0,
     bool loopFilter = false,
@@ -104,6 +119,9 @@ internal static class Vc1TestStream {
   /// <summary>
   /// Wraps a sequence header in the <c>BITMAPINFOHEADER</c> a container hands it over inside.
   /// </summary>
+  /// <param name="sequenceHeader">The STRUCT_C to wrap.</param>
+  /// <param name="width"><c>biWidth</c>.</param>
+  /// <param name="height"><c>biHeight</c>.</param>
   /// <param name="declaredHeaderSize">
   /// What to write in <c>biSize</c>. The default is what ASF and AVI actually write for a Windows
   /// Media stream — the structure and the codec's own data together, so 44 for a forty-byte header
@@ -144,6 +162,8 @@ internal static class Vc1TestStream {
   /// bit for luma and two for colour-difference — which is the value nought, and a differential of
   /// nought carries no sign bit after it.
   /// </remarks>
+  /// <param name="macroblockWidth">Macroblocks across.</param>
+  /// <param name="macroblockHeight">Macroblocks down.</param>
   /// <param name="quantiserIndex">PQINDEX, which with an explicit quantiser is the step itself.</param>
   /// <param name="halfStep">Written only where the standard states the field, which is PQINDEX of 8 or less.</param>
   internal static byte[] FlatIntraPicture(int macroblockWidth, int macroblockHeight, int quantiserIndex, bool halfStep = false) {

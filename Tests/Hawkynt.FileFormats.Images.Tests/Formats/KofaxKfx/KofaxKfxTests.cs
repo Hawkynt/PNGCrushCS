@@ -48,6 +48,18 @@ public class KofaxKfxReaderTests {
 public class RoundTripTests {
 
   [Test]
+  public void ToBytes_IsThePixelsAlone() {
+    var file = new KofaxKfxFile { Width = 56, Height = 1, PixelData = [1, 2, 3, 4, 5, 6, 7] };
+    Assert.That(KofaxKfxWriter.ToBytes(file), Is.EqualTo(new byte[] { 1, 2, 3, 4, 5, 6, 7 }));
+  }
+
+  [Test]
+  public void ToBytes_WidthOtherThan56_ThrowsArgumentException() {
+    var file = new KofaxKfxFile { Width = 64, Height = 1, PixelData = new byte[8] };
+    Assert.Throws<ArgumentException>(() => KofaxKfxWriter.ToBytes(file));
+  }
+
+  [Test]
   public void RoundTrip_PixelDataPreserved() {
     var file = new KofaxKfxFile {
       Width = 56,

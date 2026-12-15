@@ -4,6 +4,13 @@ using FileFormat.Core;
 namespace FileFormat.GfaRaytrace;
 
 /// <summary>In-memory representation of a GfA Raytrace image image.</summary>
+/// <remarks>
+/// The layout read and written here is this library's own: width and height as 32-bit little-endian
+/// integers at offsets 0 and 4, zeros up to the header size, then the pixels uncompressed. RECOIL
+/// 6.4.5 knows GfA Raytrace pictures by .suh and decodes them as a Degas screen; .sul it does not
+/// read, and no specification or sample was found to check this layout against. A file the Atari ST
+/// program wrote is not expected to open.
+/// </remarks>
 public readonly record struct GfaRaytraceFile : IImageFormatReader<GfaRaytraceFile>, IImageToRawImage<GfaRaytraceFile>, IImageFromRawImage<GfaRaytraceFile>, IImageFormatWriter<GfaRaytraceFile> {
 
   internal const int HeaderSize = 8;

@@ -4,6 +4,12 @@ using FileFormat.Core;
 namespace FileFormat.HalfLifeMdl;
 
 /// <summary>In-memory representation of a Half-Life Model texture image.</summary>
+/// <remarks>
+/// The layout read and written here is this library's own: width and height as 32-bit little-endian
+/// integers at offsets 0 and 4, zeros up to the header size, then the pixels uncompressed. It is
+/// not the Half-Life model file: that one opens with <c>IDST</c> and keeps its skins in a texture
+/// table, and is read by <see cref="FileFormat.HalfLifeModel.HalfLifeModelFile"/>.
+/// </remarks>
 public readonly record struct HalfLifeMdlFile : IImageFormatReader<HalfLifeMdlFile>, IImageToRawImage<HalfLifeMdlFile>, IImageFromRawImage<HalfLifeMdlFile>, IImageFormatWriter<HalfLifeMdlFile> {
 
   internal const int HeaderSize = 16;

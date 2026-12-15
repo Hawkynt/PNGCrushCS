@@ -112,8 +112,8 @@ internal static class CineFormTestStream {
 
   /// <summary>
   /// Builds one channel: its lowpass band, constant at <paramref name="lowpassValue"/>, followed by
-  /// nine highpass subbands, coarsest level first, each all zero unless <paramref name="levels"/>
-  /// states otherwise for that level.
+  /// nine highpass subbands, coarsest level first, each all zero unless <paramref name="level3"/>,
+  /// <paramref name="level2"/> or <paramref name="level1"/> states otherwise for that level.
   /// </summary>
   internal static byte[] Channel(int lowpassWidth, int lowpassHeight, int lowpassValue, Level level3, Level level2, Level level1) {
     var bytes = new List<byte>();

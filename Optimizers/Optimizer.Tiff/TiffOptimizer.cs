@@ -5,7 +5,6 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using BitMiracle.LibTiff.Classic;
 using Crush.Core;
 using FileFormat.Tiff;
 using FileFormat.Core;
@@ -278,7 +277,7 @@ public sealed class TiffOptimizer {
             grayData[i] = this._pixelData[srcIdx];
         }
 
-        return (grayData, 1, 8, (ushort)Photometric.MINISBLACK, null);
+        return (grayData, 1, 8, TiffConstants.PhotometricMinIsBlack, null);
       }
       case TiffColorMode.Palette: {
         // Build palette from pixel data
@@ -347,7 +346,7 @@ public sealed class TiffOptimizer {
         for (var i = 0; i < pixelCount; ++i)
           paletteData[i] = remap[paletteData[i]];
 
-        return (paletteData, 1, 8, (ushort)Photometric.PALETTE, sortedColorMap);
+        return (paletteData, 1, 8, TiffConstants.PhotometricPalette, sortedColorMap);
       }
       default:
         return (this._pixelData, this._samplesPerPixel, this._bitsPerSample, this._photometric, this._colorMap);
@@ -373,7 +372,7 @@ public sealed class TiffOptimizer {
     if (image.Format == PixelFormat.Indexed8 && image.Palette is { Length: > 0 }) {
       samplesPerPixel = 1;
       bitsPerSample = 8;
-      photometric = (ushort)Photometric.PALETTE;
+      photometric = TiffConstants.PhotometricPalette;
 
       var entries = image.PaletteCount > 0 ? image.PaletteCount : image.Palette.Length / 3;
       colorMap = new byte[entries * 3];
@@ -395,7 +394,7 @@ public sealed class TiffOptimizer {
     } else {
       samplesPerPixel = 3;
       bitsPerSample = 8;
-      photometric = (ushort)Photometric.RGB;
+      photometric = TiffConstants.PhotometricRgb;
       pixelData = new byte[width * height * 3];
 
       // Blue, green, red, alpha — the order the platform bitmap laid out, so the loop is unchanged.

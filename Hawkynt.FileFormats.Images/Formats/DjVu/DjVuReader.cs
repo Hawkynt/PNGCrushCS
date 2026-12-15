@@ -102,6 +102,12 @@ public static class DjVuReader {
     if (height == 0)
       throw new InvalidDataException("Invalid DjVu height: 0.");
 
+    // A scanned page at 600 dpi is some ten thousand pixels a side. The wavelet decoder allocates
+    // and transforms the whole stated page, so 65535 square took four gigabytes and seconds of work
+    // for a file of a few hundred bytes whose size field was broken.
+    if ((long)width * height > 1L << 28)
+      throw new InvalidDataException($"A DjVu page of {width} x {height} is larger than any page this reads.");
+
     // Try to decode pixel data from IW44 chunks (BG44), then fall back to PM44
     var pixelData = _DecodeIw44PixelData(bg44Chunks, width, height)
       ?? _DecodePixelData(pm44Chunk, width, height);

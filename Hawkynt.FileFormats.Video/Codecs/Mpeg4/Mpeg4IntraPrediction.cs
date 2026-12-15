@@ -103,10 +103,16 @@ internal sealed class Mpeg4IntraPrediction {
   /// <summary>
   /// Adds the predicted coefficients into a block and records what it came to, for the blocks after it.
   /// </summary>
+  /// <param name="address">The macroblock's address.</param>
+  /// <param name="block">The block within the macroblock, 0 to 5.</param>
   /// <param name="coefficients">
   /// The block's own quantised coefficients in raster order, with the DC at position zero; the
   /// predicted values are added into it.
   /// </param>
+  /// <param name="quantiser">The block's quantiser.</param>
+  /// <param name="dcScaler">The DC scaler for the block's quantiser.</param>
+  /// <param name="predictAc">Whether the first row or column of AC coefficients is predicted as well.</param>
+  /// <param name="fromAbove">Whether prediction is from the block above rather than the one to the left.</param>
   internal void Apply(
     int address, int block, Span<int> coefficients, int quantiser, int dcScaler, bool predictAc, bool fromAbove) {
     var (left, _, above) = this._Neighbours(address, block);

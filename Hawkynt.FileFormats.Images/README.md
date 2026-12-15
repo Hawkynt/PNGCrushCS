@@ -1499,8 +1499,6 @@ Every public and protected member of all 3519 types, generated from the built as
 | `FileFormat.Core` | `RawImage`, pixel formats, metadata and format contracts; bundled from this repository. |
 | `Compression.Core` | Shared compression primitives used by several formats; bundled. |
 | `FileFormat.TextMode` | Text-mode image infrastructure; bundled. |
-| `BitMiracle.LibTiff.NET` | Managed TIFF support used by TIFF paths. |
-| `BitMiracle.LibJpeg.NET` | Managed JPEG support used by JPEG paths. |
 | `FrameworkExtensions.Backports` | Backported framework primitives. |
 | `System.IO.Hashing` | Managed hashing primitives. |
 

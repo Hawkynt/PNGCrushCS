@@ -64,6 +64,8 @@ internal sealed class MpegTestStream {
   }
 
   /// <summary>A sequence header, optionally loading quantiser matrices.</summary>
+  /// <param name="width">horizontal_size_value.</param>
+  /// <param name="height">vertical_size_value.</param>
   /// <param name="intraMatrix">Sixty-four weights in zig-zag scan order, or <c>null</c> for the default.</param>
   /// <param name="nonIntraMatrix">Likewise.</param>
   internal MpegTestStream SequenceHeader(int width, int height, byte[]? intraMatrix = null, byte[]? nonIntraMatrix = null) {
@@ -134,6 +136,9 @@ internal sealed class MpegTestStream {
   /// A sequence extension, which is what makes a stream MPEG-2 (13818-2, 6.2.2.3).
   /// </summary>
   /// <param name="chromaFormat">1 for 4:2:0, 2 for 4:2:2, 3 for 4:4:4.</param>
+  /// <param name="progressiveSequence">The progressive_sequence flag.</param>
+  /// <param name="horizontalExtension">horizontal_size_extension, the width's top two bits.</param>
+  /// <param name="verticalExtension">vertical_size_extension, the height's top two bits.</param>
   /// <param name="profileAndLevel">The complete profile_and_level_indication byte; 0x48 is Main@Main, 0x18 High@Main.</param>
   internal MpegTestStream SequenceExtension(
     int chromaFormat = 1, bool progressiveSequence = true, int horizontalExtension = 0, int verticalExtension = 0,

@@ -16,7 +16,7 @@ public static class FastRawImageConverter {
   /// <summary>
   /// Converts an image to <paramref name="target"/>. For planar YUV targets, a conventional colour
   /// interpretation is chosen when the source does not already carry one; use the overload accepting
-  /// <paramref name="targetColorInfo"/> when a container specifies an exact matrix/range/siting.
+  /// a <see cref="RawImageColorInfo"/> when a container specifies an exact matrix/range/siting.
   /// </summary>
   public static RawImage Convert(RawImage source, PixelFormat target)
     => Convert(source, target, null);

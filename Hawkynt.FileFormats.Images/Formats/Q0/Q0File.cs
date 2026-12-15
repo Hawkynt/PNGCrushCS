@@ -4,6 +4,12 @@ using FileFormat.Core;
 namespace FileFormat.Q0;
 
 /// <summary>In-memory representation of a Q0 raw RGB format image.</summary>
+/// <remarks>
+/// The layout read and written here is this library's own: width and height as 32-bit little-endian
+/// integers at offsets 0 and 4, zeros up to the header size, then the pixels uncompressed. RECOIL
+/// 6.4.5 does not read .q0, and no specification or sample was found to check this against; a file
+/// another program wrote is not expected to open.
+/// </remarks>
 public readonly record struct Q0File : IImageFormatReader<Q0File>, IImageToRawImage<Q0File>, IImageFromRawImage<Q0File>, IImageFormatWriter<Q0File> {
 
   internal const int HeaderSize = 8;

@@ -88,6 +88,7 @@ internal sealed class JxlPatchesTests {
   }
 
   /// <param name="mode">The modes that read an alpha channel, and one that does not.</param>
+  /// <param name="expected">Whether the mode reads the alpha channel.</param>
   [TestCase(PatchBlendMode.BlendAbove, true)]
   [TestCase(PatchBlendMode.BlendBelow, true)]
   [TestCase(PatchBlendMode.AlphaWeightedAddAbove, true)]

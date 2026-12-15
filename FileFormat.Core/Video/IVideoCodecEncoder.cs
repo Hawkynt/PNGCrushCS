@@ -10,7 +10,7 @@ namespace FileFormat.Core;
 /// container they will be written into, so one encoder serves every muxer.
 /// <para/>
 /// Declared here with the rest of the shape although nothing implements it yet. It is the half of
-/// the seam that says what a muxer may be handed, and <see cref="DescribeStream"/> is the piece that
+/// the seam that says what a muxer may be handed, and <see cref="IVideoPacketEncoder.DescribeStream"/> is the piece that
 /// makes a transcode possible at all: the muxer needs a <see cref="MediaStreamInfo"/> to write its
 /// stream headers from, and only the encoder knows what it is going to produce.
 /// </remarks>

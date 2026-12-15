@@ -182,6 +182,8 @@ public sealed class H265CabacEncoderTests {
   /// A spread of bins over a handful of contexts, so that the states are exercised rather than left
   /// where they started.
   /// </summary>
+  /// <param name="random">The source of the bins.</param>
+  /// <param name="count">Bins to make.</param>
   /// <param name="bypassShare">Percent of the bins that bypass the context machinery.</param>
   private static List<Bin> _MixedBins(Random random, int count, int bypassShare) {
     int[] contexts = [

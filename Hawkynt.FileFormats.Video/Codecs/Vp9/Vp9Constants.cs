@@ -225,7 +225,7 @@ internal static class Vp9Constants {
   internal const int FRAME_CONTEXTS = 4;
 
   /// <summary>
-  /// The specification's <c>Clip3</c> (section 4.6), which is not <see cref="System.Math.Clamp"/>.
+  /// The specification's <c>Clip3</c> (section 4.6), which is not <see cref="System.Math.Clamp(int, int, int)"/>.
   /// </summary>
   /// <remarks>
   /// <c>Math.Clamp</c> throws when the bounds cross. The specification's clip does not: it tests the

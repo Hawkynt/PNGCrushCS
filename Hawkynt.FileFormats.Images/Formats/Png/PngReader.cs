@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
+using System.IO.Hashing;
 
 namespace FileFormat.Png;
 
@@ -44,6 +45,7 @@ public static class PngReader {
     var seenPlte = false;
     var seenIdat = false;
 
+    var seenIhdr = false;
     while (offset + PngChunkHeader.StructSize <= data.Length) {
       var chunkHeader = PngChunkHeader.ReadFrom(data[offset..]);
       var chunkLength = chunkHeader.Length;
@@ -54,10 +56,31 @@ public static class PngReader {
         break;
 
       var chunkData = data.Slice(offset, chunkLength);
+      var isCritical = (chunkHeader.TypeByte0 & 0x20) == 0;
+
+      // A damaged critical chunk makes the picture unreadable; a damaged ancillary one is only
+      // dropped, which is what libpng does with its default CRC handling.
+      if (!_CrcMatches(data.Slice(offset - 4, chunkLength + 4), data.Slice(offset + chunkLength, 4))) {
+        if (isCritical)
+          throw new InvalidDataException($"PNG {chunkType} chunk fails its CRC check.");
+
+        offset += chunkLength + 4;
+        continue;
+      }
+
+      if (!seenIhdr && chunkType != "IHDR")
+        throw new InvalidDataException($"PNG {chunkType} chunk appears before IHDR.");
 
       switch (chunkType) {
         case "IHDR":
+          if (seenIhdr)
+            throw new InvalidDataException("PNG has more than one IHDR chunk.");
+          if (chunkLength != PngIhdr.StructSize)
+            throw new InvalidDataException($"PNG IHDR chunk is {chunkLength} bytes long instead of {PngIhdr.StructSize}.");
+
           var ihdr = PngIhdr.ReadFrom(chunkData);
+          _ValidateHeader(ihdr);
+          seenIhdr = true;
           width = ihdr.Width;
           height = ihdr.Height;
           bitDepth = ihdr.BitDepth;
@@ -65,14 +88,33 @@ public static class PngReader {
           interlaceMethod = (PngInterlaceMethod)ihdr.InterlaceMethod;
           break;
         case "PLTE":
+          // Ordered and judged as libpng does: a second PLTE, or a malformed one in a palette
+          // picture, is fatal; a PLTE after the image data, or any PLTE in a greyscale picture
+          // (where the spec forbids it), is ignored.
+          if (seenPlte)
+            throw new InvalidDataException("PNG has more than one PLTE chunk.");
+          if (seenIdat || (colorType & _ColorMask) == 0)
+            break;
+
+          var entries = chunkLength / 3;
+          if (chunkLength % 3 != 0 || entries is 0 or > 256) {
+            if (colorType == PngColorType.Palette)
+              throw new InvalidDataException($"PNG PLTE chunk of {chunkLength} bytes is not 1 to 256 RGB entries.");
+
+            break;
+          }
+
           seenPlte = true;
-          paletteCount = chunkLength / 3;
+          paletteCount = entries;
           palette = chunkData.ToArray();
           break;
         case "tRNS":
           tRNS = chunkData.ToArray();
           break;
         case "IDAT":
+          if (colorType == PngColorType.Palette && !seenPlte)
+            throw new InvalidDataException("PNG palette picture has no PLTE chunk before its IDAT.");
+
           seenIdat = true;
           idatChunks.Add(chunkData.ToArray());
           break;
@@ -99,11 +141,13 @@ public static class PngReader {
         break;
     }
 
-    byte[][]? pixelData = null;
-    if (idatChunks.Count > 0 && width > 0 && height > 0) {
-      var compressedData = _ConcatenateIdatChunks(idatChunks);
-      pixelData = _DecompressAndDefilter(compressedData, width, height, bitDepth, colorType, interlaceMethod);
-    }
+    if (!seenIhdr)
+      throw new InvalidDataException("PNG has no IHDR chunk.");
+    if (idatChunks.Count == 0)
+      throw new InvalidDataException("PNG has no IDAT chunk.");
+
+    var compressedData = _ConcatenateIdatChunks(idatChunks);
+    var pixelData = _DecompressAndDefilter(compressedData, width, height, bitDepth, colorType, interlaceMethod);
 
     return new PngFile {
       Width = width,
@@ -126,6 +170,33 @@ public static class PngReader {
     return FromSpan(data);
   }
 
+  /// <summary>The colour-type bit that says a picture is in colour (types 2, 3 and 6).</summary>
+  private const PngColorType _ColorMask = (PngColorType)2;
+
+  private static bool _CrcMatches(ReadOnlySpan<byte> typeAndData, ReadOnlySpan<byte> storedCrc)
+    => Crc32.HashToUInt32(typeAndData) == System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(storedCrc);
+
+  /// <summary>Refuses an IHDR the PNG specification (section 11.2.2) does not allow.</summary>
+  private static void _ValidateHeader(PngIhdr ihdr) {
+    if (ihdr.Width <= 0 || ihdr.Height <= 0)
+      throw new InvalidDataException($"PNG dimensions {ihdr.Width}x{ihdr.Height} are invalid.");
+
+    var depthAllowed = ihdr.ColorType switch {
+      0 => ihdr.BitDepth is 1 or 2 or 4 or 8 or 16,
+      3 => ihdr.BitDepth is 1 or 2 or 4 or 8,
+      2 or 4 or 6 => ihdr.BitDepth is 8 or 16,
+      _ => throw new InvalidDataException($"PNG colour type {ihdr.ColorType} is invalid.")
+    };
+    if (!depthAllowed)
+      throw new InvalidDataException($"PNG bit depth {ihdr.BitDepth} is invalid for colour type {ihdr.ColorType}.");
+    if (ihdr.CompressionMethod != 0)
+      throw new InvalidDataException($"PNG compression method {ihdr.CompressionMethod} is unknown.");
+    if (ihdr.FilterMethod != 0)
+      throw new InvalidDataException($"PNG filter method {ihdr.FilterMethod} is unknown.");
+    if (ihdr.InterlaceMethod > 1)
+      throw new InvalidDataException($"PNG interlace method {ihdr.InterlaceMethod} is unknown.");
+  }
+
   private static byte[] _ConcatenateIdatChunks(List<byte[]> chunks) {
     var totalLength = 0;
     foreach (var chunk in chunks)
@@ -143,13 +214,33 @@ public static class PngReader {
 
   private static byte[][] _DecompressAndDefilter(byte[] compressedData, int width, int height, int bitDepth,
     PngColorType colorType, PngInterlaceMethod interlaceMethod) {
+    // What the header says the rows take once inflated: a filter byte and the samples per row, and
+    // for an interlaced picture a little more, since each pass rounds its rows up. More than that is
+    // not read, so a small file whose data inflates to gigabytes stops where the picture does.
+    var bytesPerScanline = ((long)width * bitDepth * _GetSamplesPerPixel(colorType) + 7) / 8;
+    var expected = height * (bytesPerScanline + 1) + (interlaceMethod == PngInterlaceMethod.Adam7 ? 7L * (height + 1) * 2 + 64 : 0);
+
     byte[] rawData;
     using (var input = new MemoryStream(compressedData))
     using (var zlib = new ZLibStream(input, CompressionMode.Decompress))
     using (var output = new MemoryStream()) {
-      zlib.CopyTo(output);
+      var buffer = new byte[81920];
+      int read;
+      while (output.Length < expected && (read = zlib.Read(buffer, 0, (int)Math.Min(buffer.Length, expected - output.Length))) > 0)
+        output.Write(buffer, 0, read);
+
       rawData = output.ToArray();
     }
+
+    // A header that states far more rows than the data holds is not a picture cut short but a size
+    // made up: allocating for it took gigabytes for a file of a few bytes.
+    var available = rawData.Length / (bytesPerScanline + 1) + 1;
+    // A cut-short file still shows its top: only sizes far beyond the data are refused, and the
+    // interlaced layout, which allocates every row up front, is held to the data it has.
+    var room = Math.Max(2L * rawData.Length, 1L << 26);
+    if (height > Math.Max(2 * available, 1 << 20) || bytesPerScanline > room
+        || interlaceMethod == PngInterlaceMethod.Adam7 && height * bytesPerScanline > room)
+      throw new InvalidDataException($"The PNG states {width} x {height} pixels; its data holds {rawData.Length} bytes of rows.");
 
     if (interlaceMethod == PngInterlaceMethod.Adam7)
       return _DefilterAdam7(rawData, width, height, bitDepth, colorType);

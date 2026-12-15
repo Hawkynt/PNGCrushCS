@@ -5,8 +5,8 @@ namespace FileFormat.Core;
 /// <summary>
 /// An inclusive integer range <c>[Min, Max]</c> with optional <see cref="Step"/> granularity.
 /// Used to declare allowed-size constraints such as
-/// <see cref="IImageFormatMetadata{TSelf}.AllowedPaletteRanges"/> and
-/// <see cref="IImageFormatMetadata{TSelf}.AllowedDimensions"/>.
+/// <see cref="VideoMode.AllowedPaletteRanges"/> and
+/// <see cref="VideoMode.Dimensions"/>.
 /// </summary>
 /// <remarks>
 /// Single-point ranges are typically expressed via the derived <see cref="FixedValue"/>,

@@ -8,14 +8,9 @@ namespace FileFormat.Avs;
 public readonly record struct AvsFile : IImageFormatReader<AvsFile>, IImageToRawImage<AvsFile>, IImageFromRawImage<AvsFile>, IImageFormatWriter<AvsFile> {
 
   static string IImageFormatMetadata<AvsFile>.PrimaryExtension => ".avs";
-  /// <summary>
-  /// Also <c>.x</c>, which is what the AVS distribution itself names its sample images. Nothing in
-  /// the file says so — there is no signature, only two lengths — but the reader requires the
-  /// header and the pixels to account for the file to the byte, so a <c>.x</c> belonging to one of
-  /// the several other formats using that name is refused rather than drawn wrongly.
-  /// </summary>
   /// <summary>Every name an AVS X raster arrives under.</summary>
   /// <remarks>
+  /// <c>.x</c> is what the AVS distribution itself names its sample images.
   /// <c>.mbfavs</c> and <c>.mbfs</c> are the names AVS/Express writes the same eight-byte header
   /// and BGRA raster under. There is no signature to check, so what identifies the file is the
   /// arithmetic: the two lengths have to account for the file exactly, which is why a foreign file

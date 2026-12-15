@@ -94,6 +94,26 @@ public sealed class AcornReaderTests {
     Assert.That(AcornReader._GetBitsPerPixel(99), Is.EqualTo(8));
   }
 
+  [Test]
+  [Category("Unit")]
+  public void FromBytes_SpriteCountBeyondWhatTheFileHolds_Throws() {
+    // A Quake sprite read as an Acorn one: its "IDSP" magic is a count of 1.3 billion sprites.
+    var data = new byte[64];
+    "IDSP"u8.CopyTo(data);
+    data[4] = 1;
+    Assert.Throws<InvalidDataException>(() => AcornReader.FromBytes(data));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void FromBytes_SpriteNotPointingPastItself_Throws() {
+    var file = new AcornFile { Sprites = [_CreateTestSprite("one", 8, 2, 8, 15), _CreateTestSprite("two", 8, 2, 8, 15)] };
+    var data = AcornWriter.ToBytes(file);
+    var firstSprite = BitConverter.ToInt32(data, 4) - 4;
+    BitConverter.GetBytes(0).CopyTo(data, firstSprite);
+    Assert.Throws<InvalidDataException>(() => AcornReader.FromBytes(data));
+  }
+
   private static AcornSprite _CreateTestSprite(string name, int width, int height, int bpp, int mode) {
     var bytesPerRow = ((width * bpp + 31) / 32) * 4;
     var pixelData = new byte[bytesPerRow * height];

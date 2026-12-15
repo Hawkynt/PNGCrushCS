@@ -69,7 +69,7 @@ internal static class LuraDocumentContainer {
       return false;
 
     var offset = BinaryPrimitives.ReadUInt32LittleEndian(data[4..]);
-    if (offset < 8 || offset + 2 > (ulong)data.Length)
+    if (offset < 8 || offset + 2UL > (ulong)data.Length)
       return null;
     var count = BinaryPrimitives.ReadUInt16LittleEndian(data[(int)offset..]);
     for (var i = 0; i < count; ++i) {

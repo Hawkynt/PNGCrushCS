@@ -30,6 +30,7 @@ internal static class AviTestContainer {
   /// <param name="language">The <c>strh.wLanguage</c> locale identifier, or 0 for "unstated".</param>
   /// <param name="streamName">The <c>strn</c> chunk of the stream list, or null for none.</param>
   /// <param name="info">Entries of a <c>LIST INFO</c> written beside the header list, or null for none.</param>
+  /// <param name="frameChunkId">The chunk ID each frame is written under.</param>
   public static byte[] Build(
     string compression,
     int width,

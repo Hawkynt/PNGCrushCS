@@ -136,7 +136,11 @@ public static class Atari8BitGraphics {
   /// Renders a Graphics 15 bitmap of any size to RGB, given the four registers it draws from.
   /// </summary>
   /// <param name="registers">Background, PF0, PF1 and PF2, in that order.</param>
+  /// <param name="data">The bitmap, four pixels a byte.</param>
+  /// <param name="offset">Where in <paramref name="data"/> the first row starts.</param>
+  /// <param name="stride">Bytes from one row to the next.</param>
   /// <param name="width">Screen pixels across. Each logical pixel is drawn two of them wide.</param>
+  /// <param name="height">Rows to render.</param>
   /// <remarks>
   /// The mode is the same everywhere it appears, but the frame size is not: editors that interlace
   /// two Graphics 15 screens choose their own width and height, so this works in screen pixels and
@@ -206,6 +210,10 @@ public static class Atari8BitGraphics {
   }
 
   /// <summary>Packs a picture into a Graphics 15 frame, the inverse of decoding one.</summary>
+  /// <param name="rgb">The picture as RGB triplets, <paramref name="width"/> by <paramref name="height"/>.</param>
+  /// <param name="stride">Bytes each packed row takes.</param>
+  /// <param name="width">Width of the picture in screen pixels.</param>
+  /// <param name="height">Rows to pack.</param>
   /// <param name="registers">Background, PF0, PF1 and PF2, in that order.</param>
   /// <remarks>
   /// Each logical pixel is drawn two screen pixels wide, so only every other column is stored; the
@@ -250,6 +258,11 @@ public static class Atari8BitGraphics {
   /// <summary>
   /// Renders a Graphics 9 bitmap of any size to RGB: one luminance per pixel against a fixed hue.
   /// </summary>
+  /// <param name="data">The bitmap, two pixels a byte.</param>
+  /// <param name="offset">Where in <paramref name="data"/> the first row starts.</param>
+  /// <param name="stride">Bytes from one row to the next.</param>
+  /// <param name="width">Width of the picture in screen pixels.</param>
+  /// <param name="height">Rows to render.</param>
   /// <param name="background">
   /// The colour register the luminances sit in. Its hue is what they are shades of; the mode's
   /// sixteen values replace the register's own luminance rather than adding to it.
@@ -291,6 +304,14 @@ public static class Atari8BitGraphics {
   /// Renders a Graphics 15 bitmap into a frame of GTIA colour bytes, writing every
   /// <paramref name="frameStride"/>th pixel row.
   /// </summary>
+  /// <param name="data">The bitmap, four pixels a byte.</param>
+  /// <param name="offset">Where in <paramref name="data"/> the first row starts.</param>
+  /// <param name="stride">Bytes from one row to the next in <paramref name="data"/>.</param>
+  /// <param name="frame">Receives one GTIA colour byte per pixel.</param>
+  /// <param name="frameOffset">Where in <paramref name="frame"/> the first row goes.</param>
+  /// <param name="frameStride">How many frame rows lie between two rows written; 2 leaves every other row for an interlaced partner.</param>
+  /// <param name="width">Width of the frame in pixels.</param>
+  /// <param name="height">Rows to render.</param>
   /// <param name="registers">Background, PF0, PF1 and PF2, in that order.</param>
   public static void DecodeGr15Into(
     ReadOnlySpan<byte> data, int offset, int stride, Span<byte> frame, int frameOffset, int frameStride,
@@ -401,6 +422,13 @@ public static class Atari8BitGraphics {
   /// Renders a Graphics 10 bitmap into a frame of GTIA colour bytes, writing every
   /// <paramref name="frameStride"/>th pixel row.
   /// </summary>
+  /// <param name="data">The bitmap, two pixels a byte.</param>
+  /// <param name="offset">Where in <paramref name="data"/> the first row starts.</param>
+  /// <param name="frame">Receives one GTIA colour byte per pixel.</param>
+  /// <param name="frameOffset">Where in <paramref name="frame"/> the first row goes.</param>
+  /// <param name="frameStride">How many frame rows lie between two rows written; 2 leaves every other row for an interlaced partner.</param>
+  /// <param name="width">Width of the frame in pixels.</param>
+  /// <param name="height">Rows to render.</param>
   /// <param name="entries">The sixteen entries the nine registers fill, as
   /// <see cref="ExpandGr10Registers"/> produces them.</param>
   /// <param name="leftSkip">How far right the mode's own timing pushes the picture.</param>
@@ -434,6 +462,13 @@ public static class Atari8BitGraphics {
   /// Draws one player's shape into a frame of GTIA colour bytes: eight bits a scanline, each drawn
   /// two pixels wide.
   /// </summary>
+  /// <param name="data">The player's shape, one byte a scanline.</param>
+  /// <param name="offset">Where in <paramref name="data"/> the shape starts.</param>
+  /// <param name="color">The GTIA colour byte the player is drawn in.</param>
+  /// <param name="frame">Receives one GTIA colour byte per pixel.</param>
+  /// <param name="frameOffset">Where in <paramref name="frame"/> the player's top-left pixel goes.</param>
+  /// <param name="stride">Bytes from one frame row to the next.</param>
+  /// <param name="height">Scanlines to draw.</param>
   /// <param name="combine">
   /// Whether a lit pixel adds its colour to what is already there rather than replacing it. That is
   /// how two players overlapping make a third colour the registers never held — the chip ORs their
@@ -476,7 +511,12 @@ public static class Atari8BitGraphics {
   /// One character code per cell, or empty to take the codes from the horizontal position — which
   /// is how a font is displayed as a picture of itself.
   /// </param>
+  /// <param name="charactersOffset">Where in <paramref name="characters"/> this row's codes start.</param>
+  /// <param name="font">The character set, eight bytes a glyph.</param>
+  /// <param name="fontOffset">Where in <paramref name="font"/> the set starts.</param>
   /// <param name="registers">Background, PF0, PF1, PF2 and PF3, in that order.</param>
+  /// <param name="frame">Receives one GTIA colour byte per pixel.</param>
+  /// <param name="frameOffset">Where in <paramref name="frame"/> the row's top-left pixel goes.</param>
   /// <param name="width">Screen pixels across. Each of the four per byte is drawn two wide.</param>
   /// <param name="doubleLine">Whether each of the eight font rows covers two scanlines, as mode 5 does.</param>
   /// <remarks>
@@ -644,17 +684,6 @@ public static class Atari8BitGraphics {
   }
 
   /// <summary>
-  /// The 256 colours the GTIA produces, as measured from hardware rather than computed.
-  /// </summary>
-  /// <remarks>
-  /// A colour byte is a hue in the high nibble and a luminance in the low one, but the chip does
-  /// not lay them out on any tidy colour wheel: hue spacing is uneven, saturation falls off at the
-  /// extremes of luminance, and the result differs between PAL and NTSC machines. A formula
-  /// therefore gets the greys right and everything else visibly wrong, which is why this is a
-  /// table. These are Altirra's PAL measurements, the same ones RECOIL decodes with, so our output
-  /// and the reference agree exactly instead of approximately.
-  /// </remarks>
-  /// <summary>
   /// The two colours a monochrome Atari picture is drawn in.
   /// </summary>
   /// <remarks>
@@ -666,6 +695,17 @@ public static class Atari8BitGraphics {
   /// </remarks>
   public static ReadOnlySpan<byte> MonochromePalette => [0x00, 0x00, 0x00, 0xEE, 0xEE, 0xEE];
 
+  /// <summary>
+  /// The 256 colours the GTIA produces, as measured from hardware rather than computed.
+  /// </summary>
+  /// <remarks>
+  /// A colour byte is a hue in the high nibble and a luminance in the low one, but the chip does
+  /// not lay them out on any tidy colour wheel: hue spacing is uneven, saturation falls off at the
+  /// extremes of luminance, and the result differs between PAL and NTSC machines. A formula
+  /// therefore gets the greys right and everything else visibly wrong, which is why this is a
+  /// table. These are Altirra's PAL measurements, the same ones RECOIL decodes with, so our output
+  /// and the reference agree exactly instead of approximately.
+  /// </remarks>
   public static ReadOnlySpan<byte> Palette => [
     0x00, 0x00, 0x00, 0x11, 0x11, 0x11, 0x22, 0x22, 0x22, 0x33, 0x33, 0x33, 0x44, 0x44, 0x44, 0x55, 0x55, 0x55, 0x66, 0x66, 0x66, 0x77, 0x77, 0x77,
     0x88, 0x88, 0x88, 0x99, 0x99, 0x99, 0xAA, 0xAA, 0xAA, 0xBB, 0xBB, 0xBB, 0xCC, 0xCC, 0xCC, 0xDD, 0xDD, 0xDD, 0xEE, 0xEE, 0xEE, 0xFF, 0xFF, 0xFF,

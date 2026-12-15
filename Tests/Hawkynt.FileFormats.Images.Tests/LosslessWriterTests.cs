@@ -20,6 +20,11 @@ namespace Hawkynt.FileFormats.Images.Tests;
 public sealed class LosslessWriterTests {
 
   /// <summary>A format that loses nothing, and the pictures it is expected to hold exactly.</summary>
+  /// <param name="Name">Shown as the test case's name.</param>
+  /// <param name="Format">The format under test.</param>
+  /// <param name="Palette">The colours the sample picture is drawn from.</param>
+  /// <param name="Width">Width of the sample picture.</param>
+  /// <param name="Height">Height of the sample picture.</param>
   /// <param name="PairedRows">
   /// Whether the format stores half the rows and shows each twice. A picture whose row pairs differ
   /// cannot survive that, so the sample is made with matching pairs — which keeps the test about

@@ -407,6 +407,9 @@ internal sealed class Indeo2FrameEncoder {
 
   private static byte _Clamp(int value) => value < 0 ? (byte)0 : value > 255 ? (byte)255 : (byte)value;
 
+  /// <param name="Symbols">The coded symbols for the plane.</param>
+  /// <param name="Error">The squared error the plan leaves.</param>
+  /// <param name="Bits">Bits the plan takes.</param>
   /// <param name="Reconstructed">
   /// What a decoder will hold after reading this plan, which is what the next inter frame predicts
   /// from. Keeping it beside the plan is what stops the encoder predicting from the source.

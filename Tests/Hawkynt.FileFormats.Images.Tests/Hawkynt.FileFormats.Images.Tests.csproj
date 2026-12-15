@@ -52,6 +52,24 @@
     </None>
   </ItemGroup>
 
+  <!-- Multi-page TIFFs ImageMagick 7.1.2 wrote (one assembled with tiffcp from pages of different
+       compressions and depths), each page beside libtiff's decode of it as 8-bit RGBA. -->
+  <ItemGroup>
+    <None Include="Formats\Tiff\Fixtures\Pages\*.*">
+      <Link>TiffPages\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- Willem van Schaik's PngSuite (2017-07-19), freely redistributable as its licence file says:
+       every valid file the PNG specification allows, and the x*.png files no reader should accept. -->
+  <ItemGroup>
+    <None Include="Formats\Png\Fixtures\PngSuite\*.png">
+      <Link>PngSuite\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- Small self-made PDFs and the poppler renders they are held to. Copied under Fixtures\Pdf\
        keeping their folders, so each stage of the renderer has its own set. -->
   <ItemGroup>
@@ -98,7 +116,8 @@
   </ItemGroup>
 
   <!-- An Aseprite sprite written by ImageMagick, and the picture ImageMagick was given to write it
-       from. The second is the reference because ImageMagick cannot read the sprite back. -->
+       from. The second is the reference because ImageMagick cannot read the sprite back. Beside
+       them, a sprite aseprite-py wrote, the control the writer oracle hands ImageMagick first. -->
   <ItemGroup>
     <None Include="Formats\Aseprite\Fixtures\*">
       <Link>Fixtures\Aseprite\%(Filename)%(Extension)</Link>

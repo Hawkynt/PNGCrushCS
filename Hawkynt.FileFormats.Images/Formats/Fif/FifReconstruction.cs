@@ -464,11 +464,11 @@ internal static class FifReconstruction {
   public static void ProgressiveTileFilter(byte[] tile, int width, int height, IReadOnlyList<(int X, int Y, int Size)> blocks, int quality)
     => ProgressiveTileFilter(tile, width, height, blocks, quality, 1);
 
-  /// <summary>The FIF1 tile filter on a tile drawn at <paramref name="level"/>, positions and sizes in that level's pixels.</summary>
-  /// <remarks>Past the second level the cells grow with the level and every marked cell edge is smoothed.</remarks>
   /// <summary>The transform width a FIF1 tile filter marks edges above, by the file's quality byte.</summary>
   public static int ProgressiveThreshold(int quality) => quality == 0 ? 4 : quality > 0x5A ? 8 : quality > 0x19 ? 4 : 2;
 
+  /// <summary>The FIF1 tile filter on a tile drawn at <paramref name="level"/>, positions and sizes in that level's pixels.</summary>
+  /// <remarks>Past the second level the cells grow with the level and every marked cell edge is smoothed.</remarks>
   public static void ProgressiveTileFilter(byte[] tile, int width, int height, IReadOnlyList<(int X, int Y, int Size)> blocks, int quality, int level) {
     var threshold = ProgressiveThreshold(quality);
     var divisor = quality == 0 || quality >= 0x47 ? 6 : quality > 0x1E ? 8 : 10;

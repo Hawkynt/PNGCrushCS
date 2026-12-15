@@ -159,11 +159,6 @@ public sealed class AascVideoDecoder : IVideoCodecDecoder<AascVideoDecoder> {
   }
 
   /// <summary>
-  /// The RLE walk itself: a run byte and, when it is zero, a command byte choosing end of row, end of
-  /// frame, a reposition, or (any other value) a literal run — every run's length and every
-  /// reposition's offsets counted in bytes of the picture's <c>width * 3</c>-wide row, not in pixels.
-  /// </summary>
-  /// <summary>
   /// The uncompressed form: every row of the picture in turn, bottom row first, each padded to a whole
   /// number of four-byte words.
   /// </summary>
@@ -181,6 +176,11 @@ public sealed class AascVideoDecoder : IVideoCodecDecoder<AascVideoDecoder> {
     }
   }
 
+  /// <summary>
+  /// The RLE walk itself: a run byte and, when it is zero, a command byte choosing end of row, end of
+  /// frame, a reposition, or (any other value) a literal run — every run's length and every
+  /// reposition's offsets counted in bytes of the picture's <c>width * 3</c>-wide row, not in pixels.
+  /// </summary>
   private void _Decode(ReadOnlySpan<byte> data) {
     var n = data.Length;
     var pos = 0;

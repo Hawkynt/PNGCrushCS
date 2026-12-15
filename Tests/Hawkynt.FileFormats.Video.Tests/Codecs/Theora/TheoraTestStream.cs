@@ -292,6 +292,7 @@ internal sealed class TheoraTestStream {
   /// An intra frame whose first block carries one direct-current coefficient and nothing else.
   /// </summary>
   /// <param name="token">The coefficient token: 9 is +1, 10 is −1, 11 is +2, 12 is −2.</param>
+  /// <param name="quantisationIndex">The frame's quantisation index.</param>
   internal static byte[] IntraFrameWithDirectCurrent(int token, int quantisationIndex = 0) {
     var stream = _IntraFrameHeader(quantisationIndex);
 

@@ -49,6 +49,9 @@ internal static class Vp3TokenReader {
     return groups;
   }
 
+  /// <param name="reader">The bit stream, positioned at the tokens.</param>
+  /// <param name="geometry">The frame's block layout.</param>
+  /// <param name="coded">Whether each block is coded; only coded blocks carry tokens.</param>
   /// <param name="coefficients">A <c>BlockCount &#215; 64</c> array to fill, in zig-zag order.</param>
   /// <param name="counts">The coefficient count of each block, which decides how it is reconstructed.</param>
   /// <param name="positions">Scratch: the next coefficient position of each block.</param>

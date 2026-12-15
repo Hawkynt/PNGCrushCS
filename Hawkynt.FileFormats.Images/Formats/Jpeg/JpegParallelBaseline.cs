@@ -224,7 +224,6 @@ internal static class JpegParallelBaseline {
   // Blocks
   // ============================================================================================
 
-  /// <summary>Decodes one block at the cursor, writing it at <paramref name="place"/> when <paramref name="write"/> is set: the DC coefficient as its difference.</summary>
   /// <summary>Decodes one block at the cursor and records it: its DC difference, how many AC values follow, and each as its position and value.</summary>
   private static void _Block(ref JpegCursor cursor, JpegEntropyStream stream, _Layout layout, int block, _Record record) {
     var clean = stream.Clean;

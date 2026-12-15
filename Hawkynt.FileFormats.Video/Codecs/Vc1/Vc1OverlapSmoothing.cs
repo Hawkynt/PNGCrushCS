@@ -40,6 +40,11 @@ internal static class Vc1OverlapSmoothing {
   /// <summary>
   /// The core filter over the four samples straddling one edge.
   /// </summary>
+  /// <param name="plane">The samples being filtered.</param>
+  /// <param name="i0">Index of the outer sample on the first side.</param>
+  /// <param name="i1">Index of the inner sample on the first side.</param>
+  /// <param name="i2">Index of the inner sample on the second side.</param>
+  /// <param name="i3">Index of the outer sample on the second side.</param>
   /// <param name="oddLine">
   /// Whether this row or column is an odd one counting from one, which decides which way round the two
   /// rounding constants go.

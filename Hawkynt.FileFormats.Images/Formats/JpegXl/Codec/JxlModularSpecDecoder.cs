@@ -510,16 +510,6 @@ internal static class JxlModularSpecDecoder {
   // =============================================================
 
   /// <summary>
-  /// Read the modular GroupHeader's WeightedPredictorHeader. Per libjxl
-  /// <c>modular/encoding/encoding.cc::WeightedPredictorHeader::VisitFields</c>:
-  /// 1-bit <c>all_default</c>; if 0 then 7×5-bit context coefficients
-  /// (<c>p1C, p2C, p3Ca..p3Ce</c>) plus 4×4-bit weights. Total 1 bit when
-  /// default, 1+51 = 52 bits otherwise. We don't surface the params yet — the
-  /// real WP needs them when predictor=6 is selected on a leaf, which the
-  /// skeleton currently doesn't handle. Reading them here only keeps the bit
-  /// position aligned with the encoder.
-  /// </summary>
-  /// <summary>
   /// Read the weighted predictor's parameters from a modular group header
   /// (libjxl <c>weighted::Header::VisitFields</c>).
   /// </summary>
@@ -857,28 +847,6 @@ internal static class JxlModularSpecDecoder {
   }
 
   /// <summary>
-  /// Apply the leaf's predictor function. Mirrors libjxl
-  /// <c>predict.h::PredictForChannel</c> — each predictor takes the same
-  /// neighborhood inputs and returns the predicted pixel value.
-  /// </summary>
-  /// <remarks>
-  /// The 14 base predictors map to neighborhood expressions per the spec:
-  /// <list type="bullet">
-  ///   <item>0 Zero: 0</item>
-  ///   <item>1 West: W</item>
-  ///   <item>2 North: N</item>
-  ///   <item>3 AverageWestNorth: (W+N)/2</item>
-  ///   <item>4 Select: median-edge (LOCO-I / JPEG-LS)</item>
-  ///   <item>5 Gradient: clamped W+N-NW</item>
-  ///   <item>6 WeightedPredictor: WP state's blended prediction</item>
-  ///   <item>7 NE  /  8 NW  /  9 WW</item>
-  ///   <item>10 (W+NW+N+NE+2)/4</item>
-  ///   <item>11 (N+NW)/2</item>
-  ///   <item>12 (N+NE)/2</item>
-  ///   <item>13 (W+E)/2 — only useful for non-zero residuals</item>
-  /// </list>
-  /// </remarks>
-  /// <summary>
   /// The predictor a leaf names, per libjxl <c>context_predict.h::PredictOne</c>.
   /// </summary>
   /// <remarks>
@@ -930,7 +898,6 @@ internal static class JxlModularSpecDecoder {
     return grad;
   }
 
-  /// <summary>JPEG XL 'Select' predictor (LOCO-I / JPEG-LS MED edge detector).</summary>
   /// <summary>
   /// libjxl <c>Select(left, top, topleft)</c>: the gradient is computed, and
   /// whichever of the two neighbours it lands nearer is the prediction.

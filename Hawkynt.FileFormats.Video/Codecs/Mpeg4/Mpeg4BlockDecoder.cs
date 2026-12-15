@@ -123,10 +123,14 @@ internal static class Mpeg4BlockDecoder {
   /// <summary>
   /// Reads coefficient codes until one says it is the last of its block (ISO/IEC 14496-2, 7.4.1).
   /// </summary>
+  /// <param name="reader">The bit stream, positioned at the first coefficient code.</param>
+  /// <param name="levels">Receives the levels at their raster positions.</param>
+  /// <param name="scan">The scan order mapping scan positions to raster positions.</param>
   /// <param name="first">
   /// The scan position the first coefficient may occupy: zero for an inter block and for an intra
   /// block whose DC is an ordinary coefficient, one for an intra block whose DC was read separately.
   /// </param>
+  /// <param name="intra">Whether the block is intra coded, which picks the code table.</param>
   private static void _ReadCoefficients(
     ref Mpeg4BitReader reader, scoped Span<int> levels, int[] scan, int first, bool intra) {
     var table = intra ? Mpeg4VlcTables.IntraCoefficient : Mpeg4VlcTables.InterCoefficient;

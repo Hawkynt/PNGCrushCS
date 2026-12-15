@@ -178,6 +178,11 @@ public static class BigTiffReader {
 
     var bytesPerSample = bitsPerSample > 8 ? 2 : 1;
     var bytesPerPixel = samplesPerPixel * bytesPerSample;
+    // Uncompressed: the pixels have to be in the file. A size field gone wrong otherwise had more than
+    // a gigabyte allocated for a file of a few kilobytes, or wrapped the size negative.
+    if ((long)width * height * bytesPerPixel > 2L * data.Length + (1 << 20))
+      throw new InvalidDataException($"An uncompressed BigTIFF of {width} x {height} pixels does not fit in {data.Length} bytes.");
+
     var expectedDataSize = width * height * bytesPerPixel;
 
     if (stripOffset == 0)

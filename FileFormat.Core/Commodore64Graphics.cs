@@ -169,19 +169,16 @@ public static class Commodore64Graphics {
     rgb[offset + 2] = (byte)color;
   }
 
-  /// <summary>
-  /// Decodes a four-colour bitmap in the C64's cell layout into RGB triplets.
-  /// </summary>
-  /// <param name="shift">
-  /// How far left the picture sits. Interlaced formats displace their second field by a pixel, and
-  /// the column that falls off the left has nothing to show but colour zero.
-  /// </param>
-  /// <remarks>
-  /// Two bits a pixel against four freely chosen colours, with no per-cell attributes at all — the
-  /// whole screen shares one set. Several logo editors use it because a logo needs few colours and
-  /// gains more from being able to place them anywhere than from having more of them.
-  /// </remarks>
   /// <summary>Packs a picture into a four-colour bitmap, the inverse of decoding one.</summary>
+  /// <param name="indices">One colour index (0 to 3) per pixel, row by row.</param>
+  /// <param name="offset">Where in the result the bitmap starts.</param>
+  /// <param name="shift">
+  /// How far left the picture sits, as <see cref="DecodeFourColor"/> takes it; the columns that
+  /// fall off the left are not stored.
+  /// </param>
+  /// <param name="width">Width of the picture in pixels.</param>
+  /// <param name="height">Height of the picture in pixels.</param>
+  /// <param name="size">Length of the array to return.</param>
   /// <remarks>
   /// Two bits a pixel, and the bytes run down each character cell before moving to the next — which
   /// is why the address mixes the row's low three bits in at the bottom rather than multiplying by
@@ -207,6 +204,23 @@ public static class Commodore64Graphics {
     return data;
   }
 
+  /// <summary>
+  /// Decodes a four-colour bitmap in the C64's cell layout into RGB triplets.
+  /// </summary>
+  /// <param name="data">The bytes holding the bitmap.</param>
+  /// <param name="offset">Where in <paramref name="data"/> the bitmap starts.</param>
+  /// <param name="shift">
+  /// How far left the picture sits. Interlaced formats displace their second field by a pixel, and
+  /// the column that falls off the left has nothing to show but colour zero.
+  /// </param>
+  /// <param name="width">Width of the picture in pixels.</param>
+  /// <param name="height">Height of the picture in pixels.</param>
+  /// <param name="palette">The four colours as RGB triplets.</param>
+  /// <remarks>
+  /// Two bits a pixel against four freely chosen colours, with no per-cell attributes at all — the
+  /// whole screen shares one set. Several logo editors use it because a logo needs few colours and
+  /// gains more from being able to place them anywhere than from having more of them.
+  /// </remarks>
   public static byte[] DecodeFourColor(
     ReadOnlySpan<byte> data, int offset, int shift, int width, int height, ReadOnlySpan<byte> palette) {
     var rgb = new byte[width * height * 3];
@@ -338,6 +352,12 @@ public static class Commodore64Graphics {
   /// is thirty-two pixels and can hold at most that many distinct colours, usually far fewer, and a
   /// colour that appears nowhere in the cell cannot reduce its error.
   /// </remarks>
+  /// <param name="rgb">The picture as RGB triplets.</param>
+  /// <param name="width">Width of the picture in pixels.</param>
+  /// <param name="height">Height of the picture in pixels.</param>
+  /// <param name="bitmap">Receives the bitmap.</param>
+  /// <param name="videoMatrix">Receives the video matrix, two colours a cell.</param>
+  /// <param name="colorRam">Receives the colour RAM, the third colour of each cell.</param>
   /// <param name="fixedBackground">
   /// The background register to use, or -1 to choose one. Some formats have no register to store it
   /// in and always show black behind pattern 00, and those must be told so rather than left to pick.
@@ -439,6 +459,11 @@ public static class Commodore64Graphics {
   /// not part of the picture — must place their picture within that width themselves, because what
   /// goes in the hidden columns is theirs to decide and not this function's.
   /// </remarks>
+  /// <param name="rgb">The picture as RGB triplets.</param>
+  /// <param name="width">Width of the picture in pixels.</param>
+  /// <param name="height">Height of the picture in pixels.</param>
+  /// <param name="bitmap">Receives the bitmap.</param>
+  /// <param name="screens">Receives the eight video matrices, <paramref name="bankStride"/> bytes apart.</param>
   /// <param name="bankStride">
   /// Bytes from one video matrix to the next. A thousand where they are packed, 1024 where each
   /// takes a whole page of address space.
@@ -480,8 +505,14 @@ public static class Commodore64Graphics {
   /// only then does each line pick its own pair. Sixteen tries over thirty-two pixels is nothing,
   /// and it is exact where a cell obeys the format's limits.
   /// </remarks>
+  /// <param name="rgb">The picture as RGB triplets.</param>
+  /// <param name="width">Width of the picture in pixels.</param>
+  /// <param name="height">Height of the picture in pixels.</param>
   /// <param name="background">The colour pattern 00 shows. FLI formats with no register for it pass zero.</param>
+  /// <param name="bitmap">Receives the bitmap.</param>
+  /// <param name="screens">Receives the eight video matrices, <paramref name="bankStride"/> bytes apart.</param>
   /// <param name="bankStride">Bytes from one video matrix to the next: a thousand, or 1024 where each takes a page.</param>
+  /// <param name="colorRam">Receives the colour memory the cell's eight lines share.</param>
   /// <param name="fixedColorRam">
   /// The colour pattern 11 must take everywhere, or -1 to let each cell choose. Formats that store
   /// no colour memory of their own pass the one value they show.

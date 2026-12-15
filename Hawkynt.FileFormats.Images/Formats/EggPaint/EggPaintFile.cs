@@ -41,14 +41,6 @@ public readonly record struct EggPaintFile
   public byte[] PixelData { get; init; }
 
   /// <summary>
-  /// Widens each pixel to eight bits a channel.
-  /// </summary>
-  /// <remarks>
-  /// The five- and six-bit fields are spread over the whole byte by repeating their own top bits,
-  /// which is what RECOIL does: read that way the smallest sample matches it on every pixel, where
-  /// scaling the fields instead agrees on barely a quarter of them.
-  /// </remarks>
-  /// <summary>
   /// Builds a truecolour picture, five bits of red and blue and six of green.
   /// </summary>
   /// <remarks>
@@ -71,6 +63,14 @@ public readonly record struct EggPaintFile
     return new() { Width = image.Width, Height = image.Height, PixelData = pixels };
   }
 
+  /// <summary>
+  /// Widens each pixel to eight bits a channel.
+  /// </summary>
+  /// <remarks>
+  /// The five- and six-bit fields are spread over the whole byte by repeating their own top bits,
+  /// which is what RECOIL does: read that way the smallest sample matches it on every pixel, where
+  /// scaling the fields instead agrees on barely a quarter of them.
+  /// </remarks>
   public static RawImage ToRawImage(EggPaintFile file) {
     var width = file.Width;
     var height = file.Height;

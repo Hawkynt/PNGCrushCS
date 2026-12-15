@@ -32,6 +32,7 @@ namespace Conformance.Recoil.Tests;
 public sealed class RecoilDecodeAgreementTests {
 
   /// <param name="Name">The format's name in RECOIL's catalogue, for traceability.</param>
+  /// <param name="Format">Our format the probe is decoded with.</param>
   /// <param name="Extension">Extension to write the probe under; RECOIL dispatches on it alone.</param>
   /// <param name="Build">Assembles the probe file.</param>
   public sealed record Probe(string Name, ImageFormat Format, string Extension, Func<byte[]> Build) {
@@ -2960,7 +2961,6 @@ public sealed class RecoilDecodeAgreementTests {
     return data;
   }
 
-  /// <summary>A sized-header 16-colour picture whose nibbles walk every palette entry.</summary>
   /// <summary>
   /// A Screen 7 picture using all sixteen colours, behind the BSAVE header that identifies it.
   /// </summary>
@@ -2985,6 +2985,7 @@ public sealed class RecoilDecodeAgreementTests {
     return data;
   }
 
+  /// <summary>A sized-header 16-colour picture whose nibbles walk every palette entry.</summary>
   private static byte[] _Gl16(int width, int height) {
     var data = new byte[4 + (width * height + 1) / 2];
     data[0] = (byte)width;
@@ -4923,6 +4924,8 @@ public sealed class RecoilDecodeAgreementTests {
   /// A Graph2Font MCH picture. Its length alone says how wide it is and whether it carries sprites,
   /// and one byte says which display mode — so the shapes it can take are combinations of the two.
   /// </summary>
+  /// <param name="length">Length of the file in bytes.</param>
+  /// <param name="mode">The display mode byte.</param>
   /// <param name="character">
   /// Which character mode. Two of the three also carry a raster program, and a file with sprites
   /// and a raster program is an animation rather than a picture — so the probes that carry sprites

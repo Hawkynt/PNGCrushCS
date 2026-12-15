@@ -318,6 +318,15 @@ public static class CameraRawReader {
   /// </remarks>
   private const int _JPEG_CANDIDATE_LIMIT = 96;
 
+  /// <summary>Whether a byte is one a JPEG's first segment marker can be.</summary>
+  /// <remarks>
+  /// An application segment, a quantisation table, a frame header, a Huffman table or a comment.
+  /// Anything else after the start-of-image bytes means those bytes were sensor data that happened
+  /// to look like a marker, of which a raw file holds a great many.
+  /// </remarks>
+  private static bool _OpensAJpeg(byte marker)
+    => marker is >= 0xE0 and <= 0xEF or 0xDB or 0xC0 or 0xC1 or 0xC2 or 0xC4 or 0xFE;
+
   /// <summary>
   /// The largest JPEG anywhere in the file, when the directories name none.
   /// </summary>
@@ -328,15 +337,6 @@ public static class CameraRawReader {
   /// marker is a candidate, whichever decodes largest wins, and one that does not decode costs
   /// nothing.
   /// </remarks>
-  /// <summary>Whether a byte is one a JPEG's first segment marker can be.</summary>
-  /// <remarks>
-  /// An application segment, a quantisation table, a frame header, a Huffman table or a comment.
-  /// Anything else after the start-of-image bytes means those bytes were sensor data that happened
-  /// to look like a marker, of which a raw file holds a great many.
-  /// </remarks>
-  private static bool _OpensAJpeg(byte marker)
-    => marker is >= 0xE0 and <= 0xEF or 0xDB or 0xC0 or 0xC1 or 0xC2 or 0xC4 or 0xFE;
-
   private static RawImage? _LargestJpegInTheFile(byte[] data) {
     var bestAt = -1;
     var bestPixels = 0L;

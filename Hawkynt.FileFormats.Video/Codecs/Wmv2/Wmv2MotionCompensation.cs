@@ -30,6 +30,7 @@ internal static class Wmv2MotionCompensation {
   /// <param name="width">The picture's stated width.</param>
   /// <param name="height">The picture's stated height.</param>
   /// <param name="rounding">One where the half-sample averages of the chrominance round down.</param>
+  /// <param name="blocks">Receives the six predicted blocks.</param>
   internal static void Predict(
     Mpeg4Frame reference, int column, int row, int vectorX, int vectorY, int quarterShift,
     int width, int height, int rounding, Span<int> blocks) {

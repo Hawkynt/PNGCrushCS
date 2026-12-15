@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 
@@ -12,8 +13,12 @@ internal sealed class FlifRangeDecoder {
 
   private const uint _TOP = 1u << 24;
 
+  /// <summary>Zero bytes the decoder may read past the end of the data: the encoder's own flush is five.</summary>
+  private const int _MAX_OVERRUN = 64;
+
   private readonly byte[] _data;
   private int _pos;
+  private int _overrun;
   private uint _range;
   private uint _code;
 
@@ -78,7 +83,15 @@ internal sealed class FlifRangeDecoder {
   }
 
   [MethodImpl(MethodImplOptions.AggressiveInlining)]
-  private uint _In() => _pos < _data.Length ? _data[_pos++] : 0u;
+  private uint _In() => _pos < _data.Length ? _data[_pos++] : _PastTheEnd();
+
+  /// <summary>Zeros past the end, but only a few: data that ends early would otherwise decode zeros for ever, and a transform chain read from them never ends.</summary>
+  private uint _PastTheEnd() {
+    if (++_overrun > _MAX_OVERRUN)
+      throw new InvalidDataException("FLIF data ends before the picture does.");
+
+    return 0u;
+  }
 
   private static int _BitsFor(uint v) {
     var b = 0;

@@ -222,6 +222,8 @@ public sealed class H265FfmpegReconstructionTests {
   /// <summary>
   /// Hands FFmpeg the whole stream and requires every coded picture back exactly as reconstructed.
   /// </summary>
+  /// <param name="key">The first picture, which carries the parameter sets.</param>
+  /// <param name="coded">The pictures after it, in decoding order.</param>
   /// <param name="displayOrder">
   /// Which decoded picture each coded one is, where coding order is not display order. Omitted where
   /// the two agree.

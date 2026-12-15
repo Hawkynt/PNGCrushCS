@@ -49,6 +49,96 @@ public sealed class VideoServiceTests {
     => VideoFormatRegistry.DecodeFrames(new FileInfo(file.FullName)).Select(static f => f.Image.ToRgb24()).ToList();
 
   [Test]
+  public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
+    using var scratch = new ScratchFolder("msa1-video");
+    var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("MSA1"),
+      Width = 32, Height = 16, TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
+    });
+    var packets = new List<CodedPacket>();
+    var expected = new List<byte[]>();
+    for (var i = 0; i < 3; ++i) {
+      var pixels = new byte[32 * 16 * 3 / 2];
+      pixels.AsSpan(0, 32 * 16).Fill((byte)(64 + i * 32));
+      pixels.AsSpan(32 * 16).Fill(128);
+      var image = new RawImage { Width = 32, Height = 16, Format = PixelFormat.Yuv420P8, PixelData = pixels };
+      expected.Add(image.ToRgb24());
+      Assert.That(encoder.TryEncode(image, i, out var packet), Is.True);
+      packets.Add(packet);
+    }
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "msa1.avi"));
+    File.WriteAllBytes(file.FullName, VideoFormatRegistry.Mux(VideoFormat.Avi, [encoder.DescribeStream()], packets));
+    var opened = VideoService.Open(file)!;
+    Assert.That(opened.FrameCount, Is.EqualTo(3));
+    Assert.That(opened.Frame(2)!.ToRgb24(), Is.EqualTo(expected[2]));
+    Assert.That(opened.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
+    var mkv = new FileInfo(Path.Combine(scratch.Directory.FullName, "msa1.mkv"));
+    Assert.That(VideoService.Convert(file, VideoFormat.Matroska, null, mkv, overwrite: false).Succeeded, Is.True);
+    Assert.That(_Frames(mkv), Is.EqualTo(expected));
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "lossless.avi"));
+    Assert.That(VideoService.Convert(file, VideoFormat.Avi, CodecTag.FromCharacters("HFYU"), target, overwrite: false).Succeeded, Is.True);
+    Assert.That(_Frames(target), Is.EqualTo(expected));
+  }
+
+  [Test]
+  public void Rtv1CanBeConvertedOpenedSteppedAndRemuxed() {
+    using var scratch = new ScratchFolder("video-rtv1");
+    var (source, pictures) = _Film(scratch.Directory, "source.avi");
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "rtv1.avi"));
+    var result = VideoService.Convert(source, VideoFormat.Avi, CodecTag.FromCharacters("RTV1"), target, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+
+    var video = VideoService.Open(target);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.CodecName, Is.EqualTo("RivaTuner Video (RTV1)"));
+    Assert.That(video.FrameCount, Is.EqualTo(_FRAMES));
+    for (var i = _FRAMES - 1; i >= 0; --i) {
+      var expected = pictures[i].ToRgb24();
+      var actual = video.Frame(i)!.ToRgb24();
+      Assert.That(actual.Select((v, j) => Math.Abs(v - expected[j])).Max(), Is.LessThanOrEqualTo(16));
+    }
+
+    var remuxed = new FileInfo(Path.Combine(scratch.Directory.FullName, "rtv1.mkv"));
+    result = VideoService.Convert(target, VideoFormat.Matroska, codec: null, remuxed, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(remuxed), Is.EqualTo(_Frames(target)));
+
+    var converted = new FileInfo(Path.Combine(scratch.Directory.FullName, "huffyuv.avi"));
+    result = VideoService.Convert(target, VideoFormat.Avi, CodecTag.FromCharacters("HFYU"), converted, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(converted), Is.EqualTo(_Frames(target)));
+  }
+
+  [Test]
+  public void PhantomCineOpensStepsAndSavesMonoPictures() {
+    using var scratch = new ScratchFolder("video-cine");
+    var stream = FileFormat.Cine.CineContainer.CreateRawStream(_WIDTH, _HEIGHT, 8, 25);
+    var frames = Enumerable.Range(0, _FRAMES).Select(f => Enumerable.Range(0, _WIDTH * _HEIGHT)
+      .Select(p => (byte)(p + f * 13)).ToArray()).ToArray();
+    var path = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.cine"));
+    File.WriteAllBytes(path.FullName, VideoFormatRegistry.Mux(VideoFormat.Cine, [stream],
+      frames.Select((pixels, i) => new CodedPacket(0, pixels, i, i, IsKeyFrame: true))));
+    var video = VideoService.Open(path)!;
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video.FrameCount, Is.EqualTo(_FRAMES));
+    Assert.That(video.Frame(_FRAMES - 1)!.PixelData, Is.EqualTo(frames[^1]));
+    Assert.That(video.Frame(0)!.PixelData, Is.EqualTo(frames[0]));
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.cine"));
+    var result = VideoService.Convert(path, VideoFormat.Cine, codec: null, target, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(target), Is.EqualTo(_Frames(path)));
+
+    var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
+    var toAvi = VideoService.Convert(path, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), avi, overwrite: false);
+    Assert.That(toAvi.Succeeded, Is.True, toAvi.Message);
+    Assert.That(_Frames(avi), Is.EqualTo(_Frames(path)));
+    var back = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.cine"));
+    var toCine = VideoService.Convert(avi, VideoFormat.Cine, CodecTag.FromCharacters("CINE"), back, overwrite: false);
+    Assert.That(toCine.Succeeded, Is.True, toCine.Message);
+    Assert.That(_Frames(back), Is.EqualTo(_Frames(path)));
+  }
+
+  [Test]
   public void AVideoOpensWithOneFramePerPictureAndItsOwnFrameRate() {
     using var scratch = new ScratchFolder("video-open");
     var (file, pictures) = _Film(scratch.Directory, "clip.avi");

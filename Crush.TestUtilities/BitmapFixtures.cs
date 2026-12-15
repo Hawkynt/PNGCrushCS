@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Drawing.Imaging;
+using System.Runtime.Versioning;
 using FileFormat.Core;
 
 namespace Crush.TestUtilities;
@@ -11,6 +12,7 @@ namespace Crush.TestUtilities;
 /// fixtures with GDI+ and read results back through it, so they remain a Windows fixture — this is
 /// the one place the two meet, rather than a converter per test project.
 /// </remarks>
+[SupportedOSPlatform("windows")]
 public static class BitmapFixtures {
 
   /// <summary>Reads a bitmap into a picture, blue first, which is the order both sides store.</summary>
