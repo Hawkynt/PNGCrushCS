@@ -50,6 +50,8 @@ public sealed class UsmContainer : IVideoContainerReader<UsmContainer> {
       var key = (chunk.Tag, chunk.Channel);
       if (!this._tracks.TryGetValue(key, out var track))
         this._tracks.Add(key, track = new());
+      if ((chunk.Type is 0 or 1) && !ordered.Contains(key))
+        ordered.Add(key);
       if (chunk.Type == 1) {
         track.Header ??= new UsmUtf(chunk.Payload);
         if (track.Rate == 0)
@@ -58,7 +60,6 @@ public sealed class UsmContainer : IVideoContainerReader<UsmContainer> {
         track.SeenData = true;
         if (chunk.Rate != 0)
           track.Rate = chunk.Rate;
-        ordered.Add(key);
         if (chunk.Tag == "@SFA" && track.Header?.Number("audio_codec") == 2)
           track.Private = chunk.Payload;
       } else if (chunk.Type == 3 && chunk.Payload.Span.StartsWith("@UTF"u8)) {
@@ -74,9 +75,6 @@ public sealed class UsmContainer : IVideoContainerReader<UsmContainer> {
         }
       }
     }
-    foreach (var (key, track) in this._tracks)
-      if (!track.SeenData && track.Header != null)
-        ordered.Add(key);
     this._streams = new MediaStreamInfo[ordered.Count];
     for (var i = 0; i < ordered.Count; ++i) {
       var key = ordered[i];

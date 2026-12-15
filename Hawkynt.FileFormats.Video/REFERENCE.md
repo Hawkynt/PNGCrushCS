@@ -10903,8 +10903,8 @@ Writes coded packets into one container and returns the finished file.
 
 #### `UsmContainer`
 
-Implements `IVideoContainerReader<UsmContainer>` for CRID and USM channel headers and coded packets. Static `FromBytes`, `FromSpan`, `FromFile`, `Streams`, `ReadPackets`, and `Metadata` follow the standard container contract.
+Implements `IVideoContainerReader<UsmContainer>` for CRID and USM channel headers and coded packets. Static `FromBytes`, `FromSpan`, `FromFile`, `Streams`, `ReadPackets`, and `Metadata` follow the standard container contract. The explicit `FromBytes(byte[], ulong)` overload accepts a 56-bit mask key for the documented aligned packet subset. It does not detect encryption.
 
 #### `UsmWriter`
 
-Implements `IVideoContainerWriter<UsmWriter>` for unmasked packet-copy fixtures (`Create`, `WritePacket`, `Finish`). External conformance: none. See [wire contract](Formats/Usm/SPEC.md).
+Implements `IVideoContainerWriter<UsmWriter>` for unmasked packet-copy fixtures (`Create`, `WritePacket`, `Finish`), including VIDEO_SEEKINFO rows for video key frames. External conformance: none. See [wire contract](Formats/Usm/SPEC.md).
