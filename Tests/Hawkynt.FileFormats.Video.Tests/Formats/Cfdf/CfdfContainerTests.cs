@@ -65,7 +65,8 @@ public sealed class CfdfContainerTests {
     _Put16(step, 0x20, 10);
     _Put16(step, 0x22, 20);
     step[^1] = 0x7e;
-    var file = _File("EVOMEM5D"u8, head, logic, step);
+    var cue = _D5("GRTM"u8, 28);
+    var file = _File("EVOMEM5D"u8, head, logic, step, cue);
 
     var reader = CfdfContainer.FromBytes(file);
     var stream = CfdfContainer.Streams(reader).Single();
@@ -79,6 +80,12 @@ public sealed class CfdfContainerTests {
       Assert.That(packet.DecodeTimestamp, Is.Zero);
       Assert.That(packet.IsKeyFrame, Is.True);
     });
+
+    cue[^1] = 1;
+    Assert.Throws<NotSupportedException>(() => CfdfContainer.FromBytes(_File("EVOMEM5D"u8, head, logic, step, cue)));
+    cue[^1] = 0;
+    _Put32(head, 0x7c + 0x14, 0);
+    Assert.That(CfdfContainer.ReadPackets(CfdfContainer.FromBytes(_File("EVOMEM5D"u8, head, logic, step, cue))).Single().Duration, Is.EqualTo(4));
   }
 
   [TestCase(1, 0, "adpcm_cfdf", 3)]
