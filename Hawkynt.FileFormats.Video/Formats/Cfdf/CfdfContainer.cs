@@ -9,7 +9,7 @@ namespace FileFormat.Cfdf;
 
 /// <summary>CyberFlix DreamFactory indexed movie and sound resources. Reads linear v4 and D5
 /// timelines and independent D5 sounds without decoding their compressed contents.</summary>
-/// <remarks>Interactive timelines and scheduled movie audio are not implemented.
+/// <remarks>Engine-driven branching and earlier movie audio scheduling are not implemented.
 /// See cfdf-format.md for the resource layout and its provenance.</remarks>
 [FormatMimeType("video/x-cfdf")]
 public sealed partial class CfdfContainer : IVideoContainerReader<CfdfContainer> {
@@ -33,17 +33,20 @@ public sealed partial class CfdfContainer : IVideoContainerReader<CfdfContainer>
     var count = _U32(header, 0x14, bigEndian);
     var size = _U32(header, 4, bigEndian);
     var tableEnd = _INDEX_START + 4L * count;
-    if (count is 0 or > _MAX_RESOURCES || tableEnd > size)
+    var type = _U32(header, 0x18, bigEndian);
+    var gap = _U32(header, 0x1c, bigEndian);
+    if (count is 0 or > _MAX_RESOURCES || tableEnd > size || type > 2
+      || (type != 0 && gap >= count) || (type == 2 && gap == 0))
       return false;
 
     var available = Math.Min((int)count, (header.Length - _INDEX_START) / 4);
     for (var i = 0; i < available; ++i) {
       var offset = _U32(header, _INDEX_START + i * 4, bigEndian);
-      if (offset != 0 && (offset < tableEnd || offset + 8L > size))
+      if (!_IsGap(type, gap, i, offset) && (offset < tableEnd || offset + 8L > size))
         return false;
     }
 
-    return _U32(header, _INDEX_START, bigEndian) != 0;
+    return !_IsGap(type, gap, 0, _U32(header, _INDEX_START, bigEndian));
   }
 
   public static CfdfContainer FromSpan(ReadOnlySpan<byte> data) => _Open(data.ToArray());
@@ -69,6 +72,9 @@ public sealed partial class CfdfContainer : IVideoContainerReader<CfdfContainer>
   public static VideoMetadata Metadata(CfdfContainer container)
     => new() { Streams = container._streams.Select(s => new MediaStreamMetadata(s.Index, s.Kind, s.Codec)).ToArray() };
 
+  private static bool _IsGap(uint type, uint gap, int index, uint offset)
+    => type switch { 1 => index == gap, 2 => index == gap || index + 1 == gap, _ => offset <= _INDEX_START };
+
   private static bool _Identity(ReadOnlySpan<byte> header, out bool bigEndian, out bool d5) {
     bigEndian = d5 = false;
     if (header.Length < 0x28)
@@ -92,9 +98,11 @@ public sealed partial class CfdfContainer : IVideoContainerReader<CfdfContainer>
 
     var count = (int)_U32(header, 0x14, bigEndian);
     var resources = new ReadOnlyMemory<byte>[count];
+    var type = _U32(header, 0x18, bigEndian);
+    var gap = _U32(header, 0x1c, bigEndian);
     for (var i = 0; i < count; ++i) {
       var offset = _U32(header, _INDEX_START + i * 4, bigEndian);
-      if (offset == 0)
+      if (_IsGap(type, gap, i, offset))
         continue;
 
       var at = (int)offset;
@@ -353,7 +361,9 @@ public sealed partial class CfdfContainer : IVideoContainerReader<CfdfContainer>
             var end = Math.Max(activeEnd, independentEnd);
             if (end == long.MaxValue)
               throw new NotSupportedException("CFDF hold on a repeating effect is not supported.");
-            duration = Math.Max(duration, checked((int)Math.Max(0, end - timestamp)));
+            if (end - timestamp > int.MaxValue)
+              throw new InvalidDataException("CFDF v4 hold exceeds the supported frame duration.");
+            duration = Math.Max(duration, (int)Math.Max(0, end - timestamp));
           }
         }
 

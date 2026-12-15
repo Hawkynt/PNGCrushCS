@@ -103,7 +103,7 @@ public sealed partial class CfdfContainer {
 
   private static int _D5PoolSlot(List<D5Occurrence> effects, int[] slots, long[] ends, int key, long timestamp) {
     for (var i = 0; i < 2; ++i)
-      if (slots[i] >= 0 && effects[slots[i]].Sound.Key == key)
+      if (slots[i] >= 0 && ends[i] > timestamp && effects[slots[i]].Sound.Key == key)
         return i;
     for (var i = 0; i < 2; ++i)
       if (slots[i] < 0 || ends[i] <= timestamp)
