@@ -243,6 +243,43 @@ public sealed class HnmContainerTests {
     Assert.Throws<InvalidDataException>(() => HnmContainer.ReadPackets(container).ToArray());
   }
 
+  [Test]
+  [Category("Unit")]
+  public void BitmaplessSuperchunksAndRmMarkerRoundTripExactly() {
+    var file = _BuildHnm1([255, 255], [
+      [0x52, 0x4D, 0, 0],
+      [(byte)'p', (byte)'l', 11, 0, 4, 1, 21, 22, 23, 255, 255],
+      [],
+      [(byte)'s', (byte)'d', 5, 0, 12],
+    ]);
+    var container = HnmContainer.FromBytes(file);
+    var packets = HnmContainer.ReadPackets(container).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(packets.Select(x => x.StreamIndex), Is.EqualTo(new[] { 0, 0, 0, 1, 0 }));
+      Assert.That(packets.Where(x => x.StreamIndex == 0).All(x => x.Data.IsEmpty), Is.True);
+      Assert.That(packets[0].ContainerPrivateData.ToArray(), Is.EqualTo(new byte[] { 0x52, 0x4D, 0, 0 }));
+      Assert.That(VideoIO.Mux<HnmWriter>(HnmContainer.Streams(container), packets), Is.EqualTo(file));
+    });
+    var palette = new byte[768];
+    HnmContainer.ApplyPaletteAtSuperchunk(container, 1, palette);
+    Assert.That(palette[12..15], Is.EqualTo(new byte[] { 21, 22, 23 }));
+  }
+
+  private static byte[] _BuildHnm1(byte[] palette, byte[][] records) {
+    var size = 2 + palette.Length + 4 * (records.Length + 1);
+    var file = new byte[size + records.Sum(r => r.Length + 2)];
+    BinaryPrimitives.WriteUInt16LittleEndian(file, (ushort)size);
+    palette.CopyTo(file, 2);
+    var at = size;
+    for (var i = 0; i < records.Length; ++i) {
+      BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(at), (ushort)(records[i].Length + 2));
+      records[i].CopyTo(file, at + 2);
+      at += records[i].Length + 2;
+      BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(2 + palette.Length + 4 * (i + 1)), (uint)(at - size));
+    }
+    return file;
+  }
+
   private static byte[] _Hnm1(int headerSize) {
     byte[] first = [
       25, 0,

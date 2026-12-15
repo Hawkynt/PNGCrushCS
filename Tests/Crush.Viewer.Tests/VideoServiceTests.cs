@@ -49,6 +49,41 @@ public sealed class VideoServiceTests {
     => VideoFormatRegistry.DecodeFrames(new FileInfo(file.FullName)).Select(static f => f.Image.ToRgb24()).ToList();
 
   [Test]
+  public void EarlyHnmRawPicturesOpenStepSaveAndConvert() {
+    using var scratch = new ScratchFolder("video-hnm0");
+    var palette = new byte[424];
+    palette[0] = 0x55;
+    palette[1] = 0x56;
+    palette[2] = 63;
+    palette.AsSpan(260).Fill(255);
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("hnm0"),
+      Width = 320, Height = 200, BitsPerPixel = 8, CodecPrivateData = palette,
+    };
+    var raw = new byte[64008];
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(raw, 320);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(raw.AsSpan(2), 0xFEC8);
+    raw.AsSpan(8).Fill(85);
+    byte[] overlay = [1, 0, 1, 0xFE, 1, 0, 0, 0, 86];
+    var source = new FileInfo(Path.Combine(scratch.Directory.FullName, "logo.hnm"));
+    File.WriteAllBytes(source.FullName, VideoFormatRegistry.Mux(VideoFormat.Hnm, [stream], [
+      new CodedPacket(0, raw), new CodedPacket(0, overlay),
+    ]));
+    var opened = VideoService.Open(source);
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened!.Frame(1)!.PixelData[1], Is.EqualTo(86));
+    Assert.That(opened.Frame(0)!.PixelData[1], Is.EqualTo(85));
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.hnm"));
+    var remux = VideoService.Convert(source, VideoFormat.Hnm, null, copy, overwrite: false);
+    Assert.That(remux.Succeeded, Is.True, remux.Message);
+    Assert.That(File.ReadAllBytes(copy.FullName), Is.EqualTo(File.ReadAllBytes(source.FullName)));
+    var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.avi"));
+    var converted = VideoService.Convert(source, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), avi, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    Assert.That(_Frames(avi), Is.EqualTo(_Frames(source)));
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
