@@ -56,7 +56,7 @@ public sealed class RplContainer : IVideoContainerReader<RplContainer> {
         BitsPerPixel = header.PixelDepth,
         TimeBase = timeBase,
         FrameRate = header.FrameRate,
-        DeclaredFrameCount = container.Chunks.Count,
+        DeclaredFrameCount = (long)container.Chunks.Count * header.FramesPerChunk,
       });
     }
 
