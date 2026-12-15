@@ -9,7 +9,7 @@ Rung 2: Librempeg's [CFDF](https://github.com/librempeg/librempeg/blob/master/li
 ## Envelope
 
 * Native-endian unsigned 32-bit header marker 0x10000 at 0, file size at 4, resource count at 0x14, and identity at 0x20. Older identities are LPPALPPA, MOVEDFME, SONGDFST. D5 has reversed tags EVOMEM5D, EVOMEMFD and KARTTS5D and is little-endian. Older numeric fields follow the header byte order; MOVEDFME and SONGDFST indicate big-endian.
-* At 0x400 there are count unsigned 32-bit absolute resource positions. Zero means absent. Each present resource begins with its index and payload size (two u32), then its payload. Reject out-of-range references, payloads, and counts exceeding 32767 before slicing; check all size arithmetic in wide integers. A probe requires the marker, a known tag and a plausible index; it must not claim ordinary QuickTime MOV files or generic untagged DFiles.
+* At 0x400 there are count unsigned 32-bit absolute resource positions. Header u32 type at 0x18 and gapWhere at 0x1c declare reserved entries: type 0 treats positions <= 0x400 as gaps, type 1 reserves gapWhere, type 2 reserves gapWhere-1 and gapWhere. Typed gaps are ignored even when their table word is nonzero. All other positions must address a valid resource after the complete position table. Each present resource begins with its index and payload size (two u32), then its payload. Reject out-of-range references, payloads, and counts exceeding 32767 before slicing; check all size arithmetic in wide integers. A probe requires the marker, a known tag and a plausible index; it must not claim ordinary QuickTime MOV files or generic untagged DFiles.
 * All resource offsets below are payload-relative. No compressed picture is decoded in the demuxer.
 
 ## Movie packet timeline

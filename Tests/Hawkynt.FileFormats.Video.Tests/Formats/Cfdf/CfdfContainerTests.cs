@@ -418,6 +418,24 @@ public sealed class CfdfContainerTests {
     });
   }
 
+  [TestCase(0)]
+  [TestCase(1)]
+  [TestCase(2)]
+  [Category("Unit")]
+  public void DFileReservedPositionsDoNotBecomeResources(int type) {
+    var file = _File("KARTTS5D"u8, _D5("DEHS"u8, 24), new byte[8], new byte[8], _D5Sound([4, 5]));
+    _Put32(file, 0x18, type);
+    _Put32(file, 0x1c, 2);
+    // Type 0 skips both header offsets. Type 1 has one reserved slot; its other
+    // resource is a valid, unrecognised record. Type 2 skips both declared slots.
+    if (type != 1)
+      _Put32(file, 0x404, 0x400);
+    _Put32(file, 0x408, 0x123);
+    Assert.That(CfdfContainer.MatchesSignature(file), Is.True);
+    var reader = CfdfContainer.FromBytes(file);
+    Assert.That(CfdfContainer.ReadPackets(reader).Single().Data.ToArray(), Is.EqualTo(new byte[] { 4, 5 }));
+  }
+
   private static byte[] _D5(ReadOnlySpan<byte> tag, int length) {
     var result = new byte[length];
     _Put32(result, 0, 0x50000);
