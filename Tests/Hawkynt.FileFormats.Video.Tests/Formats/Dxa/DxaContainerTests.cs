@@ -131,4 +131,30 @@ public sealed class DxaContainerTests {
     Assert.That(frames[1].Image.PixelData, Is.EqualTo(new byte[16]));
     Assert.That(frames[2].Image.PixelData, Is.EqualTo(new byte[16]));
   }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenScummVmPalettePlaceholders_WhenRemuxed_ThenOnlyLogicalFramesArePackets() {
+    var key = KeyFrame();
+    var delta = Frame(3, Compress(new byte[16]));
+    byte[] file = [.. Header(), .. "NULL"u8, .. key, .. "NULL"u8, .. delta, .. "NULLNULL"u8];
+    var c = DxaContainer.FromBytes(file);
+    var packets = DxaContainer.ReadPackets(c).ToArray();
+    Assert.That(packets.Select(p => p.Data.ToArray()), Is.EqualTo(new[] { key, delta, "NULL"u8.ToArray() }));
+    Assert.That(packets[1].ContainerPrivateData.ToArray(), Is.EqualTo("NULL"u8.ToArray()));
+    Assert.That(packets[2].ContainerPrivateData.ToArray(), Is.EqualTo("NULL"u8.ToArray()));
+    Assert.That(VideoIO.Mux<DxaWriter>(DxaContainer.Streams(c), packets), Is.EqualTo(file));
+    Assert.That(VideoFormatRegistry.DecodeFrames(file).Select(f => f.Image.ToRgb24()), Is.All.EqualTo(
+      Enumerable.Range(0, 48).Select(i => (byte)(i % 3 == 0 ? 255 : 0)).ToArray()));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenNoSoundMarker_WhenRemuxed_ThenOmittedMarkerIsPreserved() {
+    byte[] file = [.. Header(), .. KeyFrame(), .. "NULLNULL"u8];
+    var c = DxaContainer.FromBytes(file);
+    var packets = DxaContainer.ReadPackets(c).ToArray();
+    Assert.That(packets.Length, Is.EqualTo(3));
+    Assert.That(VideoIO.Mux<DxaWriter>(DxaContainer.Streams(c), packets), Is.EqualTo(file));
+  }
 }
