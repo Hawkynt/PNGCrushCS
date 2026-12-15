@@ -6,8 +6,8 @@ using FileFormat.Core;
 
 namespace FileFormat.Codecs;
 
-/// <summary>Writes lossless C6 or raw mapped C1 pictures in Digital Pictures SGA's representable indexed color space.</summary>
-/// <remarks>The zero-reference literal tail is defined by FFmpeg's decoder; independent execution is pending.</remarks>
+/// <summary>Writes lossless LZSS C6 or raw C1 pictures in Digital Pictures SGA's representable indexed color space.</summary>
+/// <remarks>The LZSS word format and literal tail are defined by FFmpeg's decoder; independent execution is pending.</remarks>
 [VerifiedBy] // No external tool has yet verified this encoder's output.
 public sealed class SgaVideoEncoder : IVideoCodecEncoder<SgaVideoEncoder> {
   private readonly MediaStreamInfo _stream;
@@ -49,10 +49,10 @@ public sealed class SgaVideoEncoder : IVideoCodecEncoder<SgaVideoEncoder> {
     for (var i = paletteCount * 3; i < frame.PaletteCount * 3; ++i)
       if (palette[i] != 0)
         throw new NotSupportedException("SGA palette entries above index 63 must be unused black padding.");
-    var banks = (paletteCount + 15) / 16;
+    const int banks = 4; // Every keyframe replaces the whole hardware palette.
     var cells = width / 8 * (height / 8);
-    var bankBits = (banks + 1) / 2;
-    var mapLength = banks == 1 ? 0 : (cells * bankBits + 7) / 8;
+    const int bankBits = 2;
+    var mapLength = (cells * bankBits + 7) / 8;
     var tiles = new byte[cells * 32];
     var tileBanks = new byte[cells];
     var packedPalette = new byte[banks * 18];
@@ -80,22 +80,25 @@ public sealed class SgaVideoEncoder : IVideoCodecEncoder<SgaVideoEncoder> {
         }
     }
 
-    var length = (16 + tiles.Length + packedPalette.Length + mapLength + 1) & ~1;
+    var payloadLength = (tiles.Length + packedPalette.Length + mapLength + 1) & ~1;
     byte[] data;
-    if (length - 4 <= ushort.MaxValue) {
-      data = new byte[length];
-      data[0] = 0xC6;
+    if (12 + payloadLength - 4 <= ushort.MaxValue) {
+      var raw = new byte[payloadLength];
+      tiles.CopyTo(raw, 0);
+      packedPalette.CopyTo(raw, tiles.Length);
+      var map = raw.AsSpan(tiles.Length + packedPalette.Length, mapLength);
+      for (var cell = 0; cell < cells; ++cell)
+        for (var bit = 0; bit < bankBits; ++bit)
+          if ((tileBanks[cell] & (1 << (bankBits - 1 - bit))) != 0)
+            _SetBit(map, cell * bankBits + bit);
+
+      var compressed = payloadLength <= 65536 - 12 ? _Compress(raw) : null;
+      var useCompressed = compressed != null && compressed.Length < raw.Length;
+      var payload = useCompressed ? compressed! : raw;
+      data = new byte[12 + payload.Length];
+      data[0] = useCompressed ? (byte)0xC6 : (byte)0xC1;
       data[8] = 4;
-      data[12] = 0x80; // first reference is zero: remaining bytes are literal
-      tiles.CopyTo(data, 16);
-      var paletteOffset = 16 + tiles.Length;
-      packedPalette.CopyTo(data, paletteOffset);
-      var mapOffset = paletteOffset + packedPalette.Length;
-      if (mapLength != 0)
-        for (var cell = 0; cell < cells; ++cell)
-          for (var bit = 0; bit < bankBits; ++bit)
-            if ((tileBanks[cell] & (1 << (bankBits - 1 - bit))) != 0)
-              _SetBit(data.AsSpan(mapOffset, mapLength), cell * bankBits + bit);
+      payload.CopyTo(data, 12);
     } else
       data = _EncodeMapped(tiles, tileBanks, packedPalette);
 
@@ -106,6 +109,69 @@ public sealed class SgaVideoEncoder : IVideoCodecEncoder<SgaVideoEncoder> {
 
     packet = new(this._stream.Index, data, presentationTimestamp, presentationTimestamp, IsKeyFrame: true);
     return true;
+  }
+
+  private static byte[]? _Compress(ReadOnlySpan<byte> raw) {
+    // Latest matching two-byte prefix, bounded to the 13-bit byte displacement.
+    // A reference costs a word, so only use it for four or more bytes.
+    var last = new int[4096];
+    var result = new byte[raw.Length];
+    var input = 0;
+    var output = 0;
+
+    static int Hash(ReadOnlySpan<byte> bytes, int position) =>
+      (bytes[position] * 257 + bytes[position + 1]) & 4095;
+
+    while (true) {
+      if (result.Length - output < 2)
+        return null;
+      var flagPosition = output;
+      output += 2;
+      ushort flags = 0;
+
+      for (var bit = 15; bit >= 0; --bit) {
+        // Keep a literal tail, including the last two bytes, so the reference
+        // decoder never has to read a literal at its exact output-buffer limit.
+        if (raw.Length - input <= 2) {
+          if (result.Length - output < 2 + raw.Length - input)
+            return null;
+          flags |= (ushort)(1 << bit);
+          output += 2; // zero reference terminator
+          raw[input..].CopyTo(result.AsSpan(output));
+          output += raw.Length - input;
+          BinaryPrimitives.WriteUInt16BigEndian(result.AsSpan(flagPosition), flags);
+          return result.AsSpan(0, output).ToArray();
+        }
+
+        if (result.Length - output < 2)
+          return null;
+        var candidate = last[Hash(raw, input)] - 1;
+        var distance = input - candidate;
+        var count = 0;
+        if (candidate >= 0 && distance is > 0 and <= 8191) {
+          var limit = Math.Min(14, raw.Length - input - 2);
+          while (count < limit && raw[input + count] == raw[candidate + count])
+            ++count;
+          count &= ~1;
+        }
+
+        if (count >= 4) {
+          flags |= (ushort)(1 << bit);
+          BinaryPrimitives.WriteUInt16BigEndian(result.AsSpan(output), (ushort)(((count / 2) << 13) | distance));
+        } else {
+          count = 2;
+          raw.Slice(input, 2).CopyTo(result.AsSpan(output));
+        }
+
+        output += 2;
+        for (var i = 0; i < count; ++i)
+          if (input + i + 1 < raw.Length)
+            last[Hash(raw, input + i)] = input + i + 1;
+        input += count;
+      }
+
+      BinaryPrimitives.WriteUInt16BigEndian(result.AsSpan(flagPosition), flags);
+    }
   }
 
   private static byte[] _EncodeMapped(byte[] tiles, byte[] banks, byte[] palette) {
