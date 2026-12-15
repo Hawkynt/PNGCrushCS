@@ -12,7 +12,7 @@ public sealed class HafContainerTests {
   // GIF codes clear, literal zero, end, packed least-significant bit first.
   // The compressed picture is a framing fixture, not a complete 320x120 raster.
   private static byte[] _Body(byte palette) {
-    var body = new byte[775];
+    var body = new byte[776];
     body[0] = palette;
     body[768] = 8;
     new byte[] { 4, 0, 1, 4, 4, 0, 0x3B }.CopyTo(body, 769);
@@ -22,7 +22,7 @@ public sealed class HafContainerTests {
   private static byte[] _File() {
     var first = _Body(12);
     var second = _Body(24);
-    return [2, 0, 0, 3, 5, 0, 7, 3, ..first, 7, 3, ..second];
+    return [2, 0, 0, 3, 5, 0, 8, 3, ..first, 8, 3, ..second];
   }
 
   [Test]
