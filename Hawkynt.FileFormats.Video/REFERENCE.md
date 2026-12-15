@@ -10898,3 +10898,8 @@ Writes coded packets into one container and returns the finished file.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
+
+
+### Manic Karts AMF provenance
+
+`FileFormat.Amf.AmfContainer`, `AmfWriter` and `FileFormat.Codecs.AmfVideoDecoder` implement the [AMF wire contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/amf-format.md). Sample corpus: https://samples.mplayerhq.hu/game-formats/amf/. Independent oracle candidate: https://nihav.org/game_tool.html (GPL-3.0; no code reused). No measured conformance claim yet.
