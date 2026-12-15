@@ -22,14 +22,19 @@ public sealed class SmaContainer : IVideoContainerReader<SmaContainer> {
     this.FrameCount = count;
   }
 
+  /// <summary>The original file buffer, including header, frame table and coded payloads.</summary>
   public ReadOnlyMemory<byte> Data { get; }
+  /// <summary>Width declared by the animation header, in pixels.</summary>
   public int Width { get; }
+  /// <summary>Height declared by the animation header, in pixels.</summary>
   public int Height { get; }
+  /// <summary>Number of frame records, validated against the body length.</summary>
   public int FrameCount { get; }
 
   public static string PrimaryExtension => ".sma";
   public static string[] FileExtensions => [".sma"];
 
+  /// <summary>Checks version, dimensions and the portion of the frame table present in a probe prefix.</summary>
   public static bool? MatchesSignature(ReadOnlySpan<byte> header) {
     if (header.Length < _HEADER_SIZE + _RECORD_SIZE || header[0] != 0x10
         || BinaryPrimitives.ReadUInt16LittleEndian(header[1..]) != 1
@@ -56,6 +61,7 @@ public sealed class SmaContainer : IVideoContainerReader<SmaContainer> {
 
   public static SmaContainer FromSpan(ReadOnlySpan<byte> data) => _Open(data.ToArray());
 
+  /// <summary>Opens the caller's array without copying it; the caller must not modify the array.</summary>
   public static SmaContainer FromBytes(byte[] data) {
     ArgumentNullException.ThrowIfNull(data);
     return _Open(data);
@@ -80,6 +86,7 @@ public sealed class SmaContainer : IVideoContainerReader<SmaContainer> {
     }];
   }
 
+  /// <summary>Enumerates every indexed payload in storage order, including skip modes, without copying.</summary>
   public static IEnumerable<CodedPacket> ReadPackets(SmaContainer container) {
     ArgumentNullException.ThrowIfNull(container);
     var data = container.Data;
