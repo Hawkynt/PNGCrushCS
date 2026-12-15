@@ -19,6 +19,16 @@ Picture extent including word lookahead is 4 * ceil((consumed bits + 24)/32). Th
 - Given missing tables, invalid pointers, invalid dimensions or truncated syntax, refuse by name without changing state.
 - Given native YUV410 input with constant representable planes, encode an independent intra picture that decodes to exactly those planes. Other layouts are refused.
 
+## Recovered Pooh HQ cartridge
+
+Only the layout in mobipeg's [demuxer](https://github.com/quatric/mobipeg/blob/master/libavformat/caimanspro.c) and recovery notes is claimed. At 0xc4b0 are 87 ascending LE u32 offsets relative to 0xc768; at 0xc610 are 86 cumulative presentation ticks. The first offset is 16 and the first tick is 60. Video begins at 0xc778 and the final picture ends at 0x147354; the opaque terminal record ends at 0x1473e1. Audio begins there and runs to EOF. The original source ROM and resident image are retained in CodecPrivateData (ROM image is also the required mux template). No new executable is generated.
+
+Walk the video chunks with the codec's syntax-only picture extent parser: a chunk contains multiple pictures, and each starts at the preceding picture's word-lookahead boundary. No pixel reconstruction during demux. Assign successive ticks within each chunk, resyncing to the previous table entry at each new chunk; actual hold times within a chunk are unknown. Video time base is 256*0x1555 / 16777216. Audio is mono modified IMA ADPCM, 7884 Hz nominal, exact time base 2128 / 16777216, with 512-byte packets (1024 samples) except the last. Preserve bytes of terminal record, prefix and offset tables.
+
+A template writer accepts the original number of pictures with identical individual byte extents and exactly the original audio byte count. Validate each replacement's syntax, geometry and key status; do not resize chunks or pretend to know the player's other seek state. An unchanged packet copy reproduces the original ROM. A newly encoded picture with a different extent is refused by name. Consequently general Pro ROM transcoding remains unavailable; elementary packet encoding is supported independently.
+
+Given a synthetic cartridge with the recovered table layout and valid picture boundaries, detect and demux one packet per picture, then write it back without changing any bytes. Reject overlapping/truncated offsets, invalid picture extents, unsupported template revisions, missing tables, incomplete audio or replacement length changes.
+
 ## Remaining integration and validation
 
-The recovered Pro ROM has seek-table chunks containing multiple pictures without length fields. Integrating a syntax-only packet boundary walk and template-based ROM output is distinct from this picture codec. The real sample's presentation hold timing is not fully recovered. The Pro audio kernel is shared with 2.2 but the repository currently only exposes compressed audio packets. Full-ROM/hardware oracle comparison and all build/test results remain unverified.
+The recovered Pro ROM's presentation hold timing is not fully recovered. Other ROM layouts, Pro replacement pictures of different sizes, and audio encoding/decoding are not supported. The Pro audio kernel is shared with 2.2 but the repository currently only exposes compressed audio packets. Full-ROM/hardware oracle comparison and all build/test results remain unverified.
