@@ -10898,3 +10898,7 @@ Writes coded packets into one container and returns the finished file.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
+
+### Namespace `FileFormat.Cyclemania`
+
+`CyclemaniaContainer` opens same-stem HED/COL/FRM/VID files or the private transport envelope returned by `ReadSelfContained`. `CyclemaniaWriter.FinishFiles` emits a native indexed quartet; `Finish` returns the transport envelope. `CyclemaniaRle.Apply` applies documented palette-index commands to a caller-supplied raster. See [the specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Cyclemania/SPEC.md) for wire assumptions and verification limits. No external oracle result is claimed.
