@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
 using FileFormat.Core;
 using static FileFormat.Codecs.CaimansProSyntax;
 
@@ -22,16 +23,20 @@ public sealed class CaimansProVideoEncoder : IVideoCodecEncoder<CaimansProVideoE
     this._mode = _FlatMode(syntax);
     var values = new Code[256];
 
-    // Every region has a fixed lookup width. Visit its distinct table entries,
-    // derive a prefix from the stated code length, and check its zero-padded lookup.
-    for (uint i = 0x25; i < 256; ++i)
-      _Add(syntax, values, i << 24);
-    for (uint i = 0x0d; i < 0x94; ++i)
-      _Add(syntax, values, i << 22);
-    for (uint i = 1; i < 0xd0; ++i)
-      _Add(syntax, values, i << 18);
+    // Each lookup region is constant between consecutive boundaries. Validate
+    // every boundary covered by an inverse code, not just its endpoints: ROM
+    // tables are supplied by the caller and can contain inconsistent entries.
+    var boundaries = new List<uint>();
     for (uint i = 0; i < 64; ++i)
-      _Add(syntax, values, i << 12);
+      boundaries.Add(i << 12);
+    for (uint i = 1; i < 0xd0; ++i)
+      boundaries.Add(i << 18);
+    for (uint i = 0x0d; i < 0x94; ++i)
+      boundaries.Add(i << 22);
+    for (uint i = 0x25; i < 256; ++i)
+      boundaries.Add(i << 24);
+    foreach (var look in boundaries)
+      _Add(syntax, values, look, boundaries);
 
     for (var value = 0; value < this._nearest.Length; ++value) {
       var best = 256;
@@ -119,7 +124,7 @@ public sealed class CaimansProVideoEncoder : IVideoCodecEncoder<CaimansProVideoE
     throw new NotSupportedException("Caimans Pro ROM has no flat root-mode VLC.");
   }
 
-  private static void _Add(CaimansProSyntax syntax, Span<Code> values, uint look) {
+  private static void _Add(CaimansProSyntax syntax, Span<Code> values, uint look, List<uint> boundaries) {
     var (value, length) = syntax.Value(true, look);
     if ((uint)value > 255 || length is < 1 or > 24)
       return;
@@ -129,6 +134,14 @@ public sealed class CaimansProVideoEncoder : IVideoCodecEncoder<CaimansProVideoE
     // A code must resolve identically for any following bits.
     if (syntax.Value(true, first) != (value, length) || syntax.Value(true, last) != (value, length))
       return;
+    foreach (var boundary in boundaries) {
+      if (boundary <= first)
+        continue;
+      if (boundary > last)
+        break;
+      if (syntax.Value(true, boundary) != (value, length))
+        return;
+    }
     if (values[value].Length == 0 || length < values[value].Length)
       values[value] = new(code, length);
   }
