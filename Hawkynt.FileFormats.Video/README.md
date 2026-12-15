@@ -102,10 +102,13 @@ quietly come to mean "some of it". How each codec was measured is in
 | [ARMovie/RPL](https://wiki.multimedia.cx/index.php/ARMovie) | `Rpl` | `.rpl` | ✅ | ✅ | none | [MultimediaWiki ARMovie](https://wiki.multimedia.cx/index.php/ARMovie) |
 | [Loki SMJPEG](https://wiki.multimedia.cx/index.php/SMJPEG) | `Smjpeg` | `.smj`, `.smjpeg`, `.mjpg` | ✅ | ✅ | ffmpeg | [MultimediaWiki SMJPEG](https://wiki.multimedia.cx/index.php/SMJPEG) |
 | [Sega FILM / CPK](https://wiki.multimedia.cx/index.php/Sega_FILM) | `SegaFilm` | `.cpk`, `.cak`, `.film` | ✅ | ✅ | ffmpeg | [MultimediaWiki Sega FILM](https://wiki.multimedia.cx/index.php/Sega_FILM) |
+| [Metal Gear Solid: The Twin Snakes VP3](https://wiki.multimedia.cx/index.php/Metal_Gear_Solid_VP3) | `MgsVp3` | `.vp3` | ✅ | — | — | [FFmpeg mgsts](https://www.ffmpeg.org/doxygen/trunk/mgsts_8c_source.html) |
 | [MTV (Chinese MP4 player)](https://wiki.multimedia.cx/index.php/MTV) | `MtvVideo` | `.mtv` | ✅ | ✅ | ffmpeg | [MultimediaWiki MTV](https://wiki.multimedia.cx/index.php/MTV) |
 | [NC camera feed](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/ncdec.c) | `NcVideo` | `.v` | ✅ | ✅ | ffmpeg | [FFmpeg `ncdec.c`](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/ncdec.c) |
 | [TechnoTrend PVA](https://wiki.multimedia.cx/index.php/PVA) | `Pva` | `.pva` | ✅ | ✅ | ffmpeg | [MultimediaWiki PVA](https://wiki.multimedia.cx/index.php/PVA) |
 | [Material eXchange Format (MXF)](https://en.wikipedia.org/wiki/Material_Exchange_Format) | `Mxf` | `.mxf` | ✅ | ✅ | ffmpeg | [MultimediaWiki MXF](https://wiki.multimedia.cx/index.php/MXF) / [LoC FDD MXF](https://www.loc.gov/preservation/digital/formats/fdd/fdd000013.shtml) |
+
+MGSTS (`.vp3`) is read-only as specified in issue #1320: no consumer for newly authored game movies is known. Archive extraction and proprietary unknown header fields are outside the extracted-movie reader; unknown codec tags are demuxed without a decoder. [Container specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/MgsVp3/SPEC.md).
 
 **Oracle** names the program outside this repository that has read a file this container's muxer
 wrote — [ffmpeg](https://ffmpeg.org/) throughout. `none` means nothing but this package's own

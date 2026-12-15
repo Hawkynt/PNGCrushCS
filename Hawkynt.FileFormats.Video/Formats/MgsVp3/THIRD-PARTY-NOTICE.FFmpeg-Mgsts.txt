@@ -1,0 +1,9 @@
+Metal Gear Solid: The Twin Snakes demuxer reference
+FFmpeg libavformat/mgsts.c
+Copyright (c) 2012 Paul B Mahol
+https://www.ffmpeg.org/doxygen/trunk/mgsts_8c_source.html
+
+The upstream demuxer is licensed under the GNU Lesser General Public License,
+version 2.1 or (at your option) any later version. Its chunk and header handling
+informs this managed adaptation. The package is licensed LGPL-3.0-or-later.
+No FFmpeg runtime dependency is introduced.
