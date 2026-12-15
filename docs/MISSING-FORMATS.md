@@ -1095,13 +1095,13 @@ Cinema/phone camera raw video codecs and containers. Tracked in [#528](https://g
 | Apple ProRes RAW | Codec | `.mov` | decode + encode | missing | medium | [#1550](https://github.com/Hawkynt/PNGCrushCS/issues/1550) |
 | Blackmagic RAW codec | Codec | `.braw` | decode + encode | missing | medium | [#1552](https://github.com/Hawkynt/PNGCrushCS/issues/1552) |
 | REDCODE RAW | Codec | `.r3d` | decode + encode | missing | medium | [#1554](https://github.com/Hawkynt/PNGCrushCS/issues/1554) |
-| Blackmagic RAW (.braw) | Container | `.braw` | demux + mux | missing | medium | [#1551](https://github.com/Hawkynt/PNGCrushCS/issues/1551) |
+| Blackmagic RAW (.braw) | Container | `.braw` | demux + mux | partial (read-only; camera verification pending) | medium | [#1551](https://github.com/Hawkynt/PNGCrushCS/issues/1551) |
 | RED R3D (REDCODE RAW container) | Container | `.r3d`, `.rdc` | demux + mux | missing | medium | [#1553](https://github.com/Hawkynt/PNGCrushCS/issues/1553) |
 | ARRIRAW / ARRIRAW HDE | Codec | `.ari`, `.arx` | decode + encode | missing | low | [#1556](https://github.com/Hawkynt/PNGCrushCS/issues/1556) |
 | Canon Cinema RAW Light | Codec | `.crm` | decode + encode | missing | low | [#1557](https://github.com/Hawkynt/PNGCrushCS/issues/1557) |
 | Sony X-OCN (eXtended tonal range Original Camera Negative) | Codec | `.mxf` | decode + encode | missing | low | [#1561](https://github.com/Hawkynt/PNGCrushCS/issues/1561) |
 | ARRIRAW (.ari frame files / .arx / ARRIRAW in MXF) | Container | `.ari`, `.arx` | demux + mux | missing | low | [#1555](https://github.com/Hawkynt/PNGCrushCS/issues/1555) |
-| Canon Cinema RAW Light (.crm) | Container | `.crm`, `.rmf` | demux + mux | missing | low | [#1558](https://github.com/Hawkynt/PNGCrushCS/issues/1558) |
+| Canon Cinema RAW Light (.crm) | Container | `.crm`, `.rmf` | demux + mux | partial (CRM demux; RMF and validation pending) | low | [#1558](https://github.com/Hawkynt/PNGCrushCS/issues/1558) |
 | Magic Lantern Video (MLV) | Container | `.mlv`, `.m00`, `.m01` | demux + mux | missing | low | [#1559](https://github.com/Hawkynt/PNGCrushCS/issues/1559) |
 | MotionCam RAW (.mcraw) | Container | `.mcraw` | demux + mux | missing | low | [#1560](https://github.com/Hawkynt/PNGCrushCS/issues/1560) |
 
