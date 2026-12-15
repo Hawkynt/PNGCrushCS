@@ -6105,3 +6105,8 @@ Raw pixel handling additionally uses the vendor P10 linearization table (release
 Set `CINE_SAMPLES` to the complete camera recordings in the FFmpeg sample corpus (leave the explicitly truncated samples out). `CineRealSampleOracleTests` compares stream geometry, time base, frame count, packet flags, timestamps and SHA-256 payload hashes with ffprobe, and packet-copy preservation of annotations and camera timing tags. FFprobe does not expose the original Cine trigger TIME64 or exposure tags, so these are checked through lossless remux, not claimed as externally measured. The test is opt-in and has not run yet.
 
 Independent header-layout experiment (not a compiled C# test): FFmpeg 7.1.5 accepted equivalent generated 32×16, three-frame Cine files for gray8, gray16le, GBRG8 and RGGB16LE and returned every native byte unchanged. It refused CFA values 5 and 6; FFmpeg n8.0 supports those two phases, so their oracle tests are inconclusive on recognized older releases. The real-file harness now compares every unpacked frame in its native pixel format and includes an opt-in FATE packet checksum (0x8555ed33, FFmpeg tests/ref/fate/cine-demux, initial Adler-32 value 1). The FATE sample could not be downloaded; the FATE and full real-file tests have not yet been executed.
+
+
+### Auravision Aura 2
+
+Rung 1: FFmpeg `libavcodec/aura.c` (LGPL-2.1-or-later). Its per-packet signed table at offset 16, row seeds and modulo-256 reconstruction define the native planar output. The uniform-grid writer bounds native sample error by 15; the AVI oracle fixture compares three grid-aligned frames exactly. No executed oracle result or real-file measurement is claimed. Both AVI samples listed at https://samples.ffmpeg.org/V-codecs/AUR2/ remain to be compared frame-exactly.
