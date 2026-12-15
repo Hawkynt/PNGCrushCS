@@ -56,7 +56,8 @@ public sealed class Ubb2Container : IVideoContainerReader<Ubb2Container> {
   public static IReadOnlyList<MediaStreamInfo> Streams(Ubb2Container container) {
     ArgumentNullException.ThrowIfNull(container);
     var header = container._data.Span;
-    var hasAudio = container._HasAudio();
+    var audioChannels = container._ProbeAudioChannels();
+    var hasAudio = audioChannels >= 0;
     var video = new MediaStreamInfo {
       Index = 0,
       Kind = MediaStreamKind.Video,
@@ -70,11 +71,11 @@ public sealed class Ubb2Container : IVideoContainerReader<Ubb2Container> {
       ContainerPrivateData = container._data[..HeaderSize],
     };
     return hasAudio
-      ? [video, new() { Index = 1, Kind = MediaStreamKind.Audio, Codec = AudioCodec, SampleRate = 22050 }]
+      ? [video, new() { Index = 1, Kind = MediaStreamKind.Audio, Codec = AudioCodec, SampleRate = 22050, Channels = audioChannels, BitsPerSample = audioChannels == 0 ? 0 : 16 }]
       : [video];
   }
 
-  private bool _HasAudio() {
+  private int _ProbeAudioChannels() {
     // Headers can misstate audio presence. Scan child headers only, without allocating packet
     // descriptors; the actual packet walk reports damage encountered along the way.
     try {
@@ -84,22 +85,23 @@ public sealed class Ubb2Container : IVideoContainerReader<Ubb2Container> {
         if (size == 0)
           break;
         var limit = at + size;
-        var found = false;
+        var channels = -1;
         for (var child = at + 4; child < limit;) {
           var chunk = span[child..limit];
           var length = _ChildSize(chunk);
-          found |= StreamFor(chunk.Slice(4, 2)) == 1;
+          if (channels < 0 && StreamFor(chunk.Slice(4, 2)) == 1)
+            channels = length < 8 + 512 ? 0 : length > 8 + 512 + 2646 ? 2 : 1;
           child += length;
         }
-        if (found)
-          return true;
+        if (channels >= 0)
+          return channels;
         at = limit;
       }
     } catch (InvalidDataException) {
     } catch (NotSupportedException) {
     }
 
-    return false;
+    return -1;
   }
 
   public static VideoMetadata Metadata(Ubb2Container container) {
