@@ -21,3 +21,7 @@ VAUD uses a little-endian bit prefix: low four bits encode the number of followi
 - Given a malformed chunk or length crossing its parent, when reached, then reject with InvalidDataException; opening a valid header does not walk frame payloads.
 - Given VID1 video, when asked to decode, then the registry refuses VID1 by name until the proprietary codec is implemented; saving as VID1 is unsupported by design.
 - Given a known audio tag, when demuxed, then its codec identity and available configuration are retained; unsupported codecs are not misrepresented as MPEG-2.
+
+## Verification procedure
+
+Set `VID1_FFPROBE` to an ffprobe executable built from librempeg with VID1 enabled. Run the ExternalTool test `LibrempegReadsTheSameRawPcmPackets` against the generated Xbox PCM file. Set `VID1_SAMPLES` to a directory of legally obtained .vid files to run the opt-in Regression test `RealVid1CorpusMatchesLibrempegRawPacketBoundaries`. Both compare stream geometry and the ordered SHA-256 packet hashes with librempeg, with codec parsing disabled because librempeg identifies the proprietary picture stream as MPEG-2. These checks do not compare codec-derived timestamps, flags, decoded pictures or samples. No external run is claimed until these tests have actually been executed.
