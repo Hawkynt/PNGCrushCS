@@ -33,6 +33,10 @@ public sealed class AuraVideoDecoderTests {
     Assert.That(planes[0], Is.EqualTo(new byte[] { 32, 37, 42, 35, 40, 45, 38, 43, 48, 48, 48, 48, 48, 48, 48, 48 }));
     Assert.That(planes[1], Is.EqualTo(new byte[] { 128, 144, 64, 64 }));
     Assert.That(planes[2], Is.EqualTo(new byte[] { 144, 128, 80, 80 }));
+    var cyuv = (byte[])data.Clone();
+    data.AsSpan(16, 16).CopyTo(cyuv.AsSpan(0, 16));
+    data.AsSpan(32, 16).CopyTo(cyuv.AsSpan(16, 16));
+    Assert.That(CreativeYuvVideoDecoder.Create(Stream(8, 2)).DecodeCodedPlanes(cyuv), Is.EqualTo(planes));
     Assert.That(decoder.TryDecode(new(0, data), out var frame), Is.True);
     Assert.That(frame.PixelData.Length, Is.EqualTo(48));
   }
@@ -52,6 +56,21 @@ public sealed class AuraVideoDecoderTests {
   public void IncompleteGroupsAreRefused(int width) {
     Assert.Throws<NotSupportedException>(() => AuraVideoDecoder.Create(Stream(width, 1)));
     Assert.Throws<NotSupportedException>(() => AuraVideoEncoder.Create(Stream(width, 1)));
+  }
+
+  [Test]
+  public void CaseInsensitiveRegistryAndModuloWrap() {
+    var stream = Stream(4, 1);
+    var lower = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("aura"),
+      Width = 4, Height = 1,
+    };
+    Assert.That(VideoFormatRegistry.CreateDecoder(lower), Is.TypeOf<AuraVideoDecoder>());
+    Assert.That(VideoFormatRegistry.CreateEncoder(stream), Is.TypeOf<AuraVideoEncoder>());
+    var data = new byte[51];
+    data[17] = 240;
+    data[49] = 1;
+    Assert.That(AuraVideoDecoder.Create(stream).DecodeCodedPlanes(data)[0], Is.EqualTo(new byte[] { 0, 240, 240, 240 }));
   }
 
   [Test]
@@ -116,5 +135,50 @@ public sealed class AuraVideoEncoderTests {
     } finally {
       File.Delete(path);
     }
+  }
+}
+
+
+/// <summary>Compares the published AURA recordings at their native sample layout.</summary>
+[TestFixture]
+public sealed class AuraRealSampleOracleTests {
+
+  [TestCase("SOUVIDEO.AVI")]
+  [TestCase("fc3drift.avi")]
+  [TestCase("mg02.avi")]
+  [TestCase("rx7.avi")]
+  [Category("Conformance")]
+  public void PublishedSampleMatchesFFmpeg(string name) {
+    var directory = Environment.GetEnvironmentVariable("AURA_SAMPLE_DIR");
+    if (string.IsNullOrWhiteSpace(directory))
+      Assert.Inconclusive("Set AURA_SAMPLE_DIR to the files at https://samples.ffmpeg.org/V-codecs/AURA/.");
+    var path = Path.Combine(directory!, name);
+    if (!File.Exists(path))
+      Assert.Inconclusive($"Missing AURA sample: {path}");
+    FFmpegOracle.RequireAvailable();
+
+    var bytes = File.ReadAllBytes(path);
+    var stream = VideoFormatRegistry.ReadStreams(bytes).First(s => AuraVideoDecoder.Accepts(s));
+    var decoder = AuraVideoDecoder.Create(stream);
+    var packets = VideoFormatRegistry.ReadPackets(bytes, stream.Index).Where(static p => !p.Data.IsEmpty).ToArray();
+    Assert.That(packets, Is.Not.Empty);
+    var n = checked(stream.Width * stream.Height);
+    var codedBytes = 48 + n * 3 / 4;
+    var isCoded = packets.All(p => p.Data.Length == codedBytes);
+    var isRaw = packets.All(p => p.Data.Length == n * 2);
+    Assert.That(isCoded || isRaw, Is.True, "Mixed packet layouts need a per-packet native oracle comparison.");
+    using var expected = new MemoryStream();
+    foreach (var packet in packets) {
+      if (isCoded) {
+        foreach (var plane in decoder.DecodeCodedPlanes(packet.Data.Span))
+          expected.Write(plane);
+      } else {
+        expected.Write(CreativeYuvVideoDecoder.Create(stream).DecodePackedSamples(packet.Data.Span));
+      }
+    }
+    var (decoded, output, raw) = FFmpegOracle.TryDecodePicturesAs(path, stream.Width, stream.Height,
+      packets.Length, isCoded ? "yuv411p" : "uyvy422", isCoded ? n * 3 / 2 : n * 2);
+    Assert.That(decoded, Is.True, output);
+    Assert.That(raw, Is.EqualTo(expected.ToArray()));
   }
 }
