@@ -32,15 +32,12 @@ public sealed class Hnm4Writer : IVideoContainerWriter<Hnm4Writer> {
       throw new NotSupportedException("HNM4 packet copying requires an original HNM4 header.");
     this._audio = streams.Count == 2;
     if (this._audio && (streams[1].Index != 1 || streams[1].Kind != MediaStreamKind.Audio ||
-        streams[1].Codec != Hnm4Container.AudioCodec || streams[1].Channels is <= 0 or > ushort.MaxValue ||
-        streams[1].BitsPerSample is < 0 or > ushort.MaxValue))
+        streams[1].Codec != Hnm4Container.AudioCodec || streams[1].TimeBase != new Rational(1, 24)))
       throw new NotSupportedException("HNM4 supports only its original HNMS sound stream.");
     var header = video.ContainerPrivateData.ToArray();
     BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(8), (ushort)video.Width);
     BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(10), (ushort)video.Height);
     BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(20), 0);
-    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(24), this._audio ? (ushort)streams[1].BitsPerSample : (ushort)0);
-    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(26), this._audio ? (ushort)streams[1].Channels : (ushort)0);
     this._output.Write(header);
   }
 
