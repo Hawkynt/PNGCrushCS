@@ -1,0 +1,35 @@
+# Caimans 2.2 GBA video packet contract (#1429)
+
+This is the video elementary-packet contract recovered in [mobipeg's Caimans 2.2 decoder](https://github.com/quatric/mobipeg/blob/master/libavcodec/caimans22dec.c) and [encoder](https://github.com/quatric/mobipeg/blob/master/libavcodec/caimans22enc.c). See the [vendor's 2.x demos](https://www.caimans.net/gbavideo/demos2.shtml) and [MultimediaWiki](https://wiki.multimedia.cx/index.php/Caimans_Video_Codec_For_GBA). The fork's [license](https://github.com/quatric/mobipeg/blob/master/LICENSE.md) places default code under LGPL-2.1-or-later. The encoder has an explicit LGPL notice; the decoder names the FFmpeg developers. The Pro generation is a different syntax.
+
+## Stream and picture
+
+Use the explicit internal textual codec identifier `caimans22`; no AVI/MOV FourCC is known or assigned. The GBA screen is 240 by 160, with the coded rectangle starting at row 28. Its width is 240 and its coded height is a multiple of four no greater than 132. The writer uses the demonstrated 104-row rectangle. The decoded GBA colour word has red in bits 0–4, green in 5–9 and blue in 10–14. Expose BGR24 by replicating the high five bits (v << 3 | v >> 2). There is no alpha.
+
+## Packet
+
+A packet is one record, excluding the ROM's eight-byte inter-record spacer. It begins with a 22-byte header. Bytes 1–3 are the big-endian total record length; byte 11 is 0x10 for intra or 0x11 for inter. The little-endian word at offset 12 gives the subrecord region length including 12 bytes before the first subrecord; offset 18 gives coded height, offset 20 coded width. Subrecords start at offset 22; each has a little-endian tag and total length (including its four-byte header). The region ends at 10 + the word at offset 12. Other header fields emitted by the reference writer: byte 0 is 0/1 for intra/inter, LE width and coded height at 4/6, byte 8 is 1, bytes 9–10 and 14–17 zero.
+
+Two persistent 256-entry codebooks contain six-byte entries: four unsigned luminances and two signed chroma differences d1, d2. Red = Y + 2*d2; green = Y - d2 - ((d1+1)>>1); blue = Y + 2*d1. Round to five bits with thresholds 2 and 5 for the alternating dither: clamp to [0,31]; round up from the multiple of eight if its remainder exceeds the threshold.
+
+- 0x2000/0x2200 replace consecutive complex/simple entries from slot zero. 0x2100/0x2300 use LE 32-bit masks, high bit first, followed by six-byte replacements for the set bits, across consecutive groups of 32 slots.
+- 0x3200/0x8200: one simple index per 4x4 tile, raster order. Each luminance fills a 2x2 quadrant with alternating dither.
+- 0x3000/0x8000: interleaved LE 32-bit flag words, MSB first. Zero selects one simple index; one selects four complex indices (one per 2x2 quadrant, each with four independent luminances).
+- 0x3100/0x8100: a zero flag skips a tile, a one consumes another flag selecting simple (zero) or complex (one). A flag word is fetched only when the current 32 bits are exhausted, from the shared payload cursor.
+- Intra clears codebooks and screen; inter preserves both. Empty packets repeat only an existing picture. Reject truncated fields, unsupported record types, unknown subrecords and invalid geometry; a failed packet must not change the previous picture or codebooks. An omitted trailing raster is permitted to leave tiles unchanged, as the reference reader does at a complete mask boundary.
+
+## Initial encoder
+
+Use the same packet contract, independently generated simple entries with a bounded 256-entry palette and a complete 0x3200 raster; write every picture as an intra record. Quantisation is lossy (4x4 shared chroma and 2x2 shared luminance, further reduced to 256 entries and five-bit channels). No general per-channel error bound smaller than 255 is claimed; solid neutral black and white are exact. Input is tightly packed BGR24 or RGB24 at 240x160; the letterbox rows are discarded. No Pro writing, ROM template/muxing, audio or invented AVI/MOV tags are included in this initial packet implementation.
+
+## Observable behaviour
+
+- Given a dense simple codebook and raster, when decoding, then the four quadrants use their independent luminances, with alternating dither and black letterbox.
+- Given a dense complex codebook and a mixed raster, then four independent complex cells paint the four quadrants.
+- Given a sparse update and skip flags, then only selected cells and tiles change; a later intra resets state; empty repeats are independent snapshots.
+- Given a corrupt record, then it throws without changing previous state; a delta without a prior intra is rejected.
+- Given a 240x160 neutral black or white picture, when encoding and decoding, then the coded rectangle is exactly reproduced, the letterbox is black and the output is a self-contained key packet. Other geometry and pixel layouts are refused.
+
+## Evidence still required
+
+The above packet syntax is supported by source, not a local oracle run. Vendor ROMs and the fork's decoder/encoder have not been executed here. Pro decoding/writing, template-specific ROM demux/mux, audio, real-ROM frame comparisons and viewer integration remain outstanding. Do not mark the overall format complete until these are resolved; do not remove the missing-format entry.
