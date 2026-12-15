@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -159,6 +160,44 @@ public sealed class RplReaderTests {
     var packets = RplContainer.ReadPackets(container).ToArray();
     Assert.That(packets.Single(p => p.StreamIndex == 0).Data.ToArray(), Is.EqualTo(new byte[] { 1, 2, 3 }));
     Assert.That(packets.Single(p => p.StreamIndex == 1).Data.ToArray(), Is.EqualTo(new byte[] { 9, 9 }));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void Escape122SplitsLengthPrefixedFramesAndLeavesAudioSeparate() {
+    var first = _Escape122Frame([0, 0, 6]);
+    var second = _Escape122Frame([0, 0, 1]);
+    var file = _Build(8, 8, [_Chunk([.. first, .. second], [9, 8])],
+      videoFormat: 122, soundFormat: 1, sampleRate: 8000, framesPerChunk: 2);
+    var container = RplContainer.FromBytes(file);
+    var packets = RplContainer.ReadPackets(container).ToArray();
+    Assert.That(packets, Has.Length.EqualTo(3));
+    Assert.That(packets[0].Data.ToArray(), Is.EqualTo(first));
+    Assert.That(packets[1].Data.ToArray(), Is.EqualTo(second));
+    Assert.That(packets[0].IsKeyFrame, Is.True);
+    Assert.That(packets[1].IsKeyFrame, Is.False);
+    Assert.That(packets[1].PresentationTimestamp, Is.EqualTo(1));
+    Assert.That(packets[2].Data.ToArray(), Is.EqualTo(new byte[] { 9, 8 }));
+    Assert.That(packets[2].StreamIndex, Is.EqualTo(1));
+  }
+
+  [TestCase(0u)]
+  [TestCase(7u)]
+  [TestCase(uint.MaxValue)]
+  [Category("Unit")]
+  public void Escape122RefusesFrameLengthsOutsideTheChunk(uint length) {
+    var frame = _Escape122Frame([0, 0, 6]);
+    BinaryPrimitives.WriteUInt32LittleEndian(frame.AsSpan(4), length);
+    var container = RplContainer.FromBytes(_Build(8, 8, [_Chunk(frame)], videoFormat: 122));
+    Assert.Throws<InvalidDataException>(() => RplContainer.ReadPackets(container).ToArray());
+  }
+
+  private static byte[] _Escape122Frame(byte[] payload) {
+    var frame = new byte[8 + payload.Length];
+    BinaryPrimitives.WriteUInt32LittleEndian(frame, 0x116);
+    BinaryPrimitives.WriteUInt32LittleEndian(frame.AsSpan(4), (uint)frame.Length);
+    payload.CopyTo(frame, 8);
+    return frame;
   }
 
   // ============================================================================================
