@@ -18,8 +18,8 @@ public sealed class CfdfVideoDecoderTests {
     Assert.That(decoder.TryDecode(new(0, _Frame([4, 1, 2, 3, 4, 20, 19, 22, 7]), IsKeyFrame: true), out var first), Is.True);
     Assert.That(first.PixelData, Is.EqualTo(new byte[] { 1, 2, 3, 4, 1, 2, 7, 7 }));
     Assert.That(first.Palette![3], Is.EqualTo(0x33));
-    Assert.That(first.Palette[4], Is.EqualTo(0x22));
-    Assert.That(first.Palette[5], Is.EqualTo(0x11));
+    Assert.That(first.Palette![4], Is.EqualTo(0x22));
+    Assert.That(first.Palette![5], Is.EqualTo(0x11));
     Assert.That(decoder.TryDecode(new(0, _Frame([40, 56])), out var second), Is.True);
     Assert.That(second.PixelData, Is.EqualTo(new byte[] { 1, 2, 3, 4, 1, 2, 3, 4 }));
     Assert.That(first.PixelData, Is.EqualTo(new byte[] { 1, 2, 3, 4, 1, 2, 7, 7 }));

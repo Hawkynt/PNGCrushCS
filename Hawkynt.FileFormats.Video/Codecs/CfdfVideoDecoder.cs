@@ -62,7 +62,16 @@ public sealed class CfdfVideoDecoder : IVideoCodecDecoder<CfdfVideoDecoder> {
     var origin = 65536 + 4 * width;
     var canvas = !packet.IsKeyFrame && _reference != null && width == _codedWidth && height == _codedHeight
       ? (byte[])_reference.Clone() : new byte[65536 + (height + 8) * width];
-    _ReadRaster(bytes[pixelStart..], canvas, origin, width, height, _bigEndian);
+    var pixelEnd = bytes.Length;
+    if (_d5) {
+      var declaredEnd = BinaryPrimitives.ReadUInt32LittleEndian(bytes[0x18..]);
+      if (declaredEnd != 0) {
+        if (declaredEnd < pixelStart || declaredEnd > bytes.Length)
+          throw new InvalidDataException("CFDF D5 STEP pixel stream end is outside the resource.");
+        pixelEnd = (int)declaredEnd;
+      }
+    }
+    _ReadRaster(bytes[pixelStart..pixelEnd], canvas, origin, width, height, _bigEndian);
 
     var palette = _palette;
     byte[] visible;

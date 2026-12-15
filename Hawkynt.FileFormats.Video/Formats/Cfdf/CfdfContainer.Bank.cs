@@ -84,7 +84,7 @@ public sealed partial class CfdfContainer {
 
     if (order.Count != 0)
       _AddBankTrack(order.Select(id => sounds[id]), title, disk);
-    var diskIds = disk ? order.ToHashSet() : [];
+    var diskIds = disk ? order.ToHashSet() : new HashSet<int>();
     foreach (var (id, sound) in sounds)
       if (!diskIds.Contains(id))
         _AddBankTrack([sound], labels.TryGetValue(id, out var label) && label.Length != 0 ? label : $"Sound {id}", false);
