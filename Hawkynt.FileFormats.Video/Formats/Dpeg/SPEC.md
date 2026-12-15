@@ -1,7 +1,6 @@
 # DPEG (.dpg) container
 
-Scope: packet-level handling of the Escal Software game video format, not a
-tile decoder or the Nintendo DS Moonshell DPG format.
+Scope: packet-level handling of the Escal Software game video format, including the documented picture coding, not the Nintendo DS Moonshell DPG format.
 
 ## Evidence
 
@@ -68,8 +67,7 @@ header (video stream container private data), original five-byte record
 prefixes, and a zero trailer offset. Do not fabricate
 unrecovered footer/index fields or advertise a general-purpose encoder.
 Preserve original flags and coded bytes; refuse unsupported packet ordering,
-unknown flags or incompatible stream descriptions. No codec or viewer
-playback support is implied by demuxing.
+unknown flags or incompatible stream descriptions. No audio decoding or general-purpose writing is implied by demuxing.
 
 ## Observable behavior
 
@@ -84,5 +82,16 @@ playback support is implied by demuxing.
   audio/video order, flags and payloads survive.
 - Given a non-DPEG header or unsupported mode, then it is not guessed.
 
-Real-sample and NihAV comparisons, audio/video decoding, footer/index
-interpretation, actual time base, and viewer conversion remain unverified.
+Real-sample and NihAV comparisons, DPEG audio decoding, ambiguous picture modes,
+footer/index interpretation, actual time base, and viewer conversion remain unverified.
+
+## Picture decoding (documented subset)
+
+- An intra packet (key-frame flag) holds 256 RGB palette triples with six-bit VGA components, followed by raw palette indices, either full width or half width (each index repeated horizontally). The packet length distinguishes these two layouts. Expand a six-bit component to eight bits by repeating its top two bits. A later intra packet replaces the palette and reference picture atomically.
+- Inter pictures require an earlier intra picture and dimensions divisible by eight. Tiles are 8x8, visited left-to-right, top-to-bottom. Prediction reads the previous complete picture, never the partly decoded current one. The first three opcode classes use a signed 14-bit linear pixel displacement (big-endian two-byte word, low 14 bits).
+- Class 0 copies all 64 predicted pixels. Class 1 starts with a count of predicted pixels; each exhausted run is followed by one literal pixel and a new predicted run count. Class 2 alternates runs of predicted and literal pixels: at a transition read the next run count and emit the first pixel of the new kind immediately, then that many additional pixels. Follow the published run-count semantics, not an ordinary run-length convention.
+- Opcode FF reads 64 literal indices; CF reads 16 indices for a 4x4 tile, expanding each to a 2x2 square. C1 reads a signed 14-bit displacement and signed 16-bit big-endian delta, applies the delta to each predicted index and clamps to 0..255. C0 is a fill tile with one literal index (the source describes a fill; the operand width follows from the one-byte index).
+- C3 is refused: the source describes scaling a 4x4 tile by four, inconsistent with the 8x8 tile size. Other class-3 opcodes lack a sufficiently defined behavior and are refused. Out-of-range prediction, short data, trailing bytes, bad palette components, or inter before intra are errors. Failed packets must not change the previous picture or palette.
+- Output RGB24 in raster order; packet-copy data are not altered. No audio decoder is introduced.
+
+Given an intra palette and indices, decoding yields the corresponding RGB values. Given a later palette, it takes effect on that exact frame. Given motion, mixed literal runs, scaled tiles or clamped deltas, the result must match independently constructed indices. Given an ambiguous or truncated operation, reject without advancing the reference. These are synthetic expectations, not oracle-captured output.
