@@ -29,14 +29,17 @@ public sealed class Hnm4VideoDecoder : IVideoCodecDecoder<Hnm4VideoDecoder> {
     this._previous = new byte[width * height];
   }
 
+  /// <summary>The registered name for both HNM4 bitstream variants.</summary>
   public static string CodecName => "Cryo HNM4 video";
 
+  /// <summary>Recognizes the native HNM4 codec tag or FFmpeg codec identifier.</summary>
   public static bool Accepts(MediaStreamInfo stream) {
     ArgumentNullException.ThrowIfNull(stream);
     return stream.Kind == MediaStreamKind.Video &&
       (stream.Codec.EqualsIgnoringCase(_Tag) || string.Equals(stream.CodecId, "hnm4video", StringComparison.OrdinalIgnoreCase));
   }
 
+  /// <summary>Creates a decoder using the dimensions and explicit variant byte from the stream.</summary>
   public static Hnm4VideoDecoder Create(MediaStreamInfo stream) {
     ArgumentNullException.ThrowIfNull(stream);
     // The native header stores 16-bit dimensions; bound allocations to a practical image size.
@@ -55,6 +58,7 @@ public sealed class Hnm4VideoDecoder : IVideoCodecDecoder<Hnm4VideoDecoder> {
     return new(stream.Width, stream.Height, version == 0x4a);
   }
 
+  /// <summary>Applies a palette or picture chunk; palette-only packets produce no picture.</summary>
   public bool TryDecode(CodedPacket packet, out RawImage frame) {
     frame = null!;
     var data = packet.Data.Span;
@@ -91,6 +95,8 @@ public sealed class Hnm4VideoDecoder : IVideoCodecDecoder<Hnm4VideoDecoder> {
         this._current = this._previous;
         this._previous = target;
         break;
+      case 0x5649: // IV
+        throw new NotSupportedException("HNM4 IV interframes use a different coding unsupported by the FFmpeg HNM4 reference decoder.");
       default:
         throw new InvalidDataException("Unknown HNM4 video chunk.");
     }
