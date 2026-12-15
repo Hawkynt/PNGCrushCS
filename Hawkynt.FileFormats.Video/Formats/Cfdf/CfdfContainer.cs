@@ -109,7 +109,7 @@ public sealed class CfdfContainer : IVideoContainerReader<CfdfContainer> {
     if (d5)
       result._ReadD5(resources, header.Slice(0x20, 8).SequenceEqual("KARTTS5D"u8));
     else
-      result._ReadV4(resources, bigEndian);
+      result._ReadLegacy(resources, bigEndian, header.Slice(0x20, 8).SequenceEqual("MOVEDFME"u8));
 
     if (result._streams.Count == 0)
       throw new InvalidDataException("CFDF contains no supported movie or sound streams.");
@@ -123,6 +123,131 @@ public sealed class CfdfContainer : IVideoContainerReader<CfdfContainer> {
       return compare != 0 ? compare : a.StreamIndex.CompareTo(b.StreamIndex);
     });
     return result;
+  }
+
+  private void _ReadLegacy(ReadOnlyMemory<byte>[] resources, bool bigEndian, bool prototypeTag) {
+    var h = resources[0].Span;
+    if (h.Length >= 0x87c && _U32(h, 0, bigEndian) == 0x40000)
+      _ReadV4(resources, bigEndian);
+    else if (h.Length >= 0x8c2 && _U16(h, bigEndian ? 0 : 2, bigEndian) == 1
+      && _EarlyShape(h, false, bigEndian))
+      _ReadEarly(resources, false, bigEndian);
+    else if (prototypeTag && _EarlyShape(h, true, bigEndian))
+      _ReadEarly(resources, true, bigEndian);
+    else
+      throw new NotSupportedException("CFDF legacy audio bank or unknown movie revision is not supported.");
+  }
+
+  private static bool _EarlyShape(ReadOnlySpan<byte> h, bool prototype, bool bigEndian) {
+    var table = prototype ? 0x8a2 : 0x8c2;
+    if (h.Length < table)
+      return false;
+    var count = _U16(h, prototype ? 0 : 0x18, bigEndian);
+    var height = _U16(h, prototype ? 0x0a : 0x22, bigEndian);
+    var width = _U16(h, prototype ? 0x0c : 0x24, bigEndian);
+    return count > 0 && table + count * 80L <= h.Length
+      && width is > 0 and <= 2048 && height is > 0 and <= 2048;
+  }
+
+  private void _ReadEarly(ReadOnlyMemory<byte>[] resources, bool prototype, bool bigEndian) {
+    var table = prototype ? 0x8a2 : 0x8c2;
+    var countAt = prototype ? 0 : 0x18;
+    var dimensions = prototype ? 0x0a : 0x22;
+    var frames = new List<CodedPacket>();
+    var sounds = new HashSet<int>();
+    var visited = new HashSet<int>();
+    ReadOnlyMemory<byte> initialPalette = default;
+    long timestamp = 0;
+    var width = 0;
+    var height = 0;
+    var segment = 0;
+    while (true) {
+      if (!visited.Add(segment))
+        throw new InvalidDataException("CFDF early movie segment chain contains a cycle.");
+      var head = _Resource(resources, segment, table);
+      var h = head.Span;
+      if (!_EarlyShape(h, prototype, bigEndian)
+        || (!prototype && _U16(h, bigEndian ? 0 : 2, bigEndian) != 1))
+        throw new InvalidDataException("CFDF early movie frame table is invalid.");
+
+      var w = _U16(h, dimensions + 2, bigEndian);
+      var ht = _U16(h, dimensions, bigEndian);
+      if (width != 0 && (width != w || height != ht))
+        throw new NotSupportedException("CFDF early movie changes canvas dimensions.");
+      width = w;
+      height = ht;
+      var palette = head.Slice(prototype ? 0x22 : 0x3e, 2048);
+      if (initialPalette.IsEmpty)
+        initialPalette = palette;
+
+      var groupCount = _U16(h, countAt + 2, bigEndian) + _U16(h, countAt + 4, bigEndian);
+      if (segment + 1L + groupCount > resources.Length)
+        throw new InvalidDataException("CFDF early movie sound groups exceed its resource table.");
+      for (var i = 1; i <= groupCount; ++i)
+        sounds.Add(segment + i);
+      if (_U16(h, prototype ? 0x1c : 0x34, bigEndian) != 0)
+        throw new NotSupportedException("CFDF early movie sound playlist is not supported.");
+
+      var count = _U16(h, countAt, bigEndian);
+      if (frames.Count + count > _MAX_RESOURCES)
+        throw new InvalidDataException("CFDF early movie has too many frames.");
+      var floor = _Ticks(_U32(h, dimensions + 4, bigEndian), 1);
+      for (var i = 0; i < count; ++i) {
+        var entry = h.Slice(table + i * 80, 80);
+        if (_U32(entry, 0x20, bigEndian) != 0 || (_U16(entry, 0x1a, bigEndian) & 1) != 0)
+          throw new NotSupportedException("CFDF early movie sound trigger or hold is not supported.");
+        var pictureId = unchecked((int)_U32(entry, 0x1c, bigEndian));
+        var picture = _Resource(resources, segment + (long)pictureId, 4);
+        var duration = Math.Max(floor, _Ticks(_U32(entry, 2, bigEndian), 0));
+        var geometry = new byte[16 + (i == 0 ? palette.Length : 0)];
+        BinaryPrimitives.WriteUInt16LittleEndian(geometry.AsSpan(4), ht);
+        BinaryPrimitives.WriteUInt16LittleEndian(geometry.AsSpan(6), w);
+        BinaryPrimitives.WriteUInt16LittleEndian(geometry.AsSpan(8), w);
+        BinaryPrimitives.WriteUInt16LittleEndian(geometry.AsSpan(10), ht);
+        if (i == 0)
+          palette.Span.CopyTo(geometry.AsSpan(16));
+        frames.Add(new(0, picture, timestamp, timestamp, duration, frames.Count == 0, ContainerPrivateData: geometry));
+        timestamp += duration;
+      }
+
+      var next = prototype ? 0u : _U32(h, 0x36, bigEndian);
+      if (next == 0)
+        break;
+      if (next >= resources.Length)
+        throw new InvalidDataException("CFDF early movie next segment is out of range.");
+      segment = (int)next;
+    }
+
+    _AddVideo(frames, width, height, timestamp, "cfdf_video", initialPalette);
+    foreach (var id in sounds.OrderBy(i => i))
+      _AddLegacySound(_Resource(resources, id, prototype ? 3 : 0x30), id, prototype, bigEndian);
+  }
+
+  private void _AddLegacySound(ReadOnlyMemory<byte> resource, int id, bool prototype, bool bigEndian) {
+    var h = resource.Span;
+    var codec = prototype ? 1 : _U16(h, 0x1a, bigEndian);
+    var rate = prototype ? (bigEndian ? 22255u : 22050u) : _U32(h, 0x1c, bigEndian);
+    var offset = prototype ? 2u : _U32(h, 0x2c, bigEndian);
+    if (codec is not (1 or 2) || rate is not (11025 or 22050 or 22255 or 44100))
+      throw new NotSupportedException($"CFDF legacy sound {id} uses unsupported codec {codec} or rate {rate}.");
+    if (offset >= resource.Length || (!prototype && offset < 0x30))
+      throw new InvalidDataException($"CFDF legacy sound {id} has an invalid data offset.");
+    var data = resource[(int)offset..];
+    var samples = codec == 1 ? 1 + _V40Samples(data.Span) : data.Length;
+    if (prototype && samples != _U16(h, 0, bigEndian) * 370L
+      && samples != _U16(h, 0, !bigEndian) * 370L)
+      throw new InvalidDataException($"CFDF prototype sound {id} duration disagrees with its control stream.");
+    if (_packets.Count >= _MAX_RESOURCES)
+      throw new InvalidDataException("CFDF has too many packets.");
+
+    var index = _streams.Count;
+    _streams.Add(new() {
+      Index = index, Kind = MediaStreamKind.Audio, CodecId = codec == 1 ? "adpcm_cfdf" : "cfdf_dpcm",
+      Codec = CodecTag.FromCharacters(codec == 1 ? "CFDA" : "CFDD"),
+      Channels = 1, SampleRate = (int)rate, TimeBase = new(1, rate),
+      CodecPrivateData = new byte[] { 1 }, Name = $"Sound {id}",
+    });
+    _packets.Add(new(index, data, 0, 0, samples, true));
   }
 
   private void _ReadV4(ReadOnlyMemory<byte>[] resources, bool bigEndian) {
