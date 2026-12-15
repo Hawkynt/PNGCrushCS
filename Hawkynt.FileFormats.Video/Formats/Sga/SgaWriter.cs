@@ -1,0 +1,117 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using FileFormat.Core;
+
+namespace FileFormat.Sga;
+
+/// <summary>Writes sectorless SGA from already coded chunks, without encoding pictures or sound.</summary>
+public sealed class SgaWriter : IVideoContainerWriter<SgaWriter> {
+
+  private readonly IReadOnlyList<MediaStreamInfo> _streams;
+  private readonly long[] _next;
+  private readonly bool[] _seen;
+  private readonly MemoryStream _output = new();
+  private int _nextStream;
+  private bool _finished;
+
+  private SgaWriter(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) {
+    ArgumentNullException.ThrowIfNull(streams);
+    ArgumentNullException.ThrowIfNull(metadata);
+    if (streams.Count == 0)
+      throw new NotSupportedException("SGA requires at least one media stream.");
+    if (metadata.Title != null || metadata.Artist != null || metadata.Album != null
+        || metadata.EncodedBy != null || metadata.CreationTime != null || metadata.Duration != null
+        || metadata.CoverArt.Count != 0 || metadata.TextEntries.Count != 0
+        || metadata.Streams.Any(s => s.Language != null || s.Name != null))
+      throw new NotSupportedException("SGA has no supported representation for this metadata.");
+
+    var keys = new HashSet<(MediaStreamKind Kind, byte Branch)>();
+    for (var i = 0; i < streams.Count; ++i) {
+      var stream = streams[i];
+      if (stream.Index != i || !(stream.Kind == MediaStreamKind.Video && stream.Codec == SgaContainer.VideoCodec
+          || stream.Kind == MediaStreamKind.Audio && stream.Codec == SgaContainer.AudioCodec))
+        throw new NotSupportedException($"SGA cannot mux stream {stream.Index} ({stream.Kind}, {stream.Codec}).");
+      if (stream.ContainerPrivateData.Length != 1 || !stream.CodecPrivateData.IsEmpty
+          || stream.Language != null || stream.Name != null)
+        throw new NotSupportedException("SGA packet copy requires the original branch identifier and no extraneous metadata.");
+      if (!keys.Add((stream.Kind, stream.ContainerPrivateData.Span[0])))
+        throw new NotSupportedException("SGA cannot distinguish streams with the same media kind and branch identifier.");
+    }
+
+    this._streams = streams.ToArray();
+    this._next = new long[streams.Count];
+    this._seen = new bool[streams.Count];
+  }
+
+  public static string PrimaryExtension => SgaContainer.PrimaryExtension;
+  public static string[] FileExtensions => SgaContainer.FileExtensions;
+
+  public static SgaWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)
+    => new(streams, metadata);
+
+  public void WritePacket(CodedPacket packet) {
+    if (this._finished)
+      throw new InvalidOperationException("The SGA writer is already finished.");
+    var index = packet.StreamIndex;
+    if ((uint)index >= (uint)this._streams.Count)
+      throw new InvalidDataException($"SGA has no stream {index}.");
+
+    var stream = this._streams[index];
+    var audio = stream.Kind == MediaStreamKind.Audio;
+    var header = audio ? packet.ContainerPrivateData.Span : packet.Data.Span;
+    if (header.Length < SgaContainer.HeaderSize || audio && header.Length != SgaContainer.HeaderSize
+        || !audio && !packet.ContainerPrivateData.IsEmpty)
+      throw new InvalidDataException("SGA packet copy needs its original media header.");
+    SgaContainer.ValidateHeader(header);
+    if (SgaContainer.IsAudio(header[0]) != audio || header[1] != stream.ContainerPrivateData.Span[0])
+      throw new InvalidDataException("SGA chunk type or branch does not match the declared stream.");
+    if (SgaContainer.ChunkSize(header) != packet.Data.Length + (audio ? (long)SgaContainer.HeaderSize : 0))
+      throw new InvalidDataException("SGA chunk length does not match its packet.");
+    if (audio && (stream.SampleRate != SgaContainer.SampleRate(header) || stream.Channels != 1 || stream.BitsPerSample != 8))
+      throw new NotSupportedException("SGA audio header does not match the declared PCM geometry.");
+    if (!audio && !this._seen[index] && header[0] is not (0xD1 or 0xD4)
+        && (stream.Width != header[10] * 8 || stream.Height != header[11] * 8))
+      throw new NotSupportedException("SGA video header does not match the declared tile dimensions.");
+
+    var duration = audio ? packet.Data.Length : 1;
+    if (packet.PresentationTimestamp is { } pts && pts != this._next[index]
+        || packet.DecodeTimestamp is { } dts && dts != this._next[index]
+        || packet.Duration is { } declared && declared != duration)
+      throw new NotSupportedException("SGA cannot represent noncontiguous packet timing.");
+    if (!this._seen[index]) {
+      if (index != this._nextStream)
+        throw new NotSupportedException("SGA streams must first appear in their declared order.");
+      this._seen[index] = true;
+      ++this._nextStream;
+    }
+
+    if (audio)
+      this._output.Write(header);
+    this._output.Write(packet.Data.Span);
+    this._next[index] += duration;
+  }
+
+  public byte[] Finish() {
+    if (this._finished)
+      throw new InvalidOperationException("The SGA writer is already finished.");
+    this._finished = true;
+    if (this._nextStream != this._streams.Count)
+      throw new NotSupportedException("SGA cannot represent an empty declared stream.");
+
+    var bytes = this._output.ToArray();
+    // SGA has no global time base: the first audio header determines video timing.
+    var actual = SgaContainer.Streams(SgaContainer.FromBytes(bytes));
+    if (actual.Count != this._streams.Count)
+      throw new InvalidDataException("SGA output stream discovery differs from the declared streams.");
+    for (var i = 0; i < actual.Count; ++i) {
+      var expected = this._streams[i];
+      if (expected.TimeBase.IsKnown && !expected.TimeBase.Equals(actual[i].TimeBase)
+          || expected.FrameRate.IsKnown && !expected.FrameRate.Equals(actual[i].FrameRate))
+        throw new NotSupportedException("SGA cannot represent the declared stream time base or frame rate.");
+    }
+
+    return bytes;
+  }
+}
