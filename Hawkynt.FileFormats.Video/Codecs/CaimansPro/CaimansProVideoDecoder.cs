@@ -47,8 +47,8 @@ public sealed class CaimansProVideoDecoder : IVideoCodecDecoder<CaimansProVideoD
   private (int Length, bool IsKeyFrame, int Width, int Height) _ReadPicture(ReadOnlySpan<byte> source, bool reconstruct) {
     Require(source.Length >= 4, "picture header");
     var probe = new Bits(source);
-    var descrambled = probe.Peek(22) == 0x20 ? null : Descramble(source);
-    var bits = new Bits(descrambled == null ? source : descrambled.AsSpan());
+    var descrambled = probe.Peek(22) == 0x20 ? null : DescramblePrefix(source);
+    var bits = new Bits(source, descrambled.AsSpan());
     var (intra, width, height) = ReadHeader(ref bits, this._width, this._height);
     var candidate = !reconstruct ? Array.Empty<byte>() : intra ? new byte[BufferSize] : (byte[])this._reference.Clone();
     for (var p = 0; p < 3; ++p) {
