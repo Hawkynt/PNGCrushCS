@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 using System.IO;
 
 namespace FileFormat.Defcon5;
@@ -8,10 +9,7 @@ public static class Defcon5Picture {
 
   /// <summary>Decodes only the picture commands, without a palette update or audio prefix.</summary>
   public static byte[] DecodeIndices(ReadOnlySpan<byte> data, int width, int height, ReadOnlySpan<byte> squareSizes) {
-    // Limit untrusted geometry before allocating. The coded offset is only 16 bits.
-    const int maxPixels = 16 * 1024 * 1024;
-    if (width <= 0 || height <= 0 || (long)width * height > maxPixels)
-      throw new InvalidDataException("Defcon 5 picture dimensions are outside the supported raster bound.");
+    ValidateGeometry(width, height);
 
     var pixels = new byte[width * height];
     var position = 0;
@@ -49,6 +47,26 @@ public static class Defcon5Picture {
       throw new InvalidDataException("Defcon 5 picture has unconsumed bytes.");
 
     return pixels;
+  }
+
+  internal static void ValidateGeometry(int width, int height) {
+    const int maxPixels = 16 * 1024 * 1024;
+    if (width <= 0 || height <= 0 || (long)width * height > maxPixels)
+      throw new InvalidDataException("Defcon 5 picture dimensions are outside the supported raster bound.");
+  }
+
+  // The documented palette block starts with a range of entries, followed by VGA RGB triples.
+  internal static int ReadPaletteLength(ReadOnlySpan<byte> data) {
+    if (data.Length < 4)
+      throw new InvalidDataException("Defcon 5 palette range is truncated.");
+    var start = BinaryPrimitives.ReadUInt16LittleEndian(data);
+    var count = BinaryPrimitives.ReadUInt16LittleEndian(data[2..]);
+    if (start > 256 || count > 256 - start)
+      throw new InvalidDataException("Defcon 5 palette exceeds 256 entries.");
+    var length = 4 + count * 3;
+    if (length > data.Length)
+      throw new InvalidDataException("Defcon 5 palette entries are truncated.");
+    return length;
   }
 
   private static byte _Next(ReadOnlySpan<byte> data, ref int position) {
