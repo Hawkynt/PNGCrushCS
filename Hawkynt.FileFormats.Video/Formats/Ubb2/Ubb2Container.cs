@@ -56,6 +56,7 @@ public sealed class Ubb2Container : IVideoContainerReader<Ubb2Container> {
   public static IReadOnlyList<MediaStreamInfo> Streams(Ubb2Container container) {
     ArgumentNullException.ThrowIfNull(container);
     var header = container._data.Span;
+    var hasAudio = container._HasAudio();
     var video = new MediaStreamInfo {
       Index = 0,
       Kind = MediaStreamKind.Video,
@@ -63,21 +64,37 @@ public sealed class Ubb2Container : IVideoContainerReader<Ubb2Container> {
       Width = BinaryPrimitives.ReadUInt16LittleEndian(header[8..]),
       Height = BinaryPrimitives.ReadUInt16LittleEndian(header[10..]),
       BitsPerPixel = 8,
+      TimeBase = hasAudio ? Rational.Unknown : new(2, 25),
+      FrameRate = hasAudio ? Rational.Unknown : new(25, 2),
       DeclaredFrameCount = BinaryPrimitives.ReadUInt32LittleEndian(header[16..]),
       ContainerPrivateData = container._data[..HeaderSize],
     };
-    return BinaryPrimitives.ReadUInt16LittleEndian(header[26..]) == 2 || container._HasAudio()
+    return hasAudio
       ? [video, new() { Index = 1, Kind = MediaStreamKind.Audio, Codec = AudioCodec, SampleRate = 22050 }]
       : [video];
   }
 
   private bool _HasAudio() {
-    // Headers can misstate audio presence. Inspect complete groups without making stream discovery
-    // fail on a damaged tail; the actual packet walk reports that error.
+    // Headers can misstate audio presence. Scan child headers only, without allocating packet
+    // descriptors; the actual packet walk reports damage encountered along the way.
     try {
-      foreach (var packet in ReadPackets(this))
-        if (packet.StreamIndex == 1)
+      var span = this._data.Span;
+      for (var at = HeaderSize; at < this._end;) {
+        var size = _GroupSize(span[at..this._end]);
+        if (size == 0)
+          break;
+        var limit = at + size;
+        var found = false;
+        for (var child = at + 4; child < limit;) {
+          var chunk = span[child..limit];
+          var length = _ChildSize(chunk);
+          found |= StreamFor(chunk.Slice(4, 2)) == 1;
+          child += length;
+        }
+        if (found)
           return true;
+        at = limit;
+      }
     } catch (InvalidDataException) {
     } catch (NotSupportedException) {
     }
@@ -101,6 +118,15 @@ public sealed class Ubb2Container : IVideoContainerReader<Ubb2Container> {
     throw new NotSupportedException($"UBB2 child tag 0x{Convert.ToHexString(tag)} is not supported.");
   }
 
+  private static int _GroupSize(ReadOnlySpan<byte> group) {
+    if (group.Length < 4)
+      throw new InvalidDataException("Truncated UBB2 frame group header.");
+    var size = (int)(BinaryPrimitives.ReadUInt32LittleEndian(group) & MaximumGroupSize);
+    if (size != 0 && (size <= 4 || size > group.Length))
+      throw new InvalidDataException("Invalid or truncated UBB2 frame group.");
+    return size;
+  }
+
   private static int _ChildSize(ReadOnlySpan<byte> child) {
     if (child.Length < 8)
       throw new InvalidDataException("Truncated UBB2 child header.");
@@ -118,13 +144,9 @@ public sealed class Ubb2Container : IVideoContainerReader<Ubb2Container> {
     var at = HeaderSize;
     long group = 0;
     while (at < end) {
-      if (end - at < 4)
-        throw new InvalidDataException("Truncated UBB2 frame group header.");
-      var size = (int)(BinaryPrimitives.ReadUInt32LittleEndian(data.Span[at..]) & MaximumGroupSize);
+      var size = _GroupSize(data.Span[at..end]);
       if (size == 0)
         break;
-      if (size <= 4 || size > end - at)
-        throw new InvalidDataException("Invalid or truncated UBB2 frame group.");
 
       var limit = at + size;
       // Validate the entire group before exposing even its first child.

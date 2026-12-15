@@ -35,9 +35,6 @@ public sealed class Ubb2Writer : IVideoContainerWriter<Ubb2Writer> {
         || BinaryPrimitives.ReadUInt16LittleEndian(header[10..]) != video.Height)
       throw new NotSupportedException("UBB2 packet copy needs its original 64-byte header and matching dimensions.");
 
-    if (streams.Count == 1 && BinaryPrimitives.ReadUInt16LittleEndian(header[26..]) == 2)
-      throw new NotSupportedException("UBB2 header declares an audio stream that was not supplied.");
-
     this._streamCount = streams.Count;
     this._output.Write(header);
   }
