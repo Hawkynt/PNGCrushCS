@@ -11663,6 +11663,29 @@ Implements `IVideoContainerReader<VgmContainer>`, `IVideoFormatMetadata<VgmConta
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(VgmContainer container, int streamIndex)` |  |
 | `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(VgmContainer container)` |  |
 
+### Namespace `FileFormat.Vid1`
+
+[`Vid1Container`](#vid1container)
+
+#### `Vid1Container`
+
+Factor 5 VID1 game video and audio, with bounded, lazy packet enumeration.
+
+Implements `IVideoContainerReader<Vid1Container>`, `IVideoFormatMetadata<Vid1Container>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `FromBytes` | `static Vid1Container FromBytes(byte[] data)` |  |
+| `FromFile` | `static Vid1Container FromFile(FileInfo file)` |  |
+| `FromSpan` | `static Vid1Container FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `Metadata` | `static VideoMetadata Metadata(Vid1Container container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(Vid1Container container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(Vid1Container container, int streamIndex)` |  |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(Vid1Container container)` |  |
+
 ### Namespace `FileFormat.Vmd`
 
 [`VmdContainer`](#vmdcontainer) · [`VmdWriter`](#vmdwriter)
@@ -12043,14 +12066,15 @@ Supported video containers, auto-generated from discovered IVideoContainerReader
 | `Vc1Video` | `141` |  |
 | `Vc1VideoWriter` | `142` |  |
 | `Vgm` | `143` |  |
-| `Vmd` | `144` |  |
-| `VmdWriter` | `145` |  |
-| `Vqa` | `146` |  |
-| `VqaWriter` | `147` |  |
-| `VvcVideo` | `148` |  |
-| `VvcVideoWriter` | `149` |  |
-| `Yuv4Mpeg` | `150` |  |
-| `Yuv4MpegWriter` | `151` |  |
+| `Vid1` | `144` |  |
+| `Vmd` | `145` |  |
+| `VmdWriter` | `146` |  |
+| `Vqa` | `147` |  |
+| `VqaWriter` | `148` |  |
+| `VvcVideo` | `149` |  |
+| `VvcVideoWriter` | `150` |  |
+| `Yuv4Mpeg` | `151` |  |
+| `Yuv4MpegWriter` | `152` |  |
 
 #### `VideoFormatEntry`
 
