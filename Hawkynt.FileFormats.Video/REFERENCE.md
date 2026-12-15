@@ -1756,14 +1756,12 @@ Decodes Eidos Escape 122: palettised 2x2 BTC macroblocks grouped into 8x8 superb
 
 Implements `IVideoCodecDecoder<Escape122VideoDecoder>`, `IVideoFrameDecoder`.
 
-| Member | Signature | Description |
-|---|---|---|
-| `CodecName` | `static string CodecName` | Eidos Escape 122 |
-| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` | Accepts numeric video codec 122. |
-| `Create` | `static Escape122VideoDecoder Create(MediaStreamInfo stream)` | Requires complete 8x8 superblocks. |
-| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` | Returns an indexed picture with its current RGB palette. |
-
-See the [packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Escape122.md) for provenance and remaining validation.
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static Escape122VideoDecoder Create(MediaStreamInfo stream)` |  |
+| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
 
 #### `Escape124VideoDecoder`
 
