@@ -49,7 +49,9 @@ quietly come to mean "some of it". How each codec was measured is in
 | [Advanced Systems Format (ASF)](https://en.wikipedia.org/wiki/Advanced_Systems_Format) | `Asf` | `.asf`, `.wmv`, `.wma`, `.wm`, `.wmx`, `.asx` | ✅ | ✅ | none | [Microsoft ASF overview](https://learn.microsoft.com/windows/win32/wmformat/overview-of-the-asf-format) |
 | [AVI](https://en.wikipedia.org/wiki/Audio_Video_Interleave) | `Avi` | `.avi` | ✅ | ✅ | ffmpeg | [Microsoft AVI RIFF reference](https://learn.microsoft.com/windows/win32/directshow/avi-riff-file-reference) |
 | [Flash Video](https://en.wikipedia.org/wiki/Flash_Video) | `Flv` | `.flv`, `.f4v` | ✅ | ✅ | ffmpeg | [FLV format description](https://www.loc.gov/preservation/digital/formats/fdd/fdd000131.shtml) |
+| [Blackmagic RAW](https://www.blackmagicdesign.com/products/blackmagicraw) | `Braw` | `.braw` | ✅ | — | — | [QuickTime file format](https://developer.apple.com/documentation/quicktime-file-format) / [BRAW demux proposal](https://ffmpeg.org/pipermail/ffmpeg-devel/2025-April/342223.html) |
 | [ISO Base Media / MP4 / QuickTime](https://en.wikipedia.org/wiki/ISO_base_media_file_format) | `Mp4` | `.mp4`, `.m4v`, `.mov`, `.qt`, `.3gp`, `.3g2`, `.m4a` | ✅ | ✅ | ffmpeg | [MP4RA](https://mp4ra.org/) / [Apple QuickTime File Format](https://developer.apple.com/documentation/quicktime-file-format) |
+| [Canon Cinema RAW Light](https://app.ssw.imaging-saas.canon/app/en/crd.html) | `Crm` | `.crm` | ✅ | — | — | [CRM container specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/CRM-SPEC.md) |
 | [Matroska](https://en.wikipedia.org/wiki/Matroska) / [WebM](https://www.webmproject.org/) | `Matroska` | `.mkv`, `.mka`, `.mks`, `.mk3d`, `.webm` | ✅ | ✅ | ffmpeg | [Matroska elements](https://www.matroska.org/technical/elements.html) / [WebM container](https://www.webmproject.org/docs/container/) |
 | [IVF](https://wiki.multimedia.cx/index.php/IVF) | `Ivf` | `.ivf` | ✅ | ✅ | none | [MultimediaWiki IVF](https://wiki.multimedia.cx/index.php/IVF) |
 | [H.264 Annex B byte stream](https://en.wikipedia.org/wiki/Advanced_Video_Coding) | `H264Video` | `.264`, `.h264`, `.avc`, `.x264` | ✅ | ✅ | none | [ITU-T H.264](https://www.itu.int/rec/T-REC-H.264) |
@@ -118,8 +120,6 @@ registry generator, and held to what it says by
 [`EncoderOracleTests`](https://github.com/Hawkynt/PNGCrushCS/blob/main/Tests/Hawkynt.FileFormats.Video.Tests/EncoderOracleTests.cs),
 which writes a clip into the container and requires the named tool to decode a frame of it back at
 the size that went in.
-
-**Early Cryo HNM:** packet-copy mux; indexed picture decoding supports the documented HNM0 raw, row-RLE and auxiliary LZ profiles, and HNM1 raw, row-RLE, HSQ and split-raster profiles. HNM1 palette updates, indexed packet access, RM placeholders and bitmapless superchunks are retained. The initial canvas and six-bit palette default to zero; inherited game state can be supplied explicitly. Undocumented checksum 172, unsupported flags, game-controlled palette effects/timing, VOC audio decoding and new picture encoding are not implemented. Synthetic viewer and codec tests are included; real-film and external writer verification remain outstanding. Ambiguous inputs may require explicit generation selection. See the [wire contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/hnm01-container-spec.md).
 
 ### Codec support
 
@@ -303,6 +303,8 @@ mistaken for evidence.
 
 ### Not supported, and why
 
+- **Canon CRM:** initial demux support for unfragmented clips with one sample description per track; CRAW and timed metadata remain opaque. Canon metadata UUID and its child payloads are preserved on the typed reader; CMP1 coded geometry and valid IAD1 active-area bounds are exposed separately from display dimensions. The typed FromFile reader and file-based registry stream/metadata queries seek over media with 64-bit offsets and caps headers at 128 MiB and packets at 256 MiB. Indexed `CrmContainer.ReadPacket` reads a single track sample without enumerating previous media. Integer PCM version 0/1 `twos`, `sowt`, `in24`, `in32` are supported at ISO sample granularity; other layouts are refused. No CRM muxer, legacy RMF, full maker-note/other metadata interpretation, large-file byte-array registry/viewer access or real-clip oracle validation yet. See [CRM specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/CRM-SPEC.md).
+
 The package claims the whole domain, so a codec it does not decode is a stated result and not a
 silence. Every codec this table used to hold is decoded now. Each had been investigated against real
 files and every description that could be found, and each had stopped on a fact no independent source
@@ -373,6 +375,8 @@ can use it too — is adapted from
 was taken sit beside the code in
 [`Codecs/H264/THIRD-PARTY-NOTICE.OxideAV.txt`](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Codecs/H264/THIRD-PARTY-NOTICE.OxideAV.txt),
 which is where the licence requires it to be rather than only here.
+
+**Early Cryo HNM:** packet-copy mux; indexed picture decoding supports the documented HNM0 raw, row-RLE and auxiliary LZ profiles, and HNM1 raw, row-RLE, HSQ and split-raster profiles. HNM1 palette updates, indexed packet access, RM placeholders and bitmapless superchunks are retained. The initial canvas and six-bit palette default to zero; inherited game state can be supplied explicitly. Undocumented checksum 172, unsupported flags, game-controlled palette effects/timing, VOC audio decoding and new picture encoding are not implemented. Synthetic viewer and codec tests are included; real-film and external writer verification remain outstanding. Ambiguous inputs may require explicit generation selection. See the [wire contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/hnm01-container-spec.md).
 
 ## 🚀 Quick start
 
@@ -483,7 +487,7 @@ Those rules exist because “find a familiar marker and split there” works on 
 
 <!-- API:BEGIN generated by Hawkynt/RepositoryTemplate/package-readme — edit the XML docs in source, not here -->
 
-Every public and protected member of all 729 types, generated from the built assembly and its XML documentation, is in [REFERENCE.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/REFERENCE.md).
+Every public and protected member of all 735 types, generated from the built assembly and its XML documentation, is in [REFERENCE.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/REFERENCE.md).
 
 <!-- API:END -->
 
@@ -498,6 +502,8 @@ Every public and protected member of all 729 types, generated from the built ass
 | `FrameworkExtensions.Backports` | Framework backports used by the package. |
 
 ## ⚠️ Limitations
+
+- Blackmagic RAW (`.braw`) reads indexed QuickTime tracks and preserves coded sample bytes, including frame-local metadata, PCM and data tracks. BRAW-specific muxing and sensor decoding are not supported: the writing contract is unpublished and the decoder is tracked separately in #1552. Movie-level keyed metadata is available with its original types, locales and value bytes; UTF-8 values are exposed as text. Private metadata semantics, profile-to-tag mapping, automatic sidecar override application and camera colour science are not interpreted. The incomplete three-byte brp identifier is not recognised without evidence of its fourth byte. Sidecar JSON can be read explicitly with `BrawContainer.ReadSidecar`. See the [container specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Braw/FORMAT.md) for evidence and unverified cases.
 
 - Metadata crosses a remux only where the destination container has somewhere to put it. AVI, Matroska, MP4, ASF, RealMedia, RPL, FLV and Ogg write it back; the raw byte streams and most of the game formats have no metadata area at all and drop it, which is a property of those formats rather than of this package. Ogg carries the fields its comment headers define and not a duration, which it states as the granule position of its last page instead.
 - Mux support is packet-level remuxing, not codec transcoding. A writer may require container-specific stream description bytes, timing geometry, fragment offsets, or packet-private state when those cannot be reconstructed from coded payload alone.

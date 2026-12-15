@@ -8,7 +8,7 @@ namespace FileFormat.Cr3;
 /// <summary>The Bayer mosaic a CR3's CRX track decodes to, as the sensor delivered it.</summary>
 /// <param name="Width">Columns of the mosaic.</param>
 /// <param name="Height">Rows of the mosaic.</param>
-/// <param name="BitsPerSample">The sample depth the track states, usually 14.</param>
+/// <param name="BitsPerSample">The reconstructed sample depth (for type 3, the median precision).</param>
 /// <param name="CfaLayout">The colour of the top-left 2x2: 0 RGGB, 1 GRBG, 2 GBRG, 3 BGGR.</param>
 /// <param name="Samples">One sample a site, rows from the top, uncorrected.</param>
 public sealed record Cr3Sensor(int Width, int Height, int BitsPerSample, int CfaLayout, ushort[] Samples);
@@ -74,15 +74,17 @@ internal static class CrxDecoder {
   internal static Cr3Sensor Decode(CrxHeader header, ReadOnlySpan<byte> track) {
     if (header.Planes != 4)
       throw new NotSupportedException($"This CR3 track has {header.Planes} planes; only the four of a Bayer image are decoded.");
-    if (header.EncodingType != 0)
-      throw new NotSupportedException($"This CR3 track is of encoding type {header.EncodingType}; only the Bayer encoding is decoded.");
+    if (header.EncodingType is not (0 or 3))
+      throw new NotSupportedException($"This CR3 track is of encoding type {header.EncodingType}; only types 0 and 3 are decoded.");
+    if (header.EncodingType == 3)
+      _ValidateType3(header, track.Length);
     if (header.Levels != 0)
       return CrxWavelet.Decode(header, track);
     if (header.MdatHeaderSize > track.Length)
       throw new InvalidDataException("A CR3 track is shorter than its own header.");
 
-    var tiles = CrxLayout.Parse(header, track[..header.MdatHeaderSize]);
     var data = track[header.MdatHeaderSize..];
+    var tiles = CrxDecoder.ReadLayout(header, track[..header.MdatHeaderSize], data.Length);
     var image = new ushort[header.Width * header.Height];
     var median = 1 << (header.MedianBits - 1);
     var maximum = (1 << header.MedianBits) - 1;
@@ -99,6 +101,11 @@ internal static class CrxDecoder {
         planes[p] = DecodeBand(data.Slice(at, band.DataSize), tile.PlaneWidth, tile.PlaneHeight, plane.SupportsPartial, plane.RoundedBitsMask);
       }
 
+      if (header.EncodingType == 3) {
+        CrxDecoder.WriteType3Tile(header, tile, planes, image);
+        continue;
+      }
+
       for (var row = 0; row < tile.Height && tile.Top + row < header.Height; ++row) {
         var line = row >> 1;
         int[] left = planes[(row & 1) * 2], right = planes[(row & 1) * 2 + 1];
@@ -111,7 +118,106 @@ internal static class CrxDecoder {
       }
     }
 
-    return new(header.Width, header.Height, header.Bits, header.CfaLayout, image);
+    return new(header.Width, header.Height, header.EncodingType == 3 ? header.MedianBits : header.Bits, header.CfaLayout, image);
+  }
+
+  // Keep the new path bounded without changing existing type 0 dimension semantics.
+  private static void _ValidateType3(CrxHeader header, int packetLength) {
+    if (header.Bits is < 1 or > 14 || header.MedianBits is < 1 or > 16)
+      throw new InvalidDataException("A CRX type 3 track has an invalid coded or median precision.");
+    if (header.CfaLayout is < 0 or > 3 || header.Levels is < 0 or > 3)
+      throw new InvalidDataException("A CRX type 3 track has an invalid CFA or wavelet level count.");
+    if (header.Width <= 0 || header.Height <= 0 || header.TileWidth <= 0 || header.TileHeight <= 0
+        || header.TileWidth > header.Width || header.TileHeight > header.Height
+        || ((header.Width | header.Height | header.TileWidth | header.TileHeight) & 1) != 0
+        || (long)header.Width * header.Height > 64L * 1024 * 1024)
+      throw new InvalidDataException("A CRX type 3 track requires even positive dimensions and tiles, and at most 64 Mi samples.");
+    if (header.MdatHeaderSize <= 0 || header.MdatHeaderSize > packetLength)
+      throw new InvalidDataException("A CRX type 3 packet has an invalid frame header length.");
+  }
+
+  /// <summary>Reads the shared layout and bounds type 3 payload ranges before allocating the mosaic.</summary>
+  internal static List<CrxTile> ReadLayout(CrxHeader header, ReadOnlySpan<byte> records, int payloadLength) {
+    if (header.EncodingType != 3)
+      return CrxLayout.Parse(header, records);
+
+    List<CrxTile> tiles;
+    try {
+      tiles = CrxLayout.Parse(header, records);
+    } catch (Exception ex) when (ex is ArgumentOutOfRangeException or IndexOutOfRangeException or OverflowException) {
+      throw new InvalidDataException("A CRX type 3 packet contains an invalid tile layout.", ex);
+    }
+
+    long tileOffset = 0;
+    foreach (var tile in tiles) {
+      if (tile.Offset != tileOffset || tile.Size < 0 || tile.ExtraSize < 0 || tile.ExtraSize > tile.Size
+          || tile.QpDataSize < 0 || tile.QpDataSize > tile.ExtraSize || tileOffset + tile.Size > payloadLength)
+        throw new InvalidDataException("A CRX type 3 tile lies outside its packet.");
+      long planeOffset = 0;
+      foreach (var plane in tile.Planes) {
+        if (plane.Offset != planeOffset || plane.Size < 0 || tile.ExtraSize + planeOffset + plane.Size > tile.Size
+            || plane.Bands.Count != 3 * header.Levels + 1)
+          throw new InvalidDataException("A CRX type 3 plane has an invalid size or band count.");
+        long bandOffset = 0;
+        foreach (var band in plane.Bands) {
+          if (band.Offset != bandOffset || band.Size < 0 || band.DataSize < 0 || band.DataSize > band.Size
+              || bandOffset + band.Size > plane.Size)
+            throw new InvalidDataException("A CRX type 3 band lies outside its plane.");
+          bandOffset += band.Size;
+        }
+
+        planeOffset += plane.Size;
+      }
+
+      tileOffset += tile.Size;
+    }
+
+    return tiles;
+  }
+
+  /// <summary>
+  /// Converts a type 3 coefficient cell into its four logical Bayer samples. The numerical
+  /// contract (including the fixed-point coefficients and asymmetric rounding) is documented
+  /// in the video package's canon-cinema-raw-light.md. All intermediates are widened before
+  /// arithmetic; the reconstructed precision, rather than the coded precision, defines clipping.
+  /// </summary>
+  internal static (ushort R, ushort G1, ushort G2, ushort B) ReconstructType3(int y, int u, int difference, int v, int medianBits) {
+    const long scale = 1024;
+    var luminance = ((1L << (medianBits - 1)) + y) * scale;
+    var green = luminance - 168L * u - 585L * v;
+    // Round the green base to nearest, with ties away from zero, before splitting the two greens.
+    var roundedGreen = Math.Sign(green) * ((Math.Abs(green) + scale / 2) / scale);
+    var maximum = (1L << medianBits) - 1;
+    ushort Sample(long value) => (ushort)Math.Clamp(value, 0L, maximum);
+
+    return (
+      Sample((luminance + 1510L * v + scale / 2) >> 10),
+      Sample((2 * roundedGreen + difference + 1) >> 1),
+      Sample((2 * roundedGreen - difference + 1) >> 1),
+      Sample((luminance + 1927L * u + scale / 2) >> 10)
+    );
+  }
+
+  /// <summary>Writes reconstructed cells to their CFA positions, equally for direct and wavelet-coded planes.</summary>
+  internal static void WriteType3Tile(CrxHeader header, CrxTile tile, int[][] planes, ushort[] image) {
+    var stride = header.Width;
+    // CFA values 1 and 2 mirror the logical RGGB cell horizontally and vertically respectively.
+    var x = header.CfaLayout & 1;
+    var y = header.CfaLayout >> 1;
+    var red = y * stride + x;
+    var green1 = y * stride + (x ^ 1);
+    var green2 = (y ^ 1) * stride + x;
+    var blue = (y ^ 1) * stride + (x ^ 1);
+    for (var row = 0; row < tile.PlaneHeight; ++row)
+      for (var column = 0; column < tile.PlaneWidth; ++column) {
+        var index = row * tile.PlaneWidth + column;
+        var cell = (tile.Top + 2 * row) * stride + tile.Left + 2 * column;
+        var (r, g1, g2, b) = ReconstructType3(planes[0][index], planes[1][index], planes[2][index], planes[3][index], header.MedianBits);
+        image[cell + red] = r;
+        image[cell + green1] = g1;
+        image[cell + green2] = g2;
+        image[cell + blue] = b;
+      }
   }
 
   /// <summary>One band, line by line; the result is <paramref name="width"/> by <paramref name="height"/>.</summary>
@@ -724,8 +830,8 @@ internal static class CrxWavelet {
       throw new NotSupportedException($"This CR3 track states {header.Levels} wavelet levels; at most three exist.");
     if (header.MdatHeaderSize > track.Length)
       throw new InvalidDataException("A CR3 track is shorter than its own header.");
-    var tiles = CrxLayout.Parse(header, track[..header.MdatHeaderSize]);
     var data = track[header.MdatHeaderSize..];
+    var tiles = CrxDecoder.ReadLayout(header, track[..header.MdatHeaderSize], data.Length);
     var image = new ushort[header.Width * header.Height];
     var median = 1 << (header.MedianBits - 1);
     var maximum = (1 << header.MedianBits) - 1;
@@ -759,6 +865,11 @@ internal static class CrxWavelet {
         planes[p] = _Inverse(header, tile, plane, bands);
       }
 
+      if (header.EncodingType == 3) {
+        CrxDecoder.WriteType3Tile(header, tile, planes, image);
+        continue;
+      }
+
       for (var row = 0; row < tile.Height && tile.Top + row < header.Height; ++row) {
         var line = row >> 1;
         int[] left = planes[(row & 1) * 2], right = planes[(row & 1) * 2 + 1];
@@ -771,7 +882,7 @@ internal static class CrxWavelet {
       }
     }
 
-    return new(header.Width, header.Height, header.Bits, header.CfaLayout, image);
+    return new(header.Width, header.Height, header.EncodingType == 3 ? header.MedianBits : header.Bits, header.CfaLayout, image);
   }
 
   /// <summary>Each band's size: half the level above, plus the coefficients it carries towards neighbouring tiles.</summary>

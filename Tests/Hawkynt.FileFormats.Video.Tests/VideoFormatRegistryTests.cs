@@ -273,12 +273,26 @@ public sealed class VideoFormatRegistryTests {
   [Test]
   [Category("Unit")]
   public void EveryContainerWithAMuxerCanBeWrittenByNameAtRunTime() {
-    // Every container the README ticks Mux for has a writer type, and the generator joins each to
-    // its reader; a container without one would leave this list.
-    var unwritable = VideoFormatRegistry.AllFormats.Where(static e => !e.SupportsWrite).Select(static e => e.Name).ToList();
+    // Readers need not have writers: BRAW has no published writing contract. The generated writer
+    // identities are independent of the runtime mux delegates, so compare those two views rather
+    // than requiring every reader to be writable.
+    var formats = VideoFormatRegistry.AllFormats.ToArray();
+    var expected = formats.Where(static e => Enum.IsDefined(typeof(VideoFormat), e.Name + "Writer")).ToArray();
+    Assert.That(expected, Is.Not.Empty);
     Assert.Multiple(() => {
-      Assert.That(unwritable, Is.Empty);
-      Assert.That(VideoFormatRegistry.WritableFormats.Count(), Is.EqualTo(VideoFormatRegistry.AllFormats.Count()));
+      Assert.That(formats.Where(static e => e.SupportsWrite).Select(static e => e.Format),
+        Is.EquivalentTo(expected.Select(static e => e.Format)));
+      Assert.That(VideoFormatRegistry.WritableFormats.Select(static e => e.Format),
+        Is.EquivalentTo(expected.Select(static e => e.Format)));
+
+      foreach (var entry in formats) {
+        var hasWriter = Enum.IsDefined(typeof(VideoFormat), entry.Name + "Writer");
+        Assert.That(entry.MuxFiles != null, Is.EqualTo(hasWriter), entry.Name);
+        if (!hasWriter) {
+          var failure = Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.Mux(entry.Format, [], []));
+          Assert.That(failure!.Message, Does.Contain(entry.Name));
+        }
+      }
     });
   }
 
