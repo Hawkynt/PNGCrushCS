@@ -6119,3 +6119,8 @@ Typed CRM random access resolves the requested chunk and timing runs, reading on
 ### Blackmagic RAW container
 
 Container-only support reuses the MOV atom and sample-table reader. The April 2025 FFmpeg MOV demux proposal identifies brxq, brhq, brst, brlt, brvl and brvm; additional issue-listed identifiers are accepted provisionally without assigning compression profiles. The three-letter brp spelling is not recognised without evidence of the missing fourth byte. Movie-level QuickTime keys/ilst metadata retains original typed and localised bytes; UTF-8 text is exposed in the standard metadata model. No external implementation code was copied. Vendor sample downloads are identified but not measured; constructed fixtures test packet bytes and timing only. No BRAW writer or sensor decoder is claimed. See [FORMAT.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Braw/FORMAT.md).
+
+
+### Disney's Hercules ETV container
+
+Independent framing implementation from [MultimediaWiki ETV](https://wiki.multimedia.cx/index.php/ETV); sourcing rung 2 oracle is [NihAV game tool 0.6.0](https://nihav.org/game_tool.html) (GPL-3.0, no code reused). No licence-compatible demuxer found. Synthetic tests cover packet order, palette/noise preservation, mismatched inner lengths, partial final seconds, truncation and exact packet-copy round trip. Neither real-file comparisons with the [sample corpus](https://samples.ffmpeg.org/game-formats/etv/) nor NihAV execution have been performed. Picture codec, noise filter, PCM signedness and viewer playback remain unverified. No performance measurements were made.
