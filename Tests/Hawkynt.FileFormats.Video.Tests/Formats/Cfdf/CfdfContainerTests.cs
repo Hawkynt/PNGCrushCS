@@ -490,6 +490,37 @@ public sealed class CfdfContainerTests {
     });
   }
 
+  [Test]
+  [Category("Unit")]
+  public void V4MovieRebasesDistinctWindowOriginsAndSizes() {
+    var first = new byte[0x87c + 42];
+    var second = new byte[first.Length];
+    foreach (var header in new[] { first, second }) {
+      _Put32(header, 0, 0x40000);
+      _Put32(header, 0x1c, 1);
+      _Put16(header, 0x870, 1);
+      _Put32(header, 0x878, 1);
+      _Put16(header, 0x87c + 8, 1);
+      _Put32(header, 0x87c + 12, 1);
+    }
+    _Put16(first, 0x872, 4);
+    _Put16(first, 0x87c + 10, 4);
+    _Put16(first, 0x24, 10);
+    _Put32(first, 0x2c, 2);
+    _Put16(second, 0x872, 2);
+    _Put16(second, 0x87c + 10, 2);
+    _Put16(second, 0x24, 8);
+    var reader = CfdfContainer.FromBytes(_File("LPPALPPA"u8, first, [1, 0, 4, 0], second, [1, 0, 2, 0]));
+    var stream = CfdfContainer.Streams(reader).Single();
+    var packets = CfdfContainer.ReadPackets(reader).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(stream.Width, Is.EqualTo(6));
+      Assert.That(stream.Height, Is.EqualTo(1));
+      Assert.That(BinaryPrimitives.ReadUInt16LittleEndian(packets[0].ContainerPrivateData.Span[12..]), Is.EqualTo(2));
+      Assert.That(BinaryPrimitives.ReadUInt16LittleEndian(packets[1].ContainerPrivateData.Span[12..]), Is.Zero);
+    });
+  }
+
   private static byte[] _D5(ReadOnlySpan<byte> tag, int length) {
     var result = new byte[length];
     _Put32(result, 0, 0x50000);

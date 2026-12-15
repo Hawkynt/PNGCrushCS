@@ -56,7 +56,7 @@ public sealed class CfdfVideoDecoder : IVideoCodecDecoder<CfdfVideoDecoder> {
     var height = _Word(bytes, _d5 ? 0x20 : 0, _bigEndian);
     var width = _Word(bytes, _d5 ? 0x22 : 2, _bigEndian);
     _CheckDimensions(width, height);
-    if (_d5 && (width != _width || height != _height) || !_d5 && (width < _width || height < _height))
+    if (_d5 && (width != _width || height != _height))
       throw new InvalidDataException("CFDF STEP coded dimensions disagree with the stream.");
 
     var origin = 65536 + 4 * width;
@@ -89,18 +89,22 @@ public sealed class CfdfVideoDecoder : IVideoCodecDecoder<CfdfVideoDecoder> {
       if (geometry.Length == 2064)
         palette = _LegacyPalette(geometry[16..], _bigEndian);
 
-      if (_Word(geometry, 8, false) != _width || _Word(geometry, 10, false) != _height
-        || _Word(geometry, 12, false) != 0 || _Word(geometry, 14, false) != 0)
-        throw new NotSupportedException("CFDF STEP changes its visible canvas or window placement.");
+      var windowWidth = (int)_Word(geometry, 8, false);
+      var windowHeight = (int)_Word(geometry, 10, false);
+      var x = (int)_Word(geometry, 12, false);
+      var y = (int)_Word(geometry, 14, false);
+      if (windowWidth <= 0 || windowHeight <= 0 || windowWidth > width || windowHeight > height
+        || x + windowWidth > _width || y + windowHeight > _height)
+        throw new InvalidDataException("CFDF STEP window exceeds its coded raster or visible screen.");
       visible = !packet.IsKeyFrame && _visible != null ? (byte[])_visible.Clone() : new byte[_width * _height];
-      var top = Math.Clamp((short)_Word(geometry, 0, false), 0, _height);
-      var left = Math.Clamp((short)_Word(geometry, 2, false), 0, _width);
-      var bottom = Math.Clamp((short)_Word(geometry, 4, false), 0, _height);
-      var right = Math.Clamp((short)_Word(geometry, 6, false), 0, _width);
+      var top = Math.Clamp((short)_Word(geometry, 0, false), 0, windowHeight);
+      var left = Math.Clamp((short)_Word(geometry, 2, false), 0, windowWidth);
+      var bottom = Math.Clamp((short)_Word(geometry, 4, false), 0, windowHeight);
+      var right = Math.Clamp((short)_Word(geometry, 6, false), 0, windowWidth);
       if (right < left || bottom < top)
         throw new InvalidDataException("CFDF STEP dirty rectangle is inverted.");
-      for (var y = top; y < bottom; ++y)
-        canvas.AsSpan(origin + y * width + left, right - left).CopyTo(visible.AsSpan(y * _width + left));
+      for (var row = top; row < bottom; ++row)
+        canvas.AsSpan(origin + row * width + left, right - left).CopyTo(visible.AsSpan((row + y) * _width + x + left));
     }
 
     _reference = canvas;

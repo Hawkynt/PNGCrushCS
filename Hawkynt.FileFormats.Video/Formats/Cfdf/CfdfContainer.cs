@@ -144,10 +144,10 @@ public sealed partial class CfdfContainer : IVideoContainerReader<CfdfContainer>
       _ReadEarly(resources, false, bigEndian);
     else if (prototypeTag && _EarlyShape(h, true, bigEndian))
       _ReadEarly(resources, true, bigEndian);
-    else if (h.Length >= 0x24 && _U16(h, bigEndian ? 0 : 2, bigEndian) is 1 or 4)
-      _ReadBank(resources, bigEndian, _U16(h, bigEndian ? 0 : 2, bigEndian));
     else if (prototypeTag)
       _ReadBank(resources, bigEndian, 0);
+    else if (h.Length >= 0x24 && _U16(h, bigEndian ? 0 : 2, bigEndian) is 1 or 4)
+      _ReadBank(resources, bigEndian, _U16(h, bigEndian ? 0 : 2, bigEndian));
     else
       throw new NotSupportedException("CFDF unknown movie or audio bank revision is not supported.");
   }
@@ -190,10 +190,8 @@ public sealed partial class CfdfContainer : IVideoContainerReader<CfdfContainer>
 
       var w = _U16(h, dimensions + 2, bigEndian);
       var ht = _U16(h, dimensions, bigEndian);
-      if (width != 0 && (width != w || height != ht))
-        throw new NotSupportedException("CFDF early movie changes canvas dimensions.");
-      width = w;
-      height = ht;
+      width = Math.Max(width, w);
+      height = Math.Max(height, ht);
       var palette = head.Slice(prototype ? 0x22 : 0x3e, 2048);
       if (initialPalette.IsEmpty)
         initialPalette = palette;
@@ -318,8 +316,11 @@ public sealed partial class CfdfContainer : IVideoContainerReader<CfdfContainer>
     ReadOnlyMemory<byte> firstPalette = default;
     var width = 0;
     var height = 0;
-    var originX = 0;
-    var originY = 0;
+    var minX = int.MaxValue;
+    var minY = int.MaxValue;
+    var maxX = int.MinValue;
+    var maxY = int.MinValue;
+    var placements = new List<(int X, int Y)>();
     long timestamp = 0;
     var segment = 0;
     while (true) {
@@ -337,13 +338,14 @@ public sealed partial class CfdfContainer : IVideoContainerReader<CfdfContainer>
         throw new InvalidDataException("CFDF movie canvas dimensions are invalid.");
       var x = _U16(h, 0x24, bigEndian);
       var y = _U16(h, 0x26, bigEndian);
-      if (width != 0 && (width != w || height != ht || originX != x || originY != y))
-        throw new NotSupportedException("CFDF movie changes segment canvas dimensions or origin.");
-      originX = x;
-      originY = y;
-
-      width = w;
-      height = ht;
+      minX = Math.Min(minX, x);
+      minY = Math.Min(minY, y);
+      maxX = Math.Max(maxX, x + w);
+      maxY = Math.Max(maxY, y + ht);
+      width = maxX - minX;
+      height = maxY - minY;
+      if (width > 2048 || height > 2048)
+        throw new NotSupportedException("CFDF movie screen bounding box exceeds 2048 pixels.");
       var palette = head.Slice(0x6c, 2048);
       if (firstPalette.IsEmpty)
         firstPalette = palette;
@@ -426,6 +428,7 @@ public sealed partial class CfdfContainer : IVideoContainerReader<CfdfContainer>
             palette.Span.CopyTo(geometry.AsSpan(16));
 
           frames.Add(new(0, image, timestamp, timestamp, duration, frames.Count == 0, ContainerPrivateData: geometry));
+          placements.Add((x, y));
           firstInSegment = false;
         }
         timestamp += duration;
@@ -441,6 +444,12 @@ public sealed partial class CfdfContainer : IVideoContainerReader<CfdfContainer>
       segment = (int)next;
     }
 
+    for (var i = 0; i < frames.Count; ++i) {
+      var geometry = frames[i].ContainerPrivateData.ToArray();
+      BinaryPrimitives.WriteUInt16LittleEndian(geometry.AsSpan(12), (ushort)(placements[i].X - minX));
+      BinaryPrimitives.WriteUInt16LittleEndian(geometry.AsSpan(14), (ushort)(placements[i].Y - minY));
+      frames[i] = frames[i] with { ContainerPrivateData = geometry };
+    }
     _AddVideo(frames, width, height, timestamp, "cfdf_video", firstPalette, bigEndian);
     foreach (var effect in effects)
       _AddMovieAudio([effect.Sound], effect.Sound.Name, effect.StartTicks, effect.StopTicks, effect.Sound.Repeat ? 0 : -1);
