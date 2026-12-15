@@ -1,0 +1,22 @@
+# CRI USM (Sofdec 2)
+
+## Wire contract
+
+A file begins with CRID. Chunks have a four-byte tag and big-endian uint32 size excluding the first eight bytes. The next 24 bytes include a payload offset (byte 9, relative to byte 8), big-endian uint16 trailing padding, channel byte 12, payload type byte 15, uint32 frame time and rate at 16 and 20. Payload types: 0 coded data, 1 stream header, 2 end marker, 3 metadata. Payload offsets and padding must fit the declared chunk. Walk complete chunks in file order; report a truncated chunk when reached, without copying preceding packets.
+
+@UTF tables have an eight-byte prefix (signature and body length). The body contains offsets to rows (version:uint16, offset:uint16), strings and binary data, a table-name string offset, column count, row width and row count. Offsets are relative to the body start; string references are relative to the string pool. Column descriptors hold a flags/type byte and name offset; storage 0x10 has no value, 0x30 is constant, 0x50 is per row. Numeric types 0–7 are unsigned/signed 8/16/32/64 bits, 8/9 float/double, 10 string reference, 11 binary reference (offset and length). Reject invalid bounds and unknown storage/types; do not allocate according to unvalidated counts.
+
+Each (tag, channel) identifies a separate stream: @SFV video, @ALP alpha video, @SFA audio, @SBT subtitle, @CUE cue data. Headers name the codec and geometry. Video mpeg_codec 1 MPEG-1, 5 H.264, 9 VP9 (FFmpeg mapping); audio_codec 2 ADX, 4 HCA. Unknown IDs remain named opaque data. Frame time/rate are the chunk clock; expose exact timing when the clock is stable. ADX first payload is codec configuration. No inferred key-frame flags without evidence. Index metadata is not used to seek; scanning is the fallback.
+
+## Observable behaviour
+
+- Given a CRID file with a valid @UTF header and interleaved chunks, when demuxed, then each channel retains its codec, dimensions, timestamp and payload, excluding framing/padding.
+- Given a malformed offset, size, table or incomplete chunk, when it is reached, then reject with InvalidDataException; preceding complete packets remain available.
+- Given supported unmasked coded streams, when muxed then demuxed, preserve packet bytes and clock; refuse unsupported codec IDs, private data, or timestamps that cannot be represented rather than silently dropping them.
+- Given an unknown stream tag, refuse it by name rather than silently discard coded data.
+
+## Boundaries and verification
+
+The initial writer is a packet-copy fixture writer, not a Sofdec encoder. Real CRID directory conventions, SEEKINFO, subtitle/cue interpretation, alpha composition, encrypted payload detection and key-based unmasking require separate verification; a mask need not be signalled by a reliable header flag. No claim of external writer compatibility without an oracle run.
+
+References: [FFmpeg USM demuxer](https://ffmpeg.org/doxygen/trunk/usmdec_8c_source.html) (Paul B Mahol, LGPL-2.1-or-later, rung 1), [MultimediaWiki USM](https://wiki.multimedia.cx/index.php/USM), [CRI UTF layout](https://github.com/vgmstream/vgmstream/blob/master/src/util/cri_utf.c) (layout facts only). CRI's Unity manual mentions sample_256x256.usm but a redistributable corpus has not been established.
