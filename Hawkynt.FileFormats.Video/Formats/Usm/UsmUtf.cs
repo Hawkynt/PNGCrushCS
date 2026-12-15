@@ -51,6 +51,7 @@ internal sealed class UsmUtf {
           column = new(type, 0, false, false);
           break;
         case 0x30:
+        case 0x70: // Rare name/default/row combination: the constant takes priority.
           if (at > this._rows - size)
             throw new InvalidDataException("USM @UTF constant is truncated.");
           column = new(type, at, false, true);
@@ -90,6 +91,7 @@ internal sealed class UsmUtf {
       9 => BitConverter.Int64BitsToDouble(BinaryPrimitives.ReadInt64BigEndian(value)),
       10 => this._String(BinaryPrimitives.ReadUInt32BigEndian(value)),
       11 => this._Blob(value),
+      12 => this._body.Slice(at, 16),
       _ => throw new NotSupportedException($"USM @UTF type {column.Type} is unsupported."),
     };
   }
@@ -123,7 +125,7 @@ internal sealed class UsmUtf {
   }
 
   private static int _Width(int type) => type switch {
-    0 or 1 => 1, 2 or 3 => 2, 4 or 5 or 8 or 10 => 4, 6 or 7 or 9 or 11 => 8,
+    0 or 1 => 1, 2 or 3 => 2, 4 or 5 or 8 or 10 => 4, 6 or 7 or 9 or 11 => 8, 12 => 16,
     _ => throw new NotSupportedException($"USM @UTF type {type} is unsupported."),
   };
 

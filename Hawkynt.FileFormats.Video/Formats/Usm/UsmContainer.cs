@@ -136,6 +136,16 @@ public sealed class UsmContainer : IVideoContainerReader<UsmContainer> {
   public static IEnumerable<CodedPacket> ReadPackets(UsmContainer container, int streamIndex)
     => ReadPackets(container).Where(p => p.StreamIndex == streamIndex);
 
+  /// <summary>Walks raw directory, header, end-marker and metadata payloads in file order.</summary>
+  public IEnumerable<(string Tag, byte Channel, byte PayloadType, ReadOnlyMemory<byte> Payload)> ReadMetadataChunks() {
+    for (var at = 0; at < this._data.Length;) {
+      var chunk = UsmChunk.Read(this._data, at);
+      at = chunk.Next;
+      if (chunk.Tag == "CRID" || chunk.Type != 0)
+        yield return (chunk.Tag, chunk.Channel, chunk.Type, chunk.Payload);
+    }
+  }
+
   /// <summary>Returns a key frame by its validated on-disk stream index and zero-based frame number.</summary>
   public CodedPacket ReadKeyFrame(int streamIndex, long frameNumber) {
     foreach (var track in this._tracks.Values)
@@ -191,8 +201,13 @@ public sealed class UsmContainer : IVideoContainerReader<UsmContainer> {
 
   private static bool _HasSequenceExtension(ReadOnlySpan<byte> payload) {
     // ISO/IEC 13818-2: sequence_extension follows a sequence header and has extension ID 1.
-    var sequence = payload.IndexOf(new byte[] { 0, 0, 1, 0xB3 });
-    if (sequence < 0)
+    var sequence = payload.IndexOf("\0\0\x01"u8);
+    // Locate the actual sequence start rather than a picture or other start code.
+    while (sequence >= 0 && sequence + 3 < payload.Length && payload[sequence + 3] != 0xB3) {
+      var next = payload[(sequence + 3)..].IndexOf("\0\0\x01"u8);
+      sequence = next < 0 ? -1 : sequence + 3 + next;
+    }
+    if (sequence < 0 || sequence + 3 >= payload.Length)
       return false;
     for (var i = sequence + 4; i <= payload.Length - 5; ++i) {
       if (payload[i] != 0 || payload[i + 1] != 0 || payload[i + 2] != 1)
