@@ -273,13 +273,27 @@ public sealed class VideoFormatRegistryTests {
   [Test]
   [Category("Unit")]
   public void EveryContainerWithAMuxerCanBeWrittenByNameAtRunTime() {
-    // IMD is explicitly read-only (#1216). All other registered containers must have a muxer;
-    // additional read-only formats require a deliberate update to this contract.
-    var unwritable = VideoFormatRegistry.AllFormats.Where(static e => !e.SupportsWrite).Select(static e => e.Format).ToList();
-    var expectedWritable = VideoFormatRegistry.AllFormats.Where(static e => e.Format != VideoFormat.Imd).Select(static e => e.Format);
+    // Readers need not have writers: BRAW has no published writing contract. The generated writer
+    // identities are independent of the runtime mux delegates, so compare those two views rather
+    // than requiring every reader to be writable.
+    var formats = VideoFormatRegistry.AllFormats.ToArray();
+    var expected = formats.Where(static e => Enum.IsDefined(typeof(VideoFormat), e.Name + "Writer")).ToArray();
+    Assert.That(expected, Is.Not.Empty);
     Assert.Multiple(() => {
-      Assert.That(unwritable, Is.EquivalentTo(new[] { VideoFormat.Imd }));
-      Assert.That(VideoFormatRegistry.WritableFormats.Select(static e => e.Format), Is.EquivalentTo(expectedWritable));
+      Assert.That(formats.Single(static e => e.Format == VideoFormat.Imd).SupportsWrite, Is.False, "IMD is read-only (#1216).");
+      Assert.That(formats.Where(static e => e.SupportsWrite).Select(static e => e.Format),
+        Is.EquivalentTo(expected.Select(static e => e.Format)));
+      Assert.That(VideoFormatRegistry.WritableFormats.Select(static e => e.Format),
+        Is.EquivalentTo(expected.Select(static e => e.Format)));
+
+      foreach (var entry in formats) {
+        var hasWriter = Enum.IsDefined(typeof(VideoFormat), entry.Name + "Writer");
+        Assert.That(entry.MuxFiles != null, Is.EqualTo(hasWriter), entry.Name);
+        if (!hasWriter) {
+          var failure = Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.Mux(entry.Format, [], []));
+          Assert.That(failure!.Message, Does.Contain(entry.Name));
+        }
+      }
     });
   }
 
