@@ -23,7 +23,7 @@ public sealed class Hnm4Container : IVideoContainerReader<Hnm4Container> {
   public required uint DeclaredFrameCount { get; init; }
   public required uint TableOffset { get; init; }
   public required int AudioBits { get; init; }
-  public required int AudioChannels { get; init; }
+  public required int SoundFormat { get; init; }
 
   public static string PrimaryExtension => ".hnm";
   public static string[] FileExtensions => [".hnm"];
@@ -58,11 +58,11 @@ public sealed class Hnm4Container : IVideoContainerReader<Hnm4Container> {
       CodecPrivateData = new byte[] { container.Width == 640 ? (byte)0x4a : (byte)0x40 },
       ContainerPrivateData = container.Data[..HeaderSize],
     };
-    return container.AudioChannels == 0 ? [video] : [video, new() {
+    return !_ContainsSound(container) ? [video] : [video, new() {
       Index = 1,
       Kind = MediaStreamKind.Audio,
       Codec = AudioCodec,
-      Channels = container.AudioChannels,
+      SampleRate = container.SoundFormat == 2 && container.AudioBits == 16 ? 22050 : 0,
       BitsPerSample = container.AudioBits,
       TimeBase = new Rational(1, 24),
     }];
@@ -76,14 +76,14 @@ public sealed class Hnm4Container : IVideoContainerReader<Hnm4Container> {
   public static IEnumerable<CodedPacket> ReadPackets(Hnm4Container container) {
     ArgumentNullException.ThrowIfNull(container);
     var data = container.Data;
-    var limit = container.TableOffset == 0 ? data.Length : (int)container.TableOffset;
+    var limit = _PacketLimit(container);
     var at = HeaderSize;
     long frame = 0;
     while (at < limit) {
       if (limit - at < 4)
         throw new InvalidDataException("Truncated HNM4 superchunk header.");
       var size = Length(data.Span[at..]);
-      if (size < 4)
+      if (size < 12)
         throw new InvalidDataException("Invalid HNM4 superchunk length.");
       var end = (long)at + size;
       var flags = data.Span[at + 3];
@@ -101,8 +101,6 @@ public sealed class Hnm4Container : IVideoContainerReader<Hnm4Container> {
         if (type is not (0x4c50 or 0x5a49 or 0x5549 or 0x5649 or 0x4453))
           throw new NotSupportedException($"Unsupported HNM4 chunk 0x{type:X4}.");
         var audio = type == 0x4453;
-        if (audio && container.AudioChannels == 0)
-          throw new InvalidDataException("HNM4 SD chunk has no declared audio stream.");
         if (isFrame && hasFrame)
           throw new InvalidDataException("Multiple pictures in an HNM4 superchunk.");
         hasFrame |= isFrame;
@@ -118,13 +116,42 @@ public sealed class Hnm4Container : IVideoContainerReader<Hnm4Container> {
         ++frame;
     }
 
-    if (frame != container.DeclaredFrameCount ||
+    if (container.TableOffset > data.Length || frame != container.DeclaredFrameCount ||
         (container.DeclaredFileSize != 0 && container.DeclaredFileSize != data.Length))
       throw new InvalidDataException("HNM4 header size or frame count does not match the file.");
   }
 
   public static IEnumerable<CodedPacket> ReadPackets(Hnm4Container container, int streamIndex)
     => ReadPackets(container).Where(p => p.StreamIndex == streamIndex);
+
+  private static int _PacketLimit(Hnm4Container container)
+    => container.TableOffset == 0 ? container.Data.Length : (int)Math.Min(container.TableOffset, (uint)container.Data.Length);
+
+  // The header's sound-format field is not a reliable channel count or presence flag.
+  // Inspect only framing, stopping as soon as the first complete SD is found.
+  private static bool _ContainsSound(Hnm4Container container) {
+    var data = container.Data.Span;
+    var limit = _PacketLimit(container);
+    var at = HeaderSize;
+    while (limit - at >= 4) {
+      var size = Length(data[at..]);
+      if (size < 12)
+        return false;
+      var end = Math.Min((long)at + size, limit);
+      at += 4;
+      while (end - at >= ChunkHeaderSize) {
+        var length = Length(data[at..]);
+        if (length < ChunkHeaderSize || length > end - at)
+          return false;
+        if (Type(data[at..]) == 0x4453)
+          return true;
+        at += length;
+      }
+      if (at != end)
+        return false;
+    }
+    return false;
+  }
 
   internal static int Length(ReadOnlySpan<byte> bytes)
     => bytes[0] | (bytes[1] << 8) | (bytes[2] << 16);
@@ -143,17 +170,18 @@ public sealed class Hnm4Container : IVideoContainerReader<Hnm4Container> {
     if (width is < 256 or > 640 || height is < 150 or > 480)
       throw new InvalidDataException($"Unsupported HNM4 dimensions {width}x{height}.");
     var table = BinaryPrimitives.ReadUInt32LittleEndian(header[20..]);
-    if (table != 0 && (table < HeaderSize || table > data.Length))
+    var declaredSize = BinaryPrimitives.ReadUInt32LittleEndian(header[12..]);
+    if (table != 0 && (table < HeaderSize || (table > data.Length && table > declaredSize)))
       throw new InvalidDataException("HNM4 TAB offset is outside the file.");
     return new() {
       Data = data,
       Width = width,
       Height = height,
-      DeclaredFileSize = BinaryPrimitives.ReadUInt32LittleEndian(header[12..]),
+      DeclaredFileSize = declaredSize,
       DeclaredFrameCount = BinaryPrimitives.ReadUInt32LittleEndian(header[16..]),
       TableOffset = table,
       AudioBits = BinaryPrimitives.ReadUInt16LittleEndian(header[24..]),
-      AudioChannels = BinaryPrimitives.ReadUInt16LittleEndian(header[26..]),
+      SoundFormat = BinaryPrimitives.ReadUInt16LittleEndian(header[26..]),
     };
   }
 }
