@@ -58,10 +58,19 @@ public sealed class EncoderOracleTests {
     var executable = Environment.GetEnvironmentVariable("NA_GAME_TOOL");
     var sample = Environment.GetEnvironmentVariable("CA2_SAMPLE");
     if (string.IsNullOrWhiteSpace(executable) || string.IsNullOrWhiteSpace(sample)) {
-      Assert.Inconclusive("Set NA_GAME_TOOL to the NihAV executable and CA2_SAMPLE to a real Microcosm CA2 file.");
+      Assert.Inconclusive("Set NA_GAME_TOOL to the NihAV executable and CA2_SAMPLE to a real Microcosm CA2 file or sample directory.");
       return;
     }
 
+    var samples = Directory.Exists(sample)
+      ? Directory.EnumerateFiles(sample).Where(f => string.Equals(Path.GetExtension(f), ".ca2", StringComparison.OrdinalIgnoreCase)).OrderBy(f => f, StringComparer.Ordinal).ToArray()
+      : new[] { sample };
+    Assert.That(samples, Is.Not.Empty, "No CA2 samples found.");
+    foreach (var path in samples)
+      _VerifyCa2Sample(executable, path);
+  }
+
+  private static void _VerifyCa2Sample(string executable, string sample) {
     var source = File.ReadAllBytes(sample);
     var container = FileFormat.Ca2.Ca2Container.FromBytes(source);
     var packets = FileFormat.Ca2.Ca2Container.ReadPackets(container).ToArray();
@@ -94,6 +103,21 @@ public sealed class EncoderOracleTests {
         Assert.That(originalPictures, Has.Length.EqualTo(packets.Length));
         Assert.That(copiedPictures.Select(p => p.Data.ToArray()), Is.EqualTo(originalPictures.Select(p => p.Data.ToArray())));
       });
+
+      // Compare RGB24 against NihAV's independent decode, one picture at a time.
+      var stream = FileFormat.Ca2.Ca2Container.Streams(container).Single();
+      using var decoded = VideoIO.Decode<FileFormat.Codecs.Ca2VideoDecoder>(packets, stream).GetEnumerator();
+      using var expected = VideoFormatRegistry.DecodeFrames(original, video.Index).GetEnumerator();
+      var frame = 0;
+      while (expected.MoveNext()) {
+        Assert.That(decoded.MoveNext(), Is.True, $"{sample}: missing frame {frame}");
+        Assert.That(decoded.Current.Image.Width, Is.EqualTo(expected.Current.Image.Width));
+        Assert.That(decoded.Current.Image.Height, Is.EqualTo(expected.Current.Image.Height));
+        Assert.That(decoded.Current.Image.ToRgb24(), Is.EqualTo(expected.Current.Image.ToRgb24()), $"{sample}: RGB24 frame {frame}");
+        ++frame;
+      }
+      Assert.That(decoded.MoveNext(), Is.False, $"{sample}: extra decoded frame");
+      Assert.That(frame, Is.EqualTo(packets.Length), $"{sample}: number of decoded pictures");
     } finally {
       directory.Delete(recursive: true);
     }
