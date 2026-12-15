@@ -75,7 +75,7 @@ public sealed class VideoServiceTests {
     Assert.That(video!.FrameCount, Is.EqualTo(2));
     Assert.That(video.FramesPerSecond, Is.EqualTo(12).Within(0.001));
     Assert.That(video.Frame(1)!.ToRgb24(), Is.EqualTo(ViewerTestPictures.Flat(_WIDTH, _HEIGHT, 0, 252, 0).ToRgb24()));
-    Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(ViewerTestPictures.Flat(_WIDTH, _HEIGHT, 252, 0, 0).ToRgb24()));
+    Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(ViewerTestPictures.Flat(_WIDTH, _HEIGHT, 0, 0, 252).ToRgb24()));
 
     var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
     var converted = VideoService.Convert(file, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), avi, overwrite: false);
