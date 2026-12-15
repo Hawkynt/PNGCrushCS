@@ -49,6 +49,26 @@ public sealed class VideoServiceTests {
     => VideoFormatRegistry.DecodeFrames(new FileInfo(file.FullName)).Select(static f => f.Image.ToRgb24()).ToList();
 
   [Test]
+  public void DarkMoonUmOpensStepsAndRemuxes() {
+    using var scratch = new ScratchFolder("dark-moon-um");
+    const int pixels = 256 * 128;
+    const int record = pixels + 768;
+    var data = new byte[record * 2];
+    data[pixels] = 63;
+    data[record + pixels + 1] = 63;
+    var source = new FileInfo(Path.Combine(scratch.Directory.FullName, "source.um"));
+    File.WriteAllBytes(source.FullName, data);
+    var opened = VideoService.Open(source)!;
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened.FrameCount, Is.EqualTo(2));
+    Assert.That(opened.Frame(1)!.ToRgb24().Take(3), Is.EqualTo(new byte[] { 0, 255, 0 }));
+    Assert.That(opened.Frame(0)!.ToRgb24().Take(3), Is.EqualTo(new byte[] { 255, 0, 0 }));
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.um"));
+    Assert.That(VideoService.Convert(source, VideoFormat.DarkMoonUm, null, target, overwrite: false).Succeeded, Is.True);
+    Assert.That(File.ReadAllBytes(target.FullName), Is.EqualTo(data));
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {

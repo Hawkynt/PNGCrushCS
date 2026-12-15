@@ -6119,3 +6119,7 @@ Typed CRM random access resolves the requested chunk and timing runs, reading on
 ### Blackmagic RAW container
 
 Container-only support reuses the MOV atom and sample-table reader. The April 2025 FFmpeg MOV demux proposal identifies brxq, brhq, brst, brlt, brvl and brvm; additional issue-listed identifiers are accepted provisionally without assigning compression profiles. The three-letter brp spelling is not recognised without evidence of the missing fourth byte. Movie-level QuickTime keys/ilst metadata retains original typed and localised bytes; UTF-8 text is exposed in the standard metadata model. No external implementation code was copied. Vendor sample downloads are identified but not measured; constructed fixtures test packet bytes and timing only. No BRAW writer or sensor decoder is claimed. See [FORMAT.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Braw/FORMAT.md).
+
+## Dark Moon UM
+
+Rung 4: [MultimediaWiki](https://wiki.multimedia.cx/index.php/Dark_Moon_UM). Rung 2 GPL-3.0 NihAV archive unavailable; no code copied. See the [wire contract](Formats/DarkMoonUm/SPEC.md). Synthetic two-frame RGB vectors cover bank order and palette replacement, not independently captured output. Real files and na_game_tool comparison (including timing and DAC expansion) remain unverified.

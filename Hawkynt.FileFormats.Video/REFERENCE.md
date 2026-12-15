@@ -11018,3 +11018,7 @@ Writes coded packets into one container and returns the finished file.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
+
+### Dark Moon UM
+
+`FileFormat.DarkMoonUm.DarkMoonUmContainer` reads fixed-size records; `DarkMoonUmWriter` copies native packets. `FileFormat.Codecs.DarkMoonUmDecoder` expands frame-local palettes. See [the format specification](Formats/DarkMoonUm/SPEC.md) for wire layout and provenance. No external oracle result is claimed.
