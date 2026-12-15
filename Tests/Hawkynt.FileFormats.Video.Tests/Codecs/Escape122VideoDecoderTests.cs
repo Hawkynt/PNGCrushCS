@@ -16,7 +16,7 @@ public sealed class Escape122VideoDecoderTests {
     Assert.That(VideoFormatRegistry.CanDecode(_Stream()), Is.True);
     Assert.That(VideoFormatRegistry.CreateDecoder(_Stream()), Is.InstanceOf<Escape122VideoDecoder>());
     Assert.That(Escape122VideoDecoder.Accepts(new() {
-      Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("ESCP"),
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("ESCP"),
     }), Is.False);
   }
 
