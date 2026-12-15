@@ -9,7 +9,7 @@ namespace FileFormat.Codecs;
 /// <summary>Decodes Eidos Escape 122: palettised 2x2 BTC macroblocks grouped into 8x8 superblocks.</summary>
 /// <remarks>
 /// Independently implemented from <see href="https://wiki.multimedia.cx/index.php/Escape_122"/>
-/// (sourcing rung 4). The packet and refusal contract is recorded in Escape122.md.
+/// (sourcing rung 2), corroborated against NihAV's published bitstream behavior. The packet and refusal contract is recorded in Escape122.md.
 /// No real sample or independent decoder has been measured against this implementation.
 /// </remarks>
 public sealed class Escape122VideoDecoder : IVideoCodecDecoder<Escape122VideoDecoder> {
@@ -68,8 +68,13 @@ public sealed class Escape122VideoDecoder : IVideoCodecDecoder<Escape122VideoDec
   }
 
   private void _Decode(ReadOnlySpan<byte> data) {
-    if (data.Length < 2)
-      throw new InvalidDataException("Escape 122 packet is missing its palette length.");
+    if (data.Length < 10)
+      throw new InvalidDataException("Escape 122 packet is missing its frame header or palette length.");
+    if (BinaryPrimitives.ReadUInt32LittleEndian(data) != 0x116)
+      throw new InvalidDataException("Escape 122 packet does not start with the codec marker 0x116.");
+    if (BinaryPrimitives.ReadUInt32LittleEndian(data[4..]) != (uint)data.Length)
+      throw new InvalidDataException("Escape 122 frame length does not match the packet.");
+    data = data[8..];
     var paletteLength = BinaryPrimitives.ReadUInt16LittleEndian(data);
     if (paletteLength > 770 || paletteLength > data.Length - 2)
       throw new InvalidDataException("Escape 122 palette length exceeds the packet or the 256-entry palette.");
@@ -79,9 +84,9 @@ public sealed class Escape122VideoDecoder : IVideoCodecDecoder<Escape122VideoDec
     var entries = paletteLength / 3;
     for (var i = 0; i < entries; ++i) {
       var at = i * 3;
-      palette[at] = _Expand(data[2 + at + 2]);
+      palette[at] = _Expand(data[2 + at]);
       palette[at + 1] = _Expand(data[2 + at + 1]);
-      palette[at + 2] = _Expand(data[2 + at]);
+      palette[at + 2] = _Expand(data[2 + at + 2]);
     }
 
     var payload = data[(2 + paletteLength)..];
