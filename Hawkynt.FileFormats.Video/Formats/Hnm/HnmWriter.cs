@@ -81,24 +81,26 @@ public sealed class HnmWriter : IVideoContainerWriter<HnmWriter> {
     var prefix = packet.ContainerPrivateData.Span;
     var data = packet.Data.Span;
     var size = 2L + prefix.Length + data.Length;
-    if (data.Length < 4 || size > ushort.MaxValue)
+    if ((data.Length < 4 && !(this._versionOne && data.IsEmpty)) || size > ushort.MaxValue)
       throw new InvalidDataException("An HNM frame record must have a complete header and fit in sixteen bits.");
 
     if (this._versionOne) {
-      if ((BinaryPrimitives.ReadUInt16LittleEndian(data) & 0x7000) != 0)
+      if (!data.IsEmpty && (BinaryPrimitives.ReadUInt16LittleEndian(data) & 0x7000) != 0)
         throw new InvalidDataException("An HNM1 video record must follow all typed chunks.");
       // Validate the typed prefix and match each sound fragment against the separate audio stream.
       var audio = 0;
+      if (HnmContainer.IsRmPlaceholder(prefix) && !data.IsEmpty)
+        throw new InvalidDataException("An HNM1 RM placeholder has no video record.");
       for (var at = 0; at < prefix.Length;) {
         if (prefix.Length - at < 4)
           throw new InvalidDataException("An HNM1 typed chunk header is truncated.");
         var tag = BinaryPrimitives.ReadUInt16LittleEndian(prefix[at..]);
-        var chunkSize = BinaryPrimitives.ReadUInt16LittleEndian(prefix[(at + 2)..]);
+        var chunkSize = HnmContainer.TypedChunkLength(prefix, at);
         if ((tag & 0x7000) == 0 || chunkSize < 4 || chunkSize > prefix.Length - at)
           throw new InvalidDataException("An HNM1 typed chunk is invalid.");
         var payload = prefix.Slice(at + 4, chunkSize - 4);
         if (tag == 0x6C70)
-          _ = HnmContainer.PaletteLength(payload, true);
+          HnmContainer.ValidatePaletteUpdate(payload);
         if (tag == HnmContainer.SoundTag) {
           if (audio == this._pendingSound.Count || !payload.SequenceEqual(this._pendingSound[audio]))
             throw new InvalidDataException("HNM1 audio packets must match the frame's stored VOC fragments.");

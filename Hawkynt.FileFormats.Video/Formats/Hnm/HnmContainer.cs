@@ -60,7 +60,7 @@ public sealed class HnmContainer : IVideoContainerReader<HnmContainer> {
         return true;
       // Other sizes have no fixed magic: demand a complete index and an agreeing first record.
       for (var i = 1; i < offsets.Length; ++i)
-        if (offsets[i] - offsets[i - 1] is < 6 or > ushort.MaxValue)
+        if (offsets[i] - offsets[i - 1] is < 2 or > ushort.MaxValue)
           return null;
       return BinaryPrimitives.ReadUInt16LittleEndian(header[size..]) == offsets[1] ? true : null;
     } catch (InvalidDataException) {
@@ -213,7 +213,7 @@ public sealed class HnmContainer : IVideoContainerReader<HnmContainer> {
         for (var at = 0; at < videoAt;) {
           if (BinaryPrimitives.ReadUInt16LittleEndian(payload.Span[at..]) == SoundTag)
             return true;
-          at += BinaryPrimitives.ReadUInt16LittleEndian(payload.Span[(at + 2)..]);
+          at += TypedChunkLength(payload.Span, at);
         }
       } catch (InvalidDataException) {
         return false;
@@ -225,7 +225,7 @@ public sealed class HnmContainer : IVideoContainerReader<HnmContainer> {
   private ReadOnlyMemory<byte> _Superchunk(int index) {
     var at = this._headerSize + (long)this._offsets[index];
     var size = (long)this._offsets[index + 1] - this._offsets[index];
-    if (size is < 6 or > ushort.MaxValue || at + size > this._data.Length)
+    if (size is < 2 or > ushort.MaxValue || at + size > this._data.Length)
       throw new InvalidDataException($"HNM1 superchunk {index} is truncated or has an invalid indexed size.");
     if (BinaryPrimitives.ReadUInt16LittleEndian(this._data.Span[(int)at..]) != size)
       throw new InvalidDataException($"HNM1 superchunk {index} disagrees with its index.");
@@ -234,6 +234,8 @@ public sealed class HnmContainer : IVideoContainerReader<HnmContainer> {
 
   // Walk only the typed prefix. The frame header is not a typed chunk and has no size field.
   internal static int VideoOffset(ReadOnlySpan<byte> payload) {
+    if (IsRmPlaceholder(payload))
+      return payload.Length;
     var at = 0;
     while (payload.Length - at >= 4) {
       var tag = BinaryPrimitives.ReadUInt16LittleEndian(payload[at..]);
@@ -243,10 +245,25 @@ public sealed class HnmContainer : IVideoContainerReader<HnmContainer> {
       if (size < 4 || size > payload.Length - at)
         throw new InvalidDataException("An HNM1 typed chunk exceeds its superchunk.");
       if (tag == _PALETTE_TAG)
-        _ = PaletteLength(payload.Slice(at + 4, size - 4), true);
+        ValidatePaletteUpdate(payload.Slice(at + 4, size - 4));
       at += size;
     }
-    throw new InvalidDataException("The HNM1 superchunk has no complete video record.");
+    if (at == payload.Length)
+      return at; // a complete typed-only or empty superchunk
+    throw new InvalidDataException("The HNM1 superchunk ends in an incomplete chunk header.");
+  }
+
+  internal static bool IsRmPlaceholder(ReadOnlySpan<byte> payload)
+    => payload.Length == 4 && BinaryPrimitives.ReadUInt32LittleEndian(payload) == 0x00004D52;
+
+  internal static int TypedChunkLength(ReadOnlySpan<byte> payload, int at)
+    => at == 0 && IsRmPlaceholder(payload) ? 4 : BinaryPrimitives.ReadUInt16LittleEndian(payload[(at + 2)..]);
+
+  internal static void ValidatePaletteUpdate(ReadOnlySpan<byte> block) {
+    var end = PaletteLength(block, true);
+    foreach (var value in block[end..])
+      if (value != 0xFF)
+        throw new InvalidDataException("HNM1 palette update contains non-padding bytes after its terminator.");
   }
 
   public static IEnumerable<CodedPacket> ReadPackets(HnmContainer container) {
@@ -282,7 +299,7 @@ public sealed class HnmContainer : IVideoContainerReader<HnmContainer> {
     var payload = container._Superchunk(superchunkIndex);
     var videoAt = VideoOffset(payload.Span);
     for (var at = 0; at < videoAt;) {
-      var size = BinaryPrimitives.ReadUInt16LittleEndian(payload.Span[(at + 2)..]);
+      var size = TypedChunkLength(payload.Span, at);
       if (BinaryPrimitives.ReadUInt16LittleEndian(payload.Span[at..]) == SoundTag)
         yield return new(1, payload.Slice(at + 4, size - 4));
       at += size;
@@ -300,26 +317,31 @@ public sealed class HnmContainer : IVideoContainerReader<HnmContainer> {
       throw new ArgumentException("An HNM palette has exactly 256 RGB triplets.", nameof(palette));
     Span<byte> updated = stackalloc byte[768];
     palette.CopyTo(updated);
-    _ApplyPaletteBlock(container._palette.Span, updated);
+    ApplyPaletteBlock(container._palette.Span, updated, true);
     for (var i = 0; i <= superchunkIndex; ++i) {
       var payload = container._Superchunk(i).Span;
-      var videoAt = VideoOffset(payload);
-      for (var at = 0; at < videoAt;) {
-        var size = BinaryPrimitives.ReadUInt16LittleEndian(payload[(at + 2)..]);
-        if (BinaryPrimitives.ReadUInt16LittleEndian(payload[at..]) == _PALETTE_TAG)
-          _ApplyPaletteBlock(payload.Slice(at + 4, size - 4), updated);
-        at += size;
-      }
+      ApplyPacketPalette(payload[..VideoOffset(payload)], updated);
     }
     updated.CopyTo(palette);
   }
 
-  private static void _ApplyPaletteBlock(ReadOnlySpan<byte> block, Span<byte> palette) {
-    var end = PaletteLength(block, true);
-    for (var at = 0; at < end - 2;) {
+  internal static void ApplyPacketPalette(ReadOnlySpan<byte> prefix, Span<byte> palette) {
+    if (VideoOffset(prefix) != prefix.Length)
+      throw new InvalidDataException("HNM1 packet-private data must contain only typed chunks.");
+    for (var at = 0; at < prefix.Length;) {
+      var size = TypedChunkLength(prefix, at);
+      if (BinaryPrimitives.ReadUInt16LittleEndian(prefix[at..]) == _PALETTE_TAG)
+        ApplyPaletteBlock(prefix.Slice(at + 4, size - 4), palette, true);
+      at += size;
+    }
+  }
+
+  internal static void ApplyPaletteBlock(ReadOnlySpan<byte> block, Span<byte> palette, bool versionOne) {
+    var end = PaletteLength(block, versionOne) - (versionOne ? 2 : 1);
+    for (var at = 0; at < end;) {
       var start = block[at++];
       var count = (int)block[at++];
-      if (count == 0)
+      if (versionOne && count == 0)
         count = 256;
       block.Slice(at, count * 3).CopyTo(palette[(start * 3)..]);
       at += count * 3;
