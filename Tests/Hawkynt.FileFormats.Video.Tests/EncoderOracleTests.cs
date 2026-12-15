@@ -52,6 +52,66 @@ namespace Hawkynt.FileFormats.Video.Tests;
 [Category("Conformance")]
 public sealed class EncoderOracleTests {
 
+  [TestCase("hnm0", "CRYO_HNM0_SAMPLE")]
+  [TestCase("hnm1", "CRYO_HNM1_SAMPLE")]
+  [Category("ExternalTool")]
+  public void NihavReadsEarlyCryoHnmPacketCopy(string format, string sampleVariable) {
+    var executable = Environment.GetEnvironmentVariable("NIHAV_GAME_TOOL");
+    var sample = Environment.GetEnvironmentVariable(sampleVariable);
+    if (string.IsNullOrWhiteSpace(executable) || !File.Exists(executable)
+        || string.IsNullOrWhiteSpace(sample) || !File.Exists(sample))
+      Assert.Inconclusive($"Set NIHAV_GAME_TOOL and {sampleVariable} to the tool and a real HNM sample.");
+
+    var directory = Path.Combine(Path.GetTempPath(), "hnm-oracle-" + Path.GetRandomFileName());
+    Directory.CreateDirectory(directory);
+    try {
+      var original = File.ReadAllBytes(sample!);
+      var container = FileFormat.Hnm.HnmContainer.FromBytes(original);
+      var streams = FileFormat.Hnm.HnmContainer.Streams(container);
+      Assert.That(streams[0].Codec, Is.EqualTo(CodecTag.FromCharacters(format)));
+      var copy = VideoIO.Mux<FileFormat.Hnm.HnmWriter>(
+        streams, FileFormat.Hnm.HnmContainer.ReadPackets(container));
+      var copyPath = Path.Combine(directory, "copy.hnm");
+      File.WriteAllBytes(copyPath, copy);
+      var expected = _DecodeHnm(sample!, "expected.avi");
+      var actual = _DecodeHnm(copyPath, "actual.avi");
+      var expectedStreams = VideoFormatRegistry.ReadStreams(expected);
+      var actualStreams = VideoFormatRegistry.ReadStreams(actual);
+      var expectedPackets = VideoFormatRegistry.ReadPackets(expected).ToArray();
+      var actualPackets = VideoFormatRegistry.ReadPackets(actual).ToArray();
+      Assert.Multiple(() => {
+        Assert.That(expectedPackets, Is.Not.Empty);
+        Assert.That(actualStreams.Select(s => (s.Kind, s.Codec, s.Width, s.Height, s.SampleRate, s.Channels)),
+          Is.EqualTo(expectedStreams.Select(s => (s.Kind, s.Codec, s.Width, s.Height, s.SampleRate, s.Channels))));
+        Assert.That(actualPackets.Select(p => p.StreamIndex), Is.EqualTo(expectedPackets.Select(p => p.StreamIndex)));
+        Assert.That(actualPackets.Select(p => p.Data.ToArray()), Is.EqualTo(expectedPackets.Select(p => p.Data.ToArray())));
+      });
+    } finally {
+      Directory.Delete(directory, recursive: true);
+    }
+
+    byte[] _DecodeHnm(string input, string name) {
+      var output = Path.Combine(directory, name);
+      var start = new System.Diagnostics.ProcessStartInfo(executable!) {
+        UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
+      };
+      foreach (var argument in new[] { "-f", format, Path.GetFullPath(input), output })
+        start.ArgumentList.Add(argument);
+      using var process = System.Diagnostics.Process.Start(start)
+        ?? throw new InvalidOperationException("NihAV game tool did not start.");
+      var stdout = process.StandardOutput.ReadToEndAsync();
+      var stderr = process.StandardError.ReadToEndAsync();
+      if (!process.WaitForExit(60_000)) {
+        process.Kill(entireProcessTree: true);
+        process.WaitForExit();
+        throw new TimeoutException("NihAV game tool did not finish in one minute.");
+      }
+      Assert.That(process.ExitCode, Is.Zero, stdout.Result + "\n" + stderr.Result);
+      Assert.That(File.Exists(output), Is.True, "NihAV produced no AVI output.");
+      return File.ReadAllBytes(output);
+    }
+  }
+
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
   [TestCase(8, 3, "bayer_gbrg8")]
