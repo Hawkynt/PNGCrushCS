@@ -16,6 +16,17 @@ public sealed class LzwCodecTests {
   }
 
   [Test]
+  public void StrictStandaloneDecodeRequiresExactRasterAndEndCode() {
+    var encoded = _EncodeBytes([1, 2, 3], 8);
+    Assert.That(GifReader.DecodeLzwIndices(encoded, 3), Is.EqualTo(new byte[] { 1, 2, 3 }));
+    Assert.Throws<InvalidDataException>(() => GifReader.DecodeLzwIndices(encoded, 2));
+    Assert.Throws<InvalidDataException>(() => GifReader.DecodeLzwIndices(encoded, 4));
+    Assert.Throws<InvalidDataException>(() => GifReader.DecodeLzwIndices(encoded[..^1], 3));
+    Assert.Throws<InvalidDataException>(() => GifReader.DecodeLzwIndices([8, 1, 0, 0], 0));
+    Assert.Throws<InvalidDataException>(() => GifReader.DecodeLzwIndices([..encoded, 0], 3));
+  }
+
+  [Test]
   public void Encode_Decode_RoundTrip_EmptyInput() {
     var encoded = _EncodeBytes([], 4);
     Assert.That(encoded[0], Is.EqualTo((byte)4)); // min code size header

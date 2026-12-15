@@ -84,7 +84,7 @@ public sealed class HafContainerTests {
   }
 
   // Independently write GIF's fixed nine-bit codes, clearing before the code width can grow.
-  private static byte[] _Picture(byte red) {
+  internal static byte[] CreatePicture(byte red) {
     var packed = new List<byte>();
     uint bits = 0;
     var count = 0;
@@ -127,8 +127,8 @@ public sealed class HafContainerTests {
   public void EachFrameDecodesWithItsOwnPalette() {
     var stream = HafContainer.Streams(HafContainer.FromBytes(_File())).Single();
     var packets = new CodedPacket[] {
-      new(0, _Picture(63), 0, 0, 5, true),
-      new(0, _Picture(0), 5, 5, 2, true),
+      new(0, CreatePicture(63), 0, 0, 5, true),
+      new(0, CreatePicture(0), 5, 5, 2, true),
     };
     var file = VideoIO.Mux<HafWriter>([stream], packets);
     var frames = VideoFormatRegistry.DecodeFrames(file).ToArray();

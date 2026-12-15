@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -10,6 +11,7 @@ using FileFormat.Dash;
 using FileFormat.Ea;
 using FileFormat.FlicVideo;
 using FileFormat.Hls;
+using FileFormat.Haf;
 using FileFormat.Flv;
 using FileFormat.H261Video;
 using FileFormat.Matroska;
@@ -51,6 +53,87 @@ namespace Hawkynt.FileFormats.Video.Tests;
 [TestFixture]
 [Category("Conformance")]
 public sealed class EncoderOracleTests {
+
+  [Test]
+  [Category("ExternalTool")]
+  public void HafPacketCopyWriterIsReadableByNaGameTool() {
+    var tool = _RequireHafOracle();
+    var folder = Directory.CreateTempSubdirectory("haf-oracle-");
+    try {
+      var stream = new MediaStreamInfo {
+        Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("haf "),
+        Width = 320, Height = 120, BitsPerPixel = 8, TimeBase = new Rational(1, 70),
+      };
+      var packets = new CodedPacket[] {
+        new(0, Formats.Haf.HafContainerTests.CreatePicture(63), 0, 0, 1, true),
+        new(0, Formats.Haf.HafContainerTests.CreatePicture(0), 1, 1, 1, true),
+      };
+      var source = Path.Combine(folder.FullName, "fixture.haf");
+      File.WriteAllBytes(source, VideoIO.Mux<HafWriter>([stream], packets));
+      var expected = new byte[2 * 320 * 120 * 3];
+      for (var i = 0; i < 320 * 120 * 3; i += 3)
+        expected[i] = 255;
+
+      _CompareHafOracle(tool, source, Path.Combine(folder.FullName, "fixture.avi"), 2, expected);
+    } finally {
+      folder.Delete(recursive: true);
+    }
+  }
+
+  [TestCase("SANIM.HAF")]
+  [TestCase("ENDANI.HAF")]
+  [Category("ExternalTool")]
+  [Category("Slow")]
+  public void HafRealFramesMatchNaGameTool(string name) {
+    var tool = _RequireHafOracle();
+    var sampleDirectory = Environment.GetEnvironmentVariable("HAF_SAMPLE_DIR");
+    if (string.IsNullOrEmpty(sampleDirectory) || !Directory.Exists(sampleDirectory))
+      Assert.Ignore("Set HAF_SAMPLE_DIR to a directory of legally obtained Death Rally assets.");
+
+    var source = Directory.EnumerateFiles(sampleDirectory!)
+      .FirstOrDefault(path => string.Equals(Path.GetFileName(path), name, StringComparison.OrdinalIgnoreCase));
+    if (source == null)
+      Assert.Ignore($"Missing Death Rally sample {name}.");
+
+    var folder = Directory.CreateTempSubdirectory("haf-real-");
+    try {
+      var input = new FileInfo(source!);
+      var frames = VideoFormatRegistry.DecodeFrames(input).Select(f => f.Image.ToRgb24()).ToArray();
+      Assert.That(VideoFormatRegistry.Detect(input), Is.EqualTo(VideoFormat.Haf));
+      _CompareHafOracle(tool, input.FullName, Path.Combine(folder.FullName, "sample.avi"),
+        frames.Length, frames.SelectMany(static f => f).ToArray());
+    } finally {
+      folder.Delete(recursive: true);
+    }
+  }
+
+  private static string _RequireHafOracle() {
+    var tool = Environment.GetEnvironmentVariable("NA_GAME_TOOL");
+    if (string.IsNullOrWhiteSpace(tool) || !File.Exists(tool))
+      Assert.Ignore("Set NA_GAME_TOOL to the na_game_tool 0.6.0 executable.");
+
+    FFmpegOracle.RequireAvailable();
+    return tool!;
+  }
+
+  private static void _CompareHafOracle(string tool, string source, string destination, int frames, byte[] expected) {
+    var startInfo = new ProcessStartInfo(tool) { UseShellExecute = false };
+    foreach (var argument in new[] { "-f", "haf", source, destination })
+      startInfo.ArgumentList.Add(argument);
+
+    using var process = Process.Start(startInfo)
+      ?? throw new InvalidOperationException("na_game_tool would not start.");
+    if (!process.WaitForExit(120_000)) {
+      process.Kill(entireProcessTree: true);
+      Assert.Fail("na_game_tool timed out.");
+    }
+
+    Assert.That(process.ExitCode, Is.Zero, "na_game_tool rejected the HAF stream.");
+    var (decoded, output, pixels) = FFmpegOracle.TryDecodePictures(destination, 320, 120, frames);
+    Assert.That(decoded, Is.True, output);
+    Assert.That(pixels, Is.EqualTo(expected), "RGB24 frames differ from na_game_tool.");
+  }
+
 
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
