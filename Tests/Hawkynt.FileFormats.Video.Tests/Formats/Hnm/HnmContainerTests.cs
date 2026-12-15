@@ -91,6 +91,76 @@ public sealed class HnmContainerTests {
     Assert.Throws<InvalidDataException>(() => VideoIO.Mux<HnmWriter>(HnmContainer.Streams(container), packets));
   }
 
+  // Measured from OpenRakis/LOGO LOGO.HNM at be486c4445f001bc07ee9493a77059ee4fbcdd68.
+  // Only factual outer record lengths are reproduced; no copyrighted picture or palette data.
+  private static readonly int[] _LogoRecordSizes = [
+    2516, 1558, 84, 1195, 1255, 1555, 1749, 1952, 2077, 916, 1040,
+    6, 6, 6, 6, 6, 6, 6, 1901, 6, 6, 6, 6, 33,
+    6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6,
+  ];
+
+  [Test]
+  [Category("Unit")]
+  public void MeasuredLogoRecordBoundariesAndTerminalRecordArePreserved() {
+    var file = new byte[436 + _LogoRecordSizes.Sum() + 2];
+    BinaryPrimitives.WriteUInt16LittleEndian(file, 436);
+    file[2] = 0x55;
+    file[3] = 0x56;
+    file.AsSpan(262, 174).Fill(0xFF);
+    var at = 436;
+    foreach (var size in _LogoRecordSizes) {
+      BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(at), (ushort)size);
+      at += size;
+    }
+    Assert.That(at, Is.EqualTo(18417));
+    var container = HnmContainer.FromBytes(file);
+    var streams = HnmContainer.Streams(container);
+    var packets = HnmContainer.ReadPackets(container).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(packets.Select(p => p.Data.Length + 2), Is.EqualTo(_LogoRecordSizes));
+      Assert.That(streams[0].ContainerPrivateData.ToArray(), Is.EqualTo(new byte[2]));
+      Assert.That(VideoIO.Mux<HnmWriter>(streams, packets), Is.EqualTo(file));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void RawHnm0FrameCanBePacketCopiedWithoutTranscoding() {
+    var palette = new byte[424];
+    palette[0] = 0x55;
+    palette[1] = 0x56;
+    palette.AsSpan(260).Fill(0xFF);
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("hnm0"),
+      Width = 320, Height = 200, BitsPerPixel = 8, CodecPrivateData = palette,
+    };
+    // Raw 320x200 record layout established by OpenRakis/LOGO's Hnm0Writer.
+    var frame = new byte[8 + 320 * 200];
+    BinaryPrimitives.WriteUInt16LittleEndian(frame, 320);
+    BinaryPrimitives.WriteUInt16LittleEndian(frame.AsSpan(2), 0xFEC8);
+    frame.AsSpan(8).Fill(0x55);
+    var file = VideoIO.Mux<HnmWriter>([stream], [new CodedPacket(0, frame)]);
+    var packet = HnmContainer.ReadPackets(HnmContainer.FromBytes(file)).Single();
+    Assert.That(packet.Data.ToArray(), Is.EqualTo(frame));
+  }
+
+  [Test]
+  [Category("Conformance")]
+  public void RealDuneFloppyLogoHasMeasuredBoundariesAndRemuxesExactly() {
+    var path = Environment.GetEnvironmentVariable("CRYO_HNM0_SAMPLE");
+    if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+      Assert.Inconclusive("Set CRYO_HNM0_SAMPLE to the 18417-byte OpenRakis LOGO.HNM sample.");
+    var file = File.ReadAllBytes(path!);
+    Assert.That(file.Length, Is.EqualTo(18417));
+    var container = HnmContainer.FromBytes(file);
+    var packets = HnmContainer.ReadPackets(container).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(packets.Select(p => p.Data.Length + 2), Is.EqualTo(_LogoRecordSizes));
+      Assert.That(VideoIO.Mux<HnmWriter>(HnmContainer.Streams(container), packets), Is.EqualTo(file));
+      Assert.That(VideoFormatRegistry.Detect(file).ToString(), Is.EqualTo("Hnm"));
+    });
+  }
+
   private static byte[] _Hnm1(int headerSize) {
     byte[] first = [
       25, 0,
