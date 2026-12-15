@@ -238,6 +238,50 @@ public sealed class CfdfContainerTests {
     return result;
   }
 
+  [Test]
+  [Category("Unit")]
+  public void D5TrackThemeUsesAuthoredSelectorsAndExposesNamedChunks() {
+    var head = _D5("DEHS"u8, 52);
+    var theme = _D5("MHTS"u8, 0x226 + 2 * 26);
+    _Put16(theme, 0x1c, 3);
+    _Put16(theme, 0x1e, 2);
+    _Put16(theme, 0x20, 1);
+    _Put16(theme, 0x22, 2);
+    _Put32(theme, 0x222, 2);
+    _Put32(theme, 0x226 + 4, 2);
+    _Put32(theme, 0x226 + 26 + 4, 3);
+    theme[0x226 + 10] = 1;
+    theme[0x226 + 11] = (byte)'A';
+    theme[0x226 + 26 + 10] = 1;
+    theme[0x226 + 26 + 11] = (byte)'B';
+
+    var reader = CfdfContainer.FromBytes(_File("KARTTS5D"u8, head, theme,
+      _D5Sound([1, 2, 3]), _D5Sound([4, 5])));
+    var streams = CfdfContainer.Streams(reader);
+    var packets = CfdfContainer.ReadPackets(reader, 0).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(streams.Count, Is.EqualTo(3));
+      Assert.That(streams[1].Name, Is.EqualTo("A"));
+      Assert.That(streams[2].Name, Is.EqualTo("B"));
+      Assert.That(packets.Select(p => p.Data.ToArray()), Is.EqualTo(new byte[][] { [4, 5], [1, 2, 3], [4, 5] }));
+      Assert.That(packets.Select(p => p.PresentationTimestamp), Is.EqualTo(new long?[] { 0, 2, 5 }));
+    });
+    _Put16(theme, 0x1e, 3);
+    Assert.Throws<InvalidDataException>(() => CfdfContainer.FromBytes(_File("KARTTS5D"u8, head, theme,
+      _D5Sound([1, 2, 3]), _D5Sound([4, 5]))));
+  }
+
+  private static byte[] _D5Sound(byte[] data) {
+    var result = _D5("NUOS"u8, 0x34 + data.Length);
+    _Put16(result, 0x1a, 2);
+    _Put32(result, 0x1c, 22050);
+    _Put32(result, 0x28, 1);
+    _Put32(result, 0x2c, 0x34);
+    _Put32(result, 0x30, result.Length);
+    data.CopyTo(result, 0x34);
+    return result;
+  }
+
   private static byte[] _D5(ReadOnlySpan<byte> tag, int length) {
     var result = new byte[length];
     _Put32(result, 0, 0x50000);
