@@ -51,10 +51,12 @@ public sealed class DsicinContainer : IVideoContainerReader<DsicinContainer> {
       Index = 0, Kind = MediaStreamKind.Video, Codec = VideoCodec, CodecId = "dsicinvideo",
       Width = container.Width, Height = container.Height, BitsPerPixel = 8,
       TimeBase = new(1, 12), FrameRate = new(12, 1),
+      ContainerPrivateData = container.Data.Slice(4, 4),
     },
     new() {
       Index = 1, Kind = MediaStreamKind.Audio, Codec = AudioCodec, CodecId = "dsicinaudio",
       SampleRate = 22050, Channels = 1, BitsPerSample = 16, TimeBase = new(1, 22050),
+      ContainerPrivateData = container.Data.Slice(18, 2),
     },
   ];
 

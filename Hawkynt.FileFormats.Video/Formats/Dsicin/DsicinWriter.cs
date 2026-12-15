@@ -13,6 +13,8 @@ public sealed class DsicinWriter : IVideoContainerWriter<DsicinWriter> {
   private CodedPacket? _pending;
   private uint _maxVideo;
   private ushort _maxAudio;
+  private readonly uint? _declaredVideo;
+  private readonly ushort? _declaredAudio;
   private long _videoPts, _audioPts;
   private bool _firstAudio = true;
   private bool _finished;
@@ -31,6 +33,12 @@ public sealed class DsicinWriter : IVideoContainerWriter<DsicinWriter> {
         || audio.SampleRate != 22050 || audio.Channels != 1 || audio.BitsPerSample != 16
         || audio.TimeBase != new Rational(1, 22050))
       throw new NotSupportedException("Delphine CIN needs DSIA 22050 Hz, 16-bit mono DPCM.");
+    if (video.ContainerPrivateData.Length is not (0 or 4) || audio.ContainerPrivateData.Length is not (0 or 2))
+      throw new NotSupportedException("Invalid Delphine CIN advisory size fields.");
+    if (!video.ContainerPrivateData.IsEmpty)
+      this._declaredVideo = BinaryPrimitives.ReadUInt32LittleEndian(video.ContainerPrivateData.Span);
+    if (!audio.ContainerPrivateData.IsEmpty)
+      this._declaredAudio = BinaryPrimitives.ReadUInt16LittleEndian(audio.ContainerPrivateData.Span);
     Span<byte> header = stackalloc byte[DsicinContainer.HeaderSize];
     header.Clear();
     BinaryPrimitives.WriteUInt32LittleEndian(header, DsicinContainer.Magic);
@@ -54,16 +62,16 @@ public sealed class DsicinWriter : IVideoContainerWriter<DsicinWriter> {
       throw new InvalidOperationException("The Delphine CIN writer has already finished.");
     switch (packet.StreamIndex) {
       case 0:
+        _CheckTiming(packet, this._videoPts, 1);
         if (this._pending is { } previous)
           this._WriteRecord(previous, default);
-        _CheckTiming(packet, this._videoPts, 1);
         ++this._videoPts;
         this._pending = packet;
         break;
       case 1:
         if (this._pending is not { } video)
           throw new InvalidDataException("Delphine CIN audio must follow its video record.");
-        if (packet.Data.Length > ushort.MaxValue || packet.Data.Length < (this._firstAudio ? 2 : 1))
+        if ((packet.Data.Length > ushort.MaxValue && this._declaredAudio is null) || packet.Data.Length < (this._firstAudio ? 2 : 1))
           throw new InvalidDataException("Delphine CIN audio packet size cannot be represented.");
         var duration = packet.Data.Length - (this._firstAudio ? 1 : 0);
         _CheckTiming(packet, this._audioPts, duration);
@@ -106,7 +114,8 @@ public sealed class DsicinWriter : IVideoContainerWriter<DsicinWriter> {
     this._output.Write(video[4..]);
     this._output.Write(audio.Span);
     this._maxVideo = Math.Max(this._maxVideo, bitmapSize);
-    this._maxAudio = Math.Max(this._maxAudio, (ushort)audio.Length);
+    if (this._declaredAudio is null)
+      this._maxAudio = Math.Max(this._maxAudio, (ushort)audio.Length);
   }
 
   public byte[] Finish() {
@@ -116,8 +125,8 @@ public sealed class DsicinWriter : IVideoContainerWriter<DsicinWriter> {
       this._WriteRecord(video, default);
     this._finished = true;
     var header = this._output.GetBuffer().AsSpan(0, DsicinContainer.HeaderSize);
-    BinaryPrimitives.WriteUInt32LittleEndian(header[4..], this._maxVideo);
-    BinaryPrimitives.WriteUInt16LittleEndian(header[18..], this._maxAudio);
+    BinaryPrimitives.WriteUInt32LittleEndian(header[4..], this._declaredVideo ?? this._maxVideo);
+    BinaryPrimitives.WriteUInt16LittleEndian(header[18..], this._declaredAudio ?? this._maxAudio);
     return this._output.ToArray();
   }
 }

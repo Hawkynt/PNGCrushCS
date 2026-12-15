@@ -61,7 +61,7 @@ public sealed class EncoderOracleTests {
     try {
       File.WriteAllBytes(file, VideoIO.Mux<FileFormat.Dsicin.DsicinWriter>(
         FileFormat.Dsicin.DsicinContainer.Streams(container), FileFormat.Dsicin.DsicinContainer.ReadPackets(container)));
-      var (decoded, output, pixels) = FFmpegOracle.TryDecodePicturesAs(file, 2, 1, 2, "rgb24", 6);
+      var (decoded, output, pixels) = FFmpegOracle.TryDecodePicturesAs(file, 2, 1, 2, "rgb24", 6, "dsicin");
       Assert.That(decoded, Is.True, output);
       Assert.That(pixels, Is.EqualTo(new byte[] { 0, 0, 255, 0, 255, 0, 0, 0, 255, 255, 0, 0 }));
     } finally {
