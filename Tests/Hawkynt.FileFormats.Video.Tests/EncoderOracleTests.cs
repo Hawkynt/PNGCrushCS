@@ -1181,12 +1181,6 @@ public sealed class EncoderOracleTests {
       $"{container} says ffmpeg has read what its muxer writes, and it has not: {detail}");
   }
 
-  /// <summary>Writes a clip into one container with whatever codec that container will carry.</summary>
-  /// <remarks>
-  /// Which codec does not matter here and is deliberately not fixed: the claim is about the
-  /// container layout, and any codec FFmpeg can find inside the file has proved the layout was
-  /// followed well enough to find it.
-  /// </remarks>
   [Test]
   [Category("ExternalTool")]
   public void MvRawMuxDecodesExactPixelsInFFmpeg() {
@@ -1209,6 +1203,12 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  /// <summary>Writes a clip into one container with whatever codec that container will carry.</summary>
+  /// <remarks>
+  /// Which codec does not matter here and is deliberately not fixed: the claim is about the
+  /// container layout, and any codec FFmpeg can find inside the file has proved the layout was
+  /// followed well enough to find it.
+  /// </remarks>
   private static (bool Accepted, string Detail) _AskFFmpegAboutContainer(string container) {
     var detail = "no encoder here produced packets this container would carry";
 
