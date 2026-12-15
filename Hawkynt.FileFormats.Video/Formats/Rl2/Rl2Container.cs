@@ -90,9 +90,10 @@ public sealed class Rl2Container : IVideoContainerReader<Rl2Container> {
   }
 
   public static VideoMetadata Metadata(Rl2Container container) {
-    var streams = Streams(container);
+    var timeBase = Streams(container)[0].TimeBase;
+    var ticks = (Int128)container._count * timeBase.Numerator * TimeSpan.TicksPerSecond / timeBase.Denominator;
     return new() {
-      Duration = streams[0].TimeBase.Scale(container._count),
+      Duration = ticks <= long.MaxValue ? TimeSpan.FromTicks((long)ticks) : null,
       Streams = container._channels == 0
         ? [new(0, MediaStreamKind.Video, VideoCodec)]
         : [new(0, MediaStreamKind.Video, VideoCodec), new(1, MediaStreamKind.Audio, AudioCodec)],
