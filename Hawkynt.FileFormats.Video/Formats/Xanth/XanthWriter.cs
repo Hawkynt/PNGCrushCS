@@ -23,6 +23,9 @@ public sealed class XanthWriter : IVideoContainerWriter<XanthWriter> {
       throw new NotSupportedException("Xanth PIC packet copy requires one XANT video stream at index zero.");
     if (streams[0].TimeBase.IsKnown || streams[0].FrameRate.IsKnown)
       throw new NotSupportedException("Xanth PIC does not store a documented time base or frame rate.");
+    if (!streams[0].ContainerPrivateData.IsEmpty || !streams[0].CodecPrivateData.IsEmpty
+        || streams[0].Name != null || streams[0].Language != null)
+      throw new NotSupportedException("Xanth PIC cannot represent stream-level private data, names or language metadata.");
   }
 
   public static string PrimaryExtension => ".pic";
@@ -30,6 +33,8 @@ public sealed class XanthWriter : IVideoContainerWriter<XanthWriter> {
 
   public static XanthWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) {
     ArgumentNullException.ThrowIfNull(metadata);
+    if (!metadata.IsEmpty)
+      throw new NotSupportedException("Xanth PIC has no documented container-level metadata fields.");
     return new(streams);
   }
 
