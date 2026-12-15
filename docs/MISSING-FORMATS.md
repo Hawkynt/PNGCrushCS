@@ -43,13 +43,13 @@ issue quotes the recorded blocker and the route around it.
 | [Editor & application native](#editor--application-native) | [#521](https://github.com/Hawkynt/PNGCrushCS/issues/521) | 49 | 0 | 0 | 0 | 49 |
 | [Embroidery & industrial](#embroidery--industrial) | [#522](https://github.com/Hawkynt/PNGCrushCS/issues/522) | 19 | 0 | 0 | 0 | 19 |
 | [Standard & broadcast video](#standard--broadcast-video) | [#523](https://github.com/Hawkynt/PNGCrushCS/issues/523) | 0 | 31 | 13 | 0 | 44 |
-| [Game & multimedia-title video](#game--multimedia-title-video) | [#524](https://github.com/Hawkynt/PNGCrushCS/issues/524) | 0 | 41 | 195 | 1 | 237 |
+| [Game & multimedia-title video](#game--multimedia-title-video) | [#524](https://github.com/Hawkynt/PNGCrushCS/issues/524) | 0 | 41 | 194 | 1 | 236 |
 | [Legacy PC & capture-card video](#legacy-pc--capture-card-video) | [#525](https://github.com/Hawkynt/PNGCrushCS/issues/525) | 0 | 48 | 33 | 1 | 82 |
 | [Screen-capture video](#screen-capture-video) | [#526](https://github.com/Hawkynt/PNGCrushCS/issues/526) | 0 | 7 | 0 | 0 | 7 |
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 9 | 0 | 0 | 9 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 6 | 6 | 0 | 12 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 1 | 0 | 1 |
-| **All** | | **549** | **142** | **248** | **2** | **941** |
+| **All** | | **549** | **142** | **247** | **2** | **940** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -837,7 +837,6 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Entertainment Software Partners RL2 | Container | `.rl2` | demux + mux | missing | low | [#1258](https://github.com/Hawkynt/PNGCrushCS/issues/1258) |
 | EVA animation (T. Yamamoto) | Container | `.eva` | demux + mux | missing | low | [#1259](https://github.com/Hawkynt/PNGCrushCS/issues/1259) |
 | Event Horizons MOV (CGA) | Container | `.mov` | demux + mux | missing | low | [#1260](https://github.com/Hawkynt/PNGCrushCS/issues/1260) |
-| Factor 5 VID1 | Container | `.vid` | demux + mux | missing | low | [#1261](https://github.com/Hawkynt/PNGCrushCS/issues/1261) |
 | FLAC (FLI with sound, Bureau 13 / Hell trailers) | Container | `.av`, `.fla` | demux + mux | missing | low | [#1263](https://github.com/Hawkynt/PNGCrushCS/issues/1263) |
 | Flashpoint Noctropolis VID | Container | `.vid` | demux + mux | missing | low | [#1264](https://github.com/Hawkynt/PNGCrushCS/issues/1264) |
 | FLK (Selen) | Container | `.flk` | demux + mux | missing | low | [#1265](https://github.com/Hawkynt/PNGCrushCS/issues/1265) |

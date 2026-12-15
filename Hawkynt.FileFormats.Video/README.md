@@ -98,6 +98,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [Commodore CDXL](https://en.wikipedia.org/wiki/CDXL) | `Cdxl` | `.cdxl` | ✅ | ✅ | none | [MultimediaWiki CDXL](https://wiki.multimedia.cx/index.php/CDXL) |
 | [IFF ANIM](https://en.wikipedia.org/wiki/ANIM) | `Anim` | `.anim`, `.iff` | ✅ | ✅ | none | [Amiga ANIM IFF](https://wiki.amigaos.net/wiki/ANIM_IFF_Animation) |
 | [Sierra VMD](https://wiki.multimedia.cx/index.php/Sierra_VMD) | `Vmd` | `.vmd` | ✅ | ✅ | none | [MultimediaWiki VMD](https://wiki.multimedia.cx/index.php/VMD) |
+| [Factor 5 VID1](https://wiki.multimedia.cx/index.php/Factor_5_VID1) | `Vid1` | `.vid` | ✅ | — | — | [VID1 container specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/vid1-container-spec.md) |
 | [PlayStation STR](https://wiki.multimedia.cx/index.php/PlayStation_STR) | `Str` | `.str` | ✅ | ✅ | none | [MultimediaWiki STR](https://wiki.multimedia.cx/index.php/PlayStation_STR) |
 | [ARMovie/RPL](https://wiki.multimedia.cx/index.php/ARMovie) | `Rpl` | `.rpl` | ✅ | ✅ | none | [MultimediaWiki ARMovie](https://wiki.multimedia.cx/index.php/ARMovie) |
 | [Loki SMJPEG](https://wiki.multimedia.cx/index.php/SMJPEG) | `Smjpeg` | `.smj`, `.smjpeg`, `.mjpg` | ✅ | ✅ | ffmpeg | [MultimediaWiki SMJPEG](https://wiki.multimedia.cx/index.php/SMJPEG) |
@@ -494,6 +495,8 @@ Every public and protected member of all 729 types, generated from the built ass
 | `FrameworkExtensions.Backports` | Framework backports used by the package. |
 
 ## ⚠️ Limitations
+
+- Factor 5 VID1 (`Vid1`): read-only per #1261, GameCube big-endian and Xbox little-endian chunk layouts; PC16, XAPM, APCM and VAUD audio are exposed as coded packets, including DSP coefficients and Vorbis headers. Proprietary VID1 pictures are MPEG-4 ASP-derived, not standard MPEG-2; no registered decoder can play them, so viewer playback/conversion to a different picture codec is unavailable. SUBT and unknown structural chunks are refused by name, and there is no documented index. No new VID1 files are written; no writer oracle applies. Real samples, exact audio timing/DSP state interpretation and packet comparisons against librempeg remain unverified. See the [wire specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/vid1-container-spec.md).
 
 - Metadata crosses a remux only where the destination container has somewhere to put it. AVI, Matroska, MP4, ASF, RealMedia, RPL, FLV and Ogg write it back; the raw byte streams and most of the game formats have no metadata area at all and drop it, which is a property of those formats rather than of this package. Ogg carries the fields its comment headers define and not a duration, which it states as the granule position of its last page instead.
 - Mux support is packet-level remuxing, not codec transcoding. A writer may require container-specific stream description bytes, timing geometry, fragment offsets, or packet-private state when those cannot be reconstructed from coded payload alone.
