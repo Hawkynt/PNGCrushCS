@@ -77,6 +77,25 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void LmsOpensByExtensionStepsAndRemuxesInViewer() {
+    using var scratch = new ScratchFolder("video-lms");
+    var bytes = new byte[122880];
+    bytes.AsSpan(24576, 8192).Fill(0x11);
+    bytes.AsSpan(24576 + 11 * 8192, 8192).Fill(0xFF);
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.lms"));
+    File.WriteAllBytes(file.FullName, bytes);
+    var document = VideoService.Open(file);
+    Assert.That(document, Is.Not.Null);
+    Assert.That(document!.FrameCount, Is.EqualTo(12));
+    Assert.That(document.Frame(11)!.PixelData, Is.All.EqualTo(255));
+    Assert.That(document.Frame(0)!.PixelData, Is.All.EqualTo(17));
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.lms"));
+    var result = VideoService.Convert(file, VideoFormat.Lms, null, copy, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(File.ReadAllBytes(copy.FullName), Is.EqualTo(bytes));
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {

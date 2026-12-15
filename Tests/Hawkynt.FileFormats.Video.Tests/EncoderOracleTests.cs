@@ -81,6 +81,45 @@ public sealed class EncoderOracleTests {
     Assert.That(output.ToArray(), Is.EqualTo(grid));
   }
 
+  [Test]
+  [Category("ExternalTool")]
+  public void LmsWriterIsDecodedByNihavWhenInstalled() {
+    var tool = Environment.GetEnvironmentVariable("NA_GAME_TOOL");
+    if (string.IsNullOrWhiteSpace(tool))
+      Assert.Inconclusive("Set NA_GAME_TOOL to the NihAV Game Tool executable.");
+    FFmpegOracle.RequireAvailable();
+
+    const int frames = 12, size = 8192;
+    var fixture = new byte[122880];
+    for (var i = 0; i < frames; ++i)
+      fixture.AsSpan(24576 + i * size, size).Fill((byte)(i * 17));
+    var container = FileFormat.Lms.LmsContainer.FromBytes(fixture);
+    var streams = FileFormat.Lms.LmsContainer.Streams(container);
+    var input = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".lms");
+    var output = input + ".avi";
+    try {
+      File.WriteAllBytes(input, VideoIO.Mux<FileFormat.Lms.LmsWriter>(streams,
+        FileFormat.Lms.LmsContainer.ReadPackets(container)));
+      var start = new System.Diagnostics.ProcessStartInfo(tool!) { UseShellExecute = false };
+      foreach (var argument in new[] { "-f", "lms", input, output })
+        start.ArgumentList.Add(argument);
+      using var process = System.Diagnostics.Process.Start(start)!;
+      if (!process.WaitForExit(60000)) {
+        process.Kill();
+        Assert.Fail("NihAV LMS conversion timed out.");
+      }
+      Assert.That(process.ExitCode, Is.Zero);
+      var (decoded, diagnostic, pixels) = FFmpegOracle.TryDecodePicturesAs(output, 128, 128, frames, "rgb24", 128 * 128 * 3);
+      Assert.That(decoded, Is.True, diagnostic);
+      var expected = Enumerable.Range(0, frames)
+        .SelectMany(i => Enumerable.Repeat((byte)(i * 17), 128 * 128 * 3)).ToArray();
+      Assert.That(pixels, Is.EqualTo(expected));
+    } finally {
+      File.Delete(input);
+      File.Delete(output);
+    }
+  }
+
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
   [TestCase(8, 3, "bayer_gbrg8")]
