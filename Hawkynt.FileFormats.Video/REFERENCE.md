@@ -10760,6 +10760,30 @@ Implements `IVideoContainerReader<LuoDatContainer>`, `IVideoFormatMetadata<LuoDa
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(LuoDatContainer container, int streamIndex)` |  |
 | `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(LuoDatContainer container)` | Lists H.264 cameras in first-record order, with their own dimensions and time bases. |
 
+### Namespace `FileFormat.Lvf`
+
+[`LvfContainer`](#lvfcontainer)
+
+#### `LvfContainer`
+
+An LVFF surveillance recording containing AVI-tagged video and optional WAVE-tagged audio.
+
+Implements `IVideoContainerReader<LvfContainer>`, `IVideoFormatMetadata<LvfContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Data` | `ReadOnlyMemory<byte> Data { get; }` | The original recording bytes, retained for lazy packet enumeration. |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `FromBytes` | `static LvfContainer FromBytes(byte[] data)` |  |
+| `FromFile` | `static LvfContainer FromFile(FileInfo file)` |  |
+| `FromSpan` | `static LvfContainer FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `Metadata` | `static VideoMetadata Metadata(LvfContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(LvfContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(LvfContainer container, int streamIndex)` |  |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(LvfContainer container)` |  |
+
 ### Namespace `FileFormat.MagicLanternDiff`
 
 [`MagicLanternDiffChunk`](#magiclanterndiffchunk) · [`MagicLanternDiffContainer`](#magiclanterndiffcontainer)
@@ -10797,30 +10821,6 @@ Implements `IVideoContainerReader<MagicLanternDiffContainer>`, `IVideoFormatMeta
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(MagicLanternDiffContainer container)` | Groups initial information and palette updates with the following coded frame. |
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(MagicLanternDiffContainer container, int streamIndex)` |  |
 | `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(MagicLanternDiffContainer container)` |  |
-
-### Namespace `FileFormat.Lvf`
-
-[`LvfContainer`](#lvfcontainer)
-
-#### `LvfContainer`
-
-An LVFF surveillance recording containing AVI-tagged video and optional WAVE-tagged audio.
-
-Implements `IVideoContainerReader<LvfContainer>`, `IVideoFormatMetadata<LvfContainer>`.
-
-| Member | Signature | Summary |
-| --- | --- | --- |
-| `Data` | `ReadOnlyMemory<byte> Data { get; }` | The original recording bytes, retained for lazy packet enumeration. |
-| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
-| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
-| `FromBytes` | `static LvfContainer FromBytes(byte[] data)` |  |
-| `FromFile` | `static LvfContainer FromFile(FileInfo file)` |  |
-| `FromSpan` | `static LvfContainer FromSpan(ReadOnlySpan<byte> data)` |  |
-| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
-| `Metadata` | `static VideoMetadata Metadata(LvfContainer container)` |  |
-| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(LvfContainer container)` |  |
-| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(LvfContainer container, int streamIndex)` |  |
-| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(LvfContainer container)` |  |
 
 ### Namespace `FileFormat.Matroska`
 
@@ -13204,97 +13204,98 @@ Supported video containers, auto-generated from discovered IVideoContainerReader
 | `Lms` | `85` |  |
 | `LmsWriter` | `86` |  |
 | `LuoDat` | `87` |  |
-| `MagicLanternDiff` | `88` |  |
-| `Matroska` | `89` |  |
-| `MatroskaWriter` | `90` |  |
-| `Mjpeg` | `91` |  |
-| `MjpegWriter` | `92` |  |
-| `Mods` | `93` |  |
-| `ModsWriter` | `94` |  |
-| `Moflex` | `95` |  |
-| `MoflexWriter` | `96` |  |
-| `Mp4` | `97` |  |
-| `Mp4Writer` | `98` |  |
-| `MpJpeg` | `99` |  |
-| `MpJpegWriter` | `100` |  |
-| `Mpeg4Video` | `101` |  |
-| `Mpeg4VideoWriter` | `102` |  |
-| `MpegProgramStream` | `103` |  |
-| `MpegProgramStreamWriter` | `104` |  |
-| `MpegVideo` | `105` |  |
-| `MpegVideoWriter` | `106` |  |
-| `MsnwcTcp` | `107` |  |
-| `MtvVideo` | `108` |  |
-| `MtvVideoWriter` | `109` |  |
-| `Mv` | `110` |  |
-| `MvWriter` | `111` |  |
-| `Mve` | `112` |  |
-| `MveWriter` | `113` |  |
-| `Mvr` | `114` |  |
-| `Mxf` | `115` |  |
-| `MxfWriter` | `116` |  |
-| `Mxg` | `117` |  |
-| `NcVideo` | `118` |  |
-| `NcVideoWriter` | `119` |  |
-| `Nuv` | `120` |  |
-| `NuvWriter` | `121` |  |
-| `Nxv` | `122` |  |
-| `Ogg` | `123` |  |
-| `OggWriter` | `124` |  |
-| `Pdv` | `125` |  |
-| `PdvWriter` | `126` |  |
-| `Pmp` | `127` |  |
-| `PmpWriter` | `128` |  |
-| `Pva` | `129` |  |
-| `PvaWriter` | `130` |  |
-| `R3d` | `131` |  |
-| `RealMedia` | `132` |  |
-| `RealMediaWriter` | `133` |  |
-| `Rl2` | `134` |  |
-| `Rl2Writer` | `135` |  |
-| `Roq` | `136` |  |
-| `RoqWriter` | `137` |  |
-| `Rpl` | `138` |  |
-| `RplWriter` | `139` |  |
-| `Rt4` | `140` |  |
-| `Sdr2` | `141` |  |
-| `Sdr2Writer` | `142` |  |
-| `SegaFilm` | `143` |  |
-| `SegaFilmWriter` | `144` |  |
-| `SerVideo` | `145` |  |
-| `SerVideoWriter` | `146` |  |
-| `Sma` | `147` |  |
-| `Smacker` | `148` |  |
-| `SmackerWriter` | `149` |  |
-| `Smjpeg` | `150` |  |
-| `SmjpegWriter` | `151` |  |
-| `SmoothStreaming` | `152` |  |
-| `SmoothStreamingWriter` | `153` |  |
-| `Smv` | `154` |  |
-| `SmvWriter` | `155` |  |
-| `Str` | `156` |  |
-| `StrWriter` | `157` |  |
-| `Tmv` | `158` |  |
-| `TmvWriter` | `159` |  |
-| `TransportStream` | `160` |  |
-| `TransportStreamWriter` | `161` |  |
-| `Ty` | `162` |  |
-| `Vc1Rcv` | `163` |  |
-| `Vc1RcvWriter` | `164` |  |
-| `Vc1Video` | `165` |  |
-| `Vc1VideoWriter` | `166` |  |
-| `Vgm` | `167` |  |
-| `Vid1` | `168` |  |
-| `Vmd` | `169` |  |
-| `VmdWriter` | `170` |  |
-| `Vqa` | `171` |  |
-| `VqaWriter` | `172` |  |
-| `VvcVideo` | `173` |  |
-| `VvcVideoWriter` | `174` |  |
-| `Wtv` | `175` |  |
-| `WtvWriter` | `176` |  |
-| `Yuv4Mpeg` | `177` |  |
-| `Yuv4MpegWriter` | `178` |  |
+| `Lvf` | `88` |  |
+| `MagicLanternDiff` | `89` |  |
+| `Matroska` | `90` |  |
+| `MatroskaWriter` | `91` |  |
+| `Mjpeg` | `92` |  |
+| `MjpegWriter` | `93` |  |
+| `Mods` | `94` |  |
+| `ModsWriter` | `95` |  |
+| `Moflex` | `96` |  |
+| `MoflexWriter` | `97` |  |
+| `Mp4` | `98` |  |
+| `Mp4Writer` | `99` |  |
+| `MpJpeg` | `100` |  |
+| `MpJpegWriter` | `101` |  |
+| `Mpeg4Video` | `102` |  |
+| `Mpeg4VideoWriter` | `103` |  |
+| `MpegProgramStream` | `104` |  |
+| `MpegProgramStreamWriter` | `105` |  |
+| `MpegVideo` | `106` |  |
+| `MpegVideoWriter` | `107` |  |
+| `MsnwcTcp` | `108` |  |
+| `MtvVideo` | `109` |  |
+| `MtvVideoWriter` | `110` |  |
+| `Mv` | `111` |  |
+| `MvWriter` | `112` |  |
+| `Mve` | `113` |  |
+| `MveWriter` | `114` |  |
+| `Mvr` | `115` |  |
+| `Mxf` | `116` |  |
+| `MxfWriter` | `117` |  |
+| `Mxg` | `118` |  |
+| `NcVideo` | `119` |  |
+| `NcVideoWriter` | `120` |  |
+| `Nuv` | `121` |  |
+| `NuvWriter` | `122` |  |
+| `Nxv` | `123` |  |
+| `Ogg` | `124` |  |
+| `OggWriter` | `125` |  |
+| `Pdv` | `126` |  |
+| `PdvWriter` | `127` |  |
+| `Pmp` | `128` |  |
+| `PmpWriter` | `129` |  |
+| `Pva` | `130` |  |
+| `PvaWriter` | `131` |  |
+| `R3d` | `132` |  |
+| `RealMedia` | `133` |  |
+| `RealMediaWriter` | `134` |  |
+| `Rl2` | `135` |  |
+| `Rl2Writer` | `136` |  |
+| `Roq` | `137` |  |
+| `RoqWriter` | `138` |  |
+| `Rpl` | `139` |  |
+| `RplWriter` | `140` |  |
+| `Rt4` | `141` |  |
+| `Sdr2` | `142` |  |
+| `Sdr2Writer` | `143` |  |
+| `SegaFilm` | `144` |  |
+| `SegaFilmWriter` | `145` |  |
+| `SerVideo` | `146` |  |
+| `SerVideoWriter` | `147` |  |
+| `Sma` | `148` |  |
+| `Smacker` | `149` |  |
+| `SmackerWriter` | `150` |  |
+| `Smjpeg` | `151` |  |
+| `SmjpegWriter` | `152` |  |
+| `SmoothStreaming` | `153` |  |
+| `SmoothStreamingWriter` | `154` |  |
+| `Smv` | `155` |  |
+| `SmvWriter` | `156` |  |
+| `Str` | `157` |  |
+| `StrWriter` | `158` |  |
+| `Tmv` | `159` |  |
+| `TmvWriter` | `160` |  |
+| `TransportStream` | `161` |  |
+| `TransportStreamWriter` | `162` |  |
+| `Ty` | `163` |  |
+| `Vc1Rcv` | `164` |  |
+| `Vc1RcvWriter` | `165` |  |
+| `Vc1Video` | `166` |  |
+| `Vc1VideoWriter` | `167` |  |
+| `Vgm` | `168` |  |
+| `Vid1` | `169` |  |
+| `Vmd` | `170` |  |
+| `VmdWriter` | `171` |  |
+| `Vqa` | `172` |  |
+| `VqaWriter` | `173` |  |
+| `VvcVideo` | `174` |  |
+| `VvcVideoWriter` | `175` |  |
+| `Wtv` | `176` |  |
+| `WtvWriter` | `177` |  |
+| `Yuv4Mpeg` | `178` |  |
+| `Yuv4MpegWriter` | `179` |  |
 
 #### `VideoFormatEntry`
 
