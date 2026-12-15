@@ -47,6 +47,34 @@ public sealed class CpiaVideoCodecTests {
     Assert.That(seek.PixelData, Is.EqualTo(first.PixelData));
   }
 
+  [Test]
+  [Category("Unit")]
+  public void CompressedLumaOnlyRowsUsePairsAndPermitOddSecondSamples() {
+    var decoder = CpiaVideoDecoder.Create(_Stream(4, 2));
+    var key = _Packet(false, false, false, false, [20, 90, 21, 140, 24, 92, 25, 142], [22, 23, 26, 27]);
+    Assert.That(decoder.TryDecode(new(0, key), out _), Is.True);
+
+    var delta = _Packet(false, false, true, false, [9], [40, 43, 5]);
+    Assert.That(decoder.TryDecode(new(0, delta), out var image), Is.True);
+    Assert.That(image.PixelData, Is.EqualTo(new byte[] { 20, 21, 24, 25, 40, 43, 26, 27, 90, 92, 140, 142 }));
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0,
+      _Packet(false, false, true, false, [9], [3, 7])), out _));
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0,
+      _Packet(false, false, true, false, [9], [5, 40])), out _));
+  }
+
+  [TestCase(false)]
+  [TestCase(true)]
+  [Category("Unit")]
+  public void FourTwoTwoDeltaCanEndWithASkip(bool uyvy) {
+    var decoder = CpiaVideoDecoder.Create(_Stream(4, 2));
+    byte[] row = uyvy ? [90, 20, 140, 21, 92, 24, 142, 25] : [20, 90, 21, 140, 24, 92, 25, 142];
+    Assert.That(decoder.TryDecode(new(0, _Packet(true, uyvy, false, false, row, row)), out _), Is.True);
+    byte[] changed = uyvy ? [100, 40, 150, 43, 5] : [40, 100, 43, 150, 5];
+    Assert.That(decoder.TryDecode(new(0, _Packet(true, uyvy, true, false, changed, [9])), out var image), Is.True);
+    Assert.That(image.PixelData, Is.EqualTo(new byte[] { 40, 43, 24, 25, 20, 21, 24, 25, 100, 92, 90, 92, 150, 142, 140, 142 }));
+  }
+
   [TestCase(false)]
   [TestCase(true)]
   [Category("Unit")]

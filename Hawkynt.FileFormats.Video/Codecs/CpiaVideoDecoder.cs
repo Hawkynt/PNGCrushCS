@@ -84,7 +84,7 @@ public sealed class CpiaVideoDecoder : IVideoCodecDecoder<CpiaVideoDecoder> {
       while (!row.IsEmpty) {
         if (delta && (row[0] & 1) != 0) {
           var skip = row[0] >> 1;
-          if (!hasReference || skip == 0 || skip > this._width - x || (hasChroma && (skip & 1) != 0))
+          if (!hasReference || skip == 0 || skip > this._width - x || (skip & 1) != 0)
             throw new InvalidDataException("Invalid CPiA skip or missing matching reference picture.");
           x += skip;
           row = row[1..];
@@ -92,10 +92,13 @@ public sealed class CpiaVideoDecoder : IVideoCodecDecoder<CpiaVideoDecoder> {
         }
 
         if (!hasChroma) {
-          if (x >= this._width)
-            throw new InvalidDataException("CPiA luma row exceeds its width.");
-          pixels[y * this._width + x++] = row[0];
-          row = row[1..];
+          // Camera implementations treat compressed luma-only rows as pairs, too.
+          // Only the first byte can be an escape; the second is an unrestricted sample.
+          if (row.Length < 2 || x > this._width - 2)
+            throw new InvalidDataException("Truncated or overlong CPiA luma pair.");
+          row[..2].CopyTo(pixels.AsSpan(y * this._width + x, 2));
+          x += 2;
+          row = row[2..];
           continue;
         }
 
@@ -115,7 +118,7 @@ public sealed class CpiaVideoDecoder : IVideoCodecDecoder<CpiaVideoDecoder> {
         throw new InvalidDataException("CPiA row does not cover its width.");
     }
 
-    if (!data.IsEmpty && (data.Length < 4 || !data[..4].SequenceEqual(new byte[] { 255, 255, 255, 255 })
+    if (!data.IsEmpty && (data.Length < 4 || BinaryPrimitives.ReadUInt32LittleEndian(data) != uint.MaxValue
         || data[4..].IndexOfAnyExcept((byte)0) >= 0))
       throw new InvalidDataException("Invalid CPiA end-of-image marker.");
 
