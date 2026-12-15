@@ -11018,3 +11018,7 @@ Writes coded packets into one container and returns the finished file.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
+
+### Delphine Software CIN video
+
+`FileFormat.Codecs.DelphineCinVideoDecoder` implements `IVideoCodecDecoder<DelphineCinVideoDecoder>` (PAL8, seven bitmap modes, persistent RGB palette, additive delta). `FileFormat.Codecs.DelphineCinVideoEncoder` implements `IVideoCodecEncoder<DelphineCinVideoEncoder>` (independent mode-9 packets). Both use the internal tag `DSIV` and codec id `dsicinvideo`. See [packet specification](Codecs/DelphineCin/SPEC.md); native container support is separate (#1236). External measurements pending.
