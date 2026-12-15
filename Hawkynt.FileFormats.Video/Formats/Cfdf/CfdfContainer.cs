@@ -218,7 +218,7 @@ public sealed class CfdfContainer : IVideoContainerReader<CfdfContainer> {
       segment = (int)next;
     }
 
-    _AddVideo(frames, width, height, timestamp, "cfdf_video", initialPalette);
+    _AddVideo(frames, width, height, timestamp, "cfdf_video", initialPalette, bigEndian);
     foreach (var id in sounds.OrderBy(i => i))
       _AddLegacySound(_Resource(resources, id, prototype ? 3 : 0x30), id, prototype, bigEndian);
   }
@@ -343,7 +343,7 @@ public sealed class CfdfContainer : IVideoContainerReader<CfdfContainer> {
       segment = (int)next;
     }
 
-    _AddVideo(frames, width, height, timestamp, "cfdf_video", firstPalette);
+    _AddVideo(frames, width, height, timestamp, "cfdf_video", firstPalette, bigEndian);
   }
 
   private static void _RequireEmptyDirectory(ReadOnlyMemory<byte>[] resources, int segment, uint id, int countOffset, bool bigEndian, string name) {
@@ -425,7 +425,7 @@ public sealed class CfdfContainer : IVideoContainerReader<CfdfContainer> {
     }
   }
 
-  private void _AddVideo(List<CodedPacket> frames, int width, int height, long ticks, string codec, ReadOnlyMemory<byte> palette = default) {
+  private void _AddVideo(List<CodedPacket> frames, int width, int height, long ticks, string codec, ReadOnlyMemory<byte> palette = default, bool bigEndian = false) {
     if (frames.Count == 0)
       throw new InvalidDataException("CFDF movie has no picture frames.");
 
@@ -435,6 +435,7 @@ public sealed class CfdfContainer : IVideoContainerReader<CfdfContainer> {
       Width = width, Height = height, BitsPerPixel = 8,
       TimeBase = new(1, 60), FrameRate = new(frames.Count * 60L, ticks),
       DeclaredFrameCount = frames.Count, CodecPrivateData = palette,
+      ContainerPrivateData = bigEndian ? new byte[] { 1 } : ReadOnlyMemory<byte>.Empty,
     });
     _packets.AddRange(frames);
   }
