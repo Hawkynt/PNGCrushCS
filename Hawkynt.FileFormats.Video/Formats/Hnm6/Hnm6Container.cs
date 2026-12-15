@@ -83,18 +83,18 @@ public sealed class Hnm6Container : IVideoContainerReader<Hnm6Container> {
       TimeBase = timeBase,
       ContainerPrivateData = container._data[..container._headerSize],
     };
-    if (container._headerSize != RiverworldHeaderSize && !container._FindAudio())
-      return [video];
-
     var riverworld = container._headerSize == RiverworldHeaderSize;
+    var audio = riverworld ? default : container._FindAudio();
+    if (!riverworld && !audio.Found)
+      return [video];
     return [video, new() {
       Index = 1,
       Kind = MediaStreamKind.Audio,
       Codec = riverworld ? CodecTag.FromCharacters("SOUN") : CodecTag.FromCharacters("APC "),
       CodecId = riverworld ? "hnm6-soun" : "cryo-apc",
-      SampleRate = riverworld ? _AudioField(header[64..]) : ((header[6] >> 4) & 6) * 11025,
+      SampleRate = riverworld ? _AudioField(header[64..]) : audio.Rate,
       BitsPerSample = riverworld ? _AudioField(header[68..]) : 16,
-      Channels = riverworld ? _AudioField(header[72..]) : (header[6] & 0x80) != 0 ? 2 : 1,
+      Channels = riverworld ? _AudioField(header[72..]) : audio.Channels,
       TimeBase = timeBase,
     }];
   }
@@ -103,14 +103,16 @@ public sealed class Hnm6Container : IVideoContainerReader<Hnm6Container> {
     => BinaryPrimitives.ReadUInt32LittleEndian(data) is var value && value <= int.MaxValue
       ? (int)value : throw new InvalidDataException("HNM6 audio descriptor value exceeds supported range.");
 
-  private bool _FindAudio() {
+  private (bool Found, int Rate, int Channels) _FindAudio() {
     var data = this._data.Span;
+    var hintRate = ((data[6] >> 4) & 6) * 11025;
+    var hintChannels = (data[6] & 0x80) != 0 ? 2 : 1;
     var at = this._headerSize;
     // Inspect only framing, without constructing packet objects or copying payloads.
     while (data.Length - at >= 4) {
       var word = BinaryPrimitives.ReadUInt32LittleEndian(data[at..]);
       if (word == 0)
-        return false;
+        return default;
       var size = (int)(word & GroupSizeMask);
       if (size < 4 || size > data.Length - at)
         break;
@@ -118,20 +120,28 @@ public sealed class Hnm6Container : IVideoContainerReader<Hnm6Container> {
       at += 4;
       while (at < end) {
         if (end - at < 8)
-          return data[6] != 0;
+          return (data[6] != 0, hintRate, hintChannels);
         var member = BinaryPrimitives.ReadUInt32LittleEndian(data[at..]);
         var padded = ((long)member + 3) & ~3L;
         if (member < 8 || padded > end - at)
-          return data[6] != 0;
+          return (data[6] != 0, hintRate, hintChannels);
         var id = data.Slice(at + 4, 2);
-        if (id.SequenceEqual("AA"u8) || id.SequenceEqual("BB"u8))
-          return true;
+        if (id.SequenceEqual("AA"u8) || id.SequenceEqual("BB"u8)) {
+          var payload = data.Slice(at + 8, (int)member - 8);
+          if (id.SequenceEqual("AA"u8) && payload.Length >= 32 && payload.StartsWith("CRYO_APC"u8)) {
+            var rate = BinaryPrimitives.ReadUInt32LittleEndian(payload[16..]);
+            if (rate is > 0 and <= int.MaxValue)
+              return (true, (int)rate, BinaryPrimitives.ReadUInt32LittleEndian(payload[28..]) != 0 ? 2 : 1);
+          }
+
+          return (true, hintRate, hintChannels);
+        }
         at += (int)padded;
       }
     }
 
     // A damaged tail may hide the first audio member. The header is only a fallback hint.
-    return at != data.Length && data[6] != 0;
+    return (at != data.Length && data[6] != 0, hintRate, hintChannels);
   }
 
   /// <summary>Walks frame groups in file order, retaining the member type and padding.</summary>
@@ -154,6 +164,9 @@ public sealed class Hnm6Container : IVideoContainerReader<Hnm6Container> {
   internal static bool IsVideo(string id) => id is "IX" or "IV" or "IW";
 
   internal static bool IsAudio(string id) => id is "AA" or "BB";
+
+  internal static bool IsKeyFrame(string id, ReadOnlySpan<byte> picture)
+    => id == "IW" || ((id is "IX" or "IV") && BinaryPrimitives.ReadInt32LittleEndian(picture) < 0);
 
   private IEnumerable<CodedPacket> _Walk() {
     var data = this._data;
@@ -198,7 +211,7 @@ public sealed class Hnm6Container : IVideoContainerReader<Hnm6Container> {
         data.Span.Slice(at + 4, 4).CopyTo(framing);
         framing[4] = groupFlag;
         data.Span.Slice(at + (int)memberSize, framing.Length - 5).CopyTo(framing.AsSpan(5));
-        var key = (id is "IX" or "IV") && BinaryPrimitives.ReadInt32LittleEndian(payload.Span) < 0;
+        var key = IsVideo(id) && IsKeyFrame(id, payload.Span);
         yield return new(IsVideo(id) ? 0 : 1, payload, group, group, IsVideo(id) ? 1 : null, key,
           ContainerPrivateData: framing);
         at += (int)padded;
