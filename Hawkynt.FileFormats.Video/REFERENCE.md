@@ -477,6 +477,48 @@ Implements `IVideoContainerWriter<BfiWriter>`, `IVideoFormatMetadata<BfiWriter>`
 | `Finish` | `byte[] Finish()` |  |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
+### Namespace `FileFormat.Braw`
+
+[`BrawContainer`](#brawcontainer) · [`BrawMetadataEntry`](#brawmetadataentry)
+
+#### `BrawContainer`
+
+Blackmagic RAW clips, demuxed as indexed QuickTime samples without decoding the sensor data.
+
+Implements `IVideoContainerReader<BrawContainer>`, `IVideoFormatMetadata<BrawContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `File` | `ReadOnlyMemory<byte> File { get; }` | The original clip, including private atoms not interpreted by the MOV reader. |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `FromBytes` | `static BrawContainer FromBytes(byte[] data)` |  |
+| `FromFile` | `static BrawContainer FromFile(FileInfo file)` |  |
+| `FromSpan` | `static BrawContainer FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` | Recognises a BRAW video sample description, not a byte pattern inside a frame. |
+| `Metadata` | `static VideoMetadata Metadata(BrawContainer container)` | Ordinary MOV metadata and text from the movie-level keyed metadata atom. |
+| `ReadClipMetadata` | `static IReadOnlyList<BrawMetadataEntry> ReadClipMetadata(BrawContainer container)` | Movie-level metadata with original types, locales and value bytes intact. |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(BrawContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(BrawContainer container, int streamIndex)` |  |
+| `ReadSidecar` | `static JsonDocument ReadSidecar(Stream sidecar)` | Reads ancillary JSON without modifying the clip or interpreting camera colour science. |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(BrawContainer container)` |  |
+
+#### `BrawMetadataEntry`
+
+A keyed QuickTime metadata value as recorded in a Blackmagic RAW clip.
+
+Implements `IEquatable<BrawMetadataEntry>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `BrawMetadataEntry` | `BrawMetadataEntry(string Namespace, string Key, uint Type, uint Locale, ReadOnlyMemory<byte> Value, ReadOnlyMemory<byte> KeyBytes)` | A keyed QuickTime metadata value as recorded in a Blackmagic RAW clip. |
+| `KeyBytes` | `ReadOnlyMemory<byte> KeyBytes { get; init; }` | The original key bytes, including those of unrecognised namespaces. |
+| `Key` | `string Key { get; init; }` | A UTF-8 key in the mdta namespace; hexadecimal otherwise. |
+| `Locale` | `uint Locale { get; init; }` | The original four-byte locale indicator. |
+| `Namespace` | `string Namespace { get; init; }` | The four-character key namespace. |
+| `Type` | `uint Type { get; init; }` | The original four-byte type indicator, including its namespace. |
+| `Value` | `ReadOnlyMemory<byte> Value { get; init; }` | The raw metadata value, without any type conversion. |
+
 ### Namespace `FileFormat.CavsVideo`
 
 [`CavsVideoContainer`](#cavsvideocontainer) · [`CavsVideoReader`](#cavsvideoreader) · [`CavsVideoWriter`](#cavsvideowriter)
@@ -10803,109 +10845,110 @@ Supported video containers, auto-generated from discovered IVideoContainerReader
 | `Avs3VideoWriter` | `16` |  |
 | `Bfi` | `17` |  |
 | `BfiWriter` | `18` |  |
-| `CavsVideo` | `19` |  |
-| `CavsVideoWriter` | `20` |  |
-| `Cdxl` | `21` |  |
-| `CdxlWriter` | `22` |  |
-| `Cine` | `23` |  |
-| `CineWriter` | `24` |  |
-| `Crm` | `25` |  |
-| `Dash` | `26` |  |
-| `DashWriter` | `27` |  |
-| `DeluxePaintAnm` | `28` |  |
-| `DeluxePaintAnmWriter` | `29` |  |
-| `Dfa` | `30` |  |
-| `DfaWriter` | `31` |  |
-| `DiracVideo` | `32` |  |
-| `DiracVideoWriter` | `33` |  |
-| `DnxHdVideo` | `34` |  |
-| `DnxHdVideoWriter` | `35` |  |
-| `Duk` | `36` |  |
-| `DukWriter` | `37` |  |
-| `DvVideo` | `38` |  |
-| `DvVideoWriter` | `39` |  |
-| `Ea` | `40` |  |
-| `EaWriter` | `41` |  |
-| `EvcVideo` | `42` |  |
-| `EvcVideoWriter` | `43` |  |
-| `Filmstrip` | `44` |  |
-| `FilmstripWriter` | `45` |  |
-| `Fli` | `46` |  |
-| `FliWriter` | `47` |  |
-| `Flv` | `48` |  |
-| `FlvWriter` | `49` |  |
-| `H261Video` | `50` |  |
-| `H261VideoWriter` | `51` |  |
-| `H263Video` | `52` |  |
-| `H263VideoWriter` | `53` |  |
-| `H264Video` | `54` |  |
-| `H264VideoWriter` | `55` |  |
-| `H265Video` | `56` |  |
-| `H265VideoWriter` | `57` |  |
-| `Hls` | `58` |  |
-| `HlsWriter` | `59` |  |
-| `Idcin` | `60` |  |
-| `IdcinWriter` | `61` |  |
-| `Ivf` | `62` |  |
-| `IvfWriter` | `63` |  |
-| `Matroska` | `64` |  |
-| `MatroskaWriter` | `65` |  |
-| `Mjpeg` | `66` |  |
-| `MjpegWriter` | `67` |  |
-| `Mp4` | `68` |  |
-| `Mp4Writer` | `69` |  |
-| `Mpeg4Video` | `70` |  |
-| `Mpeg4VideoWriter` | `71` |  |
-| `MpegProgramStream` | `72` |  |
-| `MpegProgramStreamWriter` | `73` |  |
-| `MpegVideo` | `74` |  |
-| `MpegVideoWriter` | `75` |  |
-| `MtvVideo` | `76` |  |
-| `MtvVideoWriter` | `77` |  |
-| `Mve` | `78` |  |
-| `MveWriter` | `79` |  |
-| `Mxf` | `80` |  |
-| `MxfWriter` | `81` |  |
-| `NcVideo` | `82` |  |
-| `NcVideoWriter` | `83` |  |
-| `Ogg` | `84` |  |
-| `OggWriter` | `85` |  |
-| `Pva` | `86` |  |
-| `PvaWriter` | `87` |  |
-| `RealMedia` | `88` |  |
-| `RealMediaWriter` | `89` |  |
-| `Roq` | `90` |  |
-| `RoqWriter` | `91` |  |
-| `Rpl` | `92` |  |
-| `RplWriter` | `93` |  |
-| `SegaFilm` | `94` |  |
-| `SegaFilmWriter` | `95` |  |
-| `SerVideo` | `96` |  |
-| `SerVideoWriter` | `97` |  |
-| `Smacker` | `98` |  |
-| `SmackerWriter` | `99` |  |
-| `Smjpeg` | `100` |  |
-| `SmjpegWriter` | `101` |  |
-| `SmoothStreaming` | `102` |  |
-| `SmoothStreamingWriter` | `103` |  |
-| `Str` | `104` |  |
-| `StrWriter` | `105` |  |
-| `Tmv` | `106` |  |
-| `TmvWriter` | `107` |  |
-| `TransportStream` | `108` |  |
-| `TransportStreamWriter` | `109` |  |
-| `Vc1Rcv` | `110` |  |
-| `Vc1RcvWriter` | `111` |  |
-| `Vc1Video` | `112` |  |
-| `Vc1VideoWriter` | `113` |  |
-| `Vmd` | `114` |  |
-| `VmdWriter` | `115` |  |
-| `Vqa` | `116` |  |
-| `VqaWriter` | `117` |  |
-| `VvcVideo` | `118` |  |
-| `VvcVideoWriter` | `119` |  |
-| `Yuv4Mpeg` | `120` |  |
-| `Yuv4MpegWriter` | `121` |  |
+| `Braw` | `19` |  |
+| `CavsVideo` | `20` |  |
+| `CavsVideoWriter` | `21` |  |
+| `Cdxl` | `22` |  |
+| `CdxlWriter` | `23` |  |
+| `Cine` | `24` |  |
+| `CineWriter` | `25` |  |
+| `Crm` | `26` |  |
+| `Dash` | `27` |  |
+| `DashWriter` | `28` |  |
+| `DeluxePaintAnm` | `29` |  |
+| `DeluxePaintAnmWriter` | `30` |  |
+| `Dfa` | `31` |  |
+| `DfaWriter` | `32` |  |
+| `DiracVideo` | `33` |  |
+| `DiracVideoWriter` | `34` |  |
+| `DnxHdVideo` | `35` |  |
+| `DnxHdVideoWriter` | `36` |  |
+| `Duk` | `37` |  |
+| `DukWriter` | `38` |  |
+| `DvVideo` | `39` |  |
+| `DvVideoWriter` | `40` |  |
+| `Ea` | `41` |  |
+| `EaWriter` | `42` |  |
+| `EvcVideo` | `43` |  |
+| `EvcVideoWriter` | `44` |  |
+| `Filmstrip` | `45` |  |
+| `FilmstripWriter` | `46` |  |
+| `Fli` | `47` |  |
+| `FliWriter` | `48` |  |
+| `Flv` | `49` |  |
+| `FlvWriter` | `50` |  |
+| `H261Video` | `51` |  |
+| `H261VideoWriter` | `52` |  |
+| `H263Video` | `53` |  |
+| `H263VideoWriter` | `54` |  |
+| `H264Video` | `55` |  |
+| `H264VideoWriter` | `56` |  |
+| `H265Video` | `57` |  |
+| `H265VideoWriter` | `58` |  |
+| `Hls` | `59` |  |
+| `HlsWriter` | `60` |  |
+| `Idcin` | `61` |  |
+| `IdcinWriter` | `62` |  |
+| `Ivf` | `63` |  |
+| `IvfWriter` | `64` |  |
+| `Matroska` | `65` |  |
+| `MatroskaWriter` | `66` |  |
+| `Mjpeg` | `67` |  |
+| `MjpegWriter` | `68` |  |
+| `Mp4` | `69` |  |
+| `Mp4Writer` | `70` |  |
+| `Mpeg4Video` | `71` |  |
+| `Mpeg4VideoWriter` | `72` |  |
+| `MpegProgramStream` | `73` |  |
+| `MpegProgramStreamWriter` | `74` |  |
+| `MpegVideo` | `75` |  |
+| `MpegVideoWriter` | `76` |  |
+| `MtvVideo` | `77` |  |
+| `MtvVideoWriter` | `78` |  |
+| `Mve` | `79` |  |
+| `MveWriter` | `80` |  |
+| `Mxf` | `81` |  |
+| `MxfWriter` | `82` |  |
+| `NcVideo` | `83` |  |
+| `NcVideoWriter` | `84` |  |
+| `Ogg` | `85` |  |
+| `OggWriter` | `86` |  |
+| `Pva` | `87` |  |
+| `PvaWriter` | `88` |  |
+| `RealMedia` | `89` |  |
+| `RealMediaWriter` | `90` |  |
+| `Roq` | `91` |  |
+| `RoqWriter` | `92` |  |
+| `Rpl` | `93` |  |
+| `RplWriter` | `94` |  |
+| `SegaFilm` | `95` |  |
+| `SegaFilmWriter` | `96` |  |
+| `SerVideo` | `97` |  |
+| `SerVideoWriter` | `98` |  |
+| `Smacker` | `99` |  |
+| `SmackerWriter` | `100` |  |
+| `Smjpeg` | `101` |  |
+| `SmjpegWriter` | `102` |  |
+| `SmoothStreaming` | `103` |  |
+| `SmoothStreamingWriter` | `104` |  |
+| `Str` | `105` |  |
+| `StrWriter` | `106` |  |
+| `Tmv` | `107` |  |
+| `TmvWriter` | `108` |  |
+| `TransportStream` | `109` |  |
+| `TransportStreamWriter` | `110` |  |
+| `Vc1Rcv` | `111` |  |
+| `Vc1RcvWriter` | `112` |  |
+| `Vc1Video` | `113` |  |
+| `Vc1VideoWriter` | `114` |  |
+| `Vmd` | `115` |  |
+| `VmdWriter` | `116` |  |
+| `Vqa` | `117` |  |
+| `VqaWriter` | `118` |  |
+| `VvcVideo` | `119` |  |
+| `VvcVideoWriter` | `120` |  |
+| `Yuv4Mpeg` | `121` |  |
+| `Yuv4MpegWriter` | `122` |  |
 
 #### `VideoFormatEntry`
 
@@ -10975,9 +11018,3 @@ Writes coded packets into one container and returns the finished file.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
-
-### Namespace `FileFormat.Braw`
-
-#### `BrawContainer`
-
-Read-only Blackmagic RAW container using the QuickTime sample tables. Implements `IVideoContainerReader<BrawContainer>`; exposes the original file, indexed packet enumeration, stream descriptions and ordinary QuickTime metadata. `ReadClipMetadata(BrawContainer)` returns original keyed metadata values as `BrawMetadataEntry` records with their type, locale, namespace and key bytes. `ReadSidecar(Stream)` returns a caller-owned JSON document, independently of embedded metadata. No BRAW muxer or image decoder is registered. See the [format contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Braw/FORMAT.md).
