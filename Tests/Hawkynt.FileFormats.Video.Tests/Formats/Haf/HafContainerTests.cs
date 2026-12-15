@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
 using System.Linq;
 using FileFormat.Core;
 using FileFormat.Haf;
@@ -80,6 +81,73 @@ public sealed class HafContainerTests {
     Assert.Throws<InvalidDataException>(() => VideoIO.Mux<HafWriter>(streams, [first with { PresentationTimestamp = 1 }]));
     Assert.Throws<InvalidDataException>(() => VideoIO.Mux<HafWriter>(streams, [first with { StreamIndex = 1 }]));
     Assert.Throws<NotSupportedException>(() => VideoIO.Mux<HafWriter>([], []));
+  }
+
+  // Independently write GIF's fixed nine-bit codes, clearing before the code width can grow.
+  private static byte[] _Picture(byte red) {
+    var packed = new List<byte>();
+    uint bits = 0;
+    var count = 0;
+    void Code(int code) {
+      bits |= (uint)code << count;
+      count += 9;
+      while (count >= 8) {
+        packed.Add((byte)bits);
+        bits >>= 8;
+        count -= 8;
+      }
+    }
+
+    for (var i = 0; i < 320 * 120; ++i) {
+      if (i % 200 == 0)
+        Code(256);
+      Code(32);
+    }
+
+    Code(257);
+    if (count != 0)
+      packed.Add((byte)bits);
+
+    var body = new List<byte>(new byte[768]);
+    body[32 * 3] = red;
+    body.Add(8);
+    for (var i = 0; i < packed.Count; i += 255) {
+      var length = Math.Min(255, packed.Count - i);
+      body.Add((byte)length);
+      body.AddRange(packed.GetRange(i, length));
+    }
+
+    body.Add(0);
+    body.Add(0x3B);
+    return body.ToArray();
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void EachFrameDecodesWithItsOwnPalette() {
+    var stream = HafContainer.Streams(HafContainer.FromBytes(_File())).Single();
+    var packets = new CodedPacket[] {
+      new(0, _Picture(63), 0, 0, 5, true),
+      new(0, _Picture(0), 5, 5, 2, true),
+    };
+    var file = VideoIO.Mux<HafWriter>([stream], packets);
+    var frames = VideoFormatRegistry.DecodeFrames(file).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(frames, Has.Length.EqualTo(2));
+      Assert.That(frames[0].Image.Width, Is.EqualTo(320));
+      Assert.That(frames[0].Image.Height, Is.EqualTo(120));
+      Assert.That(frames[0].Image.ToRgb24().Chunk(3).All(p => p.SequenceEqual(new byte[] { 255, 0, 0 })), Is.True);
+      Assert.That(frames[1].Image.ToRgb24().All(p => p == 0), Is.True);
+      Assert.That(frames[1].PresentationTimestamp, Is.EqualTo(5));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void ShortDecodedRasterIsRejectedInsteadOfPadded() {
+    var stream = HafContainer.Streams(HafContainer.FromBytes(_File())).Single();
+    var decoder = VideoFormatRegistry.CreateDecoder(stream);
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, _Body(12)), out _));
   }
 
   [Test]
