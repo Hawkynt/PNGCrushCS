@@ -48,12 +48,57 @@ public sealed class BmvVideoCodecTests {
     pixels[0] = 17;
     pixels[1] = 29;
     pixels[^1] = 71;
-    byte[] data = [6, 0xFF, 0xFF, .. pixels, 8, 18, 1, 0, 3];
+    // Keep a leading padding byte, as required by the reference decoder's reverse literal bound.
+    byte[] data = [6, 0xFF, 0xFF, 0, .. pixels, 8, 18, 1, 0, 3];
     Assert.That(decoder.TryDecode(new(0, data), out var frame), Is.True);
     Assert.Multiple(() => {
       Assert.That(frame.PixelData[0], Is.EqualTo(29));
       Assert.That(frame.PixelData[^2], Is.EqualTo(71));
       Assert.That(frame.PixelData[^1], Is.Zero);
+    });
+  }
+
+  [TestCase(0x3E, 10)]
+  [TestCase(0xBE, 8)]
+  public void PacketPrefixesAndPositiveScrollAreDecoded(int type, int commandLength) {
+    var decoder = BmvVideoDecoder.Create(_Stream());
+    var pixels = new byte[_PIXELS];
+    pixels[0] = 9;
+    pixels[1] = 7;
+    pixels[^1] = 4;
+    byte[] initial = [3, 3, 0, 1, 18, 8, .. pixels];
+    Assert.That(decoder.TryDecode(new(0, initial), out _), Is.True);
+
+    var audio = new byte[65];
+    var commands = new byte[commandLength];
+    var palette = new byte[768];
+    palette[7 * 3 + 1] = 100;
+    // Scroll +1: copy N-1 pixels, then one literal. The literal code is
+    // stored in the high nibble of the last copy code byte.
+    byte[] delta = [(byte)type, 1, .. audio, .. commands, .. palette, 1, 0,
+      0, 0, 1, 18, 0x48, 23];
+    Assert.That(decoder.TryDecode(new(0, delta), out var frame), Is.True);
+    Assert.Multiple(() => {
+      Assert.That(frame.PixelData[0], Is.EqualTo(7));
+      Assert.That(frame.PixelData[^2], Is.EqualTo(4));
+      Assert.That(frame.PixelData[^1], Is.EqualTo(23));
+      Assert.That(frame.Palette![7 * 3 + 1], Is.EqualTo(100));
+    });
+  }
+
+  [Test]
+  public void FailedPacketDoesNotChangeTheReferenceFrameOrPalette() {
+    var decoder = BmvVideoDecoder.Create(_Stream());
+    Assert.That(decoder.TryDecode(new(0, new byte[] { 3, 0x27, 11, 42, 0x33, 0x03, 0x20, 0x81 }), out var original), Is.True);
+    var palette = new byte[768];
+    palette[0] = 200;
+    // One valid literal followed by an unterminated run.
+    byte[] bad = [0x0A, .. palette, 0x05, 99];
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, bad), out _));
+    Assert.That(decoder.TryDecode(new(0, new byte[] { 2, 2, 0, 1, 18, 8 }), out var after), Is.True);
+    Assert.Multiple(() => {
+      Assert.That(after.PixelData, Is.EqualTo(original.PixelData));
+      Assert.That(after.Palette, Is.EqualTo(original.Palette));
     });
   }
 
