@@ -157,7 +157,7 @@ public sealed class Ubb2Container : IVideoContainerReader<Ubb2Container> {
     long group = 0;
     var channels = container._ProbeAudioChannels();
     var timed = channels > 0;
-    var table = false;
+    var hasDeltaTable = false;
     long? audioTick = 0, videoTick = 0, previousSd = 0;
     var seenSd = false;
     while (at < end) {
@@ -169,7 +169,7 @@ public sealed class Ubb2Container : IVideoContainerReader<Ubb2Container> {
       // Validate the group and derive playback information before exposing any child.
       var lastPalette = -1;
       var lastPicture = -1;
-      var scanTable = table;
+      var scanTable = hasDeltaTable;
       long? currentSd = 0;
       var hasSd = false;
       for (var check = at + 4; check < limit;) {
@@ -211,7 +211,7 @@ public sealed class Ubb2Container : IVideoContainerReader<Ubb2Container> {
             duration = header[0] == (byte)'I' ? videoDuration : null;
           } else {
             tick = audioTick;
-            duration = _SampleFrames(data.Span.Slice(child, length), channels, ref table);
+            duration = _SampleFrames(data.Span.Slice(child, length), channels, ref hasDeltaTable);
             audioTick += duration;
           }
         }
