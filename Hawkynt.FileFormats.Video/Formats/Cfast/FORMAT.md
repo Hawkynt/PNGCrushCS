@@ -90,5 +90,10 @@ For picture decoding use
 `ffmpeg -f cfast -i input.cft -f framemd5 -pix_fmt rgb24 out.framemd5`
 once a decoder is available. LOCK is documented by ArchiveTeam but not accepted
 by Librempeg's probe; its behavior needs verification with a real LOCK file.
-Oracle execution, corpus-wide comparison and viewer playback are not yet verified.
+The NUnit ExternalTool tests compare stream metadata, timestamps, key flags and
+SHA-256 packet hashes with that command when LIBREMPEG_FFPROBE names a
+Librempeg ffprobe executable. Set CFAST_SAMPLES to a local CFT corpus to enable
+real-file comparisons. A viewer test verifies recognition and the absence of a
+write target; playback requires a decoder. Oracle execution, corpus-wide
+comparison and viewer playback are not yet verified.
 No writer exists, so writer-oracle and mux round-trip tests are inapplicable.
