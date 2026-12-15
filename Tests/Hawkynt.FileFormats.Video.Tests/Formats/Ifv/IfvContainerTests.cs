@@ -113,8 +113,8 @@ public sealed class IfvContainerTests {
       var video = Path.Combine(folder.FullName, "video.h264");
       var audio = Path.Combine(folder.FullName, "audio.pcm");
       File.WriteAllBytes(input, file);
-      _Run("-f", "ifv", "-i", input, "-map", "0:v:0", "-c", "copy", "-f", "h264", video);
-      _Run("-f", "ifv", "-i", input, "-map", "0:a:0", "-c", "copy", "-f", "s16le", audio);
+      _Run("-f", "ifv", "-i", input, "-map", "0:v:0", "-c", "copy", "-copyinkf", "-f", "h264", video);
+      _Run("-f", "ifv", "-i", input, "-map", "0:a:0", "-c", "copy", "-copyinkf", "-f", "s16le", audio);
 
       var packets = IfvContainer.ReadPackets(IfvContainer.FromBytes(file)).ToArray();
       Assert.Multiple(() => {
