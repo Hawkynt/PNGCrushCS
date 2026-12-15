@@ -9583,6 +9583,42 @@ Implements `IVideoContainerWriter<MjpegWriter>`, `IVideoFormatMetadata<MjpegWrit
 | `Finish` | `byte[] Finish()` |  |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
+### Namespace `FileFormat.Moflex`
+
+[`MoflexContainer`](#moflexcontainer) · [`MoflexWriter`](#moflexwriter)
+
+#### `MoflexContainer`
+
+Demultiplexes Nintendo 3DS MOFLEX endpoint packets without decoding their contents.
+
+Implements `IVideoContainerReader<MoflexContainer>`, `IVideoFormatMetadata<MoflexContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `FromBytes` | `static MoflexContainer FromBytes(byte[] data)` |  |
+| `FromFile` | `static MoflexContainer FromFile(FileInfo file)` |  |
+| `FromSpan` | `static MoflexContainer FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `Metadata` | `static VideoMetadata Metadata(MoflexContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(MoflexContainer container)` |  |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(MoflexContainer container)` |  |
+
+#### `MoflexWriter`
+
+Writes a minimal MOFLEX packet-copy stream, without a hardware seek table.
+
+Implements `IVideoContainerWriter<MoflexWriter>`, `IVideoFormatMetadata<MoflexWriter>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Create` | `static MoflexWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
+| `Finish` | `byte[] Finish()` |  |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
+
 ### Namespace `FileFormat.Mp4`
 
 [`Mp4Container`](#mp4container) · [`Mp4Reader`](#mp4reader) · [`Mp4SegmentIndex`](#mp4segmentindex) · [`Mp4SegmentReference`](#mp4segmentreference) · [`Mp4Writer`](#mp4writer)
@@ -11199,67 +11235,69 @@ Supported video containers, auto-generated from discovered IVideoContainerReader
 | `MatroskaWriter` | `69` |  |
 | `Mjpeg` | `70` |  |
 | `MjpegWriter` | `71` |  |
-| `Mp4` | `72` |  |
-| `Mp4Writer` | `73` |  |
-| `Mpeg4Video` | `74` |  |
-| `Mpeg4VideoWriter` | `75` |  |
-| `MpegProgramStream` | `76` |  |
-| `MpegProgramStreamWriter` | `77` |  |
-| `MpegVideo` | `78` |  |
-| `MpegVideoWriter` | `79` |  |
-| `MsnwcTcp` | `80` |  |
-| `MtvVideo` | `81` |  |
-| `MtvVideoWriter` | `82` |  |
-| `Mve` | `83` |  |
-| `MveWriter` | `84` |  |
-| `Mxf` | `85` |  |
-| `MxfWriter` | `86` |  |
-| `Mxg` | `87` |  |
-| `NcVideo` | `88` |  |
-| `NcVideoWriter` | `89` |  |
-| `Nuv` | `90` |  |
-| `NuvWriter` | `91` |  |
-| `Ogg` | `92` |  |
-| `OggWriter` | `93` |  |
-| `Pva` | `94` |  |
-| `PvaWriter` | `95` |  |
-| `RealMedia` | `96` |  |
-| `RealMediaWriter` | `97` |  |
-| `Roq` | `98` |  |
-| `RoqWriter` | `99` |  |
-| `Rpl` | `100` |  |
-| `RplWriter` | `101` |  |
-| `Rt4` | `102` |  |
-| `SegaFilm` | `103` |  |
-| `SegaFilmWriter` | `104` |  |
-| `SerVideo` | `105` |  |
-| `SerVideoWriter` | `106` |  |
-| `Smacker` | `107` |  |
-| `SmackerWriter` | `108` |  |
-| `Smjpeg` | `109` |  |
-| `SmjpegWriter` | `110` |  |
-| `SmoothStreaming` | `111` |  |
-| `SmoothStreamingWriter` | `112` |  |
-| `Str` | `113` |  |
-| `StrWriter` | `114` |  |
-| `Tmv` | `115` |  |
-| `TmvWriter` | `116` |  |
-| `TransportStream` | `117` |  |
-| `TransportStreamWriter` | `118` |  |
-| `Ty` | `119` |  |
-| `Vc1Rcv` | `120` |  |
-| `Vc1RcvWriter` | `121` |  |
-| `Vc1Video` | `122` |  |
-| `Vc1VideoWriter` | `123` |  |
-| `Vgm` | `124` |  |
-| `Vmd` | `125` |  |
-| `VmdWriter` | `126` |  |
-| `Vqa` | `127` |  |
-| `VqaWriter` | `128` |  |
-| `VvcVideo` | `129` |  |
-| `VvcVideoWriter` | `130` |  |
-| `Yuv4Mpeg` | `131` |  |
-| `Yuv4MpegWriter` | `132` |  |
+| `Moflex` | `72` |  |
+| `MoflexWriter` | `73` |  |
+| `Mp4` | `74` |  |
+| `Mp4Writer` | `75` |  |
+| `Mpeg4Video` | `76` |  |
+| `Mpeg4VideoWriter` | `77` |  |
+| `MpegProgramStream` | `78` |  |
+| `MpegProgramStreamWriter` | `79` |  |
+| `MpegVideo` | `80` |  |
+| `MpegVideoWriter` | `81` |  |
+| `MsnwcTcp` | `82` |  |
+| `MtvVideo` | `83` |  |
+| `MtvVideoWriter` | `84` |  |
+| `Mve` | `85` |  |
+| `MveWriter` | `86` |  |
+| `Mxf` | `87` |  |
+| `MxfWriter` | `88` |  |
+| `Mxg` | `89` |  |
+| `NcVideo` | `90` |  |
+| `NcVideoWriter` | `91` |  |
+| `Nuv` | `92` |  |
+| `NuvWriter` | `93` |  |
+| `Ogg` | `94` |  |
+| `OggWriter` | `95` |  |
+| `Pva` | `96` |  |
+| `PvaWriter` | `97` |  |
+| `RealMedia` | `98` |  |
+| `RealMediaWriter` | `99` |  |
+| `Roq` | `100` |  |
+| `RoqWriter` | `101` |  |
+| `Rpl` | `102` |  |
+| `RplWriter` | `103` |  |
+| `Rt4` | `104` |  |
+| `SegaFilm` | `105` |  |
+| `SegaFilmWriter` | `106` |  |
+| `SerVideo` | `107` |  |
+| `SerVideoWriter` | `108` |  |
+| `Smacker` | `109` |  |
+| `SmackerWriter` | `110` |  |
+| `Smjpeg` | `111` |  |
+| `SmjpegWriter` | `112` |  |
+| `SmoothStreaming` | `113` |  |
+| `SmoothStreamingWriter` | `114` |  |
+| `Str` | `115` |  |
+| `StrWriter` | `116` |  |
+| `Tmv` | `117` |  |
+| `TmvWriter` | `118` |  |
+| `TransportStream` | `119` |  |
+| `TransportStreamWriter` | `120` |  |
+| `Ty` | `121` |  |
+| `Vc1Rcv` | `122` |  |
+| `Vc1RcvWriter` | `123` |  |
+| `Vc1Video` | `124` |  |
+| `Vc1VideoWriter` | `125` |  |
+| `Vgm` | `126` |  |
+| `Vmd` | `127` |  |
+| `VmdWriter` | `128` |  |
+| `Vqa` | `129` |  |
+| `VqaWriter` | `130` |  |
+| `VvcVideo` | `131` |  |
+| `VvcVideoWriter` | `132` |  |
+| `Yuv4Mpeg` | `133` |  |
+| `Yuv4MpegWriter` | `134` |  |
 
 #### `VideoFormatEntry`
 
@@ -11329,7 +11367,3 @@ Writes coded packets into one container and returns the finished file.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
-
-## Mobiclip MOFLEX
-
-`FileFormat.Moflex.MoflexContainer` reads synchronization blocks, endpoint descriptors and fragmented coded packets; `MoflexWriter` writes minimal variable-block media fixtures. See [the wire contract](Formats/Moflex/SPEC.md). Codec decoding and timeline index rebuilding are not provided.
