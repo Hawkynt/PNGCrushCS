@@ -100,6 +100,24 @@ public sealed class Hnm4ContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void IndexedPacketCopyRetainsOpaqueTailAndRefusesChangedContent() {
+    var body = _File();
+    var indexed = body.Concat(new byte[] { 8, 0, 0, 0, (byte)'T', (byte)'A', (byte)'B', 0 }).ToArray();
+    BinaryPrimitives.WriteUInt32LittleEndian(indexed.AsSpan(12), (uint)indexed.Length);
+    BinaryPrimitives.WriteUInt32LittleEndian(indexed.AsSpan(20), (uint)body.Length);
+    var container = Hnm4Container.FromBytes(indexed);
+    var streams = Hnm4Container.Streams(container);
+    var packets = Hnm4Container.ReadPackets(container).ToArray();
+    Assert.That(VideoIO.Mux<Hnm4Writer>(streams, packets), Is.EqualTo(indexed));
+
+    var changed = packets[0].Data.ToArray();
+    changed[^1] ^= 1;
+    packets[0] = packets[0] with { Data = changed };
+    Assert.Throws<NotSupportedException>(() => VideoIO.Mux<Hnm4Writer>(streams, packets));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void MissingTailIndexDoesNotHideCompletePackets() {
     var file = _File();
     BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(12), (uint)file.Length + 8);
