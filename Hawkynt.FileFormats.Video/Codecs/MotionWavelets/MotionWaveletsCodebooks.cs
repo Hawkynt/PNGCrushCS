@@ -10,7 +10,7 @@ namespace FileFormat.Codecs.MotionWavelets;
 /// The lookup structure is independently derived from these constants.</remarks>
 internal static class MotionWaveletsCodebooks {
 
-  private static readonly ushort[] _Ordinary = _Expand([
+  private static readonly uint[] _OrdinaryWords = [
     0x10FF6Bu, 0x10FF76u, 0x050014u, 0x0800F0u, 0x10FF77u, 0x10FF78u, 0x10FF79u, 0x10FF7Au,
     0x10FF7Bu, 0x10FF7Cu, 0x10FF7Du, 0x10FF7Eu, 0x10FF7Fu, 0x10FF80u, 0x10FF81u, 0x10FF82u,
     0x10FF83u, 0x10FF84u, 0x10FF85u, 0x10FF86u, 0x10FF87u, 0x10FF88u, 0x10FF89u, 0x10FF8Au,
@@ -43,9 +43,9 @@ internal static class MotionWaveletsCodebooks {
     0x10FFEBu, 0x10FFECu, 0x10FFEDu, 0x10FFEEu, 0x10FFEFu, 0x10FFF0u, 0x10FFF1u, 0x10FFF2u,
     0x10FFF3u, 0x10FFF4u, 0x10FFF5u, 0x10FFF6u, 0x10FFF7u, 0x10FFF8u, 0x10FFF9u, 0x10FFFAu,
     0x10FFFBu, 0x10FFFCu, 0x10FFFDu, 0x10FFFEu, 0x030003u, 0x050019u, 0x060038u, 0x060039u,
-  ]);
+  ];
 
-  private static readonly ushort[] _Alternate = _Expand([
+  private static readonly uint[] _AlternateWords = [
     0x10FFFFu, 0x10FFE5u, 0x10FFE6u, 0x10FFE7u, 0x10FFE8u, 0x10FFE9u, 0x10FFEAu, 0x10FFEBu,
     0x10FFECu, 0x10FFEDu, 0x10FFEEu, 0x10FFEFu, 0x10FFF0u, 0x10FFE0u, 0x10FFDBu, 0x10FFDCu,
     0x10FFDAu, 0x10FFD5u, 0x10FFD6u, 0x0D1FF6u, 0x0D1FF7u, 0x0C0FEEu, 0x0C0FEFu, 0x0B07E0u,
@@ -78,7 +78,15 @@ internal static class MotionWaveletsCodebooks {
     0x000000u, 0x000000u, 0x000000u, 0x000000u, 0x000000u, 0x000000u, 0x000000u, 0x10FFDFu,
     0x0D1FF9u, 0x0E3FF4u, 0x0C0FFAu, 0x0B07F5u, 0x0800F0u, 0x0800F1u, 0x0901EFu, 0x0901F0u,
     0x0901F1u, 0x0A03EFu, 0x0B07F6u, 0x000000u, 0x000000u, 0x10FFD4u, 0x10FFFDu, 0x10FFFEu,
-  ]);
+  ];
+
+  private static readonly ushort[] _Ordinary = _Expand(_OrdinaryWords);
+  private static readonly ushort[] _Alternate = _Expand(_AlternateWords);
+
+  internal static void WriteOrdinary(MpegBitWriter bits, int symbol) {
+    var word = _OrdinaryWords[symbol];
+    bits.WriteBits(word & 65535u, (int)(word >> 16));
+  }
 
   public static int Read(ref MpegBitReader bits, bool alternate) {
     var entry = (alternate ? _Alternate : _Ordinary)[bits.NextBits(16)];

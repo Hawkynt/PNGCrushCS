@@ -1,10 +1,11 @@
 using System;
 using System.Buffers.Binary;
-using System.Collections.Generic;
 using System.IO;
 using FileFormat.Codecs.MotionWavelets;
 using FileFormat.Codecs.Mpeg;
 using FileFormat.Core;
+using Band = FileFormat.Codecs.MotionWavelets.MotionWaveletsLayout.Band;
+using Size = FileFormat.Codecs.MotionWavelets.MotionWaveletsLayout.Size;
 
 namespace FileFormat.Codecs;
 
@@ -17,106 +18,16 @@ namespace FileFormat.Codecs;
 /// </remarks>
 public sealed class MotionWaveletsVideoDecoder : IVideoCodecDecoder<MotionWaveletsVideoDecoder> {
 
-  private static readonly CodecTag _Tag = CodecTag.FromCharacters("MWV1");
-
-  private readonly int _version;
-  private readonly Yuv420Packing _packing;
-  private readonly PlaneLayout[] _planes;
-  private readonly Band[] _bands;
-
-  private readonly record struct Size(int Width, int Height);
-  private readonly record struct Band(int Plane, int X, int Y, int Width, int Height, int Scale);
-  private sealed record PlaneLayout(Size[] Sizes);
+  private readonly MotionWaveletsLayout _layout;
 
   public static string CodecName => "Aware Motion Wavelets (MWV1)";
 
-  public static bool Accepts(MediaStreamInfo stream) {
-    ArgumentNullException.ThrowIfNull(stream);
-    return stream.Kind == MediaStreamKind.Video && stream.Codec.EqualsIgnoringCase(_Tag);
-  }
+  public static bool Accepts(MediaStreamInfo stream) => MotionWaveletsLayout.Accepts(stream);
 
-  public static MotionWaveletsVideoDecoder Create(MediaStreamInfo stream) {
-    ArgumentNullException.ThrowIfNull(stream);
-    if (!Accepts(stream))
-      throw new NotSupportedException("The stream does not identify MWV1 video.");
+  public static MotionWaveletsVideoDecoder Create(MediaStreamInfo stream)
+    => new(MotionWaveletsLayout.Create(stream));
 
-    var extra = stream.CodecPrivateData.Span;
-    // AVI supplies the complete BITMAPINFOHEADER before the codec's own length-prefixed data.
-    if (extra.Length >= 40 && BinaryPrimitives.ReadUInt32LittleEndian(extra) >= 40
-      && BinaryPrimitives.ReadUInt32LittleEndian(extra) <= (uint)extra.Length
-      && extra.Slice(16, 4).SequenceEqual("MWV1"u8))
-      extra = extra[40..];
-
-    if (extra.Length < 64 || _U32(extra) != (uint)extra.Length)
-      throw new InvalidDataException("MWV1 configuration is truncated or its length disagrees with the data.");
-    var version = _U32(extra[8..]);
-    if (version is < 3 or > 5)
-      throw new NotSupportedException($"MWV1 version {version} is not implemented.");
-    if (_U32(extra[4..]) != 7)
-      throw new NotSupportedException("MWV1 configuration marker other than 7 is not implemented.");
-    if (_U32(extra[48..]) != 0)
-      throw new NotSupportedException($"MWV1 configuration flags 0x{_U32(extra[48..]):X8} are not implemented.");
-    var source = extra.Slice(24, 4);
-    if (_U32(source) != 0 && !source.SequenceEqual("I420"u8) && !source.SequenceEqual("024I"u8))
-      throw new NotSupportedException("MWV1 source layout is neither RGB nor I420.");
-
-    var width = _U32(extra[12..]);
-    var height = _U32(extra[16..]);
-    if (width == 0 || height == 0 || width != stream.Width || height != stream.Height)
-      throw new InvalidDataException("MWV1 configuration dimensions disagree with the video stream.");
-    if (width > 4096 || height > 4096)
-      throw new NotSupportedException("MWV1 dimensions exceed the decoder's 4096-pixel safety limit.");
-
-    var packing = Yuv420Packing.For(stream, Yuv420Order.PlanarCbCr, "MWV1");
-    var layouts = new PlaneLayout[3];
-    for (var plane = 0; plane < layouts.Length; ++plane) {
-      var vertical = BinaryPrimitives.ReadUInt16BigEndian(extra[(52 + 4 * plane)..]);
-      var horizontal = BinaryPrimitives.ReadUInt16BigEndian(extra[(54 + 4 * plane)..]);
-      if (vertical != horizontal || vertical is 0 or >= 8)
-        throw new NotSupportedException("MWV1 asymmetric, zero or eight-plus transform depths are not implemented.");
-
-      var divisor = plane == 0 ? 1 : 2;
-      var sizes = new Size[vertical + 1];
-      sizes[0] = new(stream.Width / divisor, stream.Height / divisor);
-      for (var level = 1; level < sizes.Length; ++level) {
-        var current = sizes[level - 1];
-        if (current.Width < 3 || current.Height < 3)
-          throw new NotSupportedException("MWV1 synthesis lengths below three are not implemented.");
-        sizes[level] = new((current.Width + 1) / 2, (current.Height + 1) / 2);
-      }
-      layouts[plane] = new(sizes);
-    }
-
-    return new((int)version, packing, layouts);
-  }
-
-  private MotionWaveletsVideoDecoder(int version, Yuv420Packing packing, PlaneLayout[] planes) {
-    this._version = version;
-    this._packing = packing;
-    this._planes = planes;
-
-    var bands = new List<Band>();
-    for (var plane = 0; plane < planes.Length; ++plane) {
-      var low = planes[plane].Sizes[^1];
-      bands.Add(new(plane, 0, 0, low.Width, low.Height, 0));
-    }
-    for (var scale = 0; scale < 7; ++scale)
-      for (var orientation = 1; orientation <= 3; ++orientation)
-        for (var plane = 0; plane < planes.Length; ++plane) {
-          var sizes = planes[plane].Sizes;
-          var level = sizes.Length - 2 - scale;
-          if (level < 0)
-            continue;
-          var full = sizes[level];
-          var low = sizes[level + 1];
-          var x = (orientation & 1) != 0 ? low.Width : 0;
-          var y = (orientation & 2) != 0 ? low.Height : 0;
-          bands.Add(new(plane, x, y, x == 0 ? low.Width : full.Width - low.Width,
-            y == 0 ? low.Height : full.Height - low.Height, scale));
-        }
-
-    this._bands = bands.ToArray();
-  }
+  private MotionWaveletsVideoDecoder(MotionWaveletsLayout layout) => this._layout = layout;
 
   /// <summary>Decodes a complete intra picture, with no mutable state retained across packets.</summary>
   public bool TryDecode(CodedPacket packet, out RawImage frame) {
@@ -124,9 +35,9 @@ public sealed class MotionWaveletsVideoDecoder : IVideoCodecDecoder<MotionWavele
     if (data.IsEmpty || data.Length > int.MaxValue / 8 - 1)
       throw new InvalidDataException("MWV1 packet is empty or too large for bounded entropy decoding.");
 
-    var coefficients = new float[this._planes.Length][];
+    var coefficients = new float[this._layout.Planes.Length][];
     for (var i = 0; i < coefficients.Length; ++i) {
-      var size = this._planes[i].Sizes[0];
+      var size = this._layout.Planes[i].Sizes[0];
       coefficients[i] = new float[size.Width * size.Height];
     }
 
@@ -141,13 +52,13 @@ public sealed class MotionWaveletsVideoDecoder : IVideoCodecDecoder<MotionWavele
         case 0xAA:
           if (hasHeader || bandIndex != 0)
             throw new InvalidDataException("MWV1 packet has a misplaced frame header.");
-          data = _SkipSized(data, this._version > 4 ? 15 : 11);
+          data = _SkipSized(data, this._layout.Version > 4 ? 15 : 11);
           hasHeader = true;
           break;
         case 0xD1: {
-          if (!hasHeader || bandIndex >= this._bands.Length || data.IsEmpty)
+          if (!hasHeader || bandIndex >= this._layout.Bands.Length || data.IsEmpty)
             throw new InvalidDataException("MWV1 packet has an unexpected or truncated band.");
-          var band = this._bands[bandIndex++];
+          var band = this._layout.Bands[bandIndex++];
           var mode = data[0];
           data = data[1..];
           if (mode == 0)
@@ -160,7 +71,7 @@ public sealed class MotionWaveletsVideoDecoder : IVideoCodecDecoder<MotionWavele
           data = data[4..];
           var reader = new MpegBitReader(data);
           try {
-            _DecodeBand(ref reader, coefficients[band.Plane], this._planes[band.Plane].Sizes[0].Width, band, mode, scale);
+            _DecodeBand(ref reader, coefficients[band.Plane], this._layout.Planes[band.Plane].Sizes[0].Width, band, mode, scale);
           } catch (InvalidDataException ex) {
             throw new InvalidDataException($"MWV1 band {bandIndex - 1}: {ex.Message}", ex);
           }
@@ -178,19 +89,19 @@ public sealed class MotionWaveletsVideoDecoder : IVideoCodecDecoder<MotionWavele
       }
     }
 
-    if (!hasHeader || bandIndex != this._bands.Length)
+    if (!hasHeader || bandIndex != this._layout.Bands.Length)
       throw new InvalidDataException("MWV1 packet does not contain a complete set of wavelet bands.");
 
-    var pixels = new byte[this._packing.FrameBytes];
+    var pixels = new byte[this._layout.Packing.FrameBytes];
     var offset = 0;
     for (var plane = 0; plane < coefficients.Length; ++plane) {
       var samples = coefficients[plane];
-      _Synthesize(samples, this._planes[plane].Sizes);
+      _Synthesize(samples, this._layout.Planes[plane].Sizes);
       foreach (var value in samples)
         pixels[offset++] = (byte)Math.Clamp(value + 128f, 0f, 255f);
     }
 
-    frame = this._packing.ToImage(pixels);
+    frame = this._layout.Packing.ToImage(pixels);
     return true;
   }
 
