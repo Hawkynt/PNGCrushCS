@@ -12345,3 +12345,7 @@ Writes coded packets into one container and returns the finished file.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
+
+## ATI VCR1
+
+`Vcr1VideoDecoder` and `Vcr1VideoEncoder` are registered for VCR1 (case-insensitive). The packet contract, dimensions, loss bound and provenance are described in [Vcr1.md](Codecs/Vcr1.md).
