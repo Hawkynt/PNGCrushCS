@@ -23,6 +23,7 @@ public sealed class DataEastSegaCdContainerTests {
     var samples = size == 0x6000 ? 2000 : 1600;
     Assert.Multiple(() => {
       Assert.That(DataEastSegaCdContainer.MatchesSignature(file), Is.True);
+      Assert.That(VideoFormatRegistry.Detect(file), Is.EqualTo(VideoFormat.DataEastSegaCd));
       Assert.That(streams[0].CodecId, Is.EqualTo(codec));
       Assert.That(streams[0].Width, Is.EqualTo(width));
       Assert.That(streams[0].Height, Is.EqualTo(height));
@@ -73,6 +74,62 @@ public sealed class DataEastSegaCdContainerTests {
     var container = DataEastSegaCdContainer.FromBytes(_Record(0x5000, false));
     Assert.Throws<InvalidDataException>(() => VideoIO.Mux<DataEastSegaCdWriter>(
       DataEastSegaCdContainer.Streams(container), DataEastSegaCdContainer.ReadPackets(container).Take(1)));
+  }
+
+  [TestCase(false)]
+  [TestCase(true)]
+  [Category("Unit")]
+  public void TileDecoderUsesPaletteFromEachPacket(bool compressed) {
+    var first = _Record(0x5000, compressed);
+    first[0x1003] = 0x0e; // index 1 red
+    first[0x1005] = 0xe0; // index 2 green
+    var second = first.ToArray();
+    second[0x1003] = 0;
+    second[0x1002] = 0x0e; // index 1 blue
+    var container = DataEastSegaCdContainer.FromBytes(first.Concat(second).ToArray());
+    var decoder = VideoFormatRegistry.CreateDecoder(DataEastSegaCdContainer.Streams(container)[0]);
+    var packets = DataEastSegaCdContainer.ReadPackets(container, 0).ToArray();
+    Assert.That(decoder.TryDecode(packets[0], out var picture), Is.True);
+    Assert.Multiple(() => {
+      Assert.That(picture.Width, Is.EqualTo(8));
+      Assert.That(picture.Height, Is.EqualTo(8));
+      Assert.That(picture.Format, Is.EqualTo(PixelFormat.Rgb24));
+      Assert.That(picture.PixelData.Take(6), Is.EqualTo(new byte[] { 238, 0, 0, 0, 238, 0 }));
+    });
+    Assert.That(decoder.TryDecode(packets[1], out var next), Is.True);
+    Assert.That(next.PixelData.Take(6), Is.EqualTo(new byte[] { 0, 0, 238, 0, 238, 0 }));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void CompressedTileDecoderHandlesLiteralRunAndAbsoluteCopy() {
+    var record = _Record(0x5000, true);
+    record[0x1003] = 0x0e;
+    record[0x1005] = 0xe0;
+    record[0x1051] = 3;
+    record[0x1052] = 0x60; // literal, run, absolute copy
+    record[0x1054] = record[0x1055] = 0x12;
+    record[0x1056] = 6; // fourteen bytes
+    record[0x1057] = 0x12;
+    record[0x1058] = 0x80;
+    record[0x1059] = 6; // copy sixteen bytes from position zero
+    var container = DataEastSegaCdContainer.FromBytes(record);
+    var decoder = VideoFormatRegistry.CreateDecoder(DataEastSegaCdContainer.Streams(container)[0]);
+    var packet = DataEastSegaCdContainer.ReadPackets(container, 0).Single();
+    Assert.That(decoder.TryDecode(packet, out var picture), Is.True);
+    Assert.That(picture.PixelData, Is.EqualTo(Enumerable.Range(0, 32)
+      .SelectMany(_ => new byte[] { 238, 0, 0, 0, 238, 0 }).ToArray()));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void UnknownCompressedTokenIsRefusedInsteadOfInventingPixels() {
+    var record = _Record(0x5000, true);
+    record[0x1054] = 0xc0;
+    var container = DataEastSegaCdContainer.FromBytes(record);
+    var decoder = VideoFormatRegistry.CreateDecoder(DataEastSegaCdContainer.Streams(container)[0]);
+    var packet = DataEastSegaCdContainer.ReadPackets(container, 0).Single();
+    Assert.Throws<NotSupportedException>(() => decoder.TryDecode(packet, out _));
   }
 
   private static byte[] _Record(int size, bool compressed) {
