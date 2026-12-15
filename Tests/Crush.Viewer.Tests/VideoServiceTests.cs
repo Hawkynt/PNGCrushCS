@@ -1,7 +1,6 @@
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
-using System.Buffers.Binary;
 using FileFormat.H264Video;
 using System.IO;
 using System.Linq;
