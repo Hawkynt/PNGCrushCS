@@ -44,6 +44,18 @@ public sealed class Caimans22VideoTests {
 
   [Test]
   [Category("Unit")]
+  public void CapturedPlayerCellMatchesPublished555Words() {
+    // mobipeg doc/caimans_handoff.md, "the core pixel formula is now hardware-validated":
+    // raw cell 75 75 75 75 E3 C5; the player's captured two words are 2300 and 1F00.
+    var decoder = Caimans22VideoDecoder.Create(_Stream());
+    var data = _Record(true, (0x2200, [0x75, 0x75, 0x75, 0x75, 0xE3, 0xC5]), (0x3200, [0]));
+    Assert.That(decoder.TryDecode(new(0, data, IsKeyFrame: true), out var frame), Is.True);
+    Assert.That(_Pixel(frame, 0, 28), Is.EqualTo(new byte[] { 66, 198, 0 }));
+    Assert.That(_Pixel(frame, 1, 28), Is.EqualTo(new byte[] { 57, 198, 0 }));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void ComplexCellsPreserveIndependentLumaAndColourOrder() {
     var decoder = Caimans22VideoDecoder.Create(_Stream());
     var mask = new byte[39];
