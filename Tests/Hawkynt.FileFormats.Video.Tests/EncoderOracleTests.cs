@@ -374,6 +374,10 @@ public sealed class EncoderOracleTests {
       clip.Write(mxf);
       clip.Write(packet.Data.Span[2..]);
     }
+    // FFmpeg's mxg demuxer scans only while its input is not at EOF, and its first read takes
+    // 1 KiB, so a clip that fits in that read yields no packet. Padding after the last EOI holds
+    // the reader off EOF without adding a marker.
+    clip.Write(new byte[4096]);
     var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".mxg");
     try {
       File.WriteAllBytes(path, clip.ToArray());
