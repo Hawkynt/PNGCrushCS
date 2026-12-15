@@ -121,7 +121,7 @@ the size that went in.
 
 
 
-Xanth PIC supports indexed picture demux and packet-copy mux, DCL stream validation and standalone indexed/RGB24 rectangle decoding with local or explicitly inherited VGA palettes. Generic PIC resources share the layout; full/delta cutscene composition, timing, audio and game playback are unverified. Encoding arbitrary frames and registered movie decoding are unsupported. See the [PIC specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/xanth-pic-format.md).
+Xanth PIC supports indexed picture demux and packet-copy mux (including optional zero-offset terminators), direct record access, DCL validation and indexed/RGB24 rectangle decoding. The explicit `XanthPictureCanvas` API supports full replacement and rectangular replacement/XOR with caller-selected placement and retained palettes. Automatic cutscene operation selection, exact palette scaling, clipping, timing, audio and game playback remain unverified. Generic PIC resources share the layout. Encoding arbitrary frames and registered movie decoding are unsupported. See the [PIC specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/xanth-pic-format.md).
 
 ### Codec support
 
