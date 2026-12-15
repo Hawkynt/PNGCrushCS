@@ -73,26 +73,30 @@ public sealed class SgaContainer : IVideoContainerReader<SgaContainer> {
     => (int)((BinaryPrimitives.ReadUInt16BigEndian(header[8..]) * 12500000L + 393216) / 786432);
 
   internal static void ValidateHeader(ReadOnlySpan<byte> header) {
-    if (header.Length < HeaderSize || ChunkSize(header) <= HeaderSize)
-      throw new InvalidDataException("SGA chunk has a truncated header or empty media payload.");
+    if (header.Length < HeaderSize)
+      throw new InvalidDataException("SGA chunk has a truncated media header.");
+    if (!IsAudio(header[0]) && !IsVideo(header[0]))
+      throw new NotSupportedException($"SGA chunk type 0x{header[0]:X2} is unsupported.");
+    if (ChunkSize(header) <= HeaderSize)
+      throw new InvalidDataException("SGA chunk has an empty media payload.");
     if (IsAudio(header[0])) {
       if (header[10] != 1)
         throw new NotSupportedException($"SGA audio channel/byte count {header[10]} is unsupported; only mono PCM is documented.");
       if (SampleRate(header) == 0)
         throw new InvalidDataException("SGA audio has a zero sample clock.");
-    } else if (!IsVideo(header[0])) {
-      throw new NotSupportedException($"SGA chunk type 0x{header[0]:X2} is unsupported.");
     } else if (header[0] is not (0xD1 or 0xD4) && (header[10] == 0 || header[11] == 0)) {
       throw new InvalidDataException("SGA video has zero tile dimensions.");
     }
   }
 
   // Sectorless files are structurally indistinguishable until a sector header interrupts a chunk.
-  // Prefer a complete linear walk; otherwise require a plausible continuation at the first boundary.
+  // A sector-aligned file with an exact continuation marker has stronger framing evidence
+  // than a linear walk which may accidentally absorb the marker into a zero-filled payload.
   private static bool _HasSectors(ReadOnlySpan<byte> data) {
     if (data.Length < _SECTOR_SIZE + 2)
       return false;
     var at = 0;
+    var continuation = false;
     while (at < data.Length) {
       if (data[at] == 0) {
         ++at;
@@ -104,11 +108,18 @@ public sealed class SgaContainer : IVideoContainerReader<SgaContainer> {
       var size = ChunkSize(data[at..]);
       if (size <= HeaderSize || size > data.Length - at)
         break;
+      var toBoundary = _SectorRemaining(at);
+      if (size > toBoundary && data.Length - at - toBoundary >= 2) {
+        var marker = BinaryPrimitives.ReadUInt16BigEndian(data[(at + toBoundary)..]);
+        continuation |= marker == Math.Min(size - toBoundary, _SECTOR_SIZE - 2);
+      }
       at += size;
     }
 
     if (at == data.Length)
-      return false;
+      return continuation && data.Length % _SECTOR_SIZE == 0;
+    if (continuation)
+      return true;
 
     var boundary = BinaryPrimitives.ReadUInt16BigEndian(data[_SECTOR_SIZE..]);
     return boundary <= _SECTOR_SIZE - 2 || IsAudio(data[_SECTOR_SIZE]) || IsVideo(data[_SECTOR_SIZE]);
