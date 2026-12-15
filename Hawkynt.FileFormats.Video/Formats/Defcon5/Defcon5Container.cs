@@ -106,11 +106,12 @@ public sealed class Defcon5Container : IVideoContainerReader<Defcon5Container> {
     if (count * 2 > data.Length - prefixLength)
       throw new InvalidDataException("Defcon 5 VID frame length table is truncated.");
 
+    var minimumAudioBytes = 2 * BinaryPrimitives.ReadUInt16LittleEndian(data.Span[6..]);
     var sizes = new ushort[count];
     for (var i = 0; i < sizes.Length; ++i) {
       sizes[i] = BinaryPrimitives.ReadUInt16LittleEndian(data.Span[(prefixLength + i * 2)..]);
-      if (sizes[i] == 0)
-        throw new InvalidDataException("Defcon 5 VID contains an empty frame record.");
+      if (sizes[i] == 0 || sizes[i] < minimumAudioBytes)
+        throw new InvalidDataException("Defcon 5 VID frame record cannot hold its declared channel chunks.");
     }
 
     return new(data, prefixLength, sizes, width, height);

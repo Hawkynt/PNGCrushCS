@@ -57,6 +57,10 @@ public sealed class Defcon5Writer : IVideoContainerWriter<Defcon5Writer> {
     if (packet.Data.Length is < 1 or > ushort.MaxValue || this._records.Count == ushort.MaxValue)
       throw new InvalidDataException("Defcon 5 VID frame count and record lengths must fit in 16 bits.");
 
+    var minimumAudioBytes = 2 * BinaryPrimitives.ReadUInt16LittleEndian(this._prefix.AsSpan(6));
+    if (packet.Data.Length < minimumAudioBytes)
+      throw new InvalidDataException("Defcon 5 VID frame record cannot hold its declared channel chunks.");
+
     var newLength = this._totalLength + 2 + packet.Data.Length;
     if (newLength > Array.MaxLength)
       throw new InvalidDataException("Defcon 5 VID output is too large for a managed byte array.");

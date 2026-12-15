@@ -4,7 +4,7 @@ using System.Linq;
 using FileFormat.Core;
 using FileFormat.Defcon5;
 using Hawkynt.FileFormats.Video;
- 
+
 namespace Hawkynt.FileFormats.Video.Tests.Formats.Defcon5;
 
 [TestFixture]
@@ -13,7 +13,7 @@ public sealed class Defcon5ContainerTests {
   // Two 8x8 frames, one fixed palette entry and one square size. These are constructed
   // framing records, not an independently validated game clip.
   private static byte[] _File() => [
-    2, 0, 1, 0, 1, 0, 2, 0, 0x34, 0x12, 0x78, 0x56, 1, 0, 1, 0,
+    2, 0, 1, 0, 1, 0, 0, 0, 0x34, 0x12, 0x78, 0x56, 1, 0, 1, 0,
     63, 0, 0, 1, 2,
     3, 0, 4, 0,
     11, 12, 13, 21, 22, 23, 24,
@@ -83,9 +83,36 @@ public sealed class Defcon5ContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void WriterRebuildsTableAndRefusesUnrepresentablePackets() {
+    var container = Defcon5Container.FromBytes(_File());
+    var stream = Defcon5Container.Streams(container).Single();
+    var packets = Defcon5Container.ReadPackets(container).ToArray();
+    var output = VideoIO.Mux<Defcon5Writer>([stream], [packets[1]]);
+    Assert.That(output[0], Is.EqualTo(1));
+    Assert.That(output[21], Is.EqualTo(4));
+    Assert.That(Defcon5Container.ReadPackets(Defcon5Container.FromBytes(output)).Single().Data.ToArray(),
+      Is.EqualTo(packets[1].Data.ToArray()));
+
+    var writer = Defcon5Writer.Create([stream], VideoMetadata.Empty);
+    Assert.Throws<InvalidDataException>(() => writer.WritePacket(new(0, new byte[65536])));
+    Assert.Throws<NotSupportedException>(() => writer.WritePacket(new(0, new byte[] { 1 }, PresentationTimestamp: 0)));
+    Assert.Throws<InvalidDataException>(() => writer.Finish());
+    Assert.Throws<NotSupportedException>(() => Defcon5Writer.Create([stream], new() { Title = "unrepresentable" }));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void AudioChunkLengthsCannotExceedTheCompoundRecord() {
+    var file = _File();
+    file[6] = 2;
+    Assert.Throws<InvalidDataException>(() => Defcon5Container.FromBytes(file));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void GivenOverlappingSquaresAndLiterals_WhenDecoded_ThenLaterSquaresWin() {
     byte[] data = [1, 0, 0, 255, 0, 2, 0, 1, 255, 0, 0, 3, 4, 5, 6, 7];
-    // 3x4 square at offset 0 is actually 3x3; a 2x2 square at offset 1 overwrites its top-right corner.
+    // A 3x3 square at offset 0 and a 2x2 square at offset 1 overlap.
     byte[] expected = [1, 2, 2, 0, 1, 2, 2, 3, 1, 1, 1, 4, 5, 6, 7, 8];
     data = [.. data, 8];
     Assert.That(Defcon5Picture.DecodeIndices(data, 4, 4, [3, 2]), Is.EqualTo(expected));
