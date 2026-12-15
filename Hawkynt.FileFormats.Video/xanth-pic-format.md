@@ -1,0 +1,45 @@
+# Companions of Xanth PIC — container framing
+
+Issue #1218. Scope: the later Legend VGA PIC layout used for the game's cutscene resources. PIC is also used for non-movie sprite resources; there is no magic signature distinguishing these. The container layer preserves records, not rendered pictures.
+
+## Evidence and license
+
+- [ScummVM Legend fork, picture reader](https://github.com/dreammaster/scummvm/blob/legend/engines/legend/gfx/picture.cpp) and [flags](https://github.com/dreammaster/scummvm/blob/legend/engines/legend/gfx/picture.h): GPL-2.0-or-later, sourcing rung 2. Only factual field layout is used; no code or tables are ported.
+- [Reverse-engineering notes, May 2024](https://codecs.multimedia.cx/2024/05/all-of-legendary-animation-formats/): describes full pictures, replacement and XOR updates, and PKWARE DCL compression.
+- [NihAV game tool](https://nihav.org/game_tool.html), version 0.6.0, is the requested external oracle. Its archive was not retrievable in this environment; its Xanth-specific playback behavior remains unverified. No compatible PIC demuxer was found.
+- [Catalog of a 1993 release](https://github.com/darkstar/tdc-database/blob/f4f539a3c75ac2dbef728987be29d4c1ae8ad20e/1993/6079.0%20-%20Companions%20of%20Xanth.yaml) identifies XANTH_91.PIC as 514276 bytes, CRC32 65f51a48. This is a sample identifier, not sample bytes or an oracle result.
+
+## Indexed records
+
+All integers are little-endian. The file begins with contiguous 12-byte index entries. The first entry's absolute data offset is the end of the index; it must be a positive multiple of 12. The entry layout is:
+
+| Offset | Size | Meaning |
+| --- | --- | --- |
+| 0 | 4 | absolute start of record |
+| 4 | 1 | count of coordinate pairs |
+| 5 | 1 | flags (bit 4 indicates palette, low nibble is depth code) |
+| 6 | 2 | picture width |
+| 8 | 2 | picture height |
+| 10 | 2 | other attributes, retained verbatim |
+
+The record starts with count times four bytes of unsigned 16-bit X/Y pairs. If flag 0x10 is set, the next 768 bytes are palette data for later games. The remaining bytes up to the following entry offset (or EOF) contain the compressed picture. DCL begins with literal mode 0 or 1 and dictionary parameter 4 through 6. Preserve compressed bytes, including any padding. Do not interpret undocumented attributes or convert palette components in the demuxer.
+
+## Packet contract
+
+One video stream, codec ID xanth (four-character local tag XANT). Each index entry produces one packet in table order. Packet data is the compressed picture; container private bytes are the eight index bytes following the offset plus coordinate and palette bytes. Width/height are the maximum indexed picture extent in each dimension, not a claim about a fixed playback canvas. The count is the number of indexed pictures. No timing is established by the available index description, so timestamps, rate and time base remain unknown; no keyframe claim is made. Do not synthesize audio or an index of independently decodable frames.
+
+The signature probe is conservative: no magic is registered; validate the index and first record's DCL header when available. Generic PIC sprite resources may share this structure. The reader rejects malformed offsets, empty dimensions, and missing coordinate/palette/header bytes. Packet walking is lazy: an out-of-file later record raises InvalidDataException after previous complete records have been yielded. The last record is delimited only by EOF, so truncation within its DCL bitstream cannot be detected by the demuxer alone.
+
+A packet-copy writer may rebuild the offset table and preserve record data byte-for-byte; it accepts only the above packet representation, not arbitrary video, audio, or timed packets. No new picture encoder or game playback compatibility is claimed. The issue's writing scope is read-only except for fixture writing.
+
+## Observable behavior
+
+- Given two indexed records including a palette and coordinates, when demuxed, then the stream and both opaque payloads and private fields match the recorded bytes.
+- Given the demuxed packets, when remuxed, then index offsets are rebuilt and the original bytes are preserved.
+- Given an invalid index boundary or non-increasing offset, when opened, then the file is refused.
+- Given a later record truncated before its compressed header, when enumerated, then the earlier complete record is returned and the damaged record is refused.
+- Given foreign or explicitly timed packets, when muxed, then they are refused rather than silently converted.
+
+## Outstanding playback evidence
+
+The exact full/delta mode flags, composition coordinates, palette scale, frame timing, audio presence, DCL termination and real cutscene sequence require the Xanth-specific oracle or real files. RGB24 comparisons, audio comparisons, viewer playback and game consumption of output are not verified. Do not remove the format from the missing-format ledger until this work is complete.
