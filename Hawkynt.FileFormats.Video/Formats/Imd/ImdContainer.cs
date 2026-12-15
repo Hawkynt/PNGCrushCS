@@ -168,7 +168,6 @@ public sealed class ImdContainer : IVideoContainerReader<ImdContainer> {
     long samples = 0;
     var silence = new byte[this._sliceSize];
     Array.Fill(silence, (byte)128);
-    var firstPicture = true;
     for (var frame = 0; frame < this.FrameCount; ++frame) {
       if (frame != 0 && this._offsets.Length != 0)
         at = this._offsets[frame];
@@ -186,7 +185,7 @@ public sealed class ImdContainer : IVideoContainerReader<ImdContainer> {
           _ => 0,
         };
         _Take(ref at, skip, end);
-        yield return new(0, ReadOnlyMemory<byte>.Empty, frame, frame, 1, ContainerPrivateData: this._PictureMetadata(frame, default));
+        yield return new(0, ReadOnlyMemory<byte>.Empty, frame, frame, 1, IsKeyFrame: frame == 0, ContainerPrivateData: this._PictureMetadata(frame, default));
         continue;
       }
 
@@ -222,24 +221,25 @@ public sealed class ImdContainer : IVideoContainerReader<ImdContainer> {
         _ => command + 2L,
       };
       var picture = this._data.Slice(_Take(ref at, size, end), (int)size);
-      yield return new(0, picture, frame, frame, 1, size != 0 && firstPicture,
+      yield return new(0, picture, frame, frame, 1, frame == 0,
         ContainerPrivateData: this._PictureMetadata(frame, palette));
-      if (size != 0)
-        firstPicture = false;
     }
   }
 
   private int _PacketLimit(int offset) {
     var limit = this._data.Length;
-    foreach (var (table, size) in new[] { (this._positionTable, this.FrameCount * 4), (this._coordinateTable, this.FrameCount * 8) }) {
+    _RestrictToTable(this._positionTable, this.FrameCount * 4);
+    _RestrictToTable(this._coordinateTable, this.FrameCount * 8);
+    return limit;
+
+    void _RestrictToTable(int table, int size) {
       if (table == 0)
-        continue;
+        return;
       if (offset >= table && offset < table + size)
         throw new InvalidDataException("IMD frame starts inside a header table.");
       if (table > offset)
         limit = Math.Min(limit, table);
     }
-    return limit;
   }
 
   private byte[] _PictureMetadata(int frame, ReadOnlyMemory<byte> palette) {
