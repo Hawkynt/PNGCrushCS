@@ -96,6 +96,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [Electronic Arts Multimedia](https://wiki.multimedia.cx/index.php/Electronic_Arts_Formats) | `Ea` | `.wve`, `.cmv`, `.tgv`, `.uv`, `.uv2`, `.mad`, `.tgq`, `.tqi` | ✅ | ✅ | ffmpeg | [MultimediaWiki EA formats](https://wiki.multimedia.cx/index.php/Electronic_Arts_Formats) |
 | [BFI](https://wiki.multimedia.cx/index.php/Brute_Force_%26_Ignorance) | `Bfi` | `.bfi` | ✅ | ✅ | none | [MultimediaWiki BFI](https://wiki.multimedia.cx/index.php/BFI) |
 | [Commodore CDXL](https://en.wikipedia.org/wiki/CDXL) | `Cdxl` | `.cdxl` | ✅ | ✅ | none | [MultimediaWiki CDXL](https://wiki.multimedia.cx/index.php/CDXL) |
+| [Cydonia Paco](https://wiki.multimedia.cx/index.php/Cydonia_Paco) | `CydoniaPaco` | `.pac` | ✅ | ✅ | none | [Chunk specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/cydonia-paco-format.md) |
 | [IFF ANIM](https://en.wikipedia.org/wiki/ANIM) | `Anim` | `.anim`, `.iff` | ✅ | ✅ | none | [Amiga ANIM IFF](https://wiki.amigaos.net/wiki/ANIM_IFF_Animation) |
 | [Sierra VMD](https://wiki.multimedia.cx/index.php/Sierra_VMD) | `Vmd` | `.vmd` | ✅ | ✅ | none | [MultimediaWiki VMD](https://wiki.multimedia.cx/index.php/VMD) |
 | [PlayStation STR](https://wiki.multimedia.cx/index.php/PlayStation_STR) | `Str` | `.str` | ✅ | ✅ | none | [MultimediaWiki STR](https://wiki.multimedia.cx/index.php/PlayStation_STR) |
@@ -494,6 +495,8 @@ Every public and protected member of all 729 types, generated from the built ass
 | `FrameworkExtensions.Backports` | Framework backports used by the package. |
 
 ## ⚠️ Limitations
+
+- Cydonia Paco supports opaque chunk demux and packet-copy mux only. No picture encoder/decoder, silence expansion, control execution, sample-accurate playback or independent oracle verification is provided.
 
 - Metadata crosses a remux only where the destination container has somewhere to put it. AVI, Matroska, MP4, ASF, RealMedia, RPL, FLV and Ogg write it back; the raw byte streams and most of the game formats have no metadata area at all and drop it, which is a property of those formats rather than of this package. Ogg carries the fields its comment headers define and not a duration, which it states as the granule position of its last page instead.
 - Mux support is packet-level remuxing, not codec transcoding. A writer may require container-specific stream description bytes, timing geometry, fragment offsets, or packet-private state when those cannot be reconstructed from coded payload alone.
