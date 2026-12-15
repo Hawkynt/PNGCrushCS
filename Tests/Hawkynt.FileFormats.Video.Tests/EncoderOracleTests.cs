@@ -99,14 +99,20 @@ public sealed class EncoderOracleTests {
       Width = width, Height = height, BitsPerPixel = 8, TimeBase = new(1103, 11025),
       CodecPrivateData = configuration,
     };
-    var expected = new byte[frameBytes];
-    for (var i = 0; i < frameBytes; i += 3)
-      expected[i + (background ? 1 : 0)] = 255;
+    var count = background ? 2 : 1;
+    var expected = new byte[frameBytes * count];
+    for (var i = 0; i < frameBytes; i += 3) {
+      expected[i] = 255;
+      if (background)
+        expected[frameBytes + i + 1] = 255;
+    }
+    CodedPacket[] packets = background
+      ? [new(0, new byte[] { 0x80, 0 }, 0, 0, 1, true), new(0, runs, 1, 1, 1, true)]
+      : [new(0, runs, 0, 0, 1, true)];
     var file = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".rl2");
     try {
-      File.WriteAllBytes(file, VideoIO.Mux<FileFormat.Rl2.Rl2Writer>([stream],
-        [new CodedPacket(0, runs, 0, 0, 1, true)]));
-      var (decoded, output, pixels) = FFmpegOracle.TryDecodePicturesAs(file, width, height, 1, "rgb24", frameBytes);
+      File.WriteAllBytes(file, VideoIO.Mux<FileFormat.Rl2.Rl2Writer>([stream], packets));
+      var (decoded, output, pixels) = FFmpegOracle.TryDecodePicturesAs(file, width, height, count, "rgb24", frameBytes);
       Assert.That(decoded, Is.True, output);
       Assert.That(pixels, Is.EqualTo(expected));
     } finally {
