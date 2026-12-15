@@ -830,7 +830,6 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | DPEG (Bloodwings: Pumpkinhead's Revenge) | Container | `.dpg` | demux + mux | missing | low | [#1247](https://github.com/Hawkynt/PNGCrushCS/issues/1247) |
 | Ecco the Dolphin LMS | Container | `.lms` | demux + mux | missing | low | [#1250](https://github.com/Hawkynt/PNGCrushCS/issues/1250) |
 | Elige Tu Muerte FX | Container | `.mov` | demux + mux | missing | low | [#1257](https://github.com/Hawkynt/PNGCrushCS/issues/1257) |
-| Entertainment Software Partners RL2 | Container | `.rl2` | demux + mux | missing | low | [#1258](https://github.com/Hawkynt/PNGCrushCS/issues/1258) |
 | EVA animation (T. Yamamoto) | Container | `.eva` | demux + mux | missing | low | [#1259](https://github.com/Hawkynt/PNGCrushCS/issues/1259) |
 | Event Horizons MOV (CGA) | Container | `.mov` | demux + mux | missing | low | [#1260](https://github.com/Hawkynt/PNGCrushCS/issues/1260) |
 | FLAC (FLI with sound, Bureau 13 / Hell trailers) | Container | `.av`, `.fla` | demux + mux | missing | low | [#1263](https://github.com/Hawkynt/PNGCrushCS/issues/1263) |
