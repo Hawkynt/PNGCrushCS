@@ -6,12 +6,13 @@ Issue #1218. Scope: the later Legend VGA PIC layout used for the game's cutscene
 
 - [ScummVM Legend fork, picture reader](https://github.com/dreammaster/scummvm/blob/legend/engines/legend/gfx/picture.cpp) and [flags](https://github.com/dreammaster/scummvm/blob/legend/engines/legend/gfx/picture.h): GPL-2.0-or-later, sourcing rung 2. Only factual field layout is used; no code or tables are ported.
 - [Reverse-engineering notes, May 2024](https://codecs.multimedia.cx/2024/05/all-of-legendary-animation-formats/): describes full pictures, replacement and XOR updates, and PKWARE DCL compression.
+- [Xanth native-port PIC loader](https://github.com/Blizz127/Companions-Of-Xanth-Decompile/blob/main/port/src/pic_loader.c) (MIT project, published source only): corroborates 12-byte entries, VGA palette flag and DCL, and describes a zero-offset index terminator and signed coordinate pairs. Its [asset oracle notes](https://github.com/Blizz127/Companions-Of-Xanth-Decompile/blob/main/port/src/asset_oracle.c) explicitly exclude the retired PIC renderer from the oracle surface. Treat this as framing evidence, not proof of gameplay parity; no code from it is reused.
 - [NihAV game tool](https://nihav.org/game_tool.html), version 0.6.0, is the requested external oracle. Its archive was not retrievable in this environment; its Xanth-specific playback behavior remains unverified. No compatible PIC demuxer was found.
 - [Catalog of a 1993 release](https://github.com/darkstar/tdc-database/blob/f4f539a3c75ac2dbef728987be29d4c1ae8ad20e/1993/6079.0%20-%20Companions%20of%20Xanth.yaml) identifies XANTH_91.PIC as 514276 bytes, CRC32 65f51a48. This is a sample identifier, not sample bytes or an oracle result.
 
 ## Indexed records
 
-All integers are little-endian. The file begins with contiguous 12-byte index entries. The first entry's absolute data offset is the end of the index; it must be a positive multiple of 12. The entry layout is:
+All integers are little-endian. The file begins with contiguous 12-byte index entries. The first entry's absolute data offset delimits the index region. Support a whole number of 12-byte entries, optionally followed by a four-byte zero offset or a full 12-byte zero terminator. The zero terminator is described by the Xanth-specific PIC loader; the all-zero full entry is accepted as padding, not as a picture. Preserve the exact terminator bytes as stream-level container-private data; no other index padding is inferred. These terminator variants are structurally tested but not verified on original clips. The entry layout is:
 
 | Offset | Size | Meaning |
 | --- | --- | --- |
@@ -22,7 +23,7 @@ All integers are little-endian. The file begins with contiguous 12-byte index en
 | 8 | 2 | picture height |
 | 10 | 2 | other attributes, retained verbatim |
 
-The record starts with count times four bytes of unsigned 16-bit X/Y pairs. If flag 0x10 is set, the next 768 bytes are palette data for later games. The remaining bytes up to the following entry offset (or EOF) contain the compressed picture. DCL begins with literal mode 0 or 1 and dictionary parameter 4 through 6. Preserve compressed bytes, including any padding. Do not interpret undocumented attributes or convert palette components in the demuxer.
+The record starts with count times four bytes of 16-bit X/Y pairs (exposed as signed coordinates, matching the Xanth loader). If flag 0x10 is set, the next 768 bytes are palette data for later games. The remaining bytes up to the following entry offset (or EOF) contain the compressed picture. DCL begins with literal mode 0 or 1 and dictionary parameter 4 through 6. Preserve compressed bytes, including any padding. Do not interpret undocumented attributes or convert palette components in the demuxer.
 
 ## Packet contract
 
@@ -50,7 +51,7 @@ Given the published blast input 00 04 82 24 25 8F 80 7F, when a 13×1 picture is
 
 ## Palette expansion
 
-The later Legend engine's [screen palette conversion](https://github.com/dreammaster/scummvm/blob/legend/engines/legend/gfx/screen.cpp) treats the PIC palette as VGA six-bit components, scaling each to 8 bits by floor(component × 255 / 63). Palette bytes follow the coordinate pairs in RGB order. Expose a packet's local palette as 768 RGB24 bytes; no local palette returns null, and values above 63 are malformed. A caller may explicitly supply a previously expanded 768-byte palette to decode a rectangle without its own palette; a local palette takes precedence. Refuse an absent effective palette or output exceeding the byte ceiling. This decodes rectangle colors, not XOR or replacement composition.
+The Xanth-specific retired loader uses bit replication `(component << 2) | (component >> 4)`, which differs by one for some six-bit values from integer scaling. The later Legend engine's [screen palette conversion](https://github.com/dreammaster/scummvm/blob/legend/engines/legend/gfx/screen.cpp) treats the PIC palette as VGA six-bit components, scaling each to 8 bits by floor(component × 255 / 63). Retain integer scaling provisionally; the exact oracle expansion for Xanth is unverified. Palette bytes follow the coordinate pairs in RGB order. Expose a packet's local palette as 768 RGB24 bytes; no local palette returns null, and values above 63 are malformed. A caller may explicitly supply a previously expanded 768-byte palette to decode a rectangle without its own palette; a local palette takes precedence. Refuse an absent effective palette or output exceeding the byte ceiling. This decodes rectangle colors, not XOR or replacement composition.
 
 Given two records with different local palettes, each rectangle uses its own palette, including the first pixel after a change. Given an unpaletted record, the caller's prior palette can be used without changing it.
 
@@ -60,9 +61,9 @@ The first index entry determines the record count. Accessing a record by its zer
 
 The reverse-engineering description establishes full replacement and rectangular replacement/XOR operations. The Legend picture reader establishes one-based coordinate-pair selection, with selection zero meaning (0,0). Neither source establishes which selector or update operation the Xanth cutscene engine chooses for each record. Accordingly the composition API requires the caller to choose Full, Replace, or Xor and a coordinate-pair index, instead of guessing those choices from the flags.
 
-A canvas has fixed positive dimensions and an RGB24 byte ceiling. Full updates must cover the whole canvas at origin zero. Replace/Xor updates require a previously initialized canvas and a rectangle wholly inside it. A packet-local palette replaces the effective palette before rendering; otherwise retain the previous palette. XOR applies to the eight-bit indices, not to expanded RGB components. After applying an update, expand the entire canvas through the effective palette, including unchanged indices. Return an independent RGB24 snapshot. Refuse missing palettes, malformed rectangles, unknown update modes, invalid coordinate selectors, and deltas before a full frame without changing the existing canvas state.
+A canvas has fixed positive dimensions and an RGB24 byte ceiling. Full updates must cover the whole canvas at origin zero. Replace/Xor updates require a previously initialized canvas and a rectangle wholly inside it (negative or partially off-canvas origins are explicitly refused; retail clipping semantics are not established). A packet-local palette replaces the effective palette before rendering; otherwise retain the previous palette. XOR applies to the eight-bit indices, not to expanded RGB components. After applying an update, expand the entire canvas through the effective palette, including unchanged indices. Return an independent RGB24 snapshot. Refuse missing palettes, malformed rectangles, unknown update modes, invalid coordinate selectors, and deltas before a full frame without changing the existing canvas state.
 
-The packet-copy writer refuses foreign stream private data and metadata that cannot be represented; it does not silently discard those fields.
+The packet-copy writer accepts only an empty index terminator or four or twelve zero bytes as stream-level container-private data, and preserves them verbatim. It refuses foreign stream private data and metadata that cannot be represented; it does not silently discard those fields.
 
 Observable cases:
 - Given a valid second indexed record and a corrupt first payload, direct access to record two returns the second packet; walking from the start rejects the first record.
