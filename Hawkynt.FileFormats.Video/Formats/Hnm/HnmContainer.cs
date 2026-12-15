@@ -38,28 +38,60 @@ public sealed class HnmContainer : IVideoContainerReader<HnmContainer> {
   public static string[] FileExtensions => [".hnm"];
 
   public static bool? MatchesSignature(ReadOnlySpan<byte> header) {
-    if (_IsHnm0(header))
+    if (_HasLegacyHnm0Signature(header) || _HasRawHnm0Signature(header))
       return true;
-    if (header.Length < 4 || !IsHnm1Size(BinaryPrimitives.ReadUInt16LittleEndian(header)))
+    if (header.Length < 4)
       return null;
 
     var size = BinaryPrimitives.ReadUInt16LittleEndian(header);
+    if (size < 12)
+      return null;
+    var knownSize = size is 0x006C or 0x4000;
+    // The registry supplies at most 4096 bytes; only the known large header may be partial.
+    if (!knownSize && header.Length - 2 < size)
+      return null;
+
     try {
       var end = 2 + PaletteLength(header[2..Math.Min(header.Length, size)], true);
-      // The registry supplies at most 4096 bytes, so the 16 KiB header cannot always be checked in full.
-      if (header.Length >= size)
-        _ = _ReadOffsets(header[..size], end);
-      return true;
+      if (header.Length < size)
+        return true;
+      var offsets = _ReadOffsets(header[..size], end);
+      if (knownSize)
+        return true;
+      // Other sizes have no fixed magic: demand a complete index and an agreeing first record.
+      for (var i = 1; i < offsets.Length; ++i)
+        if (offsets[i] - offsets[i - 1] is < 6 or > ushort.MaxValue)
+          return null;
+      return BinaryPrimitives.ReadUInt16LittleEndian(header[size..]) == offsets[1] ? true : null;
     } catch (InvalidDataException) {
       return null;
     }
   }
 
-  private static bool _IsHnm0(ReadOnlySpan<byte> header)
+  private static bool _HasLegacyHnm0Signature(ReadOnlySpan<byte> header)
     => header.Length >= 4 && header[2] == 0x55 && header[3] == 0x56
       && BinaryPrimitives.ReadUInt16LittleEndian(header) is 0x01AA or 0x01B4;
 
-  internal static bool IsHnm1Size(int size) => size is 0x006C or 0x4000;
+  // OpenRakis's raw full-screen fixture supplies a second, structural signature.
+  private static bool _HasRawHnm0Signature(ReadOnlySpan<byte> header) {
+    if (header.Length < 13)
+      return false;
+    var size = BinaryPrimitives.ReadUInt16LittleEndian(header);
+    if (size < 3 || size > header.Length - 10)
+      return false;
+    var record = header[size..];
+    if (BinaryPrimitives.ReadUInt16LittleEndian(record) != 64010
+        || BinaryPrimitives.ReadUInt16LittleEndian(record[2..]) != 320
+        || BinaryPrimitives.ReadUInt16LittleEndian(record[4..]) != 0xFEC8
+        || BinaryPrimitives.ReadUInt32LittleEndian(record[6..]) != 0)
+      return false;
+    try {
+      _ = PaletteLength(header[2..size], false);
+      return true;
+    } catch (InvalidDataException) {
+      return false;
+    }
+  }
 
   public static HnmContainer FromSpan(ReadOnlySpan<byte> data) => FromBytes(data.ToArray());
 
@@ -67,13 +99,25 @@ public sealed class HnmContainer : IVideoContainerReader<HnmContainer> {
     ArgumentNullException.ThrowIfNull(data);
     if (data.Length < 4)
       throw new InvalidDataException("The HNM header is truncated.");
+    if (_HasLegacyHnm0Signature(data) || _HasRawHnm0Signature(data))
+      return FromBytes(data, 0);
+    if (BinaryPrimitives.ReadUInt16LittleEndian(data) is 0x006C or 0x4000 || MatchesSignature(data) == true)
+      return FromBytes(data, 1);
+    throw new NotSupportedException("The file does not have a known Cryo HNM0 or HNM1 signature; select the version explicitly if known.");
+  }
+
+  /// <summary>Opens a known HNM generation without relying on its heuristic signature.</summary>
+  public static HnmContainer FromBytes(byte[] data, int version) {
+    ArgumentNullException.ThrowIfNull(data);
+    if (version is not (0 or 1))
+      throw new ArgumentOutOfRangeException(nameof(version), "Early Cryo HNM has versions 0 and 1.");
+    if (data.Length < 3)
+      throw new InvalidDataException("The HNM header is truncated.");
 
     var size = BinaryPrimitives.ReadUInt16LittleEndian(data);
-    var versionOne = !_IsHnm0(data);
-    if (versionOne && !IsHnm1Size(size))
-      throw new NotSupportedException("The file does not have a known Cryo HNM0 or HNM1 header.");
-    if (size > data.Length)
-      throw new InvalidDataException("The HNM initial palette/header record is truncated.");
+    var versionOne = version == 1;
+    if (size < (versionOne ? 12 : 3) || size > data.Length)
+      throw new InvalidDataException("The HNM initial palette/header record is truncated or invalid.");
 
     var paletteLength = PaletteLength(data.AsSpan(2, size - 2), versionOne);
     if (!versionOne)
@@ -223,20 +267,71 @@ public sealed class HnmContainer : IVideoContainerReader<HnmContainer> {
       yield break;
     }
 
-    for (var i = 0; i < container._offsets.Length - 1; ++i) {
-      var payload = container._Superchunk(i);
-      var videoAt = VideoOffset(payload.Span);
-      for (var at = 0; at < videoAt;) {
-        var size = BinaryPrimitives.ReadUInt16LittleEndian(payload.Span[(at + 2)..]);
-        if (BinaryPrimitives.ReadUInt16LittleEndian(payload.Span[at..]) == SoundTag)
-          yield return new(1, payload.Slice(at + 4, size - 4));
-        at += size;
-      }
-      yield return new(0, payload[videoAt..], ContainerPrivateData: payload[..videoAt]);
-    }
+    for (var i = 0; i < container._offsets.Length - 1; ++i)
+      foreach (var packet in ReadPacketsAtSuperchunk(container, i))
+        yield return packet;
 
     if (container._headerSize + (long)container._offsets[^1] != container._data.Length)
       throw new InvalidDataException("The HNM1 index does not end at the end of the file.");
+  }
+
+  /// <summary>Uses the HNM1 index to read the sound and picture packets of one superchunk.</summary>
+  /// <remarks>This seeks to coded packets, not necessarily independently decodable pictures.</remarks>
+  public static IEnumerable<CodedPacket> ReadPacketsAtSuperchunk(HnmContainer container, int superchunkIndex) {
+    _ValidateSuperchunkIndex(container, superchunkIndex);
+    var payload = container._Superchunk(superchunkIndex);
+    var videoAt = VideoOffset(payload.Span);
+    for (var at = 0; at < videoAt;) {
+      var size = BinaryPrimitives.ReadUInt16LittleEndian(payload.Span[(at + 2)..]);
+      if (BinaryPrimitives.ReadUInt16LittleEndian(payload.Span[at..]) == SoundTag)
+        yield return new(1, payload.Slice(at + 4, size - 4));
+      at += size;
+    }
+    yield return new(0, payload[videoAt..], ContainerPrivateData: payload[..videoAt]);
+  }
+
+  /// <summary>Applies the HNM1 initial palette and all updates through the selected superchunk.</summary>
+  /// <remarks>The input is the caller's 256 RGB triplets, including game-supplied colors. The wire
+  /// values are retained as-is, and colors never set by the file remain unchanged. Invalid input
+  /// leaves the destination unmodified.</remarks>
+  public static void ApplyPaletteAtSuperchunk(HnmContainer container, int superchunkIndex, Span<byte> palette) {
+    _ValidateSuperchunkIndex(container, superchunkIndex);
+    if (palette.Length != 768)
+      throw new ArgumentException("An HNM palette has exactly 256 RGB triplets.", nameof(palette));
+    Span<byte> updated = stackalloc byte[768];
+    palette.CopyTo(updated);
+    _ApplyPaletteBlock(container._palette.Span, updated);
+    for (var i = 0; i <= superchunkIndex; ++i) {
+      var payload = container._Superchunk(i).Span;
+      var videoAt = VideoOffset(payload);
+      for (var at = 0; at < videoAt;) {
+        var size = BinaryPrimitives.ReadUInt16LittleEndian(payload[(at + 2)..]);
+        if (BinaryPrimitives.ReadUInt16LittleEndian(payload[at..]) == _PALETTE_TAG)
+          _ApplyPaletteBlock(payload.Slice(at + 4, size - 4), updated);
+        at += size;
+      }
+    }
+    updated.CopyTo(palette);
+  }
+
+  private static void _ApplyPaletteBlock(ReadOnlySpan<byte> block, Span<byte> palette) {
+    var end = PaletteLength(block, true);
+    for (var at = 0; at < end - 2;) {
+      var start = block[at++];
+      var count = (int)block[at++];
+      if (count == 0)
+        count = 256;
+      block.Slice(at, count * 3).CopyTo(palette[(start * 3)..]);
+      at += count * 3;
+    }
+  }
+
+  private static void _ValidateSuperchunkIndex(HnmContainer container, int superchunkIndex) {
+    ArgumentNullException.ThrowIfNull(container);
+    if (!container._versionOne)
+      throw new NotSupportedException("HNM0 has no superchunk index.");
+    if ((uint)superchunkIndex >= (uint)(container._offsets.Length - 1))
+      throw new ArgumentOutOfRangeException(nameof(superchunkIndex));
   }
 
   public static IEnumerable<CodedPacket> ReadPackets(HnmContainer container, int streamIndex)

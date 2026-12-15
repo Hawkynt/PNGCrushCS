@@ -119,7 +119,7 @@ registry generator, and held to what it says by
 which writes a clip into the container and requires the named tool to decode a frame of it back at
 the size that went in.
 
-**Early Cryo HNM:** packet-copy mux only; HNM0/HNM1 picture decoding, VOC audio decoding, game-controlled palettes/timing, new picture encoding, viewer playback and external writer verification remain unsupported or unverified. Only the documented header variants are recognised. See the [wire contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/hnm01-container-spec.md).
+**Early Cryo HNM:** packet-copy mux only; HNM0/HNM1 picture decoding, VOC audio decoding, game-controlled palettes/timing, new picture encoding, viewer playback and external writer verification remain unsupported or unverified. Known signatures and structurally identifiable raw/indexed variants are detected; other ambiguous inputs can be opened by explicitly selecting the generation. HNM1 supports indexed packet access and reconstruction of its palette updates (game-supplied colors remain caller-owned). See the [wire contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/hnm01-container-spec.md).
 
 ### Codec support
 

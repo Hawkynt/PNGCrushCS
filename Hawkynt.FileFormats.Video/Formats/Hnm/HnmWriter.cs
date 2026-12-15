@@ -45,12 +45,12 @@ public sealed class HnmWriter : IVideoContainerWriter<HnmWriter> {
       if (privateData.Length != 2 || paletteLength != palette.Length)
         throw new NotSupportedException("HNM1 packet copy needs the original header size and initial palette.");
       this._headerSize = BinaryPrimitives.ReadUInt16LittleEndian(privateData);
-      if (!HnmContainer.IsHnm1Size(this._headerSize) || palette.Length > this._headerSize - 10)
+      if (this._headerSize < 12 || palette.Length > this._headerSize - 10)
         throw new NotSupportedException("The HNM1 header cannot hold its palette and index.");
     } else {
       this._headerSize = checked(palette.Length + 2);
-      if (this._headerSize is not (426 or 436) || palette.Length < 2 || palette[0] != 0x55 || palette[1] != 0x56)
-        throw new NotSupportedException("HNM0 packet copy needs a known initial palette record.");
+      if (this._headerSize > ushort.MaxValue)
+        throw new NotSupportedException("The HNM0 initial palette record exceeds sixteen bits.");
       if (!privateData.IsEmpty && (privateData.Length != 2 || BinaryPrimitives.ReadUInt16LittleEndian(privateData) != 0))
         throw new NotSupportedException("HNM0 has no stream-private data except its optional zero terminator.");
       this._terminal = !privateData.IsEmpty;
