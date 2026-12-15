@@ -97,6 +97,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [Smacker](https://en.wikipedia.org/wiki/Smacker_video) | `Smacker` | `.smk` | ✅ | ✅ | none | [RAD Game Tools](https://www.radgametools.com/smkmain.htm) |
 | [Electronic Arts Multimedia](https://wiki.multimedia.cx/index.php/Electronic_Arts_Formats) | `Ea` | `.wve`, `.cmv`, `.tgv`, `.uv`, `.uv2`, `.mad`, `.tgq`, `.tqi` | ✅ | ✅ | ffmpeg | [MultimediaWiki EA formats](https://wiki.multimedia.cx/index.php/Electronic_Arts_Formats) |
 | [BFI](https://wiki.multimedia.cx/index.php/Brute_Force_%26_Ignorance) | `Bfi` | `.bfi` | ✅ | ✅ | none | [MultimediaWiki BFI](https://wiki.multimedia.cx/index.php/BFI) |
+| [Discworld II BMV](https://wiki.multimedia.cx/index.php/BMV) | `Bmv` | `.bmv` | ✅ | ✅ | none | [FFmpeg BMV](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/bmv.c) |
 | [Commodore CDXL](https://en.wikipedia.org/wiki/CDXL) | `Cdxl` | `.cdxl` | ✅ | ✅ | none | [MultimediaWiki CDXL](https://wiki.multimedia.cx/index.php/CDXL) |
 | [IFF ANIM](https://en.wikipedia.org/wiki/ANIM) | `Anim` | `.anim`, `.iff` | ✅ | ✅ | none | [Amiga ANIM IFF](https://wiki.amigaos.net/wiki/ANIM_IFF_Animation) |
 | [Sierra VMD](https://wiki.multimedia.cx/index.php/Sierra_VMD) | `Vmd` | `.vmd` | ✅ | ✅ | none | [MultimediaWiki VMD](https://wiki.multimedia.cx/index.php/VMD) |
@@ -119,6 +120,8 @@ registry generator, and held to what it says by
 [`EncoderOracleTests`](https://github.com/Hawkynt/PNGCrushCS/blob/main/Tests/Hawkynt.FileFormats.Video.Tests/EncoderOracleTests.cs),
 which writes a clip into the container and requires the named tool to decode a frame of it back at
 the size that went in.
+
+Discworld II BMV supports counted-audio packet-copy remux only, extension-based detection, no index, and opaque video/command/palette data. Older fixed-size audio, game text rendering and pixel/PCM coding are not verified; Discworld III is not this format. See the [BMV specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Bmv/SPEC.md).
 
 ### Codec support
 
