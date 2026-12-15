@@ -164,6 +164,80 @@ public sealed class CfdfContainerTests {
     });
   }
 
+  [Test]
+  [Category("Unit")]
+  public void V4BankStitchesAuthoredLoopOrderAndPreservesIndividualSounds() {
+    var head = new byte[52];
+    _Put32(head, 0, 0x40000);
+    _Put32(head, 0x1c, 1);
+    _Put32(head, 0x20, 2);
+    head[0x24] = 4;
+    "Theme"u8[..4].CopyTo(head.AsSpan(0x25));
+    var loop = new byte[0x10e + 2 * 26];
+    _Put16(loop, 4, 3);
+    _Put16(loop, 6, 2);
+    _Put16(loop, 8, 1);
+    _Put16(loop, 10, 2);
+    _Put32(loop, 0x10a, 2);
+    _Put32(loop, 0x10e + 4, 3);
+    _Put32(loop, 0x10e + 26 + 4, 4);
+    var single = new byte[8 + 26];
+    _Put32(single, 4, 1);
+    _Put32(single, 12, 5);
+    single[18] = 3;
+    "hit"u8.CopyTo(single.AsSpan(19));
+    var file = _File("LPPALPPA"u8, head, loop, single,
+      _LegacySound([1, 2, 3], 2), _LegacySound([4, 5], 2), _LegacySound([6], 2));
+
+    var reader = CfdfContainer.FromBytes(file);
+    var streams = CfdfContainer.Streams(reader);
+    var packets = CfdfContainer.ReadPackets(reader, 0).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(streams.Count, Is.EqualTo(4));
+      Assert.That(streams[0].Name, Is.EqualTo("Them"));
+      Assert.That(streams[3].Name, Is.EqualTo("hit"));
+      Assert.That(packets.Select(p => p.Data.ToArray()), Is.EqualTo(new byte[][] { [4, 5], [1, 2, 3], [4, 5] }));
+      Assert.That(packets.Select(p => p.PresentationTimestamp), Is.EqualTo(new long?[] { 0, 2, 5 }));
+      Assert.That(packets.Select(p => p.Duration), Is.EqualTo(new long?[] { 2, 3, 2 }));
+      Assert.That(packets.All(p => p.IsKeyFrame), Is.True);
+    });
+
+    _Put16(loop, 6, 3);
+    Assert.Throws<InvalidDataException>(() => CfdfContainer.FromBytes(_File("LPPALPPA"u8, head, loop, single,
+      _LegacySound([1, 2, 3], 2), _LegacySound([4, 5], 2), _LegacySound([6], 2))));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void RevisionOneBankUsesInlineNamesAndLoopSelectors() {
+    var head = new byte[0xba + 3 * 24];
+    _Put32(head, 0, 0x10000);
+    _Put16(head, 0x18, 1);
+    _Put16(head, 0x1a, 2);
+    _Put16(head, 0x1c, 2);
+    _Put16(head, 0x1e, 2);
+    _Put16(head, 0x20, 1);
+    head[0xba] = 1;
+    head[0xbb] = (byte)'A';
+    var reader = CfdfContainer.FromBytes(_File("LPPALPPA"u8, head,
+      _LegacySound([1], 2), _LegacySound([2, 3], 2), _LegacySound([4, 5, 6], 2)));
+    var streams = CfdfContainer.Streams(reader);
+    Assert.That(streams.Count, Is.EqualTo(4));
+    Assert.That(streams[1].Name, Is.EqualTo("A"));
+    Assert.That(CfdfContainer.ReadPackets(reader, 0).Select(p => p.Duration), Is.EqualTo(new long?[] { 3, 2 }));
+  }
+
+  private static byte[] _LegacySound(byte[] data, int codec) {
+    var result = new byte[0x30 + data.Length];
+    _Put32(result, 0, 0x10000);
+    _Put16(result, 0x1a, codec);
+    _Put32(result, 0x1c, 22050);
+    _Put32(result, 0x24, data.Length * (codec == 2 ? 2 : 1));
+    _Put32(result, 0x2c, 0x30);
+    data.CopyTo(result, 0x30);
+    return result;
+  }
+
   private static byte[] _D5(ReadOnlySpan<byte> tag, int length) {
     var result = new byte[length];
     _Put32(result, 0, 0x50000);
