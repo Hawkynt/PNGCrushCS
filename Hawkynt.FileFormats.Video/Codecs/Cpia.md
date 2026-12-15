@@ -12,7 +12,7 @@ A frame must cover exactly the stated width on each coded row. Reject truncated 
 
 ## Writer
 
-Write independent uncompressed 420 YUYV packets (no decimation), preserving all native 420 samples, including odd luma values. Use existing YUV420 conversion for other input layouts (chroma reduction and RGB matrix rounding are lossy). Write ROI in camera units; writer dimensions must be multiples of eight and four. AVI uses CPIA FourCC. No native dependency.
+Write independent uncompressed 420 YUYV packets (no decimation), preserving all native 420 samples, including odd luma values. Use existing YUV420 conversion for other input layouts (chroma reduction and RGB matrix rounding are lossy). Write ROI in camera units; writer dimensions must be multiples of eight and four. AVI uses CPIA FourCC; Matroska uses its generic V_MS/VFW/FOURCC mapping. FFmpeg does not map CPIA in its RIFF table, so its AVI oracle selects the CPiA decoder explicitly. No native dependency.
 
 ## Observable behaviour
 
