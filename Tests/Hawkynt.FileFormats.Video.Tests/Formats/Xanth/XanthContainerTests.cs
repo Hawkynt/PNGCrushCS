@@ -111,6 +111,33 @@ public sealed class XanthContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void PaletteChangesApplyToTheCurrentRectangle() {
+    var packets = XanthContainer.ReadPackets(XanthContainer.FromBytes(_File())).ToArray();
+    var attributes = packets[0].ContainerPrivateData.ToArray();
+    attributes[12 + 65 * 3] = 63;
+    attributes[12 + 65 * 3 + 1] = 32;
+    attributes[12 + 73 * 3 + 2] = 63;
+    var first = packets[0] with { ContainerPrivateData = attributes };
+    var palette = XanthContainer.ReadPicturePalette(first)!;
+    var firstRgb = XanthContainer.DecodePictureRgb24(first);
+    Assert.That(firstRgb[..6], Is.EqualTo(new byte[] { 255, 129, 0, 0, 0, 255 }));
+    Assert.That(XanthContainer.ReadPicturePalette(packets[1]), Is.Null);
+    Assert.That(XanthContainer.DecodePictureRgb24(packets[1], palette), Is.EqualTo(firstRgb));
+    Assert.Throws<InvalidDataException>(() => XanthContainer.DecodePictureRgb24(packets[1]));
+
+    var changed = (byte[])attributes.Clone();
+    changed[12 + 65 * 3] = 0;
+    changed[12 + 65 * 3 + 2] = 63;
+    var second = first with { ContainerPrivateData = changed };
+    Assert.That(XanthContainer.DecodePictureRgb24(second, palette)[..3], Is.EqualTo(new byte[] { 0, 129, 255 }));
+    Assert.That(XanthContainer.DecodePictureRgb24(first), Is.EqualTo(firstRgb));
+    Assert.Throws<InvalidDataException>(() => XanthContainer.DecodePictureRgb24(first, maximumBytes: 38));
+    changed[12] = 64;
+    Assert.Throws<InvalidDataException>(() => XanthContainer.ReadPicturePalette(second));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void BrokenIndexIsRejected() {
     var file = _File();
     file[0] ^= 1;
