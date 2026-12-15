@@ -159,6 +159,57 @@ public sealed class DataEastSegaCdContainerTests {
     Assert.Throws<InvalidDataException>(() => DataEastSegaCdPcm.DecodeUnsigned8(new byte[] { 1 }));
   }
 
+  [Test]
+  [Category("Unit")]
+  public void CobraPixelsStartingWithDimensionPrefixAreNotANinjaHeader() {
+    var record = _Record(0x6000, false);
+    record[0x1040] = record[0x1041] = 1;
+    record[0x1044] = 0x12;
+    var container = DataEastSegaCdContainer.FromBytes(record);
+    var streams = DataEastSegaCdContainer.Streams(container);
+    Assert.That(streams[0].CodecId, Is.EqualTo("ccommand"));
+    Assert.That(VideoIO.Mux<DataEastSegaCdWriter>(streams, DataEastSegaCdContainer.ReadPackets(container)),
+      Is.EqualTo(record));
+  }
+
+  [TestCase(0xc0)]
+  [TestCase(0x80)]
+  [Category("Unit")]
+  public void UndecodableCompressedTokensRemainOpaqueAndRemuxExactly(int tokenHighByte) {
+    var record = _Record(0x5000, true);
+    record[0x1054] = (byte)tokenHighByte;
+    var container = DataEastSegaCdContainer.FromBytes(record);
+    var streams = DataEastSegaCdContainer.Streams(container);
+    var packets = DataEastSegaCdContainer.ReadPackets(container).ToArray();
+    Assert.That(VideoIO.Mux<DataEastSegaCdWriter>(streams, packets), Is.EqualTo(record));
+    var decoder = VideoFormatRegistry.CreateDecoder(streams[0]);
+    Assert.Throws<NotSupportedException>(() => decoder.TryDecode(packets[0], out _));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void WriterRefusesPacketFragmentsAndUnrepresentablePrivateData() {
+    var container = DataEastSegaCdContainer.FromBytes(_Record(0x5000, false));
+    var streams = DataEastSegaCdContainer.Streams(container);
+    var packets = DataEastSegaCdContainer.ReadPackets(container).ToArray();
+    var fragmented = packets.ToArray();
+    fragmented[0] = fragmented[0] with { FragmentOffsets = new[] { 0, 64 } };
+    Assert.Throws<InvalidDataException>(() => VideoIO.Mux<DataEastSegaCdWriter>(streams, fragmented));
+    var annotated = packets.ToArray();
+    annotated[0] = annotated[0] with { ContainerPrivateData = new byte[] { 1 } };
+    Assert.Throws<InvalidDataException>(() => VideoIO.Mux<DataEastSegaCdWriter>(streams, annotated));
+
+    var video = streams[0];
+    var unsupported = new MediaStreamInfo {
+      Index = video.Index, Kind = video.Kind, Codec = video.Codec, CodecId = video.CodecId,
+      Width = video.Width, Height = video.Height, BitsPerPixel = video.BitsPerPixel,
+      TimeBase = video.TimeBase, FrameRate = video.FrameRate,
+      ContainerPrivateData = new byte[] { 1 },
+    };
+    Assert.Throws<NotSupportedException>(() => VideoIO.Mux<DataEastSegaCdWriter>(
+      new[] { unsupported, streams[1] }, packets));
+  }
+
   private static byte[] _Record(int size, bool compressed) {
     var data = new byte[size];
     data[0] = 0x11;
