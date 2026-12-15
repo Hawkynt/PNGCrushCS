@@ -436,6 +436,7 @@ internal static class FFmpegOracle {
                  || _IsWestwoodVqaReachingTheEndOfItsFile(line)
                  || _IsSmjpegReachingTheEndOfItsFile(line)
                  || _IsNcReachingTheEndOfItsFile(line)
+                 || _IsMpjpegReachingTheEndOfItsFile(line)
                  || _IsNuvReachingTheEndOfItsFile(line)
                  || _IsPvaReachingTheEndOfItsFile(line)
                  || _IsIdcinReachingTheEndOfItsFile(line)
@@ -519,6 +520,14 @@ internal static class FFmpegOracle {
   /// </summary>
   private static bool _IsNuvReachingTheEndOfItsFile(string line)
     => _IsFromDemuxer(line, "nuv") && _IsDemuxerGivingUpAtTheEnd(line);
+
+  /// <summary>
+  /// The EOF line FFmpeg's MIME multipart JPEG demuxer prints on every file, including one FFmpeg's
+  /// own mpjpeg muxer wrote: after the closing boundary it looks for another part header, finds none
+  /// and answers with an error instead of <c>AVERROR_EOF</c>, having already demuxed every part.
+  /// </summary>
+  private static bool _IsMpjpegReachingTheEndOfItsFile(string line)
+    => _IsFromDemuxer(line, "mpjpeg") && _IsDemuxerGivingUpAtTheEnd(line);
 
   /// <summary>
   /// The EOF lines FFmpeg's TechnoTrend PVA demuxer prints on every valid file: <c>read_part_of_packet</c>
