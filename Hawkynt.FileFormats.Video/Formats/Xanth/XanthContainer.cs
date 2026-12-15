@@ -82,29 +82,40 @@ public sealed class XanthContainer : IVideoContainerReader<XanthContainer> {
     }];
   }
 
+  /// <summary>Number of indexed picture records, not necessarily independently displayable frames.</summary>
+  public int PictureCount => this._indexEnd / IndexEntrySize;
+
+  /// <summary>Reads one indexed record without walking or validating preceding picture payloads.</summary>
+  public CodedPacket ReadPicturePacket(int pictureIndex) {
+    if ((uint)pictureIndex >= (uint)this.PictureCount)
+      throw new ArgumentOutOfRangeException(nameof(pictureIndex));
+
+    var entry = pictureIndex * IndexEntrySize;
+    var data = this._data;
+    var offset = BinaryPrimitives.ReadUInt32LittleEndian(data.Span[entry..]);
+    var end = entry + IndexEntrySize == this._indexEnd
+      ? (uint)data.Length
+      : BinaryPrimitives.ReadUInt32LittleEndian(data.Span[(entry + IndexEntrySize)..]);
+    var attributes = data.Slice(entry + 4, AttributeSize);
+    var prefixSize = PrefixSize(attributes.Span);
+
+    if (end > data.Length || (long)offset + prefixSize + 3 > end)
+      throw new InvalidDataException($"Xanth PIC record {pictureIndex} is truncated.");
+
+    var payloadStart = (int)offset + prefixSize;
+    var payload = data.Slice(payloadStart, (int)end - payloadStart);
+    _ = XanthDcl.Validate(payload.Span);
+
+    var framing = new byte[AttributeSize + prefixSize];
+    attributes.Span.CopyTo(framing);
+    data.Span.Slice((int)offset, prefixSize).CopyTo(framing.AsSpan(AttributeSize));
+    return new(0, payload, ContainerPrivateData: framing);
+  }
+
   public static IEnumerable<CodedPacket> ReadPackets(XanthContainer container) {
     ArgumentNullException.ThrowIfNull(container);
-    var data = container._data;
-    for (var entry = 0; entry < container._indexEnd; entry += IndexEntrySize) {
-      var offset = BinaryPrimitives.ReadUInt32LittleEndian(data.Span[entry..]);
-      var end = entry + IndexEntrySize == container._indexEnd
-        ? (uint)data.Length
-        : BinaryPrimitives.ReadUInt32LittleEndian(data.Span[(entry + IndexEntrySize)..]);
-      var attributes = data.Slice(entry + 4, AttributeSize);
-      var prefixSize = PrefixSize(attributes.Span);
-
-      if (end > data.Length || (long)offset + prefixSize + 3 > end)
-        throw new InvalidDataException($"Xanth PIC record {entry / IndexEntrySize} is truncated.");
-
-      var payloadStart = (int)offset + prefixSize;
-      var payload = data.Slice(payloadStart, (int)end - payloadStart);
-      _ = XanthDcl.Validate(payload.Span);
-
-      var framing = new byte[AttributeSize + prefixSize];
-      attributes.Span.CopyTo(framing);
-      data.Span.Slice((int)offset, prefixSize).CopyTo(framing.AsSpan(AttributeSize));
-      yield return new(0, payload, ContainerPrivateData: framing);
-    }
+    for (var index = 0; index < container.PictureCount; ++index)
+      yield return container.ReadPicturePacket(index);
   }
 
   public static IEnumerable<CodedPacket> ReadPackets(XanthContainer container, int streamIndex)
@@ -116,7 +127,7 @@ public sealed class XanthContainer : IVideoContainerReader<XanthContainer> {
   /// <remarks>The palette, coordinate pairs and composition flags remain in the packet's private data.</remarks>
   public static byte[] DecodePictureIndices(CodedPacket packet, int maximumBytes = 64 * 1024 * 1024) {
     ArgumentOutOfRangeException.ThrowIfNegative(maximumBytes);
-    var attributes = _PictureAttributes(packet);
+    var attributes = PictureAttributes(packet);
     var width = PictureWidth(attributes);
     var height = PictureHeight(attributes);
     var size = (long)width * height;
@@ -132,7 +143,7 @@ public sealed class XanthContainer : IVideoContainerReader<XanthContainer> {
 
   /// <summary>Returns the packet's local VGA palette as 256 RGB24 entries, or null when absent.</summary>
   public static byte[]? ReadPicturePalette(CodedPacket packet) {
-    var attributes = _PictureAttributes(packet);
+    var attributes = PictureAttributes(packet);
     if ((attributes[1] & 0x10) == 0)
       return null;
 
@@ -164,12 +175,25 @@ public sealed class XanthContainer : IVideoContainerReader<XanthContainer> {
     return pixels;
   }
 
-  private static ReadOnlySpan<byte> _PictureAttributes(CodedPacket packet) {
+  internal static ReadOnlySpan<byte> PictureAttributes(CodedPacket packet) {
     var attributes = packet.ContainerPrivateData.Span;
     if (packet.StreamIndex != 0 || attributes.Length < AttributeSize
         || attributes.Length != AttributeSize + PrefixSize(attributes))
       throw new InvalidDataException("Xanth PIC packet has invalid picture attributes.");
     return attributes;
+  }
+
+  /// <summary>Returns the selected origin; zero means (0,0), other selectors are one-based.</summary>
+  public static (int X, int Y) ReadPictureOrigin(CodedPacket packet, int selector) {
+    var attributes = PictureAttributes(packet);
+    if ((uint)selector > attributes[0])
+      throw new ArgumentOutOfRangeException(nameof(selector));
+    if (selector == 0)
+      return (0, 0);
+
+    var offset = AttributeSize + (selector - 1) * 4;
+    return (BinaryPrimitives.ReadUInt16LittleEndian(attributes[offset..]),
+      BinaryPrimitives.ReadUInt16LittleEndian(attributes[(offset + 2)..]));
   }
 
   internal static int PrefixSize(ReadOnlySpan<byte> attributes)
