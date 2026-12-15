@@ -48,6 +48,8 @@ public sealed class Ubb2ContainerTests {
       Assert.That(streams[0].Width, Is.EqualTo(320));
       Assert.That(streams[0].Height, Is.EqualTo(200));
       Assert.That(streams[0].DeclaredFrameCount, Is.EqualTo(2));
+      Assert.That(streams[0].TimeBase.IsKnown, Is.False);
+      Assert.That(streams[1].SampleRate, Is.EqualTo(22050));
       Assert.That(packets.Select(p => p.StreamIndex), Is.EqualTo(new[] { 0, 0, 1, 1, 0, 0 }));
       Assert.That(packets.Select(p => p.PresentationTimestamp), Is.EqualTo(new long?[] { 0, 0, 0, 0, 1, 1 }));
       Assert.That(packets[1].Data.ToArray(), Is.EqualTo(new byte[] { 7 }));
@@ -118,6 +120,42 @@ public sealed class Ubb2ContainerTests {
     BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(20), (uint)original.Length);
     var container = Ubb2Container.FromBytes(file);
     Assert.That(VideoIO.Mux<Ubb2Writer>(Ubb2Container.Streams(container), Ubb2Container.ReadPackets(container)), Is.EqualTo(original));
+  }
+
+  [TestCase(0)]
+  [TestCase(2)]
+  public void GivenSilentClip_WhenReadingStreams_ThenOnlyVideoUsesThe80MillisecondInterval(int soundFormat) {
+    var file = BlackClip();
+    BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(26), (ushort)soundFormat);
+    var container = Ubb2Container.FromBytes(file);
+    var streams = Ubb2Container.Streams(container);
+    Assert.That(streams.Count, Is.EqualTo(1));
+    Assert.Multiple(() => {
+      Assert.That(streams[0].TimeBase, Is.EqualTo(new Rational(2, 25)));
+      Assert.That(streams[0].FrameRate, Is.EqualTo(new Rational(25, 2)));
+      Assert.That(VideoIO.Mux<Ubb2Writer>(streams, Ubb2Container.ReadPackets(container)), Is.EqualTo(file));
+    });
+  }
+
+  [Test]
+  public void GivenUndeclaredAudio_WhenReadingStreams_ThenItIsNotDropped() {
+    var file = Fixture();
+    BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(26), 0);
+    var container = Ubb2Container.FromBytes(file);
+    var streams = Ubb2Container.Streams(container);
+    Assert.That(streams.Count, Is.EqualTo(2));
+    Assert.That(VideoIO.Mux<Ubb2Writer>(streams, Ubb2Container.ReadPackets(container)), Is.EqualTo(file));
+  }
+
+  [Test]
+  public void GivenSignature_WhenProbed_ThenOnlyUbb2ClaimsIt() {
+    var file = Fixture();
+    Assert.That(VideoFormatRegistry.AllFormats.Where(f => f.MatchesSignature?.Invoke(file) == true
+      || f.MagicSignatures.Any(m => file.Length >= m.MinHeaderLength
+        && file.AsSpan(m.Offset, m.Signature.Length).SequenceEqual(m.Signature))).Select(f => f.Name),
+      Is.EqualTo(new[] { "Ubb2" }));
+    file[0] ^= 1;
+    Assert.That(VideoFormatRegistry.Detect(file), Is.Not.EqualTo(VideoFormat.Ubb2));
   }
 
   // A full picture of palette index zero using only the documented two-row fill mode.
