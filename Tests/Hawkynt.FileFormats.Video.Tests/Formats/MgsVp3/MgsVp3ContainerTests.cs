@@ -89,6 +89,18 @@ public sealed class MgsVp3ContainerTests {
     Assert.That(MgsVp3Container.ReadPackets(container).First().IsKeyFrame, Is.False);
   }
 
+  [Test]
+  [Category("Unit")]
+  public void EmptyFramePayloadRemainsAnOpaqueNonKeyPacket() {
+    var data = _File();
+    _Write(data, 124, 0);
+    var packets = MgsVp3Container.ReadPackets(MgsVp3Container.FromBytes(data)).ToArray();
+    Assert.That(packets, Has.Length.EqualTo(2));
+    Assert.That(packets[1].Data.IsEmpty, Is.True);
+    Assert.That(packets[1].IsKeyFrame, Is.False);
+    Assert.That(packets[1].PresentationTimestamp, Is.EqualTo(1));
+  }
+
   private static byte[] _File() {
     var data = new byte[144];
     _Write(data, 0, 14);

@@ -7,7 +7,13 @@ using FileFormat.Core;
 namespace FileFormat.MgsVp3;
 
 /// <summary>Extracted Metal Gear Solid: The Twin Snakes VP3 movie chunks (MGSTS).</summary>
-/// <remarks>Framing follows FFmpeg's mgsts demuxer; see SPEC.md and the accompanying attribution.</remarks>
+/// <remarks>
+/// The first 80-byte chunk describes the video; subsequent 16-byte-aligned chunks carry single
+/// frames. Packet slices exclude the padding. Timing follows the binary32 rate and frame ordinal;
+/// the format has no separate seek table. Unknown codec tags are retained, and only VP3 key flags
+/// are inferred. This is a read-only container, not a game archive reader.
+/// Layout adapted from FFmpeg's LGPL-2.1-or-later mgsts demuxer (Paul B Mahol, 2012).
+/// </remarks>
 [FormatMimeType("video/x-mgsts")]
 [FormatDetectionPriority(20)]
 public sealed class MgsVp3Container : IVideoContainerReader<MgsVp3Container> {
@@ -72,7 +78,7 @@ public sealed class MgsVp3Container : IVideoContainerReader<MgsVp3Container> {
       var total = _Word(prefix, 4);
       var size = _Word(prefix, 12);
       if (_Word(prefix, 0) != _CHUNK_TYPE || total < _PREFIX_SIZE || (total & 15) != 0
-          || size == 0 || size > total - _PREFIX_SIZE)
+          || size > total - _PREFIX_SIZE)
         throw new InvalidDataException($"Invalid MGSTS frame chunk at byte {at}.");
 
       if (total > data.Length - at)
@@ -80,7 +86,7 @@ public sealed class MgsVp3Container : IVideoContainerReader<MgsVp3Container> {
 
       var payload = data.Slice(at + _PREFIX_SIZE, (int)size);
       yield return new(0, payload, ordinal, ordinal, Duration: 1,
-        IsKeyFrame: vp3 && (payload.Span[0] & 0x80) == 0);
+        IsKeyFrame: vp3 && !payload.IsEmpty && (payload.Span[0] & 0x80) == 0);
       at += (int)total;
       ++ordinal;
     }
