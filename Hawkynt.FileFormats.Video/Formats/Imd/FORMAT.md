@@ -17,4 +17,8 @@ Frame commands are words. FFF0 prefixes two ignored bytes and another command; F
 - Given a v4 file with coordinate and position tables, then offsets and effective rectangles are retained.
 - Given a truncated packet or out-of-range table, then parsing or enumeration throws InvalidDataException.
 - Given the format-specific read-only policy in #1216, no writer is registered; no remux or writer-oracle claim is made.
-- Raw, RLE, LZ77 and scaled video modes are opaque at demux; a separate IMD video decoder and real-file playback verification remain required for viewer playback.
+- Raw, RLE, LZ77 and scaled video modes are opaque at demux; the separate decoder expands them on a persistent indexed canvas. Real-file playback verification remains required.
+
+## Picture decoding
+
+Packet-private metadata consists of four little-endian signed dwords (absolute x, y, width, height), optionally followed by 768 VGA palette bytes. The decoder subtracts the header origin, clips writes to the canvas, and maintains unchanged pixels across pictures. Palette channels are shifted left by two, matching ScummVM DAC conversion. A type byte with bit 0x10 set is followed by a starting index and 48 palette bytes; only entries within the 256-color palette are updated. Bit 0x80 wraps the remaining data in the VMD-family LZSS stream (reuse the existing managed VmdLzDecoder with a geometry-based output bound). Type 1 is row-local sparse literal/skip runs; type 2 is raw; type 0x42 repeats each byte four times horizontally; other types with low nibble 2 repeat each row twice; other types are sparse with vertical duplication. A partial terminal run is clipped to the row. Zero-length picture packets repeat the previous canvas (initially zero). A clipped rectangle never writes outside the image. No external decoder output has been captured yet.
