@@ -6,11 +6,16 @@ using FileFormat.Core;
 namespace FileFormat.Usm;
 
 /// <summary>Writes an unmasked USM packet-copy fixture, not a Sofdec elementary-stream encoder.</summary>
+[VerifiedBy(ConformanceOracle.None)]
 public sealed class UsmWriter : IVideoContainerWriter<UsmWriter> {
-  private readonly record struct _Track(string Tag, byte Channel, uint Rate);
+  private sealed record _Track(string Tag, byte Channel, uint Rate) {
+    internal uint FrameCount;
+    internal List<uint[]> KeyFrames { get; } = [];
+  }
   private readonly Dictionary<int, _Track> _tracks = new();
   private readonly MemoryStream _output = new();
   private bool _finished;
+  private readonly int _packetStart;
 
   private UsmWriter(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) {
     ArgumentNullException.ThrowIfNull(streams);
@@ -21,7 +26,7 @@ public sealed class UsmWriter : IVideoContainerWriter<UsmWriter> {
         || metadata.CreationTime != null || metadata.CoverArt.Count != 0 || metadata.TextEntries.Count != 0)
       throw new NotSupportedException("USM fixture muxing cannot preserve descriptive file metadata.");
     var channels = new Dictionary<string, int>();
-    var directory = new List<uint[]> { [0, uint.MaxValue] };
+    List<uint[]> directory = [[0, uint.MaxValue]];
     var headers = new List<(MediaStreamInfo Stream, _Track Track, byte[] Header)>();
     foreach (var stream in streams) {
       var tag = stream.Kind switch {
@@ -72,9 +77,11 @@ public sealed class UsmWriter : IVideoContainerWriter<UsmWriter> {
     UsmChunk.Write(this._output, "CRID", 0, 1, 0, 0, UsmUtf.Write("CRIUSF_DIR_STREAM", ["stmid", "chno"], directory));
     foreach (var (stream, track, header) in headers) {
       UsmChunk.Write(this._output, track.Tag, track.Channel, 1, 0, track.Rate, header);
+    }
+    this._packetStart = checked((int)this._output.Position);
+    foreach (var (stream, track, _) in headers)
       if (!stream.CodecPrivateData.IsEmpty)
         UsmChunk.Write(this._output, track.Tag, track.Channel, 0, 0, track.Rate, stream.CodecPrivateData.Span);
-    }
   }
 
   public static string PrimaryExtension => ".usm";
@@ -91,6 +98,11 @@ public sealed class UsmWriter : IVideoContainerWriter<UsmWriter> {
       throw new NotSupportedException("USM fixture muxing needs one unsigned 32-bit packet timestamp.");
     if (!packet.ContainerPrivateData.IsEmpty || packet.Fragments.Count != 1)
       throw new NotSupportedException("USM fixture muxing cannot represent packet private data or fragments.");
+    if (track.Tag is "@SFV" or "@ALP") {
+      if (packet.IsKeyFrame)
+        track.KeyFrames.Add([checked((uint)this._output.Position), track.FrameCount, 0, 0]);
+      ++track.FrameCount;
+    }
     UsmChunk.Write(this._output, track.Tag, track.Channel, 0, (uint)timestamp, track.Rate, packet.Data.Span);
   }
 
@@ -98,7 +110,30 @@ public sealed class UsmWriter : IVideoContainerWriter<UsmWriter> {
     if (this._finished)
       throw new InvalidOperationException("The USM writer has already finished.");
     this._finished = true;
-    return this._output.ToArray();
+    using var index = new MemoryStream();
+    this._WriteIndex(index, 0);
+    var size = checked((uint)index.Length);
+    index.SetLength(0);
+    index.Position = 0;
+    this._WriteIndex(index, size);
+    using var result = new MemoryStream();
+    var bytes = this._output.GetBuffer().AsSpan(0, checked((int)this._output.Length));
+    result.Write(bytes[..this._packetStart]);
+    result.Write(index.GetBuffer().AsSpan(0, checked((int)index.Length)));
+    result.Write(bytes[this._packetStart..]);
+    return result.ToArray();
+  }
+
+  private void _WriteIndex(Stream output, uint shift) {
+    foreach (var track in this._tracks.Values) {
+      if (track.KeyFrames.Count == 0)
+        continue;
+      var rows = new List<uint[]>(track.KeyFrames.Count);
+      foreach (var row in track.KeyFrames)
+        rows.Add([checked(row[0] + shift), row[1], 0, 0]);
+      var table = UsmUtf.Write("VIDEO_SEEKINFO", ["ofs_byte", "ofs_frmid", "num_skip", "resv"], rows, [6, 5, 3, 3]);
+      UsmChunk.Write(output, track.Tag, track.Channel, 3, 0, track.Rate, table);
+    }
   }
 
   private static uint _Unsigned(long value) => value is >= 0 and <= uint.MaxValue

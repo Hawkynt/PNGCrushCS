@@ -127,8 +127,10 @@ internal sealed class UsmUtf {
     _ => throw new NotSupportedException($"USM @UTF type {type} is unsupported."),
   };
 
-  // The fixture writer uses a uniform row schema of uint32 columns and a string pool.
-  internal static byte[] Write(string name, string[] columns, IReadOnlyList<uint[]> rows) {
+  // The fixture writer uses numeric per-row columns and a string pool.
+  internal static byte[] Write(string name, string[] columns, IReadOnlyList<uint[]> rows, byte[]? types = null) {
+    if (types != null && types.Length != columns.Length)
+      throw new ArgumentException("USM @UTF types do not match the column schema.");
     using var strings = new MemoryStream();
     uint AddString(string text) {
       var offset = (uint)strings.Position;
@@ -141,7 +143,9 @@ internal sealed class UsmUtf {
     for (var i = 0; i < names.Length; ++i)
       names[i] = AddString(columns[i]);
     var rowsAt = 24 + 5 * columns.Length;
-    var rowWidth = 4 * columns.Length;
+    var rowWidth = 0;
+    for (var i = 0; i < columns.Length; ++i)
+      rowWidth += _Width(types?[i] ?? 4);
     var stringsAt = checked(rowsAt + rowWidth * rows.Count);
     var binaryAt = checked(stringsAt + (int)strings.Length);
     var result = new byte[checked(8 + binaryAt)];
@@ -156,16 +160,23 @@ internal sealed class UsmUtf {
     BinaryPrimitives.WriteUInt16BigEndian(body[18..], checked((ushort)rowWidth));
     BinaryPrimitives.WriteUInt32BigEndian(body[20..], (uint)rows.Count);
     for (var i = 0; i < names.Length; ++i) {
-      body[24 + i * 5] = 0x54;
+      body[24 + i * 5] = (byte)(0x50 | (types?[i] ?? 4));
       BinaryPrimitives.WriteUInt32BigEndian(body[(25 + i * 5)..], names[i]);
     }
     var at = rowsAt;
     foreach (var row in rows) {
       if (row.Length != columns.Length)
         throw new ArgumentException("USM @UTF row does not match the column schema.");
-      foreach (var value in row) {
-        BinaryPrimitives.WriteUInt32BigEndian(body[at..], value);
-        at += 4;
+      for (var i = 0; i < row.Length; ++i) {
+        var value = row[i];
+        var width = _Width(types?[i] ?? 4);
+        switch (width) {
+          case 1: body[at] = checked((byte)value); break;
+          case 2: BinaryPrimitives.WriteUInt16BigEndian(body[at..], checked((ushort)value)); break;
+          case 4: BinaryPrimitives.WriteUInt32BigEndian(body[at..], value); break;
+          case 8: BinaryPrimitives.WriteUInt64BigEndian(body[at..], value); break;
+        }
+        at += width;
       }
     }
     strings.GetBuffer().AsSpan(0, (int)strings.Length).CopyTo(body[stringsAt..]);

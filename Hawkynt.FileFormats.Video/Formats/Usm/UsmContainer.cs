@@ -65,8 +65,9 @@ public sealed class UsmContainer : IVideoContainerReader<UsmContainer> {
           var table = new UsmUtf(chunk.Payload);
           if (table.Name == "VIDEO_SEEKINFO" && table.Count <= chunk.Payload.Length / 4)
             for (var i = 0; i < table.Count; ++i)
-              track.KeyFrames.Add(table.Number("ofs_frmid", i));
-        } catch (InvalidDataException) {
+              if (table.Value("ofs_frmid", i) != null && table.Number("ofs_frmid", i) >= 0)
+                track.KeyFrames.Add(table.Number("ofs_frmid", i));
+        } catch (Exception ex) when (ex is InvalidDataException or NotSupportedException) {
           track.KeyFrames.Clear();
         }
       }
@@ -121,7 +122,9 @@ public sealed class UsmContainer : IVideoContainerReader<UsmContainer> {
         var ticks = (ulong)chunk.Time * track.Rate;
         if (ticks % chunk.Rate != 0)
           throw new NotSupportedException("USM packet clock changes to a rate not exactly representable in its stream time base.");
-        timestamp = checked((long)(ticks / chunk.Rate));
+        if (ticks / chunk.Rate > long.MaxValue)
+          throw new InvalidDataException("USM packet timestamp exceeds Int64.");
+        timestamp = (long)(ticks / chunk.Rate);
       }
       yield return new(track.Index, chunk.Payload, timestamp, IsKeyFrame: track.KeyFrames.Contains(number));
     }
