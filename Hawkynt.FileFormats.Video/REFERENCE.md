@@ -10898,3 +10898,13 @@ Writes coded packets into one container and returns the finished file.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
+
+### Namespace `FileFormat.Hnm4`
+
+#### `Hnm4Container`
+
+Reads HNM4/HNM4A headers and lazily enumerates complete PL, IZ, IU, IV and SD chunks. TAB bounds the packet walk; no indexed seeking. See the [format contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Hnm4/SPEC.md).
+
+#### `Hnm4Writer`
+
+Copies HNM4 packets with original stream header and superchunk framing, regenerating size and count without encoding or generating TAB.
