@@ -62,8 +62,8 @@ public sealed class SiffContainer : IVideoContainerReader<SiffContainer> {
       this._audioRate = _Le16(h, 4);
       this._audioBits = h[6];
       this._channels = (h[7] & 1) + 1;
-      if (this._audioRate == 0)
-        throw new InvalidDataException("SIFF SHDR sample rate is zero.");
+      if (this._audioRate == 0 || this._audioBits == 0)
+        throw new InvalidDataException("SIFF SHDR sample rate or depth is zero.");
     }
     if (variant == _Variant.Fcp) {
       this._audioRate = 22050; // NihAV's observed playback convention, not a header field.
@@ -152,6 +152,7 @@ public sealed class SiffContainer : IVideoContainerReader<SiffContainer> {
         throw new InvalidDataException("SIFF VB motion vector is truncated.");
       var prefixAt = at + 4;
       at = prefixAt + prefixLength;
+      CodedPacket? audioPacket = null;
       if ((flags & 4) != 0) {
         if (this._streams.Count != 2 || end - at < 4)
           throw new InvalidDataException("SIFF VB audio has no header or stream.");
@@ -160,7 +161,7 @@ public sealed class SiffContainer : IVideoContainerReader<SiffContainer> {
           throw new InvalidDataException("SIFF VB audio runs outside its frame.");
         var payload = this._data.Slice(at + 4, (int)audioLength - 4);
         var duration = this._SampleCount(payload.Length);
-        yield return new(1, payload, samples, samples, duration, true);
+        audioPacket = new(1, payload, samples, samples, duration, true);
         samples += duration;
         at += (int)audioLength;
       }
@@ -174,6 +175,8 @@ public sealed class SiffContainer : IVideoContainerReader<SiffContainer> {
         video = joined;
       }
       var durationTicks = _VbDuration(video.Span, prefixLength, flags, this._version);
+      if (audioPacket is { } audio)
+        yield return audio;
       yield return new(0, video, pts, pts, durationTicks, frame == 0);
       pts += durationTicks;
       at = end;
@@ -234,7 +237,7 @@ public sealed class SiffContainer : IVideoContainerReader<SiffContainer> {
   }
 
   private static int _VbDuration(ReadOnlySpan<byte> packet, int at, int flags, int version) {
-    foreach (var mask in new[] { 8, 16 }) {
+    for (var mask = 8; mask <= 16; mask <<= 1) {
       if ((flags & mask) == 0)
         continue;
       if (packet.Length - at < 4)
