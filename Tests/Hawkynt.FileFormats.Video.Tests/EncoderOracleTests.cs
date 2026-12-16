@@ -80,6 +80,23 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  [Test]
+  [Category("ExternalTool")]
+  public void GdvPacketCopyIsDecodedByFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    var container = FileFormat.Gdv.GdvContainer.FromBytes(Formats.Gdv.GdvContainerTests.Fixture());
+    var file = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".gdv");
+    try {
+      File.WriteAllBytes(file, VideoIO.Mux<FileFormat.Gdv.GdvWriter>(
+        FileFormat.Gdv.GdvContainer.Streams(container), FileFormat.Gdv.GdvContainer.ReadPackets(container)));
+      var (decoded, output, pixels) = FFmpegOracle.TryDecodePicturesAs(file, 2, 2, 2, "rgb24", 12, "gdv");
+      Assert.That(decoded, Is.True, output);
+      Assert.That(pixels, Is.EqualTo(Enumerable.Range(0, 8).SelectMany(_ => new byte[] { 168, 0, 0 }).ToArray()));
+    } finally {
+      File.Delete(file);
+    }
+  }
+
   /// <summary>Where <c>ORACLE_SURVEY</c> points when every encoder is to be re-measured.</summary>
   private const string _SURVEY_VARIABLE = "ORACLE_SURVEY";
 
