@@ -21,7 +21,7 @@ The 13-byte signature is ASCII `Archivo MXV.` followed by byte 26. The following
 
 At byte 33 are video records (17 bytes each): absolute offset, stored size, expanded size, timestamp (four bytes each), flags (one byte). Audio offsets (four bytes each) follow the video table. Audio chunks contain one second of PCM; support byte-aligned 8/16-bit PCM. The video payload includes its optional palette and compressed or raw picture, unchanged. Flags 0, 1, 2 (bit positions) indicate palette, deflate and custom LZW respectively. Neither palette length nor pixel packing is needed to extract the opaque payload.
 
-Video codec ID is `yo-mxv` (local tag MXV-space); packet private data preserves the last nine bytes of the table entry (expanded size, original timestamp, flags). Video timing uses nominal frame ordinal at the stated FPS, since timestamp units are not published. PCM uses a one-second time base and chunk ordinal. Interleave by nominal time, video first on ties. Do not claim independent random-access keyframes for palette-dependent video. Preserve the unknown header byte and unused header fields in stream-private data for packet-copy remux.
+Video codec ID is `yo-mxv` (local tag MXV-space); packet private data preserves the last nine bytes of the table entry (expanded size, original timestamp, flags). Video timing uses nominal frame ordinal at the stated FPS, since timestamp units are not published. PCM uses a one-second time base and chunk ordinal. Interleave by nominal time, video first on ties. The reverse-engineer confirms 8-bit and 16-bit intra pictures; mark 16-bit pictures as keyframes, and 8-bit pictures only when they carry a palette. For other documented header depths (8–24), do not assert independence. Indexed packet access takes a stream index and zero-based ordinal, validates both, and reads only that entry. It does not imply decoding can start on a non-keyframe. Nominal metadata duration is the greater of video count/FPS and audio count seconds. Preserve the unknown header byte and unused header fields in stream-private data for packet-copy remux.
 
 The writer accepts only legacy streams read by this reader and packet copies with their private fields; it reconstructs tables and relocates absolute offsets. It is not a game-authoring encoder. Refuse missing private fields, unsupported streams and non-contiguous nominal timestamps. All tables must fit before packet enumeration; each selected payload must lie after the tables and inside the file. A truncated later payload fails on enumeration, after complete earlier packets.
 
@@ -29,10 +29,14 @@ The writer accepts only legacy streams read by this reader and packet copies wit
 
 After the same signature, FHDR, VTBL, ATBL, AHDR and DATA chunks describe the streams and data, with relative data offsets and Vorbis headers. Chunk framing, full header layout and timing are not established by the available documentation, and the published oracle does not handle this variant. Recognize an initial FHDR and refuse it by name; do not treat it as the legacy header. No new-variant writer.
 
+A second newer-variant sample source is the [Yo Matías 6 archive listing](https://ia600601.us.archive.org/view_archive.php?archive=/30/items/yo-matias-6/Yo%20Matias%206.rar), identified by the reverse-engineer. It lists CaimanLogo.MXV, IntroduccionJuego.MXV and six music files; binary contents remain inaccessible. No MXV demuxer was found in the Librempeg format build list.
+
 ## Observable behaviour
 
 - Given a legacy header and offset tables, when opened, then streams expose dimensions, rate and PCM geometry and packets preserve bytes, palette flags and original table fields.
 - Given mixed streams, when enumerated, then nominal timestamps interleave and stream filtering retains only the selected stream.
+- Given indexed packets, when requesting a particular ordinal, then only its entry is accessed, even if an earlier payload is corrupt; invalid indices throw ArgumentOutOfRangeException.
+- Given mixed streams, when metadata is requested, then nominal duration reflects the longer stream. Unknown-depth video must not be presented as independently decodable.
 - Given a legacy packet walk, when remuxed and reopened, then stream geometry, packet bytes and private fields agree.
 - Given a truncated table or later payload, when opened or enumerated respectively, then InvalidDataException reports the damage without an allocation from the declared size.
 - Given a wrong signature or an FHDR variant, when opened, then the reader refuses it.
