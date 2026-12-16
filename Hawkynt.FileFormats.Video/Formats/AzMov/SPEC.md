@@ -67,10 +67,34 @@ or unknown when zero; the actual playback cadence is not yet established.
 - Given packets from this demuxer, a fixture/packet-copy writer reconstructs groups
   using raw container storage, preserving chunk order and opaque header fields.
   It does not encode new video or claim game playback compatibility.
-- The pixel decoder (including inter prediction and palette expansion), actual
-  frame cadence, signedness of PCM samples, real file compatibility and viewer
-  playback are not established by this container-only contract. No independent
-  oracle results have been captured.
+- The actual frame cadence, signedness of PCM samples, real file compatibility and
+  viewer playback remain unverified. No independent oracle results have been captured.
+
+## Pixel decoding
+
+The publicly described video modes are decoded independently of Huffman group
+compression. Type 4 updates all 256 RGB entries of a VGA palette (six bits per
+channel, widened using the shared VGA channel scaling). Type 1 supplies width ×
+height indices in raster order. Types 2 and 3 repeat the previous image. Type 5
+operates on raster-ordered 4×4 blocks, with four low-to-high two-bit commands per
+control byte and operands following the control byte in command order:
+
+| Mode | Operands | Result |
+| --- | --- | --- |
+| 0 | x byte, y/source byte | copy a block displaced by x−127 and (y & 127)−63 pixels; bit 7 selects current instead of previous frame |
+| 1 | count byte | keep count blocks from the previous frame; zero means 256 |
+| 2 | one byte | copy from previous frame, displacement high nibble−7, low nibble−7 |
+| 3 | sixteen indices | literal 4×4 block |
+
+The working interpretation of the packed controls is that a skip run consumes one
+command while advancing by its stated number of blocks. This and the ordering of
+operands require real-sample confirmation. Refuse non-multiple-of-four inter
+geometry, out-of-bounds motion, missing reference frames, incomplete commands,
+invalid palettes and extra bytes. A palette-only or empty group may repeat a
+previous image but must not manufacture a first frame. Palette changes apply to
+the group in which they occur and cannot mutate earlier returned frames.
+The constructed tests exercise these interpretations; they do not establish
+external conformance.
 
 For conformance, run `na_game_tool -f azmov input.mov output.avi` and compare
 frame dimensions/count, every RGB pixel, audio bytes and timing. Repeat on a
