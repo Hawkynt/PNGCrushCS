@@ -72,7 +72,7 @@ public sealed class KmvcVideoDecoder : IVideoCodecDecoder<KmvcVideoDecoder> {
       var method = header & 15;
       var palette = (byte[])this._palette.Clone();
       var position = 1;
-      if (data[1] == 127) {
+      if ((header & 0x40) == 0 && method is 0 or 1 && data[1] == 127) {
         if (data.Length < 512)
           throw new InvalidDataException("Truncated KMVC palette event.");
         if (method is not (0 or 1))
@@ -81,7 +81,17 @@ public sealed class KmvcVideoDecoder : IVideoCodecDecoder<KmvcVideoDecoder> {
         for (var i = 0; i < 127; ++i)
           data.Slice(4 + i * 4, 3).CopyTo(palette.AsSpan((start + i) * 3, 3));
       } else {
-        if ((header & 0x40) != 0) {
+        var legacyIntra = method == 1 && (header & 0x80) != 0 && data.Length > 2;
+        if (legacyIntra && (header & 0x40) == 0) {
+          if (data.Length < 4)
+            throw new InvalidDataException("Truncated legacy KMVC palette header.");
+          var start = data[position++];
+          var count = data[position++];
+          if (start + count > 256 || data.Length - position <= count * 3)
+            throw new InvalidDataException("Invalid legacy KMVC palette update.");
+          data.Slice(position, count * 3).CopyTo(palette.AsSpan(start * 3));
+          position += count * 3;
+        } else if ((header & 0x40) != 0) {
           var bytes = this._paletteSize * 3;
           if (data.Length - position <= bytes)
             throw new InvalidDataException("Truncated KMVC palette update.");
@@ -89,21 +99,25 @@ public sealed class KmvcVideoDecoder : IVideoCodecDecoder<KmvcVideoDecoder> {
           position += bytes;
         }
 
-        if (data[position++] != 8)
-          throw new NotSupportedException("KMVC supports 8x8 root blocks only.");
+        var rootSize = data[position++];
+        if (rootSize is not (8 or 16))
+          throw new NotSupportedException("KMVC supports 8x8 and 16x16 root blocks only.");
         switch (method) {
           case 0:
-          case 1:
-            if (position != data.Length)
-              throw new NotSupportedException("Legacy KMVC method 1 block coding is not supported.");
+          case 1 when position == data.Length && !legacyIntra:
             break;
+          case 1:
+          case 2:
           case 3:
           case 4:
             var current = new byte[_CANVAS_SIZE];
             var reader = new PacketReader(data[position..]);
-            for (var y = 0; y < this._height; y += 8)
-              for (var x = 0; x < this._width; x += 8)
-                _DecodeBlock(ref reader, current, this._previous, x, y, 8, method == 4);
+            for (var y = 0; y < this._height; y += rootSize)
+              for (var x = 0; x < this._width; x += rootSize)
+                if (method is 1 or 2)
+                  _DecodeLegacyBlock(ref reader, current, this._previous, x, y, rootSize, method == 2);
+                else
+                  _DecodeBlock(ref reader, current, this._previous, x, y, rootSize, rootSize, method == 4);
             this._previous = current;
             break;
           default:
@@ -123,7 +137,7 @@ public sealed class KmvcVideoDecoder : IVideoCodecDecoder<KmvcVideoDecoder> {
     return true;
   }
 
-  private static void _DecodeBlock(ref PacketReader reader, byte[] current, byte[] previous, int x, int y, int size, bool inter) {
+  private static void _DecodeBlock(ref PacketReader reader, byte[] current, byte[] previous, int x, int y, int size, int rootSize, bool inter) {
     if (reader.Bit()) {
       if (size == 2) {
         for (var dy = 0; dy < 2; ++dy)
@@ -132,15 +146,15 @@ public sealed class KmvcVideoDecoder : IVideoCodecDecoder<KmvcVideoDecoder> {
       } else {
         var half = size / 2;
         for (var child = 0; child < 4; ++child)
-          _DecodeBlock(ref reader, current, previous, x + (child & 1) * half, y + (child >> 1) * half, half, inter);
+          _DecodeBlock(ref reader, current, previous, x + (child & 1) * half, y + (child >> 1) * half, half, rootSize, inter);
       }
       return;
     }
 
-    if ((inter || size != 8) && reader.Bit()) {
+    if ((inter || size != rootSize) && reader.Bit()) {
       var mx = 0;
       var my = 0;
-      if (size != 8) {
+      if (size != rootSize) {
         var vector = reader.Byte();
         mx = inter ? (vector & 15) - 8 : -(vector & 15);
         my = inter ? (vector >> 4) - 8 : -(vector >> 4);
@@ -159,6 +173,26 @@ public sealed class KmvcVideoDecoder : IVideoCodecDecoder<KmvcVideoDecoder> {
     for (var dy = 0; dy < size; ++dy)
       for (var dx = 0; dx < size; ++dx)
         current[_Address(x + dx, y + dy)] = color;
+  }
+
+  // Historical method 1/2 grammar from MultimediaWiki; unlike modern coding, it descends to
+  // individual pixels and has no offset vectors. The previous picture is used only by method 2.
+  private static void _DecodeLegacyBlock(ref PacketReader reader, byte[] current, byte[] previous,
+    int x, int y, int size, bool inter) {
+    if (size > 1 && reader.Bit()) {
+      var half = size / 2;
+      for (var child = 0; child < 4; ++child)
+        _DecodeLegacyBlock(ref reader, current, previous, x + (child & 1) * half, y + (child >> 1) * half, half, inter);
+      return;
+    }
+
+    var copy = inter && size > 1 && !reader.Bit();
+    var color = copy ? (byte)0 : reader.Byte();
+    for (var dy = 0; dy < size; ++dy)
+      for (var dx = 0; dx < size; ++dx) {
+        var address = _Address(x + dx, y + dy);
+        current[address] = copy ? previous[address] : color;
+      }
   }
 
   private static int _Address(int x, int y) => Math.Clamp(x + y * _STRIDE, 0, _CANVAS_SIZE - 1);
