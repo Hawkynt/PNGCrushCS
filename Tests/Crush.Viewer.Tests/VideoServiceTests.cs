@@ -49,6 +49,66 @@ public sealed class VideoServiceTests {
     => VideoFormatRegistry.DecodeFrames(new FileInfo(file.FullName)).Select(static f => f.Image.ToRgb24()).ToList();
 
   [Test]
+  public void HighlanderFmvOpensStepsRemuxesAndConvertsInViewer() {
+    using var scratch = new ScratchFolder("highlander-fmv");
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("HLFM"),
+      Width = 320, Height = 240, TimeBase = new(2, 25), FrameRate = new(25, 2),
+    };
+    var audio = new MediaStreamInfo {
+      Index = 1, Kind = MediaStreamKind.Audio, Codec = new CodecTag(1),
+      SampleRate = 22050, Channels = 1, BitsPerSample = 8, TimeBase = new(1, 22050),
+    };
+    var samples = new byte[] { 0, 128, 255 };
+    var data = VideoFormatRegistry.Mux(VideoFormat.HighlanderFmv, [stream, audio], [
+      new CodedPacket(0, SolidFrame(1), 0, 0, 1, true),
+      new CodedPacket(1, samples, 0, 0, 3, true),
+      new CodedPacket(0, SolidFrame(2), 1, 1, 1, true),
+    ]);
+    var source = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.fmv"));
+    File.WriteAllBytes(source.FullName, data);
+    var video = VideoService.Open(source)!;
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video.FrameCount, Is.EqualTo(2));
+    Assert.That(video.FramesPerSecond, Is.EqualTo(12.5));
+    Assert.That(video.Frame(1)!.ToRgb24().Take(3), Is.EqualTo(new byte[] { 0, 130, 0 }));
+    Assert.That(video.Frame(0)!.ToRgb24().Take(3), Is.EqualTo(new byte[] { 0, 0, 130 }));
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.fmv"));
+    var remux = VideoService.Convert(source, VideoFormat.HighlanderFmv, null, copy, overwrite: false);
+    Assert.That(remux.Succeeded, Is.True, remux.Message);
+    Assert.That(File.ReadAllBytes(copy.FullName), Is.EqualTo(data));
+
+    var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
+    var conversion = VideoService.Convert(source, VideoFormat.Avi, CodecTag.FromCharacters("HFYU"), avi, overwrite: false);
+    Assert.That(conversion.Succeeded, Is.True, conversion.Message);
+    Assert.That(_Frames(avi), Is.EqualTo(_Frames(source)));
+    var converted = File.ReadAllBytes(avi.FullName);
+    Assert.That(VideoFormatRegistry.ReadStreams(converted).Any(s => s.Kind == MediaStreamKind.Audio), Is.True);
+    Assert.That(VideoFormatRegistry.ReadPackets(converted, 1).SelectMany(p => p.Data.ToArray()), Is.EqualTo(samples));
+
+    static byte[] SolidFrame(byte color) {
+      // Mode 0 fills each 4x4 block. Two literal-only history layers are legal intra coding.
+      var commands = new byte[9600];
+      for (var i = 1; i < commands.Length; i += 2)
+        commands[i] = color;
+      var packed = Literals(Literals(commands));
+      var payload = new byte[packed.Length + 4];
+      System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(payload, (uint)packed.Length);
+      packed.CopyTo(payload, 4);
+      return payload;
+    }
+
+    static byte[] Literals(byte[] input) {
+      var output = new List<byte>();
+      for (var at = 0; at < input.Length; at += 8) {
+        output.Add(0);
+        output.AddRange(input.Skip(at).Take(8));
+      }
+      return output.ToArray();
+    }
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {

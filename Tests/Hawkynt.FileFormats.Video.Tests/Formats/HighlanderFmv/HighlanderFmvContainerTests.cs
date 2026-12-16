@@ -45,6 +45,8 @@ public sealed class HighlanderFmvContainerTests {
     Assert.That(streams[1].SampleRate, Is.EqualTo(22050));
     Assert.That(streams[1].Channels, Is.EqualTo(1));
     Assert.That(streams[1].BitsPerSample, Is.EqualTo(8));
+    Assert.That(streams[1].Codec, Is.EqualTo(new CodecTag(1)));
+    Assert.That(streams[1].CodecPrivateData.ToArray(), Is.EqualTo(new byte[] { 1, 0, 1, 0, 0x22, 0x56, 0, 0, 0x22, 0x56, 0, 0, 1, 0, 8, 0 }));
     var packets = HighlanderFmvContainer.ReadPackets(container).ToArray();
     Assert.That(packets.Select(p => p.StreamIndex), Is.EqualTo(new[] { 1, 0, 1, 0 }));
     Assert.That(packets.Select(p => p.PresentationTimestamp), Is.EqualTo(new long?[] { 0, 0, 3, 1 }));

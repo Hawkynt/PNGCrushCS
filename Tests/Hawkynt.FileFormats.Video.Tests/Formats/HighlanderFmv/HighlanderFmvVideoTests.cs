@@ -83,7 +83,7 @@ public sealed class HighlanderFmvVideoTests {
   [Category("Unit")]
   public void MuxedLegalPicturesAndPcmDecodeAndRemux() {
     var audio = new MediaStreamInfo {
-      Index = 1, Kind = MediaStreamKind.Audio, Codec = CodecTag.FromCharacters("AUD1"),
+      Index = 1, Kind = MediaStreamKind.Audio, Codec = new CodecTag(1),
       CodecId = "pcm_u8", SampleRate = 22050, Channels = 1, BitsPerSample = 8, TimeBase = new(1, 22050),
     };
     var data = VideoFormatRegistry.Mux(VideoFormat.HighlanderFmv, [_Stream, audio], [
