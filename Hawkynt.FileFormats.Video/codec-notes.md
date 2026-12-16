@@ -6124,3 +6124,8 @@ Container-only support reuses the MOV atom and sample-table reader. The April 20
 ### Stargunner packed FLC (PGBP)
 
 See the [wrapper specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/game-flic-variants.md). Rung 2: the GPL-3.0 Camoto implementation and ModdingWiki wire description establish the byte-pair envelope; the inner stream uses the existing FLIC reader. Constructed packet and picture comparisons only; no external oracle or real game sample was run. No new muxer is claimed.
+
+
+### Origin FORM/FLIC (Ultima VII)
+
+Rung 2: [Exult's IFF technical notes](https://github.com/exult/exult/blob/master/docs/u7tech.txt) and GPL-2.0-or-later FLIC loader establish the named-object envelope independently of NihAV. The [wrapper specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/game-flic-variants.md) exposes each animation independently using the existing FLIC reader and retains non-FLIC object bytes. Constructed fixtures only; actual cutscene order, speech interpretation, game timing and real samples are not verified. No archive writer is claimed.
