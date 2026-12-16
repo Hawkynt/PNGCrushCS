@@ -1,0 +1,13 @@
+FFmpeg libavformat/smush.c
+https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/smush.c
+Reference revision blob: 587125dbc0c773c1d836260a5fc2d9ed5055b0b0
+Copyright (c) 2006 Cyril Zorin
+
+Licensed under the GNU Lesser General Public License, version 2.1 or
+(at your option) any later version. The managed demuxer adapts the packet
+mapping and header interpretation into this repository's LGPL-3.0-or-later
+container API. See https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
+and the repository license.
+
+The wire format was cross-checked against the SAN and SANM pages of
+MultimediaWiki. No decoder code or native dependency is included.
