@@ -85,6 +85,22 @@ public sealed class MgifContainerTests {
   }
 
   [Test]
+  public void DifferentialAudio_AccumulatesPerChannelAcrossPacketsWithWraparound() {
+    var file = _File(_Block(_Chunk(4, [1, 2, 1, 2])), _Block(_Chunk(4, [1, 2])));
+    BinaryPrimitives.WriteInt16LittleEndian(file.AsSpan(21), 20000);
+    BinaryPrimitives.WriteInt16LittleEndian(file.AsSpan(23), -100);
+    var container = MgifContainer.FromBytes(file);
+    var stream = MgifContainer.Streams(container)[1];
+    var decoder = FileFormat.Codecs.MgifAudioDecoder.Create(stream);
+    var packets = MgifContainer.ReadPackets(container).Where(p => p.StreamIndex == 1).ToArray();
+    Assert.That(packets[0].PresentationTimestamp, Is.Zero);
+    Assert.That(packets[0].Duration, Is.EqualTo(2));
+    Assert.That(packets[1].PresentationTimestamp, Is.EqualTo(2));
+    Assert.That(decoder.Decode(packets[0]), Is.EqualTo(new short[] { 20000, -100, -25536, -200 }));
+    Assert.That(decoder.Decode(packets[1]), Is.EqualTo(new short[] { -5536, -300 }));
+  }
+
+  [Test]
   public void MismatchedAudio_IsRefusedRatherThanDropped() {
     var container = MgifContainer.FromBytes(_File(_Block(_Chunk(4, [1, 2]))));
     var streams = MgifContainer.Streams(container);
