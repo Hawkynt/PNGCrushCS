@@ -94,6 +94,15 @@ public sealed class AmvWriter : IVideoContainerWriter<AmvWriter> {
         AmvContainer.AudioSamples(packet.Data.Span) != this._samples))
       throw new NotSupportedException("AMV requires a fixed audio block matching the video frame period.");
 
+    var expected = packet.StreamIndex == 0 ? this._videoCount : this._audioCount;
+    var duration = packet.StreamIndex == 0 ? 1 : this._samples;
+    if ((packet.PresentationTimestamp is { } pts && pts != expected) ||
+        (packet.DecodeTimestamp is { } dts && dts != expected) ||
+        (packet.Duration is { } length && length != duration))
+      throw new NotSupportedException("AMV cannot represent explicit timestamp gaps, reordered packets or conflicting durations.");
+    if (!packet.ContainerPrivateData.IsEmpty || packet.FragmentOffsets is { Count: > 1 })
+      throw new NotSupportedException("AMV cannot represent packet-private data or fragmented packets.");
+
     if (this._next != packet.StreamIndex) {
       if (this._next == 1)
         this._Write(1, this._silence);
@@ -102,10 +111,6 @@ public sealed class AmvWriter : IVideoContainerWriter<AmvWriter> {
       else
         throw new NotSupportedException("AMV cannot start with audio before the first video frame.");
     }
-    var expected = packet.StreamIndex == 0 ? this._videoCount : this._audioCount;
-    if ((packet.PresentationTimestamp is { } pts && pts != expected) ||
-        (packet.DecodeTimestamp is { } dts && dts != expected))
-      throw new NotSupportedException("AMV cannot represent explicit timestamp gaps or reordered packets.");
     this._Write(packet.StreamIndex, packet.Data.Span);
     if (packet.StreamIndex == 0)
       this._lastVideo = packet.Data.ToArray();
