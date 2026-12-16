@@ -1,5 +1,6 @@
 using System;
 using FileFormat.Core;
+using FileFormat.Dng;
 
 namespace Crush.Viewer;
 
@@ -10,6 +11,17 @@ namespace Crush.Viewer;
 /// </remarks>
 internal static partial class ImageBridge {
 
+  /// <summary>Develops a Bayer mosaic for display without changing the original sensor samples.</summary>
+  /// <remarks>Reuse the in-memory DNG sensor renderer with its neutral full-range calibration.
+  /// No DNG file is written; callers that export sensor data retain the original mosaic.</remarks>
+  internal static RawImage DevelopForDisplay(RawImage source) {
+    if (source.Format != PixelFormat.Cfa16)
+      return source;
+    if (source.CfaInfo == null || !source.HasEnoughPixelData)
+      throw new InvalidOperationException("A CFA picture needs its Bayer phase, precision and complete samples.");
+    return DngFile.ToRawImage(DngFile.FromRawImage(source));
+  }
+
   /// <summary>Packs a picture into the toolkit's 0xAARRGGBB layout.</summary>
   /// <remarks>
   /// The layouts decoders hand out most — 24-bit RGB, 8-bit grey, 32-bit BGRA and RGBA — are packed
@@ -19,6 +31,7 @@ internal static partial class ImageBridge {
   /// to show it.
   /// </remarks>
   internal static int[] ToArgb(RawImage source) {
+    source = DevelopForDisplay(source);
     var width = source.Width;
     var height = source.Height;
     var argb = new int[width * height];
@@ -67,6 +80,7 @@ internal static partial class ImageBridge {
   /// to 96 throws away so much that detailed images all collapse to the same noise.
   /// </remarks>
   internal static int[] ToThumbnailArgb(RawImage source, int edge) {
+    source = DevelopForDisplay(source);
     var result = new int[edge * edge];
     if (source.Width < 1 || source.Height < 1)
       return result;

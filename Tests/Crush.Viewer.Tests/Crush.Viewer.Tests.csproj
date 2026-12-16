@@ -59,7 +59,6 @@
     <Compile Include="..\..\Crush.Viewer\ViewerLaunchOptions.cs" Link="Viewer\ViewerLaunchOptions.cs" />
     <Compile Include="..\..\Crush.Viewer\WindowCapture.cs" Link="Viewer\WindowCapture.cs" />
     <Compile Include="..\..\Crush.Viewer\ExifPeek.cs" Link="Viewer\ExifPeek.cs" />
-    <Compile Include="..\..\Crush.Viewer\ImageBridge.Pixels.cs" Link="Viewer\ImageBridge.Pixels.cs" />
     <Compile Include="..\..\Crush.Viewer\PictureLoader.cs" Link="Viewer\PictureLoader.cs" />
     <Compile Include="..\..\Crush.Viewer\MemoryBudget.cs" Link="Viewer\MemoryBudget.cs" />
     <Compile Include="..\..\Crush.Viewer\PixelScaler.cs" Link="Viewer\PixelScaler.cs" />
