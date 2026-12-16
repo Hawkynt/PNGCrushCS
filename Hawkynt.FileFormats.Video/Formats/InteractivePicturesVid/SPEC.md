@@ -29,6 +29,12 @@ Video stream 0 uses tag `IVD ` and codec id `ivd`, a frame-index time base, 8-bi
 
 The packet-copy writer accepts this representation only, preserves unknown header fields and palette bytes, regenerates frame count and sizes and refuses out-of-order timestamps, unexpected streams, oversized chunks and unsupported metadata. It is not a picture encoder. The format is a legacy playback format and no new-picture encoder is claimed.
 
+## Documented picture subset
+
+The picture decoder supports complete 8x8 raw tiles (opcode 00, 64 row-major palette indices) and solid tiles (opcode FF, one index). Tiles are traversed left to right and top to bottom. Geometry that is not a whole number of tiles is refused. Palette RGB components are expanded from six bits by bit replication; the initial palette occupies the low entries, and the frame-local update replaces the highest entries. Unstated entries begin black. The scan order and expansion are conventional interpretations, not independently verified.
+
+Other documented opcodes (01–10, 80, 81, FB, FD) are refused by name until their scan tables, mask order and indexing are established. Unknown opcodes are also refused. No picture encoder is provided.
+
 ## Observable behaviour
 
 - Given a valid header and two frames, when demuxing, then dimensions, rate, initial palette, audio payload and frame-associated palette updates are preserved.
@@ -37,6 +43,9 @@ The packet-copy writer accepts this representation only, preserves unknown heade
 - Given a wrong magic, implausible dimensions, invalid palette length or audio without a declared rate, then the reader rejects it.
 - Given an unknown tile opcode, the demuxer preserves its bytes; decoding is a separate concern.
 
+- Given a raw tile and a solid tile with a high-palette update, when decoding, then each picture uses the palette in force on that frame.
+- Given unsupported tile coding or a truncated raw tile, then decoding fails explicitly rather than inventing pixels.
+
 ## Unverified
 
-Real files, NihAV output, precise PCM coding and sample timestamps, keyframe classification, pixel reconstruction (including the sixteen RLE scans and mask ordering), native game playback and viewer conversion remain unverified/unsupported. Do not remove the missing-format tracking entry until the remaining scope is addressed.
+Real files, NihAV output, precise PCM coding and sample timestamps, keyframe classification, the raw/solid picture subset's exact pixel reconstruction, other tile opcodes (including the sixteen RLE scans and mask ordering), native game playback and viewer conversion remain unverified/unsupported. Do not remove the missing-format tracking entry until the remaining scope is addressed.
