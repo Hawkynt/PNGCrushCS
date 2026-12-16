@@ -148,6 +148,41 @@ public sealed class AsconHeaderTests {
     Assert.Throws<InvalidDataException>(() => AsconIndex.Read(bytes, 100, audio: true));
   }
 
+  [Test]
+  [Category("Unit")]
+  public void GivenBoundedPalt_WhenParsed_ThenPaletteAndLookupBytesArePreservedWithoutCopying() {
+    var bytes = new byte[784 + 32768];
+    "PALT"u8.CopyTo(bytes);
+    bytes[16] = 63;
+    bytes[783] = 42;
+    bytes[784] = 123;
+    bytes[^1] = 255;
+    var palette = AsconPalette.Parse(bytes);
+    Assert.Multiple(() => {
+      Assert.That(palette.Palette.Length, Is.EqualTo(768));
+      Assert.That(palette.Palette.Span[0], Is.EqualTo(63));
+      Assert.That(palette.Palette.Span[^1], Is.EqualTo(42));
+      Assert.That(palette.LookupTable.Length, Is.EqualTo(32768));
+      Assert.That(palette.LookupTable.Span[0], Is.EqualTo(123));
+      Assert.That(palette.LookupTable.Span[^1], Is.EqualTo(255));
+    });
+    bytes[16] = 17;
+    bytes[784] = 19;
+    Assert.That(palette.Palette.Span[0], Is.EqualTo(17));
+    Assert.That(palette.LookupTable.Span[0], Is.EqualTo(19));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenShortOrWrongPalt_WhenParsed_ThenRefuseWithoutReadingBeyondChunk() {
+    var bytes = new byte[784];
+    "PALT"u8.CopyTo(bytes);
+    Assert.Throws<InvalidDataException>(() => AsconPalette.Parse(bytes.AsMemory(0, 783)));
+    Assert.That(AsconPalette.Parse(bytes).LookupTable.IsEmpty, Is.True);
+    bytes[0] ^= 1;
+    Assert.Throws<InvalidDataException>(() => AsconPalette.Parse(bytes));
+  }
+
   private static byte[] _FileHeader() {
     var bytes = new byte[68];
     "AN15"u8.CopyTo(bytes);
