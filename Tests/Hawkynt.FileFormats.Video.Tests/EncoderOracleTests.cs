@@ -907,6 +907,59 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  // A real DMV sample and na_game_tool are not distributed with the test suite.
+  [Test]
+  [Category("ExternalTool")]
+  public void DmvPacketCopyIsAcceptedByNihav() {
+    var executable = Environment.GetEnvironmentVariable("NIHAV_GAME_TOOL");
+    var sample = Environment.GetEnvironmentVariable("DMV_SAMPLE");
+    if (string.IsNullOrWhiteSpace(executable) || string.IsNullOrWhiteSpace(sample) || !File.Exists(sample))
+      Assert.Inconclusive("Set NIHAV_GAME_TOOL and DMV_SAMPLE to an installed na_game_tool and a real DMV file.");
+
+    var directory = Directory.CreateTempSubdirectory("dmvoracle");
+    try {
+      var original = File.ReadAllBytes(sample!);
+      var container = FileFormat.Dmv.DmvContainer.FromBytes(original);
+      var copied = VideoIO.Mux<FileFormat.Dmv.DmvWriter>(
+        FileFormat.Dmv.DmvContainer.Streams(container), FileFormat.Dmv.DmvContainer.ReadPackets(container));
+      var remux = Path.Combine(directory.FullName, "copy.dmv");
+      File.WriteAllBytes(remux, copied);
+
+      var originalAvi = Path.Combine(directory.FullName, "original.avi");
+      var copiedAvi = Path.Combine(directory.FullName, "copy.avi");
+      _Convert(sample!, originalAvi);
+      _Convert(remux, copiedAvi);
+
+      var before = AviContainer.FromFile(new FileInfo(originalAvi));
+      var after = AviContainer.FromFile(new FileInfo(copiedAvi));
+      var beforeStreams = AviContainer.Streams(before);
+      var afterStreams = AviContainer.Streams(after);
+      Assert.That(afterStreams.Select(s => (s.Kind, s.Codec, s.Width, s.Height, s.FrameRate, s.SampleRate, s.Channels, s.BitsPerSample)),
+        Is.EqualTo(beforeStreams.Select(s => (s.Kind, s.Codec, s.Width, s.Height, s.FrameRate, s.SampleRate, s.Channels, s.BitsPerSample))));
+      var beforePackets = AviContainer.ReadPackets(before).ToArray();
+      var afterPackets = AviContainer.ReadPackets(after).ToArray();
+      Assert.That(beforePackets, Is.Not.Empty);
+      Assert.That(afterPackets.Select(p => (p.StreamIndex, p.PresentationTimestamp, p.Duration)),
+        Is.EqualTo(beforePackets.Select(p => (p.StreamIndex, p.PresentationTimestamp, p.Duration))));
+      Assert.That(afterPackets.Select(p => p.Data.ToArray()), Is.EqualTo(beforePackets.Select(p => p.Data.ToArray())));
+    } finally {
+      directory.Delete(recursive: true);
+    }
+
+    void _Convert(string input, string output) {
+      var start = new ProcessStartInfo(executable!) { UseShellExecute = false };
+      foreach (var argument in new[] { "-f", "dmv", input, output })
+        start.ArgumentList.Add(argument);
+      using var process = Process.Start(start)!;
+      if (!process.WaitForExit(120000)) {
+        process.Kill(entireProcessTree: true);
+        Assert.Fail("na_game_tool timed out.");
+      }
+      Assert.That(process.ExitCode, Is.Zero, "na_game_tool refused the DMV input.");
+      Assert.That(File.Exists(output), Is.True);
+    }
+  }
+
   // FFmpeg does not demux DPG itself. Judge the extracted elementary streams rather than
   // claiming a container oracle; the wire header is tested independently in DpgContainerTests.
   [Test]
