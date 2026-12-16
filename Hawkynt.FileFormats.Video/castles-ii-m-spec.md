@@ -26,3 +26,9 @@ A packet-copy writer accepts exactly that stream, including its original two pri
 ## Unverified
 
 No redistributable real sample was located. The NihAV archive could not be retrieved here, and its executable has not been run. Verify byte order, length semantics, timing, tile order and palette expansion against original game media and na_game_tool before treating this profile as conformance-tested. An optional external test accepts the `NA_GAME_TOOL` executable path and uses FFmpeg to check two uniform frames plus a skip-dependent repeat from a constructed film; it checks frame count and grayscale endpoints, not an exact palette mapping. Keep the missing-format tracking item until that evidence and picture/viewer integration exist.
+
+## Running the external checks
+
+Set `NA_GAME_TOOL` to the independently built na_game_tool executable and `FFMPEG` to FFmpeg if it is not on PATH. Set `CASTLES_M_SAMPLE` to a legally obtained original .M file. Run the tests matching CastlesMFixtureIsReadableByNihav and CastlesMOriginalSampleRoundTripsThroughNihav. The latter requires exactly one signature claim, compares declared dimensions and packet count with the oracle's output, reproduces the input byte for byte, and compares the oracle's RGB24 output from original and remuxed files. It also checks that a cut inside the last nonempty packet exposes the preceding packets unchanged before reporting truncation. No game assets are redistributed.
+
+If a real sample rejects the provisional framing, correct the specification and packet reader/writer together rather than accepting a self-round-trip as evidence. The two public NihAV library mirrors inspected did not contain the separate game tool implementation; the published 0.6.0 and 0.4.0 archives were inaccessible. The two source reports establish the tile opcode ranges and intensity endpoints but not the exact pixel traversal or intermediate palette values.
