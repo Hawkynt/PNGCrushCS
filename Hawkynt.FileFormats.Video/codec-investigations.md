@@ -3861,3 +3861,9 @@ independent output. Only then implement a managed decoder and derive a compatibl
 oracle tests. MOV/QuickTime sample-description conventions, empty/repeat packets, malformed
 bitstreams, seeking, encoder interoperability and Viewer playback/conversion remain unverified.
 The missing-format entry must remain until the codec actually exists.
+
+## Ascon animation (AN15) — issue #1195
+
+[MultimediaWiki](https://wiki.multimedia.cx/index.php/Ascorn_animation) and the [reverse engineer's notes](https://codecs.multimedia.cx/2025/01/this-month-in-na_game_tool/) establish the header fields, modes 2/3/4/16, PCM and palette lookup data. No licence-compatible implementation was located. The GPL-3.0 [na_game_tool](https://nihav.org/game_tool.html) is the intended independent oracle; neither its 0.6.0 nor its 0.3.0 archive could be retrieved, and no redistributable standalone sample was located. No external implementation code was reused.
+
+The published AN15 header declares 64 but lists bytes through offset 67; the meaning of the outer chunk sizes (particularly BPTR/SPTR) and exact termination/padding remain unverified. [The field specification](ascon-animation-spec.md) and internal parsers cover the documented AN15, BILD, SAMP and index fields, with synthetic bounds and geometry tests. This is not a registered container, a decoder or a writer. Do not remove the missing-format entry or claim oracle conformance until packet framing, palette state, all picture modes and the fixture writer are validated against independent data. The API reference is generated and has no new public members to document.
