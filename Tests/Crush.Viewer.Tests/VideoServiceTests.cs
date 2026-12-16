@@ -50,6 +50,45 @@ public sealed class VideoServiceTests {
     => VideoFormatRegistry.DecodeFrames(new FileInfo(file.FullName)).Select(static f => f.Image.ToRgb24()).ToList();
 
   [Test]
+  public void LzaOpensStepsAndConvertsButIsNotAnOutputFormat() {
+    using var scratch = new ScratchFolder("video-lza");
+    var header = new byte[17];
+    "LZANIM"u8.CopyTo(header);
+    header[6] = 2;
+    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(7), 3);
+    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(9), 4);
+    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(11), 2);
+    BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(13), 40);
+    var palette = new byte[771];
+    palette[0] = 2;
+    palette[1] = 1;
+    palette[6] = 63;
+    byte[] image = [1, 1, 0, 0, 0, 1, 12, 0, 0, 0, 8, 1, 1, 1, 1, 1, 1, 1, 1, 33, 0, 0];
+    byte[] delta = [1, 1, 0, 1, 0, 2, 6, 0, 0, 0, 0, 4, 0, 0, 0, 0];
+    var source = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.lza"));
+    File.WriteAllBytes(source.FullName, [.. header, .. palette, .. image, .. delta]);
+
+    var opened = VideoService.Open(source);
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened!.FrameCount, Is.EqualTo(3));
+    Assert.That(opened.FramesPerSecond, Is.EqualTo(25).Within(0.001));
+    byte[] red = [255, 0, 0];
+    var black = new byte[24];
+    var full = Enumerable.Range(0, 8).SelectMany(_ => red).ToArray();
+    var half = full.ToArray();
+    Array.Clear(half, 12, 12);
+    Assert.That(opened.Frame(2)!.ToRgb24(), Is.EqualTo(half));
+    Assert.That(opened.Frame(0)!.ToRgb24(), Is.EqualTo(black));
+    Assert.That(opened.Frame(1)!.ToRgb24(), Is.EqualTo(full));
+    Assert.That(VideoService.WritableContainers.Select(c => c.Format), Does.Not.Contain(VideoFormat.Lza));
+
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.avi"));
+    var converted = VideoService.Convert(source, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), target, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    Assert.That(_Frames(target), Is.EqualTo(new[] { black, full, half }));
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
