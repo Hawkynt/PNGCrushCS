@@ -129,7 +129,17 @@ public sealed class BethsoftVidContainer : IVideoContainerReader<BethsoftVidCont
     var rate = DefaultRate;
     var video = false;
     var audio = false;
-    foreach (var block in container._Blocks()) {
+    using var blocks = container._Blocks().GetEnumerator();
+    while (true) {
+      // Stream discovery must not hide complete earlier packets in a damaged silent clip.
+      // The packet walk itself still reports the error at the damaged block.
+      try {
+        if (!blocks.MoveNext())
+          break;
+      } catch (InvalidDataException) when (result.Count > 0) {
+        break;
+      }
+      var block = blocks.Current;
       if (block.Type == 0x7c)
         rate = Rate(container._data.Span[block.Start + 3]);
       if (block.Type is 0x7c or 0x7d && !audio) {
