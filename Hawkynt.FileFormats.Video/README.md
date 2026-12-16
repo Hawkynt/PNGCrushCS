@@ -86,6 +86,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [Flashpoint Noctropolis VID](https://wiki.multimedia.cx/index.php/Noctropolis_VID) | `NoctropolisVid` | `.vid` | ✅ | — | — | [Format specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/NoctropolisVid/SPEC.md) |
 | [Gunmetal SBV](https://wiki.multimedia.cx/index.php/Gunmetal_SBV) | `Sbv` | `.sbv` | ✅ | ✅ | none | [SBV0 format notes](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Sbv/SPEC.md) |
 | [ICOM video](https://wiki.multimedia.cx/index.php/ICOM_video) | `Imv` | `.imv` | ✅ | — | — | [Measured VIS profile and limitations](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Imv/IMV-SPEC.md) |
+| [Ikarion MVI1 / MVI2](https://wiki.multimedia.cx/index.php/Ikarion_MVI) | `IkarionMvi` | `.mvi` | ✅ | — | — | [Framing subset and refusals](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/IkarionMvi/SPEC.md) |
 | [H.264 Annex B byte stream](https://en.wikipedia.org/wiki/Advanced_Video_Coding) | `H264Video` | `.264`, `.h264`, `.avc`, `.x264` | ✅ | ✅ | none | [ITU-T H.264](https://www.itu.int/rec/T-REC-H.264) |
 | [H.265 / HEVC Annex B byte stream](https://en.wikipedia.org/wiki/High_Efficiency_Video_Coding) | `H265Video` | `.265`, `.h265`, `.hevc`, `.x265` | ✅ | ✅ | none | [ITU-T H.265](https://www.itu.int/rec/T-REC-H.265) |
 | [H.266 / VVC Annex B byte stream](https://en.wikipedia.org/wiki/Versatile_Video_Coding) | `VvcVideo` | `.vvc`, `.266`, `.h266` | ✅ | ✅ | none | [ITU-T H.266](https://www.itu.int/rec/T-REC-H.266) |
@@ -675,6 +676,8 @@ IMD is read-only as specified in #1216. Headered IMD exposes opaque video packet
 ### Demux without decoding
 
 Data East Sega CD FMV exposes opaque tile/palette and sign/magnitude PCM packets; packet-copy muxing is limited to the four documented record layouts. The picture decoder handles raw and documented sarc20 tokens; unresolved modes, game authoring and real-file oracle verification remain unsupported or unverified. RF5C164 linear PCM8 conversion is available separately; loop markers are refused and original PCM packets are kept for exact remuxing. Unmarked Cobra Command detection is heuristic.
+
+Ikarion MVI is read-only as specified in [#1284](https://github.com/Hawkynt/PNGCrushCS/issues/1284). The reader handles MVI1 0x0302/0x0310 audio-free framing and MVI2 0x0101 combined frame records. MVI1 interleaved/prebuffered audio is refused; MVI2 ADPCM remains embedded, not a separately demuxed stream. LZ77/palette and VQ decoding, independent audio, playback, muxing and oracle verification remain unsupported.
 
 ```csharp
 var data = File.ReadAllBytes("movie.avi");
