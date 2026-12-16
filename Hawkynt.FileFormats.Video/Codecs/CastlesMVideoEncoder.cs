@@ -61,6 +61,8 @@ public sealed class CastlesMVideoEncoder : IVideoCodecEncoder<CastlesMVideoEncod
     if (frame.Width != this._stream.Width || frame.Height != this._stream.Height)
       throw new InvalidDataException(
         $"Castles II M fixture geometry is fixed at {this._stream.Width}x{this._stream.Height}; received {frame.Width}x{frame.Height}.");
+    if (!frame.HasEnoughPixelData)
+      throw new InvalidDataException("The Castles II M source picture does not contain enough pixel data.");
 
     var gray = frame.Format == PixelFormat.Gray8 ? frame : FastRawImageConverter.Convert(frame, PixelFormat.Gray8);
     var payload = CastlesMTileCodec.EncodeIntra(gray);
