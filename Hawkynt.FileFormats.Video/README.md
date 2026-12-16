@@ -123,7 +123,7 @@ the size that went in.
 
 
 
-CUP (`Cup`, [#1281](https://github.com/Hawkynt/PNGCrushCS/issues/1281)) preserves original playback blocks, palettes, RATE changes, sound bank and commands through same-format packet copy. TRLE/SRLE/Tri-LZ and palette decoding are implemented for the documented modes. The reader also exposes native mono unsigned PCM effects (raw and TALK) without executing their playback commands. WRLE, explicit FRAM types, sound-effect scheduling/mixing, game commands and new encoding are not supported; Viewer playback, real samples and NihAV output remain unverified. No index is defined.
+CUP (`Cup`, [#1281](https://github.com/Hawkynt/PNGCrushCS/issues/1281)) preserves original playback blocks, palettes, RATE changes, sound bank and commands through same-format packet copy. TRLE/SRLE/Tri-LZ and palette decoding are implemented for the documented modes. The reader also exposes native mono unsigned PCM effects (raw and TALK) without executing their playback commands. The separate offline audio renderer schedules up to eight voices, including restart, loop and stop, and yields signed mono PCM with deterministic integer-phase resampling. WRLE, explicit FRAM types, game scripting, sound waits, device-exact mixing and new encoding are not supported; Viewer playback, real samples and NihAV output remain unverified. No index is defined.
 
 ### Codec support
 
