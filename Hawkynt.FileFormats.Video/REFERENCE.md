@@ -11583,3 +11583,20 @@ Writes coded packets into one container and returns the finished file.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
+
+### Namespace `FileFormat.Dmv`
+
+#### `DmvContainer`
+
+Implements `IVideoContainerReader<DmvContainer>`. Demuxes complete fixed-size DMV blocks as an opaque pair-of-pictures region followed by an opaque audio region. No signature, verified timing or dimensions are available.
+
+| Member | Description |
+| --- | --- |
+| `FromBytes`, `FromSpan`, `FromFile` | Open data for lazy block walking. |
+| `Streams`, `Metadata` | Identify the two opaque streams. |
+| `ReadPackets` | Preserve both regions exactly; report incomplete blocks during enumeration. |
+| `MatchesSignature` | No positive byte signature. |
+
+#### `DmvWriter`
+
+Implements `IVideoContainerWriter<DmvWriter>`. `Create`, `WritePacket` and `Finish` accept only complete alternating DMV regions. Packet copy only; no external verification. [Wire specification and evidence limits](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Dmv/SPEC.md).
