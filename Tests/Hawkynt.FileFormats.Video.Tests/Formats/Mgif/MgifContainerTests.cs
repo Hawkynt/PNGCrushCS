@@ -1,5 +1,6 @@
 using System;
 using System.Buffers.Binary;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using FileFormat.Core;
@@ -83,6 +84,72 @@ public sealed class MgifContainerTests {
     var decoder = FileFormat.Codecs.MgifVideoDecoder.Create(MgifContainer.Streams(container)[0]);
     Assert.That(decoder.TryDecode(MgifContainer.ReadPackets(container).Single(), out var frame), Is.True);
     Assert.That(frame.ToRgb24(), Is.EqualTo(Enumerable.Range(0, 57600 * 3).Select(i => (byte)(i % 3 == 0 ? 255 : 0)).ToArray()));
+  }
+
+  [Test]
+  public void LzwFullPicture_CrossesEveryCodeWidthAndResetsAtFourteenBits() {
+    // Independent wire schedule: the first 254 literals use 9 bits, then 512 use
+    // 10 bits, 1024 use 11, 2048 use 12 and 4096 use 13. Each group stops
+    // below dictionary capacity, with a 14-bit clear (or end) code.
+    var bytes = new List<byte>();
+    uint pending = 0;
+    var bits = 0;
+    void Write(int code, int width) {
+      pending |= (uint)code << bits;
+      bits += width;
+      while (bits >= 8) {
+        bytes.Add((byte)pending);
+        pending >>= 8;
+        bits -= 8;
+      }
+    }
+
+    for (var group = 0; group < 4; ++group) {
+      Write(1, 9);
+      for (var i = 1; i < 254; ++i)
+        Write(0, 9);
+      for (var width = 10; width <= 13; ++width)
+        for (var i = 0; i < (1 << (width - 1)); ++i)
+          Write(0, width);
+      for (var i = 7934; i < 14400; ++i)
+        Write(0, 14);
+      Write(group == 3 ? 257 : 256, 14);
+    }
+    if (bits != 0)
+      bytes.Add((byte)pending);
+
+    var container = MgifContainer.FromBytes(_File(_Block(_Chunk(3, _Palette()), _Chunk(1, bytes.ToArray()))));
+    var decoder = FileFormat.Codecs.MgifVideoDecoder.Create(MgifContainer.Streams(container)[0]);
+    Assert.That(decoder.TryDecode(MgifContainer.ReadPackets(container).Single(), out var frame), Is.True);
+    Assert.That(frame.ToRgb24(), Is.EqualTo(Enumerable.Range(0, 57600 * 3).Select(i => (byte)(i % 3 == 0 ? 255 : 0)).ToArray()));
+  }
+
+  [Test]
+  public void InvalidLzwCodesAndTruncatedCodeStream_AreRefused() {
+    foreach (var data in new[] { _Lzw(300, 257), _Lzw(1, 300, 257), _Lzw(1) }) {
+      var container = MgifContainer.FromBytes(_File(_Block(_Chunk(1, data))));
+      var decoder = FileFormat.Codecs.MgifVideoDecoder.Create(MgifContainer.Streams(container)[0]);
+      Assert.That(() => decoder.TryDecode(MgifContainer.ReadPackets(container).Single(), out _),
+        Throws.TypeOf<InvalidDataException>());
+    }
+  }
+
+  [Test]
+  public void RejectedBlock_DoesNotLeavePendingAudioInWriter() {
+    var valid = _Block(_Chunk(4, [1, 2]));
+    var file = _File(valid);
+    var container = MgifContainer.FromBytes(file);
+    var packets = MgifContainer.ReadPackets(container).ToArray();
+    var writer = MgifWriter.Create(MgifContainer.Streams(container), VideoMetadata.Empty);
+
+    var bad = _Block(_Chunk(4, [1, 2]), _Chunk(99, [3]));
+    // Last chunk declares two bytes while only one is present.
+    bad[11] = 2;
+    Assert.That(() => writer.WritePacket(new CodedPacket(0, bad)), Throws.TypeOf<InvalidDataException>());
+    Assert.That(() => writer.WritePacket(new CodedPacket(0, _Block(_Chunk(4, [1])))), Throws.TypeOf<InvalidDataException>());
+    writer.WritePacket(packets[0]);
+    writer.WritePacket(packets[1]);
+    Assert.That(writer.Finish(), Is.EqualTo(file));
   }
 
   [Test]
