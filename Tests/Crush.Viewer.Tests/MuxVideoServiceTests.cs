@@ -35,7 +35,11 @@ public sealed class MuxVideoServiceTests {
     var png = new FileInfo(Path.Combine(scratch.Directory.FullName, "first.png"));
     var convert = ConversionService.Convert(file, FormatRegistry.GetEntry(ImageFormat.Png)!, png, overwrite: false);
     Assert.That(convert.Succeeded, Is.True, convert.Message);
-    Assert.That(FormatRegistry.Read(png)!.ToRgb24(), Is.EqualTo(first));
+    png.Refresh();
+    Assert.That(png.Exists, Is.True, "The converted PNG must exist on disk.");
+    var decoded = FormatRegistry.Read(png);
+    Assert.That(decoded, Is.Not.Null, "The converted PNG must be readable.");
+    Assert.That(decoded!.ToRgb24(), Is.EqualTo(first));
   }
 
   private static byte[] _Movie() {
