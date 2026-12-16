@@ -136,6 +136,7 @@ public sealed class MgifWriter : IVideoContainerWriter<MgifWriter> {
   private readonly MemoryStream _output = new();
   private readonly Queue<ReadOnlyMemory<byte>> _audio = new();
   private readonly bool _hasAudio;
+  private readonly int _channels;
   private uint _blocks;
   private bool _finished;
 
@@ -151,6 +152,7 @@ public sealed class MgifWriter : IVideoContainerWriter<MgifWriter> {
     var channels = BinaryPrimitives.ReadUInt16LittleEndian(header[13..]);
     var rate = BinaryPrimitives.ReadInt32LittleEndian(header[15..]);
     this._hasAudio = channels != 0 && rate > 0;
+    this._channels = channels;
     if (this._hasAudio != (streams.Count == 2) || (this._hasAudio &&
         (streams[1].Index != 1 || streams[1].Kind != MediaStreamKind.Audio ||
          !streams[1].Codec.EqualsIgnoringCase(MgifContainer.AudioCodec) ||
@@ -184,14 +186,20 @@ public sealed class MgifWriter : IVideoContainerWriter<MgifWriter> {
       throw new NotSupportedException($"MGIF cannot write stream {packet.StreamIndex}.");
     if (this._audio.Count != 0)
       throw new InvalidDataException("Missing MGIF audio packet before the next block.");
+    // Validate every chunk before changing the output or the pending audio state.
+    // In particular, a malformed chunk after a valid sound chunk must not
+    // prevent the caller from retrying with a valid block.
+    var audio = new List<ReadOnlyMemory<byte>>();
     foreach (var (type, chunk) in MgifContainer.Chunks(packet.Data)) {
       if (type != 4)
         continue;
-      if (!this._hasAudio)
-        throw new InvalidDataException("MGIF block carries undeclared audio.");
-      this._audio.Enqueue(chunk);
+      if (!this._hasAudio || chunk.Length % this._channels != 0)
+        throw new InvalidDataException("MGIF block carries undeclared or non-channel-aligned audio.");
+      audio.Add(chunk);
     }
     this._output.Write(packet.Data.Span);
+    foreach (var chunk in audio)
+      this._audio.Enqueue(chunk);
     ++this._blocks;
   }
 
