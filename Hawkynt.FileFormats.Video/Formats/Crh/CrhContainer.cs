@@ -51,7 +51,7 @@ public sealed class CrhContainer : IVideoContainerReader<CrhContainer> {
     if (this._frames == 0 || this._audioSize > data.Length - _HEADER_SIZE)
       throw new InvalidDataException("CRH variant is not declared; select 200 or 240 lines explicitly.");
 
-    var first = _Frame(header[(_HEADER_SIZE + this._audioSize)..]);
+    var first = ValidateFrame(header[(_HEADER_SIZE + this._audioSize)..]);
     this._height = first.Height != 0 ? first.Height
       : throw new InvalidDataException("CRH tile map does not uniquely identify the game; select its height explicitly.");
   }
@@ -111,7 +111,7 @@ public sealed class CrhContainer : IVideoContainerReader<CrhContainer> {
         throw new InvalidDataException("Truncated CRH audio block.");
 
       var videoAt = at + container._audioSize;
-      var frame = _Frame(data.Span[videoAt..]);
+      var frame = ValidateFrame(data.Span[videoAt..]);
       if (frame.Height != 0 && frame.Height != container._height)
         throw new InvalidDataException("CRH video geometry changes between records.");
 
@@ -139,7 +139,7 @@ public sealed class CrhContainer : IVideoContainerReader<CrhContainer> {
     ] };
   }
 
-  private static (int Size, int Height) _Frame(ReadOnlySpan<byte> data) {
+  internal static (int Size, int Height) ValidateFrame(ReadOnlySpan<byte> data) {
     if (data.Length < 20)
       throw new InvalidDataException("Truncated CRH video header.");
 
