@@ -6129,3 +6129,7 @@ Container-only support reuses the MOV atom and sample-table reader. The April 20
 ## Amuse Graphics Movie (AGM0–AGM7)
 
 Source: FFmpeg's LGPL-2.1-or-later AGM decoder (Paul B Mahol) and JPEG Annex K quantization tables. See [the packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Agm/SPEC.md) and attribution beside the implementation. The existing integer simple IDCT and zigzag scan are reused. The legacy AGM0/AGM1 Huffman wrapper has no implementation in the reference and is refused. AGM4 is written as independent lossless BGR24 key pictures. Constructed vectors cover raw, DCT bias, cropping, inter reference state and invalid input; the encoder oracle compares AVI-decoded BGR bytes with FFmpeg. Vendor-produced corpus and full variant interoperability remain unmeasured.
+
+## Interactive Pictures VID
+
+The packet envelope and raw/solid tile subset follow the [MultimediaWiki description](https://wiki.multimedia.cx/index.php/Interactive_Pictures_VID) (sourcing rung 4). [NihAV game tool](https://nihav.org/game_tool.html) is GPL-3.0 and no compatible source was found; its archive could not be retrieved. No upstream code was copied. Constructed tests cover palette updates and packet-copy round trips but are not independent oracle evidence. The remaining tile modes, PCM coding, keyframe classification and sample compatibility are unverified. See [the format specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/InteractivePicturesVid/SPEC.md).

@@ -7,6 +7,8 @@ using FileFormat.Core;
 namespace FileFormat.InteractivePicturesVid;
 
 /// <summary>Reassembles demux-shaped VID packets; does not encode pictures or audio.</summary>
+// No external reader has validated the output yet.
+[VerifiedBy(ConformanceOracle.None)]
 public sealed class InteractivePicturesVidWriter : IVideoContainerWriter<InteractivePicturesVidWriter> {
 
   private readonly MemoryStream _output = new();
