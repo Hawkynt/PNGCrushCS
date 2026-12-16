@@ -122,10 +122,14 @@ public sealed class LegendQVideoDecoder : IVideoCodecDecoder<LegendQVideoDecoder
   private enum Operation { None, Fill, IndexedMask, LiteralMask, Absolute, Vector, Relative, Skip, Run }
   private readonly record struct Command(Operation Kind, byte First = 0, byte Second = 0, int Delta = 0);
 
-  private ref struct Input(ReadOnlySpan<byte> data) {
+  private ref struct Input {
+    private readonly ReadOnlySpan<byte> _data;
     private int _position;
-    internal bool Empty => this._position == data.Length;
-    internal byte Peek() => this.Empty ? throw new InvalidDataException("Truncated Legend Q opcode.") : data[this._position];
+
+    internal Input(ReadOnlySpan<byte> data) => this._data = data;
+
+    internal bool Empty => this._position == this._data.Length;
+    internal byte Peek() => this.Empty ? throw new InvalidDataException("Truncated Legend Q opcode.") : this._data[this._position];
     internal byte Byte() {
       var value = this.Peek();
       ++this._position;
