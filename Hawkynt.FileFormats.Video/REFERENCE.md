@@ -10158,6 +10158,30 @@ Implements `IVideoContainerWriter<RplWriter>`, `IVideoFormatMetadata<RplWriter>`
 | `Finish` | `byte[] Finish()` |  |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
+### Namespace `FileFormat.Rt4`
+
+[`Rt4Container`](#rt4container)
+
+#### `Rt4Container`
+
+Read-only, explicitly selected MPEG-4 Visual recovery for Panasonic WJ-RT416 DVR recordings.
+
+Implements `IVideoContainerReader<Rt4Container>`, `IVideoFormatMetadata<Rt4Container>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `OpaquePrefix` | `ReadOnlyMemory<byte> OpaquePrefix { get; }` | Bytes preceding the recovered Visual stream; no vendor layout is assumed. |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `FromBytes` | `static Rt4Container FromBytes(byte[] data)` | Recovers over the supplied array without copying it. |
+| `FromFile` | `static Rt4Container FromFile(FileInfo file)` |  |
+| `FromSpan` | `static Rt4Container FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` | No known native signature. An MPEG-4 start code is not an RT4 identifier. |
+| `Metadata` | `static VideoMetadata Metadata(Rt4Container container)` | Only metadata recoverable from the MPEG-4 Visual stream, not DVR metadata. |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(Rt4Container container)` | Walks recovered VOPs in coded order; the last packet may be incomplete. |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(Rt4Container container, int streamIndex)` |  |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(Rt4Container container)` |  |
+
 ### Namespace `FileFormat.SegaFilm`
 
 [`SegaFilmContainer`](#segafilmcontainer) · [`SegaFilmWriter`](#segafilmwriter)
@@ -11020,36 +11044,37 @@ Supported video containers, auto-generated from discovered IVideoContainerReader
 | `RoqWriter` | `93` |  |
 | `Rpl` | `94` |  |
 | `RplWriter` | `95` |  |
-| `SegaFilm` | `96` |  |
-| `SegaFilmWriter` | `97` |  |
-| `SerVideo` | `98` |  |
-| `SerVideoWriter` | `99` |  |
-| `Smacker` | `100` |  |
-| `SmackerWriter` | `101` |  |
-| `Smjpeg` | `102` |  |
-| `SmjpegWriter` | `103` |  |
-| `SmoothStreaming` | `104` |  |
-| `SmoothStreamingWriter` | `105` |  |
-| `Str` | `106` |  |
-| `StrWriter` | `107` |  |
-| `Tmv` | `108` |  |
-| `TmvWriter` | `109` |  |
-| `TransportStream` | `110` |  |
-| `TransportStreamWriter` | `111` |  |
-| `Ty` | `112` |  |
-| `Vc1Rcv` | `113` |  |
-| `Vc1RcvWriter` | `114` |  |
-| `Vc1Video` | `115` |  |
-| `Vc1VideoWriter` | `116` |  |
-| `Vgm` | `117` |  |
-| `Vmd` | `118` |  |
-| `VmdWriter` | `119` |  |
-| `Vqa` | `120` |  |
-| `VqaWriter` | `121` |  |
-| `VvcVideo` | `122` |  |
-| `VvcVideoWriter` | `123` |  |
-| `Yuv4Mpeg` | `124` |  |
-| `Yuv4MpegWriter` | `125` |  |
+| `Rt4` | `96` |  |
+| `SegaFilm` | `97` |  |
+| `SegaFilmWriter` | `98` |  |
+| `SerVideo` | `99` |  |
+| `SerVideoWriter` | `100` |  |
+| `Smacker` | `101` |  |
+| `SmackerWriter` | `102` |  |
+| `Smjpeg` | `103` |  |
+| `SmjpegWriter` | `104` |  |
+| `SmoothStreaming` | `105` |  |
+| `SmoothStreamingWriter` | `106` |  |
+| `Str` | `107` |  |
+| `StrWriter` | `108` |  |
+| `Tmv` | `109` |  |
+| `TmvWriter` | `110` |  |
+| `TransportStream` | `111` |  |
+| `TransportStreamWriter` | `112` |  |
+| `Ty` | `113` |  |
+| `Vc1Rcv` | `114` |  |
+| `Vc1RcvWriter` | `115` |  |
+| `Vc1Video` | `116` |  |
+| `Vc1VideoWriter` | `117` |  |
+| `Vgm` | `118` |  |
+| `Vmd` | `119` |  |
+| `VmdWriter` | `120` |  |
+| `Vqa` | `121` |  |
+| `VqaWriter` | `122` |  |
+| `VvcVideo` | `123` |  |
+| `VvcVideoWriter` | `124` |  |
+| `Yuv4Mpeg` | `125` |  |
+| `Yuv4MpegWriter` | `126` |  |
 
 #### `VideoFormatEntry`
 
