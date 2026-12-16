@@ -43,7 +43,7 @@ issue quotes the recorded blocker and the route around it.
 | [Editor & application native](#editor--application-native) | [#521](https://github.com/Hawkynt/PNGCrushCS/issues/521) | 49 | 0 | 0 | 0 | 49 |
 | [Embroidery & industrial](#embroidery--industrial) | [#522](https://github.com/Hawkynt/PNGCrushCS/issues/522) | 19 | 0 | 0 | 0 | 19 |
 | [Standard & broadcast video](#standard--broadcast-video) | [#523](https://github.com/Hawkynt/PNGCrushCS/issues/523) | 0 | 31 | 13 | 0 | 44 |
-| [Game & multimedia-title video](#game--multimedia-title-video) | [#524](https://github.com/Hawkynt/PNGCrushCS/issues/524) | 0 | 41 | 195 | 1 | 237 |
+| [Game & multimedia-title video](#game--multimedia-title-video) | [#524](https://github.com/Hawkynt/PNGCrushCS/issues/524) | 0 | 41 | 194 | 1 | 236 |
 | [Legacy PC & capture-card video](#legacy-pc--capture-card-video) | [#525](https://github.com/Hawkynt/PNGCrushCS/issues/525) | 0 | 48 | 33 | 1 | 82 |
 | [Screen-capture video](#screen-capture-video) | [#526](https://github.com/Hawkynt/PNGCrushCS/issues/526) | 0 | 7 | 0 | 0 | 7 |
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 9 | 0 | 0 | 9 |
@@ -868,7 +868,6 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Interspective cutscenes (Innocent Until Caught / Guilty) | Container | `guilty` | demux + mux | missing | low | [#1295](https://github.com/Hawkynt/PNGCrushCS/issues/1295) |
 | Jack Orlando AVX | Container | `.avx` | demux + mux | missing | low | [#1296](https://github.com/Hawkynt/PNGCrushCS/issues/1296) |
 | JAM video | Container | `.jam` | demux + mux | missing | low | [#1297](https://github.com/Hawkynt/PNGCrushCS/issues/1297) |
-| Jazz Jackrabbit 2 cutscene (J2V) | Container | `.j2v` | demux + mux | missing | low | [#1298](https://github.com/Hawkynt/PNGCrushCS/issues/1298) |
 | Kalisto CRH (Dark Earth, Nightmare Creatures) | Container | `crh-de`, `crh-nc` | demux + mux | missing | low | [#1299](https://github.com/Hawkynt/PNGCrushCS/issues/1299) |
 | Kheops Studio Video (KSV) | Container | `.ksv` | demux + mux | missing | low | [#1302](https://github.com/Hawkynt/PNGCrushCS/issues/1302) |
 | Klondike Moon VID/SEQ/SFX | Container | `.vid` | demux + mux | missing | low | [#1303](https://github.com/Hawkynt/PNGCrushCS/issues/1303) |

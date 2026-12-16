@@ -35,7 +35,7 @@ public sealed class J2vContainerTests {
     byte[][] expected = [new byte[] { 10, 20, 30 }, new byte[] { 40, 50, 60 }, new byte[] { 40, 50, 60 }];
     for (var i = 0; i < packets.Length; ++i) {
       Assert.That(decoder.TryDecode(packets[i], out var picture), Is.True);
-      Assert.That(picture.PixelData, Is.EqualTo(Enumerable.Range(0, 24).SelectMany(_ => expected[i]).ToArray()));
+      Assert.That(picture.PixelData.ToArray(), Is.EqualTo(Enumerable.Range(0, 24).SelectMany(_ => expected[i]).ToArray()));
     }
   }
 
@@ -65,7 +65,7 @@ public sealed class J2vContainerTests {
     file[0] ^= 1;
     Assert.That(J2vContainer.MatchesSignature(file), Is.Not.True);
     file[0] ^= 1;
-    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(56), uint.MaxValue);
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(52), uint.MaxValue);
     Assert.Throws<InvalidDataException>(() => J2vContainer.ReadPackets(J2vContainer.FromBytes(file)).ToArray());
   }
 

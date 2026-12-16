@@ -2,7 +2,7 @@
 
 ## Wire contract
 
-The 56-byte little-endian header is: eight ASCII bytes `CineFeed`; uint32 file size and filename CRC; uint32 width and height; uint16 depth (8) and frame delay in milliseconds; uint32 frame count; four uint32 maximum inflated chunk sizes and one maximum compressed chunk size. The filename CRC is retained as opaque metadata, not a content checksum.
+The 52-byte little-endian header is: eight ASCII bytes `CineFeed`; uint32 file size and filename CRC; uint32 width and height; uint16 depth (8) and frame delay in milliseconds; uint32 frame count; four uint32 maximum inflated chunk sizes and one maximum compressed chunk size. The filename CRC is retained as opaque metadata, not a content checksum.
 
 Four logical RFC 1950 streams are multiplexed in repeating order: instructions, absolute horizontal offsets, relative vertical offsets, palette/literals. Each physical piece begins with a uint32 compressed byte count (zero permitted). Compression history persists across pieces of a logical stream; sync flushes are not independent zlib members.
 
