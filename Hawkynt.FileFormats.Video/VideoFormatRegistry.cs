@@ -200,6 +200,10 @@ public static class VideoFormatRegistry {
     if (FileFormat.LuoDat.LuoDatContainer.MatchesSignature(data.Span) == true)
       return VideoFormat.LuoDat;
 
+    // Jack Orlando AVX's FLX marker follows a fixed audio preamble.
+    if (FileFormat.Avx.AvxContainer.MatchesSignature(data.Span) == true)
+      return VideoFormat.Avx;
+
     var header = data.Length > _HEADER_READ_SIZE ? data[.._HEADER_READ_SIZE] : data;
 
     foreach (var entry in _detectionOrder) {
@@ -248,6 +252,9 @@ public static class VideoFormatRegistry {
       Array.Resize(ref header, FileFormat.LuoDat.LuoDatContainer.ProbeSize);
       stream.ReadExactly(header.AsSpan(prefixLength));
     }
+    if (FileFormat.Avx.AvxContainer.MatchesFile(stream, header))
+      return VideoFormat.Avx;
+
     var detected = Detect(header);
     // BRAW is a specialised QuickTime container whose distinguishing sample description
     // may follow an arbitrarily large media atom. Seek over the payload, not through it.
