@@ -854,7 +854,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Harrow Media VDO (The Fuel Run) | Container | `.vdo` | demux + mux | missing | low | [#1278](https://github.com/Hawkynt/PNGCrushCS/issues/1278) |
 | Highlander FMV | Container | `.fmv` | demux + mux | missing | low | [#1279](https://github.com/Hawkynt/PNGCrushCS/issues/1279) |
 | Hudson HVQM2/HVQM3/HVQM4 (H4M) | Container | `.h4m`, `.hvqm` | demux + mux | missing | low | [#1280](https://github.com/Hawkynt/PNGCrushCS/issues/1280) |
-| Humongous Entertainment CUP | Container | `.cup` | demux + mux | partial: packet copy only; playback and oracle pending | low | [#1281](https://github.com/Hawkynt/PNGCrushCS/issues/1281) |
+| Humongous Entertainment CUP | Container | `.cup` | demux + mux | partial: picture/PCM rendering; variants and oracle pending | low | [#1281](https://github.com/Hawkynt/PNGCrushCS/issues/1281) |
 | ICOM video (Sherlock Holmes Consulting Detective) | Container | `.imv` | demux + mux | missing | low | [#1282](https://github.com/Hawkynt/PNGCrushCS/issues/1282) |
 | Ikarion MVI1 / MVI2 | Container | `.mvi` | demux + mux | missing | low | [#1284](https://github.com/Hawkynt/PNGCrushCS/issues/1284) |
 | ILDA Image Data Transfer Format | Container | `.ild` | demux + mux | missing | low | [#1285](https://github.com/Hawkynt/PNGCrushCS/issues/1285) |
