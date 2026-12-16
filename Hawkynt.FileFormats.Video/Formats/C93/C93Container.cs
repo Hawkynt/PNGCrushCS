@@ -61,6 +61,11 @@ public sealed class C93Container : IVideoContainerReader<C93Container> {
     return new(data, blocks, count);
   }
 
+  public static C93Container FromFile(FileInfo file) {
+    ArgumentNullException.ThrowIfNull(file);
+    return FromBytes(File.ReadAllBytes(file.FullName));
+  }
+
   private static Block[] _Index(ReadOnlySpan<byte> data, out int count) {
     if (data.Length < SectorSize)
       throw new InvalidDataException("C93 sector index is truncated.");
