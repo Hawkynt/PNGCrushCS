@@ -1,0 +1,5 @@
+Bitmap Brothers JV demuxing and codec packet framing
+Based on FFmpeg libavformat/jvdec.c (Copyright (c) 2005, 2011 Peter Ross <pross@xvid.org>) and libavcodec/jvdec.c (Copyright (c) 2011 Peter Ross).
+Licensed under GNU Lesser General Public License version 2.1 or later; distributed in this LGPL-3.0-or-later package. See https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html and the repository license.
+https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/jvdec.c
+https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/jvdec.c

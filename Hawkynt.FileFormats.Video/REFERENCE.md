@@ -14015,3 +14015,7 @@ Decodes literal and repeat runs with global or local VGA palettes into independe
 ### SMUSH container provenance
 
 [Container contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Smush/SPEC.md) — [FFmpeg demuxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/smush.c), [SAN](https://wiki.multimedia.cx/index.php/SAN), [SANM](https://wiki.multimedia.cx/index.php/SANM). Packet-copy only; independent verification pending. SmushContainer.ReadSanFrameChunks exposes the frame ordinal, FourCC and original payload for embedded SAN audio, palettes and game commands. The [VIMA header description](https://wiki.multimedia.cx/index.php/VIMA) documents Wave payload variants.
+
+## Bitmap Brothers JV
+
+`FileFormat.Jv.JvContainer` implements `IVideoContainerReader<JvContainer>`; `ReadSlot` accesses one indexed frame chunk. `JvWriter` implements `IVideoContainerWriter<JvWriter>` for packet-copy remuxing. See the [JV specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Jv/SPEC.md) for codec packet layout, timing and limitations.

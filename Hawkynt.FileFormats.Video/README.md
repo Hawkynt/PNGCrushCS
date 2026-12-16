@@ -71,6 +71,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [ILDA Image Data Transfer Format](https://wiki.multimedia.cx/index.php/ILDA) | `Ilda` | `.ild` | ✅ | ✅ | none | [ILDA revision 011](https://www.ilda.com/resources/StandardsDocs/ILDA_IDTF14_rev011.pdf) |
 | [Little Big Adventure FLA](https://nihav.org/game_tool.html) | `Fla` | `.fla` | ✅ | ✅ | none | [V1.3 framing](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Fla/SPEC.md); packet copy only; 320×200 indexed picture decoding; other versions, picture encoding, external HQR audio and engine effects unsupported |
 | [IVF](https://wiki.multimedia.cx/index.php/IVF) | `Ivf` | `.ivf` | ✅ | ✅ | none | [MultimediaWiki IVF](https://wiki.multimedia.cx/index.php/IVF) |
+| [Bitmap Brothers JV](https://wiki.multimedia.cx/index.php/JV) | `Jv` | `.jv` | ✅ | ✅ | none | [JV format](https://wiki.multimedia.cx/index.php/JV) |
 | [Mobiclip MOFLEX](https://ffmpeg.org/doxygen/trunk/moflex_8c.html) | `Moflex` | `.moflex` | ✅ | ✅ | none | [Wire contract and limitations](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Moflex/SPEC.md) |
 | [Mobiclip MODS (Nintendo DS)](https://wiki.multimedia.cx/index.php/Mobiclip_Video_Codec) | `Mods` | `.mods` | ✅ | ✅ | none | [FFmpeg MODS demuxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/mods.c) |
 | [Emblaze (Geo Interactive) EV2](https://wiki.multimedia.cx/index.php/Emblaze) | `Emblaze` | `.ev2` | ✅ | — | — | [MultimediaWiki Emblaze](https://wiki.multimedia.cx/index.php/Emblaze) |
@@ -274,6 +275,8 @@ Jack Orlando AVX is partial and read-only: only contiguous records of a single F
 Legend Entertainment Q (#1306) supports packet-copy muxing and full-picture decoding. Partial/interlaced picture chunks and undocumented modes are refused by name; no picture encoder is registered. Real-file/oracle interoperability is unverified. PCM geometry is exposed only when the embedded WAVE header identifies it; otherwise audio is opaque. No indexed seeking.
 
 Lord of the Rings AV is extension-selected (no magic). Native packet remux only; no dynamic palette, arbitrary video encoding or external oracle verification. The separate tile decoder supports raw and current/previous picture references.
+
+- **Bitmap Brothers JV:** indexed packet-copy demux/mux of JV video and unsigned mono PCM8; palette-only slots are retained. Pixel decoding/encoding is tracked separately in #1203. Legacy fade/volume fields are retained but not interpreted, non-PCM audio is refused, and padding is normalized. Real sample and FFmpeg verification remain pending. See [JV specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Jv/SPEC.md).
 
 ### Codec support
 

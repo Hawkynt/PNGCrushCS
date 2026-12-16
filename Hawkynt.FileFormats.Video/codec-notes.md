@@ -7140,3 +7140,9 @@ The first CAR01.LZA image block was independently decoded from its published hex
 ## Machine Hunter / Eurocom FMV (AFMV)
 
 Independent rung-4 container implementation from the [Machine Hunter FMV](https://wiki.multimedia.cx/index.php/Machine_Hunter_FMV) and [Eurocom FMV](https://wiki.multimedia.cx/index.php/Eurocom_FMV) layout descriptions. No compatible code was found and the GPL NihAV archive could not be retrieved. The [dexvert sample index](https://sembiance.com/fileFormatSamples/video/machineHunterFMVVideo/) lists ten files, but attempts to retrieve binary data failed. Synthetic NUnit fixtures cover packet boundaries, round-trip header and payload preservation, truncation, refusals and indexed skip/run reconstruction with caller-supplied extent; no oracle or actual sample was measured. The frame-length interpretation, dimensions, cadence and palette semantics need confirmation against NihAV before registering a picture decoder. See the [specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/MachineHunterFmv/SPEC.md).
+
+## Bitmap Brothers JV container
+
+Rung 1: FFmpeg `libavformat/jvdec.c` and `libavcodec/jvdec.c` (Peter Ross, LGPL-2.1-or-later). Constructed indexed PCM8 and palette fixtures cover packet copy and truncation; an external FFmpeg RGB24 check uses a solid-colour packet. Neither real-file comparisons nor external checks have yet been executed. MultimediaWiki's palette ordering conflicts with the FFmpeg decoder; the latter is followed. Pixel coding belongs to #1203.
+
+The opt-in `JV_SAMPLE_DIR` comparison covers the published E_INTRO.JV corpus via ffprobe, FFmpeg frame hashes and PCM, but has not been executed.
