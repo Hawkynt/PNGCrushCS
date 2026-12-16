@@ -63,6 +63,51 @@ public sealed class KlondikeMoonVidTests {
     Assert.Throws<InvalidDataException>(() => updates.MoveNext());
   }
 
+  [Test]
+  [Category("Unit")]
+  public void DecodeUpdateExpandsLiteralsAndRunsWithoutInterpretingOffset() {
+    byte[] chunk = [0xFF, 0xFF, 0, 0xFE, 0xFF, 17, 3, 0xFF, 42, 0, 0xFF, 9, 255, 0xFF, 0xFF];
+    var destination = new byte[261];
+    Array.Fill(destination, (byte)99);
+
+    var written = KlondikeMoonVid.DecodeUpdatePixels(chunk, destination);
+    Assert.Multiple(() => {
+      Assert.That(written, Is.EqualTo(260));
+      Assert.That(destination[..5], Is.EqualTo(new byte[] { 0, 0xFE, 17, 17, 17 }));
+      Assert.That(destination[5..260], Is.All.EqualTo(9));
+      Assert.That(destination[260], Is.EqualTo(99));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void EmptyUpdateWritesNoPixels() {
+    Assert.That(KlondikeMoonVid.DecodeUpdatePixels([0, 0, 0xFF, 0xFF], []), Is.Zero);
+  }
+
+  [TestCase(new byte[] { 0, 0, 0xFF, 3 })]
+  [TestCase(new byte[] { 0, 0, 3 })]
+  [TestCase(new byte[] { 0, 0, 0xFF, 0xFF, 3 })]
+  [TestCase(new byte[] { 0, 0, 0xFF, 3, 3, 0xFF, 0xFF })]
+  [Category("Unit")]
+  public void DecodeUpdateRejectsMalformedOrOversizedOutput(byte[] chunk) {
+    Assert.Throws<InvalidDataException>(() => KlondikeMoonVid.DecodeUpdatePixels(chunk, new byte[2]));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void DecodeUpdateRejectsMorePixelsThanAWholePicture() {
+    var chunk = new byte[2 + 252 * 3 + 2];
+    for (var i = 2; i < chunk.Length - 2; i += 3) {
+      chunk[i] = 0xFF;
+      chunk[i + 1] = 17;
+      chunk[i + 2] = 255;
+    }
+
+    chunk[^2] = chunk[^1] = 0xFF;
+    Assert.Throws<InvalidDataException>(() => KlondikeMoonVid.DecodeUpdatePixels(chunk, new byte[65_000]));
+  }
+
   private static byte[] _Vid(byte[] updates) {
     var result = new byte[_INITIAL_SIZE + updates.Length];
     updates.CopyTo(result, _INITIAL_SIZE);
