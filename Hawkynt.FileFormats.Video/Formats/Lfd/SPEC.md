@@ -31,7 +31,14 @@ with a type and name (4 + 8 bytes), a 32-bit total length, then three
 has a 16-bit total size (including its four-byte header), a 16-bit opcode and
 zero or more 16-bit operands. TIME (3) and LAYER (6) carry a tick or a layer
 respectively. Commands and operands, including unknown opcodes, are retained
-in the opaque FILM payload; parsing and execution are distinct tasks.
+in the opaque FILM payload. An explicit script parser exposes the duration,
+objects, opcodes and raw signed 16-bit operands, with each command's raw TIME
+context (reset per object). It validates the object and command lengths and
+counts. A trailing END record, excluded from the object count, is retained
+verbatim when present; its semantics are not executed. The parser does not
+assume a tick-to-seconds conversion or reorder commands. Unknown opcodes are
+preserved. Malformed bounds or a TIME/LAYER missing its operand are rejected.
+Parsing and execution are distinct tasks.
 
 ## Behaviour and limits
 
