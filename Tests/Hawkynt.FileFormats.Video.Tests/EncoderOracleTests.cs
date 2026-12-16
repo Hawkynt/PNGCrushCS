@@ -122,6 +122,43 @@ public sealed class EncoderOracleTests {
   // The checks that run external codec oracles
   // ============================================================================================
 
+  [TestCase(17, 11)]
+  [TestCase(320, 200)]
+  [Category("ExternalTool")]
+  public void GdvPacketsReturnRepresentableSourceColorsThroughFFmpeg(int width, int height) {
+    FFmpegOracle.RequireAvailable();
+    var encoder = VideoFormatRegistry.CreateEncoder(new() {
+      Index = 0, Kind = MediaStreamKind.Video, CodecId = "gdv", Codec = new(0x29111994),
+      Width = width, Height = height, FrameRate = new(25, 1), TimeBase = new(1, 25),
+    });
+    var palette = encoder.DescribeStream().CodecPrivateData.ToArray();
+    var expected = new List<byte>();
+    var packets = new List<byte[]>();
+    var random = new Random(1272);
+    for (var frame = 0; frame < 3; ++frame) {
+      var pixels = new byte[width * height * 3];
+      for (var i = 0; i < pixels.Length; i += 3) {
+        var index = frame == 0 ? 17 : random.Next(256);
+        for (var c = 0; c < 3; ++c)
+          pixels[i + c] = (byte)(palette[index * 3 + c] << 2);
+      }
+      Assert.That(encoder.TryEncode(new RawImage {
+        Width = width, Height = height, Format = PixelFormat.Rgb24, PixelData = pixels,
+      }, frame, out var packet), Is.True);
+      expected.AddRange(pixels);
+      packets.Add(packet.Data.ToArray());
+    }
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".gdv");
+    try {
+      FileFormat.Codecs.Tests.GdvRealSampleOracleTests.WriteNativeFilm(path, width, height, palette, packets.ToArray());
+      var (decoded, detail, pictures) = FFmpegOracle.TryDecodePictures(path, width, height, packets.Count, "gdv");
+      Assert.That(decoded, Is.True, detail);
+      Assert.That(pictures, Is.EqualTo(expected.ToArray()));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
   [Test]
   [Category("ExternalTool")]
   public void Msa1AviRoundTripsNativeSamplesThroughFFmpeg() {

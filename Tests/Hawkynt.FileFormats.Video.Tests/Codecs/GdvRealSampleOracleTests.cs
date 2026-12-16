@@ -18,6 +18,7 @@ namespace FileFormat.Codecs.Tests;
 [Category("Conformance")]
 public sealed class GdvRealSampleOracleTests {
   [Test]
+  [Category("ExternalTool")]
   public void ConstructedNativeFilmMatchesFFmpeg() {
     FFmpegOracle.RequireAvailable();
 
@@ -40,30 +41,34 @@ public sealed class GdvRealSampleOracleTests {
 
     var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".gdv");
     try {
-      using (var output = File.Create(path))
-      using (var writer = new BinaryWriter(output)) {
-        writer.Write(0x29111994u);
-        writer.Write((ushort)0);
-        writer.Write((ushort)packets.Length);
-        writer.Write((ushort)10);
-        writer.Write((ushort)0); // silent
-        writer.Write((ushort)0);
-        writer.Write((ushort)1); // PAL8
-        writer.Write((ushort)768);
-        writer.Write((ushort)0);
-        writer.Write((ushort)4);
-        writer.Write((ushort)1);
-        writer.Write(palette);
-        foreach (var packet in packets) {
-          writer.Write((ushort)0x1305);
-          writer.Write((ushort)(packet.Length - 4));
-          writer.Write(packet);
-        }
-      }
+      WriteNativeFilm(path, 4, 1, palette, packets);
 
       _Compare(path);
     } finally {
       File.Delete(path);
+    }
+  }
+
+  // A test fixture, not a production muxer; the native container is developed in #1273.
+  internal static void WriteNativeFilm(string path, int width, int height, byte[] palette, byte[][] packets) {
+    using var output = File.Create(path);
+    using var writer = new BinaryWriter(output);
+    writer.Write(0x29111994u);
+    writer.Write((ushort)0);
+    writer.Write((ushort)packets.Length);
+    writer.Write((ushort)25);
+    writer.Write((ushort)0); // silent
+    writer.Write((ushort)0);
+    writer.Write((ushort)1); // PAL8
+    writer.Write((ushort)Math.Max(1, packets.Max(packet => packet.Length - 4)));
+    writer.Write((ushort)0);
+    writer.Write((ushort)width);
+    writer.Write((ushort)height);
+    writer.Write(palette);
+    foreach (var packet in packets) {
+      writer.Write((ushort)0x1305);
+      writer.Write((ushort)(packet.Length - 4));
+      writer.Write(packet);
     }
   }
 
