@@ -797,7 +797,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Ascon animation (Gloriana / Elisabeth I) | Container | `ascon` | demux + mux | missing | low | [#1195](https://github.com/Hawkynt/PNGCrushCS/issues/1195) |
 | Ascon SKS (Patrizier II) | Container | `.sks` | demux + mux | missing | low | [#1196](https://github.com/Hawkynt/PNGCrushCS/issues/1196) |
 | Baldies animation (BAL) | Container | `.bal` | demux + mux | missing | low | [#1197](https://github.com/Hawkynt/PNGCrushCS/issues/1197) |
-| Beam Software SIFF (VB/SON) | Container | `.vb`, `.son`, `.fcp` | demux + mux | missing | low | [#1198](https://github.com/Hawkynt/PNGCrushCS/issues/1198) |
+| Beam Software SIFF (VB/SON) | Container | `.vb`, `.son`, `.fcp` | RGB555/FCP playback, audio and oracle validation | partial | low | [#1198](https://github.com/Hawkynt/PNGCrushCS/issues/1198) |
 | Bethesda Softworks VID | Container | `.vid` | demux + mux | missing | low | [#1200](https://github.com/Hawkynt/PNGCrushCS/issues/1200) |
 | Bitmap Brothers JV | Container | `.jv` | demux + mux | missing | low | [#1202](https://github.com/Hawkynt/PNGCrushCS/issues/1202) |
 | Black Diamond STR (Psychic Detective) | Container | `.str` | demux + mux | missing | low | [#1204](https://github.com/Hawkynt/PNGCrushCS/issues/1204) |
