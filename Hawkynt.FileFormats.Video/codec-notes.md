@@ -6129,3 +6129,8 @@ See the [wrapper specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/
 ### Origin FORM/FLIC (Ultima VII)
 
 Rung 2: [Exult's IFF technical notes](https://github.com/exult/exult/blob/master/docs/u7tech.txt) and GPL-2.0-or-later FLIC loader establish the named-object envelope independently of NihAV. The [wrapper specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/game-flic-variants.md) exposes each animation independently using the existing FLIC reader and retains non-FLIC object bytes. Constructed fixtures only; actual cutscene order, speech interpretation, game timing and real samples are not verified. No archive writer is claimed.
+
+
+### Alien Virus ANI (3333)
+
+Rung 4: the NihAV author's December 2025 FLIC investigation documents the alternate tag and one-byte subchunk length discrepancies. The standard FLI reader is reused; unique boundary recovery is independently derived and bounded, not oracle-confirmed. See the [wrapper specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/game-flic-variants.md). No game samples, independent timing or correction parity, or writer are claimed.
