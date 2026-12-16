@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using FileFormat.Core;
+using Hawkynt.FileFormats.Video;
 
 namespace FileFormat.Lfd.Tests;
 
@@ -44,6 +45,36 @@ public sealed class LfdFilmRendererTests {
     var missing = Assert.Throws<InvalidDataException>(() =>
       LfdFilmRenderer.Render(LfdContainer.FromBytes(archive), 0, new byte[768], 3, 1).ToArray());
     Assert.That(missing!.Message, Does.Contain("absent"));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void IntegerMotionAndClipAdvanceAtEachTick() {
+    var actor = _Object("DELT", "actor", 3, [3, 0], [5, 1, 0, 0, 0], [11, 0, 0, 2, 1], [13, 1], [2]);
+    var archive = _Archive(("FILM", "scene", _Film(actor)), ("DELT", "actor", _Delt(1, 2)));
+    var frames = LfdFilmRenderer.Render(LfdContainer.FromBytes(archive), 0, new byte[768], 3, 1).ToArray();
+    Assert.That(frames[0].PixelData, Is.EqualTo(new byte[] { 1, 2, 0 }));
+    Assert.That(frames[1].PixelData, Is.EqualTo(new byte[] { 0, 1, 0 }));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void RegistryRendersFilmWithItsResourceDependenciesAndRawTickIndices() {
+    var actor = _Object("DELT", "actor", 3, [3, 0], [13, 1], [3, 1], [4, 1, 0, 0, 0], [2]);
+    var palette = _Object("PLTT", "colors", 4, [3, 0], [15, 0], [2]);
+    var archive = _Archive(("FILM", "scene", _Film(actor, palette)), ("DELT", "actor", _Delt(1)),
+      ("PLTT", "colors", [1, 1, 10, 20, 30, 0]));
+    var frames = VideoFormatRegistry.DecodeFrames(archive).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(frames.Length, Is.EqualTo(2));
+      Assert.That(frames.Select(f => f.PresentationTimestamp), Is.EqualTo(new long?[] { 0, 1 }));
+      Assert.That(frames[0].Image.Width, Is.EqualTo(320));
+      Assert.That(frames[0].Image.PixelData[0], Is.EqualTo(1));
+      Assert.That(frames[1].Image.PixelData[0], Is.Zero);
+      Assert.That(frames[1].Image.PixelData[1], Is.EqualTo(1));
+      Assert.That(frames[1].Image.Palette![3..6], Is.EqualTo(new byte[] { 10, 20, 30 }));
+      Assert.That(VideoFormatRegistry.ReadPackets(archive, 0).Single().Data.ToArray(), Is.EqualTo(_Film(actor, palette)));
+    });
   }
 
   private static byte[] _Delt(params byte[] pixels) {
