@@ -2,6 +2,7 @@ using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using FileFormat.Core;
 
@@ -12,6 +13,9 @@ public sealed record LfdFilmCommand(ushort Opcode, ushort Tick, IReadOnlyList<sh
 
 /// <summary>A named Landru object and its ordered command list.</summary>
 public sealed record LfdFilmObject(CodecTag Type, string Name, ushort ObjectType, IReadOnlyList<LfdFilmCommand> Commands);
+
+/// <summary>A raw-tick sound command or music cue, with the original resource identity.</summary>
+public sealed record LfdFilmAudioEvent(CodecTag Type, string Name, LfdFilmCommand Command);
 
 /// <summary>The structural representation of a version-four FILM resource, not a rendered movie.</summary>
 public sealed class LfdFilmScript {
@@ -30,6 +34,14 @@ public sealed class LfdFilmScript {
     this.Objects = objects.AsReadOnly();
     this.EndRecord = endRecord;
   }
+
+  /// <summary>Enumerates sound-object commands and music cues in chronological, stable object order.</summary>
+  public IEnumerable<LfdFilmAudioEvent> AudioEvents()
+    => this.Objects.SelectMany(obj => obj.Commands
+        .Where(command => obj.Type.ToString() == "VOIC" && command.Opcode is not (2 or 3)
+          || obj.Type.ToString() == "CUST" && command.Opcode == 9)
+        .Select(command => new LfdFilmAudioEvent(obj.Type, obj.Name, command)))
+      .OrderBy(item => item.Command.Tick);
 
   /// <summary>Parses an opaque FILM packet, including commands whose semantics are unknown.</summary>
   public static LfdFilmScript Parse(ReadOnlySpan<byte> data) {
