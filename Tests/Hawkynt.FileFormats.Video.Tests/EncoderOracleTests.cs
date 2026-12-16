@@ -2705,6 +2705,34 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  [Test]
+  [Category("ExternalTool")]
+  public void BethesdaVidMuxProducesExactRgbPictureInFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    var palette = new byte[768];
+    palette[3] = 63;
+    byte[] payload = [2, .. palette, 3, 0xff, 1, 0xff, 1, 0x82, 1, 0];
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("VID\0"),
+      Width = 16, Height = 16, TimeBase = new Rational(185, 11111),
+    };
+    var bytes = VideoIO.Mux<FileFormat.BethsoftVid.BethsoftVidWriter>(
+      [stream], [new CodedPacket(0, payload, 0, 0, 4, true)]);
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".vid");
+    try {
+      File.WriteAllBytes(path, bytes);
+      // FFmpeg reports the explicit VID end marker as invalid data; compare the entire RGB output.
+      var (decoded, output, pictures) = FFmpegOracle.TryDecodeUnscaled(path, "rgb24", tolerateDiagnostics: true);
+      Assert.That(decoded, Is.True, output);
+      var expected = new byte[768];
+      for (var i = 0; i < expected.Length; i += 3)
+        expected[i] = 255;
+      Assert.That(pictures, Is.EqualTo(expected));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
   /// <summary>Decode a constructed residual-free Mobiclip intra picture from our MODS writer.</summary>
   [Test]
   [Category("ExternalTool")]

@@ -70,6 +70,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [Humongous Entertainment CUP](https://wiki.multimedia.cx/index.php/Humongous_CUP) | `Cup` | `.cup` | ✅ | ✅ | none | [CUP specification and limits](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Cup/SPEC.md) |
 | [ILDA Image Data Transfer Format](https://wiki.multimedia.cx/index.php/ILDA) | `Ilda` | `.ild` | ✅ | ✅ | none | [ILDA revision 011](https://www.ilda.com/resources/StandardsDocs/ILDA_IDTF14_rev011.pdf) |
 | [Little Big Adventure FLA](https://nihav.org/game_tool.html) | `Fla` | `.fla` | ✅ | ✅ | none | [V1.3 framing](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Fla/SPEC.md); packet copy only; 320×200 indexed picture decoding; other versions, picture encoding, external HQR audio and engine effects unsupported |
+| [Bethesda Softworks VID](https://wiki.multimedia.cx/index.php/Bethsoft_VID) | `BethsoftVid` | `.vid` | ✅ | ✅ | none | [FFmpeg demuxer](https://ffmpeg.org/doxygen/trunk/bethsoftvid_8c_source.html) |
 | [IVF](https://wiki.multimedia.cx/index.php/IVF) | `Ivf` | `.ivf` | ✅ | ✅ | none | [MultimediaWiki IVF](https://wiki.multimedia.cx/index.php/IVF) |
 | [Bitmap Brothers JV](https://wiki.multimedia.cx/index.php/JV) | `Jv` | `.jv` | ✅ | ✅ | none | [JV format](https://wiki.multimedia.cx/index.php/JV) |
 | [Mobiclip MOFLEX](https://ffmpeg.org/doxygen/trunk/moflex_8c.html) | `Moflex` | `.moflex` | ✅ | ✅ | none | [Wire contract and limitations](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Moflex/SPEC.md) |
@@ -277,6 +278,8 @@ Legend Entertainment Q (#1306) supports packet-copy muxing and full-picture deco
 Lord of the Rings AV is extension-selected (no magic). Native packet remux only; no dynamic palette, arbitrary video encoding or external oracle verification. The separate tile decoder supports raw and current/previous picture references.
 
 - **Bitmap Brothers JV:** indexed packet-copy demux/mux of JV video and unsigned mono PCM8; palette-only slots are retained. Pixel decoding/encoding is tracked separately in #1203. Legacy fade/volume fields are retained but not interpreted, non-PCM audio is refused, and padding is normalized. Real sample and FFmpeg verification remain pending. See [JV specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Jv/SPEC.md).
+
+Bethesda VID packet-copy muxing supports native RLE pictures, palette changes and unsigned mono PCM; arbitrary picture encoding and managed playback depend on [#1201](https://github.com/Hawkynt/PNGCrushCS/issues/1201). No index is defined. External verification is pending.
 
 ### Codec support
 

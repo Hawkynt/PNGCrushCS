@@ -14019,3 +14019,10 @@ Decodes literal and repeat runs with global or local VGA palettes into independe
 ## Bitmap Brothers JV
 
 `FileFormat.Jv.JvContainer` implements `IVideoContainerReader<JvContainer>`; `ReadSlot` accesses one indexed frame chunk. `JvWriter` implements `IVideoContainerWriter<JvWriter>` for packet-copy remuxing. See the [JV specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Jv/SPEC.md) for codec packet layout, timing and limitations.
+
+## Bethesda Softworks VID
+
+- [MultimediaWiki](https://wiki.multimedia.cx/index.php/Bethsoft_VID) identifies the format and original documentation.
+- [FFmpeg demuxer](https://ffmpeg.org/doxygen/trunk/bethsoftvid_8c_source.html) and [block identifiers](https://ffmpeg.org/doxygen/trunk/bethsoftvideo_8h_source.html): LGPL-2.1-or-later, Nicholas Tung (2007), sourcing rung 1.
+- [Packet specification](Formats/BethsoftVid/SPEC.md) records the managed packet representation and timing.
+- [Sample corpus](https://samples.ffmpeg.org/game-formats/bethsoft-vid/): real-file measurements pending.

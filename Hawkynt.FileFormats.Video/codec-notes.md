@@ -7146,3 +7146,7 @@ Independent rung-4 container implementation from the [Machine Hunter FMV](https:
 Rung 1: FFmpeg `libavformat/jvdec.c` and `libavcodec/jvdec.c` (Peter Ross, LGPL-2.1-or-later). Constructed indexed PCM8 and palette fixtures cover packet copy and truncation; an external FFmpeg RGB24 check uses a solid-colour packet. Neither real-file comparisons nor external checks have yet been executed. MultimediaWiki's palette ordering conflicts with the FFmpeg decoder; the latter is followed. Pixel coding belongs to #1203.
 
 The opt-in `JV_SAMPLE_DIR` comparison covers the published E_INTRO.JV corpus via ffprobe, FFmpeg frame hashes and PCM, but has not been executed.
+
+## Bethesda Softworks VID (#1200)
+
+The native packet-copy path follows FFmpeg's LGPL demuxer (rung 1; notice beside the implementation). The constructed fixture exercises palette, intra and row-offset delta blocks, initial and subsequent PCM, delays and EOF. FFmpeg RGB comparison is supplied as an external-tool test; no measured result or real-file coverage is claimed yet. Managed pixel decoding and encoding are tracked by #1201; viewer integration is unverified.

@@ -1,0 +1,9 @@
+Bethesda VID framing and RLE packet walk adapted from FFmpeg:
+libavformat/bethsoftvid.c and libavcodec/bethsoftvideo.h
+Copyright (c) 2007 Nicholas Tung.
+https://ffmpeg.org/doxygen/trunk/bethsoftvid_8c_source.html
+https://ffmpeg.org/doxygen/trunk/bethsoftvideo_8h_source.html
+
+Licensed under the GNU Lesser General Public License, version 2.1 or later.
+This adaptation is distributed under the repository's LGPL-3.0-or-later.
+See https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html for the upstream license.
