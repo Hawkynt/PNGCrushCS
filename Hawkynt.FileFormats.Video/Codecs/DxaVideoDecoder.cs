@@ -10,10 +10,11 @@ namespace FileFormat.Codecs;
 /// <summary>Decodes paletted Feeble Files / ScummVM DXA pictures and their delta frames.</summary>
 public sealed class DxaVideoDecoder : IVideoCodecDecoder<DxaVideoDecoder> {
 
+  internal const int PaletteBytes = 768;
   private readonly int _width;
   private readonly int _height;
   private byte[]? _previous;
-  private byte[] _palette = new byte[768];
+  private byte[] _palette = new byte[PaletteBytes];
 
   private DxaVideoDecoder(int width, int height) {
     this._width = width;
@@ -23,7 +24,9 @@ public sealed class DxaVideoDecoder : IVideoCodecDecoder<DxaVideoDecoder> {
   public static string CodecName => "Feeble Files / ScummVM DXA";
 
   public static bool Accepts(MediaStreamInfo stream)
-    => stream.Kind == MediaStreamKind.Video && stream.Codec.EqualsIgnoringCase(CodecTag.FromCharacters("DEXA"));
+    => stream.Kind == MediaStreamKind.Video && (stream.Codec.EqualsIgnoringCase(CodecTag.FromCharacters("DEXA"))
+      || stream.Codec.EqualsIgnoringCase(CodecTag.FromCharacters("DXA "))
+      || string.Equals(stream.CodecId, "dxa", StringComparison.OrdinalIgnoreCase));
 
   public static DxaVideoDecoder Create(MediaStreamInfo stream) {
     ArgumentNullException.ThrowIfNull(stream);
@@ -39,15 +42,16 @@ public sealed class DxaVideoDecoder : IVideoCodecDecoder<DxaVideoDecoder> {
     var data = packet.Data.Span;
     var palette = this._palette;
     while (data.Length >= 4 && data[..4].SequenceEqual("CMAP"u8)) {
-      if (data.Length < 772)
+      if (data.Length < 4 + PaletteBytes)
         throw new InvalidDataException("Truncated DXA palette.");
-      palette = data.Slice(4, 768).ToArray();
-      data = data[772..];
+      palette = data.Slice(4, PaletteBytes).ToArray();
+      data = data[(4 + PaletteBytes)..];
     }
 
     var pixels = this._width * this._height;
     byte[] indices;
-    if (data.SequenceEqual("NULL"u8))
+    // A NULL tag, or a packet with no picture at all, repeats the previous indices.
+    if (packet.Data.IsEmpty || data.SequenceEqual("NULL"u8))
       indices = this._previous ?? new byte[pixels];
     else {
       if (data.Length < 9 || !data[..4].SequenceEqual("FRAM"u8)

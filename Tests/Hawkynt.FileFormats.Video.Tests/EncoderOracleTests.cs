@@ -2170,6 +2170,52 @@ public sealed class EncoderOracleTests {
   }
 
 
+  [TestCase(false)]
+  [TestCase(true)]
+  [Category("ExternalTool")]
+  public void DxaWriterRoundTripsThroughFFmpeg(bool usePackageMuxer) {
+    FFmpegOracle.RequireAvailable();
+    const int width = 16, height = 16, count = 3;
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("DEXA"),
+      Width = width, Height = height, BitsPerPixel = 8,
+      TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
+    };
+    var encoder = VideoFormatRegistry.CreateEncoder(stream);
+    // Native DEXA header: 3 frames, 40 ms per frame, 16x16, no audio.
+    using var native = new MemoryStream();
+    native.Write(new byte[] { 68, 69, 88, 65, 0, 0, count, 0, 0, 0, 40, 0, width, 0, height, 78, 85, 76, 76 });
+    var packets = new List<CodedPacket>();
+    using var expected = new MemoryStream();
+    var indices = new byte[width * height];
+    new Random(1262).NextBytes(indices);
+    for (var i = 0; i < count; ++i) {
+      if (i == 1)
+        indices[0] ^= 1;
+      var palette = Enumerable.Range(0, 768).Select(n => (byte)(n + (i == 2 ? 3 : 0))).ToArray();
+      var picture = new RawImage {
+        Width = width, Height = height, Format = PixelFormat.Indexed8,
+        PixelData = indices, Palette = palette, PaletteCount = 256,
+      };
+      Assert.That(encoder.TryEncode(picture, i, out var packet), Is.True);
+      packets.Add(packet);
+      native.Write(packet.Data.Span);
+      expected.Write(picture.ToRgb24());
+    }
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".dxa");
+    try {
+      var file = usePackageMuxer
+        ? VideoFormatRegistry.Mux(VideoFormat.Dxa, [encoder.DescribeStream()], packets)
+        : native.ToArray();
+      File.WriteAllBytes(path, file);
+      var (decoded, output, pixels) = FFmpegOracle.TryDecodePicturesAs(path, width, height, count, "rgb24", width * height * 3);
+      Assert.That(decoded, Is.True, output);
+      Assert.That(pixels, Is.EqualTo(expected.ToArray()));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
   [TestCase(8, 3, "bayer_gbrg8")]

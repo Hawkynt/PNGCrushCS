@@ -7669,3 +7669,7 @@ Wire framing follows FFmpeg's LGPL-2.1-or-later `libavformat/nuv.c` (rung 1); VL
 MythTV Q/K seek structures and original recorder sync offsets were checked against `fixes/0.22` `format.h` and `NuppelVideoRecorder.cpp` (wire facts only). Constructed tests cover valid and damaged Q tables; no claim about real indexed recordings until corpus measurements run.
 
 The muxer generates R and S/V records at safe keyframes, and a sparse Q table for MythTV using the original recorder's offset convention and nominal keyframe distance. It never copies stale file offsets or invents K corrections. Generated-index and dynamic S/M refusal cases are included.
+
+### DXA encoder and codec tests
+
+Codec contract in [the packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/dxa-codec-spec.md); the decoder is the one described under DXA (Feeble Files / ScummVM) above. Constructed vectors cover every block opcode, both method-12 layouts, XOR and palette-only repeats, and the encoder's exact indexed path, XOR choice, NULL repeats and periodic palette-carrying key frames. EncoderOracleTests asks FFmpeg to decode encoder output in a hand-built header and through the package muxer; a Viewer test steps, saves and converts an encoded clip to and from ZMBV AVI. Methods 4, 6 and 7 remain refused. No performance measurements were made.
