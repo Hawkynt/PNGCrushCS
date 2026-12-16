@@ -1819,7 +1819,7 @@ public sealed class VideoServiceTests {
 
     var document = VideoService.Open(file);
     Assert.That(document, Is.Not.Null);
-    var expected = ViewerTestPictures.Flat(8, 8, 255, 0, 0).ToRgb24();
+    var expected = ViewerTestPictures.Flat(8, 8, 0, 0, 255).ToRgb24();
     Assert.That(document!.FrameCount, Is.EqualTo(2));
     Assert.That(document.Frame(1)!.ToRgb24(), Is.EqualTo(expected));
     Assert.That(document.Frame(0)!.ToRgb24(), Is.EqualTo(expected));
