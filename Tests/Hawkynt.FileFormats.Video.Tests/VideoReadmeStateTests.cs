@@ -66,8 +66,9 @@ public sealed class VideoReadmeStateTests {
 
       // Every registered entry is a reader by construction — the generator emits a registration only
       // for a container that has one.
-      if (row.Cell("Demux") != _SUPPORTED)
-        problems.Add($"{id}.Demux: documented={row.Cell("Demux")}, registered=a reader");
+      var demux = entry.Format == VideoFormat.Rt4 ? _PARTIAL : _SUPPORTED;
+      if (row.Cell("Demux") != demux)
+        problems.Add($"{id}.Demux: documented={row.Cell("Demux")}, expected={demux}");
 
       // A writer is a separate type, and the generator gives it its own member of the format enum
       // under the reader's name plus "Writer". That member existing is the writer existing.
