@@ -123,13 +123,16 @@ public sealed class C93VideoDecoder : IVideoCodecDecoder<C93VideoDecoder> {
       throw new InvalidDataException("C93 copy offset exceeds the picture.");
     if (same && sy == y && (Math.Abs(sx - x) < size || Math.Abs(sx - x) > Width - size))
       throw new InvalidDataException("Overlapping same-row C93 current-picture copy.");
-    // Snapshot one row: horizontal wrap stays on its source row.
-    Span<byte> row = stackalloc byte[8];
-    for (var j = 0; j < size; ++j) {
-      for (var i = 0; i < size; ++i)
-        row[i] = source[(sy + j) * Width + (sx + i) % Width];
-      row[..size].CopyTo(target.AsSpan((y + j) * Width + x, size));
-    }
+    // The reference decoder copies the wrapped portion of every row before the main portion.
+    // The order matters for current-picture copies that overlap vertically.
+    var main = Math.Min(size, Width - sx);
+    var wrap = size - main;
+    if (wrap > 0)
+      for (var j = 0; j < size; ++j)
+        source.AsSpan((sy + j) * Width, wrap).CopyTo(target.AsSpan((y + j) * Width + x + main, wrap));
+
+    for (var j = 0; j < size; ++j)
+      source.AsSpan((sy + j) * Width + sx, main).CopyTo(target.AsSpan((y + j) * Width + x, main));
   }
 
   private static void _Pattern(byte[] target, int x, int y, int size, ReadOnlySpan<byte> colors,
