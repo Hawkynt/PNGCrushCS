@@ -69,26 +69,62 @@ public sealed class KlondikeMoonVid {
     }
   }
 
+  /// <summary>Expands one complete update's pixel indices, without interpreting its image offset.</summary>
+  /// <remarks>The caller determines the destination position. On malformed input the destination may contain partial output.</remarks>
+  /// <exception cref="InvalidDataException">The chunk is malformed or its pixel count exceeds the destination or picture size.</exception>
+  public static int DecodeUpdatePixels(ReadOnlySpan<byte> update, Span<byte> destination) {
+    if (update.Length < 2)
+      throw _Truncated(0);
+
+    var at = 2;
+    var written = 0;
+    while (_ReadToken(update, ref at, 0, out var value, out var count)) {
+      if (count > Math.Min(destination.Length, Width * Height) - written)
+        throw new InvalidDataException("Klondike Moon VID update exceeds its available pixel range.");
+
+      destination.Slice(written, count).Fill(value);
+      written += count;
+    }
+
+    if (at != update.Length)
+      throw new InvalidDataException("Klondike Moon VID update has trailing bytes after its terminator.");
+
+    return written;
+  }
+
   private static int _EndOfUpdate(ReadOnlySpan<byte> vid, int start) {
     if (vid.Length - start < 2)
       throw _Truncated(start);
 
     var at = start + 2;
-    while (at < vid.Length) {
-      if (vid[at++] != 0xFF)
-        continue;
+    while (_ReadToken(vid, ref at, start, out _, out _)) { }
 
-      if (at == vid.Length)
-        throw _Truncated(start);
-      if (vid[at++] == 0xFF)
-        return at;
+    return at;
+  }
 
-      if (at == vid.Length)
-        throw _Truncated(start);
-      ++at; // The repeat count is part of the token, even when it is FF.
+  private static bool _ReadToken(ReadOnlySpan<byte> data, ref int at, int start, out byte value, out int count) {
+    if (at == data.Length)
+      throw _Truncated(start);
+
+    value = data[at++];
+    count = 1;
+    if (value != 0xFF)
+      return true;
+
+    if (at == data.Length)
+      throw _Truncated(start);
+
+    value = data[at++];
+    if (value == 0xFF) {
+      count = 0;
+      return false;
     }
 
-    throw _Truncated(start);
+    if (at == data.Length)
+      throw _Truncated(start);
+
+    count = data[at++];
+    return true;
   }
 
   private static InvalidDataException _Truncated(int start)
