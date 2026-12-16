@@ -1,8 +1,6 @@
 using System;
-using System.IO;
 using FileFormat.Core;
 using Hawkynt.FileFormats.Video;
-using Hawkynt.FileFormats.Video.Tests;
 
 namespace FileFormat.Codecs.Tests;
 
@@ -27,11 +25,6 @@ public sealed class GdvVideoEncoderTests {
       pixels[i] = 252;
     var image = new RawImage { Width = width, Height = height, Format = PixelFormat.Rgb24, PixelData = pixels };
     Assert.That(encoder, Is.InstanceOf<GdvVideoEncoder>());
-    // Native packets cannot hold a multi-megapixel flat picture with the simple 18-pixel runs.
-    if (width == 1920) {
-      Assert.Throws<NotSupportedException>(() => encoder.TryEncode(image, 0, out _));
-      return;
-    }
     Assert.That(encoder.TryEncode(image, 42, out var packet), Is.True);
     Assert.That(packet.IsKeyFrame, Is.True);
     Assert.That(packet.PresentationTimestamp, Is.EqualTo(42));
