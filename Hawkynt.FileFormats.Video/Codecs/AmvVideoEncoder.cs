@@ -5,7 +5,7 @@ using FileFormat.Core;
 namespace FileFormat.Codecs;
 
 /// <summary>Encodes AMV video using its fixed 8-bit 4:2:0 JPEG tables.</summary>
-[VerifiedBy(ConformanceOracle.None)]
+// No external oracle claim until the AMV container integration is measured.
 public sealed class AmvVideoEncoder : IVideoCodecEncoder<AmvVideoEncoder> {
 
   private readonly MediaStreamInfo _stream;
