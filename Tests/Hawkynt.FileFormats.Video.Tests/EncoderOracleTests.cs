@@ -86,6 +86,85 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  [Test]
+  [Category("ExternalTool")]
+  public void CreatureShockAvsIntraPicturesMatchFFmpegExactly() {
+    FFmpegOracle.RequireAvailable();
+    var encoder = FileFormat.Codecs.CreatureShockAvsVideoEncoder.Create(FileFormat.Codecs.Tests.CreatureShockAvsVideoDecoderTests.Stream);
+    var sources = new[] { FileFormat.Codecs.Tests.CreatureShockAvsVideoEncoderTests.Picture(), FileFormat.Codecs.Tests.CreatureShockAvsVideoEncoderTests.Picture(65) };
+    var packets = new List<CodedPacket>();
+    for (var i = 0; i < sources.Length; ++i) {
+      Assert.That(encoder.TryEncode(sources[i], i, out var packet), Is.True);
+      packets.Add(packet);
+    }
+    var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".avs");
+    try {
+      File.WriteAllBytes(path, VideoIO.Mux<FileFormat.CreatureShockAvs.CreatureShockAvsWriter>([encoder.DescribeStream()], packets));
+      // The reference demuxer reports its zero end marker as invalid data; compare the complete
+      // output up to the exact expected frame count, not that diagnostic.
+      var (decoded, output, pictures) = FFmpegOracle.TryDecodeUnscaled(path, "rgb24", sources.Length, tolerateDiagnostics: true);
+      Assert.That(decoded, Is.True, output);
+      Assert.That(pictures, Is.EqualTo(sources.SelectMany(static source => source.PixelData).ToArray()));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
+  [Test]
+  [Category("ExternalTool")]
+  public void CreatureShockAvsEveryVectorModeMatchesFFmpegExactly() {
+    FFmpegOracle.RequireAvailable();
+    var stream = FileFormat.Codecs.Tests.CreatureShockAvsVideoDecoderTests.Stream;
+    var encoder = FileFormat.Codecs.CreatureShockAvsVideoEncoder.Create(stream);
+    Assert.That(encoder.TryEncode(FileFormat.Codecs.Tests.CreatureShockAvsVideoEncoderTests.Picture(), 0, out var first), Is.True);
+    var packets = new List<CodedPacket> { first };
+    foreach (var (subtype, width, height) in new[] { (1, 3, 3), (2, 2, 2), (3, 2, 3) }) {
+      var dictionary = 256 * width * height;
+      var rowBytes = (318 / width + 7) / 8;
+      var data = new byte[dictionary + rowBytes * (198 / height) + 2];
+      Array.Fill(data, (byte)1, 0, width * height);
+      // One changed vector in each of two rows: padding at the end of row 0 is not a vector.
+      data[dictionary] = 0x80;
+      data[dictionary + rowBytes] = 0x80;
+      var block = FileFormat.Codecs.Tests.CreatureShockAvsVideoDecoderTests.Block((byte)subtype, 1, data);
+      packets.Add(new(0, block, subtype, subtype, 1));
+    }
+    var decoder = FileFormat.Codecs.CreatureShockAvsVideoDecoder.Create(stream);
+    var expected = new List<byte>();
+    foreach (var packet in packets) {
+      Assert.That(decoder.TryDecode(packet, out var picture), Is.True);
+      expected.AddRange(picture.ToRgb24());
+    }
+    var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".avs");
+    try {
+      File.WriteAllBytes(path, VideoIO.Mux<FileFormat.CreatureShockAvs.CreatureShockAvsWriter>([encoder.DescribeStream()], packets));
+      var (decoded, output, pictures) = FFmpegOracle.TryDecodeUnscaled(path, "rgb24", packets.Count, tolerateDiagnostics: true);
+      Assert.That(decoded, Is.True, output);
+      Assert.That(pictures, Is.EqualTo(expected.ToArray()));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
+  [TestCase("OUTATIME.AVS")]
+  [TestCase("INT0_0.AVS")]
+  [TestCase("THEEND.AVS")]
+  [Category("ExternalTool")]
+  public void CreatureShockAvsCorpusMatchesFFmpegExactly(string name) {
+    var directory = Environment.GetEnvironmentVariable("CREATURE_SHOCK_AVS_CORPUS");
+    if (string.IsNullOrEmpty(directory))
+      Assert.Inconclusive("Set CREATURE_SHOCK_AVS_CORPUS to the FFmpeg AVS sample directory.");
+    var path = Path.Combine(directory!, name);
+    if (!File.Exists(path))
+      Assert.Inconclusive($"Missing AVS sample: {path}");
+    FFmpegOracle.RequireAvailable();
+    var expected = VideoFormatRegistry.DecodeFrames(new FileInfo(path)).SelectMany(static f => f.Image.ToRgb24()).ToArray();
+    Assert.That(expected, Is.Not.Empty);
+    var (decoded, output, pictures) = FFmpegOracle.TryDecodeUnscaled(path, "rgb24", tolerateDiagnostics: true);
+    Assert.That(decoded, Is.True, output);
+    Assert.That(pictures, Is.EqualTo(expected));
+  }
+
   /// <summary>Where <c>ORACLE_SURVEY</c> points when every encoder is to be re-measured.</summary>
   private const string _SURVEY_VARIABLE = "ORACLE_SURVEY";
 
