@@ -68,8 +68,9 @@ pictures, palette data and audio. For lossless preservation of undocumented
 descriptor words, auxiliary regions and padding, the first picture packet of
 each complete block carries that block as container-private data (sector-sized
 memory, not a copy). Later picture packets carry the 768-byte palette only
-when a change applies. A helper exposes the palette on the first picture as
-well. No auxiliary stream semantics are invented.
+when a change applies. The palette also travels as codec-private packet side data, separate from the
+container framing. Writers without explicit support for codec-private side data
+refuse packet-copy mux through VideoIO, rather than silently losing palette updates. No auxiliary stream semantics are invented.
 
 The remuxer accepts complete original block packet sequences only. It validates
 the supplied picture/audio payloads and private palette data against the block
