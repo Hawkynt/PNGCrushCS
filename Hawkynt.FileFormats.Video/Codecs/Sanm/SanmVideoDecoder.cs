@@ -7,7 +7,7 @@ namespace FileFormat.Codecs;
 
 /// <summary>Decodes LucasArts SANM/SMUSH video packets in native RGB565 or indexed colour.</summary>
 /// <remarks>
-/// Initial implementation of BL16 modes 0, 3, 4, 5, 6, 8 and ANIM FOBJ modes 1, 2, 3, 21.
+/// BL16 modes 0–8 and initial ANIM FOBJ modes 1, 2, 3, 21/44.
 /// Other subcodecs are refused by name. Adapted from FFmpeg's LGPL-2.1-or-later sanm.c;
 /// see the adjacent notice and specification.
 /// </remarks>
@@ -52,7 +52,7 @@ public sealed class SanmVideoDecoder : IVideoCodecDecoder<SanmVideoDecoder> {
     this._width = stream.Width;
     this._height = stream.Height;
     this._indexed = indexed;
-    var size = this._width * this._height * (indexed ? 1 : 2);
+    var size = indexed ? this._width * this._height : ((this._width + 7) & ~7) * ((this._height + 7) & ~7) * 2;
     this._current = new byte[size];
     this._reference1 = new byte[size];
     this._reference2 = new byte[size];
@@ -110,7 +110,7 @@ public sealed class SanmVideoDecoder : IVideoCodecDecoder<SanmVideoDecoder> {
     var rotation = data[19];
     if (rotation > 2)
       throw new NotSupportedException($"SANM BL16 rotation {rotation} is not supported.");
-    if (mode is not (0 or 3 or 4 or 5 or 6 or 8))
+    if (mode > 8)
       throw new NotSupportedException($"SANM BL16 subcodec {mode} is not implemented.");
 
     if (sequence == 0) {
@@ -121,10 +121,20 @@ public sealed class SanmVideoDecoder : IVideoCodecDecoder<SanmVideoDecoder> {
     }
 
     var payload = data[560..];
+    var visibleSize = this._width * this._height * 2;
     switch (mode) {
       case 0:
-        _Require(payload.Length >= this._current.Length, "raw BL16 pixels");
-        payload[..this._current.Length].CopyTo(this._current);
+        _Require(payload.Length >= visibleSize, "raw BL16 pixels");
+        payload[..visibleSize].CopyTo(this._current);
+        break;
+      case 1:
+      case 7:
+        this._DecodeQuarter(payload, data[40..552], mode == 7);
+        break;
+      case 2:
+        for (var y = 0; y < ((this._height + 7) & ~7); y += 8)
+          for (var x = 0; x < ((this._width + 7) & ~7); x += 8)
+            this._DecodeBlock(ref payload, data, x + y * this._width, 8);
         break;
       case 3:
         this._reference2.CopyTo(this._current, 0);
@@ -139,7 +149,7 @@ public sealed class SanmVideoDecoder : IVideoCodecDecoder<SanmVideoDecoder> {
         break;
       case 6:
       case 8:
-        var count = this._current.Length / 2;
+        var count = visibleSize / 2;
         if (mode == 8) {
           var indices = new byte[count];
           _DecodeRle(payload, indices);
@@ -151,11 +161,136 @@ public sealed class SanmVideoDecoder : IVideoCodecDecoder<SanmVideoDecoder> {
         break;
     }
 
-    this._last = (byte[])this._current.Clone();
+    this._last = this._current.AsSpan(0, visibleSize).ToArray();
     if (rotation == 2)
       (this._reference1, this._reference2) = (this._reference2, this._reference1);
     if (rotation != 0)
       (this._current, this._reference2) = (this._reference2, this._current);
+  }
+
+  private static ushort _Average(ushort a, ushort b) => (ushort)(
+    ((((a & 0x07E0) + (b & 0x07E0)) & 0x0FC0)
+      | (((a & 0xF800) + (b & 0xF800)) & 0x1F000)
+      | ((a & 0x001F) + (b & 0x001F))) >> 1);
+
+  private void _DecodeQuarter(ReadOnlySpan<byte> payload, ReadOnlySpan<byte> codebook, bool indexed) {
+    var columns = (this._width - 1) / 2;
+    var rows = (this._height + 1) / 2;
+    _Require(payload.Length >= columns * rows * (indexed ? 1 : 2), "BL16 quarter-resolution samples");
+    for (var row = 0; row < rows; ++row) {
+      var offset = (row * 2 + 1) * this._width;
+      var previous = _QuarterSample(ref payload, codebook, indexed);
+      this._PutWord(offset, previous);
+      this._PutWord(offset + 1, previous);
+      for (var column = 1; column < columns; ++column) {
+        var value = _QuarterSample(ref payload, codebook, indexed);
+        this._PutWord(offset + 2 * column, _Average(previous, value));
+        this._PutWord(offset + 2 * column + 1, value);
+        previous = value;
+      }
+    }
+
+    // The reference decoder copies pitch bytes, not pitch words, on the top row.
+    this._current.AsSpan(this._width * 2, this._width).CopyTo(this._current);
+    for (var y = 2; y < this._height - 1; y += 2)
+      for (var x = 0; x < this._width; ++x) {
+        var offset = y * this._width + x;
+        var a = BinaryPrimitives.ReadUInt16LittleEndian(this._current.AsSpan((offset - this._width) * 2));
+        var b = BinaryPrimitives.ReadUInt16LittleEndian(this._current.AsSpan((offset + this._width) * 2));
+        this._PutWord(offset, _Average(a, b));
+      }
+  }
+
+  private static ushort _QuarterSample(ref ReadOnlySpan<byte> payload, ReadOnlySpan<byte> codebook, bool indexed) =>
+    indexed ? BinaryPrimitives.ReadUInt16LittleEndian(codebook[(_Byte(ref payload) * 2)..]) : _Word(ref payload);
+
+  private static byte _Byte(ref ReadOnlySpan<byte> payload) {
+    _Require(!payload.IsEmpty, "block byte");
+    var value = payload[0];
+    payload = payload[1..];
+    return value;
+  }
+
+  private static ushort _Word(ref ReadOnlySpan<byte> payload) {
+    _Require(payload.Length >= 2, "block word");
+    var value = BinaryPrimitives.ReadUInt16LittleEndian(payload);
+    payload = payload[2..];
+    return value;
+  }
+
+  private void _PutWord(int offset, ushort value) {
+    _Require((uint)offset < (uint)(this._current.Length / 2), "BL16 block destination");
+    BinaryPrimitives.WriteUInt16LittleEndian(this._current.AsSpan(offset * 2), value);
+  }
+
+  private void _DecodeBlock(ref ReadOnlySpan<byte> payload, ReadOnlySpan<byte> header, int offset, int size) {
+    var opcode = _Byte(ref payload);
+    switch (opcode) {
+      case 0xFF when size > 2:
+        var half = size / 2;
+        this._DecodeBlock(ref payload, header, offset, half);
+        this._DecodeBlock(ref payload, header, offset + half, half);
+        this._DecodeBlock(ref payload, header, offset + half * this._width, half);
+        this._DecodeBlock(ref payload, header, offset + half * (this._width + 1), half);
+        return;
+      case 0xF7:
+      case 0xF8:
+      case 0xFF:
+        var indexed = opcode == 0xF7;
+        if (size == 2) {
+          for (var y = 0; y < 2; ++y)
+            for (var x = 0; x < 2; ++x)
+              this._PutWord(offset + y * this._width + x, _QuarterSample(ref payload, header[40..552], indexed));
+        } else {
+          var glyph = SanmBlockTables.Glyph(_Byte(ref payload), size);
+          var background = _QuarterSample(ref payload, header[40..552], indexed);
+          var foreground = _QuarterSample(ref payload, header[40..552], indexed);
+          for (var y = 0; y < size; ++y)
+            for (var x = 0; x < size; ++x)
+              this._PutWord(offset + y * this._width + x, glyph[y * size + x] == 0 ? foreground : background);
+        }
+        return;
+      case >= 0xF9 and <= 0xFE:
+        var color = opcode switch {
+          0xFE => _Word(ref payload),
+          0xFD => BinaryPrimitives.ReadUInt16LittleEndian(header[(40 + 2 * _Byte(ref payload))..]),
+          _ => BinaryPrimitives.ReadUInt16LittleEndian(header[(24 + 2 * (opcode - 0xF9))..]),
+        };
+        for (var y = 0; y < size; ++y)
+          for (var x = 0; x < size; ++x)
+            this._PutWord(offset + y * this._width + x, color);
+        return;
+      case 0xF6:
+        this._CopyBlock(this._reference1, offset, offset, size);
+        return;
+      default:
+        int motion;
+        if (opcode == 0xF5)
+          motion = unchecked((short)_Word(ref payload));
+        else {
+          var (x, y) = SanmBlockTables.Motion(opcode);
+          motion = x + y * this._width;
+          if (this._width > 761)
+            motion = unchecked((short)motion);
+        }
+
+        // Match the reference decoder's concealment of invalid vectors.
+        var start = offset + motion;
+        var end = start + (size - 1) * (this._width + 1);
+        if (start >= 0 && end < this._reference2.Length / 2)
+          this._CopyBlock(this._reference2, start, offset, size);
+        return;
+    }
+  }
+
+  private void _CopyBlock(byte[] source, int start, int destination, int size) {
+    for (var row = 0; row < size; ++row) {
+      var from = start + row * this._width;
+      var to = destination + row * this._width;
+      _Require(from >= 0 && from <= source.Length / 2 - size
+        && to >= 0 && to <= this._current.Length / 2 - size, "BL16 block extent");
+      source.AsSpan(from * 2, size * 2).CopyTo(this._current.AsSpan(to * 2, size * 2));
+    }
   }
 
   private void _MapCodebook(ReadOnlySpan<byte> indices, ReadOnlySpan<byte> codebook) {
