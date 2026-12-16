@@ -13944,3 +13944,8 @@ Decodes literal and repeat runs with global or local VGA palettes into independe
 - [FFmpeg demuxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/c93.c), packet and index framing reference.
 - [MultimediaWiki C93](https://wiki.multimedia.cx/index.php/C93).
 - [FATE corpus](https://fate-suite.ffmpeg.org/cyberia-c93/), not yet measured.
+
+
+### Namespace `FileFormat.Jam`
+
+`JamContainer` reads the file header and walks complete chunks lazily; `JamWriter` copies JAM packets in their original order. `FileFormat.Codecs.JamDecoder` decodes raw and LZSS pictures and full palettes. See [JAM specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Jam/SPEC.md) for limitations, provenance and unverified oracle comparisons.

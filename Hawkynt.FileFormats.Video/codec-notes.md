@@ -7063,3 +7063,8 @@ Optional external comparison: `EncoderOracleTests.Interspective*`, using `NA_GAM
 ### Jack Orlando AVX
 
 Rung 4: MultimediaWiki and the investigator's 2024 AVX report establish the fixed audio preambles and FLX records; the GPL-3.0 NihAV reference archive was unavailable for inspection or execution. No external code was copied. Constructed packet tests are not oracle vectors. See [AVX-SPEC.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Avx/AVX-SPEC.md) for the read-only subset and outstanding audio, block, decoding and interoperability gaps.
+
+
+## JAM video (#1297)
+
+Public framing and LZSS description: https://wiki.multimedia.cx/index.php/JAM ; corroborating reverse-engineering notes: https://codecs.multimedia.cx/2022/09/looking-at-some-fmv-formats/ . GPL DarkPlaces playback and GPL-3.0 NihAV are behavioral references only (rung 2); no external implementation code copied. Public corpus: https://sembiance.com/fileFormatSamples/video/jamVideo/ . Constructed tests cover chunk order, metadata, truncation, packet-copy remux, RGB output of three picture modes and invalid differential references. No independent execution or real-sample measurement yet. Full palette updates are supported; partial/compressed palettes and control semantics remain unverified. A conventional 15 fps is assumed, not stored. Writer is packet-copy only; oracle None until verified. See Formats/Jam/SPEC.md.
