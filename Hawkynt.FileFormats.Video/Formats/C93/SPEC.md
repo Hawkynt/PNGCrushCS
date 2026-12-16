@@ -1,0 +1,13 @@
+# Interplay C93 container
+
+Sources: [FFmpeg demuxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/c93.c) (LGPL-2.1-or-later, Anssi Hannula, 2007; sourcing rung 1) and [MultimediaWiki](https://wiki.multimedia.cx/index.php/C93). Codec implementation is separate (#1292).
+
+All integers are little endian. The first 2048 bytes contain 512 four-byte records: sector (u16), sector count (u8), frame count (u8). A zero sector count terminates the active records; active records start at sector 1, are contiguous and have 1–32 frames. Each sector is 2048 bytes. Each block begins with 32 u32 frame offsets relative to the block start. Active offsets are increasing, at least 128, and within the block. Each frame has three u16-length-prefixed fields: compressed video, palette (zero or 768 bytes, unchanged BGR triplets), and complete Creative VOC chunk (zero or more bytes). Padding is not media. A block can contain at most 255 sectors.
+
+Video is 320×192 indexed pixels, at 25/2 frames/s. The packet tag is `C93 `; FFmpeg's decoder-facing packet layout is a flag byte (bit 0 = palette present, bit 1 = first frame), compressed video, then optional palette. Only the first frame is guaranteed independent. Timestamps are zero-based frame numbers in time base 2/25. VOC is exposed losslessly as a separate opaque audio stream (`VOC `), one packet per nonempty sound field, with the corresponding frame timestamp in the same time base. Audio sub-block decoding, sample-clock timing and ffprobe-equivalent PCM packetization are not implemented; no audio is silently dropped. No title or arbitrary metadata fields are defined.
+
+Given a valid index and frame, reading yields video then any VOC packet. Given a later palette, it is attached to that frame, never the preceding frame. Given a truncated field or invalid offset, enumeration throws InvalidDataException; completed preceding frames remain readable. Stream inspection scans framing only until it discovers audio (or reaches a damaged frame). The signature probe checks the index sequence and first offset table when available, rather than a nonexistent magic string.
+
+Given C93 packets in frame order, the writer reproduces the fields and constructs a new sector index, grouping up to 32 frames per block. It accepts only the native geometry, timing, tags and video-then-optional-VOC ordering; incompatible streams and timestamps are refused. Packet bytes are copied, not re-encoded. Padding and original block partition need not be identical. Direct indexed frame access is provided; decoding a predicted frame still requires preceding codec state.
+
+Real Cyberia samples, FFmpeg packet/frame/audio comparisons and viewer playback are validation requirements not yet established by this specification.
