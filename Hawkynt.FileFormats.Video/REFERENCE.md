@@ -13949,3 +13949,8 @@ Decodes literal and repeat runs with global or local VGA palettes into independe
 ### Namespace `FileFormat.Jam`
 
 `JamContainer` reads the file header and walks complete chunks lazily; `JamWriter` copies JAM packets in their original order. `FileFormat.Codecs.JamDecoder` decodes raw and LZSS pictures and full palettes. See [JAM specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Jam/SPEC.md) for limitations, provenance and unverified oracle comparisons.
+
+
+## Jazz Jackrabbit 2 cutscene (J2V)
+
+`FileFormat.J2v.J2vContainer` reads .j2v files; `Streams` exposes one jazz2 video stream and `ReadPackets` yields frame packets with four logical fragments. `FileFormat.J2v.J2vWriter` supports packet-copy remux, and `FileFormat.Codecs.J2vVideoDecoder` expands palette indices to RGB24. See [the wire and packet contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/J2v/SPEC.md). No new-picture encoder or external soundtrack import is provided.

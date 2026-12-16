@@ -49,7 +49,7 @@ issue quotes the recorded blocker and the route around it.
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 8 | 0 | 0 | 8 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 6 | 6 | 0 | 12 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 1 | 0 | 1 |
-| **All** | | **549** | **125** | **241** | **1** | **914** |
+| **All** | | **549** | **125** | **240** | **1** | **913** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -850,7 +850,6 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Interspective cutscenes (Innocent Until Caught / Guilty) | Container | `guilty` | real-file/oracle conformance | partial | low | [#1295](https://github.com/Hawkynt/PNGCrushCS/issues/1295) |
 | Jack Orlando AVX | Container | `.avx` | demux + mux | partial (single FLX packet walk; audio split, decoding and oracle pending) | low | [#1296](https://github.com/Hawkynt/PNGCrushCS/issues/1296) |
 | JAM video | Container | `.jam` | demux + mux | partial | low | [#1297](https://github.com/Hawkynt/PNGCrushCS/issues/1297) |
-| Jazz Jackrabbit 2 cutscene (J2V) | Container | `.j2v` | demux + mux | missing | low | [#1298](https://github.com/Hawkynt/PNGCrushCS/issues/1298) |
 | Kalisto CRH (Dark Earth, Nightmare Creatures) | Container | `crh-de`, `crh-nc` | demux + mux | missing | low | [#1299](https://github.com/Hawkynt/PNGCrushCS/issues/1299) |
 | Kheops Studio Video (KSV) | Container | `.ksv` | demux + mux | missing | low | [#1302](https://github.com/Hawkynt/PNGCrushCS/issues/1302) |
 | Klondike Moon VID/SEQ/SFX | Container | `.vid` | demux + mux | missing | low | [#1303](https://github.com/Hawkynt/PNGCrushCS/issues/1303) |

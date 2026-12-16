@@ -7068,3 +7068,10 @@ Rung 4: MultimediaWiki and the investigator's 2024 AVX report establish the fixe
 ## JAM video (#1297)
 
 Public framing and LZSS description: https://wiki.multimedia.cx/index.php/JAM ; corroborating reverse-engineering notes: https://codecs.multimedia.cx/2022/09/looking-at-some-fmv-formats/ . GPL DarkPlaces playback and GPL-3.0 NihAV are behavioral references only (rung 2); no external implementation code copied. Public corpus: https://sembiance.com/fileFormatSamples/video/jamVideo/ . Constructed tests cover chunk order, metadata, truncation, packet-copy remux, RGB output of three picture modes and invalid differential references. No independent execution or real-sample measurement yet. Full palette updates are supported; partial/compressed palettes and control semantics remain unverified. A conventional 15 fps is assumed, not stored. Writer is packet-copy only; oracle None until verified. See Formats/Jam/SPEC.md.
+
+
+## Jazz Jackrabbit 2 cutscene (J2V)
+
+Sourcing rung 2: no compatible reference implementation found. GPL-3.0 NihAV and Jazz2 Resurrection are references for behavior only; the implementation is original managed C# using System.IO.Compression. The [wire specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/J2v/SPEC.md) records the sources and public sample index. Constructed tests cover three frames, a palette change, previous-frame copy and row-tail retention, malformed chunk lengths and packet-copy remux. No independent oracle has yet run; neither real-file frame comparisons nor performance measurements are claimed. J2V itself carries no audio or index.
+
+The opt-in NihAV conformance fixture uses `NA_GAME_TOOL` (absolute executable path) and `J2V_SAMPLE_DIR` (directory of extracted .j2v samples), plus the existing FFmpeg oracle executable. It compares RGB24 frame by frame without retaining the decoded film in memory. The viewer test exercises a constructed two-frame clip, seek-back, J2V remux and conversion to AVI/ZMBV. These tests are not evidence of a successful run until executed.
