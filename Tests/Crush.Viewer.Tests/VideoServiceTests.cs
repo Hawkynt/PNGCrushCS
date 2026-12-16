@@ -525,7 +525,7 @@ public sealed class VideoServiceTests {
     var opened = VideoService.Open(source)!;
     Assert.That(opened, Is.Not.Null);
     Assert.That(opened.FrameCount, Is.EqualTo(3), "Palette chunks are not pictures.");
-    var red = ViewerTestPictures.Flat(width, height, 252, 0, 0).ToRgb24();
+    var red = ViewerTestPictures.Flat(width, height, 0, 0, 252).ToRgb24();
     var green = ViewerTestPictures.Flat(width, height, 0, 252, 0).ToRgb24();
     Assert.That(opened.Frame(2)!.ToRgb24(), Is.EqualTo(green));
     Assert.That(opened.Frame(1)!.ToRgb24(), Is.EqualTo(green), "A backward seek must replay palette state.");
