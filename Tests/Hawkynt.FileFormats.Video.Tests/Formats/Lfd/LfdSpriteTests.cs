@@ -21,6 +21,10 @@ public sealed class LfdSpriteTests {
     Assert.Multiple(() => {
       Assert.That(sprite.Left, Is.EqualTo(-1));
       Assert.That(sprite.GeometryWord3, Is.EqualTo(9));
+      Assert.That(sprite.Right, Is.EqualTo(9));
+      Assert.That(sprite.Bottom, Is.EqualTo(8));
+      Assert.That(sprite.Width, Is.EqualTo(11));
+      Assert.That(sprite.Height, Is.EqualTo(7));
       Assert.That(rows[0].X, Is.EqualTo(-1));
       Assert.That(rows[0].Y, Is.EqualTo(2));
       Assert.That(rows[0].Indices.ToArray(), Is.EqualTo(new byte[] { 0, 5, 6 }));
