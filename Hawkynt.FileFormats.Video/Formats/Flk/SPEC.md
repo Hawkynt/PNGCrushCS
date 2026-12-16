@@ -52,3 +52,26 @@ Implement packet walking, decoding, packet-copy writing and viewer integration
 only once those fields are resolved. Validate with na_game_tool 0.6.0 and
 record real or independently produced expected results. The constructed
 structural tests are not external oracle vectors.
+
+## Command stream syntax
+
+After any required decompression, commands consist of a three-bit operation
+class (high bits of the first byte) and a count. Classes 0, 2, 4 and 6
+normally use the low five bits as count; classes 1, 3, 5 and 7 append
+a second byte as the low eight bits of a 13-bit count. The class pairs
+0/1, 2/3, 4/5 and 6/7 select literal, repeat, restore and skip respectively.
+
+The exact byte 0xC0 is exceptional: its following byte selects end of line
+(0), end of frame (255), or a line skip (1 through 254). This gives priority
+to the explicit end-of-frame code over the overlapping range in the wiki.
+
+Given a complete command, the command reader returns its operation and count,
+consuming exactly one or two bytes. Given a missing required second byte,
+it reports invalid data without advancing the caller's cursor. Given an empty
+span it reports no command. End-of-frame is returned explicitly; the caller
+decides whether any subsequent bytes are valid. No rectangle positioning,
+background lifetime or LZW assumptions are made by this component.
+
+The grammar is derived from the MultimediaWiki opcode listing and confirmed
+at the operation level by the December 2025 author's notes. Constructed
+vectors check byte interpretation, not actual decoded game frames.
