@@ -7171,3 +7171,9 @@ Issue #1198: FFmpeg `libavformat/siff.c` and `libavcodec/vb.c` (LGPL-2.1-or-late
 ### Brainstorm Technology DMV (#1205)
 
 Physical framing derived independently from [MultimediaWiki DMV](https://wiki.multimedia.cx/index.php/DMV) and the [reverse-engineering notes](https://codecs.multimedia.cx/2025/11/some-words-about-dmv-format/), sourcing rung 4. No compatible code was located; the GPL-3.0 [NihAV Game Tool](https://nihav.org/game_tool.html) archive was not retrievable, so rung 2 oracle evidence is unavailable and no source code is reused. Synthetic region tests check both block boundaries, exact packet-copy including padding and rejection of truncated blocks. They do not establish legal coded pictures, PCM sample interpretation, dimensions or timing. No size/speed measurements, reference playback or external conformance results are claimed. See [SPEC.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Dmv/SPEC.md).
+
+## Ascon AN15 header investigation (#1195)
+
+The [field specification](ascon-animation-spec.md) documents the published header and index layout. The internal header tests construct byte arrays and check individual values and rejection of truncated or invalid fields. These are unit test expectations, not measured oracle results. No registered container, frame decoder or muxer is claimed; complete chunk framing, real sample and independent oracle output are still needed. See [codec-investigations.md](codec-investigations.md#ascon-animation-an15--issue-1195) for provenance and the unresolved evidence.
+
+The palette parser now also preserves the 768 VGA palette bytes and the remaining opaque lookup bytes as slices of a caller-bounded PALT chunk. Tests cover boundary rejection and backing-buffer identity; neither the outer extent nor the colour conversion is inferred. The source archive was rechecked without success.
