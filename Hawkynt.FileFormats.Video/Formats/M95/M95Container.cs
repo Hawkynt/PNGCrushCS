@@ -231,6 +231,8 @@ public sealed class M95Container : IVideoContainerReader<M95Container> {
   public static ReadOnlyMemory<byte> PaletteForPacket(CodedPacket packet) {
     if (packet.StreamIndex != 0)
       return default;
+    if (!packet.CodecPrivateData.IsEmpty)
+      return packet.CodecPrivateData;
     var data = packet.ContainerPrivateData;
     if (data.Length == 768)
       return data;
@@ -287,7 +289,7 @@ public sealed class M95Container : IVideoContainerReader<M95Container> {
 
       // Preserve the block template once, without copying its undocumented regions.
       var privateData = i == 0 && block.Length == size ? block : palette;
-      yield return new(0, bytes, frame + i, frame + i, ContainerPrivateData: privateData);
+      yield return new CodedPacket(0, bytes, frame + i, frame + i, ContainerPrivateData: privateData) { CodecPrivateData = palette };
     }
 
     if (paletteAt != 0 && paletteFrame < 0)
