@@ -59,6 +59,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [RED R3D (RED1)](https://docs.red.com/955-0004/REDCINE-XProOperationGuide/Content/4_LoadOrganize/R3D_Structure.htm) | `R3d` | `.r3d`, `.rdc` | ✅ | — | — | [FFmpeg R3D demuxer](https://ffmpeg.org/doxygen/trunk/r3d_8c_source.html) |
 | [PlayStation Portable PMP](https://wiki.multimedia.cx/index.php/PMP) | `Pmp` | `.pmp` | ✅ | ✅ | ffmpeg | [PMP v1 specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Pmp/SPEC.md) |
 | [Coktel Vision IMD](https://wiki.multimedia.cx/index.php/IMD) | `Imd` | `.imd` | ✅ | — | — | [MultimediaWiki IMD](https://wiki.multimedia.cx/index.php/IMD) |
+| [Cryo HNM4](https://wiki.multimedia.cx/index.php/HNM4) | `Hnm4` | `.hnm` | ✅ | ✅ | none | [HNM4](https://wiki.multimedia.cx/index.php/HNM4) |
 | [IVF](https://wiki.multimedia.cx/index.php/IVF) | `Ivf` | `.ivf` | ✅ | ✅ | none | [MultimediaWiki IVF](https://wiki.multimedia.cx/index.php/IVF) |
 | [Mobiclip MOFLEX](https://ffmpeg.org/doxygen/trunk/moflex_8c.html) | `Moflex` | `.moflex` | ✅ | ✅ | none | [Wire contract and limitations](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Moflex/SPEC.md) |
 | [Mobiclip MODS (Nintendo DS)](https://wiki.multimedia.cx/index.php/Mobiclip_Video_Codec) | `Mods` | `.mods` | ✅ | ✅ | none | [FFmpeg MODS demuxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/mods.c) |
@@ -691,6 +692,9 @@ Every public and protected member of all 891 types, generated from the built ass
 | `FrameworkExtensions.Backports` | Framework backports used by the package. |
 
 ## ⚠️ Limitations
+
+Cryo HNM4/HNM4A supports opaque packet-copy muxing only. SD sound fragments are preserved but not decoded; the HNM4 pixel codec is tracked in [#1225](https://github.com/Hawkynt/PNGCrushCS/issues/1225). Because IZ does not reset palette state, random-access playback conservatively replays prior palette packets; Viewer playback and conversion require the companion decoder. TAB indexes are preserved byte-for-byte on exact remux; they are not interpreted or regenerated, and changes that would invalidate an opaque index are refused. Unknown chunks are refused. No independent writer verification yet. See the [HNM4 contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Hnm4/SPEC.md).
+
 
 - Blackmagic RAW (`.braw`) reads indexed QuickTime tracks and preserves coded sample bytes, including frame-local metadata, PCM and data tracks. BRAW-specific muxing and sensor decoding are not supported: the writing contract is unpublished and the decoder is tracked separately in #1552. Movie-level keyed metadata is available with its original types, locales and value bytes; UTF-8 values are exposed as text. Private metadata semantics, profile-to-tag mapping, automatic sidecar override application and camera colour science are not interpreted. The incomplete three-byte brp identifier is not recognised without evidence of its fourth byte. Sidecar JSON can be read explicitly with `BrawContainer.ReadSidecar`. See the [container specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Braw/FORMAT.md) for evidence and unverified cases.
 

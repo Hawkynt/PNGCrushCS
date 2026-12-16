@@ -10895,6 +10895,16 @@ Implements `IVideoContainerReader<Iv8Container>`, `IVideoFormatMetadata<Iv8Conta
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(Iv8Container container, int streamIndex)` |  |
 | `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(Iv8Container container)` |  |
 
+### Namespace `FileFormat.Hnm4`
+
+#### `Hnm4Container`
+
+Reads HNM4/HNM4A headers and lazily enumerates complete PL, IZ, IU, IV and SD chunks. TAB bounds the packet walk; no indexed seeking. See the [format contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Hnm4/SPEC.md).
+
+#### `Hnm4Writer`
+
+Copies HNM4 packets with original stream header and superchunk framing, regenerating size and count for non-indexed files. Indexed files preserve the original opaque TAB only when the preceding bytes match the source digest; otherwise the writer refuses. No video or audio encoding.
+
 ### Namespace `FileFormat.Ivf`
 
 [`IvfContainer`](#ivfcontainer) · [`IvfWriter`](#ivfwriter)

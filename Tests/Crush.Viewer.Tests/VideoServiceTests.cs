@@ -479,6 +479,68 @@ public sealed class VideoServiceTests {
     Assert.That(_Frames(avi), Is.EqualTo(_Frames(source)));
   }
 
+  [TestCase(320, 200)]
+  [TestCase(640, 480)]
+  public void Hnm4OpensStepsBackwardWithPaletteStateAndRemuxes(int width, int height) {
+    var header = new byte[64];
+    "HNM4"u8.CopyTo(header);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(8), (ushort)width);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(10), (ushort)height);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(28), (uint)(width * height));
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("HNM4"),
+      Width = width, Height = height, BitsPerPixel = 8, TimeBase = new Rational(1, 24),
+      CodecPrivateData = new byte[] { width == 640 ? (byte)0x4a : (byte)0x40 },
+      ContainerPrivateData = header,
+    };
+    if (!VideoFormatRegistry.CanDecode(stream))
+      Assert.Inconclusive("The HNM4 video codec is tracked independently in #1225.");
+
+    static byte[] Chunk(string tag, byte[] payload) {
+      var chunk = new byte[8 + payload.Length];
+      System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(chunk, (uint)chunk.Length);
+      chunk[4] = (byte)tag[0];
+      chunk[5] = (byte)tag[1];
+      payload.CopyTo(chunk, 8);
+      return chunk;
+    }
+
+    var raster = new byte[4 + width * height / 32 * 36];
+    raster[3] = 0xfe;
+    for (var at = 4; at < raster.Length; at += 36)
+      raster.AsSpan(at, 4).Fill(255);
+    var intra = Chunk("IZ", raster);
+    var packets = new CodedPacket[] {
+      new(0, Chunk("PL", [0, 1, 63, 0, 0, 255, 255]), 0, 0, ContainerPrivateData: new byte[] { 0, 0 }),
+      new(0, intra, 0, 0, ContainerPrivateData: new byte[] { 0, 1 }),
+      new(0, Chunk("PL", [0, 1, 0, 63, 0, 255, 255]), 1, 1, ContainerPrivateData: new byte[] { 0, 0 }),
+      new(0, intra, 1, 1, ContainerPrivateData: new byte[] { 0, 1 }),
+      new(0, intra, 2, 2, ContainerPrivateData: new byte[] { 0, 1 }),
+    };
+    using var scratch = new ScratchFolder("hnm4-video");
+    var source = new FileInfo(Path.Combine(scratch.Directory.FullName, "source.hnm"));
+    var original = VideoFormatRegistry.Mux(VideoFormat.Hnm4, [stream], packets);
+    File.WriteAllBytes(source.FullName, original);
+    Assert.That(VideoService.HasVideoHeader(original), Is.True);
+    var opened = VideoService.Open(source)!;
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened.FrameCount, Is.EqualTo(3), "Palette chunks are not pictures.");
+    var red = ViewerTestPictures.Flat(width, height, 252, 0, 0).ToRgb24();
+    var green = ViewerTestPictures.Flat(width, height, 0, 252, 0).ToRgb24();
+    Assert.That(opened.Frame(2)!.ToRgb24(), Is.EqualTo(green));
+    Assert.That(opened.Frame(1)!.ToRgb24(), Is.EqualTo(green), "A backward seek must replay palette state.");
+    Assert.That(opened.Frame(0)!.ToRgb24(), Is.EqualTo(red));
+
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.hnm"));
+    var result = VideoService.Convert(source, VideoFormat.Hnm4, null, copy, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(File.ReadAllBytes(copy.FullName), Is.EqualTo(original));
+    var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
+    result = VideoService.Convert(source, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), avi, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(avi), Is.EqualTo(new[] { red, green, green }));
+  }
+
   [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");

@@ -81,10 +81,14 @@ internal sealed class VideoDocument {
         return null;
 
       var document = new VideoDocument(file, data, container, streams, video);
-      // AMF palette records update decoder state but never produce a picture.
-      document.FrameCount = Math.Max(1, format == VideoFormat.Amf
-        ? document._packets.Count(static p => p.Duration == 1)
-        : document._packets.Count);
+      // Some containers carry packets that update decoder state without producing a picture:
+      // AMF palette records, and HNM4 palette-only packets (its reader validates the declared
+      // picture count during the complete packet walk above).
+      document.FrameCount = Math.Max(1, format switch {
+        VideoFormat.Amf => document._packets.Count(static p => p.Duration == 1),
+        VideoFormat.Hnm4 => (int)video.DeclaredFrameCount.GetValueOrDefault(),
+        _ => document._packets.Count,
+      });
       return document;
     } catch (Exception) {
       return null;
