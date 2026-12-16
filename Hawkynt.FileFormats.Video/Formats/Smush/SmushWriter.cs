@@ -7,6 +7,8 @@ using FileFormat.Core;
 namespace FileFormat.Smush;
 
 /// <summary>Packet-copy muxer for streams obtained from the SMUSH demuxer.</summary>
+// External tests exist, but no successful independent run has been recorded yet.
+[VerifiedBy(ConformanceOracle.None)]
 public sealed class SmushWriter : IVideoContainerWriter<SmushWriter> {
 
   private readonly MemoryStream _output = new();
