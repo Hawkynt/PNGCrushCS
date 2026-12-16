@@ -26,10 +26,10 @@ public sealed class MuxContainerTests {
       Assert.That(streams[1].SampleRate, Is.EqualTo(11025));
       Assert.That(streams[1].BitsPerSample, Is.EqualTo(8));
       Assert.That(streams[1].Channels, Is.EqualTo(1));
-      Assert.That(packets.Select(p => p.ContainerPrivateData.Span[0]),
+      Assert.That(packets.Select(p => p.StreamIndex == 1 ? p.ContainerPrivateData.Span[0] : p.Data.Span[0]),
         Is.EqualTo(new byte[] { 7, 0x70, 0x64, 5, 6, 0x65, 0x6F, 5, 4 }));
-      Assert.That(packets[1].Data.Span[0], Is.EqualTo(10));
-      Assert.That(packets[5].Data.Span[0], Is.EqualTo(20));
+      Assert.That(packets[1].Data.Span[6], Is.EqualTo(10));
+      Assert.That(packets[5].Data.Span[6], Is.EqualTo(20));
       Assert.That(packets[1].PresentationTimestamp, Is.Zero);
       Assert.That(packets[5].PresentationTimestamp, Is.EqualTo(1));
       Assert.That(packets[4].PresentationTimestamp, Is.EqualTo(3));
@@ -50,7 +50,7 @@ public sealed class MuxContainerTests {
     var file = _Fixture((byte)mode);
     var container = MuxContainer.FromBytes(file);
     var packets = MuxContainer.ReadPackets(container).ToArray();
-    Assert.That(packets[6].Data.Span[0], Is.EqualTo(mode));
+    Assert.That(packets[6].Data.Span[6], Is.EqualTo(mode));
     var written = VideoIO.Mux<MuxWriter>(MuxContainer.Streams(container), packets);
     Assert.That(written, Is.EqualTo(file));
   }
