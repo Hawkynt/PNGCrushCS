@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using FileFormat.Core;
 using FileFormat.Jpeg;
 
@@ -406,16 +407,21 @@ public sealed class ThumbnailCacheTests {
     Assert.That(cache.TryGet(file, 96), Is.Null);
   }
 
-  [Test]
-  public void Put_PastTheCap_TrimsTheLeastRecentlyUsed() {
+  [TestCase(1)]
+  [TestCase(4)]
+  public void Put_PastTheCap_TrimsTheLeastRecentlyUsed(int writers) {
     using var scratch = new ScratchFolder("cache-trim");
     var pictures = scratch.Sub("pictures");
     var root = scratch.Sub("cache");
-    var cache = new ThumbnailCache(root, capacityBytes: 64 * 1024);
+    var files = Enumerable.Range(0, 24)
+      .Select(i => ViewerTestPictures.WritePng(pictures, $"p{i}.png", 2, 2, 0, 0, 0))
+      .ToArray();
     var thumbnail = new Thumbnail(64, 64, new int[64 * 64]);
+    var cache = new ThumbnailCache(root, capacityBytes: 64 * 1024);
 
-    for (var i = 0; i < 12; ++i)
-      cache.Put(ViewerTestPictures.WritePng(pictures, $"p{i}.png", 2, 2, 0, 0, 0), 96, thumbnail);
+    // Start publishing immediately, while the initial disk count may still be running.
+    Parallel.ForEach(files, new ParallelOptions { MaxDegreeOfParallelism = writers },
+      file => cache.Put(file, 96, thumbnail));
 
     // The trim runs in the background; give it a bounded moment.
     var deadline = DateTime.UtcNow.AddSeconds(10);
