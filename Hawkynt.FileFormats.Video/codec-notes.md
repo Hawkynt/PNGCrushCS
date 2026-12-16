@@ -6974,3 +6974,7 @@ Packet framing is independently implemented from the [format description](https:
 ## Gryphon Software ARBC
 
 Rung 1: adapted FFmpeg `libavcodec/arbc.c` (Paul B Mahol, LGPL-2.1-or-later, source blob `537af4d455fbf74e805ad84564cac6c0c89d3751`). The [packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/arbc-codec-spec.md) describes all five mask resolutions and the independent-key-frame writer. The writer is an original inverse of the tile grammar, not a port of a vendor encoder. `ArbcRealSampleOracleTests` compares the AVI corpus with FFmpeg using `ARBC_SAMPLES`; `EncoderOracleTests` compares AVI-wrapped output as RGB24. Neither has been executed locally; no real-file parity, throughput, or original-driver interoperability is claimed.
+
+### GTE Vantage animation (GAV)
+
+Independent implementation from [MultimediaWiki revision 16108](https://wiki.multimedia.cx/index.php/GTE_Vantage_animation), sourcing rung 4. No compatible source identified; [NihAV Game Tool](https://nihav.org/game_tool.html) is the incompatible-license oracle candidate, not copied. Constructed packet, palette and RLE fixtures exercise both palette modes and damaged data. No original files, oracle output, or performance measurement were obtained. Frame-length interpretation is provisional; the external index format is unknown and scanning replaces it. See [the specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Gav/SPEC.md).

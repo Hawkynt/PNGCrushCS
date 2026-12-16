@@ -13846,3 +13846,17 @@ Version-2 VID reader; exposes stream metadata and lazy packet enumeration via `F
 ### Namespace `FileFormat.Gdv`
 
 `GdvContainer` implements `IVideoContainerReader<GdvContainer>`; `GdvWriter` implements `IVideoContainerWriter<GdvWriter>` for native packet copy. See the [wire contract and limitations](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Gdv/FORMAT.md).
+
+### Namespace `FileFormat.Gav`
+
+#### `GavContainer`
+
+Reads the GAV header, describes its single video stream, enumerates independent frame packets, and locates a frame by scanning record lengths (`ReadPacketAt`). The external sidecar index is not interpreted.
+
+#### `GavWriter`
+
+Packet-copy fixture writer implementing the provisional length convention documented in the [GAV specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Gav/SPEC.md). No oracle verification or picture encoder.
+
+#### `FileFormat.Codecs.GavVideoDecoder`
+
+Decodes literal and repeat runs with global or local VGA palettes into independent Indexed8 frames.

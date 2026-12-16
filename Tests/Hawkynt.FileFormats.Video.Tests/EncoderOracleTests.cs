@@ -2140,6 +2140,65 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  [TestCase(false)]
+  [TestCase(true)]
+  [Category("ExternalTool")]
+  public void GavFixtureMuxerIsReadableByNihav(bool local) {
+    var tool = Environment.GetEnvironmentVariable("NA_GAME_TOOL");
+    if (string.IsNullOrWhiteSpace(tool))
+      Assert.Inconclusive("Set NA_GAME_TOOL to the na_game_tool 0.6.0 executable.");
+    FFmpegOracle.RequireAvailable();
+
+    const int width = 16, height = 8;
+    var configuration = new byte[769];
+    configuration[0] = local ? (byte)1 : (byte)0;
+    configuration[4] = 63;
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("gav "),
+      Width = width, Height = height, BitsPerPixel = 8, FrameRate = new(15, 1),
+      TimeBase = new(1, 15), CodecPrivateData = configuration,
+    };
+    var packets = new List<CodedPacket>();
+    var expected = new byte[width * height * 3 * 2];
+    for (var i = 0; i < 2; ++i) {
+      var payload = new byte[(local ? 768 : 0) + 5];
+      if (local)
+        payload[3 + i] = 63;
+      new byte[] { 0xff, 1, 0x81, 1, 0 }.CopyTo(payload, local ? 768 : 0);
+      packets.Add(new(0, payload, i, i, 1, true));
+      for (var p = 0; p < width * height; ++p)
+        expected[(i * width * height + p) * 3 + (local ? i : 0)] = 255;
+    }
+
+    var directory = Directory.CreateTempSubdirectory("gav-oracle");
+    try {
+      var input = Path.Combine(directory.FullName, "clip.gav");
+      var output = Path.Combine(directory.FullName, "clip.avi");
+      File.WriteAllBytes(input, VideoIO.Mux<FileFormat.Gav.GavWriter>([stream], packets));
+
+      var info = new System.Diagnostics.ProcessStartInfo(tool!) {
+        UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
+      };
+      foreach (var argument in new[] { "-f", "gav", input, output })
+        info.ArgumentList.Add(argument);
+      using var process = System.Diagnostics.Process.Start(info)
+        ?? throw new InvalidOperationException("Could not start na_game_tool.");
+      var stdout = process.StandardOutput.ReadToEndAsync();
+      var stderr = process.StandardError.ReadToEndAsync();
+      if (!process.WaitForExit(60_000)) {
+        process.Kill(entireProcessTree: true);
+        Assert.Fail("na_game_tool timed out.");
+      }
+
+      Assert.That(process.ExitCode, Is.Zero, stdout.GetAwaiter().GetResult() + stderr.GetAwaiter().GetResult());
+      var (decoded, detail, pictures) = FFmpegOracle.TryDecodePictures(output, width, height, 2);
+      Assert.That(decoded, Is.True, detail);
+      Assert.That(pictures, Is.EqualTo(expected), "Both frame count and palette-expanded RGB must match.");
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
   private static IEnumerable<TestCaseData> Claims() {
     var claims = VideoFormatRegistry.AllEncoders
       .Where(static encoder => encoder.VerifiedBy.Length != 0)
