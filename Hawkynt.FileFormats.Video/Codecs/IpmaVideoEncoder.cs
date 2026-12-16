@@ -8,6 +8,8 @@ using FileFormat.Gif;
 namespace FileFormat.Codecs;
 
 /// <summary>Encodes fixed-palette Imagination Pilots matte animation with binary transparency.</summary>
+// No independent tool has read this writer's output yet.
+[VerifiedBy()]
 public sealed class IpmaVideoEncoder : IVideoCodecEncoder<IpmaVideoEncoder> {
   private readonly MediaStreamInfo _requested;
   private readonly bool _transparent;
