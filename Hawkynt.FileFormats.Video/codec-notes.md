@@ -6240,3 +6240,7 @@ FFmpeg RIFF and MPlayer identify IPJ2 as JPEG 2000; the implementation reuses th
 ## Emblaze EV2 (`Emblaze`, `.ev2`) container
 
 Sourcing rung 4: independent implementation of the [MultimediaWiki layout](https://wiki.multimedia.cx/index.php?title=Emblaze&oldid=15537); no compatible demuxer source located. The [archive](https://samples.ffmpeg.org/internets/emblaze/) lists EV2 files and original playback binaries, but binary retrieval was unavailable. Constructed packet tests cover timing, flags, alternating streams, detection and bounds. No real-file or FFmpeg comparison was performed. EV2 output is intentionally unsupported per issue #1436. See [format specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Emblaze/FORMAT.md).
+
+## Dahua DAV (DHAV)
+
+Read-only demux, sourcing rung 1: [FFmpeg `dhav.c`](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/dhav.c), LGPL-2.1-or-later, copyright 2018 Paul B Mahol. See the [wire specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Dhav/SPEC.md) for record, extension and timing semantics and refusals. Tests construct interleaved records, counter repeats, channel separation, unknown codec IDs, corrupt lengths and footers, a preamble and a truncated tail. No real recording, external oracle run or viewer result has been measured yet. No muxer is claimed.
