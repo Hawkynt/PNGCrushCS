@@ -65,6 +65,33 @@ driven by the unverified geometry. Refuse truncated runs, zero-length
 runs, or runs exceeding the declared row. A segment is decoded only when
 requested; ANIM frames and PLTT are independent of FILM execution.
 
+## Explicit visual rendering
+
+The caller selects a FILM resource, supplies the initial 256-entry RGB
+palette and chooses the output canvas (Dark Forces normally uses 320x200).
+Render one indexed picture per raw tick, lazily; no playback rate is implied.
+Resource lookup matches type and name case-insensitively and rejects missing
+or ambiguous references. Position starts at zero, actors start hidden at
+layer zero and frame zero. Apply commands at their TIME, in object/command
+order. Draw higher layer numbers first, then lower ones, retaining object
+order for equal layers. DELT row coordinates are absolute relative to the
+actor position (not relative to the ambiguous geometry header); clip to
+the canvas, and never write transparent holes. The background is palette
+index zero. A PLTT command modifies only its specified palette range.
+Each returned picture owns its pixel data and palette.
+
+The supported visual subset is MOVE (integer positions, zero fractional
+operands), LAYER, FRAME (even frames, zero secondary operand), SWITCH,
+PALETTE (zero operand), TIME and END; a VIEW block containing only TIME
+and END is accepted. Refuse all other opcodes/operand modes by number and
+object name, including odd-frame overlay semantics, transitions, velocity,
+clipping, game custom objects, and sound commands. This is intentionally a
+strict visual subset rather than a silent approximation of full playback.
+Missing or ambiguous resources and invalid frame indices are errors.
+A script with descending timestamps is invalid. No automatic registry
+decoder is provided because a FILM packet does not contain its dependencies,
+initial palette or playback clock.
+
 ## Behaviour and limits
 
 - Given a valid map with FILM and other resources, when opened, then every
