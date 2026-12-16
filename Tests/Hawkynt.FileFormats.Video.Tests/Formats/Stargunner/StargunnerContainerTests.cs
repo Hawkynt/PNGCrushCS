@@ -73,6 +73,36 @@ public sealed class StargunnerContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void PackedLengthEqualToAutodeskMagicDoesNotConfuseDetection() {
+    var flic = _Flic();
+    Array.Resize(ref flic, 0xAF12);
+    BinaryPrimitives.WriteUInt32LittleEndian(flic, (uint)flic.Length);
+    var packed = _Pack(flic, false);
+    Assert.That(VideoFormatRegistry.Detect(packed), Is.EqualTo(VideoFormat.Stargunner));
+
+    var resource = _Pack(new byte[0xAF12], false);
+    Assert.That(VideoFormatRegistry.Detect(resource), Is.Not.EqualTo(VideoFormat.Fli));
+    Assert.That(VideoFormatRegistry.Detect(resource), Is.Not.EqualTo(VideoFormat.Stargunner));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void PackedFlicCanBeRemuxedAsOrdinaryFlic() {
+    var packed = _Pack(_Flic(), true);
+    var packets = VideoFormatRegistry.ReadPackets(packed).ToArray();
+    var muxed = VideoFormatRegistry.Mux(VideoFormat.Fli, VideoFormatRegistry.ReadStreams(packed), packets);
+    Assert.That(VideoFormatRegistry.Detect(muxed), Is.EqualTo(VideoFormat.Fli));
+    var roundTrip = VideoFormatRegistry.ReadPackets(muxed).ToArray();
+    Assert.That(roundTrip.Length, Is.EqualTo(packets.Length));
+    for (var i = 0; i < packets.Length; ++i) {
+      Assert.That(roundTrip[i].Data.ToArray(), Is.EqualTo(packets[i].Data.ToArray()));
+      Assert.That(roundTrip[i].PresentationTimestamp, Is.EqualTo(packets[i].PresentationTimestamp));
+      Assert.That(roundTrip[i].Duration, Is.EqualTo(packets[i].Duration));
+    }
+  }
+
+  [Test]
+  [Category("Unit")]
   public void DictionariesResetBetweenGroupsWithinOneBlock() {
     var flic = _Flic();
     var first = _Group(flic.AsSpan(0, 128), true);
