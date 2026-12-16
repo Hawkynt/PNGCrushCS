@@ -13792,3 +13792,9 @@ Implements `IVideoContainerWriter<UsmWriter>` for packet-copy fixtures (`Create`
 ## Discworld II BMV
 
 See the [container contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Bmv/SPEC.md) for packet layout, timing, extension-only detection and current verification limits.
+
+### Discworld II BMV video
+
+- `FileFormat.Codecs.BmvVideoDecoder`: stateful 640×429 PAL8 decoder with palette snapshots and bounded forward/backward runs.
+- `FileFormat.Codecs.BmvVideoEncoder`: independent full-palette literal packets, opaque Indexed8 only.
+- [Specification](Codecs/Bmv/SPEC.md); [FFmpeg source](https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/bmvvideo.c), LGPL-2.1-or-later, Konstantin Shishkov (2011). Oracle and corpus results pending.

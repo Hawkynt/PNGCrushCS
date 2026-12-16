@@ -1004,6 +1004,50 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  [Test]
+  [Category("ExternalTool")]
+  public void BmvLiteralFramesRoundTripThroughFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    const int width = 640, height = 429;
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("BMVV"),
+      Width = width, Height = height, BitsPerPixel = 8, FrameRate = new(12, 1), TimeBase = new(1, 12),
+    };
+    var encoder = VideoFormatRegistry.CreateEncoder(stream);
+    var expected = new List<byte>();
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".bmv");
+    try {
+      using (var file = File.Create(path)) {
+        var random = new Random(1243);
+        for (var i = 0; i < 2; ++i) {
+          var pixels = new byte[width * height];
+          var palette = new byte[768];
+          random.NextBytes(pixels);
+          random.NextBytes(palette);
+          var image = new RawImage { Width = width, Height = height, Format = PixelFormat.Indexed8,
+            PixelData = pixels, Palette = palette, PaletteCount = 256 };
+          expected.AddRange(image.ToRgb24());
+          Assert.That(encoder.TryEncode(image, i, out var packet), Is.True);
+          // Minimal BMV framing for the codec oracle; the production muxer is issue #1242.
+          var length = packet.Data.Length - 1;
+          file.WriteByte(packet.Data.Span[0]);
+          file.WriteByte((byte)length);
+          file.WriteByte((byte)(length >> 8));
+          file.WriteByte((byte)(length >> 16));
+          file.Write(packet.Data.Span[1..]);
+        }
+
+        file.WriteByte(1);
+      }
+
+      var (decoded, detail, samples) = FFmpegOracle.TryDecodeUnscaled(path, "rgb24");
+      Assert.That(decoded, Is.True, detail);
+      Assert.That(samples, Is.EqualTo(expected.ToArray()));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
   /// <summary>Where <c>ORACLE_SURVEY</c> points when every encoder is to be re-measured.</summary>
   private const string _SURVEY_VARIABLE = "ORACLE_SURVEY";
 
