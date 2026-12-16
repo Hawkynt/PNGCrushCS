@@ -976,7 +976,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | AMV video (MTV/AMV player) | Codec | `.amv`, `.mtv` | decode + encode | missing | medium | [#1418](https://github.com/Hawkynt/PNGCrushCS/issues/1418) |
 | AMV (Chinese MP4/MTV player video) | Container | `.amv` | demux + mux | missing | medium | [#1417](https://github.com/Hawkynt/PNGCrushCS/issues/1417) |
 | Shockwave Flash video streams (SWF) | Container | `.swf` | demux + mux | missing | medium | [#1420](https://github.com/Hawkynt/PNGCrushCS/issues/1420) |
-| AJPG camera Motion JPEG | Codec | `AJPG` | decode + encode | missing | low | [#1423](https://github.com/Hawkynt/PNGCrushCS/issues/1423) |
+| AJPG camera Motion JPEG | Codec | `AJPG` | decode + encode | partial | low | [#1423](https://github.com/Hawkynt/PNGCrushCS/issues/1423) |
 | ATI VCR1 | Codec | `.avi` | decode + encode | missing | low | [#1424](https://github.com/Hawkynt/PNGCrushCS/issues/1424) |
 | Auravision AURA | Codec | `aura`, `AURA` | decode + encode | missing | low | [#1425](https://github.com/Hawkynt/PNGCrushCS/issues/1425) |
 | Auravision Aura 2 | Codec | `aura2`, `AUR2` | decode + encode | missing | low | [#1426](https://github.com/Hawkynt/PNGCrushCS/issues/1426) |
