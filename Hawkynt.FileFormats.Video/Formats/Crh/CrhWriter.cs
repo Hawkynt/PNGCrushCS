@@ -31,6 +31,7 @@ public sealed class CrhWriter : IVideoContainerWriter<CrhWriter> {
         || video.Height is not (200 or 240) || video.CodecId != (video.Height == 200 ? "crh-de" : "crh-nc")
         || !video.TimeBase.Equals(new Rational(1, 15)) || !video.FrameRate.Equals(new Rational(15, 1))
         || video.DeclaredFrameCount is not (>= 0 and <= ushort.MaxValue)
+        || video.ContainerPrivateData.Length != 4
         || audio.Index != 1 || audio.Kind != MediaStreamKind.Audio || audio.CodecId != "crh-dpcm"
         || audio.ContainerPrivateData.Length != 48 || audio.Channels is not (1 or 2)
         || audio.SampleRate <= 0 || audio.BitsPerSample != 16
@@ -42,8 +43,9 @@ public sealed class CrhWriter : IVideoContainerWriter<CrhWriter> {
     var header = new byte[54];
     BinaryPrimitives.WriteUInt16LittleEndian(header, 1);
     audio.ContainerPrivateData.Span.CopyTo(header.AsSpan(2));
-    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(50), (ushort)this._frames);
-    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(52), 15);
+    video.ContainerPrivateData.Span.CopyTo(header.AsSpan(50));
+    if (BinaryPrimitives.ReadUInt16LittleEndian(header.AsSpan(50)) != this._frames)
+      throw new InvalidDataException("CRH cannot change its original frame count.");
 
     var original = CrhContainer.Streams(CrhContainer.FromBytes(header, this._height))[1];
     if (original.Channels != audio.Channels || original.SampleRate != audio.SampleRate)
