@@ -3,6 +3,7 @@ using System.Buffers.Binary;
 using System.IO;
 using System.Linq;
 using FileFormat.Core;
+using Hawkynt.FileFormats.Video;
 
 namespace FileFormat.Fst.Tests;
 
@@ -73,8 +74,10 @@ public sealed class FstContainerTests {
   public void GivenSignature_WhenProbed_ThenOnlyTheUnmodifiedSignatureMatches() {
     var file = _Fixture();
     Assert.That(FstContainer.MatchesSignature(file), Is.True);
+    Assert.That(VideoFormatRegistry.Detect(file), Is.EqualTo(VideoFormat.Fst));
     file[0] ^= 1;
     Assert.That(FstContainer.MatchesSignature(file), Is.Not.True);
+    Assert.That(VideoFormatRegistry.Detect(file), Is.Not.EqualTo(VideoFormat.Fst));
     Assert.Throws<NotSupportedException>(() => FstContainer.FromBytes(file));
   }
 
