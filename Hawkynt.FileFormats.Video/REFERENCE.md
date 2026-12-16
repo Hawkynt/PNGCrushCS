@@ -14073,3 +14073,7 @@ Implements `IVideoContainerWriter<DmvWriter>`. `Create`, `WritePacket` and `Fini
 ## CDToons (Broderbund Living Books)
 
 `CDToonsVideoDecoder` / `CDToonsVideoEncoder`: QkBk PAL8 sprites in QuickTime. See the [packet specification](Codecs/CDToons.md) and [FFmpeg decoder](https://ffmpeg.org/doxygen/8.1/cdtoons_8c_source.html) (LGPL-2.1-or-later, Alyssa Milburn). Synthetic vectors and automated MOV oracle; real-file measurement remains outstanding.
+
+### Namespace `FileFormat.Swf`
+
+`SwfContainer` implements `IVideoContainerReader<SwfContainer>`; `SwfWriter` implements `IVideoContainerWriter<SwfWriter>`. Use `VideoIO.Read<SwfContainer>` and `VideoIO.Mux<SwfWriter>` with the existing stream/packet contracts. See the [SWF specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/SWF-SPEC.md) for supported framing and limitations.

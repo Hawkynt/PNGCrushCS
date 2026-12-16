@@ -1,3 +1,6 @@
+using System;
+using System.IO;
+using System.IO.Compression;
 using FileFormat.Core;
 using FileFormat.Jpeg;
 
@@ -26,6 +29,10 @@ public sealed class MotionJpegDecoder : IVideoCodecDecoder<MotionJpegDecoder> {
 
   /// <summary>What Matroska calls it, which is a string because Matroska has no code field at all.</summary>
   private const string _MATROSKA_CODEC_ID = "V_MJPEG";
+
+  private readonly bool _swfAlpha;
+
+  private MotionJpegDecoder(bool swfAlpha) => this._swfAlpha = swfAlpha;
 
   public static string CodecName => "Motion JPEG";
 
@@ -76,7 +83,7 @@ public sealed class MotionJpegDecoder : IVideoCodecDecoder<MotionJpegDecoder> {
   public static MotionJpegDecoder Create(MediaStreamInfo stream) {
     System.ArgumentNullException.ThrowIfNull(stream);
 
-    return new();
+    return new(string.Equals(stream.CodecId, "SWF:JPEG", StringComparison.Ordinal));
   }
 
   /// <summary>
@@ -90,6 +97,36 @@ public sealed class MotionJpegDecoder : IVideoCodecDecoder<MotionJpegDecoder> {
   /// </remarks>
   public bool TryDecode(CodedPacket packet, out RawImage frame) {
     frame = JpegFile.ToRawImage(JpegReader.FromSpan(packet.Data.Span));
+    if (!this._swfAlpha || packet.ContainerPrivateData.IsEmpty)
+      return true;
+
+    var count = (long)frame.Width * frame.Height;
+    if (count <= 0 || count > int.MaxValue / 4)
+      throw new InvalidDataException("SWF JPEG3 alpha dimensions exceed the supported bound.");
+    var pixels = (int)count;
+    var alpha = new byte[pixels];
+    using var input = new MemoryStream(packet.ContainerPrivateData.ToArray(), writable: false);
+    using var zlib = new ZLibStream(input, CompressionMode.Decompress);
+    try {
+      zlib.ReadExactly(alpha);
+      if (zlib.ReadByte() != -1)
+        throw new InvalidDataException("SWF JPEG3 alpha plane exceeds the JPEG dimensions.");
+    } catch (EndOfStreamException ex) {
+      throw new InvalidDataException("SWF JPEG3 alpha plane is shorter than the JPEG dimensions.", ex);
+    }
+
+    var rgb = frame.ToRgb24();
+    var rgba = new byte[pixels * 4];
+    // SWF stores premultiplied JPEG colors; clamp JPEG rounding artifacts to opacity
+    // and recover the straight-alpha representation used by RawImage.
+    for (var i = 0; i < pixels; ++i) {
+      var a = alpha[i];
+      for (var channel = 0; channel < 3; ++channel)
+        rgba[i * 4 + channel] = a == 0 ? (byte)0
+          : (byte)((Math.Min(rgb[i * 3 + channel], a) * 255 + a / 2) / a);
+      rgba[i * 4 + 3] = a;
+    }
+    frame = new() { Width = frame.Width, Height = frame.Height, Format = PixelFormat.Rgba32, PixelData = rgba };
     return true;
   }
 }
