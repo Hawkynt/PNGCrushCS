@@ -97,6 +97,23 @@ public sealed class LfdFilmRendererTests {
     Assert.That(frames[1].PixelData, Is.EqualTo(new byte[] { 1, 2 }));
   }
 
+  [Test]
+  [Category("Unit")]
+  public void VisualPreviewPreservesSoundAndMusicEventsWithoutRequiringExternalAudio() {
+    var voice = _Object("VOIC", "speech", 5, [3, 0], [25, 1, 100, 0, 0], [3, 1], [25, 0, 0, 0, 0], [2]);
+    var music = _Object("CUST", "CUSTOM", 3, [3, 0], [9, 7], [2]);
+    var actor = _Object("DELT", "actor", 3, [3, 0], [13, 1], [2]);
+    var script = _Film(voice, music, actor);
+    var archive = _Archive(("FILM", "scene", script), ("DELT", "actor", _Delt(1)));
+    var events = LfdFilmScript.Parse(script).AudioEvents().ToArray();
+    Assert.That(events.Select(e => e.Command.Opcode), Is.EqualTo(new ushort[] { 25, 9, 25 }));
+    Assert.That(events.Select(e => e.Command.Tick), Is.EqualTo(new ushort[] { 0, 0, 1 }));
+    Assert.That(events[0].Name, Is.EqualTo("speech"));
+    Assert.That(VideoFormatRegistry.DecodeFrames(archive).Count(), Is.EqualTo(2));
+    Assert.Throws<NotSupportedException>(() =>
+      LfdFilmRenderer.Render(LfdContainer.FromBytes(archive), 0, new byte[768], 2, 1).ToArray());
+  }
+
   private static byte[] _Delt(params byte[] pixels) {
     var bytes = new byte[16 + pixels.Length];
     BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), (ushort)(pixels.Length - 1));
