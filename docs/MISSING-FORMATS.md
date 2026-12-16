@@ -1034,7 +1034,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | LVF | Container | `.lvf` | demux + mux | missing | low | [#1453](https://github.com/Hawkynt/PNGCrushCS/issues/1453) |
 | Microsoft Digital Video Recording (DVR-MS) | Container | `.dvr-ms` | demux + mux | missing | low | [#1456](https://github.com/Hawkynt/PNGCrushCS/issues/1456) |
 | MIME multipart JPEG (MJPEG over HTTP) | Container | `.mjpg`, `.mpjpeg` | demux + mux | missing | low | [#1459](https://github.com/Hawkynt/PNGCrushCS/issues/1459) |
-| Mobiclip MODS (Nintendo DS) | Container | `.mods` | demux + mux | missing | low | [#1462](https://github.com/Hawkynt/PNGCrushCS/issues/1462) |
+| Mobiclip MODS (Nintendo DS) | Container | `.mods` | demux + mux | partial — opaque packet copy; native video/audio decoding and separation pending | low | [#1462](https://github.com/Hawkynt/PNGCrushCS/issues/1462) |
 | MVR CCTV | Container | `.mvr` | demux + mux | missing | low | [#1471](https://github.com/Hawkynt/PNGCrushCS/issues/1471) |
 | NuppelVideo / MythTV NUV | Container | `.nuv` | demux + mux | partial | low | [#1473](https://github.com/Hawkynt/PNGCrushCS/issues/1473) |
 | NXV (Adragon MP4 watch) | Container | `.nxv` | demux + mux | missing | low | [#1475](https://github.com/Hawkynt/PNGCrushCS/issues/1475) |

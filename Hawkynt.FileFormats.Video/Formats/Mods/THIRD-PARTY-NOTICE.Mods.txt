@@ -1,0 +1,20 @@
+FFmpeg libavformat/mods.c
+https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/mods.c
+Copyright (c) 2015-2016 Florian Nouwt
+Copyright (c) 2017 Adib Surani
+Copyright (c) 2020 Paul B Mahol
+Copyright (c) 2026 Link Mauve
+
+mobipeg libavformat/modsenc.c
+https://github.com/quatric/mobipeg/blob/master/libavformat/modsenc.c
+Copyright (c) 2026
+
+Both files are licensed under GNU Lesser General Public License version
+2.1 or (at your option) any later version. The managed MODS reader/writer
+adapts their packet framing and header layout and is distributed under
+this repository's LGPL-3.0-or-later license. The upstream files are
+distributed without warranty; see https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html.
+
+Gericom/MobiclipDecoder, LibMobiclip/Containers/Mods/ModsDemuxer.cs,
+was consulted to corroborate header fields; no implementation code from
+that project was incorporated.
