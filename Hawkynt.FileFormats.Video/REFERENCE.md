@@ -5888,6 +5888,35 @@ Implements `IVideoCodecEncoder<Wnv1VideoEncoder>`, `IVideoPacketEncoder`.
 | `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
 | `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
 
+#### `XmpgVideoDecoder`
+
+Decodes the MPEG-1 intra-picture subset identified by Xing's XMPG FourCC.
+
+Implements `IVideoCodecDecoder<XmpgVideoDecoder>`, `IVideoFrameDecoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static XmpgVideoDecoder Create(MediaStreamInfo stream)` |  |
+| `Flush` | `IEnumerable<RawImage> Flush()` | Intra pictures have no presentation reorder delay. |
+| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` | Returns a complete intra picture immediately; empty packets repeat the previous picture. |
+
+#### `XmpgVideoEncoder`
+
+Writes independent MPEG-1 intra pictures under the Xing XMPG FourCC.
+
+Implements `IVideoCodecEncoder<XmpgVideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Create` | `static XmpgVideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `Flush` | `IEnumerable<CodedPacket> Flush()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
+
 #### `Y41pVideoDecoder`
 
 Decodes y41p: 4:1:1 YUV with nothing compressed at all, twelve bytes packing eight luma samples and the two chroma pairs that cover them.

@@ -5807,6 +5807,11 @@ for source provenance and remaining validation.
 ## CGDI record inspection (not a codec)
 
 The public sample catalogue lists Resistance.avi (MD5 b7ac0f7185f5ac815374966401ad787a), but the sample download and proprietary GDICOD97.DRV oracle were unavailable for measurement here. Synthetic tests exercise the documented record envelope, opaque command data, invalid lengths and AVI preservation. They do not establish pixel correctness or actual sample coverage. The byte-order interpretation is unverified. See [the record specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Cgdi/SPEC.md). Neither video codec capability is claimed.
+### Xing MPEG I-frame video (XMPG)
+
+FFmpeg's LGPL-2.1-or-later RIFF table maps XMPG to MPEG-1; MultimediaWiki and the historical AVI overview describe it as intra-only. The implementation reuses this package's own MPEG-1 engine; only the factual tag mapping comes from FFmpeg, no code. See [the specification and limits](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Mpeg/Xmpg.md).
+
+Xing's films keep their only sequence header in the AVI stream's `strd` chunk, not in the packets; without it nothing decodes. The AVI reader therefore hands `strd` over as the stream's container data and the writer writes it back. Measured against FFmpeg n9.1 on the four films of samples.ffmpeg.org/V-codecs/xmpg (2,246 pictures), every picture agrees with FFmpeg's decode put through this package's MPEG-1 colour conversion: 59.65 to 60.84 dB PSNR per film, no sample more than 4 away, which is inverse-transform rounding MPEG-1 leaves to each decoder. FFmpeg reads the encoder's output, which repeats the sequence header in every packet; the original Xing decoder has not been run.
 
 ## 📜 License
 

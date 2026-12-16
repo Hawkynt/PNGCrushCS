@@ -189,6 +189,21 @@ public sealed class Mpeg1VideoEncoder : IVideoCodecEncoder<Mpeg1VideoEncoder> {
       Name = this._requested.Name,
     };
 
+  /// <summary>Writes a self-contained MPEG-1 I-picture without using the GOP or reconstruction state.</summary>
+  internal byte[] EncodeIndependentPicture(RawImage frame) {
+    ArgumentNullException.ThrowIfNull(frame);
+    if (frame.Width != this._width || frame.Height != this._height)
+      throw new InvalidDataException(
+        $"This MPEG-1 stream is {this._width}x{this._height}; a {frame.Width}x{frame.Height} frame arrived.");
+
+    var writer = new MpegBitWriter();
+    this._WriteSequenceHeader(writer);
+    this._WritePicture(writer, _PlanesOf(frame), MpegPictureDecoder.IntraCoded,
+      forwardReference: null, backwardReference: null, displayIndex: 0);
+    writer.WriteStartCode(MpegStartCode.SequenceEnd);
+    return writer.ToArray();
+  }
+
   private bool _TryTakeReady(out CodedPacket packet) {
     if (this._ready.Count > 1) {
       packet = this._ready.Dequeue();

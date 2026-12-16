@@ -49,7 +49,7 @@ issue quotes the recorded blocker and the route around it.
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 0 | 0 | 0 | 0 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 6 | 6 | 0 | 12 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 1 | 0 | 1 |
-| **All** | | **544** | **111** | **239** | **1** | **893** |
+| **All** | | **544** | **110** | **239** | **1** | **892** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -967,7 +967,6 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | VSS Codec Light (VSSV) | Codec | `VSSV` | decode + encode | missing | low | [#1503](https://github.com/Hawkynt/PNGCrushCS/issues/1503) |
 | VSS Wavelet Video Codec (VSSW) | Codec | `VSSW` | decode + encode | missing | low | [#1504](https://github.com/Hawkynt/PNGCrushCS/issues/1504) |
 | Winnov WINX | Codec | `WINX` | decode + encode | missing | low | [#1506](https://github.com/Hawkynt/PNGCrushCS/issues/1506) |
-| Xing MPEG I-frame codec (XMPG) | Codec | `XMPG`, `xmpg` | decode + encode | missing | low | [#1508](https://github.com/Hawkynt/PNGCrushCS/issues/1508) |
 | Creative ZEN CMV | Container | `.cmv` | demux + mux | missing | low | [#1431](https://github.com/Hawkynt/PNGCrushCS/issues/1431) |
 | Microsoft Digital Video Recording (DVR-MS) | Container | `.dvr-ms` | demux + mux | missing | low | [#1456](https://github.com/Hawkynt/PNGCrushCS/issues/1456) |
 | Mobiclip MODS (Nintendo DS) | Container | `.mods` | demux + mux | partial — opaque packet copy; native video/audio decoding and separation pending | low | [#1462](https://github.com/Hawkynt/PNGCrushCS/issues/1462) |
