@@ -74,7 +74,7 @@ internal static class C93Voc {
     for (var i = end; i < voc.Length; ++i)
       if (voc[i] != 0)
         return false;
-    if ((end - at) % format.Alignment != 0)
+    if (format.Rate is <= 0 or > 1000000 || format.Channels is <= 0 or > 255 || (end - at) % format.Alignment != 0)
       return false;
     offset = at;
     length = end - at;
