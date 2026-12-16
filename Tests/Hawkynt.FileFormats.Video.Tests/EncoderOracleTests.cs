@@ -455,6 +455,121 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  [Test]
+  public void FFmpegReadsMultipartJpegMuxedPackets() {
+    FFmpegOracle.RequireAvailable();
+    var directory = Directory.CreateTempSubdirectory("mpjpeg-oracle");
+    try {
+      var stream = new MediaStreamInfo {
+        Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("MJPG"),
+        Width = 64, Height = 48, TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
+      };
+      var encoder = VideoFormatRegistry.CreateEncoder(stream);
+      var packets = new List<CodedPacket>();
+      for (var i = 0; i < 3; ++i)
+        if (encoder.TryEncode(_Rgb24(64, 48), i, out var packet))
+          packets.Add(packet);
+      packets.AddRange(encoder.Flush());
+      Assert.That(packets, Has.Count.EqualTo(3));
+      var path = Path.Combine(directory.FullName, "clip.mpjpeg");
+      File.WriteAllBytes(path, VideoFormatRegistry.Mux(VideoFormat.MpJpeg, [encoder.DescribeStream()], packets));
+      var (decoded, output, _) = FFmpegOracle.TryDecodePictures(path, 64, 48, 3, "mpjpeg");
+      Assert.That(decoded, Is.True, output);
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
+  [Test]
+  public void FFmpegMultipartCorpusMatchesManagedDemuxer() {
+    FFmpegOracle.RequireAvailable();
+    var directory = Directory.CreateTempSubdirectory("mpjpeg-corpus");
+    try {
+      var frames = Enumerable.Range(0, 3).Select(FileFormat.Avi.Tests.AviReaderTests._Jpeg).ToArray();
+      var expected = Enumerable.Range(0, 100).Select(i => frames[i % frames.Length]).ToArray();
+      var raw = Path.Combine(directory.FullName, "source.mjpg");
+      var multipart = Path.Combine(directory.FullName, "camera.mpjpeg");
+      File.WriteAllBytes(raw, expected.SelectMany(static frame => frame).ToArray());
+      _RunMultipartTool(FFmpegOracle.ExecutablePath!, "-hide_banner", "-loglevel", "error", "-y",
+        "-f", "mjpeg", "-i", raw, "-map", "0:v:0", "-c:v", "copy", "-f", "mpjpeg",
+        "-boundary_tag", "camera", multipart);
+
+      var data = File.ReadAllBytes(multipart);
+      Assert.That(VideoFormatRegistry.Detect(data), Is.EqualTo(VideoFormat.MpJpeg));
+      var container = FileFormat.MpJpeg.MpJpegContainer.FromBytes(data);
+      var stream = FileFormat.MpJpeg.MpJpegContainer.Streams(container).Single();
+      var packets = FileFormat.MpJpeg.MpJpegContainer.ReadPackets(container).ToArray();
+      Assert.That(packets.Select(static p => p.Data.ToArray()), Is.EqualTo(expected));
+
+      var remux = Path.Combine(directory.FullName, "managed.mpjpeg");
+      var copied = Path.Combine(directory.FullName, "copied.mjpg");
+      File.WriteAllBytes(remux, VideoFormatRegistry.Mux(VideoFormat.MpJpeg, [stream], packets));
+      _RunMultipartTool(FFmpegOracle.ExecutablePath!, "-hide_banner", "-loglevel", "error", "-y",
+        "-f", "mpjpeg", "-i", remux, "-map", "0:v:0", "-frames:v", "100", "-c:v", "copy",
+        "-f", "mjpeg", copied);
+      Assert.That(File.ReadAllBytes(copied), Is.EqualTo(File.ReadAllBytes(raw)));
+
+      var probe = Environment.GetEnvironmentVariable("FFPROBE");
+      if (string.IsNullOrWhiteSpace(probe)) {
+        var name = OperatingSystem.IsWindows() ? "ffprobe.exe" : "ffprobe";
+        var sibling = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(FFmpegOracle.ExecutablePath!))!, name);
+        probe = File.Exists(sibling) ? sibling : name;
+      }
+
+      string json;
+      try {
+        json = _RunMultipartTool(probe!, "-v", "error", "-f", "mpjpeg", "-show_streams", "-show_packets",
+          "-show_data_hash", "sha256", "-of", "json", multipart);
+      } catch (System.ComponentModel.Win32Exception) {
+        Assert.Inconclusive("ffprobe is unavailable; FFmpeg packet-copy comparison completed.");
+        return;
+      }
+
+      using var document = System.Text.Json.JsonDocument.Parse(json);
+      var oracleStream = document.RootElement.GetProperty("streams").EnumerateArray().Single();
+      Assert.That(oracleStream.GetProperty("codec_name").GetString(), Is.EqualTo("mjpeg"));
+      Assert.That(oracleStream.GetProperty("width").GetInt32(), Is.EqualTo(stream.Width));
+      Assert.That(oracleStream.GetProperty("height").GetInt32(), Is.EqualTo(stream.Height));
+      Assert.That(oracleStream.GetProperty("time_base").GetString(), Is.EqualTo("1/25"));
+      var oraclePackets = document.RootElement.GetProperty("packets").EnumerateArray().ToArray();
+      Assert.That(oraclePackets, Has.Length.EqualTo(packets.Length));
+      for (var i = 0; i < packets.Length; ++i) {
+        var actual = packets[i];
+        var oracle = oraclePackets[i];
+        Assert.That(oracle.GetProperty("stream_index").GetInt32(), Is.EqualTo(actual.StreamIndex));
+        Assert.That(oracle.GetProperty("size").ToString(), Is.EqualTo(actual.Data.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        Assert.That(oracle.GetProperty("flags").GetString(), Does.Contain("K"));
+        var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(actual.Data.Span));
+        Assert.That(oracle.GetProperty("data_hash").GetString(), Is.EqualTo("SHA256:" + hash).IgnoreCase);
+        // The format has no stored timestamps; FFmpeg versions may omit the synthesized values.
+        if (oracle.TryGetProperty("pts", out var pts) && pts.TryGetInt64(out var presentation))
+          Assert.That(actual.PresentationTimestamp, Is.EqualTo(presentation));
+        if (oracle.TryGetProperty("dts", out var dts) && dts.TryGetInt64(out var decode))
+          Assert.That(actual.DecodeTimestamp, Is.EqualTo(decode));
+      }
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
+  private static string _RunMultipartTool(string executable, params string[] arguments) {
+    var start = new System.Diagnostics.ProcessStartInfo(executable) {
+      UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
+      CreateNoWindow = true,
+    };
+    foreach (var argument in arguments)
+      start.ArgumentList.Add(argument);
+    using var process = System.Diagnostics.Process.Start(start)!;
+    var output = process.StandardOutput.ReadToEndAsync();
+    var errors = process.StandardError.ReadToEndAsync();
+    if (!process.WaitForExit(60_000)) {
+      process.Kill(entireProcessTree: true);
+      Assert.Fail($"External tool timed out: {executable}");
+    }
+    Assert.That(process.ExitCode, Is.Zero, errors.GetAwaiter().GetResult());
+    return output.GetAwaiter().GetResult();
+  }
+
   private static IEnumerable<TestCaseData> ContainerClaims() {
     var claims = VideoFormatRegistry.AllFormats
       .Where(static format => format.VerifiedBy.Length != 0)

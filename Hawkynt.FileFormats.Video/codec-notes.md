@@ -6203,3 +6203,8 @@ Rung 1: decoder adapted from FFmpeg `libavcodec/midivid.c` (Paul B Mahol, LGPL-2
 ### Miro VideoXL (VIXL)
 
 See [the bitstream specification](Codecs/VideoXL.md). Rung 1: FFmpeg xl.c (Konstantin Shishkov, LGPL-2.1-or-later); the writer independently inverts the decoder's differential coding. The native sample error bound of 35 was derived by exhaustive enumeration of all predictor and target values. Constructed packet tests and an AVI/FFmpeg yuv411p comparison are included; no real corpus or external writer verification has yet been run.
+
+
+### MIME multipart JPEG (MpJpeg)
+
+Sourcing rung 1: [FFmpeg mpjpeg demuxer](https://ffmpeg.org/doxygen/trunk/mpjpegdec_8c_source.html) and [muxer](https://ffmpeg.org/doxygen/trunk/mpjpeg_8c_source.html), LGPL-2.1-or-later, establish the JPEG MIME type, optional Content-Length, 1/25 time base and CRLF framing. [RFC 2046 §5.1.1](https://www.rfc-editor.org/rfc/rfc2046#section-5.1.1) specifies delimiters. Implementation uses the existing JPEG marker walker and independently written MIME parsing; no external implementation code or dependencies copied. Tests construct camera-style multipart bodies and exercise packet-copy round trips, damage recovery and the FFmpeg reader. No camera corpus or executed external comparison yet; the writer does not claim verification. See the format SPEC.md for scope and refusals.
