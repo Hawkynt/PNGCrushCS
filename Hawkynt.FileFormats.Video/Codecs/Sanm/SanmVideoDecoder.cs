@@ -393,8 +393,12 @@ public sealed class SanmVideoDecoder : IVideoCodecDecoder<SanmVideoDecoder> {
     var output = new byte[(int)length];
     using var source = new MemoryStream(data[4..].ToArray(), writable: false);
     using var zlib = new ZLibStream(source, CompressionMode.Decompress);
-    _Require(zlib.ReadAtLeast(output, output.Length, throwIfEndOfStream: false) == output.Length,
-      "ZFOB inflated size");
+    var written = 0;
+    while (written < output.Length) {
+      var read = zlib.Read(output.AsSpan(written));
+      _Require(read > 0, "ZFOB inflated size");
+      written += read;
+    }
     _Require(zlib.ReadByte() == -1, "ZFOB inflated size");
     return output;
   }
