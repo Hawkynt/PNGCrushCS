@@ -93,6 +93,61 @@ public sealed class BethesdaVidVideoTests {
 
   [Test]
   [Category("Unit")]
+  public void OnlyAnIntraPacketWithItsOwnPaletteIsAnIndependentSeekPoint() {
+    var encoder = BethesdaVidVideoEncoder.Create(_Stream(1, 1));
+    var image = new RawImage {
+      Width = 1, Height = 1, Format = PixelFormat.Indexed8,
+      PixelData = [0], Palette = [255, 65, 4], PaletteCount = 1,
+    };
+    Assert.That(encoder.TryEncode(image, 0, out var packet), Is.True);
+    Assert.That(BethesdaVidVideoDecoder.IsIndependentFrame(packet), Is.True);
+    Assert.That(BethesdaVidVideoDecoder.IsIndependentFrame(packet with { Data = packet.Data[769..] }), Is.False);
+    Assert.That(BethesdaVidVideoDecoder.IsIndependentFrame(new(0, new byte[] { 1, 0 }, IsKeyFrame: true)), Is.False);
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void ExactOpaqueRgbIsIndexedWithoutChangingColors() {
+    var encoder = BethesdaVidVideoEncoder.Create(_Stream(3, 1));
+    var image = new RawImage {
+      Width = 3, Height = 1, Format = PixelFormat.Rgb24,
+      PixelData = [255, 65, 4, 0, 130, 255, 255, 65, 4],
+    };
+    Assert.That(encoder.TryEncode(image, 0, out var packet), Is.True);
+    var decoder = BethesdaVidVideoDecoder.Create(encoder.DescribeStream());
+    Assert.That(decoder.TryDecode(packet, out var decoded), Is.True);
+    Assert.That(decoded.ToRgb24(), Is.EqualTo(image.PixelData));
+    Assert.That(decoded.PixelData, Is.EqualTo(new byte[] { 0, 1, 0 }));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void UnrepresentableRgbAndTransparentPixelsAreRefused() {
+    var encoder = BethesdaVidVideoEncoder.Create(_Stream(1, 1));
+    foreach (var image in new RawImage[] {
+      new() { Width = 1, Height = 1, Format = PixelFormat.Rgb24, PixelData = [1, 0, 0] },
+      new() { Width = 1, Height = 1, Format = PixelFormat.Rgba32, PixelData = [255, 0, 0, 128] },
+    })
+      Assert.Throws<NotSupportedException>(() => encoder.TryEncode(image, 0, out _));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void MoreThan256ExactColorsAreRefused() {
+    var encoder = BethesdaVidVideoEncoder.Create(_Stream(257, 1));
+    var rgb = new byte[257 * 3];
+    for (var i = 0; i < 257; ++i) {
+      var red = i & 63;
+      var green = i >> 6;
+      rgb[i * 3] = (byte)((red << 2) | (red >> 4));
+      rgb[i * 3 + 1] = (byte)((green << 2) | (green >> 4));
+    }
+    var image = new RawImage { Width = 257, Height = 1, Format = PixelFormat.Rgb24, PixelData = rgb };
+    Assert.Throws<NotSupportedException>(() => encoder.TryEncode(image, 0, out _));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void EncoderRefusesUnrepresentablePalette() {
     var encoder = BethesdaVidVideoEncoder.Create(_Stream(1, 1));
     var image = new RawImage {
