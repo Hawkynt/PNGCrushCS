@@ -82,6 +82,13 @@ public sealed class CupContainer : IVideoContainerReader<CupContainer> {
     return CupSoundEffect.Read(container._bank);
   }
 
+  /// <summary>Renders sound effects into mono signed PCM on the offline movie timeline.</summary>
+  /// <remarks>Sound waits and game scripting are not modelled. This is separate from lossless packet copy.</remarks>
+  public static IEnumerable<CupAudioBlock> RenderAudio(CupContainer container, int sampleRate = 11025) {
+    ArgumentNullException.ThrowIfNull(container);
+    return CupAudioRenderer.Render(container, sampleRate);
+  }
+
   public static IEnumerable<CodedPacket> ReadPackets(CupContainer container) {
     ArgumentNullException.ThrowIfNull(container);
     if (!container._bank.IsEmpty)
