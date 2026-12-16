@@ -10,7 +10,7 @@ namespace Hawkynt.FileFormats.Video.Tests.Formats.CastlesM;
 public sealed class CastlesMVideoDecoderTests {
 
   private static MediaStreamInfo _Stream(int width = 4, int height = 2) => new() {
-    Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.None, CodecId = "byon-m",
+    Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("BYON"), CodecId = "byon-m",
     Width = width, Height = height, BitsPerPixel = 6,
   };
 

@@ -10,7 +10,7 @@ namespace Hawkynt.FileFormats.Video.Tests.Formats.CastlesM;
 public sealed class CastlesMVideoEncoderTests {
 
   private static MediaStreamInfo _Stream(int width = 4, int height = 2) => new() {
-    Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.None, CodecId = "byon-m",
+    Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("BYON"), CodecId = "byon-m",
     Width = width, Height = height, BitsPerPixel = 6,
   };
 
@@ -62,7 +62,8 @@ public sealed class CastlesMVideoEncoderTests {
     var picture = new RawImage {
       Width = 4, Height = 2, Format = PixelFormat.Gray8, PixelData = new byte[8],
     };
-    Assert.Throws<NotSupportedException>(() => encoder.TryEncode(picture, 1, out _));
+    Assert.That(encoder.TryEncode(picture, 1, out var timed), Is.True);
+    Assert.That(timed.PresentationTimestamp, Is.Null, "The container has no timestamp field.");
     Assert.Throws<InvalidDataException>(() => encoder.TryEncode(new RawImage {
       Width = 2, Height = 4, Format = PixelFormat.Gray8, PixelData = new byte[8],
     }, null, out _));

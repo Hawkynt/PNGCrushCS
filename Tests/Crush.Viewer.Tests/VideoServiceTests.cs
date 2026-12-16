@@ -54,7 +54,7 @@ public sealed class VideoServiceTests {
     using var scratch = new ScratchFolder("video-castles-m");
     const int width = 16, height = 8, tiles = width * height / 4;
     var stream = new MediaStreamInfo {
-      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.None, CodecId = "byon-m",
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("BYON"), CodecId = "byon-m",
       Width = width, Height = height, BitsPerPixel = 6,
     };
     var encoder = VideoFormatRegistry.CreateEncoder(stream);

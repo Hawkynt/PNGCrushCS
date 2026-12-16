@@ -16,11 +16,11 @@ The six-bit samples are inverted: zero is white and 63 is black. The format has 
 
 The published description does not specify byte order, whether a frame size includes its two-byte prefix, tile traversal order, or how six-bit samples are expanded to eight-bit RGB. The implementation uses little-endian header words and payload-only frame lengths (the working profile for the DOS/x86 game), raster-order 2x2 tiles, and standard six-to-eight-bit bit replication followed by inversion. These are hypotheses, not facts established by the published description. The two unknown header bytes are preserved; newly created fixtures write zero there.
 
-The demuxer exposes each frame payload as one packet on video stream zero, codec ID `byon-m`, with no invented frame rate, time base, frame count, timestamps or duration. It marks a packet as a key frame only when valid commands cover the complete tile grid without a positive skip. Malformed packets remain opaque at demux time and fail when decoded.
+The demuxer exposes each frame payload as one packet on video stream zero, codec ID `byon-m` (the package uses `BYON` as its codec-routing tag), with no invented frame rate, time base, frame count, timestamps or duration. It marks a packet as a key frame only when valid commands cover the complete tile grid without a positive skip. Malformed packets remain opaque at demux time and fail when decoded.
 
 The decoder expands the 64 inverted grayscale values to `Gray8` and carries skipped tiles forward from the previous decoded picture. A positive skip in the first frame is invalid. Dimensions must be positive and even because the picture is entirely tiled in 2x2 blocks.
 
-Writing is intentionally limited because the format is a read-only game playback format. The fixture encoder accepts `Gray8` pixels that are exactly representable by its 64 shades and emits independent intra frames, using a fill opcode for a uniform tile and a literal opcode otherwise. The container writer itself is a packet-copy muxer: it preserves inter-frame packets unchanged for remuxing and refuses timing/metadata it cannot store.
+Writing is intentionally limited because the format is a read-only game playback format. The fixture encoder accepts pictures convertible to `Gray8` whose samples are exactly representable by its 64 shades and emits independent intra frames, using a fill opcode for a uniform tile and a literal opcode otherwise. The container writer packet-copies all frame payloads, including delta frames, for remuxing. The container writer itself is a packet-copy muxer: it preserves inter-frame packets unchanged for remuxing and refuses timing/metadata it cannot store.
 
 ## Observable behaviour
 
@@ -34,7 +34,9 @@ Writing is intentionally limited because the format is a read-only game playback
 - Given a bad signature, zero/odd dimensions or an incomplete header, when opening, then refuse it.
 - Given a representable `Gray8` picture, when encoding, then emit a complete independent intra packet that decodes to the same samples.
 - Given original intra and delta packets, when packet-copy muxing, then preserve every payload byte, including inter-frame skips.
-- Given a non-representable grayscale value, odd geometry, timestamps, a delta packet or unsupported metadata, when encoding/muxing, then refuse rather than silently quantising or dropping data.
+- Given a non-representable grayscale value or odd geometry, when encoding, then refuse rather than silently quantising.
+- Given original intra and delta packets, when packet-copy muxing, then preserve every payload byte, including inter-frame skips.
+- Given timestamps or unsupported metadata, when muxing, then refuse rather than silently dropping data. The fixture encoder drops input timestamps because the format has no timestamp field.
 
 ## Verification status
 

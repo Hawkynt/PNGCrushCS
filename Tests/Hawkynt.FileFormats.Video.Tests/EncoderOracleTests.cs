@@ -96,7 +96,7 @@ public sealed class EncoderOracleTests {
 
     const int width = 16, height = 16, tiles = width * height / 4;
     var encoder = CastlesMVideoEncoder.Create(new MediaStreamInfo {
-      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.None, CodecId = "byon-m",
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("BYON"), CodecId = "byon-m",
       Width = width, Height = height, BitsPerPixel = 6,
     });
     var white = new byte[width * height];

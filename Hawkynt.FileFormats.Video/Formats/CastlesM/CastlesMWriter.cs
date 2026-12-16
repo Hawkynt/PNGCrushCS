@@ -15,14 +15,9 @@ namespace FileFormat.CastlesM;
 public sealed class CastlesMWriter : IVideoContainerWriter<CastlesMWriter> {
 
   private readonly MemoryStream _output = new();
-  private readonly int _width;
-  private readonly int _height;
   private bool _finished;
 
   private CastlesMWriter(MediaStreamInfo stream) {
-    this._width = stream.Width;
-    this._height = stream.Height;
-
     Span<byte> header = stackalloc byte[16];
     header.Clear();
     "BYON PIZZA"u8.CopyTo(header);
@@ -44,7 +39,7 @@ public sealed class CastlesMWriter : IVideoContainerWriter<CastlesMWriter> {
       throw new NotSupportedException("Castles II M carries exactly one video stream, without audio.");
 
     var stream = streams[0];
-    if (stream.Index != 0 || stream.Kind != MediaStreamKind.Video || stream.Codec != CodecTag.None
+    if (stream.Index != 0 || stream.Kind != MediaStreamKind.Video || stream.Codec != CastlesMContainer.Tag
         || !string.Equals(stream.CodecId, CastlesMContainer.CodecId, StringComparison.OrdinalIgnoreCase))
       throw new NotSupportedException("Castles II M requires video stream zero with codec ID byon-m.");
     if (stream.Width is <= 0 or > ushort.MaxValue || stream.Height is <= 0 or > ushort.MaxValue

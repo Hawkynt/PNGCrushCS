@@ -25,7 +25,7 @@ public sealed class CastlesMContainerTests {
     Assert.Multiple(() => {
       Assert.That(VideoFormatRegistry.Detect(file), Is.EqualTo(VideoFormat.CastlesM));
       Assert.That(stream.CodecId, Is.EqualTo("byon-m"));
-      Assert.That(stream.Codec, Is.EqualTo(CodecTag.None));
+      Assert.That(stream.Codec, Is.EqualTo(CodecTag.FromCharacters("BYON")));
       Assert.That(stream.Width, Is.EqualTo(4));
       Assert.That(stream.Height, Is.EqualTo(2));
       Assert.That(stream.BitsPerPixel, Is.EqualTo(6));
@@ -92,6 +92,7 @@ public sealed class CastlesMContainerTests {
     Assert.Throws<InvalidDataException>(() => writer.WritePacket(new(0, new byte[65536])));
     Assert.Throws<InvalidDataException>(() => writer.WritePacket(new(1, new byte[] { 0x40 })));
     Assert.Throws<InvalidDataException>(() => writer.WritePacket(new(0, new byte[] { 0x40 }, PresentationTimestamp: 12)));
-    Assert.Throws<InvalidDataException>(() => writer.WritePacket(new(0, new byte[] { 0x81, 0x40 })));
+    writer.WritePacket(new(0, new byte[] { 0x81, 0x40 }));
+    Assert.That(writer.Finish().Length, Is.GreaterThan(16));
   }
 }

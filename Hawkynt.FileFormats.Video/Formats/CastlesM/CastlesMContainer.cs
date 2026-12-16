@@ -16,6 +16,7 @@ namespace FileFormat.CastlesM;
 public sealed class CastlesMContainer : IVideoContainerReader<CastlesMContainer> {
 
   private const int _HEADER_SIZE = 16;
+  internal static readonly CodecTag Tag = CodecTag.FromCharacters("BYON");
   internal const string CodecId = "byon-m";
 
   private readonly ReadOnlyMemory<byte> _data;
@@ -65,7 +66,7 @@ public sealed class CastlesMContainer : IVideoContainerReader<CastlesMContainer>
     return [new() {
       Index = 0,
       Kind = MediaStreamKind.Video,
-      Codec = CodecTag.None,
+      Codec = Tag,
       CodecId = CodecId,
       Width = container._width,
       Height = container._height,
@@ -76,7 +77,7 @@ public sealed class CastlesMContainer : IVideoContainerReader<CastlesMContainer>
 
   public static VideoMetadata Metadata(CastlesMContainer container) {
     ArgumentNullException.ThrowIfNull(container);
-    return new() { Streams = [new(0, MediaStreamKind.Video, CodecTag.None)] };
+    return new() { Streams = [new(0, MediaStreamKind.Video, Tag)] };
   }
 
   public static IEnumerable<CodedPacket> ReadPackets(CastlesMContainer container) {

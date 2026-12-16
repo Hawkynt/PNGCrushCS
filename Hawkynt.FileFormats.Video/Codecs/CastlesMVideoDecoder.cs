@@ -29,7 +29,8 @@ public sealed class CastlesMVideoDecoder : IVideoCodecDecoder<CastlesMVideoDecod
   public static bool Accepts(MediaStreamInfo stream) {
     ArgumentNullException.ThrowIfNull(stream);
     return stream.Kind == MediaStreamKind.Video
-      && string.Equals(stream.CodecId, "byon-m", StringComparison.OrdinalIgnoreCase);
+      && (stream.Codec == CastlesMContainer.Tag
+        || string.Equals(stream.CodecId, CastlesMContainer.CodecId, StringComparison.OrdinalIgnoreCase));
   }
 
   public static CastlesMVideoDecoder Create(MediaStreamInfo stream) {
