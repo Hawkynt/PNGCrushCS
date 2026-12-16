@@ -58,6 +58,44 @@ namespace Hawkynt.FileFormats.Video.Tests;
 [Category("Conformance")]
 public sealed class EncoderOracleTests {
 
+  [Test]
+  public void AjpgBayerKeyFrame_AgreesWithPatchedFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    if (Environment.GetEnvironmentVariable("AJPG_FFMPEG_ORACLE") != "1")
+      Assert.Inconclusive("Set AJPG_FFMPEG_ORACLE=1 with an FFmpeg build including decoder proposal #22917.");
+
+    const int width = 16, height = 16;
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("AJPG"),
+      Width = width, Height = height, FrameRate = new(22, 1), TimeBase = new(1, 22),
+    };
+    var rgb = new byte[width * height * 3];
+    for (var i = 0; i < rgb.Length; i += 3) {
+      rgb[i] = 192;
+      rgb[i + 1] = 128;
+      rgb[i + 2] = 64;
+    }
+    var encoder = AjpgVideoEncoder.Create(stream);
+    Assert.That(encoder.TryEncode(new RawImage {
+      Width = width, Height = height, Format = PixelFormat.Rgb24, PixelData = rgb,
+    }, 0, out var packet), Is.True);
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".avi");
+    try {
+      File.WriteAllBytes(path, VideoIO.Mux<AviWriter>([encoder.DescribeStream()], [packet]));
+      var (ok, detail, pictures) = FFmpegOracle.TryDecodePicturesAs(path, width, height, 1, "bayer_rggb8", width * height);
+      Assert.That(ok, Is.True, detail);
+      Assert.That(pictures, Has.Length.EqualTo(width * height));
+      for (var y = 0; y < height; ++y)
+        for (var x = 0; x < width; ++x) {
+          var expected = (x & 1, y & 1) switch { (0, 0) => 192, (1, 1) => 64, _ => 128 };
+          Assert.That(Math.Abs(pictures[y * width + x] - expected), Is.LessThanOrEqualTo(3), $"Bayer sample ({x}, {y})");
+        }
+    } finally {
+      File.Delete(path);
+    }
+  }
+
+
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
   [TestCase(8, 3, "bayer_gbrg8")]

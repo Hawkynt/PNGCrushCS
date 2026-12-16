@@ -83,6 +83,23 @@ public sealed class AjpgVideoCodecTests {
   public void OddDimensionsAreRefused(int width, int height) =>
     Assert.Throws<NotSupportedException>(() => AjpgVideoEncoder.Create(_Stream(width, height)));
 
+  [TestCase(VideoFormat.Avi)]
+  [TestCase(VideoFormat.Mp4)]
+  [TestCase(VideoFormat.Matroska)]
+  [Category("Unit")]
+  public void EncodedPacketSurvivesContainerAndRegistry(VideoFormat format) {
+    var encoder = VideoFormatRegistry.CreateEncoder(_Stream());
+    Assert.That(encoder.TryEncode(_Neutral(16, 16), 0, out var packet), Is.True);
+    var file = VideoFormatRegistry.Mux(format, [encoder.DescribeStream()], [packet]);
+    var stream = VideoFormatRegistry.ReadStreams(file).Single();
+    var packets = VideoFormatRegistry.ReadPackets(file).ToArray();
+    Assert.That(stream.Codec, Is.EqualTo(CodecTag.FromCharacters("AJPG")));
+    Assert.That(packets, Has.Length.EqualTo(1));
+    Assert.That(packets[0].Data.ToArray(), Is.EqualTo(packet.Data.ToArray()));
+    Assert.That(VideoFormatRegistry.CreateDecoder(stream).TryDecode(packets[0], out var decoded), Is.True);
+    Assert.That(decoded.PixelData.All(v => Math.Abs(v - 128) <= 3), Is.True);
+  }
+
   private static RawImage _Neutral(int width, int height) => new() {
     Width = width, Height = height, Format = PixelFormat.Rgb24,
     PixelData = Enumerable.Repeat((byte)128, width * height * 3).ToArray(),
