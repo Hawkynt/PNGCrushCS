@@ -10991,6 +10991,45 @@ Implements `IVideoContainerReader<IkarionMviContainer>` and `IVideoFormatMetadat
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(IkarionMviContainer container, int streamIndex)` | Filters by stream index. |
 | `Metadata` | `static VideoMetadata Metadata(IkarionMviContainer container)` | Stream identity. |
 
+### Namespace `FileFormat.Interspective`
+
+[`InterspectiveContainer`](#interspectivecontainer) · [`InterspectiveWriter`](#interspectivewriter)
+
+#### `InterspectiveContainer`
+
+Demuxes Interspective cutscenes into their original intra and predicted pictures.
+
+Implements `IVideoContainerReader<InterspectiveContainer>`, `IVideoFormatMetadata<InterspectiveContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` | |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` | |
+| `FromBytes` | `static InterspectiveContainer FromBytes(byte[] data)` | Retains the backing bytes. |
+| `FromFile` | `static InterspectiveContainer FromFile(FileInfo file)` | |
+| `FromSpan` | `static InterspectiveContainer FromSpan(ReadOnlySpan<byte> data)` | |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` | Structural probe, not a magic signature. |
+| `Metadata` | `static VideoMetadata Metadata(InterspectiveContainer container)` | |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(InterspectiveContainer container)` | Original payload and block-start header. |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(InterspectiveContainer container, int streamIndex)` | |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(InterspectiveContainer container)` | One indexed video stream with unknown cadence. |
+
+#### `InterspectiveWriter`
+
+Packet-copy muxer for Interspective animations; not a picture encoder.
+
+Implements `IVideoContainerWriter<InterspectiveWriter>`, `IVideoFormatMetadata<InterspectiveWriter>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` | |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` | |
+| `Create` | `static InterspectiveWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` | |
+| `Finish` | `byte[] Finish()` | |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` | Preserves original block headers on packet copy. |
+
+See the [format specification and provenance](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Interspective/SPEC.md) for the documented subset and unverified assumptions. No independent oracle has yet verified this writer.
+
 ### Namespace `FileFormat.Ivf`
 
 [`IvfContainer`](#ivfcontainer) · [`IvfWriter`](#ivfwriter)
