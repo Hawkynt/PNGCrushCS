@@ -97,6 +97,19 @@ public sealed class M95ContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void PaletteSideDataCannotBeDroppedByAnotherMuxer() {
+    var container = M95Container.FromBytes(Fixture());
+    var streams = M95Container.Streams(container);
+    var packets = M95Container.ReadPackets(container).ToArray();
+    Assert.That(packets[1].CodecPrivateData.Length, Is.EqualTo(768));
+    Assert.Throws<NotSupportedException>(() => VideoIO.Mux<FileFormat.Avi.AviWriter>(streams, packets));
+    var changed = packets.ToArray();
+    changed[1] = changed[1] with { CodecPrivateData = new byte[768] };
+    Assert.Throws<InvalidDataException>(() => VideoIO.Mux<M95Writer>(streams, changed));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void TruncatedSecondPictureDoesNotDiscardFirstCompletePicture() {
     var container = M95Container.FromBytes(Fixture()[..(4096 + 98)]);
     using var packets = M95Container.ReadPackets(container).GetEnumerator();
