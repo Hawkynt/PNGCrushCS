@@ -72,6 +72,27 @@ public sealed class MachineHunterFmvTests {
       [stream, new() { Index = 1, Kind = MediaStreamKind.Audio }], VideoMetadata.Empty));
   }
 
+  [Test]
+  [Category("ExternalTool")]
+  public void GivenRealCorpus_WhenRemuxed_ThenEveryByteIsPreserved() {
+    var directory = Environment.GetEnvironmentVariable("MACHINE_HUNTER_FMV_SAMPLES");
+    if (string.IsNullOrWhiteSpace(directory))
+      Assert.Inconclusive("Set MACHINE_HUNTER_FMV_SAMPLES to the directory of original AFMV samples.");
+
+    var files = Directory.EnumerateFiles(directory!)
+      .Where(file => string.Equals(Path.GetExtension(file), ".fmv", StringComparison.OrdinalIgnoreCase)).ToArray();
+    Assert.That(files, Is.Not.Empty);
+    foreach (var path in files) {
+      var data = File.ReadAllBytes(path);
+      Assert.That(VideoFormatRegistry.Detect(data), Is.EqualTo(VideoFormat.MachineHunterFmv), path);
+      var streams = VideoFormatRegistry.ReadStreams(data);
+      var packets = VideoFormatRegistry.ReadPackets(data).ToArray();
+      Assert.That(packets.LongLength, Is.EqualTo(streams[0].DeclaredFrameCount), path);
+      Assert.That(VideoFormatRegistry.Mux(VideoFormat.MachineHunterFmv, streams, packets,
+        VideoFormatRegistry.ReadMetadata(data)), Is.EqualTo(data), path);
+    }
+  }
+
   private static byte[] _File() {
     var header = new byte[776];
     "AFMV"u8.CopyTo(header);
