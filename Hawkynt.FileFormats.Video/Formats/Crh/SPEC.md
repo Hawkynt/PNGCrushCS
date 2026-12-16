@@ -31,7 +31,8 @@ number of coded samples across channels. The video frame has a total length,
 three component lengths, component data, then a length-prefixed tile map.
 The documentation does not explicitly state whether length fields include
 their own prefixes. Accept only a layout whose component and tile extents
-agree with the frame extent; reject an ambiguous extent rather than guessing.
+agree with the frame extent. If two extents agree, prefer the unique one with
+the documented tile geometry and exact map length; otherwise refuse ambiguity.
 
 Dark Earth (crh-de) has 320x200 pixels and 16-bit LZ offsets; Nightmare
 Creatures (crh-nc) has 320x240 pixels and 17-bit offsets. No header field
@@ -42,11 +43,12 @@ Expose an explicit height override for files that cannot be distinguished.
 No unconditional magic-byte claim: version 1 is not a unique signature.
 
 Demux retains the entire coded video frame, including its length, and the
-entire audio block. The audio header is retained verbatim. Stream time bases
+entire audio block. Both the audio and video headers are retained verbatim. Stream time bases
 are 1/15 and 1/sample rate; timestamps are implicit. Audio sample count is
 derived from the block geometry; no index or palette exists in the documented
-layout. Video key flags are conservative because component prediction can
-refer to previous frames. Truncation is reported during enumeration, after
+layout. Video key flags are set only if all three component command streams can be
+walked to their declared plane size without a previous-frame reference.
+Unknown or malformed plane coding remains opaque and is not marked as a key. Truncation is reported during enumeration, after
 complete preceding records, with InvalidDataException.
 
 ## Observable behavior
@@ -80,7 +82,7 @@ seeds and positive/negative deltas, the PCM result is interleaved in storage
 order. Audio decode is not part of the repository's video decoder interface.
 The issue explicitly describes writing as read-only; no new-game-file encoder
 is promised. A restricted packet-copy writer accepts only the original retained 48-byte
-audio header, the original declared frame count, matching stream geometry and
+audio header and four-byte video header, the original declared frame count, matching stream geometry and
 one complete audio/video pair per frame in original storage order. It preserves
 all unknown header fields and coded bytes; it does not synthesize headers,
 change the frame count, or encode new frames. No external acceptance is claimed. Real samples were located but
