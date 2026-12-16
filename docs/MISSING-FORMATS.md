@@ -849,6 +849,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Interplay M95 (Cyberia 2) | Container | `.m95` | demux + mux | partial (demux, original-block remux and documented decoder; oracle pending) | low | [#1294](https://github.com/Hawkynt/PNGCrushCS/issues/1294) |
 | Interspective cutscenes (Innocent Until Caught / Guilty) | Container | `guilty` | real-file/oracle conformance | partial | low | [#1295](https://github.com/Hawkynt/PNGCrushCS/issues/1295) |
 | Jack Orlando AVX | Container | `.avx` | demux + mux | partial (single FLX packet walk; audio split, decoding and oracle pending) | low | [#1296](https://github.com/Hawkynt/PNGCrushCS/issues/1296) |
+| Jazz Jackrabbit 2 cutscene (J2V) | Container | `.j2v` | real-file/oracle conformance | partial | low | [#1298](https://github.com/Hawkynt/PNGCrushCS/issues/1298) |
 | JAM video | Container | `.jam` | demux + mux | partial | low | [#1297](https://github.com/Hawkynt/PNGCrushCS/issues/1297) |
 | Kalisto CRH (Dark Earth, Nightmare Creatures) | Container | `crh-de`, `crh-nc` | demux + mux | missing | low | [#1299](https://github.com/Hawkynt/PNGCrushCS/issues/1299) |
 | Kheops Studio Video (KSV) | Container | `.ksv` | demux + mux | missing | low | [#1302](https://github.com/Hawkynt/PNGCrushCS/issues/1302) |
