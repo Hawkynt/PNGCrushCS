@@ -342,6 +342,55 @@ public sealed class EncoderOracleTests {
     public void Dispose() => this._directory.Delete(recursive: true);
   }
 
+
+  [Test]
+  [Category("ExternalTool")]
+  public void MxpegKeyAndSparseDelta_AgreeWithFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    const int width = 32, height = 16;
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("MXPG"),
+      CodecId = "mxpeg", Width = width, Height = height, TimeBase = new Rational(1, 25),
+    };
+    var encoder = FileFormat.Codecs.MxpegVideoEncoder.Create(stream);
+    var decoder = FileFormat.Codecs.MxpegVideoDecoder.Create(stream);
+    using var clip = new MemoryStream();
+    var expected = new List<byte>();
+    for (var i = 0; i < 2; ++i) {
+      var pixels = new byte[width * height * 3];
+      for (var y = 0; y < height; ++y)
+        for (var x = 0; x < width; ++x)
+          pixels.AsSpan((y * width + x) * 3, 3).Fill(i == 1 && x < 16 ? (byte)192 : (byte)64);
+      var image = new RawImage { Width = width, Height = height, Format = PixelFormat.Rgb24, PixelData = pixels };
+      Assert.That(encoder.TryEncode(image, i, out var packet), Is.True);
+      Assert.That(packet.IsKeyFrame, Is.EqualTo(i == 0));
+      Assert.That(decoder.TryDecode(packet, out var decoded), Is.True);
+      expected.AddRange(decoded.PixelData);
+      // The MXG muxer belongs to #1465. Construct only the documented MXF timestamp
+      // comment here to exercise the independently implemented MXG demuxer and MxPEG decoder.
+      clip.Write(packet.Data.Span[..2]);
+      var mxf = new byte[20] { 255, 254, 0, 18, 77, 88, 70, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+      System.Buffers.Binary.BinaryPrimitives.WriteInt64LittleEndian(mxf.AsSpan(12), i * 40000L);
+      clip.Write(mxf);
+      clip.Write(packet.Data.Span[2..]);
+    }
+    // FFmpeg's mxg demuxer scans only while its input is not at EOF, and its first read takes
+    // 1 KiB, so a clip that fits in that read yields no packet. Padding after the last EOI holds
+    // the reader off EOF without adding a marker.
+    clip.Write(new byte[4096]);
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".mxg");
+    try {
+      File.WriteAllBytes(path, clip.ToArray());
+      var (ok, detail, pictures) = FFmpegOracle.TryDecodePicturesAs(path, width, height, 2, "yuvj420p", width * height * 3 / 2, "mxg");
+      Assert.That(ok, Is.True, detail);
+      Assert.That(pictures.Length, Is.EqualTo(expected.Count));
+      for (var i = 0; i < pictures.Length; ++i)
+        Assert.That(Math.Abs(pictures[i] - expected[i]), Is.LessThanOrEqualTo(3), $"Native YUV sample {i}");
+    } finally {
+      File.Delete(path);
+    }
+  }
+
   private static IEnumerable<TestCaseData> ContainerClaims() {
     var claims = VideoFormatRegistry.AllFormats
       .Where(static format => format.VerifiedBy.Length != 0)
