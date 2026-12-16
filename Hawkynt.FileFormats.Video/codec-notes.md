@@ -5456,6 +5456,10 @@ measurements have been performed. Inline audio is carried with video, not expose
 decoded packets; the decoder's exact consumption is needed to separate it.
 The writer's oracle remains None.
 
+### Ingenient raw MJPEG (`Ingenient`)
+
+Rung 1: the LGPL-2.1-or-later [FFmpeg demuxer](https://ffmpeg.org/doxygen/trunk/ingenientdec_8c_source.html) (Alex Beregszaszi, 2005) and [original camera notes](https://multimedia.cx/ingenient.txt) establish the 48-byte framing. The [wire specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Ingenient/SPEC.md) records the known and unknown fields. Constructed records exercise exact JPEG payloads, private headers, bounded length checks and damage recovery; the external test compares FFmpeg's decoding of the wrapped and raw JPEGs. No external run, real camera sample or vendor writer has been verified yet. Read-only as specified in issue #1446; no encoder performance claim.
+
 ## 📜 License
 
 LGPL-3.0-or-later.
