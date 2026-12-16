@@ -109,6 +109,7 @@ public sealed class AviContainer : IVideoContainerReader<AviContainer> {
 
   private static IEnumerable<CodedPacket> _Walk(AviContainer container, int? onlyStream) {
     var ordinals = new long[container.StreamInfos.Count];
+    var paletteChanges = new List<byte>?[ordinals.Length];
     var movieLists = container.MovieLists.Count == 0 ? new[] { container.MovieList } : container.MovieLists;
     var keyFlags = _ReadKeyFrameFlags(container, movieLists);
 
@@ -119,12 +120,12 @@ public sealed class AviContainer : IVideoContainerReader<AviContainer> {
             continue;
 
           foreach (var record in RiffScanner.Walk(element))
-            if (_TryPacket(container, record, ordinals, keyFlags, onlyStream, out var recorded))
+            if (_TryPacket(container, record, ordinals, keyFlags, onlyStream, paletteChanges, out var recorded))
               yield return recorded;
           continue;
         }
 
-        if (_TryPacket(container, element, ordinals, keyFlags, onlyStream, out var packet))
+        if (_TryPacket(container, element, ordinals, keyFlags, onlyStream, paletteChanges, out var packet))
           yield return packet;
       }
   }
@@ -304,6 +305,7 @@ public sealed class AviContainer : IVideoContainerReader<AviContainer> {
     long[] ordinals,
     bool[][]? keyFlags,
     int? onlyStream,
+    List<byte>?[] paletteChanges,
     out CodedPacket packet) {
     packet = default;
     if (element.IsTruncated)
@@ -312,14 +314,27 @@ public sealed class AviContainer : IVideoContainerReader<AviContainer> {
     var id = element.Id.ToString();
     if (id.Length != 4 || !char.IsAsciiDigit(id[0]) || !char.IsAsciiDigit(id[1]))
       return false;
-    if (id.Substring(2) is _INDEX_SUFFIX or _PALETTE_CHANGE_SUFFIX)
+    if (id.Substring(2) is _INDEX_SUFFIX)
       return false;
 
     var streamIndex = (id[0] - '0') * 10 + (id[1] - '0');
-    if ((uint)streamIndex >= (uint)ordinals.Length || element.Body.Length == 0)
+    if ((uint)streamIndex >= (uint)ordinals.Length)
+      return false;
+
+    if (id.Substring(2) == _PALETTE_CHANGE_SUFFIX) {
+      if (AviPaletteChanges.AppliesTo(container.StreamInfos[streamIndex])) {
+        if (AviPaletteChanges.RecordLength(element.Body.Span) != element.Body.Length)
+          throw new InvalidDataException("Invalid AVI palette change chunk length.");
+        (paletteChanges[streamIndex] ??= []).AddRange(element.Body.ToArray());
+      }
+      return false;
+    }
+    if (element.Body.Length == 0)
       return false;
 
     var ordinal = ordinals[streamIndex]++;
+    var changes = paletteChanges[streamIndex];
+    paletteChanges[streamIndex] = null;
     if (onlyStream != null && streamIndex != onlyStream)
       return false;
 
@@ -330,7 +345,8 @@ public sealed class AviContainer : IVideoContainerReader<AviContainer> {
       element.Body,
       isVideo ? ordinal : null,
       isVideo ? ordinal : null,
-      IsKeyFrame: stream != null && ordinal < stream.Length && stream[ordinal]);
+      IsKeyFrame: stream != null && ordinal < stream.Length && stream[ordinal],
+      ContainerPrivateData: changes?.ToArray() ?? []);
     return true;
   }
 }
