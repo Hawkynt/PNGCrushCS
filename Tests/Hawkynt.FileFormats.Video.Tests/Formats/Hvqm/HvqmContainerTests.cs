@@ -92,6 +92,31 @@ public sealed class HvqmContainerTests {
     Assert.That(Assert.Throws<NotSupportedException>(() => HvqmContainer.FromBytes(file))!.Message, Does.Contain("HVQM3"));
   }
 
+  [Test]
+  [Category("Unit")]
+  public void DeclaredBodyCannotExtendBeyondFile() {
+    var file = _H4("HVQM4 1.5");
+    _U32(file, 20, uint.MaxValue);
+    Assert.Throws<InvalidDataException>(() => HvqmContainer.FromBytes(file));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GopCannotExtendBeyondDeclaredBodyEvenWithTrailingBytes() {
+    var file = _H4("HVQM4 1.3");
+    _U32(file, 20, (uint)(file.Length - 69));
+    var container = HvqmContainer.FromBytes(file);
+    Assert.Throws<InvalidDataException>(() => HvqmContainer.ReadPackets(container).ToArray());
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void ExtraFilePaddingIsNotInterpretedAsAnotherRecord() {
+    var file = _H4("HVQM4 1.5");
+    Array.Resize(ref file, file.Length + 32);
+    Assert.That(HvqmContainer.ReadPackets(HvqmContainer.FromBytes(file)).Count(), Is.EqualTo(4));
+  }
+
   private static byte[] _H4(string version) {
     var file = new byte[68 + 20 + 13 + 14 + 13 + 13];
     System.Text.Encoding.ASCII.GetBytes(version).CopyTo(file, 0);

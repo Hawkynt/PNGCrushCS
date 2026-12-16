@@ -82,6 +82,10 @@ public sealed class HvqmContainer : IVideoContainerReader<HvqmContainer> {
     if (start < (gop ? 68u : 60u) || start > data.Length)
       throw new InvalidDataException("Invalid HVQM first record offset.");
 
+    var declaredEnd = gop ? (long)start + _U32(header, 20) : _U32(header, 16);
+    if (declaredEnd < start || declaredEnd > data.Length)
+      throw new InvalidDataException("Invalid HVQM declared file or body size.");
+
     var videoCount = _U32(header, 28);
     var audioCount = _U32(header, gop ? 32 : 48);
     var interval = _U32(header, gop ? 36 : 32);
@@ -138,7 +142,7 @@ public sealed class HvqmContainer : IVideoContainerReader<HvqmContainer> {
       }];
     }
 
-    return new(data, gop, (int)start, gop ? _U32(header, 24) : 0, videoCount, audioCount, audioFormat, streams);
+    return new(data[..(int)declaredEnd], gop, (int)start, gop ? _U32(header, 24) : 0, videoCount, audioCount, audioFormat, streams);
   }
 
   /// <summary>Walks complete records in storage order, retaining the two-byte record format separately.</summary>
