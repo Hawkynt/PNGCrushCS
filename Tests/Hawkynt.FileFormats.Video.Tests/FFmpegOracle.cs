@@ -455,6 +455,7 @@ internal static class FFmpegOracle {
                  || _IsLmlm4ReachingTheEndOfItsFile(line)
                  || _IsIv8ReachingTheEndOfItsFile(line)
                  || (_IsFromDemuxer(line, "dsicin") && _IsDemuxerGivingUpAtTheEnd(line))
+                 || _IsJvReachingTheEndOfItsFile(line)
                  || (isFilmstrip && _IsFilmstripTrailerReadAsPacket(line));
       lastDropped = drop;
       if (!drop)
@@ -578,6 +579,14 @@ internal static class FFmpegOracle {
   private static bool _IsPmpReachingTheEndOfItsFile(string line)
     => _IsFromDemuxer(line, "pmp")
        && (line.EndsWith("No audio packets.", StringComparison.Ordinal) || _IsDemuxerGivingUpAtTheEnd(line));
+
+  /// <summary>
+  /// The EOF line FFmpeg's Bitmap Brothers JV demuxer prints on every valid file: <c>read_packet</c>
+  /// leaves its loop once the last index slot is consumed and reports <c>AVERROR_INVALIDDATA</c>
+  /// unless <c>eof_reached</c> is set, which reading the final chunk exactly up to the end never does.
+  /// </summary>
+  private static bool _IsJvReachingTheEndOfItsFile(string line)
+    => _IsFromDemuxer(line, "jv") && _IsDemuxerGivingUpAtTheEnd(line);
 
   /// <summary>Whether a line was logged by the named demuxer, in either FFmpeg's 8 or 9 spelling.</summary>
   /// <remarks>
