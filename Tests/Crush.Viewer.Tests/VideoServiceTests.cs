@@ -242,6 +242,15 @@ public sealed class VideoServiceTests {
     Assert.That(document.FramesPerSecond, Is.EqualTo(10));
     Assert.That(document.Frame(1)!.PixelData[1], Is.EqualTo(1));
     Assert.That(document.Frame(0)!.PixelData[0], Is.EqualTo(1));
+    Assert.That(document.CodecName, Does.Contain("assumed"));
+    File.WriteAllText(Path.Combine(scratch.Directory.FullName, "CUTSCENE.LST"),
+      "CUT 1.0\nCUTS 1\n1: timed.lfd scene 15 0 0 1 100\n");
+    var timed = new FileInfo(Path.Combine(scratch.Directory.FullName, "timed.lfd"));
+    File.Copy(source.FullName, timed.FullName);
+    var timedDocument = VideoService.Open(timed);
+    Assert.That(timedDocument, Is.Not.Null);
+    Assert.That(timedDocument!.FramesPerSecond, Is.EqualTo(15));
+    Assert.That(timedDocument.CodecName, Does.Not.Contain("assumed"));
     var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "scene.avi"));
     Assert.That(VideoService.Convert(source, VideoFormat.Avi, null, avi, false).Succeeded, Is.False);
     var result = VideoService.Convert(source, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), avi, false);
