@@ -77,6 +77,7 @@ public sealed class VideoServiceTests {
     }
     var source = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.vid"));
     File.WriteAllBytes(source.FullName, VideoFormatRegistry.Mux(container, [encoder.DescribeStream()], packets));
+    Assert.That(VideoFormatRegistry.Detect(File.ReadAllBytes(source.FullName)), Is.EqualTo(container));
     var opened = VideoService.Open(source);
     Assert.That(opened, Is.Not.Null);
     Assert.That(opened!.FrameCount, Is.EqualTo(5));
@@ -102,6 +103,23 @@ public sealed class VideoServiceTests {
     var native = VideoFormatRegistry.ReadPackets(File.ReadAllBytes(restored.FullName)).ToArray();
     Assert.That(native.Select(p => p.Duration), Is.EqualTo(Enumerable.Repeat(3L, 5)));
     Assert.That(native.Select(p => p.PresentationTimestamp), Is.EqualTo(Enumerable.Range(0, 5).Select(i => 3L * i)));
+  }
+
+  [Test]
+  public void BethesdaVidProbeDoesNotClaimVidcom64Image() {
+    if (!Enum.TryParse<VideoFormat>("BethsoftVid", out var container))
+      Assert.Inconclusive("Bethesda VID container #1200 is not registered yet.");
+    var image = new FileFormat.Vidcom64.Vidcom64File {
+      LoadAddress = 0x5800, HeaderData = new byte[24], BitmapData = new byte[8000],
+      ScreenRam = new byte[1000], ColorRam = new byte[1000], BackgroundColor = 0,
+    };
+    var bytes = FileFormat.Vidcom64.Vidcom64Writer.ToBytes(image);
+    Assert.That(FileFormat.Vidcom64.Vidcom64Reader.FromBytes(bytes).Width, Is.EqualTo(160));
+    Assert.That(VideoFormatRegistry.Detect(bytes), Is.Not.EqualTo(container));
+    using var scratch = new ScratchFolder("vidcom64-probe");
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "image.vid"));
+    File.WriteAllBytes(file.FullName, bytes);
+    Assert.That(VideoService.Open(file), Is.Null);
   }
 
   [Test]
