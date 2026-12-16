@@ -56,7 +56,7 @@ public sealed class CastlesMVideoEncoderTests {
   }
 
   [Test]
-  public void EncoderRefusesTimestampsWrongGeometryAndOtherPixelFormats() {
+  public void EncoderDropsTimestampsAndConvertsOnlyRepresentableGrayPixels() {
     Assert.Throws<NotSupportedException>(() => CastlesMVideoEncoder.Create(_Stream(3, 2)));
     var encoder = CastlesMVideoEncoder.Create(_Stream());
     var picture = new RawImage {
@@ -67,8 +67,15 @@ public sealed class CastlesMVideoEncoderTests {
     Assert.Throws<InvalidDataException>(() => encoder.TryEncode(new RawImage {
       Width = 2, Height = 4, Format = PixelFormat.Gray8, PixelData = new byte[8],
     }, null, out _));
-    Assert.Throws<NotSupportedException>(() => encoder.TryEncode(new RawImage {
+
+    Assert.That(encoder.TryEncode(new RawImage {
       Width = 4, Height = 2, Format = PixelFormat.Rgb24, PixelData = new byte[24],
+    }, null, out _), Is.True, "An RGB picture whose grayscale conversion is exactly black is representable.");
+    var red = new byte[24];
+    for (var i = 0; i < red.Length; i += 3)
+      red[i] = byte.MaxValue;
+    Assert.Throws<InvalidDataException>(() => encoder.TryEncode(new RawImage {
+      Width = 4, Height = 2, Format = PixelFormat.Rgb24, PixelData = red,
     }, null, out _));
   }
-}
+}}
