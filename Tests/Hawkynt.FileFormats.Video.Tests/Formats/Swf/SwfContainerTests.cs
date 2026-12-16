@@ -188,6 +188,51 @@ public sealed class SwfContainerTests {
     Assert.That(SwfContainer.Metadata(copy).TextEntries, Is.EqualTo(metadata.TextEntries));
   }
 
+  [Test]
+  [Category("Unit")]
+  public void Jpeg3DecodesStraightAlphaAndRejectsWrongPlaneSize() {
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("MJPG"),
+      Width = 8, Height = 8, FrameRate = new(25, 1), TimeBase = new(1, 25),
+    };
+    var encoder = VideoFormatRegistry.CreateEncoder(stream);
+    var rgb = Enumerable.Repeat((byte)64, 8 * 8 * 3).ToArray();
+    Assert.That(encoder.TryEncode(new RawImage {
+      Width = 8, Height = 8, Format = PixelFormat.Rgb24, PixelData = rgb,
+    }, 0, out var packet), Is.True);
+    var baselineDecoder = VideoFormatRegistry.CreateDecoder(stream);
+    Assert.That(baselineDecoder.TryDecode(packet, out var baseline), Is.True);
+    var baselineRgb = baseline.ToRgb24();
+    var alpha = Enumerable.Range(0, 64).Select(i => (byte)(i % 3 == 0 ? 0 : i % 3 == 1 ? 128 : 255)).ToArray();
+    var movie = SwfContainer.FromBytes(VideoIO.Mux<SwfWriter>([stream],
+      [packet with { ContainerPrivateData = _Deflate(alpha) }]));
+    var info = SwfContainer.Streams(movie).Single();
+    var decoder = VideoFormatRegistry.CreateDecoder(info);
+    var coded = SwfContainer.ReadPackets(movie).Single();
+    Assert.That(decoder.TryDecode(coded, out var frame), Is.True);
+    Assert.That(frame.Format, Is.EqualTo(PixelFormat.Rgba32));
+    var expected = new byte[64 * 4];
+    for (var i = 0; i < alpha.Length; ++i) {
+      var a = alpha[i];
+      for (var channel = 0; channel < 3; ++channel)
+        expected[i * 4 + channel] = a == 0 ? (byte)0
+          : (byte)((Math.Min(baselineRgb[i * 3 + channel], a) * 255 + a / 2) / a);
+      expected[i * 4 + 3] = a;
+    }
+    Assert.That(frame.PixelData, Is.EqualTo(expected));
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(coded with { ContainerPrivateData = _Deflate(alpha[..^1]) }, out _));
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(coded with { ContainerPrivateData = _Deflate(new byte[65]) }, out _));
+    Assert.That(baselineDecoder.TryDecode(coded, out var ordinary), Is.True);
+    Assert.That(ordinary.ToRgb24(), Is.EqualTo(baselineRgb));
+  }
+
+  private static byte[] _Deflate(byte[] data) {
+    using var output = new MemoryStream();
+    using (var zlib = new ZLibStream(output, CompressionLevel.Optimal, leaveOpen: true))
+      zlib.Write(data);
+    return output.ToArray();
+  }
+
   private static byte[] _Wrap(byte[] body) {
     var file = new byte[8 + body.Length];
     "FWS"u8.CopyTo(file);
