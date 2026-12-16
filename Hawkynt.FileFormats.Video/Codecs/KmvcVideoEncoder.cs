@@ -50,10 +50,6 @@ public sealed class KmvcVideoEncoder : IVideoCodecEncoder<KmvcVideoEncoder> {
     var rgb = LosslessEncoderInput.Prepare(frame, PixelFormat.Rgb24, width, height, CodecName).PixelData;
     var palette = new byte[255 * 3];
     var colors = new Dictionary<int, byte>();
-    // The reference decoder treats byte 1 == 127 as a palette-only event.
-    // Reserve entry 1 for a harmless black when the first actual color would collide.
-    if (rgb[0] == 127)
-      colors.Add(0, 1);
     var stride = (width + 7) & ~7;
     var pixels = new byte[stride * ((height + 7) & ~7)];
     for (var y = 0; y < height; ++y)
