@@ -16,6 +16,18 @@ Inside FLX a record begins with a 16-bit type and a 32-bit total length includin
 - Given a truncated record, completed earlier records remain available and enumeration raises InvalidDataException. Unknown record types, unexpected palette sizes and multiple FLX animations are explicitly refused. The outer block prefix is retained but its size semantics are not interpreted; this subset only walks contiguous records to EOF.
 - Muxing is not registered: the issue describes a playback-only format, and the outer block length semantics and embedded audio framing are not established. Constructed test bytes exercise the documented subset, not legal playback fixtures certified by an oracle.
 
+## Independently testable picture coding primitives
+
+These operate on already separated picture data, not a complete FLX record. The caller supplies bounded output storage; no size in a file controls an allocation.
+
+- RGB24 palettes copy the 768 component bytes in order. RGB565 palettes expand 256 little-endian words to RGB24 using bit replication (5-bit to 8-bit and 6-bit to 8-bit). The exact expansion convention is not yet oracle-verified.
+- RLE expands a literal byte, or FF followed by value and count, until the caller's known output length is reached. It returns the number of source bytes consumed, leaving any suffix untouched. Truncated escapes or a run exceeding the remaining output fail. Zero-count runs are treated as unsupported rather than assigning unverified semantics.
+- Skip/copy receives an existing index plane and a validated starting offset. Each pair advances over the skip count, then reads the copy count of bytes. Nonzero indices replace previous values; zero preserves the previous index. Unmodified pixels stay unchanged, including any suffix. Truncated pairs, truncated literals or writes past the plane fail. The caller owns intra-frame clearing, stride, frame boundaries and palette state.
+
+The 2021 report notes unusual chunk boundaries and possible standalone audio, and mentions a coded stride wider than the visible picture. These observations prevent treating an entire compound record as a picture. No decoder registration or playback claim follows from these primitives.
+
+For a locally owned sample corpus, the [English Steam depot inventory](https://steamdb.info/depot/253963/apps/) and [German depot inventory](https://steamdb.info/depot/253962/history/) identify `Movies/INTRO.AVX` and smaller clips such as `Movies/83JC16.AVX`. They are inventory links, not downloadable or redistributable fixtures. Compare against `na_game_tool -f avx input.avx output.avi` when the reference is available.
+
 ## Outstanding
 
 Real-file validation, outer block boundaries/padding, multiple FLX segments, audio separation and timing, picture/palette decoding, viewer playback/conversion, and a fixture writer validated by NihAV remain open. No claim of full AVX support or independent conformance is made.
