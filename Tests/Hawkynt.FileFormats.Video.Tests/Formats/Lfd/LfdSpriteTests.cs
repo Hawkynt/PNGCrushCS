@@ -49,6 +49,19 @@ public sealed class LfdSpriteTests {
 
   [Test]
   [Category("Unit")]
+  public void PaletteCycleTrailerIsValidatedAndExposed() {
+    var palette = new byte[768];
+    LfdSprite.ApplyPalette([2, 2, 1, 2, 3, 0], palette);
+    Assert.That(palette[6..9], Is.EqualTo(new byte[] { 1, 2, 3 }));
+    byte[] cycling = [2, 3, 1, 2, 3, 4, 5, 6, 1, 0x34, 0x12, 3, 2];
+    var cycle = LfdSprite.PaletteCycles(cycling).Single();
+    Assert.That(cycle, Is.EqualTo(new LfdPaletteCycle(0x1234, 3, 2)));
+    Assert.Throws<NotSupportedException>(() => LfdSprite.ApplyPalette(cycling, palette));
+    Assert.Throws<InvalidDataException>(() => LfdSprite.PaletteCycles(cycling[..^1]));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void PaletteRangeIsInclusiveAndPreservesUnspecifiedColors() {
     var palette = Enumerable.Repeat((byte)42, 768).ToArray();
     LfdSprite.ApplyPalette([2, 3, 1, 2, 3, 4, 5, 6], palette);
