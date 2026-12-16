@@ -2,7 +2,7 @@
 
 ## Evidence and scope
 
-Source: [MultimediaWiki](https://wiki.multimedia.cx/index.php/Interactive_Pictures_VID), format description; [NihAV game tool](https://nihav.org/game_tool.html) lists support since 0.5.0 (GPL-3.0, incompatible for code reuse). No compatible implementation or public sample was found. The 0.6.0 archive could not be retrieved, so this is a rung-4 implementation of the documented container layout, not a rung-2 verified conversion. No upstream implementation code is reused.
+Source: [MultimediaWiki](https://wiki.multimedia.cx/index.php/Interactive_Pictures_VID), format description; [NihAV game tool](https://nihav.org/game_tool.html) lists support since 0.5.0 (GPL-3.0, incompatible for code reuse). No compatible implementation or public sample was found. The 0.6.0 archive could not be retrieved, so this is a rung-4 implementation of the documented container layout, not a rung-2 verified conversion. No upstream implementation code is reused. The reverse engineer's [December 2025 account](https://codecs.multimedia.cx/2025/12/) identifies the English and French speech variants and the general variant without speech, and confirms the 16 distinct custom RLE traversals; it does not specify their permutations.
 
 ## Wire layout
 
@@ -27,7 +27,7 @@ The header is followed by three bytes per initial VGA palette entry. Each frame 
 
 Video stream 0 uses tag `IVD ` and codec id `ivd`, a frame-index time base, 8-bit indices and the initial palette as codec private data. Its container private data preserves the original 256-byte header. Each video packet comprises a two-byte little-endian palette-update byte count, then the palette bytes and coded tile bytes (no audio); this is the local codec packet representation, not a new disk format. No keyframe flag is inferred from tile contents. Audio, if declared, uses stream 1 with opaque `IVDA` packets and the same frame-index time base: sample width, signedness and channel count are not established by the available documentation, so no sample-level timestamps are claimed. Audio precedes its corresponding video packet. Zero-length audio is omitted. No index is documented.
 
-The packet-copy writer accepts this representation only, preserves unknown header fields and palette bytes, regenerates frame count and sizes and refuses out-of-order timestamps, unexpected streams, oversized chunks and unsupported metadata. It is not a picture encoder. The format is a legacy playback format and no new-picture encoder is claimed.
+The packet-copy writer accepts this representation only, preserves unknown header fields and palette bytes, regenerates frame count and sizes and refuses out-of-order timestamps, unexpected streams, oversized chunks and unsupported metadata. Additional private data on the audio stream and packet fragmentation boundaries other than one whole packet are refused because VID has no documented representation for them. It is not a picture encoder. The format is a legacy playback format and no new-picture encoder is claimed.
 
 ## Documented picture subset
 
@@ -41,6 +41,7 @@ Other documented opcodes (01–10, 80, 81, FB, FD) are refused by name until the
 - Given the demuxed streams and packets, when muxing, then reopening yields the same packets and header bytes.
 - Given a truncated final frame, when walking packets, then earlier complete frames remain available and an InvalidDataException identifies truncation.
 - Given a wrong magic, implausible dimensions, invalid palette length or audio without a declared rate, then the reader rejects it.
+- Given an audio stream with extra private bytes or a packet with multiple fragments, when muxing, then the writer refuses the unrepresentable data rather than silently discarding it.
 - Given an unknown tile opcode, the demuxer preserves its bytes; decoding is a separate concern.
 
 - Given a raw tile and a solid tile with a high-palette update, when decoding, then each picture uses the palette in force on that frame.
