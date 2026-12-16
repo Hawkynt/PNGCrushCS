@@ -1,6 +1,9 @@
 using System;
 using System.Buffers.Binary;
 using System.IO;
+using System.Linq;
+using FileFormat.Avi;
+using Hawkynt.FileFormats.Video;
 using FileFormat.Core;
 
 namespace FileFormat.Codecs.Tests;
@@ -96,5 +99,31 @@ public sealed class IpmaVideoTests {
       Assert.That(decoder.TryDecode(packet, out var decoded), Is.True);
       Assert.That(decoded.PixelData, Is.EqualTo(bytes));
     }
+  }
+
+  [TestCase("Ipma", 1, 1)]
+  [TestCase("Ip20", 1920, 1080)]
+  public void AviRegistryRoundTrip(string tag, int width, int height) {
+    var stream = _Stream(tag, width, height);
+    Assert.That(VideoFormatRegistry.CanDecode(stream), Is.True);
+    Assert.That(VideoFormatRegistry.CanEncode(stream), Is.True);
+    var encoder = VideoFormatRegistry.CreateEncoder(stream);
+    var pixels = new byte[width * height * 4];
+    var random = new Random(1286);
+    for (var i = 0; i < pixels.Length; i += 4) {
+      pixels[i + 2] = (byte)random.Next(2, 256);
+      pixels[i + 3] = 255;
+    }
+    var image = new RawImage { Width = width, Height = height, Format = PixelFormat.Bgra32, PixelData = pixels };
+    Assert.That(encoder.TryEncode(image, 0, out var packet), Is.True);
+    Assert.That(packet.IsKeyFrame, Is.True);
+    var writer = AviWriter.Create([encoder.DescribeStream()], new VideoMetadata());
+    writer.WritePacket(packet);
+    var file = AviContainer.FromBytes(writer.Finish());
+    var decodedStream = AviContainer.Streams(file).Single();
+    Assert.That(decodedStream.Codec.ToString(), Is.EqualTo(tag));
+    var decoder = VideoFormatRegistry.CreateDecoder(decodedStream);
+    Assert.That(decoder.TryDecode(AviContainer.ReadPackets(file).Single(), out var frame), Is.True);
+    Assert.That(frame.PixelData, Is.EqualTo(pixels));
   }
 }
