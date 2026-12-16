@@ -34,8 +34,10 @@ public sealed class SanmVideoDecoder : IVideoCodecDecoder<SanmVideoDecoder> {
 
   public static string CodecName => "LucasArts SANM/SMUSH Video";
 
-  public static bool Accepts(MediaStreamInfo stream) =>
-    stream.Kind == MediaStreamKind.Video && stream.Codec.EqualsIgnoringCase(_Tag);
+  public static bool Accepts(MediaStreamInfo stream) {
+    ArgumentNullException.ThrowIfNull(stream);
+    return stream.Kind == MediaStreamKind.Video && stream.Codec.EqualsIgnoringCase(_Tag);
+  }
 
   public static SanmVideoDecoder Create(MediaStreamInfo stream) {
     ArgumentNullException.ThrowIfNull(stream);
@@ -149,7 +151,7 @@ public sealed class SanmVideoDecoder : IVideoCodecDecoder<SanmVideoDecoder> {
         break;
       case 5:
         var size = BinaryPrimitives.ReadUInt32LittleEndian(data[36..]);
-        _Require(size <= (uint)this._current.Length, "BL16 RLE output size");
+        _Require(size <= (uint)(this._width * ((this._height + 7) & ~7) * 2), "BL16 RLE output size");
         _DecodeRle(payload, this._current.AsSpan(0, (int)size));
         break;
       case 6:
@@ -344,6 +346,7 @@ public sealed class SanmVideoDecoder : IVideoCodecDecoder<SanmVideoDecoder> {
         this._DecodeObject(chunk, ref firstObject);
         haveImage = true;
         if (store) {
+          _Require(this._subversion >= 2 || chunk.Length <= 2 * ((this._width + 7) & ~7) * ((this._height + 7) & ~7), "STOR object size");
           this._stored = this._subversion < 2 ? chunk.ToArray() : (byte[])this._current.Clone();
           store = false;
         }
