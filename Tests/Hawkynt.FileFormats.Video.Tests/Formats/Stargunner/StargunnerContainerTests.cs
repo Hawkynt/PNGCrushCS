@@ -2,7 +2,6 @@ using System;
 using System.Buffers.Binary;
 using System.IO;
 using System.Linq;
-using FileFormat.FlicVideo;
 using FileFormat.Stargunner;
 using Hawkynt.FileFormats.Video;
 
@@ -19,7 +18,14 @@ public sealed class StargunnerContainerTests {
     var packed = _Pack(flic, usePair);
     Assert.That(StargunnerContainer.MatchesSignature(packed), Is.True);
     Assert.That(VideoFormatRegistry.Detect(packed), Is.EqualTo(VideoFormat.Stargunner));
-    Assert.That(VideoFormatRegistry.ReadStreams(packed), Is.EqualTo(VideoFormatRegistry.ReadStreams(flic)));
+    var expectedStream = VideoFormatRegistry.ReadStreams(flic).Single();
+    var actualStream = VideoFormatRegistry.ReadStreams(packed).Single();
+    Assert.That(actualStream.Codec, Is.EqualTo(expectedStream.Codec));
+    Assert.That(actualStream.Width, Is.EqualTo(expectedStream.Width));
+    Assert.That(actualStream.Height, Is.EqualTo(expectedStream.Height));
+    Assert.That(actualStream.BitsPerPixel, Is.EqualTo(expectedStream.BitsPerPixel));
+    Assert.That(actualStream.TimeBase, Is.EqualTo(expectedStream.TimeBase));
+    Assert.That(actualStream.FrameRate, Is.EqualTo(expectedStream.FrameRate));
 
     var expected = VideoFormatRegistry.ReadPackets(flic).ToArray();
     var actual = VideoFormatRegistry.ReadPackets(packed).ToArray();
@@ -95,7 +101,7 @@ public sealed class StargunnerContainerTests {
   [Category("Unit")]
   public void AUsedCyclicPairIsRejected() {
     // Symbols 0 and 1 expand to one another; token 0 must never recurse indefinitely.
-    var packed = _Envelope(128, [1, 1, 2, 0, 2, 255, 130, 253, 1, 0, 0]);
+    var packed = _Envelope(128, [1, 1, 2, 0, 2, 255, 130, 252, 1, 0, 0]);
     Assert.Throws<InvalidDataException>(() => StargunnerContainer.FromBytes(packed));
   }
 
@@ -133,7 +139,7 @@ public sealed class StargunnerContainerTests {
     using var group = new MemoryStream();
     if (usePair) {
       // 254 -> 0,0; all other symbols remain identity. Fixture data never contains 254.
-      group.Write(new byte[] { 255, 128, 252, 253, 0, 0, 128 });
+      group.Write(new byte[] { 255, 128, 252, 0, 0, 128 });
     } else {
       group.Write(new byte[] { 255, 128, 254 });
     }

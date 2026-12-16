@@ -86,6 +86,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [Ogg](https://en.wikipedia.org/wiki/Ogg) | `Ogg` | `.ogg`, `.ogv`, `.oga`, `.ogx`, `.opus`, `.spx` | ✅ | ✅ | none | [RFC 3533](https://www.rfc-editor.org/rfc/rfc3533) |
 | [RealMedia](https://en.wikipedia.org/wiki/RealMedia) | `RealMedia` | `.rm`, `.rmvb`, `.ra`, `.rmj`, `.rms` | ✅ | ✅ | none | [MultimediaWiki RealMedia](https://wiki.multimedia.cx/index.php/RealMedia) |
 | [Autodesk FLIC](https://en.wikipedia.org/wiki/FLIC_(file_format)) | `Fli` | `.fli`, `.flc`, `.flx`, `.flh`, `.flt` | ✅ | ✅ | none | [MultimediaWiki FLIC](https://wiki.multimedia.cx/index.php/FLIC) |
+| [Stargunner packed FLC](https://moddingwiki.shikadi.net/wiki/DLT_Format) | `Stargunner` | `.flc` | ✅ | — | — | [PGBP specification and remaining game variants](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/game-flic-variants.md) |
 | [id RoQ](https://en.wikipedia.org/wiki/RoQ) | `Roq` | `.roq` | ✅ | ✅ | ffmpeg | [MultimediaWiki RoQ](https://wiki.multimedia.cx/index.php/RoQ) |
 | [Interplay MVE](https://wiki.multimedia.cx/index.php/Interplay_MVE) | `Mve` | `.mve` | ✅ | ✅ | ffmpeg | [MultimediaWiki MVE](https://wiki.multimedia.cx/index.php/Interplay_MVE) |
 | [id Cinematic](https://wiki.multimedia.cx/index.php/Id_Cinematic) | `Idcin` | `.cin` | ✅ | ✅ | none | [MultimediaWiki CIN](https://wiki.multimedia.cx/index.php/Id_Cinematic) |

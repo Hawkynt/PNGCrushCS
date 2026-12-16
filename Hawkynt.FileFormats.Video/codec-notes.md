@@ -6119,3 +6119,8 @@ Typed CRM random access resolves the requested chunk and timing runs, reading on
 ### Blackmagic RAW container
 
 Container-only support reuses the MOV atom and sample-table reader. The April 2025 FFmpeg MOV demux proposal identifies brxq, brhq, brst, brlt, brvl and brvm; additional issue-listed identifiers are accepted provisionally without assigning compression profiles. The three-letter brp spelling is not recognised without evidence of the missing fourth byte. Movie-level QuickTime keys/ilst metadata retains original typed and localised bytes; UTF-8 text is exposed in the standard metadata model. No external implementation code was copied. Vendor sample downloads are identified but not measured; constructed fixtures test packet bytes and timing only. No BRAW writer or sensor decoder is claimed. See [FORMAT.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Braw/FORMAT.md).
+
+
+### Stargunner packed FLC (PGBP)
+
+See the [wrapper specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/game-flic-variants.md). Rung 2: the GPL-3.0 Camoto implementation and ModdingWiki wire description establish the byte-pair envelope; the inner stream uses the existing FLIC reader. Constructed packet and picture comparisons only; no external oracle or real game sample was run. No new muxer is claimed.
