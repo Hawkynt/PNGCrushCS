@@ -139,6 +139,7 @@ public sealed class MuxContainer : IVideoContainerReader<MuxContainer> {
 
       var payload = data.Slice(payloadAt, (int)size);
       var privateData = data.Slice(at, 2);
+      var nativeChunk = data.Slice(at, _CHUNK_HEADER + (int)size);
       at = payloadAt + (int)size;
       if (nextOffset < container._offsets.Length && container._offsets[nextOffset] < at)
         throw new InvalidDataException("MUX frame index points inside a chunk.");
@@ -153,23 +154,23 @@ public sealed class MuxContainer : IVideoContainerReader<MuxContainer> {
         case 0x65 or 0x70:
           if (size != 768)
             throw new InvalidDataException("MUX RGB palette must contain 768 bytes.");
-          yield return new(0, payload, frame, frame, 0, ContainerPrivateData: privateData);
+          yield return new(0, nativeChunk, frame, frame, 0);
           break;
         case 0x64 or 0x6F:
           if (size < 13)
             throw new InvalidDataException("MUX video chunk is missing its coding header.");
-          yield return new(0, payload, frame, frame, 1, ContainerPrivateData: privateData);
+          yield return new(0, nativeChunk, frame, frame, 0);
           break;
         case 0x05:
           if (size != 2)
             throw new InvalidDataException("MUX frame sync must contain two bytes.");
-          yield return new(0, payload, frame, frame, 0, ContainerPrivateData: privateData);
+          yield return new(0, nativeChunk, frame, frame, 1);
           ++frame;
           break;
         case 0x04:
           if (nextOffset != container._offsets.Length || at != data.Length)
             throw new InvalidDataException("MUX EOF does not agree with the index or file length.");
-          yield return new(0, payload, frame, frame, 0, ContainerPrivateData: privateData);
+          yield return new(0, nativeChunk, frame, frame, 0);
           yield break;
         default:
           throw new NotSupportedException($"Unknown MUX chunk type 0x{type:X2}.");
