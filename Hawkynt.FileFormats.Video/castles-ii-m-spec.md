@@ -2,33 +2,41 @@
 
 ## Wire format and evidence
 
-Sources: [MultimediaWiki](https://wiki.multimedia.cx/index.php/Castles_II_video), [reverse-engineering report, April 2025](https://codecs.multimedia.cx/2025/04/na_game_tool-new-season-start/), [NihAV game tool](https://nihav.org/game_tool.html) (GPL-3.0, comparison only; not a source of copied code).
+Sources: [MultimediaWiki](https://wiki.multimedia.cx/index.php/Castles_II_video), [Kostya Shishkov's reverse-engineering report, 6 April 2025](https://codecs.multimedia.cx/2025/04/na_game_tool-new-season-start/), [NihAV game tool](https://nihav.org/game_tool.html) (GPL-3.0; specification and oracle only, no source code reused).
 
-The 16-byte header contains the ten ASCII bytes BYON PIZZA, then a 16-bit height, a 16-bit width and two undocumented bytes. Frames follow as a 16-bit length and a coded payload. The documented picture coding uses 2x2 tiles: 0–63 starts a four-value literal, 64–127 fills a tile with the low six bits, and 128–255 skips the low seven bits' worth of tiles. The six-bit intensity is inverted (zero white, 63 black). No audio, index, timestamps, frame count or descriptive metadata is documented.
+The 16-byte header contains the ten ASCII bytes `BYON PIZZA`, a 16-bit height, a 16-bit width and two undocumented bytes. Frames follow as a 16-bit size and a coded payload. The documented frame coding is a sequence of 2x2 tiles:
 
-## Supported provisional packet profile
+- `0x00..0x3f`: the opcode is the first pixel's six-bit value; the next three bytes are the other pixels' six-bit values.
+- `0x40..0x7f`: fill all four pixels with the opcode's low six bits.
+- `0x80..0xff`: leave the next zero to 127 tiles unchanged from the previous frame.
 
-The sources do not explicitly state byte order or whether lengths include the prefix. For the constructed fixture profile, use little-endian words and payload-only lengths; this is a hypothesis pending a real file or independent decoder check. Preserve the two unknown bytes verbatim as container-private stream data, never interpret them as a frame rate. The stream is video index zero, textual codec ID byon-m (local tag BYON), with unknown timing. Packet boundaries are exposed lazily; timestamps are left unset. A key-frame flag is set conservatively only for an even-sized picture whose entire 2x2 tile grid is covered by complete literal/fill opcodes, with no positive skip. Zero-length skips do not depend on prior pixels. Odd geometry, incomplete/overlong tile coverage, out-of-range literal values and dependent packets remain opaque and are not marked as key frames. Picture decoding and fresh picture encoding are not part of this provisional transport implementation.
+The six-bit samples are inverted: zero is white and 63 is black. The format has no documented audio, index, timestamps, frame count, palette block or descriptive metadata.
 
-A packet-copy writer accepts exactly that stream, including its original two private bytes, and writes the same framing. It refuses extra streams, other codecs, explicit timing and packet metadata that the format cannot express. It is not a game-targeted picture encoder. The writer is not independently verified.
+## Implementation profile and explicit hypotheses
+
+The published description does not specify byte order, whether a frame size includes its two-byte prefix, tile traversal order, or how six-bit samples are expanded to eight-bit RGB. The implementation uses little-endian header words and payload-only frame lengths (the working profile for the DOS/x86 game), raster-order 2x2 tiles, and standard six-to-eight-bit bit replication followed by inversion. These are hypotheses, not facts established by the published description. The two unknown header bytes are preserved; newly created fixtures write zero there.
+
+The demuxer exposes each frame payload as one packet on video stream zero, codec ID `byon-m`, with no invented frame rate, time base, frame count, timestamps or duration. It marks a packet as a key frame only when valid commands cover the complete tile grid without a positive skip. Malformed packets remain opaque at demux time and fail when decoded.
+
+The decoder expands the 64 inverted grayscale values to `Gray8` and carries skipped tiles forward from the previous decoded picture. A positive skip in the first frame is invalid. Dimensions must be positive and even because the picture is entirely tiled in 2x2 blocks.
+
+Writing is intentionally fixture-only: the format is a read-only game playback format. The encoder accepts `Gray8` pixels that are exactly representable by its 64 shades and emits independent intra frames, using a fill opcode for a uniform tile and a literal opcode otherwise. The container writer accepts only complete intra packets, refuses inter-frame skips and refuses timing/metadata it cannot store. It does not claim to rewrite arbitrary original films.
 
 ## Observable behaviour
 
-- Given a signature and complete header, when opening it, then report dimensions, codec and preserved unknown bytes.
+- Given a valid signature and complete header, when opening it, then report dimensions, the `byon-m` codec ID and the two preserved unknown header bytes.
 - Given consecutive length-prefixed frames, when enumerating, then return their exact payloads in order and no other stream.
-- Given a complete frame followed by a truncated prefix or payload, when enumerating, then return the complete frame before raising InvalidDataException.
-- Given a bad signature or zero dimensions, when opening, then refuse it.
-- Given a complete intra packet and then a skip-dependent packet, when enumerating, then mark only the intra packet as independent.
-- Given malformed tile data in an otherwise complete packet, when enumerating, then preserve its bytes but do not claim independent decoding.
-- Given a demuxed fixture, when packet-copy muxing, then reproduce all bytes.
-- Given an extra stream, wrong codec, missing header bytes or a packet exceeding the 16-bit size, when muxing, then refuse rather than silently dropping data.
+- Given a literal tile, when decoding, then use the opcode as the first pixel and the next three bytes as the remaining six-bit pixel values.
+- Given a fill tile, when decoding, then expand the low six bits to all four pixels.
+- Given a positive skip, when decoding, then retain the corresponding 2x2 pixels from the previous decoded frame.
+- Given a positive skip in the first frame, an invalid sample, a truncated literal, a tile count overflow or an incomplete picture, when decoding, then raise `InvalidDataException` without changing the previous reference frame.
+- Given a truncated frame prefix or payload, when enumerating, then return all complete preceding frames before raising `InvalidDataException`.
+- Given a bad signature, zero/odd dimensions or an incomplete header, when opening, then refuse it.
+- Given a representable `Gray8` picture, when encoding, then emit a complete independent intra packet that decodes to the same samples.
+- Given a non-representable grayscale value, odd geometry, timestamps, a delta packet or unsupported metadata, when encoding/muxing, then refuse rather than silently quantising or dropping data.
 
-## Unverified
+## Verification status
 
-No redistributable real sample was located. The NihAV archive could not be retrieved here, and its executable has not been run. Verify byte order, length semantics, timing, tile order and palette expansion against original game media and na_game_tool before treating this profile as conformance-tested. An optional external test accepts the `NA_GAME_TOOL` executable path and uses FFmpeg to check two uniform frames plus a skip-dependent repeat from a constructed film; it checks frame count and grayscale endpoints, not an exact palette mapping. Keep the missing-format tracking item until that evidence and picture/viewer integration exist.
+Synthetic unit tests cover all three opcodes, tile placement, previous-frame skips, malformed packets, exact 64-level grayscale round-trips, stream registration and intra-only fixture writing. Optional external tests use `NA_GAME_TOOL` and FFmpeg; set `NA_GAME_TOOL` to the independently built executable and `CASTLES_M_SAMPLE` to a legally obtained original file to run real-sample comparisons. No commercial game assets are committed.
 
-## Running the external checks
-
-Set `NA_GAME_TOOL` to the independently built na_game_tool executable and `FFMPEG` to FFmpeg if it is not on PATH. Set `CASTLES_M_SAMPLE` to a legally obtained original .M file. Run the tests matching CastlesMFixtureIsReadableByNihav and CastlesMOriginalSampleRoundTripsThroughNihav. The latter requires exactly one signature claim, compares declared dimensions and packet count with the oracle's output, reproduces the input byte for byte, and compares the oracle's RGB24 output from original and remuxed files. It also checks that a cut inside the last nonempty packet exposes the preceding packets unchanged before reporting truncation. No game assets are redistributed.
-
-If a real sample rejects the provisional framing, correct the specification and packet reader/writer together rather than accepting a self-round-trip as evidence. The two public NihAV library mirrors inspected did not contain the separate game tool implementation; the published 0.6.0 and 0.4.0 archives were inaccessible. The two source reports establish the tile opcode ranges and intensity endpoints but not the exact pixel traversal or intermediate palette values.
+The na_game_tool 0.4.0 release notes identify Castles 2 support, and 0.6.0 retains the tool, but the release archive could not be retrieved in this environment and no real `.M` sample was available. Therefore byte order, frame-size semantics, raster tile order, grayscale expansion and end-to-end conformance remain unverified. Keep issue #1208 and its missing-format entry open until the external tests pass on real media and the viewer path is verified.
