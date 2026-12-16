@@ -67,31 +67,10 @@ public sealed class CupVideoDecoder : IVideoCodecDecoder<CupVideoDecoder> {
       else if (tag.SequenceEqual("RATE"u8) || tag.SequenceEqual("SNDE"u8)) {
         // Timing and sound commands do not change the indexed canvas.
       } else if (tag.SequenceEqual("TOIL"u8))
-        _CheckOfflineCommands(body);
+        CupPlaybackCommands.ValidateOfflineToil(body, allowSoundWait: true);
       else
         throw new NotSupportedException($"Unsupported CUP playback command {Encoding.ASCII.GetString(tag)}.");
     }
-  }
-
-  private static void _CheckOfflineCommands(ReadOnlySpan<byte> data) {
-    var count = _U16(ref data);
-    for (var i = 0; i < count; ++i) {
-      var size = _Byte(ref data);
-      if (size == 0 && _U16(ref data) == 0)
-        throw new InvalidDataException("CUP TOIL has an empty command.");
-      var code = (int)_Byte(ref data);
-      if (code == 0)
-        code = _U16(ref data);
-      // A stop or sound-channel wait does not modify the picture in offline extraction.
-      if (code == 7) {
-        var channel = BinaryPrimitives.ReadUInt32LittleEndian(_Take(ref data, 4));
-        if (channel >= 8)
-          throw new InvalidDataException("CUP TOIL references an invalid sound channel.");
-      } else if (code != 1)
-        throw new NotSupportedException($"Unsupported CUP TOIL opcode {code}.");
-    }
-    if (!data.IsEmpty)
-      throw new InvalidDataException("Unexpected bytes after CUP TOIL commands.");
   }
 
   private void _DrawRows(ReadOnlySpan<byte> data) {
