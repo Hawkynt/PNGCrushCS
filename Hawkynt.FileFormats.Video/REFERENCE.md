@@ -11023,4 +11023,4 @@ Writes coded packets into one container and returns the finished file.
 
 #### `NoctropolisVidContainer`
 
-Version-2 VID reader; exposes stream metadata and lazy packet enumeration via `FromBytes`, `FromSpan`, `FromFile`, `Streams`, `ReadPackets` and `Metadata`. No writer or video decoder is registered. See the [packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/NoctropolisVid/SPEC.md).
+Version-2 VID reader; exposes stream metadata and lazy packet enumeration via `FromBytes`, `FromSpan`, `FromFile`, `Streams`, `ReadPackets` and `Metadata`. No writer is registered. `FileFormat.Codecs.NoctropolisVidDecoder` renders indexed pictures from full, delta and partial chunks. See the [packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/NoctropolisVid/SPEC.md).
