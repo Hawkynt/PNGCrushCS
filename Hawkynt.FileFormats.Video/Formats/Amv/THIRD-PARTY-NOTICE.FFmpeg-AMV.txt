@@ -1,0 +1,19 @@
+AMV wire-format reference material
+
+FFmpeg libavformat/amvenc.c
+Copyright (C) 2020 Zane van Iperen
+https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/amvenc.c
+
+FFmpeg libavformat/avidec.c
+Copyright (c) 2001 Fabrice Bellard
+https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/avidec.c
+
+Both upstream files are licensed under GNU LGPL version 2.1 or later:
+https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
+
+The managed implementation uses the documented byte layout and behavior of
+these reference implementations, expressed in the repository's existing
+reader/writer contracts. No upstream source files are vendored.
+
+See also https://wiki.multimedia.cx/index.php/AMV and
+https://samples.ffmpeg.org/amv/ for format notes and test corpus.

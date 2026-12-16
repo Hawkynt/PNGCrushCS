@@ -1,0 +1,17 @@
+# AMV packet container
+
+Sources: [FFmpeg AMV muxer](https://ffmpeg.org/doxygen/trunk/amvenc_8c_source.html), [AVI demuxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/avidec.c), [MultimediaWiki](https://wiki.multimedia.cx/index.php/AMV). The FFmpeg sources are LGPL-2.1-or-later (rung 1).
+
+All numbers are little endian. RIFF form AMV (including trailing space) contains LIST hdrl, amvh (56 bytes), two LIST strl records and LIST movi. RIFF and LIST sizes may be zero; individual chunks have actual lengths. amvh offsets 0, 32, 36, 40, 44 are microseconds/frame, width, height, rate and scale; offsets 52–55 encode seconds, minutes, hours (16-bit). Video strh/strf are 56/36 zero bytes in FFmpeg output; audio strh is 48 zero bytes, strf is 20 bytes with PCM-shaped fields (tag 1, mono, sample rate, twice sample rate, alignment 2, 16 bits). They do not identify the actual codecs.
+
+In movi, 00dc carries opaque AMV JPEG variant data, 01wb carries AMV IMA ADPCM (8-byte header: signed predictor, index, 32-bit sample count). FFmpeg writes packet bodies without individual alignment padding; the final movi may have a zero pad before AMV_END_. No index exists. Video timestamps count frames; audio timestamps count samples. Packet boundaries are preserved; the codecs, including implicit JPEG tables and vertical orientation, are separate from the container (AMV video codec issue #1418). No PCM or ordinary MJPEG substitution is permitted.
+
+Given zero-sized lists and an odd-sized video payload, when demuxed, then both stream descriptions and exact packet bytes are returned, with independent timestamps. Given complete alternating video/audio pairs, when muxed then demuxed, the payloads and timing remain unchanged. Given an incomplete packet or impossible length, the packet walk refuses it without allocating the declared size. Given unsupported streams or incompatible audio geometry, the writer refuses by name. Writer emits zero list lengths, the canonical headers and end marker, and pads a missing audio frame with silence or repeats the previous video frame to maintain alternation. No arbitrary metadata or explicit timestamp gaps are representable.
+
+Real-file and external decode comparisons remain to be verified; packet-level support is not evidence that the separate codecs or viewer transcoding work.
+
+### Error handling and packet timing
+
+A rejected packet must not mutate the output, advance timestamps, or insert padding. Validate the incoming packet's timestamp, duration, and unsupported packet-private data before committing any change. Audio timestamps are expressed in samples (time base 1/sample rate), video in frames. The writer refuses conflicting timing metadata and unsupported packet-private fields instead of silently rewriting them. For the canonical layout, a zero-byte RIFF alignment pad is accepted after an odd-size packet only when the following complete chunk tag is recognised and the unpadded position is not a recognised tag. The final zero alignment byte and AMV_END_ trailer are accepted. FFmpeg-generated canonical output remains unpadded between packets.
+
+The writer requires an audio time base of one sample (or an unspecified time base) and refuses user-supplied title, artist, album, creation time, encoder name, text annotations and cover art, as the canonical header has no fields for these. Derived stream metadata and duration may be supplied; duration is recomputed from packets. The declared frame rate, when supplied alongside the video time base, must be its reciprocal.
