@@ -110,6 +110,30 @@ public sealed class LotrAvContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void LaterRawPictureDoesNotResetBothReferenceBuffers() {
+    // At frame two, a zero descriptor addresses the current buffer, which still
+    // contains frame zero, not the all-raw frame one.
+    var rawSize = 1008 + 504 * 64;
+    var start = 768 + 14 * 732;
+    var bytes = new byte[start + 2 * (rawSize + 732) + 1008];
+    bytes.AsSpan(start, 1008).Fill(255);
+    bytes.AsSpan(start + 1008, rawSize - 1008).Fill(17);
+    var second = start + rawSize + 732;
+    bytes.AsSpan(second, 1008).Fill(255);
+    bytes.AsSpan(second + 1008, rawSize - 1008).Fill(23);
+
+    var container = LotrAvContainer.FromBytes(bytes);
+    var packets = LotrAvContainer.ReadPackets(container, 0).ToArray();
+    Assert.That(packets.Select(p => p.IsKeyFrame), Is.EqualTo(new[] { true, false, false }));
+    var decoder = VideoFormatRegistry.CreateDecoder(LotrAvContainer.Streams(container)[0]);
+    Assert.That(decoder.TryDecode(packets[0], out _), Is.True);
+    Assert.That(decoder.TryDecode(packets[1], out _), Is.True);
+    Assert.That(decoder.TryDecode(packets[2], out var picture), Is.True);
+    Assert.That(picture.PixelData, Is.All.EqualTo(17));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void GivenWrongPacketOrderOrSize_WhenMuxing_ThenReject() {
     var container = LotrAvContainer.FromBytes(Fixture());
     var writer = LotrAvWriter.Create(LotrAvContainer.Streams(container), VideoMetadata.Empty);

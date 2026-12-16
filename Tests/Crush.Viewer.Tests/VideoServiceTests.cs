@@ -75,6 +75,25 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void LotrAvSeekingRetainsBothReferenceBuffers() {
+    using var scratch = new ScratchFolder("lotr-av-seek");
+    const int rawSize = 1008 + 504 * 64;
+    const int start = 768 + 14 * 732;
+    var bytes = new byte[start + 2 * (rawSize + 732) + 1008 + 732 + 1008];
+    bytes.AsSpan(start, 1008).Fill(255);
+    bytes.AsSpan(start + 1008, rawSize - 1008).Fill(17);
+    var second = start + rawSize + 732;
+    bytes.AsSpan(second, 1008).Fill(255);
+    bytes.AsSpan(second + 1008, rawSize - 1008).Fill(23);
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "seek.av"));
+    File.WriteAllBytes(file.FullName, bytes);
+    var opened = VideoService.Open(file);
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened!.Frame(3)!.PixelData, Is.All.EqualTo(17));
+    Assert.That(opened.Frame(2)!.PixelData, Is.All.EqualTo(17));
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
