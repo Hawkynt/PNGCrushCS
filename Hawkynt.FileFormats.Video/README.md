@@ -501,7 +501,7 @@ Every public and protected member of all 735 types, generated from the built ass
 
 ## ⚠️ Limitations
 
-- Noctropolis VID: version 2 demux and indexed picture decode, including palette and PCM chunks; viewer stepping and conversion are covered by constructed fixtures. Mux is excluded by the read-only scope of #1264. Other versions, unknown chunks and changing PCM rates are refused. Per-frame sync timing and real-file interoperability remain unverified.
+- Noctropolis VID: version 2 demux and indexed picture decode, including palette and PCM chunks; viewer stepping and conversion are covered by constructed fixtures. Mux is excluded by the read-only scope of #1264. Other versions, unknown chunks and changing PCM rates are refused. Per-frame sync timing, real-file interoperability, and exclusive detection versus Bethesda/Access VID remain unverified (shared signature/version).
 
 - Blackmagic RAW (`.braw`) reads indexed QuickTime tracks and preserves coded sample bytes, including frame-local metadata, PCM and data tracks. BRAW-specific muxing and sensor decoding are not supported: the writing contract is unpublished and the decoder is tracked separately in #1552. Movie-level keyed metadata is available with its original types, locales and value bytes; UTF-8 values are exposed as text. Private metadata semantics, profile-to-tag mapping, automatic sidecar override application and camera colour science are not interpreted. The incomplete three-byte brp identifier is not recognised without evidence of its fourth byte. Sidecar JSON can be read explicitly with `BrawContainer.ReadSidecar`. See the [container specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Braw/FORMAT.md) for evidence and unverified cases.
 
