@@ -55,6 +55,14 @@ public sealed class SwfWriter : IVideoContainerWriter<SwfWriter> {
       }
     }
     this._rate = rate == 0 ? 25 * 256 : rate;
+    for (var i = 0; i < streams.Count; ++i) {
+      if (streams[i].Kind != MediaStreamKind.Audio || !streams[i].ContainerPrivateData.IsEmpty)
+        continue;
+      var nominal = (long)streams[i].SampleRate * 256 / this._rate;
+      if (nominal > ushort.MaxValue)
+        throw new NotSupportedException("SWF nominal audio sample count does not fit UI16.");
+      System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(this._audioHeaders[i].AsSpan(2), (ushort)nominal);
+    }
   }
 
   public static string PrimaryExtension => ".swf";
@@ -89,13 +97,14 @@ public sealed class SwfWriter : IVideoContainerWriter<SwfWriter> {
     _Rect(body, Math.Max(width, 1) * 20, Math.Max(height, 1) * 20);
     ContainerWriterTools.WriteUInt16LittleEndian(body, (ushort)this._rate);
     ContainerWriterTools.WriteUInt16LittleEndian(body, (ushort)(last + 1));
+    _Tag(body, 69, [0, 0, 0, 0]); // FileAttributes is mandatory from SWF 8.
     for (var i = 0; i < this._streams.Count; ++i) {
       var stream = this._streams[i];
       if (stream.Kind == MediaStreamKind.Audio) {
         _Tag(body, 45, this._audioHeaders[i]);
         continue;
       }
-      var count = timeline.Where(p => p.Packet.StreamIndex == i).Select(p => p.Frame + 1).DefaultIfEmpty(0).Max();
+      var count = timeline.Count(p => p.Packet.StreamIndex == i);
       var declaration = ContainerWriterTools.Build(s => {
         ContainerWriterTools.WriteUInt16LittleEndian(s, (ushort)(i + 1));
         ContainerWriterTools.WriteUInt16LittleEndian(s, (ushort)count);
@@ -118,7 +127,6 @@ public sealed class SwfWriter : IVideoContainerWriter<SwfWriter> {
       var packet = item.Packet;
       var i = packet.StreamIndex;
       if (this._streams[i].Kind == MediaStreamKind.Audio) {
-        var stream = this._streams[i];
         var header = this._audioHeaders[i];
         var block = ContainerWriterTools.Build(s => {
           if (header[1] >> 4 == 2) {
@@ -137,7 +145,8 @@ public sealed class SwfWriter : IVideoContainerWriter<SwfWriter> {
         _Tag(body, 19, block);
         continue;
       }
-      if (!packet.ContainerPrivateData.IsEmpty)
+      var screen = this._codecs[i] == 3;
+      if (!packet.ContainerPrivateData.IsEmpty && (!screen || packet.ContainerPrivateData.Length != 1))
         throw new NotSupportedException("SWF VideoFrame cannot carry foreign packet framing.");
       if (counts[i] > item.Frame)
         throw new NotSupportedException("SWF cannot store duplicate video frames at one timestamp.");
@@ -145,6 +154,8 @@ public sealed class SwfWriter : IVideoContainerWriter<SwfWriter> {
       var payload = ContainerWriterTools.Build(s => {
         ContainerWriterTools.WriteUInt16LittleEndian(s, (ushort)(i + 1));
         ContainerWriterTools.WriteUInt16LittleEndian(s, (ushort)item.Frame);
+        if (screen)
+          s.WriteByte(packet.ContainerPrivateData.IsEmpty ? (byte)(packet.IsKeyFrame ? 0x13 : 0x23) : packet.ContainerPrivateData.Span[0]);
         s.Write(packet.Data.Span);
       });
       _Tag(body, 61, payload);
@@ -206,7 +217,8 @@ public sealed class SwfWriter : IVideoContainerWriter<SwfWriter> {
     var rate = stream.SampleRate switch { 5512 => 0, 11025 => 1, 22050 => 2, 44100 => 3, _ => -1 };
     if (rate < 0 || stream.Channels is < 1 or > 2 || stream.BitsPerSample is not (8 or 16))
       throw new NotSupportedException("SWF audio needs a supported sample rate, size and channel count.");
-    var codec = stream.Codec.Value == 0x55 ? 2 : stream.Codec.Value == 1 ? 3 : -1;
+    var codec = stream.Codec.EqualsIgnoringCase(CodecTag.FromCharacters(".mp3")) || stream.Codec.Value == 0x55 ? 2
+      : stream.Codec.EqualsIgnoringCase(CodecTag.FromCharacters("sowt")) || stream.Codec.EqualsIgnoringCase(CodecTag.FromCharacters("raw ")) ? 3 : -1;
     if (codec < 0)
       throw new NotSupportedException($"SWF audio codec '{stream.Codec}' needs its original stream header.");
     var flags = (byte)(rate << 2 | (stream.BitsPerSample == 16 ? 2 : 0) | (stream.Channels - 1));
