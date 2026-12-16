@@ -82,15 +82,18 @@ public sealed class PmvContainerTests {
     }, 4).SelectMany(row => row).ToArray()));
   }
 
-  [Test]
+  [TestCase(true)]
+  [TestCase(false)]
   [Category("Unit")]
-  public void GivenPackedFillAndPaletteUpdate_WhenDecoded_ThenPriorPictureIsUnchanged() {
+  public void GivenPackedFillAndPaletteUpdate_WhenDecoded_ThenPriorPictureIsUnchanged(bool taggedPalette) {
     var decoder = PmvVideoDecoder.Create(new() {
       Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("PMV "),
       CodecPrivateData = new byte[768], Width = 4, Height = 4,
     });
     Assert.That(decoder.TryDecode(new(0, _Picture(4, 4, [0, 0], [0, 7], [], packed: true)), out var first), Is.True);
     var palette = _Chunk("PALT"u8, [0, 7, 11, 22, 33, 255, 255]);
+    if (!taggedPalette)
+      palette.AsSpan(0, 4).Clear();
     var payload = new byte[88 + palette.Length];
     _U32(payload, 16, 96);
     palette.CopyTo(payload, 88);
