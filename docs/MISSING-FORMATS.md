@@ -876,7 +876,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Lantern Movie v2 (IFF) / v3 (RIFF) | Container | `.mov` | demux + mux | missing | low | [#1305](https://github.com/Hawkynt/PNGCrushCS/issues/1305) |
 | Legend Entertainment Q | Container | `.q` | demux + mux | missing | low | [#1306](https://github.com/Hawkynt/PNGCrushCS/issues/1306) |
 | Little Big Adventure FLA | Container | `.fla` | demux + mux | missing | low | [#1307](https://github.com/Hawkynt/PNGCrushCS/issues/1307) |
-| Lord of the Rings AV | Container | `.av` | demux + mux | missing | low | [#1309](https://github.com/Hawkynt/PNGCrushCS/issues/1309) |
+| Lord of the Rings AV | Container | `.av` | demux + mux | partial | low | [#1309](https://github.com/Hawkynt/PNGCrushCS/issues/1309) |
 | Lords of the Realm VAS | Container | `.vas` | demux + mux | missing | low | [#1310](https://github.com/Hawkynt/PNGCrushCS/issues/1310) |
 | LucasArts Dark Forces LFD film (ANIM/FILM resources) | Container | `.lfd` | demux + mux | missing | low | [#1311](https://github.com/Hawkynt/PNGCrushCS/issues/1311) |
 | LucasArts SMUSH (SAN/SNM) | Container | `.san`, `.snm`, `.nut` | demux + mux | missing | low | [#1313](https://github.com/Hawkynt/PNGCrushCS/issues/1313) |
