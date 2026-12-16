@@ -53,7 +53,9 @@ public sealed class CupVideoDecoder : IVideoCodecDecoder<CupVideoDecoder> {
 
   private void _Apply(ReadOnlySpan<byte> commands, bool allowCompressed) {
     while (!commands.IsEmpty) {
-      var body = CupTriLz.TakeChunk(ref commands, out var tag);
+      var body = CupTriLz.ReadChunk(commands, out var length);
+      var tag = commands[..4];
+      commands = commands[length..];
       if (tag.SequenceEqual("RGBS"u8)) {
         if (body.Length != 768)
           throw new InvalidDataException("CUP RGBS has an invalid palette length.");

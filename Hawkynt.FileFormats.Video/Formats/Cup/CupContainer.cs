@@ -94,6 +94,11 @@ public sealed class CupContainer : IVideoContainerReader<CupContainer> {
     if (!container._bank.IsEmpty)
       yield return new(1, container._bank);
 
+    foreach (var packet in _ReadVideoPackets(container))
+      yield return packet;
+  }
+
+  private static IEnumerable<CodedPacket> _ReadVideoPackets(CupContainer container) {
     var at = container._start;
     long timestamp = 0;
     var period = container._period;
@@ -111,9 +116,12 @@ public sealed class CupContainer : IVideoContainerReader<CupContainer> {
   }
 
   public static IEnumerable<CodedPacket> ReadPackets(CupContainer container, int streamIndex) {
-    foreach (var packet in ReadPackets(container))
-      if (packet.StreamIndex == streamIndex)
-        yield return packet;
+    ArgumentNullException.ThrowIfNull(container);
+    return streamIndex switch {
+      0 => _ReadVideoPackets(container),
+      1 when !container._bank.IsEmpty => [new(1, container._bank)],
+      _ => [],
+    };
   }
 
   internal static int BlockPeriod(ReadOnlySpan<byte> block, int period) {
@@ -125,7 +133,7 @@ public sealed class CupContainer : IVideoContainerReader<CupContainer> {
       if (tag.SequenceEqual("RATE"u8)) {
         if (length != 2)
           throw new InvalidDataException("CUP RATE must contain a 16-bit period.");
-        period = Math.Clamp(BinaryPrimitives.ReadInt16LittleEndian(block[(at + 8)..]), 1, 4000);
+        period = Math.Clamp((int)BinaryPrimitives.ReadInt16LittleEndian(block[(at + 8)..]), 1, 4000);
       } else if (tag.SequenceEqual("LZSS"u8))
         period = BlockPeriod(CupTriLz.Expand(block.Slice(at + 8, length)), period);
       else if (tag.SequenceEqual("RGBS"u8) && length != 768)

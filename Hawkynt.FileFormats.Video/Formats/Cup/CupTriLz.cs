@@ -6,29 +6,28 @@ namespace FileFormat.Cup;
 
 internal static class CupTriLz {
 
-  internal static ReadOnlySpan<byte> TakeChunk(ref ReadOnlySpan<byte> remaining, out ReadOnlySpan<byte> tag) {
+  internal static ReadOnlySpan<byte> ReadChunk(ReadOnlySpan<byte> remaining, out int length) {
     if (remaining.Length < 8)
       throw new InvalidDataException("Truncated CUP command header.");
     var size = BinaryPrimitives.ReadUInt32BigEndian(remaining[4..]);
     if (size < 8 || size > remaining.Length)
       throw new InvalidDataException("Invalid CUP command size.");
-    tag = remaining[..4];
-    var body = remaining.Slice(8, (int)size - 8);
-    remaining = remaining[(int)size..];
-    return body;
+    length = (int)size;
+    return remaining.Slice(8, length - 8);
   }
 
   internal static byte[] Expand(ReadOnlySpan<byte> payload) {
-    var header = TakeChunk(ref payload, out var tag);
-    if (!tag.SequenceEqual("LZHD"u8) || header.Length != 8)
+    var header = ReadChunk(payload, out var headerLength);
+    if (!payload[..4].SequenceEqual("LZHD"u8) || header.Length != 8)
       throw new InvalidDataException("CUP LZSS requires an eight-byte LZHD payload.");
     if (BinaryPrimitives.ReadUInt32LittleEndian(header) != 0x2000)
       throw new NotSupportedException("Unsupported CUP LZSS compression type.");
     var size = BinaryPrimitives.ReadUInt32LittleEndian(header[4..]);
     if (size is < 8 or > 64 * 1024 * 1024)
       throw new InvalidDataException("CUP LZSS output size is outside supported bounds.");
-    var data = TakeChunk(ref payload, out tag);
-    if (!tag.SequenceEqual("DATA"u8) || !payload.IsEmpty || data.Length < 8)
+    payload = payload[headerLength..];
+    var data = ReadChunk(payload, out var dataLength);
+    if (!payload[..4].SequenceEqual("DATA"u8) || dataLength != payload.Length || data.Length < 8)
       throw new InvalidDataException("Invalid CUP LZSS DATA.");
     var literalOffset = BinaryPrimitives.ReadUInt32LittleEndian(data);
     var referenceOffset = BinaryPrimitives.ReadUInt32LittleEndian(data[4..]);
@@ -63,10 +62,8 @@ internal static class CupTriLz {
         if (source == 0) {
           if (written != output.Length)
             throw new InvalidDataException("CUP Tri-LZ ended before its declared output size.");
-          var command = output.AsSpan();
-          ReadOnlySpan<byte> remaining = command;
-          TakeChunk(ref remaining, out var innerTag);
-          if (!remaining.IsEmpty || innerTag.SequenceEqual("LZSS"u8))
+          ReadChunk(output, out var commandLength);
+          if (commandLength != output.Length || output.AsSpan(0, 4).SequenceEqual("LZSS"u8))
             throw new NotSupportedException("CUP LZSS must wrap one non-LZSS command.");
           return output;
         }

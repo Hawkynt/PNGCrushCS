@@ -71,6 +71,20 @@ public sealed class CupPictureTests {
   }
 
   [Test]
+  public void GivenOverlappingTriLzReference_WhenDecoded_ThenRepeatedPixelsMatch() {
+    var raw = _Fram(12, 9, 9, 9, 9);
+    var header = new byte[8];
+    BinaryPrimitives.WriteUInt32LittleEndian(header, 0x2000);
+    BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(4), (uint)raw.Length);
+    // 21 literal bytes, then a length-three reference into the byte just emitted.
+    var wrapper = CupContainerTests.Chunk("LZSS", CupContainerTests.Chunk("LZHD", header),
+      CupContainerTests.Chunk("DATA", [11, 0, 0, 0, 32, 0, 0, 0], [255, 255, 31],
+        raw[..21], [0x15, 0x10, 0, 0]));
+    Assert.That(_Decoder().TryDecode(new(0, wrapper), out var image), Is.True);
+    Assert.That(image.PixelData, Is.EqualTo(new byte[] { 9, 9, 9, 9 }));
+  }
+
+  [Test]
   public void GivenOfflineStopAndWait_WhenDecoded_ThenPictureIsUnchanged() {
     var decoder = _Decoder();
     decoder.TryDecode(new(0, _Fram(14, 7)), out _);

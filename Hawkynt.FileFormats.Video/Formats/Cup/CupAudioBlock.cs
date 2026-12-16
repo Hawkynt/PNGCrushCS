@@ -72,7 +72,9 @@ internal sealed class CupAudioRenderer {
 
   private void _ApplyCommands(ReadOnlySpan<byte> commands, int previousChannel, bool allowCompressed) {
     while (!commands.IsEmpty) {
-      var body = CupTriLz.TakeChunk(ref commands, out var tag);
+      var body = CupTriLz.ReadChunk(commands, out var length);
+      var tag = commands[..4];
+      commands = commands[length..];
       if (tag.SequenceEqual("SNDE"u8))
         this._ApplySound(body, previousChannel);
       else if (tag.SequenceEqual("LZSS"u8) && allowCompressed)
