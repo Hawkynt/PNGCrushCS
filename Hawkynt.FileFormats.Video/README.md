@@ -106,6 +106,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [Electronic Arts Multimedia](https://wiki.multimedia.cx/index.php/Electronic_Arts_Formats) | `Ea` | `.wve`, `.cmv`, `.tgv`, `.uv`, `.uv2`, `.mad`, `.tgq`, `.tqi` | ✅ | ✅ | ffmpeg | [MultimediaWiki EA formats](https://wiki.multimedia.cx/index.php/Electronic_Arts_Formats) |
 | [BFI](https://wiki.multimedia.cx/index.php/Brute_Force_%26_Ignorance) | `Bfi` | `.bfi` | ✅ | ✅ | none | [MultimediaWiki BFI](https://wiki.multimedia.cx/index.php/BFI) |
 | [Commodore CDXL](https://en.wikipedia.org/wiki/CDXL) | `Cdxl` | `.cdxl` | ✅ | ✅ | none | [MultimediaWiki CDXL](https://wiki.multimedia.cx/index.php/CDXL) |
+| [AMV](https://wiki.multimedia.cx/index.php/AMV) | `Amv` | `.amv` | ✅ | ✅ | none | [FFmpeg AMV muxer](https://ffmpeg.org/doxygen/trunk/amvenc_8c_source.html); packet copy only; AMV JPEG and AMV IMA ADPCM decoding/encoding not implemented, no index or arbitrary metadata |
 | [IFF ANIM](https://en.wikipedia.org/wiki/ANIM) | `Anim` | `.anim`, `.iff` | ✅ | ✅ | none | [Amiga ANIM IFF](https://wiki.amigaos.net/wiki/ANIM_IFF_Animation) |
 | [Sierra VMD](https://wiki.multimedia.cx/index.php/Sierra_VMD) | `Vmd` | `.vmd` | ✅ | ✅ | none | [MultimediaWiki VMD](https://wiki.multimedia.cx/index.php/VMD) |
 | [PlayStation STR](https://wiki.multimedia.cx/index.php/PlayStation_STR) | `Str` | `.str` | ✅ | ✅ | none | [MultimediaWiki STR](https://wiki.multimedia.cx/index.php/PlayStation_STR) |

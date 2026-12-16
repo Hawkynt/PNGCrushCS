@@ -7,6 +7,16 @@
 > Every public and protected type and member, read from the built assembly and merged
 > with its XML documentation. Generated — edit the XML docs in source, not this file.
 
+### Namespace `FileFormat.Amv`
+
+#### `AmvContainer`
+
+Reads AMV stream descriptions and lazily walks video and audio packets without decoding.
+
+#### `AmvWriter`
+
+Writes alternating AMV video and AMV IMA ADPCM packets. See [AMV specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Amv/SPEC.md).
+
 ### Namespace `FileFormat.Anim`
 
 [`AnimContainer`](#animcontainer) · [`AnimWriter`](#animwriter)
