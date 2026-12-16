@@ -17,7 +17,7 @@ The file consists of consecutive chunks. Each prefix is four ASCII bytes followe
 | AUD1 | PCM bytes | unsigned 8-bit mono PCM, 22050 Hz |
 | END* | empty | terminator |
 
-Two streams are implicit, even if audio has no packets: video at index 0 (local tag HLFM, native codec ID hl-fmv-video), audio at index 1 (AUD1, pcm_u8). Video has time base 2/25 seconds and rate 25/2 frames/second; timestamps are frame ordinals. Audio has time base 1/22050 and timestamps count bytes/samples. All packets are independent. There is no stored index or explicit duration. Reject a missing terminator, nonempty marker, trailing bytes and unknown chunk; these are deliberate strict framing checks beyond the historical tool's EOF behavior.
+Two streams are implicit, even if audio has no packets: video at index 0 (local tag HLFM, native codec ID hl-fmv-video), audio at index 1 (AUD1 on disk, standard WAVE format tag 1 and codec ID pcm_u8 in the registry). Its derived 16-byte PCM WAVEFORMAT description is not stored in FMV but permits AVI packet copying; only this exact description or an empty one is accepted for writing. Video has time base 2/25 seconds and rate 25/2 frames/second; timestamps are frame ordinals. Audio has time base 1/22050 and timestamps count bytes/samples. All packets are independent. There is no stored index or explicit duration. Reject a missing terminator, nonempty marker, trailing bytes and unknown chunk; these are deliberate strict framing checks beyond the historical tool's EOF behavior.
 
 ## Picture coding
 
