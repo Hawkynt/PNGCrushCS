@@ -80,6 +80,19 @@ internal sealed class VideoDocument {
   internal double FramesPerSecond
     => this.EffectiveFrameRate is { Numerator: > 0, Denominator: > 0 } rate ? rate.ToDouble() : 25;
 
+  /// <summary>Native VID packets carry individual display delays, rather than a fixed picture clock.</summary>
+  internal bool UsesVariableFrameDelays => this._bethesdaVid;
+
+  /// <summary>Display time of a picture, rounded to the resolution of the playback timer.</summary>
+  internal int FrameDelayMilliseconds(int index) {
+    var milliseconds = 1000 / this.FramesPerSecond;
+    if (this._bethesdaVid && (uint)index < (uint)this._packets.Count
+        && this._packets[index].Duration is { } duration && duration >= 0
+        && this.Video.TimeBase is { Numerator: > 0, Denominator: > 0 } clock)
+      milliseconds = 1000 * clock.ToDouble() * duration;
+    return (int)Math.Clamp(Math.Round(milliseconds), 1, int.MaxValue);
+  }
+
   /// <summary>Opens <paramref name="file"/> if a registered container reads it and a registered codec decodes a video stream in it.</summary>
   internal static VideoDocument? TryOpen(FileInfo file) {
     try {
