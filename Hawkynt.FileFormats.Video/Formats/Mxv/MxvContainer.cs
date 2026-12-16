@@ -125,13 +125,32 @@ public sealed class MxvContainer : IVideoContainerReader<MxvContainer> {
         yield return container._AudioPacket(i);
   }
 
+  /// <summary>Reads one packet directly from the legacy offset table, without walking earlier payloads.</summary>
+  /// <remarks>A returned non-keyframe may still require an earlier palette to decode.</remarks>
+  public static CodedPacket ReadPacket(MxvContainer container, int streamIndex, int packetIndex) {
+    ArgumentNullException.ThrowIfNull(container);
+    ArgumentOutOfRangeException.ThrowIfNegative(streamIndex);
+    ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(streamIndex, container._streams.Count);
+    var video = container._streams[streamIndex].Kind == MediaStreamKind.Video;
+    ArgumentOutOfRangeException.ThrowIfNegative(packetIndex);
+    ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(packetIndex, video ? container._videoCount : container._audioCount);
+    return video ? container._VideoPacket(packetIndex) : container._AudioPacket(packetIndex);
+  }
+
   public static VideoMetadata Metadata(MxvContainer container) {
     var streams = new MediaStreamMetadata[container._streams.Count];
     for (var i = 0; i < streams.Length; ++i) {
       var stream = container._streams[i];
       streams[i] = new(stream.Index, stream.Kind, stream.Codec);
     }
-    return new() { Streams = streams };
+    var videoDuration = container._videoCount == 0
+      ? TimeSpan.Zero
+      : new Rational(1, container._fps).Scale(container._videoCount);
+    var audioDuration = TimeSpan.FromSeconds(container._audioCount);
+    return new() {
+      Streams = streams,
+      Duration = videoDuration > audioDuration ? videoDuration : audioDuration,
+    };
   }
 
   private CodedPacket _VideoPacket(int index) {
@@ -141,7 +160,8 @@ public sealed class MxvContainer : IVideoContainerReader<MxvContainer> {
     // The documented timestamp has no documented unit; use the nominal frame clock and
     // preserve the original value alongside flags and expanded length for remux.
     return new(0, this._Payload(offset, size), index, index, 1,
-      IsKeyFrame: this._streams[0].BitsPerPixel != 8 || (record.Span[16] & 1) != 0,
+      IsKeyFrame: this._streams[0].BitsPerPixel == 16 ||
+        (this._streams[0].BitsPerPixel == 8 && (record.Span[16] & 1) != 0),
       ContainerPrivateData: record[8..]);
   }
 
