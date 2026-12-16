@@ -1,6 +1,8 @@
 using System;
 using System.Buffers.Binary;
 using System.IO;
+using System.Diagnostics;
+using System.Collections.Generic;
 using System.Linq;
 using FileFormat.AzMov;
 using FileFormat.Core;
@@ -161,6 +163,105 @@ public sealed class AzMovContainerTests {
     Assert.That(decoder.TryDecode(new(0, first), out _), Is.True);
     Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, _Chunk(5, [3, 1])), out _));
     Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, _Chunk(5, [2, 0])), out _));
+  }
+
+  [Test]
+  [Category("ExternalTool")]
+  public void NihavReadsFixtureMuxerOutput() {
+    var oracle = _OraclePath();
+    FFmpegOracle.RequireAvailable();
+    var palette = new byte[768];
+    palette[3] = 63;
+    var file = _File(_Group(_Chunk(4, palette), _Chunk(1, Enumerable.Repeat((byte)1, 16).ToArray()), _Chunk(6, [0, 128, 255])));
+    var container = AzMovContainer.FromBytes(file);
+    var remuxed = VideoIO.Mux<AzMovWriter>(AzMovContainer.Streams(container), AzMovContainer.ReadPackets(container));
+    using var directory = new TempDirectory();
+    var path = Path.Combine(directory.Path, "fixture.mov");
+    File.WriteAllBytes(path, remuxed);
+    _CompareOracle(oracle, path, directory.Path);
+  }
+
+  [Test]
+  [Category("ExternalTool")]
+  public void RealFilesAndTheirRemuxesMatchNihav() {
+    var oracle = _OraclePath();
+    var samples = Environment.GetEnvironmentVariable("AZMOV_SAMPLES");
+    if (string.IsNullOrWhiteSpace(samples) || !Directory.Exists(samples))
+      Assert.Inconclusive("Set AZMOV_SAMPLES to the dexvert intelligentGamesVideoCutscene sample directory.");
+    FFmpegOracle.RequireAvailable();
+    var files = Directory.EnumerateFiles(samples!, "*", SearchOption.AllDirectories)
+      .Where(path => Path.GetExtension(path).Equals(".mov", StringComparison.OrdinalIgnoreCase)).ToArray();
+    Assert.That(files, Is.Not.Empty);
+    foreach (var path in files) {
+      using var directory = new TempDirectory();
+      _CompareOracle(oracle, path, directory.Path);
+      var container = AzMovContainer.FromBytes(File.ReadAllBytes(path));
+      var packets = AzMovContainer.ReadPackets(container).ToArray();
+      var remuxed = VideoIO.Mux<AzMovWriter>(AzMovContainer.Streams(container), packets, AzMovContainer.Metadata(container));
+      var copy = AzMovContainer.ReadPackets(AzMovContainer.FromBytes(remuxed)).ToArray();
+      Assert.That(copy.Length, Is.EqualTo(packets.Length));
+      for (var i = 0; i < copy.Length; ++i) {
+        Assert.That(copy[i].Data.ToArray(), Is.EqualTo(packets[i].Data.ToArray()));
+        Assert.That(copy[i].PresentationTimestamp, Is.EqualTo(packets[i].PresentationTimestamp));
+        Assert.That(copy[i].DecodeTimestamp, Is.EqualTo(packets[i].DecodeTimestamp));
+        Assert.That(copy[i].IsKeyFrame, Is.EqualTo(packets[i].IsKeyFrame));
+      }
+      var remuxPath = Path.Combine(directory.Path, "copy.mov");
+      File.WriteAllBytes(remuxPath, remuxed);
+      _CompareOracle(oracle, remuxPath, directory.Path);
+    }
+  }
+
+  private static string _OraclePath() {
+    var path = Environment.GetEnvironmentVariable("AZMOV_NIHAV");
+    if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+      Assert.Inconclusive("Set AZMOV_NIHAV to the built na_game_tool executable.");
+    return path!;
+  }
+
+  private static void _CompareOracle(string oracle, string input, string directory) {
+    var avi = Path.Combine(directory, Guid.NewGuid().ToString("N") + ".avi");
+    _Run(oracle, "-f", "azmov", input, avi);
+    var bytes = File.ReadAllBytes(input);
+    Assert.That(VideoFormatRegistry.Detect(bytes), Is.EqualTo(VideoFormat.AzMov));
+    var container = AzMovContainer.FromBytes(bytes);
+    var streams = AzMovContainer.Streams(container);
+    var decoder = AzMovVideoDecoder.Create(streams[0]);
+    var packets = AzMovContainer.ReadPackets(container).ToArray();
+    var frames = new List<byte[]>();
+    foreach (var packet in packets.Where(p => p.StreamIndex == 0))
+      if (decoder.TryDecode(packet, out var frame))
+        frames.Add(frame.ToRgb24());
+    var (decoded, detail, pictures) = FFmpegOracle.TryDecodePictures(avi, streams[0].Width, streams[0].Height, frames.Count);
+    Assert.That(decoded, Is.True, detail);
+    Assert.That(pictures, Is.EqualTo(frames.SelectMany(frame => frame).ToArray()), input);
+    if (streams.Count == 2) {
+      var pcm = Path.Combine(directory, Guid.NewGuid().ToString("N") + ".pcm");
+      _Run(FFmpegOracle.ExecutablePath!, "-v", "error", "-y", "-i", avi, "-map", "0:a:0", "-f", "u8", "-acodec", "pcm_u8", pcm);
+      Assert.That(File.ReadAllBytes(pcm), Is.EqualTo(packets.Where(p => p.StreamIndex == 1).SelectMany(p => p.Data.ToArray()).ToArray()), input);
+    }
+  }
+
+  private static void _Run(string executable, params string[] arguments) {
+    var start = new ProcessStartInfo(executable) {
+      RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false,
+    };
+    foreach (var argument in arguments)
+      start.ArgumentList.Add(argument);
+    using var process = Process.Start(start)!;
+    var stdout = process.StandardOutput.ReadToEndAsync();
+    var stderr = process.StandardError.ReadToEndAsync();
+    if (!process.WaitForExit(120_000)) {
+      process.Kill(entireProcessTree: true);
+      Assert.Fail($"Oracle timed out: {executable}");
+    }
+    Assert.That(process.ExitCode, Is.Zero, stdout.GetAwaiter().GetResult() + stderr.GetAwaiter().GetResult());
+  }
+
+  private sealed class TempDirectory : IDisposable {
+    private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("azmov-oracle");
+    internal string Path => this._directory.FullName;
+    public void Dispose() => this._directory.Delete(recursive: true);
   }
 
   private static byte[] _File(params byte[][] groups) {
