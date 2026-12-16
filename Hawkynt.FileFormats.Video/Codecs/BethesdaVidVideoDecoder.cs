@@ -44,6 +44,13 @@ public sealed class BethesdaVidVideoDecoder : IVideoCodecDecoder<BethesdaVidVide
     return new(stream);
   }
 
+  /// <summary>Whether the packet supplies both a complete intra picture and its own palette.</summary>
+  public static bool IsIndependentFrame(CodedPacket packet) {
+    var data = packet.Data.Span;
+    return packet.IsKeyFrame && data.Length > PaletteBytes + 1
+      && data[0] == 2 && data[PaletteBytes + 1] == 3;
+  }
+
   internal static byte Expand(byte value) => (byte)((value << 2) | (value >> 4));
 
   public bool TryDecode(CodedPacket packet, out RawImage frame) {
