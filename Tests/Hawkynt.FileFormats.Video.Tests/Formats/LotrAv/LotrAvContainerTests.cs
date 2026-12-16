@@ -1,0 +1,87 @@
+using System;
+using System.IO;
+using System.Linq;
+using FileFormat.Core;
+using FileFormat.LotrAv;
+
+namespace Hawkynt.FileFormats.Video.Tests.Formats.LotrAv;
+
+[TestFixture]
+public sealed class LotrAvContainerTests {
+
+  internal static byte[] Fixture() {
+    var data = new byte[768 + 14 * 732 + 1008 + 504 * 64 + 732 + 1008];
+    data[3] = 63;
+    for (var i = 768; i < 768 + 14 * 732; ++i)
+      data[i] = (byte)(i & 255);
+    var first = 768 + 14 * 732;
+    data.AsSpan(first, 1008).Fill(255);
+    data.AsSpan(first + 1008, 504 * 64).Fill(1);
+    data.AsSpan(first + 1008 + 504 * 64, 732).Fill(128);
+    // Frame one references the previous frame at (0,0).
+    return data;
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenNativeClip_WhenDemuxed_ThenGeometryAndPacketsArePreserved() {
+    var bytes = Fixture();
+    var container = LotrAvContainer.FromBytes(bytes);
+    var streams = LotrAvContainer.Streams(container);
+    var packets = LotrAvContainer.ReadPackets(container).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(streams, Has.Count.EqualTo(2));
+      Assert.That(streams[0].CodecId, Is.EqualTo("lotr-av"));
+      Assert.That(streams[0].Width, Is.EqualTo(224));
+      Assert.That(streams[0].Height, Is.EqualTo(144));
+      Assert.That(streams[0].CodecPrivateData.ToArray(), Is.EqualTo(bytes[..768]));
+      Assert.That(streams[1].SampleRate, Is.EqualTo(11025));
+      Assert.That(streams[1].Channels, Is.EqualTo(1));
+      Assert.That(streams[1].BitsPerSample, Is.EqualTo(8));
+      Assert.That(packets, Has.Length.EqualTo(17));
+      Assert.That(packets.Take(14).Select(p => p.StreamIndex), Is.All.EqualTo(1));
+      Assert.That(packets[13].PresentationTimestamp, Is.EqualTo(13 * 732));
+      Assert.That(packets[14].Data.Length, Is.EqualTo(1008 + 504 * 64));
+      Assert.That(packets[14].IsKeyFrame, Is.True);
+      Assert.That(packets[15].PresentationTimestamp, Is.EqualTo(14 * 732));
+      Assert.That(packets[16].PresentationTimestamp, Is.EqualTo(1));
+      Assert.That(packets[16].Data.Length, Is.EqualTo(1008));
+      Assert.That(packets[16].IsKeyFrame, Is.False);
+      Assert.That(LotrAvContainer.MatchesSignature(bytes), Is.Null);
+      Assert.That(VideoFormatRegistry.ByExtension(".av"), Does.Contain(VideoFormat.LotrAv));
+      Assert.That(VideoFormatRegistry.GetEntry(VideoFormat.LotrAv)!.SupportsWrite, Is.True);
+    });
+    Assert.That(VideoIO.Mux<LotrAvWriter>(streams, packets), Is.EqualTo(bytes));
+    Assert.That(LotrAvContainer.ReadPackets(container, 0).Count(), Is.EqualTo(2));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenTruncatedLaterFrame_WhenWalking_ThenEarlierPacketsSurvive() {
+    var container = LotrAvContainer.FromBytes(Fixture()[..^1]);
+    using var packets = LotrAvContainer.ReadPackets(container).GetEnumerator();
+    for (var i = 0; i < 16; ++i)
+      Assert.That(packets.MoveNext(), Is.True);
+    Assert.Throws<InvalidDataException>(() => packets.MoveNext());
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenTruncatedRawTile_WhenWalking_ThenFrameIsNotEmitted() {
+    var container = LotrAvContainer.FromBytes(Fixture()[..(768 + 14 * 732 + 1008 + 63)]);
+    using var packets = LotrAvContainer.ReadPackets(container).GetEnumerator();
+    for (var i = 0; i < 14; ++i)
+      Assert.That(packets.MoveNext(), Is.True);
+    Assert.Throws<InvalidDataException>(() => packets.MoveNext());
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenWrongPacketOrderOrSize_WhenMuxing_ThenReject() {
+    var container = LotrAvContainer.FromBytes(Fixture());
+    var writer = LotrAvWriter.Create(LotrAvContainer.Streams(container), VideoMetadata.Empty);
+    Assert.Throws<InvalidDataException>(() => writer.WritePacket(new CodedPacket(0, new byte[1008])));
+    Assert.Throws<InvalidDataException>(() => writer.WritePacket(new CodedPacket(1, new byte[731])));
+    Assert.Throws<InvalidDataException>(() => writer.Finish());
+  }
+}
