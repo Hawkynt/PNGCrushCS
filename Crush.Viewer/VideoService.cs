@@ -43,7 +43,10 @@ internal sealed class VideoDocument {
     this.Container = container;
     this.Streams = streams;
     this.Video = video;
-    this._packets = container.ReadStreamPackets(data, video.Index).Where(static p => !p.Data.IsEmpty || !p.ContainerPrivateData.IsEmpty).ToList();
+    // CUP's empty display blocks repeat the canvas for a positive interval; they are pictures,
+    // not the empty packet placeholders other containers sometimes carry.
+    this._packets = container.ReadStreamPackets(data, video.Index)
+      .Where(p => !p.Data.IsEmpty || !p.ContainerPrivateData.IsEmpty || (container.Format == VideoFormat.Cup && p.Duration is > 0)).ToList();
   }
 
   internal FileInfo File { get; }

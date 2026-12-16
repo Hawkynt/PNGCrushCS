@@ -1161,6 +1161,56 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void CupOpensStepsPreservesEmptyDisplayIntervalsAndConverts() {
+    using var scratch = new ScratchFolder("cup-video");
+    var palette = new byte[768];
+    palette[3] = 255;
+    palette[7] = 255;
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.cup"));
+    var bytes = Chunk("BEAN", Chunk("HEAD", [100, 0, 16, 0, 8, 0]), Chunk("RGBS", palette),
+      Chunk("DATA", Chunk("BLOK", Frame(1)), Chunk("BLOK"), Chunk("BLOK", Frame(2))));
+    File.WriteAllBytes(file.FullName, bytes);
+
+    // The CUP palette is RGB, but Flat accepts blue, green, red.
+    var expected = new[] {
+      ViewerTestPictures.Flat(16, 8, blue: 0, green: 0, red: 255).ToRgb24(),
+      ViewerTestPictures.Flat(16, 8, blue: 0, green: 0, red: 255).ToRgb24(),
+      ViewerTestPictures.Flat(16, 8, blue: 0, green: 255, red: 0).ToRgb24(),
+    };
+    var document = VideoService.Open(file);
+    Assert.That(document, Is.Not.Null);
+    Assert.That(document!.FrameCount, Is.EqualTo(3));
+    Assert.That(document.Frame(2)!.ToRgb24(), Is.EqualTo(expected[2]));
+    Assert.That(document.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
+    Assert.That(document.Frame(1)!.ToRgb24(), Is.EqualTo(expected[1]));
+
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.cup"));
+    var remux = VideoService.Convert(file, VideoFormat.Cup, null, copy, overwrite: false);
+    Assert.That(remux.Succeeded, Is.True, remux.Message);
+    Assert.That(File.ReadAllBytes(copy.FullName), Is.EqualTo(bytes));
+    var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
+    var converted = VideoService.Convert(file, VideoFormat.Avi, CodecTag.FromCharacters("HFYU"), avi, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    Assert.That(_Frames(avi), Is.EqualTo(expected));
+
+    static byte[] Frame(byte color) {
+      var body = new List<byte> { 0x82, 0, 0, 0, 0, 15, 0, 7, 0 };
+      for (var y = 0; y < 8; ++y)
+        body.AddRange([2, 0, 62, color]);
+      return Chunk("FRAM", body.ToArray());
+    }
+
+    static byte[] Chunk(string tag, params byte[][] parts) {
+      var body = parts.SelectMany(static part => part).ToArray();
+      var bytes = new byte[8 + body.Length];
+      System.Text.Encoding.ASCII.GetBytes(tag).CopyTo(bytes, 0);
+      System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(4), (uint)bytes.Length);
+      body.CopyTo(bytes, 8);
+      return bytes;
+    }
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
