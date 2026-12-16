@@ -4,7 +4,7 @@
 
 The 52-byte little-endian header is: eight ASCII bytes `CineFeed`; uint32 file size and filename CRC; uint32 width and height; uint16 depth (8) and frame delay in milliseconds; uint32 frame count; four uint32 maximum inflated chunk sizes and one maximum compressed chunk size. The filename CRC is retained as opaque metadata, not a content checksum.
 
-Four logical RFC 1950 streams are multiplexed in repeating order: instructions, absolute horizontal offsets, relative vertical offsets, palette/literals. Each physical piece begins with a uint32 compressed byte count (zero permitted). Compression history persists across pieces of a logical stream; sync flushes are not independent zlib members.
+Four logical RFC 1950 streams are multiplexed in repeating order: instructions, absolute horizontal offsets, relative vertical offsets, palette/literals. Each physical piece begins with a uint32 compressed byte count (zero permitted). Compression history persists across pieces of a logical stream; sync flushes are not independent zlib members. Legacy game files can end after a sync flush without an end marker or Adler trailer. Each inflater walks its logical chunks directly from the input buffer, without copying the complete compressed stream.
 
 A frame starts with an instruction byte 0 or 1; 1 consumes 256 four-byte RGBX palette entries from stream 3. Each row terminates with 0x80 even when fully covered. A row tail not explicitly written retains its prior indices. Run table:
 

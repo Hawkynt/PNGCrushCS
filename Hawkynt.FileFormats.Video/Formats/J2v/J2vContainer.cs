@@ -64,44 +64,20 @@ public sealed class J2vContainer : IVideoContainerReader<J2vContainer> {
 
   public static IEnumerable<CodedPacket> ReadPackets(J2vContainer container) {
     ArgumentNullException.ThrowIfNull(container);
-    // Only the compressed pieces are gathered up front; inflation and frame walking are lazy.
-    using var first = new MemoryStream();
-    using var second = new MemoryStream();
-    using var third = new MemoryStream();
-    using var fourth = new MemoryStream();
-    MemoryStream[] compressed = [first, second, third, fourth];
-    var complete = _Gather(container.Data, compressed);
-    foreach (var stream in compressed)
-      stream.Position = 0;
-    using var a = new ZLibStream(first, CompressionMode.Decompress);
-    using var b = new ZLibStream(second, CompressionMode.Decompress);
-    using var c = new ZLibStream(third, CompressionMode.Decompress);
-    using var d = new ZLibStream(fourth, CompressionMode.Decompress);
+    // Each inflater sees its own logical stream, walking the original buffer without gathering
+    // or copying compressed data belonging to other streams.
+    using var a = new ZLibStream(new J2vChunkStream(container.Data, 0), CompressionMode.Decompress);
+    using var b = new ZLibStream(new J2vChunkStream(container.Data, 1), CompressionMode.Decompress);
+    using var c = new ZLibStream(new J2vChunkStream(container.Data, 2), CompressionMode.Decompress);
+    using var d = new ZLibStream(new J2vChunkStream(container.Data, 3), CompressionMode.Decompress);
     Stream[] streams = [a, b, c, d];
     for (long frame = 0; frame < container.FrameCount; ++frame)
       yield return J2vFrame.Read(streams, container.Width, container.Height).Packet(frame);
-    if (!complete)
+    if (!J2vChunkStream.IsComplete(container.Data))
       throw new InvalidDataException("J2V physical chunk is truncated.");
     foreach (var stream in streams)
       if (stream.ReadByte() != -1)
         throw new InvalidDataException("J2V logical stream contains data after the declared frame count.");
   }
 
-  private static bool _Gather(ReadOnlyMemory<byte> data, MemoryStream[] streams) {
-    var at = HeaderSize;
-    var part = 0;
-    while (at < data.Length) {
-      if (data.Length - at < 4)
-        return false;
-      var count = BinaryPrimitives.ReadUInt32LittleEndian(data.Span[at..]);
-      at += 4;
-      var available = (int)Math.Min(count, (uint)(data.Length - at));
-      streams[part].Write(data.Span.Slice(at, available));
-      if (count != available)
-        return false;
-      at += available;
-      part = (part + 1) & 3;
-    }
-    return part == 0;
-  }
 }

@@ -81,13 +81,61 @@ public sealed class J2vContainerTests {
     Assert.Throws<InvalidDataException>(() => packets.MoveNext());
   }
 
-  internal static byte[] Fixture() {
+  [Test]
+  [Category("Unit")]
+  public void LongRunsAndUnfinishedSplitZlibStreamsDecode() {
+    var file = Fixture(longRuns: true, split: true, unfinished: true);
+    var container = J2vContainer.FromBytes(file);
+    var decoder = VideoFormatRegistry.CreateDecoder(J2vContainer.Streams(container).Single());
+    var packets = J2vContainer.ReadPackets(container).ToArray();
+    Assert.That(packets, Has.Length.EqualTo(3));
+    Assert.That(packets[0].Fragments, Is.EqualTo(new[] { 0, 5, 5, 5 }));
+    Assert.That(packets[1].Fragments, Is.EqualTo(new[] { 0, 5, 7, 8 }));
+    byte[][] expected = [[10, 20, 30], [40, 50, 60], [40, 50, 60]];
+    for (var i = 0; i < packets.Length; ++i) {
+      Assert.That(decoder.TryDecode(packets[i], out var picture), Is.True);
+      Assert.That(picture.ToRgb24(), Is.EqualTo(Enumerable.Range(0, 24).SelectMany(_ => expected[i]).ToArray()));
+    }
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void CuttingInsideSecondColorChunkKeepsFirstFrame() {
+    var original = J2vContainer.FromBytes(Fixture());
+    var file = VideoIO.Mux<J2vWriter>(J2vContainer.Streams(original), J2vContainer.ReadPackets(original));
+    var offset = 52;
+    // The writer sync-flushes all four logical streams for every packet.
+    for (var i = 0; i < 7; ++i)
+      offset += 4 + BinaryPrimitives.ReadInt32LittleEndian(file.AsSpan(offset));
+    Assert.That(BinaryPrimitives.ReadInt32LittleEndian(file.AsSpan(offset)), Is.GreaterThan(2));
+    Array.Resize(ref file, offset + 6);
+    using var packets = J2vContainer.ReadPackets(J2vContainer.FromBytes(file)).GetEnumerator();
+    Assert.That(packets.MoveNext(), Is.True);
+    Assert.That(packets.Current.IsKeyFrame, Is.True);
+    Assert.Throws<InvalidDataException>(() => packets.MoveNext());
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void MuxRefusesAudioAndInvalidReferences() {
+    var container = J2vContainer.FromBytes(Fixture());
+    var stream = J2vContainer.Streams(container).Single();
+    Assert.Throws<NotSupportedException>(() => VideoIO.Mux<J2vWriter>([stream,
+      new MediaStreamInfo { Index = 1, Kind = MediaStreamKind.Audio }], []));
+    var packet = J2vContainer.ReadPackets(container).Skip(1).First();
+    var corrupt = packet.Data.ToArray();
+    corrupt[packet.Fragments[1]] = 255;
+    var decoder = VideoFormatRegistry.CreateDecoder(stream);
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(packet with { Data = corrupt }, out _));
+  }
+
+  internal static byte[] Fixture(bool longRuns = false, bool split = false, bool unfinished = false) {
     var palette = new byte[1024];
     palette[4] = 10; palette[5] = 20; palette[6] = 30;
     var replacement = (byte[])palette.Clone();
     replacement[4] = 40; replacement[5] = 50; replacement[6] = 60;
     byte[][] logical = [
-      [1, 24, 128, 1, 130, 128, 0, 128],
+      longRuns ? [1, 0, 24, 0, 128, 1, 129, 24, 0, 128, 0, 128] : [1, 24, 128, 1, 130, 128, 0, 128],
       [0, 0],
       [127],
       [..palette, ..Enumerable.Repeat((byte)1, 24), ..replacement],
@@ -100,13 +148,28 @@ public sealed class J2vContainerTests {
     foreach (var bytes in logical)
       writer.Write(bytes.Length);
     writer.Write(4096);
-    foreach (var bytes in logical) {
+    var encoded = logical.Select(bytes => {
       using var compressed = new MemoryStream();
-      using (var zlib = new ZLibStream(compressed, CompressionLevel.Optimal, true))
+      using (var zlib = new ZLibStream(compressed, CompressionLevel.Optimal, true)) {
         zlib.Write(bytes);
-      writer.Write((int)compressed.Length);
-      writer.Write(compressed.ToArray());
+        if (unfinished) {
+          zlib.Flush();
+          return compressed.ToArray();
+        }
+      }
+      return compressed.ToArray();
+    }).ToArray();
+    foreach (var bytes in encoded) {
+      var count = split ? bytes.Length / 2 : bytes.Length;
+      writer.Write(count);
+      writer.Write(bytes.AsSpan(0, count));
     }
+    if (split)
+      foreach (var bytes in encoded) {
+        var offset = bytes.Length / 2;
+        writer.Write(bytes.Length - offset);
+        writer.Write(bytes.AsSpan(offset));
+      }
     var file = output.ToArray();
     BinaryPrimitives.WriteInt32LittleEndian(file.AsSpan(8), file.Length);
     return file;
