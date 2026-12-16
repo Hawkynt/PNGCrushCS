@@ -37,6 +37,8 @@ public sealed class CastlesMVideoDecoder : IVideoCodecDecoder<CastlesMVideoDecod
     ArgumentNullException.ThrowIfNull(stream);
     if (!Accepts(stream))
       throw new NotSupportedException($"Stream {stream.Index} is not Castles II M (byon-m).");
+    if (stream.Index != 0)
+      throw new NotSupportedException("Castles II M has only video stream zero.");
     if (stream.Width <= 0 || stream.Height <= 0 || (stream.Width & 1) != 0 || (stream.Height & 1) != 0)
       throw new NotSupportedException(
         $"Castles II M uses 2x2 tiles, so stream {stream.Index} needs positive even dimensions; it states {stream.Width}x{stream.Height}.");

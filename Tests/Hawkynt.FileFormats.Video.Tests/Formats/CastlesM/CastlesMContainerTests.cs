@@ -89,6 +89,7 @@ public sealed class CastlesMContainerTests {
       Index = 0, Kind = MediaStreamKind.Video, Codec = stream.Codec, Width = 4, Height = 2,
     }], VideoMetadata.Empty));
     var writer = CastlesMWriter.Create([stream], VideoMetadata.Empty);
+    Assert.Throws<InvalidDataException>(() => writer.WritePacket(new(0, Array.Empty<byte>())));
     Assert.Throws<InvalidDataException>(() => writer.WritePacket(new(0, new byte[65536])));
     Assert.Throws<InvalidDataException>(() => writer.WritePacket(new(1, new byte[] { 0x40 })));
     Assert.Throws<InvalidDataException>(() => writer.WritePacket(new(0, new byte[] { 0x40 }, PresentationTimestamp: 12)));

@@ -63,8 +63,8 @@ public sealed class CastlesMWriter : IVideoContainerWriter<CastlesMWriter> {
   public void WritePacket(CodedPacket packet) {
     if (this._finished)
       throw new InvalidOperationException("The Castles II M writer has already been finished.");
-    if (packet.StreamIndex != 0 || packet.Data.Length > ushort.MaxValue)
-      throw new InvalidDataException("Castles II M requires stream zero and a 16-bit payload length.");
+    if (packet.StreamIndex != 0 || packet.Data.IsEmpty || packet.Data.Length > ushort.MaxValue)
+      throw new InvalidDataException("Castles II M requires stream zero and a nonempty 16-bit frame payload.");
     if (packet.PresentationTimestamp != null || packet.DecodeTimestamp != null || packet.Duration != null
         || packet.FragmentOffsets != null || !packet.ContainerPrivateData.IsEmpty)
       throw new InvalidDataException("Castles II M has no documented packet timing, fragmentation or extra fields.");
