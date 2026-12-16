@@ -105,6 +105,20 @@ internal static class AsconIndex {
   }
 }
 
+/// <summary>Palette and opaque YUV lookup bytes from an already bounded PALT chunk.</summary>
+internal readonly record struct AsconPalette(ReadOnlyMemory<byte> Palette, ReadOnlyMemory<byte> LookupTable) {
+
+  internal static AsconPalette Parse(ReadOnlyMemory<byte> chunk) {
+    const int paletteOffset = 16;
+    const int paletteLength = 256 * 3;
+    const int lookupOffset = paletteOffset + paletteLength;
+    if (chunk.Length < lookupOffset || !chunk.Span[..4].SequenceEqual("PALT"u8))
+      throw new InvalidDataException("Expected a complete PALT header and 256 VGA palette entries.");
+
+    return new(chunk.Slice(paletteOffset, paletteLength), chunk[lookupOffset..]);
+  }
+}
+
 internal static class AsconFields {
 
   internal static uint U32(ReadOnlySpan<byte> data, int offset)
