@@ -11045,3 +11045,17 @@ Writes coded packets into one container and returns the finished file.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
+
+### Namespace `FileFormat.Gav`
+
+#### `GavContainer`
+
+Reads the GAV header, describes its single video stream, enumerates independent frame packets, and locates a frame by scanning record lengths (`ReadPacketAt`). The external sidecar index is not interpreted.
+
+#### `GavWriter`
+
+Packet-copy fixture writer implementing the provisional length convention documented in the [GAV specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Gav/SPEC.md). No oracle verification or picture encoder.
+
+#### `FileFormat.Codecs.GavVideoDecoder`
+
+Decodes literal and repeat runs with global or local VGA palettes into independent Indexed8 frames.

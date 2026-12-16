@@ -6123,3 +6123,7 @@ Container-only support reuses the MOV atom and sample-table reader. The April 20
 ## Amuse Graphics Movie (AGM0–AGM7)
 
 Source: FFmpeg's LGPL-2.1-or-later AGM decoder (Paul B Mahol) and JPEG Annex K quantization tables. See [the packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Agm/SPEC.md) and attribution beside the implementation. The existing integer simple IDCT and zigzag scan are reused. The legacy AGM0/AGM1 Huffman wrapper has no implementation in the reference and is refused. AGM4 is written as independent lossless BGR24 key pictures. Constructed vectors cover raw, DCT bias, cropping, inter reference state and invalid input; the encoder oracle compares AVI-decoded BGR bytes with FFmpeg. Vendor-produced corpus and full variant interoperability remain unmeasured.
+
+### GTE Vantage animation (GAV)
+
+Independent implementation from [MultimediaWiki revision 16108](https://wiki.multimedia.cx/index.php/GTE_Vantage_animation), sourcing rung 4. No compatible source identified; [NihAV Game Tool](https://nihav.org/game_tool.html) is the incompatible-license oracle candidate, not copied. Constructed packet, palette and RLE fixtures exercise both palette modes and damaged data. No original files, oracle output, or performance measurement were obtained. Frame-length interpretation is provisional; the external index format is unknown and scanning replaces it. See [the specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Gav/SPEC.md).
