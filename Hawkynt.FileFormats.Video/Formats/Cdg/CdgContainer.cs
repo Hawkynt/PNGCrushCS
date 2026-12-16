@@ -43,6 +43,27 @@ public sealed class CdgContainer : IVideoContainerReader<CdgContainer> {
     return hasGraphics ? true : null;
   }
 
+  // The registry can inspect a file with a long idle lead-in without allocating the whole file.
+  internal static bool MatchesFile(Stream stream) {
+    stream.Position = 0;
+    Span<byte> buffer = stackalloc byte[PacketSize * 128];
+    var remaining = stream.Length / PacketSize * PacketSize;
+    var hasGraphics = false;
+    while (remaining > 0) {
+      var size = (int)Math.Min(remaining, buffer.Length);
+      stream.ReadExactly(buffer[..size]);
+      switch (MatchesSignature(buffer[..size])) {
+        case false:
+          return false;
+        case true:
+          hasGraphics = true;
+          break;
+      }
+      remaining -= size;
+    }
+    return hasGraphics;
+  }
+
   public static CdgContainer FromSpan(ReadOnlySpan<byte> data) => new(data.ToArray());
 
   public static CdgContainer FromBytes(byte[] data) {
@@ -58,7 +79,7 @@ public sealed class CdgContainer : IVideoContainerReader<CdgContainer> {
   public static IReadOnlyList<MediaStreamInfo> Streams(CdgContainer container) {
     ArgumentNullException.ThrowIfNull(container);
     return [new() {
-      Index = 0, Kind = MediaStreamKind.Video, Codec = Codec, CodecId = "cdg",
+      Index = 0, Kind = MediaStreamKind.Video, Codec = Codec, CodecId = "cdgraphics",
       Width = 300, Height = 216, BitsPerPixel = 4,
       TimeBase = PacketTimeBase, FrameRate = new(PacketsPerSecond, 1),
       DeclaredFrameCount = container._data.Length / PacketSize,

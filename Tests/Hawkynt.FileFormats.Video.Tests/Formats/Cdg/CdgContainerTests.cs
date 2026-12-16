@@ -34,7 +34,7 @@ public sealed class CdgContainerTests {
     var metadata = CdgContainer.Metadata(container);
     Assert.Multiple(() => {
       Assert.That(stream.Codec, Is.EqualTo(CodecTag.FromCharacters("CDG ")));
-      Assert.That(stream.CodecId, Is.EqualTo("cdg"));
+      Assert.That(stream.CodecId, Is.EqualTo("cdgraphics"));
       Assert.That(stream.Width, Is.EqualTo(300));
       Assert.That(stream.Height, Is.EqualTo(216));
       Assert.That(stream.TimeBase, Is.EqualTo(new Rational(1, 300)));
@@ -62,6 +62,25 @@ public sealed class CdgContainerTests {
     Assert.That(CdgContainer.MatchesSignature(data), Is.Not.True);
     Assert.That(CdgContainer.MatchesSignature(new byte[48]), Is.Not.True);
     Assert.That(CdgContainer.MatchesSignature(new byte[23]), Is.Not.True);
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void RegistryFindsGraphicsAfterLongIdleLeadIn() {
+    var data = new byte[24 * 200];
+    data[^24] = 9;
+    data[^23] = 1;
+    Assert.That(VideoFormatRegistry.Detect(data), Is.EqualTo(VideoFormat.Cdg));
+    var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".cdg");
+    try {
+      File.WriteAllBytes(path, data);
+      Assert.That(VideoFormatRegistry.Detect(new FileInfo(path)), Is.EqualTo(VideoFormat.Cdg));
+      data[^48] = 1;
+      File.WriteAllBytes(path, data);
+      Assert.That(VideoFormatRegistry.Detect(new FileInfo(path)), Is.Not.EqualTo(VideoFormat.Cdg));
+    } finally {
+      File.Delete(path);
+    }
   }
 
   [Test]
