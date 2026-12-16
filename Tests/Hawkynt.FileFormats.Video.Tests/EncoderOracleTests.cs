@@ -235,6 +235,36 @@ public sealed class EncoderOracleTests {
     Assert.That(pictures, Is.EqualTo(expected.ToArray()));
   }
 
+  [Test]
+  [Category("ExternalTool")]
+  public void ArbcAviReturnsEveryRgbSampleUnchanged() {
+    FFmpegOracle.RequireAvailable();
+    const int width = 17, height = 11, frames = 3;
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("ARBC"),
+      Width = width, Height = height, FrameRate = new(25, 1), TimeBase = new(1, 25),
+    };
+    var encoder = VideoFormatRegistry.CreateEncoder(stream);
+    var packets = new List<CodedPacket>();
+    var expected = new List<byte>();
+    var random = new Random(1274);
+    for (var i = 0; i < frames; ++i) {
+      var pixels = new byte[width * height * 3];
+      random.NextBytes(pixels);
+      expected.AddRange(pixels);
+      Assert.That(encoder.TryEncode(new RawImage {
+        Width = width, Height = height, Format = PixelFormat.Rgb24, PixelData = pixels,
+      }, i, out var packet), Is.True);
+      packets.Add(packet);
+    }
+    using var directory = new AgmOracleDirectory();
+    var path = Path.Combine(directory.Path, "arbc.avi");
+    File.WriteAllBytes(path, VideoIO.Mux<AviWriter>([encoder.DescribeStream()], packets));
+    var (decoded, output, pictures) = FFmpegOracle.TryDecodePicturesAs(path, width, height, frames, "rgb24", width * height * 3);
+    Assert.That(decoded, Is.True, output);
+    Assert.That(pictures, Is.EqualTo(expected.ToArray()));
+  }
+
   private sealed class AgmOracleDirectory : IDisposable {
     private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("agm-oracle");
     internal string Path => this._directory.FullName;
