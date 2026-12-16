@@ -39,6 +39,17 @@ public sealed class LfdContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void SoundCompanionIsExplicitlyReadableButNotARecognisedFilm() {
+    var file = _Archive(("VOIC", "speech", [1, 2]), ("GMID", "music", [3, 4]));
+    Assert.That(LfdContainer.MatchesSignature(file), Is.Not.True);
+    Assert.Throws<InvalidDataException>(() => LfdContainer.FromBytes(file));
+    var companion = LfdContainer.OpenCompanion(file);
+    Assert.That(LfdContainer.Streams(companion).Select(s => s.Codec.ToString()), Is.EqualTo(new[] { "VOIC", "GMID" }));
+    Assert.That(LfdContainer.ReadPackets(companion, 0).Single().Data.ToArray(), Is.EqualTo(new byte[] { 1, 2 }));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void ProbeRejectsNonFilmArchivesAndZeroedHeader() {
     var film = _Archive(("FILM", "scene", [4, 0, 0, 0, 0, 0]));
     Assert.That(LfdContainer.MatchesSignature(film), Is.True);
