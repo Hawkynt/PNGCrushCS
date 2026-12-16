@@ -6168,3 +6168,7 @@ reader's XML documentation.
 ## Mobotix MxPEG clip (MXG)
 
 Rung 1: FFmpeg `libavformat/mxg.c` (Anatoly Nenashev, LGPL-2.1-or-later) and the original [Mobotix frame](https://developer.mobotix.com/docs/mxpeg_frame.html), [MXF](https://developer.mobotix.com/docs/mxf.html) and [audio](https://developer.mobotix.com/docs/audio.html) specifications. FFmpeg FATE lists [m1.mxg](https://fate-suite.ffmpeg.org/mxpeg/m1.mxg); set `MXG_SAMPLES` to a directory of clips to compare with ffprobe. Constructed packet fixtures cover timestamps, marker stuffing, recovery and payload boundaries. No real-file measurements or successful oracle execution claimed yet. Writing is excluded by the issue's explicit read-only scope.
+
+## Mobiclip MOFLEX container
+
+Rung 1: FFmpeg `libavformat/moflex.c` (LGPL-2.1-or-later); endpoint framing and timing corroborated by mobipeg and MoLiveDemux. See `Formats/Moflex/SPEC.md` and the adjacent attribution. Handcrafted stereo/audio/timeline and truncated packet fixtures exercise demuxing, with a fragmented PCM packet-copy round-trip. FFmpeg sample corpus: https://samples.ffmpeg.org/game-formats/moflex/ (B7.moflex). Real-file packet, decoded video/audio, hardware and index seeking comparisons have not yet been run; no writer oracle is claimed.

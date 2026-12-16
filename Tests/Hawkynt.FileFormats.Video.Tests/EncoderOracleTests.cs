@@ -813,4 +813,41 @@ public sealed class EncoderOracleTests {
       ColorInfo = RawImageColorInfo.Bt601Limited,
     };
   }
+
+  [Test]
+  [Category("ExternalTool")]
+  public void MoflexPcmFixtureIsDecodedByFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    var pcm = Enumerable.Range(0, 2048).Select(i => (byte)i).ToArray();
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Audio, CodecId = "pcm_s16le",
+      SampleRate = 8000, Channels = 1, TimeBase = new Rational(1, 8000),
+    };
+    var writer = FileFormat.Moflex.MoflexWriter.Create([stream], VideoMetadata.Empty);
+    writer.WritePacket(new(0, pcm, PresentationTimestamp: 0, IsKeyFrame: true));
+    var input = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".moflex");
+    var output = input + ".pcm";
+    try {
+      File.WriteAllBytes(input, writer.Finish());
+      var start = new System.Diagnostics.ProcessStartInfo(FFmpegOracle.ExecutablePath!) {
+        RedirectStandardError = true, UseShellExecute = false,
+      };
+      foreach (var argument in new[] { "-v", "error", "-y", "-f", "moflex", "-i", input, "-map", "0:a:0", "-f", "s16le", output })
+        start.ArgumentList.Add(argument);
+      using var process = System.Diagnostics.Process.Start(start)!;
+      var stderr = process.StandardError.ReadToEndAsync();
+      if (!process.WaitForExit(60000)) {
+        process.Kill(entireProcessTree: true);
+        Assert.Fail("FFmpeg timed out reading the MOFLEX fixture.");
+      }
+      var diagnostics = stderr.GetAwaiter().GetResult();
+      if (diagnostics.Contains("Unknown input format", StringComparison.OrdinalIgnoreCase))
+        Assert.Inconclusive("This FFmpeg build has no MOFLEX demuxer.");
+      Assert.That(process.ExitCode, Is.Zero, diagnostics);
+      Assert.That(File.ReadAllBytes(output), Is.EqualTo(pcm));
+    } finally {
+      File.Delete(input);
+      File.Delete(output);
+    }
+  }
 }

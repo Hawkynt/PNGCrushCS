@@ -1,0 +1,19 @@
+# MOFLEX container contract
+
+Sources: [FFmpeg demuxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/moflex.c) (LGPL-2.1-or-later, rung 1), [mobipeg muxer](https://github.com/quatric/mobipeg/blob/master/libavformat/moflexenc.c) and [MoLiveDemux](https://github.com/Gericom/MobiclipDecoder/blob/master/LibMobiclip/Containers/Moflex/MoLiveDemux.cs) for corroboration of the wire grammar. No proprietary SDK is required. The public [sample corpus](https://samples.ffmpeg.org/game-formats/moflex/) contains B7.moflex.
+
+## Wire format
+
+* Synchronization: big-endian 0x4C32, checksum, 64-bit global timestamp, 16-bit block size minus one. Checksum is XOR of the four timestamp words and 0xAAAA, with the reference timestamp indicator (high bit) masked for nonzero high words. The reader follows FFmpeg in not requiring the checksum.
+* Descriptors are big-endian base-128 variable type and length, followed by that many bytes. Type 0 terminates. Types 1 and 3 describe video (12/13 bytes: endpoint, codec, fps numerator/denominator, width/height, pixel aspect numerator/denominator, optional layout/rotation); type 2 describes audio (6 bytes: endpoint, codec, 24-bit sample rate minus one, channels minus one); type 4 describes timeline data (2 bytes: endpoint, subtype). Keep descriptor bytes as container-private data, including layout, and keep each endpoint distinct. Unknown descriptor types are refused by number. Unknown codec numbers within known stream types remain opaque.
+* Blocks begin with optional sync and descriptors, followed by flags. Bit 0 selects variable-length blocks, bit 1 adds a two-byte packet count. Fixed blocks are padded to the declared size; variable blocks end at the zero terminator or size boundary.
+* Endpoint packet headers are MSB-first: unary width (zeros then one), endpoint of that width, end-frame bit; on end-frame, unary width and frame type, sign bit, unary width and a timestamp magnitude of 26 + 2 times that width bits; then 13-bit payload size minus one. Payload begins at the next byte. Reassemble independently per endpoint until end-frame. FFmpeg identifies video keyframes by the high bit of the first payload byte; nonvideo packets are keyframes.
+* End-frame time is a signed microsecond offset relative to the latest global timestamp (base one); map to the stream time base by rounding to nearest tick. A zero global timestamp has no reference; report no timestamp. Data without a time base has no PTS. No independent DTS field. Video duration is one tick; audio duration is not stated. Timeline data remains opaque; no index-based seeking is exposed by this reader.
+
+## Observable behavior
+
+Given a sync with video, layout video, audio and timeline descriptors, when opened, then all endpoints are exposed and descriptor bytes retained. Given interleaved fragments spanning blocks, when enumerated, then complete packets appear in completion order with unchanged coded bytes. Given a cut in a later payload, then earlier complete packets are returned before an InvalidDataException. Given an altered signature, then the signature probe does not claim it.
+
+## Writing
+
+The fixture-oriented packet-copy writer emits variable blocks with a sync at each complete packet boundary, splitting at 8192 payload bytes as needed. It retains known media descriptor fields and opaque codec bytes; it refuses timeline streams (their absolute seek offsets would become invalid), unknown descriptor kinds and unsupported metadata. It does not encode Mobiclip pictures. Hardware playback, actual seek-table generation, bit-exact decoded pixels/audio and independent mux interoperability are unverified until real-file and oracle tests run. The issue explicitly permits read-only support for this legacy format; writing here is a limited packet-copy facility, not a retail authoring tool.
