@@ -54,6 +54,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [Canon Cinema RAW Light](https://app.ssw.imaging-saas.canon/app/en/crd.html) | `Crm` | `.crm` | ✅ | — | — | [CRM container specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/CRM-SPEC.md) |
 | [Matroska](https://en.wikipedia.org/wiki/Matroska) / [WebM](https://www.webmproject.org/) | `Matroska` | `.mkv`, `.mka`, `.mks`, `.mk3d`, `.webm` | ✅ | ✅ | ffmpeg | [Matroska elements](https://www.matroska.org/technical/elements.html) / [WebM container](https://www.webmproject.org/docs/container/) |
 | [IVF](https://wiki.multimedia.cx/index.php/IVF) | `Ivf` | `.ivf` | ✅ | ✅ | none | [MultimediaWiki IVF](https://wiki.multimedia.cx/index.php/IVF) |
+| [Ikarion MVI1 / MVI2](https://wiki.multimedia.cx/index.php/Ikarion_MVI) | `IkarionMvi` | `.mvi` | ✅ | — | — | [Framing subset and refusals](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/IkarionMvi/SPEC.md) |
 | [H.264 Annex B byte stream](https://en.wikipedia.org/wiki/Advanced_Video_Coding) | `H264Video` | `.264`, `.h264`, `.avc`, `.x264` | ✅ | ✅ | none | [ITU-T H.264](https://www.itu.int/rec/T-REC-H.264) |
 | [H.265 / HEVC Annex B byte stream](https://en.wikipedia.org/wiki/High_Efficiency_Video_Coding) | `H265Video` | `.265`, `.h265`, `.hevc`, `.x265` | ✅ | ✅ | none | [ITU-T H.265](https://www.itu.int/rec/T-REC-H.265) |
 | [H.266 / VVC Annex B byte stream](https://en.wikipedia.org/wiki/Versatile_Video_Coding) | `VvcVideo` | `.vvc`, `.266`, `.h266` | ✅ | ✅ | none | [ITU-T H.266](https://www.itu.int/rec/T-REC-H.266) |
@@ -398,6 +399,8 @@ foreach (var frame in VideoFormatRegistry.DecodeFrames(file)) {
 ```
 
 ### Demux without decoding
+
+Ikarion MVI is read-only as specified in [#1284](https://github.com/Hawkynt/PNGCrushCS/issues/1284). The reader handles MVI1 0x0302/0x0310 audio-free framing and MVI2 0x0101 combined frame records. MVI1 interleaved/prebuffered audio is refused; MVI2 ADPCM remains embedded, not a separately demuxed stream. LZ77/palette and VQ decoding, independent audio, playback, muxing and oracle verification remain unsupported.
 
 ```csharp
 var data = File.ReadAllBytes("movie.avi");

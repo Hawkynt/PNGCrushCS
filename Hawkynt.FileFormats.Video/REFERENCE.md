@@ -9314,6 +9314,22 @@ Implements `IVideoContainerWriter<MveWriter>`, `IVideoFormatMetadata<MveWriter>`
 | `Finish` | `byte[] Finish()` |  |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
+### Namespace `FileFormat.IkarionMvi`
+
+#### `IkarionMviContainer`
+
+Implements `IVideoContainerReader<IkarionMviContainer>` and `IVideoFormatMetadata<IkarionMviContainer>`. Read-only framing; see [SPEC.md](Formats/IkarionMvi/SPEC.md) for explicit limitations and source provenance.
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `FromBytes` | `static IkarionMviContainer FromBytes(byte[] data)` | Opens without copying. |
+| `FromSpan` | `static IkarionMviContainer FromSpan(ReadOnlySpan<byte> data)` | Copies and opens. |
+| `FromFile` | `static IkarionMviContainer FromFile(FileInfo file)` | Opens a file. |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(IkarionMviContainer container)` | Describes the coded video record stream. |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(IkarionMviContainer container)` | Walks bounded records lazily. |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(IkarionMviContainer container, int streamIndex)` | Filters by stream index. |
+| `Metadata` | `static VideoMetadata Metadata(IkarionMviContainer container)` | Stream identity. |
+
 ### Namespace `FileFormat.Ivf`
 
 [`IvfContainer`](#ivfcontainer) · [`IvfWriter`](#ivfwriter)
