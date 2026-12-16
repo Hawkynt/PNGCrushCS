@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -136,6 +137,70 @@ public sealed class VideoServiceTests {
     var toCine = VideoService.Convert(avi, VideoFormat.Cine, CodecTag.FromCharacters("CINE"), back, overwrite: false);
     Assert.That(toCine.Succeeded, Is.True, toCine.Message);
     Assert.That(_Frames(back), Is.EqualTo(_Frames(path)));
+  }
+
+  [Test]
+  public void LuoDatOpensStepsAndRemuxesButIsNotAnOutputFormat() {
+    using var scratch = new ScratchFolder("video-luodat");
+    var encoder = VideoFormatRegistry.CreateEncoder(new() {
+      Index = 0,
+      Kind = MediaStreamKind.Video,
+      Codec = CodecTag.FromCharacters("avc1"),
+      Width = 16,
+      Height = 16,
+      TimeBase = new Rational(1, 25),
+      FrameRate = new Rational(25, 1),
+    });
+    var encoded = new List<CodedPacket>();
+    for (var i = 0; i < 2; ++i)
+      if (encoder.TryEncode(ViewerTestPictures.Flat(16, 16, (byte)(80 + i * 40), 90, 100), i, out var packet))
+        encoded.Add(packet);
+    encoded.AddRange(encoder.Flush());
+    var annexB = VideoFormatRegistry.Mux(VideoFormat.H264Video, [encoder.DescribeStream()], encoded);
+    var rawPackets = VideoFormatRegistry.ReadPackets(annexB).ToArray();
+
+    using var recording = new MemoryStream();
+    var prefix = new byte[0x2000];
+    "luo "u8.CopyTo(prefix);
+    " oul"u8.CopyTo(prefix.AsSpan(0x1ffc));
+    recording.Write(prefix);
+    for (var i = 0; i < rawPackets.Length; ++i) {
+      var header = new byte[128];
+      "liu "u8.CopyTo(header);
+      BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(4), 17);
+      BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(8), 16);
+      BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(12), 16);
+      BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(16), 25);
+      BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(36), rawPackets[i].IsKeyFrame ? 1 : 0);
+      BinaryPrimitives.WriteInt64LittleEndian(header.AsSpan(52), i);
+      BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(60), rawPackets[i].Data.Length);
+      " uil"u8.CopyTo(header.AsSpan(124));
+      recording.Write(header);
+      recording.Write(rawPackets[i].Data.Span);
+    }
+
+    var source = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.dat"));
+    File.WriteAllBytes(source.FullName, recording.ToArray());
+    var foreignName = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.foreign"));
+    File.Copy(source.FullName, foreignName.FullName);
+    var generic = new FileInfo(Path.Combine(scratch.Directory.FullName, "notes.dat"));
+    File.WriteAllText(generic.FullName, "This is not a CCTV recording.");
+    Assert.That(FolderModel.IsReadable(new FileInfo(foreignName.FullName)), Is.True);
+    Assert.That(FolderModel.IsReadable(new FileInfo(generic.FullName)), Is.False);
+
+    var document = VideoService.Open(source);
+    Assert.That(document, Is.Not.Null);
+    var expected = VideoFormatRegistry.DecodeFrames(annexB).Select(f => f.Image.ToRgb24()).ToArray();
+    Assert.That(expected, Has.Length.EqualTo(2));
+    Assert.That(document!.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
+    Assert.That(document.Frame(1)!.ToRgb24(), Is.EqualTo(expected[1]));
+    Assert.That(document.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
+
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.264"));
+    var result = VideoService.Convert(source, VideoFormat.H264Video, null, target, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(File.ReadAllBytes(target.FullName), Is.EqualTo(annexB));
+    Assert.That(VideoService.WritableContainers.Select(e => e.Format), Does.Not.Contain(VideoFormat.LuoDat));
   }
 
   [Test]

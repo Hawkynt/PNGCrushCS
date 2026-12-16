@@ -138,6 +138,8 @@ public static class VideoFormatRegistry {
     var format = Detect(file);
     if (format == VideoFormat.Unknown)
       foreach (var candidate in ByExtension(file.Extension)) {
+        if (candidate == VideoFormat.LuoDat)
+          continue; // .dat is generic; only the full signature identifies Luo DAT.
         format = candidate;
         break;
       }
@@ -194,6 +196,10 @@ public static class VideoFormatRegistry {
     if (CrmContainer.HasCanonBrand(data.Span))
       return CrmContainer.IsCanonMovie(data) ? VideoFormat.Crm : VideoFormat.Unknown;
 
+    // Luo DAT has a secondary signature beyond the ordinary probe window.
+    if (FileFormat.LuoDat.LuoDatContainer.MatchesSignature(data.Span) == true)
+      return VideoFormat.LuoDat;
+
     var header = data.Length > _HEADER_READ_SIZE ? data[.._HEADER_READ_SIZE] : data;
 
     foreach (var entry in _detectionOrder) {
@@ -237,6 +243,11 @@ public static class VideoFormatRegistry {
     if (CrmContainer.HasCanonBrand(header))
       return CrmContainer.IsCanonMovie(header) || CrmContainer.IsCanonMovie(file) ? VideoFormat.Crm : VideoFormat.Unknown;
 
+    if (header.AsSpan().StartsWith("luo "u8) && stream.Length >= FileFormat.LuoDat.LuoDatContainer.ProbeSize) {
+      var prefixLength = header.Length;
+      Array.Resize(ref header, FileFormat.LuoDat.LuoDatContainer.ProbeSize);
+      stream.ReadExactly(header.AsSpan(prefixLength));
+    }
     var detected = Detect(header);
     // BRAW is a specialised QuickTime container whose distinguishing sample description
     // may follow an arbitrarily large media atom. Seek over the payload, not through it.
@@ -447,7 +458,7 @@ public static class VideoFormatRegistry {
 
     if (extension != null)
       foreach (var candidate in ByExtension(extension))
-        if (_byFormat.TryGetValue(candidate, out var byName))
+        if (candidate != VideoFormat.LuoDat && _byFormat.TryGetValue(candidate, out var byName))
           return byName;
 
     throw new InvalidDataException(
