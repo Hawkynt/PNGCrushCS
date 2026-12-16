@@ -37,6 +37,10 @@ internal static class CupTriLz {
     var flags = data[8..(int)literalOffset];
     var literals = data[(int)literalOffset..(int)referenceOffset];
     var references = data[(int)referenceOffset..];
+    // Each flag bit yields at most one 17-byte reference, so a size the flag stream cannot reach
+    // is refused before the output buffer is allocated.
+    if (size > (long)flags.Length * 8 * 17)
+      throw new InvalidDataException("CUP LZSS output size exceeds what its flag stream can produce.");
     var output = new byte[(int)size];
     Span<byte> window = stackalloc byte[4096];
     window.Clear();
