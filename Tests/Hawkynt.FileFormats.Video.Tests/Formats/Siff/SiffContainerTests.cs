@@ -151,6 +151,22 @@ public sealed class SiffContainerTests {
     Assert.That(frames[1].Image.ToRgb24(), Is.EqualTo(frames[0].Image.ToRgb24()));
   }
 
+  [Test]
+  [Category("Unit")]
+  public void SoundWithZeroDepthIsRejected() {
+    var file = _File("SOUNSHDR"u8, [1, 0, 0, 0, 0x40, 0x1F, 0, 0], [1]);
+    Assert.Throws<InvalidDataException>(() => SiffContainer.FromBytes(file));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void MalformedPictureChunkDoesNotExposeAudioFromTheSameFrame() {
+    var file = _Vb(1);
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(76), 100);
+    using var packets = SiffContainer.ReadPackets(SiffContainer.FromBytes(file)).GetEnumerator();
+    Assert.Throws<InvalidDataException>(() => packets.MoveNext());
+  }
+
   private static byte[] _Vb(int version) {
     var header = new byte[32];
     BinaryPrimitives.WriteUInt16LittleEndian(header, (ushort)version);
