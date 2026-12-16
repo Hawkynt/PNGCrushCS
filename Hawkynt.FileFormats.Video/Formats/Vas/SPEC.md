@@ -35,7 +35,7 @@ The palette interpretation is the standard VGA six-bit RGB DAC (see [VGA address
 
 The [retail file listing](https://steamdb.info/depot/254921/) contains CAST.VAS/CAST.256, PORT.VAS/PORT.256 and other same-stem pairs, with 768-byte palette files. For mode 0, the file reader accepts an exact same-stem .256 companion when present; a caller can explicitly supply other palette bytes. The self-contained representation inserts the palette after the index, changes the mode to 1 and increases all absolute offsets by 768. Missing companions leave demux available but decoding refuses the missing palette. Mode 1 never looks for a companion. No automatic mapping to differently named game palettes is inferred.
 
-No mid-stream palette or audio layout is documented; neither is invented.
+No mid-stream palette or audio layout is documented; neither is invented. Viewer export uses its existing 25 fps playback fallback when VAS does not specify a time base; this is an export setting, not a rate claimed by the file.
 
 ## Observable behavior
 
@@ -47,4 +47,4 @@ No mid-stream palette or audio layout is documented; neither is invented.
 
 ## Verification
 
-Constructed fixtures test the structural and supported picture contracts only, not retail compatibility. Run `na_game_tool -f vas infile out.avi` with genuine game assets and associated .256 palettes to establish pixel, frame timing, packet bounds and palette behavior before claiming full picture compatibility. No oracle output has been captured. Viewer playback, saving and conversion are not verified; muxing is intentionally unsupported.
+Constructed fixtures test the structural and supported picture contracts only, not retail compatibility. Run `na_game_tool -f vas infile out.avi` with genuine game assets and associated .256 palettes to establish pixel, frame timing, packet bounds and palette behavior before claiming full picture compatibility. No oracle output has been captured. The opt-in conformance fixture uses VAS_SAMPLES (directory of accessible game files with required palettes), NA_GAME_TOOL (path to the 0.6.0 executable) and the existing FFMPEG setting or PATH lookup. It compares AVI stream geometry, frame count and RGB24 pixels for all samples. It reports inconclusive when the tools or corpus are absent. Constructed viewer opening and conversion are covered by tests, but real-file playback and conversion are not yet verified; muxing is intentionally unsupported.
