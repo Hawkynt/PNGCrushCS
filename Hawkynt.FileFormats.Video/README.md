@@ -195,7 +195,7 @@ Xanth PIC supports indexed picture demux and packet-copy mux (including optional
 
 Every codec the package registers has a row, and the name in the first column is the codec's own
 `CodecName` — the same string a refusal message names it by. `Decode` is what
-[`VideoFormatRegistry.CreateDecoder`](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/VideoFormatRegistry.cs) builds, 185 of them; `Encode` is
+[`VideoFormatRegistry.CreateDecoder`](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/VideoFormatRegistry.cs) builds, 186 of them; `Encode` is
 what [`VideoFormatRegistry.CreateEncoder`](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/VideoFormatRegistry.cs) builds, 172 of them. The two
 are separate tables in the registry because they are looked up by different things: a decoder by a
 whole stream description, an encoder by the four-character code a caller wants written.
@@ -216,6 +216,7 @@ measurement notes are in
 | --- | :---: | :---: | --- | --- | --- |
 | Ecco LMS tiles | ✅ | — | — | `LMS `; 128×128 4-bit intra tiles, grayscale display convention. No embedded palette or new-picture encoder; real-file oracle pending | [LMS](https://wiki.multimedia.cx/index.php/LMS) |
 | [ATI VCR1](https://wiki.multimedia.cx/index.php/ATI_VCR1) | ✅ | ✅ | none | VCR1/vcr1, AVI and Matroska VfW; native Yuv410P8, per-frame delta table and per-row seeds, literal chroma. Width divisible by 8, height by 4; invalid geometry and truncated packets refused. Lossy writer: native luma error at most 15, chroma exact. External verification pending | [FFmpeg decoder](https://ffmpeg.org/doxygen/trunk/vcr1_8c_source.html) |
+| [Cryo HNM4 video](https://wiki.multimedia.cx/index.php/HNM4) | ⚠️ | — | — | HNM4 and HNM4A, palette updates, LZ key pictures and pair/column deltas; even height, eight-bit indices, explicit variant byte; IV refused (different coding), max 16777216 pixels. No writer; native container and real-file parity pending | [FFmpeg decoder](https://ffmpeg.org/doxygen/trunk/hnm4video_8c_source.html) |
 | RivaTuner Video (RTV1) | ✅ | ✅ | ffmpeg | `RTV1` / `rtv1`, AVI and Matroska VfW; bottom-up BC1, solid, repeat and raw BGR tiles; odd sizes cropped from padded picture. BGR0 padding discarded as `Bgr24`. Lossy writer bounded to 16 per channel with raw fallback. Invalid geometry, truncated commands and excessive runs refused. Synthetic packet and AVI oracle tests; vendor recordings not yet verified | [RTV1 decoder](https://ffmpeg.org/doxygen/trunk/rtv1_8c_source.html) |
 | Phantom Cine raw | ⚠️ | ✅ | none | Unpacked mono/Bayer 8/16, interpolated BGR24/48, packed P10/P12L; proprietary LEAD and nonstandard CFA layouts refused at decode time. Encoder writes mono or matching Bayer 8/16. Oracle pending | [Cine specification](https://phantomhighspeed.my.salesforce-sites.com/servlet/fileField?id=0BE1N000000kD2i) |
 | Amuse Graphics Movie (AGM0-AGM7) | ⚠️ | ✅ | ffmpeg | `AGM0`–`AGM7`: BGR24 and YUV420, raw byte prediction and DCT (including plus, coefficient-major and motion), second-generation Huffman wrapper. The legacy AGM0/AGM1 Huffman wrapper is refused by name, as FFmpeg refuses it. Encoder writes independent lossless AGM4 BGR key pictures in AVI; other variants are read-only. Constructed packet and FFmpeg interoperability tests; vendor samples not available | [FFmpeg AGM decoder](https://ffmpeg.org/doxygen/trunk/agm_8c_source.html) |
@@ -527,6 +528,8 @@ Auravision AURA's table selection adapts FFmpeg's LGPL-2.1-or-later CYUV decoder
 Infinity IMM5 packet handling and fixed parameter sets are adapted from FFmpeg's `imm5.c`, copyright (c) 2019 Paul B Mahol, LGPL-2.1-or-later; see the [notice](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/THIRD-PARTY-NOTICE.Imm5.txt).
 
 CPiA row decoding is adapted from FFmpeg's LGPL-2.1-or-later `cpia.c` by Hans de Goede (2010). See [the attribution notice](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/THIRD-PARTY-NOTICE.Cpia.txt).
+
+Cryo HNM4 video is adapted from David Kment's FFmpeg LGPL-2.1-or-later decoder (2012); see [the attribution notice](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/THIRD-PARTY-NOTICE.Hnm4.txt).
 
 RivaTuner Video (RTV1) packet framing is adapted from FFmpeg's LGPL-2.1-or-later decoder by Paul B Mahol (2023); BC1 uses the existing Hap primitives. See [the attribution notice](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/THIRD-PARTY-NOTICE.Rtv1.txt).
 
