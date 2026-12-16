@@ -11583,3 +11583,10 @@ Writes coded packets into one container and returns the finished file.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
+
+## Bethesda Softworks VID
+
+- [MultimediaWiki](https://wiki.multimedia.cx/index.php/Bethsoft_VID) identifies the format and original documentation.
+- [FFmpeg demuxer](https://ffmpeg.org/doxygen/trunk/bethsoftvid_8c_source.html) and [block identifiers](https://ffmpeg.org/doxygen/trunk/bethsoftvideo_8h_source.html): LGPL-2.1-or-later, Nicholas Tung (2007), sourcing rung 1.
+- [Packet specification](Formats/BethsoftVid/SPEC.md) records the managed packet representation and timing.
+- [Sample corpus](https://samples.ffmpeg.org/game-formats/bethsoft-vid/): real-file measurements pending.
