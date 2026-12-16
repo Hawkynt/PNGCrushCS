@@ -153,7 +153,7 @@ public sealed class NoctropolisVidContainer : IVideoContainerReader<NoctropolisV
             throw new InvalidDataException("Noctropolis VID partial frame starts outside its raster.");
           rows -= row;
         }
-        _Runs(data, ref at, (long)width * rows, type == 3);
+        WalkRaster(data, ref at, (long)width * rows, type == 3);
         break;
       case 2:
         _Advance(data, ref at, 768);
@@ -179,7 +179,8 @@ public sealed class NoctropolisVidContainer : IVideoContainerReader<NoctropolisV
     return new(type, start, at);
   }
 
-  private static void _Runs(ReadOnlySpan<byte> data, ref int at, long pixels, bool fill) {
+  internal static void WalkRaster(ReadOnlySpan<byte> data, ref int at, long pixels, bool fill, Span<byte> canvas = default) {
+    var destination = 0;
     while (pixels != 0) {
       var command = _Byte(data, ref at);
       if (command == 0 && !fill)
@@ -188,7 +189,15 @@ public sealed class NoctropolisVidContainer : IVideoContainerReader<NoctropolisV
       if (count == 0 || count > pixels)
         throw new InvalidDataException("Invalid Noctropolis VID raster run length.");
       var repeated = (command & 128) != 0;
+      var payload = at;
       _Advance(data, ref at, repeated ? (fill ? 1 : 0) : count);
+      if (!canvas.IsEmpty) {
+        if (!repeated)
+          data.Slice(payload, count).CopyTo(canvas[destination..]);
+        else if (fill)
+          canvas.Slice(destination, count).Fill(data[payload]);
+        destination += count;
+      }
       pixels -= count;
     }
     if (!fill && _Byte(data, ref at) != 0)
