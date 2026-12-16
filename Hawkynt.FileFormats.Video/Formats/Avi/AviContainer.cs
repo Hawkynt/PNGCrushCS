@@ -187,7 +187,7 @@ public sealed class AviContainer : IVideoContainerReader<AviContainer> {
     for (var i = 0; i < streamCount; ++i)
       flags[i] = [];
 
-    return _ReadStandardIndexes(movieLists, flags) || _ReadLegacyIndex(container.LegacyIndex.Span, flags)
+    return _ReadStandardIndexes(movieLists, flags) || _ReadLegacyIndex(container.LegacyIndex.Span, flags, container.StreamInfos)
       ? Array.ConvertAll(flags, static stream => stream.ToArray())
       : null;
   }
@@ -249,7 +249,7 @@ public sealed class AviContainer : IVideoContainerReader<AviContainer> {
   }
 
   /// <summary>Walks <c>idx1</c>, whose sixteen-byte entries lie in <c>movi</c> order across all streams.</summary>
-  private static bool _ReadLegacyIndex(ReadOnlySpan<byte> index, List<bool>[] flags) {
+  private static bool _ReadLegacyIndex(ReadOnlySpan<byte> index, List<bool>[] flags, IReadOnlyList<MediaStreamInfo> streams) {
     var found = false;
 
     for (var at = 0; at + 16 <= index.Length; at += 16) {
@@ -265,8 +265,8 @@ public sealed class AviContainer : IVideoContainerReader<AviContainer> {
       if ((uint)streamIndex >= (uint)flags.Length)
         continue;
 
-      if (BinaryPrimitives.ReadUInt32LittleEndian(entry[12..]) == 0)
-        continue; // an empty chunk yields no packet, so it must consume no entry either.
+      if (BinaryPrimitives.ReadUInt32LittleEndian(entry[12..]) == 0 && !_KeepsEmptyFrames(streams[streamIndex]))
+        continue; // match the packet walk's treatment of empty chunks.
 
       flags[streamIndex].Add((BinaryPrimitives.ReadUInt32LittleEndian(entry[4..]) & _AVIIF_KEYFRAME) != 0);
       found = true;
@@ -316,21 +316,35 @@ public sealed class AviContainer : IVideoContainerReader<AviContainer> {
       return false;
 
     var streamIndex = (id[0] - '0') * 10 + (id[1] - '0');
-    if ((uint)streamIndex >= (uint)ordinals.Length || element.Body.Length == 0)
+    if ((uint)streamIndex >= (uint)ordinals.Length)
+      return false;
+
+    var info = container.StreamInfos[streamIndex];
+    if (element.Body.IsEmpty && !_KeepsEmptyFrames(info))
       return false;
 
     var ordinal = ordinals[streamIndex]++;
     if (onlyStream != null && streamIndex != onlyStream)
       return false;
 
-    var isVideo = container.StreamInfos[streamIndex].Kind == MediaStreamKind.Video;
+    var isVideo = info.Kind == MediaStreamKind.Video;
+    // IPMA's immutable first picture remains a reference even after a fully painted delta.
+    var canSeek = !element.Body.IsEmpty && (!info.Codec.EqualsIgnoringCase(_IPMA) || ordinal == 0);
     var stream = keyFlags?[streamIndex];
     packet = new(
       streamIndex,
       element.Body,
       isVideo ? ordinal : null,
       isVideo ? ordinal : null,
-      IsKeyFrame: stream != null && ordinal < stream.Length && stream[ordinal]);
+      IsKeyFrame: canSeek && stream != null && ordinal < stream.Length && stream[ordinal]);
     return true;
   }
+
+  private static readonly CodecTag _IPMA = CodecTag.FromCharacters("Ipma");
+  private static readonly CodecTag _IP20 = CodecTag.FromCharacters("Ip20");
+
+  // A zero-byte matte packet is a documented repeat, not a missing sample.
+  private static bool _KeepsEmptyFrames(MediaStreamInfo stream)
+    => stream.Kind == MediaStreamKind.Video &&
+       (stream.Codec.EqualsIgnoringCase(_IPMA) || stream.Codec.EqualsIgnoringCase(_IP20));
 }
