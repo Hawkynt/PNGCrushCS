@@ -6978,3 +6978,11 @@ Rung 1: adapted FFmpeg `libavcodec/arbc.c` (Paul B Mahol, LGPL-2.1-or-later, sou
 ### GTE Vantage animation (GAV)
 
 Independent implementation from [MultimediaWiki revision 16108](https://wiki.multimedia.cx/index.php/GTE_Vantage_animation), sourcing rung 4. No compatible source identified; [NihAV Game Tool](https://nihav.org/game_tool.html) is the incompatible-license oracle candidate, not copied. Constructed packet, palette and RLE fixtures exercise both palette modes and damaged data. No original files, oracle output, or performance measurement were obtained. Frame-length interpretation is provisional; the external index format is unknown and scanning replaces it. See [the specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Gav/SPEC.md).
+
+## Guts'n'Garters ANI
+
+Rung 4: [MultimediaWiki GnG ANI](https://wiki.multimedia.cx/index.php/GnG_ANI) and [GnG 15](https://wiki.multimedia.cx/index.php/GnG_15). No compatible implementation located; [NihAV 0.6.0](https://nihav.org/game_tool.html) is GPL-3.0 and its release archive could not be retrieved. No source was converted. Constructed ANI vectors exercise multiple sets, independent palettes, packet seeking and bounds checking. No independent decode or performance measurements are claimed. See [FORMAT.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/GngAni/FORMAT.md) for all assumptions and refusals.
+
+## Guts'n'Garters .15
+
+Rung 4: [MultimediaWiki GnG 15](https://wiki.multimedia.cx/index.php/GnG_15). Both modes expose opaque size-prefixed packets, with an initial palette in indexed mode. Explicit mode selection allows recovery of complete packets before truncation; automatic selection refuses ambiguity. Synthetic tests only; LZSS dialect, archive and per-file wrappers and pixel output remain unverified. See [FORMAT.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Gng15/FORMAT.md).
