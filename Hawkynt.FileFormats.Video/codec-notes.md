@@ -6137,3 +6137,7 @@ Container-only support reuses the MOV atom and sample-table reader. The April 20
 ## Amuse Graphics Movie (AGM0–AGM7)
 
 Source: FFmpeg's LGPL-2.1-or-later AGM decoder (Paul B Mahol) and JPEG Annex K quantization tables. See [the packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Agm/SPEC.md) and attribution beside the implementation. The existing integer simple IDCT and zigzag scan are reused. The legacy AGM0/AGM1 Huffman wrapper has no implementation in the reference and is refused. AGM4 is written as independent lossless BGR24 key pictures. Constructed vectors cover raw, DCT bias, cropping, inter reference state and invalid input; the encoder oracle compares AVI-decoded BGR bytes with FFmpeg. Vendor-produced corpus and full variant interoperability remain unmeasured.
+
+## LucasArts Dark Forces LFD resource demuxing
+
+The [LFD specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Lfd/SPEC.md) records the RMAP layout, FILM command layout and provenance. XLEngine's actual repository license is MIT (rung 1), but its incomplete player is not ported. Constructed directory tests cover names, tags, packet boundaries, invalid lengths and direct resource access. No real archive, DOSBox capture, rendered frames, audio mixing or performance measurement has been verified. This is a partial, read-only resource demuxer rather than a Landru player.
