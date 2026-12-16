@@ -39,6 +39,8 @@ public sealed class InteractivePicturesVidWriter : IVideoContainerWriter<Interac
           || streams[1].Codec != InteractivePicturesVidContainer.AudioTag || streams[1].SampleRate != rate
           || streams[1].TimeBase != video.TimeBase)))
       throw new NotSupportedException("Interactive Pictures VID requires the original audio declaration.");
+    if (this._hasAudio && (!streams[1].CodecPrivateData.IsEmpty || !streams[1].ContainerPrivateData.IsEmpty))
+      throw new NotSupportedException("Interactive Pictures VID cannot store additional audio stream private data.");
     if (metadata.Title != null || metadata.Artist != null || metadata.Album != null || metadata.EncodedBy != null
         || metadata.CreationTime != null || metadata.CoverArt.Count != 0 || metadata.TextEntries.Count != 0)
       throw new NotSupportedException("Interactive Pictures VID cannot store descriptive metadata.");
@@ -68,6 +70,8 @@ public sealed class InteractivePicturesVidWriter : IVideoContainerWriter<Interac
       throw new InvalidDataException("Interactive Pictures VID packets must follow consecutive frame timestamps.");
     if (!packet.ContainerPrivateData.IsEmpty)
       throw new NotSupportedException("Interactive Pictures VID cannot store additional packet metadata.");
+    if (packet.Fragments.Count != 1 || packet.Fragments[0] != 0)
+      throw new NotSupportedException("Interactive Pictures VID cannot store packet fragment boundaries.");
     if (packet.StreamIndex == 1 && this._hasAudio) {
       if (!this._pendingAudio.IsEmpty || packet.Data.IsEmpty || packet.Data.Length > ushort.MaxValue)
         throw new InvalidDataException("Interactive Pictures VID requires at most one nonempty audio chunk per frame.");

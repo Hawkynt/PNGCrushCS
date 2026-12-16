@@ -116,7 +116,9 @@ public sealed class InteractivePicturesVidTests {
     var container = InteractivePicturesVidContainer.FromBytes(_Fixture());
     var streams = InteractivePicturesVidContainer.Streams(container).ToArray();
     var audio = streams[1];
-    streams[1] = audio with {
+    streams[1] = new MediaStreamInfo {
+      Index = audio.Index, Kind = audio.Kind, Codec = audio.Codec, CodecId = audio.CodecId,
+      SampleRate = audio.SampleRate, TimeBase = audio.TimeBase,
       CodecPrivateData = containerPrivate ? ReadOnlyMemory<byte>.Empty : new byte[] { 1 },
       ContainerPrivateData = containerPrivate ? new byte[] { 1 } : ReadOnlyMemory<byte>.Empty,
     };
