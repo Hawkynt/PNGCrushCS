@@ -10,13 +10,15 @@ Frame block 03 is intra; 01 is predicted; 04 is predicted with a little-endian 1
 
 ## Writing
 
-The simple writer emits a full palette and full intra picture for every frame (independent seek points), using literal runs of at most 127 and repeated runs where useful. It accepts opaque Indexed8 with 1–256 entries, exact six-bit-expanded RGB palette components and valid indices; other input must be explicitly quantized by the caller. It preserves timestamps in the described native clock (185/11111 seconds by default, or the supplied native audio-derived clock). Packet duration is the nearest positive integer number of native ticks to the requested frame rate, or one tick if unstated. Variable frame delays remain a container concern. No invented foreign-container mapping.
+The simple writer emits a full palette and full intra picture for every frame (independent seek points), using literal runs of at most 127 and repeated runs where useful. It accepts opaque Indexed8 with 1–256 entries, exact six-bit-expanded RGB palette components and valid indices. Other supported eight-bit RGB layouts are indexed without loss if all pixels are opaque, have exactly representable six-bit-expanded components and use at most 256 distinct colours. Other input must be explicitly quantized by the caller. It preserves timestamps in the described native clock (185/11111 seconds by default, or the supplied native audio-derived clock). Packet duration is the nearest positive integer number of native ticks to the requested frame rate, or one tick if unstated. Variable frame delays remain a container concern. A native intra packet without its own palette is not a self-contained seek point: a viewer must replay from an earlier palette-bearing intra packet (or from the start). Viewer transcodes into VID use the accumulated encoded packet durations, not frame ordinals, for native timestamps. No invented foreign-container mapping.
 
 ## Observable behavior
 
 - Given a palette and intra frame, when decoded, then indices and expanded RGB entries match the packet.
 - Given a preceding picture, when a skip or row-offset delta arrives, then untouched pixels persist.
 - Given an independent encoded packet, when decoded by a fresh decoder, then the original indexed picture and colors return.
+- Given a native intra packet without a palette, when seeking, then replay from an earlier independent packet so the palette survives.
+- Given exact opaque RGB pictures, when converting into VID, then indices are assigned losslessly and native timestamps advance by each packet's delay.
 - Given a malformed packet, when decoding fails, then the last valid frame and palette remain intact.
 
 ## Provenance
