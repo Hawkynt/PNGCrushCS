@@ -194,6 +194,34 @@ public sealed class LscrVideoCodecTests {
     Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new CodedPacket(0, _BadChunkTypePacket()), out _));
   }
 
+  /// <summary>
+  /// A fragment whose zlib stream expands far past the rows its rectangle holds decodes those rows and
+  /// inflates no further: the rectangle bounds the work, not the stream.
+  /// </summary>
+  [Test]
+  [Category("Unit")]
+  public void AFragmentThatInflatesPastItsRowsCostsNoMoreThanItsRectangle() {
+    const int width = 16, height = 9;
+    var rows = new byte[height * (width * 3 + 1)];
+    for (var i = 0; i < rows.Length; ++i)
+      rows[i] = i % (width * 3 + 1) == 0 ? (byte)0 : (byte)(i * 7);
+
+    var bomb = new byte[rows.Length + 64 * 1024 * 1024];
+    rows.CopyTo(bomb, 0);
+    var packet = _Packet(height, [(0, 0, width, height)], [bomb]);
+    var decoder = LscrVideoDecoder.Create(_Stream(width, height));
+
+    var before = GC.GetAllocatedBytesForCurrentThread();
+    Assert.That(decoder.TryDecode(new CodedPacket(0, packet), out var frame), Is.True);
+    var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+    Assert.Multiple(() => {
+      Assert.That(allocated, Is.LessThan(4 * 1024 * 1024), "the inflate stopped at the rectangle's rows");
+      // The first stored row is the picture's bottom row, filter 0, so its bytes come back verbatim.
+      Assert.That(frame!.PixelData.AsSpan((height - 1) * width * 3, width * 3).ToArray(), Is.EqualTo(rows.AsSpan(1, width * 3).ToArray()));
+    });
+  }
+
   [Test]
   [Category("Unit")]
   public void AnEmptyPacketBeforeAnyPictureHandsBackNoPicture() {

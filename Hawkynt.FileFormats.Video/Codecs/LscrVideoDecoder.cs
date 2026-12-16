@@ -204,10 +204,11 @@ public sealed class LscrVideoDecoder : IVideoCodecDecoder<LscrVideoDecoder> {
       left -= (int)csize + 16;
     }
 
-    var inflated = _Inflate(zlibInput.ToArray());
-    if ((long)inflated.Length < (long)h * crow)
+    var wanted = h * crow;
+    var inflated = _Inflate(zlibInput.ToArray(), wanted, out var produced);
+    if (produced < wanted)
       throw new InvalidDataException(
-        $"A LEAD Screen Capture fragment of {w}x{h} inflates to {inflated.Length} byte(s), where {h * crow} are "
+        $"A LEAD Screen Capture fragment of {w}x{h} inflates to {produced} byte(s), where {wanted} are "
         + $"wanted for {h} filtered row(s) of {crow} byte(s).");
 
     for (var r = 0; r < h; ++r) {
@@ -280,13 +281,26 @@ public sealed class LscrVideoDecoder : IVideoCodecDecoder<LscrVideoDecoder> {
       throw new InvalidDataException("A LEAD Screen Capture fragment's chunk is not an IDAT where the format requires one.");
   }
 
-  private static byte[] _Inflate(byte[] compressed) {
+  /// <summary>
+  /// Inflates at most <paramref name="wanted"/> bytes — the fragment's filtered rows, which its
+  /// rectangle fixes — and stops there, so a stream that would expand further never costs more than
+  /// the rectangle it paints. Anything the stream holds past those rows is left uninflated, as the
+  /// reference decoder discards rows beyond the rectangle's height.
+  /// </summary>
+  private static byte[] _Inflate(byte[] compressed, int wanted, out int produced) {
+    var output = new byte[wanted];
+    produced = 0;
     try {
       using var input = new MemoryStream(compressed, writable: false);
       using var zlib = new ZLibStream(input, CompressionMode.Decompress);
-      using var output = new MemoryStream();
-      zlib.CopyTo(output);
-      return output.ToArray();
+      while (produced < wanted) {
+        var read = zlib.Read(output, produced, wanted - produced);
+        if (read == 0)
+          break;
+
+        produced += read;
+      }
+      return output;
     } catch (Exception ex) when (ex is IOException or InvalidDataException or NotSupportedException) {
       throw new InvalidDataException("A LEAD Screen Capture fragment carries zlib data that will not inflate.", ex);
     }
