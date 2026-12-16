@@ -52,6 +52,58 @@ namespace Hawkynt.FileFormats.Video.Tests;
 [Category("Conformance")]
 public sealed class EncoderOracleTests {
 
+  [Test]
+  [Category("ExternalTool")]
+  public void MgifPacketCopyIsReadableByNihav() {
+    var executable = Environment.GetEnvironmentVariable("NA_GAME_TOOL");
+    if (string.IsNullOrWhiteSpace(executable))
+      Assert.Inconclusive("Set NA_GAME_TOOL to the NihAV game-tool executable (0.6.0).");
+    FFmpegOracle.RequireAvailable();
+
+    // Construct a one-block raw MGIF picture independently of the muxer.
+    var input = new byte[595 + 4 + 4 + 512 + 4 + 57600];
+    "MGIF97"u8.CopyTo(input);
+    input[6] = 26;
+    input[8] = 1;
+    input[9] = 1;
+    input[595] = 2;
+    var size = input.Length - 599;
+    input[596] = (byte)size;
+    input[597] = (byte)(size >> 8);
+    input[598] = (byte)(size >> 16);
+    input[599] = 3;
+    input[601] = 2;
+    input[605] = 0;
+    input[606] = 0x7C;
+    input[1115] = 6;
+    input[1117] = 225;
+    input.AsSpan(1119).Fill(1);
+
+    var container = FileFormat.Mgif.MgifContainer.FromBytes(input);
+    var muxed = VideoIO.Mux<FileFormat.Mgif.MgifWriter>(
+      FileFormat.Mgif.MgifContainer.Streams(container), FileFormat.Mgif.MgifContainer.ReadPackets(container));
+    var folder = Directory.CreateTempSubdirectory("mgif-oracle");
+    try {
+      var mgf = Path.Combine(folder.FullName, "clip.mgf");
+      var avi = Path.Combine(folder.FullName, "clip.avi");
+      File.WriteAllBytes(mgf, muxed);
+      var start = new System.Diagnostics.ProcessStartInfo(executable!) { UseShellExecute = false, CreateNoWindow = true };
+      foreach (var arg in new[] { "-f", "mgif", mgf, avi })
+        start.ArgumentList.Add(arg);
+      using var process = System.Diagnostics.Process.Start(start)!;
+      if (!process.WaitForExit(60000)) {
+        process.Kill(entireProcessTree: true);
+        Assert.Fail("NihAV did not finish within 60 seconds.");
+      }
+      Assert.That(process.ExitCode, Is.Zero);
+      var (ok, detail, rgb) = FFmpegOracle.TryDecodePictures(avi, 320, 180, 1);
+      Assert.That(ok, Is.True, detail);
+      Assert.That(rgb, Is.EqualTo(Enumerable.Range(0, 320 * 180 * 3).Select(i => (byte)(i % 3 == 0 ? 255 : 0)).ToArray()));
+    } finally {
+      folder.Delete(recursive: true);
+    }
+  }
+
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
   [TestCase(8, 3, "bayer_gbrg8")]
