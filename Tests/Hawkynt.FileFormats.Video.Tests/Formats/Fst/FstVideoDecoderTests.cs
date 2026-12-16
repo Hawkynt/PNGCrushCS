@@ -25,7 +25,7 @@ public sealed class FstVideoDecoderTests {
     first.AsSpan(3 + 768).Fill(1);
     Assert.That(decoder.TryDecode(new(0, first), out var frame), Is.True);
     Assert.That(frame.PixelData.ToArray(), Is.EqualTo(Enumerable.Repeat((byte)1, 16).Concat(new byte[16]).ToArray()));
-    Assert.That(frame.Palette.Span[3], Is.EqualTo(255));
+    Assert.That(frame.Palette![3], Is.EqualTo(255));
 
     var next = new byte[3 + 768];
     next[0] = 2;
@@ -34,9 +34,9 @@ public sealed class FstVideoDecoderTests {
     Assert.That(decoder.TryDecode(new(0, next), out var updated), Is.True);
     Assert.Multiple(() => {
       Assert.That(updated.PixelData.ToArray(), Is.EqualTo(frame.PixelData.ToArray()));
-      Assert.That(updated.Palette.Span[3], Is.Zero);
-      Assert.That(updated.Palette.Span[4], Is.EqualTo(255));
-      Assert.That(frame.Palette.Span[3], Is.EqualTo(255), "Previously returned palettes are immutable snapshots.");
+      Assert.That(updated.Palette![3], Is.Zero);
+      Assert.That(updated.Palette![4], Is.EqualTo(255));
+      Assert.That(frame.Palette![3], Is.EqualTo(255), "Previously returned palettes are immutable snapshots.");
     });
   }
 
