@@ -49,6 +49,23 @@ public sealed class NoctropolisVidContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void DecoderPreservesDeltaPixelsAndPaletteSnapshots() {
+    var data = _Movie();
+    data[16 + 3] = 63;
+    data[16 + 4] = 16;
+    var pictures = VideoFormatRegistry.DecodeFrames(data).Select(f => f.Image).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(pictures, Has.Length.EqualTo(4));
+      Assert.That(pictures[0].PixelData, Is.EqualTo(new byte[] { 1, 2, 3, 4 }));
+      Assert.That(pictures[1].PixelData, Is.EqualTo(new byte[] { 1, 2, 5, 6 }));
+      Assert.That(pictures[2].PixelData, Is.EqualTo(new byte[] { 7, 7, 7, 7 }));
+      Assert.That(pictures[3].PixelData, Is.EqualTo(new byte[] { 7, 7, 8, 7 }));
+      Assert.That(pictures[0].Palette!.AsSpan(3, 3).ToArray(), Is.EqualTo(new byte[] { 255, 65, 0 }));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
   public void ProbeRequiresExactSignatureAndVersion() {
     var file = _Movie();
     Assert.That(NoctropolisVidContainer.MatchesSignature(file), Is.True);
