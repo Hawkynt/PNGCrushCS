@@ -98,7 +98,7 @@ public sealed class EncoderOracleTests {
       _RunMultipartTool(executable, "-hide_banner", "-loglevel", "error", "-y",
         "-f", "lavfi", "-i", "testsrc2=size=32x32:rate=15",
         "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=22050",
-        "-t", "0.2", "-c:v", "amv", "-threads:v", "1",
+        "-t", "0.2", "-c:v", "amv", "-pix_fmt", "yuvj420p", "-threads:v", "1", "-strict", "-1",
         "-c:a", "adpcm_ima_amv", "-block_size", "1470", "-f", "amv", original);
       var container = FileFormat.Amv.AmvContainer.FromFile(new FileInfo(original));
       var packets = FileFormat.Amv.AmvContainer.ReadPackets(container).ToArray();
@@ -112,6 +112,38 @@ public sealed class EncoderOracleTests {
         var actual = _RunMultipartTool(executable, "-hide_banner", "-loglevel", "error", "-i", remuxed,
           "-map", mapping, "-f", "framemd5", "-");
         Assert.That(actual, Is.EqualTo(expected), mapping);
+      }
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
+  [Test]
+  [Category("ExternalTool")]
+  public void AmvSampleCorpusRemuxPreservesDecodedStreams() {
+    var sampleDirectory = Environment.GetEnvironmentVariable("AMV_SAMPLE_DIR");
+    if (string.IsNullOrEmpty(sampleDirectory) || !Directory.Exists(sampleDirectory))
+      Assert.Ignore("Set AMV_SAMPLE_DIR to the corpus from https://samples.ffmpeg.org/amv/.");
+    var samples = Directory.GetFiles(sampleDirectory!, "*.amv").OrderBy(static path => path, StringComparer.Ordinal).ToArray();
+    if (samples.Length == 0)
+      Assert.Ignore("No AMV samples found.");
+    FFmpegOracle.RequireAvailable();
+    var directory = Directory.CreateTempSubdirectory("amv-samples");
+    try {
+      foreach (var original in samples) {
+        var container = FileFormat.Amv.AmvContainer.FromFile(new FileInfo(original));
+        var streams = FileFormat.Amv.AmvContainer.Streams(container);
+        var packets = FileFormat.Amv.AmvContainer.ReadPackets(container).ToArray();
+        var remuxed = Path.Combine(directory.FullName, Path.GetFileName(original));
+        File.WriteAllBytes(remuxed, VideoIO.Mux<FileFormat.Amv.AmvWriter>(streams, packets));
+        var executable = FFmpegOracle.ExecutablePath!;
+        foreach (var mapping in new[] { "0:v:0", "0:a:0" }) {
+          var expected = _RunMultipartTool(executable, "-hide_banner", "-loglevel", "error", "-i", original,
+            "-map", mapping, "-f", "framemd5", "-");
+          var actual = _RunMultipartTool(executable, "-hide_banner", "-loglevel", "error", "-i", remuxed,
+            "-map", mapping, "-f", "framemd5", "-");
+          Assert.That(actual, Is.EqualTo(expected), $"{Path.GetFileName(original)}: {mapping}");
+        }
       }
     } finally {
       directory.Delete(recursive: true);
