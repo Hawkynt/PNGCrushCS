@@ -94,7 +94,7 @@ public sealed class PmvVideoDecoder : IVideoCodecDecoder<PmvVideoDecoder> {
     var stride = PmvContainer.U16(image, 24);
     var columns = (width + 3) / 4;
     var rows = (height + 3) / 4;
-    if (cmd < 26 || pixel < cmd || mask < pixel || mask > end || stride < (columns + 3) / 4)
+    if (cmd < 26 || pixel < cmd || mask < pixel || mask > end || stride < (columns + 3) / 4 || stride > 2 * ((columns + 7) / 8))
       throw new InvalidDataException("Invalid PMV block stream offsets or command stride.");
 
     // Bound each segment by the most bytes its blocks can consume. Literal segments
