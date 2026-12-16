@@ -6160,3 +6160,7 @@ optional ffprobe comparison uses packet size, timing, flags and payload hashes; 
 yet been measured against the corpus. No muxer or codec decoder is claimed, and a valid header
 cannot reveal corruption inside its payload. The generated API reference is sourced from the
 reader's XML documentation.
+
+## Mobotix MxPEG clip (MXG)
+
+Rung 1: FFmpeg `libavformat/mxg.c` (Anatoly Nenashev, LGPL-2.1-or-later) and the original [Mobotix frame](https://developer.mobotix.com/docs/mxpeg_frame.html), [MXF](https://developer.mobotix.com/docs/mxf.html) and [audio](https://developer.mobotix.com/docs/audio.html) specifications. FFmpeg FATE lists [m1.mxg](https://fate-suite.ffmpeg.org/mxpeg/m1.mxg); set `MXG_SAMPLES` to a directory of clips to compare with ffprobe. Constructed packet fixtures cover timestamps, marker stuffing, recovery and payload boundaries. No real-file measurements or successful oracle execution claimed yet. Writing is excluded by the issue's explicit read-only scope.
