@@ -49,6 +49,28 @@ public sealed class VideoServiceTests {
     => VideoFormatRegistry.DecodeFrames(new FileInfo(file.FullName)).Select(static f => f.Image.ToRgb24()).ToList();
 
   [Test]
+  public void NoctropolisVidOpensStepsAndConvertsInViewer() {
+    using var scratch = new ScratchFolder("noctropolis-vid");
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.vid"));
+    var palette = new byte[768];
+    palette[3] = 63;
+    palette[7] = 63;
+    File.WriteAllBytes(file.FullName, [
+      (byte)'V', (byte)'I', (byte)'D', 0, 2, 2, 0, 2, 0, 2, 0, 4, 0, 0, 0,
+      2, .. palette, 0, 0, 0, 1, 1, 1, 1,
+      1, 0, 0, 0x82, 2, 2, 2, 0, 0x14
+    ]);
+    var opened = VideoService.Open(file)!;
+    Assert.That(opened.FrameCount, Is.EqualTo(2));
+    Assert.That(opened.Frame(1)!.PixelData, Is.EqualTo(new byte[] { 1, 1, 2, 2 }));
+    Assert.That(opened.Frame(0)!.PixelData, Is.EqualTo(new byte[] { 1, 1, 1, 1 }));
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
+    var result = VideoService.Convert(file, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), target, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(target), Is.EqualTo(_Frames(file)));
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
