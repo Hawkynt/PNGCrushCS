@@ -6123,3 +6123,7 @@ Container-only support reuses the MOV atom and sample-table reader. The April 20
 ## Amuse Graphics Movie (AGM0–AGM7)
 
 Source: FFmpeg's LGPL-2.1-or-later AGM decoder (Paul B Mahol) and JPEG Annex K quantization tables. See [the packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Agm/SPEC.md) and attribution beside the implementation. The existing integer simple IDCT and zigzag scan are reused. The legacy AGM0/AGM1 Huffman wrapper has no implementation in the reference and is refused. AGM4 is written as independent lossless BGR24 key pictures. Constructed vectors cover raw, DCT bias, cropping, inter reference state and invalid input; the encoder oracle compares AVI-decoded BGR bytes with FFmpeg. Vendor-produced corpus and full variant interoperability remain unmeasured.
+
+## Guts'n'Garters ANI
+
+Rung 4: [MultimediaWiki GnG ANI](https://wiki.multimedia.cx/index.php/GnG_ANI) and [GnG 15](https://wiki.multimedia.cx/index.php/GnG_15). No compatible implementation located; [NihAV 0.6.0](https://nihav.org/game_tool.html) is GPL-3.0 and its release archive could not be retrieved. No source was converted. Constructed ANI vectors exercise multiple sets, independent palettes, packet seeking and bounds checking. No independent decode or performance measurements are claimed. See [FORMAT.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/GngAni/FORMAT.md) for all assumptions and refusals.
