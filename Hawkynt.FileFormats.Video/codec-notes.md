@@ -6236,3 +6236,7 @@ The synthetic unit fixtures wrap interleaved AVC/AAC tags, test composition offs
 ### ImagePower Motion JPEG 2000 (IPJ2)
 
 FFmpeg RIFF and MPlayer identify IPJ2 as JPEG 2000; the implementation reuses the existing managed T.800 image codec. The vendor DLL is archived but has not been run. The independent FFmpeg AVI raster comparison is scripted in `EncoderOracleTests`; no measured result is claimed yet. See [the bounded packet profile](Codecs/IPJ2.md) for provenance and refusals.
+
+## Emblaze EV2 (`Emblaze`, `.ev2`) container
+
+Sourcing rung 4: independent implementation of the [MultimediaWiki layout](https://wiki.multimedia.cx/index.php?title=Emblaze&oldid=15537); no compatible demuxer source located. The [archive](https://samples.ffmpeg.org/internets/emblaze/) lists EV2 files and original playback binaries, but binary retrieval was unavailable. Constructed packet tests cover timing, flags, alternating streams, detection and bounds. No real-file or FFmpeg comparison was performed. EV2 output is intentionally unsupported per issue #1436. See [format specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Emblaze/FORMAT.md).
