@@ -13755,3 +13755,7 @@ Implements `IVideoContainerWriter<UsmWriter>` for packet-copy fixtures (`Create`
 ### Namespace `FileFormat.Dsicin`
 
 `DsicinContainer` implements `IVideoContainerReader<DsicinContainer>`; `DsicinWriter` implements `IVideoContainerWriter<DsicinWriter>`. Registry ID: `Dsicin`, extension `.cin`. See [packet framing specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Dsicin/SPEC.md). Codec tags `DSIV` and `DSIA` carry opaque data; native codec decoding and sample-corpus validation are not established.
+
+### Delphine Software CIN video
+
+`FileFormat.Codecs.DelphineCinVideoDecoder` implements `IVideoCodecDecoder<DelphineCinVideoDecoder>` (PAL8, seven bitmap modes, persistent RGB palette, additive delta). `FileFormat.Codecs.DelphineCinVideoEncoder` implements `IVideoCodecEncoder<DelphineCinVideoEncoder>` (independent mode-9 packets). Both use the internal tag `DSIV` and codec id `dsicinvideo`. See [packet specification](Codecs/DelphineCin/SPEC.md); native container support is separate (#1236). External measurements pending.

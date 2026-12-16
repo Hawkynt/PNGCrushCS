@@ -6873,3 +6873,7 @@ External conformance: `DataEastSegaCdOracleTests` and `EncoderOracleTests.DataEa
 ## Delphine CIN (#1236)
 
 Container framing adapted from FFmpeg `libavformat/dsicin.c` (LGPL-2.1-or-later, rung 1). Synthetic sequential/indexed palette and DPCM packet vectors cover demux and packet-copy mux; an FFmpeg RGB24 fixture test is provided but no oracle result is claimed yet. Native DSIV/DSIA decoding, sample-corpus comparisons and viewer playback are unverified. Stereo is refused because FFmpeg rejects it. No external runtime dependency was added.
+
+## Delphine Software CIN video (DSIV / dsicinvideo)
+
+Rung 1: Gregory Montoir's LGPL-2.1-or-later FFmpeg dsicinvideo.c, source blob 7001a195e2e97930e3602f9571f02bc4d1c55d1d. Packet framing follows dsicin.c; MultimediaWiki corroborates the seven frame modes. See [the specification](Codecs/DelphineCin/SPEC.md) for mode semantics and strict operand bounds. The encoder writes independent full-palette RLE pictures without quantisation. Synthetic vectors cover every mode; external FFmpeg encoder comparison is defined but not yet measured. LOGO-partial.CIN, LOGO.CIN and INTRO.CIN corpus comparisons, native container/viewer integration (#1236), and performance measurements remain outstanding. No native FourCC exists; DSIV is a package-internal tag.

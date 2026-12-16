@@ -1,0 +1,21 @@
+Delphine Software International CIN video decoder
+Copyright (c) 2006 Gregory Montoir (cyx@users.sourceforge.net)
+
+Adapted from FFmpeg libavcodec/dsicinvideo.c:
+https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/dsicinvideo.c
+Source blob: 7001a195e2e97930e3602f9571f02bc4d1c55d1d
+Packet layout reference: https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/dsicin.c
+
+FFmpeg is free software; you can redistribute it and/or
+modify it under the terms of the GNU Lesser General Public
+License as published by the Free Software Foundation; either
+version 2.1 of the License, or (at your option) any later version.
+
+FFmpeg is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+Lesser General Public License for more details.
+
+This adaptation is distributed under LGPL-3.0-or-later with PNGCrushCS.
+License: https://www.gnu.org/licenses/lgpl-3.0.html
+Original license: https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
