@@ -13,7 +13,7 @@ public static class GifReader {
   /// <summary>Decodes standalone GIF image data (minimum code size and terminated subblocks)
   /// into exactly the requested number of indices, without padding or truncating the output.</summary>
   /// <exception cref="InvalidDataException">Malformed LZW data or an unexpected raster length.</exception>
-  public static byte[] DecodeLzwIndices(ReadOnlySpan<byte> data, int expectedPixelCount) {
+  internal static byte[] DecodeLzwIndices(ReadOnlySpan<byte> data, int expectedPixelCount) {
     if (expectedPixelCount < 0)
       throw new ArgumentOutOfRangeException(nameof(expectedPixelCount));
 
