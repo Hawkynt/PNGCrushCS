@@ -438,9 +438,19 @@ public static class VideoFormatRegistry {
       : streams.FirstOrDefault(s => s.Kind == MediaStreamKind.Video)
         ?? throw new InvalidDataException("The file contains no video stream.");
 
+    if (entry.Format == VideoFormat.Lfd && stream.Kind == MediaStreamKind.Video)
+      return _DecodeLfdPreview(data, stream.Index);
+
     return VideoIO.Decode(entry.ReadStreamPackets(data, stream.Index), stream, CreateDecoder);
   }
 
+
+  private static IEnumerable<DecodedFrame> _DecodeLfdPreview(byte[] data, int index) {
+    var container = FileFormat.Lfd.LfdContainer.FromBytes(data);
+    long tick = 0;
+    foreach (var image in FileFormat.Lfd.LfdFilmRenderer.RenderPreview(container, index))
+      yield return new(image, index, tick++);
+  }
 
   /// <summary>Picks the container an opened file belongs to, by its bytes and — failing that — its name.</summary>
   /// <remarks>
