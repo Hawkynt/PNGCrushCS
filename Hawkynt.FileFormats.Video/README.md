@@ -124,7 +124,7 @@ the size that went in.
 
 Luo CCTV DAT is deliberately read-only: the documented layout carries H.264 camera packets but defines no audio framing, DTS, duration, recorder metadata or on-disk seek index. The reader scans record boundaries to recover after damage; writing proprietary recordings and real-sample decoder coverage remain unverified.
 
-C93 supports indexed video packet copy, frame-local palettes and opaque complete VOC chunks. PCM sub-block demux and sample-clock timing are not implemented; real samples, external interoperability and viewer playback are unverified. Pixel coding is tracked separately in #1292.
+C93 supports indexed video packet copy, frame-local palettes and native single-block VOC PCM (type 1, type 8+1 and type 9), with sample-clock timestamps and original VOC framing for remux. Other VOC layouts (continuation, multiple sound blocks, ADPCM, silence, markers, loops or changing format) remain opaque complete chunks; real samples, external interoperability and viewer playback are unverified. Pixel coding is tracked separately in #1292.
 
 ### Codec support
 
