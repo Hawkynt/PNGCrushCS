@@ -142,4 +142,58 @@ public sealed class SwfContainerTests {
       Assert.That(packet.ContainerPrivateData.ToArray(), Is.EqualTo(prefix));
     });
   }
+
+  [Test]
+  [Category("Unit")]
+  public void NestedStreamingSoundDoesNotReplaceRootSound() {
+    byte[] body = [
+      0x08, 0, 0, 25, 1, 0,
+      0x44, 0x0B, 0x0E, 0x3E, 1, 0,
+      0xD2, 0x09, 9, 0, 1, 0,
+      0x44, 0x0B, 0x0E, 0x3E, 1, 0,
+      0xC2, 0x04, 3, 4,
+      0x40, 0, 0, 0,
+      0xC2, 0x04, 1, 2,
+      0x40, 0, 0, 0,
+    ];
+    var movie = SwfContainer.FromBytes(_Wrap(body));
+    Assert.That(SwfContainer.Streams(movie).Count, Is.EqualTo(2));
+    var packets = SwfContainer.ReadPackets(movie).ToArray();
+    Assert.That(packets.Select(p => p.StreamIndex), Is.EqualTo(new[] { 1, 0 }));
+    Assert.That(packets.Select(p => p.Data.ToArray()), Is.EqualTo(new byte[][] { [3, 4], [1, 2] }));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void EventSoundPreservesSampleCountAndPayload() {
+    byte[] body = [
+      0x08, 0, 0, 25, 1, 0,
+      0x89, 0x03, 7, 0, 0x3E, 1, 0, 0, 0, 0x12, 0x34,
+      0x40, 0, 0, 0,
+    ];
+    var movie = SwfContainer.FromBytes(_Wrap(body));
+    var packet = SwfContainer.ReadPackets(movie).Single();
+    Assert.That(packet.Duration, Is.EqualTo(1));
+    Assert.That(packet.Data.ToArray(), Is.EqualTo(new byte[] { 0x12, 0x34 }));
+    var copy = SwfContainer.FromBytes(VideoIO.Mux<SwfWriter>(SwfContainer.Streams(movie), [packet]));
+    Assert.That(SwfContainer.ReadPackets(copy).Single().Data.ToArray(), Is.EqualTo(packet.Data.ToArray()));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void XmpMetadataSurvivesPacketCopy() {
+    var movie = SwfContainer.FromBytes(_Movie());
+    var metadata = new VideoMetadata { TextEntries = [new("SWF:XMP", "<x:xmpmeta xmlns:x='adobe:ns:meta/'/>")] };
+    var copy = SwfContainer.FromBytes(VideoIO.Mux<SwfWriter>(SwfContainer.Streams(movie), SwfContainer.ReadPackets(movie), metadata));
+    Assert.That(SwfContainer.Metadata(copy).TextEntries, Is.EqualTo(metadata.TextEntries));
+  }
+
+  private static byte[] _Wrap(byte[] body) {
+    var file = new byte[8 + body.Length];
+    "FWS"u8.CopyTo(file);
+    file[3] = 9;
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(4), (uint)file.Length);
+    body.CopyTo(file, 8);
+    return file;
+  }
 }
