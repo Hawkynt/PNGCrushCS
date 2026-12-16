@@ -73,11 +73,11 @@ public sealed class CastlesMVideoEncoderTests {
     Assert.That(encoder.TryEncode(new RawImage {
       Width = 4, Height = 2, Format = PixelFormat.Rgb24, PixelData = new byte[24],
     }, null, out _), Is.True, "An RGB picture whose grayscale conversion is exactly black is representable.");
-    var red = new byte[24];
-    for (var i = 0; i < red.Length; i += 3)
-      red[i + 2] = byte.MaxValue;
+    var blue = new byte[24];
+    for (var i = 0; i < blue.Length; i += 3)
+      blue[i + 2] = byte.MaxValue;
     Assert.Throws<InvalidDataException>(() => encoder.TryEncode(new RawImage {
-      Width = 4, Height = 2, Format = PixelFormat.Rgb24, PixelData = red,
+      Width = 4, Height = 2, Format = PixelFormat.Rgb24, PixelData = blue,
     }, null, out _));
   }
 }

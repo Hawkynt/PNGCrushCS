@@ -39,6 +39,25 @@ public sealed class CastlesMVideoDecoderTests {
   }
 
   [Test]
+  public void TilesAreTraversedLeftToRightThenTopToBottom() {
+    var decoder = CastlesMVideoDecoder.Create(_Stream(4, 4));
+    Assert.That(decoder.TryDecode(new(0, new byte[] { 0x40, 0x55, 0x6a, 0x7f }), out var frame), Is.True);
+    Assert.That(frame.PixelData, Is.EqualTo(new byte[] {
+      255, 255, 170, 170,
+      255, 255, 170, 170,
+      85, 85, 0, 0,
+      85, 85, 0, 0,
+    }));
+  }
+
+  [Test]
+  public void SkipCannotAdvanceBeyondThePreviousPicture() {
+    var decoder = CastlesMVideoDecoder.Create(_Stream());
+    decoder.TryDecode(new(0, new byte[] { 0x40, 0x40 }), out _);
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, new byte[] { 0x83 }), out _));
+  }
+
+  [Test]
   public void PositiveSkipCarriesTheSameTileFromThePreviousPicture() {
     var decoder = CastlesMVideoDecoder.Create(_Stream());
     decoder.TryDecode(new(0, new byte[] { 0x40, 0x7f }), out _);
