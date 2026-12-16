@@ -61,7 +61,7 @@ public sealed class SwfContainer : IVideoContainerReader<SwfContainer> {
             FrameRate = new(this._rate, 256), ContainerPrivateData = data.Slice(8, 1),
           });
           break;
-        case 18 or 45 when data.Length >= 4:
+        case 18 or 45 when data.Length >= 4 && (data.Span[1] >> 4 != 2 || data.Length >= 6):
           var flags = data.Span[1];
           var rate = (flags >> 2 & 3) switch { 0 => 5512, 1 => 11025, 2 => 22050, _ => 44100 };
           this._audioHeads.Add(tag.Offset, this._streams.Count);
@@ -159,7 +159,19 @@ public sealed class SwfContainer : IVideoContainerReader<SwfContainer> {
             throw new InvalidDataException("SWF VideoFrame references an undeclared video character.");
           var frame = _U16(data, 2);
           var payload = data[4..];
-          yield return new(index, payload, frame, frame, 1, _IsKey(this._streams[index].Handler.Value, payload, frame));
+          var video = this._streams[index];
+          ReadOnlyMemory<byte> framing = default;
+          // FFmpeg and some Flash encoders use the FLV frame-type/codec byte for Screen Video.
+          // The published SWF structure has no such byte, so recognize raw grid geometry first.
+          if (video.Handler.Value == 3 && !payload.IsEmpty
+              && (payload.Span[0] & 15) == 3 && (payload.Span[0] >> 4) is 1 or 2
+              && !_ScreenGeometry(payload, video)) {
+            framing = payload[..1];
+            payload = payload[1..];
+          }
+          yield return new(index, payload, frame, frame, 1,
+            framing.IsEmpty ? _IsKey(video.Handler.Value, payload, frame) : (framing.Span[0] >> 4) == 1,
+            ContainerPrivateData: framing);
           break;
         case 18 or 45:
           if (!this._audioHeads.TryGetValue(tag.Offset, out audio))
@@ -193,7 +205,8 @@ public sealed class SwfContainer : IVideoContainerReader<SwfContainer> {
           if (size > data.Length - start)
             throw new InvalidDataException("SWF JPEG image length exceeds its tag.");
           var image = data.Slice(start, (int)size);
-          if (image.Span.StartsWith(new byte[] { 0xFF, 0xD9, 0xFF, 0xD8 }))
+          if (image.Span.StartsWith(new byte[] { 0xFF, 0xD9, 0xFF, 0xD8 })
+              || image.Span.StartsWith(new byte[] { 0xFF, 0xD8, 0xFF, 0xD9 }))
             image = image[4..];
           if (!image.Span.StartsWith(new byte[] { 0xFF, 0xD8 }))
             throw new NotSupportedException("SWF JPEG tag contains a non-JPEG bitmap.");
@@ -239,8 +252,9 @@ public sealed class SwfContainer : IVideoContainerReader<SwfContainer> {
   };
 
   internal static CodecTag _AudioCodec(byte flags) => (flags >> 4) switch {
-    0 or 3 => new((flags & 2) == 0 ? 1u : 1u),
-    1 => CodecTag.FromCharacters("ASWF"), 2 => new(0x55),
+    0 => new(0), // Native-endian PCM (endianness is not specified by the file).
+    3 => CodecTag.FromCharacters((flags & 2) == 0 ? "raw " : "sowt"),
+    1 => new(1), 2 or 14 => CodecTag.FromCharacters(".mp3"),
     _ => new((uint)(flags >> 4)),
   };
 
@@ -248,8 +262,50 @@ public sealed class SwfContainer : IVideoContainerReader<SwfContainer> {
     if (data.IsEmpty)
       return false;
     return codec switch {
-      4 or 5 => (data.Span[0] & 0x80) == 0,
+      2 => _SparkKey(data.Span),
+      3 => _ScreenKey(data.Span),
+      4 => (data.Span[0] & 0x80) == 0,
+      5 => data.Length > 3 && (data.Span[3] & 0x80) == 0,
       _ => frame == 0,
     };
+  }
+  private static bool _ScreenGeometry(ReadOnlyMemory<byte> data, MediaStreamInfo stream)
+    => data.Length >= 4
+       && (BinaryPrimitives.ReadUInt16BigEndian(data.Span) & 4095) == stream.Width
+       && (BinaryPrimitives.ReadUInt16BigEndian(data.Span[2..]) & 4095) == stream.Height;
+
+  private static bool _ScreenKey(ReadOnlySpan<byte> data) {
+    if (data.Length < 4)
+      return false;
+    var width = BinaryPrimitives.ReadUInt16BigEndian(data) & 4095;
+    var height = BinaryPrimitives.ReadUInt16BigEndian(data[2..]) & 4095;
+    if (width == 0 || height == 0)
+      return false;
+    var cellWidth = ((data[0] >> 4) + 1) * 16;
+    var cellHeight = ((data[2] >> 4) + 1) * 16;
+    var cells = ((width + cellWidth - 1) / cellWidth) * ((height + cellHeight - 1) / cellHeight);
+    var at = 4;
+    for (var i = 0; i < cells; ++i) {
+      if (at > data.Length - 2)
+        return false;
+      var length = BinaryPrimitives.ReadUInt16BigEndian(data[at..]);
+      at += 2;
+      if (length == 0 || length > data.Length - at)
+        return false;
+      at += length;
+    }
+    return true;
+  }
+
+  private static bool _SparkKey(ReadOnlySpan<byte> data) {
+    // PSC (17), version (5), temporal reference (8), size code (3), optional dimensions,
+    // then the two-bit picture type; zero is intra.
+    if (data.Length < 5 || data[0] != 0 || data[1] != 0 || (data[2] & 0x80) == 0)
+      return false;
+    var format = (data[3] & 3) << 1 | data[4] >> 7;
+    var bit = 33 + (format == 0 ? 16 : format == 1 ? 32 : 0);
+    return bit + 2 <= data.Length * 8L
+      && ((data[bit / 8] >> (7 - bit % 8)) & 1) == 0
+      && ((data[(bit + 1) / 8] >> (7 - (bit + 1) % 8)) & 1) == 0;
   }
 }
