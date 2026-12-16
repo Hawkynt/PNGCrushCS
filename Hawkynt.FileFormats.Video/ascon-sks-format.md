@@ -33,3 +33,7 @@ The documentation does not specify byte order, offset origin or precisely what t
 ## Validation still required
 
 Obtain game/demo SKS samples and run `na_game_tool -f sks input.sks output.avi`. Verify byte order, offsets, total-size convention, frame timing, decoded chroma and RGB output. Confirm whether any undocumented metadata exists; palette/audio cases in issue #1196 have no representation in the available layout. Check the fixture writer against the oracle before claiming game compatibility. Synthetic fixtures are not oracle evidence.
+
+The optional `EncoderOracleTests.SksNativePacketFixtureDecodesInNihav` test uses `NA_GAME_TOOL` (the path to the executable) and FFmpeg. Set `SKS_SAMPLE_DIR` to a directory of original SKS files to additionally run `SksRealSamplesDecodeEveryPictureInNihav`. It checks each file's declared geometry, frame rate and frame count, and compares every decoded RGB24 picture against the oracle without silently resizing pictures. Both tests are inconclusive when the required tools or corpus are unavailable; they are not claims of successful conformance.
+
+Potential sample acquisition: the [Patrician III Steam depot listing](https://steamdb.info/depot/33571/) identifies original files under `Videos/`, including a small `schatz.sks` candidate. The listing is not the sample corpus itself; no file bytes have been inspected or compared. Use legally obtained game assets locally rather than redistributing them.
