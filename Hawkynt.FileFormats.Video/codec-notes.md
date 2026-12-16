@@ -6129,3 +6129,8 @@ Container-only support reuses the MOV atom and sample-table reader. The April 20
 ## Amuse Graphics Movie (AGM0–AGM7)
 
 Source: FFmpeg's LGPL-2.1-or-later AGM decoder (Paul B Mahol) and JPEG Annex K quantization tables. See [the packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Agm/SPEC.md) and attribution beside the implementation. The existing integer simple IDCT and zigzag scan are reused. The legacy AGM0/AGM1 Huffman wrapper has no implementation in the reference and is refused. AGM4 is written as independent lossless BGR24 key pictures. Constructed vectors cover raw, DCT bias, cropping, inter reference state and invalid input; the encoder oracle compares AVI-decoded BGR bytes with FFmpeg. Vendor-produced corpus and full variant interoperability remain unmeasured.
+
+
+## JAM video (#1297)
+
+Public framing and LZSS description: https://wiki.multimedia.cx/index.php/JAM ; corroborating reverse-engineering notes: https://codecs.multimedia.cx/2022/09/looking-at-some-fmv-formats/ . GPL DarkPlaces playback and GPL-3.0 NihAV are behavioral references only (rung 2); no external implementation code copied. Public corpus: https://sembiance.com/fileFormatSamples/video/jamVideo/ . Constructed tests cover chunk order, metadata, truncation, packet-copy remux, RGB output of three picture modes and invalid differential references. No independent execution or real-sample measurement yet. Full palette updates are supported; partial/compressed palettes and control semantics remain unverified. A conventional 15 fps is assumed, not stored. Writer is packet-copy only; oracle None until verified. See Formats/Jam/SPEC.md.
