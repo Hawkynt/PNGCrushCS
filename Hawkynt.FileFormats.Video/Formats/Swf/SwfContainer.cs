@@ -104,8 +104,15 @@ public sealed class SwfContainer : IVideoContainerReader<SwfContainer> {
     var size = (int)length - 8;
     if (data[0] == 'F')
       return new(data.AsMemory(8, Math.Min(size, data.Length - 8)));
-    if (data[0] == 'Z')
-      throw new NotSupportedException("SWF ZWS LZMA compression is not implemented.");
+    if (data[0] == 'Z') {
+      if (data.Length < 17 || data[3] < 13)
+        throw new InvalidDataException("Incomplete or invalid SWF ZWS header.");
+      var compressedLength = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(8));
+      // Adobe-era encoders have used lengths both including and excluding the property bytes.
+      if (compressedLength != data.Length - 17 && compressedLength != data.Length - 12)
+        throw new InvalidDataException("SWF ZWS compressed length does not match the file.");
+      return new(SwfLzma.Decode(data.AsMemory(17), data.AsSpan(12, 5), size));
+    }
     using var input = new MemoryStream(data, 8, data.Length - 8, writable: false);
     using var zlib = new ZLibStream(input, CompressionMode.Decompress);
     // Grow only as bytes are actually decompressed; never allocate the claimed size upfront.
