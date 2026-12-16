@@ -6,14 +6,14 @@ AMV is an intra-only, lossy 8-bit baseline JPEG scan with 4:2:0 sampling (Y 2x2,
 
 The encoder uses the same fixed tables, without Huffman optimisation, flips the input and removes the ordinary JPEG headers. The decoder reconstructs those headers and flips the reconstructed image. Both use the existing managed JPEG implementation. A zero-length packet produces no new picture; each nonempty packet is independently seekable. Reject bad geometry, incomplete markers and non-stuffed FF bytes inside the scan. Bound geometry to 4096 x 4096 as a defensive implementation limit; ordinary portable-player sizes and partial MCUs are supported. Non-multiple-of-16 heights are accepted by software but not guaranteed on physical players.
 
-The codec's internal tag is AMV followed by a space, case-insensitive, or textual codec id amv. The RIFF AMV container and IMA AMV audio are separate contracts (#1417); MTV files containing raw RGB565 are not this codec.
+The codec's internal tag is AMV followed by a space, case-insensitive, or textual codec id amv. AVI uses AMVF (FFmpeg libavformat/riff.c); encoding preserves the requested AVI tag. The RIFF AMV container and IMA AMV audio are separate contracts (#1417); MTV files containing raw RGB565 are not this codec.
 
 ## Behaviour
 
 - Given a valid independently coded packet and stream dimensions, when decoded, then the picture has those dimensions and top-down orientation.
 - Given an asymmetric RGB/gray picture, when encoded, then the packet has SOI/EOI but no JPEG headers, is a key frame and retains the timestamp; decoding restores orientation within lossy tolerance.
 - Given partial MCUs or a fresh decoder, when a valid packet is decoded, then it needs no previous frame.
-- Given a malformed packet, when decoded, then it fails rather than reading outside the packet.
+- Given a malformed packet, when decoded, then it fails when marker framing or minimum entropy size is invalid. The shared JPEG reader may conceal damage inside otherwise well-framed entropy data; strict entropy validation is not yet implemented.
 - Given an empty packet, when decoded, then no new picture is emitted.
 
 ## Sources and validation

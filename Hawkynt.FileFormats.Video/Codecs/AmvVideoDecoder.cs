@@ -23,7 +23,7 @@ public sealed class AmvVideoDecoder : IVideoCodecDecoder<AmvVideoDecoder> {
   public static bool Accepts(MediaStreamInfo stream) {
     ArgumentNullException.ThrowIfNull(stream);
     return stream.Kind == MediaStreamKind.Video &&
-      (stream.Codec.EqualsIgnoringCase(AmvJpeg.Tag) || string.Equals(stream.CodecId, "amv", StringComparison.OrdinalIgnoreCase));
+      (stream.Codec.EqualsIgnoringCase(AmvJpeg.Tag) || stream.Codec.EqualsIgnoringCase(AmvJpeg.AviTag) || string.Equals(stream.CodecId, "amv", StringComparison.OrdinalIgnoreCase));
   }
 
   public static AmvVideoDecoder Create(MediaStreamInfo stream) => new(stream);

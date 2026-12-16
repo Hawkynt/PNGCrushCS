@@ -11,6 +11,8 @@ internal static class AmvJpeg {
 
   internal static readonly CodecTag Tag = CodecTag.FromCharacters("AMV ");
 
+  internal static readonly CodecTag AviTag = CodecTag.FromCharacters("AMVF");
+
   // FFmpeg libavcodec/sp5x.h: sp5x_qscale_five_quant_table, index 5 (Q60), in zigzag order.
   private static readonly int[] _LUMA = [
     13, 9, 10, 11, 10, 8, 13, 11, 10, 11, 14, 14, 13, 15, 19, 32,

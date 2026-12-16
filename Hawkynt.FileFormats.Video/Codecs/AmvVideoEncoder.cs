@@ -12,9 +12,10 @@ public sealed class AmvVideoEncoder : IVideoCodecEncoder<AmvVideoEncoder> {
 
   private AmvVideoEncoder(MediaStreamInfo stream) {
     AmvJpeg.ValidateGeometry(stream);
+    var tag = stream.Codec.EqualsIgnoringCase(AmvJpeg.AviTag) ? AmvJpeg.AviTag : AmvJpeg.Tag;
     this._stream = new() {
-      Index = stream.Index, Kind = MediaStreamKind.Video, Codec = AmvJpeg.Tag,
-      Handler = AmvJpeg.Tag, CodecId = "amv", Width = stream.Width, Height = stream.Height,
+      Index = stream.Index, Kind = MediaStreamKind.Video, Codec = tag,
+      Handler = tag, CodecId = "amv", Width = stream.Width, Height = stream.Height,
       TimeBase = stream.TimeBase, FrameRate = stream.FrameRate, DeclaredFrameCount = stream.DeclaredFrameCount,
       Language = stream.Language, Name = stream.Name,
     };
@@ -22,6 +23,7 @@ public sealed class AmvVideoEncoder : IVideoCodecEncoder<AmvVideoEncoder> {
 
   public static string CodecName => AmvVideoDecoder.CodecName;
   public static CodecTag Codec => AmvJpeg.Tag;
+  public static bool Accepts(MediaStreamInfo stream) => AmvVideoDecoder.Accepts(stream);
   public static AmvVideoEncoder Create(MediaStreamInfo stream) => new(stream);
   public MediaStreamInfo DescribeStream() => this._stream;
 
