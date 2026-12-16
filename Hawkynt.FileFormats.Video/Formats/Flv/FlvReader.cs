@@ -122,10 +122,10 @@ public static class FlvReader {
 
   internal static FlvContainer FromHdsBytes(byte[] data) => _Parse(data, includeTimedData: true);
 
-  private static FlvContainer _Parse(byte[] data, bool includeTimedData = false) => FromEmbeddedFlv(data, 0);
+  private static FlvContainer _Parse(byte[] data, bool includeTimedData = false) => FromEmbeddedFlv(data, 0, includeTimedData);
 
   // KUX stores the FLV header later in the file but keeps the tag offset absolute.
-  internal static FlvContainer FromEmbeddedFlv(byte[] data, int headerOffset) {
+  internal static FlvContainer FromEmbeddedFlv(byte[] data, int headerOffset, bool includeTimedData = false) {
     if (headerOffset < 0 || headerOffset > data.Length - _HEADER_SIZE)
       throw new InvalidDataException("Data is too small to be a valid FLV file.");
 
