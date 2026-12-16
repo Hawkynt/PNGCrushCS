@@ -31,6 +31,16 @@ The index also exposes direct random access via `ReadPacketAt`. It validates the
 
 An opt-in `EncoderOracleTests.GunmetalSbvRemuxPreservesAllOraclePictures` test reads a real clip named by the `SBV_SAMPLE` environment variable. It invokes `NIHAV_GAME_TOOL` (or `na_game_tool` on PATH) for original and remuxed clips, then compares their AVI outputs as RGB24 using the existing FFmpeg test helper. The test is inconclusive without the required sample/tools; it does not verify a decoder in this library.
 
+## Wavelet picture boundary (not implemented)
+
+The published description identifies the following codec requirements, distinct from container framing:
+
+- Independent pictures use three planes with 4:2:0 chroma sampling, and three wavelet levels per plane.
+- The coarsest coefficients are byte samples normalized to a range declared by two 32-bit values. The remaining levels use 4×4 or 8×8 coefficient blocks, zero runs and variable-width quantized nonzero coefficients; the inverse transform is the conventional 5/3 lifting transform.
+- Reconstruction uses a Y-like plane with two color differences. In the published fixed-point reconstruction, red is (Y + Cr + 8) >> 4, green is (Y - Cr - Cb + 8) >> 4, and blue is (Y + Cb + 8) >> 4.
+
+Neither public description specifies the complete codeword grammar, sign representation, range reconstruction arithmetic, block/subband ordering and padding rules, or all edge handling. Those must be established from the reference tool and real samples before registering a decoder. The container's synthetic test payloads do not establish any of these details. The NihAV 0.6.0 archive download was retried and remained unavailable. The viewer must refuse picture playback cleanly while the codec is unregistered; a test documents that interim behavior, not end-to-end playback support.
+
 ## Remaining verification
 
 Confirm offset origin, integer interpretation, timestamp semantics, final-frame extent and wavelet bit syntax using a real file and NihAV. Test decoded RGB and viewer playback/convert once a decoder exists. Palette/audio tests are not applicable to the documented single-video-stream layout; do not invent tracks. No captured oracle results yet.

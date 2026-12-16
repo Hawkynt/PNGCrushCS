@@ -49,6 +49,25 @@ public sealed class VideoServiceTests {
     => VideoFormatRegistry.DecodeFrames(new FileInfo(file.FullName)).Select(static f => f.Image.ToRgb24()).ToList();
 
   [Test]
+  public void GunmetalSbvWithoutDecoderRefusesPlaybackAndConversionCleanly() {
+    using var scratch = new ScratchFolder("sbv-video");
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.sbv"));
+    // A constructed container with one opaque packet, not an encoded picture.
+    File.WriteAllBytes(file.FullName, [
+      0x53, 0x42, 0x56, 0x30, 0x40, 1, 0, 0, 0xA0, 0, 0, 0, 1, 0, 0, 0,
+      0, 0, 0, 0, 24, 0, 0, 0, 1, 2, 3,
+    ]);
+    var bytes = File.ReadAllBytes(file.FullName);
+    Assert.That(VideoFormatRegistry.Detect(bytes), Is.EqualTo(VideoFormat.Sbv));
+    Assert.That(VideoFormatRegistry.CanDecode(VideoFormatRegistry.ReadStreams(bytes).Single()), Is.False);
+    Assert.That(VideoService.Open(file), Is.Null);
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
+    var result = VideoService.Convert(file, VideoFormat.Avi, null, target, overwrite: false);
+    Assert.That(result.Succeeded, Is.False);
+    Assert.That(File.Exists(target.FullName), Is.False);
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
