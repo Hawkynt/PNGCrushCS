@@ -6129,3 +6129,7 @@ Container-only support reuses the MOV atom and sample-table reader. The April 20
 ## Amuse Graphics Movie (AGM0–AGM7)
 
 Source: FFmpeg's LGPL-2.1-or-later AGM decoder (Paul B Mahol) and JPEG Annex K quantization tables. See [the packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Agm/SPEC.md) and attribution beside the implementation. The existing integer simple IDCT and zigzag scan are reused. The legacy AGM0/AGM1 Huffman wrapper has no implementation in the reference and is refused. AGM4 is written as independent lossless BGR24 key pictures. Constructed vectors cover raw, DCT bias, cropping, inter reference state and invalid input; the encoder oracle compares AVI-decoded BGR bytes with FFmpeg. Vendor-produced corpus and full variant interoperability remain unmeasured.
+
+## Kega Game Video (KGV1)
+
+Sourcing rung 1: Daniel Verkamp's LGPL-2.1-or-later FFmpeg `kgv1dec.c`, corroborated by the MultimediaWiki Kega Video packet description. See [the bitstream specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Kgv1.md). Unit vectors exercise each opcode; the AVI encoder test compares packed RGB555 words against FFmpeg. The optional `KGV1_SAMPLES` conformance test covers `kgv1.avi` and `strider-attract-mountain.avi` from the public sample directory. No real-sample measurement or speed result is claimed before execution. Corrupt packets are rejected instead of concealed; RGB24 is quantized on encode, and native five-bit samples are preserved exactly.

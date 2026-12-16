@@ -157,6 +157,49 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  [Test]
+  [Category("ExternalTool")]
+  public void Kgv1AviReturnsEveryNativeRgb555SampleThroughFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    const int width = 32, height = 16, frames = 3;
+    var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("KGV1"),
+      Width = width, Height = height, FrameRate = new(25, 1), TimeBase = new(1, 25),
+    });
+    var packets = new List<CodedPacket>();
+    var expected = new List<byte>();
+    var rgb = new byte[width * height * 3];
+    for (var f = 0; f < frames; ++f) {
+      for (var i = 0; i < width * height; ++i) {
+        var r = (i / 12 + (f == 2 ? 1 : 0)) & 31;
+        var g = (i / 12 * 3) & 31;
+        var b = (i / 12 * 7) & 31;
+        var word = (r << 10) | (g << 5) | b;
+        expected.Add((byte)word);
+        expected.Add((byte)(word >> 8));
+        rgb[3 * i] = (byte)((r << 3) | (r >> 2));
+        rgb[3 * i + 1] = (byte)((g << 3) | (g >> 2));
+        rgb[3 * i + 2] = (byte)((b << 3) | (b >> 2));
+      }
+
+      Assert.That(encoder.TryEncode(new RawImage {
+        Width = width, Height = height, Format = PixelFormat.Rgb24, PixelData = rgb,
+      }, f, out var packet), Is.True);
+      packets.Add(packet);
+    }
+
+    var directory = Directory.CreateTempSubdirectory("kgv1");
+    try {
+      var path = Path.Combine(directory.FullName, "clip.avi");
+      File.WriteAllBytes(path, VideoIO.Mux<AviWriter>([encoder.DescribeStream()], packets));
+      var (decoded, output, pictures) = FFmpegOracle.TryDecodePicturesAs(path, width, height, frames, "rgb555le", width * height * 2);
+      Assert.That(decoded, Is.True, output);
+      Assert.That(pictures, Is.EqualTo(expected.ToArray()));
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
   private static IEnumerable<TestCaseData> Claims() {
     var claims = VideoFormatRegistry.AllEncoders
       .Where(static encoder => encoder.VerifiedBy.Length != 0)
