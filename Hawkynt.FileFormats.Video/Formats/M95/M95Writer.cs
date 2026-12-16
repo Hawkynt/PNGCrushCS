@@ -41,6 +41,8 @@ public sealed class M95Writer : IVideoContainerWriter<M95Writer> {
     this._output.Position = M95Container.IndexSize;
   }
 
+  public static bool SupportsPacketCodecPrivateData => true;
+
   public static string PrimaryExtension => ".m95";
   public static string[] FileExtensions => [".m95"];
 
