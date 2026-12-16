@@ -10,6 +10,7 @@ namespace FileFormat.Fla;
 public sealed class FlaWriter : IVideoContainerWriter<FlaWriter> {
 
   private readonly MemoryStream _output = new();
+  private readonly bool _standardGeometry;
   private uint _frameCount;
   private bool _finished;
 
@@ -50,6 +51,7 @@ public sealed class FlaWriter : IVideoContainerWriter<FlaWriter> {
         throw new InvalidDataException("FLA source header does not match the stream declaration.");
     }
 
+    this._standardGeometry = stream.Width == 320 && stream.Height == 200;
     this._output.Write(header);
   }
 
@@ -75,7 +77,7 @@ public sealed class FlaWriter : IVideoContainerWriter<FlaWriter> {
     if (packet.ContainerPrivateData.Length != 2)
       throw new InvalidDataException("FLA packets require the two original opcode-count and alignment bytes.");
 
-    FlaContainer.ValidateOpcodes(packet.Data.Span, packet.ContainerPrivateData.Span[0]);
+    FlaContainer.ValidateOpcodes(packet.Data.Span, packet.ContainerPrivateData.Span[0], this._standardGeometry);
     Span<byte> header = stackalloc byte[FlaContainer.FrameHeaderSize];
     packet.ContainerPrivateData.Span.CopyTo(header);
     BinaryPrimitives.WriteUInt32LittleEndian(header[2..], (uint)packet.Data.Length);

@@ -2,6 +2,7 @@ using System;
 using System.Buffers.Binary;
 using System.IO;
 using FileFormat.Core;
+using FileFormat.Fla;
 
 namespace FileFormat.Codecs;
 
@@ -57,13 +58,13 @@ public sealed class FlaVideoDecoder : IVideoCodecDecoder<FlaVideoDecoder> {
           var rows = BinaryPrimitives.ReadUInt16LittleEndian(body[2..]);
           if (first + rows > _HEIGHT)
             throw new InvalidDataException("FLA delta exceeds the picture height.");
-          this._DecodeRows(body[4..], first, rows, delta: true);
+          FlaPictureRows.Process(body[4..], this._pixels, _WIDTH, first, rows, delta: true);
           break;
         case 7:
           this._pixels.AsSpan().Clear();
           break;
         case 8:
-          this._DecodeRows(body, 0, _HEIGHT, delta: false);
+          FlaPictureRows.Process(body, this._pixels, _WIDTH, 0, _HEIGHT, delta: false);
           break;
         case 9 or 16:
           if (body.Length < this._pixels.Length)
@@ -96,40 +97,4 @@ public sealed class FlaVideoDecoder : IVideoCodecDecoder<FlaVideoDecoder> {
     body.Slice(4, 3 * count).CopyTo(this._palette.AsSpan(3 * first));
   }
 
-  private void _DecodeRows(ReadOnlySpan<byte> source, int first, int rows, bool delta) {
-    for (var y = first; y < first + rows; ++y) {
-      var row = this._pixels.AsSpan(y * _WIDTH, _WIDTH);
-      var blocks = _ReadByte(ref source);
-      var x = 0;
-      for (var block = 0; block < blocks; ++block) {
-        if (delta)
-          x += _ReadByte(ref source);
-
-        var signedLength = (int)unchecked((sbyte)_ReadByte(ref source));
-        var literal = delta ? signedLength >= 0 : signedLength < 0;
-        var length = Math.Abs(signedLength);
-        if (x > row.Length || length > row.Length - x)
-          throw new InvalidDataException("FLA run exceeds its scanline.");
-
-        var destination = row.Slice(x, length);
-        if (literal) {
-          if (length > source.Length)
-            throw new InvalidDataException("Truncated FLA literal run.");
-          source[..length].CopyTo(destination);
-          source = source[length..];
-        } else
-          destination.Fill(_ReadByte(ref source));
-
-        x += length;
-      }
-    }
-  }
-
-  private static byte _ReadByte(ref ReadOnlySpan<byte> source) {
-    if (source.IsEmpty)
-      throw new InvalidDataException("Truncated FLA scanline.");
-    var value = source[0];
-    source = source[1..];
-    return value;
-  }
 }

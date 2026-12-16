@@ -90,7 +90,9 @@ public sealed class FlaContainer : IVideoContainerReader<FlaContainer> {
 
       var payload = data.Slice(payloadAt, (int)size);
       var privateData = data.Slice(at, 2);
-      var key = ValidateOpcodes(payload.Span, privateData.Span[0]);
+      var key = ValidateOpcodes(payload.Span, privateData.Span[0],
+        BinaryPrimitives.ReadUInt16LittleEndian(data.Span[12..]) == 320
+        && BinaryPrimitives.ReadUInt16LittleEndian(data.Span[14..]) == 200);
       yield return new(0, payload, frame, frame, 1, key, ContainerPrivateData: privateData);
       at = payloadAt + (int)size;
     }
@@ -110,8 +112,9 @@ public sealed class FlaContainer : IVideoContainerReader<FlaContainer> {
     };
   }
 
-  internal static bool ValidateOpcodes(ReadOnlySpan<byte> payload, int count) {
-    var fullPalette = false;
+  internal static bool ValidateOpcodes(ReadOnlySpan<byte> payload, int count, bool standardGeometry) {
+    Span<bool> paletteCoverage = stackalloc bool[256];
+    paletteCoverage.Clear();
     var independentPicture = false;
     var uncertain = false;
     for (var i = 0; i < count; ++i) {
@@ -132,19 +135,19 @@ public sealed class FlaContainer : IVideoContainerReader<FlaContainer> {
           var first = BinaryPrimitives.ReadUInt16LittleEndian(body[2..]);
           if (first + colors > 256 || body.Length < 4 + 3 * colors)
             throw new InvalidDataException("Invalid FLA palette range or length.");
-          fullPalette |= first == 0 && colors == 256;
+          paletteCoverage.Slice(first, colors).Fill(true);
           break;
-        case 6:
-          uncertain |= !independentPicture;
+        case 2 or 3 or 4 or 5 or 6:
           break;
         case 7:
-          independentPicture = true;
+          independentPicture |= standardGeometry;
           break;
         case 8:
-          // Short rows can depend on the previous picture.
+          if (standardGeometry)
+            independentPicture |= FlaPictureRows.Process(body, Span<byte>.Empty, 320, 0, 200, delta: false);
           break;
         case 9 or 16:
-          independentPicture |= body.Length >= 64000;
+          independentPicture |= standardGeometry && body.Length >= 64000;
           break;
         default:
           uncertain = true;
@@ -154,6 +157,6 @@ public sealed class FlaContainer : IVideoContainerReader<FlaContainer> {
       payload = payload[size..];
     }
 
-    return fullPalette && independentPicture && !uncertain;
+    return !paletteCoverage.Contains(false) && independentPicture && !uncertain;
   }
 }
