@@ -7093,3 +7093,9 @@ Sourcing rung 1: Daniel Verkamp's LGPL-2.1-or-later FFmpeg `kgv1dec.c`, corrobor
 ## Kheops Studio Video (KSV1)
 
 The [dexvert layout](https://github.com/Sembiance/dexvert/blob/a9fe8564c2e0b1aae1631529debc871bd0f6c6e9/bin/vibe2avi/kheopsStudioVideo/kheopsStudioVideo.txt) documents both size modes, XV and AA alignment, APC preload and the measured 200 Hz cadence. Rung 1 (public domain / Unlicense upstream); independently implemented from layout facts, not copied Python. Constructed tests cover these boundaries and metadata; no actual movie or independent decoder has been exercised here. APC packets are opaque, and the explicit issue scope excludes a writer. See [profile and refusals](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Ksv/SPEC.md).
+
+## Klondike Moon VID/SEQ/SFX (#1303)
+
+Public MultimediaWiki layout and April 2025 reverse-engineering report (rung 4); the GPL-3.0 NihAV game-tool archive and sample binaries could not be retrieved. No upstream implementation was copied. Constructed tests cover initial indexed picture, opaque companions, encoded update boundaries and truncation. No independent measurement has been made. Frame grouping, timing, palette changes and sound semantics remain unresolved; no registry or writer claim. See [FORMAT.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/KlondikeMoon/FORMAT.md).
+
+Chunk-local pixel expansion now shares the structural token parser. Constructed vectors cover literal indices, runs of 0 and 255, empty updates, trailing data, truncation and the 64,000-pixel output bound. The destination location is explicit; offset endianness and frame assembly are still unverified. Both the direct sample URLs and the alternate MPlayer sample host failed to deliver the binary data; the reference archive likewise remains inaccessible. No independent output comparison was performed.
