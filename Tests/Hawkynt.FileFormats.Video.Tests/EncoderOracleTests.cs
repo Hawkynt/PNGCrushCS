@@ -257,6 +257,42 @@ public sealed class EncoderOracleTests {
       $"{codecName} says {oracle.DisplayName()} has read what it writes, and it has not: {detail}");
   }
 
+  [Test]
+  [Category("ExternalTool")]
+  public void Agm4AviReturnsEveryBgrSampleUnchanged() {
+    FFmpegOracle.RequireAvailable();
+    const int width = 17, height = 11, frames = 3;
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("AGM4"),
+      Width = width, Height = height, FrameRate = new(25, 1), TimeBase = new(1, 25),
+    };
+    var encoder = VideoFormatRegistry.CreateEncoder(stream);
+    var packets = new List<CodedPacket>();
+    var expected = new List<byte>();
+    var random = new Random(1511);
+    for (var i = 0; i < frames; ++i) {
+      var pixels = new byte[width * height * 3];
+      random.NextBytes(pixels);
+      expected.AddRange(pixels);
+      Assert.That(encoder.TryEncode(new RawImage {
+        Width = width, Height = height, Format = PixelFormat.Bgr24, PixelData = pixels,
+      }, i, out var packet), Is.True);
+      packets.Add(packet);
+    }
+    using var directory = new AgmOracleDirectory();
+    var path = Path.Combine(directory.Path, "agm4.avi");
+    File.WriteAllBytes(path, VideoIO.Mux<AviWriter>([encoder.DescribeStream()], packets));
+    var (decoded, output, pictures) = FFmpegOracle.TryDecodePicturesAs(path, width, height, frames, "bgr24", width * height * 3);
+    Assert.That(decoded, Is.True, output);
+    Assert.That(pictures, Is.EqualTo(expected.ToArray()));
+  }
+
+  private sealed class AgmOracleDirectory : IDisposable {
+    private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("agm-oracle");
+    internal string Path => this._directory.FullName;
+    public void Dispose() => this._directory.Delete(recursive: true);
+  }
+
   private static IEnumerable<TestCaseData> ContainerClaims() {
     var claims = VideoFormatRegistry.AllFormats
       .Where(static format => format.VerifiedBy.Length != 0)
