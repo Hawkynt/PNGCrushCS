@@ -741,7 +741,6 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Argonaut Games BRP video (BVID) | Codec | `.brp` | decode + encode | missing | low | [#1191](https://github.com/Hawkynt/PNGCrushCS/issues/1191) |
 | Beam Software VB Video | Codec | `.vb`, `.son` | decode + encode | missing | low | [#1199](https://github.com/Hawkynt/PNGCrushCS/issues/1199) |
 | Bethesda VID video | Codec | `.vid` | decode + encode | missing | low | [#1201](https://github.com/Hawkynt/PNGCrushCS/issues/1201) |
-| Bitmap Brothers JV video | Codec | `.jv` | decode + encode | missing | low | [#1203](https://github.com/Hawkynt/PNGCrushCS/issues/1203) |
 | CDToons (Broderbund Living Books) | Codec | `.mov` | decode + encode | missing | low | [#1210](https://github.com/Hawkynt/PNGCrushCS/issues/1210) |
 | Cinepak for Sega | Codec | `sega`, `SEGA` | decode + encode | missing | low | [#1215](https://github.com/Hawkynt/PNGCrushCS/issues/1215) |
 | Creature Shock AVS | Codec | `.avs` | decode + encode | missing | low | [#1219](https://github.com/Hawkynt/PNGCrushCS/issues/1219) |
