@@ -101,6 +101,49 @@ public sealed class C93ContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void GivenPcmVoc_WhenDemuxed_ThenSampleClockAndPayloadArePreserved() {
+    var file = _Fixture();
+    // Two complete VOC files in two frames; move the second frame to make room.
+    file.AsSpan(2183, 803).CopyTo(file.AsSpan(2220));
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(2052), 172);
+    _PcmVoc(file.AsSpan(2181), [1, 2, 3]);
+    _PcmVoc(file.AsSpan(2993), [4, 5, 6, 7]);
+    var container = C93Container.FromBytes(file);
+    var streams = C93Container.Streams(container);
+    var audio = C93Container.ReadPackets(container).Where(p => p.StreamIndex == 1).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(streams[1].Codec, Is.EqualTo(new CodecTag(1)));
+      Assert.That(streams[1].SampleRate, Is.EqualTo(10000));
+      Assert.That(streams[1].Channels, Is.EqualTo(1));
+      Assert.That(streams[1].BitsPerSample, Is.EqualTo(8));
+      Assert.That(audio.Select(p => p.Data.ToArray()), Is.EqualTo(new byte[][] { [1, 2, 3], [4, 5, 6, 7] }));
+      Assert.That(audio.Select(p => p.PresentationTimestamp), Is.EqualTo(new long?[] { 0, 3 }));
+      Assert.That(audio.Select(p => p.Duration), Is.EqualTo(new long?[] { 3, 4 }));
+      Assert.That(C93Container.ReadFrame(container, 1).Last().PresentationTimestamp, Is.EqualTo(3));
+    });
+    var remux = VideoIO.Mux<C93Writer>(streams, C93Container.ReadPackets(container));
+    var copy = C93Container.ReadPackets(C93Container.FromBytes(remux)).Where(p => p.StreamIndex == 1).ToArray();
+    Assert.That(copy.Select(p => p.ContainerPrivateData.ToArray()), Is.EqualTo(audio.Select(p => p.ContainerPrivateData.ToArray())));
+  }
+
+  private static void _PcmVoc(Span<byte> field, ReadOnlySpan<byte> samples) {
+    var length = 33 + samples.Length;
+    BinaryPrimitives.WriteUInt16LittleEndian(field, (ushort)length);
+    var voc = field.Slice(2, length);
+    voc.Clear();
+    "Creative Voice File"u8.CopyTo(voc);
+    voc[19] = 0x1A;
+    voc[20] = 26;
+    BinaryPrimitives.WriteUInt16LittleEndian(voc[22..], 0x010A);
+    BinaryPrimitives.WriteUInt16LittleEndian(voc[24..], 0x1129);
+    voc[26] = 1;
+    voc[27] = (byte)(samples.Length + 2);
+    voc[30] = 156;
+    samples.CopyTo(voc[32..]);
+  }
+
+  [Test]
+  [Category("Unit")]
   public void GivenDamagedIndex_WhenOpening_ThenRefused() {
     var file = _Fixture();
     file[0] ^= 1;
