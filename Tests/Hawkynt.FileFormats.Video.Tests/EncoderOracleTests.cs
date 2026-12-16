@@ -173,6 +173,36 @@ public sealed class EncoderOracleTests {
       var (decoded, detail, pictures) = FFmpegOracle.TryDecodePicturesAs(file, width, height, frames, "rgb24", frameBytes, "cdg");
       Assert.That(decoded, Is.True, detail);
       Assert.That(pictures, Is.EqualTo(expected), "Normal/XOR tiles, scroll-copy wrap and palette changes must survive muxing.");
+      Assert.That(VideoFormatRegistry.DecodeFrames(File.ReadAllBytes(file)).SelectMany(f => f.Image.ToRgb24()).ToArray(), Is.EqualTo(pictures));
+    } finally {
+      File.Delete(file);
+    }
+  }
+
+  [Test]
+  [Category("ExternalTool")]
+  public void CdgEncodedPicturesAgreeWithFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    const int width = 300, height = 216;
+    var encoder = FileFormat.Codecs.CdgVideoEncoder.Create(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("CDG "),
+      Width = width, Height = height, FrameRate = new(25, 1), TimeBase = new(1, 25),
+    });
+    var rgb = new byte[width * height * 3];
+    for (var y = 12; y < 24; ++y)
+      for (var x = 6; x < 12; ++x)
+        rgb[(y * width + x) * 3 + x % 3] = 255;
+    var packets = encoder.EncodePackets(new RawImage {
+      Width = width, Height = height, Format = PixelFormat.Rgb24, PixelData = rgb,
+    }, 0).ToArray();
+    var bytes = VideoIO.Mux<FileFormat.Cdg.CdgWriter>([encoder.DescribeStream()], packets);
+    var file = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".cdg");
+    try {
+      File.WriteAllBytes(file, bytes);
+      var (decoded, detail, pictures) = FFmpegOracle.TryDecodePictures(file, width, height, packets.Length, "cdg");
+      Assert.That(decoded, Is.True, detail);
+      Assert.That(pictures, Is.EqualTo(VideoFormatRegistry.DecodeFrames(bytes).SelectMany(f => f.Image.ToRgb24()).ToArray()));
+      Assert.That(pictures.AsSpan(pictures.Length - rgb.Length).ToArray(), Is.EqualTo(rgb));
     } finally {
       File.Delete(file);
     }

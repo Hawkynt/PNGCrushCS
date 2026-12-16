@@ -50,6 +50,33 @@ public sealed class VideoServiceTests {
     => VideoFormatRegistry.DecodeFrames(new FileInfo(file.FullName)).Select(static f => f.Image.ToRgb24()).ToList();
 
   [Test]
+  public void CdgOpensStepsRemuxesAndConvertsInViewer() {
+    using var scratch = new ScratchFolder("cdg-video");
+    var encoder = FileFormat.Codecs.CdgVideoEncoder.Create(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("CDG "),
+      Width = 300, Height = 216, FrameRate = new(25, 1), TimeBase = new(1, 25),
+    });
+    var packets = encoder.EncodePackets(ViewerTestPictures.Flat(300, 216, 255, 0, 0), 0).ToList();
+    packets.AddRange(encoder.EncodePackets(ViewerTestPictures.Flat(300, 216, 0, 255, 0), 1));
+    var source = new FileInfo(Path.Combine(scratch.Directory.FullName, "source.cdg"));
+    File.WriteAllBytes(source.FullName, VideoFormatRegistry.Mux(VideoFormat.Cdg, [encoder.DescribeStream()], packets));
+    var expected = _Frames(source);
+    var opened = VideoService.Open(source)!;
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened.Frame(expected.Count - 1)!.ToRgb24(), Is.EqualTo(expected[^1]));
+    Assert.That(opened.Frame(2)!.ToRgb24(), Is.EqualTo(expected[2]));
+    var remux = new FileInfo(Path.Combine(scratch.Directory.FullName, "remux.cdg"));
+    Assert.That(VideoService.Convert(source, VideoFormat.Cdg, null, remux, overwrite: false).Succeeded, Is.True);
+    Assert.That(File.ReadAllBytes(remux.FullName), Is.EqualTo(File.ReadAllBytes(source.FullName)));
+    var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
+    Assert.That(VideoService.Convert(source, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), avi, overwrite: false).Succeeded, Is.True);
+    Assert.That(_Frames(avi), Is.EqualTo(expected));
+    var roundtrip = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.cdg"));
+    Assert.That(VideoService.Convert(avi, VideoFormat.Cdg, CodecTag.FromCharacters("CDG "), roundtrip, overwrite: false).Succeeded, Is.True);
+    Assert.That(_Frames(roundtrip)[^1], Is.EqualTo(expected[^1]));
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {

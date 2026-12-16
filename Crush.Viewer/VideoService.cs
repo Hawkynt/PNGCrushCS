@@ -163,6 +163,7 @@ internal sealed class VideoDocument {
 
       var packet = this._packets[this._nextPacket];
       var recordable = packet.IsKeyFrame && this._pending.Count == 0
+        && !FileFormat.Codecs.CdgVideoDecoder.Accepts(this.Video)
         && !this._keyFrames.Any(k => k.Packet == this._nextPacket);
       var packetIndex = this._nextPacket;
 
@@ -287,7 +288,8 @@ internal static class VideoService {
       Handler = codec,
       Width = source.Width,
       Height = source.Height,
-      TimeBase = source.TimeBase,
+      TimeBase = codec.EqualsIgnoringCase(FileFormat.Codecs.CdgVideoEncoder.Codec) && source.FrameRate.IsKnown
+        ? new Rational(source.FrameRate.Denominator, source.FrameRate.Numerator) : source.TimeBase,
       FrameRate = source.FrameRate,
       DeclaredFrameCount = source.DeclaredFrameCount,
       Language = source.Language,
@@ -299,8 +301,7 @@ internal static class VideoService {
     var count = 0;
     foreach (var frame in document.AllFrames(token)) {
       progress?.Invoke(count, document.FrameCount);
-      if (encoder.TryEncode(frame, count, out var packet))
-        packets.Add(packet);
+      packets.AddRange(encoder.EncodePackets(frame, count));
       ++count;
     }
     packets.AddRange(encoder.Flush());
