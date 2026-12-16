@@ -13751,3 +13751,7 @@ Implements `IVideoContainerWriter<UsmWriter>` for packet-copy fixtures (`Create`
 `DataEastSegaCdContainer` reads fixed-sector Road Avenger, Cobra Command, Revenge of the Ninja and shared IPL.BIN records. `DataEastSegaCdWriter` copies complete video/audio record pairs. The registered picture decoder handles raw tiles and the evidenced sarc20 token subset; unsupported token modes fail explicitly. See [the record specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/data-east-sega-cd-spec.md) for packet representations and limitations.
 
 `DataEastSegaCdPcm.DecodeUnsigned8(ReadOnlySpan<byte>)` converts interleaved sign/magnitude samples into linear unsigned PCM8 with RF5C164 hardware polarity. Loop markers are not linear samples and are refused. Keep original packet data for remuxing.
+
+### Namespace `FileFormat.Dsicin`
+
+`DsicinContainer` implements `IVideoContainerReader<DsicinContainer>`; `DsicinWriter` implements `IVideoContainerWriter<DsicinWriter>`. Registry ID: `Dsicin`, extension `.cin`. See [packet framing specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Dsicin/SPEC.md). Codec tags `DSIV` and `DSIA` carry opaque data; native codec decoding and sample-corpus validation are not established.

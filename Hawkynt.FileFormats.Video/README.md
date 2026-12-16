@@ -121,6 +121,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [Interplay MVE](https://wiki.multimedia.cx/index.php/Interplay_MVE) | `Mve` | `.mve` | ✅ | ✅ | ffmpeg | [MultimediaWiki MVE](https://wiki.multimedia.cx/index.php/Interplay_MVE) |
 | [id Cinematic](https://wiki.multimedia.cx/index.php/Id_Cinematic) | `Idcin` | `.cin` | ✅ | ✅ | none | [MultimediaWiki CIN](https://wiki.multimedia.cx/index.php/Id_Cinematic) |
 | [Manic Karts AMF](https://wiki.multimedia.cx/index.php/AMF) | `Amf` | `.amf` | ✅ | ✅ | none | [AMF format](https://wiki.multimedia.cx/index.php/AMF) |
+| [Delphine Software International CIN](https://wiki.multimedia.cx/index.php/Delphine_CIN) | `Dsicin` | `.cin` | ✅ | ✅ | none | [Packet specification (opaque DSIV/DSIA; no native codec or stereo decoding)](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Dsicin/SPEC.md) |
 | [8088flex TMV](http://www.oldskool.org/pc/8088_Corruption) | `Tmv` | `.tmv` | ✅ | ✅ | ffmpeg | [8088 Corruption (Jim Leonard)](http://www.oldskool.org/pc/8088_Corruption) |
 | [Chronomaster DFA](https://wiki.multimedia.cx/index.php/DFA) | `Dfa` | `.dfa` | ✅ | ✅ | ffmpeg | [MultimediaWiki DFA](https://wiki.multimedia.cx/index.php/DFA) |
 | [Cryo HNM0/HNM1](https://wiki.multimedia.cx/index.php/HNM) | `Hnm` | `.hnm` | ✅ | ✅ | none | [Early HNM container contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/hnm01-container-spec.md) |

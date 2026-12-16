@@ -454,6 +454,7 @@ internal static class FFmpegOracle {
                  || _IsIdcinReachingTheEndOfItsFile(line)
                  || _IsLmlm4ReachingTheEndOfItsFile(line)
                  || _IsIv8ReachingTheEndOfItsFile(line)
+                 || (_IsFromDemuxer(line, "dsicin") && _IsDemuxerGivingUpAtTheEnd(line))
                  || (isFilmstrip && _IsFilmstripTrailerReadAsPacket(line));
       lastDropped = drop;
       if (!drop)

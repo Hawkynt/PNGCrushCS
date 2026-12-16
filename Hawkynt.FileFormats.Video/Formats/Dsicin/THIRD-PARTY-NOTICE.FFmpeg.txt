@@ -1,0 +1,9 @@
+Delphine Software International CIN file demuxer
+Copyright (c) 2006 Gregory Montoir (cyx@users.sourceforge.net)
+
+Reference: https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/dsicin.c
+Packet framing adapted to managed C#.
+FFmpeg is licensed under GNU Lesser General Public License version 2.1 or
+(at your option) any later version. The adapted code is distributed under
+the repository's LGPL-3.0-or-later license, without any warranty.
+https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
