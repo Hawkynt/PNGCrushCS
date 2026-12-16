@@ -50,7 +50,7 @@ public sealed class VideoServiceTests {
     => VideoFormatRegistry.DecodeFrames(new FileInfo(file.FullName)).Select(static f => f.Image.ToRgb24()).ToList();
 
   [Test]
-  public void CastlesMOpensStepsSeeksAndSavesInViewer() {
+  public void CastlesMOpensStepsSeeksSavesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("video-castles-m");
     const int width = 16, height = 8, tiles = width * height / 4;
     var stream = new MediaStreamInfo {
@@ -86,8 +86,17 @@ public sealed class VideoServiceTests {
     Assert.That(result.Succeeded, Is.True, result.Message);
     Assert.That(File.ReadAllBytes(copy.FullName), Is.EqualTo(File.ReadAllBytes(source.FullName)));
     Assert.That(_Frames(copy), Is.EqualTo(_Frames(source)));
-  }
 
+    var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
+    result = VideoService.Convert(source, VideoFormat.Avi, CodecTag.None, avi, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(avi), Is.EqualTo(_Frames(source)));
+
+    var back = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted-back.m"));
+    result = VideoService.Convert(avi, VideoFormat.CastlesM, CodecTag.FromCharacters("BYON"), back, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(back), Is.EqualTo(_Frames(source)));
+  }
 
   [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
