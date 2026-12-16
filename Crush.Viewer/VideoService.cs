@@ -33,6 +33,7 @@ internal sealed class VideoDocument {
   private IVideoFrameDecoder? _decoder;
   private readonly Func<IEnumerable<RawImage>>? _preview;
   private IEnumerator<RawImage>? _previewFrames;
+  private bool _previewRateAssumed;
   private int _nextPacket;
   private int _nextFrame;
   private int _restartAdjustment;
@@ -60,7 +61,7 @@ internal sealed class VideoDocument {
   /// <summary>The name of the codec that decodes <see cref="Video"/>.</summary>
   internal bool IsLfdPreview => this._preview != null;
 
-  internal string CodecName => this.IsLfdPreview ? "Landru FILM preview (10 fps assumed)" : VideoFormatRegistry.AllCodecs.FirstOrDefault(c => c.Accepts(this.Video))?.CodecName ?? this.Video.Codec.ToString();
+  internal string CodecName => this.IsLfdPreview ? $"Landru FILM preview ({this.FramesPerSecond:g} fps{(this._previewRateAssumed ? " assumed" : "")}; silent)" : VideoFormatRegistry.AllCodecs.FirstOrDefault(c => c.Accepts(this.Video))?.CodecName ?? this.Video.Codec.ToString();
 
   /// <summary>How many pictures the stream holds: one per coded packet until decoding says otherwise.</summary>
   internal int FrameCount { get; private set; }
@@ -105,16 +106,37 @@ internal sealed class VideoDocument {
     if (script.DurationTicks == 0)
       return null;
 
-    // A standalone LFD omits the CUTSCENE.LST clock. Ten ticks/s is the documented
-    // preview default, not a rate declared by the resource.
+    // A standalone LFD omits the CUTSCENE.LST clock. Ten ticks/s is only
+    // the preview default when the extracted list does not supply a rate.
+    var declaredRate = _LfdRate(file, film.Name ?? "");
+    var rate = declaredRate ?? 10;
     var previewStream = new MediaStreamInfo {
       Index = film.Index, Kind = MediaStreamKind.Video, Codec = film.Codec, Name = film.Name,
       Width = 320, Height = 200, BitsPerPixel = 8, DeclaredFrameCount = script.DurationTicks,
-      TimeBase = new Rational(1, 10), FrameRate = new Rational(10, 1),
+      TimeBase = new Rational(1, rate), FrameRate = new Rational(rate, 1),
     };
     var document = new VideoDocument(file, data, entry, streams, previewStream,
-      () => LfdFilmRenderer.RenderPreview(archive, film.Index)) { FrameCount = script.DurationTicks };
+      () => LfdFilmRenderer.RenderPreview(archive, film.Index)) {
+      FrameCount = script.DurationTicks, _previewRateAssumed = declaredRate == null,
+    };
     return document.Frame(0) == null ? null : document;
+  }
+
+  private static int? _LfdRate(FileInfo file, string filmName) {
+    var directory = file.Directory;
+    for (var level = 0; level < 2 && directory != null; ++level, directory = directory.Parent) {
+      var lists = directory.EnumerateFiles().Where(f => f.Name.Equals("CUTSCENE.LST", StringComparison.OrdinalIgnoreCase)).ToArray();
+      if (lists.Length > 1)
+        throw new InvalidDataException("Multiple extracted CUTSCENE.LST files exist in one directory.");
+
+      if (lists.Length == 1) {
+        var scenes = LfdSceneList.Parse(System.IO.File.ReadAllText(lists[0].FullName));
+        if (LfdSceneList.FindRate(scenes, file.Name, filmName) is { } rate)
+          return rate;
+      }
+    }
+
+    return null;
   }
 
   /// <summary>The picture at <paramref name="index"/>, or <c>null</c> past the last one decoded.</summary>
@@ -358,7 +380,7 @@ internal static class VideoService {
     var described = encoder.DescribeStream();
     if (document.IsLfdPreview)
       return (_Mux(container, fileName, [described], packets),
-        $"{count} visual preview frames re-encoded at assumed 10 fps; LFD resource streams and sound not copied");
+        $"{count} visual preview frames re-encoded at {document.FramesPerSecond:g} fps ({document.CodecName}); LFD resource streams and sound not copied");
 
     var others = document.Streams.Where(s => s.Index != source.Index).ToList();
     var otherPackets = others.Count == 0
