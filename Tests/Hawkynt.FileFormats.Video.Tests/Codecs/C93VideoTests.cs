@@ -44,11 +44,13 @@ public sealed class C93VideoTests {
   public void AlternatingBuffersAndPreviousCopies() {
     var decoder = C93VideoDecoder.Create(_Stream());
     decoder.TryDecode(new(0, _Packet(15, Enumerable.Repeat((byte)7, 64).ToArray(), 2)), out var first);
-    decoder.TryDecode(new(0, _Packet(2, [0, 0])), out var second);
-    Assert.That(second.PixelData[0], Is.EqualTo(7));
+    decoder.TryDecode(new(0, _Packet(15, Enumerable.Repeat((byte)8, 64).ToArray())), out var second);
+    Assert.That(second.PixelData[0], Is.EqualTo(8));
     decoder.TryDecode(new(0, _Packet(14, [])), out var third);
     Assert.That(third.PixelData[0], Is.EqualTo(7));
     Assert.That(first.PixelData[0], Is.EqualTo(7));
+    decoder.TryDecode(new(0, _Packet(2, [0, 0])), out var fourth);
+    Assert.That(fourth.PixelData[0], Is.EqualTo(7));
   }
 
   [Test]
@@ -69,6 +71,37 @@ public sealed class C93VideoTests {
     var decoder = C93VideoDecoder.Create(_Stream());
     Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, new byte[] { 2, 0xFF }), out _));
     Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, new byte[] { 2, 0x00 }), out _));
+  }
+
+  [Test]
+  public void PaletteRetentionRepeatAndFailedPacketDoNotAdvanceReferences() {
+    var decoder = C93VideoDecoder.Create(_Stream());
+    var first = _Packet(15, Enumerable.Repeat((byte)1, 64).ToArray(), 3);
+    var palette = new byte[768];
+    palette[3] = 123;
+    decoder.TryDecode(new(0, first.Concat(palette).ToArray()), out var frame);
+    Assert.That(frame.ToRgb24()[0], Is.EqualTo(123));
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, new byte[] { 0, 0 }), out _));
+    decoder.TryDecode(new(0, ReadOnlyMemory<byte>.Empty), out var repeated);
+    Assert.That(repeated.ToRgb24(), Is.EqualTo(frame.ToRgb24()));
+    decoder.TryDecode(new(0, _Packet(2, [0, 0])), out var copied);
+    Assert.That(copied.ToRgb24()[0], Is.EqualTo(123));
+  }
+
+  [Test]
+  public void CopiesWrapOnTheSameSourceRow() {
+    var decoder = C93VideoDecoder.Create(_Stream());
+    var bytes = new List<byte> { 2 };
+    for (var pair = 0; pair < 480; ++pair) {
+      bytes.Add(0xFF);
+      for (var block = 0; block < 2; ++block)
+        for (var j = 0; j < 8; ++j)
+          for (var x = 0; x < 8; ++x)
+            bytes.Add((byte)(((pair * 2 + block) % 40) * 8 + x == 319 ? 9 : 1));
+    }
+    decoder.TryDecode(new(0, bytes.ToArray()), out _);
+    decoder.TryDecode(new(0, _Packet(2, [0x3F, 0x01])), out var frame);
+    Assert.That(frame.PixelData.AsSpan(0, 8).ToArray(), Is.EqualTo(new byte[] { 9, 1, 1, 1, 1, 1, 1, 1 }));
   }
 
   [Test]
