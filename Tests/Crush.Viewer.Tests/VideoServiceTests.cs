@@ -50,6 +50,51 @@ public sealed class VideoServiceTests {
     => VideoFormatRegistry.DecodeFrames(new FileInfo(file.FullName)).Select(static f => f.Image.ToRgb24()).ToList();
 
   [Test]
+  public void JamOpensStepsRemuxesAndConvertsInViewer() {
+    using var scratch = new ScratchFolder("jam-video");
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.jam"));
+    var palette = new byte[768];
+    palette[3] = 255;
+    palette[7] = 255;
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("JAM "),
+      Width = 16, Height = 8, TimeBase = new Rational(1, 15), FrameRate = new Rational(15, 1),
+    };
+    var red = Enumerable.Repeat((byte)1, 128).ToArray();
+    var green = Enumerable.Repeat((byte)2, 128).ToArray();
+    byte[] Chunk(uint type, byte[] payload) {
+      var result = new byte[16 + payload.Length];
+      BinaryPrimitives.WriteUInt32LittleEndian(result, type);
+      BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4), 2);
+      BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(8), (uint)result.Length);
+      BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), (uint)payload.Length);
+      payload.CopyTo(result, 16);
+      return result;
+    }
+
+    File.WriteAllBytes(file.FullName, VideoFormatRegistry.Mux(VideoFormat.Jam, [stream], [
+      new CodedPacket(0, Chunk(2, palette)),
+      new CodedPacket(0, Chunk(0, red), 0, 0),
+      new CodedPacket(0, Chunk(0, green), 1, 1),
+    ]));
+    var opened = VideoService.Open(file)!;
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened.FrameCount, Is.EqualTo(2));
+    var expected = new[] {
+      ViewerTestPictures.Flat(16, 8, 255, 0, 0).ToRgb24(),
+      ViewerTestPictures.Flat(16, 8, 0, 255, 0).ToRgb24(),
+    };
+    Assert.That(opened.Frame(1)!.ToRgb24(), Is.EqualTo(expected[1]));
+    Assert.That(opened.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.jam"));
+    Assert.That(VideoService.Convert(file, VideoFormat.Jam, null, copy, overwrite: false).Succeeded, Is.True);
+    Assert.That(File.ReadAllBytes(copy.FullName), Is.EqualTo(File.ReadAllBytes(file.FullName)));
+    var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.avi"));
+    Assert.That(VideoService.Convert(file, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), avi, overwrite: false).Succeeded, Is.True);
+    Assert.That(_Frames(avi), Is.EqualTo(expected));
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
