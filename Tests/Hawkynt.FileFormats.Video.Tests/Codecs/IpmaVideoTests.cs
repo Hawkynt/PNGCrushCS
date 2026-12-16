@@ -126,4 +126,26 @@ public sealed class IpmaVideoTests {
     Assert.That(decoder.TryDecode(AviContainer.ReadPackets(file).Single(), out var frame), Is.True);
     Assert.That(frame.PixelData, Is.EqualTo(pixels));
   }
+
+  [TestCase("Ipma")]
+  [TestCase("Ip20")]
+  public void AviEmptyPacketRepeatsAndKeepsFollowingTimestamp(string tag) {
+    var stream = _Stream(tag);
+    var writer = AviWriter.Create([stream], new VideoMetadata());
+    writer.WritePacket(new(0, _Packet(256, 2, 3, 257), IsKeyFrame: true));
+    writer.WritePacket(new(0, ReadOnlyMemory<byte>.Empty, IsKeyFrame: false));
+    writer.WritePacket(new(0, _Packet(256, 4, 5, 257), IsKeyFrame: true));
+    var avi = AviContainer.FromBytes(writer.Finish());
+    var packets = AviContainer.ReadPackets(avi).ToArray();
+    Assert.That(packets.Length, Is.EqualTo(3));
+    Assert.That(packets[1].Data.IsEmpty, Is.True);
+    Assert.That(packets[2].PresentationTimestamp, Is.EqualTo(2L));
+    Assert.That(packets[2].IsKeyFrame, Is.EqualTo(tag == "Ip20"));
+    var decoder = IpmaVideoDecoder.Create(AviContainer.Streams(avi).Single());
+    decoder.TryDecode(packets[0], out var first);
+    decoder.TryDecode(packets[1], out var repeat);
+    Assert.That(repeat.PixelData, Is.EqualTo(first.PixelData));
+    decoder.TryDecode(packets[2], out var last);
+    Assert.That(last.PixelData, Is.EqualTo(new byte[] { 0, 0, 4, 255, 0, 0, 5, 255 }));
+  }
 }
