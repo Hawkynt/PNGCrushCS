@@ -6850,3 +6850,7 @@ Further coverage: revision 1/v4 bank directories, D5 STHM/SSND and SOUN block se
 Linear scheduling continuation: independently authored v4/D5 effect, hold and looping-background fixtures; DFile typed and offset-based gaps are tested. Coded packets retain their original bytes; clipped audio carries a trailing-discard annotation. No sample-exact audio or actual movie-corpus comparison has been executed. Game scripts/input gates, geometry changes, early scheduled audio and mixed-rate tracks remain incomplete.
 
 PCM continuation: standalone CfdfAudioDecoder covers V40 legacy/D5 seed differences and scale, V41 continuous/independent wraparound, D5 IMA with standard step table and final nibble padding. Synthetic exact PCM vectors and early movie group selector/hold/playlist tests added. Real-file audio comparison not yet executed.
+
+### Cyclemania indexed movie (#1229)
+
+Sourcing rung 4: [MultimediaWiki](https://wiki.multimedia.cx/index.php/Cyclemania_Video) describes the quartet and the literal/repeat/skip coding. [NihAV 0.6.0](https://nihav.org/game_tool.html) (GPL-3.0) is an oracle candidate, not a source of copied code. The [sample directory](https://samples.ffmpeg.org/game-formats/cyclemania/) lists ACCO, BIKE and LOGO quartets, but binary files and the oracle archive were not retrievable. Synthetic tests exercise the indexed interpretation only; no external output was captured. Method ID semantics, non-indexed VID, component precision, timing, audio and palette changes remain unverified. No new-picture encoder or registered decoder is claimed.

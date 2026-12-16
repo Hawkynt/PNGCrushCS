@@ -814,7 +814,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Cryo HNM6 | Container | `.hnm`, `.hns` | demux + mux | partial | low | [#1226](https://github.com/Hawkynt/PNGCrushCS/issues/1226) |
 | Cryo UBB2 (HNM5) | Container | `.ubb` | demux + mux | partial | low | [#1227](https://github.com/Hawkynt/PNGCrushCS/issues/1227) |
 | Cyberflix DreamFactory (CFDF) movies | Container | `.move`, `.trk`, `.mov`, `.trak` | remaining demux, codecs (read-only by issue policy) | partial | low | [#1228](https://github.com/Hawkynt/PNGCrushCS/issues/1228) |
-| Cyclemania video | Container | `.hed` | demux + mux | missing | low | [#1229](https://github.com/Hawkynt/PNGCrushCS/issues/1229) |
+| Cyclemania video | Container | `.hed` | demux + mux | partial (indexed packet copy; decoder and oracle pending) | low | [#1229](https://github.com/Hawkynt/PNGCrushCS/issues/1229) |
 | Cydonia Paco | Container | `.pac` | demux + mux | missing | low | [#1230](https://github.com/Hawkynt/PNGCrushCS/issues/1230) |
 | Dark Moon UM | Container | `.um` | demux + mux | missing | low | [#1231](https://github.com/Hawkynt/PNGCrushCS/issues/1231) |
 | Data East Sega CD FMV (Road Avenger, Cobra Command, Revenge of the Ninja) | Container | `.bin` | demux + mux | missing | low | [#1232](https://github.com/Hawkynt/PNGCrushCS/issues/1232) |

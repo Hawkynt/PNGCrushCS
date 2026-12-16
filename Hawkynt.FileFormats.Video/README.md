@@ -169,6 +169,9 @@ MODS supports N2 and N3 packet-copy remux of complete interleaved Mobiclip chunk
 **KUX:** read-only, as specified by [#1449](https://github.com/Hawkynt/PNGCrushCS/issues/1449). Reads the fixed-position embedded FLV stream, with conservative tag resynchronization; does not interpret encrypted proprietary metadata at `0xE00004`, filtered/enhanced FLV tags, or a proprietary index. Damage confined to payload bytes cannot be detected by container framing. No documented Youku-compatible writer or real sample corpus was available. See the [format contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Kux/FORMAT.md).
 
 IV8 is read-only: the recorder's writer, audio mapping for skipped type 0x0102 records, native index and unknown metadata are undocumented. Recovery scans for plausible video headers after framing damage; intact-header payload corruption is not detectable. See the [IV8 specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Iv8/SPEC.md).
+| [Cyclemania video](https://wiki.multimedia.cx/index.php/Cyclemania_Video) | `Cyclemania` | `.hed` | ✅ | ✅ | none | [MultimediaWiki Cyclemania Video](https://wiki.multimedia.cx/index.php/Cyclemania_Video) |
+
+**Cyclemania:** indexed four-file packet copy only; `.hed` needs same-stem `.col`, `.frm` and `.vid`. No registered picture decoder, timing, non-indexed VID, palette changes or audio; native signature does not exist. Byte mux returns an internal transport envelope; file mux writes the quartet. No independent oracle has read the output. See [specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Cyclemania/SPEC.md).
 
 **Oracle** names the program outside this repository that has read a file this container's muxer
 wrote — [ffmpeg](https://ffmpeg.org/) throughout. `none` means nothing but this package's own

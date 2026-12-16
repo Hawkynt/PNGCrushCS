@@ -13736,3 +13736,7 @@ Implements `IVideoContainerReader<UsmContainer>` for CRID and USM channel header
 #### `UsmWriter`
 
 Implements `IVideoContainerWriter<UsmWriter>` for packet-copy fixtures (`Create`, `WritePacket`, `Finish`), including CRIUSF_DIR_STREAM rows, section end markers and VIDEO_SEEKINFO rows for video key frames. The keyed `Create` overload emits payload-byte masking. External conformance: none. See [wire contract](Formats/Usm/SPEC.md).
+
+### Namespace `FileFormat.Cyclemania`
+
+`CyclemaniaContainer` opens same-stem HED/COL/FRM/VID files or the private transport envelope returned by `ReadSelfContained`. `CyclemaniaWriter.FinishFiles` emits a native indexed quartet; `Finish` returns the transport envelope. `CyclemaniaRle.Apply` applies documented palette-index commands to a caller-supplied raster. See [the specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Cyclemania/SPEC.md) for wire assumptions and verification limits. No external oracle result is claimed.
