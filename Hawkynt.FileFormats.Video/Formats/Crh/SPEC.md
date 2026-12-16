@@ -1,0 +1,68 @@
+# Kalisto CRH container
+
+Sources: [MultimediaWiki CRH](https://wiki.multimedia.cx/index.php/CRH),
+[NihAV game tool](https://nihav.org/game_tool.html) (GPL-3.0, oracle only),
+[author's variant note](https://codecs.multimedia.cx/2024/08/),
+[public sample directory](https://sembiance.com/fileFormatSamples/video/crhVideo/).
+No compatible implementation was found. No upstream implementation code is reused.
+
+## Framing contract
+
+All integer fields are little endian. Version 1 occupies bytes 0–1, followed by
+48 audio-header bytes and a four-byte video header. Absolute offsets:
+
+| Offset | Size | Meaning |
+| --- | --- | --- |
+| 0 | 2 | Version (1) |
+| 2 | 4 | Audio sample rate |
+| 6 | 4 | Audio size (tentative meaning; preserve verbatim) |
+| 16 | 2 | Channels (1 or 2) |
+| 22 | 4 | Audio byte rate (tentative) |
+| 26 | 2 | Audio bits per sample (16) |
+| 50 | 2 | Number of video frames |
+| 52 | 2 | Frames per second (15) |
+
+Each record has an audio block of floor(sample rate * channels / 15) + 2
+bytes, then a size-prefixed video frame. The audio block contains signed DPCM
+deltas and initial 16-bit samples. Its size minus the channel count gives the
+number of coded samples across channels. The video frame has a total length,
+three component lengths, component data, then a length-prefixed tile map.
+The documentation does not explicitly state whether length fields include
+their own prefixes. Accept only a layout whose component and tile extents
+agree with the frame extent; reject an ambiguous extent rather than guessing.
+
+Dark Earth (crh-de) has 320x200 pixels and 16-bit LZ offsets; Nightmare
+Creatures (crh-nc) has 320x240 pixels and 17-bit offsets. No header field
+distinguishes them. The 20x20 tile map has a 16-bit geometry prefix and 18
+bits per tile: 362 bytes for 200 lines, 434 for 240. This is a structural
+inference for byte-packed unpadded maps, not an observed oracle result.
+Expose an explicit height override for files that cannot be distinguished.
+No unconditional magic-byte claim: version 1 is not a unique signature.
+
+Demux retains the entire coded video frame, including its length, and the
+entire audio block. The audio header is retained verbatim. Stream time bases
+are 1/15 and 1/sample rate; timestamps are implicit. Audio sample count is
+derived from the block geometry; no index or palette exists in the documented
+layout. Video key flags are conservative because component prediction can
+refer to previous frames. Truncation is reported during enumeration, after
+complete preceding records, with InvalidDataException.
+
+## Observable behavior
+
+- Given a valid header and an explicitly chosen game, when opened, then the
+  streams expose the game's geometry, codec identity, audio geometry and timing.
+- Given a complete record followed by a truncated one, when enumerated, then
+  the first record is emitted and the truncated record is refused.
+- Given a tile map with a uniquely matching documented size, when opened
+  without an override, then the corresponding game is identified.
+- Given a non-CRH version or unsupported audio geometry, when opened, then
+  it is refused rather than allocating according to an unchecked length.
+
+## Limitations
+
+This is container work, not a component-plane decoder or DPCM decoder.
+The issue explicitly describes writing as read-only; no new-game-file encoder
+is promised. A packet-copy writer would require verifying the size convention
+and header semantics against actual samples. Real samples were located but
+could not be retrieved here, and na_game_tool was not executed. RGB555 has no
+palette chunks. Viewer decode/convert and oracle comparisons remain unverified.
