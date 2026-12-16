@@ -64,4 +64,40 @@ public sealed class BethsoftVidTests {
     data[0] ^= 1;
     Assert.That(BethsoftVidContainer.MatchesSignature(data), Is.Not.True);
   }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenMidstreamPaletteAndPredictedRun_WhenRemuxed_ThenBothSurvive() {
+    byte[] data = [
+      86, 73, 68, 0, 2, 2, 0, 2, 0, 2, 0, 1, 0, 14, 0,
+      2, .. new byte[768], 3, 0, 0, 0x84, 1,
+      2, 63, .. new byte[767], 1, 1, 0, 0x82, 2, 3, 4,
+      0x14,
+    ];
+    var clip = BethsoftVidContainer.FromBytes(data);
+    var streams = BethsoftVidContainer.Streams(clip);
+    var packets = BethsoftVidContainer.ReadPackets(clip).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(VideoFormatRegistry.Detect(data), Is.EqualTo(VideoFormat.BethsoftVid));
+      Assert.That(packets.Length, Is.EqualTo(2));
+      Assert.That(packets[1].Data.Span[0], Is.EqualTo(2));
+      Assert.That(packets[1].Data.Span[1], Is.EqualTo(63));
+      Assert.That(packets[1].Data.Span[769], Is.EqualTo(1));
+      Assert.That(packets[1].IsKeyFrame, Is.False);
+      Assert.That(VideoIO.Mux<BethsoftVidWriter>(streams, packets), Is.EqualTo(data));
+    });
+
+    var truncated = BethsoftVidContainer.FromBytes(data[..^2]);
+    Assert.That(BethsoftVidContainer.Streams(truncated).Count, Is.EqualTo(1));
+    using var walk = BethsoftVidContainer.ReadPackets(truncated).GetEnumerator();
+    Assert.That(walk.MoveNext(), Is.True);
+    Assert.Throws<InvalidDataException>(() => walk.MoveNext());
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenRunOutsidePicture_WhenWalking_ThenReject() {
+    byte[] data = [86, 73, 68, 0, 2, 1, 0, 2, 0, 2, 0, 0, 0, 14, 0, 3, 0, 0, 0x85, 1, 0x14];
+    Assert.Throws<InvalidDataException>(() => BethsoftVidContainer.ReadPackets(BethsoftVidContainer.FromBytes(data)).ToArray());
+  }
 }
