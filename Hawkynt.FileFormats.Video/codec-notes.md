@@ -7004,3 +7004,8 @@ Container framing and timing are derived from [MultimediaWiki](https://wiki.mult
 Independent managed parser; wire-format facts from Hudson's HVQM2 documentation, the LGPL HVQM2 FFmpeg fork, MultimediaWiki, GPL librempeg and vgmstream. See [hvqm-container-spec.md](hvqm-container-spec.md) for offsets, packet timing and provenance. Constructed tests cover both H4M versions, reordered video, audio sample timing, HVQM2 hold records, truncation and HVQM3 refusal. No real-file/oracle execution or decoded picture/audio comparison was performed. No writer is provided under the read-only policy.
 
 Stereo IMA track routing: h4m-rs 0.4.0 (LGPL-2.0-or-later) documents the shared count, equal track segments and initialization/continuation lengths; vgmstream corroborates contiguous track segments and distinguishes Nintendo AFC/AFC 4X profiles. Added constructed isolation, timing, malformed-partition and AFC tests. No external decoder was executed.
+
+
+## ICOM IMV (#1282)
+
+Rung 4: [MultimediaWiki](https://wiki.multimedia.cx/index.php/ICOM_video) and [independent VIS disc measurements](https://github.com/vs-sr-dev/vis-sherlockholmes-doc/blob/master/docs/04-imv-format.md). No compatible source was found. The GPL-3.0 NihAV game tool archive could not be retrieved; no external implementation was converted. The documented layout was measured across 157 files by the external investigation, not by this repository. Constructed sector tests cover framing, palette ordering, PCM extraction, timing and truncation; real samples and oracle outputs remain unverified. No muxer or picture decoder is registered. See [IMV-SPEC.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Imv/IMV-SPEC.md).
