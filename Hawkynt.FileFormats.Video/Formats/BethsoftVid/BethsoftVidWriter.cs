@@ -24,12 +24,15 @@ public sealed class BethsoftVidWriter : IVideoContainerWriter<BethsoftVidWriter>
 
   private BethsoftVidWriter(IReadOnlyList<MediaStreamInfo> streams) {
     ArgumentNullException.ThrowIfNull(streams);
-    if (streams.Count is < 1 or > 2 || streams.Where((s, i) => s.Index != i).Any())
+    // A lone video stream keeps whatever index its source gave it; two streams must be numbered in
+    // the order the native demuxer would discover them, so the first block decides the index.
+    if (streams.Count is < 1 or > 2 || streams.Count == 2 && streams.Where((s, i) => s.Index != i).Any())
       throw new NotSupportedException("Bethesda VID needs one video and at most one audio stream with consecutive indices.");
     var video = streams.Where(s => s.Kind == MediaStreamKind.Video).ToArray();
     if (video.Length != 1 || video[0].Codec != BethsoftVidContainer.VideoCodec)
       throw new NotSupportedException("Bethesda VID requires native VID RLE video.");
     this._video = video[0];
+    this._nextIndex = streams.Count == 1 ? this._video.Index : 0;
     if (this._video.Width is <= 0 or > ushort.MaxValue || this._video.Height is <= 0 or > ushort.MaxValue
         || (long)this._video.Width * this._video.Height > int.MaxValue)
       throw new NotSupportedException("Bethesda VID dimensions cannot be represented.");
