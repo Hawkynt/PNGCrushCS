@@ -11048,4 +11048,4 @@ Writes coded packets into one container and returns the finished file.
 
 ## PMV container provenance
 
-[Wire specification and verification limits](Formats/Pmv/SPEC.md). Source facts: [MultimediaWiki](https://wiki.multimedia.cx/index.php/Zork_PMV), [ScummVM MADE playback](https://github.com/scummvm/scummvm/blob/master/engines/made/pmvplayer.cpp), [rtztool](https://github.com/dbrant/rtztool), [NihAV game tool](https://nihav.org/game_tool.html) (proposed oracle, not executed).
+[Wire specification and verification limits](Formats/Pmv/SPEC.md). Source facts: [MultimediaWiki](https://wiki.multimedia.cx/index.php/Zork_PMV), [ScummVM MADE playback](https://github.com/scummvm/scummvm/blob/master/engines/made/pmvplayer.cpp), [rtztool](https://github.com/dbrant/rtztool), [NihAV game tool](https://nihav.org/game_tool.html) (opt-in oracle, not executed). The external test requires NA_GAME_TOOL, PMV_SAMPLES and FFmpeg and compares RGB24 and unsigned PCM after packet-copy remux.
