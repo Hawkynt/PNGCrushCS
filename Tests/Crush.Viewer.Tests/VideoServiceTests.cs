@@ -1635,6 +1635,46 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void LegendQOpensStepsRemuxesAndConvertsFullPictures() {
+    using var scratch = new ScratchFolder("legend-q");
+    var header = new byte[22];
+    header[0] = 0x39;
+    header[1] = 0x68;
+    header[2] = 3;
+    header[4] = header[6] = 8;
+    header[8] = header[9] = 4;
+    header[10] = 2;
+    header[12] = 34; // first frame follows the six-byte palette chunk and six palette bytes
+    header[16] = 10;
+    byte[] palette = [1, 0, 6, 0, 0, 0, 0, 0, 0, 63, 0, 0];
+    byte[] picture = [2, 0, 4, 0, 0, 0, 1, 1, 0xf9, 3];
+    byte[] update = [1, 0, 6, 0, 0, 0, 0, 0, 0, 0, 63, 0];
+    byte[] skip = [2, 0, 3, 0, 0, 0, 0xff, 0xf9, 3];
+    byte[] end = [0xff, 0xff, 0, 0, 0, 0];
+    var clip = header.Concat(palette).Concat(picture).Concat(update).Concat(skip).Concat(end).ToArray();
+
+    var source = new FileInfo(Path.Combine(scratch.Directory.FullName, "source.q"));
+    File.WriteAllBytes(source.FullName, clip);
+    var video = VideoService.Open(source)!;
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video.FrameCount, Is.EqualTo(2));
+    var expected = new[] {
+      Enumerable.Range(0, 64).SelectMany(_ => new byte[] { 255, 0, 0 }).ToArray(),
+      Enumerable.Range(0, 64).SelectMany(_ => new byte[] { 0, 255, 0 }).ToArray(),
+    };
+    Assert.That(video.Frame(1)!.ToRgb24(), Is.EqualTo(expected[1]));
+    Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.q"));
+    var remux = VideoService.Convert(source, VideoFormat.LegendQ, null, copy, overwrite: false);
+    Assert.That(remux.Succeeded, Is.True, remux.Message);
+    Assert.That(File.ReadAllBytes(copy.FullName), Is.EqualTo(clip));
+    var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.avi"));
+    var convert = VideoService.Convert(source, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), avi, overwrite: false);
+    Assert.That(convert.Succeeded, Is.True, convert.Message);
+    Assert.That(_Frames(avi), Is.EqualTo(expected));
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {

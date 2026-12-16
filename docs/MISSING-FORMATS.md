@@ -854,7 +854,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Klondike Moon VID/SEQ/SFX | Container | `.vid` | demux + mux | missing | low | [#1303](https://github.com/Hawkynt/PNGCrushCS/issues/1303) |
 | Knowledge Adventure MOV v2/v3 (Space Adventure) | Container | `.mov`, `.mv0`, `.mv1`, `.mv3`, `.mv4`, `.mv5` | demux + mux | missing | low | [#1304](https://github.com/Hawkynt/PNGCrushCS/issues/1304) |
 | Lantern Movie v2 (IFF) / v3 (RIFF) | Container | `.mov` | demux + mux | missing | low | [#1305](https://github.com/Hawkynt/PNGCrushCS/issues/1305) |
-| Legend Entertainment Q | Container | `.q` | demux + mux | missing | low | [#1306](https://github.com/Hawkynt/PNGCrushCS/issues/1306) |
+| Legend Entertainment Q | Container | `.q` | partial/interlaced decoding and oracle verification | partial (demux, packet copy, full-frame decode) | low | [#1306](https://github.com/Hawkynt/PNGCrushCS/issues/1306) |
 | Little Big Adventure FLA | Container | `.fla` | demux + mux | partial (V1.3 packet copy and indexed decoding; external audio/oracle outstanding) | low | [#1307](https://github.com/Hawkynt/PNGCrushCS/issues/1307) |
 | Lord of the Rings AV | Container | `.av` | demux + mux | missing | low | [#1309](https://github.com/Hawkynt/PNGCrushCS/issues/1309) |
 | Lords of the Realm VAS | Container | `.vas` | demux + mux | missing | low | [#1310](https://github.com/Hawkynt/PNGCrushCS/issues/1310) |
