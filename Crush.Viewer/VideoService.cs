@@ -43,6 +43,7 @@ internal sealed class VideoDocument {
     this.Container = container;
     this.Streams = streams;
     this.Video = video;
+    // A packet with framing state can represent a picture without coded bytes (FLA hold frames), and
     // CUP's empty display blocks repeat the canvas for a positive interval; they are pictures,
     // not the empty packet placeholders other containers sometimes carry.
     this._packets = container.ReadStreamPackets(data, video.Index)
