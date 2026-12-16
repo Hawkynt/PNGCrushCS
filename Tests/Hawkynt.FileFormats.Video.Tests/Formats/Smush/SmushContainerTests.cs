@@ -161,6 +161,59 @@ public sealed class SmushContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void SanEmbeddedAudioAndGameCommandsRemainDistinguishable() {
+    var header = new byte[774];
+    header[0] = 1;
+    header[2] = 1;
+    var iact = new byte[19];
+    iact[0] = 8;
+    iact[2] = 46;
+    iact[18] = 0x7f;
+    var command = new byte[8];
+    command[0] = 8;
+    command[2] = 1;
+    var payload = new byte[] { 1, 2, 3 };
+    var movie = _Chunk("ANIM", [
+      .._Chunk("AHDR", header),
+      .._Chunk("FRME", [
+        .._Chunk("FOBJ", new byte[15]), // real SAN files can omit odd FOBJ padding
+        .._Chunk("IACT", iact),         // total position is now even
+        .._Chunk("IACT", command),
+        .._Chunk("PSAD", payload), 0,   // padded odd PSAD
+        .._Chunk("XPAL", new byte[4]),
+      ]),
+    ]);
+    var container = SmushContainer.FromBytes(movie);
+    var chunks = SmushContainer.ReadSanFrameChunks(container).ToArray();
+    Assert.That(chunks.Select(c => c.Tag.ToString()), Is.EqualTo(new[] { "FOBJ", "IACT", "IACT", "PSAD", "XPAL" }));
+    var audio = chunks.Where(c => c.IsAudio).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(audio.Length, Is.EqualTo(2));
+      Assert.That(audio[0].FrameIndex, Is.Zero);
+      Assert.That(audio[0].Data.ToArray(), Is.EqualTo(iact));
+      Assert.That(audio[1].Data.ToArray(), Is.EqualTo(payload));
+      Assert.That(VideoFormatRegistry.ReadStreams(movie).Count, Is.EqualTo(1));
+      Assert.That(VideoFormatRegistry.ReadPackets(movie).Single().Data.Length, Is.GreaterThan(iact.Length + payload.Length));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void SanSubchunkWalkRejectsTruncationWithoutChangingOpaqueDemux() {
+    var header = new byte[774];
+    header[0] = 1;
+    header[2] = 1;
+    var part = _Chunk("PSAD", new byte[2]);
+    BinaryPrimitives.WriteUInt32BigEndian(part.AsSpan(4), 100);
+    var container = SmushContainer.FromBytes(_Chunk("ANIM", [
+      .._Chunk("AHDR", header), .._Chunk("FRME", part),
+    ]));
+    Assert.That(SmushContainer.ReadPackets(container).Count(), Is.EqualTo(1));
+    Assert.Throws<InvalidDataException>(() => SmushContainer.ReadSanFrameChunks(container).ToArray());
+  }
+
+  [Test]
+  [Category("Unit")]
   public void AnimAloneIsNotASmushSignature() {
     Assert.That(SmushContainer.MatchesSignature("ANIM0000FORM"u8), Is.Not.True);
   }
