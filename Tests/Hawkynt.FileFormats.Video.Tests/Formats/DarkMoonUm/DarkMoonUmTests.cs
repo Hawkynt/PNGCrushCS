@@ -77,6 +77,12 @@ public sealed class DarkMoonUmTests {
   [Test]
   public void GivenHeaderlessFile_WhenProbed_ThenOnlyExtensionCanIdentifyIt() {
     var clip = _Clip();
+    // Real pictures fill their pixel area; a mostly-zero clip would also read as an unmarked
+    // Data East Sega CD record, whose detection goes by zero padding.
+    for (var i = 0; i < 2; ++i)
+      for (var p = 0; p < _PIXELS; ++p)
+        if (clip[i * _RECORD + p] == 0)
+          clip[i * _RECORD + p] = 0x11;
     Assert.That(DarkMoonUmContainer.MatchesSignature(clip), Is.Null);
     clip[0] ^= 1;
     Assert.That(DarkMoonUmContainer.MatchesSignature(clip), Is.Null);
