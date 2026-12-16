@@ -157,6 +157,40 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  [Test]
+  [Category("ExternalTool")]
+  public void KmvcAviRoundTripsRgbThroughFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    const int width = 32, height = 16, bytes = width * height * 3;
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("KMVC"),
+      Width = width, Height = height, FrameRate = new Rational(25, 1), TimeBase = new Rational(1, 25),
+    };
+    var encoder = VideoFormatRegistry.CreateEncoder(stream);
+    var packets = new List<CodedPacket>();
+    var expected = new List<byte>();
+    for (var i = 0; i < 3; ++i) {
+      var pixels = new byte[bytes];
+      for (var j = 0; j < bytes; ++j)
+        pixels[j] = (byte)((j + i * 7) % 51);
+      expected.AddRange(pixels);
+      Assert.That(encoder.TryEncode(new RawImage {
+        Width = width, Height = height, Format = PixelFormat.Rgb24, PixelData = pixels,
+      }, i, out var packet), Is.True);
+      packets.Add(packet);
+    }
+    var directory = Directory.CreateTempSubdirectory("kmvc");
+    try {
+      var path = Path.Combine(directory.FullName, "clip.avi");
+      File.WriteAllBytes(path, VideoIO.Mux<AviWriter>([encoder.DescribeStream()], packets));
+      var (decoded, output, pixels) = FFmpegOracle.TryDecodePicturesAs(path, width, height, 3, "rgb24", bytes);
+      Assert.That(decoded, Is.True, output);
+      Assert.That(pixels, Is.EqualTo(expected.ToArray()));
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
   private static IEnumerable<TestCaseData> Claims() {
     var claims = VideoFormatRegistry.AllEncoders
       .Where(static encoder => encoder.VerifiedBy.Length != 0)
