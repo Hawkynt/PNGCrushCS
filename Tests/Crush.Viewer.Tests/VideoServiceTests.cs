@@ -1992,6 +1992,55 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void CastlesMOpensStepsSeeksSavesAndConvertsInViewer() {
+    using var scratch = new ScratchFolder("video-castles-m");
+    const int width = 16, height = 8, tiles = width * height / 4;
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("BYON"), CodecId = "byon-m",
+      Width = width, Height = height, BitsPerPixel = 6,
+    };
+    var encoder = VideoFormatRegistry.CreateEncoder(stream);
+    var white = new byte[width * height];
+    Array.Fill(white, byte.MaxValue);
+    Assert.That(encoder.TryEncode(new RawImage {
+      Width = width, Height = height, Format = PixelFormat.Gray8, PixelData = white,
+    }, null, out var first), Is.True);
+
+    var delta = new byte[tiles];
+    delta[0] = 0x81; // Keep the first 2x2 tile from the previous picture.
+    Array.Fill(delta, (byte)0x7f, 1, tiles - 1);
+    var expectedDelta = new byte[width * height];
+    for (var y = 0; y < 2; ++y)
+      expectedDelta.AsSpan(y * width, 2).Fill(byte.MaxValue);
+
+    var source = new FileInfo(Path.Combine(scratch.Directory.FullName, "source.m"));
+    File.WriteAllBytes(source.FullName, VideoFormatRegistry.Mux(VideoFormat.CastlesM,
+      [encoder.DescribeStream()], [first, new(0, delta)]));
+
+    var opened = VideoService.Open(source);
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened!.FrameCount, Is.EqualTo(2));
+    Assert.That(opened.Frame(1)!.PixelData, Is.EqualTo(expectedDelta));
+    Assert.That(opened.Frame(0)!.PixelData, Is.EqualTo(white));
+
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.m"));
+    var result = VideoService.Convert(source, VideoFormat.CastlesM, codec: null, copy, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(File.ReadAllBytes(copy.FullName), Is.EqualTo(File.ReadAllBytes(source.FullName)));
+    Assert.That(_Frames(copy), Is.EqualTo(_Frames(source)));
+
+    var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
+    result = VideoService.Convert(source, VideoFormat.Avi, CodecTag.None, avi, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(avi), Is.EqualTo(_Frames(source)));
+
+    var back = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted-back.m"));
+    result = VideoService.Convert(avi, VideoFormat.CastlesM, CodecTag.FromCharacters("BYON"), back, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(back), Is.EqualTo(_Frames(source)));
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
