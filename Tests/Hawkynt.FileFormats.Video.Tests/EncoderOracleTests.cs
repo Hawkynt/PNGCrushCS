@@ -86,6 +86,65 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  [Test]
+  [Category("ExternalTool")]
+  public void BethesdaVidIntraPacketsDecodeExactlyInFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    const int width = 17, height = 3, frames = 2;
+    var encoder = BethesdaVidVideoEncoder.Create(new() {
+      Index = 0, Kind = MediaStreamKind.Video, Width = width, Height = height,
+      BitsPerPixel = 8, FrameRate = new(20, 1),
+    });
+    var packets = new List<CodedPacket>();
+    var expected = new List<byte>();
+    for (var i = 0; i < frames; ++i) {
+      var palette = new byte[] { 0, 0, 0, 255, 65, 4, 0, 130, 255 };
+      if (i == 1)
+        palette[3] = 130;
+      var indices = Enumerable.Range(0, width * height)
+        .Select(p => (byte)(p < 24 ? i + 1 : p % 3)).ToArray();
+      var picture = new RawImage {
+        Width = width, Height = height, Format = PixelFormat.Indexed8,
+        PixelData = indices, Palette = palette, PaletteCount = 3,
+      };
+      Assert.That(encoder.TryEncode(picture, i * 3, out var packet), Is.True);
+      packets.Add(packet);
+      foreach (var index in indices)
+        expected.AddRange(palette.AsSpan(index * 3, 3).ToArray());
+    }
+
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".vid");
+    try {
+      if (Enum.TryParse<VideoFormat>("BethsoftVid", out var container))
+        File.WriteAllBytes(path, VideoFormatRegistry.Mux(container, [encoder.DescribeStream()], packets));
+      else {
+        // Until #1200 lands, wrap the encoder packets in the documented native file framing.
+        // This is a test fixture, not another production container implementation.
+        using var file = new BinaryWriter(File.Create(path));
+        file.Write(new byte[] { 0x56, 0x49, 0x44, 0, 2 });
+        file.Write((ushort)frames);
+        file.Write((ushort)width);
+        file.Write((ushort)height);
+        file.Write((ushort)0);
+        file.Write((ushort)14);
+        foreach (var packet in packets) {
+          file.Write(packet.Data.Span[..770].ToArray());
+          file.Write(checked((ushort)packet.Duration!.Value));
+          file.Write(packet.Data.Span[770..].ToArray());
+        }
+        file.Write((byte)0x14);
+      }
+
+      // FFmpeg's native demuxer can report INVALIDDATA at the format's normal 0x14 end block.
+      // Compare both pictures in full regardless of that terminal diagnostic.
+      var (decoded, detail, pictures) = FFmpegOracle.TryDecodeUnscaled(path, "rgb24", frames, tolerateDiagnostics: true);
+      Assert.That(decoded, Is.True, detail);
+      Assert.That(pictures, Is.EqualTo(expected.ToArray()));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
   /// <summary>Where <c>ORACLE_SURVEY</c> points when every encoder is to be re-measured.</summary>
   private const string _SURVEY_VARIABLE = "ORACLE_SURVEY";
 
