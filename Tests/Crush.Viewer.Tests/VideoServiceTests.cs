@@ -77,6 +77,12 @@ public sealed class VideoServiceTests {
     Assert.That(document.Frame(0)!.Palette![3], Is.EqualTo(255));
     Assert.That(document.AllPackets().Count(), Is.EqualTo(1));
     Assert.That(VideoService.WritableContainers.Any(c => c.Format == VideoFormat.Vas), Is.False);
+    var expected = document.Frame(0)!.ToRgb24();
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
+    var conversion = VideoService.Convert(file, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), target, overwrite: false);
+    Assert.That(conversion.Succeeded, Is.True, conversion.Message);
+    Assert.That(_Frames(target).Single(), Is.EqualTo(expected));
+    Assert.That(VideoFormatRegistry.ReadStreams(new FileInfo(target.FullName)).Single().TimeBase, Is.EqualTo(new Rational(1, 25)));
   }
 
   [Test]
