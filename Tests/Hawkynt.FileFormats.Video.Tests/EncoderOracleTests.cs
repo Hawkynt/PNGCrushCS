@@ -2042,6 +2042,97 @@ public sealed class EncoderOracleTests {
   }
 
 
+  [Test]
+  public void AmvAviWriterPreservesOrientationAndQuality() {
+    FFmpegOracle.RequireAvailable();
+    const int width = 32, height = 32;
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("AMVF"),
+      Width = width, Height = height, FrameRate = new Rational(16, 1),
+    };
+    var pixels = new byte[width * height * 3];
+    pixels.AsSpan(0, pixels.Length / 2).Fill(40);
+    pixels.AsSpan(pixels.Length / 2).Fill(200);
+    var encoder = VideoFormatRegistry.CreateEncoder(stream);
+    Assert.That(encoder.TryEncode(new RawImage {
+      Width = width, Height = height, Format = PixelFormat.Rgb24, PixelData = pixels,
+    }, 0, out var packet), Is.True);
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".avi");
+    try {
+      File.WriteAllBytes(path, VideoIO.Mux<AviWriter>([encoder.DescribeStream()], [packet]));
+      var (decoded, output, actual) = FFmpegOracle.TryDecodePicturesAs(path, width, height, 1, "rgb24", pixels.Length);
+      Assert.That(decoded, Is.True, output);
+      var mse = pixels.Zip(actual, (expected, observed) => Math.Pow(expected - observed, 2)).Average();
+      Assert.That(mse, Is.LessThanOrEqualTo(6.5025), "At least 40 dB PSNR on aligned grayscale bars.");
+    } finally {
+      File.Delete(path);
+    }
+  }
+
+  [Test]
+  public void FFmpegAmvAviDecodesToNativePlanes() {
+    FFmpegOracle.RequireAvailable();
+    const int width = 32, height = 32, count = 3;
+    const int frameSize = width * height * 3 / 2;
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".avi");
+    try {
+      _RunMultipartTool(FFmpegOracle.ExecutablePath!, "-hide_banner", "-loglevel", "error", "-y",
+        "-f", "lavfi", "-i", "testsrc2=size=32x32:rate=15", "-frames:v", "3",
+        "-c:v", "amv", "-threads:v", "1", "-vtag", "AMVF", "-f", "avi", path);
+      var (decoded, output, expected) = FFmpegOracle.TryDecodePicturesAs(path, width, height, count, "yuvj420p", frameSize);
+      Assert.That(decoded, Is.True, output);
+      var container = AviContainer.FromFile(new FileInfo(path));
+      var stream = AviContainer.Streams(container).Single();
+      var packets = AviContainer.ReadPackets(container).ToArray();
+      Assert.That(packets, Has.Length.EqualTo(count));
+      for (var i = 0; i < count; ++i) {
+        var decoder = VideoFormatRegistry.CreateDecoder(stream);
+        Assert.That(decoder.TryDecode(packets[i], out var picture), Is.True);
+        Assert.That(picture.Format, Is.EqualTo(PixelFormat.Yuv420P8));
+        Assert.That(picture.PixelData, Has.Length.EqualTo(frameSize));
+        var error = picture.PixelData.Zip(expected.Skip(i * frameSize).Take(frameSize),
+          (observed, reference) => Math.Abs(observed - reference)).Max();
+        Assert.That(error, Is.LessThanOrEqualTo(4), "Allow integer IDCT rounding differences.");
+      }
+    } finally {
+      File.Delete(path);
+    }
+  }
+
+  [Test]
+  [Category("ExternalTool")]
+  [Explicit("Set AMV_FATE_SAMPLE to the Penguin Joke sample from fate-suite.ffmpeg.org/amv/.")]
+  public void AmvFatePenguinJokeMatchesFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    var sample = Environment.GetEnvironmentVariable("AMV_FATE_SAMPLE");
+    if (string.IsNullOrWhiteSpace(sample) || !File.Exists(sample))
+      Assert.Inconclusive("Set AMV_FATE_SAMPLE to MTV_high_res_320x240_sample_Penguin_Joke_MTV_from_WMV.amv.");
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".avi");
+    try {
+      // Packet-copy only: use FFmpeg's AMV demuxer until the native container PR lands.
+      _RunMultipartTool(FFmpegOracle.ExecutablePath!, "-hide_banner", "-loglevel", "error", "-y",
+        "-i", sample!, "-map", "0:v:0", "-an", "-c:v", "copy", "-vtag", "AMVF", "-f", "avi", path);
+      var container = AviContainer.FromFile(new FileInfo(path));
+      var stream = AviContainer.Streams(container).Single();
+      var packets = AviContainer.ReadPackets(container).Where(p => !p.Data.IsEmpty).ToArray();
+      Assert.That(packets, Is.Not.Empty);
+      var size = stream.Width * stream.Height + 2 * ((stream.Width + 1) / 2) * ((stream.Height + 1) / 2);
+      var (decoded, output, expected) = FFmpegOracle.TryDecodePicturesAs(sample!, stream.Width, stream.Height, packets.Length, "yuvj420p", size);
+      Assert.That(decoded, Is.True, output);
+      var decoder = VideoFormatRegistry.CreateDecoder(stream);
+      for (var i = 0; i < packets.Length; ++i) {
+        Assert.That(decoder.TryDecode(packets[i], out var picture), Is.True, $"Frame {i}");
+        Assert.That(picture.PixelData, Has.Length.EqualTo(size));
+        var error = 0;
+        for (var j = 0; j < size; ++j)
+          error = Math.Max(error, Math.Abs(picture.PixelData[j] - expected[i * size + j]));
+        Assert.That(error, Is.LessThanOrEqualTo(4), $"Frame {i}: IDCT rounding tolerance");
+      }
+    } finally {
+      File.Delete(path);
+    }
+  }
+
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
   [TestCase(8, 3, "bayer_gbrg8")]

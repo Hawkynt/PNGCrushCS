@@ -945,6 +945,34 @@ Implements `IVideoCodecDecoder<AmfVideoDecoder>`, `IVideoFrameDecoder`.
 | `Create` | `static AmfVideoDecoder Create(MediaStreamInfo stream)` |  |
 | `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
 
+#### `AmvVideoDecoder`
+
+Decodes independent bottom-up AMV JPEG scans using stream geometry and fixed tables.
+
+Implements `IVideoCodecDecoder<AmvVideoDecoder>`, `IVideoFrameDecoder`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName` | AMV video |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` | AMV or AMVF video |
+| `Create` | `static AmvVideoDecoder Create(MediaStreamInfo stream)` | Requires valid dimensions |
+| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` | Produces a top-down full-range YUV420P8 picture |
+
+#### `AmvVideoEncoder`
+
+Encodes AMV video using fixed baseline JPEG tables without headers.
+
+Implements `IVideoCodecEncoder<AmvVideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName` | AMV video |
+| `Codec` | `static CodecTag Codec` | AMV followed by a space |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` | AMV or AMVF video |
+| `Create` | `static AmvVideoEncoder Create(MediaStreamInfo stream)` | Requires valid dimensions |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` | Preserves requested AVI alias |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` | Independent key frame |
+
 #### `AnimVideoDecoder`
 
 Decodes IFF ANIM video: ILBM pictures plus the backwards-referenced delta methods defined by the original ANIM specification and its op-6/op-7/op-8 addenda.

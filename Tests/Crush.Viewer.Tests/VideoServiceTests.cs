@@ -2154,6 +2154,54 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void AmvAviOpensStepsRemuxesAndConvertsInViewer() {
+    using var scratch = new ScratchFolder("video-amv");
+    const int width = 32, height = 32, count = 3;
+    var source = new FileInfo(Path.Combine(scratch.Directory.FullName, "source.avi"));
+    var encoded = new FileInfo(Path.Combine(scratch.Directory.FullName, "amvf.avi"));
+    var saved = new FileInfo(Path.Combine(scratch.Directory.FullName, "saved.avi"));
+    var converted = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.mjpg"));
+    var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("ZMBV"),
+      Width = width, Height = height, TimeBase = new Rational(1, 15), FrameRate = new Rational(15, 1),
+    });
+    var packets = new List<CodedPacket>();
+    for (var i = 0; i < count; ++i) {
+      var pixels = new byte[width * height * 3];
+      pixels.AsSpan(0, pixels.Length / 2).Fill((byte)(40 + i * 20));
+      pixels.AsSpan(pixels.Length / 2).Fill((byte)(200 - i * 20));
+      Assert.That(encoder.TryEncode(new RawImage {
+        Width = width, Height = height, Format = PixelFormat.Rgb24, PixelData = pixels,
+      }, i, out var packet), Is.True);
+      packets.Add(packet);
+    }
+    packets.AddRange(encoder.Flush());
+    File.WriteAllBytes(source.FullName, VideoFormatRegistry.Mux(VideoFormat.Avi, [encoder.DescribeStream()], packets));
+    var result = VideoService.Convert(source, VideoFormat.Avi, CodecTag.FromCharacters("AMVF"), encoded, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    var video = VideoService.Open(encoded);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.CodecName, Is.EqualTo("AMV video"));
+    Assert.That(video.FrameCount, Is.EqualTo(count));
+    for (var i = count - 1; i >= 0; --i) {
+      var picture = video.Frame(i)!;
+      Assert.That(picture.Format, Is.EqualTo(PixelFormat.Yuv420P8));
+      Assert.That(picture.PixelData[0], Is.InRange(35 + i * 20, 45 + i * 20));
+      Assert.That(picture.PixelData[width * height - 1], Is.InRange(195 - i * 20, 205 - i * 20));
+    }
+    var expected = _Frames(encoded);
+    result = VideoService.Convert(encoded, VideoFormat.Avi, null, saved, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(saved), Is.EqualTo(expected));
+    result = VideoService.Convert(encoded, VideoFormat.Mjpeg, CodecTag.FromCharacters("MJPG"), converted, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    var actual = _Frames(converted);
+    Assert.That(actual, Has.Count.EqualTo(count));
+    for (var i = 0; i < count; ++i)
+      Assert.That(actual[i].Zip(expected[i], (a, e) => Math.Abs(a - e)).Max(), Is.LessThanOrEqualTo(5));
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
