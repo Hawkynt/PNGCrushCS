@@ -5796,6 +5796,18 @@ Sourcing rung 1: the [April 2025 FFmpeg decoder proposal](https://ffmpeg.org/pip
 
 Constructed vectors cover versions 1 and 2, DC prediction and biased saturation, colour-difference placement, AC variation, opaque metadata and side-byte preservation, and truncated/invalid packets. The three sensor-space planes are available separately from the experimental CFA-shaped preview; the April 2025 FFmpeg proposal was withdrawn because the CFA interpretation was uncertain. An optional captured-oracle NUnit fixture compares each plane against braw-pack within one sample and requires exact side bytes; the Go exporter pins upstream 5a03fb465f4317b3876986992e218e47ff8d1595. Neither has been executed on camera footage. They are mathematical expectations, not captured independent oracle results. No camera clip, quality setting, sensor calibration, SDK colour-development comparison, speed measurement or real-file viewer test has been verified. The [vendor camera-original gallery](https://www.blackmagicdesign.com/products/blackmagicpocketcinemacamera/gallery) supplies prospective fixtures; do not redistribute those files without permission. The GPL librempeg decoder and the LGPL proposal differ in quantisation and reconstruction; a comparison must explicitly account for their sample layouts before any bit-exact claim. This codec is still partial, decode-only, and remains in missing-format tracking.
 
+## IgCodec container-only coverage
+
+`IgCodecContainerTests` uses constructed AVI, QuickTime and Matroska containers for the four
+reported IgCodec tags. It checks opaque payloads, descriptions, sync flags in QuickTime and
+unsupported-codec diagnostics; these are not real encoded frames or oracle measurements.
+No pixel decoder or encoder is registered. See
+[the investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#igcodec-igc1igc4-container-contract-and-missing-bitstream-specification)
+for source provenance and remaining validation.
+## CGDI record inspection (not a codec)
+
+The public sample catalogue lists Resistance.avi (MD5 b7ac0f7185f5ac815374966401ad787a), but the sample download and proprietary GDICOD97.DRV oracle were unavailable for measurement here. Synthetic tests exercise the documented record envelope, opaque command data, invalid lengths and AVI preservation. They do not establish pixel correctness or actual sample coverage. The byte-order interpretation is unverified. See [the record specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Cgdi/SPEC.md). Neither video codec capability is claimed.
+
 ## 📜 License
 
 LGPL-3.0-or-later.
@@ -7393,3 +7405,16 @@ The ZWS writer's range coding follows the public-domain LZMA SDK, with a fixed 6
 ## AJPG camera Motion JPEG (`AJPG`)
 
 See the [packet specification](ajpg-spec.md). Sourcing rung 1: Jack Dunford, FFmpeg decoder proposal #22917, LGPL-2.1-or-later (notice beside codec). Shared JPEG DCT and Bayer demosaicing; no new dependencies. Constructed neutral four-plane Annex K vectors, legacy and normalized SOF layouts, and container round-trip tests are supplied; no sample or external decoder output measured. Writer is experimental and `[VerifiedBy(ConformanceOracle.None)]` because no independent tool has read its output. Real-file, BGR24 equivalence, timing and performance checks remain pending.
+
+## Sony X-OCN and Sony RAW (MXF identification only)
+
+Rung 1 for factual identification: MediaInfoLib's BSD-2-Clause-style MXF
+coding and container labels and Dec18 Studios' MIT X-OCN essence key
+recognition. No implementation code is copied. The vendor's sample links,
+contradictory quality inference in a second metadata parser, and exact
+identifier contract are recorded in [sony-raw.md](Formats/Mxf/sony-raw.md).
+Tests use a synthetic MXF with rewritten labels and a thousand single-byte
+opaque payload mutations; they establish named refusal, not pixel decoding.
+Real Sony sample clips and RAW Viewer exports were not available to the tests.
+No encoder exists, no external oracle has read any writer output, and no
+size/speed or pixel-fidelity measurements are claimed.

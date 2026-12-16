@@ -32,8 +32,9 @@ namespace FileFormat.Mxf;
 /// (ST 422), VC-3/DNxHD (ST 2019-4), ProRes (RDD 44/36), VC-1, FFV1, uncompressed 4:2:2 (ST 384) and
 /// PCM/AES3/BWF sound (ST 382). D-10's eight-channel AES3 sound element is unpacked to little-endian PCM
 /// as FFmpeg unpacks it. RDD 54 ARRIRAW labels identify the packed and HDE coding modes and their
-/// picture-start padding; RDD 55 metadata is not interpreted here. Unknown labels (including Sony
-/// X-OCN/F55 RAW) are carried as opaque packets under their label.
+/// picture-start padding; RDD 55 metadata is not interpreted here. Sony X-OCN ST/LT/XT and Sony RAW SQ
+/// coding labels are identified by name, retaining their original UL in the codec identity; unknown
+/// X-OCN quality levels are not guessed. Sony RAW and unknown labels are carried as opaque packets.
 /// <para/>
 /// Frame-wrapped essence is one packet per element. Clip-wrapped essence is cut into edit units by its
 /// index table (constant or variable edit-unit byte count), and PCM by sample arithmetic when it has
@@ -695,7 +696,8 @@ public sealed class MxfContainer : IVideoContainerReader<MxfContainer> {
   private static bool _IsEssenceKey(ReadOnlySpan<byte> key)
     => key[..12].SequenceEqual(MxfLabels.EssenceElementPrefix)
        || key[..12].SequenceEqual(MxfLabels.AvidEssenceElementPrefix)
-       || key[..12].SequenceEqual(MxfLabels.CanopusEssenceElementPrefix);
+       || key[..12].SequenceEqual(MxfLabels.CanopusEssenceElementPrefix)
+       || key.StartsWith(MxfLabels.SonyRawEssenceElementPrefix);
 
   /// <summary>The source key inside an ST 429-6 triplet: context id, plaintext offset, then the key it hides.</summary>
   private static UInt128 _EncryptedSourceKey(ReadOnlySpan<byte> value) {
@@ -970,7 +972,12 @@ public sealed class MxfContainer : IVideoContainerReader<MxfContainer> {
       _ => 0x3201,
     });
     var coding = MxfLabels.FindCoding(codingLabel);
-    var codec = coding is { Codec.Value: not 0 } byCoding ? byCoding.Codec : containerEntry?.Codec ?? CodecTag.None;
+    var sonyRaw = kind == MediaStreamKind.Video ? MxfLabels.SonyRawCodingName(codingLabel) : null;
+    if (kind == MediaStreamKind.Video && sonyRaw == null && coding == null && MxfLabels.IsSonyXocnContainer(containerLabel))
+      sonyRaw = "Sony X-OCN";
+
+    var codec = sonyRaw != null ? CodecTag.None
+      : coding is { Codec.Value: not 0 } byCoding ? byCoding.Codec : containerEntry?.Codec ?? CodecTag.None;
 
     var arrirawPrecision = MxfLabels.ArrirawPrecision(codec);
     var isArriraw = arrirawPrecision != 0 || containerEntry?.WrappingRule == MxfWrappingRule.ArrirawFrame;
@@ -987,6 +994,8 @@ public sealed class MxfContainer : IVideoContainerReader<MxfContainer> {
     var codecId = !codingLabel.IsEmpty ? MxfLabels.ToUrn(codingLabel)
       : !containerLabel.IsEmpty ? MxfLabels.ToUrn(containerLabel)
       : null;
+    if (sonyRaw != null)
+      codecId = $"{sonyRaw} ({codecId})";
 
     var name = materialTrack.Text(0x4802) ?? sourceTrack.Text(0x4802);
     if (encrypted)
