@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Text;
 using FileFormat.Core;
 
 namespace FileFormat.Swf;
@@ -20,6 +21,8 @@ public sealed class SwfContainer : IVideoContainerReader<SwfContainer> {
   private readonly List<MediaStreamInfo> _streams = [];
   private readonly Dictionary<int, int> _videoIds = [];
   private readonly Dictionary<int, int> _audioHeads = [];
+  private readonly Dictionary<int, int> _eventSounds = [];
+  private readonly List<TextMetadataEntry> _text = [];
   private int _jpeg = -1;
 
   private SwfContainer(ReadOnlyMemory<byte> body) {
@@ -71,6 +74,25 @@ public sealed class SwfContainer : IVideoContainerReader<SwfContainer> {
             SampleRate = rate, Channels = (flags & 1) + 1, BitsPerSample = (flags & 2) != 0 ? 16 : 8,
             TimeBase = new(1, rate), ContainerPrivateData = data,
           });
+          break;
+        case 14 when data.Length >= 7 && (data.Span[2] >> 4 != 2 || data.Length >= 9):
+          var soundFlags = data.Span[2];
+          var sampleRate = (soundFlags >> 2 & 3) switch { 0 => 5512, 1 => 11025, 2 => 22050, _ => 44100 };
+          if (!this._eventSounds.TryAdd(_U16(data, 0), this._streams.Count))
+            throw new InvalidDataException("Duplicate SWF sound character.");
+          this._streams.Add(new() {
+            Index = this._streams.Count, Kind = MediaStreamKind.Audio,
+            Codec = _AudioCodec(soundFlags), Handler = new((uint)(soundFlags >> 4)),
+            CodecId = "SWF:DefineSound",
+            SampleRate = sampleRate, Channels = (soundFlags & 1) + 1,
+            BitsPerSample = (soundFlags & 2) != 0 ? 16 : 8, TimeBase = new(1, sampleRate),
+            ContainerPrivateData = data.Slice(2, 5),
+          });
+          break;
+        case 77 when tag.Scope == -1:
+          if (data.IsEmpty || data.Span[^1] != 0)
+            throw new InvalidDataException("SWF Metadata lacks its string terminator.");
+          this._text.Add(new("SWF:XMP", Encoding.UTF8.GetString(data.Span[..^1])));
           break;
         case 21 or 35 when this._jpeg < 0:
           this._jpeg = this._streams.Count;
@@ -141,6 +163,7 @@ public sealed class SwfContainer : IVideoContainerReader<SwfContainer> {
   public static VideoMetadata Metadata(SwfContainer container) => new() {
     Duration = TimeSpan.FromSeconds(container._frames * 256.0 / container._rate),
     Streams = container._streams.Select(s => new MediaStreamMetadata(s.Index, s.Kind, s.Codec)).ToArray(),
+    TextEntries = container._text.ToArray(),
   };
 
   public static IEnumerable<CodedPacket> ReadPackets(SwfContainer container) => container._Packets();
@@ -149,8 +172,7 @@ public sealed class SwfContainer : IVideoContainerReader<SwfContainer> {
     => container._Packets().Where(p => p.StreamIndex == streamIndex);
 
   private IEnumerable<CodedPacket> _Packets() {
-    var audio = -1;
-    long samples = 0;
+    var soundContexts = new Dictionary<int, (int Stream, long Samples)>();
     long jpegFrame = 0;
     foreach (var tag in this._Tags()) {
       var data = tag.Data;
@@ -181,14 +203,14 @@ public sealed class SwfContainer : IVideoContainerReader<SwfContainer> {
             ContainerPrivateData: framing);
           break;
         case 18 or 45:
-          if (!this._audioHeads.TryGetValue(tag.Offset, out audio))
+          if (!this._audioHeads.TryGetValue(tag.Offset, out var audio))
             throw new InvalidDataException("Incomplete SWF SoundStreamHead.");
-          samples = 0;
+          soundContexts[tag.Scope] = (audio, 0);
           break;
         case 19:
-          if (audio < 0)
-            throw new InvalidDataException("SWF SoundStreamBlock has no stream header.");
-          var stream = this._streams[audio];
+          if (!soundContexts.TryGetValue(tag.Scope, out var context))
+            throw new InvalidDataException("SWF SoundStreamBlock has no stream header in its timeline.");
+          var stream = this._streams[context.Stream];
           var count = (long)_U16(stream.ContainerPrivateData, 2);
           var prefix = 0;
           if (stream.Handler.Value == 2) {
@@ -202,9 +224,19 @@ public sealed class SwfContainer : IVideoContainerReader<SwfContainer> {
               throw new InvalidDataException("SWF PCM block ends inside a sample frame.");
             count = data.Length / bytesPerSample;
           }
-          yield return new(audio, data[prefix..], samples, samples, count, true,
+          yield return new(context.Stream, data[prefix..], context.Samples, context.Samples, count, true,
             ContainerPrivateData: data[..prefix]);
-          samples += count;
+          soundContexts[tag.Scope] = (context.Stream, context.Samples + count);
+          break;
+        case 14:
+          if (data.Length < 7 || !this._eventSounds.TryGetValue(_U16(data, 0), out var sound))
+            throw new InvalidDataException("Incomplete SWF DefineSound.");
+          var soundPrefix = this._streams[sound].Handler.Value == 2 ? 2 : 0;
+          if (data.Length < 7 + soundPrefix)
+            throw new InvalidDataException("Incomplete SWF DefineSound MP3 prefix.");
+          var soundCount = BinaryPrimitives.ReadUInt32LittleEndian(data.Span[3..]);
+          yield return new(sound, data[(7 + soundPrefix)..], 0, 0, soundCount, true,
+            ContainerPrivateData: data.Slice(7, soundPrefix));
           break;
         case 21 or 35:
           var (image, alpha) = SwfBitmap.Split(tag.Code, data);
@@ -215,26 +247,37 @@ public sealed class SwfContainer : IVideoContainerReader<SwfContainer> {
     }
   }
 
-  private IEnumerable<(int Code, int Offset, ReadOnlyMemory<byte> Data)> _Tags() {
-    var at = this._firstTag;
-    while (at < this._body.Length) {
+  private IEnumerable<(int Code, int Offset, int Scope, ReadOnlyMemory<byte> Data)> _Tags()
+    => this._Tags(this._firstTag, this._body.Length, -1, 0);
+
+  private IEnumerable<(int Code, int Offset, int Scope, ReadOnlyMemory<byte> Data)> _Tags(int at, int end, int scope, int depth) {
+    if (depth > 64)
+      throw new InvalidDataException("SWF sprite nesting exceeds the supported depth.");
+    while (at < end) {
       var offset = at;
-      if (at > this._body.Length - 2)
+      if (at > end - 2)
         throw new InvalidDataException("Incomplete SWF tag header.");
       var header = _U16(this._body, at);
       at += 2;
       uint size = (uint)(header & 63);
       if (size == 63) {
-        if (at > this._body.Length - 4)
+        if (at > end - 4)
           throw new InvalidDataException("Incomplete SWF long tag header.");
         size = BinaryPrimitives.ReadUInt32LittleEndian(this._body.Span[at..]);
         at += 4;
       }
-      if (size > this._body.Length - at)
+      if (size > end - at)
         throw new InvalidDataException("SWF tag extends past the available movie body.");
       if (header >> 6 == 0)
         yield break;
-      yield return (header >> 6, offset, this._body.Slice(at, (int)size));
+      var code = header >> 6;
+      if (code == 39) {
+        if (size < 4)
+          throw new InvalidDataException("Incomplete SWF DefineSprite header.");
+        foreach (var child in this._Tags(at + 4, at + (int)size, offset, depth + 1))
+          yield return child;
+      } else
+        yield return (code, offset, scope, this._body.Slice(at, (int)size));
       at += (int)size;
     }
     throw new InvalidDataException("SWF movie has no complete End tag.");
