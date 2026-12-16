@@ -282,6 +282,7 @@ public sealed class DnxucVideoEncoder : IVideoCodecEncoder<DnxucVideoEncoder> {
     var uPlane = pixels.AsSpan(lumaSize + row * chromaWidth * 2, chromaWidth * 2);
     var vPlane = pixels.AsSpan(lumaSize + chromaSize + row * chromaWidth * 2, chromaWidth * 2);
 
+    Span<byte> samples = stackalloc byte[4];
     for (var pair = 0; pair < chromaWidth; ++pair) {
       var u = BinaryPrimitives.ReadUInt16LittleEndian(uPlane[(pair * 2)..]);
       var y0 = BinaryPrimitives.ReadUInt16LittleEndian(yPlane[(pair * 4)..]);
@@ -293,7 +294,6 @@ public sealed class DnxucVideoEncoder : IVideoCodecEncoder<DnxucVideoEncoder> {
       _CheckDepth(v, depth, "V");
       _CheckDepth(y1, depth, "Y");
 
-      Span<byte> samples = stackalloc byte[4];
       samples[0] = (byte)(u >> bits);
       samples[1] = (byte)(y0 >> bits);
       samples[2] = (byte)(v >> bits);
