@@ -13,9 +13,20 @@ internal static class BalSyntax {
   /// <summary>Applies an already delimited RLE block to a non-overlapping destination.</summary>
   /// <remarks>On failure the destination may have been partially updated; discard it.</remarks>
   /// <returns>The number of output positions traversed, including skips.</returns>
-  internal static int ApplyRle(ReadOnlySpan<byte> commands, Span<byte> pixels, bool inter) {
+  internal static int ApplyRle(ReadOnlySpan<byte> commands, Span<byte> pixels, bool inter)
+    => ApplyRleCore(commands, pixels, inter, false, out _);
+
+  /// <summary>Decodes exactly one intra image prefix and returns the compressed bytes consumed.</summary>
+  /// <remarks>The output extent is supplied by the caller; bytes following the final command are not inspected.</remarks>
+  internal static int ApplyIntraPrefix(ReadOnlySpan<byte> commands, Span<byte> pixels) {
+    ApplyRleCore(commands, pixels, false, true, out var consumed);
+    return consumed;
+  }
+
+  private static int ApplyRleCore(ReadOnlySpan<byte> commands, Span<byte> pixels, bool inter, bool stopAtFull, out int consumed) {
+    var inputLength = commands.Length;
     var written = 0;
-    while (!commands.IsEmpty) {
+    while (!commands.IsEmpty && (!stopAtFull || written < pixels.Length)) {
       var operation = unchecked((sbyte)commands[0]);
       commands = commands[1..];
 
@@ -49,6 +60,7 @@ internal static class BalSyntax {
     if (!inter && written != pixels.Length)
       throw new InvalidDataException("BAL intra RLE does not cover its complete output block.");
 
+    consumed = inputLength - commands.Length;
     return written;
   }
 
