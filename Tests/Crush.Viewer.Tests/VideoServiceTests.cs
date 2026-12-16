@@ -230,6 +230,40 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void VideoXlOpensStepsAndConvertsThroughTheViewer() {
+    using var scratch = new ScratchFolder("video-xl");
+    var (source, _) = _Film(scratch.Directory, "source.avi");
+    var encoded = new FileInfo(Path.Combine(scratch.Directory.FullName, "vixl.avi"));
+    Assert.That(VideoService.Convert(source, VideoFormat.Avi, CodecTag.FromCharacters("VIXL"), encoded, overwrite: false).Succeeded, Is.True);
+    var video = VideoService.Open(encoded);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.FrameCount, Is.EqualTo(_FRAMES));
+    Assert.That(video.CodecName, Does.Contain("VideoXL"));
+    var expected = _Frames(encoded);
+    Assert.That(video.Frame(_FRAMES - 1)!.ToRgb24(), Is.EqualTo(expected[^1]));
+    Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
+    var saved = new FileInfo(Path.Combine(scratch.Directory.FullName, "saved.avi"));
+    Assert.That(VideoService.Convert(encoded, VideoFormat.Avi, null, saved, overwrite: false).Succeeded, Is.True);
+    Assert.That(_Frames(saved), Is.EqualTo(expected));
+    // CLJR accepts native 4:1:1 input; converting it to RGB implicitly would violate the
+    // lossless RGB encoders' input contract.
+    var converted = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
+    var conversion = VideoService.Convert(encoded, VideoFormat.Avi, CodecTag.FromCharacters("CLJR"), converted, overwrite: false);
+    Assert.That(conversion.Succeeded, Is.True, conversion.Message);
+    var convertedVideo = VideoService.Open(converted);
+    Assert.That(convertedVideo, Is.Not.Null);
+    Assert.That(convertedVideo!.CodecName, Does.Contain("CLJR"));
+    Assert.That(convertedVideo.FrameCount, Is.EqualTo(_FRAMES));
+    Assert.That(convertedVideo.Frame(_FRAMES - 1), Is.Not.Null);
+
+    var refused = new FileInfo(Path.Combine(scratch.Directory.FullName, "refused.avi"));
+    var refusal = VideoService.Convert(encoded, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), refused, overwrite: false);
+    Assert.That(refusal.Succeeded, Is.False);
+    Assert.That(refusal.Message, Does.Contain(nameof(PixelFormat.Yuv411P8)));
+    Assert.That(System.IO.File.Exists(refused.FullName), Is.False);
+  }
+
+  [Test]
   public void AVideoOpensWithOneFramePerPictureAndItsOwnFrameRate() {
     using var scratch = new ScratchFolder("video-open");
     var (file, pictures) = _Film(scratch.Directory, "clip.avi");
