@@ -103,6 +103,27 @@ public sealed class InteractivePicturesVidTests {
   }
 
   [Test]
+  public void GivenFragmentedPacket_WhenMuxing_ThenWriterRefusesUnrepresentableBoundaries() {
+    var container = InteractivePicturesVidContainer.FromBytes(_Fixture());
+    var writer = InteractivePicturesVidWriter.Create(InteractivePicturesVidContainer.Streams(container), VideoMetadata.Empty);
+    var packet = InteractivePicturesVidContainer.ReadPackets(container).First();
+    Assert.Throws<NotSupportedException>(() => writer.WritePacket(packet with { FragmentOffsets = new[] { 0, 1 } }));
+  }
+
+  [TestCase(false)]
+  [TestCase(true)]
+  public void GivenAudioPrivateData_WhenMuxing_ThenWriterRefusesIt(bool containerPrivate) {
+    var container = InteractivePicturesVidContainer.FromBytes(_Fixture());
+    var streams = InteractivePicturesVidContainer.Streams(container).ToArray();
+    var audio = streams[1];
+    streams[1] = audio with {
+      CodecPrivateData = containerPrivate ? ReadOnlyMemory<byte>.Empty : new byte[] { 1 },
+      ContainerPrivateData = containerPrivate ? new byte[] { 1 } : ReadOnlyMemory<byte>.Empty,
+    };
+    Assert.Throws<NotSupportedException>(() => InteractivePicturesVidWriter.Create(streams, VideoMetadata.Empty));
+  }
+
+  [Test]
   public void GivenUnknownTileOpcode_WhenDemuxed_ThenPayloadIsOpaque() {
     var data = _Fixture();
     data[^2] = 0xFE;
