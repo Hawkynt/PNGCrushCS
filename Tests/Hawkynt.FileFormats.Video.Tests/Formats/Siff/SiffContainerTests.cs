@@ -80,6 +80,26 @@ public sealed class SiffContainerTests {
     Assert.That(SiffContainer.ReadPackets(container).Single().Data.ToArray(), Is.EqualTo(frame));
   }
 
+  [Test]
+  [Category("Unit")]
+  public void IndexedFillAndSkipUsePaletteOfTheirOwnFrame() {
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("VBV1"),
+      Width = 4, Height = 4, BitsPerPixel = 8,
+    };
+    var decoder = VideoFormatRegistry.CreateDecoder(stream);
+    // Fill with index 1, set it red. The next frame skips its block and changes index 1 to green.
+    byte[] first = [24, 0, 6, 0, 0, 0, 0x80, 1, 9, 0, 0, 0, 1, 1, 255, 0, 0];
+    byte[] next = [24, 0, 5, 0, 0, 0, 0, 9, 0, 0, 0, 1, 1, 0, 255, 0];
+    Assert.That(decoder.TryDecode(new(0, first), out var red), Is.True);
+    Assert.That(decoder.TryDecode(new(0, next), out var green), Is.True);
+    Assert.Multiple(() => {
+      Assert.That(red.ToRgb24(), Is.EqualTo(Enumerable.Range(0, 16).SelectMany(_ => new byte[] { 255, 0, 0 }).ToArray()));
+      Assert.That(green.ToRgb24(), Is.EqualTo(Enumerable.Range(0, 16).SelectMany(_ => new byte[] { 0, 255, 0 }).ToArray()));
+    });
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, first[..^1]), out _));
+  }
+
   private static byte[] _Vb(int version) {
     var header = new byte[32];
     BinaryPrimitives.WriteUInt16LittleEndian(header, (ushort)version);
