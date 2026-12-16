@@ -102,7 +102,14 @@ strict visual subset rather than a silent approximation of full playback.
 Missing or ambiguous resources and invalid frame indices are errors.
 A script with descending timestamps is invalid. The registry's whole-container DecodeFrames and viewer offer an explicitly
 limited preview (320x200, initial black RGB palette, 10 ticks/s assumed
-only by the viewer for timing and conversion). The standalone resource
+only by the viewer for timing and conversion when an extracted scene list
+is absent). A CUTSCENE.LST text sidecar begins with CUT 1.0, CUTS count,
+then colon-delimited numeric scene identifiers and seven fields: archive,
+FILM name, speed, next scene, skip scene, music sequence, music volume.
+Use matching archive and FILM names to select the externally stated speed;
+ambiguous differing rates are rejected. The viewer looks beside the LFD
+and in its parent directory for an extracted CUTSCENE.LST. No GOB archive
+unpacking or scene chaining is implied. The standalone resource
 packet decoder remains unsupported because it has no dependencies or clock.
 Preview pictures retain their raw tick index; the demuxed resource stream
 remains untimed. The viewer transcodes previews as video-only and names
@@ -128,7 +135,11 @@ omitted resource streams; packet-copy conversion is refused.
 Open an RMAP archive without FILM explicitly as a companion, never through
 film probing. It uses the identical bounds checks and exposes all resources.
 VOIC packets carry Creative Voice File payloads unchanged; GMID packets carry
-MIDI-wrapper payloads unchanged. No playback engine is implied by these tags.
+MIDI-wrapper payloads unchanged. FILM sound object commands and CUST music
+cues are available as ordered raw-tick events. The visual preview may omit
+only documented sound commands and music cues, without claiming to play
+or mix them; other custom commands are refused. No playback engine is
+implied by these tags.
 
 ## Evidence
 
@@ -145,6 +156,9 @@ MIDI-wrapper payloads unchanged. No playback engine is implied by these tags.
 - [The Force Engine](https://github.com/TheForceEngine/TheForceEngine) is GPL;
   do not port its implementation.
 - [Playable demo downloads](https://www.dosgamesarchive.com/download/star-wars-dark-forces/)
-  are a candidate corpus, advertised as containing two cutscenes. No extracted
-  archive or DOSBox frame capture has been verified here. Synthetic tests
+  are a candidate corpus, advertised as containing two cutscenes. The
+  [split demo archives](https://darkforces.reviews/database/demo/) list
+  dforces2.zip and dforces3.zip. Attempts to retrieve the opening scene ZIP
+  from Internet Archive and the combined demo from DOS Games Archive failed;
+  no extracted archive or DOSBox frame capture has been verified here. Synthetic tests
   establish layout handling only, not playback fidelity.
