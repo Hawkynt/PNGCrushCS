@@ -49,7 +49,7 @@ issue quotes the recorded blocker and the route around it.
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 8 | 0 | 0 | 8 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 6 | 6 | 0 | 12 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 1 | 0 | 1 |
-| **All** | | **549** | **125** | **240** | **1** | **913** |
+| **All** | | **549** | **125** | **239** | **1** | **912** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -856,7 +856,6 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Lantern Movie v2 (IFF) / v3 (RIFF) | Container | `.mov` | demux + mux | missing | low | [#1305](https://github.com/Hawkynt/PNGCrushCS/issues/1305) |
 | Legend Entertainment Q | Container | `.q` | partial/interlaced decoding and oracle verification | partial (demux, packet copy, full-frame decode) | low | [#1306](https://github.com/Hawkynt/PNGCrushCS/issues/1306) |
 | Little Big Adventure FLA | Container | `.fla` | demux + mux | partial (V1.3 packet copy and indexed decoding; external audio/oracle outstanding) | low | [#1307](https://github.com/Hawkynt/PNGCrushCS/issues/1307) |
-| Lord of the Rings AV | Container | `.av` | demux + mux | missing | low | [#1309](https://github.com/Hawkynt/PNGCrushCS/issues/1309) |
 | Lords of the Realm VAS | Container | `.vas` | demux + mux | missing | low | [#1310](https://github.com/Hawkynt/PNGCrushCS/issues/1310) |
 | LucasArts Dark Forces LFD film (ANIM/FILM resources) | Container | `.lfd` | demux + mux | missing | low | [#1311](https://github.com/Hawkynt/PNGCrushCS/issues/1311) |
 | LucasArts SMUSH (SAN/SNM) | Container | `.san`, `.snm`, `.nut` | demux + mux | missing | low | [#1313](https://github.com/Hawkynt/PNGCrushCS/issues/1313) |

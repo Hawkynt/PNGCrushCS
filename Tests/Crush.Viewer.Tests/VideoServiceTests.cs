@@ -1675,6 +1675,50 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void LotrAvOpensStepsAndRemuxesInViewer() {
+    using var scratch = new ScratchFolder("lotr-av");
+    var bytes = new byte[768 + 14 * 732 + 1008 + 504 * 64 + 732 + 1008];
+    bytes[3] = 63;
+    var at = 768 + 14 * 732;
+    bytes.AsSpan(at, 1008).Fill(255);
+    bytes.AsSpan(at + 1008, 504 * 64).Fill(1);
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.av"));
+    File.WriteAllBytes(file.FullName, bytes);
+    var opened = VideoService.Open(file);
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened!.FrameCount, Is.EqualTo(2));
+    Assert.That(opened.Frame(1)!.PixelData, Is.All.EqualTo(1));
+    Assert.That(opened.Frame(0)!.PixelData, Is.All.EqualTo(1));
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.av"));
+    var result = VideoService.Convert(file, VideoFormat.LotrAv, null, copy, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(File.ReadAllBytes(copy.FullName), Is.EqualTo(bytes));
+    var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
+    result = VideoService.Convert(file, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), avi, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(avi), Is.EqualTo(_Frames(file)));
+  }
+
+  [Test]
+  public void LotrAvSeekingRetainsBothReferenceBuffers() {
+    using var scratch = new ScratchFolder("lotr-av-seek");
+    const int rawSize = 1008 + 504 * 64;
+    const int start = 768 + 14 * 732;
+    var bytes = new byte[start + 2 * (rawSize + 732) + 1008 + 732 + 1008];
+    bytes.AsSpan(start, 1008).Fill(255);
+    bytes.AsSpan(start + 1008, rawSize - 1008).Fill(17);
+    var second = start + rawSize + 732;
+    bytes.AsSpan(second, 1008).Fill(255);
+    bytes.AsSpan(second + 1008, rawSize - 1008).Fill(23);
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "seek.av"));
+    File.WriteAllBytes(file.FullName, bytes);
+    var opened = VideoService.Open(file);
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened!.Frame(3)!.PixelData, Is.All.EqualTo(17));
+    Assert.That(opened.Frame(2)!.PixelData, Is.All.EqualTo(17));
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
