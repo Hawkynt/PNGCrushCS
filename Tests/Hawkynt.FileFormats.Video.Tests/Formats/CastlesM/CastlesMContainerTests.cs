@@ -36,8 +36,7 @@ public sealed class CastlesMContainerTests {
       Assert.That(packets.All(p => p.PresentationTimestamp == null && p.DecodeTimestamp == null), Is.True);
       Assert.That(packets.Select(p => p.IsKeyFrame), Is.EqualTo(new[] { true, false }));
       Assert.That(CastlesMContainer.ReadPackets(container, 1), Is.Empty);
-      Assert.That(VideoIO.Mux<CastlesMWriter>([stream], packets.Take(1)),
-        Is.EqualTo(file[..(16 + 2 + 5)]));
+      Assert.That(VideoIO.Mux<CastlesMWriter>([stream], packets), Is.EqualTo(file));
     });
   }
 
@@ -83,7 +82,7 @@ public sealed class CastlesMContainerTests {
   }
 
   [Test]
-  public void WriterRefusesUnsupportedStreamsAndOversizedOrDeltaPackets() {
+  public void WriterRefusesUnsupportedStreamsAndOversizedPackets() {
     var stream = CastlesMContainer.Streams(CastlesMContainer.FromBytes(_Fixture())).Single();
     Assert.Throws<NotSupportedException>(() => CastlesMWriter.Create([stream, stream], VideoMetadata.Empty));
     Assert.Throws<NotSupportedException>(() => CastlesMWriter.Create([new() {

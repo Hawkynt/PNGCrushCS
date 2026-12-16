@@ -20,7 +20,7 @@ The demuxer exposes each frame payload as one packet on video stream zero, codec
 
 The decoder expands the 64 inverted grayscale values to `Gray8` and carries skipped tiles forward from the previous decoded picture. A positive skip in the first frame is invalid. Dimensions must be positive and even because the picture is entirely tiled in 2x2 blocks.
 
-Writing is intentionally fixture-only: the format is a read-only game playback format. The encoder accepts `Gray8` pixels that are exactly representable by its 64 shades and emits independent intra frames, using a fill opcode for a uniform tile and a literal opcode otherwise. The container writer accepts only complete intra packets, refuses inter-frame skips and refuses timing/metadata it cannot store. It does not claim to rewrite arbitrary original films.
+Writing is intentionally limited because the format is a read-only game playback format. The fixture encoder accepts `Gray8` pixels that are exactly representable by its 64 shades and emits independent intra frames, using a fill opcode for a uniform tile and a literal opcode otherwise. The container writer itself is a packet-copy muxer: it preserves inter-frame packets unchanged for remuxing and refuses timing/metadata it cannot store.
 
 ## Observable behaviour
 
@@ -33,6 +33,7 @@ Writing is intentionally fixture-only: the format is a read-only game playback f
 - Given a truncated frame prefix or payload, when enumerating, then return all complete preceding frames before raising `InvalidDataException`.
 - Given a bad signature, zero/odd dimensions or an incomplete header, when opening, then refuse it.
 - Given a representable `Gray8` picture, when encoding, then emit a complete independent intra packet that decodes to the same samples.
+- Given original intra and delta packets, when packet-copy muxing, then preserve every payload byte, including inter-frame skips.
 - Given a non-representable grayscale value, odd geometry, timestamps, a delta packet or unsupported metadata, when encoding/muxing, then refuse rather than silently quantising or dropping data.
 
 ## Verification status

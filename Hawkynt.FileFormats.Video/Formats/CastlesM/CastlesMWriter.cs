@@ -6,10 +6,10 @@ using FileFormat.Core;
 
 namespace FileFormat.CastlesM;
 
-/// <summary>Writes independent intra frames for Castles II M test fixtures.</summary>
+/// <summary>Packet-copies Castles II M frame payloads into a BYON PIZZA file.</summary>
 /// <remarks>
-/// Castles II M is treated as a read-only game playback format. This writer is deliberately limited
-/// to complete intra packets; it is not a remuxer for arbitrary original films.
+/// This is a container muxer, not a codec encoder. It preserves inter-frame packets unchanged so a
+/// demux/mux round-trip and viewer remux do not need to decode or re-encode the picture data.
 /// </remarks>
 [VerifiedBy(ConformanceOracle.None)]
 public sealed class CastlesMWriter : IVideoContainerWriter<CastlesMWriter> {
@@ -73,9 +73,6 @@ public sealed class CastlesMWriter : IVideoContainerWriter<CastlesMWriter> {
     if (packet.PresentationTimestamp != null || packet.DecodeTimestamp != null || packet.Duration != null
         || packet.FragmentOffsets != null || !packet.ContainerPrivateData.IsEmpty)
       throw new InvalidDataException("Castles II M has no documented packet timing, fragmentation or extra fields.");
-    if (!CastlesMTileCodec.IsIndependentFrame(packet.Data.Span, this._width, this._height))
-      throw new InvalidDataException("The Castles II M fixture writer accepts only complete independent intra frames.");
-
     Span<byte> length = stackalloc byte[2];
     BinaryPrimitives.WriteUInt16LittleEndian(length, (ushort)packet.Data.Length);
     this._output.Write(length);
