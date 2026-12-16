@@ -8,7 +8,8 @@ using Hawkynt.FileFormats.Video;
 namespace FileFormat.Interspective;
 
 /// <summary>Packet-copy muxer for Interspective animations; not a picture encoder.</summary>
-/// <remarks>No external tool has yet verified its output (ConformanceOracle.None).</remarks>
+/// <remarks>No external tool has yet verified its output.</remarks>
+[VerifiedBy(ConformanceOracle.None)]
 public sealed class InterspectiveWriter : IVideoContainerWriter<InterspectiveWriter> {
 
   private readonly MemoryStream _output = new();
