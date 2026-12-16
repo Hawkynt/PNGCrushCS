@@ -19,6 +19,9 @@ public sealed class C93Container : IVideoContainerReader<C93Container> {
   private readonly ReadOnlyMemory<byte> _data;
   private readonly Block[] _blocks;
   private readonly int _frameCount;
+  private readonly Lazy<AudioLayout> _audio;
+
+  private sealed record AudioLayout(bool Present, C93Pcm? Pcm, long[] SampleOffsets);
 
   private readonly record struct Block(int Start, int Length, int Frames);
   private readonly record struct Frame(ReadOnlyMemory<byte> Video, ReadOnlyMemory<byte> Palette, ReadOnlyMemory<byte> Sound);
@@ -27,6 +30,7 @@ public sealed class C93Container : IVideoContainerReader<C93Container> {
     this._data = data;
     this._blocks = blocks;
     this._frameCount = frameCount;
+    this._audio = new(this._InspectAudio);
   }
 
   public static string PrimaryExtension => ".c93";
@@ -116,17 +120,34 @@ public sealed class C93Container : IVideoContainerReader<C93Container> {
     return result;
   }
 
-  private bool _HasAudio() {
+  private AudioLayout _InspectAudio() {
+    var present = false;
+    var native = true;
+    C93Pcm? pcm = null;
+    var offsets = new long[this._frameCount];
+    var number = 0;
+    long samples = 0;
     try {
       foreach (var block in this._blocks)
-        for (var i = 0; i < block.Frames; ++i)
-          if (!this._Read(block, i).Sound.IsEmpty)
-            return true;
+        for (var i = 0; i < block.Frames; ++i) {
+          var sound = this._Read(block, i).Sound;
+          offsets[number++] = samples;
+          if (sound.IsEmpty)
+            continue;
+          present = true;
+          if (!C93Voc.TryPcm(sound.Span, out var format, out _, out var length) || (pcm.HasValue && pcm.Value != format)) {
+            native = false;
+            continue;
+          }
+
+          pcm = format;
+          samples += length / format.Alignment;
+        }
     } catch (InvalidDataException) {
       // The packet walk reports damage at the affected frame.
     }
 
-    return false;
+    return new(present, native ? pcm : null, offsets);
   }
 
   public static IReadOnlyList<MediaStreamInfo> Streams(C93Container container) {
@@ -136,18 +157,28 @@ public sealed class C93Container : IVideoContainerReader<C93Container> {
       Width = 320, Height = 192, BitsPerPixel = 8, TimeBase = FrameTime,
       FrameRate = new(25, 2), DeclaredFrameCount = container._frameCount,
     };
-    return container._HasAudio() ? [video, new() {
+    var audio = container._audio.Value;
+    if (!audio.Present)
+      return [video];
+    return [video, audio.Pcm is { } pcm ? pcm.Describe() : new() {
       Index = 1, Kind = MediaStreamKind.Audio, Codec = AudioTag, CodecId = "voc", TimeBase = FrameTime,
-    }] : [video];
+    }];
   }
 
-  private static IEnumerable<CodedPacket> _Packets(Frame frame, int number) {
+  private IEnumerable<CodedPacket> _Packets(Frame frame, int number) {
     var payload = new byte[1 + frame.Video.Length + frame.Palette.Length];
     payload[0] = (byte)((number == 0 ? 2 : 0) | (frame.Palette.IsEmpty ? 0 : 1));
     frame.Video.Span.CopyTo(payload.AsSpan(1));
     frame.Palette.Span.CopyTo(payload.AsSpan(1 + frame.Video.Length));
     yield return new(0, payload, number, number, 1, number == 0);
-    if (!frame.Sound.IsEmpty)
+    if (frame.Sound.IsEmpty)
+      yield break;
+    var audio = this._audio.Value;
+    if (audio.Pcm is { } pcm && C93Voc.TryPcm(frame.Sound.Span, out _, out var offset, out var length)) {
+      var sample = audio.SampleOffsets[number];
+      yield return new(1, frame.Sound.Slice(offset, length), sample, sample, length / pcm.Alignment, true,
+        ContainerPrivateData: frame.Sound);
+    } else
       yield return new(1, frame.Sound, number, number, IsKeyFrame: true);
   }
 
@@ -156,7 +187,7 @@ public sealed class C93Container : IVideoContainerReader<C93Container> {
     var number = 0;
     foreach (var block in container._blocks)
       for (var i = 0; i < block.Frames; ++i)
-        foreach (var packet in _Packets(container._Read(block, i), number++))
+        foreach (var packet in container._Packets(container._Read(block, i), number++))
           yield return packet;
   }
 
@@ -167,7 +198,7 @@ public sealed class C93Container : IVideoContainerReader<C93Container> {
     var local = frameNumber;
     foreach (var block in container._blocks) {
       if (local < block.Frames)
-        return _Packets(container._Read(block, local), frameNumber);
+        return container._Packets(container._Read(block, local), frameNumber);
       local -= block.Frames;
     }
 
