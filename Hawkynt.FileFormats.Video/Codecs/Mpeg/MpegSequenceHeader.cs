@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using FileFormat.Core;
 
 namespace FileFormat.Codecs.Mpeg;
 
@@ -27,6 +28,11 @@ internal sealed class MpegSequenceHeader {
 
   /// <summary>The picture's height in pixels, as displayed.</summary>
   internal int Height { get; private set; }
+
+  /// <summary>Exact frame rate from H.262 Table 6-4 and the optional sequence extension.</summary>
+  internal Rational FrameRate { get; private set; } = Rational.Unknown;
+
+  private Rational _baseFrameRate = Rational.Unknown;
 
   /// <summary>Macroblocks across, which is the width rounded up to a multiple of sixteen, over sixteen.</summary>
   internal int MacroblockWidth => (this.Width + 15) / 16;
@@ -95,9 +101,8 @@ internal sealed class MpegSequenceHeader {
       throw new InvalidDataException(
         $"The MPEG sequence header states a picture size of {width}x{height}, and neither dimension may be zero.");
 
-    // pel_aspect_ratio and picture_rate are display geometry and display timing; neither changes a
-    // sample, and there is nowhere in a RawImage to put either, so they are read to be stepped over.
-    // picture_rate is still checked, because a value outside the eight the standard defines means
+    // Aspect ratio is display geometry; frame rate is also exposed to callers describing streams.
+    // A picture_rate outside the eight the standard defines means
     // this is not a sequence header — and reading on from one that is not is how a decoder produces
     // a picture of noise instead of a refusal.
     reader.ReadBits(4);
@@ -125,7 +130,20 @@ internal sealed class MpegSequenceHeader {
       ? _ReadMatrix(ref reader)
       : previous?.NonIntraMatrix ?? MpegQuantisation.DefaultNonIntraMatrix;
 
+    var frameRate = pictureRate switch {
+      1 => new Rational(24000, 1001),
+      2 => new Rational(24, 1),
+      3 => new Rational(25, 1),
+      4 => new Rational(30000, 1001),
+      5 => new Rational(30, 1),
+      6 => new Rational(50, 1),
+      7 => new Rational(60000, 1001),
+      8 => new Rational(60, 1),
+      _ => Rational.Unknown,
+    };
     return new() {
+      _baseFrameRate = frameRate,
+      FrameRate = frameRate,
       Width = width,
       Height = height,
       IntraMatrix = intra,
@@ -169,8 +187,13 @@ internal sealed class MpegSequenceHeader {
 
     reader.ReadBits(8); // vbv_buffer_size_extension
     reader.ReadBit();   // low_delay
-    reader.ReadBits(2); // frame_rate_extension_n
-    reader.ReadBits(5); // frame_rate_extension_d
+    var numerator = this._baseFrameRate.Numerator * (reader.ReadBits(2) + 1);
+    var denominator = this._baseFrameRate.Denominator * (reader.ReadBits(5) + 1);
+    var a = numerator;
+    var b = denominator;
+    while (b != 0)
+      (a, b) = (b, a % b);
+    this.FrameRate = new(numerator / a, denominator / a);
 
     this.IsMpeg2 = true;
   }

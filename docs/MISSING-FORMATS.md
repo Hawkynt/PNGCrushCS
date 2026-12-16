@@ -1049,8 +1049,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | RealNetworks IVR (Internet Video Recording) | Container | `.ivr` | demux + mux | missing | low | [#1483](https://github.com/Hawkynt/PNGCrushCS/issues/1483) |
 | SDR2 | Container | `.sdr2` | demux + mux | missing | low | [#1484](https://github.com/Hawkynt/PNGCrushCS/issues/1484) |
 | Silicon Graphics Movie (MV) | Container | `.mv`, `.mov` | demux + mux | missing | low | [#1489](https://github.com/Hawkynt/PNGCrushCS/issues/1489) |
-| TiVo TY stream | Container | `.ty`, `.ty+` | demux + mux | missing | low | [#1494](https://github.com/Hawkynt/PNGCrushCS/issues/1494) |
-| VGM / XVD (VideoGram) | Container | `.vgm`, `.vg2`, `.xvd` | demux + mux | missing | low | [#1496](https://github.com/Hawkynt/PNGCrushCS/issues/1496) |
+| VGM / XVD (VideoGram) | Container | `.vgm`, `.vg2`, `.xvd` | demux + mux | partial: documented demux, oracle/index unverified | low | [#1496](https://github.com/Hawkynt/PNGCrushCS/issues/1496) |
 | Vodei multimedia container | Container | `.avi` | demux + mux | missing | low | [#1502](https://github.com/Hawkynt/PNGCrushCS/issues/1502) |
 | Windows Television (WTV) | Container | `.wtv` | demux + mux | missing | low | [#1505](https://github.com/Hawkynt/PNGCrushCS/issues/1505) |
 | On2 VP5 encoder | Encoder | `VP50` | encode | decoder only | low | [#1477](https://github.com/Hawkynt/PNGCrushCS/issues/1477) |

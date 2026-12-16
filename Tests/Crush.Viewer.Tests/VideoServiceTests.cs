@@ -286,6 +286,62 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void TiVoTyOpensStepsAndConvertsButIsNotOfferedAsAnOutput() {
+    using var scratch = new ScratchFolder("video-ty");
+    const int chunkSize = 128 * 1024;
+    var encoder = VideoFormatRegistry.CreateEncoder(new() {
+      Index = 0,
+      Kind = MediaStreamKind.Video,
+      Codec = CodecTag.FromCharacters("MPG2"),
+      Width = 32,
+      Height = 16,
+      TimeBase = new Rational(1, 25),
+      FrameRate = new Rational(25, 1),
+    });
+    var packets = new List<CodedPacket>();
+    for (var i = 0; i < _FRAMES; ++i)
+      if (encoder.TryEncode(ViewerTestPictures.Flat(32, 16, (byte)(i * 20), 128, 64), i, out var packet))
+        packets.Add(packet);
+    packets.AddRange(encoder.Flush());
+    Assert.That(packets, Has.Count.EqualTo(_FRAMES));
+
+    var master = new byte[chunkSize];
+    BinaryPrimitives.WriteUInt32BigEndian(master, 0xF5467ABD);
+    BinaryPrimitives.WriteUInt32BigEndian(master.AsSpan(4), 2);
+    BinaryPrimitives.WriteUInt32BigEndian(master.AsSpan(8), chunkSize);
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.ty"));
+    using (var output = File.Create(file.FullName)) {
+      output.Write(master);
+      foreach (var packet in packets) {
+        var chunk = new byte[chunkSize];
+        chunk[0] = 1;
+        var length = packet.Data.Length;
+        Assert.That(length, Is.LessThanOrEqualTo(chunkSize - 20));
+        chunk[4] = (byte)(length >> 12);
+        chunk[5] = (byte)(length >> 4);
+        chunk[6] = (byte)((length << 4) | (packet.IsKeyFrame ? 8 : 10));
+        chunk[7] = 0xE0;
+        packet.Data.Span.CopyTo(chunk.AsSpan(20));
+        output.Write(chunk);
+      }
+    }
+
+    var expected = _Frames(file);
+    Assert.That(expected, Has.Count.EqualTo(_FRAMES));
+    var opened = VideoService.Open(file);
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened!.FrameCount, Is.EqualTo(_FRAMES));
+    Assert.That(opened.Frame(_FRAMES - 1)!.ToRgb24(), Is.EqualTo(expected[^1]));
+    Assert.That(opened.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
+    Assert.That(VideoService.WritableContainers.Select(static c => c.Format), Does.Not.Contain(VideoFormat.Ty));
+
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.avi"));
+    var converted = VideoService.Convert(file, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), target, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    Assert.That(_Frames(target), Is.EqualTo(expected));
+  }
+
+  [Test]
   public void TheFolderListsAVideoByItsBytesEvenUnderAForeignName() {
     using var scratch = new ScratchFolder("video-list");
     _Film(scratch.Directory, "clip.avi");
