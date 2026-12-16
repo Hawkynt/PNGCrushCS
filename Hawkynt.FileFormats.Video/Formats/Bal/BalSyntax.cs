@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 using System.IO;
 
 namespace FileFormat.Bal;
@@ -50,4 +51,36 @@ internal static class BalSyntax {
 
     return written;
   }
+
+  /// <summary>Applies an already delimited differential payload using caller-supplied geometry and field byte order.</summary>
+  /// <remarks>On failure discard the partially updated destination. Input and destination must not alias.</remarks>
+  internal static void ApplyInterRows(ReadOnlySpan<byte> payload, Span<byte> pixels, int width, int height, bool littleEndian) {
+    if (width <= 0 || height <= 0 || (long)width * height != pixels.Length)
+      throw new InvalidDataException("BAL differential image dimensions do not match the output buffer.");
+    if (payload.Length < 2)
+      throw new InvalidDataException("BAL differential row skip is truncated.");
+
+    var row = (int)ReadField(payload, littleEndian);
+    payload = payload[2..];
+    if (row > height)
+      throw new InvalidDataException("BAL differential row skip exceeds the image.");
+
+    while (!payload.IsEmpty) {
+      if (row >= height || payload.Length < 4)
+        throw new InvalidDataException("BAL differential row exceeds the image or has a truncated header.");
+
+      var skip = ReadField(payload, littleEndian);
+      var size = ReadField(payload[2..], littleEndian);
+      payload = payload[4..];
+      if (skip > width || size > payload.Length)
+        throw new InvalidDataException("BAL differential row skip or data size exceeds its bounds.");
+
+      ApplyRle(payload[..size], pixels.Slice(row * width + skip, width - skip), true);
+      payload = payload[size..];
+      ++row;
+    }
+  }
+
+  private static ushort ReadField(ReadOnlySpan<byte> data, bool littleEndian)
+    => littleEndian ? BinaryPrimitives.ReadUInt16LittleEndian(data) : BinaryPrimitives.ReadUInt16BigEndian(data);
 }
