@@ -1,0 +1,115 @@
+using System;
+using System.Buffers.Binary;
+using System.IO;
+using System.Linq;
+using System.Text;
+using FileFormat.Core;
+using FileFormat.Smush;
+
+namespace Hawkynt.FileFormats.Video.Tests.Formats.Smush;
+
+[TestFixture]
+public sealed class SmushContainerTests {
+
+  private static byte[] _Chunk(string tag, byte[] payload) {
+    var result = new byte[8 + payload.Length];
+    Encoding.ASCII.GetBytes(tag).CopyTo(result, 0);
+    BinaryPrimitives.WriteUInt32BigEndian(result.AsSpan(4), (uint)payload.Length);
+    payload.CopyTo(result, 8);
+    return result;
+  }
+
+  private static byte[] _San() {
+    var header = new byte[774];
+    header[0] = 1;
+    header[2] = 2;
+    header[6] = 0x12;
+    header[7] = 0x34;
+    header[8] = 0x56;
+    return _Chunk("ANIM", [
+      .._Chunk("AHDR", header),
+      .._Chunk("FRME", _Chunk("NPAL", new byte[768])),
+      .._Chunk("FRME", [.._Chunk("FOBJ", new byte[14]), .._Chunk("IACT", new byte[4])]),
+    ]);
+  }
+
+  private static byte[] _Snm() {
+    var header = new byte[14];
+    header[0] = 1;
+    header[2] = 1;
+    header[8] = 32;
+    header[10] = 16;
+    var audio = new byte[8];
+    BinaryPrimitives.WriteUInt32LittleEndian(audio, 22050);
+    audio[4] = 2;
+    var wave = new byte[14];
+    wave[3] = 20;
+    return _Chunk("SANM", [
+      .._Chunk("SHDR", header),
+      .._Chunk("FLHD", _Chunk("Wave", audio)),
+      .._Chunk("FRME", [.._Chunk("Wave", wave), .._Chunk("Bl16", new byte[560])]),
+    ]);
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void SanKeepsWholeFrameAndInitialPalette() {
+    var file = _San();
+    Assert.That(VideoFormatRegistry.Detect(file), Is.EqualTo(VideoFormat.Smush));
+    var stream = VideoFormatRegistry.ReadStreams(file).Single();
+    var packets = VideoFormatRegistry.ReadPackets(file).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(stream.Codec, Is.EqualTo(CodecTag.FromCharacters("SANM")));
+      Assert.That(stream.TimeBase, Is.EqualTo(new Rational(1, 15)));
+      Assert.That(stream.DeclaredFrameCount, Is.EqualTo(2));
+      Assert.That(stream.CodecPrivateData.Span[..6].ToArray(), Is.EqualTo(new byte[] { 1, 0, 0x56, 0x34, 0x12, 0 }));
+      Assert.That(packets.Select(p => p.PresentationTimestamp), Is.EqualTo(new long?[] { 0, 1 }));
+      Assert.That(packets[1].Data.ToArray(), Is.EqualTo((byte[])[.._Chunk("FOBJ", new byte[14]), .._Chunk("IACT", new byte[4])]));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void SnmDemuxesInterleavedWaveAndBl16() {
+    var file = _Snm();
+    var streams = VideoFormatRegistry.ReadStreams(file);
+    var packets = VideoFormatRegistry.ReadPackets(file).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(streams.Count, Is.EqualTo(2));
+      Assert.That(streams[0].Width, Is.EqualTo(32));
+      Assert.That(streams[0].Height, Is.EqualTo(16));
+      Assert.That(streams[1].SampleRate, Is.EqualTo(22050));
+      Assert.That(streams[1].Channels, Is.EqualTo(2));
+      Assert.That(packets.Select(p => p.StreamIndex), Is.EqualTo(new[] { 1, 0 }));
+      Assert.That(packets[0].Duration, Is.EqualTo(20));
+      Assert.That(packets[0].IsKeyFrame, Is.True);
+      Assert.That(packets[1].Data.Length, Is.EqualTo(560));
+    });
+  }
+
+  [TestCase(false)]
+  [TestCase(true)]
+  [Category("Unit")]
+  public void PacketCopyPreservesOriginalContainer(bool snm) {
+    var file = snm ? _Snm() : _San();
+    var output = VideoFormatRegistry.Mux(VideoFormat.Smush, VideoFormatRegistry.ReadStreams(file),
+      VideoFormatRegistry.ReadPackets(file), VideoFormatRegistry.ReadMetadata(file));
+    Assert.That(output, Is.EqualTo(file));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void TruncatedLastFrameRetainsEarlierCompleteFrame() {
+    var file = _San()[..^1];
+    var container = SmushContainer.FromBytes(file);
+    using var packets = SmushContainer.ReadPackets(container).GetEnumerator();
+    Assert.That(packets.MoveNext(), Is.True);
+    Assert.Throws<InvalidDataException>(() => packets.MoveNext());
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void AnimAloneIsNotASmushSignature() {
+    Assert.That(SmushContainer.MatchesSignature("ANIM0000FORM"u8), Is.Not.True);
+  }
+}
