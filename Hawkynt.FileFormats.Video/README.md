@@ -72,6 +72,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [Elige Tu Muerte FX](https://wiki.multimedia.cx/index.php/Elige_Tu_Muerte_FX) | `EligeFx` | `.mov` | ✅ | ✅ | none | [Provisional packet framing and limitations](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/EligeFx/SPEC.md) |
 | [Companions of Xanth PIC](https://codecs.multimedia.cx/2024/05/all-of-legendary-animation-formats/) | `Xanth` | `.pic` | ✅ | ✅ | none | [Indexed PIC specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/xanth-pic-format.md) |
 | [CRI USM (Sofdec 2)](https://wiki.multimedia.cx/index.php/USM) | `Usm` | `.usm` | ✅ | ✅ | none | [FFmpeg USM demuxer](https://ffmpeg.org/doxygen/trunk/usmdec_8c_source.html) |
+| [Cryo HNM6](https://wiki.multimedia.cx/index.php/HNM6) | `Hnm6` | `.hnm`, `.hns` | ✅ | ✅ | none | [HNM6 framing and limits](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/hnm6-format.md) |
 | [H.264 Annex B byte stream](https://en.wikipedia.org/wiki/Advanced_Video_Coding) | `H264Video` | `.264`, `.h264`, `.avc`, `.x264` | ✅ | ✅ | none | [ITU-T H.264](https://www.itu.int/rec/T-REC-H.264) |
 | [H.265 / HEVC Annex B byte stream](https://en.wikipedia.org/wiki/High_Efficiency_Video_Coding) | `H265Video` | `.265`, `.h265`, `.hevc`, `.x265` | ✅ | ✅ | none | [ITU-T H.265](https://www.itu.int/rec/T-REC-H.265) |
 | [H.266 / VVC Annex B byte stream](https://en.wikipedia.org/wiki/Versatile_Video_Coding) | `VvcVideo` | `.vvc`, `.266`, `.h266` | ✅ | ✅ | none | [ITU-T H.266](https://www.itu.int/rec/T-REC-H.266) |
@@ -190,6 +191,8 @@ PMP v1 preserves indexed MPEG-4 Part 2 / H.264 video and MP3 / raw AAC tracks. T
 FX support is provisional: ordinary RLE packets only, no update-mask framing or pixel decoding/encoding. Timing, original headers and interoperability remain unverified; viewer playback is unavailable. See the [FX packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/EligeFx/SPEC.md).
 
 Xanth PIC supports indexed picture demux and packet-copy mux (including optional zero-offset terminators), direct record access, DCL validation and indexed/RGB24 rectangle decoding. The explicit `XanthPictureCanvas` API supports full replacement and rectangular replacement/XOR with caller-selected placement and retained palettes. Automatic cutscene operation selection, exact palette scaling, clipping, timing, audio and game playback remain unverified. Generic PIC resources share the layout. Encoding arbitrary frames and registered movie decoding are unsupported. See the [PIC specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/xanth-pic-format.md).
+
+HNM6 supports opaque packet-copy remuxing of documented normal/WARP and embedded APC or Riverworld SOUN framing. General-purpose picture encoding, picture/audio decoding, external APC association, exact audio-driven timing and independent sample/oracle verification are not implemented. See the [HNM6 specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/hnm6-format.md).
 
 ### Codec support
 

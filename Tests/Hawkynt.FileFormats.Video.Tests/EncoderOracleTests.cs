@@ -368,6 +368,10 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  [Test]
+  [Category("ExternalTool")]
+  public void Hnm6IntraFixtureIsReadableByNihav() => Formats.Hnm6.Hnm6OracleTests.VerifyIntraFixture();
+
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
   [TestCase(8, 3, "bayer_gbrg8")]
