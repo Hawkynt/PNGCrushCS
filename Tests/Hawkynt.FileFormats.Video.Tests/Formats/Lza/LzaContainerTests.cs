@@ -70,6 +70,26 @@ public sealed class LzaContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void Lzo1c9ReferenceVectorsDecodeExactly() {
+    // Compressed with the independent LZO 2.10 lzo1c_9_compress implementation.
+    // 600 alternating bytes exercise extended matches; 768 cycling bytes exercise
+    // an extended literal run followed by a match with a two-byte distance.
+    var first = Enumerable.Range(0, 600).Select(i => (byte)(1 + i % 2)).ToArray();
+    var second = Enumerable.Range(0, 768).Select(i => (byte)(i & 255)).ToArray();
+    byte[] firstCompressed = Convert.FromHexString("020102200000360200210000");
+    byte[] secondCompressed = [0, 224, .. Enumerable.Range(0, 256).Select(i => (byte)i), 32, 0, 223, 0, 4, 33, 0, 0];
+    foreach (var (expected, compressed) in new[] { (first, firstCompressed), (second, secondCompressed) }) {
+      var bytes = _File(2, _Pixels(2, 0, 1, compressed));
+      BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(9), 24);
+      BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(11), (ushort)(expected.Length / 24));
+      var container = LzaContainer.FromBytes(bytes);
+      var pictures = VideoIO.Decode(LzaContainer.ReadPackets(container), LzaContainer.Streams(container).Single(), VideoFormatRegistry.CreateDecoder).ToArray();
+      Assert.That(pictures.Single().Image.PixelData, Is.EqualTo(expected));
+    }
+  }
+
+  [Test]
+  [Category("Unit")]
   public void BadFramingIsRefusedLazily() {
     var bytes = _File(2, _Pixels(2, 0, 1, [3, 1, 2, 3, 33, 0, 0]));
     Assert.Throws<InvalidDataException>(() => LzaContainer.ReadPackets(LzaContainer.FromBytes(bytes[..^1])).ToArray());
