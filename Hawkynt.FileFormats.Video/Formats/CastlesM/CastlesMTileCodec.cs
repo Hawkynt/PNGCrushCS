@@ -155,11 +155,11 @@ internal static class CastlesMTileCodec {
   }
 
   private static byte _EncodeGray(byte gray) {
-    var level = (gray * 63 + 127) / 255;
-    if (_Expand6((byte)level) != gray)
+    var code = _GrayToCode[gray];
+    if (code == byte.MaxValue)
       throw new InvalidDataException($"Gray8 sample {gray} is not one of Castles II M's 64 grayscale shades.");
 
-    return (byte)(63 - level);
+    return code;
   }
 
   private static void _WriteTile(Span<byte> output, int width, int tilesWide, int tile, ReadOnlySpan<byte> values) {

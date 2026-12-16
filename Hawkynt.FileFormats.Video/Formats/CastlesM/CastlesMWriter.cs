@@ -6,20 +6,31 @@ using FileFormat.Core;
 
 namespace FileFormat.CastlesM;
 
-/// <summary>Packet-copy fixture writer for Castles II M; not a picture encoder.</summary>
-/// <remarks>No external tool has verified this provisional framing profile.</remarks>
-[VerifiedBy]
+/// <summary>Writes independent intra frames for Castles II M test fixtures.</summary>
+/// <remarks>
+/// Castles II M is treated as a read-only game playback format. This writer is deliberately limited
+/// to complete intra packets; it is not a remuxer for arbitrary original films.
+/// </remarks>
+[VerifiedBy(ConformanceOracle.None)]
 public sealed class CastlesMWriter : IVideoContainerWriter<CastlesMWriter> {
 
   private readonly MemoryStream _output = new();
+  private readonly int _width;
+  private readonly int _height;
   private bool _finished;
 
   private CastlesMWriter(MediaStreamInfo stream) {
+    this._width = stream.Width;
+    this._height = stream.Height;
+
     Span<byte> header = stackalloc byte[16];
+    header.Clear();
     "BYON PIZZA"u8.CopyTo(header);
     BinaryPrimitives.WriteUInt16LittleEndian(header[10..], (ushort)stream.Height);
     BinaryPrimitives.WriteUInt16LittleEndian(header[12..], (ushort)stream.Width);
-    stream.ContainerPrivateData.Span.CopyTo(header[14..]);
+    if (!stream.ContainerPrivateData.IsEmpty)
+      stream.ContainerPrivateData.Span.CopyTo(header[14..]);
+
     this._output.Write(header);
   }
 
@@ -33,13 +44,16 @@ public sealed class CastlesMWriter : IVideoContainerWriter<CastlesMWriter> {
       throw new NotSupportedException("Castles II M carries exactly one video stream, without audio.");
 
     var stream = streams[0];
-    if (stream.Index != 0 || stream.Kind != MediaStreamKind.Video || stream.Codec != CastlesMContainer.Tag
-        || stream.CodecId != CastlesMContainer.CodecId)
-      throw new NotSupportedException("Castles II M requires video stream zero coded as byon-m.");
-    if (stream.Width is <= 0 or > ushort.MaxValue || stream.Height is <= 0 or > ushort.MaxValue)
-      throw new NotSupportedException("Castles II M dimensions must fit nonzero unsigned 16-bit words.");
-    if (stream.ContainerPrivateData.Length != 2 || !stream.CodecPrivateData.IsEmpty)
-      throw new NotSupportedException("Castles II M requires the original two unknown header bytes.");
+    if (stream.Index != 0 || stream.Kind != MediaStreamKind.Video || stream.Codec != CodecTag.None
+        || !string.Equals(stream.CodecId, CastlesMContainer.CodecId, StringComparison.OrdinalIgnoreCase))
+      throw new NotSupportedException("Castles II M requires video stream zero with codec ID byon-m.");
+    if (stream.Width is <= 0 or > ushort.MaxValue || stream.Height is <= 0 or > ushort.MaxValue
+        || (stream.Width & 1) != 0 || (stream.Height & 1) != 0)
+      throw new NotSupportedException("Castles II M dimensions must be positive, even and fit unsigned 16-bit words.");
+    if (stream.BitsPerPixel is not (0 or 6) || !stream.CodecPrivateData.IsEmpty)
+      throw new NotSupportedException("Castles II M uses six-bit grayscale and has no codec-private data.");
+    if (stream.ContainerPrivateData.Length is not (0 or 2))
+      throw new NotSupportedException("Castles II M preserves exactly two unknown header bytes when they are supplied.");
     if (stream.TimeBase.IsKnown || stream.FrameRate.IsKnown || stream.DeclaredFrameCount != null
         || stream.Language != null || stream.Name != null)
       throw new NotSupportedException("Castles II M has no documented timing, frame count or stream labels.");
@@ -59,6 +73,8 @@ public sealed class CastlesMWriter : IVideoContainerWriter<CastlesMWriter> {
     if (packet.PresentationTimestamp != null || packet.DecodeTimestamp != null || packet.Duration != null
         || packet.FragmentOffsets != null || !packet.ContainerPrivateData.IsEmpty)
       throw new InvalidDataException("Castles II M has no documented packet timing, fragmentation or extra fields.");
+    if (!CastlesMTileCodec.IsIndependentFrame(packet.Data.Span, this._width, this._height))
+      throw new InvalidDataException("The Castles II M fixture writer accepts only complete independent intra frames.");
 
     Span<byte> length = stackalloc byte[2];
     BinaryPrimitives.WriteUInt16LittleEndian(length, (ushort)packet.Data.Length);
