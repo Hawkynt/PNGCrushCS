@@ -15,6 +15,24 @@ public sealed class AmvVideoTests {
 
   [Test]
   [Category("Unit")]
+  public void CapturedFFmpegAmvPacketMatchesReferencePlanes() {
+    // FFmpeg 7.1.5: testsrc2=size=16x16:rate=15, one AMVF AVI frame,
+    // extracted with -c:v copy -f data and decoded with -pix_fmt yuvj420p.
+    // The compressed fixture and its independent reference are test data,
+    // not output from the managed JPEG implementation.
+    var packet = Convert.FromBase64String(
+      "/9jB09UEmoz7vLkTylWXGSgbgkfhVuCOE6MNS87dc/6r7ZtO4p5m3dj129+vvWCwvIr2Sa143LtPQhhjkEHrUml/2rfXxeH55Nnl4+ULswfl29Me1FbJsRCUuXZW1t0XT0f9Jnp4jEx5pyatfm/zv8l/w5//2Q==");
+    var expected = Convert.FromBase64String(
+      "STw8Uj83V0geGBouYm+vvUZCMj9GSFIxGCorI1Jwq51ETiUPEREbDgIAAQkqHUM+OkQSAxcSFxshDQEDHAUuM0hBCw4qFgYAAAMPEy8eNBpJSh4KAwAaKyIJAAsmCTI/OEMkCQk+g4CUdTYAEjCGlE8/EAItgpIrGpWOCiCLqiA8XRYXlZQ6OAAYlpiXnjYoTVILFJqSMVEfAoeanZIVOVJGDReemT6PiSWcl52pMI9PSR0alphAlZQOjpWZmByiUlAhG42YNEIQBaeTk6wbNk9NEhyGn1EWBBKOpaKRKzJKTgsaWHmITwySjw4OlKImTVoRERQwnpOiih8LDyeQpOH22tD//8aj47SrqZ+8vH3vq3yFkoiImbmcimBFg51TcnktOYw8AGpbYD5RgkcYWVuBS06cYSmJLYVuFzB8eEmsq422ZmLKKbKMcbOOZZ9ip4uDlJKTmX7ecYyxpZ+Mn+mc1KJx2Mxs/5LFwITGx3j9qrSkiMrMdvmcgaOwrqma");
+    Assert.That(AmvVideoDecoder.Create(_Stream(16, 16)).TryDecode(new(0, packet), out var frame), Is.True);
+    Assert.That(frame.Format, Is.EqualTo(PixelFormat.Yuv420P8));
+    Assert.That(frame.PixelData, Has.Length.EqualTo(expected.Length));
+    for (var i = 0; i < expected.Length; ++i)
+      Assert.That(Math.Abs(frame.PixelData[i] - expected[i]), Is.LessThanOrEqualTo(4), $"Sample {i}: integer IDCT tolerance");
+  }
+
+  [Test]
+  [Category("Unit")]
   public void GivenHandCodedDcBlocks_WhenDecoded_ThenFixedQuantizerAndOrientationAreCorrect() {
     // Annex K codes: Y DC differences +8, 0, -16, 0, each followed by EOB;
     // Cb and Cr each encode DC 0 and EOB. Q60 luma DC is 13, so +/-8

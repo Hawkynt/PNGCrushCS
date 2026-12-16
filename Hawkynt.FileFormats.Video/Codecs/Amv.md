@@ -21,4 +21,12 @@ The codec's internal tag is AMV followed by a space, case-insensitive, or textua
 - [FFmpeg sp5xdec.c](https://ffmpeg.org/doxygen/trunk/sp5xdec_8c_source.html), [sp5x.h](https://ffmpeg.org/doxygen/trunk/sp5x_8h_source.html), [mjpegenc.c](https://ffmpeg.org/doxygen/trunk/mjpegenc_8c_source.html): LGPL-2.1-or-later, rung 1; fixed numeric tables and packet framing.
 - [MultimediaWiki AMV](https://wiki.multimedia.cx/index.php/AMV).
 - Hand-coded Annex K DC/EOB packets exercise the fixed quantiser, orientation, repeated/empty packets and geometry from 1x1 to 1920x1080 independently of the managed writer.
+- A captured independent decoder vector is embedded in `AmvVideoTests.CapturedFFmpegAmvPacketMatchesReferencePlanes` (118-byte AMV packet, 384 native Y/Cb/Cr samples, four-level integer IDCT tolerance). Generated with FFmpeg 7.1.5 using the following commands; no managed codec participates in reference generation:
+
+  ```sh
+  ffmpeg -f lavfi -i testsrc2=size=16x16:rate=15 -frames:v 1 -c:v amv -threads:v 1 -vtag AMVF -f avi oracle.avi
+  ffmpeg -i oracle.avi -map 0:v:0 -c copy -f data packet.bin
+  ffmpeg -i oracle.avi -frames:v 1 -pix_fmt yuvj420p -f rawvideo picture.bin
+  ```
+
 - Opt-in real sample test: set `AMV_FATE_SAMPLE` to the [320x240 Penguin Joke AMV](https://fate-suite.ffmpeg.org/amv/MTV_high_res_320x240_sample_Penguin_Joke_MTV_from_WMV.amv), run `EncoderOracleTests.AmvFatePenguinJokeMatchesFFmpeg` with FFmpeg on PATH, and compare each native plane within four sample levels. FFmpeg packet-copies the video into AVI until #1417 lands. Real-sample and FFmpeg comparisons remain unmeasured; constructed packets alone do not prove player compatibility.
