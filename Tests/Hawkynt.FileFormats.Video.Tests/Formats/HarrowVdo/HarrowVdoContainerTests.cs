@@ -74,6 +74,7 @@ public sealed class HarrowVdoContainerTests {
   [Category("Unit")]
   public void GivenWrongSignatureOrVersion_WhenOpening_ThenRefuse() {
     var data = _Fixture(1);
+    Assert.That(HarrowVdoContainer.FileExtensions, Is.EqualTo(new[] { ".vdo", ".vd" }));
     Assert.That(HarrowVdoContainer.MatchesSignature(data), Is.True);
     Assert.That(VideoFormatRegistry.Detect(data), Is.EqualTo(VideoFormat.HarrowVdo));
     data[0] ^= 1;
@@ -93,5 +94,6 @@ public sealed class HarrowVdoContainerTests {
     Assert.Throws<InvalidDataException>(() => writer.WritePacket(new(0, new byte[15])));
     Assert.Throws<InvalidDataException>(() => writer.WritePacket(new(1, new byte[16])));
     Assert.Throws<InvalidDataException>(() => writer.WritePacket(new(0, new byte[16], PresentationTimestamp: 10)));
+    Assert.Throws<InvalidDataException>(() => writer.WritePacket(new(0, new byte[16], IsKeyFrame: true)));
   }
 }

@@ -4,9 +4,12 @@
 
 - https://wiki.multimedia.cx/index.php/Harrow_Media_VDO (documented binary layout)
 - https://sembiance.com/fileFormatSamples/video/vdoVideo/ (public sample directory, including LOGO.VD and HEADING.VD; binary contents not retrieved)
+- https://github.com/Sembiance/dexvert/blob/master/src/format/video/vdoVideo.js (identifies both .vdo and .vd; requires magic rather than extension alone)
 - https://nihav.org/game_tool.html (na_game_tool 0.6.0, GPL-3.0 per issue #1278; independent oracle, not copied or executed)
 
 ## Container contract
+
+The primary extension is .vdo; .vd is also used in the public sample directory and identified by dexvert. The Artform signature, not the extension, determines the format.
 
 Little-endian file header, 784 bytes: signature Artform followed by NUL (8 bytes), version (u16, 0 or 1), canvas width and height (u16 each, positive), unknown u16, palette (768 bytes). Preserve the palette in codec private data, and version and unknown word in container private data (four bytes in file order). One indexed 8-bit video stream with text codec ID vdo; no timing, audio, index, frame count or palette-change chunks are described by the reference. Do not invent these fields.
 

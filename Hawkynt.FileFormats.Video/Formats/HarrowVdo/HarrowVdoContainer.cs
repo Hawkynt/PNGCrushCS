@@ -17,7 +17,7 @@ public sealed class HarrowVdoContainer : IVideoContainerReader<HarrowVdoContaine
   private HarrowVdoContainer(ReadOnlyMemory<byte> data) => this._data = data;
 
   public static string PrimaryExtension => ".vdo";
-  public static string[] FileExtensions => [".vdo"];
+  public static string[] FileExtensions => [".vdo", ".vd"];
 
   public static bool? MatchesSignature(ReadOnlySpan<byte> header)
     => header.Length >= 8 && header[..8].SequenceEqual("Artform\0"u8) ? true : null;
@@ -133,7 +133,7 @@ public sealed class HarrowVdoWriter : IVideoContainerWriter<HarrowVdoWriter> {
     if (this._finished)
       throw new InvalidOperationException("The VDO writer has already been finished.");
     if (packet.StreamIndex != 0 || packet.PresentationTimestamp != null || packet.DecodeTimestamp != null
-        || packet.Duration != null || !packet.ContainerPrivateData.IsEmpty || packet.FragmentOffsets != null)
+        || packet.Duration != null || packet.IsKeyFrame || !packet.ContainerPrivateData.IsEmpty || packet.FragmentOffsets != null)
       throw new InvalidDataException("Harrow VDO requires an unfragmented frame record without additional packet metadata.");
     if (HarrowVdoContainer._RecordSize(packet.Data.Span) != packet.Data.Length)
       throw new InvalidDataException("A VDO packet must contain exactly one complete frame record.");
