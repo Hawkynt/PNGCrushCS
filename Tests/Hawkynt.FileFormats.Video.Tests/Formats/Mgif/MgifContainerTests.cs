@@ -51,7 +51,7 @@ public sealed class MgifContainerTests {
     var pixels = new byte[57600];
     Array.Fill(pixels, (byte)1);
     var file = _File(_Block(_Chunk(3, _Palette()), _Chunk(6, pixels), _Chunk(4, [1, 2, 3, 4]), _Chunk(5, [1, 0, 65, 0]), _Chunk(99, [42])),
-      _Block(_Chunk(2, _Lzw(3, 253, 0, 0, 253, 0, 244, 257))));
+      _Block());
     Assert.That(MgifContainer.MatchesSignature(file), Is.True);
     Assert.That(VideoFormatRegistry.Detect(file), Is.EqualTo(VideoFormat.Mgif));
     var container = MgifContainer.FromBytes(file);
@@ -68,6 +68,31 @@ public sealed class MgifContainerTests {
     Assert.That(frame.ToRgb24().Take(3), Is.EqualTo(new byte[] { 255, 0, 0 }));
     file[0] ^= 1;
     Assert.That(MgifContainer.MatchesSignature(file), Is.Null);
+  }
+
+  [Test]
+  public void LzwFullPicture_HandlesDictionaryCodesAndClear() {
+    // Each run expands to 200 indices of value 1: the first literal is 1,
+    // a literal 0 follows, and dictionary code 259 expands to two zero deltas.
+    var codes = Enumerable.Range(0, 288)
+      .SelectMany(i => (i == 0 ? Array.Empty<int>() : new[] { 256 })
+        .Concat(new[] { 1, 0, 259 }).Concat(Enumerable.Repeat(0, 196)))
+      .Append(257).ToArray();
+    var container = MgifContainer.FromBytes(_File(_Block(_Chunk(3, _Palette()), _Chunk(1, _Lzw(codes)))));
+    var decoder = FileFormat.Codecs.MgifVideoDecoder.Create(MgifContainer.Streams(container)[0]);
+    Assert.That(decoder.TryDecode(MgifContainer.ReadPackets(container).Single(), out var frame), Is.True);
+    Assert.That(frame.ToRgb24(), Is.EqualTo(Enumerable.Range(0, 57600 * 3).Select(i => (byte)(i % 3 == 0 ? 255 : 0)).ToArray()));
+  }
+
+  [Test]
+  public void MismatchedAudio_IsRefusedRatherThanDropped() {
+    var container = MgifContainer.FromBytes(_File(_Block(_Chunk(4, [1, 2]))));
+    var streams = MgifContainer.Streams(container);
+    var packets = MgifContainer.ReadPackets(container).ToArray();
+    var writer = MgifWriter.Create(streams, VideoMetadata.Empty);
+    writer.WritePacket(packets[0]);
+    Assert.That(() => writer.WritePacket(packets[1] with { Data = new byte[] { 2, 1 } }), Throws.TypeOf<InvalidDataException>());
+    Assert.That(() => writer.Finish(), Throws.TypeOf<InvalidDataException>());
   }
 
   [Test]
