@@ -40,6 +40,31 @@ assume a tick-to-seconds conversion or reorder commands. Unknown opcodes are
 preserved. Malformed bounds or a TIME/LAYER missing its operand are rejected.
 Parsing and execution are distinct tasks.
 
+## Sprite and palette resources
+
+PLTT contains an inclusive first and last palette index followed by three
+8-bit RGB components per entry. A palette range is applied independently
+from any previously loaded colors; no implicit palette is invented.
+ANIM begins with a 16-bit count and a sequence of 32-bit lengths followed
+by that many DELT bytes. Frame slices are exposed without copying.
+
+A DELT begins with four signed 16-bit geometry words. The DF Specs and
+XLEngine describe the last two words as size-minus-one, while The Force
+Engine treats them as inclusive right/bottom coordinates. Retain all
+four words verbatim instead of assuming a rectangle convention without
+a real-file comparison. Row segments use a 16-bit size/flags word, followed
+by signed X and Y coordinates. A zero word terminates the image (the
+remaining terminator bytes, if present, are zero). Bit 0 selects RLE and
+bits 1–14 give the output count; the high bit is not used by either engine.
+Raw rows contain exactly that many indices; RLE consists of a byte whose
+upper seven bits give a nonzero run length and low bit selects repeated
+one-byte value versus literal values. The published raw-row description
+is ambiguous; both engines consume the indices directly. Emit sparse
+row segments so unwritten pixels remain transparent and no allocation is
+driven by the unverified geometry. Refuse truncated runs, zero-length
+runs, or runs exceeding the declared row. A segment is decoded only when
+requested; ANIM frames and PLTT are independent of FILM execution.
+
 ## Behaviour and limits
 
 - Given a valid map with FILM and other resources, when opened, then every
