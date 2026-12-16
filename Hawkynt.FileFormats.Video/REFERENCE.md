@@ -2364,6 +2364,19 @@ Implements `IVideoCodecDecoder<FlaVideoDecoder>`, `IVideoFrameDecoder`.
 | `Create` | `static FlaVideoDecoder Create(MediaStreamInfo stream)` |  |
 | `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
 
+#### `FicVideoDecoder`
+
+Decodes Mirillis FIC (`fic`, `FICV`): screen video as slices of 8x8 DCT-coded blocks with skip for unchanged blocks, and a 32x32 cursor sprite composited onto the picture.
+
+Implements `IVideoCodecDecoder<FicVideoDecoder>`, `IVideoFrameDecoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static FicVideoDecoder Create(MediaStreamInfo stream)` |  |
+| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
 #### `FlashSv2VideoDecoder`
 
 Decodes Flash Screen Video 2 (FSV2): block-grid keyframes and interframes, 24-bit BGR and the hybrid 15/7-bit colorspace, partial-row updates, custom palettes, and the measured `ZlibPrimeCompressPrevious` form of ZLIB priming.
@@ -3262,6 +3275,34 @@ Implements `IVideoCodecEncoder<LocoVideoEncoder>`, `IVideoPacketEncoder`.
 | `CodecName` | `static string CodecName { get; }` |  |
 | `Codec` | `static CodecTag Codec { get; }` |  |
 | `Create` | `static LocoVideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
+
+#### `LscrVideoDecoder`
+
+Decodes LEAD Screen Capture (`LSCR`): screen video as a list of changed rectangles, each a zlib-compressed run of PNG-filtered rows laid over the picture before it.
+
+Implements `IVideoCodecDecoder<LscrVideoDecoder>`, `IVideoFrameDecoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static LscrVideoDecoder Create(MediaStreamInfo stream)` |  |
+| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
+#### `LscrVideoEncoder`
+
+Encodes LEAD Screen Capture screen video (`LSCR`): changed rectangles laid over the picture before them, each a zlib-compressed run of PNG-filtered rows.
+
+Implements `IVideoCodecEncoder<LscrVideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static LscrVideoEncoder Create(MediaStreamInfo stream)` |  |
 | `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
 | `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
 
@@ -6669,6 +6710,7 @@ A tool from outside this repository used as an independent conformance oracle.
 | `Basisu` | `76` | Binomial's Basis Universal command-line codec, `basisu`. |
 | `Librempeg` | `77` | librempeg's DNxUncompressed decoder, run through the small harness committed beside the DNxUncompressed tests; the installed FFmpeg lists the codec without a decoder. |
 | `YtDlp` | `77` | yt-dlp's native Adobe HDS (F4M) downloader, exercised with local manifests. |
+| `Librempeg` | `77` | librempeg's DNxUncompressed decoder, run through the small harness committed beside the DNxUncompressed tests; the installed FFmpeg lists the codec without a decoder. |
 | `Librempeg` | `77` | librempeg's DNxUncompressed decoder, run through the small harness committed beside the DNxUncompressed tests; the installed FFmpeg lists the codec without a decoder. |
 | `Librempeg` | `77` | librempeg's DNxUncompressed decoder, run through the small harness committed beside the DNxUncompressed tests; the installed FFmpeg lists the codec without a decoder. |
 

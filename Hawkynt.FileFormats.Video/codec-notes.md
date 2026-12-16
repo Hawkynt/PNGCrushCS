@@ -6315,6 +6315,158 @@ bits before the picture's last sample is coded, which ffmpeg papers over with ze
 refuses; a picture one pixel wide or less, which ffmpeg's own decoder refuses at init; and an odd
 width, for the reason measured above.
 
+### Mirillis FIC (fic, FICV)
+
+Mirillis' screen-capture video, as slices of 8x8 DCT-coded blocks over a persistent picture. A packet
+carries a twenty-seven-byte header — the slice count, a skip-frame flag, the quantisation-matrix
+selector and the size of a cursor region that follows — then that region, then a big-endian table of
+the slices' cumulative offsets, then the slices' coded data. Each slice is a band of the picture read
+as three planes, all the luma blocks then all the U then all the V; every block is a skip bit or a
+seven-bit coefficient count and that many signed Exp-Golomb coefficients through one of the two
+quantisation matrices the header's selector names, scattered through the zigzag, then the format's own
+two-pass fixed-point transform and a clip to bytes. A block whose skip bit stands keeps the pixels it
+covers from the picture before it; the picture is decoded in place over that picture, so an unchanged
+region costs one bit per block. A packet whose seventeenth byte stands for a skip frame parses nothing
+past it and hands back the picture before it whole, cursor and all. The cursor is a thirty-two-by-
+thirty-two blue-green-red-alpha sprite at a fixed offset of fifty-nine in the cursor region, composited
+onto the picture with the sprite converted to YUVA and the blend a row pair at a time.
+
+**The algorithm comes from FFmpeg's decoder, converted and not vendored.** `libavcodec/fic.c`,
+Copyright (c) 2014 Konstantin Shishkov and Copyright (c) 2014 Derek Buitenhuis, is LGPL-2.1-or-later,
+which this package's LGPL-3.0-or-later can absorb — rung 1 of the ladder, taken because the format's own
+films and ffmpeg's own decoder could check it. What came across: the header's fields and the cursor
+region's layout; the big-endian slice table and the slice geometry built from it, the aligned height
+divided by the slice count and rounded to the block grid the way the reference rounds it, the last slice
+taking all the data left and its own height; the band read as three planes in the order luma, U, V; the
+two quantisation matrices and the zigzag, copied exactly rather than re-derived; the block's skip bit,
+coefficient count and signed Exp-Golomb coding with the range the reference stops on; the two-pass
+fixed-point transform with its constants, its wrapping products, its reinterpretations, its arithmetic
+shifts and its truncations to a signed short, reproduced operation for operation; the skip-frame repeat;
+and the cursor's compositing, its chroma a 2x2 box average and its blend carrying the reference's own
+off-by-one chroma column. The attribution sits in `Codecs/THIRD-PARTY-NOTICE.FFmpeg.Fic.txt` beside the
+code. Converted rather than vendored for the reason `frwu.c` and `wnv1.c` give: the decode is a few
+hundred lines of bitstream and transform wiring welded to FFmpeg's internals — `AVCodecContext`, the
+slice execute, the frame buffers — so a verbatim subtree would carry a shim layer thicker than the code
+itself.
+
+**A slice that runs out of data does not refuse the packet.** The reference hands a null return array
+to its slice execute, which swallows the slice's error, and the picture goes out with the undecoded
+blocks standing; this decoder stops the slice the same way, and the eighty-sixty-five verified pictures
+include slices that stop exactly so. The cursor, though, is drawn into a writable copy of the picture —
+the reference's reget copies a frame nothing else holds a writable reference to — so the picture the
+next packet decodes over is the one before the cursor, and a cursor that moves leaves no smear of
+itself in what follows; this decoder keeps the pre-cursor picture as the one it decodes over and
+composites onto a copy. Where the reference's bit reader would answer a read past a slice's end with
+stale or nought bits — a version's habit, not the format's — this decoder stops the slice; only a
+corrupt packet ever reaches it, and both answers leave the picture's remaining blocks standing.
+
+**Measured against the format's own films, in both of the shapes that exist.** Every picture of
+`samples.ffmpeg.org`'s `ficv.avi` — seven hundred and forty-four of them, at a height the block grid
+does not divide evenly — and every picture of the FATE `fic-partial-2MB.avi` film, one hundred and
+twenty-one, decoded here and compared against ffmpeg's own `yuv420p` decode of the very same packets:
+**not one of the eight hundred and sixty-five pictures differing on any plane**, the FATE film's own
+framecrc references, which ffmpeg's decode of it matches, standing behind that oracle. The real-film
+comparison runs as an opt-in test — `FIC_SAMPLES` names a directory holding the films — because this
+repository keeps no room for the files themselves; hand-built packets of every geometry the block grid
+rounds oddly, from one pixel to 1920x1080, run in the normal suite against ffmpeg's decode.
+
+**There is no encoder, and the reason is the transform.** FFmpeg has a decoder and no encoder for the
+format, and inverting this transform means undoing fixed-point multiplications whose products wrap and
+truncate by design, with nothing outside this package to check a forward one against; the issue carries
+the writer as optional and names this reason. What the decoder hands back is `Yuv420P8`, the format the
+codec codes, cropped from the block-padded planes the way ffmpeg's rawvideo output carries it.
+
+What refuses, by name: a packet too short for the header and one slice's table entry; a skip frame
+before any picture; a packet stating no slices; a cursor region larger than the packet carries past its
+header; a packet whose slice data cannot cover the blocks the geometry states; and a slice whose stated
+size runs behind its offset. A slice whose coded data runs out mid-picture is not a refusal — the slice
+stops and the picture goes out with its remaining blocks standing, as FFmpeg's does.
+
+### Winnov WNV1 (WNV1)
+
+YUV 4:2:2 from the Winnov Videum capture boards, as Huffman-coded deltas: eight header bytes and then
+the picture as a bitstream. The third header byte's high nibble asks for the picture's shift — six
+asks for two, the value the FATE films carry, and any other nibble for eight minus the nibble,
+clamped to one through four the way ffmpeg's own decoder clamps it while asking in its log for a
+sample of the odd value. The little-endian width and height at bytes four through seven are the
+picture's own size restated; ffmpeg reads neither and this decoder reads neither either, the geometry
+coming from the stream description alone. A macropixel is two pixels and the one chroma pair covering
+them, coded in the order luma, Cb, luma, Cr, row after row across the whole picture: the luma chain
+runs unbroken from the end of one row to the start of the next, the second luma of a macropixel
+predicts from the first beside it, the two chroma chains run unbroken within their own planes, and
+every chain starts at nought with each picture — the codec is intra-only and every picture a key
+frame.
+
+**The algorithm comes from FFmpeg's decoder, converted and not vendored.** `libavcodec/wnv1.c`,
+Copyright (c) 2005 Konstantin Shishkov, is LGPL-2.1-or-later, which this package's LGPL-3.0-or-later
+can absorb — rung 1 of the ladder, taken because the format's own films and ffmpeg's own decoder
+could check it. What came across: the sixteen-row code table {symbol, length} exactly as the reference
+sets it down; the assignment of the codes in table order; the offset of seven applied to the table's
+symbols, which is what makes the code's output a signed number from minus seven to seven with eight
+reserved for the escape; the escape taking the picture's value from the eight-minus-shift bits behind
+it; the macropixel order and the three prediction chains; the shift's derivation and clamping; the
+packet floor of the eight header bytes and a byte for every eight macropixels; the least-significant-
+first bit order; and the eight-bit stores that wrap. The attribution sits in
+`Codecs/THIRD-PARTY-NOTICE.FFmpeg.Wnv1.txt` beside the code. Converted rather than vendored for the
+same reason as `frwu.c`: the decode is a hundred-odd lines of VLC wiring welded to FFmpeg's
+internals, so a verbatim subtree would carry a shim layer thicker than the code itself.
+
+**The codes are assigned in table order, not by length class.** This is the one place a canonical
+DEFLATE-style reading goes wrong: every code is followed by one bit shifted to the width of the code
+that took it, which is why the escape's code is `11111111` and not the `11111110` a length-class
+assignment would give — and the reference builds its table for a least-significant-first reader,
+which lands every code's bits in the window in the order they appear in the stream. The table's
+symbols then carry the reference's offset of seven, so what comes out of a code is a signed number
+from minus seven to seven — the deltas are that number times one bit shifted to the picture's shift —
+or eight for the escape, which takes the picture's value from the eight-minus-shift bits behind it,
+first bit read least significant, shifted back up onto the picture's grid.
+
+**The wiki's shape is right; its shift is not.** The MultimediaWiki's "Winnow Video" page describes
+the code as unary runs with a sign bit and a shift of six. The shape is true of the table once the
+offset of seven is applied: every code is a run of ones — the magnitude — then a zero and a sign bit,
+with the all-ones eight-bit pattern standing apart as the escape, exactly as the page says. The shift
+is not: the FATE film's own header asks for two, and every one of its 3,302,400 samples sits on a
+grid of fours.
+
+**A tag without evidence is not accepted.** The issue's identity table lists `YUV8` beside `wnv1` and
+`WNV1`. No source publishable or otherwise found ties that tag to this codec — not FFmpeg's tag
+tables, not this repository's — so the decoder accepts `WNV1` without regard to case and `YUV8` is
+not accepted; the over-acceptance a tag without evidence would invite having been the lesson of an
+earlier codec here.
+
+**Measured, in both directions and on the samples themselves.** The decoder against the real world:
+all eighty-six pictures of the FATE `wnv1-codec.avi` (160x120 — the capture board vendor's own test
+movie, its bundle carrying a note that the Winnov player DLL decoded it) decoded here and compared
+against ffmpeg's own `yuv422p` decode of the very same packets: **not one of the 3,302,400 bytes
+differing**. The code table, the shift, the macropixel order, the prediction chains and the wraps are
+all checked by that comparison and not by reading alone. An odd-width film was measured for the
+refusal: ffmpeg decodes such a picture but codes nothing for its last luma column, leaving it to
+whatever the frame pool held — differing from frame to frame — so there is no defined picture to hand
+back. The encoder against ffmpeg's own decoder: packets written here, muxed into an AVI and read back
+at 320x240, 64x48 and 16x17 — three frames each — and at 1920x1080, **every picture byte for byte
+what was written** for the pictures already on the grid the encoder codes onto. FFmpeg has no WNV1
+encoder, so the encoder is this package's own inverse of the decoder, checked the other way round;
+the real-film comparison runs as an opt-in test — `WNV1_SAMPLES` names a directory holding the film —
+because this repository keeps no room for the file itself.
+
+**The encoder codes at the finest shift the reference honours.** The header's nibble asks for eight
+minus the nibble, and seven asks for a shift of one without the reference filing a complaint — the
+smallest grid a picture can be coded onto, the grid of even values. A picture already on that grid
+goes in and comes back identical; one off it has every sample moved to the nearer even value — ties
+upward, and two hundred and fifty-five snapping to two hundred and fifty-four, the grid's top — a
+worst case of one level anywhere. The escape carries any value the deltas cannot reach, seven bits of
+it behind the code, so nothing is lost to the code's reach; only to the grid.
+
+What comes out is the samples, not colour, for the reasoning the ten raw pixel layouts above give:
+the decode is a rearrangement of eight-bit samples and nothing more, so the picture is handed back as
+`Yuv422P8`.
+
+What refuses, by name: a packet shorter than the floor ffmpeg checks against before it reads a single
+bit — the eight header bytes and a byte for every eight macropixels; a bitstream that runs out of
+bits before the picture's last sample is coded, which ffmpeg papers over with zeroes and this decoder
+refuses; a picture one pixel wide or less, which ffmpeg's own decoder refuses at init; and an odd
+width, for the reason measured above.
+
 ### Eidos Escape 130 encoder
 
 Lossy 2x2 YCbCr block encoder for ARMovie/RPL codec id 130, cross-checked against FFmpeg's
@@ -6528,14 +6680,15 @@ bmx `mxf_labels_and_keys.h` (BSD-3-Clause); no bmx code was taken and no bmx too
   OP1a output for all six picture codecs; and that the frame-wrapped MPEG-2 essence equals
   `ffmpeg -c copy -f mpeg2video`. Run against FFmpeg n9.1 locally and FFmpeg 8.0.1 in CI.
 
-### Lossless AVI encoders: M101, VBLE, MVHA, SPV1, CSCD, MWSC, WCMV, RSCC, TSCC, MSCC
+### Lossless AVI encoders: M101, VBLE, MVHA, SPV1, LSCR, CSCD, MWSC, WCMV, RSCC, TSCC, MSCC
 
-All ten encoders are this package's own clean-room inverses of the corresponding decoders, because FFmpeg ships no encoder for any of them (rung 1 reference decoders under LGPL-2.1-or-later in FFmpeg, verified independently by decoding muxed AVI clips with FFmpeg n9.1).
+All eleven encoders are this package's own clean-room inverses of the corresponding decoders, because FFmpeg ships no encoder for any of them (rung 1 reference decoders under LGPL-2.1-or-later in FFmpeg, verified independently by decoding muxed AVI clips with FFmpeg n9.1).
 
 - **Matrox Uncompressed SD (`M101`)**: writes 8-bit packed YUYV and 10-bit 16-pixel/40-byte groups with the 24-byte Matrox AVI trailer (`extra[8]` bit depth, `extra[12]` field flags, `extra[20..24]` stride) in progressive, top-field-first, and bottom-field-first layouts. Verified bit-exact in FFmpeg n9.1 (`yuv422p` and `yuv422p10le`) at 720x486, 720x576, 64x48 (TFF/BFF), and 2x2.
 - **VBLE Lossless (`VBLE`)**: writes version-1 YUV 4:2:0 left/median-predicted residuals with reverse-unary lengths followed by zig-zag payload bits. Verified bit-exact in FFmpeg n9.1 (`yuv420p`) at 320x240, 64x48, 18x14, and 2x2; odd dimensions refused.
 - **MidiVid Archive (`MVHA`)**: writes bottom-up YUV 4:2:2 left/median-predicted residuals in both `LZYV` (zlib) and `HUFY` (adaptive per-frame Huffman tree, including single-symbol frames) modes, defaulting to the smaller payload. Verified bit-exact in FFmpeg n9.1 (`yuv422p`) across both modes at 320x240, 64x48, 16x17, and 2x2; odd widths refused.
 - **Screenpresso (`SPV1`)**: writes bottom-up 4-byte-padded keyframes and additive modulo-256 deltas behind zlib at 16 (RGB555), 24 (BGR24), and 32 (BGR0) bpp. Verified bit-exact in FFmpeg n9.1 at 320x240, 64x48, 33x17, and 1x1.
+- **LEAD Screen Capture (`LSCR`)**: writes the first picture as one full-picture fragment and each picture after it as one fragment over the bounding box of what changed, the rows coded bottom-up and filtered with the best of the five PNG filters per row, the rectangle's top and bottom measured from the bottom of the picture, behind one zlib stream per fragment written as IDAT chunks closed by an IEND. Verified bit-exact in FFmpeg at 1x1, 33x17, 64x48 and 1920x1080, and the decoder reproduces all sixteen pictures of the FATE `lscr` film byte for byte.
 - **CamStudio (`CSCD`)**: writes bottom-up 4-byte-padded keyframes and additive modulo-256 deltas in both zlib (method 1) and pure-managed LZO1X (`Lzo1x.Compress`, method 0) modes at 16, 24, and 32 bpp; 8-bit refused. Verified bit-exact in FFmpeg n9.1 across both modes and all three depths at 320x240, 64x48, 33x17, and 1x1.
 - **MatchWare (`MWSC`)**: writes bottom-up 24-bit BGR RLE commands (short runs 1..254, extended 32-bit runs opcode 0, and copy-from-previous opcode 255) inside zlib. Verified bit-exact in FFmpeg n9.1 at 320x240, 33x17, and 1x1.
 - **WinCAM (`WCMV`)**: writes 16 (`Rgb565`), 24 (`Bgr24`), and 32 (`Bgra32`) bpp dirty-band updates with 2-byte zero-block unchanged packets and raw (<= 5) or zlib (> 5) descriptor tables plus zlib pixels. Verified bit-exact in FFmpeg n9.1 (`rgb24` and native `rgb565le`) at 320x240, 64x48, 33x17, and 1x1.
