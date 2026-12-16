@@ -212,6 +212,75 @@ public sealed class SmushContainerTests {
     Assert.Throws<InvalidDataException>(() => SmushContainer.ReadSanFrameChunks(container).ToArray());
   }
 
+  [TestCase(24u, 24)]
+  [TestCase(0u, 12)]
+  [TestCase(71u, 12)]
+  [Category("Unit")]
+  public void ExtendedAhdrUsesDeclaredRateOrReferenceFallback(uint rate, int expected) {
+    var header = new byte[786];
+    header[0] = 2;
+    header[2] = 1;
+    BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(774), rate);
+    var file = _Chunk("ANIM", [.._Chunk("AHDR", header), .._Chunk("FRME", [])]);
+    var stream = VideoFormatRegistry.ReadStreams(file).Single();
+    Assert.That(stream.FrameRate, Is.EqualTo(new Rational(expected, 1)));
+    Assert.That(stream.TimeBase, Is.EqualTo(new Rational(1, expected)));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void WaveExtendedDurationAndAudioSampleClockRemainIndependent() {
+    var header = new byte[14];
+    header[0] = 1;
+    header[2] = 2;
+    header[8] = 32;
+    header[10] = 16;
+    var audio = new byte[8];
+    BinaryPrimitives.WriteUInt32LittleEndian(audio, 22050);
+    audio[4] = 2;
+    var first = new byte[14];
+    BinaryPrimitives.WriteUInt32BigEndian(first, uint.MaxValue);
+    BinaryPrimitives.WriteUInt32BigEndian(first.AsSpan(8), 1024);
+    var second = new byte[14];
+    BinaryPrimitives.WriteUInt32BigEndian(second, 512);
+    var file = _Chunk("SANM", [
+      .._Chunk("SHDR", header),
+      .._Chunk("FLHD", _Chunk("Wave", audio)),
+      .._Chunk("ANNO", "test\0"u8.ToArray()),
+      .._Chunk("FRME", [.._Chunk("Wave", first), .._Chunk("Bl16", new byte[560])]),
+      .._Chunk("FRME", [.._Chunk("Bl16", new byte[560]), .._Chunk("Wave", second)]),
+    ]);
+    var packets = VideoFormatRegistry.ReadPackets(file).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(packets.Select(p => p.StreamIndex), Is.EqualTo(new[] { 1, 0, 0, 1 }));
+      Assert.That(packets.Select(p => p.PresentationTimestamp), Is.EqualTo(new long?[] { 0, 0, 1, 1024 }));
+      Assert.That(packets.Select(p => p.Duration), Is.EqualTo(new long?[] { 1024, 1, 1, 512 }));
+    });
+    Assert.That(VideoFormatRegistry.Mux(VideoFormat.Smush, VideoFormatRegistry.ReadStreams(file), packets,
+      VideoFormatRegistry.ReadMetadata(file)), Is.EqualTo(file));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void UnknownMovieChunkIsRefusedByName() {
+    var header = new byte[774];
+    header[0] = 1;
+    header[2] = 1;
+    var file = _Chunk("ANIM", [.._Chunk("AHDR", header), .._Chunk("TEST", [])]);
+    var ex = Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.ReadPackets(file).ToArray());
+    Assert.That(ex!.Message, Does.Contain("TEST"));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void WriterRefusesNonSequentialPacketTiming() {
+    var file = _San();
+    var packets = VideoFormatRegistry.ReadPackets(file).ToArray();
+    packets[0] = packets[0] with { PresentationTimestamp = 42 };
+    Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.Mux(VideoFormat.Smush,
+      VideoFormatRegistry.ReadStreams(file), packets));
+  }
+
   [Test]
   [Category("Unit")]
   public void AnimAloneIsNotASmushSignature() {
