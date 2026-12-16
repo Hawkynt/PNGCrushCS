@@ -956,6 +956,49 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void MgifOpensStepsRemuxesAndConverts() {
+    using var scratch = new ScratchFolder("video-mgif");
+    var header = new byte[595];
+    "MGIF97"u8.CopyTo(header);
+    header[6] = 26;
+    header[8] = 1;
+    System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(9), 2);
+    var block = new byte[4 + 4 + 512 + 4 + 57600];
+    block[0] = 2;
+    var size = block.Length - 4;
+    block[1] = (byte)size;
+    block[2] = (byte)(size >> 8);
+    block[3] = (byte)(size >> 16);
+    block[4] = 3;
+    block[6] = 2;
+    block[10] = 0;
+    block[11] = 0x7C;
+    block[520] = 6;
+    block[521] = 0;
+    block[522] = 225;
+    block.AsSpan(524).Fill(1);
+    var second = (byte[])block.Clone();
+    second[10] = 0xE0;
+    second[11] = 3;
+    var bytes = header.Concat(block).Concat(second).ToArray();
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.mgf"));
+    File.WriteAllBytes(file.FullName, bytes);
+    var document = VideoService.Open(file)!;
+    Assert.That(document, Is.Not.Null);
+    Assert.That(document.FrameCount, Is.EqualTo(2));
+    Assert.That(document.Frame(1)!.ToRgb24().Take(3), Is.EqualTo(new byte[] { 0, 255, 0 }));
+    Assert.That(document.Frame(0)!.ToRgb24().Take(3), Is.EqualTo(new byte[] { 255, 0, 0 }));
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.mgf"));
+    var remux = VideoService.Convert(file, VideoFormat.Mgif, null, copy, overwrite: false);
+    Assert.That(remux.Succeeded, Is.True, remux.Message);
+    Assert.That(File.ReadAllBytes(copy.FullName), Is.EqualTo(bytes));
+    var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
+    var conversion = VideoService.Convert(file, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), avi, overwrite: false);
+    Assert.That(conversion.Succeeded, Is.True, conversion.Message);
+    Assert.That(_Frames(avi), Is.EqualTo(_Frames(file)));
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {

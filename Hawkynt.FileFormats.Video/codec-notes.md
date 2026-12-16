@@ -6949,3 +6949,7 @@ Rung 2: [Exult's IFF technical notes](https://github.com/exult/exult/blob/master
 ### Alien Virus ANI (3333)
 
 Rung 4: the NihAV author's December 2025 FLIC investigation documents the alternate tag and one-byte subchunk length discrepancies. The standard FLI reader is reused; unique boundary recovery is independently derived and bounded, not oracle-confirmed. See the [wrapper specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/game-flic-variants.md). No game samples, independent timing or correction parity, or writer are claimed.
+
+## Gates of Skeldal MGIF97
+
+Rung 1: the original [MIT-licensed Napoleon Games engine](https://github.com/ondra-novak/gates_of_skeldal/tree/main/libs), specifically `mgifmem.h`, `mgifmem.c`, `mgfplay.c`, `mgifplaya.c`. The [format specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Mgif/SPEC.md) records the wire format and API packet convention. Constructed fixtures test raw RGB555, delta LZW, palette persistence, opaque chunks, truncation and exact packet-copy remux. No measurements against real game files or NihAV yet; audio remains compressed in the container; a standalone differential PCM helper follows platform/sdl/sound.cpp and has constructed stereo vectors. Text and sound-init chunks remain opaque, timing is nominal. An opt-in NihAV mux test uses NA_GAME_TOOL and FFmpeg; not run here. No general-purpose encoder. No external dependencies.
