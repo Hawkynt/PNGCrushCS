@@ -345,6 +345,8 @@ sufficiently to implement a compatible codec. See the
 [IgCodec investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#igcodec-igc1igc4-container-contract-and-missing-bitstream-specification)
 and [#1542](https://github.com/Hawkynt/PNGCrushCS/issues/1542).
 
+- Klondike Moon VID/SEQ/SFX (#1303): explicit triplet extraction exposes the initial indexed picture, palette and encoded RLE update chunks; SEQ/SFX are retained as opaque bytes. Frame grouping, timing, palette changes and audio interpretation are not established. No registered container, frame decoder or muxer is claimed. See the [format investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/KlondikeMoon/FORMAT.md).
+
 ### Adapted from somebody else's code, and named
 
 RivaTuner Video (RTV1) packet framing is adapted from FFmpeg's LGPL-2.1-or-later decoder by Paul B Mahol (2023); BC1 uses the existing Hap primitives. See [the attribution notice](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/THIRD-PARTY-NOTICE.Rtv1.txt).
