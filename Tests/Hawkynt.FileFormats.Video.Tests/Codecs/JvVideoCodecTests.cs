@@ -147,6 +147,7 @@ public sealed class JvVideoCodecTests {
       PixelData = pixels, Palette = palette, PaletteCount = 3 };
     Assert.That(encoder.TryEncode(input, 0, out var packet), Is.True);
     Assert.That(packet.IsKeyFrame, Is.True);
+    Assert.That(packet.Data.Span[4], Is.EqualTo(0), "The JV container marks type 1 as predictive; independent BTC pictures must use type 0.");
     Assert.That(JvVideoDecoder.Create(encoder.DescribeStream()).TryDecode(packet, out var frame), Is.True);
     Assert.That(frame.PixelData, Is.EqualTo(pixels));
     Assert.That(frame.Palette!.Take(9), Is.EqualTo(palette));
