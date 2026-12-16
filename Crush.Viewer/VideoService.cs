@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using FileFormat.Core;
+using FileFormat.Codecs;
 using Hawkynt.FileFormats.Images;
 using Hawkynt.FileFormats.Video;
 
@@ -28,6 +29,7 @@ internal sealed class VideoDocument {
 
   private readonly byte[] _data;
   private readonly List<CodedPacket> _packets;
+  private readonly bool _bethesdaVid;
   private readonly List<(int Packet, int Frame, bool GavePicture)> _keyFrames = [(0, 0, false)];
   private IVideoFrameDecoder? _decoder;
   private int _nextPacket;
@@ -43,6 +45,7 @@ internal sealed class VideoDocument {
     this.Container = container;
     this.Streams = streams;
     this.Video = video;
+    this._bethesdaVid = BethesdaVidVideoDecoder.Accepts(video);
     // A packet with framing state can represent a picture without coded bytes (FLA hold frames), and
     // CUP's empty display blocks repeat the canvas for a positive interval; they are pictures,
     // not the empty packet placeholders other containers sometimes carry.
@@ -66,9 +69,37 @@ internal sealed class VideoDocument {
   /// <summary>The rate a stream that states no clock is played and exported at.</summary>
   internal const int DefaultFramesPerSecond = 25;
 
-  /// <summary>Frames per second, or <see cref="DefaultFramesPerSecond"/> where the container does not say.</summary>
+  /// <summary>Nominal frame rate, using the native VID delay average when no fixed rate is declared.</summary>
+  internal Rational EffectiveFrameRate {
+    get {
+      if (this.Video.FrameRate is { Numerator: > 0, Denominator: > 0 } rate)
+        return rate;
+      if (this._bethesdaVid && this.Video.TimeBase is { Numerator: > 0, Denominator: > 0 } clock
+          && this._packets.Count > 0 && this._packets.All(static p => p.Duration is >= 0)) {
+        var ticks = this._packets.Sum(static p => p.Duration!.Value);
+        if (ticks > 0)
+          return new(checked(this._packets.Count * clock.Denominator), checked(ticks * clock.Numerator));
+      }
+      return Rational.Unknown;
+    }
+  }
+
+  /// <summary>Nominal frames per second, or <see cref="DefaultFramesPerSecond"/> where neither rate nor delay is stated.</summary>
   internal double FramesPerSecond
-    => this.Video.FrameRate is { Numerator: > 0, Denominator: > 0 } rate ? (double)rate.Numerator / rate.Denominator : DefaultFramesPerSecond;
+    => this.EffectiveFrameRate is { Numerator: > 0, Denominator: > 0 } rate ? rate.ToDouble() : DefaultFramesPerSecond;
+
+  /// <summary>Native VID packets carry individual display delays, rather than a fixed picture clock.</summary>
+  internal bool UsesVariableFrameDelays => this._bethesdaVid;
+
+  /// <summary>Display time of a picture, rounded to the resolution of the playback timer.</summary>
+  internal int FrameDelayMilliseconds(int index) {
+    var milliseconds = this._bethesdaVid && (uint)index < (uint)this._packets.Count
+        && this._packets[index].Duration is { } duration && duration >= 0
+        && this.Video.TimeBase is { Numerator: > 0, Denominator: > 0 } clock
+      ? 1000 * clock.ToDouble() * duration
+      : 1000 / this.FramesPerSecond;
+    return (int)Math.Clamp(Math.Round(milliseconds), 1, int.MaxValue);
+  }
 
   /// <summary>Opens <paramref name="file"/> if a registered container reads it and a registered codec decodes a video stream in it.</summary>
   internal static VideoDocument? TryOpen(FileInfo file) {
@@ -181,7 +212,9 @@ internal sealed class VideoDocument {
       }
 
       var packet = this._packets[this._nextPacket];
-      var recordable = packet.IsKeyFrame && this._pending.Count == 0
+      var recordable = packet.IsKeyFrame
+        && (!this._bethesdaVid || BethesdaVidVideoDecoder.IsIndependentFrame(packet))
+        && this._pending.Count == 0
         && !this._keyFrames.Any(k => k.Packet == this._nextPacket);
       var packetIndex = this._nextPacket;
 
@@ -307,6 +340,8 @@ internal static class VideoService {
     // A stream that states no clock at all is exported at the rate the viewer plays it at, rather
     // than at whatever a writer falls back to; a stream with either clock keeps its own.
     var unclocked = !source.TimeBase.IsKnown && !source.FrameRate.IsKnown;
+    var effective = document.EffectiveFrameRate;
+    var nativeSource = BethesdaVidVideoDecoder.Accepts(source);
     var requested = new MediaStreamInfo {
       Index = source.Index,
       Kind = MediaStreamKind.Video,
@@ -316,9 +351,13 @@ internal static class VideoService {
       Height = source.Height,
       BitsPerPixel = retainMosaic && source.Codec == CodecTag.FromCharacters("LJ92")
         ? source.BitsPerPixel : 0,
+      // Encoders count pictures, so the export clock is one tick per picture wherever the source
+      // clock is not already that: MotionCam's nanosecond clock and native VID delay ticks.
       TimeBase = isMcraw ? new Rational(rate.Denominator, rate.Numerator)
+        : nativeSource && effective.IsKnown ? new Rational(effective.Denominator, effective.Numerator)
         : unclocked ? new Rational(1, VideoDocument.DefaultFramesPerSecond) : source.TimeBase,
-      FrameRate = isMcraw ? rate : unclocked ? new Rational(VideoDocument.DefaultFramesPerSecond, 1) : source.FrameRate,
+      FrameRate = isMcraw ? rate : nativeSource ? effective
+        : unclocked ? new Rational(VideoDocument.DefaultFramesPerSecond, 1) : source.FrameRate,
       DeclaredFrameCount = source.DeclaredFrameCount,
       Language = source.Language,
       Name = source.Name,
@@ -328,6 +367,8 @@ internal static class VideoService {
     var packets = new List<CodedPacket>();
     var count = 0;
     var developed = false;
+    var nativeTarget = encoder is BethesdaVidVideoEncoder;
+    long nextTimestamp = 0;
     foreach (var frame in document.AllFrames(token)) {
       progress?.Invoke(count, document.FrameCount);
       var codingFrame = frame;
@@ -335,8 +376,11 @@ internal static class VideoService {
         codingFrame = ImageBridge.DevelopForDisplay(frame);
         developed = true;
       }
-      if (encoder.TryEncode(codingFrame, count, out var packet))
+      if (encoder.TryEncode(codingFrame, nativeTarget ? nextTimestamp : count, out var packet)) {
         packets.Add(packet);
+        if (nativeTarget)
+          nextTimestamp = checked(nextTimestamp + (packet.Duration ?? throw new InvalidDataException("Bethesda VID encoder did not state a frame delay.")));
+      }
       ++count;
     }
     packets.AddRange(encoder.Flush());

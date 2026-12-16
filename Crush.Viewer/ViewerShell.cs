@@ -1116,6 +1116,11 @@ internal sealed class ViewerShell : Form {
       this._UpdateInformation();
       this._notice = null;
       this._UpdateStatus();
+      if (this._video is { UsesVariableFrameDelays: true } video && this._playback.Enabled) {
+        this._playback.Stop();
+        this._playback.Interval = video.FrameDelayMilliseconds(page);
+        this._playback.Start();
+      }
     } catch (Exception ex) {
       this._Note($"Page {page + 1}: {ex.Message}");
     }
@@ -2103,7 +2108,7 @@ internal sealed class ViewerShell : Form {
     if (this._page >= this._pageCount - 1)
       this._GoPage(-this._page);
 
-    this._playback.Interval = Math.Max(1, (int)Math.Round(1000 / this._video.FramesPerSecond));
+    this._playback.Interval = this._video.FrameDelayMilliseconds(this._page);
     this._playback.Start();
   }
 
