@@ -127,6 +127,103 @@ public sealed class SanmVideoDecoderTests {
     Assert.That(BinaryPrimitives.ReadUInt16LittleEndian(frame.PixelData.AsSpan(36)), Is.EqualTo(0xF800));
   }
 
+  internal static byte[] Chunk(ReadOnlySpan<byte> tag, byte[] payload) {
+    var chunk = new byte[8 + payload.Length + (payload.Length & 1)];
+    tag.CopyTo(chunk);
+    BinaryPrimitives.WriteInt32BigEndian(chunk.AsSpan(4), payload.Length);
+    payload.CopyTo(chunk, 8);
+    return chunk;
+  }
+
+  internal static byte[] Fobj(byte mode, int width, int height, byte[] payload, byte parameter = 0, ushort parameter2 = 0) {
+    var data = new byte[14 + payload.Length];
+    data[0] = mode;
+    data[1] = parameter;
+    BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(6), (ushort)width);
+    BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(8), (ushort)height);
+    BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(12), parameter2);
+    payload.CopyTo(data, 14);
+    return Chunk("FOBJ"u8, data);
+  }
+
+  private static SanmVideoDecoder _Indexed() {
+    var extra = new byte[1026];
+    extra[0] = 2;
+    return SanmVideoDecoder.Create(Stream(8, 8, extra));
+  }
+
+  [TestCase(37)]
+  [TestCase(47)]
+  [TestCase(48)]
+  [Category("Unit")]
+  public void IndexedMotionCodecsDecodeRawKeyframes(int mode) {
+    var headerLength = mode == 47 ? 26 : 16;
+    var payload = new byte[headerLength + 64];
+    if (mode == 48)
+      payload[1] = 1;
+    for (var i = 0; i < 64; ++i)
+      payload[headerLength + i] = (byte)i;
+    var decoder = _Indexed();
+    Assert.That(decoder.TryDecode(new(0, Fobj((byte)mode, 8, 8, payload)), out var frame), Is.True);
+    Assert.That(frame.PixelData, Is.EqualTo(payload.AsSpan(headerLength).ToArray()));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void Codec47StoreFetchAndMotionUsePreviousFrame() {
+    var key = new byte[26 + 64];
+    key[3] = 1;
+    key.AsSpan(26).Fill(17);
+    var decoder = _Indexed();
+    byte[] packet = [.. Chunk("STOR"u8, []), .. Fobj(47, 8, 8, key)];
+    Assert.That(decoder.TryDecode(new(0, packet), out var frame), Is.True);
+    Assert.That(frame.PixelData, Is.All.EqualTo((byte)17));
+    var motion = new byte[27];
+    motion[0] = 1;
+    motion[2] = 2;
+    Assert.That(decoder.TryDecode(new(0, Fobj(47, 8, 8, motion)), out frame), Is.True);
+    Assert.That(frame.PixelData, Is.All.EqualTo((byte)17));
+    Assert.That(decoder.TryDecode(new(0, Chunk("FTCH"u8, [])), out frame), Is.True);
+    Assert.That(frame.PixelData, Is.All.EqualTo((byte)17));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void CustomTilesAndPaletteTransformComposeWithEarlierObjects() {
+    var decoder = _Indexed();
+    var tiles = new byte[8 + 4];
+    tiles.AsSpan(0, 8).Fill(0x33);
+    // Two tile columns, each with a mask and two indices.
+    byte[] tilePayload = [.. tiles.AsSpan(0, 8).ToArray(), 0xC0, 0, 0, 0xC0, 0, 0];
+    var transform = new byte[8 * 4];
+    for (var i = 0; i < 8; ++i) {
+      transform[i * 4] = 2;
+      transform[i * 4 + 3] = 8;
+    }
+    byte[] packet = [.. Fobj(5, 8, 8, tilePayload, parameter2: 1), .. Fobj(23, 8, 8, transform, parameter2: 2)];
+    Assert.That(decoder.TryDecode(new(0, packet), out var frame), Is.True);
+    Assert.That(frame.PixelData, Is.All.EqualTo((byte)5));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void XpalDeltasUpdateNativePaletteWithoutChangingIndices() {
+    var decoder = _Indexed();
+    var init = new byte[4 + 1536 + 768];
+    init[3] = 2;
+    BinaryPrimitives.WriteInt16LittleEndian(init.AsSpan(4 + 3 * 2), 128);
+    init[4 + 1536 + 3] = 10;
+    var key = new byte[26 + 64];
+    key.AsSpan(26).Fill(1);
+    byte[] packet = [.. Chunk("XPAL"u8, init), .. Fobj(47, 8, 8, key)];
+    Assert.That(decoder.TryDecode(new(0, packet), out var frame), Is.True);
+    Assert.That(frame.Palette![3], Is.EqualTo(10));
+    packet = [.. Chunk("XPAL"u8, [0, 0, 0, 1]), .. Fobj(47, 8, 8, key)];
+    Assert.That(decoder.TryDecode(new(0, packet), out frame), Is.True);
+    Assert.That(frame.Palette![3], Is.EqualTo(11));
+    Assert.That(frame.PixelData, Is.All.EqualTo((byte)1));
+  }
+
   [Test]
   [Category("Unit")]
   public void TruncatedDataAndOversizedRunsAreRejected() {
