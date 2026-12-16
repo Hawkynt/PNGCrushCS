@@ -32,6 +32,12 @@ public sealed class DataEastSegaCdContainer : IVideoContainerReader<DataEastSega
 
   public static bool? MatchesSignature(ReadOnlySpan<byte> header) => TryLayout(header, out _);
 
+  /// <summary>Whole-file probe used by the registry's fallback: the unmarked Cobra Command layout is
+  /// recognised only by zero padding in fixed places, so it is claimed only when the file is also a
+  /// whole number of records; a mostly-blank file of another headerless format is not.</summary>
+  internal static bool MatchesFile(ReadOnlySpan<byte> head, long length)
+    => TryLayout(head, out var layout) && (layout.CodecId != "ccommand" || length % layout.RecordSize == 0);
+
   public static DataEastSegaCdContainer FromSpan(ReadOnlySpan<byte> data) => _Open(data.ToArray());
 
   public static DataEastSegaCdContainer FromBytes(byte[] data) {
