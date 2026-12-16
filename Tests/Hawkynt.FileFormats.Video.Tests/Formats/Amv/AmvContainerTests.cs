@@ -124,4 +124,22 @@ public sealed class AmvContainerTests {
     var writer = AmvWriter.Create(AmvContainer.Streams(source), VideoMetadata.Empty);
     Assert.Throws<NotSupportedException>(() => writer.WritePacket(packet with { Duration = 2 }));
   }
+  [Test]
+  [Category("Unit")]
+  public void TitleCannotBeSilentlyDiscarded() {
+    var source = AmvContainer.FromBytes(_Fixture());
+    Assert.Throws<NotSupportedException>(() => AmvWriter.Create(AmvContainer.Streams(source), new() { Title = "Example" }));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void UnsupportedAudioTimeBaseIsRefused() {
+    var source = AmvContainer.FromBytes(_Fixture());
+    var streams = AmvContainer.Streams(source).ToArray();
+    streams[1] = new() {
+      Index = 1, Kind = MediaStreamKind.Audio, Codec = streams[1].Codec,
+      SampleRate = 22050, Channels = 1, BitsPerSample = 16, TimeBase = new Rational(1, 10),
+    };
+    Assert.Throws<NotSupportedException>(() => AmvWriter.Create(streams, VideoMetadata.Empty));
+  }
 }
