@@ -52,6 +52,15 @@ namespace Hawkynt.FileFormats.Video.Tests;
 [Category("Conformance")]
 public sealed class EncoderOracleTests {
 
+  [Test]
+  public void J2vPacketCopyIsReadableByNihav() {
+    var container = FileFormat.J2v.J2vContainer.FromBytes(Formats.J2v.J2vContainerTests.Fixture());
+    var bytes = VideoIO.Mux<FileFormat.J2v.J2vWriter>(FileFormat.J2v.J2vContainer.Streams(container),
+      FileFormat.J2v.J2vContainer.ReadPackets(container), FileFormat.J2v.J2vContainer.Metadata(container));
+    Formats.J2v.J2vNihavOracle.Compare(bytes);
+  }
+
+
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
   [TestCase(8, 3, "bayer_gbrg8")]

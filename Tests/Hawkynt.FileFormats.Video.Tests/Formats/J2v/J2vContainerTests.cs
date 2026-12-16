@@ -81,7 +81,7 @@ public sealed class J2vContainerTests {
     Assert.Throws<InvalidDataException>(() => packets.MoveNext());
   }
 
-  private static byte[] Fixture() {
+  internal static byte[] Fixture() {
     var palette = new byte[1024];
     palette[4] = 10; palette[5] = 20; palette[6] = 30;
     var replacement = (byte[])palette.Clone();
