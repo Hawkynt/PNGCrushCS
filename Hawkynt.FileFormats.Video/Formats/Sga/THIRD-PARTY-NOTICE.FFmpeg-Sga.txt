@@ -1,0 +1,8 @@
+Digital Pictures SGA demuxer reference
+Copyright (C) 2021 Paul B Mahol
+FFmpeg libavformat/sga.c
+https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/sga.c
+Licensed under the GNU Lesser General Public License, version 2.1 or later.
+The managed implementation adapts the chunk framing, type and sample-clock rules.
+Distributed under the repository's LGPL-3.0-or-later license.
+Upstream license: https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
