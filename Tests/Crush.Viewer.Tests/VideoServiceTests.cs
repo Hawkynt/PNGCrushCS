@@ -749,4 +749,34 @@ public sealed class VideoServiceTests {
     Assert.That(result.Succeeded, Is.True, result.Message);
     Assert.That(_Frames(target), Is.EqualTo(pictures.Select(p => p.ToRgb24()).ToList()));
   }
+
+  [Test]
+  public void Rt4RecoveryOpensStepsAndRemuxesTheRecoveredVideoButCannotSaveRt4() {
+    using var scratch = new ScratchFolder("video-rt4-recovery");
+    var (source, _) = _Film(scratch.Directory, "source.avi");
+    var elementary = new FileInfo(Path.Combine(scratch.Directory.FullName, "source.m4v"));
+    Assert.That(VideoService.Convert(source, VideoFormat.Mpeg4Video, CodecTag.FromCharacters("mp4v"), elementary, overwrite: false).Succeeded, Is.True);
+    var raw = File.ReadAllBytes(elementary.FullName);
+    var wrapped = new FileInfo(Path.Combine(scratch.Directory.FullName, "recovery.rt4"));
+    // Synthetic wrapper, not a native DVR fixture.
+    File.WriteAllBytes(wrapped.FullName, [.. "synthetic opaque wrapper"u8, .. raw]);
+
+    var expected = _Frames(elementary);
+    var opened = VideoService.Open(wrapped);
+    Assert.That(opened, Is.Not.Null);
+    Assert.Multiple(() => {
+      Assert.That(opened!.Container.Format, Is.EqualTo(VideoFormat.Rt4));
+      Assert.That(opened.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
+      Assert.That(opened.Frame(expected.Count - 1)!.ToRgb24(), Is.EqualTo(expected[^1]));
+      Assert.That(opened.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
+    });
+
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "recovered.m4v"));
+    Assert.That(VideoService.Convert(wrapped, VideoFormat.Mpeg4Video, null, target, overwrite: false).Succeeded, Is.True);
+    Assert.That(File.ReadAllBytes(target.FullName), Is.EqualTo(raw));
+    var rejected = new FileInfo(Path.Combine(scratch.Directory.FullName, "unsupported.rt4"));
+    Assert.That(VideoService.Convert(wrapped, VideoFormat.Rt4, null, rejected, overwrite: false).Succeeded, Is.False);
+    Assert.That(File.Exists(rejected.FullName), Is.False);
+  }
+
 }

@@ -1,0 +1,17 @@
+# Panasonic WJ-RT416 DVR (.rt4): read-only recovery
+
+## Evidence and limits
+
+[Panasonic WJ-RT416 network operating instructions](https://www.manualslib.com/manual/761391/Panasonic-Wj-Rt416.html) describe RT4Viewer playback, conversion, audio retrieval and alteration detection. [MultimediaWiki RT4](https://wiki.multimedia.cx/index.php/RT4) identifies MPEG-4 video but does not describe the wrapper. [ISO/IEC 14496-2](https://www.iso.org/standard/39095.html), clause 6.2, describes MPEG-4 Visual start codes, not the Panasonic container. No native demuxer, public recording or vendor byte-layout specification was located. Sourcing rungs 3/4; reuse the repository's existing MPEG-4 Visual reader, not external code.
+
+This is an explicitly selected, best-effort recovery of a contiguous rectangular MPEG-4 Part 2 elementary stream following an opaque prefix. It is not a verified native RT4 parser. There is no evidence for a fixed header size, magic, packet length, audio layout, timestamps, integrity fields, index or trailer. Never interpret or synthesize those fields. Preserve the prefix as opaque bytes; do not claim the recovered video contains all recording streams or is suitable for evidentiary verification. Interleaved vendor blocks, audio, multiple channels, and vendor metadata cannot be reliably extracted. No writer is registered (issue #1478 explicitly specifies read-only).
+
+## Observable behaviour
+
+- Given an explicitly selected RT4 input with a nonempty opaque prefix and a contiguous Visual stream starting with a valid rectangular VOL (possibly preceded by its VOS/VO configuration), when opened, then preserve the prefix, expose one recovered video stream tagged mp4v, derive dimensions and timing only from the Visual headers, and lazily return VOP packets in coded order using the existing MPEG-4 reader. Do not copy the whole input in FromBytes. Packet timestamps are the elementary reader's ordinal DTS and unknown PTS, not DVR timestamps.
+- Given a synthetic wrapper around a known elementary stream, when packets are concatenated, then the extracted bytes equal the original elementary stream and FFmpeg can decode them. These fixtures exercise recovery only, not authentic RT4 compatibility.
+- Given unrelated bytes, an empty prefix, a missing rectangular VOL or no VOP, when explicitly opened, then refuse with InvalidDataException. Given any bytes without a known RT4 signature, when probed globally, then never claim RT4 by start codes alone; use the existing registry extension fallback for .rt4 files. A zeroed vendor header cannot be distinguished from an authentic unknown header.
+- Given a final VOP start code with an incomplete header, when enumerating, then yield earlier packets and report InvalidDataException at the incomplete packet. Arbitrary truncation inside a coded payload cannot be detected from start codes alone; a final VOP with a plausible header is returned as best effort, and codec validation belongs to the decoder.
+- Given a recovered stream, when opened in the viewer or remuxed to an existing MPEG-4 elementary stream writer, then use the same video packet path as other containers. No RT4 save option or round-trip is offered.
+
+The native header, real-device compatibility, audio, timestamps, indexes and arbitrary mid-frame truncation remain unverified. Keep #1478 tracked until a real sample or authoritative wrapper description is available.
