@@ -71,7 +71,9 @@ public sealed class LotrAvContainer : IVideoContainerReader<LotrAvContainer> {
 
     while (at < data.Length) {
       var (length, key) = PictureSize(data.Span[at..]);
-      yield return new(0, data.Slice(at, length), frame, frame, 1, key);
+      // A later raw picture refreshes only one of the two alternating buffers.
+      // Starting there could lose pixels referenced by the following picture.
+      yield return new(0, data.Slice(at, length), frame, frame, 1, key && frame == 0);
       at += length;
       ++frame;
       if (at == data.Length)
