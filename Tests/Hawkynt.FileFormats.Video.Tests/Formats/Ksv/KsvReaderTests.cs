@@ -106,6 +106,53 @@ public sealed class KsvReaderTests {
     }
   }
 
+  [Test]
+  [Category("Conformance")]
+  public void ExtractedApcDecodesOnlyDeclaredSamplesInFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    var apc = new byte[36];
+    "CRYO_APC1.20"u8.CopyTo(apc);
+    BinaryPrimitives.WriteUInt32LittleEndian(apc.AsSpan(12), 3);
+    BinaryPrimitives.WriteUInt32LittleEndian(apc.AsSpan(16), 8000);
+    BinaryPrimitives.WriteInt32LittleEndian(apc.AsSpan(20), 100);
+    BinaryPrimitives.WriteInt32LittleEndian(apc.AsSpan(24), -100);
+    BinaryPrimitives.WriteUInt32LittleEndian(apc.AsSpan(28), 1);
+    apc[34] = 0xff; apc[35] = 0xff;
+    var file = _File(256, true,
+      _Block(_Chunk("AA", apc, 2), _Chunk("XV", [0, 0, 1, 0xb6, 0], 1)),
+      _Block(_Chunk("AA", [0, 0xff, 0xff, 0xff], 2), _Chunk("XV", [0, 0, 1, 0xb6, 0x40], 1)));
+    var container = KsvContainer.FromBytes(file);
+    var audio = KsvContainer.Streams(container)[1];
+    var directory = Directory.CreateTempSubdirectory("ksv-apc-oracle");
+    try {
+      var input = Path.Combine(directory.FullName, "audio.apc");
+      var output = Path.Combine(directory.FullName, "audio.pcm");
+      using (var stream = File.Create(input)) {
+        stream.Write(audio.CodecPrivateData.Span);
+        foreach (var packet in KsvContainer.ReadPackets(container).Where(p => p.StreamIndex == 1))
+          stream.Write(packet.Data.Span);
+      }
+      var start = new System.Diagnostics.ProcessStartInfo(FFmpegOracle.ExecutablePath!) {
+        RedirectStandardError = true, UseShellExecute = false,
+      };
+      foreach (var argument in new[] { "-v", "error", "-f", "apc", "-i", input, "-f", "s16le", "-acodec", "pcm_s16le", output })
+        start.ArgumentList.Add(argument);
+      using var process = System.Diagnostics.Process.Start(start)!;
+      var errors = process.StandardError.ReadToEndAsync();
+      if (!process.WaitForExit(60_000)) {
+        process.Kill(entireProcessTree: true);
+        Assert.Fail("FFmpeg APC decode timed out.");
+      }
+      Assert.That(process.ExitCode, Is.Zero, errors.Result);
+      // Zero codes at the initial IMA step leave the two predictors unchanged.
+      Assert.That(File.ReadAllBytes(output), Is.EqualTo(new byte[] {
+        100, 0, 156, 255, 100, 0, 156, 255, 100, 0, 156, 255,
+      }));
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
   private static byte[] _Chunk(string type, byte[] payload, byte descriptor) {
     var size = 8 + payload.Length;
     var bytes = new byte[(size + 3) & ~3];
