@@ -1126,6 +1126,38 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void ArbcCanBeConvertedOpenedSteppedAndSaved() {
+    using var scratch = new ScratchFolder("video-arbc");
+    var (source, pictures) = _Film(scratch.Directory, "source.avi");
+    var expected = pictures.Select(static picture => picture.ToRgb24()).ToList();
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "arbc.avi"));
+    var result = VideoService.Convert(source, VideoFormat.Avi, CodecTag.FromCharacters("ARBC"), target, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    var video = VideoService.Open(target);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.CodecName, Is.EqualTo("Gryphon Software ARBC"));
+    Assert.That(video.FrameCount, Is.EqualTo(_FRAMES));
+    Assert.That(video.Frame(_FRAMES - 1)!.ToRgb24(), Is.EqualTo(expected[^1]));
+    Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
+
+    var remuxed = new FileInfo(Path.Combine(scratch.Directory.FullName, "arbc-copy.avi"));
+    result = VideoService.Convert(target, VideoFormat.Avi, codec: null, remuxed, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(remuxed), Is.EqualTo(expected));
+    var matroska = new FileInfo(Path.Combine(scratch.Directory.FullName, "arbc.mkv"));
+    result = VideoService.Convert(target, VideoFormat.Matroska, codec: null, matroska, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(VideoFormatRegistry.ReadStreams(File.ReadAllBytes(matroska.FullName)).Single().Codec,
+      Is.EqualTo(CodecTag.FromCharacters("ARBC")));
+    Assert.That(_Frames(matroska), Is.EqualTo(expected));
+
+    var converted = new FileInfo(Path.Combine(scratch.Directory.FullName, "arbc-huffyuv.avi"));
+    result = VideoService.Convert(target, VideoFormat.Avi, CodecTag.FromCharacters("HFYU"), converted, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(converted), Is.EqualTo(expected));
+  }
+
+  [Test]
   public void Rtv1CanBeConvertedOpenedSteppedAndRemuxed() {
     using var scratch = new ScratchFolder("video-rtv1");
     var (source, pictures) = _Film(scratch.Directory, "source.avi");

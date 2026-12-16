@@ -6970,3 +6970,7 @@ Rung 1: FFmpeg libavformat/gdv.c (LGPL-2.1-or-later, copyright 2017 Paul B Mahol
 ## Gunmetal SBV
 
 Packet framing is independently implemented from the [format description](https://wiki.multimedia.cx/index.php/Gunmetal_SBV), [reverse-engineering notes](https://codecs.multimedia.cx/2026/08/sbv-an-unusual-game-codec/) and [published TrID header bytes](https://file-extension.net/seeker/file_extension_sbv). See the [SBV specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Sbv/SPEC.md). No source code was reused. Constructed packet fixtures are not valid wavelet pictures; no oracle or performance measurements are claimed. NihAV 0.6.0 and complete game samples remain to be checked.
+
+## Gryphon Software ARBC
+
+Rung 1: adapted FFmpeg `libavcodec/arbc.c` (Paul B Mahol, LGPL-2.1-or-later, source blob `537af4d455fbf74e805ad84564cac6c0c89d3751`). The [packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/arbc-codec-spec.md) describes all five mask resolutions and the independent-key-frame writer. The writer is an original inverse of the tile grammar, not a port of a vendor encoder. `ArbcRealSampleOracleTests` compares the AVI corpus with FFmpeg using `ARBC_SAMPLES`; `EncoderOracleTests` compares AVI-wrapped output as RGB24. Neither has been executed locally; no real-file parity, throughput, or original-driver interoperability is claimed.
