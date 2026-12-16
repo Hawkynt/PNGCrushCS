@@ -86,14 +86,71 @@ public sealed class HarrowVdoContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void GivenHeaderOnly_WhenRemuxedThroughRegistry_ThenHeaderSurvives() {
+    var data = _Fixture(1)[..784];
+    var streams = VideoFormatRegistry.ReadStreams(data);
+    Assert.That(VideoFormatRegistry.ReadPackets(data), Is.Empty);
+    Assert.That(VideoFormatRegistry.Mux(VideoFormat.HarrowVdo, streams,
+      VideoFormatRegistry.ReadPackets(data), VideoFormatRegistry.ReadMetadata(data)), Is.EqualTo(data));
+  }
+
+  [TestCase(0u)]
+  [TestCase(1u)]
+  [TestCase(0x7FFFFFFFu)]
+  [TestCase(uint.MaxValue)]
+  [Category("Unit")]
+  public void GivenDeclaredSize_WhenBeyondAvailableBytes_ThenRefuse(uint size) {
+    var data = _Fixture(1)[..800];
+    BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(796), size);
+    var container = HarrowVdoContainer.FromBytes(data);
+    var packets = HarrowVdoContainer.ReadPackets(container);
+    if (size == 0) {
+      Assert.That(packets.Single().Data.Length, Is.EqualTo(16));
+      return;
+    }
+    Assert.Throws<InvalidDataException>(() => packets.ToArray());
+    var writer = HarrowVdoWriter.Create(HarrowVdoContainer.Streams(container), VideoMetadata.Empty);
+    Assert.Throws<InvalidDataException>(() => writer.WritePacket(new(0, data.AsMemory(784))));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenInvalidHeader_WhenOpening_ThenRefuse() {
+    var data = _Fixture(1);
+    Assert.Throws<InvalidDataException>(() => HarrowVdoContainer.FromBytes(data[..783]));
+    data[10] = 0;
+    Assert.Throws<InvalidDataException>(() => HarrowVdoContainer.FromBytes(data));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenRegisteredStream_WhenEnumeratedTwice_ThenPacketOrderAndBytesArePreserved() {
+    var data = _Fixture(0);
+    var streams = VideoFormatRegistry.ReadStreams(data);
+    var packets = VideoFormatRegistry.ReadPackets(data, 0);
+    var first = packets.Select(p => p.Data.ToArray()).ToArray();
+    Assert.That(packets.Select(p => p.Data.ToArray()).ToArray(), Is.EqualTo(first));
+    Assert.That(VideoFormatRegistry.ReadPackets(data, 1), Is.Empty);
+    Assert.That(VideoFormatRegistry.Mux(VideoFormat.HarrowVdo, streams, packets), Is.EqualTo(data));
+    Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.CreateDecoder(streams.Single()));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void GivenWrongStreamOrPacket_WhenMuxing_ThenRefuse() {
     var container = HarrowVdoContainer.FromBytes(_Fixture(1));
     var streams = HarrowVdoContainer.Streams(container);
     var writer = HarrowVdoWriter.Create(streams, VideoMetadata.Empty);
     Assert.Throws<NotSupportedException>(() => HarrowVdoWriter.Create([], VideoMetadata.Empty));
+    Assert.Throws<NotSupportedException>(() => HarrowVdoWriter.Create(streams, new VideoMetadata { Title = "unrepresentable" }));
+    Assert.Throws<NotSupportedException>(() => HarrowVdoWriter.Create([streams[0], streams[0]], VideoMetadata.Empty));
+    Assert.Throws<InvalidDataException>(() => writer.WritePacket(new(0, new byte[17])));
     Assert.Throws<InvalidDataException>(() => writer.WritePacket(new(0, new byte[15])));
     Assert.Throws<InvalidDataException>(() => writer.WritePacket(new(1, new byte[16])));
     Assert.Throws<InvalidDataException>(() => writer.WritePacket(new(0, new byte[16], PresentationTimestamp: 10)));
     Assert.Throws<InvalidDataException>(() => writer.WritePacket(new(0, new byte[16], IsKeyFrame: true)));
+    writer.Finish();
+    Assert.Throws<InvalidOperationException>(() => writer.WritePacket(new(0, new byte[16])));
+    Assert.Throws<InvalidOperationException>(() => writer.Finish());
   }
 }
