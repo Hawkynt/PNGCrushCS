@@ -2232,9 +2232,9 @@ public sealed class VideoServiceTests {
     Assert.That(video!.FrameCount, Is.EqualTo(3));
     Assert.That(video.FramesPerSecond, Is.EqualTo(25), "Viewer fallback, not CA2 wire metadata.");
     var expected = new[] {
-      ViewerTestPictures.Flat(320, 200, 200, 5, 3).ToRgb24(),
-      ViewerTestPictures.Flat(320, 200, 0, 40, 120).ToRgb24(),
-      ViewerTestPictures.Flat(320, 200, 200, 5, 3).ToRgb24(),
+      ViewerTestPictures.Flat(320, 200, 3, 5, 200).ToRgb24(),
+      ViewerTestPictures.Flat(320, 200, 120, 40, 0).ToRgb24(),
+      ViewerTestPictures.Flat(320, 200, 3, 5, 200).ToRgb24(),
     };
     Assert.That(video.Frame(2)!.ToRgb24(), Is.EqualTo(expected[2]));
     Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
