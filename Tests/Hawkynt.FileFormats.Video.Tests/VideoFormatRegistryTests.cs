@@ -280,6 +280,7 @@ public sealed class VideoFormatRegistryTests {
     var expected = formats.Where(static e => Enum.IsDefined(typeof(VideoFormat), e.Name + "Writer")).ToArray();
     Assert.That(expected, Is.Not.Empty);
     Assert.Multiple(() => {
+      Assert.That(formats.Single(static e => e.Format == VideoFormat.Imd).SupportsWrite, Is.False, "IMD is read-only (#1216).");
       Assert.That(formats.Where(static e => e.SupportsWrite).Select(static e => e.Format),
         Is.EquivalentTo(expected.Select(static e => e.Format)));
       Assert.That(VideoFormatRegistry.WritableFormats.Select(static e => e.Format),
