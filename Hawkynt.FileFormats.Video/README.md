@@ -92,6 +92,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [Intelligent Games MOV](https://wiki.multimedia.cx/index.php/Intelligent_Games_MOV) | `AzMov` | `.mov` | ✅ | ✅ | none | [Container specification and limits](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/AzMov/SPEC.md) |
 | [Interplay C93 (Cyberia)](https://wiki.multimedia.cx/index.php/C93) | `C93` | `.c93` | ✅ | ✅ | none | [Container specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/C93/SPEC.md) |
 | [Interactive Pictures VID](https://wiki.multimedia.cx/index.php/Interactive_Pictures_VID) | `InteractivePicturesVid` | `.evd`, `.fvd`, `.gvd` | ✅ | ✅ | none | [Documented packet envelope; partial raw/solid tile decoding, no PCM or native playback verification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/InteractivePicturesVid/SPEC.md) |
+| [Jack Orlando AVX](https://wiki.multimedia.cx/index.php/Jack_Orlando_AVX) | `Avx` | `.avx` | ✅ | — | — | [Packet subset and limitations](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Avx/AVX-SPEC.md) |
 | [H.264 Annex B byte stream](https://en.wikipedia.org/wiki/Advanced_Video_Coding) | `H264Video` | `.264`, `.h264`, `.avc`, `.x264` | ✅ | ✅ | none | [ITU-T H.264](https://www.itu.int/rec/T-REC-H.264) |
 | [H.265 / HEVC Annex B byte stream](https://en.wikipedia.org/wiki/High_Efficiency_Video_Coding) | `H265Video` | `.265`, `.h265`, `.hevc`, `.x265` | ✅ | ✅ | none | [ITU-T H.265](https://www.itu.int/rec/T-REC-H.265) |
 | [H.266 / VVC Annex B byte stream](https://en.wikipedia.org/wiki/Versatile_Video_Coding) | `VvcVideo` | `.vvc`, `.266`, `.h266` | ✅ | ✅ | none | [ITU-T H.266](https://www.itu.int/rec/T-REC-H.266) |
@@ -255,6 +256,8 @@ CUP (`Cup`, [#1281](https://github.com/Hawkynt/PNGCrushCS/issues/1281)) preserve
 Infogrames MUX writing is restricted to native packet copy with the original indexed header. The separate video decoder implements modes 0/1/2/3/4/6, and refuses undocumented mode 8 and nonzero picture output starts; new encoding, timing conversion, real-sample playback and independent oracle validation are not established. See the [MUX specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Mux/SPEC.md).
 
 C93 supports indexed video packet copy, frame-local palettes and native single-block VOC PCM (type 1, type 8+1 and type 9), with sample-clock timestamps and original VOC framing for remux. Other VOC layouts (continuation, multiple sound blocks, ADPCM, silence, markers, loops or changing format) remain opaque complete chunks; real samples, external interoperability and viewer playback are unverified. Pixel coding is tracked separately in #1292.
+
+Jack Orlando AVX is partial and read-only: only contiguous records of a single FLX animation are demuxed as opaque compound packets, with the initial audio preamble separate. Multiple animations, outer block framing, embedded audio separation, frame/palette decoding, viewer playback and muxing are unsupported; no real-file or external oracle validation has been performed.
 
 ### Codec support
 

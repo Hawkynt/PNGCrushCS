@@ -7059,3 +7059,7 @@ The [M95/C93 public format descriptions](https://wiki.multimedia.cx/index.php/M9
 Rung 4: [MultimediaWiki layout](https://wiki.multimedia.cx/index.php/Interspective_animation); no compatible implementation located. Independent managed implementation; GPL-3.0 [NihAV game tool](https://nihav.org/game_tool.html) is the intended external oracle only. Constructed intra/predicted, palette-change, remux and truncation tests are specification-derived, not measured output. [Sample index](https://sembiance.com/fileFormatSamples/video/interspectiveAnimation/) located; download and oracle execution unavailable. No conformance or performance claim. See [SPEC.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Interspective/SPEC.md).
 
 Optional external comparison: `EncoderOracleTests.Interspective*`, using `NA_GAME_TOOL`, `INTERSPECTIVE_SAMPLES` and the existing FFmpeg RGB24 comparison helper. No captured measurements available yet.
+
+### Jack Orlando AVX
+
+Rung 4: MultimediaWiki and the investigator's 2024 AVX report establish the fixed audio preambles and FLX records; the GPL-3.0 NihAV reference archive was unavailable for inspection or execution. No external code was copied. Constructed packet tests are not oracle vectors. See [AVX-SPEC.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Avx/AVX-SPEC.md) for the read-only subset and outstanding audio, block, decoding and interoperability gaps.
