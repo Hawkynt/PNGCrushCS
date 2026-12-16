@@ -29,6 +29,16 @@ The offset bytes, palette components, pixels and token bytes are retained verbat
 - Given explicitly supplied SEQ and SFX companions, the triplet reader retains both unchanged. No companion format or timing is inferred.
 - Given no reliable magic, no automatic registry signature claim is made.
 
+## Update pixel expansion
+
+The RLE grammar also defines the pixel sequence independently of the two-byte offset. `DecodeUpdatePixels` accepts exactly one complete encoded chunk, skips the offset bytes without interpreting them, and expands literals and runs into a caller-provided destination. The caller must determine where that destination lies in the picture. The result is the number of pixel indices written; bytes beyond that count are unchanged. A zero run count contributes no pixels, following the documented count grammar.
+
+- Given a chunk with literals and repeats, expansion returns their concatenated indices, including a repeat count of FF.
+- Given an incomplete token, absent terminator, trailing data after the terminator, or an output that exceeds either the destination or a whole 320 × 200 picture, expansion throws InvalidDataException. The destination may contain partial output on failure.
+- Given an empty update terminated immediately after the offset, expansion returns zero.
+
+This is chunk-local decoding only, not a reconstruction of video frames.
+
 ## Refusals and remaining work
 
 This is an evidence-bounded structural extractor, not a registered video container or a frame decoder. It does not claim playback, audio decoding/interleave, palette update semantics, seeking, muxing or fixture writing. The game format is read-only per the issue; even a fixture writer needs evidence of the SEQ contract. Keep #1303 in the missing-format ledger until real triplet demux is available.
