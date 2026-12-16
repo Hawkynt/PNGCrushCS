@@ -218,7 +218,8 @@ public sealed class EncoderOracleTests {
     var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".vid");
     try {
       File.WriteAllBytes(path, bytes);
-      var (decoded, output, pictures) = FFmpegOracle.TryDecodePicturesAs(path, 16, 16, 1, "rgb24", 768, "bethsoftvid");
+      // FFmpeg reports the explicit VID end marker as invalid data; compare the entire RGB output.
+      var (decoded, output, pictures) = FFmpegOracle.TryDecodeUnscaled(path, "rgb24", tolerateDiagnostics: true);
       Assert.That(decoded, Is.True, output);
       var expected = new byte[768];
       for (var i = 0; i < expected.Length; i += 3)
