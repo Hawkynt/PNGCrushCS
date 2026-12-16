@@ -286,6 +286,8 @@ internal static class VideoService {
     // The registry's MLVR encoder takes CFA directly; the viewer's other registered
     // encoders use display pixels (CineForm's explicit Bayer mode is a separate API).
     var retainMosaic = codec.EqualsIgnoringCase(CodecTag.FromCharacters("MLVR"));
+    var isMcraw = document.Container.Format == VideoFormat.Mcraw;
+    var rate = source.FrameRate is { Numerator: > 0, Denominator: > 0 } actualRate ? actualRate : new Rational(25, 1);
     var requested = new MediaStreamInfo {
       Index = source.Index,
       Kind = MediaStreamKind.Video,
@@ -295,8 +297,8 @@ internal static class VideoService {
       Height = source.Height,
       BitsPerPixel = retainMosaic && source.Codec == CodecTag.FromCharacters("LJ92")
         ? source.BitsPerPixel : 0,
-      TimeBase = source.TimeBase,
-      FrameRate = source.FrameRate,
+      TimeBase = isMcraw ? new Rational(rate.Denominator, rate.Numerator) : source.TimeBase,
+      FrameRate = isMcraw ? rate : source.FrameRate,
       DeclaredFrameCount = source.DeclaredFrameCount,
       Language = source.Language,
       Name = source.Name,

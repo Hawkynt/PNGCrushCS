@@ -247,6 +247,8 @@ public enum ConformanceOracle {
 
   /// <summary>yt-dlp's native Adobe HDS (F4M) downloader, exercised with local manifests.</summary>
   YtDlp,
+  /// <summary>MotionCam's independent reference decoder for camera RAW recordings.</summary>
+  MotionCam,
 }
 
 /// <summary>Display names and home pages for <see cref="ConformanceOracle"/>.</summary>
@@ -272,6 +274,7 @@ public static class ConformanceOracles {
     ConformanceOracle.AvifDec => "avifdec",
     ConformanceOracle.FFmpeg => "ffmpeg",
     ConformanceOracle.VidvoxHap => "Vidvox Hap + bcdec",
+    ConformanceOracle.MotionCam => "MotionCam decoder",
     ConformanceOracle.ExifTool => "ExifTool",
     ConformanceOracle.PyEmbroidery => "pyembroidery",
     ConformanceOracle.LibreOffice => "LibreOffice",
@@ -356,6 +359,7 @@ public static class ConformanceOracles {
     ConformanceOracle.AvifDec => "https://github.com/AOMediaCodec/libavif",
     ConformanceOracle.FFmpeg => "https://ffmpeg.org/",
     ConformanceOracle.VidvoxHap => "https://github.com/Vidvox/hap",
+    ConformanceOracle.MotionCam => "https://github.com/mirsadm/motioncam-decoder",
     ConformanceOracle.ExifTool => "https://exiftool.org/",
     ConformanceOracle.PyEmbroidery => "https://github.com/EmbroidePy/pyembroidery",
     ConformanceOracle.LibreOffice => "https://www.libreoffice.org/",

@@ -345,7 +345,7 @@ public sealed class EncoderOracleTests {
   }
 
   /// <summary>The oracles this fixture knows how to run.</summary>
-  private static readonly ConformanceOracle[] _Runnable = [ConformanceOracle.FFmpeg, ConformanceOracle.VidvoxHap, ConformanceOracle.Librempeg];
+  private static readonly ConformanceOracle[] _Runnable = [ConformanceOracle.FFmpeg, ConformanceOracle.VidvoxHap, ConformanceOracle.Librempeg, ConformanceOracle.MotionCam];
 
   [TestCase(NuvCompression.Raw)]
   [TestCase(NuvCompression.RtJpeg)]
@@ -961,6 +961,11 @@ public sealed class EncoderOracleTests {
         (accepted, detail) = _AskFFmpegAbout(encoder!);
         break;
 
+      case ConformanceOracle.MotionCam:
+        Assert.That(codecName, Is.EqualTo("MotionCam RAW"));
+        Formats.Mcraw.McrawReferenceOracleTests.VerifyWriter();
+        return;
+
       case ConformanceOracle.VidvoxHap:
         Assert.That(codecName, Is.EqualTo("Hap"),
           "the Vidvox/bcdec oracle is specific to the Hap encoder and must not be claimed by another codec");
@@ -1504,6 +1509,12 @@ public sealed class EncoderOracleTests {
     }
 
     Assert.That(oracle, Is.EqualTo(ConformanceOracle.FFmpeg));
+    if (oracle == ConformanceOracle.MotionCam) {
+      Assert.That(container, Is.EqualTo("Mcraw"));
+      Formats.Mcraw.McrawReferenceOracleTests.VerifyWriter();
+      return;
+    }
+
     FFmpegOracle.RequireAvailable();
 
     if (container == "Mlv") {

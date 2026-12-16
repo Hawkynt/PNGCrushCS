@@ -890,6 +890,74 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void MotionCamVendorRecordingOpensStepsAndSavesWithoutChangingSensorBytes() {
+    var sample = Environment.GetEnvironmentVariable("MCRAW_SAMPLE");
+    if (string.IsNullOrWhiteSpace(sample))
+      Assert.Inconclusive("Set MCRAW_SAMPLE to a real MotionCam recording or the CI vendor cut.");
+    using var scratch = new ScratchFolder("video-mcraw-vendor");
+    var file = new FileInfo(sample!);
+    var video = VideoService.Open(file)!;
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video.FrameCount, Is.GreaterThanOrEqualTo(2));
+    var second = video.Frame(1)!;
+    var first = video.Frame(0)!;
+    Assert.That(second.Format, Is.EqualTo(PixelFormat.Cfa16));
+    Assert.That(first.Format, Is.EqualTo(PixelFormat.Cfa16));
+    Assert.That(FileFormat.Mcraw.McrawRendering.ForDisplay(first).ToBgra32(),
+      Has.Length.EqualTo(first.Width * first.Height * 4));
+    Assert.That(video.Frame(1)!.PixelData, Is.EqualTo(second.PixelData));
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.mcraw"));
+    var result = VideoService.Convert(file, VideoFormat.Mcraw, null, copy, false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    var original = VideoFormatRegistry.ReadPackets(File.ReadAllBytes(file.FullName)).ToArray();
+    var copied = VideoFormatRegistry.ReadPackets(File.ReadAllBytes(copy.FullName)).ToArray();
+    Assert.That(copied.Select(p => p.Data.ToArray()), Is.EqualTo(original.Select(p => p.Data.ToArray())));
+    Assert.That(copied.Select(p => p.ContainerPrivateData.ToArray()), Is.EqualTo(original.Select(p => p.ContainerPrivateData.ToArray())));
+    Assert.That(copied.Select(p => p.PresentationTimestamp), Is.EqualTo(original.Select(p => p.PresentationTimestamp)));
+  }
+
+  [Test]
+  public void MotionCamOpensStepsDisplaysRemuxesAndConverts() {
+    using var scratch = new ScratchFolder("video-mcraw");
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("MCRW"),
+      Width = 64, Height = 4, TimeBase = new Rational(1, 1_000_000_000),
+      ContainerPrivateData = """{"sensorArrangment":"rggb","blackLevel":[64,64,64,64],"whiteLevel":4095}"""u8.ToArray(),
+    };
+    var encoder = VideoFormatRegistry.CreateEncoder(stream);
+    var packets = new List<CodedPacket>();
+    for (var i = 0; i < 2; ++i) {
+      var pixels = new byte[64 * 4 * 2];
+      for (var j = 0; j < pixels.Length; j += 2)
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(pixels.AsSpan(j), (ushort)(512 + i * 512));
+      var raw = new RawImage { Width = 64, Height = 4, Format = PixelFormat.Cfa16,
+        CfaInfo = new(RawCfaPattern.Rggb, 12), PixelData = pixels };
+      Assert.That(encoder.TryEncode(raw, 1_000_000_000 + i * 40_000_000L, out var packet), Is.True);
+      packets.Add(packet);
+    }
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.mcraw"));
+    File.WriteAllBytes(file.FullName, VideoFormatRegistry.Mux(VideoFormat.Mcraw, [encoder.DescribeStream()], packets));
+    var video = VideoService.Open(file)!;
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video.FrameCount, Is.EqualTo(2));
+    Assert.That(video.FramesPerSecond, Is.EqualTo(25));
+    var second = video.Frame(1)!;
+    Assert.That(second.Format, Is.EqualTo(PixelFormat.Cfa16));
+    Assert.That(FileFormat.Mcraw.McrawRendering.ForDisplay(second).ToBgra32(), Has.Length.EqualTo(256 * 4));
+    Assert.That(FileFormat.Mcraw.McrawRendering.ForDisplay(video.Frame(0)!).ToBgra32(),
+      Is.Not.EqualTo(FileFormat.Mcraw.McrawRendering.ForDisplay(second).ToBgra32()));
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.mcraw"));
+    var remux = VideoService.Convert(file, VideoFormat.Mcraw, null, copy, false);
+    Assert.That(remux.Succeeded, Is.True, remux.Message);
+    Assert.That(VideoFormatRegistry.ReadPackets(File.ReadAllBytes(copy.FullName)).Select(p => p.Data.ToArray()),
+      Is.EqualTo(packets.Select(p => p.Data.ToArray())));
+    var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
+    var converted = VideoService.Convert(file, VideoFormat.Avi, CodecTag.FromCharacters("MJPG"), avi, false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    Assert.That(VideoService.Open(avi)!.FrameCount, Is.EqualTo(2));
+  }
+
+  [Test]
   public void AVideoOpensWithOneFramePerPictureAndItsOwnFrameRate() {
     using var scratch = new ScratchFolder("video-open");
     var (file, pictures) = _Film(scratch.Directory, "clip.avi");
