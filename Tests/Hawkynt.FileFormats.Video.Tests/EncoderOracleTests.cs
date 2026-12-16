@@ -124,6 +124,54 @@ public sealed class EncoderOracleTests {
 
   [Test]
   [Category("ExternalTool")]
+  public void C93NativeIntraFrameRoundTripsThroughFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    const int width = 320, height = 192;
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("C93 "),
+      Width = width, Height = height, BitsPerPixel = 8,
+    };
+    var encoder = VideoFormatRegistry.CreateEncoder(stream);
+    var pixels = new byte[width * height * 3];
+    for (var i = 0; i < pixels.Length; i += 3) {
+      pixels[i] = (byte)(i % 251);
+      pixels[i + 1] = (byte)(255 - pixels[i]);
+      pixels[i + 2] = 17;
+    }
+    Assert.That(encoder.TryEncode(new RawImage {
+      Width = width, Height = height, Format = PixelFormat.Rgb24, PixelData = pixels,
+    }, 0, out var packet), Is.True);
+
+    // Independent minimal native fixture: one sector-index record and one frame.
+    // Production demux/mux is tracked separately in #1293.
+    var data = packet.Data.Span;
+    var videoSize = data.Length - 1 - 768;
+    const int sector = 2048, tableSize = 128;
+    var sectors = (tableSize + videoSize + 768 + 6 + sector - 1) / sector;
+    var file = new byte[(1 + sectors) * sector];
+    file[0] = 1;
+    file[2] = (byte)sectors;
+    file[3] = 1;
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(sector), tableSize);
+    var at = sector + tableSize;
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(at), (ushort)videoSize);
+    data.Slice(1, videoSize).CopyTo(file.AsSpan(at + 2));
+    at += 2 + videoSize;
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(at), 768);
+    data[^768..].CopyTo(file.AsSpan(at + 2));
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".c93");
+    try {
+      File.WriteAllBytes(path, file);
+      var (decoded, output, actual) = FFmpegOracle.TryDecodePictures(path, width, height, 1, "c93");
+      Assert.That(decoded, Is.True, output);
+      Assert.That(actual, Is.EqualTo(pixels));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
+  [Test]
+  [Category("ExternalTool")]
   public void Msa1AviRoundTripsNativeSamplesThroughFFmpeg() {
     FFmpegOracle.RequireAvailable();
     const int width = 32, height = 16, bytes = width * height * 3 / 2;
