@@ -11022,3 +11022,5 @@ Writes coded packets into one container and returns the finished file.
 ### Namespace `FileFormat.Dpeg`
 
 `DpegContainer` exposes the original 256-byte header, dimensions, optional audio rate/channels and lazy video/audio packets via the standard container reader contract. `DpegWriter` copies original coded packets and record prefixes for trailer-free fixtures; unsupported layouts throw rather than invent index or timing metadata. See [DPEG specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Dpeg/SPEC.md).
+
+`FileFormat.Codecs.DpegVideoDecoder` accepts `dpeg` streams and returns RGB24 images. It supports the documented intra and inter modes and retains the preceding palette and indices across successful calls. Ambiguous tile modes are refused by name.

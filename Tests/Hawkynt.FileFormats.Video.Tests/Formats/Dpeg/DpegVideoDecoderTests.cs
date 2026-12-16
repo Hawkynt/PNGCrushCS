@@ -17,13 +17,13 @@ public sealed class DpegVideoDecoderTests {
     indices[1] = 2;
     var scaled = _Intra(indices);
     Assert.That(decoder.TryDecode(new(0, scaled, IsKeyFrame: true), out var first), Is.True);
-    Assert.That(first.PixelData.Span[..12].ToArray(), Is.EqualTo(new byte[] { 4, 0, 0, 4, 0, 0, 8, 0, 0, 8, 0, 0 }));
+    Assert.That(first.PixelData.AsSpan()[..12].ToArray(), Is.EqualTo(new byte[] { 4, 0, 0, 4, 0, 0, 8, 0, 0, 8, 0, 0 }));
 
     var replacement = _Intra(Enumerable.Repeat((byte)1, 64).ToArray());
     replacement[3] = 0;
     replacement[4] = 63;
     Assert.That(decoder.TryDecode(new(0, replacement, IsKeyFrame: true), out var second), Is.True);
-    Assert.That(second.PixelData.Span[..3].ToArray(), Is.EqualTo(new byte[] { 0, 255, 0 }));
+    Assert.That(second.PixelData.AsSpan()[..3].ToArray(), Is.EqualTo(new byte[] { 0, 255, 0 }));
     Assert.That(decoder.TryDecode(new(0, new byte[] { 0, 0 }), out var inter), Is.True);
     Assert.That(inter.PixelData.ToArray(), Is.EqualTo(second.PixelData.ToArray()));
   }

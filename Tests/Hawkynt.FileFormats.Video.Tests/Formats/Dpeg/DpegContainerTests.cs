@@ -15,7 +15,7 @@ public sealed class DpegContainerTests {
   [TestCase(5)]
   [Category("Unit")]
   public void GivenRawAndInterRecords_WhenDemuxed_ThenPreservePayloadAndFlags(int sizeBias) {
-    var file = _Fixture(sizeBias, false);
+    var file = CreateFixture(sizeBias, false);
     var container = DpegContainer.FromBytes(file);
     var stream = DpegContainer.Streams(container).Single();
     var packets = DpegContainer.ReadPackets(container).ToArray();
@@ -39,7 +39,7 @@ public sealed class DpegContainerTests {
   [Test]
   [Category("Unit")]
   public void GivenAudioAndScaledIntra_WhenDemuxed_ThenSeparateAudioAndVideo() {
-    var file = _Fixture(1, true);
+    var file = CreateFixture(1, true);
     var container = DpegContainer.FromBytes(file);
     var streams = DpegContainer.Streams(container);
     var packets = DpegContainer.ReadPackets(container).ToArray();
@@ -60,7 +60,7 @@ public sealed class DpegContainerTests {
   [Test]
   [Category("Unit")]
   public void GivenTruncatedInter_WhenWalked_ThenFirstCompleteFrameSurvives() {
-    var file = _Fixture(1, false);
+    var file = CreateFixture(1, false);
     var container = DpegContainer.FromBytes(file[..^6]);
     using var packets = DpegContainer.ReadPackets(container).GetEnumerator();
     Assert.That(packets.MoveNext(), Is.True);
@@ -71,7 +71,7 @@ public sealed class DpegContainerTests {
   [Test]
   [Category("Unit")]
   public void GivenOpaqueTrailer_WhenDemuxed_ThenItIsNotAFrameAndMuxRefusesIt() {
-    var fixture = _Fixture(1, false);
+    var fixture = CreateFixture(1, false);
     var file = fixture.Concat(new byte[] { 9, 8, 7 }).ToArray();
     BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(0x8C), (uint)fixture.Length);
     var container = DpegContainer.FromBytes(file);
@@ -83,7 +83,7 @@ public sealed class DpegContainerTests {
   [Test]
   [Category("Unit")]
   public void GivenBrokenStringOrUnknownFrameFlag_WhenRead_ThenRefuse() {
-    var file = _Fixture(1, false);
+    var file = CreateFixture(1, false);
     file[0] = 0xFF;
     Assert.That(DpegContainer.MatchesSignature(file), Is.Not.True);
     file[0] = (byte)'D';
@@ -91,7 +91,7 @@ public sealed class DpegContainerTests {
     Assert.Throws<NotSupportedException>(() => DpegContainer.ReadPackets(DpegContainer.FromBytes(file)).ToArray());
   }
 
-  private static byte[] _Fixture(int sizeBias, bool audio) {
+  internal static byte[] CreateFixture(int sizeBias, bool audio) {
     var header = new byte[256];
     "DPEG test"u8.CopyTo(header);
     "Escal fixture"u8.CopyTo(header.AsSpan(0x28));
