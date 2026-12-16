@@ -29,9 +29,11 @@ public sealed class BeamVbVideoDecoder : IVideoCodecDecoder<BeamVbVideoDecoder> 
 
   public static string CodecName => "Beam Software VB Video";
 
+  // Only PAL8 streams: SIFF version 2 tags RGB555 pictures VBV1 as well, and claiming them here
+  // would shadow a decoder that can read them.
   public static bool Accepts(MediaStreamInfo stream) =>
-    stream.Kind == MediaStreamKind.Video && (stream.Codec.EqualsIgnoringCase(Tag) ||
-      string.Equals(stream.CodecId, "vb", StringComparison.OrdinalIgnoreCase));
+    stream.Kind == MediaStreamKind.Video && stream.BitsPerPixel is 0 or 8 &&
+    (stream.Codec.EqualsIgnoringCase(Tag) || string.Equals(stream.CodecId, "vb", StringComparison.OrdinalIgnoreCase));
 
   internal static void Validate(MediaStreamInfo stream) {
     ArgumentNullException.ThrowIfNull(stream);
