@@ -33,9 +33,24 @@ public sealed class CastlesMContainerTests {
       Assert.That(stream.FrameRate.IsKnown, Is.False);
       Assert.That(packets.Select(p => p.Data.ToArray()), Is.EqualTo(new byte[][] { [0, 1, 2, 63, 0x40], [0x81, 0x7f] }));
       Assert.That(packets.All(p => p.PresentationTimestamp == null && p.DecodeTimestamp == null), Is.True);
+      Assert.That(packets.Select(p => p.IsKeyFrame), Is.EqualTo(new[] { true, false }));
       Assert.That(CastlesMContainer.ReadPackets(container, 1), Is.Empty);
       Assert.That(VideoIO.Mux<CastlesMWriter>([stream], packets), Is.EqualTo(file));
     });
+  }
+
+  [TestCase(new byte[] { 0x40, 0x7f }, true)]
+  [TestCase(new byte[] { 0x80, 0x40, 0x7f }, true)]
+  [TestCase(new byte[] { 0x81, 0x40 }, false)]
+  [TestCase(new byte[] { 0x40 }, false)]
+  [TestCase(new byte[] { 0x40, 0x40, 0x40 }, false)]
+  [TestCase(new byte[] { 0, 1, 2 }, false)]
+  [TestCase(new byte[] { 0, 1, 2, 64, 0x40 }, false)]
+  public void IndependentFrameRequiresCompleteValidTileCoverage(byte[] payload, bool expected) {
+    byte[] file = [.. "BYON PIZZA"u8, 2, 0, 4, 0, 0, 0, (byte)payload.Length, 0, .. payload];
+    var packet = CastlesMContainer.ReadPackets(CastlesMContainer.FromBytes(file)).Single();
+    Assert.That(packet.IsKeyFrame, Is.EqualTo(expected));
+    Assert.That(packet.Data.ToArray(), Is.EqualTo(payload));
   }
 
   [TestCase(1)]

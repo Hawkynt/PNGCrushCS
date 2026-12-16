@@ -86,6 +86,55 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  [Test]
+  [Category("ExternalTool")]
+  public void CastlesMFixtureIsReadableByNihav() {
+    var executable = Environment.GetEnvironmentVariable("NA_GAME_TOOL");
+    if (string.IsNullOrWhiteSpace(executable))
+      Assert.Inconclusive("Set NA_GAME_TOOL to the na_game_tool 0.6.0 executable to check the provisional M framing.");
+    FFmpegOracle.RequireAvailable();
+
+    const int width = 16, height = 16, tiles = width * height / 4;
+    byte[] header = [.. "BYON PIZZA"u8, height, 0, width, 0, 0, 0];
+    var stream = FileFormat.CastlesM.CastlesMContainer.Streams(
+      FileFormat.CastlesM.CastlesMContainer.FromBytes(header)).Single();
+    var directory = Directory.CreateTempSubdirectory("castles-m-");
+    try {
+      var input = Path.Combine(directory.FullName, "fixture.m");
+      var output = Path.Combine(directory.FullName, "fixture.avi");
+      File.WriteAllBytes(input, VideoIO.Mux<FileFormat.CastlesM.CastlesMWriter>([stream], [
+        new(0, Enumerable.Repeat((byte)0x40, tiles).ToArray()),
+        new(0, new byte[] { 0x80 + tiles }),
+        new(0, Enumerable.Repeat((byte)0x7f, tiles).ToArray()),
+      ]));
+
+      var start = new ProcessStartInfo(executable!) {
+        UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
+      };
+      foreach (var argument in new[] { "-f", "byon-m", input, output })
+        start.ArgumentList.Add(argument);
+      using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start na_game_tool.");
+      var stdout = process.StandardOutput.ReadToEndAsync();
+      var stderr = process.StandardError.ReadToEndAsync();
+      if (!process.WaitForExit(60_000)) {
+        process.Kill(entireProcessTree: true);
+        Assert.Fail("na_game_tool timed out.");
+      }
+
+      Assert.That(process.ExitCode, Is.Zero, stdout.Result + stderr.Result);
+      var (decoded, detail, pictures) = FFmpegOracle.TryDecodePictures(output, width, height, 3);
+      Assert.That(decoded, Is.True, detail);
+      var frameBytes = width * height * 3;
+      Assert.Multiple(() => {
+        Assert.That(pictures.Take(frameBytes).All(value => value >= 250), Is.True, "First frame is white.");
+        Assert.That(pictures.Skip(frameBytes).Take(frameBytes), Is.EqualTo(pictures.Take(frameBytes)), "Skip repeats the first frame.");
+        Assert.That(pictures.Skip(2 * frameBytes).All(value => value <= 5), Is.True, "Last frame is black.");
+      });
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
   /// <summary>Where <c>ORACLE_SURVEY</c> points when every encoder is to be re-measured.</summary>
   private const string _SURVEY_VARIABLE = "ORACLE_SURVEY";
 
