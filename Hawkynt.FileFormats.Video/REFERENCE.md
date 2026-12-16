@@ -11583,3 +11583,7 @@ Writes coded packets into one container and returns the finished file.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
+
+### SIFF implementation notes
+
+`FileFormat.Siff.SiffContainer` exposes VBV1, SOUN and FCPK packet reads through the generated video registry; `FileFormat.Codecs.BeamVideoDecoder` decodes indexed VBV1 pictures. See [the format contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Siff/FORMAT.md) for packet layout, provenance and limits. No writer is registered.
