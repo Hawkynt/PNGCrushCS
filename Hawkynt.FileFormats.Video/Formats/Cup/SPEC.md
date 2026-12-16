@@ -15,7 +15,7 @@ Sources: [MultimediaWiki](https://wiki.multimedia.cx/index.php/Humongous_CUP), [
 
 Given a constructed BEAN with HEAD, RGBS, SFXB and DATA/BLOK records, when demuxed, then stream geometry, bank, palette commands, rate-dependent packet times and opaque bytes survive a packet-copy remux. Given a damaged signature, detection does not claim CUP. Given a truncated final block, preceding blocks remain available and the next read fails.
 
-WRLE, explicit FRAM types, audio effect scheduling/mixing, TOIL execution and newly encoded CUP remain unsupported. NihAV comparisons, real sample compatibility and fixture output have not been verified. In particular the documented BLOK hierarchy must be checked against the real corpus; no oracle claim is made.
+WRLE, explicit FRAM types, timing-affecting TOIL execution, device-exact audio mixing and newly encoded CUP remain unsupported. NihAV comparisons, real sample compatibility and fixture output have not been verified. In particular the documented BLOK hierarchy must be checked against the real corpus; no oracle claim is made.
 
 
 ## Picture decoding contract
