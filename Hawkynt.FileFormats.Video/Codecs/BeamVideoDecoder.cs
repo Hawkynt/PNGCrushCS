@@ -219,14 +219,14 @@ public sealed class BeamVideoDecoder : IVideoCodecDecoder<BeamVideoDecoder> {
 
   private static byte _Byte(ref ReadOnlySpan<byte> input) => _Take(ref input, 1)[0];
 
-  private static ReadOnlySpan<byte> _Chunk(ref ReadOnlySpan<byte> input) {
+  private static ReadOnlySpan<byte> _Chunk(scoped ref ReadOnlySpan<byte> input) {
     var size = BinaryPrimitives.ReadUInt32LittleEndian(_Take(ref input, 4));
     if (size < 4 || size - 4 > input.Length)
       throw new InvalidDataException("Beam Video chunk length is invalid.");
     return _Take(ref input, (int)size - 4);
   }
 
-  private static ReadOnlySpan<byte> _Take(ref ReadOnlySpan<byte> input, int count) {
+  private static ReadOnlySpan<byte> _Take(scoped ref ReadOnlySpan<byte> input, int count) {
     if (count < 0 || count > input.Length)
       throw new InvalidDataException("Beam Video packet is truncated.");
     var result = input[..count];
