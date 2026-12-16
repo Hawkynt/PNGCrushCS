@@ -52,7 +52,7 @@ public sealed class ArbcVideoDecoderTests {
     var bad = _Packet(1, 0xffff);
     bad[8] = 2;
     bad[10] = 99;
-    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, bad.Concat(new byte[7]).ToArray()), out _));
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, bad.Concat(new byte[6]).ToArray()), out _));
     Assert.That(decoder.TryDecode(new(0, _Packet(1, 0)), out var after), Is.True);
     Assert.That(after.PixelData, Is.EqualTo(first.PixelData));
   }
