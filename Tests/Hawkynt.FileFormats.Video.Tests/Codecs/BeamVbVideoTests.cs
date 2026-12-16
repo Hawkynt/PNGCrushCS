@@ -76,6 +76,43 @@ public sealed class BeamVbVideoTests {
     Assert.That(repeat.PixelData, Is.All.EqualTo(42));
   }
 
+
+  [Test]
+  public void GlobalMotionAndPredictedPatternsUseTheSameReference() {
+    var decoder = BeamVbVideoDecoder.Create(_Stream(8,4));
+    Assert.That(decoder.TryDecode(new(0, new byte[] {8,0,7,0,0,0,0xA0,3,7}), out _), Is.True);
+    // Global x=4. Left block uses pattern method 1: set bits become 9, other bits are previous.
+    // Right block adds local x=-4 so its source remains the right block.
+    Assert.That(decoder.TryDecode(new(0, new byte[] {9,0,4,0,0,0,8,0,0,0,0xD0,0x40,9,0x0C}), out var frame), Is.True);
+    Assert.That(frame.PixelData, Is.EqualTo(new byte[] {
+      7,7,7,7,7,7,7,7, 7,9,9,7,7,7,7,7,
+      7,9,9,7,7,7,7,7, 7,7,7,7,7,7,7,7,
+    }));
+    // Method 2 keeps the set bits instead, and paints the rest.
+    Assert.That(decoder.TryDecode(new(0, new byte[] {8,0,7,0,0,0,0xC0,0x80,5}), out frame), Is.True);
+    Assert.That(frame.PixelData, Is.EqualTo(new byte[] {
+      5,5,5,5,7,7,7,7, 5,9,9,5,7,7,7,7,
+      5,9,9,5,7,7,7,7, 5,5,5,5,7,7,7,7,
+    }));
+  }
+
+  [Test]
+  public void PeriodicKeyFrameCanBeDecodedWithoutEarlierPackets() {
+    var encoder = BeamVbVideoEncoder.Create(_Stream(4,4));
+    var image = new RawImage { Width = 4, Height = 4, Format = PixelFormat.Indexed8,
+      PixelData = new byte[16], Palette = new byte[768], PaletteCount = 256 };
+    CodedPacket packet = default;
+    for (var i = 0; i <= 12; ++i) {
+      Assert.That(encoder.TryEncode(image, i, out packet), Is.True);
+      Assert.That(packet.IsKeyFrame, Is.EqualTo(i is 0 or 12), $"frame {i}");
+    }
+    var decoder = BeamVbVideoDecoder.Create(encoder.DescribeStream());
+    Assert.That(decoder.TryDecode(packet, out var decoded), Is.True);
+    Assert.That(decoded.PixelData, Is.EqualTo(image.PixelData));
+    Assert.That(decoded.Palette, Is.EqualTo(image.Palette));
+    Assert.That(decoded.HasAlpha, Is.False);
+  }
+
   [TestCase(0,4)]
   [TestCase(5,4)]
   [TestCase(4,5)]
