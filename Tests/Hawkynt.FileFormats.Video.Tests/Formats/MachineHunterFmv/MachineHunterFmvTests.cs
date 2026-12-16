@@ -93,6 +93,47 @@ public sealed class MachineHunterFmvTests {
     }
   }
 
+  [Test]
+  [Category("Unit")]
+  public void GivenTwoLiteralRuns_WhenApplied_ThenOnlyThosePixelsChange() {
+    // One quad: skip four, copy four, skip eight, copy four.
+    byte[] packet = [12, 0, 0, 0, 1, 0, 0, 0, 1, 1, 2, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+    var pixels = new byte[24];
+    Array.Fill(pixels, (byte)17);
+    MachineHunterFmvFrameCoding.Apply(packet, pixels);
+    Assert.That(pixels, Is.EqualTo(new byte[] {
+      17, 17, 17, 17, 2, 3, 4, 5, 17, 17, 17, 17,
+      17, 17, 17, 17, 6, 7, 8, 9, 17, 17, 17, 17,
+    }));
+
+    byte[] skipOnly = [4, 0, 0, 0, 1, 0, 0, 0, 6, 0, 0, 0];
+    var previous = pixels.ToArray();
+    MachineHunterFmvFrameCoding.Apply(skipOnly, pixels);
+    Assert.That(pixels, Is.EqualTo(previous));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenMultipleQuads_WhenApplied_ThenThePixelCursorContinuesAcrossQuads() {
+    byte[] packet = [16, 0, 0, 0, 2, 0, 0, 0,
+      0, 1, 1, 0, 1, 2, 3, 4,
+      1, 0, 0, 1, 5, 6, 7, 8];
+    var pixels = new byte[16];
+    MachineHunterFmvFrameCoding.Apply(packet, pixels);
+    Assert.That(pixels, Is.EqualTo(new byte[] { 1, 2, 3, 4, 0, 0, 0, 0, 0, 0, 0, 0, 5, 6, 7, 8 }));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenOutOfBoundsOrTruncatedRun_WhenApplied_ThenPixelsRemainUnchanged() {
+    byte[] packet = [8, 0, 0, 0, 1, 0, 0, 0, 0, 1, 2, 0, 1, 2, 3, 4];
+    byte[] pixels = [9, 9, 9, 9];
+    Assert.Throws<InvalidDataException>(() => MachineHunterFmvFrameCoding.Apply(packet, pixels));
+    Assert.That(pixels, Is.EqualTo(new byte[] { 9, 9, 9, 9 }));
+    Assert.Throws<InvalidDataException>(() => MachineHunterFmvFrameCoding.Apply(packet[..^1], pixels));
+    Assert.That(pixels, Is.EqualTo(new byte[] { 9, 9, 9, 9 }));
+  }
+
   private static byte[] _File() {
     var header = new byte[776];
     "AFMV"u8.CopyTo(header);
