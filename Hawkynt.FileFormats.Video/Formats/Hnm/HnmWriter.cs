@@ -8,6 +8,7 @@ namespace FileFormat.Hnm;
 
 /// <summary>Copies existing coded HNM0 or HNM1 packets into their original record layout.</summary>
 /// <remarks>No external tool has yet verified this writer. It does not encode new pictures or audio.</remarks>
+[VerifiedBy(ConformanceOracle.None)]
 public sealed class HnmWriter : IVideoContainerWriter<HnmWriter> {
 
   private readonly MediaStreamInfo _video;
