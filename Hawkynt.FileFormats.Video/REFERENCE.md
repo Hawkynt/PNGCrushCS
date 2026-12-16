@@ -14059,3 +14059,7 @@ Implements `IVideoContainerWriter<DmvWriter>`. `Create`, `WritePacket` and `Fini
 ## Bethesda VID video
 
 `BethesdaVidVideoDecoder` and `BethesdaVidVideoEncoder` implement the packet-level `bethsoftvid` codec (`VID\0` tag), as described in [the packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/BethesdaVid.md). The decoder returns Indexed8 with a 256-entry RGB palette. The encoder writes a complete palette and independently decodable intra frame for each opaque, exactly representable indexed or RGB image with at most 256 colors. The native container owns frame delays and signature recognition (#1200). An intra picture is independently seekable only when it supplies its own palette; the Viewer replays earlier packets otherwise. Transcoding into VID advances timestamps by each native delay. The playback timer uses the individual native packet delays; fixed-rate transcoding out of VID uses their nominal average. The codec does not claim AVI/MOV/MKV aliases.
+
+## CDToons (Broderbund Living Books)
+
+`CDToonsVideoDecoder` / `CDToonsVideoEncoder`: QkBk PAL8 sprites in QuickTime. See the [packet specification](Codecs/CDToons.md) and [FFmpeg decoder](https://ffmpeg.org/doxygen/8.1/cdtoons_8c_source.html) (LGPL-2.1-or-later, Alyssa Milburn). Synthetic vectors and automated MOV oracle; real-file measurement remains outstanding.

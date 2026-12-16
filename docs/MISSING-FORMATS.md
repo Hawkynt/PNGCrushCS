@@ -49,7 +49,7 @@ issue quotes the recorded blocker and the route around it.
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 8 | 0 | 0 | 8 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 6 | 6 | 0 | 12 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 1 | 0 | 1 |
-| **All** | | **549** | **125** | **239** | **1** | **912** |
+| **All** | | **549** | **124** | **239** | **1** | **911** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -740,7 +740,6 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | American Laser Games MM Video | Codec | `.mm` | decode + encode | missing | low | [#1184](https://github.com/Hawkynt/PNGCrushCS/issues/1184) |
 | Argonaut Games BRP video (BVID) | Codec | `.brp` | decode + encode | missing | low | [#1191](https://github.com/Hawkynt/PNGCrushCS/issues/1191) |
 | Beam Software VB Video | Codec | `.vb`, `.son` | decode + encode | partial (PAL8 codec; SIFF integration and oracle verification pending) | low | [#1199](https://github.com/Hawkynt/PNGCrushCS/issues/1199) |
-| CDToons (Broderbund Living Books) | Codec | `.mov` | decode + encode | missing | low | [#1210](https://github.com/Hawkynt/PNGCrushCS/issues/1210) |
 | Cinepak for Sega | Codec | `sega`, `SEGA` | decode + encode | missing | low | [#1215](https://github.com/Hawkynt/PNGCrushCS/issues/1215) |
 | CRI P256 | Codec | `P256`, `B256` | decode + encode | blocked: no published dictionaries, packet grammar, reference decoder or verified sample | low | [#1220](https://github.com/Hawkynt/PNGCrushCS/issues/1220) |
 | Cryo HNM4 video | Codec | `.hnm` | decode + encode | missing | low | [#1225](https://github.com/Hawkynt/PNGCrushCS/issues/1225) |

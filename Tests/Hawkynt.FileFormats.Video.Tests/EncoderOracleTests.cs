@@ -63,6 +63,41 @@ namespace Hawkynt.FileFormats.Video.Tests;
 [TestFixture]
 [Category("Conformance")]
 public sealed class EncoderOracleTests {
+  [Test]
+  [Category("ExternalTool")]
+  public void CDToonsMovWriterPreservesRgbAndPaletteChangesInFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    const int width = 17, height = 5, count = 3;
+    var encoder = CDToonsVideoEncoder.Create(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("QkBk"),
+      Width = width, Height = height, FrameRate = new(25, 1), TimeBase = new(1, 25),
+    });
+    var packets = new List<CodedPacket>();
+    var expected = new List<byte>();
+    for (var n = 0; n < count; ++n) {
+      var pixels = new byte[width * height * 3];
+      for (var i = 0; i < pixels.Length; i += 3) {
+        pixels[i] = (byte)((i / 3 % 5) * 40);
+        pixels[i + 1] = (byte)(n * 70);
+        pixels[i + 2] = 123;
+      }
+      Assert.That(encoder.TryEncode(new RawImage {
+        Width = width, Height = height, Format = PixelFormat.Rgb24, PixelData = pixels,
+      }, n, out var packet), Is.True);
+      packets.Add(packet);
+      expected.AddRange(pixels);
+    }
+    var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".mov");
+    try {
+      File.WriteAllBytes(path, VideoIO.Mux<Mp4Writer>([encoder.DescribeStream()], packets));
+      var (decoded, detail, pictures) = FFmpegOracle.TryDecodePicturesAs(path, width, height, count, "rgb24", width * height * 3);
+      Assert.That(decoded, Is.True, detail);
+      Assert.That(pictures, Is.EqualTo(expected.ToArray()));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
 
   [Test]
   public void DwarfCmvWriterHasExpectedWireLayout() {
