@@ -14,6 +14,14 @@ Given a matching header and complete frames, when enumerated, then packets expos
 
 Given a single AFMV stream with the exact private header and complete valid frame packets, when muxed, then the original packet bytes and header fields are preserved and the count is recomputed. Other streams, codec IDs, physical timing, dimensions and additional metadata are not representable. Mux is for packet-copy/fixtures only, not a general video encoder.
 
+## Frame coding independent of geometry
+
+The documented skip/run operation also defines a pure indexed-pixel transformation without needing width, height, palette channel order or frame rate. A caller with a known pixel extent supplies its existing linear palette-index buffer; before the first frame it fills the buffer with the initial background index. Each quad advances the cursor by its first skip, replaces the first run with literal indices, advances by its second skip, then replaces the second run. Each skip or run unit represents four pixels. At the end, untouched pixels remain unchanged, including any suffix. The pixel cursor starts at zero for every frame.
+
+Given a buffer with a known extent, when applying a valid packet, then exactly its literal runs replace previous indices in wire order. Given a second packet consisting only of skips, then those indices remain unchanged. Given a truncated packet, extra bytes, or any skip/run exceeding the supplied extent, then applying it throws InvalidDataException before modifying the caller's buffer. The buffer must not overlap the coded packet.
+
+The operation does not infer a picture's dimensions, color channel order or playback rate and is not registered as a complete picture decoder. The demuxer continues to retain coded packets without applying them.
+
 ## Verification limits
 
 Synthetic tests check the documented wire layout, signature, packet boundaries, malformed data, and byte-exact remux. Real corpus, frame-size convention, palette channel order, fixed picture geometry, playback cadence, independent decoded RGB, and game playback remain unverified. No decoder or encoder is registered until geometry and palette interpretation are established; the viewer can identify/remux but cannot play or transcode this codec. Audio and midstream palette changes are not documented features.
