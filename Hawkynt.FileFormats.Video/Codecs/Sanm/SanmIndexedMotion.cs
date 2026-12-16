@@ -6,19 +6,30 @@ namespace FileFormat.Codecs;
 
 /// <summary>State of the three full-canvas SMUSH motion codecs.</summary>
 /// <remarks>Adapted from FFmpeg sanm.c; see adjacent notice.</remarks>
-internal sealed class SanmIndexedMotion(int canvasWidth, int canvasHeight) {
+internal sealed class SanmIndexedMotion {
 
-  private readonly int _capacity = ((canvasWidth + 7) & ~7) * ((canvasHeight + 7) & ~7);
-  private byte[] _current = new byte[((canvasWidth + 7) & ~7) * ((canvasHeight + 7) & ~7) * 2];
-  private byte[] _reference1 = new byte[((canvasWidth + 7) & ~7) * ((canvasHeight + 7) & ~7) * 2];
-  private byte[] _reference2 = new byte[((canvasWidth + 7) & ~7) * ((canvasHeight + 7) & ~7) * 2];
+  private readonly int _canvasWidth;
+  private readonly int _canvasHeight;
+  private readonly int _capacity;
+  private byte[] _current;
+  private byte[] _reference1;
+  private byte[] _reference2;
   private readonly byte[] _interpolation = new byte[65536];
   private int _previousSequence;
+
+  public SanmIndexedMotion(int canvasWidth, int canvasHeight) {
+    this._canvasWidth = canvasWidth;
+    this._canvasHeight = canvasHeight;
+    this._capacity = ((canvasWidth + 7) & ~7) * ((canvasHeight + 7) & ~7);
+    this._current = new byte[this._capacity * 2];
+    this._reference1 = new byte[this._capacity * 2];
+    this._reference2 = new byte[this._capacity * 2];
+  }
 
   public void Decode(int codec, ReadOnlySpan<byte> data, int width, int height, int left, int top, Span<byte> canvas) {
     var stride = codec == 37 ? (width + 3) & ~3 : (width + 7) & ~7;
     var alignedHeight = (height + (codec == 37 ? 3 : 7)) & ~(codec == 37 ? 3 : 7);
-    _Require(stride <= ((canvasWidth + 7) & ~7) && alignedHeight <= ((canvasHeight + 7) & ~7), "motion geometry");
+    _Require(stride <= ((this._canvasWidth + 7) & ~7) && alignedHeight <= ((this._canvasHeight + 7) & ~7), "motion geometry");
 
     switch (codec) {
       case 37:
@@ -185,7 +196,7 @@ internal sealed class SanmIndexedMotion(int canvasWidth, int canvasHeight) {
         this._reference1.CopyTo(this._current, 0);
         break;
       case 5:
-        if (decodedSize > (uint)(((canvasHeight + 7) & ~7) * stride))
+        if (decodedSize > (uint)(((this._canvasHeight + 7) & ~7) * stride))
           decodedSize = (uint)(height * stride);
         _Rle(data, this._current.AsSpan(0, (int)decodedSize));
         break;
@@ -404,14 +415,14 @@ internal sealed class SanmIndexedMotion(int canvasWidth, int canvasHeight) {
       for (var x = 0; x < stride; ++x) {
         var dx = x + left;
         var dy = y + top;
-        if ((uint)dx >= (uint)canvasWidth || (uint)dy >= (uint)canvasHeight)
+        if ((uint)dx >= (uint)this._canvasWidth || (uint)dy >= (uint)this._canvasHeight)
           continue;
         var source = y * stride + x;
         var value = this._current[source];
         if (interpolate)
           value = this._Mix(value, this._reference2[source]);
         if (!transparent || value != 0)
-          canvas[dy * canvasWidth + dx] = value;
+          canvas[dy * this._canvasWidth + dx] = value;
       }
   }
 
