@@ -11,7 +11,7 @@ namespace FileFormat.Codecs;
 /// The native container removes frame delays before supplying packets.</remarks>
 public sealed class BethesdaVidVideoDecoder : IVideoCodecDecoder<BethesdaVidVideoDecoder> {
 
-  internal static readonly CodecTag Tag = CodecTag.FromCharacters("BVID");
+  internal static readonly CodecTag Tag = CodecTag.FromCharacters("VID\0");
   internal const int PaletteBytes = 256 * 3;
   private readonly int _width;
   private readonly int _height;
@@ -35,7 +35,7 @@ public sealed class BethesdaVidVideoDecoder : IVideoCodecDecoder<BethesdaVidVide
     ArgumentNullException.ThrowIfNull(stream);
     if (stream.Kind != MediaStreamKind.Video || stream.BitsPerPixel is not (0 or 8))
       throw new NotSupportedException("Bethesda VID requires an eight-bit video stream.");
-    if (stream.Width <= 0 || stream.Height <= 0 || (long)stream.Width * stream.Height > 16_777_216)
+    if (stream.Width is <= 0 or > ushort.MaxValue || stream.Height is <= 0 or > ushort.MaxValue || (long)stream.Width * stream.Height > 16_777_216)
       throw new NotSupportedException($"Bethesda VID picture size {stream.Width}x{stream.Height} is outside the supported bounds.");
   }
 
