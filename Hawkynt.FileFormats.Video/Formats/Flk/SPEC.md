@@ -25,7 +25,12 @@ start at 44. Remaining bytes have unknown meaning.
 
 The issue's probe constrains count, width and height to 1..1000.
 A structural probe additionally checks the frame table length equals
-64 times the count. It is not a unique magic number and is not sufficient
+64 times the count. These probe limits are not documented format limits.
+Parsing an explicitly supplied block requires positive dimensions and count
+representable as signed 32-bit integers, an exactly matching table length,
+and a complete envelope within the supplied memory; it does not apply the
+probe's 1000 limit. Compute envelope length in 64-bit arithmetic before
+slicing. It is not a unique magic number and is not sufficient
 to establish a decodable file. Do not register this structural subset as a
 complete container.
 
@@ -36,6 +41,9 @@ complete container.
   without interpreting the unresolved offset base or allocating from hints.
 - Given a short envelope, inconsistent count/table size, or zero dimensions,
   when parsed, report invalid data; a probe must not read beyond its input.
+- Given a complete block outside the heuristic probe range, explicit parsing
+  succeeds if dimensions, count and table length are representable; probing
+  still rejects it. A count whose table cannot fit is rejected without allocation.
 - Given multiple frame records, when indexed, return the documented
   offset/size pairs and palette unchanged; invalid indices are rejected.
 
