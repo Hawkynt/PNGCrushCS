@@ -59,7 +59,7 @@ public sealed class FlkBlockHeaderTests {
   [TestCase(0, 0u)]
   [TestCase(0, uint.MaxValue)]
   [TestCase(8, 0u)]
-  [TestCase(12, 1001u)]
+  [TestCase(12, uint.MaxValue)]
   [TestCase(16, 64u)]
   [TestCase(16, uint.MaxValue)]
   [Category("Unit")]
@@ -78,6 +78,35 @@ public sealed class FlkBlockHeaderTests {
     Assert.That(FlkBlockHeader.MatchesStructure(data.AsSpan(0, 19)), Is.False);
     data[0] ^= 0x80;
     Assert.That(FlkBlockHeader.MatchesStructure(data), Is.False);
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void ExplicitParsingDoesNotApplySignatureHeuristics() {
+    var data = new byte[52 + 1001 * 64 + 512];
+    _Write(data, 0, 1001);
+    _Write(data, 8, 1024);
+    _Write(data, 12, 2048);
+    _Write(data, 16, 1001 * 64);
+    Assert.That(FlkBlockHeader.MatchesStructure(data), Is.False);
+    var block = FlkBlockHeader.Parse(data);
+    Assert.Multiple(() => {
+      Assert.That(block.FrameCount, Is.EqualTo(1001));
+      Assert.That(block.Width, Is.EqualTo(1024));
+      Assert.That(block.Height, Is.EqualTo(2048));
+      Assert.That(block.EnvelopeSize, Is.EqualTo(data.Length));
+      Assert.That(block.GetFrame(1000).Raw.Length, Is.EqualTo(64));
+    });
+  }
+
+  [TestCase(33554431u, 2147483584u)]
+  [TestCase(67108865u, 64u)]
+  [Category("Unit")]
+  public void HugeOrWrappedTableLengthIsRejected(uint count, uint tableSize) {
+    var data = _Envelope();
+    _Write(data, 0, count);
+    _Write(data, 16, tableSize);
+    Assert.Throws<InvalidDataException>(() => FlkBlockHeader.Parse(data));
   }
 
   private static byte[] _Envelope() {
