@@ -1,0 +1,16 @@
+AMV packet layout and fixed quantisation tables
+Source: FFmpeg libavcodec/sp5x.h, sp5xdec.c, mjpegenc.c
+https://ffmpeg.org/doxygen/trunk/sp5x_8h_source.html
+https://ffmpeg.org/doxygen/trunk/sp5xdec_8c_source.html
+https://ffmpeg.org/doxygen/trunk/mjpegenc_8c_source.html
+
+The table values are from sp5x.h, Copyright (c) 2003 The FFmpeg project.
+The referenced FFmpeg files are LGPL-2.1-or-later. The packet adapter is implemented
+using the repository's existing managed JPEG codec; no C implementation is vendored.
+
+FFmpeg is free software; you can redistribute it and/or modify it under the terms
+of the GNU Lesser General Public License as published by the Free Software
+Foundation; either version 2.1 of the License, or (at your option) any later version.
+FFmpeg is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
+PURPOSE. See https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html.
