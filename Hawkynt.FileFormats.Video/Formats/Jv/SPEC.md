@@ -6,7 +6,7 @@ and [decoder](https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/jvdec.c)
 (LGPL-2.1-or-later, Peter Ross). Rung 1, implemented in managed C#.
 
 All integers are little-endian. The 104-byte header begins with JV, two
-palette-mode bytes, and the 74-byte copyright signature at offset 4.
+palette-mode bytes, and the 75-byte copyright signature at offset 4.
 At 80, 82, 84 and 86 are unsigned 16-bit width, height, index entry count
 and milliseconds per frame. Offset 88 is the 32-bit maximum chunk size;
 92 is the sample rate (FFmpeg reads its low 16 bits). The remaining bytes

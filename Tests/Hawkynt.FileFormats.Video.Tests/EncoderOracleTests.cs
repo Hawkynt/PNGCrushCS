@@ -58,6 +58,27 @@ namespace Hawkynt.FileFormats.Video.Tests;
 [Category("Conformance")]
 public sealed class EncoderOracleTests {
 
+  [Test]
+  [Category("ExternalTool")]
+  public void JvMuxSolidColourDecodesInFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    var source = FileFormat.Jv.JvContainer.FromBytes(Formats.Jv.JvContainerTests.Fixture());
+    var bytes = VideoIO.Mux<FileFormat.Jv.JvWriter>(
+      FileFormat.Jv.JvContainer.Streams(source), FileFormat.Jv.JvContainer.ReadPackets(source));
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".jv");
+    try {
+      File.WriteAllBytes(path, bytes);
+      var (decoded, detail, pictures) = FFmpegOracle.TryDecodePicturesAs(path, 8, 8, 1, "rgb24", 8 * 8 * 3, "jv");
+      Assert.That(decoded, Is.True, detail);
+      var expected = new byte[8 * 8 * 3];
+      for (var i = 0; i < expected.Length; i += 3)
+        expected[i] = 255;
+      Assert.That(pictures, Is.EqualTo(expected));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
   [TestCase(8, 3, "bayer_gbrg8")]

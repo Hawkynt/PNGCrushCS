@@ -11583,3 +11583,7 @@ Writes coded packets into one container and returns the finished file.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
+
+## Bitmap Brothers JV
+
+`FileFormat.Jv.JvContainer` implements `IVideoContainerReader<JvContainer>`; `ReadSlot` accesses one indexed frame chunk. `JvWriter` implements `IVideoContainerWriter<JvWriter>` for packet-copy remuxing. See the [JV specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Jv/SPEC.md) for codec packet layout, timing and limitations.
