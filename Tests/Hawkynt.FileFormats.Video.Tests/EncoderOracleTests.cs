@@ -52,6 +52,62 @@ namespace Hawkynt.FileFormats.Video.Tests;
 [Category("Conformance")]
 public sealed class EncoderOracleTests {
 
+  [TestCase("Ipma")]
+  [TestCase("Ip20")]
+  [Category("ExternalTool")]
+  public void MatteAnimationWriterReturnsExpectedIndicesThroughMarschallExtractor(string tag) {
+    var executable = Environment.GetEnvironmentVariable("IPMA_EXTRACTOR");
+    if (string.IsNullOrWhiteSpace(executable) || !File.Exists(executable) || !OperatingSystem.IsWindows())
+      Assert.Inconclusive("Set IPMA_EXTRACTOR to Daniel Marschall's Windows frame extractor executable.");
+
+    const int width = 4, height = 1;
+    var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters(tag),
+      Width = width, Height = height, FrameRate = new(25, 1), TimeBase = new(1, 25),
+    });
+    byte[][] pictures = [
+      [0, 0, 255, 255, 0, 255, 0, 255, 0, 0, 255, 255, 0, 255, 0, 255],
+      [0, 255, 0, 255, 0, 255, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255],
+      [0, 0, 255, 255, 0, 255, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255],
+    ];
+    if (tag == "Ip20")
+      Array.Clear(pictures[2], 0, 4);
+    var packets = new List<CodedPacket>();
+    for (var i = 0; i < pictures.Length; ++i) {
+      Assert.That(encoder.TryEncode(new RawImage {
+        Width = width, Height = height, Format = PixelFormat.Bgra32, PixelData = pictures[i],
+      }, i, out var packet), Is.True);
+      packets.Add(packet);
+    }
+
+    var directory = Directory.CreateTempSubdirectory("ipma-oracle");
+    try {
+      var path = Path.Combine(directory.FullName, "clip.avi");
+      File.WriteAllBytes(path, VideoIO.Mux<AviWriter>([encoder.DescribeStream()], packets));
+      var start = new System.Diagnostics.ProcessStartInfo(executable!) { UseShellExecute = false, CreateNoWindow = true };
+      start.ArgumentList.Add("-o");
+      start.ArgumentList.Add(directory.FullName);
+      start.ArgumentList.Add("-i");
+      start.ArgumentList.Add(path);
+      using var process = System.Diagnostics.Process.Start(start)!;
+      if (!process.WaitForExit(30_000)) {
+        process.Kill(entireProcessTree: true);
+        Assert.Fail("IPMA frame extractor timed out.");
+      }
+      Assert.That(process.ExitCode, Is.Zero);
+      var frames = directory.GetFiles("frame_*.bmp").OrderBy(static f => f.Name, StringComparer.Ordinal).ToArray();
+      Assert.That(frames.Length, Is.EqualTo(pictures.Length));
+      byte[][] expected = [[2, 3, 2, 3], [3, 0, 3, 2], [1, 0, 0, 0]];
+      for (var i = 0; i < frames.Length; ++i) {
+        var bitmap = File.ReadAllBytes(frames[i].FullName);
+        var offset = System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(bitmap.AsSpan(10));
+        Assert.That(bitmap.AsSpan(offset, width).ToArray(), Is.EqualTo(expected[i]), $"raw matte indices of frame {i}");
+      }
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
   [TestCase(8, 3, "bayer_gbrg8")]
