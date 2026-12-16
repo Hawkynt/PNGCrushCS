@@ -50,6 +50,42 @@ public sealed class VideoServiceTests {
     => VideoFormatRegistry.DecodeFrames(new FileInfo(file.FullName)).Select(static f => f.Image.ToRgb24()).ToList();
 
   [Test]
+  public void SiffOpensStepsAndConvertsInViewer() {
+    using var scratch = new ScratchFolder("siff-video");
+    byte[] body = [
+      21, 0, 0, 0, 24, 0, 6, 0, 0, 0, 0x80, 1, 9, 0, 0, 0, 1, 1, 255, 0, 0,
+      20, 0, 0, 0, 24, 0, 5, 0, 0, 0, 0, 9, 0, 0, 0, 1, 1, 0, 255, 0,
+    ];
+    var bytes = new byte[60 + body.Length];
+    "SIFF"u8.CopyTo(bytes);
+    BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(4), (uint)(bytes.Length - 8));
+    "VBV1VBHD"u8.CopyTo(bytes.AsSpan(8));
+    BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(16), 32);
+    BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(20), 1);
+    BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(22), 4);
+    BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(24), 4);
+    BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(30), 2);
+    "BODY"u8.CopyTo(bytes.AsSpan(52));
+    BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(56), (uint)body.Length);
+    body.CopyTo(bytes, 60);
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "beam.vb"));
+    File.WriteAllBytes(file.FullName, bytes);
+    byte[][] expected = [
+      Enumerable.Range(0, 16).SelectMany(_ => new byte[] { 255, 0, 0 }).ToArray(),
+      Enumerable.Range(0, 16).SelectMany(_ => new byte[] { 0, 255, 0 }).ToArray(),
+    ];
+    var opened = VideoService.Open(file)!;
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened.FrameCount, Is.EqualTo(2));
+    Assert.That(opened.Frame(1)!.ToRgb24(), Is.EqualTo(expected[1]));
+    Assert.That(opened.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "beam.avi"));
+    var result = VideoService.Convert(file, VideoFormat.Avi, CodecTag.FromCharacters("HFYU"), target, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(target), Is.EqualTo(expected));
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
