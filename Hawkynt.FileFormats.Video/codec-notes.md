@@ -6129,3 +6129,7 @@ Container-only support reuses the MOV atom and sample-table reader. The April 20
 ## Amuse Graphics Movie (AGM0–AGM7)
 
 Source: FFmpeg's LGPL-2.1-or-later AGM decoder (Paul B Mahol) and JPEG Annex K quantization tables. See [the packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Agm/SPEC.md) and attribution beside the implementation. The existing integer simple IDCT and zigzag scan are reused. The legacy AGM0/AGM1 Huffman wrapper has no implementation in the reference and is refused. AGM4 is written as independent lossless BGR24 key pictures. Constructed vectors cover raw, DCT bias, cropping, inter reference state and invalid input; the encoder oracle compares AVI-decoded BGR bytes with FFmpeg. Vendor-produced corpus and full variant interoperability remain unmeasured.
+
+## Interplay C93 (Cyberia)
+
+Rung 1: FFmpeg `libavcodec/c93.c` (Anssi Hannula, 2007, LGPL-2.1-or-later). See [packet specification](Codecs/C93.md). Nine opcodes, two alternating reference pictures, RGB8 palette updates and literal-only intra encoding. Constructed block tests and a native single-frame FFmpeg oracle test are provided; no real corpus or external run has yet been verified. Native container integration is tracked separately in #1293.
