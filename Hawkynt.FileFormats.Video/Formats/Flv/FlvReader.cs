@@ -120,31 +120,37 @@ public static class FlvReader {
     return _Parse(data.ToArray());
   }
 
-  private static FlvContainer _Parse(byte[] data) {
-    if (data.Length < _HEADER_SIZE)
+  private static FlvContainer _Parse(byte[] data) => FromEmbeddedFlv(data, 0);
+
+  // KUX stores the FLV header later in the file but keeps the tag offset absolute.
+  internal static FlvContainer FromEmbeddedFlv(byte[] data, int headerOffset) {
+    if (headerOffset < 0 || headerOffset > data.Length - _HEADER_SIZE)
       throw new InvalidDataException("Data is too small to be a valid FLV file.");
 
-    if (data[0] != (byte)'F' || data[1] != (byte)'L' || data[2] != (byte)'V')
+    if (data[headerOffset] != (byte)'F' || data[headerOffset + 1] != (byte)'L' || data[headerOffset + 2] != (byte)'V')
       throw new InvalidDataException("Invalid FLV signature.");
 
-    if (data[3] != _VERSION)
-      throw new InvalidDataException($"FLV version {data[3]} is not a version of this format; only version {_VERSION} was ever defined.");
+    if (data[headerOffset + 3] != _VERSION)
+      throw new InvalidDataException($"FLV version {data[headerOffset + 3]} is not a version of this format; only version {_VERSION} was ever defined.");
 
     // The offset of the first tag is stated rather than fixed, so a writer may put something of its
     // own between the header and the body. Every file measured here states nine, which is the header
     // and nothing after it.
-    var declaredOffset = BinaryPrimitives.ReadUInt32BigEndian(new ReadOnlySpan<byte>(data, 5, 4));
-    if (declaredOffset < _HEADER_SIZE || declaredOffset > (uint)data.Length)
+    var declaredOffset = BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(headerOffset + 5, 4));
+    if (declaredOffset < (uint)(headerOffset + _HEADER_SIZE) || declaredOffset > (uint)data.Length
+        || (headerOffset != 0 && data.Length - declaredOffset < FlvTagScanner.PREVIOUS_TAG_SIZE))
       throw new InvalidDataException(
         $"The header states the first tag at offset {declaredOffset}, which is outside a file of {data.Length} bytes.");
 
     var file = new ReadOnlyMemory<byte>(data);
     var firstTag = (int)declaredOffset;
-    var (streams, metadata, audio, video) = _Describe(file, firstTag);
+    var recover = headerOffset != 0;
+    var (streams, metadata, audio, video) = _Describe(file, firstTag, recover);
 
     return new() {
       File = file,
       FirstTagOffset = firstTag,
+      RecoverDamagedTags = recover,
       StreamInfos = streams,
       FileMetadata = metadata,
       AudioStream = audio,
@@ -182,12 +188,12 @@ public static class FlvReader {
   /// to a stream nobody declared.
   /// </remarks>
   private static (MediaStreamInfo[] Streams, VideoMetadata Metadata, int Audio, int Video) _Describe(
-    ReadOnlyMemory<byte> file, int firstTag) {
+    ReadOnlyMemory<byte> file, int firstTag, bool recover) {
     var order = new List<_Draft>();
     _Draft? audio = null, video = null;
     Amf0Value? announced = null;
 
-    foreach (var tag in FlvTagScanner.Walk(file, firstTag)) {
+    foreach (var tag in FlvTagScanner.Walk(file, firstTag, recover)) {
       // A filtered tag's payload begins with a filter header rather than with the byte naming the
       // codec, so nothing about the stream can be read out of it. It is not refused here — a file may
       // carry one filtered tag among plain ones — but the packet walk refuses by name on reaching it.
@@ -309,7 +315,7 @@ public static class FlvReader {
 
   /// <summary>Walks the packets of a container, optionally of one stream only.</summary>
   internal static IEnumerable<CodedPacket> Walk(FlvContainer container, int? onlyStream) {
-    foreach (var tag in FlvTagScanner.Walk(container.File, container.FirstTagOffset)) {
+    foreach (var tag in FlvTagScanner.Walk(container.File, container.FirstTagOffset, container.RecoverDamagedTags)) {
       if (tag.Type == FlvTagType.Script)
         continue;
 

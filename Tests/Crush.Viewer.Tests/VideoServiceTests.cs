@@ -497,6 +497,40 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void KuxOpensStepsAndRemuxesButCannotBeWritten() {
+    using var scratch = new ScratchFolder("video-kux");
+    var (source, _) = _Film(scratch.Directory, "source.avi");
+    var flv = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.flv"));
+    var made = VideoService.Convert(source, VideoFormat.Flv, CodecTag.FromCharacters("FSV1"), flv, overwrite: false);
+    Assert.That(made.Succeeded, Is.True, made.Message);
+
+    const int flvOffset = 0xE40000;
+    var embedded = File.ReadAllBytes(flv.FullName);
+    var bytes = new byte[flvOffset + embedded.Length];
+    "KDK\0\0"u8.CopyTo(bytes);
+    embedded.CopyTo(bytes, flvOffset);
+    var offset = BinaryPrimitives.ReadUInt32BigEndian(embedded.AsSpan(5, 4));
+    BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(flvOffset + 5, 4), offset + flvOffset);
+    var kux = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.kux"));
+    File.WriteAllBytes(kux.FullName, bytes);
+
+    var expected = _Frames(flv);
+    var video = VideoService.Open(kux);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.FrameCount, Is.EqualTo(expected.Count));
+    Assert.That(video.Frame(expected.Count - 1)!.ToRgb24(), Is.EqualTo(expected[^1]));
+    Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
+    Assert.That(VideoService.WritableContainers.Select(e => e.Format), Does.Not.Contain(VideoFormat.Kux));
+
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "remux.flv"));
+    var converted = VideoService.Convert(kux, VideoFormat.Flv, codec: null, target, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    Assert.That(_Frames(target), Is.EqualTo(expected));
+    Assert.That(VideoFormatRegistry.ReadPackets(File.ReadAllBytes(target.FullName)).Select(p => p.Data.ToArray()).ToArray(),
+      Is.EqualTo(VideoFormatRegistry.ReadPackets(bytes).Select(p => p.Data.ToArray()).ToArray()));
+  }
+
+  [Test]
   public void ChangingTheCodecReEncodesEveryFrame() {
     using var scratch = new ScratchFolder("video-transcode");
     var (file, pictures) = _Film(scratch.Directory, "clip.avi");

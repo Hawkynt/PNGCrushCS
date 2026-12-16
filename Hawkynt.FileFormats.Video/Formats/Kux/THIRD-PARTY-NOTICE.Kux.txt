@@ -1,0 +1,3 @@
+KUX signature and header layout: FFmpeg libavformat/flvdec.c, KUX support by Swaraj Hota (2019), commit 208ae228fa129041dc6671dcc45c025a11bf2cc6.
+https://ffmpeg.org/pipermail/ffmpeg-cvslog/2019-April/117359.html
+Upstream license: LGPL-2.1-or-later. The managed reader uses format constants and the existing FLV parser; no upstream C source is vendored.
