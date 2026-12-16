@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using FileFormat.Core;
+using FileFormat.Codecs;
 using Hawkynt.FileFormats.Images;
 using Hawkynt.FileFormats.Video;
 
@@ -28,6 +29,7 @@ internal sealed class VideoDocument {
 
   private readonly byte[] _data;
   private readonly List<CodedPacket> _packets;
+  private readonly bool _bethesdaVid;
   private readonly List<(int Packet, int Frame, bool GavePicture)> _keyFrames = [(0, 0, false)];
   private IVideoFrameDecoder? _decoder;
   private int _nextPacket;
@@ -43,6 +45,7 @@ internal sealed class VideoDocument {
     this.Container = container;
     this.Streams = streams;
     this.Video = video;
+    this._bethesdaVid = BethesdaVidVideoDecoder.Accepts(video);
     this._packets = container.ReadStreamPackets(data, video.Index).Where(static p => p.Data.Length != 0).ToList();
   }
 
@@ -59,9 +62,23 @@ internal sealed class VideoDocument {
   /// <summary>How many pictures the stream holds: one per coded packet until decoding says otherwise.</summary>
   internal int FrameCount { get; private set; }
 
-  /// <summary>Frames per second, or 25 where the container does not say.</summary>
+  /// <summary>Nominal frame rate, using the native VID delay average when no fixed rate is declared.</summary>
+  internal Rational EffectiveFrameRate {
+    get {
+      if (this.Video.FrameRate is { Numerator: > 0, Denominator: > 0 } rate)
+        return rate;
+      if (this._bethesdaVid && this.Video.TimeBase is { Numerator: > 0, Denominator: > 0 } clock
+          && this._packets.Count > 0 && this._packets.All(static p => p.Duration is > 0)) {
+        var ticks = this._packets.Sum(static p => p.Duration!.Value);
+        return new(checked(this._packets.Count * clock.Denominator), checked(ticks * clock.Numerator));
+      }
+      return Rational.Unknown;
+    }
+  }
+
+  /// <summary>Nominal frames per second, or 25 where neither rate nor delay is stated.</summary>
   internal double FramesPerSecond
-    => this.Video.FrameRate is { Numerator: > 0, Denominator: > 0 } rate ? (double)rate.Numerator / rate.Denominator : 25;
+    => this.EffectiveFrameRate is { Numerator: > 0, Denominator: > 0 } rate ? rate.ToDouble() : 25;
 
   /// <summary>Opens <paramref name="file"/> if a registered container reads it and a registered codec decodes a video stream in it.</summary>
   internal static VideoDocument? TryOpen(FileInfo file) {
@@ -162,7 +179,9 @@ internal sealed class VideoDocument {
       }
 
       var packet = this._packets[this._nextPacket];
-      var recordable = packet.IsKeyFrame && this._pending.Count == 0
+      var recordable = packet.IsKeyFrame
+        && (!this._bethesdaVid || BethesdaVidVideoDecoder.IsIndependentFrame(packet))
+        && this._pending.Count == 0
         && !this._keyFrames.Any(k => k.Packet == this._nextPacket);
       var packetIndex = this._nextPacket;
 
@@ -280,6 +299,10 @@ internal static class VideoService {
   private static (IReadOnlyList<ContainerFile> Files, string Summary) _Transcode(
     VideoDocument document, VideoFormat container, string fileName, CodecTag codec, Action<int, int>? progress, CancellationToken token) {
     var source = document.Video;
+    var rate = document.EffectiveFrameRate;
+    var nativeSource = BethesdaVidVideoDecoder.Accepts(source);
+    // Other fixed-rate codecs count pictures, not native VID delay ticks.
+    var timeBase = nativeSource && rate.IsKnown ? new Rational(rate.Denominator, rate.Numerator) : source.TimeBase;
     var requested = new MediaStreamInfo {
       Index = source.Index,
       Kind = MediaStreamKind.Video,
@@ -287,8 +310,8 @@ internal static class VideoService {
       Handler = codec,
       Width = source.Width,
       Height = source.Height,
-      TimeBase = source.TimeBase,
-      FrameRate = source.FrameRate,
+      TimeBase = timeBase,
+      FrameRate = rate,
       DeclaredFrameCount = source.DeclaredFrameCount,
       Language = source.Language,
       Name = source.Name,
@@ -297,10 +320,15 @@ internal static class VideoService {
     var encoder = VideoFormatRegistry.CreateEncoder(requested);
     var packets = new List<CodedPacket>();
     var count = 0;
+    var nativeTarget = encoder is BethesdaVidVideoEncoder;
+    long nextTimestamp = 0;
     foreach (var frame in document.AllFrames(token)) {
       progress?.Invoke(count, document.FrameCount);
-      if (encoder.TryEncode(frame, count, out var packet))
+      if (encoder.TryEncode(frame, nativeTarget ? nextTimestamp : count, out var packet)) {
         packets.Add(packet);
+        if (nativeTarget)
+          nextTimestamp = checked(nextTimestamp + (packet.Duration ?? throw new InvalidDataException("Bethesda VID encoder did not state a frame delay.")));
+      }
       ++count;
     }
     packets.AddRange(encoder.Flush());
