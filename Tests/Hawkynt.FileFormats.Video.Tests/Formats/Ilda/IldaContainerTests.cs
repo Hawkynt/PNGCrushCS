@@ -85,7 +85,52 @@ public sealed class IldaContainerTests {
     Assert.Throws<InvalidDataException>(() => IldaContainer.FromBytes(Section(5, 1, 0, 0, [0])));
     Assert.Throws<NotSupportedException>(() => IldaContainer.FromBytes([..Section(3, 1, 0, 0, [0, 0, 0]), ..End()]));
     Assert.Throws<InvalidDataException>(() => IldaContainer.FromBytes(Section(2, 0, 0, 0, [])));
-    Assert.Throws<InvalidDataException>(() => IldaContainer.FromBytes(Section(1, 1, 0, 0, new byte[6])));
+    Assert.Throws<InvalidDataException>(() => IldaContainer.FromBytes([]));
+    Assert.Throws<InvalidDataException>(() => IldaContainer.FromBytes([..Section(1, 1, 0, 0, new byte[6]), 0]));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenCompleteSectionWithoutTerminator_WhenRemuxed_ThenCanonicalTerminatorIsAdded() {
+    var section = Section(5, 1, 0, 0, new byte[8]);
+    var container = IldaContainer.FromBytes(section);
+    var file = VideoIO.Mux<IldaWriter>(IldaContainer.Streams(container), IldaContainer.ReadPackets(container));
+    Assert.That(file.Length, Is.EqualTo(section.Length + 32));
+    Assert.That(file.AsSpan(0, section.Length).ToArray(), Is.EqualTo(section));
+    Assert.That(file.AsSpan(section.Length, 4).ToArray(), Is.EqualTo("ILDA"u8.ToArray()));
+  }
+
+  [TestCase(0, 8, 6)]
+  [TestCase(1, 6, 4)]
+  [TestCase(4, 10, 6)]
+  [TestCase(5, 8, 4)]
+  [Category("Unit")]
+  public void GivenPointLayouts_WhenDecoded_ThenRgbAndCoordinateExtremaAgree(int format, int size, int status) {
+    var records = new byte[size * 2];
+    BinaryPrimitives.WriteInt16BigEndian(records, short.MinValue);
+    BinaryPrimitives.WriteInt16BigEndian(records.AsSpan(2), short.MaxValue);
+    records[status] = 0x40;
+    BinaryPrimitives.WriteInt16BigEndian(records.AsSpan(size), short.MaxValue);
+    BinaryPrimitives.WriteInt16BigEndian(records.AsSpan(size + 2), short.MaxValue);
+    records[size + status] = 0x80;
+    if (format is 4 or 5)
+      records[size + status + 3] = 255; // red in BGR
+    var section = Section((byte)format, 2, 0, 0, records);
+    var stream = new MediaStreamInfo { Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("ILDA"), Width = 8, Height = 4 };
+    var decoder = VideoFormatRegistry.CreateDecoder(stream);
+    Assert.That(decoder.TryDecode(new CodedPacket(0, section), out var frame), Is.True);
+    var expected = new byte[8 * 4 * 3];
+    for (var x = 0; x < 8; ++x)
+      expected[x * 3] = 255;
+    Assert.That(frame.PixelData, Is.EqualTo(expected));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenWrongProjector_WhenWritten_ThenReject() {
+    var stream = new MediaStreamInfo { Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("ILDA") };
+    var section = Section(5, 1, 0, 3, new byte[8]);
+    Assert.Throws<InvalidDataException>(() => VideoIO.Mux<IldaWriter>([stream], [new CodedPacket(0, section)]));
   }
 
   [Test]

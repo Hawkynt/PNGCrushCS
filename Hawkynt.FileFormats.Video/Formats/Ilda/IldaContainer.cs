@@ -19,8 +19,11 @@ public sealed class IldaContainer : IVideoContainerReader<IldaContainer> {
     this._projectors = new();
     var totals = new List<ushort>();
     var frameSeen = new List<bool>();
+    if (data.IsEmpty)
+      throw new InvalidDataException("An ILDA file must contain at least one section header.");
     var at = 0;
-    while (true) {
+    // Real ShowNET files may end exactly at the last complete section without an EOF header.
+    while (at < data.Length) {
       var section = IldaSection.Read(data.Span[at..]);
       at += section.Length;
       if (section.IsTerminal) {

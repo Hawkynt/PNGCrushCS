@@ -8,7 +8,7 @@ Each section starts with a 32-byte header: magic ILDA, three reserved bytes, for
 
 A packet contains one complete nonterminal section (header included, as in Librempeg), with the header number as PTS/DTS. A palette packet produces no image. Each projector is an independent video stream, assigned a dense stream index in first-appearance order, with the original projector byte retained in the section and stream private data. Palette sections are restart points; frame sections before the first palette are restart points too. After a palette update, no frame is marked as a restart point (even true-color), because later indexed frames may require that palette. Preview dimensions 1024×1024 and rate 10 fps are application conventions, not file metadata. Original frame numbers, totals, names, company, status flags, Z coordinates and palette ordering survive remuxing unchanged.
 
-A zero-count frame header ends the file. The reader rejects missing/truncated headers or records, palettes outside 2–256 records, unsupported formats and bytes after the terminator. Reserved bytes are ignored when reading and retained when copying. The writer accepts only ILDA section packets, rejects mismatched projector/stream and malformed or terminal packets, and appends a canonical zero-count format-0 terminator. Terminal header fields are not frame metadata and are canonicalized. No arbitrary raster-to-laser conversion is provided.
+A zero-count frame header ends the file. The reader rejects empty files, truncated headers or records, palettes outside 2–256 records, unsupported formats and bytes after the terminator. For interoperability it also accepts physical EOF exactly at a complete section boundary (the ShowNET 255.ild sample omits the terminal header); the writer always emits a terminator. Reserved bytes are ignored when reading and retained when copying. The writer accepts only ILDA section packets, rejects mismatched projector/stream and malformed or terminal packets, and appends a canonical zero-count format-0 terminator. Terminal header fields are not frame metadata and are canonicalized. No arbitrary raster-to-laser conversion is provided.
 
 ## Preview
 
@@ -25,3 +25,15 @@ Orthographic XY projection, Z retained in packet data; signed coordinate extrema
 ## Verification
 
 Constructed byte fixtures cover the normative layouts. External comparison requires a Librempeg build with ILDA support; upstream FFmpeg is not assumed to include it. Use `ffmpeg -f ilda -video_size 1024x1024 -i in.ild -f framemd5 -pix_fmt rgb24 out.framemd5` with that build. Librempeg uses a single stream and a shared palette; multi-projector handling follows the normative standard instead. No external execution or real-sample validation is claimed yet.
+
+## Real sample observations
+
+The following files are available in [nannou's test_files corpus](https://github.com/nannou-org/ilda-idtf/tree/master/test_files). Their distribution terms are separate from the library's MIT license, so only factual header measurements are retained here. Set `ILDA_SAMPLE_DIR` to the local `test_files` directory to run the optional sample test. Counts and lengths were measured by independently walking section headers, not by executing the new reader or Librempeg.
+
+| File | Bytes | Format | Frame point counts |
+| --- | ---: | ---: | --- |
+| ILDAsample/HIPHOP18.ILD | 37472 | 0 | 18 × 256 |
+| ILDAsample/CanadaFlag.ild | 73232 | 0 | 25 × 362 |
+| PeaceDoveAnim/PeaceDove8.ild | 71480 | 0 | 1153, 1013, 1054, 1145, 1166, 1142, 1083, 1143 |
+| td/Horse.ILD | 19432 | 0 | 400, 400, 401, 400, 400, 400 |
+| shownet/255.ild | 21392 | 5 | 2670; no terminal header |

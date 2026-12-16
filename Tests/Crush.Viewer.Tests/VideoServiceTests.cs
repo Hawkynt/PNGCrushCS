@@ -57,7 +57,7 @@ public sealed class VideoServiceTests {
       section[7] = format;
       section[25] = count;
       section[27] = number;
-      section[29] = format == 2 ? (byte)0 : (byte)3;
+      section[29] = format == 2 ? (byte)0 : (byte)4;
       records.CopyTo(section, 32);
       return section;
     }
@@ -67,11 +67,14 @@ public sealed class VideoServiceTests {
     var trueColor = Section(5, 1, [0x80, 0, 0x7f, 0xff, 0x40, 0, 0, 0, 0x7f, 0xff, 0x7f, 0xff, 0x80, 3, 2, 1], 2);
     var last = (byte[])indexed.Clone();
     last[27] = 2;
+    var fourth = (byte[])last.Clone();
+    fourth[27] = 3;
     var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "show.ild"));
-    File.WriteAllBytes(file.FullName, [..palette, ..indexed, ..trueColor, ..last, ..Section(0, 0, [], 0)]);
+    File.WriteAllBytes(file.FullName, [..palette, ..indexed, ..trueColor, ..last, ..fourth, ..Section(0, 0, [], 0)]);
     var opened = VideoService.Open(file)!;
     Assert.That(opened, Is.Not.Null);
-    Assert.That(opened.FrameCount, Is.EqualTo(3));
+    Assert.That(opened.FrameCount, Is.EqualTo(4));
+    Assert.That(opened.Frame(3)!.PixelData.AsSpan(0, 3).ToArray(), Is.EqualTo(new byte[] { 5, 23, 101 }));
     Assert.That(opened.Frame(2)!.PixelData.AsSpan(0, 3).ToArray(), Is.EqualTo(new byte[] { 5, 23, 101 }));
     Assert.That(opened.Frame(1)!.PixelData.AsSpan(0, 3).ToArray(), Is.EqualTo(new byte[] { 1, 2, 3 }));
     Assert.That(opened.Frame(2)!.PixelData.AsSpan(0, 3).ToArray(), Is.EqualTo(new byte[] { 5, 23, 101 }));
@@ -79,7 +82,7 @@ public sealed class VideoServiceTests {
     var remux = VideoService.Convert(file, VideoFormat.Ilda, null, copy, overwrite: false);
     Assert.That(remux.Succeeded, Is.True, remux.Message);
     Assert.That(VideoFormatRegistry.ReadPackets(File.ReadAllBytes(copy.FullName)).Select(p => p.Data.ToArray()),
-      Is.EqualTo(new[] { palette, indexed, trueColor, last }));
+      Is.EqualTo(new[] { palette, indexed, trueColor, last, fourth }));
     var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "preview.avi"));
     var convert = VideoService.Convert(file, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), avi, overwrite: false);
     Assert.That(convert.Succeeded, Is.True, convert.Message);
