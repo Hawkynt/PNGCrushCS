@@ -85,6 +85,36 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  [Test]
+  public void FFmpegAmvAviDecodesToNativePlanes() {
+    FFmpegOracle.RequireAvailable();
+    const int width = 32, height = 32, count = 3;
+    const int frameSize = width * height * 3 / 2;
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".avi");
+    try {
+      _RunMultipartTool(FFmpegOracle.ExecutablePath!, "-hide_banner", "-loglevel", "error", "-y",
+        "-f", "lavfi", "-i", "testsrc2=size=32x32:rate=15", "-frames:v", "3",
+        "-c:v", "amv", "-threads:v", "1", "-vtag", "AMVF", "-f", "avi", path);
+      var (decoded, output, expected) = FFmpegOracle.TryDecodePicturesAs(path, width, height, count, "yuvj420p", frameSize);
+      Assert.That(decoded, Is.True, output);
+      var container = AviContainer.FromFile(new FileInfo(path));
+      var stream = AviContainer.Streams(container).Single();
+      var packets = AviContainer.ReadPackets(container).ToArray();
+      Assert.That(packets, Has.Length.EqualTo(count));
+      for (var i = 0; i < count; ++i) {
+        var decoder = VideoFormatRegistry.CreateDecoder(stream);
+        Assert.That(decoder.TryDecode(packets[i], out var picture), Is.True);
+        Assert.That(picture.Format, Is.EqualTo(PixelFormat.Yuv420P8));
+        Assert.That(picture.PixelData, Has.Length.EqualTo(frameSize));
+        var error = picture.PixelData.Zip(expected.Skip(i * frameSize).Take(frameSize),
+          (observed, reference) => Math.Abs(observed - reference)).Max();
+        Assert.That(error, Is.LessThanOrEqualTo(4), "Allow integer IDCT rounding differences.");
+      }
+    } finally {
+      File.Delete(path);
+    }
+  }
+
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
   [TestCase(8, 3, "bayer_gbrg8")]
