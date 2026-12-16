@@ -87,7 +87,16 @@ public sealed class SwfPacketOracleTests {
 
       var decodedPcm = _Run(FFmpegOracle.ExecutablePath!, ["-v", "error", "-f", "swf", "-i", file,
         "-map", "0:a:0", "-c:a", "pcm_s16le", "-f", "s16le", "-"]);
-      Assert.That(decodedPcm, Is.EqualTo(pcm));
+      if (compression == SwfCompression.Zlib) {
+        // FFmpeg's swfdec.c zlib_refill returns AVERROR_EOF as soon as inflate() reports
+        // Z_STREAM_END and discards the bytes that same call inflated, so the last inflate
+        // chunk of every CWS body (here most of the second sound block) never reaches the
+        // demuxer. The inflated body is byte-identical to the FWS body, which FFmpeg reads
+        // in full, so require an exact prefix that holds at least the first block.
+        Assert.That(decodedPcm.Length, Is.InRange(samples * 2, pcm.Length));
+        Assert.That(decodedPcm, Is.EqualTo(pcm.AsSpan(0, decodedPcm.Length).ToArray()));
+      } else
+        Assert.That(decodedPcm, Is.EqualTo(pcm));
       var audioPackets = SwfContainer.ReadPackets(movie, 1).ToArray();
       Assert.That(audioPackets.Sum(p => p.Duration), Is.EqualTo(samples * 2));
       Assert.That(audioPackets.SelectMany(p => p.Data.ToArray()), Is.EqualTo(pcm));
