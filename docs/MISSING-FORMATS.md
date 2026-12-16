@@ -972,7 +972,6 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | AJPG camera Motion JPEG | Codec | `AJPG` | decode + encode | missing | low | [#1423](https://github.com/Hawkynt/PNGCrushCS/issues/1423) |
 | Aware Motion Wavelets (MWV1) | Codec | `MWV1` | decode + encode | missing | low | [#1427](https://github.com/Hawkynt/PNGCrushCS/issues/1427) |
 | Caimans Video Codec for GBA | Codec | `Caimans` | decode + encode | missing | low | [#1429](https://github.com/Hawkynt/PNGCrushCS/issues/1429) |
-| CPiA webcam video | Codec | `cpia` | decode + encode | missing | low | [#1430](https://github.com/Hawkynt/PNGCrushCS/issues/1430) |
 | DPS Perception (CFCC) | Codec | `CFCC` | decode + encode | missing | low | [#1433](https://github.com/Hawkynt/PNGCrushCS/issues/1433) |
 | Euclid Video | Codec | unknown (name: `Euclid`) | decode + encode | blocked: no verified packet syntax, tag or oracle | low | [#1437](https://github.com/Hawkynt/PNGCrushCS/issues/1437) |
 | Eyestream 7 (ES07) | Codec | `ES07` | decode + encode | missing | low | [#1438](https://github.com/Hawkynt/PNGCrushCS/issues/1438) |

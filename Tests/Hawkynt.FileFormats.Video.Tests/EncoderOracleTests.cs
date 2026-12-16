@@ -960,6 +960,41 @@ public sealed class EncoderOracleTests {
   public void EveryUltiMotionSampleMatchesFFmpeg()
     => RealSampleComparison.Run("ULTI_SAMPLES", FileFormat.Codecs.UltiMotionVideoDecoder.Accepts, "yuv410p");
 
+  [Test]
+  [Category("ExternalTool")]
+  public void CpiaAviRoundTripsNativeSamplesThroughFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    const int width = 32, height = 16, bytes = width * height * 3 / 2;
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("CPIA"),
+      Width = width, Height = height, FrameRate = new Rational(25, 1), TimeBase = new Rational(1, 25),
+    };
+    var encoder = VideoFormatRegistry.CreateEncoder(stream);
+    var packets = new List<CodedPacket>();
+    var expected = new List<byte>();
+    var pixels = new byte[bytes];
+    var random = new Random(1430);
+    for (var i = 0; i < 3; ++i) {
+      random.NextBytes(pixels);
+      expected.AddRange(pixels);
+      Assert.That(encoder.TryEncode(new RawImage {
+        Width = width, Height = height, Format = PixelFormat.Yuv420P8, PixelData = pixels,
+      }, i, out var packet), Is.True);
+      packets.Add(packet);
+    }
+    var directory = Directory.CreateTempSubdirectory("cpia");
+    try {
+      var path = Path.Combine(directory.FullName, "clip.avi");
+      File.WriteAllBytes(path, VideoIO.Mux<AviWriter>([encoder.DescribeStream()], packets));
+      // FFmpeg exposes the decoder but does not map CPIA in its RIFF table.
+      var (decoded, output, pictures) = FFmpegOracle.TryDecodePicturesAs(path, width, height, 3, "yuv420p", bytes, inputCodec: "cpia");
+      Assert.That(decoded, Is.True, output);
+      Assert.That(pictures, Is.EqualTo(expected.ToArray()));
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
   private static IEnumerable<TestCaseData> Claims() {
     var claims = VideoFormatRegistry.AllEncoders
       .Where(static encoder => encoder.VerifiedBy.Length != 0)

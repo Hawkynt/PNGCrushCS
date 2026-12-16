@@ -6788,3 +6788,9 @@ Extended conformance run [49164494525](https://github.com/Hawkynt/PNGCrushCS/act
 ## Elige Tu Muerte FX (provisional)
 
 Rung 4: [MultimediaWiki](https://wiki.multimedia.cx/index.php/Elige_Tu_Muerte_FX); GPL-3.0 [NihAV 0.6.0](https://nihav.org/game_tool.html) is the intended independent oracle, not copied code. The [fourteen original files](https://discmaster.textfiles.com/browse/12498/PCMania%20CD38_1.iso/anima/muere) are catalogued but were not retrieved. Synthetic packet tests only; no external measurements, no mask framing or picture codec yet. See the [packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/EligeFx/SPEC.md).
+
+## CPiA webcam video (CPIA)
+
+Rung 1: FFmpeg cpia.c, copyright 2010 Hans de Goede, LGPL-2.1-or-later. The historical Linux CPiA driver supplies wire-format facts for 422, UYVY, ROI and decimation, not copied implementation code. See [specification](Codecs/Cpia.md) and [notice](Codecs/THIRD-PARTY-NOTICE.Cpia.txt). No public capture found. Constructed native-plane fixtures cover both byte orders and grids, literal rows, skips, decimation, malformed packets, seeking and repeat packets. Writer is literal 420 only. FFmpeg has no RIFF CPiA mapping; the explicit-input-decoder AVI test is pending CI, so no external oracle claim yet. FFmpeg refuses 422, UYVY and decimation. Hardware capture, camera metadata and timing, and performance remain unverified.
+
+Cross-check: libv4lconvert's LGPL-2.1-or-later cpia1.c and the historical Linux driver agree that compressed odd-row literals are two luma samples and skip counts are even. FFmpeg's odd-row byte walk differs; it can interpret the second sample as an escape. The implementation follows the two camera readers; regression vectors include odd second samples and end-of-row skips, including 422 UYVY. This is source-level evidence, not an executed oracle comparison.
