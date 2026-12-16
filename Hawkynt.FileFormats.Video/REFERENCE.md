@@ -11070,3 +11070,8 @@ Writes coded packets into one container and returns the finished file.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
+
+
+### Namespace `FileFormat.Jam`
+
+`JamContainer` reads the file header and walks complete chunks lazily; `JamWriter` copies JAM packets in their original order. `FileFormat.Codecs.JamDecoder` decodes raw and LZSS pictures and full palettes. See [JAM specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Jam/SPEC.md) for limitations, provenance and unverified oracle comparisons.
