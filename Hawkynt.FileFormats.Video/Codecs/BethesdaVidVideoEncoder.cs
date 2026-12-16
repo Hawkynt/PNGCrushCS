@@ -1,11 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using FileFormat.Core;
 
 namespace FileFormat.Codecs;
 
 /// <summary>Writes full VGA palettes and independent intra-coded Bethesda VID pictures.</summary>
-/// <remarks>No external writer oracle has been run. Requires losslessly representable opaque indexed input.</remarks>
+/// <remarks>No external writer oracle has been run. Requires losslessly representable opaque input.</remarks>
 [VerifiedBy(ConformanceOracle.None)]
 public sealed class BethesdaVidVideoEncoder : IVideoCodecEncoder<BethesdaVidVideoEncoder> {
 
@@ -20,11 +21,11 @@ public sealed class BethesdaVidVideoEncoder : IVideoCodecEncoder<BethesdaVidVide
       throw new NotSupportedException("Bethesda VID frame rate is not representable in native delay ticks.");
     this._duration = (long)duration;
     this._stream = new() {
-    Index = stream.Index, Kind = MediaStreamKind.Video, Codec = Codec, CodecId = "bethsoftvid",
-    Width = stream.Width, Height = stream.Height, BitsPerPixel = 8,
-    TimeBase = clock, FrameRate = new Rational(clock.Denominator, clock.Numerator * this._duration),
-    DeclaredFrameCount = stream.DeclaredFrameCount,
-    Language = stream.Language, Name = stream.Name,
+      Index = stream.Index, Kind = MediaStreamKind.Video, Codec = Codec, CodecId = "bethsoftvid",
+      Width = stream.Width, Height = stream.Height, BitsPerPixel = 8,
+      TimeBase = clock, FrameRate = new Rational(clock.Denominator, clock.Numerator * this._duration),
+      DeclaredFrameCount = stream.DeclaredFrameCount,
+      Language = stream.Language, Name = stream.Name,
     };
   }
 
@@ -43,8 +44,10 @@ public sealed class BethesdaVidVideoEncoder : IVideoCodecEncoder<BethesdaVidVide
     ArgumentNullException.ThrowIfNull(frame);
     if (frame.Width != this._stream.Width || frame.Height != this._stream.Height)
       throw new InvalidDataException("Bethesda VID picture geometry changed.");
-    if (frame.Format != PixelFormat.Indexed8 || frame.HasAlpha)
-      throw new NotSupportedException("Bethesda VID writing requires opaque Indexed8 pictures.");
+    if (frame.Format != PixelFormat.Indexed8)
+      frame = this._IndexExactColors(frame);
+    if (frame.HasAlpha)
+      throw new NotSupportedException("Bethesda VID does not represent transparency.");
     var count = frame.PaletteCount;
     if (count is < 1 or > 256 || frame.Palette is not { } palette || palette.Length < count * 3)
       throw new InvalidDataException("Bethesda VID picture has an invalid palette.");
@@ -90,6 +93,41 @@ public sealed class BethesdaVidVideoEncoder : IVideoCodecEncoder<BethesdaVidVide
 
     packet = new(this._stream.Index, output.ToArray(), presentationTimestamp, presentationTimestamp, this._duration, IsKeyFrame: true);
     return true;
+  }
+
+  private RawImage _IndexExactColors(RawImage frame) {
+    var picture = LosslessEncoderInput.Prepare(frame, PixelFormat.Bgra32, this._stream.Width, this._stream.Height, CodecName);
+    var indices = new byte[frame.Width * frame.Height];
+    var colors = new Dictionary<uint, byte>();
+    var palette = new List<byte>(BethesdaVidVideoDecoder.PaletteBytes);
+    for (var i = 0; i < indices.Length; ++i) {
+      var at = i * 4;
+      var blue = picture.PixelData[at];
+      var green = picture.PixelData[at + 1];
+      var red = picture.PixelData[at + 2];
+      if (picture.PixelData[at + 3] != 255)
+        throw new NotSupportedException("Bethesda VID does not represent transparency.");
+      var color = ((uint)red << 16) | ((uint)green << 8) | blue;
+      if (!colors.TryGetValue(color, out var index)) {
+        if (colors.Count == 256)
+          throw new NotSupportedException("Bethesda VID holds at most 256 distinct colors; quantize the picture explicitly.");
+        if (BethesdaVidVideoDecoder.Expand((byte)(red >> 2)) != red
+          || BethesdaVidVideoDecoder.Expand((byte)(green >> 2)) != green
+          || BethesdaVidVideoDecoder.Expand((byte)(blue >> 2)) != blue)
+          throw new NotSupportedException("Bethesda VID cannot represent this color exactly at six bits per component.");
+        index = (byte)colors.Count;
+        colors.Add(color, index);
+        palette.Add(red);
+        palette.Add(green);
+        palette.Add(blue);
+      }
+      indices[i] = index;
+    }
+
+    return new() {
+      Width = frame.Width, Height = frame.Height, Format = PixelFormat.Indexed8,
+      PixelData = indices, Palette = palette.ToArray(), PaletteCount = colors.Count,
+    };
   }
 
   private static int _Run(ReadOnlySpan<byte> pixels) {
