@@ -197,6 +197,7 @@ public sealed class MuxVideoDecoder : IVideoCodecDecoder<MuxVideoDecoder> {
 
   /// <summary>Interleaved byte, nibble and little-endian word input; each packed field has its own cursor state.</summary>
   private ref struct _PackedInput(ReadOnlySpan<byte> input, bool markedWords = false) {
+    private readonly ReadOnlySpan<byte> _input = input;
     private int _position;
     private uint _word;
     private int _bits;
@@ -205,9 +206,9 @@ public sealed class MuxVideoDecoder : IVideoCodecDecoder<MuxVideoDecoder> {
     public readonly int Consumed => this._position;
 
     public byte Byte() {
-      if (this._position >= input.Length)
+      if (this._position >= this._input.Length)
         throw new InvalidDataException("Truncated MUX compressed data.");
-      return input[this._position++];
+      return this._input[this._position++];
     }
 
     public int Nibble() {
@@ -223,9 +224,9 @@ public sealed class MuxVideoDecoder : IVideoCodecDecoder<MuxVideoDecoder> {
 
     public bool Bit() {
       if (this._bits == 0) {
-        if (input.Length - this._position < 4)
+        if (this._input.Length - this._position < 4)
           throw new InvalidDataException("Truncated MUX control word.");
-        this._word = BinaryPrimitives.ReadUInt32LittleEndian(input[this._position..]);
+        this._word = BinaryPrimitives.ReadUInt32LittleEndian(this._input[this._position..]);
         this._position += 4;
         this._bits = markedWords ? 31 - BitOperations.TrailingZeroCount(this._word) : 32;
         if (this._bits <= 0)
