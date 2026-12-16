@@ -93,6 +93,41 @@ public sealed class KmvcVideoCodecTests {
   }
 
   [Test]
+  public void GivenLegacyKeyAndDelta_WhenDecoded_ThenFillAndSkipWork() {
+    var decoder = KmvcVideoDecoder.Create(_Stream());
+    // Old intra: palette starts at 1, one RGB triplet, then an unsplit 8x8 block.
+    decoder.TryDecode(new(0, new byte[] { 0x81, 1, 1, 23, 45, 67, 8, 0, 1 }), out var frame);
+    Assert.That(frame.PixelData, Is.All.EqualTo(1));
+    Assert.That(frame.Palette![3..6], Is.EqualTo(new byte[] { 23, 45, 67 }));
+    decoder.TryDecode(new(0, new byte[] { 2, 8, 0 }), out frame);
+    Assert.That(frame.PixelData, Is.All.EqualTo(1));
+    decoder.TryDecode(new(0, new byte[] { 2, 8, 0x40, 2 }), out frame);
+    Assert.That(frame.PixelData, Is.All.EqualTo(2));
+  }
+
+  [Test]
+  public void GivenSixteenPixelRoot_WhenDecoded_ThenWholeBlockIsFilled() {
+    var decoder = KmvcVideoDecoder.Create(_Stream(16, 16));
+    decoder.TryDecode(new(0, new byte[] { 0x83, 16, 0, 42 }), out var frame);
+    Assert.That(frame.PixelData, Is.All.EqualTo(42));
+  }
+
+  [Test]
+  public void Given255ColorsWithRed127_WhenEncoded_ThenNoPaletteEntryIsLost() {
+    var encoder = KmvcVideoEncoder.Create(_Stream(255, 1));
+    var pixels = new byte[255 * 3];
+    for (var i = 0; i < 255; ++i) {
+      pixels[i * 3] = 127;
+      pixels[i * 3 + 1] = (byte)i;
+    }
+    var source = new RawImage { Width = 255, Height = 1, Format = PixelFormat.Rgb24, PixelData = pixels };
+    encoder.TryEncode(source, 0, out var packet);
+    var decoder = KmvcVideoDecoder.Create(encoder.DescribeStream());
+    decoder.TryDecode(packet, out var frame);
+    Assert.That(frame.ToRgb24(), Is.EqualTo(pixels));
+  }
+
+  [Test]
   public void RegistryRecognizesTheCodec() {
     Assert.That(VideoFormatRegistry.AllCodecs.Select(c => c.CodecName), Does.Contain(KmvcVideoDecoder.CodecName));
     Assert.That(VideoFormatRegistry.CanDecode(_Stream()), Is.True);
