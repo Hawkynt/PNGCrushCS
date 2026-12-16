@@ -84,6 +84,56 @@ public sealed class JamContainerTests {
     Assert.Throws<InvalidDataException>(() => VideoFormatRegistry.DecodeFrames(file).ToArray());
   }
 
+  [Test]
+  [Category("Unit")]
+  public void MidstreamFullPaletteAppliesToFollowingPictureOnly() {
+    var file = _File();
+    file[35] = 255;
+    var container = JamContainer.FromBytes(file);
+    var packets = JamContainer.ReadPackets(container).ToList();
+    var nextPalette = packets[0].Data.ToArray();
+    nextPalette[19] = 0;
+    nextPalette[20] = 255;
+    var nextPicture = packets[1] with { PresentationTimestamp = 1, DecodeTimestamp = 1 };
+    var decoder = VideoFormatRegistry.CreateDecoder(JamContainer.Streams(container).Single());
+    Assert.That(decoder.TryDecode(packets[0], out _), Is.False);
+    Assert.That(decoder.TryDecode(packets[1], out var first), Is.True);
+    Assert.That(decoder.TryDecode(new CodedPacket(0, nextPalette), out _), Is.False);
+    Assert.That(decoder.TryDecode(nextPicture, out var second), Is.True);
+    Assert.That(first.PixelData.Take(3), Is.EqualTo(new byte[] { 255, 0, 0 }));
+    Assert.That(second.PixelData.Take(3), Is.EqualTo(new byte[] { 0, 255, 0 }));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void IntraCopyUsesTheAlreadyDecodedPicture() {
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("JAM "),
+      Width = 37, Height = 1,
+    };
+    // 32 literals in the first flag group, then two literals and a three-byte
+    // copy from position zero (distance 34, token low bits 2047).
+    byte[] coded = [255, 255, 255, 255, .. Enumerable.Range(1, 32).Select(i => (byte)i),
+      3, 0, 0, 0, 33, 34, 255, 7];
+    var data = new byte[16 + coded.Length];
+    BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(4), 1);
+    BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(8), (uint)data.Length);
+    BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(12), 37);
+    coded.CopyTo(data, 16);
+    var palette = new byte[784];
+    BinaryPrimitives.WriteUInt32LittleEndian(palette, 2);
+    BinaryPrimitives.WriteUInt32LittleEndian(palette.AsSpan(4), 2);
+    BinaryPrimitives.WriteUInt32LittleEndian(palette.AsSpan(8), 784);
+    BinaryPrimitives.WriteUInt32LittleEndian(palette.AsSpan(12), 768);
+    for (var i = 0; i < 256; ++i)
+      palette[16 + i * 3] = (byte)i;
+    var decoder = VideoFormatRegistry.CreateDecoder(stream);
+    Assert.That(decoder.TryDecode(new CodedPacket(0, palette), out _), Is.False);
+    Assert.That(decoder.TryDecode(new CodedPacket(0, data), out var frame), Is.True);
+    Assert.That(frame.PixelData.Where((_, i) => i % 3 == 0),
+      Is.EqualTo(Enumerable.Range(1, 34).Select(i => (byte)i).Concat(new byte[] { 1, 2, 3 })));
+  }
+
   internal static byte[] _File() {
     using var file = new MemoryStream();
     file.Write("JAM\0"u8);
