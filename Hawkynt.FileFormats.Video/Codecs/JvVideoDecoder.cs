@@ -10,8 +10,8 @@ namespace FileFormat.Codecs;
 /// <remarks>Adapted from FFmpeg's jvdec.c, copyright (c) 2011 Peter Ross, LGPL-2.1-or-later.
 /// See Codecs/Jv/FORMAT.md for the packet contract and traversal order.</remarks>
 public sealed class JvVideoDecoder : IVideoCodecDecoder<JvVideoDecoder> {
-  internal static readonly CodecTag Tag = new(0x766A);
-  private static readonly CodecTag _PaddedTag = CodecTag.FromCharacters("jv  ");
+  internal static readonly CodecTag Tag = CodecTag.FromCharacters("JV  ");
+  private static readonly CodecTag _NullPaddedTag = new(0x766A);
   internal const int PaletteBytes = 256 * 3;
   private readonly int _width;
   private readonly int _height;
@@ -23,7 +23,7 @@ public sealed class JvVideoDecoder : IVideoCodecDecoder<JvVideoDecoder> {
   public static bool Accepts(MediaStreamInfo stream) {
     ArgumentNullException.ThrowIfNull(stream);
     return stream.Kind == MediaStreamKind.Video && (stream.Codec.EqualsIgnoringCase(Tag)
-      || stream.Codec.EqualsIgnoringCase(_PaddedTag)
+      || stream.Codec.EqualsIgnoringCase(_NullPaddedTag)
       || string.Equals(stream.CodecId, "jv", StringComparison.OrdinalIgnoreCase));
   }
 
