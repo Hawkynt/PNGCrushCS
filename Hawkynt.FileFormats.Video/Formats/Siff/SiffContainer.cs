@@ -186,8 +186,10 @@ public sealed class SiffContainer : IVideoContainerReader<SiffContainer> {
   private IEnumerable<CodedPacket> _ReadSound() {
     var at = this._bodyStart;
     long samples = 0;
-    var group = this._audioBits == 12 ? 3 * this._channels : this._audioBits / 8 * this._channels;
-    var packetSize = this._audioBits == 12 ? Math.Max(1, this._audioRate / 2) * group : this._audioRate * group;
+    var sampleBits = this._audioBits * this._channels;
+    var framesPerGroup = sampleBits % 8 == 0 ? 1 : 2;
+    var group = sampleBits * framesPerGroup / 8;
+    var packetSize = Math.Max(1, this._audioRate / framesPerGroup) * group;
     while (at < this._bodyEnd) {
       var count = (int)Math.Min(packetSize, this._bodyEnd - at);
       this._Require(at, count);
@@ -259,7 +261,7 @@ public sealed class SiffContainer : IVideoContainerReader<SiffContainer> {
   private long _SampleCount(int bytes) {
     var bits = (long)bytes * 8;
     var sampleBits = this._audioBits * this._channels;
-    if (bits % sampleBits != 0 || (this._audioBits == 12 && bytes % (3 * this._channels) != 0))
+    if (bits % sampleBits != 0)
       throw new InvalidDataException("SIFF PCM packet ends inside a sample group.");
     return bits / sampleBits;
   }
