@@ -2,7 +2,7 @@
 
 Authoritative source: [Brian Strack Jensen, LZA.TXT, July 1996](https://files.mpoli.fi/unpacked/software/programm/general/lzanim2.zip/lza.txt). The [original distribution](https://files.mpoli.fi/unpacked/software/programm/general/lzanim2.zip/) contains PLAYLZA.EXE, FLI2LZA.EXE and CAR01.LZA. It supersedes the incomplete [MultimediaWiki description](https://wiki.multimedia.cx/index.php/LZA) and the LZO1X wording in #1314: the original uses **LZO1C-9**.
 
-The [sample hex view](https://files.mpoli.fi/unpacked/software/programm/general/lzanim2.zip/car01.lza) confirms little endian, version 2, 72 declared frames, 78 x 29, 40 ms, a palette at offset 17 and a pixel frame at offset 788 with one LZO block of 945 bytes. It is not redistributed.
+The [sample hex view](https://files.mpoli.fi/unpacked/software/programm/general/lzanim2.zip/car01.lza) confirms little endian, version 2, 72 declared frames, 78 x 29, 40 ms, a palette at offset 17 and a pixel frame at offset 788 with one LZO block of 945 bytes. It is not redistributed. The first 945-byte LZO1C payload (file offset 798) was reconstructed from the published hex view and decoded with independent LZO 2.10 lzo1c_decompress_safe: 2,262 bytes (29 full lines), SHA-256 3382407160d41b89178cad4ec30ba5e5a6a0734ed408d8608945a2e4332f622c. Compressed payload SHA-256 b5ca5401cbcd75b3d530bd45a23e8d0c96f2712e25841f43bf111fc8519383ba. The optional sample fixture compares this captured oracle output; later frames are not independently validated.
 
 ## Wire layout
 

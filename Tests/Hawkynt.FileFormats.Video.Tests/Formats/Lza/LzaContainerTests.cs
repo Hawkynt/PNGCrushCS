@@ -140,6 +140,12 @@ public sealed class LzaContainerTests {
       Assert.That(packets[0].Data.Length, Is.EqualTo(771));
       Assert.That(packets[1].Data.Length, Is.EqualTo(955));
       Assert.That(VideoFormatRegistry.Detect(bytes), Is.EqualTo(VideoFormat.Lza));
+      Assert.That(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(packets[1].Data.Span[10..])).ToLowerInvariant(),
+        Is.EqualTo("b5ca5401cbcd75b3d530bd45a23e8d0c96f2712e25841f43bf111fc8519383ba"));
+      var firstPicture = VideoIO.Decode(packets.Take(2), stream, VideoFormatRegistry.CreateDecoder).Last().Image;
+      Assert.That(firstPicture.PixelData, Has.Length.EqualTo(2262));
+      Assert.That(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(firstPicture.PixelData)).ToLowerInvariant(),
+        Is.EqualTo("3382407160d41b89178cad4ec30ba5e5a6a0734ed408d8608945a2e4332f622c"));
       Array.Clear(bytes, 0, 16);
       Assert.That(VideoFormatRegistry.Detect(bytes), Is.Not.EqualTo(VideoFormat.Lza));
     });
