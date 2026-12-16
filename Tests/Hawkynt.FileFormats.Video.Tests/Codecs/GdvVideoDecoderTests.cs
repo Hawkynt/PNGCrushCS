@@ -87,6 +87,82 @@ public sealed class GdvVideoDecoderTests {
       Assert.That(frame.PixelData[width * 3], Is.EqualTo(12));
   }
 
+  [Test]
+  public void Method2DictionaryIsSixteenCopiesOfEachIndex() {
+    var decoder = GdvVideoDecoder.Create(_Stream());
+    // Tag 1, length 4, absolute dictionary index 112 (seven times sixteen).
+    decoder.TryDecode(new(0, _Packet(2, 0x40, 0x01, 0x07)), out var frame);
+    Assert.That(frame.PixelData, Is.EqualTo(new byte[] { 28, 0, 0, 28, 0, 0, 28, 0, 0, 28, 0, 0 }));
+  }
+
+  [Test]
+  public void Method5InitialSkipShortCopyAndUnchangedRun() {
+    var decoder = GdvVideoDecoder.Create(_Stream(8));
+    decoder.TryDecode(new(0, _Packet(2, 0x10, 7, 0xF4, 0xFF)), out _);
+    // Initial skip 2, tag 0 literal 1, tag 3 near copy of two, tag 2 skip three.
+    decoder.TryDecode(new(0, new byte[] { 5, 2, 0, 0, 0x38, 1, 0, 2 }), out var frame);
+    Assert.That(frame.PixelData, Is.EqualTo(new byte[] {
+      28, 0, 0, 28, 0, 0, 4, 0, 0, 4, 0, 0, 4, 0, 0, 28, 0, 0, 28, 0, 0, 28, 0, 0,
+    }));
+  }
+
+  [Test]
+  public void Method5LongSkipIsLittleEndian() {
+    var decoder = GdvVideoDecoder.Create(_Stream(260));
+    decoder.TryDecode(new(0, _Packet(5, 0x80, 0xFF, 3, 1)), out var frame);
+    Assert.That(frame.PixelData, Is.EqualTo(new byte[780]));
+  }
+
+  [TestCase(6)]
+  [TestCase(8)]
+  public void AdvancedShortSkipUsesBitQueue(int method) {
+    var decoder = GdvVideoDecoder.Create(_Stream());
+    decoder.TryDecode(new(0, _Packet(2, 0x10, 7, 0xF0, 0xFF)), out var first);
+    // Tag 1, short form, four-bit length 2 + 2. A padding byte keeps the packet available.
+    decoder.TryDecode(new(0, _Packet((byte)method, 0x11, 0, 0, 0, 0)), out var next);
+    Assert.That(next.PixelData, Is.EqualTo(first.PixelData));
+  }
+
+  [TestCase(6)]
+  [TestCase(8)]
+  public void AdvancedNearCopyRepeatsLastPixel(int method) {
+    var decoder = GdvVideoDecoder.Create(_Stream());
+    // Literal followed by tag 2/subtag 3, length three, distance one.
+    decoder.TryDecode(new(0, _Packet((byte)method, 0x70, 0, 0, 0, 7, 0x80)), out var frame);
+    Assert.That(frame.PixelData, Is.EqualTo(new byte[] { 28, 0, 0, 28, 0, 0, 28, 0, 0, 28, 0, 0 }));
+  }
+
+  [TestCase(6)]
+  [TestCase(8)]
+  public void AdvancedPairRepeatCopiesTwoDistinctIndices(int method) {
+    var decoder = GdvVideoDecoder.Create(_Stream(6));
+    // Two literal opcodes, then tag 2/subtag 0 with offset F90: distance two, two pairs.
+    decoder.TryDecode(new(0, _Packet((byte)method, 0x80, 0x3C, 0, 0, 1, 2, 0x90)), out var frame);
+    Assert.That(frame.PixelData, Is.EqualTo(new byte[] {
+      4, 0, 0, 8, 0, 0, 4, 0, 0, 8, 0, 0, 4, 0, 0, 8, 0, 0,
+    }));
+  }
+
+  [Test]
+  public void Method8ForwardCopyReadsUnmodifiedPartOfPreviousCanvas() {
+    var decoder = GdvVideoDecoder.Create(_Stream(16));
+    decoder.TryDecode(new(0, _Packet(2, 0x10, 7, 0xFC, 0xFF)), out _);
+    decoder.TryDecode(new(0, new byte[] { 5, 8, 0, 0, 0x10, 1, 0xF4, 0xFF }), out _);
+    // Tag 3, long forward copy of eight at offset +8, followed by the explicit end.
+    decoder.TryDecode(new(0, _Packet(8, 0x83, 0x3C, 0, 0, 0xC0, 7, 0xFF)), out var frame);
+    for (var i = 0; i < frame.PixelData.Length; i += 3)
+      Assert.That(frame.PixelData[i], Is.EqualTo(4), $"pixel {i / 3}");
+  }
+
+  [Test]
+  public void Method8LongBackCopyUsesAlternativeLengthCoding() {
+    var decoder = GdvVideoDecoder.Create(_Stream(16));
+    // Literal then tag 3, 10xxxxxx form: 14+1 pixels, high offset nibble F, low FF.
+    decoder.TryDecode(new(0, _Packet(8, 0xF8, 1, 0, 0, 7, 0x81, 0xFF)), out var frame);
+    for (var i = 0; i < frame.PixelData.Length; i += 3)
+      Assert.That(frame.PixelData[i], Is.EqualTo(28), $"pixel {i / 3}");
+  }
+
   [TestCase(4)]
   [TestCase(7)]
   [TestCase(9)]
