@@ -1,6 +1,7 @@
 using System;
 using System.Buffers.Binary;
 using System.IO;
+using System.IO.Compression;
 using FileFormat.Core;
 
 namespace FileFormat.Codecs;
@@ -345,7 +346,9 @@ public sealed class SanmVideoDecoder : IVideoCodecDecoder<SanmVideoDecoder> {
           this._palette.AsSpan(0, 3).Clear();
       } else if (tag.SequenceEqual("XPAL"u8)) {
         this._ApplyPaletteDelta(chunk);
-      } else if (tag.SequenceEqual("FOBJ"u8)) {
+      } else if (tag.SequenceEqual("FOBJ"u8) || tag.SequenceEqual("ZFOB"u8)) {
+        if (tag.SequenceEqual("ZFOB"u8))
+          chunk = _InflateObject(chunk);
         this._DecodeObject(chunk, ref firstObject);
         haveImage = true;
         if (store) {
@@ -379,6 +382,21 @@ public sealed class SanmVideoDecoder : IVideoCodecDecoder<SanmVideoDecoder> {
         data = data[1..];
     }
     return haveImage;
+  }
+
+  // ZFOB is the ScummVM compressed-object extension: the complete FOBJ payload,
+  // prefixed by its big-endian size and compressed with standard zlib.
+  private static byte[] _InflateObject(ReadOnlySpan<byte> data) {
+    _Require(data.Length >= 4, "ZFOB length");
+    var length = BinaryPrimitives.ReadUInt32BigEndian(data);
+    _Require(length is >= 14 and <= 4 * 1024 * 1024, "ZFOB inflated length");
+    var output = new byte[(int)length];
+    using var source = new MemoryStream(data[4..].ToArray(), writable: false);
+    using var zlib = new ZLibStream(source, CompressionMode.Decompress);
+    _Require(zlib.ReadAtLeast(output, output.Length, throwIfEndOfStream: false) == output.Length,
+      "ZFOB inflated size");
+    _Require(zlib.ReadByte() == -1, "ZFOB inflated size");
+    return output;
   }
 
   private void _ApplyPaletteDelta(ReadOnlySpan<byte> data) {
