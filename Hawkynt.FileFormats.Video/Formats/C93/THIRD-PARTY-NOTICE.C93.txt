@@ -1,0 +1,11 @@
+Interplay C93 demuxer framing adapted from FFmpeg libavformat/c93.c.
+Copyright (c) 2007 Anssi Hannula <anssi.hannula@gmail.com>.
+Source: https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/c93.c
+Licensed under GNU Lesser General Public License, version 2.1 or (at your option) any later version.
+License text: https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
+Distributed without warranty; see the license for details.
+
+VOC packet framing based on FFmpeg libavformat/voc_packet.c.
+Copyright (c) 2006 Aurelien Jacobs <aurel@gnuage.org>.
+Source: https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/voc_packet.c
+Same LGPL-2.1-or-later license and warranty disclaimer as above.
