@@ -50,6 +50,35 @@ public sealed class VideoServiceTests {
     => VideoFormatRegistry.DecodeFrames(new FileInfo(file.FullName)).Select(static f => f.Image.ToRgb24()).ToList();
 
   [Test]
+  public void CDToonsOpensStepsAndSavesInViewer() {
+    using var scratch = new ScratchFolder("cdtoons-video");
+    var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("QkBk"),
+      Width = 16, Height = 8, TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
+    });
+    var packets = new List<CodedPacket>();
+    var expected = new List<byte[]>();
+    for (var i = 0; i < 3; ++i) {
+      var picture = ViewerTestPictures.Flat(16, 8, (byte)(i * 50), 75, 120);
+      expected.Add(picture.ToRgb24());
+      Assert.That(encoder.TryEncode(picture, i, out var packet), Is.True);
+      packets.Add(packet);
+    }
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "cdtoons.mov"));
+    File.WriteAllBytes(file.FullName, VideoFormatRegistry.Mux(VideoFormat.Mp4, [encoder.DescribeStream()], packets));
+    var opened = VideoService.Open(file)!;
+    Assert.That(opened.FrameCount, Is.EqualTo(3));
+    Assert.That(opened.Frame(2)!.ToRgb24(), Is.EqualTo(expected[2]));
+    Assert.That(opened.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "saved.mov"));
+    Assert.That(VideoService.Convert(file, VideoFormat.Mp4, null, target, overwrite: false).Succeeded, Is.True);
+    Assert.That(_Frames(target), Is.EqualTo(expected));
+    var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
+    Assert.That(VideoService.Convert(file, VideoFormat.Avi, CodecTag.FromCharacters("HFYU"), avi, overwrite: false).Succeeded, Is.True);
+    Assert.That(_Frames(avi), Is.EqualTo(expected));
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {

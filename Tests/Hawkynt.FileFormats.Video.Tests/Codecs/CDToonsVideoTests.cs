@@ -83,6 +83,46 @@ public sealed class CDToonsVideoTests {
     }
   }
 
+  [Test]
+  [Category("Unit")]
+  public void GivenClippedSprite_WhenDecoded_ThenOnlyVisibleIndicesChange() {
+    var decoder = CDToonsVideoDecoder.Create(_Stream());
+    var packet = _Packet(1, 1, true, true, 2, 4, 5, 6);
+    _Word(packet, 58, ushort.MaxValue); // signed left = -1
+    decoder.TryDecode(new(0, packet), out var frame);
+    Assert.That(frame.PixelData, Is.EqualTo(new byte[] { 5, 6, 1 }));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenEmbeddedDiff_WhenDecoded_ThenTheRectangleChangesThePreviousCanvas() {
+    var decoder = CDToonsVideoDecoder.Create(_Stream());
+    decoder.TryDecode(new(0, _Packet(1, 1, true, true, 0x82, 2)), out _);
+    var packet = new byte[44 + 8 + 10 + 16 + 4 + 4];
+    _Word(packet, 2, 2);
+    _Word(packet, 30, 44);
+    _Dword(packet, 44, 0x44696666);
+    _Dword(packet, 48, (uint)(packet.Length - 44));
+    _Word(packet, 52, 1);
+    _Word(packet, 64, 1); // left
+    _Dword(packet, 70, 12); // 8-byte overhead, 4 row bytes
+    _Word(packet, 74, 1);
+    _Word(packet, 76, 1);
+    _Word(packet, 82, 2);
+    packet[84] = 0x80;
+    packet[85] = 7;
+    decoder.TryDecode(new(0, packet), out var frame);
+    Assert.That(frame.PixelData, Is.EqualTo(new byte[] { 2, 7, 2 }));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenUnrepresentableAlpha_WhenEncoded_ThenItIsRefused() {
+    var encoder = CDToonsVideoEncoder.Create(_Stream(1, 1));
+    var frame = new RawImage { Width = 1, Height = 1, Format = PixelFormat.Rgba32, PixelData = [1, 2, 3, 128] };
+    Assert.Throws<NotSupportedException>(() => encoder.TryEncode(frame, 0, out _));
+  }
+
   // Hand-built records, not produced by the writer under test.
   private static byte[] _Packet(ushort frame, ushort palette, bool clear, bool sprite, params byte[] row) {
     var placements = clear ? (sprite ? 2 : 1) : 0;

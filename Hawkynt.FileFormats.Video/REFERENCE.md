@@ -11583,3 +11583,7 @@ Writes coded packets into one container and returns the finished file.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
+
+## CDToons (Broderbund Living Books)
+
+`CDToonsVideoDecoder` / `CDToonsVideoEncoder`: QkBk PAL8 sprites in QuickTime. See the [packet specification](Codecs/CDToons.md) and [FFmpeg decoder](https://ffmpeg.org/doxygen/8.1/cdtoons_8c_source.html) (LGPL-2.1-or-later, Alyssa Milburn). Synthetic vectors and automated MOV oracle; real-file measurement remains outstanding.
