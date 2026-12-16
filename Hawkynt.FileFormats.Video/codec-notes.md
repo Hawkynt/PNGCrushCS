@@ -6137,3 +6137,8 @@ Container-only support reuses the MOV atom and sample-table reader. The April 20
 ## Amuse Graphics Movie (AGM0–AGM7)
 
 Source: FFmpeg's LGPL-2.1-or-later AGM decoder (Paul B Mahol) and JPEG Annex K quantization tables. See [the packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Agm/SPEC.md) and attribution beside the implementation. The existing integer simple IDCT and zigzag scan are reused. The legacy AGM0/AGM1 Huffman wrapper has no implementation in the reference and is refused. AGM4 is written as independent lossless BGR24 key pictures. Constructed vectors cover raw, DCT bias, cropping, inter reference state and invalid input; the encoder oracle compares AVI-decoded BGR bytes with FFmpeg. Vendor-produced corpus and full variant interoperability remain unmeasured.
+
+
+## Kheops Studio Video (KSV1)
+
+The [dexvert layout](https://github.com/Sembiance/dexvert/blob/a9fe8564c2e0b1aae1631529debc871bd0f6c6e9/bin/vibe2avi/kheopsStudioVideo/kheopsStudioVideo.txt) documents both size modes, XV and AA alignment, APC preload and the measured 200 Hz cadence. Rung 1 (public domain / Unlicense upstream); independently implemented from layout facts, not copied Python. Constructed tests cover these boundaries and metadata; no actual movie or independent decoder has been exercised here. APC packets are opaque, and the explicit issue scope excludes a writer. See [profile and refusals](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Ksv/SPEC.md).

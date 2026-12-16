@@ -11119,3 +11119,8 @@ Writes coded packets into one container and returns the finished file.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
+
+
+### Namespace `FileFormat.Ksv`
+
+`KsvContainer` implements `IVideoContainerReader<KsvContainer>` for the [documented KSV1 profile](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Ksv/SPEC.md). `FromBytes` retains the source array; `Streams`, `ReadPackets` and `Metadata` expose MPEG-4 Part 2 video and optional opaque Cryo APC audio. No writer is registered.

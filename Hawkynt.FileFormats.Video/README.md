@@ -102,6 +102,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [Sierra VMD](https://wiki.multimedia.cx/index.php/Sierra_VMD) | `Vmd` | `.vmd` | ✅ | ✅ | none | [MultimediaWiki VMD](https://wiki.multimedia.cx/index.php/VMD) |
 | [PlayStation STR](https://wiki.multimedia.cx/index.php/PlayStation_STR) | `Str` | `.str` | ✅ | ✅ | none | [MultimediaWiki STR](https://wiki.multimedia.cx/index.php/PlayStation_STR) |
 | [ARMovie/RPL](https://wiki.multimedia.cx/index.php/ARMovie) | `Rpl` | `.rpl` | ✅ | ✅ | none | [MultimediaWiki ARMovie](https://wiki.multimedia.cx/index.php/ARMovie) |
+| [Kheops Studio Video](https://wiki.multimedia.cx/index.php/Kheops_Studio_Video) | `Ksv` | `.ksv` | ✅ | — | — | [KSV1 layout](https://github.com/Sembiance/dexvert/blob/a9fe8564c2e0b1aae1631529debc871bd0f6c6e9/bin/vibe2avi/kheopsStudioVideo/kheopsStudioVideo.txt) |
 | [Loki SMJPEG](https://wiki.multimedia.cx/index.php/SMJPEG) | `Smjpeg` | `.smj`, `.smjpeg`, `.mjpg` | ✅ | ✅ | ffmpeg | [MultimediaWiki SMJPEG](https://wiki.multimedia.cx/index.php/SMJPEG) |
 | [Sega FILM / CPK](https://wiki.multimedia.cx/index.php/Sega_FILM) | `SegaFilm` | `.cpk`, `.cak`, `.film` | ✅ | ✅ | ffmpeg | [MultimediaWiki Sega FILM](https://wiki.multimedia.cx/index.php/Sega_FILM) |
 | [MTV (Chinese MP4 player)](https://wiki.multimedia.cx/index.php/MTV) | `MtvVideo` | `.mtv` | ✅ | ✅ | ffmpeg | [MultimediaWiki MTV](https://wiki.multimedia.cx/index.php/MTV) |
@@ -506,6 +507,8 @@ Every public and protected member of all 740 types, generated from the built ass
 | `FrameworkExtensions.Backports` | Framework backports used by the package. |
 
 ## ⚠️ Limitations
+
+- KSV1 is read-only as specified in #1302. MPEG-4 I/P pictures and continuous Cryo APC coded audio are demuxed; APC decoding, B/S-VOP reordering, undocumented header/chunk variants, damaged files and zero cadence are not supported. There is no KSV index or writer. See the [KSV1 profile](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Ksv/SPEC.md). Real-file, original-player and external decode comparisons remain unverified.
 
 - Blackmagic RAW (`.braw`) reads indexed QuickTime tracks and preserves coded sample bytes, including frame-local metadata, PCM and data tracks. BRAW-specific muxing and sensor decoding are not supported: the writing contract is unpublished and the decoder is tracked separately in #1552. Movie-level keyed metadata is available with its original types, locales and value bytes; UTF-8 values are exposed as text. Private metadata semantics, profile-to-tag mapping, automatic sidecar override application and camera colour science are not interpreted. The incomplete three-byte brp identifier is not recognised without evidence of its fourth byte. Sidecar JSON can be read explicitly with `BrawContainer.ReadSidecar`. See the [container specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Braw/FORMAT.md) for evidence and unverified cases.
 
