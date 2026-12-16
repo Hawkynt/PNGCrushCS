@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -51,6 +52,108 @@ namespace Hawkynt.FileFormats.Video.Tests;
 [TestFixture]
 [Category("Conformance")]
 public sealed class EncoderOracleTests {
+
+  [Test]
+  [Category("ExternalTool")]
+  public void JamFixtureWriterIsReadableByNihav() {
+    var executable = _JamOracle();
+    using var directory = new _JamScratch();
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("JAM "),
+      Width = 32, Height = 32, TimeBase = new Rational(1, 15), FrameRate = new Rational(15, 1),
+    };
+    var palette = new byte[768];
+    palette[3] = 255;
+    palette[7] = 255;
+    var red = Enumerable.Repeat((byte)1, 1024).ToArray();
+    var green = Enumerable.Repeat((byte)2, 1024).ToArray();
+    byte[] Chunk(uint type, byte[] payload) {
+      using var bytes = new MemoryStream();
+      using var writer = new BinaryWriter(bytes);
+      writer.Write(type);
+      writer.Write(2u);
+      writer.Write((uint)(16 + payload.Length));
+      writer.Write((uint)payload.Length);
+      writer.Write(payload);
+      return bytes.ToArray();
+    }
+    var file = Path.Combine(directory.Path, "fixture.jam");
+    File.WriteAllBytes(file, VideoFormatRegistry.Mux(VideoFormat.Jam, [stream], [
+      new CodedPacket(0, Chunk(2, palette)),
+      new CodedPacket(0, Chunk(0, red), 0, 0),
+      new CodedPacket(0, Chunk(0, green), 1, 1),
+    ]));
+    var expected = new byte[2 * 1024 * 3];
+    for (var i = 0; i < 1024; ++i) {
+      expected[i * 3] = 255;
+      expected[1024 * 3 + i * 3 + 1] = 255;
+    }
+    _CompareJam(executable, file, Path.Combine(directory.Path, "oracle.avi"), 32, 32, 2, expected);
+  }
+
+  [Test]
+  [Category("ExternalTool")]
+  public void JamCorpusMatchesNihavAndRemuxes() {
+    var executable = _JamOracle();
+    var corpus = Environment.GetEnvironmentVariable("JAM_SAMPLES");
+    if (string.IsNullOrEmpty(corpus) || !Directory.Exists(corpus))
+      Assert.Inconclusive("Set JAM_SAMPLES to the directory of JAM game video samples.");
+    var samples = Directory.EnumerateFiles(corpus!, "*", SearchOption.AllDirectories)
+      .Where(p => Path.GetExtension(p).Equals(".jam", StringComparison.OrdinalIgnoreCase)).ToArray();
+    Assert.That(samples, Is.Not.Empty);
+    foreach (var sample in samples) {
+      using var directory = new _JamScratch();
+      var bytes = File.ReadAllBytes(sample);
+      Assert.That(VideoFormatRegistry.Detect(bytes), Is.EqualTo(VideoFormat.Jam), sample);
+      var streams = VideoFormatRegistry.ReadStreams(bytes);
+      var packets = VideoFormatRegistry.ReadPackets(bytes).ToArray();
+      var frames = VideoFormatRegistry.DecodeFrames(bytes).ToArray();
+      var video = streams.Single();
+      Assert.That(frames, Is.Not.Empty, sample);
+      var expected = frames.SelectMany(f => f.Image.ToRgb24()).ToArray();
+      _CompareJam(executable, sample, Path.Combine(directory.Path, "original.avi"),
+        video.Width, video.Height, frames.Length, expected);
+      var remux = VideoFormatRegistry.Mux(VideoFormat.Jam, streams, packets);
+      Assert.That(remux, Is.EqualTo(bytes), sample);
+      var remuxPath = Path.Combine(directory.Path, "copy.jam");
+      File.WriteAllBytes(remuxPath, remux);
+      _CompareJam(executable, remuxPath, Path.Combine(directory.Path, "copy.avi"),
+        video.Width, video.Height, frames.Length, expected);
+    }
+  }
+
+  private static string _JamOracle() {
+    var executable = Environment.GetEnvironmentVariable("NIHAV_GAME_TOOL");
+    if (string.IsNullOrWhiteSpace(executable))
+      Assert.Inconclusive("Set NIHAV_GAME_TOOL to the na_game_tool executable.");
+    FFmpegOracle.RequireAvailable();
+    return executable!;
+  }
+
+  private static void _CompareJam(string executable, string input, string avi, int width, int height, int count, byte[] expected) {
+    var start = new ProcessStartInfo(executable) {
+      UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
+    };
+    foreach (var argument in new[] { "-f", "jam", input, avi })
+      start.ArgumentList.Add(argument);
+    using var process = Process.Start(start) ?? throw new InvalidOperationException("NihAV did not start.");
+    var stdout = process.StandardOutput.ReadToEndAsync();
+    var stderr = process.StandardError.ReadToEndAsync();
+    if (!process.WaitForExit(120000)) {
+      process.Kill(entireProcessTree: true);
+      Assert.Fail("NihAV timed out.");
+    }
+    Assert.That(process.ExitCode, Is.Zero, stdout.Result + stderr.Result);
+    var (decoded, output, pixels) = FFmpegOracle.TryDecodePictures(avi, width, height, count);
+    Assert.That(decoded, Is.True, output);
+    Assert.That(pixels, Is.EqualTo(expected), input);
+  }
+
+  private sealed class _JamScratch : IDisposable {
+    private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("jam-oracle");
+    public string Path => this._folder.FullName;
+    public void Dispose() => this._folder.Delete(recursive: true);
+  }
 
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
