@@ -1,0 +1,100 @@
+using System;
+using System.IO;
+using System.Linq;
+using FileFormat.Core;
+using Hawkynt.FileFormats.Video;
+
+namespace FileFormat.Codecs.Tests;
+
+[TestFixture]
+[Category("Unit")]
+public sealed class KmvcVideoCodecTests {
+  private static MediaStreamInfo _Stream(int width = 8, int height = 8) => new() {
+    Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("KMVC"),
+    Width = width, Height = height, BitsPerPixel = 8,
+    FrameRate = new Rational(25, 1), TimeBase = new Rational(1, 25),
+  };
+
+  [Test]
+  public void GivenSolidIntraBlock_WhenDecoded_ThenEveryIndexMatches() {
+    var decoder = KmvcVideoDecoder.Create(_Stream());
+    Assert.That(decoder.TryDecode(new(0, new byte[] { 0x83, 8, 0, 42 }), out var frame), Is.True);
+    Assert.That(frame.Format, Is.EqualTo(PixelFormat.Indexed8));
+    Assert.That(frame.PixelData, Is.All.EqualTo(42));
+    Assert.That(frame.Palette![42 * 3], Is.EqualTo(42));
+  }
+
+  [Test]
+  public void GivenIntraFrame_WhenInterCopies_ThenPreviousIndicesSurvive() {
+    var decoder = KmvcVideoDecoder.Create(_Stream());
+    decoder.TryDecode(new(0, new byte[] { 0x83, 8, 0, 42 }), out _);
+    Assert.That(decoder.TryDecode(new(0, new byte[] { 4, 8, 0x40 }), out var frame), Is.True);
+    Assert.That(frame.PixelData, Is.All.EqualTo(42));
+    Assert.That(decoder.TryDecode(new(0, Array.Empty<byte>()), out frame), Is.True);
+    Assert.That(frame.PixelData, Is.All.EqualTo(42));
+  }
+
+  [Test]
+  public void GivenSplitIntra_WhenSubblocksFillAndCopy_ThenPredictionMatches() {
+    var decoder = KmvcVideoDecoder.Create(_Stream());
+    // Root split, first child fill, second child copy left four, third and fourth fill.
+    var packet = new byte[] { 0x83, 8, 0x88, 7, 4, 9, 0, 11 };
+    Assert.That(decoder.TryDecode(new(0, packet), out var frame), Is.True);
+    Assert.That(frame.PixelData[..32], Is.All.EqualTo(7));
+    Assert.That(frame.PixelData[32..36], Is.All.EqualTo(9));
+    Assert.That(frame.PixelData[36..40], Is.All.EqualTo(11));
+  }
+
+  [Test]
+  public void GivenPaletteEvent_WhenDecoded_ThenIndicesRemainAndPaletteChanges() {
+    var decoder = KmvcVideoDecoder.Create(_Stream());
+    decoder.TryDecode(new(0, new byte[] { 0x83, 8, 0, 1 }), out var before);
+    var palette = new byte[512];
+    palette[0] = 1;
+    palette[1] = 127;
+    palette[4] = 200;
+    palette[5] = 100;
+    palette[6] = 50;
+    Assert.That(decoder.TryDecode(new(0, palette), out var after), Is.True);
+    Assert.That(after.PixelData, Is.EqualTo(before.PixelData));
+    Assert.That(after.Palette![3..6], Is.EqualTo(new byte[] { 200, 100, 50 }));
+    Assert.That(before.Palette![3..6], Is.EqualTo(new byte[] { 1, 1, 1 }));
+  }
+
+  [Test]
+  public void GivenTruncatedPacket_WhenRejected_ThenPreviousFrameSurvives() {
+    var decoder = KmvcVideoDecoder.Create(_Stream());
+    decoder.TryDecode(new(0, new byte[] { 0x83, 8, 0, 42 }), out _);
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, new byte[] { 0x83, 8, 0 }), out _));
+    decoder.TryDecode(new(0, new byte[] { 4, 8, 0x40 }), out var frame);
+    Assert.That(frame.PixelData, Is.All.EqualTo(42));
+  }
+
+  [TestCase(1, 1)]
+  [TestCase(9, 11)]
+  [TestCase(320, 200)]
+  public void GivenRgbPicture_WhenEncoded_ThenFreshDecoderRestoresColors(int width, int height) {
+    var encoder = KmvcVideoEncoder.Create(_Stream(width, height));
+    var pixels = new byte[width * height * 3];
+    for (var i = 0; i < pixels.Length; ++i)
+      pixels[i] = (byte)(i % 51);
+    var source = new RawImage { Width = width, Height = height, Format = PixelFormat.Rgb24, PixelData = pixels };
+    Assert.That(encoder.TryEncode(source, 0, out var packet), Is.True);
+    Assert.That(packet.IsKeyFrame, Is.True);
+    var decoder = KmvcVideoDecoder.Create(encoder.DescribeStream());
+    Assert.That(decoder.TryDecode(packet, out var frame), Is.True);
+    Assert.That(frame.ToRgb24(), Is.EqualTo(pixels));
+  }
+
+  [Test]
+  public void GivenOversizedGeometry_WhenCreatingCodec_ThenItIsRefused() {
+    Assert.Throws<NotSupportedException>(() => KmvcVideoDecoder.Create(_Stream(1920, 1080)));
+    Assert.Throws<NotSupportedException>(() => KmvcVideoEncoder.Create(_Stream(1920, 1080)));
+  }
+
+  [Test]
+  public void RegistryRecognizesTheCodec() {
+    Assert.That(VideoFormatRegistry.AllCodecs.Select(c => c.CodecName), Does.Contain(KmvcVideoDecoder.CodecName));
+    Assert.That(VideoFormatRegistry.CanDecode(_Stream()), Is.True);
+  }
+}
