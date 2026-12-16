@@ -542,6 +542,53 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void Ubb2OpensStepsRemuxesAndConvertsInViewer() {
+    using var scratch = new ScratchFolder("video-ubb2");
+    const int width = 16, height = 8;
+    var header = new byte[64];
+    "UBB2"u8.CopyTo(header);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(8), width);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(10), height);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(28), width * height);
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("hnm5"),
+      Width = width, Height = height, ContainerPrivateData = header,
+    };
+    var picture = Enumerable.Range(0, height / 2)
+      .SelectMany(_ => new byte[] { 0xe0, 2, 0xe0, 0, width - 1, 1 })
+      .Concat(new byte[] { 0xe0, 1 }).ToArray();
+    var packets = new CodedPacket[] {
+      new(0, new byte[] { 1, 1, 63, 0, 0, 255, 255 }, 0, 0, ContainerPrivateData: new byte[] { 0, 80, 76, 0, 0 }),
+      new(0, picture, 0, 0, ContainerPrivateData: new byte[] { 0, 73, 86, 0, 0 }),
+      new(0, new byte[] { 1, 1, 0, 63, 0, 255, 255 }, 1, 1, ContainerPrivateData: new byte[] { 0, 80, 76, 0, 0 }),
+      new(0, picture, 1, 1, ContainerPrivateData: new byte[] { 0, 73, 86, 0, 0 }),
+    };
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.ubb"));
+    var data = VideoFormatRegistry.Mux(VideoFormat.Ubb2, [stream], packets);
+    File.WriteAllBytes(file.FullName, data);
+    var opened = VideoService.Open(file);
+    Assert.That(opened, Is.Not.Null);
+    var video = opened!;
+    var red = Enumerable.Range(0, width * height).SelectMany(_ => new byte[] { 252, 0, 0 }).ToArray();
+    var green = Enumerable.Range(0, width * height).SelectMany(_ => new byte[] { 0, 252, 0 }).ToArray();
+    Assert.That(video.FramesPerSecond, Is.EqualTo(12.5));
+    Assert.That(video.Frame(1)!.ToRgb24(), Is.EqualTo(green));
+    Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(red));
+    Assert.That(video.Frame(2), Is.Null);
+    Assert.That(video.FrameCount, Is.EqualTo(2));
+
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.ubb"));
+    var remux = VideoService.Convert(file, VideoFormat.Ubb2, null, copy, overwrite: false);
+    Assert.That(remux.Succeeded, Is.True, remux.Message);
+    Assert.That(File.ReadAllBytes(copy.FullName), Is.EqualTo(data));
+
+    var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
+    var converted = VideoService.Convert(file, VideoFormat.Avi, CodecTag.FromCharacters("HFYU"), avi, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    Assert.That(_Frames(avi), Is.EqualTo(new[] { red, green }));
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {

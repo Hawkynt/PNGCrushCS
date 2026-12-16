@@ -812,7 +812,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Cryo HNM (versions 0 and 1) | Container | `.hnm` | demux + mux | partial | low | [#1223](https://github.com/Hawkynt/PNGCrushCS/issues/1223) |
 | Cryo HNM4 | Container | `.hnm` | demux + mux | partial (packet copy; TAB semantics, audio and oracle verification outstanding) | low | [#1224](https://github.com/Hawkynt/PNGCrushCS/issues/1224) |
 | Cryo HNM6 | Container | `.hnm`, `.hns` | demux + mux | partial | low | [#1226](https://github.com/Hawkynt/PNGCrushCS/issues/1226) |
-| Cryo UBB2 (HNM5) | Container | `.ubb` | demux + mux | missing | low | [#1227](https://github.com/Hawkynt/PNGCrushCS/issues/1227) |
+| Cryo UBB2 (HNM5) | Container | `.ubb` | demux + mux | partial | low | [#1227](https://github.com/Hawkynt/PNGCrushCS/issues/1227) |
 | Cyberflix DreamFactory (CFDF) movies | Container | `.move`, `.trk`, `.mov` | demux + mux | missing | low | [#1228](https://github.com/Hawkynt/PNGCrushCS/issues/1228) |
 | Cyclemania video | Container | `.hed` | demux + mux | missing | low | [#1229](https://github.com/Hawkynt/PNGCrushCS/issues/1229) |
 | Cydonia Paco | Container | `.pac` | demux + mux | missing | low | [#1230](https://github.com/Hawkynt/PNGCrushCS/issues/1230) |
