@@ -167,6 +167,58 @@ public sealed class SiffContainerTests {
     Assert.Throws<InvalidDataException>(() => packets.MoveNext());
   }
 
+  [Test]
+  [Category("ExternalTool")]
+  public void ConstructedIndexedClipMatchesFfmpeg() {
+    FFmpegOracle.RequireAvailable();
+    var header = new byte[32];
+    BinaryPrimitives.WriteUInt16LittleEndian(header, 1);
+    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(2), 4);
+    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(4), 4);
+    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(10), 2);
+    var file = _File("VBV1VBHD"u8, header,
+      [21, 0, 0, 0, 24, 0, 6, 0, 0, 0, 0x80, 1, 9, 0, 0, 0, 1, 1, 255, 0, 0,
+       20, 0, 0, 0, 24, 0, 5, 0, 0, 0, 0, 9, 0, 0, 0, 1, 1, 0, 255, 0]);
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".vb");
+    try {
+      File.WriteAllBytes(path, file);
+      _ComparePictures(path);
+    } finally {
+      File.Delete(path);
+    }
+  }
+
+  [Test]
+  [Category("ExternalTool")]
+  public void RealIndexedClipsMatchFfmpeg() {
+    FFmpegOracle.RequireAvailable();
+    var directory = Environment.GetEnvironmentVariable("SIFF_SAMPLES");
+    if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory))
+      Assert.Ignore("Set SIFF_SAMPLES to the directory containing the real SIFF samples.");
+    var paths = Directory.EnumerateFiles(directory!, "*", SearchOption.AllDirectories)
+      .Where(p => Path.GetExtension(p).Equals(".vb", StringComparison.OrdinalIgnoreCase))
+      .Where(p => {
+        using var file = File.OpenRead(p);
+        var header = new byte[22];
+        return file.ReadAtLeast(header, header.Length, throwOnEndOfStream: false) == header.Length
+          && SiffContainer.MatchesSignature(header) == true
+          && header.AsSpan(8, 8).SequenceEqual("VBV1VBHD"u8)
+          && BinaryPrimitives.ReadUInt16LittleEndian(header.AsSpan(20)) == 1;
+      }).ToArray();
+    Assert.That(paths, Is.Not.Empty, "No indexed VB samples found.");
+    foreach (var path in paths)
+      _ComparePictures(path);
+  }
+
+  private static void _ComparePictures(string path) {
+    var (decoded, output, pictures) = FFmpegOracle.TryDecodeUnscaled(path, "rgb24");
+    Assert.That(decoded, Is.True, output);
+    var bytes = File.ReadAllBytes(path);
+    Assert.That(VideoFormatRegistry.Detect(bytes), Is.EqualTo(VideoFormat.Siff));
+    var actual = VideoFormatRegistry.DecodeFrames(bytes).SelectMany(f => f.Image.ToRgb24()).ToArray();
+    Assert.That(actual, Is.EqualTo(pictures), path);
+  }
+
   private static byte[] _Vb(int version) {
     var header = new byte[32];
     BinaryPrimitives.WriteUInt16LittleEndian(header, (ushort)version);
