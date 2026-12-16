@@ -94,6 +94,78 @@ public sealed class SksContainerTests {
     Assert.Throws<InvalidDataException>(() => SksContainer.FromBytes(file));
   }
 
+  [Test]
+  [Category("Unit")]
+  public void NativePacketCopyPreservesIndexPayloadAndReservedBytes() {
+    var first = _Jpeg(64);
+    var second = _Jpeg(160);
+    var file = _Fixture(first, second);
+    file[20] = 0xA5;
+    file[55] = 0xC3; // Last byte of the index padding for two frames.
+    var container = SksContainer.FromBytes(file);
+    var result = VideoIO.Mux<SksWriter>(SksContainer.Streams(container),
+      SksContainer.ReadPackets(container), SksContainer.Metadata(container));
+    Assert.That(result, Is.EqualTo(file));
+
+    var remuxed = SksContainer.FromBytes(result);
+    Assert.Multiple(() => {
+      Assert.That(SksContainer.ReadPackets(remuxed).Select(p => p.Data.ToArray()), Is.EqualTo(new[] { first, second }));
+      Assert.That(SksContainer.Streams(remuxed).Single().ContainerPrivateData.ToArray(),
+        Is.EqualTo(SksContainer.Streams(container).Single().ContainerPrivateData.ToArray()));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void WriterRefusesUnsupportedStreamsTimingAndUnverifiedSizeConvention() {
+    var stream = SksContainer.Streams(SksContainer.FromBytes(_Fixture(_Jpeg(64)))).Single();
+    var audio = new MediaStreamInfo { Index = 1, Kind = MediaStreamKind.Audio };
+    Assert.Throws<NotSupportedException>(() => SksWriter.Create([stream, audio], VideoMetadata.Empty));
+    Assert.Throws<NotSupportedException>(() => SksWriter.Create([new() {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("MJPG"),
+      Width = 16, Height = 8, FrameRate = new(25, 1),
+    }], VideoMetadata.Empty));
+
+    var writer = SksWriter.Create([stream], VideoMetadata.Empty);
+    Assert.Throws<InvalidDataException>(() => writer.WritePacket(new(0, _Jpeg(64), 7, 7, 1, true)));
+
+    var file = _Fixture(_Jpeg(64));
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(40), 1);
+    var container = SksContainer.FromBytes(file);
+    Assert.Throws<NotSupportedException>(() => VideoIO.Mux<SksWriter>(
+      SksContainer.Streams(container), SksContainer.ReadPackets(container)));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void ChromaIsExchangedBeforeRgbConversion() {
+    var pixels = new byte[16 * 8 * 3];
+    for (var i = 0; i < pixels.Length; i += 3) {
+      pixels[i] = 180;
+      pixels[i + 1] = 100;
+      pixels[i + 2] = 60;
+    }
+    var encoder = MotionJpegVideoEncoder.Create(new() {
+      Index = 0, Kind = MediaStreamKind.Video, Width = 16, Height = 8,
+    });
+    Assert.That(encoder.TryEncode(new RawImage {
+      Width = 16, Height = 8, Format = PixelFormat.Rgb24, PixelData = pixels,
+    }, 0, out var packet), Is.True);
+
+    var file = _Fixture(packet.Data.ToArray());
+    var decoded = VideoFormatRegistry.DecodeFrames(file).Single().Frame;
+    // JFIF transform: Y=119.36, Cb=94.50, Cr=171.25. Exchanging the chromas
+    // produces about (72,128,196). Allow small JPEG quantisation/rounding errors.
+    Assert.Multiple(() => {
+      Assert.That(decoded.Width, Is.EqualTo(16));
+      Assert.That(decoded.Height, Is.EqualTo(8));
+      Assert.That(decoded.Format, Is.EqualTo(PixelFormat.Rgb24));
+      Assert.That(decoded.PixelData[0], Is.EqualTo(72).Within(6));
+      Assert.That(decoded.PixelData[1], Is.EqualTo(128).Within(6));
+      Assert.That(decoded.PixelData[2], Is.EqualTo(196).Within(6));
+    });
+  }
+
   private static byte[] _Jpeg(byte gray) {
     var encoder = MotionJpegVideoEncoder.Create(new() {
       Index = 0, Kind = MediaStreamKind.Video, Width = 16, Height = 8,
