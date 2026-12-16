@@ -154,7 +154,7 @@ public sealed class MvrContainerTests {
   [Test]
   [Category("ExternalTool")]
   public void AFileLaidOutAsFFmpegReadsItDemuxesToTheSourceStream() {
-    FFmpegOracle.RequireAvailable();
+    FFmpegOracle.RequireComponent("demuxer", "mvr");
     var directory = Directory.CreateTempSubdirectory("mvr-");
     try {
       var source = Path.Combine(directory.FullName, "source.h264");

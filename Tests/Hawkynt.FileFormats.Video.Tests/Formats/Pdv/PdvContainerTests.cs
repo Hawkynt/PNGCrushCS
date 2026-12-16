@@ -145,6 +145,8 @@ public sealed class PdvContainerTests {
   [Category("ExternalTool")]
   public void AClipFFmpegWroteDemuxesLikeFFprobeAndRemuxesToTheSamePictures() {
     var executable = _FFprobe();
+    FFmpegOracle.RequireComponent("encoder", "pdv");
+    FFmpegOracle.RequireComponent("muxer", "pdv", "max_frames");
     var directory = Directory.CreateTempSubdirectory("pdv-");
     try {
       var original = Path.Combine(directory.FullName, "ffmpeg.pdv");

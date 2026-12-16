@@ -38,6 +38,34 @@ internal static class FFmpegOracle {
   }
 
   /// <summary>
+  /// Marks the calling test inconclusive when the FFmpeg build lacks a component the test needs,
+  /// such as a demuxer added in a later release than the one installed.
+  /// </summary>
+  /// <param name="kind"><c>demuxer</c>, <c>muxer</c>, <c>decoder</c> or <c>encoder</c>, as <c>ffmpeg -h</c> spells it.</param>
+  /// <param name="name">The component's FFmpeg name.</param>
+  /// <param name="option">An option the component must offer, without its dash, or null.</param>
+  public static void RequireComponent(string kind, string name, string? option = null) {
+    RequireAvailable();
+    var startInfo = new ProcessStartInfo(ExecutablePath!) {
+      RedirectStandardOutput = true,
+      RedirectStandardError = true,
+      UseShellExecute = false,
+    };
+    startInfo.ArgumentList.Add("-hide_banner");
+    startInfo.ArgumentList.Add("-h");
+    startInfo.ArgumentList.Add($"{kind}={name}");
+    using var process = Process.Start(startInfo)!;
+    var error = process.StandardError.ReadToEndAsync();
+    var help = process.StandardOutput.ReadToEnd() + error.Result;
+    process.WaitForExit(_TIMEOUT_MILLISECONDS);
+    var label = char.ToUpperInvariant(kind[0]) + kind[1..];
+    if (!help.Contains($"{label} {name} [", StringComparison.Ordinal))
+      Assert.Inconclusive($"this FFmpeg build has no {name} {kind}.");
+    if (option != null && !help.Contains($"-{option} ", StringComparison.Ordinal))
+      Assert.Inconclusive($"this FFmpeg build's {name} {kind} has no -{option} option.");
+  }
+
+  /// <summary>
   /// The words FFmpeg prints for <c>AVERROR_PATCHWELCOME</c>.
   /// </summary>
   /// <remarks>
