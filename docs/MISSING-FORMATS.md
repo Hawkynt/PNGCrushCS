@@ -756,7 +756,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Gryphon Software ARBC | Codec | `arbc`, `ARBC` | decode + encode | missing | low | [#1274](https://github.com/Hawkynt/PNGCrushCS/issues/1274) |
 | Imagination Pilots Matte Animation (Ipma, Ip20) | Codec | `Ipma`, `Ip20` | decode + encode | missing | low | [#1286](https://github.com/Hawkynt/PNGCrushCS/issues/1286) |
 | Interplay C93 (Cyberia) | Codec | `.c93` | decode + encode | missing | low | [#1292](https://github.com/Hawkynt/PNGCrushCS/issues/1292) |
-| Karl Morton's Video Codec | Codec | `.avi` | decode + encode | partial (legacy methods, external palette changes, corpus verification) | low | [#1300](https://github.com/Hawkynt/PNGCrushCS/issues/1300) |
+| Karl Morton's Video Codec | Codec | `.avi` | decode + encode | partial (independent corpus and legacy-mode verification pending) | low | [#1300](https://github.com/Hawkynt/PNGCrushCS/issues/1300) |
 | Kega Game Video (KGV1) | Codec | `.avi` | decode + encode | missing | low | [#1301](https://github.com/Hawkynt/PNGCrushCS/issues/1301) |
 | LucasArts SANM/SMUSH Video | Codec | `.san`, `.snm`, `.znm` | decode + encode | missing | low | [#1312](https://github.com/Hawkynt/PNGCrushCS/issues/1312) |
 | MobiClip Video | Codec | `.moflex`, `.mods` | decode + encode | missing | low | [#1325](https://github.com/Hawkynt/PNGCrushCS/issues/1325) |
