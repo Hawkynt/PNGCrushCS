@@ -1,0 +1,42 @@
+# Interactive Pictures VID (version 1)
+
+## Evidence and scope
+
+Source: [MultimediaWiki](https://wiki.multimedia.cx/index.php/Interactive_Pictures_VID), format description; [NihAV game tool](https://nihav.org/game_tool.html) lists support since 0.5.0 (GPL-3.0, incompatible for code reuse). No compatible implementation or public sample was found. The 0.6.0 archive could not be retrieved, so this is a rung-4 implementation of the documented container layout, not a rung-2 verified conversion. No upstream implementation code is reused.
+
+## Wire layout
+
+All multi-byte fields are little endian. Header occupies 256 bytes:
+
+| Offset | Size | Meaning |
+| --- | --- | --- |
+| 0 | 4 | VID followed by byte 1 |
+| 4 | 4 | Number of frames |
+| 8 | 5 | Unknown, retained verbatim |
+| 13 | 2 | Width (8–320) |
+| 15 | 2 | Height (8–240) |
+| 17 | 1 | Unknown, retained verbatim |
+| 18 | 1 | Integer frames per second |
+| 19 | 2 | Initial palette entry count (at most 256) |
+| 21 | 4 | Audio sample rate (zero means no declared audio) |
+| 25 | 231 | Reserved bytes, retained verbatim |
+
+The header is followed by three bytes per initial VGA palette entry. Each frame has three unsigned 16-bit lengths for audio, palette update and video, followed by those payloads in the stated order. The interpretation of the lengths as byte counts and the ordering are based on the wiki; neither has been independently exercised. Palette updates replace the upper end of the palette and apply to the corresponding frame.
+
+## Packet contract
+
+Video stream 0 uses tag `IVD ` and codec id `ivd`, a frame-index time base, 8-bit indices and the initial palette as codec private data. Its container private data preserves the original 256-byte header. Each video packet comprises a two-byte little-endian palette-update byte count, then the palette bytes and coded tile bytes (no audio); this is the local codec packet representation, not a new disk format. No keyframe flag is inferred from tile contents. Audio, if declared, uses stream 1 with opaque `IVDA` packets and the same frame-index time base: sample width, signedness and channel count are not established by the available documentation, so no sample-level timestamps are claimed. Audio precedes its corresponding video packet. Zero-length audio is omitted. No index is documented.
+
+The packet-copy writer accepts this representation only, preserves unknown header fields and palette bytes, regenerates frame count and sizes and refuses out-of-order timestamps, unexpected streams, oversized chunks and unsupported metadata. It is not a picture encoder. The format is a legacy playback format and no new-picture encoder is claimed.
+
+## Observable behaviour
+
+- Given a valid header and two frames, when demuxing, then dimensions, rate, initial palette, audio payload and frame-associated palette updates are preserved.
+- Given the demuxed streams and packets, when muxing, then reopening yields the same packets and header bytes.
+- Given a truncated final frame, when walking packets, then earlier complete frames remain available and an InvalidDataException identifies truncation.
+- Given a wrong magic, implausible dimensions, invalid palette length or audio without a declared rate, then the reader rejects it.
+- Given an unknown tile opcode, the demuxer preserves its bytes; decoding is a separate concern.
+
+## Unverified
+
+Real files, NihAV output, precise PCM coding and sample timestamps, keyframe classification, pixel reconstruction (including the sixteen RLE scans and mask ordering), native game playback and viewer conversion remain unverified/unsupported. Do not remove the missing-format tracking entry until the remaining scope is addressed.
