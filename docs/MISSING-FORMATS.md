@@ -803,7 +803,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Black Diamond STR (Psychic Detective) | Container | `.str` | demux + mux | missing | low | [#1204](https://github.com/Hawkynt/PNGCrushCS/issues/1204) |
 | Brainstorm Technology DMV | Container | `.dmv` | demux + mux | missing | low | [#1205](https://github.com/Hawkynt/PNGCrushCS/issues/1205) |
 | Caiman MXV (Yo, Matias) | Container | `.mxv` | demux + mux | missing | low | [#1207](https://github.com/Hawkynt/PNGCrushCS/issues/1207) |
-| Castles II greyscale video (.M) | Container | `.m` | demux + mux | missing | low | [#1208](https://github.com/Hawkynt/PNGCrushCS/issues/1208) |
+| Castles II greyscale video (.M) | Container | `.m` | demux + mux | partial | low | [#1208](https://github.com/Hawkynt/PNGCrushCS/issues/1208) |
 | CD+Graphics (CD+G) | Container | `.cdg` | demux + mux | missing | low | [#1209](https://github.com/Hawkynt/PNGCrushCS/issues/1209) |
 | Celestial Impact DXV | Container | `.dxv` | demux + mux | missing | low | [#1211](https://github.com/Hawkynt/PNGCrushCS/issues/1211) |
 | Chewy: Esc from F5 CFO | Container | `.cfo` | demux + mux | missing | low | [#1212](https://github.com/Hawkynt/PNGCrushCS/issues/1212) |
@@ -1024,9 +1024,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Dahua DAV (DHAV) recording | Container | `.dav` | demux + mux | missing | low | [#1432](https://github.com/Hawkynt/PNGCrushCS/issues/1432) |
 | Emblaze (Geo Interactive) EV2 | Container | `.ev2` | demux + mux | missing | low | [#1436](https://github.com/Hawkynt/PNGCrushCS/issues/1436) |
 | HXVS/HXVF IP camera recording | Container | `.264`, `.265` | demux + mux | missing | low | [#1439](https://github.com/Hawkynt/PNGCrushCS/issues/1439) |
-| IFV CCTV DVR | Container | `.ifv` | demux + mux | missing | low | [#1441](https://github.com/Hawkynt/PNGCrushCS/issues/1441) |
 | IndigoVision 8000 video | Container | `.iv8` | demux + mux | missing | low | [#1443](https://github.com/Hawkynt/PNGCrushCS/issues/1443) |
-| Ingenient raw MJPEG | Container | `.cgi` | demux + mux | missing | low | [#1446](https://github.com/Hawkynt/PNGCrushCS/issues/1446) |
 | Linux Media Labs MPEG-4 (LMLM4) | Container | `.lmlm4` | demux + mux | missing | low | [#1452](https://github.com/Hawkynt/PNGCrushCS/issues/1452) |
 | LVF | Container | `.lvf` | demux + mux | missing | low | [#1453](https://github.com/Hawkynt/PNGCrushCS/issues/1453) |
 | Microsoft Digital Video Recording (DVR-MS) | Container | `.dvr-ms` | demux + mux | missing | low | [#1456](https://github.com/Hawkynt/PNGCrushCS/issues/1456) |
