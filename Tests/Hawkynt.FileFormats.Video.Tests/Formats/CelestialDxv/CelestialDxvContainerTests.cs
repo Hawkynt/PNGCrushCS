@@ -9,13 +9,10 @@ namespace Hawkynt.FileFormats.Video.Tests.Formats.CelestialDxv;
 [TestFixture]
 public sealed class CelestialDxvContainerTests {
 
-  [TestCase(false)]
-  [TestCase(true)]
+  [Test]
   [Category("Unit")]
-  public void GivenTwoOpaqueFrames_WhenRemuxed_ThenFramingAndPayloadArePreserved(bool bigEndian) {
-    byte[] little = [2, 0, 0, 0, 3, 0, 0, 0, 1, 2, 3, 2, 0, 0, 0, 4, 5];
-    byte[] big = [0, 0, 0, 2, 0, 0, 0, 3, 1, 2, 3, 0, 0, 0, 2, 4, 5];
-    var bytes = bigEndian ? big : little;
+  public void GivenTwoOpaqueFrames_WhenRemuxed_ThenFramingAndPayloadArePreserved() {
+    byte[] bytes = [2, 0, 0, 0, 3, 0, 0, 0, 1, 2, 3, 2, 0, 0, 0, 4, 5];
     var container = CelestialDxvContainer.FromBytes(bytes);
     var stream = CelestialDxvContainer.Streams(container).Single();
     var packets = CelestialDxvContainer.ReadPackets(container).ToArray();
@@ -63,7 +60,7 @@ public sealed class CelestialDxvContainerTests {
     Assert.That(CelestialDxvContainer.MatchesSignature([1, 0, 0, 0, 1, 0, 0, 0, 42]), Is.Null);
     Assert.That(VideoFormatRegistry.ByExtension(".dxv"), Does.Contain(VideoFormat.CelestialDxv));
     Assert.Throws<InvalidDataException>(() => CelestialDxvContainer.FromBytes([0, 0, 0, 0]));
-    Assert.Throws<InvalidDataException>(() => CelestialDxvContainer.FromBytes([1, 0, 0, 0, 0, 0, 0, 0]));
+    Assert.Throws<InvalidDataException>(() => CelestialDxvContainer.ReadPackets(CelestialDxvContainer.FromBytes([1, 0, 0, 0, 0, 0, 0, 0])).ToArray());
   }
 
   [Test]
@@ -75,5 +72,54 @@ public sealed class CelestialDxvContainerTests {
     Assert.Throws<NotSupportedException>(() => VideoIO.Mux<CelestialDxvWriter>([], [packet]));
     Assert.Throws<InvalidDataException>(() => VideoIO.Mux<CelestialDxvWriter>([stream], [packet with { StreamIndex = 1 }]));
     Assert.Throws<InvalidDataException>(() => VideoIO.Mux<CelestialDxvWriter>([stream], [packet with { PresentationTimestamp = 42 }]));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenBigEndianFraming_WhenWalking_ThenRejectRatherThanGuess() {
+    var container = CelestialDxvContainer.FromBytes([0, 0, 0, 1, 0, 0, 0, 3, 1, 2, 3]);
+    Assert.Throws<InvalidDataException>(() => CelestialDxvContainer.ReadPackets(container).ToArray());
+  }
+
+  [TestCase(false)]
+  [TestCase(true)]
+  [Category("Unit")]
+  public void GivenMixedRle_WhenExpanded_ThenReturnTheEntireOpaqueRecord(bool highBitMeansRepeat) {
+    var expected = new byte[141172];
+    expected.AsSpan().Fill(0x5a);
+    expected[0] = 0x11;
+    expected[1] = 0x22;
+    expected[2] = 0x33;
+
+    using var payload = new MemoryStream();
+    payload.WriteByte((byte)(3 | (highBitMeansRepeat ? 0 : 128)));
+    payload.Write(expected, 0, 3);
+    for (var remaining = expected.Length - 3; remaining > 0;) {
+      var count = Math.Min(127, remaining);
+      payload.WriteByte((byte)(count | (highBitMeansRepeat ? 128 : 0)));
+      payload.WriteByte(0x5a);
+      remaining -= count;
+    }
+
+    var compressed = payload.ToArray();
+    Assert.That(CelestialDxvContainer.ExpandFrame(compressed), Is.EqualTo(expected));
+    Assert.Throws<InvalidDataException>(() => CelestialDxvContainer.ExpandFrame(compressed.AsSpan(0, compressed.Length - 1)));
+    Assert.Throws<InvalidDataException>(() => CelestialDxvContainer.ExpandFrame([.. compressed, 1, 0x5a]));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenMalformedRle_WhenExpanded_ThenRefuseWithoutUnboundedAllocation() {
+    Assert.Throws<InvalidDataException>(() => CelestialDxvContainer.ExpandFrame([]));
+    Assert.Throws<InvalidDataException>(() => CelestialDxvContainer.ExpandFrame([0]));
+    Assert.Throws<InvalidDataException>(() => CelestialDxvContainer.ExpandFrame([0xff, 0x42]));
+    Assert.Throws<InvalidDataException>(() => CelestialDxvContainer.ExpandFrame(new byte[282345]));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenFirstFrameTruncated_WhenWalking_ThenReportInvalidData() {
+    var container = CelestialDxvContainer.FromBytes([1, 0, 0, 0, 3, 0, 0, 0, 42]);
+    Assert.Throws<InvalidDataException>(() => CelestialDxvContainer.ReadPackets(container).ToArray());
   }
 }
