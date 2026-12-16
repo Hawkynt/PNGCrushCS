@@ -18,7 +18,7 @@ public sealed class SanmVideoEncoder : IVideoCodecEncoder<SanmVideoEncoder> {
 
   private SanmVideoEncoder(MediaStreamInfo stream, bool indexed) {
     this._indexed = indexed;
-    var extra = indexed ? new byte[1026] : [];
+    var extra = indexed ? new byte[1026] : Array.Empty<byte>();
     if (indexed)
       extra[0] = 2;
     this._stream = new() {
