@@ -1,0 +1,24 @@
+# Bethesda VID video
+
+## Packet contract
+
+The native codec ID is `bethsoftvid`; `BVID` is the internal four-byte registry tag, not a standardized AVI FourCC. The native VID container (#1200) recognizes VID followed by zero, not the shared .vid extension. It removes the two-byte frame delay from video blocks and carries it in packet timestamps/duration. Audio and file headers are outside the codec.
+
+A packet contains an optional palette block (02, exactly 768 RGB component bytes in VGA six-bit precision), then a frame block, or just a palette block. A palette-only packet yields no image. Palette entries expand as (v << 2) | (v >> 4); the current palette persists. Frames are Indexed8 in display order, with independent RGB palette snapshots. The initial canvas and palette are zero.
+
+Frame block 03 is intra; 01 is predicted; 04 is predicted with a little-endian 16-bit starting row. The cursor walks consecutive pixels, including across rows. A byte 01–7F copies that many literal indices. A byte 80–FF counts its low seven bits: intra consumes one index and repeats it, predicted skips unchanged pixels. Zero ends the frame. Full coverage may omit the terminator. A partial predicted frame leaves its tail unchanged. Intra frames must cover the entire image. Empty packets repeat the previous image only after a frame exists. Truncated operands, palette components above 63, out-of-bounds cursor/row and trailing data are rejected; failure does not alter prior state. Geometry is positive and bounded to 16,777,216 pixels to prevent hostile allocation.
+
+## Writing
+
+The simple writer emits a full palette and full intra picture for every frame (independent seek points), using literal runs of at most 127 and repeated runs where useful. It accepts opaque Indexed8 with 1–256 entries, exact six-bit-expanded RGB palette components and valid indices; other input must be explicitly quantized by the caller. It preserves timestamps. No invented foreign-container mapping.
+
+## Observable behavior
+
+- Given a palette and intra frame, when decoded, then indices and expanded RGB entries match the packet.
+- Given a preceding picture, when a skip or row-offset delta arrives, then untouched pixels persist.
+- Given an independent encoded packet, when decoded by a fresh decoder, then the original indexed picture and colors return.
+- Given a malformed packet, when decoding fails, then the last valid frame and palette remain intact.
+
+## Provenance
+
+Rung 1: [FFmpeg decoder](https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/bethsoftvideo.c) and [demuxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/bethsoftvid.c), Nicholas Tung (2007), LGPL-2.1-or-later; [MultimediaWiki](https://wiki.multimedia.cx/index.php/Bethsoft_VID). Sample corpus: https://samples.ffmpeg.org/game-formats/bethsoft-vid/. Constructed vectors are not independent oracle measurements. Native mux/demux and viewer integration require the separate container work; no real-file or external encoder verification is claimed yet.
