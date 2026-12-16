@@ -195,6 +195,11 @@ public sealed class AzMovContainer : IVideoContainerReader<AzMovContainer> {
     var root = _U32(packed[4..]);
     if (root > 511)
       throw new InvalidDataException("Invalid AZMOV Huffman root.");
+    // Every byte below an internal root costs at least one bit, so a length beyond eight per
+    // bitstream byte cannot be honest. A leaf root costs none and repeats one byte, which never
+    // begins a chunk; left alone it turns a 2 KiB group into a 64 MiB allocation.
+    if (expanded != 0 && (root < 256 || expanded > (packed.Length - treeEnd) * 8L))
+      throw new InvalidDataException("AZMOV Huffman length exceeds what its bitstream can encode.");
     var output = new byte[expanded];
     var bitPosition = 0L;
     for (var i = 0; i < output.Length; ++i) {

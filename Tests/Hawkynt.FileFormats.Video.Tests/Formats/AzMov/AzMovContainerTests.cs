@@ -129,6 +129,23 @@ public sealed class AzMovContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void HuffmanLengthBeyondItsBitstreamIsRefusedBeforeExpanding() {
+    const int expanded = 64 * 1024 * 1024;
+    var packed = new byte[2056];
+    BinaryPrimitives.WriteUInt32LittleEndian(packed, expanded);
+    BinaryPrimitives.WriteUInt32LittleEndian(packed.AsSpan(4), 7);
+    var group = new byte[16 + packed.Length];
+    BinaryPrimitives.WriteUInt32LittleEndian(group, 0xEE9901CF);
+    BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(6), expanded);
+    BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(10), (uint)packed.Length);
+    packed.CopyTo(group, 16);
+    var error = Assert.Throws<InvalidDataException>(
+      () => AzMovContainer.ReadPackets(AzMovContainer.FromBytes(_File(group))).ToArray());
+    Assert.That(error!.Message, Does.Contain("Huffman"));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void WriterRefusesInconsistentTimingAndMissingDeclaredAudio() {
     var stream = new MediaStreamInfo {
       Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("AZMV"),
