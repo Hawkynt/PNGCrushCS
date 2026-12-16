@@ -8,6 +8,9 @@ namespace FileFormat.Lfd;
 /// <summary>A sparse DELT row segment at its stored coordinates; every index is an opaque pixel.</summary>
 public readonly record struct LfdSpriteRow(short X, short Y, ReadOnlyMemory<byte> Indices);
 
+/// <summary>A PLTT color cycling descriptor; descending indices denote reverse rotation.</summary>
+public readonly record struct LfdPaletteCycle(ushort Divisor, byte StartIndex, byte EndIndex);
+
 /// <summary>Reads Landru sprite and palette resources separately from FILM playback.</summary>
 public sealed class LfdSprite {
 
@@ -138,9 +141,43 @@ public sealed class LfdSprite {
     if (rgbPalette.Length != 256 * 3)
       throw new ArgumentException("An LFD palette needs exactly 256 RGB triplets.", nameof(rgbPalette));
 
-    if (data.Length < 2 || data[0] > data[1] || data.Length != 2 + 3 * (data[1] - data[0] + 1))
-      throw new InvalidDataException("The LFD PLTT range and payload length disagree.");
+    var end = _PaletteEnd(data);
+    if (PaletteCycles(data).Count != 0)
+      throw new NotSupportedException("LFD PLTT palette cycling requires a playback clock.");
 
-    data[2..].CopyTo(rgbPalette[(3 * data[0])..]);
+    data[2..end].CopyTo(rgbPalette[(3 * data[0])..]);
+  }
+
+  /// <summary>Reads the optional color cycle descriptors without advancing their playback state.</summary>
+  public static IReadOnlyList<LfdPaletteCycle> PaletteCycles(ReadOnlySpan<byte> data) {
+    var end = _PaletteEnd(data);
+    if (end == data.Length)
+      return [];
+
+    var count = data[end++];
+    if (data.Length - end != 4 * count)
+      throw new InvalidDataException("The LFD PLTT cycle table has an invalid length.");
+
+    var cycles = new LfdPaletteCycle[count];
+    for (var i = 0; i < count; ++i, end += 4) {
+      var divisor = BinaryPrimitives.ReadUInt16LittleEndian(data[end..]);
+      if (divisor == 0)
+        throw new InvalidDataException("An LFD PLTT cycle divisor cannot be zero.");
+
+      cycles[i] = new(divisor, data[end + 2], data[end + 3]);
+    }
+
+    return Array.AsReadOnly(cycles);
+  }
+
+  private static int _PaletteEnd(ReadOnlySpan<byte> data) {
+    if (data.Length < 2 || data[0] > data[1])
+      throw new InvalidDataException("The LFD PLTT range is invalid.");
+
+    var end = 2 + 3 * (data[1] - data[0] + 1);
+    if (end > data.Length)
+      throw new InvalidDataException("The LFD PLTT color data is truncated.");
+
+    return end;
   }
 }
