@@ -55,6 +55,9 @@ complete preceding records, with InvalidDataException.
   the first record is emitted and the truncated record is refused.
 - Given a tile map with a uniquely matching documented size, when opened
   without an override, then the corresponding game is identified.
+- Given a demuxed clip with its original header and complete packet sequence,
+  when remuxed, then the original bytes are reproduced. Missing header data,
+  mismatched geometry, out-of-order packets and a changed frame count are refused.
 - Given a non-CRH version or unsupported audio geometry, when opened, then
   it is refused rather than allocating according to an unchecked length.
 
@@ -62,7 +65,10 @@ complete preceding records, with InvalidDataException.
 
 This is container work, not a component-plane decoder or DPCM decoder.
 The issue explicitly describes writing as read-only; no new-game-file encoder
-is promised. A packet-copy writer would require verifying the size convention
-and header semantics against actual samples. Real samples were located but
+is promised. A restricted packet-copy writer accepts only the original retained 48-byte
+audio header, the original declared frame count, matching stream geometry and
+one complete audio/video pair per frame in original storage order. It preserves
+all unknown header fields and coded bytes; it does not synthesize headers,
+change the frame count, or encode new frames. No external acceptance is claimed. Real samples were located but
 could not be retrieved here, and na_game_tool was not executed. RGB555 has no
 palette chunks. Viewer decode/convert and oracle comparisons remain unverified.
