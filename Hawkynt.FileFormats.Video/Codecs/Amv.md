@@ -20,4 +20,5 @@ The codec's internal tag is AMV followed by a space, case-insensitive, or textua
 
 - [FFmpeg sp5xdec.c](https://ffmpeg.org/doxygen/trunk/sp5xdec_8c_source.html), [sp5x.h](https://ffmpeg.org/doxygen/trunk/sp5x_8h_source.html), [mjpegenc.c](https://ffmpeg.org/doxygen/trunk/mjpegenc_8c_source.html): LGPL-2.1-or-later, rung 1; fixed numeric tables and packet framing.
 - [MultimediaWiki AMV](https://wiki.multimedia.cx/index.php/AMV).
-- Real sample and FFmpeg comparisons remain required; constructed packets alone do not prove player compatibility.
+- Hand-coded Annex K DC/EOB packets exercise the fixed quantiser, orientation, repeated/empty packets and geometry from 1x1 to 1920x1080 independently of the managed writer.
+- Opt-in real sample test: set `AMV_FATE_SAMPLE` to the [320x240 Penguin Joke AMV](https://fate-suite.ffmpeg.org/amv/MTV_high_res_320x240_sample_Penguin_Joke_MTV_from_WMV.amv), run `EncoderOracleTests.AmvFatePenguinJokeMatchesFFmpeg` with FFmpeg on PATH, and compare each native plane within four sample levels. FFmpeg packet-copies the video into AVI until #1417 lands. Real-sample and FFmpeg comparisons remain unmeasured; constructed packets alone do not prove player compatibility.

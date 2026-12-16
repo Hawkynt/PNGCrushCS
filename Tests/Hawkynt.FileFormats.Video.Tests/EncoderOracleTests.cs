@@ -115,6 +115,40 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  [Test]
+  [Category("ExternalTool")]
+  [Explicit("Set AMV_FATE_SAMPLE to the Penguin Joke sample from fate-suite.ffmpeg.org/amv/.")]
+  public void AmvFatePenguinJokeMatchesFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    var sample = Environment.GetEnvironmentVariable("AMV_FATE_SAMPLE");
+    if (string.IsNullOrWhiteSpace(sample) || !File.Exists(sample))
+      Assert.Inconclusive("Set AMV_FATE_SAMPLE to MTV_high_res_320x240_sample_Penguin_Joke_MTV_from_WMV.amv.");
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".avi");
+    try {
+      // Packet-copy only: use FFmpeg's AMV demuxer until the native container PR lands.
+      _RunMultipartTool(FFmpegOracle.ExecutablePath!, "-hide_banner", "-loglevel", "error", "-y",
+        "-i", sample!, "-map", "0:v:0", "-an", "-c:v", "copy", "-vtag", "AMVF", "-f", "avi", path);
+      var container = AviContainer.FromFile(new FileInfo(path));
+      var stream = AviContainer.Streams(container).Single();
+      var packets = AviContainer.ReadPackets(container).Where(p => !p.Data.IsEmpty).ToArray();
+      Assert.That(packets, Is.Not.Empty);
+      var size = stream.Width * stream.Height + 2 * ((stream.Width + 1) / 2) * ((stream.Height + 1) / 2);
+      var (decoded, output, expected) = FFmpegOracle.TryDecodePicturesAs(sample!, stream.Width, stream.Height, packets.Length, "yuvj420p", size);
+      Assert.That(decoded, Is.True, output);
+      var decoder = VideoFormatRegistry.CreateDecoder(stream);
+      for (var i = 0; i < packets.Length; ++i) {
+        Assert.That(decoder.TryDecode(packets[i], out var picture), Is.True, $"Frame {i}");
+        Assert.That(picture.PixelData, Has.Length.EqualTo(size));
+        var error = 0;
+        for (var j = 0; j < size; ++j)
+          error = Math.Max(error, Math.Abs(picture.PixelData[j] - expected[i * size + j]));
+        Assert.That(error, Is.LessThanOrEqualTo(4), $"Frame {i}: IDCT rounding tolerance");
+      }
+    } finally {
+      File.Delete(path);
+    }
+  }
+
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
   [TestCase(8, 3, "bayer_gbrg8")]

@@ -13,6 +13,49 @@ public sealed class AmvVideoTests {
     Width = width, Height = height, FrameRate = new Rational(16, 1),
   };
 
+  [Test]
+  [Category("Unit")]
+  public void GivenHandCodedDcBlocks_WhenDecoded_ThenFixedQuantizerAndOrientationAreCorrect() {
+    // Annex K codes: Y DC differences +8, 0, -16, 0, each followed by EOB;
+    // Cb and Cr each encode DC 0 and EOB. Q60 luma DC is 13, so +/-8
+    // reconstructs +/-13 around 128. The first two blocks are the bottom row.
+    byte[] coded = [0xFF, 0xD8, 0xB1, 0x45, 0x67, 0xD1, 0x40, 0x1F, 0xFF, 0xD9];
+    var decoder = AmvVideoDecoder.Create(_Stream(16, 16));
+    Assert.That(decoder.TryDecode(new(0, coded), out var frame), Is.True);
+    Assert.Multiple(() => {
+      Assert.That(frame.PixelData[..128], Is.All.EqualTo(115));
+      Assert.That(frame.PixelData[128..256], Is.All.EqualTo(141));
+      Assert.That(frame.PixelData[256..], Is.All.EqualTo(128));
+      Assert.That(frame.ColorInfo?.Range, Is.EqualTo(RawColorRange.Full));
+    });
+    Assert.That(decoder.TryDecode(new(0, ReadOnlyMemory<byte>.Empty), out _), Is.False);
+    Assert.That(decoder.TryDecode(new(0, coded), out var next), Is.True);
+    Assert.That(next.PixelData, Is.EqualTo(frame.PixelData));
+  }
+
+  [TestCase(1, 1)]
+  [TestCase(16, 16)]
+  [TestCase(1920, 1080)]
+  [Category("Unit")]
+  public void GivenNeutralMcus_WhenDecoded_ThenEveryNativeSampleIsNeutral(int width, int height) {
+    // Four Y blocks (00 1010), then Cb and Cr (00 00 each).
+    // An MCU is exactly 32 bits for this picture, with no stuffing.
+    var mcus = ((width + 15) / 16) * ((height + 15) / 16);
+    var coded = new byte[4 + 4 * mcus];
+    coded[0] = 0xFF;
+    coded[1] = 0xD8;
+    for (var i = 0; i < mcus; ++i) {
+      coded[2 + 4 * i] = 0x28;
+      coded[3 + 4 * i] = 0xA2;
+      coded[4 + 4 * i] = 0x8A;
+    }
+    coded[^2] = 0xFF;
+    coded[^1] = 0xD9;
+    Assert.That(AmvVideoDecoder.Create(_Stream(width, height)).TryDecode(new(0, coded), out var frame), Is.True);
+    Assert.That(frame.PixelData.Length, Is.EqualTo(width * height + 2 * ((width + 1) / 2) * ((height + 1) / 2)));
+    Assert.That(Array.TrueForAll(frame.PixelData, sample => sample == 128), Is.True);
+  }
+
   [TestCase(16, 16)]
   [TestCase(17, 25)]
   [TestCase(160, 120)]
