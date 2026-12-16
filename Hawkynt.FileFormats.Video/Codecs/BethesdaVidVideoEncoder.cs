@@ -10,13 +10,23 @@ namespace FileFormat.Codecs;
 public sealed class BethesdaVidVideoEncoder : IVideoCodecEncoder<BethesdaVidVideoEncoder> {
 
   private readonly MediaStreamInfo _stream;
+  private readonly long _duration;
 
-  private BethesdaVidVideoEncoder(MediaStreamInfo stream) => this._stream = new() {
+  private BethesdaVidVideoEncoder(MediaStreamInfo stream) {
+    var clock = stream.TimeBase.Numerator == 185 && stream.TimeBase.Denominator > 0
+      ? stream.TimeBase : new Rational(185, 11111);
+    var duration = stream.FrameRate.IsKnown ? Math.Round(1 / (clock.ToDouble() * stream.FrameRate.ToDouble())) : 1;
+    if (double.IsNaN(duration) || double.IsInfinity(duration) || duration is < 1 or > ushort.MaxValue)
+      throw new NotSupportedException("Bethesda VID frame rate is not representable in native delay ticks.");
+    this._duration = (long)duration;
+    this._stream = new() {
     Index = stream.Index, Kind = MediaStreamKind.Video, Codec = Codec, CodecId = "bethsoftvid",
     Width = stream.Width, Height = stream.Height, BitsPerPixel = 8,
-    TimeBase = stream.TimeBase, FrameRate = stream.FrameRate, DeclaredFrameCount = stream.DeclaredFrameCount,
+    TimeBase = clock, FrameRate = new Rational(clock.Denominator, clock.Numerator * this._duration),
+    DeclaredFrameCount = stream.DeclaredFrameCount,
     Language = stream.Language, Name = stream.Name,
-  };
+    };
+  }
 
   public static string CodecName => BethesdaVidVideoDecoder.CodecName;
   public static CodecTag Codec => BethesdaVidVideoDecoder.Tag;
@@ -78,7 +88,7 @@ public sealed class BethesdaVidVideoEncoder : IVideoCodecEncoder<BethesdaVidVide
     }
     output.WriteByte(0);
 
-    packet = new(this._stream.Index, output.ToArray(), presentationTimestamp, presentationTimestamp, IsKeyFrame: true);
+    packet = new(this._stream.Index, output.ToArray(), presentationTimestamp, presentationTimestamp, this._duration, IsKeyFrame: true);
     return true;
   }
 
