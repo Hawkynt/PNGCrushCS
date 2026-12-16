@@ -174,19 +174,20 @@ public sealed class DpegVideoDecoder : IVideoCodecDecoder<DpegVideoDecoder> {
   }
 
   private ref struct _TileInput(ReadOnlySpan<byte> data) {
+    private readonly ReadOnlySpan<byte> _data = data;
     private int _offset;
-    public bool AtEnd => this._offset == data.Length;
+    public bool AtEnd => this._offset == this._data.Length;
 
     public byte Next() {
-      if (this._offset >= data.Length)
+      if (this._offset >= this._data.Length)
         throw new InvalidDataException("DPEG tile data is truncated.");
-      return data[this._offset++];
+      return this._data[this._offset++];
     }
 
     public ushort NextWord() {
-      if (data.Length - this._offset < 2)
+      if (this._data.Length - this._offset < 2)
         throw new InvalidDataException("DPEG tile operand is truncated.");
-      var value = BinaryPrimitives.ReadUInt16BigEndian(data[this._offset..]);
+      var value = BinaryPrimitives.ReadUInt16BigEndian(this._data[this._offset..]);
       this._offset += 2;
       return value;
     }
