@@ -6231,6 +6231,8 @@ Rung 1: [FFmpeg's KUX demuxer introduction](https://ffmpeg.org/pipermail/ffmpeg-
 
 The synthetic unit fixtures wrap interleaved AVC/AAC tags, test composition offsets, codec configuration, data ownership and a 4096-byte erased block. The external-tool fixture wraps an FFmpeg-generated FLV clip and compares packet stream, timestamp, size and key flags with `ffprobe -f kux`. The viewer fixture opens and steps a wrapped lossless Flash Screen Video clip, and remuxes it to ordinary FLV. These comparisons are tests, not measured results until executed. No genuine Youku playback or encrypted metadata interpretation is claimed. KUX has no writer under issue #1449's read-only scope; no writer oracle attribute applies. See [FORMAT.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Kux/FORMAT.md).
 
+- **IFV CCTV DVR (`Ifv`)**: sourcing rung 1, FFmpeg `libavformat/ifv.c` (LGPL-2.1-or-later, copyright 2019 Swaraj Hota). Indexed H.264 and optional GRAW mono PCM, millisecond PTS, zero-copy packets. Constructed index tests, an executable FFmpeg packet-copy/decode comparison and a Viewer playback/conversion test. Their results and real DVR packet comparisons remain unverified. The linked camera-dvr directory does not list IFV recordings; the upstream demuxer announcement references FFmpeg ticket 2956, which is currently inaccessible. No muxer by issue scope. See `Formats/Ifv/SPEC.md`.
+
 ## AMV video (#1418)
 
 - Fixed SP5X Q60 tables, Annex K Huffman codes and bottom-up 4:2:0 scans; see [packet specification](Codecs/Amv.md).
