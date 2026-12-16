@@ -4723,6 +4723,19 @@ Implements `IVideoCodecEncoder<ZmbvVideoEncoder>`, `IVideoPacketEncoder`.
 | `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
 | `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
 
+#### `VasVideoDecoder`
+
+Decodes the documented VAS four-plane intra and XOR-delta picture subset.
+
+Implements `IVideoCodecDecoder<VasVideoDecoder>`, `IVideoFrameDecoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` | |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` | |
+| `Create` | `static VasVideoDecoder Create(MediaStreamInfo stream)` | |
+| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` | |
+
 ### Namespace `FileFormat.Codecs.UtVideo`
 
 [`UtVideoPredictor`](#utvideopredictor)
@@ -10687,6 +10700,8 @@ Implements `IVideoContainerReader<VasContainer>`, `IVideoFormatMetadata<VasConta
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(VasContainer container)` | |
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(VasContainer container, int streamIndex)` | |
 | `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(VasContainer container)` | |
+| `ReadSelfContained` | `static byte[] ReadSelfContained(FileInfo file)` | Resolves an exact same-stem .256 companion when present. |
+| `WithExternalPalette` | `static byte[] WithExternalPalette(byte[] data, ReadOnlySpan<byte> palette)` | Creates a self-contained representation with a caller-selected palette. |
 
 #### `VasPlaneRle`
 
