@@ -60,19 +60,24 @@ public sealed class EncoderOracleTests {
 
   [Test]
   [Category("ExternalTool")]
-  public void JvMuxSolidColourDecodesInFFmpeg() {
+  public void JvMuxSolidColourAndPaletteUpdateDecodeInFFmpeg() {
     FFmpegOracle.RequireAvailable();
     var source = FileFormat.Jv.JvContainer.FromBytes(Formats.Jv.JvContainerTests.Fixture());
-    var bytes = VideoIO.Mux<FileFormat.Jv.JvWriter>(
-      FileFormat.Jv.JvContainer.Streams(source), FileFormat.Jv.JvContainer.ReadPackets(source));
+    var packets = FileFormat.Jv.JvContainer.ReadPackets(source).ToList();
+    // The palette-only second slot changes entry one from red to green.
+    packets.Add(new CodedPacket(1, new byte[] { 1, 0, 0, 0, 2, 1 }, 2, 2, 1, true));
+    var bytes = VideoIO.Mux<FileFormat.Jv.JvWriter>(FileFormat.Jv.JvContainer.Streams(source), packets);
     var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".jv");
     try {
       File.WriteAllBytes(path, bytes);
-      var (decoded, detail, pictures) = FFmpegOracle.TryDecodePicturesAs(path, 8, 8, 1, "rgb24", 8 * 8 * 3, "jv");
+      var (decoded, detail, pictures) = FFmpegOracle.TryDecodePicturesAs(path, 8, 8, 2, "rgb24", 8 * 8 * 3, "jv");
       Assert.That(decoded, Is.True, detail);
-      var expected = new byte[8 * 8 * 3];
-      for (var i = 0; i < expected.Length; i += 3)
+      const int frameBytes = 8 * 8 * 3;
+      var expected = new byte[frameBytes * 2];
+      for (var i = 0; i < frameBytes; i += 3) {
         expected[i] = 255;
+        expected[frameBytes + i + 1] = 255;
+      }
       Assert.That(pictures, Is.EqualTo(expected));
     } finally {
       File.Delete(path);

@@ -58,3 +58,7 @@ byte-for-byte. The writer does not encode pixels.
   FFmpeg, then the RGB24 frame has the specified colour.
 
 Real game samples and playback/fade semantics are not yet verified.
+
+## Real-sample comparison
+
+Set `JV_SAMPLE_DIR` to the directory containing [E_INTRO.JV](https://samples.ffmpeg.org/game-formats/jv/) (or additional JV films) to enable the opt-in ffprobe packet/stream comparison, FFmpeg frame-hash comparison and PCM comparison. The corpus is not redistributed.

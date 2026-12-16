@@ -42,6 +42,7 @@ public sealed class JvContainerTests {
   public void IndexedSlotsExposeAudioVideoPaletteAndTiming() {
     var file = Fixture();
     Assert.That(JvContainer.MatchesSignature(file), Is.True);
+    Assert.That(VideoFormatRegistry.Detect(file), Is.EqualTo(VideoFormat.Jv));
     var container = JvContainer.FromBytes(file);
     var streams = JvContainer.Streams(container);
     var packets = JvContainer.ReadPackets(container).ToArray();
@@ -86,6 +87,27 @@ public sealed class JvContainerTests {
     Assert.That(packets.MoveNext(), Is.True);
     Assert.That(packets.MoveNext(), Is.True);
     Assert.Throws<InvalidDataException>(() => packets.MoveNext());
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void EmptyAndAudioOnlySlotsSurvivePacketCopy() {
+    var source = JvContainer.FromBytes(Fixture());
+    var streams = JvContainer.Streams(source);
+    var video = JvContainer.ReadPackets(source, 1).First();
+    var audio = JvContainer.ReadPackets(source, 0).Single();
+    var bytes = VideoIO.Mux<JvWriter>(streams, [
+      audio with { ContainerPrivateData = new byte[] { 1, 0, 0, 0 } },
+      video with { PresentationTimestamp = 3, DecodeTimestamp = 3 },
+    ]);
+    var result = JvContainer.FromBytes(bytes);
+    Assert.Multiple(() => {
+      Assert.That(JvContainer.Streams(result)[1].DeclaredFrameCount, Is.EqualTo(4));
+      Assert.That(JvContainer.ReadSlot(result, 0), Is.Empty);
+      Assert.That(JvContainer.ReadSlot(result, 1).Single().StreamIndex, Is.Zero);
+      Assert.That(JvContainer.ReadSlot(result, 2), Is.Empty);
+      Assert.That(JvContainer.ReadSlot(result, 3).Single().PresentationTimestamp, Is.EqualTo(3));
+    });
   }
 
   [TestCase(0)]
