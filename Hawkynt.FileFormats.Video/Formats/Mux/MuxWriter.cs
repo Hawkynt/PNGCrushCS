@@ -49,23 +49,38 @@ public sealed class MuxWriter : IVideoContainerWriter<MuxWriter> {
   public void WritePacket(CodedPacket packet) {
     if (this._finished || this._ended)
       throw new InvalidOperationException("MUX writer cannot write past EOF.");
-    if ((uint)packet.StreamIndex >= (uint)this._streams.Count || packet.ContainerPrivateData.Length != 2)
-      throw new NotSupportedException("MUX packet needs its original chunk type, subtype and stream.");
-    var type = packet.ContainerPrivateData.Span[0];
-    var audio = type is 0x06 or 0x07;
-    if (type is not (0x06 or 0x07 or 0x65 or 0x70 or 0x64 or 0x6F or 0x05 or 0x04)
-        || packet.StreamIndex != (audio ? 1 : 0))
-      throw new NotSupportedException($"MUX chunk 0x{type:X2} has an unsupported type or stream.");
+    if ((uint)packet.StreamIndex >= (uint)this._streams.Count)
+      throw new NotSupportedException("MUX packet names an undeclared stream.");
+    var audio = packet.StreamIndex == 1;
+    var data = packet.Data.Span;
+    byte type;
+    if (audio) {
+      if (packet.ContainerPrivateData.Length != 2)
+        throw new NotSupportedException("MUX audio needs its original chunk type and subtype.");
+      type = packet.ContainerPrivateData.Span[0];
+      if (type is not (0x06 or 0x07))
+        throw new NotSupportedException($"MUX audio chunk 0x{type:X2} is unsupported.");
+    } else {
+      if (!packet.ContainerPrivateData.IsEmpty || data.Length < 6
+          || BinaryPrimitives.ReadUInt32LittleEndian(data[2..]) != data.Length - 6)
+        throw new InvalidDataException("MUX video needs a complete native command chunk.");
+      type = data[0];
+      if (type is not (0x65 or 0x70 or 0x64 or 0x6F or 0x05 or 0x04))
+        throw new NotSupportedException($"MUX video chunk 0x{type:X2} is unsupported.");
+    }
+
     var timestamp = audio ? this._samples : this._frame;
-    var duration = audio ? packet.Data.Length : type is 0x64 or 0x6F ? 1 : 0;
+    var duration = audio ? data.Length : type == 0x05 ? 1 : 0;
     if (packet.PresentationTimestamp != timestamp || packet.DecodeTimestamp != timestamp || packet.Duration != duration)
       throw new NotSupportedException("MUX exact-layout copy cannot change packet timestamps or durations.");
 
-    Span<byte> header = stackalloc byte[6];
-    packet.ContainerPrivateData.Span.CopyTo(header);
-    BinaryPrimitives.WriteUInt32LittleEndian(header[2..], (uint)packet.Data.Length);
-    this._output.Write(header);
-    this._output.Write(packet.Data.Span);
+    if (audio) {
+      Span<byte> header = stackalloc byte[6];
+      packet.ContainerPrivateData.Span.CopyTo(header);
+      BinaryPrimitives.WriteUInt32LittleEndian(header[2..], (uint)data.Length);
+      this._output.Write(header);
+    }
+    this._output.Write(data);
     if (audio)
       this._samples += packet.Data.Length;
     else if (type == 0x05)
