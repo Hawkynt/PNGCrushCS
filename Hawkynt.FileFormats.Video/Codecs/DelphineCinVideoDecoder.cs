@@ -96,7 +96,9 @@ public sealed class DelphineCinVideoDecoder : IVideoCodecDecoder<DelphineCinVide
         break;
       case 37:
         written = _DecodeNibbles(data, bitmap);
-        _Require(written == bitmap.Length, "complete nibble-coded picture");
+        // FFmpeg keeps whatever the reference bitmap held past a short picture, refusing only one
+        // under its default damage threshold of 95 percent.
+        _Require(written > 0 && written >= bitmap.Length - 95 * bitmap.Length / 100, "nibble-coded picture");
         break;
       case 38:
       case 39:
@@ -106,7 +108,7 @@ public sealed class DelphineCinVideoDecoder : IVideoCodecDecoder<DelphineCinVide
         throw new NotSupportedException($"Unknown Delphine CIN bitmap mode {mode}.");
     }
 
-    _Require(written >= bitmap.Length / 10 && written > 0, "bitmap data");
+    _Require(mode == 37 || (written >= bitmap.Length / 10 && written > 0), "bitmap data");
     if (mode is 34 or 36 or 39)
       for (var i = 0; i < bitmap.Length; ++i)
         bitmap[i] = unchecked((byte)(bitmap[i] + this._previous[i]));
@@ -132,7 +134,8 @@ public sealed class DelphineCinVideoDecoder : IVideoCodecDecoder<DelphineCinVide
 
   private static int _DecodeRle(ReadOnlySpan<byte> source, Span<byte> target) {
     var pos = 0;
-    while (!source.IsEmpty && pos < target.Length) {
+    // As in FFmpeg, a lone trailing byte cannot start a command and is ignored.
+    while (source.Length > 1 && pos < target.Length) {
       var control = source[0];
       source = source[1..];
       var repeat = (control & 128) != 0;
@@ -156,23 +159,29 @@ public sealed class DelphineCinVideoDecoder : IVideoCodecDecoder<DelphineCinVide
     var table = source[..15];
     source = source[15..];
     var pos = 0;
-    var nibble = 0L;
-    while (nibble < (long)source.Length * 2 && pos < target.Length) {
-      var code = _ReadNibble(source, ref nibble);
+    var at = 0;
+    // An escape in the last byte takes its operand from the byte after the packet. FFmpeg reads that
+    // byte from its zeroed input padding, and real files (INTRO.CIN) end that way, so read it as zero.
+    while (at < source.Length && pos < target.Length) {
+      int code = source[at++];
+      if (code >> 4 == 15) {
+        int next = at < source.Length ? source[at] : 0;
+        ++at;
+        target[pos++] = (byte)((code << 4) | (next >> 4));
+        code = next;
+      } else
+        target[pos++] = table[code >> 4];
+      if (pos == target.Length)
+        break;
+
+      code &= 15;
       if (code == 15) {
-        var high = _ReadNibble(source, ref nibble);
-        var low = _ReadNibble(source, ref nibble);
-        target[pos++] = (byte)((high << 4) | low);
+        target[pos++] = at < source.Length ? source[at] : (byte)0;
+        ++at;
       } else
         target[pos++] = table[code];
     }
     return pos;
-  }
-
-  private static int _ReadNibble(ReadOnlySpan<byte> source, ref long position) {
-    _Require(position < (long)source.Length * 2, "escaped nibble");
-    var value = source[(int)(position >> 1)];
-    return (position++ & 1) == 0 ? value >> 4 : value & 15;
   }
 
   private static int _DecodeLzss(ReadOnlySpan<byte> source, Span<byte> target) {
