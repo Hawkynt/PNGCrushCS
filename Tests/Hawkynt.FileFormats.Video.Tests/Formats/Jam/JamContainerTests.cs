@@ -58,6 +58,32 @@ public sealed class JamContainerTests {
     Assert.Throws<NotSupportedException>(() => JamWriter.Create([stream, new() { Index = 1, Kind = MediaStreamKind.Audio }], new()));
   }
 
+  [Test]
+  [Category("Unit")]
+  public void GivenPaletteAndThreeCodingModes_WhenDecoded_ThenRgbPicturesMatch() {
+    var file = _File();
+    var firstPalette = 32;
+    file[firstPalette + 3] = 255;
+    file[firstPalette + 7] = 255;
+    file[firstPalette + 11] = 255;
+    file[firstPalette + 12] = 11;
+    file[firstPalette + 15] = 22;
+    file[firstPalette + 18] = 33;
+    var pictures = VideoFormatRegistry.DecodeFrames(file).ToArray();
+    Assert.That(pictures, Has.Length.EqualTo(3));
+    Assert.That(pictures[0].Image.PixelData.ToArray(), Is.EqualTo(new byte[] { 255, 0, 0, 0, 255, 0, 0, 0, 255 }));
+    Assert.That(pictures[1].Image.PixelData.ToArray(), Is.EqualTo(new byte[] { 11, 0, 0, 22, 0, 0, 33, 0, 0 }));
+    Assert.That(pictures[2].Image.PixelData.ToArray(), Is.EqualTo(pictures[1].Image.PixelData.ToArray()));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void OutOfRangeCopyIsRejected() {
+    var file = _File();
+    file[^1] = 0;
+    Assert.Throws<InvalidDataException>(() => VideoFormatRegistry.DecodeFrames(file).ToArray());
+  }
+
   internal static byte[] _File() {
     using var file = new MemoryStream();
     file.Write("JAM\0"u8);
