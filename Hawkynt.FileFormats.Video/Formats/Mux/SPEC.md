@@ -25,8 +25,7 @@ Types 06/07 are unsigned 8-bit mono PCM, 65/70 are RGB palettes
 (256 triples), 64/6F are video, 05 is a two-byte frame sync,
 04 ends the movie. Video headers contain a coding byte followed by
 three 32-bit fields. Modes 0/1/4 are intra, 2/3/6 inter, and 8 is
-a separate incompletely documented codec. None is decoded here;
-all are carried opaque. A palette may be changed between pictures.
+a separate incompletely documented codec. All are demuxed; the separate decoder supports documented modes 0/1/2/3/4/6. A palette may be changed between pictures.
 No claim of independent video decoding or playback is made.
 
 ## Packet contract
@@ -38,8 +37,10 @@ Video timestamps count sync-delimited groups from zero. The playback
 initializer is retained exactly; the video time base is unknown until
 its conversion to seconds is confirmed against real files.
 Palette, sync, EOF and video chunks are exposed on stream 0 in storage
-order, distinguished by two bytes of packet ContainerPrivateData (type
-and subtype); control packets have duration zero. Video keyframe status
+order as complete native chunks (six-byte header and payload), because the
+chunk type is part of the codec command language. Audio packets expose PCM
+alone and retain the two type/subtype bytes in ContainerPrivateData. Sync
+packets have duration one; other video commands have duration zero. Video keyframe status
 is conservative: a full intra picture requires independent palette
 state, so no keyframe claim is made. Unknown chunk types are refused by
 name. The original header and index are kept in stream ContainerPrivateData.
@@ -47,6 +48,50 @@ A sequential walk rejects incomplete headers/payloads, invalid palette
 or sync lengths and absent EOF; already returned packets remain usable.
 Index offsets are checked for order and header overlap, but are not used
 to allocate or read past the actual file. Seeking is not exposed yet.
+
+## Picture decoding
+
+Independent behavioral specification derived from the wiki and corroborated
+for Prisoner of Ice by [ScummVM muxplayer.cpp](https://github.com/scummvm/scummvm/blob/master/engines/prisoner/muxplayer.cpp)
+(GPL-3.0-or-later; no source code reused). ScummVM's timing estimate uses four
+frames per audio buffer in that game; it is not established for other titles.
+Consequently no universal frame-rate conversion is asserted.
+
+The picture buffer is a row-major array of palette indices. Palette commands
+replace the 768 RGB bytes without VGA scaling; sync presents a snapshot of
+the current picture and palette. EOF does not present another picture.
+The video payload has a mode byte and three LE32 fields: output start,
+control length, colour length. Only output start zero is supported until
+the meaning of nonzero values is established. An intra picture must fill
+the canvas; inter commands may leave pixels unchanged. The first picture
+must be intra. Each declared colour byte must be consumed. Bounds errors,
+missing previous pictures and missing initial palettes are reported.
+
+The mode byte selects a control/colour stream layout:
+- 0/2: control bytes followed by colour bytes, lengths as declared.
+- 1/3: colour bytes are expanded first, then the remaining input is the
+  control stream. A nonnegative signed byte is a literal; a negative byte
+  is a backward displacement, with length 2 plus the next packed nibble.
+- 4/6: the combined control then colour buffers are expanded to the declared
+  lengths. A little-endian 32-bit word supplies 31 MSB-first command bits
+  (the low bit is a marker). A one bit denotes a literal run of 1+nibble
+  bytes; a zero denotes an unsigned backward distance byte followed by a
+  run of 2+nibble bytes. Overlapping copies are valid. Both compressed
+  and picture streams read packed nibbles high-first, retaining the low
+  nibble independently of intervening byte and bit reads.
+
+Picture control words supply 32 MSB-first bits. A prefix of zero denotes
+one literal colour. Prefix 10 denotes a run of 4+nibble (or 20+byte if
+the nibble is zero); 110 and 1110 denote runs of two and three. Intra
+prefix 1111 denotes four; inter prefix 11110 denotes four, and 11111
+skips the next control byte's worth of pixels without consuming a colour.
+An inter picture may stop once colours are exhausted. Mode 8 is refused
+by name, as are unknown modes. Limit dimensions and declared buffers
+before allocation.
+
+These rules describe a bounded decoder for the documented modes, not a
+claim that any real sample has been decoded. Fixtures exercise each mode,
+overlapping back-references, inter skips, palette snapshots and truncation.
 
 ## Restricted writing
 
@@ -73,5 +118,5 @@ writer oracle has run.
 - Given modes 0,1,2,3,4,6,8, when demuxing, then no coded bytes are lost.
 
 These are structural tests, not independent RGB/PCM oracle comparisons.
-Real sample measurements, timing conversion, decoder implementation,
+Real sample measurements, timing conversion, method 8, nonzero output start,
 viewer playback and seeking remain unverified/incomplete.
