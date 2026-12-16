@@ -6962,3 +6962,7 @@ Independent implementation from the published [FST layout](https://wiki.multimed
 ### Gremlin Digital Video
 
 Rung 1: FFmpeg `libavcodec/gdv.c` (LGPL-2.1-or-later, Konstantin Shishkov and Paul B Mahol). See [packet contract](gdv-codec-spec.md). Constructed packet tests cover palette changes, overlapping copies, end markers, scaling and malformed inputs. The explicit GDV_SAMPLES corpus fixture compares every RGB24 frame against FFmpeg, with zero tolerance, and a constructed native-film fixture exercises all documented methods. A separate encoder oracle test compares encoded representable RGB source pixels against FFmpeg. None has been executed yet. The packet encoder writes independent method 2 or 6 key pictures; supplied VGA palettes are exact and default RGB332 quantization is bounded at 18/18/42 per RGB channel. Native container support is tracked separately in #1273 (PR #1825); its writer currently requires original container headers, so fresh native mux integration remains pending.
+
+## Gremlin Digital Video (GDV) container
+
+Rung 1: FFmpeg libavformat/gdv.c (LGPL-2.1-or-later, copyright 2017 Paul B Mahol) and MultimediaWiki GDV framing. Packet-copy only; the original header and palette are preserved. Constructed packet round-trip and truncation tests are provided; real-sample and FFmpeg comparisons have not yet been run. Video coding and DPCM decoding remain separate work.

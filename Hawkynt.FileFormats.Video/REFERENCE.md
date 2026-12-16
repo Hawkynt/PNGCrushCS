@@ -13842,3 +13842,7 @@ See the [container contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Haw
 #### `NoctropolisVidContainer`
 
 Version-2 VID reader; exposes stream metadata and lazy packet enumeration via `FromBytes`, `FromSpan`, `FromFile`, `Streams`, `ReadPackets` and `Metadata`. No writer is registered. `FileFormat.Codecs.NoctropolisVidDecoder` renders indexed pictures from full, delta and partial chunks. See the [packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/NoctropolisVid/SPEC.md).
+
+### Namespace `FileFormat.Gdv`
+
+`GdvContainer` implements `IVideoContainerReader<GdvContainer>`; `GdvWriter` implements `IVideoContainerWriter<GdvWriter>` for native packet copy. See the [wire contract and limitations](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Gdv/FORMAT.md).
