@@ -10,7 +10,7 @@ namespace FileFormat.Codecs.Tests;
 public sealed class BethesdaVidVideoTests {
 
   private static MediaStreamInfo _Stream(int width = 3, int height = 2) => new() {
-    Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("BVID"),
+    Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("VID\0"),
     CodecId = "bethsoftvid", Width = width, Height = height, BitsPerPixel = 8,
   };
 
@@ -83,6 +83,8 @@ public sealed class BethesdaVidVideoTests {
     Assert.That(encoder.TryEncode(image, 42, out var packet), Is.True);
     Assert.That(packet.IsKeyFrame, Is.True);
     Assert.That(packet.PresentationTimestamp, Is.EqualTo(42));
+    Assert.That(packet.Duration, Is.EqualTo(1));
+    Assert.That(encoder.DescribeStream().TimeBase, Is.EqualTo(new Rational(185, 11111)));
     var decoder = BethesdaVidVideoDecoder.Create(encoder.DescribeStream());
     Assert.That(decoder.TryDecode(packet, out var decoded), Is.True);
     Assert.That(decoded.PixelData, Is.EqualTo(pixels));
