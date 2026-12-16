@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -77,6 +78,59 @@ public sealed class EncoderOracleTests {
       Assert.That(pixels, Is.EqualTo(expected), "Native samples, including row order and high bits, must survive.");
     } finally {
       File.Delete(file);
+    }
+  }
+
+  [Test]
+  [Category("ExternalTool")]
+  public void PmvPacketCopyMatchesNihavPictures() {
+    var tool = Environment.GetEnvironmentVariable("NA_GAME_TOOL");
+    var root = Environment.GetEnvironmentVariable("PMV_SAMPLES");
+    if (string.IsNullOrWhiteSpace(tool) || string.IsNullOrWhiteSpace(root) || !Directory.Exists(root))
+      Assert.Inconclusive("Set NA_GAME_TOOL to the NihAV executable and PMV_SAMPLES to the PMV corpus.");
+    FFmpegOracle.RequireAvailable();
+    var samples = Directory.EnumerateFiles(root!, "*", SearchOption.AllDirectories)
+      .Where(path => new[] { ".pmv", ".mmv", ".lmv" }.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase)).ToArray();
+    Assert.That(samples, Is.Not.Empty);
+    foreach (var sample in samples) {
+      var data = File.ReadAllBytes(sample);
+      Assert.That(VideoFormatRegistry.Detect(data), Is.EqualTo(VideoFormat.Pmv), sample);
+      var container = FileFormat.Pmv.PmvContainer.FromBytes(data);
+      var streams = FileFormat.Pmv.PmvContainer.Streams(container);
+      var remux = VideoIO.Mux<FileFormat.Pmv.PmvWriter>(streams, FileFormat.Pmv.PmvContainer.ReadPackets(container));
+      Assert.That(remux, Is.EqualTo(data), sample);
+      var pictures = VideoFormatRegistry.DecodeFrames(data).Select(frame => frame.Image).ToArray();
+      Assert.That(pictures, Is.Not.Empty, sample);
+      var width = pictures[0].Width;
+      var height = pictures[0].Height;
+      Assert.That(pictures.All(frame => frame.Width == width && frame.Height == height), Is.True,
+        "Variable-size oracle output requires a per-frame comparison: " + sample);
+      var copy = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".pmv");
+      var avi = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".avi");
+      try {
+        File.WriteAllBytes(copy, remux);
+        var start = new ProcessStartInfo(tool!) {
+          UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
+        };
+        foreach (var arg in new[] { "-f", "pmv", copy, avi })
+          start.ArgumentList.Add(arg);
+        using var process = Process.Start(start) ?? throw new InvalidOperationException("NihAV did not start.");
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
+        if (!process.WaitForExit(120_000)) {
+          process.Kill(entireProcessTree: true);
+          Assert.Fail("NihAV timed out: " + sample);
+        }
+        Assert.That(process.ExitCode, Is.Zero, stdout.Result + stderr.Result);
+        var (decoded, output, pixels) = FFmpegOracle.TryDecodePictures(avi, width, height, pictures.Length);
+        Assert.That(decoded, Is.True, sample + ": " + output);
+        var frameBytes = checked(width * height * 3);
+        for (var i = 0; i < pictures.Length; ++i)
+          Assert.That(pictures[i].ToRgb24(), Is.EqualTo(pixels.AsSpan(i * frameBytes, frameBytes).ToArray()), $"{sample}: frame {i}");
+      } finally {
+        File.Delete(copy);
+        File.Delete(avi);
+      }
     }
   }
 
