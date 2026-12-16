@@ -9,6 +9,8 @@ using static Hawkynt.FileFormats.Video.ContainerWriterTools;
 namespace FileFormat.Amv;
 
 /// <summary>Writes the fixed two-stream portable player AMV layout.</summary>
+// No external run has verified this writer yet; see EncoderOracleTests.
+[VerifiedBy(ConformanceOracle.None)]
 public sealed class AmvWriter : IVideoContainerWriter<AmvWriter> {
   private readonly MemoryStream _output = new();
   private readonly uint _rate;
