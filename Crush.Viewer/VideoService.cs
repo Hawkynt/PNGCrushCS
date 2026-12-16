@@ -362,8 +362,36 @@ internal static class VideoService {
     var summary = others.Count == 0
       ? $"{count} frames re-encoded{development}"
       : $"{count} frames re-encoded{development}; the {container} container would not carry the other {others.Count} stream(s)";
+    // Written alone, the video is the file's only stream and is numbered as such: a source that
+    // declares audio first (JV always does) would otherwise hand index 1 to a writer that, like
+    // AVI, numbers its streams densely from zero.
+    if (described.Index != 0) {
+      described = _AsOnlyStream(described);
+      packets = packets.Select(static p => p with { StreamIndex = 0 }).ToList();
+    }
     return (_Mux(container, fileName, [described], packets), summary);
   }
+
+  private static MediaStreamInfo _AsOnlyStream(MediaStreamInfo stream) => new() {
+    Index = 0,
+    Kind = stream.Kind,
+    Codec = stream.Codec,
+    Handler = stream.Handler,
+    CodecId = stream.CodecId,
+    TimeBase = stream.TimeBase,
+    FrameRate = stream.FrameRate,
+    DeclaredFrameCount = stream.DeclaredFrameCount,
+    Width = stream.Width,
+    Height = stream.Height,
+    BitsPerPixel = stream.BitsPerPixel,
+    SampleRate = stream.SampleRate,
+    Channels = stream.Channels,
+    BitsPerSample = stream.BitsPerSample,
+    CodecPrivateData = stream.CodecPrivateData,
+    ContainerPrivateData = stream.ContainerPrivateData,
+    Language = stream.Language,
+    Name = stream.Name,
+  };
 
   /// <summary>Writes every frame of a video as its own picture.</summary>
   internal static IReadOnlyList<ConversionResult> ExtractFrames(
