@@ -172,6 +172,22 @@ public sealed class DataEastSegaCdContainerTests {
       Is.EqualTo(record));
   }
 
+  [Test]
+  [Category("Unit")]
+  public void CobraPixelsThatLookLikeACompleteNinjaHeaderFallBackToTheRawLayout() {
+    var record = _Record(0x6000, false);
+    record[0x1040] = record[0x1041] = 1;
+    record[0x1042] = 2;
+    record[0x1043] = 3;
+    record[0x1044] = 0;
+    record[0x2000] = 0x34;
+    var container = DataEastSegaCdContainer.FromBytes(record);
+    var streams = DataEastSegaCdContainer.Streams(container);
+    Assert.That(streams[0].CodecId, Is.EqualTo("ccommand"));
+    Assert.That(VideoIO.Mux<DataEastSegaCdWriter>(streams, DataEastSegaCdContainer.ReadPackets(container)),
+      Is.EqualTo(record));
+  }
+
   [TestCase(0xc0)]
   [TestCase(0x80)]
   [Category("Unit")]

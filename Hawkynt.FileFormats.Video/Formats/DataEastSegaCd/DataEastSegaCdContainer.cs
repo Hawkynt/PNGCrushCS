@@ -50,7 +50,13 @@ public sealed class DataEastSegaCdContainer : IVideoContainerReader<DataEastSega
     return new(data, layout);
   }
 
-  internal static bool TryLayout(ReadOnlySpan<byte> data, out Layout layout, Layout? expected = null) {
+  internal static bool TryLayout(ReadOnlySpan<byte> data, out Layout layout, Layout? expected = null)
+    => _TryLayout(data, out layout, expected, allowDimensioned: true)
+      // Raw Cobra Command pixels may start with bytes that read as a Ninja dimension header; when that
+      // reading does not hold up, the record is still a candidate for the unmarked raw layout.
+      || (expected == null && _TryLayout(data, out layout, null, allowDimensioned: false));
+
+  private static bool _TryLayout(ReadOnlySpan<byte> data, out Layout layout, Layout? expected, bool allowDimensioned) {
     layout = default;
     if (data.Length < 0x5000)
       return false;
@@ -59,7 +65,7 @@ public sealed class DataEastSegaCdContainer : IVideoContainerReader<DataEastSega
     var marker = image[..8].SequenceEqual("sarc20\0\b"u8);
     var compressed = expected?.Compressed ?? marker;
     var dimensioned = expected is { } known ? known.CodecId == "ninja-bin"
-      : image[0] == 1 && image[1] == 1 && _Zero(image.Slice(4, 4));
+      : allowDimensioned && image[0] == 1 && image[1] == 1 && _Zero(image.Slice(4, 4));
     if (compressed && !marker)
       return false;
     // Do not reinterpret a damaged explicit compressed header as an unmarked Cobra record.
