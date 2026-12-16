@@ -204,6 +204,53 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void LfdVisualPreviewOpensStepsAndTranscodesButCannotBeRemuxed() {
+    using var scratch = new ScratchFolder("video-lfd-preview");
+    // A two-tick scene with one palette and a moving one-pixel sprite.
+    byte[] film = [
+      4, 0, 2, 0, 2, 0,
+      68, 69, 76, 84, 97, 99, 116, 111, 114, 0, 0, 0, 56, 0, 0, 0, 3, 0, 5, 0, 34, 0,
+      6, 0, 3, 0, 0, 0, 6, 0, 13, 0, 1, 0, 6, 0, 3, 0, 1, 0,
+      12, 0, 4, 0, 1, 0, 0, 0, 0, 0, 0, 0, 4, 0, 2, 0,
+      80, 76, 84, 84, 99, 111, 108, 111, 114, 115, 0, 0, 38, 0, 0, 0, 4, 0, 3, 0, 16, 0,
+      6, 0, 3, 0, 0, 0, 6, 0, 15, 0, 0, 0, 4, 0, 2, 0,
+    ];
+    byte[] delt = [0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 1, 0, 0];
+    byte[] palette = [1, 1, 255, 0, 0, 0];
+    static byte[] Header(string type, string name, int length) {
+      var header = new byte[16];
+      System.Text.Encoding.ASCII.GetBytes(type).CopyTo(header, 0);
+      System.Text.Encoding.ASCII.GetBytes(name).CopyTo(header, 4);
+      BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(12), length);
+      return header;
+    }
+    var entries = new[] { (Header("FILM", "scene", film.Length), film),
+      (Header("DELT", "actor", delt.Length), delt), (Header("PLTT", "colors", palette.Length), palette) };
+    using var archive = new MemoryStream();
+    archive.Write(Header("RMAP", "resource", 48));
+    foreach (var (header, _) in entries)
+      archive.Write(header);
+    foreach (var (header, data) in entries) {
+      archive.Write(header);
+      archive.Write(data);
+    }
+    var source = new FileInfo(Path.Combine(scratch.Directory.FullName, "scene.lfd"));
+    File.WriteAllBytes(source.FullName, archive.ToArray());
+    var document = VideoService.Open(source);
+    Assert.That(document, Is.Not.Null);
+    Assert.That(document!.FrameCount, Is.EqualTo(2));
+    Assert.That(document.FramesPerSecond, Is.EqualTo(10));
+    Assert.That(document.Frame(1)!.PixelData[1], Is.EqualTo(1));
+    Assert.That(document.Frame(0)!.PixelData[0], Is.EqualTo(1));
+    var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "scene.avi"));
+    Assert.That(VideoService.Convert(source, VideoFormat.Avi, null, avi, false).Succeeded, Is.False);
+    var result = VideoService.Convert(source, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), avi, false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(avi), Is.EqualTo(document.AllFrames().Select(f => f.ToRgb24()).ToList()));
+    Assert.That(VideoService.WritableContainers.Select(c => c.Format), Does.Not.Contain(VideoFormat.Lfd));
+  }
+
+  [Test]
   public void AVideoOpensWithOneFramePerPictureAndItsOwnFrameRate() {
     using var scratch = new ScratchFolder("video-open");
     var (file, pictures) = _Film(scratch.Directory, "clip.avi");
