@@ -1,0 +1,65 @@
+# Dark Forces LFD film resources
+
+Issue #1311. LFD is a Landru resource archive, not a multiplex of finished
+pictures and samples. The issue explicitly specifies read-only support.
+
+## Binary layout
+
+All numbers are little endian. Each resource header is 16 bytes: four-byte
+type, eight-byte ASCII name (NUL padded), unsigned 32-bit payload length.
+The first header has type RMAP; its payload is a sequence of resource headers
+(no payloads). The corresponding complete resources follow in directory order
+with the same headers and payload lengths, without alignment padding.
+
+The reader validates the map size, matching headers, payload boundaries and
+end of file. A film archive contains at least one FILM entry. Detection checks
+RMAP and a plausible directory size and FILM entry within the available probe
+prefix; opening performs the full check. Non-film LFDs are not video.
+Every resource, including unknown types, is exposed in storage order as its
+own named stream and one opaque payload packet. FILM represents scripted video,
+ANIM/DELT/PLTT are dependent data assets, VOIC is audio, GMID is MIDI data.
+FourCCs are preserved verbatim; LFD sprite ANIM must not select the unrelated
+IFF ANIM decoder. No timestamps, dimensions or keyframes are manufactured.
+The directory provides direct access to an individual resource.
+
+## FILM script
+
+The six-byte FILM prefix contains a 16-bit version/magic (4), a 16-bit
+duration in ticks and a 16-bit object count excluding END. An object starts
+with a type and name (4 + 8 bytes), a 32-bit total length, then three
+16-bit fields: object type, command count and command bytes. Each command
+has a 16-bit total size (including its four-byte header), a 16-bit opcode and
+zero or more 16-bit operands. TIME (3) and LAYER (6) carry a tick or a layer
+respectively. Commands and operands, including unknown opcodes, are retained
+in the opaque FILM payload; parsing and execution are distinct tasks.
+
+## Behaviour and limits
+
+- Given a valid map with FILM and other resources, when opened, then every
+  named resource is enumerated and its bytes can be retrieved without copying.
+- Given a damaged map, mismatched header or truncated payload, when opened,
+  then it fails with InvalidDataException; no allocation based on an unchecked
+  payload length.
+- Given an archive without FILM or a zeroed signature, when probed, then it
+  is not identified as a film.
+- Given an LFD stream, when decoding is requested, then it must not be sent
+  to the IFF ANIM decoder. Full Landru execution, sprite rendering, palette
+  transitions, audio mixing, CUST/iMuse and external CUTSCENE.LST/JEDISFX.LFD
+  dependencies are not provided by resource demuxing. Playback and conversion
+  remain incomplete. No writer is planned per the explicit issue scope.
+
+## Evidence
+
+- [MultimediaWiki LFD](https://wiki.multimedia.cx/index.php/Star_Wars_Dark_Forces_LFD)
+- [DF Specs FILM](https://darkforces.reviews/database/specs/film-lfd-resources-flm-files/)
+- [DF Specs DELT](https://df-21.net/documentation/DFSPECS/s_delt.htm)
+- [XLEngine film reference](https://github.com/Mindwerks/XLEngine/blob/20e105a95919d7eaaa1f57fb6b7c821b45acd9ab/movieplayback/LFD_Film.cpp)
+  and [MIT license](https://github.com/Mindwerks/XLEngine/blob/master/LICENSE):
+  upstream license differs from the issue's classification; its player is
+  incomplete (sound disabled and animation exceptions). No code copied.
+- [The Force Engine](https://github.com/TheForceEngine/TheForceEngine) is GPL;
+  do not port its implementation.
+- [Playable demo downloads](https://www.dosgamesarchive.com/download/star-wars-dark-forces/)
+  are a candidate corpus, advertised as containing two cutscenes. No extracted
+  archive or DOSBox frame capture has been verified here. Synthetic tests
+  establish layout handling only, not playback fidelity.
