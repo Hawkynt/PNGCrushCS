@@ -965,6 +965,58 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  [Test]
+  [Category("ExternalTool")]
+  public void HighlanderFmvWriterRoundTripsThroughNihav() {
+    var tool = Environment.GetEnvironmentVariable("NA_GAME_TOOL");
+    if (string.IsNullOrWhiteSpace(tool))
+      Assert.Inconclusive("Set NA_GAME_TOOL to an executable na_game_tool with hl-fmv support.");
+    FFmpegOracle.RequireAvailable();
+
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("HLFM"),
+      Width = 320, Height = 240, TimeBase = new(2, 25), FrameRate = new(25, 2),
+    };
+    var audio = new MediaStreamInfo {
+      Index = 1, Kind = MediaStreamKind.Audio, Codec = new CodecTag(1),
+      SampleRate = 22050, Channels = 1, BitsPerSample = 8, TimeBase = new(1, 22050),
+    };
+    var pcm = Enumerable.Range(0, 3528).Select(i => (byte)i).ToArray();
+    var data = VideoFormatRegistry.Mux(VideoFormat.HighlanderFmv, [stream, audio], [
+      new CodedPacket(0, FileFormat.HighlanderFmv.Tests.HighlanderFmvVideoTests.SolidFrame(1), 0, 0, 1, true),
+      new CodedPacket(1, pcm, 0, 0, pcm.Length, true),
+      new CodedPacket(0, FileFormat.HighlanderFmv.Tests.HighlanderFmvVideoTests.SolidFrame(2), 1, 1, 1, true),
+    ]);
+    var directory = Directory.CreateTempSubdirectory("highlander-fmv");
+    try {
+      var input = Path.Combine(directory.FullName, "clip.fmv");
+      var output = Path.Combine(directory.FullName, "clip.avi");
+      File.WriteAllBytes(input, data);
+      var start = new System.Diagnostics.ProcessStartInfo(tool!) { UseShellExecute = false };
+      foreach (var argument in new[] { "-f", "hl-fmv", input, output })
+        start.ArgumentList.Add(argument);
+      using var process = System.Diagnostics.Process.Start(start)!;
+      if (!process.WaitForExit(60000)) {
+        process.Kill(entireProcessTree: true);
+        Assert.Fail("na_game_tool timed out.");
+      }
+      Assert.That(process.ExitCode, Is.Zero);
+      var (decoded, diagnostic, pixels) = FFmpegOracle.TryDecodePictures(output, 320, 240, 2);
+      Assert.That(decoded, Is.True, diagnostic);
+      var expected = new byte[320 * 240 * 3 * 2];
+      for (var i = 0; i < 320 * 240; ++i) {
+        expected[i * 3 + 2] = 130;
+        expected[320 * 240 * 3 + i * 3 + 1] = 130;
+      }
+      Assert.That(pixels, Is.EqualTo(expected));
+      var avi = File.ReadAllBytes(output);
+      var audioIndex = VideoFormatRegistry.ReadStreams(avi).Single(s => s.Kind == MediaStreamKind.Audio).Index;
+      Assert.That(VideoFormatRegistry.ReadPackets(avi, audioIndex).SelectMany(p => p.Data.ToArray()), Is.EqualTo(pcm));
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
   [TestCase(8, 3, "bayer_gbrg8")]
