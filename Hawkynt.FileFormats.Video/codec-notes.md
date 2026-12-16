@@ -6123,3 +6123,7 @@ Container-only support reuses the MOV atom and sample-table reader. The April 20
 ## Amuse Graphics Movie (AGM0–AGM7)
 
 Source: FFmpeg's LGPL-2.1-or-later AGM decoder (Paul B Mahol) and JPEG Annex K quantization tables. See [the packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Agm/SPEC.md) and attribution beside the implementation. The existing integer simple IDCT and zigzag scan are reused. The legacy AGM0/AGM1 Huffman wrapper has no implementation in the reference and is refused. AGM4 is written as independent lossless BGR24 key pictures. Constructed vectors cover raw, DCT bias, cropping, inter reference state and invalid input; the encoder oracle compares AVI-decoded BGR bytes with FFmpeg. Vendor-produced corpus and full variant interoperability remain unmeasured.
+
+### Infocom/Activision PMV
+
+Rung 2: ScummVM MADE (GPL-3.0-or-later) and rtztool (no license identified), wire facts only; MultimediaWiki corroborates framing. See [PMV specification](Formats/Pmv/SPEC.md). Nine accessible samples are indexed by dexvert; no sample bytes or NihAV outputs were verified. Constructed packet tests are not independent oracle evidence. Video/audio decoding and arbitrary encoding remain outstanding.
