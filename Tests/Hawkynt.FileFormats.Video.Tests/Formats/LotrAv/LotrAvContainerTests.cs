@@ -77,6 +77,39 @@ public sealed class LotrAvContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void GivenRawAndReferencePictures_WhenDecoded_ThenAllPixelsMatch() {
+    var container = LotrAvContainer.FromBytes(Fixture());
+    var decoder = VideoFormatRegistry.CreateDecoder(LotrAvContainer.Streams(container)[0]);
+    var packets = LotrAvContainer.ReadPackets(container, 0).ToArray();
+    Assert.That(decoder.TryDecode(packets[0], out var first), Is.True);
+    Assert.That(first.PixelData, Is.All.EqualTo(1));
+    Assert.That(first.ToRgb24().Take(3), Is.EqualTo(new byte[] { 252, 0, 0 }));
+    Assert.That(decoder.TryDecode(packets[1], out var second), Is.True);
+    Assert.That(second.PixelData, Is.EqualTo(first.PixelData));
+
+    // An out-of-bounds reference must fail without modifying the already returned picture.
+    var malformed = new byte[1008];
+    malformed[0] = 254;
+    malformed[1] = 255;
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new CodedPacket(0, malformed, 2), out _));
+    Assert.That(first.PixelData, Is.All.EqualTo(1));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenCurrentFrameReference_WhenDecoded_ThenRawTilesAreInstalledFirst() {
+    var container = LotrAvContainer.FromBytes(Fixture());
+    var decoder = VideoFormatRegistry.CreateDecoder(LotrAvContainer.Streams(container)[0]);
+    var packet = new byte[1008 + 64];
+    // Every descriptor refers to the current frame at (0,0), except the first tile, which is raw.
+    packet[0] = packet[1] = 255;
+    packet.AsSpan(1008).Fill(17);
+    Assert.That(decoder.TryDecode(new CodedPacket(0, packet, 0), out var frame), Is.True);
+    Assert.That(frame.PixelData, Is.All.EqualTo(17));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void GivenWrongPacketOrderOrSize_WhenMuxing_ThenReject() {
     var container = LotrAvContainer.FromBytes(Fixture());
     var writer = LotrAvWriter.Create(LotrAvContainer.Streams(container), VideoMetadata.Empty);
