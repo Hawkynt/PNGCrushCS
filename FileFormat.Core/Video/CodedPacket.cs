@@ -42,6 +42,10 @@ public readonly record struct CodedPacket(
   IReadOnlyList<int>? FragmentOffsets = null,
   ReadOnlyMemory<byte> ContainerPrivateData = default) {
 
+  /// <summary>Packet-local codec configuration or side data, such as a palette update.</summary>
+  /// <remarks>Separate from container framing so the decoder need not know the originating container.</remarks>
+  public ReadOnlyMemory<byte> CodecPrivateData { get; init; }
+
   /// <summary>
   /// Where each piece this was carried in begins, with a single piece at nought where the container
   /// cut none.

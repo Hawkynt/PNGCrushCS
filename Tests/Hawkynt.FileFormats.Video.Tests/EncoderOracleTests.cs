@@ -1190,6 +1190,120 @@ public sealed class EncoderOracleTests {
     }
   }
 
+
+  [TestCase("gameover.m95")]
+  [TestCase("trade.m95")]
+  [TestCase("tunnel2.m95")]
+  [TestCase("virgin.m95")]
+  [TestCase("xatrix.m95")]
+  [Category("ExternalTool")]
+  public void M95OriginalBlockRemuxSurvivesNihavPlayback(string name) {
+    var executable = Environment.GetEnvironmentVariable("M95_NA_GAME_TOOL");
+    var samples = Environment.GetEnvironmentVariable("M95_SAMPLE_DIRECTORY");
+    if (string.IsNullOrWhiteSpace(executable) || string.IsNullOrWhiteSpace(samples))
+      Assert.Inconclusive("Set M95_NA_GAME_TOOL and M95_SAMPLE_DIRECTORY to run the independent M95 oracle.");
+
+    var source = Path.Combine(samples!, name);
+    if (!File.Exists(source))
+      Assert.Inconclusive($"M95 corpus sample not found: {source}");
+
+    var directory = Directory.CreateTempSubdirectory("m95-oracle");
+    try {
+      var original = FileFormat.M95.M95Container.FromFile(new FileInfo(source));
+      var streams = FileFormat.M95.M95Container.Streams(original);
+      var remux = Path.Combine(directory.FullName, name);
+      File.WriteAllBytes(remux, VideoIO.Mux<FileFormat.M95.M95Writer>(streams,
+        FileFormat.M95.M95Container.ReadPackets(original)));
+      var first = Path.Combine(directory.FullName, "original.avi");
+      var second = Path.Combine(directory.FullName, "remux.avi");
+      _ConvertM95(executable!, source, first);
+      _ConvertM95(executable!, remux, second);
+
+      var a = AviContainer.FromFile(new FileInfo(first));
+      var b = AviContainer.FromFile(new FileInfo(second));
+      var originalStreams = AviContainer.Streams(a);
+      var remuxStreams = AviContainer.Streams(b);
+
+      var sourceVideo = streams.Single(s => s.Kind == MediaStreamKind.Video);
+      var oracleVideo = originalStreams.Single(s => s.Kind == MediaStreamKind.Video);
+      Assert.That((sourceVideo.Width, sourceVideo.Height), Is.EqualTo((oracleVideo.Width, oracleVideo.Height)));
+      var count = checked((int)sourceVideo.DeclaredFrameCount!.Value);
+      Assert.That(AviContainer.ReadPackets(a, oracleVideo.Index).Count(), Is.EqualTo(count));
+      FFmpegOracle.RequireAvailable(); // only expands the already decoded NihAV AVI into RGB24
+      var (decoded, diagnostic, pixels) = FFmpegOracle.TryDecodePictures(first, sourceVideo.Width, sourceVideo.Height, count);
+      Assert.That(decoded, Is.True, diagnostic);
+      var frameBytes = checked(sourceVideo.Width * sourceVideo.Height * 3);
+      var frameIndex = 0;
+      foreach (var frame in VideoIO.DecodeStream<FileFormat.M95.M95Container, FileFormat.Codecs.M95VideoDecoder>(original, sourceVideo)) {
+        Assert.That(frameIndex, Is.LessThan(count), "Extra M95 decoded frame.");
+        Assert.That(frame.Image.ToRgb24().AsSpan().SequenceEqual(pixels.AsSpan(frameIndex * frameBytes, frameBytes)),
+          Is.True, $"M95 decoded picture {frameIndex} differs from NihAV RGB24.");
+        ++frameIndex;
+      }
+      Assert.That(frameIndex, Is.EqualTo(count));
+
+      var sourceAudio = streams.SingleOrDefault(s => s.Kind == MediaStreamKind.Audio);
+      var oracleAudio = originalStreams.SingleOrDefault(s => s.Kind == MediaStreamKind.Audio);
+      Assert.That(sourceAudio == null, Is.EqualTo(oracleAudio == null));
+      if (sourceAudio != null && oracleAudio != null) {
+        Assert.That((sourceAudio.SampleRate, sourceAudio.Channels), Is.EqualTo((oracleAudio.SampleRate, oracleAudio.Channels)));
+        Assert.That(_M95Pcm16(sourceAudio, FileFormat.M95.M95Container.ReadPackets(original, sourceAudio.Index)),
+          Is.EqualTo(_M95Pcm16(oracleAudio, AviContainer.ReadPackets(a, oracleAudio.Index))));
+      }
+
+      Assert.That(remuxStreams.Select(s => (s.Kind, s.Codec, s.Width, s.Height, s.SampleRate, s.Channels, s.BitsPerSample)),
+        Is.EqualTo(originalStreams.Select(s => (s.Kind, s.Codec, s.Width, s.Height, s.SampleRate, s.Channels, s.BitsPerSample))));
+      foreach (var stream in originalStreams) {
+        using var expected = AviContainer.ReadPackets(a, stream.Index).GetEnumerator();
+        using var actual = AviContainer.ReadPackets(b, stream.Index).GetEnumerator();
+        var ordinal = 0;
+        while (expected.MoveNext()) {
+          Assert.That(actual.MoveNext(), Is.True, $"Missing oracle output packet {ordinal} on stream {stream.Index}.");
+          Assert.That(actual.Current.Data.ToArray(), Is.EqualTo(expected.Current.Data.ToArray()),
+            $"Oracle output packet {ordinal++} on stream {stream.Index} changed.");
+        }
+        Assert.That(actual.MoveNext(), Is.False, $"Extra oracle output packet on stream {stream.Index}.");
+      }
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
+  private static IEnumerable<short> _M95Pcm16(MediaStreamInfo stream, IEnumerable<CodedPacket> packets) {
+    if (stream.Codec.Value != 1 || stream.BitsPerSample is not (8 or 16))
+      throw new NotSupportedException($"M95 oracle PCM comparison needs WAVE PCM8 or PCM16, not {stream.Codec}/{stream.BitsPerSample}.");
+    foreach (var packet in packets) {
+      if (stream.BitsPerSample == 8) {
+        for (var i = 0; i < packet.Data.Length; ++i)
+          yield return (short)((packet.Data.Span[i] - 128) << 8);
+      } else {
+        if ((packet.Data.Length & 1) != 0)
+          throw new InvalidDataException("M95 oracle PCM packet has a partial 16-bit sample.");
+        for (var i = 0; i < packet.Data.Length; i += 2)
+          yield return System.Buffers.Binary.BinaryPrimitives.ReadInt16LittleEndian(packet.Data.Span[i..]);
+      }
+    }
+  }
+
+  private static void _ConvertM95(string executable, string source, string destination) {
+    var start = new System.Diagnostics.ProcessStartInfo(executable) {
+      UseShellExecute = false,
+      CreateNoWindow = true,
+    };
+    foreach (var argument in new[] { "-f", "m95", source, destination })
+      start.ArgumentList.Add(argument);
+
+    using var process = System.Diagnostics.Process.Start(start)
+      ?? throw new InvalidOperationException("Could not start NihAV Game Tool.");
+    if (!process.WaitForExit(120000)) {
+      process.Kill(entireProcessTree: true);
+      process.WaitForExit();
+      Assert.Fail("NihAV M95 oracle timed out.");
+    }
+    Assert.That(process.ExitCode, Is.Zero, "NihAV M95 conversion failed.");
+    Assert.That(File.Exists(destination), Is.True, "NihAV did not write the expected AVI.");
+  }
+
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
   [TestCase(8, 3, "bayer_gbrg8")]

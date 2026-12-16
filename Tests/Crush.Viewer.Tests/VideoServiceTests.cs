@@ -1424,6 +1424,47 @@ public sealed class VideoServiceTests {
     Assert.That(_Frames(avi), Is.EqualTo(expected));
   }
 
+
+  [Test]
+  public void M95OpensStepsRemuxesAndConvertsInViewer() {
+    using var scratch = new ScratchFolder("m95-video");
+    var bytes = new byte[4096 + 2048];
+    bytes[0] = 2;
+    bytes[2] = 1;
+    bytes[3] = 2;
+    var block = bytes.AsSpan(4096);
+    const int first = 92, second = first + 546, palette = second + 482;
+    BinaryPrimitives.WriteUInt32LittleEndian(block, first);
+    BinaryPrimitives.WriteUInt32LittleEndian(block[4..], second);
+    BinaryPrimitives.WriteUInt32LittleEndian(block[80..], palette);
+    block[first + 2] = 0xef;
+    block.Slice(first + 3, 64).Fill(1);
+    block.Slice(first + 67, 479).Fill(0xee);
+    block[second + 2] = 0xe3;
+    block.Slice(second + 3, 479).Fill(0xee);
+    block[palette + 4] = 17;
+    block[palette + 5] = 23;
+    block[palette + 6] = 99;
+
+    var source = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.m95"));
+    File.WriteAllBytes(source.FullName, bytes);
+    var opened = VideoService.Open(source);
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened!.FrameCount, Is.EqualTo(2));
+    var last = opened.Frame(1)!.ToRgb24();
+    Assert.That(last.Take(3), Is.EqualTo(new byte[] { 99, 23, 17 }));
+    Assert.That(opened.Frame(0)!.ToRgb24(), Is.EqualTo(last));
+
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.m95"));
+    var remux = VideoService.Convert(source, VideoFormat.M95, null, copy, overwrite: false);
+    Assert.That(remux.Succeeded, Is.True, remux.Message);
+    Assert.That(File.ReadAllBytes(copy.FullName), Is.EqualTo(bytes));
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.avi"));
+    var transcode = VideoService.Convert(source, VideoFormat.Avi, CodecTag.FromCharacters("HFYU"), target, overwrite: false);
+    Assert.That(transcode.Succeeded, Is.True, transcode.Message);
+    Assert.That(_Frames(target), Is.EqualTo(new[] { last, last }));
+  }
+
   [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
