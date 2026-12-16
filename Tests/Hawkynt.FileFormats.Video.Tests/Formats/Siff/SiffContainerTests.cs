@@ -1,0 +1,109 @@
+using System;
+using System.Buffers.Binary;
+using System.IO;
+using System.Linq;
+using FileFormat.Core;
+using FileFormat.Siff;
+
+namespace Hawkynt.FileFormats.Video.Tests.Formats.Siff;
+
+[TestFixture]
+public sealed class SiffContainerTests {
+  [TestCase(1, 8)]
+  [TestCase(2, 16)]
+  [Category("Unit")]
+  public void VbvHeaderAndInterleavedPacketsArePreserved(int version, int depth) {
+    var file = _Vb(version);
+    var container = SiffContainer.FromBytes(file);
+    var streams = SiffContainer.Streams(container);
+    var packets = SiffContainer.ReadPackets(container).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(VideoFormatRegistry.Detect(file), Is.EqualTo(VideoFormat.Siff));
+      Assert.That(streams.Count, Is.EqualTo(2));
+      Assert.That(streams[0].BitsPerPixel, Is.EqualTo(depth));
+      Assert.That(streams[0].TimeBase, Is.EqualTo(new Rational(1, 12)));
+      Assert.That(streams[1].SampleRate, Is.EqualTo(8000));
+      Assert.That(packets.Select(p => p.StreamIndex), Is.EqualTo(new[] { 1, 0, 0 }));
+      Assert.That(packets[0].Data.ToArray(), Is.EqualTo(new byte[] { 0x80, 0x81 }));
+      Assert.That(packets[0].Duration, Is.EqualTo(2));
+      Assert.That(packets[1].Data.ToArray(), Is.EqualTo(new byte[] { 13, 0, 1, 0, 2, 0, 6, 0, 0, 0, 0x80, 1 }));
+      Assert.That(packets[1].IsKeyFrame, Is.True);
+      Assert.That(packets[2].PresentationTimestamp, Is.EqualTo(1));
+      Assert.That(packets[2].IsKeyFrame, Is.False);
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void TruncatedFrameDoesNotHideEarlierCompleteFrames() {
+    var file = _Vb(1);
+    var container = SiffContainer.FromBytes(file[..^1]);
+    using var packets = SiffContainer.ReadPackets(container).GetEnumerator();
+    Assert.That(packets.MoveNext(), Is.True);
+    Assert.That(packets.MoveNext(), Is.True);
+    Assert.Throws<InvalidDataException>(() => packets.MoveNext());
+    file[0] ^= 1;
+    Assert.That(SiffContainer.MatchesSignature(file), Is.Not.EqualTo(true));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void SoundHeaderAndPackedPcmArePreserved() {
+    var header = new byte[] { 2, 0, 0, 0, 0x40, 0x1F, 12, 0 };
+    var file = _File("SOUNSHDR"u8, header, [0xAB, 0xCD, 0xEF]);
+    var container = SiffContainer.FromBytes(file);
+    var stream = SiffContainer.Streams(container).Single();
+    var packet = SiffContainer.ReadPackets(container).Single();
+    Assert.Multiple(() => {
+      Assert.That(stream.Kind, Is.EqualTo(MediaStreamKind.Audio));
+      Assert.That(stream.BitsPerSample, Is.EqualTo(12));
+      Assert.That(stream.Channels, Is.EqualTo(1));
+      Assert.That(packet.Data.ToArray(), Is.EqualTo(new byte[] { 0xAB, 0xCD, 0xEF }));
+      Assert.That(packet.Duration, Is.EqualTo(2));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void FcpFramesKeepPaletteAndMotionPayload() {
+    var header = new byte[16];
+    BinaryPrimitives.WriteUInt16LittleEndian(header, 0x2000);
+    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(2), 4);
+    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(4), 4);
+    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(6), 1);
+    byte[] frame = [0, 0, 1, 0, 1, 0, 0, 0, 255, 0, 0, 1, 0, 2, 0, 0x80, 0];
+    var body = new byte[frame.Length + 2];
+    BinaryPrimitives.WriteUInt16LittleEndian(body, (ushort)body.Length);
+    frame.CopyTo(body, 2);
+    var file = _File("FCPKFCHD"u8, header, body);
+    var container = SiffContainer.FromBytes(file);
+    Assert.That(SiffContainer.ReadPackets(container).Single().Data.ToArray(), Is.EqualTo(frame));
+  }
+
+  private static byte[] _Vb(int version) {
+    var header = new byte[32];
+    BinaryPrimitives.WriteUInt16LittleEndian(header, (ushort)version);
+    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(2), 4);
+    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(4), 4);
+    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(10), 2);
+    header[12] = 8;
+    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(14), 8000);
+    return _File("VBV1VBHD"u8, header,
+      [22, 0, 0, 0, 13, 0, 1, 0, 2, 0, 6, 0, 0, 0, 0x80, 0x81, 6, 0, 0, 0, 0x80, 1,
+       6, 0, 0, 0, 0, 0]);
+  }
+
+  private static byte[] _File(ReadOnlySpan<byte> type, byte[] header, byte[] body) {
+    var result = new byte[28 + header.Length + body.Length];
+    "SIFF"u8.CopyTo(result);
+    BinaryPrimitives.WriteUInt32BigEndian(result.AsSpan(4), (uint)(result.Length - 8));
+    type.CopyTo(result.AsSpan(8));
+    BinaryPrimitives.WriteUInt32BigEndian(result.AsSpan(16), (uint)header.Length);
+    header.CopyTo(result, 20);
+    var at = 20 + header.Length;
+    "BODY"u8.CopyTo(result.AsSpan(at));
+    BinaryPrimitives.WriteUInt32BigEndian(result.AsSpan(at + 4), (uint)body.Length);
+    body.CopyTo(result, at + 8);
+    return result;
+  }
+}
