@@ -11119,3 +11119,8 @@ Writes coded packets into one container and returns the finished file.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
+
+
+### Little Big Adventure FLA wire reference
+
+[FLA V1.3 specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Fla/SPEC.md): `FileFormat.Fla.FlaContainer` and `FlaWriter` provide packet demux and packet-copy mux. External audio references and game events are kept opaque; decoding and new picture encoding are not provided.
