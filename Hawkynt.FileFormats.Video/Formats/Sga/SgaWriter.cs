@@ -52,6 +52,20 @@ public sealed class SgaWriter : IVideoContainerWriter<SgaWriter> {
   private static byte _Branch(MediaStreamInfo stream)
     => stream.ContainerPrivateData.IsEmpty ? (byte)0 : stream.ContainerPrivateData.Span[0];
 
+  // Without audio SGA video always plays at 15 frames a second. A declared rate is accepted when its
+  // frame lasts 1/15 s to within a millisecond, which takes in FLIC's whole-millisecond delays (66 and
+  // 67 ms). A time base that is not itself that frame duration is then only a tick unit.
+  private static bool _FitsFifteenFps(MediaStreamInfo stream) {
+    var rate = stream.FrameRate;
+    if (rate.IsKnown)
+      return _IsFifteenthOfASecond(rate.Denominator, rate.Numerator);
+    return !stream.TimeBase.IsKnown || _IsFifteenthOfASecond(stream.TimeBase.Numerator, stream.TimeBase.Denominator);
+  }
+
+  // |seconds / unit - 1/15| <= 1/1000, in exact integer arithmetic.
+  private static bool _IsFifteenthOfASecond(long seconds, long unit)
+    => seconds > 0 && unit > 0 && Int128.Abs((Int128)seconds * 15 - unit) * 1000 <= (Int128)unit * 15;
+
   public static string PrimaryExtension => SgaContainer.PrimaryExtension;
   public static string[] FileExtensions => SgaContainer.FileExtensions;
 
@@ -114,10 +128,12 @@ public sealed class SgaWriter : IVideoContainerWriter<SgaWriter> {
     var actual = SgaContainer.Streams(SgaContainer.FromBytes(bytes));
     if (actual.Count != this._streams.Count)
       throw new InvalidDataException("SGA output stream discovery differs from the declared streams.");
+    var silent = actual.All(static s => s.Kind != MediaStreamKind.Audio);
     for (var i = 0; i < actual.Count; ++i) {
       var expected = this._streams[i];
-      if (expected.TimeBase.IsKnown && !expected.TimeBase.Equals(actual[i].TimeBase)
-          || expected.FrameRate.IsKnown && !expected.FrameRate.Equals(actual[i].FrameRate))
+      if (silent && expected.Kind == MediaStreamKind.Video ? !_FitsFifteenFps(expected)
+          : expected.TimeBase.IsKnown && !expected.TimeBase.Equals(actual[i].TimeBase)
+            || expected.FrameRate.IsKnown && !expected.FrameRate.Equals(actual[i].FrameRate))
         throw new NotSupportedException("SGA cannot represent the declared stream time base or frame rate.");
     }
 

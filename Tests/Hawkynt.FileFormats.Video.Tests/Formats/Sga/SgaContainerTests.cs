@@ -216,4 +216,24 @@ public sealed class SgaContainerTests {
     var packet = SgaContainer.ReadPackets(SgaContainer.FromBytes(chunk)).Single();
     Assert.That(packet.IsKeyFrame, Is.EqualTo(key));
   }
+
+  [TestCase(1L, 1000L, 1000L, 66L, true)]
+  [TestCase(1L, 1000L, 1000L, 67L, true)]
+  [TestCase(1L, 15L, 15L, 1L, true)]
+  [TestCase(1L, 10L, 10L, 1L, false)]
+  [TestCase(1L, 25L, 25L, 1L, false)]
+  [TestCase(1L, 1000L, 1000L, 68L, false)]
+  [Category("Unit")]
+  public void SilentVideoAcceptsOnlyRatesWithinAMillisecondOfFifteenFps(long tbNum, long tbDen, long fpsNum, long fpsDen, bool accepted) {
+    var packet = SgaContainer.ReadPackets(SgaContainer.FromBytes(_Chunk(0xC1, 32))).Single();
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("SGA "), Width = 16, Height = 24,
+      TimeBase = new Rational(tbNum, tbDen), FrameRate = new Rational(fpsNum, fpsDen),
+    };
+    if (accepted)
+      Assert.That(VideoIO.Mux<SgaWriter>([stream], [packet]), Is.EqualTo(packet.Data.ToArray()));
+    else
+      Assert.That(Assert.Throws<NotSupportedException>(() => VideoIO.Mux<SgaWriter>([stream], [packet]))!.Message,
+        Does.Contain("time base or frame rate"));
+  }
 }
