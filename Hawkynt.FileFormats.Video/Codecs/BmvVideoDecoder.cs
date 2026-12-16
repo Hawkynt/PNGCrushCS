@@ -182,12 +182,15 @@ public sealed class BmvVideoDecoder : IVideoCodecDecoder<BmvVideoDecoder> {
       throw new InvalidDataException("BMV run code is too long.");
     }
 
+    // Backward, the reference decoder steps the cursor back by the run length and copies from
+    // there, so the literal ends just before the byte the cursor stood on and the next code is
+    // read from the lowest literal byte.
     public ReadOnlySpan<byte> ReadLiteral(int length) {
-      var start = this._forward ? this._cursor : this._cursor - length + 1;
+      var start = this._forward ? this._cursor : this._cursor - length;
       if (start < 0 || start > this._data.Length - length)
         throw new InvalidDataException("Truncated BMV literal run.");
 
-      this._cursor += this._forward ? length : -length;
+      this._cursor = this._forward ? start + length : start;
       return this._data.Slice(start, length);
     }
   }

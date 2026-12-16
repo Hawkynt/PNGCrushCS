@@ -48,13 +48,16 @@ public sealed class BmvVideoCodecTests {
     pixels[0] = 17;
     pixels[1] = 29;
     pixels[^1] = 71;
-    // Keep a leading padding byte, as required by the reference decoder's reverse literal bound.
+    // The reference decoder copies a reverse literal from the bytes before its cursor, so the
+    // byte the cursor stands on (pixels[^1]) is skipped and the leading byte lands in the guard row.
     byte[] data = [6, 0xFF, 0xFF, 0, .. pixels, 8, 18, 1, 0, 3];
     Assert.That(decoder.TryDecode(new(0, data), out var frame), Is.True);
     Assert.Multiple(() => {
-      Assert.That(frame.PixelData[0], Is.EqualTo(29));
-      Assert.That(frame.PixelData[^2], Is.EqualTo(71));
+      Assert.That(frame.PixelData[0], Is.EqualTo(17));
+      Assert.That(frame.PixelData[1], Is.EqualTo(29));
+      Assert.That(frame.PixelData[^2], Is.Zero);
       Assert.That(frame.PixelData[^1], Is.Zero);
+      Assert.That(frame.PixelData, Has.None.EqualTo(71));
     });
   }
 
