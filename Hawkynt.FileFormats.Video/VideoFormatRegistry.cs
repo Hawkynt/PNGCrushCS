@@ -211,6 +211,9 @@ public static class VideoFormatRegistry {
     var header = data.Length > _HEADER_READ_SIZE ? data[.._HEADER_READ_SIZE] : data;
 
     foreach (var entry in _detectionOrder) {
+      // CD+G has only a weak packet pattern; check it after strong headers and trailers.
+      if (entry.Format == VideoFormat.Cdg)
+        continue;
       if (entry.MatchesSignature != null) {
         // The container's own opinion outranks the attribute: RIFF alone does not tell an AVI from a
         // WAVE or a WebP, and only the container knows which further bytes decide it.
@@ -240,6 +243,9 @@ public static class VideoFormatRegistry {
     if (FileFormat.DataEastSegaCd.DataEastSegaCdContainer.MatchesFile(data.Span, data.Length))
       return VideoFormat.DataEastSegaCd;
 
+    if (FileFormat.Cdg.CdgContainer.MatchesSignature(data.Span) == true)
+      return VideoFormat.Cdg;
+
     return FileFormat.Haf.HafContainer.MatchesFile(data.Span) ? VideoFormat.Haf : VideoFormat.Unknown;
   }
 
@@ -264,6 +270,8 @@ public static class VideoFormatRegistry {
       return VideoFormat.Avx;
 
     var detected = Detect(header);
+    if (detected == VideoFormat.Cdg)
+      detected = VideoFormat.Unknown; // The prefix alone cannot establish the full packet pattern.
     // BRAW is a specialised QuickTime container whose distinguishing sample description
     // may follow an arbitrarily large media atom. Seek over the payload, not through it.
     if (detected is VideoFormat.Mp4 or VideoFormat.Unknown
@@ -307,6 +315,11 @@ public static class VideoFormatRegistry {
       if (FileFormat.DataEastSegaCd.DataEastSegaCdContainer.MatchesFile(record, stream.Length))
         return VideoFormat.DataEastSegaCd;
     }
+
+    if (FileFormat.Cdg.CdgContainer.MatchesSignature(header) != false
+        && (FileFormat.Cdg.CdgContainer.MatchesSignature(header) == true || file.Extension.Equals(".cdg", StringComparison.OrdinalIgnoreCase))
+        && FileFormat.Cdg.CdgContainer.MatchesFile(stream))
+      return VideoFormat.Cdg;
 
     return string.Equals(file.Extension, ".haf", StringComparison.OrdinalIgnoreCase)
         && FileFormat.Haf.HafContainer.MatchesFile(File.ReadAllBytes(file.FullName))

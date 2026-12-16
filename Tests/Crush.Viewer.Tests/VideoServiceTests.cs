@@ -2041,6 +2041,55 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void CdgViewerHoldsThePictureDuringIdlePacketSlots() {
+    using var scratch = new ScratchFolder("cdg-idle");
+    var bytes = new byte[24 * 5];
+    bytes[24] = 9;
+    bytes[25] = 30;
+    bytes[28] = 60; // Index zero red.
+    bytes[72] = 9;
+    bytes[73] = 30;
+    bytes[77] = 15; // Index zero blue.
+    var path = new FileInfo(Path.Combine(scratch.Directory.FullName, "idle.cdg"));
+    File.WriteAllBytes(path.FullName, bytes);
+    var opened = VideoService.Open(path)!;
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened.FrameCount, Is.EqualTo(5));
+    Assert.That(opened.FramesPerSecond, Is.EqualTo(300));
+    Assert.That(opened.Frame(0)!.ToRgb24().Take(3), Is.EqualTo(new byte[] { 0, 0, 0 }));
+    Assert.That(opened.Frame(2)!.ToRgb24().Take(3), Is.EqualTo(new byte[] { 255, 0, 0 }));
+    Assert.That(opened.Frame(4)!.ToRgb24().Take(3), Is.EqualTo(new byte[] { 0, 0, 255 }));
+    Assert.That(opened.Frame(2)!.ToRgb24().Take(3), Is.EqualTo(new byte[] { 255, 0, 0 }));
+  }
+
+  [Test]
+  public void CdgOpensStepsRemuxesAndConvertsInViewer() {
+    using var scratch = new ScratchFolder("cdg-video");
+    var encoder = FileFormat.Codecs.CdgVideoEncoder.Create(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("CDG "),
+      Width = 300, Height = 216, FrameRate = new(25, 1), TimeBase = new(1, 25),
+    });
+    var packets = encoder.EncodePackets(ViewerTestPictures.Flat(300, 216, 255, 0, 0), 0).ToList();
+    packets.AddRange(encoder.EncodePackets(ViewerTestPictures.Flat(300, 216, 0, 255, 0), 1));
+    var source = new FileInfo(Path.Combine(scratch.Directory.FullName, "source.cdg"));
+    File.WriteAllBytes(source.FullName, VideoFormatRegistry.Mux(VideoFormat.Cdg, [encoder.DescribeStream()], packets));
+    var expected = _Frames(source);
+    var opened = VideoService.Open(source)!;
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened.Frame(expected.Count - 1)!.ToRgb24(), Is.EqualTo(expected[^1]));
+    Assert.That(opened.Frame(2)!.ToRgb24(), Is.EqualTo(expected[2]));
+    var remux = new FileInfo(Path.Combine(scratch.Directory.FullName, "remux.cdg"));
+    Assert.That(VideoService.Convert(source, VideoFormat.Cdg, null, remux, overwrite: false).Succeeded, Is.True);
+    Assert.That(File.ReadAllBytes(remux.FullName), Is.EqualTo(File.ReadAllBytes(source.FullName)));
+    var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
+    Assert.That(VideoService.Convert(source, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), avi, overwrite: false).Succeeded, Is.True);
+    Assert.That(_Frames(avi), Is.EqualTo(expected));
+    var roundtrip = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.cdg"));
+    Assert.That(VideoService.Convert(avi, VideoFormat.Cdg, CodecTag.FromCharacters("CDG "), roundtrip, overwrite: false).Succeeded, Is.True);
+    Assert.That(_Frames(roundtrip)[^1], Is.EqualTo(expected[^1]));
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {

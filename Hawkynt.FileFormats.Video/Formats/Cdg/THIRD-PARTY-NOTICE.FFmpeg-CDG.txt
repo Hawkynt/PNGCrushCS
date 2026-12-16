@@ -1,0 +1,8 @@
+CD+Graphics packet framing, probe and key flag convention
+Reference: FFmpeg libavformat/cdg.c
+https://ffmpeg.org/doxygen/trunk/cdg_8c_source.html
+Copyright (c) 2009 Michael Tison
+Licensed under GNU Lesser General Public License, version 2.1 or (at your option) any later version.
+The managed reader follows this compatible source (sourcing rung 1).
+The packet-copy writer is original managed code derived from the fixed packet format.
+This package is distributed under LGPL-3.0-or-later; see the repository LICENSE.

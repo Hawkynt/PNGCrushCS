@@ -37,6 +37,7 @@ internal sealed class VideoDocument {
   private int _restartAdjustment;
   private readonly Queue<RawImage> _pending = new();
   private RawImage? _last;
+  private RawImage? _cdgDisplay;
   private int _lastIndex = -1;
 
   private VideoDocument(FileInfo file, byte[] data, VideoFormatEntry container, IReadOnlyList<MediaStreamInfo> streams, MediaStreamInfo video) {
@@ -196,6 +197,7 @@ internal sealed class VideoDocument {
     // the shift is spent on the first feed either way.
     this._restartAdjustment = gavePicture ? 1 : 0;
     this._pending.Clear();
+    this._cdgDisplay = null;
   }
 
   private RawImage? _Next() {
@@ -215,12 +217,21 @@ internal sealed class VideoDocument {
       var recordable = packet.IsKeyFrame
         && (!this._bethesdaVid || BethesdaVidVideoDecoder.IsIndependentFrame(packet))
         && this._pending.Count == 0
+        && !FileFormat.Codecs.CdgVideoDecoder.Accepts(this.Video)
         && !this._keyFrames.Any(k => k.Packet == this._nextPacket);
       var packetIndex = this._nextPacket;
 
       ++this._nextPacket;
       var gavePicture = this._decoder!.TryDecode(packet, out var picture);
-      if (gavePicture)
+      if (FileFormat.Codecs.CdgVideoDecoder.Accepts(this.Video)) {
+        // The codec follows FFmpeg and emits no picture for idle subcode; playback still occupies that slot.
+        if (gavePicture)
+          this._cdgDisplay = picture;
+        this._cdgDisplay ??= new RawImage {
+          Width = 300, Height = 216, Format = PixelFormat.Rgb24, PixelData = new byte[300 * 216 * 3],
+        };
+        this._pending.Enqueue(this._cdgDisplay);
+      } else if (gavePicture)
         this._pending.Enqueue(picture);
 
       if (this._restartAdjustment != 0) {
@@ -342,8 +353,9 @@ internal static class VideoService {
     var unclocked = !source.TimeBase.IsKnown && !source.FrameRate.IsKnown;
     var effective = document.EffectiveFrameRate;
     var nativeSource = BethesdaVidVideoDecoder.Accepts(source);
+    var cdgTarget = container == VideoFormat.Cdg && codec.EqualsIgnoringCase(FileFormat.Codecs.CdgVideoEncoder.Codec);
     var requested = new MediaStreamInfo {
-      Index = source.Index,
+      Index = cdgTarget ? 0 : source.Index,
       Kind = MediaStreamKind.Video,
       Codec = codec,
       Handler = codec,
@@ -355,6 +367,8 @@ internal static class VideoService {
       // clock is not already that: MotionCam's nanosecond clock and native VID delay ticks.
       TimeBase = isMcraw ? new Rational(rate.Denominator, rate.Numerator)
         : nativeSource && effective.IsKnown ? new Rational(effective.Denominator, effective.Numerator)
+        : codec.EqualsIgnoringCase(FileFormat.Codecs.CdgVideoEncoder.Codec) && source.FrameRate.IsKnown
+          ? new Rational(source.FrameRate.Denominator, source.FrameRate.Numerator)
         : unclocked ? new Rational(1, VideoDocument.DefaultFramesPerSecond) : source.TimeBase,
       FrameRate = isMcraw ? rate : nativeSource ? effective
         : unclocked ? new Rational(VideoDocument.DefaultFramesPerSecond, 1) : source.FrameRate,
@@ -376,7 +390,7 @@ internal static class VideoService {
         codingFrame = ImageBridge.DevelopForDisplay(frame);
         developed = true;
       }
-      if (encoder.TryEncode(codingFrame, nativeTarget ? nextTimestamp : count, out var packet)) {
+      foreach (var packet in encoder.EncodePackets(codingFrame, nativeTarget ? nextTimestamp : count)) {
         packets.Add(packet);
         if (nativeTarget)
           nextTimestamp = checked(nextTimestamp + (packet.Duration ?? throw new InvalidDataException("Bethesda VID encoder did not state a frame delay.")));
@@ -394,7 +408,7 @@ internal static class VideoService {
 
     // Carry the other streams where the container will take them; where it will not, the video is
     // what was asked for and is written alone, and the summary says what was left out.
-    if (others.Count != 0)
+    if (others.Count != 0 && !cdgTarget)
       try {
         var streams = document.Streams.Select(s => s.Index == source.Index ? described : s).ToList();
         var merged = packets.Concat(otherPackets).OrderBy(static p => p.DecodeTimestamp ?? p.PresentationTimestamp ?? 0).ToList();
