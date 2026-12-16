@@ -1,0 +1,32 @@
+# Gunmetal SBV (SBV0)
+
+## Evidence and scope
+
+- [MultimediaWiki](https://wiki.multimedia.cx/index.php/Gunmetal_SBV) describes the header and independent wavelet pictures.
+- [Reverse-engineering notes](https://codecs.multimedia.cx/2026/08/sbv-an-unusual-game-codec/) confirm frame timestamps and starting offsets.
+- [TrID header dump](https://file-extension.net/seeker/file_extension_sbv) shows `53 42 56 30 40 01 00 00 A0 00 00 00`: dimensions 320 × 160 in little-endian order. [TrID index](https://mark0.net/soft-trid-deflist-s.html) lists 18 scanned files.
+- [NihAV game tool 0.6.0](https://nihav.org/game_tool.html) is the intended independent decoder, GPL-3.0 per issue #1276. Its archive was unavailable during investigation; no implementation code was reused. No compatible FFmpeg demuxer was found.
+- [Gunmetal demos](https://dosgames.com/game/gunmetal) are candidate sample sources, not yet inspected.
+
+## Container contract
+
+The signature is ASCII SBV0 at offset zero. The fixed prefix is 16 bytes: signature, width, height, frame count (32-bit little-endian integers). An index follows, with eight bytes per entry: 32-bit display time in milliseconds and 32-bit frame start offset. The implementation uses little-endian index fields, absolute offsets, and the next offset (or EOF for the last frame) as the exclusive packet end; these details still need confirmation against a complete sample or oracle.
+
+A single video stream has codec ID `sbv` (package tag `SBV0`), time base 1/1000, no declared fixed frame rate, and the stated dimensions/count. Each frame is independently coded, so PTS equals DTS and every packet is a key frame. No final duration is stated. The reader slices opaque compressed data rather than parsing the wavelet coefficients. No audio, palette, subtitle or auxiliary stream is described. There is no raw pixel mode described.
+
+Reject zero dimensions/count, a truncated table, offsets overlapping the table, non-increasing offsets or decreasing display times. Report a frame that extends beyond the available bytes during lazy iteration, retaining prior complete packets. An incomplete final payload that still has at least one byte cannot be detected from the container alone: the final size is implicit, and only the codec can detect that case. These are conservative implementation rules, not claims about undocumented variants.
+
+Packet-copy muxing is separate from encoding: the writer accepts only a single SBV video stream with millisecond timestamps, independent nonempty packets, representable dimensions, offsets and timestamps. It emits a contiguous index and copies compressed packet bytes unchanged. No raw image encoding or arbitrary codec conversion is claimed; the game is a playback format. Oracle verification of the writer is outstanding.
+
+## Observable behavior
+
+- Given a constructed two-frame indexed stream, when demuxed, then geometry, exact millisecond timestamps, key flags and payload slices match the index.
+- Given those packets, when muxed and demuxed, then timestamps and payloads are unchanged.
+- Given a malformed table or a non-increasing offset, when parsed/walked, then a controlled data error is reported without allocating from the untrusted count.
+- Given an index pointing beyond EOF, when walking, then preceding complete packets are returned and the damaged frame is refused.
+- Given a flipped signature byte, when probed, then it is not claimed.
+- Given an audio stream or a non-SBV codec, when muxing, then it is refused by name.
+
+## Remaining verification
+
+Confirm offset origin, integer interpretation, timestamp semantics, final-frame extent and wavelet bit syntax using a real file and NihAV. Test decoded RGB and viewer playback/convert once a decoder exists. Palette/audio tests are not applicable to the documented single-video-stream layout; do not invent tracks. No captured oracle results yet.
