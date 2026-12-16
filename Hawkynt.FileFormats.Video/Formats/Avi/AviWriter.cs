@@ -75,7 +75,7 @@ public sealed class AviWriter : IVideoContainerWriter<AviWriter> {
       var packet = this._packets[i];
       ++packetCounts[packet.StreamIndex];
       largestPacket = Math.Max(largestPacket, packet.Data.Length);
-      var serializedSize = _PacketChunkSize(packet);
+      var serializedSize = this._PacketChunkSize(packet);
       packetChunkSizes[i] = serializedSize;
       packetBytes = checked(packetBytes + serializedSize);
     }
@@ -280,10 +280,10 @@ public sealed class AviWriter : IVideoContainerWriter<AviWriter> {
         packet.StreamIndex,
         id,
         flags,
-        includeOffsets ? checked((uint)offset) : 0,
+        includeOffsets ? checked((uint)(offset + this._PaletteChunkSize(packet))) : 0,
         checked((uint)packet.Data.Length)
       ));
-      offset = checked(offset + _PacketChunkSize(packet));
+      offset = checked(offset + this._PacketChunkSize(packet));
     }
     return result;
   }
@@ -305,6 +305,14 @@ public sealed class AviWriter : IVideoContainerWriter<AviWriter> {
 
     for (var i = 0; i < segment.PacketCount; ++i) {
       var packet = this._packets[segment.StartPacket + i];
+      if (AviPaletteChanges.AppliesTo(this._streams[packet.StreamIndex])) {
+        var changes = packet.ContainerPrivateData.Span;
+        while (!changes.IsEmpty) {
+          var length = AviPaletteChanges.RecordLength(changes);
+          ContainerWriterTools.WriteRiffChunk(destination, $"{packet.StreamIndex:00}pc", changes[..length]);
+          changes = changes[length..];
+        }
+      }
       ContainerWriterTools.WriteRiffChunk(destination, entries[i].Id, packet.Data.Span);
     }
 
@@ -424,7 +432,9 @@ public sealed class AviWriter : IVideoContainerWriter<AviWriter> {
     var strh = ContainerWriterTools.Build(header => {
       ContainerWriterTools.WriteAscii(header, type);
       ContainerWriterTools.WriteUInt32LittleEndian(header, handler.Value);
-      ContainerWriterTools.WriteUInt32LittleEndian(header, 0);
+      var paletteChanges = AviPaletteChanges.AppliesTo(stream)
+        && this._packets.Any(p => p.StreamIndex == stream.Index && !p.ContainerPrivateData.IsEmpty);
+      ContainerWriterTools.WriteUInt32LittleEndian(header, paletteChanges ? 0x10000u : 0u);
       ContainerWriterTools.WriteUInt16LittleEndian(header, 0);
       ContainerWriterTools.WriteUInt16LittleEndian(header, 0);
       ContainerWriterTools.WriteUInt32LittleEndian(header, 0);
@@ -510,8 +520,21 @@ public sealed class AviWriter : IVideoContainerWriter<AviWriter> {
     ContainerWriterTools.WriteRiffChunk(destination, "indx", index);
   }
 
-  private static long _PacketChunkSize(CodedPacket packet)
-    => checked(8L + packet.Data.Length + (packet.Data.Length & 1));
+  private long _PacketChunkSize(CodedPacket packet)
+    => checked(8L + packet.Data.Length + (packet.Data.Length & 1) + this._PaletteChunkSize(packet));
+
+  private long _PaletteChunkSize(CodedPacket packet) {
+    if (!AviPaletteChanges.AppliesTo(this._streams[packet.StreamIndex]))
+      return 0;
+    var changes = packet.ContainerPrivateData.Span;
+    long size = 0;
+    while (!changes.IsEmpty) {
+      var length = AviPaletteChanges.RecordLength(changes);
+      size += 8L + length;
+      changes = changes[length..];
+    }
+    return size;
+  }
 
   private static (uint Scale, uint Rate) _AviRate(MediaStreamInfo stream) {
     long scale;
