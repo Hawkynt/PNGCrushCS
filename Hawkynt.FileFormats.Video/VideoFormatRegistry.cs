@@ -217,7 +217,8 @@ public static class VideoFormatRegistry {
       if (entry.MatchesSignature != null) {
         // The container's own opinion outranks the attribute: RIFF alone does not tell an AVI from a
         // WAVE or a WebP, and only the container knows which further bytes decide it.
-        var verdict = entry.MatchesSignature(entry.Format is VideoFormat.Braw or VideoFormat.Xanth or VideoFormat.Interspective ? data : header);
+        // Creative CMV decides on bytes behind its WAVE, which may lie beyond the probe window.
+        var verdict = entry.MatchesSignature(entry.Format is VideoFormat.Braw or VideoFormat.Xanth or VideoFormat.Interspective or VideoFormat.CreativeCmv ? data : header);
         if (verdict == true)
           return entry.Format;
         if (verdict == false)
@@ -298,6 +299,16 @@ public static class VideoFormatRegistry {
       stream.ReadExactly(header.AsSpan(prefixLength));
       if (FileFormat.Interspective.InterspectiveContainer.MatchesSignature(header) == true)
         return VideoFormat.Interspective;
+    }
+
+    // Creative CMV's signature follows its complete WAVE; seek to it rather than reading the audio.
+    if (FileFormat.CreativeCmv.CreativeCmvContainer.TryGetVideoOffset(header, out var videoAt)
+        && videoAt <= stream.Length - 9) {
+      Span<byte> signature = stackalloc byte[9];
+      stream.Seek(videoAt, SeekOrigin.Begin);
+      stream.ReadExactly(signature);
+      if (FileFormat.CreativeCmv.CreativeCmvContainer.HasVideoSignature(signature))
+        return VideoFormat.CreativeCmv;
     }
 
     if (stream.Length > _HEADER_READ_SIZE && stream.CanSeek) {
