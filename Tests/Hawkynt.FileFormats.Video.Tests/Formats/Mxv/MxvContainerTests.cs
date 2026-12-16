@@ -109,4 +109,46 @@ public sealed class MxvContainerTests {
     var packet = MxvContainer.ReadPackets(container).First();
     Assert.Throws<InvalidDataException>(() => writer.WritePacket(packet with { ContainerPrivateData = default }));
   }
+
+  [Test]
+  [Category("Unit")]
+  public void AudioOnlyUsesStreamZeroAndPreservesPcm() {
+    var data = new byte[41];
+    "Archivo MXV.\u001a"u8.CopyTo(data);
+    BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(24), 1);
+    BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(28), 1);
+    data[30] = 16;
+    data[31] = 2;
+    BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(33), 37);
+    new byte[] { 1, 2, 3, 4 }.CopyTo(data, 37);
+    var container = MxvContainer.FromBytes(data);
+    var stream = MxvContainer.Streams(container).Single();
+    var packet = MxvContainer.ReadPackets(container).Single();
+    Assert.Multiple(() => {
+      Assert.That(stream.Kind, Is.EqualTo(MediaStreamKind.Audio));
+      Assert.That(stream.Index, Is.Zero);
+      Assert.That(stream.Channels, Is.EqualTo(2));
+      Assert.That(stream.BitsPerSample, Is.EqualTo(16));
+      Assert.That(packet.StreamIndex, Is.Zero);
+      Assert.That(packet.Data.ToArray(), Is.EqualTo(new byte[] { 1, 2, 3, 4 }));
+      Assert.That(VideoIO.Mux<MxvWriter>([stream], [packet]), Is.EqualTo(data));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void RegistryRecognizesCaimanSignature() {
+    Assert.That(VideoFormatRegistry.Detect(_Fixture()), Is.EqualTo(VideoFormat.Mxv));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void OffsetIntoHeaderAndHugeTableAreRejected() {
+    var data = _Fixture();
+    BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(33), 13);
+    var container = MxvContainer.FromBytes(data);
+    Assert.Throws<InvalidDataException>(() => MxvContainer.ReadPackets(container).First());
+    BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(13), uint.MaxValue);
+    Assert.Throws<InvalidDataException>(() => MxvContainer.FromBytes(data));
+  }
 }
