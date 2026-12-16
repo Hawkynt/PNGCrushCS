@@ -79,7 +79,10 @@ internal sealed class VideoDocument {
         return null;
 
       var document = new VideoDocument(file, data, container, streams, video);
-      document.FrameCount = Math.Max(1, document._packets.Count);
+      // JAM palette and control packets carry no pictures or timestamps.
+      document.FrameCount = format == VideoFormat.Jam
+        ? document._packets.Count(static p => p.PresentationTimestamp.HasValue)
+        : Math.Max(1, document._packets.Count);
       return document;
     } catch (Exception) {
       return null;
