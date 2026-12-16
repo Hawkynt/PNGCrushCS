@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
+using System.Buffers.Binary;
 using FileFormat.Core;
 using Hawkynt.FileFormats.Video;
 
@@ -15,12 +17,17 @@ public sealed class SwfWriter : IVideoContainerWriter<SwfWriter> {
   private readonly int[] _codecs;
   private readonly byte[][] _audioHeaders;
   private readonly int _rate;
+  private readonly byte[]? _xmp;
   private bool _finished;
 
-  private SwfWriter(IReadOnlyList<MediaStreamInfo> streams) {
+  private SwfWriter(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) {
     ArgumentNullException.ThrowIfNull(streams);
     if (streams.Count is 0 or > ushort.MaxValue)
       throw new NotSupportedException("SWF requires between one and 65535 media streams.");
+    var xmp = metadata.TextEntries.Where(t => t.Keyword == "SWF:XMP").ToArray();
+    if (xmp.Length > 1 || xmp.Any(t => t.Text.Contains('\0')))
+      throw new NotSupportedException("SWF permits one NUL-terminated XMP metadata record.");
+    this._xmp = xmp.Length == 0 ? null : Encoding.UTF8.GetBytes(xmp[0].Text + "\0");
     this._streams = streams.ToArray();
     this._codecs = new int[streams.Count];
     this._audioHeaders = new byte[streams.Count][];
@@ -48,6 +55,12 @@ public sealed class SwfWriter : IVideoContainerWriter<SwfWriter> {
           throw new NotSupportedException("SWF JPEG sequences must be the final stream in discovery order.");
         if (stream.ContainerPrivateData.Length > 1)
           throw new NotSupportedException("SWF video stream framing must be a single flags byte.");
+      } else if (stream.Kind == MediaStreamKind.Audio && stream.CodecId == "SWF:DefineSound") {
+        this._codecs[i] = -2;
+        var header = stream.ContainerPrivateData.ToArray();
+        if (header.Length != 5 || SwfContainer._AudioCodec(header[0]) != stream.Codec)
+          throw new NotSupportedException("SWF event audio needs its original DefineSound flags and sample count.");
+        this._audioHeaders[i] = header;
       } else if (stream.Kind == MediaStreamKind.Audio && !audio) {
         audio = true;
         this._codecs[i] = -1;
@@ -63,7 +76,7 @@ public sealed class SwfWriter : IVideoContainerWriter<SwfWriter> {
       var nominal = (long)streams[i].SampleRate * 256 / this._rate;
       if (nominal > ushort.MaxValue)
         throw new NotSupportedException("SWF nominal audio sample count does not fit UI16.");
-      System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(this._audioHeaders[i].AsSpan(2), (ushort)nominal);
+      BinaryPrimitives.WriteUInt16LittleEndian(this._audioHeaders[i].AsSpan(2), (ushort)nominal);
     }
   }
 
@@ -72,7 +85,7 @@ public sealed class SwfWriter : IVideoContainerWriter<SwfWriter> {
 
   public static SwfWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) {
     ArgumentNullException.ThrowIfNull(metadata);
-    return new(streams);
+    return new(streams, metadata);
   }
 
   public void WritePacket(CodedPacket packet) {
@@ -99,9 +112,29 @@ public sealed class SwfWriter : IVideoContainerWriter<SwfWriter> {
     SwfBitmap.Rect(body, Math.Max(width, 1) * 20, Math.Max(height, 1) * 20);
     ContainerWriterTools.WriteUInt16LittleEndian(body, (ushort)this._rate);
     ContainerWriterTools.WriteUInt16LittleEndian(body, (ushort)(last + 1));
-    _Tag(body, 69, [0, 0, 0, 0]); // FileAttributes is mandatory from SWF 8.
+    _Tag(body, 69, [this._xmp is null ? (byte)0 : (byte)0x08, 0, 0, 0]);
+    if (this._xmp is not null)
+      _Tag(body, 77, this._xmp);
     for (var i = 0; i < this._streams.Count; ++i) {
       var stream = this._streams[i];
+      if (this._codecs[i] == -2) {
+        var items = timeline.Where(p => p.Packet.StreamIndex == i).ToArray();
+        if (items.Length != 1 || items[0].Frame != 0)
+          throw new NotSupportedException("SWF DefineSound requires exactly one character-local packet at timestamp zero.");
+        var packet = items[0].Packet;
+        var header = this._audioHeaders[i];
+        var expectedPrefix = header[0] >> 4 == 2 ? 2 : 0;
+        if (packet.Duration != BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(1))
+            || packet.ContainerPrivateData.Length != expectedPrefix)
+          throw new NotSupportedException("SWF DefineSound packet does not match the declared samples or seek prefix.");
+        _Tag(body, 14, ContainerWriterTools.Build(s => {
+          ContainerWriterTools.WriteUInt16LittleEndian(s, (ushort)(i + 1));
+          s.Write(header);
+          s.Write(packet.ContainerPrivateData.Span);
+          s.Write(packet.Data.Span);
+        }));
+        continue;
+      }
       if (stream.Kind == MediaStreamKind.Audio) {
         _Tag(body, 45, this._audioHeaders[i]);
         continue;
@@ -124,6 +157,8 @@ public sealed class SwfWriter : IVideoContainerWriter<SwfWriter> {
     var nextCharacter = this._streams.Count + 1;
     var nextJpegFrame = 0;
     foreach (var item in timeline) {
+      if (this._codecs[item.Packet.StreamIndex] == -2)
+        continue;
       if (item.Frame < frame)
         throw new NotSupportedException("SWF packets must be interleaved in nondecreasing movie-frame order.");
       while (frame < item.Frame) {
