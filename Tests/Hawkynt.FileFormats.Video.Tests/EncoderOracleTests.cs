@@ -187,6 +187,67 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  [Test]
+  [Category("ExternalTool")]
+  public void XanthPicPacketCopyPreservesNihavOutput() {
+    var root = Environment.GetEnvironmentVariable("XANTH_SAMPLES");
+    var nihav = Environment.GetEnvironmentVariable("NA_GAME_TOOL");
+    if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root)
+        || string.IsNullOrWhiteSpace(nihav) || !File.Exists(nihav))
+      Assert.Inconclusive("Set XANTH_SAMPLES to a directory of original XANTH_9x.PIC files and NA_GAME_TOOL to the 0.6.0 executable.");
+
+    FFmpegOracle.RequireAvailable();
+    var samples = Directory.EnumerateFiles(root!, "*", SearchOption.AllDirectories)
+      .Where(static path => System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(path), @"^XANTH_9[1-9]\.PIC$", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+      .ToArray();
+    Assert.That(samples, Is.Not.Empty);
+    foreach (var sample in samples) {
+      var temp = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+      Directory.CreateDirectory(temp);
+      try {
+        var original = File.ReadAllBytes(sample);
+        var pic = FileFormat.Xanth.XanthContainer.FromBytes(original);
+        var streams = FileFormat.Xanth.XanthContainer.Streams(pic);
+        var packets = FileFormat.Xanth.XanthContainer.ReadPackets(pic).ToArray();
+        var copy = VideoIO.Mux<FileFormat.Xanth.XanthWriter>(streams, packets);
+        Assert.That(copy, Is.EqualTo(original), sample);
+        var remuxed = Path.Combine(temp, Path.GetFileName(sample));
+        File.WriteAllBytes(remuxed, copy);
+        var originalAvi = Path.Combine(temp, "original.avi");
+        var copyAvi = Path.Combine(temp, "remuxed.avi");
+        _RunXanthOracle(nihav!, "-f", "xanth", sample, originalAvi);
+        _RunXanthOracle(nihav!, "-f", "xanth", remuxed, copyAvi);
+        string HashFrames(string path) => _RunXanthOracle(FFmpegOracle.ExecutablePath!,
+          "-v", "error", "-i", path, "-map", "0:v:0", "-map", "0:a?",
+          "-c:v", "rawvideo", "-pix_fmt", "rgb24", "-c:a", "pcm_s16le", "-f", "framemd5", "-");
+        var expected = HashFrames(originalAvi);
+        Assert.That(expected.Split('\n').Any(static line => line.Length > 0 && char.IsDigit(line[0])), Is.True,
+          "The oracle must actually return media frames.");
+        Assert.That(HashFrames(copyAvi), Is.EqualTo(expected), sample);
+      } finally {
+        Directory.Delete(temp, recursive: true);
+      }
+    }
+  }
+
+  private static string _RunXanthOracle(string executable, params string[] arguments) {
+    var info = new System.Diagnostics.ProcessStartInfo(executable) {
+      RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false,
+    };
+    foreach (var argument in arguments)
+      info.ArgumentList.Add(argument);
+    using var process = System.Diagnostics.Process.Start(info)!;
+    var stdout = process.StandardOutput.ReadToEndAsync();
+    var stderr = process.StandardError.ReadToEndAsync();
+    if (!process.WaitForExit(120_000)) {
+      process.Kill(entireProcessTree: true);
+      Assert.Fail($"Oracle timed out: {executable}");
+    }
+    var output = stdout.GetAwaiter().GetResult();
+    Assert.That(process.ExitCode, Is.Zero, stderr.GetAwaiter().GetResult());
+    return output;
+  }
+
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
   [TestCase(8, 3, "bayer_gbrg8")]

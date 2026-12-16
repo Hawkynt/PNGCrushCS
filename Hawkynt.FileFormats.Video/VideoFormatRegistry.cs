@@ -210,7 +210,7 @@ public static class VideoFormatRegistry {
       if (entry.MatchesSignature != null) {
         // The container's own opinion outranks the attribute: RIFF alone does not tell an AVI from a
         // WAVE or a WebP, and only the container knows which further bytes decide it.
-        var verdict = entry.MatchesSignature(entry.Format == VideoFormat.Braw ? data : header);
+        var verdict = entry.MatchesSignature(entry.Format is VideoFormat.Braw or VideoFormat.Xanth ? data : header);
         if (verdict == true)
           return entry.Format;
         if (verdict == false)
@@ -264,6 +264,10 @@ public static class VideoFormatRegistry {
 
     if (FileFormat.Smv.SmvContainer.MatchesFile(stream))
       return VideoFormat.Smv;
+
+    // PIC has no magic; its first DCL header can follow a long index and palette.
+    if (stream.Length > _HEADER_READ_SIZE && FileFormat.Xanth.XanthContainer.MatchesFile(stream))
+      return VideoFormat.Xanth;
 
     if (stream.Length > _HEADER_READ_SIZE && stream.CanSeek) {
       Span<byte> trailer = stackalloc byte[FileFormat.Filmstrip.FilmstripContainer.TrailerLength];
