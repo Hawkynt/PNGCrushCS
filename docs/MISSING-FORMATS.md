@@ -791,7 +791,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Baldies animation (BAL) | Container | `.bal` | demux + mux | missing | low | [#1197](https://github.com/Hawkynt/PNGCrushCS/issues/1197) |
 | Beam Software SIFF (VB/SON) | Container | `.vb`, `.son`, `.fcp` | packed PCM playback and real-file oracle validation | partial | low | [#1198](https://github.com/Hawkynt/PNGCrushCS/issues/1198) |
 | Black Diamond STR (Psychic Detective) | Container | `.str` | demux + mux | missing | low | [#1204](https://github.com/Hawkynt/PNGCrushCS/issues/1204) |
-| Brainstorm Technology DMV | Container | `.dmv` | demux + mux | missing | low | [#1205](https://github.com/Hawkynt/PNGCrushCS/issues/1205) |
+| Brainstorm Technology DMV | Container | `.dmv` | demux + mux | partial (opaque framing; reference validation pending) | low | [#1205](https://github.com/Hawkynt/PNGCrushCS/issues/1205) |
 | Caiman MXV (Yo, Matias) | Container | `.mxv` | demux + mux | partial (legacy packet copy; newer variant missing) | low | [#1207](https://github.com/Hawkynt/PNGCrushCS/issues/1207) |
 | Castles II greyscale video (.M) | Container | `.m` | demux + mux | missing | low | [#1208](https://github.com/Hawkynt/PNGCrushCS/issues/1208) |
 | CD+Graphics (CD+G) | Container | `.cdg` | demux + mux | missing | low | [#1209](https://github.com/Hawkynt/PNGCrushCS/issues/1209) |
