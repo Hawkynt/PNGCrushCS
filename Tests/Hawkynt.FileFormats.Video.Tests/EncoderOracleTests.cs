@@ -85,6 +85,34 @@ public sealed class EncoderOracleTests {
       var b = AviContainer.FromFile(new FileInfo(second));
       var originalStreams = AviContainer.Streams(a);
       var remuxStreams = AviContainer.Streams(b);
+
+      var sourceVideo = streams.Single(s => s.Kind == MediaStreamKind.Video);
+      var oracleVideo = originalStreams.Single(s => s.Kind == MediaStreamKind.Video);
+      Assert.That((sourceVideo.Width, sourceVideo.Height), Is.EqualTo((oracleVideo.Width, oracleVideo.Height)));
+      var count = checked((int)sourceVideo.DeclaredFrameCount!.Value);
+      Assert.That(AviContainer.ReadPackets(a, oracleVideo.Index).Count(), Is.EqualTo(count));
+      FFmpegOracle.RequireAvailable(); // only expands the already decoded NihAV AVI into RGB24
+      var (decoded, diagnostic, pixels) = FFmpegOracle.TryDecodePictures(first, sourceVideo.Width, sourceVideo.Height, count);
+      Assert.That(decoded, Is.True, diagnostic);
+      var frameBytes = checked(sourceVideo.Width * sourceVideo.Height * 3);
+      var frameIndex = 0;
+      foreach (var frame in VideoIO.DecodeStream<FileFormat.M95.M95Container, FileFormat.Codecs.M95VideoDecoder>(original, sourceVideo)) {
+        Assert.That(frameIndex, Is.LessThan(count), "Extra M95 decoded frame.");
+        Assert.That(frame.Image.ToRgb24().AsSpan().SequenceEqual(pixels.AsSpan(frameIndex * frameBytes, frameBytes)),
+          Is.True, $"M95 decoded picture {frameIndex} differs from NihAV RGB24.");
+        ++frameIndex;
+      }
+      Assert.That(frameIndex, Is.EqualTo(count));
+
+      var sourceAudio = streams.SingleOrDefault(s => s.Kind == MediaStreamKind.Audio);
+      var oracleAudio = originalStreams.SingleOrDefault(s => s.Kind == MediaStreamKind.Audio);
+      Assert.That(sourceAudio == null, Is.EqualTo(oracleAudio == null));
+      if (sourceAudio != null && oracleAudio != null) {
+        Assert.That((sourceAudio.SampleRate, sourceAudio.Channels), Is.EqualTo((oracleAudio.SampleRate, oracleAudio.Channels)));
+        Assert.That(_M95Pcm16(sourceAudio, FileFormat.M95.M95Container.ReadPackets(original, sourceAudio.Index)),
+          Is.EqualTo(_M95Pcm16(oracleAudio, AviContainer.ReadPackets(a, oracleAudio.Index))));
+      }
+
       Assert.That(remuxStreams.Select(s => (s.Kind, s.Codec, s.Width, s.Height, s.SampleRate, s.Channels, s.BitsPerSample)),
         Is.EqualTo(originalStreams.Select(s => (s.Kind, s.Codec, s.Width, s.Height, s.SampleRate, s.Channels, s.BitsPerSample))));
       foreach (var stream in originalStreams) {
@@ -100,6 +128,22 @@ public sealed class EncoderOracleTests {
       }
     } finally {
       directory.Delete(recursive: true);
+    }
+  }
+
+  private static IEnumerable<short> _M95Pcm16(MediaStreamInfo stream, IEnumerable<CodedPacket> packets) {
+    if (stream.Codec.Value != 1 || stream.BitsPerSample is not (8 or 16))
+      throw new NotSupportedException($"M95 oracle PCM comparison needs WAVE PCM8 or PCM16, not {stream.Codec}/{stream.BitsPerSample}.");
+    foreach (var packet in packets) {
+      if (stream.BitsPerSample == 8) {
+        for (var i = 0; i < packet.Data.Length; ++i)
+          yield return (short)((packet.Data.Span[i] - 128) << 8);
+      } else {
+        if ((packet.Data.Length & 1) != 0)
+          throw new InvalidDataException("M95 oracle PCM packet has a partial 16-bit sample.");
+        for (var i = 0; i < packet.Data.Length; i += 2)
+          yield return System.Buffers.Binary.BinaryPrimitives.ReadInt16LittleEndian(packet.Data.Span[i..]);
+      }
     }
   }
 
