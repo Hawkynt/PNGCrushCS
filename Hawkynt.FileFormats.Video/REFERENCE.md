@@ -11119,3 +11119,7 @@ Writes coded packets into one container and returns the finished file.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
+
+### SMUSH container provenance
+
+[Container contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Smush/SPEC.md) — [FFmpeg demuxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/smush.c), [SAN](https://wiki.multimedia.cx/index.php/SAN), [SANM](https://wiki.multimedia.cx/index.php/SANM). Packet-copy only; independent verification pending.
