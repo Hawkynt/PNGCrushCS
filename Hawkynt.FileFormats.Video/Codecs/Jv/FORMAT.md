@@ -10,7 +10,7 @@ Type 0 and 1 both decode BTC in FFmpeg (the wiki's raw type 0 differs; follow th
 
 ## Writer
 
-Write independent type 2 solid or type 1 BTC pictures (fill or recursively split to literal 2x2 leaves), always with a complete palette. Input is opaque Indexed8, or RGB24/BGR24 whose colours can be represented exactly with at most 256 six-bit RGB colours; refuse unrepresentable colour values, missing palette, and out-of-range indices rather than silently quantizing. Indexed8 requires RGB palette data. Every packet is independently decodable, with no delay. No external runtime dependency.
+Write independent type 2 solid or type 0 BTC pictures (fill or recursively split to literal 2x2 leaves), always with a complete palette. FFmpeg and the native JV demuxer mark type 0 and 2 as key frames, but type 1 as predictive; emitting type 0 for fully painted BTC pictures preserves seekability through mux/demux. Original game playback of type 0 BTC is not established by the conflicting wiki description. Input is opaque Indexed8, or RGB24/BGR24 whose colours can be represented exactly with at most 256 six-bit RGB colours; refuse unrepresentable colour values, missing palette, and out-of-range indices rather than silently quantizing. Indexed8 requires RGB palette data. Every packet is independently decodable, with no delay; each is marked key both at the codec boundary and by the native demuxer's type convention. No external runtime dependency.
 
 ## Observable behaviour
 
