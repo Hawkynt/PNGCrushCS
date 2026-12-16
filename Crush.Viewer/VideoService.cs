@@ -43,7 +43,9 @@ internal sealed class VideoDocument {
     this.Container = container;
     this.Streams = streams;
     this.Video = video;
-    this._packets = VideoFormatRegistry.ReadPackets(data, video.Index).Where(static p => p.Data.Length != 0).ToList();
+    // A packet with framing state can represent a picture even without coded bytes (FLA hold frames).
+    this._packets = VideoFormatRegistry.ReadPackets(data, video.Index)
+      .Where(static p => !p.Data.IsEmpty || !p.ContainerPrivateData.IsEmpty).ToList();
   }
 
   internal FileInfo File { get; }
