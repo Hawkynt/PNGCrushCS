@@ -80,6 +80,29 @@ public sealed class InteractivePicturesVidTests {
   }
 
   [Test]
+  public void GivenInvalidPaletteLength_WhenDemuxed_ThenFrameIsRejected() {
+    var data = _Fixture();
+    data[261] = 2;
+    Assert.Throws<InvalidDataException>(() => InteractivePicturesVidContainer.ReadPackets(InteractivePicturesVidContainer.FromBytes(data)).ToArray());
+  }
+
+  [Test]
+  public void GivenAudioWithoutDeclaredRate_WhenDemuxed_ThenFrameIsRejected() {
+    var data = _Fixture();
+    data.AsSpan(21, 4).Clear();
+    Assert.Throws<InvalidDataException>(() => InteractivePicturesVidContainer.ReadPackets(InteractivePicturesVidContainer.FromBytes(data)).ToArray());
+  }
+
+  [Test]
+  public void GivenOrphanedAudio_WhenFinishing_ThenWriterRefusesIt() {
+    var data = _Fixture();
+    var container = InteractivePicturesVidContainer.FromBytes(data);
+    var writer = InteractivePicturesVidWriter.Create(InteractivePicturesVidContainer.Streams(container), VideoMetadata.Empty);
+    writer.WritePacket(InteractivePicturesVidContainer.ReadPackets(container).First());
+    Assert.Throws<InvalidDataException>(() => writer.Finish());
+  }
+
+  [Test]
   public void GivenUnknownTileOpcode_WhenDemuxed_ThenPayloadIsOpaque() {
     var data = _Fixture();
     data[^2] = 0xFE;

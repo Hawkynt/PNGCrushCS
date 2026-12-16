@@ -52,6 +52,45 @@ namespace Hawkynt.FileFormats.Video.Tests;
 [Category("Conformance")]
 public sealed class EncoderOracleTests {
 
+  [Test]
+  [Category("ExternalTool")]
+  public void InteractivePicturesVidWriterReadsBackThroughNihav() {
+    var executable = Environment.GetEnvironmentVariable("NA_GAME_TOOL");
+    if (string.IsNullOrWhiteSpace(executable))
+      Assert.Inconclusive("Set NA_GAME_TOOL to the NihAV game tool executable to verify VID output.");
+    FFmpegOracle.RequireAvailable();
+
+    var input = Formats.InteractivePicturesVid.InteractivePicturesVidPictureTests.Fixture();
+    var streams = VideoFormatRegistry.ReadStreams(input);
+    var packets = VideoFormatRegistry.ReadPackets(input);
+    var expected = VideoFormatRegistry.DecodeFrames(input).SelectMany(f => f.Image.ToRgb24()).ToArray();
+    var directory = Directory.CreateTempSubdirectory("ivd-oracle");
+    try {
+      var vid = Path.Combine(directory.FullName, "clip.gvd");
+      var avi = Path.Combine(directory.FullName, "clip.avi");
+      File.WriteAllBytes(vid, VideoFormatRegistry.Mux(VideoFormat.InteractivePicturesVid, streams, packets));
+      var start = new System.Diagnostics.ProcessStartInfo(executable!) {
+        UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
+      };
+      foreach (var argument in new[] { "-f", "ivd", vid, avi })
+        start.ArgumentList.Add(argument);
+      using var process = System.Diagnostics.Process.Start(start)
+        ?? throw new InvalidOperationException("NihAV did not start.");
+      var stdout = process.StandardOutput.ReadToEndAsync();
+      var stderr = process.StandardError.ReadToEndAsync();
+      if (!process.WaitForExit(30000)) {
+        process.Kill(entireProcessTree: true);
+        Assert.Fail("NihAV timed out.");
+      }
+      Assert.That(process.ExitCode, Is.Zero, stdout.Result + stderr.Result);
+      var (decoded, output, pixels) = FFmpegOracle.TryDecodePicturesAs(avi, 8, 8, 2, "rgb24", 8 * 8 * 3);
+      Assert.That(decoded, Is.True, output);
+      Assert.That(pixels, Is.EqualTo(expected));
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
   [TestCase(8, 3, "bayer_gbrg8")]
