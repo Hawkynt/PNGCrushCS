@@ -802,7 +802,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Bitmap Brothers JV | Container | `.jv` | demux + mux | missing | low | [#1202](https://github.com/Hawkynt/PNGCrushCS/issues/1202) |
 | Black Diamond STR (Psychic Detective) | Container | `.str` | demux + mux | missing | low | [#1204](https://github.com/Hawkynt/PNGCrushCS/issues/1204) |
 | Brainstorm Technology DMV | Container | `.dmv` | demux + mux | missing | low | [#1205](https://github.com/Hawkynt/PNGCrushCS/issues/1205) |
-| Caiman MXV (Yo, Matias) | Container | `.mxv` | demux + mux | missing | low | [#1207](https://github.com/Hawkynt/PNGCrushCS/issues/1207) |
+| Caiman MXV (Yo, Matias) | Container | `.mxv` | demux + mux | partial (legacy packet copy; newer variant missing) | low | [#1207](https://github.com/Hawkynt/PNGCrushCS/issues/1207) |
 | Castles II greyscale video (.M) | Container | `.m` | demux + mux | missing | low | [#1208](https://github.com/Hawkynt/PNGCrushCS/issues/1208) |
 | CD+Graphics (CD+G) | Container | `.cdg` | demux + mux | missing | low | [#1209](https://github.com/Hawkynt/PNGCrushCS/issues/1209) |
 | Celestial Impact DXV | Container | `.dxv` | demux + mux | missing | low | [#1211](https://github.com/Hawkynt/PNGCrushCS/issues/1211) |
