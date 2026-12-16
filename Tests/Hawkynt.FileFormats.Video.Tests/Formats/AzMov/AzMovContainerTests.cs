@@ -101,8 +101,63 @@ public sealed class AzMovContainerTests {
     BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(6), (uint)chunk.Length);
     BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(10), (uint)packed.Length);
     packed.CopyTo(group, 16);
-    var packet = AzMovContainer.ReadPackets(AzMovContainer.FromBytes(_File(group))).Single();
+    var container = AzMovContainer.FromBytes(_File(group));
+    var packet = AzMovContainer.ReadPackets(container).Single();
     Assert.That(packet.Data.ToArray(), Is.EqualTo(chunk));
+    var remuxed = VideoIO.Mux<AzMovWriter>(AzMovContainer.Streams(container), [packet]);
+    var roundTrip = AzMovContainer.ReadPackets(AzMovContainer.FromBytes(remuxed)).Single();
+    Assert.That(roundTrip.Data.ToArray(), Is.EqualTo(chunk));
+    Assert.That(BinaryPrimitives.ReadUInt32LittleEndian(remuxed.AsSpan(40)), Is.Zero);
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void CyclicHuffmanTreeAndOversizedGroupAreRejected() {
+    var packed = new byte[2057];
+    BinaryPrimitives.WriteUInt32LittleEndian(packed, 1);
+    BinaryPrimitives.WriteUInt32LittleEndian(packed.AsSpan(4), 256);
+    BinaryPrimitives.WriteUInt16LittleEndian(packed.AsSpan(8 + 256 * 4), 256);
+    var group = new byte[16 + packed.Length];
+    BinaryPrimitives.WriteUInt32LittleEndian(group, 0xEE9901CF);
+    BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(6), 1);
+    BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(10), (uint)packed.Length);
+    packed.CopyTo(group, 16);
+    Assert.Throws<InvalidDataException>(() => AzMovContainer.ReadPackets(AzMovContainer.FromBytes(_File(group))).ToArray());
+    BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(6), uint.MaxValue);
+    Assert.Throws<InvalidDataException>(() => AzMovContainer.ReadPackets(AzMovContainer.FromBytes(_File(group))).ToArray());
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void WriterRefusesInconsistentTimingAndMissingDeclaredAudio() {
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("AZMV"),
+      Width = 4, Height = 4, FrameRate = new(12, 1), TimeBase = new(1, 24),
+    };
+    Assert.Throws<NotSupportedException>(() => AzMovWriter.Create([stream], VideoMetadata.Empty));
+    var container = AzMovContainer.FromBytes(_File(_Group(_Chunk(1, new byte[16]), _Chunk(6, [1]))));
+    var streams = AzMovContainer.Streams(container);
+    var packet = AzMovContainer.ReadPackets(container).First();
+    var writer = AzMovWriter.Create(streams, VideoMetadata.Empty);
+    writer.WritePacket(packet);
+    Assert.Throws<InvalidDataException>(() => writer.Finish());
+    var videoOnly = AzMovWriter.Create([streams[0]], VideoMetadata.Empty);
+    Assert.Throws<InvalidDataException>(() => videoOnly.WritePacket(packet with { Duration = 2 }));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void ZeroSkipCountMeans256Blocks() {
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("AZMV"),
+      Width = 64, Height = 64,
+    };
+    var decoder = AzMovVideoDecoder.Create(stream);
+    var pixels = Enumerable.Range(0, 4096).Select(i => (byte)(i & 255)).ToArray();
+    var first = _Chunk(4, new byte[768]).Concat(_Chunk(1, pixels)).ToArray();
+    Assert.That(decoder.TryDecode(new(0, first), out _), Is.True);
+    Assert.That(decoder.TryDecode(new(0, _Chunk(5, [1, 0])), out var frame), Is.True);
+    Assert.That(frame.PixelData, Is.EqualTo(pixels));
   }
 
   [Test]

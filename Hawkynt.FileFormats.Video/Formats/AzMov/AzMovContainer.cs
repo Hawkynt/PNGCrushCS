@@ -85,42 +85,56 @@ public sealed class AzMovContainer : IVideoContainerReader<AzMovContainer> {
     long audioTimestamp = 0;
     var frame = 0;
     foreach (var group in _Groups(container)) {
-      var chunks = Chunks(group.Payload);
       var hasAudio = false;
+      var videoLength = 0;
       var intra = false;
       var palette = false;
       var predicted = false;
-      foreach (var chunk in chunks) {
-        hasAudio |= chunk.Type == 6;
+      // Validate the entire group before emitting any packet. No per-chunk table
+      // is needed, even for groups consisting of many small chunks.
+      foreach (var chunk in Chunks(group.Payload)) {
+        if (chunk.Type == 6)
+          hasAudio = true;
+        else
+          videoLength += chunk.Bytes.Length;
         intra |= chunk.Type == 1;
         palette |= chunk.Type == 4;
         predicted |= chunk.Type is 2 or 3 or 5;
       }
+
       var video = group.Payload;
-      var audio = new List<CodedPacket>();
       if (hasAudio) {
-        using var videoBytes = new MemoryStream();
-        foreach (var chunk in chunks) {
-          if (chunk.Type != 6) {
-            videoBytes.Write(chunk.Bytes.Span);
+        var videoBytes = new byte[videoLength];
+        var position = 0;
+        foreach (var chunk in Chunks(group.Payload)) {
+          if (chunk.Type == 6)
             continue;
-          }
-          // Insertion point relative to non-audio bytes, followed by the original header.
-          var info = new byte[20];
-          BinaryPrimitives.WriteInt32LittleEndian(info, (int)videoBytes.Length);
-          chunk.Bytes.Span[..16].CopyTo(info.AsSpan(4));
-          var samples = chunk.Bytes[16..];
-          audio.Add(new(1, samples, audioTimestamp, audioTimestamp, samples.Length, true, ContainerPrivateData: info));
-          audioTimestamp += samples.Length;
+          chunk.Bytes.Span.CopyTo(videoBytes.AsSpan(position));
+          position += chunk.Bytes.Length;
         }
-        video = videoBytes.ToArray();
+        video = videoBytes;
       }
+
       var privateData = new byte[4];
       group.Header.Span.Slice(4, 2).CopyTo(privateData);
       group.Header.Span.Slice(14, 2).CopyTo(privateData.AsSpan(2));
       yield return new(0, video, frame, frame, 1, intra && palette && !predicted, ContainerPrivateData: privateData);
-      foreach (var packet in audio)
-        yield return packet;
+      if (hasAudio) {
+        var position = 0;
+        foreach (var chunk in Chunks(group.Payload)) {
+          if (chunk.Type != 6) {
+            position += chunk.Bytes.Length;
+            continue;
+          }
+          // Insertion point relative to non-audio bytes, followed by the original header.
+          var info = new byte[20];
+          BinaryPrimitives.WriteInt32LittleEndian(info, position);
+          chunk.Bytes.Span[..16].CopyTo(info.AsSpan(4));
+          var samples = chunk.Bytes[16..];
+          yield return new(1, samples, audioTimestamp, audioTimestamp, samples.Length, true, ContainerPrivateData: info);
+          audioTimestamp += samples.Length;
+        }
+      }
       ++frame;
     }
   }
@@ -155,8 +169,9 @@ public sealed class AzMovContainer : IVideoContainerReader<AzMovContainer> {
       throw new InvalidDataException("Unexpected bytes after the declared AZMOV frame groups.");
   }
 
-  internal static List<(ushort Type, ReadOnlyMemory<byte> Bytes)> Chunks(ReadOnlyMemory<byte> group) {
-    var result = new List<(ushort, ReadOnlyMemory<byte>)>();
+  internal static IEnumerable<(ushort Type, ReadOnlyMemory<byte> Bytes)> Chunks(ReadOnlyMemory<byte> group) {
+    if (group.Length > MaximumGroupSize)
+      throw new InvalidDataException("AZMOV frame group exceeds the supported size limit.");
     var at = 0;
     while (at < group.Length) {
       if (group.Length - at < 16 || _U32(group.Span[at..]) != 0x0123FEDC)
@@ -168,10 +183,9 @@ public sealed class AzMovContainer : IVideoContainerReader<AzMovContainer> {
       if (type is < 1 or > 6)
         throw new NotSupportedException($"AZMOV chunk type {type} is not documented.");
       var size = 16 + (int)length;
-      result.Add((type, group.Slice(at, size)));
+      yield return (type, group.Slice(at, size));
       at += size;
     }
-    return result;
   }
 
   private static byte[] _Expand(ReadOnlySpan<byte> packed, int expanded) {

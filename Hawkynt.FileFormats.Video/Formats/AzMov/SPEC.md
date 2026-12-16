@@ -63,10 +63,15 @@ or unknown when zero; the actual playback cadence is not yet established.
 - Given a compressed group, the tree is applied before splitting the chunks.
 - Given a malformed group, invalid tree, truncated payload or unknown chunk,
   enumeration stops with a descriptive data/unsupported-format error. Earlier complete
-  groups remain available. Expansion is capped at 64 MiB per group.
+  groups remain available. Expansion and the combined raw chunk payload are capped
+  at 64 MiB per group. Chunk walking does not allocate a table proportional to
+  the number of chunks. Groups are presented in storage order, with independently
+  monotonic per-stream timestamps; cross-stream chronological order is not asserted.
 - Given packets from this demuxer, a fixture/packet-copy writer reconstructs groups
   using raw container storage, preserving chunk order and opaque header fields.
-  It does not encode new video or claim game playback compatibility.
+  It does not encode new video or claim game playback compatibility. Refuse
+  inconsistent time bases or packet durations, oversized groups, and a declared
+  audio stream with no audio chunks instead of silently changing the stream list.
 - The actual frame cadence, signedness of PCM samples, real file compatibility and
   viewer playback remain unverified. No independent oracle results have been captured.
 
