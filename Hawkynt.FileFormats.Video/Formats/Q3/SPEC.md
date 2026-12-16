@@ -21,7 +21,7 @@ The reader validates the header and walks exactly the declared number of frame r
 - Given a synthetic ANIM movie with a raw palette frame and tiled/masked updates, when demuxed, then each coded record is returned unchanged in order, and dimensions, count and unknown header bytes survive.
 - Given those packets, when remuxed, then the original bytes are reconstructed.
 - Given a cut or oversized length in a later frame, when walked, then earlier packets remain available and the damaged record is rejected.
-- Given a flipped signature or a FORM ANIM file, when probed, then Q3 is not claimed.
+- Given a flipped signature, a FORM ANIM file or a LucasArts SMUSH movie (ANIM followed by an AHDR chunk at offset 8), when probed, then Q3 is not claimed.
 - Given an extra stream or foreign codec, when muxed, then it is refused rather than silently discarded.
 
 - Given a directory of original Q3 files, when remuxed, then each file is detected as Q3, all declared frame records are consumed, and the original bytes are reconstructed exactly. A flipped signature must not be detected as Q3.

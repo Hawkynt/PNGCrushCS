@@ -33,10 +33,13 @@ public sealed class Q3Container : IVideoContainerReader<Q3Container> {
   public static string PrimaryExtension => ".q3";
   public static string[] FileExtensions => [".q3"];
 
+  // LucasArts SMUSH also opens with ANIM, but follows it with a big-endian chunk size and its AHDR
+  // chunk tag where Q3 keeps its height and spare word; those bytes are not a Q3 header.
   public static bool? MatchesSignature(ReadOnlySpan<byte> header)
     => header.Length >= HeaderSize && header[..4].SequenceEqual("ANIM"u8)
        && BinaryPrimitives.ReadUInt16LittleEndian(header[6..]) != 0
-       && BinaryPrimitives.ReadUInt16LittleEndian(header[8..]) != 0 ? true : null;
+       && BinaryPrimitives.ReadUInt16LittleEndian(header[8..]) != 0
+       && !header[8..12].SequenceEqual("AHDR"u8) ? true : null;
 
   public static Q3Container FromSpan(ReadOnlySpan<byte> data) => new(data.ToArray());
 

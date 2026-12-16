@@ -78,6 +78,7 @@ public sealed class Q3ContainerTests {
     Assert.That(Q3Container.MatchesSignature(file), Is.Not.True);
     Assert.That(VideoFormatRegistry.Detect(file), Is.Not.EqualTo(VideoFormat.Q3));
     Assert.That(Q3Container.MatchesSignature("FORM1234ANIM"u8), Is.Not.True);
+    Assert.That(Q3Container.MatchesSignature("ANIM\0\0\u0001\u002AAHDR\0\0\u0003\u0006"u8), Is.Not.True);
   }
 
   [Test]
