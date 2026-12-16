@@ -825,6 +825,62 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void BmvOpensStepsAndRemuxesWhenItsCompanionCodecIsRegistered() {
+    using var scratch = new ScratchFolder("bmv-video");
+    var streams = FileFormat.Bmv.BmvContainer.Streams(FileFormat.Bmv.BmvContainer.FromBytes([1]));
+    if (!VideoFormatRegistry.CanDecode(streams[0]) || !VideoFormatRegistry.CanEncode(streams[0]))
+      Assert.Inconclusive("The Discworld II BMV video codec is tracked separately in #1243.");
+    var encoder = VideoFormatRegistry.CreateEncoder(streams[0]);
+    var packets = new List<CodedPacket>();
+    var expected = new List<byte[]>();
+    for (var i = 0; i < 2; ++i) {
+      var image = new RawImage {
+        Width = 640, Height = 429, Format = PixelFormat.Indexed8,
+        PixelData = new byte[640 * 429], Palette = [(byte)(255 - i * 255), (byte)(i * 255), 0],
+        PaletteCount = 1,
+      };
+      expected.Add(image.ToRgb24());
+      Assert.That(encoder.TryEncode(image, i, out var packet), Is.True);
+      packets.Add(packet);
+    }
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.bmv"));
+    var bytes = VideoFormatRegistry.Mux(VideoFormat.Bmv, streams, packets);
+    File.WriteAllBytes(file.FullName, bytes);
+    var opened = VideoService.Open(file);
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened!.FrameCount, Is.EqualTo(2));
+    Assert.That(opened.Frame(1)!.ToRgb24(), Is.EqualTo(expected[1]));
+    Assert.That(opened.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.bmv"));
+    var result = VideoService.Convert(file, VideoFormat.Bmv, codec: null, target, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(File.ReadAllBytes(target.FullName), Is.EqualTo(bytes));
+  }
+
+  [Test]
+  public void SignaturelessVideoUsesTheExtensionForOpeningAndRemuxing() {
+    using var scratch = new ScratchFolder("video-extension");
+    Assert.That(VideoService.Extensions, Does.Contain(".bmv"));
+    var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("MJPG"),
+      Width = 16, Height = 16, TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
+    });
+    Assert.That(encoder.TryEncode(ViewerTestPictures.Flat(16, 16, 40, 80, 120), 0, out var packet), Is.True);
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.mjpg"));
+    var bytes = VideoFormatRegistry.Mux(VideoFormat.Mjpeg, [encoder.DescribeStream()], [packet]);
+    File.WriteAllBytes(file.FullName, bytes);
+    Assert.That(VideoFormatRegistry.Detect(bytes), Is.EqualTo(VideoFormat.Unknown));
+    var opened = VideoService.Open(file);
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened!.Container.Format, Is.EqualTo(VideoFormat.Mjpeg));
+    Assert.That(opened.Frame(0), Is.Not.Null);
+    var output = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.mjpg"));
+    var result = VideoService.Convert(file, VideoFormat.Mjpeg, codec: null, output, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(File.ReadAllBytes(output.FullName), Is.EqualTo(bytes));
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {

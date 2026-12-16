@@ -139,6 +139,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [Creature Shock AVS](https://wiki.multimedia.cx/index.php/AVS) | `CreatureShockAvs` | `.avs` | ✅ | ✅ | none | [MultimediaWiki AVS](https://wiki.multimedia.cx/index.php/AVS) |
 | [Entertainment Software Partners RL2](https://wiki.multimedia.cx/index.php/RL2) | `Rl2` | `.rl2` | ✅ | ✅ | none | [RL2 specification and limits](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Rl2/SPEC.md) |
 | [Cryo UBB2 (HNM5)](https://wiki.multimedia.cx/index.php/UBB) | `Ubb2` | `.ubb` | ✅ | ✅ | none | [UBB2 framing and limits](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/ubb2-format.md) |
+| [Discworld II BMV](https://wiki.multimedia.cx/index.php/BMV) | `Bmv` | `.bmv` | ✅ | ✅ | none | [FFmpeg BMV](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/bmv.c) |
 | [Commodore CDXL](https://en.wikipedia.org/wiki/CDXL) | `Cdxl` | `.cdxl` | ✅ | ✅ | none | [MultimediaWiki CDXL](https://wiki.multimedia.cx/index.php/CDXL) |
 | [Cydonia Paco](https://wiki.multimedia.cx/index.php/Cydonia_Paco) | `CydoniaPaco` | `.pac` | ✅ | ✅ | none | [Chunk specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/cydonia-paco-format.md) |
 | [IFF ANIM](https://en.wikipedia.org/wiki/ANIM) | `Anim` | `.anim`, `.iff` | ✅ | ✅ | none | [Amiga ANIM IFF](https://wiki.amigaos.net/wiki/ANIM_IFF_Animation) |
@@ -206,6 +207,8 @@ FX support is provisional: ordinary RLE packets only, no update-mask framing or 
 Xanth PIC supports indexed picture demux and packet-copy mux (including optional zero-offset terminators), direct record access, DCL validation and indexed/RGB24 rectangle decoding. The explicit `XanthPictureCanvas` API supports full replacement and rectangular replacement/XOR with caller-selected placement and retained palettes. Automatic cutscene operation selection, exact palette scaling, clipping, timing, audio and game playback remain unverified. Generic PIC resources share the layout. Encoding arbitrary frames and registered movie decoding are unsupported. See the [PIC specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/xanth-pic-format.md).
 
 HNM6 supports opaque packet-copy remuxing of documented normal/WARP and embedded APC or Riverworld SOUN framing. General-purpose picture encoding, picture/audio decoding, external APC association, exact audio-driven timing and independent sample/oracle verification are not implemented. See the [HNM6 specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/hnm6-format.md).
+
+Discworld II BMV supports counted-audio packet-copy remux only, extension-based detection, no index, and opaque video/command/palette data. Older fixed-size audio, game text rendering and pixel/PCM coding are not verified; Discworld III is not this format. See the [BMV specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Bmv/SPEC.md).
 
 ### Codec support
 

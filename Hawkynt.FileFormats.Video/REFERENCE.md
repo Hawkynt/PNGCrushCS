@@ -13787,3 +13787,8 @@ Implements `IVideoContainerWriter<UsmWriter>` for packet-copy fixtures (`Create`
 ### Delphine Software CIN video
 
 `FileFormat.Codecs.DelphineCinVideoDecoder` implements `IVideoCodecDecoder<DelphineCinVideoDecoder>` (PAL8, seven bitmap modes, persistent RGB palette, additive delta). `FileFormat.Codecs.DelphineCinVideoEncoder` implements `IVideoCodecEncoder<DelphineCinVideoEncoder>` (independent mode-9 packets). Both use the internal tag `DSIV` and codec id `dsicinvideo`. See [packet specification](Codecs/DelphineCin/SPEC.md); native container support is separate (#1236). External measurements pending.
+
+
+## Discworld II BMV
+
+See the [container contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Bmv/SPEC.md) for packet layout, timing, extension-only detection and current verification limits.

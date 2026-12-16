@@ -1,0 +1,9 @@
+Discworld II BMV demuxer — FFmpeg libavformat/bmv.c
+Copyright (c) 2011 Konstantin Shishkov
+https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/bmv.c
+
+Adapted to managed C# under the GNU Lesser General Public License, version 2.1 or later.
+FFmpeg is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+See https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html for the original license.
+The repository's LGPL-3.0-or-later license applies to the adaptation.

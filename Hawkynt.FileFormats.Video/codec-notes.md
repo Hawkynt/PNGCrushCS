@@ -6902,3 +6902,8 @@ Rung 1: decoder adapted from FFmpeg `libavcodec/sga.c`, copyright 2021 Paul B Ma
 ## Digital Pictures SGA container (`Sga`)
 
 Sourcing rung 1: FFmpeg's [SGA demuxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/sga.c), Paul B Mahol (2021), LGPL-2.1-or-later, for chunk types, packet framing and PCM clock. The [SGA format description](https://wiki.multimedia.cx/index.php/SGA) documents sector continuations and additional types beyond FFmpeg's coverage. See [the format contract](Formats/Sga/SPEC.md). The [Double Switch corpus](https://samples.mplayerhq.hu/game-formats/segacd/sga/doubleswitch/) lists two public samples; packet/timestamp measurements against these are pending. Constructed packet tests cover classic continuation, sectorless demux/mux and truncation; an external FFmpeg RGB24 test uses a single legal black C1 tile. Oracle not yet executed, so the writer claims none. Indexed sector reassembly is independently implemented from MultimediaWiki (rung 4) and tested with interrupted media chunks, but real indexed samples are not verified; F0/F1/F2 nested/unknown metadata are explicitly unsupported. No new dependencies.
+
+
+## Discworld II BMV container
+
+Rung 1: FFmpeg's LGPL-2.1-or-later [demuxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/bmv.c), with attribution beside the managed adaptation. The packet-copy writer preserves counted audio and opaque video; synthetic packet tests are supplied. Real samples, old fixed audio and decoded pixels/PCM have not yet been measured. No oracle claim is made until the writer has been externally checked.

@@ -718,6 +718,41 @@ public sealed class EncoderOracleTests {
   }
 
 
+  [Test]
+  [Category("ExternalTool")]
+  public void BmvPacketCopyWriterPreservesPaletteAndPictureThroughFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    const int width = 640, height = 429, frameBytes = width * height * 3;
+    // Intra copy from the preceding row (initially zero) fills the picture with palette index zero.
+    // The copy operation is selected by an even length code; continuation nibbles carry two bits.
+    var code = 2 * (width * height + 1);
+    var nibbles = new List<byte>();
+    while (code > 15) {
+      nibbles.Add((byte)(code & 3));
+      code >>= 2;
+    }
+    nibbles.Add((byte)code);
+    var packet = new byte[1 + 768 + (nibbles.Count + 1) / 2];
+    packet[0] = 0x0B;
+    packet[1] = 255; // palette index zero is red
+    for (var i = 0; i < nibbles.Count; ++i)
+      packet[769 + i / 2] |= (byte)(nibbles[i] << ((i & 1) * 4));
+
+    var streams = FileFormat.Bmv.BmvContainer.Streams(FileFormat.Bmv.BmvContainer.FromBytes([1]));
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".bmv");
+    try {
+      File.WriteAllBytes(path, VideoIO.Mux<FileFormat.Bmv.BmvWriter>(streams, [new CodedPacket(0, packet, 0, 0, 1)]));
+      var (decoded, output, pixels) = FFmpegOracle.TryDecodePicturesAs(path, width, height, 1, "rgb24", frameBytes);
+      Assert.That(decoded, Is.True, output);
+      var expected = new byte[frameBytes];
+      for (var i = 0; i < expected.Length; i += 3)
+        expected[i] = 255;
+      Assert.That(pixels, Is.EqualTo(expected));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
   [TestCase(8, 3, "bayer_gbrg8")]

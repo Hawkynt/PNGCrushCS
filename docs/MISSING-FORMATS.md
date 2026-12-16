@@ -819,7 +819,6 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Defcon 5 VID | Container | `defcon5` | demux + mux | missing | low | [#1234](https://github.com/Hawkynt/PNGCrushCS/issues/1234) |
 | Digital Integration Q3 (Hind) | Container | `.q3` | demux + mux | partial — provisional packet framing and remux; oracle and viewer not verified | low | [#1239](https://github.com/Hawkynt/PNGCrushCS/issues/1239) |
 | Digital Pictures SGA | Container | `.sga` | demux + mux | partial (classic/sectorless/indexed media; nested wrappers and oracle pending) | low | [#1240](https://github.com/Hawkynt/PNGCrushCS/issues/1240) |
-| Discworld II BMV | Container | `.bmv` | demux + mux | missing | low | [#1242](https://github.com/Hawkynt/PNGCrushCS/issues/1242) |
 | Disney Animation Studio CFAST | Container | `.cft` | demux + mux | missing | low | [#1244](https://github.com/Hawkynt/PNGCrushCS/issues/1244) |
 | Disney's Hercules ETV | Container | `.etv` | demux + mux | missing | low | [#1245](https://github.com/Hawkynt/PNGCrushCS/issues/1245) |
 | Dorling Kindersley animation | Container | `.ani` | demux + mux | missing | low | [#1246](https://github.com/Hawkynt/PNGCrushCS/issues/1246) |
