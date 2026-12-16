@@ -83,6 +83,9 @@ public sealed class OriginFlicContainer : IVideoContainerReader<OriginFlicContai
       var payload = data.Slice(position + 8, (int)size - 8);
       var index = objects.Count;
       if (tag == CodecTag.FromCharacters("FLIC")) {
+        if (payload.Length < FliReader.HEADER_SIZE
+            || BinaryPrimitives.ReadUInt16LittleEndian(payload.Span[4..]) is not (FliReader.MAGIC_FLI or FliReader.MAGIC_FLC))
+          throw new InvalidDataException($"Origin FLIC object '{name}' does not contain a complete Autodesk FLI/FLC header.");
         var flic = FliReader.Open(payload);
         var stream = FliContainer.Streams(flic)[0];
         objects.Add(new(new MediaStreamInfo {
