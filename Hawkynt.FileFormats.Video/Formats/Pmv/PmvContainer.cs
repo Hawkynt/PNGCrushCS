@@ -147,7 +147,7 @@ public sealed class PmvContainer : IVideoContainerReader<PmvContainer> {
     var p = _Part(chunk, palette, audio, image, 8);
     if (!i.IsEmpty && (U32(i.Span, 0) + 4L > i.Length || U32(i.Span, 0) < 22 || U16(i.Span, 8) == 0 || U16(i.Span, 10) == 0))
       throw new InvalidDataException("Invalid PMV image size or dimensions.");
-    if (!p.IsEmpty && (!p.Span[..4].SequenceEqual("PALT"u8) || U32(p.Span, 4) > p.Length - 8))
+    if (!p.IsEmpty && ((!p.Span[..4].SequenceEqual("PALT"u8) && U32(p.Span, 0) != 0) || U32(p.Span, 4) > p.Length - 8))
       throw new InvalidDataException("Invalid PMV PALT chunk.");
     return (a, i, p);
   }
