@@ -497,13 +497,57 @@ public static class VideoFormatRegistry {
     if (_byFormat.TryGetValue(format, out var entry))
       return entry;
 
-    if (extension != null)
-      foreach (var candidate in ByExtension(extension))
-        if (candidate != VideoFormat.LuoDat && _byFormat.TryGetValue(candidate, out var byName))
-          return byName;
+    if (extension != null) {
+      // Several containers can share an extension (.mov is QuickTime and three game formats). Skip
+      // those whose declared magic is provably absent, then take the first whose reader accepts the
+      // bytes; if none does, the first plausible one is returned so its own error explains why.
+      var plausible = new List<VideoFormatEntry>();
+      VideoFormatEntry? first = null;
+      foreach (var candidate in ByExtension(extension)) {
+        if (candidate == VideoFormat.LuoDat || !_byFormat.TryGetValue(candidate, out var byName))
+          continue;
+        first ??= byName;
+        if (!_LacksItsMagic(byName, data))
+          plausible.Add(byName);
+      }
+
+      if (plausible.Count > 1)
+        foreach (var candidate in plausible)
+          try {
+            candidate.ReadStreams(data);
+            return candidate;
+          } catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or ArgumentException
+            or IndexOutOfRangeException or OverflowException or EndOfStreamException) {
+            // Not this one; try the next container that claims the extension.
+          }
+
+      if (plausible.Count > 0)
+        return plausible[0];
+      if (first != null)
+        return first;
+    }
 
     throw new InvalidDataException(
       "The data does not begin with any container signature this library recognises"
       + (extension == null ? "." : $", and nothing registered claims '{extension}'."));
+  }
+
+  /// <summary>Whether a container declares fixed magic bytes and the data, long enough to show them, carries none.</summary>
+  /// <remarks>
+  /// Two containers may share an extension. Intelligent Games MOV and QuickTime both claim
+  /// <c>.mov</c>, and a QuickTime file opening with a <c>free</c> box is reached by its name alone.
+  /// The candidates come in registration order, so the game format would otherwise take every such
+  /// file and refuse it, although the bytes already prove it is not one.
+  /// </remarks>
+  private static bool _LacksItsMagic(VideoFormatEntry entry, ReadOnlySpan<byte> data) {
+    if (entry.MagicSignatures.Length == 0)
+      return false;
+
+    foreach (var magic in entry.MagicSignatures)
+      if (data.Length < magic.MinHeaderLength
+          || data.Slice(magic.Offset, magic.Signature.Length).SequenceEqual(magic.Signature))
+        return false;
+
+    return true;
   }
 }

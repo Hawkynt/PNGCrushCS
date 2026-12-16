@@ -26,6 +26,20 @@ public sealed class AzMovContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void UnrecognisedQuickTimeMovStillReachesTheMp4Reader() {
+    // A QuickTime file may open with a free box, which no signature claims, so only its name
+    // leads to a reader. This container also claims .mov, and its magic is absent here.
+    var quickTime = FileFormat.Mp4.Tests.Mp4TestContainer.Build([new FileFormat.Mp4.Tests.Mp4TestTrack { Samples = [[1, 2, 3]] }]);
+    "free"u8.CopyTo(quickTime.AsSpan(4));
+    Assert.That(VideoFormatRegistry.Detect(quickTime), Is.EqualTo(VideoFormat.Unknown));
+    using var directory = new TempDirectory();
+    var path = Path.Combine(directory.Path, "quicktime.mov");
+    File.WriteAllBytes(path, quickTime);
+    Assert.That(VideoFormatRegistry.ReadStreams(new FileInfo(path)).Single().Codec.ToString(), Is.EqualTo("jpeg"));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void PaletteAndAudioStayWithTheirGroupsDuringRemux() {
     var palette = _Chunk(4, new byte[768]);
     var intra = _Chunk(1, new byte[16]);
