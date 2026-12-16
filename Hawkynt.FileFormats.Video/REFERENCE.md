@@ -13898,3 +13898,10 @@ Decodes literal and repeat runs with global or local VGA palettes into independe
 ## Imagination Pilots Matte Animation
 
 `IpmaVideoDecoder` and `IpmaVideoEncoder`: raw GIF LZW and stateful matte operations. [Specification and provenance](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Ipma.md). No independent execution verified.
+
+## Interplay C93 provenance
+
+- [FFmpeg decoder](https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/c93.c), Anssi Hannula (2007), LGPL-2.1-or-later; rung 1.
+- [FFmpeg demuxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/c93.c), packet and index framing reference.
+- [MultimediaWiki C93](https://wiki.multimedia.cx/index.php/C93).
+- [FATE corpus](https://fate-suite.ffmpeg.org/cyberia-c93/), not yet measured.

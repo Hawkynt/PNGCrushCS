@@ -7045,3 +7045,7 @@ Sourcing rung 1: FFmpeg `libavformat/c93.c` (Anssi Hannula, LGPL-2.1-or-later); 
 ## Interactive Pictures VID
 
 The packet envelope and raw/solid tile subset follow the [MultimediaWiki description](https://wiki.multimedia.cx/index.php/Interactive_Pictures_VID) (sourcing rung 4). [NihAV game tool](https://nihav.org/game_tool.html) is GPL-3.0 and no compatible source was found; its archive could not be retrieved. No upstream code was copied. Constructed tests cover palette updates and packet-copy round trips but are not independent oracle evidence. The remaining tile modes, PCM coding, keyframe classification and sample compatibility are unverified. See [the format specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/InteractivePicturesVid/SPEC.md).
+
+## Interplay C93 (Cyberia)
+
+Rung 1: FFmpeg `libavcodec/c93.c` (Anssi Hannula, 2007, LGPL-2.1-or-later). See [packet specification](Codecs/C93.md). Nine opcodes, two alternating reference pictures, RGB8 palette updates and literal-only intra encoding. Constructed block tests and a native single-frame FFmpeg oracle test are provided; no real corpus or external run has yet been verified. Native container integration is tracked separately in #1293.
