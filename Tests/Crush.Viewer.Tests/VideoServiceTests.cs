@@ -99,6 +99,13 @@ public sealed class VideoServiceTests {
     result = VideoService.Convert(target, VideoFormat.Avi, codec: null, remuxed, overwrite: false);
     Assert.That(result.Succeeded, Is.True, result.Message);
     Assert.That(_Frames(remuxed), Is.EqualTo(expected));
+    var matroska = new FileInfo(Path.Combine(scratch.Directory.FullName, "arbc.mkv"));
+    result = VideoService.Convert(target, VideoFormat.Matroska, codec: null, matroska, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(VideoFormatRegistry.ReadStreams(File.ReadAllBytes(matroska.FullName)).Single().Codec,
+      Is.EqualTo(CodecTag.FromCharacters("ARBC")));
+    Assert.That(_Frames(matroska), Is.EqualTo(expected));
+
     var converted = new FileInfo(Path.Combine(scratch.Directory.FullName, "arbc-huffyuv.avi"));
     result = VideoService.Convert(target, VideoFormat.Avi, CodecTag.FromCharacters("HFYU"), converted, overwrite: false);
     Assert.That(result.Succeeded, Is.True, result.Message);
