@@ -63,8 +63,8 @@ public sealed class CdgVideoEncoder : IVideoCodecEncoder<CdgVideoEncoder> {
       timeBase = new(this._source.FrameRate.Denominator, this._source.FrameRate.Numerator);
     if (!timeBase.IsKnown)
       timeBase = new(1, 300);
-    if (timeBase.Numerator <= 0 || timeBase.Denominator <= 0)
-      throw new NotSupportedException("CD+G source timing must be positive.");
+    if (timeBase.Numerator is <= 0 or > uint.MaxValue || timeBase.Denominator is <= 0 or > uint.MaxValue)
+      throw new NotSupportedException("CD+G source timing must be positive and fit 32-bit rational terms.");
 
     var due = checked((long)((Int128)(timestamp ?? this._inputFrame) * timeBase.Numerator * 300 / timeBase.Denominator));
     if (due < 0)
@@ -98,7 +98,7 @@ public sealed class CdgVideoEncoder : IVideoCodecEncoder<CdgVideoEncoder> {
       }
     }
 
-    // A graphics no-op emits a repeated picture in FFmpeg. Pad between source updates, not before the first.
+    // A graphics no-op emits a repeated picture in FFmpeg. Pad until the requested source timestamp.
     while (this._nextPacket < due)
       yield return this._Packet(_Command(0));
     for (var half = 0; half < 2; ++half) {

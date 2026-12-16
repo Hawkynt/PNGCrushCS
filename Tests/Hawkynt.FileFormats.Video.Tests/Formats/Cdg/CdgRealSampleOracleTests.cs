@@ -93,4 +93,66 @@ public sealed class CdgRealSampleOracleTests {
       Assert.That(remuxed, Is.EqualTo(data[..completeLength]), path);
     }
   }
+
+  [Test]
+  [Category("Conformance")]
+  [Category("ExternalTool")]
+  public void EverySampleMatchesFFmpegRgbFrameHashes() {
+    var directory = Environment.GetEnvironmentVariable("CDG_SAMPLES");
+    if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
+      Assert.Inconclusive("Set CDG_SAMPLES to the CD+G files from the FFmpeg karaoke corpus.");
+    FFmpegOracle.RequireAvailable();
+
+    var files = Directory.GetFiles(directory!, "*.cdg");
+    Assert.That(files, Is.Not.Empty);
+    foreach (var path in files) {
+      var data = File.ReadAllBytes(path);
+      var complete = data.Length / 24 * 24;
+      // Do not hand FFmpeg the partial tail that the managed demuxer explicitly refuses.
+      var source = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".cdg");
+      var hashes = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".framemd5");
+      try {
+        File.WriteAllBytes(source, data[..complete]);
+        var info = new ProcessStartInfo(FFmpegOracle.ExecutablePath!) {
+          UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
+        };
+        foreach (var argument in new[] {
+          "-hide_banner", "-loglevel", "error", "-f", "cdg", "-i", source,
+          "-map", "0:v:0", "-fps_mode", "passthrough", "-pix_fmt", "rgb24", "-f", "framemd5", hashes,
+        })
+          info.ArgumentList.Add(argument);
+        using var process = Process.Start(info)!;
+        var output = process.StandardOutput.ReadToEndAsync();
+        var errors = process.StandardError.ReadToEndAsync();
+        if (!process.WaitForExit(300000)) {
+          process.Kill(entireProcessTree: true);
+          Assert.Fail("FFmpeg frame hash comparison timed out.");
+        }
+        Assert.That(process.ExitCode, Is.Zero, errors.Result);
+        _ = output.Result;
+
+        using var reference = File.ReadLines(hashes).Where(l => !l.StartsWith('#') && !string.IsNullOrWhiteSpace(l)).GetEnumerator();
+        var container = CdgContainer.FromBytes(data);
+        var decoder = FileFormat.Codecs.CdgVideoDecoder.Create(CdgContainer.Streams(container).Single());
+        var count = 0;
+        foreach (var packet in CdgContainer.ReadPackets(container).Take(complete / 24)) {
+          if (!decoder.TryDecode(packet, out var frame))
+            continue;
+          Assert.That(reference.MoveNext(), Is.True, $"{path}: managed decoder produced extra frame {count}.");
+          var fields = reference.Current.Split(',', StringSplitOptions.TrimEntries);
+          Assert.That(fields.Length, Is.GreaterThanOrEqualTo(6));
+          Assert.That(frame.Width, Is.EqualTo(300));
+          Assert.That(frame.Height, Is.EqualTo(216));
+          Assert.That(Convert.ToHexString(MD5.HashData(frame.ToRgb24())), Is.EqualTo(fields[5]).IgnoreCase, $"{path}, frame {count}, packet {packet.PresentationTimestamp}");
+          ++count;
+        }
+        Assert.That(reference.MoveNext(), Is.False, $"{path}: FFmpeg produced more than {count} frames.");
+        Assert.That(count, Is.GreaterThan(0), path);
+      } finally {
+        File.Delete(source);
+        File.Delete(hashes);
+      }
+    }
+  }
+
 }
