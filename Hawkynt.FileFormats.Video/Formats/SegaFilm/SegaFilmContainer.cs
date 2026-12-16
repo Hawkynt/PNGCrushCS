@@ -137,6 +137,10 @@ public sealed class SegaFilmContainer : IVideoContainerReader<SegaFilmContainer>
       throw new InvalidDataException("Sega FILM header is missing its FDSC chunk.");
 
     var videoTag = BinaryPrimitives.ReadUInt32BigEndian(fdsc[8..12]);
+    if (videoTag is 0x73656761u or 0x53454741u)
+      throw new NotSupportedException(
+        $"Sega CD Cinepak for Sega ('{(videoTag == 0x73656761u ? "sega" : "SEGA")}') is not supported: "
+        + "its palette and packet syntax are not established to be compatible with Cinepak ('cvid').");
     var height = checked((int)BinaryPrimitives.ReadUInt32BigEndian(fdsc[12..16]));
     var width = checked((int)BinaryPrimitives.ReadUInt32BigEndian(fdsc[16..20]));
 
@@ -253,10 +257,13 @@ public sealed class SegaFilmContainer : IVideoContainerReader<SegaFilmContainer>
     if (stated == s.Length)
       return raw;
 
-    // Sega FILM Cinepak inserts two extra bytes at offset 10..12 and records (len - 8) in bytes 1..3.
-    var standard = new byte[s.Length - 2];
+    // Modified CVID in FILM usually inserts two bytes after the frame header.
+    // The Lemmings 3DO variant has a documented six-byte extension instead.
+    // See FFmpeg cinepak_predecode_check and Codecs/Cinepak/SEGA-SPEC.md.
+    var extra = s.Length >= 16 && s.Slice(10, 6).SequenceEqual(stackalloc byte[] { 0xFE, 0, 0, 6, 0, 0 }) ? 6 : 2;
+    var standard = new byte[s.Length - extra];
     s[..10].CopyTo(standard);
-    s[12..].CopyTo(standard.AsSpan(10));
+    s[(10 + extra)..].CopyTo(standard.AsSpan(10));
     var newLen = standard.Length;
     standard[1] = (byte)(newLen >> 16);
     standard[2] = (byte)(newLen >> 8);
