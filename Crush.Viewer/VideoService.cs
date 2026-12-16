@@ -68,9 +68,10 @@ internal sealed class VideoDocument {
       if (this.Video.FrameRate is { Numerator: > 0, Denominator: > 0 } rate)
         return rate;
       if (this._bethesdaVid && this.Video.TimeBase is { Numerator: > 0, Denominator: > 0 } clock
-          && this._packets.Count > 0 && this._packets.All(static p => p.Duration is > 0)) {
+          && this._packets.Count > 0 && this._packets.All(static p => p.Duration is >= 0)) {
         var ticks = this._packets.Sum(static p => p.Duration!.Value);
-        return new(checked(this._packets.Count * clock.Denominator), checked(ticks * clock.Numerator));
+        if (ticks > 0)
+          return new(checked(this._packets.Count * clock.Denominator), checked(ticks * clock.Numerator));
       }
       return Rational.Unknown;
     }
@@ -85,11 +86,11 @@ internal sealed class VideoDocument {
 
   /// <summary>Display time of a picture, rounded to the resolution of the playback timer.</summary>
   internal int FrameDelayMilliseconds(int index) {
-    var milliseconds = 1000 / this.FramesPerSecond;
-    if (this._bethesdaVid && (uint)index < (uint)this._packets.Count
+    var milliseconds = this._bethesdaVid && (uint)index < (uint)this._packets.Count
         && this._packets[index].Duration is { } duration && duration >= 0
-        && this.Video.TimeBase is { Numerator: > 0, Denominator: > 0 } clock)
-      milliseconds = 1000 * clock.ToDouble() * duration;
+        && this.Video.TimeBase is { Numerator: > 0, Denominator: > 0 } clock
+      ? 1000 * clock.ToDouble() * duration
+      : 1000 / this.FramesPerSecond;
     return (int)Math.Clamp(Math.Round(milliseconds), 1, int.MaxValue);
   }
 
