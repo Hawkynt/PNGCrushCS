@@ -40,14 +40,19 @@ Palette, sync, EOF and video chunks are exposed on stream 0 in storage
 order as complete native chunks (six-byte header and payload), because the
 chunk type is part of the codec command language. Audio packets expose PCM
 alone and retain the two type/subtype bytes in ContainerPrivateData. Sync
-packets have duration one; other video commands have duration zero. Video keyframe status
-is conservative: a full intra picture requires independent palette
-state, so no keyframe claim is made. Unknown chunk types are refused by
+packets have duration one; other video commands have duration zero. A restartable group contains a complete palette and a supported intra picture
+with zero output start before its sync; the first video command of that
+indexed group is marked as a keyframe/restart packet. Index flag bits alone
+never establish this property. Unknown chunk types are refused by
 name. The original header and index are kept in stream ContainerPrivateData.
 A sequential walk rejects incomplete headers/payloads, invalid palette
 or sync lengths and absent EOF; already returned packets remain usable.
 Index offsets are checked for order and header overlap, but are not used
-to allocate or read past the actual file. Seeking is not exposed yet.
+to allocate or read past the actual file. Seeking uses the frame offsets to find the nearest independently restartable
+group at or before the requested frame. ReadPacketsFrom returns video commands
+only, with their original frame timestamps; audio seeking is not claimed.
+A damaged or missing restart group is not used. Sequential demuxing does not
+require a restartable group, but rejects index entries inside chunks.
 
 ## Picture decoding
 
@@ -117,7 +122,12 @@ writer oracle has run.
 - Given native packets and header, when remuxing unchanged, then the
   original bytes are reproduced. Non-native streams are refused.
 - Given modes 0,1,2,3,4,6,8, when demuxing, then no coded bytes are lost.
+- Given indexed independent palette/intra groups, seeking to a later group
+  starts there; when the target is inter-coded, seeking starts at the preceding
+  independent group instead. A cold decoder produces the same target picture.
+- Given a movie opened by the viewer, the initial page count is the number of
+  sync commands, not the number of video command packets.
 
 These are structural tests, not independent RGB/PCM oracle comparisons.
 Real sample measurements, timing conversion, method 8, nonzero output start,
-viewer playback and seeking remain unverified/incomplete.
+real-file viewer playback and indexed seeking conformance remain unverified.
