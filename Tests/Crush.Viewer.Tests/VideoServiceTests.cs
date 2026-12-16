@@ -589,6 +589,61 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void CfdfD5OpensStepsBackwardAndConvertsToLosslessVideo() {
+    using var scratch = new ScratchFolder("video-cfdf");
+    var head = new byte[0x7c + 2 * 46];
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(head, 0x50000);
+    "DEHM"u8.CopyTo(head.AsSpan(4));
+    _CfdfWord(head, 0x1c, 4);
+    _CfdfWord(head, 0x78, 2);
+    _CfdfWord(head, 0x7c + 0x10, 1);
+    _CfdfWord(head, 0x7c + 46 + 0x10, 2);
+    var first = _CfdfStep([4, 1, 2, 1, 2, 4, 2, 1, 2, 1]);
+    var second = _CfdfStep([40, 4, 1, 1, 2, 2]);
+    byte[][] resources = [head, first, second];
+    var start = 0x400 + resources.Length * 4;
+    var file = new byte[start + resources.Sum(p => p.Length + 8)];
+    _CfdfWord(file, 0, 0x10000);
+    _CfdfWord(file, 4, file.Length);
+    _CfdfWord(file, 0x14, resources.Length);
+    "EVOMEM5D"u8.CopyTo(file.AsSpan(0x20));
+    for (var i = 0; i < resources.Length; ++i) {
+      _CfdfWord(file, 0x400 + i * 4, start);
+      _CfdfWord(file, start, i);
+      _CfdfWord(file, start + 4, resources[i].Length);
+      resources[i].CopyTo(file, start + 8);
+      start += 8 + resources[i].Length;
+    }
+    var path = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.move"));
+    File.WriteAllBytes(path.FullName, file);
+    var video = VideoService.Open(path)!;
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video.FrameCount, Is.EqualTo(2));
+    Assert.That(video.Frame(1)!.PixelData, Is.EqualTo(new byte[] { 1, 2, 1, 2, 1, 1, 2, 2 }));
+    Assert.That(video.Frame(0)!.PixelData, Is.EqualTo(new byte[] { 1, 2, 1, 2, 2, 1, 2, 1 }));
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
+    var result = VideoService.Convert(path, VideoFormat.Avi, CodecTag.FromCharacters("HFYU"), target, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(target), Is.EqualTo(_Frames(path)));
+  }
+
+  private static byte[] _CfdfStep(byte[] raster) {
+    var data = new byte[0x428 + raster.Length];
+    _CfdfWord(data, 0, 0x50000);
+    "PETS"u8.CopyTo(data.AsSpan(4));
+    _CfdfWord(data, 0x18, data.Length);
+    data[0x20] = 2;
+    data[0x22] = 4;
+    data[0x2e] = 255;
+    data[0x31] = 255;
+    raster.CopyTo(data, 0x428);
+    return data;
+  }
+
+  private static void _CfdfWord(byte[] data, int offset, int value)
+    => System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(offset), value);
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
