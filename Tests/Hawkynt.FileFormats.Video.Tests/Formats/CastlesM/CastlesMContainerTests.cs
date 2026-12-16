@@ -25,9 +25,10 @@ public sealed class CastlesMContainerTests {
     Assert.Multiple(() => {
       Assert.That(VideoFormatRegistry.Detect(file), Is.EqualTo(VideoFormat.CastlesM));
       Assert.That(stream.CodecId, Is.EqualTo("byon-m"));
-      Assert.That(stream.Codec, Is.EqualTo(CodecTag.FromCharacters("BYON")));
+      Assert.That(stream.Codec, Is.EqualTo(CodecTag.None));
       Assert.That(stream.Width, Is.EqualTo(4));
       Assert.That(stream.Height, Is.EqualTo(2));
+      Assert.That(stream.BitsPerPixel, Is.EqualTo(6));
       Assert.That(stream.ContainerPrivateData.ToArray(), Is.EqualTo(new byte[] { 0x34, 0x12 }));
       Assert.That(stream.TimeBase.IsKnown, Is.False);
       Assert.That(stream.FrameRate.IsKnown, Is.False);
@@ -35,13 +36,15 @@ public sealed class CastlesMContainerTests {
       Assert.That(packets.All(p => p.PresentationTimestamp == null && p.DecodeTimestamp == null), Is.True);
       Assert.That(packets.Select(p => p.IsKeyFrame), Is.EqualTo(new[] { true, false }));
       Assert.That(CastlesMContainer.ReadPackets(container, 1), Is.Empty);
-      Assert.That(VideoIO.Mux<CastlesMWriter>([stream], packets), Is.EqualTo(file));
+      Assert.That(VideoIO.Mux<CastlesMWriter>([stream], packets.Take(1)),
+        Is.EqualTo(file[..(16 + 2 + 5)]));
     });
   }
 
   [TestCase(new byte[] { 0x40, 0x7f }, true)]
   [TestCase(new byte[] { 0x80, 0x40, 0x7f }, true)]
   [TestCase(new byte[] { 0x81, 0x40 }, false)]
+  [TestCase(new byte[] { 0x83 }, false)]
   [TestCase(new byte[] { 0x40 }, false)]
   [TestCase(new byte[] { 0x40, 0x40, 0x40 }, false)]
   [TestCase(new byte[] { 0, 1, 2 }, false)]
@@ -73,11 +76,14 @@ public sealed class CastlesMContainerTests {
     file = _Fixture();
     file[10] = 0;
     Assert.Throws<InvalidDataException>(() => CastlesMContainer.FromBytes(file));
+    file = _Fixture();
+    file[12] = 3;
+    Assert.Throws<InvalidDataException>(() => CastlesMContainer.FromBytes(file));
     Assert.Throws<InvalidDataException>(() => CastlesMContainer.FromBytes(_Fixture()[..15]));
   }
 
   [Test]
-  public void WriterRefusesUnsupportedStreamsAndOversizedPackets() {
+  public void WriterRefusesUnsupportedStreamsAndOversizedOrDeltaPackets() {
     var stream = CastlesMContainer.Streams(CastlesMContainer.FromBytes(_Fixture())).Single();
     Assert.Throws<NotSupportedException>(() => CastlesMWriter.Create([stream, stream], VideoMetadata.Empty));
     Assert.Throws<NotSupportedException>(() => CastlesMWriter.Create([new() {
@@ -87,5 +93,6 @@ public sealed class CastlesMContainerTests {
     Assert.Throws<InvalidDataException>(() => writer.WritePacket(new(0, new byte[65536])));
     Assert.Throws<InvalidDataException>(() => writer.WritePacket(new(1, new byte[] { 0x40 })));
     Assert.Throws<InvalidDataException>(() => writer.WritePacket(new(0, new byte[] { 0x40 }, PresentationTimestamp: 12)));
+    Assert.Throws<InvalidDataException>(() => writer.WritePacket(new(0, new byte[] { 0x81, 0x40 })));
   }
 }
