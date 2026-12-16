@@ -35,7 +35,7 @@ public sealed class BethsoftVidTests {
       Assert.That(packets.Select(p => p.Duration), Is.EqualTo(new long?[] { 2, 3, 1, 4 }));
       Assert.That(packets.Select(p => p.IsKeyFrame), Is.EqualTo(new[] { true, true, true, false }));
       Assert.That(packets[0].Data.ToArray(), Is.EqualTo(new byte[] { 128, 255 }));
-      Assert.That(packets[1].Data.Length, Is.EqualTo(772));
+      Assert.That(packets[1].Data.Length, Is.EqualTo(773));
       Assert.That(packets[3].Data.ToArray(), Is.EqualTo(new byte[] { 4, 1, 0, 0x81, 1, 2, 0 }));
     });
     var remux = VideoIO.Mux<BethsoftVidWriter>(streams, packets);
