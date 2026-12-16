@@ -30,6 +30,18 @@ public sealed class LfdSprite {
   /// <summary>The fourth geometry word, retained without interpreting the conflicting size/coordinate descriptions.</summary>
   public short GeometryWord4 => BinaryPrimitives.ReadInt16LittleEndian(this._data.Span[6..]);
 
+  /// <summary>The inclusive right coordinate used by Dark Forces.</summary>
+  public short Right => this.GeometryWord3;
+
+  /// <summary>The inclusive bottom coordinate used by Dark Forces.</summary>
+  public short Bottom => this.GeometryWord4;
+
+  /// <summary>The rectangle width, including both endpoints.</summary>
+  public int Width => Math.Max(0, this.Right - this.Left + 1);
+
+  /// <summary>The rectangle height, including both endpoints.</summary>
+  public int Height => Math.Max(0, this.Bottom - this.Top + 1);
+
   /// <summary>Opens a DELT payload. Row validation takes place during enumeration.</summary>
   public static LfdSprite Parse(ReadOnlyMemory<byte> data) {
     if (data.Length < 8)
