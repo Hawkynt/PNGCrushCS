@@ -13808,3 +13808,9 @@ See the [container contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Haw
 `DpegContainer` exposes the original 256-byte header, dimensions, optional audio rate/channels and lazy video/audio packets via the standard container reader contract. `DpegWriter` copies original coded packets and record prefixes for trailer-free fixtures; unsupported layouts throw rather than invent index or timing metadata. See [DPEG specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Dpeg/SPEC.md).
 
 `FileFormat.Codecs.DpegVideoDecoder` accepts `dpeg` streams and returns RGB24 images. It supports the documented intra and inter modes and retains the preceding palette and indices across successful calls. Ambiguous tile modes are refused by name.
+
+### Namespace `FileFormat.NoctropolisVid`
+
+#### `NoctropolisVidContainer`
+
+Version-2 VID reader; exposes stream metadata and lazy packet enumeration via `FromBytes`, `FromSpan`, `FromFile`, `Streams`, `ReadPackets` and `Metadata`. No writer is registered. `FileFormat.Codecs.NoctropolisVidDecoder` renders indexed pictures from full, delta and partial chunks. See the [packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/NoctropolisVid/SPEC.md).

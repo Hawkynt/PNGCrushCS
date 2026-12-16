@@ -86,10 +86,12 @@ internal sealed class VideoDocument {
       var document = new VideoDocument(file, data, container, streams, video);
       // Some containers carry packets that update decoder state without producing a picture:
       // AMF palette records, and HNM4 palette-only packets (its reader validates the declared
-      // picture count during the complete packet walk above).
+      // picture count during the complete packet walk above), and Noctropolis VID palette packets
+      // (its declared picture count is validated during demux).
       document.FrameCount = Math.Max(1, format switch {
         VideoFormat.Amf => document._packets.Count(static p => p.Duration == 1),
         VideoFormat.Hnm4 => (int)video.DeclaredFrameCount.GetValueOrDefault(),
+        VideoFormat.NoctropolisVid when video.DeclaredFrameCount is >= 0 and <= int.MaxValue => (int)video.DeclaredFrameCount.Value,
         _ => document._packets.Count,
       });
       return document;
