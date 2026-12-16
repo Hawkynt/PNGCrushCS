@@ -156,6 +156,37 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  [Test]
+  [Category("ExternalTool")]
+  public void EligeFxFixture_IsReadableByNihav() {
+    var executable = Formats.EligeFx.EligeFxOracleTests.RequireOracle();
+    const int width = 320, height = 200;
+    var stream = new MediaStreamInfo {
+      Index = 0,
+      Kind = MediaStreamKind.Video,
+      Codec = CodecTag.FromCharacters("fx  "),
+      Width = width,
+      Height = height,
+      BitsPerPixel = 8,
+    };
+
+    // Palette entry one is black; the common plane fills all four VGA planes.
+    byte[] frame = [0x30, 1, 1, 0, 0, 0, 0x25, 0x12, 0x7F, 0x3E, 1, 0];
+    var directory = Directory.CreateTempSubdirectory("fxoracle");
+    try {
+      var input = Path.Combine(directory.FullName, "fixture.mov");
+      var output = Path.Combine(directory.FullName, "fixture.avi");
+      File.WriteAllBytes(input, VideoIO.Mux<FileFormat.EligeFx.EligeFxWriter>([stream], [new CodedPacket(0, frame)]));
+      Formats.EligeFx.EligeFxOracleTests.Convert(executable, input, output);
+      var (decoded, diagnostic, pixels) = FFmpegOracle.TryDecodePicturesAs(
+        output, width, height, 1, "rgb24", width * height * 3);
+      Assert.That(decoded, Is.True, diagnostic);
+      Assert.That(pixels, Is.EqualTo(new byte[width * height * 3]));
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
   [TestCase(8, 3, "bayer_gbrg8")]
