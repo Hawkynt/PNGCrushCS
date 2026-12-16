@@ -13802,3 +13802,9 @@ See the [container contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Haw
 ### DK Animation container provenance
 
 `FileFormat.DkAnimation.DkAnimationContainer` exposes the declared chunk count, chunk rate, image offset multiplier, WAVE format, and lazy packet enumeration. An explicit background may be supplied to `FromBytes(byte[], ReadOnlyMemory<byte>)`. See [format specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/DkAnimation/FORMAT.md) for wire layout, GPL behavioral references, and unverified cases. This is read-only demux, not a playback or encoding implementation.
+
+### Namespace `FileFormat.Dpeg`
+
+`DpegContainer` exposes the original 256-byte header, dimensions, optional audio rate/channels and lazy video/audio packets via the standard container reader contract. `DpegWriter` copies original coded packets and record prefixes for trailer-free fixtures; unsupported layouts throw rather than invent index or timing metadata. See [DPEG specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Dpeg/SPEC.md).
+
+`FileFormat.Codecs.DpegVideoDecoder` accepts `dpeg` streams and returns RGB24 images. It supports the documented intra and inter modes and retains the preceding palette and indices across successful calls. Ambiguous tile modes are refused by name.

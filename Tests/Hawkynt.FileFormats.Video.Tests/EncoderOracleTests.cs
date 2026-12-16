@@ -753,6 +753,42 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  [Test]
+  [Category("ExternalTool")]
+  [Explicit("Needs na_game_tool and FFmpeg; set NA_GAME_TOOL to the executable.")]
+  public void DpegFixtureWriterIsReadableByNaGameTool() {
+    var tool = Environment.GetEnvironmentVariable("NA_GAME_TOOL");
+    if (string.IsNullOrEmpty(tool) || !File.Exists(tool))
+      Assert.Ignore("NA_GAME_TOOL does not name na_game_tool.");
+    FFmpegOracle.RequireAvailable();
+
+    var directory = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+    Directory.CreateDirectory(directory);
+    try {
+      var file = Path.Combine(directory, "fixture.dpg");
+      var avi = Path.Combine(directory, "fixture.avi");
+      var bytes = Formats.Dpeg.DpegContainerTests.CreateFixture(1, false);
+      var container = FileFormat.Dpeg.DpegContainer.FromBytes(bytes);
+      File.WriteAllBytes(file, VideoIO.Mux<FileFormat.Dpeg.DpegWriter>(
+        FileFormat.Dpeg.DpegContainer.Streams(container), FileFormat.Dpeg.DpegContainer.ReadPackets(container)));
+      using var process = Process.Start(new ProcessStartInfo(tool!, ["-ifmt", "dpeg", file, "-ofmt", "avi", avi]) {
+        RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false,
+      })!;
+      var stdout = process.StandardOutput.ReadToEndAsync();
+      var stderr = process.StandardError.ReadToEndAsync();
+      if (!process.WaitForExit(60000)) {
+        process.Kill();
+        Assert.Fail("na_game_tool timed out.");
+      }
+      Assert.That(process.ExitCode, Is.Zero, stdout.GetAwaiter().GetResult() + stderr.GetAwaiter().GetResult());
+      var (decoded, output, pixels) = FFmpegOracle.TryDecodePicturesAs(avi, 8, 8, 2, "rgb24", 8 * 8 * 3);
+      Assert.That(decoded, Is.True, output);
+      Assert.That(pixels, Is.EqualTo(new byte[2 * 8 * 8 * 3]), "Both fixture palettes are entirely black.");
+    } finally {
+      Directory.Delete(directory, true);
+    }
+  }
+
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
   [TestCase(8, 3, "bayer_gbrg8")]

@@ -893,6 +893,47 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void DpegFixtureOpensStepsRemuxesAndExportsInViewer() {
+    using var scratch = new ScratchFolder("video-dpeg");
+    var bytes = new byte[256 + 5 + 768 + 64 + 5 + 2 + 5];
+    "DPEG test"u8.CopyTo(bytes);
+    "Escal fixture"u8.CopyTo(bytes.AsSpan(0x28));
+    bytes[0x50] = 7;
+    BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(0x5A), 8);
+    BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(0x5C), 8);
+    BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(256), 1 + 768 + 64);
+    bytes[260] = 2;
+    bytes[261 + 3] = 63;
+    bytes[261 + 7] = 63;
+    bytes.AsSpan(261 + 768, 64).Fill(1);
+    var inter = 261 + 768 + 64;
+    BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(inter), 3);
+    bytes[inter + 4] = 8;
+    bytes[inter + 5] = 0xC0;
+    bytes[inter + 6] = 2;
+
+    var source = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.dpg"));
+    File.WriteAllBytes(source.FullName, bytes);
+    var video = VideoService.Open(source)!;
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video.FrameCount, Is.EqualTo(2));
+    var red = ViewerTestPictures.Flat(8, 8, blue: 0, green: 0, red: 255).ToRgb24();
+    var green = ViewerTestPictures.Flat(8, 8, blue: 0, green: 255, red: 0).ToRgb24();
+    Assert.That(video.Frame(1)!.ToRgb24(), Is.EqualTo(green));
+    Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(red));
+
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.dpg"));
+    var remux = VideoService.Convert(source, VideoFormat.Dpeg, codec: null, copy, overwrite: false);
+    Assert.That(remux.Succeeded, Is.True, remux.Message);
+    Assert.That(File.ReadAllBytes(copy.FullName), Is.EqualTo(bytes));
+
+    var png = new FileInfo(Path.Combine(scratch.Directory.FullName, "first.png"));
+    var exported = ConversionService.Convert(source, FormatRegistry.GetEntry(ImageFormat.Png)!, png, overwrite: false);
+    Assert.That(exported.Succeeded, Is.True, exported.Message);
+    Assert.That(FormatRegistry.Read(new FileInfo(png.FullName))!.ToRgb24(), Is.EqualTo(red));
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
