@@ -1,4 +1,6 @@
 using System;
+using System.IO;
+using System.Linq;
 using FileFormat.Codecs;
 using FileFormat.Core;
 using FileFormat.CastlesM;
