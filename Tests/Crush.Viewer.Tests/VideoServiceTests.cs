@@ -5,6 +5,7 @@ using FileFormat.H264Video;
 using System.IO;
 using System.Linq;
 using FileFormat.Core;
+using FileFormat.Gif;
 using Hawkynt.FileFormats.Images;
 using Hawkynt.FileFormats.Video;
 
@@ -725,6 +726,52 @@ public sealed class VideoServiceTests {
     var converted = VideoService.Convert(file, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), avi, overwrite: false);
     Assert.That(converted.Succeeded, Is.True, converted.Message);
     Assert.That(_Frames(avi), Is.EqualTo(new[] { red, green }));
+  }
+
+  [Test]
+  public void HafOpensStepsRemuxesAndConvertsInViewer() {
+    using var scratch = new ScratchFolder("haf-video");
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("haf "),
+      Width = 320, Height = 120, BitsPerPixel = 8, TimeBase = new Rational(1, 70),
+    };
+    var packets = new List<CodedPacket>();
+    for (var i = 0; i < 2; ++i) {
+      var palette = new byte[768];
+      palette[32 * 3 + i] = 63;
+      var indices = new byte[320 * 120];
+      Array.Fill(indices, (byte)32);
+      var gif = GifWriter.ToBytes(GifFile.FromRawImage(new RawImage {
+        Width = 320, Height = 120, Format = PixelFormat.Indexed8,
+        PixelData = indices, Palette = palette, PaletteCount = 256,
+      }));
+      // A single GIF image with a 256-entry global table and no extensions.
+      Assert.That(gif[13 + 768], Is.EqualTo(0x2C));
+      byte[] body = [..palette, ..gif.AsSpan(13 + 768 + 10)];
+      packets.Add(new(0, body, i * 5, i * 5, 5, true));
+    }
+
+    var source = new FileInfo(Path.Combine(scratch.Directory.FullName, "source.haf"));
+    var original = VideoFormatRegistry.Mux(VideoFormat.Haf, [stream], packets);
+    File.WriteAllBytes(source.FullName, original);
+
+    var opened = VideoService.Open(source);
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened!.FrameCount, Is.EqualTo(2));
+    var green = opened.Frame(1)!.ToRgb24();
+    var red = opened.Frame(0)!.ToRgb24();
+    Assert.That(red.Take(3), Is.EqualTo(new byte[] { 255, 0, 0 }));
+    Assert.That(green.Take(3), Is.EqualTo(new byte[] { 0, 255, 0 }));
+
+    var copied = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.haf"));
+    var remux = VideoService.Convert(source, VideoFormat.Haf, null, copied, overwrite: false);
+    Assert.That(remux.Succeeded, Is.True, remux.Message);
+    Assert.That(File.ReadAllBytes(copied.FullName), Is.EqualTo(original));
+
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
+    var conversion = VideoService.Convert(source, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), target, overwrite: false);
+    Assert.That(conversion.Succeeded, Is.True, conversion.Message);
+    Assert.That(_Frames(target), Is.EqualTo(new[] { red, green }));
   }
 
   [Test]

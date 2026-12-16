@@ -816,7 +816,6 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Cyclemania video | Container | `.hed` | demux + mux | partial (indexed packet copy; decoder and oracle pending) | low | [#1229](https://github.com/Hawkynt/PNGCrushCS/issues/1229) |
 | Cydonia Paco | Container | `.pac` | demux + mux | partial | low | [#1230](https://github.com/Hawkynt/PNGCrushCS/issues/1230) |
 | Data East Sega CD FMV (Road Avenger, Cobra Command, Revenge of the Ninja) | Container | `.bin` | demux + mux | missing | low | [#1232](https://github.com/Hawkynt/PNGCrushCS/issues/1232) |
-| Death Rally HAF | Container | `.haf` | demux + mux | missing | low | [#1233](https://github.com/Hawkynt/PNGCrushCS/issues/1233) |
 | Defcon 5 VID | Container | `defcon5` | demux + mux | missing | low | [#1234](https://github.com/Hawkynt/PNGCrushCS/issues/1234) |
 | Digital Integration Q3 (Hind) | Container | `.q3` | demux + mux | partial — provisional packet framing and remux; oracle and viewer not verified | low | [#1239](https://github.com/Hawkynt/PNGCrushCS/issues/1239) |
 | Digital Pictures SGA | Container | `.sga` | demux + mux | missing | low | [#1240](https://github.com/Hawkynt/PNGCrushCS/issues/1240) |

@@ -236,10 +236,10 @@ public static class VideoFormatRegistry {
     if (FileFormat.DataEastSegaCd.DataEastSegaCdContainer.MatchesSignature(data.Span) == true)
       return VideoFormat.DataEastSegaCd;
 
-    return VideoFormat.Unknown;
+    return FileFormat.Haf.HafContainer.MatchesFile(data.Span) ? VideoFormat.Haf : VideoFormat.Unknown;
   }
 
-  /// <summary>Identifies the container a file belongs to, reading its head (and trailer or SMV chunk headers when needed).</summary>
+  /// <summary>Identifies the container a file belongs to, reading its head (and trailer, SMV chunk headers or HAF structure when needed).</summary>
   public static VideoFormat Detect(FileInfo file) {
     ArgumentNullException.ThrowIfNull(file);
     if (!file.Exists)
@@ -289,7 +289,9 @@ public static class VideoFormatRegistry {
         return VideoFormat.DataEastSegaCd;
     }
 
-    return VideoFormat.Unknown;
+    return string.Equals(file.Extension, ".haf", StringComparison.OrdinalIgnoreCase)
+        && FileFormat.Haf.HafContainer.MatchesFile(File.ReadAllBytes(file.FullName))
+      ? VideoFormat.Haf : VideoFormat.Unknown;
   }
 
   // ============================================================================================
