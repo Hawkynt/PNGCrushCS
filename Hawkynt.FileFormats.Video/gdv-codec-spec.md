@@ -24,7 +24,7 @@ GDV starts with LE32 0x29111994, followed by 16-bit size ID, frame count, fps, s
 
 ## Encoder contract
 
-The encoder emits self-contained key pictures (flag 0x40) using the stream's initial palette, method 2 (literal and distance-one overlapping runs), or method 6 (one literal run with interleaved control words). It chooses the shorter legal packet, refusing a picture whose compressed payload exceeds the native unsigned 16-bit packet limit. There is no scaling or frame prediction in the encoder. A supplied 768-byte palette is preserved exactly; source RGB colors outside that palette are refused rather than silently substituted. With no supplied palette, the encoder uses a deterministic RGB332 palette with VGA components: red and green levels 0,9,...,63 and blue levels 0,21,42,63. Nearest per-channel quantization bounds RGB24 differences to 18 in red/green and 42 in blue. Alpha is not stored. The palette is known before any picture is encoded, so DescribeStream can provide it to a muxer. Non-PAL8 requested output depth and invalid geometry are refused.
+The encoder emits self-contained key pictures (flag 0x40) using the stream's initial palette, method 2 (literal and distance-one overlapping runs), or method 6 (literal runs and distance-one overlapping runs of up to 276 pixels with interleaved control words). It chooses the shorter legal packet, refusing a picture whose compressed payload exceeds the native unsigned 16-bit packet limit. There is no scaling or frame prediction in the encoder. A supplied 768-byte palette is preserved exactly; source RGB colors outside that palette are refused rather than silently substituted. With no supplied palette, the encoder uses a deterministic RGB332 palette with VGA components: red and green levels 0,9,...,63 and blue levels 0,21,42,63. Nearest per-channel quantization bounds RGB24 differences to 18 in red/green and 42 in blue. Alpha is not stored. The palette is known before any picture is encoded, so DescribeStream can provide it to a muxer. Non-PAL8 requested output depth and invalid geometry are refused.
 
 ## Given / when / then
 
@@ -38,7 +38,7 @@ The encoder emits self-contained key pictures (flag 0x40) using the stream's ini
 - Given RGB colors represented by the requested palette, when encoded and decoded from a fresh decoder, then every RGB sample is exact and the packet is a key picture.
 - Given RGB colors not represented by the supplied palette, when encoding, then a named refusal occurs.
 - Given no requested palette, when encoding RGB24, then the documented RGB332 error bound holds.
-- Given a noisy 320x200 frame, when encoded, then a legal method 6 packet fits the native payload size.
+- Given a noisy 320x200 frame, when encoded, then a legal method 6 packet fits the native payload size. A compressible 1920x1080 picture also fits; uncompressible oversized pictures are refused.
 - Given a native GDV file, when demuxed, then stream geometry, palette, timing and video/audio packet boundaries agree with the header.
 
 ## Provenance and verification
