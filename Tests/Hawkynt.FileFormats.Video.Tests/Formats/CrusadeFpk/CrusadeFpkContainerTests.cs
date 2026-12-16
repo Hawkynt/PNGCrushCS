@@ -94,6 +94,14 @@ public sealed class CrusadeFpkContainerTests {
     Assert.Throws<InvalidDataException>(() => VideoFormatRegistry.Mux(VideoFormat.CrusadeFpk, streams, [packet with { Data = packet.Data[..^1] }]));
   }
 
+  [Test]
+  [Category("Unit")]
+  public void GivenDescriptiveMetadata_WhenMuxing_ThenRefuse() {
+    var streams = VideoFormatRegistry.ReadStreams(_Fixture());
+    Assert.Throws<NotSupportedException>(() => CrusadeFpkWriter.Create(streams, new VideoMetadata { Title = "Crusade" }));
+    Assert.That(CrusadeFpkWriter.Create(streams, new VideoMetadata()), Is.Not.Null);
+  }
+
   [TestCase(0x10)]
   [TestCase(0x11)]
   [TestCase(0x12)]

@@ -45,6 +45,9 @@ public sealed class CrusadeFpkWriter : IVideoContainerWriter<CrusadeFpkWriter> {
 
   public static CrusadeFpkWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) {
     ArgumentNullException.ThrowIfNull(metadata);
+    if (metadata.Title != null || metadata.Artist != null || metadata.Album != null || metadata.EncodedBy != null
+        || metadata.CreationTime != null || metadata.CoverArt.Count != 0 || metadata.TextEntries.Count != 0)
+      throw new NotSupportedException("FPK has nowhere to keep descriptive file metadata.");
     return new(streams);
   }
 
