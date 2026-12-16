@@ -1,0 +1,35 @@
+# Ascon SKS (Patrician II) — SK10 container
+
+## Evidence and scope
+
+[MultimediaWiki: Ascorn SKS](https://wiki.multimedia.cx/index.php/Ascorn_SKS) describes an indexed sequence of independent JFIF pictures. [NihAV's author](https://codecs.multimedia.cx/2025/12/these-weeks-in-na_game_tool/) additionally identifies reversed chroma planes. The [NihAV Game Tool](https://nihav.org/game_tool.html) (GPL-3.0, issue #1196) is the intended independent decoder oracle; its source archive could not be retrieved in this environment. No compatible SKS demuxer was found in the FFmpeg formats documentation. The binary layout below is independently specified from the public description (sourcing rung 4; rung 2 oracle planned, not executed). No external implementation code is reused.
+
+## Layout
+
+| Offset | Size | Meaning |
+| --- | ---: | --- |
+| 0 | 4 | ASCII `SK10` |
+| 4 | 4 | Width |
+| 8 | 4 | Height |
+| 12 | 4 | Frame rate (frames per second) |
+| 16 | 4 | Frame count N |
+| 20 | 12 | Undocumented bytes; do not interpret as audio or palette |
+| 32 | 8 × N | Frame index: offset and length, four bytes each |
+| 32 + 8 × N | 4 | Total size field |
+| 36 + 8 × N | 4 | Padding |
+| By index | variable | One JPEG-coded picture per entry |
+
+The documentation does not specify byte order, offset origin or precisely what the total size measures. The constructed fixtures exercise unsigned little-endian fields and absolute file offsets (the Windows/x86 interpretation); these choices are not yet independently verified. Reading uses the index and actual file bounds rather than the undocumented total-size semantics. No audio, palette update, subtitle or ancillary stream is defined by the available description.
+
+## Observable behavior
+
+- Given an SK10 header and a complete index, when opened, expose one video stream, its geometry, integer frame rate, declared count and time base 1/frame rate. Use codec identity `sks` rather than ordinary MJPEG, because the chroma ordering differs.
+- Given indexed independent pictures, when demuxed, return the original byte windows in index order, with PTS/DTS equal to the zero-based frame number, duration one and key-frame flags set. Indexed access can retrieve any frame without walking previous payloads.
+- Given a damaged header/index, reject it with a named data error; given a truncated indexed payload, return earlier intact packets and report the damaged entry when reached. Do not allocate based on the untrusted count.
+- Given an unrelated magic, do not claim it. Given a stream index other than zero, the filtered walk is empty.
+- Given SKS-native packets, packet-copy fixture construction may emit the documented header/index and zero reserved fields; do not claim compatibility with the game until the total-size field and offset convention are confirmed. The issue's writing scope is read-only for general playback: no generic MJPEG-to-SKS conversion or unsupported streams may be silently offered as compatible.
+- Given a request to decode, do not route swapped-chroma packets to the ordinary MJPEG decoder without a verified correction.
+
+## Validation still required
+
+Obtain game/demo SKS samples and run `na_game_tool -f sks input.sks output.avi`. Verify byte order, offsets, total-size convention, frame timing, decoded chroma and RGB output. Confirm whether any undocumented metadata exists; palette/audio cases in issue #1196 have no representation in the available layout. Check any fixture writer against the oracle before advertising a game-compatible muxer. Synthetic fixtures are not oracle evidence.
