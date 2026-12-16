@@ -859,7 +859,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Lords of the Realm VAS | Container | `.vas` | retail layout + oracle verification | partial | low | [#1310](https://github.com/Hawkynt/PNGCrushCS/issues/1310) |
 | LucasArts Dark Forces LFD film (ANIM/FILM resources) | Container | `.lfd` | demux + mux | partial | low | [#1311](https://github.com/Hawkynt/PNGCrushCS/issues/1311) |
 | LucasArts SMUSH (SAN/SNM) | Container | `.san`, `.snm`, `.nut` | demux + mux | partial | low | [#1313](https://github.com/Hawkynt/PNGCrushCS/issues/1313) |
-| Machine Hunter / Eurocom FMV | Container | `.fmv` | demux + mux | missing | low | [#1315](https://github.com/Hawkynt/PNGCrushCS/issues/1315) |
+| Machine Hunter / Eurocom FMV | Container | `.fmv` | demux + mux | partial: packet-copy demux/mux; real-file and picture decode verification pending | low | [#1315](https://github.com/Hawkynt/PNGCrushCS/issues/1315) |
 | Maelstrom ANM | Container | `.anm` | demux + mux | missing | low | [#1316](https://github.com/Hawkynt/PNGCrushCS/issues/1316) |
 | Magic Lantern DIFF (Amiga) | Container | `.diff` | complete demux / decode | partial (opaque chunks) | low | [#1317](https://github.com/Hawkynt/PNGCrushCS/issues/1317) |
 | Makh-Shevet SMA | Container | `.sma` | pixel decoding / real-file validation (read-only demux present) | partial | low | [#1318](https://github.com/Hawkynt/PNGCrushCS/issues/1318) |

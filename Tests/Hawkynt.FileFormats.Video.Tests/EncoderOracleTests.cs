@@ -3427,6 +3427,54 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  [Test]
+  [Category("ExternalTool")]
+  public void MachineHunterFmvWriterIsReadableByNihav() {
+    var executable = Environment.GetEnvironmentVariable("NIHAV_GAME_TOOL");
+    if (string.IsNullOrWhiteSpace(executable))
+      Assert.Inconclusive("Set NIHAV_GAME_TOOL to the na_game_tool 0.6.0 executable.");
+
+    FFmpegOracle.RequireAvailable();
+    // Black palette and background make the expected RGB independent of palette component order.
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("AFMV"),
+      CodecId = "mh-fmv", BitsPerPixel = 8, CodecPrivateData = new byte[770],
+    };
+    byte[] frame = [8, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0];
+    var directory = Directory.CreateTempSubdirectory("afmv-oracle");
+    try {
+      var input = Path.Combine(directory.FullName, "clip.fmv");
+      var output = Path.Combine(directory.FullName, "clip.avi");
+      File.WriteAllBytes(input, VideoFormatRegistry.Mux(VideoFormat.MachineHunterFmv, [stream],
+        [new CodedPacket(0, frame, 0, 0, 1, true), new CodedPacket(0, frame, 1, 1, 1)]));
+
+      var start = new System.Diagnostics.ProcessStartInfo(executable!) { UseShellExecute = false,
+        RedirectStandardOutput = true, RedirectStandardError = true };
+      foreach (var argument in new[] { "-f", "mh-fmv", input, output })
+        start.ArgumentList.Add(argument);
+      using var process = System.Diagnostics.Process.Start(start)
+        ?? throw new InvalidOperationException("NihAV did not start.");
+      var stdout = process.StandardOutput.ReadToEndAsync();
+      var stderr = process.StandardError.ReadToEndAsync();
+      if (!process.WaitForExit(60_000)) {
+        process.Kill(entireProcessTree: true);
+        Assert.Fail("NihAV timed out.");
+      }
+
+      Assert.That(process.ExitCode, Is.Zero, stderr.GetAwaiter().GetResult() + stdout.GetAwaiter().GetResult());
+      Assert.That(File.Exists(output), Is.True, "NihAV did not write the AVI.");
+      var video = VideoFormatRegistry.ReadStreams(File.ReadAllBytes(output)).Single(s => s.Kind == MediaStreamKind.Video);
+      Assert.That(video.Width, Is.Positive);
+      Assert.That(video.Height, Is.Positive);
+      var bytes = checked(video.Width * video.Height * 3);
+      var (decoded, detail, pixels) = FFmpegOracle.TryDecodePicturesAs(output, video.Width, video.Height, 2, "rgb24", bytes);
+      Assert.That(decoded, Is.True, detail);
+      Assert.That(pixels, Is.EqualTo(new byte[checked(bytes * 2)]));
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
   private static IEnumerable<TestCaseData> Claims() {
     var claims = VideoFormatRegistry.AllEncoders
       .Where(static encoder => encoder.VerifiedBy.Length != 0)
