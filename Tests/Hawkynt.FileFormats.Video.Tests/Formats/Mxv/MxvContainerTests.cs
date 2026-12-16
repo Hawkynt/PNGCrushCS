@@ -151,4 +151,44 @@ public sealed class MxvContainerTests {
     BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(13), uint.MaxValue);
     Assert.Throws<InvalidDataException>(() => MxvContainer.FromBytes(data));
   }
+
+  [Test]
+  [Category("Unit")]
+  public void IndexedAccessSkipsDamagedEarlierPayloadAndChecksBounds() {
+    var data = _Fixture();
+    BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(33), 13);
+    var container = MxvContainer.FromBytes(data);
+    Assert.Multiple(() => {
+      Assert.That(MxvContainer.ReadPacket(container, 0, 1).Data.ToArray(), Is.EqualTo(new byte[] { 43 }));
+      Assert.That(MxvContainer.ReadPacket(container, 0, 1).IsKeyFrame, Is.True);
+      Assert.That(MxvContainer.ReadPacket(container, 1, 0).Data.ToArray(), Is.EqualTo(new byte[] { 10, 20 }));
+      Assert.Throws<InvalidDataException>(() => MxvContainer.ReadPacket(container, 0, 0));
+      Assert.Throws<ArgumentOutOfRangeException>(() => MxvContainer.ReadPacket(container, 0, -1));
+      Assert.Throws<ArgumentOutOfRangeException>(() => MxvContainer.ReadPacket(container, 0, 2));
+      Assert.Throws<ArgumentOutOfRangeException>(() => MxvContainer.ReadPacket(container, 2, 0));
+    });
+  }
+
+  [TestCase(8, false)]
+  [TestCase(16, true)]
+  [TestCase(24, false)]
+  [Category("Unit")]
+  public void KeyframeClaimsAreLimitedToDocumentedIntraLayouts(int depth, bool keyframe) {
+    var data = _Fixture();
+    data[21] = (byte)depth;
+    var container = MxvContainer.FromBytes(data);
+    Assert.That(MxvContainer.ReadPacket(container, 0, 0).IsKeyFrame, Is.EqualTo(keyframe));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void MetadataReportsLongerNominalStreamDuration() {
+    var data = _Fixture();
+    BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(22), 1);
+    var container = MxvContainer.FromBytes(data);
+    Assert.That(MxvContainer.Metadata(container).Duration, Is.EqualTo(TimeSpan.FromSeconds(2)));
+    BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(22), 4);
+    container = MxvContainer.FromBytes(data);
+    Assert.That(MxvContainer.Metadata(container).Duration, Is.EqualTo(TimeSpan.FromSeconds(1)));
+  }
 }
