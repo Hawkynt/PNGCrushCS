@@ -607,4 +607,25 @@ public sealed class VideoServiceTests {
       Is.EqualTo(packets.Select(static p => p.Data.ToArray())));
     Assert.That(_Frames(back), Is.EqualTo(expected));
   }
+
+  [Test]
+  public void AgmCanBeOpenedSteppedRemuxedAndConverted() {
+    using var scratch = new ScratchFolder("video-agm");
+    var (source, pictures) = _Film(scratch.Directory, "source.avi");
+    var agm = new FileInfo(Path.Combine(scratch.Directory.FullName, "agm.avi"));
+    var result = VideoService.Convert(source, VideoFormat.Avi, CodecTag.FromCharacters("AGM4"), agm, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    var video = VideoService.Open(agm)!;
+    Assert.That(video.FrameCount, Is.EqualTo(pictures.Count));
+    for (var i = pictures.Count - 1; i >= 0; --i)
+      Assert.That(video.Frame(i)!.ToRgb24(), Is.EqualTo(pictures[i].ToRgb24()));
+    var mkv = new FileInfo(Path.Combine(scratch.Directory.FullName, "agm.mkv"));
+    result = VideoService.Convert(agm, VideoFormat.Matroska, null, mkv, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(mkv), Is.EqualTo(pictures.Select(p => p.ToRgb24()).ToList()));
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "huffyuv.avi"));
+    result = VideoService.Convert(agm, VideoFormat.Avi, CodecTag.FromCharacters("HFYU"), target, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(target), Is.EqualTo(pictures.Select(p => p.ToRgb24()).ToList()));
+  }
 }
