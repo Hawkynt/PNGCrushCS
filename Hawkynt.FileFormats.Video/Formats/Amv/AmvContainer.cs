@@ -76,8 +76,14 @@ public sealed class AmvContainer : IVideoContainerReader<AmvContainer> {
       }
 
       at = body + size;
+      if ((size & 1) != 0 && at < data.Length && data.Span[at] == 0 &&
+          !_IsPacketTag(data.Span[at..]) && _IsPacketTag(data.Span[(at + 1)..]))
+        ++at;
     }
   }
+
+  private static bool _IsPacketTag(ReadOnlySpan<byte> data)
+    => data.StartsWith("00dc"u8) || data.StartsWith("01wb"u8) || data.StartsWith("AMV_END_"u8);
 
   public static IEnumerable<CodedPacket> ReadPackets(AmvContainer container, int streamIndex)
     => ReadPackets(container).Where(p => p.StreamIndex == streamIndex);
