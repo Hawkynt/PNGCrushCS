@@ -837,7 +837,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Guts'n'Garters animation (.15 / .ani) | Container | `.15`, `.ani` | demux + mux | missing | low | [#1277](https://github.com/Hawkynt/PNGCrushCS/issues/1277) |
 | Harrow Media VDO (The Fuel Run) | Container | `.vdo` | RLE decode, oracle, viewer | partial | low | [#1278](https://github.com/Hawkynt/PNGCrushCS/issues/1278) |
 | Highlander FMV | Container | `.fmv` | demux + mux | partial — real-file and independent oracle verification pending | low | [#1279](https://github.com/Hawkynt/PNGCrushCS/issues/1279) |
-| Hudson HVQM2/HVQM3/HVQM4 (H4M) | Container | `.h4m`, `.hvqm` | demux + mux | missing | low | [#1280](https://github.com/Hawkynt/PNGCrushCS/issues/1280) |
+| Hudson HVQM2/HVQM3/HVQM4 (H4M) | Container | `.h4m`, `.hvqm` | HVQM3 demux, codecs and validation | partial (HVQM2/4 demux; read-only) | low | [#1280](https://github.com/Hawkynt/PNGCrushCS/issues/1280) |
 | Humongous Entertainment CUP | Container | `.cup` | demux + mux | partial: picture/PCM rendering; variants and oracle pending | low | [#1281](https://github.com/Hawkynt/PNGCrushCS/issues/1281) |
 | ICOM video (Sherlock Holmes Consulting Detective) | Container | `.imv` | demux + mux | missing | low | [#1282](https://github.com/Hawkynt/PNGCrushCS/issues/1282) |
 | Ikarion MVI1 / MVI2 | Container | `.mvi` | demux + mux | missing | low | [#1284](https://github.com/Hawkynt/PNGCrushCS/issues/1284) |
