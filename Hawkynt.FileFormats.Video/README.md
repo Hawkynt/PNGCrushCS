@@ -502,7 +502,7 @@ Every public and protected member of all 737 types, generated from the built ass
 
 ## ⚠️ Limitations
 
-- PMV (`.pmv`, `.mmv`, `.lmv`): demux, packet-copy mux and indexed picture decoding. Differential audio decoding, new-file encoding and random access are not implemented; NihAV oracle comparisons and viewer playback remain unverified.
+- PMV (`.pmv`, `.mmv`, `.lmv`): demux, packet-copy mux and indexed picture decoding. The format-specific `PmvAudioDecoder` expands all documented audio modes to unsigned mono PCM; the viewer's generic conversion pipeline still copies other streams and may refuse or omit PMV audio when changing containers. Packet-copy is supported; new-file encoding is refused. No separate seek index is defined. NihAV oracle comparisons and real-file viewer playback remain unverified.
 
 - Blackmagic RAW (`.braw`) reads indexed QuickTime tracks and preserves coded sample bytes, including frame-local metadata, PCM and data tracks. BRAW-specific muxing and sensor decoding are not supported: the writing contract is unpublished and the decoder is tracked separately in #1552. Movie-level keyed metadata is available with its original types, locales and value bytes; UTF-8 values are exposed as text. Private metadata semantics, profile-to-tag mapping, automatic sidecar override application and camera colour science are not interpreted. The incomplete three-byte brp identifier is not recognised without evidence of its fourth byte. Sidecar JSON can be read explicitly with `BrawContainer.ReadSidecar`. See the [container specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Braw/FORMAT.md) for evidence and unverified cases.
 
