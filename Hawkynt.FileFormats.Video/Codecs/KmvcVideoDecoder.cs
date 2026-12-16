@@ -2,6 +2,7 @@ using System;
 using System.Buffers.Binary;
 using System.IO;
 using FileFormat.Core;
+using FileFormat.Avi;
 
 namespace FileFormat.Codecs;
 
@@ -65,12 +66,13 @@ public sealed class KmvcVideoDecoder : IVideoCodecDecoder<KmvcVideoDecoder> {
   /// <summary>Decodes a packet; malformed packets leave the previous indices and palette intact.</summary>
   public bool TryDecode(CodedPacket packet, out RawImage frame) {
     var data = packet.Data.Span;
+    var palette = (byte[])this._palette.Clone();
+    AviPaletteChanges.Apply(packet.ContainerPrivateData.Span, palette);
     if (!data.IsEmpty) {
       if (data.Length < 2)
         throw new InvalidDataException("Truncated KMVC header.");
       var header = data[0];
       var method = header & 15;
-      var palette = (byte[])this._palette.Clone();
       var position = 1;
       if ((header & 0x40) == 0 && method is 0 or 1 && data[1] == 127) {
         if (data.Length < 512)
@@ -124,8 +126,8 @@ public sealed class KmvcVideoDecoder : IVideoCodecDecoder<KmvcVideoDecoder> {
             throw new NotSupportedException($"Unsupported KMVC compression method {method}.");
         }
       }
-      this._palette = palette;
     }
+    this._palette = palette;
 
     var pixels = new byte[this._width * this._height];
     for (var y = 0; y < this._height; ++y)
