@@ -11070,3 +11070,10 @@ Writes coded packets into one container and returns the finished file.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
+
+## Interplay C93 provenance
+
+- [FFmpeg decoder](https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/c93.c), Anssi Hannula (2007), LGPL-2.1-or-later; rung 1.
+- [FFmpeg demuxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/c93.c), packet and index framing reference.
+- [MultimediaWiki C93](https://wiki.multimedia.cx/index.php/C93).
+- [FATE corpus](https://fate-suite.ffmpeg.org/cyberia-c93/), not yet measured.
