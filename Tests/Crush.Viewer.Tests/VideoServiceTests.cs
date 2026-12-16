@@ -72,8 +72,8 @@ public sealed class VideoServiceTests {
     var document = VideoService.Open(file);
     Assert.That(document, Is.Not.Null);
     Assert.That(document!.FrameCount, Is.EqualTo(3));
-    var red = ViewerTestPictures.Flat(320, 200, 255, 0, 0).ToRgb24();
-    var green = ViewerTestPictures.Flat(320, 200, 0, 255, 0).ToRgb24();
+    var red = ViewerTestPictures.Flat(320, 200, blue: 0, green: 0, red: 255).ToRgb24();
+    var green = ViewerTestPictures.Flat(320, 200, blue: 0, green: 255, red: 0).ToRgb24();
     Assert.That(document.Frame(2)!.ToRgb24(), Is.EqualTo(green));
     Assert.That(document.Frame(0)!.ToRgb24(), Is.EqualTo(red));
     Assert.That(document.Frame(1)!.ToRgb24(), Is.EqualTo(green));
