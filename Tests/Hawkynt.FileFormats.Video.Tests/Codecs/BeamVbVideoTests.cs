@@ -17,7 +17,7 @@ public sealed class BeamVbVideoTests {
   public void LiteralFillPatternAndSkipAreDecodedInRasterOrder() {
     var decoder = BeamVbVideoDecoder.Create(_Stream());
     // Four blocks: literal, fill, two-color pattern 0x0660, skip.
-    byte[] packet = [8, 0, 25, 0, 0, 0, 0x6C, 0,
+    byte[] packet = [8, 0, 26, 0, 0, 0, 0x6C, 0,
       1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
       17, 0, 18, 19];
     Assert.That(decoder.TryDecode(new(0, packet), out var frame), Is.True);
