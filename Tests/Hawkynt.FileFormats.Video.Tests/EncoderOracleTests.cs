@@ -52,6 +52,68 @@ namespace Hawkynt.FileFormats.Video.Tests;
 [Category("Conformance")]
 public sealed class EncoderOracleTests {
 
+  [Test]
+  [Category("ExternalTool")]
+  public void FlaWriterPaletteAndIntraFramesThroughNihav() {
+    var executable = Environment.GetEnvironmentVariable("NIHAV_GAME_TOOL");
+    if (string.IsNullOrWhiteSpace(executable))
+      Assert.Inconclusive("Set NIHAV_GAME_TOOL to the na_game_tool 0.6.0 executable.");
+    FFmpegOracle.RequireAvailable();
+
+    const int width = 320, height = 200;
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("fla "),
+      Width = width, Height = height, BitsPerPixel = 8,
+      TimeBase = new Rational(1, 12), FrameRate = new Rational(12, 1),
+    };
+
+    // An independently constructed full palette and byte-run picture: all indices are 1.
+    var first = new byte[4 + 772 + 4 + 7 * height];
+    first[0] = 1;
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(first.AsSpan(2), 772);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(first.AsSpan(4), 256);
+    first[11] = 255; // palette entry 1 red
+    const int runAt = 776;
+    first[runAt] = 8;
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(first.AsSpan(runAt + 2), 7 * height);
+    for (var y = 0; y < height; ++y)
+      new byte[] { 3, 127, 1, 127, 1, 66, 1 }.CopyTo(first, runAt + 4 + 7 * y);
+
+    byte[] second = [
+      1, 0, 7, 0, 1, 0, 1, 0, 0, 255, 0,
+      6, 0, 8, 0, 0, 0, 1, 0, 1, 0, 1, 1,
+    ];
+    var packets = new CodedPacket[] {
+      new(0, first, 0, 0, ContainerPrivateData: new byte[] { 2, 0 }),
+      new(0, second, 1, 1, ContainerPrivateData: new byte[] { 2, 0 }),
+    };
+    var directory = Directory.CreateTempSubdirectory("fla-oracle");
+    try {
+      var input = Path.Combine(directory.FullName, "clip.fla");
+      var output = Path.Combine(directory.FullName, "clip.avi");
+      File.WriteAllBytes(input, VideoIO.Mux<FileFormat.Fla.FlaWriter>([stream], packets));
+      var start = new System.Diagnostics.ProcessStartInfo(executable!) { UseShellExecute = false };
+      foreach (var argument in new[] { "-f", "fla", input, output })
+        start.ArgumentList.Add(argument);
+      using var process = System.Diagnostics.Process.Start(start)!;
+      if (!process.WaitForExit(60000)) {
+        process.Kill(entireProcessTree: true);
+        Assert.Fail("NihAV exceeded the one-minute fixture timeout.");
+      }
+      Assert.That(process.ExitCode, Is.Zero, "NihAV rejected the muxed FLA.");
+      var (decoded, detail, pictures) = FFmpegOracle.TryDecodePicturesAs(output, width, height, 2, "rgb24", width * height * 3);
+      Assert.That(decoded, Is.True, detail);
+      var expected = new byte[width * height * 3 * 2];
+      for (var i = 0; i < width * height; ++i) {
+        expected[i * 3] = 255;
+        expected[width * height * 3 + i * 3 + 1] = 255;
+      }
+      Assert.That(pictures, Is.EqualTo(expected), "Palette changes must affect the same frame as the independent decoder.");
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
   [TestCase(8, 3, "bayer_gbrg8")]
