@@ -28,4 +28,5 @@ jobs:
       # PngCrush references CompressionWorkbench, so the sibling sits next to this checkout.
       checkout-path: PNGCrushCS
       working-directory: PNGCrushCS
-      siblings: '[{"repository":"Hawkynt/CompressionWorkbench","path":"CompressionWorkbench"}]'
+      # Clone the public sibling directly; checkout otherwise resolves its default branch through the REST API.
+      clone-siblings: '[{"repository":"Hawkynt/CompressionWorkbench","path":"CompressionWorkbench"}]'
