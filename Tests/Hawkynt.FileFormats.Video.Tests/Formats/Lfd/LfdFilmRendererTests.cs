@@ -77,6 +77,26 @@ public sealed class LfdFilmRendererTests {
     });
   }
 
+  [Test]
+  [Category("Unit")]
+  public void AnimationAdvancesAndWrapsUsingIndividualDarkForcesFrames() {
+    var actor = _Object("ANIM", "actor", 3, [3, 0], [7, 1, 0], [8, 1, 0], [13, 1], [2]);
+    var first = _Delt(1, 2);
+    var second = _Delt(3);
+    using var anim = new MemoryStream();
+    anim.Write([2, 0]);
+    foreach (var frame in new[] { first, second }) {
+      var length = new byte[4];
+      BinaryPrimitives.WriteInt32LittleEndian(length, frame.Length);
+      anim.Write(length);
+      anim.Write(frame);
+    }
+    var archive = _Archive(("FILM", "scene", _Film(actor)), ("ANIM", "actor", anim.ToArray()));
+    var frames = LfdFilmRenderer.Render(LfdContainer.FromBytes(archive), 0, new byte[768], 2, 1).ToArray();
+    Assert.That(frames[0].PixelData, Is.EqualTo(new byte[] { 3, 0 }));
+    Assert.That(frames[1].PixelData, Is.EqualTo(new byte[] { 1, 2 }));
+  }
+
   private static byte[] _Delt(params byte[] pixels) {
     var bytes = new byte[16 + pixels.Length];
     BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), (ushort)(pixels.Length - 1));
