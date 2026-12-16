@@ -44,7 +44,7 @@ internal static class JpegManagedDecoder {
   /// and has to be read through.
   /// </para>
   /// </remarks>
-  public static JpegFile Decode(ReadOnlySpan<byte> data, int scaleDenominator) {
+  public static JpegFile Decode(ReadOnlySpan<byte> data, int scaleDenominator, bool swapChroma = false) {
     if (scaleDenominator is not (1 or 2 or 4 or 8))
       throw new ArgumentOutOfRangeException(nameof(scaleDenominator), scaleDenominator, "A JPEG decodes at 1/1, 1/2, 1/4 or 1/8 of its size.");
 
@@ -60,6 +60,8 @@ internal static class JpegManagedDecoder {
     var image = JpegMarkerParser.ParseAllMarkers(dataArray);
     var frame = image.Frame;
 
+    if (swapChroma && frame.Components.Length is not (1 or 3))
+      throw new NotSupportedException("Swapped-chroma JPEG requires one or three components.");
     if (frame.Width == 0 || frame.Height == 0)
       throw new InvalidDataException("JPEG frame has zero dimensions.");
     _RefuseSizeTheDataCannotHold(frame, data.Length);
@@ -130,7 +132,7 @@ internal static class JpegManagedDecoder {
       ? JpegPlaneAssembler.ToRgb([Plane(0), Plane(1), Plane(2), Plane(3)], JpegPlaneAssembler.Model.Ink, _AdobeTransform(image), width, height)
       : isGrayscale
         ? JpegPlaneAssembler.ToRgb([Plane(0)], JpegPlaneAssembler.Model.Grey, 0, width, height)
-        : JpegPlaneAssembler.ToRgb([Plane(0), Plane(1), Plane(2)], JpegPlaneAssembler.Model.YCbCr, 0, width, height);
+        : JpegPlaneAssembler.ToRgb([Plane(0), Plane(swapChroma ? 2 : 1), Plane(swapChroma ? 1 : 2)], JpegPlaneAssembler.Model.YCbCr, 0, width, height);
 
     return new JpegFile {
       Width = width,

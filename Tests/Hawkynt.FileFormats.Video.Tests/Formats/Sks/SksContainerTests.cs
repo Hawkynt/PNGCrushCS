@@ -68,11 +68,11 @@ public sealed class SksContainerTests {
     Assert.Throws<InvalidDataException>(() => SksContainer.FromBytes(file));
   }
 
-  [TestCase(0, 4)]
-  [TestCase(47, 4)]
-  [TestCase(48, 0)]
-  [TestCase(48, uint.MaxValue)]
-  [TestCase(uint.MaxValue, 4)]
+  [TestCase(0u, 4u)]
+  [TestCase(47u, 4u)]
+  [TestCase(48u, 0u)]
+  [TestCase(48u, uint.MaxValue)]
+  [TestCase(uint.MaxValue, 4u)]
   [Category("Unit")]
   public void DamagedIndexEntryIsRejectedWithoutAllocating(uint offset, uint size) {
     var file = _Fixture(_Jpeg(64));
@@ -153,7 +153,7 @@ public sealed class SksContainerTests {
     }, 0, out var packet), Is.True);
 
     var file = _Fixture(packet.Data.ToArray());
-    var decoded = VideoFormatRegistry.DecodeFrames(file).Single().Frame;
+    var decoded = VideoFormatRegistry.DecodeFrames(file).Single().Image;
     // JFIF transform: Y=119.36, Cb=94.50, Cr=171.25. Exchanging the chromas
     // produces about (72,128,196). Allow small JPEG quantisation/rounding errors.
     Assert.Multiple(() => {

@@ -23,6 +23,10 @@ public static class JpegReader {
 
   public static JpegFile FromSpan(ReadOnlySpan<byte> data) => JpegManagedDecoder.Decode(data);
 
+  /// <summary>Decodes a JPEG whose enclosing format defines the chroma components in Cr, Cb order.</summary>
+  /// <remarks>Exchanges the chroma planes before RGB conversion; ordinary JFIF uses <see cref="FromSpan(ReadOnlySpan{byte})"/> instead.</remarks>
+  public static JpegFile FromSpanWithSwappedChroma(ReadOnlySpan<byte> data) => JpegManagedDecoder.Decode(data, 1, swapChroma: true);
+
   /// <summary>Decodes a JPEG at a reduced size, which costs a fraction of decoding it whole.</summary>
   /// <param name="data">The JPEG file's bytes.</param>
   /// <param name="scaleDenominator">

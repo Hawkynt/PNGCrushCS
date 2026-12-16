@@ -66,6 +66,7 @@ public sealed class SksContainer : IVideoContainerReader<SksContainer> {
       FrameRate = new(container._rate, 1),
       TimeBase = new(1, container._rate),
       DeclaredFrameCount = container._frameCount,
+      ContainerPrivateData = container._PrivateData(),
     }];
   }
 
@@ -100,6 +101,14 @@ public sealed class SksContainer : IVideoContainerReader<SksContainer> {
 
     return new(0, container._data.Slice((int)offset, (int)length),
       PresentationTimestamp: frameIndex, DecodeTimestamp: frameIndex, Duration: 1, IsKeyFrame: true);
+  }
+
+  // Reserved header bytes, original total-size field and index padding, in that order.
+  private byte[] _PrivateData() {
+    var bytes = new byte[20];
+    this._data.Span.Slice(20, 12).CopyTo(bytes);
+    this._data.Span.Slice(this._payloadStart - 8, 8).CopyTo(bytes.AsSpan(12));
+    return bytes;
   }
 
   private static SksContainer _Open(ReadOnlyMemory<byte> data) {
