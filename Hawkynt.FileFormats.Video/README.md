@@ -101,6 +101,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [Star Control II 3DO cutscene](https://wiki.uqm.stack.nl/The_Ur-Quan_Masters_Technical_FAQ) | `Duk` | `.duk` | ✅ | ✅ | none | [NihAV na_game_tool (`duck-uqm`)](https://nihav.org/game_tool.html) |
 | [Deluxe Paint Animation](https://wiki.multimedia.cx/index.php/DeluxePaint_Animation) | `DeluxePaintAnm` | `.anm` | ✅ | ✅ | ffmpeg | [MultimediaWiki DeluxePaint Animation](https://wiki.multimedia.cx/index.php/DeluxePaint_Animation) |
 | [Westwood VQA](https://wiki.multimedia.cx/index.php/VQA) | `Vqa` | `.vqa` | ✅ | ✅ | none | [MultimediaWiki VQA](https://wiki.multimedia.cx/index.php/VQA) |
+| [Beam Software SIFF](https://wiki.multimedia.cx/index.php/SIFF) | `Siff` | `.vb`, `.son`, `.fcp`, `.vbc` | ✅ | — | — | [SIFF layout](https://wiki.multimedia.cx/index.php/SIFF) |
 | [Smacker](https://en.wikipedia.org/wiki/Smacker_video) | `Smacker` | `.smk` | ✅ | ✅ | none | [RAD Game Tools](https://www.radgametools.com/smkmain.htm) |
 | [Electronic Arts Multimedia](https://wiki.multimedia.cx/index.php/Electronic_Arts_Formats) | `Ea` | `.wve`, `.cmv`, `.tgv`, `.uv`, `.uv2`, `.mad`, `.tgq`, `.tqi` | ✅ | ✅ | ffmpeg | [MultimediaWiki EA formats](https://wiki.multimedia.cx/index.php/Electronic_Arts_Formats) |
 | [BFI](https://wiki.multimedia.cx/index.php/Brute_Force_%26_Ignorance) | `Bfi` | `.bfi` | ✅ | ✅ | none | [MultimediaWiki BFI](https://wiki.multimedia.cx/index.php/BFI) |
@@ -584,6 +585,8 @@ the formats that were investigated and left unimplemented, with the reasons, are
 | [samples.ffmpeg.org](https://samples.ffmpeg.org/) | External corpus | Real files for codecs no encoder here can produce — Indeo, RPZA, RoQ, Smacker and others. Where a published checksum exists it is checked before the file is used. |
 | [RAD Game Tools](https://www.radgametools.com/smkmain.htm) | Documentation | Smacker container and codec background. |
 | [MultimediaWiki](https://wiki.multimedia.cx/) | Documentation | Format descriptions for codecs with no published specification. Treated as rung four: a page whose function names and constants match a decoder that predates it is not an independent source, and `codec-investigations.md` records where that mattered. |
+
+**SIFF limitations:** read-only as specified in issue #1198; FCP native frames retain embedded audio but are not decoded separately, RGB555 and packed PCM playback are unverified. See [SIFF format contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Siff/FORMAT.md).
 
 ## ❤️ Support
 
