@@ -97,6 +97,44 @@ public sealed class JvVideoCodecTests {
   public void IllegalDimensionsRefuse(int width, int height)
     => Assert.Throws<NotSupportedException>(() => JvVideoDecoder.Create(_Stream(width, height)));
 
+  [Test, Category("Unit")]
+  public void NativeContainerTagIsCanonicalAndEmptyPacketsDoNotProducePictures() {
+    Assert.That(JvVideoEncoder.Codec, Is.EqualTo(CodecTag.FromCharacters("JV  ")));
+    var decoder = JvVideoDecoder.Create(_Stream());
+    Assert.That(decoder.TryDecode(new(0, Array.Empty<byte>()), out _), Is.False);
+    Assert.That(decoder.TryDecode(_Packet(0, []), out _), Is.False);
+  }
+
+  [Test, Category("Unit")]
+  public void SolidWriterAndFreshDecoderPreserveRgbExactly() {
+    var encoder = JvVideoEncoder.Create(_Stream());
+    var rgb = new byte[8 * 8 * 3];
+    for (var i = 0; i < rgb.Length; i += 3) {
+      rgb[i] = 65;
+      rgb[i + 1] = 130;
+      rgb[i + 2] = 255;
+    }
+    var input = new RawImage { Width = 8, Height = 8, Format = PixelFormat.Rgb24, PixelData = rgb };
+    Assert.That(encoder.TryEncode(input, 3, out var packet), Is.True);
+    Assert.That(packet.Data.Span[4], Is.EqualTo(2));
+    Assert.That(packet.PresentationTimestamp, Is.EqualTo(3L));
+    Assert.That(JvVideoDecoder.Create(encoder.DescribeStream()).TryDecode(packet, out var frame), Is.True);
+    Assert.That(frame.ToRgb24(), Is.EqualTo(rgb));
+
+    rgb[0] = 1; // Not on the six-bit expansion ladder.
+    Assert.Throws<NotSupportedException>(() => encoder.TryEncode(input, 4, out _));
+  }
+
+  [Test, Category("Unit")]
+  public void MalformedPaletteAndUnsupportedTypeRefuseByName() {
+    var decoder = JvVideoDecoder.Create(_Stream());
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(_Packet(2, [1], [1]), out _));
+    Assert.Throws<NotSupportedException>(() => decoder.TryDecode(_Packet(3, [0]), out _));
+    var palette = new byte[768];
+    palette[0] = 64;
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(_Packet(2, [0], palette), out _));
+  }
+
   [TestCase(8, 8), TestCase(1920, 1080), Category("Unit")]
   public void EncoderProducesIndependentExactIndexedPictures(int width, int height) {
     var stream = _Stream(width, height);
