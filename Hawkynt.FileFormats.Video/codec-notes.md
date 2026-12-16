@@ -7025,3 +7025,7 @@ Saturn EGG sector framing is implemented from [MultimediaWiki](https://wiki.mult
 ### Infocom/Activision PMV
 
 Rung 2: ScummVM MADE (GPL-3.0-or-later) and rtztool (no license identified), wire facts only; MultimediaWiki corroborates framing. See [PMV specification](Formats/Pmv/SPEC.md). Nine accessible samples are indexed by dexvert; no sample bytes or NihAV outputs were verified. Constructed packet tests are not independent oracle evidence. Managed indexed picture decoding implements fill, two/four-color masks, skip blocks, RLE segments and palette updates; constructed tests cover these modes. Managed audio decoding covers raw, repeat, silence, 1/2/4-bit delta tables and two/fourfold interpolation. The optional NihAV test compares RGB24 and unsigned PCM after packet-copy remux; the viewer fixture covers stepping and video-only conversion. No local or CI test execution or oracle measurement has verified these claims. Arbitrary encoding is refused; cross-container viewer audio conversion remains unsupported.
+
+## Imagination Pilots Matte Animation (Ipma / Ip20)
+
+See [packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Ipma.md). Daniel Marschall's reverse engineering and Apache-2.0 extractor establish raw GIF LZW, fixed palettes and both matte modes. Encoder reuses repository GIF LZW; bounded decoder independently implements packet semantics. Synthetic vectors only; original drivers and four published sample AVIs remain untested. No external oracle claim or performance measurement.

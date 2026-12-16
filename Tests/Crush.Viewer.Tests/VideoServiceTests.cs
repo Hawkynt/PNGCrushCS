@@ -1302,6 +1302,48 @@ public sealed class VideoServiceTests {
     Assert.That(_Frames(avi), Is.EqualTo(_Frames(file)));
   }
 
+  [TestCase("Ipma")]
+  [TestCase("Ip20")]
+  public void MatteAnimationOpensStepsRemuxesAndConverts(string tag) {
+    using var scratch = new ScratchFolder("matte-video");
+    var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters(tag),
+      Width = 2, Height = 1, TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
+    });
+    byte[][] expected = [
+      [0, 0, 255, 255, 0, 255, 0, 255],
+      [0, 255, 0, 255, 0, 0, 255, 255],
+      [0, 0, 255, 255, 0, 255, 0, 255],
+    ];
+    var packets = new List<CodedPacket>();
+    for (var i = 0; i < expected.Length; ++i) {
+      var image = new RawImage { Width = 2, Height = 1, Format = PixelFormat.Bgra32, PixelData = expected[i] };
+      Assert.That(encoder.TryEncode(image, i, out var packet), Is.True);
+      packets.Add(packet);
+    }
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "matte.avi"));
+    File.WriteAllBytes(file.FullName, VideoFormatRegistry.Mux(VideoFormat.Avi, [encoder.DescribeStream()], packets));
+    var opened = VideoService.Open(file)!;
+    Assert.That(opened.FrameCount, Is.EqualTo(expected.Length));
+    for (var i = expected.Length - 1; i >= 0; --i)
+      Assert.That(opened.Frame(i)!.ToBgra32(), Is.EqualTo(expected[i]));
+
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "matte-copy.avi"));
+    var result = VideoService.Convert(file, VideoFormat.Avi, codec: null, copy, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(copy), Is.EqualTo(_Frames(file)));
+
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "lossless.avi"));
+    result = VideoService.Convert(file, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), target, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(target), Is.EqualTo(_Frames(file)));
+
+    var back = new FileInfo(Path.Combine(scratch.Directory.FullName, "back.avi"));
+    result = VideoService.Convert(target, VideoFormat.Avi, CodecTag.FromCharacters(tag), back, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(back), Is.EqualTo(_Frames(file)));
+  }
+
   [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");

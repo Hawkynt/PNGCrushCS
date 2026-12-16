@@ -749,7 +749,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Digital Pictures SGA Video | Codec | `.sga` | decode + encode | partial; native conformance pending | low | [#1241](https://github.com/Hawkynt/PNGCrushCS/issues/1241) |
 | Feeble Files / ScummVM DXA | Codec | `.dxa` | decode + encode | partial | low | [#1262](https://github.com/Hawkynt/PNGCrushCS/issues/1262) |
 | Gremlin Digital Video | Codec | `.gdv` | decode + encode | partial (PAL8 codec; corpus and native integration pending) | low | [#1272](https://github.com/Hawkynt/PNGCrushCS/issues/1272) |
-| Imagination Pilots Matte Animation (Ipma, Ip20) | Codec | `Ipma`, `Ip20` | decode + encode | missing | low | [#1286](https://github.com/Hawkynt/PNGCrushCS/issues/1286) |
+| Imagination Pilots Matte Animation (Ipma, Ip20) | Codec | `Ipma`, `Ip20` | decode + encode | partial | low | [#1286](https://github.com/Hawkynt/PNGCrushCS/issues/1286) |
 | Interplay C93 (Cyberia) | Codec | `.c93` | decode + encode | missing | low | [#1292](https://github.com/Hawkynt/PNGCrushCS/issues/1292) |
 | Karl Morton's Video Codec | Codec | `.avi` | decode + encode | missing | low | [#1300](https://github.com/Hawkynt/PNGCrushCS/issues/1300) |
 | Kega Game Video (KGV1) | Codec | `.avi` | decode + encode | missing | low | [#1301](https://github.com/Hawkynt/PNGCrushCS/issues/1301) |
