@@ -52,6 +52,45 @@ namespace Hawkynt.FileFormats.Video.Tests;
 [Category("Conformance")]
 public sealed class EncoderOracleTests {
 
+  [Test]
+  [Category("ExternalTool")]
+  public void SmushPacketCopyPreservesRawRgb565ThroughFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    const int width = 16, height = 8;
+    var expected = new byte[width * height * 2];
+    new Random(1313).NextBytes(expected);
+    var shdr = new byte[14];
+    shdr[0] = 1;
+    shdr[2] = 1;
+    shdr[8] = width;
+    shdr[10] = height;
+    var picture = new byte[560 + expected.Length];
+    picture[8] = width;
+    picture[12] = height;
+    expected.CopyTo(picture, 560);
+    var original = Chunk("SANM", [..Chunk("SHDR", shdr), ..Chunk("FLHD", []), ..Chunk("FRME", Chunk("Bl16", picture))]);
+    var output = VideoFormatRegistry.Mux(VideoFormat.Smush, VideoFormatRegistry.ReadStreams(original),
+      VideoFormatRegistry.ReadPackets(original), VideoFormatRegistry.ReadMetadata(original));
+    var directory = Directory.CreateTempSubdirectory("smush-oracle");
+    try {
+      var path = Path.Combine(directory.FullName, "clip.snm");
+      File.WriteAllBytes(path, output);
+      var (decoded, detail, pixels) = FFmpegOracle.TryDecodePicturesAs(path, width, height, 1, "rgb565le", expected.Length);
+      Assert.That(decoded, Is.True, detail);
+      Assert.That(pixels, Is.EqualTo(expected));
+    } finally {
+      directory.Delete(recursive: true);
+    }
+
+    static byte[] Chunk(string tag, byte[] payload) {
+      var result = new byte[8 + payload.Length];
+      Encoding.ASCII.GetBytes(tag).CopyTo(result, 0);
+      System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(result.AsSpan(4), (uint)payload.Length);
+      payload.CopyTo(result, 8);
+      return result;
+    }
+  }
+
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
   [TestCase(8, 3, "bayer_gbrg8")]
