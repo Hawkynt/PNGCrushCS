@@ -9,6 +9,7 @@ namespace FileFormat.Mgif;
 /// <summary>Gates of Skeldal's MGIF97 frame-block container.</summary>
 [FormatMagicBytes([0x4D, 0x47, 0x49, 0x46, 0x39, 0x37])]
 [FormatMimeType("video/x-mgif")]
+[FormatDetectionPriority(10)]
 public sealed class MgifContainer : IVideoContainerReader<MgifContainer> {
 
   internal const int HeaderSize = 595;
@@ -59,6 +60,14 @@ public sealed class MgifContainer : IVideoContainerReader<MgifContainer> {
     }];
   }
 
+  public static VideoMetadata Metadata(MgifContainer container) {
+    var streams = Streams(container);
+    var declared = new MediaStreamMetadata[streams.Count];
+    for (var i = 0; i < streams.Count; ++i)
+      declared[i] = new(streams[i].Index, streams[i].Kind, streams[i].Codec);
+    return new() { Streams = declared };
+  }
+
   internal static int Size(ReadOnlySpan<byte> header) => (int)(BinaryPrimitives.ReadUInt32LittleEndian(header) >> 8);
 
   /// <summary>Returns validated chunk windows, retaining their type and storage order.</summary>
@@ -96,8 +105,8 @@ public sealed class MgifContainer : IVideoContainerReader<MgifContainer> {
       byte image = 0;
       // Validate the entire block before making any part of it observable.
       foreach (var (type, chunk) in Chunks(block)) {
-        if (type == 3)
-          palette = chunk.Length == 512;
+        if (type == 3 && chunk.Length == 512)
+          palette = true;
         if (type is 1 or 2 or 6)
           image = type;
         if (type == 4 && (container._channels == 0 || container._sampleRate <= 0 || chunk.Length % container._channels != 0))
@@ -121,6 +130,7 @@ public sealed class MgifContainer : IVideoContainerReader<MgifContainer> {
 }
 
 /// <summary>Packet-copy muxer retaining the original MGIF framing and audio table.</summary>
+[VerifiedBy(ConformanceOracle.None)] // Independent NihAV verification has not yet been performed.
 public sealed class MgifWriter : IVideoContainerWriter<MgifWriter> {
 
   private readonly MemoryStream _output = new();
@@ -152,7 +162,14 @@ public sealed class MgifWriter : IVideoContainerWriter<MgifWriter> {
 
   public static string PrimaryExtension => ".mgf";
   public static string[] FileExtensions => [".mgf"];
-  public static MgifWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) => new(streams);
+  public static MgifWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) {
+    ArgumentNullException.ThrowIfNull(metadata);
+    if (!metadata.IsEmpty && (metadata.Title != null || metadata.Artist != null || metadata.Album != null ||
+        metadata.EncodedBy != null || metadata.CreationTime != null || metadata.CoverArt.Count != 0 ||
+        metadata.TextEntries.Count != 0))
+      throw new NotSupportedException("MGIF has no representation for general container metadata.");
+    return new(streams);
+  }
 
   public void WritePacket(CodedPacket packet) {
     if (this._finished)
