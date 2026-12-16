@@ -11583,3 +11583,7 @@ Writes coded packets into one container and returns the finished file.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
+
+### Beam Software VB Video
+
+`FileFormat.Codecs.BeamVbVideoDecoder` and `FileFormat.Codecs.BeamVbVideoEncoder` implement the packet decoder and encoder interfaces for PAL8 VBV1 video. Create either with a video `MediaStreamInfo` specifying positive width and height divisible by four; decode via `TryDecode` or encode an opaque `Indexed8` `RawImage` via `TryEncode`. `DescribeStream` returns the VBV1 tag and 8-bit depth. See [the packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/BeamVb.md) for the contract and explicit refusals.
