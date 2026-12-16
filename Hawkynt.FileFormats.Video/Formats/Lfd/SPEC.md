@@ -87,14 +87,15 @@ index zero. A PLTT command modifies only its specified palette range.
 Each returned picture owns its pixel data and palette.
 
 The supported visual subset includes MOVE and SPEED (integer operands,
-zero fractional operands), LAYER, FRAME (even frames, zero secondary
+zero fractional operands), LAYER, FRAME (zero secondary
 operand), ANIMATE (integer direction -1, 0, 1, zero secondary operand),
 WINDOW (half-open canvas clipping), SWITCH, PALETTE (zero operand), TIME
 and END; a VIEW block containing only TIME and END is accepted. At each
 subsequent tick advance position and animation state before commands; frame
-state wraps within the ANIM frame count as in The Force Engine. Refuse odd
-frames because the published overlay description conflicts with the game
-engine's single-frame draw. Empty ANIM frames draw nothing. Refuse all other
+state wraps within the ANIM frame count as in The Force Engine. For Dark Forces use single-frame drawing for odd as well as even indices,
+as in both XLEngine and The Force Engine; the general Landru document
+instead describes an odd-frame overlay. This difference remains to be
+checked against original game captures. Empty ANIM frames draw nothing. Refuse all other
 opcodes/operand modes by number and object name, including transitions,
 noninteger velocity, game custom objects, and sound commands. This is intentionally a
 strict visual subset rather than a silent approximation of full playback.
