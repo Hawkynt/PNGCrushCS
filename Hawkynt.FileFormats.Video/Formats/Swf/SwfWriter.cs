@@ -44,6 +44,8 @@ public sealed class SwfWriter : IVideoContainerWriter<SwfWriter> {
         if (stream.Width is <= 0 or > ushort.MaxValue || stream.Height is <= 0 or > ushort.MaxValue)
           throw new NotSupportedException("SWF video dimensions must fit UI16.");
         this._codecs[i] = _VideoId(stream);
+        if (this._codecs[i] == 1 && i != streams.Count - 1)
+          throw new NotSupportedException("SWF JPEG sequences must be the final stream in discovery order.");
         if (stream.ContainerPrivateData.Length > 1)
           throw new NotSupportedException("SWF video stream framing must be a single flags byte.");
       } else if (stream.Kind == MediaStreamKind.Audio && !audio) {
@@ -94,7 +96,7 @@ public sealed class SwfWriter : IVideoContainerWriter<SwfWriter> {
     var width = this._streams.Max(s => s.Width);
     var height = this._streams.Max(s => s.Height);
     using var body = new MemoryStream();
-    _Rect(body, Math.Max(width, 1) * 20, Math.Max(height, 1) * 20);
+    SwfBitmap.Rect(body, Math.Max(width, 1) * 20, Math.Max(height, 1) * 20);
     ContainerWriterTools.WriteUInt16LittleEndian(body, (ushort)this._rate);
     ContainerWriterTools.WriteUInt16LittleEndian(body, (ushort)(last + 1));
     _Tag(body, 69, [0, 0, 0, 0]); // FileAttributes is mandatory from SWF 8.
@@ -104,6 +106,8 @@ public sealed class SwfWriter : IVideoContainerWriter<SwfWriter> {
         _Tag(body, 45, this._audioHeaders[i]);
         continue;
       }
+      if (this._codecs[i] == 1)
+        continue;
       var count = timeline.Count(p => p.Packet.StreamIndex == i);
       var declaration = ContainerWriterTools.Build(s => {
         ContainerWriterTools.WriteUInt16LittleEndian(s, (ushort)(i + 1));
@@ -117,6 +121,8 @@ public sealed class SwfWriter : IVideoContainerWriter<SwfWriter> {
     }
 
     var frame = 0;
+    var nextCharacter = this._streams.Count + 1;
+    var nextJpegFrame = 0;
     foreach (var item in timeline) {
       if (item.Frame < frame)
         throw new NotSupportedException("SWF packets must be interleaved in nondecreasing movie-frame order.");
@@ -143,6 +149,30 @@ public sealed class SwfWriter : IVideoContainerWriter<SwfWriter> {
           s.Write(packet.Data.Span);
         });
         _Tag(body, 19, block);
+        continue;
+      }
+      if (this._codecs[i] == 1) {
+        if (item.Frame != nextJpegFrame++)
+          throw new NotSupportedException("SWF JPEG sequences require one image per successive movie frame.");
+        if (nextCharacter > ushort.MaxValue - 1)
+          throw new NotSupportedException("SWF JPEG sequence exhausts the character ID space.");
+        if (packet.Data.Length < 2 || packet.Data.Span[0] != 0xFF || packet.Data.Span[1] != 0xD8)
+          throw new InvalidDataException("SWF JPEG packet lacks the JPEG SOI.");
+        var bitmap = (ushort)nextCharacter++;
+        var shape = (ushort)nextCharacter++;
+        var jpeg = ContainerWriterTools.Build(s => {
+          ContainerWriterTools.WriteUInt16LittleEndian(s, bitmap);
+          if (!packet.ContainerPrivateData.IsEmpty)
+            ContainerWriterTools.WriteUInt32LittleEndian(s, (uint)packet.Data.Length);
+          s.Write(packet.Data.Span);
+          s.Write(packet.ContainerPrivateData.Span);
+        });
+        if (placed[i])
+          _Tag(body, 28, ContainerWriterTools.Build(s => ContainerWriterTools.WriteUInt16LittleEndian(s, (ushort)(i + 1))));
+        _Tag(body, packet.ContainerPrivateData.IsEmpty ? 21 : 35, jpeg);
+        _Tag(body, 2, SwfBitmap.Shape(shape, bitmap, this._streams[i].Width, this._streams[i].Height));
+        _Tag(body, 26, SwfBitmap.Placement((ushort)(i + 1), shape));
+        placed[i] = true;
         continue;
       }
       var screen = this._codecs[i] == 3;
@@ -200,10 +230,12 @@ public sealed class SwfWriter : IVideoContainerWriter<SwfWriter> {
   }
 
   private static int _VideoId(MediaStreamInfo stream) {
+    if (stream.Codec.EqualsIgnoringCase(CodecTag.FromCharacters("MJPG")))
+      return 1;
     for (var id = 2; id <= 6; ++id)
       if (stream.Codec.EqualsIgnoringCase(SwfContainer._VideoCodec((uint)id)))
         return id;
-    throw new NotSupportedException($"SWF writer does not support video codec '{stream.Codec}' (including JPEG bitmap timelines).");
+    throw new NotSupportedException($"SWF writer does not support video codec '{stream.Codec}'.");
   }
 
   private static byte[] _AudioHeader(MediaStreamInfo stream) {
@@ -232,21 +264,4 @@ public sealed class SwfWriter : IVideoContainerWriter<SwfWriter> {
     destination.Write(payload);
   }
 
-  private static void _Rect(Stream destination, int width, int height) {
-    var bits = 2;
-    while ((1 << (bits - 1)) <= Math.Max(width, height))
-      ++bits;
-    var data = new byte[(5 + bits * 4 + 7) / 8];
-    var at = 0;
-    void Write(int value, int count) {
-      for (var bit = count - 1; bit >= 0; --bit, ++at)
-        data[at / 8] |= (byte)((value >> bit & 1) << (7 - at % 8));
-    }
-    Write(bits, 5);
-    Write(0, bits);
-    Write(width, bits);
-    Write(0, bits);
-    Write(height, bits);
-    destination.Write(data);
-  }
 }
