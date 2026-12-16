@@ -6920,3 +6920,7 @@ Sourcing rung 2: the [Librempeg demuxer](https://github.com/librempeg/librempeg/
 ### Disney's Hercules ETV container
 
 Independent framing implementation from [MultimediaWiki ETV](https://wiki.multimedia.cx/index.php/ETV); sourcing rung 2 oracle is [NihAV game tool 0.6.0](https://nihav.org/game_tool.html) (GPL-3.0, no code reused). No licence-compatible demuxer found. Synthetic tests cover packet order, palette/noise preservation, mismatched inner lengths, partial final seconds, truncation and exact packet-copy round trip. The opt-in EncoderOracleTests case takes ETV_SAMPLES and NA_GAME_TOOL (plus FFmpeg), compares original and remuxed RGB24 output, and checks PCM bytes against the original and remuxed AVI. Neither real-file comparisons with the [sample corpus](https://samples.ffmpeg.org/game-formats/etv/) nor NihAV execution have been performed. Picture codec, noise filter, PCM signedness and viewer playback remain unverified. No performance measurements were made.
+
+### Dorling Kindersley animation container
+
+Rung 2: behavioral framing evidence from the GPL Librempeg DK demuxer, checked against MultimediaWiki and the ADPCM extraction report. No implementation copied. See [FORMAT.md](Formats/DkAnimation/FORMAT.md) for field layout, conflicting size labels, sample directory and outstanding checks. Synthetic structural fixtures only; NihAV playback oracle, background lookup, palette/RLE rendering and PCM comparison not run. No production writer.

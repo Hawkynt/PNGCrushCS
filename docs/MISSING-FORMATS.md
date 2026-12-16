@@ -819,7 +819,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Digital Integration Q3 (Hind) | Container | `.q3` | demux + mux | partial — provisional packet framing and remux; oracle and viewer not verified | low | [#1239](https://github.com/Hawkynt/PNGCrushCS/issues/1239) |
 | Digital Pictures SGA | Container | `.sga` | demux + mux | partial (classic/sectorless/indexed media; nested wrappers and oracle pending) | low | [#1240](https://github.com/Hawkynt/PNGCrushCS/issues/1240) |
 | Disney's Hercules ETV | Container | `.etv` | demux + mux | partial | low | [#1245](https://github.com/Hawkynt/PNGCrushCS/issues/1245) |
-| Dorling Kindersley animation | Container | `.ani` | demux + mux | missing | low | [#1246](https://github.com/Hawkynt/PNGCrushCS/issues/1246) |
+| Dorling Kindersley animation | Container | `.ani` | demux + mux | partial (read-only demux; playback and oracle pending) | low | [#1246](https://github.com/Hawkynt/PNGCrushCS/issues/1246) |
 | DPEG (Bloodwings: Pumpkinhead's Revenge) | Container | `.dpg` | demux + mux | missing | low | [#1247](https://github.com/Hawkynt/PNGCrushCS/issues/1247) |
 | Ecco the Dolphin LMS | Container | `.lms` | demux + mux | missing | low | [#1250](https://github.com/Hawkynt/PNGCrushCS/issues/1250) |
 | Elige Tu Muerte FX | Container | `.mov` | demux + mux | missing | low | [#1257](https://github.com/Hawkynt/PNGCrushCS/issues/1257) |

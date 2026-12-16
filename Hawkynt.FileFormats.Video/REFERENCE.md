@@ -13798,3 +13798,7 @@ See the [container contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Haw
 - `FileFormat.Codecs.BmvVideoDecoder`: stateful 640×429 PAL8 decoder with palette snapshots and bounded forward/backward runs.
 - `FileFormat.Codecs.BmvVideoEncoder`: independent full-palette literal packets, opaque Indexed8 only.
 - [Specification](Codecs/Bmv/SPEC.md); [FFmpeg source](https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/bmvvideo.c), LGPL-2.1-or-later, Konstantin Shishkov (2011). Oracle and corpus results pending.
+
+### DK Animation container provenance
+
+`FileFormat.DkAnimation.DkAnimationContainer` exposes the declared chunk count, chunk rate, image offset multiplier, WAVE format, and lazy packet enumeration. An explicit background may be supplied to `FromBytes(byte[], ReadOnlyMemory<byte>)`. See [format specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/DkAnimation/FORMAT.md) for wire layout, GPL behavioral references, and unverified cases. This is read-only demux, not a playback or encoding implementation.
