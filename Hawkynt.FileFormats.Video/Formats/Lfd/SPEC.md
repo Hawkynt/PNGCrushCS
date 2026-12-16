@@ -55,8 +55,10 @@ by that many DELT bytes. Frame slices are exposed without copying.
 A DELT begins with four signed 16-bit geometry words. The DF Specs and
 XLEngine describe the last two words as size-minus-one, while The Force
 Engine treats them as inclusive right/bottom coordinates. Retain all
-four words verbatim instead of assuming a rectangle convention without
-a real-file comparison. Row segments use a 16-bit size/flags word, followed
+four words verbatim. Two additional independent readers, Idmr.LfdReader
+and MZZT DarkForces, agree with The Force Engine that the final words are
+inclusive right/bottom coordinates; expose the derived dimensions while
+retaining the raw words. Row segments use a 16-bit size/flags word, followed
 by signed X and Y coordinates. A zero word terminates the image (the
 remaining terminator bytes, if present, are zero). Bit 0 selects RLE and
 bits 1–14 give the output count; the high bit is not used by either engine.
@@ -84,17 +86,26 @@ the canvas, and never write transparent holes. The background is palette
 index zero. A PLTT command modifies only its specified palette range.
 Each returned picture owns its pixel data and palette.
 
-The supported visual subset is MOVE (integer positions, zero fractional
-operands), LAYER, FRAME (even frames, zero secondary operand), SWITCH,
-PALETTE (zero operand), TIME and END; a VIEW block containing only TIME
-and END is accepted. Refuse all other opcodes/operand modes by number and
-object name, including odd-frame overlay semantics, transitions, velocity,
-clipping, game custom objects, and sound commands. This is intentionally a
+The supported visual subset includes MOVE and SPEED (integer operands,
+zero fractional operands), LAYER, FRAME (even frames, zero secondary
+operand), ANIMATE (integer direction -1, 0, 1, zero secondary operand),
+WINDOW (half-open canvas clipping), SWITCH, PALETTE (zero operand), TIME
+and END; a VIEW block containing only TIME and END is accepted. At each
+subsequent tick advance position and animation state before commands; frame
+state wraps within the ANIM frame count as in The Force Engine. Refuse odd
+frames because the published overlay description conflicts with the game
+engine's single-frame draw. Empty ANIM frames draw nothing. Refuse all other
+opcodes/operand modes by number and object name, including transitions,
+noninteger velocity, game custom objects, and sound commands. This is intentionally a
 strict visual subset rather than a silent approximation of full playback.
 Missing or ambiguous resources and invalid frame indices are errors.
-A script with descending timestamps is invalid. No automatic registry
-decoder is provided because a FILM packet does not contain its dependencies,
-initial palette or playback clock.
+A script with descending timestamps is invalid. The registry's whole-container DecodeFrames and viewer offer an explicitly
+limited preview (320x200, initial black RGB palette, 10 ticks/s assumed
+only by the viewer for timing and conversion). The standalone resource
+packet decoder remains unsupported because it has no dependencies or clock.
+Preview pictures retain their raw tick index; the demuxed resource stream
+remains untimed. The viewer transcodes previews as video-only and names
+omitted resource streams; packet-copy conversion is refused.
 
 ## Behaviour and limits
 
@@ -129,6 +140,7 @@ MIDI-wrapper payloads unchanged. No playback engine is implied by these tags.
   incomplete (sound disabled and animation exceptions). No code copied.
 - [Idmr.LfdReader PLTT documentation](https://github.com/MikeG621/LfdReader/blob/master/Pltt.cs) (MPL-2.0-or-later): cycle table layout corroborated by The Force Engine; no code copied.
 - [DF Specs sound resources](https://darkforces.reviews/database/specs/sound-files/)
+- [MZZT DarkForces](https://github.com/The-MAZZTer/DarkForces) (MIT): LandruDelt and DfCutsceneList corroborate geometry and external speed; no code copied.
 - [The Force Engine](https://github.com/TheForceEngine/TheForceEngine) is GPL;
   do not port its implementation.
 - [Playable demo downloads](https://www.dosgamesarchive.com/download/star-wars-dark-forces/)
