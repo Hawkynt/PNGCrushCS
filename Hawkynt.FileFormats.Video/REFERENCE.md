@@ -11609,3 +11609,7 @@ Writes coded packets into one container and returns the finished file.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
+
+### Namespace `FileFormat.Swf`
+
+`SwfContainer` implements `IVideoContainerReader<SwfContainer>`; `SwfWriter` implements `IVideoContainerWriter<SwfWriter>`. Use `VideoIO.Read<SwfContainer>` and `VideoIO.Mux<SwfWriter>` with the existing stream/packet contracts. See the [SWF specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/SWF-SPEC.md) for supported framing and limitations.
