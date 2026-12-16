@@ -58,6 +58,64 @@ namespace Hawkynt.FileFormats.Video.Tests;
 [Category("Conformance")]
 public sealed class EncoderOracleTests {
 
+  [Test]
+  [Category("ExternalTool")]
+  public void SksNativePacketFixtureDecodesInNihav() {
+    var executable = Environment.GetEnvironmentVariable("NA_GAME_TOOL");
+    if (string.IsNullOrWhiteSpace(executable))
+      Assert.Inconclusive("Set NA_GAME_TOOL to the NihAV na_game_tool executable.");
+    FFmpegOracle.RequireAvailable();
+
+    const int width = 16, height = 8, count = 3;
+    var encoder = MotionJpegVideoEncoder.Create(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Width = width, Height = height,
+    });
+    var packets = new List<CodedPacket>();
+    for (var i = 0; i < count; ++i) {
+      var pixels = new byte[width * height * 3];
+      for (var j = 0; j < pixels.Length; j += 3) {
+        pixels[j] = (byte)(100 + i * 40);
+        pixels[j + 1] = 100;
+        pixels[j + 2] = 60;
+      }
+      Assert.That(encoder.TryEncode(new RawImage {
+        Width = width, Height = height, Format = PixelFormat.Rgb24, PixelData = pixels,
+      }, i, out var packet), Is.True);
+      packets.Add(packet);
+    }
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("sks "),
+      Width = width, Height = height, TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
+    };
+    var folder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(folder);
+    try {
+      var input = Path.Combine(folder, "fixture.sks");
+      var output = Path.Combine(folder, "decoded.avi");
+      var bytes = VideoIO.Mux<FileFormat.Sks.SksWriter>([stream], packets);
+      File.WriteAllBytes(input, bytes);
+      var start = new ProcessStartInfo(executable!) {
+        UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
+      };
+      foreach (var arg in new[] { "-f", "sks", input, output })
+        start.ArgumentList.Add(arg);
+      using var process = Process.Start(start) ?? throw new InvalidOperationException("Cannot launch na_game_tool.");
+      var stdout = process.StandardOutput.ReadToEndAsync();
+      var stderr = process.StandardError.ReadToEndAsync();
+      if (!process.WaitForExit(60_000)) {
+        process.Kill(entireProcessTree: true);
+        Assert.Fail("na_game_tool timed out.");
+      }
+      Assert.That(process.ExitCode, Is.Zero, stdout.GetAwaiter().GetResult() + stderr.GetAwaiter().GetResult());
+      var (decoded, diagnostics, actual) = FFmpegOracle.TryDecodePictures(output, width, height, count);
+      Assert.That(decoded, Is.True, diagnostics);
+      var expected = VideoFormatRegistry.DecodeFrames(bytes).SelectMany(f => f.Image.ToRgb24()).ToArray();
+      Assert.That(actual, Is.EqualTo(expected), "NihAV and the managed SKS decoder must agree in RGB24.");
+    } finally {
+      Directory.Delete(folder, recursive: true);
+    }
+  }
+
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
   [TestCase(8, 3, "bayer_gbrg8")]

@@ -50,6 +50,45 @@ public sealed class VideoServiceTests {
     => VideoFormatRegistry.DecodeFrames(new FileInfo(file.FullName)).Select(static f => f.Image.ToRgb24()).ToList();
 
   [Test]
+  public void SksOpensStepsRemuxesAndConvertsInViewer() {
+    using var scratch = new ScratchFolder("video-sks");
+    var jpeg = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("MJPG"),
+      Width = 16, Height = 8, TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
+    });
+    var packets = new List<CodedPacket>();
+    for (var i = 0; i < 3; ++i) {
+      Assert.That(jpeg.TryEncode(ViewerTestPictures.Flat(16, 8, (byte)(100 + 40 * i), 100, 60), i, out var packet), Is.True);
+      packets.Add(packet);
+    }
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("sks "),
+      Width = 16, Height = 8, TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
+    };
+    var source = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.sks"));
+    var original = VideoFormatRegistry.Mux(VideoFormat.Sks, [stream], packets);
+    File.WriteAllBytes(source.FullName, original);
+    var expected = _Frames(source);
+    Assert.That(expected, Has.Count.EqualTo(3));
+    var opened = VideoService.Open(source);
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened!.FrameCount, Is.EqualTo(3));
+    Assert.That(opened.FramesPerSecond, Is.EqualTo(25).Within(0.001));
+    for (var i = 2; i >= 0; --i)
+      Assert.That(opened.Frame(i)!.ToRgb24(), Is.EqualTo(expected[i]));
+
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.sks"));
+    var remux = VideoService.Convert(source, VideoFormat.Sks, null, copy, overwrite: false);
+    Assert.That(remux.Succeeded, Is.True, remux.Message);
+    Assert.That(File.ReadAllBytes(copy.FullName), Is.EqualTo(original));
+
+    var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "decoded.avi"));
+    var convert = VideoService.Convert(source, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), avi, overwrite: false);
+    Assert.That(convert.Succeeded, Is.True, convert.Message);
+    Assert.That(_Frames(avi), Is.EqualTo(expected));
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
