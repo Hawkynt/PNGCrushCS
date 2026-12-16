@@ -22,7 +22,11 @@ public static class LfdFilmRenderer {
   /// <summary>Renders independent indexed frames using caller-supplied initial colors and canvas size.</summary>
   /// <remarks>No playback rate, sound mixing or game-specific transitions are inferred.</remarks>
   public static IEnumerable<RawImage> Render(LfdContainer container, int filmStreamIndex,
-    ReadOnlyMemory<byte> initialPalette, int width = 320, int height = 200) {
+    ReadOnlyMemory<byte> initialPalette, int width = 320, int height = 200)
+    => _CheckedRender(container, filmStreamIndex, initialPalette, width, height, visualOnly: false);
+
+  private static IEnumerable<RawImage> _CheckedRender(LfdContainer container, int filmStreamIndex,
+    ReadOnlyMemory<byte> initialPalette, int width, int height, bool visualOnly) {
     ArgumentNullException.ThrowIfNull(container);
     if (initialPalette.Length != 768)
       throw new ArgumentException("LFD rendering needs an initial 256-entry RGB palette.", nameof(initialPalette));
@@ -34,21 +38,34 @@ public static class LfdFilmRenderer {
     if ((uint)filmStreamIndex >= (uint)streams.Count || streams[filmStreamIndex].Codec.ToString() != "FILM")
       throw new ArgumentOutOfRangeException(nameof(filmStreamIndex), "Select a FILM resource.");
 
-    return _Render(container, filmStreamIndex, initialPalette.ToArray(), width, height);
+    return _Render(container, filmStreamIndex, initialPalette.ToArray(), width, height, visualOnly);
   }
 
   /// <summary>Renders a standalone visual preview, with a black initial palette and the standard canvas.</summary>
   /// <remarks>The external game scene clock is not inferred by this method.</remarks>
   public static IEnumerable<RawImage> RenderPreview(LfdContainer container, int filmStreamIndex)
-    => Render(container, filmStreamIndex, new byte[768]);
+    => _CheckedRender(container, filmStreamIndex, new byte[768], 320, 200, visualOnly: true);
 
   private static IEnumerable<RawImage> _Render(LfdContainer container, int filmStreamIndex,
-    byte[] initialPalette, int width, int height) {
+    byte[] initialPalette, int width, int height, bool visualOnly) {
     var film = LfdFilmScript.Parse(LfdContainer.ReadPackets(container, filmStreamIndex).Single().Data.Span);
     var palette = initialPalette.ToArray();
     var actors = new List<Actor>();
     foreach (var obj in film.Objects) {
       var type = obj.Type.ToString();
+      if (visualOnly && (type == "VOIC" || type == "CUST")) {
+        ushort previousSoundTick = 0;
+        foreach (var command in obj.Commands) {
+          if (command.Tick < previousSoundTick)
+            throw new InvalidDataException($"LFD FILM object '{obj.Name}' has descending timestamps.");
+
+          previousSoundTick = command.Tick;
+          if (!_IsPreviewSoundCommand(type, command))
+            throw new NotSupportedException($"LFD FILM object '{obj.Name}' ({type}) uses unsupported command {command.Opcode} or operand mode.");
+        }
+        continue;
+      }
+
       if (type is not ("VIEW" or "DELT" or "ANIM" or "PLTT"))
         throw new NotSupportedException($"LFD FILM object '{obj.Name}' ({type}) is not supported by visual rendering.");
 
@@ -147,6 +164,22 @@ public static class LfdFilmRenderer {
       throw new InvalidDataException($"LFD FILM resource '{obj.Name}' ({obj.Type}) is missing.");
 
     return LfdContainer.ReadPackets(container, index).Single().Data;
+  }
+
+  private static bool _IsPreviewSoundCommand(string type, LfdFilmCommand command) {
+    var count = command.Operands.Count;
+    return command.Opcode switch {
+      2 => count == 0,
+      3 => count == 1,
+      9 => type == "CUST" && count == 1,
+      19 => type == "VOIC" && count == 0,
+      20 => type == "VOIC" && count <= 1,
+      21 or 23 or 24 or 26 => type == "VOIC" && count == 1,
+      22 or 27 => type == "VOIC" && count == 2,
+      25 => type == "VOIC" && count == 4,
+      28 => type == "VOIC" && count >= 7,
+      _ => false,
+    };
   }
 
   private static void _Validate(LfdFilmObject obj, LfdFilmCommand command, int frames) {
