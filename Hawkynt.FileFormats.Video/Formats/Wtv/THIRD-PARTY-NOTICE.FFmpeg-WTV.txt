@@ -1,0 +1,16 @@
+Windows Television format implementation derived from FFmpeg:
+https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/wtvdec.c
+https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/wtvenc.c
+https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/wtv_common.c
+https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/riff.c
+
+Copyright (c) 2010-2011 Peter Ross <pross@xvid.org>
+Copyright (c) 2011 Zhentan Feng <spyfeng at gmail dot com>
+
+These FFmpeg WTV sources are licensed under GNU Lesser General Public License
+version 2.1 or (at your option) any later version. The managed conversion is
+distributed under this repository's LGPL-3.0-or-later license.
+See the repository LICENSE and https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html.
+
+The original software is distributed WITHOUT ANY WARRANTY; without even
+the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.

@@ -280,6 +280,7 @@ public sealed class VideoFormatRegistryTests {
     var expected = formats.Where(static e => Enum.IsDefined(typeof(VideoFormat), e.Name + "Writer")).ToArray();
     Assert.That(expected, Is.Not.Empty);
     Assert.Multiple(() => {
+      Assert.That(formats.Single(static e => e.Format == VideoFormat.Imd).SupportsWrite, Is.False, "IMD is read-only (#1216).");
       Assert.That(formats.Where(static e => e.SupportsWrite).Select(static e => e.Format),
         Is.EquivalentTo(expected.Select(static e => e.Format)));
       Assert.That(VideoFormatRegistry.WritableFormats.Select(static e => e.Format),
@@ -316,6 +317,36 @@ public sealed class VideoFormatRegistryTests {
   public void ReadOnlyEmblazeMuxIsRefusedByName() {
     var failure = Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.Mux(VideoFormat.Emblaze, [], []));
     Assert.That(failure!.Message, Does.Contain("Emblaze"));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void AReadOnlyArrirawContainerIsRefusedByNameAtRunTime() {
+    var stream = new MediaStreamInfo {
+      Index = 0,
+      Kind = MediaStreamKind.Video,
+      Codec = CodecTag.FromCharacters("AR12"),
+      Width = 8,
+      Height = 2,
+    };
+
+    var failure = Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.Mux(VideoFormat.Arriraw, [stream], []));
+    Assert.That(failure!.Message, Does.Contain(nameof(VideoFormat.Arriraw)));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void ReadOnlyNxvRefusesRuntimeMuxByName() {
+    var failure = Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.Mux(VideoFormat.Nxv, [], []));
+    Assert.That(failure!.Message, Does.Contain("Nxv"));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void ReadOnlyMvrRefusesRuntimeMuxing() {
+    Assert.That(VideoFormatRegistry.GetEntry(VideoFormat.Mvr)!.SupportsWrite, Is.False);
+    var failure = Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.Mux(VideoFormat.Mvr, [], []));
+    Assert.That(failure!.Message, Does.Contain("Mvr"));
   }
 
   [Test]

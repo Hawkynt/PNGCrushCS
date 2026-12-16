@@ -208,6 +208,95 @@ public sealed class AviReaderTests {
 
   [Test]
   [Category("Unit")]
+  public void FastCodec_OpaqueAviRemuxPreservesFormatAndPacketsWithoutClaimingCodecSupport() {
+    // These are deliberately opaque container test bytes, not FastCodec-coded pictures.
+    byte[][] payloads = [[0x21, 0x43, 0x65], [0x87, 0xA9, 0xCB, 0xED]];
+    byte[] extraFormatBytes = [0x12, 0x34, 0x56, 0x78];
+    var source = AviReader.FromBytes(AviTestContainer.Build("FCKK", 8, 4, 24, payloads, extraFormatBytes));
+    var streams = AviContainer.Streams(source);
+    var packets = AviContainer.ReadPackets(source).ToArray();
+    Assert.That(streams, Has.Count.EqualTo(1));
+    var stream = streams[0];
+
+    Assert.That(stream.Codec.ToString(), Is.EqualTo("FCKK"));
+    Assert.That(stream.Handler.ToString(), Is.EqualTo("FCKK"));
+    Assert.That(stream.CodecPrivateData.Length, Is.EqualTo(44));
+    Assert.That(stream.CodecPrivateData.Span[40..].ToArray(), Is.EqualTo(extraFormatBytes));
+    Assert.That(packets.Select(p => p.Data.ToArray()).ToArray(), Is.EqualTo(payloads));
+
+    var copy = AviReader.FromBytes(VideoIO.Mux<AviWriter>(streams, packets, AviContainer.Metadata(source)));
+    var copied = AviContainer.Streams(copy)[0];
+    Assert.That(copied.Codec, Is.EqualTo(stream.Codec));
+    Assert.That(copied.Handler, Is.EqualTo(stream.Handler));
+    Assert.That(copied.CodecPrivateData.ToArray(), Is.EqualTo(stream.CodecPrivateData.ToArray()));
+    Assert.That(AviContainer.ReadPackets(copy).Select(p => p.Data.ToArray()).ToArray(), Is.EqualTo(payloads));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void FastCodec_UnsupportedCodecRequestsNameTheTag() {
+    var source = AviReader.FromBytes(AviTestContainer.Build("FCKK", 8, 4, 24, [new byte[4]]));
+    var stream = AviContainer.Streams(source)[0];
+
+    Assert.That(VideoFormatRegistry.CanDecode(stream), Is.False);
+    Assert.That(VideoFormatRegistry.CanEncode(stream), Is.False);
+    Assert.That(Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.CreateDecoder(stream))!.Message, Does.Contain("FCKK"));
+    Assert.That(Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.CreateEncoder(stream))!.Message, Does.Contain("FCKK"));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void AlparysoftLossless_PreservesOpaqueStreamFormatAndPackets() {
+    // These are synthetic container bytes, not a purported ASLC bitstream or palette.
+    byte[] extension = [0xA7, 0x00, 0xFF];
+    byte[] first = [0x12, 0x34, 0x56];
+    byte[] second = [0xAB, 0xCD];
+    var bytes = AviTestContainer.Build("ASLC", _WIDTH, _HEIGHT, 24, [first, second], palette: extension);
+    var container = AviReader.FromBytes(bytes);
+    var stream = AviContainer.Streams(container).Single();
+    var packets = AviContainer.ReadPackets(container).ToArray();
+
+    Assert.Multiple(() => {
+      Assert.That(stream.Codec, Is.EqualTo(CodecTag.FromCharacters("ASLC")));
+      Assert.That(stream.Handler, Is.EqualTo(CodecTag.FromCharacters("ASLC")));
+      Assert.That(stream.Width, Is.EqualTo(_WIDTH));
+      Assert.That(stream.Height, Is.EqualTo(_HEIGHT));
+      Assert.That(stream.BitsPerPixel, Is.EqualTo(24));
+      Assert.That(stream.CodecPrivateData.ToArray(), Is.EqualTo(bytes.AsSpan(_FindChunk(bytes, "strf"), 40 + extension.Length).ToArray()));
+      Assert.That(packets, Has.Length.EqualTo(2));
+      Assert.That(packets[0].Data.ToArray(), Is.EqualTo(first));
+      Assert.That(packets[1].Data.ToArray(), Is.EqualTo(second));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void AlparysoftLossless_RemuxRetainsFormatPacketsAndKeyframeFlags() {
+    // Opaque synthetic data: the AVI writer must not require a registered ASLC encoder.
+    byte[] first = [0x12, 0x34, 0x56];
+    byte[] second = [0xAB, 0xCD];
+    var source = AviReader.FromBytes(AviTestContainer.Build("ASLC", _WIDTH, _HEIGHT, 24,
+      [first, second], palette: [0xA7, 0x00, 0xFF]));
+    var streams = AviContainer.Streams(source);
+    var writer = AviWriter.Create(streams, AviContainer.Metadata(source));
+    writer.WritePacket(new CodedPacket(0, first, IsKeyFrame: true));
+    writer.WritePacket(new CodedPacket(0, second, IsKeyFrame: false));
+
+    var remuxed = AviReader.FromBytes(writer.Finish());
+    var stream = AviContainer.Streams(remuxed).Single();
+    var packets = AviContainer.ReadPackets(remuxed).ToArray();
+
+    Assert.Multiple(() => {
+      Assert.That(stream.Codec, Is.EqualTo(streams[0].Codec));
+      Assert.That(stream.Handler, Is.EqualTo(streams[0].Handler));
+      Assert.That(stream.CodecPrivateData.ToArray(), Is.EqualTo(streams[0].CodecPrivateData.ToArray()));
+      Assert.That(packets.Select(packet => packet.Data.ToArray()), Is.EqualTo(new[] { first, second }));
+      Assert.That(packets.Select(packet => packet.IsKeyFrame), Is.EqualTo(new[] { true, false }));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
   public void Uncompressed_SixteenBitFrames_AreFiveFiveFive() {
     // Refused here while the bitmap reader behind this one read BI_RGB at 16 bits as 5-6-5, which
     // put 395 of 2257 pixels of a gradient wrong against ffmpeg. That reader now takes the layout

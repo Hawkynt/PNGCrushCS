@@ -1,0 +1,15 @@
+FFmpeg — Beam Software SIFF demuxer and Beam Software VB decoder
+Copyright (c) 2007 Konstantin Shishkov
+
+Upstream files:
+https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/siff.c
+https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/vb.c
+
+These files are part of FFmpeg, licensed under GNU Lesser General Public
+License version 2.1 or (at your option) any later version.
+The managed conversions adapt packet extraction and indexed 4x4 block and
+palette decoding to the repository's interfaces and bounds checks.
+The conversion is distributed under LGPL-3.0-or-later.
+No warranty is provided, including merchantability or fitness for a
+particular purpose. See the repository LICENSE and
+https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html.

@@ -81,8 +81,11 @@ public sealed class CreativeYuvVideoDecoder : IVideoCodecDecoder<CreativeYuvVide
   private readonly int _width;
   private readonly int _height;
   private readonly int _streamIndex;
+  private readonly bool _aura;
+  private string _CodecName => this._aura ? AuraVideoDecoder.CodecName : CodecName;
 
-  private CreativeYuvVideoDecoder(int width, int height, int streamIndex) {
+  private CreativeYuvVideoDecoder(int width, int height, int streamIndex, bool aura) {
+    this._aura = aura;
     this._width = width;
     this._height = height;
     this._streamIndex = streamIndex;
@@ -96,7 +99,9 @@ public sealed class CreativeYuvVideoDecoder : IVideoCodecDecoder<CreativeYuvVide
     return stream.Kind == MediaStreamKind.Video && stream.Codec.EqualsIgnoringCase(_Tag);
   }
 
-  public static CreativeYuvVideoDecoder Create(MediaStreamInfo stream) {
+  public static CreativeYuvVideoDecoder Create(MediaStreamInfo stream) => CreateShared(stream, aura: false);
+
+  internal static CreativeYuvVideoDecoder CreateShared(MediaStreamInfo stream, bool aura) {
     ArgumentNullException.ThrowIfNull(stream);
 
     if (stream.Width <= 0 || stream.Height <= 0)
@@ -104,13 +109,17 @@ public sealed class CreativeYuvVideoDecoder : IVideoCodecDecoder<CreativeYuvVide
         $"Video stream {stream.Index} states a picture size of {stream.Width}x{stream.Height}, which no frame can "
         + "be decoded into.");
 
+    var name = aura ? AuraVideoDecoder.CodecName : CodecName;
     if ((stream.Width & 3) != 0)
       throw new NotSupportedException(
-        $"Video stream {stream.Index} states a width of {stream.Width}. Creative YUV codes four luminance samples "
+        $"Video stream {stream.Index} states a width of {stream.Width}. {name} codes four luminance samples "
         + "to one chrominance pair and writes them three bytes at a time, so a width that is not a whole number of "
         + "four-sample groups has no reading.");
 
-    return new(stream.Width, stream.Height, stream.Index);
+    if ((long)stream.Width * stream.Height > int.MaxValue / 3)
+      throw new InvalidDataException($"{name} picture is too large for a managed RGB24 frame.");
+
+    return new(stream.Width, stream.Height, stream.Index, aura);
   }
 
   /// <summary>
@@ -119,7 +128,7 @@ public sealed class CreativeYuvVideoDecoder : IVideoCodecDecoder<CreativeYuvVide
   /// </summary>
   public bool TryDecode(CodedPacket packet, out RawImage frame) {
     var data = packet.Data.Span;
-    var coded = _TABLE_BYTES + this._width * this._height * 6 / 8;
+    var coded = _TABLE_BYTES + (this._width / 4) * this._height * 3;
     var packed = this._width * this._height * 2;
 
     if (data.Length == coded) {
@@ -146,7 +155,7 @@ public sealed class CreativeYuvVideoDecoder : IVideoCodecDecoder<CreativeYuvVide
     }
 
     throw new InvalidDataException(
-      $"Video stream {this._streamIndex} carries a Creative YUV packet of {data.Length} byte(s). A "
+      $"Video stream {this._streamIndex} carries a {this._CodecName} packet of {data.Length} byte(s). A "
       + $"{this._width}x{this._height} picture is {coded} byte(s) coded or {packed} uncompressed, and nothing in "
       + "the format states which shape a packet is other than its own length.");
   }
@@ -180,12 +189,15 @@ public sealed class CreativeYuvVideoDecoder : IVideoCodecDecoder<CreativeYuvVide
     var height = this._height;
     var groups = width >> 2;
 
+    if (data.Length != _TABLE_BYTES + groups * height * 3)
+      throw new InvalidDataException($"{this._CodecName} coded packet has an invalid length.");
+
     var luma = new byte[width * height];
     var cb = new byte[groups * height];
     var cr = new byte[groups * height];
 
-    var lumaDeltas = data[..16];
-    var cbDeltas = data.Slice(16, 16);
+    var lumaDeltas = data.Slice(this._aura ? 16 : 0, 16);
+    var cbDeltas = data.Slice(this._aura ? 32 : 16, 16);
     var crDeltas = data.Slice(32, 16);
     var rows = data[_TABLE_BYTES..];
     var rowBytes = groups * 3;

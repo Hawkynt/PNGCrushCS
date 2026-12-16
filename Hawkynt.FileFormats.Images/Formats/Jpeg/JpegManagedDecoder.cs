@@ -44,7 +44,7 @@ internal static class JpegManagedDecoder {
   /// and has to be read through.
   /// </para>
   /// </remarks>
-  public static JpegFile Decode(ReadOnlySpan<byte> data, int scaleDenominator) {
+  public static JpegFile Decode(ReadOnlySpan<byte> data, int scaleDenominator, bool swapChroma = false) {
     if (scaleDenominator is not (1 or 2 or 4 or 8))
       throw new ArgumentOutOfRangeException(nameof(scaleDenominator), scaleDenominator, "A JPEG decodes at 1/1, 1/2, 1/4 or 1/8 of its size.");
 
@@ -60,6 +60,8 @@ internal static class JpegManagedDecoder {
     var image = JpegMarkerParser.ParseAllMarkers(dataArray);
     var frame = image.Frame;
 
+    if (swapChroma && frame.Components.Length is not (1 or 3))
+      throw new NotSupportedException("Swapped-chroma JPEG requires one or three components.");
     if (frame.Width == 0 || frame.Height == 0)
       throw new InvalidDataException("JPEG frame has zero dimensions.");
     _RefuseSizeTheDataCannotHold(frame, data.Length);
@@ -130,7 +132,7 @@ internal static class JpegManagedDecoder {
       ? JpegPlaneAssembler.ToRgb([Plane(0), Plane(1), Plane(2), Plane(3)], JpegPlaneAssembler.Model.Ink, _AdobeTransform(image), width, height)
       : isGrayscale
         ? JpegPlaneAssembler.ToRgb([Plane(0)], JpegPlaneAssembler.Model.Grey, 0, width, height)
-        : JpegPlaneAssembler.ToRgb([Plane(0), Plane(1), Plane(2)], JpegPlaneAssembler.Model.YCbCr, 0, width, height);
+        : JpegPlaneAssembler.ToRgb([Plane(0), Plane(swapChroma ? 2 : 1), Plane(swapChroma ? 1 : 2)], JpegPlaneAssembler.Model.YCbCr, 0, width, height);
 
     return new JpegFile {
       Width = width,
@@ -177,8 +179,8 @@ internal static class JpegManagedDecoder {
       throw new InvalidDataException($"A JPEG frame of {frame.Width} x {frame.Height} pixels does not fit in {dataLength} bytes.");
   }
 
-  /// <summary>Decodes to one byte a pixel a component, with no colour model applied.</summary>
-  internal static ComponentPlanes DecodeToPlanes(ReadOnlySpan<byte> data) {
+  /// <summary>Decodes component samples with no colour model applied; optionally retains the native sampling grid.</summary>
+  internal static ComponentPlanes DecodeToPlanes(ReadOnlySpan<byte> data, bool upsample = true) {
     if (data.Length < 2)
       throw new InvalidDataException("Data too small for a valid JPEG file.");
 
@@ -230,7 +232,7 @@ internal static class JpegManagedDecoder {
       var actualW = (width * frame.Components[i].HSamplingFactor + maxH - 1) / maxH;
       var actualH = (height * frame.Components[i].VSamplingFactor + maxV - 1) / maxV;
       var plane = _CropPlane(planes[i], compW, compH, actualW, actualH);
-      full[i] = actualW == width && actualH == height
+      full[i] = !upsample || (actualW == width && actualH == height)
         ? plane
         : JpegColorConverter.Upsample(plane, actualW, actualH, width, height);
     }

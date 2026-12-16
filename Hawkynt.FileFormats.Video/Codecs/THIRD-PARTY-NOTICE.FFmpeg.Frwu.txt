@@ -1,0 +1,40 @@
+The Forward Uncompressed (FRWU) packet layout read by FrwuVideoDecoder in this package is adapted
+from FFmpeg (https://github.com/FFmpeg/FFmpeg), in particular libavcodec/frwu.c: the FRW1 marker,
+the two-field structure behind it, the split of a picture into a top field of (height + 1) / 2 rows
+and a bottom field of height / 2 rows, the deinterleave that puts the first field on the even rows
+and the second on the odd ones, the four flag bytes ahead of each field's little-endian size that
+are read and stepped over rather than acted on, and the field-size checks that refuse a field smaller
+than its rows need or larger than the packet carries. FrwuVideoEncoder writes the same layout back.
+
+FFmpeg is distributed under the LGPL-2.1-or-later, which this package's LGPL-3.0-or-later can
+absorb.
+
+ * Forward Uncompressed
+ * Copyright (c) 2009 Reimar Döffinger <Reimar.Doeffinger@gmx.de>
+ *
+ * This file is part of FFmpeg.
+ *
+ * FFmpeg is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * FFmpeg is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with FFmpeg; if not, write to the Free Software
+ * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+
+The change_field_order decoding option of FFmpeg's frwu decoder is not taken: it is a preference of
+the decoder rather than anything the bitstream states, and this package has no option system to carry
+it in, so the decoder reads the fields in the order the FATE films are written and ffmpeg assumes by
+default. What the reference sets down was checked against the format's own output rather than taken on
+reading alone: the field split and the deinterleave were measured against the FATE frwu.avi decoded
+here and against ffmpeg's own yuv422p decode of that file, byte for byte, and the swapped field order
+was measured to land elsewhere.
+
+This notice names the codec in its file name because the directory it sits in holds more than one
+codec's source.

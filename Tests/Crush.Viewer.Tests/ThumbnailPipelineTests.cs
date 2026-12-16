@@ -407,6 +407,33 @@ public sealed class ThumbnailCacheTests {
   }
 
   [Test]
+  public void Put_ConcurrentWithStartupCountingAndReplacement_StillHonoursTheCap() {
+    using var scratch = new ScratchFolder("cache-concurrent-trim");
+    var pictures = scratch.Sub("pictures");
+    var root = scratch.Sub("cache");
+    const int capacity = 64 * 1024;
+    var thumbnail = new Thumbnail(64, 64, new int[64 * 64]);
+    var files = Enumerable.Range(0, 24)
+      .Select(i => ViewerTestPictures.WritePng(pictures, $"p{i}.png", 2, 2, 0, 0, 0))
+      .ToArray();
+
+    var cache = new ThumbnailCache(root, capacityBytes: capacity);
+    System.Threading.Tasks.Parallel.ForEach(files, file => {
+      cache.Put(file, 96, thumbnail);
+      cache.Put(file, 96, thumbnail);
+    });
+
+    Assert.That(SpinWait.SpinUntil(() => {
+      try {
+        return root.EnumerateFiles("*.thumb", SearchOption.AllDirectories).Sum(f => f.Length) <= capacity;
+      } catch (IOException) {
+        // An entry was removed between enumeration and reading its length.
+        return false;
+      }
+    }, TimeSpan.FromSeconds(10)), Is.True, "all committed entries must be accounted for even during the initial count and trimming");
+  }
+
+  [Test]
   public void Put_PastTheCap_TrimsTheLeastRecentlyUsed() {
     using var scratch = new ScratchFolder("cache-trim");
     var pictures = scratch.Sub("pictures");

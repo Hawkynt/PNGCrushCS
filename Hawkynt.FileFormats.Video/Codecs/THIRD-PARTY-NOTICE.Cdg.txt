@@ -1,0 +1,6 @@
+CD+G graphics decoding adapted from FFmpeg libavcodec/cdgraphics.c
+Copyright (c) 2009 Michael Tison
+https://ffmpeg.org/doxygen/trunk/cdgraphics_8c_source.html
+Licensed under the GNU Lesser General Public License, version 2.1 or later.
+This adaptation is distributed under LGPL-3.0-or-later; see LICENSE.
+The RGB444 quantisation and tile bitplane encoder is original managed code.

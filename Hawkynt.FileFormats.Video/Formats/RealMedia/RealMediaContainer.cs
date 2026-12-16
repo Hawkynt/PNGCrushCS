@@ -169,7 +169,8 @@ public sealed class RealMediaContainer : IVideoContainerReader<RealMediaContaine
 
   /// <summary>A picture being put back together out of the pieces that carry it.</summary>
   private sealed class Pending {
-    public byte[] Buffer = [];
+    public int FrameLength;
+    public readonly List<ReadOnlyMemory<byte>> Pieces = [];
     public int Filled;
     public long? Timestamp;
     public bool IsKeyFrame;
@@ -178,10 +179,14 @@ public sealed class RealMediaContainer : IVideoContainerReader<RealMediaContaine
     public readonly List<int> Offsets = [];
   }
 
-  private static IEnumerable<CodedPacket> _Walk(RealMediaContainer container, int? onlyStream) {
+  private static IEnumerable<CodedPacket> _Walk(RealMediaContainer container, int? onlyStream)
+    => WalkPackets(container, RealMediaPacketReader.Walk(container.File, container.DataStart, container.DataEnd), onlyStream);
+
+  internal static IEnumerable<CodedPacket> WalkPackets(
+    RealMediaContainer container, IEnumerable<RealMediaPacket> packets, int? onlyStream, bool strict = false) {
     var pending = new Dictionary<int, Pending>();
 
-    foreach (var packet in RealMediaPacketReader.Walk(container.File, container.DataStart, container.DataEnd)) {
+    foreach (var packet in packets) {
       var number = packet.StreamNumber;
       var index = (uint)number < (uint)container.StreamIndexByNumber.Length
         ? container.StreamIndexByNumber[number]
@@ -204,7 +209,7 @@ public sealed class RealMediaContainer : IVideoContainerReader<RealMediaContaine
         continue;
       }
 
-      foreach (var frame in _Frames(container, packet, index, pending, wanted))
+      foreach (var frame in _Frames(container, packet, index, pending, wanted, strict))
         yield return frame;
     }
   }
@@ -223,15 +228,18 @@ public sealed class RealMediaContainer : IVideoContainerReader<RealMediaContaine
   /// worth of time to the picture before, which is a good guess and is not what the file says.
   /// </remarks>
   private static IEnumerable<CodedPacket> _Frames(
-    RealMediaContainer container, RealMediaPacket packet, int index, Dictionary<int, Pending> pending, bool wanted) {
+    RealMediaContainer container, RealMediaPacket packet, int index, Dictionary<int, Pending> pending, bool wanted, bool strict) {
     var file = container.File;
     var end = packet.DataOffset + packet.Data.Length;
     var cursor = packet.DataOffset;
     var isFirstElement = true;
 
     while (cursor < end) {
-      if (!RealMediaVideoFragmentReader.TryRead(file.Span, cursor, end, out var fragment))
+      if (!RealMediaVideoFragmentReader.TryRead(file.Span, cursor, end, out var fragment)) {
+        if (strict)
+          throw new InvalidDataException("Invalid IVR RealMedia video fragment.");
         yield break;
+      }
 
       var claims = isFirstElement;
       isFirstElement = false;
@@ -258,20 +266,22 @@ public sealed class RealMediaContainer : IVideoContainerReader<RealMediaContaine
         // claims two gigabytes would allocate two gigabytes for a picture whose remaining pieces do
         // not exist — a malformed file should cost a refused picture, not the memory of the machine.
         if (fragment.FrameLength > container.DataEnd - container.DataStart) {
+          if (strict)
+            throw new InvalidDataException("IVR RealMedia frame length exceeds the packet section.");
           pending.Remove(packet.StreamNumber);
           cursor = fragment.End;
           continue;
         }
 
         pending[packet.StreamNumber] = new() {
-          Buffer = new byte[fragment.FrameLength],
+          FrameLength = fragment.FrameLength,
           Timestamp = timestamp,
           IsKeyFrame = isKeyFrame,
         };
         pending[packet.StreamNumber].Offsets.Add(0);
       }
 
-      if (!pending.TryGetValue(packet.StreamNumber, out var state) || state.Buffer.Length != fragment.FrameLength) {
+      if (!pending.TryGetValue(packet.StreamNumber, out var state) || state.FrameLength != fragment.FrameLength) {
         // A piece of a picture nothing here has seen the start of — which is what every stream looks
         // like when reading begins in the middle of a file. There is no way to make a picture of it,
         // and half a picture is not a picture.
@@ -301,21 +311,29 @@ public sealed class RealMediaContainer : IVideoContainerReader<RealMediaContaine
       if (fragment.Offset > 0)
         state.Offsets.Add(fragment.Offset);
 
-      file.Span.Slice(fragment.DataOffset, fragment.DataLength).CopyTo(state.Buffer.AsSpan(state.Filled));
+      if (wanted)
+        state.Pieces.Add(file.Slice(fragment.DataOffset, fragment.DataLength));
       state.Filled += fragment.DataLength;
       cursor = fragment.End;
 
       // A picture is finished when its bytes are all here. Which piece was marked as the last is a
       // hint and not the definition: plenty of pictures arrive complete without ever carrying one,
       // and waiting for a marker that never comes loses every such picture.
-      if (state.Filled < state.Buffer.Length)
+      if (state.Filled < state.FrameLength)
         continue;
 
       pending.Remove(packet.StreamNumber);
-      if (wanted)
+      if (wanted) {
+        var buffer = new byte[state.FrameLength];
+        var position = 0;
+        foreach (var piece in state.Pieces) {
+          piece.Span.CopyTo(buffer.AsSpan(position));
+          position += piece.Length;
+        }
         yield return new(
-          index, state.Buffer, state.Timestamp, IsKeyFrame: state.IsKeyFrame,
+          index, buffer, state.Timestamp, IsKeyFrame: state.IsKeyFrame,
           FragmentOffsets: state.Offsets.ToArray());
+      }
     }
   }
 }

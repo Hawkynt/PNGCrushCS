@@ -25,6 +25,6 @@ internal readonly record struct AsfPayload(
   int MediaObjectNumber,
   int Offset,
   int MediaObjectSize,
-  long PresentationTime,
+  long? PresentationTime,
   bool IsKeyFrame,
   ReadOnlyMemory<byte> Data);

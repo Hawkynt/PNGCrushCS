@@ -1,0 +1,6 @@
+Lord of the Rings game engine, av.c and lotr_sdl.c
+Copyright (C) 2004 Michal Benes
+License: GNU Lesser General Public License, version 2.1 or later.
+Source: https://github.com/hypnagonia/lotr/blob/master/av.c
+        https://github.com/hypnagonia/lotr/blob/master/lotr_sdl.c
+The managed decoder implements the documented tile and palette behavior.

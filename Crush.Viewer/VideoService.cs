@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using FileFormat.Core;
+using FileFormat.Codecs;
 using Hawkynt.FileFormats.Images;
 using Hawkynt.FileFormats.Video;
 
@@ -28,6 +29,7 @@ internal sealed class VideoDocument {
 
   private readonly byte[] _data;
   private readonly List<CodedPacket> _packets;
+  private readonly bool _bethesdaVid;
   private readonly List<(int Packet, int Frame, bool GavePicture)> _keyFrames = [(0, 0, false)];
   private IVideoFrameDecoder? _decoder;
   private int _nextPacket;
@@ -35,6 +37,7 @@ internal sealed class VideoDocument {
   private int _restartAdjustment;
   private readonly Queue<RawImage> _pending = new();
   private RawImage? _last;
+  private RawImage? _cdgDisplay;
   private int _lastIndex = -1;
 
   private VideoDocument(FileInfo file, byte[] data, VideoFormatEntry container, IReadOnlyList<MediaStreamInfo> streams, MediaStreamInfo video) {
@@ -43,12 +46,19 @@ internal sealed class VideoDocument {
     this.Container = container;
     this.Streams = streams;
     this.Video = video;
-    this._packets = container.ReadStreamPackets(data, video.Index).Where(static p => p.Data.Length != 0).ToList();
+    this._bethesdaVid = BethesdaVidVideoDecoder.Accepts(video);
+    // A packet with framing state can represent a picture without coded bytes (FLA hold frames), and
+    // CUP's empty display blocks repeat the canvas for a positive interval; they are pictures,
+    // not the empty packet placeholders other containers sometimes carry.
+    this._packets = container.ReadStreamPackets(data, video.Index)
+      .Where(p => !p.Data.IsEmpty || !p.ContainerPrivateData.IsEmpty || (container.Format == VideoFormat.Cup && p.Duration is > 0)).ToList();
   }
 
   internal FileInfo File { get; }
   internal VideoFormatEntry Container { get; }
   internal IReadOnlyList<MediaStreamInfo> Streams { get; }
+  /// <summary>Metadata a remux carries across: DVR-MS recordings only, every other source keeps passing none.</summary>
+  internal VideoMetadata? Metadata => this.Container.Format == VideoFormat.DvrMs ? VideoFormatRegistry.ReadMetadata(this._data) : null;
 
   /// <summary>The first video stream a registered decoder takes.</summary>
   internal MediaStreamInfo Video { get; }
@@ -59,9 +69,40 @@ internal sealed class VideoDocument {
   /// <summary>How many pictures the stream holds: one per coded packet until decoding says otherwise.</summary>
   internal int FrameCount { get; private set; }
 
-  /// <summary>Frames per second, or 25 where the container does not say.</summary>
+  /// <summary>The rate a stream that states no clock is played and exported at.</summary>
+  internal const int DefaultFramesPerSecond = 25;
+
+  /// <summary>Nominal frame rate, using the native VID delay average when no fixed rate is declared.</summary>
+  internal Rational EffectiveFrameRate {
+    get {
+      if (this.Video.FrameRate is { Numerator: > 0, Denominator: > 0 } rate)
+        return rate;
+      if (this._bethesdaVid && this.Video.TimeBase is { Numerator: > 0, Denominator: > 0 } clock
+          && this._packets.Count > 0 && this._packets.All(static p => p.Duration is >= 0)) {
+        var ticks = this._packets.Sum(static p => p.Duration!.Value);
+        if (ticks > 0)
+          return new(checked(this._packets.Count * clock.Denominator), checked(ticks * clock.Numerator));
+      }
+      return Rational.Unknown;
+    }
+  }
+
+  /// <summary>Nominal frames per second, or <see cref="DefaultFramesPerSecond"/> where neither rate nor delay is stated.</summary>
   internal double FramesPerSecond
-    => this.Video.FrameRate is { Numerator: > 0, Denominator: > 0 } rate ? (double)rate.Numerator / rate.Denominator : 25;
+    => this.EffectiveFrameRate is { Numerator: > 0, Denominator: > 0 } rate ? rate.ToDouble() : DefaultFramesPerSecond;
+
+  /// <summary>Native VID packets carry individual display delays, rather than a fixed picture clock.</summary>
+  internal bool UsesVariableFrameDelays => this._bethesdaVid;
+
+  /// <summary>Display time of a picture, rounded to the resolution of the playback timer.</summary>
+  internal int FrameDelayMilliseconds(int index) {
+    var milliseconds = this._bethesdaVid && (uint)index < (uint)this._packets.Count
+        && this._packets[index].Duration is { } duration && duration >= 0
+        && this.Video.TimeBase is { Numerator: > 0, Denominator: > 0 } clock
+      ? 1000 * clock.ToDouble() * duration
+      : 1000 / this.FramesPerSecond;
+    return (int)Math.Clamp(Math.Round(milliseconds), 1, int.MaxValue);
+  }
 
   /// <summary>Opens <paramref name="file"/> if a registered container reads it and a registered codec decodes a video stream in it.</summary>
   internal static VideoDocument? TryOpen(FileInfo file) {
@@ -69,19 +110,31 @@ internal sealed class VideoDocument {
       // Through the registry rather than straight off the disk: a streaming manifest comes back with
       // its segment references made absolute, so the bytes still lead to its segments from here.
       var data = VideoFormatRegistry.ReadFile(file);
-      var format = VideoFormatRegistry.Detect(data);
-      if (format == VideoFormat.Unknown)
-        format = VideoFormatRegistry.ByExtension(file.Extension).FirstOrDefault();
+      // Headerless streams (BMV, raw Motion JPEG, Defcon 5) are named by their extension, not by a
+      // magic; the registry picks among the containers sharing that extension.
+      var format = VideoFormatRegistry.Detect(data, file.Extension);
       if (VideoFormatRegistry.GetEntry(format) is not { } container)
         return null;
 
       var streams = container.ReadStreams(data);
-      var video = streams.FirstOrDefault(static s => s.Kind == MediaStreamKind.Video && VideoFormatRegistry.CanDecode(s));
+      var video = streams.FirstOrDefault(s => s.Kind == MediaStreamKind.Video && VideoFormatRegistry.CanDecode(s)
+        && (format != VideoFormat.Ilda || VideoFormatRegistry.ReadPackets(data, s.Index).Any(static p => p.Duration == 1)));
       if (video == null)
         return null;
 
       var document = new VideoDocument(file, data, container, streams, video);
-      document.FrameCount = Math.Max(1, document._packets.Count);
+      // Some containers carry packets that update decoder state without producing a picture:
+      // AMF palette records, ILDA palette sections, Infogrames MUX non-picture commands, HNM4
+      // palette-only packets (its reader validates the declared picture count during the complete
+      // packet walk above), and Noctropolis VID palette packets (its declared picture count is
+      // validated during demux). JAM palette and control packets carry no timestamps.
+      document.FrameCount = Math.Max(1, format switch {
+        VideoFormat.Amf or VideoFormat.Ilda or VideoFormat.Mux => document._packets.Count(static p => p.Duration == 1),
+        VideoFormat.Jam => document._packets.Count(static p => p.PresentationTimestamp.HasValue),
+        VideoFormat.Hnm4 => (int)video.DeclaredFrameCount.GetValueOrDefault(),
+        VideoFormat.NoctropolisVid when video.DeclaredFrameCount is >= 0 and <= int.MaxValue => (int)video.DeclaredFrameCount.Value,
+        _ => document._packets.Count,
+      });
       return document;
     } catch (Exception) {
       return null;
@@ -146,6 +199,7 @@ internal sealed class VideoDocument {
     // the shift is spent on the first feed either way.
     this._restartAdjustment = gavePicture ? 1 : 0;
     this._pending.Clear();
+    this._cdgDisplay = null;
   }
 
   private RawImage? _Next() {
@@ -162,13 +216,24 @@ internal sealed class VideoDocument {
       }
 
       var packet = this._packets[this._nextPacket];
-      var recordable = packet.IsKeyFrame && this._pending.Count == 0
+      var recordable = packet.IsKeyFrame
+        && (!this._bethesdaVid || BethesdaVidVideoDecoder.IsIndependentFrame(packet))
+        && this._pending.Count == 0
+        && !FileFormat.Codecs.CdgVideoDecoder.Accepts(this.Video)
         && !this._keyFrames.Any(k => k.Packet == this._nextPacket);
       var packetIndex = this._nextPacket;
 
       ++this._nextPacket;
       var gavePicture = this._decoder!.TryDecode(packet, out var picture);
-      if (gavePicture)
+      if (FileFormat.Codecs.CdgVideoDecoder.Accepts(this.Video)) {
+        // The codec follows FFmpeg and emits no picture for idle subcode; playback still occupies that slot.
+        if (gavePicture)
+          this._cdgDisplay = picture;
+        this._cdgDisplay ??= new RawImage {
+          Width = 300, Height = 216, Format = PixelFormat.Rgb24, PixelData = new byte[300 * 216 * 3],
+        };
+        this._pending.Enqueue(this._cdgDisplay);
+      } else if (gavePicture)
         this._pending.Enqueue(picture);
 
       if (this._restartAdjustment != 0) {
@@ -232,7 +297,8 @@ internal static class VideoService {
     FileInfo destination,
     bool overwrite,
     Action<int, int>? progress = null,
-    CancellationToken token = default) {
+    CancellationToken token = default,
+    bool reencodeCaimans22 = false) {
     destination.Refresh();
     if (!overwrite && destination.Exists)
       return new(source, destination.FullName, false, "A file of that name is already there.");
@@ -244,8 +310,15 @@ internal static class VideoService {
     try {
       IReadOnlyList<ContainerFile> files;
       string summary;
-      if (codec is not { } wanted || wanted.EqualsIgnoringCase(document.Video.Codec)) {
-        files = _Mux(container, destination.Name, document.Streams, document.AllPackets());
+      // A zero FourCC in a Caimans stream means a textual codec identity, not raw RGB.
+      if (reencodeCaimans22) {
+        if (codec != null || container != VideoFormat.Caimans22 || document.Container.Format != VideoFormat.Caimans22
+            || document.Video.CodecId != "caimans22")
+          throw new NotSupportedException("Caimans 2.2 re-encoding requires the source cartridge as its output template.");
+        (files, summary) = _Transcode(document, container, destination.Name, CodecTag.None, progress, token, true);
+      } else if (codec is not { } wanted || (wanted.EqualsIgnoringCase(document.Video.Codec)
+          && document.Video.CodecId is not ("caimans22" or "caimanspro"))) {
+        files = _Mux(container, destination.Name, document.Streams, document.AllPackets(), document.Metadata);
         summary = $"remuxed, {document.CodecName} kept";
       } else {
         (files, summary) = _Transcode(document, container, destination.Name, wanted, progress, token);
@@ -271,24 +344,44 @@ internal static class VideoService {
   }
 
   private static IReadOnlyList<ContainerFile> _Mux(
-    VideoFormat container, string fileName, IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets) {
+    VideoFormat container, string fileName, IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata? metadata) {
     var mux = VideoFormatRegistry.GetEntry(container)?.MuxFiles
       ?? throw new NotSupportedException($"No muxer is registered for the {container} container.");
-    return mux(fileName, streams, packets, null);
+    return mux(fileName, streams, packets, metadata);
   }
 
   private static (IReadOnlyList<ContainerFile> Files, string Summary) _Transcode(
-    VideoDocument document, VideoFormat container, string fileName, CodecTag codec, Action<int, int>? progress, CancellationToken token) {
+    VideoDocument document, VideoFormat container, string fileName, CodecTag codec, Action<int, int>? progress, CancellationToken token, bool reencodeCaimans22 = false) {
     var source = document.Video;
-    var requested = new MediaStreamInfo {
-      Index = source.Index,
+    // The registry's MLVR encoder takes CFA directly; the viewer's other registered
+    // encoders use display pixels (CineForm's explicit Bayer mode is a separate API).
+    var retainMosaic = codec.EqualsIgnoringCase(CodecTag.FromCharacters("MLVR"));
+    var isMcraw = document.Container.Format == VideoFormat.Mcraw;
+    var rate = source.FrameRate is { Numerator: > 0, Denominator: > 0 } actualRate ? actualRate : new Rational(VideoDocument.DefaultFramesPerSecond, 1);
+    // A stream that states no clock at all is exported at the rate the viewer plays it at, rather
+    // than at whatever a writer falls back to; a stream with either clock keeps its own.
+    var unclocked = !source.TimeBase.IsKnown && !source.FrameRate.IsKnown;
+    var effective = document.EffectiveFrameRate;
+    var nativeSource = BethesdaVidVideoDecoder.Accepts(source);
+    var cdgTarget = container == VideoFormat.Cdg && codec.EqualsIgnoringCase(FileFormat.Codecs.CdgVideoEncoder.Codec);
+    var requested = reencodeCaimans22 ? source : new MediaStreamInfo {
+      Index = cdgTarget ? 0 : source.Index,
       Kind = MediaStreamKind.Video,
       Codec = codec,
       Handler = codec,
       Width = source.Width,
       Height = source.Height,
-      TimeBase = source.TimeBase,
-      FrameRate = source.FrameRate,
+      BitsPerPixel = retainMosaic && source.Codec == CodecTag.FromCharacters("LJ92")
+        ? source.BitsPerPixel : 0,
+      // Encoders count pictures, so the export clock is one tick per picture wherever the source
+      // clock is not already that: MotionCam's nanosecond clock and native VID delay ticks.
+      TimeBase = isMcraw ? new Rational(rate.Denominator, rate.Numerator)
+        : nativeSource && effective.IsKnown ? new Rational(effective.Denominator, effective.Numerator)
+        : codec.EqualsIgnoringCase(FileFormat.Codecs.CdgVideoEncoder.Codec) && source.FrameRate.IsKnown
+          ? new Rational(source.FrameRate.Denominator, source.FrameRate.Numerator)
+        : unclocked ? new Rational(1, VideoDocument.DefaultFramesPerSecond) : source.TimeBase,
+      FrameRate = isMcraw ? rate : nativeSource ? effective
+        : unclocked ? new Rational(VideoDocument.DefaultFramesPerSecond, 1) : source.FrameRate,
       DeclaredFrameCount = source.DeclaredFrameCount,
       Language = source.Language,
       Name = source.Name,
@@ -297,14 +390,26 @@ internal static class VideoService {
     var encoder = VideoFormatRegistry.CreateEncoder(requested);
     var packets = new List<CodedPacket>();
     var count = 0;
+    var developed = false;
+    var nativeTarget = encoder is BethesdaVidVideoEncoder;
+    long nextTimestamp = 0;
     foreach (var frame in document.AllFrames(token)) {
       progress?.Invoke(count, document.FrameCount);
-      if (encoder.TryEncode(frame, count, out var packet))
+      var codingFrame = frame;
+      if (!retainMosaic && frame.Format == PixelFormat.Cfa16) {
+        codingFrame = ImageBridge.DevelopForDisplay(frame);
+        developed = true;
+      }
+      foreach (var packet in encoder.EncodePackets(codingFrame, nativeTarget ? nextTimestamp : count)) {
         packets.Add(packet);
+        if (nativeTarget)
+          nextTimestamp = checked(nextTimestamp + (packet.Duration ?? throw new InvalidDataException("Bethesda VID encoder did not state a frame delay.")));
+      }
       ++count;
     }
     packets.AddRange(encoder.Flush());
 
+    var development = developed ? "; CFA developed to RGB24" : "";
     var described = encoder.DescribeStream();
     var others = document.Streams.Where(s => s.Index != source.Index).ToList();
     var otherPackets = others.Count == 0
@@ -313,20 +418,48 @@ internal static class VideoService {
 
     // Carry the other streams where the container will take them; where it will not, the video is
     // what was asked for and is written alone, and the summary says what was left out.
-    if (others.Count != 0)
+    if (others.Count != 0 && !cdgTarget)
       try {
         var streams = document.Streams.Select(s => s.Index == source.Index ? described : s).ToList();
         var merged = packets.Concat(otherPackets).OrderBy(static p => p.DecodeTimestamp ?? p.PresentationTimestamp ?? 0).ToList();
-        return (_Mux(container, fileName, streams, merged), $"{count} frames re-encoded, {others.Count} other stream(s) copied");
-      } catch (Exception) {
+        return (_Mux(container, fileName, streams, merged, document.Metadata), $"{count} frames re-encoded, {others.Count} other stream(s) copied{development}");
+      } catch (Exception) when (!reencodeCaimans22) {
         // fall through to video alone
       }
 
     var summary = others.Count == 0
-      ? $"{count} frames re-encoded"
-      : $"{count} frames re-encoded; the {container} container would not carry the other {others.Count} stream(s)";
-    return (_Mux(container, fileName, [described], packets), summary);
+      ? $"{count} frames re-encoded{development}"
+      : $"{count} frames re-encoded{development}; the {container} container would not carry the other {others.Count} stream(s)";
+    // Written alone, the video is the file's only stream and is numbered as such: a source that
+    // declares audio first (JV always does) would otherwise hand index 1 to a writer that, like
+    // AVI, numbers its streams densely from zero.
+    if (described.Index != 0) {
+      described = _AsOnlyStream(described);
+      packets = packets.Select(static p => p with { StreamIndex = 0 }).ToList();
+    }
+    return (_Mux(container, fileName, [described], packets, document.Metadata), summary);
   }
+
+  private static MediaStreamInfo _AsOnlyStream(MediaStreamInfo stream) => new() {
+    Index = 0,
+    Kind = stream.Kind,
+    Codec = stream.Codec,
+    Handler = stream.Handler,
+    CodecId = stream.CodecId,
+    TimeBase = stream.TimeBase,
+    FrameRate = stream.FrameRate,
+    DeclaredFrameCount = stream.DeclaredFrameCount,
+    Width = stream.Width,
+    Height = stream.Height,
+    BitsPerPixel = stream.BitsPerPixel,
+    SampleRate = stream.SampleRate,
+    Channels = stream.Channels,
+    BitsPerSample = stream.BitsPerSample,
+    CodecPrivateData = stream.CodecPrivateData,
+    ContainerPrivateData = stream.ContainerPrivateData,
+    Language = stream.Language,
+    Name = stream.Name,
+  };
 
   /// <summary>Writes every frame of a video as its own picture.</summary>
   internal static IReadOnlyList<ConversionResult> ExtractFrames(

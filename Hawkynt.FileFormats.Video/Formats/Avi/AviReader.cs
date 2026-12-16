@@ -39,6 +39,17 @@ public static class AviReader {
   private const string _STREAM_HEADER_ID = "strh";
   private const string _STREAM_FORMAT_ID = "strf";
   private const string _STREAM_NAME_ID = "strn";
+  private const string _STREAM_DATA_ID = "strd";
+
+  /// <summary>
+  /// Whether a stream's <c>strd</c> chunk is carried as its <see cref="MediaStreamInfo.ContainerPrivateData"/>:
+  /// only for the codecs whose driver keeps its configuration there and whose decoder here reads it —
+  /// Xing MPEG, whose films hold their only sequence header in <c>strd</c>.
+  /// </summary>
+  internal static bool StreamDataBelongsToCodec(MediaStreamKind kind, CodecTag codec)
+    => kind == MediaStreamKind.Video && codec.EqualsIgnoringCase(_XingMpeg);
+
+  private static readonly CodecTag _XingMpeg = CodecTag.FromCharacters("XMPG");
 
   public static AviContainer FromFile(FileInfo file) {
     ArgumentNullException.ThrowIfNull(file);
@@ -230,6 +241,7 @@ public static class AviReader {
   private static MediaStreamInfo _ReadStream(RiffElement streamList, int index) {
     AviStreamHeader? streamHeader = null;
     var format = ReadOnlyMemory<byte>.Empty;
+    var streamData = ReadOnlyMemory<byte>.Empty;
     string? name = null;
 
     foreach (var element in RiffScanner.Walk(streamList)) {
@@ -246,6 +258,10 @@ public static class AviReader {
           break;
         case _STREAM_NAME_ID:
           name ??= _ReadZeroTerminated(element.Body.Span);
+          break;
+        case _STREAM_DATA_ID:
+          if (streamData.IsEmpty)
+            streamData = element.Body;
           break;
       }
     }
@@ -308,7 +324,10 @@ public static class AviReader {
     return new() {
       Index = index,
       Kind = kind,
-      Codec = new((uint)info.Compression),
+      // Motion Pixels uses biCompression for numeric coding flags, and strh for the codec identity.
+      Codec = (((uint)info.Compression >> 16) is 0x3169 or 0x3269)
+        && (handler.EqualsIgnoringCase(CodecTag.FromCharacters("MVI1"))
+          || handler.EqualsIgnoringCase(CodecTag.FromCharacters("MVI2"))) ? handler : new((uint)info.Compression),
       Handler = handler,
       TimeBase = timeBase,
       FrameRate = frameRate,
@@ -319,6 +338,11 @@ public static class AviReader {
       Height = Math.Abs(info.Height),
       BitsPerPixel = info.BitsPerPixel,
       CodecPrivateData = format,
+      // strd is the AVI specification's "stream header data" for the driver: opaque bytes only the
+      // codec that put them there can read. It is handed over only where that codec is one this
+      // package reads it for; anywhere else it would travel on as container data no other container
+      // or codec has a meaning for.
+      ContainerPrivateData = StreamDataBelongsToCodec(kind, new((uint)info.Compression)) ? streamData : ReadOnlyMemory<byte>.Empty,
       Language = language,
       Name = name,
     };

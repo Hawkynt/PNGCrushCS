@@ -77,6 +77,18 @@ public sealed record VideoFormatEntry(
   /// was — for a streaming manifest, with its relative segment references made absolute.
   /// </summary>
   public Func<FileInfo, byte[]> ReadSelfContained { get; init; } = static file => File.ReadAllBytes(file.FullName);
+
+  /// <summary>
+  /// How many leading bytes <see cref="MatchesExtendedProbe"/> reads, or zero where the container's
+  /// signature fits the ordinary detection header.
+  /// </summary>
+  public int ExtendedProbeLength { get; init; }
+
+  /// <summary>
+  /// The container's verdict on a probe of <see cref="ExtendedProbeLength"/> bytes and the file's
+  /// total length; asked only once every ordinary signature has declined the file.
+  /// </summary>
+  public Func<ReadOnlyMemory<byte>, long, bool>? MatchesExtendedProbe { get; init; }
 }
 
 /// <summary>Writes coded packets into one container and returns it as the files it is stored as.</summary>

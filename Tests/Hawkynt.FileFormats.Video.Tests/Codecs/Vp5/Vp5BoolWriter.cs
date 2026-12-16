@@ -7,7 +7,7 @@ namespace FileFormat.Codecs.Vp5.Tests;
 /// The encoding half of VP5's binary arithmetic coder, so that a test can state what a frame says.
 /// </summary>
 /// <remarks>
-/// There is no VP5 encoder in this package and this is not the beginning of one — it writes the frame
+/// This independent fixture writer predates the VP5 encoder and this is not the beginning of one — it writes the frame
 /// header and nothing else, which is all a test of what the decoder refuses needs. It exists because
 /// the alternative is byte strings nobody can read: "a key frame stating 32 by 19 macroblocks" is a
 /// fact about a test, and <c>0x02, 0x80, 0x00, ...</c> is a fact about arithmetic coding.

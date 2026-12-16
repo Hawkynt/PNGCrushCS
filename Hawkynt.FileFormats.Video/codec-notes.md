@@ -123,12 +123,12 @@ a `CodecId` and no tag — the exception being `V_MS/VFW/FOURCC`, whose `BITMAPI
 code. A stream whose blocks were compressed, header-stripped or encrypted before being written is
 refused by name rather than handed on as frames it is not.
 
-ASF is one format under three extensions: `.asf` is its own name, `.wmv` one whose first stream
+ASF is one format under several extensions: `.asf` is its own name, `.wmv` one whose first stream
 carries pictures and `.wma` one whose streams carry only sound. Nothing in the file distinguishes
 them, so nothing in the reader does either. Its whole structure is objects keyed by sixteen-byte
 GUIDs, each stating its own length, which means an object nobody has heard of costs a skip — a file
-carrying rights management, a mutual exclusion or an index reads exactly as fast as one carrying
-none.
+carrying a mutual exclusion or an index reads exactly as fast as one carrying none.
+Known content-encryption objects are refused.
 
 Its packets are a fixed size and frames are not, so a frame larger than a packet is cut across
 several and several small frames share one. Both are put back together, because a reader that handed
@@ -145,6 +145,19 @@ for the forms ffmpeg will not write — agreeing on the count, order, size and p
 all 549 packets. The one difference is the key frame flag on sound: ffprobe reports every audio packet
 as a key frame whatever the file says, because an audio frame is independently decodable, and that is
 a fact about the codec rather than anything an ASF file contains.
+
+DVR-MS shares the ASF signature and has its own `DvrMs` registry target backed by ASF.
+The embedded audio WAVEFORMATEX and native `DVR ` MPEG-2 tag are recognized using
+FFmpeg's `asfdec_f.c`, `asf_tags.c` and `riff.c` (LGPL-2.1-or-later; factual wire values).
+The extension GUIDs and masks are factual values from VLC's ASF demuxer; the NTSC and ATSC
+caption media type GUIDs are from CCExtractor's ASF constants (no implementation copied).
+Constructed tests cover native remux, MPEG access-unit reconstruction, bounded MP2/AC-3 probing,
+DRM refusal, opaque caption streams, typed metadata and fixed-packet Simple Index seeking.
+An opt-in corpus test compares elementary stream hashes with FFmpeg; the writer oracle authors
+native MPEG-2 descriptions. Neither external test has supplied a verified result yet.
+Native audio-only authoring without an embedded stream declaration, caption rendering,
+unsupported indexes, real-sample packet parity and Windows Media Center authoring remain
+limited or unverified. See `Formats/Asf/DVR-MS.md` for the wire layout and limitations.
 
 FLV is the one container here that declares nothing. Its nine-byte header says whether sound and
 pictures are present and stops, so the streams are discovered from the tags and each codec from the
@@ -990,6 +1003,29 @@ skip blocks, which hold the native samples exactly. Re-encoding the first twelve
 `MSA1.wmv` into AVI gives a file FFmpeg decodes to the same planes as this decoder, and those planes
 equal the source's (PSNR infinite).
 
+### MS Expression Encoder Screen (MTS2)
+
+Sourcing rung 1: converted from FFmpeg's LGPL-2.1-or-later `libavcodec/mss4.c`
+and `mss34dsp.c` (Konstantin Shishkov, 2012); fixed JPEG AC/quantisation tables
+are Annex K values. See the [packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Mts2/SPEC.md)
+and the notice beside the implementation. The decoder returns native 8-bit
+YUV444, with 4:2:0 DCT chroma expanded by replication. The encoder writes the
+quality-100 vector subset, including escapes, skips and repeat frames, using
+the shared MSB-first writer. RGB24 input is converted to BT.601 limited-range YUV.
+DCT output is not written. Narrow coded rasters update only their macroblock columns;
+invalid packet geometry and pictures with padded area greater than 64 Mi pixels are refused.
+
+Constructed tests exercise odd dimensions, one-pixel and 1080p pictures, DCT
+zero coefficients and DC quantisation, vector row selectors, quality-dependent literals,
+ASF inter frames, narrow coded rasters and transactional truncation handling.
+EncoderOracleTests compares a generated AVI to FFmpeg's native yuv444p output.
+The real-film test reads ScreenCapture.xesc and sample.xesc from
+https://fate-suite.ffmpeg.org/mts2/ through MTS2_SAMPLES. Against FFmpeg n9.1's
+mss4 decoder (yuv444p), all 128 pictures of ScreenCapture.xesc and all 17 of
+sample.xesc agree sample for sample. Ten pictures of ScreenCapture.xesc
+re-encoded into AVI decode in FFmpeg identically to this decoder and equal to
+the source pictures.
+
 ### Go2Meeting
 
 Converted from FFmpeg's `libavcodec/g2meet.c` and `elsdec.c`, LGPL-2.1-or-later, with the ELS ladder,
@@ -1232,12 +1268,15 @@ demuxer moves it into extradata, and the writer puts it back.
 
 ### On2 VP5
 
+**Encoder.** A managed inverse of the existing FFmpeg-derived decoder (LGPL-2.1-or-later, existing attribution), reusing the VP3 forward transform, VP9 bool writer and shared VP5 probability and reconstruction logic. Version 5 headers, fixed q=0–63, periodic or all-intra keyframes, previous/golden references, explicit and candidate vectors, four-vector prediction and optional adaptive field coding. See `Codecs/Vp5/ENCODING.md` for the coding contract and refused geometry/header features. FFmpeg decodes the encoder's AVI to exactly the managed decoder's native planes, for progressive and field-coded constructed sequences and for 36 pictures of FFmpeg's `testsrc2` (176x144, three key pictures); on that clip q=20 gives 33.27 dB luma PSNR against the source in 46350 bytes. The decoder refactor in this change decodes the public potter512-400.avi (2084 pictures) and vp5_interlace.avi (2395 pictures) byte-identically to the decoder before it. Individual mode selection is checked by the constructed tests, not against another encoder.
+
+
 VP5 (`VP50`) is the step between VP3 and VP6: VP3's 4:2:0 block structure and VP3's 8x8 integer
 inverse transform, with an arithmetic coder and a context-conditioned coefficient model where VP3 had
 Huffman tables. All of it is decoded — intra and predicted pictures, all ten macroblock modes across
 the previous and the golden reference, one vector or four, half-sample luminance and quarter-sample
 chrominance motion, the prediction-time edge filter, direct-current prediction from up to four
-neighbours, and interlaced field-coded macroblocks. There is no encoder.
+neighbours, and interlaced field-coded macroblocks.
 
 **Where the implementation came from, and why that rung.** It is a conversion of FFmpeg's `vp5.c`,
 `vp56.c`, `vp5dsp.c`, `vp3dsp.c`, `vp56data.c`, `vp5data.h` and `vpx_rac.h`, which are
@@ -1678,6 +1717,22 @@ and the escape level Annex T reserves. From PLUSPTYPE, each named where its bit 
 the custom picture clock, Annexes D, E, F, I, J, K, N, P, Q, R, S and T, continuous presence
 multipoint, Improved PB-frames (Annex M), and Annex O's spatial and SNR scalability — EI and EP
 pictures — of which only the temporal B-picture half is implemented.
+
+### Intel H.263 (I263)
+
+Rung 1: the Intel header is adapted from FFmpeg's LGPL-2.1-or-later
+`libavcodec/intelh263dec.c`, cross-checked against the MultimediaWiki I263 description.
+The macroblock decoder and encoder are the existing H.263 engines, including their vector
+prediction and transform. Extended dimensions and PAR fields are consumed before quantisation;
+the native cropped 4:2:0 planes are returned. The writer emits ordinary I/P macroblocks and
+the Intel extension for custom dimensions. AVI and Matroska already carry arbitrary VFW tags.
+The detailed contract and refusals are in [I263.md](Codecs/H263/I263.md).
+
+No corpus measurement or performance measurement has been completed. The constructed fixtures
+exercise the registered codec; the AVI oracle test checks all three frames for each size
+with an eight-level bound for quantised flat residuals. The real-film oracle test is opt-in via
+`I263_SAMPLES`, and uses a two-level tolerance for the H.263 inverse transform.
+Combined and extended PB payloads reconstruct B using the Annex G temporal scaling, Table 6 quantiser and intra-macroblock backward prediction bounds, or the older Intel Annex M forward-only mode. Native display yields B then P at the eight-byte display packet (or flush). A reference-only decoder is used for FFmpeg's P-only output. B reconstruction has constructed tests but no independent sample oracle. Annex J uses the existing WMV2 filter with per-macroblock quantisers. The older Intel Annex J description differs from FFmpeg's filter, so the selected behaviour is explicitly FFmpeg's; real files remain unmeasured.
 
 ### RealVideo 1
 
@@ -2177,6 +2232,103 @@ an undefined sample depth code, an interlaced frame — field-encoded or the ada
 of compression ID 1260 — 4:2:0 sampling, a macroblock coded in RGB mode, an alpha channel, a
 macroblock whose quantisation scale factor is zero, and any structure whose stated size does not fit
 inside the one containing it.
+
+### DNxUncompressed (SMPTE RDD 50)
+
+Avid's uncompressed essence, and the codec here with the least published specification: SMPTE RDD 50
+is behind a paywall and was not consulted. The ground truth is the format's own encoded output — the
+nine DNxUncompressed films of FFmpeg's FATE suite — and everything in the decoder and encoder was read
+from those films and checked against two outside decoders. The two decoders sit at different rungs of
+the ladder. FFmpeg's `dnxucdec.c` is LGPL-2.1-or-later, so it could be taken outright, but it was not
+converted: it was read as the specification of the packet framing (the size field in front of the
+`pack` tag) and the row arithmetic, and the C# here is written fresh against that specification and
+against the films, with no FFmpeg code carried across. librempeg's independent `dnxuc` decoder, whose
+author checked it against RDD 50, is GPL-3.0-or-later — licence-incompatible with this package's
+LGPL-3.0-or-later for code — so it is rung 2 used the way the ladder means it: a third-party oracle
+over every FATE sample and over synthetic pictures in all eight layouts, never a source of code. The
+constants and bit positions were taken from the FATE files and confirmed against both decoders rather
+than derived, because a table somebody works out for themselves is the defect nothing catches until
+real files arrive.
+
+**DNxUncompressed has no four-character code.** FFmpeg spells it `dnxuc`, but that is the codec's
+*name*, not a tag — `CodecTag.FromCharacters("dnxuc")` throws, because a four-character code is
+exactly four characters and `dnxuc` is five. The codec carries `CodecTag.None`, as the other
+label-only codecs here do, and is told apart by what the container says about it: in MXF, by its RDD
+50 essence container and coding labels. That has a consequence for routing this is worth stating,
+because the registry tells code-less codecs apart by their `CodecId` and nothing else. A raw VFW
+stream, a v210x stream and an unknown Matroska codec all carry `CodecTag.None` too, so a decoder that
+accepted every code-less video stream would steal all of them — which is exactly what an early
+revision did, and the suite's uncompressed, v210x and "no code, not uncompressed" tests caught it. The
+decoder and encoder therefore match a code-less stream only when its `CodecId` names DNxUncompressed:
+the text marker `dnxuc`, the codec's registered name, the RDD 50 coding label's URN, or the URN of the
+label the FATE films are authored under.
+
+**The FATE films are authored under a label that is in no codec table.** Their coding label is
+`urn:smpte:ul:060e2b34.04010103.0e044101.01010000`, which appears in neither FFmpeg's nor librempeg's
+MXF label tables — both identify those films by parsing the `pack` box rather than by the label. This
+package's registry has no parser fallback, so it recognises the label by URN to route the vectors at
+all. It is *not* the generic uncompressed-picture label (`…04010101.04010202.017f0000`), which is a
+different URN and stays with the raw decoder; the two are close enough that the distinction is worth
+writing down. A real RDD 50 DNxUC film carries the RDD 50 coding label
+`urn:smpte:ul:060e2b34.0401010d.04010202.03070100`, which FFmpeg's MXF table maps to
+`AV_CODEC_ID_DNXUC` and which this package recognises too.
+
+**The deep YUV layouts had a byte-offset bug worth recording.** The ten- and twelve-bit YUV 4:2:2
+layouts store every sample twice over — an upper plane and a lower-bits plane — and the encoder and
+decoder first read and wrote the second pixel of each 4:2:2 pair at the byte offsets a *single*-byte
+sample would use (`pair*2+1`, `pair*2+2`) instead of the offsets a 16-bit sample uses
+(`pair*4`, `pair*4+2`). For 16-bit samples, sample *k* lives at byte *k·2*, so the second luma of a
+pair is at `pair*4+2`, not `pair*2+2`. The symptom was an encoder reading a sample of 0xB00 from a
+buffer whose largest value was 0x87 — a value that could not exist in the source. The eight-bit YUV
+and all the RGB layouts were unaffected, because the RGB deep layouts index by sample within a row and
+the eight-bit YUV is one byte a sample.
+
+**The oracle's own decoder has a linesize defect that bounds where it can be trusted.** librempeg's
+unpack functions write each plane as one continuous run of samples and never consult
+`frame->linesize`; that is correct only while the frame allocator does not pad the plane's linesize
+beyond `width · bytes-per-sample`, which it does for any width whose plane stride is not already a
+multiple of the allocator's 64-byte alignment. At those widths the decoder packs the rows tightly
+while a harness reading at the padded stride loses everything past the first row. The defect is in the
+oracle, not in this encoder — the encoder's `rg10` output is byte-identical to the FATE `cb_rgb_10`
+film at 512 wide, a width whose stride is already aligned — so the packet-mode oracle checks the deep
+layouts at 64 wide, where the stride is aligned and the oracle is trustworthy, and the bit-packing at
+awkward widths is left to the unit tests and the FATE round trip.
+
+What refuses, by name: a packet shorter than the 37-byte header every `pack` box opens with; a box
+whose size field claims more than the packet holds, whose tags are not `pack`, `sinf` and `sdat` in
+order, whose picture size is not positive, whose stated remaining size does not cover the pixels it
+carries, or whose pixels run out before the picture they describe is done; a YUV 4:2:2 layout at an odd
+width, which the layout cannot express; and a component tag this package does not read — `y410`/`y412`
+(4:4:4), `rg16` (RGB at sixteen bits) and the grey/alpha-only `' y08`/`' a08`/`' y16`/`' a16` exist in
+the wild and are named in the refusal rather than decoded as noise. A frame's interlace flag is read
+and accepted; the picture decodes the same either way, because the rows are the rows, and `RawImage`
+carries no interlace state to put it in.
+
+**Reproducing the oracle.** The runner's FFmpeg lists DNxUncompressed without a decoder, so the oracle
+is librempeg's `dnxuc` decoder, built from source at the revision CI pins
+(`beab66e933938282803b754aed333016e2c1b076`) and driven by the small harness at
+`Tests/Hawkynt.FileFormats.Video.Tests/Tools/dnxuc-dump.c`, which moves bytes and nothing else. Configure
+with everything off but what the harness links — the `dnxuc` decoder and parser, the MXF demuxer and the
+file protocol — and the hardware backends off too, so the frame allocator's VAAPI/VDPAU/DRM paths are
+never compiled in and the harness links against libm and libc alone:
+
+```sh
+./configure --disable-everything \
+  --enable-decoder=dnxuc --enable-demuxer=mxf --enable-parser=dnxuc --enable-protocol=file \
+  --disable-doc --disable-htmlpages --disable-manpages --disable-podpages --disable-txtpages \
+  --disable-x86asm --disable-hwaccels --disable-zlib \
+  --disable-vaapi --disable-vdpau --disable-libdrm
+make -j"$(nproc)"
+cc -std=c11 -O2 -Wall -Wextra -I. \
+  Tests/Hawkynt.FileFormats.Video.Tests/Tools/dnxuc-dump.c \
+  libavformat/libavformat.a libavcodec/libavcodec.a libavutil/libavutil.a \
+  -lm -lpthread -ldl -o dnxuc-dump
+```
+
+Point `DNXUC_ORACLE` at the resulting `dnxuc-dump` and the librempeg claim in `EncoderOracleTests`
+runs it over every layout the encoder writes and over the MXF this package's writer produces; without
+the variable the claim reports inconclusive, as the FFmpeg and Hap oracles do when their tools are
+absent. The `dnxuc-reference-oracle` job in `.github/workflows/ci.yml` does exactly this on a runner.
 
 ### DV (IEC 61834 / SMPTE 314M)
 
@@ -3667,6 +3819,68 @@ bytes, so each hands back the pixel format that says exactly that — `Yuv422P8`
 rather than converting to RGB on the way out and stating a display convention the code does not.
 Y800's luma is nominally studio swing and is handed over unscaled, which is what ffmpeg's own decode of
 the tag does as well.
+
+### Forward Uncompressed (FRWU)
+
+Uncompressed 4:2:2 YUV in the guise of a two-field packet: an `FRW1` marker, then the picture as two
+fields one after the other, each field four flag bytes, a little-endian size and that many bytes of
+UYVY rows — two pixels to four bytes, Cb, luma, Cr, luma, a row exactly `width` times two with no
+padding of its own. The first field holds the even, top rows and the second the odd, bottom ones, and
+with an odd height the top field carries the extra row, `(height + 1) / 2` of it against `height / 2`
+below. A field's size may run past its rows into padding, which the decoder steps over with the stated
+size rather than reads. The FourCC is uppercase `FRWU` in the film's own headers and nowhere else in
+them; the codec lives in AVI in practice, and the layout is what the decoder reads whatever the
+container says.
+
+**The algorithm comes from FFmpeg's decoder, converted and not vendored.** `libavcodec/frwu.c`,
+Copyright (c) 2009 Reimar Döffinger, is LGPL-2.1-or-later, which this package's LGPL-3.0-or-later can
+absorb — rung 1 of the ladder, taken because the format's own films and ffmpeg's own decoder could
+check it. It was converted rather than vendored: the whole of frwu.c's decode is some sixty lines of
+size checks and row copying welded to FFmpeg's internals — `AVCodecContext`, the bytestream readers,
+`ff_get_buffer` — so a verbatim subtree would carry a shim layer thicker than the code itself. The
+marker, the two-field structure, the `(height + 1) / 2` split, the even-and-odd landing, the flag
+bytes read and stepped over, the size checks and the padding skip are all frwu.c's; the attribution
+sits in `Codecs/THIRD-PARTY-NOTICE.FFmpeg.Frwu.txt` beside the code, a top-level notice because
+nothing here is shared DSP.
+
+**The flag bytes are a hint the format never agreed on.** The FATE films put `0x80` in the top byte
+of the second field's four flags and nought in the first's; ffmpeg's decoder steps past all eight
+with a question mark of its own — *"flags? 0x80 == bottom field maybe?"* — and this decoder does the
+same. They are not a state the picture depends on, so the rows are the rows either way; the encoder
+writes the bytes the films carry, so what it writes is indistinguishable from a film's packet.
+
+**One thing ffmpeg's decoder can do that this package does not.** It carries a `change_field_order`
+option that swaps which field lands on top. The option is a decoder preference, not a bitstream
+state — nothing in a packet says which order a file was authored in, and every file measured here
+decodes under the default — and this package has no option system to put a preference in. The default
+order is what is implemented; a file that needed the swap would come out with its fields exchanged,
+which the measurement below puts a number on rather than leaves to the imagination.
+
+**Measured, in both directions and on the samples themselves.** The decoder against the real world:
+all ten pictures of the FATE `frwu.avi` (320x240, each packet exactly 153,620 bytes — the marker, two
+field headers and 76,800 bytes of rows per field, no padding in any of them) decoded here and compared
+against ffmpeg's own decode of the very same packets: **not one of the 1,536,000 bytes differing**.
+The control is the point of the exercise — the same comparison with the two fields swapped lands
+**590,532 bytes elsewhere across the ten pictures, 57,870 of them on the first alone**, which is why
+the order is not a free parameter that happens to work either way. The encoder against ffmpeg's own
+decoder: packets written here, muxed into an AVI and read back at 320x240, 64x48 and 16x17 — an odd
+height, which nothing about 4:2:2 forbids — **every picture byte for byte what was written**, three
+frames each. Both comparisons are on the eight-bit samples, the UYVY bytes and the `Yuv422P8` planes,
+never through a colour conversion; the rule this file opens with applies to a format whose whole
+content is the samples. The real-film comparison runs as an opt-in test — `FRWU_SAMPLES` names a
+directory holding the film — because this repository keeps no room for the file itself; the hand-built
+packets and the encoder's oracle run in the normal suite.
+
+**What comes out is the samples, not colour.** Reassembling the two fields into one UYVY raster and
+unpacking it is a rearrangement of eight-bit bytes and nothing more, so the picture is handed back as
+`Yuv422P8` rather than converted on the way out — the reasoning the ten raw pixel layouts above give,
+and the same `PackedYuv422Packing` that reads and writes those layouts does the work here.
+
+What refuses, by name: a packet shorter than the marker, the two field headers and one whole picture
+of rows — the same floor frwu.c checks, `width · 2 · height + 4 + 16`; a marker that is not `FRW1`; a
+field whose stated size is smaller than its rows need or larger than the packet carries; a packet that
+runs out before the second field's header; and an odd width, which two pixels to a macropixel cannot
+express and which `Create` refuses for the reason the UYVY decoder gives.
 
 ### avrp
 
@@ -5411,6 +5625,11 @@ whose second JPEG is missing or truncated; two fields whose decoded pictures dis
 or pixel format; a two-field packet whose row parity nothing states; and a container stating a picture
 size larger than the one its own JPEG codes.
 
+### Silicon Graphics Motion Video Compressor 1 (`mvc1`)
+
+Sourcing rung 1: FFmpeg's `libavcodec/mvcdec.c` (Peter Ross, 2012, LGPL-2.1-or-later), with the original notice beside the conversion. The [packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Mvc1/FORMAT.md) records both block modes and padding. The encoder is original RGB555 two-means fitting.
+
+Measured against FFmpeg n9.1 on real SGI Movie files, with ffprobe supplying the packet boundaries: all 80 pictures of FATE `mv/posture.mv` (384x288) and all 579 of `prod.ov.mv` (320x240, from samples.ffmpeg.org) equal FFmpeg's `rgb555le` output byte for byte. Packets the encoder writes, wrapped in a minimal silent MV v2 envelope, decode in FFmpeg to the same pictures our decoder gives. Truncated and corrupted packets fail with `InvalidDataException`. The encoder carries no FFmpeg conformance mark yet because the generic claim test needs a muxer that carries MVC1; the native SGI Movie container is #1489.
 
 ## IgCodec container-only coverage
 
@@ -5420,6 +5639,9 @@ unsupported-codec diagnostics; these are not real encoded frames or oracle measu
 No pixel decoder or encoder is registered. See
 [the investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#igcodec-igc1igc4-container-contract-and-missing-bitstream-specification)
 for source provenance and remaining validation.
+## CGDI record inspection (not a codec)
+
+The public sample catalogue lists Resistance.avi (MD5 b7ac0f7185f5ac815374966401ad787a), but the sample download and proprietary GDICOD97.DRV oracle were unavailable for measurement here. Synthetic tests exercise the documented record envelope, opaque command data, invalid lengths and AVI preservation. They do not establish pixel correctness or actual sample coverage. The byte-order interpretation is unverified. See [the record specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Cgdi/SPEC.md). Neither video codec capability is claimed.
 
 ### Luo CCTV DAT (read-only)
 
@@ -5459,6 +5681,150 @@ The writer's oracle remains None.
 ### Ingenient raw MJPEG (`Ingenient`)
 
 Rung 1: the LGPL-2.1-or-later [FFmpeg demuxer](https://ffmpeg.org/doxygen/trunk/ingenientdec_8c_source.html) (Alex Beregszaszi, 2005) and [original camera notes](https://multimedia.cx/ingenient.txt) establish the 48-byte framing. The [wire specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Ingenient/SPEC.md) records the known and unknown fields. Constructed records exercise exact JPEG payloads, private headers, bounded length checks and damage recovery; the external test compares FFmpeg's decoding of the wrapped and raw JPEGs. No external run, real camera sample or vendor writer has been verified yet. Read-only as specified in issue #1446; no encoder performance claim.
+
+## IgCodec container-only coverage
+
+`IgCodecContainerTests` uses constructed AVI, QuickTime and Matroska containers for the four
+reported IgCodec tags. It checks opaque payloads, descriptions, sync flags in QuickTime and
+unsupported-codec diagnostics; these are not real encoded frames or oracle measurements.
+No pixel decoder or encoder is registered. See
+[the investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#igcodec-igc1igc4-container-contract-and-missing-bitstream-specification)
+for source provenance and remaining validation.
+
+### ViewQuest VQC
+
+Sourcing rung 1: the decoder is converted from Peter Ross's 2022 LGPL-2.1-or-later
+`libavcodec/vqcdec.c`. See [packet contract](Codecs/Vqc/SPEC.md) and the attribution alongside it.
+The writer independently inverts the lifting steps approximately with unit quantisation and emits the
+same entropy codes. The last coefficient is omitted to match the reference decoder's early
+termination. Both FourCCs are exposed in AVI through its generic FourCC path. Native output is
+`Yuv420P8`.
+
+Measured against FFmpeg n9.1's `yuv420p` output: the one picture of FATE's `vqc/samp1.avi` (320x240,
+`VQC1`) is identical, and its frame checksum matches the one FATE publishes. FFmpeg has no VQC
+encoder; that picture re-encoded into AVI decodes in FFmpeg identically to this decoder, at 68.6 dB
+PSNR (largest error 5) against the source, and the constructed `VQC1` and `VQC2` clips of the AVI
+oracle test decode to the same planes in both. 300 rounds of byte corruption over each of the two
+files gave only clean refusals.
+
+Narrower than FFmpeg: widths must divide by 32 (FFmpeg accepts 16), and nonzero gamma or contrast
+fields, which FFmpeg logs and ignores, are refused because nothing states how they reconstruct. Other
+subversions and the VQS tags are refused as in FFmpeg.
+
+### Sunplus JPEG (SP5X)
+
+Rung 1: the LGPL-2.1-or-later [FFmpeg SP5X decoder](https://ffmpeg.org/doxygen/trunk/sp5xdec_8c_source.html)
+and its [fixed tables](https://www.ffmpeg.org/doxygen/trunk/sp5x_8h_source.html), constants copied
+exactly. A packet is 14 bytes of unknown meaning, skipped, then a baseline 4:2:0 JPEG scan without
+byte stuffing; the decoder rebuilds the JPEG around it with the index-5 (Q60) quantisation tables and
+the standard Huffman tables and hands out full-range `Yuv420P8`. See [packet specification](Codecs/SP5X.md).
+
+Measured against FFmpeg n9.1's `yuvj420p` output on `sp5x_problem.avi` (10 pictures) and
+`img_0020.avi` (154 pictures), both 320x240 `SP54` from `samples.ffmpeg.org/V-codecs/SP5x/`: no sample
+differs by more than 1, PSNR 56.1 dB and 67.3 dB, 17 of the 164 pictures identical. The difference is
+the inverse DCT's rounding, FFmpeg's and this package's being different conforming integer transforms.
+FFmpeg has no SP5X encoder; twenty pictures of `img_0020.avi` re-encoded into AVI decode in FFmpeg to
+pictures within 1 of this decoder's (PSNR 65.4 dB). 300 rounds of byte corruption over
+`sp5x_problem.avi`'s packets gave only clean refusals.
+
+Not claimed, for want of any description or sample: the other tags MPlayer lists (`SP53`, `SP55` to
+`SP58`), per-frame quality selection, 4:2:2, and what the 14-byte prefix holds; the encoder writes it
+as zeros.
+
+### Silicon Graphics Motion Video Compressor 2 (MVC2)
+
+Sourcing rung 1: FFmpeg `libavcodec/mvcdec.c`, copyright (c) 2012 Peter Ross,
+LGPL-2.1-or-later; the original notice accompanies the decoder. The encoder is the inverse
+of the documented packet grammar, not a port of an external encoder. See [the packet specification](Codecs/Mvc2.md).
+
+Constructed vectors cover all four block forms, both scan orientations, adjacent repeated
+blocks crossing a row boundary, cropped dimensions and invalid/truncated packets. The writer
+uses a frame-local palette (exact for at most 128 colours, otherwise a 125-entry RGB cube) and
+farthest-pair quadrant coding; general RGB inputs are lossy and alpha is discarded. Every
+packet is a key picture. The bitmap feature has no public implementation and is refused.
+FFmpeg has no run/repeat opcode for MVC2; there is no invented encoding for one.
+
+Measured against FFmpeg n9.1's `bgra` output, the packets read from each file at the offsets
+`ffprobe` reports (`Mvc2RealSampleOracleTests`): every picture of the five MVC2 films in FATE's
+`mv/12345.mv` and `samples.ffmpeg.org/sgi/` (`Anasnof.272.movie`, `Anasnof.300.movie`,
+`Paperweight.mv`, `vtx_16560_16691.mv`) is identical, 365 pictures in all; FFmpeg stops `12345.mv`
+after 60 of its 225 pictures (see the SGI Movie container notes). FFmpeg has no MVC2 encoder and no AVI
+tag for it; forcing its MVC2 decoder on the packets this encoder writes into AVI gives the pictures
+this decoder gives. The encoder's oracle claim waits for a container FFmpeg reads MVC2 from without
+being forced, which is SGI Movie (#1489).
+
+### SGI RLE 8-bit (rle1)
+
+Rung 1: converted from Peter Ross's LGPL-2.1-or-later FFmpeg `libavcodec/sgirledec.c` (raster order,
+the two run kinds and the RBG323-to-BGR8 permutation); `Codecs/SgiRle.md` and the notice beside it
+carry the details. Pictures come out as their native BGR8 bytes, held as `Indexed8` under a fixed
+palette, so the comparison is free of any RGB conversion.
+
+Measured against FFmpeg n9.1's `bgr8` output: all 40 pictures of each of `mag.qt` and `teapot.qt`
+(320x240, `samples.ffmpeg.org/V-codecs/rle1/`) are identical. FFmpeg has no rle1 encoder, so the
+encoder is the package's own: ten pictures of `mag.qt` re-encoded into QuickTime decode in FFmpeg to
+the same bytes as here, and those equal the source's. 300 rounds of byte corruption over `teapot.qt`'s
+packets gave only clean refusals.
+
+## Sigmatel Motion Video (SMV JPEG)
+
+The RIFF/WAVE prefix, version 0200 header, 24-bit fields and fixed block stride follow the [SMV description](https://wiki.multimedia.cx/index.php/SMV) and the [FFmpeg WAV demuxer](https://ffmpeg.org/doxygen/trunk/wavdec_8c_source.html). The [FFmpeg MJPEG decoder](https://ffmpeg.org/doxygen/trunk/mjpegdec_8c_source.html) is a behavioural reference (LGPL-2.1-or-later); the existing managed JPEG reader and writer perform the picture coding, without importing external source. See [the format specification](Formats/Smv/SPEC.md).
+
+A logical packet identifies one visible picture by its frame ordinal and references the whole stacked JPEG; consecutive logical packets share the underlying bytes. The picture size is the JPEG's width by its height divided by the frames per JPEG, as in FFmpeg; blocks run to the end of the file, and the declared count only trims the last group when it agrees with the blocks present (checked against the five public samples at samples.mplayerhq.hu/smv: identical frame counts to FFmpeg, 37.5-47.4 dB PSNR in RGB24). The writer emits constant-rate JPEG groups and preserves unchanged WAV audio; a video-only stream receives a short silent PCM prefix. Only baseline eight-bit JPEG and version 0200 are supported. JPEG decode yields RGB24, not native chroma planes; conformance comparisons allow RGB conversion and IDCT rounding. No external result or real-file measurement is claimed until the oracle tests have run. The optional SMV_SAMPLES directory can contain clock.smv, Traller_The_Vagalumes_480x272.smv and the other public samples.
+
+## Radius Studio Video (PGVV)
+
+- Sourcing rung 2: the [MultimediaWiki format notes](https://wiki.multimedia.cx/index.php/Radius_Studio_Video) and older/refactored AGPL-3.0 NihAV decoders were consulted as behavioral evidence. No external implementation code was copied; the implementation uses the repository's JPEG primitives.
+- A public [sample archive](https://samples.ffmpeg.org/V-codecs/PGVV-RadiusStudio/) exists. Neither the sample nor the vendor component was executable in the available environment. No independent pixel comparisons, throughput measurements or vendor encoder interoperability are claimed.
+- The [format specification](Codecs/RadiusStudio/FORMAT.md) records the unresolved quantization selector discrepancy, field framing assumptions, and the progressive-only writer profile. Constructed packet, container and Viewer tests cover the supported paths but do not substitute for external measurements.
+
+### LVF surveillance recording
+
+- Source: FFmpeg `libavformat/lvfdec.c`, LGPL-2.1-or-later, copyright 2012 Paul B Mahol (rung 1). The wire specification records the source blob and known fields. The implementation adds bounded best-effort packet resynchronization.
+- Synthetic tests cover mixed streams, raw tags, unsigned PTS, key flags, a 4 KiB zeroed region, impossible lengths and truncated tails. The opt-in `LVF_SAMPLES` test compares raw demux packet hashes, sizes, timestamps and flags to ffprobe. Measured on the public sample https://samples.ffmpeg.org/camera-dvr/test.lvf against FFmpeg n9.1: all 630 complete packets match in stream, size, SHA-256, PTS and key flag; the file ends inside a 631st packet, which FFmpeg returns flagged corrupt and this reader omits.
+- Read-only per #1453: no recorder-compatible muxer or proprietary index/metadata layout documented. No external runtime dependency.
+
+### Iterated Systems ClearVideo
+
+Rung 1: the integer intra transform, DC predictors, recursive tile prediction and the VLC codebooks
+are converted from Konstantin Shishkov's LGPL-2.1-or-later FFmpeg decoder
+([clearvideo.c](https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/clearvideo.c),
+[clearvideodata.h](https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/clearvideodata.h)).
+The adjacent notice preserves the upstream copyright and terms. The decoder uses the existing MPEG
+zigzag and returns the native planar 4:2:0 samples without a colour conversion.
+
+The tests construct neutral intra and predictive packets, an AC coefficient, a three-level tile tree
+with a signed bias escape, and an AVI stream. The opt-in ClearVideoRealSampleOracleTests fixture uses
+FFmpeg's yuv420p output with no numerical tolerance; set CLEARVIDEO_SAMPLES to a directory of
+[UCOD samples](https://samples.ffmpeg.org/V-codecs/UCOD/), then run again for the noextradata directory.
+No external sample comparison has yet been executed. Odd dimensions, unknown private headers and
+picture sizes above the managed allocation limit are refused. No writer is provided (optional in
+[#1448](https://github.com/Hawkynt/PNGCrushCS/issues/1448)).
+
+- **MotionCam RAW (`MCRW`, `.mcraw`)**: rung 1, Apache-2.0 MotionCam [RawData.cpp](https://github.com/mirsadm/motioncam-decoder/blob/main/lib/RawData.cpp), [RawData_Legacy.cpp](https://github.com/mirsadm/motioncam-decoder/blob/main/lib/RawData_Legacy.cpp), and [DecoderTest.cpp](https://github.com/mirsadm/motioncam-decoder/blob/main/tests/DecoderTest.cpp). The original test vectors specify a 32x1 alternating mosaic (100/200) and a 64x4 constant mosaic (321). These are published expectations, not new measured results. The managed codec preserves the right-justified sensor samples; the type-7 writer chooses the smallest compatible packing code per plane. Librempeg is GPL-3.0-or-later and used only as comparison material; its Bayer phase/scaling and mode-1 bit order differ from MotionCam's implementation. The pinned upstream decoder at `b931ec0e2466c8217c49f13df925531b78f76e33` read back generated type-7 frames (packing depths 0–6, 8, 10 and 16), camera/frame JSON and PCM exactly. [CI evidence](https://github.com/Hawkynt/PNGCrushCS/actions/runs/49164267704/job/151240032455) reports eight passing focused tests and an inconclusive real-sample test. The additional legacy writer modes and real-camera cut have separate pending checks.
+
+## Blackmagic RAW — preliminary sensor-space decoder (#1552)
+
+Sourcing rung 1: the [April 2025 FFmpeg decoder proposal](https://ffmpeg.org/pipermail/ffmpeg-devel/2025-April/342224.html) and [braw-pack sensor transforms](https://github.com/yratof/braw-pack), LGPL-2.1-or-later. See the [packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/BlackmagicRaw/SPEC.md) for precise layout and refusals.
+
+Constructed vectors cover versions 1 and 2, DC prediction and biased saturation, colour-difference placement, AC variation, opaque metadata and side-byte preservation, and truncated/invalid packets. The three sensor-space planes are available separately from the experimental CFA-shaped preview; the April 2025 FFmpeg proposal was withdrawn because the CFA interpretation was uncertain. An optional captured-oracle NUnit fixture compares each plane against braw-pack within one sample and requires exact side bytes; the Go exporter pins upstream 5a03fb465f4317b3876986992e218e47ff8d1595. Neither has been executed on camera footage. They are mathematical expectations, not captured independent oracle results. No camera clip, quality setting, sensor calibration, SDK colour-development comparison, speed measurement or real-file viewer test has been verified. The [vendor camera-original gallery](https://www.blackmagicdesign.com/products/blackmagicpocketcinemacamera/gallery) supplies prospective fixtures; do not redistribute those files without permission. The GPL librempeg decoder and the LGPL proposal differ in quantisation and reconstruction; a comparison must explicitly account for their sample layouts before any bit-exact claim. This codec is still partial, decode-only, and remains in missing-format tracking.
+
+## IgCodec container-only coverage
+
+`IgCodecContainerTests` uses constructed AVI, QuickTime and Matroska containers for the four
+reported IgCodec tags. It checks opaque payloads, descriptions, sync flags in QuickTime and
+unsupported-codec diagnostics; these are not real encoded frames or oracle measurements.
+No pixel decoder or encoder is registered. See
+[the investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#igcodec-igc1igc4-container-contract-and-missing-bitstream-specification)
+for source provenance and remaining validation.
+## CGDI record inspection (not a codec)
+
+The public sample catalogue lists Resistance.avi (MD5 b7ac0f7185f5ac815374966401ad787a), but the sample download and proprietary GDICOD97.DRV oracle were unavailable for measurement here. Synthetic tests exercise the documented record envelope, opaque command data, invalid lengths and AVI preservation. They do not establish pixel correctness or actual sample coverage. The byte-order interpretation is unverified. See [the record specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Cgdi/SPEC.md). Neither video codec capability is claimed.
+### Xing MPEG I-frame video (XMPG)
+
+FFmpeg's LGPL-2.1-or-later RIFF table maps XMPG to MPEG-1; MultimediaWiki and the historical AVI overview describe it as intra-only. The implementation reuses this package's own MPEG-1 engine; only the factual tag mapping comes from FFmpeg, no code. See [the specification and limits](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Mpeg/Xmpg.md).
+
+Xing's films keep their only sequence header in the AVI stream's `strd` chunk, not in the packets; without it nothing decodes. The AVI reader therefore hands `strd` over as the stream's container data and the writer writes it back. Measured against FFmpeg n9.1 on the four films of samples.ffmpeg.org/V-codecs/xmpg (2,246 pictures), every picture agrees with FFmpeg's decode put through this package's MPEG-1 colour conversion: 59.65 to 60.84 dB PSNR per film, no sample more than 4 away, which is inverse-transform rounding MPEG-1 leaves to each decoder. FFmpeg reads the encoder's output, which repeats the sequence header in every packet; the original Xing decoder has not been run.
 
 ## 📜 License
 
@@ -5882,6 +6248,328 @@ stream whose header states none of its four tables, which would decode every blo
 the same descriptor; a tree section shorter than the tables it declares; and a palette chunk whose copy
 block reaches past the palette's own 256 entries.
 
+### Winnov WNV1 (WNV1)
+
+YUV 4:2:2 from the Winnov Videum capture boards, as Huffman-coded deltas: eight header bytes and then
+the picture as a bitstream. The third header byte's high nibble asks for the picture's shift — six
+asks for two, the value the FATE films carry, and any other nibble for eight minus the nibble,
+clamped to one through four the way ffmpeg's own decoder clamps it while asking in its log for a
+sample of the odd value. The little-endian width and height at bytes four through seven are the
+picture's own size restated; ffmpeg reads neither and this decoder reads neither either, the geometry
+coming from the stream description alone. A macropixel is two pixels and the one chroma pair covering
+them, coded in the order luma, Cb, luma, Cr, row after row across the whole picture: the luma chain
+runs unbroken from the end of one row to the start of the next, the second luma of a macropixel
+predicts from the first beside it, the two chroma chains run unbroken within their own planes, and
+every chain starts at nought with each picture — the codec is intra-only and every picture a key
+frame.
+
+**The algorithm comes from FFmpeg's decoder, converted and not vendored.** `libavcodec/wnv1.c`,
+Copyright (c) 2005 Konstantin Shishkov, is LGPL-2.1-or-later, which this package's LGPL-3.0-or-later
+can absorb — rung 1 of the ladder, taken because the format's own films and ffmpeg's own decoder
+could check it. What came across: the sixteen-row code table {symbol, length} exactly as the reference
+sets it down; the assignment of the codes in table order; the offset of seven applied to the table's
+symbols, which is what makes the code's output a signed number from minus seven to seven with eight
+reserved for the escape; the escape taking the picture's value from the eight-minus-shift bits behind
+it; the macropixel order and the three prediction chains; the shift's derivation and clamping; the
+packet floor of the eight header bytes and a byte for every eight macropixels; the least-significant-
+first bit order; and the eight-bit stores that wrap. The attribution sits in
+`Codecs/THIRD-PARTY-NOTICE.FFmpeg.Wnv1.txt` beside the code. Converted rather than vendored for the
+same reason as `frwu.c`: the decode is a hundred-odd lines of VLC wiring welded to FFmpeg's
+internals, so a verbatim subtree would carry a shim layer thicker than the code itself.
+
+**The codes are assigned in table order, not by length class.** This is the one place a canonical
+DEFLATE-style reading goes wrong: every code is followed by one bit shifted to the width of the code
+that took it, which is why the escape's code is `11111111` and not the `11111110` a length-class
+assignment would give — and the reference builds its table for a least-significant-first reader,
+which lands every code's bits in the window in the order they appear in the stream. The table's
+symbols then carry the reference's offset of seven, so what comes out of a code is a signed number
+from minus seven to seven — the deltas are that number times one bit shifted to the picture's shift —
+or eight for the escape, which takes the picture's value from the eight-minus-shift bits behind it,
+first bit read least significant, shifted back up onto the picture's grid.
+
+**The wiki's shape is right; its shift is not.** The MultimediaWiki's "Winnow Video" page describes
+the code as unary runs with a sign bit and a shift of six. The shape is true of the table once the
+offset of seven is applied: every code is a run of ones — the magnitude — then a zero and a sign bit,
+with the all-ones eight-bit pattern standing apart as the escape, exactly as the page says. The shift
+is not: the FATE film's own header asks for two, and every one of its 3,302,400 samples sits on a
+grid of fours.
+
+**A tag without evidence is not accepted.** The issue's identity table lists `YUV8` beside `wnv1` and
+`WNV1`. No source publishable or otherwise found ties that tag to this codec — not FFmpeg's tag
+tables, not this repository's — so the decoder accepts `WNV1` without regard to case and `YUV8` is
+not accepted; the over-acceptance a tag without evidence would invite having been the lesson of an
+earlier codec here.
+
+**Measured, in both directions and on the samples themselves.** The decoder against the real world:
+all eighty-six pictures of the FATE `wnv1-codec.avi` (160x120 — the capture board vendor's own test
+movie, its bundle carrying a note that the Winnov player DLL decoded it) decoded here and compared
+against ffmpeg's own `yuv422p` decode of the very same packets: **not one of the 3,302,400 bytes
+differing**. The code table, the shift, the macropixel order, the prediction chains and the wraps are
+all checked by that comparison and not by reading alone. An odd-width film was measured for the
+refusal: ffmpeg decodes such a picture but codes nothing for its last luma column, leaving it to
+whatever the frame pool held — differing from frame to frame — so there is no defined picture to hand
+back. The encoder against ffmpeg's own decoder: packets written here, muxed into an AVI and read back
+at 320x240, 64x48 and 16x17 — three frames each — and at 1920x1080, **every picture byte for byte
+what was written** for the pictures already on the grid the encoder codes onto. FFmpeg has no WNV1
+encoder, so the encoder is this package's own inverse of the decoder, checked the other way round;
+the real-film comparison runs as an opt-in test — `WNV1_SAMPLES` names a directory holding the film —
+because this repository keeps no room for the file itself.
+
+**The encoder codes at the finest shift the reference honours.** The header's nibble asks for eight
+minus the nibble, and seven asks for a shift of one without the reference filing a complaint — the
+smallest grid a picture can be coded onto, the grid of even values. A picture already on that grid
+goes in and comes back identical; one off it has every sample moved to the nearer even value — ties
+upward, and two hundred and fifty-five snapping to two hundred and fifty-four, the grid's top — a
+worst case of one level anywhere. The escape carries any value the deltas cannot reach, seven bits of
+it behind the code, so nothing is lost to the code's reach; only to the grid.
+
+What comes out is the samples, not colour, for the reasoning the ten raw pixel layouts above give:
+the decode is a rearrangement of eight-bit samples and nothing more, so the picture is handed back as
+`Yuv422P8`.
+
+What refuses, by name: a packet shorter than the floor ffmpeg checks against before it reads a single
+bit — the eight header bytes and a byte for every eight macropixels; a bitstream that runs out of
+bits before the picture's last sample is coded, which ffmpeg papers over with zeroes and this decoder
+refuses; a picture one pixel wide or less, which ffmpeg's own decoder refuses at init; and an odd
+width, for the reason measured above.
+
+### Mirillis FIC (fic, FICV)
+
+Mirillis' screen-capture video, as slices of 8x8 DCT-coded blocks over a persistent picture. A packet
+carries a twenty-seven-byte header — the slice count, a skip-frame flag, the quantisation-matrix
+selector and the size of a cursor region that follows — then that region, then a big-endian table of
+the slices' cumulative offsets, then the slices' coded data. Each slice is a band of the picture read
+as three planes, all the luma blocks then all the U then all the V; every block is a skip bit or a
+seven-bit coefficient count and that many signed Exp-Golomb coefficients through one of the two
+quantisation matrices the header's selector names, scattered through the zigzag, then the format's own
+two-pass fixed-point transform and a clip to bytes. A block whose skip bit stands keeps the pixels it
+covers from the picture before it; the picture is decoded in place over that picture, so an unchanged
+region costs one bit per block. A packet whose seventeenth byte stands for a skip frame parses nothing
+past it and hands back the picture before it whole, cursor and all. The cursor is a thirty-two-by-
+thirty-two blue-green-red-alpha sprite at a fixed offset of fifty-nine in the cursor region, composited
+onto the picture with the sprite converted to YUVA and the blend a row pair at a time.
+
+**The algorithm comes from FFmpeg's decoder, converted and not vendored.** `libavcodec/fic.c`,
+Copyright (c) 2014 Konstantin Shishkov and Copyright (c) 2014 Derek Buitenhuis, is LGPL-2.1-or-later,
+which this package's LGPL-3.0-or-later can absorb — rung 1 of the ladder, taken because the format's own
+films and ffmpeg's own decoder could check it. What came across: the header's fields and the cursor
+region's layout; the big-endian slice table and the slice geometry built from it, the aligned height
+divided by the slice count and rounded to the block grid the way the reference rounds it, the last slice
+taking all the data left and its own height; the band read as three planes in the order luma, U, V; the
+two quantisation matrices and the zigzag, copied exactly rather than re-derived; the block's skip bit,
+coefficient count and signed Exp-Golomb coding with the range the reference stops on; the two-pass
+fixed-point transform with its constants, its wrapping products, its reinterpretations, its arithmetic
+shifts and its truncations to a signed short, reproduced operation for operation; the skip-frame repeat;
+and the cursor's compositing, its chroma a 2x2 box average and its blend carrying the reference's own
+off-by-one chroma column. The attribution sits in `Codecs/THIRD-PARTY-NOTICE.FFmpeg.Fic.txt` beside the
+code. Converted rather than vendored for the reason `frwu.c` and `wnv1.c` give: the decode is a few
+hundred lines of bitstream and transform wiring welded to FFmpeg's internals — `AVCodecContext`, the
+slice execute, the frame buffers — so a verbatim subtree would carry a shim layer thicker than the code
+itself.
+
+**A slice that runs out of data does not refuse the packet.** The reference hands a null return array
+to its slice execute, which swallows the slice's error, and the picture goes out with the undecoded
+blocks standing; this decoder stops the slice the same way, and the eighty-sixty-five verified pictures
+include slices that stop exactly so. The cursor, though, is drawn into a writable copy of the picture —
+the reference's reget copies a frame nothing else holds a writable reference to — so the picture the
+next packet decodes over is the one before the cursor, and a cursor that moves leaves no smear of
+itself in what follows; this decoder keeps the pre-cursor picture as the one it decodes over and
+composites onto a copy. Where the reference's bit reader would answer a read past a slice's end with
+stale or nought bits — a version's habit, not the format's — this decoder stops the slice; only a
+corrupt packet ever reaches it, and both answers leave the picture's remaining blocks standing.
+
+**Measured against the format's own films, in both of the shapes that exist.** Every picture of
+`samples.ffmpeg.org`'s `ficv.avi` — seven hundred and forty-four of them, at a height the block grid
+does not divide evenly — and every picture of the FATE `fic-partial-2MB.avi` film, one hundred and
+twenty-one, decoded here and compared against ffmpeg's own `yuv420p` decode of the very same packets:
+**not one of the eight hundred and sixty-five pictures differing on any plane**, the FATE film's own
+framecrc references, which ffmpeg's decode of it matches, standing behind that oracle. The real-film
+comparison runs as an opt-in test — `FIC_SAMPLES` names a directory holding the films — because this
+repository keeps no room for the files themselves; hand-built packets of every geometry the block grid
+rounds oddly, from one pixel to 1920x1080, run in the normal suite against ffmpeg's decode.
+
+**There is no encoder, and the reason is the transform.** FFmpeg has a decoder and no encoder for the
+format, and inverting this transform means undoing fixed-point multiplications whose products wrap and
+truncate by design, with nothing outside this package to check a forward one against; the issue carries
+the writer as optional and names this reason. What the decoder hands back is `Yuv420P8`, the format the
+codec codes, cropped from the block-padded planes the way ffmpeg's rawvideo output carries it.
+
+What refuses, by name: a packet too short for the header and one slice's table entry; a skip frame
+before any picture; a packet stating no slices; a cursor region larger than the packet carries past its
+header; a packet whose slice data cannot cover the blocks the geometry states; and a slice whose stated
+size runs behind its offset. A slice whose coded data runs out mid-picture is not a refusal — the slice
+stops and the picture goes out with its remaining blocks standing, as FFmpeg's does.
+
+### Winnov WNV1 (WNV1)
+
+YUV 4:2:2 from the Winnov Videum capture boards, as Huffman-coded deltas: eight header bytes and then
+the picture as a bitstream. The third header byte's high nibble asks for the picture's shift — six
+asks for two, the value the FATE films carry, and any other nibble for eight minus the nibble,
+clamped to one through four the way ffmpeg's own decoder clamps it while asking in its log for a
+sample of the odd value. The little-endian width and height at bytes four through seven are the
+picture's own size restated; ffmpeg reads neither and this decoder reads neither either, the geometry
+coming from the stream description alone. A macropixel is two pixels and the one chroma pair covering
+them, coded in the order luma, Cb, luma, Cr, row after row across the whole picture: the luma chain
+runs unbroken from the end of one row to the start of the next, the second luma of a macropixel
+predicts from the first beside it, the two chroma chains run unbroken within their own planes, and
+every chain starts at nought with each picture — the codec is intra-only and every picture a key
+frame.
+
+**The algorithm comes from FFmpeg's decoder, converted and not vendored.** `libavcodec/wnv1.c`,
+Copyright (c) 2005 Konstantin Shishkov, is LGPL-2.1-or-later, which this package's LGPL-3.0-or-later
+can absorb — rung 1 of the ladder, taken because the format's own films and ffmpeg's own decoder
+could check it. What came across: the sixteen-row code table {symbol, length} exactly as the reference
+sets it down; the assignment of the codes in table order; the offset of seven applied to the table's
+symbols, which is what makes the code's output a signed number from minus seven to seven with eight
+reserved for the escape; the escape taking the picture's value from the eight-minus-shift bits behind
+it; the macropixel order and the three prediction chains; the shift's derivation and clamping; the
+packet floor of the eight header bytes and a byte for every eight macropixels; the least-significant-
+first bit order; and the eight-bit stores that wrap. The attribution sits in
+`Codecs/THIRD-PARTY-NOTICE.FFmpeg.Wnv1.txt` beside the code. Converted rather than vendored for the
+same reason as `frwu.c`: the decode is a hundred-odd lines of VLC wiring welded to FFmpeg's
+internals, so a verbatim subtree would carry a shim layer thicker than the code itself.
+
+**The codes are assigned in table order, not by length class.** This is the one place a canonical
+DEFLATE-style reading goes wrong: every code is followed by one bit shifted to the width of the code
+that took it, which is why the escape's code is `11111111` and not the `11111110` a length-class
+assignment would give — and the reference builds its table for a least-significant-first reader,
+which lands every code's bits in the window in the order they appear in the stream. The table's
+symbols then carry the reference's offset of seven, so what comes out of a code is a signed number
+from minus seven to seven — the deltas are that number times one bit shifted to the picture's shift —
+or eight for the escape, which takes the picture's value from the eight-minus-shift bits behind it,
+first bit read least significant, shifted back up onto the picture's grid.
+
+**The wiki's shape is right; its shift is not.** The MultimediaWiki's "Winnow Video" page describes
+the code as unary runs with a sign bit and a shift of six. The shape is true of the table once the
+offset of seven is applied: every code is a run of ones — the magnitude — then a zero and a sign bit,
+with the all-ones eight-bit pattern standing apart as the escape, exactly as the page says. The shift
+is not: the FATE film's own header asks for two, and every one of its 3,302,400 samples sits on a
+grid of fours.
+
+**A tag without evidence is not accepted.** The issue's identity table lists `YUV8` beside `wnv1` and
+`WNV1`. No source publishable or otherwise found ties that tag to this codec — not FFmpeg's tag
+tables, not this repository's — so the decoder accepts `WNV1` without regard to case and `YUV8` is
+not accepted; the over-acceptance a tag without evidence would invite having been the lesson of an
+earlier codec here.
+
+**Measured, in both directions and on the samples themselves.** The decoder against the real world:
+all eighty-six pictures of the FATE `wnv1-codec.avi` (160x120 — the capture board vendor's own test
+movie, its bundle carrying a note that the Winnov player DLL decoded it) decoded here and compared
+against ffmpeg's own `yuv422p` decode of the very same packets: **not one of the 3,302,400 bytes
+differing**. The code table, the shift, the macropixel order, the prediction chains and the wraps are
+all checked by that comparison and not by reading alone. An odd-width film was measured for the
+refusal: ffmpeg decodes such a picture but codes nothing for its last luma column, leaving it to
+whatever the frame pool held — differing from frame to frame — so there is no defined picture to hand
+back. The encoder against ffmpeg's own decoder: packets written here, muxed into an AVI and read back
+at 320x240, 64x48 and 16x17 — three frames each — and at 1920x1080, **every picture byte for byte
+what was written** for the pictures already on the grid the encoder codes onto. FFmpeg has no WNV1
+encoder, so the encoder is this package's own inverse of the decoder, checked the other way round;
+the real-film comparison runs as an opt-in test — `WNV1_SAMPLES` names a directory holding the film —
+because this repository keeps no room for the file itself.
+
+**The encoder codes at the finest shift the reference honours.** The header's nibble asks for eight
+minus the nibble, and seven asks for a shift of one without the reference filing a complaint — the
+smallest grid a picture can be coded onto, the grid of even values. A picture already on that grid
+goes in and comes back identical; one off it has every sample moved to the nearer even value — ties
+upward, and two hundred and fifty-five snapping to two hundred and fifty-four, the grid's top — a
+worst case of one level anywhere. The escape carries any value the deltas cannot reach, seven bits of
+it behind the code, so nothing is lost to the code's reach; only to the grid.
+
+What comes out is the samples, not colour, for the reasoning the ten raw pixel layouts above give:
+the decode is a rearrangement of eight-bit samples and nothing more, so the picture is handed back as
+`Yuv422P8`.
+
+What refuses, by name: a packet shorter than the floor ffmpeg checks against before it reads a single
+bit — the eight header bytes and a byte for every eight macropixels; a bitstream that runs out of
+bits before the picture's last sample is coded, which ffmpeg papers over with zeroes and this decoder
+refuses; a picture one pixel wide or less, which ffmpeg's own decoder refuses at init; and an odd
+width, for the reason measured above.
+
+### Winnov WNV1 (WNV1)
+
+YUV 4:2:2 from the Winnov Videum capture boards, as Huffman-coded deltas: eight header bytes and then
+the picture as a bitstream. The third header byte's high nibble asks for the picture's shift — six
+asks for two, the value the FATE films carry, and any other nibble for eight minus the nibble,
+clamped to one through four the way ffmpeg's own decoder clamps it while asking in its log for a
+sample of the odd value. The little-endian width and height at bytes four through seven are the
+picture's own size restated; ffmpeg reads neither and this decoder reads neither either, the geometry
+coming from the stream description alone. A macropixel is two pixels and the one chroma pair covering
+them, coded in the order luma, Cb, luma, Cr, row after row across the whole picture: the luma chain
+runs unbroken from the end of one row to the start of the next, the second luma of a macropixel
+predicts from the first beside it, the two chroma chains run unbroken within their own planes, and
+every chain starts at nought with each picture — the codec is intra-only and every picture a key
+frame.
+
+**The algorithm comes from FFmpeg's decoder, converted and not vendored.** `libavcodec/wnv1.c`,
+Copyright (c) 2005 Konstantin Shishkov, is LGPL-2.1-or-later, which this package's LGPL-3.0-or-later
+can absorb — rung 1 of the ladder, taken because the format's own films and ffmpeg's own decoder
+could check it. What came across: the sixteen-row code table {symbol, length} exactly as the reference
+sets it down; the assignment of the codes in table order; the offset of seven applied to the table's
+symbols, which is what makes the code's output a signed number from minus seven to seven with eight
+reserved for the escape; the escape taking the picture's value from the eight-minus-shift bits behind
+it; the macropixel order and the three prediction chains; the shift's derivation and clamping; the
+packet floor of the eight header bytes and a byte for every eight macropixels; the least-significant-
+first bit order; and the eight-bit stores that wrap. The attribution sits in
+`Codecs/THIRD-PARTY-NOTICE.FFmpeg.Wnv1.txt` beside the code. Converted rather than vendored for the
+same reason as `frwu.c`: the decode is a hundred-odd lines of VLC wiring welded to FFmpeg's
+internals, so a verbatim subtree would carry a shim layer thicker than the code itself.
+
+**The codes are assigned in table order, not by length class.** This is the one place a canonical
+DEFLATE-style reading goes wrong: every code is followed by one bit shifted to the width of the code
+that took it, which is why the escape's code is `11111111` and not the `11111110` a length-class
+assignment would give — and the reference builds its table for a least-significant-first reader,
+which lands every code's bits in the window in the order they appear in the stream. The table's
+symbols then carry the reference's offset of seven, so what comes out of a code is a signed number
+from minus seven to seven — the deltas are that number times one bit shifted to the picture's shift —
+or eight for the escape, which takes the picture's value from the eight-minus-shift bits behind it,
+first bit read least significant, shifted back up onto the picture's grid.
+
+**The wiki's shape is right; its shift is not.** The MultimediaWiki's "Winnow Video" page describes
+the code as unary runs with a sign bit and a shift of six. The shape is true of the table once the
+offset of seven is applied: every code is a run of ones — the magnitude — then a zero and a sign bit,
+with the all-ones eight-bit pattern standing apart as the escape, exactly as the page says. The shift
+is not: the FATE film's own header asks for two, and every one of its 3,302,400 samples sits on a
+grid of fours.
+
+**A tag without evidence is not accepted.** The issue's identity table lists `YUV8` beside `wnv1` and
+`WNV1`. No source publishable or otherwise found ties that tag to this codec — not FFmpeg's tag
+tables, not this repository's — so the decoder accepts `WNV1` without regard to case and `YUV8` is
+not accepted; the over-acceptance a tag without evidence would invite having been the lesson of an
+earlier codec here.
+
+**Measured, in both directions and on the samples themselves.** The decoder against the real world:
+all eighty-six pictures of the FATE `wnv1-codec.avi` (160x120 — the capture board vendor's own test
+movie, its bundle carrying a note that the Winnov player DLL decoded it) decoded here and compared
+against ffmpeg's own `yuv422p` decode of the very same packets: **not one of the 3,302,400 bytes
+differing**. The code table, the shift, the macropixel order, the prediction chains and the wraps are
+all checked by that comparison and not by reading alone. An odd-width film was measured for the
+refusal: ffmpeg decodes such a picture but codes nothing for its last luma column, leaving it to
+whatever the frame pool held — differing from frame to frame — so there is no defined picture to hand
+back. The encoder against ffmpeg's own decoder: packets written here, muxed into an AVI and read back
+at 320x240, 64x48 and 16x17 — three frames each — and at 1920x1080, **every picture byte for byte
+what was written** for the pictures already on the grid the encoder codes onto. FFmpeg has no WNV1
+encoder, so the encoder is this package's own inverse of the decoder, checked the other way round;
+the real-film comparison runs as an opt-in test — `WNV1_SAMPLES` names a directory holding the film —
+because this repository keeps no room for the file itself.
+
+**The encoder codes at the finest shift the reference honours.** The header's nibble asks for eight
+minus the nibble, and seven asks for a shift of one without the reference filing a complaint — the
+smallest grid a picture can be coded onto, the grid of even values. A picture already on that grid
+goes in and comes back identical; one off it has every sample moved to the nearer even value — ties
+upward, and two hundred and fifty-five snapping to two hundred and fifty-four, the grid's top — a
+worst case of one level anywhere. The escape carries any value the deltas cannot reach, seven bits of
+it behind the code, so nothing is lost to the code's reach; only to the grid.
+
+What comes out is the samples, not colour, for the reasoning the ten raw pixel layouts above give:
+the decode is a rearrangement of eight-bit samples and nothing more, so the picture is handed back as
+`Yuv422P8`.
+
+What refuses, by name: a packet shorter than the floor ffmpeg checks against before it reads a single
+bit — the eight header bytes and a byte for every eight macropixels; a bitstream that runs out of
+bits before the picture's last sample is coded, which ffmpeg papers over with zeroes and this decoder
+refuses; a picture one pixel wide or less, which ffmpeg's own decoder refuses at init; and an odd
+width, for the reason measured above.
+
 ### Eidos Escape 130 encoder
 
 Lossy 2x2 YCbCr block encoder for ARMovie/RPL codec id 130, cross-checked against FFmpeg's
@@ -6095,14 +6783,15 @@ bmx `mxf_labels_and_keys.h` (BSD-3-Clause); no bmx code was taken and no bmx too
   OP1a output for all six picture codecs; and that the frame-wrapped MPEG-2 essence equals
   `ffmpeg -c copy -f mpeg2video`. Run against FFmpeg n9.1 locally and FFmpeg 8.0.1 in CI.
 
-### Lossless AVI encoders: M101, VBLE, MVHA, SPV1, CSCD, MWSC, WCMV, RSCC, TSCC, MSCC
+### Lossless AVI encoders: M101, VBLE, MVHA, SPV1, LSCR, CSCD, MWSC, WCMV, RSCC, TSCC, MSCC
 
-All ten encoders are this package's own clean-room inverses of the corresponding decoders, because FFmpeg ships no encoder for any of them (rung 1 reference decoders under LGPL-2.1-or-later in FFmpeg, verified independently by decoding muxed AVI clips with FFmpeg n9.1).
+All eleven encoders are this package's own clean-room inverses of the corresponding decoders, because FFmpeg ships no encoder for any of them (rung 1 reference decoders under LGPL-2.1-or-later in FFmpeg, verified independently by decoding muxed AVI clips with FFmpeg n9.1).
 
 - **Matrox Uncompressed SD (`M101`)**: writes 8-bit packed YUYV and 10-bit 16-pixel/40-byte groups with the 24-byte Matrox AVI trailer (`extra[8]` bit depth, `extra[12]` field flags, `extra[20..24]` stride) in progressive, top-field-first, and bottom-field-first layouts. Verified bit-exact in FFmpeg n9.1 (`yuv422p` and `yuv422p10le`) at 720x486, 720x576, 64x48 (TFF/BFF), and 2x2.
 - **VBLE Lossless (`VBLE`)**: writes version-1 YUV 4:2:0 left/median-predicted residuals with reverse-unary lengths followed by zig-zag payload bits. Verified bit-exact in FFmpeg n9.1 (`yuv420p`) at 320x240, 64x48, 18x14, and 2x2; odd dimensions refused.
 - **MidiVid Archive (`MVHA`)**: writes bottom-up YUV 4:2:2 left/median-predicted residuals in both `LZYV` (zlib) and `HUFY` (adaptive per-frame Huffman tree, including single-symbol frames) modes, defaulting to the smaller payload. Verified bit-exact in FFmpeg n9.1 (`yuv422p`) across both modes at 320x240, 64x48, 16x17, and 2x2; odd widths refused.
 - **Screenpresso (`SPV1`)**: writes bottom-up 4-byte-padded keyframes and additive modulo-256 deltas behind zlib at 16 (RGB555), 24 (BGR24), and 32 (BGR0) bpp. Verified bit-exact in FFmpeg n9.1 at 320x240, 64x48, 33x17, and 1x1.
+- **LEAD Screen Capture (`LSCR`)**: writes the first picture as one full-picture fragment and each picture after it as one fragment over the bounding box of what changed, the rows coded bottom-up and filtered with the best of the five PNG filters per row, the rectangle's top and bottom measured from the bottom of the picture, behind one zlib stream per fragment written as IDAT chunks closed by an IEND. Verified bit-exact in FFmpeg at 1x1, 33x17, 64x48 and 1920x1080, and the decoder reproduces all sixteen pictures of the FATE `lscr` film byte for byte.
 - **CamStudio (`CSCD`)**: writes bottom-up 4-byte-padded keyframes and additive modulo-256 deltas in both zlib (method 1) and pure-managed LZO1X (`Lzo1x.Compress`, method 0) modes at 16, 24, and 32 bpp; 8-bit refused. Verified bit-exact in FFmpeg n9.1 across both modes and all three depths at 320x240, 64x48, 33x17, and 1x1.
 - **MatchWare (`MWSC`)**: writes bottom-up 24-bit BGR RLE commands (short runs 1..254, extended 32-bit runs opcode 0, and copy-from-previous opcode 255) inside zlib. Verified bit-exact in FFmpeg n9.1 at 320x240, 33x17, and 1x1.
 - **WinCAM (`WCMV`)**: writes 16 (`Rgb565`), 24 (`Bgr24`), and 32 (`Bgra32`) bpp dirty-band updates with 2-byte zero-block unchanged packets and raw (<= 5) or zlib (> 5) descriptor tables plus zlib pixels. Verified bit-exact in FFmpeg n9.1 (`rgb24` and native `rgb565le`) at 320x240, 64x48, 33x17, and 1x1.
@@ -6137,24 +6826,74 @@ Rung 1: converted FFmpeg's [AVS decoder](https://github.com/FFmpeg/FFmpeg/blob/m
 The fixed geometry is 318x198; the four vector modes are tested with hand-built dictionaries and row-padded change maps. Full-palette intra encoding is exact only within the stated six-bit palette and 256-vector limits.
 An FFmpeg comparison test checks two generated pictures and separate corpus tests read OUTATIME.AVS, INT0_0.AVS and THEEND.AVS when supplied via `CREATURE_SHOCK_AVS_CORPUS`. No frame count, timing, pixel comparison or performance measurement has yet been obtained; Oracle remains none. VOC type 1/2 headers and payloads can span AVS chunks: the demuxer hands out unsigned 8-bit mono PCM and sample-based timestamps. The sound parser follows FFmpeg's libavformat/voc_packet.c (same author and licence). Other VOC types, nonzero packing and rate changes are refused. Audio mux, game-data remux and independent audio measurements remain #1189.
 
+## Windows Television (`Wtv`, `.wtv`) container
+
+Issue [#1505](https://github.com/Hawkynt/PNGCrushCS/issues/1505). Sourcing rung 1: FFmpeg's LGPL-2.1-or-later WTV demuxer, muxer and shared GUID definitions converted to managed C#, with the notice beside the implementation. Reading follows FFmpeg on cut recordings: allocation and the last timeline chunk are read as far as the bytes go, and legacy attributes stop where FFmpeg's do. On `law-and-order-partial.wtv` every stream agrees with `ffprobe -fflags +noparse` packet for packet (size and MD5); on `Test1.wtv` the AC-3 and MP2 payloads are byte-identical and the H.264 payload is identical wherever both have it. The writer handles clear MPEG-2 video with MP2/AC-3 audio; FFmpeg reads its output with the same `framemd5` as the source. H.264, AAC, teletext and DVB subtitles are not written, DRM and DVB scrambling are refused. Details and measurements: [SPEC.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Wtv/SPEC.md).
+
+## Silicon Graphics Movie (`Mv`, `.mv`) container
+
+Rung 1 conversion of FFmpeg's `libavformat/mvdec.c` (Peter Ross, LGPL-2.1-or-later), see
+`Formats/Mv/SPEC.md` and `Formats/Mv/THIRD-PARTY-NOTICE.FFmpeg-MV.txt`. Versions 2 and 3 are read and
+written; version 2 for ARGB, version 3 for ABGR and the other supported tags. MVC1, MVC2, SGI RLE and
+Motion JPEG are carried as packets for their codecs; raw ARGB/ABGR has a managed codec. Unknown
+compression is named on demux and refused on mux. Title, comment and the version-3 textual parameters
+are kept; reserved binary bytes and duplicate parameter names are not.
+
+Measured against FFmpeg n9.1 on all eleven files of `samples.ffmpeg.org/sgi/` and FATE's `mv/`
+(versions 2 and 3; MVC1, MVC2, SGI RLE, Motion JPEG, raw ABGR, with and without 16-bit sound; the
+`MV_SAMPLES` explicit test): stream kinds, sizes, time bases, sample rates and channel counts agree,
+and every packet FFmpeg hands out agrees in size, SHA-256, timestamp and keyframe flag. Remuxing each
+file through the writer gives a file whose `ffprobe` packet hashes and stream parameters equal the
+original's. The two raw-video files, `newmovie.mv` and `splat.mv` (bottom-up), decode to the same
+RGB24 pixels as in FFmpeg, all 72 pictures, and FFmpeg decodes what the raw encoder writes into MV
+exactly.
+
+Two places differ from FFmpeg, both on purpose. IRIX writes version-3 numbers such as `SAMPLE_RATE` as
+`16000.000000`; FFmpeg reads them with `strtol`, and so does this reader now. And FFmpeg's demuxer stops
+the whole file as soon as one stream's directory runs out, so of `12345.mv`'s 225 pictures it hands
+out the first 60, as many as there are sound packets; this reader hands out every directory entry. The
+reported picture sizes of MVC1 and MVC2 streams also differ from `ffprobe`'s, which shows what FFmpeg's
+decoders round them to (MVC1 up, MVC2 down, to a multiple of four), not what the file states.
+
+Not supported: version 1 and several tracks of one kind, which no description or reference covers.
+Version-3 signed 8-bit PCM has no reader outside this package.
+
+## SDR2 surveillance recording (`Sdr2`, `.sdr2`) container
+
+Rung 1 conversion of FFmpeg's `libavformat/sdr2.c` (Paul B Mahol, LGPL-2.1-or-later), see
+`Formats/Sdr2/SPEC.md` and `Formats/Sdr2/THIRD-PARTY-NOTICE.Sdr2.txt`. The reader hands out the
+records as FFmpeg's demuxer does before its H.264 parser runs: stream index, payload, the record's
+bit-12 keyframe flag, the 24-byte parameter-set prefix on the first record whatever its stream, and no
+timestamps. Against `ffprobe -fflags +noparse+nofillin` (FFmpeg n9.1) on `ak000073.sdr2` from FFmpeg
+trac ticket 3099, all 2,132 records (442 audio, 1,690 video) agree in order, stream, size, keyframe
+flag and MD5. With the parser enabled FFmpeg marks every PCM packet and the H.264 access units it
+finds as keys, which is its own inference and not stored in the file. The 1,690 pictures this package
+decodes from the recording equal FFmpeg's. The recording ends in a 506-byte block whose record size
+reads 48; FFmpeg's demuxer stops there, and so does this one. The writer fills only the fields the
+reader interprets and zeroes the other 40 of the 52 record-header bytes, since nothing states what
+the recorder keeps there. FFmpeg decodes what it writes: remuxing `ak000073.sdr2` through this reader
+and writer gives a file whose FFmpeg `framemd5` (all 442 sound and 1,690 picture frames) equals the
+original's, and which differs from it only in those zeroed header bytes and the missing closing block.
+
+## Playdate Video (PDV) container
+
+Rung 1: the LGPL-2.1-or-later [FFmpeg demuxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/pdvdec.c) and [muxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/pdvenc.c), supplemented by [Dave Hayden's format clarification](https://devforum.play.date/t/video-encoder-work-in-progress-mac-only/1390/15). The [wire specification](Formats/Pdv/SPEC.md) describes the 28-byte header, 30-bit offsets, frame types, and the index gap emitted by FFmpeg. The constructed fixtures exercise all three frame types, malformed indexes, timing and packet-copy round trips. The FFmpeg oracle tests compare I/P output against two known packed monochrome frames, and hold the reader to ffprobe (packet bytes, key flags, timing) on a 30-frame clip FFmpeg's own PDV encoder and muxer wrote, whose remux through this writer FFmpeg decodes to identical pictures. FFmpeg cannot decode combined type 3; no Playdate-made corpus or hardware measurement has been performed. Codec support is tracked in #1346.
+
+## PlayStation Portable PMP
+
+Rung 1: packet framing and codec mapping from FFmpeg `libavformat/pmpdec.c` (LGPL-2.1-or-later, Reimar Döffinger, 2011); cross-checked against the MultimediaWiki PMP page and the original PMP Mod GPL header definitions (wire facts only). No new dependencies. Constructed groups exercise index, audio tracks, empty slots, delays, truncation and timestamp-based grouping of new interleaved streams. The two public PMP files (samples.ffmpeg.org `playstation/psp/`: Dolby_Rain_Logo.pmp, LG_Demo.pmp; MPEG-4 Part 2 + MP3) demux to packets byte-identical to FFmpeg's (ffprobe MD5 per packet, every stream), and remux through the writer to files that demux identically again; the registry's container oracle has FFmpeg decode the writer's output. PCM/RGB comparisons and PSP playback are unverified; FFmpeg itself warns that AAC support is incomplete.
+
 ## 📜 License
 
 LGPL-3.0-or-later.
 ## Phantom Cine (#1562)
 Container implementation follows Vision Research Cine File Format release 705 and FFmpeg's LGPL-2.1-or-later `libavformat/cinedec.c`. See [SPEC.md](Formats/Cine/SPEC.md) and the adjacent third-party notice. Synthetic tests cover version 0/1 indexes, annotations, exposure tags, truncation and 8/16-bit raw packet copy. `EncoderOracleTests.PhantomCineWriterPreservesNativeSamples` compares new mono and Bayer clips against FFmpeg in native pixel formats. The test is not evidence of a successful run until CI executes it; real-camera corpus measurements and viewer validation remain outstanding.
-
 Raw pixel handling additionally uses the vendor P10 linearization table (release 705, appendix 1), with the numeric transcription and P12L packing checked against LGPL-3.0 pycine. CFA uses the shared native Cfa16 representation. No proprietary LEAD codec is claimed. Packed sample and viewer tests are included, but not yet run.
-
 Set `CINE_SAMPLES` to the complete camera recordings in the FFmpeg sample corpus (leave the explicitly truncated samples out). `CineRealSampleOracleTests` compares stream geometry, time base, frame count, packet flags, timestamps and SHA-256 payload hashes with ffprobe, and packet-copy preservation of annotations and camera timing tags. FFprobe does not expose the original Cine trigger TIME64 or exposure tags, so these are checked through lossless remux, not claimed as externally measured. The test is opt-in and has not run yet.
-
 Independent header-layout experiment (not a compiled C# test): FFmpeg 7.1.5 accepted equivalent generated 32×16, three-frame Cine files for gray8, gray16le, GBRG8 and RGGB16LE and returned every native byte unchanged. It refused CFA values 5 and 6; FFmpeg n8.0 supports those two phases, so their oracle tests are inconclusive on recognized older releases. The real-file harness now compares every unpacked frame in its native pixel format and includes an opt-in FATE packet checksum (0x8555ed33, FFmpeg tests/ref/fate/cine-demux, initial Adler-32 value 1). The FATE sample could not be downloaded; the FATE and full real-file tests have not yet been executed.
-
 ### Canon Cinema RAW Light container (CRM)
-
 Initial demuxing uses the existing MP4 sample-table walk. Rung 1 references: MIT/Apache-2.0 crm-container and LGPL MOV demuxer; no upstream implementation copied. C200 structural values are captured in [CRM-SPEC.md](CRM-SPEC.md), including the CNCV discriminator, co64 and PCM stsz=1 correction. Synthetic tests only; real-file ffprobe comparison, RMF, large-file registry access and Canon SDK validation remain open. No writer is advertised.
-
 The typed CRM file reader now seeks with absolute co64 offsets rather than loading mdat; the synthetic sparse-file test covers a sample beyond 2 GiB. Registry/viewer byte-array access is still limited.
-
 CMP1 and CDI1/IAD1 fields are read at their documented offsets; the raw CMT child payloads remain available verbatim. The opt-in CRM_SAMPLES ffprobe test compares packet SHA-256 and timestamps, including PCM regrouping, but no original corpus has been supplied yet.
 
 Typed CRM random access resolves the requested chunk and timing runs, reading only the requested payload. The sparse-file and damaged-earlier-chunk tests distinguish actual indexed access from skipping packets in an enumeration.
@@ -6166,6 +6905,11 @@ Container-only support reuses the MOV atom and sample-table reader. The April 20
 ## Amuse Graphics Movie (AGM0–AGM7)
 
 Source: FFmpeg's LGPL-2.1-or-later AGM decoder (Paul B Mahol) and JPEG Annex K quantization tables. See [the packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Agm/SPEC.md) and attribution beside the implementation. The existing integer simple IDCT and zigzag scan are reused. The legacy AGM0/AGM1 Huffman wrapper has no implementation in the reference and is refused. AGM4 is written as independent lossless BGR24 key pictures. Constructed vectors cover raw, DCT bias, cropping, inter reference state and invalid input; the encoder oracle compares AVI-decoded BGR bytes with FFmpeg. Vendor-produced corpus and full variant interoperability remain unmeasured.
+
+
+### Little Big Adventure FLA (container)
+
+Rung 2: original Adeline GPL-2.0 engine and ScummVM GPL-3.0 playback establish the wire fields; no implementation code reused. [Specification and provenance](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Fla/SPEC.md). Constructed packet tests cover timing, unknown events, malformed framing and byte-exact remux. Constructed indexed picture tests cover palette updates, raw copy, black, byte-run and line delta, and malformed operations. The opt-in EncoderOracleTests FLA case invokes na_game_tool 0.6.0 (NIHAV_GAME_TOOL) and ffmpeg on constructed data; it has not been run. A viewer test covers opening, stepping, empty hold frames, packet-copy saving and AVI conversion. Real files, external sound, actual viewer playback and performance have not been verified.
 
 ## Panasonic WJ-RT416 DVR (RT4) recovery
 
@@ -6258,3 +7002,734 @@ Sourcing rung 1: [Ben Lubar's MIT df2014 CMV reader](https://github.com/BenLubar
 ## Ecco the Dolphin LMS (#1250)
 
 Sourcing rung 4: [MultimediaWiki](https://wiki.multimedia.cx/index.php/LMS) gives block offsets; the [NihAV author's description](https://codecs.multimedia.cx/category/game-video/page/2/) establishes geometry. No compatible source found. The GPL-3.0 [game tool](https://nihav.org/game_tool.html) is an oracle only; no code was copied. Two public samples (`live1.lms`, `live2.lms`) are indexed at https://samples.mplayerhq.hu/game-formats/segacd/ecco-lms/. Constructed tests cover exact packet-copy framing, tile positions, extension-only probing and partial groups. No oracle output captured; sample depth, clock, actual palette and any PC variant are not established. The optional writer oracle test compares RGB24 when the tool is installed. No independent measurement is claimed.
+
+### DXA (Feeble Files / ScummVM)
+
+Header, packetisation and split-stream blocks follow FFmpeg's LGPL-2.1-or-later [demuxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/dxa.c) and [decoder](https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/dxa.c) (sourcing rung 1). The old inline method 12 wire layout and omitted sound marker were established from ScummVM's GPL decoder without copying its code. The writer copies coded frames, including unknown methods, and retains the WAVE envelope. The encoder emits type 2 zlib pictures with complete RGB palettes, using ColorQuantizer. No independent execution or sample corpus measurements have yet been recorded. Constructed packet, block, palette and viewer tests and an FFmpeg RGB24 comparison are provided; real sample packet/PCM comparison and external execution remain pending. See the [wire contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Dxa/SPEC.md).
+
+### Eidos Escape 122
+
+The initial implementation was derived independently from MultimediaWiki's Escape 122 description, then corrected against the public behavior of [NihAV's AGPL-3.0 decoder and packetiser](https://github.com/chiririll/nihav/blob/eda2fb2ffb58391a4a7b0bd24d97b260e0401309/nihav-acorn/src/codecs/escape.rs) (sourcing rung 2, no implementation code copied). The wiki's two-length frame header and BGR palette description disagree with NihAV's actual 0x116 marker, inclusive length and RGB24 palette. The decoder uses the existing little-endian bit reader and RPL frame-length splitter. The six published NihAV INTROSND.RPL frame hashes are independent expected data; the real file could not be downloaded here, so no successful measurement is claimed. Constructed NUnit cases cover both BTC passes, skip tiers, repeat frames, palette updates, malformed data, dimensions and mutations. Read-only per #1251. No external dependencies added.
+
+### Factor 5 VID1 container
+
+Read-only chunk demux, from the independently derived [wire specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/vid1-container-spec.md). Rung 2: librempeg's GPL-3.0-or-later `vid1.c` provides field offsets and framing, with the ISC vgmstream audio reader as rung 1 partial corroboration; no source is copied. The preservation project and MultimediaWiki establish the proprietary video codec identity, so its packets are not advertised as MPEG-2. Constructed fixtures exercise stream geometry, both byte orders, packet boundaries, PCM timestamps, DSP coefficients, Vorbis packet lengths, and bounds errors. No real sample, executable oracle comparison, pixel decode, DSP sample comparison, or performance measurement has been obtained. VID1 writing is out of scope per the issue's read-only clause.
+
+## Entertainment Software Partners RL2 container
+
+Rung 1: [FFmpeg RL2 demuxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/rl2.c), copyright 2008 Sascha Sommer, LGPL-2.1-or-later; corroborated by [MultimediaWiki](https://wiki.multimedia.cx/index.php/RL2). RLV2/RLV3 packet copy, fixed palette and optional background configuration, and PCM timing follow the [container contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Rl2/SPEC.md). Constructed fixtures test packet and metadata preservation; the FFmpeg RGB24 test is provided but not yet measured. Set RL2_SAMPLES to the complete recordings directory to exercise ffprobe stream and packet hashes, RGB24 frame hashes and PCM hashes before and after remux. Those corpus tests and viewer playback/transcode remain unverified. The separate RL2 picture codec is tracked in #1365; no independent palette update chunks are documented.
+
+### Makh-Shevet SMA container
+
+Sourcing rung 4: [MultimediaWiki SMA](https://wiki.multimedia.cx/index.php?title=SMA&oldid=15840) and [December 2024 research notes](https://codecs.multimedia.cx/2024/12/). Related unlicensed PHP research corroborates little-endian header offsets but is not a conformance oracle; no implementation code was reused. The [format contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Sma/SPEC.md) describes the framing and the limits of the evidence. Constructed packet fixtures cover all three documented frame-mode families and malformed tables; no real-file comparison, independent decode, timing measurement or performance measurement has been performed. The reader keeps packet slices over the original buffer, with no count-sized allocation. No writer is provided (issue #1318 explicitly specifies read-only). Pixel decoding, external palette/background binding and viewer playback remain unverified and unsupported.
+
+## EVA animation (T. Yamamoto)
+
+EVA3, EVA4 and EVA5 packet framing and two-bit picture decoding are independently implemented from the [MultimediaWiki EVA description](https://wiki.multimedia.cx/index.php/EVA) (sourcing rung 4; no external code copied). The [S.U.P.E.R. archive](https://casio.ledudu.com/HPLX/super2.html) lists the original EVA5FMT document, player and films, but the ZIP was not retrievable. Hand-authored fixtures exercise raw packets, the four RLE commands, skipped bytes and interleaved audio; they are not external conformance measurements. Read-only; no oracle or muxer. Non-two-bit picture depths, non-byte-aligned rows and audio decoding are unsupported. Byte order, palette, raster ordering and delta initialisation remain to be verified. See [the format specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Eva/eva-format.md).
+
+
+### Manic Karts AMF Video
+
+See [AMF wire specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/amf-format.md). Independent implementation of the documented format (rung 4); NihAV is GPL-3.0 and is an oracle candidate only. No external code was copied. Constructed tests cover palette changes, delta RLE, PCM records, opaque records, BMP trailer and truncation. No independent output comparison or performance measurement has been performed. Nominal 10 fps and 11025 Hz clocks, palette initial state, and real-file compatibility remain unverified. No picture encoder or seek index; packet-copy mux only.
+
+## Magic Lantern DIFF (Amiga)
+
+The [framing specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/magic-lantern-diff-spec.md) records the MultimediaWiki evidence and the unavailable GPL-3.0 na_eofdec oracle. Synthetic fixtures exercise only signature, chunk boundaries, palette ordering and truncation. No RGB output, timing, dimensions, index, mux or real-file interoperability has been verified. No external code is reused.
+
+## ATI VCR1
+
+Rung 1: FFmpeg vcr1.c (LGPL-2.1-or-later); [packet specification](Codecs/Vcr1.md). Native planar 4:1:0; constructed packet vectors and bounded luma round trip, AVI and independent FFmpeg comparison tests. No real-sample or external-tool measurement has been completed yet.
+
+
+### Auravision Aura 2
+
+Rung 1: FFmpeg `libavcodec/aura.c` (LGPL-2.1-or-later). Its per-packet signed table at offset 16, row seeds and modulo-256 reconstruction define the native planar output. The uniform-grid writer bounds native sample error by 15; the AVI oracle fixture compares three grid-aligned frames exactly. No executed oracle result or real-file measurement is claimed. Both AVI samples listed at https://samples.ffmpeg.org/V-codecs/AUR2/ are named in the frame-exact corpus fixture. Download them into a directory named by the AUR2_SAMPLES environment variable and run Aura2VideoTests.PublishedCorpusMatchesFFmpeg with FFmpeg installed. The encoder oracle also checks the same packets after a Matroska VfW remux. Viewer tests exercise conversion from/to YUY2, seeking, and AVI-to-Matroska packet copy. These tests are written but not yet measured.
+
+
+### Auravision AURA
+
+Specification for #1425. Sources: [Auravision](https://wiki.multimedia.cx/index.php/Auravision)
+and FFmpeg's [cyuv.c](https://ffmpeg.org/doxygen/trunk/cyuv_8c_source.html)
+(LGPL-2.1-or-later, Mike Melanson, rung 1). The latter also resolves the raw
+packet shape and modulo arithmetic. AURA differs from CYUV in table offsets,
+not nibble order. AUR2 is a separate codec.
+
+* AVI FourCC AURA (case insensitive), 8-bit components, width divisible by four,
+  positive height. Every nonempty packet is independently decodable.
+* Coded packet: 48-byte header, conventionally beginning with ASCII YUV411;
+  bytes 16–31 are signed luma differences, 32–47 shared Cb/Cr differences.
+  Tables are per **frame**, not per row. Exactly three bytes per four pixels,
+  rows top-down. At the start of each row the first byte's high/low nibbles
+  seed Cb/Y0, and the second byte's high nibble seeds Cr (shift left four).
+  Other nibbles are delta indices: second byte low is Y1, third byte low
+  is Y2, third byte high is Y3. Subsequent groups use the first and second
+  high nibbles for Cb and Cr differences, first low for Y0; remaining order
+  unchanged. Each addition wraps modulo 256.
+* The reference decoder also accepts an exactly width × height × 2 byte
+  packet of bottom-up UYVY, without tables. No other lengths are valid.
+  Display conversion follows the existing CYUV BT.601 RGB24 path.
+* Encoder policy: write coded 4:1:1, with both delta tables containing
+  multiples of 16 modulo 256. Quantise each plane sample to the nearest
+  multiple of 16 in [0,240], ties upward. The maximum absolute error is 15
+  on the 4:1:1 grid, before RGB conversion and excluding chroma resampling.
+  This is an independently chosen quantisation policy, not a vendor
+  encoder reconstruction. No inter-frame prediction.
+* Given two rows with different seeds and nonidentical luma/chroma tables,
+  when decoded, then each row starts independently and every sample follows
+  its own table. Given an encoded frame, when FFmpeg reads its AVI packet,
+  then its planar samples equal the expected quantised samples. Given bad
+  dimensions or packet sizes, refuse by name. Empty packets produce no new
+  picture; container-level repeat handling remains separate.
+
+Container mapping: AVI uses the AURA bitmap compression FourCC. Matroska uses the existing
+V_MS/VFW/FOURCC fallback with that same BITMAPINFOHEADER. No AURA-specific QuickTime
+sample-entry mapping is documented; no MOV/MP4 writer mapping is claimed.
+The AVI and Matroska tests compare three independently quantised pictures, including
+changing chroma and wrapped differences, against FFmpeg's native planar output.
+
+Corpus locations: [AURA samples](https://samples.ffmpeg.org/V-codecs/AURA/)
+and [FATE](https://fate-suite.ffmpeg.org/auravision/). Real sample comparison,
+encoder interoperability and performance measurements are not yet executed.
+
+## ARRIRAW / ARRIRAW HDE
+
+Sourcing rung 3: SMPTE [RDD 30](https://pub.smpte.org/pub/rdd30/rdd30-2014.pdf), [RDD 51](https://pub.smpte.org/pub/rdd51/rdd51-2020.pdf) and [RDD 54](https://pub.smpte.org/latest/rdd54/rdd54-2022.pdf). No compatible source implementation was located; the code is independent and uses no SDK. The original sensor code values (Cfa16, right justified) are preserved for 12-bit ordinary/reverse packing, 13-bit packing and four-plane HDE version 1. The HDE reader validates the seven disclosed row parity masks, both row orderings, group boundaries and the raw, equal-width and reordered differential modes. RDD 51 Table 8 literally omits indicators 16–28; those and reserved 172–255 are refused. RDD 54 equation (1) is exposed as integer linearization, not as a camera colour renderer. The registry accepts the legacy 12-bit AR12 (also ARRI) / ARRIRAW and AH12 / ARRIRAW HDE stream contracts of #1555; RDD 54 MXF dispatch also accepts AR12, AR1R, AR13, AH12 and AH13 with their matching UL and precision. Packed MXF requires the Table 4 CFA UL from the demuxer; HDE can infer its CFA from plane IDs. Other elementary payloads require explicit geometry/phase and wrapper removal. The packed elementary encoder writes only existing CFA codes (all three packing modes); the registered encoder uses the legacy 12-bit contract. No camera-file writer or HDE encoder is provided: the RDDs reserve ARRIRAW file creation or exclude HDE encoding, and the encoder-ID assignment is not public.
+
+Validation: synthetic specification-derived encode/decode vectors cover word boundaries, high bits, CFA phases, parity, predictor carry, row orders, reserved indicators and truncation. No camera corpus was downloaded and no independent ART/Codex comparison is claimed. The [vendor footage](https://www.arri.com/en/learn/camera-systems/camera-sample-footage-reference-image) lists paired RAW/HDE clips. Explicit RDD 31 calibrated demosaic and LogC3 (all eleven documented EIs) and ARRI LogC4 transfer functions are implemented; the ALEV 4 path needs a caller-supplied sensor-to-scene AWG4 matrix. Automatic camera calibration, MXF CFA/padding metadata, ARX wrapper and Viewer integration remain open; see [the codec specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Arriraw/SPEC.md).
+
+
+## ARRIRAW legacy frame container (#1555)
+
+RDD 30:2014 is the normative source (sourcing rung 3); no compatible reusable parser was found. GPL TestDisk corroborates the magic only; no code was copied. Tests construct synthetic headers and opaque payloads; neither real sample parity nor ART output has been measured. RDD 54 Tables 2 and 3 supply MXF coding identification and the picture-start padding rule; synthetic tests exercise those boundaries. RDD 55 Annexes A/B identify supplemental data; tables 28–33 define position/orientation, lens configuration and frame capture metadata; Annex B also defines the optional ten-byte creation timestamp. Synthetic universal-set fixtures cover metadata values, multiple sets and malformed lengths. The direct-HDE ARX profile is independently implemented from the CDXA header corroborated by telemetry-parser (MIT or Apache-2.0) and LunaApp (MIT), with RDD 51 bitstream framing checks and synthetic parity fixtures. Other ARX framing, static RDD 55 MXF metadata and system items, conformant remapping and codec work (#1556) remain gaps. Public ARI writing is disabled per RDD 30 creation restrictions. See `Formats/Arriraw/SPEC.md` for sources and verification plan.
+
+## RED R3D (RED1 container)
+
+Rung 1: FFmpeg `libavformat/r3d.c` (LGPL-2.1-or-later), converted packet layout, and RED's clip structure documentation. See [R3D specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/R3d/SPEC.md). Constructed tests cover exact packet bytes, timing, PCM geometry, index recovery, numbered parts, bounded clip metadata and early RED2 refusal. The RED1 directory offsets and tag IDs are factual data from ExifTool Red.pm; no GPL/Artistic-licensed implementation was copied. RED2 descriptor and index evidence from telemetry-parser (MIT OR Apache-2.0) is recorded in the specification, but coded-image and audio boundaries remain unverified. The ffprobe conformance test compares packet hashes and DTS for a constructed clip using an existing OpenJPEG fixture, or a real RED1 file supplied via R3D_ORACLE_SAMPLE. The tests have not yet been executed; no measured camera-file interoperability or performance result is claimed. No writer or REDCODE decoder is registered.
+
+## Apple ProRes RAW (aprn, aprh)
+
+Sourcing rung 1: FFmpeg's LGPL-2.1-or-later [decoder](https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/prores_raw.c) and scalar IDCT. See [the frame specification](Codecs/ProResRaw/SPEC.md) and attribution notice. Native RGGB CFA16, versions 0/1, metadata and adaptive tile codebooks. Synthetic coefficient fixtures only; no independent comparison has been executed. Encoder absent because no verified writing process is available. Camera and viewer validation remain outstanding.
+
+
+
+## RealNetworks IVR (`Ivr`, `.ivr`) container
+
+Sourcing rung 1: FFmpeg `libavformat/rmdec.c` (LGPL-2.1-or-later), corroborated by the [MultimediaWiki layout](https://wiki.multimedia.cx/index.php/IVR). Reuses RealMedia codec descriptions and slice assembly. [Three public recordings](https://samples.mplayerhq.hu/real/ivr/) were located, but no real-file measurements have been executed. Constructed tests cover single-record and collection headers, single-description MLTI, property retention, packet copy, audio geometry, long slice numbers and truncation. An opt-in corpus test compares FFmpeg decoded RGB and PCM frame hashes of originals and packet-copied recordings (set IVR_SAMPLES to the downloaded sample directory). An FFmpeg fixture test is provided; the oracle column stays `none` until execution confirms compatibility. See [the format contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Ivr/README.md) for refusals.
+
+
+
+
+
+
+### Adragon NXV watch video
+
+Rung 4, independent implementation from the [MultimediaWiki NXV description](https://wiki.multimedia.cx/index.php?title=NXV&oldid=11519), corroborated by the [MP4 Watch reverse-engineering notes](https://www.improwis.com/projects/reveng_MP4_watch/). The 512-byte audio blocks and sequence-marked RGB565BE payloads are tested using constructed data; no upstream implementation was copied and no dependencies added. The full and half-resolution layouts have primary-colour and replication vectors. Version 3.0.2 is demuxed but its undocumented raster layout is refused by the decoder. The sample directory lists Bear.nxv; binary retrieval failed, so these are not measurements against real samples. Nominal frame rate uses the WAVE byte rate and documented audio-block interval when available. Raster orientation, exact timing, audio playback and the real sample remain unverified. No muxer or encoder is claimed, following the explicit read-only scope. See [FORMAT.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Nxv/FORMAT.md).
+
+
+## MVR CCTV (#1471)
+
+Sourcing rung 1: FFmpeg `libavformat/mvrdec.c` (Zhao Zhili, 2026, LGPL-2.1-or-later; blob `fe27f08f9bdd0f826c4e88f36a136f6893d932a8`). See [layout and behaviour](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Mvr/SPEC.md). The reader reuses the H.264 access-unit splitter for individual pictures; raw indexed GOP payloads are available separately. No native dependency. The linked camera-dvr directory does not list an MVR sample; tests use constructed indexes and GOPs. External ffprobe packet/timestamp and real-file playback comparisons remain unmeasured; the old ffmpeg in CI may lack MVR. No writer, since recorder-local header fields are undocumented and the issue specifies read-only support.
+
+
+### MidiVid 3.0 (MV30)
+
+Rung 1: FFmpeg's [mv30.c](https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/mv30.c) (Paul B Mahol, 2020, LGPL-2.1-or-later) and [aandcttab.c](https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/aandcttab.c); corroborated by [MultimediaWiki](https://wiki.multimedia.cx/index.php/Midivid#MidiVid_3). See [SPEC.md](Codecs/Mv30/SPEC.md). The encoder reuses the MPEG forward DCT and writes adaptive block modes, differential DC and zero runs, with motion-only repeats and exact neighbouring macroblock matches mixed with intra-coded changes. No new dependencies. No measurements claimed yet: the constructed packet tests, AVI FFmpeg comparisons and viewer test are added but not executed; run the explicit real-sample comparison with MV30_SAMPLES pointing at the directory containing mv30.avi. FFmpeg's inter-mask calculation cannot cover some non-aligned dimensions; refuse those inter packets and write key pictures instead. Decoder dimensions capped at 8192; encoder field limits checked.
+
+## Linux Media Labs MPEG-4 (`Lmlm4`, `.lmlm4`) container
+
+Sourcing rung 1: FFmpeg's LGPL-2.1-or-later [lmlm4.c](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/lmlm4.c) (Ivo van Poorten, 2008), cross-checked against the [MultimediaWiki packet layout](https://wiki.multimedia.cx/index.php/LMLM4). The reader strips the eight-byte big-endian prefix and 512-byte alignment padding without copying the coded packet. The nominal video time base is 1001/30000; timestamps and indexes are absent. Tests construct records independently and exercise interleaving, separate channels, opaque mu-law/ADPCM audio, recovery, probe and size bounds. A generated MPEG-4 elementary stream is also wrapped by the test and compared with FFmpeg's decoding, with a separate Viewer playback/conversion test. Measured on FFmpeg's FATE sample `lmlm4/LMLM4_CIFat30fps.divx` against FFmpeg n9.1: all 1030 complete packets match the raw demux (stream, size, MD5, video key flags); the sample ends inside its last record, which FFmpeg returns flagged corrupt and this reader omits. Decoded pictures match FFmpeg's within 42.6 dB PSNR after RGB conversion (the MPEG-4 decoder outputs RGB). No muxer is claimed (issue #1452 explicitly specifies read-only).
+
+## LEAD MCMP (`LEAD`)
+
+Rung 1: Peter Ross's LGPL-2.1-or-later FFmpeg `leaddec.c`, `leaddata.h`, and JPEG tables, with the shared DV integer IDCT and MPEG forward DCT. See `Codecs/Lead/FORMAT.md` for the derived bitstream specification. The writer emits mode 0x2000, quantizer 1, with twenty opaque private bytes required by FFmpeg and no inter-frame state. Tests construct neutral packets for all seven modes and a progressive AVI oracle comparison with a gradient. No corpus measurements or successful external decode have yet been recorded; the writer's oracle remains `none` until measured.
+
+FFmpeg's four [FATE sample files](https://fate-suite.ffmpeg.org/lead/) are available publicly. `LeadRealSampleOracleTests` compares each to the exact committed `framecrc` from FFmpeg's `tests/ref/fate/lead-yuv420p`, `lead-yuv420p-half`, `lead-yuv420p-zero` and `lead-yuv444p` references; set `LEAD_SAMPLES` to the downloaded files and run the explicit tests. `lead_0x0.avi` is 352x288 and uses the mode-zero layout, not zero stream dimensions. Viewer integration exercises an AVI conversion to LEAD, opening and seeking, and conversion to I420 using generated flat frames (no chroma information lost by subsampling).
+
+
+### Infinity IMM5
+
+Sourcing rung 1: FFmpeg `imm5.c`, copyright (c) 2019 Paul B Mahol, LGPL-2.1-or-later. See [IMM5 packet specification](Imm5-spec.md). Fixed-table and in-band AVC IDR writer tests compare native YUV420 samples against FFmpeg in AVI; real sample and hardware validation remain outstanding.
+
+### IndigoVision 8000 (IV8)
+
+Rung 1: FFmpeg `libavformat/iv8.c` (LGPL-2.1-or-later, Michael Niedermayer), with its `iv8-demux` FATE reference. See [the record layout and recovery policy](Formats/Iv8/SPEC.md). The reference fixture is `iv8/zzz-partial.mpg` (704x576, 90 kHz clock); an opt-in test checks the first 23 complete packets against the published FATE sizes, relative PTS, key flags and seed-zero Adler-32 checksums. Set IV8_FATE_SAMPLE to the downloaded fixture. The real-sample test and pixel comparisons have not been run here. Constructed fixtures exercise record framing and an external decode. No muxer is claimed, because no consumer or reference writer is documented.
+
+## Infinity IMM4 (`IMM4`)
+
+Sourcing rung 1: Paul B Mahol's LGPL-2.1-or-later [FFmpeg decoder](https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/imm4.c). The bitstream contract and attribution are in `Codecs/Imm4/`. The existing DV integer IDCT and planar image factory are reused. The reference predicts from the last key picture, without displacement vectors. AVI already passes its FourCC through. Synthetic coverage includes cropped DC blocks, a predicted DC residual and skip, repeat, missing reference and truncated data. Set `IMM4_SAMPLES` to a directory containing both AVI files from https://samples.ffmpeg.org/V-codecs/IMM4/ to run the real sample comparison; use native full-range `yuvj420p` to avoid range conversion. No sample-exact measurements or writer interoperability are claimed yet.
+
+## IBM UltiMotion (ULTI)
+
+Sourcing rung 1: FFmpeg's `ulti.c` and `ulti_cb.h` (Konstantin Shishkov, 2004, LGPL-2.1-or-later); the exact 4096-entry codebook and expansion tables are retained. The [format specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/UltiMotion/SPEC.md) records the packet modes and reference chroma-plane ordering. The encoder writes independent solid and literal quadrants, with maximum native in-range errors of two luma and three chroma levels; it clamps out-of-range values. The AVI comparison in EncoderOracleTests checks all three native planes; the real-file test accepts the sample corpus through ULTI_SAMPLES. Neither measurement has been run yet, so the oracle column is none. Partial superblocks, reserved commands, invalid modifiers, overrun skips and truncated payloads are refused; geometry is capped at 64 megapixels to bound allocation.
+
+### HXVS / HXVT IP camera recording
+
+Sourcing rung 1: FFmpeg's LGPL-2.1-or-later `libavformat/hxvs.c` (Zhao Zhili,
+2025); the wire layout and behavior are documented in
+[FORMAT.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Hxvs/FORMAT.md).
+Synthetic tests cover both headers, packet boundaries, interleaved audio, timestamps,
+key flags, index seeking, invalid offsets, and recovery after 4 KiB of damage.
+No recorder writer is supported. The actual HXVT recording used by FFmpeg FATE
+was inspected independently: all 36 video and 150 audio reference packet PTS,
+sizes, Adler-32 checksums and key flags agree with the documented grouping rules.
+The opt-in managed test uses HXVS_FATE_SAMPLE; execution and real-picture decode
+remain unverified. A constructed AVC packet-copy FFmpeg test and a viewer open /
+conversion test also exist.
+
+### Duck TrueMotion 2.0 Real Time (TR20)
+
+Rung 1: FFmpeg `libavcodec/truemotion2rt.c` (LGPL-2.1-or-later, Paul B Mahol; notice beside the code). The [packet specification](Codecs/TrueMotion/TR20.md) records the predictor, all three tables, corrections, edge policy and inverse encoder. There is no FFmpeg encoder. Native YUV410 samples are compared without RGB conversion in `TrueMotion2RtOracleTests`; the registry's `EncoderOracleTests` also checks writer acceptance. Set `TR20_SAMPLES` to the FATE duck directory and explicitly run the real-sample cases. No sample-backed or writer-oracle measurements have been obtained yet. The default writer chooses 4-bit full-scale deltas by nearest corrected sample and does not promise losslessness or a nontrivial universal error bound.
+
+
+## Adobe HTTP Dynamic Streaming (HDS)
+
+The F4M/F4F container implementation follows Adobe HDS 3.0, Adobe F4M 3.0 and the Adobe FLV 10.1 box/tag definitions. The compatible reference writer is FFmpeg `libavformat/hdsenc.c` (LGPL-2.1-or-later); the managed writer independently emits its named-access layout using the existing FLV writer. See `Formats/Hds/SPEC.md` and the adjacent third-party notice for provenance. Reader-only additions follow rung 3: FLV 10.1 §§2.11.1–2.11.2.2 (local/global AFRA and full/cumulative update tables), §§2.12.1–2.12.2.2 (movie/track fragment run validation), HDS 3.0 §§7.2–7.3 (fragment names and membership), §7.1 and Annex B.6 (AMF0 timed data), and FLV 10.1 E.4.2.1 (original audio headers).
+
+The supported scope is local recorded named-access presentations and finite live snapshots, inline/external bootstraps and matching cumulative updates, quality-specific run tables, forward naming discontinuities, arbitrary non-negative starting fragment IDs and FLV-tag media data. Local and global AFRA offsets are translated to validated FLV tag boundaries for seeking within loaded media; a missing target or invalid offset falls back to scanning. Movie and track headers and sample runs are checked against their optional-field flags without trusting their sample counts for allocation. Timed AMF0 script packets, original audio headers and AAC configuration are retained without decoding; ordinary FLV behavior remains unchanged.
+
+FFmpeg has an HDS muxer but no HDS demuxer. Its generated presentations serve as input fixtures: the audio/video oracle compares ffprobe descriptors and per-stream packet MD5, size, DTS, PTS and key flags against the source FLV; EncoderOracleTests independently extracts emitted mdat tags and requires a decoded frame from FFmpeg. For native F4M writer validation, the optional `Oracle_YtDlpReadsEveryWrittenNamedFragment` fixture uses [yt-dlp's independent F4M downloader](https://github.com/yt-dlp/yt-dlp/blob/master/yt_dlp/downloader/f4m.py) via local file URLs, compares all packets and requires an FFmpeg-decoded frame. Set `YTDLP` if yt-dlp is not on PATH. [CI run 49273774613](https://github.com/Hawkynt/PNGCrushCS/actions/runs/49273774613) at b57103e passed all four external checks with zero skips, using FFmpeg/ffprobe 8.0.1-3ubuntu2 and yt-dlp 2026.03.17. The native reader is therefore recorded in `[VerifiedBy(ConformanceOracle.YtDlp)]`; the registry-driven container oracle invokes the same executable fixture.
+
+Native server-side hint construction (FLV 10.1 Annex C.5 modes 0–2) is not the FLV-compatible client fragment layout described by HDS 3.0 Annex C.1. Legacy range access is identified in FLV 10.1 §2.11.2, but the available F4M 3.0 specification §11.4 defines named access only; no range-address construction is assumed. Isolated bootstrap updates, live polling and DRM are outside the current implementation; backward/duplicate fragment IDs violate HDS 3.0 §7.3. A generated API reference refresh requires a built assembly. No throughput benchmark or archived third-party HDS sample corpus is claimed; the measured interoperability evidence is the generated reference corpus and native writer check above.
+
+## Magic Lantern Video (MLV)
+
+See [the wire specification](Formats/Mlv/SPEC.md). The LGPL-2.1-or-later FFmpeg MLV demuxer and raw decoder (rung 1) establish the v2.0 block layout and MSB-first samples in little-endian 16-bit words. GPL Magic Lantern headers were consulted for factual fields only. LJ92 uses the existing managed lossless JPEG implementation. Synthetic fixed packed vectors and an independent FFmpeg decode test are included; no external execution result is claimed yet. The FATE sample `mlv/M19-0333-cut.MLV` is available from the FATE suite, but real-camera samples (including LJ92 and split recordings) still need independent validation.
+
+For a real packed Bayer corpus, set `MLV_SAMPLES` to the directory containing the primary MLV files and their numbered siblings, and run `MlvRealSampleTests.CameraPackedFramesMatchIndependentBayerDecode` with FFmpeg available. It compares up to 16 frames per recording, after the explicit right-justified-to-FFmpeg 16-bit replication. This opt-in test has not yet been executed against the FATE fixture.
+
+The focused MLV conformance workflow downloads the FATE M19-0333-cut.MLV fixture outside the checkout, uses the installed FFmpeg/ffprobe as independent tools and compares packet SHA-256 and the published FATE Adler-32 (0x937f8af3). The ordinary tests remain offline. No successful workflow result is claimed until the job completes.
+
+The first focused conformance run (49163826248, 0eaefe4) built successfully, downloaded the real FATE fixture, and passed 19/20 tests including FATE's independent packet checksum and the FFmpeg writer comparison. The only failure was the packed camera decode: the recorded raster is smaller than the original sensor pitch. The decoder now uses tightly packed recorded dimensions, as MLV App and FFmpeg do; the follow-up run must establish pixel parity.
+
+The MLV writer carries `VerifiedBy(FFmpeg)` on the strength of the successful writer oracle in run 49163826248; its independent Bayer sample check is also called by `EncoderOracleTests` for the registry claim. The MLV App MIT liblj92 source at `bef76ea59d4bbb80c8bcf3a5b608abb238cf0497` is fetched and compiled as an external test oracle for 10/12/14-bit compressed sensor data, not a production dependency. Its result has not yet been measured.
+
+Extended conformance run [49164494525](https://github.com/Hawkynt/PNGCrushCS/actions/runs/49164494525) at `1a68198`: build succeeded, 24/24 tests passed with no skips, including the independent pinned liblj92 10/12/14-bit cases and real FATE packed-camera pixel/packet parity. Full smoke at the same revision exposed a viewer test source-link omission: separate the toolkit-free pixel code into a partial ImageBridge file compiled by the viewer test project, without taking any native widget dependency.
+
+## Elige Tu Muerte FX (provisional)
+
+Rung 4: [MultimediaWiki](https://wiki.multimedia.cx/index.php/Elige_Tu_Muerte_FX); GPL-3.0 [NihAV 0.6.0](https://nihav.org/game_tool.html) is the intended independent oracle, not copied code. The [fourteen original files](https://discmaster.textfiles.com/browse/12498/PCMania%20CD38_1.iso/anima/muere) are catalogued but were not retrieved. Synthetic packet tests only; no external measurements, no mask framing or picture codec yet. See the [packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/EligeFx/SPEC.md).
+
+## CPiA webcam video (CPIA)
+
+Rung 1: FFmpeg cpia.c, copyright 2010 Hans de Goede, LGPL-2.1-or-later. The historical Linux CPiA driver supplies wire-format facts for 422, UYVY, ROI and decimation, not copied implementation code. See [specification](Codecs/Cpia.md) and [notice](Codecs/THIRD-PARTY-NOTICE.Cpia.txt). No public capture found. Constructed native-plane fixtures cover both byte orders and grids, literal rows, skips, decimation, malformed packets, seeking and repeat packets. Writer is literal 420 only. FFmpeg has no RIFF CPiA mapping; the explicit-input-decoder AVI test is pending CI, so no external oracle claim yet. FFmpeg refuses 422, UYVY and decimation. Hardware capture, camera metadata and timing, and performance remain unverified.
+
+Cross-check: libv4lconvert's LGPL-2.1-or-later cpia1.c and the historical Linux driver agree that compressed odd-row literals are two luma samples and skip counts are even. FFmpeg's odd-row byte walk differs; it can interpret the second sample as an escape. The implementation follows the two camera readers; regression vectors include odd second samples and end-of-row skips, including 422 UYVY. This is source-level evidence, not an executed oracle comparison.
+
+### Coktel Vision IMD (#1216)
+
+Rung 2: ScummVM GPL-3.0-or-later playback behavior, with MultimediaWiki IMD as secondary documentation. Independent managed demux and indexed picture decoder; reused the existing LGPL-derived VMD LZSS implementation. no source translation. Synthetic header, PCM, packet, raw, sparse, scaled and LZ fixtures only; no real-file or external oracle results, muxing or performance measurements. Candidate samples: https://www.scummvm.org/demos/.
+
+Follow-up: indexed FFFD commands now redirect the same picture, consume but suppress redirected audio, and reject cycles; export is bounded by the declared frame budget. Tests cover extended packet lengths, full and partial palettes, flow breaks, untrusted buffer hints, LZ back references and viewer conversion. Sample acquisition attempted from the official [Gobliins 2 DOS demo](https://downloads.scummvm.org/frs/demos/gob/gob2-dos-demo-en.zip) and [Goblins Quest 3 DOS demo](https://downloads.scummvm.org/frs/demos/gob/gob3-dos-demo-en.zip); both downloads failed in the available environment. No sample-derived assertions or oracle claims are made. To reproduce acquisition, download the archives, extract any STK/ITK resources using ScummVM tools' extract_gob_stk, and capture indexed picture and PCM outputs from ScummVM playback before comparing with the managed reader.
+
+## Xanth PIC (#1218)
+
+Container framing was derived at sourcing rung 2 from the GPL-2.0-or-later [Legend fork picture reader](https://github.com/dreammaster/scummvm/blob/legend/engines/legend/gfx/picture.cpp) and the [May 2024 reverse-engineering description](https://codecs.multimedia.cx/2024/05/all-of-legendary-animation-formats/). No GPL engine code or tables were copied. The [format specification](xanth-pic-format.md) records the observed 12-byte index, coordinate pairs, optional palette, and DCL picture boundaries. Tests construct records and check byte-exact packet copy and bounded rejection of invalid framing; these are not independently measured outputs. No real Xanth sample or runnable NihAV oracle was available, so picture composition, timing, audio and game playback remain unverified. No new dependencies are introduced. API reference regeneration requires the built assembly.
+
+DCL picture payload support reuses [CompressionWorkbench's PKWARE DCL decoder](https://github.com/Hawkynt/CompressionWorkbench/tree/main/Compression.Core/Dictionary/PkwareDcl) (LGPL-3.0; derived from MIT StormLib, rung 1), adapted for allocation-free validation and bounded span output without a project cycle. The independent zlib-licensed `blast.c` 1.3 reference (Mark Adler, 2003/2012/2013) supplies the published eight-byte vector expanding to 13 ASCII bytes. Local notices preserve both licenses. Tests also cover both literal modes, all dictionary parameters, overlapping matches, malformed distances, every truncation of the published vector, padding, and allocation ceilings. Six-bit RGB palette scaling follows the Legend screen source (rung 2 factual conversion); the packet-local APIs do not claim delta composition. The C# tests and real-sample oracle remain unexecuted.
+
+Xanth follow-up evidence: the MIT [native-port PIC reader](https://github.com/Blizz127/Companions-Of-Xanth-Decompile/blob/main/port/src/pic_loader.c) corroborates the record layout, signed coordinates and a zero-offset terminator. It is a retired loader, not a validated oracle, and its bit-replicated VGA scaling differs from the ScummVM fork's integer scaling. The explicit composition canvas therefore leaves the on-disk mode/placement mapping and exact scaling equivalence unclaimed. Constructed tests cover full replacement, rectangular replacement/XOR, retained palettes, invalid bounds, direct indexed access and both supported zero terminator layouts. NihAV's public download page was reachable but its archive was not; local retrieval also failed DNS. No real-sample parity is claimed.
+
+## CRI USM (Sofdec 2) container (#1221)
+
+Sourcing rung 1: FFmpeg `libavformat/usmdec.c` (Paul B Mahol, LGPL-2.1-or-later), with the MultimediaWiki chunk layout and CRI @UTF column layout corroboration. See [SPEC.md](Formats/Usm/SPEC.md) and the attribution alongside the implementation. Constructed packet tests are not independent oracle evidence. An FFmpeg development submission identifies an [encrypted HCA USM sample](https://ffmpeg.org/pipermail/ffmpeg-devel/2025-June/345785.html); the sample is not redistributed and its contents have not been independently checked. Set USM_SAMPLES to independently obtained unmasked files for opt-in ffprobe packet hash and geometry tests. No external mux verification was obtained; explicit-key unmasking is derived independently from WannaCRI and CriCodecs wire-layout facts (WannaCRI declares MIT; CriCodecs license compatibility not established). Constructed known-answer vectors, a VP9 FFmpeg comparison and Viewer integration tests are provided but have not run. Automatic encryption detection, selection of mask layout without caller guidance, full metadata preservation and real-file playback remain incomplete. No new dependencies.
+
+## Early Cryo HNM (0 and 1)
+
+The OpenRakis LOGO.HNM sample (revision be486c4445f001bc07ee9493a77059ee4fbcdd68) was inspected: 18,417 bytes, 39 length-prefixed records including the palette. The HNM1 framing and raster grammar are derived from MultimediaWiki and documented REforge behavior; GPL implementation code was not incorporated. The stateful decoder covers raw, row-RLE, HNM0 auxiliary LZ, HNM1 HSQ and split raster; independently constructed vectors cover palette updates, transparency, compression, RM and bitmapless records, plus a viewer conversion test. The HNM1 sample corpus and NihAV 0.6.0 oracle have not been executed; checksum 172, in-game effects/timing, VOC audio decoding and picture encoding remain unsupported. The [wire contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/hnm01-container-spec.md) records exact limitations and provenance. No external code or game assets were incorporated.
+
+### Cryo HNM4 container
+
+Rung 1: FFmpeg `libavformat/hnm.c`, David Kment (2012), LGPL-2.1-or-later; MultimediaWiki HNM4 documents the shared HNM4/HNM4A layout. Constructed packet round-trip and truncation tests cover the container, not pixel or audio decoding. The FFmpeg oracle test builds literal-only intra frames with midstream palette changes for both variants, including HNM4A's 8-bit palette flag. The Viewer regression checks picture count, backward stepping across a palette change, exact HNM4 save and lossless AVI conversion when the companion codec (#1225) is available. An opt-in corpus test (`HNM4_SAMPLES`) checks FFprobe SHA-256 packet hashes and FFmpeg RGB24 frame digests before and after remuxing. These tests have not been executed. FFmpeg skips SD and IV. ScummVM `video/hnm_decoder.cpp` (GPL-3.0-or-later) was consulted as behavioural evidence only: the sound header field is not a reliable channel count and 16-bit format 2 uses 22050 Hz DPCM. No ScummVM code was copied. TAB offsets bound sequential packet walking. Exact indexed packet copies preserve the raw TAB bytes, guarded by a digest of the original preceding bytes; neither index semantics nor new index generation is claimed. No external oracle claim for the packet-copy writer until tests execute successfully.
+
+## Cryo HNM4 video
+
+Rung 1: David Kment's LGPL-2.1-or-later FFmpeg decoder, corroborated by the MultimediaWiki HNM4 description. See [the packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Hnm4/Specification.md). Crafted unit cases cover display layout, palette updates and wrap, alternating buffers, keyframe reset, overlapping backreferences, boundary runs, signed column offsets and invalid data. Hnm4VideoOracleTests compares synthetic native HNM4 and HNM4A files against FFmpeg RGB24 at zero tolerance. Hnm4RealSampleOracleTests checks every frame of every HNM4 file under HNM4_SAMPLES (FATE boundary-runs.hnm and Lost Eden corpus). Those oracle tests have not been executed. IV is refused by name because its separate coding is not implemented by FFmpeg; ScummVM's GPL source was not reused. Native HNM4 container integration and viewer validation remain outstanding; the optional writer is not implemented.
+
+### Cryo HNM6 container
+
+Structural fixtures exercise padded IX/IW video and AA/BB audio groups, Riverworld SOUN framing, signature rejection, truncation and packet-copy round trips. These fixtures contain opaque synthetic payloads, not independently decoded pictures. Sourcing rung 2: GPL ScummVM and Game Media Formats filters supplied format facts only, cross-checked with MultimediaWiki. See the [wire contract and provenance](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/hnm6-format.md). NihAV game tool 0.6.0 is the intended independent oracle; real sample comparisons, timing, PCM and RGB output remain unmeasured. No external dependencies or copied code.
+
+## Cryo UBB2 (HNM5)
+
+[Wire specification and provenance](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/ubb2-format.md). Rung 2: ScummVM GPL-3.0-or-later behaviour only, corroborated by MultimediaWiki and the related LGPL FFmpeg HNM4 reader. Constructed packet fixtures only; NihAV HNM5, real RGB/PCM comparisons and viewer playback have not been verified. Packet-copy mux omits TAB, refuses unknown tags and does not encode native video or audio. Actual audio chunks determine stream presence; silent video uses the documented 80 ms interval even if the header claims sound. Audio-bearing timing uses the preceding SD buffer's sample count for video and cumulative decoded sample counts for audio, where the first table is complete. The first complete audio table supplies the reference player's size-based channel heuristic (not an authoritative header field).
+
+HNM5 picture decoding now implements the published column modes and width/displacement tables with bounds checks, a persistent six-bit palette and alternating frame buffers. Constructed tests cover palette snapshots, literals, mirrored motion and malformed input. Independent NihAV output and actual game palettes remain unmeasured.
+
+The typed Ubb2AudioDecoder reconstructs interleaved signed PCM16 using per-channel wrapping predictors and replaceable delta tables. Constructed tests cover mono, stereo, table replacement and malformed operands. Native PCM equivalence to NihAV is not yet measured.
+
+A trailing same-group palette update defers picture emission without reordering stored packets. Audio-timed packets retain group identity separately from derived timestamps for exact packet-copy grouping. Timing and deferred palette behavior have constructed tests; oracle measurements remain outstanding.
+
+## CyberFlix DreamFactory (#1228)
+
+[Rung 2 specification](cfdf-format.md) derived from Librempeg's GPL-3.0-or-later CFDF and D5 demuxers and dreamREfactory's reverse-engineering documentation; the older audio bank helper is LGPL-2.1-or-later. No external implementation code copied. NUnit fixtures construct DFile resources and check v4/D5 frame tables, D5 audio selectors, timestamps and damaged sizes. No real files or Librempeg binary were available; no frame/sample-exact result, writer interoperability, viewer playback or performance result is claimed. Legacy banks and non-linear/scheduled movie behavior remain open.
+
+Continuation: synthetic fixtures now cover tagged prototype/revision 1 frame tables and STEP literal, row prediction, delta, palette and dirty-rectangle output. No independent execution yet. Early/D5 sound packets are exposed, but audio decoding and scheduled movie sound remain incomplete.
+
+Further coverage: revision 1/v4 bank directories, D5 STHM/SSND and SOUN block sequences, independently authored palette/prediction fixtures and a synthetic D5 viewer load/step/HuffYUV conversion test. `CfdfRealSampleOracleTests.EveryMoviePictureMatchesLibrempeg` is explicit: set `CFDF_SAMPLES` to original short movies and `FFMPEG` to a Librempeg ffmpeg executable. It compares all RGB24 frames and checks the damaged signature. The oracle has not run; no real-file or sample-exact audio result is claimed. Movie soundtrack scheduling and engine-driven control flow remain open.
+
+Linear scheduling continuation: independently authored v4/D5 effect, hold and looping-background fixtures; DFile typed and offset-based gaps are tested. Coded packets retain their original bytes; clipped audio carries a trailing-discard annotation. No sample-exact audio or actual movie-corpus comparison has been executed. Game scripts/input gates, geometry changes, early scheduled audio and mixed-rate tracks remain incomplete.
+
+PCM continuation: standalone CfdfAudioDecoder covers V40 legacy/D5 seed differences and scale, V41 continuous/independent wraparound, D5 IMA with standard step table and final nibble padding. Synthetic exact PCM vectors and early movie group selector/hold/playlist tests added. Real-file audio comparison not yet executed.
+
+### Cyclemania indexed movie (#1229)
+
+Sourcing rung 4: [MultimediaWiki](https://wiki.multimedia.cx/index.php/Cyclemania_Video) describes the quartet and the literal/repeat/skip coding. [NihAV 0.6.0](https://nihav.org/game_tool.html) (GPL-3.0) is an oracle candidate, not a source of copied code. The [sample directory](https://samples.ffmpeg.org/game-formats/cyclemania/) lists ACCO, BIKE and LOGO quartets, but binary files and the oracle archive were not retrievable. Synthetic tests exercise the indexed interpretation only; no external output was captured. Method ID semantics, non-indexed VID, component precision, timing, audio and palette changes remain unverified. No new-picture encoder or registered decoder is claimed.
+
+## Cydonia Paco (#1230)
+
+Rung 2/4: [NihAV game tool](https://nihav.org/game_tool.html) (GPL-3.0, oracle only), [MultimediaWiki](https://wiki.multimedia.cx/index.php/Cydonia_Paco), [reverse-engineering notes](https://codecs.multimedia.cx/2024/10/). See [packet layout and limitations](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/cydonia-paco-format.md). Synthetic packet-copy tests only; public samples and oracle not measured. No converted or vendored code.
+
+## Dark Moon UM
+
+Rung 4: [MultimediaWiki](https://wiki.multimedia.cx/index.php/Dark_Moon_UM). Rung 2 GPL-3.0 NihAV archive unavailable; no code copied. See the [wire contract](Formats/DarkMoonUm/SPEC.md). Synthetic two-frame RGB vectors cover bank order and palette replacement, not independently captured output. Real files and na_game_tool comparison (including timing and DAC expansion) remain unverified.
+
+
+### Data East Sega CD FMV
+
+Sourcing rung 2: [scdtools format observations](https://github.com/classiccoding/scdtools/blob/653b45e22216e41a1c954fb9a85b59c505d7519d/scdmoviedecode#L263-L420) (GPL-2.0-or-later) and [NihAV notes](https://codecs.multimedia.cx/2025/04/). No code copied. Constructed record tests cover the four layouts and packet-copy round trip; neither real samples nor NihAV output was available for measurement. Raw tile decode and the evidenced sarc20 token subset have constructed RGB24 and palette-change tests; unresolved token classes are refused. Real tile and PCM parity and viewer playback remain unverified. No speed or size measurement was performed.
+
+External conformance: `DataEastSegaCdOracleTests` and `EncoderOracleTests.DataEastSegaCdPacketCopyWriterIsReadableByNihav` run with `NIHAV_GAME_TOOL`, `DATA_EAST_SEGA_CD_SAMPLES` and the existing FFmpeg runner. They check RGB24 and PCM8 against NihAV AVI output. The executable and source samples were unavailable for execution, so the oracle claim remains none. PCM conversion follows [MAME RF5C68/RF5C164 hardware polarity](https://sources.debian.org/src/mame/0.289%2Bdfsg1-1/src/devices/sound/rf5c68.cpp); scdtools exports inverted polarity. No loop address is present in the container, so linear conversion refuses 0xff.
+
+## Delphine CIN (#1236)
+
+Container framing adapted from FFmpeg `libavformat/dsicin.c` (LGPL-2.1-or-later, rung 1). Synthetic sequential/indexed palette and DPCM packet vectors cover demux and packet-copy mux; an FFmpeg RGB24 fixture test is provided but no oracle result is claimed yet. Native DSIV/DSIA decoding, sample-corpus comparisons and viewer playback are unverified. Stereo is refused because FFmpeg rejects it. No external runtime dependency was added.
+
+## Delphine Software CIN video (DSIV / dsicinvideo)
+
+Rung 1: Gregory Montoir's LGPL-2.1-or-later FFmpeg dsicinvideo.c, source blob 7001a195e2e97930e3602f9571f02bc4d1c55d1d. Packet framing follows dsicin.c; MultimediaWiki corroborates the seven frame modes. See [the specification](Codecs/DelphineCin/SPEC.md) for mode semantics and strict operand bounds. The encoder writes independent full-palette RLE pictures without quantisation. Synthetic vectors cover every mode; external FFmpeg encoder comparison is defined but not yet measured. LOGO-partial.CIN, LOGO.CIN and INTRO.CIN corpus comparisons, native container/viewer integration (#1236), and performance measurements remain outstanding. No native FourCC exists; DSIV is a package-internal tag.
+
+
+## Defcon 5 VID (#1234) — provisional documented-layout implementation
+
+Rung 4: [MultimediaWiki](https://wiki.multimedia.cx/index.php/Defcon_5_VID) and the [October 2022 reverse-engineering notes](https://codecs.multimedia.cx/2022/10/). No compatible implementation or independently verified sample was found. The intended oracle is [NihAV Game Tool](https://nihav.org/game_tool.html) 0.6.0 (GPL-3.0); its archive could not be retrieved. No source was reused. The [format specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Defcon5/DEFCON5-VID.md) records the provisional little-endian interpretation, palette start/count prefix interpretation, and unmeasured VGA expansion convention. Constructed NUnit cases cover picture/audio packet preservation, palette changes, malformed/truncated records and square index decoding; no independent RGB, PCM, timing or game playback measurements are claimed. No new dependencies.
+
+## Digital Integration Q3 (Hind) — provisional container support
+
+The [MultimediaWiki description](https://wiki.multimedia.cx/index.php/Digital_Integration_Q3) is the source for the ANIM header and frame flags. No compatible source was located (rung 4); the GPL-3.0 NihAV Game Tool 0.6.0 is a prospective independent oracle, not incorporated code. See [the wire contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Q3/SPEC.md) for what remains uncertain about length accounting and byte order.
+
+Constructed packet fixtures exercise raw palettes, tiled and masked updates as opaque records, signature detection, bounded truncation and remux. No measurements or original-file comparisons have been made. The optional EncoderOracleTests.Q3WriterProducesReadableRawFrame test uses NA_GAME_TOOL (path to the tool) and FFMPEG to compare a constructed black frame with the independent decoder's RGB output. Until that test and real sample comparisons succeed, the writer's oracle remains none. No picture codec, audio or index is claimed.
+
+## Death Rally HAF
+
+The container is derived from the [HAF format description by GreaseMonkey](https://moddingwiki.shikadi.net/wiki/Death_Rally_HAF_Format) and [Kostya's independent analysis](https://codecs.multimedia.cx/2024/09/a-quick-look-at-death-rally-haf/); the [MIT-licensed dRally game player](https://github.com/urxp/dRally/blob/master/cinem.c) corroborates frame boundaries and direct palette indices. No implementation code is imported from either player or GPL-3.0 na_game_tool. The existing managed GIF LZW codec supplies bounded strict picture decoding. See [haf-format.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/haf-format.md) for wire and packet semantics.
+
+Constructed fixtures cover timing, trigger preservation, per-picture palettes, structural detection, packet-copy equality and truncation. No independent oracle measurements have been captured; the muxer's oracle state is none. The game supplies music and sound instruments externally, so PCM comparison is not applicable to standalone HAF. The 320x120 embedded pictures omit external game letterboxing. Exact palette expansion, the reported anomalous ENDANI frame and the legally obtained SANIM/ENDANI corpus still need comparison with na_game_tool.
+
+## Digital Pictures SGA Video
+
+Rung 1: decoder adapted from FFmpeg `libavcodec/sga.c`, copyright 2021 Paul B Mahol (LGPL-2.1-or-later); see the codec specification. C6 LZSS, raw C1 and deduplicated C1 map encoder are original, with no external encoder reference. Mixed-width tile attributes follow the MultimediaWiki SGA description (rung 4; absent in FFmpeg). Synthetic tests and opt-in native PAL8 Double Switch comparison added; real corpus, FFmpeg writer interoperability and performance not yet measured.
+
+## Digital Pictures SGA container (`Sga`)
+
+Sourcing rung 1: FFmpeg's [SGA demuxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/sga.c), Paul B Mahol (2021), LGPL-2.1-or-later, for chunk types, packet framing and PCM clock. The [SGA format description](https://wiki.multimedia.cx/index.php/SGA) documents sector continuations and additional types beyond FFmpeg's coverage. See [the format contract](Formats/Sga/SPEC.md). The [Double Switch corpus](https://samples.mplayerhq.hu/game-formats/segacd/sga/doubleswitch/) lists two public samples; packet/timestamp measurements against these are pending. Constructed packet tests cover classic continuation, sectorless demux/mux and truncation; an external FFmpeg RGB24 test uses a single legal black C1 tile. Oracle not yet executed, so the writer claims none. Indexed sector reassembly is independently implemented from MultimediaWiki (rung 4) and tested with interrupted media chunks, but real indexed samples are not verified; F0/F1/F2 nested/unknown metadata are explicitly unsupported. No new dependencies.
+
+
+## Discworld II BMV container
+
+Rung 1: FFmpeg's LGPL-2.1-or-later [demuxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/bmv.c), with attribution beside the managed adaptation. The packet-copy writer preserves counted audio and opaque video; synthetic packet tests are supplied. Real samples, old fixed audio and decoded pixels/PCM have not yet been measured. No oracle claim is made until the writer has been externally checked.
+
+### Discworld II BMV video
+
+Rung 1: the decoder adapts FFmpeg's LGPL-2.1-or-later [bmvvideo.c](https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/bmvvideo.c), copyright Konstantin Shishkov (2011). The [packet and run specification](Codecs/Bmv/SPEC.md) records the reverse cursor convention and guard row. The original literal-only encoder preserves indices and RGB palette at 640×429; it refuses other dimensions, pixel formats and transparency. No new dependency. Synthetic vectors and an FFmpeg encoder comparison are provided; real corpus (BMV_SAMPLES), actual oracle results and viewer integration remain unverified. No size/speed measurements were performed.
+
+## Disney Animation Studio CFAST container (#1244)
+
+Sourcing rung 2: the [Librempeg demuxer](https://github.com/librempeg/librempeg/blob/master/libavformat/cfast.c) and [decoder](https://github.com/librempeg/librempeg/blob/master/libavcodec/cfast.c) carry GPL-3.0-or-later headers. No expressive code was ported. [ArchiveTeam's CC0 layout](https://fileformats.archiveteam.org/wiki/CFAST_Disney_Animation_Studio) independently describes the packet framing and LOCK variant; see [FORMAT.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Cfast/FORMAT.md) for the derived contract. The [public sample index](https://sembiance.com/fileFormatSamples/video/disneyCFAST/) is located but the sample binaries and redistribution rights have not been verified. Tests use independently constructed GUCF, STDY and LOCK headers, palette and cycle data, one/five-plane packets and truncation cases. No captured oracle result, throughput measurement or frame-exact comparison is claimed. Librempeg ffprobe packet comparison is still required; LOCK is not recognised by that oracle's probe. The issue explicitly excludes writing; no writer or writer oracle is registered. Exposure-sheet interpretation and CFAST picture decoding remain unsupported.
+
+
+### Disney's Hercules ETV container
+
+Independent framing implementation from [MultimediaWiki ETV](https://wiki.multimedia.cx/index.php/ETV); sourcing rung 2 oracle is [NihAV game tool 0.6.0](https://nihav.org/game_tool.html) (GPL-3.0, no code reused). No licence-compatible demuxer found. Synthetic tests cover packet order, palette/noise preservation, mismatched inner lengths, partial final seconds, truncation and exact packet-copy round trip. The opt-in EncoderOracleTests case takes ETV_SAMPLES and NA_GAME_TOOL (plus FFmpeg), compares original and remuxed RGB24 output, and checks PCM bytes against the original and remuxed AVI. Neither real-file comparisons with the [sample corpus](https://samples.ffmpeg.org/game-formats/etv/) nor NihAV execution have been performed. Picture codec, noise filter, PCM signedness and viewer playback remain unverified. No performance measurements were made.
+
+### Dorling Kindersley animation container
+
+Rung 2: behavioral framing evidence from the GPL Librempeg DK demuxer, checked against MultimediaWiki and the ADPCM extraction report. No implementation copied. See [FORMAT.md](Formats/DkAnimation/FORMAT.md) for field layout, conflicting size labels, sample directory and outstanding checks. Synthetic structural fixtures only; NihAV playback oracle, background lookup, palette/RLE rendering and PCM comparison not run. No production writer.
+
+### DPEG (container, provisional)
+
+Rung 4: the [MultimediaWiki description](https://wiki.multimedia.cx/index.php/DPEG) and its author's reverse-engineering notes. No compatible source was located; the GPL-3.0 [NihAV Game Tool](https://nihav.org/game_tool.html) archive was not retrievable. The initial raw picture establishes framing; synthetic tests exercise size conventions, scaled intra and inter packets, audio, truncation and exact trailer-free copying. No timings, real files, independent oracle output or viewer behavior have been measured. The picture decoder implements the documented intra and motion-compensated tile modes, with synthetic expected RGB values, palette replacement and malformed-data tests; ambiguous C3 and undocumented opcodes are refused. The July 24, 2025 [reverse-engineering update](https://codecs.multimedia.cx/2025/07/) identifies a distinct version 2 picture codec, whose bitstream and version discriminator are not established here. An explicit oracle case exercises a constructed fixture via NA_GAME_TOOL and FFmpeg when installed; it has not yet been run. No new dependency or external implementation code was introduced.
+
+### Flashpoint Noctropolis VID
+
+Rung 2: MultimediaWiki layout corroborated by the GPL-3.0-or-later ScummVM Access player; independently implemented without copying code. Constructed packet vectors exercise raw, delta, fill, partial, palette, audio and EOF chunks, plus malformed inputs. No captured oracle output or actual demo VID was tested; two demos are listed at https://www.scummvm.org/demos/. No throughput measurements. No mux (read-only scope). Constructed decoded-index and DAC palette vectors and viewer conversion tests are included, but not executed locally.
+
+The Access VID wiki and FFmpeg Bethesda VID demuxer both document the same magic; FFmpeg also checks version 2. A producer-specific rejection test cannot be justified from these header bytes alone. No Bethesda source code was reused.
+
+
+### Stargunner packed FLC (PGBP)
+
+See the [wrapper specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/game-flic-variants.md). Rung 2: the GPL-3.0 Camoto implementation and ModdingWiki wire description establish the byte-pair envelope; the inner stream uses the existing FLIC reader. Constructed packet and picture comparisons only; no external oracle or real game sample was run. No new muxer is claimed.
+
+
+### Origin FORM/FLIC (Ultima VII)
+
+Rung 2: [Exult's IFF technical notes](https://github.com/exult/exult/blob/master/docs/u7tech.txt) and GPL-2.0-or-later FLIC loader establish the named-object envelope independently of NihAV. The [wrapper specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/game-flic-variants.md) exposes each animation independently using the existing FLIC reader and retains non-FLIC object bytes. Constructed fixtures only; actual cutscene order, speech interpretation, game timing and real samples are not verified. No archive writer is claimed.
+
+
+### Alien Virus ANI (3333)
+
+Rung 4: the NihAV author's December 2025 FLIC investigation documents the alternate tag and one-byte subchunk length discrepancies. The standard FLI reader is reused; unique boundary recovery is independently derived and bounded, not oracle-confirmed. See the [wrapper specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/game-flic-variants.md). No game samples, independent timing or correction parity, or writer are claimed.
+
+## Gates of Skeldal MGIF97
+
+Rung 1: the original [MIT-licensed Napoleon Games engine](https://github.com/ondra-novak/gates_of_skeldal/tree/main/libs), specifically `mgifmem.h`, `mgifmem.c`, `mgfplay.c`, `mgifplaya.c`. The [format specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Mgif/SPEC.md) records the wire format and API packet convention. Constructed fixtures test raw RGB555, delta LZW, palette persistence, opaque chunks, truncation and exact packet-copy remux. No measurements against real game files or NihAV yet; audio remains compressed in the container; a standalone differential PCM helper follows platform/sdl/sound.cpp and has constructed stereo vectors. Text and sound-init chunks remain opaque, timing is nominal. An opt-in NihAV mux test uses NA_GAME_TOOL and FFmpeg; not run here. No general-purpose encoder. No external dependencies.
+
+## FutureVision FST (Harvester)
+
+Independent implementation from the published [FST layout](https://wiki.multimedia.cx/index.php/FutureVision_FST), [soundtrack description](https://wiki.multimedia.cx/index.php/FutureVision_audio_formats#FST_Movie_Soundtrack), and [original-player observations](https://codecs.multimedia.cx/2021/01/a-look-on-futurevision-formats/). Rung 4; GPL NihAV source not reused. The [format specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Fst/SPEC.md) describes the frame index, PCM clocks, palette and block coding, and packet-copy mux. Nine publicly indexed samples are at https://sembiance.com/fileFormatSamples/video/futureVisionFSTVideo/; neither corpus nor NihAV was executed. Synthetic tests only; no independent pixel/audio measurements or performance results are claimed. No fresh FST encoding or FCMP support.
+
+
+### Gremlin Digital Video
+
+Rung 1: FFmpeg `libavcodec/gdv.c` (LGPL-2.1-or-later, Konstantin Shishkov and Paul B Mahol). See [packet contract](gdv-codec-spec.md). Constructed packet tests cover palette changes, overlapping copies, end markers, scaling and malformed inputs. The explicit GDV_SAMPLES corpus fixture compares every RGB24 frame against FFmpeg, with zero tolerance, and a constructed native-film fixture exercises all documented methods. A separate encoder oracle test compares encoded representable RGB source pixels against FFmpeg. None has been executed yet. The packet encoder writes independent method 2 or 6 key pictures; supplied VGA palettes are exact and default RGB332 quantization is bounded at 18/18/42 per RGB channel. Native container support is tracked separately in #1273 (PR #1825); its writer currently requires original container headers, so fresh native mux integration remains pending.
+
+## Gremlin Digital Video (GDV) container
+
+Rung 1: FFmpeg libavformat/gdv.c (LGPL-2.1-or-later, copyright 2017 Paul B Mahol) and MultimediaWiki GDV framing. Packet-copy only; the original header and palette are preserved. Constructed packet round-trip and truncation tests are provided; real-sample and FFmpeg comparisons have not yet been run. Video coding and DPCM decoding remain separate work.
+
+## Gunmetal SBV
+
+Packet framing is independently implemented from the [format description](https://wiki.multimedia.cx/index.php/Gunmetal_SBV), [reverse-engineering notes](https://codecs.multimedia.cx/2026/08/sbv-an-unusual-game-codec/) and [published TrID header bytes](https://file-extension.net/seeker/file_extension_sbv). See the [SBV specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Sbv/SPEC.md). No source code was reused. Constructed packet fixtures are not valid wavelet pictures; no oracle or performance measurements are claimed. NihAV 0.6.0 and complete game samples remain to be checked.
+
+## Gryphon Software ARBC
+
+Rung 1: adapted FFmpeg `libavcodec/arbc.c` (Paul B Mahol, LGPL-2.1-or-later, source blob `537af4d455fbf74e805ad84564cac6c0c89d3751`). The [packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/arbc-codec-spec.md) describes all five mask resolutions and the independent-key-frame writer. The writer is an original inverse of the tile grammar, not a port of a vendor encoder. `ArbcRealSampleOracleTests` compares the AVI corpus with FFmpeg using `ARBC_SAMPLES`; `EncoderOracleTests` compares AVI-wrapped output as RGB24. Neither has been executed locally; no real-file parity, throughput, or original-driver interoperability is claimed.
+
+### GTE Vantage animation (GAV)
+
+Independent implementation from [MultimediaWiki revision 16108](https://wiki.multimedia.cx/index.php/GTE_Vantage_animation), sourcing rung 4. No compatible source identified; [NihAV Game Tool](https://nihav.org/game_tool.html) is the incompatible-license oracle candidate, not copied. Constructed packet, palette and RLE fixtures exercise both palette modes and damaged data. No original files, oracle output, or performance measurement were obtained. Frame-length interpretation is provisional; the external index format is unknown and scanning replaces it. See [the specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Gav/SPEC.md).
+
+## Guts'n'Garters ANI
+
+Rung 4: [MultimediaWiki GnG ANI](https://wiki.multimedia.cx/index.php/GnG_ANI) and [GnG 15](https://wiki.multimedia.cx/index.php/GnG_15). No compatible implementation located; [NihAV 0.6.0](https://nihav.org/game_tool.html) is GPL-3.0 and its release archive could not be retrieved. No source was converted. Constructed ANI vectors exercise multiple sets, independent palettes, packet seeking and bounds checking. No independent decode or performance measurements are claimed. See [FORMAT.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/GngAni/FORMAT.md) for all assumptions and refusals.
+
+## Guts'n'Garters .15
+
+Rung 4: [MultimediaWiki GnG 15](https://wiki.multimedia.cx/index.php/GnG_15). Both modes expose opaque size-prefixed packets, with an initial palette in indexed mode. Explicit mode selection allows recovery of complete packets before truncation; automatic selection refuses ambiguity. Synthetic tests only; LZSS dialect, archive and per-file wrappers and pixel output remain unverified. See [FORMAT.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Gng15/FORMAT.md).
+
+## Harrow Media VDO (Artform)
+
+Rung 4: independent packet framing from [MultimediaWiki](https://wiki.multimedia.cx/index.php/Harrow_Media_VDO); [na_game_tool](https://nihav.org/game_tool.html) (GPL-3.0 per issue #1278) is an intended oracle, not copied or run. [Public sample directory](https://sembiance.com/fileFormatSamples/video/vdoVideo/) was located; sample bytes and tool archive could not be retrieved. Constructed packet fixtures cover both documented versions, palette/header preservation, empty frames, invalid signatures and truncated records. No frame or speed measurement, palette conversion, RLE decode/encode or oracle result is claimed. See the [packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/HarrowVdo/SPEC.md).
+
+## Highlander FMV container and picture codec (`hl-fmv` / `HLFM`)
+
+Rung 2: the historical [NihAV revision ff6a914f](https://github.com/Pheo/nihav/commit/ff6a914f5b07a9c62d7624fb6dd9f1fc093e82ca) (AGPL-3.0) confirms the framing, 25/2 fps, PCM geometry, history flag polarity and fixed palette. [MultimediaWiki](https://wiki.multimedia.cx/index.php/Highlander_FMV) and [reverse-engineering notes](https://codecs.multimedia.cx/2022/10/looking-at-yet-another-game-format/) corroborate the format; the wiki has reversed flag polarity. See the [independently derived wire contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/HighlanderFmv/SPEC.md). Only factual pattern and palette data are reproduced, not source code. Synthetic legal pictures cover all modes, both expansion layers and remux. The original source reports an MD5 for 0260.fmv, but neither that clip nor the executable game tool was retrieved; no external measurement is claimed.
+
+## Humongous Entertainment CUP (#1281)
+
+Container framing and timing are derived from [MultimediaWiki](https://wiki.multimedia.cx/index.php/Humongous_CUP) and [ScummVM's CUP player](https://github.com/scummvm/scummvm/blob/master/engines/scumm/he/cup_player_he.cpp) (GPL-3.0-or-later, rung 2: behaviour only). The original packet-preservation implementation introduces no external dependency. See the [CUP specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Cup/SPEC.md) for packet layout and limitations. Tests construct chunk bytes independently of the writer. Additional constructed vectors exercise implicit TRLE, SRLE, palette persistence, Tri-LZ literal streams, compressed RATE commands, malformed bounds, raw PCM and TALK sound-bank entries. The offline PCM renderer is exercised with constructed start/restart/loop/stop, overlap and fractional-duration vectors. WRLE, explicit FRAM modes, timing-affecting game scripting and device-exact mixing are not implemented. Real CUP files, NihAV's decoded RGB/PCM output, viewer integration and performance have not yet been measured. The writer claims no independent oracle. The missing-formats ledger retains the issue as partial until those gaps are resolved.
+
+## Hudson HVQM container (#1280)
+
+Independent managed parser; wire-format facts from Hudson's HVQM2 documentation, the LGPL HVQM2 FFmpeg fork, MultimediaWiki, GPL librempeg and vgmstream. See [hvqm-container-spec.md](hvqm-container-spec.md) for offsets, packet timing and provenance. Constructed tests cover both H4M versions, reordered video, audio sample timing, HVQM2 hold records, truncation and HVQM3 refusal. No real-file/oracle execution or decoded picture/audio comparison was performed. No writer is provided under the read-only policy.
+
+Stereo IMA track routing: h4m-rs 0.4.0 (LGPL-2.0-or-later) documents the shared count, equal track segments and initialization/continuation lengths; vgmstream corroborates contiguous track segments and distinguishes Nintendo AFC/AFC 4X profiles. Added constructed isolation, timing, malformed-partition and AFC tests. No external decoder was executed.
+
+
+## ICOM IMV (#1282)
+
+Rung 4: [MultimediaWiki](https://wiki.multimedia.cx/index.php/ICOM_video) and [independent VIS disc measurements](https://github.com/vs-sr-dev/vis-sherlockholmes-doc/blob/master/docs/04-imv-format.md). No compatible source was found. The GPL-3.0 NihAV game tool archive could not be retrieved; no external implementation was converted. The documented layout was measured across 157 files by the external investigation, not by this repository. Constructed sector tests cover framing, palette ordering, PCM extraction, timing and truncation; real samples and oracle outputs remain unverified. No muxer or picture decoder is registered. See [IMV-SPEC.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Imv/IMV-SPEC.md).
+
+## Ikarion MVI1 / MVI2 (#1284)
+
+Rung 4: independent implementation of frame tables described by [MultimediaWiki](https://wiki.multimedia.cx/index.php/Ikarion_MVI) and the [November 2025 reverse-engineering notes](https://codecs.multimedia.cx/2025/11/). No compatible source was found; [NihAV game tool 0.6.0](https://nihav.org/game_tool.html) is GPL-3.0 and intended only as an oracle; the release archive could not be retrieved. No source was copied. Constructed framing tests are not external conformance vectors. Battle Race demo is a candidate source, not a verified sample. See the [framing contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/IkarionMvi/SPEC.md) for missing audio boundaries, codecs and validation. No performance measurements or oracle results are claimed.
+
+## ILDA Image Data Transfer Format (#1285)
+
+See the [section and preview specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/ilda-spec.md). Revision 011 defines the layouts and default RGB table; the MIT/Apache-2.0 ilda-idtf crate is a compatible layout reference. The GPL-3.0-or-later Librempeg implementation is an independent behavioral reference only. Constructed fixtures test exact section retention, projector separation and rendering. An optional external test compares a horizontal true-color line against an ILDA-capable Librempeg build; no execution claimed yet. Independent header measurements on five actual files are recorded in the spec and covered by an optional corpus test; one ShowNET file justified accepting complete physical EOF without a terminator. The sample files are not redistributed. Raster-to-vector conversion and unratified format 3 are refused. No new dependency.
+
+## Independence Day EGG / YQS (issue #1287)
+
+Saturn EGG sector framing is implemented from [MultimediaWiki](https://wiki.multimedia.cx/index.php/EGG) and [the reverse-engineering report](https://codecs.multimedia.cx/2025/04/one-game-two-rare-letter-formats/). The synthetic tests exercise packet boundaries, detection, truncation and test-only packet-copy assembly, not picture fidelity. The opt-in EGG corpus test runs NihAV on original and reassembled files and compares its AVI video packets and frame count (`EGG_SAMPLES`, `NA_GAME_TOOL`). It is inconclusive without both inputs. The [NihAV oracle](https://nihav.org/game_tool.html) (GPL-3.0) is not incorporated; no oracle or real-sample comparison has been executed. YQS framing and audio, picture decoding, timing/dimensions, and writing remain unverified and unimplemented. See the [wire-format specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Egg/EGG-SPEC.md).
+
+### Infocom/Activision PMV
+
+Rung 2: ScummVM MADE (GPL-3.0-or-later) and rtztool (no license identified), wire facts only; MultimediaWiki corroborates framing. See [PMV specification](Formats/Pmv/SPEC.md). Nine accessible samples are indexed by dexvert; no sample bytes or NihAV outputs were verified. Constructed packet tests are not independent oracle evidence. Managed indexed picture decoding implements fill, two/four-color masks, skip blocks, RLE segments and palette updates; constructed tests cover these modes. Managed audio decoding covers raw, repeat, silence, 1/2/4-bit delta tables and two/fourfold interpolation. The optional NihAV test compares RGB24 and unsigned PCM after packet-copy remux; the viewer fixture covers stepping and video-only conversion. No local or CI test execution or oracle measurement has verified these claims. Arbitrary encoding is refused; cross-container viewer audio conversion remains unsupported.
+
+## Imagination Pilots Matte Animation (Ipma / Ip20)
+
+See [packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Ipma.md). Daniel Marschall's reverse engineering and Apache-2.0 extractor establish raw GIF LZW, fixed palettes and both matte modes. Encoder reuses repository GIF LZW; bounded decoder independently implements packet semantics. Synthetic vectors only; original drivers and four published sample AVIs remain untested. No external oracle claim or performance measurement.
+
+## Infogrames MUX container
+
+Sourcing rungs 2 and 4: [ScummVM Prisoner of Ice player](https://github.com/scummvm/scummvm/blob/master/engines/prisoner/muxplayer.cpp) (GPL-3.0-or-later, behavioral evidence only) and [MultimediaWiki MUX](https://wiki.multimedia.cx/index.php/MUX) and [reverse-engineering notes](https://codecs.multimedia.cx/2021/03/looking-at-infogrames-video-format/). No compatible implementation found; [na_game_tool](https://nihav.org/game_tool.html) (GPL-3.0) is an intended independent oracle, not copied code. Structural fixtures cover indexed chunks, palette updates, PCM sample offsets, truncation and byte-exact native packet copy. Separate decoder fixtures check known palette indices, literal and overlapping LZ runs for modes 0/1/2/3/4/6, inter skips, palette lifetime and malformed input. The indexed video seek selects a prior group containing an independent picture and full palette; constructed tests cover intra and inter targets. Real corpus retrieval failed; no external comparisons, timing calibration, or viewer validation were performed. Method 8 and nonzero picture output starts are refused; no encoder is claimed. See the [container contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Mux/SPEC.md).
+
+## Intelligent Games MOV (Azrael's Tear, AZMV)
+
+Sourcing rung 4: [MultimediaWiki](https://wiki.multimedia.cx/index.php/Intelligent_Games_MOV) and the author's [reverse-engineering notes](https://codecs.multimedia.cx/2024/03/a-look-at-compressed-game-video-formats/). No compatible implementation located; the GPL NihAV Game Tool archive could not be fetched and no code was copied. The [format specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/AzMov/SPEC.md) records the working length/control conventions, container-private fields, and bounded failure handling. Constructed tests cover raw and Huffman groups, packet-copy remux, palette changes, skip and all four documented inter-block commands. The [dexvert sample directory](https://sembiance.com/fileFormatSamples/video/intelligentGamesVideoCutscene/) lists seven files; none could be retrieved here. Opt-in external tests use AZMOV_NIHAV and AZMOV_SAMPLES to compare RGB24 and PCM with NihAV's AVI output. No captured external results or speed measurements; the nominal rate, actual frame cadence, signedness of PCM and wire interpretations remain unconfirmed. Writer emits raw groups, not new coded video; viewer integration and game playback not verified.
+
+## Interplay C93 container
+
+Sourcing rung 1: FFmpeg `libavformat/c93.c` (Anssi Hannula, LGPL-2.1-or-later); wire layout cross-checked against [MultimediaWiki](https://wiki.multimedia.cx/index.php/C93). Native video flags and original palette bytes are preserved; Constant-format single-block VOC PCM is exposed with sample timing; other VOC layouts remain opaque. VOC block layout is based on FFmpeg `libavformat/voc_packet.c` (Aurelien Jacobs, LGPL-2.1-or-later) and [Creative Voice](https://wiki.multimedia.cx/index.php/Creative_Voice). Synthetic packet-copy and raw-intra FFmpeg tests are included, but no external run or real sample comparison has been verified. See the [container contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/C93/SPEC.md).
+
+## Interactive Pictures VID
+
+The packet envelope and raw/solid tile subset follow the [MultimediaWiki description](https://wiki.multimedia.cx/index.php/Interactive_Pictures_VID) (sourcing rung 4). [NihAV game tool](https://nihav.org/game_tool.html) is GPL-3.0 and no compatible source was found; its archive could not be retrieved. No upstream code was copied. Constructed tests cover palette updates and packet-copy round trips but are not independent oracle evidence. The remaining tile modes, PCM coding, keyframe classification and sample compatibility are unverified. See [the format specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/InteractivePicturesVid/SPEC.md).
+
+## Interplay C93 (Cyberia)
+
+Rung 1: FFmpeg `libavcodec/c93.c` (Anssi Hannula, 2007, LGPL-2.1-or-later). See [packet specification](Codecs/C93.md). Nine opcodes, two alternating reference pictures, RGB8 palette updates and literal-only intra encoding. Constructed block tests and a native single-frame FFmpeg oracle test are provided; no real corpus or external run has yet been verified. Native container integration is tracked separately in #1293.
+
+## Interplay M95 container (#1294)
+
+The [M95/C93 public format descriptions](https://wiki.multimedia.cx/index.php/M95) establish the sector table, block offsets, palette and RIFF/WAVE regions (sourcing rung 4; no compatible M95 implementation found, and the rung-2 NihAV source archive could not be retrieved). No external implementation code was reused. The pure-managed reader returns opaque picture regions and PCM packets; the restricted writer copies complete validated original sector blocks, including unknown words, auxiliary bytes and padding. It rebuilds the index without claiming new-block authoring. The decoder independently implements the documented tile modes, relative motion, palette updates and bounded LZ dictionary, with inherited C93 mode semantics cross-checked against the LGPL-2.1-or-later [FFmpeg C93 decoder](https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/c93.c). Handcrafted tests cover the modes, reference state, malformed input and viewer playback/remux/transcode; they are not external picture conformance vectors. The five-file [sample corpus](https://samples.ffmpeg.org/game-formats/cyberia2-m95/) and [NihAV Game Tool 0.6.0](https://nihav.org/game_tool.html) are listed but binaries were unavailable here. Set M95_SAMPLE_DIRECTORY and M95_NA_GAME_TOOL to run the optional decode and remux oracle comparison in EncoderOracleTests. No external oracle result, bit-exact decoded pixels, or verified picture timing is claimed. See [SPEC.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/M95/SPEC.md) for all limitations.
+
+## Interspective animation (guilty)
+
+Rung 4: [MultimediaWiki layout](https://wiki.multimedia.cx/index.php/Interspective_animation); no compatible implementation located. Independent managed implementation; GPL-3.0 [NihAV game tool](https://nihav.org/game_tool.html) is the intended external oracle only. Constructed intra/predicted, palette-change, remux and truncation tests are specification-derived, not measured output. [Sample index](https://sembiance.com/fileFormatSamples/video/interspectiveAnimation/) located; download and oracle execution unavailable. No conformance or performance claim. See [SPEC.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Interspective/SPEC.md).
+
+Optional external comparison: `EncoderOracleTests.Interspective*`, using `NA_GAME_TOOL`, `INTERSPECTIVE_SAMPLES` and the existing FFmpeg RGB24 comparison helper. No captured measurements available yet.
+
+### Jack Orlando AVX
+
+Rung 4: MultimediaWiki and the investigator's 2024 AVX report establish the fixed audio preambles and FLX records; the GPL-3.0 NihAV reference archive was unavailable for inspection or execution. No external code was copied. Constructed packet tests are not oracle vectors. See [AVX-SPEC.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Avx/AVX-SPEC.md) for the read-only subset and outstanding audio, block, decoding and interoperability gaps.
+
+
+## JAM video (#1297)
+
+Public framing and LZSS description: https://wiki.multimedia.cx/index.php/JAM ; corroborating reverse-engineering notes: https://codecs.multimedia.cx/2022/09/looking-at-some-fmv-formats/ . GPL DarkPlaces playback and GPL-3.0 NihAV are behavioral references only (rung 2); no external implementation code copied. Public corpus: https://sembiance.com/fileFormatSamples/video/jamVideo/ . Constructed tests cover chunk order, metadata, truncation, packet-copy remux, RGB output of three picture modes and invalid differential references. No independent execution or real-sample measurement yet. Full palette updates are supported; partial/compressed palettes and control semantics remain unverified. A conventional 15 fps is assumed, not stored. Writer is packet-copy only; oracle None until verified. See Formats/Jam/SPEC.md.
+
+
+## Jazz Jackrabbit 2 cutscene (J2V)
+
+Sourcing rung 2: no compatible reference implementation found. GPL-3.0 NihAV and Jazz2 Resurrection are references for behavior only; the implementation is original managed C# using System.IO.Compression. The [wire specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/J2v/SPEC.md) records the sources and public sample index. Constructed tests cover three frames, a palette change, previous-frame copy and row-tail retention, malformed chunk lengths and packet-copy remux. No independent oracle has yet run; neither real-file frame comparisons nor performance measurements are claimed. J2V itself carries no audio or index.
+
+The opt-in NihAV conformance fixture uses `NA_GAME_TOOL` (absolute executable path) and `J2V_SAMPLE_DIR` (directory of extracted .j2v samples), plus the existing FFmpeg oracle executable. It compares RGB24 frame by frame without retaining the decoded film in memory. The viewer test exercises a constructed two-frame clip, seek-back, J2V remux and conversion to AVI/ZMBV. These tests are not evidence of a successful run until executed.
+
+## Kalisto CRH
+
+The [reverse-engineering write-up](https://codecs.multimedia.cx/2023/08/) and [published format layout](https://wiki.multimedia.cx/index.php/CRH) informed an independent managed implementation: audio/video demux, byte-preserving original-header remux, RGB555 plane/tile reconstruction and DPCM sample reconstruction. Synthetic fixtures exercise both game geometries, intra/predicted frames, tile modes 0–2, both audio delta scales, malformed/truncated records and Viewer stepping/remux/conversion. Tile mode 3 and out-of-range DPCM accumulation are refused because their semantics are undocumented. [Sample directory](https://sembiance.com/fileFormatSamples/video/crhVideo/) located; no sample bytes or NihAV output measured. Set CRH_NIHAV_TOOL to the GPL-3.0 na_game_tool executable and CRH_DARK_EARTH_SAMPLES / CRH_NIGHTMARE_CREATURES_SAMPLES to the respective local sample directories to enable the optional CrhRealSampleOracleTests fixture. See [the framing specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Crh/SPEC.md) for the size convention, variant inference and limitations. No upstream code was copied.
+
+
+## Karl Morton's Video Codec (KMVC)
+
+Sourcing rung 1: FFmpeg's LGPL-2.1-or-later [kmvc.c](https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/kmvc.c), copyright Konstantin Shishkov (2006). The [bitstream contract](Codecs/Kmvc.md) documents the fixed-stride canvas, palette metadata and eager flag refill. The encoder is independent and writes only method 3. Constructed packet tests cover fills, prediction, repeat and palette events; the AVI encoder oracle test compares RGB samples to FFmpeg. No measured sample results are claimed yet. The [FATE corpus](https://fate-suite.ffmpeg.org/KMVC/) contains LOGO1.AVI; the [larger corpus](https://samples.ffmpeg.org/V-codecs/KMVC/) includes twelve Team17 clips and baseball1.avi. Historical methods and 16x16 roots follow MultimediaWiki's published grammar. AVI palette-change chunks use Microsoft AVIPALCHANGE, are retained in packet-local data and are applied before the next picture. The opt-in KmvcRealSampleOracleTests fixture uses KMVC_SAMPLES for an RGB24 comparison. None of these additional paths has yet been independently verified.
+
+## Kega Game Video (KGV1)
+
+Sourcing rung 1: Daniel Verkamp's LGPL-2.1-or-later FFmpeg `kgv1dec.c`, corroborated by the MultimediaWiki Kega Video packet description. See [the bitstream specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Kgv1.md). Unit vectors exercise each opcode; the AVI encoder test compares packed RGB555 words against FFmpeg. The optional `KGV1_SAMPLES` conformance test covers `kgv1.avi` and `strider-attract-mountain.avi` from the public sample directory. No real-sample measurement or speed result is claimed before execution. Corrupt packets are rejected instead of concealed; RGB24 is quantized on encode, and native five-bit samples are preserved exactly.
+
+
+## Kheops Studio Video (KSV1)
+
+The [dexvert layout](https://github.com/Sembiance/dexvert/blob/a9fe8564c2e0b1aae1631529debc871bd0f6c6e9/bin/vibe2avi/kheopsStudioVideo/kheopsStudioVideo.txt) documents both size modes, XV and AA alignment, APC preload and the measured 200 Hz cadence. Rung 1 (public domain / Unlicense upstream); independently implemented from layout facts, not copied Python. Constructed tests cover these boundaries and metadata; no actual movie or independent decoder has been exercised here. APC packets are opaque, and the explicit issue scope excludes a writer. See [profile and refusals](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Ksv/SPEC.md).
+
+## Klondike Moon VID/SEQ/SFX (#1303)
+
+Public MultimediaWiki layout and April 2025 reverse-engineering report (rung 4); the GPL-3.0 NihAV game-tool archive and sample binaries could not be retrieved. No upstream implementation was copied. Constructed tests cover initial indexed picture, opaque companions, encoded update boundaries and truncation. No independent measurement has been made. Frame grouping, timing, palette changes and sound semantics remain unresolved; no registry or writer claim. See [FORMAT.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/KlondikeMoon/FORMAT.md).
+
+Chunk-local pixel expansion now shares the structural token parser. Constructed vectors cover literal indices, runs of 0 and 255, empty updates, trailing data, truncation and the 64,000-pixel output bound. The destination location is explicit; offset endianness and frame assembly are still unverified. Both the direct sample URLs and the alternate MPlayer sample host failed to deliver the binary data; the reference archive likewise remains inaccessible. No independent output comparison was performed.
+
+## Legend Entertainment Q
+
+Rung 2: behavioral facts from NihAV's Q demuxer and the MultimediaWiki format description; no external implementation code was reused. See [the Q specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/LegendQ/SPEC.md). Synthetic header, palette, field, PCM and truncation tests cover the packet contract; no real-file or independent oracle measurement was executed. Full-frame decoding supports fill, masks, motion, prediction, mode 6/7 runs and version-7 compact colours; synthetic vectors only. Partial/interlaced picture decoding and picture encoding remain unsupported. Viewer integration has not been verified.
+
+
+### Lord of the Rings AV container
+
+The packet boundaries and initial audio prebuffer are specified in [FORMAT.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/LotrAv/FORMAT.md), using Michal Benes's LGPL-2.1-or-later engine and MultimediaWiki. Constructed packet tests are not independent oracle evidence; na_game_tool and retail clips remain unverified. The picture decoder uses two rotating buffers and the game's VGA component scaling; synthetic tests exercise current and previous picture references. Viewer tests exercise native save and conversion to AVI. Neither the tests nor the external oracle have been executed locally.
+
+## LucasArts Dark Forces LFD resource demuxing
+
+The [LFD specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Lfd/SPEC.md) records the RMAP layout, FILM command layout and provenance. XLEngine's actual repository license is MIT (rung 1), but its incomplete player is not ported. Constructed tests cover names, tags, packet boundaries, invalid lengths, direct resource access, FILM command ticks/layers and unknown opcodes, sparse DELT literal/RLE row segments, ANIM frame slices and PLTT ranges. No real archive, DOSBox capture, rendered frames, audio mixing or performance measurement has been verified. The visual renderer has synthetic pixel/palette expectations for layer ordering, position, visibility, integer velocity, clipping and animation wrap. The FILM stream carries one packet per tick and the archive as codec-private data, so the `LfdFilmDecoder` codec gives the registry and viewer a silent preview through the ordinary codec lookup, at a fixed 10 ticks/s because the real rate lives in CUTSCENE.LST outside the archive; `LfdSceneList` reads that rate for callers that have the list. PLTT cycle metadata, VOIC/CUST cue order, companion access and the external list grammar have constructed tests. Two additional readers corroborate inclusive DELT endpoints; animation frame selection follows the two Dark Forces engines rather than the conflicting general Landru description. Transitions, palette-cycle playback, fractional motion, audio mixing, game-specific state and real-file playback remain unverified. The public demo downloads failed in this environment.
+
+## Lords of the Realm VAS (#1310)
+
+Rung 4: [MultimediaWiki VAS](https://wiki.multimedia.cx/index.php/VAS), with [NihAV Game Tool 0.6.0](https://nihav.org/game_tool.html) (GPL-3.0, rung 2 oracle candidate) identified but inaccessible for inspection or execution. No external implementation code was reused and no compatible reference implementation was located. The [structural specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Vas/SPEC.md) identifies the assumptions and refused capabilities. Constructed fixtures cover mode 0 and 1, frame windows, metadata, malformed indices and partial final-frame truncation; no real-file measurements or oracle captures exist. Standalone plane RLE fixtures exercise all four intra operations, skip/XOR delta operations and malformed runs. The delta polarity is not oracle-confirmed. Four-plane picture reconstruction uses the documented record fields and standard VGA addressing; the same-stem .256 companion is supported based on the retail depot file listing, with an explicit palette path for differently named assets. Constructed tests cover intra/delta pictures, reference preservation after errors and viewer opening. The plane-size convention, palette scaling, retail timing and compatibility remain unverified. No public muxer is provided because the issue explicitly declares the format read-only.
+
+
+## LucasArts SANM/SMUSH (packet codec)
+
+The packet layouts and decoding modes are adapted from FFmpeg's LGPL-2.1-or-later `libavcodec/sanm.c` (Cyril Zorin and Konstantin Shishkov). See the [packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Sanm/SPEC.md) for mode coverage and remaining gates. Constructed packet tests are not independent measurements. The external oracle test constructs native ANIM/SANM file wrappers around independently encoded packets and compares RGB565 as `rgb565le` or indexed frames as indices plus the native palette. No passing external run or real sample corpus measurement has been established. Codec 44 is treated as the historical codec-21 alias and is not dispatched by current FFmpeg. Native container integration is tracked separately in #1313; ZNM decompression and viewer round trips remain pending.
+
+## LucasArts SMUSH container
+
+Rung 1: FFmpeg `libavformat/smush.c` (Cyril Zorin, LGPL-2.1-or-later), with SAN and SANM wire layouts cross-checked against MultimediaWiki. Constructed packet and palette vectors cover the two signatures, timing, interleave, exact uncompressed remux, bounded gzip input, SHDR placement, Bl16 reset flags and truncation. The separate SAN subchunk view classifies IACT audio only when code=8/flags=46 (ScummVM GPL source consulted for behavior only; no code reuse). The external tests include raw 37/47 objects, NPAL/XPAL palette changes, Bl16 RGB565 and both Wave header variants in mono/stereo; the opt-in SMUSH_SAMPLES corpus checks ffprobe stream and coded-packet hashes and remux equivalence. No real-file or external pixel/PCM measurement has been completed. See [SPEC.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Smush/SPEC.md).
+
+## LZANIM (.lza), #1314
+
+Original July 1996 [LZA.TXT](https://files.mpoli.fi/unpacked/software/programm/general/lzanim2.zip/lza.txt) and the [CAR01.LZA hex view](https://files.mpoli.fi/unpacked/software/programm/general/lzanim2.zip/car01.lza) establish the file and first two record headers (v2, 72 records declared, 78 x 29, 40 ms, 771 and 955 bytes). This is byte-level inspection, not playback validation. Rung 3 for the format; rung 2 for the independently specified LZO1C token grammar derived from GPL LZO 2.10. No GPL source is incorporated. Synthetic fixtures cover v1/v2, palette, sparse updates, malformed data and line counts. Set LZA_CAR01_SAMPLE to the extracted original sample for the optional test. DOS player/converter comparison and real v1 sample remain unverified. Read-only per issue scope.
+
+The first CAR01.LZA image block was independently decoded from its published hexadecimal representation using LZO 2.10 `lzo1c_decompress_safe`: 945 compressed bytes, 2,262 output bytes (78 × 29), SHA-256 `3382407160d41b89178cad4ec30ba5e5a6a0734ed408d8608945a2e4332f622c`. The optional sample fixture checks the compressed and decoded hashes. Both synthetic LZO1C-9 compressor vectors were also regenerated and decoded successfully by LZO 2.10. These are independent compression-layer observations, not a run of the managed decoder or original player. The full animation remains unverified.
+
+## Machine Hunter / Eurocom FMV (AFMV)
+
+Independent rung-4 container implementation from the [Machine Hunter FMV](https://wiki.multimedia.cx/index.php/Machine_Hunter_FMV) and [Eurocom FMV](https://wiki.multimedia.cx/index.php/Eurocom_FMV) layout descriptions. No compatible code was found and the GPL NihAV archive could not be retrieved. The [dexvert sample index](https://sembiance.com/fileFormatSamples/video/machineHunterFMVVideo/) lists ten files, but attempts to retrieve binary data failed. Synthetic NUnit fixtures cover packet boundaries, round-trip header and payload preservation, truncation, refusals and indexed skip/run reconstruction with caller-supplied extent; no oracle or actual sample was measured. The frame-length interpretation, dimensions, cadence and palette semantics need confirmation against NihAV before registering a picture decoder. See the [specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/MachineHunterFmv/SPEC.md).
+
+## Bitmap Brothers JV container
+
+Rung 1: FFmpeg `libavformat/jvdec.c` and `libavcodec/jvdec.c` (Peter Ross, LGPL-2.1-or-later). Constructed indexed PCM8 and palette fixtures cover packet copy and truncation; an external FFmpeg RGB24 check uses a solid-colour packet. Neither real-file comparisons nor external checks have yet been executed. MultimediaWiki's palette ordering conflicts with the FFmpeg decoder; the latter is followed. Pixel coding belongs to #1203.
+
+The opt-in `JV_SAMPLE_DIR` comparison covers the published E_INTRO.JV corpus via ffprobe, FFmpeg frame hashes and PCM, but has not been executed.
+
+## Bethesda Softworks VID (#1200)
+
+The native packet-copy path follows FFmpeg's LGPL demuxer (rung 1; notice beside the implementation). The constructed fixture exercises palette, intra and row-offset delta blocks, initial and subsequent PCM, delays and EOF. FFmpeg RGB comparison is supplied as an external-tool test; no measured result or real-file coverage is claimed yet. Managed pixel decoding and encoding are tracked by #1201; viewer integration is unverified.
+
+
+### Bitmap Brothers JV video
+
+Sourcing rung 1: FFmpeg `libavcodec/jvdec.c`, Peter Ross (2011), LGPL-2.1-or-later. The packet preamble, BTC row orders, palette expansion and palette-only behaviour follow that decoder. The writer independently implements the inverse, using solid or recursive BTC pictures with a fresh palette; colours outside the exact six-bit RGB ladder are refused. Constructed unit vectors exercise every block depth, mask order, palette changes, repeat blocks, truncation and 1920x1080 geometry. No measurements or FFmpeg execution have yet been performed. Corpus: https://fate-suite.ffmpeg.org/jv/ and https://samples.ffmpeg.org/game-formats/jv/. Native JV container integration is tracked separately in #1202.
+
+### Beam Software VB Video
+
+Rung 1: FFmpeg's `libavcodec/vb.c` (Konstantin Shishkov, 2007, LGPL-2.1-or-later) converted to bounded managed packet parsing, corroborated by [Beam Video](https://wiki.multimedia.cx/index.php/Beam_Video) and [SIFF](https://wiki.multimedia.cx/index.php/SIFF). The independent encoder emits full palettes, solid/literal blocks and unchanged delta blocks. The constructed FFmpeg SIFF oracle test compares native PAL8 indices and BGRA palette bytes. The sample index lists FANT.VB and INTRO_B.VB; sample measurements and package SIFF mux/reader integration (#1198) are not yet verified. No frame count or external conformance result is claimed. RGB555, incomplete 4x4 blocks and transparent/non-indexed encoder input are refused; empty/no-video packets repeat the previous image intentionally rather than alternating stale buffers.
+
+## Caiman MXV (#1207)
+
+Legacy packet tables independently implemented from the [published layout](https://wiki.multimedia.cx/index.php/MXV) (sourcing rung 4); the GPL-3.0 [NihAV game tool](https://nihav.org/game_tool.html) is an oracle candidate, not a code source. See [the specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Mxv/SPEC.md) for field preservation, assumptions and refusals. Synthetic tests plus an opt-in real-file remux conformance test (`MxvEncoderOracleTests.LegacyCorpusRoundTripsThroughNihav`), using `NA_GAME_TOOL`, `MXV_SAMPLE_DIR` and `FFMPEG` or PATH. The test compares independent original/remux RGB24 output, frame counts, dimensions, and PCM bytes; it has not been executed. No sample bytes or captured external oracle results, no performance measurements, and no newer FHDR/Vorbis support.
+
+## Beam Software SIFF / VB
+
+Issue #1198: FFmpeg `libavformat/siff.c` and `libavcodec/vb.c` (LGPL-2.1-or-later, copyright 2007 Konstantin Shishkov) are rung-one sources. MultimediaWiki documents FCP and RGB555 headers and packed PCM. Constructed tests cover VBV1 version 1/2 headers, motion and interleaving, SON packed PCM groups, native FCP frame boundaries, truncation and indexed palette changes. These are not measurements against real samples. FFmpeg only supports version 1 and basic PCM. RGB555, FCP audio, palette and timing follow the format facts independently established from MultimediaWiki and NihAV (AGPL, rung two; no implementation copied). Constructed tests cover these variants and viewer conversion. FFmpeg tests compare RGB24 for a constructed clip and opt-in real indexed clips (SIFF_SAMPLES); no oracle run is claimed yet. No writer per the issue's legacy read-only scope. See [FORMAT.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Siff/FORMAT.md).
+
+### Brainstorm Technology DMV (#1205)
+
+Physical framing derived independently from [MultimediaWiki DMV](https://wiki.multimedia.cx/index.php/DMV) and the [reverse-engineering notes](https://codecs.multimedia.cx/2025/11/some-words-about-dmv-format/), sourcing rung 4. No compatible code was located; the GPL-3.0 [NihAV Game Tool](https://nihav.org/game_tool.html) archive was not retrievable, so rung 2 oracle evidence is unavailable and no source code is reused. Synthetic region tests check both block boundaries, exact packet-copy including padding and rejection of truncated blocks. They do not establish legal coded pictures, PCM sample interpretation, dimensions or timing. No size/speed measurements, reference playback or external conformance results are claimed. See [SPEC.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Dmv/SPEC.md).
+
+## Ascon AN15 header investigation (#1195)
+
+The [field specification](ascon-animation-spec.md) documents the published header and index layout. The internal header tests construct byte arrays and check individual values and rejection of truncated or invalid fields. These are unit test expectations, not measured oracle results. No registered container, frame decoder or muxer is claimed; complete chunk framing, real sample and independent oracle output are still needed. See [codec-investigations.md](codec-investigations.md#ascon-animation-an15--issue-1195) for provenance and the unresolved evidence.
+
+The palette parser now also preserves the 768 VGA palette bytes and the remaining opaque lookup bytes as slices of a caller-bounded PALT chunk. Tests cover boundary rejection and backing-buffer identity; neither the outer extent nor the colour conversion is inferred. The source archive was rechecked without success.
+
+## Bethesda VID video
+
+Rung 1: FFmpeg's LGPL-2.1-or-later decoder by Nicholas Tung (2007), plus its native demuxer for packet boundaries. Constructed NUnit cases exercise literals, cross-row repeats, skips, row offsets, palette expansion, malformed packet rollback, independent intra encoding at 1x1, odd and HD dimensions, exact RGB indexing, rejection of excess colors and transparency, and inherited-palette seek behavior. Conditional Viewer cases exercise native VID-to-AVI-to-VID conversion, packet durations and the Vidcom64 image-extension collision. Playback uses individual native frame delays; fixed-rate transcoding uses their average, and native packet-copy remux retains individual delays. The encoder has no independent verification yet (`None`); the corpus and viewer need the native container from #1200. No external dependencies or measurements are claimed.
+
+### Ascon SKS (Patrician II)
+
+Independent implementation from the [MultimediaWiki SK10 description](https://wiki.multimedia.cx/index.php/Ascorn_SKS) and the [NihAV author's chroma note](https://codecs.multimedia.cx/2025/12/these-weeks-in-na_game_tool/) (sourcing rung 4; GPL-3.0 NihAV is a proposed rung 2 oracle, not copied). Constructed baseline JPEG frames check header/index geometry, timestamps, direct frame access, truncation, packet-copy preservation and the expected exchanged-chroma RGB transform. These tests are not independent game-file evidence. No accessible real SKS sample or runnable NihAV archive was obtained. The little-endian, absolute-offset and total-file-size conventions remain unverified; the limited writer refuses unknown original size conventions and non-native streams. No audio or palette chunks are documented. See the [format contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/ascon-sks-format.md).
+
+## Castles II M (`byon-m`) — tiled grayscale decoder and intra-only fixture writer
+
+MultimediaWiki specifies the 16-byte BYON PIZZA header and the three 2x2 tile opcodes; Kostya Shishkov's 6 April 2025 report independently describes the 64 grayscale values and previous-frame skips. The na_game_tool release page lists Castles 2 support in 0.4.0. No upstream implementation code was reused: NihAV is GPL-3.0 and serves only as a specification/oracle target.
+
+The decoder expands six-bit inverted samples to Gray8, carries positive skips from the previous picture and rejects invalid first-frame skips or incomplete tile grids. The fixture encoder accepts only exact 64-level Gray8 and emits independent tiles; the writer refuses delta packets and timing fields. No audio layout is documented in the accessible reference; PCM presence and handling remain unverified. No index, timestamps or frame-rate field is documented.
+
+The following remain hypotheses pending an original sample: little-endian words, payload-only frame lengths, raster tile order and standard bit-replicated grayscale expansion. The optional `NA_GAME_TOOL` / FFmpeg fixture test checks the intra encoder and writer; `CASTLES_M_SAMPLE` enables frame-by-frame comparison of our decoder against an original file. Neither external test has been executed here. Keep #1208 open and retain its missing-format entry until real-sample and viewer evidence is recorded. See [the format specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/castles-ii-m-spec.md).
+
+## CD+Graphics packet container
+
+The 24-byte packet layout, 300 Hz clock and FFmpeg key flag convention are documented in [SPEC.md](Formats/Cdg/SPEC.md). Sourcing rung 1: Michael Tison's LGPL-2.1-or-later FFmpeg demuxer (`libavformat/cdg.c`), cross-checked with Jim Bumgardner's CD+G Revealed. Packet-copy muxing is original and preserves parity and idle packets. Synthetic timing, truncation and remux tests plus an FFmpeg writer test are provided. Set CDG_SAMPLES to a folder containing the karaoke corpus to compare packet SHA256, timestamps, key flags, stream geometry and duration against ffprobe. The real corpus test has not yet been executed.
+
+The graphics decoder follows FFmpeg's LGPL cdgraphics.c (Michael Tison); it outputs RGBA and skips idle packets. The original managed encoder selects an RGB444 palette and emits XOR tile bitplanes over a memory preset. The viewer replays palette-dependent key packets from the beginning, holds the previous picture over idle slots and consumes batched command output. The CDG_SAMPLES oracle also compares each RGB24 frame hash against FFmpeg's framemd5 without materialising all frames. Synthetic and external oracle tests are provided. FFmpeg 7.1.5 (Debian 7.1.5-0+deb13u1) decoded the original 17-packet command vector and a separate five-packet multicolour tile vector without diagnostics (15 and 5 RGB24 frames respectively); ffprobe confirmed the command vector's 300 Hz timestamps and key flags. CdgCapturedOracleTests checks these captured frame hashes and exact muxed stream digests in the fast tier without FFmpeg. Managed comparison awaits CI; corpus measurements remain outstanding.
+
+## Celestial Impact DXV (#1211)
+
+Rung 4: [MultimediaWiki framing](https://wiki.multimedia.cx/index.php/Celestial_Impact_DXV). Rung 2 oracle candidate: [NihAV Game Tool](https://nihav.org/game_tool.html) (GPL; archive retrieval failed). [dexvert's public-domain identification rule](https://github.com/Sembiance/dexvert/blob/a9fe8564c2e0b1aae1631529debc871bd0f6c6e9/src/format/video/celestialImpactDXV.js) confirms little-endian sizes and a compressed-frame upper bound (rung 1 factual constraints, no implementation copied). Packet-copy mux and bounded raw RLE expansion; control polarity accepted only when the output length proves the interpretation or both outputs agree. No palette layout, timing or pixel interpretation invented. Synthetic framing fixtures, no independent measurement yet. The [dexvert sample directory](https://sembiance.com/fileFormatSamples/video/celestialImpactDXV/) now provides a concrete original `intro.dxv` (22,520,527 bytes); binary retrieval was unsuccessful. Sample inspection, palette/RLE semantics, oracle output and Viewer playback remain outstanding. See the [wire contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/CelestialDxv/SPEC.md).
+
+## CDToons (`QkBk`)
+
+Rung 1: adapted from Alyssa Milburn's FFmpeg LGPL-2.1-or-later decoder. The [packet specification](Codecs/CDToons.md) records the definition and placement fields, PAL8 palette, row coding, expiry and Diff blocks. The writer emits independent literal sprites and alternating palette IDs. Synthetic tests cover rendering and round trips; the MOV FFmpeg oracle is scripted but not yet measured. No public Living Books sample corpus was located. Unknown metadata is ignored as in the reference; malformed packets are rejected, and cache/canvas limits are documented.
+
+## Chewy CFO container
+
+Rung 2: factual wire layout corroborated by [ScummVM's GPL-3.0-or-later CFO decoder](https://github.com/scummvm/scummvm/blob/master/engines/chewy/video/cfo_decoder.cpp) and [MultimediaWiki](https://wiki.multimedia.cx/index.php/CFO); no code copied. The reader reuses the FLIC decoder. Constructed packet, palette and truncation tests are not external conformance measurements. [NihAV game tool](https://nihav.org/game_tool.html) and real game files were not run. See the [wire contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Cfo/SPEC.md) for command/timing limitations.
+
+### Cinepak for Sega (early Sega CD, #1215)
+
+The early `sega` / `SEGA` codec remains unsupported. FFmpeg's LGPL-2.1-or-later
+FILM demuxer recognises `cvid`, and its decoder's 2/6-byte framing correction is
+for modified CVID. The six-byte Lemmings 3DO prefix is now covered by a
+constructed packet-demux test alongside the existing two-byte and plain
+variants. FILM refuses the early Sega CD tags explicitly rather than losing
+video or misinterpreting their audio metadata. No external code was copied;
+no early-codec RGB output, palette update or encoder interoperability has been
+measured. See [the format boundary](Codecs/Cinepak/SEGA-SPEC.md).
+
+### AMV container
+
+FFmpeg amvenc.c and avidec.c (LGPL-2.1-or-later, rung 1) and MultimediaWiki establish the zero-size list layout and codec identities. Constructed packet fixtures cover both streams, odd-sized video payloads and truncation. No independent execution or real sample comparison has yet been performed. AMV JPEG and AMV IMA ADPCM remain opaque; ordinary MJPEG and PCM are not substitutes. See [specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Amv/SPEC.md).
+
+## SWF embedded media
+
+FFmpeg swfdec.c/swfenc.c (LGPL-2.1-or-later, Fabrice Bellard and Tinic Uro) and Adobe SWF v19 guided tag handling. Constructed FWS/CWS, multiple-character, truncation and remux tests are in Formats/Swf. No external sample measurements have been captured yet; ZWS and JPEG muxing have constructed packet tests; full oracle comparisons remain open. ZWS uses a bounded managed LZMA1 decoder adapted from Igor Pavlov's public-domain SDK.
+
+The SWF regression fixture accepts `SWF_SAMPLE_DIR` (the extracted [FFmpeg sample corpus](https://samples.ffmpeg.org/SWF/)); the viewer test opens, steps, saves and converts a constructed Screen Video clip. The sample oracle is opt-in and its results have not yet been measured. The writer defaults to FWS; CWS uses the BCL and ZWS uses a bounded greedy LZMA1 encoder. Its external encoder conformance remains to be verified.
+
+JPEG3 alpha decoding follows Adobe SWF v19 (zlib opacity plane) and the observed premultiplied-color semantics described in Ruffle's render/src/utils.rs (MIT/Apache-2.0; independently implemented here, no source copied). The constructed JPEG3 test checks straight RGBA and exact alpha length; no external alpha sample has been compared yet.
+
+The ZWS writer's range coding follows the public-domain LZMA SDK, with a fixed 64 KiB dictionary and one candidate per hash. CompressionWorkbench's published package targets net10.0, unlike this net8.0 package; no new dependency is introduced. The 100 KB repeated-packet test exercises matches beyond the dictionary size.
+
+## AMV video (#1418)
+
+- Fixed SP5X Q60 tables, Annex K Huffman codes and bottom-up 4:2:0 scans; see [packet specification](Codecs/Amv.md).
+- The AVI `AMVF` alias permits an independent FFmpeg writer comparison. The constructed grayscale-bar oracle requires at least 40 dB PSNR; it has not yet been executed.
+- Native AMV container integration depends on #1417; FATE and player samples have not been compared. Decoder preserves native full-range YUV420P8 planes. A generated FFmpeg AMVF AVI corpus comparison allows at most four sample levels of IDCT rounding difference; this test is not yet executed. The shared JPEG reader may conceal malformed entropy after valid packet framing.
+
+## AJPG camera Motion JPEG (`AJPG`)
+
+See the [packet specification](ajpg-spec.md). Sourcing rung 1: Jack Dunford, FFmpeg decoder proposal #22917, LGPL-2.1-or-later (notice beside codec). Shared JPEG DCT and Bayer demosaicing; no new dependencies. Constructed neutral four-plane Annex K vectors, legacy and normalized SOF layouts, and container round-trip tests are supplied; no sample or external decoder output measured. Writer is experimental and `[VerifiedBy(ConformanceOracle.None)]` because no independent tool has read its output. Real-file, BGR24 equivalence, timing and performance checks remain pending.
+
+## Sony X-OCN and Sony RAW (MXF identification only)
+
+Rung 1 for factual identification: MediaInfoLib's BSD-2-Clause-style MXF
+coding and container labels and Dec18 Studios' MIT X-OCN essence key
+recognition. No implementation code is copied. The vendor's sample links,
+contradictory quality inference in a second metadata parser, and exact
+identifier contract are recorded in [sony-raw.md](Formats/Mxf/sony-raw.md).
+Tests use a synthetic MXF with rewritten labels and a thousand single-byte
+opaque payload mutations; they establish named refusal, not pixel decoding.
+Real Sony sample clips and RAW Viewer exports were not available to the tests.
+No encoder exists, no external oracle has read any writer output, and no
+size/speed or pixel-fidelity measurements are claimed.
+
+## NuppelVideo / MythTV NUV
+
+Wire framing follows FFmpeg's LGPL-2.1-or-later `libavformat/nuv.c` (rung 1); VLC was consulted for index field offsets only. Constructed packet-copy cases cover both signatures, native framing, MPEG-4, PCM/MP3, text and truncated payloads. An external FFmpeg PCM test reads the muxer's audio back bit-exactly; RTJPEG/LZO pictures are covered under NuppelVideo RTJPEG above. Real corpus comparisons remain unmeasured. See [SPEC.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Nuv/SPEC.md).
+
+MythTV Q/K seek structures and original recorder sync offsets were checked against `fixes/0.22` `format.h` and `NuppelVideoRecorder.cpp` (wire facts only). Constructed tests cover valid and damaged Q tables; no claim about real indexed recordings until corpus measurements run.
+
+The muxer generates R and S/V records at safe keyframes, and a sparse Q table for MythTV using the original recorder's offset convention and nominal keyframe distance. It never copies stale file offsets or invents K corrections. Generated-index and dynamic S/M refusal cases are included.
+
+### DXA encoder and codec tests
+
+Codec contract in [the packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/dxa-codec-spec.md); the decoder is the one described under DXA (Feeble Files / ScummVM) above. Constructed vectors cover every block opcode, both method-12 layouts, XOR and palette-only repeats, and the encoder's exact indexed path, XOR choice, NULL repeats and periodic palette-carrying key frames. EncoderOracleTests asks FFmpeg to decode encoder output in a hand-built header and through the package muxer; a Viewer test steps, saves and converts an encoded clip to and from ZMBV AVI. Methods 4, 6 and 7 remain refused. No performance measurements were made.
+
+## Metal Gear Solid: The Twin Snakes VP3 (`MgsVp3`, `.vp3`) container
+
+Sourcing rung 1: FFmpeg's `libavformat/mgsts.c` (Paul B Mahol, 2012, LGPL-2.1-or-later) is an existing demuxer, despite the issue originally listing none. Its count/rate field order is used instead of the reversed order described by MultimediaWiki. See [the layout and behaviour specification](Formats/MgsVp3/SPEC.md) and adjacent attribution. Packets remain slices of the input, with padding skipped and VP3 key-frame flags derived from the frame header. There is no separate seek table or known audio/subtitle track in this extracted movie representation. No writer per the issue's read-only policy.
+
+Synthetic unit tests cover header fields, timing, packet boundaries, empty packets, unknown tags and damaged lengths; a constructed VP31 clip has FFmpeg/ffprobe packet and planar decode comparisons, and the viewer test opens, steps and converts it. Real-file measurements have not been performed: the three samples are listed at https://samples.ffmpeg.org/game-formats/mgs1-vp3/ but could not be downloaded in this environment. Set `MGSTS_SAMPLES` to that directory for the opt-in corpus comparison. No performance numbers or oracle successes are claimed before execution. The generated API reference is regenerated from the reader's XML documentation by the normal package-reference workflow.
+
+## Motion Pixels Video (MVI1/MVI2)
+
+Packet decoding adapts FFmpeg's LGPL-2.1-or-later `motionpixels.c` (Gregory Montoir) and `motionpixels_tablegen.h` (Reimar Döffinger). The specification is [Motion Pixels packet coding](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/MotionPixels/SPEC.md). The encoder's rectangle selection and adaptive delta quantization are original. Synthetic fill, repeat, Huffman, malformed input, AVI round-trip, small/odd/large dimensions and dense frame tests are supplied; a test-only native MVI wrapper also enables FFmpeg RGB555 comparison for synthetic fill and dense delta writer packets. No sample corpus or successful external writer verification is claimed until run. FFmpeg has no RIFF codec mapping for MVI1/MVI2; native MVI container implementation is tracked in #1326. The updated MultimediaWiki revision 16125 establishes distinct Video for Windows packet syntax. Rung 2: the original parameterized AVI reconstruction derives behavior from the AGPL-3.0 [NihAV mirror](https://github.com/chiririll/nihav/blob/main/nihav-misc/src/codecs/motionpixels.rs), without copying or translating its implementation. It handles all five classic modes, split field streams, smooth deltas, chunked maps, supported low-resolution and crop geometries, golden-frame state, and orientations. The remaining refusals are named in the specification and README. The writer emits classic/extended fill maps, bounded tiled fills and repeat packets; native adaptive writing is unchanged.
+
+The Video for Windows fill decoder also accepts the documented top-down orientation flag and rejects a handler/compression-suffix mismatch. A viewer service fixture exercises encoding from ZMBV to both AVI variants, backwards stepping, and converting the reconstructed RGB555 pictures back to ZMBV. These tests are synthetic and do not establish original-file interoperability.
+
+Native chroma uses the FFmpeg `av_clip_intp2(x, 5)` range -32..31; a regression vector exercises saturation past +15. The native sample test is opt-in via MOTION_PIXELS_SAMPLES and compares complete INTRO.MVI and INTRO-partial.MVI packets in RGB555, with a test-only packet splitter.
+
+The opt-in MOTION_PIXELS_VFW_SAMPLES fixture checks 101 published stored-order RGB555 MD5 values across L1GS5.AVI, L3AS5.AVI, BKGFILE2.AVI, SHOT09.AVI, MVITEST.AVI, L2KPU.AVI, sirius.avi and SEVEN1.AVI. Values are from NihAV's public test vectors (blob 6e536b3f0732f377d938d3b220079ff095407096); samples are not redistributed. The comparisons and independent AVI writer reading still need to run before an oracle claim is made.
+
+## Aware Motion Wavelets (MWV1)
+
+The partial intra-frame decoder follows the [recovered bitstream specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/MotionWavelets/SPEC.md). Sourcing rung 2: fixed codebook values from NihAV; no AGPL implementation code reused. Constructed packet tests cover neutral frames, coefficient repetition, bounds and named refusals. The internal version 3/4 intra writer inverts synthesis algebraically, quantizes and writes the ordinary coefficient syntax, preserving a supplied complete AA tag. Constructed AVI and frame tests exercise the writer without claiming the opaque header fields are understood. Published NihAV first-three-frame hashes and opt-in full-film dump comparisons are recorded in the conformance tests. Vendor BGR24 comparison, NihAV's published YUV digests, the complete AVI corpus and independent reading of writer output remain unverified; no generic encoder is registered. Issue #1427 remains incomplete.
+
+
+### Creative ZEN CMV (read-only)
+
+Sourcing rung 4: [MultimediaWiki CMV revision 13693](https://wiki.multimedia.cx/index.php?title=CMV&oldid=13693), with [WAVE framing](https://mmsp.ece.mcgill.ca/Documents/AudioFormats/WAVE/WAVE.html) and [IMA ADPCM](https://wiki.multimedia.cx/index.php/Microsoft_IMA_ADPCM). The historical [encoder discussion](https://forum.videohelp.com/threads/314874-Creative-Media-Format-(-CMV)-proof-of-concept-encoder) reports both experimental converters and playback failures; neither a usable licensed implementation nor genuine device footage was located. The EA CMV samples linked by the wiki are unrelated. No external code was copied; the existing managed JPEG reader is reused.
+
+The synthetic NUnit fixture checks RIFF boundary detection beyond the normal probe window, exact ADPCM and JPEG packet bytes, timing, crop geometry, last-chunk trimming and truncation. These are specification-derived expectations, not measured device results. The header's alignment and timing interpretations are community observations, not vendor-confirmed. Original sample playback, independent packet comparisons, unknown RIFF metadata and alternate versions remain unverified. Read-only per #1431, so no muxer, encoder, VerifiedBy claim or writer-oracle test is applicable.
+
+## Caimans 2.2 GBA video (#1429)
+
+The vendor's [2.x](https://www.caimans.net/gbavideo/demos2.shtml) and [Pro](https://www.caimans.net/gbavideo/demos.shtml) demo listings and the [mobipeg fork](https://github.com/quatric/mobipeg) restore the evidence missing from the original issue. The 2.2 packet contract and licence provenance are recorded in [Caimans22.md](Codecs/Caimans22.md). Tests construct codebook/raster packets and check the five-bit reconstruction and state transitions; these are synthetic expected values, not captured oracle output. A simple-cell key-picture writer uses an independently generated palette. No real-ROM frame counts, timings, compression comparisons, hardware verification or independent writer decode have been measured. The recovered fixed-address 2.2 cartridge now has a reader and template writer that retain the player prefix, record spacers and audio tail. Synthetic tests cover exact remux, replacement padding and viewer opening, stepping, same-container save, explicit template-preserving lossy re-encoding and AVI conversion. The player cell capture in mobipeg's handoff (raw 75 75 75 75 E3 C5, output words 2300 and 1F00) is an independent known-answer vector; it is not a full-ROM measurement. Set CAIMANS22_SAMPLE to the supported Bad Boys 2 ROM and FFMPEG to mobipeg's ffmpeg to compare every native BGR555LE pixel; set CAIMANS22_ORACLE=1 to additionally compare a newly encoded, padded synthetic cartridge. Neither oracle test has run. The ordinary upstream FFmpeg build lacks this decoder. Other 2.2 ROM layouts, audio pipeline integration and real-ROM viewer validation remain gaps. The shared CaimansAdpcmCodec independently encodes and decodes unsigned PCM buffers with continuous state; calculated high-magnitude and silence tests are unrun. REFERENCE.md is generated from the source XML documentation and is not manually edited.
+
+## Caimans Pro GBA video (#1429)
+
+The [mobipeg decoder and demuxer](https://github.com/quatric/mobipeg) and its `doc/caimans_handoff.md` describe the recovered Pooh HQ layout, 1068 decoded YUV410 pictures and upstream hardware validation. No such measurements have been executed for this package. The [packet and cartridge specification](Codecs/CaimansPro/SPEC.md) records bounded ROM table access, intra/inter VQ decoding, syntax-only picture boundary parsing and flat intra encoding by inverse VLC lookup. The recovered fixed-offset ROM reader and exact-template writer keep the original tables, terminal record and compressed audio. Synthetic tests cover odd geometry, independent planar values, inter skip, truncation, flat encoding, cartridge boundaries and exact remux; they are unrun. Set CAIMANS_PRO_SAMPLE to the recovered Pooh HQ cartridge and FFMPEG to mobipeg to compare all 1068 native YUV410 pictures; the reference's terminal record is excluded from that comparison. The opt-in viewer test opens, seeks, saves and converts that same ROM to RGB AVI. Set CAIMANS_PRO_ORACLE=1 for the independent writer test, which replaces the larger final picture in a synthetic cartridge using optional-header padding and compares its native YUV410 samples. The new exact-extent encoder also writes inter pictures using intra-coded macroblocks, preserving key flags and refusing pictures too large for their template. None of these tests have run. The viewer dialog does not offer template-free cartridge output or route Caimans textual identities as raw video. General resized Pro ROM encoding, unrecovered hold timing, viewer audio transcoding and other revisions remain gaps. No external oracle claim.
+
+## Microcosm CA2 (container and scalable RLE, #1321)
+
+Source rung 4: [MultimediaWiki CA2](https://wiki.multimedia.cx/index.php/CA2) and the [original September 2024 reverse-engineering article](https://codecs.multimedia.cx/2024/09/a-look-on-some-of-psygnosis-formats/). No LGPL-compatible implementation was located; the intended rung-2 [NihAV game tool 0.6.0](https://nihav.org/game_tool.html) is GPL-3.0 and was not copied or translated. The [CA2 specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/ca2-container-spec.md) documents the provisional wire interpretations: payload-size basis, structural byte-order inference, one-byte mode selectors, native palette components, row-major groups and 16-bit commands.
+
+Constructed tests cover all five documented modes, both 16-bit command orders, column interleaving, even/odd reference histories, failed-update atomicity, packet-copy equality, ambiguous framing and malformed input. A viewer test covers signatureless opening, stepping, exact CA2 packet-copy saving and conversion to AVI using the existing 25 fps fallback. No CA2 encoder is provided; this is a read-only game playback format.
+
+The [public sample directory](https://sembiance.com/fileFormatSamples/video/ca2Video/) lists six CA2 files, but neither samples nor oracle archive could be retrieved. `EncoderOracleTests.Ca2PacketCopyCanBeReadByNihavWhenSampleIsAvailable` accepts a single CA2 file or a directory via `CA2_SAMPLE` and the executable via `NA_GAME_TOOL`; it compares remuxed bytes and every expanded RGB24 picture against NihAV's independent decode. The generated-fixture case `EncoderOracleTests.Ca2FixtureWriterCanBeReadByNihavWithoutGameSamples` needs only `NA_GAME_TOOL`: it uses the muxer to write two mode-0 intra frames followed by a mode-2 unchanged update, then compares the independent decode. Its little-endian fixture layout remains provisional until that check passes. The unit test also checks every truncation point in the third frame record for both byte orders and compares the two preceding decoded pictures. Neither oracle case has been run. No independent conformance, real-file viewer playback or performance result is claimed. The missing-format entry remains partial.
+
+### Crusade FPK
+
+Provisional packet-copy container only; [MultimediaWiki](https://wiki.multimedia.cx/index.php/Crusade_FPK) documents the record fields. [na_game_tool 0.6.0](https://nihav.org/game_tool.html) (GPL-3.0, oracle only) could not be retrieved or run. No external code reused. No real samples or independent measurements; RLE/LZSS picture decoding, viewer playback and archive extraction remain unverified/unimplemented. See [the layout contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/crusade-fpk-spec.md).

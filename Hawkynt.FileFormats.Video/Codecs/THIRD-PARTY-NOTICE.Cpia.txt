@@ -1,0 +1,7 @@
+CPiA decoder adapted from FFmpeg libavcodec/cpia.c.
+Copyright (c) 2010 Hans de Goede <hdegoede@redhat.com>.
+https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/cpia.c
+Originally distributed under GNU Lesser General Public License version 2.1 or later.
+This adaptation is distributed under LGPL-3.0-or-later, with no warranty.
+License: https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
+Historical Linux CPiA driver consulted for wire-format facts only; no GPL code is incorporated.

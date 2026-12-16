@@ -20,14 +20,15 @@ public sealed class FlvWriter : IVideoContainerWriter<FlvWriter> {
   private readonly MemoryStream _output = new();
   private bool _finished;
 
-  private FlvWriter(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) {
+  private FlvWriter(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata, bool includeStreamMeasurements = false, bool includeTimedData = false) {
     ArgumentNullException.ThrowIfNull(streams);
     ArgumentNullException.ThrowIfNull(metadata);
-    if (streams.Count == 0 || streams.Count > 2)
-      throw new NotSupportedException("FLV carries at most one audio and one video stream.");
+    if (streams.Count == 0 || streams.Count > (includeTimedData ? 3 : 2))
+      throw new NotSupportedException("FLV carries at most one audio and one video stream, plus one AMF0 data stream in HDS.");
 
     var videoSeen = false;
     var audioSeen = false;
+    var dataSeen = false;
     this._formats = new int[streams.Count];
     for (var i = 0; i < streams.Count; ++i) {
       var stream = streams[i] ?? throw new ArgumentException($"Stream {i} is null.", nameof(streams));
@@ -43,11 +44,18 @@ public sealed class FlvWriter : IVideoContainerWriter<FlvWriter> {
           break;
         case MediaStreamKind.Audio when !audioSeen:
           audioSeen = true;
-          this._formats[i] = _AudioFormat(stream);
-          if (this._formats[i] != 10)
+          this._formats[i] = _AudioFormat(stream, includeTimedData);
+          if (this._formats[i] != 10 && !includeTimedData)
             throw new NotSupportedException("This FLV writer currently emits AAC audio; other FLV audio mappings need sample-rate/channel fields the stream model does not preserve.");
-          if (stream.CodecPrivateData.IsEmpty)
+          if (this._formats[i] == 10 && stream.CodecPrivateData.IsEmpty)
             throw new NotSupportedException("FLV AAC needs an AudioSpecificConfig in CodecPrivateData.");
+          if (this._formats[i] != 10)
+            _ = _OriginalAudioHeader(stream, this._formats[i], default);
+          break;
+        case MediaStreamKind.Data when includeTimedData && !dataSeen:
+          if (!stream.Codec.EqualsIgnoringCase(CodecTag.FromCharacters("AMF0")))
+            throw new NotSupportedException($"HDS script data requires AMF0, not '{stream.Codec}'.");
+          dataSeen = true;
           break;
         case MediaStreamKind.Video:
           throw new NotSupportedException("FLV has only one video tag stream.");
@@ -70,7 +78,7 @@ public sealed class FlvWriter : IVideoContainerWriter<FlvWriter> {
     // the format puts it and where a reader looks for it without walking the film. Without this a
     // remux read the title, the author and the comments out of one container and dropped them into
     // nothing.
-    var announcement = Amf0Writer.OnMetaData(metadata);
+    var announcement = Amf0Writer.OnMetaData(metadata, includeStreamMeasurements ? streams : null);
     if (announcement != null)
       this._WriteTag(18, 0, announcement);
 
@@ -90,6 +98,8 @@ public sealed class FlvWriter : IVideoContainerWriter<FlvWriter> {
 
   public static FlvWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) => new(streams, metadata);
 
+  internal static FlvWriter CreateWithStreamMeasurements(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) => new(streams, metadata, true, true);
+
   public void WritePacket(CodedPacket packet) {
     if (this._finished)
       throw new InvalidOperationException("FLV writer has already been finished.");
@@ -101,6 +111,15 @@ public sealed class FlvWriter : IVideoContainerWriter<FlvWriter> {
     var timestamp = ContainerWriterTools.Rescale(dts, stream.TimeBase, 1000);
     if (timestamp is < 0 or > uint.MaxValue)
       throw new NotSupportedException($"FLV timestamp {timestamp} ms is outside its unsigned 32-bit timestamp field.");
+
+    if (stream.Kind == MediaStreamKind.Data) {
+      if (FlvReader.IsMetadata(packet.Data.Span))
+        throw new NotSupportedException("HDS onMetaData is container metadata, not a timed script packet.");
+      if (packet.PresentationTimestamp is { } pts && packet.DecodeTimestamp is { } decode && pts != decode)
+        throw new NotSupportedException("HDS AMF0 data has one timestamp, not separate PTS and DTS.");
+      this._WriteTag(18, checked((uint)timestamp), packet.Data.Span);
+      return;
+    }
 
     byte[] body;
     if (stream.Kind == MediaStreamKind.Video) {
@@ -126,7 +145,14 @@ public sealed class FlvWriter : IVideoContainerWriter<FlvWriter> {
       }
       this._WriteTag(9, checked((uint)timestamp), body);
     } else {
-      body = _AacBody(stream, packet, sequenceHeader: false);
+      var format = this._formats[packet.StreamIndex];
+      if (format == 10)
+        body = _AacBody(stream, packet, sequenceHeader: false);
+      else {
+        body = new byte[packet.Data.Length + 1];
+        body[0] = _OriginalAudioHeader(stream, format, packet.ContainerPrivateData);
+        packet.Data.CopyTo(body.AsMemory(1));
+      }
       this._WriteTag(8, checked((uint)timestamp), body);
     }
   }
@@ -190,11 +216,53 @@ public sealed class FlvWriter : IVideoContainerWriter<FlvWriter> {
     throw new NotSupportedException($"FLV has no original-header video codec number for '{stream.Codec}'.");
   }
 
-  private static int _AudioFormat(MediaStreamInfo stream) {
+  private static int _AudioFormat(MediaStreamInfo stream, bool hds) {
+    if (hds && stream.ContainerPrivateData.Length == 1) {
+      var format = stream.ContainerPrivateData.Span[0] >> 4;
+      if (stream.Codec.EqualsIgnoringCase(FlvReader._AudioCodec(format)))
+        return format;
+    }
     if (stream.Handler.Value is > 0 and <= 15)
       return (int)stream.Handler.Value;
     if (stream.Codec.EqualsIgnoringCase(CodecTag.FromCharacters("mp4a")))
       return 10;
+    if (hds) {
+      if (stream.Codec.EqualsIgnoringCase(CodecTag.FromCharacters(".mp3"))) return stream.SampleRate == 8000 ? 14 : 2;
+      if (stream.Codec.EqualsIgnoringCase(CodecTag.FromCharacters("sowt"))) return 3;
+      if (stream.Codec.EqualsIgnoringCase(CodecTag.FromCharacters("alaw"))) return 7;
+      if (stream.Codec.EqualsIgnoringCase(CodecTag.FromCharacters("ulaw"))) return 8;
+    }
     throw new NotSupportedException($"FLV has no supported audio mapping for '{stream.Codec}'.");
+  }
+
+  private static byte _OriginalAudioHeader(MediaStreamInfo stream, int format, ReadOnlyMemory<byte> packetHeader) {
+    var saved = packetHeader.IsEmpty ? stream.ContainerPrivateData : packetHeader;
+    if (!saved.IsEmpty) {
+      if (saved.Length != 1 || saved.Span[0] >> 4 != format)
+        throw new NotSupportedException("HDS audio container header does not match the declared SoundFormat.");
+      return saved.Span[0];
+    }
+    if (format is not (1 or 2 or 3 or 4 or 5 or 6 or 7 or 8 or 11 or 14))
+      throw new NotSupportedException($"HDS SoundFormat {format} requires its original header for opaque packet copy.");
+    if (stream.Channels is not (1 or 2) || format == 3 && stream.BitsPerSample is not (8 or 16))
+      throw new NotSupportedException("HDS original audio header needs a representable channel count and PCM sample size.");
+
+    var rate = stream.SampleRate switch {
+      5512 or 5513 => 0,
+      11025 => 1,
+      22050 => 2,
+      44100 => 3,
+      _ => -1,
+    };
+    if (format is 4 or 5 or 11 or 14) {
+      var expectedRate = format is 4 or 11 ? 16000 : 8000;
+      if (stream.SampleRate != expectedRate || stream.Channels != 1)
+        throw new NotSupportedException($"HDS SoundFormat {format} requires mono {expectedRate} Hz.");
+      rate = 0;
+    }
+    if (rate < 0)
+      throw new NotSupportedException($"HDS SoundFormat {format} cannot signal {stream.SampleRate} Hz without an original header.");
+    var size = format == 3 && stream.BitsPerSample == 8 ? 0 : 2;
+    return (byte)(format << 4 | rate << 2 | size | (stream.Channels - 1));
   }
 }

@@ -440,7 +440,19 @@ public static class MatroskaReader {
     if (codecId != _VFW_CODEC_ID || codecPrivate.Length < _BITMAP_INFO_HEADER_SIZE)
       return CodecTag.None;
 
-    return new(BinaryPrimitives.ReadUInt32LittleEndian(codecPrivate.Span.Slice(_BITMAP_COMPRESSION_AT, 4)));
+    var compression = BinaryPrimitives.ReadUInt32LittleEndian(codecPrivate.Span.Slice(_BITMAP_COMPRESSION_AT, 4));
+    // Motion Pixels uses the first two bytes as coding flags, not a FourCC.
+    // Matroska carries the complete BITMAPINFOHEADER but no AVI stream handler, so the flags
+    // themselves have to tell the two apart: no Motion Pixels flag lives in bits 4-6 of the low
+    // byte, while every printable first FourCC character (0x20-0x7E) sets bit 5 or 6. Without that
+    // check a genuine code such as `vvi1` would be renamed MVI1.
+    if ((compression & 0x70) != 0)
+      return new(compression);
+    return (compression >> 16) switch {
+      0x3169 => CodecTag.FromCharacters("MVI1"),
+      0x3269 => CodecTag.FromCharacters("MVI2"),
+      _ => new(compression),
+    };
   }
 
   /// <summary>Recognises a complete QuickTime visual sample description, not its compressed payload.</summary>

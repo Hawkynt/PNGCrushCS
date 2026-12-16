@@ -223,6 +223,8 @@ public static class RealMediaReader {
     public int Width;
     public int Height;
     public int BitsPerPixel;
+    public int SampleRate;
+    public int Channels;
     public Rational FrameRate = Rational.Unknown;
     public ReadOnlyMemory<byte> Private;
 
@@ -235,6 +237,8 @@ public static class RealMediaReader {
       Width = this.Width,
       Height = this.Height,
       BitsPerPixel = this.BitsPerPixel,
+      SampleRate = this.SampleRate,
+      Channels = this.Channels,
       CodecPrivateData = this.Private,
       Name = this.Name,
     };
@@ -307,6 +311,24 @@ public static class RealMediaReader {
     drafts.Add(draft);
   }
 
+  internal static MediaStreamInfo DescribeStream(
+    int index, string? name, string mimeType, ReadOnlyMemory<byte> description) {
+    var draft = new _Draft {
+      Name = name,
+      Kind = mimeType.Contains("realvideo", StringComparison.OrdinalIgnoreCase) ? MediaStreamKind.Video
+        : mimeType.Contains("realaudio", StringComparison.OrdinalIgnoreCase) ? MediaStreamKind.Audio
+        : mimeType.Contains("realtext", StringComparison.OrdinalIgnoreCase) ? MediaStreamKind.Subtitle
+        : MediaStreamKind.Data,
+    };
+    if (draft.Kind == MediaStreamKind.Video)
+      _DescribeVideo(description, draft);
+    else if (draft.Kind == MediaStreamKind.Audio)
+      _DescribeAudio(description, draft);
+    else
+      draft.Private = description;
+    return draft.ToStreamInfo(index);
+  }
+
   /// <summary>
   /// Reads a video stream's description.
   /// </summary>
@@ -347,6 +369,19 @@ public static class RealMediaReader {
       return;
 
     var version = BinaryPrimitives.ReadUInt16BigEndian(span[4..]);
+    if (version == 3) {
+      draft.Codec = CodecTag.FromCharacters("lpcJ");
+      draft.SampleRate = 8000;
+      draft.Channels = 1;
+      return;
+    }
+
+    var rateAt = version switch { 4 => 48, 5 => 54, _ => -1 };
+    if (rateAt >= 0 && span.Length >= rateAt + 8) {
+      draft.SampleRate = BinaryPrimitives.ReadUInt16BigEndian(span[rateAt..]);
+      draft.Channels = BinaryPrimitives.ReadUInt16BigEndian(span[(rateAt + 6)..]);
+    }
+
     var at = version switch {
       4 => _AUDIO_V4_CODEC,
       5 => _AUDIO_V5_CODEC,

@@ -21,6 +21,7 @@ namespace Hawkynt.FileFormats.Video;
 public static class VideoFormatRegistry {
 
   private const int _HEADER_READ_SIZE = 4096;
+  private const int _MAX_EXTENDED_PROBE = 1024 * 1024;
 
   private static readonly Dictionary<VideoFormat, VideoFormatEntry> _byFormat = new();
   private static readonly Dictionary<string, List<VideoFormat>> _candidatesByExtension = new(StringComparer.OrdinalIgnoreCase);
@@ -29,6 +30,8 @@ public static class VideoFormatRegistry {
   private static readonly List<VideoCodecEncoderEntry> _encoders = [];
   private static readonly List<(VideoCodecEncoderEntry Entry, Func<MediaStreamInfo, bool> Accepts)> _encoderRoutes = [];
   private static VideoFormatEntry[] _detectionOrder = [];
+  private static VideoFormatEntry[] _extendedProbes = [];
+  private static int _extendedProbeLength;
 
   static VideoFormatRegistry() => VideoFormatRegistration.Initialize();
 
@@ -66,11 +69,29 @@ public static class VideoFormatRegistry {
   }
 
   /// <summary>Sorts the containers into the order detection tries them. Called once, after registration.</summary>
-  internal static void BuildDetectionOrder()
-    => _detectionOrder = _byFormat.Values
+  internal static void BuildDetectionOrder() {
+    _detectionOrder = _byFormat.Values
       .OrderBy(e => e.DetectionPriority)
       .ThenBy(e => e.Format.ToString(), StringComparer.Ordinal)
       .ToArray();
+    _extendedProbes = _detectionOrder
+      .Where(static e => e.MatchesExtendedProbe != null && e.ExtendedProbeLength is > _HEADER_READ_SIZE and <= _MAX_EXTENDED_PROBE)
+      .ToArray();
+    _extendedProbeLength = _extendedProbes.Length == 0 ? 0 : _extendedProbes.Max(static e => e.ExtendedProbeLength);
+  }
+
+  /// <summary>
+  /// The containers that declined to decide on the ordinary header but read a longer probe, asked in
+  /// detection order once everything else has said the bytes are nothing it knows.
+  /// </summary>
+  private static VideoFormat _DetectExtended(ReadOnlyMemory<byte> probe, long length) {
+    foreach (var entry in _extendedProbes)
+      if (probe.Length >= entry.ExtendedProbeLength
+          && entry.MatchesExtendedProbe!(probe[..entry.ExtendedProbeLength], length))
+        return entry.Format;
+
+    return VideoFormat.Unknown;
+  }
 
   // ============================================================================================
   // Lookup
@@ -138,8 +159,8 @@ public static class VideoFormatRegistry {
     var format = Detect(file);
     if (format == VideoFormat.Unknown)
       foreach (var candidate in ByExtension(file.Extension)) {
-        if (candidate == VideoFormat.LuoDat)
-          continue; // .dat is generic; only the full signature identifies Luo DAT.
+        if (candidate is VideoFormat.LuoDat or VideoFormat.Interspective)
+          continue; // .dat is generic; only structure identifies these containers.
         format = candidate;
         break;
       }
@@ -187,8 +208,8 @@ public static class VideoFormatRegistry {
   /// By the bytes only. An extension is a hint a person typed and a container that went by it would
   /// be wrong about every file that was renamed; the signature is what the writer actually wrote.
   /// <para/>
-  /// Callers hand whole files to this, so only the head of what arrives is looked at and none of it
-  /// is copied. Every signature this can decide on lives in the first few bytes.
+  /// Callers hand whole files to this. Most signatures are in the first few bytes; Filmstrip has a
+  /// trailer and SMV follows WAVE audio. None of the input is copied.
   /// </remarks>
   public static VideoFormat Detect(ReadOnlyMemory<byte> data) {
     // CR3 stills share the Canon brand with CRM; the generic MP4 probe
@@ -200,13 +221,25 @@ public static class VideoFormatRegistry {
     if (FileFormat.LuoDat.LuoDatContainer.MatchesSignature(data.Span) == true)
       return VideoFormat.LuoDat;
 
+    // SMV's video header follows the WAVE audio, potentially megabytes beyond the sniff window.
+    if (FileFormat.Smv.SmvContainer.MatchesSignature(data.Span) == true)
+      return VideoFormat.Smv;
+
+    // Jack Orlando AVX's FLX marker follows a fixed audio preamble.
+    if (FileFormat.Avx.AvxContainer.MatchesSignature(data.Span) == true)
+      return VideoFormat.Avx;
+
     var header = data.Length > _HEADER_READ_SIZE ? data[.._HEADER_READ_SIZE] : data;
 
     foreach (var entry in _detectionOrder) {
+      // CD+G has only a weak packet pattern; check it after strong headers and trailers.
+      if (entry.Format == VideoFormat.Cdg)
+        continue;
       if (entry.MatchesSignature != null) {
         // The container's own opinion outranks the attribute: RIFF alone does not tell an AVI from a
         // WAVE or a WebP, and only the container knows which further bytes decide it.
-        var verdict = entry.MatchesSignature(entry.Format == VideoFormat.Braw ? data : header);
+        // Creative CMV decides on bytes behind its WAVE, which may lie beyond the probe window.
+        var verdict = entry.MatchesSignature(entry.Format is VideoFormat.Braw or VideoFormat.Xanth or VideoFormat.Interspective or VideoFormat.CreativeCmv ? data : header);
         if (verdict == true)
           return entry.Format;
         if (verdict == false)
@@ -228,10 +261,21 @@ public static class VideoFormatRegistry {
           data.Length))
       return VideoFormat.Filmstrip;
 
-    return VideoFormat.Unknown;
+    // Data East's record signature is beyond the usual 4 KiB probe and some variants are heuristic.
+    if (FileFormat.DataEastSegaCd.DataEastSegaCdContainer.MatchesFile(data.Span, data.Length))
+      return VideoFormat.DataEastSegaCd;
+
+    if (FileFormat.Cdg.CdgContainer.MatchesSignature(data.Span) == true)
+      return VideoFormat.Cdg;
+
+    var extended = _DetectExtended(data, data.Length);
+    if (extended != VideoFormat.Unknown)
+      return extended;
+
+    return FileFormat.Haf.HafContainer.MatchesFile(data.Span) ? VideoFormat.Haf : VideoFormat.Unknown;
   }
 
-  /// <summary>Identifies the container a file belongs to, reading only its head (and trailer when needed).</summary>
+  /// <summary>Identifies the container a file belongs to, reading its head (and trailer, SMV chunk headers or HAF structure when needed).</summary>
   public static VideoFormat Detect(FileInfo file) {
     ArgumentNullException.ThrowIfNull(file);
     if (!file.Exists)
@@ -248,7 +292,12 @@ public static class VideoFormatRegistry {
       Array.Resize(ref header, FileFormat.LuoDat.LuoDatContainer.ProbeSize);
       stream.ReadExactly(header.AsSpan(prefixLength));
     }
+    if (FileFormat.Avx.AvxContainer.MatchesFile(stream, header))
+      return VideoFormat.Avx;
+
     var detected = Detect(header);
+    if (detected == VideoFormat.Cdg)
+      detected = VideoFormat.Unknown; // The prefix alone cannot establish the full packet pattern.
     // BRAW is a specialised QuickTime container whose distinguishing sample description
     // may follow an arbitrarily large media atom. Seek over the payload, not through it.
     if (detected is VideoFormat.Mp4 or VideoFormat.Unknown
@@ -258,6 +307,35 @@ public static class VideoFormatRegistry {
     if (detected != VideoFormat.Unknown)
       return detected;
 
+    if (FileFormat.Smv.SmvContainer.MatchesFile(stream))
+      return VideoFormat.Smv;
+
+    // PIC has no magic; its first DCL header can follow a long index and palette.
+    if (stream.Length > _HEADER_READ_SIZE && FileFormat.Xanth.XanthContainer.MatchesFile(stream))
+      return VideoFormat.Xanth;
+
+    // A signatureless Interspective animation needs its first complete intra picture.
+    // Its 16-bit size bounds this extra probe; unrelated DAT files never use extension fallback.
+    if (FileFormat.Interspective.InterspectiveContainer.HasHeader(header)
+        && stream.Length > header.Length) {
+      var prefixLength = header.Length;
+      Array.Resize(ref header, (int)Math.Min(stream.Length, FileFormat.Interspective.InterspectiveContainer.MaximumProbeSize));
+      stream.Position = prefixLength;
+      stream.ReadExactly(header.AsSpan(prefixLength));
+      if (FileFormat.Interspective.InterspectiveContainer.MatchesSignature(header) == true)
+        return VideoFormat.Interspective;
+    }
+
+    // Creative CMV's signature follows its complete WAVE; seek to it rather than reading the audio.
+    if (FileFormat.CreativeCmv.CreativeCmvContainer.TryGetVideoOffset(header, out var videoAt)
+        && videoAt <= stream.Length - 9) {
+      Span<byte> signature = stackalloc byte[9];
+      stream.Seek(videoAt, SeekOrigin.Begin);
+      stream.ReadExactly(signature);
+      if (FileFormat.CreativeCmv.CreativeCmvContainer.HasVideoSignature(signature))
+        return VideoFormat.CreativeCmv;
+    }
+
     if (stream.Length > _HEADER_READ_SIZE && stream.CanSeek) {
       Span<byte> trailer = stackalloc byte[FileFormat.Filmstrip.FilmstripContainer.TrailerLength];
       stream.Seek(-FileFormat.Filmstrip.FilmstripContainer.TrailerLength, SeekOrigin.End);
@@ -266,7 +344,31 @@ public static class VideoFormatRegistry {
         return VideoFormat.Filmstrip;
     }
 
-    return VideoFormat.Unknown;
+    if (stream.Length >= 0x5000) {
+      var record = new byte[(int)Math.Min(FileFormat.DataEastSegaCd.DataEastSegaCdContainer.MaximumRecordSize, stream.Length)];
+      stream.Seek(0, SeekOrigin.Begin);
+      stream.ReadExactly(record);
+      if (FileFormat.DataEastSegaCd.DataEastSegaCdContainer.MatchesFile(record, stream.Length))
+        return VideoFormat.DataEastSegaCd;
+    }
+
+    if (FileFormat.Cdg.CdgContainer.MatchesSignature(header) != false
+        && (FileFormat.Cdg.CdgContainer.MatchesSignature(header) == true || file.Extension.Equals(".cdg", StringComparison.OrdinalIgnoreCase))
+        && FileFormat.Cdg.CdgContainer.MatchesFile(stream))
+      return VideoFormat.Cdg;
+
+    if (_extendedProbeLength > 0 && stream.Length > _HEADER_READ_SIZE && stream.CanSeek) {
+      var probe = new byte[(int)Math.Min(_extendedProbeLength, stream.Length)];
+      stream.Position = 0;
+      stream.ReadExactly(probe);
+      var extended = _DetectExtended(probe, stream.Length);
+      if (extended != VideoFormat.Unknown)
+        return extended;
+    }
+
+    return string.Equals(file.Extension, ".haf", StringComparison.OrdinalIgnoreCase)
+        && FileFormat.Haf.HafContainer.MatchesFile(File.ReadAllBytes(file.FullName))
+      ? VideoFormat.Haf : VideoFormat.Unknown;
   }
 
   // ============================================================================================
@@ -338,6 +440,11 @@ public static class VideoFormatRegistry {
         "DPS Perception (CFCC) picture decoding is unsupported: AVI packets may reference external media, "
         + "and the proprietary picture coding is undocumented.");
 
+    if (_IsSirfReference(stream))
+      throw new NotSupportedException(
+        $"Stream {stream.Index} is coded as Softimage AVI Reference Codec (SIRF); "
+        + "the proprietary reference records and external reference media are not supported.");
+
     // Keep the container's textual identifier, but also name the actual codec when a wrapper
     // such as V_MS/VFW/FOURCC carries a separate FourCC.
     var named = (stream.CodecId, stream.Codec) switch {
@@ -391,6 +498,11 @@ public static class VideoFormatRegistry {
       throw new NotSupportedException(
         "DPS Perception (CFCC) picture encoding is unsupported: the proprietary picture and reference coding is undocumented.");
 
+    if (_IsSirfReference(stream))
+      throw new NotSupportedException(
+        $"Stream {stream.Index} asks to be written as Softimage AVI Reference Codec (SIRF); "
+        + "writing its proprietary composition records and reference media is not supported.");
+
     throw new NotSupportedException(
       $"Stream {stream.Index} asks to be written as '{stream.Codec}' (0x{stream.Codec.Value:X8}), "
       + $"which no registered encoder writes. Encoders present: {string.Join(", ", _encoders.Select(e => $"{e.CodecName} ('{e.Codec}')"))}.");
@@ -398,6 +510,12 @@ public static class VideoFormatRegistry {
 
   private static bool _IsDpsPerception(MediaStreamInfo stream)
     => stream.Kind == MediaStreamKind.Video && stream.Codec.EqualsIgnoringCase(CodecTag.FromCharacters("CFCC"));
+
+  // SIRF is a reference format, not a raster codec: each packet of the one public sample is the
+  // UNC path of a media file on the Avid DS workstation that wrote it. Saying so beats the generic
+  // "no decoder" message, which would suggest a codec that could be added.
+  private static bool _IsSirfReference(MediaStreamInfo stream)
+    => stream.Kind == MediaStreamKind.Video && stream.Codec.EqualsIgnoringCase(CodecTag.FromCharacters("SIRF"));
 
   private static VideoCodecEncoderEntry? _EncoderFor(MediaStreamInfo stream) {
     foreach (var (entry, accepts) in _encoderRoutes)
@@ -442,6 +560,23 @@ public static class VideoFormatRegistry {
   }
 
 
+  /// <summary>The container an opened file belongs to, by its bytes and — failing that — its name.</summary>
+  /// <remarks>
+  /// The choice every by-file read of this registry makes. Where several containers claim
+  /// <paramref name="extension"/>, those whose magic is provably absent are skipped and the first
+  /// whose reader accepts the bytes wins, so a signatureless format is not lost to a neighbour that
+  /// merely sorts ahead of it.
+  /// </remarks>
+  /// <returns>The container, or <see cref="VideoFormat.Unknown"/> when neither the bytes nor the name identify one.</returns>
+  public static VideoFormat Detect(byte[] data, string extension) {
+    ArgumentNullException.ThrowIfNull(extension);
+    try {
+      return _Entry(data, extension).Format;
+    } catch (InvalidDataException) {
+      return VideoFormat.Unknown;
+    }
+  }
+
   /// <summary>Picks the container an opened file belongs to, by its bytes and — failing that — its name.</summary>
   /// <remarks>
   /// The bytes come first because they are what the writer wrote. The name is consulted only for
@@ -456,13 +591,57 @@ public static class VideoFormatRegistry {
     if (_byFormat.TryGetValue(format, out var entry))
       return entry;
 
-    if (extension != null)
-      foreach (var candidate in ByExtension(extension))
-        if (candidate != VideoFormat.LuoDat && _byFormat.TryGetValue(candidate, out var byName))
-          return byName;
+    if (extension != null) {
+      // Several containers can share an extension (.mov is QuickTime and three game formats). Skip
+      // those whose declared magic is provably absent, then take the first whose reader accepts the
+      // bytes; if none does, the first plausible one is returned so its own error explains why.
+      var plausible = new List<VideoFormatEntry>();
+      VideoFormatEntry? first = null;
+      foreach (var candidate in ByExtension(extension)) {
+        if (candidate is VideoFormat.LuoDat or VideoFormat.Interspective || !_byFormat.TryGetValue(candidate, out var byName))
+          continue;
+        first ??= byName;
+        if (!_LacksItsMagic(byName, data))
+          plausible.Add(byName);
+      }
+
+      if (plausible.Count > 1)
+        foreach (var candidate in plausible)
+          try {
+            candidate.ReadStreams(data);
+            return candidate;
+          } catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or ArgumentException
+            or IndexOutOfRangeException or OverflowException or EndOfStreamException) {
+            // Not this one; try the next container that claims the extension.
+          }
+
+      if (plausible.Count > 0)
+        return plausible[0];
+      if (first != null)
+        return first;
+    }
 
     throw new InvalidDataException(
       "The data does not begin with any container signature this library recognises"
       + (extension == null ? "." : $", and nothing registered claims '{extension}'."));
+  }
+
+  /// <summary>Whether a container declares fixed magic bytes and the data, long enough to show them, carries none.</summary>
+  /// <remarks>
+  /// Two containers may share an extension. Intelligent Games MOV and QuickTime both claim
+  /// <c>.mov</c>, and a QuickTime file opening with a <c>free</c> box is reached by its name alone.
+  /// The candidates come in registration order, so the game format would otherwise take every such
+  /// file and refuse it, although the bytes already prove it is not one.
+  /// </remarks>
+  private static bool _LacksItsMagic(VideoFormatEntry entry, ReadOnlySpan<byte> data) {
+    if (entry.MagicSignatures.Length == 0)
+      return false;
+
+    foreach (var magic in entry.MagicSignatures)
+      if (data.Length < magic.MinHeaderLength
+          || data.Slice(magic.Offset, magic.Signature.Length).SequenceEqual(magic.Signature))
+        return false;
+
+    return true;
   }
 }

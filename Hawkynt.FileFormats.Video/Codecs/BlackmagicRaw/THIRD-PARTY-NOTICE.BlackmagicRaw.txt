@@ -1,0 +1,23 @@
+Blackmagic RAW decoder and bitstream tables
+
+Copyright (c) 2019 Paul B Mahol
+Copyright (c) 2025 Lynne
+Copyright (c) 2026 Laurent Chicoine
+
+Derived from the FFmpeg decoder proposal of 15 April 2025:
+https://ffmpeg.org/pipermail/ffmpeg-devel/2025-April/342224.html
+
+and braw-pack internal/core/codec.go, planes.go and tables.go:
+https://github.com/yratof/braw-pack
+
+Both sources grant the GNU Lesser General Public License, version 2.1
+or (at your option) any later version. This managed adaptation is
+distributed under the repository's LGPL-3.0-or-later terms.
+https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
+
+The software is distributed in the hope that it will be useful, but
+WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
+or FITNESS FOR A PARTICULAR PURPOSE.
+
+Librempeg's GPL decoder was inspected as a prospective independent oracle,
+not translated or incorporated.

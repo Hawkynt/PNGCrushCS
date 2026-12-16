@@ -241,6 +241,14 @@ public enum ConformanceOracle {
   FontTools,
   /// <summary>Binomial's Basis Universal command-line codec, <c>basisu</c>.</summary>
   Basisu,
+  /// <summary>librempeg's DNxUncompressed decoder, run through the small harness committed beside
+  /// the DNxUncompressed tests; the installed FFmpeg lists the codec without a decoder.</summary>
+  Librempeg,
+
+  /// <summary>yt-dlp's native Adobe HDS (F4M) downloader, exercised with local manifests.</summary>
+  YtDlp,
+  /// <summary>MotionCam's independent reference decoder for camera RAW recordings.</summary>
+  MotionCam,
 }
 
 /// <summary>Display names and home pages for <see cref="ConformanceOracle"/>.</summary>
@@ -266,6 +274,7 @@ public static class ConformanceOracles {
     ConformanceOracle.AvifDec => "avifdec",
     ConformanceOracle.FFmpeg => "ffmpeg",
     ConformanceOracle.VidvoxHap => "Vidvox Hap + bcdec",
+    ConformanceOracle.MotionCam => "MotionCam decoder",
     ConformanceOracle.ExifTool => "ExifTool",
     ConformanceOracle.PyEmbroidery => "pyembroidery",
     ConformanceOracle.LibreOffice => "LibreOffice",
@@ -329,6 +338,8 @@ public static class ConformanceOracles {
     ConformanceOracle.MediaConch => "MediaConch",
     ConformanceOracle.FontTools => "fontTools",
     ConformanceOracle.Basisu => "basisu",
+    ConformanceOracle.Librempeg => "librempeg",
+    ConformanceOracle.YtDlp => "yt-dlp",
     _ => oracle.ToString(),
   };
 
@@ -348,6 +359,7 @@ public static class ConformanceOracles {
     ConformanceOracle.AvifDec => "https://github.com/AOMediaCodec/libavif",
     ConformanceOracle.FFmpeg => "https://ffmpeg.org/",
     ConformanceOracle.VidvoxHap => "https://github.com/Vidvox/hap",
+    ConformanceOracle.MotionCam => "https://github.com/mirsadm/motioncam-decoder",
     ConformanceOracle.ExifTool => "https://exiftool.org/",
     ConformanceOracle.PyEmbroidery => "https://github.com/EmbroidePy/pyembroidery",
     ConformanceOracle.LibreOffice => "https://www.libreoffice.org/",
@@ -411,6 +423,8 @@ public static class ConformanceOracles {
     ConformanceOracle.MediaConch => "https://mediaarea.net/MediaConch",
     ConformanceOracle.FontTools => "https://github.com/fonttools/fonttools",
     ConformanceOracle.Basisu => "https://github.com/BinomialLLC/basis_universal",
+    ConformanceOracle.Librempeg => "https://github.com/librempeg/librempeg",
+    ConformanceOracle.YtDlp => "https://github.com/yt-dlp/yt-dlp",
     _ => null,
   };
 }

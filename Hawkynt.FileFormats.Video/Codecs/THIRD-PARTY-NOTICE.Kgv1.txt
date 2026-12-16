@@ -1,0 +1,14 @@
+Kega Game Video decoder adapted from FFmpeg libavcodec/kgv1dec.c
+https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/kgv1dec.c
+Copyright (c) 2010 Daniel Verkamp
+
+FFmpeg is free software; you can redistribute it and/or modify it under the terms
+of the GNU Lesser General Public License as published by the Free Software
+Foundation; either version 2.1 of the License, or (at your option) any later
+version.
+
+FFmpeg is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See the GNU Lesser General Public License for more details.
+
+The managed adaptation is distributed under LGPL-3.0-or-later with the package.

@@ -120,10 +120,12 @@ public static class FlvReader {
     return _Parse(data.ToArray());
   }
 
-  private static FlvContainer _Parse(byte[] data) => FromEmbeddedFlv(data, 0);
+  internal static FlvContainer FromHdsBytes(byte[] data) => _Parse(data, includeTimedData: true);
+
+  private static FlvContainer _Parse(byte[] data, bool includeTimedData = false) => FromEmbeddedFlv(data, 0, includeTimedData);
 
   // KUX stores the FLV header later in the file but keeps the tag offset absolute.
-  internal static FlvContainer FromEmbeddedFlv(byte[] data, int headerOffset) {
+  internal static FlvContainer FromEmbeddedFlv(byte[] data, int headerOffset, bool includeTimedData = false) {
     if (headerOffset < 0 || headerOffset > data.Length - _HEADER_SIZE)
       throw new InvalidDataException("Data is too small to be a valid FLV file.");
 
@@ -145,7 +147,7 @@ public static class FlvReader {
     var file = new ReadOnlyMemory<byte>(data);
     var firstTag = (int)declaredOffset;
     var recover = headerOffset != 0;
-    var (streams, metadata, audio, video) = _Describe(file, firstTag, recover);
+    var (streams, metadata, audio, video, script) = _Describe(file, firstTag, recover, includeTimedData);
 
     return new() {
       File = file,
@@ -155,6 +157,8 @@ public static class FlvReader {
       FileMetadata = metadata,
       AudioStream = audio,
       VideoStream = video,
+      DataStream = script,
+      PreserveAudioHeaders = includeTimedData,
     };
   }
 
@@ -169,6 +173,7 @@ public static class FlvReader {
     public MediaStreamKind Kind;
     public int Code = -1;
     public ReadOnlyMemory<byte> Configuration;
+    public ReadOnlyMemory<byte> AudioHeader;
   }
 
   /// <summary>
@@ -187,10 +192,10 @@ public static class FlvReader {
   /// no codec, and one whose flags forgot to mention its pictures would have every video tag belong
   /// to a stream nobody declared.
   /// </remarks>
-  private static (MediaStreamInfo[] Streams, VideoMetadata Metadata, int Audio, int Video) _Describe(
-    ReadOnlyMemory<byte> file, int firstTag, bool recover) {
+  private static (MediaStreamInfo[] Streams, VideoMetadata Metadata, int Audio, int Video, int Script) _Describe(
+    ReadOnlyMemory<byte> file, int firstTag, bool recover, bool includeTimedData) {
     var order = new List<_Draft>();
-    _Draft? audio = null, video = null;
+    _Draft? audio = null, video = null, script = null;
     Amf0Value? announced = null;
 
     foreach (var tag in FlvTagScanner.Walk(file, firstTag, recover)) {
@@ -202,7 +207,12 @@ public static class FlvReader {
 
       switch (tag.Type) {
         case FlvTagType.Script:
-          announced ??= _ReadScript(tag);
+          if (!includeTimedData || IsMetadata(tag.Data.Span))
+            announced ??= _ReadScript(tag);
+          else if (script == null) {
+            script = new() { Index = order.Count, Kind = MediaStreamKind.Data };
+            order.Add(script);
+          }
           break;
 
         case FlvTagType.Video:
@@ -223,9 +233,13 @@ public static class FlvReader {
 
     var streams = new MediaStreamInfo[order.Count];
     for (var i = 0; i < order.Count; ++i)
-      streams[i] = order[i].Kind == MediaStreamKind.Video ? _VideoStream(order[i], announced) : _AudioStream(order[i]);
+      streams[i] = order[i].Kind switch {
+        MediaStreamKind.Video => _VideoStream(order[i], announced),
+        MediaStreamKind.Audio => _AudioStream(order[i], includeTimedData, announced),
+        _ => new() { Index = i, Kind = MediaStreamKind.Data, Codec = CodecTag.FromCharacters("AMF0"), TimeBase = _TIME_BASE },
+      };
 
-    return (streams, _Metadata(announced, streams), audio?.Index ?? -1, video?.Index ?? -1);
+    return (streams, _Metadata(announced, streams), audio?.Index ?? -1, video?.Index ?? -1, script?.Index ?? -1);
   }
 
   private static void _NoteVideo(FlvTag tag, List<_Draft> order, ref _Draft? video) {
@@ -267,8 +281,10 @@ public static class FlvReader {
       order.Add(audio);
     }
 
-    if (audio.Code < 0)
+    if (audio.Code < 0) {
       audio.Code = payload[0] >> 4;
+      audio.AudioHeader = tag.Data[..1];
+    }
 
     // The AAC audio specific config, for the same reason the AVC one is taken: ffprobe reports it as
     // extradata and counts the packets from the tag after it.
@@ -299,25 +315,58 @@ public static class FlvReader {
     };
   }
 
-  private static MediaStreamInfo _AudioStream(_Draft draft)
-    => new() {
+  private static MediaStreamInfo _AudioStream(_Draft draft, bool hds, Amf0Value? metadata) {
+    var rate = 0;
+    var channels = 0;
+    var bits = 0;
+    if (hds && !draft.AudioHeader.IsEmpty) {
+      var header = draft.AudioHeader.Span[0];
+      if (draft.Code == _AAC_FORMAT) {
+        // AAC ignores the legacy rate/channel bits; use the manifest's stated geometry.
+        rate = _Whole(metadata?["audiosamplerate"]);
+        bits = _Whole(metadata?["audiosamplesize"]);
+        if (metadata?["stereo"] is { Kind: Amf0Kind.Boolean or Amf0Kind.Number } stereo)
+          channels = stereo.Number != 0 ? 2 : 1;
+      } else {
+        rate = draft.Code switch {
+          4 or 11 => 16000,
+          5 or 14 => 8000,
+          _ => 44100 >> (3 - ((header >> 2) & 3)),
+        };
+        channels = draft.Code is 4 or 5 or 11 ? 1 : (header & 1) + 1;
+        bits = draft.Code is 0 or 3 && (header & 2) == 0 ? 8 : 16;
+      }
+    }
+    return new() {
       Index = draft.Index,
       Kind = MediaStreamKind.Audio,
       Codec = _AudioCodec(draft.Code),
       Handler = draft.Code < 0 ? CodecTag.None : new((uint)draft.Code),
       TimeBase = _TIME_BASE,
+      SampleRate = rate,
+      Channels = channels,
+      BitsPerSample = bits,
       CodecPrivateData = draft.Configuration,
+      ContainerPrivateData = hds && draft.Code != _AAC_FORMAT ? draft.AudioHeader : ReadOnlyMemory<byte>.Empty,
     };
+  }
 
   // ------------------------------------------------------------------------------------------
   // Packets
   // ------------------------------------------------------------------------------------------
 
   /// <summary>Walks the packets of a container, optionally of one stream only.</summary>
-  internal static IEnumerable<CodedPacket> Walk(FlvContainer container, int? onlyStream) {
-    foreach (var tag in FlvTagScanner.Walk(container.File, container.FirstTagOffset, container.RecoverDamagedTags)) {
-      if (tag.Type == FlvTagType.Script)
+  internal static IEnumerable<CodedPacket> Walk(FlvContainer container, int? onlyStream, int? firstTagOffset = null) {
+    foreach (var tag in FlvTagScanner.Walk(container.File, firstTagOffset ?? container.FirstTagOffset, container.RecoverDamagedTags)) {
+      if (tag.Type == FlvTagType.Script) {
+        if (container.DataStream >= 0 && (onlyStream == null || onlyStream == container.DataStream)
+            && !IsMetadata(tag.Data.Span)) {
+          if (tag.Filtered)
+            throw new NotSupportedException("Filtered HDS AMF0 script tag.");
+          yield return new(container.DataStream, tag.Data, tag.Timestamp, tag.Timestamp, IsKeyFrame: true);
+        }
         continue;
+      }
 
       // A payload behind a filter header is not the codec's bytes: it is the filter's, and what the
       // filter did to them is stated in a header this reader does not read. Handing it out as a
@@ -335,12 +384,12 @@ public static class FlvReader {
       if (index < 0 || (onlyStream != null && index != onlyStream))
         continue;
 
-      if (_TryPacket(tag, index, out var packet))
+      if (_TryPacket(tag, index, container.PreserveAudioHeaders, out var packet))
         yield return packet;
     }
   }
 
-  private static bool _TryPacket(FlvTag tag, int index, out CodedPacket packet) {
+  private static bool _TryPacket(FlvTag tag, int index, bool preserveAudioHeaders, out CodedPacket packet) {
     packet = default;
 
     var payload = tag.Data.Span;
@@ -398,7 +447,8 @@ public static class FlvReader {
         return false;
 
       start = _AAC_PREFIX;
-    }
+    } else if (preserveAudioHeaders)
+      containerPrivate = tag.Data[..1];
 
     // A tag holding its header and nothing else carries no coded bytes. ffprobe does not invent a
     // packet for one, and neither does the AVI reader for a zero-length chunk.
@@ -430,6 +480,11 @@ public static class FlvReader {
   /// film rather than statements about the file, and there is nowhere in
   /// <see cref="VideoMetadata"/> for a thing that happens at a time.
   /// </remarks>
+  internal static bool IsMetadata(ReadOnlySpan<byte> data) {
+    var at = 0;
+    return Amf0Reader.TryReadValue(data, ref at, out var name) && name.Kind == Amf0Kind.String && name.Text == "onMetaData";
+  }
+
   private static Amf0Value? _ReadScript(FlvTag tag) {
     var data = tag.Data.Span;
     var at = 0;
@@ -617,7 +672,7 @@ public static class FlvReader {
   /// other reader would ever produce; the number is reported instead and stays readable in
   /// <see cref="MediaStreamInfo.Handler"/> either way.
   /// </remarks>
-  private static CodecTag _AudioCodec(int code)
+  internal static CodecTag _AudioCodec(int code)
     => code switch {
       2 or 14 => CodecTag.FromCharacters(".mp3"),
       3 => CodecTag.FromCharacters("sowt"),

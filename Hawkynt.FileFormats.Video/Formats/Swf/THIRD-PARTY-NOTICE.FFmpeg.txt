@@ -1,0 +1,7 @@
+SWF container tag handling references FFmpeg libavformat/swfdec.c and swfenc.c.
+Copyright (c) 2000 Fabrice Bellard
+Copyright (c) 2003 Tinic Uro
+License: LGPL-2.1-or-later; see https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
+Sources: https://ffmpeg.org/doxygen/trunk/swfdec_8c_source.html
+https://ffmpeg.org/doxygen/trunk/swfenc_8c_source.html
+Adobe SWF File Format Specification v19 is the normative layout reference.

@@ -15,6 +15,12 @@ public interface IVideoPacketEncoder {
   /// <summary>Offers one picture to the encoder and takes the packet that falls out of it, if one does.</summary>
   bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet);
 
+  /// <summary>Offers one picture and yields its available packets; codecs with multiple packets per picture may override.</summary>
+  IEnumerable<CodedPacket> EncodePackets(RawImage frame, long? presentationTimestamp) {
+    if (this.TryEncode(frame, presentationTimestamp, out var packet))
+      yield return packet;
+  }
+
   /// <summary>Takes the packets the encoder is still holding once the pictures have run out.</summary>
   IEnumerable<CodedPacket> Flush() => [];
 

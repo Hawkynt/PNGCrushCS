@@ -1,0 +1,9 @@
+Auravision AURA — shared Creative YUV decoding
+Reference: https://ffmpeg.org/doxygen/trunk/cyuv_8c_source.html
+FFmpeg libavcodec/cyuv.c, Copyright (C) 2003 The FFmpeg project; by Mike Melanson (melanson@pcisys.net).
+Distributed upstream under the GNU Lesser General Public License, version 2.1
+or (at your option) any later version, without warranty.
+The AURA table selection adapts that decoder; the shared packet walk already
+exists in this package. The encoder's quantisation policy is independently
+derived from the documented syntax. This adaptation is distributed under
+LGPL-3.0-or-later with the rest of the package.

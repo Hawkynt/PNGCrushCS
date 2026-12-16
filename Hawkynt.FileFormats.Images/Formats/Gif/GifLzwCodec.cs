@@ -434,7 +434,7 @@ internal static class GifLzwCodec {
   /// 1-byte LZW minimum code size first, then sub-blocks until a zero-length terminator. Returns
   /// the decoded indices (length should match the caller's expected pixel count; an oversize result
   /// is left intact and trimmed by the caller if necessary).</summary>
-  public static byte[] Decode(Stream input, int expectedPixelCount) {
+  public static byte[] Decode(Stream input, int expectedPixelCount, bool strict = false) {
     var minCodeSize = input.ReadByte();
     if (minCodeSize < 0) throw new EndOfStreamException("Missing LZW minimum code size.");
     if (minCodeSize < 2 || minCodeSize > 8)
@@ -451,7 +451,7 @@ internal static class GifLzwCodec {
       suffix[i] = (byte)i;
     }
 
-    var bitIn = new _BitReaderSubBlocks(input);
+    var bitIn = new _BitReaderSubBlocks(input, strict);
     var output = new List<byte>(Math.Max(expectedPixelCount, 64));
     Span<byte> stack = stackalloc byte[_MaxCodes];
 
@@ -459,6 +459,7 @@ internal static class GifLzwCodec {
     int prev = -1;
     int firstChar = 0;
     int nextCode = eoiCode + 1;
+    var ended = false;
 
     while (bitIn.TryRead(codeSize, out var code)) {
       if (code == clearCode) {
@@ -467,7 +468,10 @@ internal static class GifLzwCodec {
         prev = -1;
         continue;
       }
-      if (code == eoiCode) break;
+      if (code == eoiCode) {
+        ended = true;
+        break;
+      }
 
       int curCode;
       var stackTop = 0;
@@ -488,6 +492,8 @@ internal static class GifLzwCodec {
       }
       firstChar = stack[stackTop - 1];
 
+      if (strict && stackTop > expectedPixelCount - output.Count)
+        throw new InvalidDataException("LZW output exceeds the expected pixel count.");
       for (var i = stackTop - 1; i >= 0; --i) output.Add(stack[i]);
 
       if (prev >= 0 && nextCode < _MaxCodes) {
@@ -501,6 +507,8 @@ internal static class GifLzwCodec {
 
     // Drain any remaining sub-block bytes the bit reader hasn't consumed (rare but spec-legal).
     bitIn.SkipToBlockTerminator();
+    if (strict && (!ended || output.Count != expectedPixelCount))
+      throw new InvalidDataException("LZW stream lacks an end code or has the wrong pixel count.");
 
     return output.ToArray();
   }
@@ -556,6 +564,7 @@ internal static class GifLzwCodec {
   /// block (the terminator) is hit.</summary>
   private sealed class _BitReaderSubBlocks {
     private readonly Stream _input;
+    private readonly bool _strict;
     private readonly byte[] _block = new byte[255];
     private int _blockLen;
     private int _blockPos;
@@ -563,7 +572,10 @@ internal static class GifLzwCodec {
     private uint _bitBuffer;
     private int _bitCount;
 
-    public _BitReaderSubBlocks(Stream input) { this._input = input; }
+    public _BitReaderSubBlocks(Stream input, bool strict) {
+      this._input = input;
+      this._strict = strict;
+    }
 
     public bool TryRead(int bits, out int value) {
       while (this._bitCount < bits) {
@@ -584,6 +596,7 @@ internal static class GifLzwCodec {
       if (this._blockPos < this._blockLen) return true;
       if (this._finished) return false;
       var sizeByte = this._input.ReadByte();
+      if (sizeByte < 0 && this._strict) throw new EndOfStreamException("Missing LZW block terminator.");
       if (sizeByte <= 0) { this._finished = true; return false; }
       this._blockLen = sizeByte;
       this._blockPos = 0;
@@ -604,6 +617,7 @@ internal static class GifLzwCodec {
           this._blockPos = this._blockLen; // discard remaining bytes of this block
         } else {
           var sz = this._input.ReadByte();
+          if (sz < 0 && this._strict) throw new EndOfStreamException("Missing LZW block terminator.");
           if (sz <= 0) { this._finished = true; return; }
           for (var i = 0; i < sz; ++i)
             if (this._input.ReadByte() < 0) throw new EndOfStreamException();

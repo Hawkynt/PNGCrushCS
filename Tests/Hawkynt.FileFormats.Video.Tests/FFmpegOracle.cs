@@ -38,6 +38,34 @@ internal static class FFmpegOracle {
   }
 
   /// <summary>
+  /// Marks the calling test inconclusive when the FFmpeg build lacks a component the test needs,
+  /// such as a demuxer added in a later release than the one installed.
+  /// </summary>
+  /// <param name="kind"><c>demuxer</c>, <c>muxer</c>, <c>decoder</c> or <c>encoder</c>, as <c>ffmpeg -h</c> spells it.</param>
+  /// <param name="name">The component's FFmpeg name.</param>
+  /// <param name="option">An option the component must offer, without its dash, or null.</param>
+  public static void RequireComponent(string kind, string name, string? option = null) {
+    RequireAvailable();
+    var startInfo = new ProcessStartInfo(ExecutablePath!) {
+      RedirectStandardOutput = true,
+      RedirectStandardError = true,
+      UseShellExecute = false,
+    };
+    startInfo.ArgumentList.Add("-hide_banner");
+    startInfo.ArgumentList.Add("-h");
+    startInfo.ArgumentList.Add($"{kind}={name}");
+    using var process = Process.Start(startInfo)!;
+    var error = process.StandardError.ReadToEndAsync();
+    var help = process.StandardOutput.ReadToEnd() + error.Result;
+    process.WaitForExit(_TIMEOUT_MILLISECONDS);
+    var label = char.ToUpperInvariant(kind[0]) + kind[1..];
+    if (!help.Contains($"{label} {name} [", StringComparison.Ordinal))
+      Assert.Inconclusive($"this FFmpeg build has no {name} {kind}.");
+    if (option != null && !help.Contains($"-{option} ", StringComparison.Ordinal))
+      Assert.Inconclusive($"this FFmpeg build's {name} {kind} has no -{option} option.");
+  }
+
+  /// <summary>
   /// The words FFmpeg prints for <c>AVERROR_PATCHWELCOME</c>.
   /// </summary>
   /// <remarks>
@@ -252,7 +280,7 @@ internal static class FFmpegOracle {
   /// layout's stride: 4:2:2 planar is two bytes a pixel, ARGB four, RGB24 three.
   /// </remarks>
   public static (bool Decoded, string Output, byte[] Pictures) TryDecodePicturesAs(
-    string path, int width, int height, int expectedFrames, string pixelFormat, int frameBytes, string? inputFormat = null) {
+    string path, int width, int height, int expectedFrames, string pixelFormat, int frameBytes, string? inputFormat = null, string? inputCodec = null, bool limitToExpectedFrames = false) {
     var raw = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".raw");
 
     try {
@@ -268,8 +296,17 @@ internal static class FFmpegOracle {
         startInfo.ArgumentList.Add("-f");
         startInfo.ArgumentList.Add(inputFormat);
       }
+      if (!string.IsNullOrEmpty(inputCodec)) {
+        startInfo.ArgumentList.Add("-c:v");
+        startInfo.ArgumentList.Add(inputCodec);
+      }
+      foreach (var argument in new[] { "-i", path })
+        startInfo.ArgumentList.Add(argument);
+      if (limitToExpectedFrames) {
+        startInfo.ArgumentList.Add("-frames:v");
+        startInfo.ArgumentList.Add(expectedFrames.ToString(System.Globalization.CultureInfo.InvariantCulture));
+      }
       foreach (var argument in new[] {
-        "-i", path,
         // -fps_mode, not -vsync: the old spelling was removed in ffmpeg 7 and this machine runs 9, where
         // passing it aborts the whole command before a frame is read.
         "-map", "0:v:0", "-an", "-sn", "-dn", "-fps_mode", "passthrough",
@@ -337,8 +374,11 @@ internal static class FFmpegOracle {
   /// whose undamaged part is what is being compared; the complaint is returned as the output.</param>
   /// <param name="withoutSimd">Decode with FFmpeg's plain C routines (<c>-cpuflags 0</c>), for the rare decoder
   /// whose vector routine writes past a row into one already decoded.</param>
+  /// <param name="uncropped">Write the whole coded picture (<c>-apply_cropping 0</c>); FFmpeg otherwise cuts it
+  /// to the QuickTime clean aperture, which a codec reader does not apply.</param>
   public static (bool Decoded, string Output, byte[] Pictures) TryDecodeUnscaled(
-    string path, string pixelFormat, int? maxFrames = null, bool tolerateDiagnostics = false, bool withoutSimd = false) {
+    string path, string pixelFormat, int? maxFrames = null, bool tolerateDiagnostics = false, bool withoutSimd = false,
+    bool uncropped = false) {
     var raw = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".raw");
 
     try {
@@ -350,6 +390,10 @@ internal static class FFmpegOracle {
 
       if (withoutSimd) {
         startInfo.ArgumentList.Add("-cpuflags");
+        startInfo.ArgumentList.Add("0");
+      }
+      if (uncropped) {
+        startInfo.ArgumentList.Add("-apply_cropping");
         startInfo.ArgumentList.Add("0");
       }
       foreach (var argument in new[] {
@@ -439,7 +483,12 @@ internal static class FFmpegOracle {
                  || _IsMpjpegReachingTheEndOfItsFile(line)
                  || _IsNuvReachingTheEndOfItsFile(line)
                  || _IsPvaReachingTheEndOfItsFile(line)
+                 || _IsPmpReachingTheEndOfItsFile(line)
                  || _IsIdcinReachingTheEndOfItsFile(line)
+                 || _IsLmlm4ReachingTheEndOfItsFile(line)
+                 || _IsIv8ReachingTheEndOfItsFile(line)
+                 || (_IsFromDemuxer(line, "dsicin") && _IsDemuxerGivingUpAtTheEnd(line))
+                 || _IsJvReachingTheEndOfItsFile(line)
                  || (isFilmstrip && _IsFilmstripTrailerReadAsPacket(line));
       lastDropped = drop;
       if (!drop)
@@ -530,6 +579,23 @@ internal static class FFmpegOracle {
     => _IsFromDemuxer(line, "mpjpeg") && _IsDemuxerGivingUpAtTheEnd(line);
 
   /// <summary>
+  /// The EOF lines FFmpeg's LMLM4 demuxer prints on every valid file: <c>lmlm4_read_packet</c> reads a
+  /// header without testing <c>avio_feof</c>, so past the last record it sees a zero size, logs
+  /// <c>packet size 0 is invalid</c> and returns <c>AVERROR_INVALIDDATA</c> after every packet was read.
+  /// </summary>
+  private static bool _IsLmlm4ReachingTheEndOfItsFile(string line)
+    => _IsFromDemuxer(line, "lmlm4")
+       && (line.EndsWith("packet size 0 is invalid", StringComparison.Ordinal) || _IsDemuxerGivingUpAtTheEnd(line));
+
+  /// <summary>
+  /// The EOF line FFmpeg's IndigoVision 8000 demuxer prints on every valid file: <c>read_packet</c>
+  /// reads the next record header without testing <c>avio_feof</c>, finds a size below twelve past the
+  /// last record and returns <c>-1</c>, which the demux thread reports as <c>EPERM</c>.
+  /// </summary>
+  private static bool _IsIv8ReachingTheEndOfItsFile(string line)
+    => _IsFromDemuxer(line, "iv8") && line.EndsWith("Error during demuxing: Operation not permitted", StringComparison.Ordinal);
+
+  /// <summary>
   /// The EOF lines FFmpeg's TechnoTrend PVA demuxer prints on every valid file: <c>read_part_of_packet</c>
   /// reads <c>avio_rb16</c> without testing <c>avio_feof</c>, returning 0 (<c>invalid syncword</c>) and
   /// an error (<c>AVERROR(EIO)</c> in FFmpeg 8, <c>AVERROR_INVALIDDATA</c> in 9) at EOF after every video packet has been demuxed.
@@ -537,6 +603,23 @@ internal static class FFmpegOracle {
   private static bool _IsPvaReachingTheEndOfItsFile(string line)
     => _IsFromDemuxer(line, "pva")
        && (line.EndsWith("invalid syncword", StringComparison.Ordinal) || _IsDemuxerGivingUpAtTheEnd(line));
+
+  /// <summary>
+  /// The EOF line FFmpeg's PMP demuxer prints on every valid file, the two public PSP films included:
+  /// <c>pmp_packet</c> tests <c>avio_feof</c> before the read that would set it, so after the last
+  /// group <c>avio_r8</c> returns 0 and it reports <c>No audio packets.</c> with <c>AVERROR_INVALIDDATA</c>.
+  /// </summary>
+  private static bool _IsPmpReachingTheEndOfItsFile(string line)
+    => _IsFromDemuxer(line, "pmp")
+       && (line.EndsWith("No audio packets.", StringComparison.Ordinal) || _IsDemuxerGivingUpAtTheEnd(line));
+
+  /// <summary>
+  /// The EOF line FFmpeg's Bitmap Brothers JV demuxer prints on every valid file: <c>read_packet</c>
+  /// leaves its loop once the last index slot is consumed and reports <c>AVERROR_INVALIDDATA</c>
+  /// unless <c>eof_reached</c> is set, which reading the final chunk exactly up to the end never does.
+  /// </summary>
+  private static bool _IsJvReachingTheEndOfItsFile(string line)
+    => _IsFromDemuxer(line, "jv") && _IsDemuxerGivingUpAtTheEnd(line);
 
   /// <summary>Whether a line was logged by the named demuxer, in either FFmpeg's 8 or 9 spelling.</summary>
   /// <remarks>

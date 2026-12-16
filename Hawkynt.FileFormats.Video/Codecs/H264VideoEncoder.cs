@@ -214,6 +214,42 @@ public sealed class H264VideoEncoder : IVideoCodecEncoder<H264VideoEncoder> {
         $"This H.264 stream is {this._width}x{this._height}; a picture of {frame.Width}x{frame.Height} arrived.");
   }
 
+  /// <summary>Writes an independent PCM IDR, optionally under IMM5's fixed parameter sets.</summary>
+  internal byte[] EncodeIndependentIdr(RawImage frame, H264SequenceParameterSet? sequence, H264PictureParameterSet? picture, int idrPicId) {
+    this._ValidateGeometry(frame);
+    var samples = this._To420(frame);
+    var writer = new H264BitWriter();
+    writer.WriteUnsignedExpGolomb(0); // first_mb_in_slice
+    writer.WriteUnsignedExpGolomb(7); // I slice
+    writer.WriteUnsignedExpGolomb(0); // PPS id
+    writer.WriteBits(0, sequence?.Log2MaxFrameNum ?? _FRAME_NUM_BITS);
+    writer.WriteUnsignedExpGolomb(idrPicId);
+    writer.WriteBits(0, sequence?.Log2MaxPicOrderCntLsb ?? _POC_BITS);
+    if (picture?.BottomFieldPicOrderInFramePresentFlag == true)
+      writer.WriteSignedExpGolomb(0);
+    writer.WriteBit(false); // no_output_of_prior_pics_flag
+    writer.WriteBit(false); // long_term_reference_flag
+    writer.WriteSignedExpGolomb(0); // slice_qp_delta
+    if (picture?.DeblockingFilterControlPresentFlag != false)
+      writer.WriteUnsignedExpGolomb(1);
+    for (var y = 0; y < this._macroblockHeight; ++y)
+      for (var x = 0; x < this._macroblockWidth; ++x)
+        this._WritePcmMacroblock(writer, samples, x, y, 25);
+
+    using var annexB = new MemoryStream();
+    if (sequence == null) {
+      _WriteNal(this._sequenceParameterSet);
+      _WriteNal(this._pictureParameterSet);
+    }
+    _WriteNal(_NalUnit(0x65, writer.FinishRbsp()));
+    return annexB.ToArray();
+
+    void _WriteNal(byte[] nal) {
+      annexB.Write([0, 0, 0, 1]);
+      annexB.Write(nal);
+    }
+  }
+
   private CodedPacket _EncodeIdr(PendingFrame frame) {
     var rbsp = new H264BitWriter();
     this._WriteSliceHeader(rbsp, SliceKind.I, frame.DisplayIndex, frameNum: 0, idr: true);

@@ -1116,6 +1116,11 @@ internal sealed class ViewerShell : Form {
       this._UpdateInformation();
       this._notice = null;
       this._UpdateStatus();
+      if (this._video is { UsesVariableFrameDelays: true } video && this._playback.Enabled) {
+        this._playback.Stop();
+        this._playback.Interval = video.FrameDelayMilliseconds(page);
+        this._playback.Start();
+      }
     } catch (Exception ex) {
       this._Note($"Page {page + 1}: {ex.Message}");
     }
@@ -1410,7 +1415,7 @@ internal sealed class ViewerShell : Form {
           && this._shown is { Prepared: IImage prepared } shown && ReferenceEquals(shown.Raw, this._raw)) {
         this._SetCanvas(prepared, owned: false);
       } else {
-        var picture = DisplayFilterPipeline.Apply(this._raw, filter);
+        var picture = DisplayFilterPipeline.Apply(ImageBridge.DevelopForDisplay(this._raw), filter);
         picture = _ApplyPixelAspect(picture, this._pixelAspect);
         this._SetCanvas(ImageBridge.ToImage(this._backend, picture), owned: true);
       }
@@ -2103,7 +2108,7 @@ internal sealed class ViewerShell : Form {
     if (this._page >= this._pageCount - 1)
       this._GoPage(-this._page);
 
-    this._playback.Interval = Math.Max(1, (int)Math.Round(1000 / this._video.FramesPerSecond));
+    this._playback.Interval = this._video.FrameDelayMilliseconds(this._page);
     this._playback.Start();
   }
 
@@ -2140,7 +2145,8 @@ internal sealed class ViewerShell : Form {
     var target = new FileInfo(Path.Combine(
       dialog.Destination.FullName,
       Path.GetFileNameWithoutExtension(this._file.Name) + dialog.Container.PrimaryExtension));
-    var result = VideoService.Convert(this._file, dialog.Container.Format, dialog.Codec, target, dialog.Overwrite);
+    var result = VideoService.Convert(this._file, dialog.Container.Format, dialog.Codec, target, dialog.Overwrite,
+      reencodeCaimans22: dialog.ReencodeCaimans22);
     ConvertOptionsDialog.ShowReport(this, "Convert this video", [result]);
     if (this._folder.Folder != null)
       this._ListFolder(this._folder.Folder, this._folder.Current, null);

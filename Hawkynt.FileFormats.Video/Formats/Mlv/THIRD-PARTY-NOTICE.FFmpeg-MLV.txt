@@ -1,0 +1,11 @@
+MLV demuxing and packed Bayer word layout references:
+FFmpeg libavformat/mlvdec.c, Copyright (c) 2014 Peter Ross.
+FFmpeg libavcodec/rawdec.c.
+Licensed under the GNU Lesser General Public License, version 2.1 or later.
+https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/mlvdec.c
+https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/rawdec.c
+https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
+
+The managed implementation uses the documented on-disk fields and packing;
+Magic Lantern/MLV App GPL headers were consulted for format constants only.
+No GPL implementation code is included.

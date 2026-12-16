@@ -8,7 +8,6 @@ using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Security.Principal;
 using System.Text;
-using System.Threading;
 using System.Threading.Tasks;
 
 namespace Crush.Viewer;
@@ -83,9 +82,10 @@ internal sealed class ThumbnailCache {
   private readonly ICacheKeyStore? _store;
   private readonly byte[] _pepper;
   private readonly object _keyGate = new();
+  private readonly object _sizeGate = new();
   private Keys _keys;
   private long _total = -1;
-  private int _trimming;
+  private bool _trimming;
 
   /// <param name="root">The directory the entries go in; created owner-only.</param>
   /// <param name="capacityBytes">The most the entries may take on disk.</param>
@@ -142,7 +142,7 @@ internal sealed class ThumbnailCache {
 
       var sealedEntry = File.ReadAllBytes(path);
       if (sealedEntry.Length < _ENVELOPE + _HEADER || !sealedEntry.AsSpan(0, 4).SequenceEqual(_Magic)) {
-        _TryDelete(path);
+        this._DropEntry(path);
         return null;
       }
 
@@ -150,7 +150,7 @@ internal sealed class ThumbnailCache {
       plain = ArrayPool<byte>.Shared.Rent(plainLength);
       if (!_Open(keys, salt, name!, sealedEntry, plain.AsSpan(0, plainLength))) {
         // Tampered with, truncated, or sealed under a key that has since been replaced.
-        _TryDelete(path);
+        this._DropEntry(path);
         return null;
       }
 
@@ -214,10 +214,16 @@ internal sealed class ThumbnailCache {
       using (var stream = _CreateOwnerOnly(temporary))
         stream.Write(sealedEntry);
 
-      File.Move(temporary, path, overwrite: true);
+      lock (this._sizeGate) {
+        // Count and trim see only committed entries. A replacement contributes its net size,
+        // and a write before the initial count is included in that count instead.
+        var existing = new FileInfo(path);
+        var previousLength = existing.Exists ? existing.Length : 0;
+        File.Move(temporary, path, overwrite: true);
 
-      if (Interlocked.Read(ref this._total) >= 0 && Interlocked.Add(ref this._total, sealedEntry.Length) > this._capacity)
-        this._TrimInBackground();
+        if (this._total >= 0 && (this._total += sealedEntry.Length - previousLength) > this._capacity)
+          this._TrimInBackground();
+      }
     } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException) {
       // A cache that cannot be written is a cache that misses next time.
     } finally {
@@ -382,6 +388,23 @@ internal sealed class ThumbnailCache {
     return new(path, options);
   }
 
+  private void _DropEntry(string path) {
+    lock (this._sizeGate) {
+      try {
+        var entry = new FileInfo(path);
+        if (!entry.Exists)
+          return;
+
+        var length = entry.Length;
+        entry.Delete();
+        if (this._total >= 0)
+          this._total -= length;
+      } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+        // It is a miss either way.
+      }
+    }
+  }
+
   private static void _TryDelete(string path) {
     try {
       File.Delete(path);
@@ -391,14 +414,18 @@ internal sealed class ThumbnailCache {
   }
 
   private void _DeleteAllEntries() {
-    try {
-      if (_Fresh(this._root).Exists)
-        foreach (var entry in this._root.EnumerateFiles("*.thumb*", SearchOption.AllDirectories))
-          _TryDelete(entry.FullName);
+    lock (this._sizeGate) {
+      try {
+        if (_Fresh(this._root).Exists)
+          foreach (var entry in this._root.EnumerateFiles("*.thumb*", SearchOption.AllDirectories))
+            _TryDelete(entry.FullName);
 
-      Interlocked.Exchange(ref this._total, 0);
-    } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
-      // Whatever is left cannot be read without the key.
+        this._total = _Fresh(this._root).Exists
+          ? this._root.EnumerateFiles("*.thumb", SearchOption.AllDirectories).Sum(f => f.Length)
+          : 0;
+      } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+        // Whatever is left cannot be read without the key.
+      }
     }
   }
 
@@ -489,58 +516,57 @@ internal sealed class ThumbnailCache {
   }
 
   private void _Count() {
-    try {
-      var total = _Fresh(this._root).Exists
-        ? this._root.EnumerateFiles("*.thumb", SearchOption.AllDirectories).Sum(f => f.Length)
-        : 0;
-      Interlocked.Exchange(ref this._total, total);
-      if (total > this._capacity)
-        this._TrimInBackground();
-    } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
-      // Without a count there is no trim; the cache keeps working.
+    lock (this._sizeGate) {
+      try {
+        this._total = _Fresh(this._root).Exists
+          ? this._root.EnumerateFiles("*.thumb", SearchOption.AllDirectories).Sum(f => f.Length)
+          : 0;
+        if (this._total > this._capacity)
+          this._TrimInBackground();
+      } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+        // Without a count there is no trim; the cache keeps working.
+      }
     }
   }
 
+  // Called with _sizeGate held, so no writer can miss the handoff between a trim and the next write.
   private void _TrimInBackground() {
-    if (Interlocked.Exchange(ref this._trimming, 1) != 0)
+    if (this._trimming)
       return;
 
+    this._trimming = true;
     _ = Task.Run(() => {
-      try {
-        var entries = this._root.EnumerateFiles("*.thumb", SearchOption.AllDirectories)
-          .OrderBy(f => f.LastWriteTimeUtc)
-          .ToList();
-        var total = entries.Sum(f => f.Length);
-        var target = this._capacity / 5 * 4;
-        var deleted = 0L;
-        foreach (var entry in entries) {
-          if (total <= target)
-            break;
+      lock (this._sizeGate) {
+        try {
+          var entries = this._root.EnumerateFiles("*.thumb", SearchOption.AllDirectories)
+            .OrderBy(f => f.LastWriteTimeUtc)
+            .ToList();
+          var total = entries.Sum(f => f.Length);
+          if (total > this._capacity) {
+            var target = this._capacity / 5 * 4;
+            foreach (var entry in entries) {
+              if (total <= target)
+                break;
 
-          try {
-            var length = entry.Length;
-            entry.Delete();
-            total -= length;
-            deleted += length;
-          } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
-            // Somebody else has it open or already removed it; move on to the next.
+              try {
+                var length = entry.Length;
+                entry.Delete();
+                total -= length;
+              } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+                // Somebody else has it open or already removed it; move on to the next.
+              }
+            }
           }
+
+          // No committed write can race with this snapshot. Reconcile replacements and misses,
+          // rather than subtracting from a potentially stale startup count.
+          this._total = total;
+        } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+          // The next write past the cap tries again.
+        } finally {
+          this._trimming = false;
         }
-
-        // Taken off rather than set: thumbnails written while this ran have added themselves, and
-        // overwriting the total with what was counted before them lost them, so the cache could
-        // stay over its cap with nothing left to notice.
-        Interlocked.Add(ref this._total, -deleted);
-      } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
-        // The next write past the cap tries again.
-      } finally {
-        Interlocked.Exchange(ref this._trimming, 0);
       }
-
-      // Writes that arrived during the trim may have taken the cache over its cap again, and the
-      // trim they asked for was refused because this one was running.
-      if (Interlocked.Read(ref this._total) > this._capacity)
-        this._TrimInBackground();
     });
   }
 

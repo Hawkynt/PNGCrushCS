@@ -34,8 +34,8 @@ internal static class FliReader {
     uint Speed,
     int FirstFrameOffset);
 
-  internal static FliContainer Open(ReadOnlyMemory<byte> data) {
-    var header = ReadHeader(data.Span);
+  internal static FliContainer Open(ReadOnlyMemory<byte> data, bool alienVirus = false) {
+    var header = ReadHeader(data.Span, alienVirus);
     return new() {
       Data = data,
       Magic = header.Magic,
@@ -48,12 +48,14 @@ internal static class FliReader {
     };
   }
 
-  internal static Header ReadHeader(ReadOnlySpan<byte> data) {
+  internal static Header ReadHeader(ReadOnlySpan<byte> data, bool alienVirus = false) {
     if (data.Length < HEADER_SIZE)
       throw new InvalidDataException(
         $"A FLIC file is {data.Length} bytes, short of the 128-byte header every one of them opens with.");
 
     var magic = BinaryPrimitives.ReadUInt16LittleEndian(data[4..]);
+    if (alienVirus && magic == 0x3333)
+      magic = MAGIC_FLI;
     if (magic is not (MAGIC_FLI or MAGIC_FLC or MAGIC_DTA))
       throw new NotSupportedException(
         $"The file states magic 0x{magic:X4} at offset 4. Only 0x{MAGIC_FLI:X4} (.fli), 0x{MAGIC_FLC:X4} "
@@ -105,13 +107,14 @@ internal static class FliReader {
   /// Walks exactly <see cref="Header.FrameCount"/> <c>FRAME_TYPE</c> chunks from
   /// <see cref="Header.FirstFrameOffset"/>, handing out each one's sub-chunks as a packet.
   /// </summary>
-  internal static IEnumerable<CodedPacket> Split(FliContainer container) {
+  internal static IEnumerable<CodedPacket> Split(FliContainer container,
+    Func<ReadOnlyMemory<byte>, int, ReadOnlyMemory<byte>>? normalize = null) {
     var data = container.Data;
     var offset = container.FirstFrameOffset;
     long presentation = 0;
 
     for (var frame = 0; frame < container.FrameCount; ++frame) {
-      if (offset + _FRAME_HEADER_SIZE > data.Length)
+      if (data.Length - offset < _FRAME_HEADER_SIZE)
         throw new InvalidDataException(
           $"Frame {frame} of {container.FrameCount} would start at byte {offset}, past the file's "
           + $"{data.Length} bytes. The header promises more frames than the file holds.");
@@ -138,6 +141,8 @@ internal static class FliReader {
 
       var duration = delay != 0 ? delay : container.Speed;
       var payload = data.Slice(offset + _FRAME_HEADER_SIZE, checked((int)size) - _FRAME_HEADER_SIZE);
+      if (normalize != null)
+        payload = normalize(payload, BinaryPrimitives.ReadUInt16LittleEndian(data.Span[(offset + 6)..]));
       var isKeyFrame = _CarriesWholeFramePicture(payload.Span);
 
       yield return new(

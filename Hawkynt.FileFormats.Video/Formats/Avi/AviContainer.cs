@@ -109,6 +109,7 @@ public sealed class AviContainer : IVideoContainerReader<AviContainer> {
 
   private static IEnumerable<CodedPacket> _Walk(AviContainer container, int? onlyStream) {
     var ordinals = new long[container.StreamInfos.Count];
+    var paletteChanges = new List<byte>?[ordinals.Length];
     var movieLists = container.MovieLists.Count == 0 ? new[] { container.MovieList } : container.MovieLists;
     var keyFlags = _ReadKeyFrameFlags(container, movieLists);
 
@@ -119,12 +120,12 @@ public sealed class AviContainer : IVideoContainerReader<AviContainer> {
             continue;
 
           foreach (var record in RiffScanner.Walk(element))
-            if (_TryPacket(container, record, ordinals, keyFlags, onlyStream, out var recorded))
+            if (_TryPacket(container, record, ordinals, keyFlags, onlyStream, paletteChanges, out var recorded))
               yield return recorded;
           continue;
         }
 
-        if (_TryPacket(container, element, ordinals, keyFlags, onlyStream, out var packet))
+        if (_TryPacket(container, element, ordinals, keyFlags, onlyStream, paletteChanges, out var packet))
           yield return packet;
       }
   }
@@ -187,7 +188,7 @@ public sealed class AviContainer : IVideoContainerReader<AviContainer> {
     for (var i = 0; i < streamCount; ++i)
       flags[i] = [];
 
-    return _ReadStandardIndexes(movieLists, flags) || _ReadLegacyIndex(container.LegacyIndex.Span, flags)
+    return _ReadStandardIndexes(movieLists, flags) || _ReadLegacyIndex(container.LegacyIndex.Span, flags, container.StreamInfos)
       ? Array.ConvertAll(flags, static stream => stream.ToArray())
       : null;
   }
@@ -249,7 +250,7 @@ public sealed class AviContainer : IVideoContainerReader<AviContainer> {
   }
 
   /// <summary>Walks <c>idx1</c>, whose sixteen-byte entries lie in <c>movi</c> order across all streams.</summary>
-  private static bool _ReadLegacyIndex(ReadOnlySpan<byte> index, List<bool>[] flags) {
+  private static bool _ReadLegacyIndex(ReadOnlySpan<byte> index, List<bool>[] flags, IReadOnlyList<MediaStreamInfo> streams) {
     var found = false;
 
     for (var at = 0; at + 16 <= index.Length; at += 16) {
@@ -265,8 +266,8 @@ public sealed class AviContainer : IVideoContainerReader<AviContainer> {
       if ((uint)streamIndex >= (uint)flags.Length)
         continue;
 
-      if (BinaryPrimitives.ReadUInt32LittleEndian(entry[12..]) == 0)
-        continue; // an empty chunk yields no packet, so it must consume no entry either.
+      if (BinaryPrimitives.ReadUInt32LittleEndian(entry[12..]) == 0 && !_KeepsEmptyFrames(streams[streamIndex]))
+        continue; // match the packet walk's treatment of empty chunks.
 
       flags[streamIndex].Add((BinaryPrimitives.ReadUInt32LittleEndian(entry[4..]) & _AVIIF_KEYFRAME) != 0);
       found = true;
@@ -304,6 +305,7 @@ public sealed class AviContainer : IVideoContainerReader<AviContainer> {
     long[] ordinals,
     bool[][]? keyFlags,
     int? onlyStream,
+    List<byte>?[] paletteChanges,
     out CodedPacket packet) {
     packet = default;
     if (element.IsTruncated)
@@ -312,25 +314,51 @@ public sealed class AviContainer : IVideoContainerReader<AviContainer> {
     var id = element.Id.ToString();
     if (id.Length != 4 || !char.IsAsciiDigit(id[0]) || !char.IsAsciiDigit(id[1]))
       return false;
-    if (id.Substring(2) is _INDEX_SUFFIX or _PALETTE_CHANGE_SUFFIX)
+    if (id.Substring(2) is _INDEX_SUFFIX)
       return false;
 
     var streamIndex = (id[0] - '0') * 10 + (id[1] - '0');
-    if ((uint)streamIndex >= (uint)ordinals.Length || element.Body.Length == 0)
+    if ((uint)streamIndex >= (uint)ordinals.Length)
+      return false;
+
+    if (id.Substring(2) == _PALETTE_CHANGE_SUFFIX) {
+      if (AviPaletteChanges.AppliesTo(container.StreamInfos[streamIndex])) {
+        if (AviPaletteChanges.RecordLength(element.Body.Span) != element.Body.Length)
+          throw new InvalidDataException("Invalid AVI palette change chunk length.");
+        (paletteChanges[streamIndex] ??= []).AddRange(element.Body.ToArray());
+      }
+      return false;
+    }
+
+    var info = container.StreamInfos[streamIndex];
+    if (element.Body.IsEmpty && !_KeepsEmptyFrames(info))
       return false;
 
     var ordinal = ordinals[streamIndex]++;
+    var changes = paletteChanges[streamIndex];
+    paletteChanges[streamIndex] = null;
     if (onlyStream != null && streamIndex != onlyStream)
       return false;
 
-    var isVideo = container.StreamInfos[streamIndex].Kind == MediaStreamKind.Video;
+    var isVideo = info.Kind == MediaStreamKind.Video;
+    // IPMA's immutable first picture remains a reference even after a fully painted delta.
+    var canSeek = !element.Body.IsEmpty && (!info.Codec.EqualsIgnoringCase(_IPMA) || ordinal == 0);
     var stream = keyFlags?[streamIndex];
     packet = new(
       streamIndex,
       element.Body,
       isVideo ? ordinal : null,
       isVideo ? ordinal : null,
-      IsKeyFrame: stream != null && ordinal < stream.Length && stream[ordinal]);
+      IsKeyFrame: canSeek && stream != null && ordinal < stream.Length && stream[ordinal],
+      ContainerPrivateData: changes?.ToArray() ?? []);
     return true;
   }
+
+  private static readonly CodecTag _IPMA = CodecTag.FromCharacters("Ipma");
+  private static readonly CodecTag _IP20 = CodecTag.FromCharacters("Ip20");
+
+  // A zero-byte matte packet is a documented repeat, not a missing sample.
+  private static bool _KeepsEmptyFrames(MediaStreamInfo stream)
+    => stream.Kind == MediaStreamKind.Video &&
+       (stream.Codec.EqualsIgnoringCase(_IPMA) || stream.Codec.EqualsIgnoringCase(_IP20));
 }

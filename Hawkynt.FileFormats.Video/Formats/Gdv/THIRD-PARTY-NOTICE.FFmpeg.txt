@@ -1,0 +1,9 @@
+Gremlin Digital Video demuxer: FFmpeg libavformat/gdv.c
+Copyright (c) 2017 Paul B Mahol
+https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/gdv.c
+
+Header and packet-reading behavior adapted from the LGPL-2.1-or-later
+implementation. The original source is available under the GNU Lesser
+General Public License version 2.1 or (at your option) any later version,
+without warranty.
+https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html

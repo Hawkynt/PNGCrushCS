@@ -33,7 +33,8 @@ public sealed class BrawContainerTests {
       Assert.That(stream.Width, Is.EqualTo(1920));
       Assert.That(stream.Height, Is.EqualTo(1080));
       Assert.That(stream.CodecPrivateData.IsEmpty, Is.False);
-      Assert.That(VideoFormatRegistry.CanDecode(stream), Is.False);
+      // The managed sensor decoder covers the entries it was verified on; the rest stay copy-only.
+      Assert.That(VideoFormatRegistry.CanDecode(stream), Is.EqualTo(tag is "braw" or "brxq" or "brst" or "brvn" or "brs2" or "brxh"));
     });
   }
 

@@ -1,4 +1,5 @@
 using FileFormat.Codecs.Mpeg4;
+using FileFormat.Codecs.H263;
 
 namespace FileFormat.Codecs.Wmv2;
 
@@ -29,47 +30,53 @@ internal static class Wmv2LoopFilter {
   /// <param name="quantiser">The picture's quantiser, which is every macroblock's.</param>
   /// <param name="skipped">Which macroblocks were skipped, or <c>null</c> where none were.</param>
   internal static void Apply(Mpeg4Frame frame, int macroblockWidth, int macroblockHeight, int quantiser, bool[]? skipped) {
-    var luma = frame.Luma;
-    var ls = frame.LumaStride;
-    var cs = frame.ChromaStride;
+    Apply(frame.Luma, frame.Cb, frame.Cr, frame.LumaStride, frame.ChromaStride,
+      frame.LumaOrigin, frame.ChromaOrigin, macroblockWidth, macroblockHeight, quantiser, skipped, null);
+  }
+
+  /// <summary>Filters H.263 pictures with their per-macroblock quantisers; zero denotes skipped.</summary>
+  internal static void Apply(H263Frame frame, int macroblockWidth, int macroblockHeight, int[] quantisers)
+    => Apply(frame.Luma, frame.Cb, frame.Cr, frame.LumaWidth, frame.ChromaWidth,
+      0, 0, macroblockWidth, macroblockHeight, 0, null, quantisers);
+
+  private static void Apply(byte[] luma, byte[] cbPlane, byte[] crPlane, int ls, int cs,
+    int lumaOrigin, int chromaOrigin, int macroblockWidth, int macroblockHeight,
+    int quantiser, bool[]? skipped, int[]? quantisers) {
+    int Qp(int address) => quantisers != null ? quantisers[address]
+      : skipped != null && skipped[address] ? 0 : quantiser;
 
     for (var row = 0; row < macroblockHeight; ++row)
       for (var column = 0; column < macroblockWidth; ++column) {
         var address = row * macroblockWidth + column;
-        bool IsSkipped(int a) => skipped != null && skipped[a];
+        var y = lumaOrigin + row * 16 * ls + column * 16;
+        var cb = chromaOrigin + row * 8 * cs + column * 8;
 
-        var y = frame.LumaOrigin + row * 16 * ls + column * 16;
-        var cb = frame.ChromaOrigin + row * 8 * cs + column * 8;
-
-        int qpC;
-        if (!IsSkipped(address)) {
-          qpC = quantiser;
+        var qpC = Qp(address);
+        if (qpC != 0) {
           _Vertical(luma, y + 8 * ls, ls, qpC);
           _Vertical(luma, y + 8 * ls + 8, ls, qpC);
-        } else {
-          qpC = 0;
         }
 
         if (row > 0) {
-          var qpTt = IsSkipped(address - macroblockWidth) ? 0 : quantiser;
+          var qpTt = Qp(address - macroblockWidth);
           var qpTc = qpC != 0 ? qpC : qpTt;
 
           if (qpTc != 0) {
             _Vertical(luma, y, ls, qpTc);
             _Vertical(luma, y + 8, ls, qpTc);
-            _Vertical(frame.Cb, cb, cs, qpTc);
-            _Vertical(frame.Cr, cb, cs, qpTc);
+            _Vertical(cbPlane, cb, cs, qpTc);
+            _Vertical(crPlane, cb, cs, qpTc);
           }
 
           if (qpTt != 0)
             _Horizontal(luma, y - 8 * ls + 8, ls, qpTt);
 
           if (column > 0) {
-            var qpDt = qpTt != 0 || IsSkipped(address - 1 - macroblockWidth) ? qpTt : quantiser;
+            var qpDt = qpTt != 0 ? qpTt : Qp(address - 1 - macroblockWidth);
             if (qpDt != 0) {
               _Horizontal(luma, y - 8 * ls, ls, qpDt);
-              _Horizontal(frame.Cb, cb - 8 * cs, cs, qpDt);
-              _Horizontal(frame.Cr, cb - 8 * cs, cs, qpDt);
+              _Horizontal(cbPlane, cb - 8 * cs, cs, qpDt);
+              _Horizontal(crPlane, cb - 8 * cs, cs, qpDt);
             }
           }
         }
@@ -81,13 +88,13 @@ internal static class Wmv2LoopFilter {
         }
 
         if (column > 0) {
-          var qpLc = qpC != 0 || IsSkipped(address - 1) ? qpC : quantiser;
+          var qpLc = qpC != 0 ? qpC : Qp(address - 1);
           if (qpLc != 0) {
             _Horizontal(luma, y, ls, qpLc);
             if (row + 1 == macroblockHeight) {
               _Horizontal(luma, y + 8 * ls, ls, qpLc);
-              _Horizontal(frame.Cb, cb, cs, qpLc);
-              _Horizontal(frame.Cr, cb, cs, qpLc);
+              _Horizontal(cbPlane, cb, cs, qpLc);
+              _Horizontal(crPlane, cb, cs, qpLc);
             }
           }
         }

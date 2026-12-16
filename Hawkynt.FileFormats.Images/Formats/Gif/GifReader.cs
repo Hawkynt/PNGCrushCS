@@ -10,6 +10,24 @@ namespace FileFormat.Gif;
 /// truncated blocks — partial frames are kept where possible.</summary>
 public static class GifReader {
 
+  /// <summary>Decodes standalone GIF image data (minimum code size and terminated subblocks)
+  /// into exactly the requested number of indices, without padding or truncating the output.</summary>
+  /// <exception cref="InvalidDataException">Malformed LZW data or an unexpected raster length.</exception>
+  internal static byte[] DecodeLzwIndices(ReadOnlySpan<byte> data, int expectedPixelCount) {
+    if (expectedPixelCount < 0)
+      throw new ArgumentOutOfRangeException(nameof(expectedPixelCount));
+
+    using var stream = new MemoryStream(data.ToArray(), writable: false);
+    try {
+      var pixels = GifLzwCodec.Decode(stream, expectedPixelCount, strict: true);
+      if (stream.Position != stream.Length)
+        throw new InvalidDataException("Bytes follow the LZW block terminator.");
+      return pixels;
+    } catch (EndOfStreamException ex) {
+      throw new InvalidDataException("Truncated GIF LZW data.", ex);
+    }
+  }
+
   public static GifFile FromFile(FileInfo file) {
     ArgumentNullException.ThrowIfNull(file);
     using var fs = file.OpenRead();

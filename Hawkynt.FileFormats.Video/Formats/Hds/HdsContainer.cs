@@ -1,0 +1,624 @@
+using System;
+using System.Buffers.Binary;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Xml;
+using System.Xml.Linq;
+using FileFormat.Core;
+using FileFormat.Flv;
+using Hawkynt.FileFormats.Video;
+using static Hawkynt.FileFormats.Video.ContainerWriterTools;
+
+namespace FileFormat.Hds;
+
+/// <summary>Adobe HTTP Dynamic Streaming manifest or FLV-tag F4F fragment.</summary>
+[FormatDetectionPriority(55)]
+[FormatMimeType("application/f4m", "video/f4f")]
+public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
+  private const string _NAMESPACE = "http://ns.adobe.com/f4m/";
+  private sealed record _FragmentLocation(double Seconds, int Offset, bool AudioOnly = false);
+  private readonly record struct _GlobalAccess(double Seconds, uint Segment, uint Fragment, ulong AfraOffset, ulong SampleOffset);
+  private readonly record struct _MediaRange(int AfraOffset, int PayloadOffset, int Length, int OutputOffset);
+  private sealed record _Rendition(FlvContainer Flv, IReadOnlyList<_FragmentLocation> Fragments, TimeSpan? Duration);
+  private readonly Lazy<(MediaStreamInfo[] Streams, List<_Rendition> Renditions, VideoMetadata Metadata)> _opened;
+
+  private HdsContainer(byte[] data, string? location) => this._opened = new(() => _Open(data, location));
+
+  public static string PrimaryExtension => ".f4m";
+  public static string[] FileExtensions => [".f4m", ".f4f"];
+
+  public static bool? MatchesSignature(ReadOnlySpan<byte> header) {
+    if (header.Length >= 8) {
+      var type = header.Slice(4, 4);
+      if (type.SequenceEqual("afra"u8) || type.SequenceEqual("abst"u8))
+        return true;
+      // mdat alone is also an ISO media box. Require at least one complete, unfiltered FLV
+      // tag with a matching trailing size. The registry supplies only the first 4096 bytes.
+      if (type.SequenceEqual("mdat"u8))
+        return _MatchesMediaPrefix(header) ? true : null;
+    }
+
+    var prefix = header[..Math.Min(header.Length, 4096)];
+    var sample = Encoding.UTF8.GetString(prefix);
+    if (!sample.Contains(_NAMESPACE, StringComparison.Ordinal))
+      return null;
+    try {
+      using var reader = XmlReader.Create(new StringReader(sample), _XmlSettings());
+      reader.MoveToContent();
+      return reader.LocalName == "manifest" && _IsNamespace(reader.NamespaceURI) ? true : null;
+    } catch (XmlException) {
+      return null;
+    }
+  }
+
+  public static HdsContainer FromSpan(ReadOnlySpan<byte> data) => FromBytes(data.ToArray());
+
+  public static HdsContainer FromBytes(byte[] data) {
+    ArgumentNullException.ThrowIfNull(data);
+    return new(data, null);
+  }
+
+  public static HdsContainer FromFile(FileInfo file) {
+    ArgumentNullException.ThrowIfNull(file);
+    return new(File.ReadAllBytes(file.FullName), ManifestResources.BaseOf(file));
+  }
+
+  public static byte[] ReadSelfContained(FileInfo file) {
+    ArgumentNullException.ThrowIfNull(file);
+    var bytes = File.ReadAllBytes(file.FullName);
+    if (!_IsXml(bytes))
+      return bytes;
+    var root = _Manifest(bytes);
+    var location = _Base(root, ManifestResources.BaseOf(file));
+    root.Elements(root.Name.Namespace + "baseURL").Remove();
+    foreach (var element in root.Descendants())
+      if (element.Name.Namespace == root.Name.Namespace && element.Name.LocalName is "media" or "bootstrapInfo")
+        foreach (var attr in element.Attributes().Where(a => a.Name.LocalName is "url" or "href"))
+          attr.Value = ManifestResources.Resolve(attr.Value, location);
+    return Encoding.UTF8.GetBytes(root.ToString(SaveOptions.DisableFormatting));
+  }
+
+  public static IReadOnlyList<MediaStreamInfo> Streams(HdsContainer container) => container._opened.Value.Streams;
+  public static VideoMetadata Metadata(HdsContainer container) => container._opened.Value.Metadata;
+  public static IEnumerable<CodedPacket> ReadPackets(HdsContainer container) => _Walk(container, null);
+
+  /// <summary>Seek through the bootstrap fragment timeline, then locate the preceding video key frame in that rendition.</summary>
+  public static IEnumerable<CodedPacket> ReadPacketsFrom(HdsContainer container, double seconds) {
+    ArgumentNullException.ThrowIfNull(container);
+    if (!double.IsFinite(seconds) || seconds < 0)
+      throw new ArgumentOutOfRangeException(nameof(seconds));
+    return _Walk(container, seconds);
+  }
+
+  private static IEnumerable<CodedPacket> _Walk(HdsContainer container, double? seconds) {
+    ArgumentNullException.ThrowIfNull(container);
+    var parts = new List<(int FirstStream, IReadOnlyList<MediaStreamInfo> Streams, Func<IEnumerable<CodedPacket>> Packets)>();
+    var first = 0;
+    foreach (var rendition in container._opened.Value.Renditions) {
+      var streams = FlvContainer.Streams(rendition.Flv);
+      parts.Add((first, streams, () => seconds is { } time ? _Seek(rendition, time) : FlvContainer.ReadPackets(rendition.Flv)));
+      first += streams.Count;
+    }
+    return StreamingMedia.Interleave(parts);
+  }
+
+  private static IEnumerable<CodedPacket> _Seek(_Rendition rendition, double seconds) {
+    var flv = rendition.Flv;
+    var streams = FlvContainer.Streams(flv);
+    var hasVideo = streams.Any(s => s.Kind == MediaStreamKind.Video);
+    IReadOnlyList<_FragmentLocation> locations = hasVideo
+      ? rendition.Fragments.Where(location => !location.AudioOnly).ToArray()
+      : rendition.Fragments;
+    var fragment = 0;
+    // afrt clocks are monotonic within ordinary recorded runs. A linear search also handles
+    // timestamp discontinuities without assuming that all quality levels share a timeline.
+    for (var i = 0; i < locations.Count; ++i)
+      if (locations[i].Seconds <= seconds)
+        fragment = i;
+
+    if (!hasVideo) {
+      foreach (var packet in FlvReader.Walk(flv, null, locations[fragment].Offset))
+        if (StreamingMedia._Seconds(packet, streams) >= seconds)
+          yield return packet;
+      yield break;
+    }
+
+    var skip = 0;
+    var found = false;
+    for (; fragment >= 0; --fragment) {
+      var index = 0;
+      foreach (var packet in FlvReader.Walk(flv, null, locations[fragment].Offset)) {
+        if (StreamingMedia._Seconds(packet, streams) > seconds)
+          break;
+        if (packet.IsKeyFrame && streams[packet.StreamIndex].Kind == MediaStreamKind.Video) {
+          skip = index;
+          found = true;
+        }
+        ++index;
+      }
+      if (found)
+        break;
+    }
+
+    var offset = locations[Math.Max(0, fragment)].Offset;
+    foreach (var packet in FlvReader.Walk(flv, null, offset).Skip(skip)) {
+      if (!found && streams[packet.StreamIndex].Kind == MediaStreamKind.Video) {
+        if (!packet.IsKeyFrame)
+          continue;
+        found = true;
+      }
+      yield return packet;
+    }
+  }
+
+  /// <summary>Reconstruct an ordinary FLV file from the original tags of one or more F4F boxes.</summary>
+  public static byte[] ReconstructFlv(ReadOnlySpan<byte> fragment) {
+    using var output = new MemoryStream();
+    _Header(output);
+    _AppendFragment(output, fragment);
+    return _FinishFlv(output);
+  }
+
+  private static (MediaStreamInfo[], List<_Rendition>, VideoMetadata) _Open(byte[] bytes, string? location) {
+    var renditions = new List<_Rendition>();
+    if (_IsXml(bytes))
+      _OpenManifest(bytes, location, 0, renditions);
+    else {
+      using var output = new MemoryStream();
+      _Header(output);
+      var locations = new List<_FragmentLocation> { new(0, 9) };
+      var ranges = new List<_MediaRange>();
+      var global = new List<_GlobalAccess>();
+      _AppendFragment(output, bytes, locations, ranges, global);
+      var flv = _FinishFlv(output);
+      _ResolveGlobal(flv, global, locations, ranges, null);
+      renditions.Add(new(FlvReader.FromHdsBytes(flv), locations, null));
+    }
+
+    var streams = new List<MediaStreamInfo>();
+    foreach (var rendition in renditions)
+      foreach (var stream in FlvContainer.Streams(rendition.Flv))
+        streams.Add(StreamingMedia.Reindex(stream, streams.Count));
+
+    if (streams.Count == 0)
+      throw new InvalidDataException("HDS presentation contains no audio, video or data streams.");
+    var first = FlvContainer.Metadata(renditions[0].Flv);
+    var metadata = new VideoMetadata {
+      Title = first.Title,
+      Artist = first.Artist,
+      Album = first.Album,
+      EncodedBy = first.EncodedBy,
+      CreationTime = first.CreationTime,
+      TextEntries = first.TextEntries,
+      CoverArt = first.CoverArt,
+      Duration = renditions.Select(r => r.Duration ?? FlvContainer.Metadata(r.Flv).Duration).Max(),
+      Streams = streams.Select(s => new MediaStreamMetadata(s.Index, s.Kind, s.Codec, s.Language, s.Name)).ToArray(),
+    };
+    return ([.. streams], renditions, metadata);
+  }
+
+  private static bool _IsXml(ReadOnlySpan<byte> bytes) {
+    if (bytes.StartsWith((ReadOnlySpan<byte>)[0xEF, 0xBB, 0xBF]))
+      bytes = bytes[3..];
+    foreach (var b in bytes) {
+      if (b is (byte)' ' or (byte)'\t' or (byte)'\r' or (byte)'\n')
+        continue;
+      return b == '<';
+    }
+    return false;
+  }
+
+  private static bool _IsNamespace(string ns) => ns == _NAMESPACE + "1.0" || ns == _NAMESPACE + "2.0" || ns == _NAMESPACE + "3.0";
+
+  private static XmlReaderSettings _XmlSettings() => new() {
+    DtdProcessing = DtdProcessing.Prohibit,
+    XmlResolver = null,
+    MaxCharactersInDocument = 16 * 1024 * 1024,
+  };
+
+  private static XElement _Manifest(byte[] bytes) {
+    try {
+      using var input = new MemoryStream(bytes, writable: false);
+      using var reader = XmlReader.Create(input, _XmlSettings());
+      var root = XDocument.Load(reader).Root;
+      if (root == null || root.Name.LocalName != "manifest" || !_IsNamespace(root.Name.NamespaceName))
+        throw new InvalidDataException("Expected an Adobe F4M manifest root.");
+      return root;
+    } catch (XmlException e) {
+      throw new InvalidDataException("Malformed F4M XML.", e);
+    }
+  }
+
+  private static string? _Base(XElement root, string? location) {
+    var value = (string?)root.Element(root.Name.Namespace + "baseURL");
+    return string.IsNullOrWhiteSpace(value) ? location : ManifestResources.Resolve(value.TrimEnd('/') + "/", location);
+  }
+
+  private static byte[] _Base64(string text, string field) {
+    try {
+      return Convert.FromBase64String(text);
+    } catch (FormatException e) {
+      throw new InvalidDataException($"Malformed F4M {field} base64.", e);
+    }
+  }
+
+  private static void _OpenManifest(byte[] data, string? location, int depth, List<_Rendition> renditions) {
+    if (depth >= 8)
+      throw new InvalidDataException("F4M nested manifest depth exceeded.");
+    var root = _Manifest(data);
+    var ns = root.Name.Namespace;
+    var basis = _Base(root, location);
+    if (root.Descendants().Any(e => e.Name.Namespace == ns && e.Name.LocalName.StartsWith("drm", StringComparison.OrdinalIgnoreCase)))
+      throw new NotSupportedException("F4M DRM-protected presentation.");
+    if ((string?)root.Element(ns + "deliveryType") is "progressive")
+      throw new NotSupportedException("F4M progressive delivery is not HDS.");
+
+    var media = root.Descendants(ns + "media").ToArray();
+    if (media.Length == 0 || media.Length > 1024 || renditions.Count + media.Length > 1024)
+      throw new InvalidDataException("F4M media rendition count is empty or too large.");
+    var bootstraps = root.Elements(ns + "bootstrapInfo").ToArray();
+    foreach (var item in media) {
+      if ((string?)item.Attribute("href") is { } href) {
+        var reference = ManifestResources.Resolve(href, basis);
+        _OpenManifest(ManifestResources.Fetch(reference), reference, depth + 1, renditions);
+        continue;
+      }
+
+      var url = (string?)item.Attribute("url") ?? throw new InvalidDataException("F4M media has no URL.");
+      var id = (string?)item.Attribute("bootstrapInfoId");
+      var matches = bootstraps.Where(b => (string?)b.Attribute("id") == id).ToArray();
+      if (matches.Length != 1)
+        throw new InvalidDataException("F4M media has no unique matching bootstrap.");
+      var bootstrap = matches[0];
+      if ((string?)bootstrap.Attribute("profile") is { } profile && profile != "named")
+        throw new NotSupportedException($"F4M bootstrap profile '{profile}'.");
+      var bootstrapBytes = (string?)bootstrap.Attribute("url") is { } bootstrapUrl
+        ? ManifestResources.Fetch(ManifestResources.Resolve(bootstrapUrl, basis))
+        : _Base64(bootstrap.Value, "bootstrapInfo");
+      var table = HdsBootstrap.ForMedia(bootstrapBytes, url);
+      var prefix = ManifestResources.Resolve(url, basis);
+
+      using var output = new MemoryStream();
+      _Header(output);
+      if (item.Element(ns + "metadata") is { } metadata)
+        _Script(output, _Base64(metadata.Value, "metadata"));
+      var locations = new List<_FragmentLocation>(table.Fragments.Count);
+      var ranges = new Dictionary<(uint Segment, uint Fragment), List<_MediaRange>>();
+      var global = new List<_GlobalAccess>();
+      foreach (var fragment in table.Fragments) {
+        // FLV's scanner starts at the preceding PreviousTagSize, not at the tag header.
+        locations.Add(new((double)fragment.Timestamp / table.TimeScale, checked((int)output.Position - 4)));
+        var suffix = FormattableString.Invariant($"Seg{fragment.Segment}-Frag{fragment.Number}");
+        var uri = new Uri(prefix);
+        if (!uri.IsFile)
+          throw new NotSupportedException($"HDS media uses {uri.Scheme}: resources; download the presentation first.");
+        var mediaPath = uri.GetLeftPart(UriPartial.Path);
+        if (table.QualityModifier is { Length: > 0 } quality && !Uri.UnescapeDataString(mediaPath).EndsWith(quality, StringComparison.Ordinal))
+          mediaPath += string.Join("/", quality.Split('/').Select(Uri.EscapeDataString));
+        var named = new Uri(mediaPath + suffix + uri.Query).AbsoluteUri;
+        var mediaRanges = new List<_MediaRange>();
+        _AppendFragment(output, ManifestResources.Fetch(named), locations, mediaRanges, global);
+        ranges.Add((fragment.Segment, fragment.Number), mediaRanges);
+      }
+      var flv = _FinishFlv(output);
+      _ResolveGlobal(flv, global, locations, null, ranges);
+      var last = table.Fragments[^1];
+      var durationSeconds = ((double)last.Timestamp + last.Duration) / table.TimeScale;
+      var declared = (string?)root.Element(ns + "duration");
+      if (double.TryParse(declared, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) && double.IsFinite(value) && value > 0)
+        durationSeconds = value;
+      var duration = durationSeconds >= 0 && durationSeconds < TimeSpan.MaxValue.TotalSeconds
+        ? TimeSpan.FromSeconds(durationSeconds) : (TimeSpan?)null;
+      renditions.Add(new(FlvReader.FromHdsBytes(flv), locations, duration));
+    }
+  }
+
+  private static void _Header(Stream output) => output.Write("FLV\x01\x05\0\0\0\x09\0\0\0\0"u8);
+
+  private static byte[] _FinishFlv(MemoryStream output) {
+    var bytes = output.ToArray();
+    byte flags = 0;
+    for (var offset = 13; offset < bytes.Length;) {
+      var kind = bytes[offset] & 31;
+      if (kind == 8) flags |= 4;
+      if (kind == 9) flags |= 1;
+      offset += _TagLength(bytes.AsSpan(offset));
+    }
+    bytes[4] = flags;
+    return bytes;
+  }
+
+  private static void _Script(Stream output, byte[] metadata) {
+    if (metadata.Length > 0xFFFFFF)
+      throw new InvalidDataException("F4M metadata exceeds FLV tag size.");
+    output.WriteByte(18);
+    WriteUInt24BigEndian(output, metadata.Length);
+    output.Write(new byte[7]);
+    output.Write(metadata);
+    WriteUInt32BigEndian(output, (uint)metadata.Length + 11);
+  }
+
+  private static void _AppendFragment(Stream output, ReadOnlySpan<byte> data, List<_FragmentLocation>? locations = null,
+    List<_MediaRange>? ranges = null, List<_GlobalAccess>? global = null) {
+    var cursor = new HdsCursor(data);
+    var access = new List<(double Seconds, ulong Offset)>();
+    var afraOffset = -1;
+    var found = false;
+    while (cursor.Remaining != 0) {
+      var boxOffset = data.Length - cursor.Remaining;
+      var box = cursor.Box();
+      switch (box.Type) {
+        case "mdat":
+          _ValidateTags(box.Data);
+          var payloadOffset = data.Length - cursor.Remaining - box.Data.Length;
+          if (locations != null && access.Count != 0)
+            _IndexTags(box.Data, payloadOffset, output.Position, access, locations);
+          if (ranges != null && afraOffset >= 0)
+            ranges.Add(new(afraOffset, payloadOffset, box.Data.Length, checked((int)output.Position)));
+          output.Write(box.Data);
+          access.Clear();
+          found = true;
+          break;
+        case "afra":
+          afraOffset = boxOffset;
+          _ReadAfra(box.Data, boxOffset, data.Length, locations == null ? null : access, global);
+          break;
+        case "moof":
+          _ValidateMoof(box.Data);
+          break;
+        // The manifest bootstrap is authoritative. Inline updates describe subsequent requests,
+        // not a different representation of the tags already stored in this fragment.
+        case "abst":
+        case "free":
+        case "skip":
+        case "ftyp":
+        case "moov":
+        case "styp":
+        case "sidx":
+        case "mfra":
+        case "rtmp":
+          break;
+        default:
+          throw new NotSupportedException($"F4F box '{box.Type}'.");
+      }
+    }
+    if (!found)
+      throw new InvalidDataException("F4F fragment has no mdat.");
+  }
+
+  internal static int _TagLength(ReadOnlySpan<byte> data) {
+    if (data.Length < 15)
+      throw new InvalidDataException("Truncated F4F FLV tag.");
+    var size = (data[1] << 16) | (data[2] << 8) | data[3];
+    if (size > data.Length - 15 || BinaryPrimitives.ReadUInt32BigEndian(data.Slice(11 + size, 4)) != size + 11)
+      throw new InvalidDataException("F4F FLV tag length or PreviousTagSize is invalid.");
+    if ((data[0] & 0x20) != 0)
+      throw new NotSupportedException("F4F filtered/encrypted FLV tag.");
+    if ((data[0] & 31) is not (8 or 9 or 18))
+      throw new NotSupportedException($"F4F FLV tag type {data[0] & 31}.");
+    return size + 15;
+  }
+
+  private static bool _MatchesMediaPrefix(ReadOnlySpan<byte> header) {
+    var length = (ulong)BinaryPrimitives.ReadUInt32BigEndian(header);
+    var offset = 8;
+    if (length == 1) {
+      if (header.Length < 16)
+        return false;
+      length = BinaryPrimitives.ReadUInt64BigEndian(header[8..]);
+      offset = 16;
+    }
+    if (length != 0 && length < (ulong)offset)
+      return false;
+    var limit = length == 0 ? header.Length : (int)Math.Min((ulong)header.Length, length);
+    var tags = header[offset..limit];
+    var complete = false;
+    while (tags.Length >= 11) {
+      if (tags[0] is not (8 or 9 or 18) || tags[8] != 0 || tags[9] != 0 || tags[10] != 0)
+        return false;
+      var size = 15 + ((tags[1] << 16) | (tags[2] << 8) | tags[3]);
+      if (size > tags.Length)
+        return complete && (length == 0 || length > (ulong)header.Length);
+      if (BinaryPrimitives.ReadUInt32BigEndian(tags.Slice(size - 4, 4)) != size - 4)
+        return false;
+      complete = true;
+      tags = tags[size..];
+    }
+    return complete && (tags.IsEmpty || length == 0 || length > (ulong)header.Length);
+  }
+
+  private static void _ValidateTags(ReadOnlySpan<byte> data) {
+    while (!data.IsEmpty)
+      data = data[_TagLength(data)..];
+  }
+
+  private static void _ReadAfra(ReadOnlySpan<byte> data, int boxOffset, int fragmentLength,
+    List<(double Seconds, ulong Offset)>? access, List<_GlobalAccess>? globalAccess) {
+    var cursor = new HdsCursor(data);
+    cursor.FullBox();
+    var flags = cursor.Byte();
+    if ((flags & 31) != 0)
+      throw new InvalidDataException("Reserved F4F afra flags are set.");
+    var idLength = (flags & 0x80) != 0 ? 4 : 2;
+    var offsetLength = (flags & 0x40) != 0 ? 8 : 4;
+    var scale = cursor.UInt32();
+    if (scale == 0)
+      throw new InvalidDataException("F4F afra timescale is zero.");
+    var count = cursor.Count(8 + offsetLength);
+    for (var i = 0; i < count; ++i) {
+      var time = cursor.UInt64();
+      var offset = offsetLength == 8 ? cursor.UInt64() : cursor.UInt32();
+      // Adobe FLV 10.1 §2.11.1: local offsets are relative to the AFRA box,
+      // not to mdat. An offset outside the associated fragment is unusable.
+      if (offset < (ulong)(fragmentLength - boxOffset))
+        access?.Add(((double)time / scale, (ulong)boxOffset + offset));
+    }
+    if ((flags & 0x20) != 0) {
+      var entrySize = 8 + idLength * 2 + offsetLength * 2;
+      var countGlobal = cursor.Count(entrySize);
+      if (globalAccess == null)
+        _ = cursor.Take(countGlobal * entrySize);
+      else {
+        if (countGlobal > 1_000_000 - globalAccess.Count)
+          throw new InvalidDataException("Too many F4F global access points.");
+        for (var i = 0; i < countGlobal; ++i) {
+          var time = cursor.UInt64();
+          var segment = idLength == 4 ? cursor.UInt32() : BinaryPrimitives.ReadUInt16BigEndian(cursor.Take(2));
+          var fragment = idLength == 4 ? cursor.UInt32() : BinaryPrimitives.ReadUInt16BigEndian(cursor.Take(2));
+          var offset = offsetLength == 8 ? cursor.UInt64() : cursor.UInt32();
+          var sample = offsetLength == 8 ? cursor.UInt64() : cursor.UInt32();
+          globalAccess.Add(new((double)time / scale, segment, fragment, offset, sample));
+        }
+      }
+    }
+    if (cursor.Remaining != 0)
+      throw new InvalidDataException("Malformed F4F afra index.");
+  }
+
+  private static void _ResolveGlobal(byte[] flv, List<_GlobalAccess> global, List<_FragmentLocation> locations,
+    List<_MediaRange>? standalone, Dictionary<(uint Segment, uint Fragment), List<_MediaRange>>? named) {
+    if (global.Count == 0)
+      return;
+    var byAfra = standalone?.ToLookup(range => (ulong)range.AfraOffset);
+    var targets = new Dictionary<_MediaRange, List<(double Seconds, ulong Offset)>>();
+    foreach (var entry in global) {
+      IEnumerable<_MediaRange> candidates;
+      if (named != null) {
+        if (!named.TryGetValue((entry.Segment, entry.Fragment), out var fragment))
+          continue;
+        // A named resource is the fragment, not the segment: its sole AFRA box may
+        // have a different file-relative offset than the segment-relative index.
+        if (fragment.Count == 0)
+          continue;
+        var firstAfra = fragment[0].AfraOffset;
+        candidates = fragment.All(range => range.AfraOffset == firstAfra)
+          ? fragment
+          : fragment.Where(range => (ulong)range.AfraOffset == entry.AfraOffset);
+      } else
+        candidates = byAfra![entry.AfraOffset];
+
+      foreach (var range in candidates) {
+        if (entry.SampleOffset > ulong.MaxValue - (ulong)range.AfraOffset)
+          continue;
+        var sample = (ulong)range.AfraOffset + entry.SampleOffset;
+        if (sample < (ulong)range.PayloadOffset || sample - (ulong)range.PayloadOffset >= (ulong)range.Length)
+          continue;
+        if (!targets.TryGetValue(range, out var access))
+          targets.Add(range, access = []);
+        access.Add((entry.Seconds, sample));
+        break;
+      }
+    }
+    foreach (var (range, access) in targets)
+      _IndexTags(flv.AsSpan(range.OutputOffset, range.Length), range.PayloadOffset, range.OutputOffset, access, locations);
+    // Global entries may refer to a preceding fragment. Keep storage order for
+    // the same discontinuity-aware selection as the local bootstrap index.
+    locations.Sort(static (a, b) => a.Offset != b.Offset ? a.Offset.CompareTo(b.Offset) : a.Seconds.CompareTo(b.Seconds));
+  }
+
+  private static void _IndexTags(ReadOnlySpan<byte> tags, int payloadOffset, long outputOffset,
+    List<(double Seconds, ulong Offset)> access, List<_FragmentLocation> locations) {
+    // Match sample offsets to actual tag boundaries, in storage order, with
+    // one linear walk after sorting the index. Never use an offset as a tag header.
+    access.Sort(static (a, b) => a.Offset.CompareTo(b.Offset));
+    var point = 0;
+    for (var at = 0; at < tags.Length && point < access.Count;) {
+      var length = _TagLength(tags[at..]);
+      var tag = tags.Slice(at, length);
+      var start = (ulong)payloadOffset + (uint)at;
+      var end = start + (uint)length - 4;
+      while (point < access.Count && access[point].Offset < start)
+        ++point;
+
+      var kind = tag[0] & 31;
+      var payload = tag[11..^4];
+      var video = kind == 9 && payload.Length != 0 && (payload[0] >> 4) == 1
+        && ((payload[0] & 15) != 7 || payload.Length >= 2 && payload[1] == 1);
+      var audio = kind == 8 && payload.Length != 0
+        && ((payload[0] >> 4) != 10 || payload.Length >= 2 && payload[1] == 1);
+      var timestamp = (uint)tag[7] << 24 | (uint)tag[4] << 16 | (uint)tag[5] << 8 | tag[6];
+      while (point < access.Count && access[point].Offset < end) {
+        if (video || audio)
+          locations.Add(new(Math.Max(access[point].Seconds, timestamp / 1000.0),
+            checked((int)(outputOffset + at - 4)), AudioOnly: audio));
+        ++point;
+      }
+      at += length;
+    }
+  }
+
+  private static void _ValidateMoof(ReadOnlySpan<byte> data) {
+    var cursor = new HdsCursor(data);
+    var foundMovieHeader = false;
+    while (cursor.Remaining != 0) {
+      var box = cursor.Box();
+      if (box.Type == "mfhd") {
+        if (foundMovieHeader || box.Data.Length != 8 || BinaryPrimitives.ReadUInt32BigEndian(box.Data) != 0)
+          throw new InvalidDataException("Malformed or duplicate F4F mfhd.");
+        foundMovieHeader = true;
+        continue;
+      }
+      if (box.Type != "traf")
+        continue;
+      var track = new HdsCursor(box.Data);
+      var foundHeader = false;
+      var durationEmpty = false;
+      var foundRun = false;
+      while (track.Remaining != 0) {
+        var child = track.Box();
+        if (child.Type == "trun") {
+          _ValidateTrun(child.Data);
+          foundRun = true;
+        } else if (child.Type == "tfhd") {
+          if (foundHeader)
+            throw new InvalidDataException("Duplicate F4F tfhd.");
+          durationEmpty = _ValidateTfhd(child.Data);
+          foundHeader = true;
+        }
+      }
+      if (!foundHeader)
+        throw new InvalidDataException("F4F traf has no tfhd.");
+      if (durationEmpty && foundRun)
+        throw new InvalidDataException("F4F duration-is-empty track has a sample run.");
+    }
+  }
+
+  private static bool _ValidateTfhd(ReadOnlySpan<byte> data) {
+    var header = new HdsCursor(data);
+    var flags = header.UInt32();
+    // Adobe FLV 10.1 §2.12.2.1, plus ISO BMFF default-base-is-moof.
+    if ((flags & ~0x0003003Bu) != 0)
+      throw new NotSupportedException("Unsupported F4F tfhd version or flags.");
+    if (header.UInt32() == 0)
+      throw new InvalidDataException("F4F tfhd track ID is zero.");
+    if ((flags & 1) != 0)
+      _ = header.UInt64();
+    foreach (var flag in new uint[] { 2, 8, 16, 32 })
+      if ((flags & flag) != 0)
+        _ = header.UInt32();
+    if (header.Remaining != 0)
+      throw new InvalidDataException("Unexpected trailing F4F tfhd data.");
+    return (flags & 0x10000) != 0;
+  }
+
+  private static void _ValidateTrun(ReadOnlySpan<byte> data) {
+    var run = new HdsCursor(data);
+    var versionFlags = run.UInt32();
+    var flags = versionFlags & 0xFFFFFF;
+    if (versionFlags >> 24 > 1 || (flags & ~0xF05u) != 0 || (flags & 0x404) == 0x404)
+      throw new InvalidDataException("Invalid F4F trun version or flags.");
+    var count = run.UInt32();
+    if ((flags & 1) != 0)
+      _ = run.UInt32();
+    if ((flags & 4) != 0)
+      _ = run.UInt32();
+    var fields = System.Numerics.BitOperations.PopCount((flags >> 8) & 15u);
+    // Compare the entire table's byte length without allocating or walking a
+    // potentially enormous number of zero-width default sample records.
+    if ((ulong)count * (uint)fields * 4 != (ulong)run.Remaining)
+      throw new InvalidDataException("F4F trun sample count does not match its fields.");
+  }
+}

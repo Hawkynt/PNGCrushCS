@@ -9,9 +9,9 @@ namespace FileFormat.Asf;
 /// An ASF file taken apart into the streams it declares and the packets it holds — and nothing else.
 /// </summary>
 /// <remarks>
-/// Advanced Systems Format is one format under three extensions: <c>.asf</c> is the format's own name,
+/// Advanced Systems Format is one format under several extensions: <c>.asf</c> is the format's own name,
 /// <c>.wmv</c> is an ASF whose first stream carries pictures and <c>.wma</c> one whose streams carry
-/// only sound. Nothing in the file distinguishes them, so nothing here does either — the extension is
+/// only sound. DVR-MS uses the same signature with Stream Buffer Engine extensions. The extension is
 /// the writer's hint about what is inside, and what is inside is answered by reading the streams.
 /// <para/>
 /// This container knows where every packet is and not one thing about what is inside any of them. It
@@ -67,12 +67,16 @@ public sealed class AsfContainer : IVideoContainerReader<AsfContainer> {
   /// this container's streams differently from every other one here.
   /// </remarks>
   internal int[] StreamIndexByNumber { get; init; } = [];
+  internal uint MinimumPacketSize { get; init; }
+  internal ReadOnlyMemory<byte> FileId { get; init; }
+
+  internal IReadOnlyDictionary<int, AsfPayloadExtension[]> PayloadExtensions { get; init; } = new Dictionary<int, AsfPayloadExtension[]>();
 
   // -------- Format identity --------
 
   public static string PrimaryExtension => ".asf";
 
-  public static string[] FileExtensions => [".asf", ".wmv", ".wma", ".wm", ".wmx", ".asx"];
+  public static string[] FileExtensions => [".asf", ".wmv", ".wma", ".wm", ".wmx", ".asx", ".xesc"];
 
   /// <summary>An ASF file begins with the Header Object's identifier and nothing else does.</summary>
   public static bool? MatchesSignature(ReadOnlySpan<byte> header)
@@ -131,16 +135,54 @@ public sealed class AsfContainer : IVideoContainerReader<AsfContainer> {
     public byte[] Buffer = [];
     public int Filled;
     public int Size;
-    public long PresentationTime;
+    public long? PresentationTime;
     public bool IsKeyFrame;
   }
 
-  private static IEnumerable<CodedPacket> _Walk(AsfContainer container, int? onlyStream) {
+  internal static IEnumerable<CodedPacket> ReadPacketsFromPacket(AsfContainer container, int streamIndex, long packetNumber)
+    => _Walk(container, streamIndex, packetNumber);
+
+  private static IEnumerable<CodedPacket> _Walk(AsfContainer container, int? onlyStream, long startPacket = 0) {
+    var assemblers = new Dictionary<int, DvrMsPictureAssembler>();
+    foreach (var packet in _WalkMediaObjects(container, onlyStream, startPacket)) {
+      if (!DvrMsAttributes.IsNativeVideo(container.StreamInfos[packet.StreamIndex])) {
+        yield return packet;
+        continue;
+      }
+
+      if (packet.Data.Length > 100 && _AllZero(packet.Data.Span))
+        continue;
+
+      if (!assemblers.TryGetValue(packet.StreamIndex, out var assembler))
+        assemblers[packet.StreamIndex] = assembler = new(packet.StreamIndex);
+
+      foreach (var picture in assembler.Add(packet))
+        yield return picture;
+    }
+
+    foreach (var assembler in assemblers.Values)
+      if (assembler.Finish() is { } picture)
+        yield return picture;
+  }
+
+  private static bool _AllZero(ReadOnlySpan<byte> data) {
+    foreach (var value in data)
+      if (value != 0)
+        return false;
+    return true;
+  }
+
+  private static IEnumerable<CodedPacket> _WalkMediaObjects(AsfContainer container, int? onlyStream, long startPacket) {
     var pending = new Dictionary<int, Pending>();
 
+    var start = checked((int)(container.DataStart + startPacket * container.PacketSize));
+    var count = container.PacketCount > 0 ? container.PacketCount - startPacket : 0;
+    if (start >= container.DataEnd || container.PacketCount > 0 && count <= 0)
+      yield break;
+
     foreach (var payload in AsfPacketReader.Walk(
-               container.File, container.DataStart, container.DataEnd,
-               container.PacketCount, container.PacketSize, container.Preroll)) {
+               container.File, start, container.DataEnd,
+               count, container.PacketSize, container.Preroll, container.PayloadExtensions)) {
       var number = payload.StreamNumber;
       var index = (uint)number < (uint)container.StreamIndexByNumber.Length
         ? container.StreamIndexByNumber[number]
@@ -149,7 +191,7 @@ public sealed class AsfContainer : IVideoContainerReader<AsfContainer> {
       // A payload for a stream the header never declared has nowhere to go: its index would be a
       // position in a list that has no such entry, and inventing one would renumber every stream after
       // it. ffprobe reports no such stream either.
-      if (index < 0)
+      if (index < 0 || onlyStream != null && index != onlyStream)
         continue;
 
       // A whole media object in one payload, which is the ordinary case for anything small enough to
@@ -191,7 +233,7 @@ public sealed class AsfContainer : IVideoContainerReader<AsfContainer> {
       // A piece that does not begin where the last one ended means one went missing. What has been
       // collected cannot be completed and cannot be shown, so it is dropped rather than handed on as a
       // frame with a hole in it.
-      if (payload.Offset != state.Filled || payload.Offset + payload.Data.Length > state.Size) {
+      if (payload.Offset != state.Filled || payload.Data.Length > state.Size - state.Filled) {
         pending.Remove(number);
         continue;
       }

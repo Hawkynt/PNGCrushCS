@@ -1,0 +1,12 @@
+DXA decoder: FFmpeg, libavcodec/dxa.c
+Copyright (c) 2007 Konstantin Shishkov
+https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/dxa.c
+
+The DXA palette, zlib/XOR and split-stream block decoding algorithms were
+adapted from the above LGPL-2.1-or-later source. Distributed under
+LGPL-3.0-or-later in this project. FFmpeg is provided WITHOUT ANY WARRANTY;
+see https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
+
+Method 12 inline wire behaviour was derived from the ScummVM DXA decoder
+(GPL-3.0-or-later), independently implemented without copying code.
+https://github.com/scummvm/scummvm/blob/master/video/dxa_decoder.cpp
