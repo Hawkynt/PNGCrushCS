@@ -162,6 +162,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [Deluxe Paint Animation](https://wiki.multimedia.cx/index.php/DeluxePaint_Animation) | `DeluxePaintAnm` | `.anm` | ✅ | ✅ | ffmpeg | [MultimediaWiki DeluxePaint Animation](https://wiki.multimedia.cx/index.php/DeluxePaint_Animation) |
 | [Harrow Media VDO](https://wiki.multimedia.cx/index.php/Harrow_Media_VDO) | `HarrowVdo` | `.vdo`, `.vd` | ✅ | ✅ | none | [Packet specification and limits](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/HarrowVdo/SPEC.md) |
 | [Westwood VQA](https://wiki.multimedia.cx/index.php/VQA) | `Vqa` | `.vqa` | ✅ | ✅ | none | [MultimediaWiki VQA](https://wiki.multimedia.cx/index.php/VQA) |
+| [Beam Software SIFF](https://wiki.multimedia.cx/index.php/SIFF) | `Siff` | `.vb`, `.son`, `.fcp`, `.vbc` | ✅ | — | — | [SIFF layout](https://wiki.multimedia.cx/index.php/SIFF) |
 | [Smacker](https://en.wikipedia.org/wiki/Smacker_video) | `Smacker` | `.smk` | ✅ | ✅ | none | [RAD Game Tools](https://www.radgametools.com/smkmain.htm) |
 | [Makh-Shevet SMA](https://wiki.multimedia.cx/index.php/SMA) | `Sma` | `.sma` | ✅ | — | — | [SMA container specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Sma/SPEC.md) |
 | [LucasArts SMUSH](https://wiki.multimedia.cx/index.php/Smush) | `Smush` | `.san`, `.snm`, `.nut`, `.znm` | ✅ | ✅ | none | [FFmpeg demuxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/smush.c) |
@@ -286,7 +287,7 @@ Bethesda VID packet-copy muxing supports native RLE pictures, palette changes an
 
 Every codec the package registers has a row, and the name in the first column is the codec's own
 `CodecName` — the same string a refusal message names it by. `Decode` is what
-[`VideoFormatRegistry.CreateDecoder`](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/VideoFormatRegistry.cs) builds, 227 of them; `Encode` is
+[`VideoFormatRegistry.CreateDecoder`](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/VideoFormatRegistry.cs) builds, 228 of them; `Encode` is
 what [`VideoFormatRegistry.CreateEncoder`](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/VideoFormatRegistry.cs) builds, 184 of them. The two
 are separate tables in the registry because they are looked up by different things: a decoder by a
 whole stream description, an encoder by the four-character code a caller wants written.
@@ -509,6 +510,7 @@ measurement notes are in
 | [Commodore CDXL Video](https://en.wikipedia.org/wiki/CDXL) | ✅ | ✅ | ffmpeg | `CDXL`; bit-planar pictures through a twelve-bit palette or through Hold-And-Modify. The encoder writes standard 6-bit (64-colour) planar Amiga RGB4 frames with 12-bit colour tables; FFmpeg decodes what it writes pixel-for-pixel | [MultimediaWiki CDXL](https://wiki.multimedia.cx/index.php/CDXL) |
 | [Kalisto CRH Video](https://wiki.multimedia.cx/index.php/CRH) | ⚠️ | — | — | Both 320x200 Dark Earth and 320x240 Nightmare Creatures; RLE, current/previous-plane LZ, paired-row deinterleaving and RGB555 tile modes 0–2. Mode 3 refused; real-file oracle comparison pending. Original coded packets can be copied to CRH; no new-game-file encoder | [Format layout](https://wiki.multimedia.cx/index.php/CRH) |
 | [IFF ANIM Video](https://en.wikipedia.org/wiki/ANIM) | ⚠️ | ✅ | none | `ANIM`; delta methods 2, 3, 5, 6, 7 and 8, palettised or Hold-And-Modify, including DPaint Anim Brush's XOR variant of method 5. Method 4's non-RLC variant and operation 74 publish no wire grammar and are refused. The encoder writes indexed colour only, as uncompressed ILBM key pictures and method 5 byte-vertical deltas | [Amiga ANIM IFF](https://wiki.amigaos.net/wiki/ANIM_IFF_CEL_Animations) |
+| [Beam Software VB](https://wiki.multimedia.cx/index.php/Beam_Video) | ⚠️ | — | — | Indexed VBV1, RGB555 VBV2 and FCP block decoding; real-file verification pending. | [Beam Video](https://wiki.multimedia.cx/index.php/Beam_Video) |
 | [Brute Force & Ignorance Video](https://wiki.multimedia.cx/index.php/BFI) | ✅ | ✅ | ffmpeg | `BFIV`; palettised 8-bit with literal runs, back-references, carried runs and fills. The encoder writes 6-bit VGA palettised key frames and skip-encoded inter frames using BFI's literal, fill, and skip opcodes; FFmpeg decodes what it writes pixel-for-pixel | [MultimediaWiki BFI](https://wiki.multimedia.cx/index.php/BFI) |
 | [Creature Shock AVS](https://wiki.multimedia.cx/index.php/AVS) | ✅ | ✅ | none | `avs ` in native AVS, fixed 318x198 indexed colour; all four intra/predicted vector modes, row-padded change maps and six-bit palette updates. Encoder writes full-palette 3x3 intra pictures only, refusing colours outside the six-bit palette or pictures exceeding 256 colours or 256 distinct vectors; alpha is not represented. VOC type 1/2 audio is demuxed as unsigned 8-bit mono PCM, including split chunks; nonzero packing, other VOC block types and rate changes refuse by name. Audio mux and game-data remux remain #1189. Independent FFmpeg comparisons are supplied as tests but not yet measured. | [Specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/CreatureShockAvs/SPEC.md) |
 | [Coktel Vision IMD Video](https://wiki.multimedia.cx/index.php/IMD) | ⚠️ | — | — | Headered indexed IMD raw, sparse, scaled, palette changes and both LZ modes; real recordings unverified. Indexed FFFD jumps supported in bounded playback export; headerless pre-IMD refused; read-only by design | [MultimediaWiki IMD](https://wiki.multimedia.cx/index.php/IMD) |
@@ -945,6 +947,8 @@ the formats that were investigated and left unimplemented, with the reasons, are
 | [samples.ffmpeg.org](https://samples.ffmpeg.org/) | External corpus | Real files for codecs no encoder here can produce — Indeo, RPZA, RoQ, Smacker and others. Where a published checksum exists it is checked before the file is used. |
 | [RAD Game Tools](https://www.radgametools.com/smkmain.htm) | Documentation | Smacker container and codec background. |
 | [MultimediaWiki](https://wiki.multimedia.cx/) | Documentation | Format descriptions for codecs with no published specification. Treated as rung four: a page whose function names and constants match a decoder that predates it is not an independent source, and `codec-investigations.md` records where that mattered. |
+
+**SIFF limitations:** read-only as specified in issue #1198; FCP native video packets retain embedded audio, also exposed as a separate audio stream; packed 12-bit PCM is preserved but has no playback decoder. Real-file verification is pending. See [SIFF format contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Siff/FORMAT.md).
 
 ## ❤️ Support
 

@@ -14034,3 +14034,7 @@ Decodes literal and repeat runs with global or local VGA palettes into independe
 ### Beam Software VB Video
 
 `FileFormat.Codecs.BeamVbVideoDecoder` and `FileFormat.Codecs.BeamVbVideoEncoder` implement the packet decoder and encoder interfaces for PAL8 VBV1 video. Create either with a video `MediaStreamInfo` specifying positive width and height divisible by four; decode via `TryDecode` or encode an opaque `Indexed8` `RawImage` via `TryEncode`. `DescribeStream` returns the VBV1 tag and 8-bit depth. See [the packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/BeamVb.md) for the contract and explicit refusals.
+
+### SIFF implementation notes
+
+`FileFormat.Siff.SiffContainer` exposes VBV1, SOUN and FCPK packet reads through the generated video registry; `FileFormat.Codecs.BeamVideoDecoder` decodes indexed VBV1, RGB555 VBV2 and indexed FCP pictures. See [the format contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Siff/FORMAT.md) for packet layout, provenance and limits. No writer is registered.
