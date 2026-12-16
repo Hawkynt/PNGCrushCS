@@ -70,10 +70,9 @@ internal sealed class VideoDocument {
       // its segment references made absolute, so the bytes still lead to its segments from here.
       var data = VideoFormatRegistry.ReadFile(file);
       var format = VideoFormatRegistry.Detect(data);
-      // VAS has no magic bytes; its extension is the only supported identification route.
-      if (format == VideoFormat.Unknown && string.Equals(file.Extension, ".vas", StringComparison.OrdinalIgnoreCase))
-        format = VideoFormat.Vas;
-      if (format == VideoFormat.Unknown || VideoFormatRegistry.GetEntry(format) is not { } container)
+      if (format == VideoFormat.Unknown)
+        format = VideoFormatRegistry.ByExtension(file.Extension).FirstOrDefault();
+      if (VideoFormatRegistry.GetEntry(format) is not { } container)
         return null;
 
       var streams = container.ReadStreams(data);
