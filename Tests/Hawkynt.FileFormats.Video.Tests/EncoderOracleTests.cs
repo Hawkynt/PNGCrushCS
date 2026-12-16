@@ -2414,6 +2414,69 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  [Test]
+  [Category("ExternalTool")]
+  public void JvIndependentPicturesDecodeInFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    const int width = 16, height = 8, count = 2;
+    var encoder = JvVideoEncoder.Create(new() {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = JvVideoEncoder.Codec, Width = width, Height = height,
+      BitsPerPixel = 8, FrameRate = new(25, 1), TimeBase = new(1, 25),
+    });
+    var packets = new List<CodedPacket>();
+    var expected = new List<byte>();
+    for (var i = 0; i < count; ++i) {
+      var pixels = new byte[width * height * 3];
+      for (var p = 0; p < width * height; ++p) {
+        pixels[p * 3] = i == 0 ? (byte)255 : (byte)(p % 2 == 0 ? 65 : 0);
+        pixels[p * 3 + 1] = i == 0 ? (byte)0 : (byte)(p % 3 == 0 ? 130 : 0);
+        pixels[p * 3 + 2] = i == 0 ? (byte)0 : (byte)(p % 5 == 0 ? 255 : 0);
+      }
+      Assert.That(encoder.TryEncode(new RawImage {
+        Width = width, Height = height, Format = PixelFormat.Rgb24, PixelData = pixels,
+      }, i, out var packet), Is.True);
+      packets.Add(packet);
+      expected.AddRange(pixels);
+    }
+
+    // Fixture-only JV envelope: production demux/mux is tracked separately in #1202.
+    // FFmpeg's libavformat/jvdec.c establishes the physical video-then-palette order.
+    using var file = new MemoryStream();
+    using (var writer = new BinaryWriter(file, Encoding.ASCII, leaveOpen: true)) {
+      var header = new byte[104];
+      "JV"u8.CopyTo(header);
+      " Compression by John M Phillips Copyright (C) 1995 The Bitmap Brothers Ltd."u8.CopyTo(header.AsSpan(4));
+      BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(80), width);
+      BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(82), height);
+      BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(84), count);
+      BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(86), 40);
+      BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(88), packets.Max(p => p.Data.Length - 5));
+      BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(92), 22050);
+      writer.Write(header);
+      foreach (var packet in packets) {
+        writer.Write(packet.Data.Length - 5);
+        writer.Write(0);
+        writer.Write(BinaryPrimitives.ReadInt32LittleEndian(packet.Data.Span));
+        writer.Write((byte)1);
+        writer.Write((byte)0);
+        writer.Write(packet.Data.Span[4]);
+        writer.Write((byte)0);
+      }
+      foreach (var packet in packets)
+        writer.Write(packet.Data.Span[5..]);
+    }
+
+    var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".jv");
+    try {
+      File.WriteAllBytes(path, file.ToArray());
+      var (decoded, detail, pictures) = FFmpegOracle.TryDecodePictures(path, width, height, count, "jv");
+      Assert.That(decoded, Is.True, detail);
+      Assert.That(pictures, Is.EqualTo(expected.ToArray()));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
   // ============================================================================================
   // Checks that need no tool
   // ============================================================================================
