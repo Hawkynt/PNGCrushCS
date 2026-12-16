@@ -2326,6 +2326,71 @@ public sealed class EncoderOracleTests {
     Assert.That(File.Exists(output), Is.True, "NihAV must produce AVI output.");
   }
 
+
+  [Test]
+  [Category("ExternalTool")]
+  public void CrusadeFpkPacketCopyIsReadableByNihav() {
+    var executable = Environment.GetEnvironmentVariable("NIHAV_GAME_TOOL");
+    var samples = Environment.GetEnvironmentVariable("CRUSADE_FPK_SAMPLES");
+    if (string.IsNullOrWhiteSpace(executable) || !File.Exists(executable)
+        || string.IsNullOrWhiteSpace(samples) || !Directory.Exists(samples)) {
+      Assert.Inconclusive("Set NIHAV_GAME_TOOL to na_game_tool 0.6.0 and CRUSADE_FPK_SAMPLES to extracted FPK samples.");
+      return;
+    }
+
+    var files = Directory.GetFiles(samples, "*.fpk");
+    Assert.That(files, Is.Not.Empty, "No FPK samples in the configured directory.");
+    var temporary = Directory.CreateTempSubdirectory("crusade-fpk-");
+    try {
+      foreach (var sample in files) {
+        var original = File.ReadAllBytes(sample);
+        Assert.That(VideoFormatRegistry.Detect(original), Is.EqualTo(VideoFormat.CrusadeFpk), sample);
+        var streams = VideoFormatRegistry.ReadStreams(original);
+        var packets = VideoFormatRegistry.ReadPackets(original).ToArray();
+        var remuxed = VideoFormatRegistry.Mux(VideoFormat.CrusadeFpk, streams, packets,
+          VideoFormatRegistry.ReadMetadata(original));
+        Assert.That(remuxed, Is.EqualTo(original), sample);
+
+        var copyPath = Path.Combine(temporary.FullName, "copy.fpk");
+        var originalAvi = Path.Combine(temporary.FullName, "original.avi");
+        var copyAvi = Path.Combine(temporary.FullName, "copy.avi");
+        File.WriteAllBytes(copyPath, remuxed);
+        File.Delete(originalAvi);
+        File.Delete(copyAvi);
+        _RunNihavFpk(executable, sample, originalAvi);
+        _RunNihavFpk(executable, copyPath, copyAvi);
+
+        var first = File.ReadAllBytes(originalAvi);
+        var second = File.ReadAllBytes(copyAvi);
+        var firstVideo = VideoFormatRegistry.ReadStreams(first).Single(s => s.Kind == MediaStreamKind.Video);
+        var secondVideo = VideoFormatRegistry.ReadStreams(second).Single(s => s.Kind == MediaStreamKind.Video);
+        Assert.That((secondVideo.Width, secondVideo.Height), Is.EqualTo((firstVideo.Width, firstVideo.Height)), sample);
+        var originalFrames = VideoFormatRegistry.ReadPackets(first, firstVideo.Index).Select(p => p.Data.ToArray()).ToArray();
+        var copiedFrames = VideoFormatRegistry.ReadPackets(second, secondVideo.Index).Select(p => p.Data.ToArray()).ToArray();
+        Assert.That(originalFrames, Is.Not.Empty, sample);
+        Assert.That(copiedFrames, Is.EqualTo(originalFrames), sample);
+      }
+    } finally {
+      temporary.Delete(recursive: true);
+    }
+  }
+
+  private static void _RunNihavFpk(string executable, string input, string output) {
+    var start = new System.Diagnostics.ProcessStartInfo(executable) { UseShellExecute = false };
+    foreach (var argument in new[] { "-f", "fpk", input, output })
+      start.ArgumentList.Add(argument);
+    using var process = System.Diagnostics.Process.Start(start)
+      ?? throw new InvalidOperationException("Could not start na_game_tool.");
+    if (!process.WaitForExit(60_000)) {
+      process.Kill(entireProcessTree: true);
+      process.WaitForExit();
+      Assert.Fail($"na_game_tool timed out reading {input}.");
+    }
+
+    Assert.That(process.ExitCode, Is.Zero, input);
+    Assert.That(File.Exists(output), Is.True, "na_game_tool did not write the AVI output.");
+  }
+
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
   [TestCase(8, 3, "bayer_gbrg8")]
