@@ -36,7 +36,7 @@ namespace FileFormat.Mxf;
 [VerifiedBy(ConformanceOracle.FFmpeg)]
 public sealed class MxfWriter : IVideoContainerWriter<MxfWriter> {
 
-  private enum Picture { Mpeg2, Dv, Vc3, ProRes, Uyvy, V210 }
+  private enum Picture { Mpeg2, Dv, Vc3, ProRes, Uyvy, V210, DnxUncompressed }
 
   private const uint _BODY_SID = 1;
   private const uint _INDEX_SID = 2;
@@ -241,10 +241,11 @@ public sealed class MxfWriter : IVideoContainerWriter<MxfWriter> {
       "apco" or "apcs" or "apcn" or "apch" or "ap4h" or "ap4x" => Picture.ProRes,
       "UYVY" or "2vuy" => Picture.Uyvy,
       "v210" => Picture.V210,
+      _ when Codecs.DnxucVideoDecoder.IsDnxuc(stream) => Picture.DnxUncompressed,
       _ when string.Equals(stream.CodecId, "V_MPEG2", StringComparison.OrdinalIgnoreCase) => Picture.Mpeg2,
       _ => throw new NotSupportedException(
         $"MXF has no essence mapping here for '{stream.Codec}'{(stream.CodecId is { } id ? $" ({id})" : string.Empty)}: this writer "
-        + "frame-wraps MPEG-2, DV, VC-3/DNxHD, ProRes and uncompressed UYVY/v210; AVC, JPEG 2000 and the rest are refused."),
+        + "frame-wraps MPEG-2, DV, VC-3/DNxHD, ProRes, uncompressed UYVY/v210 and DNxUncompressed; AVC, JPEG 2000 and the rest are refused."),
     };
   }
 
@@ -516,6 +517,11 @@ public sealed class MxfWriter : IVideoContainerWriter<MxfWriter> {
           return (_Label(0x04, 0x01, 0x01, 0x0D, 0x0D, 0x01, 0x03, 0x01, 0x02, 0x1C, 0x01, 0x00),
                   _Label(0x04, 0x01, 0x01, 0x0D, 0x04, 0x01, 0x02, 0x02, 0x03, 0x06, profile, 0x00), 0x15, 0x17);
         }
+        case Picture.DnxUncompressed:
+          // RDD 50's own container and coding labels, as FFmpeg's demuxer tables state them; the
+          // item/element pair is the one every other picture essence this writer frames carries.
+          return (_Label(0x04, 0x01, 0x01, 0x0D, 0x0D, 0x01, 0x03, 0x01, 0x02, 0x1E, 0x01, 0x00),
+                  _Label(0x04, 0x01, 0x01, 0x0D, 0x04, 0x01, 0x02, 0x02, 0x03, 0x07, 0x01, 0x00), 0x15, 0x02);
         case Picture.Uyvy:
           return (_Label(0x04, 0x01, 0x01, 0x01, 0x0D, 0x01, 0x03, 0x01, 0x02, 0x05, 0x7F, 0x01),
                   _Label(0x04, 0x01, 0x01, 0x0A, 0x04, 0x01, 0x02, 0x01, 0x01, 0x02, 0x01, 0x01), 0x15, 0x02);
@@ -897,6 +903,9 @@ public sealed class MxfWriter : IVideoContainerWriter<MxfWriter> {
         case Picture.V210:
           depth = 10;
           break;
+        case Picture.DnxUncompressed:
+          _DnxucSampling(first, out depth, out horizontal, out vertical);
+          break;
       }
 
       var g = (long)System.Numerics.BigInteger.GreatestCommonDivisor(aspect.Numerator, aspect.Denominator);
@@ -921,6 +930,45 @@ public sealed class MxfWriter : IVideoContainerWriter<MxfWriter> {
       set.UInt32(0x3301, (uint)depth);
       set.UInt32(0x3302, (uint)horizontal);
       set.UInt32(0x3308, (uint)vertical);
+    }
+
+    /// <summary>Depth and chroma sampling from the first frame's pack box, so the picture descriptor
+    /// states what the essence actually carries: the RGB layouts sample one-to-one, the YUV 4:2:2
+    /// layouts two-to-one horizontally. The variant is a property of the frame, not of the stream,
+    /// but a stream that mixes them is described by its first frame — the thing the MPEG-2 and DV
+    /// cases do with their first sequence header.</summary>
+    private static void _DnxucSampling(byte[] first, out int depth, out int horizontal, out int vertical) {
+      depth = 0;
+      horizontal = 0;
+      vertical = 0;
+
+      if (first.Length < 28 || !first.AsSpan(4, 4).SequenceEqual("pack"u8) || !first.AsSpan(12, 4).SequenceEqual("sinf"u8))
+        throw new NotSupportedException(
+          "An MXF DNxUncompressed stream must open with a pack box whose sinf states the picture; the first frame "
+          + "here is not one, so the descriptor cannot say what depth and sampling the essence carries.");
+
+      var tag = first.AsSpan(24, 4);
+      if (tag.SequenceEqual("rg08"u8))
+        (depth, horizontal, vertical) = (8, 1, 1);
+      else if (tag.SequenceEqual("rg10"u8))
+        (depth, horizontal, vertical) = (10, 1, 1);
+      else if (tag.SequenceEqual("rg12"u8))
+        (depth, horizontal, vertical) = (12, 1, 1);
+      else if (tag.SequenceEqual(" rgh"u8))
+        (depth, horizontal, vertical) = (16, 1, 1);
+      else if (tag.SequenceEqual(" rgf"u8))
+        (depth, horizontal, vertical) = (32, 1, 1);
+      else if (tag.SequenceEqual("y208"u8))
+        (depth, horizontal, vertical) = (8, 2, 1);
+      else if (tag.SequenceEqual("y210"u8))
+        (depth, horizontal, vertical) = (10, 2, 1);
+      else if (tag.SequenceEqual("y212"u8))
+        (depth, horizontal, vertical) = (12, 2, 1);
+      else
+        throw new NotSupportedException(
+          $"An MXF DNxUncompressed picture descriptor was asked about component "
+          + $"'{Encoding.ASCII.GetString(tag)}', which this package does not write; the descriptor cannot "
+          + "state a depth and sampling for it.");
     }
 
     private void _SoundDescriptor(SetWriter set, byte[] uid, uint trackId, MediaStreamInfo stream, long duration) {
