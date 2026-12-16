@@ -391,6 +391,39 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  [Test]
+  public void MidiVidVqAviPicturesMatchFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    const int width = 64, height = 48;
+    var encoder = FileFormat.Codecs.MvdvVideoEncoder.Create(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Width = width, Height = height,
+      TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
+    });
+    var decoder = FileFormat.Codecs.MvdvVideoDecoder.Create(encoder.DescribeStream());
+    var packets = new List<CodedPacket>();
+    var expected = new List<byte>();
+    for (var i = 0; i < 4; ++i) {
+      var pixels = new byte[width * height * 3];
+      for (var j = 0; j < pixels.Length; ++j)
+        pixels[j] = (byte)((j * 17 + Math.Min(i, 2) * 31 + j / width * 7) & 255);
+      var image = new RawImage { Width = width, Height = height, Format = PixelFormat.Yuv444P8, PixelData = pixels };
+      Assert.That(encoder.TryEncode(image, i, out var packet), Is.True);
+      packets.Add(packet);
+      Assert.That(decoder.TryDecode(packet, out var picture), Is.True);
+      expected.AddRange(picture.PixelData);
+    }
+
+    var path = Path.Combine(Path.GetTempPath(), $"mvdv-{Guid.NewGuid():N}.avi");
+    try {
+      File.WriteAllBytes(path, VideoIO.Mux<AviWriter>([encoder.DescribeStream()], packets));
+      var (decoded, detail, raw) = FFmpegOracle.TryDecodePicturesAs(path, width, height, packets.Count, "yuv444p", width * height * 3);
+      Assert.That(decoded, Is.True, detail);
+      Assert.That(raw, Is.EqualTo(expected.ToArray()));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
   private static IEnumerable<TestCaseData> ContainerClaims() {
     var claims = VideoFormatRegistry.AllFormats
       .Where(static format => format.VerifiedBy.Length != 0)
