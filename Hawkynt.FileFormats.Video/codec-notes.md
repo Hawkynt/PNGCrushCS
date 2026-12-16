@@ -6122,4 +6122,4 @@ Container-only support reuses the MOV atom and sample-table reader. The April 20
 
 ### Flashpoint Noctropolis VID
 
-Rung 2: MultimediaWiki layout corroborated by the GPL-3.0-or-later ScummVM Access player; independently implemented without copying code. Constructed packet vectors exercise raw, delta, fill, partial, palette, audio and EOF chunks, plus malformed inputs. No captured oracle output or actual demo VID was tested; two demos are listed at https://www.scummvm.org/demos/. No throughput measurements. No mux (read-only scope) or video decoder.
+Rung 2: MultimediaWiki layout corroborated by the GPL-3.0-or-later ScummVM Access player; independently implemented without copying code. Constructed packet vectors exercise raw, delta, fill, partial, palette, audio and EOF chunks, plus malformed inputs. No captured oracle output or actual demo VID was tested; two demos are listed at https://www.scummvm.org/demos/. No throughput measurements. No mux (read-only scope). Constructed decoded-index and DAC palette vectors and viewer conversion tests are included, but not executed locally.
