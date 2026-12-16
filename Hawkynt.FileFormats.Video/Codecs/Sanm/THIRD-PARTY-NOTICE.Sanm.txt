@@ -1,0 +1,14 @@
+LucasArts Smush video decoder, adapted from FFmpeg libavcodec/sanm.c
+https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/sanm.c
+
+Copyright (c) 2006 Cyril Zorin
+Copyright (c) 2011 Konstantin Shishkov
+
+The upstream work is part of FFmpeg and licensed under the GNU Lesser
+General Public License, version 2.1 or (at your option) any later version.
+It is distributed without any warranty, including the implied warranties
+of merchantability or fitness for a particular purpose.
+https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
+
+The managed adaptation is distributed under LGPL-3.0-or-later, as is
+PNGCrushCS. See the repository license.
