@@ -45,14 +45,14 @@ Given a valid file, when demuxed, then each declared frame yields one bounded pa
 
 Packet-copy muxing is the only supported writing mode; a new header can be generated for an existing FLA-coded stream without sample declarations. Require sequential timestamps, supported geometry and integral cadence, and validate every packet's opcode boundaries. Recompute the frame count; preserve source header fields and sample declarations. No new picture encoder, PCM embedding, engine fade/music rendering, or other V1.x layouts are claimed. Reject extra streams and non-FLA codecs by name. Bytes after the declared last frame are not defined by the sources and are refused rather than silently discarded.
 
-Oracle command: `na_game_tool -f fla input.fla output.avi`. Real sample, independent picture/PCM comparison and viewer playback/conversion are outstanding; constructed packet tests are not external verification.
+Oracle command: `na_game_tool -f fla input.fla output.avi`. Real-sample and independent picture/PCM comparison remain outstanding. The optional encoder-oracle test uses a constructed full palette and byte-run frame followed by a palette change and line delta; set NIHAV_GAME_TOOL to the na_game_tool 0.6.0 executable and install ffmpeg. The test compares RGB24 output to expected colors, but has not been run. A viewer test covers opening, backwards stepping, hold frames, FLA packet-copy save and AVI conversion; it is not retail sample verification. Constructed packet tests are not external verification.
 
 ## Indexed picture decoding
 
 The original [pixel routines](https://github.com/2point21/lba1-classic/blob/main/SOURCES/ADFLI_A.ASM) establish a 320-pixel stride and 200 rows for raw and black frames. Decode 320×200 V1.3 indexed movies; refuse other dimensions at decode time rather than reinterpret the stride. Start with zero indices and zero RGB palette; each packet yields a snapshot after all operations, including palette-only and empty frames.
 
 - Palette (1): overwrite the specified contiguous RGB entries, retaining the rest.
-- Line delta (6): two u16 fields specify the first row and number of rows. Each row begins with a u8 run count; each run skips a u8 count of pixels, followed by a signed length. Positive lengths copy that many literal indices, negative lengths repeat the next index that many times. Untouched pixels retain their prior value.
+- Line delta (6): two u16 fields specify the first row and number of rows. Each row begins with a u8 run count; each run skips a u8 count of pixels, followed by a signed length. Nonnegative lengths copy that many literal indices (zero consumes no indices), negative lengths repeat the next index that many times. Untouched pixels retain their prior value.
 - Black (7): reset indices to zero.
 - Byte run (8): each row starts with a u8 run count; negative signed lengths copy literals, nonnegative lengths repeat a following byte. A short row leaves the rest of the prior row untouched, as the original routines advance by the fixed stride after each row.
 - Raw copy (9, 16): 64,000 indices in row order, as in the original game. A frame's full palette plus a fully independent image reset permits a key flag. A short intra row cannot be considered a reset.
