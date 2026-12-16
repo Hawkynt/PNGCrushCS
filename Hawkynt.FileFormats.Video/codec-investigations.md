@@ -3861,3 +3861,7 @@ independent output. Only then implement a managed decoder and derive a compatibl
 oracle tests. MOV/QuickTime sample-description conventions, empty/repeat packets, malformed
 bitstreams, seeking, encoder interoperability and Viewer playback/conversion remain unverified.
 The missing-format entry must remain until the codec actually exists.
+
+## CRI P256 (Nintendo DS Sofdec)
+
+[CRI P256 / B256 evidence](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/cri-p256-spec.md) records the evidence and its limits. CRI's original articles describe the indexed-colour architecture and byte-indexed symbol sequences, but do not disclose the actual dictionaries, packet grammar, palette updates or prediction syntax. Repository and FFmpeg code searches did not identify a reference codec. The candidate Resident Evil DS archive from the archived XeNTaX thread was retrievable but not unpacked or verified. Nothing is implemented: an isolated B256 lookup without the real tables would decode no actual stream. Do not substitute TrueMotion 1's format-specific tables or invent a wire layout. See [#1220](https://github.com/Hawkynt/PNGCrushCS/issues/1220).
