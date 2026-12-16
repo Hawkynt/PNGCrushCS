@@ -30,6 +30,24 @@ public sealed class SwfContainerTests {
     return file;
   }
 
+  [Test]
+  [Category("Unit")]
+  public void SignedStageRectAndHeaderAreExposed() {
+    // Nbits=6, Xmin=-20, Xmax=20, Ymin=-10, Ymax=10.
+    var file = _Wrap([0x35, 0x8A, 0x6C, 0x50, 0x80, 0x18, 3, 0, 0, 0]);
+    var movie = SwfContainer.FromBytes(file);
+    Assert.Multiple(() => {
+      Assert.That(movie.Version, Is.EqualTo(9));
+      Assert.That(movie.Compression, Is.EqualTo(SwfCompression.Uncompressed));
+      Assert.That(movie.StageRect, Is.EqualTo((-20, 20, -10, 10)));
+      Assert.That(movie.FrameRate, Is.EqualTo(new Rational(6272, 256)));
+      Assert.That(movie.DeclaredFrameCount, Is.EqualTo(3));
+    });
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(4), (uint)file.Length + 1);
+    var truncated = SwfContainer.FromBytes(file);
+    Assert.Throws<InvalidDataException>(() => SwfContainer.ReadPackets(truncated).ToArray());
+  }
+
   [TestCase(false)]
   [TestCase(true)]
   [Category("Unit")]
