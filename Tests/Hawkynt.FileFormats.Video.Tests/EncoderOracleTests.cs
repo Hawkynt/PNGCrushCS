@@ -88,7 +88,7 @@ public sealed class EncoderOracleTests {
 
   [Test]
   [Category("ExternalTool")]
-  public void CastlesMIntraFixtureIsReadableByNihav() {
+  public void CastlesMFixtureIsReadableByNihav() {
     var executable = Environment.GetEnvironmentVariable("NA_GAME_TOOL");
     if (string.IsNullOrWhiteSpace(executable))
       Assert.Inconclusive("Set NA_GAME_TOOL to the na_game_tool executable to check the Castles II M intra writer.");
@@ -102,9 +102,17 @@ public sealed class EncoderOracleTests {
     var white = new byte[width * height];
     Array.Fill(white, byte.MaxValue);
     var black = new byte[width * height];
+    var pattern = new byte[width * height];
+    pattern[0] = 255;
+    pattern[1] = 251;
+    pattern[width] = 247;
+    pattern[width + 1] = 0;
     Assert.That(encoder.TryEncode(new RawImage {
       Width = width, Height = height, Format = PixelFormat.Gray8, PixelData = white,
     }, null, out var whitePacket), Is.True);
+    Assert.That(encoder.TryEncode(new RawImage {
+      Width = width, Height = height, Format = PixelFormat.Gray8, PixelData = pattern,
+    }, null, out var patternPacket), Is.True);
     Assert.That(encoder.TryEncode(new RawImage {
       Width = width, Height = height, Format = PixelFormat.Gray8, PixelData = black,
     }, null, out var blackPacket), Is.True);
@@ -115,15 +123,17 @@ public sealed class EncoderOracleTests {
       var output = Path.Combine(directory.FullName, "fixture.avi");
       var repeat = new CodedPacket(0, new byte[] { (byte)(0x80 + tiles) });
       File.WriteAllBytes(input, VideoIO.Mux<FileFormat.CastlesM.CastlesMWriter>(
-        [encoder.DescribeStream()], [whitePacket, repeat, blackPacket]));
+        [encoder.DescribeStream()], [whitePacket, repeat, patternPacket, blackPacket]));
 
       _ConvertCastlesM(executable!, input, output);
-      var (decoded, detail, pictures) = FFmpegOracle.TryDecodePictures(output, width, height, 3);
+      var (decoded, detail, pictures) = FFmpegOracle.TryDecodePictures(output, width, height, 4);
       Assert.That(decoded, Is.True, detail);
       var frameBytes = width * height * 3;
-      var expected = new byte[frameBytes * 3];
+      var expected = new byte[frameBytes * 4];
       Array.Fill(expected, byte.MaxValue, 0, frameBytes * 2);
-      Assert.That(pictures, Is.EqualTo(expected), "The fixture frames must be white, repeated white, then black.");
+      for (var pixel = 0; pixel < pattern.Length; ++pixel)
+        Array.Fill(expected, pattern[pixel], frameBytes * 2 + pixel * 3, 3);
+      Assert.That(pictures, Is.EqualTo(expected), "The fixture frames must be white, repeated white, mixed grayscale, then black.");
     } finally {
       directory.Delete(recursive: true);
     }
