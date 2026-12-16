@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using FileFormat.Core;
+using FileFormat.Lfd;
 using Hawkynt.FileFormats.Images;
 using Hawkynt.FileFormats.Video;
 
@@ -30,6 +31,8 @@ internal sealed class VideoDocument {
   private readonly List<CodedPacket> _packets;
   private readonly List<(int Packet, int Frame, bool GavePicture)> _keyFrames = [(0, 0, false)];
   private IVideoFrameDecoder? _decoder;
+  private readonly Func<IEnumerable<RawImage>>? _preview;
+  private IEnumerator<RawImage>? _previewFrames;
   private int _nextPacket;
   private int _nextFrame;
   private int _restartAdjustment;
@@ -37,7 +40,8 @@ internal sealed class VideoDocument {
   private RawImage? _last;
   private int _lastIndex = -1;
 
-  private VideoDocument(FileInfo file, byte[] data, VideoFormatEntry container, IReadOnlyList<MediaStreamInfo> streams, MediaStreamInfo video) {
+  private VideoDocument(FileInfo file, byte[] data, VideoFormatEntry container, IReadOnlyList<MediaStreamInfo> streams, MediaStreamInfo video,
+    Func<IEnumerable<RawImage>>? preview = null) {
     this.File = file;
     this._data = data;
     this.Container = container;
@@ -54,7 +58,9 @@ internal sealed class VideoDocument {
   internal MediaStreamInfo Video { get; }
 
   /// <summary>The name of the codec that decodes <see cref="Video"/>.</summary>
-  internal string CodecName => VideoFormatRegistry.AllCodecs.FirstOrDefault(c => c.Accepts(this.Video))?.CodecName ?? this.Video.Codec.ToString();
+  internal bool IsLfdPreview => this._preview != null;
+
+  internal string CodecName => this.IsLfdPreview ? "Landru FILM preview (10 fps assumed)" : VideoFormatRegistry.AllCodecs.FirstOrDefault(c => c.Accepts(this.Video))?.CodecName ?? this.Video.Codec.ToString();
 
   /// <summary>How many pictures the stream holds: one per coded packet until decoding says otherwise.</summary>
   internal int FrameCount { get; private set; }
@@ -74,6 +80,9 @@ internal sealed class VideoDocument {
         return null;
 
       var streams = VideoFormatRegistry.ReadStreams(data);
+      if (format == VideoFormat.Lfd)
+        return _OpenLfdPreview(file, data, container, streams);
+
       var video = streams.FirstOrDefault(static s => s.Kind == MediaStreamKind.Video && VideoFormatRegistry.CanDecode(s));
       if (video == null)
         return null;
@@ -86,6 +95,28 @@ internal sealed class VideoDocument {
     }
   }
 
+  private static VideoDocument? _OpenLfdPreview(FileInfo file, byte[] data, VideoFormatEntry entry, IReadOnlyList<MediaStreamInfo> streams) {
+    var film = streams.FirstOrDefault(s => s.Kind == MediaStreamKind.Video);
+    if (film == null)
+      return null;
+
+    var archive = LfdContainer.FromBytes(data);
+    var script = LfdFilmScript.Parse(LfdContainer.ReadPackets(archive, film.Index).Single().Data.Span);
+    if (script.DurationTicks == 0)
+      return null;
+
+    // A standalone LFD omits the CUTSCENE.LST clock. Ten ticks/s is the documented
+    // preview default, not a rate declared by the resource.
+    var previewStream = new MediaStreamInfo {
+      Index = film.Index, Kind = MediaStreamKind.Video, Codec = film.Codec, Name = film.Name,
+      Width = 320, Height = 200, BitsPerPixel = 8, DeclaredFrameCount = script.DurationTicks,
+      TimeBase = new Rational(1, 10), FrameRate = new Rational(10, 1),
+    };
+    var document = new VideoDocument(file, data, entry, streams, previewStream,
+      () => LfdFilmRenderer.RenderPreview(archive, film.Index)) { FrameCount = script.DurationTicks };
+    return document.Frame(0) == null ? null : document;
+  }
+
   /// <summary>The picture at <paramref name="index"/>, or <c>null</c> past the last one decoded.</summary>
   internal RawImage? Frame(int index) {
     if (index < 0)
@@ -93,7 +124,7 @@ internal sealed class VideoDocument {
     if (index == this._lastIndex)
       return this._last;
 
-    if (this._decoder == null || index < this._nextFrame) {
+    if ((this._preview == null ? this._decoder == null : this._previewFrames == null) || index < this._nextFrame) {
       // The bound is the frame a cold decoder gives first at the packet — one past the recorded
       // frame when the warm feed there released a held anchor — so the point chosen is one a cold
       // start can actually reach without stepping over the frame asked for.
@@ -135,6 +166,15 @@ internal sealed class VideoDocument {
   internal IEnumerable<CodedPacket> AllPackets() => VideoFormatRegistry.ReadPackets(this._data);
 
   private void _Restart(int packet, int frame, bool gavePicture) {
+    if (this._preview != null) {
+      this._previewFrames?.Dispose();
+      this._previewFrames = this._preview().GetEnumerator();
+      this._nextFrame = 0;
+      this._lastIndex = -1;
+      this._last = null;
+      return;
+    }
+
     this._decoder = VideoFormatRegistry.CreateDecoder(this.Video);
     this._nextPacket = packet;
     this._nextFrame = frame;
@@ -147,6 +187,15 @@ internal sealed class VideoDocument {
   }
 
   private RawImage? _Next() {
+    if (this._preview != null) {
+      if (this._previewFrames?.MoveNext() == true)
+        return this._previewFrames.Current;
+
+      this._previewFrames?.Dispose();
+      this._previewFrames = null;
+      return null;
+    }
+
     while (this._pending.Count == 0) {
       if (this._nextPacket >= this._packets.Count) {
         if (this._decoder == null)
@@ -243,6 +292,9 @@ internal static class VideoService {
       IReadOnlyList<ContainerFile> files;
       string summary;
       if (codec is not { } wanted || wanted.EqualsIgnoringCase(document.Video.Codec)) {
+        if (document.IsLfdPreview)
+          throw new NotSupportedException("LFD resources are not a packet-copy movie; choose a different video codec to convert the visual preview.");
+
         files = _Mux(container, destination.Name, document.Streams, document.AllPackets());
         summary = $"remuxed, {document.CodecName} kept";
       } else {
@@ -304,6 +356,10 @@ internal static class VideoService {
     packets.AddRange(encoder.Flush());
 
     var described = encoder.DescribeStream();
+    if (document.IsLfdPreview)
+      return (_Mux(container, fileName, [described], packets),
+        $"{count} visual preview frames re-encoded at assumed 10 fps; LFD resource streams and sound not copied");
+
     var others = document.Streams.Where(s => s.Index != source.Index).ToList();
     var otherPackets = others.Count == 0
       ? []
