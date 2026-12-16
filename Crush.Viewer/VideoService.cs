@@ -43,7 +43,7 @@ internal sealed class VideoDocument {
     this.Container = container;
     this.Streams = streams;
     this.Video = video;
-    this._packets = container.ReadStreamPackets(data, video.Index).Where(static p => p.Data.Length != 0).ToList();
+    this._packets = container.ReadStreamPackets(data, video.Index).Where(static p => !p.Data.IsEmpty || !p.ContainerPrivateData.IsEmpty).ToList();
   }
 
   internal FileInfo File { get; }
