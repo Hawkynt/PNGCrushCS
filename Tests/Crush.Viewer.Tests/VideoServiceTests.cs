@@ -50,6 +50,32 @@ public sealed class VideoServiceTests {
     => VideoFormatRegistry.DecodeFrames(new FileInfo(file.FullName)).Select(static f => f.Image.ToRgb24()).ToList();
 
   [Test]
+  public void KmvcOpensStepsRemuxesAndConvertsInViewer() {
+    using var scratch = new ScratchFolder("video-kmvc");
+    var (source, pictures) = _Film(scratch.Directory, "source.avi");
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "kmvc.avi"));
+    var result = VideoService.Convert(source, VideoFormat.Avi, CodecTag.FromCharacters("KMVC"), target, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+
+    var expected = pictures.Select(static picture => picture.ToRgb24()).ToList();
+    var video = VideoService.Open(target)!;
+    Assert.That(video.CodecName, Is.EqualTo("Karl Morton's Video Codec"));
+    Assert.That(video.FrameCount, Is.EqualTo(_FRAMES));
+    for (var i = _FRAMES - 1; i >= 0; --i)
+      Assert.That(video.Frame(i)!.ToRgb24(), Is.EqualTo(expected[i]));
+
+    var remuxed = new FileInfo(Path.Combine(scratch.Directory.FullName, "kmvc.mkv"));
+    result = VideoService.Convert(target, VideoFormat.Matroska, codec: null, remuxed, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(remuxed), Is.EqualTo(expected));
+
+    var converted = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
+    result = VideoService.Convert(remuxed, VideoFormat.Avi, CodecTag.FromCharacters("HFYU"), converted, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(converted), Is.EqualTo(expected));
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
