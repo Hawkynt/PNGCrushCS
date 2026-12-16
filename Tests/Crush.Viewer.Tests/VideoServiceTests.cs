@@ -50,41 +50,58 @@ public sealed class VideoServiceTests {
     => VideoFormatRegistry.DecodeFrames(new FileInfo(file.FullName)).Select(static f => f.Image.ToRgb24()).ToList();
 
   [Test]
-  public void BethesdaVidOpensStepsAndRemuxesIndependentPictures() {
-    // The container is implemented separately by #1200. Use its registered name rather than
-    // referring to an enum member absent on the codec-only branch.
+  public void BethesdaVidOpensSeeksWithInheritedPaletteAndConvertsInViewer() {
+    // The container is implemented separately by #1200.
     if (!Enum.TryParse<VideoFormat>("BethsoftVid", out var container))
       Assert.Inconclusive("Bethesda VID container #1200 is not registered yet.");
     using var scratch = new ScratchFolder("bethesda-vid");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
       Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("VID\0"),
       Width = 17, Height = 3, BitsPerPixel = 8, TimeBase = new Rational(185, 11111),
+      FrameRate = new Rational(20, 1),
     });
     var packets = new List<CodedPacket>();
     var expected = new List<byte[]>();
-    for (var i = 0; i < 3; ++i) {
+    for (var i = 0; i < 5; ++i) {
       var picture = new RawImage {
         Width = 17, Height = 3, Format = PixelFormat.Indexed8,
         PixelData = Enumerable.Range(0, 51).Select(p => (byte)((p + i) % 2)).ToArray(),
-        Palette = [0, 0, 0, (byte)(i == 1 ? 130 : 255), 65, 4], PaletteCount = 2,
+        Palette = [0, 0, 0, (byte)(i >= 3 ? 130 : 255), 65, 4], PaletteCount = 2,
       };
       expected.Add(picture.ToRgb24());
-      Assert.That(encoder.TryEncode(picture, i, out var packet), Is.True);
+      Assert.That(encoder.TryEncode(picture, i * 3, out var packet), Is.True);
+      // The second and third intra frames inherit the first palette, as in native files.
+      if (i is 1 or 2 or 4)
+        packet = packet with { Data = packet.Data[769..] };
       packets.Add(packet);
     }
     var source = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.vid"));
     File.WriteAllBytes(source.FullName, VideoFormatRegistry.Mux(container, [encoder.DescribeStream()], packets));
     var opened = VideoService.Open(source);
     Assert.That(opened, Is.Not.Null);
-    Assert.That(opened!.FrameCount, Is.EqualTo(3));
+    Assert.That(opened!.FrameCount, Is.EqualTo(5));
+    Assert.That(opened.Frame(4)!.ToRgb24(), Is.EqualTo(expected[4]));
     Assert.That(opened.Frame(2)!.ToRgb24(), Is.EqualTo(expected[2]));
     Assert.That(opened.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
-    Assert.That(opened.Frame(1)!.ToRgb24(), Is.EqualTo(expected[1]));
+    Assert.That(opened.Frame(3)!.ToRgb24(), Is.EqualTo(expected[3]));
 
     var saved = new FileInfo(Path.Combine(scratch.Directory.FullName, "saved.vid"));
     var result = VideoService.Convert(source, container, null, saved, overwrite: false);
     Assert.That(result.Succeeded, Is.True, result.Message);
     Assert.That(_Frames(saved), Is.EqualTo(expected));
+
+    var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
+    result = VideoService.Convert(source, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), avi, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(avi), Is.EqualTo(expected));
+
+    var restored = new FileInfo(Path.Combine(scratch.Directory.FullName, "restored.vid"));
+    result = VideoService.Convert(avi, container, CodecTag.FromCharacters("VID\0"), restored, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(restored), Is.EqualTo(expected));
+    var native = VideoFormatRegistry.ReadPackets(File.ReadAllBytes(restored.FullName)).ToArray();
+    Assert.That(native.Select(p => p.Duration), Is.EqualTo(Enumerable.Repeat(3L, 5)));
+    Assert.That(native.Select(p => p.PresentationTimestamp), Is.EqualTo(Enumerable.Range(0, 5).Select(i => 3L * i)));
   }
 
   [Test]
