@@ -1252,6 +1252,57 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void PmvOpensStepsRemuxesAndConvertsInViewer() {
+    using var scratch = new ScratchFolder("video-pmv");
+    var header = new byte[826];
+    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(0), 100);
+    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(14), 10);
+    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(16), 1);
+    // Palette entries 1 and 2, distinct RGB colors.
+    header[61] = 200;
+    header[65] = 150;
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("PMV "),
+      Width = 16, Height = 8, BitsPerPixel = 8, TimeBase = new(1, 10), FrameRate = new(10, 1),
+      CodecPrivateData = header.AsMemory(58, 768), ContainerPrivateData = header,
+    };
+    var packets = new List<CodedPacket>();
+    for (var i = 0; i < 2; ++i) {
+      // 22 offset words, 26-byte image header, two padded command rows,
+      // eight one-color blocks, no masks.
+      var chunk = new byte[96 + 26 + 4 + 8];
+      "MFRM"u8.CopyTo(chunk);
+      BinaryPrimitives.WriteUInt32LittleEndian(chunk.AsSpan(4), (uint)(chunk.Length - 8));
+      BinaryPrimitives.WriteUInt32LittleEndian(chunk.AsSpan(20), 96);
+      BinaryPrimitives.WriteUInt32LittleEndian(chunk.AsSpan(96), 34);
+      BinaryPrimitives.WriteUInt16LittleEndian(chunk.AsSpan(104), 16);
+      BinaryPrimitives.WriteUInt16LittleEndian(chunk.AsSpan(106), 8);
+      BinaryPrimitives.WriteUInt16LittleEndian(chunk.AsSpan(108), 26);
+      BinaryPrimitives.WriteUInt16LittleEndian(chunk.AsSpan(112), 30);
+      BinaryPrimitives.WriteUInt16LittleEndian(chunk.AsSpan(116), 38);
+      BinaryPrimitives.WriteUInt16LittleEndian(chunk.AsSpan(120), 2);
+      chunk.AsSpan(126).Fill((byte)(i + 1));
+      packets.Add(new(0, chunk, i, i));
+    }
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.pmv"));
+    var original = VideoFormatRegistry.Mux(VideoFormat.Pmv, [stream], packets);
+    File.WriteAllBytes(file.FullName, original);
+    var opened = VideoService.Open(file);
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened!.FrameCount, Is.EqualTo(2));
+    Assert.That(opened.Frame(1)!.PixelData, Is.EqualTo(Enumerable.Repeat((byte)2, 128)));
+    Assert.That(opened.Frame(0)!.PixelData, Is.EqualTo(Enumerable.Repeat((byte)1, 128)));
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.pmv"));
+    var remux = VideoService.Convert(file, VideoFormat.Pmv, null, copy, overwrite: false);
+    Assert.That(remux.Succeeded, Is.True, remux.Message);
+    Assert.That(File.ReadAllBytes(copy.FullName), Is.EqualTo(original));
+    var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
+    var conversion = VideoService.Convert(file, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), avi, overwrite: false);
+    Assert.That(conversion.Succeeded, Is.True, conversion.Message);
+    Assert.That(_Frames(avi), Is.EqualTo(_Frames(file)));
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {

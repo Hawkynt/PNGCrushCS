@@ -1445,6 +1445,80 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  [Test]
+  [Category("ExternalTool")]
+  public void PmvPacketCopyMatchesNihavPicturesAndAudio() {
+    var tool = Environment.GetEnvironmentVariable("NA_GAME_TOOL");
+    var root = Environment.GetEnvironmentVariable("PMV_SAMPLES");
+    if (string.IsNullOrWhiteSpace(tool) || string.IsNullOrWhiteSpace(root) || !Directory.Exists(root))
+      Assert.Inconclusive("Set NA_GAME_TOOL to the NihAV executable and PMV_SAMPLES to the PMV corpus.");
+    FFmpegOracle.RequireAvailable();
+    var samples = Directory.EnumerateFiles(root!, "*", SearchOption.AllDirectories)
+      .Where(path => new[] { ".pmv", ".mmv", ".lmv" }.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase)).ToArray();
+    Assert.That(samples, Is.Not.Empty);
+    foreach (var sample in samples) {
+      var data = File.ReadAllBytes(sample);
+      Assert.That(VideoFormatRegistry.Detect(data), Is.EqualTo(VideoFormat.Pmv), sample);
+      var container = FileFormat.Pmv.PmvContainer.FromBytes(data);
+      var streams = FileFormat.Pmv.PmvContainer.Streams(container);
+      var remux = VideoIO.Mux<FileFormat.Pmv.PmvWriter>(streams, FileFormat.Pmv.PmvContainer.ReadPackets(container));
+      Assert.That(remux, Is.EqualTo(data), sample);
+      var pictures = VideoFormatRegistry.DecodeFrames(data).Select(frame => frame.Image).ToArray();
+      Assert.That(pictures, Is.Not.Empty, sample);
+      var width = pictures[0].Width;
+      var height = pictures[0].Height;
+      Assert.That(pictures.All(frame => frame.Width == width && frame.Height == height), Is.True,
+        "Variable-size oracle output requires a per-frame comparison: " + sample);
+      var copy = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".pmv");
+      var avi = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".avi");
+      var rawAudio = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".pcm");
+      try {
+        File.WriteAllBytes(copy, remux);
+        var start = new ProcessStartInfo(tool!) {
+          UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
+        };
+        foreach (var arg in new[] { "-f", "pmv", copy, avi })
+          start.ArgumentList.Add(arg);
+        using var process = Process.Start(start) ?? throw new InvalidOperationException("NihAV did not start.");
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
+        if (!process.WaitForExit(120_000)) {
+          process.Kill(entireProcessTree: true);
+          Assert.Fail("NihAV timed out: " + sample);
+        }
+        Assert.That(process.ExitCode, Is.Zero, stdout.Result + stderr.Result);
+        var (decoded, output, pixels) = FFmpegOracle.TryDecodePictures(avi, width, height, pictures.Length);
+        Assert.That(decoded, Is.True, sample + ": " + output);
+        var frameBytes = checked(width * height * 3);
+        for (var i = 0; i < pictures.Length; ++i)
+          Assert.That(pictures[i].ToRgb24(), Is.EqualTo(pixels.AsSpan(i * frameBytes, frameBytes).ToArray()), $"{sample}: frame {i}");
+        if (streams.Any(s => s.Kind == MediaStreamKind.Audio)) {
+          var audioDecoder = new FileFormat.Codecs.PmvAudioDecoder();
+          var expected = FileFormat.Pmv.PmvContainer.ReadPackets(container).Where(p => p.StreamIndex == 1)
+            .SelectMany(p => audioDecoder.Decode(p)).ToArray();
+          var extract = new ProcessStartInfo(FFmpegOracle.ExecutablePath!) {
+            UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
+          };
+          foreach (var arg in new[] { "-v", "error", "-y", "-i", avi, "-map", "0:a:0", "-c:a", "pcm_u8", "-f", "u8", rawAudio })
+            extract.ArgumentList.Add(arg);
+          using var extraction = Process.Start(extract) ?? throw new InvalidOperationException("FFmpeg did not start.");
+          var extractOut = extraction.StandardOutput.ReadToEndAsync();
+          var extractError = extraction.StandardError.ReadToEndAsync();
+          if (!extraction.WaitForExit(120_000)) {
+            extraction.Kill(entireProcessTree: true);
+            Assert.Fail("FFmpeg PCM extraction timed out: " + sample);
+          }
+          Assert.That(extraction.ExitCode, Is.Zero, extractOut.Result + extractError.Result);
+          Assert.That(File.ReadAllBytes(rawAudio), Is.EqualTo(expected), sample + ": unsigned PCM samples");
+        }
+      } finally {
+        File.Delete(copy);
+        File.Delete(avi);
+        File.Delete(rawAudio);
+      }
+    }
+  }
+
   /// <summary>Where <c>ORACLE_SURVEY</c> points when every encoder is to be re-measured.</summary>
   private const string _SURVEY_VARIABLE = "ORACLE_SURVEY";
 
