@@ -22,12 +22,16 @@ public sealed class HighlanderFmvWriter : IVideoContainerWriter<HighlanderFmvWri
           Index: 0, Kind: MediaStreamKind.Video, Width: HighlanderFmvContainer.Width, Height: HighlanderFmvContainer.Height
         } || streams[0].Codec != HighlanderFmvContainer.VideoCodec)
       throw new NotSupportedException("Highlander FMV requires 320x240 hl-fmv (HLFM) video at stream 0.");
-    if (streams[0].FrameRate.IsKnown || streams[0].TimeBase.IsKnown)
-      throw new NotSupportedException("Highlander FMV has no documented explicit picture timing.");
+    if ((streams[0].FrameRate.IsKnown && streams[0].FrameRate != new Rational(25, 2))
+        || (streams[0].TimeBase.IsKnown && streams[0].TimeBase != new Rational(2, 25)))
+      throw new NotSupportedException("Highlander FMV picture timing is fixed at 25/2 frames per second.");
     if (streams.Count == 2 && (streams[1] is not {
           Index: 1, Kind: MediaStreamKind.Audio, SampleRate: HighlanderFmvContainer.SampleRate, Channels: 1, BitsPerSample: 8
         } || streams[1].Codec != HighlanderFmvContainer.AudioCodec))
       throw new NotSupportedException("Highlander FMV supports only AUD1 8-bit PCM at stream 1.");
+
+    if (streams.Count == 2 && streams[1].TimeBase.IsKnown && streams[1].TimeBase != new Rational(1, HighlanderFmvContainer.SampleRate))
+      throw new NotSupportedException("Highlander FMV audio timing is fixed at 22050 samples per second.");
 
     foreach (var stream in streams)
       if (!stream.ContainerPrivateData.IsEmpty || !stream.CodecPrivateData.IsEmpty)
