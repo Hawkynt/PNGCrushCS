@@ -1,0 +1,26 @@
+Caimans 2.2 GBA video packet decoder and encoder framing
+
+Upstream: https://github.com/quatric/mobipeg
+Source tree inspected: 7dbdadf0c7c514d3f7591991d92755e71bfc9323 (tree object)
+libavcodec/caimans22dec.c (blob 0426cf67c0758363036c0e02cd960b2055606634)
+Copyright (c) 2026 the FFmpeg developers
+libavcodec/caimans22enc.c (blob 76c4cde57de2b3b3cc34f28e75dac2af220f28b2)
+Copyright (c) 2026 quatric - quatricsoftware@gmail.com
+
+These files are part of FFmpeg. The upstream LICENSE.md applies LGPL-2.1-or-later
+to the default code; the encoder explicitly carries the same grant.
+https://github.com/quatric/mobipeg/blob/master/LICENSE.md
+https://github.com/quatric/mobipeg/blob/master/COPYING.LGPLv2.1
+
+The managed adaptation is distributed under LGPL-3.0-or-later.
+Changes: managed packet reader, explicit identity, bounded transactional state,
+BGR24 conversion, and independently generated simple-cell encoding palette.
+
+No ROM code, binary tables or sample media are distributed with this adaptation.
+
+Cartridge framing additionally follows:
+libavformat/caimans22.c (copyright (c) 2026 the FFmpeg developers)
+libavformat/caimans22enc.c (copyright (c) 2026 quatric)
+https://github.com/quatric/mobipeg/blob/master/libavformat/caimans22.c
+https://github.com/quatric/mobipeg/blob/master/libavformat/caimans22enc.c
+LGPL-2.1-or-later; managed template demux and mux preserve opaque caller-provided bytes.

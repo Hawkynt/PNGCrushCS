@@ -2330,6 +2330,97 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void PublishedCaimansProCartridgeOpensStepsAndRemuxesInViewer() {
+    var path = Environment.GetEnvironmentVariable("CAIMANS_PRO_SAMPLE");
+    if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+      Assert.Inconclusive("Set CAIMANS_PRO_SAMPLE to the recovered Pooh HQ cartridge.");
+    using var scratch = new ScratchFolder("video-caimans-pro");
+    var file = new FileInfo(path!);
+    var opened = VideoService.Open(file)!;
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened.FrameCount, Is.EqualTo(1068));
+    Assert.That(opened.CodecName, Is.EqualTo("Caimans Pro GBA Video"));
+    var first = opened.Frame(0)!.PixelData.ToArray();
+    Assert.That(opened.Frame(1067), Is.Not.Null);
+    Assert.That(opened.Frame(0)!.PixelData, Is.EqualTo(first));
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.gba"));
+    var result = VideoService.Convert(file, VideoFormat.CaimansPro, null, copy, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(File.ReadAllBytes(copy.FullName), Is.EqualTo(File.ReadAllBytes(file.FullName)));
+    var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "decoded.avi"));
+    var converted = VideoService.Convert(file, VideoFormat.Avi, CodecTag.None, avi, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    // Compare each RGB picture as it is read back, without retaining an entire movie.
+    using var expected = VideoFormatRegistry.DecodeFrames(file).GetEnumerator();
+    var count = 0;
+    foreach (var frame in VideoFormatRegistry.DecodeFrames(avi)) {
+      Assert.That(expected.MoveNext(), Is.True);
+      Assert.That(frame.Image.ToRgb24(), Is.EqualTo(expected.Current.Image.ToRgb24()), $"picture {count}");
+      ++count;
+    }
+    Assert.That(expected.MoveNext(), Is.False);
+    Assert.That(count, Is.EqualTo(1068));
+  }
+
+  [Test]
+  public void CaimansCartridgeOpensStepsCopiesAndConvertsInViewer() {
+    using var scratch = new ScratchFolder("video-caimans22");
+    const int count = 120; // enough records for the fixed region with 16-bit chunk lengths
+    var player = new byte[0x2710];
+    player[0xb2] = 0x96;
+    BinaryPrimitives.WriteUInt32LittleEndian(player.AsSpan(0x213c), 0x08707720);
+    BinaryPrimitives.WriteUInt32LittleEndian(player.AsSpan(0x2154), 0x08002710);
+    var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, CodecId = "caimans22",
+      Width = 240, Height = 160, FrameRate = new(16, 1), TimeBase = new(1, 16),
+      DeclaredFrameCount = count, ContainerPrivateData = player,
+    });
+    var audio = new MediaStreamInfo {
+      Index = 1, Kind = MediaStreamKind.Audio, CodecId = "caimans22_audio",
+      SampleRate = 10512, Channels = 1, BitsPerSample = 4, TimeBase = new(1, 10512),
+    };
+    var writer = FileFormat.Caimans22.Caimans22Writer.Create([encoder.DescribeStream(), audio], VideoMetadata.Empty);
+    var white = new byte[240 * 160 * 3];
+    white.AsSpan().Fill(255);
+    var black = new byte[white.Length];
+    for (var i = 0; i < count; ++i) {
+      var frame = new RawImage { Width = 240, Height = 160, Format = PixelFormat.Bgr24, PixelData = i % 2 == 0 ? white : black };
+      Assert.That(encoder.TryEncode(frame, i, out var packet), Is.True);
+      writer.WritePacket(packet);
+    }
+    writer.WritePacket(new(1, new byte[count * 657 / 2]));
+    var path = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.gba"));
+    var original = writer.Finish();
+    File.WriteAllBytes(path.FullName, original);
+    var opened = VideoService.Open(path)!;
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened.FrameCount, Is.EqualTo(count));
+    Assert.That(opened.FramesPerSecond, Is.EqualTo(16));
+    Assert.That(opened.Frame(119)!.PixelData, Is.EqualTo(black));
+    Assert.That(opened.Frame(0)!.PixelData[(28 * 240) * 3], Is.EqualTo(255));
+    Assert.That(opened.Frame(0)!.PixelData[0], Is.Zero);
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.gba"));
+    var copied = VideoService.Convert(path, VideoFormat.Caimans22, null, copy, overwrite: false);
+    Assert.That(copied.Succeeded, Is.True, copied.Message);
+    Assert.That(File.ReadAllBytes(copy.FullName), Is.EqualTo(original));
+    var recompressed = new FileInfo(Path.Combine(scratch.Directory.FullName, "reencoded.gba"));
+    var encoded = VideoService.Convert(path, VideoFormat.Caimans22, null, recompressed, overwrite: false, reencodeCaimans22: true);
+    Assert.That(encoded.Succeeded, Is.True, encoded.Message);
+    Assert.That(encoded.Message, Does.Contain("re-encoded"));
+    var replacement = File.ReadAllBytes(recompressed.FullName);
+    Assert.That(replacement.AsSpan(0, 0x2710).SequenceEqual(original.AsSpan(0, 0x2710)), Is.True);
+    Assert.That(replacement.AsSpan(0x707720).SequenceEqual(original.AsSpan(0x707720)), Is.True);
+    Assert.That(_Frames(recompressed), Is.EqualTo(_Frames(path)));
+    var wrong = new FileInfo(Path.Combine(scratch.Directory.FullName, "wrong.avi"));
+    Assert.That(VideoService.Convert(path, VideoFormat.Avi, null, wrong, overwrite: false, reencodeCaimans22: true).Succeeded, Is.False);
+    Assert.That(File.Exists(wrong.FullName), Is.False);
+    var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.avi"));
+    var converted = VideoService.Convert(path, VideoFormat.Avi, CodecTag.FromCharacters("HFYU"), avi, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    Assert.That(_Frames(avi), Is.EqualTo(_Frames(path)));
+  }
+
+  [Test]
   public void PhantomCineOpensStepsAndSavesMonoPictures() {
     using var scratch = new ScratchFolder("video-cine");
     var stream = FileFormat.Cine.CineContainer.CreateRawStream(_WIDTH, _HEIGHT, 8, 25);

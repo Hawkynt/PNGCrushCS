@@ -297,7 +297,8 @@ internal static class VideoService {
     FileInfo destination,
     bool overwrite,
     Action<int, int>? progress = null,
-    CancellationToken token = default) {
+    CancellationToken token = default,
+    bool reencodeCaimans22 = false) {
     destination.Refresh();
     if (!overwrite && destination.Exists)
       return new(source, destination.FullName, false, "A file of that name is already there.");
@@ -309,7 +310,14 @@ internal static class VideoService {
     try {
       IReadOnlyList<ContainerFile> files;
       string summary;
-      if (codec is not { } wanted || wanted.EqualsIgnoringCase(document.Video.Codec)) {
+      // A zero FourCC in a Caimans stream means a textual codec identity, not raw RGB.
+      if (reencodeCaimans22) {
+        if (codec != null || container != VideoFormat.Caimans22 || document.Container.Format != VideoFormat.Caimans22
+            || document.Video.CodecId != "caimans22")
+          throw new NotSupportedException("Caimans 2.2 re-encoding requires the source cartridge as its output template.");
+        (files, summary) = _Transcode(document, container, destination.Name, CodecTag.None, progress, token, true);
+      } else if (codec is not { } wanted || (wanted.EqualsIgnoringCase(document.Video.Codec)
+          && document.Video.CodecId is not ("caimans22" or "caimanspro"))) {
         files = _Mux(container, destination.Name, document.Streams, document.AllPackets(), document.Metadata);
         summary = $"remuxed, {document.CodecName} kept";
       } else {
@@ -343,7 +351,7 @@ internal static class VideoService {
   }
 
   private static (IReadOnlyList<ContainerFile> Files, string Summary) _Transcode(
-    VideoDocument document, VideoFormat container, string fileName, CodecTag codec, Action<int, int>? progress, CancellationToken token) {
+    VideoDocument document, VideoFormat container, string fileName, CodecTag codec, Action<int, int>? progress, CancellationToken token, bool reencodeCaimans22 = false) {
     var source = document.Video;
     // The registry's MLVR encoder takes CFA directly; the viewer's other registered
     // encoders use display pixels (CineForm's explicit Bayer mode is a separate API).
@@ -356,7 +364,7 @@ internal static class VideoService {
     var effective = document.EffectiveFrameRate;
     var nativeSource = BethesdaVidVideoDecoder.Accepts(source);
     var cdgTarget = container == VideoFormat.Cdg && codec.EqualsIgnoringCase(FileFormat.Codecs.CdgVideoEncoder.Codec);
-    var requested = new MediaStreamInfo {
+    var requested = reencodeCaimans22 ? source : new MediaStreamInfo {
       Index = cdgTarget ? 0 : source.Index,
       Kind = MediaStreamKind.Video,
       Codec = codec,
@@ -415,7 +423,7 @@ internal static class VideoService {
         var streams = document.Streams.Select(s => s.Index == source.Index ? described : s).ToList();
         var merged = packets.Concat(otherPackets).OrderBy(static p => p.DecodeTimestamp ?? p.PresentationTimestamp ?? 0).ToList();
         return (_Mux(container, fileName, streams, merged, document.Metadata), $"{count} frames re-encoded, {others.Count} other stream(s) copied{development}");
-      } catch (Exception) {
+      } catch (Exception) when (!reencodeCaimans22) {
         // fall through to video alone
       }
 

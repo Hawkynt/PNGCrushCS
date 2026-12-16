@@ -42,6 +42,8 @@ internal static partial class VideoFormatRegistration {
       ReadMetadata: data => T.Metadata(VideoIO.Read<T>(data))) {
       VerifiedBy = verifiedBy,
       ReadSelfContained = static file => T.ReadSelfContained(file),
+      ExtendedProbeLength = T.ExtendedProbeLength,
+      MatchesExtendedProbe = T.ExtendedProbeLength > 0 ? static (probe, length) => T.MatchesExtendedProbe(probe.Span, length) : null,
     };
 
     VideoFormatRegistry.Register(entry);

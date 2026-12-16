@@ -21,6 +21,7 @@ namespace Hawkynt.FileFormats.Video;
 public static class VideoFormatRegistry {
 
   private const int _HEADER_READ_SIZE = 4096;
+  private const int _MAX_EXTENDED_PROBE = 1024 * 1024;
 
   private static readonly Dictionary<VideoFormat, VideoFormatEntry> _byFormat = new();
   private static readonly Dictionary<string, List<VideoFormat>> _candidatesByExtension = new(StringComparer.OrdinalIgnoreCase);
@@ -29,6 +30,8 @@ public static class VideoFormatRegistry {
   private static readonly List<VideoCodecEncoderEntry> _encoders = [];
   private static readonly List<(VideoCodecEncoderEntry Entry, Func<MediaStreamInfo, bool> Accepts)> _encoderRoutes = [];
   private static VideoFormatEntry[] _detectionOrder = [];
+  private static VideoFormatEntry[] _extendedProbes = [];
+  private static int _extendedProbeLength;
 
   static VideoFormatRegistry() => VideoFormatRegistration.Initialize();
 
@@ -66,11 +69,29 @@ public static class VideoFormatRegistry {
   }
 
   /// <summary>Sorts the containers into the order detection tries them. Called once, after registration.</summary>
-  internal static void BuildDetectionOrder()
-    => _detectionOrder = _byFormat.Values
+  internal static void BuildDetectionOrder() {
+    _detectionOrder = _byFormat.Values
       .OrderBy(e => e.DetectionPriority)
       .ThenBy(e => e.Format.ToString(), StringComparer.Ordinal)
       .ToArray();
+    _extendedProbes = _detectionOrder
+      .Where(static e => e.MatchesExtendedProbe != null && e.ExtendedProbeLength is > _HEADER_READ_SIZE and <= _MAX_EXTENDED_PROBE)
+      .ToArray();
+    _extendedProbeLength = _extendedProbes.Length == 0 ? 0 : _extendedProbes.Max(static e => e.ExtendedProbeLength);
+  }
+
+  /// <summary>
+  /// The containers that declined to decide on the ordinary header but read a longer probe, asked in
+  /// detection order once everything else has said the bytes are nothing it knows.
+  /// </summary>
+  private static VideoFormat _DetectExtended(ReadOnlyMemory<byte> probe, long length) {
+    foreach (var entry in _extendedProbes)
+      if (probe.Length >= entry.ExtendedProbeLength
+          && entry.MatchesExtendedProbe!(probe[..entry.ExtendedProbeLength], length))
+        return entry.Format;
+
+    return VideoFormat.Unknown;
+  }
 
   // ============================================================================================
   // Lookup
@@ -247,6 +268,10 @@ public static class VideoFormatRegistry {
     if (FileFormat.Cdg.CdgContainer.MatchesSignature(data.Span) == true)
       return VideoFormat.Cdg;
 
+    var extended = _DetectExtended(data, data.Length);
+    if (extended != VideoFormat.Unknown)
+      return extended;
+
     return FileFormat.Haf.HafContainer.MatchesFile(data.Span) ? VideoFormat.Haf : VideoFormat.Unknown;
   }
 
@@ -331,6 +356,15 @@ public static class VideoFormatRegistry {
         && (FileFormat.Cdg.CdgContainer.MatchesSignature(header) == true || file.Extension.Equals(".cdg", StringComparison.OrdinalIgnoreCase))
         && FileFormat.Cdg.CdgContainer.MatchesFile(stream))
       return VideoFormat.Cdg;
+
+    if (_extendedProbeLength > 0 && stream.Length > _HEADER_READ_SIZE && stream.CanSeek) {
+      var probe = new byte[(int)Math.Min(_extendedProbeLength, stream.Length)];
+      stream.Position = 0;
+      stream.ReadExactly(probe);
+      var extended = _DetectExtended(probe, stream.Length);
+      if (extended != VideoFormat.Unknown)
+        return extended;
+    }
 
     return string.Equals(file.Extension, ".haf", StringComparison.OrdinalIgnoreCase)
         && FileFormat.Haf.HafContainer.MatchesFile(File.ReadAllBytes(file.FullName))

@@ -24,4 +24,17 @@ public interface IVideoFormatMetadata<TSelf> where TSelf : IVideoFormatMetadata<
   /// <c>true</c> (match), <c>false</c> (explicitly not this format), or <c>null</c> (no opinion —
   /// fall back to attribute-based matching).</summary>
   static virtual bool? MatchesSignature(ReadOnlySpan<byte> header) => null;
+
+  /// <summary>How many leading bytes <see cref="MatchesExtendedProbe"/> needs, or zero for a container
+  /// whose signature fits the ordinary header that <see cref="MatchesSignature"/> is handed.</summary>
+  /// <remarks>
+  /// For a container whose identifying bytes lie past that header, such as a cartridge image whose
+  /// player stores its media pointers several kilobytes in. Detection asks such a container only
+  /// after every ordinary signature has declined a file.
+  /// </remarks>
+  static virtual int ExtendedProbeLength => 0;
+
+  /// <summary>Tests the first <see cref="ExtendedProbeLength"/> bytes of a file, together with its
+  /// total length, against this container's signature.</summary>
+  static virtual bool MatchesExtendedProbe(ReadOnlySpan<byte> probe, long length) => false;
 }
