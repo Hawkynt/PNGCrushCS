@@ -38,6 +38,30 @@ public sealed class MuxContainerTests {
     });
   }
 
+  [TestCase(0, 1)]
+  [TestCase(2, 0)]
+  [Category("Unit")]
+  public void IndexedSeekStartsAtNearestIndependentPaletteAndPicture(int mode, int expectedStart) {
+    var container = MuxContainer.FromBytes(CreateFixture((byte)mode));
+    var stream = MuxContainer.Streams(container)[0];
+    var packets = MuxContainer.ReadPacketsFrom(container, 0, 1).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(packets[0].PresentationTimestamp, Is.EqualTo(expectedStart));
+      Assert.That(packets[0].IsKeyFrame, Is.True);
+      Assert.That(packets.All(p => p.StreamIndex == 0), Is.True);
+      Assert.That(MuxContainer.ReadPackets(container).Count(p => p.IsKeyFrame), Is.EqualTo(mode == 0 ? 2 : 1));
+      Assert.That(MuxContainer.Seek(container, 0, 1), Is.EqualTo(expectedStart));
+      Assert.That(MuxContainer.Seek(container, 0, 2), Is.Null);
+    });
+
+    var complete = VideoIO.Decode<FileFormat.Codecs.MuxVideoDecoder>(MuxContainer.ReadPackets(container, 0), stream).Last();
+    var sought = VideoIO.Decode<FileFormat.Codecs.MuxVideoDecoder>(packets, stream).Last();
+    Assert.Multiple(() => {
+      Assert.That(sought.Image.PixelData, Is.EqualTo(complete.Image.PixelData));
+      Assert.That(sought.Image.Palette, Is.EqualTo(complete.Image.Palette));
+    });
+  }
+
   [TestCase(0)]
   [TestCase(1)]
   [TestCase(2)]

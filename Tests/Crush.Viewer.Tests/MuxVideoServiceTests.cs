@@ -19,6 +19,7 @@ public sealed class MuxVideoServiceTests {
     Assert.That(VideoFormatRegistry.Detect(file), Is.EqualTo(VideoFormat.Mux));
     var opened = VideoService.Open(file);
     Assert.That(opened, Is.Not.Null);
+    Assert.That(opened!.FrameCount, Is.EqualTo(2), "Only sync commands represent displayed frames.");
     var first = new byte[] { 10, 0, 0, 10, 0, 0, 10, 0, 0, 10, 0, 0 };
     var second = new byte[] { 20, 0, 0, 20, 0, 0, 20, 0, 0, 20, 0, 0 };
     Assert.That(opened!.Frame(1)!.ToRgb24(), Is.EqualTo(second));
