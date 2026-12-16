@@ -22,4 +22,4 @@ Use a fixed palette supplied by the stream or established by the first indexed f
 
 ## Unverified
 
-Real samples LB05M03.AVI, lripa07.avi, 27mwza00.avi and AVI_TEST.AVI and original-driver interoperability need execution outside the connector. The SUGR VFW state block is not a FourCC or packet format; its structure remains undocumented. No claim is made about in-game compositing configuration. The optional encoder-oracle test accepts the Windows extractor executable through IPMA_EXTRACTOR; it checks raw indices from AVI, not composited output.
+Real samples LB05M03.AVI, lripa07.avi, 27mwza00.avi and AVI_TEST.AVI and original-driver interoperability have not been checked. The SUGR VFW state block is not a FourCC or packet format; its structure remains undocumented. No claim is made about in-game compositing configuration. The optional encoder-oracle test accepts the Windows extractor executable through IPMA_EXTRACTOR; it checks raw indices from AVI, not composited output.
