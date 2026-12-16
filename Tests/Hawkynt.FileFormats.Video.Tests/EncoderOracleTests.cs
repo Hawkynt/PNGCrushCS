@@ -88,35 +88,41 @@ public sealed class EncoderOracleTests {
 
   [Test]
   [Category("ExternalTool")]
-  public void CastlesMFixtureIsReadableByNihav() {
+  public void CastlesMIntraFixtureIsReadableByNihav() {
     var executable = Environment.GetEnvironmentVariable("NA_GAME_TOOL");
     if (string.IsNullOrWhiteSpace(executable))
-      Assert.Inconclusive("Set NA_GAME_TOOL to the na_game_tool 0.6.0 executable to check the provisional M framing.");
+      Assert.Inconclusive("Set NA_GAME_TOOL to the na_game_tool executable to check the Castles II M intra writer.");
     FFmpegOracle.RequireAvailable();
 
-    const int width = 16, height = 16, tiles = width * height / 4;
-    byte[] header = [.. "BYON PIZZA"u8, height, 0, width, 0, 0, 0];
-    var stream = FileFormat.CastlesM.CastlesMContainer.Streams(
-      FileFormat.CastlesM.CastlesMContainer.FromBytes(header)).Single();
+    const int width = 16, height = 16;
+    var encoder = CastlesMVideoEncoder.Create(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.None, CodecId = "byon-m",
+      Width = width, Height = height, BitsPerPixel = 6,
+    });
+    var white = new byte[width * height];
+    Array.Fill(white, byte.MaxValue);
+    var black = new byte[width * height];
+    Assert.That(encoder.TryEncode(new RawImage {
+      Width = width, Height = height, Format = PixelFormat.Gray8, PixelData = white,
+    }, null, out var whitePacket), Is.True);
+    Assert.That(encoder.TryEncode(new RawImage {
+      Width = width, Height = height, Format = PixelFormat.Gray8, PixelData = black,
+    }, null, out var blackPacket), Is.True);
+
     var directory = Directory.CreateTempSubdirectory("castles-m-");
     try {
       var input = Path.Combine(directory.FullName, "fixture.m");
       var output = Path.Combine(directory.FullName, "fixture.avi");
-      File.WriteAllBytes(input, VideoIO.Mux<FileFormat.CastlesM.CastlesMWriter>([stream], [
-        new(0, Enumerable.Repeat((byte)0x40, tiles).ToArray()),
-        new(0, new byte[] { 0x80 + tiles }),
-        new(0, Enumerable.Repeat((byte)0x7f, tiles).ToArray()),
-      ]));
+      File.WriteAllBytes(input, VideoIO.Mux<FileFormat.CastlesM.CastlesMWriter>(
+        [encoder.DescribeStream()], [whitePacket, blackPacket]));
 
       _ConvertCastlesM(executable!, input, output);
-      var (decoded, detail, pictures) = FFmpegOracle.TryDecodePictures(output, width, height, 3);
+      var (decoded, detail, pictures) = FFmpegOracle.TryDecodePictures(output, width, height, 2);
       Assert.That(decoded, Is.True, detail);
       var frameBytes = width * height * 3;
-      Assert.Multiple(() => {
-        Assert.That(pictures.Take(frameBytes).All(value => value >= 250), Is.True, "First frame is white.");
-        Assert.That(pictures.Skip(frameBytes).Take(frameBytes), Is.EqualTo(pictures.Take(frameBytes)), "Skip repeats the first frame.");
-        Assert.That(pictures.Skip(2 * frameBytes).All(value => value <= 5), Is.True, "Last frame is black.");
-      });
+      var expected = new byte[frameBytes * 2];
+      Array.Fill(expected, byte.MaxValue, 0, frameBytes);
+      Assert.That(pictures, Is.EqualTo(expected), "The two fixture frames must be white then black.");
     } finally {
       directory.Delete(recursive: true);
     }
@@ -124,11 +130,11 @@ public sealed class EncoderOracleTests {
 
   [Test]
   [Category("ExternalTool")]
-  public void CastlesMOriginalSampleRoundTripsThroughNihav() {
+  public void CastlesMOriginalSampleDecodesLikeNihav() {
     var executable = Environment.GetEnvironmentVariable("NA_GAME_TOOL");
     var sample = Environment.GetEnvironmentVariable("CASTLES_M_SAMPLE");
     if (string.IsNullOrWhiteSpace(executable) || string.IsNullOrWhiteSpace(sample))
-      Assert.Inconclusive("Set NA_GAME_TOOL and CASTLES_M_SAMPLE to run the real Castles II M comparison.");
+      Assert.Inconclusive("Set NA_GAME_TOOL and CASTLES_M_SAMPLE to compare a legally obtained original Castles II M file.");
     FFmpegOracle.RequireAvailable();
 
     var original = File.ReadAllBytes(sample!);
@@ -137,6 +143,7 @@ public sealed class EncoderOracleTests {
     var packets = FileFormat.CastlesM.CastlesMContainer.ReadPackets(container).ToArray();
     Assert.That(packets, Is.Not.Empty);
     Assert.That(VideoFormatRegistry.Detect(original), Is.EqualTo(VideoFormat.CastlesM));
+
     var header = original.AsMemory(0, Math.Min(4096, original.Length));
     var claims = VideoFormatRegistry.AllFormats.Where(entry => {
       var verdict = entry.MatchesSignature?.Invoke(header);
@@ -146,12 +153,8 @@ public sealed class EncoderOracleTests {
     }).Select(entry => entry.Format).ToArray();
     Assert.That(claims, Is.EqualTo(new[] { VideoFormat.CastlesM }));
 
-    var remuxed = VideoIO.Mux<FileFormat.CastlesM.CastlesMWriter>(
-      [stream], packets, FileFormat.CastlesM.CastlesMContainer.Metadata(container));
-    Assert.That(remuxed, Is.EqualTo(original), "Packet-copy remux preserves the original framing and payloads.");
-
     var lastNonempty = Array.FindLastIndex(packets, packet => !packet.Data.IsEmpty);
-    Assert.That(lastNonempty, Is.GreaterThanOrEqualTo(0), "Expected at least one nonempty video packet.");
+    Assert.That(lastNonempty, Is.EqualTo(packets.Length - 1), "The original sample must end in a nonempty frame.");
     var cut = 16 + packets.Take(lastNonempty + 1).Sum(packet => 2 + packet.Data.Length) - 1;
     var truncated = FileFormat.CastlesM.CastlesMContainer.FromBytes(original[..cut]);
     using (var walk = FileFormat.CastlesM.CastlesMContainer.ReadPackets(truncated).GetEnumerator()) {
@@ -164,20 +167,22 @@ public sealed class EncoderOracleTests {
 
     var directory = Directory.CreateTempSubdirectory("castles-m-real-");
     try {
-      var originalAvi = Path.Combine(directory.FullName, "original.avi");
-      var copy = Path.Combine(directory.FullName, "remux.m");
-      var copyAvi = Path.Combine(directory.FullName, "remux.avi");
-      File.WriteAllBytes(copy, remuxed);
-      _ConvertCastlesM(executable!, sample!, originalAvi);
-      _ConvertCastlesM(executable!, copy, copyAvi);
-
-      var geometry = FFmpegOracle.TryDecodeFirstFrame(originalAvi, stream.Width, stream.Height);
+      var oracleAvi = Path.Combine(directory.FullName, "oracle.avi");
+      _ConvertCastlesM(executable!, sample!, oracleAvi);
+      var geometry = FFmpegOracle.TryDecodeFirstFrame(oracleAvi, stream.Width, stream.Height);
       Assert.That(geometry.Decoded, Is.True, geometry.Output);
-      var expected = FFmpegOracle.TryDecodePictures(originalAvi, stream.Width, stream.Height, packets.Length);
-      Assert.That(expected.Decoded, Is.True, expected.Output);
-      var actual = FFmpegOracle.TryDecodePictures(copyAvi, stream.Width, stream.Height, packets.Length);
-      Assert.That(actual.Decoded, Is.True, actual.Output);
-      Assert.That(actual.Pictures, Is.EqualTo(expected.Pictures));
+      var oracle = FFmpegOracle.TryDecodePictures(oracleAvi, stream.Width, stream.Height, packets.Length);
+      Assert.That(oracle.Decoded, Is.True, oracle.Output);
+
+      var decoder = CastlesMVideoDecoder.Create(stream);
+      var decodedPixels = new List<byte>(oracle.Pictures.Length);
+      foreach (var packet in packets) {
+        Assert.That(decoder.TryDecode(packet, out var frame), Is.True);
+        decodedPixels.AddRange(frame.ToRgb24());
+      }
+
+      Assert.That(decodedPixels, Is.EqualTo(oracle.Pictures),
+        "Every frame from our stateful tile decoder must match na_game_tool's RGB24 output.");
     } finally {
       directory.Delete(recursive: true);
     }
