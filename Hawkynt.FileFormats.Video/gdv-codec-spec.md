@@ -22,6 +22,10 @@ Methods 4, 7 and values above 8 are not defined by the reference decoder and are
 
 GDV starts with LE32 0x29111994, followed by 16-bit size ID, frame count, fps, sound flags, sample rate, image type, maximum packet size, two reserved/lossiness bytes, width, height. An initial palette follows. Each chunk has optional fixed-size audio followed by LE16 0x1305, LE16 payload length (excluding flags), flags and payload. PCM uses 8-bit unsigned or 16-bit little-endian samples; packed audio is Gremlin DPCM, not PCM. Fixed dimensions are available from the size ID if explicit dimensions are zero. No other container mapping is claimed without evidence.
 
+## Encoder contract
+
+The encoder emits self-contained key pictures (flag 0x40) using the stream's initial palette, method 2 (literal and distance-one overlapping runs), or method 6 (one literal run with interleaved control words). It chooses the shorter legal packet, refusing a picture whose compressed payload exceeds the native unsigned 16-bit packet limit. There is no scaling or frame prediction in the encoder. A supplied 768-byte palette is preserved exactly; source RGB colors outside that palette are refused rather than silently substituted. With no supplied palette, the encoder uses a deterministic RGB332 palette with VGA components: red and green levels 0,9,...,63 and blue levels 0,21,42,63. Nearest per-channel quantization bounds RGB24 differences to 18 in red/green and 42 in blue. Alpha is not stored. The palette is known before any picture is encoded, so DescribeStream can provide it to a muxer. Non-PAL8 requested output depth and invalid geometry are refused.
+
 ## Given / when / then
 
 - Given a palette and index canvas, when a method 0 palette arrives, then the indices remain and the displayed colors change.
@@ -31,6 +35,10 @@ GDV starts with LE32 0x29111994, followed by 16-bit size ID, frame count, fps, s
 - Given half-width or half-height flags, when decoded, then pixels or rows duplicate to the original dimensions.
 - Given a repeat packet, when decoded, then it returns the prior image, independent of later writes.
 - Given truncated fields, an invalid method, or an out-of-range copy, when decoded, then a named data/unsupported exception is raised.
+- Given RGB colors represented by the requested palette, when encoded and decoded from a fresh decoder, then every RGB sample is exact and the packet is a key picture.
+- Given RGB colors not represented by the supplied palette, when encoding, then a named refusal occurs.
+- Given no requested palette, when encoding RGB24, then the documented RGB332 error bound holds.
+- Given a noisy 320x200 frame, when encoded, then a legal method 6 packet fits the native payload size.
 - Given a native GDV file, when demuxed, then stream geometry, palette, timing and video/audio packet boundaries agree with the header.
 
 ## Provenance and verification
@@ -39,4 +47,4 @@ Reference: https://wiki.multimedia.cx/index.php/Gremlin_Digital_Video
 
 Rung 1: https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/gdv.c (Konstantin Shishkov and Paul B Mahol, 2017) and https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/gdv.c (Paul B Mahol, 2017), LGPL-2.1-or-later. FFmpeg interprets palette order as RGB and method 1 as zero fill, unlike some wording on the wiki; use FFmpeg for the expected output.
 
-Public corpus: https://fate-suite.ffmpeg.org/gdv/ (ace.gdv, chptr1.gdv) and https://samples.ffmpeg.org/game-formats/gdv/ (iplogo.gdv). Compare full RGB24 frames against FFmpeg, with zero tolerance. Constructed vectors cover command branches independently of corpus coverage. The writer is optional in issue #1272; do not claim a writer or external verification until it exists and has been exercised.
+Public corpus: https://fate-suite.ffmpeg.org/gdv/ (ace.gdv, chptr1.gdv) and https://samples.ffmpeg.org/game-formats/gdv/ (iplogo.gdv). Compare full RGB24 frames against FFmpeg, with zero tolerance. Constructed vectors cover command branches independently of corpus coverage. The writer is optional in issue #1272. The packet encoder described below does not depend on a native muxer; no independent verification is claimed until the oracle has run.
