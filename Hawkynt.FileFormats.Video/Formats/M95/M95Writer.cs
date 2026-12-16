@@ -41,8 +41,6 @@ public sealed class M95Writer : IVideoContainerWriter<M95Writer> {
     this._output.Position = M95Container.IndexSize;
   }
 
-  public static bool SupportsPacketCodecPrivateData => true;
-
   public static string PrimaryExtension => ".m95";
   public static string[] FileExtensions => [".m95"];
 
@@ -94,7 +92,6 @@ public sealed class M95Writer : IVideoContainerWriter<M95Writer> {
           || a.DecodeTimestamp != b.DecodeTimestamp || a.Duration != b.Duration || a.IsKeyFrame != b.IsKeyFrame
           || !a.Data.Span.SequenceEqual(b.Data.Span)
           || !a.ContainerPrivateData.Span.SequenceEqual(b.ContainerPrivateData.Span)
-          || !a.CodecPrivateData.Span.SequenceEqual(b.CodecPrivateData.Span)
           || !a.Fragments.SequenceEqual(b.Fragments))
         throw new InvalidDataException("M95 cannot remux a changed, missing or reordered original block packet.");
 

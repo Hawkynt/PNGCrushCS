@@ -63,17 +63,19 @@ plausible index cannot in general be distinguished from an authentic file.
 
 ## Packet copy and refusal policy
 
-The reader walks blocks lazily and returns windows onto the input for coded
-pictures, palette data and audio. For lossless preservation of undocumented
-descriptor words, auxiliary regions and padding, the first picture packet of
-each complete block carries that block as container-private data (sector-sized
-memory, not a copy). Later picture packets carry the 768-byte palette only
-when a change applies. The palette also travels as codec-private packet side data, separate from the
-container framing. Writers without explicit support for codec-private side data
-refuse packet-copy mux through VideoIO, rather than silently losing palette updates. No auxiliary stream semantics are invented.
+The reader walks blocks lazily and returns windows onto the input for audio.
+A picture packet is a flags byte, the coded picture region and, when flag bit 0
+is set, the 768-byte BGR palette that becomes active with that picture; the
+other flag bits are zero. This mirrors the C93 packet layout. Because the
+palette lives inside the payload, any container that copies packets keeps it
+with its picture, and nothing outside the M95 pair has to know about it. For
+lossless preservation of undocumented descriptor words, auxiliary regions and
+padding, the first picture packet of each complete block carries that block as
+container-private data (sector-sized memory, not a copy). No auxiliary stream
+semantics are invented.
 
 The remuxer accepts complete original block packet sequences only. It validates
-the supplied picture/audio payloads and private palette data against the block
+the supplied picture (including palette) and audio payloads against the block
 template, preserves the template bytes and rebuilds the sector index. It does
 not silently ignore changed or missing packets, arbitrary streams, or missing
 templates. Source gaps and unused index bytes need not be reproduced.
@@ -101,13 +103,14 @@ earlier pictures can be enumerated before an incomplete region fails.
 
 ## Picture decoding
 
-The coded packet starts with a little-endian 16-bit dictionary offset relative to its
-beginning (zero means no dictionary). Picture commands occupy the bytes after this
+The coded picture (the packet after its flags byte, without any palette tail) starts
+with a little-endian 16-bit dictionary offset relative to its beginning (zero means no
+dictionary). Picture commands occupy the bytes after this
 word and before the dictionary, if present. Decode the 320×192 indexed image in
 8×8 tiles, in raster order; each command byte supplies two tiles, low nibble first.
 Two picture buffers are alternated, initially zeroed. Leaving a tile unchanged
 therefore retains the picture from two frames earlier. A palette change carries 768
-BGR bytes as packet-level codec data and is applied to that picture and subsequent
+BGR bytes at the end of the packet and is applied to that picture and subsequent
 pictures; return independent RGB palette snapshots. Eight-bit palette components
 are interpreted literally as documented triplets (not assumed to be six-bit VGA).
 

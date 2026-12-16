@@ -37,15 +37,25 @@ public sealed class M95VideoDecoder : IVideoCodecDecoder<M95VideoDecoder> {
   private M95VideoDecoder() { }
 
   public bool TryDecode(CodedPacket packet, out RawImage frame) {
-    var input = new Cursor(packet.Data.Span);
+    // Packet layout: flags byte, coded picture, then a 768-byte BGR palette when flag bit 0 is set.
+    var data = packet.Data.Span;
+    if (data.IsEmpty || (data[0] & ~1) != 0)
+      throw new InvalidDataException("M95 picture packet has invalid flags.");
+    var paletteLength = (data[0] & 1) != 0 ? 768 : 0;
+    if (data.Length < 1 + paletteLength)
+      throw new InvalidDataException("M95 picture packet is shorter than its palette.");
+    var picture = data[1..^paletteLength];
+    var update = data[^paletteLength..];
+
+    var input = new Cursor(picture);
     var dictionaryOffset = input.Word();
     var dictionary = Array.Empty<byte>();
     if (dictionaryOffset != 0) {
-      if (dictionaryOffset < 2 || dictionaryOffset >= packet.Data.Length)
+      if (dictionaryOffset < 2 || dictionaryOffset >= picture.Length)
         throw new InvalidDataException("M95 dictionary offset is outside the picture.");
 
-      dictionary = _UnpackDictionary(packet.Data.Span[dictionaryOffset..]);
-      input = new(packet.Data.Span[2..dictionaryOffset]);
+      dictionary = _UnpackDictionary(picture[dictionaryOffset..]);
+      input = new(picture[2..dictionaryOffset]);
     }
 
     var next = (byte[])this._older.Clone();
@@ -58,15 +68,12 @@ public sealed class M95VideoDecoder : IVideoCodecDecoder<M95VideoDecoder> {
       }
 
     var palette = this._palette;
-    if (!packet.CodecPrivateData.IsEmpty) {
-      if (packet.CodecPrivateData.Length != 768)
-        throw new InvalidDataException("M95 palette must contain 256 BGR triplets.");
+    if (!update.IsEmpty) {
       palette = new byte[768];
-      var source = packet.CodecPrivateData.Span;
       for (var i = 0; i < palette.Length; i += 3) {
-        palette[i] = source[i + 2];
-        palette[i + 1] = source[i + 1];
-        palette[i + 2] = source[i];
+        palette[i] = update[i + 2];
+        palette[i + 1] = update[i + 1];
+        palette[i + 2] = update[i];
       }
     }
 

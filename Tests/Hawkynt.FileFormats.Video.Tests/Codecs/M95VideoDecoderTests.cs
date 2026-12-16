@@ -13,7 +13,7 @@ public sealed class M95VideoDecoderTests {
     Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("M95 "), Width = 320, Height = 192,
   });
 
-  private static byte[] _Picture(byte modes, byte[] payload, byte[]? dictionary = null) {
+  private static byte[] _Picture(byte modes, byte[] payload, byte[]? dictionary = null, byte[]? palette = null) {
     var bytes = new List<byte> { 0, 0, modes };
     bytes.AddRange(payload);
     bytes.AddRange(Enumerable.Repeat((byte)0xee, 479));
@@ -22,7 +22,7 @@ public sealed class M95VideoDecoderTests {
       bytes[1] = (byte)(bytes.Count >> 8);
       bytes.AddRange(dictionary);
     }
-    return bytes.ToArray();
+    return FileFormat.M95.M95Container.PicturePayload(bytes.ToArray(), palette);
   }
 
   private static byte[] _Tile(RawImage frame, int x = 0) => Enumerable.Range(0, 8)
@@ -38,11 +38,11 @@ public sealed class M95VideoDecoderTests {
     palette[3] = 17;
     palette[4] = 23;
     palette[5] = 99;
-    Assert.That(decoder.TryDecode(new CodedPacket(0, _Picture(0xef, _Ramp())) { CodecPrivateData = palette }, out var first), Is.True);
+    Assert.That(decoder.TryDecode(new CodedPacket(0, _Picture(0xef, _Ramp(), palette: palette)), out var first), Is.True);
     Assert.That(_Tile(first), Is.EqualTo(_Ramp()));
     Assert.That(first.ToRgb24().Skip(3).Take(3), Is.EqualTo(new byte[] { 99, 23, 17 }));
     palette[5] = 42;
-    decoder.TryDecode(new CodedPacket(0, _Picture(0xe3, [])) { CodecPrivateData = palette }, out var second);
+    decoder.TryDecode(new CodedPacket(0, _Picture(0xe3, [], palette: palette)), out var second);
     Assert.That(_Tile(second), Is.EqualTo(_Ramp()));
     Assert.That(second.ToRgb24().Skip(3).Take(3), Is.EqualTo(new byte[] { 42, 23, 17 }));
     Assert.That(first.ToRgb24().Skip(3).Take(3), Is.EqualTo(new byte[] { 99, 23, 17 }));
@@ -131,7 +131,9 @@ public sealed class M95VideoDecoderTests {
   public void MalformedCommandsDoNotAdvanceReferenceState() {
     var decoder = _Decoder();
     decoder.TryDecode(new(0, _Picture(0xef, _Ramp())), out _);
-    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, new byte[] { 0, 0, 0xff, 1 }), out _));
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, new byte[] { 0, 0, 0, 0xff, 1 }), out _));
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, new byte[] { 2, 0, 0, 0xe3 }), out _));
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, new byte[] { 1, 0, 0, 0xe3 }), out _));
     Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, _Picture(0xe4, [], [0, 0, 1, 0])), out _));
     Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, _Picture(0xe2, [255, 255])), out _));
     Assert.Throws<NotSupportedException>(() => decoder.TryDecode(new(0, _Picture(0xe0, [])), out _));

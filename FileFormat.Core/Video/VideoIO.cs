@@ -83,11 +83,8 @@ public static class VideoIO {
     ArgumentNullException.ThrowIfNull(packets);
 
     var writer = TWriter.Create(streams, metadata ?? VideoMetadata.Empty);
-    foreach (var packet in packets) {
-      if (!packet.CodecPrivateData.IsEmpty && !TWriter.SupportsPacketCodecPrivateData)
-        throw new NotSupportedException($"{typeof(TWriter).Name} cannot preserve codec side data on stream {packet.StreamIndex}; transcode instead.");
+    foreach (var packet in packets)
       writer.WritePacket(packet);
-    }
 
     return writer.Finish();
   }
@@ -119,11 +116,8 @@ public static class VideoIO {
     ArgumentNullException.ThrowIfNull(packets);
 
     var writer = TWriter.Create(streams, metadata ?? VideoMetadata.Empty);
-    foreach (var packet in packets) {
-      if (!packet.CodecPrivateData.IsEmpty && !TWriter.SupportsPacketCodecPrivateData)
-        throw new NotSupportedException($"{typeof(TWriter).Name} cannot preserve codec side data on stream {packet.StreamIndex}; transcode instead.");
+    foreach (var packet in packets)
       writer.WritePacket(packet);
-    }
 
     return writer.FinishFiles(fileName);
   }

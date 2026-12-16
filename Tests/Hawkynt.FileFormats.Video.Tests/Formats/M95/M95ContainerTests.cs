@@ -66,8 +66,9 @@ public sealed class M95ContainerTests {
       Assert.That(streams[1].Channels, Is.EqualTo(1));
       Assert.That(streams[1].BitsPerSample, Is.EqualTo(8));
       Assert.That(video.Select(p => p.PresentationTimestamp), Is.EqualTo(new long?[] { 0, 1, 2, 3 }));
-      Assert.That(video[0].Data.ToArray(), Is.EqualTo(new byte[] { 0, 0, 0x88, 11 }));
-      Assert.That(video[1].Data.ToArray(), Is.EqualTo(new byte[] { 0, 0, 0x33, 22 }));
+      Assert.That(video[0].Data.ToArray(), Is.EqualTo(new byte[] { 0, 0, 0, 0x88, 11 }));
+      Assert.That(video[1].Data.ToArray()[..5], Is.EqualTo(new byte[] { 1, 0, 0, 0x33, 22 }));
+      Assert.That(video[1].Data.Length, Is.EqualTo(5 + 768));
       Assert.That(M95Container.PaletteForPacket(video[0]).IsEmpty, Is.True);
       Assert.That(M95Container.PaletteForPacket(video[1]).ToArray(), Is.EqualTo(Enumerable.Repeat((byte)42, 768)));
       Assert.That(M95Container.PaletteForPacket(video[2]).ToArray(), Is.EqualTo(Enumerable.Repeat((byte)43, 768)));
@@ -97,14 +98,22 @@ public sealed class M95ContainerTests {
 
   [Test]
   [Category("Unit")]
-  public void PaletteSideDataCannotBeDroppedByAnotherMuxer() {
+  public void PaletteTravelsInsideThePicturePacketThroughAnotherMuxer() {
     var container = M95Container.FromBytes(Fixture());
     var streams = M95Container.Streams(container);
     var packets = M95Container.ReadPackets(container).ToArray();
-    Assert.That(packets[1].CodecPrivateData.Length, Is.EqualTo(768));
-    Assert.Throws<NotSupportedException>(() => VideoIO.Mux<FileFormat.Avi.AviWriter>(streams, packets));
+    Assert.That(M95Container.PaletteForPacket(packets[1]).ToArray(), Is.EqualTo(Enumerable.Repeat((byte)42, 768)));
+
+    var video = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = streams[0].Codec, Width = 320, Height = 192, TimeBase = new Rational(1, 15),
+    };
+    var matroska = VideoIO.Mux<FileFormat.Matroska.MatroskaWriter>([video], packets.Where(p => p.StreamIndex == 0));
+    var copied = FileFormat.Matroska.MatroskaContainer.ReadPackets(FileFormat.Matroska.MatroskaContainer.FromBytes(matroska), 0).ToArray();
+    Assert.That(copied.Select(p => p.Data.ToArray()), Is.EqualTo(packets.Where(p => p.StreamIndex == 0).Select(p => p.Data.ToArray())));
+    Assert.That(M95Container.PaletteForPacket(copied[1]).ToArray(), Is.EqualTo(Enumerable.Repeat((byte)42, 768)));
+
     var changed = packets.ToArray();
-    changed[1] = changed[1] with { CodecPrivateData = new byte[768] };
+    changed[1] = changed[1] with { Data = M95Container.PicturePayload(new byte[] { 0, 0, 0x33, 22 }, new byte[768]) };
     Assert.Throws<InvalidDataException>(() => VideoIO.Mux<M95Writer>(streams, changed));
   }
 
@@ -114,7 +123,7 @@ public sealed class M95ContainerTests {
     var container = M95Container.FromBytes(Fixture()[..(4096 + 98)]);
     using var packets = M95Container.ReadPackets(container).GetEnumerator();
     Assert.That(packets.MoveNext(), Is.True);
-    Assert.That(packets.Current.Data.ToArray(), Is.EqualTo(new byte[] { 0, 0, 0x88, 11 }));
+    Assert.That(packets.Current.Data.ToArray(), Is.EqualTo(new byte[] { 0, 0, 0, 0x88, 11 }));
     Assert.Throws<InvalidDataException>(() => packets.MoveNext());
   }
 
