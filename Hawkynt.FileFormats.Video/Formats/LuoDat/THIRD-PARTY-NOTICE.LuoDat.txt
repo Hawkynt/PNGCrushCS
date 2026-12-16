@@ -1,0 +1,10 @@
+Luo CCTV DAT demuxer framing
+Derived from FFmpeg libavformat/luodatdec.c (source blob c166ad71f074de2798b7599a83e8092bb4477608).
+Copyright (c) 2020 Paul B Mahol
+https://ffmpeg.org/doxygen/trunk/luodatdec_8c_source.html
+
+The original is licensed under the GNU Lesser General Public License, version 2.1
+or (at your option) any later version. This conversion is distributed under
+the repository's LGPL-3.0-or-later license. See the repository LICENSE.
+The software is provided WITHOUT ANY WARRANTY; without even the implied
+warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
