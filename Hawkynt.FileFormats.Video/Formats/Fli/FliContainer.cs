@@ -30,6 +30,10 @@ public sealed class FliContainer : IVideoContainerReader<FliContainer> {
   public static string PrimaryExtension => ".fli";
   public static string[] FileExtensions => [".fli", ".flc", ".flx", ".flh", ".flt"];
 
+  /// <summary>Defers to the Autodesk magic unless the file is a Stargunner packed resource.</summary>
+  public static bool? MatchesSignature(ReadOnlySpan<byte> header)
+    => header.StartsWith("PGBP"u8) ? false : null;
+
   public static FliContainer FromSpan(ReadOnlySpan<byte> data) => FliReader.Open(data.ToArray());
 
   public static FliContainer FromBytes(byte[] data) {
