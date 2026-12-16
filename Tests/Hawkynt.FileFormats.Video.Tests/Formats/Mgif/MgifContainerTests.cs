@@ -8,6 +8,7 @@ using FileFormat.Mgif;
 namespace Hawkynt.FileFormats.Video.Tests.Formats.Mgif;
 
 [TestFixture]
+[Category("Unit")]
 public sealed class MgifContainerTests {
 
   private static byte[] _Chunk(byte type, byte[] data) {
