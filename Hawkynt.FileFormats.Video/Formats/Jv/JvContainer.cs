@@ -14,7 +14,7 @@ public sealed class JvContainer : IVideoContainerReader<JvContainer> {
   internal const int EntrySize = 16;
   internal const int PaletteSize = 768;
   internal static ReadOnlySpan<byte> Copyright => " Compression by John M Phillips Copyright (C) 1995 The Bitmap Brothers Ltd."u8;
-  internal static readonly CodecTag VideoCodec = CodecTag.FromCharacters("JV  ");
+  internal static readonly CodecTag VideoCodec = new(0x766A);
   internal static readonly CodecTag AudioCodec = new(1); // WAVE_FORMAT_PCM, unsigned at 8 bits.
 
   private readonly record struct _Slot(long Offset, int Size, int AudioSize, int VideoSize, int PaletteBytes, byte Type, long AudioTimestamp);

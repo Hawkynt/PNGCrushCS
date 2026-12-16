@@ -110,6 +110,23 @@ public sealed class JvContainerTests {
     });
   }
 
+  [Test]
+  [Category("Unit")]
+  public void SilentVideoInputGetsAnEmptyPcmTrack() {
+    var video = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = new CodecTag(0x766A),
+      Width = 8, Height = 8, TimeBase = new Rational(1, 25),
+    };
+    var payload = JvContainer.ReadPackets(JvContainer.FromBytes(Fixture()), 1).First().Data;
+    var file = VideoIO.Mux<JvWriter>([video], [new CodedPacket(0, payload, 0, 0, 1, true)]);
+    var container = JvContainer.FromBytes(file);
+    Assert.Multiple(() => {
+      Assert.That(JvContainer.Streams(container)[0].SampleRate, Is.EqualTo(8000));
+      Assert.That(JvContainer.ReadPackets(container, 0), Is.Empty);
+      Assert.That(JvContainer.ReadPackets(container, 1).Single().Data.ToArray(), Is.EqualTo(payload.ToArray()));
+    });
+  }
+
   [TestCase(0)]
   [TestCase(4)]
   [Category("Unit")]

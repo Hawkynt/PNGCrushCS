@@ -62,3 +62,5 @@ Real game samples and playback/fade semantics are not yet verified.
 ## Real-sample comparison
 
 Set `JV_SAMPLE_DIR` to the directory containing [E_INTRO.JV](https://samples.ffmpeg.org/game-formats/jv/) (or additional JV films) to enable the opt-in ffprobe packet/stream comparison, FFmpeg frame-hash comparison and PCM comparison. The corpus is not redistributed.
+
+A silent video input is also accepted: its packets may use any nonnegative input stream index and the output declares an empty mono PCM8 stream at 8000 Hz. The canonical JV codec tag is `0x766A` (case-insensitive `jv`), aligned with #1203; the padded spelling `jv  ` is accepted too. Output stream order remains audio 0, video 1.

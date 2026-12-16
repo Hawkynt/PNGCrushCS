@@ -17,25 +17,44 @@ public sealed class JvWriter : IVideoContainerWriter<JvWriter> {
   private readonly Dictionary<int, _Slot> _slots = [];
   private readonly MediaStreamInfo _video;
   private readonly int _sampleRate, _delay;
+  private readonly int? _audioIndex;
   private int _count, _nextVideoSlot;
   private bool _finished;
 
   private JvWriter(IReadOnlyList<MediaStreamInfo> streams) {
     ArgumentNullException.ThrowIfNull(streams);
-    if (streams.Count != 2 || streams[0].Index != 0 || streams[0].Kind != MediaStreamKind.Audio
-        || streams[1].Index != 1 || streams[1].Kind != MediaStreamKind.Video)
-      throw new NotSupportedException("JV requires PCM8 audio stream zero and JV video stream one.");
+    MediaStreamInfo? audio = null, video = null;
+    foreach (var stream in streams)
+      switch (stream.Kind) {
+        case MediaStreamKind.Audio when audio == null:
+          audio = stream;
+          break;
+        case MediaStreamKind.Video when video == null:
+          video = stream;
+          break;
+        default:
+          throw new NotSupportedException($"JV cannot carry an additional {stream.Kind} stream.");
+      }
 
-    var audio = streams[0];
-    this._video = streams[1];
-    if (audio.Codec != JvContainer.AudioCodec || audio.Channels != 1 || audio.BitsPerSample != 8
-        || audio.SampleRate is <= 0 or > ushort.MaxValue)
-      throw new NotSupportedException("JV supports only unsigned mono PCM8 at a 16-bit sample rate.");
-    if (audio.TimeBase != new Rational(1, audio.SampleRate))
-      throw new NotSupportedException("JV audio timestamps must count samples.");
-    this._sampleRate = audio.SampleRate;
+    if (video == null || video.Index < 0 || audio != null && (audio.Index < 0 || audio.Index == video.Index))
+      throw new NotSupportedException("JV requires a coded video stream and optionally one PCM8 stream with a distinct index.");
+    this._video = video;
+    this._audioIndex = audio?.Index;
+    // The format always declares an audio stream. Silent films use an empty PCM8 track.
+    this._sampleRate = 8000;
+    if (audio != null) {
+      if (audio.Codec != JvContainer.AudioCodec || audio.Channels != 1 || audio.BitsPerSample != 8
+          || audio.SampleRate is <= 0 or > ushort.MaxValue)
+        throw new NotSupportedException("JV supports only unsigned mono PCM8 at a 16-bit sample rate.");
+      if (audio.TimeBase.Denominator <= 0 || (Int128)audio.TimeBase.Numerator * audio.SampleRate != audio.TimeBase.Denominator)
+        throw new NotSupportedException("JV audio timestamps must count samples.");
+      this._sampleRate = audio.SampleRate;
+    }
 
-    if (this._video.Codec != JvContainer.VideoCodec || this._video.Width is <= 0 or > ushort.MaxValue
+    if (!(this._video.Codec.EqualsIgnoringCase(JvContainer.VideoCodec)
+          || this._video.Codec.EqualsIgnoringCase(CodecTag.FromCharacters("jv  "))
+          || string.Equals(this._video.CodecId, "jv", StringComparison.OrdinalIgnoreCase))
+        || this._video.Width is <= 0 or > ushort.MaxValue
         || this._video.Height is <= 0 or > ushort.MaxValue)
       throw new NotSupportedException("JV requires coded JV video with 16-bit dimensions.");
     var timeBase = this._video.TimeBase;
@@ -69,7 +88,7 @@ public sealed class JvWriter : IVideoContainerWriter<JvWriter> {
       throw new InvalidDataException("JV does not support reordered timestamps.");
 
     switch (packet.StreamIndex) {
-      case 0: {
+      case var streamIndex when streamIndex == this._audioIndex: {
         if (packet.Data.Length is <= 0 or > 0xFFFFFF || packet.PresentationTimestamp is null or < 0)
           throw new InvalidDataException("Invalid JV PCM8 packet length or timestamp.");
         if (packet.Duration != null && packet.Duration != packet.Data.Length)
@@ -85,7 +104,7 @@ public sealed class JvWriter : IVideoContainerWriter<JvWriter> {
         slot.Audio = packet with { Data = packet.Data.ToArray() };
         break;
       }
-      case 1: {
+      case var streamIndex when streamIndex == this._video.Index: {
         if (packet.PresentationTimestamp is not (>= 0 and < ushort.MaxValue))
           throw new InvalidDataException("JV video requires a valid frame slot timestamp.");
         if (packet.Duration != null && packet.Duration != 1)
