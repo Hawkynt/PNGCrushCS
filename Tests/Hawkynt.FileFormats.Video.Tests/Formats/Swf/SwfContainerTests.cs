@@ -226,6 +226,34 @@ public sealed class SwfContainerTests {
     Assert.That(ordinary.ToRgb24(), Is.EqualTo(baselineRgb));
   }
 
+  [TestCase(SwfCompression.Uncompressed, "FWS")]
+  [TestCase(SwfCompression.Zlib, "CWS")]
+  [TestCase(SwfCompression.Lzma, "ZWS")]
+  [Category("Unit")]
+  public void WriterCompressionPreservesLongPackets(SwfCompression compression, string signature) {
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("FLV1"),
+      Width = 16, Height = 16, FrameRate = new(25, 1), TimeBase = new(1, 25),
+    };
+    var payload = new byte[100000];
+    new Random(1420).NextBytes(payload.AsSpan(0, 2048));
+    for (var i = 2048; i < payload.Length; ++i)
+      payload[i] = payload[i % 2048];
+    var writer = VideoIO.CreateWriter<SwfWriter>([stream]);
+    writer.Compression = compression;
+    writer.WritePacket(new CodedPacket(0, payload, 0, 0, 1, true));
+    var file = writer.Finish();
+    Assert.That(System.Text.Encoding.ASCII.GetString(file, 0, 3), Is.EqualTo(signature));
+    if (compression == SwfCompression.Lzma) {
+      Assert.That(file[3], Is.GreaterThanOrEqualTo(13));
+      Assert.That(BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(8)), Is.EqualTo(file.Length - 17));
+      Assert.That(file.Length, Is.LessThan(payload.Length / 2));
+    }
+    var movie = SwfContainer.FromBytes(file);
+    Assert.That(SwfContainer.ReadPackets(movie).Single().Data.ToArray(), Is.EqualTo(payload));
+    Assert.That(BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(4)), Is.GreaterThan(payload.Length));
+  }
+
   private static byte[] _Deflate(byte[] data) {
     using var output = new MemoryStream();
     using (var zlib = new ZLibStream(output, CompressionLevel.Optimal, leaveOpen: true))
