@@ -60,10 +60,11 @@ public sealed class VideoServiceTests {
       Chunk("DATA", Chunk("BLOK", Frame(1)), Chunk("BLOK"), Chunk("BLOK", Frame(2))));
     File.WriteAllBytes(file.FullName, bytes);
 
+    // The CUP palette is RGB, but Flat accepts blue, green, red.
     var expected = new[] {
-      ViewerTestPictures.Flat(16, 8, 255, 0, 0).ToRgb24(),
-      ViewerTestPictures.Flat(16, 8, 255, 0, 0).ToRgb24(),
-      ViewerTestPictures.Flat(16, 8, 0, 255, 0).ToRgb24(),
+      ViewerTestPictures.Flat(16, 8, blue: 0, green: 0, red: 255).ToRgb24(),
+      ViewerTestPictures.Flat(16, 8, blue: 0, green: 0, red: 255).ToRgb24(),
+      ViewerTestPictures.Flat(16, 8, blue: 0, green: 255, red: 0).ToRgb24(),
     };
     var document = VideoService.Open(file);
     Assert.That(document, Is.Not.Null);
