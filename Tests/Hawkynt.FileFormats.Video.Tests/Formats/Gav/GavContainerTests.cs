@@ -41,6 +41,7 @@ public sealed class GavContainerTests {
   public void GivenTwoFrames_WhenDemuxed_ThenGeometryTimingAndPacketsArePreserved(bool local) {
     var file = _Fixture(local);
     Assert.That(GavContainer.MatchesSignature(file), Is.True);
+    Assert.That(VideoFormatRegistry.Detect(file), Is.EqualTo(VideoFormat.Gav));
     var container = GavContainer.FromBytes(file);
     var stream = GavContainer.Streams(container).Single();
     var packets = GavContainer.ReadPackets(container).ToArray();
@@ -72,7 +73,7 @@ public sealed class GavContainerTests {
       Assert.That(decoder.TryDecode(packets[i], out var frame), Is.True);
       Assert.That(frame.PixelData, Is.EqualTo(new byte[] { 1, 0, 1, 1 }));
       Assert.That(frame.Palette![3], Is.EqualTo(local && i == 1 ? 0 : 255));
-      Assert.That(frame.Palette[4], Is.EqualTo(local && i == 1 ? 255 : 0));
+      Assert.That(frame.Palette![4], Is.EqualTo(local && i == 1 ? 255 : 0));
     }
   }
 
@@ -87,6 +88,20 @@ public sealed class GavContainerTests {
     Assert.Throws<InvalidDataException>(() => packets.MoveNext());
     file[0] ^= 1;
     Assert.That(GavContainer.MatchesSignature(file), Is.Not.True);
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenWrongStreamOrTimestamp_WhenMuxing_ThenNoUnsupportedTrackIsSilentlyDropped() {
+    var container = GavContainer.FromBytes(_Fixture(false));
+    var stream = GavContainer.Streams(container).Single();
+    var packet = GavContainer.ReadPackets(container).First();
+    Assert.Throws<NotSupportedException>(() => GavWriter.Create([stream, new() {
+      Index = 1, Kind = MediaStreamKind.Audio,
+    }], VideoMetadata.Empty));
+    var writer = GavWriter.Create([stream], VideoMetadata.Empty);
+    Assert.Throws<NotSupportedException>(() => writer.WritePacket(packet with { PresentationTimestamp = 4 }));
+    Assert.Throws<InvalidDataException>(() => writer.WritePacket(packet with { StreamIndex = 1 }));
   }
 
   [Test]
