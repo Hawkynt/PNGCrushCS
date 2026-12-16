@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -135,7 +134,7 @@ public sealed class SwfPacketOracleTests {
     Process? process;
     try {
       process = Process.Start(start);
-    } catch (Win32Exception ex) {
+    } catch (System.ComponentModel.Win32Exception ex) {
       Assert.Inconclusive($"{executable} unavailable: {ex.Message}");
       throw;
     }
