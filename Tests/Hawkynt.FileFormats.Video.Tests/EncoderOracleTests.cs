@@ -1630,6 +1630,60 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  [Test]
+  [Category("ExternalTool")]
+  public void SgaWriterPreservesNativePaletteAndIndicesThroughFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    const int width = 8, height = 8;
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("SGA "),
+      Width = width, Height = height, BitsPerPixel = 8, TimeBase = new Rational(1, 15),
+    };
+    var encoder = VideoFormatRegistry.CreateEncoder(stream);
+    var pixels = Enumerable.Range(0, 64).Select(i => (byte)(i % 16)).ToArray();
+    var palette = new byte[48];
+    for (var i = 0; i < 16; ++i) {
+      palette[i * 3] = (byte)(i % 8 * 36);
+      palette[i * 3 + 1] = (byte)((i / 2) % 8 * 36);
+      palette[i * 3 + 2] = (byte)((15 - i) % 8 * 36);
+    }
+
+    Assert.That(encoder.TryEncode(new RawImage {
+      Width = width, Height = height, Format = PixelFormat.Indexed8,
+      PixelData = pixels, Palette = palette, PaletteCount = 16,
+    }, 0, out var packet), Is.True);
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".sga");
+    try {
+      // Prefer our native muxer once the independently tracked container is registered.
+      // Before then the packet already includes the chunk header, so one padded sector
+      // isolates encoder interoperability from container development.
+      var sga = VideoFormatRegistry.WritableFormats.FirstOrDefault(f => f.AllExtensions.Contains(".sga"));
+      if (sga != null)
+        File.WriteAllBytes(path, VideoFormatRegistry.Mux(sga.Format, [encoder.DescribeStream()], [packet]));
+      else {
+        var sector = new byte[2048];
+        packet.Data.Span.CopyTo(sector);
+        File.WriteAllBytes(path, sector);
+      }
+      var (decoded, output, pictures) = FFmpegOracle.TryDecodePicturesAs(path, width, height, 1, "pal8", 64 + 1024, "sga");
+      Assert.That(decoded, Is.True, output);
+      Assert.That(pictures.AsSpan(0, 64).ToArray(), Is.EqualTo(pixels));
+      var expected = new byte[1024];
+      for (var i = 0; i < 16; ++i) {
+        expected[i * 4] = palette[i * 3 + 2];
+        expected[i * 4 + 1] = palette[i * 3 + 1];
+        expected[i * 4 + 2] = palette[i * 3];
+      }
+      // Every written bank has opaque entries, including the zero-filled banks.
+      for (var i = 0; i < 64; ++i)
+        expected[i * 4 + 3] = 255;
+
+      Assert.That(pictures.AsSpan(64).ToArray(), Is.EqualTo(expected));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
   private static IEnumerable<TestCaseData> Claims() {
     var claims = VideoFormatRegistry.AllEncoders
       .Where(static encoder => encoder.VerifiedBy.Length != 0)

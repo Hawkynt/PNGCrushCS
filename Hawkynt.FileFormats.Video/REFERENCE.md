@@ -4462,6 +4462,34 @@ Implements `IVideoCodecEncoder<SgiRleVideoEncoder>`, `IVideoPacketEncoder`.
 | `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
 | `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
 
+#### `SgaVideoDecoder`
+
+Decodes Digital Pictures SGA tile-based PAL8 video.
+
+Implements `IVideoCodecDecoder<SgaVideoDecoder>`, `IVideoFrameDecoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static SgaVideoDecoder Create(MediaStreamInfo stream)` |  |
+| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
+#### `SgaVideoEncoder`
+
+Writes lossless LZSS C6 or raw C1 pictures in Digital Pictures SGA's representable indexed color space.
+
+Implements `IVideoCodecEncoder<SgaVideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static SgaVideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
+
 #### `SheerVideoDecoder`
 
 Decodes BitJazz SheerVideo: lossless RGB, RGBA and 4:4:4 and 4:2:2 YUV with or without alpha, at eight or ten bits, each row stored raw or as Huffman-coded differences from the left or from a gradient.
