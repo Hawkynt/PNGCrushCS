@@ -12,11 +12,16 @@ namespace Crush.Viewer;
 internal static partial class ImageBridge {
 
   /// <summary>Develops a Bayer mosaic for display without changing the original sensor samples.</summary>
-  /// <remarks>Reuse the in-memory DNG sensor renderer with its neutral full-range calibration.
+  /// <remarks>Reuse the in-memory DNG sensor renderer: with the camera's calibration when the frame carries one
+  /// (MotionCam), otherwise neutral full-range.
   /// No DNG file is written; callers that export sensor data retain the original mosaic.</remarks>
   internal static RawImage DevelopForDisplay(RawImage source) {
     if (source.Format != PixelFormat.Cfa16)
       return source;
+    // A MotionCam frame carries its camera calibration; develop it with that rather than neutrally.
+    var calibrated = FileFormat.Mcraw.McrawRendering.ForDisplay(source);
+    if (!ReferenceEquals(calibrated, source))
+      return calibrated;
     if (source.CfaInfo == null || !source.HasEnoughPixelData)
       throw new InvalidOperationException("A CFA picture needs its Bayer phase, precision and complete samples.");
     return DngFile.ToRawImage(DngFile.FromRawImage(source));

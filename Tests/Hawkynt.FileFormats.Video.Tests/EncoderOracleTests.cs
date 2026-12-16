@@ -1508,12 +1508,13 @@ public sealed class EncoderOracleTests {
       return;
     }
 
-    Assert.That(oracle, Is.EqualTo(ConformanceOracle.FFmpeg));
     if (oracle == ConformanceOracle.MotionCam) {
       Assert.That(container, Is.EqualTo("Mcraw"));
       Formats.Mcraw.McrawReferenceOracleTests.VerifyWriter();
       return;
     }
+
+    Assert.That(oracle, Is.EqualTo(ConformanceOracle.FFmpeg));
 
     FFmpegOracle.RequireAvailable();
 
