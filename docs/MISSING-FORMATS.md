@@ -739,7 +739,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Amazing Studio Packed Animation File Video | Codec | `.paf` | decode + encode | missing | low | [#1181](https://github.com/Hawkynt/PNGCrushCS/issues/1181) |
 | American Laser Games MM Video | Codec | `.mm` | decode + encode | missing | low | [#1184](https://github.com/Hawkynt/PNGCrushCS/issues/1184) |
 | Argonaut Games BRP video (BVID) | Codec | `.brp` | decode + encode | missing | low | [#1191](https://github.com/Hawkynt/PNGCrushCS/issues/1191) |
-| Beam Software VB Video | Codec | `.vb`, `.son` | decode + encode | missing | low | [#1199](https://github.com/Hawkynt/PNGCrushCS/issues/1199) |
+| Beam Software VB Video | Codec | `.vb`, `.son` | decode + encode | partial (PAL8 codec; SIFF integration and oracle verification pending) | low | [#1199](https://github.com/Hawkynt/PNGCrushCS/issues/1199) |
 | Bethesda VID video | Codec | `.vid` | decode + encode | missing | low | [#1201](https://github.com/Hawkynt/PNGCrushCS/issues/1201) |
 | Bitmap Brothers JV video | Codec | `.jv` | decode + encode | missing | low | [#1203](https://github.com/Hawkynt/PNGCrushCS/issues/1203) |
 | CDToons (Broderbund Living Books) | Codec | `.mov` | decode + encode | missing | low | [#1210](https://github.com/Hawkynt/PNGCrushCS/issues/1210) |
