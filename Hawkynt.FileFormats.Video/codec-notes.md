@@ -6126,4 +6126,4 @@ Source: FFmpeg's LGPL-2.1-or-later AGM decoder (Paul B Mahol) and JPEG Annex K q
 
 ### Infocom/Activision PMV
 
-Rung 2: ScummVM MADE (GPL-3.0-or-later) and rtztool (no license identified), wire facts only; MultimediaWiki corroborates framing. See [PMV specification](Formats/Pmv/SPEC.md). Nine accessible samples are indexed by dexvert; no sample bytes or NihAV outputs were verified. Constructed packet tests are not independent oracle evidence. Video/audio decoding and arbitrary encoding remain outstanding.
+Rung 2: ScummVM MADE (GPL-3.0-or-later) and rtztool (no license identified), wire facts only; MultimediaWiki corroborates framing. See [PMV specification](Formats/Pmv/SPEC.md). Nine accessible samples are indexed by dexvert; no sample bytes or NihAV outputs were verified. Constructed packet tests are not independent oracle evidence. Managed indexed picture decoding implements fill, two/four-color masks, skip blocks, RLE segments and palette updates; constructed tests cover these modes. Audio decoding and arbitrary encoding remain outstanding.
