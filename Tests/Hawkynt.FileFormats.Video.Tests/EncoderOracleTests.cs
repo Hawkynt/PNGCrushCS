@@ -58,6 +58,37 @@ namespace Hawkynt.FileFormats.Video.Tests;
 [Category("Conformance")]
 public sealed class EncoderOracleTests {
 
+  [Test]
+  [Category("ExternalTool")]
+  public void SwfScreenVideoWriterDecodesInFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    const int width = 16, height = 16, frameBytes = width * height * 3;
+    var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("FSV1"),
+      Width = width, Height = height, FrameRate = new(25, 1), TimeBase = new(1, 25),
+    });
+    var packets = new List<CodedPacket>();
+    var expected = new byte[frameBytes * 2];
+    new Random(1420).NextBytes(expected);
+    for (var i = 0; i < 2; ++i) {
+      Assert.That(encoder.TryEncode(new RawImage {
+        Width = width, Height = height, Format = PixelFormat.Bgr24,
+        PixelData = expected.AsSpan(i * frameBytes, frameBytes).ToArray(),
+      }, i, out var packet), Is.True);
+      packets.Add(packet);
+    }
+    var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".swf");
+    try {
+      File.WriteAllBytes(path, VideoIO.Mux<FileFormat.Swf.SwfWriter>([encoder.DescribeStream()], packets));
+      var (decoded, detail, pictures) = FFmpegOracle.TryDecodePicturesAs(path, width, height, 2, "bgr24", frameBytes, "swf");
+      Assert.That(decoded, Is.True, detail);
+      Assert.That(pictures, Is.EqualTo(expected));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
+
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
   [TestCase(8, 3, "bayer_gbrg8")]
