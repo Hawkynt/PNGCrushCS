@@ -88,6 +88,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [Autodesk FLIC](https://en.wikipedia.org/wiki/FLIC_(file_format)) | `Fli` | `.fli`, `.flc`, `.flx`, `.flh`, `.flt` | ✅ | ✅ | none | [MultimediaWiki FLIC](https://wiki.multimedia.cx/index.php/FLIC) |
 | [id RoQ](https://en.wikipedia.org/wiki/RoQ) | `Roq` | `.roq` | ✅ | ✅ | ffmpeg | [MultimediaWiki RoQ](https://wiki.multimedia.cx/index.php/RoQ) |
 | [Interplay MVE](https://wiki.multimedia.cx/index.php/Interplay_MVE) | `Mve` | `.mve` | ✅ | ✅ | ffmpeg | [MultimediaWiki MVE](https://wiki.multimedia.cx/index.php/Interplay_MVE) |
+| [Interplay M95 (Cyberia 2)](https://wiki.multimedia.cx/index.php/M95) | `M95` | `.m95` | ✅ | ✅ | none | [M95 layout and limitations](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/M95/SPEC.md) |
 | [id Cinematic](https://wiki.multimedia.cx/index.php/Id_Cinematic) | `Idcin` | `.cin` | ✅ | ✅ | none | [MultimediaWiki CIN](https://wiki.multimedia.cx/index.php/Id_Cinematic) |
 | [8088flex TMV](http://www.oldskool.org/pc/8088_Corruption) | `Tmv` | `.tmv` | ✅ | ✅ | ffmpeg | [8088 Corruption (Jim Leonard)](http://www.oldskool.org/pc/8088_Corruption) |
 | [Chronomaster DFA](https://wiki.multimedia.cx/index.php/DFA) | `Dfa` | `.dfa` | ✅ | ✅ | ffmpeg | [MultimediaWiki DFA](https://wiki.multimedia.cx/index.php/DFA) |
@@ -502,6 +503,8 @@ Every public and protected member of all 738 types, generated from the built ass
 | `FrameworkExtensions.Backports` | Framework backports used by the package. |
 
 ## ⚠️ Limitations
+
+- M95 is a provisional container implementation: opaque picture and palette demux, embedded WAVE audio, and remux of complete original block sequences only. No M95 picture decoder, encoder, new-block authoring, independently verified frame rate or keyframe seeking; viewer playback/conversion is not supported. The external sample and oracle comparisons remain outstanding. Undocumented auxiliary bytes are preserved without interpreting them. See the [M95 specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/M95/SPEC.md).
 
 - Blackmagic RAW (`.braw`) reads indexed QuickTime tracks and preserves coded sample bytes, including frame-local metadata, PCM and data tracks. BRAW-specific muxing and sensor decoding are not supported: the writing contract is unpublished and the decoder is tracked separately in #1552. Movie-level keyed metadata is available with its original types, locales and value bytes; UTF-8 values are exposed as text. Private metadata semantics, profile-to-tag mapping, automatic sidecar override application and camera colour science are not interpreted. The incomplete three-byte brp identifier is not recognised without evidence of its fourth byte. Sidecar JSON can be read explicitly with `BrawContainer.ReadSidecar`. See the [container specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Braw/FORMAT.md) for evidence and unverified cases.
 
