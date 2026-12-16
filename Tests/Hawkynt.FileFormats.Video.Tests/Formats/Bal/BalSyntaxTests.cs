@@ -80,4 +80,45 @@ public sealed class BalSyntaxTests {
     Assert.Throws<InvalidDataException>(() => BalSyntax.ApplyRle([], pixels, false));
     Assert.Throws<InvalidDataException>(() => BalSyntax.ApplyRle([252, 9, 1, 8], pixels, true));
   }
+
+  [TestCase(true)]
+  [TestCase(false)]
+  [Category("Unit")]
+  public void DifferentialRowsPreserveUnmentionedPixels(bool littleEndian) {
+    byte[] payload = [1, 0, 1, 0, 2, 0, 254, 90, 0, 0, 4, 0, 0, 2, 1, 80];
+    if (!littleEndian)
+      foreach (var offset in new[] { 0, 2, 4, 8, 10 })
+        (payload[offset], payload[offset + 1]) = (payload[offset + 1], payload[offset]);
+
+    byte[] pixels = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
+    BalSyntax.ApplyInterRows(payload, pixels, 4, 4, littleEndian);
+    Assert.That(pixels, Is.EqualTo(new byte[] { 0, 1, 2, 3, 4, 90, 90, 7, 8, 9, 80, 11, 12, 13, 14, 15 }));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void DifferentialRowsAcceptEmptyUpdatesAndZeroLengthRows() {
+    byte[] pixels = [1, 2, 3, 4];
+    BalSyntax.ApplyInterRows([2, 0], pixels, 2, 2, true);
+    BalSyntax.ApplyInterRows([0, 0, 2, 0, 0, 0], pixels, 2, 2, true);
+    Assert.That(pixels, Is.EqualTo(new byte[] { 1, 2, 3, 4 }));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void DifferentialRowsRejectMalformedPayloadAndGeometry() {
+    var pixels = new byte[4];
+    Assert.Throws<InvalidDataException>(() => BalSyntax.ApplyInterRows([], pixels, 2, 2, true));
+    Assert.Throws<InvalidDataException>(() => BalSyntax.ApplyInterRows([0], pixels, 2, 2, true));
+    Assert.Throws<InvalidDataException>(() => BalSyntax.ApplyInterRows([3, 0], pixels, 2, 2, true));
+    Assert.Throws<InvalidDataException>(() => BalSyntax.ApplyInterRows([2, 0, 0, 0, 0, 0], pixels, 2, 2, true));
+    Assert.Throws<InvalidDataException>(() => BalSyntax.ApplyInterRows([0, 0, 0, 0, 1], pixels, 2, 2, true));
+    Assert.Throws<InvalidDataException>(() => BalSyntax.ApplyInterRows([0, 0, 3, 0, 0, 0], pixels, 2, 2, true));
+    Assert.Throws<InvalidDataException>(() => BalSyntax.ApplyInterRows([0, 0, 0, 0, 3, 0, 255, 7], pixels, 2, 2, true));
+    Assert.Throws<InvalidDataException>(() => BalSyntax.ApplyInterRows([0, 0, 1, 0, 2, 0, 254, 7], pixels, 2, 2, true));
+    Assert.Throws<InvalidDataException>(() => BalSyntax.ApplyInterRows([0, 0, 0, 0, 1, 0, 255], pixels, 2, 2, true));
+    Assert.Throws<InvalidDataException>(() => BalSyntax.ApplyInterRows([0, 0], pixels, 0, 2, true));
+    Assert.Throws<InvalidDataException>(() => BalSyntax.ApplyInterRows([0, 0], pixels, 2, 3, true));
+    Assert.Throws<InvalidDataException>(() => BalSyntax.ApplyInterRows([0, 0], pixels, int.MaxValue, int.MaxValue, true));
+  }
 }
