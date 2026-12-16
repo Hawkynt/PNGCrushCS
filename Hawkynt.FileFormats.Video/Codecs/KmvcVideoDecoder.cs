@@ -74,11 +74,9 @@ public sealed class KmvcVideoDecoder : IVideoCodecDecoder<KmvcVideoDecoder> {
       var header = data[0];
       var method = header & 15;
       var position = 1;
-      if ((header & 0x40) == 0 && method is 0 or 1 && data[1] == 127) {
+      if ((header & 0x40) == 0 && method is (0 or 1) && data[1] == 127) {
         if (data.Length < 512)
           throw new InvalidDataException("Truncated KMVC palette event.");
-        if (method is not (0 or 1))
-          throw new NotSupportedException("Unsupported KMVC palette event method.");
         var start = header & 0x81;
         for (var i = 0; i < 127; ++i)
           data.Slice(4 + i * 4, 3).CopyTo(palette.AsSpan((start + i) * 3, 3));
@@ -218,8 +216,10 @@ public sealed class KmvcVideoDecoder : IVideoCodecDecoder<KmvcVideoDecoder> {
     }
 
     public bool Bit() {
+      if (this._remaining == 0)
+        throw new InvalidDataException("Truncated KMVC flag stream.");
       var result = (this._flags & (1 << --this._remaining)) != 0;
-      if (this._remaining == 0) {
+      if (this._remaining == 0 && this._position < this._data.Length) {
         this._flags = this.Byte();
         this._remaining = 8;
       }
