@@ -84,7 +84,8 @@ public sealed class IldaContainer : IVideoContainerReader<IldaContainer> {
       if (section.IsTerminal)
         yield break;
       var index = container._projectors[section.Projector];
-      var independent = section.IsTrueColor || !section.IsPalette && !hasPalette[index];
+      // A restart must restore palette state for subsequent indexed frames, even after true color.
+      var independent = section.IsPalette || !hasPalette[index];
       if (section.IsPalette)
         hasPalette[index] = true;
       yield return new(index, data.Slice(at, section.Length), section.Number, section.Number,

@@ -18,7 +18,7 @@ public sealed class IldaContainerTests {
     "COMPANY"u8.CopyTo(bytes.AsSpan(16));
     BinaryPrimitives.WriteUInt16BigEndian(bytes.AsSpan(24), count);
     BinaryPrimitives.WriteUInt16BigEndian(bytes.AsSpan(26), number);
-    BinaryPrimitives.WriteUInt16BigEndian(bytes.AsSpan(28), 4);
+    BinaryPrimitives.WriteUInt16BigEndian(bytes.AsSpan(28), format == 2 || count == 0 ? (ushort)0 : (ushort)4);
     bytes[30] = projector;
     records.CopyTo(bytes, 32);
     return bytes;
@@ -53,6 +53,7 @@ public sealed class IldaContainerTests {
     var container = IldaContainer.FromBytes([..a, ..b, ..c, ..End()]);
     var packets = IldaContainer.ReadPackets(container).ToArray();
     Assert.That(packets.Select(p => p.StreamIndex), Is.EqualTo(new[] { 0, 1, 0 }));
+    Assert.That(packets.Select(p => p.IsKeyFrame), Is.EqualTo(new[] { true, true, false }));
     Assert.That(IldaContainer.ReadPackets(container, 1).Single().Data.ToArray(), Is.EqualTo(b));
     var output = VideoIO.Mux<IldaWriter>(IldaContainer.Streams(container), packets);
     var reopened = IldaContainer.FromBytes(output);

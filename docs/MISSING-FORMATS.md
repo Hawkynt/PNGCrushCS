@@ -857,7 +857,6 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Humongous Entertainment CUP | Container | `.cup` | demux + mux | missing | low | [#1281](https://github.com/Hawkynt/PNGCrushCS/issues/1281) |
 | ICOM video (Sherlock Holmes Consulting Detective) | Container | `.imv` | demux + mux | missing | low | [#1282](https://github.com/Hawkynt/PNGCrushCS/issues/1282) |
 | Ikarion MVI1 / MVI2 | Container | `.mvi` | demux + mux | missing | low | [#1284](https://github.com/Hawkynt/PNGCrushCS/issues/1284) |
-| ILDA Image Data Transfer Format | Container | `.ild` | demux + mux | missing | low | [#1285](https://github.com/Hawkynt/PNGCrushCS/issues/1285) |
 | Independence Day EGG / YQS | Container | `.egg`, `.yqs` | demux + mux | missing | low | [#1287](https://github.com/Hawkynt/PNGCrushCS/issues/1287) |
 | Infocom/Activision PMV (Return to Zork) | Container | `.pmv`, `.mmv`, `.lmv` | demux + mux | missing | low | [#1288](https://github.com/Hawkynt/PNGCrushCS/issues/1288) |
 | Infogrames MUX | Container | `.mux` | demux + mux | missing | low | [#1289](https://github.com/Hawkynt/PNGCrushCS/issues/1289) |

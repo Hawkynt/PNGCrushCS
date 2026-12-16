@@ -6123,3 +6123,7 @@ Container-only support reuses the MOV atom and sample-table reader. The April 20
 ## Amuse Graphics Movie (AGM0–AGM7)
 
 Source: FFmpeg's LGPL-2.1-or-later AGM decoder (Paul B Mahol) and JPEG Annex K quantization tables. See [the packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Agm/SPEC.md) and attribution beside the implementation. The existing integer simple IDCT and zigzag scan are reused. The legacy AGM0/AGM1 Huffman wrapper has no implementation in the reference and is refused. AGM4 is written as independent lossless BGR24 key pictures. Constructed vectors cover raw, DCT bias, cropping, inter reference state and invalid input; the encoder oracle compares AVI-decoded BGR bytes with FFmpeg. Vendor-produced corpus and full variant interoperability remain unmeasured.
+
+## ILDA Image Data Transfer Format (#1285)
+
+See the [section and preview specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/ilda-spec.md). Revision 011 defines the layouts and default RGB table; the MIT/Apache-2.0 ilda-idtf crate is a compatible layout reference. The GPL-3.0-or-later Librempeg implementation is an independent behavioral reference only. Constructed fixtures test exact section retention, projector separation and rendering. An optional external test compares a horizontal true-color line against an ILDA-capable Librempeg build; no execution or real sample comparison claimed yet. Raster-to-vector conversion and unratified format 3 are refused. No new dependency.

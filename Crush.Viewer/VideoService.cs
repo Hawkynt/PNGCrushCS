@@ -74,12 +74,15 @@ internal sealed class VideoDocument {
         return null;
 
       var streams = VideoFormatRegistry.ReadStreams(data);
-      var video = streams.FirstOrDefault(static s => s.Kind == MediaStreamKind.Video && VideoFormatRegistry.CanDecode(s));
+      var video = streams.FirstOrDefault(s => s.Kind == MediaStreamKind.Video && VideoFormatRegistry.CanDecode(s)
+        && (format != VideoFormat.Ilda || VideoFormatRegistry.ReadPackets(data, s.Index).Any(static p => p.Duration == 1)));
       if (video == null)
         return null;
 
       var document = new VideoDocument(file, data, container, streams, video);
-      document.FrameCount = Math.Max(1, document._packets.Count);
+      document.FrameCount = format == VideoFormat.Ilda
+        ? document._packets.Count(static p => p.Duration == 1) // Palette sections do not produce pictures.
+        : Math.Max(1, document._packets.Count);
       return document;
     } catch (Exception) {
       return null;

@@ -52,6 +52,33 @@ namespace Hawkynt.FileFormats.Video.Tests;
 [Category("Conformance")]
 public sealed class EncoderOracleTests {
 
+  [Test]
+  [Category("ExternalTool")]
+  public void IldaWriterProducesAFrameReadableByLibrempeg() {
+    FFmpegOracle.RequireAvailable();
+    // Upstream FFmpeg does not necessarily ship the ILDA demuxer. Opt in with an ILDA-capable build.
+    if (!FFmpegOracle.Banner.Contains("librempeg", StringComparison.OrdinalIgnoreCase)
+        && Environment.GetEnvironmentVariable("ILDA_ORACLE") != "1")
+      Assert.Inconclusive("Set FFMPEG to an ILDA-capable Librempeg build and ILDA_ORACLE=1.");
+
+    var section = Formats.Ilda.IldaContainerTests.Section(5, 2, 0, 0,
+      [0x80, 0, 0x7f, 0xff, 0x40, 0, 0, 0, 0x7f, 0xff, 0x7f, 0xff, 0x80, 3, 2, 1]);
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("ILDA"), Width = 1024, Height = 1024,
+    };
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".ild");
+    try {
+      File.WriteAllBytes(path, VideoIO.Mux<FileFormat.Ilda.IldaWriter>([stream], [new CodedPacket(0, section, 0, 0, IsKeyFrame: true)]));
+      var (decoded, output, pixels) = FFmpegOracle.TryDecodePictures(path, 1024, 1024, 1, "ilda");
+      Assert.That(decoded, Is.True, output);
+      var decoder = VideoFormatRegistry.CreateDecoder(stream);
+      Assert.That(decoder.TryDecode(new CodedPacket(0, section), out var frame), Is.True);
+      Assert.That(pixels, Is.EqualTo(frame.PixelData));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
   [TestCase(8, 3, "bayer_gbrg8")]
