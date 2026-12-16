@@ -91,4 +91,37 @@ public sealed class AmvContainerTests {
     var source = AmvContainer.FromBytes(_Fixture()[..340]);
     Assert.Throws<InvalidDataException>(() => AmvContainer.ReadPackets(source).ToArray());
   }
+  [Test]
+  [Category("Unit")]
+  public void RiffAlignedOddPacketIsAlsoAccepted() {
+    var source = _Fixture();
+    var aligned = new byte[source.Length + 1];
+    source.AsSpan(0, 327).CopyTo(aligned);
+    source.AsSpan(327).CopyTo(aligned.AsSpan(328));
+    var packets = AmvContainer.ReadPackets(AmvContainer.FromBytes(aligned)).ToArray();
+    Assert.That(packets.Length, Is.EqualTo(2));
+    Assert.That(packets[1].Data.ToArray(), Is.EqualTo(source.AsSpan(335, 1111).ToArray()));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void RejectedTimestampDoesNotInsertPaddingOrAdvanceTime() {
+    var source = AmvContainer.FromBytes(_Fixture());
+    var packets = AmvContainer.ReadPackets(source).ToArray();
+    var writer = AmvWriter.Create(AmvContainer.Streams(source), VideoMetadata.Empty);
+    writer.WritePacket(packets[0]);
+    Assert.Throws<NotSupportedException>(() => writer.WritePacket(packets[0] with { PresentationTimestamp = 9 }));
+    writer.WritePacket(packets[1]);
+    var actual = AmvContainer.ReadPackets(AmvContainer.FromBytes(writer.Finish())).ToArray();
+    Assert.That(actual.Select(p => p.Data.ToArray()), Is.EqualTo(packets.Select(p => p.Data.ToArray())));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void NonRepresentablePacketDurationIsRejected() {
+    var source = AmvContainer.FromBytes(_Fixture());
+    var packet = AmvContainer.ReadPackets(source).First();
+    var writer = AmvWriter.Create(AmvContainer.Streams(source), VideoMetadata.Empty);
+    Assert.Throws<NotSupportedException>(() => writer.WritePacket(packet with { Duration = 2 }));
+  }
 }
