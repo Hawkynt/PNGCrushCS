@@ -64,44 +64,12 @@ public sealed class MachineHunterFmvContainer : IVideoContainerReader<MachineHun
     var data = container._data;
     var at = HeaderSize;
     for (var frame = 0; frame < container.FrameCount; ++frame) {
-      var length = PacketLength(data.Span[at..]);
+      var length = MachineHunterFmvFrameCoding.PacketLength(data.Span[at..]);
       yield return new(0, data.Slice(at, length), frame, frame, 1, frame == 0);
       at += length;
     }
 
     if (at != data.Length)
       throw new InvalidDataException("Machine Hunter FMV has trailing data after its declared frames.");
-  }
-
-  internal static int PacketLength(ReadOnlySpan<byte> data) {
-    if (data.Length < 8)
-      throw new InvalidDataException("Truncated Machine Hunter FMV frame header.");
-
-    var size = BinaryPrimitives.ReadUInt32LittleEndian(data);
-    if (size > (uint)(data.Length - 8))
-      throw new InvalidDataException("Truncated Machine Hunter FMV frame payload.");
-
-    var quadCount = BinaryPrimitives.ReadUInt32LittleEndian(data[4..]);
-    var payload = data.Slice(8, (int)size);
-    if (quadCount > (uint)(payload.Length / 4))
-      throw new InvalidDataException("Machine Hunter FMV opcode count exceeds its payload.");
-
-    var cursor = 0;
-    for (uint quad = 0; quad < quadCount; ++quad) {
-      if (payload.Length - cursor < 4)
-        throw new InvalidDataException("Truncated Machine Hunter FMV opcode quad.");
-
-      var literals = 4 * (payload[cursor + 1] + payload[cursor + 3]);
-      cursor += 4;
-      if (literals > payload.Length - cursor)
-        throw new InvalidDataException("Truncated Machine Hunter FMV literal run.");
-
-      cursor += literals;
-    }
-
-    if (cursor != payload.Length)
-      throw new InvalidDataException("Machine Hunter FMV frame contains bytes outside its opcode quads.");
-
-    return 8 + (int)size;
   }
 }

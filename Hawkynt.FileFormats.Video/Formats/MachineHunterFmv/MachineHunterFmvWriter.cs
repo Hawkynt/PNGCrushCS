@@ -60,7 +60,7 @@ public sealed class MachineHunterFmvWriter : IVideoContainerWriter<MachineHunter
         || (packet.Duration is { } duration && duration != 1)
         || !packet.ContainerPrivateData.IsEmpty)
       throw new NotSupportedException("Machine Hunter FMV stores only sequential frames without extra packet metadata.");
-    if (MachineHunterFmvContainer.PacketLength(packet.Data.Span) != packet.Data.Length)
+    if (MachineHunterFmvFrameCoding.PacketLength(packet.Data.Span) != packet.Data.Length)
       throw new InvalidDataException("A Machine Hunter FMV packet must contain exactly one complete frame.");
 
     this._output.Write(packet.Data.Span);
