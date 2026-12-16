@@ -163,6 +163,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [MSN TCP webcam stream](https://wiki.multimedia.cx/index.php/Mimic) | `MsnwcTcp` | `.cam`, `.ml20`, `.msnwctcp` | ✅ | — | — | [FFmpeg msnwc_tcp.c](https://ffmpeg.org/doxygen/trunk/msnwc__tcp_8c_source.html) |
 | [Windows Television (WTV)](https://en.wikipedia.org/wiki/Windows_Recorded_TV_Show) | `Wtv` | `.wtv` | ✅ | ✅ | ffmpeg | [WTV specification and current limits](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Wtv/SPEC.md) |
 | [Playdate Video](https://sdk.play.date/3.1.2/Inside%20Playdate.html) | `Pdv` | `.pdv` | ✅ | ✅ | none | [PDV wire format](https://github.com/cranksters/playdate-reverse-engineering/blob/main/formats/pdv.md) |
+| [Cyclemania video](https://wiki.multimedia.cx/index.php/Cyclemania_Video) | `Cyclemania` | `.hed` | ✅ | ✅ | none | [MultimediaWiki Cyclemania Video](https://wiki.multimedia.cx/index.php/Cyclemania_Video) |
 
 MOFLEX mux is for packet-copy fixtures only: timeline seek offsets, changing or unknown descriptor kinds, separate DTS and unsupported metadata are refused. Stereo layout and audio descriptors are retained; Mobiclip picture decoding/encoding is tracked separately in [#1325](https://github.com/Hawkynt/PNGCrushCS/issues/1325). No hardware playback or external oracle result is claimed.
 
@@ -171,7 +172,6 @@ MODS supports N2 and N3 packet-copy remux of complete interleaved Mobiclip chunk
 **KUX:** read-only, as specified by [#1449](https://github.com/Hawkynt/PNGCrushCS/issues/1449). Reads the fixed-position embedded FLV stream, with conservative tag resynchronization; does not interpret encrypted proprietary metadata at `0xE00004`, filtered/enhanced FLV tags, or a proprietary index. Damage confined to payload bytes cannot be detected by container framing. No documented Youku-compatible writer or real sample corpus was available. See the [format contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Kux/FORMAT.md).
 
 IV8 is read-only: the recorder's writer, audio mapping for skipped type 0x0102 records, native index and unknown metadata are undocumented. Recovery scans for plausible video headers after framing damage; intact-header payload corruption is not detectable. See the [IV8 specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Iv8/SPEC.md).
-| [Cyclemania video](https://wiki.multimedia.cx/index.php/Cyclemania_Video) | `Cyclemania` | `.hed` | ✅ | ✅ | none | [MultimediaWiki Cyclemania Video](https://wiki.multimedia.cx/index.php/Cyclemania_Video) |
 
 **Cyclemania:** indexed four-file packet copy only; `.hed` needs same-stem `.col`, `.frm` and `.vid`. No registered picture decoder, timing, non-indexed VID, palette changes or audio; native signature does not exist. Byte mux returns an internal transport envelope; file mux writes the quartet. No independent oracle has read the output. See [specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Cyclemania/SPEC.md).
 
