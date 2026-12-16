@@ -33,9 +33,12 @@ public sealed class HighlanderFmvWriter : IVideoContainerWriter<HighlanderFmvWri
     if (streams.Count == 2 && streams[1].TimeBase.IsKnown && streams[1].TimeBase != new Rational(1, HighlanderFmvContainer.SampleRate))
       throw new NotSupportedException("Highlander FMV audio timing is fixed at 22050 samples per second.");
 
-    foreach (var stream in streams)
-      if (!stream.ContainerPrivateData.IsEmpty || !stream.CodecPrivateData.IsEmpty)
+    foreach (var stream in streams) {
+      if (!stream.ContainerPrivateData.IsEmpty)
         throw new NotSupportedException("Highlander FMV has no documented stream-private data fields.");
+      if (!stream.CodecPrivateData.IsEmpty && (stream.Index != 1 || !stream.CodecPrivateData.Span.SequenceEqual(HighlanderFmvContainer.AudioFormat())))
+        throw new NotSupportedException("Highlander FMV accepts only its derived unsigned 8-bit PCM codec description.");
+    }
 
     this._hasAudio = streams.Count == 2;
     this._WriteChunk("FMV*"u8, []);

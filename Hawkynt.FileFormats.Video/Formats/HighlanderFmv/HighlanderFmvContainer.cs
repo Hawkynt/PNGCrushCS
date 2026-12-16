@@ -12,11 +12,14 @@ namespace FileFormat.HighlanderFmv;
 [FormatMimeType("video/x-highlander-fmv")]
 public sealed class HighlanderFmvContainer : IVideoContainerReader<HighlanderFmvContainer> {
   internal static readonly CodecTag VideoCodec = CodecTag.FromCharacters("HLFM");
-  internal static readonly CodecTag AudioCodec = CodecTag.FromCharacters("AUD1");
+  internal static readonly CodecTag AudioCodec = new(1);
   internal const int Width = 320;
   internal const int Height = 240;
   internal const int SampleRate = 22050;
   private const int _PREFIX_SIZE = 8;
+
+  // Derived standard PCM description, not additional bytes stored in the movie.
+  internal static byte[] AudioFormat() => FileFormat.Tmv.TmvContainer.WaveFormat(SampleRate, 1);
 
   private readonly ReadOnlyMemory<byte> _data;
 
@@ -56,6 +59,7 @@ public sealed class HighlanderFmvContainer : IVideoContainerReader<HighlanderFmv
     }, new() {
       Index = 1, Kind = MediaStreamKind.Audio, Codec = AudioCodec, CodecId = "pcm_u8",
       SampleRate = SampleRate, Channels = 1, BitsPerSample = 8, TimeBase = new(1, SampleRate),
+      CodecPrivateData = AudioFormat(),
     }];
   }
 
