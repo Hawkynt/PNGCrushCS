@@ -87,9 +87,38 @@ public sealed class CastlesMContainer : IVideoContainerReader<CastlesMContainer>
       if (size > data.Length - at)
         throw new InvalidDataException($"Truncated Castles II M frame payload at byte {at}.");
 
-      yield return new(0, data.Slice(at, size));
+      var payload = data.Slice(at, size);
+      yield return new(0, payload, IsKeyFrame: IsIndependentFrame(payload.Span, container._width, container._height));
       at += size;
     }
+  }
+
+  // This only proves independence, not successful picture decoding. Leave unknown or malformed
+  // payloads opaque so a container walk does not depend on a particular codec implementation.
+  internal static bool IsIndependentFrame(ReadOnlySpan<byte> payload, int width, int height) {
+    if ((width & 1) != 0 || (height & 1) != 0)
+      return false;
+
+    var remaining = (width / 2) * (height / 2);
+    for (var at = 0; at < payload.Length;) {
+      var opcode = payload[at++];
+      if (opcode >= 128) {
+        if (opcode != 128)
+          return false;
+        continue;
+      }
+
+      if (remaining-- == 0)
+        return false;
+      if (opcode >= 64)
+        continue;
+      if (payload.Length - at < 3 || payload[at] >= 64 || payload[at + 1] >= 64 || payload[at + 2] >= 64)
+        return false;
+
+      at += 3;
+    }
+
+    return remaining == 0;
   }
 
   public static IEnumerable<CodedPacket> ReadPackets(CastlesMContainer container, int streamIndex)
