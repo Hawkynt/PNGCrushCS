@@ -8,7 +8,6 @@ namespace FileFormat.MachineHunterFmv;
 
 /// <summary>Machine Hunter's paletted AFMV animation, with its initial palette and coded frame packets.</summary>
 [FormatMimeType("video/x-machine-hunter-fmv")]
-[FormatDetectionPriority(10)]
 public sealed class MachineHunterFmvContainer : IVideoContainerReader<MachineHunterFmvContainer> {
 
   internal const int HeaderSize = 776;
