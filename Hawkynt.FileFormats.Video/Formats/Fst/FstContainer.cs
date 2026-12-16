@@ -7,6 +7,8 @@ using FileFormat.Core;
 namespace FileFormat.Fst;
 
 /// <summary>FutureVision's indexed Harvester movie container.</summary>
+[FormatMagicBytes([0x32, 0x54, 0x53, 0x46])]
+[FormatDetectionPriority(50)]
 [FormatMimeType("video/x-fst")]
 public sealed class FstContainer : IVideoContainerReader<FstContainer> {
 
