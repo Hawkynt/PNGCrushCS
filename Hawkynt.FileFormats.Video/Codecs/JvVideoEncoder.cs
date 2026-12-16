@@ -46,7 +46,9 @@ public sealed class JvVideoEncoder : IVideoCodecEncoder<JvVideoEncoder> {
       type = 2;
       video = [indices[0]];
     } else {
-      type = 1;
+      // Native JV demuxers mark type 1 as predictive. Every block and palette here is
+      // independent, so use the reference decoder's equivalent type-0 key-frame syntax.
+      type = 0;
       var writer = new MpegBitWriter();
       for (var y = 0; y < height; y += 8)
         for (var x = 0; x < width; x += 8) {
