@@ -281,6 +281,10 @@ internal static class VideoService {
   private static (IReadOnlyList<ContainerFile> Files, string Summary) _Transcode(
     VideoDocument document, VideoFormat container, string fileName, CodecTag codec, Action<int, int>? progress, CancellationToken token) {
     var source = document.Video;
+    // VAS has no confirmed clock. Use the same explicit default as the viewer playback rate for
+    // an export, without claiming that the source file itself stated that rate.
+    var defaultVasClock = document.Container.Format == VideoFormat.Vas
+      && !source.TimeBase.IsKnown && !source.FrameRate.IsKnown;
     var requested = new MediaStreamInfo {
       Index = source.Index,
       Kind = MediaStreamKind.Video,
@@ -288,8 +292,8 @@ internal static class VideoService {
       Handler = codec,
       Width = source.Width,
       Height = source.Height,
-      TimeBase = source.TimeBase,
-      FrameRate = source.FrameRate,
+      TimeBase = defaultVasClock ? new Rational(1, 25) : source.TimeBase,
+      FrameRate = defaultVasClock ? new Rational(25, 1) : source.FrameRate,
       DeclaredFrameCount = source.DeclaredFrameCount,
       Language = source.Language,
       Name = source.Name,
