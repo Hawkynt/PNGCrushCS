@@ -51,6 +51,32 @@ public sealed class VideoServiceTests {
     => VideoFormatRegistry.DecodeFrames(new FileInfo(file.FullName)).Select(static f => f.Image.ToRgb24()).ToList();
 
   [Test]
+  public void DwarfCmvOpensStepsAndConvertsInViewer() {
+    using var scratch = new ScratchFolder("dwarf-cmv");
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = FileFormat.DwarfCmv.DwarfCmvContainer.VideoCodec,
+      Width = 16, Height = 24, TimeBase = new Rational(4, 100), FrameRate = new Rational(25, 1),
+    };
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "movie.cmv"));
+    File.WriteAllBytes(file.FullName, VideoFormatRegistry.Mux(VideoFormat.DwarfCmv, [stream], [
+      new CodedPacket(0, new byte[] { 65, 66, 67, 68, 1, 2, 3, 4 }, 0, 0, 1, true),
+      new CodedPacket(0, new byte[] { 69, 70, 71, 72, 4, 3, 2, 1 }, 1, 1, 1, true),
+    ]));
+    var opened = VideoService.Open(file)!;
+    Assert.That(opened.FrameCount, Is.EqualTo(2));
+    Assert.That(opened.Frame(1)!.Height, Is.EqualTo(24));
+    var wrapped = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.ccmv"));
+    Assert.That(VideoService.Convert(file, VideoFormat.DwarfCmv, null, wrapped, overwrite: false).Succeeded, Is.True);
+    Assert.That(_Frames(wrapped), Is.EqualTo(_Frames(file)));
+    var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.avi"));
+    Assert.That(VideoService.Convert(file, VideoFormat.Avi, CodecTag.FromCharacters("HFYU"), avi, overwrite: false).Succeeded, Is.True);
+    Assert.That(_Frames(avi), Is.EqualTo(_Frames(file)));
+    var encoded = new FileInfo(Path.Combine(scratch.Directory.FullName, "encoded.cmv"));
+    Assert.That(VideoService.Convert(avi, VideoFormat.DwarfCmv, stream.Codec, encoded, overwrite: false).Succeeded, Is.True);
+    Assert.That(VideoService.Open(encoded)!.FrameCount, Is.EqualTo(2));
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {

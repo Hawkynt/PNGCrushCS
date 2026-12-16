@@ -53,6 +53,7 @@
     -->
     <ProjectReference Include="..\Hawkynt.FileFormats.Images\Hawkynt.FileFormats.Images.csproj" />
     <ProjectReference Include="..\FileFormat.Core\FileFormat.Core.csproj" PrivateAssets="all" />
+    <ProjectReference Include="..\FileFormat.TextMode\FileFormat.TextMode.csproj" PrivateAssets="all" />
     <ProjectReference Include="..\FileFormat.Core.Generators\FileFormat.Core.Generators.csproj"
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false"
                       PrivateAssets="all" />
