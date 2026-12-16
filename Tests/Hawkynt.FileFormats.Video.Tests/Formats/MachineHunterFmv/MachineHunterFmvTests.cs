@@ -1,0 +1,86 @@
+using System;
+using System.Buffers.Binary;
+using System.IO;
+using System.Linq;
+using FileFormat.Core;
+using Hawkynt.FileFormats.Video;
+
+namespace FileFormat.MachineHunterFmv.Tests;
+
+[TestFixture]
+public sealed class MachineHunterFmvTests {
+
+  [Test]
+  [Category("Unit")]
+  public void GivenTwoFrames_WhenDemuxed_ThenHeaderAndPacketsArePreserved() {
+    var file = _File();
+    Assert.That(VideoFormatRegistry.Detect(file), Is.EqualTo(VideoFormat.MachineHunterFmv));
+    var stream = VideoFormatRegistry.ReadStreams(file).Single();
+    Assert.Multiple(() => {
+      Assert.That(stream.CodecId, Is.EqualTo("mh-fmv"));
+      Assert.That(stream.Kind, Is.EqualTo(MediaStreamKind.Video));
+      Assert.That(stream.DeclaredFrameCount, Is.EqualTo(2));
+      Assert.That(stream.CodecPrivateData.ToArray(), Is.EqualTo(file[6..776]));
+      Assert.That(stream.TimeBase.IsKnown, Is.False);
+    });
+    var packets = VideoFormatRegistry.ReadPackets(file).ToArray();
+    Assert.That(packets, Has.Length.EqualTo(2));
+    Assert.Multiple(() => {
+      Assert.That(packets[0].Data.ToArray(), Is.EqualTo(file[776..792]));
+      Assert.That(packets[1].Data.ToArray(), Is.EqualTo(file[792..]));
+      Assert.That(packets.Select(p => p.PresentationTimestamp), Is.EqualTo(new long[] { 0, 1 }));
+      Assert.That(packets.Select(p => p.IsKeyFrame), Is.EqualTo(new[] { true, false }));
+    });
+    Assert.That(VideoFormatRegistry.Mux(VideoFormat.MachineHunterFmv, [stream], packets), Is.EqualTo(file));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenTruncatedSecondFrame_WhenWalking_ThenFirstPacketSurvives() {
+    var container = MachineHunterFmvContainer.FromBytes(_File()[..^1]);
+    using var packets = MachineHunterFmvContainer.ReadPackets(container).GetEnumerator();
+    Assert.That(packets.MoveNext(), Is.True);
+    Assert.Throws<InvalidDataException>(() => packets.MoveNext());
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenWrongSignatureOrShortHeader_WhenOpening_ThenRefused() {
+    var file = _File();
+    file[0] ^= 1;
+    Assert.That(MachineHunterFmvContainer.MatchesSignature(file), Is.False);
+    Assert.Throws<InvalidDataException>(() => MachineHunterFmvContainer.FromBytes(file));
+    Assert.Throws<InvalidDataException>(() => MachineHunterFmvContainer.FromBytes(_File()[..775]));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenImpossibleLengthOrRun_WhenWalking_ThenRefused() {
+    var file = _File();
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(776), uint.MaxValue);
+    Assert.Throws<InvalidDataException>(() => MachineHunterFmvContainer.ReadPackets(MachineHunterFmvContainer.FromBytes(file)).ToArray());
+    file = _File();
+    file[785] = 255;
+    Assert.Throws<InvalidDataException>(() => MachineHunterFmvContainer.ReadPackets(MachineHunterFmvContainer.FromBytes(file)).ToArray());
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenAdditionalAudio_WhenCreatingWriter_ThenRefused() {
+    var stream = VideoFormatRegistry.ReadStreams(_File()).Single();
+    Assert.Throws<NotSupportedException>(() => MachineHunterFmvWriter.Create(
+      [stream, new() { Index = 1, Kind = MediaStreamKind.Audio }], VideoMetadata.Empty));
+  }
+
+  private static byte[] _File() {
+    var header = new byte[776];
+    "AFMV"u8.CopyTo(header);
+    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(4), 2);
+    header[6] = 17;
+    header[7] = 42;
+    header[775] = 99;
+    return [..header,
+      8, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 2, 3, 4, 5,
+      4, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0];
+  }
+}
