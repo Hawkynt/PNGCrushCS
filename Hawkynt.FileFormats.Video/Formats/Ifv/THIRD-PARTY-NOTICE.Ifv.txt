@@ -1,0 +1,8 @@
+IFV demuxer layout and index walking adapted from FFmpeg libavformat/ifv.c
+Copyright (c) 2019 Swaraj Hota
+Source: https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/ifv.c
+Source blob: f0263ed3b448eb89cddea4142cb149ed03aafe28
+License: GNU Lesser General Public License, version 2.1 or (at your option) any later version.
+License text: https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
+Distributed without warranty; see the GNU Lesser General Public License for details.
+Converted to managed C#, with bounds checks, opaque codec handling and indexed packet windows.
