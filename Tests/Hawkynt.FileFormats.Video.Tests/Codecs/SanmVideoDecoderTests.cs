@@ -92,6 +92,43 @@ public sealed class SanmVideoDecoderTests {
 
   [Test]
   [Category("Unit")]
+  public void Bl16RecursiveBlocksAndMotionUseReferenceBuffers() {
+    var decoder = SanmVideoDecoder.Create(Stream());
+    byte[] code = [0xFF, 0xFE, 0x34, 0x12, 0xF9, 0xFA, 0xFB];
+    var data = Bl16(8, 8, 2, code, rotation: 1);
+    BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(24), 0x1111);
+    BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(26), 0x2222);
+    BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(28), 0x3333);
+    Assert.That(decoder.TryDecode(new(0, data), out var frame), Is.True);
+    Assert.That(BinaryPrimitives.ReadUInt16LittleEndian(frame.PixelData.AsSpan(0)), Is.EqualTo(0x1234));
+    Assert.That(BinaryPrimitives.ReadUInt16LittleEndian(frame.PixelData.AsSpan(8)), Is.EqualTo(0x1111));
+    Assert.That(BinaryPrimitives.ReadUInt16LittleEndian(frame.PixelData.AsSpan(64)), Is.EqualTo(0x2222));
+    Assert.That(BinaryPrimitives.ReadUInt16LittleEndian(frame.PixelData.AsSpan(72)), Is.EqualTo(0x3333));
+    Assert.That(decoder.TryDecode(new(0, Bl16(8, 8, 2, [0], sequence: 1)), out var next), Is.True);
+    Assert.That(next.PixelData, Is.EqualTo(frame.PixelData));
+  }
+
+  [TestCase(1)]
+  [TestCase(7)]
+  [Category("Unit")]
+  public void QuarterResolutionBl16InterpolatesHorizontalAndVerticalColors(int mode) {
+    var payload = new byte[mode == 1 ? 32 : 16];
+    for (var i = 0; i < 16; ++i) {
+      if (mode == 1)
+        BinaryPrimitives.WriteUInt16LittleEndian(payload.AsSpan(i * 2), 0xF800);
+      else
+        payload[i] = 4;
+    }
+    var data = Bl16(9, 8, (byte)mode, payload);
+    BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(48), 0xF800);
+    var decoder = SanmVideoDecoder.Create(Stream(9, 8));
+    Assert.That(decoder.TryDecode(new(0, data), out var frame), Is.True);
+    Assert.That(BinaryPrimitives.ReadUInt16LittleEndian(frame.PixelData.AsSpan(18)), Is.EqualTo(0xF800));
+    Assert.That(BinaryPrimitives.ReadUInt16LittleEndian(frame.PixelData.AsSpan(36)), Is.EqualTo(0xF800));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void TruncatedDataAndOversizedRunsAreRejected() {
     var decoder = SanmVideoDecoder.Create(Stream());
     Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, new byte[559]), out _));
