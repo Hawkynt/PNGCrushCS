@@ -116,17 +116,106 @@ public sealed class MuxContainer : IVideoContainerReader<MuxContainer> {
 
   public static IEnumerable<CodedPacket> ReadPackets(MuxContainer container) {
     ArgumentNullException.ThrowIfNull(container);
+    return _Walk(container, 0);
+  }
+
+  /// <summary>Finds the indexed restart frame at or before the requested video frame.</summary>
+  /// <returns>Null for an out-of-range frame or when no independent group is present.</returns>
+  public static int? Seek(MuxContainer container, int streamIndex, long frameIndex) {
+    ArgumentNullException.ThrowIfNull(container);
+    if (streamIndex != 0)
+      throw new NotSupportedException("MUX indexed seeking is available only for video stream zero.");
+    if (frameIndex < 0 || frameIndex >= container._offsets.Length)
+      return null;
+
+    for (var index = (int)frameIndex; index >= 0; --index)
+      if (_IsRestartGroup(container, index))
+        return index;
+    return null;
+  }
+
+  /// <summary>Reads video commands from the nearest independently restartable indexed frame.</summary>
+  public static IEnumerable<CodedPacket> ReadPacketsFrom(MuxContainer container, int streamIndex, long frameIndex) {
+    if (Seek(container, streamIndex, frameIndex) is not { } start)
+      throw new InvalidDataException($"No independent MUX restart group covers frame {frameIndex}.");
+
+    return _VideoPackets(_Walk(container, start));
+
+    static IEnumerable<CodedPacket> _VideoPackets(IEnumerable<CodedPacket> packets) {
+      foreach (var packet in packets)
+        if (packet.StreamIndex == 0)
+          yield return packet;
+    }
+  }
+
+  private static bool _IsRestartGroup(MuxContainer container, int index) {
+    var data = container._data.Span;
+    var at = container._offsets[index];
+    var end = index + 1 < container._offsets.Length
+      ? container._offsets[index + 1]
+      : data.Length;
+    if (at >= end || end > data.Length)
+      return false;
+
+    var hasPalette = false;
+    var hasPicture = false;
+    while (at < end) {
+      if (end - at < _CHUNK_HEADER)
+        return false;
+      var type = data[at];
+      var length = BinaryPrimitives.ReadUInt32LittleEndian(data[(at + 2)..]);
+      at += _CHUNK_HEADER;
+      if (length > end - at)
+        return false;
+      var payload = data.Slice(at, (int)length);
+      at += (int)length;
+
+      switch (type) {
+        case 0x06 or 0x07:
+          if (container._sampleRate == 0)
+            return false;
+          break;
+        case 0x65 or 0x70:
+          if (length != 768)
+            return false;
+          hasPalette = true;
+          break;
+        case 0x64 or 0x6F:
+          if (length < 13 || BinaryPrimitives.ReadUInt32LittleEndian(payload[1..]) != 0)
+            return false;
+          var mode = payload[0];
+          if (mode is not (0 or 1 or 2 or 3 or 4 or 6) || (!hasPicture && (mode & 2) != 0))
+            return false;
+          hasPicture = true;
+          break;
+        case 0x05:
+          return length == 2 && hasPalette && hasPicture
+            && (index == container._offsets.Length - 1 || at == end);
+        default:
+          return false;
+      }
+    }
+
+    return false;
+  }
+
+  private static IEnumerable<CodedPacket> _Walk(MuxContainer container, int startFrame) {
     var data = container._data;
-    var at = container._headerSize;
-    var nextOffset = 0;
-    long frame = 0;
+    var at = container._offsets[startFrame];
+    var nextOffset = startFrame;
+    long frame = startFrame;
     long samples = 0;
+    var restart = false;
     while (at < data.Length) {
       if (nextOffset < container._offsets.Length) {
         if (container._offsets[nextOffset] < at)
           throw new InvalidDataException("MUX frame index points inside a chunk.");
-        if (container._offsets[nextOffset] == at)
+        if (container._offsets[nextOffset] == at) {
+          if (frame != nextOffset)
+            throw new InvalidDataException("MUX index and sync frame counts disagree.");
+          restart = _IsRestartGroup(container, nextOffset);
           ++nextOffset;
+        }
       }
 
       if (data.Length - at < _CHUNK_HEADER)
@@ -154,21 +243,24 @@ public sealed class MuxContainer : IVideoContainerReader<MuxContainer> {
         case 0x65 or 0x70:
           if (size != 768)
             throw new InvalidDataException("MUX RGB palette must contain 768 bytes.");
-          yield return new(0, nativeChunk, frame, frame, 0);
+          yield return new(0, nativeChunk, frame, frame, 0, IsKeyFrame: restart);
+          restart = false;
           break;
         case 0x64 or 0x6F:
           if (size < 13)
             throw new InvalidDataException("MUX video chunk is missing its coding header.");
-          yield return new(0, nativeChunk, frame, frame, 0);
+          yield return new(0, nativeChunk, frame, frame, 0, IsKeyFrame: restart);
+          restart = false;
           break;
         case 0x05:
           if (size != 2)
             throw new InvalidDataException("MUX frame sync must contain two bytes.");
           yield return new(0, nativeChunk, frame, frame, 1);
           ++frame;
+          restart = false;
           break;
         case 0x04:
-          if (nextOffset != container._offsets.Length || at != data.Length)
+          if (nextOffset != container._offsets.Length || frame != nextOffset || at != data.Length)
             throw new InvalidDataException("MUX EOF does not agree with the index or file length.");
           yield return new(0, nativeChunk, frame, frame, 0);
           yield break;
