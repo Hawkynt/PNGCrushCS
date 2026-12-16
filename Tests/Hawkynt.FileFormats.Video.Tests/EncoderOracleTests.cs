@@ -1665,6 +1665,182 @@ public sealed class EncoderOracleTests {
     Assert.That(process.ExitCode, Is.Zero, output.Result + "\n" + error.Result);
   }
 
+  [Test]
+  [Category("ExternalTool")]
+  public void SmushPacketCopyPreservesRawRgb565ThroughFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    const int width = 16, height = 8;
+    var expected = new byte[width * height * 2];
+    new Random(1313).NextBytes(expected);
+    var shdr = new byte[14];
+    shdr[0] = 1;
+    shdr[2] = 1;
+    shdr[8] = width;
+    shdr[10] = height;
+    var picture = new byte[560 + expected.Length];
+    picture[8] = width;
+    picture[12] = height;
+    expected.CopyTo(picture, 560);
+    var original = Chunk("SANM", [..Chunk("SHDR", shdr), ..Chunk("FLHD", []), ..Chunk("FRME", Chunk("Bl16", picture))]);
+    var output = VideoFormatRegistry.Mux(VideoFormat.Smush, VideoFormatRegistry.ReadStreams(original),
+      VideoFormatRegistry.ReadPackets(original), VideoFormatRegistry.ReadMetadata(original));
+    var directory = Directory.CreateTempSubdirectory("smush-oracle");
+    try {
+      var path = Path.Combine(directory.FullName, "clip.snm");
+      File.WriteAllBytes(path, output);
+      var (decoded, detail, pixels) = FFmpegOracle.TryDecodePicturesAs(path, width, height, 1, "rgb565le", expected.Length);
+      Assert.That(decoded, Is.True, detail);
+      Assert.That(pixels, Is.EqualTo(expected));
+    } finally {
+      directory.Delete(recursive: true);
+    }
+
+    static byte[] Chunk(string tag, byte[] payload) {
+      var result = new byte[8 + payload.Length];
+      Encoding.ASCII.GetBytes(tag).CopyTo(result, 0);
+      System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(result.AsSpan(4), (uint)payload.Length);
+      payload.CopyTo(result, 8);
+      return result;
+    }
+  }
+
+  [TestCase(37)]
+  [TestCase(47)]
+  [Category("ExternalTool")]
+  public void SmushSanRawObjectsAndMidstreamPaletteSurvivePacketCopy(int codec) {
+    FFmpegOracle.RequireAvailable();
+    const int width = 320, height = 200, pixelsPerFrame = width * height;
+    var header = new byte[786];
+    header[0] = 2;
+    header[2] = 3;
+    header[9] = 255; // palette entry 1: red
+    header[774] = 15;
+
+    var objectHeader = codec == 37 ? 16 : 26;
+    var obj = new byte[14 + objectHeader + pixelsPerFrame];
+    obj[0] = (byte)codec;
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(obj.AsSpan(6), width);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(obj.AsSpan(8), height);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(obj.AsSpan(14 + (codec == 37 ? 4 : 14)), pixelsPerFrame);
+    obj.AsSpan(14 + objectHeader).Fill(1); // raw, nonzero palette index
+
+    var blue = new byte[768];
+    blue[5] = 255;
+    var delta = new byte[4 + 1536 + 768];
+    delta[3] = 2; // initialize delta table and new palette
+    delta[4 + 1536 + 4] = 255; // entry 1: green
+
+    var original = _SmushChunk("ANIM", [
+      .._SmushChunk("AHDR", header),
+      .._SmushChunk("FRME", _SmushChunk("FOBJ", obj)),
+      .._SmushChunk("FRME", [.._SmushChunk("NPAL", blue), .._SmushChunk("FOBJ", obj)]),
+      .._SmushChunk("FRME", [.._SmushChunk("XPAL", delta), .._SmushChunk("FOBJ", obj)]),
+    ]);
+    var output = VideoFormatRegistry.Mux(VideoFormat.Smush, VideoFormatRegistry.ReadStreams(original),
+      VideoFormatRegistry.ReadPackets(original), VideoFormatRegistry.ReadMetadata(original));
+    var expected = new byte[3 * pixelsPerFrame * 3];
+    for (var i = 0; i < pixelsPerFrame; ++i) {
+      expected[i * 3] = 255;
+      expected[(pixelsPerFrame + i) * 3 + 2] = 255;
+      expected[(2 * pixelsPerFrame + i) * 3 + 1] = 255;
+    }
+    var directory = Directory.CreateTempSubdirectory("smush-san-oracle");
+    try {
+      var path = Path.Combine(directory.FullName, "clip.san");
+      File.WriteAllBytes(path, output);
+      var (decoded, detail, pictures) = FFmpegOracle.TryDecodePicturesAs(path, width, height, 3,
+        "rgb24", pixelsPerFrame * 3, inputFormat: "smush");
+      Assert.That(decoded, Is.True, detail);
+      Assert.That(pictures, Is.EqualTo(expected));
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
+  [TestCase(1)]
+  [TestCase(2)]
+  [Category("ExternalTool")]
+  public void SmushWaveVariantsPreservePcmThroughFFmpeg(int channels) {
+    FFmpegOracle.RequireAvailable();
+    const int width = 16, height = 8, samples = 32;
+    var shdr = new byte[14];
+    shdr[0] = 1;
+    shdr[2] = 1;
+    shdr[8] = width;
+    shdr[10] = height;
+    var descriptor = new byte[8];
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(descriptor, 22050);
+    descriptor[4] = (byte)channels;
+    var picture = new byte[560 + width * height * 2];
+    picture[8] = width;
+    picture[12] = height;
+
+    var first = Wave(false);
+    var second = Wave(true);
+    var original = _SmushChunk("SANM", [
+      .._SmushChunk("SHDR", shdr),
+      .._SmushChunk("FLHD", _SmushChunk("Wave", descriptor)),
+      .._SmushChunk("FRME", [
+        .._SmushChunk("Wave", first), .._SmushChunk("Bl16", picture), .._SmushChunk("Wave", second),
+      ]),
+    ]);
+    var output = VideoFormatRegistry.Mux(VideoFormat.Smush, VideoFormatRegistry.ReadStreams(original),
+      VideoFormatRegistry.ReadPackets(original), VideoFormatRegistry.ReadMetadata(original));
+    var directory = Directory.CreateTempSubdirectory("smush-wave-oracle");
+    try {
+      var path = Path.Combine(directory.FullName, "clip.snm");
+      var raw = Path.Combine(directory.FullName, "samples.pcm");
+      File.WriteAllBytes(path, output);
+      var info = new System.Diagnostics.ProcessStartInfo(FFmpegOracle.ExecutablePath!) {
+        RedirectStandardError = true, RedirectStandardOutput = true, UseShellExecute = false,
+      };
+      foreach (var argument in new[] {
+        "-hide_banner", "-loglevel", "error", "-f", "smush", "-i", path, "-map", "0:a:0",
+        "-c:a", "pcm_s16le", "-f", "s16le", raw,
+      })
+        info.ArgumentList.Add(argument);
+      using var process = System.Diagnostics.Process.Start(info)!;
+      var stderr = process.StandardError.ReadToEndAsync();
+      var stdout = process.StandardOutput.ReadToEndAsync();
+      if (!process.WaitForExit(30000)) {
+        process.Kill(entireProcessTree: true);
+        Assert.Fail("FFmpeg timed out decoding SMUSH audio.");
+      }
+      Assert.That(process.ExitCode, Is.Zero, stderr.GetAwaiter().GetResult() + stdout.GetAwaiter().GetResult());
+      var expected = new byte[2 * samples * channels * 2];
+      for (var i = 0; i < 2 * samples; ++i) {
+        System.Buffers.Binary.BinaryPrimitives.WriteInt16LittleEndian(expected.AsSpan(i * channels * 2), 100);
+        if (channels == 2)
+          System.Buffers.Binary.BinaryPrimitives.WriteInt16LittleEndian(expected.AsSpan(i * channels * 2 + 2), -100);
+      }
+      Assert.That(File.ReadAllBytes(raw), Is.EqualTo(expected));
+    } finally {
+      directory.Delete(recursive: true);
+    }
+
+    byte[] Wave(bool extended) {
+      var at = extended ? 12 : 4;
+      var result = new byte[at + 3 * channels + samples * channels / 2];
+      if (extended)
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(result, uint.MaxValue);
+      System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(result.AsSpan(at - 4), samples);
+      // Step index zero, predictor 100 (-100 on right), and zero difference codes.
+      result[at] = channels == 2 ? (byte)0xff : (byte)0;
+      System.Buffers.Binary.BinaryPrimitives.WriteInt16BigEndian(result.AsSpan(at + 1), 100);
+      if (channels == 2)
+        System.Buffers.Binary.BinaryPrimitives.WriteInt16BigEndian(result.AsSpan(at + 4), -100);
+      return result;
+    }
+  }
+
+  private static byte[] _SmushChunk(string tag, byte[] payload) {
+    var result = new byte[8 + payload.Length];
+    Encoding.ASCII.GetBytes(tag).CopyTo(result, 0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(result.AsSpan(4), (uint)payload.Length);
+    payload.CopyTo(result, 8);
+    return result;
+  }
+
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
   [TestCase(8, 3, "bayer_gbrg8")]

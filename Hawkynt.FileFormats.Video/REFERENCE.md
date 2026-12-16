@@ -14009,3 +14009,7 @@ Decodes literal and repeat runs with global or local VGA palettes into independe
 ### Namespace `FileFormat.Ksv`
 
 `KsvContainer` implements `IVideoContainerReader<KsvContainer>` for the [documented KSV1 profile](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Ksv/SPEC.md). `FromBytes` retains the source array; `Streams`, `ReadPackets` and `Metadata` expose MPEG-4 Part 2 video and optional opaque Cryo APC audio. No writer is registered.
+
+### SMUSH container provenance
+
+[Container contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Smush/SPEC.md) — [FFmpeg demuxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/smush.c), [SAN](https://wiki.multimedia.cx/index.php/SAN), [SANM](https://wiki.multimedia.cx/index.php/SANM). Packet-copy only; independent verification pending. SmushContainer.ReadSanFrameChunks exposes the frame ordinal, FourCC and original payload for embedded SAN audio, palettes and game commands. The [VIMA header description](https://wiki.multimedia.cx/index.php/VIMA) documents Wave payload variants.
