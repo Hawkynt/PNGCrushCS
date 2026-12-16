@@ -55,25 +55,35 @@ public sealed class SbvContainer : IVideoContainerReader<SbvContainer> {
 
   public static IEnumerable<CodedPacket> ReadPackets(SbvContainer container) {
     ArgumentNullException.ThrowIfNull(container);
+    for (var i = 0; i < container._frameCount; ++i)
+      yield return ReadPacketAt(container, i);
+  }
+
+  /// <summary>Reads an independent frame directly through its index entry without walking earlier packets.</summary>
+  public static CodedPacket ReadPacketAt(SbvContainer container, int frameIndex) {
+    ArgumentNullException.ThrowIfNull(container);
+    ArgumentOutOfRangeException.ThrowIfNegative(frameIndex);
+    ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(frameIndex, container._frameCount);
     var data = container._data;
     var tableEnd = HeaderSize + IndexEntrySize * container._frameCount;
-    uint previousTime = 0;
-    for (var i = 0; i < container._frameCount; ++i) {
-      var indexAt = HeaderSize + IndexEntrySize * i;
-      var timestamp = _ReadWord(data, indexAt);
-      var start = _ReadWord(data, indexAt + 4);
-      var end = i + 1 == container._frameCount
-        ? (uint)data.Length
-        : _ReadWord(data, indexAt + IndexEntrySize + 4);
+    var indexAt = HeaderSize + IndexEntrySize * frameIndex;
+    var timestamp = _ReadWord(data, indexAt);
+    var start = _ReadWord(data, indexAt + 4);
+    var end = frameIndex + 1 == container._frameCount
+      ? (uint)data.Length
+      : _ReadWord(data, indexAt + IndexEntrySize + 4);
 
-      if (timestamp < previousTime)
-        throw new InvalidDataException($"SBV frame {i} has a decreasing display timestamp.");
-      if (start < tableEnd || end <= start || end > data.Length)
-        throw new InvalidDataException($"SBV frame {i} has invalid or truncated payload bounds {start}..{end}.");
-
-      yield return new(0, data.Slice((int)start, (int)(end - start)), timestamp, timestamp, IsKeyFrame: true);
-      previousTime = timestamp;
+    if (frameIndex > 0) {
+      var previousTime = _ReadWord(data, indexAt - IndexEntrySize);
+      var previousStart = _ReadWord(data, indexAt - IndexEntrySize + 4);
+      if (timestamp < previousTime || start <= previousStart)
+        throw new InvalidDataException($"SBV frame {frameIndex} has a decreasing timestamp or non-increasing offset.");
     }
+
+    if (start < tableEnd || end <= start || end > data.Length)
+      throw new InvalidDataException($"SBV frame {frameIndex} has invalid or truncated payload bounds {start}..{end}.");
+
+    return new(0, data.Slice((int)start, (int)(end - start)), timestamp, timestamp, IsKeyFrame: true);
   }
 
   public static IEnumerable<CodedPacket> ReadPackets(SbvContainer container, int streamIndex)

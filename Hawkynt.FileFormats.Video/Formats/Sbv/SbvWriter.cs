@@ -35,6 +35,15 @@ public sealed class SbvWriter : IVideoContainerWriter<SbvWriter> {
     if (!stream.ContainerPrivateData.IsEmpty || !stream.CodecPrivateData.IsEmpty)
       throw new NotSupportedException("SBV has no separate private stream data field.");
 
+    if (stream.Language != null || stream.Name != null || metadata.Title != null || metadata.Artist != null
+        || metadata.Album != null || metadata.EncodedBy != null || metadata.CreationTime != null
+        || metadata.Duration != null || metadata.CoverArt.Count != 0 || metadata.TextEntries.Count != 0)
+      throw new NotSupportedException("SBV has no descriptive metadata or explicit duration field.");
+    foreach (var item in metadata.Streams)
+      if (item.Index != 0 || item.Kind != MediaStreamKind.Video || item.Codec != SbvContainer.Codec
+          || item.Language != null || item.Name != null)
+        throw new NotSupportedException("SBV cannot represent the supplied stream metadata.");
+
     return new(stream);
   }
 
@@ -47,8 +56,10 @@ public sealed class SbvWriter : IVideoContainerWriter<SbvWriter> {
         || packet.DecodeTimestamp is { } dts && dts != timestamp
         || this._packets.Count != 0 && timestamp < this._packets[^1].PresentationTimestamp)
       throw new InvalidDataException("SBV needs nondecreasing unsigned 32-bit display timestamps, without reordering.");
-    if (!packet.ContainerPrivateData.IsEmpty || packet.FragmentOffsets is { Count: > 1 })
+    if (!packet.ContainerPrivateData.IsEmpty || packet.FragmentOffsets is { } fragments && (fragments.Count != 1 || fragments[0] != 0))
       throw new NotSupportedException("SBV has no packet side-data or fragment table.");
+    if (packet.Duration != null)
+      throw new NotSupportedException("SBV stores display times, not explicit packet durations.");
     if (SbvContainer.HeaderSize + (this._packets.Count + 1L) * SbvContainer.IndexEntrySize
         + this._payloadBytes + packet.Data.Length > Array.MaxLength)
       throw new InvalidDataException("SBV output exceeds the managed file size limit.");

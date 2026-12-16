@@ -44,6 +44,30 @@ public sealed class SbvContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void RegistryRecognizesSignatureAndIndexSupportsRandomAccess() {
+    var file = _Fixture();
+    Assert.That(VideoFormatRegistry.Detect(file), Is.EqualTo(VideoFormat.Sbv));
+    Assert.That(VideoFormatRegistry.ReadStreams(file).Single().CodecId, Is.EqualTo("sbv"));
+    var container = SbvContainer.FromBytes(file);
+    Assert.That(SbvContainer.ReadPacketAt(container, 2).Data.ToArray(), Is.EqualTo(new byte[] { 6, 7 }));
+    Assert.That(SbvContainer.ReadPacketAt(container, 0).PresentationTimestamp, Is.Zero);
+    Assert.Throws<ArgumentOutOfRangeException>(() => SbvContainer.ReadPacketAt(container, 3));
+    file[0] ^= 1;
+    Assert.That(VideoFormatRegistry.Detect(file), Is.Not.EqualTo(VideoFormat.Sbv));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void DecreasingTimestampAndUnsupportedMetadataAreRefused() {
+    var file = _Fixture();
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(32), 36);
+    var container = SbvContainer.FromBytes(file);
+    Assert.Throws<InvalidDataException>(() => SbvContainer.ReadPackets(container).ToArray());
+    Assert.Throws<NotSupportedException>(() => SbvWriter.Create(SbvContainer.Streams(container), new VideoMetadata { Title = "unrepresentable" }));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void PacketCopyReproducesCanonicalIndexAndPayload() {
     var file = _Fixture();
     var container = SbvContainer.FromBytes(file);

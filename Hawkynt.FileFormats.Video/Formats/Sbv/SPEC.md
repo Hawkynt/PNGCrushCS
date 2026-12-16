@@ -16,16 +16,20 @@ A single video stream has codec ID `sbv` (package tag `SBV0`), time base 1/1000,
 
 Reject zero dimensions/count, a truncated table, offsets overlapping the table, non-increasing offsets or decreasing display times. Report a frame that extends beyond the available bytes during lazy iteration, retaining prior complete packets. An incomplete final payload that still has at least one byte cannot be detected from the container alone: the final size is implicit, and only the codec can detect that case. These are conservative implementation rules, not claims about undocumented variants.
 
-Packet-copy muxing is separate from encoding: the writer accepts only a single SBV video stream with millisecond timestamps, independent nonempty packets, representable dimensions, offsets and timestamps. It emits a contiguous index and copies compressed packet bytes unchanged. No raw image encoding or arbitrary codec conversion is claimed; the game is a playback format. Oracle verification of the writer is outstanding.
+Packet-copy muxing is separate from encoding: the writer accepts only a single SBV video stream with millisecond timestamps, independent nonempty packets, representable dimensions, offsets and timestamps. It emits a contiguous index and copies compressed packet bytes unchanged. Descriptive metadata, explicit packet durations and separate private data have no documented storage and are refused by name. No raw image encoding or arbitrary codec conversion is claimed; the game is a playback format. Oracle verification of the writer is outstanding.
 
 ## Observable behavior
 
-- Given a constructed two-frame indexed stream, when demuxed, then geometry, exact millisecond timestamps, key flags and payload slices match the index.
+- Given a constructed three-frame indexed stream, when demuxed, then geometry, exact millisecond timestamps, key flags and payload slices match the index.
 - Given those packets, when muxed and demuxed, then timestamps and payloads are unchanged.
 - Given a malformed table or a non-increasing offset, when parsed/walked, then a controlled data error is reported without allocating from the untrusted count.
 - Given an index pointing beyond EOF, when walking, then preceding complete packets are returned and the damaged frame is refused.
 - Given a flipped signature byte, when probed, then it is not claimed.
 - Given an audio stream or a non-SBV codec, when muxing, then it is refused by name.
+
+The index also exposes direct random access via `ReadPacketAt`. It validates the target entry and its immediate neighbors, without decoding earlier frames.
+
+An opt-in `EncoderOracleTests.GunmetalSbvRemuxPreservesAllOraclePictures` test reads a real clip named by the `SBV_SAMPLE` environment variable. It invokes `NIHAV_GAME_TOOL` (or `na_game_tool` on PATH) for original and remuxed clips, then compares their AVI outputs as RGB24 using the existing FFmpeg test helper. The test is inconclusive without the required sample/tools; it does not verify a decoder in this library.
 
 ## Remaining verification
 
