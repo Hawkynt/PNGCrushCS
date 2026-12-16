@@ -81,6 +81,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [Digital Integration Q3 (Hind)](https://wiki.multimedia.cx/index.php/Digital_Integration_Q3) | `Q3` | `.q3` | ✅ | ✅ | none | [Q3 specification and limitations](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Q3/SPEC.md) — provisional frame framing, packet copy only; no Q3 picture codec or verified external reader |
 | [Death Rally HAF](https://moddingwiki.shikadi.net/wiki/Death_Rally_HAF_Format) | `Haf` | `.haf` | ✅ | ✅ | none | [HAF framing and limits](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/haf-format.md) |
 | [Flashpoint Noctropolis VID](https://wiki.multimedia.cx/index.php/Noctropolis_VID) | `NoctropolisVid` | `.vid` | ✅ | — | — | [Format specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/NoctropolisVid/SPEC.md) |
+| [Gunmetal SBV](https://wiki.multimedia.cx/index.php/Gunmetal_SBV) | `Sbv` | `.sbv` | ✅ | ✅ | none | [SBV0 format notes](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Sbv/SPEC.md) |
 | [H.264 Annex B byte stream](https://en.wikipedia.org/wiki/Advanced_Video_Coding) | `H264Video` | `.264`, `.h264`, `.avc`, `.x264` | ✅ | ✅ | none | [ITU-T H.264](https://www.itu.int/rec/T-REC-H.264) |
 | [H.265 / HEVC Annex B byte stream](https://en.wikipedia.org/wiki/High_Efficiency_Video_Coding) | `H265Video` | `.265`, `.h265`, `.hevc`, `.x265` | ✅ | ✅ | none | [ITU-T H.265](https://www.itu.int/rec/T-REC-H.265) |
 | [H.266 / VVC Annex B byte stream](https://en.wikipedia.org/wiki/Versatile_Video_Coding) | `VvcVideo` | `.vvc`, `.266`, `.h266` | ✅ | ✅ | none | [ITU-T H.266](https://www.itu.int/rec/T-REC-H.266) |
@@ -226,6 +227,8 @@ packet-copy fixtures with the original header and record prefixes. Initial inter
 records, unknown flags, footer/index writing, new-file authoring, DPEG IMA decoding, ambiguous
 picture opcodes (including C3), version 2 square coding, partial edge tiles and real-sample viewer playback are unsupported or unverified. Video timing and the original signature are not fully recovered. No real sample
 or independent reader has verified these fixtures; see the [DPEG framing notes](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Dpeg/SPEC.md).
+
+Gunmetal SBV supports opaque wavelet packet demux and packet-copy mux only. Wavelet decoding/encoding and viewer picture playback are not implemented; no audio or palette tracks are described. The last packet has no explicit size, and external verification is outstanding.
 
 ### Codec support
 
@@ -842,13 +845,5 @@ If this project saves you time or money, consider supporting its development:
 ## 📜 License
 
 Licensed under LGPL-3.0-or-later — see the repository [LICENSE](https://github.com/Hawkynt/PNGCrushCS/blob/main/LICENSE).
-<<<<<<< ours
-
 CRI USM support is partial: the writer emits packet-copy fixtures (unmasked by default, optionally payload-byte masked). Explicit 56-bit keys support the common aligned, payload-byte and padded-word masking layouts; automatic encryption detection, proprietary Sofdec Prime variants, full CRID and @UTF metadata round-trips, subtitle/cue interpretation, alpha composition, and external player interoperability remain incomplete or unverified. See the [USM wire contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Usm/SPEC.md) and [issue #1221](https://github.com/Hawkynt/PNGCrushCS/issues/1221). MPEG-1/2 is distinguished from the first sequence header where possible. Validated VIDEO_SEEKINFO entries support direct key-frame access; raw metadata chunks can be enumerated. Unknown coded stream tags and unsupported mux codecs are refused by name.
 
-GDV container notes: packet-copy mux requires the original GDV header and palette. Compressed video and Gremlin DPCM remain opaque; no decoded picture or audio conformance, fresh encoding, or viewer playback is claimed. High-colour and audio-only variants await independent validation.
-||||||| base
-
-GDV container notes: packet-copy mux requires the original GDV header and palette. Compressed video and Gremlin DPCM remain opaque; no decoded picture or audio conformance, fresh encoding, or viewer playback is claimed. High-colour and audio-only variants await independent validation.
-=======
->>>>>>> theirs

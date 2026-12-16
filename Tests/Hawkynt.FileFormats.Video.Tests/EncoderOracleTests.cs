@@ -905,6 +905,66 @@ public sealed class EncoderOracleTests {
     Assert.That(process.ExitCode, Is.Zero, stdout.GetAwaiter().GetResult() + stderr.GetAwaiter().GetResult());
   }
 
+  /// <summary>Checks packet-copy muxing with the independent Gunmetal decoder, using a real clip.</summary>
+  [Test]
+  [Category("ExternalTool")]
+  public void GunmetalSbvRemuxPreservesAllOraclePictures() {
+    var sample = Environment.GetEnvironmentVariable("SBV_SAMPLE");
+    if (string.IsNullOrEmpty(sample) || !File.Exists(sample))
+      Assert.Inconclusive("Set SBV_SAMPLE to a real Gunmetal SBV clip.");
+    FFmpegOracle.RequireAvailable();
+
+    var executable = Environment.GetEnvironmentVariable("NIHAV_GAME_TOOL") ?? "na_game_tool";
+    var source = Path.GetFullPath(sample!);
+    var container = FileFormat.Sbv.SbvContainer.FromBytes(File.ReadAllBytes(source));
+    var stream = FileFormat.Sbv.SbvContainer.Streams(container).Single();
+    var packets = FileFormat.Sbv.SbvContainer.ReadPackets(container).ToArray();
+    var directory = Directory.CreateTempSubdirectory("sbv");
+    try {
+      var remux = Path.Combine(directory.FullName, "copy.sbv");
+      var originalAvi = Path.Combine(directory.FullName, "original.avi");
+      var remuxedAvi = Path.Combine(directory.FullName, "copy.avi");
+      File.WriteAllBytes(remux, VideoIO.Mux<FileFormat.Sbv.SbvWriter>([stream], packets));
+      _Decode(source, originalAvi);
+      _Decode(remux, remuxedAvi);
+      var original = FFmpegOracle.TryDecodePictures(originalAvi, stream.Width, stream.Height, packets.Length);
+      var copied = FFmpegOracle.TryDecodePictures(remuxedAvi, stream.Width, stream.Height, packets.Length);
+      Assert.Multiple(() => {
+        Assert.That(original.Decoded, Is.True, original.Output);
+        Assert.That(copied.Decoded, Is.True, copied.Output);
+        Assert.That(original.Pictures.Length, Is.EqualTo((long)stream.Width * stream.Height * packets.Length * 3));
+        Assert.That(copied.Pictures, Is.EqualTo(original.Pictures));
+      });
+    } finally {
+      directory.Delete(recursive: true);
+    }
+
+    void _Decode(string input, string output) {
+      var start = new System.Diagnostics.ProcessStartInfo(executable) { UseShellExecute = false };
+      foreach (var argument in new[] { "-f", "sbv", input, output })
+        start.ArgumentList.Add(argument);
+
+      System.Diagnostics.Process? process;
+      try {
+        process = System.Diagnostics.Process.Start(start);
+      } catch (System.ComponentModel.Win32Exception) {
+        Assert.Inconclusive($"NihAV game tool not found: {executable}");
+        return;
+      }
+
+      using (process) {
+        Assert.That(process, Is.Not.Null);
+        if (!process!.WaitForExit(120000)) {
+          process.Kill(entireProcessTree: true);
+          process.WaitForExit();
+          Assert.Fail("NihAV timed out.");
+        }
+        Assert.That(process.ExitCode, Is.Zero, $"NihAV refused {input}.");
+        Assert.That(File.Exists(output), Is.True, "NihAV did not produce an AVI.");
+      }
+    }
+  }
+
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
   [TestCase(8, 3, "bayer_gbrg8")]

@@ -6966,3 +6966,7 @@ Rung 1: FFmpeg `libavcodec/gdv.c` (LGPL-2.1-or-later, Konstantin Shishkov and Pa
 ## Gremlin Digital Video (GDV) container
 
 Rung 1: FFmpeg libavformat/gdv.c (LGPL-2.1-or-later, copyright 2017 Paul B Mahol) and MultimediaWiki GDV framing. Packet-copy only; the original header and palette are preserved. Constructed packet round-trip and truncation tests are provided; real-sample and FFmpeg comparisons have not yet been run. Video coding and DPCM decoding remain separate work.
+
+## Gunmetal SBV
+
+Packet framing is independently implemented from the [format description](https://wiki.multimedia.cx/index.php/Gunmetal_SBV), [reverse-engineering notes](https://codecs.multimedia.cx/2026/08/sbv-an-unusual-game-codec/) and [published TrID header bytes](https://file-extension.net/seeker/file_extension_sbv). See the [SBV specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Sbv/SPEC.md). No source code was reused. Constructed packet fixtures are not valid wavelet pictures; no oracle or performance measurements are claimed. NihAV 0.6.0 and complete game samples remain to be checked.
