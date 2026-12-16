@@ -97,8 +97,8 @@ public sealed class PmvContainerTests {
     Assert.That(decoder.TryDecode(new(0, _Chunk("MFRM"u8, payload)), out var second), Is.True);
     Assert.Multiple(() => {
       Assert.That(second.PixelData.ToArray(), Is.EqualTo(Enumerable.Repeat((byte)7, 16)));
-      Assert.That(first.Palette.Span.Slice(21, 3).ToArray(), Is.EqualTo(new byte[3]));
-      Assert.That(second.Palette.Span.Slice(21, 3).ToArray(), Is.EqualTo(new byte[] { 11, 22, 33 }));
+      Assert.That(first.Palette!.AsSpan(21, 3).ToArray(), Is.EqualTo(new byte[3]));
+      Assert.That(second.Palette!.AsSpan(21, 3).ToArray(), Is.EqualTo(new byte[] { 11, 22, 33 }));
     });
   }
 
