@@ -2119,6 +2119,41 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void CfoOpensStepsAndRemuxesToFlicButIsReadOnly() {
+    using var scratch = new ScratchFolder("video-cfo");
+    var header = new byte[22];
+    "CFO\0"u8.CopyTo(header);
+    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(8), 2);
+    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(10), 2);
+    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(12), 2);
+    BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(14), 40);
+    BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(18), 22);
+
+    // One red picture, followed by a palette-only update to green.
+    byte[] first = [31, 0, 0, 0, 0xFA, 0xF1, 2, 0,
+      13, 0, 0, 0, 4, 0, 1, 0, 0, 1, 255, 0, 0,
+      10, 0, 0, 0, 16, 0, 0, 0, 0, 0];
+    byte[] second = [21, 0, 0, 0, 0xFA, 0xF1, 1, 0,
+      13, 0, 0, 0, 4, 0, 1, 0, 0, 1, 0, 255, 0];
+    var source = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.cfo"));
+    File.WriteAllBytes(source.FullName, [.. header, .. first, .. second]);
+
+    var document = VideoService.Open(source);
+    Assert.That(document, Is.Not.Null);
+    Assert.That(document!.FrameCount, Is.EqualTo(2));
+    byte[] red = [255, 0, 0, 255, 0, 0, 255, 0, 0, 255, 0, 0];
+    byte[] green = [0, 255, 0, 0, 255, 0, 0, 255, 0, 0, 255, 0];
+    Assert.That(document.Frame(1)!.ToRgb24(), Is.EqualTo(green));
+    Assert.That(document.Frame(0)!.ToRgb24(), Is.EqualTo(red));
+
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.flc"));
+    var result = VideoService.Convert(source, VideoFormat.Fli, null, target, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(target), Is.EqualTo(new[] { red, green }));
+    Assert.That(VideoService.WritableContainers.Select(e => e.Format), Does.Not.Contain(VideoFormat.Cfo));
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {

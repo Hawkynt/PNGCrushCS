@@ -793,7 +793,6 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Caiman MXV (Yo, Matias) | Container | `.mxv` | demux + mux | partial (legacy packet copy; newer variant missing) | low | [#1207](https://github.com/Hawkynt/PNGCrushCS/issues/1207) |
 | Castles II greyscale video (.M) | Container | `.m` | demux + mux | partial | low | [#1208](https://github.com/Hawkynt/PNGCrushCS/issues/1208) |
 | Celestial Impact DXV | Container | `.dxv` | demux + mux | missing | low | [#1211](https://github.com/Hawkynt/PNGCrushCS/issues/1211) |
-| Chewy: Esc from F5 CFO | Container | `.cfo` | demux + mux | missing | low | [#1212](https://github.com/Hawkynt/PNGCrushCS/issues/1212) |
 | Coktel Vision IMD | Container | `.imd` | demux and decode (read-only) | partial — real-file and oracle verification pending | low | [#1216](https://github.com/Hawkynt/PNGCrushCS/issues/1216) |
 | Companions of Xanth cutscenes (XANTH_9x.PIC) | Container | `xanth` | demux + mux | missing | low | [#1218](https://github.com/Hawkynt/PNGCrushCS/issues/1218) |
 | CRI USM (Sofdec 2) | Container | `.usm` | demux + mux | partial | low | [#1221](https://github.com/Hawkynt/PNGCrushCS/issues/1221) |

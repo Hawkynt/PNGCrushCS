@@ -7207,3 +7207,7 @@ Rung 4: [MultimediaWiki framing](https://wiki.multimedia.cx/index.php/Celestial_
 ## CDToons (`QkBk`)
 
 Rung 1: adapted from Alyssa Milburn's FFmpeg LGPL-2.1-or-later decoder. The [packet specification](Codecs/CDToons.md) records the definition and placement fields, PAL8 palette, row coding, expiry and Diff blocks. The writer emits independent literal sprites and alternating palette IDs. Synthetic tests cover rendering and round trips; the MOV FFmpeg oracle is scripted but not yet measured. No public Living Books sample corpus was located. Unknown metadata is ignored as in the reference; malformed packets are rejected, and cache/canvas limits are documented.
+
+## Chewy CFO container
+
+Rung 2: factual wire layout corroborated by [ScummVM's GPL-3.0-or-later CFO decoder](https://github.com/scummvm/scummvm/blob/master/engines/chewy/video/cfo_decoder.cpp) and [MultimediaWiki](https://wiki.multimedia.cx/index.php/CFO); no code copied. The reader reuses the FLIC decoder. Constructed packet, palette and truncation tests are not external conformance measurements. [NihAV game tool](https://nihav.org/game_tool.html) and real game files were not run. See the [wire contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Cfo/SPEC.md) for command/timing limitations.
