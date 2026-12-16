@@ -13954,3 +13954,8 @@ Decodes literal and repeat runs with global or local VGA palettes into independe
 ## Jazz Jackrabbit 2 cutscene (J2V)
 
 `FileFormat.J2v.J2vContainer` reads .j2v files; `Streams` exposes one jazz2 video stream and `ReadPackets` yields frame packets with four logical fragments. `FileFormat.J2v.J2vWriter` supports packet-copy remux, and `FileFormat.Codecs.J2vVideoDecoder` expands palette indices to RGB24. See [the wire and packet contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/J2v/SPEC.md). No new-picture encoder or external soundtrack import is provided.
+
+
+### Namespace `FileFormat.Ksv`
+
+`KsvContainer` implements `IVideoContainerReader<KsvContainer>` for the [documented KSV1 profile](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Ksv/SPEC.md). `FromBytes` retains the source array; `Streams`, `ReadPackets` and `Metadata` expose MPEG-4 Part 2 video and optional opaque Cryo APC audio. No writer is registered.

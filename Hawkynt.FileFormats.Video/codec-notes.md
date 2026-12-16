@@ -7088,3 +7088,8 @@ Sourcing rung 1: FFmpeg's LGPL-2.1-or-later [kmvc.c](https://github.com/FFmpeg/F
 ## Kega Game Video (KGV1)
 
 Sourcing rung 1: Daniel Verkamp's LGPL-2.1-or-later FFmpeg `kgv1dec.c`, corroborated by the MultimediaWiki Kega Video packet description. See [the bitstream specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Kgv1.md). Unit vectors exercise each opcode; the AVI encoder test compares packed RGB555 words against FFmpeg. The optional `KGV1_SAMPLES` conformance test covers `kgv1.avi` and `strider-attract-mountain.avi` from the public sample directory. No real-sample measurement or speed result is claimed before execution. Corrupt packets are rejected instead of concealed; RGB24 is quantized on encode, and native five-bit samples are preserved exactly.
+
+
+## Kheops Studio Video (KSV1)
+
+The [dexvert layout](https://github.com/Sembiance/dexvert/blob/a9fe8564c2e0b1aae1631529debc871bd0f6c6e9/bin/vibe2avi/kheopsStudioVideo/kheopsStudioVideo.txt) documents both size modes, XV and AA alignment, APC preload and the measured 200 Hz cadence. Rung 1 (public domain / Unlicense upstream); independently implemented from layout facts, not copied Python. Constructed tests cover these boundaries and metadata; no actual movie or independent decoder has been exercised here. APC packets are opaque, and the explicit issue scope excludes a writer. See [profile and refusals](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Ksv/SPEC.md).
