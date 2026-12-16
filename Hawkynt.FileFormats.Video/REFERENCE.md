@@ -13740,3 +13740,7 @@ Implements `IVideoContainerWriter<UsmWriter>` for packet-copy fixtures (`Create`
 ### Namespace `FileFormat.Cyclemania`
 
 `CyclemaniaContainer` opens same-stem HED/COL/FRM/VID files or the private transport envelope returned by `ReadSelfContained`. `CyclemaniaWriter.FinishFiles` emits a native indexed quartet; `Finish` returns the transport envelope. `CyclemaniaRle.Apply` applies documented palette-index commands to a caller-supplied raster. See [the specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Cyclemania/SPEC.md) for wire assumptions and verification limits. No external oracle result is claimed.
+
+### Dark Moon UM
+
+`FileFormat.DarkMoonUm.DarkMoonUmContainer` reads fixed-size records; `DarkMoonUmWriter` copies native packets. `FileFormat.Codecs.DarkMoonUmDecoder` expands frame-local palettes. See [the format specification](Formats/DarkMoonUm/SPEC.md) for wire layout and provenance. No external oracle result is claimed.

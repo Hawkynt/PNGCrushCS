@@ -6858,3 +6858,7 @@ Sourcing rung 4: [MultimediaWiki](https://wiki.multimedia.cx/index.php/Cyclemani
 ## Cydonia Paco (#1230)
 
 Rung 2/4: [NihAV game tool](https://nihav.org/game_tool.html) (GPL-3.0, oracle only), [MultimediaWiki](https://wiki.multimedia.cx/index.php/Cydonia_Paco), [reverse-engineering notes](https://codecs.multimedia.cx/2024/10/). See [packet layout and limitations](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/cydonia-paco-format.md). Synthetic packet-copy tests only; public samples and oracle not measured. No converted or vendored code.
+
+## Dark Moon UM
+
+Rung 4: [MultimediaWiki](https://wiki.multimedia.cx/index.php/Dark_Moon_UM). Rung 2 GPL-3.0 NihAV archive unavailable; no code copied. See the [wire contract](Formats/DarkMoonUm/SPEC.md). Synthetic two-frame RGB vectors cover bank order and palette replacement, not independently captured output. Real files and na_game_tool comparison (including timing and DAC expansion) remain unverified.

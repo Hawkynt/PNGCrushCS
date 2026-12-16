@@ -464,6 +464,52 @@ public sealed class EncoderOracleTests {
   }
 
 
+  [Test]
+  [Category("ExternalTool")]
+  public void NihavReadsDarkMoonUmPacketCopy() {
+    var executable = Environment.GetEnvironmentVariable("NA_GAME_TOOL");
+    if (string.IsNullOrWhiteSpace(executable))
+      Assert.Inconclusive("Set NA_GAME_TOOL to the na_game_tool executable.");
+    FFmpegOracle.RequireAvailable();
+
+    const int pixels = 256 * 128;
+    const int record = pixels + 768;
+    var bytes = new byte[record * 2];
+    for (var i = 0; i < 2; ++i) {
+      var offset = i * record;
+      for (var p = 0; p < pixels; ++p)
+        bytes[offset + p] = (byte)(p / 8192 + p % 67);
+      for (var p = 0; p < 768; ++p)
+        bytes[offset + pixels + p] = (byte)((p + i * 17) & 63);
+    }
+
+    var dir = Directory.CreateTempSubdirectory("dark-moon-oracle");
+    try {
+      var input = Path.Combine(dir.FullName, "clip.um");
+      var output = Path.Combine(dir.FullName, "clip.avi");
+      var container = FileFormat.DarkMoonUm.DarkMoonUmContainer.FromBytes(bytes);
+      var streams = FileFormat.DarkMoonUm.DarkMoonUmContainer.Streams(container);
+      var packets = FileFormat.DarkMoonUm.DarkMoonUmContainer.ReadPackets(container).ToArray();
+      File.WriteAllBytes(input, VideoIO.Mux<FileFormat.DarkMoonUm.DarkMoonUmWriter>(streams, packets));
+      var info = new System.Diagnostics.ProcessStartInfo(executable!) { UseShellExecute = false };
+      foreach (var argument in new[] { "-f", "um", input, output })
+        info.ArgumentList.Add(argument);
+      using var process = System.Diagnostics.Process.Start(info)!;
+      if (!process.WaitForExit(60_000)) {
+        process.Kill(entireProcessTree: true);
+        Assert.Fail("na_game_tool timed out.");
+      }
+      Assert.That(process.ExitCode, Is.Zero);
+      var (ok, detail, rgb) = FFmpegOracle.TryDecodePictures(output, 256, 128, 2);
+      Assert.That(ok, Is.True, detail);
+      var expected = VideoIO.Decode(packets, streams[0], VideoFormatRegistry.CreateDecoder)
+        .SelectMany(frame => frame.Image.ToRgb24()).ToArray();
+      Assert.That(rgb, Is.EqualTo(expected));
+    } finally {
+      dir.Delete(recursive: true);
+    }
+  }
+
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
   [TestCase(8, 3, "bayer_gbrg8")]
