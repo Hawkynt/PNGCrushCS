@@ -201,4 +201,19 @@ public sealed class SgaContainerTests {
     Assert.That(packets.Current.Data.ToArray(), Is.EqualTo(video));
     Assert.Throws<InvalidDataException>(() => packets.MoveNext());
   }
+
+  [TestCase(0xC1, 4, true)]
+  [TestCase(0xC6, 4, true)]
+  [TestCase(0xCD, 4, true)]
+  [TestCase(0xE7, 4, true)]
+  [TestCase(0xC1, 1, false)]
+  [TestCase(0xC6, 3, false)]
+  [TestCase(0xCA, 4, false)]
+  [Category("Unit")]
+  public void TilePicturesReloadingEveryPaletteBankAreKeyFrames(int type, int banks, bool key) {
+    var chunk = _Chunk((byte)type, 32);
+    chunk[9] = (byte)banks;
+    var packet = SgaContainer.ReadPackets(SgaContainer.FromBytes(chunk)).Single();
+    Assert.That(packet.IsKeyFrame, Is.EqualTo(key));
+  }
 }

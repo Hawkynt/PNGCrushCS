@@ -74,6 +74,13 @@ public sealed class SgaContainer : IVideoContainerReader<SgaContainer> {
     0x81 or 0xC1 or 0xC2 or 0xC4 or 0xC6 or 0xC7 or 0xC8 or 0xC9 or 0xCA
     or 0xCB or 0xCD or 0xD1 or 0xD4 or 0xE7 or 0xE8 or 0xE9;
 
+  // Every tile picture FFmpeg decodes (C1, the LZSS variants and E7) is intra coded; only its
+  // 4 x 16-entry hardware palette carries over, bank by bank, from earlier chunks. A chunk that
+  // reloads all four banks therefore decodes alone. E8 is a documented keyframe type.
+  internal static bool IsIndependentPicture(ReadOnlySpan<byte> header)
+    => header[0] == 0xE8
+       || header[0] is 0xC1 or 0xC6 or 0xC7 or 0xC8 or 0xC9 or 0xCB or 0xCD or 0xE7 && header[9] == 4;
+
   internal static int ChunkSize(ReadOnlySpan<byte> header)
     => BinaryPrimitives.ReadUInt16BigEndian(header[2..]) + 4;
 
@@ -343,7 +350,7 @@ public sealed class SgaContainer : IVideoContainerReader<SgaContainer> {
       var duration = key.Audio ? chunk.Length - HeaderSize : 1;
       yield return new(track.Index, key.Audio ? chunk[HeaderSize..] : chunk,
         PresentationTimestamp: track.Next, DecodeTimestamp: track.Next, Duration: duration,
-        IsKeyFrame: key.Audio || chunk.Span[0] is 0xC1 or 0xE8,
+        IsKeyFrame: key.Audio || IsIndependentPicture(chunk.Span),
         ContainerPrivateData: key.Audio ? chunk[..HeaderSize] : default);
       tracks[key] = (track.Index, track.Next + duration, rate);
     }
