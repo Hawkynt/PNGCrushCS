@@ -6129,3 +6129,7 @@ Container-only support reuses the MOV atom and sample-table reader. The April 20
 ## Amuse Graphics Movie (AGM0–AGM7)
 
 Source: FFmpeg's LGPL-2.1-or-later AGM decoder (Paul B Mahol) and JPEG Annex K quantization tables. See [the packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Agm/SPEC.md) and attribution beside the implementation. The existing integer simple IDCT and zigzag scan are reused. The legacy AGM0/AGM1 Huffman wrapper has no implementation in the reference and is refused. AGM4 is written as independent lossless BGR24 key pictures. Constructed vectors cover raw, DCT bias, cropping, inter reference state and invalid input; the encoder oracle compares AVI-decoded BGR bytes with FFmpeg. Vendor-produced corpus and full variant interoperability remain unmeasured.
+
+## Interspective animation (guilty)
+
+Rung 4: [MultimediaWiki layout](https://wiki.multimedia.cx/index.php/Interspective_animation); no compatible implementation located. Independent managed implementation; GPL-3.0 [NihAV game tool](https://nihav.org/game_tool.html) is the intended external oracle only. Constructed intra/predicted, palette-change, remux and truncation tests are specification-derived, not measured output. [Sample index](https://sembiance.com/fileFormatSamples/video/interspectiveAnimation/) located; download and oracle execution unavailable. No conformance or performance claim. See [SPEC.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Interspective/SPEC.md).

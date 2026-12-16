@@ -79,9 +79,9 @@ public sealed class InterspectiveContainerTests {
     Assert.That(decoder.TryDecode(packets[2], out var third), Is.True);
     Assert.Multiple(() => {
       Assert.That(first.PixelData[263], Is.EqualTo(3));
-      Assert.That(second.PixelData[263], Is.EqualTo(3));
-      Assert.That(second.PixelData[264], Is.EqualTo(1));
-      Assert.That(second.PixelData[265], Is.EqualTo(2));
+      Assert.That(second.PixelData[262], Is.EqualTo(3));
+      Assert.That(second.PixelData[263], Is.EqualTo(1));
+      Assert.That(second.PixelData[264], Is.EqualTo(2));
       Assert.That(first.Palette![9], Is.EqualTo(17));
       Assert.That(second.Palette![9], Is.EqualTo(17));
       Assert.That(third.Palette![9], Is.EqualTo(41));

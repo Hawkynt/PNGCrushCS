@@ -138,7 +138,7 @@ public static class VideoFormatRegistry {
     var format = Detect(file);
     if (format == VideoFormat.Unknown)
       foreach (var candidate in ByExtension(file.Extension)) {
-        if (candidate == VideoFormat.LuoDat)
+        if (candidate is VideoFormat.LuoDat or VideoFormat.Interspective)
           continue; // .dat is generic; only the full signature identifies Luo DAT.
         format = candidate;
         break;
@@ -206,7 +206,7 @@ public static class VideoFormatRegistry {
       if (entry.MatchesSignature != null) {
         // The container's own opinion outranks the attribute: RIFF alone does not tell an AVI from a
         // WAVE or a WebP, and only the container knows which further bytes decide it.
-        var verdict = entry.MatchesSignature(entry.Format == VideoFormat.Braw ? data : header);
+        var verdict = entry.MatchesSignature(entry.Format is VideoFormat.Braw or VideoFormat.Interspective ? data : header);
         if (verdict == true)
           return entry.Format;
         if (verdict == false)
@@ -257,6 +257,17 @@ public static class VideoFormatRegistry {
 
     if (detected != VideoFormat.Unknown)
       return detected;
+
+    // A signatureless Interspective animation needs its first complete intra picture.
+    // Its 16-bit size bounds this extra probe; unrelated DAT files never use extension fallback.
+    if (FileFormat.Interspective.InterspectiveContainer.HasHeader(header)
+        && stream.Length > header.Length) {
+      var prefixLength = header.Length;
+      Array.Resize(ref header, (int)Math.Min(stream.Length, FileFormat.Interspective.InterspectiveContainer.MaximumProbeSize));
+      stream.ReadExactly(header.AsSpan(prefixLength));
+      if (FileFormat.Interspective.InterspectiveContainer.MatchesSignature(header) == true)
+        return VideoFormat.Interspective;
+    }
 
     if (stream.Length > _HEADER_READ_SIZE && stream.CanSeek) {
       Span<byte> trailer = stackalloc byte[FileFormat.Filmstrip.FilmstripContainer.TrailerLength];
@@ -458,7 +469,7 @@ public static class VideoFormatRegistry {
 
     if (extension != null)
       foreach (var candidate in ByExtension(extension))
-        if (candidate != VideoFormat.LuoDat && _byFormat.TryGetValue(candidate, out var byName))
+        if (candidate is not (VideoFormat.LuoDat or VideoFormat.Interspective) && _byFormat.TryGetValue(candidate, out var byName))
           return byName;
 
     throw new InvalidDataException(
