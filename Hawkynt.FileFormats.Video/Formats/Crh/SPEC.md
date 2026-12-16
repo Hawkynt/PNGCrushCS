@@ -2,7 +2,7 @@
 
 Sources: [MultimediaWiki CRH](https://wiki.multimedia.cx/index.php/CRH),
 [NihAV game tool](https://nihav.org/game_tool.html) (GPL-3.0, oracle only),
-[author's variant note](https://codecs.multimedia.cx/2024/08/),
+[author's variant note](https://codecs.multimedia.cx/2023/08/),
 [public sample directory](https://sembiance.com/fileFormatSamples/video/crhVideo/).
 No compatible implementation was found. No upstream implementation code is reused.
 
@@ -63,7 +63,11 @@ complete preceding records, with InvalidDataException.
 
 ## Limitations
 
-This is container work, not a component-plane decoder or DPCM decoder.
+Video decoding reconstructs three 5-bit planes independently. An LSB-first command starts with 0 for a literal run (5-bit value and 8-bit count), or 1 for a copy (one reference selector, 16/17-bit absolute offset, 8-bit count). Copies from the current plane may overlap already produced data; previous-plane copies require a preceding frame. Reject zero-length runs, out-of-range references and incomplete planes. Decode into fresh planes and publish them as reference state only after the entire picture succeeds.
+
+Each pair of rows is interleaved at pixel granularity. For output coordinate (x,y), the stored plane offset is (y/2)*640+2*x+(y%2). Tile fields are read in transmitted bit order with the first bit the most significant of each field. Each 20x20 tile has a two-bit mode, two four-bit steps multiplied by four, and two four-bit offsets multiplied by two. Compute the two corrections as floor(c2*step/32)+offset-16. Add them to c1 and c0, clip to five bits and permute the components according to modes 0, 1, 2 (mode 3 is undocumented and refused). Expand five-bit channels to RGB24 by bit replication. A key frame is one that never refers to a previous plane; no index exists.
+
+Given independently generated literal and copy commands, when decoded, then the expected RGB pixels result; a bad command or tile mode must not replace the previous reference. Audio is preserved in its original DPCM form, not decoded by the video codec API.
 The issue explicitly describes writing as read-only; no new-game-file encoder
 is promised. A restricted packet-copy writer accepts only the original retained 48-byte
 audio header, the original declared frame count, matching stream geometry and
@@ -71,4 +75,4 @@ one complete audio/video pair per frame in original storage order. It preserves
 all unknown header fields and coded bytes; it does not synthesize headers,
 change the frame count, or encode new frames. No external acceptance is claimed. Real samples were located but
 could not be retrieved here, and na_game_tool was not executed. RGB555 has no
-palette chunks. Viewer decode/convert and oracle comparisons remain unverified.
+palette chunks. Real-file Viewer decode/convert and oracle comparisons remain unverified. Synthetic Viewer tests exercise load, step, remux and conversion.
