@@ -75,6 +75,40 @@ public sealed class ImvContainerTests {
     Assert.Throws<InvalidDataException>(() => ImvContainer.ReadPackets(ImvContainer.FromBytes(file)).ToArray());
   }
 
+  [TestCase(8, true)]
+  [TestCase(0x20, true)]
+  [TestCase(4, false)]
+  [Category("Unit")]
+  public void GivenKnownFrameType_WhenDemuxed_ThenItRetainsTheTypeAndKeyFlag(int type, bool keyFrame) {
+    var file = _Fixture();
+    _Word(file, 120, (ushort)type);
+    var video = ImvContainer.ReadPackets(ImvContainer.FromBytes(file), 0).First(p => p.Duration == 1);
+    Assert.Multiple(() => {
+      Assert.That(video.ContainerPrivateData.Span[0], Is.EqualTo(type));
+      Assert.That(video.IsKeyFrame, Is.EqualTo(keyFrame));
+      Assert.That(video.Data.ToArray(), Is.EqualTo(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 }));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenNonForwardSegmentLink_WhenWalking_ThenItIsRejected() {
+    var file = _Fixture();
+    _Word(file, 2058, 1);
+    Assert.Throws<InvalidDataException>(() => ImvContainer.ReadPackets(ImvContainer.FromBytes(file)).ToArray());
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenUnknownBlockOrAudioLayout_WhenWalking_ThenItIsRefused() {
+    var file = _Fixture();
+    _Word(file, 120, 0x777);
+    Assert.Throws<NotSupportedException>(() => ImvContainer.ReadPackets(ImvContainer.FromBytes(file)).ToArray());
+    _Word(file, 120, 8);
+    _Word(file, 126, 1487);
+    Assert.Throws<NotSupportedException>(() => ImvContainer.ReadPackets(ImvContainer.FromBytes(file)).ToArray());
+  }
+
   private static byte[] _Fixture() {
     var file = new byte[4096];
     _Block(file, 0, 40, 0, 2);
