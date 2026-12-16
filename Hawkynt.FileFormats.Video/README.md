@@ -93,6 +93,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [Chronomaster DFA](https://wiki.multimedia.cx/index.php/DFA) | `Dfa` | `.dfa` | ✅ | ✅ | ffmpeg | [MultimediaWiki DFA](https://wiki.multimedia.cx/index.php/DFA) |
 | [Star Control II 3DO cutscene](https://wiki.uqm.stack.nl/The_Ur-Quan_Masters_Technical_FAQ) | `Duk` | `.duk` | ✅ | ✅ | none | [NihAV na_game_tool (`duck-uqm`)](https://nihav.org/game_tool.html) |
 | [Deluxe Paint Animation](https://wiki.multimedia.cx/index.php/DeluxePaint_Animation) | `DeluxePaintAnm` | `.anm` | ✅ | ✅ | ffmpeg | [MultimediaWiki DeluxePaint Animation](https://wiki.multimedia.cx/index.php/DeluxePaint_Animation) |
+| [Harrow Media VDO](https://wiki.multimedia.cx/index.php/Harrow_Media_VDO) | `HarrowVdo` | `.vdo` | ✅ | ✅ | none | [Packet specification and limits](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/HarrowVdo/SPEC.md) |
 | [Westwood VQA](https://wiki.multimedia.cx/index.php/VQA) | `Vqa` | `.vqa` | ✅ | ✅ | none | [MultimediaWiki VQA](https://wiki.multimedia.cx/index.php/VQA) |
 | [Smacker](https://en.wikipedia.org/wiki/Smacker_video) | `Smacker` | `.smk` | ✅ | ✅ | none | [RAD Game Tools](https://www.radgametools.com/smkmain.htm) |
 | [Electronic Arts Multimedia](https://wiki.multimedia.cx/index.php/Electronic_Arts_Formats) | `Ea` | `.wve`, `.cmv`, `.tgv`, `.uv`, `.uv2`, `.mad`, `.tgq`, `.tqi` | ✅ | ✅ | ffmpeg | [MultimediaWiki EA formats](https://wiki.multimedia.cx/index.php/Electronic_Arts_Formats) |
@@ -499,6 +500,8 @@ Every public and protected member of all 737 types, generated from the built ass
 | `FrameworkExtensions.Backports` | Framework backports used by the package. |
 
 ## ⚠️ Limitations
+
+- Harrow Media VDO: opaque RLE packet demux and same-format packet-copy mux only. Pixel decoding, RLE encoding, palette interpretation, timing and keyframe classification remain unverified; no audio, palette changes or index are documented. New game-authored files and viewer playback are not supported.
 
 - Blackmagic RAW (`.braw`) reads indexed QuickTime tracks and preserves coded sample bytes, including frame-local metadata, PCM and data tracks. BRAW-specific muxing and sensor decoding are not supported: the writing contract is unpublished and the decoder is tracked separately in #1552. Movie-level keyed metadata is available with its original types, locales and value bytes; UTF-8 values are exposed as text. Private metadata semantics, profile-to-tag mapping, automatic sidecar override application and camera colour science are not interpreted. The incomplete three-byte brp identifier is not recognised without evidence of its fourth byte. Sidecar JSON can be read explicitly with `BrawContainer.ReadSidecar`. See the [container specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Braw/FORMAT.md) for evidence and unverified cases.
 
