@@ -6230,3 +6230,9 @@ quality bounds, encoder output or performance numbers are claimed. No external c
 Rung 1: [FFmpeg's KUX demuxer introduction](https://ffmpeg.org/pipermail/ffmpeg-cvslog/2019-April/117359.html), Swaraj Hota, commit `208ae228fa129041dc6671dcc45c025a11bf2cc6` (LGPL-2.1-or-later). Its five-byte probe and absolute FLV header offset are the format facts used here; the existing managed FLV parser handles the packets. No third-party package or C source is needed. The upstream change explicitly skips encrypted metadata at `0xE00004`; this reader does likewise. The original issue report (FFmpeg #4519) could not be accessed, and no redistributable real KUX fixture was found.
 
 The synthetic unit fixtures wrap interleaved AVC/AAC tags, test composition offsets, codec configuration, data ownership and a 4096-byte erased block. The external-tool fixture wraps an FFmpeg-generated FLV clip and compares packet stream, timestamp, size and key flags with `ffprobe -f kux`. The viewer fixture opens and steps a wrapped lossless Flash Screen Video clip, and remuxes it to ordinary FLV. These comparisons are tests, not measured results until executed. No genuine Youku playback or encrypted metadata interpretation is claimed. KUX has no writer under issue #1449's read-only scope; no writer oracle attribute applies. See [FORMAT.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Kux/FORMAT.md).
+
+## AMV video (#1418)
+
+- Fixed SP5X Q60 tables, Annex K Huffman codes and bottom-up 4:2:0 scans; see [packet specification](Codecs/Amv.md).
+- The AVI `AMVF` alias permits an independent FFmpeg writer comparison. The constructed grayscale-bar oracle requires at least 40 dB PSNR; it has not yet been executed.
+- Native AMV container integration depends on #1417; FATE and player samples have not been compared. Decoder returns RGB24, not native chroma planes. The shared JPEG reader may conceal malformed entropy after valid packet framing.
