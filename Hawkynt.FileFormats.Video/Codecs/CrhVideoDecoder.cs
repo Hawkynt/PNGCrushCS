@@ -58,12 +58,7 @@ public sealed class CrhVideoDecoder : IVideoCodecDecoder<CrhVideoDecoder> {
     var plane = new byte[_WIDTH * this._height];
     var at = 0;
     while (at < plane.Length) {
-      var copy = bits.Read(1) != 0;
-      var fromPrevious = copy && bits.Read(1) != 0;
-      var value = bits.Read(copy ? this._offsetBits : 5);
-      var count = bits.Read(8);
-      if (count == 0 || count > plane.Length - at)
-        throw new InvalidDataException("CRH plane command has an invalid run length.");
+      var (copy, fromPrevious, value, count) = _ReadCommand(ref bits, this._offsetBits, at, plane.Length);
 
       if (!copy)
         plane.AsSpan(at, count).Fill((byte)value);
@@ -85,6 +80,41 @@ public sealed class CrhVideoDecoder : IVideoCodecDecoder<CrhVideoDecoder> {
     }
 
     return plane;
+  }
+
+  private static (bool Copy, bool Previous, int Value, int Count) _ReadCommand(ref _Bits bits, int offsetBits, int at, int length) {
+    var copy = bits.Read(1) != 0;
+    var previous = copy && bits.Read(1) != 0;
+    var value = bits.Read(copy ? offsetBits : 5);
+    var count = bits.Read(8);
+    if (count == 0 || count > length - at)
+      throw new InvalidDataException("CRH plane command has an invalid run length.");
+    if (copy && (previous ? value > length - count : value >= at))
+      throw new InvalidDataException("CRH plane reference is out of bounds.");
+    return (copy, previous, value, count);
+  }
+
+  // Inspect commands without allocating or reconstructing pictures. A malformed or
+  // predicted plane is never advertised as a safe restart point.
+  internal static bool IsIntra(ReadOnlySpan<byte> data, int height) {
+    var position = 16;
+    var length = _WIDTH * height;
+    try {
+      for (var c = 0; c < 3; ++c) {
+        var size = (int)BinaryPrimitives.ReadUInt32LittleEndian(data[(4 + 4 * c)..]);
+        var bits = new _Bits(data.Slice(position, size));
+        position += size;
+        for (var at = 0; at < length;) {
+          var command = _ReadCommand(ref bits, height == 200 ? 16 : 17, at, length);
+          if (command.Previous)
+            return false;
+          at += command.Count;
+        }
+      }
+      return true;
+    } catch (InvalidDataException) {
+      return false;
+    }
   }
 
   private byte[] _Reconstruct(byte[][] planes, ReadOnlySpan<byte> payload) {
