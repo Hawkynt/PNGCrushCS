@@ -49,7 +49,7 @@ Never write a format, codec, cipher or compression scheme out of your own unders
 somebody has already got it right. Work **down** this ladder, stop at the first rung that applies,
 and say in the commit body which rung you used and why the ones above it did not.
 
-**1 — Licence-compatible source you can take.** MIT, BSD, Apache-2.0, LGPL, public domain: anything
+**1 — Licence-compatible source you can take.** MIT, BSD, Apache-2.0, LGPL, MPL-2.0, public domain: anything
 this repository's LGPL-3.0-or-later can absorb. Search for it before writing anything. There are two
 ways to take it and the choice is not cosmetic:
 
