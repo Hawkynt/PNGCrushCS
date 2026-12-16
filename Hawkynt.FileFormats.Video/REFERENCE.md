@@ -905,6 +905,33 @@ Implements `IVideoCodecEncoder<AascVideoEncoder>`, `IVideoPacketEncoder`.
 | `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
 | `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` | Codes one picture against the one before it, or whole when there is none. |
 
+#### `AjpgVideoDecoder`
+
+Decodes ordinary JPEG and eight-bit four-plane Bayer AJPG packets to RGB24. See [AJPG packet specification](ajpg-spec.md) for the documented boundary and provenance.
+
+Implements `IVideoCodecDecoder<AjpgVideoDecoder>`, `IVideoFrameDecoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` | |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` | Accepts AJPG video tags. |
+| `Create` | `static AjpgVideoDecoder Create(MediaStreamInfo stream)` | |
+| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` | Empty packet produces no frame. |
+
+#### `AjpgVideoEncoder`
+
+Experimental lossy RGGB AJPG key-frame writer. Vendor conformance is unverified.
+
+Implements `IVideoCodecEncoder<AjpgVideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` | |
+| `Codec` | `static CodecTag Codec { get; }` | |
+| `Create` | `static AjpgVideoEncoder Create(MediaStreamInfo stream)` | Requires even dimensions. |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` | Writes one independent key packet. |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` | |
+
 #### `AgmVideoDecoder`
 
 Decodes the eight Amuse Graphics Movie FourCCs.

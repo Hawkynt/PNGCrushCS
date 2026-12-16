@@ -7242,3 +7242,7 @@ The ZWS writer's range coding follows the public-domain LZMA SDK, with a fixed 6
 - Fixed SP5X Q60 tables, Annex K Huffman codes and bottom-up 4:2:0 scans; see [packet specification](Codecs/Amv.md).
 - The AVI `AMVF` alias permits an independent FFmpeg writer comparison. The constructed grayscale-bar oracle requires at least 40 dB PSNR; it has not yet been executed.
 - Native AMV container integration depends on #1417; FATE and player samples have not been compared. Decoder preserves native full-range YUV420P8 planes. A generated FFmpeg AMVF AVI corpus comparison allows at most four sample levels of IDCT rounding difference; this test is not yet executed. The shared JPEG reader may conceal malformed entropy after valid packet framing.
+
+## AJPG camera Motion JPEG (`AJPG`)
+
+See the [packet specification](ajpg-spec.md). Sourcing rung 1: Jack Dunford, FFmpeg decoder proposal #22917, LGPL-2.1-or-later (notice beside codec). Shared JPEG DCT and Bayer demosaicing; no new dependencies. Constructed neutral four-plane Annex K vectors, legacy and normalized SOF layouts, and container round-trip tests are supplied; no sample or external decoder output measured. Writer is experimental and `[VerifiedBy(ConformanceOracle.None)]` because no independent tool has read its output. Real-file, BGR24 equivalence, timing and performance checks remain pending.

@@ -946,7 +946,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | AMV video (MTV/AMV player) | Codec | `.amv`, `.mtv` | decode + encode | missing | medium | [#1418](https://github.com/Hawkynt/PNGCrushCS/issues/1418) |
 | AMV (Chinese MP4/MTV player video) | Container | `.amv` | demux + mux | missing | medium | [#1417](https://github.com/Hawkynt/PNGCrushCS/issues/1417) |
 | Shockwave Flash video streams (SWF) | Container | `.swf` | demux + mux | missing | medium | [#1420](https://github.com/Hawkynt/PNGCrushCS/issues/1420) |
-| AJPG camera Motion JPEG | Codec | `AJPG` | decode + encode | missing | low | [#1423](https://github.com/Hawkynt/PNGCrushCS/issues/1423) |
+| AJPG camera Motion JPEG | Codec | `AJPG` | decode + encode | partial | low | [#1423](https://github.com/Hawkynt/PNGCrushCS/issues/1423) |
 | Aware Motion Wavelets (MWV1) | Codec | `MWV1` | decode + encode | missing | low | [#1427](https://github.com/Hawkynt/PNGCrushCS/issues/1427) |
 | Caimans Video Codec for GBA | Codec | `Caimans` | decode + encode | missing | low | [#1429](https://github.com/Hawkynt/PNGCrushCS/issues/1429) |
 | DPS Perception (CFCC) | Codec | `CFCC` | decode + encode | missing | low | [#1433](https://github.com/Hawkynt/PNGCrushCS/issues/1433) |
