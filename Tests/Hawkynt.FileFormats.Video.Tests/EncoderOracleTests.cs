@@ -131,6 +131,29 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  [Test]
+  [Category("ExternalTool")]
+  public void CdgWriterProducesReadableGraphicsPackets() {
+    FFmpegOracle.RequireAvailable();
+    const int width = 300, height = 216;
+    var data = new byte[48];
+    data[0] = 9;
+    data[1] = 30; // Low palette: index zero is black.
+    data[24] = 9;
+    data[25] = 1; // Memory preset to index zero.
+    var container = FileFormat.Cdg.CdgContainer.FromBytes(data);
+    var file = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".cdg");
+    try {
+      File.WriteAllBytes(file, VideoIO.Mux<FileFormat.Cdg.CdgWriter>(
+        FileFormat.Cdg.CdgContainer.Streams(container), FileFormat.Cdg.CdgContainer.ReadPackets(container)));
+      var (decoded, detail, pictures) = FFmpegOracle.TryDecodePicturesAs(file, width, height, 2, "rgb24", width * height * 3, "cdg");
+      Assert.That(decoded, Is.True, detail);
+      Assert.That(pictures, Is.EqualTo(new byte[2 * width * height * 3]));
+    } finally {
+      File.Delete(file);
+    }
+  }
+
   // ============================================================================================
   // Checks that need no tool
   // ============================================================================================
