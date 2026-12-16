@@ -2,6 +2,8 @@ using System;
 using System.IO;
 using System.Linq;
 using FileFormat.Core;
+using FileFormat.Avi;
+using FileFormat.Avi.Tests;
 using Hawkynt.FileFormats.Video;
 
 namespace FileFormat.Codecs.Tests;
@@ -125,6 +127,36 @@ public sealed class KmvcVideoCodecTests {
     var decoder = KmvcVideoDecoder.Create(encoder.DescribeStream());
     decoder.TryDecode(packet, out var frame);
     Assert.That(frame.ToRgb24(), Is.EqualTo(pixels));
+  }
+
+  [Test]
+  public void GivenAviPaletteChange_WhenDemuxedAndRemuxed_ThenItChangesOnlyTheNextPicture() {
+    var bytes = AviTestContainer.Build("KMVC", 8, 8, 8, [
+      [0x83, 8, 0, 1],
+      [1, 1, 0, 0, 200, 100, 50, 0],
+      [4, 8, 0x40],
+    ]);
+    var first = bytes.AsSpan().IndexOf("00dc"u8);
+    var second = first + 4 + bytes.AsSpan(first + 4).IndexOf("00dc"u8);
+    bytes[second + 2] = (byte)'p';
+    bytes[second + 3] = (byte)'c';
+
+    var container = AviContainer.FromBytes(bytes);
+    var streams = AviContainer.Streams(container);
+    var packets = AviContainer.ReadPackets(container).ToArray();
+    Assert.That(packets.Length, Is.EqualTo(2));
+    Assert.That(packets[1].PresentationTimestamp, Is.EqualTo(1));
+    var decoder = KmvcVideoDecoder.Create(streams[0]);
+    decoder.TryDecode(packets[0], out var before);
+    decoder.TryDecode(packets[1], out var after);
+    Assert.That(before.Palette![3..6], Is.EqualTo(new byte[] { 1, 1, 1 }));
+    Assert.That(after.Palette![3..6], Is.EqualTo(new byte[] { 200, 100, 50 }));
+    Assert.That(after.PixelData, Is.EqualTo(before.PixelData));
+
+    var remux = AviContainer.FromBytes(VideoIO.Mux<AviWriter>(streams, packets));
+    var repeated = AviContainer.ReadPackets(remux).ToArray();
+    Assert.That(repeated.Length, Is.EqualTo(2));
+    Assert.That(repeated[1].ContainerPrivateData.ToArray(), Is.EqualTo(packets[1].ContainerPrivateData.ToArray()));
   }
 
   [Test]
