@@ -75,8 +75,10 @@ public sealed class HarrowVdoContainerTests {
   public void GivenWrongSignatureOrVersion_WhenOpening_ThenRefuse() {
     var data = _Fixture(1);
     Assert.That(HarrowVdoContainer.MatchesSignature(data), Is.True);
+    Assert.That(VideoFormatRegistry.Detect(data), Is.EqualTo(VideoFormat.HarrowVdo));
     data[0] ^= 1;
     Assert.That(HarrowVdoContainer.MatchesSignature(data), Is.Null);
+    Assert.That(VideoFormatRegistry.Detect(data), Is.Not.EqualTo(VideoFormat.HarrowVdo));
     Assert.Throws<NotSupportedException>(() => HarrowVdoContainer.FromBytes(data));
     Assert.Throws<NotSupportedException>(() => HarrowVdoContainer.FromBytes(_Fixture(2)));
   }
