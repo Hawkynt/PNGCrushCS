@@ -73,8 +73,8 @@ public sealed class VideoServiceTests {
     Assert.That(opened, Is.Not.Null);
     Assert.That(opened.FrameCount, Is.EqualTo(2));
     var expected = new[] {
-      ViewerTestPictures.Flat(_WIDTH, _HEIGHT, 255, 0, 0).ToRgb24(),
-      ViewerTestPictures.Flat(_WIDTH, _HEIGHT, 0, 255, 0).ToRgb24(),
+      ViewerTestPictures.Flat(_WIDTH, _HEIGHT, blue: 0, green: 0, red: 255).ToRgb24(),
+      ViewerTestPictures.Flat(_WIDTH, _HEIGHT, blue: 0, green: 255, red: 0).ToRgb24(),
     };
     Assert.That(opened.Frame(1)!.ToRgb24(), Is.EqualTo(expected[1]));
     Assert.That(opened.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
