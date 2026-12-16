@@ -13,6 +13,7 @@ namespace FileFormat.Codecs;
 public sealed class GdvVideoDecoder : IVideoCodecDecoder<GdvVideoDecoder> {
   private const int _PREAMBLE = 4096;
   private static readonly CodecTag _Tag = CodecTag.FromCharacters("GDV ");
+  internal static readonly CodecTag NativeCodec = new(0x29111994);
   private readonly int _width;
   private readonly int _height;
   private readonly byte[] _canvas;
@@ -36,7 +37,7 @@ public sealed class GdvVideoDecoder : IVideoCodecDecoder<GdvVideoDecoder> {
   /// <summary>Recognizes native GDV video.</summary>
   public static bool Accepts(MediaStreamInfo stream) {
     ArgumentNullException.ThrowIfNull(stream);
-    return stream.Kind == MediaStreamKind.Video && (stream.Codec.EqualsIgnoringCase(_Tag)
+    return stream.Kind == MediaStreamKind.Video && (stream.Codec == NativeCodec || stream.Codec.EqualsIgnoringCase(_Tag)
       || string.Equals(stream.CodecId, "gdv", StringComparison.OrdinalIgnoreCase));
   }
 

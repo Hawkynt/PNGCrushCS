@@ -42,7 +42,7 @@ public sealed class GdvVideoEncoder : IVideoCodecEncoder<GdvVideoEncoder> {
   public static string CodecName => GdvVideoDecoder.CodecName;
 
   /// <summary>The codec tag passed to a native GDV muxer.</summary>
-  public static CodecTag Codec => CodecTag.FromCharacters("GDV ");
+  public static CodecTag Codec => GdvVideoDecoder.NativeCodec;
 
   /// <summary>Accepts the native GDV stream identity.</summary>
   public static bool Accepts(MediaStreamInfo stream) => GdvVideoDecoder.Accepts(stream);

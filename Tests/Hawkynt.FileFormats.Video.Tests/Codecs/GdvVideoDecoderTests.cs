@@ -22,6 +22,11 @@ public sealed class GdvVideoDecoderTests {
   [Test]
   public void RegisteredCodecAcceptsGdv() {
     Assert.That(VideoFormatRegistry.CreateDecoder(_Stream()), Is.InstanceOf<GdvVideoDecoder>());
+    var native = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = new(0x29111994), Width = 4, Height = 1,
+      BitsPerPixel = 8,
+    };
+    Assert.That(VideoFormatRegistry.CreateDecoder(native), Is.InstanceOf<GdvVideoDecoder>());
   }
 
   [Test]

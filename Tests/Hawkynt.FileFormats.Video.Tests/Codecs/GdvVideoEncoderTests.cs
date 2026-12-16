@@ -30,6 +30,7 @@ public sealed class GdvVideoEncoderTests {
     Assert.That(packet.PresentationTimestamp, Is.EqualTo(42));
     Assert.That(packet.Data.Length - 4, Is.LessThanOrEqualTo(65535));
     Assert.That(encoder.DescribeStream().CodecPrivateData.ToArray(), Is.EqualTo(palette));
+    Assert.That(encoder.DescribeStream().Codec, Is.EqualTo(new CodecTag(0x29111994)));
     var decoder = GdvVideoDecoder.Create(encoder.DescribeStream());
     Assert.That(decoder.TryDecode(packet, out var result), Is.True);
     Assert.That(result.PixelData, Is.EqualTo(pixels));
