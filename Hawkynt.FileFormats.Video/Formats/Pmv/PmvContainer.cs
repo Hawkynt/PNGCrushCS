@@ -24,7 +24,7 @@ public sealed class PmvContainer : IVideoContainerReader<PmvContainer> {
   private readonly bool _hasAudio;
 
   private PmvContainer(byte[] data) {
-    if (MatchesSignature(data) != true)
+    if (data.Length < 16 || MatchesSignature(data) != true)
       throw new NotSupportedException("PMV requires MOVE followed by MHED.");
     this._data = data;
     this._end = 8L + U32(data, 4);
