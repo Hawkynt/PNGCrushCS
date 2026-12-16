@@ -6129,3 +6129,8 @@ Container-only support reuses the MOV atom and sample-table reader. The April 20
 ## Amuse Graphics Movie (AGM0–AGM7)
 
 Source: FFmpeg's LGPL-2.1-or-later AGM decoder (Paul B Mahol) and JPEG Annex K quantization tables. See [the packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Agm/SPEC.md) and attribution beside the implementation. The existing integer simple IDCT and zigzag scan are reused. The legacy AGM0/AGM1 Huffman wrapper has no implementation in the reference and is refused. AGM4 is written as independent lossless BGR24 key pictures. Constructed vectors cover raw, DCT bias, cropping, inter reference state and invalid input; the encoder oracle compares AVI-decoded BGR bytes with FFmpeg. Vendor-produced corpus and full variant interoperability remain unmeasured.
+
+
+## Karl Morton's Video Codec (KMVC)
+
+Sourcing rung 1: FFmpeg's LGPL-2.1-or-later [kmvc.c](https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/kmvc.c), copyright Konstantin Shishkov (2006). The [bitstream contract](Codecs/Kmvc.md) documents the fixed-stride canvas, palette metadata and eager flag refill. The encoder is independent and writes only method 3. Constructed packet tests cover fills, prediction, repeat and palette events; the AVI encoder oracle test compares RGB samples to FFmpeg. No measured sample results are claimed yet. The [FATE corpus](https://fate-suite.ffmpeg.org/KMVC/) contains LOGO1.AVI; the [larger corpus](https://samples.ffmpeg.org/V-codecs/KMVC/) includes twelve Team17 clips and baseball1.avi. Old coded methods, 16x16 blocks and external AVI palette changes remain outstanding.
