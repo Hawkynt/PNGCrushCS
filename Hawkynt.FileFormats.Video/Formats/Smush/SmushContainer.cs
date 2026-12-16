@@ -8,6 +8,19 @@ using FileFormat.Core;
 
 namespace FileFormat.Smush;
 
+/// <summary>An opaque SAN frame subchunk, including embedded audio and game commands.</summary>
+/// <param name="FrameIndex">Zero-based FRME ordinal in the animation.</param>
+/// <param name="Tag">The subchunk's FourCC.</param>
+/// <param name="Data">The original payload without its chunk header or alignment byte.</param>
+public readonly record struct SmushSanFrameChunk(long FrameIndex, CodecTag Tag, ReadOnlyMemory<byte> Data) {
+
+  /// <summary>PSAD or an IACT command explicitly identifying audio.</summary>
+  public bool IsAudio => this.Tag == CodecTag.FromCharacters("PSAD")
+    || (this.Tag == CodecTag.FromCharacters("IACT") && this.Data.Length >= 8
+      && BinaryPrimitives.ReadUInt16LittleEndian(this.Data.Span) == 8
+      && BinaryPrimitives.ReadUInt16LittleEndian(this.Data.Span[2..]) == 46);
+}
+
 /// <summary>LucasArts SMUSH ANIM and SANM movies, with opaque coded packets.</summary>
 [FormatMimeType("video/x-smush")]
 public sealed class SmushContainer : IVideoContainerReader<SmushContainer> {
@@ -224,6 +237,29 @@ public sealed class SmushContainer : IVideoContainerReader<SmushContainer> {
     }
     if (at != container._data.Length)
       throw new InvalidDataException("SMUSH movie size does not match the file length.");
+  }
+
+  /// <summary>Walks SAN frame objects, palette changes, embedded audio and game data without decoding.</summary>
+  /// <remarks>
+  /// The ordinary packet walk deliberately follows FFmpeg's composite FRME layout. This independent
+  /// view exposes individual subchunks without duplicating them as independently timed media streams.
+  /// </remarks>
+  public static IEnumerable<SmushSanFrameChunk> ReadSanFrameChunks(SmushContainer container) {
+    ArgumentNullException.ThrowIfNull(container);
+    if (container._sanm)
+      throw new NotSupportedException("SANM exposes Bl16 and Wave as ordinary packets; SAN frame subchunks are ANIM-only.");
+    long frameIndex = 0;
+    foreach (var packet in ReadPackets(container)) {
+      var at = 0;
+      while (at < packet.Data.Length) {
+        var part = _ReadChunk(packet.Data, ref at, packet.Data.Length);
+        // FFmpeg's SAN decoder accepts odd chunks both with and without a zero alignment byte.
+        if ((at & 1) != 0 && at < packet.Data.Length && packet.Data.Span[at] == 0)
+          ++at;
+        yield return new(frameIndex, CodecTag.FromCharacters(part.Tag), part.Payload);
+      }
+      ++frameIndex;
+    }
   }
 
   public static IEnumerable<CodedPacket> ReadPackets(SmushContainer container, int streamIndex) {
