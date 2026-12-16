@@ -86,6 +86,38 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  [Test]
+  [Category("ExternalTool")]
+  public void AmvPacketCopyPreservesFFmpegVideoAndAudio() {
+    FFmpegOracle.RequireAvailable();
+    var directory = Directory.CreateTempSubdirectory("amv-oracle");
+    try {
+      var original = Path.Combine(directory.FullName, "original.amv");
+      var remuxed = Path.Combine(directory.FullName, "remuxed.amv");
+      var executable = FFmpegOracle.ExecutablePath!;
+      _RunMultipartTool(executable, "-hide_banner", "-loglevel", "error", "-y",
+        "-f", "lavfi", "-i", "testsrc2=size=32x32:rate=15",
+        "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=22050",
+        "-t", "0.2", "-c:v", "amv", "-threads:v", "1",
+        "-c:a", "adpcm_ima_amv", "-block_size", "1470", "-f", "amv", original);
+      var container = FileFormat.Amv.AmvContainer.FromFile(new FileInfo(original));
+      var packets = FileFormat.Amv.AmvContainer.ReadPackets(container).ToArray();
+      Assert.That(packets.Count(p => p.StreamIndex == 0), Is.GreaterThan(0));
+      Assert.That(packets.Count(p => p.StreamIndex == 1), Is.EqualTo(packets.Count(p => p.StreamIndex == 0)));
+      File.WriteAllBytes(remuxed, VideoIO.Mux<FileFormat.Amv.AmvWriter>(
+        FileFormat.Amv.AmvContainer.Streams(container), packets));
+      foreach (var mapping in new[] { "0:v:0", "0:a:0" }) {
+        var expected = _RunMultipartTool(executable, "-hide_banner", "-loglevel", "error", "-i", original,
+          "-map", mapping, "-f", "framemd5", "-");
+        var actual = _RunMultipartTool(executable, "-hide_banner", "-loglevel", "error", "-i", remuxed,
+          "-map", mapping, "-f", "framemd5", "-");
+        Assert.That(actual, Is.EqualTo(expected), mapping);
+      }
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
   /// <summary>Where <c>ORACLE_SURVEY</c> points when every encoder is to be re-measured.</summary>
   private const string _SURVEY_VARIABLE = "ORACLE_SURVEY";
 
