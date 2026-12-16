@@ -11045,3 +11045,7 @@ Writes coded packets into one container and returns the finished file.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
+
+## Imagination Pilots Matte Animation
+
+`IpmaVideoDecoder` and `IpmaVideoEncoder`: raw GIF LZW and stateful matte operations. [Specification and provenance](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Ipma.md). No independent execution verified.
