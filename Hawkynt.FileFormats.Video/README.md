@@ -204,6 +204,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [Sega FILM / CPK](https://wiki.multimedia.cx/index.php/Sega_FILM) | `SegaFilm` | `.cpk`, `.cak`, `.film` | ✅ | ✅ | ffmpeg | [MultimediaWiki Sega FILM](https://wiki.multimedia.cx/index.php/Sega_FILM) |
 | [SDR2](https://ffmpeg.org/doxygen/trunk/sdr2_8c_source.html) | `Sdr2` | `.sdr2` | ✅ | ✅ | ffmpeg | [FFmpeg SDR2 demuxer](https://ffmpeg.org/doxygen/trunk/sdr2_8c_source.html) |
 | [Digital Pictures SGA](https://wiki.multimedia.cx/index.php/SGA) | `Sga` | `.sga` | ✅ | ✅ | none | [MultimediaWiki SGA](https://wiki.multimedia.cx/index.php/SGA) |
+| [Metal Gear Solid: The Twin Snakes VP3](https://wiki.multimedia.cx/index.php/Metal_Gear_Solid_VP3) | `MgsVp3` | `.vp3` | ✅ | — | — | [FFmpeg mgsts](https://www.ffmpeg.org/doxygen/trunk/mgsts_8c_source.html) |
 | [MTV (Chinese MP4 player)](https://wiki.multimedia.cx/index.php/MTV) | `MtvVideo` | `.mtv` | ✅ | ✅ | ffmpeg | [MultimediaWiki MTV](https://wiki.multimedia.cx/index.php/MTV) |
 | [Dahua DAV (DHAV) recording](https://ffmpeg.org/doxygen/trunk/dhav_8c_source.html) | `Dhav` | `.dav` | ✅ | — | — | [DHAV wire specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Dhav/SPEC.md) |
 | [NXV (Adragon MP4 watch)](https://wiki.multimedia.cx/index.php/NXV) | `Nxv` | `.nxv` | ✅ | — | — | [NXV wire layout and limits](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Nxv/FORMAT.md) |
@@ -238,6 +239,8 @@ IV8 is read-only: the recorder's writer, audio mapping for skipped type 0x0102 r
 **Cyclemania:** indexed four-file packet copy only; `.hed` needs same-stem `.col`, `.frm` and `.vid`. No registered picture decoder, timing, non-indexed VID, palette changes or audio; native signature does not exist. Byte mux returns an internal transport envelope; file mux writes the quartet. No independent oracle has read the output. See [specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Cyclemania/SPEC.md).
 
 **SKS:** indexed native packet demux, direct frame access and fixture/native packet-copy mux. No audio or palette stream is documented. The little-endian absolute-offset interpretation and canonical total-file-size convention have not been checked against original files. The muxer refuses mismatching original size fields, other codecs, unsupported metadata and unrepresentable timing. No general SKS encoder or game-compatible output claim; see [#1196](https://github.com/Hawkynt/PNGCrushCS/issues/1196).
+
+MGSTS (`.vp3`) is read-only as specified in issue #1320: no consumer for newly authored game movies is known. Archive extraction and proprietary unknown header fields are outside the extracted-movie reader; unknown codec tags are demuxed without a decoder. [Container specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/MgsVp3/SPEC.md).
 
 **Oracle** names the program outside this repository that has read a file this container's muxer
 wrote — [ffmpeg](https://ffmpeg.org/) throughout. `none` means nothing but this package's own
