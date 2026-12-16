@@ -107,6 +107,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [MTV (Chinese MP4 player)](https://wiki.multimedia.cx/index.php/MTV) | `MtvVideo` | `.mtv` | ✅ | ✅ | ffmpeg | [MultimediaWiki MTV](https://wiki.multimedia.cx/index.php/MTV) |
 | [NC camera feed](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/ncdec.c) | `NcVideo` | `.v` | ✅ | ✅ | ffmpeg | [FFmpeg `ncdec.c`](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/ncdec.c) |
 | [TechnoTrend PVA](https://wiki.multimedia.cx/index.php/PVA) | `Pva` | `.pva` | ✅ | ✅ | ffmpeg | [MultimediaWiki PVA](https://wiki.multimedia.cx/index.php/PVA) |
+| [Infogrames MUX](https://wiki.multimedia.cx/index.php/MUX) | `Mux` | `.mux` | ✅ | ✅ | none | [MUX layout](https://wiki.multimedia.cx/index.php/MUX) |
 | [Material eXchange Format (MXF)](https://en.wikipedia.org/wiki/Material_Exchange_Format) | `Mxf` | `.mxf` | ✅ | ✅ | ffmpeg | [MultimediaWiki MXF](https://wiki.multimedia.cx/index.php/MXF) / [LoC FDD MXF](https://www.loc.gov/preservation/digital/formats/fdd/fdd000013.shtml) |
 
 **Oracle** names the program outside this repository that has read a file this container's muxer
@@ -119,6 +120,8 @@ registry generator, and held to what it says by
 [`EncoderOracleTests`](https://github.com/Hawkynt/PNGCrushCS/blob/main/Tests/Hawkynt.FileFormats.Video.Tests/EncoderOracleTests.cs),
 which writes a clip into the container and requires the named tool to decode a frame of it back at
 the size that went in.
+
+Infogrames MUX writing is restricted to native packet copy with the original indexed header. Video coding modes are opaque (including undocumented method 8); playback, new encoding, timing conversion, seeking and independent oracle validation are not implemented. See the [MUX specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Mux/SPEC.md).
 
 ### Codec support
 
