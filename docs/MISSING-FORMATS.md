@@ -864,7 +864,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Intelligent Games MOV (Azrael's Tear) | Container | `.mov` | demux + mux | missing | low | [#1290](https://github.com/Hawkynt/PNGCrushCS/issues/1290) |
 | Interactive Pictures VID | Container | `.evd`, `.fvd`, `.gvd` | demux + mux | missing | low | [#1291](https://github.com/Hawkynt/PNGCrushCS/issues/1291) |
 | Interplay C93 (Cyberia) | Container | `.c93` | demux + mux | missing | low | [#1293](https://github.com/Hawkynt/PNGCrushCS/issues/1293) |
-| Interplay M95 (Cyberia 2) | Container | `.m95` | demux + mux | partial (opaque demux; original-block remux only; codec and oracle pending) | low | [#1294](https://github.com/Hawkynt/PNGCrushCS/issues/1294) |
+| Interplay M95 (Cyberia 2) | Container | `.m95` | demux + mux | partial (demux, original-block remux and documented decoder; oracle pending) | low | [#1294](https://github.com/Hawkynt/PNGCrushCS/issues/1294) |
 | Interspective cutscenes (Innocent Until Caught / Guilty) | Container | `guilty` | demux + mux | missing | low | [#1295](https://github.com/Hawkynt/PNGCrushCS/issues/1295) |
 | Jack Orlando AVX | Container | `.avx` | demux + mux | missing | low | [#1296](https://github.com/Hawkynt/PNGCrushCS/issues/1296) |
 | JAM video | Container | `.jam` | demux + mux | missing | low | [#1297](https://github.com/Hawkynt/PNGCrushCS/issues/1297) |
