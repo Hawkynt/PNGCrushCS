@@ -1,6 +1,7 @@
 using System;
 using System.Buffers.Binary;
 using System.IO;
+using System.IO.Compression;
 using FileFormat.Core;
 
 namespace FileFormat.Codecs.Tests;
@@ -298,6 +299,29 @@ public sealed class SanmVideoDecoderTests {
     Assert.That(frame.PixelData, Is.All.EqualTo((byte)17));
     Assert.That(decoder.TryDecode(new(0, Fobj(3, 2, 2, [2, 0, 3, 7, 2, 0, 3, 9])), out frame), Is.True);
     Assert.That((frame.Width, frame.Height), Is.EqualTo((320, 200)));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void ZfobInflatesTheSameObjectAsFobj() {
+    var fobj = Fobj(3, 2, 2, [2, 0, 3, 7, 2, 0, 3, 9]);
+    var size = BinaryPrimitives.ReadInt32BigEndian(fobj.AsSpan(4));
+    using var compressed = new MemoryStream();
+    compressed.Write(fobj.AsSpan(4, 4));
+    using (var zlib = new ZLibStream(compressed, CompressionLevel.Optimal, leaveOpen: true))
+      zlib.Write(fobj.AsSpan(8, size));
+    var payload = compressed.ToArray();
+    var decoder = _Indexed();
+    Assert.That(decoder.TryDecode(new(0, Chunk("ZFOB"u8, payload)), out var picture), Is.True);
+    Assert.That(picture.PixelData.AsSpan(0, 2).ToArray(), Is.EqualTo(new byte[] { 7, 7 }));
+    Assert.That(picture.PixelData.AsSpan(8, 2).ToArray(), Is.EqualTo(new byte[] { 9, 9 }));
+
+    BinaryPrimitives.WriteInt32BigEndian(payload, size - 1);
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, Chunk("ZFOB"u8, payload)), out _));
+    BinaryPrimitives.WriteInt32BigEndian(payload, size + 1);
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, Chunk("ZFOB"u8, payload)), out _));
+    BinaryPrimitives.WriteUInt32BigEndian(payload, uint.MaxValue);
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, Chunk("ZFOB"u8, payload)), out _));
   }
 
   [Test]
