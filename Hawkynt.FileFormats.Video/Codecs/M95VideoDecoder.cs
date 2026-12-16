@@ -156,14 +156,16 @@ public sealed class M95VideoDecoder : IVideoCodecDecoder<M95VideoDecoder> {
     if (sy > _HEIGHT - size)
       throw new InvalidDataException("M95 absolute motion points outside the reference picture.");
 
-    // C93 absolute motion wraps the horizontal coordinate within each source row.
-    // Snapshot the tile before writing so current-picture copies do not alias their own input.
-    Span<byte> tile = stackalloc byte[64];
+    // C93 absolute motion wraps the horizontal coordinate within each source row. The inherited
+    // C93 order copies the wrapped part of every row first, then the main part, one row at a time,
+    // so a current-picture copy overlapping its own rows reads rows it has already rewritten.
+    var main = Math.Min(size, _WIDTH - sx);
+    var wrap = size - main;
+    if (wrap > 0)
+      for (var row = 0; row < size; ++row)
+        source.AsSpan((sy + row) * _WIDTH, wrap).CopyTo(target.AsSpan((y + row) * _WIDTH + x + main, wrap));
     for (var row = 0; row < size; ++row)
-      for (var column = 0; column < size; ++column)
-        tile[row * size + column] = source[(sy + row) * _WIDTH + (sx + column) % _WIDTH];
-    for (var row = 0; row < size; ++row)
-      tile.Slice(row * size, size).CopyTo(target.AsSpan((y + row) * _WIDTH + x, size));
+      source.AsSpan((sy + row) * _WIDTH + sx, main).CopyTo(target.AsSpan((y + row) * _WIDTH + x, main));
   }
 
   private static void _Indexed(byte[] target, int x, int y, int size, int bits, ref Cursor input) {
