@@ -104,6 +104,7 @@ public sealed class SwfContainer : IVideoContainerReader<SwfContainer> {
           }
           this._streams.Add(new() {
             Index = this._jpeg, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("MJPG"),
+            CodecId = "SWF:JPEG",
             Width = dimensions.Width, Height = dimensions.Height,
             TimeBase = new(256, this._rate), FrameRate = new(this._rate, 256),
           });
