@@ -63,6 +63,20 @@ public sealed class CrhContainerTests {
     Assert.That(CrhContainer.MatchesSignature(file), Is.Null);
   }
 
+  [TestCase(200, 1)]
+  [TestCase(240, 2)]
+  [Category("Unit")]
+  public void GivenOriginalHeaderAndPackets_WhenRemuxed_ThenBytesAreIdentical(int height, int channels) {
+    var file = _Fixture(height, channels);
+    var container = CrhContainer.FromBytes(file);
+    var streams = CrhContainer.Streams(container);
+    var packets = CrhContainer.ReadPackets(container).ToArray();
+    var remuxed = VideoIO.Mux<CrhWriter>(streams, packets);
+    Assert.That(remuxed, Is.EqualTo(file));
+    Assert.Throws<InvalidDataException>(() => VideoIO.Mux<CrhWriter>(streams, packets[..^1]));
+    Assert.Throws<InvalidDataException>(() => VideoIO.Mux<CrhWriter>(streams, packets.Reverse()));
+  }
+
   // Structural fixture, not a decodable video. Three opaque component payloads and a
   // byte-packed tile map independently constructed from the published field layout.
   private static byte[] _Fixture(int height, int channels) {
