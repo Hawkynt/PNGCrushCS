@@ -1,6 +1,7 @@
 using System;
 using System.Buffers.Binary;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Text;
 using FileFormat.Core;
@@ -105,6 +106,57 @@ public sealed class SmushContainerTests {
     using var packets = SmushContainer.ReadPackets(container).GetEnumerator();
     Assert.That(packets.MoveNext(), Is.True);
     Assert.Throws<InvalidDataException>(() => packets.MoveNext());
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void SnmPlacementIsNotPartOfFrameCountAndSurvivesPacketCopy() {
+    var file = _Snm();
+    BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(20), 11);
+    BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(22), 23);
+    var streams = VideoFormatRegistry.ReadStreams(file);
+    Assert.That(streams[0].DeclaredFrameCount, Is.EqualTo(1));
+    var output = VideoFormatRegistry.Mux(VideoFormat.Smush, streams,
+      VideoFormatRegistry.ReadPackets(file), VideoFormatRegistry.ReadMetadata(file));
+    Assert.That(output, Is.EqualTo(file));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void SnmSequenceZeroIsKeyButLaterSequenceIsNot() {
+    var file = _Snm();
+    var packets = VideoFormatRegistry.ReadPackets(file).ToArray();
+    Assert.That(packets[1].IsKeyFrame, Is.True);
+    var at = file.AsSpan().IndexOf("Bl16"u8);
+    BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(at + 8 + 16), 1);
+    Assert.That(VideoFormatRegistry.ReadPackets(file).Last().IsKeyFrame, Is.False);
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GzipWrappedMovieDemuxesAndRemuxesToCanonicalUncompressedMovie() {
+    var original = _Snm();
+    var wrapped = _Gzip(original);
+    Assert.That(VideoFormatRegistry.Detect(wrapped), Is.EqualTo(VideoFormat.Smush));
+    var output = VideoFormatRegistry.Mux(VideoFormat.Smush, VideoFormatRegistry.ReadStreams(wrapped),
+      VideoFormatRegistry.ReadPackets(wrapped), VideoFormatRegistry.ReadMetadata(wrapped));
+    Assert.That(output, Is.EqualTo(original));
+    Assert.That(SmushContainer.MatchesSignature(_Gzip(new byte[24])), Is.Not.True);
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GzipMovieWithFalseDeclaredSizeIsRejected() {
+    var original = _Snm();
+    BinaryPrimitives.WriteUInt32BigEndian(original.AsSpan(4), 16);
+    Assert.Throws<InvalidDataException>(() => SmushContainer.FromBytes(_Gzip(original)));
+  }
+
+  private static byte[] _Gzip(byte[] bytes) {
+    using var output = new MemoryStream();
+    using (var gzip = new GZipStream(output, CompressionMode.Compress, leaveOpen: true))
+      gzip.Write(bytes);
+    return output.ToArray();
   }
 
   [Test]
