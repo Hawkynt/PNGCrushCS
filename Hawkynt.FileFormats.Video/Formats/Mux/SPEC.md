@@ -73,8 +73,9 @@ The mode byte selects a control/colour stream layout:
   control stream. A nonnegative signed byte is a literal; a negative byte
   is a backward displacement, with length 2 plus the next packed nibble.
 - 4/6: the combined control then colour buffers are expanded to the declared
-  lengths. A little-endian 32-bit word supplies 31 MSB-first command bits
-  (the low bit is a marker). A one bit denotes a literal run of 1+nibble
+  lengths. A little-endian 32-bit word supplies MSB-first command bits before
+  its least significant set bit, which is a marker (31 commands when
+  that marker is the low bit, as in ScummVM's supported files). A one bit denotes a literal run of 1+nibble
   bytes; a zero denotes an unsigned backward distance byte followed by a
   run of 2+nibble bytes. Overlapping copies are valid. Both compressed
   and picture streams read packed nibbles high-first, retaining the low
@@ -86,8 +87,8 @@ the nibble is zero); 110 and 1110 denote runs of two and three. Intra
 prefix 1111 denotes four; inter prefix 11110 denotes four, and 11111
 skips the next control byte's worth of pixels without consuming a colour.
 An inter picture may stop once colours are exhausted. Mode 8 is refused
-by name, as are unknown modes. Limit dimensions and declared buffers
-before allocation.
+by name, as are unknown modes. Limit pictures to 16,777,216 pixels, colour bytes to the pixel count and
+control bytes to twice that count plus four before allocation.
 
 These rules describe a bounded decoder for the documented modes, not a
 claim that any real sample has been decoded. Fixtures exercise each mode,
