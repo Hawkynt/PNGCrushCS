@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using FileFormat.AzMov;
 using FileFormat.Core;
+using FileFormat.Codecs;
 
 namespace Hawkynt.FileFormats.Video.Tests.Formats.AzMov;
 
@@ -100,6 +101,66 @@ public sealed class AzMovContainerTests {
     packed.CopyTo(group, 16);
     var packet = AzMovContainer.ReadPackets(AzMovContainer.FromBytes(_File(group))).Single();
     Assert.That(packet.Data.ToArray(), Is.EqualTo(chunk));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void RawPaletteAndSkipDecodeWithoutMutatingPriorFrame() {
+    var palette = new byte[768];
+    palette[3] = 63;
+    var updated = new byte[768];
+    updated[4] = 63;
+    var file = _File(_Group(_Chunk(4, palette), _Chunk(1, Enumerable.Repeat((byte)1, 16).ToArray())),
+      _Group(_Chunk(4, updated), _Chunk(3, [])));
+    var container = AzMovContainer.FromBytes(file);
+    var decoder = AzMovVideoDecoder.Create(AzMovContainer.Streams(container)[0]);
+    var packets = AzMovContainer.ReadPackets(container).ToArray();
+    Assert.That(decoder.TryDecode(packets[0], out var first), Is.True);
+    Assert.That(decoder.TryDecode(packets[1], out var second), Is.True);
+    Assert.Multiple(() => {
+      Assert.That(first.PixelData, Is.EqualTo(Enumerable.Repeat((byte)1, 16).ToArray()));
+      Assert.That(second.PixelData, Is.EqualTo(first.PixelData));
+      Assert.That(first.Palette![3], Is.EqualTo(255));
+      Assert.That(second.Palette![3], Is.Zero);
+      Assert.That(second.Palette![4], Is.EqualTo(255));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void AllFourInterModesUseDocumentedDisplacementsAndRuns() {
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("AZMV"),
+      Width = 16, Height = 4,
+    };
+    var decoder = AzMovVideoDecoder.Create(stream);
+    var indices = Enumerable.Range(0, 64).Select(i => (byte)i).ToArray();
+    var first = _Chunk(4, new byte[768]).Concat(_Chunk(1, indices)).ToArray();
+    Assert.That(decoder.TryDecode(new(0, first), out _), Is.True);
+    // mode 3 literal, mode 0 current-frame copy left four pixels,
+    // mode 2 previous-frame copy left four pixels, mode 1 skip one block.
+    var inter = new byte[] { 0x63 }.Concat(Enumerable.Repeat((byte)99, 16))
+      .Concat(new byte[] { 123, 191, 0x37, 1 }).ToArray();
+    Assert.That(decoder.TryDecode(new(0, _Chunk(5, inter)), out var frame), Is.True);
+    var expected = (byte[])indices.Clone();
+    for (var y = 0; y < 4; ++y) {
+      Array.Fill(expected, (byte)99, y * 16, 8);
+      indices.AsSpan(y * 16 + 4, 4).CopyTo(expected.AsSpan(y * 16 + 8, 4));
+    }
+    Assert.That(frame.PixelData, Is.EqualTo(expected));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void MalformedInterBlockIsRejected() {
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("AZMV"), Width = 4, Height = 4,
+    };
+    var decoder = AzMovVideoDecoder.Create(stream);
+    var first = _Chunk(4, new byte[768]).Concat(_Chunk(1, new byte[16])).ToArray();
+    Assert.That(decoder.TryDecode(new(0, first), out _), Is.True);
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, _Chunk(5, [3, 1])), out _));
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, _Chunk(5, [2, 0])), out _));
   }
 
   private static byte[] _File(params byte[][] groups) {
