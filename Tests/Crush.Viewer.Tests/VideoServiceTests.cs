@@ -50,6 +50,46 @@ public sealed class VideoServiceTests {
     => VideoFormatRegistry.DecodeFrames(new FileInfo(file.FullName)).Select(static f => f.Image.ToRgb24()).ToList();
 
   [Test]
+  public void FlaOpensStepsCopiesAndConvertsIndexedPictures() {
+    using var scratch = new ScratchFolder("video-fla");
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("fla "),
+      Width = 320, Height = 200, BitsPerPixel = 8,
+      TimeBase = new Rational(1, 12), FrameRate = new Rational(12, 1),
+    };
+
+    // Palette entry zero changes from red to green without changing the index canvas.
+    var packets = new CodedPacket[] {
+      new(0, new byte[] { 1, 0, 7, 0, 1, 0, 0, 0, 255, 0, 0, 7, 0, 0, 0 },
+        0, 0, ContainerPrivateData: new byte[] { 2, 0 }),
+      new(0, new byte[] { 1, 0, 7, 0, 1, 0, 0, 0, 0, 255, 0 },
+        1, 1, ContainerPrivateData: new byte[] { 1, 0 }),
+      new(0, ReadOnlyMemory<byte>.Empty, 2, 2, ContainerPrivateData: new byte[] { 0, 0 }),
+    };
+    var bytes = VideoFormatRegistry.Mux(VideoFormat.Fla, [stream], packets);
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.fla"));
+    File.WriteAllBytes(file.FullName, bytes);
+    var document = VideoService.Open(file);
+    Assert.That(document, Is.Not.Null);
+    Assert.That(document!.FrameCount, Is.EqualTo(3));
+    var red = ViewerTestPictures.Flat(320, 200, 255, 0, 0).ToRgb24();
+    var green = ViewerTestPictures.Flat(320, 200, 0, 255, 0).ToRgb24();
+    Assert.That(document.Frame(2)!.ToRgb24(), Is.EqualTo(green));
+    Assert.That(document.Frame(0)!.ToRgb24(), Is.EqualTo(red));
+    Assert.That(document.Frame(1)!.ToRgb24(), Is.EqualTo(green));
+
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.fla"));
+    var remux = VideoService.Convert(file, VideoFormat.Fla, null, copy, overwrite: false);
+    Assert.That(remux.Succeeded, Is.True, remux.Message);
+    Assert.That(File.ReadAllBytes(copy.FullName), Is.EqualTo(bytes));
+
+    var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
+    var converted = VideoService.Convert(file, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), avi, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    Assert.That(_Frames(avi), Is.EqualTo(new[] { red, green, green }));
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
