@@ -52,6 +52,57 @@ namespace Hawkynt.FileFormats.Video.Tests;
 [Category("Conformance")]
 public sealed class EncoderOracleTests {
 
+  [Test]
+  [Category("ExternalTool")]
+  public void LegendQPacketCopyIsReadableByNihav() {
+    var executable = Environment.GetEnvironmentVariable("NA_GAME_TOOL");
+    if (string.IsNullOrWhiteSpace(executable) || !File.Exists(executable))
+      Assert.Inconclusive("Set NA_GAME_TOOL to the path of na_game_tool 0.6.0.");
+    FFmpegOracle.RequireAvailable();
+
+    var header = new byte[22];
+    header[0] = 0x39;
+    header[1] = 0x68;
+    header[2] = 3;
+    header[4] = header[6] = 8;
+    header[8] = header[9] = 4;
+    header[10] = 2;
+    header[12] = 34; // first frame follows the six-byte palette chunk and six palette bytes
+    header[16] = 10;
+    byte[] palette = [1, 0, 6, 0, 0, 0, 0, 0, 0, 63, 0, 0];
+    byte[] picture = [2, 0, 4, 0, 0, 0, 1, 1, 0xf9, 3];
+    byte[] update = [1, 0, 6, 0, 0, 0, 0, 0, 0, 0, 63, 0];
+    byte[] skip = [2, 0, 3, 0, 0, 0, 0xff, 0xf9, 3];
+    byte[] end = [0xff, 0xff, 0, 0, 0, 0];
+    var clip = header.Concat(palette).Concat(picture).Concat(update).Concat(skip).Concat(end).ToArray();
+
+    var directory = Directory.CreateTempSubdirectory("legend-q");
+    try {
+      var input = Path.Combine(directory.FullName, "copy.q");
+      var output = Path.Combine(directory.FullName, "decoded.avi");
+      File.WriteAllBytes(input, VideoFormatRegistry.Mux(VideoFormat.LegendQ,
+        VideoFormatRegistry.ReadStreams(clip), VideoFormatRegistry.ReadPackets(clip)));
+      var start = new System.Diagnostics.ProcessStartInfo(executable!) { UseShellExecute = false };
+      foreach (var argument in new[] { "-f", "q", input, output })
+        start.ArgumentList.Add(argument);
+      using var process = System.Diagnostics.Process.Start(start)
+        ?? throw new InvalidOperationException("Could not start na_game_tool.");
+      if (!process.WaitForExit(60000)) {
+        process.Kill(entireProcessTree: true);
+        process.WaitForExit();
+        Assert.Fail("na_game_tool timed out.");
+      }
+      Assert.That(process.ExitCode, Is.Zero);
+      var (decoded, diagnostic, pixels) = FFmpegOracle.TryDecodePicturesAs(output, 8, 8, 2, "rgb24", 8 * 8 * 3);
+      Assert.That(decoded, Is.True, diagnostic);
+      var expected = Enumerable.Range(0, 128)
+        .SelectMany(i => i < 64 ? new byte[] { 255, 0, 0 } : new byte[] { 0, 255, 0 }).ToArray();
+      Assert.That(pixels, Is.EqualTo(expected));
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
   [TestCase(8, 3, "bayer_gbrg8")]
