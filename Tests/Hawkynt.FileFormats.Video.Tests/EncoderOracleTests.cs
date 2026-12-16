@@ -5,6 +5,8 @@ using System.Linq;
 using System.Text;
 using FileFormat.Avi;
 using FileFormat.Core;
+using FileFormat.Codecs;
+using FileFormat.Nuv;
 using FileFormat.DvVideo;
 using FileFormat.Dash;
 using FileFormat.Ea;
@@ -85,6 +87,45 @@ public sealed class EncoderOracleTests {
 
   /// <summary>The oracles this fixture knows how to run.</summary>
   private static readonly ConformanceOracle[] _Runnable = [ConformanceOracle.FFmpeg, ConformanceOracle.VidvoxHap];
+
+  [TestCase(NuvCompression.Raw)]
+  [TestCase(NuvCompression.RtJpeg)]
+  [TestCase(NuvCompression.LzoRtJpeg)]
+  [TestCase(NuvCompression.LzoRaw)]
+  [Category("ExternalTool")]
+  public void NuvCompressionModesDecodeInFFmpeg(NuvCompression compression) {
+    FFmpegOracle.RequireAvailable();
+    var encoder = NuvVideoEncoder.Create(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("NUV "),
+      Width = 16, Height = 16, FrameRate = new(25, 1), TimeBase = new(1, 25),
+    });
+    encoder.Compression = compression;
+    var packets = new List<CodedPacket>();
+    var expected = new List<byte>();
+    for (var i = 0; i < 2; ++i) {
+      var pixels = new byte[384];
+      for (var y = 0; y < 16; ++y)
+        for (var x = 0; x < 16; ++x)
+          pixels[y * 16 + x] = (byte)(48 + i * 16 + (x / 8 + y / 8 * 2) * 24);
+      Array.Fill(pixels, (byte)112, 256, 64);
+      Array.Fill(pixels, (byte)144, 320, 64);
+      Assert.That(encoder.TryEncode(new RawImage {
+        Width = 16, Height = 16, Format = PixelFormat.Yuv420P8, PixelData = pixels,
+      }, i, out var packet), Is.True);
+      packets.Add(packet);
+      expected.AddRange(pixels);
+    }
+
+    var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".nuv");
+    try {
+      File.WriteAllBytes(path, VideoIO.Mux<NuvWriter>([encoder.DescribeStream()], packets));
+      var (decoded, detail, pictures) = FFmpegOracle.TryDecodePicturesAs(path, 16, 16, 2, "yuv420p", 384, "nuv");
+      Assert.That(decoded, Is.True, detail);
+      Assert.That(pictures, Is.EqualTo(expected.ToArray()));
+    } finally {
+      File.Delete(path);
+    }
+  }
 
   // ============================================================================================
   // Checks that need no tool

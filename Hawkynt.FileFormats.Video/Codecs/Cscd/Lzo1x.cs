@@ -200,21 +200,31 @@ internal static class Lzo1x {
   }
 
   /// <summary>Decompresses into a buffer of exactly <paramref name="outputLength"/> bytes.</summary>
-  internal static byte[] Decompress(ReadOnlySpan<byte> data, int outputLength) {
-    var output = new byte[outputLength];
+  internal static byte[] Decompress(ReadOnlySpan<byte> data, int outputLength)
+    => _Decompress(data, outputLength, false);
+
+  /// <summary>Reads a complete terminated stream whose decompressed size is not known in advance.</summary>
+  internal static byte[] DecompressBounded(ReadOnlySpan<byte> data, int maximumLength)
+    => _Decompress(data, maximumLength, true);
+
+  private static byte[] _Decompress(ReadOnlySpan<byte> data, int outputLength, bool requireEnd) {
+    var output = new byte[requireEnd ? Math.Min(outputLength, Math.Max(256, Math.Min(data.Length, int.MaxValue / 2) * 2)) : outputLength];
     var op = 0;
     var ip = 0;
     var state = 0;
 
-    if (data.Length == 0)
+    if (data.Length == 0) {
+      if (requireEnd)
+        throw new InvalidDataException("Empty LZO1X stream.");
       return output;
+    }
 
     // The first byte only, before any instruction has run: version marker, a short literal copy,
     // or a long literal copy, in that priority — everything else falls through to the ordinary
     // instruction dispatch below with state left at zero, exactly as if a previous instruction had
     // copied no literals.
     var first = data[0];
-    if (first == 17) {
+    if (first == 17 && !(requireEnd && data.Length == 3 && data[1] == 0 && data[2] == 0)) {
       if (data.Length < 5)
         throw new InvalidDataException(
           "An LZO1X stream opens with the version marker (17) but is too short to carry one.");
@@ -227,15 +237,15 @@ internal static class Lzo1x {
     } else if (first is >= 18 and <= 21) {
       state = first - 17;
       ip = 1;
-      _CopyLiterals(data, output, ref ip, ref op, state);
+      _CopyLiterals(data, ref output, outputLength, ref ip, ref op, state);
     } else if (first >= 22) {
       var length = first - 17;
       ip = 1;
-      _CopyLiterals(data, output, ref ip, ref op, length);
+      _CopyLiterals(data, ref output, outputLength, ref ip, ref op, length);
       state = 4;
     }
 
-    while (op < outputLength) {
+    while (requireEnd || op < outputLength) {
       if (ip >= data.Length)
         throw new InvalidDataException(
           $"An LZO1X stream ran out of instructions {outputLength - op} byte(s) short of the picture it is coding.");
@@ -248,7 +258,7 @@ internal static class Lzo1x {
         if (state == 0) {
           length = 3 + _VariableLength(data, ref ip, instruction, 15);
           state = 4;
-          _CopyLiterals(data, output, ref ip, ref op, length);
+          _CopyLiterals(data, ref output, outputLength, ref ip, ref op, length);
           continue;
         }
 
@@ -263,9 +273,9 @@ internal static class Lzo1x {
           distance = (h << 2) + d + 1;
         }
 
-        _CopyMatch(output, ref op, distance, length);
+        _CopyMatch(ref output, outputLength, ref op, distance, length);
         state = s;
-        _CopyLiterals(data, output, ref ip, ref op, state);
+        _CopyLiterals(data, ref output, outputLength, ref ip, ref op, state);
         continue;
       }
 
@@ -277,12 +287,18 @@ internal static class Lzo1x {
         var s = word & 3;
 
         distance = 16384 + (h << 14) + d14;
-        if (distance == 16384)
+        if (distance == 16384) {
+          if (requireEnd) {
+            if (instruction != 17 || word != 0 || ip != data.Length)
+              throw new InvalidDataException("Invalid LZO1X end marker or trailing bytes.");
+            return output.AsSpan(0, op).ToArray();
+          }
           return output; // end of stream
+        }
 
-        _CopyMatch(output, ref op, distance, length);
+        _CopyMatch(ref output, outputLength, ref op, distance, length);
         state = s;
-        _CopyLiterals(data, output, ref ip, ref op, state);
+        _CopyLiterals(data, ref output, outputLength, ref ip, ref op, state);
         continue;
       }
 
@@ -293,9 +309,9 @@ internal static class Lzo1x {
         var s = word & 3;
 
         distance = d14 + 1;
-        _CopyMatch(output, ref op, distance, length);
+        _CopyMatch(ref output, outputLength, ref op, distance, length);
         state = s;
-        _CopyLiterals(data, output, ref ip, ref op, state);
+        _CopyLiterals(data, ref output, outputLength, ref ip, ref op, state);
         continue;
       }
 
@@ -307,9 +323,9 @@ internal static class Lzo1x {
 
         length = 3 + l;
         distance = (h << 3) + d + 1;
-        _CopyMatch(output, ref op, distance, length);
+        _CopyMatch(ref output, outputLength, ref op, distance, length);
         state = s;
-        _CopyLiterals(data, output, ref ip, ref op, state);
+        _CopyLiterals(data, ref output, outputLength, ref ip, ref op, state);
         continue;
       }
 
@@ -321,9 +337,9 @@ internal static class Lzo1x {
 
         length = 5 + l;
         distance = (h << 3) + d + 1;
-        _CopyMatch(output, ref op, distance, length);
+        _CopyMatch(ref output, outputLength, ref op, distance, length);
         state = s;
-        _CopyLiterals(data, output, ref ip, ref op, state);
+        _CopyLiterals(data, ref output, outputLength, ref ip, ref op, state);
       }
     }
 
@@ -343,25 +359,37 @@ internal static class Lzo1x {
     while (true) {
       var b = _ReadByte(data, ref ip);
       if (b != 0) {
+        if (extra > int.MaxValue - b)
+          throw new InvalidDataException("LZO1X length overflows.");
         extra += b;
         return extra;
       }
 
+      if (extra > int.MaxValue - 255)
+        throw new InvalidDataException("LZO1X length overflows.");
       extra += 255;
     }
   }
 
-  private static void _CopyLiterals(ReadOnlySpan<byte> data, byte[] output, ref int ip, ref int op, int count) {
+  private static void _CopyLiterals(ReadOnlySpan<byte> data, ref byte[] output, int maximumLength, ref int ip, ref int op, int count) {
     if (count == 0)
       return;
 
-    if (ip + count > data.Length)
+    if (count < 0 || count > data.Length - ip || count > maximumLength - op)
       throw new InvalidDataException(
         $"An LZO1X stream names {count} literal byte(s) at compressed offset {ip} and only {data.Length - ip} remain.");
 
+    _EnsureCapacity(ref output, maximumLength, op + count);
     data.Slice(ip, count).CopyTo(output.AsSpan(op, count));
     ip += count;
     op += count;
+  }
+
+  private static void _EnsureCapacity(ref byte[] output, int maximumLength, int required) {
+    if (required <= output.Length)
+      return;
+    var capacity = (int)Math.Min(maximumLength, Math.Max(required, (long)output.Length * 2));
+    Array.Resize(ref output, capacity);
   }
 
   private static byte _ReadByte(ReadOnlySpan<byte> data, ref int ip) {
@@ -382,16 +410,17 @@ internal static class Lzo1x {
 
   /// <summary>Copies a back-reference, byte by byte so a distance shorter than the length repeats
   /// correctly rather than reading ahead of what has been written.</summary>
-  private static void _CopyMatch(byte[] output, ref int op, int distance, int length) {
+  private static void _CopyMatch(ref byte[] output, int maximumLength, ref int op, int distance, int length) {
     if (distance <= 0 || distance > op)
       throw new InvalidDataException(
         $"An LZO1X match at output offset {op} names a distance of {distance}, which reaches before the start of "
         + "the picture.");
 
-    if (op + length > output.Length)
+    if (length < 0 || length > maximumLength - op)
       throw new InvalidDataException(
-        $"An LZO1X match at output offset {op} of length {length} would write past the end of the {output.Length}-byte picture.");
+        $"An LZO1X match at output offset {op} of length {length} would write past the end of the {maximumLength}-byte picture.");
 
+    _EnsureCapacity(ref output, maximumLength, op + length);
     var source = op - distance;
     for (var i = 0; i < length; ++i)
       output[op + i] = output[source + i];

@@ -204,6 +204,32 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void NuvCanBeConvertedAndSteppedInTheViewer() {
+    using var scratch = new ScratchFolder("video-nuv");
+    var (source, _) = _Film(scratch.Directory, "source.avi");
+    var nuv = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.nuv"));
+    var result = VideoService.Convert(source, VideoFormat.Nuv, CodecTag.FromCharacters("NUV "), nuv, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    var expected = _Frames(nuv);
+    Assert.That(expected, Has.Count.EqualTo(_FRAMES));
+    var opened = VideoService.Open(nuv)!;
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened.FrameCount, Is.EqualTo(_FRAMES));
+    for (var i = _FRAMES - 1; i >= 0; --i)
+      Assert.That(opened.Frame(i)!.ToRgb24(), Is.EqualTo(expected[i]));
+    // RTJPEG exposes native YUV420 samples. I420 preserves that layout without a colour
+    // conversion; the RGB-only lossless ZMBV encoder correctly refuses it.
+    var native = VideoFormatRegistry.DecodeFrames(nuv).Select(static f => f.Image.PixelData).ToList();
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "decoded.avi"));
+    result = VideoService.Convert(nuv, VideoFormat.Avi, CodecTag.FromCharacters("I420"), target, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    var decoded = VideoFormatRegistry.DecodeFrames(target).Select(static f => f.Image).ToList();
+    Assert.That(decoded, Has.Count.EqualTo(_FRAMES));
+    Assert.That(decoded.Select(static f => f.Format), Is.All.EqualTo(PixelFormat.Yuv420P8));
+    Assert.That(decoded.Select(static f => f.PixelData).ToList(), Is.EqualTo(native));
+  }
+
+  [Test]
   public void AVideoOpensWithOneFramePerPictureAndItsOwnFrameRate() {
     using var scratch = new ScratchFolder("video-open");
     var (file, pictures) = _Film(scratch.Directory, "clip.avi");
