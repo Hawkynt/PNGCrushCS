@@ -91,14 +91,11 @@ public sealed class SmushWriter : IVideoContainerWriter<SmushWriter> {
       throw new InvalidOperationException("SMUSH writer is finished.");
     this._finished = true;
     this._FlushFrame();
-    if (this._video == 0 || this._video > (this._sanm ? uint.MaxValue : ushort.MaxValue))
+    if (this._video == 0 || this._video > ushort.MaxValue)
       throw new InvalidDataException("SMUSH frame count does not fit its header.");
     var result = this._output.ToArray();
     BinaryPrimitives.WriteUInt32BigEndian(result.AsSpan(4), (uint)(result.Length - 8));
-    if (this._sanm)
-      BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(18), (uint)this._video);
-    else
-      BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(18), (ushort)this._video);
+    BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(18), (ushort)this._video);
     return result;
   }
 
