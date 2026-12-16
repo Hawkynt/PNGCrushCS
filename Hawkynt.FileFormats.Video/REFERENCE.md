@@ -6901,6 +6901,34 @@ Averages two frames, which is what a display alternating between them looks like
 | --- | --- | --- |
 | `Average` | `static byte[] Average(ReadOnlySpan<byte> first, ReadOnlySpan<byte> second)` | Averages two equally sized RGB frames channel by channel. |
 
+#### `GdvVideoDecoder`
+
+Decodes Gremlin Digital Video's paletted, stateful LZ-coded pictures. See [GDV packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/gdv-codec-spec.md).
+
+Implements `IVideoCodecDecoder<GdvVideoDecoder>`, `IVideoFrameDecoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` | The registered codec name. |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` | Recognizes native GDV video. |
+| `Create` | `static GdvVideoDecoder Create(MediaStreamInfo stream)` | Creates a decoder with the initial VGA palette, if supplied. |
+| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` | Decodes one flags-prefixed packet, retaining the indexed reference picture. |
+
+#### `GdvVideoEncoder`
+
+Encodes independently decodable, paletted Gremlin Digital Video pictures.
+
+Implements `IVideoCodecEncoder<GdvVideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` | The registered codec name. |
+| `Codec` | `static CodecTag Codec { get; }` | The codec tag passed to a native GDV muxer. |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` | Accepts the native GDV stream identity. |
+| `Create` | `static GdvVideoEncoder Create(MediaStreamInfo stream)` | Creates an encoder with a palette fixed for the stream's lifetime. |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` | Provides the native palette before the first packet is written. |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` | Encodes a key picture, without dependence on preceding packets. |
+
 #### `GenerateSerializerAttribute`
 
 Marks a struct for automatic source generation of `ReadFrom` and `WriteTo` methods based on field attributes. The layout mode is auto-detected: `FieldAttribute` → fixed-layout (absolute offsets); bare properties or `SeqFieldAttribute` → sequential (cursor-based, declaration order). You can force a mode via the constructor, but auto-detection is preferred.
