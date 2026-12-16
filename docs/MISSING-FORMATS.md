@@ -835,7 +835,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | GTE Vantage animation (GAV) | Container | `.gav` | demux + mux | missing | low | [#1275](https://github.com/Hawkynt/PNGCrushCS/issues/1275) |
 | Gunmetal SBV | Container | `.sbv` | demux + mux | missing | low | [#1276](https://github.com/Hawkynt/PNGCrushCS/issues/1276) |
 | Guts'n'Garters animation (.15 / .ani) | Container | `.15`, `.ani` | demux + mux | missing | low | [#1277](https://github.com/Hawkynt/PNGCrushCS/issues/1277) |
-| Harrow Media VDO (The Fuel Run) | Container | `.vdo` | demux + mux | missing | low | [#1278](https://github.com/Hawkynt/PNGCrushCS/issues/1278) |
+| Harrow Media VDO (The Fuel Run) | Container | `.vdo` | RLE decode, oracle, viewer | partial | low | [#1278](https://github.com/Hawkynt/PNGCrushCS/issues/1278) |
 | Highlander FMV | Container | `.fmv` | demux + mux | missing | low | [#1279](https://github.com/Hawkynt/PNGCrushCS/issues/1279) |
 | Hudson HVQM2/HVQM3/HVQM4 (H4M) | Container | `.h4m`, `.hvqm` | demux + mux | missing | low | [#1280](https://github.com/Hawkynt/PNGCrushCS/issues/1280) |
 | Humongous Entertainment CUP | Container | `.cup` | demux + mux | missing | low | [#1281](https://github.com/Hawkynt/PNGCrushCS/issues/1281) |

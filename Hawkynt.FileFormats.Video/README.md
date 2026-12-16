@@ -140,6 +140,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [GTE Vantage animation](https://wiki.multimedia.cx/index.php/GTE_Vantage_animation) | `Gav` | `.gav` | ✅ | ✅ | none | [MultimediaWiki GAV](https://wiki.multimedia.cx/index.php/GTE_Vantage_animation) |
 | [Star Control II 3DO cutscene](https://wiki.uqm.stack.nl/The_Ur-Quan_Masters_Technical_FAQ) | `Duk` | `.duk` | ✅ | ✅ | none | [NihAV na_game_tool (`duck-uqm`)](https://nihav.org/game_tool.html) |
 | [Deluxe Paint Animation](https://wiki.multimedia.cx/index.php/DeluxePaint_Animation) | `DeluxePaintAnm` | `.anm` | ✅ | ✅ | ffmpeg | [MultimediaWiki DeluxePaint Animation](https://wiki.multimedia.cx/index.php/DeluxePaint_Animation) |
+| [Harrow Media VDO](https://wiki.multimedia.cx/index.php/Harrow_Media_VDO) | `HarrowVdo` | `.vdo`, `.vd` | ✅ | ✅ | none | [Packet specification and limits](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/HarrowVdo/SPEC.md) |
 | [Westwood VQA](https://wiki.multimedia.cx/index.php/VQA) | `Vqa` | `.vqa` | ✅ | ✅ | none | [MultimediaWiki VQA](https://wiki.multimedia.cx/index.php/VQA) |
 | [Smacker](https://en.wikipedia.org/wiki/Smacker_video) | `Smacker` | `.smk` | ✅ | ✅ | none | [RAD Game Tools](https://www.radgametools.com/smkmain.htm) |
 | [Makh-Shevet SMA](https://wiki.multimedia.cx/index.php/SMA) | `Sma` | `.sma` | ✅ | — | — | [SMA container specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Sma/SPEC.md) |

@@ -6986,3 +6986,7 @@ Rung 4: [MultimediaWiki GnG ANI](https://wiki.multimedia.cx/index.php/GnG_ANI) a
 ## Guts'n'Garters .15
 
 Rung 4: [MultimediaWiki GnG 15](https://wiki.multimedia.cx/index.php/GnG_15). Both modes expose opaque size-prefixed packets, with an initial palette in indexed mode. Explicit mode selection allows recovery of complete packets before truncation; automatic selection refuses ambiguity. Synthetic tests only; LZSS dialect, archive and per-file wrappers and pixel output remain unverified. See [FORMAT.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Gng15/FORMAT.md).
+
+## Harrow Media VDO (Artform)
+
+Rung 4: independent packet framing from [MultimediaWiki](https://wiki.multimedia.cx/index.php/Harrow_Media_VDO); [na_game_tool](https://nihav.org/game_tool.html) (GPL-3.0 per issue #1278) is an intended oracle, not copied or run. [Public sample directory](https://sembiance.com/fileFormatSamples/video/vdoVideo/) was located; sample bytes and tool archive could not be retrieved. Constructed packet fixtures cover both documented versions, palette/header preservation, empty frames, invalid signatures and truncated records. No frame or speed measurement, palette conversion, RLE decode/encode or oracle result is claimed. See the [packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/HarrowVdo/SPEC.md).
