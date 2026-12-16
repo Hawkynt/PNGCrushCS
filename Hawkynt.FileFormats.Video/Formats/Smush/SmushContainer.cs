@@ -2,6 +2,7 @@ using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Text;
 using FileFormat.Core;
 
@@ -18,7 +19,7 @@ public sealed class SmushContainer : IVideoContainerReader<SmushContainer> {
   private readonly MediaStreamInfo[] _streams;
 
   private SmushContainer(ReadOnlyMemory<byte> data) {
-    if (MatchesSignature(data.Span) != true)
+    if (!_MatchesUncompressed(data.Span))
       throw new InvalidDataException("Expected SMUSH ANIM/AHDR or SANM/SHDR.");
 
     this._data = data;
@@ -52,7 +53,7 @@ public sealed class SmushContainer : IVideoContainerReader<SmushContainer> {
     } else {
       if (h.Length < 14)
         throw new InvalidDataException("SMUSH SHDR is truncated.");
-      count = BinaryPrimitives.ReadUInt32LittleEndian(h[2..]);
+      count = BinaryPrimitives.ReadUInt16LittleEndian(h[2..]);
       width = BinaryPrimitives.ReadUInt16LittleEndian(h[8..]);
       height = BinaryPrimitives.ReadUInt16LittleEndian(h[10..]);
       if (width == 0 || height == 0)
@@ -78,7 +79,8 @@ public sealed class SmushContainer : IVideoContainerReader<SmushContainer> {
           case "ANNO":
             break;
           default:
-            throw new NotSupportedException($"Unsupported SMUSH FLHD descriptor '{descriptor.Tag}'.");
+            // No known stream mapping; the original descriptor remains in the retained header.
+            break;
         }
       }
     }
@@ -113,17 +115,62 @@ public sealed class SmushContainer : IVideoContainerReader<SmushContainer> {
   }
 
   public static string PrimaryExtension => ".san";
-  public static string[] FileExtensions => [".san", ".snm", ".nut"];
+  public static string[] FileExtensions => [".san", ".snm", ".nut", ".znm"];
 
-  public static bool? MatchesSignature(ReadOnlySpan<byte> header)
+  private const int _MAX_INFLATED_SIZE = 512 * 1024 * 1024;
+
+  private static bool _MatchesUncompressed(ReadOnlySpan<byte> header)
     => header.Length >= 12 && ((header.StartsWith("ANIM"u8) && header[8..].StartsWith("AHDR"u8))
-      || (header.StartsWith("SANM"u8) && header[8..].StartsWith("SHDR"u8))) ? true : null;
+      || (header.StartsWith("SANM"u8) && header[8..].StartsWith("SHDR"u8)));
 
-  public static SmushContainer FromSpan(ReadOnlySpan<byte> data) => new(data.ToArray());
+  private static bool _IsGzip(ReadOnlySpan<byte> data)
+    => data.Length >= 3 && data[0] == 0x1f && data[1] == 0x8b && data[2] == 8;
+
+  public static bool? MatchesSignature(ReadOnlySpan<byte> header) {
+    if (_MatchesUncompressed(header))
+      return true;
+    if (!_IsGzip(header))
+      return null;
+    try {
+      using var source = new MemoryStream(header[..Math.Min(header.Length, 4096)].ToArray());
+      using var gzip = new GZipStream(source, CompressionMode.Decompress);
+      Span<byte> prefix = stackalloc byte[12];
+      return gzip.ReadAtLeast(prefix, prefix.Length, throwIfEndOfStream: false) == prefix.Length
+        && _MatchesUncompressed(prefix) ? true : null;
+    } catch (InvalidDataException) {
+      return null;
+    }
+  }
+
+  private static byte[] _Inflate(byte[] data) {
+    using var source = new MemoryStream(data, writable: false);
+    using var gzip = new GZipStream(source, CompressionMode.Decompress);
+    Span<byte> prefix = stackalloc byte[12];
+    if (gzip.ReadAtLeast(prefix, prefix.Length, throwIfEndOfStream: false) != prefix.Length
+        || !_MatchesUncompressed(prefix))
+      throw new InvalidDataException("Gzip payload is not a SMUSH movie.");
+    var expected = 8L + BinaryPrimitives.ReadUInt32BigEndian(prefix[4..]);
+    if (expected < prefix.Length || expected > _MAX_INFLATED_SIZE)
+      throw new InvalidDataException("SMUSH gzip movie length exceeds the supported bounds.");
+    using var output = new MemoryStream();
+    output.Write(prefix);
+    var buffer = new byte[8192];
+    int read;
+    while ((read = gzip.Read(buffer, 0, buffer.Length)) != 0) {
+      if (output.Length + read > expected)
+        throw new InvalidDataException("SMUSH gzip payload exceeds its declared movie size.");
+      output.Write(buffer, 0, read);
+    }
+    if (output.Length != expected)
+      throw new InvalidDataException("SMUSH gzip payload is truncated.");
+    return output.ToArray();
+  }
+
+  public static SmushContainer FromSpan(ReadOnlySpan<byte> data) => FromBytes(data.ToArray());
 
   public static SmushContainer FromBytes(byte[] data) {
     ArgumentNullException.ThrowIfNull(data);
-    return new(data);
+    return new(_IsGzip(data) ? _Inflate(data) : data);
   }
 
   public static SmushContainer FromFile(FileInfo file) {
@@ -157,7 +204,10 @@ public sealed class SmushContainer : IVideoContainerReader<SmushContainer> {
         var part = _ReadChunk(chunk.Payload, ref inner, chunk.Payload.Length);
         switch (part.Tag) {
           case "Bl16":
-            yield return new(0, part.Payload, video, video, 1, ContainerPrivateData: group);
+            if (part.Payload.Length < 560)
+              throw new InvalidDataException("SMUSH Bl16 packet is missing its codec header.");
+            var key = BinaryPrimitives.ReadUInt16LittleEndian(part.Payload.Span[16..]) == 0;
+            yield return new(0, part.Payload, video, video, 1, key, ContainerPrivateData: group);
             ++video;
             break;
           case "Wave":
