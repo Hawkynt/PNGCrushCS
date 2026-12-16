@@ -10667,7 +10667,7 @@ Implements `IVideoContainerWriter<Vc1VideoWriter>`, `IVideoFormatMetadata<Vc1Vid
 
 ### Namespace `FileFormat.Vas`
 
-[`VasContainer`](#vascontainer)
+[`VasContainer`](#vascontainer), [`VasPlaneRle`](#vasplanerle)
 
 #### `VasContainer`
 
@@ -10687,6 +10687,14 @@ Implements `IVideoContainerReader<VasContainer>`, `IVideoFormatMetadata<VasConta
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(VasContainer container)` | |
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(VasContainer container, int streamIndex)` | |
 | `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(VasContainer container)` | |
+
+#### `VasPlaneRle`
+
+Decodes a VAS plane's RLE payload independently of frame framing and palette interpretation.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Decode` | `static void Decode(int method, ReadOnlySpan<byte> payload, Span<byte> plane, byte fill1, byte fill2)` | Decodes an exact payload into an exact plane; method 1 updates the previous plane in place. |
 
 ### Namespace `FileFormat.Vgm`
 
