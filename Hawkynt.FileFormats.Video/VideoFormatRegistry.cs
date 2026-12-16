@@ -139,7 +139,7 @@ public static class VideoFormatRegistry {
     if (format == VideoFormat.Unknown)
       foreach (var candidate in ByExtension(file.Extension)) {
         if (candidate is VideoFormat.LuoDat or VideoFormat.Interspective)
-          continue; // .dat is generic; only the full signature identifies Luo DAT.
+          continue; // .dat is generic; only structure identifies these containers.
         format = candidate;
         break;
       }
@@ -264,6 +264,7 @@ public static class VideoFormatRegistry {
         && stream.Length > header.Length) {
       var prefixLength = header.Length;
       Array.Resize(ref header, (int)Math.Min(stream.Length, FileFormat.Interspective.InterspectiveContainer.MaximumProbeSize));
+      stream.Position = prefixLength;
       stream.ReadExactly(header.AsSpan(prefixLength));
       if (FileFormat.Interspective.InterspectiveContainer.MatchesSignature(header) == true)
         return VideoFormat.Interspective;

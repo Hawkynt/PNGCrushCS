@@ -52,6 +52,86 @@ namespace Hawkynt.FileFormats.Video.Tests;
 [Category("Conformance")]
 public sealed class EncoderOracleTests {
 
+  [Test]
+  [Category("ExternalTool")]
+  public void InterspectiveMuxedFixtureMatchesNihav() {
+    var executable = _RequireNihavGameTool();
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, CodecId = "guilty", Width = 320, Height = 200, BitsPerPixel = 8,
+    };
+    var data = VideoIO.Mux<FileFormat.Interspective.InterspectiveWriter>([stream], [
+      new CodedPacket(0, Formats.Interspective.InterspectiveContainerTests.Intra(17), IsKeyFrame: true),
+      new CodedPacket(0, new byte[] { 1, 2, 4 }),
+      new CodedPacket(0, Formats.Interspective.InterspectiveContainerTests.Intra(41), IsKeyFrame: true),
+    ]);
+    var directory = Directory.CreateTempSubdirectory("interspective-");
+    try {
+      var input = Path.Combine(directory.FullName, "GBG_F01.DAT");
+      File.WriteAllBytes(input, data);
+      _CompareInterspectiveWithNihav(executable, input, Path.Combine(directory.FullName, "oracle.avi"));
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
+  [Test]
+  [Category("ExternalTool")]
+  public void InterspectiveSamplesAndPacketCopiesMatchNihav() {
+    var executable = _RequireNihavGameTool();
+    var samples = Environment.GetEnvironmentVariable("INTERSPECTIVE_SAMPLES");
+    if (string.IsNullOrEmpty(samples))
+      Assert.Inconclusive("Set INTERSPECTIVE_SAMPLES to a directory of original DAT cutscenes.");
+
+    var files = Directory.EnumerateFiles(samples!).Where(f => f.EndsWith(".dat", StringComparison.OrdinalIgnoreCase)).ToArray();
+    Assert.That(files, Is.Not.Empty);
+    var directory = Directory.CreateTempSubdirectory("interspective-");
+    try {
+      for (var i = 0; i < files.Length; ++i) {
+        var input = files[i];
+        var data = File.ReadAllBytes(input);
+        Assert.That(VideoFormatRegistry.Detect(data), Is.EqualTo(VideoFormat.Interspective), input);
+        _CompareInterspectiveWithNihav(executable, input, Path.Combine(directory.FullName, $"sample-{i}.avi"));
+        var remuxed = VideoFormatRegistry.Mux(VideoFormat.Interspective, VideoFormatRegistry.ReadStreams(data),
+          VideoFormatRegistry.ReadPackets(data), VideoFormatRegistry.ReadMetadata(data));
+        Assert.That(remuxed, Is.EqualTo(data), input);
+        var copy = Path.Combine(directory.FullName, $"copy-{i}.dat");
+        File.WriteAllBytes(copy, remuxed);
+        _CompareInterspectiveWithNihav(executable, copy, Path.Combine(directory.FullName, $"copy-{i}.avi"));
+      }
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
+  private static string _RequireNihavGameTool() {
+    var executable = Environment.GetEnvironmentVariable("NA_GAME_TOOL");
+    if (string.IsNullOrEmpty(executable))
+      Assert.Inconclusive("Set NA_GAME_TOOL to the separately built NihAV game tool executable.");
+    FFmpegOracle.RequireAvailable();
+    return executable!;
+  }
+
+  private static void _CompareInterspectiveWithNihav(string executable, string input, string output) {
+    var expected = VideoFormatRegistry.DecodeFrames(File.ReadAllBytes(input)).Select(frame => frame.Image.ToRgb24()).ToArray();
+    Assert.That(expected, Is.Not.Empty, input);
+    var start = new System.Diagnostics.ProcessStartInfo(executable) {
+      UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
+    };
+    foreach (var argument in new[] { "-f", "guilty", input, output })
+      start.ArgumentList.Add(argument);
+    using var process = System.Diagnostics.Process.Start(start) ?? throw new InvalidOperationException("NihAV did not start.");
+    var stdout = process.StandardOutput.ReadToEndAsync();
+    var stderr = process.StandardError.ReadToEndAsync();
+    if (!process.WaitForExit(60_000)) {
+      process.Kill(entireProcessTree: true);
+      Assert.Fail("NihAV timed out.");
+    }
+    Assert.That(process.ExitCode, Is.Zero, stdout.Result + stderr.Result);
+    var (decoded, diagnostics, pixels) = FFmpegOracle.TryDecodePictures(output, 320, 200, expected.Length);
+    Assert.That(decoded, Is.True, diagnostics);
+    Assert.That(pixels, Is.EqualTo(expected.SelectMany(static p => p).ToArray()), input);
+  }
+
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
   [TestCase(8, 3, "bayer_gbrg8")]

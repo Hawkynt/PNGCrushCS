@@ -204,6 +204,66 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void InterspectiveOpensStepsRemuxesAndConvertsInViewer() {
+    using var scratch = new ScratchFolder("video-interspective");
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, CodecId = "guilty", Width = 320, Height = 200, BitsPerPixel = 8,
+    };
+
+    static byte[] Intra(byte red) {
+      using var picture = new MemoryStream();
+      picture.Write([0x40, 0x01, 0xc8, 0x00]);
+      // A valid first picture larger than the normal 4096-byte registry probe.
+      var literals = new byte[5000];
+      literals.AsSpan().Fill(3);
+      picture.Write(literals);
+      for (var left = 64000 - literals.Length; left > 0;) {
+        var count = Math.Min(63, left);
+        picture.WriteByte((byte)(0xc0 | count));
+        picture.WriteByte(3);
+        left -= count;
+      }
+      picture.WriteByte(0xc0);
+      var palette = new byte[768];
+      palette[9] = red;
+      picture.Write(palette);
+      return picture.ToArray();
+    }
+
+    var source = new FileInfo(Path.Combine(scratch.Directory.FullName, "GBG_F04.DAT"));
+    var clip = VideoFormatRegistry.Mux(VideoFormat.Interspective, [stream], [
+      new CodedPacket(0, Intra(17), IsKeyFrame: true),
+      new CodedPacket(0, new byte[] { 1, 2, 4 }),
+      new CodedPacket(0, Intra(41), IsKeyFrame: true),
+    ]);
+    File.WriteAllBytes(source.FullName, clip);
+    source.Refresh();
+    var foreign = new FileInfo(Path.Combine(scratch.Directory.FullName, "unrelated.dat"));
+    File.WriteAllText(foreign.FullName, "Not an Interspective cutscene.");
+    foreign.Refresh();
+
+    Assert.That(VideoFormatRegistry.Detect(source), Is.EqualTo(VideoFormat.Interspective));
+    Assert.That(FolderModel.IsReadable(source), Is.True);
+    Assert.That(FolderModel.IsReadable(foreign), Is.False);
+    var video = VideoService.Open(source);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.FrameCount, Is.EqualTo(3));
+    Assert.That(video.Frame(2)!.ToRgb24()[0], Is.EqualTo(41));
+    Assert.That(video.Frame(0)!.ToRgb24()[0], Is.EqualTo(17));
+    Assert.That(video.Frame(1)!.ToRgb24()[0], Is.EqualTo(0));
+
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.dat"));
+    var remux = VideoService.Convert(source, VideoFormat.Interspective, null, copy, overwrite: false);
+    Assert.That(remux.Succeeded, Is.True, remux.Message);
+    Assert.That(File.ReadAllBytes(copy.FullName), Is.EqualTo(clip));
+
+    var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
+    var converted = VideoService.Convert(source, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), avi, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    Assert.That(_Frames(avi), Is.EqualTo(_Frames(source)));
+  }
+
+  [Test]
   public void AVideoOpensWithOneFramePerPictureAndItsOwnFrameRate() {
     using var scratch = new ScratchFolder("video-open");
     var (file, pictures) = _Film(scratch.Directory, "clip.avi");

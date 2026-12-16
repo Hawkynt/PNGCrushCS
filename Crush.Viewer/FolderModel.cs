@@ -139,8 +139,9 @@ internal sealed class FolderModel {
       var format = FormatRegistry.DetectFromBytes(header.AsSpan(0, read));
       return (format != ImageFormat.Unknown && FormatRegistry.GetEntry(format)?.SupportsRead == true)
         || VideoService.HasVideoHeader(header.AsSpan(0, read))
-        || (header.AsSpan(0, read).StartsWith("luo "u8)
-            && Hawkynt.FileFormats.Video.VideoFormatRegistry.Detect(file) == Hawkynt.FileFormats.Video.VideoFormat.LuoDat);
+        || ((file.Extension.Equals(".dat", StringComparison.OrdinalIgnoreCase) || header.AsSpan(0, read).StartsWith("luo "u8))
+            && Hawkynt.FileFormats.Video.VideoFormatRegistry.Detect(file) is Hawkynt.FileFormats.Video.VideoFormat.LuoDat
+              or Hawkynt.FileFormats.Video.VideoFormat.Interspective);
     } catch (IOException) {
       return false;
     } catch (UnauthorizedAccessException) {

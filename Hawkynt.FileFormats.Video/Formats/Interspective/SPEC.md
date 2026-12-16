@@ -24,3 +24,7 @@ The source does not specify whether the block size includes its prefix, nor the 
 - [NihAV game tool](https://nihav.org/game_tool.html) — GPL-3.0, use only as an external behavioural oracle (`na_game_tool -f guilty input.dat output.avi`); no code reused.
 - [Dexvert sample index](https://sembiance.com/fileFormatSamples/video/interspectiveAnimation/) — eleven publicly indexed DAT files, including GBG_F04.DAT. A sample download was unsuccessful; actual bytes, palette component interpretation, precise block length semantics and oracle output remain unverified.
 - No compatible FFmpeg implementation was located. Constructed test fixtures are not independently validated game files.
+
+## Reproducing the external comparison
+
+Set `NA_GAME_TOOL` to the independently built executable, `INTERSPECTIVE_SAMPLES` to a directory of original DAT cutscenes, and `FFMPEG` if ffmpeg is not on PATH. The `EncoderOracleTests.Interspective*` cases compare every RGB24 frame and frame count of the constructed fixture, original samples and packet copies with the tool's AVI output. Without those external inputs the tests report inconclusive. This is a runnable measurement procedure, not a recorded successful measurement.
