@@ -71,6 +71,16 @@ public sealed class CupPictureTests {
   }
 
   [Test]
+  public void GivenOfflineStopAndWait_WhenDecoded_ThenPictureIsUnchanged() {
+    var decoder = _Decoder();
+    decoder.TryDecode(new(0, _Fram(14, 7)), out _);
+    var commands = CupContainerTests.Chunk("TOIL", [2, 0, 6, 7, 0, 0, 0, 0, 2, 1]);
+    Assert.That(decoder.TryDecode(new(0, commands), out var frame), Is.True);
+    Assert.That(frame.PixelData, Is.EqualTo(new byte[] { 7, 7, 7, 7 }));
+    Assert.Throws<NotSupportedException>(() => decoder.TryDecode(new(0, CupContainerTests.Chunk("TOIL", [1, 0, 2, 4])), out _));
+  }
+
+  [Test]
   public void GivenRowOverrunOrTruncatedLz_WhenDecoded_ThenRejects() {
     Assert.Throws<InvalidDataException>(() => _Decoder().TryDecode(new(0, _Fram(18, 7)), out _));
     Assert.Throws<InvalidDataException>(() => _Decoder().TryDecode(new(0, LiteralLz(_Fram(14, 9))[..^1]), out _));
