@@ -1570,6 +1570,31 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void Kgv1ConvertsOpensStepsAndSavesThroughViewer() {
+    using var scratch = new ScratchFolder("video-kgv1");
+    var (source, pictures) = _Film(scratch.Directory, "source.avi");
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "kgv1.avi"));
+    var result = VideoService.Convert(source, VideoFormat.Avi, CodecTag.FromCharacters("KGV1"), target, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    var video = VideoService.Open(target)!;
+    Assert.That(video.CodecName, Is.EqualTo("Kega Game Video (KGV1)"));
+    Assert.That(video.FrameCount, Is.EqualTo(_FRAMES));
+    var expected = pictures.Select(p => p.ToRgb24().Select(v => (byte)((v & 0xf8) | (v >> 5))).ToArray()).ToList();
+    for (var i = _FRAMES - 1; i >= 0; --i)
+      Assert.That(video.Frame(i)!.ToRgb24(), Is.EqualTo(expected[i]));
+
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.avi"));
+    result = VideoService.Convert(target, VideoFormat.Avi, codec: null, copy, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(copy), Is.EqualTo(expected));
+
+    var converted = new FileInfo(Path.Combine(scratch.Directory.FullName, "lossless.avi"));
+    result = VideoService.Convert(target, VideoFormat.Avi, CodecTag.FromCharacters("HFYU"), converted, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(converted), Is.EqualTo(expected));
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
