@@ -502,6 +502,23 @@ public static class VideoFormatRegistry {
   }
 
 
+  /// <summary>The container an opened file belongs to, by its bytes and — failing that — its name.</summary>
+  /// <remarks>
+  /// The choice every by-file read of this registry makes. Where several containers claim
+  /// <paramref name="extension"/>, those whose magic is provably absent are skipped and the first
+  /// whose reader accepts the bytes wins, so a signatureless format is not lost to a neighbour that
+  /// merely sorts ahead of it.
+  /// </remarks>
+  /// <returns>The container, or <see cref="VideoFormat.Unknown"/> when neither the bytes nor the name identify one.</returns>
+  public static VideoFormat Detect(byte[] data, string extension) {
+    ArgumentNullException.ThrowIfNull(extension);
+    try {
+      return _Entry(data, extension).Format;
+    } catch (InvalidDataException) {
+      return VideoFormat.Unknown;
+    }
+  }
+
   /// <summary>Picks the container an opened file belongs to, by its bytes and — failing that — its name.</summary>
   /// <remarks>
   /// The bytes come first because they are what the writer wrote. The name is consulted only for

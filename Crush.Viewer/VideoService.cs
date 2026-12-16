@@ -76,12 +76,9 @@ internal sealed class VideoDocument {
       // Through the registry rather than straight off the disk: a streaming manifest comes back with
       // its segment references made absolute, so the bytes still lead to its segments from here.
       var data = VideoFormatRegistry.ReadFile(file);
-      var format = VideoFormatRegistry.Detect(data);
-      // Headerless streams (BMV, raw Motion JPEG) are named by their extension, not by a magic.
-      if (format == VideoFormat.Unknown)
-        format = VideoFormatRegistry.ByExtension(file.Extension).FirstOrDefault();
-      if (format == VideoFormat.Unknown)
-        format = VideoFormatRegistry.ByExtension(file.Extension).FirstOrDefault();
+      // Headerless streams (BMV, raw Motion JPEG, Defcon 5) are named by their extension, not by a
+      // magic; the registry picks among the containers sharing that extension.
+      var format = VideoFormatRegistry.Detect(data, file.Extension);
       if (VideoFormatRegistry.GetEntry(format) is not { } container)
         return null;
 
