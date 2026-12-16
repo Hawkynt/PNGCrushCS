@@ -127,17 +127,20 @@ public sealed class CrhVideoDecoder : IVideoCodecDecoder<CrhVideoDecoder> {
     return (byte)((value << 3) | (value >> 2));
   }
 
-  private ref struct _Bits(ReadOnlySpan<byte> bytes) {
+  private ref struct _Bits {
+    private readonly ReadOnlySpan<byte> _bytes;
     private int _byte;
     private int _bit;
+
+    internal _Bits(ReadOnlySpan<byte> bytes) => this._bytes = bytes;
 
     internal int Read(int count, bool msb = false) {
       var result = 0;
       for (var i = 0; i < count; ++i) {
-        if (this._byte >= bytes.Length)
+        if (this._byte >= this._bytes.Length)
           throw new InvalidDataException("Truncated CRH bitstream.");
 
-        var bit = bytes[this._byte] >> this._bit & 1;
+        var bit = this._bytes[this._byte] >> this._bit & 1;
         result |= bit << (msb ? count - 1 - i : i);
         if (++this._bit == 8) {
           this._bit = 0;
