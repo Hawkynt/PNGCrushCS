@@ -7211,3 +7211,14 @@ Rung 1: adapted from Alyssa Milburn's FFmpeg LGPL-2.1-or-later decoder. The [pac
 ## Chewy CFO container
 
 Rung 2: factual wire layout corroborated by [ScummVM's GPL-3.0-or-later CFO decoder](https://github.com/scummvm/scummvm/blob/master/engines/chewy/video/cfo_decoder.cpp) and [MultimediaWiki](https://wiki.multimedia.cx/index.php/CFO); no code copied. The reader reuses the FLIC decoder. Constructed packet, palette and truncation tests are not external conformance measurements. [NihAV game tool](https://nihav.org/game_tool.html) and real game files were not run. See the [wire contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Cfo/SPEC.md) for command/timing limitations.
+
+### Cinepak for Sega (early Sega CD, #1215)
+
+The early `sega` / `SEGA` codec remains unsupported. FFmpeg's LGPL-2.1-or-later
+FILM demuxer recognises `cvid`, and its decoder's 2/6-byte framing correction is
+for modified CVID. The six-byte Lemmings 3DO prefix is now covered by a
+constructed packet-demux test alongside the existing two-byte and plain
+variants. FILM refuses the early Sega CD tags explicitly rather than losing
+video or misinterpreting their audio metadata. No external code was copied;
+no early-codec RGB output, palette update or encoder interoperability has been
+measured. See [the format boundary](Codecs/Cinepak/SEGA-SPEC.md).
