@@ -36,7 +36,7 @@ public sealed class CastlesMWriter : IVideoContainerWriter<CastlesMWriter> {
     ArgumentNullException.ThrowIfNull(streams);
     ArgumentNullException.ThrowIfNull(metadata);
     if (streams.Count != 1)
-      throw new NotSupportedException("Castles II M carries exactly one video stream, without audio.");
+      throw new NotSupportedException("This writer currently supports one video stream; audio packets are not handled.");
 
     var stream = streams[0];
     if (stream.Index != 0 || stream.Kind != MediaStreamKind.Video || stream.Codec != CastlesMContainer.Tag
