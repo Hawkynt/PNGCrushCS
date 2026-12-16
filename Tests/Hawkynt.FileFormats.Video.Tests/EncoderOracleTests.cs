@@ -2384,6 +2384,90 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  // The native container writer is tracked separately in #1313. A deliberately minimal
+  // fixture wrapper supplies the standard framing for the codec interoperability check.
+  [TestCase(false)]
+  [TestCase(true)]
+  [Category("ExternalTool")]
+  public void SanmEncoderNativePacketsRoundTripThroughFFmpeg(bool indexed) {
+    FFmpegOracle.RequireAvailable();
+    const int width = 32, height = 16, frames = 3;
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("sanm"),
+      Width = width, Height = height, BitsPerPixel = indexed ? 8 : 16,
+      TimeBase = new Rational(1, 15), FrameRate = new Rational(15, 1),
+    };
+    var encoder = VideoFormatRegistry.CreateEncoder(stream);
+    var random = new Random(1312);
+    var expected = new List<byte>();
+    using var movie = new MemoryStream();
+    if (indexed) {
+      var header = new byte[786];
+      header[0] = 2;
+      BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(2), frames);
+      BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(774), 15);
+      _SmushChunk(movie, "AHDR"u8, header);
+    } else {
+      var header = new byte[14];
+      BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(2), frames);
+      BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(8), width);
+      BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(10), height);
+      _SmushChunk(movie, "SHDR"u8, header);
+      _SmushChunk(movie, "FLHD"u8, []);
+    }
+
+    var frameBytes = indexed ? width * height + 1024 : width * height * 2;
+    for (var i = 0; i < frames; ++i) {
+      var pixels = new byte[width * height * (indexed ? 1 : 2)];
+      random.NextBytes(pixels);
+      var palette = indexed ? new byte[768] : null;
+      if (palette != null)
+        random.NextBytes(palette);
+      var image = new RawImage {
+        Width = width, Height = height, Format = indexed ? PixelFormat.Indexed8 : PixelFormat.Rgb565,
+        PixelData = pixels, Palette = palette, PaletteCount = indexed ? 256 : 0,
+      };
+      Assert.That(encoder.TryEncode(image, i, out var packet), Is.True);
+      expected.AddRange(pixels);
+      if (palette != null)
+        for (var entry = 0; entry < 256; ++entry) {
+          expected.Add(palette[entry * 3 + 2]);
+          expected.Add(palette[entry * 3 + 1]);
+          expected.Add(palette[entry * 3]);
+          expected.Add(255);
+        }
+
+      if (indexed)
+        _SmushChunk(movie, "FRME"u8, packet.Data.Span);
+      else {
+        using var frame = new MemoryStream();
+        _SmushChunk(frame, "Bl16"u8, packet.Data.Span);
+        _SmushChunk(movie, "FRME"u8, frame.ToArray());
+      }
+    }
+
+    using var file = new MemoryStream();
+    _SmushChunk(file, indexed ? "ANIM"u8 : "SANM"u8, movie.ToArray());
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + (indexed ? ".san" : ".snm"));
+    try {
+      File.WriteAllBytes(path, file.ToArray());
+      var (decoded, output, pixels) = FFmpegOracle.TryDecodePicturesAs(path, width, height, frames,
+        indexed ? "pal8" : "rgb565le", frameBytes, "smush");
+      Assert.That(decoded, Is.True, output);
+      Assert.That(pixels, Is.EqualTo(expected.ToArray()));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
+  private static void _SmushChunk(Stream stream, ReadOnlySpan<byte> tag, ReadOnlySpan<byte> payload) {
+    Span<byte> size = stackalloc byte[4];
+    BinaryPrimitives.WriteUInt32BigEndian(size, (uint)payload.Length);
+    stream.Write(tag);
+    stream.Write(size);
+    stream.Write(payload);
+  }
+
   [Test]
   [Category("ExternalTool")]
   public void Msa1AviRoundTripsNativeSamplesThroughFFmpeg() {

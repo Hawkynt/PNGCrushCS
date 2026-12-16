@@ -751,7 +751,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Gremlin Digital Video | Codec | `.gdv` | decode + encode | partial (PAL8 codec; corpus and native integration pending) | low | [#1272](https://github.com/Hawkynt/PNGCrushCS/issues/1272) |
 | Imagination Pilots Matte Animation (Ipma, Ip20) | Codec | `Ipma`, `Ip20` | decode + encode | partial | low | [#1286](https://github.com/Hawkynt/PNGCrushCS/issues/1286) |
 | Karl Morton's Video Codec | Codec | `.avi` | decode + encode | partial (independent corpus and legacy-mode verification pending) | low | [#1300](https://github.com/Hawkynt/PNGCrushCS/issues/1300) |
-| LucasArts SANM/SMUSH Video | Codec | `.san`, `.snm`, `.znm` | decode + encode | missing | low | [#1312](https://github.com/Hawkynt/PNGCrushCS/issues/1312) |
+| LucasArts SANM/SMUSH Video | Codec | `.san`, `.snm`, `.znm` | decode + encode | partial | low | [#1312](https://github.com/Hawkynt/PNGCrushCS/issues/1312) |
 | MobiClip Video | Codec | `.moflex`, `.mods` | decode + encode | missing | low | [#1325](https://github.com/Hawkynt/PNGCrushCS/issues/1325) |
 | Nintendo GameCube THP Video | Codec | `.thp` | decode + encode | missing | low | [#1335](https://github.com/Hawkynt/PNGCrushCS/issues/1335) |
 | Origin Flic Codec (JYV1, JYA1, RRV1, RRV2) | Codec | `JYV1`, `JYA1`, `RRV1` | decode + encode | missing | low | [#1339](https://github.com/Hawkynt/PNGCrushCS/issues/1339) |
