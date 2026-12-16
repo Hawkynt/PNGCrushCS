@@ -6854,3 +6854,7 @@ PCM continuation: standalone CfdfAudioDecoder covers V40 legacy/D5 seed differen
 ### Cyclemania indexed movie (#1229)
 
 Sourcing rung 4: [MultimediaWiki](https://wiki.multimedia.cx/index.php/Cyclemania_Video) describes the quartet and the literal/repeat/skip coding. [NihAV 0.6.0](https://nihav.org/game_tool.html) (GPL-3.0) is an oracle candidate, not a source of copied code. The [sample directory](https://samples.ffmpeg.org/game-formats/cyclemania/) lists ACCO, BIKE and LOGO quartets, but binary files and the oracle archive were not retrievable. Synthetic tests exercise the indexed interpretation only; no external output was captured. Method ID semantics, non-indexed VID, component precision, timing, audio and palette changes remain unverified. No new-picture encoder or registered decoder is claimed.
+
+## Cydonia Paco (#1230)
+
+Rung 2/4: [NihAV game tool](https://nihav.org/game_tool.html) (GPL-3.0, oracle only), [MultimediaWiki](https://wiki.multimedia.cx/index.php/Cydonia_Paco), [reverse-engineering notes](https://codecs.multimedia.cx/2024/10/). See [packet layout and limitations](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/cydonia-paco-format.md). Synthetic packet-copy tests only; public samples and oracle not measured. No converted or vendored code.
