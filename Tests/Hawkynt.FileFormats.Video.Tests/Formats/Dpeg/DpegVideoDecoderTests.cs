@@ -47,7 +47,7 @@ public sealed class DpegVideoDecoderTests {
     var decoder = _Decoder();
     var indices = Enumerable.Range(0, 64).Select(i => (byte)i).ToArray();
     decoder.TryDecode(new(0, _Intra(indices), IsKeyFrame: true), out _);
-    byte[] coded = opcode == 0x40 ? [0x40, 0, 0, 0, 9, 63] : [0x80, 0, 0, 0, 0, 9, 62];
+    byte[] coded = opcode == 0x40 ? [0x40, 0, 0, 9, 63] : [0x80, 0, 0, 0, 9, 62];
     Assert.That(decoder.TryDecode(new(0, coded), out var image), Is.True);
     indices[0] = 9;
     Assert.That(image.PixelData.ToArray(), Is.EqualTo(_Rgb(indices)));

@@ -1,13 +1,19 @@
 # DPEG (.dpg) container
 
-Scope: packet-level handling of the Escal Software game video format, including the documented picture coding, not the Nintendo DS Moonshell DPG format.
+Scope: packet-level handling of the Escal Software game video format, including the documented version 3 picture coding, not the Nintendo DS Moonshell DPG format.
 
 ## Evidence
 
 - https://wiki.multimedia.cx/index.php/DPEG (revision 15639)
-- https://codecs.multimedia.cx/2022/09/ (reverse engineer's description)
+- https://codecs.multimedia.cx/2022/09/german-pegs/ (reverse engineer's description)
+- https://codecs.multimedia.cx/2025/07/ (July 24, 2025 follow-up identifying a distinct version 2)
 - https://nihav.org/game_tool.html (GPL-3.0 reference/oracle; source archive not
   retrieved; no executable comparison performed)
+
+The later reverse-engineering report identifies version 2 as a separate square-based
+picture codec. It does not publish its binary layout or a reliable version discriminator;
+version 2 is outside this implementation and cannot be identified reliably from the
+available header description. No compatibility claim is made for it.
 
 No compatible implementation or independently downloadable DPEG sample was
 located. These sources document the following structure, but not every field's
