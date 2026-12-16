@@ -261,6 +261,47 @@ public sealed class SanmVideoDecoderTests {
 
   [Test]
   [Category("Unit")]
+  public void AnimWithUnstatedDimensionsInfersCanvasFromFirstObject() {
+    var extra = new byte[1026];
+    extra[0] = 2;
+    var decoder = SanmVideoDecoder.Create(Stream(0, 0, extra));
+    Assert.That(decoder.TryDecode(new(0, Chunk("NPAL"u8, new byte[768])), out _), Is.False);
+    Assert.That(decoder.TryDecode(new(0, Fobj(3, 2, 2, [2, 0, 3, 7, 2, 0, 3, 9])), out var frame), Is.True);
+    Assert.That((frame.Width, frame.Height), Is.EqualTo((2, 2)));
+    Assert.That(frame.PixelData, Is.EqualTo(new byte[] { 7, 7, 9, 9 }));
+    Assert.That(decoder.TryDecode(new(0, Fobj(3, 3, 2, [2, 0, 5, 1, 2, 0, 5, 2])), out frame), Is.True);
+    Assert.That((frame.Width, frame.Height), Is.EqualTo((3, 2)));
+    Assert.That(frame.PixelData, Is.EqualTo(new byte[] { 1, 1, 1, 2, 2, 2 }));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void RebelAssaultUsesItsImplicitFullCanvas() {
+    var extra = new byte[1026];
+    extra[0] = 1;
+    var decoder = SanmVideoDecoder.Create(Stream(0, 0, extra));
+    Assert.That(decoder.TryDecode(new(0, Fobj(3, 2, 2, [2, 0, 3, 7, 2, 0, 3, 9])), out var frame), Is.True);
+    Assert.That((frame.Width, frame.Height), Is.EqualTo((384, 242)));
+    Assert.That(frame.PixelData.AsSpan(384, 2).ToArray(), Is.EqualTo(new byte[] { 9, 9 }));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void AnimStandardCanvasLocksAfterDiscovery() {
+    var extra = new byte[1026];
+    extra[0] = 2;
+    var decoder = SanmVideoDecoder.Create(Stream(0, 0, extra));
+    var payload = new byte[26 + 320 * 200];
+    payload.AsSpan(26).Fill(17);
+    Assert.That(decoder.TryDecode(new(0, Fobj(47, 320, 200, payload)), out var frame), Is.True);
+    Assert.That((frame.Width, frame.Height), Is.EqualTo((320, 200)));
+    Assert.That(frame.PixelData, Is.All.EqualTo((byte)17));
+    Assert.That(decoder.TryDecode(new(0, Fobj(3, 2, 2, [2, 0, 3, 7, 2, 0, 3, 9])), out frame), Is.True);
+    Assert.That((frame.Width, frame.Height), Is.EqualTo((320, 200)));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void TruncatedDataAndOversizedRunsAreRejected() {
     var decoder = SanmVideoDecoder.Create(Stream());
     Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, new byte[559]), out _));
