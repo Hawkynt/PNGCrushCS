@@ -111,35 +111,43 @@ public sealed class HvqmContainer : IVideoContainerReader<HvqmContainer> {
     var audioFormat = header[gop ? 62 : 44];
     MediaStreamInfo[] streams = [video];
     if (audioCount != 0) {
-      if (gop && header[63] != 0)
-        throw new NotSupportedException("HVQM4 multiple audio tracks are not supported.");
-      var channels = header[gop ? 60 : 45];
+      var profile = header[gop ? 60 : 45];
+      var bits = header[gop ? 61 : 46];
+      var tracks = gop ? header[63] + 1 : 1;
+      var standardIma = gop && profile == 2 && bits == 16 && audioFormat == 0;
+      if (tracks > 1 && !standardIma)
+        throw new NotSupportedException($"HVQM4 multiple audio tracks with profile {profile}, bits {bits} and flags 0x{audioFormat:X2} are not supported.");
+      // Nintendo AFC profiles use the profile byte rather than a literal channel count.
+      var channels = gop && profile is 4 or 5 ? 2 : profile;
       var sampleRate = _U32(header, gop ? 64 : 52);
       if (channels == 0 || sampleRate == 0 || sampleRate > int.MaxValue)
         throw new InvalidDataException("Invalid HVQM audio channel count or sample rate.");
 
-      var afc = gop && channels is 4 or 5 && header[61] == 0;
-      var (tag, name) = (gop, audioFormat, afc) switch {
-        (_, _, true) => ("AFC ", "HVQM4 Nintendo AFC"),
-        (true, 0, _) => ("H4AD", "HVQM4 IMA ADPCM"),
-        (true, 1, _) => ("H4PC", "HVQM4 PCM"),
-        (true, 4, _) => ("H4DP", "HVQM4 DPCM"),
-        (false, 0, _) => ("H2PC", "HVQM2 PCM"),
-        (false, 1, _) => ("H2AD", "HVQM2 IMA ADPCM"),
-        _ => ("HVQA", $"HVQM audio format 0x{audioFormat:X2}"),
+      var (tag, name) = (gop, profile, audioFormat) switch {
+        (true, 4, _) => ("AFC ", "HVQM4 Nintendo AFC"),
+        (true, 5, _) => ("AFC4", "HVQM4 Nintendo AFC 4X"),
+        (true, 2, 0) => ("H4AD", "HVQM4 IMA ADPCM"),
+        (true, 2, 1) => ("H4PC", "HVQM4 PCM"),
+        (true, 2, 4) => ("H4DP", "HVQM4 DPCM"),
+        (false, _, 0) => ("H2PC", "HVQM2 PCM"),
+        (false, _, 1) => ("H2AD", "HVQM2 IMA ADPCM"),
+        _ => ("HVQA", $"HVQM audio profile {profile}, format 0x{audioFormat:X2}"),
       };
-      streams = [video, new() {
-        Index = 1,
-        Kind = MediaStreamKind.Audio,
-        Codec = CodecTag.FromCharacters(tag),
-        CodecId = name,
-        Channels = afc ? 2 : channels,
-        SampleRate = (int)sampleRate,
-        BitsPerSample = header[gop ? 61 : 46],
-        TimeBase = new(1, sampleRate),
-        DeclaredFrameCount = audioCount,
-        CodecPrivateData = data.Slice(gop ? 60 : 44, 4),
-      }];
+      streams = new MediaStreamInfo[tracks + 1];
+      streams[0] = video;
+      for (var track = 1; track <= tracks; ++track)
+        streams[track] = new() {
+          Index = track,
+          Kind = MediaStreamKind.Audio,
+          Codec = CodecTag.FromCharacters(tag),
+          CodecId = name,
+          Channels = channels,
+          SampleRate = (int)sampleRate,
+          BitsPerSample = bits,
+          TimeBase = new(1, sampleRate),
+          DeclaredFrameCount = audioCount,
+          CodecPrivateData = data.Slice(gop ? 60 : 44, 4),
+        };
     }
 
     return new(data[..(int)declaredEnd], gop, (int)start, gop ? _U32(header, 24) : 0, videoCount, audioCount, audioFormat, streams);
@@ -203,7 +211,10 @@ public sealed class HvqmContainer : IVideoContainerReader<HvqmContainer> {
             if (container._streams.Length < 2)
               throw new InvalidDataException("HVQM audio record without an audio stream.");
             long? duration = null;
-            if (container._gopLayout && format != 0xff00 && container._audioFormat is 0 or 1 or 4) {
+            var audioStream = container._streams[1];
+            var standardIma = container._gopLayout && audioStream.CodecId == "HVQM4 IMA ADPCM" && audioStream.BitsPerSample == 16;
+            if (container._gopLayout && format != 0xff00 &&
+                audioStream.CodecId is "HVQM4 IMA ADPCM" or "HVQM4 PCM" or "HVQM4 DPCM") {
               if (body.Length < 4)
                 throw new InvalidDataException("Missing HVQM4 audio sample count.");
               duration = _U32(body.Span, 0);
@@ -218,8 +229,29 @@ public sealed class HvqmContainer : IVideoContainerReader<HvqmContainer> {
               audioClock += count;
             else
               audioClockKnown = false;
-            yield return new(1, body, duration.HasValue ? timestamp : null, duration.HasValue ? timestamp : null, duration,
-              container._gopLayout || format == 0, ContainerPrivateData: privateData);
+            var tracks = container._streams.Length - 1;
+            var key = container._gopLayout ? !standardIma || format != 2 : format == 0;
+            if (tracks == 1) {
+              yield return new(1, body, duration.HasValue ? timestamp : null, duration.HasValue ? timestamp : null, duration,
+                key, ContainerPrivateData: privateData);
+              break;
+            }
+
+            // The common count is followed by one complete contiguous segment per stereo track.
+            if (!standardIma || format is not (2 or 3) || duration is not { } samples)
+              throw new NotSupportedException($"HVQM4 multiple audio tracks with record format 0x{format:X4} are not supported.");
+            var trackBytes = samples + (format == 3 ? 6 : 0);
+            if (samples == 0 || trackBytes * tracks != body.Length - 4L)
+              throw new InvalidDataException("HVQM4 audio track partition does not match the sample count.");
+
+            for (var track = 0; track < tracks; ++track) {
+              // Preserve the single-track packet contract including the shared count. Allocation
+              // is bounded by the validated body size, with only four duplicated bytes per track.
+              var packet = new byte[4 + (int)trackBytes];
+              body.Span[..4].CopyTo(packet);
+              body.Span.Slice(4 + track * (int)trackBytes, (int)trackBytes).CopyTo(packet.AsSpan(4));
+              yield return new(track + 1, packet, timestamp, timestamp, duration, key, ContainerPrivateData: privateData);
+            }
             break;
 
           default:
