@@ -62,6 +62,8 @@ public sealed class VideoServiceTests {
     });
     var packets = new List<CodedPacket>();
     var expected = new List<byte[]>();
+    int[] delays = [2, 3, 4, 3, 3];
+    long timestamp = 0;
     for (var i = 0; i < 5; ++i) {
       var picture = new RawImage {
         Width = 17, Height = 3, Format = PixelFormat.Indexed8,
@@ -69,7 +71,9 @@ public sealed class VideoServiceTests {
         Palette = [0, 0, 0, (byte)(i >= 3 ? 130 : 255), 65, 4], PaletteCount = 2,
       };
       expected.Add(picture.ToRgb24());
-      Assert.That(encoder.TryEncode(picture, i * 3, out var packet), Is.True);
+      Assert.That(encoder.TryEncode(picture, timestamp, out var packet), Is.True);
+      packet = packet with { Duration = delays[i] };
+      timestamp += delays[i];
       // The second and third intra frames inherit the first palette, as in native files.
       if (i is 1 or 2 or 4)
         packet = packet with { Data = packet.Data[769..] };
@@ -81,6 +85,10 @@ public sealed class VideoServiceTests {
     var opened = VideoService.Open(source);
     Assert.That(opened, Is.Not.Null);
     Assert.That(opened!.FrameCount, Is.EqualTo(5));
+    Assert.That(opened.UsesVariableFrameDelays, Is.True);
+    Assert.That(opened.FrameDelayMilliseconds(0), Is.EqualTo(33));
+    Assert.That(opened.FrameDelayMilliseconds(1), Is.EqualTo(50));
+    Assert.That(opened.FrameDelayMilliseconds(2), Is.EqualTo(67));
     Assert.That(opened.Frame(4)!.ToRgb24(), Is.EqualTo(expected[4]));
     Assert.That(opened.Frame(2)!.ToRgb24(), Is.EqualTo(expected[2]));
     Assert.That(opened.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
@@ -90,6 +98,8 @@ public sealed class VideoServiceTests {
     var result = VideoService.Convert(source, container, null, saved, overwrite: false);
     Assert.That(result.Succeeded, Is.True, result.Message);
     Assert.That(_Frames(saved), Is.EqualTo(expected));
+    Assert.That(VideoFormatRegistry.ReadPackets(File.ReadAllBytes(saved.FullName)).Select(p => p.Duration),
+      Is.EqualTo(delays.Select(d => (long)d)));
 
     var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
     result = VideoService.Convert(source, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), avi, overwrite: false);
