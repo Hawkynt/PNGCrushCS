@@ -15,8 +15,8 @@ public sealed class SwfContainerTests {
   private static byte[] _Movie() {
     byte[] body = [
       0x08, 0, 0, 25, 2, 0,
-      0x08, 0x0F, 7, 0, 2, 0, 16, 0, 8, 0, 0, 2,
-      0x08, 0x0F, 9, 0, 1, 0, 32, 0, 16, 0, 0, 3,
+      0x0A, 0x0F, 7, 0, 2, 0, 16, 0, 8, 0, 0, 2,
+      0x0A, 0x0F, 9, 0, 1, 0, 32, 0, 16, 0, 0, 3,
       0x46, 0x0F, 7, 0, 0, 0, 0x12, 0x34,
       0x40, 0,
       0x45, 0x0F, 9, 0, 1, 0, 0x56,
@@ -64,7 +64,7 @@ public sealed class SwfContainerTests {
   [Category("Unit")]
   public void LzmaBodyMatchesUncompressedMovie() {
     // Python liblzma FORMAT_RAW, LZMA1 dictionary 4096, lc=3, lp=0, pb=2.
-    var file = Convert.FromHexString("5A57530D3B000000330000005D0010000000040030CD4A6634D5B3409BD3358F2546CB2C7A9F22DB0A45966DF8AE56F871B856FD1B519E05C75CB1D2767D3BFFD8ED8000");
+    var file = Convert.FromHexString("5A57530D3B000000380000005D0010000000040030CD4A663683D984CF5CD2963249BAC7E7642642CB85D0B19AE7332A8FAE2850267A52A2DF1C01F43CA0DEFFDD6A7000");
     var expected = SwfContainer.ReadPackets(SwfContainer.FromBytes(_Movie())).ToArray();
     var actual = SwfContainer.ReadPackets(SwfContainer.FromBytes(file)).ToArray();
     Assert.That(actual.Select(p => p.Data.ToArray()), Is.EqualTo(expected.Select(p => p.Data.ToArray())));
