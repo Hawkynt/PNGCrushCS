@@ -33,11 +33,20 @@ Given an INTR or ENDG archive with multiple named FLICs and another resource, wh
 
 References: [Exult technical notes](https://github.com/exult/exult/blob/master/docs/u7tech.txt), [Exult FLIC loader](https://github.com/exult/exult/blob/master/flic/playfli.cc), [Exult IFF reader](https://github.com/exult/exult/blob/master/files/IFF.cc). GPL-2.0-or-later implementation, rung 2 behavioural evidence only; no translated code.
 
+## Alien Virus ANI (3333)
+
+The NihAV author's December 2025 investigation describes this as an ordinary FLI with a changed tag and subchunk length discrepancies of one byte in either direction. The issue identifies the tag as 0x3333 at offset 4. Interpret the remaining header and outer frame boundaries as standard FLI; use the existing FLIC reader and its codec. This is an evidence-limited interpretation, not verified against a game sample.
+
+For each frame, prefer a completely consistent standard subchunk layout (declared subchunk count and exact exhaustion of the outer frame payload). Otherwise, search for layouts in which each subchunk's actual length is its stored length, one less or one more, at least six bytes, and all subchunks exactly fill the frame. Only a unique layout may be normalized. If no layout exists, multiple layouts exist, or the search exceeds 65536 states, refuse the frame with InvalidDataException. Rewrite only the subchunk length fields and leave their types and contents unchanged. This bounded recovery rule is an independent inference from the published discrepancy, not an asserted reproduction of NihAV's correction algorithm. Unknown chunks are not interpreted by the container.
+
+Given a 3333 animation with valid standard chunks or a uniquely recoverable one-byte size discrepancy, when demuxed, then the ordinary FLIC payload and local timing are returned. Given malformed, ambiguous or truncated data, when the affected frame is reached, then reject it without dropping preceding complete packets. No game-specific writer is registered.
+
+Reference: [NihAV author's FLIC variants investigation](https://codecs.multimedia.cx/2025/12/na_game_tool-more-flicy-formats/), December 27, 2025 (rung 4 published reverse-engineering description; unavailable rung 2 source). Standard FLI framing is reused from the repository. Real samples, exact timing and recovery equivalence with na_game_tool remain unverified.
+
 ## Remaining variants (not supported by this specification revision)
 
 | Variant | Established facts | Missing evidence |
 | --- | --- | --- |
-| Alien Virus ANI | 3333 header tag, FLI-like data, irregular subchunk lengths | exact correction rules and timing |
 | Bureau 13 | FLI headers and chunks interspersed with PCM, possible geometry changes | record headers, audio parameters, segment timing |
 | Hammer of the Gods C13 | LZSS-compressed FLI | exact LZSS framing and history rules |
 | Conquest Earth FLH | AF43/1234, 15/16-bit video, RNC-compressed frames and audio | packet layout, RNC variant, colour and audio timing |
