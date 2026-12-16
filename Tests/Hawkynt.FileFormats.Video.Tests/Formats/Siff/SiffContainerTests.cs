@@ -1,6 +1,7 @@
 using System;
 using System.Buffers.Binary;
 using System.IO;
+using System.Diagnostics;
 using System.Linq;
 using FileFormat.Core;
 using FileFormat.Siff;
@@ -208,6 +209,36 @@ public sealed class SiffContainerTests {
     Assert.That(paths, Is.Not.Empty, "No indexed VB samples found.");
     foreach (var path in paths)
       _ComparePictures(path);
+  }
+
+  [Test]
+  [Category("ExternalTool")]
+  public void SoundPacketsMatchFfmpegUnsignedPcm() {
+    FFmpegOracle.RequireAvailable();
+    byte[] samples = [0, 1, 127, 128, 254, 255];
+    var bytes = _File("SOUNSHDR"u8, [6, 0, 0, 0, 0x40, 0x1F, 8, 0], samples);
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".son");
+    var output = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".pcm");
+    try {
+      File.WriteAllBytes(path, bytes);
+      var start = new ProcessStartInfo(FFmpegOracle.ExecutablePath!) {
+        RedirectStandardError = true, UseShellExecute = false,
+      };
+      foreach (var arg in new[] { "-v", "error", "-y", "-i", path, "-map", "0:a:0", "-c:a", "pcm_u8", "-f", "u8", output })
+        start.ArgumentList.Add(arg);
+      using var process = Process.Start(start)!;
+      var diagnostics = process.StandardError.ReadToEndAsync();
+      if (!process.WaitForExit(30000)) {
+        process.Kill(entireProcessTree: true);
+        Assert.Fail("FFmpeg audio comparison timed out.");
+      }
+      Assert.That(process.ExitCode, Is.Zero, diagnostics.GetAwaiter().GetResult());
+      var packets = SiffContainer.ReadPackets(SiffContainer.FromBytes(bytes));
+      Assert.That(packets.SelectMany(p => p.Data.ToArray()).ToArray(), Is.EqualTo(File.ReadAllBytes(output)));
+    } finally {
+      File.Delete(path);
+      File.Delete(output);
+    }
   }
 
   private static void _ComparePictures(string path) {
