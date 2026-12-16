@@ -59,6 +59,12 @@ public sealed class LfdContainer : IVideoContainerReader<LfdContainer> {
     return _Open(data);
   }
 
+  /// <summary>Opens a resource-only companion archive, such as JEDISFX.LFD, without film probing.</summary>
+  public static LfdContainer OpenCompanion(byte[] data) {
+    ArgumentNullException.ThrowIfNull(data);
+    return _Open(data, requireFilm: false);
+  }
+
   public static LfdContainer FromFile(FileInfo file) {
     ArgumentNullException.ThrowIfNull(file);
     return FromBytes(File.ReadAllBytes(file.FullName));
@@ -98,7 +104,7 @@ public sealed class LfdContainer : IVideoContainerReader<LfdContainer> {
     return new(index, this._data.Slice(resource.Offset, resource.Length));
   }
 
-  private static LfdContainer _Open(ReadOnlyMemory<byte> data) {
+  private static LfdContainer _Open(ReadOnlyMemory<byte> data, bool requireFilm = true) {
     var bytes = data.Span;
     if (bytes.Length < _HEADER_SIZE || !bytes.StartsWith("RMAP"u8))
       throw new InvalidDataException("An LFD archive must start with an RMAP header.");
@@ -145,7 +151,7 @@ public sealed class LfdContainer : IVideoContainerReader<LfdContainer> {
     if (at != bytes.Length)
       throw new InvalidDataException("The LFD archive has unlisted trailing bytes.");
 
-    if (!containsFilm)
+    if (requireFilm && !containsFilm)
       throw new InvalidDataException("The LFD archive contains no FILM resource.");
 
     return new(data, resources, streams);
