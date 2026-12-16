@@ -2217,6 +2217,115 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  [Test]
+  [Category("ExternalTool")]
+  public void Ca2FixtureWriterCanBeReadByNihavWithoutGameSamples() {
+    var executable = Environment.GetEnvironmentVariable("NA_GAME_TOOL");
+    if (string.IsNullOrWhiteSpace(executable)) {
+      Assert.Inconclusive("Set NA_GAME_TOOL to the NihAV executable; no game sample is required.");
+      return;
+    }
+
+    var directory = Directory.CreateTempSubdirectory("ca2-fixture");
+    try {
+      var sample = Path.Combine(directory.FullName, "fixture.ca2");
+      // Provisional little-endian fixture, generated from the documented mode-0 runs.
+      // An oracle refusal is a test failure, not a reason to silently accept another layout.
+      File.WriteAllBytes(sample, Formats.Ca2.Ca2VideoDecoderTests.BuildFixture(bigEndian: false));
+      _VerifyCa2Sample(executable, sample);
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
+  [Test]
+  [Category("ExternalTool")]
+  public void Ca2PacketCopyCanBeReadByNihavWhenSampleIsAvailable() {
+    var executable = Environment.GetEnvironmentVariable("NA_GAME_TOOL");
+    var sample = Environment.GetEnvironmentVariable("CA2_SAMPLE");
+    if (string.IsNullOrWhiteSpace(executable) || string.IsNullOrWhiteSpace(sample)) {
+      Assert.Inconclusive("Set NA_GAME_TOOL to the NihAV executable and CA2_SAMPLE to a real Microcosm CA2 file or sample directory.");
+      return;
+    }
+
+    var samples = Directory.Exists(sample)
+      ? Directory.EnumerateFiles(sample).Where(f => string.Equals(Path.GetExtension(f), ".ca2", StringComparison.OrdinalIgnoreCase)).OrderBy(f => f, StringComparer.Ordinal).ToArray()
+      : new[] { sample };
+    Assert.That(samples, Is.Not.Empty, "No CA2 samples found.");
+    foreach (var path in samples)
+      _VerifyCa2Sample(executable, path);
+  }
+
+  private static void _VerifyCa2Sample(string executable, string sample) {
+    var source = File.ReadAllBytes(sample);
+    var container = FileFormat.Ca2.Ca2Container.FromBytes(source);
+    var packets = FileFormat.Ca2.Ca2Container.ReadPackets(container).ToArray();
+    var remux = VideoIO.Mux<FileFormat.Ca2.Ca2Writer>(
+      FileFormat.Ca2.Ca2Container.Streams(container), packets, FileFormat.Ca2.Ca2Container.Metadata(container));
+    Assert.That(remux, Is.EqualTo(source), "Packet copy must preserve the native CA2 file exactly.");
+
+    var directory = Directory.CreateTempSubdirectory("ca2-oracle");
+    try {
+      var input = Path.Combine(directory.FullName, "source.ca2");
+      var copy = Path.Combine(directory.FullName, "copy.ca2");
+      var originalAvi = Path.Combine(directory.FullName, "source.avi");
+      var copiedAvi = Path.Combine(directory.FullName, "copy.avi");
+      File.WriteAllBytes(input, source);
+      File.WriteAllBytes(copy, remux);
+      _RunNihav(executable, input, originalAvi);
+      _RunNihav(executable, copy, copiedAvi);
+
+      var original = File.ReadAllBytes(originalAvi);
+      var written = File.ReadAllBytes(copiedAvi);
+      var video = VideoFormatRegistry.ReadStreams(original).Single(s => s.Kind == MediaStreamKind.Video);
+      var otherVideo = VideoFormatRegistry.ReadStreams(written).Single(s => s.Kind == MediaStreamKind.Video);
+      var originalPictures = VideoFormatRegistry.ReadPackets(original, video.Index).ToArray();
+      var copiedPictures = VideoFormatRegistry.ReadPackets(written, otherVideo.Index).ToArray();
+      Assert.Multiple(() => {
+        Assert.That(video.Width, Is.EqualTo(320));
+        Assert.That(video.Height, Is.EqualTo(200));
+        Assert.That(otherVideo.Width, Is.EqualTo(video.Width));
+        Assert.That(otherVideo.Height, Is.EqualTo(video.Height));
+        Assert.That(originalPictures, Has.Length.EqualTo(packets.Length));
+        Assert.That(copiedPictures.Select(p => p.Data.ToArray()), Is.EqualTo(originalPictures.Select(p => p.Data.ToArray())));
+      });
+
+      // Compare RGB24 against NihAV's independent decode, one picture at a time.
+      var stream = FileFormat.Ca2.Ca2Container.Streams(container).Single();
+      using var decoded = VideoIO.Decode<FileFormat.Codecs.Ca2VideoDecoder>(packets, stream).GetEnumerator();
+      using var expected = VideoFormatRegistry.DecodeFrames(original, video.Index).GetEnumerator();
+      var frame = 0;
+      while (expected.MoveNext()) {
+        Assert.That(decoded.MoveNext(), Is.True, $"{sample}: missing frame {frame}");
+        Assert.That(decoded.Current.Image.Width, Is.EqualTo(expected.Current.Image.Width));
+        Assert.That(decoded.Current.Image.Height, Is.EqualTo(expected.Current.Image.Height));
+        Assert.That(decoded.Current.Image.ToRgb24(), Is.EqualTo(expected.Current.Image.ToRgb24()), $"{sample}: RGB24 frame {frame}");
+        ++frame;
+      }
+      Assert.That(decoded.MoveNext(), Is.False, $"{sample}: extra decoded frame");
+      Assert.That(frame, Is.EqualTo(packets.Length), $"{sample}: number of decoded pictures");
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
+  private static void _RunNihav(string executable, string input, string output) {
+    var start = new System.Diagnostics.ProcessStartInfo(executable) { UseShellExecute = false };
+    start.ArgumentList.Add("-f");
+    start.ArgumentList.Add("ca2");
+    start.ArgumentList.Add(input);
+    start.ArgumentList.Add(output);
+    using var process = System.Diagnostics.Process.Start(start)
+      ?? throw new InvalidOperationException("Could not start NihAV game tool.");
+    if (!process.WaitForExit(60_000)) {
+      process.Kill(entireProcessTree: true);
+      process.WaitForExit();
+      Assert.Fail("NihAV game tool timed out.");
+    }
+    Assert.That(process.ExitCode, Is.Zero, "NihAV must accept the CA2 file.");
+    Assert.That(File.Exists(output), Is.True, "NihAV must produce AVI output.");
+  }
+
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
   [TestCase(8, 3, "bayer_gbrg8")]

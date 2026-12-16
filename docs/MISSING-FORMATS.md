@@ -851,7 +851,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Maelstrom ANM | Container | `.anm` | demux + mux | missing | low | [#1316](https://github.com/Hawkynt/PNGCrushCS/issues/1316) |
 | Magic Lantern DIFF (Amiga) | Container | `.diff` | complete demux / decode | partial (opaque chunks) | low | [#1317](https://github.com/Hawkynt/PNGCrushCS/issues/1317) |
 | Makh-Shevet SMA | Container | `.sma` | pixel decoding / real-file validation (read-only demux present) | partial | low | [#1318](https://github.com/Hawkynt/PNGCrushCS/issues/1318) |
-| Microcosm CA2 | Container | `.ca2` | demux + mux | missing | low | [#1321](https://github.com/Hawkynt/PNGCrushCS/issues/1321) |
+| Microcosm CA2 | Container | `.ca2` | demux + mux | partial | low | [#1321](https://github.com/Hawkynt/PNGCrushCS/issues/1321) |
 | Microids GRN | Container | `.grn` | demux + mux | missing | low | [#1322](https://github.com/Hawkynt/PNGCrushCS/issues/1322) |
 | Microsoft Xbox XMV | Container | `.xmv` | demux + mux | missing | low | [#1323](https://github.com/Hawkynt/PNGCrushCS/issues/1323) |
 | Midnight Raiders JOE/CMD (Sega CD) | Container | `.joe`, `.cmd` | demux + mux | missing | low | [#1324](https://github.com/Hawkynt/PNGCrushCS/issues/1324) |
