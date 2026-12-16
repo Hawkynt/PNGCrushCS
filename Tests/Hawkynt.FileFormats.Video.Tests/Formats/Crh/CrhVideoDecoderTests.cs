@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using FileFormat.Codecs;
 using FileFormat.Core;
+using FileFormat.Crh;
 
 namespace Hawkynt.FileFormats.Video.Tests.Formats.Crh;
 
@@ -38,6 +39,35 @@ public sealed class CrhVideoDecoderTests {
     Assert.Throws<NotSupportedException>(() => decoder.TryDecode(new(0, _Frame(200, 3, false)), out _));
     Assert.That(decoder.TryDecode(new(0, _Frame(200, 0, true)), out var recovered), Is.True);
     Assert.That(recovered.PixelData, Is.EqualTo(original.PixelData));
+  }
+
+  [TestCase(200)]
+  [TestCase(240)]
+  [Category("Unit")]
+  public void ContainerIdentifiesIntraAndPredictedFramesWithInclusiveTileLength(int height) {
+    var header = new byte[54];
+    BinaryPrimitives.WriteUInt16LittleEndian(header, 1);
+    BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(2), 15000);
+    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(16), 1);
+    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(26), 16);
+    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(50), 2);
+    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(52), 15);
+    using var file = new MemoryStream();
+    file.Write(header);
+    foreach (var predicted in new[] { false, true }) {
+      var frame = _Frame(height, 0, predicted);
+      var tileLength = height == 200 ? 362 : 434;
+      BinaryPrimitives.WriteInt32LittleEndian(frame.AsSpan(frame.Length - tileLength - 4), tileLength + 4);
+      file.Write(new byte[1002]);
+      file.Write(frame);
+    }
+    var bytes = file.ToArray();
+    var container = CrhContainer.FromBytes(bytes);
+    var streams = CrhContainer.Streams(container);
+    var packets = CrhContainer.ReadPackets(container).ToArray();
+    Assert.That(streams[0].ContainerPrivateData.ToArray(), Is.EqualTo(header.AsSpan(50, 4).ToArray()));
+    Assert.That(packets.Where(p => p.StreamIndex == 0).Select(p => p.IsKeyFrame), Is.EqualTo(new[] { true, false }));
+    Assert.That(VideoIO.Mux<CrhWriter>(streams, packets), Is.EqualTo(bytes));
   }
 
   private static byte[] _Frame(int height, int mode, bool predicted) {
