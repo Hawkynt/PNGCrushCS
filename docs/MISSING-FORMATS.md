@@ -851,7 +851,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Jack Orlando AVX | Container | `.avx` | demux + mux | partial (single FLX packet walk; audio split, decoding and oracle pending) | low | [#1296](https://github.com/Hawkynt/PNGCrushCS/issues/1296) |
 | Jazz Jackrabbit 2 cutscene (J2V) | Container | `.j2v` | real-file/oracle conformance | partial | low | [#1298](https://github.com/Hawkynt/PNGCrushCS/issues/1298) |
 | JAM video | Container | `.jam` | demux + mux | partial | low | [#1297](https://github.com/Hawkynt/PNGCrushCS/issues/1297) |
-| Kalisto CRH (Dark Earth, Nightmare Creatures) | Container | `crh-de`, `crh-nc` | demux + mux | missing | low | [#1299](https://github.com/Hawkynt/PNGCrushCS/issues/1299) |
+| Kalisto CRH (Dark Earth, Nightmare Creatures) | Container | `crh-de`, `crh-nc` | demux + mux | partial (demux, packet-copy mux and documented decode; real-file oracle pending) | low | [#1299](https://github.com/Hawkynt/PNGCrushCS/issues/1299) |
 | Kheops Studio Video (KSV) | Container | `.ksv` | demux + mux | missing | low | [#1302](https://github.com/Hawkynt/PNGCrushCS/issues/1302) |
 | Klondike Moon VID/SEQ/SFX | Container | `.vid` | demux + mux | missing | low | [#1303](https://github.com/Hawkynt/PNGCrushCS/issues/1303) |
 | Knowledge Adventure MOV v2/v3 (Space Adventure) | Container | `.mov`, `.mv0`, `.mv1`, `.mv3`, `.mv4`, `.mv5` | demux + mux | missing | low | [#1304](https://github.com/Hawkynt/PNGCrushCS/issues/1304) |
