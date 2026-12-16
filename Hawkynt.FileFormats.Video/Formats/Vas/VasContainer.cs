@@ -81,7 +81,44 @@ public sealed class VasContainer : IVideoContainerReader<VasContainer> {
 
   public static VasContainer FromFile(FileInfo file) {
     ArgumentNullException.ThrowIfNull(file);
-    return FromBytes(File.ReadAllBytes(file.FullName));
+    return FromBytes(ReadSelfContained(file));
+  }
+
+  /// <summary>Resolves an exact same-stem .256 companion, if present, for mode-zero files.</summary>
+  public static byte[] ReadSelfContained(FileInfo file) {
+    ArgumentNullException.ThrowIfNull(file);
+    var data = File.ReadAllBytes(file.FullName);
+    if (data.Length < _HEADER_SIZE || BinaryPrimitives.ReadUInt16LittleEndian(data) != 0)
+      return data;
+
+    var sidecar = Path.ChangeExtension(file.FullName, ".256");
+    return File.Exists(sidecar) ? WithExternalPalette(data, File.ReadAllBytes(sidecar)) : data;
+  }
+
+  /// <summary>Creates a self-contained representation of a mode-zero file with a caller-selected palette.</summary>
+  public static byte[] WithExternalPalette(byte[] data, ReadOnlySpan<byte> palette) {
+    ArgumentNullException.ThrowIfNull(data);
+    var container = FromBytes(data);
+    if (BinaryPrimitives.ReadUInt16LittleEndian(data) != 0)
+      throw new InvalidDataException("VAS already has an embedded palette.");
+    if (palette.Length != _PALETTE_SIZE)
+      throw new InvalidDataException("VAS external .256 palette must contain exactly 768 bytes.");
+    if (data.Length > int.MaxValue - _PALETTE_SIZE)
+      throw new InvalidDataException("VAS with its palette exceeds the supported file size.");
+
+    var at = _HEADER_SIZE + container._offsets.Length * sizeof(uint);
+    var result = new byte[data.Length + _PALETTE_SIZE];
+    data.AsSpan(0, at).CopyTo(result);
+    palette.CopyTo(result.AsSpan(at));
+    data.AsSpan(at).CopyTo(result.AsSpan(at + _PALETTE_SIZE));
+    BinaryPrimitives.WriteUInt16LittleEndian(result, 1);
+    for (var i = 0; i < container._offsets.Length; ++i) {
+      var offset = container._offsets[i];
+      if (offset > uint.MaxValue - _PALETTE_SIZE)
+        throw new InvalidDataException("VAS frame offset overflows after inserting the palette.");
+      BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(_HEADER_SIZE + i * sizeof(uint)), offset + _PALETTE_SIZE);
+    }
+    return result;
   }
 
   public static IReadOnlyList<MediaStreamInfo> Streams(VasContainer container) {
@@ -99,7 +136,8 @@ public sealed class VasContainer : IVideoContainerReader<VasContainer> {
       if (end > data.Length || end - start < _MIN_FRAME_SIZE)
         throw new InvalidDataException($"VAS frame {i} has a truncated or out-of-range packet window.");
 
-      yield return new(StreamIndex: 0, Data: data.Slice((int)start, (int)(end - start)));
+      var packet = data.Slice((int)start, (int)(end - start));
+      yield return new(StreamIndex: 0, Data: packet, IsKeyFrame: VasFrameLayout.IsIntra(packet.Span));
     }
   }
 
