@@ -880,6 +880,18 @@ public sealed class VideoServiceTests {
     Assert.That(File.ReadAllBytes(output.FullName), Is.EqualTo(bytes));
   }
 
+  [TestCase("GUCF")]
+  [TestCase("STDY")]
+  [TestCase("LOCK")]
+  public void CfastIsRecognisedButNotOfferedAsAWriteTarget(string signature) {
+    var header = System.Text.Encoding.ASCII.GetBytes(signature);
+    Assert.Multiple(() => {
+      Assert.That(VideoService.Extensions.Contains(".cft"), Is.True);
+      Assert.That(VideoService.HasVideoHeader(header), Is.True);
+      Assert.That(VideoService.WritableContainers.Any(entry => entry.Format == VideoFormat.Cfast), Is.False);
+    });
+  }
+
   [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
