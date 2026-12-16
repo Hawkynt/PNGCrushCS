@@ -1,0 +1,99 @@
+using System;
+using System.Buffers.Binary;
+using System.IO;
+using System.Linq;
+using FileFormat.Core;
+using FileFormat.Mgif;
+
+namespace Hawkynt.FileFormats.Video.Tests.Formats.Mgif;
+
+[TestFixture]
+public sealed class MgifContainerTests {
+
+  private static byte[] _Chunk(byte type, byte[] data) {
+    var result = new byte[4 + data.Length];
+    BinaryPrimitives.WriteUInt32LittleEndian(result, ((uint)data.Length << 8) | type);
+    data.CopyTo(result, 4);
+    return result;
+  }
+
+  private static byte[] _Block(params byte[][] chunks) => _Chunk((byte)chunks.Length, chunks.SelectMany(c => c).ToArray());
+
+  private static byte[] _File(params byte[][] blocks) {
+    var header = new byte[595];
+    "MGIF97"u8.CopyTo(header);
+    header[6] = 26;
+    header[8] = 1;
+    BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(9), blocks.Length);
+    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(13), 2);
+    BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(15), 22050);
+    header[594] = 123;
+    return header.Concat(blocks.SelectMany(b => b)).ToArray();
+  }
+
+  private static byte[] _Palette() {
+    var palette = new byte[512];
+    BinaryPrimitives.WriteUInt16LittleEndian(palette.AsSpan(2), 0x7C00);
+    return palette;
+  }
+
+  private static byte[] _Lzw(params int[] codes) {
+    var bytes = new byte[(codes.Length * 9 + 7) / 8];
+    for (var i = 0; i < codes.Length; ++i)
+      for (var bit = 0; bit < 9; ++bit)
+        if ((codes[i] & (1 << bit)) != 0)
+          bytes[(i * 9 + bit) / 8] |= (byte)(1 << ((i * 9 + bit) % 8));
+    return bytes;
+  }
+
+  [Test]
+  public void RawPaletteAndOpaqueChunks_AreDecodedAndRemuxed() {
+    var pixels = new byte[57600];
+    Array.Fill(pixels, (byte)1);
+    var file = _File(_Block(_Chunk(3, _Palette()), _Chunk(6, pixels), _Chunk(4, [1, 2, 3, 4]), _Chunk(5, [1, 0, 65, 0]), _Chunk(99, [42])),
+      _Block(_Chunk(2, _Lzw(3, 253, 0, 0, 253, 0, 244, 257))));
+    Assert.That(MgifContainer.MatchesSignature(file), Is.True);
+    Assert.That(VideoFormatRegistry.Detect(file), Is.EqualTo(VideoFormat.Mgif));
+    var container = MgifContainer.FromBytes(file);
+    var streams = MgifContainer.Streams(container);
+    var packets = MgifContainer.ReadPackets(container).ToArray();
+    Assert.That(streams, Has.Count.EqualTo(2));
+    Assert.That(packets.Select(p => p.StreamIndex), Is.EqualTo(new[] { 0, 1, 0 }));
+    Assert.That(packets[0].IsKeyFrame, Is.True);
+    Assert.That(packets[2].IsKeyFrame, Is.False);
+    Assert.That(packets[2].PresentationTimestamp, Is.EqualTo(1));
+    Assert.That(VideoIO.Mux<MgifWriter>(streams, packets), Is.EqualTo(file));
+    var decoder = FileFormat.Codecs.MgifVideoDecoder.Create(streams[0]);
+    Assert.That(decoder.TryDecode(packets[0], out var frame), Is.True);
+    Assert.That(frame.ToRgb24().Take(3), Is.EqualTo(new byte[] { 255, 0, 0 }));
+    file[0] ^= 1;
+    Assert.That(MgifContainer.MatchesSignature(file), Is.Null);
+  }
+
+  [Test]
+  public void TruncatedBlock_LeavesEarlierPacketsAvailable() {
+    var file = _File(_Block(), _Block(_Chunk(6, new byte[57600])));
+    var container = MgifContainer.FromBytes(file[..^1]);
+    using var packets = MgifContainer.ReadPackets(container).GetEnumerator();
+    Assert.That(packets.MoveNext(), Is.True);
+    Assert.That(() => packets.MoveNext(), Throws.TypeOf<InvalidDataException>());
+  }
+
+  [Test]
+  public void DeltaLzw_UsesCurrentPaletteWithoutRecoloringOldPixels() {
+    var pixels = new byte[57600];
+    Array.Fill(pixels, (byte)1);
+    var palette = _Palette();
+    BinaryPrimitives.WriteUInt16LittleEndian(palette.AsSpan(2), 0x03E0);
+    // Expanded delta: offset 5, skip 0, copy 1, end row + 63, +63, +51, pixels 1,1.
+    byte[] delta = [5, 0, 0, 0, 0, 1, 255, 255, 243, 1, 1];
+    var codes = delta.Select((v, i) => (int)(byte)(v - (i == 0 ? 0 : delta[i - 1]))).Append(257).ToArray();
+    var container = MgifContainer.FromBytes(_File(_Block(_Chunk(3, _Palette()), _Chunk(6, pixels)),
+      _Block(_Chunk(3, palette), _Chunk(2, _Lzw(codes)))));
+    var decoder = FileFormat.Codecs.MgifVideoDecoder.Create(MgifContainer.Streams(container)[0]);
+    var packets = MgifContainer.ReadPackets(container).ToArray();
+    Assert.That(decoder.TryDecode(packets[0], out _), Is.True);
+    Assert.That(decoder.TryDecode(packets[1], out var frame), Is.True);
+    Assert.That(frame.ToRgb24().Take(9), Is.EqualTo(new byte[] { 0, 255, 0, 0, 255, 0, 255, 0, 0 }));
+  }
+}
