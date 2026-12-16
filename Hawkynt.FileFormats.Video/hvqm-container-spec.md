@@ -23,3 +23,5 @@ Given either supported HVQM4 version and interleaved records, when enumerated, t
 * [H4M layout](https://wiki.multimedia.cx/index.php/H4M), [librempeg HVQM4 demuxer](https://github.com/librempeg/librempeg/blob/master/libavformat/hvqm4dec.c) (current header GPL-3.0-or-later), [Kaitai layout and reported retail-file validation](https://github.com/quatric/Wii-Kaitai/blob/main/media/hvqm4.ksy): facts only, no copied implementation.
 * [FFmpeg HVQM4 demux proposal](https://ffmpeg.org/pipermail/ffmpeg-devel/2022-February/292966.html) is another reference; no current upstream demuxer was found at the expected source path.
 * Constructed fixtures test packet framing, not decoded pixels or audio. No real sample or independently executed oracle is claimed.
+
+Additional evidence: [vgmstream HVQM4 metadata](https://github.com/vgmstream/vgmstream/blob/master/src/meta/hvqm4.c) and [block layout](https://github.com/vgmstream/vgmstream/blob/master/src/layout/blocked_hvqm4.c) establish the IMA sample-count field and identify Nintendo AFC records (format 0xFF00); those are preserved opaque, without inferred sample timing. No AFC decoder or multitrack splitter is claimed.
