@@ -244,6 +244,9 @@ public enum ConformanceOracle {
   /// <summary>librempeg's DNxUncompressed decoder, run through the small harness committed beside
   /// the DNxUncompressed tests; the installed FFmpeg lists the codec without a decoder.</summary>
   Librempeg,
+
+  /// <summary>yt-dlp's native Adobe HDS (F4M) downloader, exercised with local manifests.</summary>
+  YtDlp,
 }
 
 /// <summary>Display names and home pages for <see cref="ConformanceOracle"/>.</summary>
@@ -333,6 +336,7 @@ public static class ConformanceOracles {
     ConformanceOracle.FontTools => "fontTools",
     ConformanceOracle.Basisu => "basisu",
     ConformanceOracle.Librempeg => "librempeg",
+    ConformanceOracle.YtDlp => "yt-dlp",
     _ => oracle.ToString(),
   };
 
@@ -416,6 +420,7 @@ public static class ConformanceOracles {
     ConformanceOracle.FontTools => "https://github.com/fonttools/fonttools",
     ConformanceOracle.Basisu => "https://github.com/BinomialLLC/basis_universal",
     ConformanceOracle.Librempeg => "https://github.com/librempeg/librempeg",
+    ConformanceOracle.YtDlp => "https://github.com/yt-dlp/yt-dlp",
     _ => null,
   };
 }

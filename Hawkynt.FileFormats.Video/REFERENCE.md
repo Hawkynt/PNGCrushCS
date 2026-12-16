@@ -6461,6 +6461,7 @@ A tool from outside this repository used as an independent conformance oracle.
 | `FontTools` | `75` | fontTools, the Python font library, reading sfnt, CFF, CFF2 and glyf outlines. |
 | `Basisu` | `76` | Binomial's Basis Universal command-line codec, `basisu`. |
 | `Librempeg` | `77` | librempeg's DNxUncompressed decoder, run through the small harness committed beside the DNxUncompressed tests; the installed FFmpeg lists the codec without a decoder. |
+| `YtDlp` | `77` | yt-dlp's native Adobe HDS (F4M) downloader, exercised with local manifests. |
 
 #### `ConformanceOracles`
 
@@ -10409,6 +10410,73 @@ Implements `IVideoContainerWriter<H265VideoWriter>`, `IVideoFormatMetadata<H265V
 | `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
 | `Create` | `static H265VideoWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
 | `Finish` | `byte[] Finish()` |  |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
+
+### Namespace `FileFormat.Hds`
+
+[`HdsBootstrap`](#hdsbootstrap) · [`HdsContainer`](#hdscontainer) · [`HdsFragment`](#hdsfragment) · [`HdsWriter`](#hdswriter)
+
+#### `HdsBootstrap`
+
+Adobe named-access bootstrap information.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `HdsBootstrap` | `HdsBootstrap()` |  |
+| `Fragments` | `IReadOnlyList<HdsFragment> Fragments { get; init; }` |  |
+| `QualityModifier` | `string QualityModifier { get; init; }` |  |
+| `TimeScale` | `uint TimeScale { get; init; }` |  |
+| `Parse` | `static HdsBootstrap Parse(ReadOnlySpan<byte> bytes)` |  |
+| `Parse` | `static HdsBootstrap Parse(ReadOnlySpan<byte> bytes, string quality)` | Selects the run tables for a named quality modifier, or the first advertised quality. |
+
+#### `HdsContainer`
+
+Adobe HTTP Dynamic Streaming manifest or FLV-tag F4F fragment.
+
+Implements `IVideoContainerReader<HdsContainer>`, `IVideoFormatMetadata<HdsContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `FromBytes` | `static HdsContainer FromBytes(byte[] data)` |  |
+| `FromFile` | `static HdsContainer FromFile(FileInfo file)` |  |
+| `FromSpan` | `static HdsContainer FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `Metadata` | `static VideoMetadata Metadata(HdsContainer container)` |  |
+| `ReadPacketsFrom` | `static IEnumerable<CodedPacket> ReadPacketsFrom(HdsContainer container, double seconds)` | Seek through the bootstrap fragment timeline, then locate the preceding video key frame in that rendition. |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(HdsContainer container)` |  |
+| `ReadSelfContained` | `static byte[] ReadSelfContained(FileInfo file)` |  |
+| `ReconstructFlv` | `static byte[] ReconstructFlv(ReadOnlySpan<byte> fragment)` | Reconstruct an ordinary FLV file from the original tags of one or more F4F boxes. |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(HdsContainer container)` |  |
+
+#### `HdsFragment`
+
+A named fragment and its clock in the fragment run table's time scale.
+
+Implements `IEquatable<HdsFragment>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `HdsFragment` | `HdsFragment(uint Segment, uint Number, ulong Timestamp, uint Duration)` | A named fragment and its clock in the fragment run table's time scale. |
+| `Duration` | `uint Duration { get; init; }` |  |
+| `Number` | `uint Number { get; init; }` |  |
+| `Segment` | `uint Segment { get; init; }` |  |
+| `Timestamp` | `ulong Timestamp { get; init; }` |  |
+
+#### `HdsWriter`
+
+Writes FFmpeg-style recorded named-access HDS with FLV-tag mdat fragments.
+
+Implements `IVideoContainerWriter<HdsWriter>`, `IVideoFormatMetadata<HdsWriter>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Create` | `static HdsWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
+| `FinishFiles` | `IReadOnlyList<ContainerFile> FinishFiles(string fileName)` | A standalone .f4f, or an F4M manifest and its named fragment files. |
+| `Finish` | `byte[] Finish()` | A standalone F4F fragment. Use FinishFiles with .f4m for a named-access presentation. |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
 ### Namespace `FileFormat.Hls`
