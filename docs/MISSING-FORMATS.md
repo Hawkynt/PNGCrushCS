@@ -839,7 +839,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Event Horizons MOV (CGA) | Container | `.mov` | demux + mux | missing | low | [#1260](https://github.com/Hawkynt/PNGCrushCS/issues/1260) |
 | Factor 5 VID1 | Container | `.vid` | demux + mux | missing | low | [#1261](https://github.com/Hawkynt/PNGCrushCS/issues/1261) |
 | FLAC (FLI with sound, Bureau 13 / Hell trailers) | Container | `.av`, `.fla` | demux + mux | missing | low | [#1263](https://github.com/Hawkynt/PNGCrushCS/issues/1263) |
-| Flashpoint Noctropolis VID | Container | `.vid` | demux (read-only) | partial; real-file validation and decoding pending | low | [#1264](https://github.com/Hawkynt/PNGCrushCS/issues/1264) |
+| Flashpoint Noctropolis VID | Container | `.vid` | demux (read-only) | partial; real-file validation pending | low | [#1264](https://github.com/Hawkynt/PNGCrushCS/issues/1264) |
 | FLK (Selen) | Container | `.flk` | demux + mux | missing | low | [#1265](https://github.com/Hawkynt/PNGCrushCS/issues/1265) |
 | FM Towns MVB | Container | `.mvb` | demux + mux | missing | low | [#1266](https://github.com/Hawkynt/PNGCrushCS/issues/1266) |
 | Frankenstein BFC (Sega CD) | Container | `.bfc` | demux + mux | missing | low | [#1267](https://github.com/Hawkynt/PNGCrushCS/issues/1267) |
