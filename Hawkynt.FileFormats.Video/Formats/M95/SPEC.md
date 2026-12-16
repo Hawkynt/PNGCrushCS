@@ -2,7 +2,7 @@
 
 Scope: Cyberia 2: Resurrection (.m95), issue #1294. This is a reverse-engineered
 playback format, not a general-purpose authoring format. The following is the
-documented container subset; no picture decoder is implied.
+documented container and picture coding subset; real-file conformance remains unverified.
 
 ## Source and confidence
 
@@ -76,8 +76,9 @@ the supplied picture/audio payloads and private palette data against the block
 template, preserves the template bytes and rebuilds the sector index. It does
 not silently ignore changed or missing packets, arbitrary streams, or missing
 templates. Source gaps and unused index bytes need not be reproduced.
-Independent keyframe seeking, newly authored M95 blocks, picture encoding and
-decoding, and viewer playback/convert are not supported by this subset.
+Independent keyframe seeking, newly authored M95 blocks and picture encoding
+are not supported. Viewer playback, original-block remux and conversion to other
+codecs are supported through the registered decoder, subject to conformance checks.
 Malformed offsets or truncated regions report InvalidDataException; complete
 earlier pictures can be enumerated before an incomplete region fails.
 
@@ -96,3 +97,48 @@ earlier pictures can be enumerated before an incomplete region fails.
   picture, when enumerated, then that picture precedes the truncation error.
 - Given a plausible index and a broken first sector field, when probed, then
   the first is accepted and the second is not.
+
+## Picture decoding
+
+The coded packet starts with a little-endian 16-bit dictionary offset relative to its
+beginning (zero means no dictionary). Picture commands occupy the bytes after this
+word and before the dictionary, if present. Decode the 320×192 indexed image in
+8×8 tiles, in raster order; each command byte supplies two tiles, low nibble first.
+Two picture buffers are alternated, initially zeroed. Leaving a tile unchanged
+therefore retains the picture from two frames earlier. A palette change carries 768
+BGR bytes as packet-level codec data and is applied to that picture and subsequent
+pictures; return independent RGB palette snapshots. Eight-bit palette components
+are interpreted literally as documented triplets (not assumed to be six-bit VGA).
+
+| Mode | Payload and result |
+| --- | --- |
+| 1 | Eight colors followed by 24 bytes of little-endian packed 3-bit indices, raster order |
+| 2 | One LE16 absolute pixel offset in previous picture, copy 8×8 |
+| 3 | Same-position 8×8 from previous picture |
+| 4 | Next 64 bytes of decompressed dictionary, row-major |
+| 6, 7 | Four LE16 offsets for 4×4 tiles in raster order, from previous or current picture respectively |
+| 8 | Two colors and eight row masks, least significant bit first |
+| 9, C | Sixteen 2×2 or four 4×4 tiles, one signed-nibble (low x, high y) displacement byte each, from previous picture |
+| A | Four 4×4 tiles, each with two colors and LE16 one-bit mask |
+| B | Four 4×4 tiles, each with four colors and LE16 mask; bit zero chooses color 0/3 by upper/lower half, bit one chooses color 1/2 by left/right half |
+| D | Four 4×4 tiles, each with four colors and LE32 two-bit mask |
+| E | Keep the old contents of the destination buffer |
+| F | 64 literal indices, raster order |
+
+Modes 0 and 5 are undocumented and refused. The inherited modes are cross-checked
+against the behavior of [FFmpeg C93](https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/c93.c)
+(LGPL-2.1-or-later); no implementation text is copied. Absolute copies wrap within
+each source row as in C93; source rows and relative motion references must be in bounds.
+Dictionary tags are LE16, read low bit first; one bit selects a literal byte, zero
+selects a LE16 match with low ten bits distance and upper six bits length minus three.
+A zero distance terminates the dictionary. Overlap is permitted; output is bounded
+by the number of pixels in a picture. Missing terminators, overreads, invalid references,
+and dictionary underflow are errors. State is committed only after a complete picture.
+The bit packing, palette precision, dictionary offset origin and motion edge behavior
+remain hypotheses until checked against NihAV or real files.
+
+Given a sequence of synthetic pictures exercising each documented mode, decoding
+must reproduce the expected indices and palette, retain the previous and two-back
+pictures separately, and refuse truncated or invalid commands without changing state.
+Given a synthetic M95 movie, the viewer can step through its pictures, remux the
+original blocks, and transcode to a supported lossless video codec.
