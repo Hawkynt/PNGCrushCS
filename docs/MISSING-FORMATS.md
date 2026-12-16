@@ -807,7 +807,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Chewy: Esc from F5 CFO | Container | `.cfo` | demux + mux | missing | low | [#1212](https://github.com/Hawkynt/PNGCrushCS/issues/1212) |
 | Coktel Vision IMD | Container | `.imd` | demux and decode (read-only) | partial — real-file and oracle verification pending | low | [#1216](https://github.com/Hawkynt/PNGCrushCS/issues/1216) |
 | Companions of Xanth cutscenes (XANTH_9x.PIC) | Container | `xanth` | demux + mux | missing | low | [#1218](https://github.com/Hawkynt/PNGCrushCS/issues/1218) |
-| CRI USM (Sofdec 2) | Container | `.usm` | demux + mux | missing | low | [#1221](https://github.com/Hawkynt/PNGCrushCS/issues/1221) |
+| CRI USM (Sofdec 2) | Container | `.usm` | demux + mux | partial | low | [#1221](https://github.com/Hawkynt/PNGCrushCS/issues/1221) |
 | Crusade FPK | Container | `.fpk` | demux + mux | missing | low | [#1222](https://github.com/Hawkynt/PNGCrushCS/issues/1222) |
 | Cryo HNM (versions 0 and 1) | Container | `.hnm` | demux + mux | missing | low | [#1223](https://github.com/Hawkynt/PNGCrushCS/issues/1223) |
 | Cryo HNM4 | Container | `.hnm` | demux + mux | missing | low | [#1224](https://github.com/Hawkynt/PNGCrushCS/issues/1224) |

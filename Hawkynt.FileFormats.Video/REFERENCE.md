@@ -13716,3 +13716,13 @@ Read-only `IVideoContainerReader<ImdContainer>`: `FromBytes`, `FromSpan`, `FromF
 `FileFormat.Codecs.ImdVideoDecoder` implements `IVideoCodecDecoder<ImdVideoDecoder>` for the IMD tag; `Create`, `Accepts` and `TryDecode` expose persistent indexed picture decoding.
 
 Indexed playback jumps are resolved in a bounded linear export; cyclic intra-picture jumps and out-of-range destinations throw `InvalidDataException`. Headerless pre-IMD is outside the headered format contract.
+
+### Namespace `FileFormat.Usm`
+
+#### `UsmContainer`
+
+Implements `IVideoContainerReader<UsmContainer>` for CRID and USM channel headers and coded packets. Static `FromBytes`, `FromSpan`, `FromFile`, `Streams`, `ReadPackets`, and `Metadata` follow the standard container contract. The explicit `FromBytes(byte[], ulong)` overload accepts a 56-bit mask key for the documented aligned packet subset. The `FromBytes(byte[], ulong, UsmMaskLayout)` overload explicitly selects payload-byte or padded-word semantics. It does not detect encryption. `ReadKeyFrame(int, long)` accesses a validated absolute VIDEO_SEEKINFO entry; `ReadMetadataChunks()` enumerates borrowed payloads of directory/header/metadata/end chunks.
+
+#### `UsmWriter`
+
+Implements `IVideoContainerWriter<UsmWriter>` for packet-copy fixtures (`Create`, `WritePacket`, `Finish`), including CRIUSF_DIR_STREAM rows, section end markers and VIDEO_SEEKINFO rows for video key frames. The keyed `Create` overload emits payload-byte masking. External conformance: none. See [wire contract](Formats/Usm/SPEC.md).

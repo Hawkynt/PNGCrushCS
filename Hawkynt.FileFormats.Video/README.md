@@ -70,6 +70,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [MotionCam RAW](https://www.motioncamapp.com/) | `Mcraw` | `.mcraw` | ✅ | ✅ | MotionCam decoder | [MotionCam decoder](https://github.com/mirsadm/motioncam-decoder) |
 | [Elige Tu Muerte FX](https://wiki.multimedia.cx/index.php/Elige_Tu_Muerte_FX) | `EligeFx` | `.mov` | ✅ | ✅ | none | [Provisional packet framing and limitations](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/EligeFx/SPEC.md) |
 | [Companions of Xanth PIC](https://codecs.multimedia.cx/2024/05/all-of-legendary-animation-formats/) | `Xanth` | `.pic` | ✅ | ✅ | none | [Indexed PIC specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/xanth-pic-format.md) |
+| [CRI USM (Sofdec 2)](https://wiki.multimedia.cx/index.php/USM) | `Usm` | `.usm` | ✅ | ✅ | none | [FFmpeg USM demuxer](https://ffmpeg.org/doxygen/trunk/usmdec_8c_source.html) |
 | [H.264 Annex B byte stream](https://en.wikipedia.org/wiki/Advanced_Video_Coding) | `H264Video` | `.264`, `.h264`, `.avc`, `.x264` | ✅ | ✅ | none | [ITU-T H.264](https://www.itu.int/rec/T-REC-H.264) |
 | [H.265 / HEVC Annex B byte stream](https://en.wikipedia.org/wiki/High_Efficiency_Video_Coding) | `H265Video` | `.265`, `.h265`, `.hevc`, `.x265` | ✅ | ✅ | none | [ITU-T H.265](https://www.itu.int/rec/T-REC-H.265) |
 | [H.266 / VVC Annex B byte stream](https://en.wikipedia.org/wiki/Versatile_Video_Coding) | `VvcVideo` | `.vvc`, `.266`, `.h266` | ✅ | ✅ | none | [ITU-T H.266](https://www.itu.int/rec/T-REC-H.266) |
@@ -758,3 +759,5 @@ If this project saves you time or money, consider supporting its development:
 ## 📜 License
 
 Licensed under LGPL-3.0-or-later — see the repository [LICENSE](https://github.com/Hawkynt/PNGCrushCS/blob/main/LICENSE).
+
+CRI USM support is partial: the writer emits packet-copy fixtures (unmasked by default, optionally payload-byte masked). Explicit 56-bit keys support the common aligned, payload-byte and padded-word masking layouts; automatic encryption detection, proprietary Sofdec Prime variants, full CRID and @UTF metadata round-trips, subtitle/cue interpretation, alpha composition, and external player interoperability remain incomplete or unverified. See the [USM wire contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Usm/SPEC.md) and [issue #1221](https://github.com/Hawkynt/PNGCrushCS/issues/1221). MPEG-1/2 is distinguished from the first sequence header where possible. Validated VIDEO_SEEKINFO entries support direct key-frame access; raw metadata chunks can be enumerated. Unknown coded stream tags and unsupported mux codecs are refused by name.

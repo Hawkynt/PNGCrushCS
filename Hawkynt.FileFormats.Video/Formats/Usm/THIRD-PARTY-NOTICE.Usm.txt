@@ -1,0 +1,13 @@
+CRI USM demultiplexer: format handling adapted from FFmpeg libavformat/usmdec.c.
+Copyright (c) 2023 Paul B Mahol
+https://ffmpeg.org/doxygen/trunk/usmdec_8c_source.html
+
+FFmpeg is free software; you can redistribute it and/or modify it under the
+terms of the GNU Lesser General Public License as published by the Free
+Software Foundation; either version 2.1 of the License, or (at your option)
+any later version. FFmpeg is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
+or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License
+for more details. https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
+
+The C# implementation uses the repository's LGPL-3.0-or-later license.
