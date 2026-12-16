@@ -31,3 +31,22 @@ The encoder emits RGB444 palette loads, a memory preset for the most common inde
 ## Boundary
 
 Standalone .cdg has no audio or other multiplexed stream; accompanying audio files, physical-disc parity generation/correction, CD+EG and alpha encoding are not provided. Arbitrary full-frame video cannot be reproduced at arbitrary frame rates because there are only 300 command slots per second. Real-sample frame hash comparison is available through CDG_SAMPLES and remains unexecuted.
+
+## Captured independent oracle
+
+The original synthetic packet vectors in CdgCapturedOracleTests.cs were supplied to FFmpeg 7.1.5 (Debian 7.1.5-0+deb13u1) and ffprobe 7.1.5. The 17-packet command vector yields 15 RGB24 frames at PTS 1–15; packet 0 and packet 3 are marked key. A separately constructed five-packet stream for the three-primary tile over black yields five RGB24 frames. Both streams were decoded by FFmpeg without diagnostics. The tests bind the actual muxed byte streams by SHA256 and compare each frame by MD5, including coarse/fine scroll, repeat, XOR, palette reload, border, unknown and idle commands, and a truncated prefix. These tests run without an external executable; the captured vectors are not real karaoke recordings.
+
+Reproduce by concatenating the packet hex from the fixture, and for the encoded vector use the following five 24-byte packets:
+
+```text
+091E00000000000F03303C00000000000000000000000000
+091F00000000000000000000000000000000000000000000
+090100000000000000000000000000000000000000000000
+09260000000101012D2D2D2D2D2D2D2D2D2D2D2D00000000
+092600000002010136363636363636363636363600000000
+```
+
+```sh
+ffmpeg -hide_banner -loglevel error -f cdg -i input.cdg -map 0:v:0 -fps_mode passthrough -pix_fmt rgb24 -f framemd5 -
+ffprobe -v error -f cdg -show_streams -show_packets -show_data_hash sha256 -of json input.cdg
+```
