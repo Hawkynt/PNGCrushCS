@@ -148,7 +148,7 @@ public sealed class SmushContainer : IVideoContainerReader<SmushContainer> {
       using var source = new MemoryStream(header[..Math.Min(header.Length, 4096)].ToArray());
       using var gzip = new GZipStream(source, CompressionMode.Decompress);
       Span<byte> prefix = stackalloc byte[12];
-      return gzip.ReadAtLeast(prefix, prefix.Length, throwIfEndOfStream: false) == prefix.Length
+      return gzip.ReadAtLeast(prefix, prefix.Length, throwOnEndOfStream: false) == prefix.Length
         && _MatchesUncompressed(prefix) ? true : null;
     } catch (InvalidDataException) {
       return null;
@@ -159,7 +159,7 @@ public sealed class SmushContainer : IVideoContainerReader<SmushContainer> {
     using var source = new MemoryStream(data, writable: false);
     using var gzip = new GZipStream(source, CompressionMode.Decompress);
     Span<byte> prefix = stackalloc byte[12];
-    if (gzip.ReadAtLeast(prefix, prefix.Length, throwIfEndOfStream: false) != prefix.Length
+    if (gzip.ReadAtLeast(prefix, prefix.Length, throwOnEndOfStream: false) != prefix.Length
         || !_MatchesUncompressed(prefix))
       throw new InvalidDataException("Gzip payload is not a SMUSH movie.");
     var expected = 8L + BinaryPrimitives.ReadUInt32BigEndian(prefix[4..]);
