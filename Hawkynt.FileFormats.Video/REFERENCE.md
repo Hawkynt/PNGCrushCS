@@ -11122,4 +11122,4 @@ Writes coded packets into one container and returns the finished file.
 
 ### SMUSH container provenance
 
-[Container contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Smush/SPEC.md) — [FFmpeg demuxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/smush.c), [SAN](https://wiki.multimedia.cx/index.php/SAN), [SANM](https://wiki.multimedia.cx/index.php/SANM). Packet-copy only; independent verification pending.
+[Container contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Smush/SPEC.md) — [FFmpeg demuxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/smush.c), [SAN](https://wiki.multimedia.cx/index.php/SAN), [SANM](https://wiki.multimedia.cx/index.php/SANM). Packet-copy only; independent verification pending. SmushContainer.ReadSanFrameChunks exposes the frame ordinal, FourCC and original payload for embedded SAN audio, palettes and game commands. The [VIMA header description](https://wiki.multimedia.cx/index.php/VIMA) documents Wave payload variants.
