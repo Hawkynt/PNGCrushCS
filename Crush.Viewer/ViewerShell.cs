@@ -1410,7 +1410,7 @@ internal sealed class ViewerShell : Form {
           && this._shown is { Prepared: IImage prepared } shown && ReferenceEquals(shown.Raw, this._raw)) {
         this._SetCanvas(prepared, owned: false);
       } else {
-        var picture = DisplayFilterPipeline.Apply(this._raw, filter);
+        var picture = DisplayFilterPipeline.Apply(ImageBridge.DevelopForDisplay(this._raw), filter);
         picture = _ApplyPixelAspect(picture, this._pixelAspect);
         this._SetCanvas(ImageBridge.ToImage(this._backend, picture), owned: true);
       }
