@@ -45,3 +45,7 @@ Packet-copy only: retain original header's unresolved fields and rebuild the des
 - [Public sample index](https://sembiance.com/fileFormatSamples/video/futureVisionFSTVideo/) lists nine FST files. No sample bytes or oracle output have been checked in this change.
 
 Sourcing rung 4: published format descriptions; no license-compatible implementation located, and the incompatible oracle cannot be executed in this environment. No third-party implementation code copied. Real-file, oracle, and viewer validation remain outstanding.
+
+## Reproducing the independent comparison
+
+Download the FST corpus from the sample index and build the separately distributed NihAV Game Tool. Set `NIHAV_GAME_TOOL` to the executable and `FST_SAMPLE_DIR` to the corpus directory, with FFmpeg available on PATH for unpacking the oracle's AVI. Run `dotnet test Tests/Hawkynt.FileFormats.Video.Tests --filter FullyQualifiedName~FstWriterMatchesNihavForRealCorpus`. The test requires byte-identical remux, RGB24 frame equality, and PCM equality. A missing oracle or corpus is reported as inconclusive, not as successful independent verification.
