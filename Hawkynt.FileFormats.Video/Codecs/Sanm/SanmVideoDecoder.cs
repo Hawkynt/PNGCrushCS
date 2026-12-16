@@ -7,7 +7,7 @@ namespace FileFormat.Codecs;
 
 /// <summary>Decodes LucasArts SANM/SMUSH video packets in native RGB565 or indexed colour.</summary>
 /// <remarks>
-/// BL16 modes 0–8 and initial ANIM FOBJ modes 1, 2, 3, 21/44.
+/// BL16 modes 0–8 and ANIM FOBJ modes 1, 2, 3, 4/5, 21, 23, 37, 44, 47, 48.
 /// Other subcodecs are refused by name. Adapted from FFmpeg's LGPL-2.1-or-later sanm.c;
 /// see the adjacent notice and specification.
 /// </remarks>
@@ -18,7 +18,11 @@ public sealed class SanmVideoDecoder : IVideoCodecDecoder<SanmVideoDecoder> {
   private readonly int _width;
   private readonly int _height;
   private readonly bool _indexed;
-  private readonly int _subversion;
+  private int _subversion;
+  private readonly SanmIndexedMotion? _motion;
+  private readonly byte[] _transform = new byte[256];
+  private readonly byte[] _tiles = new byte[8192];
+  private int _tileBase = -1;
   private readonly byte[] _palette = new byte[768];
   private readonly short[] _delta = new short[768];
   private readonly short[] _shifted = new short[768];
@@ -59,6 +63,7 @@ public sealed class SanmVideoDecoder : IVideoCodecDecoder<SanmVideoDecoder> {
     if (!indexed)
       return;
 
+    this._motion = new(this._width, this._height);
     var extra = stream.CodecPrivateData.Span;
     this._subversion = BinaryPrimitives.ReadUInt16LittleEndian(extra);
     for (var i = 0; i < 256; ++i) {
@@ -336,10 +341,7 @@ public sealed class SanmVideoDecoder : IVideoCodecDecoder<SanmVideoDecoder> {
       } else if (tag.SequenceEqual("XPAL"u8)) {
         this._ApplyPaletteDelta(chunk);
       } else if (tag.SequenceEqual("FOBJ"u8)) {
-        if (firstObject)
-          Array.Clear(this._current);
-        firstObject = false;
-        this._DecodeObject(chunk);
+        this._DecodeObject(chunk, ref firstObject);
         haveImage = true;
         if (store) {
           this._stored = this._subversion < 2 ? chunk.ToArray() : (byte[])this._current.Clone();
@@ -359,7 +361,7 @@ public sealed class SanmVideoDecoder : IVideoCodecDecoder<SanmVideoDecoder> {
           } else
             throw new InvalidDataException("Invalid ANIM FTCH offsets.");
           _Require(x is >= -640 and <= 65535 && y is >= -480 and <= 65535, "FTCH offsets");
-          this._DecodeObject(this._stored, x, y);
+          this._DecodeObject(this._stored, ref firstObject, x, y);
         } else {
           this._stored.CopyTo(this._current, 0);
         }
@@ -402,15 +404,41 @@ public sealed class SanmVideoDecoder : IVideoCodecDecoder<SanmVideoDecoder> {
     }
   }
 
-  private void _DecodeObject(ReadOnlySpan<byte> data, int xOffset = 0, int yOffset = 0) {
+  private void _DecodeObject(ReadOnlySpan<byte> data, ref bool firstObject, int xOffset = 0, int yOffset = 0) {
     _Require(data.Length >= 14, "FOBJ header");
     var mode = data[0];
+    var parameter = data[1];
+    var parameter2 = BinaryPrimitives.ReadUInt16LittleEndian(data[12..]);
     var left = BinaryPrimitives.ReadInt16LittleEndian(data[2..]) + xOffset;
     var top = BinaryPrimitives.ReadInt16LittleEndian(data[4..]) + yOffset;
     var width = BinaryPrimitives.ReadUInt16LittleEndian(data[6..]);
     var height = BinaryPrimitives.ReadUInt16LittleEndian(data[8..]);
     _Require(width is >= 1 and <= 640 && height is >= 1 and <= 480, "FOBJ dimensions");
     data = data[14..];
+    var motion = mode is 37 or 47 or 48;
+    if (motion && this._subversion < 2) {
+      this._subversion = 2;
+      this._stored = null;
+    }
+    if (firstObject && !motion)
+      Array.Clear(this._current);
+    firstObject = false;
+
+    if (motion) {
+      if (mode == 47 && width == 640 && height == 272 && top == 60)
+        left = top = 0;
+      _Require(width <= this._width && height <= this._height, "FOBJ motion geometry");
+      this._motion!.Decode(mode, data, width, height, left, top, this._current);
+      return;
+    }
+    if (mode is 4 or 5) {
+      this._DecodeTiles(data, mode, parameter, parameter2, left, top, width, height);
+      return;
+    }
+    if (mode == 23) {
+      this._DecodeTransform(data, parameter, parameter2, left, top, width, height);
+      return;
+    }
 
     if (mode == 2) {
       var x = left;
@@ -468,6 +496,112 @@ public sealed class SanmVideoDecoder : IVideoCodecDecoder<SanmVideoDecoder> {
           }
           line = line[(repeat ? 1 : n)..];
         }
+      }
+    }
+  }
+
+  private void _DecodeTiles(ReadOnlySpan<byte> data, int mode, int parameter, int customCount,
+    int left, int top, int width, int height) {
+    if (this._tileBase != parameter) {
+      this._tileBase = parameter;
+      for (var index = 0; index < 256; ++index) {
+        var odd = index < 128;
+        var a = ((index % 128) / 16) * 2 + (odd ? 1 : 0) + parameter;
+        var b = index % 16 + parameter;
+        var m = (a + b) / 2;
+        var n = (a + m) / 2;
+        var o = (b + m) / 2;
+        var tile = this._tiles.AsSpan(index * 16, 16);
+        if (odd) {
+          if (a == m || b == m)
+            _Tile(tile, b, a, b, a, a, b, a, a, b, a, b, a, b, b, a, b);
+          else
+            _Tile(tile, m, m, n, a, m, m, n, a, o, o, m, n, b, b, o, m);
+        } else {
+          if (m == a || m == b)
+            _Tile(tile, a, a, b, a, a, a, a, b, b, a, b, b, a, b, a, b);
+          else
+            _Tile(tile, a, a, n, m, a, a, n, m, n, n, m, o, m, m, o, b);
+        }
+      }
+    }
+
+    _Require(customCount <= 256 && data.Length >= customCount * 8, "FOBJ custom tiles");
+    for (var i = 0; i < customCount * 8; ++i) {
+      this._tiles[4096 + i * 2] = unchecked((byte)((data[i] >> 4) + parameter));
+      this._tiles[4097 + i * 2] = unchecked((byte)((data[i] & 15) + parameter));
+    }
+    data = data[(customCount * 8)..];
+
+    for (var x = 0; x < width; x += 4) {
+      var bits = 0;
+      var mask = 0;
+      for (var y = 0; y < height; y += 4) {
+        var custom = false;
+        if (customCount != 0) {
+          if (bits == 0) {
+            mask = _Byte(ref data);
+            bits = 8;
+          }
+          custom = (mask & 0x80) != 0;
+          mask <<= 1;
+          --bits;
+        }
+        var index = _Byte(ref data);
+        if (!custom && index == 0x80 && mode != 5)
+          continue;
+        var tile = this._tiles.AsSpan((custom ? 4096 : 0) + index * 16, 16);
+        for (var row = 0; row < 4; ++row)
+          for (var col = 0; col < 4; ++col)
+            this._Paint(left + x + col, top + y + row, tile[row * 4 + col]);
+      }
+    }
+  }
+
+  private static void _Tile(Span<byte> tile, params ReadOnlySpan<int> values) {
+    for (var i = 0; i < 16; ++i)
+      tile[i] = unchecked((byte)values[i]);
+  }
+
+  private void _DecodeTransform(ReadOnlySpan<byte> data, int parameter, int parameter2,
+    int left, int top, int width, int height) {
+    Span<byte> lookup = stackalloc byte[256];
+    if (this._subversion < 2 || parameter2 < 256) {
+      var offset = this._subversion < 2 ? parameter + 0xD0 : parameter2;
+      for (var i = 0; i < 256; ++i)
+        lookup[i] = unchecked((byte)(i + offset));
+    } else {
+      if (parameter2 == 256) {
+        _Require(data.Length >= 256, "FOBJ codec 23 lookup table");
+        data[..256].CopyTo(this._transform);
+        data = data[256..];
+      }
+      this._transform.CopyTo(lookup);
+    }
+
+    if (data.IsEmpty)
+      return;
+    for (var y = 0; y < height; ++y) {
+      var count = _Word(ref data);
+      _Require(data.Length >= count, "FOBJ codec 23 line");
+      var line = data[..count];
+      data = data[count..];
+      var skip = true;
+      var x = 0;
+      foreach (var run in line) {
+        _Require(run <= width - x, "FOBJ codec 23 run");
+        if (!skip) {
+          var dy = top + y;
+          for (var i = 0; i < run; ++i) {
+            var dx = left + x + i;
+            if ((uint)dx < (uint)this._width && (uint)dy < (uint)this._height) {
+              var index = dy * this._width + dx;
+              this._current[index] = lookup[this._current[index]];
+            }
+          }
+        }
+        x += run;
+        skip = !skip;
       }
     }
   }
