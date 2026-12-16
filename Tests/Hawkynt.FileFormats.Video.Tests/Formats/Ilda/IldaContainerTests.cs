@@ -81,6 +81,35 @@ public sealed class IldaContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void GivenIndependentProjectorPalettes_WhenUpdatedAndDecoded_ThenOnlyThatProjectorChanges() {
+    var p0 = Section(2, 2, 0, 7, [1, 2, 3, 10, 20, 30]);
+    var p1 = Section(2, 2, 0, 9, [4, 5, 6, 40, 50, 60]);
+    var replacement = Section(2, 2, 1, 7, [7, 8, 9, 70, 80, 90]);
+    static byte[] Frame(byte projector, ushort number) => Section(1, 2, number, projector,
+      [0x80, 0, 0x7f, 0xff, 0x40, 0, 0x7f, 0xff, 0x7f, 0xff, 0x80, 1]);
+
+    var container = IldaContainer.FromBytes([..p0, ..p1, ..Frame(7, 0), ..Frame(9, 0),
+      ..replacement, ..Frame(7, 1), ..Frame(9, 1), ..End()]);
+    var streams = IldaContainer.Streams(container);
+    var decoders = streams.Select(VideoFormatRegistry.CreateDecoder).ToArray();
+    var colors = new System.Collections.Generic.List<byte[]>();
+    foreach (var packet in IldaContainer.ReadPackets(container))
+      if (decoders[packet.StreamIndex].TryDecode(packet, out var frame))
+        colors.Add(frame.PixelData.AsSpan(0, 3).ToArray());
+
+    Assert.That(colors, Is.EqualTo(new byte[][] {
+      [10, 20, 30], [40, 50, 60], [70, 80, 90], [40, 50, 60],
+    }));
+    var reset = VideoFormatRegistry.CreateDecoder(streams[0]);
+    var restart = IldaContainer.ReadPackets(container, 0).Skip(2).ToArray();
+    Assert.That(restart[0].IsKeyFrame, Is.True);
+    Assert.That(reset.TryDecode(restart[0], out _), Is.False);
+    Assert.That(reset.TryDecode(restart[1], out var restarted), Is.True);
+    Assert.That(restarted.PixelData.AsSpan(0, 3).ToArray(), Is.EqualTo(new byte[] { 70, 80, 90 }));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void GivenTruncatedOrUnknownSections_WhenOpened_ThenReject() {
     Assert.Throws<InvalidDataException>(() => IldaContainer.FromBytes(Section(5, 1, 0, 0, [0])));
     Assert.Throws<NotSupportedException>(() => IldaContainer.FromBytes([..Section(3, 1, 0, 0, [0, 0, 0]), ..End()]));
