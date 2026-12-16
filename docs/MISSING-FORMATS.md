@@ -795,7 +795,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Arxel Tribe CNM / CI2 | Container | `.ci2`, `.cnm` | demux + mux | missing | low | [#1193](https://github.com/Hawkynt/PNGCrushCS/issues/1193) |
 | Ascaron animation (Pole Position: Formel 1 Teamchef) | Container | `.anm` | demux + mux | missing | low | [#1194](https://github.com/Hawkynt/PNGCrushCS/issues/1194) |
 | Ascon animation (Gloriana / Elisabeth I) | Container | `ascon` | demux + mux | missing | low | [#1195](https://github.com/Hawkynt/PNGCrushCS/issues/1195) |
-| Ascon SKS (Patrizier II) | Container | `.sks` | demux + mux | missing | low | [#1196](https://github.com/Hawkynt/PNGCrushCS/issues/1196) |
+| Ascon SKS (Patrizier II) | Container | `.sks` | real-file/oracle validation of demux + native packet mux | partial | low | [#1196](https://github.com/Hawkynt/PNGCrushCS/issues/1196) |
 | Baldies animation (BAL) | Container | `.bal` | demux + mux | missing | low | [#1197](https://github.com/Hawkynt/PNGCrushCS/issues/1197) |
 | Beam Software SIFF (VB/SON) | Container | `.vb`, `.son`, `.fcp` | demux + mux | missing | low | [#1198](https://github.com/Hawkynt/PNGCrushCS/issues/1198) |
 | Bethesda Softworks VID | Container | `.vid` | demux + mux | missing | low | [#1200](https://github.com/Hawkynt/PNGCrushCS/issues/1200) |
