@@ -44,7 +44,11 @@ Parsing and execution are distinct tasks.
 
 PLTT contains an inclusive first and last palette index followed by three
 8-bit RGB components per entry. A palette range is applied independently
-from any previously loaded colors; no implicit palette is invented.
+from any previously loaded colors; no implicit palette is invented. An optional
+cycle table follows the RGB bytes: one count byte and four bytes per entry
+(16-bit little-endian divisor, start and end indices). A zero count is
+valid. Nonzero cycle tables are structurally checked and exposed, but applying
+a cycling palette as a static palette is refused explicitly.
 ANIM begins with a 16-bit count and a sequence of 32-bit lengths followed
 by that many DELT bytes. Frame slices are exposed without copying.
 
@@ -107,6 +111,13 @@ initial palette or playback clock.
   dependencies are not provided by resource demuxing. Playback and conversion
   remain incomplete. No writer is planned per the explicit issue scope.
 
+## Companion and sound resources
+
+Open an RMAP archive without FILM explicitly as a companion, never through
+film probing. It uses the identical bounds checks and exposes all resources.
+VOIC packets carry Creative Voice File payloads unchanged; GMID packets carry
+MIDI-wrapper payloads unchanged. No playback engine is implied by these tags.
+
 ## Evidence
 
 - [MultimediaWiki LFD](https://wiki.multimedia.cx/index.php/Star_Wars_Dark_Forces_LFD)
@@ -116,6 +127,8 @@ initial palette or playback clock.
   and [MIT license](https://github.com/Mindwerks/XLEngine/blob/master/LICENSE):
   upstream license differs from the issue's classification; its player is
   incomplete (sound disabled and animation exceptions). No code copied.
+- [Idmr.LfdReader PLTT documentation](https://github.com/MikeG621/LfdReader/blob/master/Pltt.cs) (MPL-2.0-or-later): cycle table layout corroborated by The Force Engine; no code copied.
+- [DF Specs sound resources](https://darkforces.reviews/database/specs/sound-files/)
 - [The Force Engine](https://github.com/TheForceEngine/TheForceEngine) is GPL;
   do not port its implementation.
 - [Playable demo downloads](https://www.dosgamesarchive.com/download/star-wars-dark-forces/)
