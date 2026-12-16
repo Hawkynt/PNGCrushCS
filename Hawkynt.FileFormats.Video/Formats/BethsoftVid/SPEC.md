@@ -29,6 +29,7 @@ The packet-copy muxer writes the same block grammar, recomputes frame count, ret
 - Given a palette and interleaved audio, when demuxed and remuxed, then the palette, PCM and timing survive packet copy.
 - Given a complete picture before a truncated literal, when walking packets, then the complete picture is returned before an InvalidDataException.
 - Given a foreign VID signature or version, when probed, then it is not claimed.
+- Given a version-2 VID whose final header word is not 14 (FFmpeg documents it as always 14; Noctropolis and other Access VID movies share the tag and version), when probed, then it is not claimed; opening it explicitly still works, as FFmpeg ignores the word.
 - Given a muxed intra picture and palette, when FFmpeg reads it, then the expanded RGB samples equal the constructed expected pixels.
 
 Real game files, viewer playback and external verification are separate validation gates; do not claim them from synthetic round trips.

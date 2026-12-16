@@ -70,6 +70,9 @@ public sealed class NoctropolisVidContainerTests {
     var file = _Movie();
     Assert.That(NoctropolisVidContainer.MatchesSignature(file), Is.True);
     Assert.That(VideoFormatRegistry.Detect(file), Is.EqualTo(VideoFormat.NoctropolisVid));
+    file[11] = 0;
+    Assert.That(NoctropolisVidContainer.MatchesSignature(file), Is.Not.True, "zero frame delay");
+    file[11] = 4;
     file[4] = 1;
     Assert.That(NoctropolisVidContainer.MatchesSignature(file), Is.Not.True);
     Array.Clear(file, 0, 16);

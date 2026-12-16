@@ -20,7 +20,7 @@ public sealed class BethsoftVidContainer : IVideoContainerReader<BethsoftVidCont
   private int Delay => Read16(this._data.Span, 11);
 
   private BethsoftVidContainer(ReadOnlyMemory<byte> data) {
-    if (data.Length < 15 || MatchesSignature(data.Span) != true)
+    if (data.Length < 15 || !_IsVersionTwo(data.Span))
       throw new InvalidDataException("Invalid Bethesda VID version-two header.");
     this._data = data;
     this.Width = Read16(data.Span, 7);
@@ -31,8 +31,18 @@ public sealed class BethsoftVidContainer : IVideoContainerReader<BethsoftVidCont
 
   public static string PrimaryExtension => ".vid";
   public static string[] FileExtensions => [".vid"];
-  public static bool? MatchesSignature(ReadOnlySpan<byte> header)
-    => header.Length >= 5 && header[..5].SequenceEqual("VID\0\x02"u8) ? true : null;
+  private static bool _IsVersionTwo(ReadOnlySpan<byte> header)
+    => header.Length >= 5 && header[..5].SequenceEqual("VID\0\x02"u8);
+
+  // Noctropolis and other Access VID movies share the tag and version; FFmpeg documents the final
+  // header word of a Bethesda movie as always 14, so detection also requires it. Opening a file
+  // explicitly stays as lenient as FFmpeg's reader, which ignores that word. The refusal is a firm
+  // false so that the magic-byte attribute does not claim the movie after all.
+  public static bool? MatchesSignature(ReadOnlySpan<byte> header) {
+    if (header.Length < 15 || !_IsVersionTwo(header))
+      return null;
+    return Read16(header, 13) == 14;
+  }
   public static BethsoftVidContainer FromSpan(ReadOnlySpan<byte> data) => new(data.ToArray());
   public static BethsoftVidContainer FromBytes(byte[] data) {
     ArgumentNullException.ThrowIfNull(data);

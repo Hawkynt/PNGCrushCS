@@ -2,7 +2,7 @@
 
 Read-only container, as specified in #1264. All multibyte fields are little endian.
 
-Header: 15 bytes; VID followed by NUL, version byte 2, frame count (u16), width (u16), height (u16), regular frame delay (u16, in 1/60-second ticks), and an unidentified u16 preserved verbatim. Width, height and delay must be positive. The Bethesda VID probe in FFmpeg accepts exactly the same signature and version, and Access VID has the same documented header and chunk IDs. There is no established producer-specific discriminator; the probe identifies the version-2 VID family, not the originating game. A compatible file from another producer may be accepted; exclusive identification must remain unverified.
+Header: 15 bytes; VID followed by NUL, version byte 2, frame count (u16), width (u16), height (u16), regular frame delay (u16, in 1/60-second ticks), and an unidentified u16 preserved verbatim. Width, height and delay must be positive. The Bethesda VID probe in FFmpeg accepts exactly the same signature and version, and Access VID has the same documented header and chunk IDs. There is no established producer-specific discriminator; the probe identifies the version-2 VID family, not the originating game. A compatible file from another producer may be accepted; exclusive identification must remain unverified. The probe also requires a nonzero frame delay, which ScummVM refuses and Bethesda VID permits; the Bethesda VID probe in turn requires its final header word to be 14, so a Bethesda movie with that word is detected as Bethesda VID first.
 
 Chunk boundaries:
 - 00: u16 frame delay/sync followed by width × height palette indices.

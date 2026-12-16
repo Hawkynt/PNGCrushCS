@@ -25,8 +25,13 @@ public sealed class NoctropolisVidContainer : IVideoContainerReader<NoctropolisV
   public static string PrimaryExtension => ".vid";
   public static string[] FileExtensions => [".vid"];
 
-  public static bool? MatchesSignature(ReadOnlySpan<byte> header)
-    => header.Length >= 5 && header[..4].SequenceEqual("VID\0"u8) && header[4] == 2 ? true : null;
+  // Like ScummVM's Access player, refuse a zero frame delay: the reader cannot time such a movie,
+  // and Bethesda VID, which shares the tag and version, permits it.
+  public static bool? MatchesSignature(ReadOnlySpan<byte> header) {
+    if (header.Length < 13 || !header.StartsWith("VID\0\x02"u8))
+      return null;
+    return BinaryPrimitives.ReadUInt16LittleEndian(header[11..]) != 0;
+  }
 
   public static NoctropolisVidContainer FromSpan(ReadOnlySpan<byte> data) => _Open(data.ToArray());
 
@@ -97,7 +102,7 @@ public sealed class NoctropolisVidContainer : IVideoContainerReader<NoctropolisV
   private static NoctropolisVidContainer _Open(ReadOnlyMemory<byte> data) {
     if (data.Length < _HEADER_SIZE)
       throw new InvalidDataException("A Noctropolis VID header requires 15 bytes.");
-    if (MatchesSignature(data.Span) != true)
+    if (!data.Span.StartsWith("VID\0\x02"u8))
       throw new NotSupportedException("Expected Noctropolis VID version 2.");
     var frames = BinaryPrimitives.ReadUInt16LittleEndian(data.Span[5..]);
     var width = BinaryPrimitives.ReadUInt16LittleEndian(data.Span[7..]);

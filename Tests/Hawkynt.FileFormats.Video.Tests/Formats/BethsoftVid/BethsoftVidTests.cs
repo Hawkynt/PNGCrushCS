@@ -63,6 +63,10 @@ public sealed class BethsoftVidTests {
     data[4] = 2;
     data[0] ^= 1;
     Assert.That(BethsoftVidContainer.MatchesSignature(data), Is.Not.True);
+    data[0] ^= 1;
+    data[13] = 0;
+    Assert.That(BethsoftVidContainer.MatchesSignature(data), Is.Not.True, "Access VID header without the final 14");
+    Assert.That(BethsoftVidContainer.ReadPackets(BethsoftVidContainer.FromBytes(data)).Count(), Is.EqualTo(4));
   }
 
   [Test]
