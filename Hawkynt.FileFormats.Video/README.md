@@ -54,6 +54,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [Canon Cinema RAW Light](https://app.ssw.imaging-saas.canon/app/en/crd.html) | `Crm` | `.crm` | ✅ | — | — | [CRM container specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/CRM-SPEC.md) |
 | [Matroska](https://en.wikipedia.org/wiki/Matroska) / [WebM](https://www.webmproject.org/) | `Matroska` | `.mkv`, `.mka`, `.mks`, `.mk3d`, `.webm` | ✅ | ✅ | ffmpeg | [Matroska elements](https://www.matroska.org/technical/elements.html) / [WebM container](https://www.webmproject.org/docs/container/) |
 | [IVF](https://wiki.multimedia.cx/index.php/IVF) | `Ivf` | `.ivf` | ✅ | ✅ | none | [MultimediaWiki IVF](https://wiki.multimedia.cx/index.php/IVF) |
+| [Interplay C93 (Cyberia)](https://wiki.multimedia.cx/index.php/C93) | `C93` | `.c93` | ✅ | ✅ | none | [Container specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/C93/SPEC.md) |
 | [H.264 Annex B byte stream](https://en.wikipedia.org/wiki/Advanced_Video_Coding) | `H264Video` | `.264`, `.h264`, `.avc`, `.x264` | ✅ | ✅ | none | [ITU-T H.264](https://www.itu.int/rec/T-REC-H.264) |
 | [H.265 / HEVC Annex B byte stream](https://en.wikipedia.org/wiki/High_Efficiency_Video_Coding) | `H265Video` | `.265`, `.h265`, `.hevc`, `.x265` | ✅ | ✅ | none | [ITU-T H.265](https://www.itu.int/rec/T-REC-H.265) |
 | [H.266 / VVC Annex B byte stream](https://en.wikipedia.org/wiki/Versatile_Video_Coding) | `VvcVideo` | `.vvc`, `.266`, `.h266` | ✅ | ✅ | none | [ITU-T H.266](https://www.itu.int/rec/T-REC-H.266) |
@@ -122,6 +123,8 @@ which writes a clip into the container and requires the named tool to decode a f
 the size that went in.
 
 Luo CCTV DAT is deliberately read-only: the documented layout carries H.264 camera packets but defines no audio framing, DTS, duration, recorder metadata or on-disk seek index. The reader scans record boundaries to recover after damage; writing proprietary recordings and real-sample decoder coverage remain unverified.
+
+C93 supports indexed video packet copy, frame-local palettes and opaque complete VOC chunks. PCM sub-block demux and sample-clock timing are not implemented; real samples, external interoperability and viewer playback are unverified. Pixel coding is tracked separately in #1292.
 
 ### Codec support
 
