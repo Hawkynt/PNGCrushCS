@@ -135,20 +135,44 @@ public sealed class EncoderOracleTests {
   [Category("ExternalTool")]
   public void CdgWriterProducesReadableGraphicsPackets() {
     FFmpegOracle.RequireAvailable();
-    const int width = 300, height = 216;
-    var data = new byte[48];
-    data[0] = 9;
-    data[1] = 30; // Low palette: index zero is black.
-    data[24] = 9;
-    data[25] = 1; // Memory preset to index zero.
+    const int width = 300, height = 216, frameBytes = width * height * 3, frames = 6;
+    var data = new byte[frames * 24];
+    var instructions = new byte[] { 30, 1, 6, 38, 24, 30 };
+    for (var i = 0; i < frames; ++i) {
+      data[i * 24] = 9;
+      data[i * 24 + 1] = instructions[i];
+    }
+
+    // Palette: index zero black, index one red, index three green.
+    data[6] = 0x3C;
+    data[10] = 0x03;
+    data[11] = 0x30;
+
+    // Draw the last tile of row two in red, then XOR its indices with two.
+    data[2 * 24 + 4] = data[2 * 24 + 5] = 1;
+    data[3 * 24 + 4] = data[3 * 24 + 5] = 2;
+    data[2 * 24 + 6] = data[3 * 24 + 6] = 2;
+    data[2 * 24 + 7] = data[3 * 24 + 7] = 49;
+    data[4 * 24 + 5] = 0x10; // Scroll copy right six pixels, wrapping the tile.
+    data[5 * 24 + 11] = 0x0F; // Replace index three with blue without changing tile indices.
+
+    var expected = new byte[frames * frameBytes];
+    for (var y = 24; y < 36; ++y)
+      for (var x = 0; x < 6; ++x) {
+        expected[2 * frameBytes + (y * width + 294 + x) * 3] = 255;
+        expected[3 * frameBytes + (y * width + 294 + x) * 3 + 1] = 255;
+        expected[4 * frameBytes + (y * width + x) * 3 + 1] = 255;
+        expected[5 * frameBytes + (y * width + x) * 3 + 2] = 255;
+      }
+
     var container = FileFormat.Cdg.CdgContainer.FromBytes(data);
     var file = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".cdg");
     try {
       File.WriteAllBytes(file, VideoIO.Mux<FileFormat.Cdg.CdgWriter>(
         FileFormat.Cdg.CdgContainer.Streams(container), FileFormat.Cdg.CdgContainer.ReadPackets(container)));
-      var (decoded, detail, pictures) = FFmpegOracle.TryDecodePicturesAs(file, width, height, 2, "rgb24", width * height * 3, "cdg");
+      var (decoded, detail, pictures) = FFmpegOracle.TryDecodePicturesAs(file, width, height, frames, "rgb24", frameBytes, "cdg");
       Assert.That(decoded, Is.True, detail);
-      Assert.That(pictures, Is.EqualTo(new byte[2 * width * height * 3]));
+      Assert.That(pictures, Is.EqualTo(expected), "Normal/XOR tiles, scroll-copy wrap and palette changes must survive muxing.");
     } finally {
       File.Delete(file);
     }
