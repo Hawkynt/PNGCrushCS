@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using FileFormat.Core;
 using FileFormat.C93;
+using Hawkynt.FileFormats.Video;
 
 namespace Hawkynt.FileFormats.Video.Tests.Formats.C93;
 
@@ -78,6 +79,24 @@ public sealed class C93ContainerTests {
     using var packets = C93Container.ReadPackets(container).GetEnumerator();
     Assert.That(packets.MoveNext(), Is.True);
     Assert.Throws<InvalidDataException>(() => packets.MoveNext());
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenMoreThan32Frames_WhenMuxed_ThenIndexSpansMultipleBlocks() {
+    var stream = C93Container.Streams(C93Container.FromBytes(_Fixture()))[0];
+    var packets = Enumerable.Range(0, 33)
+      .Select(i => new CodedPacket(0, new byte[] { (byte)(i == 0 ? 2 : 0), 0xEE }, i, i, 1, i == 0));
+    var file = VideoIO.Mux<C93Writer>([stream], packets);
+    var container = C93Container.FromBytes(file);
+    Assert.Multiple(() => {
+      Assert.That(file[3], Is.EqualTo(32));
+      Assert.That(file[7], Is.EqualTo(1));
+      Assert.That(BinaryPrimitives.ReadUInt16LittleEndian(file.AsSpan(4)), Is.EqualTo(2));
+      Assert.That(C93Container.ReadFrame(container, 32).Single().PresentationTimestamp, Is.EqualTo(32));
+      Assert.That(C93Container.ReadPackets(container).Count(), Is.EqualTo(33));
+      Assert.That(VideoFormatRegistry.Detect(file), Is.EqualTo(VideoFormat.C93));
+    });
   }
 
   [Test]
