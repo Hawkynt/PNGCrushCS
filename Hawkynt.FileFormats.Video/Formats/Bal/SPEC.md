@@ -32,16 +32,25 @@ The caller supplies an already delimited command block and an already allocated 
 
 The internal signature predicate requires both tags at the specified offsets; partial signatures are not sufficient. It does not claim that a matching file is structurally valid.
 
+## Differential row payload contract
+
+For an already delimited differential payload following the unknown 32-bit TCIP field, the documented 16-bit initial row skip is followed by zero or more row records. Each record contains a 16-bit horizontal skip, a 16-bit byte count, and exactly that many RLE command bytes. Apply consecutive records to successive rows; each row is independently bounded by the supplied width. Unmentioned rows and pixels retain their previous indices. The caller supplies dimensions and the field byte order explicitly; this primitive does not infer a BAL wire byte order or TCIP packet boundary.
+
+Reject nonpositive dimensions, inconsistent destination size, missing header bytes, out-of-range row/pixel skips, incomplete row records or commands crossing a row. A row skip equal to the height is allowed only with no records; a horizontal skip equal to the width permits only commands that do not advance. On malformed input the destination may have been partly updated; discard it. No allocation or tag scanning is needed.
+
 ## Behavioral requirements
 
 - Given both tags at their documented offsets, when probing, then recognize the signature; given either corrupt tag or fewer than ten bytes, reject it.
 - Given an intra command block with copies and runs, when decoded, then every output index matches the constructed expected vector, including the extreme signed command values.
 - Given an existing scanline and an inter command block with skips, copies and runs, when applied, then only the addressed pixels change.
 - Given a truncated operand, excess output, incomplete intra coverage or forbidden intra skip, when applying the block, then report InvalidDataException without an out-of-bounds access.
+- Given a delimited differential payload and explicit geometry/byte order, when applying its row skips and size-prefixed commands, then only the addressed rows and pixels change; malformed row sizes, skips and cross-row writes are rejected.
 - Given a complete real BAL segment, when demuxed, then emit one video packet per TCIP, preserve palette/segment changes and flag the first frame of each segment as intra. This is a future acceptance requirement, not implemented.
 - Given independently verified decoded frames, when comparing RGB24 output, then agree pixel for pixel. This remains unverified.
 
 ## Unresolved format facts and registration gate
+
+The TrID repeated TCIP pattern starts at offset 1794, with zero 32-bit fields and C8 00 before each next tag. This supports a hypothesis of empty differential updates with a 200-row skip, not a normative height or a general size rule. The 0.3.0 and 0.6.0 source archive links and the DOS demo download were retried without obtaining their bytes; the Pheo/nihav and chiririll/nihav GitHub mirror trees did not contain a BAL/game-tool source path.
 
 The available description does not establish the palette byte extent/expansion, frame dimensions, playback rate, byte ordering of all fields, full TCIP framing (especially the intra length and differential row termination), or any audio representation. Do not invent these values or assume an audio stream. Obtain representative DOS samples and/or inspect the reference for a precise independent specification before registering the reader. A reader must report controlled truncation after yielding complete packets, and metadata must not invent timing. No index is documented.
 
