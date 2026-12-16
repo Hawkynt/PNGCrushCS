@@ -47,8 +47,8 @@ public sealed class DelphineCinCorpusTests {
       var audioBytes = BinaryPrimitives.ReadUInt32LittleEndian(header[8..]);
       var payloadLength = (long)videoBytes + count * (3 + layout);
       var payloadStart = pos + 16;
-      if (payloadLength > bytes.Length - payloadStart)
-        break; // FATE's partial sample may end inside the next packet.
+      if (payloadLength + audioBytes > bytes.Length - payloadStart)
+        break; // FATE's partial sample ends inside a record; only whole records are compared.
       var packet = new byte[4 + (int)payloadLength];
       packet[0] = (byte)layout;
       BinaryPrimitives.WriteUInt16LittleEndian(packet.AsSpan(1), (ushort)count);
@@ -57,15 +57,24 @@ public sealed class DelphineCinCorpusTests {
       Assert.That(decoder.TryDecode(new(0, packet), out var frame), Is.True, $"{name}: frame {frames}");
       expected.AddRange(frame.ToRgb24());
       ++frames;
-      var next = payloadStart + payloadLength + audioBytes;
-      if (next > bytes.Length)
-        break;
-      pos = (int)next;
+      pos = (int)(payloadStart + payloadLength + audioBytes);
     }
     Assert.That(frames, Is.GreaterThan(0));
-    var (decoded, output, pixels) = FFmpegOracle.TryDecodePicturesAs(path, width, height, frames,
-      "rgb24", width * height * 3, "dsicin");
-    Assert.That(decoded, Is.True, output);
-    Assert.That(pixels, Is.EqualTo(expected.ToArray()), name);
+
+    // FFmpeg reports a record cut off by the end of the file as damage, so it reads the whole records only.
+    var input = path;
+    if (pos < bytes.Length) {
+      input = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".cin");
+      File.WriteAllBytes(input, bytes.AsSpan(0, pos).ToArray());
+    }
+    try {
+      var (decoded, output, pixels) = FFmpegOracle.TryDecodePicturesAs(input, width, height, frames,
+        "rgb24", width * height * 3, "dsicin");
+      Assert.That(decoded, Is.True, output);
+      Assert.That(pixels, Is.EqualTo(expected.ToArray()), name);
+    } finally {
+      if (input != path)
+        File.Delete(input);
+    }
   }
 }
