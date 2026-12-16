@@ -37,10 +37,13 @@ public sealed class HighlanderFmvContainerTests {
     var container = HighlanderFmvContainer.FromBytes(data);
     var streams = HighlanderFmvContainer.Streams(container);
     Assert.That(streams, Has.Count.EqualTo(2));
-    Assert.That(streams[0].CodecId, Is.EqualTo("hl-fmv"));
+    Assert.That(streams[0].CodecId, Is.EqualTo("hl-fmv-video"));
     Assert.That(streams[0].Width, Is.EqualTo(320));
     Assert.That(streams[0].Height, Is.EqualTo(240));
-    Assert.That(streams[0].FrameRate.IsKnown, Is.False);
+    Assert.That(streams[0].FrameRate, Is.EqualTo(new Rational(25, 2)));
+    Assert.That(streams[0].TimeBase, Is.EqualTo(new Rational(2, 25)));
+    Assert.That(streams[1].SampleRate, Is.EqualTo(22050));
+    Assert.That(streams[1].Channels, Is.EqualTo(1));
     Assert.That(streams[1].BitsPerSample, Is.EqualTo(8));
     var packets = HighlanderFmvContainer.ReadPackets(container).ToArray();
     Assert.That(packets.Select(p => p.StreamIndex), Is.EqualTo(new[] { 1, 0, 1, 0 }));
@@ -95,10 +98,11 @@ public sealed class HighlanderFmvContainerTests {
 
   [Test]
   [Category("Unit")]
-  public void VideoOnlyDoesNotInventAudioStream() {
+  public void VideoOnlyRetainsImplicitEmptyAudioStream() {
     byte[] data = [.."FMV*"u8, 0, 0, 0, 0, .."VID3"u8, 4, 0, 0, 0, 0, 0, 0, 0, .."END*"u8, 0, 0, 0, 0];
     var container = HighlanderFmvContainer.FromBytes(data);
-    Assert.That(HighlanderFmvContainer.Streams(container), Has.Count.EqualTo(1));
+    Assert.That(HighlanderFmvContainer.Streams(container), Has.Count.EqualTo(2));
+    Assert.That(HighlanderFmvContainer.ReadPackets(container, 1), Is.Empty);
     Assert.That(VideoFormatRegistry.Mux(VideoFormat.HighlanderFmv, HighlanderFmvContainer.Streams(container),
       HighlanderFmvContainer.ReadPackets(container)), Is.EqualTo(data));
   }
