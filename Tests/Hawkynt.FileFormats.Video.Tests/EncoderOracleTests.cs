@@ -91,6 +91,67 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  [TestCase(37)]
+  [TestCase(47)]
+  [Category("ExternalTool")]
+  public void SmushSanRawObjectsAndMidstreamPaletteSurvivePacketCopy(int codec) {
+    FFmpegOracle.RequireAvailable();
+    const int width = 320, height = 200, pixelsPerFrame = width * height;
+    var header = new byte[786];
+    header[0] = 2;
+    header[2] = 3;
+    header[9] = 255; // palette entry 1: red
+    header[774] = 15;
+
+    var objectHeader = codec == 37 ? 16 : 26;
+    var obj = new byte[14 + objectHeader + pixelsPerFrame];
+    obj[0] = (byte)codec;
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(obj.AsSpan(6), width);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(obj.AsSpan(8), height);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(obj.AsSpan(14 + (codec == 37 ? 4 : 14)), pixelsPerFrame);
+    obj.AsSpan(14 + objectHeader).Fill(1); // raw, nonzero palette index
+
+    var blue = new byte[768];
+    blue[5] = 255;
+    var delta = new byte[4 + 1536 + 768];
+    delta[3] = 2; // initialize delta table and new palette
+    delta[4 + 1536 + 4] = 255; // entry 1: green
+
+    var original = _SmushChunk("ANIM", [
+      .._SmushChunk("AHDR", header),
+      .._SmushChunk("FRME", _SmushChunk("FOBJ", obj)),
+      .._SmushChunk("FRME", [.._SmushChunk("NPAL", blue), .._SmushChunk("FOBJ", obj)]),
+      .._SmushChunk("FRME", [.._SmushChunk("XPAL", delta), .._SmushChunk("FOBJ", obj)]),
+    ]);
+    var output = VideoFormatRegistry.Mux(VideoFormat.Smush, VideoFormatRegistry.ReadStreams(original),
+      VideoFormatRegistry.ReadPackets(original), VideoFormatRegistry.ReadMetadata(original));
+    var expected = new byte[3 * pixelsPerFrame * 3];
+    for (var i = 0; i < pixelsPerFrame; ++i) {
+      expected[i * 3] = 255;
+      expected[(pixelsPerFrame + i) * 3 + 2] = 255;
+      expected[(2 * pixelsPerFrame + i) * 3 + 1] = 255;
+    }
+    var directory = Directory.CreateTempSubdirectory("smush-san-oracle");
+    try {
+      var path = Path.Combine(directory.FullName, "clip.san");
+      File.WriteAllBytes(path, output);
+      var (decoded, detail, pictures) = FFmpegOracle.TryDecodePicturesAs(path, width, height, 3,
+        "rgb24", pixelsPerFrame * 3, inputFormat: "smush");
+      Assert.That(decoded, Is.True, detail);
+      Assert.That(pictures, Is.EqualTo(expected));
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
+  private static byte[] _SmushChunk(string tag, byte[] payload) {
+    var result = new byte[8 + payload.Length];
+    Encoding.ASCII.GetBytes(tag).CopyTo(result, 0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(result.AsSpan(4), (uint)payload.Length);
+    payload.CopyTo(result, 8);
+    return result;
+  }
+
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
   [TestCase(8, 3, "bayer_gbrg8")]
