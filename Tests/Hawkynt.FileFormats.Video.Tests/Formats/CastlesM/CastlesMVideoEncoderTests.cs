@@ -78,5 +78,4 @@ public sealed class CastlesMVideoEncoderTests {
       Width = 4, Height = 2, Format = PixelFormat.Rgb24, PixelData = red,
     }, null, out _));
   }
-  }
 }
