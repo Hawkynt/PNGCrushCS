@@ -61,7 +61,13 @@ public sealed class EncoderOracleTests {
       Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("C93 "),
       Width = width, Height = height, TimeBase = new Rational(2, 25), FrameRate = new Rational(25, 2),
     };
-    var packets = new CodedPacket[count];
+    var packets = new List<CodedPacket>();
+    var audio = new MediaStreamInfo {
+      Index = 1, Kind = MediaStreamKind.Audio, Codec = new(1),
+      SampleRate = 10000, Channels = 1, BitsPerSample = 8, TimeBase = new(1, 10000),
+    };
+    var expectedAudio = new byte[1600];
+    new Random(1293).NextBytes(expectedAudio);
     var expected = new byte[width * height * 3 * count];
     for (var frame = 0; frame < count; ++frame) {
       // Mode F for both 8×8 blocks; index 1 everywhere. The palette alone changes.
@@ -77,15 +83,17 @@ public sealed class EncoderOracleTests {
       var shade = (byte)(frame == 0 ? 32 : 192);
       data.AsSpan(data.Length - 768 + 3, 3).Fill(shade);
       expected.AsSpan(frame * width * height * 3, width * height * 3).Fill(shade);
-      packets[frame] = new(0, data, frame, frame, 1, frame == 0);
+      packets.Add(new(0, data, frame, frame, 1, frame == 0));
+      packets.Add(new(1, expectedAudio.AsMemory(frame * 800, 800), frame * 800, frame * 800, 800, true));
     }
 
     var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".c93");
     try {
-      File.WriteAllBytes(path, VideoIO.Mux<FileFormat.C93.C93Writer>([stream], packets));
+      File.WriteAllBytes(path, VideoIO.Mux<FileFormat.C93.C93Writer>([stream, audio], packets));
       var (decoded, output, pixels) = FFmpegOracle.TryDecodePictures(path, width, height, count, "c93");
       Assert.That(decoded, Is.True, output);
       Assert.That(pixels, Is.EqualTo(expected));
+      Assert.That(Formats.C93.C93RealContainerOracleTests._DecodeAudio(path, "u8"), Is.EqualTo(expectedAudio));
     } finally {
       File.Delete(path);
     }
