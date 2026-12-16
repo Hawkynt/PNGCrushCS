@@ -144,6 +144,82 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  [TestCase(1)]
+  [TestCase(2)]
+  [Category("ExternalTool")]
+  public void SmushWaveVariantsPreservePcmThroughFFmpeg(int channels) {
+    FFmpegOracle.RequireAvailable();
+    const int width = 16, height = 8, samples = 32;
+    var shdr = new byte[14];
+    shdr[0] = 1;
+    shdr[2] = 1;
+    shdr[8] = width;
+    shdr[10] = height;
+    var descriptor = new byte[8];
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(descriptor, 22050);
+    descriptor[4] = (byte)channels;
+    var picture = new byte[560 + width * height * 2];
+    picture[8] = width;
+    picture[12] = height;
+
+    var first = Wave(false);
+    var second = Wave(true);
+    var original = _SmushChunk("SANM", [
+      .._SmushChunk("SHDR", shdr),
+      .._SmushChunk("FLHD", _SmushChunk("Wave", descriptor)),
+      .._SmushChunk("FRME", [
+        .._SmushChunk("Wave", first), .._SmushChunk("Bl16", picture), .._SmushChunk("Wave", second),
+      ]),
+    ]);
+    var output = VideoFormatRegistry.Mux(VideoFormat.Smush, VideoFormatRegistry.ReadStreams(original),
+      VideoFormatRegistry.ReadPackets(original), VideoFormatRegistry.ReadMetadata(original));
+    var directory = Directory.CreateTempSubdirectory("smush-wave-oracle");
+    try {
+      var path = Path.Combine(directory.FullName, "clip.snm");
+      var raw = Path.Combine(directory.FullName, "samples.pcm");
+      File.WriteAllBytes(path, output);
+      var info = new System.Diagnostics.ProcessStartInfo(FFmpegOracle.ExecutablePath!) {
+        RedirectStandardError = true, RedirectStandardOutput = true, UseShellExecute = false,
+      };
+      foreach (var argument in new[] {
+        "-hide_banner", "-loglevel", "error", "-f", "smush", "-i", path, "-map", "0:a:0",
+        "-c:a", "pcm_s16le", "-f", "s16le", raw,
+      })
+        info.ArgumentList.Add(argument);
+      using var process = System.Diagnostics.Process.Start(info)!;
+      var stderr = process.StandardError.ReadToEndAsync();
+      var stdout = process.StandardOutput.ReadToEndAsync();
+      if (!process.WaitForExit(30000)) {
+        process.Kill(entireProcessTree: true);
+        Assert.Fail("FFmpeg timed out decoding SMUSH audio.");
+      }
+      Assert.That(process.ExitCode, Is.Zero, stderr.GetAwaiter().GetResult() + stdout.GetAwaiter().GetResult());
+      var expected = new byte[2 * samples * channels * 2];
+      for (var i = 0; i < 2 * samples; ++i) {
+        System.Buffers.Binary.BinaryPrimitives.WriteInt16LittleEndian(expected.AsSpan(i * channels * 2), 100);
+        if (channels == 2)
+          System.Buffers.Binary.BinaryPrimitives.WriteInt16LittleEndian(expected.AsSpan(i * channels * 2 + 2), -100);
+      }
+      Assert.That(File.ReadAllBytes(raw), Is.EqualTo(expected));
+    } finally {
+      directory.Delete(recursive: true);
+    }
+
+    byte[] Wave(bool extended) {
+      var at = extended ? 12 : 4;
+      var result = new byte[at + 3 * channels + samples * channels / 2];
+      if (extended)
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(result, uint.MaxValue);
+      System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(result.AsSpan(at - 4), samples);
+      // Step index zero, predictor 100 (-100 on right), and zero difference codes.
+      result[at] = channels == 2 ? (byte)0xff : (byte)0;
+      System.Buffers.Binary.BinaryPrimitives.WriteInt16BigEndian(result.AsSpan(at + 1), 100);
+      if (channels == 2)
+        System.Buffers.Binary.BinaryPrimitives.WriteInt16BigEndian(result.AsSpan(at + 4), -100);
+      return result;
+    }
+  }
+
   private static byte[] _SmushChunk(string tag, byte[] payload) {
     var result = new byte[8 + payload.Length];
     Encoding.ASCII.GetBytes(tag).CopyTo(result, 0);
