@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -51,6 +52,63 @@ namespace Hawkynt.FileFormats.Video.Tests;
 [TestFixture]
 [Category("Conformance")]
 public sealed class EncoderOracleTests {
+
+  [Test]
+  [Category("ExternalTool")]
+  public void LotrAvWriterPreservesPicturesAndPcmThroughNihav() {
+    var oracle = Environment.GetEnvironmentVariable("NA_GAME_TOOL");
+    if (string.IsNullOrWhiteSpace(oracle))
+      Assert.Inconclusive("Set NA_GAME_TOOL to the na_game_tool 0.6.0 executable.");
+    FFmpegOracle.RequireAvailable();
+
+    var folder = Path.Combine(Path.GetTempPath(), "lotr-av-" + Path.GetRandomFileName());
+    Directory.CreateDirectory(folder);
+    try {
+      // Include a complete final audio block. Use the same input for packet and picture comparisons.
+      var fixture = Formats.LotrAv.LotrAvContainerTests.Fixture();
+      Array.Resize(ref fixture, fixture.Length + 732);
+      var source = FileFormat.LotrAv.LotrAvContainer.FromBytes(fixture);
+      var streams = FileFormat.LotrAv.LotrAvContainer.Streams(source);
+      var packets = FileFormat.LotrAv.LotrAvContainer.ReadPackets(source).ToArray();
+      var input = Path.Combine(folder, "clip.av");
+      var output = Path.Combine(folder, "clip.avi");
+      var audio = Path.Combine(folder, "audio.raw");
+      File.WriteAllBytes(input, VideoIO.Mux<FileFormat.LotrAv.LotrAvWriter>(streams, packets));
+      _RunLotrOracle(oracle!, "-f", "lotr-av", input, output);
+
+      var decoder = VideoFormatRegistry.CreateDecoder(streams[0]);
+      var expected = new List<byte>();
+      foreach (var packet in packets.Where(p => p.StreamIndex == 0)) {
+        Assert.That(decoder.TryDecode(packet, out var picture), Is.True);
+        expected.AddRange(picture.ToRgb24());
+      }
+      var (decoded, detail, pictures) = FFmpegOracle.TryDecodePictures(output, 224, 144, 2);
+      Assert.That(decoded, Is.True, detail);
+      Assert.That(pictures, Is.EqualTo(expected.ToArray()));
+      _RunLotrOracle(FFmpegOracle.ExecutablePath!, "-hide_banner", "-loglevel", "error", "-y",
+        "-i", output, "-map", "0:a:0", "-vn", "-c:a", "pcm_u8", "-f", "u8", audio);
+      Assert.That(File.ReadAllBytes(audio), Is.EqualTo(packets.Where(p => p.StreamIndex == 1)
+        .SelectMany(p => p.Data.ToArray()).ToArray()));
+    } finally {
+      Directory.Delete(folder, recursive: true);
+    }
+  }
+
+  private static void _RunLotrOracle(string executable, params string[] arguments) {
+    var start = new ProcessStartInfo(executable) {
+      UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
+    };
+    foreach (var argument in arguments)
+      start.ArgumentList.Add(argument);
+    using var process = Process.Start(start) ?? throw new InvalidOperationException("Oracle did not start.");
+    var output = process.StandardOutput.ReadToEndAsync();
+    var error = process.StandardError.ReadToEndAsync();
+    if (!process.WaitForExit(60_000)) {
+      process.Kill(entireProcessTree: true);
+      Assert.Fail("Oracle timed out.");
+    }
+    Assert.That(process.ExitCode, Is.Zero, output.Result + "\n" + error.Result);
+  }
 
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
