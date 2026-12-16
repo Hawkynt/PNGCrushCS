@@ -51,12 +51,12 @@ public sealed class CfoReaderTests {
     var update = _Chunk(4, [1, 0, 0, 1, 0, 255, 0]);
     var file = _File(_Slot(0xF1FA, palette, _Chunk(16, [0, 0, 0, 0])), _Slot(0xF1FA, update));
     var stream = VideoFormatRegistry.ReadStreams(file).Single();
-    var decoder = VideoFormatRegistry.CreateDecoder(stream);
-    var frames = VideoIO.Decode(VideoFormatRegistry.ReadPackets(file), stream, decoder).ToArray();
+    var frames = VideoIO.Decode(VideoFormatRegistry.ReadPackets(file), stream, VideoFormatRegistry.CreateDecoder)
+      .Select(f => f.Image).ToArray();
     Assert.That(frames, Has.Length.EqualTo(2));
     Assert.That(frames[0].Palette!.Take(3), Is.EqualTo(new byte[] { 255, 0, 0 }));
     Assert.That(frames[1].Palette!.Take(3), Is.EqualTo(new byte[] { 0, 255, 0 }));
-    Assert.That(frames[1].PixelData, Is.All.Zero);
+    Assert.That(frames[1].PixelData, Is.All.EqualTo((byte)0));
   }
 
   [Test]
