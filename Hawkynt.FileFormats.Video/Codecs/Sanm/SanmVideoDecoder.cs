@@ -15,11 +15,12 @@ public sealed class SanmVideoDecoder : IVideoCodecDecoder<SanmVideoDecoder> {
 
   private static readonly CodecTag _Tag = CodecTag.FromCharacters("sanm");
 
-  private readonly int _width;
-  private readonly int _height;
+  private int _width;
+  private int _height;
+  private bool _geometryLocked;
   private readonly bool _indexed;
   private int _subversion;
-  private readonly SanmIndexedMotion? _motion;
+  private SanmIndexedMotion? _motion;
   private readonly byte[] _transform = new byte[256];
   private readonly byte[] _tiles = new byte[8192];
   private int _tileBase = -1;
@@ -48,7 +49,7 @@ public sealed class SanmVideoDecoder : IVideoCodecDecoder<SanmVideoDecoder> {
     if (indexed && stream.CodecPrivateData.Length != 1026)
       throw new InvalidDataException("ANIM needs a two-byte subversion and 256 four-byte palette entries.");
     if (indexed
-      ? stream.Width is < 2 or > 640 || stream.Height is < 2 or > 480
+      ? (stream.Width != 0 || stream.Height != 0) && (stream.Width is < 2 or > 640 || stream.Height is < 2 or > 480)
       : stream.Width is < 8 or > 800 || stream.Height is < 8 or > 600)
       throw new NotSupportedException($"SANM/SMUSH geometry {stream.Width}x{stream.Height} is outside the supported range.");
     return new(stream, indexed);
@@ -58,6 +59,7 @@ public sealed class SanmVideoDecoder : IVideoCodecDecoder<SanmVideoDecoder> {
     this._width = stream.Width;
     this._height = stream.Height;
     this._indexed = indexed;
+    this._geometryLocked = !indexed || stream.Width != 0;
     var size = indexed ? this._width * this._height : ((this._width + 7) & ~7) * ((this._height + 7) & ~7) * 2;
     this._current = new byte[size];
     this._reference1 = new byte[size];
@@ -65,7 +67,8 @@ public sealed class SanmVideoDecoder : IVideoCodecDecoder<SanmVideoDecoder> {
     if (!indexed)
       return;
 
-    this._motion = new(this._width, this._height);
+    if (this._geometryLocked)
+      this._motion = new(this._width, this._height);
     var extra = stream.CodecPrivateData.Span;
     this._subversion = BinaryPrimitives.ReadUInt16LittleEndian(extra);
     for (var i = 0; i < 256; ++i) {
@@ -419,6 +422,9 @@ public sealed class SanmVideoDecoder : IVideoCodecDecoder<SanmVideoDecoder> {
     _Require(width is >= 1 and <= 640 && height is >= 1 and <= 480, "FOBJ dimensions");
     data = data[14..];
     var motion = mode is 37 or 47 or 48;
+    if (mode == 47 && width == 640 && height == 272 && top == 60)
+      left = top = 0;
+    this._EnsureGeometry(left, top, width, height, motion);
     if (motion && this._subversion < 2) {
       this._subversion = 2;
       this._stored = null;
@@ -428,8 +434,6 @@ public sealed class SanmVideoDecoder : IVideoCodecDecoder<SanmVideoDecoder> {
     firstObject = false;
 
     if (motion) {
-      if (mode == 47 && width == 640 && height == 272 && top == 60)
-        left = top = 0;
       _Require(width <= this._width && height <= this._height, "FOBJ motion geometry");
       this._motion!.Decode(mode, data, width, height, left, top, this._current);
       return;
@@ -501,6 +505,40 @@ public sealed class SanmVideoDecoder : IVideoCodecDecoder<SanmVideoDecoder> {
         }
       }
     }
+  }
+
+  private void _EnsureGeometry(int left, int top, int width, int height, bool motion) {
+    if (this._geometryLocked)
+      return;
+
+    int newWidth, newHeight;
+    if (this._subversion < 2) {
+      _Require(width <= 384 && height <= 242, "legacy ANIM dimensions");
+      newWidth = 384;
+      newHeight = 242;
+      this._geometryLocked = true;
+    } else {
+      var right = left + width;
+      var bottom = top + height;
+      newWidth = Math.Max(right, this._width);
+      newHeight = Math.Max(bottom, this._height);
+      var minimum = motion ? 8 : 1;
+      _Require(newWidth >= minimum && newWidth <= 640 && newHeight >= minimum && newHeight <= 480, "inferred ANIM dimensions");
+      this._geometryLocked = (right, bottom) is (424, 260) or (320, 200) or (640, 272) or (640, 350) or (640, 480);
+    }
+
+    if (newWidth == this._width && newHeight == this._height)
+      return;
+
+    var canvas = new byte[newWidth * newHeight];
+    for (var y = 0; y < this._height; ++y)
+      this._current.AsSpan(y * this._width, this._width).CopyTo(canvas.AsSpan(y * newWidth, this._width));
+    this._width = newWidth;
+    this._height = newHeight;
+    this._current = canvas;
+    this._motion = new(newWidth, newHeight);
+    this._stored = null;
+    this._last = null;
   }
 
   private void _DecodeTiles(ReadOnlySpan<byte> data, int mode, int parameter, int customCount,
