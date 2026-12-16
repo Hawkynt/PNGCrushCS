@@ -7,6 +7,7 @@ using FileFormat.Core;
 namespace FileFormat.Mgif;
 
 /// <summary>Gates of Skeldal's MGIF97 frame-block container.</summary>
+[FormatMagicBytes([0x4D, 0x47, 0x49, 0x46, 0x39, 0x37])]
 [FormatMimeType("video/x-mgif")]
 public sealed class MgifContainer : IVideoContainerReader<MgifContainer> {
 
