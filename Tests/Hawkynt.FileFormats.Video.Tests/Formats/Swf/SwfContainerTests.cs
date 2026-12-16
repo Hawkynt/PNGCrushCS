@@ -92,4 +92,54 @@ public sealed class SwfContainerTests {
     Assert.That(packets.Select(p => p.Data.ToArray()), Is.EqualTo(new byte[][] { [0x12, 0x34], [0x56] }));
     Assert.That(packets.Select(p => p.PresentationTimestamp), Is.EqualTo(new long?[] { 0, 1 }));
   }
+
+  [TestCase(false)]
+  [TestCase(true)]
+  [Category("Unit")]
+  public void JpegPacketCopyRetainsDimensionsAndAlpha(bool alpha) {
+    // SOI, SOF0 (2x1, one component), EOI. Only marker framing is under test.
+    byte[] jpeg = [0xFF, 0xD8, 0xFF, 0xC0, 0, 11, 8, 0, 1, 0, 2, 1, 1, 0x11, 0, 0xFF, 0xD9];
+    byte[] extra = alpha ? [0x78, 0x9C, 0x63, 0x60, 0, 0, 0, 2, 0, 1] : [];
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("MJPG"),
+      Width = 2, Height = 1, FrameRate = new(25, 1), TimeBase = new(1, 25),
+    };
+    var bytes = VideoIO.Mux<SwfWriter>([stream], [new CodedPacket(0, jpeg, 0, 0, 1, true, ContainerPrivateData: extra)]);
+    var movie = SwfContainer.FromBytes(bytes);
+    var actual = SwfContainer.ReadPackets(movie).Single();
+    Assert.Multiple(() => {
+      Assert.That(SwfContainer.Streams(movie).Single().Width, Is.EqualTo(2));
+      Assert.That(SwfContainer.Streams(movie).Single().Height, Is.EqualTo(1));
+      Assert.That(actual.Data.ToArray(), Is.EqualTo(jpeg));
+      Assert.That(actual.ContainerPrivateData.ToArray(), Is.EqualTo(extra));
+    });
+  }
+
+  [TestCase(2, ".mp3")]
+  [TestCase(3, "sowt")]
+  [TestCase(1, null)]
+  [Category("Unit")]
+  public void StreamingSoundPacketCopy(int compression, string? codecName) {
+    byte flags = (byte)(compression << 4 | 0x0F);
+    byte[] header = compression == 2 ? [0x0F, flags, 2, 0, 0, 0] : [0x0F, flags, 2, 0];
+    byte[] prefix = compression == 2 ? [2, 0, 0xFF, 0xFF] : [];
+    byte[] payload = [1, 2, 3, 4, 5, 6, 7, 8];
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Audio, Codec = codecName is null ? new CodecTag((uint)compression) : CodecTag.FromCharacters(codecName),
+      SampleRate = 44100, Channels = 2, BitsPerSample = 16, TimeBase = new(1, 44100),
+      ContainerPrivateData = header,
+    };
+    var input = new CodedPacket(0, payload, 0, 0, 2, true, ContainerPrivateData: prefix);
+    var movie = SwfContainer.FromBytes(VideoIO.Mux<SwfWriter>([stream], [input]));
+    var info = SwfContainer.Streams(movie).Single();
+    var packet = SwfContainer.ReadPackets(movie).Single();
+    Assert.Multiple(() => {
+      Assert.That(info.Codec, Is.EqualTo(stream.Codec));
+      Assert.That(info.SampleRate, Is.EqualTo(44100));
+      Assert.That(info.Channels, Is.EqualTo(2));
+      Assert.That(packet.Duration, Is.EqualTo(2));
+      Assert.That(packet.Data.ToArray(), Is.EqualTo(payload));
+      Assert.That(packet.ContainerPrivateData.ToArray(), Is.EqualTo(prefix));
+    });
+  }
 }
