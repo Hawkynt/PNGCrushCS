@@ -25,6 +25,25 @@ public sealed class JvRealSampleOracleTests {
     Assert.That(pictures, Is.EqualTo(expected), $"{count} complete pictures");
   }
 
+  [Test]
+  [Explicit("Needs the FATE intro.jv sample in JV_SAMPLES.")]
+  public void FatePicturesMatchPublishedRgb24FrameChecksums() {
+    // FFmpeg tests/ref/fate/jv, framecrc -pix_fmt rgb24 (Adler-32 initialised with zero).
+    uint[] checksums = [0x00000000, 0x331b1c12, 0xc2fa2d89, 0x9b3035ac, 0xb8e331eb, 0xd35b2053, 0x01062188];
+    const int frameBytes = 320 * 200 * 3;
+    var pictures = _DecodeCompletePackets(_SamplePath("intro.jv"), out var count);
+    Assert.That(count, Is.EqualTo(checksums.Length));
+    Assert.That(pictures.Length, Is.EqualTo(frameBytes * count));
+    for (var i = 0; i < count; ++i) {
+      uint a = 0, c = 0;
+      foreach (var value in pictures.AsSpan(i * frameBytes, frameBytes)) {
+        a = (a + value) % 65521;
+        c = (c + a) % 65521;
+      }
+      Assert.That((c << 16) | a, Is.EqualTo(checksums[i]), $"FATE picture {i}");
+    }
+  }
+
   private static string _SamplePath(string name) {
     var root = Environment.GetEnvironmentVariable("JV_SAMPLES");
     if (string.IsNullOrEmpty(root))
