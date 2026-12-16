@@ -63,9 +63,12 @@ internal sealed class VideoDocument {
   /// <summary>How many pictures the stream holds: one per coded packet until decoding says otherwise.</summary>
   internal int FrameCount { get; private set; }
 
-  /// <summary>Frames per second, or 25 where the container does not say.</summary>
+  /// <summary>The rate a stream that states no clock is played and exported at.</summary>
+  internal const int DefaultFramesPerSecond = 25;
+
+  /// <summary>Frames per second, or <see cref="DefaultFramesPerSecond"/> where the container does not say.</summary>
   internal double FramesPerSecond
-    => this.Video.FrameRate is { Numerator: > 0, Denominator: > 0 } rate ? (double)rate.Numerator / rate.Denominator : 25;
+    => this.Video.FrameRate is { Numerator: > 0, Denominator: > 0 } rate ? (double)rate.Numerator / rate.Denominator : DefaultFramesPerSecond;
 
   /// <summary>Opens <paramref name="file"/> if a registered container reads it and a registered codec decodes a video stream in it.</summary>
   internal static VideoDocument? TryOpen(FileInfo file) {
@@ -303,7 +306,10 @@ internal static class VideoService {
     // encoders use display pixels (CineForm's explicit Bayer mode is a separate API).
     var retainMosaic = codec.EqualsIgnoringCase(CodecTag.FromCharacters("MLVR"));
     var isMcraw = document.Container.Format == VideoFormat.Mcraw;
-    var rate = source.FrameRate is { Numerator: > 0, Denominator: > 0 } actualRate ? actualRate : new Rational(25, 1);
+    var rate = source.FrameRate is { Numerator: > 0, Denominator: > 0 } actualRate ? actualRate : new Rational(VideoDocument.DefaultFramesPerSecond, 1);
+    // A stream that states no clock at all is exported at the rate the viewer plays it at, rather
+    // than at whatever a writer falls back to; a stream with either clock keeps its own.
+    var unclocked = !source.TimeBase.IsKnown && !source.FrameRate.IsKnown;
     var requested = new MediaStreamInfo {
       Index = source.Index,
       Kind = MediaStreamKind.Video,
@@ -313,8 +319,9 @@ internal static class VideoService {
       Height = source.Height,
       BitsPerPixel = retainMosaic && source.Codec == CodecTag.FromCharacters("LJ92")
         ? source.BitsPerPixel : 0,
-      TimeBase = isMcraw ? new Rational(rate.Denominator, rate.Numerator) : source.TimeBase,
-      FrameRate = isMcraw ? rate : source.FrameRate,
+      TimeBase = isMcraw ? new Rational(rate.Denominator, rate.Numerator)
+        : unclocked ? new Rational(1, VideoDocument.DefaultFramesPerSecond) : source.TimeBase,
+      FrameRate = isMcraw ? rate : unclocked ? new Rational(VideoDocument.DefaultFramesPerSecond, 1) : source.FrameRate,
       DeclaredFrameCount = source.DeclaredFrameCount,
       Language = source.Language,
       Name = source.Name,

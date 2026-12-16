@@ -1719,6 +1719,42 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void VasOpensSignaturelessFileWithCompanionPalette() {
+    using var scratch = new ScratchFolder("video-vas");
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.vas"));
+    var data = new byte[20 + 36];
+    data[2] = 1;
+    data[8] = 4;
+    data[10] = 1;
+    BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(16), 20);
+    for (var p = 0; p < 4; ++p) {
+      var at = 20 + p * 9;
+      data[at] = 1;
+      data[at + 2] = 1;
+      data[at + 4] = (byte)(p + 1);
+      data[at + 8] = 0x40;
+    }
+    File.WriteAllBytes(file.FullName, data);
+    var palette = new byte[768];
+    palette[3] = 63;
+    File.WriteAllBytes(Path.ChangeExtension(file.FullName, ".256"), palette);
+
+    var document = VideoService.Open(file);
+    Assert.That(document, Is.Not.Null);
+    Assert.That(document!.Container.Format, Is.EqualTo(VideoFormat.Vas));
+    Assert.That(document.Frame(0)!.PixelData, Is.EqualTo(new byte[] { 1, 2, 3, 4 }));
+    Assert.That(document.Frame(0)!.Palette![3], Is.EqualTo(255));
+    Assert.That(document.AllPackets().Count(), Is.EqualTo(1));
+    Assert.That(VideoService.WritableContainers.Any(c => c.Format == VideoFormat.Vas), Is.False);
+    var expected = document.Frame(0)!.ToRgb24();
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
+    var conversion = VideoService.Convert(file, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), target, overwrite: false);
+    Assert.That(conversion.Succeeded, Is.True, conversion.Message);
+    Assert.That(_Frames(target).Single(), Is.EqualTo(expected));
+    Assert.That(VideoFormatRegistry.ReadStreams(new FileInfo(target.FullName)).Single().TimeBase, Is.EqualTo(new Rational(1, 25)));
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
