@@ -47,7 +47,7 @@ public sealed class LzaContainerTests {
     var pictures = VideoIO.Decode(packets, stream, VideoFormatRegistry.CreateDecoder).Select(p => p.Image).ToArray();
     Assert.Multiple(() => {
       Assert.That(pictures, Has.Length.EqualTo(3));
-      Assert.That(pictures[0].PixelData, Is.All.Zero);
+      Assert.That(pictures[0].PixelData, Is.All.EqualTo((byte)0));
       Assert.That(pictures[1].PixelData, Is.EqualTo(new byte[] { 1, 2, 1, 2, 1, 2 }));
       Assert.That(pictures[2].PixelData, Is.EqualTo(new byte[] { 1, 2, 1, 3, 4, 5 }));
       Assert.That(pictures[2].Palette![3..6], Is.EqualTo(new byte[] { 255, 130, 4 }));
