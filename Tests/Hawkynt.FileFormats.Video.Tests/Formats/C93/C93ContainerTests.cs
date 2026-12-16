@@ -144,6 +144,32 @@ public sealed class C93ContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void GivenStereo16BitPcm_WhenMuxed_ThenNewVocHeaderAndSamplesRoundTrip() {
+    var video = C93Container.Streams(C93Container.FromBytes(_Fixture()))[0];
+    var audio = new MediaStreamInfo {
+      Index = 1, Kind = MediaStreamKind.Audio, Codec = new(1),
+      SampleRate = 22050, Channels = 2, BitsPerSample = 16, TimeBase = new(1, 22050),
+    };
+    byte[] samples = [1, 2, 3, 4, 5, 6, 7, 8];
+    var file = VideoIO.Mux<C93Writer>([video, audio], [
+      new CodedPacket(0, new byte[] { 2, 0xEE }, 0, 0),
+      new CodedPacket(1, samples, 0, 0, 2),
+    ]);
+    var result = C93Container.FromBytes(file);
+    var info = C93Container.Streams(result)[1];
+    var packet = C93Container.ReadPackets(result).Last();
+    Assert.Multiple(() => {
+      Assert.That(info.SampleRate, Is.EqualTo(22050));
+      Assert.That(info.Channels, Is.EqualTo(2));
+      Assert.That(info.BitsPerSample, Is.EqualTo(16));
+      Assert.That(packet.Data.ToArray(), Is.EqualTo(samples));
+      Assert.That(packet.Duration, Is.EqualTo(2));
+      Assert.That(packet.ContainerPrivateData.Span[26], Is.EqualTo(9));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
   public void GivenDamagedIndex_WhenOpening_ThenRefused() {
     var file = _Fixture();
     file[0] ^= 1;
