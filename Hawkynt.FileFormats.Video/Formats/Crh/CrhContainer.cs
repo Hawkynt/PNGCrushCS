@@ -91,6 +91,7 @@ public sealed class CrhContainer : IVideoContainerReader<CrhContainer> {
         Width = 320, Height = container._height, BitsPerPixel = 15,
         TimeBase = new Rational(1, _FPS), FrameRate = new Rational(_FPS, 1),
         DeclaredFrameCount = container._frames,
+        ContainerPrivateData = container._data.Slice(50, 4),
       },
       new() {
         Index = 1, Kind = MediaStreamKind.Audio, CodecId = "crh-dpcm",
@@ -117,7 +118,8 @@ public sealed class CrhContainer : IVideoContainerReader<CrhContainer> {
 
       var audioPts = (long)index * samples;
       yield return new(1, data.Slice(at, container._audioSize), audioPts, audioPts, samples, true);
-      yield return new(0, data.Slice(videoAt, frame.Size), index, index, 1);
+      var video = data.Slice(videoAt, frame.Size);
+      yield return new(0, video, index, index, 1, FileFormat.Codecs.CrhVideoDecoder.IsIntra(video.Span, container._height));
       at = videoAt + frame.Size;
     }
 
@@ -152,7 +154,8 @@ public sealed class CrhContainer : IVideoContainerReader<CrhContainer> {
     // The published layout does not specify whether either length includes its prefix.
     // The independent extents must agree and fit; never choose between two possible ends.
     var size = 0;
-    var payload = 0;
+    var height = 0;
+    var ambiguous = false;
     for (var framePrefix = 0; framePrefix <= 4; framePrefix += 4)
       for (var tilePrefix = 0; tilePrefix <= 4; tilePrefix += 4) {
         var end = (long)declared + framePrefix;
@@ -160,20 +163,29 @@ public sealed class CrhContainer : IVideoContainerReader<CrhContainer> {
         if (tileBytes < 2 || end != tileAt + 4 + tileBytes || end > data.Length)
           continue;
 
-        if (size != 0 && size != end)
-          throw new InvalidDataException("Ambiguous CRH video frame extent.");
+        var tile = data.Slice((int)tileAt + 4, (int)tileBytes);
+        var candidateHeight = tile[0] == 0x28 && tile[1] == 0x28
+          ? tileBytes switch { 362 => 200, 434 => 240, _ => 0 }
+          : 0;
+        if (size != 0 && size != end) {
+          if (height != 0 && candidateHeight == 0)
+            continue;
+          if (height == 0 && candidateHeight != 0)
+            ambiguous = false;
+          else
+            ambiguous = true;
+        }
 
         size = (int)end;
-        payload = (int)tileBytes;
+        height = candidateHeight;
       }
 
     if (size == 0)
       throw new InvalidDataException("Truncated or inconsistent CRH video frame extent.");
 
-    var tile = data.Slice((int)tileAt + 4, payload);
-    var height = tile[0] == 0x28 && tile[1] == 0x28
-      ? payload switch { 362 => 200, 434 => 240, _ => 0 }
-      : 0;
+    if (ambiguous)
+      throw new InvalidDataException("Ambiguous CRH video frame extent.");
+
     return (size, height);
   }
 
