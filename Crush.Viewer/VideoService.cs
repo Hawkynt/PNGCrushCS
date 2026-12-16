@@ -82,7 +82,8 @@ internal sealed class VideoDocument {
         return null;
 
       var streams = container.ReadStreams(data);
-      var video = streams.FirstOrDefault(static s => s.Kind == MediaStreamKind.Video && VideoFormatRegistry.CanDecode(s));
+      var video = streams.FirstOrDefault(s => s.Kind == MediaStreamKind.Video && VideoFormatRegistry.CanDecode(s)
+        && (format != VideoFormat.Ilda || VideoFormatRegistry.ReadPackets(data, s.Index).Any(static p => p.Duration == 1)));
       if (video == null)
         return null;
 
@@ -91,7 +92,9 @@ internal sealed class VideoDocument {
       // AMF palette records, and HNM4 palette-only packets (its reader validates the declared
       // picture count during the complete packet walk above), and Noctropolis VID palette packets
       // (its declared picture count is validated during demux).
-      document.FrameCount = Math.Max(1, format switch {
+      document.FrameCount = format == VideoFormat.Ilda
+        ? document._packets.Count(static p => p.Duration == 1) // Palette sections do not produce pictures.
+        : Math.Max(1, format switch {
         VideoFormat.Amf => document._packets.Count(static p => p.Duration == 1),
         VideoFormat.Hnm4 => (int)video.DeclaredFrameCount.GetValueOrDefault(),
         VideoFormat.NoctropolisVid when video.DeclaredFrameCount is >= 0 and <= int.MaxValue => (int)video.DeclaredFrameCount.Value,
