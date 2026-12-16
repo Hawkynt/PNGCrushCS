@@ -1062,7 +1062,6 @@ Screen recording and remote-desktop codecs. Tracked in [#526](https://github.com
 
 | Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
-| Amuse Graphics Movie (AGM0-AGM7) | Codec | `agm`, `AGM0`, `AGM1` | decode + encode | missing | low | [#1511](https://github.com/Hawkynt/PNGCrushCS/issues/1511) |
 | Giga Link Video Codec (GLCC) | Codec | `GLCC` | decode + encode | missing | low | [#1515](https://github.com/Hawkynt/PNGCrushCS/issues/1515) |
 | LEAD Screen Capture | Codec | `.avi` | decode + encode | missing | low | [#1518](https://github.com/Hawkynt/PNGCrushCS/issues/1518) |
 | Microsoft Office Camcorder Video (CGDI) | Codec | `CGDI` | decode + encode | missing | low | [#1521](https://github.com/Hawkynt/PNGCrushCS/issues/1521) |
