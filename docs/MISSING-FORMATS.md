@@ -37,7 +37,7 @@ issue quotes the recorded blocker and the route around it.
 | [Geospatial & remote sensing](#geospatial--remote-sensing) | [#515](https://github.com/Hawkynt/PNGCrushCS/issues/515) | 82 | 0 | 0 | 0 | 82 |
 | [Medical & scientific imaging](#medical--scientific-imaging) | [#516](https://github.com/Hawkynt/PNGCrushCS/issues/516) | 42 | 0 | 0 | 0 | 42 |
 | [GPU textures & game assets](#gpu-textures--game-assets) | [#517](https://github.com/Hawkynt/PNGCrushCS/issues/517) | 36 | 0 | 0 | 0 | 36 |
-| [Retro computer & legacy platforms](#retro-computer--legacy-platforms) | [#518](https://github.com/Hawkynt/PNGCrushCS/issues/518) | 100 | 0 | 0 | 0 | 100 |
+| [Retro computer & legacy platforms](#retro-computer--legacy-platforms) | [#518](https://github.com/Hawkynt/PNGCrushCS/issues/518) | 95 | 0 | 0 | 0 | 95 |
 | [Vector, document & print](#vector-document--print) | [#519](https://github.com/Hawkynt/PNGCrushCS/issues/519) | 89 | 0 | 0 | 0 | 89 |
 | [Fonts, text-mode & teletext](#fonts-text-mode--teletext) | [#520](https://github.com/Hawkynt/PNGCrushCS/issues/520) | 60 | 0 | 0 | 0 | 60 |
 | [Editor & application native](#editor--application-native) | [#521](https://github.com/Hawkynt/PNGCrushCS/issues/521) | 49 | 0 | 0 | 0 | 49 |
@@ -49,7 +49,7 @@ issue quotes the recorded blocker and the route around it.
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 9 | 0 | 0 | 9 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 6 | 6 | 0 | 12 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 1 | 0 | 1 |
-| **All** | | **549** | **139** | **247** | **2** | **936** |
+| **All** | | **544** | **139** | **247** | **2** | **931** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -378,10 +378,8 @@ GPU/console texture containers, game sprites and engine assets. Tracked in [#517
 | Jeff's Image Format (JIF) | Image | `.jif` | read + write | missing | low | [#833](https://github.com/Hawkynt/PNGCrushCS/issues/833) |
 | Jing Tao pic (SSL) | Image | `.ssl` | read + write | missing | low | [#834](https://github.com/Hawkynt/PNGCrushCS/issues/834) |
 | KYG (Kyss) | Image | `.kyg` | read + write | missing | low | [#835](https://github.com/Hawkynt/PNGCrushCS/issues/835) |
-| Lisp Machine bitmap | Image | `.lispm` | read + write | missing | low | [#836](https://github.com/Hawkynt/PNGCrushCS/issues/836) |
 | Lotus Manuscript graphics (.bit, .rle) | Image | `.bit`, `.rle` | read + write | missing | low | [#837](https://github.com/Hawkynt/PNGCrushCS/issues/837) |
 | Lumena CEL and PIX/BPX | Image | `.cel`, `.pix`, `.bpx` | read + write | missing | low | [#838](https://github.com/Hawkynt/PNGCrushCS/issues/838) |
-| MagicDraw (TRS-80 Model 4 .shr) | Image | `.shr` | read + write | missing | low | [#839](https://github.com/Hawkynt/PNGCrushCS/issues/839) |
 | Marco (Macro) Pixel Editor (Atari 8-bit CPI) | Image | `.cpi` | read + write | missing | low | [#840](https://github.com/Hawkynt/PNGCrushCS/issues/840) |
 | MIF (MAXpaint) | Image | `.mif` | read + write | missing | low | [#841](https://github.com/Hawkynt/PNGCrushCS/issues/841) |
 | MIF (MSX Interchange Format) | Image | `.mif` | read + write | missing | low | [#842](https://github.com/Hawkynt/PNGCrushCS/issues/842) |
@@ -397,7 +395,6 @@ GPU/console texture containers, game sprites and engine assets. Tracked in [#517
 | PCR image | Image | `.pcr` | read + write | missing | low | [#852](https://github.com/Hawkynt/PNGCrushCS/issues/852) |
 | PIC Editor sprite library (Andrei Romanov) | Image | `.pic` | read + write | missing | low | [#853](https://github.com/Hawkynt/PNGCrushCS/issues/853) |
 | PIF (Portable Image Format) | Image | `.pif` | read + write | missing | low | [#854](https://github.com/Hawkynt/PNGCrushCS/issues/854) |
-| PixArt (Atari Falcon .pix) | Image | `.pix` | read + write | missing | low | [#855](https://github.com/Hawkynt/PNGCrushCS/issues/855) |
 | Pixel Studio (FileStream) IBW | Image | `.ibw` | read + write | missing | low | [#856](https://github.com/Hawkynt/PNGCrushCS/issues/856) |
 | PixelPaint (SuperMac) | Image |  | read + write | missing | low | [#857](https://github.com/Hawkynt/PNGCrushCS/issues/857) |
 | PKI (ImgFun) | Image | `.pki` | read + write | missing | low | [#858](https://github.com/Hawkynt/PNGCrushCS/issues/858) |
@@ -423,8 +420,6 @@ GPU/console texture containers, game sprites and engine assets. Tracked in [#517
 | WOBA (HyperCard card/background bitmap) | Image |  | read + write | missing | low | [#880](https://github.com/Hawkynt/PNGCrushCS/issues/880) |
 | Xerox Doodle brush | Image | `.brush` | read + write | missing | low | [#881](https://github.com/Hawkynt/PNGCrushCS/issues/881) |
 | Young Picasso (YP) | Image | `.yp` | read + write | missing | low | [#882](https://github.com/Hawkynt/PNGCrushCS/issues/882) |
-| ZX Spectrum ULAplus Timex hi-colour (TCU) | Image | `.tcu` | read + write | missing | low | [#883](https://github.com/Hawkynt/PNGCrushCS/issues/883) |
-| ZX-Uno Radastan mode (.rad) | Image | `.rad` | read + write | missing | low | [#884](https://github.com/Hawkynt/PNGCrushCS/issues/884) |
 | ZXPaintyONE v2.0 RAW (ZX81) | Image | `.raw` | read + write | missing | low | [#885](https://github.com/Hawkynt/PNGCrushCS/issues/885) |
 
 ## Vector, document & print
