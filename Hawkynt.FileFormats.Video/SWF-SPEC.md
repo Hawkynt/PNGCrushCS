@@ -11,9 +11,15 @@ DefineVideoStream (60) declares character ID, frame count, width, height, flags,
 ## Observable behaviour
 
 - Given a valid movie with several declared video characters, when enumerating streams and packets, then IDs route opaque payloads to the proper stream with the declared dimensions and exact fixed-point timing.
-- Given FWS and its CWS equivalent, when reading either, then packets and stream descriptions agree.
+- Given FWS and its CWS and ZWS equivalents, when reading them, then packets and stream descriptions agree.
 - Given a truncated tag, when walking packets, then complete earlier packets are returned and the incomplete tag raises InvalidDataException.
 - Given supported coded packets on an exact SWF timeline, when muxed and demuxed, then bytes and timestamps survive without a codec.
 - Given a stream or feature not representable by the writer, when muxing, then a named refusal occurs rather than silently dropping a media stream.
 
 The muxer writes a fresh media timeline, not a reconstruction of the original interactive movie. Vector shapes, scripts and arbitrary display-list semantics are outside scope. No index is defined for embedded video; packet scanning is the fallback. External sample and oracle comparisons are required before claiming complete support.
+
+## Implementation boundaries
+
+The reader limits inflated bodies to 256 MiB and enumerates root tags. ZWS supports the raw LZMA1 properties and the compressed-length conventions including or excluding those properties. Video frame numbers are character-local timestamps; JPEG packets are ordered by definition, not display-list evaluation. Audio timestamps count samples from the stream header; MP3 block counts and signed seek prefixes are retained. The writer emits FWS version 8, supports exact common 8.8 video rates, and buffers packets to determine counts. A JPEG sequence requires successive timestamps, with alpha preserved but not decoded. ADPCM and unknown audio framing can be copied with their original sound headers. No scripts, nested sprite timeline execution, event sound, arbitrary movie metadata or general shape rendering are implemented. External samples and end-to-end conformance remain to be verified.
+
+LZMA implementation provenance: [LZMA SDK](https://www.7-zip.org/sdk.html), Igor Pavlov, public domain.
