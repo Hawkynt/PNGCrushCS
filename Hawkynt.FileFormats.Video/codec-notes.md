@@ -6123,3 +6123,8 @@ Container-only support reuses the MOV atom and sample-table reader. The April 20
 ## Amuse Graphics Movie (AGM0–AGM7)
 
 Source: FFmpeg's LGPL-2.1-or-later AGM decoder (Paul B Mahol) and JPEG Annex K quantization tables. See [the packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Agm/SPEC.md) and attribution beside the implementation. The existing integer simple IDCT and zigzag scan are reused. The legacy AGM0/AGM1 Huffman wrapper has no implementation in the reference and is refused. AGM4 is written as independent lossless BGR24 key pictures. Constructed vectors cover raw, DCT bias, cropping, inter reference state and invalid input; the encoder oracle compares AVI-decoded BGR bytes with FFmpeg. Vendor-produced corpus and full variant interoperability remain unmeasured.
+
+
+## Humongous Entertainment CUP (#1281)
+
+Container framing and timing are derived from [MultimediaWiki](https://wiki.multimedia.cx/index.php/Humongous_CUP) and [ScummVM's CUP player](https://github.com/scummvm/scummvm/blob/master/engines/scumm/he/cup_player_he.cpp) (GPL-3.0-or-later, rung 2: behaviour only). The original packet-preservation implementation introduces no external dependency. See the [CUP specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Cup/SPEC.md) for packet layout and limitations. Tests construct chunk bytes independently of the writer. Real CUP files, NihAV's decoded RGB/PCM output, viewer integration and performance have not yet been measured. The writer claims no independent oracle. The missing-formats ledger retains the issue as partial until those gaps are resolved.
