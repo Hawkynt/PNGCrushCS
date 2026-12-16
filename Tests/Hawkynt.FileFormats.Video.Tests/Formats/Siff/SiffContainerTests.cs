@@ -21,14 +21,14 @@ public sealed class SiffContainerTests {
       Assert.That(VideoFormatRegistry.Detect(file), Is.EqualTo(VideoFormat.Siff));
       Assert.That(streams.Count, Is.EqualTo(2));
       Assert.That(streams[0].BitsPerPixel, Is.EqualTo(depth));
-      Assert.That(streams[0].TimeBase, Is.EqualTo(new Rational(1, 12)));
+      Assert.That(streams[0].TimeBase, Is.EqualTo(new Rational(1, version == 1 ? 12 : 1000)));
       Assert.That(streams[1].SampleRate, Is.EqualTo(8000));
       Assert.That(packets.Select(p => p.StreamIndex), Is.EqualTo(new[] { 1, 0, 0 }));
       Assert.That(packets[0].Data.ToArray(), Is.EqualTo(new byte[] { 0x80, 0x81 }));
       Assert.That(packets[0].Duration, Is.EqualTo(2));
       Assert.That(packets[1].Data.ToArray(), Is.EqualTo(new byte[] { 13, 0, 1, 0, 2, 0, 6, 0, 0, 0, 0x80, 1 }));
       Assert.That(packets[1].IsKeyFrame, Is.True);
-      Assert.That(packets[2].PresentationTimestamp, Is.EqualTo(1));
+      Assert.That(packets[2].PresentationTimestamp, Is.EqualTo(version == 1 ? 1 : 80));
       Assert.That(packets[2].IsKeyFrame, Is.False);
     });
   }
@@ -98,6 +98,57 @@ public sealed class SiffContainerTests {
       Assert.That(green.ToRgb24(), Is.EqualTo(Enumerable.Range(0, 16).SelectMany(_ => new byte[] { 0, 255, 0 }).ToArray()));
     });
     Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, first[..^1]), out _));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void Rgb555PaletteIsReadBeforeThePictureAndSkipRetainsColors() {
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("VBV1"),
+      Width = 4, Height = 4, BitsPerPixel = 16,
+    };
+    var decoder = VideoFormatRegistry.CreateDecoder(stream);
+    // Palette word 0 is red; index 0 fills the picture. Next picture is direct green RGB555.
+    byte[] indexed = [24, 0, 6, 0, 0, 0, 0x80, 0, 6, 0, 0, 0, 0, 0x7C];
+    byte[] direct = [8, 0, 7, 0, 0, 0, 0x80, 0xE0, 3];
+    byte[] skip = [8, 0, 5, 0, 0, 0, 0];
+    Assert.That(decoder.TryDecode(new(0, indexed), out var red), Is.True);
+    Assert.That(decoder.TryDecode(new(0, direct), out var green), Is.True);
+    Assert.That(decoder.TryDecode(new(0, skip), out var repeated), Is.True);
+    Assert.Multiple(() => {
+      Assert.That(red.ToRgb24(), Is.EqualTo(Enumerable.Range(0, 16).SelectMany(_ => new byte[] { 255, 0, 0 }).ToArray()));
+      Assert.That(green.ToRgb24(), Is.EqualTo(Enumerable.Range(0, 16).SelectMany(_ => new byte[] { 0, 255, 0 }).ToArray()));
+      Assert.That(repeated.ToRgb24(), Is.EqualTo(green.ToRgb24()));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void FcpSeparatesAudioAndDecodesNativePaletteAndTiming() {
+    var header = new byte[16];
+    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(2), 4);
+    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(4), 4);
+    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(6), 2);
+    // Inclusive frame length, audio size, duration, palette count/start, RGB, audio, fill.
+    var file = _File("FCPKFCHD"u8, header,
+      [17, 0, 2, 0, 40, 0, 1, 0, 0, 0, 255, 0, 0, 128, 129, 0x80, 0,
+       9, 0, 0, 0, 0, 0, 0, 0, 0]);
+    var container = SiffContainer.FromBytes(file);
+    var streams = SiffContainer.Streams(container);
+    var packets = SiffContainer.ReadPackets(container).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(streams[0].TimeBase, Is.EqualTo(new Rational(1, 1000)));
+      Assert.That(streams[1].SampleRate, Is.EqualTo(22050));
+      Assert.That(packets.Select(p => p.StreamIndex), Is.EqualTo(new[] { 0, 1, 0 }));
+      Assert.That(packets[0].Duration, Is.EqualTo(40));
+      Assert.That(packets[1].Data.ToArray(), Is.EqualTo(new byte[] { 128, 129 }));
+      Assert.That(packets[2].PresentationTimestamp, Is.EqualTo(40));
+      Assert.That(packets[2].Duration, Is.EqualTo(100));
+    });
+    var frames = VideoFormatRegistry.DecodeFrames(file).ToArray();
+    Assert.That(frames, Has.Length.EqualTo(2));
+    Assert.That(frames[0].Image.ToRgb24(), Is.EqualTo(Enumerable.Range(0, 16).SelectMany(_ => new byte[] { 255, 0, 0 }).ToArray()));
+    Assert.That(frames[1].Image.ToRgb24(), Is.EqualTo(frames[0].Image.ToRgb24()));
   }
 
   private static byte[] _Vb(int version) {
