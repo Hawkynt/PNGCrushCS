@@ -43,7 +43,7 @@ internal sealed class VideoDocument {
     this.Container = container;
     this.Streams = streams;
     this.Video = video;
-    this._packets = VideoFormatRegistry.ReadPackets(data, video.Index).Where(static p => p.Data.Length != 0).ToList();
+    this._packets = container.ReadStreamPackets(data, video.Index).Where(static p => p.Data.Length != 0).ToList();
   }
 
   internal FileInfo File { get; }
@@ -70,10 +70,13 @@ internal sealed class VideoDocument {
       // its segment references made absolute, so the bytes still lead to its segments from here.
       var data = VideoFormatRegistry.ReadFile(file);
       var format = VideoFormatRegistry.Detect(data);
+      // VAS has no magic bytes; its extension is the only supported identification route.
+      if (format == VideoFormat.Unknown && string.Equals(file.Extension, ".vas", StringComparison.OrdinalIgnoreCase))
+        format = VideoFormat.Vas;
       if (format == VideoFormat.Unknown || VideoFormatRegistry.GetEntry(format) is not { } container)
         return null;
 
-      var streams = VideoFormatRegistry.ReadStreams(data);
+      var streams = container.ReadStreams(data);
       var video = streams.FirstOrDefault(static s => s.Kind == MediaStreamKind.Video && VideoFormatRegistry.CanDecode(s));
       if (video == null)
         return null;
@@ -132,7 +135,7 @@ internal sealed class VideoDocument {
   }
 
   /// <summary>The coded packets of every stream, for a remux that changes the container and nothing else.</summary>
-  internal IEnumerable<CodedPacket> AllPackets() => VideoFormatRegistry.ReadPackets(this._data);
+  internal IEnumerable<CodedPacket> AllPackets() => this.Container.ReadPackets(this._data);
 
   private void _Restart(int packet, int frame, bool gavePicture) {
     this._decoder = VideoFormatRegistry.CreateDecoder(this.Video);
