@@ -61,11 +61,7 @@ public sealed class EncoderOracleTests {
   [Test]
   [Category("ExternalTool")]
   public void SksNativePacketFixtureDecodesInNihav() {
-    var executable = Environment.GetEnvironmentVariable("NA_GAME_TOOL");
-    if (string.IsNullOrWhiteSpace(executable))
-      Assert.Inconclusive("Set NA_GAME_TOOL to the NihAV na_game_tool executable.");
-    FFmpegOracle.RequireAvailable();
-
+    var executable = _RequireSksOracle();
     const int width = 16, height = 8, count = 3;
     var encoder = MotionJpegVideoEncoder.Create(new MediaStreamInfo {
       Index = 0, Kind = MediaStreamKind.Video, Width = width, Height = height,
@@ -87,14 +83,49 @@ public sealed class EncoderOracleTests {
       Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("sks "),
       Width = width, Height = height, TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
     };
+    _CompareSksWithNihav(VideoIO.Mux<FileFormat.Sks.SksWriter>([stream], packets), executable, "constructed fixture");
+  }
+
+  [Test]
+  [Category("ExternalTool")]
+  public void SksRealSamplesDecodeEveryPictureInNihav() {
+    var executable = _RequireSksOracle();
+    var directory = Environment.GetEnvironmentVariable("SKS_SAMPLE_DIR");
+    if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
+      Assert.Inconclusive("Set SKS_SAMPLE_DIR to a directory of original Patrician SKS files.");
+
+    var samples = Directory.EnumerateFiles(directory!, "*", SearchOption.AllDirectories)
+      .Where(static path => string.Equals(Path.GetExtension(path), ".sks", StringComparison.OrdinalIgnoreCase))
+      .OrderBy(static path => path, StringComparer.Ordinal).ToArray();
+    Assert.That(samples, Is.Not.Empty, "No SKS samples in the configured directory.");
+    foreach (var sample in samples) {
+      TestContext.Out.WriteLine(sample);
+      _CompareSksWithNihav(File.ReadAllBytes(sample), executable, Path.GetFileName(sample));
+    }
+  }
+
+  private static string _RequireSksOracle() {
+    var executable = Environment.GetEnvironmentVariable("NA_GAME_TOOL");
+    if (string.IsNullOrWhiteSpace(executable))
+      Assert.Inconclusive("Set NA_GAME_TOOL to the NihAV na_game_tool executable.");
+    FFmpegOracle.RequireAvailable();
+    return executable!;
+  }
+
+  private static void _CompareSksWithNihav(byte[] bytes, string executable, string label) {
+    Assert.That(VideoFormatRegistry.Detect(bytes), Is.EqualTo(VideoFormat.Sks), label);
+    var stream = VideoFormatRegistry.ReadStreams(bytes).Single();
+    Assert.That(stream.Kind, Is.EqualTo(MediaStreamKind.Video), label);
+    Assert.That(stream.DeclaredFrameCount, Is.Not.Null.And.Positive, label);
+    var count = checked((int)stream.DeclaredFrameCount!.Value);
+    var frameBytes = checked(stream.Width * stream.Height * 3);
     var folder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
     Directory.CreateDirectory(folder);
     try {
-      var input = Path.Combine(folder, "fixture.sks");
+      var input = Path.Combine(folder, "input.sks");
       var output = Path.Combine(folder, "decoded.avi");
-      var bytes = VideoIO.Mux<FileFormat.Sks.SksWriter>([stream], packets);
       File.WriteAllBytes(input, bytes);
-      var start = new ProcessStartInfo(executable!) {
+      var start = new ProcessStartInfo(executable) {
         UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
       };
       foreach (var arg in new[] { "-f", "sks", input, output })
@@ -106,11 +137,31 @@ public sealed class EncoderOracleTests {
         process.Kill(entireProcessTree: true);
         Assert.Fail("na_game_tool timed out.");
       }
-      Assert.That(process.ExitCode, Is.Zero, stdout.GetAwaiter().GetResult() + stderr.GetAwaiter().GetResult());
-      var (decoded, diagnostics, actual) = FFmpegOracle.TryDecodePictures(output, width, height, count);
-      Assert.That(decoded, Is.True, diagnostics);
-      var expected = VideoFormatRegistry.DecodeFrames(bytes).SelectMany(f => f.Image.ToRgb24()).ToArray();
-      Assert.That(actual, Is.EqualTo(expected), "NihAV and the managed SKS decoder must agree in RGB24.");
+      Assert.That(process.ExitCode, Is.Zero, label + ": " + stdout.GetAwaiter().GetResult() + stderr.GetAwaiter().GetResult());
+
+      var oracleStream = VideoFormatRegistry.ReadStreams(File.ReadAllBytes(output)).Single(s => s.Kind == MediaStreamKind.Video);
+      Assert.Multiple(() => {
+        Assert.That(oracleStream.Width, Is.EqualTo(stream.Width), label);
+        Assert.That(oracleStream.Height, Is.EqualTo(stream.Height), label);
+        Assert.That(oracleStream.FrameRate.ToDouble(), Is.EqualTo(stream.FrameRate.ToDouble()).Within(0.001), label);
+      });
+      var (decoded, diagnostics, actual) = FFmpegOracle.TryDecodeUnscaled(output, "rgb24");
+      Assert.That(decoded, Is.True, label + ": " + diagnostics);
+      Assert.That(actual.LongLength, Is.EqualTo((long)frameBytes * count), label + ": oracle frame count");
+
+      var index = 0;
+      foreach (var frame in VideoFormatRegistry.DecodeFrames(bytes)) {
+        Assert.That(index, Is.LessThan(count), label + ": extra decoded frame");
+        Assert.Multiple(() => {
+          Assert.That(frame.Image.Width, Is.EqualTo(stream.Width), label + ": frame " + index);
+          Assert.That(frame.Image.Height, Is.EqualTo(stream.Height), label + ": frame " + index);
+          Assert.That(frame.PresentationTimestamp, Is.EqualTo(index), label + ": frame " + index);
+        });
+        Assert.That(actual.AsSpan(index * frameBytes, frameBytes).SequenceEqual(frame.Image.ToRgb24()), Is.True,
+          label + ": RGB24 differs from NihAV at frame " + index);
+        ++index;
+      }
+      Assert.That(index, Is.EqualTo(count), label + ": managed frame count");
     } finally {
       Directory.Delete(folder, recursive: true);
     }
