@@ -1,0 +1,57 @@
+# Return to Zork PMV container
+
+Sources: [MultimediaWiki](https://wiki.multimedia.cx/index.php/Zork_PMV),
+[ScummVM MADE playback](https://github.com/scummvm/scummvm/blob/master/engines/made/pmvplayer.cpp)
+(GPL-3.0-or-later; behavioral reference only), and
+[rtztool format notes](https://github.com/dbrant/rtztool#pmv--cutscenes)
+(no license identified; facts only). No implementation code is reused.
+The [NihAV game tool](https://nihav.org/game_tool.html) is the intended independent oracle.
+[Publicly accessible sample index](https://sembiance.com/fileFormatSamples/video/zorkPMVVideo/)
+contains nine PMV files; their redistribution rights and decoded output are not verified.
+
+## Wire format
+
+Four ASCII tag bytes followed by a little-endian unsigned 32-bit payload length.
+MOVE encloses MHED and successive MFRM chunks. MHED has at least 826 payload
+bytes. At payload offset 6 is the little-endian 32-bit frame count (ScummVM);
+at 12 the sample rate; at 14 the FPS (ScummVM reads this rather than the
+first word described as milliseconds by the wiki). At 58 is the initial
+256-entry RGB24 palette. The entire MHED payload is preserved, including
+unknown stream descriptors. Zero FPS is refused.
+
+MFRM has at least 20 payload bytes. The little-endian 32-bit offsets at
+payload offsets 8, 12 and 16 locate audio, image and palette respectively,
+relative to the MFRM tag; zero means absent. Nonzero offsets must be distinct,
+within the frame, and past the mandatory header. A part ends at the next
+nonzero offset or the end of the chunk. The image begins with a 32-bit size
+(excluding that word), followed by an unknown word and 16-bit width and
+height at offsets 8 and 10; its header is 26 bytes. Audio begins with four
+unknown bytes followed by samples per chunk and chunk count (16-bit each).
+The palette part starts with PALT, its length, and palette update records.
+Unknown bytes are preserved in packet-copy mode, never interpreted.
+
+## Observable behavior
+
+- Given MOVE/MHED and valid MFRM chunks, opening reports the first image's
+  dimensions, declared frame count, FPS and initial palette; detection requires
+  both signatures. Extensions are .pmv, .mmv, .lmv.
+- Given a frame with audio, image or palette parts, the video packet preserves
+  the whole MFRM (including palette and audio for lossless packet copy), and
+  an audio packet separately exposes its coded audio part with cumulative
+  sample timestamps. Video timestamps count MFRM chunks. Keyframe status is
+  conservative: no random-access points asserted without codec analysis.
+- Given a truncated final chunk, complete earlier packets are still returned;
+  enumeration then raises InvalidDataException. Invalid sizes and offsets
+  are rejected without allocation based on those sizes.
+- Given demuxed streams and their ordered packets, packet-copy mux preserves
+  the original header and frames, recomputes MOVE length and frame count, and
+  verifies the derived audio packets match the embedded audio. Arbitrary
+  re-encoding and independently supplied audio are refused.
+- No separate index is defined. Palette-aware seeking requires decoding from
+  the beginning. Frame coding (4x4 fill, two/four-color masks, skip blocks,
+  optional RLE) and differential audio decoding are separate codec concerns.
+  Until verified and registered, the packets are opaque, not PCM or raw RGB.
+
+The original game format is playback-oriented; the writer is a packet-copy
+fixture/remux writer, not a general-purpose encoder. Independent oracle and
+viewer playback are outstanding until measured. 
