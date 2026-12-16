@@ -5421,6 +5421,12 @@ No pixel decoder or encoder is registered. See
 [the investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#igcodec-igc1igc4-container-contract-and-missing-bitstream-specification)
 for source provenance and remaining validation.
 
+### Luo CCTV DAT (read-only)
+
+Rung 1: FFmpeg's LGPL-2.1-or-later [luodatdec.c](https://ffmpeg.org/doxygen/trunk/luodatdec_8c_source.html), copyright 2020 Paul B Mahol. See the [layout and provenance](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/LuoDat/SPEC.md).
+Synthetic records test multi-camera packet order, 64-bit PTS, key flags, strict signature probing, zero-length termination and bounded damage recovery.
+The independently documented [16-camera sample](https://github.com/tracewind-world/multicam-dump-player/blob/a52da4794958619d31e6aaa35a9d972419b97899/docs/FORMAT.md) is not bundled. The opt-in LUODAT_SAMPLES test compares ffprobe raw packet sizes, SHA-256, timestamps, flags, stream indices and time bases. The source bytes were inspected separately: 2,107 complete records, 66 key flags, 16 streams, 352×288 at 16 fps, and the same trailing header marker on every record. The optional pinned-sample test records those observations without bundling the footage. The C# and ffprobe comparisons have not yet been executed on that real sample. No proprietary writer or audio/index interpretation is claimed.
+
 ## 📜 License
 
 LGPL-3.0-or-later.
@@ -6123,7 +6129,6 @@ Container-only support reuses the MOV atom and sample-table reader. The April 20
 ## Amuse Graphics Movie (AGM0–AGM7)
 
 Source: FFmpeg's LGPL-2.1-or-later AGM decoder (Paul B Mahol) and JPEG Annex K quantization tables. See [the packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Agm/SPEC.md) and attribution beside the implementation. The existing integer simple IDCT and zigzag scan are reused. The legacy AGM0/AGM1 Huffman wrapper has no implementation in the reference and is refused. AGM4 is written as independent lossless BGR24 key pictures. Constructed vectors cover raw, DCT bias, cropping, inter reference state and invalid input; the encoder oracle compares AVI-decoded BGR bytes with FFmpeg. Vendor-produced corpus and full variant interoperability remain unmeasured.
-
 
 ## Humongous Entertainment CUP (#1281)
 
