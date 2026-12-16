@@ -68,6 +68,8 @@ public sealed class GdvVideoEncoder : IVideoCodecEncoder<GdvVideoEncoder> {
     ArgumentNullException.ThrowIfNull(frame);
     if (frame.Width != this._stream.Width || frame.Height != this._stream.Height)
       throw new InvalidDataException("GDV frame dimensions differ from the stream.");
+    if (!frame.HasEnoughPixelData)
+      throw new InvalidDataException("GDV source frame pixel data is truncated.");
     var rgb = frame.ToRgb24();
     var indices = new byte[frame.Width * frame.Height];
     for (var i = 0; i < indices.Length; ++i) {
