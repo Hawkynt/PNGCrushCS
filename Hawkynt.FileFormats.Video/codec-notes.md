@@ -6137,3 +6137,8 @@ Container-only support reuses the MOV atom and sample-table reader. The April 20
 ## Amuse Graphics Movie (AGM0–AGM7)
 
 Source: FFmpeg's LGPL-2.1-or-later AGM decoder (Paul B Mahol) and JPEG Annex K quantization tables. See [the packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Agm/SPEC.md) and attribution beside the implementation. The existing integer simple IDCT and zigzag scan are reused. The legacy AGM0/AGM1 Huffman wrapper has no implementation in the reference and is refused. AGM4 is written as independent lossless BGR24 key pictures. Constructed vectors cover raw, DCT bias, cropping, inter reference state and invalid input; the encoder oracle compares AVI-decoded BGR bytes with FFmpeg. Vendor-produced corpus and full variant interoperability remain unmeasured.
+
+
+## Lords of the Realm VAS (#1310)
+
+Rung 4: [MultimediaWiki VAS](https://wiki.multimedia.cx/index.php/VAS), with [NihAV Game Tool 0.6.0](https://nihav.org/game_tool.html) (GPL-3.0, rung 2 oracle candidate) identified but inaccessible for inspection or execution. No external implementation code was reused and no compatible reference implementation was located. The [structural specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Vas/SPEC.md) identifies the assumptions and refused capabilities. Constructed fixtures cover mode 0 and 1, frame windows, metadata, malformed indices and partial final-frame truncation; no real-file measurements or oracle captures exist. RLE pixel decoding, timing and playback remain open. No public muxer is provided because the issue explicitly declares the format read-only.

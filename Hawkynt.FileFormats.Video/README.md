@@ -110,6 +110,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [TechnoTrend PVA](https://wiki.multimedia.cx/index.php/PVA) | `Pva` | `.pva` | ✅ | ✅ | ffmpeg | [MultimediaWiki PVA](https://wiki.multimedia.cx/index.php/PVA) |
 | [TiVo TY stream](https://wiki.multimedia.cx/index.php/TiVo) | `Ty` | `.ty`, `.ty+` | ✅ | — | — | [FFmpeg TY demuxer](https://ffmpeg.org/doxygen/trunk/ty_8c_source.html) |
 | [Material eXchange Format (MXF)](https://en.wikipedia.org/wiki/Material_Exchange_Format) | `Mxf` | `.mxf` | ✅ | ✅ | ffmpeg | [MultimediaWiki MXF](https://wiki.multimedia.cx/index.php/MXF) / [LoC FDD MXF](https://www.loc.gov/preservation/digital/formats/fdd/fdd000013.shtml) |
+| [Lords of the Realm VAS](https://wiki.multimedia.cx/index.php/VAS) | `Vas` | `.vas` | ✅ | — | — | [Framing and limitations](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Vas/SPEC.md) |
 | [VGM / XVD (VideoGram)](https://wiki.multimedia.cx/index.php/VGM) | `Vgm` | `.vgm`, `.vg2`, `.xvd` | ✅ | — | — | [VGM1/VGM2 layout](https://wiki.multimedia.cx/index.php?title=VGM&oldid=15527) |
 
 **Oracle** names the program outside this repository that has read a file this container's muxer
@@ -401,6 +402,8 @@ foreach (var frame in VideoFormatRegistry.DecodeFrames(file)) {
   Console.WriteLine($"{image.Width}x{image.Height} pts={frame.PresentationTimestamp}");
 }
 ```
+
+**VAS limitations:** `Vas` reads indexed compressed frame windows and preserves embedded palette bytes. External .256 palettes, RLE picture decoding, timing, keyframe flags and truncation inside the final frame beyond its minimum header length remain unverified or unsupported. No documented audio or mid-stream palette layout; no public muxer (read-only scope of [#1310](https://github.com/Hawkynt/PNGCrushCS/issues/1310)). Viewer playback/conversion is not supported. See the [structural contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Vas/SPEC.md).
 
 **VideoGram limitations:** `Vgm` reads documented VGM1/VGM2 framing and hands VT, Domen, V2K, V2K-II, XVD, TELP, Muzip, AC-3 and unknown codec payloads out without decoding them. VGM2 system streams remain opaque; padding, key-frame flags, secondary video size and seek tables are not interpreted. No muxer (read-only scope of [#1496](https://github.com/Hawkynt/PNGCrushCS/issues/1496)); native sample conformance and viewer playback are unverified. See the [wire contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Vgm/SPEC.md).
 

@@ -10665,6 +10665,29 @@ Implements `IVideoContainerWriter<Vc1VideoWriter>`, `IVideoFormatMetadata<Vc1Vid
 | `Finish` | `byte[] Finish()` |  |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
+### Namespace `FileFormat.Vas`
+
+[`VasContainer`](#vascontainer)
+
+#### `VasContainer`
+
+A Lords of the Realm VAS animation, split into its indexed compressed frames. See the [structural contract and evidence limitations](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Vas/SPEC.md).
+
+Implements `IVideoContainerReader<VasContainer>`, `IVideoFormatMetadata<VasContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` | |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` | |
+| `FromBytes` | `static VasContainer FromBytes(byte[] data)` | |
+| `FromFile` | `static VasContainer FromFile(FileInfo file)` | |
+| `FromSpan` | `static VasContainer FromSpan(ReadOnlySpan<byte> data)` | |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` | VAS has no magic bytes; select the reader by extension. |
+| `Metadata` | `static VideoMetadata Metadata(VasContainer container)` | |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(VasContainer container)` | |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(VasContainer container, int streamIndex)` | |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(VasContainer container)` | |
+
 ### Namespace `FileFormat.Vgm`
 
 [`VgmContainer`](#vgmcontainer)
