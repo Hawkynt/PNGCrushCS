@@ -97,6 +97,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [Smacker](https://en.wikipedia.org/wiki/Smacker_video) | `Smacker` | `.smk` | ✅ | ✅ | none | [RAD Game Tools](https://www.radgametools.com/smkmain.htm) |
 | [Electronic Arts Multimedia](https://wiki.multimedia.cx/index.php/Electronic_Arts_Formats) | `Ea` | `.wve`, `.cmv`, `.tgv`, `.uv`, `.uv2`, `.mad`, `.tgq`, `.tqi` | ✅ | ✅ | ffmpeg | [MultimediaWiki EA formats](https://wiki.multimedia.cx/index.php/Electronic_Arts_Formats) |
 | [BFI](https://wiki.multimedia.cx/index.php/Brute_Force_%26_Ignorance) | `Bfi` | `.bfi` | ✅ | ✅ | none | [MultimediaWiki BFI](https://wiki.multimedia.cx/index.php/BFI) |
+| [Legend Entertainment Q](https://wiki.multimedia.cx/index.php/Legend_Entertainment_Q) | `LegendQ` | `.q` | ✅ | ✅ | none | [Q packet contract and limits](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/LegendQ/SPEC.md) |
 | [Commodore CDXL](https://en.wikipedia.org/wiki/CDXL) | `Cdxl` | `.cdxl` | ✅ | ✅ | none | [MultimediaWiki CDXL](https://wiki.multimedia.cx/index.php/CDXL) |
 | [IFF ANIM](https://en.wikipedia.org/wiki/ANIM) | `Anim` | `.anim`, `.iff` | ✅ | ✅ | none | [Amiga ANIM IFF](https://wiki.amigaos.net/wiki/ANIM_IFF_Animation) |
 | [Sierra VMD](https://wiki.multimedia.cx/index.php/Sierra_VMD) | `Vmd` | `.vmd` | ✅ | ✅ | none | [MultimediaWiki VMD](https://wiki.multimedia.cx/index.php/VMD) |
@@ -124,6 +125,8 @@ which writes a clip into the container and requires the named tool to decode a f
 the size that went in.
 
 Luo CCTV DAT is deliberately read-only: the documented layout carries H.264 camera packets but defines no audio framing, DTS, duration, recorder metadata or on-disk seek index. The reader scans record boundaries to recover after damage; writing proprietary recordings and real-sample decoder coverage remain unverified.
+
+Legend Entertainment Q (#1306) supports opaque picture packets and complete Q-to-Q packet copies only. No picture decoder or encoder is registered; undocumented variants and real-file/oracle interoperability are unverified. PCM geometry is exposed only when the embedded WAVE header identifies it; otherwise audio is opaque. No indexed seeking.
 
 ### Codec support
 
