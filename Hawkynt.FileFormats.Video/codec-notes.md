@@ -6123,3 +6123,7 @@ Container-only support reuses the MOV atom and sample-table reader. The April 20
 ## Amuse Graphics Movie (AGM0–AGM7)
 
 Source: FFmpeg's LGPL-2.1-or-later AGM decoder (Paul B Mahol) and JPEG Annex K quantization tables. See [the packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Agm/SPEC.md) and attribution beside the implementation. The existing integer simple IDCT and zigzag scan are reused. The legacy AGM0/AGM1 Huffman wrapper has no implementation in the reference and is refused. AGM4 is written as independent lossless BGR24 key pictures. Constructed vectors cover raw, DCT bias, cropping, inter reference state and invalid input; the encoder oracle compares AVI-decoded BGR bytes with FFmpeg. Vendor-produced corpus and full variant interoperability remain unmeasured.
+
+## Gryphon Software ARBC
+
+Rung 1: adapted FFmpeg `libavcodec/arbc.c` (Paul B Mahol, LGPL-2.1-or-later, source blob `537af4d455fbf74e805ad84564cac6c0c89d3751`). The [packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/arbc-codec-spec.md) describes all five mask resolutions and the independent-key-frame writer. The writer is an original inverse of the tile grammar, not a port of a vendor encoder. `ArbcRealSampleOracleTests` compares the AVI corpus with FFmpeg using `ARBC_SAMPLES`; `EncoderOracleTests` compares AVI-wrapped output as RGB24. Neither has been executed locally; no real-file parity, throughput, or original-driver interoperability is claimed.
