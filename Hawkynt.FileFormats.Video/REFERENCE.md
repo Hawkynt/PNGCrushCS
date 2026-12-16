@@ -11018,3 +11018,7 @@ Writes coded packets into one container and returns the finished file.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
+
+### Namespace `FileFormat.Gdv`
+
+`GdvContainer` implements `IVideoContainerReader<GdvContainer>`; `GdvWriter` implements `IVideoContainerWriter<GdvWriter>` for native packet copy. See the [wire contract and limitations](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Gdv/FORMAT.md).
