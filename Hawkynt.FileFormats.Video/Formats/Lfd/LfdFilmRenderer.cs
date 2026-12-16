@@ -105,9 +105,6 @@ public static class LfdFilmRenderer {
 
       var pixels = new byte[width * height];
       foreach (var actor in actors.Where(a => a.Visible).OrderByDescending(a => a.Layer)) {
-        if ((actor.Frame & 1) != 0)
-          throw new NotSupportedException($"LFD FILM object '{actor.Script.Name}' reaches odd animation frame {actor.Frame}; overlay semantics differ between references.");
-
         var payload = actor.Frames[actor.Frame];
         if (payload.IsEmpty)
           continue;
@@ -165,7 +162,7 @@ public static class LfdFilmRenderer {
       3 => operands.Count == 1,
       4 or 5 => graphical && (operands.Count is 4 or 7) && operands.Skip(2).All(x => x == 0),
       6 => graphical && operands.Count == 1,
-      7 => type == "ANIM" && operands.Count == 2 && (operands[0] & 1) == 0 && operands[1] == 0,
+      7 => type == "ANIM" && operands.Count == 2 && operands[1] == 0,
       8 => type == "ANIM" && operands.Count == 2 && operands[0] is >= -1 and <= 1 && operands[1] == 0,
       11 => graphical && operands.Count == 4 && operands[0] <= operands[2] && operands[1] <= operands[3],
       13 => graphical && operands.Count == 1 && operands[0] is 0 or 1,
