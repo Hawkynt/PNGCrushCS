@@ -11045,3 +11045,7 @@ Writes coded packets into one container and returns the finished file.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
+
+## PMV container provenance
+
+[Wire specification and verification limits](Formats/Pmv/SPEC.md). Source facts: [MultimediaWiki](https://wiki.multimedia.cx/index.php/Zork_PMV), [ScummVM MADE playback](https://github.com/scummvm/scummvm/blob/master/engines/made/pmvplayer.cpp), [rtztool](https://github.com/dbrant/rtztool), [NihAV game tool](https://nihav.org/game_tool.html) (proposed oracle, not executed).
