@@ -37,12 +37,13 @@ public sealed class AmvVideoTests {
         Assert.That(packet.Data.Span[i + 1], Is.Zero, "Only stuffed FF bytes may occur in the scan.");
     var decoder = AmvVideoDecoder.Create(encoder.DescribeStream());
     Assert.That(decoder.TryDecode(packet, out var frame), Is.True);
-    var rgb = frame.ToRgb24();
+    var luma = frame.PixelData;
+    Assert.That(frame.Format, Is.EqualTo(PixelFormat.Yuv420P8));
     Assert.Multiple(() => {
       Assert.That(frame.Width, Is.EqualTo(width));
       Assert.That(frame.Height, Is.EqualTo(height));
-      Assert.That(rgb[0], Is.InRange(35, 45));
-      Assert.That(rgb[^1], Is.InRange(195, 205));
+      Assert.That(luma[0], Is.InRange(35, 45));
+      Assert.That(luma[width * height - 1], Is.InRange(195, 205));
     });
   }
 

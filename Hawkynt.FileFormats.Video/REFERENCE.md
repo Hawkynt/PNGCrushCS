@@ -744,7 +744,7 @@ Implements `IVideoCodecDecoder<AmvVideoDecoder>`, `IVideoFrameDecoder`.
 | `CodecName` | `static string CodecName` | AMV video |
 | `Accepts` | `static bool Accepts(MediaStreamInfo stream)` | AMV or AMVF video |
 | `Create` | `static AmvVideoDecoder Create(MediaStreamInfo stream)` | Requires valid dimensions |
-| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` | Produces a top-down RGB picture |
+| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` | Produces a top-down full-range YUV420P8 picture |
 
 #### `AmvVideoEncoder`
 
