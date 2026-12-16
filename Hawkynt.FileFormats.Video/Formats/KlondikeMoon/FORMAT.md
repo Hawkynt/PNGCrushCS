@@ -44,3 +44,11 @@ This is chunk-local decoding only, not a reconstruction of video frames.
 This is an evidence-bounded structural extractor, not a registered video container or a frame decoder. It does not claim playback, audio decoding/interleave, palette update semantics, seeking, muxing or fixture writing. The game format is read-only per the issue; even a fixture writer needs evidence of the SEQ contract. Keep #1303 in the missing-format ledger until real triplet demux is available.
 
 Recover the oracle/source archive and sample bytes, derive frame grouping, offset endianness, palette scaling, SEQ and SFX semantics, then add the registry adapter and bit-exact oracle vectors. Compare all three sample triplets with na_game_tool and add viewer tests once the playback contract is established.
+
+## Original corpus verification
+
+The FFmpeg [published checksum manifest](https://samples.ffmpeg.org/game-formats/klondike-moon-fmv/md5sum) is accessible even when its binary files are not. Set `KLONDIKE_MOON_SAMPLES` to a directory containing all nine original files (CRYSZONE, MAINMENU, VENDOR; each with .VID, .SEQ and .SFX). The opt-in conformance fixture checks the published MD5 values before parsing. MD5 here identifies historical sample bytes, not a security guarantee.
+
+Given an authenticated-by-checksum triplet, the test opens the three files, checks byte preservation of both companions and reconstructs the original VID from its initial palette, initial indices and ordered update chunks. Each update must expand within the maximum picture size. This checks structural compatibility on original files when available; it is not a frame or audio oracle. A failure is evidence requiring investigation, not justification to discard trailing bytes or invent frame boundaries. Without the sample directory the tests are inconclusive.
+
+The 0.4.0, 0.5.0 and 0.6.0 game-tool archives could not be retrieved; the original sample bytes also remain inaccessible. The original-corpus fixture has therefore not been executed.
