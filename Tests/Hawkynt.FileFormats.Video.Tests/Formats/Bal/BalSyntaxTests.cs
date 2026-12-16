@@ -121,4 +121,27 @@ public sealed class BalSyntaxTests {
     Assert.Throws<InvalidDataException>(() => BalSyntax.ApplyInterRows([0, 0], pixels, 2, 3, true));
     Assert.Throws<InvalidDataException>(() => BalSyntax.ApplyInterRows([0, 0], pixels, int.MaxValue, int.MaxValue, true));
   }
+
+  [Test]
+  [Category("Unit")]
+  public void IntraPrefixReportsCompressedExtentWithoutConsumingNextRecord() {
+    byte[] commands = [2, 1, 2, 253, 9, .. "TCIP"u8, 0];
+    var pixels = new byte[5];
+    Assert.That(BalSyntax.ApplyIntraPrefix(commands, pixels), Is.EqualTo(5));
+    Assert.That(pixels, Is.EqualTo(new byte[] { 1, 2, 9, 9, 9 }));
+    Assert.Throws<InvalidDataException>(() => BalSyntax.ApplyRle(commands, pixels, false));
+    Assert.That(BalSyntax.ApplyIntraPrefix(commands, Span<byte>.Empty), Is.Zero);
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void IntraPrefixRejectsTruncationAndCommandsCrossingImageBoundary() {
+    var pixels = new byte[3];
+    Assert.Throws<InvalidDataException>(() => BalSyntax.ApplyIntraPrefix([2, 1], pixels));
+    Assert.Throws<InvalidDataException>(() => BalSyntax.ApplyIntraPrefix([253], pixels));
+    Assert.Throws<InvalidDataException>(() => BalSyntax.ApplyIntraPrefix([2, 1, 2], pixels));
+    Assert.Throws<InvalidDataException>(() => BalSyntax.ApplyIntraPrefix([252, 7], pixels));
+    Assert.Throws<InvalidDataException>(() => BalSyntax.ApplyIntraPrefix([4, 1, 2, 3, 4], pixels));
+    Assert.Throws<InvalidDataException>(() => BalSyntax.ApplyIntraPrefix([0, 3], pixels));
+  }
 }
