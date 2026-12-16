@@ -54,6 +54,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [ISO Base Media / MP4 / QuickTime](https://en.wikipedia.org/wiki/ISO_base_media_file_format) | `Mp4` | `.mp4`, `.m4v`, `.mov`, `.qt`, `.3gp`, `.3g2`, `.m4a` | ✅ | ✅ | ffmpeg | [MP4RA](https://mp4ra.org/) / [Apple QuickTime File Format](https://developer.apple.com/documentation/quicktime-file-format) |
 | [Canon Cinema RAW Light](https://app.ssw.imaging-saas.canon/app/en/crd.html) | `Crm` | `.crm` | ✅ | — | — | [CRM container specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/CRM-SPEC.md) |
 | [Matroska](https://en.wikipedia.org/wiki/Matroska) / [WebM](https://www.webmproject.org/) | `Matroska` | `.mkv`, `.mka`, `.mks`, `.mk3d`, `.webm` | ✅ | ✅ | ffmpeg | [Matroska elements](https://www.matroska.org/technical/elements.html) / [WebM container](https://www.webmproject.org/docs/container/) |
+| [IFV CCTV DVR](https://ffmpeg.org/doxygen/trunk/ifv_8c_source.html) | `Ifv` | `.ifv` | ✅ | — | — | [FFmpeg `ifv.c`](https://ffmpeg.org/doxygen/trunk/ifv_8c_source.html) |
 | [IVF](https://wiki.multimedia.cx/index.php/IVF) | `Ivf` | `.ivf` | ✅ | ✅ | none | [MultimediaWiki IVF](https://wiki.multimedia.cx/index.php/IVF) |
 | [CD+Graphics (CD+G)](https://jbum.com/cdg_revealed.html) | `Cdg` | `.cdg` | ✅ | ✅ | none | [Wire contract and limitations](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Cdg/SPEC.md) |
 | [Mobiclip MOFLEX](https://ffmpeg.org/doxygen/trunk/moflex_8c.html) | `Moflex` | `.moflex` | ✅ | ✅ | none | [Wire contract and limitations](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Moflex/SPEC.md) |
@@ -86,6 +87,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [Motion JPEG stream](https://en.wikipedia.org/wiki/Motion_JPEG) | `Mjpeg` | `.mjpg`, `.mjpeg` | ✅ | ✅ | ffmpeg | [JPEG / ITU-T T.81](https://www.itu.int/rec/T-REC-T.81) |
 | [Mobotix MxPEG clip](https://developer.mobotix.com/docs/mxpeg_frame.html) | `Mxg` | `.mxg` | ✅ | — | — | [Mobotix SDK](https://developer.mobotix.com/) |
 | [MIME multipart JPEG](https://ffmpeg.org/ffmpeg-formats.html#mpjpeg) | `MpJpeg` | `.mpjpeg`, `.mjpg` | ✅ | ✅ | none | [RFC 2046 §5.1.1](https://www.rfc-editor.org/rfc/rfc2046#section-5.1.1) |
+| [Ingenient raw MJPEG](https://multimedia.cx/ingenient.txt) | `Ingenient` | `.cgi` | ✅ | — | — | [FFmpeg `ingenientdec.c`](https://ffmpeg.org/doxygen/trunk/ingenientdec_8c_source.html) |
 | [MPEG elementary video stream](https://en.wikipedia.org/wiki/Elementary_stream) | `MpegVideo` | `.m1v`, `.m2v`, `.mpv`, `.mpeg1video`, `.mpeg2video`, `.m1v1`, `.m2v1` | ✅ | ✅ | none | [MPEG-1 Video](https://mpeg.chiariglione.org/standards/mpeg-1/video) / [MPEG-2 Video](https://mpeg.chiariglione.org/standards/mpeg-2/video) |
 | [YUV4MPEG2](https://wiki.multimedia.cx/index.php/YUV4MPEG2) | `Yuv4Mpeg` | `.y4m` | ✅ | ✅ | ffmpeg | [MultimediaWiki YUV4MPEG2](https://wiki.multimedia.cx/index.php/YUV4MPEG2) |
 | [Adobe Filmstrip](https://wiki.multimedia.cx/index.php/Adobe_Filmstrip) | `Filmstrip` | `.flm` | ✅ | ✅ | ffmpeg | [MultimediaWiki Adobe Filmstrip](https://wiki.multimedia.cx/index.php/Adobe_Filmstrip) |
@@ -339,6 +341,8 @@ Mobotix MxPEG clips (`.mxg`) are demux-only per #1465: no recorder-compatible wr
 
 MIME multipart JPEG reads saved HTTP response bodies (not HTTP transport), one JPEG stream only. It uses nominal 25 fps, not recorded timestamps; dimensions are inferred from the first complete JPEG. Arbitrary MIME headers, non-JPEG parts, non-binary transfer encodings and container indexes are not supported. Damaged parts are skipped at the next matching boundary. The FFmpeg writer conformance check is pending execution.
 
+- **IFV CCTV DVR** is read-only: no documented recorder-compatible writer. Unknown header/index fields are not interpreted; corrupt index entries can be skipped, but payload repair and marker-based resync are not supported. DTS and nominal frame rate are not stated. See the [IFV layout](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Ifv/SPEC.md).
+
 The package claims the whole domain, so a codec it does not decode is a stated result and not a
 silence. Every codec this table used to hold is decoded now. Each had been investigated against real
 files and every description that could be found, and each had stopped on a fact no independent source
@@ -515,6 +519,7 @@ A few container rules explain much of the implementation shape:
 - **Matroska/WebM** share EBML structure. Block lacing is unpacked into individual coded packets and unknown-length live-stream elements are terminated structurally.
 - **MPEG Program Stream** reassembles PES payloads and then cuts them at elementary-stream picture boundaries; PES packet size is not assumed to equal picture size.
 - **MPEG Transport Stream** reconstructs PES/program state from TS packets rather than exposing transport packet boundaries as codec packets.
+- **Ingenient raw MJPEG** is read-only (#1446): proprietary recorder output is not supported. The 48-byte camera headers, including wall-clock text and unknown fields, are retained separately from the JPEG payload. No audio, index, reliable frame rate or absolute time zone is defined; 25 fps is FFmpeg's playback default. Invalid framing is skipped, but entropy corruption without framing damage is not reliably detectable. Conversion to other containers can discard camera-private header data; no real camera recording was available for verification.
 - **Motion JPEG** uses the JPEG parser from the image package rather than byte-searching for `FF D9`, which can occur inside entropy-coded data or embedded thumbnails.
 - **PlayStation STR** remuxing writes actual 2352-byte Mode-2 sectors, including Form-1 EDC/ECC and Form-2 EDC; parity is not left blank merely because the demuxer does not need it.
 - **RoQ and STR** retain rare packet-local framing state in `CodedPacket.ContainerPrivateData` when that state is required to reproduce the container but is not part of the codec payload itself.
@@ -527,7 +532,7 @@ Those rules exist because “find a familiar marker and split there” works on 
 
 <!-- API:BEGIN generated by Hawkynt/RepositoryTemplate/package-readme — edit the XML docs in source, not here -->
 
-Every public and protected member of all 766 types, generated from the built assembly and its XML documentation, is in [REFERENCE.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/REFERENCE.md).
+Every public and protected member of all 768 types, generated from the built assembly and its XML documentation, is in [REFERENCE.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/REFERENCE.md).
 
 <!-- API:END -->
 

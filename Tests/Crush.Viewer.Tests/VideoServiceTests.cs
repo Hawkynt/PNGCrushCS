@@ -1,6 +1,7 @@
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
+using FileFormat.H264Video;
 using System.IO;
 using System.Linq;
 using FileFormat.Core;
@@ -336,6 +337,43 @@ public sealed class VideoServiceTests {
     var result = VideoService.Convert(file, VideoFormat.Matroska, codec: null, target, overwrite: false);
     Assert.That(result.Succeeded, Is.True, result.Message);
     Assert.That(_Frames(target), Is.EqualTo(expected));
+  }
+
+  [Test]
+  public void IndexedIfvOpensAndConvertsButCannotBeSavedAsIfv() {
+    using var scratch = new ScratchFolder("video-ifv");
+    var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("avc1"),
+      Width = 16, Height = 16, TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
+    });
+    Assert.That(encoder.TryEncode(ViewerTestPictures.Flat(16, 16, 32, 64, 128), 0, out var packet), Is.True);
+    var raw = VideoIO.Mux<H264VideoWriter>([encoder.DescribeStream()], [packet]);
+    const int payloadAt = 0xf8 + 28;
+    var bytes = new byte[payloadAt + raw.Length];
+    new byte[] { 0x11, 0xd2, 0xd3, 0xab, 0xba, 0xa9, 0xcf, 0x11, 0x8e, 0xe6, 0, 0xc0, 0x0c, 0x20, 0x53, 0x65, 0x44 }.CopyTo(bytes, 0);
+    BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(0x5c), 16);
+    BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(0x5e), 16);
+    "H264"u8.CopyTo(bytes.AsSpan(0x68));
+    "PCMU"u8.CopyTo(bytes.AsSpan(0x9c));
+    BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(0xe4), 1);
+    BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(0xf8), payloadAt);
+    BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(0xfc), (uint)raw.Length);
+    raw.CopyTo(bytes, payloadAt);
+
+    var input = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.ifv"));
+    File.WriteAllBytes(input.FullName, bytes);
+    var video = VideoService.Open(input);
+    Assert.That(video, Is.Not.Null);
+    Assert.Multiple(() => {
+      Assert.That(video!.FrameCount, Is.EqualTo(1));
+      Assert.That(video.Frame(0), Is.Not.Null);
+      Assert.That(VideoService.WritableContainers.Select(e => e.Format), Does.Not.Contain(VideoFormat.Ifv));
+    });
+
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.264"));
+    var result = VideoService.Convert(input, VideoFormat.H264Video, null, target, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(File.ReadAllBytes(target.FullName), Is.EqualTo(raw));
   }
 
   [Test]

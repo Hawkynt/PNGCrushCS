@@ -9478,6 +9478,56 @@ Implements `IVideoContainerWriter<IdcinWriter>`, `IVideoFormatMetadata<IdcinWrit
 | `Finish` | `byte[] Finish()` |  |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
+### Namespace `FileFormat.Ifv`
+
+[`IfvContainer`](#ifvcontainer)
+
+#### `IfvContainer`
+
+Indexed IFV CCTV DVR recordings, carrying H.264 and optional mono PCM.
+
+Implements `IVideoContainerReader<IfvContainer>`, `IVideoFormatMetadata<IfvContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Data` | `ReadOnlyMemory<byte> Data { get; }` | The recording bytes, retained for zero-copy packet access. |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `FromBytes` | `static IfvContainer FromBytes(byte[] data)` |  |
+| `FromFile` | `static IfvContainer FromFile(FileInfo file)` |  |
+| `FromSpan` | `static IfvContainer FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `Metadata` | `static VideoMetadata Metadata(IfvContainer container)` |  |
+| `ReadFromKeyFrame` | `static IEnumerable<CodedPacket> ReadFromKeyFrame(IfvContainer container, long timestamp)` | Starts the indexed packet walk at the last H.264 IDR at or before the timestamp. |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(IfvContainer container)` | Walks indexed payloads in timestamp order, skipping invalid entries. |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(IfvContainer container, int streamIndex)` |  |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(IfvContainer container)` |  |
+
+### Namespace `FileFormat.Ingenient`
+
+[`IngenientContainer`](#ingenientcontainer)
+
+#### `IngenientContainer`
+
+Reads Ingenient camera recordings: a 48-byte MJPG header before every JPEG.
+
+Implements `IVideoContainerReader<IngenientContainer>`, `IVideoFormatMetadata<IngenientContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Data` | `ReadOnlyMemory<byte> Data { get; }` | The recording, whose packets and headers are windows onto these bytes. |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `FromBytes` | `static IngenientContainer FromBytes(byte[] data)` |  |
+| `FromFile` | `static IngenientContainer FromFile(FileInfo file)` |  |
+| `FromSpan` | `static IngenientContainer FromSpan(ReadOnlySpan<byte> data)` |  |
+| `GetCaptureTime` | `static DateTime? GetCaptureTime(CodedPacket packet)` | Reads the camera's local wall-clock text without assigning it a time zone. |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `Metadata` | `static VideoMetadata Metadata(IngenientContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(IngenientContainer container)` | Walks complete records and searches for the next header after damaged framing. |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(IngenientContainer container, int streamIndex)` |  |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(IngenientContainer container)` |  |
+
 ### Namespace `FileFormat.InterplayMve`
 
 [`MveContainer`](#mvecontainer) · [`MveWriter`](#mvewriter)
@@ -11439,81 +11489,83 @@ Supported video containers, auto-generated from discovered IVideoContainerReader
 | `HlsWriter` | `62` |  |
 | `Idcin` | `63` |  |
 | `IdcinWriter` | `64` |  |
-| `Ivf` | `65` |  |
-| `IvfWriter` | `66` |  |
-| `Kux` | `67` |  |
-| `LuoDat` | `68` |  |
-| `Matroska` | `69` |  |
-| `MatroskaWriter` | `70` |  |
-| `Mjpeg` | `71` |  |
-| `MjpegWriter` | `72` |  |
-| `Mods` | `73` |  |
-| `ModsWriter` | `74` |  |
-| `Moflex` | `75` |  |
-| `MoflexWriter` | `76` |  |
-| `Mp4` | `77` |  |
-| `Mp4Writer` | `78` |  |
-| `MpJpeg` | `79` |  |
-| `MpJpegWriter` | `80` |  |
-| `Mpeg4Video` | `81` |  |
-| `Mpeg4VideoWriter` | `82` |  |
-| `MpegProgramStream` | `83` |  |
-| `MpegProgramStreamWriter` | `84` |  |
-| `MpegVideo` | `85` |  |
-| `MpegVideoWriter` | `86` |  |
-| `MsnwcTcp` | `87` |  |
-| `MtvVideo` | `88` |  |
-| `MtvVideoWriter` | `89` |  |
-| `Mve` | `90` |  |
-| `MveWriter` | `91` |  |
-| `Mxf` | `92` |  |
-| `MxfWriter` | `93` |  |
-| `Mxg` | `94` |  |
-| `NcVideo` | `95` |  |
-| `NcVideoWriter` | `96` |  |
-| `Nuv` | `97` |  |
-| `NuvWriter` | `98` |  |
-| `Ogg` | `99` |  |
-| `OggWriter` | `100` |  |
-| `Pva` | `101` |  |
-| `PvaWriter` | `102` |  |
-| `RealMedia` | `103` |  |
-| `RealMediaWriter` | `104` |  |
-| `Roq` | `105` |  |
-| `RoqWriter` | `106` |  |
-| `Rpl` | `107` |  |
-| `RplWriter` | `108` |  |
-| `Rt4` | `109` |  |
-| `SegaFilm` | `110` |  |
-| `SegaFilmWriter` | `111` |  |
-| `SerVideo` | `112` |  |
-| `SerVideoWriter` | `113` |  |
-| `Smacker` | `114` |  |
-| `SmackerWriter` | `115` |  |
-| `Smjpeg` | `116` |  |
-| `SmjpegWriter` | `117` |  |
-| `SmoothStreaming` | `118` |  |
-| `SmoothStreamingWriter` | `119` |  |
-| `Str` | `120` |  |
-| `StrWriter` | `121` |  |
-| `Tmv` | `122` |  |
-| `TmvWriter` | `123` |  |
-| `TransportStream` | `124` |  |
-| `TransportStreamWriter` | `125` |  |
-| `Ty` | `126` |  |
-| `Vc1Rcv` | `127` |  |
-| `Vc1RcvWriter` | `128` |  |
-| `Vc1Video` | `129` |  |
-| `Vc1VideoWriter` | `130` |  |
-| `Vgm` | `131` |  |
-| `Vmd` | `132` |  |
-| `VmdWriter` | `133` |  |
-| `Vqa` | `134` |  |
-| `VqaWriter` | `135` |  |
-| `VvcVideo` | `136` |  |
-| `VvcVideoWriter` | `137` |  |
-| `Yuv4Mpeg` | `138` |  |
-| `Yuv4MpegWriter` | `139` |  |
+| `Ifv` | `65` |  |
+| `Ingenient` | `66` |  |
+| `Ivf` | `67` |  |
+| `IvfWriter` | `68` |  |
+| `Kux` | `69` |  |
+| `LuoDat` | `70` |  |
+| `Matroska` | `71` |  |
+| `MatroskaWriter` | `72` |  |
+| `Mjpeg` | `73` |  |
+| `MjpegWriter` | `74` |  |
+| `Mods` | `75` |  |
+| `ModsWriter` | `76` |  |
+| `Moflex` | `77` |  |
+| `MoflexWriter` | `78` |  |
+| `Mp4` | `79` |  |
+| `Mp4Writer` | `80` |  |
+| `MpJpeg` | `81` |  |
+| `MpJpegWriter` | `82` |  |
+| `Mpeg4Video` | `83` |  |
+| `Mpeg4VideoWriter` | `84` |  |
+| `MpegProgramStream` | `85` |  |
+| `MpegProgramStreamWriter` | `86` |  |
+| `MpegVideo` | `87` |  |
+| `MpegVideoWriter` | `88` |  |
+| `MsnwcTcp` | `89` |  |
+| `MtvVideo` | `90` |  |
+| `MtvVideoWriter` | `91` |  |
+| `Mve` | `92` |  |
+| `MveWriter` | `93` |  |
+| `Mxf` | `94` |  |
+| `MxfWriter` | `95` |  |
+| `Mxg` | `96` |  |
+| `NcVideo` | `97` |  |
+| `NcVideoWriter` | `98` |  |
+| `Nuv` | `99` |  |
+| `NuvWriter` | `100` |  |
+| `Ogg` | `101` |  |
+| `OggWriter` | `102` |  |
+| `Pva` | `103` |  |
+| `PvaWriter` | `104` |  |
+| `RealMedia` | `105` |  |
+| `RealMediaWriter` | `106` |  |
+| `Roq` | `107` |  |
+| `RoqWriter` | `108` |  |
+| `Rpl` | `109` |  |
+| `RplWriter` | `110` |  |
+| `Rt4` | `111` |  |
+| `SegaFilm` | `112` |  |
+| `SegaFilmWriter` | `113` |  |
+| `SerVideo` | `114` |  |
+| `SerVideoWriter` | `115` |  |
+| `Smacker` | `116` |  |
+| `SmackerWriter` | `117` |  |
+| `Smjpeg` | `118` |  |
+| `SmjpegWriter` | `119` |  |
+| `SmoothStreaming` | `120` |  |
+| `SmoothStreamingWriter` | `121` |  |
+| `Str` | `122` |  |
+| `StrWriter` | `123` |  |
+| `Tmv` | `124` |  |
+| `TmvWriter` | `125` |  |
+| `TransportStream` | `126` |  |
+| `TransportStreamWriter` | `127` |  |
+| `Ty` | `128` |  |
+| `Vc1Rcv` | `129` |  |
+| `Vc1RcvWriter` | `130` |  |
+| `Vc1Video` | `131` |  |
+| `Vc1VideoWriter` | `132` |  |
+| `Vgm` | `133` |  |
+| `Vmd` | `134` |  |
+| `VmdWriter` | `135` |  |
+| `Vqa` | `136` |  |
+| `VqaWriter` | `137` |  |
+| `VvcVideo` | `138` |  |
+| `VvcVideoWriter` | `139` |  |
+| `Yuv4Mpeg` | `140` |  |
+| `Yuv4MpegWriter` | `141` |  |
 
 #### `VideoFormatEntry`
 

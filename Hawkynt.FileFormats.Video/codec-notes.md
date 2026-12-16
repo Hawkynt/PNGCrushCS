@@ -5456,6 +5456,10 @@ measurements have been performed. Inline audio is carried with video, not expose
 decoded packets; the decoder's exact consumption is needed to separate it.
 The writer's oracle remains None.
 
+### Ingenient raw MJPEG (`Ingenient`)
+
+Rung 1: the LGPL-2.1-or-later [FFmpeg demuxer](https://ffmpeg.org/doxygen/trunk/ingenientdec_8c_source.html) (Alex Beregszaszi, 2005) and [original camera notes](https://multimedia.cx/ingenient.txt) establish the 48-byte framing. The [wire specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Ingenient/SPEC.md) records the known and unknown fields. Constructed records exercise exact JPEG payloads, private headers, bounded length checks and damage recovery; the external test compares FFmpeg's decoding of the wrapped and raw JPEGs. No external run, real camera sample or vendor writer has been verified yet. Read-only as specified in issue #1446; no encoder performance claim.
+
 ## 📜 License
 
 LGPL-3.0-or-later.
@@ -6226,6 +6230,8 @@ quality bounds, encoder output or performance numbers are claimed. No external c
 Rung 1: [FFmpeg's KUX demuxer introduction](https://ffmpeg.org/pipermail/ffmpeg-cvslog/2019-April/117359.html), Swaraj Hota, commit `208ae228fa129041dc6671dcc45c025a11bf2cc6` (LGPL-2.1-or-later). Its five-byte probe and absolute FLV header offset are the format facts used here; the existing managed FLV parser handles the packets. No third-party package or C source is needed. The upstream change explicitly skips encrypted metadata at `0xE00004`; this reader does likewise. The original issue report (FFmpeg #4519) could not be accessed, and no redistributable real KUX fixture was found.
 
 The synthetic unit fixtures wrap interleaved AVC/AAC tags, test composition offsets, codec configuration, data ownership and a 4096-byte erased block. The external-tool fixture wraps an FFmpeg-generated FLV clip and compares packet stream, timestamp, size and key flags with `ffprobe -f kux`. The viewer fixture opens and steps a wrapped lossless Flash Screen Video clip, and remuxes it to ordinary FLV. These comparisons are tests, not measured results until executed. No genuine Youku playback or encrypted metadata interpretation is claimed. KUX has no writer under issue #1449's read-only scope; no writer oracle attribute applies. See [FORMAT.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Kux/FORMAT.md).
+
+- **IFV CCTV DVR (`Ifv`)**: sourcing rung 1, FFmpeg `libavformat/ifv.c` (LGPL-2.1-or-later, copyright 2019 Swaraj Hota). Indexed H.264 and optional GRAW mono PCM, millisecond PTS, zero-copy packets. Constructed index tests, an executable FFmpeg packet-copy/decode comparison and a Viewer playback/conversion test. Their results and real DVR packet comparisons remain unverified. The linked camera-dvr directory does not list IFV recordings; the upstream demuxer announcement references FFmpeg ticket 2956, which is currently inaccessible. No muxer by issue scope. See `Formats/Ifv/SPEC.md`.
 
 ## CD+Graphics packet container
 
