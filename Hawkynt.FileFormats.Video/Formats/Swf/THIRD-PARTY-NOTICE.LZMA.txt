@@ -1,0 +1,4 @@
+LZMA range decoding and probability model adapted from the LZMA SDK 18.05 C# decoder by Igor Pavlov (public domain).
+Official SDK and license: https://www.7-zip.org/sdk.html
+Consulted source mirror: https://github.com/jljusten/LZMA-SDK
+Adaptation uses bounded output, the SWF ZWS framing, and managed C#.
