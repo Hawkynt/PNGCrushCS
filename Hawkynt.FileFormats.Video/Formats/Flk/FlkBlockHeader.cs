@@ -36,14 +36,23 @@ internal sealed class FlkBlockHeader {
   }
 
   public static FlkBlockHeader Parse(ReadOnlyMemory<byte> data) {
-    if (!MatchesStructure(data.Span))
+    var header = data.Span;
+    if (header.Length < _HEADER_SIZE)
+      throw new InvalidDataException("Truncated FLK block header.");
+
+    var count = _Word(header, 0);
+    var width = _Word(header, 8);
+    var height = _Word(header, 12);
+    var tableSize = _Word(header, 16);
+    if (count is 0 or > int.MaxValue || width is 0 or > int.MaxValue
+      || height is 0 or > int.MaxValue || (long)count * _RECORD_SIZE != tableSize)
       throw new InvalidDataException("Invalid FLK block frame count, dimensions or frame table size.");
 
-    var envelopeSize = _HEADER_SIZE + (int)_Word(data.Span, 16) + _PALETTE_SIZE;
-    if (data.Length < envelopeSize)
+    var envelopeSize = _HEADER_SIZE + (long)tableSize + _PALETTE_SIZE;
+    if (envelopeSize > data.Length)
       throw new InvalidDataException("Truncated FLK block header, frame table or palette.");
 
-    return new(data[..envelopeSize]);
+    return new(data[..(int)envelopeSize]);
   }
 
   public FlkFrameRecord GetFrame(int index) {
