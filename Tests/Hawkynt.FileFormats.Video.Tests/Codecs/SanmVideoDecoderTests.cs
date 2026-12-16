@@ -224,6 +224,41 @@ public sealed class SanmVideoDecoderTests {
     Assert.That(frame.PixelData, Is.All.EqualTo((byte)1));
   }
 
+  [TestCase(21)]
+  [TestCase(44)]
+  [Category("Unit")]
+  public void SkipLiteralObjectsPreserveUntouchedPixels(int codec) {
+    var decoder = _Indexed();
+    // Two pixels at x=1 and x=2, all remaining pixels untouched.
+    Assert.That(decoder.TryDecode(new(0, Fobj((byte)codec, 8, 1, [6, 0, 1, 0, 1, 0, 12, 34])), out var frame), Is.True);
+    Assert.That(frame.PixelData.AsSpan(0, 8).ToArray(), Is.EqualTo(new byte[] { 0, 12, 34, 0, 0, 0, 0, 0 }));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void SparseObjectsUseCumulativeCoordinates() {
+    var decoder = _Indexed();
+    Assert.That(decoder.TryDecode(new(0, Fobj(2, 8, 8, [1, 0, 1, 17, 2, 0, 1, 23])), out var frame), Is.True);
+    Assert.That(frame.PixelData[9], Is.EqualTo(17));
+    Assert.That(frame.PixelData[19], Is.EqualTo(23));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void Bl16CodebookAndSecondReferencePreserveNativeWords() {
+    var decoder = SanmVideoDecoder.Create(Stream());
+    var indices = new byte[64];
+    Array.Fill(indices, (byte)7);
+    var packet = Bl16(8, 8, 6, indices, rotation: 1);
+    BinaryPrimitives.WriteUInt16LittleEndian(packet.AsSpan(54), 0x1234);
+    Assert.That(decoder.TryDecode(new(0, packet), out var frame), Is.True);
+    var expected = frame.PixelData;
+    Assert.That(decoder.TryDecode(new(0, Bl16(8, 8, 3, [], sequence: 1, rotation: 2)), out frame), Is.True);
+    Assert.That(frame.PixelData, Is.EqualTo(expected));
+    Assert.That(decoder.TryDecode(new(0, Bl16(8, 8, 4, [], sequence: 2)), out frame), Is.True);
+    Assert.That(frame.PixelData, Is.EqualTo(expected));
+  }
+
   [Test]
   [Category("Unit")]
   public void TruncatedDataAndOversizedRunsAreRejected() {
