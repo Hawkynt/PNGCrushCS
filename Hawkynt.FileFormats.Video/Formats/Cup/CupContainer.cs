@@ -76,6 +76,12 @@ public sealed class CupContainer : IVideoContainerReader<CupContainer> {
       : new() { Streams = [new(0, MediaStreamKind.Video, VideoCodec), new(1, MediaStreamKind.Audio, BankCodec)] };
   }
 
+  /// <summary>Enumerates native PCM sound effects in bank order, without executing playback commands.</summary>
+  public static IEnumerable<CupSoundEffect> ReadSoundEffects(CupContainer container) {
+    ArgumentNullException.ThrowIfNull(container);
+    return CupSoundEffect.Read(container._bank);
+  }
+
   public static IEnumerable<CodedPacket> ReadPackets(CupContainer container) {
     ArgumentNullException.ThrowIfNull(container);
     if (!container._bank.IsEmpty)
