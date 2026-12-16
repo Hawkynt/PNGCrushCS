@@ -36,6 +36,14 @@ public sealed class SmushWriter : IVideoContainerWriter<SmushWriter> {
           || !actual.CodecPrivateData.Span.SequenceEqual(expected.CodecPrivateData.Span))
         throw new NotSupportedException($"SMUSH stream {i} does not match the retained header.");
     }
+    if (metadata.Title != null || metadata.Artist != null || metadata.Album != null
+        || metadata.EncodedBy != null || metadata.CreationTime != null || metadata.CoverArt.Count != 0
+        || metadata.TextEntries.Count != 0 || metadata.Duration != null)
+      throw new NotSupportedException("SMUSH packet copy cannot represent new container metadata.");
+    foreach (var stream in metadata.Streams)
+      if ((uint)stream.Index >= (uint)original.Count || stream.Kind != original[stream.Index].Kind
+          || stream.Codec != original[stream.Index].Codec || stream.Language != null || stream.Name != null)
+        throw new NotSupportedException($"SMUSH cannot represent new metadata for stream {stream.Index}.");
     this._sanm = header.Span.StartsWith("SANM"u8);
     this._streamCount = streams.Count;
     this._output.Write(header.Span);
