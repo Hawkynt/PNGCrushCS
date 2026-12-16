@@ -6140,4 +6140,4 @@ Source: FFmpeg's LGPL-2.1-or-later AGM decoder (Paul B Mahol) and JPEG Annex K q
 
 ## LucasArts SMUSH container
 
-Rung 1: FFmpeg `libavformat/smush.c` (Cyril Zorin, LGPL-2.1-or-later), with SAN and SANM wire layouts cross-checked against MultimediaWiki. Constructed packet and palette vectors cover the two signatures, timing, interleave, exact remux and truncation. No real-file or external pixel/PCM measurement has been completed. See [SPEC.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Smush/SPEC.md).
+Rung 1: FFmpeg `libavformat/smush.c` (Cyril Zorin, LGPL-2.1-or-later), with SAN and SANM wire layouts cross-checked against MultimediaWiki. Constructed packet and palette vectors cover the two signatures, timing, interleave, exact uncompressed remux, bounded gzip input, SHDR placement, Bl16 reset flags and truncation. No real-file or external pixel/PCM measurement has been completed. See [SPEC.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Smush/SPEC.md).
