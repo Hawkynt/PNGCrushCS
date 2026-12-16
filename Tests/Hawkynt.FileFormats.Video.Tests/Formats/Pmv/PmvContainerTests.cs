@@ -3,6 +3,7 @@ using System.Buffers.Binary;
 using System.IO;
 using System.Linq;
 using FileFormat.Core;
+using FileFormat.Codecs;
 using Hawkynt.FileFormats.Video;
 
 namespace FileFormat.Pmv.Tests;
@@ -64,6 +65,61 @@ public sealed class PmvContainerTests {
     _U32(bytes, 16 + 826 + 139 + 16, 1);
     var movie = PmvContainer.FromBytes(bytes);
     Assert.Throws<InvalidDataException>(() => PmvContainer.ReadPackets(movie).ToArray());
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenFillMasksAndSkip_WhenDecoded_ThenBlockIndicesMatch() {
+    var decoder = PmvVideoDecoder.Create(new() {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("PMV "),
+      CodecPrivateData = new byte[768], Width = 16, Height = 4,
+    });
+    // Four blocks: fill, two-color, four-color and skip, LSB-first command byte.
+    var frame = _Picture(16, 4, [0xE4], [9, 1, 2, 3, 4, 5, 6], [0xAA, 0xAA, 0xE4, 0xE4, 0xE4, 0xE4]);
+    Assert.That(decoder.TryDecode(new(0, frame), out var image), Is.True);
+    Assert.That(image.PixelData.ToArray(), Is.EqualTo(Enumerable.Repeat(new byte[] {
+      9, 9, 9, 9, 1, 2, 1, 2, 3, 4, 5, 6, 0, 0, 0, 0
+    }, 4).SelectMany(row => row).ToArray()));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenPackedFillAndPaletteUpdate_WhenDecoded_ThenPriorPictureIsUnchanged() {
+    var decoder = PmvVideoDecoder.Create(new() {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("PMV "),
+      CodecPrivateData = new byte[768], Width = 4, Height = 4,
+    });
+    Assert.That(decoder.TryDecode(new(0, _Picture(4, 4, [0, 0], [0, 7], [], packed: true)), out var first), Is.True);
+    var palette = _Chunk("PALT"u8, [0, 7, 11, 22, 33, 255, 255]);
+    var payload = new byte[88 + palette.Length];
+    _U32(payload, 16, 96);
+    palette.CopyTo(payload, 88);
+    Assert.That(decoder.TryDecode(new(0, _Chunk("MFRM"u8, payload)), out var second), Is.True);
+    Assert.Multiple(() => {
+      Assert.That(second.PixelData.ToArray(), Is.EqualTo(Enumerable.Repeat((byte)7, 16)));
+      Assert.That(first.Palette.Span.Slice(21, 3).ToArray(), Is.EqualTo(new byte[3]));
+      Assert.That(second.Palette.Span.Slice(21, 3).ToArray(), Is.EqualTo(new byte[] { 11, 22, 33 }));
+    });
+  }
+
+  private static byte[] _Picture(ushort width, ushort height, byte[] commands, byte[] colors, byte[] masks, bool packed = false) {
+    var image = new byte[26 + commands.Length + colors.Length + masks.Length];
+    _U32(image, 0, (uint)(image.Length - 4));
+    _U16(image, 8, width);
+    _U16(image, 10, height);
+    _U16(image, 12, 26);
+    _U16(image, 14, (ushort)(packed ? 1 : 0));
+    _U16(image, 16, (ushort)(26 + commands.Length));
+    _U16(image, 18, (ushort)(packed ? 1 : 0));
+    _U16(image, 20, (ushort)(26 + commands.Length + colors.Length));
+    _U16(image, 24, 1);
+    commands.CopyTo(image, 26);
+    colors.CopyTo(image, 26 + commands.Length);
+    masks.CopyTo(image, 26 + commands.Length + colors.Length);
+    var frame = new byte[88 + image.Length];
+    _U32(frame, 12, 96);
+    image.CopyTo(frame, 88);
+    return _Chunk("MFRM"u8, frame);
   }
 
   private static byte[] _Movie() {
