@@ -98,6 +98,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [id Cinematic](https://wiki.multimedia.cx/index.php/Id_Cinematic) | `Idcin` | `.cin` | ✅ | ✅ | none | [MultimediaWiki CIN](https://wiki.multimedia.cx/index.php/Id_Cinematic) |
 | [8088flex TMV](http://www.oldskool.org/pc/8088_Corruption) | `Tmv` | `.tmv` | ✅ | ✅ | ffmpeg | [8088 Corruption (Jim Leonard)](http://www.oldskool.org/pc/8088_Corruption) |
 | [Chronomaster DFA](https://wiki.multimedia.cx/index.php/DFA) | `Dfa` | `.dfa` | ✅ | ✅ | ffmpeg | [MultimediaWiki DFA](https://wiki.multimedia.cx/index.php/DFA) |
+| [Brainstorm Technology DMV](https://wiki.multimedia.cx/index.php/DMV) | `Dmv` | `.dmv` | ✅ | ✅ | none | [DMV framing specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Dmv/SPEC.md) |
 | [Star Control II 3DO cutscene](https://wiki.uqm.stack.nl/The_Ur-Quan_Masters_Technical_FAQ) | `Duk` | `.duk` | ✅ | ✅ | none | [NihAV na_game_tool (`duck-uqm`)](https://nihav.org/game_tool.html) |
 | [Deluxe Paint Animation](https://wiki.multimedia.cx/index.php/DeluxePaint_Animation) | `DeluxePaintAnm` | `.anm` | ✅ | ✅ | ffmpeg | [MultimediaWiki DeluxePaint Animation](https://wiki.multimedia.cx/index.php/DeluxePaint_Animation) |
 | [Westwood VQA](https://wiki.multimedia.cx/index.php/VQA) | `Vqa` | `.vqa` | ✅ | ✅ | none | [MultimediaWiki VQA](https://wiki.multimedia.cx/index.php/VQA) |
@@ -538,6 +539,8 @@ Every public and protected member of all 766 types, generated from the built ass
 | `FrameworkExtensions.Backports` | Framework backports used by the package. |
 
 ## ⚠️ Limitations
+
+- **Brainstorm Technology DMV** supports only opaque fixed-block demux and packet-copy mux. One video packet contains two coded pictures, palette and unused bytes; the corresponding audio region remains opaque. No positive byte signature is available; select `.dmv` explicitly (the shared `.mov` alias is not registered). Dimensions, clock, PCM interpretation, inner lengths, key flags, tile decoding, new picture encoding and viewer playback are not verified or implemented. The writer refuses other streams and incomplete blocks. No external oracle result is claimed. See the [wire specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Dmv/SPEC.md).
 
 - Blackmagic RAW (`.braw`) reads indexed QuickTime tracks and preserves coded sample bytes, including frame-local metadata, PCM and data tracks. BRAW-specific muxing and sensor decoding are not supported: the writing contract is unpublished and the decoder is tracked separately in #1552. Movie-level keyed metadata is available with its original types, locales and value bytes; UTF-8 values are exposed as text. Private metadata semantics, profile-to-tag mapping, automatic sidecar override application and camera colour science are not interpreted. The incomplete three-byte brp identifier is not recognised without evidence of its fourth byte. Sidecar JSON can be read explicitly with `BrawContainer.ReadSidecar`. See the [container specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Braw/FORMAT.md) for evidence and unverified cases.
 
