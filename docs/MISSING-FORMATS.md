@@ -845,7 +845,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Infocom/Activision PMV (Return to Zork) | Container | `.pmv`, `.mmv`, `.lmv` | demux + mux | partial — registered, oracle unverified | low | [#1288](https://github.com/Hawkynt/PNGCrushCS/issues/1288) |
 | Infogrames MUX | Container | `.mux` | demux + mux | missing | low | [#1289](https://github.com/Hawkynt/PNGCrushCS/issues/1289) |
 | Intelligent Games MOV (Azrael's Tear) | Container | `.mov` | demux + mux | partial | low | [#1290](https://github.com/Hawkynt/PNGCrushCS/issues/1290) |
-| Interactive Pictures VID | Container | `.evd`, `.fvd`, `.gvd` | demux + mux | missing | low | [#1291](https://github.com/Hawkynt/PNGCrushCS/issues/1291) |
+| Interactive Pictures VID | Container | `.evd`, `.fvd`, `.gvd` | demux + mux | partial — packet copy and raw/solid tiles; oracle and other modes pending | low | [#1291](https://github.com/Hawkynt/PNGCrushCS/issues/1291) |
 | Interplay C93 (Cyberia) | Container | `.c93` | demux + mux | partial: complex VOC opaque, real-sample validation pending | low | [#1293](https://github.com/Hawkynt/PNGCrushCS/issues/1293) |
 | Interplay M95 (Cyberia 2) | Container | `.m95` | demux + mux | missing | low | [#1294](https://github.com/Hawkynt/PNGCrushCS/issues/1294) |
 | Interspective cutscenes (Innocent Until Caught / Guilty) | Container | `guilty` | demux + mux | missing | low | [#1295](https://github.com/Hawkynt/PNGCrushCS/issues/1295) |

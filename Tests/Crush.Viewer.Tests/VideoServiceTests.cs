@@ -1393,6 +1393,38 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void InteractivePicturesVidOpensStepsAndRemuxesDocumentedSolidTiles() {
+    using var scratch = new ScratchFolder("interactive-pictures-vid");
+    var data = new byte[256 + 6 + 2 * 8];
+    "VID\u0001"u8.CopyTo(data);
+    data[4] = 2;
+    data[12] = data[13] = data[15] = 8;
+    data[18] = 10;
+    data[19] = 2;
+    data[256] = data[260] = 63;
+    for (var i = 0; i < 2; ++i) {
+      var at = 262 + i * 8;
+      data[at + 4] = 2;
+      data[at + 6] = 0xff;
+      data[at + 7] = (byte)i;
+    }
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.gvd"));
+    File.WriteAllBytes(file.FullName, data);
+    var opened = VideoService.Open(file)!;
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened.FrameCount, Is.EqualTo(2));
+    var expected = _Frames(file);
+    Assert.That(opened.Frame(1)!.ToRgb24(), Is.EqualTo(expected[1]));
+    Assert.That(opened.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.gvd"));
+    Assert.That(VideoService.Convert(file, VideoFormat.InteractivePicturesVid, null, target, overwrite: false).Succeeded, Is.True);
+    Assert.That(File.ReadAllBytes(target.FullName), Is.EqualTo(data));
+    var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
+    Assert.That(VideoService.Convert(file, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), avi, overwrite: false).Succeeded, Is.True);
+    Assert.That(_Frames(avi), Is.EqualTo(expected));
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
