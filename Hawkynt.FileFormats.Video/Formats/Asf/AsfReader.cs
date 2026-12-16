@@ -21,8 +21,8 @@ namespace FileFormat.Asf;
 /// of the recording, and the packets are walked on demand by
 /// <see cref="AsfContainer.ReadPackets(AsfContainer)"/>.
 /// <para/>
-/// Because every object states its own length, an unknown one costs nothing: a file carrying digital
-/// rights management, a mutual exclusion object, a bandwidth sharing object or an index is walked
+/// Because every object states its own length, an unknown one costs nothing: a file carrying a mutual exclusion object,
+/// a bandwidth sharing object or an index is walked
 /// past exactly as fast as one carrying none of them. That is why this reader is complete for ASF
 /// while decoding no codec at all — <c>.wmv</c>, <c>.wma</c> and <c>.asf</c> are one format, and which
 /// codec is inside is somebody else's question.
@@ -118,6 +118,7 @@ public static class AsfReader {
     var header = _ReadHeader(memory, headerEnd);
     var (dataStart, dataEnd) = _FindDataObject(memory, headerEnd);
 
+    _ProbeDvrAudio(memory, dataStart, dataEnd, header);
     var streams = _BuildStreams(header);
     var numbers = new int[128];
     Array.Fill(numbers, -1);
@@ -139,8 +140,11 @@ public static class AsfReader {
       // Walking to the end of the object is the only thing that reads such a file at all.
       PacketCount = properties is { IsBroadcast: false } ? (long)properties.DataPacketCount : 0L,
       PacketSize = (int)properties.MaximumPacketSize,
+      MinimumPacketSize = properties.MinimumPacketSize,
+      FileId = properties.FileId,
       Preroll = (long)properties.Preroll,
       StreamIndexByNumber = numbers,
+      PayloadExtensions = header.PayloadExtensions,
     };
   }
 
@@ -178,8 +182,11 @@ public static class AsfReader {
   private sealed class AsfHeaderContents {
     public AsfFileProperties FileProperties { get; set; }
     public bool HasFileProperties { get; set; }
+    public bool HasDvrMsStream { get; set; }
+    public bool HasEncryptedStream { get; set; }
     public List<AsfStreamDeclaration> Streams { get; } = [];
     public Dictionary<int, AsfExtendedStream> ExtendedStreams { get; } = [];
+    public Dictionary<int, AsfPayloadExtension[]> PayloadExtensions { get; } = [];
     public List<string> Languages { get; } = [];
     public string? Title { get; set; }
     public string? Author { get; set; }
@@ -190,6 +197,7 @@ public static class AsfReader {
     public string? EncodedBy { get; set; }
     public List<TextMetadataEntry> Texts { get; } = [];
     public List<CoverArt> Covers { get; } = [];
+    public List<(string Container, string Name, ushort Type, ReadOnlyMemory<byte> Value, int Stream, int Language)> RawMetadata { get; } = [];
   }
 
   /// <summary>One Stream Properties Object, read but not yet turned into a stream description.</summary>
@@ -200,7 +208,9 @@ public static class AsfReader {
     int Width,
     int Height,
     int BitsPerPixel,
-    ReadOnlyMemory<byte> FormatData);
+    ReadOnlyMemory<byte> FormatData,
+    ReadOnlyMemory<byte> ContainerData = default,
+    string? CodecId = null);
 
   /// <summary>What an Extended Stream Properties Object adds to a stream (clause 4.1).</summary>
   private readonly record struct AsfExtendedStream(long AverageTimePerFrame, int LanguageIndex, string? Name);
@@ -210,6 +220,7 @@ public static class AsfReader {
     var seenNumbers = new HashSet<int>();
 
     foreach (var element in AsfObjectScanner.Walk(file, AsfObjectScanner.HEADER_SIZE + _HEADER_PREFIX, headerEnd)) {
+      _RefuseEncryptionObject(element);
       if (element.Is(AsfGuid.FileProperties)) {
         if (!contents.HasFileProperties && element.Body.Length >= AsfFileProperties.STRUCT_SIZE) {
           contents.FileProperties = AsfFileProperties.ReadFrom(element.Body);
@@ -220,7 +231,7 @@ public static class AsfReader {
       }
 
       if (element.Is(AsfGuid.StreamProperties)) {
-        if (_TryReadStreamProperties(element.Body, out var declaration) && seenNumbers.Add(declaration.Number))
+        if (_TryReadStreamProperties(element.Body, contents, out var declaration) && seenNumbers.Add(declaration.Number))
           contents.Streams.Add(declaration);
 
         continue;
@@ -244,10 +255,13 @@ public static class AsfReader {
       if (element.Is(AsfGuid.HeaderExtension))
         _ReadHeaderExtension(file, element, contents, seenNumbers);
 
-      // Anything else — a Codec List, a Stream Bitrate Properties, a rights management object, a
+      // Anything else — a Stream Bitrate Properties object, a
       // padding object — states its own length and is stepped over by the walk. An unrecognised object
       // is not a broken file, it is a file written by something that knew one more object than this.
     }
+
+    if (contents.HasDvrMsStream && contents.HasEncryptedStream)
+      throw new NotSupportedException("DVR-MS DRM-protected recording is not supported.");
 
     if (!contents.HasFileProperties)
       throw new InvalidDataException("Missing the File Properties Object; the file states no packet size to read its packets by.");
@@ -258,12 +272,23 @@ public static class AsfReader {
     return contents;
   }
 
+  private static void _RefuseEncryptionObject(AsfObject element) {
+    if (element.Is(DvrMsAttributes.ContentEncryption) || element.Is(DvrMsAttributes.ExtendedContentEncryption))
+      throw new NotSupportedException("ASF/DVR-MS DRM-protected content is not supported.");
+  }
+
   /// <summary>Walks the objects that were added to the format after it was first published (clause 3.4).</summary>
   private static void _ReadHeaderExtension(
     ReadOnlyMemory<byte> file, AsfObject extension, AsfHeaderContents contents, HashSet<int> seenNumbers) {
     foreach (var element in AsfObjectScanner.Children(file, extension, _HEADER_EXTENSION_PREFIX)) {
+      _RefuseEncryptionObject(element);
       if (element.Is(AsfGuid.LanguageList)) {
         _ReadLanguageList(element.Body, contents);
+        continue;
+      }
+
+      if (element.Is(DvrMsAttributes.Metadata) || element.Is(DvrMsAttributes.MetadataLibrary)) {
+        _ReadMetadataRecords(element.Body, contents);
         continue;
       }
 
@@ -275,7 +300,7 @@ public static class AsfReader {
   }
 
   /// <summary>Reads one Stream Properties Object (clause 3.3).</summary>
-  private static bool _TryReadStreamProperties(ReadOnlyMemory<byte> body, out AsfStreamDeclaration declaration) {
+  private static bool _TryReadStreamProperties(ReadOnlyMemory<byte> body, AsfHeaderContents contents, out AsfStreamDeclaration declaration) {
     declaration = default;
     if (body.Length < _STREAM_PROPERTIES_PREFIX)
       return false;
@@ -287,6 +312,7 @@ public static class AsfReader {
     // The low seven bits and no more. Bit 15 says the content is encrypted and the rest are reserved, so
     // a reader that took the field whole would find no stream of that number in any protected file.
     var number = flags & 0x7F;
+    contents.HasEncryptedStream |= (flags & 0x8000) != 0;
 
     // Stream number zero is reserved and names no stream (clause 3.3); a payload can never refer to it,
     // so a declaration carrying it describes nothing that will ever be demultiplexed.
@@ -302,6 +328,7 @@ public static class AsfReader {
 
     if (AsfGuid.Equals(span, AsfGuid.VideoMedia)) {
       declaration = _ReadVideoStream(number, typeSpecific);
+      contents.HasDvrMsStream |= declaration.Codec == CodecTag.FromCharacters("DVR ");
       return true;
     }
 
@@ -314,11 +341,33 @@ public static class AsfReader {
       return true;
     }
 
+    if (AsfGuid.Equals(span, AsfGuid.BinaryMedia) && AsfGuid.Equals(typeSpecific.Span, DvrMsAttributes.AudioMedia)) {
+      contents.HasDvrMsStream = true;
+      // The embedded media type precedes the WAVEFORMATEX by 64 bytes.
+      if (typeSpecific.Length < 64 + 18)
+        throw new InvalidDataException($"DVR-MS audio stream {number} has a truncated embedded media type.");
+
+      var wave = typeSpecific[64..];
+      var waveLength = 18 + BinaryPrimitives.ReadUInt16LittleEndian(wave.Span[16..]);
+      if (waveLength > wave.Length)
+        throw new InvalidDataException($"DVR-MS audio stream {number} has truncated WAVEFORMATEX extra data.");
+
+      declaration = new(number, MediaStreamKind.Audio, new CodecTag(BinaryPrimitives.ReadUInt16LittleEndian(wave.Span)),
+        0, 0, 0, wave[..waveLength], typeSpecific);
+      return true;
+    }
+
+    if (AsfGuid.Equals(span, AsfGuid.BinaryMedia) && DvrMsAttributes.CaptionId(typeSpecific.Span) is { } caption) {
+      contents.HasDvrMsStream = true;
+      declaration = new(number, MediaStreamKind.Subtitle, CodecTag.None, 0, 0, 0, typeSpecific, CodecId: caption);
+      return true;
+    }
+
     var kind = AsfGuid.Equals(span, AsfGuid.CommandMedia) || AsfGuid.Equals(span, AsfGuid.BinaryMedia)
       ? MediaStreamKind.Data
       : MediaStreamKind.Unknown;
 
-    declaration = new(number, kind, CodecTag.None, 0, 0, 0, typeSpecific);
+    declaration = new(number, kind, CodecTag.None, 0, 0, 0, typeSpecific, CodecId: AsfGuid.ToText(span));
     return true;
   }
 
@@ -406,17 +455,25 @@ public static class AsfReader {
       at += length;
     }
 
-    // The payload extension systems are stepped over rather than read: what they describe is extra data
-    // attached to each payload, which this reader does not hand out, and their combined length is the
-    // only way to reach the Stream Properties Object that may follow them.
-    for (var i = 0; i < extensionCount && at + 22 <= body.Length; ++i) {
-      var infoLength = BinaryPrimitives.ReadUInt32LittleEndian(span[(at + 18)..]);
-      at += 22;
-      if (infoLength > (ulong)(body.Length - at))
+    var extensions = new List<AsfPayloadExtension>();
+    for (var i = 0; i < extensionCount; ++i) {
+      if (body.Length - at < 22)
         return;
 
+      var id = new Guid(span.Slice(at, 16));
+      var size = BinaryPrimitives.ReadUInt16LittleEndian(span[(at + 16)..]);
+      var infoLength = BinaryPrimitives.ReadUInt32LittleEndian(span[(at + 18)..]);
+      at += 22;
+      if (infoLength > (uint)(body.Length - at))
+        return;
+
+      contents.HasDvrMsStream |= id == AsfPayloadExtension.TimingId || id == AsfPayloadExtension.VideoFrameId;
+      extensions.Add(new(id, size));
       at += (int)infoLength;
     }
+
+    if (number != 0 && extensions.Count != 0)
+      contents.PayloadExtensions[number] = extensions.ToArray();
 
     if (number != 0)
       contents.ExtendedStreams[number] = new(averageTimePerFrame, languageIndex, name);
@@ -427,7 +484,7 @@ public static class AsfReader {
       if (!embedded.Is(AsfGuid.StreamProperties))
         continue;
 
-      if (_TryReadStreamProperties(embedded.Body, out var declaration) && seenNumbers.Add(declaration.Number))
+      if (_TryReadStreamProperties(embedded.Body, contents, out var declaration) && seenNumbers.Add(declaration.Number))
         contents.Streams.Add(declaration);
     }
   }
@@ -582,61 +639,113 @@ public static class AsfReader {
       var value = body.Slice(at, valueLength);
       at += valueLength;
 
-      if (name == null)
-        continue;
+      if (name != null)
+        contents.RawMetadata.Add((DvrMsAttributes.ExtendedDescriptor, name, dataType, value, 0, -1));
+      _ReadMetadataValue(name, dataType, value, contents);
+    }
+  }
 
-      // A picture is a byte array under a name that says so. Everything else that is not text is a
-      // number the format spells four different ways, and a number rendered as text is what an
-      // annotation is for.
-      if (dataType == 1) {
-        if (name == "WM/Picture") {
-          var cover = _ReadPicture(value);
-          if (cover != null)
-            contents.Covers.Add(cover);
-        }
+  /// <summary>Reads the records in the ASF Metadata and Metadata Library Objects.</summary>
+  private static void _ReadMetadataRecords(ReadOnlyMemory<byte> body, AsfHeaderContents contents) {
+    if (body.Length < 2)
+      return;
 
-        continue;
+    var span = body.Span;
+    var count = BinaryPrimitives.ReadUInt16LittleEndian(span);
+    var at = 2;
+    for (var i = 0; i < count; ++i) {
+      if (body.Length - at < 12)
+        return;
+
+      var language = BinaryPrimitives.ReadUInt16LittleEndian(span[at..]);
+      var stream = BinaryPrimitives.ReadUInt16LittleEndian(span[(at + 2)..]);
+      var nameLength = BinaryPrimitives.ReadUInt16LittleEndian(span[(at + 4)..]);
+      var dataType = BinaryPrimitives.ReadUInt16LittleEndian(span[(at + 6)..]);
+      var valueLength = BinaryPrimitives.ReadUInt32LittleEndian(span[(at + 8)..]);
+      at += 12;
+      if (nameLength > body.Length - at)
+        return;
+
+      var name = _Utf16(span.Slice(at, nameLength));
+      at += nameLength;
+      if (valueLength > (uint)(body.Length - at))
+        return;
+
+      var value = body.Slice(at, (int)valueLength);
+      at += (int)valueLength;
+
+      if (name != null) {
+        contents.RawMetadata.Add((DvrMsAttributes.MetadataRecord, name, dataType, value, stream, language));
+        if (stream != 0 && MetadataText(dataType, value) is { } text)
+          DvrMsAttributes.RefuseProtected(name, text);
       }
 
-      var text = dataType switch {
-        0 => _Utf16(value.Span),
-        2 => value.Length >= 4 ? (BinaryPrimitives.ReadUInt32LittleEndian(value.Span) != 0).ToString() : null,
-        3 => value.Length >= 4 ? BinaryPrimitives.ReadUInt32LittleEndian(value.Span).ToString() : null,
-        4 => value.Length >= 8 ? BinaryPrimitives.ReadUInt64LittleEndian(value.Span).ToString() : null,
-        5 => value.Length >= 2 ? BinaryPrimitives.ReadUInt16LittleEndian(value.Span).ToString() : null,
-        _ => null,
-      };
+      if (stream == 0)
+        _ReadMetadataValue(name, dataType, value, contents);
+    }
+  }
 
-      if (text == null)
-        continue;
+  internal static string? MetadataText(ushort dataType, ReadOnlyMemory<byte> value) => dataType switch {
+    0 => _Utf16(value.Span),
+    2 when value.Length >= 4 => (BinaryPrimitives.ReadUInt32LittleEndian(value.Span) != 0).ToString(),
+    2 when value.Length >= 2 => (BinaryPrimitives.ReadUInt16LittleEndian(value.Span) != 0).ToString(),
+    3 when value.Length >= 4 => BinaryPrimitives.ReadUInt32LittleEndian(value.Span).ToString(System.Globalization.CultureInfo.InvariantCulture),
+    4 when value.Length >= 8 => BinaryPrimitives.ReadUInt64LittleEndian(value.Span).ToString(System.Globalization.CultureInfo.InvariantCulture),
+    5 when value.Length >= 2 => BinaryPrimitives.ReadUInt16LittleEndian(value.Span).ToString(System.Globalization.CultureInfo.InvariantCulture),
+    6 when value.Length == 16 => new Guid(value.Span).ToString("D"),
+    _ => null,
+  };
 
-      // Compared without regard to case because the writers disagree about it: Microsoft's own tools
-      // write "Title" and "WM/AlbumTitle" where ffmpeg writes "title" and "album" for the same field.
-      // Matching only one spelling would file the other as an annotation beside the value it duplicates,
-      // and a file would appear to carry its title twice.
-      switch (name.ToUpperInvariant()) {
-        case "WM/ALBUMTITLE" or "ALBUM":
-          contents.Album ??= text;
-          break;
-        case "WM/ENCODINGSETTINGS" or "WM/TOOLNAME" or "ENCODER":
-          contents.EncodedBy ??= text;
-          break;
-        case "TITLE":
-          contents.Title ??= text;
-          break;
-        case "AUTHOR" or "ARTIST" or "WM/AUTHOR":
-          contents.Author ??= text;
-          break;
-        case "COPYRIGHT" or "WM/COPYRIGHT":
-          contents.Copyright ??= text;
-          break;
-        case "DESCRIPTION" or "COMMENT" or "WM/DESCRIPTION":
-          contents.Description ??= text;
-          break;
-        default:
-          contents.Texts.Add(new(name, text));
-          break;
+  private static void _ReadMetadataValue(string? name, ushort dataType, ReadOnlyMemory<byte> value, AsfHeaderContents contents) {
+    if (name == null)
+      return;
+
+    // A picture is a byte array under a name that says so. Everything else that is not text is a
+    // number the format spells four different ways, and a number rendered as text is what an
+    // annotation is for.
+    if (dataType == 1) {
+      if (name == "WM/Picture") {
+        var cover = _ReadPicture(value);
+        if (cover != null)
+          contents.Covers.Add(cover);
       }
+
+      return;
+    }
+
+    var text = MetadataText(dataType, value);
+
+    if (text == null)
+      return;
+
+    DvrMsAttributes.RefuseProtected(name, text);
+
+    // Compared without regard to case because the writers disagree about it: Microsoft's own tools
+    // write "Title" and "WM/AlbumTitle" where ffmpeg writes "title" and "album" for the same field.
+    // Matching only one spelling would file the other as an annotation beside the value it duplicates,
+    // and a file would appear to carry its title twice.
+    switch (name.ToUpperInvariant()) {
+      case "WM/ALBUMTITLE" or "ALBUM":
+        contents.Album ??= text;
+        break;
+      case "WM/ENCODINGSETTINGS" or "WM/TOOLNAME" or "ENCODER":
+        contents.EncodedBy ??= text;
+        break;
+      case "TITLE":
+        contents.Title ??= text;
+        break;
+      case "AUTHOR" or "ARTIST" or "WM/AUTHOR":
+        contents.Author ??= text;
+        break;
+      case "COPYRIGHT" or "WM/COPYRIGHT":
+        contents.Copyright ??= text;
+        break;
+      case "DESCRIPTION" or "COMMENT" or "WM/DESCRIPTION":
+        contents.Description ??= text;
+        break;
+      default:
+        contents.Texts.Add(new(name, text));
+        break;
     }
   }
 
@@ -697,14 +806,55 @@ public static class AsfReader {
   // Assembling what was read
   // ------------------------------------------------------------------------------------------
 
+  private static void _ProbeDvrAudio(ReadOnlyMemory<byte> file, int start, int end, AsfHeaderContents header) {
+    var buffers = new Dictionary<int, MemoryStream>();
+    foreach (var stream in header.Streams)
+      if (!stream.ContainerData.IsEmpty)
+        buffers[stream.Number] = new();
+
+    if (buffers.Count == 0)
+      return;
+
+    try {
+      var properties = header.FileProperties;
+      var probeEnd = start + Math.Min(end - start, 2 * 1024 * 1024);
+      foreach (var payload in AsfPacketReader.Walk(file, start, probeEnd,
+                 properties.IsBroadcast ? 0 : (long)properties.DataPacketCount,
+                 (int)properties.MaximumPacketSize, (long)properties.Preroll, header.PayloadExtensions)) {
+        if (!buffers.TryGetValue(payload.StreamNumber, out var buffer))
+          continue;
+        var length = Math.Min(payload.Data.Length, 64 * 1024 - (int)buffer.Length);
+        if (length > 0)
+          buffer.Write(payload.Data.Span[..length]);
+      }
+
+      for (var i = 0; i < header.Streams.Count; ++i) {
+        var stream = header.Streams[i];
+        if (!buffers.TryGetValue(stream.Number, out var buffer))
+          continue;
+
+        var tag = DvrMsAudioProbe.Probe(buffer.GetBuffer().AsSpan(0, (int)buffer.Length));
+        if (tag == CodecTag.None || tag == stream.Codec)
+          continue;
+
+        var wave = stream.FormatData.ToArray();
+        BinaryPrimitives.WriteUInt16LittleEndian(wave, checked((ushort)tag.Value));
+        header.Streams[i] = stream with { Codec = tag, FormatData = wave };
+      }
+    } finally {
+      foreach (var buffer in buffers.Values)
+        buffer.Dispose();
+    }
+  }
+
   private static MediaStreamInfo[] _BuildStreams(AsfHeaderContents contents) {
     var streams = new MediaStreamInfo[contents.Streams.Count];
 
     for (var i = 0; i < streams.Length; ++i) {
       var declaration = contents.Streams[i];
-      contents.ExtendedStreams.TryGetValue(declaration.Number, out var extended);
+      var hasExtended = contents.ExtendedStreams.TryGetValue(declaration.Number, out var extended);
 
-      var language = extended.LanguageIndex < contents.Languages.Count
+      var language = hasExtended && extended.LanguageIndex < contents.Languages.Count
         ? contents.Languages[extended.LanguageIndex]
         : null;
 
@@ -720,12 +870,17 @@ public static class AsfReader {
         Index = i,
         Kind = declaration.Kind,
         Codec = declaration.Codec,
+        CodecId = declaration.CodecId,
         TimeBase = _TIME_BASE,
         FrameRate = frameRate,
         Width = declaration.Width,
         Height = declaration.Height,
         BitsPerPixel = declaration.BitsPerPixel,
+        Channels = declaration.Kind == MediaStreamKind.Audio && declaration.FormatData.Length >= 4 ? BinaryPrimitives.ReadUInt16LittleEndian(declaration.FormatData.Span[2..]) : 0,
+        SampleRate = declaration.Kind == MediaStreamKind.Audio && declaration.FormatData.Length >= 8 ? Math.Max(0, BinaryPrimitives.ReadInt32LittleEndian(declaration.FormatData.Span[4..])) : 0,
+        BitsPerSample = declaration.Kind == MediaStreamKind.Audio && declaration.FormatData.Length >= 16 ? BinaryPrimitives.ReadUInt16LittleEndian(declaration.FormatData.Span[14..]) : 0,
         CodecPrivateData = declaration.FormatData,
+        ContainerPrivateData = declaration.ContainerData,
         Language = string.IsNullOrEmpty(language) ? null : language,
         Name = extended.Name,
       };
@@ -749,6 +904,16 @@ public static class AsfReader {
     for (var i = 0; i < streams.Length; ++i)
       streamMetadata[i] = new(streams[i].Index, streams[i].Kind, streams[i].Codec, streams[i].Language, streams[i].Name);
 
+    var records = new List<ContainerMetadataEntry>();
+    if (contents.HasDvrMsStream)
+      foreach (var record in contents.RawMetadata) {
+        var index = record.Stream == 0 ? (int?)null : contents.Streams.FindIndex(s => s.Number == record.Stream);
+        if (index == -1)
+          continue;
+        var language = record.Language >= 0 && record.Language < contents.Languages.Count ? contents.Languages[record.Language] : null;
+        records.Add(new(record.Container, record.Name, record.Type, record.Value, index, language));
+      }
+
     var properties = contents.FileProperties;
 
     return new() {
@@ -761,6 +926,7 @@ public static class AsfReader {
       Streams = streamMetadata,
       CoverArt = contents.Covers,
       TextEntries = texts,
+      ContainerEntries = records,
     };
   }
 

@@ -56,9 +56,11 @@ internal sealed class AsfTestStream {
   /// <summary>Writes an Extended Stream Properties Object even when nothing needs one.</summary>
   public bool ForceExtendedProperties { get; init; }
 
+  public IReadOnlyList<(Guid Id, ushort Size)> PayloadExtensions { get; init; } = [];
+
   internal bool NeedsExtendedProperties
     => this.DeclaredInsideExtendedProperties || this.ForceExtendedProperties
-       || this.AverageTimePerFrame > 0 || this.LanguageIndex > 0 || this.Name != null;
+       || this.AverageTimePerFrame > 0 || this.LanguageIndex > 0 || this.Name != null || this.PayloadExtensions.Count != 0;
 }
 
 /// <summary>One payload to be written into a built packet.</summary>
@@ -78,6 +80,8 @@ internal sealed class AsfTestPayload {
   public long PresentationTime { get; init; }
 
   public bool KeyFrame { get; init; }
+
+  public byte[] ReplicatedExtensions { get; init; } = [];
 
   public byte[] Data { get; init; } = [];
 
@@ -200,7 +204,9 @@ internal static class AsfTestContainer {
     int padding = 0,
     bool withoutFileProperties = false,
     bool withoutDataObject = false,
-    int truncateBy = 0) {
+    int truncateBy = 0,
+    IReadOnlyList<(string Name, ushort DataType, byte[] Value)>? recordingMetadata = null,
+    ushort recordingMetadataStream = 0) {
     ArgumentNullException.ThrowIfNull(streams);
     packets ??= [];
 
@@ -228,6 +234,22 @@ internal static class AsfTestContainer {
 
     if (languages is { Count: > 0 })
       extension.Write(_Object(_LanguageListId, _LanguageListBody(languages)));
+
+    if (recordingMetadata is { Count: > 0 }) {
+      using var records = new MemoryStream();
+      records.Write(_UInt16((ushort)recordingMetadata.Count));
+      foreach (var (name, dataType, value) in recordingMetadata) {
+        var nameBytes = Encoding.Unicode.GetBytes(name + '\0');
+        records.Write(_UInt16(0)); // language
+        records.Write(_UInt16(recordingMetadataStream)); // zero denotes a file-level record
+        records.Write(_UInt16((ushort)nameBytes.Length));
+        records.Write(_UInt16(dataType));
+        records.Write(_UInt32((uint)value.Length));
+        records.Write(nameBytes);
+        records.Write(value);
+      }
+      extension.Write(_Object(new Guid("44231C94-9498-49D1-A141-1D134E457054").ToByteArray(), records.ToArray()));
+    }
 
     if (extension.Length > 0) {
       var wrapper = new MemoryStream();
@@ -406,13 +428,19 @@ internal static class AsfTestContainer {
     body.Write(_UInt16((ushort)stream.LanguageIndex));
     body.Write(_UInt64((ulong)stream.AverageTimePerFrame));
     body.Write(_UInt16((ushort)(stream.Name == null ? 0 : 1)));
-    body.Write(_UInt16(0));
+    body.Write(_UInt16(checked((ushort)stream.PayloadExtensions.Count)));
 
     if (stream.Name != null) {
       var name = Encoding.Unicode.GetBytes(stream.Name + '\0');
       body.Write(_UInt16((ushort)stream.LanguageIndex));
       body.Write(_UInt16((ushort)name.Length));
       body.Write(name);
+    }
+
+    foreach (var (id, size) in stream.PayloadExtensions) {
+      body.Write(id.ToByteArray());
+      body.Write(_UInt16(size));
+      body.Write(_UInt32(0));
     }
 
     // A stream declared nowhere else puts its whole Stream Properties Object at the tail of this one,
@@ -603,9 +631,10 @@ internal static class AsfTestContainer {
     }
 
     body.Write(_UInt32((uint)payload.Offset));
-    body.WriteByte(8);
+    body.WriteByte(checked((byte)(8 + payload.ReplicatedExtensions.Length)));
     body.Write(_UInt32((uint)(payload.MediaObjectSize ?? payload.Data.Length)));
     body.Write(_UInt32((uint)(payload.PresentationTime + preroll)));
+    body.Write(payload.ReplicatedExtensions);
 
     if (multiple)
       body.Write(_UInt16((ushort)payload.Data.Length));

@@ -5232,6 +5232,15 @@ public sealed class EncoderOracleTests {
   /// container layout, and any codec FFmpeg can find inside the file has proved the layout was
   /// followed well enough to find it.
   /// </remarks>
+  [Test]
+  [Category("ExternalTool")]
+  public void DvrMsExtension_AsfMpeg2OutputIsReadableByFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    var encoder = VideoFormatRegistry.AllEncoders.Single(e => e.CodecName == "MPEG-2 video (ISO/IEC 13818-2)");
+    var (accepted, detail) = _AskFFmpegAbout(encoder, "DvrMs", [(64, 48)]);
+    Assert.That(accepted, Is.True, detail);
+  }
+
   private static (bool Accepted, string Detail) _AskFFmpegAboutContainer(string container) {
     var detail = "no encoder here produced packets this container would carry";
 
@@ -5430,6 +5439,7 @@ public sealed class EncoderOracleTests {
   /// the header this muxer wrote to find the planes at all.
   /// </remarks>
   private static readonly (string Format, string Extension, string? InputFormat, Muxer Mux)[] _ContainersJudgingOnlyTheMuxer = [
+    ("DvrMs", ".dvr-ms", "asf", static (streams, packets) => VideoIO.Mux<FileFormat.DvrMs.DvrMsWriter>(streams, packets)),
     ("Yuv4Mpeg", ".y4m", null, static (streams, packets) => VideoIO.Mux<Yuv4MpegWriter>(streams, packets)),
     ("Smjpeg", ".smj", null, static (streams, packets) => VideoIO.Mux<SmjpegWriter>(streams, packets)),
     ("SegaFilm", ".cpk", null, static (streams, packets) => VideoIO.Mux<SegaFilmWriter>(streams, packets)),
