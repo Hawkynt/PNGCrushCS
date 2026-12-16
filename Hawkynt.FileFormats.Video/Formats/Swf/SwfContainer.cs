@@ -198,6 +198,8 @@ public sealed class SwfContainer : IVideoContainerReader<SwfContainer> {
             prefix = 4;
           } else if (stream.Handler.Value is 0 or 3) {
             var bytesPerSample = stream.Channels * stream.BitsPerSample / 8;
+            if (data.Length % bytesPerSample != 0)
+              throw new InvalidDataException("SWF PCM block ends inside a sample frame.");
             count = data.Length / bytesPerSample;
           }
           yield return new(audio, data[prefix..], samples, samples, count, true,
@@ -250,7 +252,7 @@ public sealed class SwfContainer : IVideoContainerReader<SwfContainer> {
   internal static CodecTag _AudioCodec(byte flags) => (flags >> 4) switch {
     0 => new(0), // Native-endian PCM (endianness is not specified by the file).
     3 => CodecTag.FromCharacters((flags & 2) == 0 ? "raw " : "sowt"),
-    1 => new(1), 2 or 14 => CodecTag.FromCharacters(".mp3"),
+    1 => new(1), 2 => CodecTag.FromCharacters(".mp3"),
     _ => new((uint)(flags >> 4)),
   };
 
