@@ -1,6 +1,6 @@
 MGIF97 wire-format and decoding reference: Gates of Skeldal, Napoleon Games.
 https://github.com/ondra-novak/gates_of_skeldal
-Reference files: libs/mgifmem.h, libs/mgifmem.c, libs/mgfplay.c, libs/mgifplaya.c.
+Reference files: libs/mgifmem.h, libs/mgifmem.c, libs/mgfplay.c, libs/mgifplaya.c, platform/sdl/sound.cpp.
 The managed implementation uses the format's on-disk fields and algorithms; no GPL NihAV source was used.
 
 MIT License
