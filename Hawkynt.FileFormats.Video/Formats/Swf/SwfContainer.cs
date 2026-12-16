@@ -74,8 +74,15 @@ public sealed class SwfContainer : IVideoContainerReader<SwfContainer> {
           break;
         case 21 or 35 when this._jpeg < 0:
           this._jpeg = this._streams.Count;
+          var dimensions = (Width: 0, Height: 0);
+          try {
+            dimensions = SwfBitmap.Dimensions(SwfBitmap.Split(tag.Code, data).Image.Span);
+          } catch (Exception ex) when (ex is InvalidDataException or NotSupportedException) {
+            // The packet walk reports malformed or non-JPEG bitmap data at its actual position.
+          }
           this._streams.Add(new() {
             Index = this._jpeg, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("MJPG"),
+            Width = dimensions.Width, Height = dimensions.Height,
             TimeBase = new(256, this._rate), FrameRate = new(this._rate, 256),
           });
           break;
@@ -198,20 +205,9 @@ public sealed class SwfContainer : IVideoContainerReader<SwfContainer> {
           samples += count;
           break;
         case 21 or 35:
-          var start = tag.Code == 35 ? 6 : 2;
-          if (data.Length < start)
-            throw new InvalidDataException("Incomplete SWF JPEG tag.");
-          var size = tag.Code == 35 ? BinaryPrimitives.ReadUInt32LittleEndian(data.Span[2..]) : (uint)(data.Length - start);
-          if (size > data.Length - start)
-            throw new InvalidDataException("SWF JPEG image length exceeds its tag.");
-          var image = data.Slice(start, (int)size);
-          if (image.Span.StartsWith(new byte[] { 0xFF, 0xD9, 0xFF, 0xD8 })
-              || image.Span.StartsWith(new byte[] { 0xFF, 0xD8, 0xFF, 0xD9 }))
-            image = image[4..];
-          if (!image.Span.StartsWith(new byte[] { 0xFF, 0xD8 }))
-            throw new NotSupportedException("SWF JPEG tag contains a non-JPEG bitmap.");
+          var (image, alpha) = SwfBitmap.Split(tag.Code, data);
           yield return new(this._jpeg, image, jpegFrame, jpegFrame++, 1, true,
-            ContainerPrivateData: data.Slice(start + (int)size));
+            ContainerPrivateData: alpha);
           break;
       }
     }
