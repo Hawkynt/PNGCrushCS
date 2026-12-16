@@ -454,7 +454,9 @@ public sealed class AviWriter : IVideoContainerWriter<AviWriter> {
 
     var format = stream.CodecPrivateData.IsEmpty ? _BitmapInfoHeader(stream) : stream.CodecPrivateData.ToArray();
     ContainerWriterTools.WriteRiffChunk(destination, "strf", format);
-    if (stream.Kind == MediaStreamKind.Video && !stream.ContainerPrivateData.IsEmpty)
+    // Only the codec that owns strd gets it back; another container's stream-level bytes (an MPEG
+    // descriptor loop, say) are not driver data and must not be written as if they were.
+    if (AviReader.StreamDataBelongsToCodec(stream.Kind, stream.Codec) && !stream.ContainerPrivateData.IsEmpty)
       ContainerWriterTools.WriteRiffChunk(destination, "strd", stream.ContainerPrivateData.ToArray());
     if (superIndexEntries != null)
       this._WriteSuperIndex(destination, stream, superIndexEntries);

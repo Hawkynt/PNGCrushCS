@@ -90,6 +90,41 @@ public sealed class XmpgVideoDecoderTests {
 
   [Test]
   [Category("Unit")]
+  public void TheAviStreamDataChunkStaysWithTheCodecThatOwnsIt() {
+    var header = new MpegTestStream().SequenceHeader(16, 16).End();
+    var foreign = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("ZMBV"),
+      Width = 16, Height = 16, TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
+      ContainerPrivateData = header,
+    };
+    // Another codec's stream-level bytes are not written out as driver data.
+    var written = VideoIO.Mux<AviWriter>([foreign], [new CodedPacket(0, new byte[] { 1 }, IsKeyFrame: true)]);
+    Assert.That(_IndexOf(written, "strd"u8), Is.LessThan(0));
+
+    // A strd chunk on a stream of another codec is not handed over as its container data.
+    var owner = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("XMPG"),
+      Width = 16, Height = 16, TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
+      ContainerPrivateData = header,
+    };
+    var xing = VideoIO.Mux<AviWriter>([owner],
+      [new CodedPacket(0, _FlatPicture(false), IsKeyFrame: true)]);
+    Assert.That(_IndexOf(xing, "strd"u8), Is.GreaterThan(0));
+    var relabelled = (byte[])xing.Clone();
+    for (var at = _IndexOf(relabelled, "XMPG"u8); at >= 0; at = _IndexOf(relabelled, "XMPG"u8))
+      "ZMBV"u8.CopyTo(relabelled.AsSpan(at));
+
+    var read = VideoFormatRegistry.ReadStreams(relabelled).Single();
+    Assert.Multiple(() => {
+      Assert.That(read.Codec, Is.EqualTo(CodecTag.FromCharacters("ZMBV")));
+      Assert.That(read.ContainerPrivateData.IsEmpty, Is.True);
+    });
+  }
+
+  private static int _IndexOf(byte[] data, ReadOnlySpan<byte> needle) => data.AsSpan().IndexOf(needle);
+
+  [Test]
+  [Category("Unit")]
   public void APictureWithNoSequenceHeaderAnywhereIsRefused() {
     var decoder = XmpgVideoDecoder.Create(Stream());
     Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, _FlatPicture(false)), out _));

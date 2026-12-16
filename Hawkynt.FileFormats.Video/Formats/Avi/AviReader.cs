@@ -41,6 +41,16 @@ public static class AviReader {
   private const string _STREAM_NAME_ID = "strn";
   private const string _STREAM_DATA_ID = "strd";
 
+  /// <summary>
+  /// Whether a stream's <c>strd</c> chunk is carried as its <see cref="MediaStreamInfo.ContainerPrivateData"/>:
+  /// only for the codecs whose driver keeps its configuration there and whose decoder here reads it —
+  /// Xing MPEG, whose films hold their only sequence header in <c>strd</c>.
+  /// </summary>
+  internal static bool StreamDataBelongsToCodec(MediaStreamKind kind, CodecTag codec)
+    => kind == MediaStreamKind.Video && codec.EqualsIgnoringCase(_XingMpeg);
+
+  private static readonly CodecTag _XingMpeg = CodecTag.FromCharacters("XMPG");
+
   public static AviContainer FromFile(FileInfo file) {
     ArgumentNullException.ThrowIfNull(file);
     if (!file.Exists)
@@ -325,9 +335,11 @@ public static class AviReader {
       Height = Math.Abs(info.Height),
       BitsPerPixel = info.BitsPerPixel,
       CodecPrivateData = format,
-      // strd is the AVI specification's "stream header data" for the driver: kept beside the
-      // format rather than inside it, so strf goes back out unchanged and strd with it.
-      ContainerPrivateData = streamData,
+      // strd is the AVI specification's "stream header data" for the driver: opaque bytes only the
+      // codec that put them there can read. It is handed over only where that codec is one this
+      // package reads it for; anywhere else it would travel on as container data no other container
+      // or codec has a meaning for.
+      ContainerPrivateData = StreamDataBelongsToCodec(kind, new((uint)info.Compression)) ? streamData : ReadOnlyMemory<byte>.Empty,
       Language = language,
       Name = name,
     };
