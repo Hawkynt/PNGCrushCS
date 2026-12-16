@@ -28,6 +28,35 @@ public sealed class SanmVideoEncoderTests {
     }
   }
 
+  [TestCase(2, 2)]
+  [TestCase(129, 5)]
+  [TestCase(640, 480)]
+  [Category("Unit")]
+  public void IndexedFramesAndChangingPalettesRoundTripAtKeyframes(int width, int height) {
+    var extra = new byte[1026];
+    extra[0] = 2;
+    var encoder = SanmVideoEncoder.Create(SanmVideoDecoderTests.Stream(width, height, extra));
+    var stream = encoder.DescribeStream();
+    var random = new Random(1312);
+    for (var i = 0; i < 3; ++i) {
+      var pixels = new byte[width * height];
+      var palette = new byte[768];
+      random.NextBytes(pixels);
+      random.NextBytes(palette);
+      pixels[0] = 0;
+      var image = new RawImage {
+        Width = width, Height = height, Format = PixelFormat.Indexed8,
+        PixelData = pixels, Palette = palette, PaletteCount = 256,
+      };
+      Assert.That(encoder.TryEncode(image, i, out var packet), Is.True);
+      Assert.That(packet.IsKeyFrame, Is.True);
+      var decoder = SanmVideoDecoder.Create(stream);
+      Assert.That(decoder.TryDecode(packet, out var decoded), Is.True);
+      Assert.That(decoded.PixelData, Is.EqualTo(pixels));
+      Assert.That(decoded.Palette, Is.EqualTo(palette));
+    }
+  }
+
   [Test]
   [Category("Unit")]
   public void RejectsQuantizationAndIllegalDimensions() {
