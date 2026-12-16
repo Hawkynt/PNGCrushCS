@@ -999,6 +999,47 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void FstOpensStepsRemuxesAndConvertsInViewer() {
+    using var scratch = new ScratchFolder("video-fst");
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("FSTV"),
+      Width = 4, Height = 8, BitsPerPixel = 8, TimeBase = new Rational(1, 15), FrameRate = new Rational(15, 1),
+    };
+    var first = new byte[3 + 768 + 16];
+    first[0] = 3;
+    first[2] = 0xc0;
+    first[6] = 63;
+    first.AsSpan(771).Fill(1);
+    var second = new byte[3 + 768];
+    second[0] = 2;
+    second[2] = 0x80;
+    second[7] = 63;
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.fst"));
+    File.WriteAllBytes(file.FullName, VideoFormatRegistry.Mux(VideoFormat.Fst, [stream], [
+      new CodedPacket(0, first, 0, 0, 1, IsKeyFrame: true),
+      new CodedPacket(0, second, 1, 1, 1),
+    ]));
+    var opened = VideoService.Open(file)!;
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened.FrameCount, Is.EqualTo(2));
+    var red = opened.Frame(0)!.ToRgb24();
+    var green = opened.Frame(1)!.ToRgb24();
+    Assert.That(red.Take(3), Is.EqualTo(new byte[] { 255, 0, 0 }));
+    Assert.That(green.Take(3), Is.EqualTo(new byte[] { 0, 255, 0 }));
+    Assert.That(opened.Frame(0)!.ToRgb24(), Is.EqualTo(red));
+
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.fst"));
+    var remux = VideoService.Convert(file, VideoFormat.Fst, codec: null, copy, overwrite: false);
+    Assert.That(remux.Succeeded, Is.True, remux.Message);
+    Assert.That(File.ReadAllBytes(copy.FullName), Is.EqualTo(File.ReadAllBytes(file.FullName)));
+
+    var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
+    var converted = VideoService.Convert(file, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), avi, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    Assert.That(_Frames(avi), Is.EqualTo(new[] { red, green }));
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
