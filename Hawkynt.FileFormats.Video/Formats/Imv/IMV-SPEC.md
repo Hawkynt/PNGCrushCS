@@ -28,12 +28,12 @@ at relative offset 16 of frame blocks 04, 08 and 20. Require an integral positiv
 run and the measured subheader value 1488 for this 22050 Hz / 15 fps profile;
 other audio layouts are refused rather than guessed. Keep the remaining frame
 bytes opaque, including any codec-internal framing or embedded palette. Preserve
-the type-dependent six bytes after the common block header as packet private data
-(the first two bytes of that private data are the block type). Mark 08 and 20
+the eight bytes from relative offsets 8 through 15 as packet private data
+(including the block type). Mark 08 and 20
 as intra frames according to MultimediaWiki, 04 as delta. Standalone palette
 blocks (40) are zero-duration video packets at the next frame timestamp, with
-their original payload and type. Keep type-200 global header payload as opaque
-container metadata. Frame timestamps advance by one per frame block and audio
+their original payload from offset 10 and type (offsets 8–9). Keep the initial type-200 global header block as opaque
+stream container-private data; refuse a repeated type-200 header. Frame timestamps advance by one per frame block and audio
 timestamps by the audio sample count.
 
 The container does not decode picture data. MultimediaWiki describes raw,
