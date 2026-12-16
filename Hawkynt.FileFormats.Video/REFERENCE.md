@@ -11583,3 +11583,7 @@ Writes coded packets into one container and returns the finished file.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoMuxer` | `byte[] VideoMuxer(IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata)` | Writes coded packets into one container and returns the finished file. |
+
+## Bethesda VID video
+
+`BethesdaVidVideoDecoder` and `BethesdaVidVideoEncoder` implement the packet-level `bethsoftvid` codec (`VID\0` tag), as described in [the packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/BethesdaVid.md). The decoder returns Indexed8 with a 256-entry RGB palette. The encoder writes a complete palette and independently decodable intra frame for each opaque, exactly representable indexed image. The native container owns frame delays and signature recognition (#1200). The codec does not claim AVI/MOV/MKV aliases.
