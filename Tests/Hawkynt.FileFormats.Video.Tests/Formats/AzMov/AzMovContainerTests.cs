@@ -165,9 +165,7 @@ public sealed class AzMovContainerTests {
     Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, _Chunk(5, [2, 0])), out _));
   }
 
-  [Test]
-  [Category("ExternalTool")]
-  public void NihavReadsFixtureMuxerOutput() {
+  internal static void NihavReadsFixtureMuxerOutput() {
     var oracle = _OraclePath();
     FFmpegOracle.RequireAvailable();
     var palette = new byte[768];

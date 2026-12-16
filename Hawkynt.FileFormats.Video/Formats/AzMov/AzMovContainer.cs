@@ -8,6 +8,7 @@ namespace FileFormat.AzMov;
 
 /// <summary>Demultiplexes Intelligent Games MOV frame groups, not QuickTime atoms.</summary>
 [FormatMimeType("video/x-azmov")]
+[FormatMagicBytes([0x90, 0xEF, 0x12, 0xAB])]
 public sealed class AzMovContainer : IVideoContainerReader<AzMovContainer> {
   internal static readonly CodecTag VideoCodec = CodecTag.FromCharacters("AZMV");
   internal static readonly CodecTag AudioCodec = CodecTag.FromCharacters("raw ");
