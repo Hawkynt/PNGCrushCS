@@ -13,7 +13,7 @@ public sealed class MuxContainerTests {
   [Test]
   [Category("Unit")]
   public void IndexedFramesKeepPaletteChangesAndAudioInStorageOrder() {
-    var file = _Fixture(0);
+    var file = CreateFixture(0);
     var container = MuxContainer.FromBytes(file);
     var streams = MuxContainer.Streams(container);
     var packets = MuxContainer.ReadPackets(container).ToArray();
@@ -47,7 +47,7 @@ public sealed class MuxContainerTests {
   [TestCase(8)]
   [Category("Unit")]
   public void NativePacketCopyPreservesAllCodingBytes(int mode) {
-    var file = _Fixture((byte)mode);
+    var file = CreateFixture((byte)mode);
     var container = MuxContainer.FromBytes(file);
     var packets = MuxContainer.ReadPackets(container).ToArray();
     Assert.That(packets[6].Data.Span[6], Is.EqualTo(mode));
@@ -58,7 +58,7 @@ public sealed class MuxContainerTests {
   [Test]
   [Category("Unit")]
   public void TruncatedChunkReportsErrorAfterCompletePackets() {
-    var file = _Fixture(0);
+    var file = CreateFixture(0);
     var second = (int)(BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(36)) & 0x3FFFFFFF);
     var container = MuxContainer.FromBytes(file[..(second + 7)]);
     using var packets = MuxContainer.ReadPackets(container).GetEnumerator();
@@ -70,12 +70,12 @@ public sealed class MuxContainerTests {
   [Test]
   [Category("Unit")]
   public void InvalidSignatureAndIndexAreRejected() {
-    var file = _Fixture(0);
+    var file = CreateFixture(0);
     file[0] ^= 1;
     Assert.That(MuxContainer.MatchesSignature(file), Is.Not.True);
     Assert.Throws<NotSupportedException>(() => MuxContainer.FromBytes(file));
 
-    file = _Fixture(0);
+    file = CreateFixture(0);
     BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(36), 31);
     Assert.Throws<InvalidDataException>(() => MuxContainer.FromBytes(file));
   }
@@ -88,12 +88,12 @@ public sealed class MuxContainerTests {
       VideoMetadata.Empty));
   }
 
-  private static byte[] _Fixture(byte mode) {
+  internal static byte[] CreateFixture(byte mode, bool canonical = false) {
     using var output = new MemoryStream();
     var header = new byte[44];
     BinaryPrimitives.WriteUInt32LittleEndian(header, 0xAA07);
     BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(4), 44);
-    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(6), 3);
+    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(6), canonical ? (ushort)2 : (ushort)3);
     BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(12), 50000);
     BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(14), 11025);
     BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(28), 2);
@@ -103,34 +103,34 @@ public sealed class MuxContainerTests {
     output.Write(header);
 
     var palette = new byte[768];
-    palette[0] = 10;
-    _Chunk(output, 7, [1, 2, 3]);
-    _Chunk(output, 0x70, palette);
+    palette[0] = palette[3] = 10;
+    _Chunk(output, 7, [1, 2, 3], canonical);
+    _Chunk(output, 0x70, palette, canonical);
     // Mode zero: four literal palette indices; the first control word is all zero.
     var intra = new byte[21];
     BinaryPrimitives.WriteUInt32LittleEndian(intra.AsSpan(5), 4);
     BinaryPrimitives.WriteUInt32LittleEndian(intra.AsSpan(9), 4);
     intra.AsSpan(17).Fill(1);
-    _Chunk(output, 0x64, intra);
-    _Chunk(output, 5, [0, 0]);
+    _Chunk(output, canonical ? (byte)0x6F : (byte)0x64, intra, canonical);
+    _Chunk(output, 5, [0, 0], canonical);
 
     BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(36), (uint)output.Position | 0x40000000);
-    _Chunk(output, 6, [4, 5]);
-    palette[0] = 20;
-    _Chunk(output, 0x65, palette);
+    _Chunk(output, 6, [4, 5], canonical);
+    palette[0] = palette[3] = 20;
+    _Chunk(output, canonical ? (byte)0x70 : (byte)0x65, palette, canonical);
     intra[0] = mode;
-    _Chunk(output, 0x6F, intra);
-    _Chunk(output, 5, [1, 0]);
-    _Chunk(output, 4, []);
+    _Chunk(output, 0x6F, intra, canonical);
+    _Chunk(output, 5, [1, 0], canonical);
+    _Chunk(output, 4, [], canonical);
     output.Position = 0;
     output.Write(header);
     return output.ToArray();
   }
 
-  private static void _Chunk(Stream output, byte type, byte[] payload) {
+  private static void _Chunk(Stream output, byte type, byte[] payload, bool canonical) {
     Span<byte> header = stackalloc byte[6];
     header[0] = type;
-    header[1] = 0x12;
+    header[1] = canonical ? (byte)0 : (byte)0x12;
     BinaryPrimitives.WriteUInt32LittleEndian(header[2..], (uint)payload.Length);
     output.Write(header);
     output.Write(payload);
