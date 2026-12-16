@@ -38,6 +38,12 @@ public sealed class AmvWriter : IVideoContainerWriter<AmvWriter> {
     if (!time.IsKnown || time.Numerator <= 0 || time.Denominator <= 0 ||
         time.Numerator > uint.MaxValue || time.Denominator > uint.MaxValue)
       throw new NotSupportedException("AMV requires positive 32-bit frame timing.");
+    if (video.FrameRate.IsKnown && (video.FrameRate.Numerator <= 0 || video.FrameRate.Denominator <= 0 ||
+        (Int128)video.FrameRate.Numerator * time.Numerator != (Int128)video.FrameRate.Denominator * time.Denominator))
+      throw new NotSupportedException("AMV requires the video frame rate and time base to be reciprocal.");
+    if (audio.TimeBase.IsKnown && (audio.TimeBase.Numerator <= 0 || audio.TimeBase.Denominator <= 0 ||
+        (Int128)audio.TimeBase.Numerator * audio.SampleRate != audio.TimeBase.Denominator))
+      throw new NotSupportedException("AMV audio packet timestamps must use a time base of one sample.");
     this._rate = (uint)time.Denominator;
     this._scale = (uint)time.Numerator;
     var microseconds = (1000000L * this._scale + this._rate / 2) / this._rate;
@@ -80,6 +86,10 @@ public sealed class AmvWriter : IVideoContainerWriter<AmvWriter> {
 
   public static AmvWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) {
     ArgumentNullException.ThrowIfNull(metadata);
+    if (metadata.Title != null || metadata.Artist != null || metadata.Album != null ||
+        metadata.CreationTime != null || metadata.EncodedBy != null || metadata.CoverArt.Count != 0 ||
+        metadata.TextEntries.Count != 0)
+      throw new NotSupportedException("AMV has no fields for title, artist, album, creation time, encoder, cover art or text annotations.");
     return new(streams);
   }
 
