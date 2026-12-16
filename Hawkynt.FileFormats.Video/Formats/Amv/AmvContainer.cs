@@ -17,11 +17,13 @@ public sealed class AmvContainer : IVideoContainerReader<AmvContainer> {
   private readonly ReadOnlyMemory<byte> _data;
   private readonly int _packetStart;
   private readonly MediaStreamInfo[] _streams;
+  private readonly TimeSpan _duration;
 
-  private AmvContainer(ReadOnlyMemory<byte> data, int packetStart, MediaStreamInfo[] streams) {
+  private AmvContainer(ReadOnlyMemory<byte> data, int packetStart, MediaStreamInfo[] streams, TimeSpan duration) {
     this._data = data;
     this._packetStart = packetStart;
     this._streams = streams;
+    this._duration = duration;
   }
 
   public static string PrimaryExtension => ".amv";
@@ -44,7 +46,7 @@ public sealed class AmvContainer : IVideoContainerReader<AmvContainer> {
   public static IReadOnlyList<MediaStreamInfo> Streams(AmvContainer container) => container._streams;
 
   public static VideoMetadata Metadata(AmvContainer container)
-    => new() { Streams = [new(0, MediaStreamKind.Video, VideoTag), new(1, MediaStreamKind.Audio, AudioTag)] };
+    => new() { Duration = container._duration, Streams = [new(0, MediaStreamKind.Video, VideoTag), new(1, MediaStreamKind.Audio, AudioTag)] };
 
   public static IEnumerable<CodedPacket> ReadPackets(AmvContainer container) {
     var data = container._data;
@@ -111,6 +113,7 @@ public sealed class AmvContainer : IVideoContainerReader<AmvContainer> {
     uint width = 0, height = 0, rate = 0, scale = 0, microseconds = 0, sampleRate = 0;
     ushort channels = 0, bits = 0;
     var streamCount = 0;
+    var duration = TimeSpan.Zero;
     var at = 12;
     while (at < data.Length) {
       var (tag, size, body) = _Chunk(data, at);
@@ -133,7 +136,7 @@ public sealed class AmvContainer : IVideoContainerReader<AmvContainer> {
               Width = (int)width, Height = (int)height, TimeBase = new(scale, rate), FrameRate = new(rate, scale) },
             new() { Index = 1, Kind = MediaStreamKind.Audio, Codec = AudioTag, CodecId = "adpcm_ima_amv",
               SampleRate = (int)sampleRate, Channels = channels, BitsPerSample = bits, TimeBase = new(1, sampleRate) },
-          ]);
+          ], duration);
         }
 
         if (type == "strl")
@@ -153,6 +156,7 @@ public sealed class AmvContainer : IVideoContainerReader<AmvContainer> {
         height = _U32(chunk, 36);
         rate = _U32(chunk, 40);
         scale = _U32(chunk, 44);
+        duration = TimeSpan.FromSeconds(chunk[52] + 60L * chunk[53] + 3600L * BinaryPrimitives.ReadUInt16LittleEndian(chunk[54..]));
       } else if (tag == "strf" && streamCount == 2) {
         if (size < 16)
           throw new InvalidDataException("Truncated AMV audio format.");
