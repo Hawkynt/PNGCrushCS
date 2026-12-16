@@ -40,8 +40,11 @@ Mode 2 stores packed planar YUV, mode 3 encodes changes and unchanged runs, mode
 - Given AN15 and size 64, when probing the first eight bytes, then recognize the signature; a flipped tag or size is not recognized.
 - Given a V0.9 header containing the documented fields through byte 67, when inspecting it, then expose the frame counts, index offsets and exact frame rate without parsing frame data.
 - Given fewer than 68 bytes, a different version or a zero frame rate, when inspecting the header, then reject it explicitly; no allocation depends on a declared frame count.
+- Given a BILD header with a complete declared header length of at least 34 bytes measured from byte 8, when inspecting it, then expose dimensions, mode, plane sizes and luma precision (5 by default, 6 when explicitly stated). Reject an incomplete header, a zero dimension or an unsupported luma precision by name. Do not interpret the sizes as packet boundaries.
+- Given a SAMP header with at least 15 bytes from byte 8, when inspecting it, then expose the 24-bit sample rate, channels and bits per sample. Reject zero geometry and an incomplete header. Do not infer the PCM payload length from the ambiguous outer size.
+- Given BPTR/SPTR at a declared index offset, when reading the entry table, then return the documented absolute offsets and validate their target tags and bounds. Reject impossible counts before allocating or walking any entry; reject pointers outside the file or to the wrong chunk. Do not use the index to infer undocumented packet sizes.
 - Given a complete real sample, demux every BILD, SAMP and PALT in file order; report exact per-stream timestamps, retain picture mode and palette association, and check indexed access against the physical chunks.
 - Given a truncated final chunk, report a controlled truncation error after delivering the preceding complete packets.
 - Given a legal raw/intra fixture, compare its decoded RGB and PCM with `na_game_tool -f ascon input output.avi`; only then claim a verified fixture writer.
 
-The first three behaviours cover the documented header subset. The last three remain acceptance gates for complete support; synthetic header tests are not evidence of valid complete files.
+The first six behaviours cover the documented header and index subset. The last three remain acceptance gates for complete support; synthetic header tests are not evidence of valid complete files.
