@@ -14030,3 +14030,7 @@ Decodes literal and repeat runs with global or local VGA palettes into independe
 - [FFmpeg demuxer](https://ffmpeg.org/doxygen/trunk/bethsoftvid_8c_source.html) and [block identifiers](https://ffmpeg.org/doxygen/trunk/bethsoftvideo_8h_source.html): LGPL-2.1-or-later, Nicholas Tung (2007), sourcing rung 1.
 - [Packet specification](Formats/BethsoftVid/SPEC.md) records the managed packet representation and timing.
 - [Sample corpus](https://samples.ffmpeg.org/game-formats/bethsoft-vid/): real-file measurements pending.
+
+### Beam Software VB Video
+
+`FileFormat.Codecs.BeamVbVideoDecoder` and `FileFormat.Codecs.BeamVbVideoEncoder` implement the packet decoder and encoder interfaces for PAL8 VBV1 video. Create either with a video `MediaStreamInfo` specifying positive width and height divisible by four; decode via `TryDecode` or encode an opaque `Indexed8` `RawImage` via `TryEncode`. `DescribeStream` returns the VBV1 tag and 8-bit depth. See [the packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/BeamVb.md) for the contract and explicit refusals.

@@ -2477,6 +2477,71 @@ public sealed class EncoderOracleTests {
     }
   }
 
+
+  [Test]
+  [Category("ExternalTool")]
+  public void BeamVbPacketsDecodeThroughFFmpegSiff() {
+    FFmpegOracle.RequireAvailable();
+    const int width = 8, height = 8;
+    var encoder = BeamVbVideoEncoder.Create(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("VBV1"),
+      Width = width, Height = height, FrameRate = new(12, 1), TimeBase = new(1, 12),
+    });
+    var pixels = new byte[width * height];
+    new Random(1199).NextBytes(pixels);
+    var palette = Enumerable.Range(0, 768).Select(i => (byte)(i * 13)).ToArray();
+    var expected = new List<byte>();
+    using var body = new MemoryStream();
+    using var bodyWriter = new BinaryWriter(body);
+    for (var i = 0; i < 3; ++i) {
+      if (i == 1)
+        pixels[0] ^= 255;
+      if (i == 2)
+        palette[0] ^= 255;
+      Assert.That(encoder.TryEncode(new RawImage {
+        Width = width, Height = height, Format = PixelFormat.Indexed8,
+        PixelData = pixels, Palette = palette, PaletteCount = 256,
+      }, i, out var packet), Is.True);
+      bodyWriter.Write((uint)(packet.Data.Length + 4));
+      bodyWriter.Write(packet.Data.Span);
+      expected.AddRange(pixels);
+      for (var entry = 0; entry < 256; ++entry) {
+        expected.Add(palette[entry * 3 + 2]);
+        expected.Add(palette[entry * 3 + 1]);
+        expected.Add(palette[entry * 3]);
+        expected.Add(255);
+      }
+    }
+
+    // Minimal SIFF fixture until the package's SIFF muxer (#1198) is available.
+    using var file = new MemoryStream();
+    using var writer = new BinaryWriter(file);
+    writer.Write("SIFF"u8);
+    writer.Write(BinaryPrimitives.ReverseEndianness((uint)(52 + body.Length)));
+    writer.Write("VBV1VBHD"u8);
+    writer.Write(BinaryPrimitives.ReverseEndianness(32u));
+    writer.Write((ushort)1);
+    writer.Write((ushort)width);
+    writer.Write((ushort)height);
+    writer.Write(0u);
+    writer.Write((ushort)3);
+    writer.Write(0u);
+    writer.Write(new byte[16]);
+    writer.Write("BODY"u8);
+    writer.Write(BinaryPrimitives.ReverseEndianness((uint)body.Length));
+    writer.Write(body.ToArray());
+    var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".vb");
+    try {
+      File.WriteAllBytes(path, file.ToArray());
+      var (decoded, output, pictures) = FFmpegOracle.TryDecodePicturesAs(path, width, height, 3,
+        "pal8", width * height + 1024, "siff");
+      Assert.That(decoded, Is.True, output);
+      Assert.That(pictures, Is.EqualTo(expected.ToArray()));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
   // ============================================================================================
   // Checks that need no tool
   // ============================================================================================
