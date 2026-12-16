@@ -160,6 +160,27 @@ public sealed class KmvcVideoCodecTests {
   }
 
   [Test]
+  public void GivenFourInterCopyBlocks_WhenFlagByteEndsExactly_ThenNoUnusedRefillIsRequired() {
+    var decoder = KmvcVideoDecoder.Create(_Stream(32, 8));
+    decoder.TryDecode(new(0, new byte[] { 0x83, 8, 0, 7, 8, 9, 10 }), out var before);
+    decoder.TryDecode(new(0, new byte[] { 4, 8, 0x55 }), out var after);
+    Assert.That(after.PixelData, Is.EqualTo(before.PixelData));
+  }
+
+  [Test]
+  public void GivenInterMotionVector_WhenDecoded_ThenSourceIsPreviousCanvas() {
+    var decoder = KmvcVideoDecoder.Create(_Stream());
+    decoder.TryDecode(new(0, new byte[] { 0x83, 8, 0x80, 1, 2, 3, 0, 4 }), out _);
+    // Split root, first child copy +4 horizontally, second child copy -4,
+    // third/fourth children fill. Eager refill follows the third child's literal.
+    decoder.TryDecode(new(0, new byte[] { 4, 8, 0xA8, 0x8C, 0x84, 5, 0, 6 }), out var frame);
+    Assert.That(frame.PixelData[..4], Is.All.EqualTo(2));
+    Assert.That(frame.PixelData[4..8], Is.All.EqualTo(1));
+    Assert.That(frame.PixelData[32..36], Is.All.EqualTo(5));
+    Assert.That(frame.PixelData[36..40], Is.All.EqualTo(6));
+  }
+
+  [Test]
   public void RegistryRecognizesTheCodec() {
     Assert.That(VideoFormatRegistry.AllCodecs.Select(c => c.CodecName), Does.Contain(KmvcVideoDecoder.CodecName));
     Assert.That(VideoFormatRegistry.CanDecode(_Stream()), Is.True);
