@@ -2,7 +2,7 @@
 
 ## Contract
 
-The codec accepts video streams tagged `GDV ` (case insensitive) or with codec ID `gdv`. The stream supplies positive dimensions, PAL8 depth, and optionally the initial 768-byte palette (RGB VGA components, as interpreted by FFmpeg). A packet begins with the four-byte little-endian flags word, without the container's 0x1305 marker or 16-bit payload size. A decoder owns one palette and a persistent indexed canvas per stream; output is RGB24 in display order. Six-bit palette components are shifted left by two, not bit-replicated.
+The codec accepts video streams tagged `GDV ` (case insensitive) or with codec ID `gdv`. The stream supplies positive dimensions (at most 16,777,216 pixels as a defensive allocation limit), PAL8 depth, and optionally the initial 768-byte palette (RGB VGA components, as interpreted by FFmpeg). A packet begins with the four-byte little-endian flags word, without the container's 0x1305 marker or 16-bit payload size. A decoder owns one palette and a persistent indexed canvas per stream; output is RGB24 in display order. Six-bit palette components are shifted left by two, not bit-replicated.
 
 The 4096-byte history preamble initially contains two copies of the 256 values each repeated eight times. Method 2 resets it to sixteen repetitions of each value. The low nibble selects the method:
 
