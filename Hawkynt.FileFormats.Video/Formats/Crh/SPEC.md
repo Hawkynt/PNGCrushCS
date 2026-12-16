@@ -4,7 +4,9 @@ Sources: [MultimediaWiki CRH](https://wiki.multimedia.cx/index.php/CRH),
 [NihAV game tool](https://nihav.org/game_tool.html) (GPL-3.0, oracle only),
 [author's variant note](https://codecs.multimedia.cx/2023/08/),
 [public sample directory](https://sembiance.com/fileFormatSamples/video/crhVideo/).
-No compatible implementation was found. No upstream implementation code is reused.
+No compatible implementation was found. No upstream implementation code is reused. The reverse-engineering author's
+write-up establishes the codec concept (rung 3); MultimediaWiki supplies the
+field layout (rung 4).
 
 ## Framing contract
 
@@ -67,7 +69,15 @@ Video decoding reconstructs three 5-bit planes independently. An LSB-first comma
 
 Each pair of rows is interleaved at pixel granularity. For output coordinate (x,y), the stored plane offset is (y/2)*640+2*x+(y%2). Tile fields are read in transmitted bit order with the first bit the most significant of each field. Each 20x20 tile has a two-bit mode, two four-bit steps multiplied by four, and two four-bit offsets multiplied by two. Compute the two corrections as floor(c2*step/32)+offset-16. Add them to c1 and c0, clip to five bits and permute the components according to modes 0, 1, 2 (mode 3 is undocumented and refused). Expand five-bit channels to RGB24 by bit replication. A key frame is one that never refers to a previous plane; no index exists.
 
-Given independently generated literal and copy commands, when decoded, then the expected RGB pixels result; a bad command or tile mode must not replace the previous reference. Audio is preserved in its original DPCM form, not decoded by the video codec API.
+Given independently generated literal and copy commands, when decoded, then the expected RGB pixels result; a bad command or tile mode must not replace the previous reference. Audio is preserved in its original DPCM form by the container; a separate
+sample decoder accepts one complete block. Each channel starts from a signed
+little-endian 16-bit seed, followed by alternating signed 8-bit differences.
+An even difference is multiplied by 16, an odd difference by 512, and the
+result added to that channel's previous sample. The published description
+leaves overflow behavior unspecified; refuse a sum outside the signed 16-bit
+range rather than silently choose saturation or wrapping. Given mono or stereo
+seeds and positive/negative deltas, the PCM result is interleaved in storage
+order. Audio decode is not part of the repository's video decoder interface.
 The issue explicitly describes writing as read-only; no new-game-file encoder
 is promised. A restricted packet-copy writer accepts only the original retained 48-byte
 audio header, the original declared frame count, matching stream geometry and
