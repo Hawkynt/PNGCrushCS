@@ -157,6 +157,70 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  [Test]
+  [Category("ExternalTool")]
+  public void HarrowVdoPacketCopyIsReadableByNihav() {
+    var samples = Environment.GetEnvironmentVariable("HARROW_VDO_SAMPLES");
+    var executable = Environment.GetEnvironmentVariable("NA_GAME_TOOL");
+    if (string.IsNullOrWhiteSpace(samples) || !Directory.Exists(samples)
+        || string.IsNullOrWhiteSpace(executable) || !File.Exists(executable))
+      Assert.Inconclusive("Set HARROW_VDO_SAMPLES and NA_GAME_TOOL to the sample directory and executable.");
+
+    FFmpegOracle.RequireAvailable();
+    var directory = Directory.CreateTempSubdirectory("harrow-vdo");
+    try {
+      var count = 0;
+      foreach (var path in Directory.EnumerateFiles(samples!)) {
+        var bytes = File.ReadAllBytes(path);
+        if (FileFormat.HarrowVdo.HarrowVdoContainer.MatchesSignature(bytes) != true)
+          continue;
+        ++count;
+        var container = FileFormat.HarrowVdo.HarrowVdoContainer.FromBytes(bytes);
+        var streams = FileFormat.HarrowVdo.HarrowVdoContainer.Streams(container);
+        var packets = FileFormat.HarrowVdo.HarrowVdoContainer.ReadPackets(container).ToArray();
+        Assert.That(VideoFormatRegistry.Detect(bytes), Is.EqualTo(VideoFormat.HarrowVdo), path);
+        var muxed = VideoIO.Mux<FileFormat.HarrowVdo.HarrowVdoWriter>(streams, packets);
+        Assert.That(muxed, Is.EqualTo(bytes), path);
+        var remuxPath = Path.Combine(directory.FullName, "remux.vdo");
+        var originalAvi = Path.Combine(directory.FullName, "original.avi");
+        var remuxAvi = Path.Combine(directory.FullName, "remux.avi");
+        File.WriteAllBytes(remuxPath, muxed);
+        _ConvertVdo(executable!, path, originalAvi);
+        _ConvertVdo(executable!, remuxPath, remuxAvi);
+        var stream = streams.Single();
+        var original = FFmpegOracle.TryDecodePictures(originalAvi, stream.Width, stream.Height, packets.Length);
+        var remux = FFmpegOracle.TryDecodePictures(remuxAvi, stream.Width, stream.Height, packets.Length);
+        Assert.That(original.Decoded, Is.True, original.Output);
+        Assert.That(remux.Decoded, Is.True, remux.Output);
+        Assert.That(remux.Pictures, Is.EqualTo(original.Pictures), path);
+        File.Delete(originalAvi);
+        File.Delete(remuxAvi);
+      }
+      Assert.That(count, Is.GreaterThan(0), "No Artform samples found.");
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
+  private static void _ConvertVdo(string executable, string input, string output) {
+    var info = new System.Diagnostics.ProcessStartInfo(executable) {
+      UseShellExecute = false,
+      RedirectStandardError = true,
+      RedirectStandardOutput = true,
+    };
+    foreach (var arg in new[] { "-f", "vdo", input, output })
+      info.ArgumentList.Add(arg);
+    using var process = System.Diagnostics.Process.Start(info)!;
+    var errors = process.StandardError.ReadToEndAsync();
+    var stdout = process.StandardOutput.ReadToEndAsync();
+    if (!process.WaitForExit(120_000)) {
+      process.Kill(entireProcessTree: true);
+      Assert.Fail("na_game_tool timed out.");
+    }
+    Assert.That(process.ExitCode, Is.Zero, errors.GetAwaiter().GetResult() + stdout.GetAwaiter().GetResult());
+    Assert.That(File.Exists(output), Is.True, output);
+  }
+
   private static IEnumerable<TestCaseData> Claims() {
     var claims = VideoFormatRegistry.AllEncoders
       .Where(static encoder => encoder.VerifiedBy.Length != 0)
