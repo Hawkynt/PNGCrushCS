@@ -804,7 +804,6 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Brainstorm Technology DMV | Container | `.dmv` | demux + mux | missing | low | [#1205](https://github.com/Hawkynt/PNGCrushCS/issues/1205) |
 | Caiman MXV (Yo, Matias) | Container | `.mxv` | demux + mux | missing | low | [#1207](https://github.com/Hawkynt/PNGCrushCS/issues/1207) |
 | Castles II greyscale video (.M) | Container | `.m` | demux + mux | missing | low | [#1208](https://github.com/Hawkynt/PNGCrushCS/issues/1208) |
-| CD+Graphics (CD+G) | Container | `.cdg` | demux + mux | missing | low | [#1209](https://github.com/Hawkynt/PNGCrushCS/issues/1209) |
 | Celestial Impact DXV | Container | `.dxv` | demux + mux | missing | low | [#1211](https://github.com/Hawkynt/PNGCrushCS/issues/1211) |
 | Chewy: Esc from F5 CFO | Container | `.cfo` | demux + mux | missing | low | [#1212](https://github.com/Hawkynt/PNGCrushCS/issues/1212) |
 | Coktel Vision IMD | Container | `.imd` | demux + mux | missing | low | [#1216](https://github.com/Hawkynt/PNGCrushCS/issues/1216) |

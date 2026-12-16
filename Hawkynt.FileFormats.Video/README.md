@@ -55,6 +55,7 @@ quietly come to mean "some of it". How each codec was measured is in
 | [Canon Cinema RAW Light](https://app.ssw.imaging-saas.canon/app/en/crd.html) | `Crm` | `.crm` | ✅ | — | — | [CRM container specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/CRM-SPEC.md) |
 | [Matroska](https://en.wikipedia.org/wiki/Matroska) / [WebM](https://www.webmproject.org/) | `Matroska` | `.mkv`, `.mka`, `.mks`, `.mk3d`, `.webm` | ✅ | ✅ | ffmpeg | [Matroska elements](https://www.matroska.org/technical/elements.html) / [WebM container](https://www.webmproject.org/docs/container/) |
 | [IVF](https://wiki.multimedia.cx/index.php/IVF) | `Ivf` | `.ivf` | ✅ | ✅ | none | [MultimediaWiki IVF](https://wiki.multimedia.cx/index.php/IVF) |
+| [CD+Graphics (CD+G)](https://jbum.com/cdg_revealed.html) | `Cdg` | `.cdg` | ✅ | ✅ | none | [Wire contract and limitations](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Cdg/SPEC.md) |
 | [Mobiclip MOFLEX](https://ffmpeg.org/doxygen/trunk/moflex_8c.html) | `Moflex` | `.moflex` | ✅ | ✅ | none | [Wire contract and limitations](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Moflex/SPEC.md) |
 | [Mobiclip MODS (Nintendo DS)](https://wiki.multimedia.cx/index.php/Mobiclip_Video_Codec) | `Mods` | `.mods` | ✅ | ✅ | none | [FFmpeg MODS demuxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/mods.c) |
 | [H.264 Annex B byte stream](https://en.wikipedia.org/wiki/Advanced_Video_Coding) | `H264Video` | `.264`, `.h264`, `.avc`, `.x264` | ✅ | ✅ | none | [ITU-T H.264](https://www.itu.int/rec/T-REC-H.264) |
@@ -139,6 +140,8 @@ which writes a clip into the container and requires the named tool to decode a f
 the size that went in.
 
 Luo CCTV DAT is deliberately read-only: the documented layout carries H.264 camera packets but defines no audio framing, DTS, duration, recorder metadata or on-disk seek index. The reader scans record boundaries to recover after damage; writing proprietary recordings and real-sample decoder coverage remain unverified.
+
+CD+G muxing preserves existing graphics packets; pixel decoding/encoding (including viewer playback) is tracked in [#1163](https://github.com/Hawkynt/PNGCrushCS/issues/1163). Standalone CD+G cannot carry audio, text metadata or a seek index; disc parity generation and CD+EG are not supported. The writer oracle test is supplied but has not yet been observed passing.
 
 ### Codec support
 
