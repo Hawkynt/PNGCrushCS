@@ -9,16 +9,17 @@ namespace FileFormat.CelestialDxv;
 /// <summary>Reads the size-prefixed opaque frame records of the Celestial Impact intro.</summary>
 public sealed class CelestialDxvContainer : IVideoContainerReader<CelestialDxvContainer> {
 
+  internal const int MaximumCompressedFrameSize = 282344;
+  private const int _EXPANDED_FRAME_SIZE = 141172;
+
   internal static readonly CodecTag Tag = CodecTag.FromCharacters("DXV ");
 
   private readonly ReadOnlyMemory<byte> _data;
-  private readonly bool _bigEndian;
   private readonly uint _count;
 
-  private CelestialDxvContainer(ReadOnlyMemory<byte> data, bool bigEndian) {
+  private CelestialDxvContainer(ReadOnlyMemory<byte> data) {
     this._data = data;
-    this._bigEndian = bigEndian;
-    this._count = ReadSize(data.Span, bigEndian);
+    this._count = BinaryPrimitives.ReadUInt32LittleEndian(data.Span);
   }
 
   public static string PrimaryExtension => ".dxv";
@@ -50,7 +51,6 @@ public sealed class CelestialDxvContainer : IVideoContainerReader<CelestialDxvCo
       Height = 300,
       BitsPerPixel = 8,
       DeclaredFrameCount = container._count,
-      ContainerPrivateData = new byte[] { container._bigEndian ? (byte)1 : (byte)0 },
     }];
   }
 
@@ -63,7 +63,7 @@ public sealed class CelestialDxvContainer : IVideoContainerReader<CelestialDxvCo
     ArgumentNullException.ThrowIfNull(container);
     var at = 4;
     for (uint frame = 0; frame < container._count; ++frame) {
-      if (!_TryFrame(container._data.Span, at, container._bigEndian, out var length))
+      if (!_TryFrame(container._data.Span, at, out var length))
         throw new InvalidDataException($"DXV frame {frame} has an invalid or truncated size/payload at byte {at}.");
 
       at += 4;
@@ -78,50 +78,64 @@ public sealed class CelestialDxvContainer : IVideoContainerReader<CelestialDxvCo
   public static IEnumerable<CodedPacket> ReadPackets(CelestialDxvContainer container, int streamIndex)
     => streamIndex == 0 ? ReadPackets(container) : [];
 
-  internal static uint ReadSize(ReadOnlySpan<byte> bytes, bool bigEndian)
-    => bigEndian ? BinaryPrimitives.ReadUInt32BigEndian(bytes) : BinaryPrimitives.ReadUInt32LittleEndian(bytes);
+  /// <summary>Expands a complete compressed frame record, including the palette and unknown fields.</summary>
+  /// <remarks>The published description does not establish control-bit polarity. Return only an
+  /// interpretation that exactly fills the documented record and consumes the entire payload.
+  /// This does not assign a picture or palette layout to the result.</remarks>
+  public static byte[] ExpandFrame(ReadOnlySpan<byte> payload) {
+    if (payload.IsEmpty || payload.Length > MaximumCompressedFrameSize)
+      throw new InvalidDataException("DXV compressed frame length is outside the documented record bounds.");
 
-  private static bool _TryFrame(ReadOnlySpan<byte> data, int at, bool bigEndian, out int length) {
+    var first = new byte[_EXPANDED_FRAME_SIZE];
+    var second = new byte[_EXPANDED_FRAME_SIZE];
+    var highRepeat = _TryExpand(payload, first, true);
+    var lowRepeat = _TryExpand(payload, second, false);
+    if (highRepeat && lowRepeat && !first.AsSpan().SequenceEqual(second))
+      throw new InvalidDataException("DXV RLE control polarity is ambiguous for this record.");
+    if (highRepeat)
+      return first;
+    if (lowRepeat)
+      return second;
+    throw new InvalidDataException("DXV RLE does not expand to a complete frame record.");
+  }
+
+  private static bool _TryExpand(ReadOnlySpan<byte> source, Span<byte> destination, bool highMeansRepeat) {
+    var input = 0;
+    var output = 0;
+    while (input < source.Length) {
+      var control = source[input++];
+      var count = control & 0x7f;
+      if (count == 0 || count > destination.Length - output)
+        return false;
+      var repeat = ((control & 0x80) != 0) == highMeansRepeat;
+      var consumed = repeat ? 1 : count;
+      if (consumed > source.Length - input)
+        return false;
+      var target = destination.Slice(output, count);
+      if (repeat)
+        target.Fill(source[input]);
+      else
+        source.Slice(input, count).CopyTo(target);
+      input += consumed;
+      output += count;
+    }
+    return output == destination.Length;
+  }
+
+  private static bool _TryFrame(ReadOnlySpan<byte> data, int at, out int length) {
     length = 0;
     if (at > data.Length - 4)
       return false;
-    var size = ReadSize(data[at..], bigEndian);
-    if (size == 0 || size > (uint)(data.Length - at - 4))
+    var size = BinaryPrimitives.ReadUInt32LittleEndian(data[at..]);
+    if (size == 0 || size > MaximumCompressedFrameSize || size > (uint)(data.Length - at - 4))
       return false;
     length = (int)size;
     return true;
   }
 
-  private static bool _Fits(ReadOnlySpan<byte> data, bool bigEndian) {
-    var count = ReadSize(data, bigEndian);
-    if (count == 0 || count > (uint)((data.Length - 4) / 5))
-      return false;
-
-    var at = 4;
-    for (uint frame = 0; frame < count; ++frame) {
-      if (!_TryFrame(data, at, bigEndian, out var size))
-        return false;
-      at += 4 + size;
-    }
-    return at == data.Length;
-  }
-
   private static CelestialDxvContainer _Open(ReadOnlyMemory<byte> data) {
-    var span = data.Span;
-    if (span.Length < 9 || ReadSize(span, false) == 0)
-      throw new InvalidDataException("DXV requires a nonzero frame count and at least one complete frame.");
-
-    var little = _TryFrame(span, 4, false, out _);
-    var big = _TryFrame(span, 4, true, out _);
-    if (little != big)
-      return new(data, big);
-    if (little) {
-      little = _Fits(span, false);
-      big = _Fits(span, true);
-      if (little != big)
-        return new(data, big);
-    }
-
-    throw new InvalidDataException("DXV frame sizes do not establish an unambiguous byte order.");
+    if (data.Length < 4 || BinaryPrimitives.ReadUInt32LittleEndian(data.Span) == 0)
+      throw new InvalidDataException("DXV requires a nonzero 32-bit frame count.");
+    return new(data);
   }
 }

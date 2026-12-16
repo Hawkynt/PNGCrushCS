@@ -12,7 +12,6 @@ namespace FileFormat.CelestialDxv;
 public sealed class CelestialDxvWriter : IVideoContainerWriter<CelestialDxvWriter> {
 
   private readonly MemoryStream _output = new();
-  private readonly bool _bigEndian;
   private uint _count;
   private bool _finished;
 
@@ -23,12 +22,9 @@ public sealed class CelestialDxvWriter : IVideoContainerWriter<CelestialDxvWrite
     var stream = streams[0];
     if (stream.Index != 0 || stream.Kind != MediaStreamKind.Video || stream.Codec != CelestialDxvContainer.Tag
         || stream.Width != 400 || stream.Height != 300 || stream.BitsPerPixel != 8
-        || stream.TimeBase.IsKnown || stream.FrameRate.IsKnown || !stream.CodecPrivateData.IsEmpty)
+        || stream.TimeBase.IsKnown || stream.FrameRate.IsKnown || !stream.CodecPrivateData.IsEmpty
+        || !stream.ContainerPrivateData.IsEmpty || stream.Language != null || stream.Name != null)
       throw new NotSupportedException("DXV packet copy requires an untimed 400x300 indexed DXV stream.");
-    var marker = stream.ContainerPrivateData.Span;
-    if (marker.Length != 1 || marker[0] > 1)
-      throw new NotSupportedException("DXV packet copy requires the original byte-order marker.");
-    this._bigEndian = marker[0] == 1;
     this._output.SetLength(4);
     this._output.Position = 4;
   }
@@ -38,13 +34,21 @@ public sealed class CelestialDxvWriter : IVideoContainerWriter<CelestialDxvWrite
 
   public static CelestialDxvWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) {
     ArgumentNullException.ThrowIfNull(metadata);
+    if (metadata.Title != null || metadata.Artist != null || metadata.Album != null || metadata.EncodedBy != null
+        || metadata.CreationTime.HasValue || metadata.Duration.HasValue || metadata.CoverArt.Count != 0 || metadata.TextEntries.Count != 0)
+      throw new NotSupportedException("DXV has no documented container metadata fields.");
+    foreach (var stream in metadata.Streams)
+      if (stream.Index != 0 || stream.Kind != MediaStreamKind.Video || stream.Codec != CelestialDxvContainer.Tag
+          || stream.Language != null || stream.Name != null)
+        throw new NotSupportedException("DXV cannot preserve foreign stream metadata.");
     return new(streams);
   }
 
   public void WritePacket(CodedPacket packet) {
     if (this._finished)
       throw new InvalidOperationException("The DXV writer has already finished.");
-    if (packet.StreamIndex != 0 || packet.Data.IsEmpty || packet.PresentationTimestamp.HasValue
+    if (packet.StreamIndex != 0 || packet.Data.IsEmpty || packet.Data.Length > CelestialDxvContainer.MaximumCompressedFrameSize
+        || packet.PresentationTimestamp.HasValue
         || packet.DecodeTimestamp.HasValue || packet.Duration.HasValue || !packet.IsKeyFrame
         || packet.FragmentOffsets != null || !packet.ContainerPrivateData.IsEmpty)
       throw new InvalidDataException("DXV requires a nonempty independent frame without timing or extra packet metadata.");
@@ -52,7 +56,7 @@ public sealed class CelestialDxvWriter : IVideoContainerWriter<CelestialDxvWrite
       throw new InvalidDataException("DXV cannot represent another frame.");
 
     Span<byte> size = stackalloc byte[4];
-    this._WriteSize(size, (uint)packet.Data.Length);
+    BinaryPrimitives.WriteUInt32LittleEndian(size, (uint)packet.Data.Length);
     this._output.Write(size);
     this._output.Write(packet.Data.Span);
     ++this._count;
@@ -65,14 +69,7 @@ public sealed class CelestialDxvWriter : IVideoContainerWriter<CelestialDxvWrite
       throw new InvalidDataException("DXV needs at least one frame.");
 
     this._finished = true;
-    this._WriteSize(this._output.GetBuffer().AsSpan(0, 4), this._count);
+    BinaryPrimitives.WriteUInt32LittleEndian(this._output.GetBuffer().AsSpan(0, 4), this._count);
     return this._output.ToArray();
-  }
-
-  private void _WriteSize(Span<byte> bytes, uint value) {
-    if (this._bigEndian)
-      BinaryPrimitives.WriteUInt32BigEndian(bytes, value);
-    else
-      BinaryPrimitives.WriteUInt32LittleEndian(bytes, value);
   }
 }
