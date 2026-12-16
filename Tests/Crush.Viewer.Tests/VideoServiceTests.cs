@@ -668,6 +668,32 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void SegaCdRawFramesOpenStepAndRemuxInViewer() {
+    using var scratch = new ScratchFolder("sega-cd-video");
+    var record = new byte[0x5000];
+    record[0] = 0x11;
+    record[0x800] = 0x82;
+    record[0x1003] = 0x0e;
+    record[0x1040] = record[0x1041] = record[0x1042] = record[0x1043] = 1;
+    record.AsSpan(0x1048, 32).Fill(0x11);
+    var second = record.ToArray();
+    second[0x1003] = 0;
+    second[0x1002] = 0x0e;
+    var bytes = record.Concat(second).ToArray();
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.bin"));
+    File.WriteAllBytes(file.FullName, bytes);
+    var video = VideoService.Open(file);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.FrameCount, Is.EqualTo(2));
+    Assert.That(video.Frame(1)!.ToRgb24().Take(3), Is.EqualTo(new byte[] { 0, 0, 238 }));
+    Assert.That(video.Frame(0)!.ToRgb24().Take(3), Is.EqualTo(new byte[] { 238, 0, 0 }));
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.bin"));
+    var result = VideoService.Convert(file, VideoFormat.DataEastSegaCd, null, target, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(File.ReadAllBytes(target.FullName), Is.EqualTo(bytes));
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {

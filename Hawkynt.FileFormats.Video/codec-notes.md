@@ -6862,3 +6862,10 @@ Rung 2/4: [NihAV game tool](https://nihav.org/game_tool.html) (GPL-3.0, oracle o
 ## Dark Moon UM
 
 Rung 4: [MultimediaWiki](https://wiki.multimedia.cx/index.php/Dark_Moon_UM). Rung 2 GPL-3.0 NihAV archive unavailable; no code copied. See the [wire contract](Formats/DarkMoonUm/SPEC.md). Synthetic two-frame RGB vectors cover bank order and palette replacement, not independently captured output. Real files and na_game_tool comparison (including timing and DAC expansion) remain unverified.
+
+
+### Data East Sega CD FMV
+
+Sourcing rung 2: [scdtools format observations](https://github.com/classiccoding/scdtools/blob/653b45e22216e41a1c954fb9a85b59c505d7519d/scdmoviedecode#L263-L420) (GPL-2.0-or-later) and [NihAV notes](https://codecs.multimedia.cx/2025/04/). No code copied. Constructed record tests cover the four layouts and packet-copy round trip; neither real samples nor NihAV output was available for measurement. Raw tile decode and the evidenced sarc20 token subset have constructed RGB24 and palette-change tests; unresolved token classes are refused. Real tile and PCM parity and viewer playback remain unverified. No speed or size measurement was performed.
+
+External conformance: `DataEastSegaCdOracleTests` and `EncoderOracleTests.DataEastSegaCdPacketCopyWriterIsReadableByNihav` run with `NIHAV_GAME_TOOL`, `DATA_EAST_SEGA_CD_SAMPLES` and the existing FFmpeg runner. They check RGB24 and PCM8 against NihAV AVI output. The executable and source samples were unavailable for execution, so the oracle claim remains none. PCM conversion follows [MAME RF5C68/RF5C164 hardware polarity](https://sources.debian.org/src/mame/0.289%2Bdfsg1-1/src/devices/sound/rf5c68.cpp); scdtools exports inverted polarity. No loop address is present in the container, so linear conversion refuses 0xff.

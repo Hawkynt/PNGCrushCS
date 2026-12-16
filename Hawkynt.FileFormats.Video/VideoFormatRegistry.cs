@@ -232,6 +232,10 @@ public static class VideoFormatRegistry {
           data.Length))
       return VideoFormat.Filmstrip;
 
+    // Data East's record signature is beyond the usual 4 KiB probe and some variants are heuristic.
+    if (FileFormat.DataEastSegaCd.DataEastSegaCdContainer.MatchesSignature(data.Span) == true)
+      return VideoFormat.DataEastSegaCd;
+
     return VideoFormat.Unknown;
   }
 
@@ -275,6 +279,14 @@ public static class VideoFormatRegistry {
       stream.ReadExactly(trailer);
       if (FileFormat.Filmstrip.FilmstripContainer.MatchesTrailer(trailer, stream.Length))
         return VideoFormat.Filmstrip;
+    }
+
+    if (stream.Length >= 0x5000) {
+      var record = new byte[(int)Math.Min(FileFormat.DataEastSegaCd.DataEastSegaCdContainer.MaximumRecordSize, stream.Length)];
+      stream.Seek(0, SeekOrigin.Begin);
+      stream.ReadExactly(record);
+      if (FileFormat.DataEastSegaCd.DataEastSegaCdContainer.MatchesSignature(record) == true)
+        return VideoFormat.DataEastSegaCd;
     }
 
     return VideoFormat.Unknown;
