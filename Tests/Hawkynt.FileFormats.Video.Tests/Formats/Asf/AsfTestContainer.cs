@@ -184,6 +184,8 @@ internal static class AsfTestContainer {
   /// <param name="withoutFileProperties">Leaves the File Properties Object out entirely.</param>
   /// <param name="withoutDataObject">Leaves the Data Object out entirely.</param>
   /// <param name="truncateBy">Cuts this many bytes off the end of the finished file.</param>
+  /// <param name="recordingMetadata">Writes a Metadata Library Object with these records in the Header Extension.</param>
+  /// <param name="recordingMetadataStream">The stream number every recording metadata record names; zero for file-level records.</param>
   internal static byte[] Build(
     IReadOnlyList<AsfTestStream> streams,
     IReadOnlyList<AsfTestPacket>? packets = null,

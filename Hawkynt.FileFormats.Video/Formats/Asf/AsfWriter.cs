@@ -21,6 +21,8 @@ public sealed class AsfWriter : IVideoContainerWriter<AsfWriter> {
 
   private readonly IReadOnlyList<MediaStreamInfo> _streams;
   private readonly VideoMetadata _metadata;
+  /// <summary>True when a stream carries a native DVR-MS declaration; only then do the DVR-MS rules apply.</summary>
+  private readonly bool _dvrMs;
   private readonly List<CodedPacket> _packets = [];
   private bool _finished;
 
@@ -30,20 +32,26 @@ public sealed class AsfWriter : IVideoContainerWriter<AsfWriter> {
     if (streams.Count == 0 || streams.Count > 127)
       throw new NotSupportedException("ASF needs between one and 127 streams.");
 
+    var dvrMs = false;
+    foreach (var stream in streams)
+      dvrMs |= stream != null && DvrMsAttributes.IsNative(stream);
+
     for (var i = 0; i < streams.Count; ++i) {
       var stream = streams[i] ?? throw new ArgumentException($"Stream {i} is null.", nameof(streams));
       if (stream.Index != i)
         throw new ArgumentException($"ASF streams must be indexed densely from zero; position {i} has index {stream.Index}.", nameof(streams));
-      _ValidateStream(stream);
+      _ValidateStream(stream, dvrMs);
     }
 
-    foreach (var entry in metadata.ContainerEntries)
-      if ((entry.Container == DvrMsAttributes.ExtendedDescriptor || entry.Container == DvrMsAttributes.MetadataRecord)
-          && AsfReader.MetadataText(entry.DataType, entry.Value) is { } value)
-        DvrMsAttributes.RefuseProtected(entry.Name, value);
+    if (dvrMs)
+      foreach (var entry in metadata.ContainerEntries)
+        if ((entry.Container == DvrMsAttributes.ExtendedDescriptor || entry.Container == DvrMsAttributes.MetadataRecord)
+            && AsfReader.MetadataText(entry.DataType, entry.Value) is { } value)
+          DvrMsAttributes.RefuseProtected(entry.Name, value);
 
     this._streams = streams;
     this._metadata = metadata;
+    this._dvrMs = dvrMs;
   }
 
   public static string PrimaryExtension => ".asf";
@@ -93,7 +101,7 @@ public sealed class AsfWriter : IVideoContainerWriter<AsfWriter> {
         ? Math.Max(1, _Milliseconds(packet.Duration.Value, stream))
         : _DefaultDurationMilliseconds(stream);
       if (presentationMilliseconds is { } endTime)
-        maximumEndMilliseconds = Math.Max(maximumEndMilliseconds, checked(endTime + durationMilliseconds));
+        maximumEndMilliseconds = Math.Max(maximumEndMilliseconds, native ? checked(endTime + durationMilliseconds) : endTime + durationMilliseconds);
 
       var replicatedExtensions = native ? _NativePayloadExtensions(stream, presentationMilliseconds, packet.IsKeyFrame) : [];
       var baseTime = (uint)Math.Clamp(presentationMilliseconds ?? 0, 0L, (long)uint.MaxValue);
@@ -115,10 +123,10 @@ public sealed class AsfWriter : IVideoContainerWriter<AsfWriter> {
       ? checked((ulong)Math.Max(0, created.ToFileTime()))
       : 0UL;
 
-    var streamObjects = _StreamObjects(this._streams, this._metadata);
+    var streamObjects = this._dvrMs ? _StreamObjects(this._streams, this._metadata) : _PlainStreamObjects(this._streams);
 
     var content = _ContentDescription(this._metadata);
-    var extendedContent = _RecordingAttributes(this._metadata);
+    var extendedContent = this._dvrMs ? _RecordingAttributes(this._metadata) : [];
     var childCount = 1 + streamObjects.Length + (content.Length == 0 ? 0 : 1) + (extendedContent.Length == 0 ? 0 : 1);
 
     var data = _DataObject(fileId, packetBytes);
@@ -178,6 +186,13 @@ public sealed class AsfWriter : IVideoContainerWriter<AsfWriter> {
     return _Object(AsfGuid.FileProperties, body.ToArray());
   }
 
+  private static byte[][] _PlainStreamObjects(IReadOnlyList<MediaStreamInfo> streams) {
+    var streamObjects = new byte[streams.Count][];
+    for (var i = 0; i < streams.Count; ++i)
+      streamObjects[i] = _StreamProperties(streams[i], i + 1, dvrMs: false);
+    return streamObjects;
+  }
+
   private static byte[][] _StreamObjects(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) {
     var objects = new List<byte[]>();
     using var extended = new MemoryStream();
@@ -198,7 +213,7 @@ public sealed class AsfWriter : IVideoContainerWriter<AsfWriter> {
 
     for (var i = 0; i < streams.Count; ++i) {
       var stream = streams[i];
-      var declaration = _StreamProperties(stream, i + 1);
+      var declaration = _StreamProperties(stream, i + 1, dvrMs: true);
       // A single Header Extension follows the top-level declarations. Once an embedded
       // declaration is needed, put every later declaration there as well to retain stream order.
       nested |= DvrMsAttributes.IsEmbeddedAudio(stream) || DvrMsAttributes.IsEmbeddedCaption(stream);
@@ -287,13 +302,13 @@ public sealed class AsfWriter : IVideoContainerWriter<AsfWriter> {
     return result;
   }
 
-  private static byte[] _StreamProperties(MediaStreamInfo stream, int streamNumber) {
+  private static byte[] _StreamProperties(MediaStreamInfo stream, int streamNumber, bool dvrMs) {
     var embedded = DvrMsAttributes.IsEmbeddedAudio(stream);
     var type = stream.Kind switch {
       MediaStreamKind.Video => AsfGuid.VideoMedia.ToArray(),
       MediaStreamKind.Audio => embedded ? AsfGuid.BinaryMedia.ToArray() : AsfGuid.AudioMedia.ToArray(),
       MediaStreamKind.Subtitle when DvrMsAttributes.IsEmbeddedCaption(stream) => AsfGuid.BinaryMedia.ToArray(),
-      MediaStreamKind.Data => stream.CodecId == AsfGuid.ToText(AsfGuid.CommandMedia) ? AsfGuid.CommandMedia.ToArray() : AsfGuid.BinaryMedia.ToArray(),
+      MediaStreamKind.Data => dvrMs && stream.CodecId == AsfGuid.ToText(AsfGuid.CommandMedia) ? AsfGuid.CommandMedia.ToArray() : AsfGuid.BinaryMedia.ToArray(),
       _ => throw new NotSupportedException($"ASF writer does not currently serialize {stream.Kind} stream declarations."),
     };
     var typeSpecific = stream.Kind switch {
@@ -520,8 +535,8 @@ public sealed class AsfWriter : IVideoContainerWriter<AsfWriter> {
     return 1;
   }
 
-  private static void _ValidateStream(MediaStreamInfo stream) {
-    if (!stream.ContainerPrivateData.IsEmpty) {
+  private static void _ValidateStream(MediaStreamInfo stream, bool dvrMs) {
+    if (dvrMs && !stream.ContainerPrivateData.IsEmpty) {
       var data = stream.ContainerPrivateData.Span;
       if (!DvrMsAttributes.IsEmbeddedAudio(stream) || data.Length < 64 + 18
           || stream.CodecPrivateData.Length < 18 || !data[66..].StartsWith(stream.CodecPrivateData.Span[2..]))
@@ -544,12 +559,14 @@ public sealed class AsfWriter : IVideoContainerWriter<AsfWriter> {
         break;
 
       case MediaStreamKind.Data:
-        if (stream.CodecId is { } id && id != AsfGuid.ToText(AsfGuid.CommandMedia) && id != AsfGuid.ToText(AsfGuid.BinaryMedia))
+        if (dvrMs && stream.CodecId is { } id && id != AsfGuid.ToText(AsfGuid.CommandMedia) && id != AsfGuid.ToText(AsfGuid.BinaryMedia))
           throw new NotSupportedException($"ASF writer does not serialize data stream type {id}.");
         break;
 
       default:
-        throw new NotSupportedException($"ASF writer does not currently serialize {stream.Kind} stream declaration {stream.CodecId ?? stream.Codec.ToString()}.");
+        throw new NotSupportedException(dvrMs
+          ? $"ASF writer does not currently serialize {stream.Kind} stream declaration {stream.CodecId ?? stream.Codec.ToString()}."
+          : $"ASF writer does not currently serialize {stream.Kind} stream declarations.");
     }
   }
 }

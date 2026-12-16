@@ -57,7 +57,8 @@ internal sealed class VideoDocument {
   internal FileInfo File { get; }
   internal VideoFormatEntry Container { get; }
   internal IReadOnlyList<MediaStreamInfo> Streams { get; }
-  internal VideoMetadata Metadata => VideoFormatRegistry.ReadMetadata(this._data);
+  /// <summary>Metadata a remux carries across: DVR-MS recordings only, every other source keeps passing none.</summary>
+  internal VideoMetadata? Metadata => this.Container.Format == VideoFormat.DvrMs ? VideoFormatRegistry.ReadMetadata(this._data) : null;
 
   /// <summary>The first video stream a registered decoder takes.</summary>
   internal MediaStreamInfo Video { get; }
@@ -335,7 +336,7 @@ internal static class VideoService {
   }
 
   private static IReadOnlyList<ContainerFile> _Mux(
-    VideoFormat container, string fileName, IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata metadata) {
+    VideoFormat container, string fileName, IReadOnlyList<MediaStreamInfo> streams, IEnumerable<CodedPacket> packets, VideoMetadata? metadata) {
     var mux = VideoFormatRegistry.GetEntry(container)?.MuxFiles
       ?? throw new NotSupportedException($"No muxer is registered for the {container} container.");
     return mux(fileName, streams, packets, metadata);

@@ -49,12 +49,67 @@ public sealed class DvrMsTests {
   [Test]
   [Category("Unit")]
   public void ProtectionAttribute_IsRefusedByName() {
-    var file = AsfTestContainer.Build([new AsfTestStream()], descriptors: [
+    var file = AsfTestContainer.Build([new AsfTestStream { FourCharacterCode = "DVR " }], descriptors: [
       ("WM/WMRVContentProtected", (ushort)2, new byte[] { 1, 0, 0, 0 })
     ]);
 
     var error = Assert.Throws<NotSupportedException>(() => AsfReader.FromBytes(file));
     Assert.That(error!.Message, Does.Contain("DRM"));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void ProtectedPlainAsf_IsStillReadAsAsf() {
+    // An ordinary .wmv/.wma with every protection marker DVR-MS refuses: an encrypted stream, a
+    // Content Encryption Object and the recorded-TV protection attributes. Plain ASF walks past them.
+    var file = AsfTestContainer.Build(
+      [new AsfTestStream { Number = 2, Encrypted = true }],
+      [new AsfTestPacket { Payloads = [new AsfTestPayload { Stream = 2, Data = new byte[40], KeyFrame = true }] }],
+      descriptors: [
+        ("WM/WMRVContentProtected", (ushort)2, new byte[] { 1, 0, 0, 0 }),
+        ("Is_Protected", (ushort)0, Encoding.Unicode.GetBytes("1\0")),
+        ("WM/Flag", (ushort)2, new byte[] { 1, 0 }),
+      ],
+      recordingMetadata: [("Title", (ushort)0, Encoding.Unicode.GetBytes("Library\0"))],
+      padding: 16);
+    var padding = file.AsSpan().IndexOf(new Guid("1806D474-CADF-4509-A4BA-9AABCB96AAE8").ToByteArray());
+    new Guid("2211B3FB-BD23-11D2-B4B7-00A0C955FC6E").TryWriteBytes(file.AsSpan(padding, 16));
+
+    var container = AsfReader.FromBytes(file);
+    var texts = container.FileMetadata.TextEntries;
+    Assert.Multiple(() => {
+      Assert.That(VideoFormatRegistry.Detect(file), Is.EqualTo(VideoFormat.Asf));
+      Assert.That(AsfContainer.Streams(container).Single().CodecId, Is.Null);
+      Assert.That(AsfContainer.ReadPackets(container).Single().Data.Length, Is.EqualTo(40));
+      Assert.That(texts.Any(t => t.Keyword == "WM/WMRVContentProtected" && t.Text == "True"), Is.True);
+      Assert.That(texts.Any(t => t.Keyword == "Is_Protected" && t.Text == "1"), Is.True);
+      Assert.That(texts.Any(t => t.Keyword == "WM/Flag"), Is.False);
+      Assert.That(container.FileMetadata.Title, Is.Null);
+      Assert.That(container.FileMetadata.ContainerEntries, Is.Empty);
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void PlainAsfWriter_IgnoresRecordingRules() {
+    var source = AsfReader.FromBytes(AsfTestContainer.Build(
+      [new AsfTestStream { Media = AsfTestMedia.Command, Name = "cmd" }],
+      [new AsfTestPacket { Payloads = [new AsfTestPayload { Data = [1, 2, 3], KeyFrame = true }] }]));
+    var metadata = new VideoMetadata {
+      TextEntries = [new("WM/MediaStationName", "Station"), new("WM/WMRVContentProtected", "True")],
+      ContainerEntries = [new("ASF/MetadataLibrary", "WM/WMRVContentProtected", 2, new byte[] { 1, 0 })],
+    };
+    var writer = AsfWriter.Create(source.StreamInfos, metadata);
+    foreach (var packet in AsfContainer.ReadPackets(source))
+      writer.WritePacket(packet);
+
+    var copy = AsfReader.FromBytes(writer.Finish());
+    Assert.Multiple(() => {
+      Assert.That(copy.StreamInfos.Single().Kind, Is.EqualTo(MediaStreamKind.Data));
+      Assert.That(copy.StreamInfos.Single().Name, Is.Null);
+      Assert.That(copy.FileMetadata.TextEntries, Is.Empty);
+      Assert.That(AsfContainer.ReadPackets(copy).Single().Data.ToArray(), Is.EqualTo(new byte[] { 1, 2, 3 }));
+    });
   }
 
   [Test]
@@ -271,8 +326,8 @@ public sealed class DvrMsTests {
   [Category("Unit")]
   public void CommandStream_KeepsItsTypeAndOpaquePackets() {
     var file = AsfTestContainer.Build(
-      [new AsfTestStream { Media = AsfTestMedia.Command }],
-      [new AsfTestPacket { Payloads = [new AsfTestPayload { Data = [1, 2, 3], KeyFrame = true }] }]);
+      [new AsfTestStream { FourCharacterCode = "DVR " }, new AsfTestStream { Number = 2, Media = AsfTestMedia.Command }],
+      [new AsfTestPacket { Payloads = [new AsfTestPayload { Stream = 2, Data = [1, 2, 3], KeyFrame = true }] }]);
     var source = AsfReader.FromBytes(file);
     var writer = AsfWriter.Create(source.StreamInfos, source.FileMetadata);
     foreach (var packet in AsfContainer.ReadPackets(source))
@@ -280,8 +335,8 @@ public sealed class DvrMsTests {
 
     var copy = AsfReader.FromBytes(writer.Finish());
     Assert.Multiple(() => {
-      Assert.That(copy.StreamInfos[0].CodecId, Is.EqualTo("59DACFC0-59E6-11D0-A3AC-00A0C90348F6"));
-      Assert.That(AsfContainer.ReadPackets(copy).Single().Data.ToArray(), Is.EqualTo(new byte[] { 1, 2, 3 }));
+      Assert.That(copy.StreamInfos[1].CodecId, Is.EqualTo("59DACFC0-59E6-11D0-A3AC-00A0C90348F6"));
+      Assert.That(AsfContainer.ReadPackets(copy, 1).Single().Data.ToArray(), Is.EqualTo(new byte[] { 1, 2, 3 }));
     });
   }
 
