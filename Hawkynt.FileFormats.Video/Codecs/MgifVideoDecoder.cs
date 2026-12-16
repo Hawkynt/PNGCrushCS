@@ -38,7 +38,7 @@ public sealed class MgifVideoDecoder : IVideoCodecDecoder<MgifVideoDecoder> {
     }
 
     if (mode is 1 or 6) {
-      var indices = mode == 1 ? _Expand(image.Span) : image.Span;
+      ReadOnlySpan<byte> indices = mode == 1 ? _Expand(image.Span) : image.Span;
       if (indices.Length != _PIXELS)
         throw new InvalidDataException("MGIF full picture must contain 57600 indices.");
       for (var i = 0; i < _PIXELS; ++i)
@@ -49,15 +49,13 @@ public sealed class MgifVideoDecoder : IVideoCodecDecoder<MgifVideoDecoder> {
     var rgb = new byte[_PIXELS * 3];
     for (var i = 0; i < _PIXELS; ++i) {
       var color = this._picture[i];
-      rgb[i * 3] = _Scale((color >> 10) & 31);
-      rgb[i * 3 + 1] = _Scale((color >> 5) & 31);
-      rgb[i * 3 + 2] = _Scale(color & 31);
+      rgb[i * 3] = ChannelScaling.Expand5((color >> 10) & 31);
+      rgb[i * 3 + 1] = ChannelScaling.Expand5((color >> 5) & 31);
+      rgb[i * 3 + 2] = ChannelScaling.Expand5(color & 31);
     }
     frame = new() { Width = MgifContainer.Width, Height = MgifContainer.Height, Format = PixelFormat.Rgb24, PixelData = rgb };
     return true;
   }
-
-  private static byte _Scale(int value) => (byte)((value << 3) | (value >> 2));
 
   private void _ApplyDelta(ReadOnlySpan<byte> data) {
     if (data.Length < 4)
