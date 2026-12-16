@@ -6234,3 +6234,5 @@ The synthetic unit fixtures wrap interleaved AVC/AAC tags, test composition offs
 ## SWF embedded media
 
 FFmpeg swfdec.c/swfenc.c (LGPL-2.1-or-later, Fabrice Bellard and Tinic Uro) and Adobe SWF v19 guided tag handling. Constructed FWS/CWS, multiple-character, truncation and remux tests are in Formats/Swf. No external sample measurements have been captured yet; ZWS and JPEG muxing have constructed packet tests; full oracle comparisons remain open. ZWS uses a bounded managed LZMA1 decoder adapted from Igor Pavlov's public-domain SDK.
+
+The SWF regression fixture accepts `SWF_SAMPLE_DIR` (the extracted [FFmpeg sample corpus](https://samples.ffmpeg.org/SWF/)); the viewer test opens, steps, saves and converts a constructed Screen Video clip. The sample oracle is opt-in and its results have not yet been measured. The writer emits FWS only.
