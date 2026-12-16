@@ -842,7 +842,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Flashpoint Noctropolis VID | Container | `.vid` | demux + mux | missing | low | [#1264](https://github.com/Hawkynt/PNGCrushCS/issues/1264) |
 | FLK (Selen) | Container | `.flk` | demux + mux | missing | low | [#1265](https://github.com/Hawkynt/PNGCrushCS/issues/1265) |
 | FM Towns MVB | Container | `.mvb` | demux + mux | missing | low | [#1266](https://github.com/Hawkynt/PNGCrushCS/issues/1266) |
-| Frankenstein BFC (Sega CD) | Container | `.bfc` | demux + mux | missing | low | [#1267](https://github.com/Hawkynt/PNGCrushCS/issues/1267) |
+| Frankenstein BFC (Sega CD) | Container | `.bfc` | demux (read-only) | [blocked](../Hawkynt.FileFormats.Video/BFC-SPEC.md) | low | [#1267](https://github.com/Hawkynt/PNGCrushCS/issues/1267) |
 | FutureVision FST (Harvester) | Container | `.fst` | demux + mux | missing | low | [#1268](https://github.com/Hawkynt/PNGCrushCS/issues/1268) |
 | Game-specific FLIC variants (Alien Virus ANI, Bureau 13, Hammer of the Gods C13, Stargunner PGBP, Origin FORM/FLIC, Conquest Earth FLH) | Container | `.ani`, `.c13`, `.flc`, `.dat`, `.flh` | demux + mux | missing | low | [#1269](https://github.com/Hawkynt/PNGCrushCS/issues/1269) |
 | Gates of Skeldal MGIF | Container | `.mgf` | demux + mux | missing | low | [#1270](https://github.com/Hawkynt/PNGCrushCS/issues/1270) |
