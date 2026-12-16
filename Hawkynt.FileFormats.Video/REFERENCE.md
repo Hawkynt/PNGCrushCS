@@ -11123,4 +11123,4 @@ Writes coded packets into one container and returns the finished file.
 
 ### Little Big Adventure FLA wire reference
 
-[FLA V1.3 specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Fla/SPEC.md): `FileFormat.Fla.FlaContainer` and `FlaWriter` provide packet demux and packet-copy mux. External audio references and game events are kept opaque; decoding and new picture encoding are not provided.
+[FLA V1.3 specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Fla/SPEC.md): `FileFormat.Fla.FlaContainer` and `FlaWriter` provide packet demux and packet-copy mux. External audio references and game events are kept opaque. `FileFormat.Codecs.FlaVideoDecoder` decodes 320×200 indexed pictures; new picture encoding is not provided.

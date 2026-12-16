@@ -39,7 +39,7 @@ Sound is not PCM embedded in FLA: sample IDs refer to FLASAMP.HQR; music and fad
 
 ## Container contract
 
-One 8-bit indexed video stream, codec tag "fla " and textual ID "fla". The stream container-private bytes are the complete original file header and sample table. Each packet contains the opcode payload; its two private bytes retain the count and alignment. PTS and DTS are the zero-based frame number, duration one tick, time base 1 / nominal fps. Mark a packet independently seekable only when it has a full palette update and an independent picture reset, without unknown opcodes or preceding delta dependence. Picture decoding is a separate codec.
+One 8-bit indexed video stream, codec tag "fla " and textual ID "fla". The stream container-private bytes are the complete original file header and sample table. Each packet contains the opcode payload; its two private bytes retain the count and alignment. PTS and DTS are the zero-based frame number, duration one tick, time base 1 / nominal fps. Mark a packet independently seekable only when it has a full palette update and a black/raw picture reset, without unknown opcodes or preceding delta dependence. Byte-run key flags are conservative because short rows retain previous pixels. Picture decoding is a separate codec.
 
 Given a valid file, when demuxed, then each declared frame yields one bounded packet in order, even a frame with no opcodes. Given a truncated frame, when walked, then preceding complete frames remain available and the broken frame raises InvalidDataException. Given unknown opcode bodies, when remuxed, then they and their alignment bytes remain unchanged.
 

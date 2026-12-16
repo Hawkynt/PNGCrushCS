@@ -61,7 +61,7 @@ public sealed class FlaVideoDecoderTests {
     Assert.That(decoder.TryDecode(_Packet(run), out var second), Is.True);
     Assert.That(second.PixelData.Take(5), Is.EqualTo(new byte[] { 1, 2, 3, 3, 7 }));
     Assert.That(decoder.TryDecode(_Packet([7, 0, 0, 0]), out var black), Is.True);
-    Assert.That(black.PixelData, Is.All.Zero);
+    Assert.That(black.PixelData, Is.All.EqualTo(0));
   }
 
   [Test]

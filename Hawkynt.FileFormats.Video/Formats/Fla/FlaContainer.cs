@@ -138,8 +138,13 @@ public sealed class FlaContainer : IVideoContainerReader<FlaContainer> {
           uncertain |= !independentPicture;
           break;
         case 7:
-        case 8:
           independentPicture = true;
+          break;
+        case 8:
+          // Short rows can depend on the previous picture.
+          break;
+        case 9 or 16:
+          independentPicture |= body.Length >= 64000;
           break;
         default:
           uncertain = true;
