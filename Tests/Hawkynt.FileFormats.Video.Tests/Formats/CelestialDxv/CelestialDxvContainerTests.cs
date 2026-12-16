@@ -122,4 +122,45 @@ public sealed class CelestialDxvContainerTests {
     var container = CelestialDxvContainer.FromBytes([1, 0, 0, 0, 3, 0, 0, 0, 42]);
     Assert.Throws<InvalidDataException>(() => CelestialDxvContainer.ReadPackets(container).ToArray());
   }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenDxvFile_WhenUsingRegisteredContainer_ThenMetadataAndPacketCopyAgree() {
+    var payload = new byte[] { 0xff, 0x5a };
+    var bytes = new byte[] { 1, 0, 0, 0, 2, 0, 0, 0, 0xff, 0x5a };
+    var directory = Directory.CreateTempSubdirectory("celestial-dxv-");
+    try {
+      var path = Path.Combine(directory.FullName, "intro.dxv");
+      File.WriteAllBytes(path, bytes);
+      var file = new FileInfo(path);
+      var stream = VideoFormatRegistry.ReadStreams(file).Single();
+      var metadata = VideoFormatRegistry.ReadMetadata(file);
+      var entry = VideoFormatRegistry.GetEntry(VideoFormat.CelestialDxv)!;
+      var packets = entry.ReadPackets(VideoFormatRegistry.ReadFile(file)).ToArray();
+
+      Assert.Multiple(() => {
+        Assert.That(entry.PrimaryExtension, Is.EqualTo(".dxv"));
+        Assert.That(stream.CodecId, Is.EqualTo("dxv"));
+        Assert.That(metadata.Streams.Count, Is.EqualTo(1));
+        Assert.That(packets.Single().Data.ToArray(), Is.EqualTo(payload));
+        Assert.That(VideoFormatRegistry.Mux(VideoFormat.CelestialDxv, [stream], packets, metadata), Is.EqualTo(bytes));
+        Assert.That(VideoFormatRegistry.CanDecode(stream), Is.False, "No picture decoder is claimed yet.");
+      });
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenUnrepresentableMetadataAndLength_WhenMuxing_ThenRefuse() {
+    var container = CelestialDxvContainer.FromBytes([1, 0, 0, 0, 1, 0, 0, 0, 42]);
+    var stream = CelestialDxvContainer.Streams(container).Single();
+    var packet = CelestialDxvContainer.ReadPackets(container).Single();
+    Assert.Throws<NotSupportedException>(() => VideoIO.Mux<CelestialDxvWriter>([stream], [packet], new VideoMetadata { Title = "unrepresentable" }));
+    Assert.Throws<InvalidDataException>(() => VideoIO.Mux<CelestialDxvWriter>([stream], [packet with { Data = new byte[282345] }]));
+    Assert.Throws<InvalidDataException>(() => VideoIO.Mux<CelestialDxvWriter>([stream], []));
+    Assert.Throws<InvalidDataException>(() => CelestialDxvContainer.ReadPackets(
+      CelestialDxvContainer.FromBytes([1, 0, 0, 0, 0xff, 0xff, 0xff, 0xff])).ToArray());
+  }
 }
