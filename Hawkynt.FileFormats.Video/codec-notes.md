@@ -6137,3 +6137,8 @@ Container-only support reuses the MOV atom and sample-table reader. The April 20
 ## Amuse Graphics Movie (AGM0–AGM7)
 
 Source: FFmpeg's LGPL-2.1-or-later AGM decoder (Paul B Mahol) and JPEG Annex K quantization tables. See [the packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Agm/SPEC.md) and attribution beside the implementation. The existing integer simple IDCT and zigzag scan are reused. The legacy AGM0/AGM1 Huffman wrapper has no implementation in the reference and is refused. AGM4 is written as independent lossless BGR24 key pictures. Constructed vectors cover raw, DCT bias, cropping, inter reference state and invalid input; the encoder oracle compares AVI-decoded BGR bytes with FFmpeg. Vendor-produced corpus and full variant interoperability remain unmeasured.
+
+
+## LucasArts SANM/SMUSH (initial packet support)
+
+The packet layouts and initial modes are adapted from FFmpeg's LGPL-2.1-or-later `libavcodec/sanm.c` (Cyril Zorin and Konstantin Shishkov). See the [packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Sanm/SPEC.md) for mode coverage and remaining gates. Constructed packet tests are not independent measurements. No sample corpus or external encoder interoperability measurements have been performed; compare RGB565 as `rgb565le` and indexed frames as indices plus RGB palette, without colour conversion. Native container support is tracked separately in #1313.
