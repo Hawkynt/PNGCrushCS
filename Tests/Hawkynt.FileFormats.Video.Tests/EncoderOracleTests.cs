@@ -58,6 +58,33 @@ namespace Hawkynt.FileFormats.Video.Tests;
 [Category("Conformance")]
 public sealed class EncoderOracleTests {
 
+  [Test]
+  public void AmvAviWriterPreservesOrientationAndQuality() {
+    FFmpegOracle.RequireAvailable();
+    const int width = 32, height = 32;
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("AMVF"),
+      Width = width, Height = height, FrameRate = new Rational(16, 1),
+    };
+    var pixels = new byte[width * height * 3];
+    pixels.AsSpan(0, pixels.Length / 2).Fill(40);
+    pixels.AsSpan(pixels.Length / 2).Fill(200);
+    var encoder = VideoFormatRegistry.CreateEncoder(stream);
+    Assert.That(encoder.TryEncode(new RawImage {
+      Width = width, Height = height, Format = PixelFormat.Rgb24, PixelData = pixels,
+    }, 0, out var packet), Is.True);
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".avi");
+    try {
+      File.WriteAllBytes(path, VideoIO.Mux<AviWriter>([encoder.DescribeStream()], [packet]));
+      var (decoded, output, actual) = FFmpegOracle.TryDecodePicturesAs(path, width, height, 1, "rgb24", pixels.Length);
+      Assert.That(decoded, Is.True, output);
+      var mse = pixels.Zip(actual, (expected, observed) => Math.Pow(expected - observed, 2)).Average();
+      Assert.That(mse, Is.LessThanOrEqualTo(6.5025), "At least 40 dB PSNR on aligned grayscale bars.");
+    } finally {
+      File.Delete(path);
+    }
+  }
+
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
   [TestCase(8, 3, "bayer_gbrg8")]
