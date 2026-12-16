@@ -52,6 +52,70 @@ namespace Hawkynt.FileFormats.Video.Tests;
 [Category("Conformance")]
 public sealed class EncoderOracleTests {
 
+  [Test]
+  public void FstWriterMatchesNihavForRealCorpus() {
+    var executable = Environment.GetEnvironmentVariable("NIHAV_GAME_TOOL");
+    var corpus = Environment.GetEnvironmentVariable("FST_SAMPLE_DIR");
+    if (string.IsNullOrWhiteSpace(executable) || string.IsNullOrWhiteSpace(corpus) || !Directory.Exists(corpus))
+      Assert.Inconclusive("Set NIHAV_GAME_TOOL and FST_SAMPLE_DIR to a built NihAV Game Tool and the public FST sample directory.");
+    FFmpegOracle.RequireAvailable();
+    var samples = Directory.EnumerateFiles(corpus!, "*.fst").OrderBy(static p => p).ToArray();
+    Assert.That(samples, Is.Not.Empty);
+    var scratch = Directory.CreateTempSubdirectory("fst-oracle");
+    try {
+      foreach (var sample in samples) {
+        var bytes = File.ReadAllBytes(sample);
+        var source = FileFormat.Fst.FstContainer.FromBytes(bytes);
+        var streams = FileFormat.Fst.FstContainer.Streams(source);
+        var packets = FileFormat.Fst.FstContainer.ReadPackets(source).ToArray();
+        var remux = VideoIO.Mux<FileFormat.Fst.FstWriter>(streams, packets, FileFormat.Fst.FstContainer.Metadata(source));
+        Assert.That(remux, Is.EqualTo(bytes), sample);
+        var input = Path.Combine(scratch.FullName, "copy.fst");
+        var output = Path.Combine(scratch.FullName, "reference.avi");
+        var pcm = Path.Combine(scratch.FullName, "reference.pcm");
+        File.Delete(output);
+        File.Delete(pcm);
+        File.WriteAllBytes(input, remux);
+        _RunFstOracle(executable!, "-f", "fst", input, output);
+        var (decoded, detail, pictures) = FFmpegOracle.TryDecodePictures(output, source.Width, source.Height, source.FrameCount);
+        Assert.That(decoded, Is.True, $"{sample}: {detail}");
+        var decoder = FileFormat.Codecs.FstVideoDecoder.Create(streams[0]);
+        var frameSize = checked(source.Width * source.Height * 3);
+        var index = 0;
+        foreach (var packet in packets.Where(static p => p.StreamIndex == 0)) {
+          Assert.That(decoder.TryDecode(packet, out var picture), Is.True, sample);
+          Assert.That(picture.ToRgb24(), Is.EqualTo(pictures.AsSpan(index * frameSize, frameSize).ToArray()), $"{sample}: frame {index}");
+          ++index;
+        }
+        Assert.That(index, Is.EqualTo(source.FrameCount));
+        if (streams.Count == 2) {
+          _RunFstOracle(FFmpegOracle.ExecutablePath!, "-hide_banner", "-loglevel", "error", "-y", "-i", output,
+            "-map", "0:a:0", "-f", "s16le", "-acodec", "pcm_s16le", pcm);
+          var expected = packets.Where(static p => p.StreamIndex == 1).SelectMany(static p => p.Data.ToArray()).ToArray();
+          Assert.That(File.ReadAllBytes(pcm), Is.EqualTo(expected), $"{sample}: PCM");
+        }
+      }
+    } finally {
+      scratch.Delete(recursive: true);
+    }
+  }
+
+  private static void _RunFstOracle(string executable, params string[] arguments) {
+    var start = new System.Diagnostics.ProcessStartInfo(executable) {
+      UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
+    };
+    foreach (var argument in arguments)
+      start.ArgumentList.Add(argument);
+    using var process = System.Diagnostics.Process.Start(start) ?? throw new InvalidOperationException("Oracle did not start.");
+    var stdout = process.StandardOutput.ReadToEndAsync();
+    var stderr = process.StandardError.ReadToEndAsync();
+    if (!process.WaitForExit(120000)) {
+      process.Kill(entireProcessTree: true);
+      Assert.Fail("FST oracle timed out.");
+    }
+    Assert.That(process.ExitCode, Is.Zero, stdout.GetAwaiter().GetResult() + stderr.GetAwaiter().GetResult());
+  }
+
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
   [TestCase(8, 3, "bayer_gbrg8")]
