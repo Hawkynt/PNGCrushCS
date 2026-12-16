@@ -11,6 +11,7 @@ namespace FileFormat.Sga;
 public sealed class SgaWriter : IVideoContainerWriter<SgaWriter> {
 
   private readonly IReadOnlyList<MediaStreamInfo> _streams;
+  private readonly byte[] _branches;
   private readonly long[] _next;
   private readonly bool[] _seen;
   private readonly MemoryStream _output = new();
@@ -34,17 +35,22 @@ public sealed class SgaWriter : IVideoContainerWriter<SgaWriter> {
       if (stream.Index != i || !(stream.Kind == MediaStreamKind.Video && stream.Codec == SgaContainer.VideoCodec
           || stream.Kind == MediaStreamKind.Audio && stream.Codec == SgaContainer.AudioCodec))
         throw new NotSupportedException($"SGA cannot mux stream {stream.Index} ({stream.Kind}, {stream.Codec}).");
-      if (stream.ContainerPrivateData.Length != 1 || !stream.CodecPrivateData.IsEmpty
+      if (stream.ContainerPrivateData.Length > 1 || !stream.CodecPrivateData.IsEmpty
           || stream.Language != null || stream.Name != null)
         throw new NotSupportedException("SGA packet copy requires the original branch identifier and no extraneous metadata.");
-      if (!keys.Add((stream.Kind, stream.ContainerPrivateData.Span[0])))
+      if (!keys.Add((stream.Kind, _Branch(stream))))
         throw new NotSupportedException("SGA cannot distinguish streams with the same media kind and branch identifier.");
     }
 
     this._streams = streams.ToArray();
+    this._branches = streams.Select(_Branch).ToArray();
     this._next = new long[streams.Count];
     this._seen = new bool[streams.Count];
   }
+
+  // A stream from an encoder rather than from an SGA file has no branch identifier; that is branch 0.
+  private static byte _Branch(MediaStreamInfo stream)
+    => stream.ContainerPrivateData.IsEmpty ? (byte)0 : stream.ContainerPrivateData.Span[0];
 
   public static string PrimaryExtension => SgaContainer.PrimaryExtension;
   public static string[] FileExtensions => SgaContainer.FileExtensions;
@@ -66,7 +72,7 @@ public sealed class SgaWriter : IVideoContainerWriter<SgaWriter> {
         || !audio && !packet.ContainerPrivateData.IsEmpty)
       throw new InvalidDataException("SGA packet copy needs its original media header.");
     SgaContainer.ValidateHeader(header);
-    if (SgaContainer.IsAudio(header[0]) != audio || header[1] != stream.ContainerPrivateData.Span[0])
+    if (SgaContainer.IsAudio(header[0]) != audio || header[1] != this._branches[index])
       throw new InvalidDataException("SGA chunk type or branch does not match the declared stream.");
     if (SgaContainer.ChunkSize(header) != packet.Data.Length + (audio ? (long)SgaContainer.HeaderSize : 0))
       throw new InvalidDataException("SGA chunk length does not match its packet.");
