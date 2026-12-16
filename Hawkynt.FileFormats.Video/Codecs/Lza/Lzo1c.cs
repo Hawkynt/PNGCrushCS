@@ -56,18 +56,25 @@ internal static class Lzo1c {
     }
   }
 
-  private ref struct _Cursor(ReadOnlySpan<byte> source, Span<byte> destination) {
+  private ref struct _Cursor {
 
+    private readonly ReadOnlySpan<byte> _source;
+    private readonly Span<byte> _destination;
     private int _read;
     private int _written;
 
-    public readonly bool AtEnd => this._read == source.Length;
+    internal _Cursor(ReadOnlySpan<byte> source, Span<byte> destination) {
+      this._source = source;
+      this._destination = destination;
+    }
+
+    public readonly bool AtEnd => this._read == this._source.Length;
     public readonly int Written => this._written;
 
     public byte Byte() {
       if (this.AtEnd)
         throw new InvalidDataException("Truncated LZO1C token or missing end marker.");
-      return source[this._read++];
+      return this._source[this._read++];
     }
 
     public int ExtendedLength() {
@@ -75,7 +82,7 @@ internal static class Lzo1c {
       while (true) {
         var part = this.Byte();
         length += part == 0 ? 255 : part;
-        if (length > destination.Length - this._written)
+        if (length > this._destination.Length - this._written)
           throw new InvalidDataException("LZO1C extended match exceeds destination.");
         if (part != 0)
           return (int)length;
@@ -83,19 +90,19 @@ internal static class Lzo1c {
     }
 
     public void Literals(int count) {
-      if (count > source.Length - this._read || count > destination.Length - this._written)
+      if (count > this._source.Length - this._read || count > this._destination.Length - this._written)
         throw new InvalidDataException("LZO1C literal run exceeds input or destination.");
-      source.Slice(this._read, count).CopyTo(destination[this._written..]);
+      this._source.Slice(this._read, count).CopyTo(this._destination[this._written..]);
       this._read += count;
       this._written += count;
     }
 
     public void Match(int distance, int length) {
-      if (distance <= 0 || distance > this._written || length > destination.Length - this._written)
+      if (distance <= 0 || distance > this._written || length > this._destination.Length - this._written)
         throw new InvalidDataException("LZO1C match exceeds the decoded block.");
       var end = this._written + length;
       while (this._written < end) {
-        destination[this._written] = destination[this._written - distance];
+        this._destination[this._written] = this._destination[this._written - distance];
         ++this._written;
       }
     }
