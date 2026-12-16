@@ -66,7 +66,7 @@ public sealed class VideoReadmeStateTests {
 
       // Every registered entry is a reader by construction — the generator emits a registration only
       // for a container that has one.
-      var demux = entry.Format is VideoFormat.Rt4 or VideoFormat.Mxv ? _PARTIAL : _SUPPORTED;
+      var demux = entry.Format is VideoFormat.Rt4 or VideoFormat.Mxv or VideoFormat.CrusadeFpk ? _PARTIAL : _SUPPORTED;
       if (row.Cell("Demux") != demux)
         problems.Add($"{id}.Demux: documented={row.Cell("Demux")}, expected={demux}");
 
