@@ -66,6 +66,22 @@ public sealed class SiffContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void PackedStereoAcceptsAnOddNumberOfSampleFrames() {
+    var file = _File("SOUNSHDR"u8, [1, 0, 0, 0, 0x40, 0x1F, 12, 1], [0xAB, 0xCD, 0xEF]);
+    var container = SiffContainer.FromBytes(file);
+    var stream = SiffContainer.Streams(container).Single();
+    var packet = SiffContainer.ReadPackets(container).Single();
+    Assert.Multiple(() => {
+      Assert.That(stream.Channels, Is.EqualTo(2));
+      Assert.That(packet.Duration, Is.EqualTo(1));
+      Assert.That(packet.Data.ToArray(), Is.EqualTo(new byte[] { 0xAB, 0xCD, 0xEF }));
+    });
+    var broken = _File("SOUNSHDR"u8, [1, 0, 0, 0, 0x40, 0x1F, 12, 1], [0xAB, 0xCD]);
+    Assert.Throws<InvalidDataException>(() => SiffContainer.ReadPackets(SiffContainer.FromBytes(broken)).ToArray());
+  }
+
+  [Test]
+  [Category("Unit")]
   public void FcpFramesKeepPaletteAndMotionPayload() {
     var header = new byte[16];
     BinaryPrimitives.WriteUInt16LittleEndian(header, 0x2000);
