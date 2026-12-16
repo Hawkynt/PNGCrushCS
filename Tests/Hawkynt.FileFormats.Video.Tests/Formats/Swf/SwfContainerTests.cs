@@ -62,6 +62,18 @@ public sealed class SwfContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void LzmaBodyMatchesUncompressedMovie() {
+    // Python liblzma FORMAT_RAW, LZMA1 dictionary 4096, lc=3, lp=0, pb=2.
+    var file = Convert.FromHexString("5A57530D3B000000330000005D0010000000040030CD4A6634D5B3409BD3358F2546CB2C7A9F22DB0A45966DF8AE56F871B856FD1B519E05C75CB1D2767D3BFFD8ED8000");
+    var expected = SwfContainer.ReadPackets(SwfContainer.FromBytes(_Movie())).ToArray();
+    var actual = SwfContainer.ReadPackets(SwfContainer.FromBytes(file)).ToArray();
+    Assert.That(actual.Select(p => p.Data.ToArray()), Is.EqualTo(expected.Select(p => p.Data.ToArray())));
+    Assert.That(actual.Select(p => p.PresentationTimestamp), Is.EqualTo(expected.Select(p => p.PresentationTimestamp)));
+    Assert.Throws<InvalidDataException>(() => SwfContainer.FromBytes(file[..^8]));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void TruncatedTagKeepsEarlierPackets() {
     var file = _Movie()[..^5];
     var movie = SwfContainer.FromBytes(file);
