@@ -785,6 +785,7 @@ Emblaze EV2 is read-only as specified in [#1436](https://github.com/Hawkynt/PNGC
 
 - `Lmlm4` reads MPEG-4 Visual and MPEG-1 Layer II packets, preserves separate recorder channels, and carries mu-law and unspecified ADPCM as opaque audio; unknown packet types are refused by number. Only channel-zero MPEG-4 or MP2 opening records have a positive signature probe, and no independent samples establish multichannel or opaque audio interoperability. There are no stored timestamps or indexes. Recovery is block-aligned using MPEG payload prefixes and cannot repair payload corruption. The recorder format is read-only (no documented writing consumer); it is not offered as a conversion destination. See the [packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Lmlm4/SPEC.md).
 
+- Gremlin Digital Video (`Gdv`) packet-copy mux requires the original GDV header and palette. Compressed video and Gremlin DPCM remain opaque; no decoded picture or audio conformance, fresh encoding, or viewer playback is claimed. High-colour and audio-only variants await independent validation.
 - Metadata crosses a remux only where the destination container has somewhere to put it. AVI, Matroska, MP4, ASF, RealMedia, RPL, FLV and Ogg write it back; the raw byte streams and most of the game formats have no metadata area at all and drop it, which is a property of those formats rather than of this package. Ogg carries the fields its comment headers define and not a duration, which it states as the granule position of its last page instead.
 - Mux support is packet-level remuxing, not codec transcoding. A writer may require container-specific stream description bytes, timing geometry, fragment offsets, or packet-private state when those cannot be reconstructed from coded payload alone.
 - Ecco LMS is extension-only, with no identifiable signature, embedded palette, index or established clock. The known Sega CD layout is demuxed and can be copied into complete groups; unknown audio sample representation is preserved as opaque stereo planar bytes (`LMSA`) with the original framing, not presented as decoded PCM. Other variants, audio decoding, new-picture encoding and game playback of new files remain unverified. See the [LMS contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Lms/SPEC.md).
@@ -841,7 +842,13 @@ If this project saves you time or money, consider supporting its development:
 ## 📜 License
 
 Licensed under LGPL-3.0-or-later — see the repository [LICENSE](https://github.com/Hawkynt/PNGCrushCS/blob/main/LICENSE).
+<<<<<<< ours
 
 CRI USM support is partial: the writer emits packet-copy fixtures (unmasked by default, optionally payload-byte masked). Explicit 56-bit keys support the common aligned, payload-byte and padded-word masking layouts; automatic encryption detection, proprietary Sofdec Prime variants, full CRID and @UTF metadata round-trips, subtitle/cue interpretation, alpha composition, and external player interoperability remain incomplete or unverified. See the [USM wire contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Usm/SPEC.md) and [issue #1221](https://github.com/Hawkynt/PNGCrushCS/issues/1221). MPEG-1/2 is distinguished from the first sequence header where possible. Validated VIDEO_SEEKINFO entries support direct key-frame access; raw metadata chunks can be enumerated. Unknown coded stream tags and unsupported mux codecs are refused by name.
 
 GDV container notes: packet-copy mux requires the original GDV header and palette. Compressed video and Gremlin DPCM remain opaque; no decoded picture or audio conformance, fresh encoding, or viewer playback is claimed. High-colour and audio-only variants await independent validation.
+||||||| base
+
+GDV container notes: packet-copy mux requires the original GDV header and palette. Compressed video and Gremlin DPCM remain opaque; no decoded picture or audio conformance, fresh encoding, or viewer playback is claimed. High-colour and audio-only variants await independent validation.
+=======
+>>>>>>> theirs
