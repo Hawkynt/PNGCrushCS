@@ -844,7 +844,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Independence Day EGG / YQS | Container | `.egg`, `.yqs` | demux + mux | missing | low | [#1287](https://github.com/Hawkynt/PNGCrushCS/issues/1287) |
 | Infocom/Activision PMV (Return to Zork) | Container | `.pmv`, `.mmv`, `.lmv` | demux + mux | partial — registered, oracle unverified | low | [#1288](https://github.com/Hawkynt/PNGCrushCS/issues/1288) |
 | Infogrames MUX | Container | `.mux` | demux + mux | missing | low | [#1289](https://github.com/Hawkynt/PNGCrushCS/issues/1289) |
-| Intelligent Games MOV (Azrael's Tear) | Container | `.mov` | demux + mux | missing | low | [#1290](https://github.com/Hawkynt/PNGCrushCS/issues/1290) |
+| Intelligent Games MOV (Azrael's Tear) | Container | `.mov` | demux + mux | partial | low | [#1290](https://github.com/Hawkynt/PNGCrushCS/issues/1290) |
 | Interactive Pictures VID | Container | `.evd`, `.fvd`, `.gvd` | demux + mux | missing | low | [#1291](https://github.com/Hawkynt/PNGCrushCS/issues/1291) |
 | Interplay C93 (Cyberia) | Container | `.c93` | demux + mux | missing | low | [#1293](https://github.com/Hawkynt/PNGCrushCS/issues/1293) |
 | Interplay M95 (Cyberia 2) | Container | `.m95` | demux + mux | missing | low | [#1294](https://github.com/Hawkynt/PNGCrushCS/issues/1294) |

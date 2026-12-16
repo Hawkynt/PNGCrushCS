@@ -602,6 +602,20 @@ Implements `IVideoContainerWriter<Avs3VideoWriter>`, `IVideoFormatMetadata<Avs3V
 | `Finish` | `byte[] Finish()` |  |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
+### Namespace `FileFormat.AzMov`
+
+[`AzMovContainer`](#azmovcontainer) · [`AzMovWriter`](#azmovwriter)
+
+#### `AzMovContainer`
+
+Intelligent Games MOV frame-group demuxer. Implements `IVideoContainerReader<AzMovContainer>`; `.mov` detection is by its game-specific magic, not QuickTime atoms. The standard `FromBytes`, `FromSpan`, `FromFile`, `Streams`, `ReadPackets` and `Metadata` methods expose AZMV video and optional mono 22050 Hz PCM.
+
+#### `AzMovWriter`
+
+Implements `IVideoContainerWriter<AzMovWriter>`. `Create`, `WritePacket` and `Finish` reconstruct the original group/chunk ordering in raw storage from the demuxer's packet annotations; no external conformance claim.
+
+The `FileFormat.Codecs.AzMovVideoDecoder` handles documented palette, intra, skip and inter coding. See the [format specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/AzMov/SPEC.md) for limitations and independent-oracle instructions.
+
 ### Namespace `FileFormat.Bfi`
 
 [`BfiContainer`](#bficontainer) · [`BfiWriter`](#bfiwriter)

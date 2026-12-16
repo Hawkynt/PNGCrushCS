@@ -1772,6 +1772,11 @@ public sealed class EncoderOracleTests {
 
   [Test]
   [Category("ExternalTool")]
+  public void AzMovFixtureMuxerRoundTripsThroughNihav()
+    => Formats.AzMov.AzMovContainerTests.NihavReadsFixtureMuxerOutput();
+
+  [Test]
+  [Category("ExternalTool")]
   public void Msa1AviRoundTripsNativeSamplesThroughFFmpeg() {
     FFmpegOracle.RequireAvailable();
     const int width = 32, height = 16, bytes = width * height * 3 / 2;
