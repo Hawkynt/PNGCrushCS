@@ -72,6 +72,40 @@ public sealed class FlaContainerTests {
     Assert.Throws<InvalidDataException>(() => FlaContainer.ReadPackets(container).ToArray());
   }
 
+  [TestCase(true)]
+  [TestCase(false)]
+  [Category("Unit")]
+  public void GivenByteRunAndCompletePalette_WhenDemuxed_ThenOnlyCompletePictureIsSeekable(bool complete) {
+    var stream = FlaContainer.Streams(FlaContainer.FromBytes(_Movie()));
+    // Two palette updates cover all entries; one byte-run opcode fills either every row or all but one.
+    var firstPalette = new byte[4 + 4 + 128 * 3];
+    firstPalette[0] = 1;
+    firstPalette[2] = 132;
+    firstPalette[3] = 1;
+    firstPalette[4] = 128;
+    var secondPalette = (byte[])firstPalette.Clone();
+    secondPalette[6] = 128;
+
+    using var body = new MemoryStream();
+    body.Write(firstPalette);
+    body.Write(secondPalette);
+    var rows = new byte[200 * 7 - (complete ? 0 : 6)];
+    for (var y = 0; y < (complete ? 200 : 199); ++y)
+      new byte[] { 3, 127, 1, 127, 1, 66, 1 }.CopyTo(rows, y * 7);
+    body.WriteByte(8);
+    body.WriteByte(0);
+    body.WriteByte((byte)rows.Length);
+    body.WriteByte((byte)(rows.Length >> 8));
+    body.Write(rows);
+
+    // Non-picture game event does not invalidate the picture restart point.
+    body.Write(new byte[] { 5, 0, 2, 0, 17, 0 });
+    var packet = new CodedPacket(0, body.ToArray(), 0, 0, ContainerPrivateData: new byte[] { 4, 0 });
+    var file = VideoIO.Mux<FlaWriter>(stream, [packet]);
+    var actual = FlaContainer.ReadPackets(FlaContainer.FromBytes(file)).Single();
+    Assert.That(actual.IsKeyFrame, Is.EqualTo(complete));
+  }
+
   [Test]
   [Category("Unit")]
   public void GivenWrongMagicOrUnverifiedVersion_WhenOpened_ThenReject() {
