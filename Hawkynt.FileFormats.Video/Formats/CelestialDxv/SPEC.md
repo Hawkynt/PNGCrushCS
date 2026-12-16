@@ -30,6 +30,10 @@ Each nonzero seven-bit count is either a literal byte count or a repeat count fo
 - Given a synthetic mix of literal and repeat records, when expanded, then the full 141172-byte record matches the independently constructed expected bytes; truncation and overflow are refused.
 - Given a signature-only probe, then DXV is never positively identified.
 
+## Independent packet-copy test
+
+`EncoderOracleTests.CelestialDxvPacketCopyMatchesNihavPictures` is opt-in: set `NA_GAME_TOOL` to the built NihAV executable and `DXV_SAMPLES` to a directory of original `.dxv` files. It compares original and remuxed file bytes, then uses NihAV and FFmpeg to compare the resulting RGB24 pictures. Missing tools or samples are inconclusive, not success. This checks packet-copy interoperability, not local picture decoding.
+
 ## Outstanding verification
 
 Extract an original intro from a game distribution and inspect the NihAV reader to settle the exact RLE semantics. Compare RGB24 frames against `na_game_tool -f dxv input.dxv output.avi`. Verify packet copy against the original and the oracle. Add a decoder and Viewer playback/conversion coverage after establishing palette layout. The synthetic framing cases are not independent oracle evidence.

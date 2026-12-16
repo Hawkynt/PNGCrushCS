@@ -552,6 +552,56 @@ public sealed class EncoderOracleTests {
     }
   }
 
+
+  [Test]
+  [Category("ExternalTool")]
+  public void CelestialDxvPacketCopyMatchesNihavPictures() {
+    var executable = Environment.GetEnvironmentVariable("NA_GAME_TOOL");
+    var samples = Environment.GetEnvironmentVariable("DXV_SAMPLES");
+    if (string.IsNullOrWhiteSpace(executable) || !File.Exists(executable)
+        || string.IsNullOrWhiteSpace(samples) || !Directory.Exists(samples))
+      Assert.Inconclusive("Set NA_GAME_TOOL to the NihAV executable and DXV_SAMPLES to a directory of original DXV clips.");
+
+    var files = Directory.EnumerateFiles(samples!, "*", SearchOption.AllDirectories)
+      .Where(static path => Path.GetExtension(path).Equals(".dxv", StringComparison.OrdinalIgnoreCase)).ToArray();
+    if (files.Length == 0)
+      Assert.Inconclusive("No DXV samples found.");
+    FFmpegOracle.RequireAvailable();
+
+    var directory = Directory.CreateTempSubdirectory("dxv-oracle-");
+    try {
+      foreach (var sample in files) {
+        var container = FileFormat.CelestialDxv.CelestialDxvContainer.FromFile(new(sample));
+        var streams = FileFormat.CelestialDxv.CelestialDxvContainer.Streams(container);
+        var packets = FileFormat.CelestialDxv.CelestialDxvContainer.ReadPackets(container).ToArray();
+        var writer = FileFormat.CelestialDxv.CelestialDxvWriter.Create(streams,
+          FileFormat.CelestialDxv.CelestialDxvContainer.Metadata(container));
+        foreach (var packet in packets)
+          writer.WritePacket(packet);
+
+        var remuxed = Path.Combine(directory.FullName, Guid.NewGuid() + ".dxv");
+        var originalAvi = remuxed + ".original.avi";
+        var remuxedAvi = remuxed + ".remux.avi";
+        var bytes = writer.Finish();
+        Assert.That(bytes, Is.EqualTo(File.ReadAllBytes(sample)), sample);
+        File.WriteAllBytes(remuxed, bytes);
+
+        _RunMultipartTool(executable!, "-f", "dxv", sample, originalAvi);
+        _RunMultipartTool(executable!, "-f", "dxv", remuxed, remuxedAvi);
+        var (originalDecoded, originalOutput, originalPixels) = FFmpegOracle.TryDecodePictures(originalAvi, 400, 300, packets.Length);
+        var (remuxedDecoded, remuxedOutput, remuxedPixels) = FFmpegOracle.TryDecodePictures(remuxedAvi, 400, 300, packets.Length);
+        Assert.That(originalDecoded, Is.True, originalOutput);
+        Assert.That(remuxedDecoded, Is.True, remuxedOutput);
+        Assert.That(remuxedPixels, Is.EqualTo(originalPixels), sample);
+        File.Delete(remuxed);
+        File.Delete(originalAvi);
+        File.Delete(remuxedAvi);
+      }
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
   private static string _RunMultipartTool(string executable, params string[] arguments) {
     var start = new System.Diagnostics.ProcessStartInfo(executable) {
       UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
