@@ -49,6 +49,54 @@ public sealed class VideoServiceTests {
     => VideoFormatRegistry.DecodeFrames(new FileInfo(file.FullName)).Select(static f => f.Image.ToRgb24()).ToList();
 
   [Test]
+  public void AzMovOpensStepsRemuxesAndConvertsInViewer() {
+    using var scratch = new ScratchFolder("video-azmov");
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("AZMV"),
+      CodecId = "azmov", Width = _WIDTH, Height = _HEIGHT, BitsPerPixel = 8,
+      FrameRate = new(12, 1), TimeBase = new(1, 12),
+    };
+    var red = new byte[768];
+    red[3] = 63;
+    var green = new byte[768];
+    green[4] = 63;
+    var pixels = Enumerable.Repeat((byte)1, _WIDTH * _HEIGHT).ToArray();
+    var first = Chunk(4, red).Concat(Chunk(1, pixels)).ToArray();
+    var second = Chunk(4, green).Concat(Chunk(2, [])).ToArray();
+    var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.mov"));
+    File.WriteAllBytes(file.FullName, VideoFormatRegistry.Mux(VideoFormat.AzMov, [stream], [
+      new CodedPacket(0, first, 0, 0, 1, true, ContainerPrivateData: new byte[] { 3, 0, 0, 0 }),
+      new CodedPacket(0, second, 1, 1, 1, false, ContainerPrivateData: new byte[] { 2, 0, 0, 0 }),
+    ]));
+    var opened = VideoService.Open(file)!;
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened.FrameCount, Is.EqualTo(2));
+    var expected = new[] {
+      ViewerTestPictures.Flat(_WIDTH, _HEIGHT, 255, 0, 0).ToRgb24(),
+      ViewerTestPictures.Flat(_WIDTH, _HEIGHT, 0, 255, 0).ToRgb24(),
+    };
+    Assert.That(opened.Frame(1)!.ToRgb24(), Is.EqualTo(expected[1]));
+    Assert.That(opened.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.mov"));
+    var remux = VideoService.Convert(file, VideoFormat.AzMov, null, copy, overwrite: false);
+    Assert.That(remux.Succeeded, Is.True, remux.Message);
+    Assert.That(File.ReadAllBytes(copy.FullName), Is.EqualTo(File.ReadAllBytes(file.FullName)));
+    var avi = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.avi"));
+    var converted = VideoService.Convert(file, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), avi, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    Assert.That(_Frames(avi), Is.EqualTo(expected));
+
+    static byte[] Chunk(ushort type, byte[] payload) {
+      var bytes = new byte[16 + payload.Length];
+      BinaryPrimitives.WriteUInt32LittleEndian(bytes, 0x0123FEDC);
+      BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), type);
+      BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(6), (uint)payload.Length);
+      payload.CopyTo(bytes, 16);
+      return bytes;
+    }
+  }
+
+  [Test]
   public void Msa1OpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("msa1-video");
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
