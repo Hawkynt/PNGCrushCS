@@ -79,7 +79,10 @@ internal sealed class VideoDocument {
         return null;
 
       var document = new VideoDocument(file, data, container, streams, video);
-      document.FrameCount = Math.Max(1, document._packets.Count);
+      // VID validates its declared picture count during demux; its palette packets are not pictures.
+      document.FrameCount = format == VideoFormat.NoctropolisVid && video.DeclaredFrameCount is >= 0 and <= int.MaxValue
+        ? (int)video.DeclaredFrameCount.Value
+        : Math.Max(1, document._packets.Count);
       return document;
     } catch (Exception) {
       return null;
