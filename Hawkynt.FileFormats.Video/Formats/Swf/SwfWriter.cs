@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Text;
 using System.Buffers.Binary;
@@ -9,7 +10,7 @@ using Hawkynt.FileFormats.Video;
 
 namespace FileFormat.Swf;
 
-/// <summary>Writes an uncompressed Flash movie with embedded video characters and streaming sound.</summary>
+/// <summary>Writes a Flash movie with embedded video characters and streaming sound.</summary>
 public sealed class SwfWriter : IVideoContainerWriter<SwfWriter> {
 
   private readonly IReadOnlyList<MediaStreamInfo> _streams;
@@ -79,6 +80,9 @@ public sealed class SwfWriter : IVideoContainerWriter<SwfWriter> {
       BinaryPrimitives.WriteUInt16LittleEndian(this._audioHeaders[i].AsSpan(2), (ushort)nominal);
     }
   }
+
+  /// <summary>The compression of the final SWF body; uncompressed by default.</summary>
+  public SwfCompression Compression { get; set; }
 
   public static string PrimaryExtension => ".swf";
   public static string[] FileExtensions => [".swf"];
@@ -241,11 +245,32 @@ public sealed class SwfWriter : IVideoContainerWriter<SwfWriter> {
       _Tag(body, 1, []);
     _Tag(body, 0, []);
     using var output = new MemoryStream();
-    output.Write("FWS"u8);
-    output.WriteByte(8);
+    if (body.Length > 256 * 1024 * 1024)
+      throw new NotSupportedException("SWF body exceeds the supported 256 MiB bound.");
+    output.Write(this.Compression switch {
+      SwfCompression.Uncompressed => "FWS"u8,
+      SwfCompression.Zlib => "CWS"u8,
+      SwfCompression.Lzma => "ZWS"u8,
+      _ => throw new ArgumentOutOfRangeException(nameof(this.Compression)),
+    });
+    output.WriteByte(this.Compression == SwfCompression.Lzma ? (byte)13 : (byte)8);
     ContainerWriterTools.WriteUInt32LittleEndian(output, checked((uint)(8 + body.Length)));
     body.Position = 0;
-    body.CopyTo(output);
+    switch (this.Compression) {
+      case SwfCompression.Uncompressed:
+        body.CopyTo(output);
+        break;
+      case SwfCompression.Zlib:
+        using (var zlib = new ZLibStream(output, CompressionLevel.Optimal, leaveOpen: true))
+          body.CopyTo(zlib);
+        break;
+      case SwfCompression.Lzma:
+        var coded = SwfLzmaEncoder.Encode(body.GetBuffer().AsSpan(0, (int)body.Length));
+        ContainerWriterTools.WriteUInt32LittleEndian(output, (uint)coded.Length);
+        output.Write(SwfLzmaEncoder.Properties);
+        output.Write(coded);
+        break;
+    }
     return output.ToArray();
   }
 
