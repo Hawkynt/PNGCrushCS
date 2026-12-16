@@ -3,6 +3,8 @@ using System.Buffers.Binary;
 using System.IO;
 using System.Linq;
 using FileFormat.Core;
+using FileFormat.Codecs;
+using Hawkynt.FileFormats.Video.Tests;
 
 namespace FileFormat.Ksv.Tests;
 
@@ -72,6 +74,36 @@ public sealed class KsvReaderTests {
     Assert.Throws<NotSupportedException>(() => KsvContainer.FromBytes(file));
     Array.Clear(file, 0, 16);
     Assert.That(VideoFormatRegistry.Detect(file), Is.Not.EqualTo(VideoFormat.Ksv));
+  }
+
+  [Test]
+  [Category("Conformance")]
+  public void ExtractedMpeg4PictureDecodesInFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    var encoder = Mpeg4VideoEncoder.Create(new() {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("mp4v"),
+      Width = 64, Height = 32, FrameRate = new Rational(20, 1),
+    });
+    var packets = new System.Collections.Generic.List<CodedPacket>();
+    if (encoder.TryEncode(new RawImage {
+      Width = 64, Height = 32, Format = PixelFormat.Rgb24, PixelData = new byte[64 * 32 * 3],
+    }, 0, out var packet))
+      packets.Add(packet);
+    packets.AddRange(encoder.Flush());
+    Assert.That(packets, Has.Count.EqualTo(1));
+    var payload = packets[0].Data.ToArray();
+    var file = _File(256, false, _Block(_Chunk("XV", payload, (byte)(payload.Length & 3))));
+    var extracted = KsvContainer.ReadPackets(KsvContainer.FromBytes(file)).Single().Data.ToArray();
+    Assert.That(extracted, Is.EqualTo(payload));
+    var directory = Directory.CreateTempSubdirectory("ksv-oracle");
+    try {
+      var path = Path.Combine(directory.FullName, "picture.m4v");
+      File.WriteAllBytes(path, extracted);
+      var (decoded, output) = FFmpegOracle.TryDecodeFirstFrame(path, 64, 32, "m4v");
+      Assert.That(decoded, Is.True, output);
+    } finally {
+      directory.Delete(recursive: true);
+    }
   }
 
   private static byte[] _Chunk(string type, byte[] payload, byte descriptor) {
