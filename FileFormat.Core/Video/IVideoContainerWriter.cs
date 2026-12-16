@@ -24,6 +24,9 @@ public interface IVideoContainerWriter<TSelf> : IVideoFormatMetadata<TSelf> wher
   /// </summary>
   static abstract TSelf Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata);
 
+  /// <summary>Whether this writer can preserve nonempty packet-local codec side data.</summary>
+  static virtual bool SupportsPacketCodecPrivateData => false;
+
   /// <summary>Places one packet. Its <see cref="CodedPacket.StreamIndex"/> selects the stream.</summary>
   void WritePacket(CodedPacket packet);
 
