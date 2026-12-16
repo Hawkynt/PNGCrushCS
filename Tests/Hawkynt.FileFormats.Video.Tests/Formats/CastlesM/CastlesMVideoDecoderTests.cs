@@ -88,6 +88,14 @@ public sealed class CastlesMVideoDecoderTests {
   }
 
   [Test]
+  public void ImpossibleFirstFrameGeometryAndOversizedPacketsAreRefused() {
+    var large = CastlesMVideoDecoder.Create(_Stream(32768, 32768));
+    Assert.Throws<InvalidDataException>(() => large.TryDecode(new(0, new byte[] { 0x40 }), out _));
+    var normal = CastlesMVideoDecoder.Create(_Stream());
+    Assert.Throws<InvalidDataException>(() => normal.TryDecode(new(0, new byte[65536]), out _));
+  }
+
+  [Test]
   public void DecoderRefusesOddDimensionsAndTheWrongStream() {
     Assert.Throws<NotSupportedException>(() => CastlesMVideoDecoder.Create(_Stream(3, 2)));
     var decoder = CastlesMVideoDecoder.Create(_Stream());

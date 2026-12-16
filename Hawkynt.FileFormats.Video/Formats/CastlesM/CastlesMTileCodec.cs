@@ -58,7 +58,14 @@ internal static class CastlesMTileCodec {
     if (width <= 0 || height <= 0 || (width & 1) != 0 || (height & 1) != 0)
       throw new InvalidDataException($"Castles II M needs positive even dimensions, not {width}x{height}.");
 
+    if (payload.Length > ushort.MaxValue)
+      throw new InvalidDataException("The Castles II M frame exceeds its 16-bit payload length.");
+
     var pixelCount = checked(width * height);
+    // Without a previous picture, each tile needs at least one byte. Reject impossible
+    // geometry before allocating a buffer controlled by the file header.
+    if (previous.IsEmpty && pixelCount / 4 > payload.Length)
+      throw new InvalidDataException("The first Castles II M frame cannot cover the declared tile grid.");
     if (!previous.IsEmpty && previous.Length != pixelCount)
       throw new ArgumentException("The previous Castles II M picture has the wrong size.", nameof(previous));
 
