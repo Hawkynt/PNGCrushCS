@@ -52,6 +52,45 @@ namespace Hawkynt.FileFormats.Video.Tests;
 [Category("Conformance")]
 public sealed class EncoderOracleTests {
 
+  [Test]
+  [Category("ExternalTool")]
+  public void C93WriterPreservesRawIntraFramesAndPaletteChanges() {
+    FFmpegOracle.RequireAvailable();
+    const int width = 320, height = 192, count = 2;
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("C93 "),
+      Width = width, Height = height, TimeBase = new Rational(2, 25), FrameRate = new Rational(25, 2),
+    };
+    var packets = new CodedPacket[count];
+    var expected = new byte[width * height * 3 * count];
+    for (var frame = 0; frame < count; ++frame) {
+      // Mode F for both 8×8 blocks; index 1 everywhere. The palette alone changes.
+      var pairs = width * height / 128;
+      var data = new byte[1 + pairs * 129 + 768];
+      data[0] = (byte)(frame == 0 ? 3 : 1);
+      for (var pair = 0; pair < pairs; ++pair) {
+        data[1 + pair * 129] = 0xFF;
+        data.AsSpan(2 + pair * 129, 128).Fill(1);
+      }
+
+      // Equal components avoid depending on the channel order in the palette.
+      var shade = (byte)(frame == 0 ? 32 : 192);
+      data.AsSpan(data.Length - 768 + 3, 3).Fill(shade);
+      expected.AsSpan(frame * width * height * 3, width * height * 3).Fill(shade);
+      packets[frame] = new(0, data, frame, frame, 1, frame == 0);
+    }
+
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".c93");
+    try {
+      File.WriteAllBytes(path, VideoIO.Mux<FileFormat.C93.C93Writer>([stream], packets));
+      var (decoded, output, pixels) = FFmpegOracle.TryDecodePictures(path, width, height, count, "c93");
+      Assert.That(decoded, Is.True, output);
+      Assert.That(pixels, Is.EqualTo(expected));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
   [TestCase(8, 0, "gray")]
   [TestCase(16, 0, "gray16le")]
   [TestCase(8, 3, "bayer_gbrg8")]
