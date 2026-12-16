@@ -78,4 +78,22 @@ public sealed class EggContainerTests {
     Assert.Throws<InvalidDataException>(() => EggContainer.ReadPackets(trailing).ToArray());
     Assert.Throws<InvalidDataException>(() => EggContainer.FromBytes(new byte[12]));
   }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenCompleteFrames_WhenReassembled_ThenEveryPacketSurvives() {
+    var original = _File(2, 2 * _FRAME_SIZE);
+    new Random(1287).NextBytes(original.AsSpan(_HEADER_SIZE));
+    var packets = VideoFormatRegistry.ReadPackets(original);
+    var remuxed = EggPacketFixture.Assemble(packets);
+    Assert.That(remuxed, Is.EqualTo(original));
+    Assert.That(VideoFormatRegistry.ReadStreams(remuxed).Single().DeclaredFrameCount, Is.EqualTo(2));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenForeignStreamOrWrongSize_WhenReassembled_ThenRejected() {
+    Assert.Throws<InvalidDataException>(() => EggPacketFixture.Assemble([new CodedPacket(1, new byte[_FRAME_SIZE])]));
+    Assert.Throws<InvalidDataException>(() => EggPacketFixture.Assemble([new CodedPacket(0, new byte[_FRAME_SIZE - 1])]));
+  }
 }
