@@ -18,6 +18,7 @@ public sealed class SwfContainer : IVideoContainerReader<SwfContainer> {
   private readonly int _firstTag;
   private readonly ushort _rate;
   private readonly ushort _frames;
+  private readonly bool _truncatedBody;
   private readonly List<MediaStreamInfo> _streams = [];
   private readonly Dictionary<int, int> _videoIds = [];
   private readonly Dictionary<int, int> _audioHeads = [];
@@ -25,14 +26,20 @@ public sealed class SwfContainer : IVideoContainerReader<SwfContainer> {
   private readonly List<TextMetadataEntry> _text = [];
   private int _jpeg = -1;
 
-  private SwfContainer(ReadOnlyMemory<byte> body) {
+  private SwfContainer(ReadOnlyMemory<byte> body, byte version, SwfCompression compression, bool truncatedBody = false) {
     this._body = body;
+    this.Version = version;
+    this.Compression = compression;
+    this._truncatedBody = truncatedBody;
     if (body.IsEmpty)
       throw new InvalidDataException("Missing SWF RECT.");
     var bits = body.Span[0] >> 3;
     this._firstTag = (5 + 4 * bits + 7) / 8 + 4;
     if (this._firstTag > body.Length)
       throw new InvalidDataException("Incomplete SWF movie header.");
+    var cursor = 5;
+    this.StageRect = (_ReadCoordinate(body.Span, bits, ref cursor), _ReadCoordinate(body.Span, bits, ref cursor),
+      _ReadCoordinate(body.Span, bits, ref cursor), _ReadCoordinate(body.Span, bits, ref cursor));
     this._rate = _U16(body, this._firstTag - 4);
     this._frames = _U16(body, this._firstTag - 2);
     if (this._rate == 0)
@@ -113,6 +120,21 @@ public sealed class SwfContainer : IVideoContainerReader<SwfContainer> {
     }
   }
 
+  /// <summary>The version byte from the SWF envelope.</summary>
+  public byte Version { get; }
+
+  /// <summary>Compression used by the original SWF envelope.</summary>
+  public SwfCompression Compression { get; }
+
+  /// <summary>Signed stage bounds in twips, independent of the embedded video geometry.</summary>
+  public (int XMin, int XMax, int YMin, int YMax) StageRect { get; }
+
+  /// <summary>Root timeline rate as an exact 8.8 fixed-point ratio.</summary>
+  public Rational FrameRate => new(this._rate, 256);
+
+  /// <summary>The root timeline frame count stated in the header.</summary>
+  public int DeclaredFrameCount => this._frames;
+
   public static string PrimaryExtension => ".swf";
   public static string[] FileExtensions => [".swf"];
 
@@ -133,7 +155,7 @@ public sealed class SwfContainer : IVideoContainerReader<SwfContainer> {
       throw new InvalidDataException("SWF body length is outside the supported bound.");
     var size = (int)length - 8;
     if (data[0] == 'F')
-      return new(data.AsMemory(8, Math.Min(size, data.Length - 8)));
+      return new(data.AsMemory(8, Math.Min(size, data.Length - 8)), data[3], SwfCompression.Uncompressed, data.Length - 8 < size);
     if (data[0] == 'Z') {
       if (data.Length < 17 || data[3] < 13)
         throw new InvalidDataException("Incomplete or invalid SWF ZWS header.");
@@ -141,7 +163,7 @@ public sealed class SwfContainer : IVideoContainerReader<SwfContainer> {
       // Adobe-era encoders have used lengths both including and excluding the property bytes.
       if (compressedLength != data.Length - 17 && compressedLength != data.Length - 12)
         throw new InvalidDataException("SWF ZWS compressed length does not match the file.");
-      return new(SwfLzma.Decode(data.AsMemory(17), data.AsSpan(12, 5), size));
+      return new(SwfLzma.Decode(data.AsMemory(17), data.AsSpan(12, 5), size), data[3], SwfCompression.Lzma);
     }
     using var input = new MemoryStream(data, 8, data.Length - 8, writable: false);
     using var zlib = new ZLibStream(input, CompressionMode.Decompress);
@@ -156,7 +178,7 @@ public sealed class SwfContainer : IVideoContainerReader<SwfContainer> {
         throw new InvalidDataException("SWF zlib body exceeds its declared length.");
       output.Write(buffer, 0, read);
     }
-    return new(output.ToArray());
+    return new(output.ToArray(), data[3], SwfCompression.Zlib, output.Length != size);
   }
 
   public static IReadOnlyList<MediaStreamInfo> Streams(SwfContainer container) => container._streams;
@@ -269,8 +291,11 @@ public sealed class SwfContainer : IVideoContainerReader<SwfContainer> {
       }
       if (size > end - at)
         throw new InvalidDataException("SWF tag extends past the available movie body.");
-      if (header >> 6 == 0)
+      if (header >> 6 == 0) {
+        if (scope == -1 && this._truncatedBody)
+          throw new InvalidDataException("SWF body is shorter than its declared length.");
         yield break;
+      }
       var code = header >> 6;
       if (code == 39) {
         if (size < 4)
@@ -282,6 +307,15 @@ public sealed class SwfContainer : IVideoContainerReader<SwfContainer> {
       at += (int)size;
     }
     throw new InvalidDataException("SWF movie has no complete End tag.");
+  }
+
+  private static int _ReadCoordinate(ReadOnlySpan<byte> data, int count, ref int cursor) {
+    if (count == 0)
+      return 0;
+    var value = 0;
+    for (var i = 0; i < count; ++i, ++cursor)
+      value = value << 1 | (data[cursor / 8] >> (7 - cursor % 8) & 1);
+    return value << (32 - count) >> (32 - count);
   }
 
   private static ushort _U16(ReadOnlyMemory<byte> data, int offset)

@@ -81,9 +81,9 @@ internal static class SwfLzmaEncoder {
     range.Finish();
     return output.ToArray();
 
-    void _Match(int length, uint distance, int context, int posState, int state) {
+    void _Match(int length, uint distance, int context, int posState, int codingState) {
       range.Bit(matches, context, 1);
-      range.Bit(repetitions, state, 0);
+      range.Bit(repetitions, codingState, 0);
       var len = length - 2;
       if (len < 8) {
         range.Bit(choices, 0, 0);
