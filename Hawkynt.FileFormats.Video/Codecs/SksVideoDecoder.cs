@@ -25,7 +25,8 @@ public sealed class SksVideoDecoder : IVideoCodecDecoder<SksVideoDecoder> {
   }
 
   public bool TryDecode(CodedPacket packet, out RawImage frame) {
-    frame = JpegFile.ToRawImage(JpegReader.FromSpanWithSwappedChroma(packet.Data.Span));
+    // SKS stores chroma in Cr, Cb order; exchange the planes before YCbCr-to-RGB conversion.
+    frame = JpegFile.ToRawImage(JpegManagedDecoder.Decode(packet.Data.Span, 1, swapChroma: true));
     return true;
   }
 }
