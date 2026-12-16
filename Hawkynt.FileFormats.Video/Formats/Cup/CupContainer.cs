@@ -113,7 +113,9 @@ public sealed class CupContainer : IVideoContainerReader<CupContainer> {
         if (length != 2)
           throw new InvalidDataException("CUP RATE must contain a 16-bit period.");
         period = Math.Clamp(BinaryPrimitives.ReadInt16LittleEndian(block[(at + 8)..]), 1, 4000);
-      } else if (tag.SequenceEqual("RGBS"u8) && length != 768)
+      } else if (tag.SequenceEqual("LZSS"u8))
+        period = BlockPeriod(CupTriLz.Expand(block.Slice(at + 8, length)), period);
+      else if (tag.SequenceEqual("RGBS"u8) && length != 768)
         throw new InvalidDataException("CUP RGBS must contain 256 RGB entries.");
 
       at = end;
