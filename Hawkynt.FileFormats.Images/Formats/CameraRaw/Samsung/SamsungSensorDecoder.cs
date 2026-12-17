@@ -156,8 +156,9 @@ internal static class SamsungSensorDecoder {
     var height = raw.Value(257) ?? 0;
     if (depth is not (12 or 14) || (compression == 32772 && depth != 12))
       throw _Invalid($"unsupported {depth}-bit compression {compression}");
-    if ((raw.Value(277) ?? 1) != 1)
-      throw _Invalid("sensor must have one sample per pixel");
+    // Samsung cameras state three samples per pixel for their single-sample CFA strip.
+    if ((raw.Value(277) ?? 1) is not (1 or 3))
+      throw _Invalid("sensor must state one or three samples per pixel");
 
     uint? rows = null;
     if (compression == 32770 && raw.TryGet(_RowOffsets, out var table)) {
@@ -177,7 +178,8 @@ internal static class SamsungSensorDecoder {
 
     var offset = _StripValue(raw, 273);
     var count = _StripValue(raw, 279);
-    if (raw.Value(278) is { } rowsPerStrip && rowsPerStrip != height)
+    // TIFF: RowsPerStrip at or above the height is one strip (NX3000 and NX mini state the width).
+    if (raw.Value(278) is { } rowsPerStrip && rowsPerStrip < height)
       throw _Invalid("sensor must occupy one strip");
     if (offset == 0 || count == 0 || offset > int.MaxValue || count > int.MaxValue)
       throw _Invalid("invalid sensor strip offset or byte count");

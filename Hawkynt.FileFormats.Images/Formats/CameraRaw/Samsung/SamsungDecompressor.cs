@@ -26,8 +26,7 @@ internal static class SamsungDecompressor {
           output[y * width + x] = msb
             ? BinaryPrimitives.ReadUInt16BigEndian(word)
             : BinaryPrimitives.ReadUInt16LittleEndian(word);
-          if (output[y * width + x] >= 1 << depth)
-            throw _Corrupt("unpacked sample exceeds the stated depth");
+          // Real cameras (EX1) store margin words above the stated depth; LibRaw keeps them too.
         }
       } else {
         var reader = new Bits(row, msb ? BitOrder.Msb : BitOrder.Lsb);
