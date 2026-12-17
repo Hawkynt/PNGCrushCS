@@ -3264,11 +3264,10 @@ MPlayer's VfW loader) against both files to capture per-frame BGR24 hashes, then
 syntax from controlled inputs and documenting it independently of the binary. A writer needs the same
 host to confirm the DLL accepts what is written.
 
-# ViVD / SoftMedia ViVD V2 (GXVE), carried intact but not decoded
+# ViVD / SoftMedia ViVD V2 (GXVE), decoded as WMV2
 
-Tracked by [#1501](https://github.com/Hawkynt/PNGCrushCS/issues/1501). ViVD is neither decoded nor
-encoded. What the package does with the one known file is demux and remux it, and that part was
-measured.
+Tracked by [#1501](https://github.com/Hawkynt/PNGCrushCS/issues/1501). `GXVE` is decoded by the
+package's WMV2 decoder; it is not encoded.
 
 ## What identifies it, and which tag it really uses
 
@@ -3276,32 +3275,27 @@ measured.
 gives no frame syntax. The only sample, [`vivd.avi`](https://samples.ffmpeg.org/V-codecs/ViVD/)
 (published MD5 `4d765542e2681ef1dc2b143278c8b20b`, which the downloaded file matches), is described
 by its [submission note](https://samples.ffmpeg.org/V-codecs/ViVD/readme.txt) as "ViVD v2". Its video
-stream is not tagged `ViVD`: both its `strh` handler and its `biCompression` are `GXVE`. That agrees
-with MPlayer's [`codecs.conf`](https://fossies.org/linux/MPlayer/etc/codecs.conf), whose entry `vivd2`
-("SoftMedia ViVD V2 codec VfW") claims FourCCs `GXVE` and `gxve`, drives `ViVD2.dll` through VfW and
-lists YUY2, YV12, I420, YVU9, BGR32, BGR24 and BGR15 output. Nothing found uses a literal `ViVD`
-FourCC. `ViVD2.dll` is in the [binary codec archive](https://samples.mplayerhq.hu/drivers32/newcodecpack/);
-it is a proprietary oracle (sourcing rung 2), nothing of it is included here, and no licence-compatible
-implementation (rung 1) or bitstream description (rungs 3-4) was found.
+stream is not tagged `ViVD`: both its `strh` handler and its `biCompression` are `GXVE`. MPlayer's
+[`codecs.conf`](https://fossies.org/linux/MPlayer/etc/codecs.conf) claims `GXVE` and `gxve` twice:
+for the binary `vivd2` entry ("SoftMedia ViVD V2 codec VfW", `ViVD2.dll`) and for its native `ffwmv2`
+entry. Nothing found uses a literal `ViVD` FourCC.
 
-## What the real file shows
+## Why it is WMV2
 
-`vivd.avi` holds one 320x240, 24 bpp, 25 fps `GXVE` video stream with a 44-byte `strf` (four bytes
-past the BITMAPINFOHEADER, meaning unknown) and 225 packets, plus two MP3 audio streams. The
-package's AVI reader reports the same video packet count, every packet size and every keyframe flag
-that `ffprobe -show_packets` reports, and remuxing the video stream through the AVI writer gives
-packets that `ffmpeg -f framemd5` hashes identically to the original's. The registry reports `GXVE`
-as neither decodable nor encodable and refuses both by naming the FourCC. `ViVdAviTransportTests`
-keeps that contract as a unit test on constructed packets, which are deliberately not ViVD frames.
+FFmpeg maps `GXVE` to its WMV2 decoder ([riff.c](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/riff.c),
+added in commit [49c2f2d57e](https://github.com/FFmpeg/FFmpeg/commit/49c2f2d57e) "riff: add GXVE FourCC
+for WMV2" for this very film). The four bytes past the film's BITMAPINFOHEADER are WMV2's extension
+header. FFmpeg decodes all 225 pictures with `-err_detect explode` and no error, and this package's WMV2
+decoder, given the `GXVE` stream, produces the same 225 pictures sample for sample
+(`Wmv2VideoCodecTests.EveryPictureOfTheRealViVdFilmMatchesFFmpeg`, opt-in through `VIVD_SAMPLES`).
+There is no ViVD specification, so the mapping rests on that one film.
 
-## What would change the answer
+## What is not done
 
-Running `ViVD2.dll` in an isolated 32-bit VfW host (Wine plus an `ICDecompress` harness, or MPlayer's
-VfW loader) against `vivd.avi` to capture per-frame reference output, then deriving the frame syntax
-from controlled inputs and documenting it independently of the binary. The same DLL encodes `GXVE`
-according to MPlayer's [VfW encoding guide](http://www.mplayerhq.hu/DOCS/HTML/en/menc-feat-video-for-windows.html),
-which would make it the oracle for a writer as well.
-
+Encoding stays refused for `GXVE`: the bitstream would be WMV2's, but the only consumer of a `GXVE`
+file is `ViVD2.dll`, and nothing here has checked that it reads what the WMV2 encoder writes. Whether a
+"ViVD v1" existed, and what it would be, is unknown; a literal `ViVD` tag is still refused by name.
+`ViVdAviTransportTests` keeps the transport, the mapping and both refusals as unit tests.
 
 # VGM Video / VideoGramPiX (VGMV, VTLP, VGPX, WCTc), carried intact but not decoded
 
