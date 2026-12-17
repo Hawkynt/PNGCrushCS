@@ -68,12 +68,12 @@ public sealed class ArrirawImageTests {
     Assert.That(ArrirawFile.ReadImageInfo(header), Is.EqualTo(new ImageInfo(width, height, 12, "GRBG CFA", "Packed uncompressed")));
   }
 
-  [TestCase(4, 0)]
+  [TestCase(4, 0u)]
   [TestCase(20, uint.MaxValue)]
-  [TestCase(24, 0)]
-  [TestCase(68, 4095)]
-  [TestCase(72, 13)]
-  [TestCase(240, 4096)]
+  [TestCase(24, 0u)]
+  [TestCase(68, 4095u)]
+  [TestCase(72, 13u)]
+  [TestCase(240, 4096u)]
   public void GivenCorruptHeader_WhenRead_ThenRefuse(int offset, uint value) {
     var bytes = Frame();
     Put(bytes, offset, value);
