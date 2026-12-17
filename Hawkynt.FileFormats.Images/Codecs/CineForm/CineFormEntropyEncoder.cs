@@ -9,7 +9,7 @@ internal static class CineFormEntropyEncoder {
 
   internal readonly record struct EncodedBand(byte[] Data, int Quantization);
 
-  internal static EncodedBand Encode(ReadOnlySpan<int> coefficients, int width, int height) {
+  internal static EncodedBand Encode(ReadOnlySpan<int> coefficients, int width, int height, bool padRows = true) {
     if (width <= 0 || height <= 0 || coefficients.Length < width * height)
       throw new ArgumentException("A CineForm highpass band must contain width*height coefficients.");
 
@@ -26,7 +26,7 @@ internal static class CineFormEntropyEncoder {
     if (quantization > ushort.MaxValue)
       throw new NotSupportedException($"A CineForm highpass band needs quantisation {quantization}, which does not fit the sixteen-bit tag.");
 
-    var paddedWidth = (width + 7) & ~7;
+    var paddedWidth = padRows ? (width + 7) & ~7 : width;
     var writer = new CineFormBitWriter();
     var zeroCount = 0;
 
