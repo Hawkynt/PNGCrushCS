@@ -3485,6 +3485,32 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void XmvIsWrittenAsWmv2OpensStepsAndConvertsBackOut() {
+    using var scratch = new ScratchFolder("video-xmv");
+    var (avi, _) = _Film(scratch.Directory, "source.avi");
+
+    // Any film becomes an XMV by encoding WMV2, the one video codec the format carries.
+    var xmv = new FileInfo(Path.Combine(scratch.Directory.FullName, "film.xmv"));
+    var written = VideoService.Convert(avi, VideoFormat.Xmv, CodecTag.FromCharacters("WMV2"), xmv, overwrite: false);
+    Assert.That(written.Succeeded, Is.True, written.Message);
+    xmv.Refresh();
+    Assert.That(VideoFormatRegistry.Detect(xmv), Is.EqualTo(VideoFormat.Xmv));
+    Assert.That(VideoService.WritableContainers.Any(e => e.Format == VideoFormat.Xmv), Is.True);
+
+    var video = VideoService.Open(xmv);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.FrameCount, Is.EqualTo(_FRAMES));
+    var last = video.Frame(_FRAMES - 1)!.ToRgb24();
+    Assert.That(video.Frame(0), Is.Not.Null);
+
+    // Out again into a container that keeps WMV2 as it is: the same pictures.
+    var back = new FileInfo(Path.Combine(scratch.Directory.FullName, "back.mkv"));
+    var converted = VideoService.Convert(xmv, VideoFormat.Matroska, null, back, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    Assert.That(_Frames(back)[^1], Is.EqualTo(last));
+  }
+
+  [Test]
   public void ChangingOnlyTheContainerCopiesThePacketsUnchanged() {
     using var scratch = new ScratchFolder("video-remux");
     var (file, _) = _Film(scratch.Directory, "clip.avi");

@@ -43,13 +43,13 @@ issue quotes the recorded blocker and the route around it.
 | [Editor & application native](#editor--application-native) | [#521](https://github.com/Hawkynt/PNGCrushCS/issues/521) | 49 | 0 | 0 | 0 | 49 |
 | [Embroidery & industrial](#embroidery--industrial) | [#522](https://github.com/Hawkynt/PNGCrushCS/issues/522) | 19 | 0 | 0 | 0 | 19 |
 | [Standard & broadcast video](#standard--broadcast-video) | [#523](https://github.com/Hawkynt/PNGCrushCS/issues/523) | 0 | 31 | 13 | 0 | 44 |
-| [Game & multimedia-title video](#game--multimedia-title-video) | [#524](https://github.com/Hawkynt/PNGCrushCS/issues/524) | 0 | 30 | 170 | 1 | 201 |
+| [Game & multimedia-title video](#game--multimedia-title-video) | [#524](https://github.com/Hawkynt/PNGCrushCS/issues/524) | 0 | 30 | 169 | 1 | 200 |
 | [Legacy PC & capture-card video](#legacy-pc--capture-card-video) | [#525](https://github.com/Hawkynt/PNGCrushCS/issues/525) | 0 | 25 | 8 | 0 | 33 |
 | [Screen-capture video](#screen-capture-video) | [#526](https://github.com/Hawkynt/PNGCrushCS/issues/526) | 0 | 3 | 0 | 1 | 4 |
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 7 | 0 | 0 | 7 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 6 | 6 | 0 | 12 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 1 | 0 | 1 |
-| **All** | | **534** | **102** | **198** | **2** | **836** |
+| **All** | | **534** | **102** | **197** | **2** | **835** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -838,7 +838,6 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Makh-Shevet SMA | Container | `.sma` | pixel decoding / real-file validation (read-only demux present) | partial | low | [#1318](https://github.com/Hawkynt/PNGCrushCS/issues/1318) |
 | Microcosm CA2 | Container | `.ca2` | demux + mux | partial | low | [#1321](https://github.com/Hawkynt/PNGCrushCS/issues/1321) |
 | Microids GRN | Container | `.grn` | demux + mux | missing | low | [#1322](https://github.com/Hawkynt/PNGCrushCS/issues/1322) |
-| Microsoft Xbox XMV | Container | `.xmv` | demux + mux | missing | low | [#1323](https://github.com/Hawkynt/PNGCrushCS/issues/1323) |
 | Midnight Raiders JOE/CMD (Sega CD) | Container | `.joe`, `.cmd` | demux + mux | missing | low | [#1324](https://github.com/Hawkynt/PNGCrushCS/issues/1324) |
 | Motion Pixels MVI | Container | `.mvi` | demux + mux | missing | low | [#1326](https://github.com/Hawkynt/PNGCrushCS/issues/1326) |
 | Moving Puzzles MV | Container | `.mv` | demux + mux | missing | low | [#1327](https://github.com/Hawkynt/PNGCrushCS/issues/1327) |

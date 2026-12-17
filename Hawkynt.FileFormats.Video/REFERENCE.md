@@ -17897,6 +17897,43 @@ Implements `IVideoContainerWriter<XanthWriter>`, `IVideoFormatMetadata<XanthWrit
 | `Finish` | `byte[] Finish()` |  |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
+### Namespace `FileFormat.Xmv`
+
+[`XmvContainer`](#xmvcontainer) · [`XmvWriter`](#xmvwriter)
+
+#### `XmvContainer`
+
+Microsoft Xbox XMV movies: one WMV2 video stream and any number of WAVE-tagged audio tracks.
+
+Implements `IVideoContainerReader<XmvContainer>`, `IVideoFormatMetadata<XmvContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` | Games also ship XMV under `.fmv` and `.pss`; the signature, not the name, decides. |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `FromBytes` | `static XmvContainer FromBytes(byte[] data)` |  |
+| `FromFile` | `static XmvContainer FromFile(FileInfo file)` |  |
+| `FromSpan` | `static XmvContainer FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` | `xobX` at byte 12 and a file version of 1 to 4 at byte 16, as FFmpeg probes it. |
+| `Metadata` | `static VideoMetadata Metadata(XmvContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(XmvContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(XmvContainer container, int streamIndex)` |  |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(XmvContainer container)` |  |
+
+#### `XmvWriter`
+
+Writes Microsoft Xbox XMV: one WMV2 video stream and at most one Xbox ADPCM or PCM track.
+
+Implements `IVideoContainerWriter<XmvWriter>`, `IVideoFormatMetadata<XmvWriter>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Create` | `static XmvWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
+| `Finish` | `byte[] Finish()` |  |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
+
 ### Namespace `FileFormat.Yuv4Mpeg`
 
 [`Yuv4MpegContainer`](#yuv4mpegcontainer) · [`Yuv4MpegWriter`](#yuv4mpegwriter)
@@ -18318,8 +18355,10 @@ Supported video containers, auto-generated from discovered IVideoContainerReader
 | `WtvWriter` | `322` |  |
 | `Xanth` | `323` |  |
 | `XanthWriter` | `324` |  |
-| `Yuv4Mpeg` | `325` |  |
-| `Yuv4MpegWriter` | `326` |  |
+| `Xmv` | `325` |  |
+| `XmvWriter` | `326` |  |
+| `Yuv4Mpeg` | `327` |  |
+| `Yuv4MpegWriter` | `328` |  |
 
 #### `VideoFormatEntry`
 
