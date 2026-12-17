@@ -68,15 +68,18 @@ public readonly record struct CasioBayFile : IImageFormatReader<CasioBayFile>, I
   ];
 
   private static Layout? _Identify(ReadOnlySpan<byte> data) {
-    // Do not mistake ordinary pictures padded to a matching length for a sensor capture.
-    if (data.StartsWith(new byte[] { 0xFF, 0xD8, 0xFF })
-        || data.StartsWith(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A })
-        || data.StartsWith("BM"u8))
-      return null;
+    foreach (var layout in _Layouts) {
+      if (layout.Size != data.Length)
+        continue;
 
-    foreach (var layout in _Layouts)
-      if (layout.Size == data.Length)
-        return layout;
+      // Only inspect signatures at recognized lengths, without allocating during ordinary detection.
+      ReadOnlySpan<byte> jpeg = [0xFF, 0xD8, 0xFF];
+      ReadOnlySpan<byte> png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+      if (data.StartsWith(jpeg) || data.StartsWith(png) || data.StartsWith("BM"u8))
+        return null;
+
+      return layout;
+    }
 
     return null;
   }
