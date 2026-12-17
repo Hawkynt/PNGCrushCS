@@ -101,7 +101,7 @@ internal static class PefSensorDecoder {
 
     ushort[] table;
     if (note != null && note.TryGet(_HuffmanTable, out var entry)) {
-      if (entry.Type != 7 || entry.Count > 59 || (long)entry.ValueAt + entry.Count > data.Length)
+      if (entry.Type != 7 || (long)entry.ValueAt + entry.Count > data.Length)
         throw new InvalidDataException("Pentax MakerNote Huffman table is invalid or truncated.");
       table = PentaxHuffman.Table(data.AsSpan(entry.ValueAt, (int)entry.Count), note.LittleEndian, true);
     } else
@@ -171,7 +171,7 @@ internal static class PefSensorDecoder {
       throw new InvalidDataException("Invalid Pentax sensor strip offset or length.");
 
     var photo = directory.Value(RawTiffParser.TAG_PHOTOMETRIC_INTERPRETATION);
-    var monochrome = photo is 1 or 34892 || note?.Value(0x0008) == 9;
+    var monochrome = (photo is 1 or 34892) || note?.Value(0x0008) == 9;
     byte[] cfa = monochrome ? [] : [0, 1, 1, 2];
     if (!monochrome && directory.TryGet(RawTiffParser.TAG_CFA_PATTERN, out var pattern)) {
       if (pattern.Count != 4 || pattern.Type is not (1 or 7))

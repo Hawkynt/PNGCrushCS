@@ -55,6 +55,21 @@ public static class CameraRawReader {
     // Internal APIs require byte[], so materialize once
     var bytes = data.ToArray();
 
+    if (PefSensorDecoder.Claims(bytes)) {
+      var header = PefSensorDecoder.ReadHeader(bytes);
+      var sensor = PefSensorDecoder.Decode(bytes, header, 0);
+      var (width, height, rgb) = SensorRenderer.Render(sensor);
+      var additional = new CameraRawSensor[header.Frames.Length - 1];
+      for (var i = 0; i < additional.Length; ++i)
+        additional[i] = PefSensorDecoder.Decode(bytes, header, i + 1);
+
+      return new() {
+        Width = width, Height = height, PixelData = rgb,
+        Manufacturer = CameraRawManufacturer.Pentax, Model = header.Model,
+        Sensor = sensor, AdditionalSensors = additional,
+      };
+    }
+
     // A maker whose sensor encoding is decoded here is developed from the sensor; the previews are
     // only what is left for the encodings that are not.
     if (_SensorDecoderFor(bytes) is { } decoder) {
@@ -89,6 +104,9 @@ public static class CameraRawReader {
   /// <exception cref="InvalidDataException">The file is truncated or corrupt.</exception>
   public static CameraRawSensor ReadSensor(ReadOnlySpan<byte> data) {
     var bytes = data.ToArray();
+    if (PefSensorDecoder.Claims(bytes))
+      return PefSensorDecoder.Decode(bytes, PefSensorDecoder.ReadHeader(bytes), 0);
+
     return _SensorDecoderFor(bytes) is { } decoder
       ? decoder.Decode(bytes)
       : throw new NotSupportedException("The sensor encoding of this file is not one decoded here.");
@@ -98,6 +116,17 @@ public static class CameraRawReader {
   /// <returns>Null where the file is not one whose sensor encoding is decoded here, or its headers do not hold.</returns>
   internal static ImageInfo? ReadSensorInfo(ReadOnlySpan<byte> data) {
     var bytes = data.ToArray();
+    if (PefSensorDecoder.Claims(bytes)) {
+      try {
+        var header = PefSensorDecoder.ReadHeader(bytes);
+        var sensor = header.Frames[0].Sensor;
+        var (width, height) = SensorRenderer.OutputSize(sensor);
+        return new(width, height, 24, "RGB", sensor.Codec, header.Frames.Length);
+      } catch (InvalidDataException) {
+        return null;
+      }
+    }
+
     if (_SensorDecoderFor(bytes) is not { } decoder)
       return null;
 
@@ -118,7 +147,7 @@ public static class CameraRawReader {
 
   /// <summary>Whether one of the sensor decoders claims these bytes.</summary>
   internal static bool ClaimsSensor(ReadOnlySpan<byte> header)
-    => RafSensorDecoder.Claims(header) || OrfSensorDecoder.Claims(header) || Rw2SensorDecoder.Claims(header);
+    => RafSensorDecoder.Claims(header) || OrfSensorDecoder.Claims(header) || Rw2SensorDecoder.Claims(header) || PefSensorDecoder.Claims(header);
 
   /// <summary>The decoder that claims these bytes, or null.</summary>
   private static SensorDecoder? _SensorDecoderFor(byte[] bytes) {

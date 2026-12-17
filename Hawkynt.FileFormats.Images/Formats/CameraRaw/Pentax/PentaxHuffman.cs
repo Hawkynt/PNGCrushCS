@@ -97,14 +97,18 @@ internal static class PentaxHuffman {
 
   /// <summary>The raw MSB-first entropy stream; lookahead is padded only for prefix lookup,
   /// never when consuming bits. No JPEG marker handling or byte stuffing applies.</summary>
-  private ref struct BitStream(ReadOnlySpan<byte> source) {
+  private ref struct BitStream {
+    private readonly ReadOnlySpan<byte> _source;
+
+    public BitStream(ReadOnlySpan<byte> source) => this._source = source;
+
     private int _offset;
     private uint _buffer;
     private int _available;
 
     private void _Fill(int count) {
-      while (this._available < count && this._offset < source.Length) {
-        this._buffer = (this._buffer << 8) | source[this._offset++];
+      while (this._available < count && this._offset < this._source.Length) {
+        this._buffer = (this._buffer << 8) | this._source[this._offset++];
         this._available += 8;
       }
     }
