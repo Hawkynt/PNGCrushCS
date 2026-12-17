@@ -84,6 +84,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | Apx | `.apx` | ✅ | ✅ | — | — | — | XnView |
 | Arf | `.arf` | ✅ | ✅ | — | — | — | XnView |
 | Arn | `.arn` | ✅ | ✅ | — | — | — | XnView |
+| Arriraw | `.ari` | ✅ | ✅ | ✅ | — | — | none |
 | Art | `.art` | ✅ | ✅ | — | — | — | none |
 | ArtDirector | `.art` | ✅ | ✅ | — | — | — | recoil2png, XnView, IrfanView |
 | Artist64 | `.a64` | ✅ | ✅ | — | — | — | recoil2png, XnView, IrfanView |
@@ -1465,6 +1466,7 @@ The package includes CCITT Group 3/4 primitives plus numerous fax-container vari
 | Format | Coverage note | Reference |
 | --- | --- | --- |
 | Adobe DNG | strips/tiles, uncompressed, lossless and lossy JPEG, Deflate (integer and float predictors), JPEG XL; CFA and LinearRaw; OpcodeList1-3; raw writer | [DNG specification](https://helpx.adobe.com/camera-raw/digital-negative.html) |
+| [ARRIRAW](https://www.arri.com/en/learn/camera-systems/pre-postproduction/file-formats-data-handling/arriraw) | legacy version-3 `.ari`, exact 12-bit GRBG CFA codes; header, white balance, EI, matrix and optional LUT preserved on file-model copies; writer accepts native CFA or creates a lossy synthetic mosaic from RGB. Viewer uses neutral CFA development; not calibrated ARRI rendering. HDE/ARX and MXF remain in the video package. Non-word-aligned rasters and other legacy data spaces/versions are refused. No independent writer oracle has yet been run. | [SMPTE RDD 30:2014](https://pub.smpte.org/pub/rdd30/rdd30-2014.pdf), [specification and tests](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/Arriraw/SPEC.md) |
 | Canon CR2 | lossless-JPEG/slice-oriented paths | [CR2 background](https://en.wikipedia.org/wiki/Raw_image_format#Canon) |
 | Canon CR3 | HEIF/ISOBMFF-derived subset | [CR3 background](https://en.wikipedia.org/wiki/Raw_image_format#Canon) |
 | Nikon NEF | manufacturer RAW paths including compressed variants | [NEF background](https://en.wikipedia.org/wiki/Raw_image_format#Nikon) |

@@ -124,7 +124,6 @@ Digital still/cinema camera raw, scanner raw, thermal and light-field captures. 
 | Phase One IIQ sensor codec (IIQ L/S, L16) and CAP/EIP | Image | `.iiq`, `.cap`, `.eip` | read + write | missing | medium | [#602](https://github.com/Hawkynt/PNGCrushCS/issues/602) |
 | Samsung SRW sensor compressions (v0/v1/v2) | Image | `.srw` | read + write | missing | medium | [#603](https://github.com/Hawkynt/PNGCrushCS/issues/603) |
 | Apple QuickTake 100/150 (QTK) | Image | `.qtk` | read + write | missing | low | [#605](https://github.com/Hawkynt/PNGCrushCS/issues/605) |
-| ARRIRAW (ARI) | Image | `.ari` | read + write | missing | low | [#606](https://github.com/Hawkynt/PNGCrushCS/issues/606) |
 | Casio BAY raw | Image | `.bay` | read + write | missing | low | [#607](https://github.com/Hawkynt/PNGCrushCS/issues/607) |
 | Cintel RAW (CRI) | Image | `.cri` | read + write | missing | low | [#608](https://github.com/Hawkynt/PNGCrushCS/issues/608) |
 | FLIR radiometric thermal images (FFF records, radiometric JPEG, FPF) | Image | `.jpg`, `.fff`, `.fpf`, `.seq`, `.csq` | read + write | missing | low | [#609](https://github.com/Hawkynt/PNGCrushCS/issues/609) |
