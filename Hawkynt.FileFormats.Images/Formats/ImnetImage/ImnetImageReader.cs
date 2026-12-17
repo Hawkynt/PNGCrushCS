@@ -38,6 +38,13 @@ public static class ImnetImageReader {
     if (bytesPerRow <= 0 || height <= 0)
       throw new InvalidDataException($"Invalid IMT dimensions: {bytesPerRow} bytes per line, {height} lines.");
 
+    // Group 4 spends at least one mode code, one bit, on every row, so the coding bounds the height.
+    var payloadLength = data.Length - ImnetImageFile.HeaderSize;
+    if (height > payloadLength * 8L)
+      throw new InvalidDataException($"IMT header states {height} lines, more than {payloadLength} bytes of Group 4 coding can hold.");
+    if (bytesPerRow > int.MaxValue / 8)
+      throw new InvalidDataException($"Invalid IMT line length: {bytesPerRow} bytes.");
+
     var width = bytesPerRow * 8;
     var payload = data[ImnetImageFile.HeaderSize..].ToArray();
 
