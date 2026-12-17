@@ -135,19 +135,20 @@ internal static class CineFormWavelet {
   /// The inverse one-dimensional wavelet transform, Annex A: <paramref name="low"/> and
   /// <paramref name="high"/> of length <c>n</c> in, <paramref name="output"/> of length <c>2n</c> out.
   /// </summary>
-  internal static void InverseOneDimensional(ReadOnlySpan<int> low, ReadOnlySpan<int> high, Span<int> output) {
+  internal static void InverseOneDimensional(ReadOnlySpan<int> low, ReadOnlySpan<int> high, Span<int> output, int descaleShift = 0) {
     var n = low.Length;
+    var scale = 1 << descaleShift;
 
-    output[0] = Ash(Ash(11 * low[0] - 4 * low[1] + low[2] + 4, 3) + high[0], 1);
-    output[1] = Ash(Ash(5 * low[0] + 4 * low[1] - low[2] + 4, 3) - high[0], 1);
+    output[0] = Ash((Ash(11 * low[0] - 4 * low[1] + low[2] + 4, 3) + high[0]) * scale, 1);
+    output[1] = Ash((Ash(5 * low[0] + 4 * low[1] - low[2] + 4, 3) - high[0]) * scale, 1);
 
     for (var i = 1; i < n - 1; ++i) {
-      output[2 * i] = Ash(Ash(low[i - 1] - low[i + 1] + 4, 3) + low[i] + high[i], 1);
-      output[2 * i + 1] = Ash(Ash(low[i + 1] - low[i - 1] + 4, 3) + low[i] - high[i], 1);
+      output[2 * i] = Ash((Ash(low[i - 1] - low[i + 1] + 4, 3) + low[i] + high[i]) * scale, 1);
+      output[2 * i + 1] = Ash((Ash(low[i + 1] - low[i - 1] + 4, 3) + low[i] - high[i]) * scale, 1);
     }
 
-    output[2 * n - 2] = Ash(Ash(5 * low[n - 1] + 4 * low[n - 2] - low[n - 3] + 4, 3) + high[n - 1], 1);
-    output[2 * n - 1] = Ash(Ash(11 * low[n - 1] - 4 * low[n - 2] + low[n - 3] + 4, 3) - high[n - 1], 1);
+    output[2 * n - 2] = Ash((Ash(5 * low[n - 1] + 4 * low[n - 2] - low[n - 3] + 4, 3) + high[n - 1]) * scale, 1);
+    output[2 * n - 1] = Ash((Ash(11 * low[n - 1] - 4 * low[n - 2] + low[n - 3] + 4, 3) - high[n - 1]) * scale, 1);
   }
 
   /// <summary>
@@ -156,7 +157,7 @@ internal static class CineFormWavelet {
   /// </summary>
   internal static int[] InverseSpatial(
     ReadOnlySpan<int> ll, ReadOnlySpan<int> lh, ReadOnlySpan<int> hl, ReadOnlySpan<int> hh,
-    int width, int height, out int outputWidth, out int outputHeight) {
+    int width, int height, out int outputWidth, out int outputHeight, int descaleShift = 0) {
 
     outputWidth = width * 2;
     outputHeight = height * 2;
@@ -199,7 +200,7 @@ internal static class CineFormWavelet {
         rowHigh[x] = hColumns[row + x];
       }
 
-      InverseOneDimensional(rowLow, rowHigh, rowOutput);
+      InverseOneDimensional(rowLow, rowHigh, rowOutput, descaleShift);
       Array.Copy(rowOutput, 0, output, y * outputWidth, outputWidth);
     }
 
