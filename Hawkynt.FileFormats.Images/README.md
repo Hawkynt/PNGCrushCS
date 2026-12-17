@@ -390,6 +390,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | GigaPaint | `.gih`, `.gig`, `.rpo` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | GoDot4Bit | `.4bt`, `.4bit`, `.clp` | ✅ | ✅ | — | — | — | XnView |
 | GodPaint | `.gpn`, `.gdp`, `.god` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
+| Gpr | `.gpr` | ✅ | ✅ | ✅ | — | — | none |
 | Grafix | `.grx` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | Graph2Font | `.g2f` | ✅ | ✅ | — | — | — | recoil2png |
 | Graph2FontMch | `.mch` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |

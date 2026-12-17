@@ -80,7 +80,7 @@ internal static class GprVc5 {
         case 21: _Require(value == height, "image height"); hasHeight = true; break;
         case 35: _Require(value is >= 8 and <= 16, "lowpass precision"); precision = value; break;
         case 48: _Require(value < 10, "subband number"); subband = value; break;
-        case 53: _Require(value is > 0 and <= short.MaxValue, "quantisation"); quantization = value; break;
+        case 53: _Require(value <= short.MaxValue, "quantisation"); quantization = value; break; // Cameras write 0 for the lowpass band.
         case 62: _Require(value < 4, "channel number"); if (channel != value) subband = 0; channel = value; break;
         case 84: _Require(value == 4, "RAW image format"); hasFormat = true; break;
         case 101: case 102: _Require(value == 12, "component precision"); break;
@@ -108,7 +108,7 @@ internal static class GprVc5 {
             var block = packet.Slice(at, (int)length);
             bands[channel][subband] = subband == 0
               ? _ReadLowpass(block, count, precision)
-              : _ReadHighpass(block, count, quantization);
+              : _ReadHighpass(block, count, quantization > 0 ? quantization : throw new InvalidDataException("Invalid VC-5 highpass quantisation."));
             at += (int)length;
             ++seen;
             if (++subband == 10) {
