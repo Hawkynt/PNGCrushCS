@@ -33141,6 +33141,34 @@ Implements `IEquatable<QuantumPaintFile>`, `IImageFormatMetadata<QuantumPaintFil
 | --- | --- | --- |
 | `ToBytes` | `static byte[] ToBytes(QuantumPaintFile file)` |  |
 
+### Namespace `FileFormat.QuickTake`
+
+[`QuickTakeFile`](#quicktakefile) · [`QuickTakeReader`](#quicktakereader)
+
+#### `QuickTakeFile`
+
+Implements `IEquatable<QuickTakeFile>`, `IImageFormatMetadata<QuickTakeFile>`, `IImageFormatReader<QuickTakeFile>`, `IImageInfoReader<QuickTakeFile>`, `IImageToRawImage<QuickTakeFile>`.
+
+Apple QuickTake 100/150 read-only camera raw: predictive qktk (10-bit linearised) and Kodak RADC qktn (14-bit), 320×240 and 640×480. See the [reader contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/QuickTake/SPEC.md) for header structure, decoder provenance, and unsupported embedded thumbnail layout.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Height` | `int Height { get; init; }` | |
+| `Model` | `int Model { get; init; }` | 100 or 150. |
+| `PixelData` | `byte[] PixelData { get; init; }` | Developed RGB24. |
+| `Sensor` | `CameraRawSensor Sensor { get; init; }` | Unscaled GRBG sensor samples. |
+| `Width` | `int Width { get; init; }` | |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` | Recognises supported camera signatures. |
+| `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` | Header-only metadata. |
+| `ToRawImage` | `static RawImage ToRawImage(QuickTakeFile file)` | Developed picture. |
+
+#### `QuickTakeReader`
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FromSpan` | `static QuickTakeFile FromSpan(ReadOnlySpan<byte> data)` | Decode and develop a QTK picture. |
+| `ReadSensor` | `static CameraRawSensor ReadSensor(ReadOnlySpan<byte> data)` | Decode the original sensor mosaic. |
+
 ### Namespace `FileFormat.RagD`
 
 [`RagDFile`](#ragdfile) · [`RagDReader`](#ragdreader) · [`RagDWriter`](#ragdwriter)

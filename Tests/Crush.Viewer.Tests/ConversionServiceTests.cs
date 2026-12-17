@@ -371,4 +371,32 @@ public sealed class ConversionServiceTests {
 
     Assert.That(file.Name, Is.EqualTo(expected));
   }
+
+  [TestCase(ImageFormat.Png, ".png")]
+  [TestCase(ImageFormat.Tiff, ".tiff")]
+  [TestCase(ImageFormat.Jpeg, ".jpg")]
+  public void Convert_QuickTakeSensorToOrdinaryImage(ImageFormat targetFormat, string extension) {
+    using var scratch = new ScratchFolder("quicktake-conversion");
+    const int width = 320, height = 240, offset = 736;
+    var bytes = new byte[offset + width * height * 3 / 8];
+    "qktk"u8.CopyTo(bytes);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(bytes.AsSpan(544), height);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(bytes.AsSpan(546), width);
+    bytes.AsSpan(offset).Fill(0xff);
+    var source = new FileInfo(Path.Combine(scratch.Directory.FullName, "photo.qtk"));
+    File.WriteAllBytes(source.FullName, bytes);
+
+    Assert.That(FormatRegistry.DetectFromFile(source), Is.EqualTo(ImageFormat.QuickTake));
+    var expected = FormatRegistry.Read(source);
+    Assert.That(expected, Is.Not.Null);
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "photo" + extension));
+    var result = ConversionService.Convert(source, FormatRegistry.GetEntry(targetFormat)!, target, overwrite: true);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    var actual = FormatRegistry.Read(target);
+    Assert.That(actual, Is.Not.Null);
+    Assert.That((actual!.Width, actual.Height), Is.EqualTo((width, height)));
+    if (targetFormat != ImageFormat.Jpeg)
+      Assert.That(actual.ToRgb24(), Is.EqualTo(expected!.ToRgb24()));
+  }
+
 }
