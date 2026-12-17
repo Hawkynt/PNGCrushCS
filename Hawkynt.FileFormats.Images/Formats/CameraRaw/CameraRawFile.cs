@@ -16,7 +16,7 @@ public readonly record struct CameraRawFile : IImageFormatReader<CameraRawFile>,
   /// </summary>
   static string[] IImageFormatMetadata<CameraRawFile>.FileExtensions => [
     ".cr2", ".nef", ".arw", ".orf", ".ori", ".rw2", ".pef", ".raf", ".raw", ".srw", ".dcs",
-    ".dcr", ".kdc", ".srf", ".sr2", ".mos", ".3fr", ".mef", ".nrw", ".rwl", ".erf", ".iiq",
+    ".dcr", ".kdc", ".srf", ".sr2", ".mos", ".3fr", ".mef", ".nrw", ".rwl", ".erf",
   ];
   static CameraRawFile IImageFormatReader<CameraRawFile>.FromSpan(ReadOnlySpan<byte> data) => CameraRawReader.FromSpan(data);
 
@@ -50,7 +50,7 @@ public readonly record struct CameraRawFile : IImageFormatReader<CameraRawFile>,
 
   /// <summary>
   /// The sensor data the picture was developed from, where the maker's encoding is decoded here
-  /// (Fujifilm RAF, Olympus ORF, Panasonic RW2); <c>null</c> where the picture is a stored preview
+  /// (Fujifilm RAF, Olympus ORF, Panasonic RW2, Phase One IIQ); <c>null</c> where the picture is a stored preview
   /// or came through the generic TIFF path.
   /// </summary>
   public CameraRawSensor? Sensor { get; init; }

@@ -55,6 +55,9 @@ public static class CameraRawReader {
     // Internal APIs require byte[], so materialize once
     var bytes = data.ToArray();
 
+    if (PhaseOneSensorDecoder.Claims(bytes) || PhaseOneSensorDecoder.IsZip(bytes))
+      return PhaseOneSensorDecoder.ReadImage(bytes);
+
     // A maker whose sensor encoding is decoded here is developed from the sensor; the previews are
     // only what is left for the encodings that are not.
     if (_SensorDecoderFor(bytes) is { } decoder) {
@@ -89,6 +92,8 @@ public static class CameraRawReader {
   /// <exception cref="InvalidDataException">The file is truncated or corrupt.</exception>
   public static CameraRawSensor ReadSensor(ReadOnlySpan<byte> data) {
     var bytes = data.ToArray();
+    if (PhaseOneSensorDecoder.Claims(bytes) || PhaseOneSensorDecoder.IsZip(bytes))
+      return PhaseOneSensorDecoder.Decode(bytes);
     return _SensorDecoderFor(bytes) is { } decoder
       ? decoder.Decode(bytes)
       : throw new NotSupportedException("The sensor encoding of this file is not one decoded here.");
@@ -98,6 +103,8 @@ public static class CameraRawReader {
   /// <returns>Null where the file is not one whose sensor encoding is decoded here, or its headers do not hold.</returns>
   internal static ImageInfo? ReadSensorInfo(ReadOnlySpan<byte> data) {
     var bytes = data.ToArray();
+    if (PhaseOneSensorDecoder.Claims(bytes) || PhaseOneSensorDecoder.IsZip(bytes))
+      return PhaseOneFile.ReadImageInfo(bytes);
     if (_SensorDecoderFor(bytes) is not { } decoder)
       return null;
 

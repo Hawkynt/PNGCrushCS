@@ -51,6 +51,13 @@ public sealed class CameraRawSensor {
   /// <summary>DNG's BlackLevelDeltaV: an extra black level per sensor row, or <c>null</c>.</summary>
   public float[]? BlackDeltaRows { get; init; }
 
+  // Phase One supplies two signed black offsets per row and column, selected by the opposite quadrant split.
+  internal short[]? PhaseOneRowBlack { get; init; }
+  internal short[]? PhaseOneColumnBlack { get; init; }
+  internal int PhaseOneSplitRow { get; init; }
+  internal int PhaseOneSplitColumn { get; init; }
+  internal ushort[]? DevelopedSamples { get; init; }
+
   /// <summary>The value a saturated photosite records.</summary>
   public int WhiteLevel { get; init; } = 65535;
 
@@ -124,6 +131,10 @@ public sealed class CameraRawSensor {
       black += columns[x];
     if (this.BlackDeltaRows is { } rows && y < rows.Length)
       black += rows[y];
+    if (this.PhaseOneRowBlack is { } rowBlack && (uint)y < this.Height)
+      black -= rowBlack[2 * y + (x >= this.PhaseOneSplitColumn ? 1 : 0)];
+    if (this.PhaseOneColumnBlack is { } columnBlack && (uint)x < this.Width)
+      black -= columnBlack[2 * x + (y >= this.PhaseOneSplitRow ? 1 : 0)];
     return black;
   }
 

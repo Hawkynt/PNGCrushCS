@@ -1,0 +1,24 @@
+Phase One IIQ private directory, RAW 1/2, L/S/L16 and Sv2 sensor codecs and calibration
+Converted to managed C# from LibRaw and RawSpeed.
+
+LibRaw: Copyright 2019-2026 LibRaw LLC (info@libraw.org).
+LibRaw uses code from dcraw.c, Copyright 1997-2018 Dave Coffin.
+Sources:
+https://github.com/LibRaw/LibRaw/blob/master/src/metadata/mediumformat.cpp
+https://github.com/LibRaw/LibRaw/blob/master/src/decoders/load_mfbacks.cpp
+https://github.com/LibRaw/LibRaw/blob/master/src/decoders/decoders_libraw.cpp
+https://github.com/LibRaw/LibRaw/blob/master/src/utils/phaseone_processing.cpp
+LibRaw offers the GNU Lesser General Public License version 2.1 or CDDL 1.0.
+https://github.com/LibRaw/LibRaw/blob/master/LICENSE.LGPL
+
+RawSpeed: Copyright (C) 2009-2014 Klaus Post, 2014-2015 Pedro Côrte-Real,
+2017-2019 Roman Lebedev, 2019 Robert Bridge.
+Sources:
+https://github.com/darktable-org/rawspeed/blob/develop/src/librawspeed/decoders/IiqDecoder.cpp
+https://github.com/darktable-org/rawspeed/blob/develop/src/librawspeed/decompressors/PhaseOneDecompressor.cpp
+https://github.com/darktable-org/rawspeed/blob/develop/data/cameras.xml
+GNU Lesser General Public License version 2 or (at your option) any later version.
+https://github.com/darktable-org/rawspeed/blob/develop/LICENSE
+
+The converted files are distributed under the repository's LGPL-3.0-or-later.
+No warranty is given. Tag names cross-checked against https://exiftool.org/TagNames/PhaseOne.html.
