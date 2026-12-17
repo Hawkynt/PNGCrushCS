@@ -360,6 +360,33 @@ public sealed class ConversionServiceTests {
     Assert.That(png.ToRgb24(), Is.EqualTo(developed.ToRgb24()));
   }
 
+  [Test]
+  public void ConvertBatch_CasioBayCaptureToPng_DevelopsTheActiveSensorArea() {
+    using var scratch = new ScratchFolder("batch-bay");
+    var source = scratch.Sub("in");
+    var destination = scratch.Sub("out");
+
+    // QV-2000UX: one byte per photosite, with the top two and bottom one rows masked.
+    var data = new byte[1976352];
+    for (var y = 0; y < 1211; ++y)
+      for (var x = 0; x < 1632; ++x)
+        data[y * 1632 + x] = (byte)(18 + (x + y) % 200);
+    var bay = new FileInfo(Path.Combine(source.FullName, "capture.bay"));
+    File.WriteAllBytes(bay.FullName, data);
+
+    var folder = new FolderModel();
+    folder.Open(source);
+    Assert.That(folder.Files.Select(f => f.Name), Does.Contain("capture.bay"));
+    Assert.That(FormatRegistry.SupportedWriteFormats.Select(e => e.Format), Does.Not.Contain(ImageFormat.CasioBay));
+
+    var expected = FileFormat.CasioBay.CasioBayFile.ToRawImage(FileFormat.CasioBay.CasioBayFile.FromSpan(data));
+    var results = ConversionService.ConvertBatch([bay], FormatRegistry.GetEntry(ImageFormat.Png)!, destination, overwrite: true);
+    Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+    var converted = FormatRegistry.Read(destination.GetFiles("*.png").Single())!;
+    Assert.That((converted.Width, converted.Height), Is.EqualTo((1632, 1208)));
+    Assert.That(converted.ToRgb24(), Is.EqualTo(expected.ToRgb24()));
+  }
+
   [TestCase(0, 1, ".png", "picture.01.png")]
   [TestCase(9, 10, ".png", "picture.10.png")]
   [TestCase(0, 100, ".bmp", "picture.001.bmp")]
