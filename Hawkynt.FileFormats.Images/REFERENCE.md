@@ -1800,29 +1800,6 @@ Implements `IEquatable<ArnFile>`, `IImageFormatMetadata<ArnFile>`, `IImageFormat
 | --- | --- | --- |
 | `ToBytes` | `static byte[] ToBytes(ArnFile file)` |  |
 
-### Namespace `FileFormat.Arriraw`
-
-[`ArrirawFile`](#arrirawfile) · [`ArrirawFrame`](#arrirawframe)
-
-#### `ArrirawFile`
-
-A version-3 ARRIRAW still frame with its metadata and packed Bayer photosites. See [SMPTE RDD 30:2014](https://pub.smpte.org/pub/rdd30/rdd30-2014.pdf) and the [format specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/Arriraw/SPEC.md).
-
-Implements `IImageFormatMetadata<ArrirawFile>`, `IImageFormatReader<ArrirawFile>`, `IImageFormatWriter<ArrirawFile>`, `IImageFromRawImage<ArrirawFile>`, `IImageInfoReader<ArrirawFile>`, `IImageToRawImage<ArrirawFile>`.
-
-| Member | Signature | Summary |
-| --- | --- | --- |
-| `Frame` | `ArrirawFrame Frame { get; }` | Original metadata and packed image. |
-| `FromSpan` | `static ArrirawFile FromSpan(ReadOnlySpan<byte> data)` | |
-| `FromRawImage` | `static ArrirawFile FromRawImage(RawImage image)` | Pack native GRBG codes or create a synthetic mosaic. |
-| `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` | Header-only raster information. |
-| `ToBytes` | `static byte[] ToBytes(ArrirawFile file)` | Copy serialized metadata and payload. |
-| `ToRawImage` | `static RawImage ToRawImage(ArrirawFile file)` | Decode original 12-bit codes. |
-
-#### `ArrirawFrame`
-
-Legacy version-3 frame metadata and opaque payload, shared with the video package. Raw header, original image data, optional look curve, dimensions, white-balance factors and temperature, exposure index, tint, color matrix, timing and lens fields are exposed; unrecognized header data remains intact.
-
 ### Namespace `FileFormat.Art`
 
 [`ArtAnimType`](#artanimtype) · [`ArtFile`](#artfile) · [`ArtHeader`](#artheader) · [`ArtReader`](#artreader) · [`ArtTile`](#arttile) · [`ArtWriter`](#artwriter)
