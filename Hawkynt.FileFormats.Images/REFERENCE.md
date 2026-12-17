@@ -6279,7 +6279,7 @@ Implements `IEquatable<CalsFile>`, `IImageFormatMetadata<CalsFile>`, `IImageForm
 
 #### `CameraRawFile`
 
-Implements `IEquatable<CameraRawFile>`, `IImageFormatMetadata<CameraRawFile>`, `IImageFormatReader<CameraRawFile>`, `IImageFormatWriter<CameraRawFile>`, `IImageFromRawImage<CameraRawFile>`, `IImageInfoReader<CameraRawFile>`, `IImageToRawImage<CameraRawFile>`.
+Implements `IEquatable<CameraRawFile>`, `IImageFormatMetadata<CameraRawFile>`, `IImageFormatReader<CameraRawFile>`, `IImageFormatWriter<CameraRawFile>`, `IImageFromRawImage<CameraRawFile>`, `IImageInfoReader<CameraRawFile>`, `IImageToRawImage<CameraRawFile>`, `IMultiImageFileFormat<CameraRawFile>`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
@@ -6290,9 +6290,11 @@ Implements `IEquatable<CameraRawFile>`, `IImageFormatMetadata<CameraRawFile>`, `
 | `Sensor` | `CameraRawSensor Sensor { get; init; }` |  |
 | `Width` | `int Width { get; init; }` |  |
 | `FromRawImage` | `static CameraRawFile FromRawImage(RawImage image)` |  |
+| `ImageCount` | `static int ImageCount(CameraRawFile file)` |  |
 | `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
 | `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` |  |
 | `ToRawImage` | `static RawImage ToRawImage(CameraRawFile file)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(CameraRawFile file, int index)` |  |
 
 #### `CameraRawManufacturer`
 
@@ -6318,6 +6320,7 @@ Implements `IEquatable<CameraRawFile>`, `IImageFormatMetadata<CameraRawFile>`, `
 | `FromSpan` | `static CameraRawFile FromSpan(ReadOnlySpan<byte> data)` |  |
 | `FromStream` | `static CameraRawFile FromStream(Stream stream)` |  |
 | `ReadSensor` | `static CameraRawSensor ReadSensor(ReadOnlySpan<byte> data)` |  |
+| `ReadSensor` | `static CameraRawSensor ReadSensor(ReadOnlySpan<byte> data, int index)` |  |
 
 #### `CameraRawSensor`
 
