@@ -119,6 +119,9 @@ internal sealed class TiffDirectory {
     _ => 0,
   };
 
+  /// <summary>Returns the stored entry without allocating its value array or copying the payload.</summary>
+  internal Entry? GetEntry(ushort tag) => this._entries.TryGetValue(tag, out var entry) ? entry : null;
+
   /// <summary>Whether the directory has the tag.</summary>
   public bool Has(ushort tag) => this._entries.ContainsKey(tag);
 

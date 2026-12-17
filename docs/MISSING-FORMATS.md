@@ -119,7 +119,7 @@ Digital still/cinema camera raw, scanner raw, thermal and light-field captures. 
 | Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
 | GoPro GPR (VC-5 raw) | Image | `.gpr` | read + write | partial | medium | [#598](https://github.com/Hawkynt/PNGCrushCS/issues/598) |
-| Hasselblad / Imacon FFF raw | Image | `.fff` | read + write | missing | medium | [#599](https://github.com/Hawkynt/PNGCrushCS/issues/599) |
+| Hasselblad / Imacon FFF raw | Image | `.fff` | read | partial | medium | [#599](https://github.com/Hawkynt/PNGCrushCS/issues/599) |
 | Nikon NEF High Efficiency (HE / HE*) raw | Image | `.nef` | read + write | missing | medium | [#600](https://github.com/Hawkynt/PNGCrushCS/issues/600) |
 | Phase One IIQ sensor codec (IIQ L/S, L16) and CAP/EIP | Image | `.iiq`, `.cap`, `.eip` | read + write | missing | medium | [#602](https://github.com/Hawkynt/PNGCrushCS/issues/602) |
 | Samsung SRW sensor compressions (v0/v1/v2) | Image | `.srw` | read + write | missing | medium | [#603](https://github.com/Hawkynt/PNGCrushCS/issues/603) |
