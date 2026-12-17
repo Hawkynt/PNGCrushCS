@@ -392,6 +392,7 @@ public sealed class ConversionServiceTests {
     var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "photo" + extension));
     var result = ConversionService.Convert(source, FormatRegistry.GetEntry(targetFormat)!, target, overwrite: true);
     Assert.That(result.Succeeded, Is.True, result.Message);
+    target.Refresh();
     var actual = FormatRegistry.Read(target);
     Assert.That(actual, Is.Not.Null);
     Assert.That((actual!.Width, actual.Height), Is.EqualTo((width, height)));
