@@ -75,13 +75,13 @@ public static class CameraRawReader {
     if (_SensorDecoderFor(bytes) is { } decoder) {
       var sensor = decoder.Decode(bytes);
       var (width, height, rgb) = SensorRenderer.Render(sensor);
-      var header = _MakeAndModel(bytes);
+      var model = decoder.Manufacturer == CameraRawManufacturer.Samsung ? SamsungSensorDecoder.Model(bytes) : _MakeAndModel(bytes).Model;
       return new() {
         Width = width,
         Height = height,
         PixelData = rgb,
         Manufacturer = decoder.Manufacturer,
-        Model = header.Model,
+        Model = model,
         Sensor = sensor,
       };
     }
@@ -157,7 +157,7 @@ public static class CameraRawReader {
 
   /// <summary>Whether one of the sensor decoders claims these bytes.</summary>
   internal static bool ClaimsSensor(ReadOnlySpan<byte> header)
-    => RafSensorDecoder.Claims(header) || OrfSensorDecoder.Claims(header) || Rw2SensorDecoder.Claims(header) || PefSensorDecoder.Claims(header);
+    => RafSensorDecoder.Claims(header) || OrfSensorDecoder.Claims(header) || Rw2SensorDecoder.Claims(header) || PefSensorDecoder.Claims(header) || SamsungSensorDecoder.Claims(header);
 
   /// <summary>The decoder that claims these bytes, or null.</summary>
   private static SensorDecoder? _SensorDecoderFor(byte[] bytes) {
@@ -167,6 +167,9 @@ public static class CameraRawReader {
       return new(CameraRawManufacturer.Olympus, OrfSensorDecoder.ReadHeader, OrfSensorDecoder.Decode);
     if (Rw2SensorDecoder.Claims(bytes))
       return new(CameraRawManufacturer.Panasonic, Rw2SensorDecoder.ReadHeader, Rw2SensorDecoder.Decode);
+
+    if (SamsungSensorDecoder.Claims(bytes))
+      return new(CameraRawManufacturer.Samsung, SamsungSensorDecoder.ReadHeader, SamsungSensorDecoder.Decode);
 
     return null;
   }
