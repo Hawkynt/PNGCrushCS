@@ -1,6 +1,7 @@
 using System;
 using System.Buffers.Binary;
 using System.IO;
+using FileFormat.Core;
 using System.Text;
 
 namespace FileFormat.Arriraw;
@@ -66,8 +67,31 @@ public sealed class ArrirawFrame {
     }
   }
 
+  /// <summary>Green/magenta tint, if stated.</summary>
+  public float? Tint => this._FloatField(84, 12);
+  /// <summary>Red photosite white-balance multiplier, if stated.</summary>
+  public float? WhiteBalanceRedFactor => this._FloatField(84, 16);
+  /// <summary>Green photosite white-balance multiplier, if stated.</summary>
+  public float? WhiteBalanceGreenFactor => this._FloatField(84, 20);
+  /// <summary>Blue photosite white-balance multiplier, if stated.</summary>
+  public float? WhiteBalanceBlueFactor => this._FloatField(84, 24);
+  /// <summary>Row-major 3x4 color matrix, or null if incomplete or unset.</summary>
+  public float[]? ColorMatrix {
+    get {
+      var result = new float[12];
+      for (var i = 0; i < result.Length; ++i) {
+        if (this._FloatField(84, 44 + i * 4) is not { } value)
+          return null;
+        result[i] = value;
+      }
+      return result;
+    }
+  }
+
   /// <summary>Original optional look curve bytes.</summary>
   public ReadOnlyMemory<byte> LookCurve { get; private init; }
+
+  internal byte[] ToBytes() => this._data.ToArray();
 
   internal ReadOnlyMemory<byte> ContainerBytes {
     get {
@@ -88,30 +112,8 @@ public sealed class ArrirawFrame {
     var bytes = data.Span;
     if (bytes.Length < _HEADER_SIZE)
       throw new InvalidDataException("Truncated ARRIRAW header.");
-    if (!Matches(bytes))
-      throw new InvalidDataException("Invalid ARRIRAW signature or byte-order marker.");
-    var isHde = bytes[..4].SequenceEqual("CDXA"u8);
-    if (_U32(bytes, 8) != _HEADER_SIZE)
-      throw new InvalidDataException("ARRIRAW header must be 4096 bytes.");
-    if (_U32(bytes, 12) != 3)
-      throw new NotSupportedException($"ARRIRAW header version {_U32(bytes, 12)} is not supported.");
-    if (_U32(bytes, 16) is < 60 or > 68)
-      throw new InvalidDataException("Invalid ARRIRAW image-information length.");
-    if (_U32(bytes, 28) != 1)
-      throw new NotSupportedException($"ARRIRAW image-information version {_U32(bytes, 28)} is not supported.");
-    if (_U32(bytes, 32) != 1)
-      throw new NotSupportedException($"ARRIRAW data space {_U32(bytes, 32)} is not supported.");
-
-    var width = _U32(bytes, 20);
-    var height = _U32(bytes, 24);
-    var offset = _U32(bytes, 68);
-    var size = _U32(bytes, 72);
-    var pixels = (ulong)width * height;
-    if (width is 0 or > int.MaxValue || height is 0 or > int.MaxValue)
-      throw new InvalidDataException("Invalid ARRIRAW image geometry.");
-    if (!isHde && (pixels % 8 != 0 || pixels / 8 > uint.MaxValue / 12 || pixels / 8 * 12 != size))
-      throw new InvalidDataException("ARRIRAW geometry does not match the packed image size.");
-    if (offset < _HEADER_SIZE || size == 0 || (ulong)offset + size > (ulong)bytes.Length)
+    var (width, height, offset, size, isHde) = _ReadImageHeader(bytes);
+    if ((ulong)offset + size > (ulong)bytes.Length)
       throw new InvalidDataException("ARRIRAW image extends outside the file.");
     if (isHde)
       ArrirawHdeFrameBounds.Validate(bytes.Slice((int)offset, (int)size), width, height);
@@ -135,6 +137,48 @@ public sealed class ArrirawFrame {
     return new(data, (int)width, (int)height, (int)offset, (int)size, isHde) { LookCurve = curve };
   }
 
+  internal static ImageInfo? ReadAriInfo(ReadOnlySpan<byte> header) {
+    if (header.Length < 76 || !header.StartsWith("ARRI"u8))
+      return null;
+    try {
+      var (width, height, _, _, _) = _ReadImageHeader(header);
+      return new((int)width, (int)height, 12, "GRBG CFA", "Packed uncompressed");
+    } catch (InvalidDataException) {
+      return null;
+    } catch (NotSupportedException) {
+      return null;
+    }
+  }
+
+  private static (uint Width, uint Height, uint Offset, uint Size, bool IsHde) _ReadImageHeader(ReadOnlySpan<byte> bytes) {
+    if (bytes.Length < 76 || !Matches(bytes))
+      throw new InvalidDataException("Invalid ARRIRAW signature or byte-order marker.");
+    var isHde = bytes[..4].SequenceEqual("CDXA"u8);
+    if (_U32(bytes, 8) != _HEADER_SIZE)
+      throw new InvalidDataException("ARRIRAW header must be 4096 bytes.");
+    if (_U32(bytes, 12) != 3)
+      throw new NotSupportedException($"ARRIRAW header version {_U32(bytes, 12)} is not supported.");
+    if (_U32(bytes, 16) is < 60 or > 68)
+      throw new InvalidDataException("Invalid ARRIRAW image-information length.");
+    if (_U32(bytes, 28) != 1)
+      throw new NotSupportedException($"ARRIRAW image-information version {_U32(bytes, 28)} is not supported.");
+    if (_U32(bytes, 32) != 1)
+      throw new NotSupportedException($"ARRIRAW data space {_U32(bytes, 32)} is not supported.");
+
+    var width = _U32(bytes, 20);
+    var height = _U32(bytes, 24);
+    var offset = _U32(bytes, 68);
+    var size = _U32(bytes, 72);
+    var pixels = (ulong)width * height;
+    if (width == 0 || height == 0 || pixels > (ulong)Array.MaxLength / 2)
+      throw new InvalidDataException("Invalid or oversized ARRIRAW image geometry.");
+    if (!isHde && (pixels % 8 != 0 || pixels / 8 * 12 != size))
+      throw new InvalidDataException("ARRIRAW geometry does not match the packed image size.");
+    if (offset < _HEADER_SIZE || size == 0 || (ulong)offset + size > (ulong)Array.MaxLength)
+      throw new InvalidDataException("ARRIRAW image interval is invalid or too large.");
+    return (width, height, offset, size, isHde);
+  }
+
   private static void _CheckSubheader(ReadOnlySpan<byte> bytes, int start, uint capacity) {
     var length = _U32(bytes, start);
     if (length != 0 && length != uint.MaxValue && (length < 4 || length > capacity))
@@ -149,6 +193,9 @@ public sealed class ArrirawFrame {
     var value = _U32(bytes, start + offset);
     return value == uint.MaxValue && !allowMaximum ? null : value;
   }
+
+  private float? _FloatField(int start, int offset)
+    => this._Field(start, offset) is { } bits && BitConverter.UInt32BitsToSingle(bits) is var value && float.IsFinite(value) ? value : null;
 
   private static uint _U32(ReadOnlySpan<byte> bytes, int offset)
     => BinaryPrimitives.ReadUInt32LittleEndian(bytes[offset..]);

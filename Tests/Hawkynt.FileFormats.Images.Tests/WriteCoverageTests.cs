@@ -173,6 +173,8 @@ public sealed class WriteCoverageTests {
         }
 
         try {
+          if (read.Format == PixelFormat.Cfa16)
+            read = FileFormat.Dng.DngFile.ToRawImage(FileFormat.Dng.DngFile.FromRawImage(read));
           if (read.Format != PixelFormat.Rgba32)
             PixelConverter.Convert(read, PixelFormat.Rgba32);
         } catch (Exception failure) {
