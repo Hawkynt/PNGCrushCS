@@ -184,7 +184,7 @@ Implements `IVideoContainerWriter<ApvVideoWriter>`, `IVideoFormatMetadata<ApvVid
 
 ### Namespace `FileFormat.Arriraw`
 
-[`ArrirawCameraMetadata`](#arrirawcamerametadata) · [`ArrirawCameraPosition`](#arrirawcameraposition) · [`ArrirawCameraState`](#arrirawcamerastate) · [`ArrirawContainer`](#arrirawcontainer) · [`ArrirawFrame`](#arrirawframe) · [`ArrirawFrameCapture`](#arrirawframecapture) · [`ArrirawLensConfiguration`](#arrirawlensconfiguration)
+[`ArrirawCameraMetadata`](#arrirawcamerametadata) · [`ArrirawCameraPosition`](#arrirawcameraposition) · [`ArrirawCameraState`](#arrirawcamerastate) · [`ArrirawContainer`](#arrirawcontainer) · [`ArrirawFrameCapture`](#arrirawframecapture) · [`ArrirawLensConfiguration`](#arrirawlensconfiguration)
 
 #### `ArrirawCameraMetadata`
 
@@ -247,31 +247,6 @@ Implements `IVideoContainerReader<ArrirawContainer>`, `IVideoFormatMetadata<Arri
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(ArrirawContainer container)` | Enumerate independently coded pictures without unpacking their photosites. |
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(ArrirawContainer container, int streamIndex)` | Enumerate packets for the selected stream. |
 | `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(ArrirawContainer container)` | Describe the single ARRIRAW picture stream. |
-
-#### `ArrirawFrame`
-
-A legacy version-3 ARRIRAW or bounded direct-HDE frame, with original metadata and opaque image payload.
-
-| Member | Signature | Summary |
-| --- | --- | --- |
-| `ExposureIndex` | `uint? ExposureIndex { get; }` | Camera exposure index, if stated. |
-| `FocalLengthMicrometers` | `uint? FocalLengthMicrometers { get; }` | Lens focal length in micrometers, if stated. |
-| `FocusDistance` | `uint? FocusDistance { get; }` | Lens focus distance; `MaxValue` means infinity, null means unknown. |
-| `FocusUnit` | `uint? FocusUnit { get; }` | Lens focus distance unit, if stated. |
-| `Header` | `ReadOnlyMemory<byte> Header { get; }` | Original 4096-byte header, including unrecognized metadata. |
-| `Height` | `int Height { get; }` | Stored image height in photosites. |
-| `ImageData` | `ReadOnlyMemory<byte> ImageData { get; }` | Opaque packed photosites or HDE bitstream, without the header or look curve. |
-| `IsHde` | `bool IsHde { get; }` | Whether the frame carries a direct HDE bitstream rather than packed photosites. |
-| `LensModel` | `string LensModel { get; }` | Lens model as recorded by the camera, if stated. |
-| `LookCurve` | `ReadOnlyMemory<byte> LookCurve { get; }` | Original optional look curve bytes. |
-| `MasterTimecodeBase` | `uint? MasterTimecodeBase { get; }` | Original master timecode base field, if stated. |
-| `MasterTimecodeDropFrame` | `uint? MasterTimecodeDropFrame { get; }` | Original master timecode drop-frame field, if stated. |
-| `MasterTimecodeFrameCounter` | `uint? MasterTimecodeFrameCounter { get; }` | Master timecode frame counter, if stated. |
-| `MasterTimecode` | `uint? MasterTimecode { get; }` | Original packed master timecode word, if stated. |
-| `ProjectFramesPerSecondMilli` | `uint? ProjectFramesPerSecondMilli { get; }` | Project frame rate in thousandths of a frame per second, if stated. |
-| `SensorFramesPerSecondMilli` | `uint? SensorFramesPerSecondMilli { get; }` | Sensor frame rate in thousandths of a frame per second, if stated. |
-| `WhiteBalanceKelvin` | `uint? WhiteBalanceKelvin { get; }` | White-balance color temperature, in kelvin, if stated. |
-| `Width` | `int Width { get; }` | Stored image width in photosites. |
 
 #### `ArrirawFrameCapture`
 
