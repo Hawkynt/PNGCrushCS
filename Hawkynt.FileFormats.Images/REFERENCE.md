@@ -6563,6 +6563,50 @@ Implements `IEquatable<CartesMichelinFile>`, `IImageFormatMetadata<CartesMicheli
 | --- | --- | --- |
 | `ToBytes` | `static byte[] ToBytes(CartesMichelinFile file)` |  |
 
+<<<<<<< HEAD
+||||||| parent of 1cc87a865 (* Regenerate the Images API reference)
+### Namespace `FileFormat.CasioBay`
+
+[`CasioBayFile`](#casiobayfile)
+
+#### `CasioBayFile`
+
+A headerless Casio Bayer sensor capture, identified by its exact byte count.
+
+Implements `IEquatable<CasioBayFile>`, `IImageFormatMetadata<CasioBayFile>`, `IImageFormatReader<CasioBayFile>`, `IImageInfoReader<CasioBayFile>`, `IImageToRawImage<CasioBayFile>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Height` | `int Height { get; }` |  |
+| `Model` | `string Model { get; init; }` | Camera model inferred from file length. |
+| `Sensor` | `CameraRawSensor Sensor { get; init; }` | The full stored mosaic, including the masked margins. |
+| `Width` | `int Width { get; }` |  |
+| `FromSpan` | `static CasioBayFile FromSpan(ReadOnlySpan<byte> data)` | Unpacks every photosite at its native precision, without scaling or demosaicing. |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` | Only a complete input at a known byte count can be recognized. |
+| `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(CasioBayFile file)` | Develops the active sensor rectangle using the shared Bayer renderer. |
+
+=======
+### Namespace `FileFormat.CasioBay`
+
+[`CasioBayFile`](#casiobayfile)
+
+#### `CasioBayFile`
+
+Implements `IEquatable<CasioBayFile>`, `IImageFormatMetadata<CasioBayFile>`, `IImageFormatReader<CasioBayFile>`, `IImageInfoReader<CasioBayFile>`, `IImageToRawImage<CasioBayFile>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Height` | `int Height { get; }` |  |
+| `Model` | `string Model { get; init; }` |  |
+| `Sensor` | `CameraRawSensor Sensor { get; init; }` |  |
+| `Width` | `int Width { get; }` |  |
+| `FromSpan` | `static CasioBayFile FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(CasioBayFile file)` |  |
+
+>>>>>>> 1cc87a865 (* Regenerate the Images API reference)
 ### Namespace `FileFormat.CasioQv`
 
 [`CasioQvFile`](#casioqvfile) · [`CasioQvReader`](#casioqvreader) · [`CasioQvWriter`](#casioqvwriter)
