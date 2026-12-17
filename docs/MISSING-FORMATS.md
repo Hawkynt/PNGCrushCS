@@ -37,19 +37,19 @@ issue quotes the recorded blocker and the route around it.
 | [Geospatial & remote sensing](#geospatial--remote-sensing) | [#515](https://github.com/Hawkynt/PNGCrushCS/issues/515) | 82 | 0 | 0 | 0 | 82 |
 | [Medical & scientific imaging](#medical--scientific-imaging) | [#516](https://github.com/Hawkynt/PNGCrushCS/issues/516) | 42 | 0 | 0 | 0 | 42 |
 | [GPU textures & game assets](#gpu-textures--game-assets) | [#517](https://github.com/Hawkynt/PNGCrushCS/issues/517) | 36 | 0 | 0 | 0 | 36 |
-| [Retro computer & legacy platforms](#retro-computer--legacy-platforms) | [#518](https://github.com/Hawkynt/PNGCrushCS/issues/518) | 95 | 0 | 0 | 0 | 95 |
+| [Retro computer & legacy platforms](#retro-computer--legacy-platforms) | [#518](https://github.com/Hawkynt/PNGCrushCS/issues/518) | 86 | 0 | 0 | 0 | 86 |
 | [Vector, document & print](#vector-document--print) | [#519](https://github.com/Hawkynt/PNGCrushCS/issues/519) | 89 | 0 | 0 | 0 | 89 |
 | [Fonts, text-mode & teletext](#fonts-text-mode--teletext) | [#520](https://github.com/Hawkynt/PNGCrushCS/issues/520) | 60 | 0 | 0 | 0 | 60 |
 | [Editor & application native](#editor--application-native) | [#521](https://github.com/Hawkynt/PNGCrushCS/issues/521) | 49 | 0 | 0 | 0 | 49 |
 | [Embroidery & industrial](#embroidery--industrial) | [#522](https://github.com/Hawkynt/PNGCrushCS/issues/522) | 19 | 0 | 0 | 0 | 19 |
 | [Standard & broadcast video](#standard--broadcast-video) | [#523](https://github.com/Hawkynt/PNGCrushCS/issues/523) | 0 | 31 | 13 | 0 | 44 |
-| [Game & multimedia-title video](#game--multimedia-title-video) | [#524](https://github.com/Hawkynt/PNGCrushCS/issues/524) | 0 | 31 | 174 | 1 | 206 |
-| [Legacy PC & capture-card video](#legacy-pc--capture-card-video) | [#525](https://github.com/Hawkynt/PNGCrushCS/issues/525) | 0 | 27 | 9 | 0 | 36 |
+| [Game & multimedia-title video](#game--multimedia-title-video) | [#524](https://github.com/Hawkynt/PNGCrushCS/issues/524) | 0 | 30 | 170 | 1 | 201 |
+| [Legacy PC & capture-card video](#legacy-pc--capture-card-video) | [#525](https://github.com/Hawkynt/PNGCrushCS/issues/525) | 0 | 25 | 8 | 0 | 33 |
 | [Screen-capture video](#screen-capture-video) | [#526](https://github.com/Hawkynt/PNGCrushCS/issues/526) | 0 | 3 | 0 | 1 | 4 |
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 7 | 0 | 0 | 7 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 6 | 6 | 0 | 12 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 1 | 0 | 1 |
-| **All** | | **544** | **105** | **203** | **2** | **854** |
+| **All** | | **535** | **102** | **198** | **2** | **837** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -331,7 +331,6 @@ GPU/console texture containers, game sprites and engine assets. Tracked in [#517
 | AMI BIOS logo (GRFX) | Image | `.grfx`, `.grf` | read + write | missing | low | [#786](https://github.com/Hawkynt/PNGCrushCS/issues/786) |
 | AMOS Picture Packer (stand-alone .bin) | Image | `.bin` | read + write | missing | low | [#787](https://github.com/Hawkynt/PNGCrushCS/issues/787) |
 | AniST (Atari ST animation) | Image | `.scr`, `.str` | read + write | missing | low | [#788](https://github.com/Hawkynt/PNGCrushCS/issues/788) |
-| Apple volume label image | Image |  | read + write | missing | low | [#789](https://github.com/Hawkynt/PNGCrushCS/issues/789) |
 | Arabesque bitmap | Image | `.abm`, `.puf` | read + write | missing | low | [#790](https://github.com/Hawkynt/PNGCrushCS/issues/790) |
 | Atari 8-bit ART variants (Artist by David Eaton, Ascii-Art Editor, mono ART) | Image | `.art` | read + write | missing | low | [#791](https://github.com/Hawkynt/PNGCrushCS/issues/791) |
 | Atari 8-bit KFX | Image | `.kfx` | read + write | missing | low | [#792](https://github.com/Hawkynt/PNGCrushCS/issues/792) |
@@ -347,16 +346,13 @@ GPU/console texture containers, game sprites and engine assets. Tracked in [#517
 | Continuous Edge Graphic (Edsun CEG) | Image | `.ceg` | read + write | missing | low | [#802](https://github.com/Hawkynt/PNGCrushCS/issues/802) |
 | DataShow graphic, screen and sprite | Image | `.gra`, `.scr`, `.spr` | read + write | missing | low | [#803](https://github.com/Hawkynt/PNGCrushCS/issues/803) |
 | DaVinci (NEC PC-88 .img) | Image | `.img` | read + write | missing | low | [#804](https://github.com/Hawkynt/PNGCrushCS/issues/804) |
-| DeskMate Paint (PNT) | Image | `.pnt` | read + write | missing | low | [#805](https://github.com/Hawkynt/PNGCrushCS/issues/805) |
 | Draw256 VGA picture | Image | `.vga` | read + write | missing | low | [#806](https://github.com/Hawkynt/PNGCrushCS/issues/806) |
-| DXP image | Image | `.dxp` | read + write | missing | low | [#807](https://github.com/Hawkynt/PNGCrushCS/issues/807) |
 | Dynamic Publisher (MSX2) font and screen | Image | `.fnt`, `.pct` | read + write | missing | low | [#808](https://github.com/Hawkynt/PNGCrushCS/issues/808) |
 | eLeMeNt ZX graphics (HGFX Low/High/HAM/Ultra, HiResColor, HiResindeXedColor, KeyLayer) | Image | `.hgl`, `.hgh`, `.ham`, `.shr`, `.hgs`, `.hkl` | read + write | missing | low | [#809](https://github.com/Hawkynt/PNGCrushCS/issues/809) |
 | Envision / EnvisionPC (Atari 8-bit .map) | Image | `.map` | read + write | missing | low | [#810](https://github.com/Hawkynt/PNGCrushCS/issues/810) |
 | EPOC/Psion Sketch | Image |  | read + write | missing | low | [#811](https://github.com/Hawkynt/PNGCrushCS/issues/811) |
 | Flogiciels image (CPT, LCR) | Image | `.cpt`, `.lcr` | read + write | missing | low | [#812](https://github.com/Hawkynt/PNGCrushCS/issues/812) |
 | FM Towns HEL animation | Image | `.hel` | read + write | missing | low | [#813](https://github.com/Hawkynt/PNGCrushCS/issues/813) |
-| Funny Paint (Atari Falcon .fun) | Image | `.fun` | read + write | missing | low | [#814](https://github.com/Hawkynt/PNGCrushCS/issues/814) |
 | Garmin vehicle image (SRF) | Image | `.srf` | read + write | missing | low | [#815](https://github.com/Hawkynt/PNGCrushCS/issues/815) |
 | GEM-View Dither (.dit) | Image | `.dit` | read + write | missing | low | [#816](https://github.com/Hawkynt/PNGCrushCS/issues/816) |
 | Genus Graphics Library GX1/GX2 | Image | `.gx1`, `.gx2` | read + write | missing | low | [#817](https://github.com/Hawkynt/PNGCrushCS/issues/817) |
@@ -378,7 +374,6 @@ GPU/console texture containers, game sprites and engine assets. Tracked in [#517
 | Jeff's Image Format (JIF) | Image | `.jif` | read + write | missing | low | [#833](https://github.com/Hawkynt/PNGCrushCS/issues/833) |
 | Jing Tao pic (SSL) | Image | `.ssl` | read + write | missing | low | [#834](https://github.com/Hawkynt/PNGCrushCS/issues/834) |
 | KYG (Kyss) | Image | `.kyg` | read + write | missing | low | [#835](https://github.com/Hawkynt/PNGCrushCS/issues/835) |
-| Lotus Manuscript graphics (.bit, .rle) | Image | `.bit`, `.rle` | read + write | missing | low | [#837](https://github.com/Hawkynt/PNGCrushCS/issues/837) |
 | Lumena CEL and PIX/BPX | Image | `.cel`, `.pix`, `.bpx` | read + write | missing | low | [#838](https://github.com/Hawkynt/PNGCrushCS/issues/838) |
 | Marco (Macro) Pixel Editor (Atari 8-bit CPI) | Image | `.cpi` | read + write | missing | low | [#840](https://github.com/Hawkynt/PNGCrushCS/issues/840) |
 | MIF (MAXpaint) | Image | `.mif` | read + write | missing | low | [#841](https://github.com/Hawkynt/PNGCrushCS/issues/841) |
@@ -388,7 +383,6 @@ GPU/console texture containers, game sprites and engine assets. Tracked in [#517
 | NCSA Telnet Interactive Color Raster (ICR) | Image | `.icr` | read + write | missing | low | [#845](https://github.com/Hawkynt/PNGCrushCS/issues/845) |
 | NETPIC (Jim Tucker) | Image | `.npx`, `.com` | read + write | missing | low | [#846](https://github.com/Hawkynt/PNGCrushCS/issues/846) |
 | NIFF (xloadimage native format) | Image | `.niff` | read + write | missing | low | [#847](https://github.com/Hawkynt/PNGCrushCS/issues/847) |
-| Nokia Startup Logo (NSL) | Image | `.nsl` | read + write | missing | low | [#848](https://github.com/Hawkynt/PNGCrushCS/issues/848) |
 | NPZ (Npic) | Image | `.npz` | read + write | missing | low | [#849](https://github.com/Hawkynt/PNGCrushCS/issues/849) |
 | OS/2 boot logo (LGO) | Image | `.lgo`, `.bgo` | read + write | missing | low | [#850](https://github.com/Hawkynt/PNGCrushCS/issues/850) |
 | Palm Diddle / DiddleBug sketch | Image | `.pdb` | read + write | missing | low | [#851](https://github.com/Hawkynt/PNGCrushCS/issues/851) |
@@ -418,9 +412,6 @@ GPU/console texture containers, game sprites and engine assets. Tracked in [#517
 | WGT Block and Sprite files | Image |  | read + write | missing | low | [#878](https://github.com/Hawkynt/PNGCrushCS/issues/878) |
 | Windows device-dependent bitmap (DDB) | Image |  | read + write | missing | low | [#879](https://github.com/Hawkynt/PNGCrushCS/issues/879) |
 | WOBA (HyperCard card/background bitmap) | Image |  | read + write | missing | low | [#880](https://github.com/Hawkynt/PNGCrushCS/issues/880) |
-| Xerox Doodle brush | Image | `.brush` | read + write | missing | low | [#881](https://github.com/Hawkynt/PNGCrushCS/issues/881) |
-| Young Picasso (YP) | Image | `.yp` | read + write | missing | low | [#882](https://github.com/Hawkynt/PNGCrushCS/issues/882) |
-| ZXPaintyONE v2.0 RAW (ZX81) | Image | `.raw` | read + write | missing | low | [#885](https://github.com/Hawkynt/PNGCrushCS/issues/885) |
 
 ## Vector, document & print
 
@@ -726,7 +717,6 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | --- | --- | --- | --- | --- | --- | --- |
 | Bink Video (Bink 1) | Codec | `.bik` | decode + encode | missing | medium | [#1161](https://github.com/Hawkynt/PNGCrushCS/issues/1161) |
 | Bink Video 2 | Codec | `KB2a`, `KB2b`, `KB2c` | decode + encode | missing | medium | [#1162](https://github.com/Hawkynt/PNGCrushCS/issues/1162) |
-| CD+G karaoke graphics | Codec | `.cdg` | decode + encode | missing | medium | [#1163](https://github.com/Hawkynt/PNGCrushCS/issues/1163) |
 | Sony PlayStation MDEC | Codec | `.str` | decode + encode | missing | medium | [#1166](https://github.com/Hawkynt/PNGCrushCS/issues/1166) |
 | RAD Bink / Bink 2 container | Container | `.bik`, `.bk2` | demux + mux | missing | medium | [#1164](https://github.com/Hawkynt/PNGCrushCS/issues/1164) |
 | Smacker Video encoder | Encoder | `SMK2`, `SMK4` | encode | decoder only | medium | [#1165](https://github.com/Hawkynt/PNGCrushCS/issues/1165) |
@@ -802,11 +792,8 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Data East Sega CD FMV (Road Avenger, Cobra Command, Revenge of the Ninja) | Container | `.bin` | demux + mux | missing | low | [#1232](https://github.com/Hawkynt/PNGCrushCS/issues/1232) |
 | Defcon 5 VID | Container | `defcon5` | demux + mux | missing | low | [#1234](https://github.com/Hawkynt/PNGCrushCS/issues/1234) |
 | Digital Integration Q3 (Hind) | Container | `.q3` | demux + mux | partial — provisional packet framing and remux; oracle and viewer not verified | low | [#1239](https://github.com/Hawkynt/PNGCrushCS/issues/1239) |
-| Digital Pictures SGA | Container | `.sga` | demux + mux | partial (classic/sectorless/indexed media; nested wrappers and oracle pending) | low | [#1240](https://github.com/Hawkynt/PNGCrushCS/issues/1240) |
 | Disney's Hercules ETV | Container | `.etv` | demux + mux | partial | low | [#1245](https://github.com/Hawkynt/PNGCrushCS/issues/1245) |
 | Dorling Kindersley animation | Container | `.ani` | demux + mux | partial (read-only demux; playback and oracle pending) | low | [#1246](https://github.com/Hawkynt/PNGCrushCS/issues/1246) |
-| DPEG (Bloodwings: Pumpkinhead's Revenge) | Container | `.dpg` | demux + mux | missing | low | [#1247](https://github.com/Hawkynt/PNGCrushCS/issues/1247) |
-| Ecco the Dolphin LMS | Container | `.lms` | demux + mux | missing | low | [#1250](https://github.com/Hawkynt/PNGCrushCS/issues/1250) |
 | Elige Tu Muerte FX | Container | `.mov` | demux + mux | missing | low | [#1257](https://github.com/Hawkynt/PNGCrushCS/issues/1257) |
 | EVA animation (T. Yamamoto) | Container | `.eva` | demux (read-only) | partial | low | [#1259](https://github.com/Hawkynt/PNGCrushCS/issues/1259) |
 | Event Horizons MOV (CGA) | Container | `.mov` | demux + mux | missing | low | [#1260](https://github.com/Hawkynt/PNGCrushCS/issues/1260) |
@@ -818,7 +805,6 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Game-specific FLIC variants (Alien Virus ANI, Bureau 13, Hammer of the Gods C13, Stargunner PGBP, Origin FORM/FLIC, Conquest Earth FLH) | Container | `.ani`, `.c13`, `.flc`, `.dat`, `.flh` | demux + mux | missing | low | [#1269](https://github.com/Hawkynt/PNGCrushCS/issues/1269) |
 | Golem intro XFL | Container | `.xfl` | demux + mux | missing | low | [#1271](https://github.com/Hawkynt/PNGCrushCS/issues/1271) |
 | Gremlin Digital Video | Container | `.gdv` | demux + mux | missing | low | [#1273](https://github.com/Hawkynt/PNGCrushCS/issues/1273) |
-| GTE Vantage animation (GAV) | Container | `.gav` | demux + mux | missing | low | [#1275](https://github.com/Hawkynt/PNGCrushCS/issues/1275) |
 | Gunmetal SBV | Container | `.sbv` | demux + mux | missing | low | [#1276](https://github.com/Hawkynt/PNGCrushCS/issues/1276) |
 | Guts'n'Garters animation (.15 / .ani) | Container | `.15`, `.ani` | demux + mux | missing | low | [#1277](https://github.com/Hawkynt/PNGCrushCS/issues/1277) |
 | Harrow Media VDO (The Fuel Run) | Container | `.vdo` | RLE decode, oracle, viewer | partial | low | [#1278](https://github.com/Hawkynt/PNGCrushCS/issues/1278) |
@@ -957,11 +943,9 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Radius Studio Video (PGVV) | Codec | `PGVV` | decode + encode | partial; vendor verification and variants pending | low | [#1482](https://github.com/Hawkynt/PNGCrushCS/issues/1482) |
 | Softimage AVI Reference Codec (SIRF) | Codec | `SIRF` | decode + encode | missing | low | [#1490](https://github.com/Hawkynt/PNGCrushCS/issues/1490) |
 | Strathclyde Compression Transform (SCT4) | Codec | `SCT4` | decode + encode | missing | low | [#1491](https://github.com/Hawkynt/PNGCrushCS/issues/1491) |
-| Sunplus JPEG (SP5X) | Codec | `.avi` | decode + encode | partial | low | [#1492](https://github.com/Hawkynt/PNGCrushCS/issues/1492) |
 | VDOWave (VDOM/VDOW) | Codec | `VDOM`, `VDOW` | decode + encode | missing | low | [#1495](https://github.com/Hawkynt/PNGCrushCS/issues/1495) |
 | VGM Video / VideoGramPiX (VGMV, VTLP, VGPX) | Codec | `VGMV`, `VTLP`, `VGPX` | decode + encode | missing | low | [#1497](https://github.com/Hawkynt/PNGCrushCS/issues/1497) |
 | Vianet LSVX / LSVM | Codec | `LSVX`, `LSVM` | decode + encode | missing | low | [#1498](https://github.com/Hawkynt/PNGCrushCS/issues/1498) |
-| ViewQuest VQC | Codec | `.avi` | decode + encode | partial | low | [#1500](https://github.com/Hawkynt/PNGCrushCS/issues/1500) |
 | ViVD | Codec | `ViVD` | decode + encode | missing | low | [#1501](https://github.com/Hawkynt/PNGCrushCS/issues/1501) |
 | VSS Codec Light (VSSV) | Codec | `VSSV` | decode + encode | missing | low | [#1503](https://github.com/Hawkynt/PNGCrushCS/issues/1503) |
 | VSS Wavelet Video Codec (VSSW) | Codec | `VSSW` | decode + encode | missing | low | [#1504](https://github.com/Hawkynt/PNGCrushCS/issues/1504) |
@@ -972,7 +956,6 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Silicon Graphics Movie (MV) | Container | `.mv`, `.mov` | demux + mux | partial | low | [#1489](https://github.com/Hawkynt/PNGCrushCS/issues/1489) |
 | VGM / XVD (VideoGram) | Container | `.vgm`, `.vg2`, `.xvd` | demux + mux | partial: documented demux, oracle/index unverified | low | [#1496](https://github.com/Hawkynt/PNGCrushCS/issues/1496) |
 | Vodei multimedia container | Container | `.avi` | demux + mux | missing | low | [#1502](https://github.com/Hawkynt/PNGCrushCS/issues/1502) |
-| Windows Television (WTV) | Container | `.wtv` | demux + mux | partial | low | [#1505](https://github.com/Hawkynt/PNGCrushCS/issues/1505) |
 
 ## Screen-capture video
 
