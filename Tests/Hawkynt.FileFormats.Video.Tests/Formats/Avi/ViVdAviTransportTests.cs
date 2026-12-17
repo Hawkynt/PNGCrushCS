@@ -1,13 +1,17 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using FileFormat.Codecs;
 using FileFormat.Core;
 using Hawkynt.FileFormats.Video;
 
 namespace FileFormat.Avi.Tests;
 
 /// <summary>
-/// ViVD transport and the current named codec refusal, as specified in codec-investigations.md.
-/// The packet bytes are synthetic opaque data, not valid ViVD bitstreams or oracle vectors.
+/// ViVD transport, the WMV2 mapping of its <c>GXVE</c> tag and the named refusals that remain, as
+/// specified in codec-investigations.md. The transport packets are synthetic opaque data; the mapping
+/// test uses this package's WMV2 encoder, and the real film is compared by the opt-in test in
+/// <c>Wmv2VideoCodecTests</c>.
 /// </summary>
 [TestFixture]
 public sealed class ViVdAviTransportTests {
@@ -59,8 +63,6 @@ public sealed class ViVdAviTransportTests {
   }
 
   [TestCase("ViVD")]
-  [TestCase("GXVE")]
-  [TestCase("gxve")]
   [TestCase("ViVX")]
   [Category("Unit")]
   public void GivenUnimplementedTag_WhenPixelsAreRequested_ThenRegistryRefusesByName(string fourCC) {
@@ -75,5 +77,41 @@ public sealed class ViVdAviTransportTests {
       Assert.That(Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.CreateEncoder(stream))!.Message,
         Does.Contain(fourCC));
     });
+  }
+
+  [TestCase("GXVE")]
+  [TestCase("gxve")]
+  [Category("Unit")]
+  public void GivenGxveAvi_WhenDecoded_ThenItIsReadAsWmv2AndNotWritten(string fourCC) {
+    const int width = 64, height = 48;
+    var encoder = Wmv2VideoEncoder.Create(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = Wmv2VideoEncoder.Codec, Width = width, Height = height,
+      Handler = Wmv2VideoEncoder.Codec, TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
+    });
+    var wmv2 = encoder.DescribeStream();
+    var payloads = new List<byte[]>();
+    for (var i = 0; i < 4; ++i) {
+      var picture = new RawImage { Width = width, Height = height, Format = PixelFormat.Rgb24, PixelData = new byte[width * height * 3] };
+      for (var p = 0; p < picture.PixelData.Length; ++p)
+        picture.PixelData[p] = (byte)(p * 7 + i * 13);
+      Assert.That(encoder.TryEncode(picture, i, out var packet), Is.True);
+      payloads.Add(packet.Data.ToArray());
+    }
+
+    var file = AviTestContainer.Build(fourCC, width, height, 24, payloads.ToArray(), Wmv2VideoDecoder.ExtensionOf(wmv2).ToArray());
+    var container = AviContainer.FromBytes(file);
+    var stream = AviContainer.Streams(container).Single();
+    var gxve = VideoFormatRegistry.CreateDecoder(stream);
+    var reference = Wmv2VideoDecoder.Create(wmv2);
+
+    Assert.Multiple(() => {
+      Assert.That(gxve, Is.InstanceOf<Wmv2VideoDecoder>());
+      Assert.That(VideoFormatRegistry.CanEncode(stream), Is.False, "no ViVD2.dll check of a written file exists");
+    });
+    foreach (var packet in AviContainer.ReadPackets(container)) {
+      Assert.That(gxve.TryDecode(packet, out var ours), Is.True);
+      Assert.That(reference.TryDecode(packet, out var expected), Is.True);
+      Assert.That(ours.PixelData, Is.EqualTo(expected.PixelData));
+    }
   }
 }
