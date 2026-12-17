@@ -6281,8 +6281,6 @@ Implements `IEquatable<CalsFile>`, `IImageFormatMetadata<CalsFile>`, `IImageForm
 
 Implements `IEquatable<CameraRawFile>`, `IImageFormatMetadata<CameraRawFile>`, `IImageFormatReader<CameraRawFile>`, `IImageFormatWriter<CameraRawFile>`, `IImageFromRawImage<CameraRawFile>`, `IImageInfoReader<CameraRawFile>`, `IImageToRawImage<CameraRawFile>`, `IMultiImageFileFormat<CameraRawFile>`.
 
-Pentax PEF/PTX: TIFF compression 65535, default or MakerNote 0x0220 Huffman table, 12/14-bit sensor samples and four pixel-shift exposure IFDs. See [the format specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/CameraRaw/Pentax/SPEC.md) for structure and provenance. Sensor writing is out of scope.
-
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `Height` | `int Height { get; init; }` |  |
@@ -6295,8 +6293,8 @@ Pentax PEF/PTX: TIFF compression 65535, default or MakerNote 0x0220 Huffman tabl
 | `ImageCount` | `static int ImageCount(CameraRawFile file)` |  |
 | `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
 | `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` |  |
-| `ToRawImage` | `static RawImage ToRawImage(CameraRawFile file, int index)` |  |
 | `ToRawImage` | `static RawImage ToRawImage(CameraRawFile file)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(CameraRawFile file, int index)` |  |
 
 #### `CameraRawManufacturer`
 
