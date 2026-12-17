@@ -17,7 +17,7 @@ public sealed class PentaxSensorTests {
   private static readonly byte[] _ModernStream = [235, 184, 59, 169, 139, 5, 251, 56, 142, 255, 255, 89, 2, 33, 88, 49, 25, 26, 200, 160];
   private static readonly ushort[] _ModernSamples = [12000, 15000, 10000, 5000, 16383, 10, 11999, 14999, 10001, 5001, 16380, 20];
 
-  private static byte[] _Note(bool little, bool corrupt = false) {
+  private static byte[] _Note(bool little, bool corrupt = false, bool aoc = false) {
     // PENTAX note: offsets are relative to the note.
     var note = new byte[10 + 2 + 12 + 4 + 14 + 15 * 3];
     "PENTAX"u8.CopyTo(note);
@@ -40,15 +40,20 @@ public sealed class PentaxSensorTests {
       U16(42 + i * 2, (ushort)((corrupt && i == 1 ? 0 : i) << 8));
       note[72 + i] = 4;
     }
-    return note;
+    if (!aoc) return note;
+
+    var old = new byte[note.Length - 4];
+    "AOC\0"u8.CopyTo(old);
+    note.AsSpan(8).CopyTo(old.AsSpan(4));
+    return old;
   }
 
   private static byte[] _Pef(bool modern = false, bool little = true, int frames = 1, bool corrupt = false,
-    uint width = 3, uint height = 4, byte[]? stream = null, string make = "PENTAX Corporation") {
+    uint width = 3, uint height = 4, byte[]? stream = null, string make = "PENTAX Corporation", bool aoc = false) {
     var builder = new RawTiffBuilder(little);
     var first = builder.Add().Set(271, make).Set(272, "K-1");
     if (modern) {
-      var exif = new RawTiffBuilder.Ifd().Set(0x927c, _Note(!little, corrupt));
+      var exif = new RawTiffBuilder.Ifd().Set(0x927c, _Note(!little, corrupt, aoc));
       first.Set(0x8769, new RawTiffBuilder.SubDirectory(exif));
     }
     for (var i = 0; i < frames; ++i) {
@@ -62,7 +67,14 @@ public sealed class PentaxSensorTests {
         .Set(278, new[] { height }).Set(279, new[] { (uint)data.Length })
         .Set(33421, new ushort[] { 2, 2 }).Set(33422, new byte[] { 0, 1, 1, 2 });
     }
-    return builder.Build();
+    var file = builder.Build();
+    if (modern && aoc) {
+      var start = file.AsSpan().IndexOf("AOC\0"u8);
+      var relative = (uint)(start + 24);
+      if (little) BinaryPrimitives.WriteUInt32BigEndian(file.AsSpan(start + 16), relative);
+      else BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(start + 16), relative);
+    }
+    return file;
   }
 
   [TestCase(true)]
@@ -80,11 +92,13 @@ public sealed class PentaxSensorTests {
     });
   }
 
-  [TestCase(true)]
-  [TestCase(false)]
+  [TestCase(true, false)]
+  [TestCase(false, false)]
+  [TestCase(true, true)]
+  [TestCase(false, true)]
   [Category("Unit")]
-  public void MakerNoteTable_PreservesFourteenBitCfa(bool little) {
-    var data = _Pef(modern: true, little: little);
+  public void MakerNoteTable_PreservesFourteenBitCfa(bool little, bool aoc) {
+    var data = _Pef(modern: true, little: little, aoc: aoc);
     var sensor = CameraRawReader.ReadSensor(data);
     Assert.That(sensor.Samples, Is.EqualTo(_ModernSamples));
     Assert.That(sensor.BitsPerSample, Is.EqualTo(14));
@@ -109,8 +123,21 @@ public sealed class PentaxSensorTests {
       Assert.That(CameraRawFile.ImageCount(image), Is.EqualTo(4));
       Assert.That(CameraRawFile.ToRawImage(image, 0).PixelData, Is.EqualTo(image.PixelData));
       Assert.That(CameraRawFile.ToRawImage(image, 3).PixelData, Is.All.EqualTo(0));
+      Assert.That(CameraRawReader.ReadSensor(data, 3).Samples, Is.All.EqualTo(0));
     });
     Assert.Throws<ArgumentOutOfRangeException>(() => CameraRawFile.ToRawImage(image, 4));
+    Assert.Throws<ArgumentOutOfRangeException>(() => CameraRawReader.ReadSensor(data, 4));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void OnePixelAndHeaderOnlyAreSupported() {
+    // Legacy category zero is 11110; a one-pixel image needs only that code.
+    var data = _Pef(width: 1, height: 1, stream: [0xf0]);
+    Assert.That(CameraRawReader.ReadSensor(data).Samples, Is.EqualTo(new ushort[] { 0 }));
+    Assert.That(CameraRawFile.ReadImageInfo(data[..^1])?.Width, Is.EqualTo(1));
+    // Legacy category one is 110, followed by a zero magnitude bit: delta -1 from zero.
+    Assert.Throws<InvalidDataException>(() => CameraRawReader.ReadSensor(_Pef(width: 1, height: 1, stream: [0xc0])));
   }
 
   [Test]

@@ -6322,6 +6322,7 @@ Pentax PEF/PTX: TIFF compression 65535, default or MakerNote 0x0220 Huffman tabl
 | `FromSpan` | `static CameraRawFile FromSpan(ReadOnlySpan<byte> data)` |  |
 | `FromStream` | `static CameraRawFile FromStream(Stream stream)` |  |
 | `ReadSensor` | `static CameraRawSensor ReadSensor(ReadOnlySpan<byte> data)` |  |
+| `ReadSensor` | `static CameraRawSensor ReadSensor(ReadOnlySpan<byte> data, int index)` |  |
 
 #### `CameraRawSensor`
 

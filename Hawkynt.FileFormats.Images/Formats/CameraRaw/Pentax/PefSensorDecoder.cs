@@ -20,7 +20,20 @@ internal static class PefSensorDecoder {
   internal static bool Claims(ReadOnlySpan<byte> data) {
     if (!_IsTiff(data))
       return false;
-    return Claims(data.ToArray());
+    // Ordinary TIFFs reach this signature check too. Avoid copying their entire raster.
+    var window = data[..Math.Min(data.Length, 1 << 20)].ToArray();
+    if (Claims(window))
+      return true;
+    if (window.Length == data.Length)
+      return false;
+
+    try {
+      using var directories = _Directories(window).GetEnumerator();
+      return directories.MoveNext() && !directories.Current.Has(RawTiffParser.TAG_DNG_VERSION)
+        && _IsPentax(directories.Current.Text(RawTiffParser.TAG_MAKE)) && Claims(data.ToArray());
+    } catch (InvalidDataException) {
+      return false;
+    }
   }
 
   internal static bool Claims(byte[] data) {
@@ -150,6 +163,18 @@ internal static class PefSensorDecoder {
     var count = RawTiffParser.ReadUInt16(data, offset + ifdAt, little);
     if (ifdAt + 2L + 12L * count + 4 > note.Length)
       throw new InvalidDataException("Pentax MakerNote directory overruns its declared length.");
+    // A bad offset on the Huffman entry must not turn it into an absent table and trigger
+    // the legacy fallback. Validate its range even if the generic directory reader would skip it.
+    for (var i = 0; i < count; ++i) {
+      var at = offset + ifdAt + 2 + i * 12;
+      if (RawTiffParser.ReadUInt16(data, at, little) != _HuffmanTable)
+        continue;
+      var length = RawTiffParser.ReadUInt32(data, at + 4, little);
+      var valueAt = length <= 4 ? at + 8L : (long)baseOffset + RawTiffParser.ReadUInt32(data, at + 8, little);
+      var end = baseOffset == 0 ? data.Length : offset + (long)note.Length;
+      if (valueAt + length > end)
+        throw new InvalidDataException("Pentax Huffman table points outside its container.");
+    }
     return new(data, offset + ifdAt, little, baseOffset);
   }
 
@@ -176,8 +201,13 @@ internal static class PefSensorDecoder {
     if (!monochrome && directory.TryGet(RawTiffParser.TAG_CFA_PATTERN, out var pattern)) {
       if (pattern.Count != 4 || pattern.Type is not (1 or 7))
         throw new InvalidDataException("Unsupported Pentax CFA pattern.");
+      if (directory.TryGet(RawTiffParser.TAG_CFA_REPEAT_PATTERN_DIM, out var dimensions)
+          && (dimensions.Count != 2 || directory.Value(RawTiffParser.TAG_CFA_REPEAT_PATTERN_DIM, 0) != 2
+              || directory.Value(RawTiffParser.TAG_CFA_REPEAT_PATTERN_DIM, 1) != 2))
+        throw new InvalidDataException("Unsupported Pentax CFA repeat dimensions.");
+
       cfa = directory.Values(RawTiffParser.TAG_CFA_PATTERN).Select(v => (byte)v).ToArray();
-      if (cfa.Any(v => v > 2))
+      if (cfa.Count(v => v == 0) != 1 || cfa.Count(v => v == 1) != 2 || cfa.Count(v => v == 2) != 1)
         throw new InvalidDataException("Invalid Pentax CFA colour.");
     }
 

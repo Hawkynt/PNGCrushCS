@@ -102,14 +102,24 @@ public static class CameraRawReader {
   /// <summary>Decodes only the sensor data, for the makers whose sensor encodings are understood here.</summary>
   /// <exception cref="NotSupportedException">The file is not one whose sensor encoding this reader decodes.</exception>
   /// <exception cref="InvalidDataException">The file is truncated or corrupt.</exception>
-  public static CameraRawSensor ReadSensor(ReadOnlySpan<byte> data) {
-    var bytes = data.ToArray();
-    if (PefSensorDecoder.Claims(bytes))
-      return PefSensorDecoder.Decode(bytes, PefSensorDecoder.ReadHeader(bytes), 0);
+  public static CameraRawSensor ReadSensor(ReadOnlySpan<byte> data) => ReadSensor(data, 0);
 
-    return _SensorDecoderFor(bytes) is { } decoder
-      ? decoder.Decode(bytes)
-      : throw new NotSupportedException("The sensor encoding of this file is not one decoded here.");
+  /// <summary>Decodes an individual sensor exposure, without rendering it or loading the other frames.</summary>
+  public static CameraRawSensor ReadSensor(ReadOnlySpan<byte> data, int index) {
+    var bytes = data.ToArray();
+    if (PefSensorDecoder.Claims(bytes)) {
+      var header = PefSensorDecoder.ReadHeader(bytes);
+      if ((uint)index >= (uint)header.Frames.Length)
+        throw new ArgumentOutOfRangeException(nameof(index));
+      return PefSensorDecoder.Decode(bytes, header, index);
+    }
+
+    if (_SensorDecoderFor(bytes) is not { } decoder)
+      throw new NotSupportedException("The sensor encoding of this file is not one decoded here.");
+    if (index != 0)
+      throw new ArgumentOutOfRangeException(nameof(index));
+
+    return decoder.Decode(bytes);
   }
 
   /// <summary>The picture's size and kind, from the headers alone.</summary>
