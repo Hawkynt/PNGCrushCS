@@ -247,11 +247,11 @@ public enum ConformanceOracle {
 
   /// <summary>yt-dlp's native Adobe HDS (F4M) downloader, exercised with local manifests.</summary>
   YtDlp,
+  /// <summary>MotionCam's independent reference decoder for camera RAW recordings.</summary>
+  MotionCam,
 
   /// <summary>NihAV's <c>na_game_tool</c>, the independent decoder for game and multimedia-title video.</summary>
   NaGameTool,
-  /// <summary>MotionCam's independent reference decoder for camera RAW recordings.</summary>
-  MotionCam,
   /// <summary>ScummVM's Coktel Vision IMD decoder, built locally into a small harness around its
   /// frame functions; nothing of it is committed here.</summary>
   ScummVm,
