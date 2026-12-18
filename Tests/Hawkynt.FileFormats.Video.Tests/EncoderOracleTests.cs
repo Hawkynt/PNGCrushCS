@@ -5597,12 +5597,15 @@ public sealed class EncoderOracleTests {
     // Nor have RAD Game Tools' Smacker and Bink.
     ("Smacker", ".smk", static (streams, packets) => VideoIO.Mux<FileFormat.SmackerVideo.SmackerWriter>(streams, packets)),
     ("Bink", ".bik", static (streams, packets) => VideoIO.Mux<FileFormat.Bink.BinkWriter>(streams, packets)),
+    // Nor has Cryo's HNM4.
+    ("Hnm4", ".hnm", static (streams, packets) => VideoIO.Mux<FileFormat.Hnm4.Hnm4Writer>(streams, packets)),
   ];
 
   /// <summary>Containers whose one codec takes no picture of the usual trial size, and the size it does take.</summary>
   private static readonly Dictionary<string, (int Width, int Height)> _ContainerPictureSizes = new(StringComparer.Ordinal) {
     ["H261Video"] = (176, 144),
     ["DvVideo"] = (720, 576),
+    ["Hnm4"] = (320, 200),
   };
 
   /// <summary>
@@ -5675,7 +5678,12 @@ public sealed class EncoderOracleTests {
     var detail = "no size and no container this encoder takes produced a file";
 
     try {
-      foreach (var (width, height) in sizes ?? (entry.CodecName == "Mimic" ? [(160, 120), (320, 240)] : _Sizes))
+      foreach (var (width, height) in sizes ?? entry.CodecName switch {
+        "Mimic" => [(160, 120), (320, 240)],
+        // HNM4's readers agree on 256 to 320 or 640 across and 150 to 480 down, none of the usual sizes.
+        "Cryo HNM4 video" => [(320, 200)],
+        _ => _Sizes,
+      })
       foreach (var picture in _Pictures(width, height)) {
         if (_Encode(entry, width, height, picture) is not var (described, packets) || packets.Count == 0)
           continue;
@@ -5895,6 +5903,12 @@ public sealed class EncoderOracleTests {
     yield return _Rgba32(width, height);
     yield return _Indexed(width, height);
     yield return _Yuv420P8(width, height);
+    // Last, for the DOS-era palettised codecs that refuse to reduce anything: a palette of six-bit
+    // VGA levels, which is all they can store exactly.
+    var vga = _Indexed(width, height);
+    for (var i = 0; i < vga.Palette!.Length; ++i)
+      vga.Palette[i] &= 0xFC;
+    yield return vga;
   }
 
   private static RawImage _Rgb24(int width, int height) {
