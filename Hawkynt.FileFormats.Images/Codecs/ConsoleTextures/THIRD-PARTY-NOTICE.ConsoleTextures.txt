@@ -14,10 +14,17 @@ ComputePixelIndexWithinMicroTile and the 1D micro-tiled address computation.
   Copyright (C) 2007-2024 Advanced Micro Devices, Inc. All rights reserved.
   SPDX-License-Identifier: MIT
 
+tegra_swizzle (https://github.com/ScanMountGoat/tegra_swizzle), src/swizzle.rs and
+src/blockheight.rs: the Tegra X1 block-linear GOB order, block-height selection and level sizes
+(gob_offset, gob_address_x/y, block_height_mip0, mip_block_height, swizzled_mip_size). Its GOB
+address functions are in turn ported from Ryujinx (MIT, Ryujinx.Graphics.Texture/BlockLinearLayout.cs).
+  Copyright (c) 2021 SMG
+  Copyright (c) Ryujinx Team and Contributors
+
 The PS Vita 32x32 tile order and the PS3 RSX Morton order were written from layouts read in
 Vita3K (GPL-2.0) and GtfDdsSharp; no code was taken from either.
 
-All three MIT sources carry this licence text:
+All the MIT sources carry this licence text:
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
