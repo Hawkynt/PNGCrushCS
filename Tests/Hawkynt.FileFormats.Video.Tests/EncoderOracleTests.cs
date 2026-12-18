@@ -614,36 +614,13 @@ public sealed class EncoderOracleTests {
 
   [Test]
   public void Defcon5RemuxCanBeReadByNihav() {
-    var executable = Environment.GetEnvironmentVariable("NIHAV_GAME_TOOL");
-    if (string.IsNullOrWhiteSpace(executable))
-      Assert.Inconclusive("Set NIHAV_GAME_TOOL to the path to na_game_tool.");
-    FFmpegOracle.RequireAvailable();
-
+    NaGameToolOracle.RequireAvailable();
     var container = FileFormat.Defcon5.Defcon5Container.FromBytes(Formats.Defcon5.Defcon5ContainerTests.CreateFixture(false));
     var bytes = VideoIO.Mux<FileFormat.Defcon5.Defcon5Writer>(
       FileFormat.Defcon5.Defcon5Container.Streams(container), FileFormat.Defcon5.Defcon5Container.ReadPackets(container));
-    var folder = Directory.CreateTempSubdirectory("defcon5-oracle-");
-    try {
-      var input = Path.Combine(folder.FullName, "clip.vid");
-      var avi = Path.Combine(folder.FullName, "clip.avi");
-      File.WriteAllBytes(input, bytes);
-      var start = new ProcessStartInfo(executable!) { UseShellExecute = false };
-      foreach (var argument in new[] { "-f", "defcon5", input, avi })
-        start.ArgumentList.Add(argument);
-      using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start na_game_tool.");
-      if (!process.WaitForExit(60_000)) {
-        process.Kill(entireProcessTree: true);
-        Assert.Fail("na_game_tool timed out.");
-      }
-
-      Assert.That(process.ExitCode, Is.Zero);
-      var (decoded, output, pixels) = FFmpegOracle.TryDecodePicturesAs(avi, 8, 8, 2, "rgb24", 192);
-      Assert.That(decoded, Is.True, output);
-      var expected = Enumerable.Range(0, 384).Select(i => i % 3 == (i < 192 ? 0 : 1) ? (byte)255 : (byte)0).ToArray();
-      Assert.That(pixels, Is.EqualTo(expected));
-    } finally {
-      folder.Delete(recursive: true);
-    }
+    var pixels = NaGameToolOracle.DecodePictures(bytes, ".vid", "defcon5", 8, 8, 2);
+    var expected = Enumerable.Range(0, 384).Select(i => i % 3 == (i < 192 ? 0 : 1) ? (byte)255 : (byte)0).ToArray();
+    Assert.That(pixels, Is.EqualTo(expected));
   }
 
   [Test]
@@ -3161,7 +3138,7 @@ public sealed class EncoderOracleTests {
   }
 
   /// <summary>The oracles this fixture knows how to run.</summary>
-  private static readonly ConformanceOracle[] _Runnable = [ConformanceOracle.FFmpeg, ConformanceOracle.VidvoxHap, ConformanceOracle.Librempeg, ConformanceOracle.MotionCam];
+  private static readonly ConformanceOracle[] _Runnable = [ConformanceOracle.FFmpeg, ConformanceOracle.VidvoxHap, ConformanceOracle.Librempeg, ConformanceOracle.MotionCam, ConformanceOracle.NaGameTool];
 
   [TestCase(NuvCompression.Raw)]
   [TestCase(NuvCompression.RtJpeg)]
@@ -4700,6 +4677,10 @@ public sealed class EncoderOracleTests {
         Formats.Mcraw.McrawReferenceOracleTests.VerifyWriter();
         return;
 
+      case ConformanceOracle.NaGameTool:
+        NaGameToolOracle.VerifyEncoder(codecName);
+        return;
+
       case ConformanceOracle.VidvoxHap:
         Assert.That(codecName, Is.EqualTo("Hap"),
           "the Vidvox/bcdec oracle is specific to the Hap encoder and must not be claimed by another codec");
@@ -5358,6 +5339,11 @@ public sealed class EncoderOracleTests {
     if (oracle == ConformanceOracle.MotionCam) {
       Assert.That(container, Is.EqualTo("Mcraw"));
       Formats.Mcraw.McrawReferenceOracleTests.VerifyWriter();
+      return;
+    }
+
+    if (oracle == ConformanceOracle.NaGameTool) {
+      NaGameToolOracle.VerifyContainer(container);
       return;
     }
 

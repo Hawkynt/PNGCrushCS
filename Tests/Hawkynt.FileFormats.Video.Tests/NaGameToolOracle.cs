@@ -1,0 +1,127 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text;
+
+namespace Hawkynt.FileFormats.Video.Tests;
+
+/// <summary>
+/// NihAV's <c>na_game_tool</c> as an independent decoder: it converts a game movie to a raw AVI,
+/// which FFmpeg then unpacks to RGB24 samples, or to a sequence of binary PPM pictures, for a
+/// byte-for-byte comparison.
+/// </summary>
+/// <remarks>
+/// The tool is located through <c>NA_GAME_TOOL</c> (or the older <c>NIHAV_GAME_TOOL</c> and
+/// <c>CRH_NIHAV_TOOL</c> names other fixtures use). Without it, or without FFmpeg, the calling
+/// test is inconclusive rather than passed.
+/// </remarks>
+internal static class NaGameToolOracle {
+
+  public static string? ExecutablePath { get; } = _Locate();
+
+  public static void RequireAvailable() {
+    if (ExecutablePath == null)
+      Assert.Inconclusive("Set NA_GAME_TOOL to the NihAV na_game_tool executable.");
+    FFmpegOracle.RequireAvailable();
+  }
+
+  /// <summary>Decodes a complete movie with the named input plugin and returns its pictures as RGB24.</summary>
+  public static byte[] DecodePictures(byte[] movie, string extension, string inputFormat, int width, int height, int frames) {
+    RequireAvailable();
+    var directory = Directory.CreateTempSubdirectory("na-game-tool-");
+    try {
+      var input = Path.Combine(directory.FullName, "input" + extension);
+      var output = Path.Combine(directory.FullName, "oracle.avi");
+      File.WriteAllBytes(input, movie);
+      Run("-ifmt", inputFormat, input, "-ofmt", "avi", output);
+      var (decoded, detail, pictures) = FFmpegOracle.TryDecodePictures(output, width, height, frames);
+      Assert.That(decoded, Is.True, detail);
+      return pictures;
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
+  /// <summary>Decodes the movie at <paramref name="input"/> with the named input plugin into one
+  /// binary PPM per picture, which is RGB24 with no conversion in between.</summary>
+  public static List<(int Width, int Height, byte[] Rgb)> DecodeImageSequence(string input, string inputFormat) {
+    RequireAvailable();
+    var directory = Directory.CreateTempSubdirectory("na-game-tool-");
+    try {
+      Run("-ifmt", inputFormat, input, "-ofmt", "imgseq", Path.Combine(directory.FullName, "f%05d.ppm"));
+      return directory.EnumerateFiles("*.ppm").OrderBy(static f => f.Name, StringComparer.Ordinal)
+        .Select(static f => _ReadPpm(File.ReadAllBytes(f.FullName))).ToList();
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
+  /// <summary>Runs the check an encoder that claims this oracle is held to.</summary>
+  public static void VerifyEncoder(string codecName) {
+    if (codecName == FileFormat.Codecs.Defcon5VideoEncoder.CodecName)
+      Codecs.Defcon5VideoEncoderTests.VerifyWithNaGameTool();
+    else
+      Assert.Fail($"no na_game_tool check is implemented for {codecName}");
+  }
+
+  /// <summary>Runs the check a container whose muxer claims this oracle is held to: a movie its
+  /// writer built from encoded pictures must decode in the tool.</summary>
+  public static void VerifyContainer(string container) {
+    switch (container) {
+      case "Defcon5":
+        Codecs.Defcon5VideoEncoderTests.VerifyWithNaGameTool();
+        break;
+      default:
+        Assert.Fail($"no na_game_tool check is implemented for the {container} container");
+        break;
+    }
+  }
+
+  public static void Run(params string[] arguments) {
+    var start = new ProcessStartInfo(ExecutablePath!) {
+      UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
+    };
+    foreach (var argument in arguments)
+      start.ArgumentList.Add(argument);
+    using var process = Process.Start(start) ?? throw new InvalidOperationException("na_game_tool did not start.");
+    var stdout = process.StandardOutput.ReadToEndAsync();
+    var stderr = process.StandardError.ReadToEndAsync();
+    if (!process.WaitForExit(300_000)) {
+      process.Kill(entireProcessTree: true);
+      Assert.Fail("na_game_tool timed out.");
+    }
+    var text = stdout.GetAwaiter().GetResult() + stderr.GetAwaiter().GetResult();
+    Assert.That(process.ExitCode, Is.Zero, text);
+    // The tool reports a decoding failure on standard output and still exits cleanly.
+    Assert.That(text, Does.Not.Contain("error").IgnoreCase, text);
+  }
+
+  private static (int Width, int Height, byte[] Rgb) _ReadPpm(byte[] file) {
+    var position = 0;
+    var fields = new string[4];
+    for (var i = 0; i < 4; ++i) {
+      while (char.IsWhiteSpace((char)file[position]))
+        ++position;
+      var begin = position;
+      while (!char.IsWhiteSpace((char)file[position]))
+        ++position;
+      fields[i] = Encoding.ASCII.GetString(file, begin, position - begin);
+    }
+
+    Assert.That(fields[0], Is.EqualTo("P6"));
+    Assert.That(fields[3], Is.EqualTo("255"));
+    int width = int.Parse(fields[1]), height = int.Parse(fields[2]);
+    return (width, height, file.AsSpan(position + 1, width * height * 3).ToArray());
+  }
+
+  private static string? _Locate() {
+    foreach (var name in new[] { "NA_GAME_TOOL", "NIHAV_GAME_TOOL", "CRH_NIHAV_TOOL" }) {
+      var path = Environment.GetEnvironmentVariable(name);
+      if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
+        return path;
+    }
+    return null;
+  }
+}
