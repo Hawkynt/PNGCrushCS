@@ -173,14 +173,27 @@ public sealed class LzaVideoEncoderTests {
   // Independent LZO1C: the LZO 2.10 library itself, where it is installed.
   // ------------------------------------------------------------------------------------------
 
-  [DllImport("lzo2", EntryPoint = "lzo1c_decompress_safe")]
-  private static extern int _LzoDecompress(byte[] source, nuint sourceLength, byte[] destination, ref nuint destinationLength, IntPtr work);
+  // Bound through the handle _RequireLzo loaded: a machine with only the runtime package has
+  // liblzo2.so.2 but not the unversioned name a [DllImport("lzo2")] would probe for.
+  private static IntPtr _lzo;
 
-  [DllImport("lzo2", EntryPoint = "lzo1c_compress")]
-  private static extern int _LzoCompress(byte[] source, nuint sourceLength, byte[] destination, ref nuint destinationLength, byte[] work, int level);
+  private static unsafe int _LzoDecompress(byte[] source, nuint sourceLength, byte[] destination, ref nuint destinationLength, IntPtr work) {
+    var function = (delegate* unmanaged<byte*, nuint, byte*, nuint*, IntPtr, int>)NativeLibrary.GetExport(_lzo, "lzo1c_decompress_safe");
+    fixed (byte* s = source) fixed (byte* d = destination) fixed (nuint* l = &destinationLength)
+      return function(s, sourceLength, d, l, work);
+  }
+
+  private static unsafe int _LzoCompress(byte[] source, nuint sourceLength, byte[] destination, ref nuint destinationLength, byte[] work, int level) {
+    var function = (delegate* unmanaged<byte*, nuint, byte*, nuint*, byte*, int, int>)NativeLibrary.GetExport(_lzo, "lzo1c_compress");
+    fixed (byte* s = source) fixed (byte* d = destination) fixed (nuint* l = &destinationLength) fixed (byte* w = work)
+      return function(s, sourceLength, d, l, w, level);
+  }
 
   private static void _RequireLzo() {
-    if (!NativeLibrary.TryLoad("liblzo2.so.2", out _) && !NativeLibrary.TryLoad("lzo2", out _))
+    if (_lzo != IntPtr.Zero)
+      return;
+
+    if (!NativeLibrary.TryLoad("liblzo2.so.2", out _lzo) && !NativeLibrary.TryLoad("lzo2", out _lzo))
       Assert.Inconclusive("The LZO 2 library (liblzo2) is not installed.");
   }
 
