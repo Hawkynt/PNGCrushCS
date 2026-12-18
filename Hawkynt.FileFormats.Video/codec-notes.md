@@ -5631,14 +5631,16 @@ Sourcing rung 1: FFmpeg's `libavcodec/mvcdec.c` (Peter Ross, 2012, LGPL-2.1-or-l
 
 Measured against FFmpeg n9.1 on real SGI Movie files, with ffprobe supplying the packet boundaries: all 80 pictures of FATE `mv/posture.mv` (384x288) and all 579 of `prod.ov.mv` (320x240, from samples.ffmpeg.org) equal FFmpeg's `rgb555le` output byte for byte. Packets the encoder writes, wrapped in a minimal silent MV v2 envelope, decode in FFmpeg to the same pictures our decoder gives. Truncated and corrupted packets fail with `InvalidDataException`. The encoder carries no FFmpeg conformance mark yet because the generic claim test needs a muxer that carries MVC1; the native SGI Movie container is #1489.
 
-## IgCodec container-only coverage
+## IgCodec (IGC1–IGC4)
 
-`IgCodecContainerTests` uses constructed AVI, QuickTime and Matroska containers for the four
-reported IgCodec tags. It checks opaque payloads, descriptions, sync flags in QuickTime and
-unsupported-codec diagnostics; these are not real encoded frames or oracle measurements.
-No pixel decoder or encoder is registered. See
-[the investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#igcodec-igc1igc4-container-contract-and-missing-bitstream-specification)
-for source provenance and remaining validation.
+Derived from the vendor driver `igcodec.dll` 1.00: static analysis of its `DriverProc`, then
+black-box encoding and decoding of synthetic 16x8 and 320x240 pictures under Wine. Rung 1 for the
+FastLZ stage (FastLZ 0.1.0, MIT, converted); the zlib stage is the runtime's. `IgCodecVendorVectors`
+holds the captured driver packets and SHA-256 hashes of its decoded RGB32, RGB24, UYVY and YUY2
+output. The decoder reproduces every captured output, including zlib packets the driver cut short;
+the encoder reproduces the driver's records for RGB32 in all four variants, RGB24 and UYVY, and its
+FastLZ packets byte for byte. See the
+[specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/IgCodec/SPEC.md).
 ## CGDI record inspection (not a codec)
 
 The public sample catalogue lists Resistance.avi (MD5 b7ac0f7185f5ac815374966401ad787a), but the sample download and proprietary GDICOD97.DRV oracle were unavailable for measurement here. Synthetic tests exercise the documented record envelope, opaque command data, invalid lengths and AVI preservation. They do not establish pixel correctness or actual sample coverage. The byte-order interpretation is unverified. See [the record specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Cgdi/SPEC.md). Neither video codec capability is claimed.
@@ -5681,15 +5683,6 @@ The writer's oracle remains None.
 ### Ingenient raw MJPEG (`Ingenient`)
 
 Rung 1: the LGPL-2.1-or-later [FFmpeg demuxer](https://ffmpeg.org/doxygen/trunk/ingenientdec_8c_source.html) (Alex Beregszaszi, 2005) and [original camera notes](https://multimedia.cx/ingenient.txt) establish the 48-byte framing. The [wire specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Ingenient/SPEC.md) records the known and unknown fields. Constructed records exercise exact JPEG payloads, private headers, bounded length checks and damage recovery; the external test compares FFmpeg's decoding of the wrapped and raw JPEGs. No external run, real camera sample or vendor writer has been verified yet. Read-only as specified in issue #1446; no encoder performance claim.
-
-## IgCodec container-only coverage
-
-`IgCodecContainerTests` uses constructed AVI, QuickTime and Matroska containers for the four
-reported IgCodec tags. It checks opaque payloads, descriptions, sync flags in QuickTime and
-unsupported-codec diagnostics; these are not real encoded frames or oracle measurements.
-No pixel decoder or encoder is registered. See
-[the investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#igcodec-igc1igc4-container-contract-and-missing-bitstream-specification)
-for source provenance and remaining validation.
 
 ### ViewQuest VQC
 
@@ -5809,14 +5802,6 @@ Sourcing rung 1: the [April 2025 FFmpeg decoder proposal](https://ffmpeg.org/pip
 
 Constructed vectors cover versions 1 and 2, DC prediction and biased saturation, colour-difference placement, AC variation, opaque metadata and side-byte preservation, and truncated/invalid packets. The three sensor-space planes are available separately from the experimental CFA-shaped preview; the April 2025 FFmpeg proposal was withdrawn because the CFA interpretation was uncertain. An optional captured-oracle NUnit fixture compares each plane against braw-pack within one sample and requires exact side bytes; the Go exporter pins upstream 5a03fb465f4317b3876986992e218e47ff8d1595. Neither has been executed on camera footage. They are mathematical expectations, not captured independent oracle results. No camera clip, quality setting, sensor calibration, SDK colour-development comparison, speed measurement or real-file viewer test has been verified. The [vendor camera-original gallery](https://www.blackmagicdesign.com/products/blackmagicpocketcinemacamera/gallery) supplies prospective fixtures; do not redistribute those files without permission. The GPL librempeg decoder and the LGPL proposal differ in quantisation and reconstruction; a comparison must explicitly account for their sample layouts before any bit-exact claim. This codec is still partial, decode-only, and remains in missing-format tracking.
 
-## IgCodec container-only coverage
-
-`IgCodecContainerTests` uses constructed AVI, QuickTime and Matroska containers for the four
-reported IgCodec tags. It checks opaque payloads, descriptions, sync flags in QuickTime and
-unsupported-codec diagnostics; these are not real encoded frames or oracle measurements.
-No pixel decoder or encoder is registered. See
-[the investigation](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/codec-investigations.md#igcodec-igc1igc4-container-contract-and-missing-bitstream-specification)
-for source provenance and remaining validation.
 ## CGDI record inspection (not a codec)
 
 The public sample catalogue lists Resistance.avi (MD5 b7ac0f7185f5ac815374966401ad787a), but the sample download and proprietary GDICOD97.DRV oracle were unavailable for measurement here. Synthetic tests exercise the documented record envelope, opaque command data, invalid lengths and AVI preservation. They do not establish pixel correctness or actual sample coverage. The byte-order interpretation is unverified. See [the record specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Cgdi/SPEC.md). Neither video codec capability is claimed.
@@ -6388,10 +6373,22 @@ comparison runs as an opt-in test — `FIC_SAMPLES` names a directory holding th
 repository keeps no room for the files themselves; hand-built packets of every geometry the block grid
 rounds oddly, from one pixel to 1920x1080, run in the normal suite against ffmpeg's decode.
 
-**There is no encoder, and the reason is the transform.** FFmpeg has a decoder and no encoder for the
-format, and inverting this transform means undoing fixed-point multiplications whose products wrap and
-truncate by design, with nothing outside this package to check a forward one against; the issue carries
-the writer as optional and names this reason. What the decoder hands back is `Yuv420P8`, the format the
+**The encoder writes the simplest legal variant, and FFmpeg reads it back.** FFmpeg has a decoder and
+no encoder for the format, so the writer (`FicVideoEncoder`) is checked the only way the issue allows:
+FFmpeg's decode of its packets against this package's decoder, byte for byte. It needs no exact inverse
+of the fixed-point transform: the levels come from a conventional floating-point forward DCT at the scale
+the format's inverse expects (DC eight times the block mean, no level shift), divided by the
+high-quality matrix and rounded, and the encoder then runs the decoder's own fixed-point inverse, so the
+reference picture it keeps is the one every decoder rebuilds. A block skips when the picture before it
+is no farther from the source than the coded block would be; a picture where every block skips is a
+skip frame; the first picture and every sixtieth after it code every block, which FFmpeg marks as a key
+frame. No cursor region and no low-quality matrix are written. The header fields FFmpeg ignores are
+filled the way both public films fill them: the packet length as a big-endian word at offset seven, the
+aligned 8x8 luma block count as a big-endian 24-bit value at fourteen, width and height as big-endian
+words at eighteen and twenty, and whole frames per second at twenty-two. Measured: FFmpeg and our decoder
+agree on every picture of four-picture runs (smooth, repeated as a skip frame, hard-edged, shifted) at
+1x1, 33x17, 64x48, 320x600 (two slices) and 1920x1080; the round trip keeps at least 40 dB PSNR on smooth
+content and 30 dB on black-on-white bars. What the decoder hands back is `Yuv420P8`, the format the
 codec codes, cropped from the block-padded planes the way ffmpeg's rawvideo output carries it.
 
 What refuses, by name: a packet too short for the header and one slice's table entry; a skip frame

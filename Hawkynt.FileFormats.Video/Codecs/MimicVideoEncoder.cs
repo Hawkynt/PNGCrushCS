@@ -8,7 +8,7 @@ using FileFormat.Core;
 namespace FileFormat.Codecs;
 
 /// <summary>Writes Mimic key pictures and repeat-only inter pictures at a fixed quality of 8000.</summary>
-[VerifiedBy()]
+[VerifiedBy(ConformanceOracle.FFmpeg)]
 public sealed class MimicVideoEncoder : IVideoCodecEncoder<MimicVideoEncoder> {
 
   private const int _QUALITY = 8000;
