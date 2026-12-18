@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using FileFormat.QuakeMip;
 
 namespace FileFormat.Wad2;
 
@@ -60,40 +61,13 @@ public static class Wad2Reader {
   }
 
   private static Wad2Texture _ReadMipTex(ReadOnlySpan<byte> data, int lumpStart) {
-    var mipTex = Wad2MipTexHeader.ReadFrom(data[lumpStart..]);
-
-    var name = mipTex.Name;
-    var width = (int)mipTex.Width;
-    var height = (int)mipTex.Height;
-
-    var mipOffset0 = (int)mipTex.MipOffset0;
-    var mipOffset1 = (int)mipTex.MipOffset1;
-    var mipOffset2 = (int)mipTex.MipOffset2;
-    var mipOffset3 = (int)mipTex.MipOffset3;
-
-    var mip0Size = width * height;
-    var pixelData = new byte[mip0Size];
-    data.Slice(lumpStart + mipOffset0, mip0Size).CopyTo(pixelData);
-
-    var mip1Size = (width / 2) * (height / 2);
-    var mip2Size = (width / 4) * (height / 4);
-    var mip3Size = (width / 8) * (height / 8);
-
-    var mipMaps = new byte[3][];
-    mipMaps[0] = new byte[mip1Size];
-    mipMaps[1] = new byte[mip2Size];
-    mipMaps[2] = new byte[mip3Size];
-
-    data.Slice(lumpStart + mipOffset1, mip1Size).CopyTo(mipMaps[0]);
-    data.Slice(lumpStart + mipOffset2, mip2Size).CopyTo(mipMaps[1]);
-    data.Slice(lumpStart + mipOffset3, mip3Size).CopyTo(mipMaps[2]);
-
+    var lump = MipTexLump.Read(data[lumpStart..], withPalette: false);
     return new Wad2Texture {
-      Name = name,
-      Width = width,
-      Height = height,
-      PixelData = pixelData,
-      MipMaps = mipMaps
+      Name = lump.Name,
+      Width = lump.Width,
+      Height = lump.Height,
+      PixelData = lump.Levels[0],
+      MipMaps = lump.Levels[1..],
     };
   }
 }
