@@ -173,16 +173,19 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | Blazon | `.bpl` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | Blp | `.blp` | ✅ | ✅ | — | — | — | none |
 | Bmp | `.bmp`, `.bga`, `.rl4`, `.rl8`, `.vga`, `.sys`, `.bum`, `.thb`, `.2d`, `.bmc`, `.stm`, `.upi`, `.msk`, `.flt` | ✅ | ✅ | ✅ | — | ✅ | ImageMagick, XnView, IrfanView, ffmpeg |
+| Bntx | `.bntx` | ✅ | ✅ | ✅ | ✅ | — | none |
 | Bob | `.bob` | ✅ | ✅ | — | — | — | XnView |
 | BodyPaint3D | `.b3d`, `.b2d` | ✅ | ✅ | — | — | — | XnView |
 | BoogieDownPaint | `.bdp` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | Botticelli | `.p4i` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | Bpg | `.bpg` | ✅ | ✅ | — | ✅ | — | none |
+| BRenderPix | `.pix` | ✅ | ✅ | ✅ | ✅ | — | none |
 | BrooktroutFax | `.brk`, `.301`, `.brt` | ✅ | ✅ | — | — | — | XnView |
 | BrotherFax | `.uni` | ✅ | ✅ | — | — | — | none |
 | Brus | `.brus` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | Bsave | `.bsv` | ✅ | ✅ | — | — | — | none |
 | Bsb | `.kap`, `.bsb` | ✅ | ✅ | — | — | — | none |
+| Bti | `.bti` | ✅ | ✅ | ✅ | — | — | none |
 | BugbiterApac | `.bgp` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | BugBitmap | `.bbm`, `.bug` | ✅ | ✅ | — | — | — | none |
 | ByLight | `.bif` | ✅ | ✅ | — | — | — | XnView, IrfanView, ffmpeg |
@@ -237,6 +240,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | ColorStar | `.bil` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | ColorStarObject | `.obj` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | ColrObjectEditor | `.mur` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
+| CommandSimulationsIlbm | `.csilbm` | ✅ | ✅ | ✅ | — | — | none |
 | Commodore64Font | `.64c`, `.g` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | CommodoreGrafix | `.cgx` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | CommodorePet | `.pet` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
@@ -258,6 +262,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | CranachPaint | `.esm` | ✅ | ✅ | — | — | — | recoil2png, XnView, IrfanView |
 | Crd | `.crd` | ✅ | ✅ | — | — | — | XnView, IrfanView, ffmpeg |
 | CreateWithGarfield | `.cwg` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
+| Crunch | `.crn` | ✅ | ✅ | ✅ | ✅ | — | none |
 | Crw | `.crw` | ✅ | ✅ | — | — | — | none |
 | CsvImage | `.csv` | ✅ | ✅ | — | — | — | none |
 | Ctpk | `.ctpk` | ✅ | ✅ | ✅ | ✅ | — | none |
@@ -276,6 +281,8 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | Deluxe | `.dps`, `.dlx` | ✅ | ✅ | — | — | — | none |
 | DeskMatePaint | `.pnt` | ✅ | ✅ | ✅ | — | — | none |
 | DGraphCompressed | `.p3c` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
+| DiabloCel | `.cel` | ✅ | ✅ | — | ✅ | — | none |
+| DiabloCl2 | `.cl2` | ✅ | ✅ | — | ✅ | — | none |
 | Dicom | `.dcm`, `.dicom`, `.acr`, `.dic`, `.dc3` | ✅ | ✅ | — | — | — | ImageMagick, XnView |
 | DigiSpec | `.dgs` | ✅ | ✅ | — | — | — | none |
 | DigitalFx | `.tdim` | ✅ | ✅ | — | — | — | XnView |
@@ -292,6 +299,8 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | DoodleComp | `.jj` | ✅ | ✅ | — | — | — | recoil2png, XnView, IrfanView |
 | DoodlePacked | `.dpk` | ✅ | ✅ | — | — | — | none |
 | DoomFlat | `.flat` | ✅ | ✅ | — | — | — | none |
+| DoomPicture | `.lmp` | ✅ | ✅ | ✅ | — | — | none |
+| DoomWad | `.wad` | ✅ | ✅ | — | ✅ | — | none |
 | Dpx | `.dpx` | ✅ | ✅ | — | — | — | ImageMagick, XnView, ffmpeg |
 | Dragon | `.dgn` | ✅ | ✅ | — | — | — | none |
 | DrawIt | `.dit` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
@@ -400,6 +409,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | Gim | `.gim` | ✅ | ✅ | ✅ | ✅ | — | none |
 | Gnf | `.gnf` | ✅ | ✅ | ✅ | ✅ | — | none |
 | GoDot4Bit | `.4bt`, `.4bit`, `.clp` | ✅ | ✅ | — | — | — | XnView |
+| GodotTexture | `.ctex`, `.stex` | ✅ | ✅ | ✅ | — | — | none |
 | GodPaint | `.gpn`, `.gdp`, `.god` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | Gpr | `.gpr` | ✅ | ✅ | ✅ | — | — | none |
 | Grafix | `.grx` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
@@ -426,6 +436,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | Gxt | `.gxt` | ✅ | ✅ | ✅ | ✅ | — | none |
 | HalfLifeMdl | `.mdltex` | ✅ | ✅ | — | — | — | none |
 | HalfLifeModel | `.mdl` | ✅ | ✅ | — | — | — | XnView |
+| HalfLifeSpr | `.spr` | ✅ | ✅ | ✅ | ✅ | — | none |
 | HandyScanner | `.hs2` | ✅ | ✅ | — | — | — | recoil2png |
 | HardColorMap | `.hcm` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | HardInterlace | `.hip` | ✅ | ✅ | — | — | — | none |
@@ -617,6 +628,9 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | MultiLaceEditor | `.mle` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | MultiPainter | `.mpt`, `.mlt64` | ✅ | ✅ | — | — | — | none |
 | MultiPalettePicture | `.mpp` | ✅ | ✅ | — | — | — | none |
+| Ncer | `.ncer` | ✅ | — | — | ✅ | — | — |
+| Ncgr | `.ncgr` | ✅ | ✅ | — | — | — | none |
+| Nclr | `.nclr` | ✅ | ✅ | — | — | — | none |
 | NcrImage | `.ncr` | ✅ | ✅ | — | — | — | XnView |
 | NdsTexture | `.nbfs`, `.nds` | ✅ | ✅ | — | — | — | none |
 | NeoBookCartoon | `.car` | ✅ | ✅ | — | — | — | XnView, IrfanView |
@@ -645,6 +659,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | NokiaStartupLogo | `.nsl` | ✅ | ✅ | ✅ | — | — | none |
 | Nrrd | `.nrrd`, `.nhdr` | ✅ | ✅ | — | — | — | none |
 | Nsbtx | `.nsbtx`, `.btx` | ✅ | ✅ | ✅ | ✅ | — | none |
+| Nscr | `.nscr` | ✅ | ✅ | — | — | — | none |
 | NufliEditor | `.nuf`, `.nup` | ✅ | ✅ | — | — | — | none |
 | OazFax | `.oaz`, `.xfx` | ✅ | ✅ | — | — | — | none |
 | OcpArtStudioWindow | `.win` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
@@ -750,6 +765,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | Ptif | `.ptif`, `.ptiff` | ✅ | ✅ | — | — | — | ImageMagick, XnView, IrfanView, ffmpeg |
 | PublicPainter | `.cmp` | ✅ | ✅ | — | — | — | recoil2png |
 | Pvr | `.pvr` | ✅ | ✅ | — | — | — | none |
+| PvrLegacy | `.pvr` | ✅ | ✅ | ✅ | ✅ | — | none |
 | Pwc | `.pwc` | ✅ | ✅ | ✅ | — | — | none |
 | Q0 | `.q0` | ✅ | ✅ | — | — | — | none |
 | QdvImage | `.qdv` | ✅ | ✅ | ✅ | — | — | XnView |
@@ -823,6 +839,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | SoftwareAutomation | `.sag`, `.swa` | ✅ | ✅ | — | — | — | none |
 | SonyMavica | `.411` | ✅ | ✅ | — | — | — | none |
 | SonyPmp | `.pmp` | ✅ | ✅ | — | — | — | XnView, IrfanView, ffmpeg |
+| Source2Texture | `.vtex_c` | ✅ | — | ✅ | ✅ | — | — |
 | SpcPainter | `.spp`, `.spc2` | ✅ | ✅ | — | — | — | none |
 | SpeccyExtended | `.sxg` | ✅ | ✅ | — | — | — | none |
 | SpecScii | `.zxs` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
@@ -863,6 +880,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | TaquartInterlace | `.tip` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | TechnicolorDream | `.lum` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | TeliFax | `.mh` | ✅ | ✅ | — | — | — | none |
+| Tex0 | `.tex0`, `.brtex` | ✅ | ✅ | ✅ | — | — | none |
 | TextureEditorMikey | `.txe` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | TextureMaker0 | `.tx0` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | Tg4 | `.tg4` | ✅ | ✅ | — | — | — | none |
@@ -880,6 +898,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | TiPicture | `.73i`, `.82i`, `.83i`, `.85i`, `.86i` | ✅ | ✅ | — | — | — | XnView |
 | TmSat | `.imi` | ✅ | ✅ | — | — | — | XnView |
 | TobiasRichterSlideshow | `.pci` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
+| Tpl | `.tpl` | ✅ | ✅ | ✅ | ✅ | — | none |
 | TriPaint | `.tpf` | ✅ | ✅ | — | — | — | none |
 | Trs80 | `.hr` | ✅ | ✅ | — | — | — | recoil2png |
 | TrsPix | `.pix` | ✅ | ✅ | — | — | — | none |
@@ -889,6 +908,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | TrzmielCompressed | `.cpr` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | TurboRascal | `.flf` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | TurboView | `.tvw`, `.tbv` | ✅ | ✅ | — | — | — | none |
+| Txd | `.txd` | ✅ | ✅ | ✅ | ✅ | — | none |
 | UfliEditor | `.ufl` | ✅ | ✅ | — | — | — | none |
 | Uhdr | `.uhdr` | ✅ | ✅ | — | — | — | none |
 | UifliEditor | `.uif` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
@@ -896,6 +916,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | UleadAlbumTemplate | `.pe4` | ✅ | ✅ | — | ✅ | — | XnView, ffmpeg |
 | UleadImageLibrary | `.pst` | ✅ | ✅ | — | ✅ | — | XnView, ffmpeg |
 | UtahRle | `.rle`, `.urt` | ✅ | ✅ | — | — | — | ImageMagick |
+| Utx | `.utx` | ✅ | ✅ | ✅ | ✅ | — | none |
 | UyvyRaw | `.uyvy`, `.qtl` | ✅ | ✅ | — | — | — | XnView |
 | VbxeSlideShow | `.dap` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | VdcBitmap | `.vbm`, `.bm` | ✅ | ✅ | — | — | — | recoil2png |
@@ -903,6 +924,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | VentaFax | `.vfx` | ✅ | ✅ | — | — | — | none |
 | VerticalHiresInterlace | `.vhi` | ✅ | ✅ | — | — | — | recoil2png |
 | VertiZontalInterlacing | `.vzi` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
+| VFlashPtx | `.ptx` | ✅ | ✅ | ✅ | — | — | none |
 | Vic20 | `.vic20`, `.prg` | ✅ | ✅ | — | — | — | none |
 | Vicar | `.vic`, `.vicar`, `.img` | ✅ | ✅ | — | — | — | none |
 | Vidcom64 | `.vid` | ✅ | ✅ | — | — | — | recoil2png, XnView, IrfanView |
@@ -924,6 +946,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | Wbmp | `.wbmp`, `.wbm`, `.wap` | ✅ | ✅ | — | — | — | ImageMagick, XnView, IrfanView, ffmpeg |
 | WebP | `.webp`, `.wep` | ✅ | ✅ | — | ✅ | ✅ | ImageMagick, XnView, IrfanView, dwebp, ffmpeg |
 | WebShots | `.wb1`, `.wbc`, `.wbp`, `.wbz` | ✅ | ✅ | — | — | — | none |
+| WestwoodShp | `.shp` | ✅ | ✅ | ✅ | ✅ | — | none |
 | WhyPic | `.ypc` | ✅ | ✅ | ✅ | — | — | none |
 | Wic | `.wic` | ✅ | ✅ | ✅ | — | — | none |
 | WigmoreArtist | `.wig` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
@@ -951,6 +974,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | XionicsSmp | `.smp` | ✅ | ✅ | — | — | — | XnView |
 | Xld4 | `.q4` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | XlPaint | `.xlp` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
+| Xnb | `.xnb` | ✅ | ✅ | ✅ | ✅ | — | none |
 | Xpm | `.xpm`, `.picon` | ✅ | ✅ | — | — | — | ImageMagick, XnView, IrfanView, ffmpeg |
 | XvThumbnail | `.xv`, `.p7` | ✅ | ✅ | — | — | — | XnView |
 | Xwd | `.xwd`, `.x11` | ✅ | ✅ | — | — | — | ImageMagick, XnView, ffmpeg |
@@ -1120,7 +1144,7 @@ This list used to be far longer, and the entries that left it did so by argument
 
 ### Registered but read-only
 
-These 8 entries read but have no writer; each is a decision, not an oversight. **Camera capture data**: HasselbladFff — read-only by design (#599). Reads 16-bit CFA strips, the pair-packed Hasselblad lossless JPEG derivative, independent raw directories and stored shots, and Ixpress CFA/RGB payloads. Refused by name: unsupported compression, planar samples, non-Bayer CFA and unsupported JPEG point transforms or restarts; maximum 120 million stored samples per capture. Proprietary maker-note calibration, Hasselblad full-resolution composite layout and real multi-shot interoperability remain unverified. [Format specification and sources](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/HasselbladFff/SPEC.md). QuickTake — reads the 100 predictive and 150 Kodak RADC sensor mosaics at 320×240 and 640×480. QTK authoring is out of scope; the separately transferred camera thumbnail has no established embedded-file layout. See the [reader contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/QuickTake/SPEC.md) for provenance and oracle setup. CasioBay — headerless camera sensor captures are read from exact byte counts; writing is outside the format scope and cannot claim to reproduce an authentic capture from arbitrary pixels. Lytro — reads F01 and Illum light-field packages: the raw 12-bit/10-bit sensor frame, embedded JPEG/PNG previews and Desktop depth tables, with the JSON metadata kept verbatim; writing is out of the issue's scope, and an arbitrary picture cannot be turned into an authentic light-field capture. H.264 focal stacks are refused by name. [Format specification and sources](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/Lytro/SPEC.md). **Console textures held in GPU memory layout**: Gtx — a Wii U GX2 texture file is read surface by surface, slice by slice and mip by mip through the shared GX2 tiling; writing one needs BC encoders and a choice of tile mode and swizzle the console accepts, which the issue leaves out of scope. **Holders of other files rather than pictures of their own**: Ipg — a tileset carries whole files of other formats, so writing one means deciding what belongs in a collection rather than serialising a picture. **Deliberately not written** because there is no structure to write one back into: EmbeddedDibPreview, a heuristic search for a DIB preview inside drawing and project containers whose layout is not documented here. **Not written** because the codestream had to be recovered from files alone: MrSid — its row reads the header, the metadata database and the georeferencing for every generation, and decodes the pixels of 8-bit MG2 files of one or three bands (MG2 decodes exact except for ±1 at rounding ties on ≤0.0095% of samples) and of four (CMYK, converted to RGB), of 8-bit MG3 files of one or three bands and of 8-bit MG4 files in their two known band layouts (R, G, B, near infrared and alpha; colour and alpha), as RGBA with the near-infrared band dropped, the first layout at 16 bits too; other band layouts are refused by name. The wavelet codestream is unpublished, the only decoder is licensed on terms that forbid recovering it, and the only encoder is Extensis' commercial GeoExpress.
+These 10 entries read but have no writer; each is a decision, not an oversight. **Camera capture data**: HasselbladFff — read-only by design (#599). Reads 16-bit CFA strips, the pair-packed Hasselblad lossless JPEG derivative, independent raw directories and stored shots, and Ixpress CFA/RGB payloads. Refused by name: unsupported compression, planar samples, non-Bayer CFA and unsupported JPEG point transforms or restarts; maximum 120 million stored samples per capture. Proprietary maker-note calibration, Hasselblad full-resolution composite layout and real multi-shot interoperability remain unverified. [Format specification and sources](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/HasselbladFff/SPEC.md). QuickTake — reads the 100 predictive and 150 Kodak RADC sensor mosaics at 320×240 and 640×480. QTK authoring is out of scope; the separately transferred camera thumbnail has no established embedded-file layout. See the [reader contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/QuickTake/SPEC.md) for provenance and oracle setup. CasioBay — headerless camera sensor captures are read from exact byte counts; writing is outside the format scope and cannot claim to reproduce an authentic capture from arbitrary pixels. Lytro — reads F01 and Illum light-field packages: the raw 12-bit/10-bit sensor frame, embedded JPEG/PNG previews and Desktop depth tables, with the JSON metadata kept verbatim; writing is out of the issue's scope, and an arbitrary picture cannot be turned into an authentic light-field capture. H.264 focal stacks are refused by name. [Format specification and sources](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/Lytro/SPEC.md). **Console textures held in GPU memory layout**: Gtx — a Wii U GX2 texture file is read surface by surface, slice by slice and mip by mip through the shared GX2 tiling; writing one needs BC encoders and a choice of tile mode and swizzle the console accepts, which the issue leaves out of scope. Ncer — a Nintendo DS cell bank is drawn cell by cell over the NCGR and NCLR beside it; writing one means packing a picture into hardware sprites, a layout choice no oracle here covers. [Format specification and sources](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/Nitro2D/SPEC.md). Source2Texture — Valve's compiled `.vtex_c` resources are read (every VTEX format ValveResourceFormat decodes except A8, including LZ4- or Zstandard-compressed levels and embedded PNG, JPEG and WEBP levels); they come out of Valve's resource compiler with engine metadata a plain picture does not carry, so nothing would consume a hand-written one. [Format specification and sources](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/Source2Texture/SPEC.md). **Holders of other files rather than pictures of their own**: Ipg — a tileset carries whole files of other formats, so writing one means deciding what belongs in a collection rather than serialising a picture. **Deliberately not written** because there is no structure to write one back into: EmbeddedDibPreview, a heuristic search for a DIB preview inside drawing and project containers whose layout is not documented here. **Not written** because the codestream had to be recovered from files alone: MrSid — its row reads the header, the metadata database and the georeferencing for every generation, and decodes the pixels of 8-bit MG2 files of one or three bands (MG2 decodes exact except for ±1 at rounding ties on ≤0.0095% of samples) and of four (CMYK, converted to RGB), of 8-bit MG3 files of one or three bands and of 8-bit MG4 files in their two known band layouts (R, G, B, near infrared and alpha; colour and alpha), as RGBA with the near-infrared band dropped, the first layout at 16 bits too; other band layouts are refused by name. The wavelet codestream is unpublished, the only decoder is licensed on terms that forbid recovering it, and the only encoder is Extensis' commercial GeoExpress.
 
 ## 🚀 Quick start
 
@@ -1516,7 +1540,7 @@ The long tail also includes TGA/Targa, PCX, SGI/Iris, Sun Raster, X PixMap (XPM)
 
 <!-- API:BEGIN generated by Hawkynt/RepositoryTemplate/package-readme — edit the XML docs in source, not here -->
 
-Every public and protected member of all 3614 types, generated from the built assembly and its XML documentation, is in [REFERENCE.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/REFERENCE.md).
+Every public and protected member of all 3723 types, generated from the built assembly and its XML documentation, is in [REFERENCE.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/REFERENCE.md).
 
 <!-- API:END -->
 
