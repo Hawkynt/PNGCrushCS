@@ -113,4 +113,16 @@ public sealed class Etc2ModeDetectionTests {
 
     Assert.That(Etc2Decoder.DecodeEtc2RgbImage(data, 8, 4, output), Is.Zero);
   }
+
+  [Test]
+  [Category("Unit")]
+  public void EacR11_UsesAllSixteenModifierTablesAtElevenBits() {
+    // Base 128, multiplier 1, table 13 ({-1, -2, -3, -10, 0, 1, 2, 9}), every index 0:
+    // 128·8 + 4 + (−1)·8 = 1020 of 2047 → (1020·255 + 1023) / 2047 = 127.
+    byte[] block = [128, 0x1D, 0, 0, 0, 0, 0, 0];
+    var output = new byte[64];
+
+    Assert.That(Etc2Decoder.DecodeEacR11Block(block, output), Is.True);
+    Assert.That(output.AsSpan(0, 4).ToArray(), Is.EqualTo(new byte[] { 127, 0, 0, 255 }));
+  }
 }
