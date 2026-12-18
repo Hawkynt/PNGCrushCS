@@ -56,13 +56,19 @@ internal static class NaGameToolOracle {
 
   /// <summary>Runs the check an encoder that claims this oracle is held to.</summary>
   public static void VerifyEncoder(string codecName) {
-    Assert.Fail($"no na_game_tool check is implemented for {codecName}");
+    if (codecName == FileFormat.Codecs.J2vVideoEncoder.CodecName)
+      Formats.J2v.J2vVideoEncoderTests.VerifyWithNaGameTool();
+    else
+      Assert.Fail($"no na_game_tool check is implemented for {codecName}");
   }
 
   /// <summary>Runs the check a container whose muxer claims this oracle is held to: a movie its
   /// writer built from encoded pictures must decode in the tool.</summary>
   public static void VerifyContainer(string container) {
     switch (container) {
+      case "J2v":
+        Formats.J2v.J2vVideoEncoderTests.VerifyWithNaGameTool();
+        break;
       default:
         Assert.Fail($"no na_game_tool check is implemented for the {container} container");
         break;

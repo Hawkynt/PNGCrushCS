@@ -2,21 +2,21 @@ using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
-using System.IO.Compression;
 using FileFormat.Core;
 
 namespace FileFormat.J2v;
 
 /// <summary>Re-interleaves coded J2V packets without changing their frame instructions.</summary>
-// No independent writer validation has yet been performed.
-[VerifiedBy(ConformanceOracle.None)]
+/// <remarks>Each frame's four fragments go out as one group of four chunks, as the key frame of the
+/// original cutscenes does, and a final group ends the four zlib streams. Each chunk is one
+/// dynamic-Huffman block and a sync flush, like the originals' (see <see cref="J2vDeflater"/>).</remarks>
+[VerifiedBy(ConformanceOracle.NaGameTool)]
 public sealed class J2vWriter : IVideoContainerWriter<J2vWriter> {
   private readonly MediaStreamInfo _stream;
   private readonly ushort _delay;
   private readonly byte[] _crc;
   private readonly MemoryStream _output = new();
-  private readonly MemoryStream[] _compressed = [new(), new(), new(), new()];
-  private readonly ZLibStream[] _zlib;
+  private readonly J2vDeflater[] _zlib = [new(), new(), new(), new()];
   private readonly int[] _maxInflated = new int[4];
   private int _maxCompressed;
   private uint _count;
@@ -44,7 +44,6 @@ public sealed class J2vWriter : IVideoContainerWriter<J2vWriter> {
     this._crc = stream.ContainerPrivateData.IsEmpty ? new byte[4] : stream.ContainerPrivateData.ToArray();
     this._output.SetLength(J2vContainer.HeaderSize);
     this._output.Position = J2vContainer.HeaderSize;
-    this._zlib = Array.ConvertAll(this._compressed, static buffer => new ZLibStream(buffer, CompressionLevel.Optimal, true));
   }
 
   public static string PrimaryExtension => ".j2v";
@@ -62,34 +61,25 @@ public sealed class J2vWriter : IVideoContainerWriter<J2vWriter> {
       throw new InvalidDataException("J2V packet key flag disagrees with its instructions.");
     for (var i = 0; i < 4; ++i) {
       this._maxInflated[i] = Math.Max(this._maxInflated[i], frame.Parts[i].Length);
-      this._zlib[i].Write(frame.Parts[i]);
-      this._zlib[i].Flush();
-      this._WriteChunk(i);
+      this._WriteChunk(this._zlib[i].Flush(frame.Parts[i]));
     }
     ++this._count;
   }
 
-  private void _WriteChunk(int index) {
-    var compressed = this._compressed[index];
-    var size = checked((int)compressed.Length);
-    this._maxCompressed = Math.Max(this._maxCompressed, size);
+  private void _WriteChunk(byte[] compressed) {
+    this._maxCompressed = Math.Max(this._maxCompressed, compressed.Length);
     Span<byte> length = stackalloc byte[4];
-    BinaryPrimitives.WriteInt32LittleEndian(length, size);
+    BinaryPrimitives.WriteInt32LittleEndian(length, compressed.Length);
     this._output.Write(length);
-    compressed.WriteTo(this._output);
-    compressed.SetLength(0);
-    compressed.Position = 0;
+    this._output.Write(compressed);
   }
 
   public byte[] Finish() {
     if (this._finished)
       throw new InvalidOperationException("J2V writer is finished.");
     this._finished = true;
-    for (var i = 0; i < 4; ++i) {
-      this._zlib[i].Dispose();
-      this._WriteChunk(i);
-      this._compressed[i].Dispose();
-    }
+    foreach (var stream in this._zlib)
+      this._WriteChunk(stream.Finish());
     var file = this._output.ToArray();
     var header = file.AsSpan();
     "CineFeed"u8.CopyTo(header);
