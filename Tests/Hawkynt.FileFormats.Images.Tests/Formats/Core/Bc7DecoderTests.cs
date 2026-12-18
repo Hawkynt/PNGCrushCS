@@ -152,6 +152,31 @@ public sealed class Bc7DecoderTests {
       Assert.That(output[i * 4], Is.EqualTo(firstR), $"Pixel {i} R differs from pixel 0");
   }
 
+  [Test]
+  [Category("Unit")]
+  public void DecodeBlock_ThreeSubsetPartition_FollowsTheSpecificationTable() {
+    // Mode 2 (3 subsets, 6 partition bits, 5-bit colours, no P-bits, 2-bit indices), partition 4:
+    // rows 0 0 0 0 / 0 0 0 0 / 1 1 2 2 / 1 1 2 2 in the BPTC table. Every index is 0, so each texel
+    // shows its subset's first endpoint: red 0, 31 and 15 → 0, 255, 123.
+    var block = new byte[16];
+    block[0] = 0x04;
+    _SetBitsAt(block, 3, 6, 4);
+    _SetBitsAt(block, 9, 5, 0);
+    _SetBitsAt(block, 14, 5, 0);
+    _SetBitsAt(block, 19, 5, 31);
+    _SetBitsAt(block, 24, 5, 0);
+    _SetBitsAt(block, 29, 5, 15);
+    _SetBitsAt(block, 34, 5, 0);
+
+    var output = new byte[64];
+    Bc7Decoder.DecodeBlock(block, output);
+
+    var reds = new byte[16];
+    for (var i = 0; i < 16; ++i)
+      reds[i] = output[i * 4];
+    Assert.That(reds, Is.EqualTo(new byte[] { 0, 0, 0, 0, 0, 0, 0, 0, 255, 255, 123, 123, 255, 255, 123, 123 }));
+  }
+
   private static void _SetBitsAt(byte[] data, int bitPos, int numBits, int value) {
     for (var i = 0; i < numBits; ++i) {
       var byteIdx = (bitPos + i) >> 3;

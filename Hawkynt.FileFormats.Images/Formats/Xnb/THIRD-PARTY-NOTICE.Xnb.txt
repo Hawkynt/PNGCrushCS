@@ -1,0 +1,15 @@
+XnbLzx.cs follows the XMemCompress frame loop (0xFF-prefixed frames with an explicit output size,
+others producing 32 768 bytes, 64 KiB window) of xnbcli by LeonBlade
+(https://github.com/LeonBlade/xnbcli, commit 499929e44593c65c66962a3aec3199e1f42b586c:
+app/Presser/Lzx.js, app/Presser/index.js), licensed under the GNU Lesser General Public License
+version 3.0, as is this package. XnbReader.cs's header and compressed-size field follow xnbcli's
+app/Xnb/index.js.
+
+The LZX decoding itself is CompressionWorkbench's Compression.Core/Dictionary/Lzx, linked at build
+time (LGPL-3.0-or-later, same owner).
+
+The XNA 4.0 container layout, the type-reader table, the Texture2D/Texture3D/TextureCube records
+and the XNA SurfaceFormat values 0-19 are from Microsoft's "XNB Format" document for XNA Game
+Studio 4.0 (a published file-format specification). The MonoGame-only SurfaceFormat numbers and the
+LZ4 flag 0x40 were taken as interoperability values from MonoGame (MS-PL), whose code was read for
+the values only and not converted.
