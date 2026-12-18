@@ -10,6 +10,7 @@ namespace FileFormat.DvrMs;
 /// <summary>Writes MPEG-2 recordings using the ASF writer's native Stream Buffer Engine declarations.</summary>
 /// <remarks>New recordings carry the native DVR video tag; an existing embedded audio declaration
 /// is preserved. MPEG-2, MP2 and AC-3 packet bytes are not re-encoded.</remarks>
+[VerifiedBy(ConformanceOracle.FFmpeg)]
 public sealed class DvrMsWriter : IVideoContainerWriter<DvrMsWriter> {
 
   private readonly AsfWriter _asf;

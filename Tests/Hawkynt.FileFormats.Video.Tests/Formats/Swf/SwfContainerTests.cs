@@ -163,6 +163,29 @@ public sealed class SwfContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void Mp3StreamHeadWithoutLatencySeekIsReadAndCopied() {
+    // usa11.swf in FFmpeg's corpus: SoundStreamHead 0B 2B 2D 07, MP3 22050 Hz stereo, no LatencySeek.
+    byte[] header = [0x0B, 0x2B, 0x2D, 0x07];
+    byte[] prefix = [0x2D, 0x07, 0, 0];
+    byte[] payload = [0xFF, 0xF3, 0x48, 0xC4];
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Audio, Codec = CodecTag.FromCharacters(".mp3"),
+      SampleRate = 22050, Channels = 2, BitsPerSample = 16, TimeBase = new(1, 22050),
+      ContainerPrivateData = header,
+    };
+    var movie = SwfContainer.FromBytes(VideoIO.Mux<SwfWriter>([stream], [new CodedPacket(0, payload, 0, 0, 0x072D, true, ContainerPrivateData: prefix)]));
+    var info = SwfContainer.Streams(movie).Single();
+    var packet = SwfContainer.ReadPackets(movie).Single();
+    Assert.Multiple(() => {
+      Assert.That(info.ContainerPrivateData.ToArray(), Is.EqualTo(header));
+      Assert.That(info.SampleRate, Is.EqualTo(22050));
+      Assert.That(packet.Duration, Is.EqualTo(0x072D));
+      Assert.That(packet.Data.ToArray(), Is.EqualTo(payload));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
   public void NestedStreamingSoundDoesNotReplaceRootSound() {
     byte[] body = [
       0x08, 0, 0, 25, 1, 0,

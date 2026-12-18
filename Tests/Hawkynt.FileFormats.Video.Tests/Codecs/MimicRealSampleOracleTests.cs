@@ -21,7 +21,9 @@ public sealed class MimicRealSampleOracleTests {
     FFmpegOracle.RequireAvailable();
 
     var expected = _Decode(path, out var count);
-    var (decoded, detail, samples) = FFmpegOracle.TryDecodeUnscaled(path, "yuv420p", tolerateDiagnostics: true, withoutSimd: true);
+    // FFmpeg also hands out a concealed picture for ML20.cam's cut-off last record; compare the
+    // complete ones.
+    var (decoded, detail, samples) = FFmpegOracle.TryDecodeUnscaled(path, "yuv420p", maxFrames: count, tolerateDiagnostics: true, withoutSimd: true);
     Assert.That(decoded, Is.True, detail);
     Assert.That(samples, Is.EqualTo(expected), $"{count} pictures");
   }
@@ -92,7 +94,10 @@ public sealed class MimicRealSampleOracleTests {
 
       var size = BinaryPrimitives.ReadUInt32LittleEndian(header[8..]);
       Assert.That(size, Is.GreaterThanOrEqualTo(20u));
-      Assert.That(size, Is.LessThanOrEqualTo((uint)(bytes.Length - at - 24)));
+      // ML20.cam is cut off inside its last record, which FFmpeg flags corrupt; the comparison
+      // ends with the last complete record.
+      if (size > (uint)(bytes.Length - at - 24))
+        break;
       var data = bytes.AsMemory(at + 24, (int)size);
       at += 24 + (int)size;
       var key = BinaryPrimitives.ReadUInt32LittleEndian(data.Span[12..]) == 0;
@@ -106,4 +111,10 @@ public sealed class MimicRealSampleOracleTests {
     Assert.That(count, Is.GreaterThan(0));
     return expected.ToArray();
   }
+
+  [Test]
+  [Category("ExternalTool")]
+  [Explicit("Download the ML20 corpus from samples.ffmpeg.org/V-codecs/ML20/ to MIMIC_SAMPLES.")]
+  public void EveryPictureReadThroughTheCamContainerMatchesFFmpeg()
+    => RealSampleComparison.Run("MIMIC_SAMPLES", MimicVideoDecoder.Accepts, "yuv420p");
 }

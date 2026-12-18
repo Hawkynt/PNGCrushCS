@@ -168,6 +168,33 @@ public sealed class MotionJpegDecoderTests {
     throw new InvalidOperationException("The encoder wrote a JPEG with no scan header in it.");
   }
 
+  // SOI, DQT, SOS with entropy bytes holding a stuffed FF 00 and a restart marker, EOI.
+  private static readonly byte[] _Marked = [
+    0xFF, 0xD8, 0xFF, 0xDB, 0x00, 0x04, 0x11, 0x22, 0xFF, 0xDA, 0x00, 0x03, 0x33,
+    0x12, 0xFF, 0x00, 0x34, 0xFF, 0xD0, 0x56, 0xFF, 0xD9,
+  ];
+
+  [Test]
+  public void SwfJpeg_ErroneousLeadingEoiSoiIsDropped()
+    => Assert.That(MotionJpegDecoder.JoinSwfSegments([0xFF, 0xD9, 0xFF, 0xD8, .. _Marked]).ToArray(), Is.EqualTo(_Marked));
+
+  [Test]
+  public void SwfJpeg_TableSegmentAndPictureSegmentAreJoined() {
+    // The DQT travels alone in a first SOI…EOI segment, as in 80bOOOPICdb.swf.
+    byte[] split = [.. _Marked[..8], 0xFF, 0xD9, 0xFF, 0xD8, .. _Marked[8..]];
+    Assert.That(MotionJpegDecoder.JoinSwfSegments(split).ToArray(), Is.EqualTo(_Marked));
+  }
+
+  [Test]
+  public void SwfJpeg_SingleSegmentIsUnchanged()
+    => Assert.That(MotionJpegDecoder.JoinSwfSegments(_Marked).ToArray(), Is.EqualTo(_Marked));
+
+  [Test]
+  public void SwfJpeg_UnwalkableDataIsLeftToTheReader() {
+    byte[] broken = [0xFF, 0xD8, 0xFF, 0xDB, 0x00, 0x40, 0x11];
+    Assert.That(MotionJpegDecoder.JoinSwfSegments(broken).ToArray(), Is.EqualTo(broken));
+  }
+
   private static MediaStreamInfo _Stream(string tag)
     => new() { Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters(tag) };
 }

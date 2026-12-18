@@ -44,7 +44,7 @@ public sealed class ModsContainerTests {
   public void IndexedChunksExposeHeaderTimingAndOpaqueAudio() {
     var file = Fixture();
     var container = ModsContainer.FromBytes(file);
-    var stream = ModsContainer.Streams(container).Single();
+    var stream = ModsContainer.Streams(container)[0];
     var packets = ModsContainer.ReadPackets(container).ToArray();
     Assert.Multiple(() => {
       Assert.That(VideoFormatRegistry.Detect(file), Is.EqualTo(VideoFormat.Mods));
