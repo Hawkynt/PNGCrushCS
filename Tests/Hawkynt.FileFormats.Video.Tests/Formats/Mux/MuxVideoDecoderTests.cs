@@ -60,6 +60,30 @@ public sealed class MuxVideoDecoderTests {
 
   [Test]
   [Category("Unit")]
+  public void OutputStartKeepsEarlierPixelsAndZeroSkipsAreAllowedLikeNaGameTool() {
+    var decoder = _Decoder();
+    _Palette(decoder, 10);
+    Assert.That(decoder.TryDecode(_Video(0, 4, 4, [0, 0, 0, 0, 7, 7, 7, 7]), out _), Is.False);
+    // Intra from pixel 2: two literals; pixels 0 and 1 keep the canvas.
+    var started = _Video(0, 4, 2, [0, 0, 0, 0, 5, 6], start: 2);
+    Assert.That(decoder.TryDecode(started, out _), Is.False);
+    Assert.That(decoder.TryDecode(_Chunk(5, [0, 0]), out var first), Is.True);
+    // A start at the end of the picture changes nothing.
+    var nothing = _Video(2, 0, 0, [], start: 4);
+    Assert.That(decoder.TryDecode(nothing, out _), Is.False);
+    // A zero skip, a literal, then a skip past the end.
+    Assert.That(decoder.TryDecode(_Video(2, 6, 1, [0, 0, 0xE0, 0xFB, 0, 9, 9]), out _), Is.False);
+    Assert.That(decoder.TryDecode(_Chunk(5, [1, 0]), out var second), Is.True);
+    Assert.Multiple(() => {
+      Assert.That(first.PixelData, Is.EqualTo(new byte[] { 7, 7, 5, 6 }));
+      Assert.That(second.PixelData, Is.EqualTo(new byte[] { 9, 7, 5, 6 }));
+    });
+    var outside = _Video(0, 0, 0, [], start: 5);
+    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(outside, out _));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void InvalidCompressionAndUndocumentedModeAreRefused() {
     var decoder = _Decoder();
     _Palette(decoder, 10);
@@ -80,9 +104,10 @@ public sealed class MuxVideoDecoderTests {
     Assert.That(decoder.TryDecode(_Chunk(0x70, palette), out _), Is.False);
   }
 
-  private static CodedPacket _Video(byte mode, uint controlLength, uint colourLength, byte[] input) {
+  private static CodedPacket _Video(byte mode, uint controlLength, uint colourLength, byte[] input, uint start = 0) {
     var payload = new byte[13 + input.Length];
     payload[0] = mode;
+    BinaryPrimitives.WriteUInt32LittleEndian(payload.AsSpan(1), start);
     BinaryPrimitives.WriteUInt32LittleEndian(payload.AsSpan(5), controlLength);
     BinaryPrimitives.WriteUInt32LittleEndian(payload.AsSpan(9), colourLength);
     input.CopyTo(payload, 13);

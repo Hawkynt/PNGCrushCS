@@ -12,14 +12,17 @@ internal static class VasFrameLayout {
     if (data.Length - offset < 8)
       throw new InvalidDataException("VAS plane header is truncated.");
 
+    // The record size counts its own eight header bytes, as in every original movie.
     var header = data[offset..];
-    var codedSize = BinaryPrimitives.ReadUInt16LittleEndian(header);
-    if (codedSize > header.Length - 8)
+    var recordSize = BinaryPrimitives.ReadUInt16LittleEndian(header);
+    if (recordSize < 8)
+      throw new InvalidDataException("VAS plane record is shorter than its header.");
+    if (recordSize > header.Length)
       throw new InvalidDataException("VAS plane payload is truncated.");
 
-    var result = new Plane(offset + 8, codedSize, BinaryPrimitives.ReadUInt16LittleEndian(header[2..]),
+    var result = new Plane(offset + 8, recordSize - 8, BinaryPrimitives.ReadUInt16LittleEndian(header[2..]),
       header[4], header[5], BinaryPrimitives.ReadUInt16LittleEndian(header[6..]));
-    offset += 8 + codedSize;
+    offset += recordSize;
     return result;
   }
 

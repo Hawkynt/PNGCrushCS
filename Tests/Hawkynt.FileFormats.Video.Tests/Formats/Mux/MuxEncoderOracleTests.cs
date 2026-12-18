@@ -24,7 +24,7 @@ public sealed class MuxEncoderOracleTests {
       var input = Path.Combine(directory.FullName, "copy.mux");
       var output = Path.Combine(directory.FullName, "decoded.avi");
       File.WriteAllBytes(input, VideoIO.Mux<MuxWriter>(MuxContainer.Streams(container), MuxContainer.ReadPackets(container)));
-      _Run(executable!, "-f", "mux", input, output);
+      _Run(executable!, "-ifmt", "mux", input, "-ofmt", "avi", output);
 
       var (decoded, diagnostics, pixels) = FFmpegOracle.TryDecodePictures(output, 2, 2, 2);
       Assert.That(decoded, Is.True, diagnostics);

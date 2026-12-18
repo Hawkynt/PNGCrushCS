@@ -7,12 +7,26 @@ using FileFormat.Core;
 namespace FileFormat.Fst;
 
 /// <summary>Rebuilds an FST frame table around already coded video and PCM packets.</summary>
-// NihAV has not yet been run against the writer.
-[VerifiedBy(ConformanceOracle.None)]
+/// <remarks>
+/// A fresh stream without sound gets a silent soundtrack laid out as Harvester's movies lay out theirs:
+/// 22050 Hz 16-bit mono, the first frame carrying ten frames' worth of samples and every later frame
+/// one frame's worth. Every Harvester movie has sound, and NihAV Game Tool fails on an FST without it.
+/// </remarks>
+[VerifiedBy(ConformanceOracle.NaGameTool)]
 public sealed class FstWriter : IVideoContainerWriter<FstWriter> {
 
+  /// <summary>The value at header offset 12 in all seven public Harvester movies.</summary>
+  internal const uint HarvesterBufferSize = 0x43800;
+
   private readonly byte[] _header;
+  /// <summary>The sample rate of every Harvester movie, used for the silent soundtrack.</summary>
+  internal const int SilentSampleRate = 22050;
+
+  /// <summary>Frames of sound Harvester's movies store with their first frame.</summary>
+  internal const int PrebufferedFrames = 10;
+
   private readonly bool _hasAudio;
+  private readonly int _silentBlock;
   private readonly List<(byte[] Video, byte[] Audio)> _frames = [];
   private long _samples;
   private bool _finished;
@@ -58,8 +72,14 @@ public sealed class FstWriter : IVideoContainerWriter<FstWriter> {
       BinaryPrimitives.WriteUInt32LittleEndian(this._header.AsSpan(4), (uint)video.Width);
       BinaryPrimitives.WriteUInt32LittleEndian(this._header.AsSpan(8), (uint)video.Height);
       BinaryPrimitives.WriteUInt32LittleEndian(this._header.AsSpan(20), (uint)video.TimeBase.Denominator);
+      if (!this._hasAudio) {
+        rate = SilentSampleRate;
+        this._silentBlock = (int)(SilentSampleRate / video.TimeBase.Denominator) * 2;
+        if (this._silentBlock == 0)
+          throw new NotSupportedException("FST cannot hold a silent soundtrack at this frame rate.");
+      }
       BinaryPrimitives.WriteUInt32LittleEndian(this._header.AsSpan(24), (uint)rate);
-      BinaryPrimitives.WriteUInt16LittleEndian(this._header.AsSpan(28), this._hasAudio ? (ushort)16 : (ushort)0);
+      BinaryPrimitives.WriteUInt16LittleEndian(this._header.AsSpan(28), 16);
     }
   }
 
@@ -101,8 +121,15 @@ public sealed class FstWriter : IVideoContainerWriter<FstWriter> {
     this._finished = true;
 
     BinaryPrimitives.WriteUInt32LittleEndian(this._header.AsSpan(16), (uint)this._frames.Count);
+    if (this._silentBlock != 0)
+      for (var i = 0; i < this._frames.Count; ++i) {
+        var block = i == 0 ? Math.Min(this._silentBlock * PrebufferedFrames, ushort.MaxValue / this._silentBlock * this._silentBlock) : this._silentBlock;
+        this._frames[i] = (this._frames[i].Video, new byte[block]);
+      }
     if (!this._originalHeader) {
-      uint max = 0;
+      // Every Harvester movie stores 0x43800 here, even CREDITS.FST whose first frame is larger. A
+      // larger frame raises the value in case a player sizes a buffer from it.
+      var max = HarvesterBufferSize;
       foreach (var frame in this._frames)
         max = Math.Max(max, (uint)frame.Video.Length + (uint)frame.Audio.Length);
       BinaryPrimitives.WriteUInt32LittleEndian(this._header.AsSpan(12), max);

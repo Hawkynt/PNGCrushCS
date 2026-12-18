@@ -17,7 +17,37 @@ unchanged. From byte 32, aligned four-byte index words contain a 30-bit
 absolute chunk offset and two opaque flag bits. A full-one word terminates
 the index; unused words are zero. Do not treat flag bits as keyframe flags.
 The reader accepts either count convention (including or excluding the
-terminator) pending corpus verification.
+terminator).
+
+Measured on the four Chaos Control movies of the corpus (bumper, tatou,
+nexttry, moon; read locally, never committed):
+
+| Offset | Size | Value in all four files |
+| --- | --- | --- |
+| 4 | 2 | header length, a multiple of 2048 (2048, 6144, 16384) |
+| 6 | 2 | index entries plus the terminator |
+| 8 | 4 | 0 |
+| 12 | 2 | timer initializer (see below) |
+| 14 | 2 | 11111 (PCM rate) |
+| 16 | 4 | 394216 |
+| 20 | 2 | largest audio payload |
+| 22 | 4 | 500000 |
+| 26 | 2 | 8 |
+| 28/30 | 2+2 | 320 x 200 |
+
+There is one index entry per sync group and a final entry that points at the
+six-byte EOF chunk. The top two bits are 3 for a group holding a picture,
+1 for a group holding only other non-sync chunks (audio) and for the EOF
+entry, and 0 for a group holding only its sync. The first audio chunk has
+subtype 7, later ones 6.
+
+The timer initializer is a PIT divisor of the 1193182 Hz clock divided by
+twelve: a frame lasts `initializer / 99432` seconds, 99432 being
+`(1193182 + 11) / 12`. The files' four pictures per audio chunk of
+`abuf` samples at 11111 Hz agree with that rate. The video time base is
+therefore `initializer / 99432`; it stays unknown when the field is zero.
+A movie whose last index entry is its EOF chunk has one frame fewer than
+index entries.
 
 The body contains six-byte chunk headers (type, subtype, unsigned
 32-bit payload length) followed by exactly that many bytes.
@@ -34,8 +64,7 @@ Video stream 0 uses synthetic tag `MUX ` (codec ID `mux`).
 Audio stream 1 is present when the header declares a nonzero sample
 rate; tag is WAVE PCM (1), 8-bit, mono. Audio timestamps count samples.
 Video timestamps count sync-delimited groups from zero. The playback
-initializer is retained exactly; the video time base is unknown until
-its conversion to seconds is confirmed against real files.
+initializer is retained exactly and gives the time base as described above.
 Palette, sync, EOF and video chunks are exposed on stream 0 in storage
 order as complete native chunks (six-byte header and payload), because the
 chunk type is part of the codec command language. Audio packets expose PCM
@@ -58,24 +87,27 @@ require a restartable group, but rejects index entries inside chunks.
 
 Independent behavioral specification derived from the wiki and corroborated
 for Prisoner of Ice by [ScummVM muxplayer.cpp](https://github.com/scummvm/scummvm/blob/master/engines/prisoner/muxplayer.cpp)
-(GPL-3.0-or-later; no source code reused). ScummVM's timing estimate uses four
-frames per audio buffer in that game; it is not established for other titles.
-Consequently no universal frame-rate conversion is asserted.
+(GPL-3.0-or-later; no source code reused), and checked against na_game_tool's
+`mux` decoder (GPL-3.0, read as a specification and run as an oracle only).
 
 The picture buffer is a row-major array of palette indices. Palette commands
 replace the 768 RGB bytes without VGA scaling; sync presents a snapshot of
 the current picture and palette. EOF does not present another picture.
 The video payload has a mode byte and three LE32 fields: output start,
-control length, colour length. Only output start zero is supported until
-the meaning of nonzero values is established. An intra picture must fill
-the canvas; inter commands may leave pixels unchanged. The first picture
-must be intra. Each declared colour byte must be consumed. Bounds errors,
-missing previous pictures and missing initial palettes are reported.
+control length, colour length. The canvas persists between pictures: a
+picture paints from its output start to the last pixel, pixels before the
+start keep the previous picture, and a start equal to the pixel count
+changes nothing. Inter pictures may skip pixels; a skip may be zero or reach
+past the end, which ends the picture. The first picture must be intra.
+Bounds errors, running out of colours, missing previous pictures and
+missing initial palettes are reported. This is how na_game_tool renders,
+and the original movies need it.
 
 The mode byte selects a control/colour stream layout:
 - 0/2: control bytes followed by colour bytes, lengths as declared.
 - 1/3: colour bytes are expanded first, then the remaining input is the
-  control stream. A nonnegative signed byte is a literal; a negative byte
+  control stream; the declared control length does not describe it in the
+  original movies and is ignored. A nonnegative signed byte is a literal; a negative byte
   is a backward displacement, with length 2 plus the next packed nibble.
 - 4/6: the combined control then colour buffers are expanded to the declared
   lengths. A little-endian 32-bit word supplies MSB-first command bits before
@@ -91,23 +123,56 @@ one literal colour. Prefix 10 denotes a run of 4+nibble (or 20+byte if
 the nibble is zero); 110 and 1110 denote runs of two and three. Intra
 prefix 1111 denotes four; inter prefix 11110 denotes four, and 11111
 skips the next control byte's worth of pixels without consuming a colour.
-An inter picture may stop once colours are exhausted. Mode 8 is refused
-by name, as are unknown modes. Limit pictures to 16,777,216 pixels, colour bytes to the pixel count and
+Mode 8 is refused by name, as are unknown modes. Limit pictures to 16,777,216 pixels, colour bytes to the pixel count and
 control bytes to twice that count plus four before allocation.
 
-These rules describe a bounded decoder for the documented modes, not a
-claim that any real sample has been decoded. Fixtures exercise each mode,
-overlapping back-references, inter skips, palette snapshots and truncation.
+Fixtures exercise each mode, overlapping back-references, inter skips,
+palette snapshots and truncation. The four corpus movies use modes 1, 2, 3,
+4 and 6; mode 8 does not occur. na_game_tool shows a picture after every
+picture chunk, this package at every sync; they agree on every picture the
+original movies show (`MuxVideoEncoderTests.OriginalMoviesDecodeLikeNaGameTool`,
+gated by `MUX_SAMPLE_DIR`).
 
-## Restricted writing
+Difference noted, not adopted: na_game_tool accepts an inter skip count of
+zero; this decoder refuses it, and the encoder never writes it.
 
-The issue identifies the format as read-only for new playback content.
-The writer supports only exact-layout packet copy from native MUX streams,
-preserving header, index flags, subtype, control chunks and audio. No
-new encoding, arbitrary editing, or conversion from other codecs is
-claimed. Packet sizes/order must reproduce the index layout; unknown
-chunks and inconsistent stream assignments are refused. No independent
-writer oracle has run.
+## Writing
+
+Issue #1909. Two paths.
+
+*Native copy.* Packets carrying the original header in ContainerPrivateData
+are copied exactly, preserving header, index flags, subtypes, control chunks
+and audio. Packet sizes/order must reproduce the index layout.
+
+*New movies.* Without that header the writer builds one as the originals do:
+header length rounded up to 2048, count = entries + 1, the timer initializer
+`round(frame duration * 99432)` (6629 for 1/15 s), the PCM rate, 394216 (or
+the largest video chunk if larger), the largest audio payload, 500000 (or the
+largest group if larger), 8, width, height. The index holds one entry per
+sync group with the flags above, then the EOF entry (flag 1); EOF is appended
+if the stream did not end with one. Audio chunks get subtype 7, then 6. The
+result is re-read before it is returned.
+
+`MuxVideoEncoder` turns pictures into those commands: a palette chunk when the
+palette changes (the first picture always), a picture chunk, a sync with the
+frame number, and EOF from `Flush`. Pictures are indexed losslessly when they
+already are Indexed8 or hold at most 256 colours (palette slots kept stable
+between pictures), quantized otherwise. Each picture is coded intra and,
+after the first, inter (skips of unchanged pixels); runs use the shortest
+prefix. Both renderings are stored in mode 0/2 (raw), 1/3 (packed colours:
+literals below 128 only, distance 1..127 because na_game_tool cannot negate -128, length 2..17) and 4/6 (packed
+buffers: distance 1..255, length 2..17, literal runs 1..16, 31 commands per
+marked word), and the smallest is kept. Mode 8 and nonzero output starts are
+never written. Pictures are covered to the last pixel, since na_game_tool's
+inter renderer stops only at the end of the canvas.
+
+Verification: na_game_tool decodes encoded clips in every storage mode
+exactly to the source pictures, and the four corpus movies, decoded and
+encoded again, decode to the same pictures in this package and in
+na_game_tool, with the original timer initializer reproduced
+(`MuxVideoEncoderTests`). Not verified: playback in the Chaos Control engine
+itself; audio is written as PCM chunks but no PCM encoder test against the
+engine exists.
 
 ## Behaviour
 
@@ -120,7 +185,9 @@ writer oracle has run.
 - Given a truncated later chunk, when enumerating, then complete preceding
   packets remain accessible and enumeration reports InvalidDataException.
 - Given native packets and header, when remuxing unchanged, then the
-  original bytes are reproduced. Non-native streams are refused.
+  original bytes are reproduced.
+- Given pictures, when encoding and muxing, then header, index flags and
+  syncs follow the originals and every picture decodes back exactly.
 - Given modes 0,1,2,3,4,6,8, when demuxing, then no coded bytes are lost.
 - Given indexed independent palette/intra groups, seeking to a later group
   starts there; when the target is inter-coded, seeking starts at the preceding
@@ -128,6 +195,5 @@ writer oracle has run.
 - Given a movie opened by the viewer, the initial page count is the number of
   sync commands, not the number of video command packets.
 
-These are structural tests, not independent RGB/PCM oracle comparisons.
-Real sample measurements, timing conversion, method 8, nonzero output start,
-real-file viewer playback and indexed seeking conformance remain unverified.
+Method 8, PCM against an independent player, and
+indexed seeking conformance remain unverified.
