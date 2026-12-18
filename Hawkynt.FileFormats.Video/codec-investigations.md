@@ -3543,7 +3543,7 @@ bitstream description (rungs 3-4) was found.
 The archive's only sample, [`Substanz_materiale.avi`](https://samples.ffmpeg.org/V-codecs/SIRF/)
 (MD5 `952dccadbfa3b7284f68a67a1014d307`, as published), holds one `SIRF` stream, 720x576 at 25 fps,
 40-byte `strf`, and 10220 packets of exactly 584 bytes each. The AVI reader reports the same packet
-count, sizes and keyframe flags as `ffprobe -show_packets`. Every packet begins with the same 44-byte
+count, sizes and keyframe flags as `ffprobe -show_packets`. Every packet begins with a 44-byte
 binary header and then the UTF-16LE path
 `\\AVIDDS8\ds_media_1\{2483c883-1ddc-41f7-92bb-9b06eb5e6037}\vidcache87ec15e8cmp.gen` - a file on
 the Avid DS workstation's shared media volume - followed by mostly zero bytes that differ only in a
@@ -3555,6 +3555,26 @@ The AVI reader and writer carry the stream as it is, tag, format bytes and packe
 registry reports SIRF as neither decodable nor encodable and refuses both directions with a message
 that says it is a reference format whose media lives outside the file. `SirfReferenceTests` keeps that
 as unit tests on constructed packets.
+
+## What the vendor codec does with a packet
+
+Static analysis of `siaviref.dll` ("SIAVIRef / Softimage AVI Reference Codec", MD5
+`64427e158f733d4ea4c8bca5a07d10e7`, rung 2: read for behaviour only) and runs of it under Wine
+through a Video for Windows `ICDecompress` host settle what the packets are. Each 584-byte packet
+is a fixed record: a 16-byte GUID, then little-endian 32-bit fields, of which the codec uses the
+one at byte 16 (a compression identifier, 0 for uncompressed), the 64-bit file offset at bytes
+32-39 and the byte count at bytes 40-43, and from byte 44 a NUL-terminated UTF-16LE path. To decode
+a picture the codec opens that path, seeks to the offset, reads the byte count and hands the bytes
+to `Avid\AVI\AVX2PluginHost.dll`, a module of the Avid DS installation that the codec loads from
+its own directory and that is not part of it; without that module, or without the file, it fails
+with `ICERR_ERROR` (-100), which is what it does on every packet of the sample under Wine.
+
+In the sample, 10,195 of the 10,220 packets name 98 different files on `\\AVIDDS8\ds_media_1`:
+MXF media files (`...\avid mediafiles\mxf\avid1a.1\*.mxf`, uncompressed, 829,440 bytes a
+picture, which is 720x576 at two bytes a sample) and render-cache files (`vidcache*cmp.gen`,
+compression 0x7E6, 1,065,600 bytes a picture). The other 25 packets name no file and no byte count.
+None of those files is public, so the sample has no picture a decoder could produce, and the
+vendor codec cannot produce one either.
 
 ## What would change the answer
 
