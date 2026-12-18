@@ -162,19 +162,11 @@ public sealed class AmvContainerTests {
     Assert.Throws<InvalidDataException>(() => AmvContainer.ReadPackets(AmvContainer.FromBytes(file)).ToArray());
   }
 
-  /// <summary>Video of every AMV in <c>AMV_SAMPLE_DIR</c> against FFmpeg, within the AMV codec's IDCT tolerance.</summary>
+  /// <summary>Video of every AMV in <c>AMV_SAMPLE_DIR</c> against FFmpeg, sample for sample.</summary>
   [Test]
   [Category("ExternalTool")]
-  public void SampleCorpusVideoMatchesFFmpegWithinIdctRounding()
-    => RealSampleComparison.Run("AMV_SAMPLE_DIR", static s => s.Kind == MediaStreamKind.Video, "yuvj420p",
-      static (ours, theirs) => {
-        var a = ours.PixelData.AsSpan();
-        var b = theirs.Span;
-        for (var i = 0; i < a.Length; ++i)
-          if (Math.Abs(a[i] - b[i]) > 4)
-            return i;
-        return -1;
-      });
+  public void SampleCorpusVideoMatchesFFmpeg()
+    => RealSampleComparison.Run("AMV_SAMPLE_DIR", FileFormat.Codecs.AmvVideoDecoder.Accepts, "yuvj420p");
 
   [Test]
   [Category("ExternalTool")]
