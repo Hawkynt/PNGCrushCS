@@ -4369,8 +4369,13 @@ packet or decoded frame is currently available to validate it.
 
 ## Alparysoft Lossless (ASLC)
 
-**Status:** container-level identification only; the frame syntax is not recovered. See
-[#1536](https://github.com/Hawkynt/PNGCrushCS/issues/1536).
+**Status:** recovered and decoded. [#1536](https://github.com/Hawkynt/PNGCrushCS/issues/1536) recovered
+the bitstream by static analysis of the vendor VfW driver and checked it against the vendor encoder,
+run as a black box. The specification is in [Codecs/Aslc/SPEC.md](Codecs/Aslc/SPEC.md).
+`AslcVideoDecoder` decodes RGB24, RGB32, YUY2 and YV12 sources with either coder. `AslcVideoEncoder`
+writes the vendor's default Huffman configuration. The vendor decoder was not run, so decoded
+output is checked against the encoder's input and across the two corpus presets, not against the
+vendor's own decoding.
 
 ### Evidence and sourcing
 
@@ -4727,8 +4732,13 @@ packet or decoded frame is currently available to validate it.
 
 ## Alparysoft Lossless (ASLC)
 
-**Status:** container-level identification only; the frame syntax is not recovered. See
-[#1536](https://github.com/Hawkynt/PNGCrushCS/issues/1536).
+**Status:** recovered and decoded. [#1536](https://github.com/Hawkynt/PNGCrushCS/issues/1536) recovered
+the bitstream by static analysis of the vendor VfW driver and checked it against the vendor encoder,
+run as a black box. The specification is in [Codecs/Aslc/SPEC.md](Codecs/Aslc/SPEC.md).
+`AslcVideoDecoder` decodes RGB24, RGB32, YUY2 and YV12 sources with either coder. `AslcVideoEncoder`
+writes the vendor's default Huffman configuration. The vendor decoder was not run, so decoded
+output is checked against the encoder's input and across the two corpus presets, not against the
+vendor's own decoding.
 
 ### Evidence and sourcing
 
