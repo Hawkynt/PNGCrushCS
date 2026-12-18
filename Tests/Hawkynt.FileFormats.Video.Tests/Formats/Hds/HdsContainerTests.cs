@@ -256,7 +256,8 @@ public sealed class HdsContainerTests {
     });
 
     var orphan = Convert.FromHexString("0000005161627374000000000000000810000003e80000000000000fa0000000000000000000000000000001000000256166727400000001000003e800000000010000000300000000000007d0000003e8");
-    Assert.Throws<NotSupportedException>(() => HdsBootstrap.Parse(newer));
+    // An update with no full bootstrap before it is read as a complete one, as OSMF, AdobeHDS.php and yt-dlp do.
+    Assert.That(HdsBootstrap.Parse(newer).IsIsolatedUpdate, Is.True);
     Assert.Throws<InvalidDataException>(() => HdsBootstrap.Parse([.. full, .. orphan]));
   }
 
