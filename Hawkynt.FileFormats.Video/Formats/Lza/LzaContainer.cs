@@ -6,12 +6,13 @@ using FileFormat.Core;
 
 namespace FileFormat.Lza;
 
-/// <summary>Read-only LZANIM v1/v2 animation, retaining complete palette and pixel records.</summary>
+/// <summary>LZANIM v1/v2 animation, retaining complete palette and pixel records.</summary>
 [FormatMagicBytes([0x4C, 0x5A, 0x41, 0x4E, 0x49, 0x4D], 0)]
 [FormatMimeType("video/x-lzanim")]
 public sealed class LzaContainer : IVideoContainerReader<LzaContainer> {
 
-  private const int _HEADER_SIZE = 17;
+  internal const int HeaderSize = 17;
+  internal static readonly CodecTag Codec = CodecTag.FromCharacters("LZA ");
   public required ReadOnlyMemory<byte> Data { get; init; }
   public required byte Version { get; init; }
   public required int Width { get; init; }
@@ -29,7 +30,7 @@ public sealed class LzaContainer : IVideoContainerReader<LzaContainer> {
 
   public static LzaContainer FromBytes(byte[] data) {
     ArgumentNullException.ThrowIfNull(data);
-    if (data.Length < _HEADER_SIZE || MatchesSignature(data) != true)
+    if (data.Length < HeaderSize || MatchesSignature(data) != true)
       throw new InvalidDataException("Missing or truncated LZANIM header.");
 
     var version = data[6];
@@ -61,6 +62,7 @@ public sealed class LzaContainer : IVideoContainerReader<LzaContainer> {
     return [new() {
       Index = 0,
       Kind = MediaStreamKind.Video,
+      Codec = Codec,
       CodecId = "LZANIM",
       Width = container.Width,
       Height = container.Height,
@@ -72,25 +74,36 @@ public sealed class LzaContainer : IVideoContainerReader<LzaContainer> {
     }];
   }
 
+  // The header counts pixel frames: the original CAR01.LZA declares 72 frames and holds 72 pixel
+  // records after its palette record. Palette records carry no picture and no time of their own.
   public static IEnumerable<CodedPacket> ReadPackets(LzaContainer container) {
     ArgumentNullException.ThrowIfNull(container);
     var data = container.Data;
-    var at = _HEADER_SIZE;
-    for (var frame = 0; frame < container.FrameCount; ++frame) {
+    var at = HeaderSize;
+    var frame = 0;
+    while (at < data.Length) {
       var size = LzaRecord.Measure(data.Span[at..], container.Version);
-      var timestamp = (long)frame * container.Delay;
+      var record = data.Slice(at, size);
+      at += size;
+      if (record.Span[0] == 2) {
+        yield return new(StreamIndex: 0, Data: record);
+        continue;
+      }
+
+      if (frame == container.FrameCount)
+        throw new InvalidDataException("LZANIM contains pixel frames beyond its declared frame count.");
+      var timestamp = (long)frame++ * container.Delay;
       yield return new(
         StreamIndex: 0,
-        Data: data.Slice(at, size),
+        Data: record,
         PresentationTimestamp: timestamp,
         DecodeTimestamp: timestamp,
         Duration: container.Delay,
         IsKeyFrame: false);
-      at += size;
     }
 
-    if (at != data.Length)
-      throw new InvalidDataException("LZANIM contains bytes beyond its declared frame count.");
+    if (frame != container.FrameCount)
+      throw new InvalidDataException($"LZANIM declares {container.FrameCount} pixel frames but contains {frame}.");
   }
 
   public static IEnumerable<CodedPacket> ReadPackets(LzaContainer container, int streamIndex)
@@ -98,7 +111,7 @@ public sealed class LzaContainer : IVideoContainerReader<LzaContainer> {
 
   public static VideoMetadata Metadata(LzaContainer container) {
     ArgumentNullException.ThrowIfNull(container);
-    return new() { Streams = [new(0, MediaStreamKind.Video, CodecTag.None)] };
+    return new() { Streams = [new(0, MediaStreamKind.Video, Codec)] };
   }
 }
 
