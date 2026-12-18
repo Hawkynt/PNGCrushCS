@@ -52,6 +52,19 @@
     </None>
   </ItemGroup>
 
+  <!-- Console texture files written by MIT-licensed converters from synthetic pictures: GTFs by
+       GtfDdsSharp beside the DDS or RGBA they came from, GIMs by PuyoTools beside its own decode. -->
+  <ItemGroup>
+    <None Include="Formats\Gtf\Fixtures\*.*">
+      <Link>GtfFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Formats\Gim\Fixtures\*.*">
+      <Link>GimFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- Multi-page TIFFs ImageMagick 7.1.2 wrote (one assembled with tiffcp from pages of different
        compressions and depths), each page beside libtiff's decode of it as 8-bit RGBA. -->
   <ItemGroup>
