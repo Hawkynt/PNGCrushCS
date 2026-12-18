@@ -6388,10 +6388,22 @@ comparison runs as an opt-in test — `FIC_SAMPLES` names a directory holding th
 repository keeps no room for the files themselves; hand-built packets of every geometry the block grid
 rounds oddly, from one pixel to 1920x1080, run in the normal suite against ffmpeg's decode.
 
-**There is no encoder, and the reason is the transform.** FFmpeg has a decoder and no encoder for the
-format, and inverting this transform means undoing fixed-point multiplications whose products wrap and
-truncate by design, with nothing outside this package to check a forward one against; the issue carries
-the writer as optional and names this reason. What the decoder hands back is `Yuv420P8`, the format the
+**The encoder writes the simplest legal variant, and FFmpeg reads it back.** FFmpeg has a decoder and
+no encoder for the format, so the writer (`FicVideoEncoder`) is checked the only way the issue allows:
+FFmpeg's decode of its packets against this package's decoder, byte for byte. It needs no exact inverse
+of the fixed-point transform: the levels come from a conventional floating-point forward DCT at the scale
+the format's inverse expects (DC eight times the block mean, no level shift), divided by the
+high-quality matrix and rounded, and the encoder then runs the decoder's own fixed-point inverse, so the
+reference picture it keeps is the one every decoder rebuilds. A block skips when the picture before it
+is no farther from the source than the coded block would be; a picture where every block skips is a
+skip frame; the first picture and every sixtieth after it code every block, which FFmpeg marks as a key
+frame. No cursor region and no low-quality matrix are written. The header fields FFmpeg ignores are
+filled the way both public films fill them: the packet length as a big-endian word at offset seven, the
+aligned 8x8 luma block count as a big-endian 24-bit value at fourteen, width and height as big-endian
+words at eighteen and twenty, and whole frames per second at twenty-two. Measured: FFmpeg and our decoder
+agree on every picture of four-picture runs (smooth, repeated as a skip frame, hard-edged, shifted) at
+1x1, 33x17, 64x48, 320x600 (two slices) and 1920x1080; the round trip keeps at least 40 dB PSNR on smooth
+content and 30 dB on black-on-white bars. What the decoder hands back is `Yuv420P8`, the format the
 codec codes, cropped from the block-padded planes the way ffmpeg's rawvideo output carries it.
 
 What refuses, by name: a packet too short for the header and one slice's table entry; a skip frame
