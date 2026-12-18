@@ -31,6 +31,11 @@ standing. The reference's first frame buffer is one it allocates and never write
 on the systems its films are made on; this decoder starts from nought. The reference warns on a packet
 whose magic is not its magic and reads on; so does this decoder.
 
+FicVideoEncoder, the writer beside the decoder, has no counterpart in FFmpeg. It shares the decoder's
+copies of the two quantisation matrices, the zigzag and the fixed-point inverse transform, so the
+reference picture it keeps is the one FFmpeg's decoder rebuilds; its forward transform, block skipping
+and packet assembly are this package's own.
+
 FFmpeg is distributed under the LGPL-2.1-or-later, which this package's LGPL-3.0-or-later can absorb.
 
  * Mirillis FIC decoder

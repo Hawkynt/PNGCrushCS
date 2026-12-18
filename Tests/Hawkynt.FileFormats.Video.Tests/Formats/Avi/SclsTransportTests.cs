@@ -100,7 +100,7 @@ public sealed class SclsTransportTests {
     });
   }
 
-  [TestCase("SCLS")]
+  // SCLS itself now decodes (Codecs/Scls); a neighbouring unknown tag must still be refused.
   [TestCase("SCLX")]
   [Category("Unit")]
   public void UnsupportedScreenCodecIsRefusedByTagRatherThanDecodedAsRawRgb(string tag) {
