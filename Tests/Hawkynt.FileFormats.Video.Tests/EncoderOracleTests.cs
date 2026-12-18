@@ -5594,6 +5594,8 @@ public sealed class EncoderOracleTests {
     ("DvVideo", ".dv", static (streams, packets) => VideoIO.Mux<DvVideoWriter>(streams, packets)),
     // Nor have SGI Movie's raw ARGB/ABGR pictures.
     ("Mv", ".mv", static (streams, packets) => VideoIO.Mux<FileFormat.Mv.MvWriter>(streams, packets)),
+    // Nor has RAD Game Tools' Smacker.
+    ("Smacker", ".smk", static (streams, packets) => VideoIO.Mux<FileFormat.SmackerVideo.SmackerWriter>(streams, packets)),
   ];
 
   /// <summary>Containers whose one codec takes no picture of the usual trial size, and the size it does take.</summary>
