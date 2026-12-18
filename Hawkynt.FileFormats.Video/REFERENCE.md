@@ -10289,7 +10289,7 @@ Primitives shared by the ZX Spectrum screen formats.
 
 ### Namespace `FileFormat.Core.BlockDecoders`
 
-[`AstcBlockDecoder`](#astcblockdecoder) · [`Bc1Decoder`](#bc1decoder) · [`Bc2Decoder`](#bc2decoder) · [`Bc3Decoder`](#bc3decoder) · [`Bc4Decoder`](#bc4decoder) · [`Bc5Decoder`](#bc5decoder) · [`Bc6HDecoder`](#bc6hdecoder) · [`Bc6HFloatDecoder`](#bc6hfloatdecoder) · [`Bc7Decoder`](#bc7decoder) · [`Etc1Decoder`](#etc1decoder) · [`Etc2Decoder`](#etc2decoder) · [`PvrtcDecoder`](#pvrtcdecoder)
+[`AstcBlockDecoder`](#astcblockdecoder) · [`Bc1Decoder`](#bc1decoder) · [`Bc2Decoder`](#bc2decoder) · [`Bc3Decoder`](#bc3decoder) · [`Bc4Decoder`](#bc4decoder) · [`Bc5Decoder`](#bc5decoder) · [`Bc6HDecoder`](#bc6hdecoder) · [`Bc6HFloatDecoder`](#bc6hfloatdecoder) · [`Bc7Decoder`](#bc7decoder) · [`Etc1Decoder`](#etc1decoder) · [`Etc2Decoder`](#etc2decoder) · [`GxPaletteFormat`](#gxpaletteformat) · [`GxTextureCodec`](#gxtexturecodec) · [`GxTextureFormat`](#gxtextureformat) · [`PvrtcDecoder`](#pvrtcdecoder)
 
 #### `AstcBlockDecoder`
 
@@ -10397,6 +10397,49 @@ Decodes ETC2 and EAC compressed texture blocks (RGB, RGBA, R11, RG11, and puncht
 | `DecodeEtc2RgbImage` | `static int DecodeEtc2RgbImage(ReadOnlySpan<byte> data, int width, int height, Span<byte> output)` | Decodes a full ETC2 RGB image (8 bytes/block) into RGBA pixel data. |
 | `DecodeEtc2RgbaBlock` | `static bool DecodeEtc2RgbaBlock(ReadOnlySpan<byte> block, Span<byte> output)` | Decodes a single ETC2 RGBA block (16 bytes: 8-byte EAC alpha + 8-byte ETC2 RGB) into 64 bytes of RGBA pixel data. |
 | `DecodeEtc2RgbaImage` | `static int DecodeEtc2RgbaImage(ReadOnlySpan<byte> data, int width, int height, Span<byte> output)` | Decodes a full ETC2 RGBA image (16 bytes/block) into RGBA pixel data. |
+
+#### `GxPaletteFormat`
+
+The GX palette (TLUT) formats.
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `IA8` | `0` |  |
+| `Rgb565` | `1` |  |
+| `Rgb5A3` | `2` |  |
+
+#### `GxTextureCodec`
+
+Decodes and encodes GameCube / Wii GX textures: tiled blocks of big-endian pixels.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `BlockShape` | `static ValueTuple<int, int, int> BlockShape(GxTextureFormat format)` | Block width, block height and bits a pixel of a format. |
+| `DecodePalette` | `static void DecodePalette(GxPaletteFormat format, ReadOnlySpan<byte> data, int count, Span<byte> rgba)` | Decodes `count` palette entries (two bytes each, big-endian) to RGBA. |
+| `Decode` | `static void Decode(GxTextureFormat format, ReadOnlySpan<byte> data, int width, int height, Span<byte> rgba, ReadOnlySpan<byte> palette = null)` | Decodes a picture to RGBA. |
+| `Encode` | `static void Encode(GxTextureFormat format, ReadOnlySpan<byte> rgba, int width, int height, Span<byte> data)` | Encodes an RGBA picture in a direct format; indexed formats and CMPR are not encoded here. |
+| `GetDataSize` | `static long GetDataSize(GxTextureFormat format, int width, int height)` | Bytes a picture of the given size takes, padded to whole blocks. |
+| `IsKnown` | `static bool IsKnown(GxPaletteFormat format)` | Whether `format` is one of the known palette formats. |
+| `IsKnown` | `static bool IsKnown(GxTextureFormat format)` | Whether `format` is one of the known formats. |
+| `PaletteEntries` | `static int PaletteEntries(GxTextureFormat format)` | Colours an indexed format addresses, or nought for a direct one. |
+
+#### `GxTextureFormat`
+
+The GameCube / Wii GX texture formats, numbered as the hardware, TPL, BTI and GVR number them.
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `I4` | `0` |  |
+| `I8` | `1` |  |
+| `IA4` | `2` |  |
+| `IA8` | `3` |  |
+| `Rgb565` | `4` |  |
+| `Rgb5A3` | `5` |  |
+| `Rgba8` | `6` |  |
+| `C4` | `8` |  |
+| `C8` | `9` |  |
+| `C14X2` | `10` |  |
+| `Cmpr` | `14` |  |
 
 #### `PvrtcDecoder`
 

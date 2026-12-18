@@ -35,8 +35,8 @@ issue quotes the recorded blocker and the route around it.
 | [Modern & standard still-image codecs](#modern--standard-still-image-codecs) | [#513](https://github.com/Hawkynt/PNGCrushCS/issues/513) | 52 | 0 | 0 | 0 | 52 |
 | [Camera RAW & sensor data](#camera-raw--sensor-data) | [#514](https://github.com/Hawkynt/PNGCrushCS/issues/514) | 15 | 0 | 0 | 0 | 15 |
 | [Geospatial & remote sensing](#geospatial--remote-sensing) | [#515](https://github.com/Hawkynt/PNGCrushCS/issues/515) | 82 | 0 | 0 | 0 | 82 |
-| [Medical & scientific imaging](#medical--scientific-imaging) | [#516](https://github.com/Hawkynt/PNGCrushCS/issues/516) | 42 | 0 | 0 | 0 | 42 |
-| [GPU textures & game assets](#gpu-textures--game-assets) | [#517](https://github.com/Hawkynt/PNGCrushCS/issues/517) | 36 | 0 | 0 | 0 | 36 |
+| [Medical & scientific imaging](#medical--scientific-imaging) | [#516](https://github.com/Hawkynt/PNGCrushCS/issues/516) | 41 | 0 | 0 | 0 | 41 |
+| [GPU textures & game assets](#gpu-textures--game-assets) | [#517](https://github.com/Hawkynt/PNGCrushCS/issues/517) | 22 | 0 | 0 | 0 | 22 |
 | [Retro computer & legacy platforms](#retro-computer--legacy-platforms) | [#518](https://github.com/Hawkynt/PNGCrushCS/issues/518) | 86 | 0 | 0 | 0 | 86 |
 | [Vector, document & print](#vector-document--print) | [#519](https://github.com/Hawkynt/PNGCrushCS/issues/519) | 89 | 0 | 0 | 0 | 89 |
 | [Fonts, text-mode & teletext](#fonts-text-mode--teletext) | [#520](https://github.com/Hawkynt/PNGCrushCS/issues/520) | 60 | 0 | 0 | 0 | 60 |
@@ -49,7 +49,7 @@ issue quotes the recorded blocker and the route around it.
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 7 | 0 | 0 | 7 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 6 | 6 | 0 | 12 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 1 | 0 | 1 |
-| **All** | | **530** | **102** | **197** | **2** | **831** |
+| **All** | | **515** | **102** | **197** | **2** | **816** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -127,7 +127,7 @@ Digital still/cinema camera raw, scanner raw, thermal and light-field captures. 
 | Kodak raw codecs (DCR/KDC 65000, RADC, DC120, KDC) | Image | `.dcr`, `.kdc`, `.dcs`, `.k25` | read + write | missing | low | [#610](https://github.com/Hawkynt/PNGCrushCS/issues/610) |
 | KOLOR Raw (KRO) | Image | `.kro` | read + write | missing | low | [#611](https://github.com/Hawkynt/PNGCrushCS/issues/611) |
 | Logitech Fotoman PXN | Image | `.pxn` | read + write | missing | low | [#612](https://github.com/Hawkynt/PNGCrushCS/issues/612) |
-| Lytro light field (LFP/LFR) | Image | `.lfp`, `.lfr` | read + write | missing | low | [#613](https://github.com/Hawkynt/PNGCrushCS/issues/613) |
+| Lytro light field (LFP/LFR) | Image | `.lfp`, `.lfr` | read | partial | low | [#613](https://github.com/Hawkynt/PNGCrushCS/issues/613) |
 | Minolta RD175 raw (MDC) | Image | `.mdc` | read + write | missing | low | [#614](https://github.com/Hawkynt/PNGCrushCS/issues/614) |
 | Rawzor compressed raw (RWZ) | Image | `.rwz` | read + write | missing | low | [#615](https://github.com/Hawkynt/PNGCrushCS/issues/615) |
 | Sinar raw (STI / CaptureShop CS1) | Image | `.sti`, `.cs1` | read + write | missing | low | [#616](https://github.com/Hawkynt/PNGCrushCS/issues/616) |
@@ -241,7 +241,6 @@ Medical volumes, microscopy, whole-slide, astronomy and lab instruments. Tracked
 | Zeiss CZI | Image | `.czi` | read + write | missing | medium | [#711](https://github.com/Hawkynt/PNGCrushCS/issues/711) |
 | 3DHISTECH MIRAX (MRXS) | Image | `.mrxs` | read + write | missing | low | [#712](https://github.com/Hawkynt/PNGCrushCS/issues/712) |
 | AFNI BRIK/HEAD | Image | `.BRIK`, `.HEAD`, `.BRIK.gz` | read + write | missing | low | [#713](https://github.com/Hawkynt/PNGCrushCS/issues/713) |
-| Amira/Avizo AmiraMesh lattice (AM) | Image | `.am` | read + write | missing | low | [#714](https://github.com/Hawkynt/PNGCrushCS/issues/714) |
 | Andor SIF (Solis) | Image | `.sif` | read + write | missing | low | [#715](https://github.com/Hawkynt/PNGCrushCS/issues/715) |
 | ASTM E57 (embedded 2D images) | Image | `.e57` | read + write | missing | low | [#716](https://github.com/Hawkynt/PNGCrushCS/issues/716) |
 | DeltaVision (DV / R3D) | Image | `.dv`, `.r3d`, `.r3d_d3d` | read + write | missing | low | [#717](https://github.com/Hawkynt/PNGCrushCS/issues/717) |
@@ -286,34 +285,20 @@ GPU/console texture containers, game sprites and engine assets. Tracked in [#517
 | Command Simulations ILBM | Image |  | read + write | missing | low | [#752](https://github.com/Hawkynt/PNGCrushCS/issues/752) |
 | Diablo / Hellfire CEL and CL2 | Image | `.cel`, `.cl2` | read + write | missing | low | [#753](https://github.com/Hawkynt/PNGCrushCS/issues/753) |
 | Doom picture (patch) format and WAD lumps | Image | `.lmp`, `.wad` | read + write | missing | low | [#754](https://github.com/Hawkynt/PNGCrushCS/issues/754) |
-| EA SSH (PS2 'SHPS' shape archive) | Image | `.ssh` | read + write | missing | low | [#755](https://github.com/Hawkynt/PNGCrushCS/issues/755) |
-| Fallout FRM | Image | `.frm`, `.fr0` | read + write | missing | low | [#756](https://github.com/Hawkynt/PNGCrushCS/issues/756) |
 | Godot compressed texture (.ctex / .stex) | Image | `.ctex`, `.stex` | read + write | missing | low | [#757](https://github.com/Hawkynt/PNGCrushCS/issues/757) |
 | Half-Life sprite (IDSP version 2) | Image | `.spr` | read + write | missing | low | [#758](https://github.com/Hawkynt/PNGCrushCS/issues/758) |
-| Heretic II / SiN M32 texture | Image | `.m32` | read + write | missing | low | [#759](https://github.com/Hawkynt/PNGCrushCS/issues/759) |
-| LithTech DTX texture | Image | `.dtx` | read + write | missing | low | [#760](https://github.com/Hawkynt/PNGCrushCS/issues/760) |
-| Nintendo 3DS BCLIM / Wii U BFLIM | Image | `.bclim`, `.bflim` | read + write | missing | low | [#761](https://github.com/Hawkynt/PNGCrushCS/issues/761) |
-| Nintendo 3DS CTPK texture package | Image | `.ctpk` | read + write | missing | low | [#762](https://github.com/Hawkynt/PNGCrushCS/issues/762) |
 | Nintendo DS Nitro 2D graphics (NCGR/NCLR/NSCR/NCER) | Image | `.ncgr`, `.nclr`, `.nscr`, `.ncer`, `.nbgr` | read + write | missing | low | [#763](https://github.com/Hawkynt/PNGCrushCS/issues/763) |
-| Nintendo DS NSBTX / BTX0 textures | Image | `.nsbtx`, `.btx` | read + write | missing | low | [#764](https://github.com/Hawkynt/PNGCrushCS/issues/764) |
 | Nintendo GameCube BTI | Image | `.bti` | read + write | missing | low | [#765](https://github.com/Hawkynt/PNGCrushCS/issues/765) |
 | Nintendo Switch BNTX | Image | `.bntx` | read + write | missing | low | [#766](https://github.com/Hawkynt/PNGCrushCS/issues/766) |
 | Nintendo Wii TEX0 / BRTEX (BRRES textures) | Image | `.tex0`, `.brtex` | read + write | missing | low | [#767](https://github.com/Hawkynt/PNGCrushCS/issues/767) |
-| PlayStation 3 GTF texture | Image | `.gtf` | read + write | missing | low | [#768](https://github.com/Hawkynt/PNGCrushCS/issues/768) |
-| PlayStation 4 GNF | Image | `.gnf` | read + write | missing | low | [#769](https://github.com/Hawkynt/PNGCrushCS/issues/769) |
-| PlayStation Portable GIM | Image | `.gim` | read + write | missing | low | [#770](https://github.com/Hawkynt/PNGCrushCS/issues/770) |
-| PlayStation Vita GXT | Image | `.gxt` | read + write | missing | low | [#771](https://github.com/Hawkynt/PNGCrushCS/issues/771) |
+| PlayStation 4 GNF | Image | `.gnf` | read + write | partial | low | [#769](https://github.com/Hawkynt/PNGCrushCS/issues/769) |
 | PowerVR legacy PVR (v1/v2 'PVR!' header) | Image | `.pvr` | read + write | missing | low | [#772](https://github.com/Hawkynt/PNGCrushCS/issues/772) |
-| Quake/Half-Life miptex lump (MIP) | Image | `.mip` | read + write | missing | low | [#773](https://github.com/Hawkynt/PNGCrushCS/issues/773) |
-| Sega Dreamcast PVR (PVRT/GBIX) | Image | `.pvr` | read + write | missing | low | [#774](https://github.com/Hawkynt/PNGCrushCS/issues/774) |
-| Sega GVR (GameCube PVR variant) | Image | `.gvr` | read + write | missing | low | [#775](https://github.com/Hawkynt/PNGCrushCS/issues/775) |
+| Sega GVR (GameCube PVR variant) | Image | `.gvr` | read + write | partial | low | [#775](https://github.com/Hawkynt/PNGCrushCS/issues/775) |
 | Source 2 compiled texture (vtex_c) | Image | `.vtex_c` | read + write | missing | low | [#777](https://github.com/Hawkynt/PNGCrushCS/issues/777) |
-| StarCraft / Warcraft II GRP | Image | `.grp` | read + write | missing | low | [#778](https://github.com/Hawkynt/PNGCrushCS/issues/778) |
 | Unreal Engine 1/2 texture package (UTX) | Image | `.utx` | read + write | missing | low | [#779](https://github.com/Hawkynt/PNGCrushCS/issues/779) |
 | V.Flash PTX | Image | `.ptx` | read + write | missing | low | [#780](https://github.com/Hawkynt/PNGCrushCS/issues/780) |
 | Westwood SHP (Command & Conquer / Red Alert / TS) | Image | `.shp` | read + write | missing | low | [#781](https://github.com/Hawkynt/PNGCrushCS/issues/781) |
-| Wii U GTX / GFD texture | Image | `.gtx` | read + write | missing | low | [#782](https://github.com/Hawkynt/PNGCrushCS/issues/782) |
-| Xbox / Xbox 360 XPR resource (XPR0 / XPR2) | Image | `.xpr` | read + write | missing | low | [#783](https://github.com/Hawkynt/PNGCrushCS/issues/783) |
+| Xbox / Xbox 360 XPR resource (XPR0 / XPR2) | Image | `.xpr` | read + write | partial | low | [#783](https://github.com/Hawkynt/PNGCrushCS/issues/783) |
 
 ## Retro computer & legacy platforms
 
