@@ -3161,7 +3161,7 @@ public sealed class EncoderOracleTests {
   }
 
   /// <summary>The oracles this fixture knows how to run.</summary>
-  private static readonly ConformanceOracle[] _Runnable = [ConformanceOracle.FFmpeg, ConformanceOracle.VidvoxHap, ConformanceOracle.Librempeg, ConformanceOracle.MotionCam];
+  private static readonly ConformanceOracle[] _Runnable = [ConformanceOracle.FFmpeg, ConformanceOracle.VidvoxHap, ConformanceOracle.Librempeg, ConformanceOracle.MotionCam, ConformanceOracle.NaGameTool];
 
   [TestCase(NuvCompression.Raw)]
   [TestCase(NuvCompression.RtJpeg)]
@@ -4700,6 +4700,10 @@ public sealed class EncoderOracleTests {
         Formats.Mcraw.McrawReferenceOracleTests.VerifyWriter();
         return;
 
+      case ConformanceOracle.NaGameTool:
+        NaGameToolOracle.VerifyEncoder(codecName);
+        return;
+
       case ConformanceOracle.VidvoxHap:
         Assert.That(codecName, Is.EqualTo("Hap"),
           "the Vidvox/bcdec oracle is specific to the Hap encoder and must not be claimed by another codec");
@@ -5358,6 +5362,11 @@ public sealed class EncoderOracleTests {
     if (oracle == ConformanceOracle.MotionCam) {
       Assert.That(container, Is.EqualTo("Mcraw"));
       Formats.Mcraw.McrawReferenceOracleTests.VerifyWriter();
+      return;
+    }
+
+    if (oracle == ConformanceOracle.NaGameTool) {
+      NaGameToolOracle.VerifyContainer(container);
       return;
     }
 

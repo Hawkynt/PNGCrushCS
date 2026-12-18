@@ -6,7 +6,11 @@ Sources: [MultimediaWiki CRH](https://wiki.multimedia.cx/index.php/CRH),
 [public sample directory](https://sembiance.com/fileFormatSamples/video/crhVideo/).
 No compatible implementation was found. No upstream implementation code is reused. The reverse-engineering author's
 write-up establishes the codec concept (rung 3); MultimediaWiki supplies the
-field layout (rung 4).
+field layout (rung 4); na_game_tool 0.6.0's `crh-de`/`crh-nc` decoder (GPL-3.0,
+rung 2) was read as a specification and run as the oracle for the encoder.
+Seven original files were read locally, never committed: act, end and go
+(Nightmare Creatures, 240 lines) and eadke, nsm, SC01 and SC15 (Dark Earth,
+200 lines).
 
 ## Framing contract
 
@@ -23,6 +27,15 @@ All integer fields are little endian. Version 1 occupies bytes 0–1, followed b
 | 26 | 2 | Audio bits per sample (16) |
 | 50 | 2 | Number of video frames |
 | 52 | 2 | Frames per second (15) |
+
+In the seven original files the header reads like a WAVE format record:
+offset 6 is the total PCM byte count (frames × rate × channels × 2 / 15),
+10/12/14 hold 0, 4, 1, offset 16 the channel count (2), 22 the byte rate
+(88200 for 22050 Hz stereo), 26 the bit depth (16), and offset 42 holds 3
+(4 or 5 in some files). Other bytes are zero, except for leftover values in a
+few files. The video frame's leading length excludes itself; each plane is
+`ceil(bits / 8) + 2` bytes; the tile map is the two bytes 0x28 0x28 followed by
+the 18-bit fields.
 
 Each record has an audio block of floor(sample rate * channels / 15) + 2
 bytes, then a size-prefixed video frame. The audio block contains signed DPCM
@@ -74,17 +87,46 @@ Each pair of rows is interleaved at pixel granularity. For output coordinate (x,
 Given independently generated literal and copy commands, when decoded, then the expected RGB pixels result; a bad command or tile mode must not replace the previous reference. Audio is preserved in its original DPCM form by the container; a separate
 sample decoder accepts one complete block. Each channel starts from a signed
 little-endian 16-bit seed, followed by alternating signed 8-bit differences.
-An even difference is multiplied by 16, an odd difference by 512, and the
-result added to that channel's previous sample. The published description
-leaves overflow behavior unspecified; refuse a sum outside the signed 16-bit
-range rather than silently choose saturation or wrapping. Given mono or stereo
+The low bit of a difference selects its scale and the rest is the step: an odd
+byte adds `(d >> 1) * 16`, an even one `(d >> 1) * 512` to that channel's
+previous sample, wrapping at sixteen bits. This is na_game_tool's reading; the
+wiki's (whole byte times 16 for even, 512 for odd, which an earlier version
+followed, refusing overflow) makes the original Dark Earth clips overflow, while
+na_game_tool's matches them. Given mono or stereo
 seeds and positive/negative deltas, the PCM result is interleaved in storage
 order. Audio decode is not part of the repository's video decoder interface.
-The issue explicitly describes writing as read-only; no new-game-file encoder
-is promised. A restricted packet-copy writer accepts only the original retained 48-byte
-audio header and four-byte video header, the original declared frame count, matching stream geometry and
-one complete audio/video pair per frame in original storage order. It preserves
-all unknown header fields and coded bytes; it does not synthesize headers,
-change the frame count, or encode new frames. No external acceptance is claimed. Real samples were located but
-could not be retrieved here, and na_game_tool was not executed. RGB555 has no
-palette chunks. Real-file Viewer decode/convert and oracle comparisons remain unverified. Synthetic Viewer tests exercise load, step, remux and conversion.
+## Writing
+
+Issue #1912. Two paths. *Native copy:* with the original retained 48-byte audio
+header and four-byte video header, the writer requires the original frame
+count, matching geometry and one complete audio/video pair per frame in
+storage order, and reproduces the file exactly. *New files:* video packets
+without that header (from `CrhVideoEncoder`) get a header built as above —
+from the audio stream's retained header when there is one, otherwise 22050 Hz
+stereo — with the total PCM size, frame count and 15 fps. Each frame is
+preceded by its audio block; missing blocks are filled with silence (zero
+seeds and deltas). Audio longer than the video is refused.
+
+`CrhVideoEncoder` writes 320×200 (`crh-de`) or 320×240 (`crh-nc`) pictures,
+lossless for RGB555 input (other input keeps the top five bits of each
+channel). For every 20×20 tile it picks the mode and predictor whose residual
+planes are smoothest: a base channel is stored as is, and the other two as the
+residual after the step/offset correction, step 0–15 and an offset keeping the
+residual inside 0..31; the previous picture's parameters are kept when nearly
+as good, so still areas stay identical. Each plane is coded greedily with
+whichever of literal run, same-position copy from the previous plane, or
+hashed copy from the current or previous plane covers most pixels per bit;
+copies are at least two pixels and never reach the previous plane on the
+first picture. Planes end with the two spare bytes; the first picture never
+refers to a previous plane and is a key frame.
+
+Verification: encoded 200- and 240-line clips decode in na_game_tool exactly
+to the source pictures. All seven original files decode in this package as in
+na_game_tool, pictures and PCM (`CrhRealSampleOracleTests`); the five of up to
+700 frames (act, eadke, end, go, SC15), decoded and encoded again with their
+own audio, decode to the same pictures in this package and in na_game_tool,
+the audio blocks unchanged (`CrhVideoEncoderTests`, gated by
+`NA_GAME_TOOL`, `CRH_DARK_EARTH_SAMPLES` and `CRH_NIGHTMARE_CREATURES_SAMPLES`).
+Not verified: playback in the games themselves, the meaning of header offset
+42, and DPCM audio encoding (only original or silent blocks are written).
+RGB555 has no palette chunks.
