@@ -855,12 +855,12 @@ public sealed class EncoderOracleTests {
 
   [Test]
   public void FstWriterMatchesNihavForRealCorpus() {
-    var executable = Environment.GetEnvironmentVariable("NIHAV_GAME_TOOL");
+    var executable = NaGameToolOracle.ExecutablePath;
     var corpus = Environment.GetEnvironmentVariable("FST_SAMPLE_DIR");
     if (string.IsNullOrWhiteSpace(executable) || string.IsNullOrWhiteSpace(corpus) || !Directory.Exists(corpus))
-      Assert.Inconclusive("Set NIHAV_GAME_TOOL and FST_SAMPLE_DIR to a built NihAV Game Tool and the public FST sample directory.");
+      Assert.Inconclusive("Set NA_GAME_TOOL and FST_SAMPLE_DIR to a built NihAV Game Tool and the public FST sample directory.");
     FFmpegOracle.RequireAvailable();
-    var samples = Directory.EnumerateFiles(corpus!, "*.fst").OrderBy(static p => p).ToArray();
+    var samples = Directory.EnumerateFiles(corpus!, "*.fst", new EnumerationOptions { MatchCasing = MatchCasing.CaseInsensitive }).OrderBy(static p => p).ToArray();
     Assert.That(samples, Is.Not.Empty);
     var scratch = Directory.CreateTempSubdirectory("fst-oracle");
     try {
@@ -877,7 +877,7 @@ public sealed class EncoderOracleTests {
         File.Delete(output);
         File.Delete(pcm);
         File.WriteAllBytes(input, remux);
-        _RunFstOracle(executable!, "-f", "fst", input, output);
+        _RunFstOracle(executable!, "-ifmt", "fst", input, "-ofmt", "avi", output);
         var (decoded, detail, pictures) = FFmpegOracle.TryDecodePictures(output, source.Width, source.Height, source.FrameCount);
         Assert.That(decoded, Is.True, $"{sample}: {detail}");
         var decoder = FileFormat.Codecs.FstVideoDecoder.Create(streams[0]);
@@ -893,7 +893,12 @@ public sealed class EncoderOracleTests {
           _RunFstOracle(FFmpegOracle.ExecutablePath!, "-hide_banner", "-loglevel", "error", "-y", "-i", output,
             "-map", "0:a:0", "-f", "s16le", "-acodec", "pcm_s16le", pcm);
           var expected = packets.Where(static p => p.StreamIndex == 1).SelectMany(static p => p.Data.ToArray()).ToArray();
-          Assert.That(File.ReadAllBytes(pcm), Is.EqualTo(expected), $"{sample}: PCM");
+          // na_game_tool hands out one frame's worth of sound per picture, so what Harvester's movies
+          // prebuffer with their first frame is still queued when the pictures end.
+          var decodedPcm = File.ReadAllBytes(pcm);
+          var firstBlock = packets.First(static p => p.StreamIndex == 1).Data.Length;
+          Assert.That(decodedPcm.Length, Is.GreaterThan(expected.Length - firstBlock), $"{sample}: PCM length");
+          Assert.That(decodedPcm, Is.EqualTo(expected.AsSpan(0, decodedPcm.Length).ToArray()), $"{sample}: PCM");
         }
       }
     } finally {

@@ -62,6 +62,8 @@ internal static class NaGameToolOracle {
   public static void VerifyEncoder(string codecName) {
     if (codecName == FileFormat.Codecs.Defcon5VideoEncoder.CodecName)
       Codecs.Defcon5VideoEncoderTests.VerifyWithNaGameTool();
+    else if (codecName == FileFormat.Codecs.FstVideoEncoder.CodecName)
+      Codecs.FstVideoEncoderTests.VerifyWithNaGameTool();
     else
       Assert.Fail($"no na_game_tool check is implemented for {codecName}");
   }
@@ -72,6 +74,9 @@ internal static class NaGameToolOracle {
     switch (container) {
       case "Defcon5":
         Codecs.Defcon5VideoEncoderTests.VerifyWithNaGameTool();
+        break;
+      case "Fst":
+        Codecs.FstVideoEncoderTests.VerifyWithNaGameTool();
         break;
       default:
         Assert.Fail($"no na_game_tool check is implemented for the {container} container");
