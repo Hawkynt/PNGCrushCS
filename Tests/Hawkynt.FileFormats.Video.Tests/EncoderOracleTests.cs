@@ -5372,6 +5372,13 @@ public sealed class EncoderOracleTests {
       return;
     }
 
+    if (container == "Amv") {
+      // AMV carries exactly one AMV video and one AMV IMA ADPCM stream, which the generic
+      // video-only trial cannot describe; the writer test encodes both and checks what FFmpeg decodes.
+      Formats.Amv.AmvContainerTests.VerifyWriterWithFFmpeg();
+      return;
+    }
+
     var (accepted, detail) = _AskFFmpegAboutContainer(container);
 
     Assert.That(accepted, Is.True,
@@ -5614,6 +5621,7 @@ public sealed class EncoderOracleTests {
   /// </remarks>
   private static readonly (string Format, string Extension, string? InputFormat, Muxer Mux)[] _ContainersJudgingOnlyTheMuxer = [
     ("DvrMs", ".dvr-ms", "asf", static (streams, packets) => VideoIO.Mux<FileFormat.DvrMs.DvrMsWriter>(streams, packets)),
+    ("Swf", ".swf", "swf", static (streams, packets) => VideoIO.Mux<FileFormat.Swf.SwfWriter>(streams, packets)),
     ("Yuv4Mpeg", ".y4m", null, static (streams, packets) => VideoIO.Mux<Yuv4MpegWriter>(streams, packets)),
     ("Smjpeg", ".smj", null, static (streams, packets) => VideoIO.Mux<SmjpegWriter>(streams, packets)),
     ("SegaFilm", ".cpk", null, static (streams, packets) => VideoIO.Mux<SegaFilmWriter>(streams, packets)),

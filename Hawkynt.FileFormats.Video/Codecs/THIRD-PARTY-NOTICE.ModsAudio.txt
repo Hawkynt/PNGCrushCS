@@ -1,0 +1,18 @@
+MODS IMA ADPCM and SX (ActImagine VX) audio decoders
+Source: mobipeg libavcodec/adpcm.c (ADPCM_IMA_NDS case), libavcodec/vx_audio.c
+https://github.com/quatric/mobipeg/blob/master/libavcodec/adpcm.c
+https://github.com/quatric/mobipeg/blob/master/libavcodec/vx_audio.c
+(commit e88493fd184b3f8d32d1966e0513f53a79819ef2)
+
+Copyright (c) 2001-2003 The FFmpeg project and the contributors named in adpcm.c
+Copyright (c) 2026 quatric - quatricsoftware@gmail.com (vx_audio.c, ADPCM_IMA_NDS)
+
+Both files are licensed under the GNU Lesser General Public License version 2.1 or
+(at your option) any later version. ModsImaAdpcmDecoder.cs and SxAudioDecoder.cs convert
+the packet layouts, the reference IMA expansion, and the SX frame syntax, pulse
+unpacking, LPC lattice and synthesis into managed code; the IMA step and index tables
+are copied exactly. The MODS inline-audio split in ModsContainer.cs follows mobipeg
+libavformat/mods.c (same licence). No C implementation is vendored.
+
+The files are distributed without warranty; see
+https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html.

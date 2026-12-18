@@ -104,9 +104,15 @@ Unrelated video/audio codecs are refused by name on the DVR-MS writer only.
 - [CCExtractor ASF constants](https://github.com/CCExtractor/ccextractor/blob/master/src/lib_ccx/asf_constants.h): factual NTSC/ATSC media type GUIDs; no source code reused.
 - Microsoft, [Attribute List](https://learn.microsoft.com/en-us/windows/win32/wmformat/attribute-list): ASF descriptor data types.
 - [MultimediaWiki DVR-MS](https://wiki.multimedia.cx/index.php/DVR-MS).
-- [Sample corpus](https://samples.ffmpeg.org/dvr_ms/); real-file and independent
-  oracle verification remain required. Constructed tests are not oracle results.
-  The dedicated FFmpeg writer test uses the DVR-MS writer with native MPEG-2
-  declarations; it has not yet been executed against FFmpeg. Set DVR_MS_SAMPLES
-  to a directory of .dvr-ms recordings for the opt-in elementary-stream and
-  native remux comparisons. Viewer tests generate a native-tagged MPEG-2 clip.
+- [Sample corpus](https://samples.ffmpeg.org/dvr_ms/) (not redistributed). With
+  FFmpeg n9.1, all 12 recordings were compared (`DvrMsRealSampleOracleTests`, opt-in
+  via DVR_MS_SAMPLES): every MPEG-1/2 video, MP2 and AC-3 stream (24 streams) is byte
+  for byte FFmpeg's `-c copy -copyinkf` elementary stream, and the native remux keeps
+  every packet's bytes, timestamp and key flag. In the three cut-short recordings
+  (`microsoft-new-way-to-shove-mpeg2-in-asf`, the MPEG-1 Channel 4 cut and the
+  Survivor cut, whose Data object states 6.8 GB) this reader stops after the last
+  complete media object, where FFmpeg also hands out the incomplete one; up to that
+  point the bytes are identical. FFmpeg pairs streams by codec, since it also numbers
+  attached cover pictures. The FFmpeg writer tests (`DvrMsExtension_AsfMpeg2OutputIsReadableByFFmpeg`
+  and the container oracle check) pass: FFmpeg decodes what the writer emits. Viewer tests
+  generate a native-tagged MPEG-2 clip.

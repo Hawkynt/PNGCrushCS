@@ -142,4 +142,98 @@ public sealed class AmvContainerTests {
     };
     Assert.Throws<NotSupportedException>(() => AmvWriter.Create(streams, VideoMetadata.Empty));
   }
+
+  [Test]
+  [Category("Unit")]
+  public void GarbageInTheReservedByteAfterTheStepIndexIsAccepted() {
+    // Real encoders leave a non-zero byte after the one-byte step index (0x4D in the FFmpeg corpus).
+    var file = _Fixture();
+    file[339 - 4 + 3] = 0x4D;
+    var packets = AmvContainer.ReadPackets(AmvContainer.FromBytes(file)).ToArray();
+    Assert.That(packets[1].Duration, Is.EqualTo(2205));
+    Assert.That(FileFormat.Codecs.AmvAdpcmCodec.Decode(packets[1].Data.Span), Has.Length.EqualTo(2205));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void StepIndexAbove88IsRefused() {
+    var file = _Fixture();
+    file[339 - 4 + 2] = 89;
+    Assert.Throws<InvalidDataException>(() => AmvContainer.ReadPackets(AmvContainer.FromBytes(file)).ToArray());
+  }
+
+  /// <summary>Video of every AMV in <c>AMV_SAMPLE_DIR</c> against FFmpeg, within the AMV codec's IDCT tolerance.</summary>
+  [Test]
+  [Category("ExternalTool")]
+  public void SampleCorpusVideoMatchesFFmpegWithinIdctRounding()
+    => RealSampleComparison.Run("AMV_SAMPLE_DIR", static s => s.Kind == MediaStreamKind.Video, "yuvj420p",
+      static (ours, theirs) => {
+        var a = ours.PixelData.AsSpan();
+        var b = theirs.Span;
+        for (var i = 0; i < a.Length; ++i)
+          if (Math.Abs(a[i] - b[i]) > 4)
+            return i;
+        return -1;
+      });
+
+  [Test]
+  [Category("ExternalTool")]
+  public void WrittenFilmDecodesInFFmpeg() => VerifyWriterWithFFmpeg();
+
+  /// <summary>
+  /// Encodes three pictures and their audio here, writes them as AMV and has FFmpeg read the film:
+  /// every picture must decode, and its audio must equal this package's decode of the written blocks.
+  /// </summary>
+  internal static void VerifyWriterWithFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    const int width = 64, height = 48, frames = 3, rate = 22050, block = 882;
+    var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("AMV "),
+      Width = width, Height = height, FrameRate = new(25, 1), TimeBase = new(1, 25),
+    });
+    var audio = new MediaStreamInfo {
+      Index = 1, Kind = MediaStreamKind.Audio, Codec = CodecTag.FromCharacters("AMVA"),
+      SampleRate = rate, Channels = 1, BitsPerSample = 16, TimeBase = new(1, rate),
+    };
+    var adpcm = new FileFormat.Codecs.AmvAdpcmCodec();
+    var packets = new System.Collections.Generic.List<CodedPacket>();
+    var expected = new System.Collections.Generic.List<byte>();
+    for (var i = 0; i < frames; ++i) {
+      var pixels = new byte[width * height * 3];
+      for (var p = 0; p < pixels.Length; ++p)
+        pixels[p] = (byte)(p * 7 + i * 40);
+      Assert.That(encoder.TryEncode(new RawImage { Width = width, Height = height, Format = PixelFormat.Rgb24, PixelData = pixels }, i, out var picture), Is.True);
+      packets.Add(picture);
+
+      var samples = new short[block];
+      for (var n = 0; n < block; ++n)
+        samples[n] = (short)(9000 * Math.Sin(2 * Math.PI * 440 * (i * block + n) / rate));
+      var coded = adpcm.Encode(samples);
+      packets.Add(new CodedPacket(1, coded, i * block, i * block, block, true));
+      foreach (var sample in FileFormat.Codecs.AmvAdpcmCodec.Decode(coded))
+        expected.AddRange(BitConverter.GetBytes(sample));
+    }
+
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".amv");
+    try {
+      File.WriteAllBytes(path, VideoIO.Mux<AmvWriter>([encoder.DescribeStream(), audio], packets));
+      var (decoded, output) = FFmpegOracle.TryDecodeFrameCount(path, width, height, frames);
+      Assert.That(decoded, Is.True, output);
+
+      var start = new System.Diagnostics.ProcessStartInfo(FFmpegOracle.ExecutablePath!) {
+        RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false,
+      };
+      foreach (var argument in new[] { "-hide_banner", "-loglevel", "error", "-i", path, "-map", "0:a:0", "-f", "s16le", "-" })
+        start.ArgumentList.Add(argument);
+      using var process = System.Diagnostics.Process.Start(start)!;
+      var errors = process.StandardError.ReadToEndAsync();
+      using var pcm = new MemoryStream();
+      process.StandardOutput.BaseStream.CopyTo(pcm);
+      process.WaitForExit();
+      Assert.That(process.ExitCode, Is.Zero, errors.GetAwaiter().GetResult());
+      Assert.That(pcm.ToArray(), Is.EqualTo(expected.ToArray()), "audio as FFmpeg decodes it");
+    } finally {
+      File.Delete(path);
+    }
+  }
 }
