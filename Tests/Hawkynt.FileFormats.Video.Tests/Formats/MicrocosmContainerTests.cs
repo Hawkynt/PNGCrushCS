@@ -127,13 +127,13 @@ public sealed class MicrocosmContainerTests {
 
   [Test]
   [Category("Unit")]
-  public void GivenNoBitstreamSpecification_WhenPixelsAreRequested_ThenTheCodecIsRefusedByName() {
+  public void GivenAMczmStream_WhenPixelsAreRequested_ThenTheMicrocosmCodecIsOffered() {
     var stream = VideoFormatRegistry.ReadStreams(_Movie()).Single();
     Assert.Multiple(() => {
-      Assert.That(VideoFormatRegistry.CanDecode(stream), Is.False);
-      Assert.That(VideoFormatRegistry.CanEncode(stream), Is.False);
-      Assert.That(Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.CreateDecoder(stream))!.Message, Does.Contain("Mczm"));
-      Assert.That(Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.CreateEncoder(stream))!.Message, Does.Contain("Mczm"));
+      Assert.That(VideoFormatRegistry.CanDecode(stream), Is.True);
+      Assert.That(VideoFormatRegistry.CanEncode(stream), Is.True);
+      Assert.That(VideoFormatRegistry.CreateDecoder(stream), Is.InstanceOf<FileFormat.Codecs.MicrocosmVideoDecoder>());
+      Assert.That(VideoFormatRegistry.CreateEncoder(stream), Is.InstanceOf<FileFormat.Codecs.MicrocosmVideoEncoder>());
     });
   }
 }
