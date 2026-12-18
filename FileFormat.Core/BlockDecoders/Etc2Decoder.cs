@@ -15,6 +15,14 @@ public static class Etc2Decoder {
     [-3, -7, -9, -11, 2, 6, 8, 10],
     [-4, -7, -8, -11, 3, 6, 7, 10],
     [-3, -5, -8, -11, 2, 4, 7, 10],
+    [-2, -6, -8, -10, 1, 5, 7, 9],
+    [-2, -5, -8, -10, 1, 4, 7, 9],
+    [-2, -4, -8, -10, 1, 3, 7, 9],
+    [-2, -5, -7, -10, 1, 4, 6, 9],
+    [-3, -4, -7, -10, 2, 3, 6, 9],
+    [-1, -2, -3, -10, 0, 1, 2, 9],
+    [-4, -6, -8, -9, 3, 5, 7, 8],
+    [-3, -5, -7, -9, 2, 4, 6, 8],
   ];
 
   /// <summary>
@@ -178,14 +186,13 @@ public static class Etc2Decoder {
         var pixelIdx = _Extract3Bits(block.Slice(2, 6), bitOffset);
         var modifier = modifiers[pixelIdx];
 
-        int value;
-        if (multiplier != 0)
-          value = Math.Clamp(baseValue + multiplier * modifier, 0, 255);
-        else
-          value = Math.Clamp(baseValue + modifier, 0, 255);
+        // R11/RG11 work at 11 bits: base·8 + 4 plus the modifier times multiplier·8 (or 1 when the
+        // multiplier is 0), then scaled to 8 bits as a sampler would.
+        var step = multiplier == 0 ? 1 : multiplier * 8;
+        var value = Math.Clamp(baseValue * 8 + 4 + modifier * step, 0, 2047);
 
         var outOffset = (y * 4 + x) * 4 + channelOffset;
-        output[outOffset] = (byte)value;
+        output[outOffset] = (byte)((value * 255 + 1023) / 2047);
       }
     }
   }
