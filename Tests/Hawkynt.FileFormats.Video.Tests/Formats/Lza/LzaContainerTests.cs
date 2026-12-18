@@ -30,42 +30,43 @@ public sealed class LzaContainerTests {
       Assert.That(stream.Height, Is.EqualTo(2));
       Assert.That(stream.TimeBase, Is.EqualTo(new Rational(1, 1000)));
       Assert.That(stream.FrameRate, Is.EqualTo(new Rational(1000, 40)));
-      Assert.That(stream.DeclaredFrameCount, Is.EqualTo(3));
+      Assert.That(stream.DeclaredFrameCount, Is.EqualTo(2));
+      Assert.That(stream.Codec, Is.EqualTo(CodecTag.FromCharacters("LZA ")));
       Assert.That(stream.CodecPrivateData.ToArray(), Is.EqualTo(new byte[] { (byte)version }));
-      Assert.That(packets.Select(p => p.PresentationTimestamp), Is.EqualTo(new long?[] { 0, 40, 80 }));
-      Assert.That(packets.Select(p => p.DecodeTimestamp), Is.EqualTo(new long?[] { 0, 40, 80 }));
-      Assert.That(packets.Select(p => p.Duration), Is.All.EqualTo(40));
+      Assert.That(packets.Select(p => p.PresentationTimestamp), Is.EqualTo(new long?[] { null, 0, 40 }));
+      Assert.That(packets.Select(p => p.DecodeTimestamp), Is.EqualTo(new long?[] { null, 0, 40 }));
+      Assert.That(packets.Select(p => p.Duration), Is.EqualTo(new long?[] { null, 40, 40 }));
       Assert.That(packets.Select(p => p.IsKeyFrame), Is.All.False);
       Assert.That(packets[0].Data.ToArray(), Is.EqualTo(palette));
       Assert.That(packets[1].Data.ToArray(), Is.EqualTo(first));
       Assert.That(packets[2].Data.ToArray(), Is.EqualTo(second));
       Assert.That(LzaContainer.ReadPackets(container, 1), Is.Empty);
-      Assert.That(VideoFormatRegistry.WritableFormats.Any(f => f.Format == VideoFormat.Lza), Is.False);
+      Assert.That(VideoFormatRegistry.WritableFormats.Any(f => f.Format == VideoFormat.Lza), Is.True);
       Assert.That(VideoFormatRegistry.Detect(new byte[bytes.Length]), Is.Not.EqualTo(VideoFormat.Lza));
     });
 
     var pictures = VideoIO.Decode(packets, stream, VideoFormatRegistry.CreateDecoder).Select(p => p.Image).ToArray();
     Assert.Multiple(() => {
-      Assert.That(pictures, Has.Length.EqualTo(3));
-      Assert.That(pictures[0].PixelData, Is.All.EqualTo((byte)0));
-      Assert.That(pictures[1].PixelData, Is.EqualTo(new byte[] { 1, 2, 1, 2, 1, 2 }));
-      Assert.That(pictures[2].PixelData, Is.EqualTo(new byte[] { 1, 2, 1, 3, 4, 5 }));
-      Assert.That(pictures[2].Palette![3..6], Is.EqualTo(new byte[] { 255, 130, 4 }));
+      Assert.That(pictures, Has.Length.EqualTo(2));
+      Assert.That(pictures[0].PixelData, Is.EqualTo(new byte[] { 1, 2, 1, 2, 1, 2 }));
+      Assert.That(pictures[1].PixelData, Is.EqualTo(new byte[] { 1, 2, 1, 3, 4, 5 }));
+      Assert.That(pictures[0].Palette![3..6], Is.EqualTo(new byte[] { 255, 130, 4 }));
     });
   }
 
   [Test]
   [Category("Unit")]
-  public void SparseUpdatesRetainSkippedPixelsAndPaletteChangesRetainCanvas() {
+  public void SparseUpdatesRetainSkippedPixelsAndPaletteChangesApplyToTheNextFrame() {
     var update = _Pixels(2, 0, 2, [1, 2, 7, 8, 2, 1, 9]);
     var palette = _Palette();
     palette[6] = 15;
-    var container = LzaContainer.FromBytes(_File(2, _Palette(), _Pixels(2, 0, 1, [6, 1, 2, 3, 4, 5, 6, 33, 0, 0]), update, palette));
+    var container = LzaContainer.FromBytes(_File(2, _Palette(), _Pixels(2, 0, 1, [6, 1, 2, 3, 4, 5, 6, 33, 0, 0]), palette, update));
     var stream = LzaContainer.Streams(container).Single();
     var pictures = VideoIO.Decode(LzaContainer.ReadPackets(container), stream, VideoFormatRegistry.CreateDecoder).Select(p => p.Image).ToArray();
-    Assert.That(pictures[2].PixelData, Is.EqualTo(new byte[] { 1, 7, 8, 4, 5, 9 }));
-    Assert.That(pictures[3].PixelData, Is.EqualTo(pictures[2].PixelData));
-    Assert.That(pictures[3].Palette![3], Is.EqualTo(60));
+    Assert.That(pictures, Has.Length.EqualTo(2));
+    Assert.That(pictures[0].Palette![3], Is.EqualTo(255));
+    Assert.That(pictures[1].PixelData, Is.EqualTo(new byte[] { 1, 7, 8, 4, 5, 9 }));
+    Assert.That(pictures[1].Palette![3], Is.EqualTo(60));
   }
 
   [Test]
@@ -98,6 +99,11 @@ public sealed class LzaContainerTests {
     Assert.Throws<NotSupportedException>(() => LzaContainer.ReadPackets(LzaContainer.FromBytes(_File(2, [3, 0, 0]))).ToArray());
     Assert.Throws<InvalidDataException>(() => LzaContainer.ReadPackets(LzaContainer.FromBytes(_File(2, [2, 0, 0]))).ToArray());
     Assert.Throws<NotSupportedException>(() => LzaContainer.FromBytes(_File(3)));
+    var extra = _File(2, _Pixels(2, 0, 1, [3, 1, 2, 3, 33, 0, 0]), _Pixels(2, 0, 1, [3, 1, 2, 3, 33, 0, 0]));
+    BinaryPrimitives.WriteUInt16LittleEndian(extra.AsSpan(7), 1);
+    Assert.Throws<InvalidDataException>(() => LzaContainer.ReadPackets(LzaContainer.FromBytes(extra)).ToArray());
+    BinaryPrimitives.WriteUInt16LittleEndian(extra.AsSpan(7), 3);
+    Assert.Throws<InvalidDataException>(() => LzaContainer.ReadPackets(LzaContainer.FromBytes(extra)).ToArray());
     Assert.Throws<InvalidDataException>(() => LzaContainer.FromBytes(new byte[16]));
   }
 
@@ -136,7 +142,8 @@ public sealed class LzaContainerTests {
       Assert.That(stream.Width, Is.EqualTo(78));
       Assert.That(stream.Height, Is.EqualTo(29));
       Assert.That(stream.DeclaredFrameCount, Is.EqualTo(72));
-      Assert.That(packets, Has.Length.EqualTo(72));
+      Assert.That(packets, Has.Length.EqualTo(73));
+      Assert.That(packets.Count(p => p.Duration == 40), Is.EqualTo(72));
       Assert.That(packets[0].Data.Length, Is.EqualTo(771));
       Assert.That(packets[1].Data.Length, Is.EqualTo(955));
       Assert.That(VideoFormatRegistry.Detect(bytes), Is.EqualTo(VideoFormat.Lza));
@@ -178,7 +185,7 @@ public sealed class LzaContainerTests {
     var header = new byte[17];
     "LZANIM"u8.CopyTo(header);
     header[6] = (byte)version;
-    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(7), (ushort)records.Length);
+    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(7), (ushort)records.Count(r => r.Length > 0 && r[0] == 1));
     BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(9), 3);
     BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(11), 2);
     BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(13), 40);
