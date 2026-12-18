@@ -9034,6 +9034,8 @@ A tool from outside this repository used as an independent conformance oracle.
 | `Librempeg` | `77` | librempeg's DNxUncompressed decoder, run through the small harness committed beside the DNxUncompressed tests; the installed FFmpeg lists the codec without a decoder. |
 | `YtDlp` | `78` | yt-dlp's native Adobe HDS (F4M) downloader, exercised with local manifests. |
 | `MotionCam` | `79` | MotionCam's independent reference decoder for camera RAW recordings. |
+| `NaGameTool` | `80` | NihAV's `na_game_tool`, the independent decoder for game and multimedia-title video. |
+| `ScummVm` | `81` | ScummVM's Coktel Vision IMD decoder, built locally into a small harness around its frame functions; nothing of it is committed here. |
 
 #### `ConformanceOracles`
 
