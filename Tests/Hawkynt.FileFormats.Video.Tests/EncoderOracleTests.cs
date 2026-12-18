@@ -5372,6 +5372,13 @@ public sealed class EncoderOracleTests {
       return;
     }
 
+    if (container == "Amv") {
+      // AMV carries exactly one AMV video and one AMV IMA ADPCM stream, which the generic
+      // video-only trial cannot describe; the writer test encodes both and checks what FFmpeg decodes.
+      Formats.Amv.AmvContainerTests.VerifyWriterWithFFmpeg();
+      return;
+    }
+
     var (accepted, detail) = _AskFFmpegAboutContainer(container);
 
     Assert.That(accepted, Is.True,
