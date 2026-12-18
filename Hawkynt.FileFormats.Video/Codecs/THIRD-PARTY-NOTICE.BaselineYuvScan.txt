@@ -1,0 +1,21 @@
+Baseline YCbCr JPEG scan reconstruction (BaselineYuvScan.cs), used by the AMV video
+and Mobotix MxPEG decoders, adapted from FFmpeg:
+https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/mjpegdec.c
+Copyright (c) 2000, 2001 Fabrice Bellard
+Copyright (c) 2003 Alex Beregszaszi
+Copyright (c) 2003-2004 Michael Niedermayer
+
+Taken over: the dequantisation arithmetic (DC predictor kept dequantised and reset to
+4 << 8, DC clipped to sixteen bits, AC levels multiplied into sixteen-bit coefficients).
+The inverse DCT is FFmpeg's simple_idct, converted in Dv/DvInverseDct.cs (see
+Dv/THIRD-PARTY-NOTICE.FFmpeg.txt). Entropy tables come from the repository's managed
+JPEG implementation; no C code is vendored.
+
+FFmpeg is free software; you can redistribute it and/or modify it under the terms of
+the GNU Lesser General Public License as published by the Free Software Foundation;
+either version 2.1 of the License, or (at your option) any later version.
+FFmpeg is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
+PURPOSE. See https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html.
+
+This adaptation is distributed under LGPL-3.0-or-later with PNGCrushCS.

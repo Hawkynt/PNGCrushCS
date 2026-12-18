@@ -10,7 +10,9 @@ namespace FileFormat.Codecs;
 /// <remarks>
 /// Packet and reference semantics adapted from FFmpeg libavcodec/mxpegdec.c,
 /// copyright (c) 2011 Anatoly Nenashev, LGPL-2.1-or-later.
-/// JPEG tables and inverse DCT are shared with the image package. Output is native full-range YUV420.
+/// JPEG tables are shared with the image package; the scan is reconstructed with FFmpeg's MJPEG
+/// arithmetic and integer inverse DCT (<see cref="BaselineYuvScan"/>). Output is native full-range
+/// YUV 4:2:0, or 4:2:2 for the complete Y21U11V11 pictures the vendor SDK also accepts.
 /// </remarks>
 public sealed class MxpegVideoDecoder : IVideoCodecDecoder<MxpegVideoDecoder> {
   internal static readonly CodecTag Tag = CodecTag.FromCharacters("MXPG");
@@ -36,11 +38,7 @@ public sealed class MxpegVideoDecoder : IVideoCodecDecoder<MxpegVideoDecoder> {
     return tables;
   }
 
-  private static JpegHuffmanTable _MakeTable(byte[] bits, byte[] values) {
-    var table = new JpegHuffmanTable { Bits = bits, Values = values };
-    table.BuildTables();
-    return table;
-  }
+  private static JpegHuffmanTable _MakeTable(byte[] bits, byte[] values) => BaselineYuvScan.Table(bits, values);
 
   public bool TryDecode(CodedPacket packet, out RawImage frame) {
     frame = null!;
@@ -115,21 +113,26 @@ public sealed class MxpegVideoDecoder : IVideoCodecDecoder<MxpegVideoDecoder> {
           if (header == null || (!hasSof && mask == null))
             return false;
           _ValidateHeader(header);
+          var tileHeight = 8 * header.Components[0].VSamplingFactor;
           var cols = (header.Width + 15) / 16;
-          var rows = (header.Height + 15) / 16;
+          var rows = (header.Height + tileHeight - 1) / tileHeight;
           if (mask != null) {
+            // The vendor SDK decodes Y21U11V11 (4:2:2) only as complete pictures and refuses a tile
+            // mask with it; FFmpeg's MXM tiles are 16x16 macroblocks as well.
+            _Require(tileHeight == 16, "MXM tile masks require 4:2:0 sampling");
             _Require(cols == maskCols && rows == maskRows, "MXM dimensions disagree with SOF");
             if (this._header != null)
-              _Require(this._header.Width == header.Width && this._header.Height == header.Height, "delta changes resolution");
+              _Require(this._header.Width == header.Width && this._header.Height == header.Height &&
+                this._header.Components[0].VSamplingFactor == 2, "delta changes resolution or sampling");
           }
           _Require(payload.Length == 10 && payload[0] == 3, "expected one interleaved baseline scan");
           var scan = JpegMarkerParser.ParseSos(data, start);
           _Require(scan.SpectralStart == 0 && scan.SpectralEnd == 63 &&
             scan.SuccessiveApproxHigh == 0 && scan.SuccessiveApproxLow == 0, "non-baseline scan");
           var planes = mask == null || this._planes == null
-            ? new[] { new byte[cols * rows * 256], new byte[cols * rows * 64], new byte[cols * rows * 64] }
+            ? new[] { new byte[cols * rows * 16 * tileHeight], new byte[cols * rows * 64], new byte[cols * rows * 64] }
             : new[] { (byte[])this._planes[0].Clone(), (byte[])this._planes[1].Clone(), (byte[])this._planes[2].Clone() };
-          _DecodeScan(data, end, header, scan, quant, dc, ac, restart, mask, planes, cols, rows);
+          BaselineYuvScan.Decode("MxPEG", data, end, header, scan, quant, dc, ac, restart, mask, planes, cols, rows);
           bool[]? coverage = null;
           if (mask != null && (this._planes == null || this._coverage != null)) {
             coverage = this._coverage == null ? new bool[cols * rows] : (bool[])this._coverage.Clone();
@@ -160,9 +163,9 @@ public sealed class MxpegVideoDecoder : IVideoCodecDecoder<MxpegVideoDecoder> {
 
   private static void _ValidateHeader(JpegFrameHeader header) {
     var c = header.Components;
-    if (header.Precision != 8 || c.Length != 3 || c[0].HSamplingFactor != 2 || c[0].VSamplingFactor != 2 ||
+    if (header.Precision != 8 || c.Length != 3 || c[0].HSamplingFactor != 2 || c[0].VSamplingFactor is not (1 or 2) ||
       c[1].HSamplingFactor != 1 || c[1].VSamplingFactor != 1 || c[2].HSamplingFactor != 1 || c[2].VSamplingFactor != 1)
-      throw new NotSupportedException("MxPEG requires eight-bit YCbCr 4:2:0.");
+      throw new NotSupportedException("MxPEG requires eight-bit YCbCr 4:2:0 (Y22U11V11) or 4:2:2 (Y21U11V11).");
     _Require(header.Width > 0 && header.Height > 0 && (long)header.Width * header.Height <= 64 * 1024 * 1024,
       "invalid or excessive picture dimensions");
     _Require(c[0].Id != c[1].Id && c[0].Id != c[2].Id && c[1].Id != c[2].Id, "duplicate components");
@@ -187,74 +190,12 @@ public sealed class MxpegVideoDecoder : IVideoCodecDecoder<MxpegVideoDecoder> {
     }
   }
 
-  private static void _DecodeScan(byte[] data, int start, JpegFrameHeader header, JpegScanHeader scan,
-    JpegQuantTable[] quant, JpegHuffmanTable[] dc, JpegHuffmanTable[] ac, int restart, byte[]? mask,
-    byte[][] planes, int cols, int rows) {
-    var reader = new Entropy(data, start);
-    var predictors = new int[3];
-    var indices = new int[3];
-    var seen = 0;
-    for (var i = 0; i < 3; ++i) {
-      var s = scan.Components[i];
-      var ci = Array.FindIndex(header.Components, c => c.Id == s.ComponentId);
-      _Require(ci >= 0 && (seen & (1 << ci)) == 0 && s.DcTableId < 4 && s.AcTableId < 4 &&
-        dc[s.DcTableId] != null && ac[s.AcTableId] != null, "invalid scan tables or components");
-      indices[i] = ci;
-      seen |= 1 << ci;
-      var q = header.Components[ci].QuantTableId;
-      _Require(q < 4 && quant[q] != null, "missing quantisation table");
-    }
-    var block = new short[64];
-    var coded = 0;
-    for (var tile = 0; tile < cols * rows; ++tile) {
-      if (mask != null && (mask[tile >> 3] & (128 >> (tile & 7))) == 0)
-        continue;
-      if (restart > 0 && coded > 0 && coded % restart == 0) {
-        reader.Restart((coded / restart - 1) & 7);
-        Array.Clear(predictors);
-      }
-      for (var i = 0; i < 3; ++i) {
-        var ci = indices[i];
-        var s = scan.Components[i];
-        var factor = ci == 0 ? 2 : 1;
-        var stride = cols * factor * 8;
-        for (var y = 0; y < factor; ++y)
-          for (var x = 0; x < factor; ++x) {
-            Array.Clear(block);
-            var category = reader.Symbol(dc[s.DcTableId]);
-            _Require(category <= 11, "invalid DC category");
-            predictors[ci] += reader.Receive(category);
-            _Require(predictors[ci] is >= -2048 and <= 2047, "DC predictor out of range");
-            block[0] = (short)predictors[ci];
-            for (var k = 1; k < 64;) {
-              var symbol = reader.Symbol(ac[s.AcTableId]);
-              if (symbol == 0)
-                break;
-              var n = symbol & 15;
-              if (n == 0) {
-                _Require(symbol == 0xF0 && k <= 48, "invalid zero run");
-                k += 16;
-                continue;
-              }
-              k += symbol >> 4;
-              _Require(k < 64 && n <= 10, "invalid AC coefficient");
-              block[k++] = (short)reader.Receive(n);
-            }
-            var bx = (tile % cols * factor + x) * 8;
-            var by = (tile / cols * factor + y) * 8;
-            JpegDct.InverseDct(block, quant[header.Components[ci].QuantTableId].Values, planes[ci], by * stride + bx, stride);
-          }
-      }
-      ++coded;
-    }
-    reader.Finish();
-  }
-
   private static RawImage _Picture(JpegFrameHeader header, byte[][] planes) {
     var w = header.Width;
     var h = header.Height;
+    var full = header.Components[0].VSamplingFactor == 1;
     var cw = (w + 1) / 2;
-    var ch = (h + 1) / 2;
+    var ch = full ? h : (h + 1) / 2;
     var stride = ((w + 15) / 16) * 16;
     var lumaSize = checked(w * h);
     var chromaSize = checked(cw * ch);
@@ -267,7 +208,7 @@ public sealed class MxpegVideoDecoder : IVideoCodecDecoder<MxpegVideoDecoder> {
     CopyPlane(planes[1], stride / 2, cw, ch, pixels.AsSpan(lumaSize, chromaSize));
     CopyPlane(planes[2], stride / 2, cw, ch, pixels.AsSpan(lumaSize + chromaSize, chromaSize));
     return new() {
-      Width = w, Height = h, Format = PixelFormat.Yuv420P8, PixelData = pixels,
+      Width = w, Height = h, Format = full ? PixelFormat.Yuv422P8 : PixelFormat.Yuv420P8, PixelData = pixels,
       ColorInfo = new() {
         Range = RawColorRange.Full, Matrix = RawMatrixCoefficients.Bt601, ChromaLocation = RawChromaLocation.Center,
       },
@@ -277,59 +218,5 @@ public sealed class MxpegVideoDecoder : IVideoCodecDecoder<MxpegVideoDecoder> {
   private static void _Require(bool condition, string reason) {
     if (!condition)
       throw new InvalidDataException($"MxPEG: {reason}.");
-  }
-
-  // The image reader deliberately pads missing entropy with zeroes for damaged still images.
-  // A delta must instead be transactional: an incomplete block must never overwrite its reference.
-  private sealed class Entropy(byte[] data, int position) {
-    private int _pos = position;
-    private int _bits;
-    private int _value;
-
-    private int Bit() {
-      if (this._bits == 0) {
-        _Require(this._pos < data.Length, "truncated entropy");
-        this._value = data[this._pos++];
-        if (this._value == 255) {
-          _Require(this._pos < data.Length && data[this._pos] == 0, "unexpected entropy marker");
-          ++this._pos;
-        }
-        this._bits = 8;
-      }
-      return (this._value >> --this._bits) & 1;
-    }
-
-    public int Symbol(JpegHuffmanTable table) {
-      var code = 0;
-      for (var length = 1; length <= 16; ++length) {
-        code = (code << 1) | this.Bit();
-        if (code > table.MaxCode[length])
-          continue;
-        var index = code + table.ValOffset[length];
-        _Require(index >= 0 && index < table.Values.Length, "invalid Huffman code");
-        return table.Values[index];
-      }
-      throw new InvalidDataException("MxPEG: invalid Huffman code.");
-    }
-
-    public int Receive(int count) {
-      if (count == 0)
-        return 0;
-      var value = 0;
-      for (var i = 0; i < count; ++i)
-        value = (value << 1) | this.Bit();
-      return JpegBitReader.Extend(value, count);
-    }
-
-    private void Marker(int marker) {
-      this._bits = 0;
-      _Require(this._pos < data.Length && data[this._pos++] == 255, "missing entropy terminator");
-      while (this._pos < data.Length && data[this._pos] == 255)
-        ++this._pos;
-      _Require(this._pos < data.Length && data[this._pos++] == marker, "unexpected entropy terminator");
-    }
-
-    public void Restart(int index) => this.Marker(0xD0 + index);
-    public void Finish() => this.Marker(0xD9);
   }
 }
