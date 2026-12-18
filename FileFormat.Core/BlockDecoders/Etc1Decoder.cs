@@ -5,7 +5,7 @@ namespace FileFormat.Core.BlockDecoders;
 /// <summary>Decodes ETC1-compressed texture blocks (8 bytes per 4x4 pixel block, big-endian).</summary>
 public static class Etc1Decoder {
 
-  /// <summary>ETC1 intensity modifier table per the Khronos spec. Each entry yields modifiers { big, small, -small, -big }.</summary>
+  /// <summary>ETC1 intensity modifier table per the Khronos spec: { small, big } per codeword.</summary>
   private static readonly int[][] _ModifierTable = [
     [2, 8],
     [5, 17],
@@ -71,10 +71,11 @@ public static class Etc1Decoder {
 
     for (var y = 0; y < 4; ++y) {
       for (var x = 0; x < 4; ++x) {
-        // Pixel index bits are in column-major order
+        // Pixels are numbered down the columns; pixel i keeps its index LSB in bit i of the low 32-bit
+        // word (bytes 4-7, big-endian) and its MSB in bit 16 + i.
         var idx = x * 4 + y;
-        var msb = (block[4 + (idx >> 3)] >> (7 - (idx & 7))) & 1;
-        var lsb = (block[6 + (idx >> 3)] >> (7 - (idx & 7))) & 1;
+        var msb = (block[5 - (idx >> 3)] >> (idx & 7)) & 1;
+        var lsb = (block[7 - (idx >> 3)] >> (idx & 7)) & 1;
         var pixelIndex = (msb << 1) | lsb;
 
         // Sub-block assignment
@@ -98,10 +99,10 @@ public static class Etc1Decoder {
           modTable = mod2;
         }
 
-        // Modifier mapping: 0=+big, 1=+small, 2=-small, 3=-big
+        // Modifier mapping (MSB, LSB): 00 = +small, 01 = +big, 10 = -small, 11 = -big
         var modifier = pixelIndex switch {
-          0 => modTable[1],
-          1 => modTable[0],
+          0 => modTable[0],
+          1 => modTable[1],
           2 => -modTable[0],
           _ => -modTable[1],
         };
