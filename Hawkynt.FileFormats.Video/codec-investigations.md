@@ -3831,6 +3831,42 @@ The author's [64-bit decoder announcement](https://amalabo.blog35.fc2.com/blog-e
 provides another lead for decoding fixtures; it is not an encoder or a packet specification.
 Neither source resolves the missing bitstream evidence.
 
+## Vendor binaries obtained (December 2026)
+
+- `amv300i.zip` from Vector (SHA-256 `8052461378cfc9ca2fa19ba1b262496f9420e1c64654a842ce6fd5bbfac02a65`)
+  contains only `setup.exe`, a CreateInstall/Gentee installer, and a readme. The readme gives the
+  limits: minimum 80×40, width a multiple of 8 and height of 4 (16 and 8 for half size); input
+  RGB32, RGB24, RGB16 (R5G6B5), YUY2, UYVY, HDYC and YV12; coded as RGB24, YUY2 or YV12; output
+  RGB32, RGB24, YUY2 or YV12; trial copies insert a logo when encoding. The 32-bit codec DLL could
+  not be extracted without running the installer. The Gentee decompressor documented by ScummVM
+  (`common/compression/gentee_installer.cpp`) does not decode this installer's payload.
+- `amv3dec64ver300i.zip` from the author's site (linked from blog entry 253) contains the free 64-bit
+  decoder `Amv3Dec64.dll` (SHA-256 `f821433658f6cb784c2f506d931f0fc0174db3a4ab9cb14ba45d0b6c624dfd01`),
+  which cannot encode. Its readme says it decodes every AMV3 version and only outputs RGB32. The
+  archive's sample file is AMV2MT, not AMV3.
+
+Static analysis of `Amv3Dec64.dll` in Ghidra established the following. These are layout facts only,
+no code was carried over, and none of them has been checked against a real AMV3 packet:
+
+- The stream format extends `BITMAPINFOHEADER` (compression `AMV3`). The UI32 at byte 40 must be
+  300, or the decoder refuses the stream. Byte 44 holds a coding mode from 0 to 4, and the decoder
+  picks its packet routine by this value. The author's S0 to S4 probably map to 0 to 4, but that is
+  unconfirmed. Byte 48 holds the capture FourCC (RGB16/24/32, YUY2, UYVY, HDYC or YV12). The decoder
+  uses it to choose its default output format: YV12 for YV12 input, YUY2 for YUV input, RGB32
+  otherwise. Byte 52 holds the internally coded FourCC (YV12 or YUY2), and byte 56 holds flags,
+  of which bit 1 selects an alternative path.
+- Each packet starts with a four-byte ASCII tag: `AMDB`, `ITRA` or `ITER`. Any other tag makes the
+  decoder reject the packet. The coded data starts at byte 8. In mode 0 only, byte 8 gives the
+  length of an extra header that comes before the data. Bytes 4–7 were not interpreted.
+- Mode 0 uses one routine for every tag. Modes 1 and 2 accept `AMDB` and `ITER`. Modes 3 and 4 also
+  accept `ITRA`, with a separate SIMD routine for each output format (RGB32, YUY2, YV12). Each
+  routine is 10–50 KB of machine code, which matches Kostya's report of a decoder larger than 1 MB
+  overall.
+
+Without the encoder there is no way to produce AMV3 packets from known input. The 64-bit decoder
+cannot be run in the approved 32-bit black-box host, and no AMV3 sample is published. The packet
+routines therefore remain unverified, and no decoder or encoder is registered.
+
 ## Observable contract supported by the evidence
 
 - Given an AVI whose stream format names AMV3, when demuxed, preserve the FourCC, stream
