@@ -127,10 +127,11 @@ internal sealed class VideoDocument {
       // AMF palette records, ILDA palette sections, Infogrames MUX non-picture commands, HNM4
       // palette-only packets (its reader validates the declared picture count during the complete
       // packet walk above), and Noctropolis VID palette packets (its declared picture count is
-      // validated during demux). JAM palette and control packets carry no timestamps.
+      // validated during demux). JAM palette and control packets and LZANIM palette records carry
+      // no timestamps.
       document.FrameCount = Math.Max(1, format switch {
         VideoFormat.Amf or VideoFormat.Ilda or VideoFormat.Mux => document._packets.Count(static p => p.Duration == 1),
-        VideoFormat.Jam => document._packets.Count(static p => p.PresentationTimestamp.HasValue),
+        VideoFormat.Jam or VideoFormat.Lza => document._packets.Count(static p => p.PresentationTimestamp.HasValue),
         VideoFormat.Hnm4 => (int)video.DeclaredFrameCount.GetValueOrDefault(),
         VideoFormat.NoctropolisVid when video.DeclaredFrameCount is >= 0 and <= int.MaxValue => (int)video.DeclaredFrameCount.Value,
         _ => document._packets.Count,
