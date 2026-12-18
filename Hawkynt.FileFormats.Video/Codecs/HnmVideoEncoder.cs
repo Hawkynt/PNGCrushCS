@@ -35,7 +35,7 @@ namespace FileFormat.Codecs;
 /// it is complete once the first picture has been encoded. Neither generation states a frame rate;
 /// the description passes the requested clock through for the caller's own use.
 /// </remarks>
-[VerifiedBy(ConformanceOracle.None)]
+[VerifiedBy(ConformanceOracle.NaGameTool)]
 public sealed class HnmVideoEncoder : IVideoCodecEncoder<HnmVideoEncoder> {
 
   private const int _WIDTH = 320;

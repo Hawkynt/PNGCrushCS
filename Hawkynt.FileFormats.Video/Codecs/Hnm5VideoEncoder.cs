@@ -35,7 +35,7 @@ namespace FileFormat.Codecs;
 /// high — NihAV's limits; a band is at least two rows. UBB2 has no frame-rate field: silent films
 /// play at 12.5 pictures a second (80 ms), which the stream description states.
 /// </remarks>
-[VerifiedBy(ConformanceOracle.None)]
+[VerifiedBy(ConformanceOracle.NaGameTool)]
 public sealed class Hnm5VideoEncoder : IVideoCodecEncoder<Hnm5VideoEncoder> {
 
   private static ReadOnlySpan<byte> _Wide2 => [18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 44, 48, 52, 56];

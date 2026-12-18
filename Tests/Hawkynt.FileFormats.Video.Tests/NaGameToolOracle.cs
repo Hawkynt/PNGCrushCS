@@ -89,6 +89,10 @@ internal static class NaGameToolOracle {
       Codecs.FstVideoEncoderTests.VerifyWithNaGameTool();
     else if (codecName == FileFormat.Codecs.LegendQVideoEncoder.CodecName)
       Codecs.LegendQVideoEncoderTests.VerifyWithNaGameTool();
+    else if (codecName == FileFormat.Codecs.HnmVideoEncoder.CodecName)
+      Codecs.Hnm.HnmVideoEncoderTests.VerifyWithNaGameTool();
+    else if (codecName == FileFormat.Codecs.Hnm5VideoEncoder.CodecName)
+      Codecs.Hnm.Hnm5VideoEncoderTests.VerifyWithNaGameTool();
     else
       Assert.Fail($"no na_game_tool check is implemented for {codecName}");
   }

@@ -20,13 +20,11 @@ internal static class PaletteGameStreams {
     Language = stream.Language, Name = stream.Name,
   };
 
-  /// <summary>The NihAV game tool named by NIHAV_GAME_TOOL or NA_GAME_TOOL; inconclusive when neither is set.</summary>
+  /// <summary>The NihAV game tool named by NA_GAME_TOOL (see <see cref="NaGameToolOracle"/>); inconclusive when it is not set.</summary>
   internal static string RequireNihav() {
-    var executable = Environment.GetEnvironmentVariable("NIHAV_GAME_TOOL");
-    if (string.IsNullOrWhiteSpace(executable))
-      executable = Environment.GetEnvironmentVariable("NA_GAME_TOOL");
-    if (string.IsNullOrWhiteSpace(executable) || !File.Exists(executable))
-      Assert.Inconclusive("Set NIHAV_GAME_TOOL to the na_game_tool 0.6.0 executable.");
+    var executable = NaGameToolOracle.ExecutablePath;
+    if (executable == null)
+      Assert.Inconclusive("Set NA_GAME_TOOL to the na_game_tool 0.6.0 executable.");
     return Path.GetFullPath(executable!);
   }
 

@@ -35,4 +35,4 @@ The writer copies packets with the original prefix, or synthesises a header for 
 
 ## Verification
 
-NihAV Game Tool decoded encoded files (8×8 to 320×200, palette changes, colour-zero specks, noise) pixel-exactly against the source frames (`Defcon5VideoEncoderTests`, category ExternalTool, `NIHAV_GAME_TOOL` set). Unverified: the meaning of the words at 8 and 10, whether the game accepts a zero there, the game's own playback, and real VID files of any kind.
+NihAV Game Tool decoded encoded files (8×8 to 320×200, palette changes, colour-zero specks, noise) pixel-exactly against the source frames (`Defcon5VideoEncoderTests`, category ExternalTool, `NA_GAME_TOOL` set). Unverified: the meaning of the words at 8 and 10, whether the game accepts a zero there, the game's own playback, and real VID files of any kind.

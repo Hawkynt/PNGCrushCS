@@ -91,9 +91,9 @@ internal static class RetroClip {
   /// (na_game_tool widens VGA levels by bit replication, the HNM decoders by shifting).
   /// </summary>
   internal static List<byte[]> DecodeWithGameTool(string file, string format) {
-    var tool = Environment.GetEnvironmentVariable("NIHAV_GAME_TOOL");
-    if (string.IsNullOrWhiteSpace(tool) || !File.Exists(tool))
-      Assert.Inconclusive("Set NIHAV_GAME_TOOL to the na_game_tool 0.6.0 executable.");
+    var tool = NaGameToolOracle.ExecutablePath;
+    if (tool == null)
+      Assert.Inconclusive("Set NA_GAME_TOOL to the na_game_tool 0.6.0 executable.");
     var keep = Environment.GetEnvironmentVariable("RETRO_KEEP_DIR");
     if (!string.IsNullOrWhiteSpace(keep))
       File.Copy(file, Path.Combine(keep, format + "-" + Path.GetFileName(file)), true);

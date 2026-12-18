@@ -94,7 +94,15 @@ public sealed class Hnm5VideoEncoderTests {
   [TestCase(320, 200)]
   [TestCase(64, 41)]
   [Category("ExternalTool")]
-  public void NaGameToolDecodesTheSamePictures(int width, int height) {
+  public void NaGameToolDecodesTheSamePictures(int width, int height) => VerifyWithNaGameTool(width, height);
+
+  /// <summary>The check <see cref="NaGameToolOracle.VerifyEncoder"/> holds this encoder to.</summary>
+  internal static void VerifyWithNaGameTool() {
+    VerifyWithNaGameTool(320, 200);
+    VerifyWithNaGameTool(64, 41);
+  }
+
+  private static void VerifyWithNaGameTool(int width, int height) {
     var (stream, packets) = _Encode(width, height);
     var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".hnm");
     try {

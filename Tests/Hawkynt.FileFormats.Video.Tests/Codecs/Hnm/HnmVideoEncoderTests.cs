@@ -196,7 +196,15 @@ public sealed class HnmVideoEncoderTests {
   [TestCase("hnm0")]
   [TestCase("hnm1")]
   [Category("ExternalTool")]
-  public void NaGameToolDecodesTheSamePictures(string tag) {
+  public void NaGameToolDecodesTheSamePictures(string tag) => VerifyWithNaGameTool(tag);
+
+  /// <summary>The check <see cref="NaGameToolOracle.VerifyEncoder"/> holds this encoder to: both generations.</summary>
+  internal static void VerifyWithNaGameTool() {
+    VerifyWithNaGameTool("hnm0");
+    VerifyWithNaGameTool("hnm1");
+  }
+
+  private static void VerifyWithNaGameTool(string tag) {
     var (stream, packets) = _Encode(tag);
     var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".hnm");
     try {
