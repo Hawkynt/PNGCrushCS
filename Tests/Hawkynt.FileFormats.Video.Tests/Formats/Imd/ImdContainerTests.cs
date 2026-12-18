@@ -26,7 +26,7 @@ public sealed class ImdContainerTests {
     Assert.That(packets[0].IsKeyFrame, Is.True);
     Assert.That(packets[1].IsKeyFrame, Is.False);
     Assert.That(VideoFormatRegistry.ByExtension(".imd"), Does.Contain(VideoFormat.Imd));
-    Assert.That(VideoFormatRegistry.GetEntry(VideoFormat.Imd)!.Mux, Is.Null);
+    Assert.That(VideoFormatRegistry.GetEntry(VideoFormat.Imd)!.Mux, Is.Not.Null);
   }
 
   [Test]

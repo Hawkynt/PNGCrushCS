@@ -1,12 +1,16 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
+using System.Text;
 
 namespace Hawkynt.FileFormats.Video.Tests;
 
 /// <summary>
 /// NihAV's <c>na_game_tool</c> as an independent decoder: it converts a game movie to a raw AVI,
-/// which FFmpeg then unpacks to RGB24 samples for a byte-for-byte comparison.
+/// which FFmpeg then unpacks to RGB24 samples, or to a sequence of binary PPM pictures, for a
+/// byte-for-byte comparison.
 /// </summary>
 /// <remarks>
 /// The tool is located through <c>NA_GAME_TOOL</c> (or the older <c>NIHAV_GAME_TOOL</c> and
@@ -40,6 +44,20 @@ internal static class NaGameToolOracle {
     }
   }
 
+  /// <summary>Decodes the movie at <paramref name="input"/> with the named input plugin into one
+  /// binary PPM per picture, which is RGB24 with no conversion in between.</summary>
+  public static List<(int Width, int Height, byte[] Rgb)> DecodeImageSequence(string input, string inputFormat) {
+    RequireAvailable();
+    var directory = Directory.CreateTempSubdirectory("na-game-tool-");
+    try {
+      Run("-ifmt", inputFormat, input, "-ofmt", "imgseq", Path.Combine(directory.FullName, "f%05d.ppm"));
+      return directory.EnumerateFiles("*.ppm").OrderBy(static f => f.Name, StringComparer.Ordinal)
+        .Select(static f => _ReadPpm(File.ReadAllBytes(f.FullName))).ToList();
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
   /// <summary>Asserts that the tool, too, fails to decode a movie this package refuses.</summary>
   public static void AssertRefuses(byte[] movie, string extension, string inputFormat) {
     RequireAvailable();
@@ -65,6 +83,12 @@ internal static class NaGameToolOracle {
       Formats.Crh.CrhVideoEncoderTests.VerifyWithNaGameTool(240);
     } else if (codecName == FileFormat.Codecs.M95VideoEncoder.CodecName)
       Formats.M95.M95VideoEncoderTests.VerifyWithNaGameTool();
+    else if (codecName == FileFormat.Codecs.Defcon5VideoEncoder.CodecName)
+      Codecs.Defcon5VideoEncoderTests.VerifyWithNaGameTool();
+    else if (codecName == FileFormat.Codecs.FstVideoEncoder.CodecName)
+      Codecs.FstVideoEncoderTests.VerifyWithNaGameTool();
+    else if (codecName == FileFormat.Codecs.LegendQVideoEncoder.CodecName)
+      Codecs.LegendQVideoEncoderTests.VerifyWithNaGameTool();
     else
       Assert.Fail($"no na_game_tool check is implemented for {codecName}");
   }
@@ -84,6 +108,15 @@ internal static class NaGameToolOracle {
         break;
       case "M95":
         Formats.M95.M95VideoEncoderTests.VerifyWithNaGameTool();
+        break;
+      case "Defcon5":
+        Codecs.Defcon5VideoEncoderTests.VerifyWithNaGameTool();
+        break;
+      case "Fst":
+        Codecs.FstVideoEncoderTests.VerifyWithNaGameTool();
+        break;
+      case "LegendQ":
+        Codecs.LegendQVideoEncoderTests.VerifyWithNaGameTool();
         break;
       default:
         Assert.Fail($"no na_game_tool check is implemented for the {container} container");
@@ -112,6 +145,24 @@ internal static class NaGameToolOracle {
       Assert.Fail("na_game_tool timed out.");
     }
     return (process.ExitCode, stdout.GetAwaiter().GetResult() + stderr.GetAwaiter().GetResult());
+  }
+
+  private static (int Width, int Height, byte[] Rgb) _ReadPpm(byte[] file) {
+    var position = 0;
+    var fields = new string[4];
+    for (var i = 0; i < 4; ++i) {
+      while (char.IsWhiteSpace((char)file[position]))
+        ++position;
+      var begin = position;
+      while (!char.IsWhiteSpace((char)file[position]))
+        ++position;
+      fields[i] = Encoding.ASCII.GetString(file, begin, position - begin);
+    }
+
+    Assert.That(fields[0], Is.EqualTo("P6"));
+    Assert.That(fields[3], Is.EqualTo("255"));
+    int width = int.Parse(fields[1]), height = int.Parse(fields[2]);
+    return (width, height, file.AsSpan(position + 1, width * height * 3).ToArray());
   }
 
   private static string? _Locate() {
