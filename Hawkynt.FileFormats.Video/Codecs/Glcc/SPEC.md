@@ -15,7 +15,6 @@ format. `docs/GLCC.md` has the history and the older evidence.
   evaluation and research and forbids redistribution and modification; no vendor file is
   committed.
 * The vendor's help pages (rung 3) for the catalog and media-file workflow.
-* Black-box runs of `GLVCodec.dll` under Wine as a VfW driver (see "Verification").
 
 ## Driver identity
 
@@ -100,9 +99,7 @@ without a library (as the registry builds it) refuses every packet, naming the m
 
 ## Verification
 
-The vendor driver and `GLCommon.dll` were run under Wine through a VfW host, with
-`Decoder = 1`, a directory file and catalog pointing at a media file written by
-`GlccReferenceWriter`, and Wine's `msrle32` as the inner decoder (Wine 11.23; the driver also
-needs `DSProxy.dll` beside it to load). Its RGB24 output for the
-test clip is committed as an MD5 in `GlccVideoCodecTests`, which this decoder's output is
-compared with.
+Not verified against the vendor decoder, and no real GLCC capture is available. The tests
+check the reference layout, the catalog parsing and round trips through `GlccReferenceWriter`
+and this decoder.
+

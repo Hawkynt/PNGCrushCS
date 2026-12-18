@@ -38,15 +38,14 @@ Without the media files, packets are refused by name.
   establish a GLCC decoder.
 - Rung 2: `GLCC101.cab` (277,056 bytes) from the author's download page via
   the Internet Archive; `GLCapture.exe`, `GLVCodec.dll` and `GLCommon.dll` were
-  analysed statically (behaviour only, no code copied) and `GLVCodec.dll` was
-  run under Wine as a black-box VfW oracle. The vendor licence allows
+  analysed statically (behaviour only, no code copied). The vendor licence allows
   evaluation and research use and forbids redistribution and modification;
   no vendor file is committed.
 - Rungs 3–4: the author's help pages and product page, MultimediaWiki.
 
 ## Remaining work
 
-- No real GLCC capture (AVI plus its `.glm` media files) has been found;
-  verification rests on synthetic captures decoded by the vendor driver.
+- No real GLCC capture (AVI plus its `.glm` media files) has been found, and
+  the decoder has not been verified against the vendor decoder.
 - The DirectShow inner-decoder path (`Decoder = 0`) and the audio companion
   (WAVE tag 0xC0CC) are not covered.
