@@ -3143,7 +3143,7 @@ public sealed class EncoderOracleTests {
   }
 
   /// <summary>The oracles this fixture knows how to run.</summary>
-  private static readonly ConformanceOracle[] _Runnable = [ConformanceOracle.FFmpeg, ConformanceOracle.VidvoxHap, ConformanceOracle.Librempeg, ConformanceOracle.MotionCam, ConformanceOracle.NaGameTool];
+  private static readonly ConformanceOracle[] _Runnable = [ConformanceOracle.FFmpeg, ConformanceOracle.VidvoxHap, ConformanceOracle.Librempeg, ConformanceOracle.MotionCam, ConformanceOracle.NaGameTool, ConformanceOracle.ScummVm];
 
   [TestCase(NuvCompression.Raw)]
   [TestCase(NuvCompression.RtJpeg)]
@@ -4686,6 +4686,12 @@ public sealed class EncoderOracleTests {
         NaGameToolOracle.VerifyEncoder(codecName);
         return;
 
+      case ConformanceOracle.ScummVm:
+        Assert.That(codecName, Is.EqualTo(FileFormat.Codecs.ImdVideoEncoder.CodecName),
+          "the ScummVM harness reads Coktel Vision IMD only");
+        Codecs.ImdVideoEncoderTests.VerifyWithScummVm();
+        return;
+
       case ConformanceOracle.VidvoxHap:
         Assert.That(codecName, Is.EqualTo("Hap"),
           "the Vidvox/bcdec oracle is specific to the Hap encoder and must not be claimed by another codec");
@@ -5349,6 +5355,12 @@ public sealed class EncoderOracleTests {
 
     if (oracle == ConformanceOracle.NaGameTool) {
       NaGameToolOracle.VerifyContainer(container);
+      return;
+    }
+
+    if (oracle == ConformanceOracle.ScummVm) {
+      Assert.That(container, Is.EqualTo("Imd"));
+      Codecs.ImdVideoEncoderTests.VerifyWithScummVm();
       return;
     }
 
