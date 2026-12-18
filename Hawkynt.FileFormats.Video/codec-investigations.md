@@ -3264,10 +3264,10 @@ MPlayer's VfW loader) against both files to capture per-frame BGR24 hashes, then
 syntax from controlled inputs and documenting it independently of the binary. A writer needs the same
 host to confirm the DLL accepts what is written.
 
-# ViVD / SoftMedia ViVD V2 (GXVE), decoded as WMV2
+# ViVD / SoftMedia ViVD V2 (GXVE), decoded and encoded as WMV2
 
 Tracked by [#1501](https://github.com/Hawkynt/PNGCrushCS/issues/1501). `GXVE` is decoded by the
-package's WMV2 decoder; it is not encoded.
+package's WMV2 decoder and written by its WMV2 encoder under the `GXVE` tag.
 
 ## What identifies it, and which tag it really uses
 
@@ -3290,12 +3290,30 @@ decoder, given the `GXVE` stream, produces the same 225 pictures sample for samp
 (`Wmv2VideoCodecTests.EveryPictureOfTheRealViVdFilmMatchesFFmpeg`, opt-in through `VIVD_SAMPLES`).
 There is no ViVD specification, so the mapping rests on that one film.
 
+## What the vendor's own codec says
+
+`ViVD2.dll` (SoftMedia ViVD Video Codec V2, 211,968 bytes, MD5 `a7b4bf5cac630bb9262c3f80d8a773a1`
+as MPlayer's VfW guide publishes it, from `samples.mplayerhq.hu/drivers32/newcodecpack/`) was run
+under Wine through a small Video for Windows `ICDecompress`/`ICCompress` host, as a black box:
+
+- Asked for I420, it decodes all 225 pictures of `vivd.avi` to exactly the bytes FFmpeg's `wmv2`
+  decoder and this package's decoder produce.
+- Its own encoder writes a 44-byte `BITMAPINFOHEADER` tagged `GXVE` whose last four bytes are a WMV2
+  extension header (frame rate, bit rate, per-macroblock run-length tables on), and WMV2 pictures that
+  FFmpeg and this package's decoder decode to the DLL's own output, picture for picture.
+- Given this package's writer output under `GXVE` (176x144, 320x240 and 34x18, 26 pictures each,
+  intra and predicted), it decodes every picture to FFmpeg's bytes. At 34x18 it hands I420 out with a
+  luma stride rounded up to 36; row for row the pictures are the same.
+
+So writing `GXVE` is writing WMV2 with that tag, and the vendor decoder reads it. The writer keeps
+WMV2's optional tools off, which the extension header states and the DLL honours.
+`ViVdAviTransportTests` pins the hash of the DLL's decode of one written stream, so CI holds this
+package's decoder to it without running the DLL.
+
 ## What is not done
 
-Encoding stays refused for `GXVE`: the bitstream would be WMV2's, but the only consumer of a `GXVE`
-file is `ViVD2.dll`, and nothing here has checked that it reads what the WMV2 encoder writes. Whether a
-"ViVD v1" existed, and what it would be, is unknown; a literal `ViVD` tag is still refused by name.
-`ViVdAviTransportTests` keeps the transport, the mapping and both refusals as unit tests.
+Whether a "ViVD v1" existed, and what it would be, is unknown; a literal `ViVD` tag is still refused by
+name. `ViVdAviTransportTests` keeps the transport, the mapping and that refusal as unit tests.
 
 # VGM Video / VideoGramPiX (VGMV, VTLP, VGPX, WCTc), carried intact but not decoded
 
