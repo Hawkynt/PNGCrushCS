@@ -60,7 +60,10 @@ internal static class NaGameToolOracle {
       Formats.J2v.J2vVideoEncoderTests.VerifyWithNaGameTool();
     else if (codecName == FileFormat.Codecs.MuxVideoEncoder.CodecName)
       Formats.Mux.MuxVideoEncoderTests.VerifyWithNaGameTool();
-    else if (codecName == FileFormat.Codecs.M95VideoEncoder.CodecName)
+    else if (codecName == FileFormat.Codecs.CrhVideoEncoder.CodecName) {
+      Formats.Crh.CrhVideoEncoderTests.VerifyWithNaGameTool(200);
+      Formats.Crh.CrhVideoEncoderTests.VerifyWithNaGameTool(240);
+    } else if (codecName == FileFormat.Codecs.M95VideoEncoder.CodecName)
       Formats.M95.M95VideoEncoderTests.VerifyWithNaGameTool();
     else
       Assert.Fail($"no na_game_tool check is implemented for {codecName}");
@@ -75,6 +78,9 @@ internal static class NaGameToolOracle {
         break;
       case "Mux":
         Formats.Mux.MuxVideoEncoderTests.VerifyWithNaGameTool();
+        break;
+      case "Crh":
+        Formats.Crh.CrhVideoEncoderTests.VerifyWithNaGameTool(200);
         break;
       case "M95":
         Formats.M95.M95VideoEncoderTests.VerifyWithNaGameTool();
