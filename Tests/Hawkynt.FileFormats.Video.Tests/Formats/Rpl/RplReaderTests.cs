@@ -81,11 +81,22 @@ public sealed class RplReaderTests {
 
   [Test]
   [Category("Unit")]
-  public void ACatalogueEntryWhoseEndDoesNotMeetTheNextEntrysOffsetIsRefused() {
-    var file = _Build(64, 32, [_Chunk([1, 2]), _Chunk([3, 4])], corruptSecondChunkOffset: true);
+  public void ACatalogueEntryRunningIntoTheNextEntryIsRefused() {
+    var file = _Build(64, 32, [_Chunk([1, 2]), _Chunk([3, 4])], secondChunkOffsetShift: -1);
 
     var failure = Assert.Throws<InvalidDataException>(() => RplContainer.FromBytes(file));
     Assert.That(failure!.Message, Does.Contain("not internally consistent"));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void AGapBetweenCatalogueEntriesIsAccepted() {
+    // Big Red Racing's INTROSND.RPL leaves one unused byte after every chunk.
+    var file = _Build(64, 32, [_Chunk([1, 2]), _Chunk([3, 4])], gapAfterChunks: true);
+
+    var container = RplContainer.FromBytes(file);
+    Assert.That(container.Chunks, Has.Count.EqualTo(2));
+    Assert.That(container.Chunks[1].FileOffset, Is.EqualTo(container.Chunks[0].FileOffset + 3));
   }
 
   // ============================================================================================
@@ -212,7 +223,7 @@ public sealed class RplReaderTests {
   private static byte[] _Build(
     int width, int height, IReadOnlyList<ChunkSpec> chunks,
     int videoFormat = 130, int soundFormat = 0, int sampleRate = 0, string frameRate = "30.000000",
-    int framesPerChunk = 1, bool corruptSecondChunkOffset = false) {
+    int framesPerChunk = 1, int secondChunkOffsetShift = 0, bool gapAfterChunks = false) {
     var lines = new List<string> {
       "ARMovie",
       "test.rpl",
@@ -249,10 +260,12 @@ public sealed class RplReaderTests {
       offsets.Add((headerBytes.Length + chunkData.Count, chunk.VideoPayload.Length, chunk.AudioPayload.Length));
       chunkData.AddRange(chunk.VideoPayload);
       chunkData.AddRange(chunk.AudioPayload);
+      if (gapAfterChunks)
+        chunkData.Add(0);
     }
 
-    if (corruptSecondChunkOffset && offsets.Count > 1)
-      offsets[1] = offsets[1] with { FileOffset = offsets[1].FileOffset + 1 };
+    if (secondChunkOffsetShift != 0 && offsets.Count > 1)
+      offsets[1] = offsets[1] with { FileOffset = offsets[1].FileOffset + secondChunkOffsetShift };
 
     var catalogueOffset = headerBytes.Length + chunkData.Count;
     var catalogue = new StringBuilder();

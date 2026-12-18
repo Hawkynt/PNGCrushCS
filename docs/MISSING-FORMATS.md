@@ -43,13 +43,13 @@ issue quotes the recorded blocker and the route around it.
 | [Editor & application native](#editor--application-native) | [#521](https://github.com/Hawkynt/PNGCrushCS/issues/521) | 49 | 0 | 0 | 0 | 49 |
 | [Embroidery & industrial](#embroidery--industrial) | [#522](https://github.com/Hawkynt/PNGCrushCS/issues/522) | 19 | 0 | 0 | 0 | 19 |
 | [Standard & broadcast video](#standard--broadcast-video) | [#523](https://github.com/Hawkynt/PNGCrushCS/issues/523) | 0 | 31 | 13 | 0 | 44 |
-| [Game & multimedia-title video](#game--multimedia-title-video) | [#524](https://github.com/Hawkynt/PNGCrushCS/issues/524) | 0 | 30 | 169 | 1 | 200 |
+| [Game & multimedia-title video](#game--multimedia-title-video) | [#524](https://github.com/Hawkynt/PNGCrushCS/issues/524) | 0 | 29 | 168 | 0 | 197 |
 | [Legacy PC & capture-card video](#legacy-pc--capture-card-video) | [#525](https://github.com/Hawkynt/PNGCrushCS/issues/525) | 0 | 22 | 5 | 0 | 27 |
 | [Screen-capture video](#screen-capture-video) | [#526](https://github.com/Hawkynt/PNGCrushCS/issues/526) | 0 | 3 | 0 | 0 | 3 |
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 3 | 0 | 0 | 3 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 6 | 6 | 0 | 12 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 1 | 0 | 1 |
-| **All** | | **515** | **95** | **194** | **1** | **805** |
+| **All** | | **515** | **94** | **193** | **0** | **802** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -695,11 +695,8 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 
 | Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
-| Bink Video (Bink 1) | Codec | `.bik` | decode + encode | missing | medium | [#1161](https://github.com/Hawkynt/PNGCrushCS/issues/1161) |
-| Bink Video 2 | Codec | `KB2a`, `KB2b`, `KB2c` | decode + encode | missing | medium | [#1162](https://github.com/Hawkynt/PNGCrushCS/issues/1162) |
+| Bink Video 2 | Codec | `KB2a`, `KB2b`, `KB2c` | decode + encode | container only | medium | [#1162](https://github.com/Hawkynt/PNGCrushCS/issues/1162) |
 | Sony PlayStation MDEC | Codec | `.str` | decode + encode | missing | medium | [#1166](https://github.com/Hawkynt/PNGCrushCS/issues/1166) |
-| RAD Bink / Bink 2 container | Container | `.bik`, `.bk2` | demux + mux | missing | medium | [#1164](https://github.com/Hawkynt/PNGCrushCS/issues/1164) |
-| Smacker Video encoder | Encoder | `SMK2`, `SMK4` | encode | decoder only | medium | [#1165](https://github.com/Hawkynt/PNGCrushCS/issues/1165) |
 | 4X Movie video | Codec | `.4xm` | decode + encode | missing | low | [#1168](https://github.com/Hawkynt/PNGCrushCS/issues/1168) |
 | Amazing Studio Packed Animation File Video | Codec | `.paf` | decode + encode | missing | low | [#1181](https://github.com/Hawkynt/PNGCrushCS/issues/1181) |
 | American Laser Games MM Video | Codec | `.mm` | decode + encode | missing | low | [#1184](https://github.com/Hawkynt/PNGCrushCS/issues/1184) |
@@ -707,7 +704,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Beam Software VB Video | Codec | `.vb`, `.son` | decode + encode | partial (PAL8 codec; SIFF integration and oracle verification pending) | low | [#1199](https://github.com/Hawkynt/PNGCrushCS/issues/1199) |
 | Cinepak for Sega | Codec | `sega`, `SEGA` | decode + encode | missing | low | [#1215](https://github.com/Hawkynt/PNGCrushCS/issues/1215) |
 | CRI P256 | Codec | `P256`, `B256` | decode + encode | blocked: no published dictionaries, packet grammar, reference decoder or verified sample | low | [#1220](https://github.com/Hawkynt/PNGCrushCS/issues/1220) |
-| Cryo HNM4 video | Codec | `.hnm` | decode + encode | missing | low | [#1225](https://github.com/Hawkynt/PNGCrushCS/issues/1225) |
+| Cryo HNM4 video | Codec | `.hnm` | decode + encode | partial (decode and encode, FFmpeg-verified; viewer/notes gate open) | low | [#1225](https://github.com/Hawkynt/PNGCrushCS/issues/1225) |
 | Digital Pictures SGA Video | Codec | `.sga` | decode + encode | partial; native conformance pending | low | [#1241](https://github.com/Hawkynt/PNGCrushCS/issues/1241) |
 | Feeble Files / ScummVM DXA | Codec | `.dxa` | decode + encode | partial | low | [#1262](https://github.com/Hawkynt/PNGCrushCS/issues/1262) |
 | Gremlin Digital Video | Codec | `.gdv` | decode + encode | partial (PAL8 codec; corpus and native integration pending) | low | [#1272](https://github.com/Hawkynt/PNGCrushCS/issues/1272) |
@@ -758,7 +755,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Caiman MXV (Yo, Matias) | Container | `.mxv` | demux + mux | partial (legacy packet copy; newer variant missing) | low | [#1207](https://github.com/Hawkynt/PNGCrushCS/issues/1207) |
 | Castles II greyscale video (.M) | Container | `.m` | demux + mux | partial | low | [#1208](https://github.com/Hawkynt/PNGCrushCS/issues/1208) |
 | Celestial Impact DXV | Container | `.dxv` | demux + mux | missing | low | [#1211](https://github.com/Hawkynt/PNGCrushCS/issues/1211) |
-| Coktel Vision IMD | Container | `.imd` | demux and decode (read-only) | partial — real-file and oracle verification pending | low | [#1216](https://github.com/Hawkynt/PNGCrushCS/issues/1216) |
+| Coktel Vision IMD | Container | `.imd` | demux, decode, mux and encode | partial (ScummVM-verified on the gob demos; headerless pre-IMD and IMD sound writing outstanding) | low | [#1216](https://github.com/Hawkynt/PNGCrushCS/issues/1216) |
 | Companions of Xanth cutscenes (XANTH_9x.PIC) | Container | `xanth` | demux + mux | missing | low | [#1218](https://github.com/Hawkynt/PNGCrushCS/issues/1218) |
 | CRI USM (Sofdec 2) | Container | `.usm` | demux + mux | partial | low | [#1221](https://github.com/Hawkynt/PNGCrushCS/issues/1221) |
 | Crusade FPK | Container | `.fpk` | demux + mux | missing | low | [#1222](https://github.com/Hawkynt/PNGCrushCS/issues/1222) |
@@ -778,7 +775,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | EVA animation (T. Yamamoto) | Container | `.eva` | demux (read-only) | partial | low | [#1259](https://github.com/Hawkynt/PNGCrushCS/issues/1259) |
 | Event Horizons MOV (CGA) | Container | `.mov` | demux + mux | missing | low | [#1260](https://github.com/Hawkynt/PNGCrushCS/issues/1260) |
 | FLAC (FLI with sound, Bureau 13 / Hell trailers) | Container | `.av`, `.fla` | demux + mux | missing | low | [#1263](https://github.com/Hawkynt/PNGCrushCS/issues/1263) |
-| Flashpoint Noctropolis VID | Container | `.vid` | demux (read-only) | partial; real-file validation pending | low | [#1264](https://github.com/Hawkynt/PNGCrushCS/issues/1264) |
+| Flashpoint Noctropolis VID | Container | `.vid` | demux + mux | partial (version 2 done and demo-verified; version 1 open) | low | [#1264](https://github.com/Hawkynt/PNGCrushCS/issues/1264) |
 | FLK (Selen) | Container | `.flk` | demux + mux | missing | low | [#1265](https://github.com/Hawkynt/PNGCrushCS/issues/1265) |
 | FM Towns MVB | Container | `.mvb` | demux + mux | missing | low | [#1266](https://github.com/Hawkynt/PNGCrushCS/issues/1266) |
 | Frankenstein BFC (Sega CD) | Container | `.bfc` | demux (read-only) | [blocked](../Hawkynt.FileFormats.Video/BFC-SPEC.md) | low | [#1267](https://github.com/Hawkynt/PNGCrushCS/issues/1267) |
@@ -795,22 +792,22 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Ikarion MVI1 / MVI2 | Container | `.mvi` | demux (read-only) | partial: audio and codecs outstanding | low | [#1284](https://github.com/Hawkynt/PNGCrushCS/issues/1284) |
 | Independence Day EGG / YQS | Container | `.egg`, `.yqs` | demux + mux | missing | low | [#1287](https://github.com/Hawkynt/PNGCrushCS/issues/1287) |
 | Infocom/Activision PMV (Return to Zork) | Container | `.pmv`, `.mmv`, `.lmv` | demux + mux | partial — registered, oracle unverified | low | [#1288](https://github.com/Hawkynt/PNGCrushCS/issues/1288) |
-| Infogrames MUX | Container | `.mux` | demux + mux | missing | low | [#1289](https://github.com/Hawkynt/PNGCrushCS/issues/1289) |
+| Infogrames MUX | Container | `.mux` | demux + mux | partial (demux, mux and encoder, na_game_tool-verified; viewer/notes gate open) | low | [#1289](https://github.com/Hawkynt/PNGCrushCS/issues/1289) |
 | Intelligent Games MOV (Azrael's Tear) | Container | `.mov` | demux + mux | partial | low | [#1290](https://github.com/Hawkynt/PNGCrushCS/issues/1290) |
 | Interactive Pictures VID | Container | `.evd`, `.fvd`, `.gvd` | demux + mux | partial — packet copy and raw/solid tiles; oracle and other modes pending | low | [#1291](https://github.com/Hawkynt/PNGCrushCS/issues/1291) |
 | Interplay C93 (Cyberia) | Container | `.c93` | demux + mux | partial: complex VOC opaque, real-sample validation pending | low | [#1293](https://github.com/Hawkynt/PNGCrushCS/issues/1293) |
-| Interplay M95 (Cyberia 2) | Container | `.m95` | demux + mux | partial (demux, original-block remux and documented decoder; oracle pending) | low | [#1294](https://github.com/Hawkynt/PNGCrushCS/issues/1294) |
+| Interplay M95 (Cyberia 2) | Container | `.m95` | demux + mux | partial (demux, mux and encoder, na_game_tool-verified; viewer/notes gate open) | low | [#1294](https://github.com/Hawkynt/PNGCrushCS/issues/1294) |
 | Interspective cutscenes (Innocent Until Caught / Guilty) | Container | `guilty` | real-file/oracle conformance | partial | low | [#1295](https://github.com/Hawkynt/PNGCrushCS/issues/1295) |
 | Jack Orlando AVX | Container | `.avx` | demux + mux | partial (single FLX packet walk; audio split, decoding and oracle pending) | low | [#1296](https://github.com/Hawkynt/PNGCrushCS/issues/1296) |
-| Jazz Jackrabbit 2 cutscene (J2V) | Container | `.j2v` | real-file/oracle conformance | partial | low | [#1298](https://github.com/Hawkynt/PNGCrushCS/issues/1298) |
+| Jazz Jackrabbit 2 cutscene (J2V) | Container | `.j2v` | real-file/oracle conformance | partial (na_game_tool-verified on the real cutscenes; viewer/notes gate open) | low | [#1298](https://github.com/Hawkynt/PNGCrushCS/issues/1298) |
 | JAM video | Container | `.jam` | demux + mux | partial | low | [#1297](https://github.com/Hawkynt/PNGCrushCS/issues/1297) |
-| Kalisto CRH (Dark Earth, Nightmare Creatures) | Container | `crh-de`, `crh-nc` | demux + mux | partial (demux, packet-copy mux and documented decode; real-file oracle pending) | low | [#1299](https://github.com/Hawkynt/PNGCrushCS/issues/1299) |
+| Kalisto CRH (Dark Earth, Nightmare Creatures) | Container | `crh-de`, `crh-nc` | demux + mux | partial (demux, mux and encoder, na_game_tool-verified on all real clips; viewer/notes gate open) | low | [#1299](https://github.com/Hawkynt/PNGCrushCS/issues/1299) |
 | Klondike Moon VID/SEQ/SFX | Container | `.vid` | demux + mux | missing | low | [#1303](https://github.com/Hawkynt/PNGCrushCS/issues/1303) |
 | Knowledge Adventure MOV v2/v3 (Space Adventure) | Container | `.mov`, `.mv0`, `.mv1`, `.mv3`, `.mv4`, `.mv5` | demux + mux | missing | low | [#1304](https://github.com/Hawkynt/PNGCrushCS/issues/1304) |
 | Lantern Movie v2 (IFF) / v3 (RIFF) | Container | `.mov` | demux + mux | missing | low | [#1305](https://github.com/Hawkynt/PNGCrushCS/issues/1305) |
 | Legend Entertainment Q | Container | `.q` | partial/interlaced decoding and oracle verification | partial (demux, packet copy, full-frame decode) | low | [#1306](https://github.com/Hawkynt/PNGCrushCS/issues/1306) |
-| Little Big Adventure FLA | Container | `.fla` | demux + mux | partial (V1.3 packet copy and indexed decoding; external audio/oracle outstanding) | low | [#1307](https://github.com/Hawkynt/PNGCrushCS/issues/1307) |
-| Lords of the Realm VAS | Container | `.vas` | retail layout + oracle verification | partial | low | [#1310](https://github.com/Hawkynt/PNGCrushCS/issues/1310) |
+| Little Big Adventure FLA | Container | `.fla` | demux + mux | partial (V1.3 packet copy, indexed decoding and encoding, NihAV-verified; external audio outstanding) | low | [#1307](https://github.com/Hawkynt/PNGCrushCS/issues/1307) |
+| Lords of the Realm VAS | Container | `.vas` | retail layout + oracle verification | partial (retail layout confirmed, NihAV-verified; header bytes and timing unknown) | low | [#1310](https://github.com/Hawkynt/PNGCrushCS/issues/1310) |
 | LucasArts Dark Forces LFD film (ANIM/FILM resources) | Container | `.lfd` | demux + mux | partial | low | [#1311](https://github.com/Hawkynt/PNGCrushCS/issues/1311) |
 | LucasArts SMUSH (SAN/SNM) | Container | `.san`, `.snm`, `.nut` | demux + mux | partial | low | [#1313](https://github.com/Hawkynt/PNGCrushCS/issues/1313) |
 | Machine Hunter / Eurocom FMV | Container | `.fmv` | demux + mux | partial: packet-copy demux/mux; real-file and picture decode verification pending | low | [#1315](https://github.com/Hawkynt/PNGCrushCS/issues/1315) |

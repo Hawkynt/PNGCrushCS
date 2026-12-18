@@ -5,8 +5,9 @@ using System.IO;
 namespace FileFormat.Codecs;
 
 /// <summary>Reconstructs the signed 16-bit samples of a complete Kalisto CRH audio block.</summary>
-/// <remarks>The result is interleaved by channel. The published layout does not define
-/// overflow behavior; an out-of-range reconstructed sample is refused.</remarks>
+/// <remarks>The result is interleaved by channel. Each delta byte carries its scale in its low bit:
+/// odd steps by sixteen, even by 512, times the byte shifted right by one. Sums wrap at sixteen
+/// bits, as na_game_tool reconstructs them; the original Dark Earth clips rely on that.</remarks>
 public static class CrhAudioDecoder {
 
   public static short[] Decode(ReadOnlySpan<byte> block, int channels) {
@@ -23,10 +24,8 @@ public static class CrhAudioDecoder {
 
     for (var i = channels; i < samples.Length; ++i) {
       var delta = unchecked((sbyte)block[i + channels]);
-      var value = samples[i - channels] + delta * ((delta & 1) == 0 ? 16 : 512);
-      if (value is < short.MinValue or > short.MaxValue)
-        throw new InvalidDataException("CRH audio sample exceeds the documented signed 16-bit range.");
-      samples[i] = (short)value;
+      var step = (delta >> 1) * ((delta & 1) == 1 ? 16 : 512);
+      samples[i] = unchecked((short)(samples[i - channels] + step));
     }
     return samples;
   }

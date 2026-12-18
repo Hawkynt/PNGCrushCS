@@ -27,7 +27,8 @@ public static class Defcon5Picture {
           if (high == 255)
             break;
 
-          var offset = (high << 8) | _Next(data, ref position);
+          // The stored offset counts pixel pairs from the start of the raster.
+          var offset = ((high << 8) | _Next(data, ref position)) * 2;
           var x = offset % width;
           var y = offset / width;
           if (x + size > width || y + size > height)
@@ -55,7 +56,8 @@ public static class Defcon5Picture {
       throw new InvalidDataException("Defcon 5 picture dimensions are outside the supported raster bound.");
   }
 
-  // The documented palette block starts with a range of entries, followed by VGA RGB triples.
+  // A video packet's palette block: the first entry and the entry count (16-bit little endian),
+  // then VGA RGB triples. On disk the range comes from the file header instead.
   internal static int ReadPaletteLength(ReadOnlySpan<byte> data) {
     if (data.Length < 4)
       throw new InvalidDataException("Defcon 5 palette range is truncated.");

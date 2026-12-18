@@ -249,6 +249,12 @@ public enum ConformanceOracle {
   YtDlp,
   /// <summary>MotionCam's independent reference decoder for camera RAW recordings.</summary>
   MotionCam,
+
+  /// <summary>NihAV's <c>na_game_tool</c>, the independent decoder for game and multimedia-title video.</summary>
+  NaGameTool,
+  /// <summary>ScummVM's Coktel Vision IMD decoder, built locally into a small harness around its
+  /// frame functions; nothing of it is committed here.</summary>
+  ScummVm,
 }
 
 /// <summary>Display names and home pages for <see cref="ConformanceOracle"/>.</summary>
@@ -340,6 +346,8 @@ public static class ConformanceOracles {
     ConformanceOracle.Basisu => "basisu",
     ConformanceOracle.Librempeg => "librempeg",
     ConformanceOracle.YtDlp => "yt-dlp",
+    ConformanceOracle.NaGameTool => "na_game_tool",
+    ConformanceOracle.ScummVm => "ScummVM",
     _ => oracle.ToString(),
   };
 
@@ -425,6 +433,8 @@ public static class ConformanceOracles {
     ConformanceOracle.Basisu => "https://github.com/BinomialLLC/basis_universal",
     ConformanceOracle.Librempeg => "https://github.com/librempeg/librempeg",
     ConformanceOracle.YtDlp => "https://github.com/yt-dlp/yt-dlp",
+    ConformanceOracle.NaGameTool => "https://nihav.org/game_tool.html",
+    ConformanceOracle.ScummVm => "https://github.com/scummvm/scummvm/blob/master/video/coktel_decoder.cpp",
     _ => null,
   };
 }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 
 namespace FileFormat.Codecs.Smacker;
@@ -91,6 +92,89 @@ internal static class SmackerPalette {
     }
 
     return result;
+  }
+
+  /// <summary>The six-bit ladder step whose eight-bit value is nearest each eight-bit component.</summary>
+  private static readonly byte[] _EIGHT_TO_SIX_BITS = _BuildInverseLadder();
+
+  /// <summary>The six-bit step a component is sent as: the ladder entry nearest it, which is the
+  /// component itself wherever the component is one of the ladder's own 64 values.</summary>
+  internal static byte ToSixBits(byte component) => _EIGHT_TO_SIX_BITS[component];
+
+  /// <summary>The eight-bit component a six-bit step decodes to.</summary>
+  internal static byte FromSixBits(int step) => _SIX_TO_EIGHT_BITS[step];
+
+  /// <summary>Builds the palette chunk that turns <paramref name="previous"/> into
+  /// <paramref name="next"/>, both given as 768 six-bit steps: its own length byte first and the whole
+  /// chunk padded to a multiple of four bytes, which is the unit that length byte counts in.</summary>
+  /// <remarks>
+  /// Entries already right are left with the one-byte keep block, entries found in a run of the previous
+  /// palette are taken with the two-byte copy block, and only what is left is spelled out as a three-byte
+  /// new colour. Copies read the previous palette, as both decoders do, so the order blocks are written in
+  /// cannot change what an earlier one meant. A chunk can never outgrow its length byte: 256 new colours
+  /// are 769 bytes, 772 padded, 193 in units of four.
+  /// </remarks>
+  internal static byte[] Encode(ReadOnlySpan<byte> next, ReadOnlySpan<byte> previous) {
+    var blocks = new List<byte>(BYTE_COUNT + 4) { 0 };
+    for (var entry = 0; entry < ENTRY_COUNT;) {
+      if (_SameEntry(next, entry, previous, entry)) {
+        var run = 1;
+        while (run < 128 && entry + run < ENTRY_COUNT && _SameEntry(next, entry + run, previous, entry + run))
+          ++run;
+        blocks.Add((byte)(0x80 | (run - 1)));
+        entry += run;
+        continue;
+      }
+
+      var bestStart = -1;
+      var bestLength = 0;
+      for (var start = 0; start < ENTRY_COUNT; ++start) {
+        var length = 0;
+        while (length < 64 && start + length < ENTRY_COUNT && entry + length < ENTRY_COUNT
+               && _SameEntry(next, entry + length, previous, start + length))
+          ++length;
+        if (length > bestLength) {
+          bestLength = length;
+          bestStart = start;
+        }
+      }
+
+      if (bestLength > 0) {
+        blocks.Add((byte)(0x40 | (bestLength - 1)));
+        blocks.Add((byte)bestStart);
+        entry += bestLength;
+        continue;
+      }
+
+      blocks.Add(next[entry * 3]);
+      blocks.Add(next[entry * 3 + 1]);
+      blocks.Add(next[entry * 3 + 2]);
+      ++entry;
+    }
+
+    while (blocks.Count % 4 != 0)
+      blocks.Add(0);
+    if (blocks.Count / 4 > byte.MaxValue)
+      throw new InvalidOperationException("A Smacker palette chunk outgrew the length its own first byte can state.");
+
+    blocks[0] = (byte)(blocks.Count / 4);
+    return blocks.ToArray();
+  }
+
+  private static bool _SameEntry(ReadOnlySpan<byte> a, int entryA, ReadOnlySpan<byte> b, int entryB)
+    => a[entryA * 3] == b[entryB * 3] && a[entryA * 3 + 1] == b[entryB * 3 + 1] && a[entryA * 3 + 2] == b[entryB * 3 + 2];
+
+  private static byte[] _BuildInverseLadder() {
+    var inverse = new byte[256];
+    for (var component = 0; component < 256; ++component) {
+      var best = 0;
+      for (var step = 1; step < 64; ++step)
+        if (Math.Abs(_SIX_TO_EIGHT_BITS[step] - component) < Math.Abs(_SIX_TO_EIGHT_BITS[best] - component))
+          best = step;
+      inverse[component] = (byte)best;
+    }
+
+    return inverse;
   }
 
   private static void _Copy(byte[] source, int sourceEntry, byte[] destination, int destinationEntry, int count)

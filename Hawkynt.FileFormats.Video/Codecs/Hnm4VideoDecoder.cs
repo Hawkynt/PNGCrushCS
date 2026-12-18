@@ -78,8 +78,9 @@ public sealed class Hnm4VideoDecoder : IVideoCodecDecoder<Hnm4VideoDecoder> {
         return false;
       case 0x5a49: // IZ
         _Require(data.Length >= 12, "intra header");
-        // A key frame must not depend on either old buffer.
-        var key = new byte[this._current.Length];
+        // FFmpeg unpacks into the current buffer and stops at the end code: an intra picture that
+        // ends early (Lost Eden's PLAQUE0.HNM) leaves the rest of that buffer as it was.
+        var key = (byte[])this._current.Clone();
         _DecodeIntra(data[12..], key);
         this._current = key;
         key.CopyTo(this._previous, 0);
@@ -178,7 +179,6 @@ public sealed class Hnm4VideoDecoder : IVideoCodecDecoder<Hnm4VideoDecoder> {
       for (var i = 0; i < count; ++i, ++position)
         target[position] = target[position + distance];
     }
-    _Require(position == target.Length, "incomplete intra picture");
   }
 
   private void _DecodePairs(ReadOnlySpan<byte> data, byte[] target) {
