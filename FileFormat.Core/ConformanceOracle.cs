@@ -247,6 +247,9 @@ public enum ConformanceOracle {
 
   /// <summary>yt-dlp's native Adobe HDS (F4M) downloader, exercised with local manifests.</summary>
   YtDlp,
+
+  /// <summary>NihAV's <c>na_game_tool</c>, the independent decoder for game and multimedia-title video.</summary>
+  NaGameTool,
   /// <summary>MotionCam's independent reference decoder for camera RAW recordings.</summary>
   MotionCam,
 }
@@ -340,6 +343,7 @@ public static class ConformanceOracles {
     ConformanceOracle.Basisu => "basisu",
     ConformanceOracle.Librempeg => "librempeg",
     ConformanceOracle.YtDlp => "yt-dlp",
+    ConformanceOracle.NaGameTool => "na_game_tool",
     _ => oracle.ToString(),
   };
 
@@ -425,6 +429,7 @@ public static class ConformanceOracles {
     ConformanceOracle.Basisu => "https://github.com/BinomialLLC/basis_universal",
     ConformanceOracle.Librempeg => "https://github.com/librempeg/librempeg",
     ConformanceOracle.YtDlp => "https://github.com/yt-dlp/yt-dlp",
+    ConformanceOracle.NaGameTool => "https://nihav.org/game_tool.html",
     _ => null,
   };
 }
