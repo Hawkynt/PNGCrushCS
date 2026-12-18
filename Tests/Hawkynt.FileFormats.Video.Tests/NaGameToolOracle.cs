@@ -58,6 +58,8 @@ internal static class NaGameToolOracle {
   public static void VerifyEncoder(string codecName) {
     if (codecName == FileFormat.Codecs.J2vVideoEncoder.CodecName)
       Formats.J2v.J2vVideoEncoderTests.VerifyWithNaGameTool();
+    else if (codecName == FileFormat.Codecs.MuxVideoEncoder.CodecName)
+      Formats.Mux.MuxVideoEncoderTests.VerifyWithNaGameTool();
     else
       Assert.Fail($"no na_game_tool check is implemented for {codecName}");
   }
@@ -68,6 +70,9 @@ internal static class NaGameToolOracle {
     switch (container) {
       case "J2v":
         Formats.J2v.J2vVideoEncoderTests.VerifyWithNaGameTool();
+        break;
+      case "Mux":
+        Formats.Mux.MuxVideoEncoderTests.VerifyWithNaGameTool();
         break;
       default:
         Assert.Fail($"no na_game_tool check is implemented for the {container} container");
