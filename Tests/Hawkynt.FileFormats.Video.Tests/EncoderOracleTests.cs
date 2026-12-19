@@ -4858,6 +4858,62 @@ public sealed class EncoderOracleTests {
   }
 
 
+  [TestCase("WVC1", ".vc1")]
+  [TestCase("WVC1", ".avi")]
+  [TestCase("WMV3", ".avi")]
+  [TestCase("WMV3", ".rcv")]
+  [Category("ExternalTool")]
+  public void Vc1MainAndAdvancedProfile_FFmpegDecodesEverySampleAsThisDecoderDoes(string code, string extension) {
+    FFmpegOracle.RequireAvailable();
+    const int width = 48, height = 32, frames = 6;
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters(code),
+      Width = width, Height = height, FrameRate = new(25, 1), TimeBase = new(1, 25),
+    };
+    var encoder = FileFormat.Codecs.Vc1VideoEncoder.Create(stream);
+    var packets = new List<CodedPacket>();
+    for (var i = 0; i < frames; ++i) {
+      var pixels = new byte[width * height * 3];
+      for (var y = 0; y < height; ++y)
+        for (var x = 0; x < width; ++x) {
+          var at = ((y * width) + x) * 3;
+          pixels[at] = (byte)((x * 5) + (i * 9));
+          pixels[at + 1] = (byte)((y * 7) - (i * 3));
+          pixels[at + 2] = (byte)(((x ^ y) * 4) + (i * 17));
+        }
+      if (encoder.TryEncode(new RawImage { Width = width, Height = height, Format = PixelFormat.Rgb24, PixelData = pixels }, i, out var packet))
+        packets.Add(packet);
+    }
+    packets.AddRange(encoder.Flush());
+
+    var described = encoder.DescribeStream();
+    var decoder = FileFormat.Codecs.Vc1VideoDecoder.Create(described);
+    var ours = new List<byte>();
+    foreach (var packet in packets)
+      if (decoder.TryDecode(packet, out var picture))
+        ours.AddRange(picture.PixelData);
+    foreach (var picture in decoder.Flush())
+      ours.AddRange(picture.PixelData);
+
+    var file = extension switch {
+      ".vc1" => VideoIO.Mux<FileFormat.Vc1Video.Vc1VideoWriter>([described], packets),
+      ".rcv" => VideoIO.Mux<Vc1RcvWriter>([described], packets),
+      _ => VideoIO.Mux<AviWriter>([described], packets),
+    };
+    var directory = Directory.CreateTempSubdirectory("vc1-oracle");
+    try {
+      var path = Path.Combine(directory.FullName, "clip" + extension);
+      File.WriteAllBytes(path, file);
+      var frameBytes = (width * height) + (2 * (width / 2) * (height / 2));
+      var (decoded, output, pictures) = FFmpegOracle.TryDecodePicturesAs(path, width, height, frames, "yuv420p", frameBytes);
+      Assert.That(decoded, Is.True, output);
+      Assert.That(ours, Has.Count.EqualTo(frames * frameBytes));
+      Assert.That(pictures, Is.EqualTo(ours.ToArray()));
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
   [Test]
   [Category("ExternalTool")]
   public void MxpegKeyAndSparseDelta_AgreeWithFFmpeg() {
