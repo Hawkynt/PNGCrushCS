@@ -4538,6 +4538,19 @@ Given those packets and that stream description, when remuxed into AVI, then the
 
 Given the same AVI stream description and opaque packets, when remuxed into Matroska using the existing generic `V_MS/VFW/FOURCC` mapping, then the original BITMAPINFOHEADER (including codec-private suffix bytes), FourCC and packet payloads survive the transfer. This is a container-level contract, not evidence that a vendor decoder accepts Matroska input.
 
+### Library recovered from an early Eyeball Chat
+
+The Eyeball Chat LE 1.1 installer `ecle11.exe` (MD5 `297ffd32635be6923df93ac50b974e67`, retrieved
+from the Internet Archive's copy of the vendor site) contains `EyeStream7.dll` (MD5
+`9b685c27ae3617addc8928bf1f773cb5`, linked 31 January 2001). It is neither a VfW driver nor a
+DirectShow filter: it exports C++ classes `EyeStreamEncoder` and `EyeStreamDecoder` whose frame
+methods take the picture buffer, a quality value, a resolution enumeration (sizes from 120 up to 352
+pixels wide) and a three-by-three table of per-layer codes. Calling it needs a harness for
+Microsoft C++ member functions, which the VfW host used for other drivers does not provide, and it is
+not established that this 2001 build reads the four sample AVIs, whose packets all begin
+`00 0c a1 f6 6f 38`. The 1.21 installer's second volume could not be unpacked. Nothing from either
+installer is included.
+
 ### Unresolved requirements
 
 Obtain and identify the original decoder and its dependencies; establish its supported input media type and output layout, and capture trustworthy frame outputs for all four samples in an isolated oracle harness. Determine actual stream extradata, frame headers, entropy and prediction modes, reference-frame state, keyframe flags, repeat frames, dimension limits, and malformed-packet behavior. Confirm whether MOV sample descriptions exist and how they map to the codec. Derive and verify the encoder against the vendor decoder before claiming write support. Until then there are no codec-level known-answer vectors, verified writer, or viewer playback/save support. Retain the missing-format entry and do not register a placeholder codec.
