@@ -4688,16 +4688,34 @@ public sealed class EncoderOracleTests {
         NaGameToolOracle.VerifyEncoder(codecName);
         return;
 
+      case ConformanceOracle.VendorCodec:
+        // The vendor drivers run only under Wine with binaries that are never committed; what they
+        // produced for a pinned packet of each encoder is checked here.
+        switch (codecName) {
+          case var name when name == AjpgVideoEncoder.CodecName:
+            Codecs.AjpgVideoCodecTests.VerifyWithVendorCapture();
+            return;
+          case var name when name == VsswVideoEncoder.CodecName:
+            new FileFormat.Codecs.Tests.VsswVideoCodecTests().TheFixedVectorMatchesTheVendorDriversDecode();
+            return;
+          case var name when name == VssvVideoEncoder.CodecName:
+            FileFormat.Codecs.Tests.VssvVideoCodecTests.VerifyWithVendorCapture();
+            return;
+          case var name when name == Pvw2VideoEncoder.CodecName:
+            new FileFormat.Codecs.Tests.Pvw2VideoCodecTests().TheCommittedVectorDecodesAsTheVendorDriverDecodesIt();
+            return;
+          case var name when name == MotionWaveletsVideoEncoder.CodecName:
+            new FileFormat.Codecs.Tests.MotionWaveletsVideoEncoderTests().GivenTheCommittedVectorTheEncoderReproducesItAndTheDecoderMatchesTheVendorDigest();
+            return;
+          default:
+            Assert.Fail($"{codecName} claims the vendor codec, but no capture of the vendor's output is pinned for it.");
+            return;
+        }
+
       case ConformanceOracle.ScummVm:
         Assert.That(codecName, Is.EqualTo(FileFormat.Codecs.ImdVideoEncoder.CodecName),
           "the ScummVM harness reads Coktel Vision IMD only");
         Codecs.ImdVideoEncoderTests.VerifyWithScummVm();
-        return;
-
-      case ConformanceOracle.VendorCodec:
-        Assert.That(codecName, Is.EqualTo(AjpgVideoEncoder.CodecName),
-          "the captured vendor output is specific to the AJPG encoder");
-        Codecs.AjpgVideoCodecTests.VerifyWithVendorCapture();
         return;
 
       case ConformanceOracle.VidvoxHap:
