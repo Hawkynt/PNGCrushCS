@@ -5649,6 +5649,7 @@ public sealed class EncoderOracleTests {
     ("Xmv", ".xmv", "xmv", static (streams, packets) => VideoIO.Mux<FileFormat.Xmv.XmvWriter>(streams, packets)),
     ("Gxf", ".gxf", "gxf", static (streams, packets) => VideoIO.Mux<FileFormat.Gxf.GxfWriter>(streams, packets)),
     ("Lxf", ".lxf", "lxf", static (streams, packets) => VideoIO.Mux<FileFormat.Lxf.LxfWriter>(streams, packets)),
+    ("Nut", ".nut", "nut", static (streams, packets) => VideoIO.Mux<FileFormat.Nut.NutWriter>(streams, packets)),
   ];
 
   /// <summary>
