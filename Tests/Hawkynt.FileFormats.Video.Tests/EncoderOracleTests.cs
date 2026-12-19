@@ -6036,4 +6036,61 @@ public sealed class EncoderOracleTests {
       File.Delete(output);
     }
   }
+
+  /// <summary>
+  /// Snow written here goes through FFmpeg's decoder in AVI and in Matroska and comes back as the
+  /// very samples this package's decoder makes of it — the pictures the encoder predicted from —
+  /// and, for the lossless mode, as the samples that went in.
+  /// </summary>
+  [TestCase(PixelFormat.Yuv420P8, "yuv420p", true)]
+  [TestCase(PixelFormat.Yuv420P8, "yuv420p", false)]
+  [TestCase(PixelFormat.Yuv444P8, "yuv444p", true)]
+  [TestCase(PixelFormat.Yuv410P8, "yuv410p", false)]
+  [TestCase(PixelFormat.Gray8, "gray", true)]
+  [TestCase(PixelFormat.Gray8, "gray", false)]
+  [Category("ExternalTool")]
+  public void SnowEncoderOutputDecodesInFFmpegAsHere(PixelFormat format, string ffmpegFormat, bool lossless) {
+    FFmpegOracle.RequireAvailable();
+    const int width = 75, height = 53, frames = 5;
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = SnowVideoEncoder.Codec,
+      Width = width, Height = height, FrameRate = new(25, 1), TimeBase = new(1, 25),
+    };
+    var encoder = SnowVideoEncoder.Create(stream, format, new SnowEncoderOptions {
+      Lossless = lossless, Quality = 3, KeyFrameInterval = 3,
+    });
+    var decoder = SnowVideoDecoder.Create(encoder.DescribeStream());
+    var bytes = (int)new RawImage { Width = width, Height = height, Format = format, PixelData = [] }.MinimumPixelDataLength;
+    var source = new List<byte>();
+    var ours = new List<byte>();
+    var packets = new List<CodedPacket>();
+    for (var i = 0; i < frames; ++i) {
+      var picture = FileFormat.Codecs.Snow.Tests.SnowTestPictures.Moving(width, height, format, i);
+      source.AddRange(picture.PixelData);
+      Assert.That(encoder.TryEncode(picture, i, out var packet), Is.True);
+      packets.Add(packet);
+      Assert.That(decoder.TryDecode(packet, out var decoded), Is.True);
+      ours.AddRange(decoded.PixelData.AsSpan(0, bytes).ToArray());
+    }
+
+    if (lossless)
+      Assert.That(ours, Is.EqualTo(source), "lossless Snow must hand back the samples that went in");
+
+    var directory = Directory.CreateTempSubdirectory("snow-oracle");
+    try {
+      var avi = Path.Combine(directory.FullName, "clip.avi");
+      File.WriteAllBytes(avi, VideoIO.Mux<AviWriter>([encoder.DescribeStream()], packets));
+      var (decoded, output, pictures) = FFmpegOracle.TryDecodePicturesAs(avi, width, height, frames, ffmpegFormat, bytes);
+      Assert.That(decoded, Is.True, output);
+      Assert.That(pictures, Is.EqualTo(ours.ToArray()), "FFmpeg's decode of the AVI");
+
+      var mkv = Path.Combine(directory.FullName, "clip.mkv");
+      File.WriteAllBytes(mkv, VideoIO.Mux<MatroskaWriter>([encoder.DescribeStream()], packets));
+      var (decodedMkv, mkvOutput, mkvPictures) = FFmpegOracle.TryDecodePicturesAs(mkv, width, height, frames, ffmpegFormat, bytes);
+      Assert.That(decodedMkv, Is.True, mkvOutput);
+      Assert.That(mkvPictures, Is.EqualTo(ours.ToArray()), "FFmpeg's decode of the Matroska file");
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
 }
