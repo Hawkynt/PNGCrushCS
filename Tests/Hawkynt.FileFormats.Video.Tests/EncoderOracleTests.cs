@@ -5879,6 +5879,8 @@ public sealed class EncoderOracleTests {
     // The raw H.261 and DV streams carry one codec each, at the picture sizes it defines.
     ("H261Video", ".h261", static (streams, packets) => VideoIO.Mux<H261VideoWriter>(streams, packets)),
     ("DvVideo", ".dv", static (streams, packets) => VideoIO.Mux<DvVideoWriter>(streams, packets)),
+    // The raw Chinese AVS stream carries that codec only.
+    ("CavsVideo", ".cavs", static (streams, packets) => VideoIO.Mux<FileFormat.CavsVideo.CavsVideoWriter>(streams, packets)),
     // Nor have SGI Movie's raw ARGB/ABGR pictures.
     ("Mv", ".mv", static (streams, packets) => VideoIO.Mux<FileFormat.Mv.MvWriter>(streams, packets)),
     // Nor have RAD Game Tools' Smacker and Bink.
