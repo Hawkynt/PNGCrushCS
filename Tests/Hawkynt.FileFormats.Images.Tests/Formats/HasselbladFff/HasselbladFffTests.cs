@@ -1,5 +1,6 @@
 using System;
 using System.Buffers.Binary;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using FileFormat.Core;
@@ -144,21 +145,44 @@ public sealed class HasselbladFffTests {
   [Test]
   [Category("Conformance")]
   public void RealFffCfaCorpus_MatchesLibRaw() {
-    var paths = LibRawOracle.CorpusFiles(".fff").Where(path => HasselbladFffFile.MatchesSignature(File.ReadAllBytes(path)) == true).ToArray();
+    // 3FR shares the TIFF layout and both sensor codings, so the corpus checks it with the same reader.
+    var paths = LibRawOracle.CorpusFiles(".fff", ".3fr").Where(path => HasselbladFffFile.MatchesSignature(File.ReadAllBytes(path)) == true).ToArray();
     if (paths.Length == 0)
       Assert.Ignore("No Hasselblad/Imacon FFF files in CAMERA_RAW_CORPUS.");
     var compared = 0;
+    var failures = new List<string>();
     foreach (var path in paths) {
-      var sensor = HasselbladFffFile.FromSpan(File.ReadAllBytes(path)).ReadSensor(0);
+      CameraRawSensor sensor;
+      try {
+        sensor = HasselbladFffFile.FromSpan(File.ReadAllBytes(path)).ReadSensor(0);
+      } catch (Exception ex) when (ex is InvalidDataException or NotSupportedException) {
+        failures.Add($"{Path.GetFileName(path)}: {ex.Message}");
+        continue;
+      }
       if (sensor.Channels != 1)
         continue;
       var oracle = LibRawOracle.UnprocessedFile(path);
       if (oracle == null)
         continue;
-      Assert.That(LibRawOracle.FirstDifference(sensor, oracle.Value), Is.Null, path);
+      if (LibRawOracle.FirstDifference(sensor, oracle.Value) is { } difference) {
+        // LibRaw starts the H4D-60's predictors at 0x8000 plus the Leaf "Rows_data" value it finds in
+        // the file's PKTS block, a quirk of its own; RawSpeed and this reader start at 0x8000. Such a
+        // file must then agree with RawSpeed sample for sample.
+        string? second;
+        try {
+          second = RawSpeedOracle.Unprocessed(path) is { } rawSpeed ? LibRawOracle.FirstDifference(sensor, rawSpeed) : "RawSpeed did not decode it";
+        } catch (IgnoreException) {
+          second = "no RawSpeed to ask";
+        }
+        if (second != null)
+          failures.Add($"{Path.GetFileName(path)}: LibRaw {difference}; RawSpeed {second}");
+      }
+      TestContext.Out.WriteLine($"compared {Path.GetFileName(path)}");
       ++compared;
     }
+    Assert.That(failures, Is.Empty);
     if (compared == 0)
       Assert.Inconclusive("LibRaw did not return a CFA sample.");
   }
+
 }
