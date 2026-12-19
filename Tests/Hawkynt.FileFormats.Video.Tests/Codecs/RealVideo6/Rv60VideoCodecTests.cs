@@ -213,7 +213,7 @@ public sealed class Rv60VideoCodecTests {
   [TestCase(200, 120)]
   [Category("Integration")]
   public void FFmpeg_DecodesOurStreamExactlyAsWeDo(int width, int height) {
-    FFmpegOracle.RequireAvailable();
+    FFmpegOracle.RequireComponent("decoder", "rv60");
     const int count = 14;
     var (stream, packets) = _Encode(width, height, count);
     var ours = _Decode(stream, packets).SelectMany(static p => p.PixelData).ToArray();

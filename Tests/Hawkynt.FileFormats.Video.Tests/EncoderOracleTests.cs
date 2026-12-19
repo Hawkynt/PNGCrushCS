@@ -110,7 +110,7 @@ public sealed class EncoderOracleTests {
     if (chroma == 0 && depth == 12)
       Assert.Ignore("No RFC 9924 profile codes 4:0:0 at twelve bits.");
 
-    FFmpegOracle.RequireAvailable();
+    FFmpegOracle.RequireComponent("decoder", "apv");
     const int width = 72, height = 40, count = 2;
     var stream = new MediaStreamInfo {
       Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("apv1"),
@@ -4723,6 +4723,26 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  /// <summary>
+  /// Claimed codecs whose FFmpeg decoder is younger than the FFmpeg some distributions still ship
+  /// (APV arrived in 8.0, RealVideo 6 in 7.1, vMix in 6.1).
+  /// </summary>
+  /// <remarks>
+  /// A build without the decoder has not judged the encoder, which is not the same as having judged
+  /// it and found it wanting, so such a claim is skipped there rather than failed. Asked by component,
+  /// not by version, so a backport counts.
+  /// </remarks>
+  private static readonly Dictionary<string, string> _RecentFFmpegDecoders = new(StringComparer.Ordinal) {
+    ["Advanced Professional Video (APV)"] = "apv",
+    ["RealVideo 6 (RV60)"] = "rv60",
+    ["vMix Video"] = "vmix",
+  };
+
+  /// <summary>Claimed containers whose FFmpeg demuxer is younger than some distributions' FFmpeg (IMF arrived in 5.0).</summary>
+  private static readonly Dictionary<string, string> _RecentFFmpegDemuxers = new(StringComparer.Ordinal) {
+    ["Imf"] = "imf",
+  };
+
   private static IEnumerable<TestCaseData> Claims() {
     var claims = VideoFormatRegistry.AllEncoders
       .Where(static encoder => encoder.VerifiedBy.Length != 0)
@@ -4752,6 +4772,8 @@ public sealed class EncoderOracleTests {
     switch (oracle) {
       case ConformanceOracle.FFmpeg:
         FFmpegOracle.RequireAvailable();
+        if (_RecentFFmpegDecoders.TryGetValue(codecName, out var decoderName))
+          FFmpegOracle.RequireComponent("decoder", decoderName);
         (accepted, detail) = _AskFFmpegAbout(encoder!);
         break;
 
@@ -5347,7 +5369,7 @@ public sealed class EncoderOracleTests {
   [Test]
   [Category("ExternalTool")]
   public void RealVideo6EncoderOutputDecodesIdenticallyInFFmpeg() {
-    FFmpegOracle.RequireAvailable();
+    FFmpegOracle.RequireComponent("decoder", "rv60");
     const int width = 96, height = 80, count = 13;
     var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
       Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("RV60"),
@@ -5604,6 +5626,8 @@ public sealed class EncoderOracleTests {
     Assert.That(oracle, Is.EqualTo(ConformanceOracle.FFmpeg));
 
     FFmpegOracle.RequireAvailable();
+    if (_RecentFFmpegDemuxers.TryGetValue(container, out var demuxerName))
+      FFmpegOracle.RequireComponent("demuxer", demuxerName);
 
     if (container == "Mlv") {
       // The exact Bayer samples, rather than a developed RGB picture, are the oracle

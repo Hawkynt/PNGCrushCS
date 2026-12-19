@@ -28,7 +28,7 @@ public sealed class ApvConformanceOracleTests {
     if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
       Assert.Inconclusive("Set APV_SAMPLES to a directory holding .apv streams, such as OpenAPV's test/bitstream.");
 
-    FFmpegOracle.RequireAvailable();
+    FFmpegOracle.RequireComponent("decoder", "apv");
     var failures = new List<string>();
     var compared = 0;
     foreach (var path in Directory.GetFiles(directory!, "*.apv").OrderBy(static p => p, StringComparer.Ordinal)) {

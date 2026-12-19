@@ -117,7 +117,7 @@ public sealed class VmixVideoCodecTests {
   [Category("Conformance")]
   [Category("ExternalTool")]
   public void FFmpegDecodesWhatTheEncoderWritesToTheSamePlanesAsThisDecoder(int width, int height) {
-    FFmpegOracle.RequireAvailable();
+    FFmpegOracle.RequireComponent("decoder", "vmix");
     var encoder = VmixVideoEncoder.Create(CodecSampleOracle.Stream(width, height, "VMX1"));
     var decoder = VmixVideoDecoder.Create(encoder.DescribeStream());
     var packets = new List<CodedPacket>();
