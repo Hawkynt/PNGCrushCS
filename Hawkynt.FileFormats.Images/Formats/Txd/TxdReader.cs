@@ -97,6 +97,9 @@ public static class TxdReader {
     var body = native.Slice(ChunkHeaderSize, (int)size);
     var extension = Array.Empty<byte>();
     var next = ChunkHeaderSize + (int)size;
+    if (body.Length >= 4 && BinaryPrimitives.ReadUInt32LittleEndian(body) == TxdFile.PlatformPs2FourCc)
+      return _ReadPs2(native, body, stamp, next, extension);
+
     if (next + ChunkHeaderSize <= native.Length) {
       var (extType, extSize, _) = _Header(native, next);
       if (extType == TxdFile.ChunkExtension && next + ChunkHeaderSize + (long)extSize <= native.Length)
@@ -107,7 +110,7 @@ public static class TxdReader {
       throw new InvalidDataException("A native texture struct is truncated.");
 
     var platform = BinaryPrimitives.ReadUInt32LittleEndian(body);
-    if (platform is TxdFile.PlatformPs2 or TxdFile.PlatformPs2FourCc or not (TxdFile.PlatformD3D8 or TxdFile.PlatformD3D9 or TxdFile.PlatformXbox))
+    if (platform is TxdFile.PlatformPs2 or not (TxdFile.PlatformD3D8 or TxdFile.PlatformD3D9 or TxdFile.PlatformXbox))
       return new() { Platform = platform, LibraryStamp = stamp, Levels = [body.ToArray()], Extension = extension };
 
     if (body.Length < TextureHeadSize + 16)
@@ -152,6 +155,69 @@ public static class TxdReader {
       Depth = depth, LevelCount = levels, RasterType = rasterType, Compression = compression,
       Palette = palette, Levels = stored, Extension = extension,
     };
+  }
+
+  /// <summary>
+  /// A PS2 native texture (librw <c>ps2::readNativeTexture</c>): an 8-byte struct (FOURCC
+  /// <c>PS2\0</c>, filter/addressing), name and mask string chunks, then a struct holding a 64-byte
+  /// raster struct and a struct of pixels and palette, then the extension.
+  /// </summary>
+  private static TxdTexture _ReadPs2(ReadOnlySpan<byte> native, ReadOnlySpan<byte> head, uint stamp, int at, byte[] extension) {
+    if (head.Length < 8)
+      throw new InvalidDataException("A PS2 native texture struct is truncated.");
+
+    var filter = BinaryPrimitives.ReadUInt32LittleEndian(head[4..]);
+    var name = _String(native, ref at, "name");
+    var mask = _String(native, ref at, "mask");
+    var (rasterType, rasterSize, _) = _Header(native, at);
+    if (rasterType != TxdFile.ChunkStruct || at + ChunkHeaderSize + (long)rasterSize > native.Length)
+      throw new InvalidDataException($"PS2 texture '{name}' has no raster struct.");
+
+    var raster = native.Slice(at + ChunkHeaderSize, (int)rasterSize);
+    at += ChunkHeaderSize + (int)rasterSize;
+    var (extType, extSize, rasterStamp) = _Header(raster, 0);
+    if (extType != TxdFile.ChunkStruct || extSize != TxdFile.Ps2RasterHeaderSize || ChunkHeaderSize * 2 + extSize > raster.Length)
+      throw new InvalidDataException($"PS2 texture '{name}' has no 64-byte raster header.");
+
+    var header = raster.Slice(ChunkHeaderSize, TxdFile.Ps2RasterHeaderSize);
+    var dataAt = ChunkHeaderSize + TxdFile.Ps2RasterHeaderSize;
+    var (dataType, dataSize, _) = _Header(raster, dataAt);
+    if (dataType != TxdFile.ChunkStruct || dataAt + ChunkHeaderSize + (long)dataSize > raster.Length)
+      throw new InvalidDataException($"PS2 texture '{name}' has no pixel struct.");
+
+    if (at + ChunkHeaderSize <= native.Length) {
+      var (nextType, nextSize, _) = _Header(native, at);
+      if (nextType == TxdFile.ChunkExtension && at + ChunkHeaderSize + (long)nextSize <= native.Length)
+        extension = native.Slice(at + ChunkHeaderSize, (int)nextSize).ToArray();
+    }
+
+    var width = BinaryPrimitives.ReadInt32LittleEndian(header);
+    var height = BinaryPrimitives.ReadInt32LittleEndian(header[4..]);
+    var depth = BinaryPrimitives.ReadInt32LittleEndian(header[8..]);
+    var format = BinaryPrimitives.ReadUInt16LittleEndian(header[12..]);
+    if (width is <= 0 or > 65535 || height is <= 0 or > 65535 || depth is <= 0 or > 32)
+      throw new InvalidDataException($"PS2 texture '{name}' has an impossible raster of {width}×{height}, depth {depth}.");
+
+    var tex1Low = BinaryPrimitives.ReadUInt32LittleEndian(header[28..]);
+    return new() {
+      Platform = TxdFile.PlatformPs2FourCc, LibraryStamp = stamp, FilterAddressing = filter, Name = name, Mask = mask,
+      RasterFormat = (uint)(format & 0xFF00), RasterType = format & 0xFF, Width = width, Height = height, Depth = depth,
+      LevelCount = (format & TxdFile.RasterMipmap) != 0 ? (int)(tex1Low >> 2) + 1 : 1,
+      Ps2RasterHeader = header.ToArray(), Ps2RasterStamp = rasterStamp,
+      Levels = [raster.Slice(dataAt + ChunkHeaderSize, (int)dataSize).ToArray()], Extension = extension,
+    };
+  }
+
+  /// <summary>A string chunk: zero-terminated ASCII, padded to four bytes.</summary>
+  private static string _String(ReadOnlySpan<byte> native, ref int at, string what) {
+    var (type, size, _) = _Header(native, at);
+    if (type != TxdFile.ChunkString || at + ChunkHeaderSize + (long)size > native.Length)
+      throw new InvalidDataException($"A PS2 native texture has no {what} string.");
+
+    var raw = native.Slice(at + ChunkHeaderSize, (int)size);
+    at += ChunkHeaderSize + (int)size;
+    var end = raw.IndexOf((byte)0);
+    return Encoding.ASCII.GetString(end < 0 ? raw : raw[..end]);
   }
 
   /// <summary>A bounds-checked little-endian cursor over a native texture struct.</summary>

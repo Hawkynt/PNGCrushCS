@@ -1,14 +1,18 @@
 # RenderWare Texture Dictionary (TXD)
 
-Issue #749. Read and write. PC (D3D8, D3D9) and Xbox native textures are decoded; PS2 and
-GameCube native textures are kept but refused by name.
+Issue #749. Read and write. PC (D3D8, D3D9), Xbox and PS2 native textures are decoded; GameCube
+native textures are kept but refused by name.
 
 ## Sources
 
 - **Rung 1:** librw (MIT, aap) — `src/texture.cpp` (`TexDictionary::streamRead`),
   `src/d3d/d3d8.cpp`, `src/d3d/d3d9.cpp`, `src/d3d/xbox.cpp` (`readNativeTexture`, `unswizzle`,
   level sizes), `src/d3d/d3d.cpp` (`rasterToImage`), `src/d3d/rwxbox.h` (Xbox D3DFMT codes),
-  `src/rwbase.h` (platform ids, chunk ids). Converted; see THIRD-PARTY-NOTICE.Txd.txt.
+  `src/rwbase.h` (platform ids, chunk ids), `src/ps2/ps2raster.cpp` (`readNativeTexture`,
+  `writeNativeTexture`, `transferMinSize`, the swizzle flags of `rasterCreateTexture`, `swizzle`,
+  `unswizzleRaster`, `convertCSM1_32`, `rasterToImage`), `src/raster.cpp` (`expandPal4`,
+  `copyPal8`, 1555 conversions), `src/base.cpp` (`libraryIDUnpackVersion`). Converted; see
+  THIRD-PARTY-NOTICE.Txd.txt.
 - **Rung 1 (oracle):** FFmpeg's `libavcodec/txd.c` (LGPL-2.1) decodes D3D8/D3D9 8888, PAL8 and
   DXT1/3; used as oracle only, nothing converted.
 - The Xbox Z-order unswizzle reuses `Formats/XboxXpr/XboxSwizzle` (already in the repository).
@@ -46,6 +50,37 @@ NV2A Z order, power-of-two sizes. DXT1 alpha is dropped when the raster says C56
 alpha flag is clear (Xbox), as librw does. PAL4 on D3D keeps one index per byte; a level of half
 the size is read as two indices per byte, low nibble first.
 
+### PS2 native textures
+
+```
+0x15 TextureNative
+  0x01 Struct (8 bytes): FOURCC "PS2\0", u32 filter/addressing
+  0x02 String: name (zero-terminated, padded to 4)
+  0x02 String: mask
+  0x01 Struct
+    0x01 Struct (64 bytes): i32 width, height, depth; u16 raster format | type; i16 version;
+         u64 TEX0; u32 palette offset; u32 TEX1 low (mip count − 1 in bits 2+); u64 MIPTBP1, MIPTBP2;
+         u32 pixel size, palette size, total GS size, mipmap K/L
+    0x01 Struct: pixel block (pixel size bytes, every level), then palette block (palette size)
+  0x03 Extension
+```
+
+Version 2 or more ("new style"): every level and the palette start with a 0x50-byte GIF packet;
+the top level's texels follow the first packet, the palette entries the packet at the start of the
+palette block. Version 1: raw texels then the palette. PSMT8 (PAL8) levels are swizzled in new-style
+and version-1 rasters; PSMT4 (PAL4) levels only in new-style rasters whose raster struct chunk
+stamp unpacks to a library version above 3.1.0.0; version 0 swizzles nothing. A swizzled level is
+read four rows at a time with librw's `swizzle(x, y, log2 width)`; rows are at least 16 × 4
+(PSMT8) or 32 × 4 (PSMT4) texels when swizzled, otherwise 8 texels wide. 4-bit indices pack two a
+byte, low nibble first. 256-entry palettes are in the GS's CSM1 order (index bits 3 and 4
+swapped). Colours: 32-bit R, G, B, A with alpha 0x80 opaque (scaled by 255/128, clamped at 255 where
+librw wraps); C888 opaque; 16-bit R in bits 0–4, G 5–9, B 10–14, alpha bit 15 (C555 opaque), each
+5-bit channel scaled by 255/31 as librw does. Direct-colour levels are read row after row at the
+texture's width. Only the top level is decoded.
+
+The writer rebuilds a PS2 texture's chunks around its raster struct and pixel block as read, the
+way `ps2::writeNativeTexture` lays them out; it does not make PS2 textures from pictures.
+
 Each texture is one image (`ImageCount` = texture count); `ToRawImage(file, i)` decodes texture
 *i*'s largest level to RGBA32.
 
@@ -63,8 +98,9 @@ is not taken.
 
 ## Refused
 
-- `NotSupportedException`: PS2 native textures (GS memory layout, CLUT swizzle), GameCube and any
-  other platform, D3D9 compressed formats other than DXT1–5, raster formats outside the list above.
+- `NotSupportedException`: GameCube and any other platform (including platform number 4 without
+  the PS2 FOURCC), PS2 raster formats other than PAL4/PAL8 (C8888 or C1555 palettes), C8888, C888,
+  C1555 and C555, D3D9 compressed formats other than DXT1–5, raster formats outside the list above.
 - `InvalidDataException`: truncated chunks, levels or palettes; a texture count the file cannot
   hold; levels shorter than the texture's size; more than 2^28 pixels.
 
@@ -78,9 +114,25 @@ DXT1 and DXT3 differ by at most 2 per channel, which is FFmpeg's own colour inte
 BGRA as RGBA; both were allowed for.) The files are commercial game data and are not committed; the
 tests use synthetic dictionaries.
 
+PS2: librw (commit 18532c2e, built locally with its NULL platform and a small harness) wrote PS2
+dictionaries from generated pictures through its own PS2 driver: PAL8 and PAL4 with C8888 palettes
+(swizzled; 4-bit also at library version 3.1.0.0, not swizzled), mipmap chains, sizes from 8 × 4
+to 2048 × 1024 (including the large old-style rasters of version 0 and 1), C8888 and C1555 texels.
+librw's `Raster::toImage` + `Image::convertTo32` decoded them; every texture decodes to the same
+bytes here, and every file is rewritten byte for byte. Ten small ones (52 KB) are committed under
+`Tests/.../Txd/Fixtures` with the SHA-256 of librw's output; the large ones were compared locally
+(the `TXD_PS2_ORACLE_DIR` test).
+
 ## Unverified
 
 - Xbox native textures (swizzled 8888/565/PAL8, DXT1/3/5): checked only against synthetic data built
   from librw's layout, no real Xbox TXD was available.
 - D3D9 DXT5 and the D3D9 raster formats 4444/1555/LUM8 are covered by synthetic tests only.
-- PS2 and GameCube native textures are refused (`NotSupportedException`), not decoded.
+- No real PS2 TXD was available: the PS2 path is checked against librw's own writer and reader.
+- PS2 C1555 palettes: librw's `rasterToImage` copies them unconverted (and its `convertPalette`
+  tests C8888 twice, so it never reorders 16-bit CLUTs); here they are converted like C1555 texels
+  and 256-entry ones reordered from CSM1, which is unverified.
+- GameCube native textures are refused (`NotSupportedException`): librw has no GameCube driver,
+  and the only implementation found (Magic.TXD's rwlib) carries no licence for its own code, so it
+  was not used.
+- Mip levels below the top one are not decoded on any platform.
