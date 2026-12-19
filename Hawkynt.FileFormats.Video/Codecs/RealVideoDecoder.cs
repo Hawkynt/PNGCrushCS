@@ -13,7 +13,8 @@ namespace FileFormat.Codecs;
 /// streams use H.263's literal intra DC values; non-zero micro revisions use RealVideo's predictive
 /// intra-DC VLC and per-run Y/Cb/Cr seeds. Micro revision 2 selects H.263 Advanced Prediction/OBMC,
 /// and the private-data low bit selects Annex-D-style extended motion-vector reconstruction.
-/// RealVideo 2, 3 and 4 remain distinct codecs and are not accepted by this decoder.
+/// RealVideo 2, 3 and 4 are distinct codecs and are not accepted by this decoder; RealVideo 2 has its own,
+/// <see cref="RealVideo2Decoder"/>.
 /// </remarks>
 public sealed class RealVideoDecoder : IVideoCodecDecoder<RealVideoDecoder> {
 
@@ -23,7 +24,6 @@ public sealed class RealVideoDecoder : IVideoCodecDecoder<RealVideoDecoder> {
   ];
 
   private static readonly (string Code, string Reason)[] _Refused = [
-    ("RV20", "RealVideo 2, whose picture header and coding modes are not implemented here"),
     ("RV30", "RealVideo 3, which RealVideo30VideoDecoder decodes"),
     ("RV40", "RealVideo 4, which RealVideo40VideoDecoder decodes"),
   ];

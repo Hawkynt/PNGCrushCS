@@ -5151,6 +5151,37 @@ public sealed class EncoderOracleTests {
 
   [Test]
   [Category("ExternalTool")]
+  public void RealVideo2InRealMediaDecodesInFFmpegAsItDecodesHere() {
+    FFmpegOracle.RequireComponent("decoder", "rv20");
+    const int width = 96, height = 64;
+    var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("RV20"),
+      Width = width, Height = height, FrameRate = new Rational(25, 1), TimeBase = new Rational(1, 25),
+    });
+    var decoder = VideoFormatRegistry.CreateDecoder(encoder.DescribeStream());
+    var packets = new List<CodedPacket>();
+    var expected = new List<byte>();
+    for (var i = 0; i < 4; ++i) {
+      Assert.That(encoder.TryEncode(_Rgb24(width, height), i, out var packet), Is.True);
+      packets.Add(packet);
+      Assert.That(decoder.TryDecode(packet, out var picture), Is.True);
+      expected.AddRange(picture.PixelData);
+    }
+    packets.AddRange(encoder.Flush());
+
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".rm");
+    try {
+      File.WriteAllBytes(path, VideoIO.Mux<RealMediaWriter>([encoder.DescribeStream()], packets));
+      var (decoded, detail, samples) = FFmpegOracle.TryDecodeUnscaled(path, "yuv420p");
+      Assert.That(decoded, Is.True, detail);
+      Assert.That(samples, Is.EqualTo(expected.ToArray()));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
+  [Test]
+  [Category("ExternalTool")]
   public void PlaydateMuxerWritesIntraAndXorFramesFFmpegCanRead() {
     FFmpegOracle.RequireAvailable();
     var stream = new MediaStreamInfo {
