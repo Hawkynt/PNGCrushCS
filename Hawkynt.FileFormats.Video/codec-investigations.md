@@ -3442,12 +3442,25 @@ to the codec id. `VdoWaveTransportTests` keeps the AVI, Matroska and ISO base me
 as unit tests on constructed packets, which are deliberately not VDOWave frames, and checks that an AVI
 bitmap header is not turned into a QuickTime sample entry.
 
+## Vendor decoder under Wine
+
+The VDOWave 2 driver from the binary codec archive, `vdowave.drv` (MD5
+`423c683d812071ac46a8479530562622`) with its helpers `VDODEC32.dll` (MD5
+`87350ece64afb0fb6abe4b3380a549cd`) and `DECVW_32.DLL` (MD5 `56d8fc659f7a3e410edf6a4c7e40ed81`),
+loads in a plain 32-bit `ICOpen`/`ICDecompress` harness under Wine when the helpers sit in the
+working directory. It decodes both `Barbie Touch 2.avi` (`VDOM`, 40-byte `strf`) and `downramp.avi`
+(`VDOW`, 108-byte `strf`) to plausible bottom-up BGR24 pictures, so a rung-2 reference decoder for
+both tags exists. The driver advertises temporal compression, but its compressor loads a separate
+`VDOENC32.dll` (exports `EncFrame`, `SetEncEx`, `CloseEncoder`) that is not in the archive and was not
+found elsewhere. The VDOWave 3 driver `vdo32_30.drv` needs `YUV2RGB.dll` and `YUVNF2QC.dll`, which the
+archive does not have. No reference output is committed.
+
 ## What would change the answer
 
-Running the two driver families in an isolated 32-bit VfW host (Wine plus an `ICDecompress` harness, or
-MPlayer's VfW loader) against these files to capture per-frame BGR24 reference output, then deriving
-the frame syntax from controlled inputs and documenting it independently of the binaries. A writer needs
-the separately distributed VDOnet encoder, or at least a decoder that accepts what is written.
+Recovering the frame syntax from the VDOWave 2 decoder (the decompressor is spread over
+`vdowave.drv`, `VDODEC32.dll` and `DECVW_32.DLL`, largely hand-optimised code with global state) and
+checking an implementation picture for picture against that driver. A writer additionally needs
+`VDOENC32.dll`, or must be judged by that decoder alone.
 
 # Strathclyde Compression Transform (SCT4), described but never specified
 
