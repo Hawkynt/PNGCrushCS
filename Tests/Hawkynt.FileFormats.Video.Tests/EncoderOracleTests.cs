@@ -2144,7 +2144,9 @@ public sealed class EncoderOracleTests {
       Assert.That(pictures, Has.Length.EqualTo(width * height));
       for (var y = 0; y < height; ++y)
         for (var x = 0; x < width; ++x) {
-          var expected = (x & 1, y & 1) switch { (0, 0) => 192, (1, 1) => 64, _ => 128 };
+          // The proposal hands the stored mosaic out unchanged under the name bayer_rggb8; the
+          // vendor decoder reads that mosaic as BGGR, so blue sits at the even sites.
+          var expected = (x & 1, y & 1) switch { (0, 0) => 64, (1, 1) => 192, _ => 128 };
           Assert.That(Math.Abs(pictures[y * width + x] - expected), Is.LessThanOrEqualTo(3), $"Bayer sample ({x}, {y})");
         }
     } finally {
@@ -3143,7 +3145,7 @@ public sealed class EncoderOracleTests {
   }
 
   /// <summary>The oracles this fixture knows how to run.</summary>
-  private static readonly ConformanceOracle[] _Runnable = [ConformanceOracle.FFmpeg, ConformanceOracle.VidvoxHap, ConformanceOracle.Librempeg, ConformanceOracle.MotionCam, ConformanceOracle.NaGameTool, ConformanceOracle.ScummVm];
+  private static readonly ConformanceOracle[] _Runnable = [ConformanceOracle.FFmpeg, ConformanceOracle.VidvoxHap, ConformanceOracle.Librempeg, ConformanceOracle.MotionCam, ConformanceOracle.NaGameTool, ConformanceOracle.ScummVm, ConformanceOracle.VendorCodec];
 
   [TestCase(NuvCompression.Raw)]
   [TestCase(NuvCompression.RtJpeg)]
@@ -4686,6 +4688,36 @@ public sealed class EncoderOracleTests {
         NaGameToolOracle.VerifyEncoder(codecName);
         return;
 
+      case ConformanceOracle.VendorCodec:
+        // The vendor drivers run only under Wine with binaries that are never committed; what they
+        // produced for a pinned packet of each encoder is checked here.
+        switch (codecName) {
+          case var name when name == AjpgVideoEncoder.CodecName:
+            Codecs.AjpgVideoCodecTests.VerifyWithVendorCapture();
+            return;
+          case var name when name == VsswVideoEncoder.CodecName:
+            new FileFormat.Codecs.Tests.VsswVideoCodecTests().TheFixedVectorMatchesTheVendorDriversDecode();
+            return;
+          case var name when name == VssvVideoEncoder.CodecName:
+            FileFormat.Codecs.Tests.VssvVideoCodecTests.VerifyWithVendorCapture();
+            return;
+          case var name when name == Pvw2VideoEncoder.CodecName:
+            new FileFormat.Codecs.Tests.Pvw2VideoCodecTests().TheCommittedVectorDecodesAsTheVendorDriverDecodesIt();
+            return;
+          case var name when name == WinxVideoEncoder.CodecName:
+            Codecs.Winx.WinxVideoCodecTests.VerifyWithVendorCapture();
+            return;
+          case var name when name == MsudVideoEncoder.CodecName:
+            FileFormat.Codecs.Tests.MsudVideoCodecTests.VerifyWithVendorCapture();
+            return;
+          case var name when name == MotionWaveletsVideoEncoder.CodecName:
+            new FileFormat.Codecs.Tests.MotionWaveletsVideoEncoderTests().GivenTheCommittedVectorTheEncoderReproducesItAndTheDecoderMatchesTheVendorDigest();
+            return;
+          default:
+            Assert.Fail($"{codecName} claims the vendor codec, but no capture of the vendor's output is pinned for it.");
+            return;
+        }
+
       case ConformanceOracle.ScummVm:
         Assert.That(codecName, Is.EqualTo(FileFormat.Codecs.ImdVideoEncoder.CodecName),
           "the ScummVM harness reads Coktel Vision IMD only");
@@ -5361,6 +5393,12 @@ public sealed class EncoderOracleTests {
     if (oracle == ConformanceOracle.ScummVm) {
       Assert.That(container, Is.EqualTo("Imd"));
       Codecs.ImdVideoEncoderTests.VerifyWithScummVm();
+      return;
+    }
+
+    if (oracle == ConformanceOracle.VendorCodec) {
+      Assert.That(container, Is.EqualTo("Vgm"));
+      Formats.Vgm.VgmVendorOracle.Verify();
       return;
     }
 

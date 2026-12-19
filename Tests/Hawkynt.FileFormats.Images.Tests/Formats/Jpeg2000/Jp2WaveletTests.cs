@@ -90,6 +90,21 @@ public sealed class Jp2WaveletTests {
     });
   }
 
+  [TestCase(0, 1, 0, 37f)]
+  [TestCase(1, 0, 1, 37f)]
+  [Category("Unit")]
+  public void Irreversible97_LeavesAOneSampleLineUnscaled(int parity, int lowCount, int highCount, float expected) {
+    // T.800 Annex F passes a lone low-pass sample through and halves a lone high-pass one. This
+    // synthesis scales the high band by 2/K where the standard has 1/K, so its high-pass values are
+    // already half the standard's and the halving is the identity here, as in OpenJPEG's
+    // opj_v8dwt_decode, which returns before scaling for these lines.
+    var signal = new float[] { 37 };
+    Jp2Wavelet.Inverse97(signal, lowCount, highCount, parity);
+    Assert.That(signal[0], Is.EqualTo(expected));
+    Jp2Wavelet.Forward97(signal, lowCount, highCount, parity);
+    Assert.That(signal[0], Is.EqualTo(37f));
+  }
+
   [TestCase(1, 8, 8)]
   [TestCase(2, 7, 5)]
   [TestCase(3, 16, 16)]

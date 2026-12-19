@@ -9435,6 +9435,7 @@ A tool from outside this repository used as an independent conformance oracle.
 | `MotionCam` | `79` | MotionCam's independent reference decoder for camera RAW recordings. |
 | `NaGameTool` | `80` | NihAV's `na_game_tool`, the independent decoder for game and multimedia-title video. |
 | `ScummVm` | `81` | ScummVM's Coktel Vision IMD decoder, built locally into a small harness around its frame functions; nothing of it is committed here. |
+| `VendorCodec` | `82` | The format vendor's own decoder or player component run as a black box: a Video for Windows codec under Wine in a small ICDecompress host, or the vendor's Java player classes in a small harness. The vendor binaries are never committed. |
 
 #### `ConformanceOracles`
 

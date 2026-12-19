@@ -3132,11 +3132,12 @@ Fox Magic's own documentation, or a reverse-engineering write-up that says plain
 and from what, the way this project would need for LOCO, VBLE or Canopus Lossless above.
 
 
-# VSS Wavelet Video Codec (VSSW), carried intact but not decoded
+# VSS Wavelet Video Codec (VSSW), demux evidence
 
-Tracked by [#1504](https://github.com/Hawkynt/PNGCrushCS/issues/1504). VSSW is neither decoded nor
-encoded. What the package does with a VSSW file is demux and remux it, and that part was measured
-against real files.
+Tracked by [#1504](https://github.com/Hawkynt/PNGCrushCS/issues/1504). VSSW is now decoded and
+encoded; the bitstream, recovered from the vendor driver, is in the
+[recovered specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Vssw/SPEC.md). What follows is the earlier container
+evidence: demux and remux measured against real files.
 
 ## What identifies it
 
@@ -3181,11 +3182,12 @@ MPlayer's VfW loader) against both files to capture per-frame BGR24 hashes, then
 syntax from controlled inputs and documenting it independently of the binary. A writer needs the
 same host to confirm the DLL accepts what is written.
 
-# VSS Codec Light (VSSV), carried intact but not decoded
+# VSS Codec Light (VSSV), demux evidence
 
-Tracked by [#1503](https://github.com/Hawkynt/PNGCrushCS/issues/1503). VSSV is neither decoded nor
-encoded. What the package does with a VSSV file is demux and remux it, and that part was measured
-against real files.
+Tracked by [#1503](https://github.com/Hawkynt/PNGCrushCS/issues/1503). VSSV is now decoded and
+encoded; the bitstream, recovered from the vendor driver, is in the
+[recovered specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Vssv/SPEC.md). What follows is the earlier container
+evidence: demux and remux measured against real files.
 
 ## What identifies it
 
@@ -3264,10 +3266,10 @@ MPlayer's VfW loader) against both files to capture per-frame BGR24 hashes, then
 syntax from controlled inputs and documenting it independently of the binary. A writer needs the same
 host to confirm the DLL accepts what is written.
 
-# ViVD / SoftMedia ViVD V2 (GXVE), decoded as WMV2
+# ViVD / SoftMedia ViVD V2 (GXVE), decoded and encoded as WMV2
 
 Tracked by [#1501](https://github.com/Hawkynt/PNGCrushCS/issues/1501). `GXVE` is decoded by the
-package's WMV2 decoder; it is not encoded.
+package's WMV2 decoder and written by its WMV2 encoder under the `GXVE` tag.
 
 ## What identifies it, and which tag it really uses
 
@@ -3290,12 +3292,30 @@ decoder, given the `GXVE` stream, produces the same 225 pictures sample for samp
 (`Wmv2VideoCodecTests.EveryPictureOfTheRealViVdFilmMatchesFFmpeg`, opt-in through `VIVD_SAMPLES`).
 There is no ViVD specification, so the mapping rests on that one film.
 
+## What the vendor's own codec says
+
+`ViVD2.dll` (SoftMedia ViVD Video Codec V2, 211,968 bytes, MD5 `a7b4bf5cac630bb9262c3f80d8a773a1`
+as MPlayer's VfW guide publishes it, from `samples.mplayerhq.hu/drivers32/newcodecpack/`) was run
+under Wine through a small Video for Windows `ICDecompress`/`ICCompress` host, as a black box:
+
+- Asked for I420, it decodes all 225 pictures of `vivd.avi` to exactly the bytes FFmpeg's `wmv2`
+  decoder and this package's decoder produce.
+- Its own encoder writes a 44-byte `BITMAPINFOHEADER` tagged `GXVE` whose last four bytes are a WMV2
+  extension header (frame rate, bit rate, per-macroblock run-length tables on), and WMV2 pictures that
+  FFmpeg and this package's decoder decode to the DLL's own output, picture for picture.
+- Given this package's writer output under `GXVE` (176x144, 320x240 and 34x18, 26 pictures each,
+  intra and predicted), it decodes every picture to FFmpeg's bytes. At 34x18 it hands I420 out with a
+  luma stride rounded up to 36; row for row the pictures are the same.
+
+So writing `GXVE` is writing WMV2 with that tag, and the vendor decoder reads it. The writer keeps
+WMV2's optional tools off, which the extension header states and the DLL honours.
+`ViVdAviTransportTests` pins the hash of the DLL's decode of one written stream, so CI holds this
+package's decoder to it without running the DLL.
+
 ## What is not done
 
-Encoding stays refused for `GXVE`: the bitstream would be WMV2's, but the only consumer of a `GXVE`
-file is `ViVD2.dll`, and nothing here has checked that it reads what the WMV2 encoder writes. Whether a
-"ViVD v1" existed, and what it would be, is unknown; a literal `ViVD` tag is still refused by name.
-`ViVdAviTransportTests` keeps the transport, the mapping and both refusals as unit tests.
+Whether a "ViVD v1" existed, and what it would be, is unknown; a literal `ViVD` tag is still refused by
+name. `ViVdAviTransportTests` keeps the transport, the mapping and that refusal as unit tests.
 
 # VGM Video / VideoGramPiX (VGMV, VTLP, VGPX, WCTc), carried intact but not decoded
 
@@ -3389,6 +3409,34 @@ components and symbols absent from their table are refused before any bits are w
 Table selection is explicit until packet flags and extradata are verified.
 These are syntax-only tests, not evidence for the packet packing or the pixel predictor.
 
+## What the vendor DLL shows
+
+Static analysis (rung 2, behaviour only) and black-box runs of `vgpix32d.dll`
+(MD5 64d9e816552e38b1c92644a4d3c2e23a) in a small Video for Windows host under Wine:
+
+- It is a decompressor only. Its compress entry returns failure unconditionally, and the
+  driver refuses to open in compress mode; it opens for decompression and drawing.
+- It accepts only the FourCC `VGPX` with a header of at least 40 bytes. Its own format
+  description is 72 bytes: BITMAPINFOHEADER, then u16 version 0x0200 at offset 40, u16,
+  two bytes selecting the code-table set (default 4 and 4), u16 flags (bit 0 orientation),
+  two further u16 fields and zero padding. Output is BGR24 or, where enabled, UYVY.
+- A packet begins with a flag byte and three bytes of the starting colour; the coded bits
+  follow from bit 32, read through a 16-bit little-endian window, low bits first, and
+  looked up in a 256-entry symbol table plus a length table. Flag bit 1 repeats the
+  previous picture without coded bits; bits 0 and 2 select the second table family; bit 3
+  selects an alternative decoding loop; bit 4 codes one field and line-doubles the other
+  by averaging neighbours; bit 5 selects the second colour conversion.
+- The symbol loop matches the published operation list: skip, copy left, copy above,
+  copy right, copy below, the four two-neighbour averages and run skips, among others.
+- `VTLP` (toocool.vgm.avi) is refused with ICERR_BADFORMAT. Relabelled as `VGPX` its key
+  picture (first byte 0x63) takes the repeat path and later pictures stall the decoder,
+  so VTLP is a different bitstream despite its VGPX-like 8-byte format extension
+  (`00 02 00 00 00 00 00 08`).
+
+No VGPX-coded file is available: the public directory holds a VTLP film and the DLL, and
+VGMV.avi is V2K-II. A decoder could therefore only be checked against the DLL with packets
+this package produces, which needs the complete symbol loop specified first.
+
 ## Required before codec registration
 
 Capture BGR24 output from a working vendor VfW host (including independent VGMV evidence),
@@ -3442,12 +3490,25 @@ to the codec id. `VdoWaveTransportTests` keeps the AVI, Matroska and ISO base me
 as unit tests on constructed packets, which are deliberately not VDOWave frames, and checks that an AVI
 bitmap header is not turned into a QuickTime sample entry.
 
+## Vendor decoder under Wine
+
+The VDOWave 2 driver from the binary codec archive, `vdowave.drv` (MD5
+`423c683d812071ac46a8479530562622`) with its helpers `VDODEC32.dll` (MD5
+`87350ece64afb0fb6abe4b3380a549cd`) and `DECVW_32.DLL` (MD5 `56d8fc659f7a3e410edf6a4c7e40ed81`),
+loads in a plain 32-bit `ICOpen`/`ICDecompress` harness under Wine when the helpers sit in the
+working directory. It decodes both `Barbie Touch 2.avi` (`VDOM`, 40-byte `strf`) and `downramp.avi`
+(`VDOW`, 108-byte `strf`) to plausible bottom-up BGR24 pictures, so a rung-2 reference decoder for
+both tags exists. The driver advertises temporal compression, but its compressor loads a separate
+`VDOENC32.dll` (exports `EncFrame`, `SetEncEx`, `CloseEncoder`) that is not in the archive and was not
+found elsewhere. The VDOWave 3 driver `vdo32_30.drv` needs `YUV2RGB.dll` and `YUVNF2QC.dll`, which the
+archive does not have. No reference output is committed.
+
 ## What would change the answer
 
-Running the two driver families in an isolated 32-bit VfW host (Wine plus an `ICDecompress` harness, or
-MPlayer's VfW loader) against these files to capture per-frame BGR24 reference output, then deriving
-the frame syntax from controlled inputs and documenting it independently of the binaries. A writer needs
-the separately distributed VDOnet encoder, or at least a decoder that accepts what is written.
+Recovering the frame syntax from the VDOWave 2 decoder (the decompressor is spread over
+`vdowave.drv`, `VDODEC32.dll` and `DECVW_32.DLL`, largely hand-optimised code with global state) and
+checking an implementation picture for picture against that driver. A writer additionally needs
+`VDOENC32.dll`, or must be judged by that decoder alone.
 
 # Strathclyde Compression Transform (SCT4), described but never specified
 
@@ -3525,7 +3586,7 @@ bitstream description (rungs 3-4) was found.
 The archive's only sample, [`Substanz_materiale.avi`](https://samples.ffmpeg.org/V-codecs/SIRF/)
 (MD5 `952dccadbfa3b7284f68a67a1014d307`, as published), holds one `SIRF` stream, 720x576 at 25 fps,
 40-byte `strf`, and 10220 packets of exactly 584 bytes each. The AVI reader reports the same packet
-count, sizes and keyframe flags as `ffprobe -show_packets`. Every packet begins with the same 44-byte
+count, sizes and keyframe flags as `ffprobe -show_packets`. Every packet begins with a 44-byte
 binary header and then the UTF-16LE path
 `\\AVIDDS8\ds_media_1\{2483c883-1ddc-41f7-92bb-9b06eb5e6037}\vidcache87ec15e8cmp.gen` - a file on
 the Avid DS workstation's shared media volume - followed by mostly zero bytes that differ only in a
@@ -3537,6 +3598,26 @@ The AVI reader and writer carry the stream as it is, tag, format bytes and packe
 registry reports SIRF as neither decodable nor encodable and refuses both directions with a message
 that says it is a reference format whose media lives outside the file. `SirfReferenceTests` keeps that
 as unit tests on constructed packets.
+
+## What the vendor codec does with a packet
+
+Static analysis of `siaviref.dll` ("SIAVIRef / Softimage AVI Reference Codec", MD5
+`64427e158f733d4ea4c8bca5a07d10e7`, rung 2: read for behaviour only) and runs of it under Wine
+through a Video for Windows `ICDecompress` host settle what the packets are. Each 584-byte packet
+is a fixed record: a 16-byte GUID, then little-endian 32-bit fields, of which the codec uses the
+one at byte 16 (a compression identifier, 0 for uncompressed), the 64-bit file offset at bytes
+32-39 and the byte count at bytes 40-43, and from byte 44 a NUL-terminated UTF-16LE path. To decode
+a picture the codec opens that path, seeks to the offset, reads the byte count and hands the bytes
+to `Avid\AVI\AVX2PluginHost.dll`, a module of the Avid DS installation that the codec loads from
+its own directory and that is not part of it; without that module, or without the file, it fails
+with `ICERR_ERROR` (-100), which is what it does on every packet of the sample under Wine.
+
+In the sample, 10,195 of the 10,220 packets name 98 different files on `\\AVIDDS8\ds_media_1`:
+MXF media files (`...\avid mediafiles\mxf\avid1a.1\*.mxf`, uncompressed, 829,440 bytes a
+picture, which is 720x576 at two bytes a sample) and render-cache files (`vidcache*cmp.gen`,
+compression 0x7E6, 1,065,600 bytes a picture). The other 25 packets name no file and no byte count.
+None of those files is public, so the sample has no picture a decoder could produce, and the
+vendor codec cannot produce one either.
 
 ## What would change the answer
 
@@ -3993,7 +4074,12 @@ upstream author and licence provenance and deliberately exposes RGB24 first, bec
 already independently measured by the sibling LCL ZLIB work.
 
 
-# Pegasus Motion Wavelet 2000 (PVW2): identity known, frame coding not recovered
+# Pegasus Motion Wavelet 2000 (PVW2): identity evidence
+
+PVW2 is now decoded (YUV, filter b09, key and delta frames) and encoded (key frames); the frame
+coding, recovered from the vendor driver, is in the
+[recovered specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Pvw2/SPEC.md). What follows is the identity evidence
+gathered before that work.
 
 ## Evidence and sourcing
 
@@ -4135,51 +4221,12 @@ verified against the driver and what was not.
 
 ## LEAD MCMW 2.0 (`LCW2`) — issue #1451
 
-### Evidence and implementation boundary
-
-- [MultimediaWiki MCMW](https://wiki.multimedia.cx/index.php/MCMW) identifies the tag but contains no
-  packet grammar. [MPlayer's codec configuration](https://fossies.org/linux/MPlayer/etc/codecs.conf)
-  identifies the LCW2-specific DirectShow oracle: codec entry `LEADMW20`, vendor
-  `LCODCCMW2E.dll` (evaluation also needs `LCMW2.dll`), CLSID
-  `e2b7dc56-38c5-11d5-91f6-00104bdb8ff9`, BGR24 and BGR8 output with vertical flip.
-  These are interface facts, not an implementation of the decoder.
-- [LEAD's codec documentation](https://www.leadtools.com/help/leadtools/v19/mappingmm/codecs.html)
-  distinguishes proprietary MCMW from standard JPEG 2000.
-  [MCMW 3.0 encoder documentation](https://www.leadtools.com/help/sdk/v21/multimedia/filters/lead-mcmw-encoder-3-0.html)
-  describes intra-frame coding and the **LCMW** subtype; it does not establish that LCW2 has the same
-  bitstream, legal dimensions, pixel depths or reference-frame rules. Do not alias LCW2 to LCMW,
-  JPEG 2000 or any existing wavelet decoder.
-- [Sample directory](https://samples.ffmpeg.org/V-codecs/LCW2/) lists one AVI, `mcmw.avi`,
-  with published [MD5](https://samples.ffmpeg.org/V-codecs/LCW2/md5sum)
-  `3253c76407c657c9c7ba20222eca0056`. The directory and checksum were accessible; downloading the
-  binary failed in this environment, and no decoded reference pixels were obtained.
-- Sourcing ladder: no licence-compatible codec implementation was found (rung 1); the proprietary
-  vendor DLL is a prospective rung 2 oracle, not reusable code. Its execution and examination are
-  not available here. The vendor documentation (rung 3) and wiki (rung 4) establish identity and
-  interface only. No external implementation code or binary is incorporated.
-
-### Observable behaviour (current supported boundary)
-
-- Given an AVI tagged LCW2, when its stream and packets are read, then the original FourCC,
-  BITMAPINFOHEADER bytes (including any trailing opaque private bytes), geometry and packet
-  payloads remain accessible without interpreting the wavelet bitstream.
-- Given those opaque packets and their original AVI stream description, when remuxed into AVI
-  or Matroska using the existing VfW fallback, then the tag, original bitmap header and packet
-  bytes survive. Constructed packet bytes test transport only, not LCW2 coding.
-- Given an LCW2 stream for which no decoder or encoder exists, when a codec is requested, then
-  the registry must refuse it rather than selecting a different wavelet codec or returning fake
-  pixels. The refusal must identify the actual tag, including when it is carried by a generic
-  Matroska VfW CodecID.
-
-### Outstanding before codec support can be claimed
-
-Obtain the exact sample and a lawfully usable version-2 oracle, capture frame hashes/pixels,
-recover packet header fields, entropy coding, coefficient order, quantisation, inverse transform,
-colour conversion, legal dimensions, variant and state semantics, and validate each against
-independent output. Only then implement a managed decoder and derive a compatible writer and
-oracle tests. MOV/QuickTime sample-description conventions, empty/repeat packets, malformed
-bitstreams, seeking, encoder interoperability and Viewer playback/conversion remain unverified.
-The missing-format entry must remain until the codec actually exists.
+Decoded and encoded; the stream layout, the parameter block and the evidence are in
+[Codecs/Lcw2/LCW2.md](Codecs/Lcw2/LCW2.md). In short: each packet is a JPEG 2000 tile-part without
+main header, and the 60 bytes after the BITMAPINFOHEADER stand for that header. This was measured
+against LEAD's `LCMW2.dll` under Wine with the published sample `mcmw.avi`
+(MD5 `3253c76407c657c9c7ba20222eca0056`) and synthetic pictures, and cross-checked with OpenJPEG.
+LCMW (MCMW 3.0) is a different tag and is not aliased.
 
 ## CRI P256 (Nintendo DS Sofdec)
 
@@ -4209,77 +4256,48 @@ Issue [#1521](https://github.com/Hawkynt/PNGCrushCS/issues/1521). MultimediaWiki
 
 ## MSU Lossless Video Codec (MSUD)
 
-Issue [#1469](https://github.com/Hawkynt/PNGCrushCS/issues/1469). This is an evidence and
-container-boundary specification, not a recovered compressed-bitstream specification.
+Issue [#1469](https://github.com/Hawkynt/PNGCrushCS/issues/1469). **Status: decoded and encoded in
+the 4:2:0 modes 12 and 13; the YUY2, UYVY and RGB modes and key frames of the older model 1 are
+refused by name.** The bitstream is specified in [`Codecs/Msud.md`](Codecs/Msud.md).
 
 ### Evidence and provenance
 
 - [Vendor product and version history](https://www.compression.ru/video/ls-codec/index_en.html):
   version 0.6.0 (19 September 2005) introduces a second compression algorithm while retaining
-  the 0.5.x method. RGB24, RGB32, YUY2, YUYV and YV12 are documented inputs from 0.5.2 onward.
-  Strict losslessness, optional conversion to YV12, two denoising strengths, interlacing,
-  key-frame intervals, and prediction from one or two prior pictures are documented settings,
-  not a description of their packet fields. Conversion and denoising are not universally lossless.
+  the 0.5.x method; RGB24, RGB32, YUY2, YUYV and YV12 are documented inputs.
 - [MultimediaWiki](https://wiki.multimedia.cx/index.php/MSU_Lossless_Video) identifies the AVI
   FourCC as `MSUD` but supplies no compressed syntax.
-- [Sample directory](https://samples.ffmpeg.org/V-codecs/msud/) lists `msud.avi` (4.5 MB),
-  `MSUlvc06.dll`, [checksums](https://samples.ffmpeg.org/V-codecs/msud/md5sum), and
-  [historical VfW notes](https://samples.ffmpeg.org/V-codecs/msud/msud.txt). The published MD5
-  of the AVI is `371c8feeebee42ef5799495db65b68c4`; the DLL's is
-  `fbe8e5eec22d0d656eb077f7f9cb29ce`. The notes report BGR24 and BGR32 output
-  with flipped row orientation and describe loader trouble on Linux. These are reported
-  observations, not measurements performed by this repository.
-- Sourcing ladder: no licence-compatible implementation was found (rung 1); the vendor
-  distributes the binary under non-commercial-use terms, not LGPL-compatible source
-  terms (rung 2 oracle only). The vendor's descriptions (rung 3) and wiki (rung 4) do not
-  provide enough information to implement either compression generation. No vendor code,
-  binary, or sample is redistributed here.
+- [Sample directory](https://samples.ffmpeg.org/V-codecs/msud/) lists `msud.avi` (MD5
+  `371c8feeebee42ef5799495db65b68c4`) and `MSUlvc06.dll` (MD5 `fbe8e5eec22d0d656eb077f7f9cb29ce`).
+- Sourcing ladder: no licence-compatible implementation exists (rung 1). The bitstream was
+  recovered by static analysis of the unmodified DLL (rung 2: read for behaviour only, nothing
+  copied or transliterated; its quantiser thresholds are copied as constants) and checked by
+  running the same DLL under Wine through a Video for Windows `ICDecompress`/`ICCompress` host.
+  No vendor code, binary or sample is redistributed here.
 
-### Oracle acquisition constraints
+### What the vendor DLL confirmed
 
-The [MPlayer VfW documentation](https://uw714doc.xinuos.com/en/MPlayer/menc-feat-video-for-windows.html)
-lists another binary named `msulvc06.DLL` with MD5 `294bf9288f2f127bb86f00bfcc9ccdda`
-and reports Windows playback but not MPlayer decoding. The archive's historical notes also
-distinguish their modified binary from the original listed above and report an encoder crash.
-These reports do not establish that either the decoder or encoder works under Wine today.
-Start with the unmodified, checksum-identified DLL on an isolated 32-bit Windows VfW host;
-do not silently substitute a different build or modified binary.
+- Unmodified, it decodes `msud.avi` under Wine to YV12 and BGR24. The film is mode 12 at
+  480x256, 274 pictures, key frames at 0, 85 and 86. A prototype written from the specification,
+  and then `MsudVideoDecoder`, reproduce the DLL's YV12 output for all 274 pictures byte for byte.
+  The BGR24 output fixed which coded chroma plane is Cr.
+- Streams the DLL's own encoder wrote in modes 12 and 13, at 8x8, 16x16 and 480x256, key frames
+  and predicted frames, decode identically here and in the DLL. Its encoder writes predicted
+  frames only at sizes that are multiples of 8 (other sizes crash it on the first predicted frame),
+  and asks with a message box whether to continue once the system date is past 2009.
+- Streams `MsudVideoEncoder` writes (modes 12 and 13, key and predicted frames with searched
+  vectors, sizes down to 30x14) are decoded by the DLL back to the input planes exactly.
+  `MsudVideoCodecTests` pins the SHA-256 of those packet streams, and an opt-in test
+  (`MSUD_SAMPLES`) pins the hash of the DLL's decode of `msud.avi`.
 
-For each compression generation, acquire strictly lossless RGB24 vectors first: a constant
-picture, single-channel gradients, a deterministic high-entropy picture, identical consecutive
-pictures, one changed pixel and a translated rectangle. Record the encoder settings and full
-stream format, packet boundaries and key-frame flags, and compare the decoded bytes in a
-documented row order and stride. Repeat with forced key frames and then with inter-frame
-prediction enabled. Only after these vectors match should the remaining input formats and
-lossy preprocessing modes be investigated. None of these vectors has yet been captured.
+### What is not done
 
-### Observable behaviour at the supported boundary
-
-- Given an AVI video stream with `biCompression = MSUD`, when it is demuxed, then the
-  FourCC, dimensions, full BITMAPINFOHEADER and any trailing private bytes are preserved;
-  coded payloads remain opaque. Muxing those packets back into AVI must not rewrite them.
-- Given such an AVI stream remuxed into Matroska using the existing VfW mapping, when
-  demuxed again, then `V_MS/VFW/FOURCC`, the embedded `MSUD` tag, private bytes and packet
-  payloads remain identifiable. A decoder refusal must name the embedded FourCC, not just
-  the generic Matroska codec ID.
-- Given a synthetic QuickTime visual sample entry named `MSUD`, when demuxed and
-  remuxed with its whole sample description, then its entry and opaque packets survive.
-  This exercises the generic container contract only; real MSUD MOV interoperability
-  is not established by the available AVI corpus.
-- Given an MSUD stream or a request to encode MSUD, when the registry is asked for a
-  decoder or encoder, then it refuses with the FourCC and advertises neither capability.
-  No constructed opaque packet is a valid compressed-frame test vector.
-
-### Work still required
-
-Capture output from the original DLL in a controlled, licensed 32-bit VfW environment.
-Record input/output pixel format, stride, orientation, packet bytes and BGR24 frame hashes,
-including the archive's entire AVI and independently generated key/delta sequences for both
-compression methods. Recover frame headers, extradata, entropy coding, predictors, reference
-state and bounds from those observations before implementing managed code. Verify old/new
-algorithms, RGB/YUV modes, interlacing, conversion/denoising, frame seeking, empty frames and
-malformed packets independently. The writing format and vendor-readable encoder output,
-including the Viewer integration, remain unverified and unsupported.
+- Modes 5-10 (YUY2/UYVY and RGB24/RGB32 coding) and the copy modes 1-2: the DLL's encoder
+  chooses them from its `Method` registry option, so producing vectors needs the codec's
+  configuration changed; none of the public files uses them.
+- Model 1 key frames, the frequency-table coder the 0.6.0 encoder writes only with its
+  `ModelNumber` option set to 1.
+- The 0.5.x stream generation, of which no sample is known.
 
 ## Eyestream 7 (ES07) — issue #1438
 
@@ -4312,6 +4330,19 @@ Given an AVI video stream with handler and BITMAPINFOHEADER compression set to t
 Given those packets and that stream description, when remuxed into AVI, then the tag, format bytes and packet payloads remain unchanged. Given a request to decode or encode that stream, the registry must currently refuse it by its tag; it must not substitute a different codec. Synthetic bytes can test this container behavior only, never the ES07 coding syntax.
 
 Given the same AVI stream description and opaque packets, when remuxed into Matroska using the existing generic `V_MS/VFW/FOURCC` mapping, then the original BITMAPINFOHEADER (including codec-private suffix bytes), FourCC and packet payloads survive the transfer. This is a container-level contract, not evidence that a vendor decoder accepts Matroska input.
+
+### Library recovered from an early Eyeball Chat
+
+The Eyeball Chat LE 1.1 installer `ecle11.exe` (MD5 `297ffd32635be6923df93ac50b974e67`, retrieved
+from the Internet Archive's copy of the vendor site) contains `EyeStream7.dll` (MD5
+`9b685c27ae3617addc8928bf1f773cb5`, linked 31 January 2001). It is neither a VfW driver nor a
+DirectShow filter: it exports C++ classes `EyeStreamEncoder` and `EyeStreamDecoder` whose frame
+methods take the picture buffer, a quality value, a resolution enumeration (sizes from 120 up to 352
+pixels wide) and a three-by-three table of per-layer codes. Calling it needs a harness for
+Microsoft C++ member functions, which the VfW host used for other drivers does not provide, and it is
+not established that this 2001 build reads the four sample AVIs, whose packets all begin
+`00 0c a1 f6 6f 38`. The 1.21 installer's second volume could not be unpacked. Nothing from either
+installer is included.
 
 ### Unresolved requirements
 
