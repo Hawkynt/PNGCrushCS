@@ -44,12 +44,12 @@ issue quotes the recorded blocker and the route around it.
 | [Embroidery & industrial](#embroidery--industrial) | [#522](https://github.com/Hawkynt/PNGCrushCS/issues/522) | 19 | 0 | 0 | 0 | 19 |
 | [Standard & broadcast video](#standard--broadcast-video) | [#523](https://github.com/Hawkynt/PNGCrushCS/issues/523) | 0 | 31 | 13 | 0 | 44 |
 | [Game & multimedia-title video](#game--multimedia-title-video) | [#524](https://github.com/Hawkynt/PNGCrushCS/issues/524) | 0 | 29 | 168 | 0 | 197 |
-| [Legacy PC & capture-card video](#legacy-pc--capture-card-video) | [#525](https://github.com/Hawkynt/PNGCrushCS/issues/525) | 0 | 22 | 5 | 0 | 27 |
+| [Legacy PC & capture-card video](#legacy-pc--capture-card-video) | [#525](https://github.com/Hawkynt/PNGCrushCS/issues/525) | 0 | 16 | 4 | 0 | 20 |
 | [Screen-capture video](#screen-capture-video) | [#526](https://github.com/Hawkynt/PNGCrushCS/issues/526) | 0 | 3 | 0 | 0 | 3 |
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 3 | 0 | 0 | 3 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 6 | 6 | 0 | 12 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 1 | 0 | 1 |
-| **All** | | **501** | **94** | **193** | **0** | **788** |
+| **All** | | **501** | **88** | **192** | **0** | **781** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -887,30 +887,23 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | --- | --- | --- | --- | --- | --- | --- |
 | Shockwave Flash video streams (SWF) | Container | `.swf` | demux + mux | partial — demux/mux done and FFmpeg-verified for VP6/MJPEG; Sorenson Spark and JPEG3-alpha decode disagree with FFmpeg | medium | [#1420](https://github.com/Hawkynt/PNGCrushCS/issues/1420) |
 | AJPG camera Motion JPEG | Codec | `AJPG` | decode + encode | partial | low | [#1423](https://github.com/Hawkynt/PNGCrushCS/issues/1423) |
-| Aware Motion Wavelets (MWV1) | Codec | `MWV1` | decode + encode | missing | low | [#1427](https://github.com/Hawkynt/PNGCrushCS/issues/1427) |
+| Aware Motion Wavelets (MWV1) | Codec | `MWV1` | decode + encode | partial | low | [#1427](https://github.com/Hawkynt/PNGCrushCS/issues/1427) |
 | Caimans Video Codec for GBA | Codec | `Caimans` | decode + encode | missing | low | [#1429](https://github.com/Hawkynt/PNGCrushCS/issues/1429) |
 | DPS Perception (CFCC) | Codec | `CFCC` | decode + encode | missing | low | [#1433](https://github.com/Hawkynt/PNGCrushCS/issues/1433) |
 | Euclid Video | Codec | unknown (name: `Euclid`) | decode + encode | blocked: no verified packet syntax, tag or oracle | low | [#1437](https://github.com/Hawkynt/PNGCrushCS/issues/1437) |
 | Eyestream 7 (ES07) | Codec | `ES07` | decode + encode | missing | low | [#1438](https://github.com/Hawkynt/PNGCrushCS/issues/1438) |
-| ImagePower Motion JPEG 2000 (IPJ2) | Codec | `IPJ2` | decode + encode | partial | low | [#1442](https://github.com/Hawkynt/PNGCrushCS/issues/1442) |
-| LEAD MCMW wavelet (LCW2) | Codec | `LCW2` | decode + encode | missing | low | [#1451](https://github.com/Hawkynt/PNGCrushCS/issues/1451) |
 | Matrox MPEG-2 I-frame-only elementary (MMIF) | Codec | `MMIF` | decode + encode | missing | low | [#1454](https://github.com/Hawkynt/PNGCrushCS/issues/1454) |
 | Motion Pixels Video | Codec | `.mvi`, `.avi` | decode + encode | partial | low | [#1467](https://github.com/Hawkynt/PNGCrushCS/issues/1467) |
-| MSU Lossless Video Codec | Codec | `MSUD` | decode + encode | missing | low | [#1469](https://github.com/Hawkynt/PNGCrushCS/issues/1469) |
-| Pegasus Motion Wavelet 2000 (PVW2) | Codec | `PVW2` | decode + encode | missing | low | [#1479](https://github.com/Hawkynt/PNGCrushCS/issues/1479) |
+| MSU Lossless Video Codec | Codec | `MSUD` | decode + encode | partial | low | [#1469](https://github.com/Hawkynt/PNGCrushCS/issues/1469) |
+| Pegasus Motion Wavelet 2000 (PVW2) | Codec | `PVW2` | decode + encode | partial | low | [#1479](https://github.com/Hawkynt/PNGCrushCS/issues/1479) |
 | Radius Studio Video (PGVV) | Codec | `PGVV` | decode + encode | partial; vendor verification and variants pending | low | [#1482](https://github.com/Hawkynt/PNGCrushCS/issues/1482) |
 | Softimage AVI Reference Codec (SIRF) | Codec | `SIRF` | decode + encode | missing | low | [#1490](https://github.com/Hawkynt/PNGCrushCS/issues/1490) |
 | Strathclyde Compression Transform (SCT4) | Codec | `SCT4` | decode + encode | missing | low | [#1491](https://github.com/Hawkynt/PNGCrushCS/issues/1491) |
 | VDOWave (VDOM/VDOW) | Codec | `VDOM`, `VDOW` | decode + encode | missing | low | [#1495](https://github.com/Hawkynt/PNGCrushCS/issues/1495) |
 | VGM Video / VideoGramPiX (VGMV, VTLP, VGPX) | Codec | `VGMV`, `VTLP`, `VGPX` | decode + encode | missing | low | [#1497](https://github.com/Hawkynt/PNGCrushCS/issues/1497) |
 | Vianet LSVX / LSVM | Codec | `LSVX`, `LSVM` | decode + encode | missing | low | [#1498](https://github.com/Hawkynt/PNGCrushCS/issues/1498) |
-| ViVD | Codec | `ViVD` | decode + encode | partial | low | [#1501](https://github.com/Hawkynt/PNGCrushCS/issues/1501) |
-| VSS Codec Light (VSSV) | Codec | `VSSV` | decode + encode | missing | low | [#1503](https://github.com/Hawkynt/PNGCrushCS/issues/1503) |
-| VSS Wavelet Video Codec (VSSW) | Codec | `VSSW` | decode + encode | missing | low | [#1504](https://github.com/Hawkynt/PNGCrushCS/issues/1504) |
-| Winnov WINX | Codec | `WINX` | decode + encode | missing | low | [#1506](https://github.com/Hawkynt/PNGCrushCS/issues/1506) |
 | Panasonic WJ-RT416 DVR (RT4) | Container | `.rt4` | native demux (read-only) | partial: elementary-stream recovery only | low | [#1478](https://github.com/Hawkynt/PNGCrushCS/issues/1478) |
 | Silicon Graphics Movie (MV) | Container | `.mv`, `.mov` | demux + mux | partial | low | [#1489](https://github.com/Hawkynt/PNGCrushCS/issues/1489) |
-| VGM / XVD (VideoGram) | Container | `.vgm`, `.vg2`, `.xvd` | demux + mux | partial: documented demux, oracle/index unverified | low | [#1496](https://github.com/Hawkynt/PNGCrushCS/issues/1496) |
 | Vodei multimedia container | Container | `.avi` | demux + mux | missing | low | [#1502](https://github.com/Hawkynt/PNGCrushCS/issues/1502) |
 
 ## Screen-capture video
