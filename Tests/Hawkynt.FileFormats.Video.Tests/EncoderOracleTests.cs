@@ -2401,6 +2401,42 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  /// <summary>
+  /// Chinese AVS (JiZhun) from this package's encoder, as a raw stream, in AVI under <c>CAVS</c> and in
+  /// a transport stream as stream type 0x42: FFmpeg's <c>cavs</c> decoder must hand back exactly the
+  /// pictures this package's decoder does, sample for sample, odd sizes included.
+  /// </summary>
+  [TestCase(96, 64, 26)]
+  [TestCase(50, 38, 14)]
+  [Category("ExternalTool")]
+  public void CavsEncoderOutputDecodesInFFmpegExactlyAsHere(int width, int height, int count) {
+    FFmpegOracle.RequireAvailable();
+    var stream = FileFormat.Codecs.Cavs.Tests.CavsVideoCodecTests._Stream(width, height);
+    var (packets, _) = FileFormat.Codecs.Cavs.Tests.CavsVideoCodecTests._Encode(width, height, count);
+    var expected = FileFormat.Codecs.Cavs.Tests.CavsVideoCodecTests
+      ._DecodeAll(FileFormat.Codecs.CavsVideoDecoder.Create(stream), packets, swallow: false)
+      .SelectMany(FileFormat.Codecs.Cavs.Tests.CavsVideoCodecTests._Planes)
+      .ToArray();
+    var described = FileFormat.Codecs.CavsVideoEncoder.Create(FileFormat.Codecs.Cavs.Tests.CavsVideoCodecTests._Stream(width, height, new(1, 25), new(25, 1))).DescribeStream();
+    var timed = packets.Select(static (p, i) => p with { PresentationTimestamp = 90_000 + i * 3600L, DecodeTimestamp = 90_000 + i * 3600L }).ToList();
+
+    foreach (var (extension, file) in new[] {
+      (".cavs", VideoIO.Mux<FileFormat.CavsVideo.CavsVideoWriter>([described], packets)),
+      (".avi", VideoIO.Mux<AviWriter>([described], packets)),
+      (".ts", VideoIO.Mux<FileFormat.MpegTs.TransportStreamWriter>([FileFormat.Codecs.Cavs.Tests.CavsVideoCodecTests._Stream(width, height, new(1, 90_000))], timed)),
+    }) {
+      var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + extension);
+      try {
+        File.WriteAllBytes(path, file);
+        var (decoded, output, pictures) = FFmpegOracle.TryDecodeUnscaled(path, "yuv420p");
+        Assert.That(decoded, Is.True, $"{extension}: {output}");
+        Assert.That(pictures, Is.EqualTo(expected), extension);
+      } finally {
+        File.Delete(path);
+      }
+    }
+  }
+
   [Test]
   [Category("ExternalTool")]
   public void CreatureShockAvsIntraPicturesMatchFFmpegExactly() {
@@ -5664,6 +5700,7 @@ public sealed class EncoderOracleTests {
   /// </remarks>
   private static readonly (string Codec, string Extension)[] _ElementaryStreams = [
     ("H261", ".h261"),
+    ("CAVS", ".cavs"),
     ("H263", ".h263"),
     ("h263", ".h263"),
   ];
