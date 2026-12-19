@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using FileFormat.CameraRaw;
+using FileFormat.CameraRaw.Tests;
+using Hawkynt.FileFormats.Images.Tests;
 using FileFormat.Core;
 using Hawkynt.FileFormats.Images;
 
@@ -93,5 +95,60 @@ public sealed class GprTests {
     Assert.Throws<InvalidDataException>(() => GprFile.FromSpan([0xff, 0xd8, 0xff, 0xe0]));
     Assert.Throws<InvalidDataException>(() => GprFile.FromSpan([137, 80, 78, 71, 13, 10, 26, 10]));
     Assert.Throws<InvalidDataException>(() => GprFile.FromSpan([66, 77, 0, 0, 0, 0]));
+  }
+
+  [Test]
+  [Category("Conformance")]
+  public void RealGprCorpus_MatchesRawSpeed() {
+    var paths = LibRawOracle.CorpusFiles(".gpr").ToArray();
+    if (paths.Length == 0)
+      Assert.Ignore("No GPR files in CAMERA_RAW_CORPUS.");
+
+    var compared = 0;
+    var failures = new List<string>();
+    foreach (var path in paths) {
+      var sensor = GprFile.FromSpan(File.ReadAllBytes(path)).Sensor;
+      var oracle = RawSpeedOracle.Unprocessed(path);
+      if (oracle == null)
+        continue;
+      if (LibRawOracle.FirstDifference(sensor, oracle.Value) is { } difference)
+        failures.Add($"{Path.GetFileName(path)}: {difference}");
+      TestContext.Out.WriteLine($"compared {Path.GetFileName(path)}");
+      ++compared;
+    }
+
+    Assert.That(failures, Is.Empty);
+
+    if (compared == 0)
+      Assert.Inconclusive("RawSpeed decoded none of the GPR files.");
+  }
+
+  [Test]
+  [Category("Conformance")]
+  public void WrittenGpr_IsDecodedIdenticallyByRawSpeed() {
+    // A smooth gradient with texture, written through our encoder, must read back the same through an
+    // independent VC-5 decoder as through ours: that is what makes the writer's output a GPR.
+    const int width = 96, height = 64;
+    var samples = new ushort[width * height];
+    for (var y = 0; y < height; ++y)
+      for (var x = 0; x < width; ++x)
+        samples[y * width + x] = (ushort)(64 + x * 30 + y * 17 + ((x * 7 + y * 13) % 23) * 5);
+    var sensor = new CameraRawSensor {
+      Width = width, Height = height, Samples = samples, BitsPerSample = 12, WhiteLevel = 4095,
+      CfaWidth = 2, CfaHeight = 2, CfaPattern = [0, 1, 1, 2], BlackLevels = [64],
+    };
+    var directory = Path.Combine(Path.GetTempPath(), "gpr-writer-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(directory);
+    try {
+      var path = Path.Combine(directory, "written.gpr");
+      File.WriteAllBytes(path, GprFile.ToBytes(GprFile.FromSensor(sensor, "HERO5 Black")));
+      var ours = GprFile.FromSpan(File.ReadAllBytes(path)).Sensor;
+      var theirs = RawSpeedOracle.Unprocessed(path);
+      if (theirs == null)
+        Assert.Inconclusive("RawSpeed did not decode the written GPR.");
+      Assert.That(LibRawOracle.FirstDifference(ours, theirs!.Value), Is.Null, RawSpeedOracle.LastReport);
+    } finally {
+      try { Directory.Delete(directory, recursive: true); } catch { /* best effort */ }
+    }
   }
 }

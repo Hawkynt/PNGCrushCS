@@ -77,9 +77,21 @@ primitives rather than duplicating their codebook or filters.
 
 Normative: [ST 2073-1:2017](https://pub.smpte.org/doc/st2073-1/20170405-pub/st2073-1-2017.pdf),
 [ST 2073-3:2015](https://pub.smpte.org/doc/st2073-3/20150102-pub/st2073-3-2015.pdf);
-Part 2 is the RP conformance specification. Real camera samples and external
-gpr_tools are the required interoperability oracle, not the legacy CFHD
-video packet format. Until independently verified, no external writer oracle
-is claimed. Non-identity custom component transforms, other CFA patterns,
-multi-layer VC-5 and full preservation of arbitrary EXIF/XMP/ICC blocks are
-outside the initial implementation and must not be represented as verified.
+Part 2 is the RP conformance specification. GoPro's gpr_tools are not built or run here.
+
+Reconstruction stores every band as a 16-bit coefficient and clamps the final band to 0..16383
+before the Bayer transform, as RawSpeed does; without the clamp one sample of the FUSION back
+camera's file landed one log step away.
+
+## Verification
+
+The interoperability oracle is RawSpeed's `rstest -d` (LGPL, run and never linked); LibRaw refuses
+Compression 9 unless built with GoPro's SDK. All 17 GPR files of the raw.pixls.us corpus (HERO5 to
+HERO11 Black and FUSION front/back) decode sample for sample identically to RawSpeed
+(`GprTests.RealGprCorpus_MatchesRawSpeed`, run with `CAMERA_RAW_CORPUS`). A GPR written by our
+encoder is decoded by RawSpeed to exactly the samples our decoder reads
+(`GprTests.WrittenGpr_IsDecodedIdenticallyByRawSpeed`); written files carry Make `GoPro`, which
+RawSpeed needs to identify a DNG, and repeat the prescale tag per channel, where RawSpeed files it.
+
+Not supported: non-identity component transforms, other CFA patterns, multi-layer VC-5 and full
+preservation of arbitrary EXIF/XMP/ICC blocks.
