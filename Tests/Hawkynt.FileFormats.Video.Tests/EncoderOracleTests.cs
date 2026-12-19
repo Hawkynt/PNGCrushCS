@@ -5788,6 +5788,8 @@ public sealed class EncoderOracleTests {
   private static readonly (string Format, string Extension, FilesMuxer Mux)[] _ManifestContainers = [
     ("Hls", ".m3u8", static (name, streams, packets) => VideoIO.MuxFiles<HlsWriter>(name, streams, packets)),
     ("Dash", ".mpd", static (name, streams, packets) => VideoIO.MuxFiles<DashWriter>(name, streams, packets)),
+    // An IMF package: the CPL, its packing list, ASSETMAP.xml and the MXF track file FFmpeg plays it from.
+    ("Imf", ".xml", static (name, streams, packets) => VideoIO.MuxFiles<FileFormat.Imf.ImfWriter>(name, streams, packets)),
   ];
 
   /// <summary>The containers tried, with the extension FFmpeg dispatches on.</summary>
@@ -5887,6 +5889,10 @@ public sealed class EncoderOracleTests {
     ("Sdr2", ".sdr2", null, static (streams, packets) => VideoIO.Mux<FileFormat.Sdr2.Sdr2Writer>(streams, packets)),
     // XMV carries WMV2 alone, and the four-byte extension header it needs comes with an encoded stream.
     ("Xmv", ".xmv", "xmv", static (streams, packets) => VideoIO.Mux<FileFormat.Xmv.XmvWriter>(streams, packets)),
+    ("Gxf", ".gxf", "gxf", static (streams, packets) => VideoIO.Mux<FileFormat.Gxf.GxfWriter>(streams, packets)),
+    ("Lxf", ".lxf", "lxf", static (streams, packets) => VideoIO.Mux<FileFormat.Lxf.LxfWriter>(streams, packets)),
+    ("Nut", ".nut", "nut", static (streams, packets) => VideoIO.Mux<FileFormat.Nut.NutWriter>(streams, packets)),
+    ("Mj2", ".mj2", null, static (streams, packets) => VideoIO.Mux<FileFormat.Mj2.Mj2Writer>(streams, packets)),
   ];
 
   /// <summary>
