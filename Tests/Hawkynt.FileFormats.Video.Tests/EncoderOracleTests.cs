@@ -3143,7 +3143,7 @@ public sealed class EncoderOracleTests {
   }
 
   /// <summary>The oracles this fixture knows how to run.</summary>
-  private static readonly ConformanceOracle[] _Runnable = [ConformanceOracle.FFmpeg, ConformanceOracle.VidvoxHap, ConformanceOracle.Librempeg, ConformanceOracle.MotionCam, ConformanceOracle.NaGameTool, ConformanceOracle.ScummVm];
+  private static readonly ConformanceOracle[] _Runnable = [ConformanceOracle.FFmpeg, ConformanceOracle.VidvoxHap, ConformanceOracle.Librempeg, ConformanceOracle.MotionCam, ConformanceOracle.NaGameTool, ConformanceOracle.ScummVm, ConformanceOracle.VendorCodec];
 
   [TestCase(NuvCompression.Raw)]
   [TestCase(NuvCompression.RtJpeg)]
@@ -4685,6 +4685,27 @@ public sealed class EncoderOracleTests {
       case ConformanceOracle.NaGameTool:
         NaGameToolOracle.VerifyEncoder(codecName);
         return;
+
+      case ConformanceOracle.VendorCodec:
+        // The vendor drivers run only under Wine with binaries that are never committed; what they
+        // produced for a pinned packet of each encoder is checked here.
+        switch (codecName) {
+          case var name when name == VsswVideoEncoder.CodecName:
+            new FileFormat.Codecs.Tests.VsswVideoCodecTests().TheFixedVectorMatchesTheVendorDriversDecode();
+            return;
+          case var name when name == VssvVideoEncoder.CodecName:
+            FileFormat.Codecs.Tests.VssvVideoCodecTests.VerifyWithVendorCapture();
+            return;
+          case var name when name == Pvw2VideoEncoder.CodecName:
+            new FileFormat.Codecs.Tests.Pvw2VideoCodecTests().TheCommittedVectorDecodesAsTheVendorDriverDecodesIt();
+            return;
+          case var name when name == MotionWaveletsVideoEncoder.CodecName:
+            new FileFormat.Codecs.Tests.MotionWaveletsVideoEncoderTests().GivenTheCommittedVectorTheEncoderReproducesItAndTheDecoderMatchesTheVendorDigest();
+            return;
+          default:
+            Assert.Fail($"{codecName} claims the vendor codec, but no capture of the vendor's output is pinned for it.");
+            return;
+        }
 
       case ConformanceOracle.ScummVm:
         Assert.That(codecName, Is.EqualTo(FileFormat.Codecs.ImdVideoEncoder.CodecName),

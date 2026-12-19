@@ -147,10 +147,21 @@ public sealed class VssvVideoCodecTests {
     }
   }
 
-  [TestCase(8, "A52F2B484CE59EC0A4122A3D51385A060B9AA10EDB70EDBACCF9CDDAF0EA9B59",
-    "FC12535A7793A3AD5F064E8802635E89E6DC2C3CBA3A16F36A505E95218AC869")]
-  [TestCase(16, "AFB8C19750BC987140B74783C7B7128EE20CA43A69B8C9C9C0127BC71BD5DC59",
-    "E3F3BBF82A56AA7E92E132C70470DFFA32B9193BA29E1093C426C04F165E9155")]
+  /// <summary>The pinned vectors: quantiser, stream digest, digest of the vendor driver's pictures.</summary>
+  internal static readonly object[][] VendorVectors = [
+    [8, "A52F2B484CE59EC0A4122A3D51385A060B9AA10EDB70EDBACCF9CDDAF0EA9B59",
+      "FC12535A7793A3AD5F064E8802635E89E6DC2C3CBA3A16F36A505E95218AC869"],
+    [16, "AFB8C19750BC987140B74783C7B7128EE20CA43A69B8C9C9C0127BC71BD5DC59",
+      "E3F3BBF82A56AA7E92E132C70470DFFA32B9193BA29E1093C426C04F165E9155"],
+  ];
+
+  /// <summary>Runs every pinned vector; the encoder oracle fixture calls this for the vendor-codec claim.</summary>
+  internal static void VerifyWithVendorCapture() {
+    foreach (var vector in VendorVectors)
+      new VssvVideoCodecTests().SyntheticStreamDecodesLikeTheVendorDriver((int)vector[0], (string)vector[1], (string)vector[2]);
+  }
+
+  [TestCaseSource(nameof(VendorVectors))]
   [Category("Unit")]
   public void SyntheticStreamDecodesLikeTheVendorDriver(int quantiser, string expectedStream, string expectedPictures) {
     var encoder = VssvVideoEncoder.Create(_Requested(_WIDTH, _HEIGHT), quantiser);
