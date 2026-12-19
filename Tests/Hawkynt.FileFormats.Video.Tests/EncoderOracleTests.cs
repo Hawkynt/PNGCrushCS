@@ -5647,6 +5647,7 @@ public sealed class EncoderOracleTests {
     ("Sdr2", ".sdr2", null, static (streams, packets) => VideoIO.Mux<FileFormat.Sdr2.Sdr2Writer>(streams, packets)),
     // XMV carries WMV2 alone, and the four-byte extension header it needs comes with an encoded stream.
     ("Xmv", ".xmv", "xmv", static (streams, packets) => VideoIO.Mux<FileFormat.Xmv.XmvWriter>(streams, packets)),
+    ("Gxf", ".gxf", "gxf", static (streams, packets) => VideoIO.Mux<FileFormat.Gxf.GxfWriter>(streams, packets)),
   ];
 
   /// <summary>
