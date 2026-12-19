@@ -5774,9 +5774,10 @@ A logical packet identifies one visible picture by its frame ordinal and referen
 
 ## Radius Studio Video (PGVV)
 
-- Sourcing rung 2: the [MultimediaWiki format notes](https://wiki.multimedia.cx/index.php/Radius_Studio_Video) and older/refactored AGPL-3.0 NihAV decoders were consulted as behavioral evidence. No external implementation code was copied; the implementation uses the repository's JPEG primitives.
-- A public [sample archive](https://samples.ffmpeg.org/V-codecs/PGVV-RadiusStudio/) exists. Neither the sample nor the vendor component was executable in the available environment. No independent pixel comparisons, throughput measurements or vendor encoder interoperability are claimed.
-- The [format specification](Codecs/RadiusStudio/FORMAT.md) records the unresolved quantization selector discrepancy, field framing assumptions, and the progressive-only writer profile. Constructed packet, container and Viewer tests cover the supported paths but do not substitute for external measurements.
+- Sourcing rung 2: the [MultimediaWiki format notes](https://wiki.multimedia.cx/index.php/Radius_Studio_Video) and older/refactored AGPL-3.0 NihAV decoders were consulted as behavioral evidence, and the i386 slice of Glenn Anderson's [RadiusVVTranscoder 1.0.1](https://samples.ffmpeg.org/V-codecs/PGVV-RadiusStudio/RadiusVVTranscoder101.zip) (PGVV to Motion JPEG B) was read statically. No external implementation code was copied; the implementation uses the repository's JPEG primitives.
+- The transcoder settles the quantisation selector: both chroma components use the Annex K chrominance table, as this decoder does (upstream NihAV dequantises chroma with the luma table).
+- Pixel check: all 455 pictures of the public airfone.mov, rewrapped as baseline JPEG the way the transcoder rewraps them and decoded by libjpeg-turbo 3.2.1 (`djpeg -dct int`), match this decoder's RGB24 output byte for byte; written packets checked the same way also match. The Radius vendor component itself was not run or examined (it sits in a StuffIt method-13 resource fork that could not be unpacked here), so vendor acceptance of written packets and real interlaced files remain unverified.
+- The [format specification](Codecs/RadiusStudio/FORMAT.md) records the field framing and the progressive-only writer profile.
 
 ### LVF surveillance recording
 
