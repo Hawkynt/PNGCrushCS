@@ -310,13 +310,23 @@ public sealed class WinxVideoCodecTests {
   /// the vendor DLL; the hash is of the DLL's YUY2 output for all pictures in order. This package's
   /// decoder must land on the same samples.
   /// </summary>
-  [Test]
+  internal static readonly object[][] VendorVectors = [
+    [8, 8, 2, "d49db2a30b550a93cfbaa9a6de445ce1c0581abba11d1aed74b4d1ad69102964", false],
+    [24, 40, 3, "a815362d200e305c3f2675689a58f2ef0a08e7ed4cccc0bea91e1c507b47a539", false],
+    [160, 120, 35, "d18d89734c5266be4dfa6e2bb7b65480101b8fe33e493e0f223a4e806cf3a7d1", false],
+    [1280, 1024, 2, "fad6085c8580d549a13f5b7295ddc18d09e5157465605e0d8d9668d761290da2", false],
+    [64, 32, 4, "421a8f6102e622269a2798f4d7b4cc8b51d69943cda670f86a98b909d029b997", true],
+  ];
+
+  /// <summary>Runs every captured vector; the encoder oracle fixture calls this for the vendor-codec claim.</summary>
+  internal static void VerifyWithVendorCapture() {
+    foreach (var vector in VendorVectors)
+      new WinxVideoCodecTests().TheVendorDecoderReadsTheEncodersPacketsAsThisDecoderDoes(
+        (int)vector[0], (int)vector[1], (int)vector[2], (string)vector[3], (bool)vector[4]);
+  }
+
+  [TestCaseSource(nameof(VendorVectors))]
   [Category("Conformance")]
-  [TestCase(8, 8, 2, "d49db2a30b550a93cfbaa9a6de445ce1c0581abba11d1aed74b4d1ad69102964")]
-  [TestCase(24, 40, 3, "a815362d200e305c3f2675689a58f2ef0a08e7ed4cccc0bea91e1c507b47a539")]
-  [TestCase(160, 120, 35, "d18d89734c5266be4dfa6e2bb7b65480101b8fe33e493e0f223a4e806cf3a7d1")]
-  [TestCase(1280, 1024, 2, "fad6085c8580d549a13f5b7295ddc18d09e5157465605e0d8d9668d761290da2")]
-  [TestCase(64, 32, 4, "421a8f6102e622269a2798f4d7b4cc8b51d69943cda670f86a98b909d029b997", true)]
   public void TheVendorDecoderReadsTheEncodersPacketsAsThisDecoderDoes(int width, int height, int count, string expected, bool coarse = false) {
     var encoder = WinxVideoEncoder.Create(_Stream(width, height));
     var decoder = WinxVideoDecoder.Create(encoder.DescribeStream());

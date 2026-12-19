@@ -224,6 +224,23 @@ public sealed class MsudVideoCodecTests {
     yield return new TestCaseData(64, 32, 13, 8, "2a2ab90165b3df82994e3cc7f1c83cdbab6267ec9aa6d106555a0aeb0f36231f").SetName("VendorDecodesMode13_64x32");
   }
 
+  /// <summary>
+  /// Runs every captured vector for the encoder oracle fixture: the packets must be the ones the vendor
+  /// decoder was shown, and since it decoded them back to the input planes, this decoder must too.
+  /// </summary>
+  internal static void VerifyWithVendorCapture() {
+    foreach (var vector in VendorDecodedStreams()) {
+      var (width, height, mode, count, sha256) = ((int)vector.Arguments[0]!, (int)vector.Arguments[1]!, (int)vector.Arguments[2]!, (int)vector.Arguments[3]!, (string)vector.Arguments[4]!);
+      new MsudVideoCodecTests().WhatTheEncoderWritesIsWhatTheVendorDecoderWasShown(width, height, mode, count, sha256);
+      var (stream, packets, pictures) = _Encode(width, height, count, mode);
+      var decoder = MsudVideoDecoder.Create(stream);
+      for (var i = 0; i < packets.Count; ++i) {
+        Assert.That(decoder.TryDecode(packets[i], out var decoded), Is.True, $"{width}x{height} mode {mode}, picture {i}");
+        Assert.That(decoded.PixelData, Is.EqualTo(pictures[i].PixelData), $"{width}x{height} mode {mode}, picture {i}");
+      }
+    }
+  }
+
   [TestCaseSource(nameof(VendorDecodedStreams))]
   [Category("Conformance")]
   public void WhatTheEncoderWritesIsWhatTheVendorDecoderWasShown(int width, int height, int mode, int count, string sha256) {

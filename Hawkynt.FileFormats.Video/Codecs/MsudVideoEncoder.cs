@@ -21,7 +21,7 @@ namespace FileFormat.Codecs;
 /// Predicted frames need a width and height that are multiples of 8; at other (even) sizes every
 /// picture is a key frame.
 /// </remarks>
-[VerifiedBy(ConformanceOracle.None)]
+[VerifiedBy(ConformanceOracle.VendorCodec)]
 public sealed class MsudVideoEncoder : IVideoCodecEncoder<MsudVideoEncoder> {
 
   private const int _KEY_FRAME_INTERVAL = 30;

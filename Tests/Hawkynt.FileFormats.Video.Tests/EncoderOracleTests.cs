@@ -4704,6 +4704,12 @@ public sealed class EncoderOracleTests {
           case var name when name == Pvw2VideoEncoder.CodecName:
             new FileFormat.Codecs.Tests.Pvw2VideoCodecTests().TheCommittedVectorDecodesAsTheVendorDriverDecodesIt();
             return;
+          case var name when name == WinxVideoEncoder.CodecName:
+            Codecs.Winx.WinxVideoCodecTests.VerifyWithVendorCapture();
+            return;
+          case var name when name == MsudVideoEncoder.CodecName:
+            FileFormat.Codecs.Tests.MsudVideoCodecTests.VerifyWithVendorCapture();
+            return;
           case var name when name == MotionWaveletsVideoEncoder.CodecName:
             new FileFormat.Codecs.Tests.MotionWaveletsVideoEncoderTests().GivenTheCommittedVectorTheEncoderReproducesItAndTheDecoderMatchesTheVendorDigest();
             return;

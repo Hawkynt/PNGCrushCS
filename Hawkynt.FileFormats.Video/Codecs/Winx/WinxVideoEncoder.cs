@@ -35,7 +35,7 @@ namespace FileFormat.Codecs;
 /// picture wider than 1280 or taller than 1024 — the vendor's decoder refuses those as a bad size,
 /// so nothing could play them back — and a frame whose geometry differs from the stream's.
 /// </remarks>
-[VerifiedBy(ConformanceOracle.None)]
+[VerifiedBy(ConformanceOracle.VendorCodec)]
 public sealed class WinxVideoEncoder : IVideoCodecEncoder<WinxVideoEncoder> {
 
   /// <summary>A key frame is written first and then every this many pictures.</summary>
