@@ -99,6 +99,46 @@ public sealed class EncoderOracleTests {
   }
 
 
+  /// <summary>
+  /// APV, every RFC 9924 profile: FFmpeg's <c>apv</c> decoder reads the MP4 and the raw <c>.apv</c>
+  /// file the encoder and muxers write to exactly the planes this package's decoder reconstructs.
+  /// </summary>
+  [Test]
+  [Category("ExternalTool")]
+  public void ApvWriterIsDecodedByFFmpegToTheSamePlanes(
+    [Values(0, 2, 3, 4)] int chroma, [Values(10, 12)] int depth, [Values(".mp4", ".apv")] string extension) {
+    if (chroma == 0 && depth == 12)
+      Assert.Ignore("No RFC 9924 profile codes 4:0:0 at twelve bits.");
+
+    FFmpegOracle.RequireAvailable();
+    const int width = 72, height = 40, count = 2;
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("apv1"),
+      Width = width, Height = height, TimeBase = new(1, 25), FrameRate = new(25, 1),
+    };
+    var encoder = ApvVideoEncoder.Create(stream, new(chroma, depth, Qp: 20, TileWidthInMbs: 2, TileHeightInMbs: 1));
+    var packets = new List<CodedPacket>();
+    var expected = new List<byte>();
+    for (var n = 0; n < count; ++n) {
+      var unit = encoder.EncodeAccessUnit(FileFormat.Codecs.Apv.Tests.ApvFixtures.Picture(width, height, chroma, depth, n));
+      packets.Add(new(0, unit, n, n, 1, true));
+      expected.AddRange(ApvVideoDecoder.DecodePrimary(unit, out _).ToPlanarLittleEndian());
+    }
+
+    var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + extension);
+    try {
+      File.WriteAllBytes(path, extension == ".mp4"
+        ? VideoIO.Mux<Mp4Writer>([encoder.DescribeStream()], packets)
+        : VideoIO.Mux<FileFormat.ApvVideo.ApvVideoWriter>([encoder.DescribeStream()], packets));
+      var (decoded, detail, pictures) = FFmpegOracle.TryDecodePicturesAs(
+        path, width, height, count, FileFormat.Codecs.Apv.Tests.ApvFixtures.FFmpegPixelFormat(chroma, depth), expected.Count / count);
+      Assert.That(decoded, Is.True, detail);
+      Assert.That(pictures, Is.EqualTo(expected.ToArray()));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
   [Test]
   public void DwarfCmvWriterHasExpectedWireLayout() {
     // Specification check, not an external-tool claim: independently read the length prefix and zlib payload.

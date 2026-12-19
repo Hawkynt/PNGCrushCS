@@ -75,6 +75,16 @@
     </None>
   </ItemGroup>
 
+  <!-- APV streams: FFmpeg's two FATE apv/ samples, OpenAPV's conformance stream qp_F (BSD-3-Clause)
+       and small synthetic streams OpenAPV's oapv_app_enc wrote for every profile, each with FFmpeg's
+       per-frame checksums of decoding it. See ApvFixtures. -->
+  <ItemGroup>
+    <None Include="Codecs\Apv\Fixtures\*">
+      <Link>Fixtures\Apv\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- Two single DV frames ffmpeg's own encoder wrote, so the decoder can be checked against a
        reference bitstream rather than only against streams built here. A DV frame is a fixed
        120000 or 240000 bytes whatever it contains, so these are one picture each and not a clip. -->
