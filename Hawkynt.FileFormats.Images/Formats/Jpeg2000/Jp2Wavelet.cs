@@ -87,7 +87,12 @@ internal static class Jp2Wavelet {
 
     var lowStart = parity;
     var highStart = 1 - parity;
-    if (lowCount == 0 && highCount == 0)
+    // A line of one sample is not filtered (F.3.7: the sample passes through), and neither is it
+    // scaled: OpenJPEG's opj_v8dwt_decode returns before its scaling step for exactly these lines,
+    // and its high-band scale of 2/K, which this one shares, already carries the halving F.3.7
+    // gives a lone odd sample. Scaling it by K anyway put the wrong value into every column or row
+    // a tile or resolution boundary cut down to one sample.
+    if (lowCount + highCount <= 1)
       return;
 
     for (var i = 0; i < lowCount; ++i)
@@ -107,7 +112,8 @@ internal static class Jp2Wavelet {
 
     var lowStart = parity;
     var highStart = 1 - parity;
-    if (lowCount == 0 && highCount == 0)
+    // The mirror of the synthesis: a one-sample line passes through unscaled.
+    if (lowCount + highCount <= 1)
       return;
 
     _Lift97(signal, highStart, highCount, lowStart, lowCount, _ALPHA);

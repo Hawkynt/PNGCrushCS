@@ -13,7 +13,7 @@ namespace FileFormat.Avif;
 /// file missing <c>av1C</c> is not AVIF, whatever its extension says, and no other reader will open
 /// it.
 /// </remarks>
-public static class AvifWriter {
+public static partial class AvifWriter {
 
   private const uint _PRIMARY_ITEM_ID = 1;
 
@@ -21,6 +21,9 @@ public static class AvifWriter {
     ArgumentNullException.ThrowIfNull(file);
     if (file.Width <= 0 || file.Height <= 0)
       throw new ArgumentException("AVIF: the picture must have a positive size.", nameof(file));
+
+    if (file.Frames?.Count is > 0)
+      return _ToSequenceBytes(file.Frames);
 
     if (file.HasAlpha)
       throw new NotSupportedException(
