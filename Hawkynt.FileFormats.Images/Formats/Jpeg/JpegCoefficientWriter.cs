@@ -11,7 +11,158 @@ internal static class JpegCoefficientWriter {
   /// <summary>Writes a complete JPEG file from coefficients.</summary>
   public static byte[] Write(JpegImage image, JpegMode mode, bool optimizeHuffman, bool stripMetadata) {
     using var stream = new MemoryStream();
+    _WritePreamble(stream, image, stripMetadata);
 
+    // Determine SOF marker
+    var sofMarker = mode == JpegMode.Progressive ? JpegMarker.SOF2 : JpegMarker.SOF0;
+    JpegMarkerWriter.WriteSof(stream, sofMarker, image.Frame);
+
+    if (mode == JpegMode.Progressive)
+      _WriteProgressive(stream, image, optimizeHuffman);
+    else
+      _WriteBaseline(stream, image, optimizeHuffman);
+
+    JpegMarkerWriter.WriteEoi(stream);
+    return stream.ToArray();
+  }
+
+  /// <summary>Writes a complete arithmetic-coded JPEG from coefficients: SOF9, or SOF10 when <paramref name="progressive"/>.</summary>
+  /// <remarks>
+  /// The scans are those the Huffman writer would write — one interleaved scan, or the progressive
+  /// script — with the luma tables numbered 0 and the chroma ones 1, each preceded by the DAC
+  /// segment libjpeg writes for it. The coefficients are the image's own, so a Huffman file
+  /// transcoded to this decodes to the very same picture.
+  /// </remarks>
+  public static byte[] WriteArithmetic(JpegImage image, bool progressive, bool stripMetadata) {
+    using var stream = new MemoryStream();
+    _WritePreamble(stream, image, stripMetadata);
+
+    var source = image.Frame;
+    var frame = new JpegFrameHeader {
+      Precision = source.Precision,
+      Width = source.Width,
+      Height = source.Height,
+      Components = source.Components,
+      IsProgressive = progressive,
+      SofMarker = progressive ? JpegMarker.SOF10 : JpegMarker.SOF9,
+    };
+    JpegMarkerWriter.WriteSof(stream, frame.SofMarker, frame);
+
+    // As libjpeg's write_scan_header: the DAC segment, then the restart interval where it is new.
+    var components = _WithDummyBlocks(frame, image.ComponentData);
+    var first = true;
+    foreach (var scan in progressive ? _ProgressiveScans(frame) : [_SequentialScan(frame)]) {
+      JpegMarkerWriter.WriteDac(stream, scan, progressive, JpegArithmeticEncoder.DcLower, JpegArithmeticEncoder.DcUpper, JpegArithmeticEncoder.AcK);
+      if (first && image.RestartInterval > 0)
+        JpegMarkerWriter.WriteDri(stream, image.RestartInterval);
+
+      first = false;
+      JpegMarkerWriter.WriteSos(stream, scan);
+      JpegArithmeticEncoder.EncodeScan(stream, frame, scan, components, image.RestartInterval);
+    }
+
+    JpegMarkerWriter.WriteEoi(stream);
+    return stream.ToArray();
+  }
+
+  /// <summary>
+  /// The coefficients with every block that only pads an interleaved MCU replaced the way libjpeg's
+  /// transcoder replaces it: no AC coefficients, and the DC of the block coded just before it.
+  /// </summary>
+  /// <remarks>
+  /// Such blocks lie past a component's own edge and never reach the picture, so what they hold is
+  /// the encoder's choice. Making libjpeg's choice (<c>jctrans.c</c>, <c>compress_output</c>) codes
+  /// them in almost nothing and makes the output byte for byte what <c>jpegtran -arithmetic</c>
+  /// writes. A frame of one component has no such blocks: its scan is not interleaved.
+  /// </remarks>
+  private static JpegComponentData[] _WithDummyBlocks(JpegFrameHeader frame, JpegComponentData[] source) {
+    if (frame.Components.Length == 1)
+      return source;
+
+    var maxH = frame.Components.Max(c => (int)c.HSamplingFactor);
+    var maxV = frame.Components.Max(c => (int)c.VSamplingFactor);
+    var mcuCols = (frame.Width + maxH * 8 - 1) / (maxH * 8);
+    var mcuRows = (frame.Height + maxV * 8 - 1) / (maxV * 8);
+    var result = new JpegComponentData[source.Length];
+    var realCols = new int[source.Length];
+    var realRows = new int[source.Length];
+    for (var c = 0; c < source.Length; ++c) {
+      var component = frame.Components[c];
+      result[c] = new() {
+        WidthInBlocks = source[c].WidthInBlocks,
+        HeightInBlocks = source[c].HeightInBlocks,
+        Coefficients = (short[])source[c].Coefficients.Clone(),
+      };
+      realCols[c] = ((frame.Width * component.HSamplingFactor + maxH - 1) / maxH + 7) / 8;
+      realRows[c] = ((frame.Height * component.VSamplingFactor + maxV - 1) / maxV + 7) / 8;
+    }
+
+    for (var mcuRow = 0; mcuRow < mcuRows; ++mcuRow)
+      for (var mcuCol = 0; mcuCol < mcuCols; ++mcuCol) {
+        short previousDc = 0;
+        for (var c = 0; c < source.Length; ++c) {
+          var component = frame.Components[c];
+          var store = result[c];
+          for (var v = 0; v < component.VSamplingFactor; ++v)
+            for (var h = 0; h < component.HSamplingFactor; ++h) {
+              var bx = mcuCol * component.HSamplingFactor + h;
+              var by = mcuRow * component.VSamplingFactor + v;
+              var block = store.Coefficients.AsSpan((by * store.WidthInBlocks + bx) * 64, 64);
+              if (bx >= realCols[c] || by >= realRows[c]) {
+                block.Clear();
+                block[0] = previousDc;
+              }
+
+              previousDc = block[0];
+            }
+        }
+      }
+
+    return result;
+  }
+
+  /// <summary>The one interleaved scan of a sequential file: tables 0 for the first component, 1 for the rest.</summary>
+  private static JpegScanHeader _SequentialScan(JpegFrameHeader frame) {
+    var components = new (byte ComponentId, byte DcTableId, byte AcTableId)[frame.Components.Length];
+    for (var i = 0; i < components.Length; ++i) {
+      var table = (byte)(i == 0 ? 0 : 1);
+      components[i] = (frame.Components[i].Id, table, table);
+    }
+
+    return new() { Components = components, SpectralStart = 0, SpectralEnd = 63 };
+  }
+
+  /// <summary>The scans of the standard progressive script that the frame's components allow.</summary>
+  private static System.Collections.Generic.List<JpegScanHeader> _ProgressiveScans(JpegFrameHeader frame) {
+    var script = frame.Components.Length == 1
+      ? JpegStandardTables.ProgressiveScanScriptGrayscale
+      : JpegStandardTables.ProgressiveScanScript;
+
+    var scans = new System.Collections.Generic.List<JpegScanHeader>();
+    foreach (var (ss, se, ah, al, components) in script) {
+      if (components.Any(ci => ci >= frame.Components.Length))
+        continue;
+
+      var scanComponents = new (byte ComponentId, byte DcTableId, byte AcTableId)[components.Length];
+      for (var i = 0; i < components.Length; ++i) {
+        var table = (byte)(components[i] == 0 ? 0 : 1);
+        scanComponents[i] = (frame.Components[components[i]].Id, table, table);
+      }
+
+      scans.Add(new() {
+        Components = scanComponents,
+        SpectralStart = (byte)ss,
+        SpectralEnd = (byte)se,
+        SuccessiveApproxHigh = (byte)ah,
+        SuccessiveApproxLow = (byte)al
+      });
+    }
+
+    return scans;
+  }
+
+  /// <summary>SOI, the JFIF segment, the preserved segments and the quantisation tables.</summary>
+  private static void _WritePreamble(MemoryStream stream, JpegImage image, bool stripMetadata) {
     JpegMarkerWriter.WriteSoi(stream);
 
     // A lossless transcode's MarkerSegments were parsed straight off the source file, and
@@ -34,18 +185,6 @@ internal static class JpegCoefficientWriter {
         continue;
       JpegMarkerWriter.WriteDqt(stream, qt.TableId, qt.Values, qt.Is16Bit);
     }
-
-    // Determine SOF marker
-    var sofMarker = mode == JpegMode.Progressive ? JpegMarker.SOF2 : JpegMarker.SOF0;
-    JpegMarkerWriter.WriteSof(stream, sofMarker, image.Frame);
-
-    if (mode == JpegMode.Progressive)
-      _WriteProgressive(stream, image, optimizeHuffman);
-    else
-      _WriteBaseline(stream, image, optimizeHuffman);
-
-    JpegMarkerWriter.WriteEoi(stream);
-    return stream.ToArray();
   }
 
   private static void _WriteBaseline(MemoryStream stream, JpegImage image, bool optimizeHuffman) {
