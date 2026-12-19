@@ -32,7 +32,7 @@ issue quotes the recorded blocker and the route around it.
 
 | Category | Tracking issue | Images | Codecs | Containers | Encoders | Total |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| [Modern & standard still-image codecs](#modern--standard-still-image-codecs) | [#513](https://github.com/Hawkynt/PNGCrushCS/issues/513) | 52 | 0 | 0 | 0 | 52 |
+| [Modern & standard still-image codecs](#modern--standard-still-image-codecs) | [#513](https://github.com/Hawkynt/PNGCrushCS/issues/513) | 32 | 0 | 0 | 0 | 32 |
 | [Camera RAW & sensor data](#camera-raw--sensor-data) | [#514](https://github.com/Hawkynt/PNGCrushCS/issues/514) | 15 | 0 | 0 | 0 | 15 |
 | [Geospatial & remote sensing](#geospatial--remote-sensing) | [#515](https://github.com/Hawkynt/PNGCrushCS/issues/515) | 82 | 0 | 0 | 0 | 82 |
 | [Medical & scientific imaging](#medical--scientific-imaging) | [#516](https://github.com/Hawkynt/PNGCrushCS/issues/516) | 41 | 0 | 0 | 0 | 41 |
@@ -49,7 +49,7 @@ issue quotes the recorded blocker and the route around it.
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 3 | 0 | 0 | 3 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 6 | 6 | 0 | 12 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 1 | 0 | 1 |
-| **All** | | **501** | **94** | **193** | **0** | **788** |
+| **All** | | **481** | **94** | **193** | **0** | **768** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -59,58 +59,38 @@ JPEG/JPEG 2000/HEIF variants, wavelet, HDR and research still-image codecs. Trac
 
 | Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
-| Apple CgBI ('iPhone-optimised') PNG | Image | `.png` | read + write | missing | medium | [#530](https://github.com/Hawkynt/PNGCrushCS/issues/530) |
-| AVIF image sequence (animated AVIF, 'avis') | Image | `.avifs`, `.avif` | read + write | missing | medium | [#531](https://github.com/Hawkynt/PNGCrushCS/issues/531) |
-| High-Throughput JPEG 2000 (HTJ2K, Part 15) | Image | `.jph`, `.jhc` | read + write | missing | medium | [#534](https://github.com/Hawkynt/PNGCrushCS/issues/534) |
+| AVIF image sequence (animated AVIF, 'avis') | Image | `.avifs`, `.avif` | read + write | partial | medium | [#531](https://github.com/Hawkynt/PNGCrushCS/issues/531) |
 | JPEG XS | Image | `.jxs` | read + write | missing | medium | [#536](https://github.com/Hawkynt/PNGCrushCS/issues/536) |
-| Lossless JPEG (ITU T.81 process 14, SOF3/SOF7) | Image | `.jpg`, `.ljpg`, `.ljpeg` | read + write | missing | medium | [#537](https://github.com/Hawkynt/PNGCrushCS/issues/537) |
 | AOL ART (Johnson-Grace compressed image) | Image | `.art` | read + write | missing | low | [#538](https://github.com/Hawkynt/PNGCrushCS/issues/538) |
 | BCIF | Image | `.bcif` | read + write | missing | low | [#539](https://github.com/Hawkynt/PNGCrushCS/issues/539) |
 | BEF (Unified Color HDR) | Image | `.bef` | read + write | missing | low | [#540](https://github.com/Hawkynt/PNGCrushCS/issues/540) |
 | BMF (Dmitry Shkarin) | Image | `.bmf` | read + write | missing | low | [#541](https://github.com/Hawkynt/PNGCrushCS/issues/541) |
-| Brunsli (lossless JPEG repacking) | Image | `.brn` | read + write | missing | low | [#542](https://github.com/Hawkynt/PNGCrushCS/issues/542) |
-| BTPC and APT (John Robinson) | Image | `.btpc`, `.apt` | read + write | missing | low | [#543](https://github.com/Hawkynt/PNGCrushCS/issues/543) |
+| BTPC and APT (John Robinson) | Image | `.btpc`, `.apt` | read + write | partial | low | [#543](https://github.com/Hawkynt/PNGCrushCS/issues/543) |
 | Cartesian Perceptual Compression (CPC) | Image | `.cpc`, `.cpi` | read + write | missing | low | [#544](https://github.com/Hawkynt/PNGCrushCS/issues/544) |
 | DCT (Crash Barrier) | Image | `.dct` | read + write | missing | low | [#545](https://github.com/Hawkynt/PNGCrushCS/issues/545) |
 | Deep Zoom (DZI) and Zoomify (ZIF, PFF) tile pyramids | Image | `.dzi`, `.zif`, `.pff` | read + write | missing | low | [#546](https://github.com/Hawkynt/PNGCrushCS/issues/546) |
 | FIASCO - Fractal Image And Sequence Codec | Image | `.fco`, `.wfa` | read + write | missing | low | [#547](https://github.com/Hawkynt/PNGCrushCS/issues/547) |
-| FUIF - Free Universal Image Format | Image | `.fuif` | read + write | missing | low | [#549](https://github.com/Hawkynt/PNGCrushCS/issues/549) |
 | GIFBLAST (GFB) | Image | `.gfb` | read + write | missing | low | [#550](https://github.com/Hawkynt/PNGCrushCS/issues/550) |
 | Gifpress compressed GIF (.gps) | Image | `.gps` | read + write | missing | low | [#551](https://github.com/Hawkynt/PNGCrushCS/issues/551) |
-| HEIF image sequence (HEVC/AVC track, .heics/.avcs) | Image | `.heics`, `.hevcs`, `.avcs` | read + write | missing | low | [#552](https://github.com/Hawkynt/PNGCrushCS/issues/552) |
 | hipix (HPX) | Image | `.hpx` | read + write | missing | low | [#553](https://github.com/Hawkynt/PNGCrushCS/issues/553) |
-| JPEG 2000 in HEIF (HEJ2, ISO/IEC 15444-16) | Image | `.hej2`, `.heif` | read + write | missing | low | [#555](https://github.com/Hawkynt/PNGCrushCS/issues/555) |
 | JPEG AI (ISO/IEC 6048) | Image | `.jai` | read + write | missing | low | [#556](https://github.com/Hawkynt/PNGCrushCS/issues/556) |
-| JPEG arithmetic coding (SOF9/SOF10/SOF11) | Image | `.jpg`, `.jpeg` | read + write | missing | low | [#557](https://github.com/Hawkynt/PNGCrushCS/issues/557) |
 | JPEG Pleno light field (ISO/IEC 21794-2) | Image | `.jpl` | read + write | missing | low | [#558](https://github.com/Hawkynt/PNGCrushCS/issues/558) |
-| JPEG XT (ISO/IEC 18477, incl. JPEG-HDR) | Image | `.jpg`, `.jxt` | read + write | missing | low | [#560](https://github.com/Hawkynt/PNGCrushCS/issues/560) |
+| JPEG XT (ISO/IEC 18477, incl. JPEG-HDR) | Image | `.jpg`, `.jxt` | read + write | partial | low | [#560](https://github.com/Hawkynt/PNGCrushCS/issues/560) |
 | KIFF (Kt Interchange File Format) | Image | `.kif`, `.kiff` | read + write | missing | low | [#561](https://github.com/Hawkynt/PNGCrushCS/issues/561) |
 | LEADTOOLS ABC (Advanced Bitonal Compression) | Image | `.abc` | read + write | missing | low | [#562](https://github.com/Hawkynt/PNGCrushCS/issues/562) |
 | LEADTOOLS CMP (LEAD compressed image) | Image | `.cmp` | read + write | missing | low | [#563](https://github.com/Hawkynt/PNGCrushCS/issues/563) |
-| Lepton (Dropbox lossless JPEG recompression) | Image | `.lep` | read + write | missing | low | [#564](https://github.com/Hawkynt/PNGCrushCS/issues/564) |
-| libgd GD image (.gd) | Image | `.gd` | read + write | missing | low | [#565](https://github.com/Hawkynt/PNGCrushCS/issues/565) |
 | Lightning Strike (.cod), Corel Wavelet (.wi), Elecard Wavelet (.wlt), J Wavelet (.wic), WaveL IWC | Image | `.cod`, `.wi`, `.wvl`, `.wlt`, `.wic`, `.iwc` | read + write | missing | low | [#566](https://github.com/Hawkynt/PNGCrushCS/issues/566) |
-| Magick Persistent Cache (MPC) | Image | `.mpc`, `.cache` | read + write | missing | low | [#568](https://github.com/Hawkynt/PNGCrushCS/issues/568) |
-| Naive Image Animation (NIA) | Image | `.nia` | read + write | missing | low | [#569](https://github.com/Hawkynt/PNGCrushCS/issues/569) |
 | packJPG / packPNM / packARI image recompression | Image | `.pjg`, `.ppn` | read + write | missing | low | [#570](https://github.com/Hawkynt/PNGCrushCS/issues/570) |
 | PCIF | Image | `.pcif` | read + write | missing | low | [#571](https://github.com/Hawkynt/PNGCrushCS/issues/571) |
 | Pegasus PIC (PIC/PIC2 JPEG variants) | Image | `.pic` | read + write | missing | low | [#572](https://github.com/Hawkynt/PNGCrushCS/issues/572) |
-| PFS - Portable Floatmap Stream (pfstools) | Image | `.pfs` | read + write | missing | low | [#573](https://github.com/Hawkynt/PNGCrushCS/issues/573) |
-| PGF - Progressive Graphics File (libpgf) | Image | `.pgf` | read + write | missing | low | [#574](https://github.com/Hawkynt/PNGCrushCS/issues/574) |
-| PGMYUV | Image | `.pgmyuv` | read + write | missing | low | [#575](https://github.com/Hawkynt/PNGCrushCS/issues/575) |
 | PIK (Google) | Image | `.pik` | read + write | missing | low | [#578](https://github.com/Hawkynt/PNGCrushCS/issues/578) |
-| QOIR (Quite OK Image Format, Revised) | Image | `.qoir` | read + write | missing | low | [#579](https://github.com/Hawkynt/PNGCrushCS/issues/579) |
 | RK Image (RKI) | Image | `.rki` | read + write | missing | low | [#580](https://github.com/Hawkynt/PNGCrushCS/issues/580) |
 | STiNG (STN) resolution-on-demand | Image | `.stn` | read + write | missing | low | [#581](https://github.com/Hawkynt/PNGCrushCS/issues/581) |
 | Tencent TAP | Image | `.tap` | read + write | missing | low | [#582](https://github.com/Hawkynt/PNGCrushCS/issues/582) |
-| TIFF LogLuv / SGILog and PixarLog encodings | Image | `.tif`, `.tiff` | read + write | missing | low | [#583](https://github.com/Hawkynt/PNGCrushCS/issues/583) |
-| TIFF with JBIG, LZMA, ZSTD, WebP, LERC, JPEG XL or JPEG 2000 compression | Image | `.tif`, `.tiff` | read + write | missing | low | [#584](https://github.com/Hawkynt/PNGCrushCS/issues/584) |
 | UHIC | Image | `.uhi` | read + write | missing | low | [#585](https://github.com/Hawkynt/PNGCrushCS/issues/585) |
-| Uncompressed HEIF (ISO/IEC 23001-17 'unci') | Image | `.heif` | read + write | missing | low | [#586](https://github.com/Hawkynt/PNGCrushCS/issues/586) |
 | V-Ray image (.vrimg) | Image | `.vrimg` | read + write | missing | low | [#587](https://github.com/Hawkynt/PNGCrushCS/issues/587) |
 | VVC (H.266) in HEIF | Image | `.heif`, `.vvic` | read + write | missing | low | [#588](https://github.com/Hawkynt/PNGCrushCS/issues/588) |
 | WebP 2 (experimental) | Image | `.wp2` | read + write | missing | low | [#590](https://github.com/Hawkynt/PNGCrushCS/issues/590) |
-| Zpng | Image | `.zpng` | read + write | missing | low | [#592](https://github.com/Hawkynt/PNGCrushCS/issues/592) |
 
 ## Camera RAW & sensor data
 
