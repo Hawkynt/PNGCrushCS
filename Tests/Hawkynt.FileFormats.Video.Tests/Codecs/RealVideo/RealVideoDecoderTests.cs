@@ -17,9 +17,16 @@ public sealed class RealVideoDecoderTests {
   public void ItTakesTheCodesRealVideoOneIsNamedBy(string code)
     => Assert.That(RealVideoDecoder.Accepts(RealVideoTestStream.Stream(code)), Is.True);
 
-  [TestCase("RV20")]
   [TestCase("RV30")]
   [TestCase("RV40")]
+  [Category("Unit")]
+  public void RealVideo3And4_AreLeftToTheirOwnDecoders(string code) {
+    var stream = RealVideoTestStream.Stream(code);
+    Assert.That(RealVideoDecoder.Accepts(stream), Is.False);
+    Assert.That(VideoFormatRegistry.CanDecode(stream), Is.True);
+  }
+
+  [TestCase("RV20")]
   [Category("Unit")]
   public void TheLaterGenerations_AreNotTakenAtAll(string code) {
     var stream = RealVideoTestStream.Stream(code);
