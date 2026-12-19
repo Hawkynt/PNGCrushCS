@@ -33,6 +33,7 @@ public sealed partial class Mp4Writer : IVideoContainerWriter<Mp4Writer> {
   private readonly VideoMetadata _metadata;
   private readonly TrackState[] _tracks;
   private readonly List<PacketState> _storage = [];
+  private Action<Stream>? _prologue;
   private bool _finished;
 
   private Mp4Writer(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) {
@@ -59,6 +60,13 @@ public sealed partial class Mp4Writer : IVideoContainerWriter<Mp4Writer> {
 
   public static Mp4Writer Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) => new(streams, metadata);
 
+  /// <summary>
+  /// A writer whose file opens with the given boxes in place of this writer's own <c>ftyp</c> — for a format
+  /// built on ISO base media that leads with its own signature and brand, such as Motion JPEG 2000.
+  /// </summary>
+  internal static Mp4Writer CreateWithPrologue(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata, Action<Stream> writePrologue)
+    => new(streams, metadata) { _prologue = writePrologue };
+
   public void WritePacket(CodedPacket packet) {
     if (this._finished)
       throw new InvalidOperationException("MP4 writer has already been finished.");
@@ -76,7 +84,10 @@ public sealed partial class Mp4Writer : IVideoContainerWriter<Mp4Writer> {
     this._finished = true;
 
     using var output = new MemoryStream();
-    _WriteFtyp(output);
+    if (this._prologue != null)
+      this._prologue(output);
+    else
+      _WriteFtyp(output);
 
     var mdatHeader = output.Position;
     ContainerWriterTools.WriteUInt32BigEndian(output, 0);

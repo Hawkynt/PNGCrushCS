@@ -5650,6 +5650,7 @@ public sealed class EncoderOracleTests {
     ("Gxf", ".gxf", "gxf", static (streams, packets) => VideoIO.Mux<FileFormat.Gxf.GxfWriter>(streams, packets)),
     ("Lxf", ".lxf", "lxf", static (streams, packets) => VideoIO.Mux<FileFormat.Lxf.LxfWriter>(streams, packets)),
     ("Nut", ".nut", "nut", static (streams, packets) => VideoIO.Mux<FileFormat.Nut.NutWriter>(streams, packets)),
+    ("Mj2", ".mj2", null, static (streams, packets) => VideoIO.Mux<FileFormat.Mj2.Mj2Writer>(streams, packets)),
   ];
 
   /// <summary>
