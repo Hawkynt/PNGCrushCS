@@ -19,6 +19,11 @@ public static class FitsWriter {
       throw new InvalidDataException(
         $"FITS image declares {file.Width}x{file.Height}x{channels} at BITPIX {(int)file.Bitpix}, requiring {expected} bytes, but has {pixels.Length}.");
 
+    if (file.Compression != null) {
+      long[] axes = channels > 1 ? [file.Width, file.Height, channels] : [file.Width, file.Height];
+      return FitsTileCompressor.ToBytes(file.Bitpix, axes, file.Keywords ?? Array.Empty<FitsKeyword>(), pixels, file.Compression);
+    }
+
     return _Assemble(pixels, file.Width, file.Height, channels, file.Bitpix, file.Keywords ?? Array.Empty<FitsKeyword>());
   }
 
