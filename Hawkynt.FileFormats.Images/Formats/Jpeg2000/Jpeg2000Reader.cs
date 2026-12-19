@@ -138,6 +138,7 @@ public static class Jpeg2000Reader {
       ComponentCount = componentCount,
       BitsPerComponent = decoded.Components[0].Precision,
       DecompositionLevels = decoded.DecompositionLevels,
+      HighThroughput = decoded.HighThroughput,
       PixelData = pixels,
     };
   }
