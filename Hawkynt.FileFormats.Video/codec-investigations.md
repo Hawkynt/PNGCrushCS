@@ -4498,77 +4498,48 @@ Issue [#1521](https://github.com/Hawkynt/PNGCrushCS/issues/1521). MultimediaWiki
 
 ## MSU Lossless Video Codec (MSUD)
 
-Issue [#1469](https://github.com/Hawkynt/PNGCrushCS/issues/1469). This is an evidence and
-container-boundary specification, not a recovered compressed-bitstream specification.
+Issue [#1469](https://github.com/Hawkynt/PNGCrushCS/issues/1469). **Status: decoded and encoded in
+the 4:2:0 modes 12 and 13; the YUY2, UYVY and RGB modes and key frames of the older model 1 are
+refused by name.** The bitstream is specified in [`Codecs/Msud.md`](Codecs/Msud.md).
 
 ### Evidence and provenance
 
 - [Vendor product and version history](https://www.compression.ru/video/ls-codec/index_en.html):
   version 0.6.0 (19 September 2005) introduces a second compression algorithm while retaining
-  the 0.5.x method. RGB24, RGB32, YUY2, YUYV and YV12 are documented inputs from 0.5.2 onward.
-  Strict losslessness, optional conversion to YV12, two denoising strengths, interlacing,
-  key-frame intervals, and prediction from one or two prior pictures are documented settings,
-  not a description of their packet fields. Conversion and denoising are not universally lossless.
+  the 0.5.x method; RGB24, RGB32, YUY2, YUYV and YV12 are documented inputs.
 - [MultimediaWiki](https://wiki.multimedia.cx/index.php/MSU_Lossless_Video) identifies the AVI
   FourCC as `MSUD` but supplies no compressed syntax.
-- [Sample directory](https://samples.ffmpeg.org/V-codecs/msud/) lists `msud.avi` (4.5 MB),
-  `MSUlvc06.dll`, [checksums](https://samples.ffmpeg.org/V-codecs/msud/md5sum), and
-  [historical VfW notes](https://samples.ffmpeg.org/V-codecs/msud/msud.txt). The published MD5
-  of the AVI is `371c8feeebee42ef5799495db65b68c4`; the DLL's is
-  `fbe8e5eec22d0d656eb077f7f9cb29ce`. The notes report BGR24 and BGR32 output
-  with flipped row orientation and describe loader trouble on Linux. These are reported
-  observations, not measurements performed by this repository.
-- Sourcing ladder: no licence-compatible implementation was found (rung 1); the vendor
-  distributes the binary under non-commercial-use terms, not LGPL-compatible source
-  terms (rung 2 oracle only). The vendor's descriptions (rung 3) and wiki (rung 4) do not
-  provide enough information to implement either compression generation. No vendor code,
-  binary, or sample is redistributed here.
+- [Sample directory](https://samples.ffmpeg.org/V-codecs/msud/) lists `msud.avi` (MD5
+  `371c8feeebee42ef5799495db65b68c4`) and `MSUlvc06.dll` (MD5 `fbe8e5eec22d0d656eb077f7f9cb29ce`).
+- Sourcing ladder: no licence-compatible implementation exists (rung 1). The bitstream was
+  recovered by static analysis of the unmodified DLL (rung 2: read for behaviour only, nothing
+  copied or transliterated; its quantiser thresholds are copied as constants) and checked by
+  running the same DLL under Wine through a Video for Windows `ICDecompress`/`ICCompress` host.
+  No vendor code, binary or sample is redistributed here.
 
-### Oracle acquisition constraints
+### What the vendor DLL confirmed
 
-The [MPlayer VfW documentation](https://uw714doc.xinuos.com/en/MPlayer/menc-feat-video-for-windows.html)
-lists another binary named `msulvc06.DLL` with MD5 `294bf9288f2f127bb86f00bfcc9ccdda`
-and reports Windows playback but not MPlayer decoding. The archive's historical notes also
-distinguish their modified binary from the original listed above and report an encoder crash.
-These reports do not establish that either the decoder or encoder works under Wine today.
-Start with the unmodified, checksum-identified DLL on an isolated 32-bit Windows VfW host;
-do not silently substitute a different build or modified binary.
+- Unmodified, it decodes `msud.avi` under Wine to YV12 and BGR24. The film is mode 12 at
+  480x256, 274 pictures, key frames at 0, 85 and 86. A prototype written from the specification,
+  and then `MsudVideoDecoder`, reproduce the DLL's YV12 output for all 274 pictures byte for byte.
+  The BGR24 output fixed which coded chroma plane is Cr.
+- Streams the DLL's own encoder wrote in modes 12 and 13, at 8x8, 16x16 and 480x256, key frames
+  and predicted frames, decode identically here and in the DLL. Its encoder writes predicted
+  frames only at sizes that are multiples of 8 (other sizes crash it on the first predicted frame),
+  and asks with a message box whether to continue once the system date is past 2009.
+- Streams `MsudVideoEncoder` writes (modes 12 and 13, key and predicted frames with searched
+  vectors, sizes down to 30x14) are decoded by the DLL back to the input planes exactly.
+  `MsudVideoCodecTests` pins the SHA-256 of those packet streams, and an opt-in test
+  (`MSUD_SAMPLES`) pins the hash of the DLL's decode of `msud.avi`.
 
-For each compression generation, acquire strictly lossless RGB24 vectors first: a constant
-picture, single-channel gradients, a deterministic high-entropy picture, identical consecutive
-pictures, one changed pixel and a translated rectangle. Record the encoder settings and full
-stream format, packet boundaries and key-frame flags, and compare the decoded bytes in a
-documented row order and stride. Repeat with forced key frames and then with inter-frame
-prediction enabled. Only after these vectors match should the remaining input formats and
-lossy preprocessing modes be investigated. None of these vectors has yet been captured.
+### What is not done
 
-### Observable behaviour at the supported boundary
-
-- Given an AVI video stream with `biCompression = MSUD`, when it is demuxed, then the
-  FourCC, dimensions, full BITMAPINFOHEADER and any trailing private bytes are preserved;
-  coded payloads remain opaque. Muxing those packets back into AVI must not rewrite them.
-- Given such an AVI stream remuxed into Matroska using the existing VfW mapping, when
-  demuxed again, then `V_MS/VFW/FOURCC`, the embedded `MSUD` tag, private bytes and packet
-  payloads remain identifiable. A decoder refusal must name the embedded FourCC, not just
-  the generic Matroska codec ID.
-- Given a synthetic QuickTime visual sample entry named `MSUD`, when demuxed and
-  remuxed with its whole sample description, then its entry and opaque packets survive.
-  This exercises the generic container contract only; real MSUD MOV interoperability
-  is not established by the available AVI corpus.
-- Given an MSUD stream or a request to encode MSUD, when the registry is asked for a
-  decoder or encoder, then it refuses with the FourCC and advertises neither capability.
-  No constructed opaque packet is a valid compressed-frame test vector.
-
-### Work still required
-
-Capture output from the original DLL in a controlled, licensed 32-bit VfW environment.
-Record input/output pixel format, stride, orientation, packet bytes and BGR24 frame hashes,
-including the archive's entire AVI and independently generated key/delta sequences for both
-compression methods. Recover frame headers, extradata, entropy coding, predictors, reference
-state and bounds from those observations before implementing managed code. Verify old/new
-algorithms, RGB/YUV modes, interlacing, conversion/denoising, frame seeking, empty frames and
-malformed packets independently. The writing format and vendor-readable encoder output,
-including the Viewer integration, remain unverified and unsupported.
+- Modes 5-10 (YUY2/UYVY and RGB24/RGB32 coding) and the copy modes 1-2: the DLL's encoder
+  chooses them from its `Method` registry option, so producing vectors needs the codec's
+  configuration changed; none of the public files uses them.
+- Model 1 key frames, the frequency-table coder the 0.6.0 encoder writes only with its
+  `ModelNumber` option set to 1.
+- The 0.5.x stream generation, of which no sample is known.
 
 ## Eyestream 7 (ES07) — issue #1438
 
