@@ -1,66 +1,84 @@
-using System;
-
 namespace FileFormat.Jbig;
 
-/// <summary>JBIG Template 0 context model for 10-bit context extraction from surrounding pixels.</summary>
+/// <summary>The context templates of the lowest resolution layer, ITU-T T.82 clause 6.5.2 (Figures 9 and 10).</summary>
+/// <remarks>
+/// <para>
+/// Every pixel is coded in one of 1024 contexts formed from ten neighbours already known to both
+/// sides. The order of the bits matters beyond naming the contexts consistently: the pseudo-pixel of
+/// typical prediction is coded in a context that is also an ordinary pixel context, and it is
+/// specified as a pattern of template pixels, so a different bit order would make it share the
+/// statistics of a different neighbourhood than every other decoder.
+/// </para>
+/// <para>
+/// One template pixel, the adaptive one (AT), may be moved by an <c>ATMOVE</c> marker segment to
+/// <c>(x - tx, y - ty)</c>. The header fields MX and MY only bound how far it may go; until a
+/// stripe moves it, it sits at its default place, which in both templates is <c>(x + 2, y - 1)</c>.
+/// </para>
+/// <para>
+/// The functions work on unpacked lines, one byte (0 or 1) per pixel, that start
+/// <see cref="Margin"/> zero bytes before pixel 0 and end as many after the last, so that every
+/// neighbour outside the picture reads as 0 without a bounds test.
+/// </para>
+/// </remarks>
 internal static class JbigContext {
 
-  /// <summary>Number of contexts for Template 0 (2^10 = 1024).</summary>
+  /// <summary>Contexts a ten-pixel template addresses.</summary>
   internal const int ContextCount = 1024;
 
-  /// <summary>Template 0 pixel positions relative to the current pixel (dx, dy).
-  /// Positions are listed from bit 9 (MSB) to bit 0 (LSB) of the context word.</summary>
-  /// <remarks>
-  /// One of these is not fixed. The format lets an encoder move a single pixel of the template to
-  /// wherever it found the most correlation, and says where it put it in the header — the MX and MY
-  /// fields, which are read as a position relative to the current pixel. This table hardcodes that
-  /// pixel at (-1, -2) and the reader never looks at MX or MY, so any file whose encoder moved it
-  /// decodes against the wrong neighbour from the very first pixel.
-  /// <para/>
-  /// The reference sample here says MX=8, MY=0: eight pixels to the left on the current row.
-  /// <para/>
-  /// Wiring that up is not on its own the fix. Substituting the header's position into each of the
-  /// ten slots in turn and decoding the reference sample gives between 108 and 138 wrong samples out
-  /// of 273 — no better than leaving it fixed, and for a two-colour picture that is close to noise.
-  /// So the context formation or the arithmetic coder underneath is wrong as well, and the adaptive
-  /// pixel is the second thing to fix rather than the first. That search is worth not repeating.
-  /// </remarks>
-  internal static readonly (int dx, int dy)[] Template0Positions = [
-    ( 1, -2),  // bit 9
-    ( 0, -2),  // bit 8
-    (-1, -2),  // bit 7  -- this is the AT pixel (adaptive template)
-    ( 2, -1),  // bit 6
-    ( 1, -1),  // bit 5
-    ( 0, -1),  // bit 4
-    (-1, -1),  // bit 3
-    (-2, -1),  // bit 2
-    (-1,  0),  // bit 1
-    (-2,  0),  // bit 0
+  /// <summary>Zero pixels kept on each side of an unpacked line: room for the farthest adaptive pixel (MX is at most 127) plus the fixed template.</summary>
+  internal const int Margin = 136;
+
+  /// <summary>The context the three-line template codes the typical-prediction pseudo-pixel SLNTP in.</summary>
+  internal const int TypicalPredictionThreeLine = 0x0E5;
+
+  /// <summary>The context the two-line template codes the typical-prediction pseudo-pixel SLNTP in.</summary>
+  internal const int TypicalPredictionTwoLine = 0x195;
+
+  /// <summary>The three-line template's pixels as (dx, dy), from context bit 9 down to bit 0; the entry at bit 2 is the adaptive pixel in its default place.</summary>
+  internal static readonly (int dx, int dy)[] ThreeLinePositions = [
+    (-1, -2), (0, -2), (1, -2),
+    (-2, -1), (-1, -1), (0, -1), (1, -1), (2, -1),
+    (-2, 0), (-1, 0),
   ];
 
-  /// <summary>Extracts the 10-bit context for pixel (x, y) from the unpacked scanline buffers.</summary>
-  /// <param name="cur">Current scanline (row y), unpacked to one pixel per byte (0 or 1).</param>
-  /// <param name="prev1">Previous scanline (row y-1), unpacked.</param>
-  /// <param name="prev2">Two scanlines above (row y-2), unpacked.</param>
-  /// <param name="x">Current pixel column.</param>
-  /// <param name="width">Image width.</param>
-  /// <returns>A 10-bit context value.</returns>
+  /// <summary>The two-line template's pixels as (dx, dy), from context bit 9 down to bit 0; the entry at bit 4 is the adaptive pixel in its default place.</summary>
+  internal static readonly (int dx, int dy)[] TwoLinePositions = [
+    (-3, -1), (-2, -1), (-1, -1), (0, -1), (1, -1), (2, -1),
+    (-4, 0), (-3, 0), (-2, 0), (-1, 0),
+  ];
+
+  /// <summary>The three-line context of the pixel at <paramref name="o"/>, with <paramref name="at"/> standing in for the adaptive pixel.</summary>
+  /// <param name="above2">Line y - 2, unpacked with margins.</param>
+  /// <param name="above1">Line y - 1, unpacked with margins.</param>
+  /// <param name="current">Line y, unpacked with margins, filled up to the pixel being coded.</param>
+  /// <param name="o">Index of the pixel being coded: its x plus <see cref="Margin"/>.</param>
+  /// <param name="at">Value of the adaptive pixel, 0 or 1.</param>
+  internal static int ThreeLine(byte[] above2, byte[] above1, byte[] current, int o, int at)
+    => above2[o - 1] << 9 | above2[o] << 8 | above2[o + 1] << 7
+       | above1[o - 2] << 6 | above1[o - 1] << 5 | above1[o] << 4 | above1[o + 1] << 3 | at << 2
+       | current[o - 2] << 1 | current[o - 1];
+
+  /// <summary>The two-line context of the pixel at <paramref name="o"/>, with <paramref name="at"/> standing in for the adaptive pixel.</summary>
+  /// <param name="above1">Line y - 1, unpacked with margins.</param>
+  /// <param name="current">Line y, unpacked with margins, filled up to the pixel being coded.</param>
+  /// <param name="o">Index of the pixel being coded: its x plus <see cref="Margin"/>.</param>
+  /// <param name="at">Value of the adaptive pixel, 0 or 1.</param>
+  internal static int TwoLine(byte[] above1, byte[] current, int o, int at)
+    => above1[o - 3] << 9 | above1[o - 2] << 8 | above1[o - 1] << 7 | above1[o] << 6 | above1[o + 1] << 5 | at << 4
+       | current[o - 4] << 3 | current[o - 3] << 2 | current[o - 2] << 1 | current[o - 1];
+
+  /// <summary>The three-line context with the adaptive pixel in its default place, for lines without margins.</summary>
+  /// <param name="cur">Line y, one byte per pixel; pixels from x on are not consulted.</param>
+  /// <param name="prev1">Line y - 1.</param>
+  /// <param name="prev2">Line y - 2.</param>
+  /// <param name="x">The pixel's column.</param>
+  /// <param name="width">The line's length; columns outside it read as 0.</param>
   internal static int GetContext(byte[] cur, byte[] prev1, byte[] prev2, int x, int width) {
     var cx = 0;
-    for (var i = 0; i < Template0Positions.Length; ++i) {
-      var (dx, dy) = Template0Positions[i];
+    foreach (var (dx, dy) in ThreeLinePositions) {
       var px = x + dx;
-      int bit;
-      if (px < 0 || px >= width)
-        bit = 0;
-      else if (dy == 0)
-        bit = cur[px];
-      else if (dy == -1)
-        bit = prev1[px];
-      else
-        bit = prev2[px];
-
-      cx = (cx << 1) | (bit & 1);
+      var line = dy switch { 0 => cur, -1 => prev1, _ => prev2 };
+      cx = cx << 1 | (px >= 0 && px < width ? line[px] & 1 : 0);
     }
 
     return cx;

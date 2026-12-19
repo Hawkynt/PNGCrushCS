@@ -249,6 +249,15 @@
     </None>
   </ItemGroup>
 
+  <!-- JBIG1 streams jbigkit's pbmtojbg wrote from synthetic pictures, each beside jbgtopbm's decode
+       of it. See Formats\Jbig\JbigKitConformanceTests.cs. -->
+  <ItemGroup>
+    <None Include="Formats\Jbig\Fixtures\*.*">
+      <Link>Fixtures\Jbig\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- WhyPic pictures written by the reference encoder built from the distribution's source, the
        reference decoder's bitmaps of them, and the few this package's writer had to make because
        the reference encoder cannot. Fixtures\WhyPic\manifest.txt says which is which. -->
