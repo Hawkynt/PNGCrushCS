@@ -3470,12 +3470,25 @@ to the codec id. `VdoWaveTransportTests` keeps the AVI, Matroska and ISO base me
 as unit tests on constructed packets, which are deliberately not VDOWave frames, and checks that an AVI
 bitmap header is not turned into a QuickTime sample entry.
 
+## Vendor decoder under Wine
+
+The VDOWave 2 driver from the binary codec archive, `vdowave.drv` (MD5
+`423c683d812071ac46a8479530562622`) with its helpers `VDODEC32.dll` (MD5
+`87350ece64afb0fb6abe4b3380a549cd`) and `DECVW_32.DLL` (MD5 `56d8fc659f7a3e410edf6a4c7e40ed81`),
+loads in a plain 32-bit `ICOpen`/`ICDecompress` harness under Wine when the helpers sit in the
+working directory. It decodes both `Barbie Touch 2.avi` (`VDOM`, 40-byte `strf`) and `downramp.avi`
+(`VDOW`, 108-byte `strf`) to plausible bottom-up BGR24 pictures, so a rung-2 reference decoder for
+both tags exists. The driver advertises temporal compression, but its compressor loads a separate
+`VDOENC32.dll` (exports `EncFrame`, `SetEncEx`, `CloseEncoder`) that is not in the archive and was not
+found elsewhere. The VDOWave 3 driver `vdo32_30.drv` needs `YUV2RGB.dll` and `YUVNF2QC.dll`, which the
+archive does not have. No reference output is committed.
+
 ## What would change the answer
 
-Running the two driver families in an isolated 32-bit VfW host (Wine plus an `ICDecompress` harness, or
-MPlayer's VfW loader) against these files to capture per-frame BGR24 reference output, then deriving
-the frame syntax from controlled inputs and documenting it independently of the binaries. A writer needs
-the separately distributed VDOnet encoder, or at least a decoder that accepts what is written.
+Recovering the frame syntax from the VDOWave 2 decoder (the decompressor is spread over
+`vdowave.drv`, `VDODEC32.dll` and `DECVW_32.DLL`, largely hand-optimised code with global state) and
+checking an implementation picture for picture against that driver. A writer additionally needs
+`VDOENC32.dll`, or must be judged by that decoder alone.
 
 # Strathclyde Compression Transform (SCT4), described but never specified
 
@@ -4163,51 +4176,12 @@ verified against the driver and what was not.
 
 ## LEAD MCMW 2.0 (`LCW2`) — issue #1451
 
-### Evidence and implementation boundary
-
-- [MultimediaWiki MCMW](https://wiki.multimedia.cx/index.php/MCMW) identifies the tag but contains no
-  packet grammar. [MPlayer's codec configuration](https://fossies.org/linux/MPlayer/etc/codecs.conf)
-  identifies the LCW2-specific DirectShow oracle: codec entry `LEADMW20`, vendor
-  `LCODCCMW2E.dll` (evaluation also needs `LCMW2.dll`), CLSID
-  `e2b7dc56-38c5-11d5-91f6-00104bdb8ff9`, BGR24 and BGR8 output with vertical flip.
-  These are interface facts, not an implementation of the decoder.
-- [LEAD's codec documentation](https://www.leadtools.com/help/leadtools/v19/mappingmm/codecs.html)
-  distinguishes proprietary MCMW from standard JPEG 2000.
-  [MCMW 3.0 encoder documentation](https://www.leadtools.com/help/sdk/v21/multimedia/filters/lead-mcmw-encoder-3-0.html)
-  describes intra-frame coding and the **LCMW** subtype; it does not establish that LCW2 has the same
-  bitstream, legal dimensions, pixel depths or reference-frame rules. Do not alias LCW2 to LCMW,
-  JPEG 2000 or any existing wavelet decoder.
-- [Sample directory](https://samples.ffmpeg.org/V-codecs/LCW2/) lists one AVI, `mcmw.avi`,
-  with published [MD5](https://samples.ffmpeg.org/V-codecs/LCW2/md5sum)
-  `3253c76407c657c9c7ba20222eca0056`. The directory and checksum were accessible; downloading the
-  binary failed in this environment, and no decoded reference pixels were obtained.
-- Sourcing ladder: no licence-compatible codec implementation was found (rung 1); the proprietary
-  vendor DLL is a prospective rung 2 oracle, not reusable code. Its execution and examination are
-  not available here. The vendor documentation (rung 3) and wiki (rung 4) establish identity and
-  interface only. No external implementation code or binary is incorporated.
-
-### Observable behaviour (current supported boundary)
-
-- Given an AVI tagged LCW2, when its stream and packets are read, then the original FourCC,
-  BITMAPINFOHEADER bytes (including any trailing opaque private bytes), geometry and packet
-  payloads remain accessible without interpreting the wavelet bitstream.
-- Given those opaque packets and their original AVI stream description, when remuxed into AVI
-  or Matroska using the existing VfW fallback, then the tag, original bitmap header and packet
-  bytes survive. Constructed packet bytes test transport only, not LCW2 coding.
-- Given an LCW2 stream for which no decoder or encoder exists, when a codec is requested, then
-  the registry must refuse it rather than selecting a different wavelet codec or returning fake
-  pixels. The refusal must identify the actual tag, including when it is carried by a generic
-  Matroska VfW CodecID.
-
-### Outstanding before codec support can be claimed
-
-Obtain the exact sample and a lawfully usable version-2 oracle, capture frame hashes/pixels,
-recover packet header fields, entropy coding, coefficient order, quantisation, inverse transform,
-colour conversion, legal dimensions, variant and state semantics, and validate each against
-independent output. Only then implement a managed decoder and derive a compatible writer and
-oracle tests. MOV/QuickTime sample-description conventions, empty/repeat packets, malformed
-bitstreams, seeking, encoder interoperability and Viewer playback/conversion remain unverified.
-The missing-format entry must remain until the codec actually exists.
+Decoded and encoded; the stream layout, the parameter block and the evidence are in
+[Codecs/Lcw2/LCW2.md](Codecs/Lcw2/LCW2.md). In short: each packet is a JPEG 2000 tile-part without
+main header, and the 60 bytes after the BITMAPINFOHEADER stand for that header. This was measured
+against LEAD's `LCMW2.dll` under Wine with the published sample `mcmw.avi`
+(MD5 `3253c76407c657c9c7ba20222eca0056`) and synthetic pictures, and cross-checked with OpenJPEG.
+LCMW (MCMW 3.0) is a different tag and is not aliased.
 
 ## CRI P256 (Nintendo DS Sofdec)
 
@@ -4340,6 +4314,19 @@ Given an AVI video stream with handler and BITMAPINFOHEADER compression set to t
 Given those packets and that stream description, when remuxed into AVI, then the tag, format bytes and packet payloads remain unchanged. Given a request to decode or encode that stream, the registry must currently refuse it by its tag; it must not substitute a different codec. Synthetic bytes can test this container behavior only, never the ES07 coding syntax.
 
 Given the same AVI stream description and opaque packets, when remuxed into Matroska using the existing generic `V_MS/VFW/FOURCC` mapping, then the original BITMAPINFOHEADER (including codec-private suffix bytes), FourCC and packet payloads survive the transfer. This is a container-level contract, not evidence that a vendor decoder accepts Matroska input.
+
+### Library recovered from an early Eyeball Chat
+
+The Eyeball Chat LE 1.1 installer `ecle11.exe` (MD5 `297ffd32635be6923df93ac50b974e67`, retrieved
+from the Internet Archive's copy of the vendor site) contains `EyeStream7.dll` (MD5
+`9b685c27ae3617addc8928bf1f773cb5`, linked 31 January 2001). It is neither a VfW driver nor a
+DirectShow filter: it exports C++ classes `EyeStreamEncoder` and `EyeStreamDecoder` whose frame
+methods take the picture buffer, a quality value, a resolution enumeration (sizes from 120 up to 352
+pixels wide) and a three-by-three table of per-layer codes. Calling it needs a harness for
+Microsoft C++ member functions, which the VfW host used for other drivers does not provide, and it is
+not established that this 2001 build reads the four sample AVIs, whose packets all begin
+`00 0c a1 f6 6f 38`. The 1.21 installer's second volume could not be unpacked. Nothing from either
+installer is included.
 
 ### Unresolved requirements
 

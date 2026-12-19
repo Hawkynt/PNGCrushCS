@@ -6962,13 +6962,14 @@ Sourcing rung 1: [FFmpeg mpjpeg demuxer](https://ffmpeg.org/doxygen/trunk/mpjpeg
 
 Rung 1: FFmpeg `libavcodec/mimic.c` (LGPL-2.1-or-later), with attribution beside the codec. The integer IDCT and forward DCT are existing package primitives. The writer emits 8-bit YUV 4:2:0 at the two legal resolutions, using quality 8000, periodic intra refresh and skip-only repeat frames. See the [packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Mimic/SPEC.md). Synthetic unit, viewer remux and external AVI tests are provided. The sample oracle is opt-in: set MIMIC_SAMPLES to the four .cam files from https://samples.ffmpeg.org/V-codecs/ML20/ and run MimicRealSampleOracleTests. The explicit FATE test embeds all 76 published framecrc values from FFmpeg tests/ref/fate/mimic (simple IDCT, Adler-32 initialised to zero) and does not require FFmpeg installed. No passing measurements against the FATE/sample corpus or encoder throughput have yet been recorded.
 
-## LEAD MCMW 2.0 (LCW2): opaque transport only
+## LEAD MCMW 2.0 (LCW2)
 
-The LCW2 packet grammar has not been recovered. The version-specific DirectShow oracle and the
-published sample checksum are recorded in [codec-investigations.md](codec-investigations.md#lead-mcmw-20-lcw2--issue-1451).
-The transport test constructs arbitrary payloads, not valid LCW2 pictures, and checks byte preservation
-through AVI and Matroska VfW framing, including opaque bitmap-header bytes. No picture measurements,
-quality bounds, encoder output or performance numbers are claimed. No external code is reused.
+Rung 2 (LEAD's `LCMW2.dll` run as a black box under Wine and read for constants, no code taken) and
+rung 3 (ITU-T T.800). Packets are headerless JPEG 2000 tile-parts coded by the repository's own
+JPEG 2000 codec; the 60-byte block after the BITMAPINFOHEADER is turned into the main header. See the
+[stream specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Lcw2/LCW2.md).
+Unit tests carry two vendor-captured packets with the vendor decoder's output. No performance
+numbers are claimed.
 
 ## KUX (Youku) — FLV envelope demux
 
