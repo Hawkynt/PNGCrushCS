@@ -354,4 +354,13 @@
     </None>
   </ItemGroup>
 
+  <!-- Tile-compressed FITS files fpack and astropy wrote from synthetic pictures; the tests hold
+       the hash of what funpack decompresses each to. -->
+  <ItemGroup>
+    <None Include="Formats\Fits\Fixtures\*.fz">
+      <Link>FitsFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
 </Project>
