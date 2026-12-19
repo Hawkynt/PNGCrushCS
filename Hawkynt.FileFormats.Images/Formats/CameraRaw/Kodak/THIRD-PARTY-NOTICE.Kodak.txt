@@ -1,0 +1,31 @@
+Kodak DCR / KDC / DCS sensor decoding
+=====================================
+
+The decoders in this folder (KodakDecompressors.cs and the choice of decoder, geometry and
+linearisation curve in KodakSensorDecoder.cs) are conversions to C# of code from LibRaw, which is
+distributed under the GNU Lesser General Public License version 2.1 (or, at the user's choice, the
+CDDL 1.0); this conversion takes the LGPL-2.1 option:
+
+  src/decoders/kodak_decoders.cpp
+    Copyright 2019-2026 LibRaw LLC (info@libraw.org)
+    LibRaw uses code from dcraw.c -- Dave Coffin's raw photo decoder,
+    dcraw.c is copyright 1997-2018 by Dave Coffin.
+    (kodak_65000_decode, kodak_65000_load_raw, kodak_ycbcr_load_raw, kodak_rgb_load_raw,
+     kodak_262_load_raw, kodak_dc120_load_raw, kodak_jpeg_load_raw)
+
+  src/decoders/generic.cpp
+    Copyright 2019-2026 LibRaw LLC (info@libraw.org)
+    (eight_bit_load_raw, packed_load_raw)
+
+  src/metadata/identify.cpp, src/metadata/tiff.cpp, src/metadata/kodak.cpp, src/utils/curves.cpp
+    Copyright 2019-2026 LibRaw LLC (info@libraw.org)
+    (model-specific geometry and data offsets, the Kodak IFD tags 0x090d, 0xfa13, 0xfa14, 0xfd04,
+     0xfd09, the GrayResponseCurve linearisation and linear_table)
+
+  LibRaw: https://www.libraw.org/ - https://github.com/LibRaw/LibRaw
+
+The RADC decoder used for the DC40 and DC50 is the shared KodakRadcDecoder.cs one folder up, with
+its own provenance.
+
+The Huffman code-length tables of compression 262 and the DC120 row-rotation constants are copied
+exactly from kodak_decoders.cpp.
