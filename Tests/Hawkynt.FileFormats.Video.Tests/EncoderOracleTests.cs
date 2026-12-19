@@ -5372,6 +5372,12 @@ public sealed class EncoderOracleTests {
       return;
     }
 
+    if (oracle == ConformanceOracle.VendorCodec) {
+      Assert.That(container, Is.EqualTo("Vgm"));
+      Formats.Vgm.VgmVendorOracle.Verify();
+      return;
+    }
+
     Assert.That(oracle, Is.EqualTo(ConformanceOracle.FFmpeg));
 
     FFmpegOracle.RequireAvailable();
