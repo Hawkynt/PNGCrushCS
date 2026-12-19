@@ -9,7 +9,7 @@ using FileFormat.Core;
 namespace FileFormat.Heif;
 
 /// <summary>Reads HEIF/HEIC files, resolving coded and derived image items through the item graph.</summary>
-public static class HeifReader {
+public static partial class HeifReader {
 
   private const int _MIN_FILE_SIZE = 12;
   private const int _CLAP_PAYLOAD_SIZE = 32;
@@ -22,6 +22,8 @@ public static class HeifReader {
     "heic", "heix", "hevc", "heim", "heis", "hevm", "hevs", "mif1",
     // AVCI is the same container with an H.264 picture in it.
     "avci", "avcs",
+    // ISO/IEC 15444-16: JPEG 2000 image items.
+    "j2ki",
   };
 
   private static readonly HashSet<string> _HEVC_ITEM_TYPES = new(StringComparer.Ordinal) {
@@ -35,6 +37,11 @@ public static class HeifReader {
 
   private static readonly HashSet<string> _DERIVED_ITEM_TYPES = new(StringComparer.Ordinal) {
     "grid", "iden",
+  };
+
+  /// <summary>Item types whose payload is not a video codec's picture: ISO/IEC 23001-17 samples and ISO/IEC 15444-16 codestreams.</summary>
+  private static readonly HashSet<string> _STILL_CODEC_ITEM_TYPES = new(StringComparer.Ordinal) {
+    HeifUncompressedCodec.ItemType, HeifJpeg2000Codec.ItemType,
   };
 
   public static HeifFile FromFile(FileInfo file) {
@@ -54,6 +61,22 @@ public static class HeifReader {
   public static HeifFile FromSpan(ReadOnlySpan<byte> data) {
     var bytes = data.ToArray();
     var container = _Parse(bytes);
+
+    var hasMeta = container.TopLevelBoxes.Any(box => box.Type == IsoBmffBox.Meta);
+    // A sequence file usually carries a still primary item too. When its track uses coding this
+    // reader lacks, the still is still shown and the reason the frames are missing is kept.
+    IReadOnlyList<HeifFrame> frames;
+    string? sequenceRefusal = null;
+    try {
+      frames = _DecodeSequence(bytes, container.Items.Count > 0);
+    } catch (Exception error) when (error is NotSupportedException or InvalidDataException && container.Items.Count > 0) {
+      frames = [];
+      sequenceRefusal = error.Message;
+    }
+    if (container.Items.Count == 0 && frames.Count > 0)
+      return _FromSequenceOnly(container, frames);
+    if (container.Items.Count == 0 && !hasMeta)
+      throw new InvalidDataException("HEIF: the file has neither image items nor an image-sequence track.");
 
     if (container.Items.Count == 0)
       return _ReadLegacyRawPayload(container, bytes);
@@ -76,8 +99,31 @@ public static class HeifReader {
       Height = primary.Height,
       PixelData = primary.PixelData[..],
       Brand = container.Brand,
+      Compression = _CompressionForItem(container, primary.ItemId, [], 0) switch {
+        "AVC" => HeifCompression.Avc,
+        "JPEG2000" => HeifCompression.Jpeg2000,
+        "HEVC" => HeifCompression.Hevc,
+        _ when _DescribeItem(container, primary.ItemId).ItemType == HeifUncompressedCodec.ItemType => HeifCompression.Uncompressed,
+        _ => HeifCompression.Hevc,
+      },
       RawImageData = primary.RawImageData[..],
       Images = images,
+      Frames = frames,
+      SequenceRefusal = sequenceRefusal,
+    };
+  }
+
+  private static HeifFile _FromSequenceOnly(HeifContainer container, IReadOnlyList<HeifFrame> frames) {
+    var first = frames[0];
+    return new() {
+      Width = first.Width,
+      Height = first.Height,
+      PixelData = first.PixelData[..],
+      Brand = container.Brand,
+      Compression = HeifCompression.Hevc,
+      RawImageData = [],
+      Images = [],
+      Frames = frames,
     };
   }
 
@@ -86,6 +132,9 @@ public static class HeifReader {
     try {
       var bytes = data.ToArray();
       var container = _Parse(bytes);
+
+      if (container.Items.Count == 0 && IsoBmffTracks.Read(bytes).FirstOrDefault(t => t.Handler is "pict" or "vide" && t.AuxiliaryFor.Count == 0) is { Width: > 0, Height: > 0 } track)
+        return new(track.Width, track.Height, 24, "Rgb24", track.SampleEntry is "avc1" or "avc3" ? "AVC" : "HEVC", track.Samples.Count);
 
       if (container.Items.Count == 0) {
         var legacy = _LegacyDescriptor(container);
@@ -210,6 +259,9 @@ public static class HeifReader {
     uint itemId,
     ItemDescriptor descriptor
   ) {
+    if (descriptor.ItemType is HeifUncompressedCodec.ItemType or HeifJpeg2000Codec.ItemType)
+      return _DecodeStillCodecItem(container, bytes, itemId, descriptor);
+
     if (descriptor.HevcConfiguration == null && descriptor.AvcConfiguration == null)
       throw new NotSupportedException(
         $"HEIF: image item {itemId} ('{descriptor.ItemType}') has neither an hvcC nor an avcC property. "
@@ -261,6 +313,46 @@ public static class HeifReader {
       Height = height,
       PixelData = pixels,
       RawImageData = sample.ToArray(),
+    };
+  }
+
+  /// <summary>Decodes an item whose payload is uncompressed samples or a JPEG 2000 codestream.</summary>
+  /// <remarks>
+  /// Neither codec stores a size of its own that could disagree with ispe the way a video
+  /// codec's cropped picture can, so the item's ispe is the coded size and everything after the
+  /// decode — clean aperture, rotation, mirror — is the same as for any other coded item.
+  /// </remarks>
+  private static HeifImage _DecodeStillCodecItem(
+    HeifContainer container,
+    byte[] bytes,
+    uint itemId,
+    ItemDescriptor descriptor
+  ) {
+    if (!container.Locations.TryGetValue(itemId, out var location))
+      throw new InvalidDataException($"HEIF: image item {itemId} has no iloc entry.");
+
+    var payload = _ReadItemData(container, bytes, location);
+    RawImage decoded;
+    try {
+      decoded = descriptor.ItemType == HeifUncompressedCodec.ItemType
+        ? HeifUncompressedCodec.Decode(
+          payload, descriptor.CodedWidth, descriptor.CodedHeight,
+          descriptor.UncompressedLayout, descriptor.ComponentDefinition,
+          descriptor.GenericCompression, descriptor.CompressedUnits, descriptor.Colour)
+        : HeifJpeg2000Codec.Decode(payload, descriptor.Jpeg2000Header, descriptor.CodedWidth, descriptor.CodedHeight, descriptor.Colour);
+    } catch (NotSupportedException e) {
+      throw new NotSupportedException($"HEIF item {itemId} ('{descriptor.ItemType}'): {e.Message}", e);
+    }
+
+    var (pixels, width, height) = _ApplyItemTransforms(descriptor, decoded.PixelData, decoded.Width, decoded.Height);
+    return new() {
+      ItemId = itemId,
+      ItemType = descriptor.ItemType,
+      IsPrimary = itemId == container.PrimaryItemId,
+      Width = width,
+      Height = height,
+      PixelData = pixels,
+      RawImageData = payload,
     };
   }
 
@@ -528,6 +620,7 @@ public static class HeifReader {
     bool IsDecodable(uint id) {
       var type = container.ItemInfos.TryGetValue(id, out var itemType) ? itemType : string.Empty;
       return _HEVC_ITEM_TYPES.Contains(type) || _AVC_ITEM_TYPES.Contains(type) || _DERIVED_ITEM_TYPES.Contains(type)
+             || _STILL_CODEC_ITEM_TYPES.Contains(type)
              || _HasProperty(container, id, IsoBmffBox.HvcC) || _HasProperty(container, id, IsoBmffBox.AvcC);
     }
 
@@ -566,6 +659,11 @@ public static class HeifReader {
     var height = 0;
     byte[]? hvcc = null;
     byte[]? avcc = null;
+    byte[]? uncC = null;
+    byte[]? cmpd = null;
+    byte[]? cmpC = null;
+    byte[]? icef = null;
+    byte[]? j2kH = null;
     CleanAperture? aperture = null;
     RawImageColorInfo? colour = null;
     byte? rotation = null;
@@ -619,11 +717,37 @@ public static class HeifReader {
           case IsoBmffBox.AvcC:
             avcc = property.Data;
             break;
+
+          case HeifUncompressedCodec.UncC:
+            uncC = property.Data;
+            break;
+
+          case HeifUncompressedCodec.Cmpd:
+            cmpd = property.Data;
+            break;
+
+          case HeifUncompressedCodec.CmpC:
+            cmpC = property.Data;
+            break;
+
+          case HeifUncompressedCodec.Icef:
+            icef = property.Data;
+            break;
+
+          case HeifJpeg2000Codec.HeaderProperty:
+            j2kH = property.Data;
+            break;
         }
       }
     }
 
-    return new(itemType, width, height, aperture, colour, rotation, mirrorAxis, hvcc, avcc);
+    return new(itemType, width, height, aperture, colour, rotation, mirrorAxis, hvcc, avcc) {
+      UncompressedLayout = uncC,
+      ComponentDefinition = cmpd,
+      GenericCompression = cmpC,
+      CompressedUnits = icef,
+      Jpeg2000Header = j2kH,
+    };
   }
 
   private static ItemGeometry _ReadItemGeometry(
@@ -705,6 +829,10 @@ public static class HeifReader {
         return "HEVC";
       if (descriptor.AvcConfiguration != null || _AVC_ITEM_TYPES.Contains(descriptor.ItemType))
         return "AVC";
+      if (descriptor.ItemType == HeifUncompressedCodec.ItemType)
+        return descriptor.GenericCompression is { Length: >= 8 } cmpC ? Encoding.ASCII.GetString(cmpC, 4, 4) : "None";
+      if (descriptor.ItemType == HeifJpeg2000Codec.ItemType)
+        return "JPEG2000";
 
       if (_DERIVED_ITEM_TYPES.Contains(descriptor.ItemType)) {
         var inputs = _GetReferences(container, itemId, "dimg");
@@ -785,11 +913,16 @@ public static class HeifReader {
         + "external data references are not implemented.");
 
     var total = 0L;
-    foreach (var extent in location.Extents)
+    foreach (var extent in location.Extents) {
+      // Every extent comes out of the file, so their sum cannot exceed it in a file that is whole;
+      // checking that first keeps a corrupt length from turning into the allocation below.
+      if (extent.Length > (ulong)bytes.Length)
+        throw new InvalidDataException($"HEIF: item {location.ItemId} has an extent longer than the file.");
       total = checked(total + (long)extent.Length);
+    }
 
-    if (total > int.MaxValue)
-      throw new InvalidDataException($"HEIF: item {location.ItemId} is too large to materialize.");
+    if (total > bytes.Length)
+      throw new InvalidDataException($"HEIF: item {location.ItemId}'s extents add up to more than the file holds.");
 
     var result = new byte[(int)total];
     var target = 0;
@@ -850,7 +983,8 @@ public static class HeifReader {
         hasAvifBrand = true;
         return;
       }
-      if (valueString == "mif1") {
+      // msf1 is structural, like mif1: AVIF sequences carry it too.
+      if (valueString is "mif1" or "msf1") {
         hasGenericHeifBrand = true;
         return;
       }
@@ -866,6 +1000,9 @@ public static class HeifReader {
       throw new InvalidDataException($"Unsupported major brand '{brand}'; expected a HEIF/HEIC/AVCI brand.");
 
     var meta = top.FirstOrDefault(box => box.Type == IsoBmffBox.Meta);
+    if (meta.Size == 0 && top.Any(box => box.Type == "moov"))
+      // An image sequence (ISO/IEC 23008-12 clause 7) needs no meta box: its pictures are a track.
+      return new(brand, 0, [], [], [new(string.Empty, [])], [], [], [], [], top, null);
     if (meta.Size == 0)
       throw new InvalidDataException("HEIF: the file has no meta box.");
     if (meta.PayloadLength < 4)
@@ -1331,7 +1468,13 @@ public static class HeifReader {
     byte? MirrorAxis,
     byte[]? HevcConfiguration,
     byte[]? AvcConfiguration
-  );
+  ) {
+    internal byte[]? UncompressedLayout { get; init; }
+    internal byte[]? ComponentDefinition { get; init; }
+    internal byte[]? GenericCompression { get; init; }
+    internal byte[]? CompressedUnits { get; init; }
+    internal byte[]? Jpeg2000Header { get; init; }
+  }
 
   private readonly record struct GridDescriptor(int Rows, int Columns, int OutputWidth, int OutputHeight);
   private readonly record struct ItemGeometry(int Width, int Height);
