@@ -1,0 +1,14 @@
+id=MagickPixelCache
+magick-signature=762599890
+class=PseudoClass colors=1 alpha-trait=Undefined
+number-channels=2 number-meta-channels=0 channel-mask=0x0000000007ffffff
+columns=4 rows=3 depth=16
+type=Palette
+colorspace=Gray
+page=4x3+0+0
+gamma=0.454545
+date:create=2026-12-18T21:46:53+00:00
+date:modify=2026-12-18T21:46:53+00:00
+date:timestamp=2026-12-18T21:46:53+00:00
+
+:

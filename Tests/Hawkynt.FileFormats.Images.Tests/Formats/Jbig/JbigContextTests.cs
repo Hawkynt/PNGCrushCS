@@ -14,8 +14,53 @@ public sealed class JbigContextTests {
 
   [Test]
   [Category("Unit")]
-  public void Template0_Has10Positions() {
-    Assert.That(JbigContext.Template0Positions, Has.Length.EqualTo(10));
+  public void Templates_HaveTenPixels() {
+    Assert.That(JbigContext.ThreeLinePositions, Has.Length.EqualTo(10));
+    Assert.That(JbigContext.TwoLinePositions, Has.Length.EqualTo(10));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void ThreeLine_MatchesItsPositionTable() {
+    var random = new Random(5);
+    const int width = 24;
+    var lines = new byte[3][];
+    for (var i = 0; i < 3; ++i) {
+      lines[i] = new byte[width + 2 * JbigContext.Margin];
+      for (var x = 0; x < width; ++x)
+        lines[i][x + JbigContext.Margin] = (byte)random.Next(2);
+    }
+
+    for (var x = 0; x < width; ++x) {
+      var expected = 0;
+      foreach (var (dx, dy) in JbigContext.ThreeLinePositions)
+        expected = expected << 1 | lines[2 + dy][x + dx + JbigContext.Margin];
+
+      var o = x + JbigContext.Margin;
+      Assert.That(JbigContext.ThreeLine(lines[0], lines[1], lines[2], o, lines[1][o + 2]), Is.EqualTo(expected), $"x={x}");
+    }
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void TwoLine_MatchesItsPositionTable() {
+    var random = new Random(6);
+    const int width = 24;
+    var lines = new byte[2][];
+    for (var i = 0; i < 2; ++i) {
+      lines[i] = new byte[width + 2 * JbigContext.Margin];
+      for (var x = 0; x < width; ++x)
+        lines[i][x + JbigContext.Margin] = (byte)random.Next(2);
+    }
+
+    for (var x = 0; x < width; ++x) {
+      var expected = 0;
+      foreach (var (dx, dy) in JbigContext.TwoLinePositions)
+        expected = expected << 1 | lines[1 + dy][x + dx + JbigContext.Margin];
+
+      var o = x + JbigContext.Margin;
+      Assert.That(JbigContext.TwoLine(lines[0], lines[1], o, lines[0][o + 2]), Is.EqualTo(expected), $"x={x}");
+    }
   }
 
   [Test]
@@ -93,7 +138,7 @@ public sealed class JbigContextTests {
     var prev2 = new byte[8];
     Array.Fill(prev1, (byte)1);
 
-    // Template positions at dy=-1: (2,-1) bit6, (1,-1) bit5, (0,-1) bit4, (-1,-1) bit3, (-2,-1) bit2
+    // Template positions at dy=-1: (-2,-1) bit6, (-1,-1) bit5, (0,-1) bit4, (1,-1) bit3, (2,-1) bit2 (the adaptive pixel's default place)
     var cx = JbigContext.GetContext(cur, prev1, prev2, 4, 8);
 
     // bits 6,5,4,3,2 should be set = 0b0001111100 = 0x7C = 124

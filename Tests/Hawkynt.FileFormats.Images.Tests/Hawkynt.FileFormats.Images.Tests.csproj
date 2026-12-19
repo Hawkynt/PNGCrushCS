@@ -59,6 +59,10 @@
       <Link>GtfFixtures\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <None Include="Formats\Mpc\Fixtures\*.*">
+      <Link>MpcFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
     <None Include="Formats\Gim\Fixtures\*.*">
       <Link>GimFixtures\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
@@ -68,6 +72,10 @@
   <!-- Multi-page TIFFs ImageMagick 7.1.2 wrote (one assembled with tiffcp from pages of different
        compressions and depths), each page beside libtiff's decode of it as 8-bit RGBA. -->
   <ItemGroup>
+    <None Include="Formats\Tiff\Fixtures\Codecs\*.*">
+      <Link>TiffCodecs\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
     <None Include="Formats\Tiff\Fixtures\Pages\*.*">
       <Link>TiffPages\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
@@ -241,6 +249,15 @@
   <ItemGroup>
     <None Include="Formats\LuraDocument\Fixtures\*">
       <Link>Fixtures\LuraDocument\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- JBIG1 streams jbigkit's pbmtojbg wrote from synthetic pictures, each beside jbgtopbm's decode
+       of it. See Formats\Jbig\JbigKitConformanceTests.cs. -->
+  <ItemGroup>
+    <None Include="Formats\Jbig\Fixtures\*.*">
+      <Link>Fixtures\Jbig\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
