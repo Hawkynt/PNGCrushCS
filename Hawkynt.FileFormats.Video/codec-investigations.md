@@ -3132,11 +3132,12 @@ Fox Magic's own documentation, or a reverse-engineering write-up that says plain
 and from what, the way this project would need for LOCO, VBLE or Canopus Lossless above.
 
 
-# VSS Wavelet Video Codec (VSSW), carried intact but not decoded
+# VSS Wavelet Video Codec (VSSW), demux evidence
 
-Tracked by [#1504](https://github.com/Hawkynt/PNGCrushCS/issues/1504). VSSW is neither decoded nor
-encoded. What the package does with a VSSW file is demux and remux it, and that part was measured
-against real files.
+Tracked by [#1504](https://github.com/Hawkynt/PNGCrushCS/issues/1504). VSSW is now decoded and
+encoded; the bitstream, recovered from the vendor driver, is in the
+[recovered specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Vssw/SPEC.md). What follows is the earlier container
+evidence: demux and remux measured against real files.
 
 ## What identifies it
 
@@ -3181,11 +3182,12 @@ MPlayer's VfW loader) against both files to capture per-frame BGR24 hashes, then
 syntax from controlled inputs and documenting it independently of the binary. A writer needs the
 same host to confirm the DLL accepts what is written.
 
-# VSS Codec Light (VSSV), carried intact but not decoded
+# VSS Codec Light (VSSV), demux evidence
 
-Tracked by [#1503](https://github.com/Hawkynt/PNGCrushCS/issues/1503). VSSV is neither decoded nor
-encoded. What the package does with a VSSV file is demux and remux it, and that part was measured
-against real files.
+Tracked by [#1503](https://github.com/Hawkynt/PNGCrushCS/issues/1503). VSSV is now decoded and
+encoded; the bitstream, recovered from the vendor driver, is in the
+[recovered specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Vssv/SPEC.md). What follows is the earlier container
+evidence: demux and remux measured against real files.
 
 ## What identifies it
 
@@ -4072,7 +4074,12 @@ upstream author and licence provenance and deliberately exposes RGB24 first, bec
 already independently measured by the sibling LCL ZLIB work.
 
 
-# Pegasus Motion Wavelet 2000 (PVW2): identity known, frame coding not recovered
+# Pegasus Motion Wavelet 2000 (PVW2): identity evidence
+
+PVW2 is now decoded (YUV, filter b09, key and delta frames) and encoded (key frames); the frame
+coding, recovered from the vendor driver, is in the
+[recovered specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Pvw2/SPEC.md). What follows is the identity evidence
+gathered before that work.
 
 ## Evidence and sourcing
 
