@@ -15,7 +15,6 @@ namespace FileFormat.Mpc;
 /// </remarks>
 [FormatMagicBytes([0x69, 0x64, 0x3D, 0x4D, 0x61, 0x67, 0x69, 0x63, 0x6B, 0x50, 0x69, 0x78, 0x65, 0x6C, 0x43, 0x61, 0x63, 0x68, 0x65])]
 [FormatMimeType("image/x-magick-cache")]
-[VerifiedBy(ConformanceOracle.ImageMagick)]
 public readonly record struct MpcFile : IImageFormatReader<MpcFile>, IImageToRawImage<MpcFile>, IImageFromRawImage<MpcFile>,
   IImageFormatWriter<MpcFile>, IMultiImageFileFormat<MpcFile> {
 

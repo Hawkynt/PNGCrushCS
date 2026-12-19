@@ -1,5 +1,6 @@
 using System;
 using System.Buffers.Binary;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -140,9 +141,9 @@ public sealed class MpcTests {
     var rgba = new byte[5 * 4 * 4];
     for (var i = 0; i < rgba.Length; ++i)
       rgba[i] = (byte)(i * 13 + 7);
-    var file = MpcFile.FromRawImage(new RawImage { Width = 5, Height = 4, Format = PixelFormat.Rgba32, PixelData = rgba });
     var directory = Directory.CreateTempSubdirectory("mpc");
     try {
+      var file = _ForTheInstalledBuild(MpcFile.FromRawImage(new RawImage { Width = 5, Height = 4, Format = PixelFormat.Rgba32, PixelData = rgba }), directory);
       var header = Path.Combine(directory.FullName, "ours.mpc");
       File.WriteAllBytes(header, MpcWriter.ToBytes(file));
       File.WriteAllBytes(Path.ChangeExtension(header, MpcReader.CacheExtension), MpcWriter.CacheBytes(file));
@@ -156,5 +157,39 @@ public sealed class MpcTests {
     } finally {
       directory.Delete(true);
     }
+  }
+
+  /// <summary>Restates <paramref name="file"/> for the ImageMagick build on this machine.</summary>
+  /// <remarks>
+  /// A pixel cache is read only by the build that wrote it, so the build is asked to write a cache
+  /// of its own first and its <c>magick-signature</c> names the profile. A build this library does
+  /// not write leaves the test inconclusive.
+  /// </remarks>
+  private static MpcFile _ForTheInstalledBuild(MpcFile file, DirectoryInfo directory) {
+    var probe = Path.Combine(directory.FullName, "probe.mpc");
+    using (var process = ExternalTool.StartOrIgnore("magick", $"-size 1x1 xc:red \"{probe}\"")) {
+      process.WaitForExit();
+      Assert.That(process.ExitCode, Is.EqualTo(0), process.StandardError.ReadToEnd());
+    }
+
+    var header = Encoding.Latin1.GetString(File.ReadAllBytes(probe));
+    var match = System.Text.RegularExpressions.Regex.Match(header, @"magick-signature=(\d+)");
+    Assert.That(match.Success, "ImageMagick wrote an MPC header without a magick-signature.");
+    var profile = MpcProfile.Identify(uint.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture));
+    if (profile is null)
+      Assert.Inconclusive($"The installed ImageMagick writes MPC signature {match.Groups[1].Value}, a build this library does not write.");
+
+    var build = profile!.Value;
+
+    var scale = (float)(build.QuantumRange / file.Profile.QuantumRange);
+    var images = new List<MpcImage>();
+    foreach (var image in file.Images) {
+      var samples = new float[image.Samples.Length];
+      for (var i = 0; i < samples.Length; ++i)
+        samples[i] = image.Samples[i] * scale;
+      images.Add(image with { Samples = samples });
+    }
+
+    return file with { Profile = build, Images = images };
   }
 }

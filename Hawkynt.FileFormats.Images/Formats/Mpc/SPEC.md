@@ -15,8 +15,11 @@ written by a build with a different quantum depth, HDRI setting or interface ver
   `MagickCore/cache.c`: the cache file layout. See `THIRD-PARTY-NOTICE.Mpc.txt`.
 - **Oracle:** ImageMagick 7.1.2-38 Q16 HDRI (`magick`). The committed fixtures (RGBA, grey,
   PseudoClass grey, an 8-bit-depth image, a two-image list) were written by it. Their
-  expected values are what it returns as 16-bit RGBA. The Integration test has it read a pair
-  written here.
+  expected values are what it returns as 16-bit RGBA. The Integration test asks the installed
+  `magick` to write a cache of its own, takes the build from that file's `magick-signature`, and
+  has it read a pair written here for that build; it is inconclusive on a build not written
+  here. Because a cache is only readable by the build that wrote it, the format makes no
+  `[VerifiedBy]` claim: no single ImageMagick reads every file this writes.
 
 ## Layout
 

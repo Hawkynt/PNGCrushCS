@@ -606,7 +606,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | MonoMagic | `.mon` | ✅ | ✅ | — | — | — | recoil2png, XnView, IrfanView |
 | MonoStar | `.obj` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | MovieMakerBackground | `.bkg` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
-| Mpc | `.mpc` | ✅ | ✅ | — | ✅ | — | ImageMagick |
+| Mpc | `.mpc` | ✅ | ✅ | — | ✅ | — | none |
 | Mpo | `.mpo` | ✅ | ✅ | — | ✅ | — | ImageMagick, XnView, IrfanView, ffmpeg |
 | Mrc | `.mrc`, `.map` | ✅ | ✅ | — | — | — | none |
 | Mrf | `.mrf` | ✅ | ✅ | — | — | — | XnView |
