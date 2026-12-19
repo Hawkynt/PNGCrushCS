@@ -5551,6 +5551,8 @@ public sealed class EncoderOracleTests {
   private static readonly (string Format, string Extension, FilesMuxer Mux)[] _ManifestContainers = [
     ("Hls", ".m3u8", static (name, streams, packets) => VideoIO.MuxFiles<HlsWriter>(name, streams, packets)),
     ("Dash", ".mpd", static (name, streams, packets) => VideoIO.MuxFiles<DashWriter>(name, streams, packets)),
+    // An IMF package: the CPL, its packing list, ASSETMAP.xml and the MXF track file FFmpeg plays it from.
+    ("Imf", ".xml", static (name, streams, packets) => VideoIO.MuxFiles<FileFormat.Imf.ImfWriter>(name, streams, packets)),
   ];
 
   /// <summary>The containers tried, with the extension FFmpeg dispatches on.</summary>
