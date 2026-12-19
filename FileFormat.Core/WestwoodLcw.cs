@@ -1,10 +1,11 @@
 using System;
 using System.IO;
 
-namespace FileFormat.Codecs.Vqa;
+namespace FileFormat.Core;
 
 /// <summary>
-/// Westwood's "format80" byte-stream compression used by VQA codebooks, palettes and pointer tables.
+/// Westwood's LCW ("format80") byte-stream compression, used by VQA codebooks, palettes and pointer
+/// tables and by the frames of C&amp;C and Red Alert SHP sprites.
 /// </summary>
 /// <remarks>
 /// The original algorithm has five commands: literal copy, short relative copy, long absolute copy,
@@ -12,12 +13,11 @@ namespace FileFormat.Codecs.Vqa;
 /// positions become distances backwards from the current output position. Both forms are kept here so
 /// the video codec does not need a second decompressor for that one semantic difference.
 /// <para/>
-/// <see cref="CompressLiterals"/> deliberately emits only the format's literal command. It is not a
-/// compression heuristic; it is the smallest deterministic writer needed when a VQA syntax requires
-/// a format80 envelope (notably VPTZ) and leaves optimisation to a future compressor without making
-/// correctness depend on it.
+/// <see cref="CompressLiterals"/> emits only the format's literal command, the smallest deterministic
+/// writer for a VQA syntax that requires a format80 envelope (notably VPTZ). <see cref="Compress"/>
+/// uses fills and back-references as well, for payloads where the size matters.
 /// </remarks>
-internal static class VqaFormat80 {
+public static class WestwoodLcw {
 
   private const byte _ENVELOPE_1 = 0xFE;
   private const byte _ENVELOPE_2 = 0xFF;
@@ -57,6 +57,135 @@ internal static class VqaFormat80 {
 
     output.WriteByte(0x80);
     return output.ToArray();
+  }
+
+  /// <summary>
+  /// Produces a normal format80 stream with fills, short relative copies, absolute copies and
+  /// literal runs, ended by <c>0x80</c>, for any decoder of the absolute form.
+  /// </summary>
+  /// <remarks>
+  /// Greedy: at every position the longest earlier match found along a three-byte hash chain is
+  /// taken when it is at least three bytes long, and a run of one byte becomes a fill when that is
+  /// longer still. Absolute positions are sixteen bits, so a match beginning past 65535 bytes is
+  /// only usable as a short relative copy.
+  /// </remarks>
+  public static byte[] Compress(ReadOnlySpan<byte> source) {
+    using var output = new MemoryStream(source.Length / 2 + 16);
+    var head = new int[1 << _HASH_BITS];
+    Array.Fill(head, -1);
+    var chain = new int[source.Length];
+    var literalStart = 0;
+    var at = 0;
+    while (at < source.Length) {
+      var run = _RunLength(source, at);
+      var (length, from) = _LongestMatch(source, at, head, chain);
+      if (run >= _MIN_FILL && run >= length) {
+        _WriteLiterals(output, source[literalStart..at]);
+        output.WriteByte(_ENVELOPE_1);
+        output.WriteByte((byte)run);
+        output.WriteByte((byte)(run >> 8));
+        output.WriteByte(source[at]);
+        _Insert(source, at, run, head, chain);
+        at += run;
+        literalStart = at;
+      } else if (length >= _MIN_MATCH) {
+        _WriteLiterals(output, source[literalStart..at]);
+        _WriteCopy(output, at, from, length);
+        _Insert(source, at, length, head, chain);
+        at += length;
+        literalStart = at;
+      } else {
+        _Insert(source, at, 1, head, chain);
+        ++at;
+      }
+    }
+
+    _WriteLiterals(output, source[literalStart..]);
+    output.WriteByte(0x80);
+    return output.ToArray();
+  }
+
+  private const int _HASH_BITS = 16;
+  private const int _MIN_MATCH = 3;
+  private const int _MIN_FILL = 5;
+  private const int _MAX_CHAIN = 64;
+  private const int _MAX_WORD = 0xFFFF;
+  private const int _MAX_SHORT_COPY = 10;
+  private const int _MAX_SHORT_DISTANCE = 0xFFF;
+  private const int _MAX_MEDIUM_COPY = 64;
+
+  private static int _Hash(ReadOnlySpan<byte> source, int at)
+    => (source[at] << 8 ^ source[at + 1] << 4 ^ source[at + 2]) & ((1 << _HASH_BITS) - 1);
+
+  private static int _RunLength(ReadOnlySpan<byte> source, int at) {
+    var limit = Math.Min(source.Length, at + _MAX_WORD);
+    var end = at + 1;
+    while (end < limit && source[end] == source[at])
+      ++end;
+
+    return end - at;
+  }
+
+  private static (int Length, int From) _LongestMatch(ReadOnlySpan<byte> source, int at, int[] head, int[] chain) {
+    if (source.Length - at < _MIN_MATCH)
+      return (0, 0);
+
+    var best = 0;
+    var bestFrom = 0;
+    var limit = Math.Min(source.Length - at, _MAX_WORD);
+    var candidate = head[_Hash(source, at)];
+    for (var steps = 0; candidate >= 0 && steps < _MAX_CHAIN; ++steps, candidate = chain[candidate]) {
+      var distance = at - candidate;
+      var cap = candidate <= _MAX_WORD ? limit : distance <= _MAX_SHORT_DISTANCE ? Math.Min(limit, _MAX_SHORT_COPY) : 0;
+      var length = 0;
+      while (length < cap && source[candidate + length] == source[at + length])
+        ++length;
+
+      if (length > best) {
+        best = length;
+        bestFrom = candidate;
+        if (length == limit)
+          break;
+      }
+    }
+
+    return (best, bestFrom);
+  }
+
+  private static void _Insert(ReadOnlySpan<byte> source, int at, int count, int[] head, int[] chain) {
+    var end = Math.Min(at + count, source.Length - _MIN_MATCH + 1);
+    for (var i = at; i < end; ++i) {
+      var hash = _Hash(source, i);
+      chain[i] = head[hash];
+      head[hash] = i;
+    }
+  }
+
+  private static void _WriteCopy(Stream output, int at, int from, int length) {
+    var distance = at - from;
+    if (length <= _MAX_SHORT_COPY && distance <= _MAX_SHORT_DISTANCE) {
+      output.WriteByte((byte)((length - 3) << 4 | distance >> 8));
+      output.WriteByte((byte)distance);
+    } else if (length <= _MAX_MEDIUM_COPY) {
+      output.WriteByte((byte)(0xC0 | (length - 3)));
+      output.WriteByte((byte)from);
+      output.WriteByte((byte)(from >> 8));
+    } else {
+      output.WriteByte(_ENVELOPE_2);
+      output.WriteByte((byte)length);
+      output.WriteByte((byte)(length >> 8));
+      output.WriteByte((byte)from);
+      output.WriteByte((byte)(from >> 8));
+    }
+  }
+
+  private static void _WriteLiterals(Stream output, ReadOnlySpan<byte> literals) {
+    while (literals.Length > 0) {
+      var count = Math.Min(_MAX_LITERAL, literals.Length);
+      output.WriteByte((byte)(0x80 | count));
+      output.Write(literals[..count]);
+      literals = literals[count..];
+    }
   }
 
   private static byte[] _DecompressVariable(ReadOnlySpan<byte> source, bool relativeLongReferences) {

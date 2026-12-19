@@ -17,7 +17,8 @@ namespace FileFormat.Codecs.ConsoleTextures;
 /// PS Vita swizzle — Scarlet's Morton decoder (MIT), checked against a real GXT file;
 /// PS Vita tiles — derived from Vita3K's tiled-texture loader (GPL-2.0, read for its layout only);
 /// RSX swizzle — the PS3 order as GtfDdsSharp implements it (read for its layout only);
-/// GCN micro tiles — AMD addrlib <c>ComputePixelIndexWithinMicroTile</c> (MIT).
+/// GCN micro tiles — AMD addrlib <c>ComputePixelIndexWithinMicroTile</c> (MIT);
+/// Tegra X1 block linear — tegra_swizzle (MIT), whose GOB address functions come from Ryujinx (MIT).
 /// </remarks>
 internal static class TextureSwizzle {
 
@@ -239,6 +240,82 @@ internal static class TextureSwizzle {
     var tilesPerRow = pitch / GcnMicroTileSize;
     var tile = x / GcnMicroTileSize + y / GcnMicroTileSize * tilesPerRow;
     return tile * GcnMicroTileSize * GcnMicroTileSize + GcnThinMicroTileIndex(x, y, bitsPerElement, type);
+  }
+
+  #endregion
+
+  #region Tegra X1 block linear
+
+  /// <summary>Width of a Tegra GOB (group of bytes) in bytes.</summary>
+  public const int TegraGobWidth = 64;
+
+  /// <summary>Height of a Tegra GOB in rows.</summary>
+  public const int TegraGobHeight = 8;
+
+  /// <summary>Bytes in one Tegra GOB.</summary>
+  public const int TegraGobSize = TegraGobWidth * TegraGobHeight;
+
+  /// <summary>
+  /// The default block height, in GOBs, of the first level of a surface <paramref name="height"/>
+  /// elements high: the largest of 16, 8, 4, 2 GOBs that one and a half times the height reaches
+  /// eight rows a GOB into, else one (tegra_swizzle <c>block_height_mip0</c>).
+  /// </summary>
+  public static int TegraBlockHeight(int height) {
+    var heightAndHalf = height + height / 2;
+    return heightAndHalf >= 128 ? 16 : heightAndHalf >= 64 ? 8 : heightAndHalf >= 32 ? 4 : heightAndHalf >= 16 ? 2 : 1;
+  }
+
+  /// <summary>
+  /// The block height of a smaller level <paramref name="height"/> elements high: the first level's
+  /// halved while half of it still covers the level (tegra_swizzle <c>mip_block_height</c>).
+  /// </summary>
+  public static int TegraMipBlockHeight(int height, int blockHeightMip0) {
+    var blockHeight = blockHeightMip0;
+    while (height <= blockHeight / 2 * TegraGobHeight && blockHeight > 1)
+      blockHeight /= 2;
+
+    return blockHeight;
+  }
+
+  /// <summary>Bytes one block-linear level takes: whole GOBs across, whole blocks down.</summary>
+  public static long TegraBlockLinearSize(int width, int height, int bytesPerElement, int blockHeight) {
+    var widthInGobs = ((long)width * bytesPerElement + TegraGobWidth - 1) / TegraGobWidth;
+    var rowsPerBlock = (long)TegraGobHeight * blockHeight;
+    var heightInBlocks = (height + rowsPerBlock - 1) / rowsPerBlock;
+    return widthInGobs * heightInBlocks * blockHeight * TegraGobSize;
+  }
+
+  /// <summary>
+  /// The storage index of element (x, y) of a 2D block-linear surface <paramref name="width"/>
+  /// elements wide. Blocks are one GOB wide and <paramref name="blockHeight"/> GOBs high, laid out
+  /// in rows; inside a GOB a byte at (x, y) sits at x₅ y₂ y₁ x₄ y₀ x₃x₂x₁x₀ (Tegra X1 TRM, as
+  /// tegra_swizzle's <c>gob_offset</c>). Elements are 1 to 16 bytes, so each stays contiguous.
+  /// <para/>
+  /// The Switch 2 orders a GOB as x₅ y₂ x₄ y₁ y₀ x₃x₂x₁x₀ instead (Nintendo-File-Formats, NVN page);
+  /// <paramref name="switch2"/> selects that order.
+  /// </summary>
+  public static int TegraBlockLinearIndex(int x, int y, int width, int bytesPerElement, int blockHeight, bool switch2 = false) {
+    var byteX = x * bytesPerElement;
+    var widthInGobs = (width * bytesPerElement + TegraGobWidth - 1) / TegraGobWidth;
+    var blockBytes = TegraGobSize * blockHeight;
+    var rowsPerBlock = TegraGobHeight * blockHeight;
+    var address = y / rowsPerBlock * blockBytes * widthInGobs
+      + y % rowsPerBlock / TegraGobHeight * TegraGobSize
+      + byteX / TegraGobWidth * blockBytes
+      + (switch2
+        ? byteX % 64 / 32 * 256 + y % 8 / 4 * 128 + byteX % 32 / 16 * 64 + y % 4 * 16 + byteX % 16
+        : byteX % 64 / 32 * 256 + y % 8 / 2 * 64 + byteX % 32 / 16 * 32 + y % 2 * 16 + byteX % 16);
+    return address / bytesPerElement;
+  }
+
+  /// <summary>
+  /// Rounds the size of one array layer up to whole blocks of GOBs, the block height shrunk as for a
+  /// level <paramref name="height"/> elements high (tegra_swizzle <c>align_layer_size</c>, 2D).
+  /// </summary>
+  public static long TegraAlignLayerSize(long layerSize, int height, int blockHeightMip0) {
+    var gobHeight = TegraMipBlockHeight(height, blockHeightMip0);
+    long unit = gobHeight * TegraGobSize;
+    return (layerSize + unit - 1) / unit * unit;
   }
 
   #endregion

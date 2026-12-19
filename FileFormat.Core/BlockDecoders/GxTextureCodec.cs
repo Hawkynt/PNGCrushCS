@@ -72,6 +72,53 @@ public static class GxTextureCodec {
     return blocksX * blocksY * bw * bh * bits / 8;
   }
 
+  /// <summary>A side of mipmap level <paramref name="level"/>: halved and rounded down per level, never below one.</summary>
+  public static int LevelSide(int side, int level) => Math.Max(1, side >> Math.Min(level, 31));
+
+  /// <summary>Bytes of level <paramref name="level"/> of a mipmap chain, padded to whole blocks.</summary>
+  public static long GetLevelSize(GxTextureFormat format, int width, int height, int level)
+    => GetDataSize(format, LevelSide(width, level), LevelSide(height, level));
+
+  /// <summary>Bytes the first <paramref name="levels"/> levels of a mipmap chain take together, each padded to whole blocks.</summary>
+  public static long GetMipChainSize(GxTextureFormat format, int width, int height, int levels) {
+    long total = 0;
+    for (var level = 0; level < levels; ++level)
+      total += GetLevelSize(format, width, height, level);
+
+    return total;
+  }
+
+  /// <summary>The number of levels a full mipmap chain of a picture has, down to 1x1.</summary>
+  public static int FullChainLevels(int width, int height) => 32 - int.LeadingZeroCount(Math.Max(1, Math.Max(width, height)));
+
+  /// <summary>
+  /// The RGBA palette an indexed picture is drawn with: the stored entries decoded, the rest
+  /// transparent black; with no stored palette at all, a grey ramp over the addressable entries.
+  /// </summary>
+  /// <param name="format">The texture format; a direct format yields an empty palette.</param>
+  /// <param name="paletteFormat">The palette format of the stored entries.</param>
+  /// <param name="stored">The stored entries, two bytes each, big-endian.</param>
+  /// <param name="missing">Whether the palette is absent, as when it lives in a file that was not found.</param>
+  public static byte[] BuildPalette(GxTextureFormat format, GxPaletteFormat paletteFormat, ReadOnlySpan<byte> stored, bool missing) {
+    var entries = PaletteEntries(format);
+    if (entries == 0)
+      return [];
+
+    var palette = new byte[entries * 4];
+    if (missing) {
+      for (var i = 0; i < entries; ++i) {
+        var grey = (byte)(i * 0xFF / (entries - 1));
+        palette[i * 4] = palette[i * 4 + 1] = palette[i * 4 + 2] = grey;
+        palette[i * 4 + 3] = 0xFF;
+      }
+
+      return palette;
+    }
+
+    DecodePalette(paletteFormat, stored, Math.Min(entries, stored.Length / 2), palette);
+    return palette;
+  }
+
   /// <summary>Decodes <paramref name="count"/> palette entries (two bytes each, big-endian) to RGBA.</summary>
   public static void DecodePalette(GxPaletteFormat format, ReadOnlySpan<byte> data, int count, Span<byte> rgba) {
     for (var i = 0; i < count; ++i) {

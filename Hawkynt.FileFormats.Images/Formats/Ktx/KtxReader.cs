@@ -63,7 +63,8 @@ public static class KtxReader {
 
     // Read mip levels
     var mipCount = Math.Max(1, header.NumberOfMipmapLevels);
-    var mipLevels = new List<KtxMipLevel>(mipCount);
+    // A level takes at least its four-byte size, so the file bounds the count the list is sized for.
+    var mipLevels = new List<KtxMipLevel>(Math.Min(mipCount, Math.Max(0, data.Length - offset) / 4 + 1));
     for (var level = 0; level < mipCount; ++level) {
       if (offset + 4 > data.Length)
         break;
@@ -73,9 +74,12 @@ public static class KtxReader {
         : BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(offset));
       offset += 4;
 
+      // The size is checked before it is allocated: a corrupt one would otherwise ask for gigabytes.
+      if (imageSize < 0 || imageSize > data.Length - offset)
+        throw new InvalidDataException($"KTX1 level {level} claims {imageSize} bytes; {data.Length - offset} remain in the file.");
+
       var mipData = new byte[imageSize];
-      if (offset + imageSize <= data.Length)
-        data.AsSpan(offset, imageSize).CopyTo(mipData.AsSpan(0));
+      data.AsSpan(offset, imageSize).CopyTo(mipData.AsSpan(0));
 
       var mipWidth = Math.Max(1, header.PixelWidth >> level);
       var mipHeight = Math.Max(1, header.PixelHeight >> level);

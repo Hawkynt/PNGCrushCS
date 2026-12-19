@@ -23,6 +23,12 @@ public static class ImnetImageReader {
     return FromSpan(data);
   }
 
+  /// <summary>The longest line accepted: 65536 dots.</summary>
+  internal const int MaxBytesPerRow = 8192;
+
+  /// <summary>The largest bitmap accepted, in bytes: 32 million dots, several times an A3 fax page at the finest resolution.</summary>
+  internal const long MaxBitmapBytes = 1L << 22;
+
   public static ImnetImageFile FromSpan(ReadOnlySpan<byte> data) {
     if (data.Length < ImnetImageFile.MinFileSize)
       throw new InvalidDataException($"Data too small for a valid IMT file (need at least {ImnetImageFile.MinFileSize} bytes, got {data.Length}).");
@@ -42,8 +48,12 @@ public static class ImnetImageReader {
     var payloadLength = data.Length - ImnetImageFile.HeaderSize;
     if (height > payloadLength * 8L)
       throw new InvalidDataException($"IMT header states {height} lines, more than {payloadLength} bytes of Group 4 coding can hold.");
-    if (bytesPerRow > int.MaxValue / 8)
-      throw new InvalidDataException($"Invalid IMT line length: {bytesPerRow} bytes.");
+    // Group 4 can code a blank row of any width in one bit, so the coding does not bound the width;
+    // fax lines are at most a few thousand dots, and the bitmap is checked before it is allocated.
+    if (bytesPerRow > MaxBytesPerRow)
+      throw new InvalidDataException($"Invalid IMT line length: {bytesPerRow} bytes, more than the {MaxBytesPerRow} accepted.");
+    if ((long)bytesPerRow * height > MaxBitmapBytes)
+      throw new InvalidDataException($"IMT bitmap of {bytesPerRow} bytes by {height} lines exceeds the {MaxBitmapBytes} bytes accepted.");
 
     var width = bytesPerRow * 8;
     var payload = data[ImnetImageFile.HeaderSize..].ToArray();

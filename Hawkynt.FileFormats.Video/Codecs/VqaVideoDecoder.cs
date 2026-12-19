@@ -2,7 +2,6 @@ using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
-using FileFormat.Codecs.Vqa;
 using FileFormat.Core;
 
 namespace FileFormat.Codecs;
@@ -185,21 +184,21 @@ public sealed class VqaVideoDecoder : IVideoCodecDecoder<VqaVideoDecoder> {
       offset += piece.Length;
     }
 
-    this._pendingCodebook = compressed ? VqaFormat80.Decompress(combined) : combined;
+    this._pendingCodebook = compressed ? WestwoodLcw.Decompress(combined) : combined;
     this._codebookPieces.Clear();
     this._codebookPiecesCompressed = null;
   }
 
   private static byte[] _DecodeVariable(ReadOnlySpan<byte> payload, byte compression)
     => compression switch {
-      (byte)'Z' => VqaFormat80.Decompress(payload),
+      (byte)'Z' => WestwoodLcw.Decompress(payload),
       (byte)'0' => payload.ToArray(),
       _ => throw new InvalidDataException($"A VQA sub-chunk uses unknown compression marker 0x{compression:X2}."),
     };
 
   private static byte[] _DecodeFixed(ReadOnlySpan<byte> payload, byte compression, int length, string description) {
     if (compression == (byte)'Z')
-      return VqaFormat80.Decompress(payload, length);
+      return WestwoodLcw.Decompress(payload, length);
     if (compression != (byte)'0')
       throw new InvalidDataException($"A VQA sub-chunk uses unknown compression marker 0x{compression:X2}.");
     if (payload.Length < length)
@@ -295,7 +294,7 @@ public sealed class VqaVideoDecoder : IVideoCodecDecoder<VqaVideoDecoder> {
       else if (chunk.Id.SequenceEqual("VPTR"u8))
         pointers = chunk.Payload.ToArray();
       else if (chunk.Id.SequenceEqual("VPRZ"u8))
-        pointers = VqaFormat80.Decompress(chunk.Payload);
+        pointers = WestwoodLcw.Decompress(chunk.Payload);
     }
 
     if (pointers == null)
@@ -312,8 +311,8 @@ public sealed class VqaVideoDecoder : IVideoCodecDecoder<VqaVideoDecoder> {
     // HC_VQA: a leading zero selects the modified format80 whose long references are relative. Any
     // other first byte is the first command byte of an ordinary format80 stream.
     return payload[0] == 0
-      ? VqaFormat80.DecompressRelative(payload[1..])
-      : VqaFormat80.Decompress(payload);
+      ? WestwoodLcw.DecompressRelative(payload[1..])
+      : WestwoodLcw.Decompress(payload);
   }
 
   private void _ApplyHighColourPointers(ReadOnlySpan<byte> pointers) {
