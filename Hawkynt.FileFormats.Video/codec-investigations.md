@@ -3389,6 +3389,34 @@ components and symbols absent from their table are refused before any bits are w
 Table selection is explicit until packet flags and extradata are verified.
 These are syntax-only tests, not evidence for the packet packing or the pixel predictor.
 
+## What the vendor DLL shows
+
+Static analysis (rung 2, behaviour only) and black-box runs of `vgpix32d.dll`
+(MD5 64d9e816552e38b1c92644a4d3c2e23a) in a small Video for Windows host under Wine:
+
+- It is a decompressor only. Its compress entry returns failure unconditionally, and the
+  driver refuses to open in compress mode; it opens for decompression and drawing.
+- It accepts only the FourCC `VGPX` with a header of at least 40 bytes. Its own format
+  description is 72 bytes: BITMAPINFOHEADER, then u16 version 0x0200 at offset 40, u16,
+  two bytes selecting the code-table set (default 4 and 4), u16 flags (bit 0 orientation),
+  two further u16 fields and zero padding. Output is BGR24 or, where enabled, UYVY.
+- A packet begins with a flag byte and three bytes of the starting colour; the coded bits
+  follow from bit 32, read through a 16-bit little-endian window, low bits first, and
+  looked up in a 256-entry symbol table plus a length table. Flag bit 1 repeats the
+  previous picture without coded bits; bits 0 and 2 select the second table family; bit 3
+  selects an alternative decoding loop; bit 4 codes one field and line-doubles the other
+  by averaging neighbours; bit 5 selects the second colour conversion.
+- The symbol loop matches the published operation list: skip, copy left, copy above,
+  copy right, copy below, the four two-neighbour averages and run skips, among others.
+- `VTLP` (toocool.vgm.avi) is refused with ICERR_BADFORMAT. Relabelled as `VGPX` its key
+  picture (first byte 0x63) takes the repeat path and later pictures stall the decoder,
+  so VTLP is a different bitstream despite its VGPX-like 8-byte format extension
+  (`00 02 00 00 00 00 00 08`).
+
+No VGPX-coded file is available: the public directory holds a VTLP film and the DLL, and
+VGMV.avi is V2K-II. A decoder could therefore only be checked against the DLL with packets
+this package produces, which needs the complete symbol loop specified first.
+
 ## Required before codec registration
 
 Capture BGR24 output from a working vendor VfW host (including independent VGMV evidence),

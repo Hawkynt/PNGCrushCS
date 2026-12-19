@@ -118,7 +118,10 @@ public sealed class VgmContainer : IVideoContainerReader<VgmContainer> {
 
       var privateData = data.Slice(start, at - start);
       var payload = _Take(data, ref at, payloadLength);
-      yield return new(index, payload, PresentationTimestamp: timestamp, ContainerPrivateData: privateData);
+      // VGM2 flag bit 0 is the sync point the vendor splitter sets on the sample and enters into
+      // its seek index; VGM1 has no flags and the Java player treats every frame alike.
+      var key = container._version2 && (privateData.Span[1] & 1) != 0;
+      yield return new(index, payload, PresentationTimestamp: timestamp, IsKeyFrame: key, ContainerPrivateData: privateData);
     }
   }
 
@@ -171,14 +174,16 @@ public sealed class VgmContainer : IVideoContainerReader<VgmContainer> {
       byte id;
       uint codec;
       MediaStreamKind kind;
+      byte type = 0;
       string? name = null;
       ReadOnlyMemory<byte> config;
       if (version2) {
         id = (byte)i;
-        kind = _Take(header, ref at, 1).Span[0] switch {
+        type = _Take(header, ref at, 1).Span[0];
+        kind = type switch {
           1 => MediaStreamKind.Audio,
           2 => MediaStreamKind.Video,
-          5 or 6 => MediaStreamKind.Data,
+          0 or 5 or 6 or 0xA5 or 0xE6 => MediaStreamKind.Data,
           _ => MediaStreamKind.Unknown,
         };
         codec = _Read32(header, ref at, true);
@@ -195,13 +200,15 @@ public sealed class VgmContainer : IVideoContainerReader<VgmContainer> {
           _ => MediaStreamKind.Unknown,
         };
         _ = _Read32(header, ref at, false); // priority
-        config = _Take(header, ref at, 4);
+        config = _Take(header, ref at, _Read32(header, ref at, false)); // size-prefixed stream header
       }
 
       if (streamIndices[id] >= 0)
         throw new InvalidDataException($"VideoGram declares stream ID {id} more than once.");
 
       streamIndices[id] = i;
+      if (version2)
+        name = _StreamTypeName(type);
       streams[i] = _Describe(i, kind, codec, name, config, header.Slice(start, at - start - config.Length), version2);
     }
 
@@ -212,6 +219,16 @@ public sealed class VgmContainer : IVideoContainerReader<VgmContainer> {
 
     return new(data, version2, at, streams, streamIndices, duration, comment);
   }
+
+  /// <summary>Names the VGM2 system stream types the vendor splitter (<c>VgmSplt.ax</c>) distinguishes.</summary>
+  private static string? _StreamTypeName(byte type) => type switch {
+    0 => "seek index",
+    5 => "end marker",
+    6 => "data",
+    0xA5 => "ignored by the player",
+    0xE6 => "access control",
+    _ => null,
+  };
 
   private static MediaStreamInfo _Describe(int index, MediaStreamKind kind, uint codec, string? name, ReadOnlyMemory<byte> config, ReadOnlyMemory<byte> privateData, bool version2) {
     var tag = codec switch {

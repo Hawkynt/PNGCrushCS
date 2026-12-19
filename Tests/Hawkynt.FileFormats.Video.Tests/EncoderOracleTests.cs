@@ -2144,7 +2144,9 @@ public sealed class EncoderOracleTests {
       Assert.That(pictures, Has.Length.EqualTo(width * height));
       for (var y = 0; y < height; ++y)
         for (var x = 0; x < width; ++x) {
-          var expected = (x & 1, y & 1) switch { (0, 0) => 192, (1, 1) => 64, _ => 128 };
+          // The proposal hands the stored mosaic out unchanged under the name bayer_rggb8; the
+          // vendor decoder reads that mosaic as BGGR, so blue sits at the even sites.
+          var expected = (x & 1, y & 1) switch { (0, 0) => 64, (1, 1) => 192, _ => 128 };
           Assert.That(Math.Abs(pictures[y * width + x] - expected), Is.LessThanOrEqualTo(3), $"Bayer sample ({x}, {y})");
         }
     } finally {
@@ -3143,7 +3145,7 @@ public sealed class EncoderOracleTests {
   }
 
   /// <summary>The oracles this fixture knows how to run.</summary>
-  private static readonly ConformanceOracle[] _Runnable = [ConformanceOracle.FFmpeg, ConformanceOracle.VidvoxHap, ConformanceOracle.Librempeg, ConformanceOracle.MotionCam, ConformanceOracle.NaGameTool, ConformanceOracle.ScummVm];
+  private static readonly ConformanceOracle[] _Runnable = [ConformanceOracle.FFmpeg, ConformanceOracle.VidvoxHap, ConformanceOracle.Librempeg, ConformanceOracle.MotionCam, ConformanceOracle.NaGameTool, ConformanceOracle.ScummVm, ConformanceOracle.VendorCodec];
 
   [TestCase(NuvCompression.Raw)]
   [TestCase(NuvCompression.RtJpeg)]
@@ -4692,6 +4694,12 @@ public sealed class EncoderOracleTests {
         Codecs.ImdVideoEncoderTests.VerifyWithScummVm();
         return;
 
+      case ConformanceOracle.VendorCodec:
+        Assert.That(codecName, Is.EqualTo(AjpgVideoEncoder.CodecName),
+          "the captured vendor output is specific to the AJPG encoder");
+        Codecs.AjpgVideoCodecTests.VerifyWithVendorCapture();
+        return;
+
       case ConformanceOracle.VidvoxHap:
         Assert.That(codecName, Is.EqualTo("Hap"),
           "the Vidvox/bcdec oracle is specific to the Hap encoder and must not be claimed by another codec");
@@ -5361,6 +5369,12 @@ public sealed class EncoderOracleTests {
     if (oracle == ConformanceOracle.ScummVm) {
       Assert.That(container, Is.EqualTo("Imd"));
       Codecs.ImdVideoEncoderTests.VerifyWithScummVm();
+      return;
+    }
+
+    if (oracle == ConformanceOracle.VendorCodec) {
+      Assert.That(container, Is.EqualTo("Vgm"));
+      Formats.Vgm.VgmVendorOracle.Verify();
       return;
     }
 
