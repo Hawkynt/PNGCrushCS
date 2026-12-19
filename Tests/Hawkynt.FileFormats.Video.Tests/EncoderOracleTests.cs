@@ -5648,6 +5648,7 @@ public sealed class EncoderOracleTests {
     // XMV carries WMV2 alone, and the four-byte extension header it needs comes with an encoded stream.
     ("Xmv", ".xmv", "xmv", static (streams, packets) => VideoIO.Mux<FileFormat.Xmv.XmvWriter>(streams, packets)),
     ("Gxf", ".gxf", "gxf", static (streams, packets) => VideoIO.Mux<FileFormat.Gxf.GxfWriter>(streams, packets)),
+    ("Lxf", ".lxf", "lxf", static (streams, packets) => VideoIO.Mux<FileFormat.Lxf.LxfWriter>(streams, packets)),
   ];
 
   /// <summary>
