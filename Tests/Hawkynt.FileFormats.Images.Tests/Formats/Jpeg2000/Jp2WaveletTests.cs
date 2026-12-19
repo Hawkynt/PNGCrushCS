@@ -91,10 +91,13 @@ public sealed class Jp2WaveletTests {
   }
 
   [TestCase(0, 1, 0, 37f)]
-  [TestCase(1, 0, 1, 18.5f)]
+  [TestCase(1, 0, 1, 37f)]
   [Category("Unit")]
   public void Irreversible97_LeavesAOneSampleLineUnscaled(int parity, int lowCount, int highCount, float expected) {
-    // T.800 Annex F: a lone low-pass sample passes through, a lone high-pass sample is halved.
+    // T.800 Annex F passes a lone low-pass sample through and halves a lone high-pass one. This
+    // synthesis scales the high band by 2/K where the standard has 1/K, so its high-pass values are
+    // already half the standard's and the halving is the identity here, as in OpenJPEG's
+    // opj_v8dwt_decode, which returns before scaling for these lines.
     var signal = new float[] { 37 };
     Jp2Wavelet.Inverse97(signal, lowCount, highCount, parity);
     Assert.That(signal[0], Is.EqualTo(expected));
@@ -144,5 +147,40 @@ public sealed class Jp2WaveletTests {
 
     var tile = Jp2StructureBuilder.Build(image, 0, [style], 1, 0, false, false, false, allocateCoefficients: true);
     return tile.Components[0];
+  }
+
+  /// <summary>
+  /// A line of one sample is not filtered and not scaled (F.3.7), whichever half it belongs to —
+  /// tile and precinct edges cut resolutions down to such lines. OpenJPEG's opj_v8dwt_decode
+  /// leaves them alone, and scaling them put whole columns of odd-tiled 9/7 files off by up to 91.
+  /// </summary>
+  [TestCase(0)]
+  [TestCase(1)]
+  [Category("Unit")]
+  public void Irreversible97_OneSampleLine_PassesThrough(int parity) {
+    var signal = new[] { 37.5f };
+    Jp2Wavelet.Inverse97(signal, 1 - parity, parity, parity);
+    Assert.That(signal[0], Is.EqualTo(37.5f));
+    Jp2Wavelet.Forward97(signal, 1 - parity, parity, parity);
+    Assert.That(signal[0], Is.EqualTo(37.5f));
+  }
+
+  /// <summary>
+  /// <c>irv97-tiles33.j2k</c> was written by OpenJPEG 2.5.4's <c>opj_compress -I -t 33,33 -n 4</c>
+  /// from a synthetic 40x40 picture; its right and bottom tiles are seven samples wide, so their
+  /// lower resolutions are one sample across. <c>irv97-tiles33.opj.rgb</c> is
+  /// <c>opj_decompress</c>'s decode of it.
+  /// </summary>
+  [Test]
+  [Category("Conformance")]
+  public void Irreversible97_OddTiles_DecodeToWhatOpenJpegDecodes() {
+    var directory = System.IO.Path.Combine(NUnit.Framework.TestContext.CurrentContext.TestDirectory, "Fixtures", "Jpeg2000");
+    var file = Jpeg2000Reader.FromBytes(System.IO.File.ReadAllBytes(System.IO.Path.Combine(directory, "irv97-tiles33.j2k")));
+    var expected = System.IO.File.ReadAllBytes(System.IO.Path.Combine(directory, "irv97-tiles33.opj.rgb"));
+    Assert.That(file.PixelData, Has.Length.EqualTo(expected.Length));
+    var worst = 0;
+    for (var i = 0; i < expected.Length; ++i)
+      worst = Math.Max(worst, Math.Abs(file.PixelData[i] - expected[i]));
+    Assert.That(worst, Is.LessThanOrEqualTo(2));
   }
 }

@@ -8,25 +8,19 @@ public sealed class DataTypeTests {
 
   [Test]
   [Category("Unit")]
-  public void NiePixelConfig_HasExpectedValues() {
-    Assert.Multiple(() => {
-      Assert.That((byte)NiePixelConfig.Bgra8, Is.EqualTo(0x62));
-      Assert.That((byte)NiePixelConfig.BgraPremul8, Is.EqualTo(0x70));
-      Assert.That((byte)NiePixelConfig.Bgra16, Is.EqualTo(0x42));
-      Assert.That((byte)NiePixelConfig.BgraPremul16, Is.EqualTo(0x50));
-    });
-    Assert.That(Enum.GetValues<NiePixelConfig>(), Has.Length.EqualTo(4));
-  }
+  public void NiePixelConfig_HasFourValues()
+    => Assert.That(Enum.GetValues<NiePixelConfig>(), Has.Length.EqualTo(4));
 
-  [Test]
+  [TestCase(NiePixelConfig.Bgra8, "FF626E34")]
+  [TestCase(NiePixelConfig.BgraPremul8, "FF627034")]
+  [TestCase(NiePixelConfig.Bgra16, "FF626E38")]
+  [TestCase(NiePixelConfig.BgraPremul16, "FF627038")]
   [Category("Unit")]
-  public void NiePixelConfig_MatchesAsciiChars() {
-    Assert.Multiple(() => {
-      Assert.That((char)(byte)NiePixelConfig.Bgra8, Is.EqualTo('b'));
-      Assert.That((char)(byte)NiePixelConfig.BgraPremul8, Is.EqualTo('p'));
-      Assert.That((char)(byte)NiePixelConfig.Bgra16, Is.EqualTo('B'));
-      Assert.That((char)(byte)NiePixelConfig.BgraPremul16, Is.EqualTo('P'));
-    });
+  public void NiePixelConfig_IsWrittenAsTheSpecificationsBytes(NiePixelConfig config, string bytes) {
+    var twelve = new byte[12];
+    NieConfiguration.Write(twelve, config, 3, 2);
+    Assert.That(Convert.ToHexString(twelve, 0, 4), Is.EqualTo(bytes));
+    Assert.That(NieConfiguration.Parse(twelve)!.Value.Config, Is.EqualTo(config));
   }
 
   [Test]

@@ -1,0 +1,46 @@
+using System;
+
+namespace FileFormat.Lepton.Tests;
+
+/// <summary>Sample pairs from lepton_jpeg_rust's <c>images</c> folder (Apache License 2.0, Copyright (c) Microsoft Corporation).</summary>
+/// <remarks>Each .lep was written by Lepton and restores to the .jpg beside it.</remarks>
+internal static class LeptonSamples {
+
+  /// <summary>tiny.lep: a small baseline JPEG, written without the MS flag block.</summary>
+  public static byte[] TinyLep => Convert.FromBase64String(
+    "z4QBWgEAAAAAAAAAAAAAAAAAAADTAgAA9gEAAHja83AJOsnEwPD/AYOAl5unGwMjIyNDAhAy/H/IEOVakZnGwODry6DFwMDA"+
+    "wcDKzMjACmQxArEXMzOYBmGGQAEIG0QECjKwQMT5DgcKIdggdQyMbQsYGDb2/7/N4MzAxMgIQlDAzMoMAmwsLMys7Gzs7CDM"+
+    "wcnNycHBxcHOzsXLxcXNAwTsnHz8vDx8IDbIEJB2kC4g4uFg5+AhGfw/wCDIAXQgIzOjEgOTICOzIOP/IwzyQJeyMoIBAxQw"+
+    "MjGzsLIBncTFDVSwVQDofGZmJqBjWVmAXmSsBcozsAiyCikaOrIJByayKxWKGDVOXMih7LTxoGjQxQ8qxklFTZxcYuISklKq"+
+    "auoamlompmbmFpZWzi6ubu4enl7BIaFh4RGRUckpqWnpGZlZxSWlZeUVlVXNLa1t7R2dXZMmT5k6bfqMmbMWLV6ydNnyFStX"+
+    "bdq8Zeu27Tt27jp0+MjRY8dPnDx16fKVq9eu37h56+Gjx0+ePnv+4uWrj58+f/n67fuPn79A/mJkYGaEAaz+EgT6iwkYByzs"+
+    "IH8xMpWDFAiysCoasgk5BrInFgorGTVyiDhNXLjxIKeycdAH0aSii1xiKiYPVT+CvAb2GXEeayLLZ3CPIfx1i4EHmDCZBJkF"+
+    "GewZAgxc6j08gJ5jY0AGbkHBYA8DAB4gyO5DTVAACQAAAAAATvXsAAAAJgIAAA==");
+
+  public static byte[] TinyJpg => Convert.FromBase64String(
+    "/9j/4AAQSkZJRgABAQEAYABgAAD/4QBaRXhpZgAATU0AKgAAAAgABQMBAAUAAAABAAAASgMDAAEAAAABAAAAAFEQAAEAAAAB"+
+    "AQAAAFERAAQAAAABAAAOw1ESAAQAAAABAAAOwwAAAAAAAYagAACxj//bAEMAAgEBAgEBAgICAgICAgIDBQMDAwMDBgQEAwUH"+
+    "BgcHBwYHBwgJCwkICAoIBwcKDQoKCwwMDAwHCQ4PDQwOCwwMDP/bAEMBAgICAwMDBgMDBgwIBwgMDAwMDAwMDAwMDAwMDAwM"+
+    "DAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDP/AABEIAAEAAQMBIgACEQEDEQH/xAAfAAABBQEBAQEBAQAAAAAA"+
+    "AAAAAQIDBAUGBwgJCgv/xAC1EAACAQMDAgQDBQUEBAAAAX0BAgMABBEFEiExQQYTUWEHInEUMoGRoQgjQrHBFVLR8CQzYnKC"+
+    "CQoWFxgZGiUmJygpKjQ1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoOEhYaHiImKkpOUlZaXmJmaoqOk"+
+    "paanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4eLj5OXm5+jp6vHy8/T19vf4+fr/xAAfAQADAQEBAQEBAQEBAAAA"+
+    "AAAAAQIDBAUGBwgJCgv/xAC1EQACAQIEBAMEBwUEBAABAncAAQIDEQQFITEGEkFRB2FxEyIygQgUQpGhscEJIzNS8BVictEK"+
+    "FiQ04SXxFxgZGiYnKCkqNTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqCg4SFhoeIiYqSk5SVlpeYmZqi"+
+    "o6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2dri4+Tl5ufo6ery8/T19vf4+fr/2gAMAwEAAhEDEQA/AP38oooo"+
+    "A//Z");
+
+  /// <summary>colorswap.lep: written by lepton_jpeg_rust, with the MS flag block.</summary>
+  public static byte[] ColorswapLep => Convert.FromBase64String(
+    "z4QBWgEAAADAOAwNkayez7Q3l1Y0AQAAzAAAAHjalY49bsJAFITneb3xz66dfbALLt3T5AYpjBwTKRKCEyAFKbQIiZKrUeQU"+
+    "oeEkbNbpnKRh3lSfZp6mm69mBPgrzGu7aEFE6MLB3zBu9tvNYfteH3eHj/pl8bb0FzQQUdQ7KA6WqZRxLPMkeUh1rrXKlSrK"+
+    "kSlKLpUyE8Nj65zTj9NqYquRdbZ/QiJ0YplJmdlCFfZu+TM4hYERxIiYBJP/hAv7MVQWsDW/KXpK/1L+S7+ghQBxxHjG8ml+"+
+    "6roQkoNQu1r/FL8BSrUm5UNNUAAMAAAH/VMAAAAAAAAAAAD/AAAA");
+
+  public static byte[] ColorswapJpg => Convert.FromBase64String(
+    "/9j/4AAQSkZJRgABAQEASABIAAD//gATQ3JlYXRlZCB3aXRoIEdJTVD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYI"+
+    "DAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/2wBDAQMEBAUEBQkFBQkUDQsNFBQUFBQUFBQUFBQUFBQU"+
+    "FBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBT/wAARCAAQABADAREAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAA"+
+    "AAAAAAn/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAAAP/EABQRAQAAAAAAAAAAAAAAAAAAAAD/"+
+    "2gAMAwMAARECEQA/AKpgAAA//9k=");
+}

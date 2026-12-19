@@ -1,0 +1,25 @@
+The QOIR reader and writer convert parts of QOIR (https://github.com/nigeltao/qoir), commit
+ce7b583beb123d897c4f20e436a2cb9d6d40e477:
+
+  src/qoir.h                    qoir_private_decode_tile_opcodes / qoir_private_encode_tile_opcodes,
+                                the opcode set, the colour hash and its "dists" table (copied
+                                verbatim), the chunk and tile layout, the un-premultiply rule
+  doc/qoir_file_format.md       the lossiness restore tables of its appendix (copied verbatim)
+
+QOIR is Copyright 2022 Nigel Tao and is licensed under the Apache License, Version 2.0:
+
+  Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file
+  except in compliance with the License. You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software distributed under the
+  License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
+  either express or implied. See the License for the specific language governing permissions
+  and limitations under the License.
+
+LZ4 block decompression uses this repository's own Lz4Block. The tests embed files produced by
+QOIR's qoirconv from synthetic pictures.
+
+Changes: the C tile codec was rewritten as C# over spans; chunk validation, allocation bounds,
+the RawImage mapping and the writer's chunk order are this package's own.

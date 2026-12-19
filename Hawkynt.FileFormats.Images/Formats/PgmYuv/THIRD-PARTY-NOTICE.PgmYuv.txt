@@ -1,0 +1,12 @@
+The PGMYUV reader and writer follow FFmpeg's PNM code:
+
+  libavcodec/pnm.c, libavcodec/pnmdec.c, libavcodec/pnmenc.c
+  Copyright (c) 2002, 2003 Fabrice Bellard
+  https://ffmpeg.org/
+
+FFmpeg is free software; you can redistribute it and/or modify it under the terms of the GNU
+Lesser General Public License as published by the Free Software Foundation; either version 2.1
+of the License, or (at your option) any later version.
+
+Taken from it: the PGMYUV header checks, the plane layout, the choice of depth by maximum value,
+and the 16-bit rescale formula.
