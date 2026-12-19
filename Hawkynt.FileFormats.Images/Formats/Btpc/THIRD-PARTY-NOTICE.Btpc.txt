@@ -1,0 +1,71 @@
+The BTPC codec in this folder (BtpcReader.cs, BtpcWriter.cs and Codec/*.cs) is a C# conversion
+of John A. Robinson's Binary Tree Predictive Coding Version 5 (btpc5.tar.gz, files compact.cpp,
+compact.h, decode.cpp, encode.cpp, macro.cpp, order.h, btpc.h, colmap.cpp).
+
+This software is based in part on Binary Tree Predictive Coding Version 5, implemented by
+J. A. Robinson.
+
+Changes to the original files, as required by condition (1) below:
+- All of it was rewritten in C#: the macro-expanded predictor (macro.cpp) became BtpcPredictor;
+  the static Huffman coder and flagword coder (compact.cpp) became BtpcHuffman and
+  BtpcFlagwordCoder; the encoder and decoder (encode.cpp, decode.cpp) became BtpcEncoder and
+  BtpcDecoder; the inverse colour transform (pca_rgb in colmap.cpp) is in BtpcReader.
+- The writer codes colour as GRB ('G') at every quality, never with the principal-component
+  transform ('Y') the original encoder uses below quality 100; the reader decodes both.
+- A zero-length bit write never emits a byte (the original's cfileio::putbits repeats the last
+  byte when asked for zero bits on a byte boundary).
+- The decoder bounds every table index and the picture size, refuses malformed Huffman tables,
+  and stops when the data ends long before the picture.
+
+The README of BTPC 5 says, in its "Patents and Copyright" section:
+
+Patents and Copyright
+=====================
+
+The BTPC method is patent-free. In particular, no use is made of arithmetic
+coding. The source code is copyright (c) 1994, 1995, 1997, 2002, 2003, 
+John A. Robinson. The file colmap.cpp, which previously borrowed some of the
+work of the Independent JPEG group has been rewritten to use a new colour 
+transformation algorithm.
+
+You may freely use all the BTPC code on exactly the same terms as the 
+Independent JPEG group allows use of their code. Following their pattern, and
+adapting their README file, here is how it works:
+
+I welcome the use of this software as a component of commercial products.
+No royalty is required, but I do ask for an acknowledgement in product
+documentation, as described below.
+
+In plain English:
+
+1. I don't promise that this software works.  (But if you find any bugs,
+   please let me know!)
+2. You can use this software for whatever you want.  You don't have to pay me.
+3. You may not pretend that you wrote this software.  If you use it in a
+   program, you must acknowledge somewhere in your documentation that
+   you've used the BTPC Version 5 code.
+
+In legalese:
+
+The author makes NO WARRANTY or representation, either express or implied,
+with respect to this software, its quality, accuracy, merchantability, or
+fitness for a particular purpose.  This software is provided "AS IS", and you,
+its user, assume the entire risk as to its quality and accuracy.
+
+This software is copyright (C) 1994, 1995, 1997, 2002, 2003, John A. Robinson,
+All Rights Reserved except as specified below.
+
+Permission is hereby granted to use, copy, modify, and distribute this
+software (or portions thereof) for any purpose, without fee, subject to these
+conditions:
+(1) If any part of the source code for this software is distributed, then this
+"Patents and Copyright" section of the README file must be included, with 
+this copyright and no-warranty notice unaltered; and any additions, deletions, 
+or changes to the original files must be clearly indicated in accompanying 
+documentation.
+(2) If only executable code is distributed, then the accompanying
+documentation must state that "this software is based in part on Binary Tree
+Predictive Coding Version 5, implemented by J. A. Robinson".
+(3) Permission for use of this software is granted only if the user accepts
+full responsibility for any undesirable consequences; the author accepts
+NO LIABILITY for damages of any kind.
