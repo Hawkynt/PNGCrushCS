@@ -5767,9 +5767,10 @@ A logical packet identifies one visible picture by its frame ordinal and referen
 
 ## Radius Studio Video (PGVV)
 
-- Sourcing rung 2: the [MultimediaWiki format notes](https://wiki.multimedia.cx/index.php/Radius_Studio_Video) and older/refactored AGPL-3.0 NihAV decoders were consulted as behavioral evidence. No external implementation code was copied; the implementation uses the repository's JPEG primitives.
-- A public [sample archive](https://samples.ffmpeg.org/V-codecs/PGVV-RadiusStudio/) exists. Neither the sample nor the vendor component was executable in the available environment. No independent pixel comparisons, throughput measurements or vendor encoder interoperability are claimed.
-- The [format specification](Codecs/RadiusStudio/FORMAT.md) records the unresolved quantization selector discrepancy, field framing assumptions, and the progressive-only writer profile. Constructed packet, container and Viewer tests cover the supported paths but do not substitute for external measurements.
+- Sourcing rung 2: the [MultimediaWiki format notes](https://wiki.multimedia.cx/index.php/Radius_Studio_Video) and older/refactored AGPL-3.0 NihAV decoders were consulted as behavioral evidence, and the i386 slice of Glenn Anderson's [RadiusVVTranscoder 1.0.1](https://samples.ffmpeg.org/V-codecs/PGVV-RadiusStudio/RadiusVVTranscoder101.zip) (PGVV to Motion JPEG B) was read statically. No external implementation code was copied; the implementation uses the repository's JPEG primitives.
+- The transcoder settles the quantisation selector: both chroma components use the Annex K chrominance table, as this decoder does (upstream NihAV dequantises chroma with the luma table).
+- Pixel check: all 455 pictures of the public airfone.mov, rewrapped as baseline JPEG the way the transcoder rewraps them and decoded by libjpeg-turbo 3.2.1 (`djpeg -dct int`), match this decoder's RGB24 output byte for byte; written packets checked the same way also match. The Radius vendor component itself was not run or examined (it sits in a StuffIt method-13 resource fork that could not be unpacked here), so vendor acceptance of written packets and real interlaced files remain unverified.
+- The [format specification](Codecs/RadiusStudio/FORMAT.md) records the field framing and the progressive-only writer profile.
 
 ### LVF surveillance recording
 
@@ -5795,6 +5796,11 @@ picture sizes above the managed allocation limit are refused. No writer is provi
 [#1448](https://github.com/Hawkynt/PNGCrushCS/issues/1448)).
 
 - **MotionCam RAW (`MCRW`, `.mcraw`)**: rung 1, Apache-2.0 MotionCam [RawData.cpp](https://github.com/mirsadm/motioncam-decoder/blob/main/lib/RawData.cpp), [RawData_Legacy.cpp](https://github.com/mirsadm/motioncam-decoder/blob/main/lib/RawData_Legacy.cpp), and [DecoderTest.cpp](https://github.com/mirsadm/motioncam-decoder/blob/main/tests/DecoderTest.cpp). The original test vectors specify a 32x1 alternating mosaic (100/200) and a 64x4 constant mosaic (321). These are published expectations, not new measured results. The managed codec preserves the right-justified sensor samples; the type-7 writer chooses the smallest compatible packing code per plane. Librempeg is GPL-3.0-or-later and used only as comparison material; its Bayer phase/scaling and mode-1 bit order differ from MotionCam's implementation. The pinned upstream decoder at `b931ec0e2466c8217c49f13df925531b78f76e33` read back generated type-7 frames (packing depths 0–6, 8, 10 and 16), camera/frame JSON and PCM exactly. [CI evidence](https://github.com/Hawkynt/PNGCrushCS/actions/runs/49164267704/job/151240032455) reports eight passing focused tests and an inconclusive real-sample test. The additional legacy writer modes and real-camera cut have separate pending checks.
+
+## Winnov Video 2 (WINX)
+
+- Sourcing rung 2: the vendor's `wnvwinx.dll` 1.3, read statically and run as a black box in a Video for Windows host under Wine; rung 4 write-ups (Kostya Shishkov 2023, MultimediaWiki) agree on the code book but not on the tile header, shifts or escape. See the [specification](Codecs/Winx/SPEC.md).
+- Measured: all 202 pictures of the public `winx-codec.avi` decode to the vendor DLL's YUY2 output byte for byte; the encoder's packets (both tile modes, key and delta pictures, up to 1280x1024) decode in the vendor DLL to exactly what this decoder returns. The vendor's RGB and planar output conversions are not reproduced.
 
 ## Blackmagic RAW — preliminary sensor-space decoder (#1552)
 
@@ -6962,13 +6968,14 @@ Sourcing rung 1: [FFmpeg mpjpeg demuxer](https://ffmpeg.org/doxygen/trunk/mpjpeg
 
 Rung 1: FFmpeg `libavcodec/mimic.c` (LGPL-2.1-or-later), with attribution beside the codec. The integer IDCT and forward DCT are existing package primitives. The writer emits 8-bit YUV 4:2:0 at the two legal resolutions, using quality 8000, periodic intra refresh and skip-only repeat frames. See the [packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Mimic/SPEC.md). Synthetic unit, viewer remux and external AVI tests are provided. The sample oracle is opt-in: set MIMIC_SAMPLES to the four .cam files from https://samples.ffmpeg.org/V-codecs/ML20/ and run MimicRealSampleOracleTests. The explicit FATE test embeds all 76 published framecrc values from FFmpeg tests/ref/fate/mimic (simple IDCT, Adler-32 initialised to zero) and does not require FFmpeg installed. No passing measurements against the FATE/sample corpus or encoder throughput have yet been recorded.
 
-## LEAD MCMW 2.0 (LCW2): opaque transport only
+## LEAD MCMW 2.0 (LCW2)
 
-The LCW2 packet grammar has not been recovered. The version-specific DirectShow oracle and the
-published sample checksum are recorded in [codec-investigations.md](codec-investigations.md#lead-mcmw-20-lcw2--issue-1451).
-The transport test constructs arbitrary payloads, not valid LCW2 pictures, and checks byte preservation
-through AVI and Matroska VfW framing, including opaque bitmap-header bytes. No picture measurements,
-quality bounds, encoder output or performance numbers are claimed. No external code is reused.
+Rung 2 (LEAD's `LCMW2.dll` run as a black box under Wine and read for constants, no code taken) and
+rung 3 (ITU-T T.800). Packets are headerless JPEG 2000 tile-parts coded by the repository's own
+JPEG 2000 codec; the 60-byte block after the BITMAPINFOHEADER is turned into the main header. See the
+[stream specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Lcw2/LCW2.md).
+Unit tests carry two vendor-captured packets with the vendor decoder's output. No performance
+numbers are claimed.
 
 ## KUX (Youku) — FLV envelope demux
 
@@ -7657,7 +7664,7 @@ The ZWS writer's range coding follows the public-domain LZMA SDK, with a fixed 6
 
 ## AJPG camera Motion JPEG (`AJPG`)
 
-See the [packet specification](ajpg-spec.md). Sourcing rung 1: Jack Dunford, FFmpeg decoder proposal #22917, LGPL-2.1-or-later (notice beside codec). Shared JPEG DCT and Bayer demosaicing; no new dependencies. Constructed neutral four-plane Annex K vectors, legacy and normalized SOF layouts, and container round-trip tests are supplied; no sample or external decoder output measured. Writer is experimental and `[VerifiedBy(ConformanceOracle.None)]` because no independent tool has read its output. Real-file, BGR24 equivalence, timing and performance checks remain pending.
+See the [packet specification](ajpg-spec.md). Rung 1: Jack Dunford's FFmpeg decoder proposal #22917 (LGPL-2.1-or-later, notice beside the codec) for the four-plane layout. Rung 2: static analysis of the vendor decoder `aoxdxipl.ax` for the 12-byte camera header, the table rules, the scan end without EOI and the BGGR filter layout; the same DLL under Wine is the oracle. Both public corpus files decode with a mean absolute difference below one level against the vendor's output; the vendor decoder reads the writer's packets. Not bit-exact: the vendor mirrors its picture, offsets it by a pixel and interpolates green differently.
 
 ## Sony X-OCN and Sony RAW (MXF identification only)
 

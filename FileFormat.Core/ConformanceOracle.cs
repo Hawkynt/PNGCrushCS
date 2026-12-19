@@ -255,6 +255,11 @@ public enum ConformanceOracle {
   /// <summary>ScummVM's Coktel Vision IMD decoder, built locally into a small harness around its
   /// frame functions; nothing of it is committed here.</summary>
   ScummVm,
+
+  /// <summary>The format vendor's own decoder or player component run as a black box: a Video for
+  /// Windows codec under Wine in a small ICDecompress host, or the vendor's Java player classes in a
+  /// small harness. The vendor binaries are never committed.</summary>
+  VendorCodec,
 }
 
 /// <summary>Display names and home pages for <see cref="ConformanceOracle"/>.</summary>
@@ -348,6 +353,7 @@ public static class ConformanceOracles {
     ConformanceOracle.YtDlp => "yt-dlp",
     ConformanceOracle.NaGameTool => "na_game_tool",
     ConformanceOracle.ScummVm => "ScummVM",
+    ConformanceOracle.VendorCodec => "vendor decoder (black box)",
     _ => oracle.ToString(),
   };
 
@@ -435,6 +441,7 @@ public static class ConformanceOracles {
     ConformanceOracle.YtDlp => "https://github.com/yt-dlp/yt-dlp",
     ConformanceOracle.NaGameTool => "https://nihav.org/game_tool.html",
     ConformanceOracle.ScummVm => "https://github.com/scummvm/scummvm/blob/master/video/coktel_decoder.cpp",
+    ConformanceOracle.VendorCodec => "https://www.winehq.org/",
     _ => null,
   };
 }

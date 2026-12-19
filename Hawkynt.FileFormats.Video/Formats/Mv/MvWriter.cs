@@ -85,7 +85,7 @@ public sealed class MvWriter : IVideoContainerWriter<MvWriter> {
     if (stream.Channels <= 0 || stream.SampleRate <= 0 || stream.TimeBase != new Rational(1, stream.SampleRate)
         || !stream.CodecPrivateData.IsEmpty)
       throw new NotSupportedException("SGI Movie requires PCM geometry and a one-sample time base.");
-    if ((stream.Codec.ToString(), stream.BitsPerSample) is not (("P16B", 16) or ("P08S", 8)))
+    if ((stream.Codec.ToString(), stream.BitsPerSample) is not (("P16B", 16) or ("P08S", 8) or ("raw ", 8)))
       throw new NotSupportedException($"SGI Movie cannot write audio codec {stream.Codec} at {stream.BitsPerSample} bits.");
     return "100";
   }
@@ -151,7 +151,7 @@ public sealed class MvWriter : IVideoContainerWriter<MvWriter> {
         if (!stream.CodecPrivateData.IsEmpty)
           fields.Add(("ORIENTATION", "1101"));
       } else {
-        fields.Add(("AUDIO_FORMAT", "401"));
+        fields.Add(("AUDIO_FORMAT", stream.Codec == CodecTag.FromCharacters("raw ") ? "402" : "401"));
         fields.Add(("NUM_CHANNELS", _Number(stream.Channels)));
         fields.Add(("SAMPLE_RATE", _Number(stream.SampleRate)));
         fields.Add(("SAMPLE_WIDTH", _Number(stream.BitsPerSample / 8)));
@@ -223,7 +223,7 @@ public sealed class MvWriter : IVideoContainerWriter<MvWriter> {
     else {
       _U32(output, (uint)audio.SampleRate);
       _U32(output, (uint)(audio.BitsPerSample / 8));
-      _U32(output, 401);
+      _U32(output, audio.Codec == CodecTag.FromCharacters("raw ") ? 402u : 401u);
       _U32(output, (uint)audio.Channels);
       _Zeros(output, 8);
     }

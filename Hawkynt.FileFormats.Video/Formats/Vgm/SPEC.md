@@ -1,30 +1,35 @@
 # VideoGram (VGM1 / VGM2) container
 
-Scope: read-only, as specified by issue #1496's Writing section. The reader does not decode proprietary video or audio. Do not register a writer until the system packets and index can be produced interoperably.
+Scope: demux and packet-copy mux. Neither reader nor writer decodes the proprietary video or audio.
 
 ## Sources and evidence
 
-- [VGM layout](https://wiki.multimedia.cx/index.php?title=VGM&oldid=15527), documented from the vendor players/splitter by [Kostya Shishkov](https://codecs.multimedia.cx/2021/02/done-with-vgm-xvd/).
-- [VGM Video codec identities](https://wiki.multimedia.cx/index.php/VGM_Video).
-- [Native VGM/VG2 sample corpus](https://samples.ffmpeg.org/internets/bha-xvd-vg2/) (including cruise48.vgm and ss.vg2); the issue's VTLP-VGPX archive contains AVI, not a native VideoGram container.
-
-Sourcing rung 4: independently implement the documented field layout; no compatible demuxer or normative vendor specification was identified. No vendor implementation code is reused. Sample downloads and vendor execution were unavailable; the byte fixtures are constructed from the description, not captured oracle output.
+- [VGM layout](https://wiki.multimedia.cx/index.php?title=VGM&oldid=15527), documented from the vendor players by [Kostya Shishkov](https://codecs.multimedia.cx/2021/02/done-with-vgm-xvd/); [VGM Video codec identities](https://wiki.multimedia.cx/index.php/VGM_Video).
+- Rung 2, VGM1: the vendor's Java player applet (`jpl_dm2.zip`, classes `DMXDM2`, `StreamsHeadersDM2`, `StreamFrameDM2`), decompiled for reading only. Behaviour was written down here; no code was converted.
+- Rung 2, VGM2: static analysis of the vendor DirectShow splitter `VgmSplt.ax` (header, stream records, packet flags, system stream types, seek index). Behaviour only, no code or identifiers.
+- [Native VGM/VG2 corpus](https://samples.ffmpeg.org/internets/bha-xvd-vg2/): cruise48.vgm (VGM1) and ten .vg2 files, used locally only.
 
 ## Wire contract
 
-VGM1: big-endian unsigned file size (zero permitted), duration in milliseconds, ASCII head, big-endian header length counting the stream count and stream records, byte stream count. Each record contains a byte name length, name bytes, byte stream ID, big-endian 32-bit codec ID, priority and four private bytes. ASCII data follows immediately at the declared header end. Packets contain stream ID, big-endian 32-bit millisecond timestamp and payload length, then payload. IDs are mapped to ordinal stream indices; duplicate or undeclared IDs are invalid. The documented four private bytes cannot contain the full audio configuration described elsewhere on the wiki; do not read beyond them. Video geometry uses little-endian 16-bit width and height.
+VGM1 (big-endian): u32 file size (zero permitted), u32 duration in ms, ASCII `head`, u32 header length counting the stream count and the records, u8 stream count. Each record: u8 name length, name, u8 stream ID, u32 codec, u32 priority, u32 stream-header size and that many stream-header bytes. ASCII `data` follows at the declared header end. Packets: u8 stream ID, u32 timestamp in ms, u32 payload length, payload. IDs map to ordinal stream indices; duplicate or undeclared IDs are invalid. The stream header is little-endian codec configuration: video u16 width, u16 height; audio u16, u16 channels, u32 sample rate (cruise48: Muzip 2 audio, 36-byte header, mono 8000 Hz; Domen video, 7-byte header, 176x144). The earlier reading of four fixed private bytes was wrong.
 
-VGM2: ASCII VGM2, little-endian 32-bit file size (zero permitted) and millisecond duration, byte stream count, byte comment length, comment bytes, one terminator byte. Each record contains a byte kind, little-endian 32-bit codec ID and private-data length, followed by that many bytes. Types 1 and 2 are audio/video, 5 and 6 are system/data, all others remain unknown. Packet stream numbers are zero-based ordinals. The next byte is flags: mask 0x04 selects a 32-bit timestamp instead of 16 bits, mask 0x02 selects a 32-bit total packet size instead of 16 bits. Video packets have one additional field of the size field's width. Total size includes every header byte. Other flag meanings, secondary video size semantics, padding and seek table interpretation are undocumented; retain the complete packet header as private data, expose the bounded payload without guessing at splitting or seeking. System/data packets are not dropped.
+VGM2 (little-endian): ASCII `VGM2`, u32 file size (zero permitted), u32 duration in ms, u8 stream count, u8 comment length, comment, one terminator byte (header length = comment length + 15). Each record: u8 type, u32 codec, u32 configuration size, configuration. Packets: u8 stream ordinal, u8 flags, timestamp (u32 when flag 0x04, else u16), total size including the header (u32 when flag 0x02, else u16), and for video one more size field of the same width (zero throughout the corpus; meaning unknown).
 
-VGM2 audio/video configuration has an eight-byte prefix before little-endian codec fields. Read dimensions from the next two 16-bit values; read the extended 32-bit dimensions and integer frame rate only when the full extended header is present. Audio configuration contains a 16-bit marker, channel count and 32-bit sample rate. Retain all configuration bytes as supplied. Known tags VTLP (VT) and VGMV (V2K-II) use the documented FourCCs; remaining numeric codec IDs retain their value and descriptive CodecId, including unknown IDs. AC-3 uses its wave-format tag 0x2000. All stream time bases are 1/1000; no frame count, packet duration, decode reordering, or key-frame flag is asserted without evidence. PTS is the stored timestamp, DTS is unknown. The file duration is header metadata; VGM2 comment bytes are exposed via Latin-1 as a reversible byte-to-character mapping, not a claim about their encoding.
+- Flag 0x01 marks a sync point: the splitter sets it as the sample's sync flag and enters video packets carrying it in its seek table. Exposed as `IsKeyFrame`. Flags 0x08 to 0x40 are tested per stream type; their meaning is not established and they are kept in the packet's private data.
+- Stream types: 1 audio, 2 video; system types are exposed as data streams with a name: 0 seek index, 5 end marker (`\x01VG2-END`, found by the splitter scanning backwards), 6 data, 0xA5 ignored by the player, 0xE6 access control (the splitter compares its packet with stored bytes and refuses playback on mismatch). Any other type is unknown.
+- Seek index (type 0): its configuration holds a u64 file offset at byte 4 pointing at the index packet; the payload is u16 count and 20-byte entries: u8 stream, u32 (frame number), u32 timestamp, u8 flags, u64 file offset of the packet, two bytes padding. Entries point at sync packets. The reader does not use the index; packets are walked in file order.
+- Audio/video configuration: an eight-byte prefix, then video u16 width and height (with extended u32 dimensions and integer frame rate when 24 bytes follow), audio u16, u16 channels, u32 sample rate.
 
-## Observable behavior
+Codec IDs: VTLP (VT, 0x010001) and VGMV (V2K-II, 0x010007) use FourCCs, AC-3 (0xAC3) uses wave tag 0x2000, others keep their numeric value with a descriptive CodecId. Time base 1/1000, PTS is the stored timestamp, DTS unknown.
 
-- Given a VGM1 or VGM2 header and multiple stream records, when opened, then streams appear in declaration order with bounded private data and the stated time base and geometry.
-- Given mixed short and long VGM2 packets, when walked twice, then both walks return the same payload boundaries, stream indices and timestamps, including system streams.
-- Given VGM1 nonconsecutive IDs, when walked, then packets resolve to the declared stream ordinal.
-- Given a truncated header, invalid stream reference, or impossible packet size, when parsed or enumerated, then InvalidDataException is raised without allocation proportional to untrusted lengths.
-- Given a zeroed first 16 bytes or an unrelated magic, when probed, then it is not claimed.
-- Given no documented muxing contract, key-frame/index semantics or independently verified decoder, then no writer, key-frame seek or playback capability is claimed.
+## Writer
 
-Unverified: native samples and vendor player output; VGM1 private configuration length discrepancy, VGM2 padding and terminator semantics, unknown flags/secondary video field, index interpretation, and proprietary decoder compatibility. No mux or viewer playback test is claimed.
+Writes VGM1 when every stream carries the VGM1 record it was read with, VGM2 otherwise. Packet headers read from a file of the same version are copied unchanged when they still describe the packet, so a remux is byte-identical apart from the file size field, which is always written (several corpus files declare zero); new packets get the narrowest fields that fit and flag 0x01 from `IsKeyFrame`. VGM2 system streams are copied as they are; a copied seek index is accepted only if every entry still points at the packet it names in the written file and the type-0 configuration pointer is zero or points at the index packet, otherwise writing is refused; a type-0 stream with no packets keeps its pointer as read (ss.vg2, a cut file, points at its own end) (the selection rule for index entries is not known, so no index is generated). The access-control stream is only ever copied, never produced.
+
+## Verification
+
+- All eleven corpus files parse; remuxing each reproduces it byte for byte except bytes 4-7 where the source declared a zero file size.
+- VGM1: the vendor's own Java demuxer, driven in a small harness, reads cruise48.vgm and our remux of it and returns the same 2 streams and 926 packets (stream, time, size, SHA-256) as this reader.
+- VGM2: the vendor splitter is a DirectShow filter and was not run; its parsing rules come from static analysis only.
+
+Unverified: meaning of VGM2 flags 0x08-0x40 and the secondary video size, the frame-number field of index entries, and playback by the original players of newly written (not remuxed) VGM2 files.

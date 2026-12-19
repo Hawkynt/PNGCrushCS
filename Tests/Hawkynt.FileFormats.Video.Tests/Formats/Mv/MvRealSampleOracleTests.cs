@@ -16,12 +16,13 @@ namespace Hawkynt.FileFormats.Video.Tests.Formats.Mv;
 [Category("ExternalTool")]
 public sealed class MvRealSampleOracleTests {
   [Test]
-  [Explicit("Set MV_SAMPLES to a copy of https://samples.ffmpeg.org/sgi/.")]
+  [Explicit("Set MV_SAMPLES to a copy of https://samples.ffmpeg.org/sgi/ or of the SGI movies in the sembiance.com fileFormatSamples collection.")]
   public void RealMovieStreamsAndPacketsMatchFFprobe() {
     var directory = Environment.GetEnvironmentVariable("MV_SAMPLES");
     if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
       Assert.Inconclusive("Set MV_SAMPLES to the SGI movie corpus directory.");
-    var files = Directory.GetFiles(directory!).Where(path => Path.GetExtension(path).ToLowerInvariant() is ".mv" or ".mov" or ".movie").ToArray();
+    // Extensions vary in the wild (.mv, .movie, .qt, none); select by the MOVI magic instead.
+    var files = Directory.GetFiles(directory!).Where(_StartsWithMovi).ToArray();
     Assert.That(files, Is.Not.Empty);
     foreach (var path in files) {
       var name = Path.GetFileName(path);
@@ -103,5 +104,11 @@ public sealed class MvRealSampleOracleTests {
     Task.WaitAll(output, error);
     Assert.That(process.ExitCode, Is.Zero, error.Result);
     return JsonDocument.Parse(output.Result);
+  }
+
+  private static bool _StartsWithMovi(string path) {
+    using var file = File.OpenRead(path);
+    Span<byte> magic = stackalloc byte[4];
+    return file.Read(magic) == 4 && magic.SequenceEqual("MOVI"u8);
   }
 }

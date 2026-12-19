@@ -90,6 +90,13 @@ internal static class Jp2Wavelet {
     if (lowCount == 0 && highCount == 0)
       return;
 
+    // T.800 Annex F: a one-sample line is not filtered; a lone high-pass sample is halved.
+    if (lowCount + highCount == 1) {
+      if (highCount == 1)
+        signal[0] /= 2;
+      return;
+    }
+
     for (var i = 0; i < lowCount; ++i)
       signal[lowStart + 2 * i] *= _K;
     for (var i = 0; i < highCount; ++i)
@@ -109,6 +116,13 @@ internal static class Jp2Wavelet {
     var highStart = 1 - parity;
     if (lowCount == 0 && highCount == 0)
       return;
+
+    // T.800 Annex F: a one-sample line is not filtered; a lone high-pass sample is doubled.
+    if (lowCount + highCount == 1) {
+      if (highCount == 1)
+        signal[0] *= 2;
+      return;
+    }
 
     _Lift97(signal, highStart, highCount, lowStart, lowCount, _ALPHA);
     _Lift97(signal, lowStart, lowCount, highStart, highCount, _BETA);

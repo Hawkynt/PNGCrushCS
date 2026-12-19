@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 using System.IO;
 using FileFormat.CameraRaw;
 using FileFormat.Core;
@@ -6,21 +7,26 @@ using FileFormat.Jpeg;
 
 namespace FileFormat.Codecs;
 
-/// <summary>Writes experimental eight-bit RGGB AJPG frames with the legacy four-plane header.</summary>
+/// <summary>Writes eight-bit BGGR AJPG camera frames: picture header, four-plane legacy JPEG.</summary>
 /// <remarks>
-/// Lossy Bayer subsampling and JPEG quality 85. The packet layout is the inverse of the
-/// published decoder proposal; no vendor decoder has verified the generated packets.
+/// Lossy Bayer subsampling and JPEG quality 85. Packets follow the camera's layout (12-byte
+/// picture header, APP1 signature, implied Annex K tables) and are read by the vendor's own
+/// decoder, <c>aoxdxipl.ax</c>, which decodes whole 16x16 mosaic macroblocks only; hence
+/// dimensions must be multiples of 16.
 /// </remarks>
-[VerifiedBy(ConformanceOracle.None)]
+[VerifiedBy(ConformanceOracle.VendorCodec)]
 public sealed class AjpgVideoEncoder : IVideoCodecEncoder<AjpgVideoEncoder> {
+  /// <summary>Size of the little-endian picture header the camera driver puts before SOI.</summary>
+  internal const int CameraHeaderSize = 12;
+
   private readonly MediaStreamInfo _stream;
 
   private AjpgVideoEncoder(MediaStreamInfo stream) {
     ArgumentNullException.ThrowIfNull(stream);
     if (stream.Kind != MediaStreamKind.Video || stream.Width is <= 0 or > 65534 ||
-        stream.Height is <= 0 or > 65534 || (stream.Width & 1) != 0 || (stream.Height & 1) != 0 ||
+        stream.Height is <= 0 or > 65534 || stream.Width % 16 != 0 || stream.Height % 16 != 0 ||
         (long)stream.Width * stream.Height > AjpgVideoDecoder.MaximumPixels)
-      throw new NotSupportedException("AJPG encoding requires positive even video dimensions within the supported size limit.");
+      throw new NotSupportedException("AJPG encoding requires video dimensions that are multiples of 16 within the supported size limit.");
 
     this._stream = new() {
       Index = stream.Index, Kind = MediaStreamKind.Video, Codec = Codec, Handler = Codec,
@@ -53,7 +59,7 @@ public sealed class AjpgVideoEncoder : IVideoCodecEncoder<AjpgVideoEncoder> {
     for (var c = 0; c < 4; ++c) {
       var dx = c & 1;
       var dy = c >> 1;
-      var channel = BayerDemosaic.GetColorAt(dx, dy, BayerPattern.RGGB);
+      var channel = BayerDemosaic.GetColorAt(dx, dy, AjpgVideoDecoder.Pattern);
       for (var y = 0; y < h; ++y)
         for (var x = 0; x < w; ++x)
           samples[y * w + x] = rgb[((2 * y + dy) * frame.Width + 2 * x + dx) * 3 + channel];
@@ -77,9 +83,19 @@ public sealed class AjpgVideoEncoder : IVideoCodecEncoder<AjpgVideoEncoder> {
     var ac = new[] { AjpgVideoDecoder.Table(JpegStandardTables.AcLuminanceBits, JpegStandardTables.AcLuminanceValues) };
 
     using var output = new MemoryStream();
+    Span<byte> header = stackalloc byte[CameraHeaderSize];
+    header.Clear();
+    BinaryPrimitives.WriteUInt16LittleEndian(header, CameraHeaderSize);
+    header[2] = frame.Width == 640 && frame.Height == 480 ? (byte)3 : (byte)1;
+    BinaryPrimitives.WriteUInt16LittleEndian(header[4..], (ushort)frame.Width);
+    BinaryPrimitives.WriteUInt16LittleEndian(header[6..], (ushort)frame.Height);
+    output.Write(header);
     JpegMarkerWriter.WriteSoi(output);
-    var app1 = new byte[12];
+    // The cameras' APP1 payload; the vendor decoder does not read it.
+    var app1 = new byte[15];
     "EPJPGBYR"u8.CopyTo(app1);
+    app1[9] = 1;
+    app1[14] = header[2] == 3 ? (byte)1 : (byte)0;
     JpegMarkerWriter.WriteMarkerSegment(output, new() { Marker = 0xE1, Data = app1 });
     JpegMarkerWriter.WriteDqt(output, 0, quant!.Values);
     JpegMarkerWriter.WriteSof(output, 0xC0, legacy);
