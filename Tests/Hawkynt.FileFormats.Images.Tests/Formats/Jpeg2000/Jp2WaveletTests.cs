@@ -90,6 +90,18 @@ public sealed class Jp2WaveletTests {
     });
   }
 
+  [TestCase(0, 1, 0, 37f)]
+  [TestCase(1, 0, 1, 18.5f)]
+  [Category("Unit")]
+  public void Irreversible97_LeavesAOneSampleLineUnscaled(int parity, int lowCount, int highCount, float expected) {
+    // T.800 Annex F: a lone low-pass sample passes through, a lone high-pass sample is halved.
+    var signal = new float[] { 37 };
+    Jp2Wavelet.Inverse97(signal, lowCount, highCount, parity);
+    Assert.That(signal[0], Is.EqualTo(expected));
+    Jp2Wavelet.Forward97(signal, lowCount, highCount, parity);
+    Assert.That(signal[0], Is.EqualTo(37f));
+  }
+
   [TestCase(1, 8, 8)]
   [TestCase(2, 7, 5)]
   [TestCase(3, 16, 16)]
