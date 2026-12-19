@@ -5315,6 +5315,73 @@ public sealed class EncoderOracleTests {
 
   [Test]
   [Category("ExternalTool")]
+  public void RealVideo2InRealMediaDecodesInFFmpegAsItDecodesHere() {
+    FFmpegOracle.RequireComponent("decoder", "rv20");
+    const int width = 96, height = 64;
+    var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("RV20"),
+      Width = width, Height = height, FrameRate = new Rational(25, 1), TimeBase = new Rational(1, 25),
+    });
+    var decoder = VideoFormatRegistry.CreateDecoder(encoder.DescribeStream());
+    var packets = new List<CodedPacket>();
+    var expected = new List<byte>();
+    for (var i = 0; i < 4; ++i) {
+      Assert.That(encoder.TryEncode(_Rgb24(width, height), i, out var packet), Is.True);
+      packets.Add(packet);
+      Assert.That(decoder.TryDecode(packet, out var picture), Is.True);
+      expected.AddRange(picture.PixelData);
+    }
+    packets.AddRange(encoder.Flush());
+
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".rm");
+    try {
+      File.WriteAllBytes(path, VideoIO.Mux<RealMediaWriter>([encoder.DescribeStream()], packets));
+      var (decoded, detail, samples) = FFmpegOracle.TryDecodeUnscaled(path, "yuv420p");
+      Assert.That(decoded, Is.True, detail);
+      Assert.That(samples, Is.EqualTo(expected.ToArray()));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
+  [Test]
+  [Category("ExternalTool")]
+  public void RealVideo6EncoderOutputDecodesIdenticallyInFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    const int width = 96, height = 80, count = 13;
+    var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("RV60"),
+      Width = width, Height = height, FrameRate = new Rational(25, 1), TimeBase = new Rational(1, 25),
+    });
+    var packets = new List<CodedPacket>();
+    for (var i = 0; i < count; ++i) {
+      Assert.That(encoder.TryEncode(FileFormat.Codecs.RealVideo6.Tests.Rv60VideoCodecTests.Picture(width, height, i), i, out var packet), Is.True);
+      packets.Add(packet);
+    }
+    packets.AddRange(encoder.Flush());
+
+    var stream = encoder.DescribeStream();
+    var decoder = VideoFormatRegistry.CreateDecoder(stream);
+    var expected = new List<byte>();
+    foreach (var packet in packets)
+      if (decoder.TryDecode(packet, out var picture))
+        expected.AddRange(picture.PixelData);
+    foreach (var picture in decoder.Flush())
+      expected.AddRange(picture.PixelData);
+
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".rm");
+    try {
+      File.WriteAllBytes(path, VideoIO.Mux<RealMediaWriter>([stream], packets));
+      var (accepted, detail, pictures) = FFmpegOracle.TryDecodePicturesAs(path, width, height, count, "yuv420p", width * height * 3 / 2);
+      Assert.That(accepted, Is.True, detail);
+      Assert.That(pictures, Is.EqualTo(expected.ToArray()));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
+  [Test]
+  [Category("ExternalTool")]
   public void PlaydateMuxerWritesIntraAndXorFramesFFmpegCanRead() {
     FFmpegOracle.RequireAvailable();
     var stream = new MediaStreamInfo {
@@ -5779,6 +5846,8 @@ public sealed class EncoderOracleTests {
     ("Bink", ".bik", static (streams, packets) => VideoIO.Mux<FileFormat.Bink.BinkWriter>(streams, packets)),
     // Nor has Cryo's HNM4.
     ("Hnm4", ".hnm", static (streams, packets) => VideoIO.Mux<FileFormat.Hnm4.Hnm4Writer>(streams, packets)),
+    // Vivo/1 carries H.263, whose baseline picture sizes do not include the usual trial size.
+    ("Vivo", ".viv", static (streams, packets) => VideoIO.Mux<FileFormat.Vivo.VivoWriter>(streams, packets)),
   ];
 
   /// <summary>Containers whose one codec takes no picture of the usual trial size, and the size it does take.</summary>
@@ -5786,6 +5855,7 @@ public sealed class EncoderOracleTests {
     ["H261Video"] = (176, 144),
     ["DvVideo"] = (720, 576),
     ["Hnm4"] = (320, 200),
+    ["Vivo"] = (176, 144),
   };
 
   /// <summary>
