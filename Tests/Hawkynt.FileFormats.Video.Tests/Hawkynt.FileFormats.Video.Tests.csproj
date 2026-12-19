@@ -54,6 +54,18 @@
     </None>
   </ItemGroup>
 
+  <!-- Four Blu-ray movie playlists from github.com/domyd/mpls (assets/, commit c3e378f8), which that
+       project publishes under MIT OR Apache-2.0; the MIT notice is LICENSE-MIT.txt beside them. Each
+       *.libbluray.txt is what libbluray's own parser reads out of the file beside it, printed by
+       libbluray-facts.c built against libbluray; the synthetic playlist and clip information files
+       are this package's own output, there so libbluray could be run on structures the discs lack. -->
+  <ItemGroup>
+    <None Include="Formats\Mpls\Fixtures\*">
+      <Link>Fixtures\Mpls\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- Two cuts of a real VP5 file from samples.mplayerhq.hu, remuxed by ffmpeg with the video stream
        copied untouched, and ffmpeg's own per-frame checksums of decoding them. VP5 has no published
        bitstream specification at all, so a second implementation's decode is not a convenience here:

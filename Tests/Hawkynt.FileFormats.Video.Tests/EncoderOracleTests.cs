@@ -5619,6 +5619,20 @@ public sealed class EncoderOracleTests {
       return;
     }
 
+    if (container == "Nsv") {
+      // FFmpeg has no NSV muxer to compare against, only its demuxer: the writer test checks that
+      // FFmpeg demuxes the very packets this package's demuxer returns, and decodes the pictures.
+      Formats.Nsv.NsvContainerTests.VerifyWriterWithFFmpeg();
+      return;
+    }
+
+    if (container == "Vividas") {
+      // Vividas carries bottom-up VP6 (VP60/61/62), which the generic trial never encodes: it asks
+      // each encoder for its default code, and the VP6 encoder's is the top-down VP6F.
+      Formats.Vividas.VividasContainerTests.VerifyWriterWithFFmpeg();
+      return;
+    }
+
     var (accepted, detail) = _AskFFmpegAboutContainer(container);
 
     Assert.That(accepted, Is.True,
