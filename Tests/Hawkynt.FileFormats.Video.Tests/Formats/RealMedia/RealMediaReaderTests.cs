@@ -515,8 +515,7 @@ public sealed class RealMediaReaderTests {
   // Demux without decode
   // ------------------------------------------------------------------------------------------
 
-  [TestCase("RV30")]
-  [TestCase("RV40")]
+  [TestCase("RVXX")]
   [Category("Unit")]
   public void ACodecNothingHereDecodes_StillDemuxes(string code) {
     // The refusal is the codec's and not the container's. A file nothing here decodes still comes
