@@ -1,0 +1,28 @@
+Chinese AVS video (AVS1-P2 JiZhun, AVS+ Broadcasting) decoding and JiZhun encoding
+
+Derived from FFmpeg (master, commit 0fdbea2f6, December 2026), licensed LGPL-2.1-or-later:
+
+  libavcodec/cavsdec.c     blob fb0884e19b59b213507377a927d3f592d672f87b
+  libavcodec/cavs.c        blob 457899f0f385ab6a2b950295bf5bec6c2dadc6af
+  libavcodec/cavs.h        blob 7b7acf35d2f2964c524c2ca46d7e5a3d7fcb5716
+  libavcodec/cavsdata.c    blob a42c9ac5c8b82618e5429f4277d4b225ff8ca236
+  libavcodec/cavsdsp.c     blob 684ce290ea979fdc0acc5815042f903e1545637f
+  libavcodec/cavs_parser.c blob a3e1d485379fa4bd1e9b5247e28035e8485b661e
+    Copyright (c) 2006 Stefan Gehrer <stefan.gehrer@gmx.de>, and the FFmpeg contributors
+  libavcodec/cavs_aec.c    blob bada516f16d2edfff525186a7997d81b8a0301b6
+  libavcodec/cavs_aec.h    blob 251cef9713b308c4cb967f7ea7ec4188ea1674e5
+    Copyright (c) 2026 Rainbaby <r@bgr.jp>
+  libavcodec/h264chroma_template.c blob 35470c054f5c37ac6e29801f796bbc1bcbf0f2f1
+    Copyright (c) 2000, 2001 Fabrice Bellard
+    Copyright (c) 2002-2004 Michael Niedermayer <michaelni@gmx.at>
+
+Source: https://github.com/FFmpeg/FFmpeg/tree/master/libavcodec
+
+The decoding process, the 2D-VLC, coded block pattern, scan, dequantisation, chroma QP and
+deblocking tables, the arithmetic decoder and the unit cutting were converted into managed C#.
+The 2D-VLC tables were produced by compiling FFmpeg's own table initialisers, not retyped.
+The encoder reuses the converted decoding process for its reconstruction; its decisions, forward
+transform, quantiser and syntax writing are this package's own.
+
+This adaptation is distributed with PNGCrushCS under LGPL-3.0-or-later, without warranty. See the
+repository license. No FFmpeg binary is required at runtime.
