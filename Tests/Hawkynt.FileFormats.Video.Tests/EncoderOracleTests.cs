@@ -99,6 +99,46 @@ public sealed class EncoderOracleTests {
   }
 
 
+  /// <summary>
+  /// APV, every RFC 9924 profile: FFmpeg's <c>apv</c> decoder reads the MP4 and the raw <c>.apv</c>
+  /// file the encoder and muxers write to exactly the planes this package's decoder reconstructs.
+  /// </summary>
+  [Test]
+  [Category("ExternalTool")]
+  public void ApvWriterIsDecodedByFFmpegToTheSamePlanes(
+    [Values(0, 2, 3, 4)] int chroma, [Values(10, 12)] int depth, [Values(".mp4", ".apv")] string extension) {
+    if (chroma == 0 && depth == 12)
+      Assert.Ignore("No RFC 9924 profile codes 4:0:0 at twelve bits.");
+
+    FFmpegOracle.RequireAvailable();
+    const int width = 72, height = 40, count = 2;
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("apv1"),
+      Width = width, Height = height, TimeBase = new(1, 25), FrameRate = new(25, 1),
+    };
+    var encoder = ApvVideoEncoder.Create(stream, new(chroma, depth, Qp: 20, TileWidthInMbs: 2, TileHeightInMbs: 1));
+    var packets = new List<CodedPacket>();
+    var expected = new List<byte>();
+    for (var n = 0; n < count; ++n) {
+      var unit = encoder.EncodeAccessUnit(FileFormat.Codecs.Apv.Tests.ApvFixtures.Picture(width, height, chroma, depth, n));
+      packets.Add(new(0, unit, n, n, 1, true));
+      expected.AddRange(ApvVideoDecoder.DecodePrimary(unit, out _).ToPlanarLittleEndian());
+    }
+
+    var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + extension);
+    try {
+      File.WriteAllBytes(path, extension == ".mp4"
+        ? VideoIO.Mux<Mp4Writer>([encoder.DescribeStream()], packets)
+        : VideoIO.Mux<FileFormat.ApvVideo.ApvVideoWriter>([encoder.DescribeStream()], packets));
+      var (decoded, detail, pictures) = FFmpegOracle.TryDecodePicturesAs(
+        path, width, height, count, FileFormat.Codecs.Apv.Tests.ApvFixtures.FFmpegPixelFormat(chroma, depth), expected.Count / count);
+      Assert.That(decoded, Is.True, detail);
+      Assert.That(pictures, Is.EqualTo(expected.ToArray()));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
   [Test]
   public void DwarfCmvWriterHasExpectedWireLayout() {
     // Specification check, not an external-tool claim: independently read the length prefix and zlib payload.
@@ -2400,6 +2440,42 @@ public sealed class EncoderOracleTests {
       Assert.That(pixels, Is.EqualTo(expected), "Native samples, including row order and high bits, must survive.");
     } finally {
       File.Delete(file);
+    }
+  }
+
+  /// <summary>
+  /// Chinese AVS (JiZhun) from this package's encoder, as a raw stream, in AVI under <c>CAVS</c> and in
+  /// a transport stream as stream type 0x42: FFmpeg's <c>cavs</c> decoder must hand back exactly the
+  /// pictures this package's decoder does, sample for sample, odd sizes included.
+  /// </summary>
+  [TestCase(96, 64, 26)]
+  [TestCase(50, 38, 14)]
+  [Category("ExternalTool")]
+  public void CavsEncoderOutputDecodesInFFmpegExactlyAsHere(int width, int height, int count) {
+    FFmpegOracle.RequireAvailable();
+    var stream = FileFormat.Codecs.Cavs.Tests.CavsVideoCodecTests._Stream(width, height);
+    var (packets, _) = FileFormat.Codecs.Cavs.Tests.CavsVideoCodecTests._Encode(width, height, count);
+    var expected = FileFormat.Codecs.Cavs.Tests.CavsVideoCodecTests
+      ._DecodeAll(FileFormat.Codecs.CavsVideoDecoder.Create(stream), packets, swallow: false)
+      .SelectMany(FileFormat.Codecs.Cavs.Tests.CavsVideoCodecTests._Planes)
+      .ToArray();
+    var described = FileFormat.Codecs.CavsVideoEncoder.Create(FileFormat.Codecs.Cavs.Tests.CavsVideoCodecTests._Stream(width, height, new(1, 25), new(25, 1))).DescribeStream();
+    var timed = packets.Select(static (p, i) => p with { PresentationTimestamp = 90_000 + i * 3600L, DecodeTimestamp = 90_000 + i * 3600L }).ToList();
+
+    foreach (var (extension, file) in new[] {
+      (".cavs", VideoIO.Mux<FileFormat.CavsVideo.CavsVideoWriter>([described], packets)),
+      (".avi", VideoIO.Mux<AviWriter>([described], packets)),
+      (".ts", VideoIO.Mux<FileFormat.MpegTs.TransportStreamWriter>([FileFormat.Codecs.Cavs.Tests.CavsVideoCodecTests._Stream(width, height, new(1, 90_000))], timed)),
+    }) {
+      var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + extension);
+      try {
+        File.WriteAllBytes(path, file);
+        var (decoded, output, pictures) = FFmpegOracle.TryDecodeUnscaled(path, "yuv420p");
+        Assert.That(decoded, Is.True, $"{extension}: {output}");
+        Assert.That(pictures, Is.EqualTo(expected), extension);
+      } finally {
+        File.Delete(path);
+      }
     }
   }
 
@@ -4814,6 +4890,62 @@ public sealed class EncoderOracleTests {
   }
 
 
+  [TestCase("WVC1", ".vc1")]
+  [TestCase("WVC1", ".avi")]
+  [TestCase("WMV3", ".avi")]
+  [TestCase("WMV3", ".rcv")]
+  [Category("ExternalTool")]
+  public void Vc1MainAndAdvancedProfile_FFmpegDecodesEverySampleAsThisDecoderDoes(string code, string extension) {
+    FFmpegOracle.RequireAvailable();
+    const int width = 48, height = 32, frames = 6;
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters(code),
+      Width = width, Height = height, FrameRate = new(25, 1), TimeBase = new(1, 25),
+    };
+    var encoder = FileFormat.Codecs.Vc1VideoEncoder.Create(stream);
+    var packets = new List<CodedPacket>();
+    for (var i = 0; i < frames; ++i) {
+      var pixels = new byte[width * height * 3];
+      for (var y = 0; y < height; ++y)
+        for (var x = 0; x < width; ++x) {
+          var at = ((y * width) + x) * 3;
+          pixels[at] = (byte)((x * 5) + (i * 9));
+          pixels[at + 1] = (byte)((y * 7) - (i * 3));
+          pixels[at + 2] = (byte)(((x ^ y) * 4) + (i * 17));
+        }
+      if (encoder.TryEncode(new RawImage { Width = width, Height = height, Format = PixelFormat.Rgb24, PixelData = pixels }, i, out var packet))
+        packets.Add(packet);
+    }
+    packets.AddRange(encoder.Flush());
+
+    var described = encoder.DescribeStream();
+    var decoder = FileFormat.Codecs.Vc1VideoDecoder.Create(described);
+    var ours = new List<byte>();
+    foreach (var packet in packets)
+      if (decoder.TryDecode(packet, out var picture))
+        ours.AddRange(picture.PixelData);
+    foreach (var picture in decoder.Flush())
+      ours.AddRange(picture.PixelData);
+
+    var file = extension switch {
+      ".vc1" => VideoIO.Mux<FileFormat.Vc1Video.Vc1VideoWriter>([described], packets),
+      ".rcv" => VideoIO.Mux<Vc1RcvWriter>([described], packets),
+      _ => VideoIO.Mux<AviWriter>([described], packets),
+    };
+    var directory = Directory.CreateTempSubdirectory("vc1-oracle");
+    try {
+      var path = Path.Combine(directory.FullName, "clip" + extension);
+      File.WriteAllBytes(path, file);
+      var frameBytes = (width * height) + (2 * (width / 2) * (height / 2));
+      var (decoded, output, pictures) = FFmpegOracle.TryDecodePicturesAs(path, width, height, frames, "yuv420p", frameBytes);
+      Assert.That(decoded, Is.True, output);
+      Assert.That(ours, Has.Count.EqualTo(frames * frameBytes));
+      Assert.That(pictures, Is.EqualTo(ours.ToArray()));
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
   [Test]
   [Category("ExternalTool")]
   public void MxpegKeyAndSparseDelta_AgreeWithFFmpeg() {
@@ -5702,6 +5834,7 @@ public sealed class EncoderOracleTests {
   /// </remarks>
   private static readonly (string Codec, string Extension)[] _ElementaryStreams = [
     ("H261", ".h261"),
+    ("CAVS", ".cavs"),
     ("H263", ".h263"),
     ("h263", ".h263"),
   ];
@@ -6072,6 +6205,63 @@ public sealed class EncoderOracleTests {
     } finally {
       File.Delete(input);
       File.Delete(output);
+    }
+  }
+
+  /// <summary>
+  /// Snow written here goes through FFmpeg's decoder in AVI and in Matroska and comes back as the
+  /// very samples this package's decoder makes of it — the pictures the encoder predicted from —
+  /// and, for the lossless mode, as the samples that went in.
+  /// </summary>
+  [TestCase(PixelFormat.Yuv420P8, "yuv420p", true)]
+  [TestCase(PixelFormat.Yuv420P8, "yuv420p", false)]
+  [TestCase(PixelFormat.Yuv444P8, "yuv444p", true)]
+  [TestCase(PixelFormat.Yuv410P8, "yuv410p", false)]
+  [TestCase(PixelFormat.Gray8, "gray", true)]
+  [TestCase(PixelFormat.Gray8, "gray", false)]
+  [Category("ExternalTool")]
+  public void SnowEncoderOutputDecodesInFFmpegAsHere(PixelFormat format, string ffmpegFormat, bool lossless) {
+    FFmpegOracle.RequireAvailable();
+    const int width = 75, height = 53, frames = 5;
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = SnowVideoEncoder.Codec,
+      Width = width, Height = height, FrameRate = new(25, 1), TimeBase = new(1, 25),
+    };
+    var encoder = SnowVideoEncoder.Create(stream, format, new SnowEncoderOptions {
+      Lossless = lossless, Quality = 3, KeyFrameInterval = 3,
+    });
+    var decoder = SnowVideoDecoder.Create(encoder.DescribeStream());
+    var bytes = (int)new RawImage { Width = width, Height = height, Format = format, PixelData = [] }.MinimumPixelDataLength;
+    var source = new List<byte>();
+    var ours = new List<byte>();
+    var packets = new List<CodedPacket>();
+    for (var i = 0; i < frames; ++i) {
+      var picture = FileFormat.Codecs.Snow.Tests.SnowTestPictures.Moving(width, height, format, i);
+      source.AddRange(picture.PixelData);
+      Assert.That(encoder.TryEncode(picture, i, out var packet), Is.True);
+      packets.Add(packet);
+      Assert.That(decoder.TryDecode(packet, out var decoded), Is.True);
+      ours.AddRange(decoded.PixelData.AsSpan(0, bytes).ToArray());
+    }
+
+    if (lossless)
+      Assert.That(ours, Is.EqualTo(source), "lossless Snow must hand back the samples that went in");
+
+    var directory = Directory.CreateTempSubdirectory("snow-oracle");
+    try {
+      var avi = Path.Combine(directory.FullName, "clip.avi");
+      File.WriteAllBytes(avi, VideoIO.Mux<AviWriter>([encoder.DescribeStream()], packets));
+      var (decoded, output, pictures) = FFmpegOracle.TryDecodePicturesAs(avi, width, height, frames, ffmpegFormat, bytes);
+      Assert.That(decoded, Is.True, output);
+      Assert.That(pictures, Is.EqualTo(ours.ToArray()), "FFmpeg's decode of the AVI");
+
+      var mkv = Path.Combine(directory.FullName, "clip.mkv");
+      File.WriteAllBytes(mkv, VideoIO.Mux<MatroskaWriter>([encoder.DescribeStream()], packets));
+      var (decodedMkv, mkvOutput, mkvPictures) = FFmpegOracle.TryDecodePicturesAs(mkv, width, height, frames, ffmpegFormat, bytes);
+      Assert.That(decodedMkv, Is.True, mkvOutput);
+      Assert.That(mkvPictures, Is.EqualTo(ours.ToArray()), "FFmpeg's decode of the Matroska file");
+    } finally {
+      directory.Delete(recursive: true);
     }
   }
 }
