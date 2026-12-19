@@ -5609,6 +5609,8 @@ public sealed class EncoderOracleTests {
     ("Bink", ".bik", static (streams, packets) => VideoIO.Mux<FileFormat.Bink.BinkWriter>(streams, packets)),
     // Nor has Cryo's HNM4.
     ("Hnm4", ".hnm", static (streams, packets) => VideoIO.Mux<FileFormat.Hnm4.Hnm4Writer>(streams, packets)),
+    // Vivo/1 carries H.263, whose baseline picture sizes do not include the usual trial size.
+    ("Vivo", ".viv", static (streams, packets) => VideoIO.Mux<FileFormat.Vivo.VivoWriter>(streams, packets)),
   ];
 
   /// <summary>Containers whose one codec takes no picture of the usual trial size, and the size it does take.</summary>
@@ -5616,6 +5618,7 @@ public sealed class EncoderOracleTests {
     ["H261Video"] = (176, 144),
     ["DvVideo"] = (720, 576),
     ["Hnm4"] = (320, 200),
+    ["Vivo"] = (176, 144),
   };
 
   /// <summary>
