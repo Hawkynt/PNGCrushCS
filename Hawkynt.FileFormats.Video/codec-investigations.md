@@ -4166,51 +4166,12 @@ missing-format ledger until these gates are met.
 
 ## LEAD MCMW 2.0 (`LCW2`) — issue #1451
 
-### Evidence and implementation boundary
-
-- [MultimediaWiki MCMW](https://wiki.multimedia.cx/index.php/MCMW) identifies the tag but contains no
-  packet grammar. [MPlayer's codec configuration](https://fossies.org/linux/MPlayer/etc/codecs.conf)
-  identifies the LCW2-specific DirectShow oracle: codec entry `LEADMW20`, vendor
-  `LCODCCMW2E.dll` (evaluation also needs `LCMW2.dll`), CLSID
-  `e2b7dc56-38c5-11d5-91f6-00104bdb8ff9`, BGR24 and BGR8 output with vertical flip.
-  These are interface facts, not an implementation of the decoder.
-- [LEAD's codec documentation](https://www.leadtools.com/help/leadtools/v19/mappingmm/codecs.html)
-  distinguishes proprietary MCMW from standard JPEG 2000.
-  [MCMW 3.0 encoder documentation](https://www.leadtools.com/help/sdk/v21/multimedia/filters/lead-mcmw-encoder-3-0.html)
-  describes intra-frame coding and the **LCMW** subtype; it does not establish that LCW2 has the same
-  bitstream, legal dimensions, pixel depths or reference-frame rules. Do not alias LCW2 to LCMW,
-  JPEG 2000 or any existing wavelet decoder.
-- [Sample directory](https://samples.ffmpeg.org/V-codecs/LCW2/) lists one AVI, `mcmw.avi`,
-  with published [MD5](https://samples.ffmpeg.org/V-codecs/LCW2/md5sum)
-  `3253c76407c657c9c7ba20222eca0056`. The directory and checksum were accessible; downloading the
-  binary failed in this environment, and no decoded reference pixels were obtained.
-- Sourcing ladder: no licence-compatible codec implementation was found (rung 1); the proprietary
-  vendor DLL is a prospective rung 2 oracle, not reusable code. Its execution and examination are
-  not available here. The vendor documentation (rung 3) and wiki (rung 4) establish identity and
-  interface only. No external implementation code or binary is incorporated.
-
-### Observable behaviour (current supported boundary)
-
-- Given an AVI tagged LCW2, when its stream and packets are read, then the original FourCC,
-  BITMAPINFOHEADER bytes (including any trailing opaque private bytes), geometry and packet
-  payloads remain accessible without interpreting the wavelet bitstream.
-- Given those opaque packets and their original AVI stream description, when remuxed into AVI
-  or Matroska using the existing VfW fallback, then the tag, original bitmap header and packet
-  bytes survive. Constructed packet bytes test transport only, not LCW2 coding.
-- Given an LCW2 stream for which no decoder or encoder exists, when a codec is requested, then
-  the registry must refuse it rather than selecting a different wavelet codec or returning fake
-  pixels. The refusal must identify the actual tag, including when it is carried by a generic
-  Matroska VfW CodecID.
-
-### Outstanding before codec support can be claimed
-
-Obtain the exact sample and a lawfully usable version-2 oracle, capture frame hashes/pixels,
-recover packet header fields, entropy coding, coefficient order, quantisation, inverse transform,
-colour conversion, legal dimensions, variant and state semantics, and validate each against
-independent output. Only then implement a managed decoder and derive a compatible writer and
-oracle tests. MOV/QuickTime sample-description conventions, empty/repeat packets, malformed
-bitstreams, seeking, encoder interoperability and Viewer playback/conversion remain unverified.
-The missing-format entry must remain until the codec actually exists.
+Decoded and encoded; the stream layout, the parameter block and the evidence are in
+[Codecs/Lcw2/LCW2.md](Codecs/Lcw2/LCW2.md). In short: each packet is a JPEG 2000 tile-part without
+main header, and the 60 bytes after the BITMAPINFOHEADER stand for that header. This was measured
+against LEAD's `LCMW2.dll` under Wine with the published sample `mcmw.avi`
+(MD5 `3253c76407c657c9c7ba20222eca0056`) and synthetic pictures, and cross-checked with OpenJPEG.
+LCMW (MCMW 3.0) is a different tag and is not aliased.
 
 ## CRI P256 (Nintendo DS Sofdec)
 
