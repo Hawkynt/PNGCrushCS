@@ -138,6 +138,14 @@
     </None>
   </ItemGroup>
 
+  <!-- AVIF image sequences libheif 1.23.7 (aom) wrote from four synthetic frames, and those frames. -->
+  <ItemGroup>
+    <None Include="Formats\Avif\Fixtures\*">
+      <Link>Fixtures\Avif\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- An AVCI written from an x264 intra frame, and libheif's own decode of it. -->
   <ItemGroup>
     <None Include="Formats\Heif\Fixtures\*">
