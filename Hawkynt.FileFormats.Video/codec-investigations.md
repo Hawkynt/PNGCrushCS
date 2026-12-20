@@ -3437,6 +3437,46 @@ No VGPX-coded file is available: the public directory holds a VTLP film and the 
 VGMV.avi is V2K-II. A decoder could therefore only be checked against the DLL with packets
 this package produces, which needs the complete symbol loop specified first.
 
+## Original Domen Java player and VGM file
+
+The [historical Domen demo](http://www.ila-ila.com/xvd-hist/sites/lab1454/eng/products/jpl_dm2.htm)
+still serves its May 2000 `jpl_dm2.zip` Java classes and `cruise48.vgm`. Their
+SHA-256 values are `8d02e53b92b3ad6145c3c9422483cb78e132fce7649f77c9eded518cc92aedcf`
+and `6957873e759eb14d452ceeaf830f8d8d9b7df3f75cdce4b270203bda70eaedcf`.
+The sample has native VGM framing and the Domen stream ID `0x00010002`. This
+specific player establishes the Domen dialect independently of the AVI tracks
+tagged `VTLP`, `VGPX` and `VGMV`.
+
+The file envelope uses big-endian integers. It starts with a 32-bit file
+extent, a 32-bit play time in milliseconds, ASCII `head`, and a 32-bit header
+payload size. The payload starts with one byte of stream count. Each stream has
+a byte-length-prefixed name, an 8-bit stream ID, 32-bit codec ID, 32-bit
+priority, 32-bit codec header length and the codec header bytes. ASCII `data`
+follows the header payload. Each data record consists of a stream ID byte,
+32-bit millisecond timestamp, 32-bit payload size and that many bytes.
+
+The sample declares 459,325 bytes, a play time of 73,728 ms and an 83-byte
+header payload. The `Muzip2` audio stream has ID 0, codec ID 5, priority 0 and a
+36-byte header. The `Domen` video stream has ID 1, priority 1 and seven codec
+header bytes, `b0 00 90 00 de 02 03`. Its first two little-endian 16-bit words
+are width 176 and height 144. The remaining three bytes are unresolved. Each
+Domen record's payload starts with a little-endian 32-bit coded-data length,
+equal to the container payload size minus four in every video record. An
+independent framing pass and the original Java demuxer both counted 734 Domen
+records and 192 Muzip2 records up to the exact end of the file.
+
+In a network-isolated Java 21 harness, `DMXDM2` read the native file and
+`VideoSingleDM2` decoded all 734 pictures in stream order, with 603 distinct
+images. The first and last video timestamps were 0 and 73,300 ms. Write the
+176 × 144 output from the returned Java `int[]` as big-endian ARGB32 words in
+array order. The first image SHA-256 is
+`8faa78cacab21d3217f91f1e0f831c22c4d9dadea86842a4229e62e93e70aaee`. The
+first 256 images concatenate to SHA-256
+`0340450471386a774e871a8f9a7f340063c55ccb7ab38021cd5983bb8919f14a`, and all
+734 to `4697466f0fde25f737ac647e26819e085932e1a1dfaf8b9256140753c4aeb09c`.
+The Java archive supplies decoder output. The Domen encoder and the other
+VGM dialects still need their own original-tool vectors.
+
 ## Required before codec registration
 
 Capture BGR24 output from a working vendor VfW host (including independent VGMV evidence),
@@ -4266,9 +4306,19 @@ vendor's default real-time Huffman RGB24 mode. The bitstream was recovered from 
 written down in [`Codecs/Aslc/SPEC.md`](Codecs/Aslc/SPEC.md), with what was checked against the vendor
 encoder and what was not (no comparison with the vendor decoder).
 
+## Lightning Strike Video (LSVC, LSVM, LSVX)
+
+Issue [#1498](https://github.com/Hawkynt/PNGCrushCS/issues/1498). The
+[packet specification](Codecs/LightningStrike-SPEC.md) records the first
+256 native decoded frames from each of three archived files, verified
+repeat-picture behavior and the wavelet header recovered in REA. The
+original DLL's internal encoder produced a synthetic wavelet payload that
+its VfW decoder accepted after wrapping it in an LSVX picture header. The
+VfW compression interface, LSVC dialect and complete picture coding remain open.
+
 ## CGDI — recorded drawing operations rather than compressed pixels
 
-Issue [#1521](https://github.com/Hawkynt/PNGCrushCS/issues/1521). MultimediaWiki's [Microsoft Camcorder Video](https://wiki.multimedia.cx/index.php/Microsoft_Camcorder_Video) describes the record envelope; the [April 2025 investigation](https://codecs.multimedia.cx/2025/04/a-tale-of-three-formats/) explains the dependence on GDI state and rasterization. No licence-compatible implementation or normative specification was located. The proprietary GDICOD97.DRV is the identified rung-2 oracle, not a source of reusable code. Its execution and binary analysis have not been performed. The record envelope is implemented independently from rung-4 factual documentation; see [SPEC.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Cgdi/SPEC.md). A complete argument schema, stateful replay and real-sample pixel comparison are prerequisites for claiming a decoder; vendor acceptance of generated commands is a prerequisite for claiming an encoder. Keep the missing-formats entry until those requirements are met.
+Issue [#1521](https://github.com/Hawkynt/PNGCrushCS/issues/1521). MultimediaWiki's [Microsoft Camcorder Video](https://wiki.multimedia.cx/index.php/Microsoft_Camcorder_Video) describes the record envelope; the [April 2025 investigation](https://codecs.multimedia.cx/2025/04/a-tale-of-three-formats/) explains the dependence on GDI state and rasterization. No licence-compatible implementation or normative specification was located. The proprietary GDICOD97.DRV is the identified rung-2 oracle, not a source of reusable code. The original 16-bit driver was recovered from the Office 97 ValuPack and analysed in headless Ghidra. Its replay uses the VfW draw interface. The packet census and original replay trace corroborate selected command layouts. Native pixel output is still unverified. The record envelope is implemented independently from rung-4 factual documentation; see [SPEC.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Cgdi/SPEC.md). A complete argument schema, stateful replay and real-sample pixel comparison are prerequisites for claiming a decoder; vendor acceptance of generated commands is a prerequisite for claiming an encoder. Keep the missing-formats entry until those requirements are met.
 
 
 
@@ -4376,7 +4426,7 @@ The published AN15 header declares 64 but lists bytes through offset 67; the mea
 
 ## CGDI — recorded drawing operations rather than compressed pixels
 
-Issue [#1521](https://github.com/Hawkynt/PNGCrushCS/issues/1521). MultimediaWiki's [Microsoft Camcorder Video](https://wiki.multimedia.cx/index.php/Microsoft_Camcorder_Video) describes the record envelope; the [April 2025 investigation](https://codecs.multimedia.cx/2025/04/a-tale-of-three-formats/) explains the dependence on GDI state and rasterization. No licence-compatible implementation or normative specification was located. The proprietary GDICOD97.DRV is the identified rung-2 oracle, not a source of reusable code. Its execution and binary analysis have not been performed. The record envelope is implemented independently from rung-4 factual documentation; see [SPEC.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Cgdi/SPEC.md). A complete argument schema, stateful replay and real-sample pixel comparison are prerequisites for claiming a decoder; vendor acceptance of generated commands is a prerequisite for claiming an encoder. Keep the missing-formats entry until those requirements are met.
+Issue [#1521](https://github.com/Hawkynt/PNGCrushCS/issues/1521). MultimediaWiki's [Microsoft Camcorder Video](https://wiki.multimedia.cx/index.php/Microsoft_Camcorder_Video) describes the record envelope; the [April 2025 investigation](https://codecs.multimedia.cx/2025/04/a-tale-of-three-formats/) explains the dependence on GDI state and rasterization. No licence-compatible implementation or normative specification was located. The proprietary GDICOD97.DRV is the identified rung-2 oracle, not a source of reusable code. The original 16-bit driver was recovered from the Office 97 ValuPack and analysed in headless Ghidra. Its replay uses the VfW draw interface. The packet census and original replay trace corroborate selected command layouts. Native pixel output is still unverified. The record envelope is implemented independently from rung-4 factual documentation; see [SPEC.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Cgdi/SPEC.md). A complete argument schema, stateful replay and real-sample pixel comparison are prerequisites for claiming a decoder; vendor acceptance of generated commands is a prerequisite for claiming an encoder. Keep the missing-formats entry until those requirements are met.
 
 ## Sony X-OCN and Sony RAW (issue #1561)
 

@@ -26,6 +26,9 @@ syntaxes, lossless and arithmetic JPEG, VC-1 Advanced Profile, …). **Encoder**
 that decode but cannot be written. **Blocked** entries were investigated earlier and stopped; their
 issue quotes the recorded blocker and the route around it.
 
+The [writer-gap audit](WRITER-GAPS.md) lists registered image readers, codecs
+and demuxers that lack the corresponding writer, encoder or muxer.
+
 `Crush.Viewer` opens, plays, saves and converts every registered video container and codec ([#512](https://github.com/Hawkynt/PNGCrushCS/issues/512)), so a video issue's viewer criterion is met by registering the format.
 
 ## 📊 Summary
@@ -98,7 +101,7 @@ Digital still/cinema camera raw, scanner raw, thermal and light-field captures. 
 
 | Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
-| GoPro GPR (VC-5 raw) | Image | `.gpr` | read + write | partial | medium | [#598](https://github.com/Hawkynt/PNGCrushCS/issues/598) |
+| GoPro GPR (VC-5 raw) | Image | `.gpr` | read + write | partial, [GoPro decoder rejects managed output](../Hawkynt.FileFormats.Images/Formats/Gpr/SPEC.md#gopro-reference-comparison) | medium | [#598](https://github.com/Hawkynt/PNGCrushCS/issues/598) |
 | Hasselblad / Imacon FFF raw | Image | `.fff` | read | partial | medium | [#599](https://github.com/Hawkynt/PNGCrushCS/issues/599) |
 | Nikon NEF High Efficiency (HE / HE*) raw | Image | `.nef` | read + write | missing | medium | [#600](https://github.com/Hawkynt/PNGCrushCS/issues/600) |
 | Phase One IIQ sensor codec (IIQ L/S, L16) and CAP/EIP | Image | `.iiq`, `.cap`, `.eip` | read + write | missing | medium | [#602](https://github.com/Hawkynt/PNGCrushCS/issues/602) |
@@ -109,7 +112,7 @@ Digital still/cinema camera raw, scanner raw, thermal and light-field captures. 
 | Logitech Fotoman PXN | Image | `.pxn` | read + write | missing | low | [#612](https://github.com/Hawkynt/PNGCrushCS/issues/612) |
 | Lytro light field (LFP/LFR) | Image | `.lfp`, `.lfr` | read | partial | low | [#613](https://github.com/Hawkynt/PNGCrushCS/issues/613) |
 | Minolta RD175 raw (MDC) | Image | `.mdc` | read + write | missing | low | [#614](https://github.com/Hawkynt/PNGCrushCS/issues/614) |
-| Rawzor compressed raw (RWZ) | Image | `.rwz` | read + write | missing | low | [#615](https://github.com/Hawkynt/PNGCrushCS/issues/615) |
+| Rawzor compressed raw (RWZ) | Image | `.rwz` | read + write | missing, [SDK-verified header and metadata](RAWZOR-SPEC.md) | low | [#615](https://github.com/Hawkynt/PNGCrushCS/issues/615) |
 | Sinar raw (STI / CaptureShop CS1) | Image | `.sti`, `.cs1` | read + write | missing | low | [#616](https://github.com/Hawkynt/PNGCrushCS/issues/616) |
 | Sony ARQ (pixel-shift multi-shot composite) | Image | `.arq` | read + write | missing | low | [#617](https://github.com/Hawkynt/PNGCrushCS/issues/617) |
 | STJ stereoscopic image | Image | `.stj` | read + write | missing | low | [#618](https://github.com/Hawkynt/PNGCrushCS/issues/618) |
@@ -881,7 +884,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Strathclyde Compression Transform (SCT4) | Codec | `SCT4` | decode + encode | missing | low | [#1491](https://github.com/Hawkynt/PNGCrushCS/issues/1491) |
 | VDOWave (VDOM/VDOW) | Codec | `VDOM`, `VDOW` | decode + encode | missing | low | [#1495](https://github.com/Hawkynt/PNGCrushCS/issues/1495) |
 | VGM Video / VideoGramPiX (VGMV, VTLP, VGPX) | Codec | `VGMV`, `VTLP`, `VGPX` | decode + encode | missing | low | [#1497](https://github.com/Hawkynt/PNGCrushCS/issues/1497) |
-| Vianet LSVX / LSVM | Codec | `LSVX`, `LSVM` | decode + encode | missing | low | [#1498](https://github.com/Hawkynt/PNGCrushCS/issues/1498) |
+| Vianet Lightning Strike | Codec | `LSVC`, `LSVM`, `LSVX` | decode + encode | missing, [native decode vectors and an LSVX wavelet encode](../Hawkynt.FileFormats.Video/Codecs/LightningStrike-SPEC.md) | low | [#1498](https://github.com/Hawkynt/PNGCrushCS/issues/1498) |
 | Panasonic WJ-RT416 DVR (RT4) | Container | `.rt4` | native demux (read-only) | partial: elementary-stream recovery only | low | [#1478](https://github.com/Hawkynt/PNGCrushCS/issues/1478) |
 | Silicon Graphics Movie (MV) | Container | `.mv`, `.mov` | demux + mux | partial | low | [#1489](https://github.com/Hawkynt/PNGCrushCS/issues/1489) |
 | Vodei multimedia container | Container | `.avi` | demux + mux | missing | low | [#1502](https://github.com/Hawkynt/PNGCrushCS/issues/1502) |
@@ -893,7 +896,7 @@ Screen recording and remote-desktop codecs. Tracked in [#526](https://github.com
 | Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
 | Giga Link Video Codec (GLCC) | Codec | `GLCC` | decode (references) | partial — references resolved and written; no real capture, not verified against the vendor decoder | low | [#1515](https://github.com/Hawkynt/PNGCrushCS/issues/1515) |
-| Microsoft Office Camcorder Video (CGDI) | Codec | `CGDI` | decode + encode | missing | low | [#1521](https://github.com/Hawkynt/PNGCrushCS/issues/1521) |
+| Microsoft Office Camcorder Video (CGDI) | Codec | `CGDI` | decode + encode | missing, [original draw driver and command layouts recovered](../Hawkynt.FileFormats.Video/Codecs/Cgdi/SPEC.md) | low | [#1521](https://github.com/Hawkynt/PNGCrushCS/issues/1521) |
 | MSU Screen Capture Lossless Codec | Codec | `SCLS` | 16-bit decode + encode | partial — 24/32-bit decoded and encoded | low | [#1526](https://github.com/Hawkynt/PNGCrushCS/issues/1526) |
 
 ## Lossless & uncompressed video
