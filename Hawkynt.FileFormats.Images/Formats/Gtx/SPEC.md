@@ -27,6 +27,32 @@ linear elements. Decoding goes through ../Gx2 (tiling, texel formats, component 
 The issue scopes GTX as read-only. A writer would need encoders for the block formats GX2
 textures mostly use and a choice of tile mode and swizzle the console accepts.
 
+### Writer reference layout
+
+GTX Extractor 5.4 at [revision b3c79c1](https://github.com/aboood40091/GTX-Extractor/tree/b3c79c189c19e5e627b82fec6e121750e0ce84e4)
+generated five 17 × 9 RGBA8 sRGB textures with `-SRGB 1 -swizzle 5`. Their GFD
+version is 7.1, GPU version is 2, align mode is 1 and surface format is `0x41a`.
+Each surface is followed by a type 2 padding block and a type `0x0c` image block.
+Padding contents are zero and the image block **payload** begins at the surface's
+declared alignment. Tile mode 16 still has an empty padding block. One type 1
+block terminates the complete file.
+
+| Tile mode | Pitch | Alignment | Swizzle word | Image payload offset | Image bytes |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 64 | 256 | `0x00000500` | `0x0200` | 2304 |
+| 2 | 24 | 256 | `0x00000500` | `0x0200` | 1536 |
+| 4 | 32 | 2048 | `0x000d0500` | `0x0800` | 2048 |
+| 8 | 32 | 2048 | `0x000d0500` | `0x0800` | 2048 |
+| 16 | 17 | 1 | `0x00000500` | `0x011c` | 612 |
+
+The same tool generated a combined 17 × 9 and 64 × 32 RGBA8 UNORM file with
+`-multi 2 -tileMode 4 -swizzle 3`. The two surface/pad/image groups appear in
+source order. Both surfaces use swizzle word `0x000d0300`, and their image
+payloads start at `0x0800` and `0x1800`. The block ID and type index are zero
+even in the second group. Conversion back to DDS reproduced every RGBA pixel in
+all seven image comparisons. These vectors cover 2D single-mip layout. Other
+surface types and version dialects need corresponding external writer vectors.
+
 ## Refused
 
 Versions other than 6.x/7.x, GPU version other than 2, blocks running past the file, image
