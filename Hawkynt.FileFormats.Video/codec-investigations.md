@@ -3501,13 +3501,33 @@ working directory. It decodes both `Barbie Touch 2.avi` (`VDOM`, 40-byte `strf`)
 both tags exists. The driver advertises temporal compression, but its compressor loads a separate
 `VDOENC32.dll` (exports `EncFrame`, `SetEncEx`, `CloseEncoder`) that is not in the archive and was not
 found elsewhere. The VDOWave 3 driver `vdo32_30.drv` needs `YUV2RGB.dll` and `YUVNF2QC.dll`, which the
-archive does not have. No reference output is committed.
+archive does not have.
+
+## VDOWave 2 packet envelope
+
+Both tested AVI streams wrap their coded picture data in a sequence of length-prefixed records. The marker is the first byte. For marker values `03` through `0E`, the number of records is `marker - 2`. Each record has a little-endian u16 byte count followed by that many bytes. A zero count occupies only the two length bytes and lets the vendor decoder reuse the preceding record in that packet. The last record obeys the same alias rule. The driver's dispatch also passes data starting outside `02`–`0F` directly to the decoder. That unwrapped path has no sample in the two prefixes below. The observed envelope is part of the compressed packet and is separate from the AVI `strf`.
+
+The 13,801 complete packets in `Barbie Touch 2.avi` all use marker `03` and have one record. Its last AVI chunk declares 3,419 payload bytes and only 2,800 are present. All 4,293 packets in the six [archived `VDOW` clips](https://samples.ffmpeg.org/V-codecs/VDOW/vdo_codec_samples/) use marker `08` and have six records, with lengths summing to the packet size minus 13. One `downramp.avi` packet is `08 01 00 80 00 00 00 00 00 00 00 00 00 00`. Its six slots all resolve to the one-byte `80` record, and the vendor produces the same picture as it did for the preceding packet. The decoder uses a selection index to choose one of the records per call.
+
+The envelope parser classifies nonempty records by their first byte. It uses two tables indexed by the second byte's low five bits, one for types `00`, `01`, `11` and the other for `10`, `20`. The types actually seen in the corpus above are `00`, `10` and `80`. The driver gives the `80` single-byte marker special handling. These observations establish record boundaries and repeat behavior. The tables' semantic meaning, the coded coefficient and motion syntax, and the exact reconstruction operations still need a separate specification.
+
+Static anchors from REA with Ghidra 12.1.4 are `VDODEC32.dll` RVA `0x28F0` for record lengths and aliases (evidence `ev_e81bc765644ad2a35e54c98eccea5754dafee61cffcb04849385839834b2da58`) and its `DecFrame` export at RVA `0x2BD0` for selection and dispatch (evidence `ev_e3367667f19dfa82f77091e164e9f1373c01548a277f77fd87bce2b5d3fd096d`). `DecFrame` calls `DECVW_32.DLL!DEC_Frame` at RVA `0x9BE0` (evidence `ev_61c362ad09c9a96470128aecd9be2c6f5bf936594816ad07f2e52f0d22ec7de6`).
+
+### Reproducible decoder vectors
+
+Use the archived [`vdowave.drv`](https://samples.ffmpeg.org/V-codecs/VDOM/vdowave.drv) and both [companion DLLs](https://samples.ffmpeg.org/drivers32/newcodecpack/). In a 32-bit VfW host, load `DriverProc` with `ICOpenFunction` in decompression mode, and pass in the AVI `strf` unchanged to query and begin. Request positive-height 24-bit `BI_RGB` output of the input dimensions. Send the first 256 video packets in demux order through one open instance at its default quality setting. Set input `biSizeImage` to each packet's payload size and use `ICDECOMPRESS_NOTKEYFRAME` for packets that `ffprobe -select_streams v -show_packets` does not mark `K`. The `K` flags for the unindexed `VDOM` sample come from the demuxer. Independent restart points in that sample remain unverified.
+
+Wine 11.22 returned success for both samples. Hash the output DIB byte buffers in decode order as bottom-up BGR24. These widths yield strides of 720 and 480 bytes respectively, with no row padding. The first-packet and whole-prefix digests can be used as golden outputs for a later managed decoder.
+
+| Sample | First picture SHA-256 | First 256 pictures SHA-256 |
+| --- | --- | --- |
+| `Barbie Touch 2.avi` | `7880521d5d43c8c2bc5e81d999b606ebcc86173a78cf2a2bb525445935205251` | `77c8268c6461b6e875d85ef12fc7fb4d18863b22e4c83b0c5db906e103a4808d` |
+| `downramp.avi` | `9c94e501fa4ba03218467c1849cf96a67d397264fae3b5c6334c2039eaee8144` | `ff14c8fc59458023bbc4ab63766d3aed38b7f1119fa2d197dd6c99295a771d39` |
 
 ## What would change the answer
 
-Recovering the frame syntax from the VDOWave 2 decoder (the decompressor is spread over
-`vdowave.drv`, `VDODEC32.dll` and `DECVW_32.DLL`, largely hand-optimised code with global state) and
-checking an implementation picture for picture against that driver. A writer additionally needs
+Recover the reconstruction syntax from `DECVW_32.DLL` and compare the resulting pictures with the
+native decoder. A writer additionally needs
 `VDOENC32.dll`, or must be judged by that decoder alone.
 
 # Strathclyde Compression Transform (SCT4), described but never specified
