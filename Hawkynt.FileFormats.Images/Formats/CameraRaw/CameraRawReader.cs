@@ -55,6 +55,20 @@ public static class CameraRawReader {
     // Internal APIs require byte[], so materialize once
     var bytes = data.ToArray();
 
+    if (HasselbladFffSensorDecoder.Claims(bytes)) {
+      var header = HasselbladFffSensorDecoder.ReadHeader(bytes);
+      var sensor = HasselbladFffSensorDecoder.Decode(bytes, header, 0);
+      var (width, height, rgb) = SensorRenderer.Render(sensor);
+      var additional = new CameraRawSensor[header.Frames.Length - 1];
+      for (var i = 0; i < additional.Length; ++i)
+        additional[i] = HasselbladFffSensorDecoder.Decode(bytes, header, i + 1);
+      return new() {
+        Width = width, Height = height, PixelData = rgb,
+        Manufacturer = CameraRawManufacturer.Generic, Model = header.Model,
+        Sensor = sensor, AdditionalSensors = additional,
+      };
+    }
+
     if (PefSensorDecoder.Claims(bytes)) {
       var header = PefSensorDecoder.ReadHeader(bytes);
       var sensor = PefSensorDecoder.Decode(bytes, header, 0);
@@ -107,6 +121,10 @@ public static class CameraRawReader {
   /// <summary>Decodes an individual sensor exposure, without rendering it or loading the other frames.</summary>
   public static CameraRawSensor ReadSensor(ReadOnlySpan<byte> data, int index) {
     var bytes = data.ToArray();
+    if (HasselbladFffSensorDecoder.Claims(bytes)) {
+      var header = HasselbladFffSensorDecoder.ReadHeader(bytes);
+      return HasselbladFffSensorDecoder.Decode(bytes, header, index);
+    }
     if (PefSensorDecoder.Claims(bytes)) {
       var header = PefSensorDecoder.ReadHeader(bytes);
       if ((uint)index >= (uint)header.Frames.Length)
@@ -126,6 +144,17 @@ public static class CameraRawReader {
   /// <returns>Null where the file is not one whose sensor encoding is decoded here, or its headers do not hold.</returns>
   internal static ImageInfo? ReadSensorInfo(ReadOnlySpan<byte> data) {
     var bytes = data.ToArray();
+    if (HasselbladFffSensorDecoder.Claims(bytes)) {
+      try {
+        var header = HasselbladFffSensorDecoder.ReadHeader(bytes);
+        var sensor = header.Frames[0].Sensor;
+        var (width, height) = SensorRenderer.OutputSize(sensor);
+        return new(width, height, 24, "RGB", sensor.Codec, header.Frames.Length);
+      } catch (InvalidDataException) {
+        return null;
+      }
+    }
+
     if (PefSensorDecoder.Claims(bytes)) {
       try {
         var header = PefSensorDecoder.ReadHeader(bytes);
@@ -157,7 +186,7 @@ public static class CameraRawReader {
 
   /// <summary>Whether one of the sensor decoders claims these bytes.</summary>
   internal static bool ClaimsSensor(ReadOnlySpan<byte> header)
-    => RafSensorDecoder.Claims(header) || OrfSensorDecoder.Claims(header) || Rw2SensorDecoder.Claims(header) || PefSensorDecoder.Claims(header) || SamsungSensorDecoder.Claims(header);
+    => HasselbladFffSensorDecoder.Claims(header) || RafSensorDecoder.Claims(header) || OrfSensorDecoder.Claims(header) || Rw2SensorDecoder.Claims(header) || PefSensorDecoder.Claims(header) || SamsungSensorDecoder.Claims(header);
 
   /// <summary>The decoder that claims these bytes, or null.</summary>
   private static SensorDecoder? _SensorDecoderFor(byte[] bytes) {
