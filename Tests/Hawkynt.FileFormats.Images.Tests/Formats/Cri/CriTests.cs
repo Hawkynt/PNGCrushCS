@@ -15,7 +15,7 @@ public sealed class CriTests {
   [TestCase(78, RawCfaPattern.Rggb)]
   [TestCase(79, RawCfaPattern.Grbg)]
   public void GivenPacked12BitOddWidth_WhenRead_ThenExactMosaicAndInfo(int model, RawCfaPattern phase) {
-    var bytes = _Frame(3, 1, model, [0x23, 0xC1, 0xAB, 0x56, 0x04]);
+    var bytes = _Frame(3, 1, model, [0x12, 0x3A, 0xBC, 0x45, 0x60]);
     var file = FormatIO.Read<CriFile>(bytes);
     Assert.Multiple(() => {
       Assert.That(file.SensorSamples, Is.EqualTo(new ushort[] { 0x1230, 0xABC0, 0x4560 }));
@@ -53,8 +53,15 @@ public sealed class CriTests {
       Assert.That(reopened.CfaInfo, Is.EqualTo(raw.CfaInfo));
       Assert.That(file.DeclaredBitDepth, Is.EqualTo(16));
       Assert.That(file.IsCompressed, Is.False);
-      Assert.That(CriFile.ToRawImage(file).Format, Is.EqualTo(PixelFormat.Rgb24));
+      Assert.That(CriFile.ToRawImage(file).Format, Is.EqualTo(PixelFormat.Cfa16));
     });
+  }
+
+  [Test]
+  public void Given16BitUncompressed_WhenRead_ThenBigEndianWireSamplesAreLittleEndianInMemory() {
+    var file = CriFile.FromSpan(_Frame(2, 1, 91, [0x12, 0x34, 0xAB, 0xCD]));
+    Assert.That(file.SensorSamples, Is.EqualTo(new ushort[] { 0x1234, 0xABCD }));
+    Assert.That(CriFile.ToSensorRawImage(file).PixelData, Is.EqualTo(new byte[] { 0x34, 0x12, 0xCD, 0xAB }));
   }
 
   [Test]
@@ -96,7 +103,7 @@ public sealed class CriTests {
 
   [Test]
   public void GivenPacked12Bit_WhenDecodedByFfmpeg_ThenNativeSamplesAgree() {
-    _CompareWithFfmpeg(_Frame(2, 2, 79, [0x23, 0xC1, 0xAB, 0x56, 0xF4, 0xFF]));
+    _CompareWithFfmpeg(_Frame(2, 2, 79, [0x12, 0x3A, 0xBC, 0x45, 0x6F, 0xFF]));
   }
 
   [Test]
