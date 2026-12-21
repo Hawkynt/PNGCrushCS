@@ -133,3 +133,22 @@ the 64 × 48 tile as required tag 14 with value 10. Changing that tag alone to
 optional did not produce a decodable tile. The original-tool writer gate must
 compare decoded mosaics in both directions and cover CFA phase, odd geometry,
 tile edges, quantization and metadata variants.
+
+## Writer syntax interoperability gate
+
+A VC-5 codeblock is not a self-contained replacement for the elementary bitstream's
+required state and section structure. GoPro's own decoder is the acceptance oracle:
+its `CODEC_ERROR_BITSTREAM_SYNTAX` must be treated as failure even when a RAW file
+is emitted. The encoder must emit the vendor-recognized syntax for channel,
+subband, band-size, quantization and optional/required headers, rather than only
+making bitstreams that this package's decoder happens to accept.
+
+Given a managed-written GPR, when `gpr_tools` decodes it, then the return status
+is success and its CFA output matches the managed decoder within the documented
+loss bound. Repeat for RGGB/GBRG, odd image geometry with padded tiles, and both
+flat and nonuniform mosaics. Also test a damaged codeblock's declared size: when
+it exceeds the enclosing tile, decoding fails before allocating or reading past
+input. Record the GoPro SDK revision and the full oracle command when accepted.
+
+Until that gate passes, writer interoperability is **unverified** and the format
+must not claim a verified writer oracle merely because its own round-trip passes.
