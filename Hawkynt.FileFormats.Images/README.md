@@ -435,7 +435,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | GrfBitmap | `.grf` | ✅ | ✅ | — | — | — | none |
 | Grs16 | `.g16` | ✅ | ✅ | — | — | — | none |
 | Gtf | `.gtf` | ✅ | ✅ | ✅ | ✅ | — | none |
-| Gtx | `.gtx` | ✅ | ✅ | ✅ | ✅ | — | — |
+| Gtx | `.gtx` | ✅ | ✅ | ✅ | ✅ | — | none |
 | GunPaint | `.gun`, `.ifl` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | Gvr | `.gvr` | ✅ | ✅ | — | — | — | none |
 | Gxt | `.gxt` | ✅ | ✅ | ✅ | ✅ | — | none |
