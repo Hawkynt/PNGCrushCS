@@ -73,7 +73,7 @@ public sealed class HasselbladFffTests {
   [Category("Unit")]
   public void OtherImageHeaders_AreNotClaimed() {
     Assert.That(CameraRawFile.MatchesSignature(new byte[] { 0xff, 0xd8, 0xff, 0xd9 }), Is.Not.True);
-    Assert.That(CameraRawFile.MatchesSignature("\u0089PNG\r\n\u001a\n"u8), Is.Not.True);
+    Assert.That(CameraRawFile.MatchesSignature(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }), Is.Not.True);
     Assert.That(CameraRawFile.MatchesSignature("BM"u8), Is.Not.True);
   }
 }
