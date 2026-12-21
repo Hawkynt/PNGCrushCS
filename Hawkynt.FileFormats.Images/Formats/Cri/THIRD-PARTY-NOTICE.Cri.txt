@@ -1,0 +1,5 @@
+CRI decoder wire layout and unpacking derived from FFmpeg libavcodec/cri.c.
+Copyright (c) 2020 Paul B Mahol.
+Source: https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/cri.c
+License: GNU Lesser General Public License, version 2.1 or later.
+The original decoder's data layout and extraction expressions have been adapted for this managed C# implementation; the complete FFmpeg library is not included.
