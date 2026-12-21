@@ -32,7 +32,7 @@ internal static class HasselbladFffSensorDecoder {
     while (pending.TryPop(out var offset)) {
       if (offset == 0)
         continue;
-      if (offset < 8 || offset > (uint)(data.Length - 2) || !visited.Add(offset) || visited.Count >= _MaxDirectories)
+      if (offset < 8 || offset > (uint)(data.Length - 2) || !visited.Add(offset) || visited.Count > _MaxDirectories)
         throw new InvalidDataException("Hasselblad FFF TIFF directory offset, cycle, or count is invalid.");
 
       var directory = new OrfDirectory(data, (int)offset, little, 0);
