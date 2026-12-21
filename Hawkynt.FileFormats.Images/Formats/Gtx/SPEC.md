@@ -97,7 +97,14 @@ multisampled surfaces and unsupported formats (by name), and levels shorter than
   The structured writer reproduces the reference texture-only files byte for byte.
   GTX Extractor 5.4 also recovered all 153 pixels from a managed 17 × 9 RGBA8 file
   with their original channels, including alpha.
+* Dialect and tile-mode check: a 64 × 32 RGBA8 sRGB image with swizzle 5 was
+  written in versions 6.0, 6.1 and 7.1. GTX Extractor recovered the exact pixels
+  in 36 combinations, covering modes 1–6, 8–10, 12, 14 and 16 in each version.
+  It reports unsupported depth for modes 7, 11, 13 and 15. The tiled pixels
+  from those four version 7.1 files were independently deswizzled back to the
+  exact source using [wiiu_swizzle 0.3.0](https://docs.rs/wiiu_swizzle/0.3.0/wiiu_swizzle/).
 
 ## Unverified
 
-No real game files were available; version 6.0 block numbering is taken from the sources.
+Original game assets, console hardware playback, multisampled surfaces and non-color
+formats still need external fixtures.

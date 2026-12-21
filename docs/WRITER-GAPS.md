@@ -54,8 +54,9 @@ where decoder and encoder names differ.
 - **GTX.** The registry writes RGBA8, and the structured writer preserves
   GX2 texture surfaces and mip data. GTX Extractor 5.4 recovered all pixels
   from a generated RGBA8 file. Nine reference files serialize byte-for-byte.
-  Version 6.x and multisurface output have managed tests. Independent results
-  and remaining coverage are in the [GTX specification](../Hawkynt.FileFormats.Images/Formats/Gtx/SPEC.md).
+  Versions 6.0, 6.1 and 7.1 also passed pixel comparisons with GTX Extractor.
+  The upstream layout library checked four thick tile modes.
+  [GTX specification](../Hawkynt.FileFormats.Images/Formats/Gtx/SPEC.md).
 - **ILDA.** Raster encoding emits point formats 0, 1, 4 and 5, with a palette
   for indexed output. An independent IDTF parser accepted all four layouts.
   The existing native section muxer retains original point and palette data.
