@@ -22,10 +22,35 @@ Every slice of every surface's base level is one image (cube faces and array sli
 separately). `GtxFile.DecodeLevel` decodes any mip of any slice and `UntileLevel` returns the
 linear elements. Decoding goes through ../Gx2 (tiling, texel formats, component selectors).
 
-## Read-only
+## Writer
 
-The issue scopes GTX as read-only. A writer would need encoders for the block formats GX2
-textures mostly use and a choice of tile mode and swizzle the console accepts.
+The image registry writes a lossless RGBA8 UNORM 2D surface in a version 7.1
+file. The structured writer serializes all supplied GX2 texture surfaces and mip
+levels with their declared 6.x or 7.x block numbering. It accepts GPU-native
+tiled bytes, including precompressed blocks. For linear input, each level
+consists of tightly packed texel or compressed-block rows in slice order. Use
+the shared GX2 address calculation to tile these rows.
+
+Write GPU version 2 and block version 1.0, with zero pointer words for file
+payloads. For aligned files, precede both base and mip data with a padding
+block. Include the two block headers when calculating how much padding puts
+the next payload on the surface's alignment. In a multiple-surface file start
+the next texture group immediately after the preceding texture's data.
+Preserve the surface view, component selectors and GPU register words when a
+texture is read and written again. Initialize those words from the surface
+descriptor when creating a texture.
+
+Given a registry write of a picture, detecting and decoding the result returns
+the original RGBA pixels. Given texture blocks from an independent writer,
+serializing the model emits the same surface descriptors, padding and pixel
+data in the same dialect. Given linear level data exported by the independent
+writer, tiling and writing it preserves every mip level's original elements.
+
+The linear-level API accepts the single-sample color formats already supported
+by the GX2 layout code. It aligns each mip level within the mip payload to that
+level's own alignment. A structured write can also carry other formats using
+their pre-tiled data and register words. It writes texture, padding and end
+blocks. Shader and user-data blocks are outside the texture model.
 
 ### Writer reference layout
 
@@ -64,9 +89,14 @@ multisampled surfaces and unsupported formats (by name), and levels shorter than
 
 * Layout: GTX-Extractor 5.4 by AboodXD (GPL-3.0, rung 2) — layout facts and block numbers only,
   nothing copied. No licence-compatible GTX parser was found.
+* GX2 layout and register fields: [Cemu revision 2a7f632](https://github.com/cemu-project/Cemu/tree/2a7f632d26fb1e3d02a07d6a8055c1bb2a391c13)
+  documents the Wii U alignment rules and Latte texture resource registers (MPL-2.0).
 * Oracle: GTX-Extractor 5.4 converted DDS files of synthetic gradients (RGBA8 in tile modes 1, 2
   and 4 with swizzles 0 and 5, BC1, BC3 in modes 4 and 16, a 7-level BC3 and RGBA8 chain) into
   the committed GTX fixtures. Decoding gives the source pixels / DDS blocks exactly.
+  The structured writer reproduces the reference texture-only files byte for byte.
+  GTX Extractor 5.4 also recovered all 153 pixels from a managed 17 × 9 RGBA8 file
+  with their original channels, including alpha.
 
 ## Unverified
 
