@@ -41,7 +41,9 @@ public static class Gx2AddrLib {
   /// <param name="Height">Padded height in elements.</param>
   /// <param name="Depth">Padded slice count.</param>
   /// <param name="Size">Bytes the level occupies.</param>
-  public readonly record struct SurfaceInfo(Gx2TileMode TileMode, int Pitch, int Height, int Depth, long Size);
+  public readonly record struct SurfaceInfo(Gx2TileMode TileMode, int Pitch, int Height, int Depth, long Size) {
+    internal uint Alignment { get; init; } = 1;
+  }
 
   /// <summary>Computes the padded layout of one mip level.</summary>
   /// <param name="tileMode">The surface's tile mode, as stored.</param>
@@ -298,7 +300,9 @@ public static class Gx2AddrLib {
     var thickness = _Thickness(mode);
     _PadDimensions(mode, input.IsCube, pad, ref pitch, pitchAlign, ref height, 1, ref slices, thickness);
     var size = ((long)height * pitch * (slices / thickness) * input.Bpp + 7) / 8;
-    return new(mode, (int)pitch, (int)height, (int)slices, size);
+    return new(mode, (int)pitch, (int)height, (int)slices, size) {
+      Alignment = mode == Gx2TileMode.LinearAligned ? _PipeInterleaveBytes : 1u,
+    };
   }
 
   private static SurfaceInfo _MicroTiledInfo(_Input input, uint padDims, Gx2TileMode mode) {
@@ -311,7 +315,7 @@ public static class Gx2AddrLib {
     var pitchAlign = Math.Max(8u, _PipeInterleaveBytes / bpp / thickness);
     _PadDimensions(mode, input.IsCube, pad, ref pitch, pitchAlign, ref height, 8, ref slices, thickness);
     var size = ((long)height * pitch * slices * input.Bpp + 7) / 8;
-    return new(mode, (int)pitch, (int)height, (int)slices, size);
+    return new(mode, (int)pitch, (int)height, (int)slices, size) { Alignment = _PipeInterleaveBytes };
   }
 
   private static (uint PitchAlign, uint HeightAlign, uint MacroWidth, uint MacroHeight) _MacroTiledAlignments(Gx2TileMode mode, uint bpp) {
@@ -365,15 +369,18 @@ public static class Gx2AddrLib {
         return _MicroTiledInfo(input, pad, Gx2TileMode.Tiled1DThin1);
     }
 
-    var (pitchAlign, heightAlign, _, _) = _MacroTiledAlignments(mode, bpp);
+    var (pitchAlign, heightAlign, macroWidth, macroHeight) = _MacroTiledAlignments(mode, bpp);
+    var thickness = _Thickness(mode);
+    var tileBytes = thickness == 1 ? bpp * macroWidth * macroHeight / 8 : _PipeInterleaveBytes;
+    var splits = Math.Max(1, thickness * bpp * 8 / _SplitSize);
+    var alignment = Math.Max(tileBytes, heightAlign * pitchAlign * bpp * thickness / 8) / splits;
     pitchAlign = Math.Max(pitchAlign, _BankSwappedWidth(mode, bpp, pitch));
 
     // No dual pitch alignment here: the R600 addrlib (and wiiu_swizzle) widen odd-macro-tile pitches,
     // the Wii U's own (Cemu's LatteAddrLib) does not, and the pitches stored in GX2 files agree with it.
-    var thickness = _Thickness(mode);
     _PadDimensions(mode, input.IsCube, pad, ref pitch, pitchAlign, ref height, heightAlign, ref slices, thickness);
     var size = ((long)height * pitch * slices * bpp + 7) / 8;
-    return new(mode, (int)pitch, (int)height, (int)slices, size);
+    return new(mode, (int)pitch, (int)height, (int)slices, size) { Alignment = alignment };
   }
 
   private static uint _PixelIndexWithinMicroTile(uint x, uint y, uint z, uint bpp, Gx2TileMode mode) {

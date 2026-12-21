@@ -24,6 +24,7 @@ public sealed class NxvContainerTests {
     var container = NxvContainer.FromBytes(file);
     var streams = NxvContainer.Streams(container);
     var packets = NxvContainer.ReadPackets(container).ToArray();
+    Assert.That(VideoFormatRegistry.Mux(VideoFormat.Nxv, streams, packets), Is.EqualTo(file));
     Assert.Multiple(() => {
       Assert.That(streams[0].Width, Is.EqualTo(2));
       Assert.That(streams[0].Height, Is.EqualTo(2));
@@ -57,6 +58,56 @@ public sealed class NxvContainerTests {
     Assert.That(picture.Width, Is.EqualTo(2));
     Assert.That(picture.Height, Is.EqualTo(2));
     Assert.That(picture.PixelData.ToArray(), Is.EqualTo(new byte[] { 0, 255, 0, 0, 255, 0, 0, 255, 0, 0, 255, 0 }));
+  }
+
+  [TestCase("1.0.0", 8)]
+  [TestCase("3.0.1", 2)]
+  [Category("Unit")]
+  public void GivenRgb565Pixels_WhenDecodedAndReencoded_ThenTheWordsMatch(string version, int size) {
+    byte[] colors = [0x67, 0xAC, 0xF9, 0xDD, 0x05, 0x27, 0xAF, 0x82];
+    var file = _Header(version).Concat(_Audio(0, size)).Concat(colors[..size]).ToArray();
+    var container = NxvContainer.FromBytes(file);
+    var stream = NxvContainer.Streams(container)[0];
+    var packet = NxvContainer.ReadPackets(container, 0).Single();
+    Assert.That(VideoFormatRegistry.CreateDecoder(stream).TryDecode(packet, out var frame), Is.True);
+    Assert.That(VideoFormatRegistry.CreateEncoder(stream).TryEncode(frame, 42, out var encoded), Is.True);
+    Assert.That(encoded.PresentationTimestamp, Is.EqualTo(42));
+    Assert.That(encoded.Data.ToArray(), Is.EqualTo(colors[..size]));
+  }
+
+  [TestCase(1, 3, "4FA295FF3F6BF3BA2E8DA38DB7C47E12359FEE1BEDD4E7DC6C8929F28E4F9532")]
+  [TestCase(2, 2, "F58EACE7ADAF4F9B7F4307F99B4C8ADDBBAEF5E4A36F47469ECFF4AEA6453F79")]
+  [TestCase(4, 1, "6F7365B579B2BA2E3B1ACC8029CD1C9F18808DFDB02F8994ACB351A59242921F")]
+  [Category("Unit")]
+  public void GivenNativeMedia_WhenAnNxvIsAuthored_ThenItMatchesNxvBuilder(int interval, int pictureCount, string sha256) {
+    ReadOnlyMemory<byte>[] frames = new ReadOnlyMemory<byte>[3];
+    for (var frame = 0; frame < frames.Length; ++frame) {
+      var pixels = new byte[32];
+      for (var i = 0; i < 16; ++i)
+        BinaryPrimitives.WriteUInt16BigEndian(pixels.AsSpan(i * 2), (ushort)((frame * 16 + i) * 1237 + 7));
+      frames[frame] = pixels;
+    }
+
+    var audio = Enumerable.Range(0, 1507).Select(static i => (byte)(13 * i + 1)).ToArray();
+    var bytes = NxvWriter.WriteRgb565(4, 4, interval, frames, audio);
+    Assert.That(Convert.ToHexString(SHA256.HashData(bytes)), Is.EqualTo(sha256));
+    var container = NxvContainer.FromBytes(bytes);
+    var packets = NxvContainer.ReadPackets(container).ToArray();
+    Assert.That(packets.Count(p => p.StreamIndex == 0), Is.EqualTo(pictureCount));
+    Assert.That(packets.Count(p => p.StreamIndex == 1), Is.EqualTo(pictureCount * interval));
+    var remux = VideoFormatRegistry.Mux(VideoFormat.Nxv, NxvContainer.Streams(container), packets);
+    Assert.That(remux, Is.EqualTo(bytes));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenMarkedAudio_WhenThePictureIsMissingOrInvalid_ThenMuxingFails() {
+    var container = NxvContainer.FromBytes(_Header("1.0.0").Concat(_Audio(0, 8)).Concat(new byte[8]).ToArray());
+    var streams = NxvContainer.Streams(container);
+    var packets = NxvContainer.ReadPackets(container).ToArray();
+    Assert.Throws<InvalidDataException>(() => VideoFormatRegistry.Mux(VideoFormat.Nxv, streams, [packets[0]]));
+    Assert.Throws<InvalidDataException>(() => VideoFormatRegistry.Mux(VideoFormat.Nxv, streams, [packets[1], packets[0]]));
+    Assert.Throws<InvalidDataException>(() => VideoFormatRegistry.Mux(VideoFormat.Nxv, streams, [packets[0], packets[1] with { Data = new byte[7] }]));
   }
 
   [Test]
@@ -110,11 +161,11 @@ public sealed class NxvContainerTests {
 
   [Test]
   [Category("Unit")]
-  public void RegistryAdvertisesReaderOnly() {
+  public void RegistryAdvertisesDemuxAndMux() {
     var entry = VideoFormatRegistry.AllFormats.Single(f => f.Name == "Nxv");
     Assert.Multiple(() => {
       Assert.That(entry.AllExtensions, Is.EqualTo(new[] { ".nxv" }));
-      Assert.That(entry.SupportsWrite, Is.False);
+      Assert.That(entry.SupportsWrite, Is.True);
       Assert.That(entry.VerifiedBy, Is.Empty);
       Assert.That(NxvContainer.MatchesSignature(_Header("1.0.0")), Is.True);
       Assert.That(NxvContainer.MatchesSignature(new byte[512]), Is.Null);
@@ -176,14 +227,18 @@ public sealed class NxvContainerTests {
     if (path == null || !File.Exists(path))
       Assert.Inconclusive("Set NXV_SAMPLES to a directory holding Bear.nxv.");
 
-    var container = NxvContainer.FromBytes(File.ReadAllBytes(path!));
+    var bytes = File.ReadAllBytes(path!);
+    var container = NxvContainer.FromBytes(bytes);
     var streams = NxvContainer.Streams(container);
     var decoder = NxvVideoDecoder.Create(streams[0]);
+    var encoder = VideoFormatRegistry.CreateEncoder(streams[0]);
     var pictures = 0;
     string? first = null;
     foreach (var packet in NxvContainer.ReadPackets(container, 0)) {
       Assert.That(decoder.TryDecode(packet, out var picture), Is.True, $"picture {pictures}");
       Assert.That((picture.Width, picture.Height), Is.EqualTo((128, 128)));
+      Assert.That(encoder.TryEncode(picture, null, out var encoded), Is.True);
+      Assert.That(encoded.Data.Span.SequenceEqual(packet.Data.Span), Is.True, $"picture {pictures}");
       first ??= Convert.ToHexString(MD5.HashData(picture.PixelData));
       ++pictures;
     }
@@ -194,6 +249,8 @@ public sealed class NxvContainerTests {
       Assert.That(audio, Has.Length.EqualTo(402));
       Assert.That(audio.All(static a => a.Data.Length == 500), Is.True);
     });
+    var remux = VideoFormatRegistry.Mux(VideoFormat.Nxv, streams, NxvContainer.ReadPackets(container));
+    Assert.That(remux.AsSpan().SequenceEqual(bytes), Is.True);
   }
 
   private static byte[] _Header(string version) {
