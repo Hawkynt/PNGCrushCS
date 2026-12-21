@@ -73,6 +73,24 @@ public sealed class PhaseOneSensorTests {
     Assert.Throws<InvalidDataException>(() => CameraRawReader.ReadSensor(oversized));
   }
 
+  [Test]
+  [Category("Unit")]
+  public void InvalidDirectoryCountAndMissingRequiredPayload_AreRefused() {
+    var count = Fixture(0);
+    BinaryPrimitives.WriteUInt32LittleEndian(count.AsSpan(_Base + 12), 8192);
+    Assert.Throws<InvalidDataException>(() => CameraRawReader.ReadSensor(count));
+
+    var missing = Fixture(0);
+    // Replace the single raw payload tag with an unknown private tag.
+    var at = missing.AsSpan().IndexOf(Words([0x10f, 4]));
+    Assert.That(at, Is.GreaterThanOrEqualTo(0));
+    BinaryPrimitives.WriteUInt32LittleEndian(missing.AsSpan(at), 0x7fff);
+    Assert.Throws<InvalidDataException>(() => CameraRawReader.ReadSensor(missing));
+
+    var empty = Fixture(0);
+    Assert.Throws<InvalidDataException>(() => CameraRawReader.ReadSensor(empty[..(_Base + 12 + 8)]));
+  }
+
   // IEEE fixture words are written independently of the reader, with the rows deliberately reversed.
   private static byte[] Fixture(int format, bool duplicateRows = false) {
     var tags = new List<(uint Tag, uint Length, uint Value)>();
