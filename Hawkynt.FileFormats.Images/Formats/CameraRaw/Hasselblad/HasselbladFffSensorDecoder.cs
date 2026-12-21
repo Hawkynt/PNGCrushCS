@@ -77,9 +77,9 @@ internal static class HasselbladFffSensorDecoder {
       .Select(_Frame).ToArray();
     if (frames.Length is < 1 or > 16)
       throw new InvalidDataException($"Hasselblad FFF has {frames.Length} CFA frames; expected 1 to 16.");
-    var reference = frames[0].Sensor;
-    if (frames.Any(f => f.Sensor.Width != reference.Width || f.Sensor.Height != reference.Height
-                        || f.Sensor.BitsPerSample != reference.BitsPerSample))
+    var firstSensor = frames[0].Sensor;
+    if (frames.Any(f => f.Sensor.Width != firstSensor.Width || f.Sensor.Height != firstSensor.Height
+                        || f.Sensor.BitsPerSample != firstSensor.BitsPerSample))
       throw new InvalidDataException("Hasselblad FFF frames disagree on sensor geometry or bit depth.");
     return new(root.Text(RawTiffParser.TAG_MODEL), frames);
   }
