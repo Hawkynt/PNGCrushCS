@@ -82,7 +82,16 @@ public sealed class PhaseOneSensorTests {
 
     var missing = Fixture(0);
     // Replace the single raw payload tag with an unknown private tag.
-    var at = missing.AsSpan().IndexOf(Words([0x10f, 4]));
+    // Locate the raw tag among the directory entries, not in the pixel payload.
+    var at = -1;
+    var entries = (int)BinaryPrimitives.ReadUInt32LittleEndian(missing.AsSpan(_Base + 12));
+    for (var i = 0; i < entries; ++i) {
+      var position = _Base + 20 + i * 16;
+      if (BinaryPrimitives.ReadUInt32LittleEndian(missing.AsSpan(position)) == 0x10f) {
+        at = position;
+        break;
+      }
+    }
     Assert.That(at, Is.GreaterThanOrEqualTo(0));
     BinaryPrimitives.WriteUInt32LittleEndian(missing.AsSpan(at), 0x7fff);
     Assert.Throws<InvalidDataException>(() => CameraRawReader.ReadSensor(missing));
