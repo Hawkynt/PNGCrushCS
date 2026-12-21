@@ -16,7 +16,7 @@ public readonly record struct CameraRawFile : IImageFormatReader<CameraRawFile>,
   /// </summary>
   static string[] IImageFormatMetadata<CameraRawFile>.FileExtensions => [
     ".cr2", ".nef", ".arw", ".orf", ".ori", ".rw2", ".pef", ".ptx", ".raf", ".raw", ".srw", ".dcs",
-    ".dcr", ".kdc", ".srf", ".sr2", ".mos", ".3fr", ".mef", ".nrw", ".rwl", ".erf", ".iiq",
+    ".dcr", ".kdc", ".fff", ".srf", ".sr2", ".mos", ".3fr", ".mef", ".nrw", ".rwl", ".erf", ".iiq",
   ];
   static CameraRawFile IImageFormatReader<CameraRawFile>.FromSpan(ReadOnlySpan<byte> data) => CameraRawReader.FromSpan(data);
 
