@@ -226,7 +226,7 @@ public sealed class CriFile : IImageFormatReader<CriFile>, IImageToRawImage<CriF
       var value = data.Slice(position, (int)length);
       position += (int)length;
 
-      if (id is 1 or 100 or 101 or 102 or 103 or 105 or 106 or 107 or 119 && !seen.Add(id))
+      if (id is (1 or 100 or 101 or 102 or 103 or 105 or 106 or 107 or 119) && !seen.Add(id))
         throw new InvalidDataException($"Duplicate CRI tag {id}.");
       switch (id) {
         case 1:
@@ -300,9 +300,9 @@ public sealed class CriFile : IImageFormatReader<CriFile>, IImageToRawImage<CriF
       if (id != 103)
         header.Tags.Add(new CriTag(id, value.ToArray()));
     }
-    if (!seen.Contains(100) || !seen.Contains(1) || !seen.Contains(103))
+    if (!seen.Contains(100) || !seen.Contains(1) || (requirePayload && !seen.Contains(103)))
       throw new InvalidDataException("Missing mandatory CRI geometry or payload record.");
-    if (header.Compressed && !seen.Contains(119))
+    if (requirePayload && header.Compressed && !seen.Contains(119))
       throw new InvalidDataException("Missing CRI JPEG tile lengths.");
     return header;
   }
