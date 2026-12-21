@@ -1,0 +1,21 @@
+Samsung sensor compression decoding is converted from RawSpeed
+(https://github.com/darktable-org/rawspeed), develop branch:
+  src/librawspeed/decoders/SrwDecoder.cpp
+  src/librawspeed/decompressors/SamsungV0Decompressor.cpp
+  src/librawspeed/decompressors/SamsungV1Decompressor.cpp
+  src/librawspeed/decompressors/SamsungV2Decompressor.cpp
+  src/librawspeed/decoders/RawDecoder.cpp (uncompressed strip interpretation)
+  data/cameras.xml (Samsung CFA, bit order, crop and level defaults)
+
+Copyright (C) 2009–2010 Klaus Post
+Copyright (C) 2014–2015 Pedro Côrte-Real
+Copyright (C) 2017 Roman Lebedev
+
+RawSpeed is free software distributed under the GNU Lesser General Public
+License, version 2 or later; the repository LICENSE is LGPL-2.1.
+This conversion is distributed under the package's LGPL-3.0-or-later.
+The C# implementation adapts the decoding algorithms, fixed codes and
+camera data to the existing CameraRaw sensor interface and bounds checks.
+RawSpeed is distributed without any warranty, including implied warranties
+of merchantability or fitness for a particular purpose.
+See https://github.com/darktable-org/rawspeed/blob/develop/LICENSE.

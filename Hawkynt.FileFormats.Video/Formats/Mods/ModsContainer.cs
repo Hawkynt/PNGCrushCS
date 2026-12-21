@@ -121,7 +121,7 @@ public sealed class ModsContainer : IVideoContainerReader<ModsContainer> {
     container._data.Span.Slice(HeaderSize, prefixLength).CopyTo(privateData.AsSpan(13));
     container._data.Span.Slice(container._packetEnd, suffixLength).CopyTo(privateData.AsSpan(13 + prefixLength));
 
-    return [new() {
+    MediaStreamInfo video = new() {
       Index = 0, Kind = MediaStreamKind.Video, Codec = Codec,
       CodecId = "mobiclip",
       Width = container._width, Height = container._height,
@@ -129,12 +129,62 @@ public sealed class ModsContainer : IVideoContainerReader<ModsContainer> {
       TimeBase = new Rational(FpsScale, container._fps),
       DeclaredFrameCount = container._frameCount,
       ContainerPrivateData = privateData,
-    }];
+    };
+    return container._AudioStream() is { } audio ? [video, audio] : [video];
   }
 
   public static VideoMetadata Metadata(ModsContainer container) {
     ArgumentNullException.ThrowIfNull(container);
-    return new() { Streams = [new(0, MediaStreamKind.Video, Codec)] };
+    return container._AudioStream() is { } audio
+      ? new() { Streams = [new(0, MediaStreamKind.Video, Codec), new(1, MediaStreamKind.Audio, audio.Codec)] }
+      : new() { Streams = [new(0, MediaStreamKind.Video, Codec)] };
+  }
+
+  /// <summary>
+  /// The inline audio as stream 1: a view of bytes stored inside the stream-0 records, or null when
+  /// the file has none this reader can locate.
+  /// </summary>
+  /// <remarks>
+  /// SX needs its codebooks (codebook offset and one 3124-byte block per channel); FastAudio, IMA
+  /// ADPCM and PCM are embedded per record. A header channel count of zero means stereo, as in
+  /// mobipeg's demuxer. Codec numbers outside 1..4 stay opaque inside the records.
+  /// </remarks>
+  private MediaStreamInfo? _AudioStream() {
+    var codec = this.AudioCodec;
+    var channels = this.AudioChannels == 0 && codec != 1 ? 2 : (int)this.AudioChannels;
+    var rate = this.AudioSampleRate;
+    if (rate is 0 or > 384_000)
+      return null;
+    switch (codec) {
+      case 1: {
+        var audioAt = Read32(this._data.Span, 36);
+        if (channels is < 1 or > 2 || audioAt == 0 || audioAt > this._indexAt
+            || (long)channels * Codecs.SxAudioDecoder.CodebookBytes > this._indexAt - audioAt)
+          return null;
+        return new() {
+          Index = 1, Kind = MediaStreamKind.Audio, Codec = CodecTag.FromCharacters("VXAU"), CodecId = "vx_audio",
+          Channels = channels, SampleRate = (int)rate, TimeBase = new(1, (int)rate),
+          CodecPrivateData = this._data.Slice((int)audioAt, channels * Codecs.SxAudioDecoder.CodebookBytes).ToArray(),
+        };
+      }
+      case 2 when channels is >= 1 and <= 2 || (channels <= 32 && (channels & 1) == 0):
+        return new() {
+          Index = 1, Kind = MediaStreamKind.Audio, Codec = CodecTag.FromCharacters("FAST"), CodecId = "fastaudio",
+          Channels = channels, SampleRate = (int)rate, TimeBase = new(1, (int)rate),
+        };
+      case 3 when channels is >= 1 and <= 2:
+        return new() {
+          Index = 1, Kind = MediaStreamKind.Audio, Codec = CodecTag.FromCharacters("INDS"), CodecId = "adpcm_ima_nds",
+          Channels = channels, SampleRate = (int)rate, TimeBase = new(1, (int)rate),
+        };
+      case 4 when channels is >= 1 and <= 2:
+        return new() {
+          Index = 1, Kind = MediaStreamKind.Audio, Codec = CodecTag.FromCharacters("s16l"), CodecId = "pcm_s16le",
+          Channels = channels, SampleRate = (int)rate, BitsPerSample = 16, TimeBase = new(1, (int)rate),
+        };
+      default:
+        return null;
+    }
   }
 
   public static IEnumerable<CodedPacket> ReadPackets(ModsContainer container) {
@@ -142,8 +192,152 @@ public sealed class ModsContainer : IVideoContainerReader<ModsContainer> {
     return container._Walk(0);
   }
 
-  public static IEnumerable<CodedPacket> ReadPackets(ModsContainer container, int streamIndex)
-    => streamIndex == 0 ? ReadPackets(container) : [];
+  /// <summary>Stream 0 yields the stored records; stream 1 yields the audio split out of them.</summary>
+  public static IEnumerable<CodedPacket> ReadPackets(ModsContainer container, int streamIndex) {
+    ArgumentNullException.ThrowIfNull(container);
+    return streamIndex switch {
+      0 => ReadPackets(container),
+      1 when container._AudioStream() is { } audio => container._AudioPackets(audio),
+      _ => [],
+    };
+  }
+
+  /// <summary>
+  /// Splits each record's inline audio from its video bits, packet for packet as mobipeg's MODS
+  /// demuxer (libavformat/mods.c, LGPL-2.1-or-later) hands them to its audio decoders.
+  /// </summary>
+  /// <remarks>
+  /// The video bits have no length field: the record is decoded with <see cref="Codecs.MobiclipVideoDecoder"/>
+  /// and the audio starts at the next 16-bit word after the last bit it read. N3 key frames put a
+  /// four-byte word between video and audio. FastAudio becomes one packet per 256-sample block, IMA
+  /// ADPCM one packet per record (key-frame packets keep the word and the per-channel re-prime
+  /// headers), PCM one interleaved packet per record, and SX one packet per record prefixed with its
+  /// u32 frame count. Files written by mobipeg's muxer end each record with a
+  /// <c>[pad][0][u16 audio size]</c> suffix, which is honoured where it agrees with the record.
+  /// </remarks>
+  private IEnumerable<CodedPacket> _AudioPackets(MediaStreamInfo audio) {
+    var codec = this.AudioCodec;
+    var channels = audio.Channels;
+    var keyWord = this._data.Span[5] == (byte)'2' ? 0 : 4;
+    var video = codec is 1 or 2 or 3 ? Codecs.MobiclipVideoDecoder.Create(Streams(this)[0]) : null;
+    var pts = 0L;
+    foreach (var record in this._Walk(0)) {
+      var data = record.Data;
+      var size = data.Length;
+      var blocks = BinaryPrimitives.ReadUInt16LittleEndian(record.ContainerPrivateData.Span);
+      var isKey = size >= 2 && (data.Span[1] & 0x80) != 0;
+      var videoEnd = -1;
+      if (video != null) {
+        video.TryDecode(record, out _);
+        videoEnd = video.ConsumedBytes;
+        if (videoEnd > size)
+          throw new InvalidDataException($"MODS frame {record.PresentationTimestamp}: the video bits run past the record, so its audio cannot be located.");
+      }
+
+      var span = data.Span;
+      var storedSize = size >= 4 ? BinaryPrimitives.ReadUInt16LittleEndian(span[(size - 2)..]) : 0;
+      var storedPad = size >= 4 ? span[size - 4] : 0;
+      switch (codec) {
+        case 2: {
+          if (blocks == 0)
+            break;
+          var start = videoEnd + (isKey ? keyWord : 0);
+          var length = blocks * channels * Codecs.FastAudioDecoder.BlockBytes;
+          if (start + length > size)
+            throw new InvalidDataException($"MODS frame {record.PresentationTimestamp}: {blocks} FastAudio blocks do not fit after the video bits.");
+          for (var b = 0; b < blocks; ++b, pts += Codecs.FastAudioDecoder.SamplesPerBlock)
+            yield return new(1, data.Slice(start + b * channels * Codecs.FastAudioDecoder.BlockBytes, channels * Codecs.FastAudioDecoder.BlockBytes),
+              pts, pts, Codecs.FastAudioDecoder.SamplesPerBlock, true);
+          break;
+        }
+        case 3: {
+          if (blocks == 0)
+            break;
+          var length = blocks * channels * Codecs.ModsImaAdpcmDecoder.BlockBytes + (isKey ? keyWord + 4 * channels : 0);
+          if (length > size)
+            throw new InvalidDataException($"MODS frame {record.PresentationTimestamp}: {blocks} IMA ADPCM blocks do not fit in the record.");
+          int start;
+          if (storedPad <= 3 && size >= 4 && span[size - 3] == 0 && storedSize == length && size - 4 - storedPad - storedSize >= 0)
+            start = size - 4 - storedPad - storedSize;
+          else {
+            start = Math.Min(videoEnd, size - length);
+            // The decoder's position can land one word late when the video ends on a word boundary; a
+            // key frame's re-prime headers (step index 0..88 per channel) prove when to step back.
+            if (isKey && start >= 2)
+              for (var c = 0; c < channels; ++c) {
+                var at = start + keyWord + c * (Codecs.ModsImaAdpcmDecoder.BlockBytes + 4);
+                if (at + 2 > size || BinaryPrimitives.ReadUInt16LittleEndian(span[at..]) > 88) {
+                  start -= 2;
+                  break;
+                }
+              }
+          }
+
+          var fill = isKey ? 4 - keyWord : 0;
+          var packet = new byte[fill + length];
+          span.Slice(start, length).CopyTo(packet.AsSpan(fill));
+          var header = packet.Length % (channels * Codecs.ModsImaAdpcmDecoder.BlockBytes) == 0 ? 0 : 4 + 4 * channels;
+          var duration = (packet.Length - header) / (channels * Codecs.ModsImaAdpcmDecoder.BlockBytes) * Codecs.ModsImaAdpcmDecoder.SamplesPerBlock;
+          yield return new(1, packet, pts, pts, duration, true);
+          pts += duration;
+          break;
+        }
+        case 4: {
+          int start, length;
+          if (storedSize > 0 && storedSize <= size && storedPad <= 3 && size >= 4) {
+            length = storedSize;
+            start = size - 4 - storedPad - storedSize;
+          } else {
+            length = blocks * channels * 512;
+            start = size - length;
+          }
+
+          if (length == 0)
+            break;
+          if (start < 0 || start + length > size)
+            throw new InvalidDataException($"MODS frame {record.PresentationTimestamp}: the PCM audio does not fit in the record.");
+          // Stored channel after channel; handed out interleaved.
+          var perChannel = length / (channels * 2);
+          var packet = new byte[perChannel * channels * 2];
+          for (var i = 0; i < perChannel; ++i)
+            for (var c = 0; c < channels; ++c)
+              span.Slice(start + (c * perChannel + i) * 2, 2).CopyTo(packet.AsSpan((i * channels + c) * 2));
+          yield return new(1, packet, pts, pts, perChannel, true);
+          pts += perChannel;
+          break;
+        }
+        case 1: {
+          var frames = blocks * channels;
+          if (frames == 0 || size < 4)
+            break;
+          int start, length;
+          if (storedSize > 0 && storedPad <= 3 && storedSize + storedPad + 4 <= size) {
+            start = size - 4 - storedPad - storedSize;
+            length = storedSize;
+            if (isKey && length >= 4) {
+              start += 4;
+              length -= 4;
+            }
+          } else {
+            start = videoEnd;
+            if (isKey && start + keyWord <= size)
+              start += keyWord;
+            length = size - start;
+          }
+
+          if (length <= 0)
+            break;
+          var packet = new byte[4 + length];
+          BinaryPrimitives.WriteUInt32LittleEndian(packet, (uint)frames);
+          span.Slice(start, length).CopyTo(packet.AsSpan(4));
+          var duration = blocks * Codecs.SxAudioDecoder.SamplesPerFrame;
+          yield return new(1, packet, pts, pts, duration, true);
+          pts += duration;
+          break;
+        }
+      }
+    }
+  }
 
   /// <summary>Walks from the indexed keyframe at or before the requested frame.</summary>
   public IEnumerable<CodedPacket> ReadFromKeyFrame(uint frame) {

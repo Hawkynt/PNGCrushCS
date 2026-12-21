@@ -1,0 +1,9 @@
+The V.Flash PTX reader follows the PTX decoder of FFmpeg:
+
+  libavcodec/ptx.c
+  Copyright (c) 2007 Ivo van Poorten
+  https://ffmpeg.org/
+
+FFmpeg's ptx.c is licensed under the GNU Lesser General Public License, version 2.1 or (at your
+option) any later version. The header fields and texel layout used here were taken from it and
+rewritten in C#.

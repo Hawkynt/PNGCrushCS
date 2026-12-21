@@ -59,6 +59,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | AliasPix | `.pix`, `.als`, `.alias`, `.img`, `.lux` | ✅ | ✅ | — | — | — | ImageMagick, XnView, ffmpeg |
 | AmicaPaint | `.ami` | ✅ | ✅ | — | — | — | recoil2png, XnView, IrfanView |
 | AmigaIcon | `.info` | ✅ | ✅ | — | — | — | none |
+| AmiraMesh | `.am`, `.amiramesh`, `.labels` | ✅ | ✅ | ✅ | ✅ | — | none |
 | AmosBank | `.abk` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | AmstradCpc | `.cpc` | ✅ | ✅ | — | — | — | none |
 | AmstradMode5 | `.cm5` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
@@ -84,6 +85,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | Apx | `.apx` | ✅ | ✅ | — | — | — | XnView |
 | Arf | `.arf` | ✅ | ✅ | — | — | — | XnView |
 | Arn | `.arn` | ✅ | ✅ | — | — | — | XnView |
+| Arriraw | `.ari` | ✅ | ✅ | ✅ | — | — | none |
 | Art | `.art` | ✅ | ✅ | — | — | — | none |
 | ArtDirector | `.art` | ✅ | ✅ | — | — | — | recoil2png, XnView, IrfanView |
 | Artist64 | `.a64` | ✅ | ✅ | — | — | — | recoil2png, XnView, IrfanView |
@@ -148,7 +150,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | AutoFx | `.afx` | ✅ | ✅ | — | — | — | XnView, ffmpeg |
 | Autologic | `.gm`, `.gm2`, `.gm4` | ✅ | ✅ | — | — | — | XnView |
 | AvhrrImage | `.sst` | ✅ | ✅ | — | — | — | none |
-| Avif | `.avif` | ✅ | ✅ | — | — | — | ImageMagick, XnView, IrfanView, avifdec, ffmpeg |
+| Avif | `.avif`, `.avifs` | ✅ | ✅ | — | ✅ | — | ImageMagick, XnView, IrfanView, avifdec, ffmpeg |
 | Avs | `.avs`, `.x`, `.mbfavs`, `.mbfs` | ✅ | ✅ | — | — | — | ImageMagick, XnView |
 | AwardBmp | `.epa`, `.awbm` | ✅ | ✅ | — | — | — | recoil2png, XnView, IrfanView |
 | Awd | `.awd` | ✅ | ✅ | — | — | — | none |
@@ -157,9 +159,11 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | Basis | `.basis` | ✅ | ✅ | ✅ | ✅ | — | basisu |
 | BbcMicro | `.bbc` | ✅ | ✅ | — | — | — | none |
 | BbcMicroScreen | `.bb4`, `.bb0`, `.bb1`, `.bb2`, `.bb5` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
+| Bclim | `.bclim` | ✅ | ✅ | ✅ | — | — | none |
 | BennetYeeFace | `.ybm` | ✅ | ✅ | — | — | — | none |
 | BestPaint | `.bp` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | Bfli | `.bfl`, `.bfli`, `.flp` | ✅ | ✅ | — | — | — | XnView |
+| Bflim | `.bflim` | ✅ | ✅ | ✅ | — | — | none |
 | BfxBitware | `.bfx` | ✅ | ✅ | — | — | — | none |
 | BigTiff | `.btf`, `.tf8` | ✅ | ✅ | — | ✅ | — | ImageMagick, IrfanView |
 | BioRadPic | `.pic` | ✅ | ✅ | — | — | — | XnView |
@@ -169,16 +173,21 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | Blazon | `.bpl` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | Blp | `.blp` | ✅ | ✅ | — | — | — | none |
 | Bmp | `.bmp`, `.bga`, `.rl4`, `.rl8`, `.vga`, `.sys`, `.bum`, `.thb`, `.2d`, `.bmc`, `.stm`, `.upi`, `.msk`, `.flt` | ✅ | ✅ | ✅ | — | ✅ | ImageMagick, XnView, IrfanView, ffmpeg |
+| Bntx | `.bntx` | ✅ | ✅ | ✅ | ✅ | — | none |
 | Bob | `.bob` | ✅ | ✅ | — | — | — | XnView |
 | BodyPaint3D | `.b3d`, `.b2d` | ✅ | ✅ | — | — | — | XnView |
 | BoogieDownPaint | `.bdp` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | Botticelli | `.p4i` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | Bpg | `.bpg` | ✅ | ✅ | — | ✅ | — | none |
+| BRenderPix | `.pix` | ✅ | ✅ | ✅ | ✅ | — | none |
 | BrooktroutFax | `.brk`, `.301`, `.brt` | ✅ | ✅ | — | — | — | XnView |
 | BrotherFax | `.uni` | ✅ | ✅ | — | — | — | none |
+| Brunsli | `.brn` | ✅ | ✅ | ✅ | — | — | none |
 | Brus | `.brus` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | Bsave | `.bsv` | ✅ | ✅ | — | — | — | none |
 | Bsb | `.kap`, `.bsb` | ✅ | ✅ | — | — | — | none |
+| Bti | `.bti` | ✅ | ✅ | ✅ | — | — | none |
+| Btpc | `.btpc`, `.btp` | ✅ | ✅ | ✅ | — | — | none |
 | BugbiterApac | `.bgp` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | BugBitmap | `.bbm`, `.bug` | ✅ | ✅ | — | — | — | none |
 | ByLight | `.bif` | ✅ | ✅ | — | — | — | XnView, IrfanView, ffmpeg |
@@ -191,11 +200,12 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | C64Multi | `.ocp`, `.hires`, `.ami` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | Calamus | `.cpi`, `.crg` | ✅ | ✅ | — | — | — | none |
 | Cals | `.cal`, `.cals`, `.gp4`, `.mil` | ✅ | ✅ | — | — | — | ImageMagick, XnView |
-| CameraRaw | `.cr2`, `.nef`, `.arw`, `.orf`, `.ori`, `.rw2`, `.pef`, `.raf`, `.raw`, `.srw`, `.dcs`, `.dcr`, `.kdc`, `.srf`, `.sr2`, `.mos`, `.3fr`, `.mef`, `.nrw`, `.rwl`, `.erf`, `.iiq` | ✅ | ✅ | ✅ | — | — | ImageMagick, XnView, IrfanView, ffmpeg |
+| CameraRaw | `.cr2`, `.nef`, `.arw`, `.orf`, `.ori`, `.rw2`, `.pef`, `.ptx`, `.raf`, `.raw`, `.srw`, `.dcs`, `.dcr`, `.kdc`, `.srf`, `.sr2`, `.mos`, `.3fr`, `.mef`, `.nrw`, `.rwl`, `.erf`, `.iiq` | ✅ | ✅ | ✅ | ✅ | — | ImageMagick, XnView, IrfanView, ffmpeg |
 | CanonNavFax | `.can` | ✅ | ✅ | — | — | — | none |
 | Canvas | `.cvs` | ✅ | ✅ | — | — | — | none |
 | CanvasRaster | `.ful` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | CartesMichelin | `.big` | ✅ | ✅ | — | — | — | XnView |
+| CasioBay | `.bay` | ✅ | — | ✅ | — | — | — |
 | CasioQv | `.cam` | ✅ | ✅ | — | — | — | XnView, IrfanView, ffmpeg |
 | Ccitt | `.g3`, `.g4`, `.ccitt`, `.fax` | ✅ | ✅ | — | — | — | none |
 | Cdr | `.cdr` | ✅ | ✅ | — | — | — | none |
@@ -206,6 +216,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | Centauri | `.cnt`, `.cen` | ✅ | ✅ | — | — | — | none |
 | CentauriLogoEditor | `.cle` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | CfliDesigner | `.cfli` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
+| Cgbi | `.cgbi.png` | ✅ | ✅ | ✅ | — | — | none |
 | Cgm | `.cgm` | ✅ | ✅ | — | — | — | none |
 | ChampionsInterlace | `.cin` | ✅ | ✅ | — | — | — | none |
 | CharPad | `.ctm` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
@@ -232,6 +243,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | ColorStar | `.bil` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | ColorStarObject | `.obj` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | ColrObjectEditor | `.mur` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
+| CommandSimulationsIlbm | `.csilbm` | ✅ | ✅ | ✅ | — | — | none |
 | Commodore64Font | `.64c`, `.g` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | CommodoreGrafix | `.cgx` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | CommodorePet | `.pet` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
@@ -253,8 +265,10 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | CranachPaint | `.esm` | ✅ | ✅ | — | — | — | recoil2png, XnView, IrfanView |
 | Crd | `.crd` | ✅ | ✅ | — | — | — | XnView, IrfanView, ffmpeg |
 | CreateWithGarfield | `.cwg` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
+| Crunch | `.crn` | ✅ | ✅ | ✅ | ✅ | — | none |
 | Crw | `.crw` | ✅ | ✅ | — | — | — | none |
 | CsvImage | `.csv` | ✅ | ✅ | — | — | — | none |
+| Ctpk | `.ctpk` | ✅ | ✅ | ✅ | ✅ | — | none |
 | Cur | `.cur` | ✅ | ✅ | — | ✅ | ✅ | ImageMagick, XnView, IrfanView |
 | CutCreator | `.cut` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | DaisyDotFont | `.nlq` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
@@ -270,6 +284,8 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | Deluxe | `.dps`, `.dlx` | ✅ | ✅ | — | — | — | none |
 | DeskMatePaint | `.pnt` | ✅ | ✅ | ✅ | — | — | none |
 | DGraphCompressed | `.p3c` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
+| DiabloCel | `.cel` | ✅ | ✅ | — | ✅ | — | none |
+| DiabloCl2 | `.cl2` | ✅ | ✅ | — | ✅ | — | none |
 | Dicom | `.dcm`, `.dicom`, `.acr`, `.dic`, `.dc3` | ✅ | ✅ | — | — | — | ImageMagick, XnView |
 | DigiSpec | `.dgs` | ✅ | ✅ | — | — | — | none |
 | DigitalFx | `.tdim` | ✅ | ✅ | — | — | — | XnView |
@@ -286,11 +302,14 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | DoodleComp | `.jj` | ✅ | ✅ | — | — | — | recoil2png, XnView, IrfanView |
 | DoodlePacked | `.dpk` | ✅ | ✅ | — | — | — | none |
 | DoomFlat | `.flat` | ✅ | ✅ | — | — | — | none |
+| DoomPicture | `.lmp` | ✅ | ✅ | ✅ | — | — | none |
+| DoomWad | `.wad` | ✅ | ✅ | — | ✅ | — | none |
 | Dpx | `.dpx` | ✅ | ✅ | — | — | — | ImageMagick, XnView, ffmpeg |
 | Dragon | `.dgn` | ✅ | ✅ | — | — | — | none |
 | DrawIt | `.dit` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | Drazlace | `.dlp`, `.drl` | ✅ | ✅ | — | — | — | none |
 | DrazPaint | `.drz`, `.drp` | ✅ | ✅ | — | — | — | none |
+| DreamcastPvr | `.pvr` | ✅ | ✅ | — | — | — | none |
 | DrHalo | `.cut` | ✅ | ✅ | — | — | — | ImageMagick, XnView |
 | Dst | `.dst` | ✅ | ✅ | ✅ | — | — | pyembroidery |
 | DuneGraph | `.dg1`, `.dc1` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
@@ -299,6 +318,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | Dwg | `.dwg` | ✅ | ✅ | — | — | — | XnView |
 | Dxf | `.dxf` | ✅ | ✅ | — | — | — | none |
 | DxpImage | `.dxp` | ✅ | ✅ | ✅ | — | — | none |
+| EaSsh | `.ssh` | ✅ | ✅ | ✅ | ✅ | — | none |
 | EccHeader | `.ecc` | ✅ | ✅ | — | — | — | IrfanView |
 | EciGraphicEditor | `.eci`, `.ecp` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | EclipseTile | `.tile` | ✅ | ✅ | — | — | — | none |
@@ -332,6 +352,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | FalconFuckpaint | `.pi4`, `.pi7`, `.pi9` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | FalconPaint | `.fpn` | ✅ | ✅ | — | — | — | none |
 | FalconRes | `.frs` | ✅ | ✅ | — | — | — | none |
+| FalloutFrm | `.frm`, `.fr0`, `.fr1`, `.fr2`, `.fr3`, `.fr4`, `.fr5` | ✅ | ✅ | ✅ | ✅ | — | none |
 | Farbfeld | `.ff`, `.farbfeld` | ✅ | ✅ | — | — | — | ImageMagick |
 | FastgraphPixelRun | `.prf` | ✅ | ✅ | — | — | — | none |
 | FaxG3 | `.g3` | ✅ | ✅ | — | — | — | none |
@@ -363,6 +384,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | FremontFax | `.f96` | ✅ | ✅ | — | — | — | none |
 | Fsh | `.fsh` | ✅ | ✅ | — | — | — | none |
 | Fuckpaint | `.fp` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
+| Fuif | `.fuif` | ✅ | ✅ | ✅ | — | — | none |
 | FullscreenKit | `.kid` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | FunGraphicsMachine | `.fgs` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | FunnyPaint | `.fun` | ✅ | ✅ | ✅ | — | — | recoil2png |
@@ -376,6 +398,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | GammaFax | `.gmf` | ✅ | ✅ | — | — | — | none |
 | GbaTile | `.4bpp`, `.gba` | ✅ | ✅ | — | — | — | none |
 | Gbr | `.gbr` | ✅ | ✅ | — | — | — | XnView |
+| Gd | `.gd` | ✅ | ✅ | ✅ | — | — | none |
 | Gd2 | `.gd2` | ✅ | ✅ | — | — | — | none |
 | GedPicture | `.ged` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | GeGenesis | `.fre`, `.pd`, `.t1`, `.t2` | ✅ | ✅ | — | — | — | none |
@@ -388,8 +411,12 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | Gif | `.gif`, `.giff`, `.bpr` | ✅ | ✅ | — | ✅ | ✅ | ImageMagick, XnView, IrfanView, ffmpeg |
 | Gigacad | `.gcd` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | GigaPaint | `.gih`, `.gig`, `.rpo` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
+| Gim | `.gim` | ✅ | ✅ | ✅ | ✅ | — | none |
+| Gnf | `.gnf` | ✅ | ✅ | ✅ | ✅ | — | none |
 | GoDot4Bit | `.4bt`, `.4bit`, `.clp` | ✅ | ✅ | — | — | — | XnView |
+| GodotTexture | `.ctex`, `.stex` | ✅ | ✅ | ✅ | — | — | none |
 | GodPaint | `.gpn`, `.gdp`, `.god` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
+| Gpr | `.gpr` | ✅ | ✅ | ✅ | — | — | none |
 | Grafix | `.grx` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | Graph2Font | `.g2f` | ✅ | ✅ | — | — | — | recoil2png |
 | Graph2FontMch | `.mch` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
@@ -407,16 +434,23 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | GreatPaint | `.gpt` | ✅ | ✅ | — | — | — | none |
 | GrfBitmap | `.grf` | ✅ | ✅ | — | — | — | none |
 | Grs16 | `.g16` | ✅ | ✅ | — | — | — | none |
+| Gtf | `.gtf` | ✅ | ✅ | ✅ | ✅ | — | none |
+| Gtx | `.gtx` | ✅ | — | ✅ | ✅ | — | — |
 | GunPaint | `.gun`, `.ifl` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
+| Gvr | `.gvr` | ✅ | ✅ | — | — | — | none |
+| Gxt | `.gxt` | ✅ | ✅ | ✅ | ✅ | — | none |
 | HalfLifeMdl | `.mdltex` | ✅ | ✅ | — | — | — | none |
 | HalfLifeModel | `.mdl` | ✅ | ✅ | — | — | — | XnView |
+| HalfLifeSpr | `.spr` | ✅ | ✅ | ✅ | ✅ | — | none |
 | HandyScanner | `.hs2` | ✅ | ✅ | — | — | — | recoil2png |
 | HardColorMap | `.hcm` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | HardInterlace | `.hip` | ✅ | ✅ | — | — | — | none |
+| HasselbladFff | `.fff` | ✅ | — | ✅ | ✅ | — | — |
 | HayesJtfax | `.jtf` | ✅ | ✅ | — | — | — | none |
 | HcbEditor | `.hcb` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | Hdr | `.hdr`, `.hdri`, `.rgbe`, `.xyze`, `.rad` | ✅ | ✅ | — | — | — | ImageMagick, XnView, ffmpeg |
-| Heif | `.heic`, `.heif`, `.avci`, `.avcs` | ✅ | ✅ | ✅ | ✅ | — | ImageMagick, XnView, heif-dec, ffmpeg |
+| Heif | `.heic`, `.heif`, `.avci`, `.avcs`, `.heics`, `.heifs`, `.hej2` | ✅ | ✅ | ✅ | ✅ | — | ImageMagick, XnView, heif-dec, ffmpeg |
+| HereticM32 | `.m32` | ✅ | ✅ | — | — | — | none |
 | HereticM8 | `.m8` | ✅ | ✅ | — | — | — | XnView |
 | HfImage | `.hf` | ✅ | ✅ | — | — | — | none |
 | HiEddi | `.hed` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
@@ -500,10 +534,11 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | Jnx | `.jnx` | ✅ | ✅ | — | ✅ | — | ImageMagick |
 | JovianVi | `.vi` | ✅ | ✅ | — | — | — | XnView |
 | Jpeg | `.jpg`, `.jpeg`, `.jpe`, `.jfif`, `.jps`, `.thm`, `.j`, `.jif`, `.fsy`, `.mph`, `.ncy`, `.frm` | ✅ | ✅ | — | — | ✅ | ImageMagick, XnView, IrfanView, ffmpeg |
-| Jpeg2000 | `.jp2`, `.j2k`, `.j2c`, `.jpx`, `.jpc`, `.jpf`, `.jpt`, `.jpm` | ✅ | ✅ | — | — | — | ImageMagick, XnView, opj_decompress, ffmpeg |
+| Jpeg2000 | `.jp2`, `.j2k`, `.j2c`, `.jpx`, `.jpc`, `.jpf`, `.jpt`, `.jpm`, `.jph`, `.jhc` | ✅ | ✅ | — | — | — | ImageMagick, XnView, opj_decompress, ffmpeg |
 | JpegLs | `.jls` | ✅ | ✅ | — | — | — | none |
 | JpegXl | `.jxl` | ✅ | ✅ | — | ✅ | — | ImageMagick, XnView, IrfanView, djxl, ffmpeg |
 | JpegXr | `.jxr`, `.wdp`, `.hdp` | ✅ | ✅ | — | — | — | XnView |
+| JpegXt | `.jxt` | ✅ | ✅ | ✅ | — | — | none |
 | JupiterAce | `.jac`, `.ace` | ✅ | ✅ | — | — | — | none |
 | Kitty | `.kty`, `.kt4` | ✅ | ✅ | — | — | — | recoil2png |
 | Koala | `.koa`, `.koala`, `.kla` | ✅ | ✅ | — | — | — | recoil2png, XnView, IrfanView |
@@ -518,8 +553,10 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | LaserData | `.lda` | ✅ | ✅ | — | — | — | XnView |
 | LastWordFont | `.f80` | ✅ | ✅ | — | — | — | recoil2png |
 | LdPic | `.bbg` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
+| Lepton | `.lep` | ✅ | ✅ | ✅ | — | — | none |
 | LightWorkImage | `.lwi` | ✅ | ✅ | — | — | — | none |
 | LispMachineBitmap | `.lispm` | ✅ | ✅ | ✅ | — | — | none |
+| LithTechDtx | `.dtx` | ✅ | ✅ | ✅ | ✅ | — | none |
 | LogoPainter | `.lp3` | ✅ | ✅ | — | — | — | recoil2png |
 | LogoSys | `.sys`, `.logo` | ✅ | ✅ | — | — | — | none |
 | LotusManuscript | `.bit`, `.rle` | ✅ | ✅ | ✅ | — | — | none |
@@ -529,6 +566,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | LuraDocument | `.ldf` | ✅ | ✅ | ✅ | ✅ | — | none |
 | LuraWave | `.lwf` | ✅ | ✅ | ✅ | — | — | none |
 | LViewPro | `.lvp` | ✅ | ✅ | — | — | — | XnView, IrfanView, ffmpeg |
+| Lytro | `.lfp`, `.lfr` | ✅ | — | ✅ | ✅ | — | — |
 | MacPaint | `.mac`, `.macp`, `.pntg`, `.pnt`, `.paint`, `.mpnt` | ✅ | ✅ | — | — | — | recoil2png, ImageMagick, IrfanView |
 | MadDesigner | `.mbg` | ✅ | ✅ | — | — | — | recoil2png |
 | MadStudio | `.an4`, `.an2`, `.an5`, `.gr1`, `.gr2` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
@@ -568,6 +606,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | MonoMagic | `.mon` | ✅ | ✅ | — | — | — | recoil2png, XnView, IrfanView |
 | MonoStar | `.obj` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | MovieMakerBackground | `.bkg` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
+| Mpc | `.mpc` | ✅ | ✅ | — | ✅ | — | none |
 | Mpo | `.mpo` | ✅ | ✅ | — | ✅ | — | ImageMagick, XnView, IrfanView, ffmpeg |
 | Mrc | `.mrc`, `.map` | ✅ | ✅ | — | — | — | none |
 | Mrf | `.mrf` | ✅ | ✅ | — | — | — | XnView |
@@ -597,6 +636,9 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | MultiLaceEditor | `.mle` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | MultiPainter | `.mpt`, `.mlt64` | ✅ | ✅ | — | — | — | none |
 | MultiPalettePicture | `.mpp` | ✅ | ✅ | — | — | — | none |
+| Ncer | `.ncer` | ✅ | — | — | ✅ | — | — |
+| Ncgr | `.ncgr` | ✅ | ✅ | — | — | — | none |
+| Nclr | `.nclr` | ✅ | ✅ | — | — | — | none |
 | NcrImage | `.ncr` | ✅ | ✅ | — | — | — | XnView |
 | NdsTexture | `.nbfs`, `.nds` | ✅ | ✅ | — | — | — | none |
 | NeoBookCartoon | `.car` | ✅ | ✅ | — | — | — | XnView, IrfanView |
@@ -609,6 +651,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | NewsRoom | `.nsr`, `.ph`, `.bn` | ✅ | ✅ | — | — | — | XnView |
 | Nfo | `.nfo`, `.diz` | ✅ | ✅ | — | — | — | none |
 | Nhdr | `.nhdr` | ✅ | ✅ | — | — | — | none |
+| Nia | `.nia` | ✅ | ✅ | ✅ | ✅ | — | none |
 | Nie | `.nie` | ✅ | ✅ | — | — | — | none |
 | Nifti | `.nii` | ✅ | ✅ | — | — | — | none |
 | Nifti2 | `.nii` | ✅ | ✅ | — | — | — | none |
@@ -624,6 +667,8 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | NokiaPictureMessage | `.npm` | ✅ | ✅ | — | — | — | none |
 | NokiaStartupLogo | `.nsl` | ✅ | ✅ | ✅ | — | — | none |
 | Nrrd | `.nrrd`, `.nhdr` | ✅ | ✅ | — | — | — | none |
+| Nsbtx | `.nsbtx`, `.btx` | ✅ | ✅ | ✅ | ✅ | — | none |
+| Nscr | `.nscr` | ✅ | ✅ | — | — | — | none |
 | NufliEditor | `.nuf`, `.nup` | ✅ | ✅ | — | — | — | none |
 | OazFax | `.oaz`, `.xfx` | ✅ | ✅ | — | — | — | none |
 | OcpArtStudioWindow | `.win` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
@@ -669,6 +714,9 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | PetDraw | `.pdr` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | PetsciiBot | `.pbot` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | Pfm | `.pfm` | ✅ | ✅ | — | — | — | ImageMagick, XnView, ffmpeg |
+| Pfs | `.pfs` | ✅ | ✅ | — | ✅ | — | none |
+| Pgf | `.pgf` | ✅ | ✅ | ✅ | — | — | none |
+| PgmYuv | `.pgmyuv` | ✅ | ✅ | — | — | — | ffmpeg |
 | Pgx | `.pgx` | ✅ | ✅ | — | — | — | ImageMagick, ffmpeg |
 | Phm | `.phm` | ✅ | ✅ | — | — | — | ImageMagick, ffmpeg |
 | PhotoChrome | `.pcf`, `.phc` | ✅ | ✅ | — | — | — | none |
@@ -729,16 +777,20 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | Ptif | `.ptif`, `.ptiff` | ✅ | ✅ | — | — | — | ImageMagick, XnView, IrfanView, ffmpeg |
 | PublicPainter | `.cmp` | ✅ | ✅ | — | — | — | recoil2png |
 | Pvr | `.pvr` | ✅ | ✅ | — | — | — | none |
+| PvrLegacy | `.pvr` | ✅ | ✅ | ✅ | ✅ | — | none |
 | Pwc | `.pwc` | ✅ | ✅ | ✅ | — | — | none |
 | Q0 | `.q0` | ✅ | ✅ | — | — | — | none |
 | QdvImage | `.qdv` | ✅ | ✅ | ✅ | — | — | XnView |
 | Qoi | `.qoi` | ✅ | ✅ | — | — | — | ImageMagick, XnView, IrfanView, ffmpeg |
+| Qoir | `.qoir` | ✅ | ✅ | ✅ | — | — | none |
 | Qrt | `.qrt` | ✅ | ✅ | — | — | — | none |
 | Qtif | `.qtif`, `.qti` | ✅ | ✅ | — | — | — | none |
 | QuakeLmp | `.lmp` | ✅ | ✅ | — | — | — | none |
+| QuakeMip | `.mip` | ✅ | ✅ | — | — | — | none |
 | QuakeSpr | `.spr` | ✅ | ✅ | — | — | — | none |
 | QuantelVpb | `.vpb` | ✅ | ✅ | — | — | — | none |
 | QuantumPaint | `.pbx` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
+| QuickTake | `.qtk` | ✅ | — | ✅ | — | — | — |
 | RagD | `.rag`, `.ragc` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | RagePaint | `.rge` | ✅ | ✅ | — | — | — | none |
 | RainbowPainter | `.rp` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
@@ -800,6 +852,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | SoftwareAutomation | `.sag`, `.swa` | ✅ | ✅ | — | — | — | none |
 | SonyMavica | `.411` | ✅ | ✅ | — | — | — | none |
 | SonyPmp | `.pmp` | ✅ | ✅ | — | — | — | XnView, IrfanView, ffmpeg |
+| Source2Texture | `.vtex_c` | ✅ | — | ✅ | ✅ | — | — |
 | SpcPainter | `.spp`, `.spc2` | ✅ | ✅ | — | — | — | none |
 | SpeccyExtended | `.sxg` | ✅ | ✅ | — | — | — | none |
 | SpecScii | `.zxs` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
@@ -815,6 +868,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | SpritePad | `.spd` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | SriSun | `.ssi` | ✅ | ✅ | — | — | — | XnView |
 | Stad | `.pac` | ✅ | ✅ | — | — | — | recoil2png, XnView |
+| StarCraftGrp | `.grp` | ✅ | ✅ | ✅ | ✅ | — | none |
 | StarPainter | `.gr`, `.cs` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | StarPainterFont | `.zs` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | StelaRaw | `.hsi` | ✅ | ✅ | — | — | — | none |
@@ -839,6 +893,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | TaquartInterlace | `.tip` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | TechnicolorDream | `.lum` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | TeliFax | `.mh` | ✅ | ✅ | — | — | — | none |
+| Tex0 | `.tex0`, `.brtex` | ✅ | ✅ | ✅ | — | — | none |
 | TextureEditorMikey | `.txe` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | TextureMaker0 | `.tx0` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | Tg4 | `.tg4` | ✅ | ✅ | — | — | — | none |
@@ -856,6 +911,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | TiPicture | `.73i`, `.82i`, `.83i`, `.85i`, `.86i` | ✅ | ✅ | — | — | — | XnView |
 | TmSat | `.imi` | ✅ | ✅ | — | — | — | XnView |
 | TobiasRichterSlideshow | `.pci` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
+| Tpl | `.tpl` | ✅ | ✅ | ✅ | ✅ | — | none |
 | TriPaint | `.tpf` | ✅ | ✅ | — | — | — | none |
 | Trs80 | `.hr` | ✅ | ✅ | — | — | — | recoil2png |
 | TrsPix | `.pix` | ✅ | ✅ | — | — | — | none |
@@ -865,6 +921,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | TrzmielCompressed | `.cpr` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | TurboRascal | `.flf` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | TurboView | `.tvw`, `.tbv` | ✅ | ✅ | — | — | — | none |
+| Txd | `.txd` | ✅ | ✅ | ✅ | ✅ | — | none |
 | UfliEditor | `.ufl` | ✅ | ✅ | — | — | — | none |
 | Uhdr | `.uhdr` | ✅ | ✅ | — | — | — | none |
 | UifliEditor | `.uif` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
@@ -872,6 +929,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | UleadAlbumTemplate | `.pe4` | ✅ | ✅ | — | ✅ | — | XnView, ffmpeg |
 | UleadImageLibrary | `.pst` | ✅ | ✅ | — | ✅ | — | XnView, ffmpeg |
 | UtahRle | `.rle`, `.urt` | ✅ | ✅ | — | — | — | ImageMagick |
+| Utx | `.utx` | ✅ | ✅ | ✅ | ✅ | — | none |
 | UyvyRaw | `.uyvy`, `.qtl` | ✅ | ✅ | — | — | — | XnView |
 | VbxeSlideShow | `.dap` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | VdcBitmap | `.vbm`, `.bm` | ✅ | ✅ | — | — | — | recoil2png |
@@ -879,6 +937,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | VentaFax | `.vfx` | ✅ | ✅ | — | — | — | none |
 | VerticalHiresInterlace | `.vhi` | ✅ | ✅ | — | — | — | recoil2png |
 | VertiZontalInterlacing | `.vzi` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
+| VFlashPtx | `.ptx` | ✅ | ✅ | ✅ | — | — | none |
 | Vic20 | `.vic20`, `.prg` | ✅ | ✅ | — | — | — | none |
 | Vicar | `.vic`, `.vicar`, `.img` | ✅ | ✅ | — | — | — | none |
 | Vidcom64 | `.vid` | ✅ | ✅ | — | — | — | recoil2png, XnView, IrfanView |
@@ -900,6 +959,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | Wbmp | `.wbmp`, `.wbm`, `.wap` | ✅ | ✅ | — | — | — | ImageMagick, XnView, IrfanView, ffmpeg |
 | WebP | `.webp`, `.wep` | ✅ | ✅ | — | ✅ | ✅ | ImageMagick, XnView, IrfanView, dwebp, ffmpeg |
 | WebShots | `.wb1`, `.wbc`, `.wbp`, `.wbz` | ✅ | ✅ | — | — | — | none |
+| WestwoodShp | `.shp` | ✅ | ✅ | ✅ | ✅ | — | none |
 | WhyPic | `.ypc` | ✅ | ✅ | ✅ | — | — | none |
 | Wic | `.wic` | ✅ | ✅ | ✅ | — | — | none |
 | WigmoreArtist | `.wig` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
@@ -918,6 +978,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | XBin | `.xb`, `.xbin` | ✅ | ✅ | — | — | — | ffmpeg |
 | Xbm | `.xbm`, `.icon`, `.ico`, `.cbm`, `.x` | ✅ | ✅ | — | — | — | ImageMagick, XnView, IrfanView, ffmpeg |
 | XbmColor | `.xbm` | ✅ | ✅ | — | — | — | none |
+| XboxXpr | `.xpr` | ✅ | ✅ | ✅ | ✅ | — | none |
 | Xcf | `.xcf` | ✅ | ✅ | — | — | — | ImageMagick, XnView |
 | Xcursor | `.xcur`, `.cursor` | ✅ | ✅ | — | — | — | none |
 | XeroxDoodleBrush | `.brush` | ✅ | ✅ | ✅ | — | — | none |
@@ -926,6 +987,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | XionicsSmp | `.smp` | ✅ | ✅ | — | — | — | XnView |
 | Xld4 | `.q4` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | XlPaint | `.xlp` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
+| Xnb | `.xnb` | ✅ | ✅ | ✅ | ✅ | — | none |
 | Xpm | `.xpm`, `.picon` | ✅ | ✅ | — | — | — | ImageMagick, XnView, IrfanView, ffmpeg |
 | XvThumbnail | `.xv`, `.p7` | ✅ | ✅ | — | — | — | XnView |
 | Xwd | `.xwd`, `.x11` | ✅ | ✅ | — | — | — | ImageMagick, XnView, ffmpeg |
@@ -939,6 +1001,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | ZonerBrush | `.zbr` | ✅ | ✅ | — | — | — | XnView |
 | Zoom4 | `.zm4` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | Zoomatic | `.zom` | ✅ | ✅ | — | — | — | recoil2png |
+| Zpng | `.zpng` | ✅ | ✅ | ✅ | — | — | none |
 | ZsStaffKid98 | `.zim` | ✅ | ✅ | — | — | — | recoil2png |
 | Zx81 | `.zx81`, `.p81` | ✅ | ✅ | — | — | — | none |
 | ZxArtStudio | `.zas` | ✅ | ✅ | — | — | — | none |
@@ -987,7 +1050,7 @@ The optimizers live beside the package in the same repository ([`Optimizers/`](h
 | TGA | rewritten | 32/24/8-bit and palette layouts, RLE against raw | developer and extension areas | 3-byte candidates only when the alpha channel is fully opaque |
 | PCX | rewritten | 8-bit palette, 24-bit planar, 1-bit; RLE | none | — |
 | SGI | rewritten | RLE against verbatim rows, 8-bit against 16-bit only where the samples fit | none | image name is kept |
-| JPEG | marker segments rewritten, entropy-coded data untouched | Huffman table optimisation, progressive against baseline scan scripts, restart-interval choice | APPn/COM metadata on request (`--strip`) | never re-quantises; arithmetic-coded and lossless JPEG are passed through |
+| JPEG | marker segments rewritten, entropy-coded data untouched | Huffman table optimisation, progressive against baseline scan scripts, restart-interval choice | APPn/COM metadata on request (`--strip`) | never re-quantises; arithmetic-coded input is re-coded with Huffman tables when that is smaller; lossless JPEG is passed through |
 | WebP | chunks rewritten, VP8/VP8L payload untouched | RIFF layout with and without VP8X | EXIF/XMP/ICCP on request | alpha (`ALPH`) and animation (`ANIM`/`ANMF`) are carried through verbatim; the codec payload is never re-encoded |
 | ICO / CUR | directory rewritten, entries re-encoded | BMP against PNG storage per entry, bit depth per entry | none | one directory; the hotspot of a cursor is kept |
 | ANI | RIFF rewritten | per-frame cursor optimisation through the CUR optimizer | `INFO` list on request | frame timing and sequence chunks are kept |
@@ -1003,9 +1066,11 @@ For these formats `✅` means more than "the project can read what it wrote". A 
 | WebP | ✅ | ✅ | VP8 lossy decode is bit-exact with `dwebp -nofancy` and, with the libwebp fancy chroma upsampler now the default, matches `dwebp` within ±1; VP8L lossless is exact. Animated read/write emits `VP8X`/`ANIM`/`ANMF` with offsets, durations, blend and disposal, verified frame by frame. Writer: keyframe-only VP8, no multi-pass rate control; alpha written as an uncompressed `ALPH`. |
 | MNG | ✅ | ✅ | Writer is MNG-VLC: `MHDR`/`TERM` wire values, VLC layer/frame/play-time accounting and a truthful simplicity profile are asserted byte for byte. Full MNG-LC/MNG object buffers, loops, JNG and delta-PNG are not written and not claimed. |
 | JPEG XR | ✅ | ✅ | Reading is a managed conversion of Microsoft's jxrlib decoder (`Formats/JpegXr/JxrLib`, BSD-2-Clause), byte for byte with jxrlib over 486 files its encoder wrote: every one of the 66 codec pixel formats — grey, bilevel, RGB/BGR at 8 and 16 bits, half, float and fixed point, 555/565/101010, RGBE, CMYK, CMYKA and three to eight channels with and without alpha — lossy and lossless, planar and interleaved alpha, 4:2:0, 4:2:2 and 4:4:4, every overlap, spatial and frequency order, soft and hard tiles, both codec sub-versions, per-tile and per-macroblock quantisers, flexbit trimming and dropped subbands. Integer formats keep their depth in the raster, the rest come back as float; CMYK is shown as the light its inks leave, the n-channel formats as their first three channels, and every sample as the file states it stays in `SourceSamples`. One combination is refused, as jxrlib refuses it: an n-channel picture with interleaved alpha, which jxrlib's own encoder does not write readably either. Writing emits real `WMPHOTO` codestreams with standard WIC pixel-format GUIDs through the SharpAstro T.832 core — Gray8, RGB24, and RGBA32 with a planar alpha plane. |
-| JPEG 2000 | ✅ | ✅ | Both directions are settled against independent implementations. The reader decodes `opj_compress` codestreams sample for sample — measured over 90 lossless files covering 1–5 decomposition levels, 16/32/64 code-blocks, explicit precincts, tiles, all five progression orders, tile-part splitting, SOP/EPH, up to six quality layers, MCT on and off, vertically-causal contexts, segmentation symbols, a non-zero image origin, 8- and 16-bit samples. Irreversible 9/7 files cannot be bit-exact and land within 2 of 255 of OpenJPEG's own decode. The writer's output is accepted exactly by `opj_decompress`, ImageMagick and ffmpeg alike: 48 codestreams, 144 comparisons, zero differing samples. It writes one tile, one layer, reversible 5/3, LRCP; ROI, POC, packed packet headers and arithmetic bypass are refused rather than mis-decoded. |
-| HEIF / HEIC | ⚠️ | ✅ | Directly coded HEVC items decode through the shared managed H.265 decoder at 8, 10 and 12 bits and in every chroma format the standard defines — monochrome, 4:2:0, 4:2:2 and 4:4:4 — so what `libheif`/x265 and ImageMagick write now reads whatever they were asked for, `heif-enc -p chroma=444` and `heif-enc -L` included; the last of those is 4:4:4 whatever chroma was requested, because lossless coding cannot afford a colour transform. The three subsampled formats are three decoding processes rather than three plane sizes: 4:2:2 cuts each chrominance transform block into two stacked squares with a coded-block flag, a residual and an intra prediction each, the lower one predicting from the reconstructed upper one, and bends every intra direction through Table 8-4 because a half-width grid points an angle somewhere else; 4:4:4 gives chrominance the luminance block sizes, a prediction mode per prediction block rather than per coding unit, the mode-dependent coefficient scan at 8x8 and the reference smoothing that is otherwise luminance's alone; both take the quantiser bound of clause 8.6.1 in place of Table 8-10, and each has its own deblocking and sample-adaptive-offset grid and its own chrominance motion vectors. **Measured on the coded planes rather than on RGB**, because an RGB comparison compares two chroma upsamplers and two colour matrices as much as two decoders: 158 intra-coded streams — 137 written by x265 4.3 and 21 lifted out of libheif 1.23.3 HEICs — decoded sample for sample by ffmpeg 9.0.1 and by `dec265` from libde265 1.1.2, spanning every chroma format at 8, 10 and 12 bits, coding tree blocks of 16, 32 and 64, transform hierarchies four deep, transform skip, sign-data hiding off, default and custom scaling lists, wavefront entropy coding on and off, per-block quantiser deltas, cropped extents, both in-loop filters on and off, and lossless. **156 of the 158 agree with both oracles on every sample of every plane.** The two that do not are the two oracles disagreeing with each other rather than with this decoder: on one 4:2:2 file five chrominance samples out of 153,600 differ from ffmpeg, where libde265 and x265's own reconstruction of that same stream both agree with this decode byte for byte; on one 4:4:4 file with custom scaling lists libde265 differs where ffmpeg agrees, and clause 7.4.5 settles it — a 32x32 chrominance matrix is derived from the 16x16 matrix of the same component, not from the luminance matrix beside it. Inter prediction is exercised in the same way but belongs to the video package rather than to a still: nine predicted-frame streams, three per chroma format, agree with both oracles exactly. The writer builds the picture out of intra PCM coding units and is verified by decoders other than our own: `dec265` returns all 15 test pictures byte-identical, `heif-dec` and ImageMagick decode all 15 at the right size. The colour description is read rather than assumed: the item's `colr` nclx property states the range and the matrix, the sequence's video usability information states them where the item carries no such property, and the container wins where the two disagree. Over 15 libheif- and ImageMagick-written files spanning quality, depth, matrix and range that took the mean error against libheif's own decode from 2.6–3.4% down to 0.3–1.7%, and flat colour comes back exact or within one level on every matrix and range; what is left is libheif replicating the half-size chroma samples where this reader interpolates them onto the siting H.265 states — replicate them here too and the same 15 files land within one level everywhere. That gap is a property of the upsampler and not of the decode, and the chroma format says so: over 21 further libheif files read end to end and compared with libheif's own decode of them, the seven 4:4:4 ones agree to within a single level everywhere — neither side has anything to upsample — the seven 4:2:2 ones to within one level on smooth colour and 30 on a fractal, where only the horizontal axis is interpolated, and the seven 4:2:0 ones to within one level on smooth colour and 92 on the same fractal, where both axes are. Monochrome items decode too — libheif picks `chroma_format_idc` of zero for a greyscale or all-black picture, so it is not an exotic case — and land within one level of libheif over six greyscale files at 10 and 12 bits, lossy and lossless. The one disagreement there is libheif's: it writes monochrome luminance full-range whatever `--full_range_flag` said, so a file it tags studio swing is read here as it is tagged and comes out with more contrast than libheif gives it. It stays amber for one refusal, and it is a refusal for want of an oracle rather than of syntax: **samples deeper than twelve bits**. Those belong to the range-extension profiles — Main 4:4:4 16 Intra and its high-throughput sibling — and nothing to hand will write one: x265 builds eight, ten and twelve bits and nothing beyond, and libheif encodes HEVC through x265. Writing a decoding process with nothing to check it against is the one thing this table does not accept as evidence, so the depth is refused by name instead. Everything else the range and screen-content extensions add — the nine coding-tool flags, cross-component prediction, per-unit chroma quantiser offset lists, scaled sample-adaptive offsets, palette mode, intra block copy — and separately coded colour planes stay refused by name as well; no encoder that writes HEIF emits any of them. |
-| AVIF | ✅ | ✅ | The reader is a managed AV1 key-frame decoder whose default CDF, scan, quantiser, quantiser-matrix and context tables are transcribed value for value from libaom `v3.15.0`, named file by file in [`THIRD_PARTY_NOTICES.md`](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/THIRD_PARTY_NOTICES.md) — a re-derived probability table is simply a wrong one. Scope: 8, 10 and 12 bits, monochrome and 4:2:0, 4:2:2 and 4:4:4, every in-loop filter (deblocking, CDEF, Wiener and self-guided restoration), per-superblock delta-Q and multiple tiles. Measured against dav1d 1.5.4 sample for sample over 95 files written by `avifenc`/libaom 3.15.0, ImageMagick/libheif, ffmpeg/libaom and SVT-AV1: **zero differing samples on every plane of every file**, nothing excluded. Weighted towards 8-bit, though — 10-bit is five files and 12-bit is one, so those two paths are exercised rather than swept, and alpha sits outside that sweep (checked separately against `avifdec`, the alpha channel byte for byte). Note the decoder works at the file's own depth but hands out 8-bit RGB, so a 10- or 12-bit file is narrowed on the way out. The writer emits a lossless 4:4:4 key frame with the identity matrix, and `avifdec`, ffmpeg and ImageMagick each decode it byte-identically to the input across 20 pictures from 1x1 to 4200x200, the last of which is wide enough to force two tiles. Scope is still pictures: inter prediction, film grain, super-resolution, scalability, palette blocks, intra block copy and segmentation are refused by name rather than approximated, and the writer makes no rate decisions — it is lossless or nothing, and does not write alpha. Of those, palette is the one to expect in practice rather than an exotic corner: libaom picks it for flat graphics, and a two-colour checkerboard is refused at every depth and chroma layout. |
+| JPEG (arithmetic and lossless) | ✅ | ✅ | Arithmetic-coded JPEG (SOF9 sequential, SOF10 progressive) is read and written: `JpegFile.Process` reports the coding process and the writer keeps it; libjpeg-turbo's `jpegtran -arithmetic` output is reproduced byte for byte for sequential files and every file decodes in `djpeg` identically. Refused by name: lossless arithmetic (SOF11) and hierarchical frames (SOF5–7, SOF13–15). Lossless JPEG (SOF3, process 14) is read and written for one (grey) and three (RGB) components at 2–16 bits, predictors 1–7, point transform and restart intervals; more than 8 bits come back as Gray16/Rgb48 and `JpegFile.FromRawImageLossless` writes them. Every file decodes sample for sample like libjpeg-turbo's `djpeg` (cjpeg -lossless, FFmpeg ljpeg, nine DICOM lossless codestreams). Refused by name: lossless YCbCr (libjpeg-turbo refuses the conversion too), two or four or more components, arithmetic lossless (SOF11), hierarchical (SOF7), and coefficient transcoding of a lossless file. |
+| TIFF compressions | ✅ | ✅ | On top of none, PackBits, LZW and DEFLATE, TIFF reads and writes ZSTD, LZMA, JBIG, WebP (written lossless), JPEG XL (50002 and 52546 read, 50002 written), JPEG 2000 (34712, plus Aperio 33003/33005 read; 34712 written), LERC (raw, deflate and zstd read; written raw with `LercParameters`), SGILOG and PixarLog, checked with libtiff's `tiffcp` and tifffile/imagecodecs both ways. SGILOG decodes to linear float (LogL as GrayF32, LogLuv as RgbF32 through libtiff's CCIR-709 XYZ→RGB matrix); SGILOG24 (compression 34677) is read only, the writer emits SGILOG (34676). PixarLog 8-bit round-trips exactly; 16-bit and float are lossy by design (within the log step). The JBIG codec, also behind the standalone `.jbg` entry, now follows T.82 and interoperates with jbigkit's `pbmtojbg`/`jbgtopbm` both ways for a single plane at a single resolution; D>0 and multiple bit planes are refused. LERC v6 noData remapping is unverified (no producer). |
+| JPEG 2000 | ✅ | ✅ | Both directions are settled against independent implementations. The reader decodes `opj_compress` codestreams sample for sample — measured over 90 lossless files covering 1–5 decomposition levels, 16/32/64 code-blocks, explicit precincts, tiles, all five progression orders, tile-part splitting, SOP/EPH, up to six quality layers, MCT on and off, vertically-causal contexts, segmentation symbols, a non-zero image origin, 8- and 16-bit samples. Irreversible 9/7 files cannot be bit-exact and land within 2 of 255 of OpenJPEG's own decode. The writer's output is accepted exactly by `opj_decompress`, ImageMagick and ffmpeg alike: 48 codestreams, 144 comparisons, zero differing samples. It writes one tile, one layer, reversible 5/3, LRCP; ROI, POC, packed packet headers and arithmetic bypass are refused rather than mis-decoded. HTJ2K (T.814) code-blocks decode — cleanup, significance propagation and magnitude refinement, converted from OpenJPH — checked against `ojph_expand` over OpenJPH's 70-file conformance set (reversible 8-bit exact, irreversible within 2, 16-bit within 1, one 129-level file refused by name); the writer can code every block with a single HT cleanup pass (`Jpeg2000File.HighThroughput`, CAP marker, `jph ` brand), read back exactly by `ojph_expand` and `opj_decompress`. HTMIXED and multi-layer HT code-blocks are refused by name. |
+| HEIF / HEIC | ⚠️ | ✅ | Directly coded HEVC items decode through the shared managed H.265 decoder at 8, 10 and 12 bits and in every chroma format the standard defines — monochrome, 4:2:0, 4:2:2 and 4:4:4 — so what `libheif`/x265 and ImageMagick write now reads whatever they were asked for, `heif-enc -p chroma=444` and `heif-enc -L` included; the last of those is 4:4:4 whatever chroma was requested, because lossless coding cannot afford a colour transform. The three subsampled formats are three decoding processes rather than three plane sizes: 4:2:2 cuts each chrominance transform block into two stacked squares with a coded-block flag, a residual and an intra prediction each, the lower one predicting from the reconstructed upper one, and bends every intra direction through Table 8-4 because a half-width grid points an angle somewhere else; 4:4:4 gives chrominance the luminance block sizes, a prediction mode per prediction block rather than per coding unit, the mode-dependent coefficient scan at 8x8 and the reference smoothing that is otherwise luminance's alone; both take the quantiser bound of clause 8.6.1 in place of Table 8-10, and each has its own deblocking and sample-adaptive-offset grid and its own chrominance motion vectors. **Measured on the coded planes rather than on RGB**, because an RGB comparison compares two chroma upsamplers and two colour matrices as much as two decoders: 158 intra-coded streams — 137 written by x265 4.3 and 21 lifted out of libheif 1.23.3 HEICs — decoded sample for sample by ffmpeg 9.0.1 and by `dec265` from libde265 1.1.2, spanning every chroma format at 8, 10 and 12 bits, coding tree blocks of 16, 32 and 64, transform hierarchies four deep, transform skip, sign-data hiding off, default and custom scaling lists, wavefront entropy coding on and off, per-block quantiser deltas, cropped extents, both in-loop filters on and off, and lossless. **156 of the 158 agree with both oracles on every sample of every plane.** The two that do not are the two oracles disagreeing with each other rather than with this decoder: on one 4:2:2 file five chrominance samples out of 153,600 differ from ffmpeg, where libde265 and x265's own reconstruction of that same stream both agree with this decode byte for byte; on one 4:4:4 file with custom scaling lists libde265 differs where ffmpeg agrees, and clause 7.4.5 settles it — a 32x32 chrominance matrix is derived from the 16x16 matrix of the same component, not from the luminance matrix beside it. Inter prediction is exercised in the same way but belongs to the video package rather than to a still: nine predicted-frame streams, three per chroma format, agree with both oracles exactly. The writer builds the picture out of intra PCM coding units and is verified by decoders other than our own: `dec265` returns all 15 test pictures byte-identical, `heif-dec` and ImageMagick decode all 15 at the right size. The colour description is read rather than assumed: the item's `colr` nclx property states the range and the matrix, the sequence's video usability information states them where the item carries no such property, and the container wins where the two disagree. Over 15 libheif- and ImageMagick-written files spanning quality, depth, matrix and range that took the mean error against libheif's own decode from 2.6–3.4% down to 0.3–1.7%, and flat colour comes back exact or within one level on every matrix and range; what is left is libheif replicating the half-size chroma samples where this reader interpolates them onto the siting H.265 states — replicate them here too and the same 15 files land within one level everywhere. That gap is a property of the upsampler and not of the decode, and the chroma format says so: over 21 further libheif files read end to end and compared with libheif's own decode of them, the seven 4:4:4 ones agree to within a single level everywhere — neither side has anything to upsample — the seven 4:2:2 ones to within one level on smooth colour and 30 on a fractal, where only the horizontal axis is interpolated, and the seven 4:2:0 ones to within one level on smooth colour and 92 on the same fractal, where both axes are. Monochrome items decode too — libheif picks `chroma_format_idc` of zero for a greyscale or all-black picture, so it is not an exotic case — and land within one level of libheif over six greyscale files at 10 and 12 bits, lossy and lossless. The one disagreement there is libheif's: it writes monochrome luminance full-range whatever `--full_range_flag` said, so a file it tags studio swing is read here as it is tagged and comes out with more contrast than libheif gives it. It stays amber for one refusal, and it is a refusal for want of an oracle rather than of syntax: **samples deeper than twelve bits**. Those belong to the range-extension profiles — Main 4:4:4 16 Intra and its high-throughput sibling — and nothing to hand will write one: x265 builds eight, ten and twelve bits and nothing beyond, and libheif encodes HEVC through x265. Writing a decoding process with nothing to check it against is the one thing this table does not accept as evidence, so the depth is refused by name instead. Everything else the range and screen-content extensions add — the nine coding-tool flags, cross-component prediction, per-unit chroma quantiser offset lists, scaled sample-adaptive offsets, palette mode, intra block copy — and separately coded colour planes stay refused by name as well; no encoder that writes HEIF emits any of them. Uncompressed items (ISO/IEC 23001-17 `unci`) decode in every interleave libheif writes — component, pixel, mixed, row, tile-component — tiled, aligned, 1–16-bit, 4:4:4/4:2:2/4:2:0, with cmpC/icef generic compression (deflate, zlib, Brotli): 77 of libheif's 85 test files byte-exact against `heif-dec`, the other 8 within 1–2 levels (ImageMagick's depth rounding of the reference). Blocks, multi-Y, signed/float/complex components are refused by name. The writer emits 8-bit RGB component-interleaved `unci`, read back by `heif-dec`. JPEG 2000 items (`j2k1`, brand `j2ki`, `j2kH`) decode through the package's JPEG 2000 decoder, HTJ2K code-blocks included: libheif/OpenJPEG lossless and libheif/OpenJPH HTJ2K lossless files return the source exactly, lossy ones within 2 levels of libheif. `pclr` palettes are refused by name. Components follow libheif's convention (Y/Cb/Cr through the item's nclx; G/B/R under the identity matrix of lossless files). The writer emits a lossless 5/3 G/B/R codestream item with `colr` nclx identity, as `heif-enc --jpeg2000 -L` does, which `heif-dec` reads back exactly. Image sequences (ISO/IEC 23008-12 clause 7, `msf1`) decode their first `pict` track — HEVC through the shared H.265 stream decoder with inter prediction, AVC through the H.264 stream decoder now shared with the video package — into `HeifFile.Frames` with durations; those frames are the file's pages. libheif/x265 and x264 sequences land within 3 levels of ffmpeg's decode, the lossless one exactly; colour comes from the sample entry `colr`, else the stream's VUI. Alpha tracks are not applied. The writer emits an `hvc1` track of PCM IDR pictures (no inter coding: this package has no HEVC motion encoder), which ffmpeg and `heif-dec -S` read (both agree within 4 levels; neither applies the sample-entry `clap`, so odd sizes show padded to even). |
+| AVIF | ✅ | ✅ | The reader is a managed AV1 key-frame decoder whose default CDF, scan, quantiser, quantiser-matrix and context tables are transcribed value for value from libaom `v3.15.0`, named file by file in [`THIRD_PARTY_NOTICES.md`](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/THIRD_PARTY_NOTICES.md) — a re-derived probability table is simply a wrong one. Scope: 8, 10 and 12 bits, monochrome and 4:2:0, 4:2:2 and 4:4:4, every in-loop filter (deblocking, CDEF, Wiener and self-guided restoration), per-superblock delta-Q and multiple tiles. Measured against dav1d 1.5.4 sample for sample over 95 files written by `avifenc`/libaom 3.15.0, ImageMagick/libheif, ffmpeg/libaom and SVT-AV1: **zero differing samples on every plane of every file**, nothing excluded. Weighted towards 8-bit, though — 10-bit is five files and 12-bit is one, so those two paths are exercised rather than swept, and alpha sits outside that sweep (checked separately against `avifdec`, the alpha channel byte for byte). Note the decoder works at the file's own depth but hands out 8-bit RGB, so a 10- or 12-bit file is narrowed on the way out. The writer emits a lossless 4:4:4 key frame with the identity matrix, and `avifdec`, ffmpeg and ImageMagick each decode it byte-identically to the input across 20 pictures from 1x1 to 4200x200, the last of which is wide enough to force two tiles. Scope is still pictures: inter prediction, film grain, super-resolution, scalability, palette blocks, intra block copy and segmentation are refused by name rather than approximated, and the writer makes no rate decisions — it is lossless or nothing, and does not write alpha. Of those, palette is the one to expect in practice rather than an exotic corner: libaom picks it for flat graphics, and a two-colour checkerboard is refused at every depth and chroma layout. Image sequences (`avis`) read when every frame is intra-coded (libaom `--keyframe 1` / intra-only GOPs) — exact against ffmpeg/dav1d — and are written as all-key-frame lossless sequences; inter-predicted sequences show their still item and name why the frames are missing. |
 | BPG | ✅ | ✅ | A BPG picture is an HEVC intra frame in a small wrapper, and the wrapper is the easy half: the file carries no video or sequence parameter set at all, so a decoder rebuilds those from four bytes of BPG's own header plus the fixed choices the specification makes for it. The writer therefore had to code the picture to those choices rather than to any it would otherwise prefer — minimum coding block the same 32 by 32 as the tree block, because a decoder derives the coded picture size from the minimum and nothing else, which also swaps the `split_cu_flag` in front of `pcm_flag` for a `part_mode`. What it writes is 8-bit 4:4:4 in BPG's RGB colour space, which is the absence of a colour matrix: G, B and R in the three planes, coded entirely from intra PCM coding units and so lossless. The check is Fabrice Bellard's own `bpgdec` 0.9.8, reading a file nothing of ours touched afterwards: **39 pictures, zero differing samples on all 39** — 1x1 to 320x240, on and off the tree-block grid (1x64, 64x1, 31x31, 33x17, 129x3, 200x137), plasma and pure noise, all-black and all-white, from Rgb24, Rgba32, Bgra32 and Gray8 sources. Reading goes through the package's full H.265 decoder: the sequence parameter set a BPG file omits is rebuilt from its header and the specification's fixed choices, the alpha stream (layer one) is split out and decoded beside the colour, animations decode frame by frame with their P pictures and per-frame durations, and the colour is converted with libbpg's own chroma filters and integer matrices. Against libbpg 0.9.8's decode of every frame, all 80 files of a `bpgenc` corpus match byte for byte — 4:2:0, 4:2:2, 4:4:4 and grey, BT.601, BT.709, BT.2020, YCgCo and RGB, limited range, 8, 10 and 12 bits, alpha straight and premultiplied, lossless and lossy, still and animated. The 4:4:4 and lossless ones are coded with the H.265 range extension tools `bpgenc` turns on for them, cross-component prediction and implicit RDPCM, which the shared decoder implements. The writer authors one profile and refuses the rest by name: deeper bit depths, 4:2:0 and 4:2:2, the YCbCr and YCgCo colour spaces, limited range, alpha, CMYK, animation, and the Exif/ICC/XMP/thumbnail extension tags. A single grey plane is refused for a reason that is not ours — `libbpg`'s own `hls_pcm_sample` writes a coding unit's chroma blocks unconditionally and faults on a frame that has none, so a monochrome PCM picture is one the reference decoder cannot read, and a picture with no colour in it is written as three equal planes instead. |
 
 | JPEG XL | ✅ | ✅ | The reader covers still pictures and animations alike: modular and VarDCT, splines, patches, noise, multi-frame composition, 16-bit samples and embedded ICC profiles, all measured against libjxl — 104 corpus files and 31 fixtures, the 8-bit ones within one level of `djxl`'s dithered output and the 16-bit ones byte-identical. An animation comes back as every moment it is shown at rather than only the first, and a lossy animation now among them: composing VarDCT frames does not happen in XYB, as this project long assumed, but after the colour transform — libjxl's own blending stage refuses a background still in XYB by name — so a lossy frame is carried to the colour the picture is stated in and composed there, where a modular frame's samples already are. Measured over 194 animations `cjxl` 0.12.0 wrote at its own defaults, colour and grey, with and without alpha, one group and several, frames covering the whole picture and frames covering only what moved: 168 read whole, and every one of their 612 moments is within 0.06 of an eight-bit level of libjxl's own float decode. The writer emits a real ISO/IEC 18181-1 codestream: modular, lossless, 8- and 16-bit, grey/grey+alpha/RGB/RGBA, in one group where the picture fits one and in as many as it takes otherwise, so there is no size it refuses. `djxl` decodes it sample for sample — 22 curated files and 500 randomised ones, plus 41 sizes from 1x1 to 8192x8192 chosen to straddle group boundaries in both directions at every channel count and depth, zero differing samples. The 26 that did not read were one thing — a lossy frame larger than a group carrying an alpha plane, whose pieces of that plane are coded group by group — and they read now, the plane sample for sample what `djxl` decodes; the edge-preserving filter runs as libjxl runs it. |
@@ -1095,7 +1160,7 @@ This list used to be far longer, and the entries that left it did so by argument
 
 ### Registered but read-only
 
-These 3 entries read but have no writer; each is a decision, not an oversight. **Holders of other files rather than pictures of their own**: Ipg — a tileset carries whole files of other formats, so writing one means deciding what belongs in a collection rather than serialising a picture. **Deliberately not written** because there is no structure to write one back into: EmbeddedDibPreview, a heuristic search for a DIB preview inside drawing and project containers whose layout is not documented here. **Not written** because the codestream had to be recovered from files alone: MrSid — its row reads the header, the metadata database and the georeferencing for every generation, and decodes the pixels of 8-bit MG2 files of one or three bands (MG2 decodes exact except for ±1 at rounding ties on ≤0.0095% of samples) and of four (CMYK, converted to RGB), of 8-bit MG3 files of one or three bands and of 8-bit MG4 files in their two known band layouts (R, G, B, near infrared and alpha; colour and alpha), as RGBA with the near-infrared band dropped, the first layout at 16 bits too; other band layouts are refused by name. The wavelet codestream is unpublished, the only decoder is licensed on terms that forbid recovering it, and the only encoder is Extensis' commercial GeoExpress.
+These 10 entries read but have no writer; each is a decision, not an oversight. **Camera capture data**: HasselbladFff — read-only by design (#599). Reads 16-bit CFA strips, the pair-packed Hasselblad lossless JPEG derivative, independent raw directories and stored shots, and Ixpress CFA/RGB payloads. Refused by name: unsupported compression, planar samples, non-Bayer CFA and unsupported JPEG point transforms or restarts; maximum 120 million stored samples per capture. Proprietary maker-note calibration, Hasselblad full-resolution composite layout and real multi-shot interoperability remain unverified. [Format specification and sources](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/HasselbladFff/SPEC.md). QuickTake — reads the 100 predictive and 150 Kodak RADC sensor mosaics at 320×240 and 640×480. QTK authoring is out of scope; the separately transferred camera thumbnail has no established embedded-file layout. See the [reader contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/QuickTake/SPEC.md) for provenance and oracle setup. CasioBay — headerless camera sensor captures are read from exact byte counts; writing is outside the format scope and cannot claim to reproduce an authentic capture from arbitrary pixels. Lytro — reads F01 and Illum light-field packages: the raw 12-bit/10-bit sensor frame, embedded JPEG/PNG previews and Desktop depth tables, with the JSON metadata kept verbatim; writing is out of the issue's scope, and an arbitrary picture cannot be turned into an authentic light-field capture. H.264 focal stacks are refused by name. [Format specification and sources](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/Lytro/SPEC.md). **Console textures held in GPU memory layout**: Gtx — a Wii U GX2 texture file is read surface by surface, slice by slice and mip by mip through the shared GX2 tiling; writing one needs BC encoders and a choice of tile mode and swizzle the console accepts, which the issue leaves out of scope. Ncer — a Nintendo DS cell bank is drawn cell by cell over the NCGR and NCLR beside it; writing one means packing a picture into hardware sprites, a layout choice no oracle here covers. [Format specification and sources](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/Nitro2D/SPEC.md). Source2Texture — Valve's compiled `.vtex_c` resources are read (every VTEX format ValveResourceFormat decodes except A8, including LZ4- or Zstandard-compressed levels and embedded PNG, JPEG and WEBP levels); they come out of Valve's resource compiler with engine metadata a plain picture does not carry, so nothing would consume a hand-written one. [Format specification and sources](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/Source2Texture/SPEC.md). **Holders of other files rather than pictures of their own**: Ipg — a tileset carries whole files of other formats, so writing one means deciding what belongs in a collection rather than serialising a picture. **Deliberately not written** because there is no structure to write one back into: EmbeddedDibPreview, a heuristic search for a DIB preview inside drawing and project containers whose layout is not documented here. **Not written** because the codestream had to be recovered from files alone: MrSid — its row reads the header, the metadata database and the georeferencing for every generation, and decodes the pixels of 8-bit MG2 files of one or three bands (MG2 decodes exact except for ±1 at rounding ties on ≤0.0095% of samples) and of four (CMYK, converted to RGB), of 8-bit MG3 files of one or three bands and of 8-bit MG4 files in their two known band layouts (R, G, B, near infrared and alpha; colour and alpha), as RGBA with the near-infrared band dropped, the first layout at 16 bits too; other band layouts are refused by name. The wavelet codestream is unpublished, the only decoder is licensed on terms that forbid recovering it, and the only encoder is Extensis' commercial GeoExpress.
 
 ## 🚀 Quick start
 
@@ -1463,6 +1528,8 @@ The package includes CCITT Group 3/4 primitives plus numerous fax-container vari
 | Format | Coverage note | Reference |
 | --- | --- | --- |
 | Adobe DNG | strips/tiles, uncompressed, lossless and lossy JPEG, Deflate (integer and float predictors), JPEG XL; CFA and LinearRaw; OpcodeList1-3; raw writer | [DNG specification](https://helpx.adobe.com/camera-raw/digital-negative.html) |
+| [ARRIRAW](https://www.arri.com/en/learn/camera-systems/pre-postproduction/file-formats-data-handling/arriraw) | legacy version-3 `.ari`, exact 12-bit GRBG CFA codes; header, white balance, EI, matrix and optional LUT preserved on file-model copies; writer accepts native CFA or creates a lossy synthetic mosaic from RGB. Viewer uses neutral CFA development; not calibrated ARRI rendering. HDE/ARX and MXF remain in the video package. Non-word-aligned rasters and other legacy data spaces/versions are refused. No independent writer oracle has yet been run. | [SMPTE RDD 30:2014](https://pub.smpte.org/pub/rdd30/rdd30-2014.pdf), [specification and tests](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/Arriraw/SPEC.md) |
+| Casio BAY | 21 LibRaw headerless size-table layouts; byte, packed 10/12-bit and shifted 16-bit words; full mosaic and active RGB development; no writer; synthetic vectors, real captures unverified | [Casio raw format notes](https://www.inweb.ch/foto/rawformat.html) / [LibRaw size table](https://github.com/LibRaw/LibRaw/blob/master/src/metadata/identify.cpp) / [layout specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/CasioBay/SPEC.md) |
 | Canon CR2 | lossless-JPEG/slice-oriented paths | [CR2 background](https://en.wikipedia.org/wiki/Raw_image_format#Canon) |
 | Canon CR3 | HEIF/ISOBMFF-derived subset | [CR3 background](https://en.wikipedia.org/wiki/Raw_image_format#Canon) |
 | Nikon NEF | manufacturer RAW paths including compressed variants | [NEF background](https://en.wikipedia.org/wiki/Raw_image_format#Nikon) |
@@ -1470,6 +1537,7 @@ The package includes CCITT Group 3/4 primitives plus numerous fax-container vari
 | Fujifilm RAF | compressed lossless/lossy X-Trans and Bayer, packed, unpacked, SuperCCD | [RAF background](https://en.wikipedia.org/wiki/Raw_image_format#Fujifilm) |
 | Olympus ORF/ORI | compressed 12/14-bit, packed and unpacked sensor data | [ORF background](https://en.wikipedia.org/wiki/Raw_image_format#Olympus) |
 | Panasonic RW2 / Leica RWL | RawFormat 1-8 and older packed/unpacked .RAW | [RW2 background](https://en.wikipedia.org/wiki/Raw_image_format#Panasonic) |
+| Pentax PEF / PTX | compression 65535, legacy and MakerNote Huffman tables, 12/14-bit CFA, four pixel-shift exposures; sensor read only | [RawSpeed PEF decoder](https://github.com/darktable-org/rawspeed/blob/develop/src/librawspeed/decoders/PefDecoder.cpp) |
 
 ### Other notable formats
 
@@ -1480,6 +1548,7 @@ The long tail also includes TGA/Targa, PCX, SGI/Iris, Sun Raster, X PixMap (XPM)
 - Registry generation is compile-time and typed; adding a format that implements the static contracts extends the generated enum/registration without runtime reflection.
 - Custom signature matchers may return `true`, `false`, or `null` when a header is insufficient; fixed magic signatures run through the generated priority table.
 - A format's MIME aliases are explicit metadata, not guesses derived from extensions.
+- Some entries cannot be told apart by content and open by extension only: PGMYUV is a binary PGM whose height is one and a half times the picture's, so Netpbm owns every `P5` header and a `.pgmyuv` file is read as PGMYUV by its name. MPC keeps its pixels in a `.cache` companion next to the `.mpc` header, so a header read from a span alone is refused. CgBI is the opposite case: it is detected by content (the `CgBI` chunk at offset 12) whatever the file is called, and `.png` stays PNG's.
 - A registered reader is not evidence for a writer; `SupportsWrite` is derived from the actual conversion delegate.
 - Writers should be validated against a specification, external implementation, or other independent evidence. Two project methods agreeing only with each other is not treated as sufficient conformance evidence.
 - Exact fast-moving counts belong to the generated registry/build rather than repeated prose.
@@ -1488,7 +1557,7 @@ The long tail also includes TGA/Targa, PCX, SGI/Iris, Sun Raster, X PixMap (XPM)
 
 <!-- API:BEGIN generated by Hawkynt/RepositoryTemplate/package-readme — edit the XML docs in source, not here -->
 
-Every public and protected member of all 3520 types, generated from the built assembly and its XML documentation, is in [REFERENCE.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/REFERENCE.md).
+Every public and protected member of all 3780 types, generated from the built assembly and its XML documentation, is in [REFERENCE.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/REFERENCE.md).
 
 <!-- API:END -->
 
@@ -1607,7 +1676,7 @@ That left one picture nearly exact and the rest not, and the difference between 
 
 Reading the share per tile, as the frame states it: a 200x150 plasma from 317 differing pixels of 30,000 to 128, a 64x64 plasma from 43.6 of 4,096 to 11.2, a 100x100 with an alpha plane from 104 of 10,000 to 27, a 400x300 from 1,026 of 120,000 to 800, a 192x192 with its worst pixel down from 69 levels to 23. The grey picture does not move at all, and neither do the flat or the gradient ones. Across everything measured here the total falls by another quarter.
 
-What is left is a shorter list than it was. The edge-preserving filter now runs — libjxl's three passes, the twelve-tap first one and the two four-tap ones, each block's strength taken from its quantisation step and stated sharpness — and across 56 `cjxl` 0.13 pictures at every filter strength from none to three, with and without the smoothing filter and one to six groups in size, every sample lands within one level of `djxl`'s float decode, the 759 that differ by one all sitting within a fiftieth of a level of a rounding boundary. Which histogram set a group was coded with is stated in a field whose width is the log of how many sets the frame declares, and every file measured here — up to a 1,024x768 one in twelve groups — declares exactly one, so the field is zero bits wide and reading it could not be told apart from not reading it; it is left alone rather than written blind. A frame whose token stream did not return the arithmetic decoder to its initial state, or whose blocks did not each run to the end, is refused; those catch a reader that has lost the bitstream, though not on their own one that has followed it and rebuilt the picture wrongly, so they back up conformance rather than substituting for it. **JPEG XR** decodes every pixel format and coding option through a conversion of jxrlib's decoder, byte for byte with jxrlib, and refuses only what jxrlib refuses: an n-channel picture with interleaved alpha. Its writer covers Gray8, RGB24 and RGBA32. Camera RAW decodes the sensor data of DNG (uncompressed, lossless JPEG, lossy JPEG, Deflate with integer and floating-point predictors, JPEG XL; strips or tiles; colour-filter or LinearRaw; with its opcode lists), Fujifilm RAF (compressed lossless and lossy, X-Trans and Bayer, packed and unpacked, SuperCCD), Olympus/OM System ORF and ORI (compressed 12 and 14-bit, packed, unpacked) and Panasonic RW2, Leica RWL and Panasonic .RAW (RawFormat 1 to 8 and the older packed and unpacked layouts), each sample for sample against LibRaw; Canon CR2, Nikon NEF and Sony ARW2 are developed from their own paths, and other makers' raws are shown from their largest preview. Raw DNG is written uncompressed or as lossless-JPEG tiles. Refused by name: writing RAF, ORF or RW2 sensor data (no camera-authentic encoder exists to check one against); merging an EXR or SuperCCD SR file's second frame into a wider range (the first frame is developed, as LibRaw does); Olympus colour matrices (they come from per-camera tables, not the file, so ORF pictures use the camera's white balance and no matrix); Panasonic RawFormat above 8; a DNG opcode not marked optional that is not implemented.
+What is left is a shorter list than it was. The edge-preserving filter now runs — libjxl's three passes, the twelve-tap first one and the two four-tap ones, each block's strength taken from its quantisation step and stated sharpness — and across 56 `cjxl` 0.13 pictures at every filter strength from none to three, with and without the smoothing filter and one to six groups in size, every sample lands within one level of `djxl`'s float decode, the 759 that differ by one all sitting within a fiftieth of a level of a rounding boundary. Which histogram set a group was coded with is stated in a field whose width is the log of how many sets the frame declares, and every file measured here — up to a 1,024x768 one in twelve groups — declares exactly one, so the field is zero bits wide and reading it could not be told apart from not reading it; it is left alone rather than written blind. A frame whose token stream did not return the arithmetic decoder to its initial state, or whose blocks did not each run to the end, is refused; those catch a reader that has lost the bitstream, though not on their own one that has followed it and rebuilt the picture wrongly, so they back up conformance rather than substituting for it. **JPEG XR** decodes every pixel format and coding option through a conversion of jxrlib's decoder, byte for byte with jxrlib, and refuses only what jxrlib refuses: an n-channel picture with interleaved alpha. Its writer covers Gray8, RGB24 and RGBA32. Camera RAW decodes the sensor data of DNG (uncompressed, lossless JPEG, lossy JPEG, Deflate with integer and floating-point predictors, JPEG XL; strips or tiles; colour-filter or LinearRaw; with its opcode lists), Fujifilm RAF (compressed lossless and lossy, X-Trans and Bayer, packed and unpacked, SuperCCD), Olympus/OM System ORF and ORI (compressed 12 and 14-bit, packed, unpacked) and Panasonic RW2, Leica RWL and Panasonic .RAW (RawFormat 1 to 8 and the older packed and unpacked layouts), each sample for sample against LibRaw; Pentax PEF (compression 65535 with default and MakerNote Huffman tables, 12 and 14-bit CFA and four pixel-shift frames) is also decoded, with an opt-in LibRaw corpus test; Canon CR2, Nikon NEF and Sony ARW2 are developed from their own paths, and other makers' raws are shown from their largest preview. Raw DNG is written uncompressed or as lossless-JPEG tiles. Refused by name: writing RAF, ORF, RW2 or PEF sensor data (no camera-authentic encoder exists to check one against); merging an EXR or SuperCCD SR file's second frame into a wider range (the first frame is developed, as LibRaw does); Olympus colour matrices (they come from per-camera tables, not the file, so ORF pictures use the camera's white balance and no matrix); Pentax PTX naming is unverified, camera-specific crop and colour calibration are not supplied, and pixel-shift frames are exposed separately rather than merged; Panasonic RawFormat above 8; a DNG opcode not marked optional that is not implemented.
 - **ERDAS IMAGINE (HFA)** — every pixel type (u1 to c128), uncompressed and run-length blocks, spill (`.ige`) files, overviews in the file or in its `.rrd`, colour tables and histograms (spread by their unique-value bin functions, as GDAL does), no-data, statistics, `Map_Info`, `Projection`, `Datum`, the ESRI PE string and the `GDAL_MetaData` table are read; every layer is checked against what GDAL 3.13.3 decodes from GDAL's own test files and from files its HFA driver wrote. The writer lays files out as GDAL does, with its dictionary, and GDAL reads back every sample of every type it writes, compressed and spilled. Refused by name: an `.rrd` or `.aux` on its own (it holds another raster's overviews or description, as GDAL also refuses), a spill read from bytes alone (open the `.img` by its path), a block that runs past the end of the file (GDAL zero-fills it; this reader will not invent samples), and run-length blocks of f64 or complex samples, which the format does not define. Not done: the coordinate system is not converted to OGC WKT (the `Eprj_*` records and the PE string are surfaced instead, as `HFA:` text entries on the `RawImage`), a rotated transform (`MapToPixelXForm`) is read but not written, and overviews are not written. A `RawImage` holds u32 and s32 samples as 32-bit float, exact up to 2^24; the layer's `Samples` keep every value.
 - **Write coverage** — Read support does not imply authoring support. Use the exhaustive matrix above or filter `FormatRegistry.AllFormats` by `SupportsWrite` for the exact current set of formats that can encode an arbitrary `RawImage`.
 - **PDF** — pages are rendered: the full document layer (xref streams, object streams, incremental updates, damaged-file recovery, the standard security handler with RC4 and AES-128/256 under the empty user password), the content-stream interpreter with every path, clipping, colour-space and image operator, ICCBased colour evaluated through the embedded profile under every rendering intent (converted from Little CMS, matching poppler patch for patch), PDF functions 0/2/3/4, shading types 1–7 and tiling patterns, text in embedded TrueType, CFF (Type 2 and Type 1 charstrings) and Type 1 fonts, composite fonts through all 138 of Adobe's predefined CMaps and Type 3 fonts, non-embedded standard fonts drawn with bundled Liberation faces and Symbol/ZapfDingbats with a Noto-based substitute (SIL OFL 1.1), JPX images with every component and `/SMaskInData`, transparency groups, soft masks and every blend mode, and overprint as an opt-in `PdfRenderOptions.SimulateOverprint`. Measured against poppler's `pdftoppm` on 103 pages of pdf.js's test corpus, 90 match within the stated bounds and none is refused; each of the other 13 was checked against Ghostscript as a second oracle and is a case where poppler departs from the specification (knockout groups, a zero-width function domain, a real-valued `mod`, mismatched or subsampled JPX components) or enlarges a full-page CCITT/JBIG2 scan by a pixel. Non-embedded CJK CID fonts of the Adobe-Japan1, -GB1, -CNS1 and -Korea1 collections are drawn with an installed font that covers the collection, searched in the platform font folders (`PdfRenderOptions.UseSystemFonts`, `FontDirectories`), and match poppler given the same fonts. Not implemented, and reported by name in the rendering's `Omissions`: non-embedded CID fonts of other collections (Adobe-Identity, Adobe-KR), or any when no installed font covers them; ICC profiles that carry only floating-point (D2Bx) tags, device-link and abstract profiles fall back to their /Alternate. A file needing a real password is refused.

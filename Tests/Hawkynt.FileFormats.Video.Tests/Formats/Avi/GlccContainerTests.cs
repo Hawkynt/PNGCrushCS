@@ -44,17 +44,18 @@ public sealed class GlccContainerTests {
         Is.EqualTo(payloads));
     });
   }
-  // Remove this boundary test when a real GLCC decoder/encoder is implemented.
+  // GLCC packets are references into external media files; see Codecs/Glcc/SPEC.md. A stream format
+  // without the referenced media type is refused by name, and nothing encodes pictures to GLCC.
   [Test]
   [Category("Unit")]
-  public void GlccTaggedAvi_UnsupportedCodecIsRefusedByName() {
+  public void GlccTaggedAvi_WithoutAReferencedMediaTypeIsRefusedByName() {
     var file = AviTestContainer.Build("GLCC", 8, 4, 24, [new byte[96]]);
     var stream = VideoFormatRegistry.ReadStreams(file).Single();
 
     Assert.Multiple(() => {
-      Assert.That(VideoFormatRegistry.CanDecode(stream), Is.False);
+      Assert.That(VideoFormatRegistry.CanDecode(stream), Is.True);
       Assert.That(VideoFormatRegistry.CanEncode(stream), Is.False);
-      Assert.That(Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.CreateDecoder(stream))!.Message,
+      Assert.That(Assert.Throws<System.IO.InvalidDataException>(() => VideoFormatRegistry.CreateDecoder(stream))!.Message,
         Does.Contain("GLCC"));
       Assert.That(Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.CreateEncoder(stream))!.Message,
         Does.Contain("GLCC"));

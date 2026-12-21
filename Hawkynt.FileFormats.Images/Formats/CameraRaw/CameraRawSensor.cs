@@ -131,9 +131,9 @@ public sealed class CameraRawSensor {
       black += columns[x];
     if (this.BlackDeltaRows is { } rows && y < rows.Length)
       black += rows[y];
-    if (this.PhaseOneRowBlack is { } rowBlack && (uint)y < this.Height)
+    if (this.PhaseOneRowBlack is { } rowBlack && (uint)y < (uint)this.Height)
       black -= rowBlack[2 * y + (x >= this.PhaseOneSplitColumn ? 1 : 0)];
-    if (this.PhaseOneColumnBlack is { } columnBlack && (uint)x < this.Width)
+    if (this.PhaseOneColumnBlack is { } columnBlack && (uint)x < (uint)this.Width)
       black -= columnBlack[2 * x + (y >= this.PhaseOneSplitRow ? 1 : 0)];
     return black;
   }

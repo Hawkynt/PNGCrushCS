@@ -1,11 +1,12 @@
 using System;
+using System.Buffers.Binary;
 using System.IO;
 using FileFormat.Core;
 using FileFormat.Vas;
 
 namespace FileFormat.Codecs;
 
-/// <summary>Decodes the documented VAS four-plane intra and XOR-delta picture subset.</summary>
+/// <summary>Decodes VAS raw four-plane frames (mode 1) and run-length/XOR-delta plane records (mode 0).</summary>
 public sealed class VasVideoDecoder : IVideoCodecDecoder<VasVideoDecoder> {
 
   private static readonly CodecTag _CODEC = CodecTag.FromCharacters("VAS ");
@@ -13,13 +14,15 @@ public sealed class VasVideoDecoder : IVideoCodecDecoder<VasVideoDecoder> {
   private readonly int _height;
   private readonly int _planeSize;
   private readonly byte[] _palette;
+  private readonly bool _raw;
   private byte[]? _previous;
 
-  private VasVideoDecoder(int width, int height, int planeSize, byte[] palette) {
+  private VasVideoDecoder(int width, int height, int planeSize, byte[] palette, bool raw) {
     this._width = width;
     this._height = height;
     this._planeSize = planeSize;
     this._palette = palette;
+    this._raw = raw;
   }
 
   public static string CodecName => "Lords of the Realm VAS";
@@ -44,11 +47,20 @@ public sealed class VasVideoDecoder : IVideoCodecDecoder<VasVideoDecoder> {
       palette[i] = ChannelScaling.Expand6(palette[i]);
     }
 
-    return new(stream.Width, stream.Height, (int)size, palette);
+    // The container's header says how frames are stored; without one, frames are plane records.
+    var header = stream.ContainerPrivateData.Span;
+    var raw = header.Length >= 2 && BinaryPrimitives.ReadUInt16LittleEndian(header) == 1;
+    return new(stream.Width, stream.Height, (int)size, palette, raw);
   }
 
   public bool TryDecode(CodedPacket packet, out RawImage frame) {
     var data = packet.Data.Span;
+    if (this._raw) {
+      if (data.Length != this._planeSize * 4)
+        throw new InvalidDataException("VAS raw frame does not hold exactly four picture planes.");
+      return this._Emit(data.ToArray(), out frame);
+    }
+
     var planes = this._previous is { } previous ? (byte[])previous.Clone() : new byte[this._planeSize * 4];
     var offset = 0;
     for (var plane = 0; plane < 4; ++plane) {
@@ -65,6 +77,10 @@ public sealed class VasVideoDecoder : IVideoCodecDecoder<VasVideoDecoder> {
     if (offset != data.Length)
       throw new InvalidDataException("VAS picture has trailing bytes after its four planes.");
 
+    return this._Emit(planes, out frame);
+  }
+
+  private bool _Emit(byte[] planes, out RawImage frame) {
     var pixels = new byte[planes.Length];
     for (var p = 0; p < 4; ++p)
       for (var i = 0; i < this._planeSize; ++i)

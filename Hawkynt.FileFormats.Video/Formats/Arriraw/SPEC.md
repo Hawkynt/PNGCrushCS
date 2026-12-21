@@ -44,13 +44,13 @@ Read the other two camera system state subclasses defined in RDD 55 tables 28–
 
 ## Explicit limitations and follow-up
 
-RDD 30 reserves creation of ARRIRAW files for parties with ARRI agreements. Keep public ARI writing disabled. RDD 54 does not authorize creation of new non-camera essence; legitimate packet-copy MXF remapping requires RDD 54/55 metadata and partition support, not merely a generic MXF writer. Do not advertise a conformant ARRIRAW MXF muxer until that is implemented and independently tested.
+Legacy packed ARI writing is available through the Images package's ArrirawFile, as approved in #606. RDD 54 does not authorize creation of new non-camera essence; legitimate packet-copy MXF remapping requires RDD 54/55 metadata and partition support, not merely a generic MXF writer. Do not advertise a conformant ARRIRAW MXF muxer until that is implemented and independently tested.
 
 RDD 51 does not specify ARX wrapping; non-direct layouts are explicitly unsupported and actual samples must establish the supported profile's applicability. HDE encoding and decoding are codec work (#1556); the 13-bit format is documented for MXF, not by the legacy RDD 30 header. Do not infer a 13-bit ARI layout from the MXF specification. Camera-specific sensor mode fields not defined in RDD 30 remain opaque.
 
 ## Acceptance evidence
 
-Run original unit tests for field offsets, bounds, sequence ordering and packet identity. Acquire the vendor files above and capture ART metadata and packet boundaries; compare dimensions, WB, EI, timecode, 12/13-bit essence, and MXF timing/indexing. Use real ARX files to establish framing. Until then, unit fixtures alone do not establish interoperability, and no writer or viewer support is claimed.
+Run original unit tests for field offsets, bounds, sequence ordering and packet identity. Acquire the vendor files above and capture ART metadata and packet boundaries; compare dimensions, WB, EI, timecode, 12/13-bit essence, and MXF timing/indexing. Use real ARX files to establish framing. Until then, unit fixtures alone do not establish interoperability, and no external oracle verification is claimed.
 
 ### Observed ALEXA 35 MXF header (partial evidence)
 

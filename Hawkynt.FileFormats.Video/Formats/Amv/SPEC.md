@@ -8,7 +8,15 @@ In movi, 00dc carries opaque AMV JPEG variant data, 01wb carries AMV IMA ADPCM (
 
 Given zero-sized lists and an odd-sized video payload, when demuxed, then both stream descriptions and exact packet bytes are returned, with independent timestamps. Given complete alternating video/audio pairs, when muxed then demuxed, the payloads and timing remain unchanged. Given an incomplete packet or impossible length, the packet walk refuses it without allocating the declared size. Given unsupported streams or incompatible audio geometry, the writer refuses by name. Writer emits zero list lengths, the canonical headers and end marker, and pads a missing audio frame with silence or repeats the previous video frame to maintain alternation. No arbitrary metadata or explicit timestamp gaps are representable.
 
-Real-file and external decode comparisons remain to be verified; packet-level support is not evidence that the separate codecs or viewer transcoding work.
+### AMV IMA ADPCM audio
+
+`Codecs/AmvAdpcmCodec.cs` decodes and encodes the `01wb` blocks (FFmpeg adpcm.c / adpcmenc.c, LGPL-2.1-or-later, rung 1). Header: s16 predictor, u8 step index (0..88), one reserved byte, u32 sample count. Only the low byte is the step index: real files (`Shakira - Hips Don't Lie.amv` in the FFmpeg corpus) carry 0x4D in the reserved byte, so the container reads one byte, as FFmpeg does. Nibbles are high first; an odd count uses only the high nibble of the last byte. Each block restarts the predictor, so blocks decode independently. A count beyond the nibbles present is clamped by the codec (FFmpeg behaviour) but refused by the container walk, which must give the packet a duration. The encoder reproduces FFmpeg's non-trellis `adpcm_ima_amv` encoder bit for bit: predictor = first sample, step index carried from the previous block, reconstruction with the Yamaha difference table. Trellis search is not implemented.
+
+### Verification
+
+All 28 `.amv` files of https://samples.ffmpeg.org/amv/ (not redistributed) were checked locally with FFmpeg n9.1. Every audio sample of every file is identical to `ffmpeg -map 0:a:0 -f s16le` (opt-in `AmvAdpcmCodecTests.SampleCorpusAudioMatchesFFmpegSampleForSample`, `AMV_SAMPLE_DIR`). All 61152 pictures are identical to FFmpeg's `yuvj420p` output (`AmvContainerTests.SampleCorpusVideoMatchesFFmpeg`). FFmpeg's framemd5 of the packet-copy remux equals the original's for video and audio (`AmvSampleCorpusRemuxPreservesDecodedStreams`). `EncoderMatchesFFmpegPacketForPacket` compares encoder packets with FFmpeg's by MD5. `WrittenFilmDecodesInFFmpeg` writes three encoded pictures with their audio blocks; FFmpeg decodes every picture, and its audio equals this package's decode of the written blocks.
+
+Real encoders do not keep the audio block size fixed (the corpus has blocks of 1837 and 1838 samples), so the writer accepts any block whose length matches its own sample count and advances the audio clock by that count. Only its silence padding uses the nominal block size. Physical players were not tested.
 
 ### Error handling and packet timing
 

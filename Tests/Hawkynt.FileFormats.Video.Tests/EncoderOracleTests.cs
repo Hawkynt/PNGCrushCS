@@ -614,36 +614,13 @@ public sealed class EncoderOracleTests {
 
   [Test]
   public void Defcon5RemuxCanBeReadByNihav() {
-    var executable = Environment.GetEnvironmentVariable("NIHAV_GAME_TOOL");
-    if (string.IsNullOrWhiteSpace(executable))
-      Assert.Inconclusive("Set NIHAV_GAME_TOOL to the path to na_game_tool.");
-    FFmpegOracle.RequireAvailable();
-
+    NaGameToolOracle.RequireAvailable();
     var container = FileFormat.Defcon5.Defcon5Container.FromBytes(Formats.Defcon5.Defcon5ContainerTests.CreateFixture(false));
     var bytes = VideoIO.Mux<FileFormat.Defcon5.Defcon5Writer>(
       FileFormat.Defcon5.Defcon5Container.Streams(container), FileFormat.Defcon5.Defcon5Container.ReadPackets(container));
-    var folder = Directory.CreateTempSubdirectory("defcon5-oracle-");
-    try {
-      var input = Path.Combine(folder.FullName, "clip.vid");
-      var avi = Path.Combine(folder.FullName, "clip.avi");
-      File.WriteAllBytes(input, bytes);
-      var start = new ProcessStartInfo(executable!) { UseShellExecute = false };
-      foreach (var argument in new[] { "-f", "defcon5", input, avi })
-        start.ArgumentList.Add(argument);
-      using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start na_game_tool.");
-      if (!process.WaitForExit(60_000)) {
-        process.Kill(entireProcessTree: true);
-        Assert.Fail("na_game_tool timed out.");
-      }
-
-      Assert.That(process.ExitCode, Is.Zero);
-      var (decoded, output, pixels) = FFmpegOracle.TryDecodePicturesAs(avi, 8, 8, 2, "rgb24", 192);
-      Assert.That(decoded, Is.True, output);
-      var expected = Enumerable.Range(0, 384).Select(i => i % 3 == (i < 192 ? 0 : 1) ? (byte)255 : (byte)0).ToArray();
-      Assert.That(pixels, Is.EqualTo(expected));
-    } finally {
-      folder.Delete(recursive: true);
-    }
+    var pixels = NaGameToolOracle.DecodePictures(bytes, ".vid", "defcon5", 8, 8, 2);
+    var expected = Enumerable.Range(0, 384).Select(i => i % 3 == (i < 192 ? 0 : 1) ? (byte)255 : (byte)0).ToArray();
+    Assert.That(pixels, Is.EqualTo(expected));
   }
 
   [Test]
@@ -878,12 +855,12 @@ public sealed class EncoderOracleTests {
 
   [Test]
   public void FstWriterMatchesNihavForRealCorpus() {
-    var executable = Environment.GetEnvironmentVariable("NIHAV_GAME_TOOL");
+    var executable = NaGameToolOracle.ExecutablePath;
     var corpus = Environment.GetEnvironmentVariable("FST_SAMPLE_DIR");
     if (string.IsNullOrWhiteSpace(executable) || string.IsNullOrWhiteSpace(corpus) || !Directory.Exists(corpus))
-      Assert.Inconclusive("Set NIHAV_GAME_TOOL and FST_SAMPLE_DIR to a built NihAV Game Tool and the public FST sample directory.");
+      Assert.Inconclusive("Set NA_GAME_TOOL and FST_SAMPLE_DIR to a built NihAV Game Tool and the public FST sample directory.");
     FFmpegOracle.RequireAvailable();
-    var samples = Directory.EnumerateFiles(corpus!, "*.fst").OrderBy(static p => p).ToArray();
+    var samples = Directory.EnumerateFiles(corpus!, "*.fst", new EnumerationOptions { MatchCasing = MatchCasing.CaseInsensitive }).OrderBy(static p => p).ToArray();
     Assert.That(samples, Is.Not.Empty);
     var scratch = Directory.CreateTempSubdirectory("fst-oracle");
     try {
@@ -900,7 +877,7 @@ public sealed class EncoderOracleTests {
         File.Delete(output);
         File.Delete(pcm);
         File.WriteAllBytes(input, remux);
-        _RunFstOracle(executable!, "-f", "fst", input, output);
+        _RunFstOracle(executable!, "-ifmt", "fst", input, "-ofmt", "avi", output);
         var (decoded, detail, pictures) = FFmpegOracle.TryDecodePictures(output, source.Width, source.Height, source.FrameCount);
         Assert.That(decoded, Is.True, $"{sample}: {detail}");
         var decoder = FileFormat.Codecs.FstVideoDecoder.Create(streams[0]);
@@ -916,7 +893,12 @@ public sealed class EncoderOracleTests {
           _RunFstOracle(FFmpegOracle.ExecutablePath!, "-hide_banner", "-loglevel", "error", "-y", "-i", output,
             "-map", "0:a:0", "-f", "s16le", "-acodec", "pcm_s16le", pcm);
           var expected = packets.Where(static p => p.StreamIndex == 1).SelectMany(static p => p.Data.ToArray()).ToArray();
-          Assert.That(File.ReadAllBytes(pcm), Is.EqualTo(expected), $"{sample}: PCM");
+          // na_game_tool hands out one frame's worth of sound per picture, so what Harvester's movies
+          // prebuffer with their first frame is still queued when the pictures end.
+          var decodedPcm = File.ReadAllBytes(pcm);
+          var firstBlock = packets.First(static p => p.StreamIndex == 1).Data.Length;
+          Assert.That(decodedPcm.Length, Is.GreaterThan(expected.Length - firstBlock), $"{sample}: PCM length");
+          Assert.That(decodedPcm, Is.EqualTo(expected.AsSpan(0, decodedPcm.Length).ToArray()), $"{sample}: PCM");
         }
       }
     } finally {
@@ -2162,7 +2144,9 @@ public sealed class EncoderOracleTests {
       Assert.That(pictures, Has.Length.EqualTo(width * height));
       for (var y = 0; y < height; ++y)
         for (var x = 0; x < width; ++x) {
-          var expected = (x & 1, y & 1) switch { (0, 0) => 192, (1, 1) => 64, _ => 128 };
+          // The proposal hands the stored mosaic out unchanged under the name bayer_rggb8; the
+          // vendor decoder reads that mosaic as BGGR, so blue sits at the even sites.
+          var expected = (x & 1, y & 1) switch { (0, 0) => 64, (1, 1) => 192, _ => 128 };
           Assert.That(Math.Abs(pictures[y * width + x] - expected), Is.LessThanOrEqualTo(3), $"Bayer sample ({x}, {y})");
         }
     } finally {
@@ -3161,7 +3145,7 @@ public sealed class EncoderOracleTests {
   }
 
   /// <summary>The oracles this fixture knows how to run.</summary>
-  private static readonly ConformanceOracle[] _Runnable = [ConformanceOracle.FFmpeg, ConformanceOracle.VidvoxHap, ConformanceOracle.Librempeg, ConformanceOracle.MotionCam];
+  private static readonly ConformanceOracle[] _Runnable = [ConformanceOracle.FFmpeg, ConformanceOracle.VidvoxHap, ConformanceOracle.Librempeg, ConformanceOracle.MotionCam, ConformanceOracle.NaGameTool, ConformanceOracle.ScummVm, ConformanceOracle.VendorCodec];
 
   [TestCase(NuvCompression.Raw)]
   [TestCase(NuvCompression.RtJpeg)]
@@ -4700,6 +4684,46 @@ public sealed class EncoderOracleTests {
         Formats.Mcraw.McrawReferenceOracleTests.VerifyWriter();
         return;
 
+      case ConformanceOracle.NaGameTool:
+        NaGameToolOracle.VerifyEncoder(codecName);
+        return;
+
+      case ConformanceOracle.VendorCodec:
+        // The vendor drivers run only under Wine with binaries that are never committed; what they
+        // produced for a pinned packet of each encoder is checked here.
+        switch (codecName) {
+          case var name when name == AjpgVideoEncoder.CodecName:
+            Codecs.AjpgVideoCodecTests.VerifyWithVendorCapture();
+            return;
+          case var name when name == VsswVideoEncoder.CodecName:
+            new FileFormat.Codecs.Tests.VsswVideoCodecTests().TheFixedVectorMatchesTheVendorDriversDecode();
+            return;
+          case var name when name == VssvVideoEncoder.CodecName:
+            FileFormat.Codecs.Tests.VssvVideoCodecTests.VerifyWithVendorCapture();
+            return;
+          case var name when name == Pvw2VideoEncoder.CodecName:
+            new FileFormat.Codecs.Tests.Pvw2VideoCodecTests().TheCommittedVectorDecodesAsTheVendorDriverDecodesIt();
+            return;
+          case var name when name == WinxVideoEncoder.CodecName:
+            Codecs.Winx.WinxVideoCodecTests.VerifyWithVendorCapture();
+            return;
+          case var name when name == MsudVideoEncoder.CodecName:
+            FileFormat.Codecs.Tests.MsudVideoCodecTests.VerifyWithVendorCapture();
+            return;
+          case var name when name == MotionWaveletsVideoEncoder.CodecName:
+            new FileFormat.Codecs.Tests.MotionWaveletsVideoEncoderTests().GivenTheCommittedVectorTheEncoderReproducesItAndTheDecoderMatchesTheVendorDigest();
+            return;
+          default:
+            Assert.Fail($"{codecName} claims the vendor codec, but no capture of the vendor's output is pinned for it.");
+            return;
+        }
+
+      case ConformanceOracle.ScummVm:
+        Assert.That(codecName, Is.EqualTo(FileFormat.Codecs.ImdVideoEncoder.CodecName),
+          "the ScummVM harness reads Coktel Vision IMD only");
+        Codecs.ImdVideoEncoderTests.VerifyWithScummVm();
+        return;
+
       case ConformanceOracle.VidvoxHap:
         Assert.That(codecName, Is.EqualTo("Hap"),
           "the Vidvox/bcdec oracle is specific to the Hap encoder and must not be claimed by another codec");
@@ -5361,6 +5385,23 @@ public sealed class EncoderOracleTests {
       return;
     }
 
+    if (oracle == ConformanceOracle.NaGameTool) {
+      NaGameToolOracle.VerifyContainer(container);
+      return;
+    }
+
+    if (oracle == ConformanceOracle.ScummVm) {
+      Assert.That(container, Is.EqualTo("Imd"));
+      Codecs.ImdVideoEncoderTests.VerifyWithScummVm();
+      return;
+    }
+
+    if (oracle == ConformanceOracle.VendorCodec) {
+      Assert.That(container, Is.EqualTo("Vgm"));
+      Formats.Vgm.VgmVendorOracle.Verify();
+      return;
+    }
+
     Assert.That(oracle, Is.EqualTo(ConformanceOracle.FFmpeg));
 
     FFmpegOracle.RequireAvailable();
@@ -5369,6 +5410,13 @@ public sealed class EncoderOracleTests {
       // The exact Bayer samples, rather than a developed RGB picture, are the oracle
       // for this sensor-data container. The same test also runs in focused MLV CI.
       GivenWrittenPackedMlv_WhenFFmpegDecodes_ThenBayerSamplesMatch();
+      return;
+    }
+
+    if (container == "Amv") {
+      // AMV carries exactly one AMV video and one AMV IMA ADPCM stream, which the generic
+      // video-only trial cannot describe; the writer test encodes both and checks what FFmpeg decodes.
+      Formats.Amv.AmvContainerTests.VerifyWriterWithFFmpeg();
       return;
     }
 
@@ -5594,12 +5642,18 @@ public sealed class EncoderOracleTests {
     ("DvVideo", ".dv", static (streams, packets) => VideoIO.Mux<DvVideoWriter>(streams, packets)),
     // Nor have SGI Movie's raw ARGB/ABGR pictures.
     ("Mv", ".mv", static (streams, packets) => VideoIO.Mux<FileFormat.Mv.MvWriter>(streams, packets)),
+    // Nor have RAD Game Tools' Smacker and Bink.
+    ("Smacker", ".smk", static (streams, packets) => VideoIO.Mux<FileFormat.SmackerVideo.SmackerWriter>(streams, packets)),
+    ("Bink", ".bik", static (streams, packets) => VideoIO.Mux<FileFormat.Bink.BinkWriter>(streams, packets)),
+    // Nor has Cryo's HNM4.
+    ("Hnm4", ".hnm", static (streams, packets) => VideoIO.Mux<FileFormat.Hnm4.Hnm4Writer>(streams, packets)),
   ];
 
   /// <summary>Containers whose one codec takes no picture of the usual trial size, and the size it does take.</summary>
   private static readonly Dictionary<string, (int Width, int Height)> _ContainerPictureSizes = new(StringComparer.Ordinal) {
     ["H261Video"] = (176, 144),
     ["DvVideo"] = (720, 576),
+    ["Hnm4"] = (320, 200),
   };
 
   /// <summary>
@@ -5614,6 +5668,7 @@ public sealed class EncoderOracleTests {
   /// </remarks>
   private static readonly (string Format, string Extension, string? InputFormat, Muxer Mux)[] _ContainersJudgingOnlyTheMuxer = [
     ("DvrMs", ".dvr-ms", "asf", static (streams, packets) => VideoIO.Mux<FileFormat.DvrMs.DvrMsWriter>(streams, packets)),
+    ("Swf", ".swf", "swf", static (streams, packets) => VideoIO.Mux<FileFormat.Swf.SwfWriter>(streams, packets)),
     ("Yuv4Mpeg", ".y4m", null, static (streams, packets) => VideoIO.Mux<Yuv4MpegWriter>(streams, packets)),
     ("Smjpeg", ".smj", null, static (streams, packets) => VideoIO.Mux<SmjpegWriter>(streams, packets)),
     ("SegaFilm", ".cpk", null, static (streams, packets) => VideoIO.Mux<SegaFilmWriter>(streams, packets)),
@@ -5628,6 +5683,8 @@ public sealed class EncoderOracleTests {
     ("Mxf", ".mxf", null, static (streams, packets) => VideoIO.Mux<FileFormat.Mxf.MxfWriter>(streams, packets)),
     ("Wtv", ".wtv", "wtv", static (streams, packets) => VideoIO.Mux<FileFormat.Wtv.WtvWriter>(streams, packets)),
     ("Sdr2", ".sdr2", null, static (streams, packets) => VideoIO.Mux<FileFormat.Sdr2.Sdr2Writer>(streams, packets)),
+    // XMV carries WMV2 alone, and the four-byte extension header it needs comes with an encoded stream.
+    ("Xmv", ".xmv", "xmv", static (streams, packets) => VideoIO.Mux<FileFormat.Xmv.XmvWriter>(streams, packets)),
   ];
 
   /// <summary>
@@ -5670,7 +5727,12 @@ public sealed class EncoderOracleTests {
     var detail = "no size and no container this encoder takes produced a file";
 
     try {
-      foreach (var (width, height) in sizes ?? (entry.CodecName == "Mimic" ? [(160, 120), (320, 240)] : _Sizes))
+      foreach (var (width, height) in sizes ?? entry.CodecName switch {
+        "Mimic" => [(160, 120), (320, 240)],
+        // HNM4's readers agree on 256 to 320 or 640 across and 150 to 480 down, none of the usual sizes.
+        "Cryo HNM4 video" => [(320, 200)],
+        _ => _Sizes,
+      })
       foreach (var picture in _Pictures(width, height)) {
         if (_Encode(entry, width, height, picture) is not var (described, packets) || packets.Count == 0)
           continue;
@@ -5890,6 +5952,12 @@ public sealed class EncoderOracleTests {
     yield return _Rgba32(width, height);
     yield return _Indexed(width, height);
     yield return _Yuv420P8(width, height);
+    // Last, for the DOS-era palettised codecs that refuse to reduce anything: a palette of six-bit
+    // VGA levels, which is all they can store exactly.
+    var vga = _Indexed(width, height);
+    for (var i = 0; i < vga.Palette!.Length; ++i)
+      vga.Palette[i] &= 0xFC;
+    yield return vga;
   }
 
   private static RawImage _Rgb24(int width, int height) {

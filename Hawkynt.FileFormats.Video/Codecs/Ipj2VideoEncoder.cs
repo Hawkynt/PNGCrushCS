@@ -6,7 +6,7 @@ using FileFormat.Jpeg2000;
 namespace FileFormat.Codecs;
 
 /// <summary>Encodes independent lossless JPEG 2000 codestreams under the IPJ2 FourCC.</summary>
-// The vendor decoder has not been exercised; do not claim a measured oracle yet.
+// The vendor driver (jp2avi.dll under Wine) decodes this output exactly; it cannot run in CI, so no oracle is claimed.
 [VerifiedBy(ConformanceOracle.None)]
 public sealed class Ipj2VideoEncoder : IVideoCodecEncoder<Ipj2VideoEncoder> {
 

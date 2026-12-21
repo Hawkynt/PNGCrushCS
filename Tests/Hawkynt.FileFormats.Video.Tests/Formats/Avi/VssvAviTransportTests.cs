@@ -1,7 +1,9 @@
 using System;
+using System.IO;
 using System.Linq;
 using FileFormat.Avi;
 using FileFormat.Avi.Tests;
+using FileFormat.Codecs;
 using FileFormat.Core;
 
 namespace Hawkynt.FileFormats.Video.Tests.Formats;
@@ -51,17 +53,13 @@ public sealed class VssvAviTransportTests {
 
   [Test]
   [Category("Unit")]
-  public void VssvTransportDoesNotClaimPixelCodecSupport() {
+  public void VssvStreamOpensTheCodecWhichRefusesTransportProbes() {
     var source = AviReader.FromBytes(AviTestContainer.Build("VSSV", 17, 9, 24, [new byte[] { 0xFF }]));
     var stream = AviContainer.Streams(source).Single();
+    var packet = AviContainer.ReadPackets(source).Single();
 
-    Assert.Multiple(() => {
-      Assert.That(VideoFormatRegistry.CanDecode(stream), Is.False);
-      Assert.That(VideoFormatRegistry.CanEncode(stream), Is.False);
-      Assert.That(Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.CreateDecoder(stream))!.Message,
-        Does.Contain("VSSV"));
-      Assert.That(Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.CreateEncoder(stream))!.Message,
-        Does.Contain("VSSV"));
-    });
+    Assert.That(VssvVideoDecoder.Accepts(stream), Is.True);
+    var decoder = VssvVideoDecoder.Create(stream);
+    Assert.That(Assert.Throws<InvalidDataException>(() => decoder.TryDecode(packet, out _))!.Message, Does.Contain("VSSV"));
   }
 }

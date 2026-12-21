@@ -85,6 +85,31 @@ public sealed class MvContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void UnsignedEightBitAudioUsesAudioFormat402() {
+    var audio = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Audio, Codec = CodecTag.FromCharacters("raw "),
+      SampleRate = 11025, Channels = 1, BitsPerSample = 8, TimeBase = new Rational(1, 11025),
+    };
+    var video = new MediaStreamInfo {
+      Index = 1, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("ABGR"),
+      Width = 1, Height = 1, FrameRate = new Rational(25, 1), TimeBase = new Rational(1, 25),
+    };
+    var file = VideoIO.Mux<MvWriter>([audio, video], [
+      new CodedPacket(0, new byte[] { 0x80, 0x81 }, 0, 0, 2, true),
+      new CodedPacket(1, new byte[] { 255, 3, 2, 1 }, 0, 0, 1, true),
+    ]);
+    var text = System.Text.Encoding.ASCII.GetString(file);
+    var stream = MvContainer.Streams(MvContainer.FromBytes(file))[0];
+    Assert.Multiple(() => {
+      Assert.That(text, Does.Contain("AUDIO_FORMAT"));
+      Assert.That(text, Does.Contain("402\0"));
+      Assert.That(stream.Codec, Is.EqualTo(CodecTag.FromCharacters("raw ")));
+      Assert.That(stream.BitsPerSample, Is.EqualTo(8));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
   public void VersionTwoRawCanRemuxWithoutChangingComponentOrder() {
     var original = MvContainer.FromBytes(_VersionTwo());
     var file = VideoIO.Mux<MvWriter>(MvContainer.Streams(original), MvContainer.ReadPackets(original), MvContainer.Metadata(original));

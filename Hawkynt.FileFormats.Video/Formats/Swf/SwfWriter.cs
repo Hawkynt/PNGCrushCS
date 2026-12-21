@@ -11,6 +11,7 @@ using Hawkynt.FileFormats.Video;
 namespace FileFormat.Swf;
 
 /// <summary>Writes a Flash movie with embedded video characters and streaming sound.</summary>
+[VerifiedBy(ConformanceOracle.FFmpeg)]
 public sealed class SwfWriter : IVideoContainerWriter<SwfWriter> {
 
   private readonly IReadOnlyList<MediaStreamInfo> _streams;
@@ -301,8 +302,8 @@ public sealed class SwfWriter : IVideoContainerWriter<SwfWriter> {
   private static byte[] _AudioHeader(MediaStreamInfo stream) {
     if (!stream.ContainerPrivateData.IsEmpty) {
       var header = stream.ContainerPrivateData.ToArray();
-      if (header.Length < 4 || header[1] >> 4 == 2 && header.Length < 6
-          || SwfContainer._AudioCodec(header[1]) != stream.Codec)
+      // An MP3 head copied from a real file may lack LatencySeek, as FFmpeg's reader allows.
+      if (header.Length < 4 || SwfContainer._AudioCodec(header[1]) != stream.Codec)
         throw new NotSupportedException("SWF audio stream header does not match the codec.");
       return header;
     }

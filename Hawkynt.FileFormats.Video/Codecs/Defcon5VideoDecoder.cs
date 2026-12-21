@@ -7,8 +7,8 @@ using FileFormat.Defcon5;
 namespace FileFormat.Codecs;
 
 /// <summary>Decodes Defcon 5's square-painted indexed pictures and palette updates.</summary>
-/// <remarks>Uses the published format description; exact palette expansion and the frame-prefix
-/// interpretation remain unverified against independent output.</remarks>
+/// <remarks>Square offsets count pixel pairs and VGA components widen by bit replication, as NihAV Game
+/// Tool 0.6.0 decodes them; see Formats/Defcon5/DEFCON5-VID.md.</remarks>
 public sealed class Defcon5VideoDecoder : IVideoCodecDecoder<Defcon5VideoDecoder> {
 
   private readonly int _width;
@@ -35,25 +35,30 @@ public sealed class Defcon5VideoDecoder : IVideoCodecDecoder<Defcon5VideoDecoder
     if (!Accepts(stream))
       throw new NotSupportedException("The stream is not Defcon 5 video.");
     Defcon5Picture.ValidateGeometry(stream.Width, stream.Height);
-    var data = stream.CodecPrivateData.Span;
-    var paletteLength = Defcon5Picture.ReadPaletteLength(data);
-    if (paletteLength >= data.Length || data[paletteLength] != data.Length - paletteLength - 1)
-      throw new InvalidDataException("Defcon 5 video square-size table is missing or truncated.");
+    var sizes = ReadSquareSizes(stream.CodecPrivateData.Span);
+    var palette = new byte[256 * 3];
+    _ApplyPalette(stream.CodecPrivateData.Span[..Defcon5Container.PaletteSize], palette, 0);
+    return new(stream.Width, stream.Height, sizes, palette);
+  }
+
+  /// <summary>Validates codec private data (the 768-byte initial VGA palette, a size count and the
+  /// square sizes) and returns the sizes.</summary>
+  internal static byte[] ReadSquareSizes(ReadOnlySpan<byte> data) {
+    const int paletteLength = Defcon5Container.PaletteSize;
+    if (data.Length <= paletteLength || data[paletteLength] == 0 || data[paletteLength] != data.Length - paletteLength - 1)
+      throw new InvalidDataException("Defcon 5 video palette or square-size table is missing or truncated.");
     var sizes = data[(paletteLength + 1)..].ToArray();
     foreach (var size in sizes)
       if (size == 0)
         throw new InvalidDataException("Defcon 5 video contains a zero square size.");
-
-    var palette = new byte[256 * 3];
-    _ApplyPalette(data[..paletteLength], palette);
-    return new(stream.Width, stream.Height, sizes, palette);
+    return sizes;
   }
 
   public bool TryDecode(CodedPacket packet, out RawImage frame) {
     var data = packet.Data.Span;
     var paletteLength = Defcon5Picture.ReadPaletteLength(data);
     var palette = (byte[])this._palette.Clone();
-    _ApplyPalette(data[..paletteLength], palette);
+    _ApplyPalette(data[4..paletteLength], palette, BinaryPrimitives.ReadUInt16LittleEndian(data));
     var indices = Defcon5Picture.DecodeIndices(data[paletteLength..], this._width, this._height, this._squareSizes);
     this._palette = palette;
 
@@ -68,9 +73,8 @@ public sealed class Defcon5VideoDecoder : IVideoCodecDecoder<Defcon5VideoDecoder
     return true;
   }
 
-  private static void _ApplyPalette(ReadOnlySpan<byte> block, Span<byte> palette) {
-    var start = BinaryPrimitives.ReadUInt16LittleEndian(block) * 3;
-    var colours = block[4..];
+  private static void _ApplyPalette(ReadOnlySpan<byte> colours, Span<byte> palette, int first) {
+    var start = first * 3;
     for (var i = 0; i < colours.Length; ++i) {
       var value = colours[i];
       if (value > 63)

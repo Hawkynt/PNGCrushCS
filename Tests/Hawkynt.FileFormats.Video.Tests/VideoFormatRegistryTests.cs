@@ -280,7 +280,7 @@ public sealed class VideoFormatRegistryTests {
     var expected = formats.Where(static e => Enum.IsDefined(typeof(VideoFormat), e.Name + "Writer")).ToArray();
     Assert.That(expected, Is.Not.Empty);
     Assert.Multiple(() => {
-      Assert.That(formats.Single(static e => e.Format == VideoFormat.Imd).SupportsWrite, Is.False, "IMD is read-only (#1216).");
+      Assert.That(formats.Single(static e => e.Format == VideoFormat.Imd).SupportsWrite, Is.True, "IMD is writable (#1913).");
       Assert.That(formats.Where(static e => e.SupportsWrite).Select(static e => e.Format),
         Is.EquivalentTo(expected.Select(static e => e.Format)));
       Assert.That(VideoFormatRegistry.WritableFormats.Select(static e => e.Format),
@@ -299,9 +299,10 @@ public sealed class VideoFormatRegistryTests {
 
   [Test]
   [Category("Unit")]
-  public void ReadOnlyVideoGramIsRefusedByTheRunTimeMuxer() {
-    var failure = Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.Mux(VideoFormat.Vgm, [], []));
-    Assert.That(failure!.Message, Does.Contain("Vgm"));
+  public void VideoGramIsWrittenByTheRunTimeMuxer() {
+    var stream = new MediaStreamInfo { Index = 0, Kind = MediaStreamKind.Data, TimeBase = new(1, 1000) };
+    var file = VideoFormatRegistry.Mux(VideoFormat.Vgm, [stream], [new CodedPacket(0, new byte[] { 1, 2, 3 }, PresentationTimestamp: 5)]);
+    Assert.That(VideoFormatRegistry.Detect(file), Is.EqualTo(VideoFormat.Vgm));
   }
 
   [Test]

@@ -68,6 +68,13 @@ public sealed class TiffFile :
   public byte[]? ColorMap { get; init; }
   public TiffColorMode ColorMode { get; init; }
 
+  /// <summary>The SampleFormat tag: 1 unsigned integer, 2 signed integer, 3 floating point.</summary>
+  /// <remarks>
+  /// Floating-point samples are little-endian like every other wide sample here, and are what the
+  /// LogLuv encodings, PixarLog's float form and LERC's float data decode to.
+  /// </remarks>
+  public int SampleFormat { get; init; } = 1;
+
   /// <summary>Whether a wide sample's high byte comes first, which the file's first two bytes say.</summary>
   public bool IsBigEndian { get; init; }
 
@@ -109,6 +116,7 @@ public sealed class TiffFile :
       PixelData = page.PixelData,
       ColorMap = page.ColorMap,
       ColorMode = page.ColorMode,
+      SampleFormat = page.SampleFormat,
       IsBigEndian = file.IsBigEndian,
     });
   }
@@ -213,6 +221,9 @@ public sealed class TiffFile :
   public static RawImage ToRawImage(TiffFile file) {
     ArgumentNullException.ThrowIfNull(file);
 
+    if (file.SampleFormat == 3)
+      return _FromFloatSamples(file);
+
     PixelFormat format;
     byte[]? palette = null;
     var paletteCount = 0;
@@ -271,6 +282,43 @@ public sealed class TiffFile :
       PixelData = file.PixelData[..],
       Palette = palette,
       PaletteCount = paletteCount,
+      Metadata = file.Metadata,
+    };
+  }
+
+  /// <summary>Builds a picture from floating-point samples of 16, 32 or 64 bits, as 32-bit floats.</summary>
+  private static RawImage _FromFloatSamples(TiffFile file) {
+    var format = file.SamplesPerPixel switch {
+      1 => PixelFormat.GrayF32,
+      2 => PixelFormat.GrayAlphaF32,
+      3 => PixelFormat.RgbF32,
+      4 => PixelFormat.RgbaF32,
+      _ => throw new ArgumentException($"Unsupported TIFF configuration: {file.SamplesPerPixel} floating-point samples a pixel.", nameof(file)),
+    };
+    if (file.BitsPerSample is not (16 or 32 or 64))
+      throw new ArgumentException($"Unsupported TIFF configuration: {file.BitsPerSample}-bit floating-point samples.", nameof(file));
+
+    var count = (long)file.Width * file.Height * file.SamplesPerPixel;
+    var bytes = file.BitsPerSample / 8;
+    if (file.PixelData.LongLength < count * bytes)
+      throw new ArgumentException("The TIFF's pixel data is shorter than its size states.", nameof(file));
+
+    var pixels = new byte[count * 4];
+    for (var i = 0; i < count; ++i) {
+      var from = file.PixelData.AsSpan((int)(i * bytes));
+      var value = bytes switch {
+        2 => (float)System.Buffers.Binary.BinaryPrimitives.ReadHalfLittleEndian(from),
+        4 => System.Buffers.Binary.BinaryPrimitives.ReadSingleLittleEndian(from),
+        _ => (float)System.Buffers.Binary.BinaryPrimitives.ReadDoubleLittleEndian(from),
+      };
+      System.Buffers.Binary.BinaryPrimitives.WriteSingleLittleEndian(pixels.AsSpan((int)(i * 4)), value);
+    }
+
+    return new() {
+      Width = file.Width,
+      Height = file.Height,
+      Format = format,
+      PixelData = pixels,
       Metadata = file.Metadata,
     };
   }

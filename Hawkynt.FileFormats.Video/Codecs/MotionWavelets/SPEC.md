@@ -1,53 +1,168 @@
 # Aware Motion Wavelets (MWV1)
 
-Issue [#1427](https://github.com/Hawkynt/PNGCrushCS/issues/1427). This is a recovered, partial bitstream specification, not a vendor standard. Only claims supported by the evidence below are made.
+Issue [#1427](https://github.com/Hawkynt/PNGCrushCS/issues/1427). A recovered specification of the
+bitstream and of the picture the vendor's Video for Windows driver (`icmw_32.dll`) shows for it.
+All names are ours. Multi-byte fields are big-endian unless stated otherwise.
 
-## Sources and limits
+## Sources and rung
 
-- [MultimediaWiki: Motion Wavelets](https://wiki.multimedia.cx/index.php/Motion_Wavelets) — field layout, tags, entropy symbol meanings and wavelet scaling.
-- [Kostya's reverse-engineering notes](https://codecs.multimedia.cx/2021/12/looking-at-aware-motionwavelets/) — interleaved bands, scan order and vertical scale.
-- [NihAV decoder, snapshot fd9b8b44f7fff6b492b682850e291f82ba77968c](https://github.com/Pheo/nihav/blob/main/nihav-misc/src/codecs/mwv1.rs) — rung 2, AGPL-3.0 ([AGPL-3.0 license text](https://github.com/Pheo/nihav/blob/main/COPYING)). The fixed entropy codewords and lengths are format constants. No implementation code is licensed for reuse here. Its tests publish three frame digests for test.avi; these are a prospective independent oracle, not measurements of this implementation.
-- [Corpus and vendor DLL](https://samples.ffmpeg.org/V-codecs/MWV1/) — test.avi, crash-wavelets.avi, icmw_32.dll. No DLL execution or sample decode has been performed here.
+- **Rung 2, reference reading:** [NihAV's decoder, snapshot fd9b8b44f7fff6b492b682850e291f82ba77968c](https://github.com/Pheo/nihav/blob/main/nihav-misc/src/codecs/mwv1.rs)
+  (AGPL-3.0), [MultimediaWiki: Motion Wavelets](https://wiki.multimedia.cx/index.php/Motion_Wavelets) and
+  [Kostya's notes](https://codecs.multimedia.cx/2021/12/looking-at-aware-motionwavelets/). They gave the
+  tag layout, the band order and the symbol meanings. No code was taken.
+- **Rung 2, the vendor driver:** `icmw_32.dll` from the [sample corpus](https://samples.ffmpeg.org/V-codecs/MWV1/),
+  studied by static analysis into a written specification and run under Wine in a small ICDecompress /
+  ICCompress host as a black-box oracle. Everything about reconstruction below (fixed-point
+  dequantisation, lifting, colour conversion, fields, D7) comes from that work. Where the driver and
+  NihAV disagree the driver wins: NihAV reconstructs in floating point to YUV, the driver in 16-bit
+  integers to BGR24, and NihAV's alternate codebook has 16:FFFF for symbol 0 where the driver has 16:FFE4.
+- **Constants** (the two codebooks, run and escape tables) are copied exactly; they were compared entry
+  by entry with the tables in the driver.
+
+The driver has a second, floating-point reconstruction path that it only takes on CPUs without MMX.
+It is not what any user of the last 25 years has seen and is not specified here.
 
 ## Configuration
 
-The FourCC is MWV1. AVI carries the codec configuration after its 40-byte BITMAPINFOHEADER. The raw configuration is at least 64 bytes, big endian, and starts with its total byte count. Offsets: 4 marker (observed 7), 8 version, 12 width, 16 height, 20 unknown 16-bit field, 22 source bits per pixel (16-bit), 24 source format (four raw bytes, e.g. I420 or zero), 28 raw byte count, 32–47 four reserved words, 48 flags, 52–63 six 16-bit transform depths (vertical and horizontal for Y, Cb, Cr).
+The stream format is a 40-byte BITMAPINFOHEADER (`biSize` 104, `biCompression` MWV1) followed by a
+64-byte block:
 
-Initial decode scope: versions 3–5; ordinary three-plane, even frame dimensions, symmetric nonzero transform depths below 8, zero flags, source layout I420 or RGB (zero). The reconstruction produces tightly packed Y, Cb, Cr, 8-bit 4:2:0 samples. The initial implementation bounds geometry to 4096x4096 and refuses dimensions whose decomposition would require a synthesis length below three. The latter is a conservative implementation restriction, not a claimed format restriction. Unknown source layouts, flags, versions and asymmetric depths are refused explicitly. The source depth is descriptive of the source layout, not the decoded sample precision.
+| offset | field |
+|-------:|-------|
+| 0 | u32 block size, 64 |
+| 4 | u32 marker, 7 |
+| 8 | u32 version 1-6 (the vendor encoder writes 6; the driver refuses anything above 6) |
+| 12, 16 | u32 width, height (these, not the bitmap header, are used) |
+| 20-47 | source format, informative |
+| 48 | u32 flags |
+| 52, 54 | u16 vertical and horizontal luma transform depth |
+| 56-63 | chroma depths, written as luma - 1 and ignored by the driver |
+
+Flags: 0x100 grayscale (no chroma bands, chroma is 128); 0x2 interlaced, with 0x4 one field per packet
+(0x10 additionally fills the other lines by interpolation), or with 0x40 (version 4 and later) both
+fields per packet. Other bits are ignored.
 
 ## Packets
 
-A packet consists of byte-aligned tags with four FF bytes and an identifier. The AA frame header has a 32-bit big-endian size inclusive of that size field, then three 16-bit fields of incompletely understood meaning, one byte for versions above 1 and a 32-bit packed-size field above version 4. The known decoder does not use these fields in reconstruction. They are parsed within the declared tag bounds. D1 bands follow, one per expected band, in order; mode byte 0 is an uncoded zero band, otherwise a big-endian unsigned 32-bit quantizer (fixed point with 15 fractional bits) and MSB-first entropy bits padded to a byte. A complete packet must provide every expected band. Empty packets are not assumed to be coded pictures. D2/DA/DD/AB and other alternate or unknown tags are refused pending evidence of their semantics; D7 is a length-13 auxiliary tag whose nine bytes have no reconstructed sample effect in the reference decoder.
+A packet is a chain of chunks, each `FF FF FF FF tag`. An empty packet is a dropped frame: the driver
+writes nothing and the previous picture stays.
 
-For each plane, split each dimension into low ceil(n/2) and high floor(n/2), recursively splitting only the low-low region. The stream order starts with the three terminal LL regions in Y, Cb, Cr order. Then, from each plane's coarsest detail scale upward, emit horizontal high, vertical high, both high, each interleaving Y, Cb, Cr for planes with a band at that scale. The quantization multiplier is 2 to the power of the detail scale index (coarsest = 0).
+- `AA` header: u32 length counting itself, u16 low-band offset per plane (Y, then Cb and Cr unless
+  grayscale), u8 field byte (version 2 and later), u32 packet length (version 5 and later). Reading
+  stops at that packet length. The rest up to the stated length is skipped.
+- Chunks before the first band: `D7` rectangle (u32 length >= 13, u16 x, y, w, h, u8 n), `DD` text
+  overlay, any other tag: u32 length counting itself, skipped.
+- Bands: `D1`, u8 mode, and for modes other than 0 a u32 quantiser q, then MSB-first entropy data
+  padded to a byte. Mode 0 is a band of zeros.
+- In two-field streams a second picture follows the first, with an `AB` header (as `AA` without the
+  packet length).
 
-## Entropy and synthesis
+## Geometry
 
-Each band is visited left to right on even rows, right to left on odd rows. Mode 5 accumulates differences; runs repeat the accumulator. Modes 1 and 9 use ordinary absolute coefficients and zero runs. Modes 2 and 10 use the alternate codebook. Modes 9 and 10 offset non-run coefficients by half a quantization step away from zero (the reference treats a coded zero as negative for this bias). An escape maps an unsigned payload's lower and upper halves to successive negative and positive magnitudes, respectively. For the ordinary book: symbols 0,1,128 consume 8,12,16 bits with positive bases 124,252,2300; 252–255 repeat 1–4 times; 2–4 consume 4,8,12 bits and add 5,21,277; remaining symbols mean symbol minus 128. For the alternate book: 0–64 mean symbol minus 32, 65–123 are runs of symbol minus 64; 239–250 use the published variable run lengths; 254/255 consume 14/10 bits with positive bases 545/33. Unassigned symbols are invalid. Runs cannot exceed the remaining coefficient count.
+Luma is `W x H'` and chroma `W/2 x H'/2`, where `H'` is the coded height: `H`, or `ceil(H/2)` for one
+field, or `H/2` for two. With `L` luma levels, chroma has `L - 1`. Level sizes halve rounding up; each
+level splits into a low part (the first `ceil(n/2)` samples in each direction) and the rest. Band order:
+the three low bands (Y, Cb, Cr), then for each detail level from the coarsest the HL, LH and HH bands,
+each of Y, Cb, Cr where that plane has the level. A band is scanned in rows, even rows left to right,
+odd rows right to left; runs follow the same path.
 
-Synthesize from the coarsest level, horizontal before vertical. For each low/high pair, the two outputs are (low +/- high)/16 +/- (previous low minus next low)/128, using the nearest available low at each boundary. An unpaired final low contributes low/16. Multiply the vertical result by 128 after each level. After the final level add 128, saturate to [0,255] and truncate toward zero.
+## Entropy coding
 
-## Observable behaviour (given / when / then)
+Two prefix books of 256 symbols. Ordinary book (modes 1, 5, 9): symbols 5-127 and 129-251 are the
+values -123..-1 and 1..123; 252-255 are runs of 1-4 zeros; 2, 3, 4 are runs of 5, 21, 277 plus a 4-,
+8- or 12-bit number; 0, 1, 128 are escapes of 8, 12, 16 bits with bases 124, 252, 2300. Alternate book
+(modes 2, 10): 0-64 are the values -32..32 (0 has no code), 65-123 runs of 1-59, 239-250 runs with
+12 widths and bases, 255 and 254 escapes of 10 and 14 bits with bases 33 and 545. An escape reads k
+bits x, `x -= 2^(k-1)`, and gives `x + base` for x >= 0, else `x - base + 1`. A run past the band end is
+an error.
 
-- Given a valid ordinary configuration and a complete intra packet of empty bands, when decoded, then every Y, Cb and Cr sample is 128.
-- Given a mode-5 constant LL band encoded using a difference followed by a repeat, when synthesized, then its samples reflect the decoded constant without carrying state into the next packet.
-- Given an unknown FourCC, when asking the registry, then MWV1 does not claim it.
-- Given a truncated header, missing band, overlong coefficient run or invalid tag, when decoded, then a named exception is raised rather than reading beyond the packet.
-- Given an unknown version, layout, flag or transform geometry, when opening the stream, then it is refused rather than silently interpreted.
-- Given the two real AVI files, when an independent decoder and this decoder run, then compare every frame in the same pixel layout; the result remains unverified until the comparison is actually run.
+## Dequantisation
+
+The step is `f = float32(float32(q / 32768) * g)` with gain `g = 2^r` for detail level r (r = 0 the
+coarsest) and 1 for low bands. From the bit pattern of f: mantissa `m = 0x4000 | (bits >> 9 & 0x3FFF)`,
+shift `s = 141 - exponent`, half `h = 2^(s-1)`, bias `b = (m + 1) >> 1` for modes 9 and 10, else 0.
+All results are stored as 16-bit integers.
+
+- Modes 1 and 9, value v: `sign(v) * ((|v| m + h + b) >> s)`.
+- Modes 2 and 10, value v: `sign(v) * trunc((|v| + 0.5 if mode 10) * f + 0.5)` in double precision.
+- Escapes, all modes but 5: `(int16(v) m + h ± b) >> s`, the bias taking the sign of v.
+- Mode 5 (low bands): a 32-bit accumulator adds each value; the coefficient is the accumulator times f
+  rounded half away from zero. A run repeats the last coefficient.
+
+Then each plane's low band gets `(offset - 128) << levels` added with saturation.
+
+## Synthesis
+
+16-bit saturating integer lifting, per level from the coarsest: every row horizontally, then every
+column vertically. With low part `L`, high part `H` (0 beyond its end), `prev = L[k-1]` (`L[0]` at the
+start) and `next = L[k+1]` (at the end `L[k]`, except horizontally for odd lengths of 3, 5 or 7 modulo 8,
+where it is `L[k-1]`):
+
+```
+c = sat(prev - next);  t = sat(wrap(8 H[k]) + c)
+x[2k] = sat(sat(wrap(8 L[k]) + t) + R) >> S;  x[2k+1] = sat(sat(wrap(8 L[k]) - t) + R) >> S
+```
+
+`R = 4, S = 3`, except on the last vertical step: `S = n + 3`, `R = 2^(n+2) + 128 * 2^S` (n = levels),
+which also restores mid-grey. Vertically, an odd last line is `sat(wrap(8 L) + R) >> S`. A plane with
+no levels is its low band as it stands.
+
+## Picture
+
+- **D7:** outside the rectangle (y and h halved for interlaced streams; `top = H' - h - y`,
+  x and w rounded down to multiples of 4), luma becomes `wrap(Y << (n - 1))`, in pairs of rows and
+  groups of 4 columns. n <= 1 changes nothing.
+- **Colour:** with Cb, Cr of the 2x2 block, `a = Cb - 128`, `b = Cr - 128`, `y = wrap(sat(Y - 16) * 74)`:
+  `B = clip(wrap(y + wrap(129 a)) >> 6)`, `G = clip(wrap(y - sat(25 a + 52 b)) >> 6)`,
+  `R = clip(wrap(y + wrap(102 b)) >> 6)`.
+- **Fields:** one field goes to output lines 1, 3, 5, ... (from the top); the other lines keep what was
+  there. With 0x10 the driver fills them by interpolation; we write the top line as a copy of the first
+  field line and the others as `(above >> 1) + (below >> 1)` per byte, which matches the driver in about
+  three bytes of four and is one less in the rest. Two fields go to the even and the odd lines.
+
+## Limits of the driver
+
+- Its colour converter handles 8 pixels and 2 lines at a time and writes past the row otherwise; widths
+  that are not multiples of 8 and odd coded heights give scrambled pictures. Refused.
+- Its column synthesis runs away on a level 8 or fewer samples wide, and it faults while clearing bands
+  narrower than 6 coefficients. Refused.
+
+## Refused by name
+
+Versions 1 and 2 (another band header and D2 chunks; no stream exists to check them), asymmetric
+transform depths (their extra one-dimensional levels are unverified), depths of 0 or above 4 (the
+encoder never writes them and the gain rule there is unverified), configuration markers other than 7,
+the geometry above, D7 rectangles reaching outside the picture, and quantisers that leave no shift for
+the fixed-point step (0, or steps of 2^13 and more). A packet that ends before its last band is refused;
+the driver keeps its previous picture then.
+
+## Not reproduced
+
+- DD text overlays are skipped; the driver draws the text with built-in bitmap fonts.
+- The flag 0x10 interpolation is an approximation (see Picture).
+- The driver can decode at half size (one level less); this decoder always decodes the full picture.
 
 ## Encoding
 
-The vendor writer's supported versions, header field semantics, and acceptance of independently written packets are not established. Do not register an encoder merely because a self-round-trip succeeds. The documented coefficient syntax can nevertheless be written independently of those fields. The internal intra writer accepts an already supplied, complete AA tag (marker, identifier, length and payload) and a version 3 or 4 stream configuration. It preserves those bytes exactly rather than assigning unverified meaning to them. It refuses version 5, whose packed-size field would have to be updated, and any invalid tag or mismatched geometry. It is not registered as a generic encoder, since the ordinary encoder factory cannot supply a known AA header. No vendor binary is shipped.
+`MotionWaveletsVideoEncoder` writes what the vendor encoder writes for a progressive colour source:
+configuration version 6, an AA header with offsets 128, field byte 0 and the packet length, low bands
+in mode 5, detail bands in mode 9 or 10 (whichever is shorter) or 0 when empty. Its level count is the
+vendor's: with the longer side `big`, the shorter `small` and a threshold of 10 when the width is the
+shorter side (else 7), halve both (rounding up) while `big & ~1 > 39` and `small >> 1` reaches the
+threshold, at most 4 times. Sizes are the vendor encoder's: widths that are multiples of 16 from 80 to
+2048, heights that are multiples of 4 from 60 to 2048. The vendor encoder controls a bit rate; ours uses
+one quantisation step for every band (q chosen so `f = step * 2^levels` everywhere) and the analysis is
+the exact inverse of the lifting above, in double precision.
 
-### Forward analysis and quantization
+## Verification
 
-Invert synthesis in the reverse order: on each level, vertical first (divide the input by 128), then horizontal; recursively analyze only the low-low region. For a paired input a,b the low sample is 8(a+b), and the high sample is 8(a-b) minus (previous low minus next low)/8, with the same replicated boundaries as synthesis. An odd last sample has low = 16a. This is the algebraic inverse, not a separately invented wavelet. Center each input sample by subtracting 128 before analysis.
-
-Quantize each band to nearest integer using a power-of-two step, starting with 1/64 effective coefficient units and doubling until all absolute quantized coefficients are within 16000. The written fixed-point quantizer compensates for the band scale multiplier. This keeps both absolute and successive differential values within the non-overflowing ordinary escape range. Emit mode 0 for an entirely zero quantized band; otherwise use mode 5 for terminal LL and mode 1 for detail. Encode zero differences or zero coefficients by the ordinary run symbols (maximum 4372 per run), split longer runs, and byte-align with zero padding. Encode nonzero values directly for magnitudes 1–123 or use the 8-, 12- or 16-bit escape as appropriate. These are choices made by this writer, not requirements of the original encoder.
-
-Given a valid version 3/4 configuration and a supplied AA header, when a neutral or varied 8-bit 4:2:0 picture is written and decoded, then the original header is unchanged and the reconstructed samples differ by at most one for the constructed tests. Given missing or incompatible header bytes, when creating the writer, then it refuses. This demonstrates the coefficient syntax only; vendor acceptance, general error bounds, and interpretation of the supplied header remain unverified.
-
-### Available independent evidence
-
-The sample directory lists test.avi and crash-wavelets.avi; its [checksums](https://samples.ffmpeg.org/V-codecs/MWV1/md5sum) identify the files. The [historical crash report](https://samples.ffmpeg.org/V-codecs/MWV1/crash-wavelets.txt) documents instability and orientation problems in an old MPlayer build, so that report is not a successful oracle capture. The NihAV test records first-three-frame MD5 values 9f2e0e5ba767c1ae8c009dca7159d0cd, fc00be21899736d06b18dd405261af2c and f113305dffac919f0b64890e18c60420, over its allocated YUV buffer (dimensions aligned to four before chroma subsampling). For an aligned source, this is the same byte layout as the tight YUV output; for other geometry, a tight-plane dump is needed instead. The public sample binaries could not be retrieved in this environment.
+- The decoder's pictures equal the driver's byte for byte on every picture of `test.avi` (15) and
+  `crash-wavelets.avi` (403, of which 20 empty and one cut short); the SHA-256 digests are in
+  `MotionWaveletsRealSampleOracleTests`. The written specification behind it was also checked against
+  streams made by the vendor encoder (bit rates 0.3 to 4.9 bits per pixel, every input format it takes,
+  grayscale, one and two fields, sizes from 80x60 to 2048x64 and 96x2048).
+- Packets from `MotionWaveletsVideoEncoder` (two pictures each at 80x60, 176x144, 320x240 with steps
+  0.25, 2 and 16, 640x480, 2048x64, 96x2048 and 80x2048) were decoded by the driver under Wine; its
+  pictures equal this decoder's byte for byte. The 80x60 one is committed with the driver's digest.
+- Not verified: the flag 0x10 interpolation (approximated), DD overlays, half-size decoding, versions 1
+  and 2, asymmetric depths.

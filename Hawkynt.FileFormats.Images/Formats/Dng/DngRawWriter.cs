@@ -2,8 +2,10 @@ using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
 using System.Text;
 using FileFormat.CameraRaw;
+using FileFormat.Gpr;
 
 namespace FileFormat.Dng;
 
@@ -41,6 +43,8 @@ internal static class DngRawWriter {
       throw new ArgumentException("The sensor states more samples than it holds.", nameof(sensor));
 
     var lossless = file.Compression == DngCompression.LosslessJpeg;
+    var vc5 = file.Compression == DngCompression.Vc5;
+    var tiled = lossless || vc5;
     var bits = lossless ? Math.Clamp(sensor.BitsPerSample, 2, 16) : 16;
     if (lossless && sensor.Samples.Any(s => s >> bits != 0))
       bits = 16;
@@ -48,7 +52,25 @@ internal static class DngRawWriter {
     // The image data, strip or tiles.
     var chunks = new List<byte[]>();
     int tileWidth = width, tileHeight = height;
-    if (lossless) {
+    if (vc5) {
+      if (spp != 1 || sensor.CfaWidth != 2 || sensor.CfaHeight != 2 || !GprVc5.SupportsPattern(sensor.CfaPattern))
+        throw new NotSupportedException("GPR requires an RGGB or GBRG Bayer sensor.");
+      if (width <= 0 || height <= 0 || width > 65520 || height > 65520 || (long)width * height > 64L * 1024 * 1024)
+        throw new InvalidDataException("GPR sensor geometry exceeds the supported range.");
+      tileWidth = Math.Max(48, (width + 15) & ~15);
+      tileHeight = Math.Max(48, (height + 15) & ~15);
+      if ((long)tileWidth * tileHeight > 64L * 1024 * 1024)
+        throw new InvalidDataException("Padded GPR tile exceeds the supported range.");
+      var tile = new ushort[tileWidth * tileHeight];
+      for (var y = 0; y < tileHeight; ++y)
+        for (var x = 0; x < tileWidth; ++x) {
+          // Repeat the final CFA cell where possible, not a sensor sample of another colour.
+          var sx = x < width ? x : width < 2 ? 0 : width - 1 - ((width - 1 - x) & 1);
+          var sy = y < height ? y : height < 2 ? 0 : height - 1 - ((height - 1 - y) & 1);
+          tile[y * tileWidth + x] = sensor.Samples[sy * width + sx];
+        }
+      chunks.Add(GprVc5.Encode(tile, tileWidth, tileHeight, sensor.WhiteLevel, sensor.CfaPattern));
+    } else if (lossless) {
       tileWidth = tileHeight = _TileSize;
       for (var ty = 0; ty < height; ty += _TileSize)
         for (var tx = 0; tx < width; tx += _TileSize) {
@@ -89,12 +111,12 @@ internal static class DngRawWriter {
     Longs(DngDirectory.TagImageWidth, width);
     Longs(DngDirectory.TagImageLength, height);
     Shorts(DngDirectory.TagBitsPerSample, Enumerable.Repeat(bits, spp).ToArray());
-    Shorts(DngDirectory.TagCompression, lossless ? DngRawDecoder.CompressionLosslessJpeg : DngRawDecoder.CompressionNone);
+    Shorts(DngDirectory.TagCompression, vc5 ? DngRawDecoder.CompressionVc5 : lossless ? DngRawDecoder.CompressionLosslessJpeg : DngRawDecoder.CompressionNone);
     Shorts(DngDirectory.TagPhotometric, spp == 1 ? (int)DngPhotometric.Cfa : (int)DngPhotometric.LinearRaw);
     Shorts(DngDirectory.TagSamplesPerPixel, spp);
     Shorts(284, 1); // PlanarConfiguration: chunky
 
-    if (lossless) {
+    if (tiled) {
       Longs(DngDirectory.TagTileWidth, tileWidth);
       Longs(DngDirectory.TagTileLength, tileHeight);
       Longs(DngDirectory.TagTileOffsets, new long[chunks.Count]);
@@ -113,7 +135,7 @@ internal static class DngRawWriter {
     }
 
     Bytes(DngDirectory.TagDngVersion, 1, file.DngVersion is { Length: >= 4 } v ? v[..4] : [1, 4, 0, 0]);
-    Bytes(50707, 1, [1, 1, 0, 0]); // DNGBackwardVersion
+    Bytes(50707, 1, vc5 ? [1, 3, 0, 0] : [1, 1, 0, 0]); // DNGBackwardVersion
     Ascii(DngDirectory.TagUniqueCameraModel, string.IsNullOrEmpty(file.CameraModel) ? _DefaultCameraModel : file.CameraModel);
 
     // Black level over its repeat cell.
@@ -141,7 +163,7 @@ internal static class DngRawWriter {
     var wb = sensor.WhiteBalance is { Length: >= 3 } w && w.Take(3).All(static f => f > 0) ? w : [1f, 1f, 1f];
     Rationals(DngDirectory.TagAsShotNeutral, wb.Take(3).Select(f => wb[1] / (double)f));
 
-    return _Assemble(entries, chunks, lossless);
+    return _Assemble(entries, chunks, tiled);
   }
 
   private static byte[] _Assemble(SortedDictionary<ushort, (ushort Type, uint Count, byte[] Value)> entries, List<byte[]> chunks, bool tiled) {

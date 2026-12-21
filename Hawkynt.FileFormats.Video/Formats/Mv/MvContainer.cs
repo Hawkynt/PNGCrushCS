@@ -232,6 +232,9 @@ public sealed class MvContainer : IVideoContainerReader<MvContainer> {
     var tag = (format, compression, bytes) switch {
       ("401", "100", 1) => "P08S",
       ("401", "100", 2) => "P16B",
+      // AUDIO_FORMAT carries the Audio File Library's sample formats: 401 two's complement,
+      // 402 unsigned (AF_SAMPFMT_UNSIGNED in libaudiofile's audiofile.h).
+      ("402", "100", 1) => "raw ",
       _ => null,
     };
     return new() {
