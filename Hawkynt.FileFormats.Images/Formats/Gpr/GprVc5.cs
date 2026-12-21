@@ -63,6 +63,7 @@ internal static class GprVc5 {
     var hasWidth = false;
     var hasHeight = false;
     var hasFormat = false;
+    var hasChannelCount = false;
     var at = 4;
     while (seen < 40) {
       if (span.Length - at < 4)
@@ -74,7 +75,7 @@ internal static class GprVc5 {
       at += 4;
 
       switch (tag) {
-        case 12: _Require(value == 4, "channel count"); break;
+        case 12: _Require(value == 4, "channel count"); hasChannelCount = true; break;
         case 14: _Require(value == 10, "subband count"); break;
         case 20: _Require(value == width, "image width"); hasWidth = true; break;
         case 21: _Require(value == height, "image height"); hasHeight = true; break;
@@ -99,7 +100,7 @@ internal static class GprVc5 {
             throw new InvalidDataException("GPR VC-5 chunk extends outside the tile.");
 
           if ((tag & 0xff00) == 0x6000) {
-            _Require(hasWidth && hasHeight && hasFormat, "required image header");
+            _Require(hasWidth && hasHeight && hasFormat && hasChannelCount, "required image header");
             _Require(channel < 4 && subband < 10, "codeblock position");
             if (bands[channel][subband] != null)
               throw new InvalidDataException("Duplicate VC-5 channel/subband codeblock.");
