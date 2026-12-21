@@ -20609,25 +20609,29 @@ Implements `IEquatable<GtfTexture>`.
 
 ### Namespace `FileFormat.Gtx`
 
-[`GtxFile`](#gtxfile) · [`GtxSurface`](#gtxsurface)
+[`GtxFile`](#gtxfile) · [`GtxSurface`](#gtxsurface) · [`GtxTextureView`](#gtxtextureview)
 
 #### `GtxFile`
 
-Implements `IEquatable<GtxFile>`, `IImageFormatMetadata<GtxFile>`, `IImageFormatReader<GtxFile>`, `IImageInfoReader<GtxFile>`, `IImageToRawImage<GtxFile>`, `IMultiImageFileFormat<GtxFile>`.
+Implements `IEquatable<GtxFile>`, `IImageFormatMetadata<GtxFile>`, `IImageFormatReader<GtxFile>`, `IImageFormatWriter<GtxFile>`, `IImageFromRawImage<GtxFile>`, `IImageInfoReader<GtxFile>`, `IImageToRawImage<GtxFile>`, `IMultiImageFileFormat<GtxFile>`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `GtxFile` | `GtxFile()` |  |
 | `MaxDimension` | `const int MaxDimension` |  |
 | `MaxSlices` | `const int MaxSlices` |  |
+| `AlignBlocks` | `bool AlignBlocks { get; init; }` |  |
 | `MajorVersion` | `uint MajorVersion { get; init; }` |  |
 | `MinorVersion` | `uint MinorVersion { get; init; }` |  |
 | `Surfaces` | `IReadOnlyList<GtxSurface> Surfaces { get; init; }` |  |
 | `DecodeLevel` | `static RawImage DecodeLevel(GtxSurface surface, int level, int slice = 0)` |  |
+| `FromLinearLevels` | `static GtxSurface FromLinearLevels(GtxSurface surface, IReadOnlyList<byte[]> levels)` |  |
+| `FromRawImage` | `static GtxFile FromRawImage(RawImage image)` |  |
 | `FromSpan` | `static GtxFile FromSpan(ReadOnlySpan<byte> data)` |  |
 | `ImageCount` | `static int ImageCount(GtxFile file)` |  |
 | `LevelData` | `static ReadOnlySpan<byte> LevelData(GtxSurface surface, int level)` |  |
 | `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` |  |
+| `ToBytes` | `static byte[] ToBytes(GtxFile file)` |  |
 | `ToRawImage` | `static RawImage ToRawImage(GtxFile file)` |  |
 | `ToRawImage` | `static RawImage ToRawImage(GtxFile file, int index)` |  |
 | `UntileLevel` | `static byte[] UntileLevel(GtxSurface surface, int level)` |  |
@@ -20654,10 +20658,24 @@ Implements `IEquatable<GtxSurface>`.
 | `MipOffsets` | `uint[] MipOffsets { get; init; }` |  |
 | `Pitch` | `int Pitch { get; init; }` |  |
 | `Swizzle` | `uint Swizzle { get; init; }` |  |
+| `TextureRegisters` | `uint[] TextureRegisters { get; init; }` |  |
 | `TileMode` | `Gx2TileMode TileMode { get; init; }` |  |
 | `Use` | `uint Use { get; init; }` |  |
+| `View` | `GtxTextureView? View { get; init; }` |  |
 | `Width` | `int Width { get; init; }` |  |
 | `SlicesAt` | `int SlicesAt(int level)` |  |
+
+#### `GtxTextureView`
+
+Implements `IEquatable<GtxTextureView>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `GtxTextureView` | `GtxTextureView(uint FirstMip, uint MipCount, uint FirstSlice, uint SliceCount)` |  |
+| `FirstMip` | `uint FirstMip { get; init; }` |  |
+| `FirstSlice` | `uint FirstSlice { get; init; }` |  |
+| `MipCount` | `uint MipCount { get; init; }` |  |
+| `SliceCount` | `uint SliceCount { get; init; }` |  |
 
 ### Namespace `FileFormat.GunPaint`
 
