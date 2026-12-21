@@ -200,7 +200,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | C64Multi | `.ocp`, `.hires`, `.ami` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | Calamus | `.cpi`, `.crg` | ✅ | ✅ | — | — | — | none |
 | Cals | `.cal`, `.cals`, `.gp4`, `.mil` | ✅ | ✅ | — | — | — | ImageMagick, XnView |
-| CameraRaw | `.cr2`, `.nef`, `.arw`, `.orf`, `.ori`, `.rw2`, `.pef`, `.ptx`, `.raf`, `.raw`, `.srw`, `.dcs`, `.dcr`, `.kdc`, `.srf`, `.sr2`, `.mos`, `.3fr`, `.mef`, `.nrw`, `.rwl`, `.erf`, `.iiq` | ✅ | ✅ | ✅ | ✅ | — | ImageMagick, XnView, IrfanView, ffmpeg |
+| CameraRaw | `.cr2`, `.nef`, `.arw`, `.orf`, `.ori`, `.rw2`, `.pef`, `.ptx`, `.raf`, `.raw`, `.srw`, `.dcs`, `.dcr`, `.kdc`, `.srf`, `.sr2`, `.mos`, `.3fr`, `.mef`, `.nrw`, `.rwl`, `.erf` | ✅ | ✅ | ✅ | ✅ | — | ImageMagick, XnView, IrfanView, ffmpeg |
 | CanonNavFax | `.can` | ✅ | ✅ | — | — | — | none |
 | Canvas | `.cvs` | ✅ | ✅ | — | — | — | none |
 | CanvasRaster | `.ful` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
@@ -718,6 +718,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | Pgf | `.pgf` | ✅ | ✅ | ✅ | — | — | none |
 | PgmYuv | `.pgmyuv` | ✅ | ✅ | — | — | — | ffmpeg |
 | Pgx | `.pgx` | ✅ | ✅ | — | — | — | ImageMagick, ffmpeg |
+| PhaseOne | `.iiq`, `.cap`, `.eip` | ✅ | ✅ | — | — | — | none (LibRaw sensor reference) |
 | Phm | `.phm` | ✅ | ✅ | — | — | — | ImageMagick, ffmpeg |
 | PhotoChrome | `.pcf`, `.phc` | ✅ | ✅ | — | — | — | none |
 | PhotoChromePcs | `.pcs` | ✅ | ✅ | — | — | — | recoil2png |
