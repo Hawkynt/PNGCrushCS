@@ -65,7 +65,9 @@ public sealed class HasselbladFffTests {
   [Category("Unit")]
   public void OtherTiffAndTruncatedStrip_AreRefused() {
     Assert.That(CameraRawFile.MatchesSignature(_Fff(true, make: "OTHER")), Is.Not.True);
-    Assert.Throws<InvalidDataException>(() => CameraRawReader.ReadSensor(_Fff(true)[..^1]));
+    var truncated = _Fff(true);
+    Array.Resize(ref truncated, truncated.Length - 1);
+    Assert.Throws<InvalidDataException>(() => CameraRawReader.ReadSensor(truncated));
     Assert.Throws<InvalidDataException>(() => CameraRawReader.ReadSensor(_Fff(true, compressed: true)));
   }
 
