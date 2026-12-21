@@ -68,7 +68,7 @@ public sealed class CriFile : IImageFormatReader<CriFile>, IImageToRawImage<CriF
     };
   }
 
-  /// <summary>The native mosaic as left-aligned 16-bit samples, matching FFmpeg bayer_*16 output.</summary>
+  /// <summary>The native mosaic in CFA16 form with right-justified samples and declared precision.</summary>
   public static RawImage ToRawImage(CriFile file) => ToSensorRawImage(file);
 
   /// <summary>Return right-justified CFA samples and the actual sample precision.</summary>
