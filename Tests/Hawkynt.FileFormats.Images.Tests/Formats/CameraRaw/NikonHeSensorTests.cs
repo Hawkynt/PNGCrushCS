@@ -146,7 +146,7 @@ public sealed class NikonHeSensorTests {
           gcli[0] = 0x20;
         byte[] magnitude = !coefficient ? [] : separateSigns ? [0xC0] : [(byte)(negative ? 0xCC : 0x0C), 0];
         byte[] signs = coefficient && separateSigns ? [(byte)(negative ? 0xC0 : 0)] : [];
-        var header = (1UL << 55) | ((ulong)magnitude.Length << 35) | ((ulong)gcli.Length << 15) | (ulong)signs.Length;
+        var header = (1UL << 55) | ((ulong)magnitude.Length << 35) | ((ulong)(uint)gcli.Length << 15) | (uint)signs.Length;
         for (var shift = 48; shift >= 0; shift -= 8)
           packets.Add((byte)(header >> shift));
         packets.AddRange(gcli);
