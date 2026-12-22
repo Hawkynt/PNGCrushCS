@@ -13,8 +13,8 @@ namespace FileFormat.Codecs;
 /// <param name="BitDepth">10, or 12 for the chroma formats whose profiles define it (not 4:0:0).</param>
 /// <param name="Qp">The tile QP every luma component is coded at: qP of RFC 9924, 6.3, 0 to 51 + 6 * (BitDepth - 8).</param>
 /// <param name="ChromaQpOffset">Added to <paramref name="Qp"/> for every other component, clipped to the range.</param>
-/// <param name="TileWidthInMbs">Tile width in 16-pixel macroblocks; zero picks 16, widened when the frame would need more than 20 tile columns.</param>
-/// <param name="TileHeightInMbs">Tile height in macroblocks; zero picks 16, heightened when the frame would need more than 20 tile rows.</param>
+/// <param name="TileWidthInMbs">Tile width in 16-pixel macroblocks, at least 16 (RFC 9924's minimum tile width); zero picks 16, widened when the frame would need more than 20 tile columns.</param>
+/// <param name="TileHeightInMbs">Tile height in macroblocks, at least 8 (RFC 9924's minimum tile height); zero picks 16, heightened when the frame would need more than 20 tile rows.</param>
 /// <param name="TileSizesInFrameHeader">Whether the frame header repeats the tile sizes (<c>tile_size_present_in_fh_flag</c>).</param>
 /// <param name="QuantizationMatrix">Sixty-four weights, 1 to 255, in raster order, applied to every component; <c>null</c> for the flat sixteen.</param>
 public sealed record ApvEncoderSettings(
@@ -55,6 +55,8 @@ public sealed class ApvVideoEncoder : IVideoCodecEncoder<ApvVideoEncoder> {
 
   private const int _DEFAULT_TILE_MBS = 16;
   private const int _MAXIMUM_TILE_GRID = 20;
+  private const int _MINIMUM_TILE_WIDTH_MBS = 16;
+  private const int _MINIMUM_TILE_HEIGHT_MBS = 8;
   private const double _DEFAULT_FRAME_RATE = 60;
 
   private readonly MediaStreamInfo _requested;
@@ -115,6 +117,10 @@ public sealed class ApvVideoEncoder : IVideoCodecEncoder<ApvVideoEncoder> {
 
     if (settings.QuantizationMatrix is { } custom && (custom.Length != 64 || Array.IndexOf(custom, (byte)0) >= 0))
       throw new NotSupportedException("An APV quantisation matrix is sixty-four weights from 1 to 255.");
+
+    // RFC 9924 requires tiles of at least 16 x 8 macroblocks; FFmpeg's apv decoder refused smaller ones.
+    if (settings.TileWidthInMbs is > 0 and < _MINIMUM_TILE_WIDTH_MBS || settings.TileHeightInMbs is > 0 and < _MINIMUM_TILE_HEIGHT_MBS)
+      throw new NotSupportedException($"APV tiles are at least {_MINIMUM_TILE_WIDTH_MBS} x {_MINIMUM_TILE_HEIGHT_MBS} macroblocks; {settings.TileWidthInMbs} x {settings.TileHeightInMbs} was asked for.");
 
     var widthInMbs = (stream.Width + 15) / 16;
     var heightInMbs = (stream.Height + 15) / 16;

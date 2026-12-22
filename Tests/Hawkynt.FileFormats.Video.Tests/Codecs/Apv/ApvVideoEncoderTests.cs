@@ -158,6 +158,19 @@ public sealed class ApvVideoEncoderTests {
       Assert.That(a[t], Is.EqualTo(b[t]), $"tile {t}");
   }
 
+  [TestCase(15, 8)]
+  [TestCase(16, 7)]
+  [TestCase(1, 1)]
+  public void TilesBelowTheMinimumAreRefused(int tileWidth, int tileHeight)
+    => Assert.Throws<NotSupportedException>(() => ApvVideoEncoder.Create(ApvFixtures.Stream(64, 32), new(TileWidthInMbs: tileWidth, TileHeightInMbs: tileHeight)));
+
+  [Test]
+  public void TheSmallestTilesAreAccepted() {
+    var encoder = ApvVideoEncoder.Create(ApvFixtures.Stream(272, 136), new(TileWidthInMbs: 16, TileHeightInMbs: 8));
+    ApvVideoDecoder.DecodePrimary(encoder.EncodeAccessUnit(ApvFixtures.Picture(272, 136, 2, 10)), out var header);
+    Assert.That((header.TileColumns, header.TileRows), Is.EqualTo((2, 2)));
+  }
+
   [Test]
   public void DefaultTilesStayWithinTheTwentyByTwentyGrid() {
     var encoder = ApvVideoEncoder.Create(ApvFixtures.Stream(7680, 64), new());

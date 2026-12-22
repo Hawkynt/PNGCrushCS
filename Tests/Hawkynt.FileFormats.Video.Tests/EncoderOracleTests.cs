@@ -111,12 +111,13 @@ public sealed class EncoderOracleTests {
       Assert.Ignore("No RFC 9924 profile codes 4:0:0 at twelve bits.");
 
     FFmpegOracle.RequireComponent("decoder", "apv");
-    const int width = 72, height = 40, count = 2;
+    // Seventeen by nine macroblocks: a two by two grid of the smallest tiles RFC 9924 allows.
+    const int width = 272, height = 136, count = 2;
     var stream = new MediaStreamInfo {
       Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("apv1"),
       Width = width, Height = height, TimeBase = new(1, 25), FrameRate = new(25, 1),
     };
-    var encoder = ApvVideoEncoder.Create(stream, new(chroma, depth, Qp: 20, TileWidthInMbs: 2, TileHeightInMbs: 1));
+    var encoder = ApvVideoEncoder.Create(stream, new(chroma, depth, Qp: 20, TileWidthInMbs: 16, TileHeightInMbs: 8));
     var packets = new List<CodedPacket>();
     var expected = new List<byte>();
     for (var n = 0; n < count; ++n) {

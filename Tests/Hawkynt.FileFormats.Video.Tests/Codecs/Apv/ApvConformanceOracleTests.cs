@@ -75,8 +75,8 @@ public sealed class ApvConformanceOracleTests {
     if (string.IsNullOrWhiteSpace(tool) || !File.Exists(tool))
       Assert.Inconclusive("Set OAPV_APP_DEC to OpenAPV's oapv_app_dec.");
 
-    const int width = 136, height = 72;
-    var encoder = ApvVideoEncoder.Create(ApvFixtures.Stream(width, height), new(chroma, depth, Qp: 18, TileWidthInMbs: 4, TileHeightInMbs: 2));
+    const int width = 272, height = 136;
+    var encoder = ApvVideoEncoder.Create(ApvFixtures.Stream(width, height), new(chroma, depth, Qp: 18, TileWidthInMbs: 16, TileHeightInMbs: 8));
     var units = Enumerable.Range(0, 2).Select(n => encoder.EncodeAccessUnit(ApvFixtures.Picture(width, height, chroma, depth, n))).ToList();
     var expected = units.SelectMany(static u => ApvVideoDecoder.DecodePrimary(u, out _).ToPlanarLittleEndian()).ToArray();
 
