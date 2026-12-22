@@ -204,12 +204,14 @@ public sealed class VividasContainerTests {
         Is.EqualTo(ours.Where(static p => p.StreamIndex == 1).Select(static p => p.Data.Length)));
       Assert.That(ours.Count(static p => p.StreamIndex == 1), Is.EqualTo(sounds.Count));
 
-      // FFmpeg's Vividas demuxer ends every file, real ones included, with AVERROR_INVALIDDATA after
-      // the last sample block, which ffmpeg reports as "Error during demuxing: Invalid data found".
-      // Every picture must still have been decoded, and nothing else may be reported.
+      // FFmpeg's Vividas demuxer ends every file, real ones included, with an error after the last
+      // sample block: AVERROR_INVALIDDATA from 9.0 on ("Error during demuxing: Invalid data found"),
+      // AVERROR(EIO) before ("Error during demuxing: Input/output error"). Every picture must still
+      // have been decoded, and nothing else may be reported.
       var (_, diagnostics) = StreamingOracle.TryFFmpeg(directory.FullName, "-i clip.viv -map 0:v -f framecrc frames.txt");
       var unexpected = diagnostics.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-        .Where(static line => !line.Contains("Error during demuxing: Invalid data found", StringComparison.Ordinal)).ToList();
+        .Where(static line => !line.Contains("Error during demuxing: Invalid data found", StringComparison.Ordinal)
+          && !line.Contains("Error during demuxing: Input/output error", StringComparison.Ordinal)).ToList();
       Assert.That(unexpected, Is.Empty, diagnostics);
       var frames = File.ReadAllLines(Path.Combine(directory.FullName, "frames.txt")).Count(static line => line.StartsWith("0,", StringComparison.Ordinal));
       Assert.That(frames, Is.EqualTo(12), diagnostics);
