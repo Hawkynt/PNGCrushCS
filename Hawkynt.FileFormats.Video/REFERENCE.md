@@ -184,7 +184,7 @@ Implements `IVideoContainerWriter<ApvVideoWriter>`, `IVideoFormatMetadata<ApvVid
 
 ### Namespace `FileFormat.Arriraw`
 
-[`ArrirawCameraMetadata`](#arrirawcamerametadata) · [`ArrirawCameraPosition`](#arrirawcameraposition) · [`ArrirawCameraState`](#arrirawcamerastate) · [`ArrirawContainer`](#arrirawcontainer) · [`ArrirawFrame`](#arrirawframe) · [`ArrirawFrameCapture`](#arrirawframecapture) · [`ArrirawLensConfiguration`](#arrirawlensconfiguration)
+[`ArrirawCameraMetadata`](#arrirawcamerametadata) · [`ArrirawCameraPosition`](#arrirawcameraposition) · [`ArrirawCameraState`](#arrirawcamerastate) · [`ArrirawContainer`](#arrirawcontainer) · [`ArrirawFrameCapture`](#arrirawframecapture) · [`ArrirawLensConfiguration`](#arrirawlensconfiguration)
 
 #### `ArrirawCameraMetadata`
 
@@ -247,31 +247,6 @@ Implements `IVideoContainerReader<ArrirawContainer>`, `IVideoFormatMetadata<Arri
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(ArrirawContainer container)` | Enumerate independently coded pictures without unpacking their photosites. |
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(ArrirawContainer container, int streamIndex)` | Enumerate packets for the selected stream. |
 | `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(ArrirawContainer container)` | Describe the single ARRIRAW picture stream. |
-
-#### `ArrirawFrame`
-
-A legacy version-3 ARRIRAW or bounded direct-HDE frame, with original metadata and opaque image payload.
-
-| Member | Signature | Summary |
-| --- | --- | --- |
-| `ExposureIndex` | `uint? ExposureIndex { get; }` | Camera exposure index, if stated. |
-| `FocalLengthMicrometers` | `uint? FocalLengthMicrometers { get; }` | Lens focal length in micrometers, if stated. |
-| `FocusDistance` | `uint? FocusDistance { get; }` | Lens focus distance; `MaxValue` means infinity, null means unknown. |
-| `FocusUnit` | `uint? FocusUnit { get; }` | Lens focus distance unit, if stated. |
-| `Header` | `ReadOnlyMemory<byte> Header { get; }` | Original 4096-byte header, including unrecognized metadata. |
-| `Height` | `int Height { get; }` | Stored image height in photosites. |
-| `ImageData` | `ReadOnlyMemory<byte> ImageData { get; }` | Opaque packed photosites or HDE bitstream, without the header or look curve. |
-| `IsHde` | `bool IsHde { get; }` | Whether the frame carries a direct HDE bitstream rather than packed photosites. |
-| `LensModel` | `string LensModel { get; }` | Lens model as recorded by the camera, if stated. |
-| `LookCurve` | `ReadOnlyMemory<byte> LookCurve { get; }` | Original optional look curve bytes. |
-| `MasterTimecodeBase` | `uint? MasterTimecodeBase { get; }` | Original master timecode base field, if stated. |
-| `MasterTimecodeDropFrame` | `uint? MasterTimecodeDropFrame { get; }` | Original master timecode drop-frame field, if stated. |
-| `MasterTimecodeFrameCounter` | `uint? MasterTimecodeFrameCounter { get; }` | Master timecode frame counter, if stated. |
-| `MasterTimecode` | `uint? MasterTimecode { get; }` | Original packed master timecode word, if stated. |
-| `ProjectFramesPerSecondMilli` | `uint? ProjectFramesPerSecondMilli { get; }` | Project frame rate in thousandths of a frame per second, if stated. |
-| `SensorFramesPerSecondMilli` | `uint? SensorFramesPerSecondMilli { get; }` | Sensor frame rate in thousandths of a frame per second, if stated. |
-| `WhiteBalanceKelvin` | `uint? WhiteBalanceKelvin { get; }` | White-balance color temperature, in kelvin, if stated. |
-| `Width` | `int Width { get; }` | Stored image width in photosites. |
 
 #### `ArrirawFrameCapture`
 
@@ -800,6 +775,64 @@ Implements `IVideoContainerWriter<BfiWriter>`, `IVideoFormatMetadata<BfiWriter>`
 | `FileExtensions` | `static string[] FileExtensions { get; }` |  |
 | `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
 | `Create` | `static BfiWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
+| `Finish` | `byte[] Finish()` |  |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
+
+### Namespace `FileFormat.Bink`
+
+[`BinkContainer`](#binkcontainer) · [`BinkWriter`](#binkwriter)
+
+#### `BinkContainer`
+
+A RAD Bink file (`.bik`, `.bk2`) — Bink 1 (`BIKb` to `BIKk`) or Bink 2 (`KB2a` to `KB2n`) — taken apart into its video stream, its Bink Audio tracks and its frames.
+
+Implements `IVideoContainerReader<BinkContainer>`, `IVideoFormatMetadata<BinkContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `BinkContainer` | `BinkContainer()` |  |
+| `AudioDctCodec` | `static readonly CodecTag AudioDctCodec` | Codec tag this package uses for a Bink Audio track coded with the DCT. |
+| `AudioRdftCodec` | `static readonly CodecTag AudioRdftCodec` | Codec tag this package uses for a Bink Audio track coded with the RDFT. |
+| `AudioFlags` | `ushort[] AudioFlags { get; init; }` | The header's per-track flag words. |
+| `AudioMaximumSizes` | `uint[] AudioMaximumSizes { get; init; }` | The header's per-track maximum decoded size words. |
+| `AudioSampleRates` | `ushort[] AudioSampleRates { get; init; }` | The header's per-track sample rates. |
+| `AudioTrackIds` | `uint[] AudioTrackIds { get; init; }` | The header's per-track ids. |
+| `BaseOffset` | `int BaseOffset { get; init; }` | Where the Bink header begins: zero, or past the 512-byte `SMUS` blocks some executables wrap it in. |
+| `Data` | `ReadOnlyMemory<byte> Data { get; init; }` | The whole file, which every packet is a window onto. |
+| `ExtraHeaderWord` | `uint? ExtraHeaderWord { get; init; }` | The extra header word `BIKk` and `KB2i` onwards carry, or null before them. |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `FrameKeyFrames` | `bool[] FrameKeyFrames { get; init; }` | Each frame's key-frame bit; the first frame is always one. |
+| `FrameLengths` | `long[] FrameLengths { get; init; }` | Each frame's length, from its offset to the next frame's (or the end of the file the header states, for the last). |
+| `FrameOffsets` | `long[] FrameOffsets { get; init; }` | Each frame's absolute offset within `Data` (the base offset applied). |
+| `FrameRate` | `Rational FrameRate { get; init; }` | Frames per second, as the header's dividend and divisor state it. |
+| `Height` | `int Height { get; init; }` | Picture height in pixels. |
+| `IsBink2` | `bool IsBink2 { get; }` | Whether this is a Bink 2 file. |
+| `IsTruncated` | `bool IsTruncated { get; init; }` | Whether the file ends before the last frame its index states, in which case packets stop after the last complete frame. |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Revision` | `char Revision { get; }` | The revision letter. |
+| `SecondFrameCountWord` | `uint SecondFrameCountWord { get; init; }` | The header's second frame-count word, which some files fill with something else. |
+| `Signature` | `uint Signature { get; init; }` | The file's four-byte signature: `BIK` or `KB2` and the revision letter. |
+| `VideoFlags` | `uint VideoFlags { get; init; }` | The header's video-flags word. |
+| `Width` | `int Width { get; init; }` | Picture width in pixels. |
+| `FromBytes` | `static BinkContainer FromBytes(byte[] data)` | Opens a file over the caller's array, keeping it rather than copying it. |
+| `FromFile` | `static BinkContainer FromFile(FileInfo file)` |  |
+| `FromSpan` | `static BinkContainer FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `Metadata` | `static VideoMetadata Metadata(BinkContainer container)` | Nothing beyond the streams themselves; a Bink header has no title or author field. |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(BinkContainer container)` |  |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(BinkContainer container)` |  |
+
+#### `BinkWriter`
+
+Writes a Bink file from demux-shaped packets: one Bink video stream (any revision, Bink 1 or 2) at stream 0 and up to 256 Bink Audio tracks after it, packet for packet.
+
+Implements `IVideoContainerWriter<BinkWriter>`, `IVideoFormatMetadata<BinkWriter>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Create` | `static BinkWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
 | `Finish` | `byte[] Finish()` |  |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
@@ -1372,7 +1405,7 @@ Implements `IVideoContainerWriter<CineWriter>`, `IVideoFormatMetadata<CineWriter
 
 ### Namespace `FileFormat.Codecs`
 
-[`AascVideoDecoder`](#aascvideodecoder) · [`AascVideoEncoder`](#aascvideoencoder) · [`AgmVideoDecoder`](#agmvideodecoder) · [`AgmVideoEncoder`](#agmvideoencoder) · [`AjpgVideoDecoder`](#ajpgvideodecoder) · [`AjpgVideoEncoder`](#ajpgvideoencoder) · [`AmfVideoDecoder`](#amfvideodecoder) · [`AmvVideoDecoder`](#amvvideodecoder) · [`AmvVideoEncoder`](#amvvideoencoder) · [`AnimVideoDecoder`](#animvideodecoder) · [`AnimVideoEncoder`](#animvideoencoder) · [`AppleGraphicsDecoder`](#applegraphicsdecoder) · [`AppleGraphicsEncoder`](#applegraphicsencoder) · [`AppleVideoDecoder`](#applevideodecoder) · [`AppleVideoEncoder`](#applevideoencoder) · [`ArbcVideoDecoder`](#arbcvideodecoder) · [`ArbcVideoEncoder`](#arbcvideoencoder) · [`ArrirawColorProcessing`](#arrirawcolorprocessing) · [`ArrirawVideoDecoder`](#arrirawvideodecoder) · [`ArrirawVideoEncoder`](#arrirawvideoencoder) · [`Asv1VideoDecoder`](#asv1videodecoder) · [`Asv1VideoEncoder`](#asv1videoencoder) · [`Asv2VideoDecoder`](#asv2videodecoder) · [`Asv2VideoEncoder`](#asv2videoencoder) · [`Aura2VideoDecoder`](#aura2videodecoder) · [`Aura2VideoEncoder`](#aura2videoencoder) · [`AuraVideoDecoder`](#auravideodecoder) · [`AuraVideoEncoder`](#auravideoencoder) · [`AvidMeridienCompressedVideoDecoder`](#avidmeridiencompressedvideodecoder) · [`AvidMeridienCompressedVideoEncoder`](#avidmeridiencompressedvideoencoder) · [`AvrnVideoDecoder`](#avrnvideodecoder) · [`AvrnVideoEncoder`](#avrnvideoencoder) · [`AvrpVideoDecoder`](#avrpvideodecoder) · [`AvrpVideoEncoder`](#avrpvideoencoder) · [`AvuiVideoDecoder`](#avuivideodecoder) · [`AvuiVideoEncoder`](#avuivideoencoder) · [`AyuvVideoDecoder`](#ayuvvideodecoder) · [`AyuvVideoEncoder`](#ayuvvideoencoder) · [`AzMovVideoDecoder`](#azmovvideodecoder) · [`BeamVbVideoDecoder`](#beamvbvideodecoder) · [`BeamVbVideoEncoder`](#beamvbvideoencoder) · [`BeamVideoDecoder`](#beamvideodecoder) · [`BethesdaVidVideoDecoder`](#bethesdavidvideodecoder) · [`BethesdaVidVideoEncoder`](#bethesdavidvideoencoder) · [`BfiVideoDecoder`](#bfivideodecoder) · [`BfiVideoEncoder`](#bfivideoencoder) · [`BitpackedVideoDecoder`](#bitpackedvideodecoder) · [`BitpackedVideoEncoder`](#bitpackedvideoencoder) · [`BlackmagicRawSensorPlanes`](#blackmagicrawsensorplanes) · [`BlackmagicRawVideoDecoder`](#blackmagicrawvideodecoder) · [`BmvVideoDecoder`](#bmvvideodecoder) · [`BmvVideoEncoder`](#bmvvideoencoder) · [`C93VideoDecoder`](#c93videodecoder) · [`C93VideoEncoder`](#c93videoencoder) · [`CDToonsVideoDecoder`](#cdtoonsvideodecoder) · [`CDToonsVideoEncoder`](#cdtoonsvideoencoder) · [`Ca2VideoDecoder`](#ca2videodecoder) · [`Caimans22VideoDecoder`](#caimans22videodecoder) · [`Caimans22VideoEncoder`](#caimans22videoencoder) · [`CaimansAdpcmCodec`](#caimansadpcmcodec) · [`CaimansProVideoDecoder`](#caimansprovideodecoder) · [`CaimansProVideoEncoder`](#caimansprovideoencoder) · [`CanopusLosslessVideoDecoder`](#canopuslosslessvideodecoder) · [`CanopusLosslessVideoEncoder`](#canopuslosslessvideoencoder) · [`CastlesMVideoDecoder`](#castlesmvideodecoder) · [`CastlesMVideoEncoder`](#castlesmvideoencoder) · [`CdgVideoDecoder`](#cdgvideodecoder) · [`CdgVideoEncoder`](#cdgvideoencoder) · [`CdxlVideoDecoder`](#cdxlvideodecoder) · [`CdxlVideoEncoder`](#cdxlvideoencoder) · [`CfdfAudioDecoder`](#cfdfaudiodecoder) · [`CfdfVideoDecoder`](#cfdfvideodecoder) · [`CgdiRecord`](#cgdirecord) · [`CgdiRecordReader`](#cgdirecordreader) · [`CineFormEncodingFormat`](#cineformencodingformat) · [`CineFormMultiViewDecoder`](#cineformmultiviewdecoder) · [`CineFormMultiViewEncoder`](#cineformmultiviewencoder) · [`CineFormScanMode`](#cineformscanmode) · [`CineFormVideoDecoder`](#cineformvideodecoder) · [`CineFormVideoEncoder`](#cineformvideoencoder) · [`CineRawVideoDecoder`](#cinerawvideodecoder) · [`CineRawVideoEncoder`](#cinerawvideoencoder) · [`CinepakVideoDecoder`](#cinepakvideodecoder) · [`CinepakVideoEncoder`](#cinepakvideoencoder) · [`ClearVideoDecoder`](#clearvideodecoder) · [`CljrVideoDecoder`](#cljrvideodecoder) · [`CljrVideoEncoder`](#cljrvideoencoder) · [`CpiaVideoDecoder`](#cpiavideodecoder) · [`CpiaVideoEncoder`](#cpiavideoencoder) · [`CreativeCmvDecoder`](#creativecmvdecoder) · [`CreativeYuvVideoDecoder`](#creativeyuvvideodecoder) · [`CreativeYuvVideoEncoder`](#creativeyuvvideoencoder) · [`CreatureShockAvsVideoDecoder`](#creatureshockavsvideodecoder) · [`CreatureShockAvsVideoEncoder`](#creatureshockavsvideoencoder) · [`CrhAudioDecoder`](#crhaudiodecoder) · [`CrhVideoDecoder`](#crhvideodecoder) · [`CscdCompressionMode`](#cscdcompressionmode) · [`CscdVideoDecoder`](#cscdvideodecoder) · [`CscdVideoEncoder`](#cscdvideoencoder) · [`CupVideoDecoder`](#cupvideodecoder) · [`DarkMoonUmDecoder`](#darkmoonumdecoder) · [`DataEastSegaCdVideoDecoder`](#dataeastsegacdvideodecoder) · [`Defcon5VideoDecoder`](#defcon5videodecoder) · [`DelphineCinVideoDecoder`](#delphinecinvideodecoder) · [`DelphineCinVideoEncoder`](#delphinecinvideoencoder) · [`DeluxePaintAnmVideoDecoder`](#deluxepaintanmvideodecoder) · [`DeluxePaintAnmVideoEncoder`](#deluxepaintanmvideoencoder) · [`DfaVideoDecoder`](#dfavideodecoder) · [`DfaVideoEncoder`](#dfavideoencoder) · [`DnxHdVideoDecoder`](#dnxhdvideodecoder) · [`DnxHdVideoEncoder`](#dnxhdvideoencoder) · [`DnxucVideoDecoder`](#dnxucvideodecoder) · [`DnxucVideoEncoder`](#dnxucvideoencoder) · [`DpegVideoDecoder`](#dpegvideodecoder) · [`DukVideoDecoder`](#dukvideodecoder) · [`DvVideoDecoder`](#dvvideodecoder) · [`DvVideoEncoder`](#dvvideoencoder) · [`DwarfCmvVideoDecoder`](#dwarfcmvvideodecoder) · [`DwarfCmvVideoEncoder`](#dwarfcmvvideoencoder) · [`DxaVideoDecoder`](#dxavideodecoder) · [`DxaVideoEncoder`](#dxavideoencoder) · [`DxtoryVideoDecoder`](#dxtoryvideodecoder) · [`DxtoryVideoEncoder`](#dxtoryvideoencoder) · [`EaCmvVideoDecoder`](#eacmvvideodecoder) · [`EaCmvVideoEncoder`](#eacmvvideoencoder) · [`EaMadVideoDecoder`](#eamadvideodecoder) · [`EaMadVideoEncoder`](#eamadvideoencoder) · [`EaTgqVideoDecoder`](#eatgqvideodecoder) · [`EaTgqVideoEncoder`](#eatgqvideoencoder) · [`EaTgvVideoDecoder`](#eatgvvideodecoder) · [`EaTgvVideoEncoder`](#eatgvvideoencoder) · [`EaTqiVideoDecoder`](#eatqivideodecoder) · [`EaTqiVideoEncoder`](#eatqivideoencoder) · [`EaVideoEncoderBase`](#eavideoencoderbase) · [`EightBpsVideoDecoder`](#eightbpsvideodecoder) · [`EightBpsVideoEncoder`](#eightbpsvideoencoder) · [`Escape122VideoDecoder`](#escape122videodecoder) · [`Escape124VideoDecoder`](#escape124videodecoder) · [`Escape124VideoEncoder`](#escape124videoencoder) · [`Escape130VideoDecoder`](#escape130videodecoder) · [`Escape130VideoEncoder`](#escape130videoencoder) · [`EvaVideoDecoder`](#evavideodecoder) · [`Ffv1ContextModel`](#ffv1contextmodel) · [`Ffv1Decoder`](#ffv1decoder) · [`Ffv1Encoder`](#ffv1encoder) · [`Ffv1EncoderOptions`](#ffv1encoderoptions) · [`Ffv1EntropyCoder`](#ffv1entropycoder) · [`FicVideoDecoder`](#ficvideodecoder) · [`FlaVideoDecoder`](#flavideodecoder) · [`FlashSv2VideoDecoder`](#flashsv2videodecoder) · [`FlashSv2VideoEncoder`](#flashsv2videoencoder) · [`FlashSvVideoDecoder`](#flashsvvideodecoder) · [`FlashSvVideoEncoder`](#flashsvvideoencoder) · [`FlicVideoDecoder`](#flicvideodecoder) · [`FlicVideoEncoder`](#flicvideoencoder) · [`FmvcVideoDecoder`](#fmvcvideodecoder) · [`FmvcVideoEncoder`](#fmvcvideoencoder) · [`FrapsVideoDecoder`](#frapsvideodecoder) · [`FrapsVideoEncoder`](#frapsvideoencoder) · [`FrwuVideoDecoder`](#frwuvideodecoder) · [`FrwuVideoEncoder`](#frwuvideoencoder) · [`FstVideoDecoder`](#fstvideodecoder) · [`G2mVideoDecoder`](#g2mvideodecoder) · [`G2mVideoEncoder`](#g2mvideoencoder) · [`GavVideoDecoder`](#gavvideodecoder) · [`GdvVideoDecoder`](#gdvvideodecoder) · [`GdvVideoEncoder`](#gdvvideoencoder) · [`H261VideoDecoder`](#h261videodecoder) · [`H261VideoEncoder`](#h261videoencoder) · [`H263VideoDecoder`](#h263videodecoder) · [`H263VideoEncoder`](#h263videoencoder) · [`H264VideoDecoder`](#h264videodecoder) · [`H264VideoEncoder`](#h264videoencoder) · [`H265VideoDecoder`](#h265videodecoder) · [`H265VideoEncoder`](#h265videoencoder) · [`HafVideoDecoder`](#hafvideodecoder) · [`HapDecoder`](#hapdecoder) · [`HapVideoEncoder`](#hapvideoencoder) · [`HighlanderFmvVideoDecoder`](#highlanderfmvvideodecoder) · [`Hnm4VideoDecoder`](#hnm4videodecoder) · [`Hnm5VideoDecoder`](#hnm5videodecoder) · [`HnmVideoDecoder`](#hnmvideodecoder) · [`HqHqaVideoDecoder`](#hqhqavideodecoder) · [`HqHqaVideoEncoder`](#hqhqavideoencoder) · [`HqxVideoDecoder`](#hqxvideodecoder) · [`HqxVideoEncoder`](#hqxvideoencoder) · [`HuffYuvDecoder`](#huffyuvdecoder) · [`HuffYuvEncoder`](#huffyuvencoder) · [`HuffYuvPredictionMethod`](#huffyuvpredictionmethod) · [`HymtVideoDecoder`](#hymtvideodecoder) · [`HymtVideoEncoder`](#hymtvideoencoder) · [`I420VideoDecoder`](#i420videodecoder) · [`I420VideoEncoder`](#i420videoencoder) · [`IdcinVideoDecoder`](#idcinvideodecoder) · [`IdcinVideoEncoder`](#idcinvideoencoder) · [`IldaVideoDecoder`](#ildavideodecoder) · [`ImdVideoDecoder`](#imdvideodecoder) · [`Imm4VideoDecoder`](#imm4videodecoder) · [`Imm5VideoDecoder`](#imm5videodecoder) · [`Imm5VideoEncoder`](#imm5videoencoder) · [`Indeo2VideoDecoder`](#indeo2videodecoder) · [`Indeo2VideoEncoder`](#indeo2videoencoder) · [`Indeo3VideoDecoder`](#indeo3videodecoder) · [`Indeo3VideoEncoder`](#indeo3videoencoder) · [`Indeo4VideoDecoder`](#indeo4videodecoder) · [`Indeo4VideoEncoder`](#indeo4videoencoder) · [`Indeo5FrameMode`](#indeo5framemode) · [`Indeo5VideoDecoder`](#indeo5videodecoder) · [`Indeo5VideoEncoder`](#indeo5videoencoder) · [`IntelH263VideoDecoder`](#intelh263videodecoder) · [`IntelH263VideoEncoder`](#intelh263videoencoder) · [`InteractivePicturesVidDecoder`](#interactivepicturesviddecoder) · [`InterspectiveVideoDecoder`](#interspectivevideodecoder) · [`Ipj2VideoDecoder`](#ipj2videodecoder) · [`Ipj2VideoEncoder`](#ipj2videoencoder) · [`IpmaVideoDecoder`](#ipmavideodecoder) · [`IpmaVideoEncoder`](#ipmavideoencoder) · [`IyuvVideoDecoder`](#iyuvvideodecoder) · [`IyuvVideoEncoder`](#iyuvvideoencoder) · [`J2vVideoDecoder`](#j2vvideodecoder) · [`JamDecoder`](#jamdecoder) · [`JvVideoDecoder`](#jvvideodecoder) · [`JvVideoEncoder`](#jvvideoencoder) · [`Kgv1VideoDecoder`](#kgv1videodecoder) · [`Kgv1VideoEncoder`](#kgv1videoencoder) · [`KmvcVideoDecoder`](#kmvcvideodecoder) · [`KmvcVideoEncoder`](#kmvcvideoencoder) · [`LagarithVideoDecoder`](#lagarithvideodecoder) · [`LagarithVideoEncoder`](#lagarithvideoencoder) · [`LclZlibVideoDecoder`](#lclzlibvideodecoder) · [`LclZlibVideoEncoder`](#lclzlibvideoencoder) · [`LclZlibVideoEncoder.ImageType`](#lclzlibvideoencoderimagetype) · [`LeadVideoDecoder`](#leadvideodecoder) · [`LeadVideoEncoder`](#leadvideoencoder) · [`LegendQVideoDecoder`](#legendqvideodecoder) · [`LmsVideoDecoder`](#lmsvideodecoder) · [`LocoVideoDecoder`](#locovideodecoder) · [`LocoVideoEncoder`](#locovideoencoder) · [`LotrAvVideoDecoder`](#lotravvideodecoder) · [`LscrVideoDecoder`](#lscrvideodecoder) · [`LscrVideoEncoder`](#lscrvideoencoder) · [`M101VideoDecoder`](#m101videodecoder) · [`M101VideoEncoder`](#m101videoencoder) · [`M95VideoDecoder`](#m95videodecoder) · [`MagicYuvDecoder`](#magicyuvdecoder) · [`MagicYuvEncoder`](#magicyuvencoder) · [`MagicYuvEncoder.Predictor`](#magicyuvencoderpredictor) · [`MgifAudioDecoder`](#mgifaudiodecoder) · [`MgifVideoDecoder`](#mgifvideodecoder) · [`MicrosoftRleDecoder`](#microsoftrledecoder) · [`MicrosoftRleEncoder`](#microsoftrleencoder) · [`MicrosoftVideo1Decoder`](#microsoftvideo1decoder) · [`MicrosoftVideo1Encoder`](#microsoftvideo1encoder) · [`MimicVideoDecoder`](#mimicvideodecoder) · [`MimicVideoEncoder`](#mimicvideoencoder) · [`MjpegBVideoDecoder`](#mjpegbvideodecoder) · [`MjpegBVideoEncoder`](#mjpegbvideoencoder) · [`MlvRawVideoDecoder`](#mlvrawvideodecoder) · [`MlvRawVideoEncoder`](#mlvrawvideoencoder) · [`MotionJpegDecoder`](#motionjpegdecoder) · [`MotionJpegVideoEncoder`](#motionjpegvideoencoder) · [`MotionPixelsVideoDecoder`](#motionpixelsvideodecoder) · [`MotionPixelsVideoEncoder`](#motionpixelsvideoencoder) · [`MotionWaveletsVideoDecoder`](#motionwaveletsvideodecoder) · [`Mpeg1VideoDecoder`](#mpeg1videodecoder) · [`Mpeg1VideoEncoder`](#mpeg1videoencoder) · [`Mpeg2VideoDecoder`](#mpeg2videodecoder) · [`Mpeg2VideoEncoder`](#mpeg2videoencoder) · [`Mpeg4VideoDecoder`](#mpeg4videodecoder) · [`Mpeg4VideoEncoder`](#mpeg4videoencoder) · [`MsMpeg4VideoDecoder`](#msmpeg4videodecoder) · [`MsMpeg4VideoEncoder`](#msmpeg4videoencoder) · [`Msa1VideoDecoder`](#msa1videodecoder) · [`Msa1VideoEncoder`](#msa1videoencoder) · [`MsccVideoDecoder`](#msccvideodecoder) · [`MsccVideoEncoder`](#msccvideoencoder) · [`Mss1VideoDecoder`](#mss1videodecoder) · [`Mss1VideoEncoder`](#mss1videoencoder) · [`Mss2VideoDecoder`](#mss2videodecoder) · [`Mss2VideoEncoder`](#mss2videoencoder) · [`MszhVideoDecoder`](#mszhvideodecoder) · [`MszhVideoEncoder`](#mszhvideoencoder) · [`Mts2VideoDecoder`](#mts2videodecoder) · [`Mts2VideoEncoder`](#mts2videoencoder) · [`MuxVideoDecoder`](#muxvideodecoder) · [`Mv30VideoDecoder`](#mv30videodecoder) · [`Mv30VideoEncoder`](#mv30videoencoder) · [`Mvc1VideoDecoder`](#mvc1videodecoder) · [`Mvc1VideoEncoder`](#mvc1videoencoder) · [`Mvc2VideoDecoder`](#mvc2videodecoder) · [`Mvc2VideoEncoder`](#mvc2videoencoder) · [`MvdvVideoDecoder`](#mvdvvideodecoder) · [`MvdvVideoEncoder`](#mvdvvideoencoder) · [`MveVideoDecoder`](#mvevideodecoder) · [`MveVideoEncoder`](#mvevideoencoder) · [`MvhaCompressionMode`](#mvhacompressionmode) · [`MvhaVideoDecoder`](#mvhavideodecoder) · [`MvhaVideoEncoder`](#mvhavideoencoder) · [`MwscVideoDecoder`](#mwscvideodecoder) · [`MwscVideoEncoder`](#mwscvideoencoder) · [`MxpegVideoDecoder`](#mxpegvideodecoder) · [`MxpegVideoEncoder`](#mxpegvideoencoder) · [`NoctropolisVidDecoder`](#noctropolisviddecoder) · [`NuvCompression`](#nuvcompression) · [`NuvVideoDecoder`](#nuvvideodecoder) · [`NuvVideoEncoder`](#nuvvideoencoder) · [`Nv12VideoDecoder`](#nv12videodecoder) · [`Nv12VideoEncoder`](#nv12videoencoder) · [`Nv21VideoDecoder`](#nv21videodecoder) · [`Nv21VideoEncoder`](#nv21videoencoder) · [`NxvVideoDecoder`](#nxvvideodecoder) · [`PmvAudioDecoder`](#pmvaudiodecoder) · [`PmvVideoDecoder`](#pmvvideodecoder) · [`ProResRawVideoDecoder`](#proresrawvideodecoder) · [`ProResVideoDecoder`](#proresvideodecoder) · [`ProResVideoEncoder`](#proresvideoencoder) · [`ProSumerVideoDecoder`](#prosumervideodecoder) · [`ProSumerVideoEncoder`](#prosumervideoencoder) · [`QpegVideoDecoder`](#qpegvideodecoder) · [`QpegVideoEncoder`](#qpegvideoencoder) · [`QuickTimeRleDecoder`](#quicktimerledecoder) · [`QuickTimeRleEncoder`](#quicktimerleencoder) · [`R10kVideoDecoder`](#r10kvideodecoder) · [`R10kVideoEncoder`](#r10kvideoencoder) · [`R210VideoDecoder`](#r210videodecoder) · [`R210VideoEncoder`](#r210videoencoder) · [`RadiusStudioVideoDecoder`](#radiusstudiovideodecoder) · [`RadiusStudioVideoEncoder`](#radiusstudiovideoencoder) · [`RascVideoDecoder`](#rascvideodecoder) · [`RascVideoEncoder`](#rascvideoencoder) · [`RawPlanarVideoDecoder`](#rawplanarvideodecoder) · [`RawPlanarVideoEncoder`](#rawplanarvideoencoder) · [`RawVideoDecoder`](#rawvideodecoder) · [`RawVideoEncoder`](#rawvideoencoder) · [`RealVideoDecoder`](#realvideodecoder) · [`RealVideoEncoder`](#realvideoencoder) · [`RoqVideoDecoder`](#roqvideodecoder) · [`RoqVideoEncoder`](#roqvideoencoder) · [`RsccVideoDecoder`](#rsccvideodecoder) · [`RsccVideoEncoder`](#rsccvideoencoder) · [`Rtv1VideoDecoder`](#rtv1videodecoder) · [`Rtv1VideoEncoder`](#rtv1videoencoder) · [`SanmVideoDecoder`](#sanmvideodecoder) · [`SanmVideoEncoder`](#sanmvideoencoder) · [`ScprVideoDecoder`](#scprvideodecoder) · [`ScprVideoEncoder`](#scprvideoencoder) · [`ScreenpressoVideoDecoder`](#screenpressovideodecoder) · [`ScreenpressoVideoEncoder`](#screenpressovideoencoder) · [`SgaVideoDecoder`](#sgavideodecoder) · [`SgaVideoEncoder`](#sgavideoencoder) · [`SgiRawVideoCodec`](#sgirawvideocodec) · [`SgiRleVideoDecoder`](#sgirlevideodecoder) · [`SgiRleVideoEncoder`](#sgirlevideoencoder) · [`SheerVideoDecoder`](#sheervideodecoder) · [`SheerVideoEncoder`](#sheervideoencoder) · [`SksVideoDecoder`](#sksvideodecoder) · [`SmackerVideoDecoder`](#smackervideodecoder) · [`SmvVideoDecoder`](#smvvideodecoder) · [`SmvVideoEncoder`](#smvvideoencoder) · [`SpeedHqVideoDecoder`](#speedhqvideodecoder) · [`SpeedHqVideoEncoder`](#speedhqvideoencoder) · [`SunplusJpegVideoDecoder`](#sunplusjpegvideodecoder) · [`SunplusJpegVideoEncoder`](#sunplusjpegvideoencoder) · [`Svq1VideoDecoder`](#svq1videodecoder) · [`Svq1VideoEncoder`](#svq1videoencoder) · [`Svq3VideoDecoder`](#svq3videodecoder) · [`Svq3VideoEncoder`](#svq3videoencoder) · [`TargaY216VideoDecoder`](#targay216videodecoder) · [`TargaY216VideoEncoder`](#targay216videoencoder) · [`TdscVideoDecoder`](#tdscvideodecoder) · [`TdscVideoEncoder`](#tdscvideoencoder) · [`TheoraVideoDecoder`](#theoravideodecoder) · [`TheoraVideoEncoder`](#theoravideoencoder) · [`TmvVideoDecoder`](#tmvvideodecoder) · [`TmvVideoEncoder`](#tmvvideoencoder) · [`TrueMotion1VideoDecoder`](#truemotion1videodecoder) · [`TrueMotion1VideoEncoder`](#truemotion1videoencoder) · [`TrueMotion2RtVideoDecoder`](#truemotion2rtvideodecoder) · [`TrueMotion2RtVideoEncoder`](#truemotion2rtvideoencoder) · [`TrueMotion2VideoDecoder`](#truemotion2videodecoder) · [`TrueMotion2VideoEncoder`](#truemotion2videoencoder) · [`Tscc2VideoDecoder`](#tscc2videodecoder) · [`Tscc2VideoEncoder`](#tscc2videoencoder) · [`TsccVideoDecoder`](#tsccvideodecoder) · [`TsccVideoEncoder`](#tsccvideoencoder) · [`UltiMotionVideoDecoder`](#ultimotionvideodecoder) · [`UltiMotionVideoEncoder`](#ultimotionvideoencoder) · [`Uncompressed012vVideoDecoder`](#uncompressed012vvideodecoder) · [`Uncompressed012vVideoEncoder`](#uncompressed012vvideoencoder) · [`UtVideoDecoder`](#utvideodecoder) · [`UtVideoEncoder`](#utvideoencoder) · [`UtVideoT2Decoder`](#utvideot2decoder) · [`UtVideoT2Encoder`](#utvideot2encoder) · [`UyvyVideoDecoder`](#uyvyvideodecoder) · [`UyvyVideoEncoder`](#uyvyvideoencoder) · [`V210VideoDecoder`](#v210videodecoder) · [`V210VideoEncoder`](#v210videoencoder) · [`V210XVideoDecoder`](#v210xvideodecoder) · [`V210XVideoEncoder`](#v210xvideoencoder) · [`V308VideoDecoder`](#v308videodecoder) · [`V308VideoEncoder`](#v308videoencoder) · [`V408VideoDecoder`](#v408videodecoder) · [`V408VideoEncoder`](#v408videoencoder) · [`VasVideoDecoder`](#vasvideodecoder) · [`VbleVideoDecoder`](#vblevideodecoder) · [`VbleVideoEncoder`](#vblevideoencoder) · [`Vc1VideoDecoder`](#vc1videodecoder) · [`Vc1VideoEncoder`](#vc1videoencoder) · [`Vcr1VideoDecoder`](#vcr1videodecoder) · [`Vcr1VideoEncoder`](#vcr1videoencoder) · [`VideoXLVideoDecoder`](#videoxlvideodecoder) · [`VideoXLVideoEncoder`](#videoxlvideoencoder) · [`VmdVideoDecoder`](#vmdvideodecoder) · [`VmdVideoEncoder`](#vmdvideoencoder) · [`VmncVideoDecoder`](#vmncvideodecoder) · [`VmncVideoEncoder`](#vmncvideoencoder) · [`Vp3VideoDecoder`](#vp3videodecoder) · [`Vp3VideoEncoder`](#vp3videoencoder) · [`Vp4VideoDecoder`](#vp4videodecoder) · [`Vp4VideoEncoder`](#vp4videoencoder) · [`Vp5VideoDecoder`](#vp5videodecoder) · [`Vp5VideoEncoder`](#vp5videoencoder) · [`Vp6VideoDecoder`](#vp6videodecoder) · [`Vp6VideoEncoder`](#vp6videoencoder) · [`Vp7VideoDecoder`](#vp7videodecoder) · [`Vp7VideoEncoder`](#vp7videoencoder) · [`Vp8VideoDecoder`](#vp8videodecoder) · [`Vp8VideoEncoder`](#vp8videoencoder) · [`Vp9VideoDecoder`](#vp9videodecoder) · [`Vp9VideoEncoder`](#vp9videoencoder) · [`VqaVideoDecoder`](#vqavideodecoder) · [`VqaVideoEncoder`](#vqavideoencoder) · [`VqcVideoDecoder`](#vqcvideodecoder) · [`VqcVideoEncoder`](#vqcvideoencoder) · [`VyuyVideoDecoder`](#vyuyvideodecoder) · [`VyuyVideoEncoder`](#vyuyvideoencoder) · [`WcmvVideoDecoder`](#wcmvvideodecoder) · [`WcmvVideoEncoder`](#wcmvvideoencoder) · [`Wmv1VideoDecoder`](#wmv1videodecoder) · [`Wmv1VideoEncoder`](#wmv1videoencoder) · [`Wmv2VideoDecoder`](#wmv2videodecoder) · [`Wmv2VideoEncoder`](#wmv2videoencoder) · [`Wnv1VideoDecoder`](#wnv1videodecoder) · [`Wnv1VideoEncoder`](#wnv1videoencoder) · [`XmpgVideoDecoder`](#xmpgvideodecoder) · [`XmpgVideoEncoder`](#xmpgvideoencoder) · [`Y41pVideoDecoder`](#y41pvideodecoder) · [`Y41pVideoEncoder`](#y41pvideoencoder) · [`Y800VideoDecoder`](#y800videodecoder) · [`Y800VideoEncoder`](#y800videoencoder) · [`YlcVideoDecoder`](#ylcvideodecoder) · [`YlcVideoEncoder`](#ylcvideoencoder) · [`Yuy2VideoDecoder`](#yuy2videodecoder) · [`Yuy2VideoEncoder`](#yuy2videoencoder) · [`Yv12VideoDecoder`](#yv12videodecoder) · [`Yv12VideoEncoder`](#yv12videoencoder) · [`YvyuVideoDecoder`](#yvyuvideodecoder) · [`YvyuVideoEncoder`](#yvyuvideoencoder) · [`ZeroCodecVideoDecoder`](#zerocodecvideodecoder) · [`ZeroCodecVideoEncoder`](#zerocodecvideoencoder) · [`ZmbvVideoDecoder`](#zmbvvideodecoder) · [`ZmbvVideoEncoder`](#zmbvvideoencoder)
+[`AascVideoDecoder`](#aascvideodecoder) · [`AascVideoEncoder`](#aascvideoencoder) · [`AgmVideoDecoder`](#agmvideodecoder) · [`AgmVideoEncoder`](#agmvideoencoder) · [`AjpgVideoDecoder`](#ajpgvideodecoder) · [`AjpgVideoEncoder`](#ajpgvideoencoder) · [`AmfVideoDecoder`](#amfvideodecoder) · [`AmvAdpcmCodec`](#amvadpcmcodec) · [`AmvVideoDecoder`](#amvvideodecoder) · [`AmvVideoEncoder`](#amvvideoencoder) · [`AnimVideoDecoder`](#animvideodecoder) · [`AnimVideoEncoder`](#animvideoencoder) · [`AppleGraphicsDecoder`](#applegraphicsdecoder) · [`AppleGraphicsEncoder`](#applegraphicsencoder) · [`AppleVideoDecoder`](#applevideodecoder) · [`AppleVideoEncoder`](#applevideoencoder) · [`ArbcVideoDecoder`](#arbcvideodecoder) · [`ArbcVideoEncoder`](#arbcvideoencoder) · [`ArrirawColorProcessing`](#arrirawcolorprocessing) · [`ArrirawVideoDecoder`](#arrirawvideodecoder) · [`ArrirawVideoEncoder`](#arrirawvideoencoder) · [`AslcVideoDecoder`](#aslcvideodecoder) · [`AslcVideoEncoder`](#aslcvideoencoder) · [`Asv1VideoDecoder`](#asv1videodecoder) · [`Asv1VideoEncoder`](#asv1videoencoder) · [`Asv2VideoDecoder`](#asv2videodecoder) · [`Asv2VideoEncoder`](#asv2videoencoder) · [`Aura2VideoDecoder`](#aura2videodecoder) · [`Aura2VideoEncoder`](#aura2videoencoder) · [`AuraVideoDecoder`](#auravideodecoder) · [`AuraVideoEncoder`](#auravideoencoder) · [`AvidMeridienCompressedVideoDecoder`](#avidmeridiencompressedvideodecoder) · [`AvidMeridienCompressedVideoEncoder`](#avidmeridiencompressedvideoencoder) · [`AvrnVideoDecoder`](#avrnvideodecoder) · [`AvrnVideoEncoder`](#avrnvideoencoder) · [`AvrpVideoDecoder`](#avrpvideodecoder) · [`AvrpVideoEncoder`](#avrpvideoencoder) · [`AvuiVideoDecoder`](#avuivideodecoder) · [`AvuiVideoEncoder`](#avuivideoencoder) · [`AyuvVideoDecoder`](#ayuvvideodecoder) · [`AyuvVideoEncoder`](#ayuvvideoencoder) · [`AzMovVideoDecoder`](#azmovvideodecoder) · [`BeamRgb555ColorCoding`](#beamrgb555colorcoding) · [`BeamVbVideoDecoder`](#beamvbvideodecoder) · [`BeamVbVideoEncoder`](#beamvbvideoencoder) · [`BeamVideoDecoder`](#beamvideodecoder) · [`BethesdaVidVideoDecoder`](#bethesdavidvideodecoder) · [`BethesdaVidVideoEncoder`](#bethesdavidvideoencoder) · [`BfiVideoDecoder`](#bfivideodecoder) · [`BfiVideoEncoder`](#bfivideoencoder) · [`BinkVideoDecoder`](#binkvideodecoder) · [`BinkVideoEncoder`](#binkvideoencoder) · [`BitpackedVideoDecoder`](#bitpackedvideodecoder) · [`BitpackedVideoEncoder`](#bitpackedvideoencoder) · [`BlackmagicRawSensorPlanes`](#blackmagicrawsensorplanes) · [`BlackmagicRawVideoDecoder`](#blackmagicrawvideodecoder) · [`BmvVideoDecoder`](#bmvvideodecoder) · [`BmvVideoEncoder`](#bmvvideoencoder) · [`C93VideoDecoder`](#c93videodecoder) · [`C93VideoEncoder`](#c93videoencoder) · [`CDToonsVideoDecoder`](#cdtoonsvideodecoder) · [`CDToonsVideoEncoder`](#cdtoonsvideoencoder) · [`Ca2VideoDecoder`](#ca2videodecoder) · [`Caimans22VideoDecoder`](#caimans22videodecoder) · [`Caimans22VideoEncoder`](#caimans22videoencoder) · [`CaimansAdpcmCodec`](#caimansadpcmcodec) · [`CaimansProVideoDecoder`](#caimansprovideodecoder) · [`CaimansProVideoEncoder`](#caimansprovideoencoder) · [`CanopusLosslessVideoDecoder`](#canopuslosslessvideodecoder) · [`CanopusLosslessVideoEncoder`](#canopuslosslessvideoencoder) · [`CastlesMVideoDecoder`](#castlesmvideodecoder) · [`CastlesMVideoEncoder`](#castlesmvideoencoder) · [`CdgVideoDecoder`](#cdgvideodecoder) · [`CdgVideoEncoder`](#cdgvideoencoder) · [`CdxlVideoDecoder`](#cdxlvideodecoder) · [`CdxlVideoEncoder`](#cdxlvideoencoder) · [`CfdfAudioDecoder`](#cfdfaudiodecoder) · [`CfdfVideoDecoder`](#cfdfvideodecoder) · [`CgdiRecord`](#cgdirecord) · [`CgdiRecordReader`](#cgdirecordreader) · [`CineFormEncodingFormat`](#cineformencodingformat) · [`CineFormMultiViewDecoder`](#cineformmultiviewdecoder) · [`CineFormMultiViewEncoder`](#cineformmultiviewencoder) · [`CineFormScanMode`](#cineformscanmode) · [`CineFormVideoDecoder`](#cineformvideodecoder) · [`CineFormVideoEncoder`](#cineformvideoencoder) · [`CineRawVideoDecoder`](#cinerawvideodecoder) · [`CineRawVideoEncoder`](#cinerawvideoencoder) · [`CinepakVideoDecoder`](#cinepakvideodecoder) · [`CinepakVideoEncoder`](#cinepakvideoencoder) · [`ClearVideoDecoder`](#clearvideodecoder) · [`CljrVideoDecoder`](#cljrvideodecoder) · [`CljrVideoEncoder`](#cljrvideoencoder) · [`CpiaVideoDecoder`](#cpiavideodecoder) · [`CpiaVideoEncoder`](#cpiavideoencoder) · [`CreativeCmvDecoder`](#creativecmvdecoder) · [`CreativeYuvVideoDecoder`](#creativeyuvvideodecoder) · [`CreativeYuvVideoEncoder`](#creativeyuvvideoencoder) · [`CreatureShockAvsVideoDecoder`](#creatureshockavsvideodecoder) · [`CreatureShockAvsVideoEncoder`](#creatureshockavsvideoencoder) · [`CrhAudioDecoder`](#crhaudiodecoder) · [`CrhVideoDecoder`](#crhvideodecoder) · [`CrhVideoEncoder`](#crhvideoencoder) · [`CscdCompressionMode`](#cscdcompressionmode) · [`CscdVideoDecoder`](#cscdvideodecoder) · [`CscdVideoEncoder`](#cscdvideoencoder) · [`CupVideoDecoder`](#cupvideodecoder) · [`DarkMoonUmDecoder`](#darkmoonumdecoder) · [`DataEastSegaCdVideoDecoder`](#dataeastsegacdvideodecoder) · [`Defcon5VideoDecoder`](#defcon5videodecoder) · [`Defcon5VideoEncoder`](#defcon5videoencoder) · [`DelphineCinVideoDecoder`](#delphinecinvideodecoder) · [`DelphineCinVideoEncoder`](#delphinecinvideoencoder) · [`DeluxePaintAnmVideoDecoder`](#deluxepaintanmvideodecoder) · [`DeluxePaintAnmVideoEncoder`](#deluxepaintanmvideoencoder) · [`DfaVideoDecoder`](#dfavideodecoder) · [`DfaVideoEncoder`](#dfavideoencoder) · [`DnxHdVideoDecoder`](#dnxhdvideodecoder) · [`DnxHdVideoEncoder`](#dnxhdvideoencoder) · [`DnxucVideoDecoder`](#dnxucvideodecoder) · [`DnxucVideoEncoder`](#dnxucvideoencoder) · [`DpegVideoDecoder`](#dpegvideodecoder) · [`DukVideoDecoder`](#dukvideodecoder) · [`DvVideoDecoder`](#dvvideodecoder) · [`DvVideoEncoder`](#dvvideoencoder) · [`DwarfCmvVideoDecoder`](#dwarfcmvvideodecoder) · [`DwarfCmvVideoEncoder`](#dwarfcmvvideoencoder) · [`DxaVideoDecoder`](#dxavideodecoder) · [`DxaVideoEncoder`](#dxavideoencoder) · [`DxtoryVideoDecoder`](#dxtoryvideodecoder) · [`DxtoryVideoEncoder`](#dxtoryvideoencoder) · [`EaCmvVideoDecoder`](#eacmvvideodecoder) · [`EaCmvVideoEncoder`](#eacmvvideoencoder) · [`EaMadVideoDecoder`](#eamadvideodecoder) · [`EaMadVideoEncoder`](#eamadvideoencoder) · [`EaTgqVideoDecoder`](#eatgqvideodecoder) · [`EaTgqVideoEncoder`](#eatgqvideoencoder) · [`EaTgvVideoDecoder`](#eatgvvideodecoder) · [`EaTgvVideoEncoder`](#eatgvvideoencoder) · [`EaTqiVideoDecoder`](#eatqivideodecoder) · [`EaTqiVideoEncoder`](#eatqivideoencoder) · [`EaVideoEncoderBase`](#eavideoencoderbase) · [`EightBpsVideoDecoder`](#eightbpsvideodecoder) · [`EightBpsVideoEncoder`](#eightbpsvideoencoder) · [`Escape122VideoDecoder`](#escape122videodecoder) · [`Escape122VideoEncoder`](#escape122videoencoder) · [`Escape124VideoDecoder`](#escape124videodecoder) · [`Escape124VideoEncoder`](#escape124videoencoder) · [`Escape130VideoDecoder`](#escape130videodecoder) · [`Escape130VideoEncoder`](#escape130videoencoder) · [`EvaVideoDecoder`](#evavideodecoder) · [`FastAudioDecoder`](#fastaudiodecoder) · [`FastCodecVideoDecoder`](#fastcodecvideodecoder) · [`FastCodecVideoEncoder`](#fastcodecvideoencoder) · [`Ffv1ContextModel`](#ffv1contextmodel) · [`Ffv1Decoder`](#ffv1decoder) · [`Ffv1Encoder`](#ffv1encoder) · [`Ffv1EncoderOptions`](#ffv1encoderoptions) · [`Ffv1EntropyCoder`](#ffv1entropycoder) · [`FicVideoDecoder`](#ficvideodecoder) · [`FicVideoEncoder`](#ficvideoencoder) · [`FlaVideoDecoder`](#flavideodecoder) · [`FlaVideoEncoder`](#flavideoencoder) · [`FlashSv2VideoDecoder`](#flashsv2videodecoder) · [`FlashSv2VideoEncoder`](#flashsv2videoencoder) · [`FlashSvVideoDecoder`](#flashsvvideodecoder) · [`FlashSvVideoEncoder`](#flashsvvideoencoder) · [`FlicVideoDecoder`](#flicvideodecoder) · [`FlicVideoEncoder`](#flicvideoencoder) · [`FmvcVideoDecoder`](#fmvcvideodecoder) · [`FmvcVideoEncoder`](#fmvcvideoencoder) · [`FrapsVideoDecoder`](#frapsvideodecoder) · [`FrapsVideoEncoder`](#frapsvideoencoder) · [`FrwuVideoDecoder`](#frwuvideodecoder) · [`FrwuVideoEncoder`](#frwuvideoencoder) · [`FstVideoDecoder`](#fstvideodecoder) · [`FstVideoEncoder`](#fstvideoencoder) · [`G2mVideoDecoder`](#g2mvideodecoder) · [`G2mVideoEncoder`](#g2mvideoencoder) · [`GavVideoDecoder`](#gavvideodecoder) · [`GdvVideoDecoder`](#gdvvideodecoder) · [`GdvVideoEncoder`](#gdvvideoencoder) · [`GlccMediaLibrary`](#glccmedialibrary) · [`GlccMediaLibrary.CatalogEntry`](#glccmedialibrarycatalogentry) · [`GlccReference`](#glccreference) · [`GlccReferenceWriter`](#glccreferencewriter) · [`GlccReferenceWriter.Result`](#glccreferencewriterresult) · [`GlccStreamFormat`](#glccstreamformat) · [`GlccVideoDecoder`](#glccvideodecoder) · [`H261VideoDecoder`](#h261videodecoder) · [`H261VideoEncoder`](#h261videoencoder) · [`H263VideoDecoder`](#h263videodecoder) · [`H263VideoEncoder`](#h263videoencoder) · [`H264VideoDecoder`](#h264videodecoder) · [`H264VideoEncoder`](#h264videoencoder) · [`H265VideoDecoder`](#h265videodecoder) · [`H265VideoEncoder`](#h265videoencoder) · [`HafVideoDecoder`](#hafvideodecoder) · [`HapDecoder`](#hapdecoder) · [`HapVideoEncoder`](#hapvideoencoder) · [`HighlanderFmvVideoDecoder`](#highlanderfmvvideodecoder) · [`Hnm4VideoDecoder`](#hnm4videodecoder) · [`Hnm4VideoEncoder`](#hnm4videoencoder) · [`Hnm5VideoDecoder`](#hnm5videodecoder) · [`Hnm5VideoEncoder`](#hnm5videoencoder) · [`HnmVideoDecoder`](#hnmvideodecoder) · [`HnmVideoEncoder`](#hnmvideoencoder) · [`HqHqaVideoDecoder`](#hqhqavideodecoder) · [`HqHqaVideoEncoder`](#hqhqavideoencoder) · [`HqxVideoDecoder`](#hqxvideodecoder) · [`HqxVideoEncoder`](#hqxvideoencoder) · [`HuffYuvDecoder`](#huffyuvdecoder) · [`HuffYuvEncoder`](#huffyuvencoder) · [`HuffYuvPredictionMethod`](#huffyuvpredictionmethod) · [`HymtVideoDecoder`](#hymtvideodecoder) · [`HymtVideoEncoder`](#hymtvideoencoder) · [`I420VideoDecoder`](#i420videodecoder) · [`I420VideoEncoder`](#i420videoencoder) · [`IdcinVideoDecoder`](#idcinvideodecoder) · [`IdcinVideoEncoder`](#idcinvideoencoder) · [`IgCodecVideoDecoder`](#igcodecvideodecoder) · [`IgCodecVideoEncoder`](#igcodecvideoencoder) · [`IldaVideoDecoder`](#ildavideodecoder) · [`IldaVideoEncoder`](#ildavideoencoder) · [`ImdVideoDecoder`](#imdvideodecoder) · [`ImdVideoEncoder`](#imdvideoencoder) · [`Imm4VideoDecoder`](#imm4videodecoder) · [`Imm5VideoDecoder`](#imm5videodecoder) · [`Imm5VideoEncoder`](#imm5videoencoder) · [`Indeo2VideoDecoder`](#indeo2videodecoder) · [`Indeo2VideoEncoder`](#indeo2videoencoder) · [`Indeo3VideoDecoder`](#indeo3videodecoder) · [`Indeo3VideoEncoder`](#indeo3videoencoder) · [`Indeo4VideoDecoder`](#indeo4videodecoder) · [`Indeo4VideoEncoder`](#indeo4videoencoder) · [`Indeo5FrameMode`](#indeo5framemode) · [`Indeo5VideoDecoder`](#indeo5videodecoder) · [`Indeo5VideoEncoder`](#indeo5videoencoder) · [`IntelH263VideoDecoder`](#intelh263videodecoder) · [`IntelH263VideoEncoder`](#intelh263videoencoder) · [`InteractivePicturesVidDecoder`](#interactivepicturesviddecoder) · [`InterspectiveVideoDecoder`](#interspectivevideodecoder) · [`Ipj2VideoDecoder`](#ipj2videodecoder) · [`Ipj2VideoEncoder`](#ipj2videoencoder) · [`IpmaVideoDecoder`](#ipmavideodecoder) · [`IpmaVideoEncoder`](#ipmavideoencoder) · [`IyuvVideoDecoder`](#iyuvvideodecoder) · [`IyuvVideoEncoder`](#iyuvvideoencoder) · [`J2vVideoDecoder`](#j2vvideodecoder) · [`J2vVideoEncoder`](#j2vvideoencoder) · [`JamDecoder`](#jamdecoder) · [`JvVideoDecoder`](#jvvideodecoder) · [`JvVideoEncoder`](#jvvideoencoder) · [`Kgv1VideoDecoder`](#kgv1videodecoder) · [`Kgv1VideoEncoder`](#kgv1videoencoder) · [`KmvcVideoDecoder`](#kmvcvideodecoder) · [`KmvcVideoEncoder`](#kmvcvideoencoder) · [`LagarithVideoDecoder`](#lagarithvideodecoder) · [`LagarithVideoEncoder`](#lagarithvideoencoder) · [`LclZlibVideoDecoder`](#lclzlibvideodecoder) · [`LclZlibVideoEncoder`](#lclzlibvideoencoder) · [`LclZlibVideoEncoder.ImageType`](#lclzlibvideoencoderimagetype) · [`Lcw2VideoDecoder`](#lcw2videodecoder) · [`Lcw2VideoEncoder`](#lcw2videoencoder) · [`LeadVideoDecoder`](#leadvideodecoder) · [`LeadVideoEncoder`](#leadvideoencoder) · [`LegendQVideoDecoder`](#legendqvideodecoder) · [`LegendQVideoEncoder`](#legendqvideoencoder) · [`LmsVideoDecoder`](#lmsvideodecoder) · [`LocoVideoDecoder`](#locovideodecoder) · [`LocoVideoEncoder`](#locovideoencoder) · [`LotrAvVideoDecoder`](#lotravvideodecoder) · [`LscrVideoDecoder`](#lscrvideodecoder) · [`LscrVideoEncoder`](#lscrvideoencoder) · [`LunaRgbVideoDecoder`](#lunargbvideodecoder) · [`LunaRgbVideoEncoder`](#lunargbvideoencoder) · [`LunaYuvVideoDecoder`](#lunayuvvideodecoder) · [`LunaYuvVideoEncoder`](#lunayuvvideoencoder) · [`M101VideoDecoder`](#m101videodecoder) · [`M101VideoEncoder`](#m101videoencoder) · [`M95VideoDecoder`](#m95videodecoder) · [`M95VideoEncoder`](#m95videoencoder) · [`MagicYuvDecoder`](#magicyuvdecoder) · [`MagicYuvEncoder`](#magicyuvencoder) · [`MagicYuvEncoder.Predictor`](#magicyuvencoderpredictor) · [`MgifAudioDecoder`](#mgifaudiodecoder) · [`MgifVideoDecoder`](#mgifvideodecoder) · [`MicrocosmVideoDecoder`](#microcosmvideodecoder) · [`MicrocosmVideoEncoder`](#microcosmvideoencoder) · [`MicrosoftRleDecoder`](#microsoftrledecoder) · [`MicrosoftRleEncoder`](#microsoftrleencoder) · [`MicrosoftVideo1Decoder`](#microsoftvideo1decoder) · [`MicrosoftVideo1Encoder`](#microsoftvideo1encoder) · [`MimicVideoDecoder`](#mimicvideodecoder) · [`MimicVideoEncoder`](#mimicvideoencoder) · [`MjpegBVideoDecoder`](#mjpegbvideodecoder) · [`MjpegBVideoEncoder`](#mjpegbvideoencoder) · [`MlvRawVideoDecoder`](#mlvrawvideodecoder) · [`MlvRawVideoEncoder`](#mlvrawvideoencoder) · [`MobiclipVideoDecoder`](#mobiclipvideodecoder) · [`ModsImaAdpcmDecoder`](#modsimaadpcmdecoder) · [`MotionJpegDecoder`](#motionjpegdecoder) · [`MotionJpegVideoEncoder`](#motionjpegvideoencoder) · [`MotionPixelsVideoDecoder`](#motionpixelsvideodecoder) · [`MotionPixelsVideoEncoder`](#motionpixelsvideoencoder) · [`MotionWaveletsVideoDecoder`](#motionwaveletsvideodecoder) · [`MotionWaveletsVideoEncoder`](#motionwaveletsvideoencoder) · [`Mpeg1VideoDecoder`](#mpeg1videodecoder) · [`Mpeg1VideoEncoder`](#mpeg1videoencoder) · [`Mpeg2VideoDecoder`](#mpeg2videodecoder) · [`Mpeg2VideoEncoder`](#mpeg2videoencoder) · [`Mpeg4VideoDecoder`](#mpeg4videodecoder) · [`Mpeg4VideoEncoder`](#mpeg4videoencoder) · [`MsMpeg4VideoDecoder`](#msmpeg4videodecoder) · [`MsMpeg4VideoEncoder`](#msmpeg4videoencoder) · [`Msa1VideoDecoder`](#msa1videodecoder) · [`Msa1VideoEncoder`](#msa1videoencoder) · [`MsccVideoDecoder`](#msccvideodecoder) · [`MsccVideoEncoder`](#msccvideoencoder) · [`Mss1VideoDecoder`](#mss1videodecoder) · [`Mss1VideoEncoder`](#mss1videoencoder) · [`Mss2VideoDecoder`](#mss2videodecoder) · [`Mss2VideoEncoder`](#mss2videoencoder) · [`MsudVideoDecoder`](#msudvideodecoder) · [`MsudVideoEncoder`](#msudvideoencoder) · [`MszhVideoDecoder`](#mszhvideodecoder) · [`MszhVideoEncoder`](#mszhvideoencoder) · [`Mts2VideoDecoder`](#mts2videodecoder) · [`Mts2VideoEncoder`](#mts2videoencoder) · [`MuxVideoDecoder`](#muxvideodecoder) · [`MuxVideoEncoder`](#muxvideoencoder) · [`Mv30VideoDecoder`](#mv30videodecoder) · [`Mv30VideoEncoder`](#mv30videoencoder) · [`Mvc1VideoDecoder`](#mvc1videodecoder) · [`Mvc1VideoEncoder`](#mvc1videoencoder) · [`Mvc2VideoDecoder`](#mvc2videodecoder) · [`Mvc2VideoEncoder`](#mvc2videoencoder) · [`MvdvVideoDecoder`](#mvdvvideodecoder) · [`MvdvVideoEncoder`](#mvdvvideoencoder) · [`MveVideoDecoder`](#mvevideodecoder) · [`MveVideoEncoder`](#mvevideoencoder) · [`MvhaCompressionMode`](#mvhacompressionmode) · [`MvhaVideoDecoder`](#mvhavideodecoder) · [`MvhaVideoEncoder`](#mvhavideoencoder) · [`MwscVideoDecoder`](#mwscvideodecoder) · [`MwscVideoEncoder`](#mwscvideoencoder) · [`MxpegVideoDecoder`](#mxpegvideodecoder) · [`MxpegVideoEncoder`](#mxpegvideoencoder) · [`NoctropolisVidDecoder`](#noctropolisviddecoder) · [`NoctropolisVidEncoder`](#noctropolisvidencoder) · [`NuvCompression`](#nuvcompression) · [`NuvVideoDecoder`](#nuvvideodecoder) · [`NuvVideoEncoder`](#nuvvideoencoder) · [`Nv12VideoDecoder`](#nv12videodecoder) · [`Nv12VideoEncoder`](#nv12videoencoder) · [`Nv21VideoDecoder`](#nv21videodecoder) · [`Nv21VideoEncoder`](#nv21videoencoder) · [`NxvVideoDecoder`](#nxvvideodecoder) · [`NxvVideoEncoder`](#nxvvideoencoder) · [`PmvAudioDecoder`](#pmvaudiodecoder) · [`PmvVideoDecoder`](#pmvvideodecoder) · [`ProResRawVideoDecoder`](#proresrawvideodecoder) · [`ProResVideoDecoder`](#proresvideodecoder) · [`ProResVideoEncoder`](#proresvideoencoder) · [`ProSumerVideoDecoder`](#prosumervideodecoder) · [`ProSumerVideoEncoder`](#prosumervideoencoder) · [`Pvw2VideoDecoder`](#pvw2videodecoder) · [`Pvw2VideoEncoder`](#pvw2videoencoder) · [`QpegVideoDecoder`](#qpegvideodecoder) · [`QpegVideoEncoder`](#qpegvideoencoder) · [`QuickTimeRleDecoder`](#quicktimerledecoder) · [`QuickTimeRleEncoder`](#quicktimerleencoder) · [`R10kVideoDecoder`](#r10kvideodecoder) · [`R10kVideoEncoder`](#r10kvideoencoder) · [`R210VideoDecoder`](#r210videodecoder) · [`R210VideoEncoder`](#r210videoencoder) · [`RadiusStudioVideoDecoder`](#radiusstudiovideodecoder) · [`RadiusStudioVideoEncoder`](#radiusstudiovideoencoder) · [`RascVideoDecoder`](#rascvideodecoder) · [`RascVideoEncoder`](#rascvideoencoder) · [`RawPlanarVideoDecoder`](#rawplanarvideodecoder) · [`RawPlanarVideoEncoder`](#rawplanarvideoencoder) · [`RawVideoDecoder`](#rawvideodecoder) · [`RawVideoEncoder`](#rawvideoencoder) · [`RealVideoDecoder`](#realvideodecoder) · [`RealVideoEncoder`](#realvideoencoder) · [`RoqVideoDecoder`](#roqvideodecoder) · [`RoqVideoEncoder`](#roqvideoencoder) · [`RsccVideoDecoder`](#rsccvideodecoder) · [`RsccVideoEncoder`](#rsccvideoencoder) · [`Rtv1VideoDecoder`](#rtv1videodecoder) · [`Rtv1VideoEncoder`](#rtv1videoencoder) · [`SanmVideoDecoder`](#sanmvideodecoder) · [`SanmVideoEncoder`](#sanmvideoencoder) · [`SclsVideoDecoder`](#sclsvideodecoder) · [`SclsVideoEncoder`](#sclsvideoencoder) · [`ScprVideoDecoder`](#scprvideodecoder) · [`ScprVideoEncoder`](#scprvideoencoder) · [`ScreenpressoVideoDecoder`](#screenpressovideodecoder) · [`ScreenpressoVideoEncoder`](#screenpressovideoencoder) · [`SgaVideoDecoder`](#sgavideodecoder) · [`SgaVideoEncoder`](#sgavideoencoder) · [`SgiRawVideoCodec`](#sgirawvideocodec) · [`SgiRleVideoDecoder`](#sgirlevideodecoder) · [`SgiRleVideoEncoder`](#sgirlevideoencoder) · [`SheerVideoDecoder`](#sheervideodecoder) · [`SheerVideoEncoder`](#sheervideoencoder) · [`SksVideoDecoder`](#sksvideodecoder) · [`SmackerVideoDecoder`](#smackervideodecoder) · [`SmackerVideoEncoder`](#smackervideoencoder) · [`SmvVideoDecoder`](#smvvideodecoder) · [`SmvVideoEncoder`](#smvvideoencoder) · [`SpeedHqVideoDecoder`](#speedhqvideodecoder) · [`SpeedHqVideoEncoder`](#speedhqvideoencoder) · [`SunplusJpegVideoDecoder`](#sunplusjpegvideodecoder) · [`SunplusJpegVideoEncoder`](#sunplusjpegvideoencoder) · [`Svq1VideoDecoder`](#svq1videodecoder) · [`Svq1VideoEncoder`](#svq1videoencoder) · [`Svq3VideoDecoder`](#svq3videodecoder) · [`Svq3VideoEncoder`](#svq3videoencoder) · [`SxAudioDecoder`](#sxaudiodecoder) · [`TargaY216VideoDecoder`](#targay216videodecoder) · [`TargaY216VideoEncoder`](#targay216videoencoder) · [`TdscVideoDecoder`](#tdscvideodecoder) · [`TdscVideoEncoder`](#tdscvideoencoder) · [`TheoraVideoDecoder`](#theoravideodecoder) · [`TheoraVideoEncoder`](#theoravideoencoder) · [`TmvVideoDecoder`](#tmvvideodecoder) · [`TmvVideoEncoder`](#tmvvideoencoder) · [`ToponokyVideoDecoder`](#toponokyvideodecoder) · [`ToponokyVideoEncoder`](#toponokyvideoencoder) · [`TrueMotion1VideoDecoder`](#truemotion1videodecoder) · [`TrueMotion1VideoEncoder`](#truemotion1videoencoder) · [`TrueMotion2RtVideoDecoder`](#truemotion2rtvideodecoder) · [`TrueMotion2RtVideoEncoder`](#truemotion2rtvideoencoder) · [`TrueMotion2VideoDecoder`](#truemotion2videodecoder) · [`TrueMotion2VideoEncoder`](#truemotion2videoencoder) · [`Tscc2VideoDecoder`](#tscc2videodecoder) · [`Tscc2VideoEncoder`](#tscc2videoencoder) · [`TsccVideoDecoder`](#tsccvideodecoder) · [`TsccVideoEncoder`](#tsccvideoencoder) · [`UltiMotionVideoDecoder`](#ultimotionvideodecoder) · [`UltiMotionVideoEncoder`](#ultimotionvideoencoder) · [`Uncompressed012vVideoDecoder`](#uncompressed012vvideodecoder) · [`Uncompressed012vVideoEncoder`](#uncompressed012vvideoencoder) · [`UtVideoDecoder`](#utvideodecoder) · [`UtVideoEncoder`](#utvideoencoder) · [`UtVideoT2Decoder`](#utvideot2decoder) · [`UtVideoT2Encoder`](#utvideot2encoder) · [`UyvyVideoDecoder`](#uyvyvideodecoder) · [`UyvyVideoEncoder`](#uyvyvideoencoder) · [`V210VideoDecoder`](#v210videodecoder) · [`V210VideoEncoder`](#v210videoencoder) · [`V210XVideoDecoder`](#v210xvideodecoder) · [`V210XVideoEncoder`](#v210xvideoencoder) · [`V308VideoDecoder`](#v308videodecoder) · [`V308VideoEncoder`](#v308videoencoder) · [`V408VideoDecoder`](#v408videodecoder) · [`V408VideoEncoder`](#v408videoencoder) · [`VasVideoDecoder`](#vasvideodecoder) · [`VasVideoEncoder`](#vasvideoencoder) · [`VbleVideoDecoder`](#vblevideodecoder) · [`VbleVideoEncoder`](#vblevideoencoder) · [`Vc1VideoDecoder`](#vc1videodecoder) · [`Vc1VideoEncoder`](#vc1videoencoder) · [`Vcr1VideoDecoder`](#vcr1videodecoder) · [`Vcr1VideoEncoder`](#vcr1videoencoder) · [`VideoXLVideoDecoder`](#videoxlvideodecoder) · [`VideoXLVideoEncoder`](#videoxlvideoencoder) · [`VmdVideoDecoder`](#vmdvideodecoder) · [`VmdVideoEncoder`](#vmdvideoencoder) · [`VmncVideoDecoder`](#vmncvideodecoder) · [`VmncVideoEncoder`](#vmncvideoencoder) · [`Vp3VideoDecoder`](#vp3videodecoder) · [`Vp3VideoEncoder`](#vp3videoencoder) · [`Vp4VideoDecoder`](#vp4videodecoder) · [`Vp4VideoEncoder`](#vp4videoencoder) · [`Vp5VideoDecoder`](#vp5videodecoder) · [`Vp5VideoEncoder`](#vp5videoencoder) · [`Vp6VideoDecoder`](#vp6videodecoder) · [`Vp6VideoEncoder`](#vp6videoencoder) · [`Vp7VideoDecoder`](#vp7videodecoder) · [`Vp7VideoEncoder`](#vp7videoencoder) · [`Vp8VideoDecoder`](#vp8videodecoder) · [`Vp8VideoEncoder`](#vp8videoencoder) · [`Vp9VideoDecoder`](#vp9videodecoder) · [`Vp9VideoEncoder`](#vp9videoencoder) · [`VqaVideoDecoder`](#vqavideodecoder) · [`VqaVideoEncoder`](#vqavideoencoder) · [`VqcVideoDecoder`](#vqcvideodecoder) · [`VqcVideoEncoder`](#vqcvideoencoder) · [`VssvVideoDecoder`](#vssvvideodecoder) · [`VssvVideoEncoder`](#vssvvideoencoder) · [`VsswVideoDecoder`](#vsswvideodecoder) · [`VsswVideoEncoder`](#vsswvideoencoder) · [`VyuyVideoDecoder`](#vyuyvideodecoder) · [`VyuyVideoEncoder`](#vyuyvideoencoder) · [`WcmvVideoDecoder`](#wcmvvideodecoder) · [`WcmvVideoEncoder`](#wcmvvideoencoder) · [`WinxVideoDecoder`](#winxvideodecoder) · [`WinxVideoEncoder`](#winxvideoencoder) · [`Wmv1VideoDecoder`](#wmv1videodecoder) · [`Wmv1VideoEncoder`](#wmv1videoencoder) · [`Wmv2VideoDecoder`](#wmv2videodecoder) · [`Wmv2VideoEncoder`](#wmv2videoencoder) · [`Wnv1VideoDecoder`](#wnv1videodecoder) · [`Wnv1VideoEncoder`](#wnv1videoencoder) · [`XmpgVideoDecoder`](#xmpgvideodecoder) · [`XmpgVideoEncoder`](#xmpgvideoencoder) · [`Y41pVideoDecoder`](#y41pvideodecoder) · [`Y41pVideoEncoder`](#y41pvideoencoder) · [`Y800VideoDecoder`](#y800videodecoder) · [`Y800VideoEncoder`](#y800videoencoder) · [`YlcVideoDecoder`](#ylcvideodecoder) · [`YlcVideoEncoder`](#ylcvideoencoder) · [`Yuy2VideoDecoder`](#yuy2videodecoder) · [`Yuy2VideoEncoder`](#yuy2videoencoder) · [`Yv12VideoDecoder`](#yv12videodecoder) · [`Yv12VideoEncoder`](#yv12videoencoder) · [`YvyuVideoDecoder`](#yvyuvideodecoder) · [`YvyuVideoEncoder`](#yvyuvideoencoder) · [`ZeroCodecVideoDecoder`](#zerocodecvideodecoder) · [`ZeroCodecVideoEncoder`](#zerocodecvideoencoder) · [`ZmbvVideoDecoder`](#zmbvvideodecoder) · [`ZmbvVideoEncoder`](#zmbvvideoencoder)
 
 #### `AascVideoDecoder`
 
@@ -1444,7 +1477,7 @@ Implements `IVideoCodecDecoder<AjpgVideoDecoder>`, `IVideoFrameDecoder`.
 
 #### `AjpgVideoEncoder`
 
-Writes experimental eight-bit RGGB AJPG frames with the legacy four-plane header.
+Writes eight-bit BGGR AJPG camera frames: picture header, four-plane legacy JPEG.
 
 Implements `IVideoCodecEncoder<AjpgVideoEncoder>`, `IVideoPacketEncoder`.
 
@@ -1468,6 +1501,21 @@ Implements `IVideoCodecDecoder<AmfVideoDecoder>`, `IVideoFrameDecoder`.
 | `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
 | `Create` | `static AmfVideoDecoder Create(MediaStreamInfo stream)` |  |
 | `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
+#### `AmvAdpcmCodec`
+
+AMV IMA ADPCM: the mono audio of RIFF `AMV ` files, one self-describing block per packet.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `AmvAdpcmCodec` | `AmvAdpcmCodec()` |  |
+| `HeaderSize` | `const int HeaderSize` | Bytes before the first nibble. |
+| `MaxSamplesPerBlock` | `const int MaxSamplesPerBlock` | Largest sample count one block may announce; ten seconds at the only rate players accept. |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` | Whether the stream is AMV IMA ADPCM. |
+| `Decode` | `static short[] Decode(ReadOnlySpan<byte> block)` | Decodes one block to signed 16-bit mono PCM. |
+| `Decode` | `static void Decode(ReadOnlySpan<byte> block, Span<short> samples)` | Decodes one block into `samples`, which must hold exactly `SampleCount` samples. |
+| `Encode` | `byte[] Encode(ReadOnlySpan<short> samples)` | Encodes one block the way FFmpeg's non-trellis `adpcm_ima_amv` encoder does. |
+| `SampleCount` | `static int SampleCount(ReadOnlySpan<byte> block)` | The number of samples a block decodes to: its announced count, limited by the nibbles present. |
 
 #### `AmvVideoDecoder`
 
@@ -1649,6 +1697,33 @@ Implements `IVideoCodecEncoder<ArrirawVideoEncoder>`, `IVideoPacketEncoder`.
 | `DescribeStream` | `MediaStreamInfo DescribeStream()` | Describes the elementary packets without generating camera metadata. |
 | `EncodePacked` | `static byte[] EncodePacked(RawImage frame, int precision, RawCfaPattern phase, bool swapPairs)` | Packs existing sensor codes; swap adjacent pairs only for ordinary 12-bit packing. |
 | `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` | Encodes one independent packed legacy frame. |
+
+#### `AslcVideoDecoder`
+
+Decodes the Alparysoft Lossless Codec (`ASLC`): three median-predicted planes, each coded raw, with LZW or with a static Huffman code. See `Codecs/Aslc/SPEC.md`.
+
+Implements `IVideoCodecDecoder<AslcVideoDecoder>`, `IVideoFrameDecoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static AslcVideoDecoder Create(MediaStreamInfo stream)` |  |
+| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
+#### `AslcVideoEncoder`
+
+Encodes the Alparysoft Lossless Codec (`ASLC`) in the vendor encoder's default "real-time" configuration: RGB24 source, median prediction, G/B−G/R−G decorrelation and static Huffman coding.
+
+Implements `IVideoCodecEncoder<AslcVideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Create` | `static AslcVideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
 
 #### `Asv1VideoDecoder`
 
@@ -1910,6 +1985,15 @@ Implements `IVideoCodecDecoder<AzMovVideoDecoder>`, `IVideoFrameDecoder`.
 | `Create` | `static AzMovVideoDecoder Create(MediaStreamInfo stream)` |  |
 | `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
 
+#### `BeamRgb555ColorCoding`
+
+The representation of RGB555 operands in a Beam VBV1 version 2 picture.
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `Direct` | `0` |  |
+| `Palette` | `1` |  |
+
 #### `BeamVbVideoDecoder`
 
 Decodes Beam Software's PAL8 VBV1 block video.
@@ -1925,7 +2009,7 @@ Implements `IVideoCodecDecoder<BeamVbVideoDecoder>`, `IVideoFrameDecoder`.
 
 #### `BeamVbVideoEncoder`
 
-Encodes opaque indexed pictures as Beam VBV1 video packets.
+Encodes Beam VBV1 indexed and RGB555 pictures and indexed FCP pictures.
 
 Implements `IVideoCodecEncoder<BeamVbVideoEncoder>`, `IVideoPacketEncoder`.
 
@@ -1936,6 +2020,7 @@ Implements `IVideoCodecEncoder<BeamVbVideoEncoder>`, `IVideoPacketEncoder`.
 | `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
 | `Create` | `static BeamVbVideoEncoder Create(MediaStreamInfo stream)` |  |
 | `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, BeamRgb555ColorCoding colorCoding, out CodedPacket packet, ushort? durationMilliseconds = null)` | Encodes a frame with a selectable RGB555 operand layout and optional native duration. |
 | `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
 
 #### `BeamVideoDecoder`
@@ -2004,6 +2089,36 @@ Implements `IVideoCodecEncoder<BfiVideoEncoder>`, `IVideoPacketEncoder`.
 | `CodecName` | `static string CodecName { get; }` |  |
 | `Codec` | `static CodecTag Codec { get; }` |  |
 | `Create` | `static BfiVideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
+
+#### `BinkVideoDecoder`
+
+Decodes Bink Video 1 (`BIKb`, `BIKf`, `BIKg`, `BIKh`, `BIKi`, `BIKk`) — RAD Game Tools' FMV codec of 1999 onwards: 8x8 blocks of ten types (skip, 16x16 scaled, motion copy, run, motion plus residue, intra DCT, fill, motion plus inter DCT, two-colour pattern, raw) per plane, the values each type needs coming from per-row bundles of Huffman-coded data.
+
+Implements `IVideoCodecDecoder<BinkVideoDecoder>`, `IVideoFrameDecoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static BinkVideoDecoder Create(MediaStreamInfo stream)` |  |
+| `Reset` | `void Reset()` | Forgets the previous picture, as a seek does. |
+| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
+#### `BinkVideoEncoder`
+
+Encodes Bink Video 1 revision `i` (`BIKi`), the revision RAD's own tools wrote from 2001 on — the writing half of `BinkVideoDecoder`, producing packets `BinkWriter` lays out as a `.bik` file.
+
+Implements `IVideoCodecEncoder<BinkVideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `CreateLossless` | `static BinkVideoEncoder CreateLossless(MediaStreamInfo stream)` | An encoder whose output decodes to exactly the planes it is given. |
+| `Create` | `static BinkVideoEncoder Create(MediaStreamInfo stream)` |  |
 | `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
 | `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
 
@@ -2670,6 +2785,21 @@ Implements `IVideoCodecDecoder<CrhVideoDecoder>`, `IVideoFrameDecoder`.
 | `Create` | `static CrhVideoDecoder Create(MediaStreamInfo stream)` |  |
 | `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
 
+#### `CrhVideoEncoder`
+
+Encodes pictures as Kalisto CRH frames: three 5-bit component planes and a 20x20 tile map.
+
+Implements `IVideoCodecEncoder<CrhVideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` | CRH files name no codec; this tag only lets a caller ask for the encoder, whose variant follows the height. |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static CrhVideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
+
 #### `CscdCompressionMode`
 
 Selects the packet compression method written by `CscdVideoEncoder`.
@@ -2758,6 +2888,21 @@ Implements `IVideoCodecDecoder<Defcon5VideoDecoder>`, `IVideoFrameDecoder`.
 | `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
 | `Create` | `static Defcon5VideoDecoder Create(MediaStreamInfo stream)` |  |
 | `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
+#### `Defcon5VideoEncoder`
+
+Encodes Defcon 5 square-painted pictures, lossless over a VGA palette.
+
+Implements `IVideoCodecEncoder<Defcon5VideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` | Defcon 5 has no four-character code; it is named by the codec ID `defcon5`. |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static Defcon5VideoEncoder Create(MediaStreamInfo stream)` | Creates an encoder; optional codec private data is a 768-byte initial VGA palette. |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
 
 #### `DelphineCinVideoDecoder`
 
@@ -3229,6 +3374,20 @@ Implements `IVideoCodecDecoder<Escape122VideoDecoder>`, `IVideoFrameDecoder`.
 | `Create` | `static Escape122VideoDecoder Create(MediaStreamInfo stream)` |  |
 | `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
 
+#### `Escape122VideoEncoder`
+
+Encodes Eidos Escape 122 — palettised 2x2 macroblocks in 8x8 superblocks — as the ARMovie/RPL frames `Escape122VideoDecoder` and NihAV's Escape decoder read.
+
+Implements `IVideoCodecEncoder<Escape122VideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Create` | `static Escape122VideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
+
 #### `Escape124VideoDecoder`
 
 Decodes Eidos Escape 124 video carried by ARMovie/RPL files.
@@ -3295,6 +3454,47 @@ Implements `IVideoCodecDecoder<EvaVideoDecoder>`, `IVideoFrameDecoder`.
 | `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
 | `Create` | `static EvaVideoDecoder Create(MediaStreamInfo stream)` |  |
 | `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
+#### `FastAudioDecoder`
+
+Decodes Mobiclip FastAudio, the LPC/pulse audio of DS MODS and 3DS MOFLEX files.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FastAudioDecoder` | `FastAudioDecoder(int channels)` | Creates a decoder for one stream; multi-language MODS files carry several stereo tracks side by side. |
+| `BlockBytes` | `const int BlockBytes` | Coded bytes of one channel's block. |
+| `SamplesPerBlock` | `const int SamplesPerBlock` | Samples one block decodes to, per channel. |
+| `Channels` | `int Channels { get; }` | Channels per block. |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` | Whether the stream is FastAudio. |
+| `Decode` | `float[][] Decode(ReadOnlySpan<byte> packet)` | Decodes whole blocks to planar float samples in [-1, 1). |
+| `ToPcm16` | `static short ToPcm16(float sample)` | FFmpeg's float to 16-bit conversion: round half to even, saturate; out-of-range for `lrintf` reads as the minimum. |
+
+#### `FastCodecVideoDecoder`
+
+Decodes FastCodec 1.0 (VideoSoft.org, 2006, FourCC `FCKK`): intra-only blocks, each channel sent as a Huffman-coded minimum and range followed by its offsets packed as one base-(range+1) number.
+
+Implements `IVideoCodecDecoder<FastCodecVideoDecoder>`, `IVideoFrameDecoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static FastCodecVideoDecoder Create(MediaStreamInfo stream)` |  |
+| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
+#### `FastCodecVideoEncoder`
+
+Encodes FastCodec 1.0 (FourCC `FCKK`) in its lossless modes, every frame a key frame.
+
+Implements `IVideoCodecEncoder<FastCodecVideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Create` | `static FastCodecVideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
 
 #### `Ffv1ContextModel`
 
@@ -3376,6 +3576,21 @@ Implements `IVideoCodecDecoder<FicVideoDecoder>`, `IVideoFrameDecoder`.
 | `Create` | `static FicVideoDecoder Create(MediaStreamInfo stream)` |  |
 | `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
 
+#### `FicVideoEncoder`
+
+Encodes Mirillis FIC (`FICV`): the picture as slices of 8x8 DCT-coded blocks through the high-quality matrix, with skip blocks where the picture before it already holds a block at least as well, and skip frames where nothing changed.
+
+Implements `IVideoCodecEncoder<FicVideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static FicVideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
+
 #### `FlaVideoDecoder`
 
 Decodes the indexed picture state of Little Big Adventure V1.3 movies.
@@ -3388,6 +3603,21 @@ Implements `IVideoCodecDecoder<FlaVideoDecoder>`, `IVideoFrameDecoder`.
 | `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
 | `Create` | `static FlaVideoDecoder Create(MediaStreamInfo stream)` |  |
 | `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
+#### `FlaVideoEncoder`
+
+Writes Little Big Adventure V1.3 movie frames: palette updates and the four picture opcodes.
+
+Implements `IVideoCodecEncoder<FlaVideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static FlaVideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
 
 #### `FlashSv2VideoDecoder`
 
@@ -3565,6 +3795,21 @@ Implements `IVideoCodecDecoder<FstVideoDecoder>`, `IVideoFrameDecoder`.
 | `Create` | `static FstVideoDecoder Create(MediaStreamInfo stream)` |  |
 | `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
 
+#### `FstVideoEncoder`
+
+Encodes FutureVision FST (Harvester) pictures, lossless over a VGA palette.
+
+Implements `IVideoCodecEncoder<FstVideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` | The synthetic tag the FST demuxer gives its video. |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static FstVideoEncoder Create(MediaStreamInfo stream)` | Creates an encoder for 4x4-aligned pictures up to 640x480 at 1-30 whole frames per second. |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
+
 #### `G2mVideoDecoder`
 
 Decodes Go2Meeting / Go2Webinar screen video (`G2M2`, `G2M3`, `G2M4`): tiles coded with ePIC and JPEG, or with Kempf's palette, zlib and JPEG, and the cursor drawn over them.
@@ -3634,6 +3879,108 @@ Implements `IVideoCodecEncoder<GdvVideoEncoder>`, `IVideoPacketEncoder`.
 | `Create` | `static GdvVideoEncoder Create(MediaStreamInfo stream)` | Creates an encoder with a palette fixed for the stream's lifetime. |
 | `DescribeStream` | `MediaStreamInfo DescribeStream()` | Provides the native palette before the first packet is written. |
 | `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` | Encodes a key picture, without dependence on preceding packets. |
+
+#### `GlccMediaLibrary`
+
+The media files a Giga Link Video Codec stream's references point into, found through the vendor's catalog files.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `GlccMediaLibrary` | `GlccMediaLibrary()` |  |
+| `Count` | `int Count { get; }` | How many media files the library knows. |
+| `AddCatalog` | `void AddCatalog(FileInfo catalog)` | Adds every media file one catalog file lists. |
+| `Add` | `void Add(Guid mediaFile, string path)` | Maps a media file's GUID to a path, replacing any earlier mapping. |
+| `FormatCatalogLine` | `static string FormatCatalogLine(Guid mediaFile, string fileName, string localFolder, string uncFolder, long sizeInMegabytes, string comment)` | One catalog line as the vendor's capture program writes it. |
+| `FromDirectoryFile` | `static GlccMediaLibrary FromDirectoryFile(FileInfo directoryFile)` | Builds a library from the vendor's directory file, which lists catalog files. |
+| `ParseCatalog` | `static IReadOnlyList<CatalogEntry> ParseCatalog(string text)` | Reads the entries of a catalog file's text; lines that do not start with a GUID are skipped, as the vendor skips them. |
+| `Read` | `byte[] Read(GlccReference reference)` | The bytes of the frame a reference points at. |
+| `TryGetPath` | `bool TryGetPath(Guid mediaFile, out string path)` | The path a media file's GUID maps to, if the library knows it. |
+
+#### `GlccMediaLibrary.CatalogEntry`
+
+One media file a catalog lists.
+
+Implements `IEquatable<CatalogEntry>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CatalogEntry` | `CatalogEntry(Guid MediaFile, string FileName, string LocalFolder, string UncFolder, string Size, string Comment)` | One media file a catalog lists. |
+| `Comment` | `string Comment { get; init; }` |  |
+| `FileName` | `string FileName { get; init; }` |  |
+| `LocalFolder` | `string LocalFolder { get; init; }` |  |
+| `MediaFile` | `Guid MediaFile { get; init; }` |  |
+| `Size` | `string Size { get; init; }` |  |
+| `UncFolder` | `string UncFolder { get; init; }` |  |
+
+#### `GlccReference`
+
+One Giga Link Video Codec packet: a pointer to the bytes of one frame in an external media file.
+
+Implements `IEquatable<GlccReference>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `GlccReference` | `GlccReference(Guid MediaFile, ulong Offset, uint Length)` | One Giga Link Video Codec packet: a pointer to the bytes of one frame in an external media file. |
+| `Size` | `const int Size` | The size of one reference record. |
+| `Length` | `uint Length { get; init; }` | How many bytes the frame takes. |
+| `MediaFile` | `Guid MediaFile { get; init; }` | The GUID a catalog file maps to the media file's path. |
+| `Offset` | `ulong Offset { get; init; }` | Where the frame starts in the media file. |
+| `Parse` | `static GlccReference Parse(ReadOnlySpan<byte> packet)` | Reads a reference from the start of a packet. |
+| `ToArray` | `byte[] ToArray()` | The record as the capture program writes it. |
+
+#### `GlccReferenceWriter`
+
+Writes video as the Giga Link capture program stores it: the coded frames go into an external media file, and the stream carries a reference per frame.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Write` | `static Result Write(MediaStreamInfo inner, IEnumerable<CodedPacket> innerPackets, Guid mediaFile)` | Moves `innerPackets` into a media file and references them. |
+
+#### `GlccReferenceWriter.Result`
+
+A written reference stream: the AVI-side stream and packets, and the media file's bytes.
+
+Implements `IEquatable<Result>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Result` | `Result(MediaStreamInfo Stream, IReadOnlyList<CodedPacket> References, byte[] MediaFile)` | A written reference stream: the AVI-side stream and packets, and the media file's bytes. |
+| `MediaFile` | `byte[] MediaFile { get; init; }` |  |
+| `References` | `IReadOnlyList<CodedPacket> References { get; init; }` |  |
+| `Stream` | `MediaStreamInfo Stream { get; init; }` |  |
+
+#### `GlccStreamFormat`
+
+The stream format of a Giga Link Video Codec (`glcc`) stream: a `BITMAPINFOHEADER` followed by the DirectShow media type of the video the references point at.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Tag` | `static readonly CodecTag Tag` | The `biCompression` the vendor writes, lower case. |
+| `FormatBlock` | `ReadOnlyMemory<byte> FormatBlock { get; }` | The `VIDEOINFOHEADER` format block, as stored. |
+| `InnerFormat` | `ReadOnlyMemory<byte> InnerFormat { get; }` | The referenced video's `BITMAPINFOHEADER` and whatever follows it in the format block. |
+| `SampleSize` | `uint SampleSize { get; }` | The referenced video's fixed sample size, or nought. |
+| `Subtype` | `Guid Subtype { get; }` | The DirectShow media subtype of the referenced video. |
+| `TemporalCompression` | `bool TemporalCompression { get; }` | Whether the referenced video depends on earlier frames. |
+| `Build` | `static byte[] Build(ReadOnlySpan<byte> innerFormat, bool temporalCompression, long averageTimePerFrame)` | Builds the stream format for references to video described by `innerFormat`. |
+| `DescribeInner` | `MediaStreamInfo DescribeInner(MediaStreamInfo outer)` | Describes the referenced video as a container would, so the codec that reads it can be found. |
+| `Parse` | `static GlccStreamFormat Parse(ReadOnlySpan<byte> format)` | Reads a `glcc` stream format, refusing anything that does not hold together. |
+| `SubtypeOf` | `static Guid SubtypeOf(uint fourCc)` | The DirectShow subtype a FourCC names. |
+
+#### `GlccVideoDecoder`
+
+Decodes Giga Link Video Codec (`glcc`) streams: every packet is a reference to one frame in an external media file, and the frame is decoded by the codec of the video it refers to.
+
+Implements `IVideoCodecDecoder<GlccVideoDecoder>`, `IVideoFrameDecoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Format` | `GlccStreamFormat Format { get; }` | The referenced video's media type, as the stream format states it. |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static GlccVideoDecoder Create(MediaStreamInfo stream)` | Builds a decoder with no media files: it reads the stream format, and refuses every packet. |
+| `Create` | `static GlccVideoDecoder Create(MediaStreamInfo stream, GlccMediaLibrary media)` | Builds a decoder that resolves references through `media`. |
+| `Flush` | `IEnumerable<RawImage> Flush()` |  |
+| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
 
 #### `H261VideoDecoder`
 
@@ -3822,6 +4169,22 @@ Implements `IVideoCodecDecoder<Hnm4VideoDecoder>`, `IVideoFrameDecoder`.
 | `Create` | `static Hnm4VideoDecoder Create(MediaStreamInfo stream)` | Creates a decoder using the dimensions and explicit variant byte from the stream. |
 | `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` | Applies a palette or picture chunk; palette-only packets produce no picture. |
 
+#### `Hnm4VideoEncoder`
+
+Encodes Cryo HNM4 (pair-interleaved, up to 320 wide) and HNM4A (column pairs, 640 wide) video as the native chunks `Hnm4VideoDecoder`, FFmpeg's `hnm4video` and NihAV's na_game_tool read.
+
+Implements `IVideoCodecEncoder<Hnm4VideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Create` | `static Hnm4VideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `EncodePackets` | `IEnumerable<CodedPacket> EncodePackets(RawImage frame, long? presentationTimestamp)` |  |
+| `Flush` | `IEnumerable<CodedPacket> Flush()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
+
 #### `Hnm5VideoDecoder`
 
 Decodes the indexed HNM5 picture and palette packets carried by Cryo UBB2.
@@ -3834,6 +4197,22 @@ Implements `IVideoCodecDecoder<Hnm5VideoDecoder>`, `IVideoFrameDecoder`.
 | `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
 | `Create` | `static Hnm5VideoDecoder Create(MediaStreamInfo stream)` |  |
 | `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
+#### `Hnm5VideoEncoder`
+
+Encodes Cryo HNM5, the indexed band-and-column picture coding of UBB2 films, as the `PL` and `IV` packets `Hnm5VideoDecoder` and NihAV's na_game_tool read.
+
+Implements `IVideoCodecEncoder<Hnm5VideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Create` | `static Hnm5VideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `EncodePackets` | `IEnumerable<CodedPacket> EncodePackets(RawImage frame, long? presentationTimestamp)` |  |
+| `Flush` | `IEnumerable<CodedPacket> Flush()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
 
 #### `HnmVideoDecoder`
 
@@ -3848,6 +4227,21 @@ Implements `IVideoCodecDecoder<HnmVideoDecoder>`, `IVideoFrameDecoder`.
 | `Create` | `static HnmVideoDecoder Create(MediaStreamInfo stream)` |  |
 | `Create` | `static HnmVideoDecoder Create(MediaStreamInfo stream, ReadOnlySpan<byte> inheritedPalette, ReadOnlySpan<byte> inheritedCanvas)` | Creates a decoder with optional inherited 6-bit RGB palette and indexed canvas. |
 | `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
+#### `HnmVideoEncoder`
+
+Encodes the early Cryo HNM0 and HNM1 indexed raster records that `HnmVideoDecoder` reads, laid out as the original films lay them out.
+
+Implements `IVideoCodecEncoder<HnmVideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` | The HNM1 tag; HNM0 is written when a stream asks for `hnm0`. |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static HnmVideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
 
 #### `HqHqaVideoDecoder`
 
@@ -4025,6 +4419,34 @@ Implements `IVideoCodecEncoder<IdcinVideoEncoder>`, `IVideoPacketEncoder`.
 | `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
 | `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
 
+#### `IgCodecVideoDecoder`
+
+Decodes IgCodec (`IGC1`–`IGC4`): pair records of 4:2:2 samples with an "unchanged pair" mark, behind FastLZ (`IGC1`, `IGC2`) or zlib (`IGC3`, `IGC4`).
+
+Implements `IVideoCodecDecoder<IgCodecVideoDecoder>`, `IVideoFrameDecoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static IgCodecVideoDecoder Create(MediaStreamInfo stream)` |  |
+| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
+#### `IgCodecVideoEncoder`
+
+Encodes IgCodec (`IGC1`–`IGC4`) the way the vendor driver does; see `Codecs/IgCodec/SPEC.md`.
+
+Implements `IVideoCodecEncoder<IgCodecVideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static IgCodecVideoEncoder Create(MediaStreamInfo stream)` | Encodes as the variant the stream names, or `IGC1` when it names none. |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
+
 #### `IldaVideoDecoder`
 
 Orthographic RGB preview of ILDA scanner points; native point data remains in the packet.
@@ -4038,6 +4460,20 @@ Implements `IVideoCodecDecoder<IldaVideoDecoder>`, `IVideoFrameDecoder`.
 | `Create` | `static IldaVideoDecoder Create(MediaStreamInfo stream)` |  |
 | `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
 
+#### `IldaVideoEncoder`
+
+Encodes raster rows as normalized, blanked ILDA image-data records.
+
+Implements `IVideoCodecEncoder<IldaVideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Create` | `static IldaVideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
+
 #### `ImdVideoDecoder`
 
 Reconstructs Coktel Vision IMD pictures on an indexed persistent canvas.
@@ -4050,6 +4486,21 @@ Implements `IVideoCodecDecoder<ImdVideoDecoder>`, `IVideoFrameDecoder`.
 | `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
 | `Create` | `static ImdVideoDecoder Create(MediaStreamInfo stream)` |  |
 | `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
+#### `ImdVideoEncoder`
+
+Encodes Coktel Vision IMD pictures, lossless over a VGA palette.
+
+Implements `IVideoCodecEncoder<ImdVideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` | The tag the IMD demuxer gives its video. |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static ImdVideoEncoder Create(MediaStreamInfo stream)` | Creates an encoder; optional codec private data is a 768-byte initial VGA palette. |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
 
 #### `Imm4VideoDecoder`
 
@@ -4366,6 +4817,21 @@ Implements `IVideoCodecDecoder<J2vVideoDecoder>`, `IVideoFrameDecoder`.
 | `Create` | `static J2vVideoDecoder Create(MediaStreamInfo stream)` |  |
 | `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
 
+#### `J2vVideoEncoder`
+
+Encodes pictures as Jazz Jackrabbit 2 CineFeed frames: literal and previous-raster runs over one palette.
+
+Implements `IVideoCodecEncoder<J2vVideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static J2vVideoEncoder Create(MediaStreamInfo stream)` | Builds an encoder; the frame delay is the stream's frame duration rounded to whole milliseconds. |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
+
 #### `JamDecoder`
 
 Decodes JAM indexed pictures with raw, intra-LZSS and previous-picture LZSS coding.
@@ -4530,6 +4996,33 @@ The image-type byte in LCL's extended BITMAPINFOHEADER.
 | `Yuv211` | `4` | Two luma bytes followed by one U and one V byte per two pixels. |
 | `Yuv420` | `5` | Two luma samples from each of two rows followed by one U and one V sample. |
 
+#### `Lcw2VideoDecoder`
+
+Decodes LEAD MCMW 2.0 (LCW2): headerless JPEG 2000 tile-parts, one intra picture per packet.
+
+Implements `IVideoCodecDecoder<Lcw2VideoDecoder>`, `IVideoFrameDecoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static Lcw2VideoDecoder Create(MediaStreamInfo stream)` |  |
+| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
+#### `Lcw2VideoEncoder`
+
+Encodes LEAD MCMW 2.0 (LCW2) intra pictures: 4:2:0 colour or 8-bit grey, quality 2.
+
+Implements `IVideoCodecEncoder<Lcw2VideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Create` | `static Lcw2VideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
+
 #### `LeadVideoDecoder`
 
 Decodes LEAD MCMP intra pictures (LEAD/lead), in planar eight-bit YUV.
@@ -4569,6 +5062,21 @@ Implements `IVideoCodecDecoder<LegendQVideoDecoder>`, `IVideoFrameDecoder`.
 | `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
 | `Create` | `static LegendQVideoDecoder Create(MediaStreamInfo stream)` |  |
 | `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
+#### `LegendQVideoEncoder`
+
+Encodes Legend Entertainment Q version 4 pictures, lossless over a VGA palette.
+
+Implements `IVideoCodecEncoder<LegendQVideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` | The local tag the Q demuxer gives its video. |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static LegendQVideoEncoder Create(MediaStreamInfo stream)` | Creates an encoder for 4x4-aligned pictures up to 800x600 at 1-255 whole frames per second. |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
 
 #### `LmsVideoDecoder`
 
@@ -4652,6 +5160,60 @@ Implements `IVideoCodecEncoder<LscrVideoEncoder>`, `IVideoPacketEncoder`.
 | `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
 | `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
 
+#### `LunaRgbVideoDecoder`
+
+Decodes LR1A, the RGB24 half of the Luna Lossless Video Codec (Russian Blue Software, 2004-2009): red, green and blue planes, each coded as a left-then-top difference through a static range coder.
+
+Implements `IVideoCodecDecoder<LunaRgbVideoDecoder>`, `IVideoFrameDecoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static LunaRgbVideoDecoder Create(MediaStreamInfo stream)` |  |
+| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
+#### `LunaRgbVideoEncoder`
+
+Encodes LR1A, the RGB24 half of the Luna Lossless Video Codec, every frame a key frame.
+
+Implements `IVideoCodecEncoder<LunaRgbVideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Create` | `static LunaRgbVideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
+
+#### `LunaYuvVideoDecoder`
+
+Decodes LY1A, the YUY2 half of the Luna Lossless Video Codec (Russian Blue Software, 2004-2009): luma and two half-width chroma planes, each coded as a left-then-top difference through a static range coder.
+
+Implements `IVideoCodecDecoder<LunaYuvVideoDecoder>`, `IVideoFrameDecoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static LunaYuvVideoDecoder Create(MediaStreamInfo stream)` |  |
+| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
+#### `LunaYuvVideoEncoder`
+
+Encodes LY1A, the YUY2 half of the Luna Lossless Video Codec, every frame a key frame.
+
+Implements `IVideoCodecEncoder<LunaYuvVideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Create` | `static LunaYuvVideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
+
 #### `M101VideoDecoder`
 
 Decodes Matrox Uncompressed SD (`M101`) in its eight- and ten-bit 4:2:2 layouts.
@@ -4692,6 +5254,21 @@ Implements `IVideoCodecDecoder<M95VideoDecoder>`, `IVideoFrameDecoder`.
 | `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
 | `Create` | `static M95VideoDecoder Create(MediaStreamInfo stream)` |  |
 | `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
+#### `M95VideoEncoder`
+
+Encodes 320x192 palette pictures as Interplay M95 (Cyberia 2) tile frames.
+
+Implements `IVideoCodecEncoder<M95VideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static M95VideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` | The player shows fourteen pictures a second; the container itself stores no timing. |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
 
 #### `MagicYuvDecoder`
 
@@ -4754,6 +5331,34 @@ Implements `IVideoCodecDecoder<MgifVideoDecoder>`, `IVideoFrameDecoder`.
 | `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
 | `Create` | `static MgifVideoDecoder Create(MediaStreamInfo stream)` |  |
 | `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
+#### `MicrocosmVideoDecoder`
+
+Decodes Digital Anarchy Microcosm (QuickTime `Mczm`), a lossless intra-only codec of 2007: one, three or four planes of 8- or 16-bit samples, each optionally predicted and stored raw, run-length coded, range coded, or both.
+
+Implements `IVideoCodecDecoder<MicrocosmVideoDecoder>`, `IVideoFrameDecoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` | Takes only the case-exact `Mczm` tag; the Psygnosis Microcosm game format is a different codec. |
+| `Create` | `static MicrocosmVideoDecoder Create(MediaStreamInfo stream)` |  |
+| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
+#### `MicrocosmVideoEncoder`
+
+Encodes Digital Anarchy Microcosm (QuickTime `Mczm`), every frame a key frame, choosing colour transform, prediction and storage the way the vendor encoder does.
+
+Implements `IVideoCodecEncoder<MicrocosmVideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` | Takes only the case-exact `Mczm` tag. |
+| `Create` | `static MicrocosmVideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
 
 #### `MicrosoftRleDecoder`
 
@@ -4893,6 +5498,35 @@ Implements `IVideoCodecEncoder<MlvRawVideoEncoder>`, `IVideoPacketEncoder`.
 | `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
 | `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
 
+#### `MobiclipVideoDecoder`
+
+Decodes Mobiclip video, the H.264-like intra/inter codec of Nintendo DS MODS and 3DS MOFLEX files.
+
+Implements `IVideoCodecDecoder<MobiclipVideoDecoder>`, `IVideoFrameDecoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `MaxDimension` | `const int MaxDimension` | Largest picture side accepted; MOHD, the biggest Mobiclip variant, stays well below it. |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `ConsumedBytes` | `int ConsumedBytes { get; }` | Bytes of the packet the last decoded picture used, rounded up to whole 16-bit words. |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static MobiclipVideoDecoder Create(MediaStreamInfo stream)` |  |
+| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
+#### `ModsImaAdpcmDecoder`
+
+Decodes the IMA ADPCM audio of Nintendo DS(i) MODS files (FFmpeg-family name `adpcm_ima_nds`).
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ModsImaAdpcmDecoder` | `ModsImaAdpcmDecoder(int channels)` | Creates a decoder for one or two channels, both starting from zero. |
+| `BlockBytes` | `const int BlockBytes` | Coded bytes of one channel's block. |
+| `SamplesPerBlock` | `const int SamplesPerBlock` | Samples one block decodes to, per channel. |
+| `Channels` | `int Channels { get; }` | Channels per block. |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` | Whether the stream is MODS IMA ADPCM. |
+| `Decode` | `short[][] Decode(ReadOnlySpan<byte> packet)` | Decodes one packet to planar 16-bit samples. |
+| `SampleCount` | `int SampleCount(int packetBytes)` | Samples per channel a packet of this size decodes to. |
+
 #### `MotionJpegDecoder`
 
 Decodes Motion JPEG: each packet is a whole JPEG, `FF D8` through `FF D9`.
@@ -4950,7 +5584,7 @@ Implements `IVideoCodecEncoder<MotionPixelsVideoEncoder>`, `IVideoPacketEncoder`
 
 #### `MotionWaveletsVideoDecoder`
 
-Decodes the documented intra-frame subset of Aware Motion Wavelets (MWV1).
+Decodes Aware Motion Wavelets (MWV1) to the BGR24 pictures the vendor's VfW driver shows.
 
 Implements `IVideoCodecDecoder<MotionWaveletsVideoDecoder>`, `IVideoFrameDecoder`.
 
@@ -4959,7 +5593,24 @@ Implements `IVideoCodecDecoder<MotionWaveletsVideoDecoder>`, `IVideoFrameDecoder
 | `CodecName` | `static string CodecName { get; }` |  |
 | `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
 | `Create` | `static MotionWaveletsVideoDecoder Create(MediaStreamInfo stream)` |  |
-| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` | Decodes a complete intra picture, with no mutable state retained across packets. |
+| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
+#### `MotionWaveletsVideoEncoder`
+
+Encodes Aware Motion Wavelets (MWV1) as the intra pictures the vendor's VfW driver reads.
+
+Implements `IVideoCodecEncoder<MotionWaveletsVideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `MaximumStep` | `const double MaximumStep` | Smallest and largest quantisation step accepted. |
+| `MinimumStep` | `const double MinimumStep` | Smallest and largest quantisation step accepted. |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Step` | `double Step { get; set; }` | The quantisation step in eight-bit sample units, from `MinimumStep` to `MaximumStep`. Smaller is better quality and larger packets; the default 2 gives about 40 dB on natural pictures. |
+| `Create` | `static MotionWaveletsVideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
 
 #### `Mpeg1VideoDecoder`
 
@@ -5189,6 +5840,34 @@ Implements `IVideoCodecEncoder<Mss2VideoEncoder>`, `IVideoPacketEncoder`.
 | `Flush` | `IEnumerable<CodedPacket> Flush()` |  |
 | `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
 
+#### `MsudVideoDecoder`
+
+Decodes the MSU Lossless Video Codec (`MSUD`, 0.6.0 bitstream) in its 4:2:0 modes, 12 and the interlaced 13: key frames coded as LOCO-I median residuals and predicted frames coded as half-sample block motion from one of two earlier pictures plus residuals, every residual under an adaptive binary range coder with neighbour contexts.
+
+Implements `IVideoCodecDecoder<MsudVideoDecoder>`, `IVideoFrameDecoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static MsudVideoDecoder Create(MediaStreamInfo stream)` |  |
+| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
+#### `MsudVideoEncoder`
+
+Encodes the MSU Lossless Video Codec (`MSUD`) in its 4:2:0 mode 12, or the interlaced mode 13 when the requested description says so: a key frame every 30th picture, predicted frames between them with one vector a macroblock found by a whole-sample search and a half-sample phase.
+
+Implements `IVideoCodecEncoder<MsudVideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static MsudVideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
+
 #### `MszhVideoDecoder`
 
 Decodes the MSZH variant of the Lossless Codec Library (LCL): one independently coded intra picture whose four-byte groups are either literals or backward copies from bytes already rebuilt in the same section.
@@ -5255,6 +5934,23 @@ Implements `IVideoCodecDecoder<MuxVideoDecoder>`, `IVideoFrameDecoder`.
 | `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
 | `Create` | `static MuxVideoDecoder Create(MediaStreamInfo stream)` |  |
 | `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
+#### `MuxVideoEncoder`
+
+Encodes pictures as Infogrames MUX command chunks: palette, coded picture and frame sync.
+
+Implements `IVideoCodecEncoder<MuxVideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static MuxVideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `EncodePackets` | `IEnumerable<CodedPacket> EncodePackets(RawImage frame, long? presentationTimestamp)` | Yields every command chunk of one picture. |
+| `Flush` | `IEnumerable<CodedPacket> Flush()` | Hands out held commands and ends the movie with its EOF chunk. |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
 
 #### `Mv30VideoDecoder`
 
@@ -5500,6 +6196,23 @@ Implements `IVideoCodecDecoder<NoctropolisVidDecoder>`, `IVideoFrameDecoder`.
 | `Create` | `static NoctropolisVidDecoder Create(MediaStreamInfo stream)` |  |
 | `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
 
+#### `NoctropolisVidEncoder`
+
+Writes Noctropolis VID palette, run-length intra, delta and partial-delta pictures.
+
+Implements `IVideoCodecEncoder<NoctropolisVidEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static NoctropolisVidEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `EncodePackets` | `IEnumerable<CodedPacket> EncodePackets(RawImage frame, long? presentationTimestamp)` | Yields a palette chunk when the colours changed, then exactly one picture chunk. |
+| `Flush` | `IEnumerable<CodedPacket> Flush()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
+
 #### `NuvCompression`
 
 Compression choices for a NuppelVideo frame.
@@ -5607,6 +6320,20 @@ Implements `IVideoCodecDecoder<NxvVideoDecoder>`, `IVideoFrameDecoder`.
 | `Create` | `static NxvVideoDecoder Create(MediaStreamInfo stream)` |  |
 | `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
 
+#### `NxvVideoEncoder`
+
+Encodes NXV 1.0.0 and 3.0.1 RGB565 pictures for the corresponding recording layout.
+
+Implements `IVideoCodecEncoder<NxvVideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Create` | `static NxvVideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
+
 #### `PmvAudioDecoder`
 
 Stateful MADE audio decoder returning unsigned mono eight-bit PCM from PMV audio packets.
@@ -5697,6 +6424,35 @@ Implements `IVideoCodecEncoder<ProSumerVideoEncoder>`, `IVideoPacketEncoder`.
 | `Codec` | `static CodecTag Codec { get; }` |  |
 | `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
 | `Create` | `static ProSumerVideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
+
+#### `Pvw2VideoDecoder`
+
+Decodes Pegasus PICVideo Wavelet 2000 (`PVW2`): three planes of a YUV picture, each a b09 (CDF 9/7) wavelet image whose quantised coefficients are coded as float bit patterns by a jot-counting binary arithmetic coder, optionally predicted from the previous frame's coefficients.
+
+Implements `IVideoCodecDecoder<Pvw2VideoDecoder>`, `IVideoFrameDecoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static Pvw2VideoDecoder Create(MediaStreamInfo stream)` |  |
+| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
+#### `Pvw2VideoEncoder`
+
+Encodes Pegasus PICVideo Wavelet 2000 (`PVW2`) the way the vendor driver's defaults do: every frame a key frame, filter b09, YUV with the chroma decimation asked for, the quantisers of the driver's own quality table.
+
+Implements `IVideoCodecEncoder<Pvw2VideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `DefaultQuality` | `const int DefaultQuality` | The driver's default quality. |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Create` | `static Pvw2VideoEncoder Create(MediaStreamInfo stream)` | Builds an encoder at the driver's default quality and 4:2:0 chroma. |
+| `Create` | `static Pvw2VideoEncoder Create(MediaStreamInfo stream, int quality, Pvw2ChromaSubsampling subsampling = 2)` | Builds an encoder at `quality` (1, coarsest, to 10, finest). |
 | `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
 | `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
 
@@ -6055,6 +6811,34 @@ Implements `IVideoCodecEncoder<SanmVideoEncoder>`, `IVideoPacketEncoder`.
 | `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
 | `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
 
+#### `SclsVideoDecoder`
+
+Decodes MSU Screen Capture Lossless (`SCLS`) video at 24 and 32 bits per pixel.
+
+Implements `IVideoCodecDecoder<SclsVideoDecoder>`, `IVideoFrameDecoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static SclsVideoDecoder Create(MediaStreamInfo stream)` |  |
+| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
+#### `SclsVideoEncoder`
+
+Writes MSU Screen Capture Lossless (`SCLS`) video at 24 bits per pixel.
+
+Implements `IVideoCodecEncoder<SclsVideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `KeyFrameInterval` | `const int KeyFrameInterval` | How many frames apart key frames are written. |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Create` | `static SclsVideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
+
 #### `ScprVideoDecoder`
 
 Decodes all three generations of ScreenPressor and its solid fills: key frames of runs — a new colour coded through adaptive contexts, or a copy from the left, above, a gradient or above-left — and inter frames that recode or move 16x16 blocks of the last picture.
@@ -6237,6 +7021,22 @@ Implements `IVideoCodecDecoder<SmackerVideoDecoder>`, `IVideoFrameDecoder`.
 | `Create` | `static SmackerVideoDecoder Create(MediaStreamInfo stream)` |  |
 | `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
 
+#### `SmackerVideoEncoder`
+
+Encodes Smacker video (`SMK2`, or `SMK4` when asked for) — the writing half of `SmackerVideoDecoder`, producing the stream private data and frame packets `SmackerWriter` lays out as a `.smk` file the way RAD's own files are laid out.
+
+Implements `IVideoCodecEncoder<SmackerVideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static SmackerVideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `Flush` | `IEnumerable<CodedPacket> Flush()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
+
 #### `SmvVideoDecoder`
 
 Decodes the vertically stacked baseline JPEG pictures in a SigmaTel Motion Video stream.
@@ -6378,6 +7178,19 @@ Implements `IVideoCodecEncoder<Svq3VideoEncoder>`, `IVideoPacketEncoder`.
 | `Flush` | `IEnumerable<CodedPacket> Flush()` |  |
 | `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
 
+#### `SxAudioDecoder`
+
+Decodes SX, the codebook LPC/pulse audio of retail DS MODS files (ActImagine VX audio).
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `SxAudioDecoder` | `SxAudioDecoder(int channels, ReadOnlySpan<byte> codebooks)` | Creates a decoder from one codec information block per channel, laid out back to back. |
+| `CodebookBytes` | `const int CodebookBytes` | Bytes of one channel's codec information block. |
+| `SamplesPerFrame` | `const int SamplesPerFrame` | Samples per channel in one frame. |
+| `Channels` | `int Channels { get; }` | Channels the frames alternate between. |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` | Whether the stream is SX audio. |
+| `Decode` | `short[] Decode(ReadOnlySpan<byte> packet)` | Decodes one packet to interleaved 16-bit samples; a packet announcing no frames yields none. |
+
 #### `TargaY216VideoDecoder`
 
 Decodes Pinnacle TARGA CineWave YUV16 (`Y216`): 4-pixel-aligned little-endian 14-bit samples in `U0 Y0 V0 Y1` order expanded to `Yuv422P16`.
@@ -6486,6 +7299,33 @@ Implements `IVideoCodecEncoder<TmvVideoEncoder>`, `IVideoPacketEncoder`.
 | `Codec` | `static CodecTag Codec { get; }` |  |
 | `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
 | `Create` | `static TmvVideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
+
+#### `ToponokyVideoDecoder`
+
+Decodes Toponoky (`LCKK`, VideoSoft.org, 2006): intra-only 24-bit RGB, coded lossless (fast: MED prediction; slow: a choice of 22 predictors per 4x4 block) or lossy (quantised YCbCr DPCM, optionally with halved chroma), all through one histogram-split residual coder.
+
+Implements `IVideoCodecDecoder<ToponokyVideoDecoder>`, `IVideoFrameDecoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static ToponokyVideoDecoder Create(MediaStreamInfo stream)` |  |
+| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
+#### `ToponokyVideoEncoder`
+
+Encodes Toponoky (`LCKK`) on its lossless paths, every frame a key frame: fast (the vendor's default) or, when the target stream already carries a slow lossless configuration, slow.
+
+Implements `IVideoCodecEncoder<ToponokyVideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Create` | `static ToponokyVideoEncoder Create(MediaStreamInfo stream)` |  |
 | `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
 | `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
 
@@ -6875,7 +7715,7 @@ Implements `IVideoCodecEncoder<V408VideoEncoder>`, `IVideoPacketEncoder`.
 
 #### `VasVideoDecoder`
 
-Decodes the documented VAS four-plane intra and XOR-delta picture subset.
+Decodes VAS raw four-plane frames (mode 1) and run-length/XOR-delta plane records (mode 0).
 
 Implements `IVideoCodecDecoder<VasVideoDecoder>`, `IVideoFrameDecoder`.
 
@@ -6885,6 +7725,21 @@ Implements `IVideoCodecDecoder<VasVideoDecoder>`, `IVideoFrameDecoder`.
 | `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
 | `Create` | `static VasVideoDecoder Create(MediaStreamInfo stream)` |  |
 | `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
+#### `VasVideoEncoder`
+
+Writes Lords of the Realm VAS frames as run-length/XOR-delta plane records or raw planes.
+
+Implements `IVideoCodecEncoder<VasVideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static VasVideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` | Describes the stream; the palette is the one the pictures encoded so far use. |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
 
 #### `VbleVideoDecoder`
 
@@ -7304,6 +8159,60 @@ Implements `IVideoCodecEncoder<VqcVideoEncoder>`, `IVideoPacketEncoder`.
 | `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
 | `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
 
+#### `VssvVideoDecoder`
+
+Decodes VSS Codec Light (`VSSV`) to the BGR24 pictures its Video for Windows driver shows.
+
+Implements `IVideoCodecDecoder<VssvVideoDecoder>`, `IVideoFrameDecoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static VssvVideoDecoder Create(MediaStreamInfo stream)` |  |
+| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` | Decodes one packet. A packet that holds no frame — an empty one, as a dropped frame is stored — shows the previous picture again. |
+
+#### `VssvVideoEncoder`
+
+Encodes VSS Codec Light (`VSSV`) in the form the vendor's own encoder writes.
+
+Implements `IVideoCodecEncoder<VssvVideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Create` | `static VssvVideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
+
+#### `VsswVideoDecoder`
+
+Decodes the VSS Wavelet Video Codec (`VSSW`) to the BGR24 pictures its VfW driver shows.
+
+Implements `IVideoCodecDecoder<VsswVideoDecoder>`, `IVideoFrameDecoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static VsswVideoDecoder Create(MediaStreamInfo stream)` |  |
+| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
+#### `VsswVideoEncoder`
+
+Encodes the VSS Wavelet Video Codec (`VSSW`) as intra pictures the vendor's VfW driver reads.
+
+Implements `IVideoCodecEncoder<VsswVideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Create` | `static VsswVideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
+
 #### `VyuyVideoDecoder`
 
 Decodes VYUY: uncompressed 4:2:2 YUV, two pixels to four bytes — Cr, Y0, Cb, Y1 — and nothing else.
@@ -7355,6 +8264,33 @@ Implements `IVideoCodecEncoder<WcmvVideoEncoder>`, `IVideoPacketEncoder`.
 | `CodecName` | `static string CodecName { get; }` |  |
 | `Codec` | `static CodecTag Codec { get; }` |  |
 | `Create` | `static WcmvVideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
+
+#### `WinxVideoDecoder`
+
+Decodes WINX, Winnov Video 2: YUV 4:2:2 in 8x8 tiles, each skipped or coded as deltas against three running predictors, with the picture's skipped tiles carried over from the one before.
+
+Implements `IVideoCodecDecoder<WinxVideoDecoder>`, `IVideoFrameDecoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static WinxVideoDecoder Create(MediaStreamInfo stream)` |  |
+| `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
+#### `WinxVideoEncoder`
+
+Encodes WINX, Winnov Video 2: YUV 4:2:2 in 8x8 tiles, each skipped or coded as deltas against three running predictors.
+
+Implements `IVideoCodecEncoder<WinxVideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Create` | `static WinxVideoEncoder Create(MediaStreamInfo stream)` |  |
 | `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
 | `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
 
@@ -7689,7 +8625,7 @@ Implements `IVideoCodecEncoder<ZmbvVideoEncoder>`, `IVideoPacketEncoder`.
 
 ### Namespace `FileFormat.Codecs.Lza`
 
-[`LzaVideoDecoder`](#lzavideodecoder)
+[`LzaVideoDecoder`](#lzavideodecoder) · [`LzaVideoEncoder`](#lzavideoencoder)
 
 #### `LzaVideoDecoder`
 
@@ -7703,6 +8639,38 @@ Implements `IVideoCodecDecoder<LzaVideoDecoder>`, `IVideoFrameDecoder`.
 | `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
 | `Create` | `static LzaVideoDecoder Create(MediaStreamInfo stream)` |  |
 | `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
+#### `LzaVideoEncoder`
+
+Writes LZANIM palette records and pixel records of LZO1C and (version 2) skip blocks.
+
+Implements `IVideoCodecEncoder<LzaVideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
+| `Create` | `static LzaVideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `EncodePackets` | `IEnumerable<CodedPacket> EncodePackets(RawImage frame, long? presentationTimestamp)` | Yields a palette record when the colours changed, then exactly one pixel record. |
+| `Flush` | `IEnumerable<CodedPacket> Flush()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
+
+### Namespace `FileFormat.Codecs.Pvw2`
+
+[`Pvw2ChromaSubsampling`](#pvw2chromasubsampling)
+
+#### `Pvw2ChromaSubsampling`
+
+How far a PVW2 stream decimates its two chroma planes; the values are the format's chroma classes.
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `Yuv444` | `0` | Full-resolution chroma. |
+| `Yuv422` | `1` | Chroma halved horizontally. |
+| `Yuv420` | `2` | Chroma halved both ways; the vendor driver's default. |
+| `Yuv410` | `3` | Chroma quartered both ways. |
 
 ### Namespace `FileFormat.Codecs.UtVideo`
 
@@ -7721,7 +8689,7 @@ The four ways a sample can be predicted from the ones already decoded.
 
 ### Namespace `FileFormat.Core`
 
-[`AdditionalImageFormatAttribute`](#additionalimageformatattribute) · [`AllowedZones`](#allowedzones) · [`AmigaColourMap`](#amigacolourmap) · [`AmigaRgbRuns`](#amigargbruns) · [`AmstradGraphics`](#amstradgraphics) · [`AnticMode`](#anticmode) · [`AppleIIGSGraphics`](#appleiigsgraphics) · [`Atari8BitGraphics`](#atari8bitgraphics) · [`AtariKoalaRle`](#atarikoalarle) · [`AtariStCaRle`](#ataristcarle) · [`AtariStGraphics`](#ataristgraphics) · [`BilevelRows`](#bilevelrows) · [`CaseAttribute`](#caseattribute) · [`ChannelScaling`](#channelscaling) · [`CharacterRoms`](#characterroms) · [`ChunkKind`](#chunkkind) · [`ChunkMobility`](#chunkmobility) · [`ChunkOptimizer`](#chunkoptimizer) · [`ChunkPlacement`](#chunkplacement) · [`ChunkPlacementDirective`](#chunkplacementdirective) · [`ChunkReference`](#chunkreference) · [`ChunkRewriteFailure`](#chunkrewritefailure) · [`ChunkRewritePlan`](#chunkrewriteplan) · [`ChunkRewriteResult`](#chunkrewriteresult) · [`ChunkRewriteRule`](#chunkrewriterule) · [`ChunkSpan`](#chunkspan) · [`ChunkZone`](#chunkzone) · [`CodecTag`](#codectag) · [`CodedPacket`](#codedpacket) · [`ColorQuantizer`](#colorquantizer) · [`ColorQuantizer.Result`](#colorquantizerresult) · [`Commodore16Graphics`](#commodore16graphics) · [`Commodore64Fli`](#commodore64fli) · [`Commodore64Graphics`](#commodore64graphics) · [`ConformanceOracle`](#conformanceoracle) · [`ConformanceOracles`](#conformanceoracles) · [`ContainerFile`](#containerfile) · [`ContainerMetadataEntry`](#containermetadataentry) · [`CoverArt`](#coverart) · [`DecodedFrame`](#decodedframe) · [`DecodedTemporalFrameGroup`](#decodedtemporalframegroup) · [`DisplayFilter`](#displayfilter) · [`EndianAttribute`](#endianattribute) · [`Endianness`](#endianness) · [`ExifCodec`](#exifcodec) · [`ExifData`](#exifdata) · [`ExifIfd`](#exififd) · [`ExifRational`](#exifrational) · [`ExifSRational`](#exifsrational) · [`ExifTagEntry`](#exiftagentry) · [`ExifTagType`](#exiftagtype) · [`FastRawImageConverter`](#fastrawimageconverter) · [`FieldAttribute`](#fieldattribute) · [`FieldOffsetAttribute`](#fieldoffsetattribute) · [`FillerAttribute`](#fillerattribute) · [`FixedPalette`](#fixedpalette) · [`FixedValue`](#fixedvalue) · [`FormatCapability`](#formatcapability) · [`FormatDetectionPriorityAttribute`](#formatdetectionpriorityattribute) · [`FormatIO`](#formatio) · [`FormatMagicBytesAttribute`](#formatmagicbytesattribute) · [`FormatMimeTypeAttribute`](#formatmimetypeattribute) · [`FrameBlend`](#frameblend) · [`GenerateSerializerAttribute`](#generateserializerattribute) · [`GlyphSheet`](#glyphsheet) · [`GtiaRenderer`](#gtiarenderer) · [`HeaderFieldDescriptor`](#headerfielddescriptor) · [`HeaderFieldMapper`](#headerfieldmapper) · [`HeaderSerializer`](#headerserializer) · [`IBinarySerializable<TSelf>`](#ibinaryserializabletself) · [`IFormatChunkLayout<TSelf>`](#iformatchunklayouttself) · [`IFormatChunkPlanRewriter<TSelf>`](#iformatchunkplanrewritertself) · [`IFormatChunkRewriter<TSelf>`](#iformatchunkrewritertself) · [`IImageFormatMetadata<TSelf>`](#iimageformatmetadatatself) · [`IImageFormatReader<TSelf>`](#iimageformatreadertself) · [`IImageFormatWriter<TSelf>`](#iimageformatwritertself) · [`IImageFromRawImage<TSelf, TPixel>`](#iimagefromrawimagetself-tpixel) · [`IImageFromRawImage<TSelf>`](#iimagefromrawimagetself) · [`IImageInfoReader<TSelf>`](#iimageinforeadertself) · [`IImageToRawImage<TSelf>`](#iimagetorawimagetself) · [`IMultiImageFileFormat<TSelf>`](#imultiimagefileformattself) · [`IRawPixelFormat<TSelf>`](#irawpixelformattself) · [`IVideoCodecDecoder<TSelf>`](#ivideocodecdecodertself) · [`IVideoCodecEncoder<TSelf>`](#ivideocodecencodertself) · [`IVideoContainerReader<TSelf>`](#ivideocontainerreadertself) · [`IVideoContainerWriter<TSelf>`](#ivideocontainerwritertself) · [`IVideoFormatMetadata<TSelf>`](#ivideoformatmetadatatself) · [`IVideoFrameDecoder`](#ivideoframedecoder) · [`IVideoPacketEncoder`](#ivideopacketencoder) · [`IfAttribute`](#ifattribute) · [`ImageInfo`](#imageinfo) · [`ImageMetadata`](#imagemetadata) · [`ImageResampler`](#imageresampler) · [`IndexedPalette`](#indexedpalette) · [`IntegerRange`](#integerrange) · [`IptcCodec`](#iptccodec) · [`IptcData`](#iptcdata) · [`IptcDataSet`](#iptcdataset) · [`LayoutMode`](#layoutmode) · [`Lz4Block`](#lz4block) · [`Lz4Frame`](#lz4frame) · [`MediaStreamInfo`](#mediastreaminfo) · [`MediaStreamKind`](#mediastreamkind) · [`MediaStreamMetadata`](#mediastreammetadata) · [`MonochromePage`](#monochromepage) · [`MsxGraphics`](#msxgraphics) · [`Op`](#op) · [`PackBits`](#packbits) · [`PackBytesStream`](#packbytesstream) · [`PackedRows`](#packedrows) · [`PaletteQuantizer`](#palettequantizer) · [`PaletteSidecar`](#palettesidecar) · [`PixelAspectRatio`](#pixelaspectratio) · [`PixelConverter`](#pixelconverter) · [`PixelFormat`](#pixelformat) · [`PixelRect`](#pixelrect) · [`PlanarConverter`](#planarconverter) · [`Rational`](#rational) · [`RawBytesAttribute`](#rawbytesattribute) · [`RawCfaInfo`](#rawcfainfo) · [`RawCfaPattern`](#rawcfapattern) · [`RawChromaLocation`](#rawchromalocation) · [`RawColorPrimaries`](#rawcolorprimaries) · [`RawColorRange`](#rawcolorrange) · [`RawImage`](#rawimage) · [`RawImage<TPixel>`](#rawimagetpixel) · [`RawImageColorInfo`](#rawimagecolorinfo) · [`RawImageConverter`](#rawimageconverter) · [`RawImageExactConverter`](#rawimageexactconverter) · [`RawImageExtensions`](#rawimageextensions) · [`RawImageFactory`](#rawimagefactory) · [`RawImageView`](#rawimageview) · [`RawImageViewRole`](#rawimageviewrole) · [`RawMatrixCoefficients`](#rawmatrixcoefficients) · [`RawMultiViewImage`](#rawmultiviewimage) · [`RawPalette`](#rawpalette) · [`RawPaletteEntry`](#rawpaletteentry) · [`RawPixelAlphaKind`](#rawpixelalphakind) · [`RawPixelFormatKind`](#rawpixelformatkind) · [`RawPixelFormatTraits`](#rawpixelformattraits) · [`RawPixelFormats`](#rawpixelformats) · [`RawTransferCharacteristic`](#rawtransfercharacteristic) · [`RepeatAttribute`](#repeatattribute) · [`RepeatEosAttribute`](#repeateosattribute) · [`RepeatUntilAttribute`](#repeatuntilattribute) · [`Resampling`](#resampling) · [`Rgba32`](#rgba32) · [`SeqFieldAttribute`](#seqfieldattribute) · [`SfdnDecompressor`](#sfdndecompressor) · [`SharedExtensionCandidate<TFormat>`](#sharedextensioncandidatetformat) · [`SharedExtensionDetection`](#sharedextensiondetection) · [`SharedExtensionDetection.MagicMatch<TFormat>`](#sharedextensiondetectionmagicmatchtformat) · [`SizedByAttribute`](#sizedbyattribute) · [`StringAttribute`](#stringattribute) · [`StringEncoding`](#stringencoding) · [`StringZAttribute`](#stringzattribute) · [`StructSizeAttribute`](#structsizeattribute) · [`SwitchOnAttribute`](#switchonattribute) · [`TextMetadataEntry`](#textmetadataentry) · [`TypeOverrideAttribute`](#typeoverrideattribute) · [`ValidAnyOfAttribute`](#validanyofattribute) · [`ValidAttribute`](#validattribute) · [`ValidRangeAttribute`](#validrangeattribute) · [`VerifiedByAttribute`](#verifiedbyattribute) · [`VgaPalette`](#vgapalette) · [`Vic20Graphics`](#vic20graphics) · [`VideoIO`](#videoio) · [`VideoMetadata`](#videometadata) · [`VideoMode`](#videomode) · [`VideoTiming`](#videotiming) · [`WireType`](#wiretype) · [`Zx81Graphics`](#zx81graphics) · [`ZxSpectrumGraphics`](#zxspectrumgraphics)
+[`AdditionalImageFormatAttribute`](#additionalimageformatattribute) · [`AllowedZones`](#allowedzones) · [`AmigaColourMap`](#amigacolourmap) · [`AmigaRgbRuns`](#amigargbruns) · [`AmstradGraphics`](#amstradgraphics) · [`AnticMode`](#anticmode) · [`AppleIIGSGraphics`](#appleiigsgraphics) · [`Atari8BitGraphics`](#atari8bitgraphics) · [`AtariKoalaRle`](#atarikoalarle) · [`AtariStCaRle`](#ataristcarle) · [`AtariStGraphics`](#ataristgraphics) · [`BilevelRows`](#bilevelrows) · [`CaseAttribute`](#caseattribute) · [`ChannelScaling`](#channelscaling) · [`CharacterRoms`](#characterroms) · [`ChunkKind`](#chunkkind) · [`ChunkMobility`](#chunkmobility) · [`ChunkOptimizer`](#chunkoptimizer) · [`ChunkPlacement`](#chunkplacement) · [`ChunkPlacementDirective`](#chunkplacementdirective) · [`ChunkReference`](#chunkreference) · [`ChunkRewriteFailure`](#chunkrewritefailure) · [`ChunkRewritePlan`](#chunkrewriteplan) · [`ChunkRewriteResult`](#chunkrewriteresult) · [`ChunkRewriteRule`](#chunkrewriterule) · [`ChunkSpan`](#chunkspan) · [`ChunkZone`](#chunkzone) · [`CodecTag`](#codectag) · [`CodedPacket`](#codedpacket) · [`ColorQuantizer`](#colorquantizer) · [`ColorQuantizer.Result`](#colorquantizerresult) · [`Commodore16Graphics`](#commodore16graphics) · [`Commodore64Fli`](#commodore64fli) · [`Commodore64Graphics`](#commodore64graphics) · [`ConformanceOracle`](#conformanceoracle) · [`ConformanceOracles`](#conformanceoracles) · [`ContainerFile`](#containerfile) · [`ContainerMetadataEntry`](#containermetadataentry) · [`CoverArt`](#coverart) · [`DecodedFrame`](#decodedframe) · [`DecodedTemporalFrameGroup`](#decodedtemporalframegroup) · [`DisplayFilter`](#displayfilter) · [`EndianAttribute`](#endianattribute) · [`Endianness`](#endianness) · [`ExifCodec`](#exifcodec) · [`ExifData`](#exifdata) · [`ExifIfd`](#exififd) · [`ExifRational`](#exifrational) · [`ExifSRational`](#exifsrational) · [`ExifTagEntry`](#exiftagentry) · [`ExifTagType`](#exiftagtype) · [`FastRawImageConverter`](#fastrawimageconverter) · [`FieldAttribute`](#fieldattribute) · [`FieldOffsetAttribute`](#fieldoffsetattribute) · [`FillerAttribute`](#fillerattribute) · [`FixedPalette`](#fixedpalette) · [`FixedValue`](#fixedvalue) · [`FormatCapability`](#formatcapability) · [`FormatDetectionPriorityAttribute`](#formatdetectionpriorityattribute) · [`FormatIO`](#formatio) · [`FormatMagicBytesAttribute`](#formatmagicbytesattribute) · [`FormatMimeTypeAttribute`](#formatmimetypeattribute) · [`FrameBlend`](#frameblend) · [`GenerateSerializerAttribute`](#generateserializerattribute) · [`GlyphSheet`](#glyphsheet) · [`GtiaRenderer`](#gtiarenderer) · [`HeaderFieldDescriptor`](#headerfielddescriptor) · [`HeaderFieldMapper`](#headerfieldmapper) · [`HeaderSerializer`](#headerserializer) · [`IBinarySerializable<TSelf>`](#ibinaryserializabletself) · [`IFormatChunkLayout<TSelf>`](#iformatchunklayouttself) · [`IFormatChunkPlanRewriter<TSelf>`](#iformatchunkplanrewritertself) · [`IFormatChunkRewriter<TSelf>`](#iformatchunkrewritertself) · [`IImageFormatMetadata<TSelf>`](#iimageformatmetadatatself) · [`IImageFormatReader<TSelf>`](#iimageformatreadertself) · [`IImageFormatWriter<TSelf>`](#iimageformatwritertself) · [`IImageFromRawImage<TSelf, TPixel>`](#iimagefromrawimagetself-tpixel) · [`IImageFromRawImage<TSelf>`](#iimagefromrawimagetself) · [`IImageInfoReader<TSelf>`](#iimageinforeadertself) · [`IImageToRawImage<TSelf>`](#iimagetorawimagetself) · [`IMultiImageFileFormat<TSelf>`](#imultiimagefileformattself) · [`IRawPixelFormat<TSelf>`](#irawpixelformattself) · [`IVideoCodecDecoder<TSelf>`](#ivideocodecdecodertself) · [`IVideoCodecEncoder<TSelf>`](#ivideocodecencodertself) · [`IVideoContainerReader<TSelf>`](#ivideocontainerreadertself) · [`IVideoContainerWriter<TSelf>`](#ivideocontainerwritertself) · [`IVideoFormatMetadata<TSelf>`](#ivideoformatmetadatatself) · [`IVideoFrameDecoder`](#ivideoframedecoder) · [`IVideoPacketEncoder`](#ivideopacketencoder) · [`IfAttribute`](#ifattribute) · [`ImageInfo`](#imageinfo) · [`ImageMetadata`](#imagemetadata) · [`ImageResampler`](#imageresampler) · [`IndexedPalette`](#indexedpalette) · [`IntegerRange`](#integerrange) · [`IptcCodec`](#iptccodec) · [`IptcData`](#iptcdata) · [`IptcDataSet`](#iptcdataset) · [`LayoutMode`](#layoutmode) · [`Lz4Block`](#lz4block) · [`Lz4Frame`](#lz4frame) · [`MediaStreamInfo`](#mediastreaminfo) · [`MediaStreamKind`](#mediastreamkind) · [`MediaStreamMetadata`](#mediastreammetadata) · [`MonochromePage`](#monochromepage) · [`MsxGraphics`](#msxgraphics) · [`Op`](#op) · [`PackBits`](#packbits) · [`PackBytesStream`](#packbytesstream) · [`PackedRows`](#packedrows) · [`PaletteQuantizer`](#palettequantizer) · [`PaletteSidecar`](#palettesidecar) · [`PixelAspectRatio`](#pixelaspectratio) · [`PixelConverter`](#pixelconverter) · [`PixelFormat`](#pixelformat) · [`PixelRect`](#pixelrect) · [`PlanarConverter`](#planarconverter) · [`Rational`](#rational) · [`RawBytesAttribute`](#rawbytesattribute) · [`RawCfaInfo`](#rawcfainfo) · [`RawCfaPattern`](#rawcfapattern) · [`RawChromaLocation`](#rawchromalocation) · [`RawColorPrimaries`](#rawcolorprimaries) · [`RawColorRange`](#rawcolorrange) · [`RawImage`](#rawimage) · [`RawImage<TPixel>`](#rawimagetpixel) · [`RawImageColorInfo`](#rawimagecolorinfo) · [`RawImageConverter`](#rawimageconverter) · [`RawImageExactConverter`](#rawimageexactconverter) · [`RawImageExtensions`](#rawimageextensions) · [`RawImageFactory`](#rawimagefactory) · [`RawImageView`](#rawimageview) · [`RawImageViewRole`](#rawimageviewrole) · [`RawMatrixCoefficients`](#rawmatrixcoefficients) · [`RawMultiViewImage`](#rawmultiviewimage) · [`RawPalette`](#rawpalette) · [`RawPaletteEntry`](#rawpaletteentry) · [`RawPixelAlphaKind`](#rawpixelalphakind) · [`RawPixelFormatKind`](#rawpixelformatkind) · [`RawPixelFormatTraits`](#rawpixelformattraits) · [`RawPixelFormats`](#rawpixelformats) · [`RawTransferCharacteristic`](#rawtransfercharacteristic) · [`RepeatAttribute`](#repeatattribute) · [`RepeatEosAttribute`](#repeateosattribute) · [`RepeatUntilAttribute`](#repeatuntilattribute) · [`Resampling`](#resampling) · [`Rgba32`](#rgba32) · [`SeqFieldAttribute`](#seqfieldattribute) · [`SfdnDecompressor`](#sfdndecompressor) · [`SharedExtensionCandidate<TFormat>`](#sharedextensioncandidatetformat) · [`SharedExtensionDetection`](#sharedextensiondetection) · [`SharedExtensionDetection.MagicMatch<TFormat>`](#sharedextensiondetectionmagicmatchtformat) · [`SizedByAttribute`](#sizedbyattribute) · [`StringAttribute`](#stringattribute) · [`StringEncoding`](#stringencoding) · [`StringZAttribute`](#stringzattribute) · [`StructSizeAttribute`](#structsizeattribute) · [`SwitchOnAttribute`](#switchonattribute) · [`TextMetadataEntry`](#textmetadataentry) · [`TypeOverrideAttribute`](#typeoverrideattribute) · [`ValidAnyOfAttribute`](#validanyofattribute) · [`ValidAttribute`](#validattribute) · [`ValidRangeAttribute`](#validrangeattribute) · [`VerifiedByAttribute`](#verifiedbyattribute) · [`VgaPalette`](#vgapalette) · [`Vic20Graphics`](#vic20graphics) · [`VideoIO`](#videoio) · [`VideoMetadata`](#videometadata) · [`VideoMode`](#videomode) · [`VideoTiming`](#videotiming) · [`WestwoodLcw`](#westwoodlcw) · [`WireType`](#wiretype) · [`Zx81Graphics`](#zx81graphics) · [`ZxSpectrumGraphics`](#zxspectrumgraphics)
 
 #### `AdditionalImageFormatAttribute`
 
@@ -8310,6 +9278,9 @@ A tool from outside this repository used as an independent conformance oracle.
 | `Librempeg` | `77` | librempeg's DNxUncompressed decoder, run through the small harness committed beside the DNxUncompressed tests; the installed FFmpeg lists the codec without a decoder. |
 | `YtDlp` | `78` | yt-dlp's native Adobe HDS (F4M) downloader, exercised with local manifests. |
 | `MotionCam` | `79` | MotionCam's independent reference decoder for camera RAW recordings. |
+| `NaGameTool` | `80` | NihAV's `na_game_tool`, the independent decoder for game and multimedia-title video. |
+| `ScummVm` | `81` | ScummVM's Coktel Vision IMD decoder, built locally into a small harness around its frame functions; nothing of it is committed here. |
+| `VendorCodec` | `82` | The format vendor's own decoder or player component run as a black box: a Video for Windows codec under Wine in a small ICDecompress host, or the vendor's Java player classes in a small harness. The vendor binaries are never committed. |
 
 #### `ConformanceOracles`
 
@@ -9142,6 +10113,7 @@ Reads and writes raw LZ4 blocks without the surrounding frame format.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `PackLiteralOnly` | `static byte[] PackLiteralOnly(ReadOnlySpan<byte> data)` | Writes one valid raw LZ4 block containing only literals. |
+| `UnpackAtMost` | `static byte[] UnpackAtMost(ReadOnlySpan<byte> data, int maximumLength)` | Unpacks one raw LZ4 block whose length is only bounded, into at most `maximumLength` bytes. |
 | `Unpack` | `static byte[] Unpack(ReadOnlySpan<byte> data, int unpackedLength)` | Unpacks exactly one raw LZ4 block to exactly `unpackedLength` bytes. |
 
 #### `Lz4Frame`
@@ -10248,6 +11220,18 @@ Timing arithmetic the video codecs share: how long a picture is, in a stream's o
 | --- | --- | --- |
 | `FrameDurationIn` | `static long FrameDurationIn(Rational frameRate, Rational timeBase)` | How many ticks of `timeBase` one picture at `frameRate` lasts, rounded to the nearest tick. |
 
+#### `WestwoodLcw`
+
+Westwood's LCW ("format80") byte-stream compression, used by VQA codebooks, palettes and pointer tables and by the frames of C&C and Red Alert SHP sprites.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CompressLiterals` | `static byte[] CompressLiterals(ReadOnlySpan<byte> source)` | Produces a valid normal format80 stream using literal runs only. The final `0x80` is the documented zero-length literal/end marker. |
+| `Compress` | `static byte[] Compress(ReadOnlySpan<byte> source)` | Produces a normal format80 stream with fills, short relative copies, absolute copies and literal runs, ended by `0x80`, for any decoder of the absolute form. |
+| `DecompressRelative` | `static byte[] DecompressRelative(ReadOnlySpan<byte> source)` | Decompresses HiColor VQA's modified format80 form, where command 3 and command 5 positions are backward distances from the current output pointer instead of absolute destination positions. |
+| `Decompress` | `static byte[] Decompress(ReadOnlySpan<byte> source)` | Decompresses a normal format80 stream whose output size is not known beforehand. |
+| `Decompress` | `static byte[] Decompress(ReadOnlySpan<byte> source, int outputLength)` | Decompresses into an exactly sized, initially zero-filled buffer. |
+
 #### `WireType`
 
 Wire representation types for fields where the on-disk encoding differs from the C# type.
@@ -10314,7 +11298,7 @@ Primitives shared by the ZX Spectrum screen formats.
 
 ### Namespace `FileFormat.Core.BlockDecoders`
 
-[`AstcBlockDecoder`](#astcblockdecoder) · [`Bc1Decoder`](#bc1decoder) · [`Bc2Decoder`](#bc2decoder) · [`Bc3Decoder`](#bc3decoder) · [`Bc4Decoder`](#bc4decoder) · [`Bc5Decoder`](#bc5decoder) · [`Bc6HDecoder`](#bc6hdecoder) · [`Bc6HFloatDecoder`](#bc6hfloatdecoder) · [`Bc7Decoder`](#bc7decoder) · [`Etc1Decoder`](#etc1decoder) · [`Etc2Decoder`](#etc2decoder) · [`PvrtcDecoder`](#pvrtcdecoder)
+[`AstcBlockDecoder`](#astcblockdecoder) · [`Bc1Decoder`](#bc1decoder) · [`Bc2Decoder`](#bc2decoder) · [`Bc3Decoder`](#bc3decoder) · [`Bc4Decoder`](#bc4decoder) · [`Bc5Decoder`](#bc5decoder) · [`Bc6HDecoder`](#bc6hdecoder) · [`Bc6HFloatDecoder`](#bc6hfloatdecoder) · [`Bc7Decoder`](#bc7decoder) · [`Etc1Decoder`](#etc1decoder) · [`Etc2Decoder`](#etc2decoder) · [`GxPaletteFormat`](#gxpaletteformat) · [`GxTextureCodec`](#gxtexturecodec) · [`GxTextureFormat`](#gxtextureformat) · [`PvrtcDecoder`](#pvrtcdecoder)
 
 #### `AstcBlockDecoder`
 
@@ -10423,14 +11407,63 @@ Decodes ETC2 and EAC compressed texture blocks (RGB, RGBA, R11, RG11, and puncht
 | `DecodeEtc2RgbaBlock` | `static bool DecodeEtc2RgbaBlock(ReadOnlySpan<byte> block, Span<byte> output)` | Decodes a single ETC2 RGBA block (16 bytes: 8-byte EAC alpha + 8-byte ETC2 RGB) into 64 bytes of RGBA pixel data. |
 | `DecodeEtc2RgbaImage` | `static int DecodeEtc2RgbaImage(ReadOnlySpan<byte> data, int width, int height, Span<byte> output)` | Decodes a full ETC2 RGBA image (16 bytes/block) into RGBA pixel data. |
 
-#### `PvrtcDecoder`
+#### `GxPaletteFormat`
 
-Decodes PVRTC (PowerVR Texture Compression) 2bpp and 4bpp blocks to RGBA32 pixels.
+The GX palette (TLUT) formats.
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `IA8` | `0` |  |
+| `Rgb565` | `1` |  |
+| `Rgb5A3` | `2` |  |
+
+#### `GxTextureCodec`
+
+Decodes and encodes GameCube / Wii GX textures: tiled blocks of big-endian pixels.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
-| `Decode2Bpp` | `static void Decode2Bpp(ReadOnlySpan<byte> data, int width, int height, Span<byte> output)` | Decodes a PVRTC 2bpp compressed image (8x4 block footprint) to RGBA32 pixel data. |
-| `Decode4Bpp` | `static void Decode4Bpp(ReadOnlySpan<byte> data, int width, int height, Span<byte> output)` | Decodes a PVRTC 4bpp compressed image (4x4 block footprint) to RGBA32 pixel data. |
+| `BlockShape` | `static ValueTuple<int, int, int> BlockShape(GxTextureFormat format)` | Block width, block height and bits a pixel of a format. |
+| `BuildPalette` | `static byte[] BuildPalette(GxTextureFormat format, GxPaletteFormat paletteFormat, ReadOnlySpan<byte> stored, bool missing)` | The RGBA palette an indexed picture is drawn with: the stored entries decoded, the rest transparent black; with no stored palette at all, a grey ramp over the addressable entries. |
+| `DecodePalette` | `static void DecodePalette(GxPaletteFormat format, ReadOnlySpan<byte> data, int count, Span<byte> rgba)` | Decodes `count` palette entries (two bytes each, big-endian) to RGBA. |
+| `Decode` | `static void Decode(GxTextureFormat format, ReadOnlySpan<byte> data, int width, int height, Span<byte> rgba, ReadOnlySpan<byte> palette = null)` | Decodes a picture to RGBA. |
+| `Encode` | `static void Encode(GxTextureFormat format, ReadOnlySpan<byte> rgba, int width, int height, Span<byte> data)` | Encodes an RGBA picture in a direct format; indexed formats and CMPR are not encoded here. |
+| `FullChainLevels` | `static int FullChainLevels(int width, int height)` | The number of levels a full mipmap chain of a picture has, down to 1x1. |
+| `GetDataSize` | `static long GetDataSize(GxTextureFormat format, int width, int height)` | Bytes a picture of the given size takes, padded to whole blocks. |
+| `GetLevelSize` | `static long GetLevelSize(GxTextureFormat format, int width, int height, int level)` | Bytes of level `level` of a mipmap chain, padded to whole blocks. |
+| `GetMipChainSize` | `static long GetMipChainSize(GxTextureFormat format, int width, int height, int levels)` | Bytes the first `levels` levels of a mipmap chain take together, each padded to whole blocks. |
+| `IsKnown` | `static bool IsKnown(GxPaletteFormat format)` | Whether `format` is one of the known palette formats. |
+| `IsKnown` | `static bool IsKnown(GxTextureFormat format)` | Whether `format` is one of the known formats. |
+| `LevelSide` | `static int LevelSide(int side, int level)` | A side of mipmap level `level`: halved and rounded down per level, never below one. |
+| `PaletteEntries` | `static int PaletteEntries(GxTextureFormat format)` | Colours an indexed format addresses, or nought for a direct one. |
+
+#### `GxTextureFormat`
+
+The GameCube / Wii GX texture formats, numbered as the hardware, TPL, BTI and GVR number them.
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `I4` | `0` |  |
+| `I8` | `1` |  |
+| `IA4` | `2` |  |
+| `IA8` | `3` |  |
+| `Rgb565` | `4` |  |
+| `Rgb5A3` | `5` |  |
+| `Rgba8` | `6` |  |
+| `C4` | `8` |  |
+| `C8` | `9` |  |
+| `C14X2` | `10` |  |
+| `Cmpr` | `14` |  |
+
+#### `PvrtcDecoder`
+
+Decodes PVRTC (PowerVR Texture Compression version 1) 2bpp and 4bpp textures to RGBA32 pixels.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CompressedSize` | `static long CompressedSize(int width, int height, bool twoBitsPerPixel)` | The bytes a PVRTC level of the given size occupies: its power-of-two rectangle, at least 8x8 (16x8 at 2bpp), at 4 or 2 bits a texel. |
+| `Decode2Bpp` | `static void Decode2Bpp(ReadOnlySpan<byte> data, int width, int height, Span<byte> output)` | Decodes a PVRTC 2bpp texture (8x4 texels a word) to RGBA32 pixel data. |
+| `Decode4Bpp` | `static void Decode4Bpp(ReadOnlySpan<byte> data, int width, int height, Span<byte> output)` | Decodes a PVRTC 4bpp texture (4x4 texels a word) to RGBA32 pixel data. |
 
 ### Namespace `FileFormat.Core.PixelFormats`
 
@@ -11227,7 +12260,7 @@ Implements `IVideoContainerReader<CrhContainer>`, `IVideoFormatMetadata<CrhConta
 
 #### `CrhWriter`
 
-Copies CRH packets back into their original header and record layout.
+Writes Kalisto CRH clips: original packet copies under their header, or new clips under a built one.
 
 Implements `IVideoContainerWriter<CrhWriter>`, `IVideoFormatMetadata<CrhWriter>`.
 
@@ -11752,7 +12785,7 @@ Decodes a square-painted Defcon 5 picture payload into row-major palette indices
 
 #### `Defcon5Writer`
 
-Reassembles Defcon 5 VID from its original coded picture and opaque audio packets.
+Writes Defcon 5 VID from coded pictures and, for packet copies, the original opaque audio.
 
 Implements `IVideoContainerWriter<Defcon5Writer>`, `IVideoFormatMetadata<Defcon5Writer>`.
 
@@ -13227,7 +14260,7 @@ Implements `IVideoContainerWriter<HarrowVdoWriter>`, `IVideoFormatMetadata<Harro
 
 ### Namespace `FileFormat.Hds`
 
-[`HdsBootstrap`](#hdsbootstrap) · [`HdsContainer`](#hdscontainer) · [`HdsFragment`](#hdsfragment) · [`HdsWriter`](#hdswriter)
+[`HdsBootstrap`](#hdsbootstrap) · [`HdsBootstrapProfile`](#hdsbootstrapprofile) · [`HdsContainer`](#hdscontainer) · [`HdsFragment`](#hdsfragment) · [`HdsFragmentLayout`](#hdsfragmentlayout) · [`HdsLivePoll`](#hdslivepoll) · [`HdsLiveSession`](#hdslivesession) · [`HdsWriter`](#hdswriter)
 
 #### `HdsBootstrap`
 
@@ -13236,11 +14269,28 @@ Adobe named-access bootstrap information.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `HdsBootstrap` | `HdsBootstrap()` |  |
+| `CurrentMediaTime` | `ulong CurrentMediaTime { get; init; }` | CurrentMediaTime in `MediaTimeScale` units. |
 | `Fragments` | `IReadOnlyList<HdsFragment> Fragments { get; init; }` |  |
+| `GapCount` | `int GapCount { get; init; }` | Number of zero-duration gap markers (discontinuity indicators 1 to 3) in the selected run table. |
+| `IsComplete` | `bool IsComplete { get; init; }` | Whether the selected run table ends with an end-of-presentation marker (indicator 0). |
+| `IsIsolatedUpdate` | `bool IsIsolatedUpdate { get; init; }` | The bootstrap carried the update flag but no earlier full bootstrap. OSMF replaces its bootstrap wholesale, AdobeHDS.php merges into empty tables and yt-dlp ignores the flag, so all three read it as a complete bootstrap; this flag records that the reader did the same. |
+| `IsLive` | `bool IsLive { get; init; }` | Whether the snapshot declares a live presentation. |
+| `MediaTimeScale` | `uint MediaTimeScale { get; init; }` | The abst TimeScale that `CurrentMediaTime` counts in. |
+| `Profile` | `HdsBootstrapProfile Profile { get; init; }` |  |
 | `QualityModifier` | `string QualityModifier { get; init; }` |  |
 | `TimeScale` | `uint TimeScale { get; init; }` |  |
+| `Version` | `uint Version { get; init; }` | The BootstrapinfoVersion of the snapshot the fragment list came from. |
 | `Parse` | `static HdsBootstrap Parse(ReadOnlySpan<byte> bytes)` |  |
 | `Parse` | `static HdsBootstrap Parse(ReadOnlySpan<byte> bytes, string quality)` | Selects the run tables for a named quality modifier, or the first advertised quality. |
+
+#### `HdsBootstrapProfile`
+
+The abst Profile field (Adobe FLV 10.1 §2.11.2): how a client addresses fragments.
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `Named` | `0` | Named access: every fragment is its own `SegN-FragM` resource. |
+| `RangeAccess` | `1` | Range access. Adobe never specified the request form (F4M 1.01 lists the profile as unimplemented) and no client branches on it, so it is read like named access with a segment-file fallback. |
 
 #### `HdsContainer`
 
@@ -13253,7 +14303,9 @@ Implements `IVideoContainerReader<HdsContainer>`, `IVideoFormatMetadata<HdsConta
 | `FileExtensions` | `static string[] FileExtensions { get; }` |  |
 | `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
 | `FromBytes` | `static HdsContainer FromBytes(byte[] data)` |  |
+| `FromBytes` | `static HdsContainer FromBytes(byte[] data, ReadOnlySpan<byte> contentKey)` | Opens a protected standalone F4F fragment or self-contained manifest with its AES-128 content key. |
 | `FromFile` | `static HdsContainer FromFile(FileInfo file)` |  |
+| `FromFile` | `static HdsContainer FromFile(FileInfo file, ReadOnlySpan<byte> contentKey)` | Opens an Adobe Access protected presentation with its AES-128 content key. Filtered FLV tags (Adobe FLV 10.1 Annex F, filters `Encryption` and `SE`) are decrypted while the fragments are read; obtaining the key from a Flash Access licence server is the caller's matter. |
 | `FromSpan` | `static HdsContainer FromSpan(ReadOnlySpan<byte> data)` |  |
 | `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
 | `Metadata` | `static VideoMetadata Metadata(HdsContainer container)` |  |
@@ -13261,6 +14313,7 @@ Implements `IVideoContainerReader<HdsContainer>`, `IVideoFormatMetadata<HdsConta
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(HdsContainer container)` |  |
 | `ReadSelfContained` | `static byte[] ReadSelfContained(FileInfo file)` |  |
 | `ReconstructFlv` | `static byte[] ReconstructFlv(ReadOnlySpan<byte> fragment)` | Reconstruct an ordinary FLV file from the original tags of one or more F4F boxes. |
+| `ReconstructFlv` | `static byte[] ReconstructFlv(ReadOnlySpan<byte> fragment, ReadOnlySpan<byte> contentKey)` | Reconstruct an ordinary, unfiltered FLV from protected F4F boxes with their AES-128 content key. |
 | `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(HdsContainer container)` |  |
 
 #### `HdsFragment`
@@ -13277,6 +14330,40 @@ Implements `IEquatable<HdsFragment>`.
 | `Segment` | `uint Segment { get; init; }` |  |
 | `Timestamp` | `ulong Timestamp { get; init; }` |  |
 
+#### `HdsFragmentLayout`
+
+What each named fragment written by `HdsWriter` contains.
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `MediaDataOnly` | `0` | One `mdat` of FLV tags, the layout FFmpeg's HDS muxer writes. |
+| `Complete` | `1` | The full HTTP streaming fragment of Adobe FLV 10.1 Annex C.3: `afra` (one local entry per random-access tag), `abst` (the presentation bootstrap), `moof` (`mfhd` with the fragment number, `traf` with a `tfhd` for track 1) and `mdat`. |
+
+#### `HdsLivePoll`
+
+The outcome of one `Poll`.
+
+Implements `IEquatable<HdsLivePoll>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `HdsLivePoll` | `HdsLivePoll(HdsContainer Media, IReadOnlyList<HdsFragment> Delivered, IReadOnlyList<uint> Missed, bool Accepted, bool IsLive)` | The outcome of one `Poll`. |
+| `Accepted` | `bool Accepted { get; init; }` | Whether every rendition's newly read bootstrap replaced the one held from earlier polls. |
+| `Delivered` | `IReadOnlyList<HdsFragment> Delivered { get; init; }` | The fragments read into `Media`, in order. |
+| `IsLive` | `bool IsLive { get; init; }` | Whether any rendition's held bootstrap still declares a live presentation. |
+| `Media` | `HdsContainer Media { get; init; }` | The fragments that are new since the previous poll, or `null` when there are none. |
+| `Missed` | `IReadOnlyList<uint> Missed { get; init; }` | Fragment numbers that left the live window (or were never written) before they could be read. |
+
+#### `HdsLiveSession`
+
+Follows a local live HDS presentation that a packager is still writing, by re-reading its manifest and bootstrap on each `Poll`. The library never opens sockets and never sleeps: the caller decides when to poll, and the files must be local.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `HdsLiveSession` | `HdsLiveSession(FileInfo manifest)` |  |
+| `Poll` | `HdsLivePoll Poll()` | Re-reads the manifest and its bootstraps and returns the fragments that are new. |
+| `ShouldAccept` | `static bool ShouldAccept(HdsBootstrap held, HdsBootstrap candidate)` | Whether `candidate` should replace `held` (see the remarks of `HdsLiveSession`). |
+
 #### `HdsWriter`
 
 Writes FFmpeg-style recorded named-access HDS with FLV-tag mdat fragments.
@@ -13288,6 +14375,7 @@ Implements `IVideoContainerWriter<HdsWriter>`, `IVideoFormatMetadata<HdsWriter>`
 | `FileExtensions` | `static string[] FileExtensions { get; }` |  |
 | `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
 | `Create` | `static HdsWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
+| `Create` | `static HdsWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata, HdsFragmentLayout layout)` | Writes a recorded presentation whose named fragments use `layout`. |
 | `FinishFiles` | `IReadOnlyList<ContainerFile> FinishFiles(string fileName)` | A standalone .f4f, or an F4M manifest and its named fragment files. |
 | `Finish` | `byte[] Finish()` | A standalone F4F fragment. Use FinishFiles with .f4m for a named-access presentation. |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
@@ -13818,7 +14906,7 @@ Implements `IVideoContainerReader<IldaContainer>`, `IVideoFormatMetadata<IldaCon
 
 #### `IldaWriter`
 
-Copies native ILDA point and palette sections into a new IDTF file.
+Writes native ILDA sections and assembles raster-encoded frames into an IDTF file.
 
 Implements `IVideoContainerWriter<IldaWriter>`, `IVideoFormatMetadata<IldaWriter>`.
 
@@ -13832,7 +14920,7 @@ Implements `IVideoContainerWriter<IldaWriter>`, `IVideoFormatMetadata<IldaWriter
 
 ### Namespace `FileFormat.Imd`
 
-[`ImdContainer`](#imdcontainer)
+[`ImdContainer`](#imdcontainer) · [`ImdWriter`](#imdwriter)
 
 #### `ImdContainer`
 
@@ -13862,6 +14950,20 @@ Implements `IVideoContainerReader<ImdContainer>`, `IVideoFormatMetadata<ImdConta
 | `Metadata` | `static VideoMetadata Metadata(ImdContainer container)` |  |
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(ImdContainer container)` |  |
 | `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(ImdContainer container)` |  |
+
+#### `ImdWriter`
+
+Writes silent Coktel Vision IMD version 4 files from coded picture packets.
+
+Implements `IVideoContainerWriter<ImdWriter>`, `IVideoFormatMetadata<ImdWriter>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Create` | `static ImdWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
+| `Finish` | `byte[] Finish()` |  |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
 ### Namespace `FileFormat.Imv`
 
@@ -14363,7 +15465,7 @@ Implements `IVideoContainerReader<LegendQContainer>`, `IVideoFormatMetadata<Lege
 
 #### `LegendQWriter`
 
-Reassembles complete Q packet copies, preserving the original chunk ordering.
+Writes Legend Q from complete packet copies or from freshly encoded picture packets.
 
 Implements `IVideoContainerWriter<LegendQWriter>`, `IVideoFormatMetadata<LegendQWriter>`.
 
@@ -14696,11 +15798,11 @@ Implements `IVideoContainerReader<LvfContainer>`, `IVideoFormatMetadata<LvfConta
 
 ### Namespace `FileFormat.Lza`
 
-[`LzaContainer`](#lzacontainer)
+[`LzaContainer`](#lzacontainer) · [`LzaWriter`](#lzawriter)
 
 #### `LzaContainer`
 
-Read-only LZANIM v1/v2 animation, retaining complete palette and pixel records.
+LZANIM v1/v2 animation, retaining complete palette and pixel records.
 
 Implements `IVideoContainerReader<LzaContainer>`, `IVideoFormatMetadata<LzaContainer>`.
 
@@ -14724,6 +15826,20 @@ Implements `IVideoContainerReader<LzaContainer>`, `IVideoFormatMetadata<LzaConta
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(LzaContainer container, int streamIndex)` |  |
 | `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(LzaContainer container)` |  |
 
+#### `LzaWriter`
+
+Muxes LZANIM version 1 or 2 records behind the 17-byte header the original player reads.
+
+Implements `IVideoContainerWriter<LzaWriter>`, `IVideoFormatMetadata<LzaWriter>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Create` | `static LzaWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
+| `Finish` | `byte[] Finish()` |  |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
+
 ### Namespace `FileFormat.M95`
 
 [`M95Container`](#m95container) · [`M95Writer`](#m95writer)
@@ -14743,14 +15859,14 @@ Implements `IVideoContainerReader<M95Container>`, `IVideoFormatMetadata<M95Conta
 | `FromSpan` | `static M95Container FromSpan(ReadOnlySpan<byte> data)` |  |
 | `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
 | `Metadata` | `static VideoMetadata Metadata(M95Container container)` |  |
-| `PaletteForPacket` | `static ReadOnlyMemory<byte> PaletteForPacket(CodedPacket packet)` | The 256 BGR triplets that become active on this packet, if any. |
+| `PaletteForPacket` | `static ReadOnlyMemory<byte> PaletteForPacket(CodedPacket packet)` | The 256 RGB triplets that become active on this packet, if any. |
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(M95Container container)` |  |
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(M95Container container, int streamIndex)` |  |
 | `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(M95Container container)` |  |
 
 #### `M95Writer`
 
-Remuxes complete original M95 sector blocks without inventing undocumented regions.
+Writes M95 movies: complete original sector blocks, or new blocks for encoded pictures.
 
 Implements `IVideoContainerWriter<M95Writer>`, `IVideoFormatMetadata<M95Writer>`.
 
@@ -15158,7 +16274,7 @@ Implements `IVideoContainerReader<ModsContainer>`, `IVideoFormatMetadata<ModsCon
 | `Metadata` | `static VideoMetadata Metadata(ModsContainer container)` |  |
 | `ReadFromKeyFrame` | `IEnumerable<CodedPacket> ReadFromKeyFrame(uint frame)` | Walks from the indexed keyframe at or before the requested frame. |
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(ModsContainer container)` |  |
-| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(ModsContainer container, int streamIndex)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(ModsContainer container, int streamIndex)` | Stream 0 yields the stored records; stream 1 yields the audio split out of them. |
 | `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(ModsContainer container)` |  |
 
 #### `ModsWriter`
@@ -15604,7 +16720,7 @@ Implements `IVideoContainerReader<MuxContainer>`, `IVideoFormatMetadata<MuxConta
 
 #### `MuxWriter`
 
-Copies native Infogrames MUX packets using their original indexed header; does not encode new movies.
+Writes Infogrames MUX movies: native packet copies under their original header, or new movies under a built one.
 
 Implements `IVideoContainerWriter<MuxWriter>`, `IVideoFormatMetadata<MuxWriter>`.
 
@@ -15839,7 +16955,7 @@ Implements `IVideoContainerWriter<NcVideoWriter>`, `IVideoFormatMetadata<NcVideo
 
 ### Namespace `FileFormat.NoctropolisVid`
 
-[`NoctropolisVidContainer`](#noctropolisvidcontainer)
+[`NoctropolisVidContainer`](#noctropolisvidcontainer) · [`NoctropolisVidWriter`](#noctropolisvidwriter)
 
 #### `NoctropolisVidContainer`
 
@@ -15865,6 +16981,20 @@ Implements `IVideoContainerReader<NoctropolisVidContainer>`, `IVideoFormatMetada
 | `Metadata` | `static VideoMetadata Metadata(NoctropolisVidContainer container)` |  |
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(NoctropolisVidContainer container)` |  |
 | `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(NoctropolisVidContainer container)` |  |
+
+#### `NoctropolisVidWriter`
+
+Muxes Noctropolis VID version-2 picture and palette chunks with optional unsigned mono PCM.
+
+Implements `IVideoContainerWriter<NoctropolisVidWriter>`, `IVideoFormatMetadata<NoctropolisVidWriter>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Create` | `static NoctropolisVidWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
+| `Finish` | `byte[] Finish()` |  |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
 ### Namespace `FileFormat.Nuv`
 
@@ -15915,7 +17045,7 @@ Implements `IVideoContainerWriter<NuvWriter>`, `IVideoFormatMetadata<NuvWriter>`
 
 ### Namespace `FileFormat.Nxv`
 
-[`NxvContainer`](#nxvcontainer)
+[`NxvContainer`](#nxvcontainer) · [`NxvWriter`](#nxvwriter)
 
 #### `NxvContainer`
 
@@ -15937,6 +17067,21 @@ Implements `IVideoContainerReader<NxvContainer>`, `IVideoFormatMetadata<NxvConta
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(NxvContainer container)` | Walks audio blocks and pictures without copying their payloads. |
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(NxvContainer container, int streamIndex)` |  |
 | `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(NxvContainer container)` |  |
+
+#### `NxvWriter`
+
+Writes NXV packets into a recording with its original header and block trailers.
+
+Implements `IVideoContainerWriter<NxvWriter>`, `IVideoFormatMetadata<NxvWriter>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Create` | `static NxvWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
+| `Finish` | `byte[] Finish()` |  |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
+| `WriteRgb565` | `static byte[] WriteRgb565(int width, int height, int audioBlocksPerPicture, IReadOnlyList<ReadOnlyMemory<byte>> pictures, ReadOnlySpan<byte> audio)` | Creates a version 1.0.0 recording with the NXVBuilder framing. |
 
 ### Namespace `FileFormat.Ogg`
 
@@ -16665,7 +17810,7 @@ Implements `IVideoContainerWriter<SgaWriter>`, `IVideoFormatMetadata<SgaWriter>`
 
 ### Namespace `FileFormat.Siff`
 
-[`SiffContainer`](#siffcontainer)
+[`SiffContainer`](#siffcontainer) · [`SiffWriter`](#siffwriter)
 
 #### `SiffContainer`
 
@@ -16685,6 +17830,20 @@ Implements `IVideoContainerReader<SiffContainer>`, `IVideoFormatMetadata<SiffCon
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(SiffContainer container)` |  |
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(SiffContainer container, int streamIndex)` |  |
 | `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(SiffContainer container)` |  |
+
+#### `SiffWriter`
+
+Assembles Beam Software VB, FCP and SON files from native picture and PCM packets.
+
+Implements `IVideoContainerWriter<SiffWriter>`, `IVideoFormatMetadata<SiffWriter>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Create` | `static SiffWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
+| `Finish` | `byte[] Finish()` |  |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
 ### Namespace `FileFormat.Sks`
 
@@ -17501,11 +18660,11 @@ Implements `IVideoContainerWriter<UsmWriter>`, `IVideoFormatMetadata<UsmWriter>`
 
 ### Namespace `FileFormat.Vas`
 
-[`VasContainer`](#vascontainer) · [`VasPlaneRle`](#vasplanerle)
+[`VasContainer`](#vascontainer) · [`VasPlaneRle`](#vasplanerle) · [`VasWriter`](#vaswriter)
 
 #### `VasContainer`
 
-A Lords of the Realm VAS animation, split into its indexed compressed frames.
+A Lords of the Realm VAS animation, split into its indexed frames.
 
 Implements `IVideoContainerReader<VasContainer>`, `IVideoFormatMetadata<VasContainer>`.
 
@@ -17520,9 +18679,9 @@ Implements `IVideoContainerReader<VasContainer>`, `IVideoFormatMetadata<VasConta
 | `Metadata` | `static VideoMetadata Metadata(VasContainer container)` |  |
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(VasContainer container)` |  |
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(VasContainer container, int streamIndex)` |  |
-| `ReadSelfContained` | `static byte[] ReadSelfContained(FileInfo file)` | Resolves an exact same-stem .256 companion, if present, for mode-zero files. |
+| `ReadSelfContained` | `static byte[] ReadSelfContained(FileInfo file)` | Packs a mode-zero file with its exact same-stem .256 companion, if present. |
 | `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(VasContainer container)` |  |
-| `WithExternalPalette` | `static byte[] WithExternalPalette(byte[] data, ReadOnlySpan<byte> palette)` | Creates a self-contained representation of a mode-zero file with a caller-selected palette. |
+| `WithExternalPalette` | `static byte[] WithExternalPalette(byte[] data, ReadOnlySpan<byte> palette)` | Joins a mode-zero file and a caller-selected palette into one transport array. |
 
 #### `VasPlaneRle`
 
@@ -17531,6 +18690,21 @@ Decodes a VAS plane's RLE payload independently of frame framing and palette int
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `Decode` | `static void Decode(int method, ReadOnlySpan<byte> payload, Span<byte> plane, byte fill1, byte fill2)` | Decodes an exact payload into an exact plane; method 1 updates the previous plane in place. |
+
+#### `VasWriter`
+
+Muxes Lords of the Realm VAS frames behind the header, offset table and palette the engine reads.
+
+Implements `IVideoContainerWriter<VasWriter>`, `IVideoFormatMetadata<VasWriter>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Create` | `static VasWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
+| `FinishFiles` | `IReadOnlyList<ContainerFile> FinishFiles(string fileName)` | Writes the movie and, for plane-record movies with a palette, its same-stem .256 file. |
+| `Finish` | `byte[] Finish()` |  |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
 ### Namespace `FileFormat.Vc1Rcv`
 
@@ -17613,7 +18787,7 @@ Implements `IVideoContainerWriter<Vc1VideoWriter>`, `IVideoFormatMetadata<Vc1Vid
 
 ### Namespace `FileFormat.Vgm`
 
-[`VgmContainer`](#vgmcontainer)
+[`VgmContainer`](#vgmcontainer) · [`VgmWriter`](#vgmwriter)
 
 #### `VgmContainer`
 
@@ -17633,6 +18807,20 @@ Implements `IVideoContainerReader<VgmContainer>`, `IVideoFormatMetadata<VgmConta
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(VgmContainer container)` |  |
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(VgmContainer container, int streamIndex)` |  |
 | `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(VgmContainer container)` |  |
+
+#### `VgmWriter`
+
+Writes VideoGram VGM1 or VGM2 (XVD) files by copying packets, without re-encoding.
+
+Implements `IVideoContainerWriter<VgmWriter>`, `IVideoFormatMetadata<VgmWriter>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Create` | `static VgmWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
+| `Finish` | `byte[] Finish()` |  |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
 ### Namespace `FileFormat.Vid1`
 
@@ -17897,6 +19085,43 @@ Implements `IVideoContainerWriter<XanthWriter>`, `IVideoFormatMetadata<XanthWrit
 | `Finish` | `byte[] Finish()` |  |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
+### Namespace `FileFormat.Xmv`
+
+[`XmvContainer`](#xmvcontainer) · [`XmvWriter`](#xmvwriter)
+
+#### `XmvContainer`
+
+Microsoft Xbox XMV movies: one WMV2 video stream and any number of WAVE-tagged audio tracks.
+
+Implements `IVideoContainerReader<XmvContainer>`, `IVideoFormatMetadata<XmvContainer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` | Games also ship XMV under `.fmv` and `.pss`; the signature, not the name, decides. |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `FromBytes` | `static XmvContainer FromBytes(byte[] data)` |  |
+| `FromFile` | `static XmvContainer FromFile(FileInfo file)` |  |
+| `FromSpan` | `static XmvContainer FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` | `xobX` at byte 12 and a file version of 1 to 4 at byte 16, as FFmpeg probes it. |
+| `Metadata` | `static VideoMetadata Metadata(XmvContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(XmvContainer container)` |  |
+| `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(XmvContainer container, int streamIndex)` |  |
+| `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(XmvContainer container)` |  |
+
+#### `XmvWriter`
+
+Writes Microsoft Xbox XMV: one WMV2 video stream and at most one Xbox ADPCM or PCM track.
+
+Implements `IVideoContainerWriter<XmvWriter>`, `IVideoFormatMetadata<XmvWriter>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Create` | `static XmvWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
+| `Finish` | `byte[] Finish()` |  |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
+
 ### Namespace `FileFormat.Yuv4Mpeg`
 
 [`Yuv4MpegContainer`](#yuv4mpegcontainer) · [`Yuv4MpegWriter`](#yuv4mpegwriter)
@@ -18023,303 +19248,314 @@ Supported video containers, auto-generated from discovered IVideoContainerReader
 | `BethsoftVidWriter` | `27` |  |
 | `Bfi` | `28` |  |
 | `BfiWriter` | `29` |  |
-| `Bmv` | `30` |  |
-| `BmvWriter` | `31` |  |
-| `Braw` | `32` |  |
-| `C93` | `33` |  |
-| `C93Writer` | `34` |  |
-| `Ca2` | `35` |  |
-| `Ca2Writer` | `36` |  |
-| `Caimans22` | `37` |  |
-| `Caimans22Writer` | `38` |  |
-| `CaimansPro` | `39` |  |
-| `CaimansProWriter` | `40` |  |
-| `CastlesM` | `41` |  |
-| `CastlesMWriter` | `42` |  |
-| `CavsVideo` | `43` |  |
-| `CavsVideoWriter` | `44` |  |
-| `Cdg` | `45` |  |
-| `CdgWriter` | `46` |  |
-| `Cdxl` | `47` |  |
-| `CdxlWriter` | `48` |  |
-| `CelestialDxv` | `49` |  |
-| `CelestialDxvWriter` | `50` |  |
-| `Cfast` | `51` |  |
-| `Cfdf` | `52` |  |
-| `Cfo` | `53` |  |
-| `Cine` | `54` |  |
-| `CineWriter` | `55` |  |
-| `CreativeCmv` | `56` |  |
-| `CreatureShockAvs` | `57` |  |
-| `CreatureShockAvsWriter` | `58` |  |
-| `Crh` | `59` |  |
-| `CrhWriter` | `60` |  |
-| `Crm` | `61` |  |
-| `CrusadeFpk` | `62` |  |
-| `CrusadeFpkWriter` | `63` |  |
-| `Cup` | `64` |  |
-| `CupWriter` | `65` |  |
-| `Cyclemania` | `66` |  |
-| `CyclemaniaWriter` | `67` |  |
-| `CydoniaPaco` | `68` |  |
-| `CydoniaPacoWriter` | `69` |  |
-| `DarkMoonUm` | `70` |  |
-| `DarkMoonUmWriter` | `71` |  |
-| `Dash` | `72` |  |
-| `DashWriter` | `73` |  |
-| `DataEastSegaCd` | `74` |  |
-| `DataEastSegaCdWriter` | `75` |  |
-| `Defcon5` | `76` |  |
-| `Defcon5Writer` | `77` |  |
-| `DeluxePaintAnm` | `78` |  |
-| `DeluxePaintAnmWriter` | `79` |  |
-| `Dfa` | `80` |  |
-| `DfaWriter` | `81` |  |
-| `Dhav` | `82` |  |
-| `DiracVideo` | `83` |  |
-| `DiracVideoWriter` | `84` |  |
-| `DkAnimation` | `85` |  |
-| `Dmv` | `86` |  |
-| `DmvWriter` | `87` |  |
-| `DnxHdVideo` | `88` |  |
-| `DnxHdVideoWriter` | `89` |  |
-| `Dpeg` | `90` |  |
-| `DpegWriter` | `91` |  |
-| `Dpg` | `92` |  |
-| `DpgWriter` | `93` |  |
-| `Dsicin` | `94` |  |
-| `DsicinWriter` | `95` |  |
-| `Duk` | `96` |  |
-| `DukWriter` | `97` |  |
-| `DvVideo` | `98` |  |
-| `DvVideoWriter` | `99` |  |
-| `DvrMs` | `100` |  |
-| `DvrMsWriter` | `101` |  |
-| `DwarfCmv` | `102` |  |
-| `DwarfCmvWriter` | `103` |  |
-| `Dxa` | `104` |  |
-| `DxaWriter` | `105` |  |
-| `Ea` | `106` |  |
-| `EaWriter` | `107` |  |
-| `Egg` | `108` |  |
-| `EligeFx` | `109` |  |
-| `EligeFxWriter` | `110` |  |
-| `Emblaze` | `111` |  |
-| `Etv` | `112` |  |
-| `EtvWriter` | `113` |  |
-| `Eva` | `114` |  |
-| `EvcVideo` | `115` |  |
-| `EvcVideoWriter` | `116` |  |
-| `Filmstrip` | `117` |  |
-| `FilmstripWriter` | `118` |  |
-| `Fla` | `119` |  |
-| `FlaWriter` | `120` |  |
-| `Fli` | `121` |  |
-| `FliWriter` | `122` |  |
-| `Flv` | `123` |  |
-| `FlvWriter` | `124` |  |
-| `Fst` | `125` |  |
-| `FstWriter` | `126` |  |
-| `Gav` | `127` |  |
-| `GavWriter` | `128` |  |
-| `Gdv` | `129` |  |
-| `GdvWriter` | `130` |  |
-| `Gng15` | `131` |  |
-| `GngAni` | `132` |  |
-| `H261Video` | `133` |  |
-| `H261VideoWriter` | `134` |  |
-| `H263Video` | `135` |  |
-| `H263VideoWriter` | `136` |  |
-| `H264Video` | `137` |  |
-| `H264VideoWriter` | `138` |  |
-| `H265Video` | `139` |  |
-| `H265VideoWriter` | `140` |  |
-| `Haf` | `141` |  |
-| `HafWriter` | `142` |  |
-| `HarrowVdo` | `143` |  |
-| `HarrowVdoWriter` | `144` |  |
-| `Hds` | `145` |  |
-| `HdsWriter` | `146` |  |
-| `HighlanderFmv` | `147` |  |
-| `HighlanderFmvWriter` | `148` |  |
-| `Hls` | `149` |  |
-| `HlsWriter` | `150` |  |
-| `Hnm` | `151` |  |
-| `Hnm4` | `152` |  |
-| `Hnm4Writer` | `153` |  |
-| `Hnm6` | `154` |  |
-| `Hnm6Writer` | `155` |  |
-| `HnmWriter` | `156` |  |
-| `Hvqm` | `157` |  |
-| `Hxvs` | `158` |  |
-| `Idcin` | `159` |  |
-| `IdcinWriter` | `160` |  |
-| `Ifv` | `161` |  |
-| `IkarionMvi` | `162` |  |
-| `Ilda` | `163` |  |
-| `IldaWriter` | `164` |  |
-| `Imd` | `165` |  |
-| `Imv` | `166` |  |
-| `Ingenient` | `167` |  |
-| `InteractivePicturesVid` | `168` |  |
-| `InteractivePicturesVidWriter` | `169` |  |
-| `Interspective` | `170` |  |
-| `InterspectiveWriter` | `171` |  |
-| `Iv8` | `172` |  |
-| `Ivf` | `173` |  |
-| `IvfWriter` | `174` |  |
-| `Ivr` | `175` |  |
-| `IvrWriter` | `176` |  |
-| `J2v` | `177` |  |
-| `J2vWriter` | `178` |  |
-| `Jam` | `179` |  |
-| `JamWriter` | `180` |  |
-| `Jv` | `181` |  |
-| `JvWriter` | `182` |  |
-| `Ksv` | `183` |  |
-| `Kux` | `184` |  |
-| `LegendQ` | `185` |  |
-| `LegendQWriter` | `186` |  |
-| `Lfd` | `187` |  |
-| `Lmlm4` | `188` |  |
-| `Lms` | `189` |  |
-| `LmsWriter` | `190` |  |
-| `LotrAv` | `191` |  |
-| `LotrAvWriter` | `192` |  |
-| `LuoDat` | `193` |  |
-| `Lvf` | `194` |  |
-| `Lza` | `195` |  |
-| `M95` | `196` |  |
-| `M95Writer` | `197` |  |
-| `MachineHunterFmv` | `198` |  |
-| `MachineHunterFmvWriter` | `199` |  |
-| `MagicLanternDiff` | `200` |  |
-| `Matroska` | `201` |  |
-| `MatroskaWriter` | `202` |  |
-| `Mcraw` | `203` |  |
-| `McrawWriter` | `204` |  |
-| `Mgif` | `205` |  |
-| `MgifWriter` | `206` |  |
-| `MgsVp3` | `207` |  |
-| `Mjpeg` | `208` |  |
-| `MjpegWriter` | `209` |  |
-| `Mlv` | `210` |  |
-| `MlvWriter` | `211` |  |
-| `Mods` | `212` |  |
-| `ModsWriter` | `213` |  |
-| `Moflex` | `214` |  |
-| `MoflexWriter` | `215` |  |
-| `Mp4` | `216` |  |
-| `Mp4Writer` | `217` |  |
-| `MpJpeg` | `218` |  |
-| `MpJpegWriter` | `219` |  |
-| `Mpeg4Video` | `220` |  |
-| `Mpeg4VideoWriter` | `221` |  |
-| `MpegProgramStream` | `222` |  |
-| `MpegProgramStreamWriter` | `223` |  |
-| `MpegVideo` | `224` |  |
-| `MpegVideoWriter` | `225` |  |
-| `MsnwcTcp` | `226` |  |
-| `MtvVideo` | `227` |  |
-| `MtvVideoWriter` | `228` |  |
-| `Mux` | `229` |  |
-| `MuxWriter` | `230` |  |
-| `Mv` | `231` |  |
-| `MvWriter` | `232` |  |
-| `Mve` | `233` |  |
-| `MveWriter` | `234` |  |
-| `Mvr` | `235` |  |
-| `Mxf` | `236` |  |
-| `MxfWriter` | `237` |  |
-| `Mxg` | `238` |  |
-| `Mxv` | `239` |  |
-| `MxvWriter` | `240` |  |
-| `NcVideo` | `241` |  |
-| `NcVideoWriter` | `242` |  |
-| `NoctropolisVid` | `243` |  |
-| `Nuv` | `244` |  |
-| `NuvWriter` | `245` |  |
-| `Nxv` | `246` |  |
-| `Ogg` | `247` |  |
-| `OggWriter` | `248` |  |
-| `OriginFlic` | `249` |  |
-| `Pdv` | `250` |  |
-| `PdvWriter` | `251` |  |
-| `Pmp` | `252` |  |
-| `PmpWriter` | `253` |  |
-| `Pmv` | `254` |  |
-| `PmvWriter` | `255` |  |
-| `Pva` | `256` |  |
-| `PvaWriter` | `257` |  |
-| `Q3` | `258` |  |
-| `Q3Writer` | `259` |  |
-| `R3d` | `260` |  |
-| `RealMedia` | `261` |  |
-| `RealMediaWriter` | `262` |  |
-| `Rl2` | `263` |  |
-| `Rl2Writer` | `264` |  |
-| `Roq` | `265` |  |
-| `RoqWriter` | `266` |  |
-| `Rpl` | `267` |  |
-| `RplWriter` | `268` |  |
-| `Rt4` | `269` |  |
-| `Sbv` | `270` |  |
-| `SbvWriter` | `271` |  |
-| `Sdr2` | `272` |  |
-| `Sdr2Writer` | `273` |  |
-| `SegaFilm` | `274` |  |
-| `SegaFilmWriter` | `275` |  |
-| `SerVideo` | `276` |  |
-| `SerVideoWriter` | `277` |  |
-| `Sga` | `278` |  |
-| `SgaWriter` | `279` |  |
-| `Siff` | `280` |  |
-| `Sks` | `281` |  |
-| `SksWriter` | `282` |  |
-| `Sma` | `283` |  |
-| `Smacker` | `284` |  |
-| `SmackerWriter` | `285` |  |
-| `Smjpeg` | `286` |  |
-| `SmjpegWriter` | `287` |  |
-| `SmoothStreaming` | `288` |  |
-| `SmoothStreamingWriter` | `289` |  |
-| `Smush` | `290` |  |
-| `SmushWriter` | `291` |  |
-| `Smv` | `292` |  |
-| `SmvWriter` | `293` |  |
-| `Stargunner` | `294` |  |
-| `Str` | `295` |  |
-| `StrWriter` | `296` |  |
-| `Swf` | `297` |  |
-| `SwfWriter` | `298` |  |
-| `Tmv` | `299` |  |
-| `TmvWriter` | `300` |  |
-| `TransportStream` | `301` |  |
-| `TransportStreamWriter` | `302` |  |
-| `Ty` | `303` |  |
-| `Ubb2` | `304` |  |
-| `Ubb2Writer` | `305` |  |
-| `Usm` | `306` |  |
-| `UsmWriter` | `307` |  |
-| `Vas` | `308` |  |
-| `Vc1Rcv` | `309` |  |
-| `Vc1RcvWriter` | `310` |  |
-| `Vc1Video` | `311` |  |
-| `Vc1VideoWriter` | `312` |  |
-| `Vgm` | `313` |  |
-| `Vid1` | `314` |  |
-| `Vmd` | `315` |  |
-| `VmdWriter` | `316` |  |
-| `Vqa` | `317` |  |
-| `VqaWriter` | `318` |  |
-| `VvcVideo` | `319` |  |
-| `VvcVideoWriter` | `320` |  |
-| `Wtv` | `321` |  |
-| `WtvWriter` | `322` |  |
-| `Xanth` | `323` |  |
-| `XanthWriter` | `324` |  |
-| `Yuv4Mpeg` | `325` |  |
-| `Yuv4MpegWriter` | `326` |  |
+| `Bink` | `30` |  |
+| `BinkWriter` | `31` |  |
+| `Bmv` | `32` |  |
+| `BmvWriter` | `33` |  |
+| `Braw` | `34` |  |
+| `C93` | `35` |  |
+| `C93Writer` | `36` |  |
+| `Ca2` | `37` |  |
+| `Ca2Writer` | `38` |  |
+| `Caimans22` | `39` |  |
+| `Caimans22Writer` | `40` |  |
+| `CaimansPro` | `41` |  |
+| `CaimansProWriter` | `42` |  |
+| `CastlesM` | `43` |  |
+| `CastlesMWriter` | `44` |  |
+| `CavsVideo` | `45` |  |
+| `CavsVideoWriter` | `46` |  |
+| `Cdg` | `47` |  |
+| `CdgWriter` | `48` |  |
+| `Cdxl` | `49` |  |
+| `CdxlWriter` | `50` |  |
+| `CelestialDxv` | `51` |  |
+| `CelestialDxvWriter` | `52` |  |
+| `Cfast` | `53` |  |
+| `Cfdf` | `54` |  |
+| `Cfo` | `55` |  |
+| `Cine` | `56` |  |
+| `CineWriter` | `57` |  |
+| `CreativeCmv` | `58` |  |
+| `CreatureShockAvs` | `59` |  |
+| `CreatureShockAvsWriter` | `60` |  |
+| `Crh` | `61` |  |
+| `CrhWriter` | `62` |  |
+| `Crm` | `63` |  |
+| `CrusadeFpk` | `64` |  |
+| `CrusadeFpkWriter` | `65` |  |
+| `Cup` | `66` |  |
+| `CupWriter` | `67` |  |
+| `Cyclemania` | `68` |  |
+| `CyclemaniaWriter` | `69` |  |
+| `CydoniaPaco` | `70` |  |
+| `CydoniaPacoWriter` | `71` |  |
+| `DarkMoonUm` | `72` |  |
+| `DarkMoonUmWriter` | `73` |  |
+| `Dash` | `74` |  |
+| `DashWriter` | `75` |  |
+| `DataEastSegaCd` | `76` |  |
+| `DataEastSegaCdWriter` | `77` |  |
+| `Defcon5` | `78` |  |
+| `Defcon5Writer` | `79` |  |
+| `DeluxePaintAnm` | `80` |  |
+| `DeluxePaintAnmWriter` | `81` |  |
+| `Dfa` | `82` |  |
+| `DfaWriter` | `83` |  |
+| `Dhav` | `84` |  |
+| `DiracVideo` | `85` |  |
+| `DiracVideoWriter` | `86` |  |
+| `DkAnimation` | `87` |  |
+| `Dmv` | `88` |  |
+| `DmvWriter` | `89` |  |
+| `DnxHdVideo` | `90` |  |
+| `DnxHdVideoWriter` | `91` |  |
+| `Dpeg` | `92` |  |
+| `DpegWriter` | `93` |  |
+| `Dpg` | `94` |  |
+| `DpgWriter` | `95` |  |
+| `Dsicin` | `96` |  |
+| `DsicinWriter` | `97` |  |
+| `Duk` | `98` |  |
+| `DukWriter` | `99` |  |
+| `DvVideo` | `100` |  |
+| `DvVideoWriter` | `101` |  |
+| `DvrMs` | `102` |  |
+| `DvrMsWriter` | `103` |  |
+| `DwarfCmv` | `104` |  |
+| `DwarfCmvWriter` | `105` |  |
+| `Dxa` | `106` |  |
+| `DxaWriter` | `107` |  |
+| `Ea` | `108` |  |
+| `EaWriter` | `109` |  |
+| `Egg` | `110` |  |
+| `EligeFx` | `111` |  |
+| `EligeFxWriter` | `112` |  |
+| `Emblaze` | `113` |  |
+| `Etv` | `114` |  |
+| `EtvWriter` | `115` |  |
+| `Eva` | `116` |  |
+| `EvcVideo` | `117` |  |
+| `EvcVideoWriter` | `118` |  |
+| `Filmstrip` | `119` |  |
+| `FilmstripWriter` | `120` |  |
+| `Fla` | `121` |  |
+| `FlaWriter` | `122` |  |
+| `Fli` | `123` |  |
+| `FliWriter` | `124` |  |
+| `Flv` | `125` |  |
+| `FlvWriter` | `126` |  |
+| `Fst` | `127` |  |
+| `FstWriter` | `128` |  |
+| `Gav` | `129` |  |
+| `GavWriter` | `130` |  |
+| `Gdv` | `131` |  |
+| `GdvWriter` | `132` |  |
+| `Gng15` | `133` |  |
+| `GngAni` | `134` |  |
+| `H261Video` | `135` |  |
+| `H261VideoWriter` | `136` |  |
+| `H263Video` | `137` |  |
+| `H263VideoWriter` | `138` |  |
+| `H264Video` | `139` |  |
+| `H264VideoWriter` | `140` |  |
+| `H265Video` | `141` |  |
+| `H265VideoWriter` | `142` |  |
+| `Haf` | `143` |  |
+| `HafWriter` | `144` |  |
+| `HarrowVdo` | `145` |  |
+| `HarrowVdoWriter` | `146` |  |
+| `Hds` | `147` |  |
+| `HdsWriter` | `148` |  |
+| `HighlanderFmv` | `149` |  |
+| `HighlanderFmvWriter` | `150` |  |
+| `Hls` | `151` |  |
+| `HlsWriter` | `152` |  |
+| `Hnm` | `153` |  |
+| `Hnm4` | `154` |  |
+| `Hnm4Writer` | `155` |  |
+| `Hnm6` | `156` |  |
+| `Hnm6Writer` | `157` |  |
+| `HnmWriter` | `158` |  |
+| `Hvqm` | `159` |  |
+| `Hxvs` | `160` |  |
+| `Idcin` | `161` |  |
+| `IdcinWriter` | `162` |  |
+| `Ifv` | `163` |  |
+| `IkarionMvi` | `164` |  |
+| `Ilda` | `165` |  |
+| `IldaWriter` | `166` |  |
+| `Imd` | `167` |  |
+| `ImdWriter` | `168` |  |
+| `Imv` | `169` |  |
+| `Ingenient` | `170` |  |
+| `InteractivePicturesVid` | `171` |  |
+| `InteractivePicturesVidWriter` | `172` |  |
+| `Interspective` | `173` |  |
+| `InterspectiveWriter` | `174` |  |
+| `Iv8` | `175` |  |
+| `Ivf` | `176` |  |
+| `IvfWriter` | `177` |  |
+| `Ivr` | `178` |  |
+| `IvrWriter` | `179` |  |
+| `J2v` | `180` |  |
+| `J2vWriter` | `181` |  |
+| `Jam` | `182` |  |
+| `JamWriter` | `183` |  |
+| `Jv` | `184` |  |
+| `JvWriter` | `185` |  |
+| `Ksv` | `186` |  |
+| `Kux` | `187` |  |
+| `LegendQ` | `188` |  |
+| `LegendQWriter` | `189` |  |
+| `Lfd` | `190` |  |
+| `Lmlm4` | `191` |  |
+| `Lms` | `192` |  |
+| `LmsWriter` | `193` |  |
+| `LotrAv` | `194` |  |
+| `LotrAvWriter` | `195` |  |
+| `LuoDat` | `196` |  |
+| `Lvf` | `197` |  |
+| `Lza` | `198` |  |
+| `LzaWriter` | `199` |  |
+| `M95` | `200` |  |
+| `M95Writer` | `201` |  |
+| `MachineHunterFmv` | `202` |  |
+| `MachineHunterFmvWriter` | `203` |  |
+| `MagicLanternDiff` | `204` |  |
+| `Matroska` | `205` |  |
+| `MatroskaWriter` | `206` |  |
+| `Mcraw` | `207` |  |
+| `McrawWriter` | `208` |  |
+| `Mgif` | `209` |  |
+| `MgifWriter` | `210` |  |
+| `MgsVp3` | `211` |  |
+| `Mjpeg` | `212` |  |
+| `MjpegWriter` | `213` |  |
+| `Mlv` | `214` |  |
+| `MlvWriter` | `215` |  |
+| `Mods` | `216` |  |
+| `ModsWriter` | `217` |  |
+| `Moflex` | `218` |  |
+| `MoflexWriter` | `219` |  |
+| `Mp4` | `220` |  |
+| `Mp4Writer` | `221` |  |
+| `MpJpeg` | `222` |  |
+| `MpJpegWriter` | `223` |  |
+| `Mpeg4Video` | `224` |  |
+| `Mpeg4VideoWriter` | `225` |  |
+| `MpegProgramStream` | `226` |  |
+| `MpegProgramStreamWriter` | `227` |  |
+| `MpegVideo` | `228` |  |
+| `MpegVideoWriter` | `229` |  |
+| `MsnwcTcp` | `230` |  |
+| `MtvVideo` | `231` |  |
+| `MtvVideoWriter` | `232` |  |
+| `Mux` | `233` |  |
+| `MuxWriter` | `234` |  |
+| `Mv` | `235` |  |
+| `MvWriter` | `236` |  |
+| `Mve` | `237` |  |
+| `MveWriter` | `238` |  |
+| `Mvr` | `239` |  |
+| `Mxf` | `240` |  |
+| `MxfWriter` | `241` |  |
+| `Mxg` | `242` |  |
+| `Mxv` | `243` |  |
+| `MxvWriter` | `244` |  |
+| `NcVideo` | `245` |  |
+| `NcVideoWriter` | `246` |  |
+| `NoctropolisVid` | `247` |  |
+| `NoctropolisVidWriter` | `248` |  |
+| `Nuv` | `249` |  |
+| `NuvWriter` | `250` |  |
+| `Nxv` | `251` |  |
+| `NxvWriter` | `252` |  |
+| `Ogg` | `253` |  |
+| `OggWriter` | `254` |  |
+| `OriginFlic` | `255` |  |
+| `Pdv` | `256` |  |
+| `PdvWriter` | `257` |  |
+| `Pmp` | `258` |  |
+| `PmpWriter` | `259` |  |
+| `Pmv` | `260` |  |
+| `PmvWriter` | `261` |  |
+| `Pva` | `262` |  |
+| `PvaWriter` | `263` |  |
+| `Q3` | `264` |  |
+| `Q3Writer` | `265` |  |
+| `R3d` | `266` |  |
+| `RealMedia` | `267` |  |
+| `RealMediaWriter` | `268` |  |
+| `Rl2` | `269` |  |
+| `Rl2Writer` | `270` |  |
+| `Roq` | `271` |  |
+| `RoqWriter` | `272` |  |
+| `Rpl` | `273` |  |
+| `RplWriter` | `274` |  |
+| `Rt4` | `275` |  |
+| `Sbv` | `276` |  |
+| `SbvWriter` | `277` |  |
+| `Sdr2` | `278` |  |
+| `Sdr2Writer` | `279` |  |
+| `SegaFilm` | `280` |  |
+| `SegaFilmWriter` | `281` |  |
+| `SerVideo` | `282` |  |
+| `SerVideoWriter` | `283` |  |
+| `Sga` | `284` |  |
+| `SgaWriter` | `285` |  |
+| `Siff` | `286` |  |
+| `SiffWriter` | `287` |  |
+| `Sks` | `288` |  |
+| `SksWriter` | `289` |  |
+| `Sma` | `290` |  |
+| `Smacker` | `291` |  |
+| `SmackerWriter` | `292` |  |
+| `Smjpeg` | `293` |  |
+| `SmjpegWriter` | `294` |  |
+| `SmoothStreaming` | `295` |  |
+| `SmoothStreamingWriter` | `296` |  |
+| `Smush` | `297` |  |
+| `SmushWriter` | `298` |  |
+| `Smv` | `299` |  |
+| `SmvWriter` | `300` |  |
+| `Stargunner` | `301` |  |
+| `Str` | `302` |  |
+| `StrWriter` | `303` |  |
+| `Swf` | `304` |  |
+| `SwfWriter` | `305` |  |
+| `Tmv` | `306` |  |
+| `TmvWriter` | `307` |  |
+| `TransportStream` | `308` |  |
+| `TransportStreamWriter` | `309` |  |
+| `Ty` | `310` |  |
+| `Ubb2` | `311` |  |
+| `Ubb2Writer` | `312` |  |
+| `Usm` | `313` |  |
+| `UsmWriter` | `314` |  |
+| `Vas` | `315` |  |
+| `VasWriter` | `316` |  |
+| `Vc1Rcv` | `317` |  |
+| `Vc1RcvWriter` | `318` |  |
+| `Vc1Video` | `319` |  |
+| `Vc1VideoWriter` | `320` |  |
+| `Vgm` | `321` |  |
+| `VgmWriter` | `322` |  |
+| `Vid1` | `323` |  |
+| `Vmd` | `324` |  |
+| `VmdWriter` | `325` |  |
+| `Vqa` | `326` |  |
+| `VqaWriter` | `327` |  |
+| `VvcVideo` | `328` |  |
+| `VvcVideoWriter` | `329` |  |
+| `Wtv` | `330` |  |
+| `WtvWriter` | `331` |  |
+| `Xanth` | `332` |  |
+| `XanthWriter` | `333` |  |
+| `Xmv` | `334` |  |
+| `XmvWriter` | `335` |  |
+| `Yuv4Mpeg` | `336` |  |
+| `Yuv4MpegWriter` | `337` |  |
 
 #### `VideoFormatEntry`
 

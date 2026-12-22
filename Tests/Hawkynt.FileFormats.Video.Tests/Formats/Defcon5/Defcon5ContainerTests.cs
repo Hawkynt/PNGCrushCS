@@ -10,18 +10,23 @@ namespace Hawkynt.FileFormats.Video.Tests.Formats.Defcon5;
 [TestFixture]
 public sealed class Defcon5ContainerTests {
 
-  private static byte[] _Picture() => [1, 0, 0, 255, 0, .. Enumerable.Repeat((byte)1, 60)];
+  // One 8x8 square of colour 1 at offset zero, terminators for the colour and the size, no literals.
+  private static byte[] _Picture() => [1, 0, 0, 255, 0];
 
+  /// <summary>An 8x8 two-record file in the NihAV layout: each record replaces palette entry 1.</summary>
   internal static byte[] CreateFixture(bool audio = true) {
-    byte[] first = [0, 0, 0, 0, .. (audio ? new byte[] { 11, 12, 13, 14 } : []), .. _Picture()];
-    byte[] second = [1, 0, 1, 0, 0, 63, 0, .. (audio ? new byte[] { 21, 22, 23, 24 } : []), .. _Picture()];
+    byte[] first = [63, 0, 0, .. (audio ? new byte[] { 11, 12, 13, 14 } : []), .. _Picture()];
+    byte[] second = [0, 63, 0, .. (audio ? new byte[] { 21, 22, 23, 24 } : []), .. _Picture()];
     return [
       2, 0, 1, 0, 1, 0, audio ? (byte)2 : (byte)0, 0, 0x34, 0x12, 0x78, 0x56, 1, 0, 1, 0,
-      63, 0, 0, 1, 2,
-      (byte)first.Length, 0, (byte)second.Length, 0,
+      .. new byte[768],
+      1, 8,
+      (byte)_Picture().Length, 0, (byte)_Picture().Length, 0,
       .. first, .. second,
     ];
   }
+
+  private const int _TABLE = 16 + 768 + 2;
 
   [TestCase(true)]
   [TestCase(false)]
@@ -40,6 +45,7 @@ public sealed class Defcon5ContainerTests {
       Assert.That(video.Height, Is.EqualTo(8));
       Assert.That(video.DeclaredFrameCount, Is.EqualTo(2));
       Assert.That(video.TimeBase.IsKnown, Is.False);
+      Assert.That(video.CodecPrivateData.ToArray(), Is.EqualTo(file[16.._TABLE]));
       Assert.That(packets.Length, Is.EqualTo(audio ? 4 : 2));
       Assert.That(packets.All(p => p.PresentationTimestamp == null), Is.True);
       Assert.That(packets.Where(p => p.StreamIndex == 0).Select(p => p.IsKeyFrame), Is.EqualTo(new[] { true, false }));
@@ -58,8 +64,9 @@ public sealed class Defcon5ContainerTests {
       Assert.That(packets[2].Data.ToArray(), Is.EqualTo(new byte[] { 21, 22, 23, 24 }));
     }
 
+    // The packet names the header's update range in front of the record's colours.
     Assert.That(packets.Where(p => p.StreamIndex == 0).Select(p => p.Data.ToArray()), Is.EqualTo(new byte[][] {
-      [0, 0, 0, 0, .. _Picture()], [1, 0, 1, 0, 0, 63, 0, .. _Picture()],
+      [1, 0, 1, 0, 63, 0, 0, .. _Picture()], [1, 0, 1, 0, 0, 63, 0, .. _Picture()],
     }));
   }
 
@@ -92,29 +99,31 @@ public sealed class Defcon5ContainerTests {
 
   [TestCase(0)]
   [TestCase(15)]
-  [TestCase(18)]
-  [TestCase(20)]
-  [TestCase(24)]
+  [TestCase(400)]
+  [TestCase(784)]
+  [TestCase(785)]
+  [TestCase(_TABLE)]
+  [TestCase(_TABLE + 3)]
   [Category("Unit")]
   public void IncompleteHeaderOrTableIsRejected(int length)
     => Assert.Throws<InvalidDataException>(() => Defcon5Container.FromBytes(CreateFixture()[..length]));
 
   [Test]
   [Category("Unit")]
-  public void InvalidPaletteRangeAndEmptyRecordAreRejected() {
+  public void InvalidPaletteRangeOrComponentAndEmptyRecordAreRejected() {
     var file = CreateFixture();
     file[12] = 255;
     file[14] = 2;
     Assert.Throws<InvalidDataException>(() => Defcon5Container.FromBytes(file));
     file = CreateFixture();
-    file[21] = 0;
+    file[20] = 64;
     Assert.Throws<InvalidDataException>(() => Defcon5Container.FromBytes(file));
-
     file = CreateFixture();
-    file[25] = 255;
-    file[27] = 2;
-    var container = Defcon5Container.FromBytes(file);
-    Assert.Throws<InvalidDataException>(() => Defcon5Container.ReadPackets(container).ToArray());
+    file[_TABLE] = 0;
+    Assert.Throws<InvalidDataException>(() => Defcon5Container.FromBytes(file));
+    file = CreateFixture();
+    file[_TABLE - 1] = 0;
+    Assert.Throws<InvalidDataException>(() => Defcon5Container.FromBytes(file));
   }
 
   [Test]
@@ -135,23 +144,37 @@ public sealed class Defcon5ContainerTests {
     var packets = Defcon5Container.ReadPackets(container).ToArray();
     var output = VideoIO.Mux<Defcon5Writer>(streams, [packets[0]]);
     Assert.That(output[0], Is.EqualTo(1));
-    Assert.That(output[21], Is.EqualTo(packets[0].Data.Length));
+    Assert.That(output[_TABLE], Is.EqualTo(_Picture().Length));
     Assert.That(Defcon5Container.ReadPackets(Defcon5Container.FromBytes(output)).Single().Data.ToArray(),
       Is.EqualTo(packets[0].Data.ToArray()));
 
     var writer = Defcon5Writer.Create(streams, VideoMetadata.Empty);
-    Assert.Throws<InvalidDataException>(() => writer.WritePacket(new(0, new byte[65536])));
-    Assert.Throws<NotSupportedException>(() => writer.WritePacket(packets[0] with { PresentationTimestamp = 0 }));
+    Assert.Throws<InvalidDataException>(() => writer.WritePacket(new(0, new byte[4 + 65536])));
+    // Entry 0 lies outside the header's update range (entry 1 only).
+    Assert.Throws<InvalidDataException>(() => writer.WritePacket(new(0, (byte[])[0, 0, 1, 0, 1, 2, 3, .. _Picture()])));
     Assert.Throws<InvalidDataException>(() => writer.Finish());
     Assert.Throws<NotSupportedException>(() => Defcon5Writer.Create(streams, new() { Title = "unrepresentable" }));
   }
 
   [Test]
   [Category("Unit")]
-  public void AudioChunkLengthsCannotExceedTheRecord() {
+  public void WriterFillsTheUpdateRangeFromTheRunningPalette() {
+    var container = Defcon5Container.FromBytes(CreateFixture(false));
+    var streams = Defcon5Container.Streams(container);
+    var output = VideoIO.Mux<Defcon5Writer>(streams, [
+      new(0, (byte[])[1, 0, 1, 0, 5, 6, 7, .. _Picture()]),
+      new(0, (byte[])[0, 0, 0, 0, .. _Picture()]),
+    ]);
+    var packets = Defcon5Container.ReadPackets(Defcon5Container.FromBytes(output)).ToArray();
+    Assert.That(packets[1].Data.ToArray(), Is.EqualTo((byte[])[1, 0, 1, 0, 5, 6, 7, .. _Picture()]));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void AudioChunkLengthsMustMatchTheHeader() {
     var file = CreateFixture();
     file[6] = 255;
-    Assert.Throws<InvalidDataException>(() => Defcon5Container.FromBytes(file));
+    Assert.Throws<InvalidDataException>(() => Defcon5Container.ReadPackets(Defcon5Container.FromBytes(file)).ToArray());
     var container = Defcon5Container.FromBytes(CreateFixture());
     var writer = Defcon5Writer.Create(Defcon5Container.Streams(container), VideoMetadata.Empty);
     var packets = Defcon5Container.ReadPackets(container).ToArray();
@@ -163,8 +186,10 @@ public sealed class Defcon5ContainerTests {
   [Test]
   [Category("Unit")]
   public void GivenOverlappingSquaresAndLiterals_WhenDecoded_ThenLaterSquaresWin() {
-    byte[] data = [1, 0, 0, 255, 0, 2, 0, 1, 255, 0, 0, 3, 4, 5, 6, 7, 8];
-    byte[] expected = [1, 2, 2, 0, 1, 2, 2, 3, 1, 1, 1, 4, 5, 6, 7, 8];
+    // Offsets count pixel pairs: 0 is pixel 0, 1 is pixel 2 (the top row of a 4x4 raster).
+    // The first literal is a zero, which is legal and does not cause a second read.
+    byte[] data = [1, 0, 0, 255, 0, 2, 0, 1, 255, 0, 0, 3, 4, 5, 6];
+    byte[] expected = [1, 1, 2, 2, 1, 1, 2, 2, 1, 1, 1, 0, 3, 4, 5, 6];
     Assert.That(Defcon5Picture.DecodeIndices(data, 4, 4, [3, 2]), Is.EqualTo(expected));
   }
 

@@ -1,7 +1,7 @@
 using System;
-using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
+using FileFormat.QuakeMip;
 
 namespace FileFormat.Wad3;
 
@@ -60,50 +60,14 @@ public static class Wad3Reader {
   }
 
   private static Wad3Texture _ReadMipTex(ReadOnlySpan<byte> data, int lumpStart) {
-    var mipTex = Wad3MipTexHeader.ReadFrom(data[lumpStart..]);
-
-    var name = mipTex.Name;
-    var width = (int)mipTex.Width;
-    var height = (int)mipTex.Height;
-
-    var mipOffset0 = (int)mipTex.MipOffset0;
-    var mipOffset1 = (int)mipTex.MipOffset1;
-    var mipOffset2 = (int)mipTex.MipOffset2;
-    var mipOffset3 = (int)mipTex.MipOffset3;
-
-    // Mip level 0 pixel data
-    var mip0Size = width * height;
-    var pixelData = new byte[mip0Size];
-    data.Slice(lumpStart + mipOffset0, mip0Size).CopyTo(pixelData.AsSpan(0));
-
-    // Mip levels 1-3
-    var mip1Size = (width / 2) * (height / 2);
-    var mip2Size = (width / 4) * (height / 4);
-    var mip3Size = (width / 8) * (height / 8);
-
-    var mipMaps = new byte[3][];
-    mipMaps[0] = new byte[mip1Size];
-    mipMaps[1] = new byte[mip2Size];
-    mipMaps[2] = new byte[mip3Size];
-
-    data.Slice(lumpStart + mipOffset1, mip1Size).CopyTo(mipMaps[0].AsSpan(0));
-    data.Slice(lumpStart + mipOffset2, mip2Size).CopyTo(mipMaps[1].AsSpan(0));
-    data.Slice(lumpStart + mipOffset3, mip3Size).CopyTo(mipMaps[2].AsSpan(0));
-
-    // Palette: after mip3 data, 2-byte count then 768 bytes RGB
-    var paletteCountOffset = lumpStart + mipOffset3 + mip3Size;
-    var paletteCount = BinaryPrimitives.ReadUInt16LittleEndian(data[paletteCountOffset..]);
-    var paletteSize = paletteCount * 3;
-    var palette = new byte[paletteSize];
-    data.Slice(paletteCountOffset + 2, paletteSize).CopyTo(palette.AsSpan(0));
-
+    var lump = MipTexLump.Read(data[lumpStart..], withPalette: true);
     return new Wad3Texture {
-      Name = name,
-      Width = width,
-      Height = height,
-      PixelData = pixelData,
-      MipMaps = mipMaps,
-      Palette = palette
+      Name = lump.Name,
+      Width = lump.Width,
+      Height = lump.Height,
+      PixelData = lump.Levels[0],
+      MipMaps = lump.Levels[1..],
+      Palette = lump.Palette!,
     };
   }
 }

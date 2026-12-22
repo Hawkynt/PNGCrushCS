@@ -1,0 +1,29 @@
+The AmiraMesh reader converts parts of ahds (https://github.com/emdb-empiar/ahds), commit
+86ccb902799a5829a1ba5ea24334a7d0a82a7ec7:
+
+  ahds/data_stream.py   byterle_decoder (HxByteRLE), hxzip_decode (zlib), the sample type table
+  ahds/grammar.py       the header grammar (designation line, define, Parameters, data definitions)
+
+ahds was written by Paul K. Korir (EMBL-EBI) and contributors, including Christoph Hintermüller.
+It is licensed under the Apache License, Version 2.0:
+
+  Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file
+  except in compliance with the License. You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software distributed under the
+  License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
+  either express or implied. See the License for the specific language governing permissions
+  and limitations under the License.
+
+Changes: the Python decoder and the simpleparse grammar were rewritten as C# (a bounded
+run-length decoder, a streaming zlib inflater and a hand-written header scanner); the RLE
+encoder and the writer are this package's own.
+
+The lattice layout (x fastest, interleaved components, BoundingBox, CoordType) also follows
+T. Weinkauf, "Reading AmiraMesh Files for Scalar and Vector Fields"
+(https://www.csc.kth.se/~weinkauf/notes/amiramesh.html), whose sample code is public domain.
+
+The tests embed testscalar.am and testvector3c.am, Weinkauf's sample files as redistributed
+in ahds/data under the same Apache-2.0 licence.

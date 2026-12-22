@@ -1,0 +1,70 @@
+The Brunsli reader and writer in this folder are a C# conversion of google/brunsli
+(https://github.com/google/brunsli), commit c18b9625ef045b0b89ebb4439ae2339e2160df71:
+
+  c/common/*                    constants, context model, predictors, quantization matrices,
+                                Lehmer code, ANS parameters, adaptive probabilities
+  c/dec/brunsli_decode.cc       stream decoding                -> BrunsliDecoder.cs
+  c/dec/jpeg_data_writer.cc     JPEG reconstruction            -> BrunsliJpegSerializer.cs
+  c/dec/ans_decode.*, arith_decode.h, bit_reader.*, huffman_decode.*, huffman_table.*,
+  histogram_decode.cc, context_map_decode.cc                   -> BrunsliBitStreams.cs,
+                                BrunsliPrefixCode.cs, BrunsliDecoder.cs
+  c/enc/brunsli_encode.cc       stream encoding                -> BrunsliEncoder.cs
+  c/enc/jpeg_data_reader.cc, jpeg_huffman_decode.cc            -> BrunsliJpegParser.cs
+  c/enc/histogram_encode.cc, ans_encode.*, cluster.h, fast_log.h -> BrunsliHistogram.cs
+  c/enc/context_map_encode.cc, huffman_encode.cc, huffman_tree.cc -> BrunsliContextMapEncoder.cs
+
+The constant and context tables in BrunsliTables.cs are copied from c/common/constants.h,
+c/common/constants.cc, c/common/context.h, c/common/context.cc, c/common/distributions.h,
+c/common/quant_matrix.h and c/enc/fast_log.h.
+Brotli compression of the metadata section uses System.IO.Compression.
+
+The licence of google/brunsli follows in full.
+
+-----------------------------------------------------------------------------
+
+Copyright (c) Google LLC 2019
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+-----------------------------------------------------------------------------
+
+Copyright (C) 2015-2016 Google Inc.
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+1. Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright
+   notice, this list of conditions and the following disclaimer in the
+   documentation and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE AUTHOR AND CONTRIBUTORS ``AS IS'' AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ARE DISCLAIMED.  IN NO EVENT SHALL THE AUTHOR OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+SUCH DAMAGE.

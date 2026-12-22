@@ -10,7 +10,7 @@ namespace FileFormat.M95;
 
 /// <summary>Sector-indexed Cyberia 2 movies. Coded pictures and palettes remain opaque.</summary>
 /// <remarks>A picture packet is one flags byte, the coded picture and, when the flags say so, the
-/// 768-byte BGR palette that becomes active with it.</remarks>
+/// 768-byte RGB palette that becomes active with it.</remarks>
 [FormatMimeType("video/x-m95")]
 [FormatDetectionPriority(1000)]
 public sealed class M95Container : IVideoContainerReader<M95Container> {
@@ -229,10 +229,10 @@ public sealed class M95Container : IVideoContainerReader<M95Container> {
   public static VideoMetadata Metadata(M95Container container)
     => new() { Streams = Streams(container).Select(s => new MediaStreamMetadata(s.Index, s.Kind, s.Codec)).ToArray() };
 
-  /// <summary>Flag bit of a picture packet's first byte: a 768-byte BGR palette follows the picture.</summary>
+  /// <summary>Flag bit of a picture packet's first byte: a 768-byte RGB palette follows the picture.</summary>
   internal const byte PaletteFlag = 1;
 
-  /// <summary>The 256 BGR triplets that become active on this packet, if any.</summary>
+  /// <summary>The 256 RGB triplets that become active on this packet, if any.</summary>
   public static ReadOnlyMemory<byte> PaletteForPacket(CodedPacket packet) {
     if (packet.StreamIndex != 0)
       return default;

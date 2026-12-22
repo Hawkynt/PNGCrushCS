@@ -19,14 +19,41 @@ offset pairs. Frame numbers are zero-based; one tick is one video frame.
 The index must start at frame zero and increase in both coordinates.
 The audio codebook area, when present, ends at the keyframe table.
 
-The demuxer follows upstream FFmpeg: one opaque MOBI packet per record,
-including any inline audio. It exposes the audio codec (0 none, 1 SX
-codebook, 2 FastAudio, 3 IMA ADPCM, 4 PCM16), channels and sample rate on
-the container. Unknown audio IDs remain opaque. Locating the inline
-audio requires the video decoder's exact consumption; it is not safe to
-guess from the end of the record. Independent audio streams, audio/video
-decoding, and encoding are outside this packet-copy implementation
-(MobiClip video codec tracked by #1325). No audio is discarded from packets.
+The demuxer follows upstream FFmpeg for stream 0: one MOBI packet per
+record, including any inline audio. It exposes the audio codec (0 none,
+1 SX codebook, 2 FastAudio, 3 IMA ADPCM, 4 PCM16), channels and sample
+rate on the container. Unknown audio IDs remain opaque.
+
+When the header names a known audio codec, a second stream (index 1)
+carries the inline audio split out of the records, following mobipeg's
+`libavformat/mods.c` (LGPL-2.1-or-later). Locating the audio requires the
+video decoder's exact consumption: the record is decoded by the Mobiclip
+video decoder and the audio starts at `(bitsConsumed + 15) / 16 * 2`
+bytes (four more on an N3 key frame for the key word, which N2 lacks).
+PCM16 audio needs no decoding: when the record length leaves exactly
+`blocks * channels * 512` bytes, they are taken from the end. Split packets:
+
+- FastAudio (`FAST`, `fastaudio`): one packet per 40-byte-per-channel
+  block, 256 samples each.
+- IMA ADPCM (`INDS`, `adpcm_ima_nds`): one packet per record; on a key
+  frame the per-channel step index and predictor header precedes the
+  128-byte-per-channel blocks of 256 samples.
+- PCM16 (`s16l`): one packet per record, planar blocks of 256 samples
+  per channel turned into interleaved samples.
+- SX (`VXAU`, `vx_audio`): one packet per record, a u32 block count
+  (blocks times channels) and the bitstream; the codebooks from the
+  header's codebook offset travel as codec private data.
+
+Reading stream 0 is unchanged and copies whole records, audio included,
+so packet-copy remux stays lossless. The writer accepts the audio stream
+as a description only: stream-1 packets are refused, because MODS audio
+can only travel inside the stream-0 records.
+
+The FastAudio, IMA ADPCM (DS) and SX decoders live next to the Mobiclip
+video decoder in `Codecs/` (`FastAudioDecoder`, `ModsImaAdpcmDecoder`,
+`SxAudioDecoder`, `MobiclipVideoDecoder`), converted from FFmpeg's
+`libavcodec/fastaudio.c` and `mobiclip.c` and mobipeg's `adpcm.c`
+(ADPCM_IMA_NDS) and `vx_audio.c`, all LGPL-2.1-or-later.
 
 For packet-copy remux, stream ContainerPrivateData holds the original
 eight audio header bytes, u32 length of the bytes between fixed header
@@ -69,16 +96,34 @@ no codebook contents are changed or regenerated.
 
 FFmpeg libavformat/mods.c (LGPL-2.1-or-later) is the upstream packet oracle;
 Gericom/MobiclipDecoder ModsDemuxer documents header fields; the compatible
-mobipeg libavformat/modsenc.c documents canonical writing and the inline
-audio boundary. The mobipeg retail sample corpus contains N2 and N3 files. Header, record
-and index geometry was inspected against all five public sample cuts; their
-video payloads are not redistributed here. Optional external sample tests
-use a user-provided directory. Hardware, decoded pixel and audio comparisons
-remain unverified. Synthetic framing fixtures include arbitrary payloads; a
-separate external oracle fixture uses a legal 16x16 intra picture with one
-macroblock, quantizer 12, zero residual mask (Exp-Golomb 0), and DC
-prediction mode 3 for luma and chroma. In the native YUV420 planes all
-384 samples must equal 128. Its 17 bits are stored MSB-first in 16-bit
-little-endian words, padded to four bytes: `2D 86 00 80`. This is a fixed
-fixture, not a general-purpose Mobiclip encoder. It follows FFmpeg's
-LGPL-2.1-or-later `libavcodec/mobiclip.c` intra syntax.
+mobipeg libavformat/mods.c and modsenc.c (commit e88493f) document the audio
+split and canonical writing. The mobipeg retail sample corpus contains N2
+and N3 files; they are not redistributed here, and the external tests read
+them from `MODS_SAMPLE_DIR` (and mobipeg's reference output from
+`MODS_REF_DIR`).
+
+Verified against that corpus:
+
+- Video: all 226 pictures of the five MODS cuts and the audio-less MOFLEX
+  cut are identical to FFmpeg's `mobiclip` decoder (yuv420p).
+- Audio split: every split packet of the four audio cuts matches mobipeg's
+  reference in payload MD5, timestamp and duration.
+- Decoded audio: IMA ADPCM and SX match mobipeg's per-frame and whole-track
+  MD5s sample for sample.
+- FastAudio: the decoded samples of both cuts are byte-identical to those of
+  FFmpeg n9.1's own `fastaudio` decoder fed the same split packets on
+  x86-64, but not to mobipeg's reference MD5s (mono from frame 35, stereo
+  from frame 0). The decoder is float arithmetic and the reference evidently
+  comes from a build whose float results differ; neither fused
+  multiply-add nor an AArch64 sample conversion reproduces it. The tests pin
+  the FFmpeg-identical digests.
+
+Not verified: PCM16 audio (no retail sample) and hardware playback.
+
+Synthetic framing fixtures include arbitrary payloads; a separate external
+oracle fixture uses a legal 16x16 intra picture with one macroblock,
+quantizer 12, zero residual mask (Exp-Golomb 0), and DC prediction mode 3
+for luma and chroma. In the native YUV420 planes all 384 samples must equal
+128. Its 17 bits are stored MSB-first in 16-bit little-endian words, padded
+to four bytes: `2D 86 00 80`. It follows FFmpeg's LGPL-2.1-or-later
+`libavcodec/mobiclip.c` intra syntax.

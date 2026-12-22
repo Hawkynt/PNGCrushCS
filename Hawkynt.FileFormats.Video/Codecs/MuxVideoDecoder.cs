@@ -7,7 +7,9 @@ using FileFormat.Core;
 namespace FileFormat.Codecs;
 
 /// <summary>Decodes the documented palettised Infogrames MUX modes 0, 1, 2, 3, 4 and 6.</summary>
-/// <remarks>Mode 8 and nonzero output offsets are explicitly unsupported. No external oracle has yet verified this decoder.</remarks>
+/// <remarks>Mode 8 is unsupported. The picture is a persistent canvas that each picture command
+/// paints from its output start to the last pixel, as na_game_tool renders it; that tool agrees
+/// with this decoder on the Chaos Control movies.</remarks>
 public sealed class MuxVideoDecoder : IVideoCodecDecoder<MuxVideoDecoder> {
 
   private const int _MAX_PIXELS = 16_777_216;
@@ -82,10 +84,19 @@ public sealed class MuxVideoDecoder : IVideoCodecDecoder<MuxVideoDecoder> {
     var mode = payload[0];
     if (mode is not (0 or 1 or 2 or 3 or 4 or 6))
       throw new NotSupportedException($"MUX picture coding mode {mode} is not supported.");
-    if (BinaryPrimitives.ReadUInt32LittleEndian(payload[1..]) != 0)
-      throw new NotSupportedException("MUX nonzero picture output start is not supported.");
-
     var pixelCount = this._width * this._height;
+    var start = BinaryPrimitives.ReadUInt32LittleEndian(payload[1..]);
+    if (start > pixelCount)
+      throw new InvalidDataException("MUX picture output start lies outside the picture.");
+    var predicted = (mode & 2) != 0;
+    if (predicted && this._picture == null)
+      throw new InvalidDataException("MUX inter picture has no reference picture.");
+    // An output start at the end of the picture changes nothing.
+    if (start == pixelCount) {
+      this._picture ??= new byte[pixelCount];
+      return;
+    }
+
     var controlLength = BinaryPrimitives.ReadUInt32LittleEndian(payload[5..]);
     var colourLength = BinaryPrimitives.ReadUInt32LittleEndian(payload[9..]);
     if (controlLength > 2L * pixelCount + 4 || colourLength > pixelCount)
@@ -93,28 +104,27 @@ public sealed class MuxVideoDecoder : IVideoCodecDecoder<MuxVideoDecoder> {
     var controls = (int)controlLength;
     var colours = (int)colourLength;
     var input = payload[13..];
-    var predicted = (mode & 2) != 0;
-    if (predicted && this._picture == null)
-      throw new InvalidDataException("MUX inter picture has no reference picture.");
-    var picture = predicted ? (byte[])this._picture!.Clone() : new byte[pixelCount];
+    // The canvas persists: an intra picture paints every pixel from its start on, and pixels
+    // before a nonzero start keep the previous picture.
+    var picture = this._picture != null ? (byte[])this._picture.Clone() : new byte[pixelCount];
 
     switch (mode & ~2) {
       case 0:
         if (input.Length != controls + colours)
           throw new InvalidDataException("MUX uncompressed picture buffers do not match their declared lengths.");
-        _Render(input[..controls], input[controls..], picture, predicted);
+        _Render(input[..controls], input[controls..], picture, (int)start, predicted);
         break;
       case 1:
+        // The control stream is whatever follows the packed colours; the original movies'
+        // declared control length does not describe it, and na_game_tool ignores it too.
         var unpackedColours = new byte[colours];
         var consumed = _ExpandColours(input, unpackedColours);
-        if (input.Length - consumed != controls)
-          throw new InvalidDataException("MUX partial compression control stream has an incorrect length.");
-        _Render(input[consumed..], unpackedColours, picture, predicted);
+        _Render(input[consumed..], unpackedColours, picture, (int)start, predicted);
         break;
       case 4:
         var expanded = new byte[controls + colours];
         _ExpandCombined(input, expanded);
-        _Render(expanded.AsSpan(0, controls), expanded.AsSpan(controls), picture, predicted);
+        _Render(expanded.AsSpan(0, controls), expanded.AsSpan(controls), picture, (int)start, predicted);
         break;
     }
 
@@ -161,33 +171,35 @@ public sealed class MuxVideoDecoder : IVideoCodecDecoder<MuxVideoDecoder> {
     }
   }
 
-  private static void _Render(ReadOnlySpan<byte> control, ReadOnlySpan<byte> colours, Span<byte> picture, bool predicted) {
+  // Paints runs from the output start until the last pixel. An inter skip may be zero or reach
+  // past the end, which ends the picture.
+  private static void _Render(ReadOnlySpan<byte> control, ReadOnlySpan<byte> colours, Span<byte> picture, int start, bool predicted) {
     var source = new _PackedInput(control);
-    var cursor = 0;
+    var cursor = start;
     var colour = 0;
-    while (colour < colours.Length) {
+    while (cursor < picture.Length) {
       // The prefix is determined by the number of consecutive one bits.
       var prefix = 0;
       var limit = predicted ? 5 : 4;
       while (prefix < limit && source.Bit())
         ++prefix;
 
-      var skip = prefix == 5;
+      if (prefix == 5) {
+        cursor += source.Byte();
+        continue;
+      }
       var length = prefix switch {
         0 => 1,
         1 => _LongRun(ref source),
-        5 => source.Byte(),
         _ => prefix,
       };
-      if (length == 0 || length > picture.Length - cursor)
+      if (length > picture.Length - cursor)
         throw new InvalidDataException("MUX picture run reaches outside the picture.");
-      if (!skip)
-        picture.Slice(cursor, length).Fill(colours[colour++]);
+      if (colour >= colours.Length)
+        throw new InvalidDataException("MUX picture runs out of colours.");
+      picture.Slice(cursor, length).Fill(colours[colour++]);
       cursor += length;
     }
-
-    if (!predicted && cursor != picture.Length)
-      throw new InvalidDataException("MUX intra picture does not fill the canvas.");
   }
 
   private static int _LongRun(ref _PackedInput source) {

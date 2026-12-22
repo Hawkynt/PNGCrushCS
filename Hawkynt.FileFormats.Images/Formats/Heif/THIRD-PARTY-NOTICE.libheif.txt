@@ -1,0 +1,21 @@
+HeifUncompressedCodec.cs in this folder was converted from libheif,
+https://github.com/strukturag/libheif, revision 12a259a5882dd99d45ec5fc77e296a3b620d1e2e:
+
+  - libheif/codecs/uncompressed/unc_codec.cc, unc_boxes.cc and the unc_decoder_*.cc files
+    (the uncC/cmpd/cmpC/icef box layouts, the tile data sizes of each interleave mode, the
+    bit-cursor and alignment rules, and the profile table of uncC version 1);
+  - libheif/codecs/uncompressed/unc_decoder_legacybase.cc and unc_decoder_*_interleave.cc
+    (sample reading per interleave mode, pixel/row/tile padding).
+
+Copyright (c) 2023-2026 Dirk Farin, Brad Hards and the libheif contributors.
+
+libheif is free software: you can redistribute it and/or modify it under the terms of the GNU
+Lesser General Public License as published by the Free Software Foundation, either version 3 of
+the License, or (at your option) any later version. libheif is distributed in the hope that it
+will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License for more details:
+https://www.gnu.org/licenses/lgpl-3.0.html
+
+The test fixtures uncompressed_*.heif and rgb_generic_compressed_*.heif under
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/Heif/Fixtures are copied unchanged from
+libheif's tests/data at the same revision.

@@ -16,7 +16,8 @@ namespace Crush.Viewer;
 /// <para>
 /// The common decoder outputs — 24-bit RGB from JPEG, 32-bit BGRA and RGBA — are read in place.
 /// Anything else is normalised by <see cref="RawImage.ToBgra32"/> first, which for a big picture is a
-/// full-size copy; the direct paths exist because that copy used to cost more than the reduction.
+/// full-size copy — except a large palette picture, expanded a row at a time; the direct paths exist
+/// because that copy used to cost more than the reduction.
 /// The source rows an output row covers are summed a vector at a time into one row of sums, which
 /// is then summed across per output pixel; the source is read once, in order.
 /// </para>
@@ -25,11 +26,11 @@ internal static class PixelScaler {
 
   /// <summary>Reduces (or, for a smaller source, enlarges by repetition) a picture to the given size.</summary>
   internal static int[] BoxArgb(RawImage source, int width, int height) {
-    var (pixels, stride, layout) = source.Format switch {
-      PixelFormat.Rgb24 => (source.PixelData, source.Width * 3, _Layout.Rgb),
-      PixelFormat.Bgra32 => (source.PixelData, source.Width * 4, _Layout.Bgra),
-      PixelFormat.Rgba32 => (source.PixelData, source.Width * 4, _Layout.Rgba),
-      _ => (source.ToBgra32(), source.Width * 4, _Layout.Bgra),
+    var (sourceRows, layout) = source.Format switch {
+      PixelFormat.Rgb24 => (_RowSource.InPlace(source.PixelData, source.Width * 3), _Layout.Rgb),
+      PixelFormat.Bgra32 => (_RowSource.InPlace(source.PixelData, source.Width * 4), _Layout.Bgra),
+      PixelFormat.Rgba32 => (_RowSource.InPlace(source.PixelData, source.Width * 4), _Layout.Rgba),
+      _ => (_RowSource.Converted(source), _Layout.Bgra),
     };
 
     var result = new int[width * height];
@@ -56,7 +57,7 @@ internal static class PixelScaler {
       for (var y = 0; y < height; ++y) {
         var top = (int)((long)y * sourceHeight / height);
         var bottom = Math.Max(top + 1, (int)((long)(y + 1) * sourceHeight / height));
-        _SumRows(pixels, stride, rowBytes, top, bottom, sums.AsSpan(0, rowBytes), partial.AsSpan(0, rowBytes));
+        _SumRows(sourceRows, rowBytes, top, bottom, sums.AsSpan(0, rowBytes), partial.AsSpan(0, rowBytes));
 
         var rows = bottom - top;
         var output = result.AsSpan(y * width, width);
@@ -111,13 +112,13 @@ internal static class PixelScaler {
   /// Bytes are widened to 16 bits and added a vector at a time; 16 bits hold 257 rows of 255 without
   /// overflowing, so every 256 rows the 16-bit sums are carried into the 32-bit ones.
   /// </remarks>
-  private static void _SumRows(byte[] pixels, int stride, int rowBytes, int top, int bottom, Span<uint> sums, Span<ushort> partial) {
+  private static void _SumRows(_RowSource rows, int rowBytes, int top, int bottom, Span<uint> sums, Span<ushort> partial) {
     sums.Clear();
     for (var block = top; block < bottom; block += 256) {
       var blockEnd = Math.Min(bottom, block + 256);
       partial.Clear();
       for (var sy = block; sy < blockEnd; ++sy)
-        _AddRow(pixels.AsSpan(sy * stride, rowBytes), partial);
+        _AddRow(rows.Row(sy)[..rowBytes], partial);
 
       _Carry(partial, sums);
     }
@@ -157,6 +158,91 @@ internal static class PixelScaler {
 
     for (; i < partial.Length; ++i)
       sums[i] += partial[i];
+  }
+
+  /// <summary>The source rows <see cref="BoxArgb"/> reads, in order, top to bottom.</summary>
+  /// <remarks>
+  /// The three layouts the scaler reads directly are handed out in place. A large palette picture —
+  /// a bilevel page of a gigapixel, as a damaged JBIG2 or fax header can state — is expanded to BGRA
+  /// one row at a time into a single reused row, so its reduction never holds four bytes per pixel of
+  /// it; the expansion follows <see cref="PixelConverter"/>'s rules exactly. Anything else is
+  /// converted whole by <see cref="RawImage.ToBgra32"/>.
+  /// </remarks>
+  private sealed class _RowSource {
+
+    /// <summary>Converted bytes above which a palette picture is expanded row by row rather than whole.</summary>
+    private const long _WHOLE_LIMIT = 64L << 20;
+
+    private readonly byte[] _pixels;
+    private readonly int _stride;
+    private readonly RawImage? _indexed;
+    private readonly int _bits;
+
+    private _RowSource(byte[] pixels, int stride) {
+      this._pixels = pixels;
+      this._stride = stride;
+    }
+
+    private _RowSource(RawImage indexed, int bits) {
+      this._indexed = indexed;
+      this._bits = bits;
+      this._stride = indexed.Width * 4;
+      this._pixels = new byte[this._stride];
+    }
+
+    internal static _RowSource InPlace(byte[] pixels, int stride) => new(pixels, stride);
+
+    internal static _RowSource Converted(RawImage source) {
+      var bits = source.Format switch {
+        PixelFormat.Indexed1 => 1,
+        PixelFormat.Indexed4 => 4,
+        PixelFormat.Indexed8 => 8,
+        _ => 0,
+      };
+
+      if (bits != 0 && source.Palette != null && (long)source.Width * source.Height * 4 > _WHOLE_LIMIT)
+        return new(source, bits);
+
+      return new(source.ToBgra32(), source.Width * 4);
+    }
+
+    /// <summary>Row <paramref name="y"/>, in the layout <see cref="BoxArgb"/> was told.</summary>
+    internal ReadOnlySpan<byte> Row(int y) {
+      if (this._indexed is not { } source)
+        return this._pixels.AsSpan(y * this._stride, this._stride);
+
+      // The same lookup as PixelConverter's IndexedToBgra, Indexed4ToBgra and Indexed1ToBgra: indices
+      // packed across the whole picture, most significant first; an index past the palette takes its
+      // last entry; pixels past the data, and every pixel of an empty palette, stay transparent black.
+      var row = this._pixels;
+      Array.Clear(row);
+      var palette = source.Palette!;
+      var maxIndex = palette.Length / 3 - 1;
+      if (maxIndex < 0)
+        return row;
+
+      var data = source.PixelData;
+      var alpha = source.AlphaTable;
+      var bits = this._bits;
+      var mask = (1 << bits) - 1;
+      var first = (long)y * source.Width;
+      for (var x = 0; x < source.Width; ++x) {
+        var bit = (first + x) * bits;
+        var at = bit >> 3;
+        if (at >= data.LongLength)
+          break;
+
+        var index = Math.Min(data[at] >> (8 - bits - (int)(bit & 7)) & mask, maxIndex);
+        var entry = index * 3;
+        var o = x * 4;
+        row[o] = palette[entry + 2];
+        row[o + 1] = palette[entry + 1];
+        row[o + 2] = palette[entry];
+        row[o + 3] = alpha != null && index < alpha.Length ? alpha[index] : (byte)255;
+      }
+
+      return row;
+    }
   }
 
   /// <summary>Cuts the middle out of a picture so it has the given width-to-height ratio.</summary>

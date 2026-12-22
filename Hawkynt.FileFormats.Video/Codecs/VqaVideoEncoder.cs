@@ -3,7 +3,6 @@ using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using FileFormat.Codecs.Vqa;
 using FileFormat.Core;
 
 namespace FileFormat.Codecs;
@@ -245,7 +244,7 @@ public sealed class VqaVideoEncoder : IVideoCodecEncoder<VqaVideoEncoder> {
     using var output = new MemoryStream();
     _WriteChunk(output, "CBF0", codebook.ToArray());
     _WriteChunk(output, "CPL0", palette);
-    _WriteChunk(output, "VPTZ", VqaFormat80.CompressLiterals(table));
+    _WriteChunk(output, "VPTZ", WestwoodLcw.CompressLiterals(table));
     return (output.ToArray(), true);
   }
 

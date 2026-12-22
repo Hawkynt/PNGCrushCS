@@ -62,6 +62,28 @@ public sealed class Ipj2VideoCodecTests {
   }
 
   [Test]
+  public void VendorEncodedPacketMatchesIndependentDecoders() {
+    // Captured vector: jp2avi.dll (Image Power JPEG2000 Codec, MD5 d860a11766da0d0ea064672c6833768b) run under Wine
+    // compressed a synthetic 32x16 RGB ramp (R = 8x, G = 16y, B = (7x + 11y) mod 256) to this lossy 5/3 packet. The hash
+    // is the top-down RGB picture FFmpeg n9.1 and OpenJPEG both decode from it. The vendor's own decoder rounds the
+    // truncated coefficients differently and lands up to 6 levels away on 539 of the 1536 samples.
+    var bytes = Convert.FromHexString(
+      "FF4FFF51002F0000000000200000001000000000000000000000002000000010"
+      + "00000000000000000003070101070101070101FF52000C000000010104040400"
+      + "01FF5C00100058585858585858585858585858FF90000A0000000000000001FF"
+      + "93C7DA0607170FC7DA060B47B4C7DA0609F6B7C1F2028FA80A1F38300B8F0171"
+      + "0BFF7FA3EA039F68180BDAF30C0053C7D4053ED0300B91091D67C1C1C3E40B0C"
+      + "30159B7B0B2AA7980B147B8893EA07147B8837776F7FC3E00E3E708015867F0C"
+      + "19BBD5A1D221F09029C98F88614CAE6B2D2B0C2FC70B401F00A1F00A00D4A0FF"
+      + "7F00CF90A060A406F6142B9E6AB908F90273D84C01CB675F2F00FFD9");
+    var decoder = Ipj2VideoDecoder.Create(_Stream(32, 16));
+    Assert.That(decoder.TryDecode(new CodedPacket(0, bytes), out var frame), Is.True);
+    Assert.That((frame.Width, frame.Height, frame.Format), Is.EqualTo((32, 16, PixelFormat.Rgb24)));
+    Assert.That(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(frame.PixelData)),
+      Is.EqualTo("35ef1da01fd47dec768333d189b4ca62eac2ddea0a02fb98f5f26d879c47cc07"));
+  }
+
+  [Test]
   public void BoxedImageAndEmptyPacket() {
     var image = new Jpeg2000File { Width = 1, Height = 1, ComponentCount = 1, BitsPerComponent = 8, PixelData = [127] };
     var decoder = Ipj2VideoDecoder.Create(_Stream(1, 1));

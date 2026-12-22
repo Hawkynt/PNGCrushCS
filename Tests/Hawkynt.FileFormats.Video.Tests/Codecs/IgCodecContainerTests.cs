@@ -14,7 +14,7 @@ namespace Hawkynt.FileFormats.Video.Tests;
 [TestFixture]
 public sealed class IgCodecContainerTests {
 
-  // These are opaque container payloads, not samples of the proprietary bitstream.
+  // These are opaque container payloads, not IgCodec pictures; only the container handling is tested here.
   private static byte[][] _Packets() => [[0x83, 0x09, 0xE2], [0x04, 0xC1, 0x56, 0xFF]];
 
   [TestCase("IGC1")]
@@ -50,7 +50,7 @@ public sealed class IgCodecContainerTests {
       Assert.That(VideoFormatRegistry.ReadPackets(mkv).Select(p => p.Data.ToArray()), Is.EqualTo(payloads));
     });
 
-    _AssertUnsupported(remuxed, fourCC);
+    _AssertSupported(remuxed);
   }
 
   [TestCase("IGC1")]
@@ -82,18 +82,20 @@ public sealed class IgCodecContainerTests {
       Assert.That(packets.Select(p => p.IsKeyFrame), Is.EqualTo(new[] { true, false }));
     });
 
-    _AssertUnsupported(stream, fourCC);
+    _AssertSupported(stream);
   }
 
-  [TestCase("IGC1")]
-  [TestCase("IGC2")]
-  [TestCase("IGC3")]
-  [TestCase("IGC4")]
   [TestCase("IGC5")]
+  [TestCase("IGC0")]
   [Category("Unit")]
-  public void Avi_UnsupportedPixelCodingIsRefusedByTag(string fourCC) {
+  public void Avi_UnknownVariantIsRefusedByTag(string fourCC) {
     var file = AviTestContainer.Build(fourCC, 9, 7, 24, _Packets());
     _AssertUnsupported(AviContainer.Streams(AviReader.FromBytes(file)).Single(), fourCC);
+  }
+
+  private static void _AssertSupported(MediaStreamInfo stream) {
+    Assert.That(VideoFormatRegistry.CanDecode(stream), Is.True);
+    Assert.That(VideoFormatRegistry.CanEncode(stream), Is.True);
   }
 
   private static void _AssertUnsupported(MediaStreamInfo stream, string fourCC) {

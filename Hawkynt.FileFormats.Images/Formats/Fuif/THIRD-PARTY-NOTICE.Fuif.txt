@@ -1,0 +1,38 @@
+The FUIF codec in this folder (FuifReader.cs, FuifWriter.cs, FuifFile.cs and Codec/*.cs) is a C#
+conversion of parts of the FUIF reference implementation, https://github.com/cloudinary/fuif,
+commit 49ff10b50431ddbcaa70308e779c21ad0ea3a6f4:
+
+  maniac/rac.h, rac_enc.h           24-bit range coder               -> Codec/FuifRangeCoder.cs
+  maniac/chance.cpp, chance.h       chance adaptation table          -> Codec/FuifSymbolCoder.cs
+  maniac/symbol.h, symbol_enc.h     integer coding                   -> Codec/FuifSymbolCoder.cs
+  maniac/compound.h, compound_enc.h context trees                    -> Codec/FuifManiac.cs
+  encoding/context_predict.h        properties and predictors        -> Codec/FuifManiac.cs
+  encoding/encoding.cpp             file and channel-group layout    -> Codec/FuifDecoder.cs, FuifEncoder.cs
+  image/image.h, image.cpp          channels and images              -> Codec/FuifImage.cs
+  transform/ycbcr.h, ycocg.h, subsample.h, quantize.h, palette.h, squeeze.h, permute.h,
+  approximate.h, 2dmatch.h          transforms                       -> Codec/FuifTransforms.cs
+
+Parts of maniac/ are, as their headers say, Copyright 2010-2016 Jon Sneyers & Pieter Wuille.
+The repository's licence:
+
+MIT License
+
+Copyright (c) 2019 Cloudinary
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

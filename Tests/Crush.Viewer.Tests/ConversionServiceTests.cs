@@ -360,6 +360,33 @@ public sealed class ConversionServiceTests {
     Assert.That(png.ToRgb24(), Is.EqualTo(developed.ToRgb24()));
   }
 
+  [Test]
+  public void ConvertBatch_CasioBayCaptureToPng_DevelopsTheActiveSensorArea() {
+    using var scratch = new ScratchFolder("batch-bay");
+    var source = scratch.Sub("in");
+    var destination = scratch.Sub("out");
+
+    // QV-2000UX: one byte per photosite, with the top two and bottom one rows masked.
+    var data = new byte[1976352];
+    for (var y = 0; y < 1211; ++y)
+      for (var x = 0; x < 1632; ++x)
+        data[y * 1632 + x] = (byte)(18 + (x + y) % 200);
+    var bay = new FileInfo(Path.Combine(source.FullName, "capture.bay"));
+    File.WriteAllBytes(bay.FullName, data);
+
+    var folder = new FolderModel();
+    folder.Open(source);
+    Assert.That(folder.Files.Select(f => f.Name), Does.Contain("capture.bay"));
+    Assert.That(FormatRegistry.SupportedWriteFormats.Select(e => e.Format), Does.Not.Contain(ImageFormat.CasioBay));
+
+    var expected = FileFormat.CasioBay.CasioBayFile.ToRawImage(FileFormat.CasioBay.CasioBayFile.FromSpan(data));
+    var results = ConversionService.ConvertBatch([bay], FormatRegistry.GetEntry(ImageFormat.Png)!, destination, overwrite: true);
+    Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+    var converted = FormatRegistry.Read(destination.GetFiles("*.png").Single())!;
+    Assert.That((converted.Width, converted.Height), Is.EqualTo((1632, 1208)));
+    Assert.That(converted.ToRgb24(), Is.EqualTo(expected.ToRgb24()));
+  }
+
   [TestCase(0, 1, ".png", "picture.01.png")]
   [TestCase(9, 10, ".png", "picture.10.png")]
   [TestCase(0, 100, ".bmp", "picture.001.bmp")]
@@ -371,4 +398,33 @@ public sealed class ConversionServiceTests {
 
     Assert.That(file.Name, Is.EqualTo(expected));
   }
+
+  [TestCase(ImageFormat.Png, ".png")]
+  [TestCase(ImageFormat.Tiff, ".tiff")]
+  [TestCase(ImageFormat.Jpeg, ".jpg")]
+  public void Convert_QuickTakeSensorToOrdinaryImage(ImageFormat targetFormat, string extension) {
+    using var scratch = new ScratchFolder("quicktake-conversion");
+    const int width = 320, height = 240, offset = 736;
+    var bytes = new byte[offset + width * height * 3 / 8];
+    "qktk"u8.CopyTo(bytes);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(bytes.AsSpan(544), height);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(bytes.AsSpan(546), width);
+    bytes.AsSpan(offset).Fill(0xff);
+    var source = new FileInfo(Path.Combine(scratch.Directory.FullName, "photo.qtk"));
+    File.WriteAllBytes(source.FullName, bytes);
+
+    Assert.That(FormatRegistry.DetectFromFile(source), Is.EqualTo(ImageFormat.QuickTake));
+    var expected = FormatRegistry.Read(source);
+    Assert.That(expected, Is.Not.Null);
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "photo" + extension));
+    var result = ConversionService.Convert(source, FormatRegistry.GetEntry(targetFormat)!, target, overwrite: true);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    target.Refresh();
+    var actual = FormatRegistry.Read(target);
+    Assert.That(actual, Is.Not.Null);
+    Assert.That((actual!.Width, actual.Height), Is.EqualTo((width, height)));
+    if (targetFormat != ImageFormat.Jpeg)
+      Assert.That(actual.ToRgb24(), Is.EqualTo(expected!.ToRgb24()));
+  }
+
 }

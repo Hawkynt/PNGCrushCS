@@ -127,10 +127,11 @@ internal sealed class VideoDocument {
       // AMF palette records, ILDA palette sections, Infogrames MUX non-picture commands, HNM4
       // palette-only packets (its reader validates the declared picture count during the complete
       // packet walk above), and Noctropolis VID palette packets (its declared picture count is
-      // validated during demux). JAM palette and control packets carry no timestamps.
+      // validated during demux). JAM palette and control packets and LZANIM palette records carry
+      // no timestamps.
       document.FrameCount = Math.Max(1, format switch {
         VideoFormat.Amf or VideoFormat.Ilda or VideoFormat.Mux => document._packets.Count(static p => p.Duration == 1),
-        VideoFormat.Jam => document._packets.Count(static p => p.PresentationTimestamp.HasValue),
+        VideoFormat.Jam or VideoFormat.Lza => document._packets.Count(static p => p.PresentationTimestamp.HasValue),
         VideoFormat.Hnm4 => (int)video.DeclaredFrameCount.GetValueOrDefault(),
         VideoFormat.NoctropolisVid when video.DeclaredFrameCount is >= 0 and <= int.MaxValue => (int)video.DeclaredFrameCount.Value,
         _ => document._packets.Count,
@@ -364,6 +365,7 @@ internal static class VideoService {
     var effective = document.EffectiveFrameRate;
     var nativeSource = BethesdaVidVideoDecoder.Accepts(source);
     var cdgTarget = container == VideoFormat.Cdg && codec.EqualsIgnoringCase(FileFormat.Codecs.CdgVideoEncoder.Codec);
+    var siffRgbTarget = container == VideoFormat.Siff && codec.EqualsIgnoringCase(BeamVbVideoEncoder.Codec);
     var requested = reencodeCaimans22 ? source : new MediaStreamInfo {
       Index = cdgTarget ? 0 : source.Index,
       Kind = MediaStreamKind.Video,
@@ -371,7 +373,7 @@ internal static class VideoService {
       Handler = codec,
       Width = source.Width,
       Height = source.Height,
-      BitsPerPixel = retainMosaic && source.Codec == CodecTag.FromCharacters("LJ92")
+      BitsPerPixel = siffRgbTarget ? 16 : retainMosaic && source.Codec == CodecTag.FromCharacters("LJ92")
         ? source.BitsPerPixel : 0,
       // Encoders count pictures, so the export clock is one tick per picture wherever the source
       // clock is not already that: MotionCam's nanosecond clock and native VID delay ticks.
@@ -380,7 +382,7 @@ internal static class VideoService {
         : codec.EqualsIgnoringCase(FileFormat.Codecs.CdgVideoEncoder.Codec) && source.FrameRate.IsKnown
           ? new Rational(source.FrameRate.Denominator, source.FrameRate.Numerator)
         : unclocked ? new Rational(1, VideoDocument.DefaultFramesPerSecond) : source.TimeBase,
-      FrameRate = isMcraw ? rate : nativeSource ? effective
+      FrameRate = siffRgbTarget && effective.IsKnown ? effective : isMcraw ? rate : nativeSource ? effective
         : unclocked ? new Rational(VideoDocument.DefaultFramesPerSecond, 1) : source.FrameRate,
       DeclaredFrameCount = source.DeclaredFrameCount,
       Language = source.Language,

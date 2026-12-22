@@ -56,6 +56,10 @@ public sealed class MsnwcTcpOracleTests {
       });
 
       var expected = document.RootElement.GetProperty("packets").EnumerateArray().ToArray();
+      // A capture cut off inside its last record: ffprobe hands out the partial payload flagged
+      // corrupt, while the reader omits an incomplete tail rather than publishing it.
+      if (expected.Length != 0 && expected[^1].GetProperty("flags").GetString()!.Contains('C'))
+        expected = expected[..^1];
       Assert.That(packets.Length, Is.EqualTo(expected.Length), file);
       for (var i = 0; i < packets.Length; ++i) {
         var packet = packets[i];

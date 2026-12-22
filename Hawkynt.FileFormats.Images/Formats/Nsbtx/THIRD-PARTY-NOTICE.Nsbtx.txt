@@ -1,0 +1,27 @@
+Parts of the NSBTX support in Formats/Nsbtx are converted into C# from apicula by scurest
+(https://github.com/scurest/apicula, commit 3d4e91e14045392a49c89e86dab8cb936225588c), licensed under the Zero-Clause BSD licence below. The converted
+parts are changed from the originals: they are rewritten, validate their input, and are joined by
+a writer that apicula does not have.
+
+  src/nitro/tex.rs              the TEX0 header fields and texture/palette dictionary reading
+  src/nitro/info_block.rs       the info block (dictionary) layout
+  src/nds/texture_params.rs     the texture parameter bit fields
+  src/nds/texture_formats.rs    the format table and texel sizes
+  src/nds/decode_texture.rs     the decoders for all seven formats, including the 4x4 compressed
+                                blend modes (NsbtxFile.cs)
+  src/convert/image_namer.rs    pairing textures with palettes by name (FindPalette)
+
+apicula licence (0BSD):
+
+Copyright (C) 2019
+
+Permission to use, copy, modify, and/or distribute this software for any purpose
+with or without fee is hereby granted.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
+OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
+TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
+THIS SOFTWARE.
