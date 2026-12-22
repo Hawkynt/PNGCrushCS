@@ -2,12 +2,12 @@
 
 Snapshot at commit `6e447eafede136655e851a97daf44c2e5c7dc880`. A probe against
 the compiled registries counted 987 image readers, 263 video decoders and 189
-container demuxers. The lists below account for subsequent GTX, ILDA and NXV
+container demuxers. The lists below account for subsequent GTX, ILDA, NCER and NXV
 registrations. Image and container comparisons use `SupportsWrite` and
 `WritableFormats`. The codec comparison also checks tags and mode constraints
 where decoder and encoder names differ.
 
-## Image readers without writers (9)
+## Image readers without writers (8)
 
 | Registry key | Input needed for equivalent writing |
 | --- | --- |
@@ -17,7 +17,6 @@ where decoder and encoder names differ.
 | `Ipg` | A collection of source tiles and their file types |
 | `Lytro` | Light-field planes and capture calibration |
 | `MrSid` | The raster and the applicable MrSID generation |
-| `Ncer` | Cell layout and associated tile and palette resources |
 | `QuickTake` | Apple QuickTake sensor data and model-specific coding |
 | `Source2Texture` | Source 2 texture resource and its mip levels |
 
@@ -68,10 +67,11 @@ where decoder and encoder names differ.
   repack exactly. The original converters identify 3.0.2 and 4.0.0.
   Those picture layouts and fresh 3.0.x and 4.0.0 files remain open.
   [NXV specification](../Hawkynt.FileFormats.Video/Formats/Nxv/FORMAT.md).
-- **NCER.** NitroPaint's cell editor supports editing and saving Nintendo DS
-  cell banks alongside the tile and palette resources. Its mapping-mode and OBJ
-  controls can produce vectors for cell placement and hardware sprite size.
-  [NitroPaint cell editor](https://github.com/Garhoogin/NitroPaint#cell-editor).
+- **NCER.** The writer builds cell banks in all five mapping modes and writes
+  the NCGR and NCLR companions for raster input. Fifteen nitrogfx vectors and
+  92 real cell banks serialize byte for byte. NitroPaint renders authored
+  4-bit and 8-bit sets to the expected pixels.
+  [NCER specification](../Hawkynt.FileFormats.Images/Formats/Nitro2D/SPEC.md).
 - **Source 2 textures.** Valve's Workshop Tools can compile `.vtex` source to
   `.vtex_c` with chosen compression. The compiler provides a path to actual
   engine-compatible output when the source texture and resource settings are

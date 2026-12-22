@@ -30122,7 +30122,7 @@ Implements `IEquatable<NitfFile>`, `IImageFormatMetadata<NitfFile>`, `IImageForm
 
 ### Namespace `FileFormat.Nitro2D`
 
-[`NcerCell`](#ncercell) · [`NcerFile`](#ncerfile) · [`NcerObj`](#ncerobj) · [`NcerReader`](#ncerreader) · [`NcgrFile`](#ncgrfile) · [`NcgrReader`](#ncgrreader) · [`NcgrWriter`](#ncgrwriter) · [`NclrFile`](#nclrfile) · [`NclrReader`](#nclrreader) · [`NclrWriter`](#nclrwriter) · [`NscrFile`](#nscrfile) · [`NscrReader`](#nscrreader) · [`NscrWriter`](#nscrwriter)
+[`NcerCell`](#ncercell) · [`NcerCompression`](#ncercompression) · [`NcerFile`](#ncerfile) · [`NcerObj`](#ncerobj) · [`NcerReader`](#ncerreader) · [`NcerVramTransfer`](#ncervramtransfer) · [`NcerVramTransferEntry`](#ncervramtransferentry) · [`NcerWriter`](#ncerwriter) · [`NcgrFile`](#ncgrfile) · [`NcgrReader`](#ncgrreader) · [`NcgrWriter`](#ncgrwriter) · [`NclrFile`](#nclrfile) · [`NclrReader`](#nclrreader) · [`NclrWriter`](#nclrwriter) · [`NscrFile`](#nscrfile) · [`NscrReader`](#nscrreader) · [`NscrWriter`](#nscrwriter)
 
 #### `NcerCell`
 
@@ -30136,9 +30136,17 @@ Implements `IEquatable<NcerCell>`.
 | `CharacterBase` | `int CharacterBase { get; init; }` |  |
 | `Objs` | `IReadOnlyList<NcerObj> Objs { get; init; }` |  |
 
+#### `NcerCompression`
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `None` | `0` |  |
+| `Lz10` | `16` |  |
+| `Lz11` | `17` |  |
+
 #### `NcerFile`
 
-Implements `IEquatable<NcerFile>`, `IImageFormatMetadata<NcerFile>`, `IImageFormatReader<NcerFile>`, `IImageToRawImage<NcerFile>`, `IMultiImageFileFormat<NcerFile>`.
+Implements `IEquatable<NcerFile>`, `IImageFormatMetadata<NcerFile>`, `IImageFormatReader<NcerFile>`, `IImageFormatWriter<NcerFile>`, `IImageFromRawImage<NcerFile>`, `IImageToRawImage<NcerFile>`, `IMultiImageFileFormat<NcerFile>`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
@@ -30147,10 +30155,22 @@ Implements `IEquatable<NcerFile>`, `IImageFormatMetadata<NcerFile>`, `IImageForm
 | `BankAttributes` | `ushort BankAttributes { get; init; }` |  |
 | `Cells` | `IReadOnlyList<NcerCell> Cells { get; init; }` |  |
 | `Character` | `NcgrFile Character { get; init; }` |  |
+| `Compression` | `NcerCompression Compression { get; init; }` |  |
+| `HasLabelSection` | `bool HasLabelSection { get; init; }` |  |
 | `Labels` | `IReadOnlyList<string> Labels { get; init; }` |  |
+| `LegacySectionLengths` | `bool LegacySectionLengths { get; init; }` |  |
 | `MappingMode` | `int MappingMode { get; init; }` |  |
+| `PadCellBank` | `bool PadCellBank { get; init; }` |  |
+| `PadLabelSection` | `bool PadLabelSection { get; init; }` |  |
 | `Palette` | `NclrFile Palette { get; init; }` |  |
+| `RuntimeStringBank` | `byte[] RuntimeStringBank { get; init; }` |  |
+| `UnknownCellExtension` | `byte[] UnknownCellExtension { get; init; }` |  |
+| `UseNullTransferSentinel` | `bool UseNullTransferSentinel { get; init; }` |  |
+| `UserAttributes` | `IReadOnlyList<IReadOnlyList<uint>> UserAttributes { get; init; }` |  |
+| `UserExtension` | `byte[] UserExtension { get; init; }` |  |
 | `Version` | `ushort Version { get; init; }` |  |
+| `VramTransfer` | `NcerVramTransfer VramTransfer { get; init; }` |  |
+| `FromRawImage` | `static NcerFile FromRawImage(RawImage image)` |  |
 | `ImageCount` | `static int ImageCount(NcerFile file)` |  |
 | `ToRawImage` | `static RawImage ToRawImage(NcerFile file)` |  |
 | `ToRawImage` | `static RawImage ToRawImage(NcerFile file, int index)` |  |
@@ -30183,6 +30203,33 @@ Implements `IEquatable<NcerObj>`.
 | --- | --- | --- |
 | `FromFile` | `static NcerFile FromFile(FileInfo file)` |  |
 | `FromSpan` | `static NcerFile FromSpan(ReadOnlySpan<byte> data)` |  |
+
+#### `NcerVramTransfer`
+
+Implements `IEquatable<NcerVramTransfer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `NcerVramTransfer` | `NcerVramTransfer(uint MaximumSize, IReadOnlyList<NcerVramTransferEntry> Entries)` |  |
+| `Entries` | `IReadOnlyList<NcerVramTransferEntry> Entries { get; init; }` |  |
+| `MaximumSize` | `uint MaximumSize { get; init; }` |  |
+
+#### `NcerVramTransferEntry`
+
+Implements `IEquatable<NcerVramTransferEntry>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `NcerVramTransferEntry` | `NcerVramTransferEntry(uint SourceOffset, uint Size)` |  |
+| `Size` | `uint Size { get; init; }` |  |
+| `SourceOffset` | `uint SourceOffset { get; init; }` |  |
+
+#### `NcerWriter`
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ToBytes` | `static byte[] ToBytes(NcerFile file)` |  |
+| `WriteCompanions` | `static void WriteCompanions(NcerFile file, FileInfo target)` |  |
 
 #### `NcgrFile`
 
