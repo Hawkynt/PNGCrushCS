@@ -80,8 +80,11 @@ public sealed class GprTests {
   [Category("Unit")]
   public void GivenInvalidChannelCount_WhenDecoded_ThenRefused() {
     var tile = _FlatTile();
-    // Tag 12 is the second header pair after width and height.
-    BinaryPrimitives.WriteUInt16BigEndian(tile.AsSpan(4 + 2 * 4 + 2), 3);
+    // The channel count (tag 12) is one of the four-byte header pairs after the "VC-5" marker.
+    var at = 4;
+    while (BinaryPrimitives.ReadInt16BigEndian(tile.AsSpan(at)) != 12)
+      at += 4;
+    BinaryPrimitives.WriteUInt16BigEndian(tile.AsSpan(at + 2), 3);
     Assert.Throws<InvalidDataException>(() => GprVc5.Decode(tile, 48, 48, 4095, [0, 1, 1, 2]));
   }
 
