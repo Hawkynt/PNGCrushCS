@@ -176,7 +176,7 @@ public sealed class CriFile : IImageFormatReader<CriFile>, IImageToRawImage<CriF
 
     var payload = new byte[count * 2];
     for (var i = 0; i < count; ++i)
-      BinaryPrimitives.WriteUInt16BigEndian(payload.AsSpan(i * 2), file.SensorSamples[i]);
+      BinaryPrimitives.WriteUInt16LittleEndian(payload.AsSpan(i * 2), file.SensorSamples[i]);
     Tag(103, payload);
     return stream.ToArray();
   }
@@ -341,7 +341,7 @@ public sealed class CriFile : IImageFormatReader<CriFile>, IImageToRawImage<CriF
       for (var i = 0; i < count; ++i) {
         uint sample = 0;
         for (var bit = 0; bit < depth; ++bit, ++bitPosition)
-          sample = (sample << 1) | (uint)((payload[(int)(bitPosition >> 3)] >> (7 - (int)(bitPosition & 7))) & 1);
+          sample |= (uint)((payload[(int)(bitPosition >> 3)] >> (int)(bitPosition & 7)) & 1) << bit;
         pixels[i] = (ushort)(sample << (16 - depth));
       }
     }

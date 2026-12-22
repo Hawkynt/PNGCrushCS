@@ -15,7 +15,8 @@ public sealed class CriTests {
   [TestCase(78, RawCfaPattern.Rggb)]
   [TestCase(79, RawCfaPattern.Grbg)]
   public void GivenPacked12BitOddWidth_WhenRead_ThenExactMosaicAndInfo(int model, RawCfaPattern phase) {
-    var bytes = _Frame(3, 1, model, [0x12, 0x3A, 0xBC, 0x45, 0x60]);
+    // Least-significant bit first: 0x123, 0xABC and 0x456 in 36 bits.
+    var bytes = _Frame(3, 1, model, [0x23, 0xC1, 0xAB, 0x56, 0x04]);
     var file = FormatIO.Read<CriFile>(bytes);
     Assert.Multiple(() => {
       Assert.That(file.SensorSamples, Is.EqualTo(new ushort[] { 0x1230, 0xABC0, 0x4560 }));
@@ -58,8 +59,8 @@ public sealed class CriTests {
   }
 
   [Test]
-  public void Given16BitUncompressed_WhenRead_ThenBigEndianWireSamplesAreLittleEndianInMemory() {
-    var file = CriFile.FromSpan(_Frame(2, 1, 91, [0x12, 0x34, 0xAB, 0xCD]));
+  public void Given16BitUncompressed_WhenRead_ThenLittleEndianWireSamplesAreRead() {
+    var file = CriFile.FromSpan(_Frame(2, 1, 91, [0x34, 0x12, 0xCD, 0xAB]));
     Assert.That(file.SensorSamples, Is.EqualTo(new ushort[] { 0x1234, 0xABCD }));
     Assert.That(CriFile.ToSensorRawImage(file).PixelData, Is.EqualTo(new byte[] { 0x34, 0x12, 0xCD, 0xAB }));
   }
@@ -104,6 +105,13 @@ public sealed class CriTests {
   [Test]
   public void GivenPacked12Bit_WhenDecodedByFfmpeg_ThenNativeSamplesAgree() {
     _CompareWithFfmpeg(_Frame(2, 2, 79, [0x12, 0x3A, 0xBC, 0x45, 0x6F, 0xFF]));
+  }
+
+  [Test]
+  public void GivenModel45WithDistinctSamples_WhenDecodedByFfmpeg_ThenNativeSamplesAgree() {
+    // Two groups of four LE32 words with varied bits: every one of the nine sample positions differs.
+    _CompareWithFfmpeg(_Frame(3, 6, 45, [0x5A, 0x3C, 0x96, 0x0F, 0xE1, 0x7B, 0x24, 0x1D, 0x88, 0x4F, 0xC3, 0x12, 0x6E, 0xB5, 0x09, 0x1A,
+                                         0x13, 0x57, 0x9B, 0x1F, 0x24, 0x68, 0xAC, 0x0E, 0xF0, 0x0D, 0xBA, 0x19, 0x31, 0x41, 0x59, 0x16]));
   }
 
   [Test]
