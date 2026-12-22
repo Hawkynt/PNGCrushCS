@@ -52,6 +52,14 @@ the DNG image dimensions and crop remain the original size. CFA input preserves
 the sample layout. Standard RGB/grey conversion explicitly synthesizes a
 mosaic, rather than pretending to retain a camera's original sensor data.
 
+Emit the Bayer image header before any extension or codeblock. The header has
+channel count 4, image dimensions, image format 4, pattern dimensions 2 × 2,
+one component per sample and precision 12. The subband count is implicit at
+ten. Tag 14 does not occur in the GoPro encoder's header. A required tag 14
+is rejected, and an optional tag 14 at that position ends the header before
+the remaining Bayer tags. The decoder still accepts files written by the
+earlier managed encoder.
+
 ## Acceptance behaviour
 
 * Given an independently assembled flat VC-5 Bayer tile, when decoded, then
@@ -61,6 +69,10 @@ mosaic, rather than pretending to retain a camera's original sensor data.
 * Given a calibrated CFA mosaic, when written, then DNG Compression is 9,
   header detection and info agree, the decoded geometry and CFA phase survive,
   and a flat mosaic differs only by log/quantisation rounding.
+* Given a managed GPR with Bayer samples in either phase, when `gpr_tools`
+  exports its RAW, then the native decoder accepts the tile and the output
+  contains the expected little-endian samples. Compare using the output
+  precision that GoPro selects for each CFA phase.
 * Given ordinary RGB or grey input, when converted to GPR, then the result
   is a developed image with the original geometry.
 * Given any unrelated image renamed .gpr, when passed to the GPR reader,
@@ -123,13 +135,34 @@ Both GPR files declare WhiteLevel 16383, and the managed reader returns samples
 scaled to that level. The packed and unpacked input layouts are equivalent
 within a phase for these vectors. They do not identify separate GPR bitstreams.
 
-The inverse transform and rounding differences in Fusion and HERO7 remain
-open. Three managed flat RGGB files (49 × 51, 64 × 48 and 4000 × 3000,
-12-bit samples equal to 1024, WhiteLevel 4095 and BlackLevel 64) all produced
-GoPro decoder error 5 (`CODEC_ERROR_BITSTREAM_SYNTAX`). The tool nevertheless
-created a `.RAW` output, so command exit and output length alone are insufficient
-acceptance checks. Logging in the SDK identified the first rejected segment in
-the 64 × 48 tile as required tag 14 with value 10. Changing that tag alone to
-optional did not produce a decodable tile. The original-tool writer gate must
-compare decoded mosaics in both directions and cover CFA phase, odd geometry,
-tile edges, quantization and metadata variants.
+The GoPro parser rejected the former managed header's explicit subband count
+(required tag 14, value 10) with bitstream syntax error 5. The writer now emits
+the channel count before width and height and uses the implicit ten-band count
+from the GoPro header. The tool can create a `.RAW` output on a decode error,
+so the conformance test checks its diagnostics and compares the sample values.
+
+The GoPro reader uses the TIFF image width as the decoded buffer stride. For a
+single padded VC-5 tile, the TIFF image dimensions therefore equal the coded
+tile dimensions. DNG ActiveArea gives the input's visible crop in that padded
+mosaic. The managed sensor exposes the stored samples, and its crop and the
+developed picture exclude the padding. Older managed files with smaller TIFF
+image dimensions can still be read.
+
+Given a Bayer mosaic requiring padding, when the GPR is decoded by GoPro, then
+the raw export has the stored tile's stride and the actual sensor samples lie
+at their original coordinates. The visible crop must retain its input extent.
+
+The GoPro tool decoded four managed gradient mosaics. All stored samples
+agreed with the managed reader within two units at the GoPro export precision.
+The explicit test uses the same pinned tool as the reader comparison.
+
+| Input geometry and CFA | Stored tile | Active area |
+| --- | --- | --- |
+| 64 × 48 RGGB | 64 × 48 | 64 × 48 |
+| 49 × 51 RGGB | 64 × 64 | 49 × 51 |
+| 128 × 96 GBRG | 128 × 96 | 128 × 96 |
+| 49 × 51 GBRG | 64 × 64 | 49 × 51 |
+
+The inverse transform rounding differences in Fusion and HERO7 remain open.
+Additional quantization settings, camera metadata and original multi-tile
+variants still require external vectors.

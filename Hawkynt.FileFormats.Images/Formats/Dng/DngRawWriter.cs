@@ -108,8 +108,9 @@ internal static class DngRawWriter {
     }
 
     Longs(DngDirectory.TagNewSubFileType, 0);
-    Longs(DngDirectory.TagImageWidth, width);
-    Longs(DngDirectory.TagImageLength, height);
+    // GoPro decodes the single VC-5 tile directly into the TIFF image raster.
+    Longs(DngDirectory.TagImageWidth, vc5 ? tileWidth : width);
+    Longs(DngDirectory.TagImageLength, vc5 ? tileHeight : height);
     Shorts(DngDirectory.TagBitsPerSample, Enumerable.Repeat(bits, spp).ToArray());
     Shorts(DngDirectory.TagCompression, vc5 ? DngRawDecoder.CompressionVc5 : lossless ? DngRawDecoder.CompressionLosslessJpeg : DngRawDecoder.CompressionNone);
     Shorts(DngDirectory.TagPhotometric, spp == 1 ? (int)DngPhotometric.Cfa : (int)DngPhotometric.LinearRaw);
@@ -153,7 +154,7 @@ internal static class DngRawWriter {
     Longs(DngDirectory.TagWhiteLevel, Enumerable.Repeat((long)sensor.WhiteLevel, spp).ToArray());
 
     var (left, top, cropWidth, cropHeight) = sensor.Crop;
-    if (left != 0 || top != 0 || cropWidth != width || cropHeight != height)
+    if (left != 0 || top != 0 || cropWidth != (vc5 ? tileWidth : width) || cropHeight != (vc5 ? tileHeight : height))
       Longs(DngDirectory.TagActiveArea, top, left, top + cropHeight, left + cropWidth);
 
     var matrix = sensor.ColorMatrix is { Length: >= 9 } m ? m.Take(9).Select(static f => (double)f) : _XyzToSrgb;
