@@ -320,7 +320,7 @@ public sealed class CriFile : IImageFormatReader<CriFile>, IImageToRawImage<CriF
         var b = BinaryPrimitives.ReadUInt32LittleEndian(group[4..]);
         var c = BinaryPrimitives.ReadUInt32LittleEndian(group[8..]);
         var d = BinaryPrimitives.ReadUInt32LittleEndian(group[12..]);
-        uint v = i % 9 switch {
+        uint v = (i % 9) switch {
           0 => ((a >> 1) & 0xE00) | (a & 0x1FF),
           1 => ((a >> 13) & 0x3F) | ((a >> 14) & 0xFC0),
           2 => ((a >> 26) & 7) | ((b & 0x1FF) << 3),
