@@ -74,7 +74,9 @@ internal static class NaGameToolOracle {
 
   /// <summary>Runs the check an encoder that claims this oracle is held to.</summary>
   public static void VerifyEncoder(string codecName) {
-    if (codecName == FileFormat.Codecs.J2vVideoEncoder.CodecName)
+    if (codecName == FileFormat.Codecs.BeamVbVideoEncoder.CodecName)
+      Formats.Siff.SiffContainerTests.BeamEncoderPicturesMatchNihav(false, true, 16);
+    else if (codecName == FileFormat.Codecs.J2vVideoEncoder.CodecName)
       Formats.J2v.J2vVideoEncoderTests.VerifyWithNaGameTool();
     else if (codecName == FileFormat.Codecs.MuxVideoEncoder.CodecName)
       Formats.Mux.MuxVideoEncoderTests.VerifyWithNaGameTool();
@@ -101,6 +103,9 @@ internal static class NaGameToolOracle {
   /// writer built from encoded pictures must decode in the tool.</summary>
   public static void VerifyContainer(string container) {
     switch (container) {
+      case "Siff":
+        Formats.Siff.SiffContainerTests.BeamEncoderPicturesMatchNihav(true, true, 8);
+        break;
       case "J2v":
         Formats.J2v.J2vVideoEncoderTests.VerifyWithNaGameTool();
         break;

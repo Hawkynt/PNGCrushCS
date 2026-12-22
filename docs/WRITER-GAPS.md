@@ -26,7 +26,6 @@ where decoder and encoder names differ.
 | --- | --- |
 | Apple ProRes RAW | Intelligent Games MOV Video |
 | Ascon SKS | Interactive Pictures VID |
-| Beam Software VB (RGB555 and FCP) | Interspective animation |
 | Blackmagic RAW codec | Iterated Systems ClearVideo |
 | Creative ZEN CMV stacked JPEG | JAM video |
 | CUP | Landru FILM (visual preview) |
@@ -39,14 +38,15 @@ where decoder and encoder names differ.
 | EVA animation (T. Yamamoto) | Giga Link Video Codec (GLCC) |
 | Gates of Skeldal MGIF | GTE Vantage animation |
 | Highlander FMV Video | Infocom/Activision PMV |
+| Interspective animation | |
 
-## Demuxers without muxers (42)
+## Demuxers without muxers (41)
 
 `AlienVirusAni`, `Arriraw`, `Avx`, `Braw`, `Cfast`, `Cfdf`, `Cfo`, `CreativeCmv`,
 `Crm`, `Dhav`, `DkAnimation`, `Egg`, `Emblaze`, `Eva`, `Gng15`, `GngAni`, `Hvqm`,
 `Hxvs`, `Ifv`, `IkarionMvi`, `Imv`, `Ingenient`, `Iv8`, `Ksv`, `Kux`, `Lfd`,
 `Lmlm4`, `LuoDat`, `Lvf`, `MagicLanternDiff`, `MgsVp3`, `MsnwcTcp`, `Mvr`, `Mxg`,
-`OriginFlic`, `R3d`, `Rt4`, `Siff`, `Sma`, `Stargunner`, `Ty`, `Vid1`.
+`OriginFlic`, `R3d`, `Rt4`, `Sma`, `Stargunner`, `Ty`, `Vid1`.
 
 ## Writer oracle checks
 
@@ -56,6 +56,11 @@ where decoder and encoder names differ.
   Versions 6.0, 6.1 and 7.1 also passed pixel comparisons with GTX Extractor.
   The upstream layout library checked four thick tile modes.
   [GTX specification](../Hawkynt.FileFormats.Images/Formats/Gtx/SPEC.md).
+- **Beam/SIFF.** Writes VBV1 version 1 and 2, FCPK and SOUN. The picture encoder
+  covers indexed VBV1 and FCP and both RGB555 operand forms. NihAV reads the
+  generated VB and FCP pictures. Both original VB clips and the original SON
+  sample remux byte for byte.
+  [SIFF specification](../Hawkynt.FileFormats.Video/Formats/Siff/FORMAT.md).
 - **ILDA.** Raster encoding emits point formats 0, 1, 4 and 5, with a palette
   for indexed output. An independent IDTF parser accepted all four layouts.
   The existing native section muxer retains original point and palette data.

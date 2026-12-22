@@ -1,8 +1,10 @@
 using System;
+using System.Buffers.Binary;
 using System.IO;
 using System.Linq;
 using FileFormat.Codecs;
 using FileFormat.Core;
+using Hawkynt.FileFormats.Video;
 
 namespace Hawkynt.FileFormats.Video.Tests;
 
@@ -119,5 +121,56 @@ public sealed class BeamVbVideoTests {
   public void InvalidGeometryIsRefused(int width, int height) {
     Assert.Throws<NotSupportedException>(() => BeamVbVideoDecoder.Create(_Stream(width,height)));
     Assert.Throws<NotSupportedException>(() => BeamVbVideoEncoder.Create(_Stream(width,height)));
+  }
+
+  [TestCase("VBV1", 16, false)]
+  [TestCase("VBV1", 16, true)]
+  [TestCase("FCPK", 8, false)]
+  [TestCase("FCPK", 8, true)]
+  public void RegistryCanWriteBothSiffPictureFamilies(string tag, int depth, bool useOptionalField) {
+    var fcp = tag == "FCPK";
+    var fcpFlags = new byte[] { 0, useOptionalField ? (byte)0x20 : (byte)0 };
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters(tag),
+      Width = 8, Height = 4, BitsPerPixel = depth, FrameRate = new(25, 1),
+      CodecPrivateData = fcp ? fcpFlags : default,
+    };
+    Assert.That(VideoFormatRegistry.CanEncode(stream), Is.True);
+    var encoder = VideoFormatRegistry.CreateEncoder(stream);
+    var image = depth == 8
+      ? new RawImage { Width = 8, Height = 4, Format = PixelFormat.Indexed8, PixelData = new byte[32],
+        Palette = [255, 0, 0], PaletteCount = 1 }
+      : new RawImage { Width = 8, Height = 4, Format = PixelFormat.Rgb24,
+        PixelData = Enumerable.Range(0, 96).Select(i => (byte)(i % 3 == 0 ? 255 : 0)).ToArray() };
+    CodedPacket first;
+    var indexedWords = !fcp && useOptionalField;
+    var encoded = indexedWords
+      ? ((BeamVbVideoEncoder)encoder).TryEncode(image, 0, BeamRgb555ColorCoding.Palette, out first)
+      : encoder.TryEncode(image, 0, out first);
+    Assert.That(encoded, Is.True);
+    var description = encoder.DescribeStream();
+    var decoder = BeamVideoDecoder.Create(description);
+    Assert.That(decoder.TryDecode(first, out var result), Is.True);
+    Assert.Multiple(() => {
+      Assert.That(description.Codec, Is.EqualTo(stream.Codec));
+      Assert.That(description.BitsPerPixel, Is.EqualTo(depth));
+      Assert.That(result.PixelData, Is.EqualTo(image.PixelData));
+      Assert.That(first.Duration, Is.EqualTo(40));
+      if (fcp) {
+        Assert.That(description.CodecPrivateData.ToArray(), Is.EqualTo(fcpFlags));
+        Assert.That(result.Palette?.Take(3), Is.EqualTo(image.Palette));
+      } else
+        Assert.That((BinaryPrimitives.ReadUInt16LittleEndian(first.Data.Span) & 16) != 0, Is.EqualTo(indexedWords));
+    });
+
+    var changedDuration = fcp ? (ushort)0 : (ushort)65;
+    Assert.That(((BeamVbVideoEncoder)encoder).TryEncode(image, 40, BeamRgb555ColorCoding.Direct,
+      out var repeated, changedDuration), Is.True);
+    Assert.That(repeated.IsKeyFrame, Is.False);
+    Assert.That(repeated.Duration, Is.EqualTo(fcp ? 100 : 65));
+    Assert.That(BinaryPrimitives.ReadUInt16LittleEndian(fcp ? repeated.Data.Span[2..] : repeated.Data.Span[^2..]),
+      Is.EqualTo(changedDuration));
+    Assert.That(decoder.TryDecode(repeated, out var decodedRepeat), Is.True);
+    Assert.That(decodedRepeat.PixelData, Is.EqualTo(image.PixelData));
   }
 }
