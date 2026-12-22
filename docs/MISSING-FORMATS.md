@@ -101,7 +101,7 @@ Digital still/cinema camera raw, scanner raw, thermal and light-field captures. 
 
 | Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
-| GoPro GPR (VC-5 raw) | Image | `.gpr` | read + write | partial, [GoPro decoder rejects managed output](../Hawkynt.FileFormats.Images/Formats/Gpr/SPEC.md#gopro-reference-comparison) | medium | [#598](https://github.com/Hawkynt/PNGCrushCS/issues/598) |
+| GoPro GPR (VC-5 raw) | Image | `.gpr` | read + write | partial, [GoPro SDK verifies aligned and padded RGGB and GBRG output](../Hawkynt.FileFormats.Images/Formats/Gpr/SPEC.md#gopro-reference-comparison) | medium | [#598](https://github.com/Hawkynt/PNGCrushCS/issues/598) |
 | Hasselblad / Imacon FFF raw | Image | `.fff` | read | partial | medium | [#599](https://github.com/Hawkynt/PNGCrushCS/issues/599) |
 | Nikon NEF High Efficiency (HE / HE*) raw | Image | `.nef` | read + write | missing | medium | [#600](https://github.com/Hawkynt/PNGCrushCS/issues/600) |
 | Phase One IIQ sensor codec (IIQ L/S, L16) and CAP/EIP | Image | `.iiq`, `.cap`, `.eip` | read + write | missing | medium | [#602](https://github.com/Hawkynt/PNGCrushCS/issues/602) |
@@ -263,7 +263,7 @@ GPU/console texture containers, game sprites and engine assets. Tracked in [#517
 | RenderWare Texture Dictionary (TXD) | Image | `.txd` | read + write | partial | medium | [#749](https://github.com/Hawkynt/PNGCrushCS/issues/749) |
 | Diablo / Hellfire CEL and CL2 | Image | `.cel`, `.cl2` | read + write | partial | low | [#753](https://github.com/Hawkynt/PNGCrushCS/issues/753) |
 | Doom picture (patch) format and WAD lumps | Image | `.lmp`, `.wad` | read + write | partial | low | [#754](https://github.com/Hawkynt/PNGCrushCS/issues/754) |
-| Nintendo DS Nitro 2D graphics (NCGR/NCLR/NSCR/NCER) | Image | `.ncgr`, `.nclr`, `.nscr`, `.ncer`, `.nbgr` | read + write | partial | low | [#763](https://github.com/Hawkynt/PNGCrushCS/issues/763) |
+| Nintendo DS Nitro 2D graphics (NCGR/NCLR/NSCR/NCER) | Image | `.ncgr`, `.nclr`, `.nscr`, `.ncer`, `.nbgr` | read + write | partial, [NCER cell banks and raster companions can be written](../Hawkynt.FileFormats.Images/Formats/Nitro2D/SPEC.md) | low | [#763](https://github.com/Hawkynt/PNGCrushCS/issues/763) |
 | PlayStation 4 GNF | Image | `.gnf` | read + write | partial | low | [#769](https://github.com/Hawkynt/PNGCrushCS/issues/769) |
 | Sega GVR (GameCube PVR variant) | Image | `.gvr` | read + write | partial | low | [#775](https://github.com/Hawkynt/PNGCrushCS/issues/775) |
 | Unreal Engine 1/2 texture package (UTX) | Image | `.utx` | read + write | partial | low | [#779](https://github.com/Hawkynt/PNGCrushCS/issues/779) |
@@ -670,7 +670,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Amazing Studio Packed Animation File Video | Codec | `.paf` | decode + encode | missing | low | [#1181](https://github.com/Hawkynt/PNGCrushCS/issues/1181) |
 | American Laser Games MM Video | Codec | `.mm` | decode + encode | missing | low | [#1184](https://github.com/Hawkynt/PNGCrushCS/issues/1184) |
 | Argonaut Games BRP video (BVID) | Codec | `.brp` | decode + encode | missing | low | [#1191](https://github.com/Hawkynt/PNGCrushCS/issues/1191) |
-| Beam Software VB Video | Codec | `.vb`, `.son` | decode + encode | partial (PAL8 codec; SIFF integration and oracle verification pending) | low | [#1199](https://github.com/Hawkynt/PNGCrushCS/issues/1199) |
+| Beam Software VB Video | Codec | `.vb`, `.son` | decode + encode | partial, [VBV1 and FCP picture writing verified with NihAV](../Hawkynt.FileFormats.Video/Codecs/BeamVb.md) | low | [#1199](https://github.com/Hawkynt/PNGCrushCS/issues/1199) |
 | Cinepak for Sega | Codec | `sega`, `SEGA` | decode + encode | missing | low | [#1215](https://github.com/Hawkynt/PNGCrushCS/issues/1215) |
 | CRI P256 | Codec | `P256`, `B256` | decode + encode | blocked: no published dictionaries, packet grammar, reference decoder or verified sample | low | [#1220](https://github.com/Hawkynt/PNGCrushCS/issues/1220) |
 | Cryo HNM4 video | Codec | `.hnm` | decode + encode | partial (decode and encode, FFmpeg-verified; viewer/notes gate open) | low | [#1225](https://github.com/Hawkynt/PNGCrushCS/issues/1225) |

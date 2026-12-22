@@ -2,33 +2,30 @@
 
 Snapshot at commit `6e447eafede136655e851a97daf44c2e5c7dc880`. A probe against
 the compiled registries counted 987 image readers, 263 video decoders and 189
-container demuxers. The sets below compare image `SupportsWrite`, video codec
-names in `AllCodecs` and `AllEncoders`, and container names in `AllFormats` and
-`WritableFormats`. A registered writer can still lack valid modes or produce
-files that an original reader rejects. GPR is one such case.
+container demuxers. The lists below account for subsequent GTX, ILDA, NCER and NXV
+registrations. Image and container comparisons use `SupportsWrite` and
+`WritableFormats`. The codec comparison also checks tags and mode constraints
+where decoder and encoder names differ.
 
-## Image readers without writers (10)
+## Image readers without writers (8)
 
 | Registry key | Input needed for equivalent writing |
 | --- | --- |
 | `CasioBay` | Casio Bayer samples and camera layout |
 | `EmbeddedDibPreview` | The enclosing document and its preview resource |
-| `Gtx` | GX2 texture surfaces and mip levels |
 | `HasselbladFff` | Hasselblad sensor data and calibration |
 | `Ipg` | A collection of source tiles and their file types |
 | `Lytro` | Light-field planes and capture calibration |
 | `MrSid` | The raster and the applicable MrSID generation |
-| `Ncer` | Cell layout and associated tile and palette resources |
 | `QuickTake` | Apple QuickTake sensor data and model-specific coding |
 | `Source2Texture` | Source 2 texture resource and its mip levels |
 
-## Video decoders without encoders (32)
+## Video codecs with outstanding encoder gaps
 
 | Decoder | Decoder |
 | --- | --- |
 | Apple ProRes RAW | Intelligent Games MOV Video |
 | Ascon SKS | Interactive Pictures VID |
-| Beam Software VB | Interspective animation |
 | Blackmagic RAW codec | Iterated Systems ClearVideo |
 | Creative ZEN CMV stacked JPEG | JAM video |
 | CUP | Landru FILM (visual preview) |
@@ -36,32 +33,50 @@ files that an original reader rejects. GPR is one such case.
 | Dark Moon UM | Manic Karts AMF Video |
 | Data East Sega CD FMV | Microcosm CA2 (scalable RLE) |
 | Death Rally HAF | Mobiclip video |
-| DPEG | NXV RGB565 |
+| DPEG | Infinity IMM4 |
 | Ecco LMS tiles | Star Control II 3DO TrueMotion |
 | EVA animation (T. Yamamoto) | Giga Link Video Codec (GLCC) |
 | Gates of Skeldal MGIF | GTE Vantage animation |
-| Highlander FMV Video | ILDA Image Data Transfer Format |
-| Infinity IMM4 | Infocom/Activision PMV |
+| Highlander FMV Video | Infocom/Activision PMV |
+| Interspective animation | |
 
-## Demuxers without muxers (43)
+## Demuxers without muxers (41)
 
 `AlienVirusAni`, `Arriraw`, `Avx`, `Braw`, `Cfast`, `Cfdf`, `Cfo`, `CreativeCmv`,
 `Crm`, `Dhav`, `DkAnimation`, `Egg`, `Emblaze`, `Eva`, `Gng15`, `GngAni`, `Hvqm`,
 `Hxvs`, `Ifv`, `IkarionMvi`, `Imv`, `Ingenient`, `Iv8`, `Ksv`, `Kux`, `Lfd`,
 `Lmlm4`, `LuoDat`, `Lvf`, `MagicLanternDiff`, `MgsVp3`, `MsnwcTcp`, `Mvr`, `Mxg`,
-`Nxv`, `OriginFlic`, `R3d`, `Rt4`, `Siff`, `Sma`, `Stargunner`, `Ty`, `Vid1`.
+`OriginFlic`, `R3d`, `Rt4`, `Sma`, `Stargunner`, `Ty`, `Vid1`.
 
 ## Writer oracle checks
 
-- **GTX.** AboodXD's GPL-3.0 GTX Extractor 5.4 created five one-surface 17 × 9
-  RGBA8 sRGB files and a two-surface UNORM file. Its DDS reader recovered the
-  original images pixel-for-pixel in all seven comparisons. The [GTX format
-  specification](../Hawkynt.FileFormats.Images/Formats/Gtx/SPEC.md) records the
-  tested tile modes and block alignment needed for a future writer.
-- **NCER.** NitroPaint's cell editor supports editing and saving Nintendo DS
-  cell banks alongside the tile and palette resources. Its mapping-mode and OBJ
-  controls can produce vectors for cell placement and hardware sprite size.
-  [NitroPaint cell editor](https://github.com/Garhoogin/NitroPaint#cell-editor).
+- **GTX.** The registry writes RGBA8, and the structured writer preserves
+  GX2 texture surfaces and mip data. GTX Extractor 5.4 recovered all pixels
+  from a generated RGBA8 file. Nine reference files serialize byte-for-byte.
+  Versions 6.0, 6.1 and 7.1 also passed pixel comparisons with GTX Extractor.
+  The upstream layout library checked four thick tile modes.
+  [GTX specification](../Hawkynt.FileFormats.Images/Formats/Gtx/SPEC.md).
+- **Beam/SIFF.** Writes VBV1 version 1 and 2, FCPK and SOUN. The picture encoder
+  covers indexed VBV1 and FCP and both RGB555 operand forms. NihAV reads the
+  generated VB and FCP pictures. Both original VB clips and the original SON
+  sample remux byte for byte.
+  [SIFF specification](../Hawkynt.FileFormats.Video/Formats/Siff/FORMAT.md).
+- **ILDA.** Raster encoding emits point formats 0, 1, 4 and 5, with a palette
+  for indexed output. An independent IDTF parser accepted all four layouts.
+  The existing native section muxer retains original point and palette data.
+  [ILDA specification](../Hawkynt.FileFormats.Video/ilda-spec.md).
+- **NXV.** Video encoding supports the documented 1.0.0 and 3.0.1 RGB565
+  modes. Fresh 1.0.0 files with interleave intervals 1, 2 and 4 match
+  NXVBuilder byte for byte. The muxer also reconstructs a recording from
+  an original header and packet sequence. All 201 pictures in Bear.nxv
+  repack exactly. The original converters identify 3.0.2 and 4.0.0.
+  Those picture layouts and fresh 3.0.x and 4.0.0 files remain open.
+  [NXV specification](../Hawkynt.FileFormats.Video/Formats/Nxv/FORMAT.md).
+- **NCER.** The writer builds cell banks in all five mapping modes and writes
+  the NCGR and NCLR companions for raster input. Fifteen nitrogfx vectors and
+  92 real cell banks serialize byte for byte. NitroPaint renders authored
+  4-bit and 8-bit sets to the expected pixels.
+  [NCER specification](../Hawkynt.FileFormats.Images/Formats/Nitro2D/SPEC.md).
 - **Source 2 textures.** Valve's Workshop Tools can compile `.vtex` source to
   `.vtex_c` with chosen compression. The compiler provides a path to actual
   engine-compatible output when the source texture and resource settings are
@@ -85,7 +100,8 @@ files that an original reader rejects. GPR is one such case.
 ## Existing registrations and missing formats
 
 GPR already registers a reader and writer. The [GPR specification](../Hawkynt.FileFormats.Images/Formats/Gpr/SPEC.md)
-records native sample comparisons and an external writer acceptance failure.
+records native reader comparisons and GoPro acceptance of managed RGGB and GBRG
+files with aligned and padded geometry.
 Rawzor has neither registration. See the [RWZ research specification](RAWZOR-SPEC.md).
 For formats such as Landru FILM or Embedded DIB Preview, reproducing the preview
 and authoring the complete source object require different inputs. Encoders

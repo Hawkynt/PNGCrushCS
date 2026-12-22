@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 using System.IO;
 
 namespace FileFormat.Nitro2D;
@@ -28,7 +29,7 @@ internal static class Lz {
       if (data.Length < 8)
         throw new InvalidDataException("The LZ11 stream ends inside its size.");
 
-      size = BitConverter.ToUInt32(data[4..8]);
+      size = BinaryPrimitives.ReadUInt32LittleEndian(data[4..8]);
       at = 8;
     }
 
@@ -106,26 +107,42 @@ internal static class Lz {
   }
 
   /// <summary>Packs bytes as LZ10, the form the DS BIOS unpacks, with a greedy search of the last 4 KiB.</summary>
-  public static byte[] Compress10(ReadOnlySpan<byte> data) {
-    if (data.Length is 0 or > 0xFFFFFF)
-      throw new ArgumentException("LZ10 holds between one byte and 16 MiB.", nameof(data));
+  public static byte[] Compress10(ReadOnlySpan<byte> data) => _Compress(data, false);
+
+  /// <summary>Packs bytes as LZ11, using the three reference forms of the NITRO stream.</summary>
+  public static byte[] Compress11(ReadOnlySpan<byte> data) => _Compress(data, true);
+
+  private static byte[] _Compress(ReadOnlySpan<byte> data, bool extended) {
+    var limit = extended ? NitroG2d.MaxUnpackedSize : 0xFFFFFF;
+    if (data.Length <= 0 || data.Length > limit)
+      throw new ArgumentException($"The LZ stream must unpack to between 1 and {limit} bytes.", nameof(data));
 
     using var output = new MemoryStream();
-    output.WriteByte(0x10);
-    output.WriteByte((byte)data.Length);
-    output.WriteByte((byte)(data.Length >> 8));
-    output.WriteByte((byte)(data.Length >> 16));
+    Span<byte> header = stackalloc byte[8];
+    BinaryPrimitives.WriteUInt32LittleEndian(header, (uint)data.Length << 8 | (extended ? 0x11u : 0x10u));
+    if (data.Length > 0xFFFFFF) {
+      BinaryPrimitives.WriteUInt32LittleEndian(header[4..], (uint)data.Length);
+      output.Write(header);
+    } else
+      output.Write(header[..4]);
+
     var at = 0;
-    Span<byte> block = stackalloc byte[16];
+    var maxReference = extended ? 0x10110 : 18;
+    Span<byte> block = stackalloc byte[32];
     while (at < data.Length) {
       byte flags = 0;
       var used = 0;
       for (var bit = 7; bit >= 0 && at < data.Length; --bit) {
-        var (length, distance) = _Longest(data, at);
+        var (length, distance) = _Longest(data, at, maxReference);
         if (length >= 3) {
           flags |= (byte)(1 << bit);
-          block[used++] = (byte)((length - 3) << 4 | (distance - 1) >> 8);
-          block[used++] = (byte)(distance - 1);
+          if (extended)
+            used += _WriteExtendedReference(block[used..], length, distance - 1);
+          else {
+            block[used++] = (byte)((length - 3) << 4 | (distance - 1) >> 8);
+            block[used++] = (byte)(distance - 1);
+          }
+
           at += length;
         } else
           block[used++] = data[at++];
@@ -141,10 +158,33 @@ internal static class Lz {
     return output.ToArray();
   }
 
-  private static (int Length, int Distance) _Longest(ReadOnlySpan<byte> data, int at) {
+  private static int _WriteExtendedReference(Span<byte> target, int length, int distance) {
+    if (length < 0x11) {
+      target[0] = (byte)((length - 1) << 4 | distance >> 8);
+      target[1] = (byte)distance;
+      return 2;
+    }
+
+    if (length < 0x111) {
+      var value = length - 0x11;
+      target[0] = (byte)(value >> 4);
+      target[1] = (byte)(value << 4 | distance >> 8);
+      target[2] = (byte)distance;
+      return 3;
+    }
+
+    var longValue = length - 0x111;
+    target[0] = (byte)(0x10 | longValue >> 12);
+    target[1] = (byte)(longValue >> 4);
+    target[2] = (byte)(longValue << 4 | distance >> 8);
+    target[3] = (byte)distance;
+    return 4;
+  }
+
+  private static (int Length, int Distance) _Longest(ReadOnlySpan<byte> data, int at, int maxReference) {
     var bestLength = 0;
     var bestDistance = 0;
-    var maximum = Math.Min(18, data.Length - at);
+    var maximum = Math.Min(maxReference, data.Length - at);
     // A distance of one would let the DS hardware read a byte it is still writing to VRAM; start at two.
     for (var distance = 2; distance <= Math.Min(4096, at); ++distance) {
       var length = 0;

@@ -8,7 +8,15 @@ Each section starts with a 32-byte header: magic ILDA, three reserved bytes, for
 
 A packet contains one complete nonterminal section (header included, as in Librempeg), with the header number as PTS/DTS. A palette packet produces no image. Each projector is an independent video stream, assigned a dense stream index in first-appearance order, with the original projector byte retained in the section and stream private data. Palette sections are restart points; frame sections before the first palette are restart points too. After a palette update, no frame is marked as a restart point (even true-color), because later indexed frames may require that palette. Preview dimensions 1024×1024 and rate 10 fps are application conventions, not file metadata. Original frame numbers, totals, names, company, status flags, Z coordinates and palette ordering survive remuxing unchanged.
 
-A zero-count frame header ends the file. The reader rejects empty files, truncated headers or records, palettes outside 2–256 records, unsupported formats and bytes after the terminator. For interoperability it also accepts physical EOF exactly at a complete section boundary (the ShowNET 255.ild sample omits the terminal header); the writer always emits a terminator. Reserved bytes are ignored when reading and retained when copying. The writer accepts only ILDA section packets, rejects mismatched projector/stream and malformed or terminal packets, and appends a canonical zero-count format-0 terminator. Terminal header fields are not frame metadata and are canonicalized. No arbitrary raster-to-laser conversion is provided.
+A zero-count frame header ends the file. The reader rejects empty files, truncated headers or records, palettes outside 2–256 records, unsupported formats and bytes after the terminator. For interoperability it also accepts physical EOF exactly at a complete section boundary (the ShowNET 255.ild sample omits the terminal header); the writer always emits a terminator. Reserved bytes are ignored when reading and retained when copying. The writer accepts ILDA section packets, rejects mismatched projector/stream and malformed or terminal packets, and appends a canonical zero-count format-0 terminator. Terminal header fields are canonicalized.
+
+## Raster encoding
+
+The video encoder consumes a raster and produces a point section for each frame. Its output uses true-color XY format 5 by default. A caller can request format 0, 1, 4 or 5 using `MediaStreamInfo.CodecId` set to `ILDA/0`, `ILDA/1`, `ILDA/4` or `ILDA/5`. It sets Z to zero in formats 0 and 4. Indexed formats use the nearest Appendix A color by squared RGB distance, with the lowest index on a tie. The muxer inserts an explicit palette for each newly encoded indexed stream. Encoder and muxer use the original projector number from the optional one-byte container data, or the stream index if absent.
+
+Scan rows from top to bottom and columns from left to right. Composite alpha over black. Represent each nonblack horizontal run of equal color by a blanked starting point and a colored ending point. Place points at pixel centers in the signed 16-bit coordinate range, with increasing X to the right and increasing Y upwards. Blank frames have one blanked point. If a frame exceeds the 16-bit record count, halve the sampling width and height, rounding up, and sample at the centers of the new cells until the runs fit. This conversion can lose color and spatial detail. An IDTF file stores normalized coordinates and colors, with no raster size, display cadence or hardware settings.
+
+The last record has status bit 7 set as required by IDTF. The encoder sets reserved bytes and status bits to zero. The muxer rewrites the numbered and total frame fields of newly encoded streams using the actual sequence on each projector, with at most 65,535 frames per projector. It preserves those fields when remuxing an original stream.
 
 ## Preview
 
@@ -20,11 +28,21 @@ Orthographic XY projection, Z retained in packet data; signed coordinate extrema
 - Given mixed projectors and palette changes, when demuxed and remuxed, then packet ordering, stream association and metadata are retained.
 - Given a true-color or indexed point sequence, when decoded, then destination blanking suppresses the segment and palette changes affect only their projector.
 - Given an unknown format, truncated input or invalid packet, when read or written, then reject with a named diagnostic and bounded allocation.
-- Given raster-coded input, when muxed to ILDA, then refuse rather than invent a point list.
+- Given packets coded in another format, when muxed to ILDA, then reject them with a named diagnostic.
+- Given raster frames and an ILDA encoder, when encoded and muxed, then each projector has the requested point format, normalized coordinates, correct color order, blanked moves, a final-point flag, and a frame count that agrees with the file.
+- Given indexed output, when read by an independent ILDA parser, then a format-2 palette precedes the first frame and its color entries match the written point indices.
+- Given a source with more runs than one frame can store, when encoded, then a reduced sampling grid yields a valid section without splitting the source into multiple temporal frames.
 
 ## Verification
 
-Constructed byte fixtures cover the normative layouts. External comparison requires a Librempeg build with ILDA support; upstream FFmpeg is not assumed to include it. Use `ffmpeg -f ilda -video_size 1024x1024 -i in.ild -f framemd5 -pix_fmt rgb24 out.framemd5` with that build. Librempeg uses a single stream and a shared palette; multi-projector handling follows the normative standard instead. No external execution or real-sample validation is claimed yet.
+Constructed byte fixtures cover the normative layouts. The independent
+[nannou IDTF parser at 9a6712d](https://github.com/nannou-org/ilda-idtf/tree/9a6712d171a6debed0d876516d7a2c5f2b312176)
+accepted two managed frames in each of formats 0, 1, 4 and 5. It recovered
+the frame numbers, palette indices, blanking, positions and last-point flags.
+[LaserCore.Ilda.Net at 8c1e465](https://github.com/Bfindlay/LaserCore.Ilda.Net/tree/8c1e465acec2bae7d5cccaed705f68c17b11cc04)
+recovered the same red segment and blanked move from all four layouts.
+Revision 011 specifies BGR for true-color points and RGB for palettes.
+Librempeg rendering and hardware playback have not been compared.
 
 ## Real sample observations
 

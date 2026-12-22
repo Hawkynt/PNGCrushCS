@@ -2,6 +2,9 @@ using FileFormat.Gx2;
 
 namespace FileFormat.Gtx;
 
+/// <summary>The ranges of mip levels and slices exposed by a GX2 texture.</summary>
+public readonly record struct GtxTextureView(uint FirstMip, uint MipCount, uint FirstSlice, uint SliceCount);
+
 /// <summary>One GX2 texture of a GTX file: its <c>GX2Surface</c> description and its image and mip data.</summary>
 public sealed record GtxSurface {
 
@@ -44,8 +47,14 @@ public sealed record GtxSurface {
   /// <summary>The 13 mip offsets: the first is mip 1's offset from the image start, the rest are relative to the mip data.</summary>
   public uint[] MipOffsets { get; init; } = new uint[13];
 
+  /// <summary>The texture view. Null selects the entire surface when writing.</summary>
+  public GtxTextureView? View { get; init; }
+
   /// <summary>GX2Texture's component selectors for red, green, blue and alpha (0-3 a channel, 4 zero, 5 one).</summary>
   public byte[] ComponentSelectors { get; init; } = [0, 1, 2, 3];
+
+  /// <summary>The five GPU register words, or null to derive them when writing.</summary>
+  public uint[]? TextureRegisters { get; init; }
 
   /// <summary>The tiled base level.</summary>
   public byte[] ImageData { get; init; } = [];

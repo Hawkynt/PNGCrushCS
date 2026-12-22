@@ -1,4 +1,4 @@
-# Rawzor RWZ header and metadata specification
+# Rawzor RWZ header, metadata and thumbnail specification
 
 Issue [#615](https://github.com/Hawkynt/PNGCrushCS/issues/615) tracks the reader
 and writer. A complete RWZ decode restores the original camera RAW file byte
@@ -38,8 +38,8 @@ version field. The creator version records which tool produced the file.
 | 18 | 8 | Size of the restored camera RAW file |
 | 26 | 12 | Three unresolved 32-bit words. Synthetic metadata vectors use zero. |
 | 38 | 8 | Absolute metadata section offset |
-| 46 | 8 | Absolute sensor section offset |
-| 54 | 8 | Absolute thumbnail section offset |
+| 46 | 8 | Absolute thumbnail section offset |
+| 54 | 8 | Absolute sensor section offset |
 
 The SDK `m_rwz_check` returned 0 and the declared original size from a 46-byte
 prefix with required version 47, even when the creator was 48. Required
@@ -88,3 +88,49 @@ counterpart byte for byte. Given a newly encoded RWZ, the vendor SDK must
 reproduce the exact input RAW bytes. The metadata vectors establish neither
 sensor nor thumbnail encoding. Complete compatibility depends on defining
 those streams for each supported camera representation and version dialect.
+
+## Thumbnail and sensor dispatch
+
+The version 0.47 Linux x64 SDK reads all three offsets in the shared
+setup at ELF address `0x3a010`. Metadata-plus-thumbnail reconstruction
+then uses the second offset, through `0x391e0`. The full decoder first
+seeks to the third offset for sensor reconstruction, then uses the second
+offset for the thumbnail, through `0x3a350`. The decoder identifies the
+camera file from the reconstructed metadata and selects camera-specific
+callbacks. Thumbnail handling depends on the detected image and on the
+metadata surrounding the thumbnail.
+
+The public D30 CRW contains a 133,194-byte JPEG at offset 2,983,166.
+Build a version-47 envelope with a bzip2 stream covering the first 26 bytes
+of the RAW plus its suffix from offset 3,116,360. Place the original JPEG
+immediately after the metadata section and 133,194 bytes of `0xa5` after
+the JPEG. With the second offset pointing to the JPEG and the third to
+the sentinel, the SDK metadata-plus-thumbnail call returns 0. The output
+range `[2983168,3116360)` matches the start of the supplied JPEG,
+through 133,192 bytes. Swapping the two offsets puts the same count of
+sentinel bytes in that range. The two bytes preceding the reconstructed
+range are zero in both tests. These vectors distinguish the two offsets.
+Exact reconstruction of the original JPEG marker boundary and the sensor
+entropy stream is still unresolved.
+
+The Canon CIFF compressed callback (ELF `0x1fd00`) and the unpacked
+16-bit callback (`0x22c70`) initialize five independent residual models
+through the same routine (`0x142b0`). In the unpacked path, four models
+serve the camera's color-filter positions and the fifth serves samples in
+the top and left margins. At each output row all five models advance their
+row state. The callback restores samples in the camera file's original
+packing and byte order. The Canon path re-emits Canon's block coding,
+including the low-bit plane when signaled. Matching either path requires
+the residual decoder as well as the original-camera repacker.
+
+The shared symbol reader (`0x14500`) uses a context-adaptive Rice code.
+Read a unary run of zero bits followed by one. For a run shorter than
+the context's cutoff, append the context's `k` low bits to obtain
+`(run << k) | low`. At the cutoff, read a fixed-width value and add one.
+That width is the ceiling of the base-2 logarithm of the number of sample
+values. Even unsigned results map to positive or zero signed residuals
+by halving. Odd results map to `-(value + 1) / 2`. A context-dependent
+inversion can alter the mapping at `k = 0`. The decoder combines the
+residual with its prediction, wraps at the sample range, and updates the
+context. Context selection, predictor initialization and run-mode
+transitions are still required for a standalone decoder.
