@@ -670,7 +670,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Amazing Studio Packed Animation File Video | Codec | `.paf` | decode + encode | missing | low | [#1181](https://github.com/Hawkynt/PNGCrushCS/issues/1181) |
 | American Laser Games MM Video | Codec | `.mm` | decode + encode | missing | low | [#1184](https://github.com/Hawkynt/PNGCrushCS/issues/1184) |
 | Argonaut Games BRP video (BVID) | Codec | `.brp` | decode + encode | missing | low | [#1191](https://github.com/Hawkynt/PNGCrushCS/issues/1191) |
-| Beam Software VB Video | Codec | `.vb`, `.son` | decode + encode | partial (PAL8 codec; SIFF integration and oracle verification pending) | low | [#1199](https://github.com/Hawkynt/PNGCrushCS/issues/1199) |
+| Beam Software VB Video | Codec | `.vb`, `.son` | decode + encode | partial, [VBV1 and FCP picture writing verified with NihAV](../Hawkynt.FileFormats.Video/Codecs/BeamVb.md) | low | [#1199](https://github.com/Hawkynt/PNGCrushCS/issues/1199) |
 | Cinepak for Sega | Codec | `sega`, `SEGA` | decode + encode | missing | low | [#1215](https://github.com/Hawkynt/PNGCrushCS/issues/1215) |
 | CRI P256 | Codec | `P256`, `B256` | decode + encode | blocked: no published dictionaries, packet grammar, reference decoder or verified sample | low | [#1220](https://github.com/Hawkynt/PNGCrushCS/issues/1220) |
 | Cryo HNM4 video | Codec | `.hnm` | decode + encode | partial (decode and encode, FFmpeg-verified; viewer/notes gate open) | low | [#1225](https://github.com/Hawkynt/PNGCrushCS/issues/1225) |

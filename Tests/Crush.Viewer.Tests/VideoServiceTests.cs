@@ -51,6 +51,32 @@ public sealed class VideoServiceTests {
   private static List<byte[]> _Frames(FileInfo file)
     => VideoFormatRegistry.DecodeFrames(new FileInfo(file.FullName)).Select(static f => f.Image.ToRgb24()).ToList();
 
+  [Test]
+  public void BeamConvertsRgbPicturesAndRemuxesInViewer() {
+    using var scratch = new ScratchFolder("video-siff");
+    var (source, pictures) = _Film(scratch.Directory, "source.avi");
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.vb"));
+    var converted = VideoService.Convert(source, VideoFormat.Siff, CodecTag.FromCharacters("VBV1"), target, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    var document = VideoService.Open(target)!;
+    Assert.Multiple(() => {
+      Assert.That(document.Video.BitsPerPixel, Is.EqualTo(16));
+      Assert.That(document.FrameCount, Is.EqualTo(pictures.Count));
+      for (var i = 0; i < pictures.Count; ++i) {
+        var rgb555 = pictures[i].ToRgb24().Select(static c => {
+          var word = (c * 31 + 127) / 255;
+          return (byte)(word << 3 | word >> 2);
+        });
+        Assert.That(document.Frame(i)!.ToRgb24(), Is.EqualTo(rgb555));
+      }
+    });
+
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.vb"));
+    var remux = VideoService.Convert(target, VideoFormat.Siff, codec: null, copy, overwrite: false);
+    Assert.That(remux.Succeeded, Is.True, remux.Message);
+    Assert.That(File.ReadAllBytes(copy.FullName), Is.EqualTo(File.ReadAllBytes(target.FullName)));
+  }
+
 
   [Test]
   public void DxaConvertsOpensStepsAndRemuxesInViewer() {
