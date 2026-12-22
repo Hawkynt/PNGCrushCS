@@ -1441,7 +1441,7 @@ Implements `IVideoContainerWriter<CineWriter>`, `IVideoFormatMetadata<CineWriter
 
 ### Namespace `FileFormat.Codecs`
 
-[`AascVideoDecoder`](#aascvideodecoder) · [`AascVideoEncoder`](#aascvideoencoder) · [`AgmVideoDecoder`](#agmvideodecoder) · [`AgmVideoEncoder`](#agmvideoencoder) · [`AicVideoDecoder`](#aicvideodecoder) · [`AicVideoEncoder`](#aicvideoencoder) · [`AjpgVideoDecoder`](#ajpgvideodecoder) · [`AjpgVideoEncoder`](#ajpgvideoencoder) · [`AmfVideoDecoder`](#amfvideodecoder) · [`AmvAdpcmCodec`](#amvadpcmcodec) · [`AmvVideoDecoder`](#amvvideodecoder) · [`AmvVideoEncoder`](#amvvideoencoder) · [`AnimVideoDecoder`](#animvideodecoder) · [`AnimVideoEncoder`](#animvideoencoder) · [`AppleGraphicsDecoder`](#applegraphicsdecoder) · [`AppleGraphicsEncoder`](#applegraphicsencoder) · [`AppleVideoDecoder`](#applevideodecoder) · [`AppleVideoEncoder`](#applevideoencoder) · [`ApvEncoderSettings`](#apvencodersettings) · [`ApvVideoDecoder`](#apvvideodecoder) · [`ApvVideoEncoder`](#apvvideoencoder) · [`ArbcVideoDecoder`](#arbcvideodecoder) · [`ArbcVideoEncoder`](#arbcvideoencoder) · [`ArrirawColorProcessing`](#arrirawcolorprocessing) · [`ArrirawVideoDecoder`](#arrirawvideodecoder) · [`ArrirawVideoEncoder`](#arrirawvideoencoder) · [`AslcVideoDecoder`](#aslcvideodecoder) · [`AslcVideoEncoder`](#aslcvideoencoder) · [`Asv1VideoDecoder`](#asv1videodecoder) · [`Asv1VideoEncoder`](#asv1videoencoder) · [`Asv2VideoDecoder`](#asv2videodecoder) · [`Asv2VideoEncoder`](#asv2videoencoder) · [`Aura2VideoDecoder`](#aura2videodecoder) · [`Aura2VideoEncoder`](#aura2videoencoder) · [`AuraVideoDecoder`](#auravideodecoder) · [`AuraVideoEncoder`](#auravideoencoder) · [`AvidMeridienCompressedVideoDecoder`](#avidmeridiencompressedvideodecoder) · [`AvidMeridienCompressedVideoEncoder`](#avidmeridiencompressedvideoencoder) · [`AvrnVideoDecoder`](#avrnvideodecoder) · [`AvrnVideoEncoder`](#avrnvideoencoder) · [`AvrpVideoDecoder`](#avrpvideodecoder) · [`AvrpVideoEncoder`](#avrpvideoencoder) · [`AvuiVideoDecoder`](#avuivideodecoder) · [`AvuiVideoEncoder`](#avuivideoencoder) · [`AyuvVideoDecoder`](#ayuvvideodecoder) · [`AyuvVideoEncoder`](#ayuvvideoencoder) · [`AzMovVideoDecoder`](#azmovvideodecoder) · [`BeamVbVideoDecoder`](#beamvbvideodecoder) · [`BeamVbVideoEncoder`](#beamvbvideoencoder) · [`BeamVideoDecoder`](#beamvideodecoder) · [`BethesdaVidVideoDecoder`](#bethesdavidvideodecoder) · [`BethesdaVidVideoEncoder`](#bethesdavidvideoencoder) · [`BfiVideoDecoder`](#bfivideodecoder) · [`BfiVideoEncoder`](#bfivideoencoder) · [`BinkVideoDecoder`](#binkvideodecoder) · [`BinkVideoEncoder`](#binkvideoencoder) · [`BitpackedVideoDecoder`](#bitpackedvideodecoder) · [`BitpackedVideoEncoder`](#bitpackedvideoencoder) · [`BlackmagicRawSensorPlanes`](#blackmagicrawsensorplanes) · [`BlackmagicRawVideoDecoder`](#blackmagicrawvideodecoder) · [`BmvVideoDecoder`](#bmvvideodecoder) · [`BmvVideoEncoder`](#bmvvideoencoder) · [`C93VideoDecoder`](#c93videodecoder) · [`C93VideoEncoder`](#c93videoencoder) · [`CDToonsVideoDecoder`](#cdtoonsvideodecoder) · [`CDToonsVideoEncoder`](#cdtoonsvideoencoder) · [`Ca2VideoDecoder`](#ca2videodecoder) · [`Caimans22VideoDecoder`](#caimans22videodecoder) · [`Caimans22VideoEncoder`](#caimans22videoencoder) · [`CaimansAdpcmCodec`](#caimansadpcmcodec) · [`CaimansProVideoDecoder`](#caimansprovideodecoder) · [`CaimansProVideoEncoder`](#caimansprovideoencoder) · [`CanopusLosslessVideoDecoder`](#canopuslosslessvideodecoder) · [`CanopusLosslessVideoEncoder`](#canopuslosslessvideoencoder) · [`CastlesMVideoDecoder`](#castlesmvideodecoder) · [`CastlesMVideoEncoder`](#castlesmvideoencoder) · [`CavsVideoDecoder`](#cavsvideodecoder) · [`CavsVideoEncoder`](#cavsvideoencoder) · [`CdgVideoDecoder`](#cdgvideodecoder) · [`CdgVideoEncoder`](#cdgvideoencoder) · [`CdxlVideoDecoder`](#cdxlvideodecoder) · [`CdxlVideoEncoder`](#cdxlvideoencoder) · [`CfdfAudioDecoder`](#cfdfaudiodecoder) · [`CfdfVideoDecoder`](#cfdfvideodecoder) · [`CgdiRecord`](#cgdirecord) · [`CgdiRecordReader`](#cgdirecordreader) · [`CineFormEncodingFormat`](#cineformencodingformat) · [`CineFormMultiViewDecoder`](#cineformmultiviewdecoder) · [`CineFormMultiViewEncoder`](#cineformmultiviewencoder) · [`CineFormScanMode`](#cineformscanmode) · [`CineFormVideoDecoder`](#cineformvideodecoder) · [`CineFormVideoEncoder`](#cineformvideoencoder) · [`CineRawVideoDecoder`](#cinerawvideodecoder) · [`CineRawVideoEncoder`](#cinerawvideoencoder) · [`CinepakVideoDecoder`](#cinepakvideodecoder) · [`CinepakVideoEncoder`](#cinepakvideoencoder) · [`ClearVideoDecoder`](#clearvideodecoder) · [`CljrVideoDecoder`](#cljrvideodecoder) · [`CljrVideoEncoder`](#cljrvideoencoder) · [`CpiaVideoDecoder`](#cpiavideodecoder) · [`CpiaVideoEncoder`](#cpiavideoencoder) · [`CreativeCmvDecoder`](#creativecmvdecoder) · [`CreativeYuvVideoDecoder`](#creativeyuvvideodecoder) · [`CreativeYuvVideoEncoder`](#creativeyuvvideoencoder) · [`CreatureShockAvsVideoDecoder`](#creatureshockavsvideodecoder) · [`CreatureShockAvsVideoEncoder`](#creatureshockavsvideoencoder) · [`CrhAudioDecoder`](#crhaudiodecoder) · [`CrhVideoDecoder`](#crhvideodecoder) · [`CrhVideoEncoder`](#crhvideoencoder) · [`CscdCompressionMode`](#cscdcompressionmode) · [`CscdVideoDecoder`](#cscdvideodecoder) · [`CscdVideoEncoder`](#cscdvideoencoder) · [`CupVideoDecoder`](#cupvideodecoder) · [`DarkMoonUmDecoder`](#darkmoonumdecoder) · [`DataEastSegaCdVideoDecoder`](#dataeastsegacdvideodecoder) · [`Defcon5VideoDecoder`](#defcon5videodecoder) · [`Defcon5VideoEncoder`](#defcon5videoencoder) · [`DelphineCinVideoDecoder`](#delphinecinvideodecoder) · [`DelphineCinVideoEncoder`](#delphinecinvideoencoder) · [`DeluxePaintAnmVideoDecoder`](#deluxepaintanmvideodecoder) · [`DeluxePaintAnmVideoEncoder`](#deluxepaintanmvideoencoder) · [`DfaVideoDecoder`](#dfavideodecoder) · [`DfaVideoEncoder`](#dfavideoencoder) · [`DiracEncoderOptions`](#diracencoderoptions) · [`DiracVideoDecoder`](#diracvideodecoder) · [`DiracVideoEncoder`](#diracvideoencoder) · [`DnxHdVideoDecoder`](#dnxhdvideodecoder) · [`DnxHdVideoEncoder`](#dnxhdvideoencoder) · [`DnxucVideoDecoder`](#dnxucvideodecoder) · [`DnxucVideoEncoder`](#dnxucvideoencoder) · [`DpegVideoDecoder`](#dpegvideodecoder) · [`DukVideoDecoder`](#dukvideodecoder) · [`DvVideoDecoder`](#dvvideodecoder) · [`DvVideoEncoder`](#dvvideoencoder) · [`DwarfCmvVideoDecoder`](#dwarfcmvvideodecoder) · [`DwarfCmvVideoEncoder`](#dwarfcmvvideoencoder) · [`DxaVideoDecoder`](#dxavideodecoder) · [`DxaVideoEncoder`](#dxavideoencoder) · [`DxtoryVideoDecoder`](#dxtoryvideodecoder) · [`DxtoryVideoEncoder`](#dxtoryvideoencoder) · [`DyuvVideoDecoder`](#dyuvvideodecoder) · [`DyuvVideoEncoder`](#dyuvvideoencoder) · [`EaCmvVideoDecoder`](#eacmvvideodecoder) · [`EaCmvVideoEncoder`](#eacmvvideoencoder) · [`EaMadVideoDecoder`](#eamadvideodecoder) · [`EaMadVideoEncoder`](#eamadvideoencoder) · [`EaTgqVideoDecoder`](#eatgqvideodecoder) · [`EaTgqVideoEncoder`](#eatgqvideoencoder) · [`EaTgvVideoDecoder`](#eatgvvideodecoder) · [`EaTgvVideoEncoder`](#eatgvvideoencoder) · [`EaTqiVideoDecoder`](#eatqivideodecoder) · [`EaTqiVideoEncoder`](#eatqivideoencoder) · [`EaVideoEncoderBase`](#eavideoencoderbase) · [`EightBpsVideoDecoder`](#eightbpsvideodecoder) · [`EightBpsVideoEncoder`](#eightbpsvideoencoder) · [`Escape122VideoDecoder`](#escape122videodecoder) · [`Escape122VideoEncoder`](#escape122videoencoder) · [`Escape124VideoDecoder`](#escape124videodecoder) · [`Escape124VideoEncoder`](#escape124videoencoder) · [`Escape130VideoDecoder`](#escape130videodecoder) · [`Escape130VideoEncoder`](#escape130videoencoder) · [`EvaVideoDecoder`](#evavideodecoder) · [`FastAudioDecoder`](#fastaudiodecoder) · [`FastCodecVideoDecoder`](#fastcodecvideodecoder) · [`FastCodecVideoEncoder`](#fastcodecvideoencoder) · [`Ffv1ContextModel`](#ffv1contextmodel) · [`Ffv1Decoder`](#ffv1decoder) · [`Ffv1Encoder`](#ffv1encoder) · [`Ffv1EncoderOptions`](#ffv1encoderoptions) · [`Ffv1EntropyCoder`](#ffv1entropycoder) · [`FicVideoDecoder`](#ficvideodecoder) · [`FicVideoEncoder`](#ficvideoencoder) · [`FlaVideoDecoder`](#flavideodecoder) · [`FlaVideoEncoder`](#flavideoencoder) · [`FlashSv2VideoDecoder`](#flashsv2videodecoder) · [`FlashSv2VideoEncoder`](#flashsv2videoencoder) · [`FlashSvVideoDecoder`](#flashsvvideodecoder) · [`FlashSvVideoEncoder`](#flashsvvideoencoder) · [`FlicVideoDecoder`](#flicvideodecoder) · [`FlicVideoEncoder`](#flicvideoencoder) · [`FmvcVideoDecoder`](#fmvcvideodecoder) · [`FmvcVideoEncoder`](#fmvcvideoencoder) · [`FrapsVideoDecoder`](#frapsvideodecoder) · [`FrapsVideoEncoder`](#frapsvideoencoder) · [`FrwuVideoDecoder`](#frwuvideodecoder) · [`FrwuVideoEncoder`](#frwuvideoencoder) · [`FstVideoDecoder`](#fstvideodecoder) · [`FstVideoEncoder`](#fstvideoencoder) · [`G2mVideoDecoder`](#g2mvideodecoder) · [`G2mVideoEncoder`](#g2mvideoencoder) · [`GavVideoDecoder`](#gavvideodecoder) · [`GdvVideoDecoder`](#gdvvideodecoder) · [`GdvVideoEncoder`](#gdvvideoencoder) · [`GlccMediaLibrary`](#glccmedialibrary) · [`GlccMediaLibrary.CatalogEntry`](#glccmedialibrarycatalogentry) · [`GlccReference`](#glccreference) · [`GlccReferenceWriter`](#glccreferencewriter) · [`GlccReferenceWriter.Result`](#glccreferencewriterresult) · [`GlccStreamFormat`](#glccstreamformat) · [`GlccVideoDecoder`](#glccvideodecoder) · [`H261VideoDecoder`](#h261videodecoder) · [`H261VideoEncoder`](#h261videoencoder) · [`H263VideoDecoder`](#h263videodecoder) · [`H263VideoEncoder`](#h263videoencoder) · [`H264VideoDecoder`](#h264videodecoder) · [`H264VideoEncoder`](#h264videoencoder) · [`H265VideoDecoder`](#h265videodecoder) · [`H265VideoEncoder`](#h265videoencoder) · [`HafVideoDecoder`](#hafvideodecoder) · [`HapDecoder`](#hapdecoder) · [`HapVideoEncoder`](#hapvideoencoder) · [`HighlanderFmvVideoDecoder`](#highlanderfmvvideodecoder) · [`Hnm4VideoDecoder`](#hnm4videodecoder) · [`Hnm4VideoEncoder`](#hnm4videoencoder) · [`Hnm5VideoDecoder`](#hnm5videodecoder) · [`Hnm5VideoEncoder`](#hnm5videoencoder) · [`HnmVideoDecoder`](#hnmvideodecoder) · [`HnmVideoEncoder`](#hnmvideoencoder) · [`HqHqaVideoDecoder`](#hqhqavideodecoder) · [`HqHqaVideoEncoder`](#hqhqavideoencoder) · [`HqxVideoDecoder`](#hqxvideodecoder) · [`HqxVideoEncoder`](#hqxvideoencoder) · [`HuffYuvDecoder`](#huffyuvdecoder) · [`HuffYuvEncoder`](#huffyuvencoder) · [`HuffYuvPredictionMethod`](#huffyuvpredictionmethod) · [`HymtVideoDecoder`](#hymtvideodecoder) · [`HymtVideoEncoder`](#hymtvideoencoder) · [`I420VideoDecoder`](#i420videodecoder) · [`I420VideoEncoder`](#i420videoencoder) · [`IdcinVideoDecoder`](#idcinvideodecoder) · [`IdcinVideoEncoder`](#idcinvideoencoder) · [`IgCodecVideoDecoder`](#igcodecvideodecoder) · [`IgCodecVideoEncoder`](#igcodecvideoencoder) · [`IldaVideoDecoder`](#ildavideodecoder) · [`ImdVideoDecoder`](#imdvideodecoder) · [`ImdVideoEncoder`](#imdvideoencoder) · [`Imm4VideoDecoder`](#imm4videodecoder) · [`Imm5VideoDecoder`](#imm5videodecoder) · [`Imm5VideoEncoder`](#imm5videoencoder) · [`Indeo2VideoDecoder`](#indeo2videodecoder) · [`Indeo2VideoEncoder`](#indeo2videoencoder) · [`Indeo3VideoDecoder`](#indeo3videodecoder) · [`Indeo3VideoEncoder`](#indeo3videoencoder) · [`Indeo4VideoDecoder`](#indeo4videodecoder) · [`Indeo4VideoEncoder`](#indeo4videoencoder) · [`Indeo5FrameMode`](#indeo5framemode) · [`Indeo5VideoDecoder`](#indeo5videodecoder) · [`Indeo5VideoEncoder`](#indeo5videoencoder) · [`IntelH263VideoDecoder`](#intelh263videodecoder) · [`IntelH263VideoEncoder`](#intelh263videoencoder) · [`InteractivePicturesVidDecoder`](#interactivepicturesviddecoder) · [`InterspectiveVideoDecoder`](#interspectivevideodecoder) · [`Ipj2VideoDecoder`](#ipj2videodecoder) · [`Ipj2VideoEncoder`](#ipj2videoencoder) · [`IpmaVideoDecoder`](#ipmavideodecoder) · [`IpmaVideoEncoder`](#ipmavideoencoder) · [`IyuvVideoDecoder`](#iyuvvideodecoder) · [`IyuvVideoEncoder`](#iyuvvideoencoder) · [`J2vVideoDecoder`](#j2vvideodecoder) · [`J2vVideoEncoder`](#j2vvideoencoder) · [`JamDecoder`](#jamdecoder) · [`JvVideoDecoder`](#jvvideodecoder) · [`JvVideoEncoder`](#jvvideoencoder) · [`Kgv1VideoDecoder`](#kgv1videodecoder) · [`Kgv1VideoEncoder`](#kgv1videoencoder) · [`KmvcVideoDecoder`](#kmvcvideodecoder) · [`KmvcVideoEncoder`](#kmvcvideoencoder) · [`LagarithVideoDecoder`](#lagarithvideodecoder) · [`LagarithVideoEncoder`](#lagarithvideoencoder) · [`LclZlibVideoDecoder`](#lclzlibvideodecoder) · [`LclZlibVideoEncoder`](#lclzlibvideoencoder) · [`LclZlibVideoEncoder.ImageType`](#lclzlibvideoencoderimagetype) · [`Lcw2VideoDecoder`](#lcw2videodecoder) · [`Lcw2VideoEncoder`](#lcw2videoencoder) · [`LeadVideoDecoder`](#leadvideodecoder) · [`LeadVideoEncoder`](#leadvideoencoder) · [`LegendQVideoDecoder`](#legendqvideodecoder) · [`LegendQVideoEncoder`](#legendqvideoencoder) · [`LmsVideoDecoder`](#lmsvideodecoder) · [`LocoVideoDecoder`](#locovideodecoder) · [`LocoVideoEncoder`](#locovideoencoder) · [`LotrAvVideoDecoder`](#lotravvideodecoder) · [`LscrVideoDecoder`](#lscrvideodecoder) · [`LscrVideoEncoder`](#lscrvideoencoder) · [`LunaRgbVideoDecoder`](#lunargbvideodecoder) · [`LunaRgbVideoEncoder`](#lunargbvideoencoder) · [`LunaYuvVideoDecoder`](#lunayuvvideodecoder) · [`LunaYuvVideoEncoder`](#lunayuvvideoencoder) · [`M101VideoDecoder`](#m101videodecoder) · [`M101VideoEncoder`](#m101videoencoder) · [`M95VideoDecoder`](#m95videodecoder) · [`M95VideoEncoder`](#m95videoencoder) · [`MagicYuvDecoder`](#magicyuvdecoder) · [`MagicYuvEncoder`](#magicyuvencoder) · [`MagicYuvEncoder.Predictor`](#magicyuvencoderpredictor) · [`MgifAudioDecoder`](#mgifaudiodecoder) · [`MgifVideoDecoder`](#mgifvideodecoder) · [`MicrocosmVideoDecoder`](#microcosmvideodecoder) · [`MicrocosmVideoEncoder`](#microcosmvideoencoder) · [`MicrosoftRleDecoder`](#microsoftrledecoder) · [`MicrosoftRleEncoder`](#microsoftrleencoder) · [`MicrosoftVideo1Decoder`](#microsoftvideo1decoder) · [`MicrosoftVideo1Encoder`](#microsoftvideo1encoder) · [`MimicVideoDecoder`](#mimicvideodecoder) · [`MimicVideoEncoder`](#mimicvideoencoder) · [`MjpegBVideoDecoder`](#mjpegbvideodecoder) · [`MjpegBVideoEncoder`](#mjpegbvideoencoder) · [`MlvRawVideoDecoder`](#mlvrawvideodecoder) · [`MlvRawVideoEncoder`](#mlvrawvideoencoder) · [`MobiclipVideoDecoder`](#mobiclipvideodecoder) · [`ModsImaAdpcmDecoder`](#modsimaadpcmdecoder) · [`MotionJpegDecoder`](#motionjpegdecoder) · [`MotionJpegVideoEncoder`](#motionjpegvideoencoder) · [`MotionPixelsVideoDecoder`](#motionpixelsvideodecoder) · [`MotionPixelsVideoEncoder`](#motionpixelsvideoencoder) · [`MotionWaveletsVideoDecoder`](#motionwaveletsvideodecoder) · [`MotionWaveletsVideoEncoder`](#motionwaveletsvideoencoder) · [`Mpeg1VideoDecoder`](#mpeg1videodecoder) · [`Mpeg1VideoEncoder`](#mpeg1videoencoder) · [`Mpeg2VideoDecoder`](#mpeg2videodecoder) · [`Mpeg2VideoEncoder`](#mpeg2videoencoder) · [`Mpeg4VideoDecoder`](#mpeg4videodecoder) · [`Mpeg4VideoEncoder`](#mpeg4videoencoder) · [`MsMpeg4VideoDecoder`](#msmpeg4videodecoder) · [`MsMpeg4VideoEncoder`](#msmpeg4videoencoder) · [`Msa1VideoDecoder`](#msa1videodecoder) · [`Msa1VideoEncoder`](#msa1videoencoder) · [`MsccVideoDecoder`](#msccvideodecoder) · [`MsccVideoEncoder`](#msccvideoencoder) · [`Mss1VideoDecoder`](#mss1videodecoder) · [`Mss1VideoEncoder`](#mss1videoencoder) · [`Mss2VideoDecoder`](#mss2videodecoder) · [`Mss2VideoEncoder`](#mss2videoencoder) · [`MsudVideoDecoder`](#msudvideodecoder) · [`MsudVideoEncoder`](#msudvideoencoder) · [`MszhVideoDecoder`](#mszhvideodecoder) · [`MszhVideoEncoder`](#mszhvideoencoder) · [`Mts2VideoDecoder`](#mts2videodecoder) · [`Mts2VideoEncoder`](#mts2videoencoder) · [`MuxVideoDecoder`](#muxvideodecoder) · [`MuxVideoEncoder`](#muxvideoencoder) · [`Mv30VideoDecoder`](#mv30videodecoder) · [`Mv30VideoEncoder`](#mv30videoencoder) · [`Mvc1VideoDecoder`](#mvc1videodecoder) · [`Mvc1VideoEncoder`](#mvc1videoencoder) · [`Mvc2VideoDecoder`](#mvc2videodecoder) · [`Mvc2VideoEncoder`](#mvc2videoencoder) · [`MvdvVideoDecoder`](#mvdvvideodecoder) · [`MvdvVideoEncoder`](#mvdvvideoencoder) · [`MveVideoDecoder`](#mvevideodecoder) · [`MveVideoEncoder`](#mvevideoencoder) · [`MvhaCompressionMode`](#mvhacompressionmode) · [`MvhaVideoDecoder`](#mvhavideodecoder) · [`MvhaVideoEncoder`](#mvhavideoencoder) · [`MwscVideoDecoder`](#mwscvideodecoder) · [`MwscVideoEncoder`](#mwscvideoencoder) · [`MxpegVideoDecoder`](#mxpegvideodecoder) · [`MxpegVideoEncoder`](#mxpegvideoencoder) · [`NoctropolisVidDecoder`](#noctropolisviddecoder) · [`NoctropolisVidEncoder`](#noctropolisvidencoder) · [`NotchLcVideoDecoder`](#notchlcvideodecoder) · [`NotchLcVideoEncoder`](#notchlcvideoencoder) · [`NuvCompression`](#nuvcompression) · [`NuvVideoDecoder`](#nuvvideodecoder) · [`NuvVideoEncoder`](#nuvvideoencoder) · [`Nv12VideoDecoder`](#nv12videodecoder) · [`Nv12VideoEncoder`](#nv12videoencoder) · [`Nv21VideoDecoder`](#nv21videodecoder) · [`Nv21VideoEncoder`](#nv21videoencoder) · [`NxvVideoDecoder`](#nxvvideodecoder) · [`PixletVideoDecoder`](#pixletvideodecoder) · [`PixletVideoEncoder`](#pixletvideoencoder) · [`PmvAudioDecoder`](#pmvaudiodecoder) · [`PmvVideoDecoder`](#pmvvideodecoder) · [`ProResRawVideoDecoder`](#proresrawvideodecoder) · [`ProResVideoDecoder`](#proresvideodecoder) · [`ProResVideoEncoder`](#proresvideoencoder) · [`ProSumerVideoDecoder`](#prosumervideodecoder) · [`ProSumerVideoEncoder`](#prosumervideoencoder) · [`Pvw2VideoDecoder`](#pvw2videodecoder) · [`Pvw2VideoEncoder`](#pvw2videoencoder) · [`QpegVideoDecoder`](#qpegvideodecoder) · [`QpegVideoEncoder`](#qpegvideoencoder) · [`QuickTimeRleDecoder`](#quicktimerledecoder) · [`QuickTimeRleEncoder`](#quicktimerleencoder) · [`R10kVideoDecoder`](#r10kvideodecoder) · [`R10kVideoEncoder`](#r10kvideoencoder) · [`R210VideoDecoder`](#r210videodecoder) · [`R210VideoEncoder`](#r210videoencoder) · [`RadiusStudioVideoDecoder`](#radiusstudiovideodecoder) · [`RadiusStudioVideoEncoder`](#radiusstudiovideoencoder) · [`RascVideoDecoder`](#rascvideodecoder) · [`RascVideoEncoder`](#rascvideoencoder) · [`RawPlanarVideoDecoder`](#rawplanarvideodecoder) · [`RawPlanarVideoEncoder`](#rawplanarvideoencoder) · [`RawVideoDecoder`](#rawvideodecoder) · [`RawVideoEncoder`](#rawvideoencoder) · [`RealVideo2Decoder`](#realvideo2decoder) · [`RealVideo2Encoder`](#realvideo2encoder) · [`RealVideo30VideoDecoder`](#realvideo30videodecoder) · [`RealVideo30VideoEncoder`](#realvideo30videoencoder) · [`RealVideo40VideoDecoder`](#realvideo40videodecoder) · [`RealVideo40VideoEncoder`](#realvideo40videoencoder) · [`RealVideoDecoder`](#realvideodecoder) · [`RealVideoEncoder`](#realvideoencoder) · [`ResolumeDxvVideoDecoder`](#resolumedxvvideodecoder) · [`ResolumeDxvVideoEncoder`](#resolumedxvvideoencoder) · [`RoqVideoDecoder`](#roqvideodecoder) · [`RoqVideoEncoder`](#roqvideoencoder) · [`RsccVideoDecoder`](#rsccvideodecoder) · [`RsccVideoEncoder`](#rsccvideoencoder) · [`Rtv1VideoDecoder`](#rtv1videodecoder) · [`Rtv1VideoEncoder`](#rtv1videoencoder) · [`Rv60VideoDecoder`](#rv60videodecoder) · [`Rv60VideoEncoder`](#rv60videoencoder) · [`SanmVideoDecoder`](#sanmvideodecoder) · [`SanmVideoEncoder`](#sanmvideoencoder) · [`SclsVideoDecoder`](#sclsvideodecoder) · [`SclsVideoEncoder`](#sclsvideoencoder) · [`ScprVideoDecoder`](#scprvideodecoder) · [`ScprVideoEncoder`](#scprvideoencoder) · [`ScreenpressoVideoDecoder`](#screenpressovideodecoder) · [`ScreenpressoVideoEncoder`](#screenpressovideoencoder) · [`SgaVideoDecoder`](#sgavideodecoder) · [`SgaVideoEncoder`](#sgavideoencoder) · [`SgiRawVideoCodec`](#sgirawvideocodec) · [`SgiRleVideoDecoder`](#sgirlevideodecoder) · [`SgiRleVideoEncoder`](#sgirlevideoencoder) · [`SheerVideoDecoder`](#sheervideodecoder) · [`SheerVideoEncoder`](#sheervideoencoder) · [`SksVideoDecoder`](#sksvideodecoder) · [`SmackerVideoDecoder`](#smackervideodecoder) · [`SmackerVideoEncoder`](#smackervideoencoder) · [`SmvVideoDecoder`](#smvvideodecoder) · [`SmvVideoEncoder`](#smvvideoencoder) · [`SnowEncoderOptions`](#snowencoderoptions) · [`SnowVideoDecoder`](#snowvideodecoder) · [`SnowVideoEncoder`](#snowvideoencoder) · [`SpeedHqVideoDecoder`](#speedhqvideodecoder) · [`SpeedHqVideoEncoder`](#speedhqvideoencoder) · [`SunplusJpegVideoDecoder`](#sunplusjpegvideodecoder) · [`SunplusJpegVideoEncoder`](#sunplusjpegvideoencoder) · [`Svq1VideoDecoder`](#svq1videodecoder) · [`Svq1VideoEncoder`](#svq1videoencoder) · [`Svq3VideoDecoder`](#svq3videodecoder) · [`Svq3VideoEncoder`](#svq3videoencoder) · [`SxAudioDecoder`](#sxaudiodecoder) · [`TargaY216VideoDecoder`](#targay216videodecoder) · [`TargaY216VideoEncoder`](#targay216videoencoder) · [`TdscVideoDecoder`](#tdscvideodecoder) · [`TdscVideoEncoder`](#tdscvideoencoder) · [`TheoraVideoDecoder`](#theoravideodecoder) · [`TheoraVideoEncoder`](#theoravideoencoder) · [`TmvVideoDecoder`](#tmvvideodecoder) · [`TmvVideoEncoder`](#tmvvideoencoder) · [`ToponokyVideoDecoder`](#toponokyvideodecoder) · [`ToponokyVideoEncoder`](#toponokyvideoencoder) · [`TrueMotion1VideoDecoder`](#truemotion1videodecoder) · [`TrueMotion1VideoEncoder`](#truemotion1videoencoder) · [`TrueMotion2RtVideoDecoder`](#truemotion2rtvideodecoder) · [`TrueMotion2RtVideoEncoder`](#truemotion2rtvideoencoder) · [`TrueMotion2VideoDecoder`](#truemotion2videodecoder) · [`TrueMotion2VideoEncoder`](#truemotion2videoencoder) · [`Tscc2VideoDecoder`](#tscc2videodecoder) · [`Tscc2VideoEncoder`](#tscc2videoencoder) · [`TsccVideoDecoder`](#tsccvideodecoder) · [`TsccVideoEncoder`](#tsccvideoencoder) · [`UltiMotionVideoDecoder`](#ultimotionvideodecoder) · [`UltiMotionVideoEncoder`](#ultimotionvideoencoder) · [`Uncompressed012vVideoDecoder`](#uncompressed012vvideodecoder) · [`Uncompressed012vVideoEncoder`](#uncompressed012vvideoencoder) · [`UtVideoDecoder`](#utvideodecoder) · [`UtVideoEncoder`](#utvideoencoder) · [`UtVideoT2Decoder`](#utvideot2decoder) · [`UtVideoT2Encoder`](#utvideot2encoder) · [`UyvyVideoDecoder`](#uyvyvideodecoder) · [`UyvyVideoEncoder`](#uyvyvideoencoder) · [`V210VideoDecoder`](#v210videodecoder) · [`V210VideoEncoder`](#v210videoencoder) · [`V210XVideoDecoder`](#v210xvideodecoder) · [`V210XVideoEncoder`](#v210xvideoencoder) · [`V308VideoDecoder`](#v308videodecoder) · [`V308VideoEncoder`](#v308videoencoder) · [`V408VideoDecoder`](#v408videodecoder) · [`V408VideoEncoder`](#v408videoencoder) · [`VasVideoDecoder`](#vasvideodecoder) · [`VasVideoEncoder`](#vasvideoencoder) · [`VbleVideoDecoder`](#vblevideodecoder) · [`VbleVideoEncoder`](#vblevideoencoder) · [`Vc1VideoDecoder`](#vc1videodecoder) · [`Vc1VideoEncoder`](#vc1videoencoder) · [`Vcr1VideoDecoder`](#vcr1videodecoder) · [`Vcr1VideoEncoder`](#vcr1videoencoder) · [`VideoXLVideoDecoder`](#videoxlvideodecoder) · [`VideoXLVideoEncoder`](#videoxlvideoencoder) · [`VmdVideoDecoder`](#vmdvideodecoder) · [`VmdVideoEncoder`](#vmdvideoencoder) · [`VmixVideoDecoder`](#vmixvideodecoder) · [`VmixVideoEncoder`](#vmixvideoencoder) · [`VmncVideoDecoder`](#vmncvideodecoder) · [`VmncVideoEncoder`](#vmncvideoencoder) · [`Vp3VideoDecoder`](#vp3videodecoder) · [`Vp3VideoEncoder`](#vp3videoencoder) · [`Vp4VideoDecoder`](#vp4videodecoder) · [`Vp4VideoEncoder`](#vp4videoencoder) · [`Vp5VideoDecoder`](#vp5videodecoder) · [`Vp5VideoEncoder`](#vp5videoencoder) · [`Vp6VideoDecoder`](#vp6videodecoder) · [`Vp6VideoEncoder`](#vp6videoencoder) · [`Vp7VideoDecoder`](#vp7videodecoder) · [`Vp7VideoEncoder`](#vp7videoencoder) · [`Vp8VideoDecoder`](#vp8videodecoder) · [`Vp8VideoEncoder`](#vp8videoencoder) · [`Vp9VideoDecoder`](#vp9videodecoder) · [`Vp9VideoEncoder`](#vp9videoencoder) · [`VqaVideoDecoder`](#vqavideodecoder) · [`VqaVideoEncoder`](#vqavideoencoder) · [`VqcVideoDecoder`](#vqcvideodecoder) · [`VqcVideoEncoder`](#vqcvideoencoder) · [`VssvVideoDecoder`](#vssvvideodecoder) · [`VssvVideoEncoder`](#vssvvideoencoder) · [`VsswVideoDecoder`](#vsswvideodecoder) · [`VsswVideoEncoder`](#vsswvideoencoder) · [`VyuyVideoDecoder`](#vyuyvideodecoder) · [`VyuyVideoEncoder`](#vyuyvideoencoder) · [`WcmvVideoDecoder`](#wcmvvideodecoder) · [`WcmvVideoEncoder`](#wcmvvideoencoder) · [`WinxVideoDecoder`](#winxvideodecoder) · [`WinxVideoEncoder`](#winxvideoencoder) · [`Wmv1VideoDecoder`](#wmv1videodecoder) · [`Wmv1VideoEncoder`](#wmv1videoencoder) · [`Wmv2VideoDecoder`](#wmv2videodecoder) · [`Wmv2VideoEncoder`](#wmv2videoencoder) · [`Wnv1VideoDecoder`](#wnv1videodecoder) · [`Wnv1VideoEncoder`](#wnv1videoencoder) · [`XmpgVideoDecoder`](#xmpgvideodecoder) · [`XmpgVideoEncoder`](#xmpgvideoencoder) · [`Y41pVideoDecoder`](#y41pvideodecoder) · [`Y41pVideoEncoder`](#y41pvideoencoder) · [`Y800VideoDecoder`](#y800videodecoder) · [`Y800VideoEncoder`](#y800videoencoder) · [`YlcVideoDecoder`](#ylcvideodecoder) · [`YlcVideoEncoder`](#ylcvideoencoder) · [`Yuy2VideoDecoder`](#yuy2videodecoder) · [`Yuy2VideoEncoder`](#yuy2videoencoder) · [`Yv12VideoDecoder`](#yv12videodecoder) · [`Yv12VideoEncoder`](#yv12videoencoder) · [`YvyuVideoDecoder`](#yvyuvideodecoder) · [`YvyuVideoEncoder`](#yvyuvideoencoder) · [`ZeroCodecVideoDecoder`](#zerocodecvideodecoder) · [`ZeroCodecVideoEncoder`](#zerocodecvideoencoder) · [`ZmbvVideoDecoder`](#zmbvvideodecoder) · [`ZmbvVideoEncoder`](#zmbvvideoencoder)
+[`AascVideoDecoder`](#aascvideodecoder) · [`AascVideoEncoder`](#aascvideoencoder) · [`AgmVideoDecoder`](#agmvideodecoder) · [`AgmVideoEncoder`](#agmvideoencoder) · [`AicVideoDecoder`](#aicvideodecoder) · [`AicVideoEncoder`](#aicvideoencoder) · [`AjpgVideoDecoder`](#ajpgvideodecoder) · [`AjpgVideoEncoder`](#ajpgvideoencoder) · [`AmfVideoDecoder`](#amfvideodecoder) · [`AmvAdpcmCodec`](#amvadpcmcodec) · [`AmvVideoDecoder`](#amvvideodecoder) · [`AmvVideoEncoder`](#amvvideoencoder) · [`AnimVideoDecoder`](#animvideodecoder) · [`AnimVideoEncoder`](#animvideoencoder) · [`AppleGraphicsDecoder`](#applegraphicsdecoder) · [`AppleGraphicsEncoder`](#applegraphicsencoder) · [`AppleVideoDecoder`](#applevideodecoder) · [`AppleVideoEncoder`](#applevideoencoder) · [`ApvEncoderSettings`](#apvencodersettings) · [`ApvVideoDecoder`](#apvvideodecoder) · [`ApvVideoEncoder`](#apvvideoencoder) · [`ArbcVideoDecoder`](#arbcvideodecoder) · [`ArbcVideoEncoder`](#arbcvideoencoder) · [`ArrirawColorProcessing`](#arrirawcolorprocessing) · [`ArrirawVideoDecoder`](#arrirawvideodecoder) · [`ArrirawVideoEncoder`](#arrirawvideoencoder) · [`AslcVideoDecoder`](#aslcvideodecoder) · [`AslcVideoEncoder`](#aslcvideoencoder) · [`Asv1VideoDecoder`](#asv1videodecoder) · [`Asv1VideoEncoder`](#asv1videoencoder) · [`Asv2VideoDecoder`](#asv2videodecoder) · [`Asv2VideoEncoder`](#asv2videoencoder) · [`Aura2VideoDecoder`](#aura2videodecoder) · [`Aura2VideoEncoder`](#aura2videoencoder) · [`AuraVideoDecoder`](#auravideodecoder) · [`AuraVideoEncoder`](#auravideoencoder) · [`AvidMeridienCompressedVideoDecoder`](#avidmeridiencompressedvideodecoder) · [`AvidMeridienCompressedVideoEncoder`](#avidmeridiencompressedvideoencoder) · [`AvrnVideoDecoder`](#avrnvideodecoder) · [`AvrnVideoEncoder`](#avrnvideoencoder) · [`AvrpVideoDecoder`](#avrpvideodecoder) · [`AvrpVideoEncoder`](#avrpvideoencoder) · [`AvuiVideoDecoder`](#avuivideodecoder) · [`AvuiVideoEncoder`](#avuivideoencoder) · [`AyuvVideoDecoder`](#ayuvvideodecoder) · [`AyuvVideoEncoder`](#ayuvvideoencoder) · [`AzMovVideoDecoder`](#azmovvideodecoder) · [`BeamRgb555ColorCoding`](#beamrgb555colorcoding) · [`BeamVbVideoDecoder`](#beamvbvideodecoder) · [`BeamVbVideoEncoder`](#beamvbvideoencoder) · [`BeamVideoDecoder`](#beamvideodecoder) · [`BethesdaVidVideoDecoder`](#bethesdavidvideodecoder) · [`BethesdaVidVideoEncoder`](#bethesdavidvideoencoder) · [`BfiVideoDecoder`](#bfivideodecoder) · [`BfiVideoEncoder`](#bfivideoencoder) · [`BinkVideoDecoder`](#binkvideodecoder) · [`BinkVideoEncoder`](#binkvideoencoder) · [`BitpackedVideoDecoder`](#bitpackedvideodecoder) · [`BitpackedVideoEncoder`](#bitpackedvideoencoder) · [`BlackmagicRawSensorPlanes`](#blackmagicrawsensorplanes) · [`BlackmagicRawVideoDecoder`](#blackmagicrawvideodecoder) · [`BmvVideoDecoder`](#bmvvideodecoder) · [`BmvVideoEncoder`](#bmvvideoencoder) · [`C93VideoDecoder`](#c93videodecoder) · [`C93VideoEncoder`](#c93videoencoder) · [`CDToonsVideoDecoder`](#cdtoonsvideodecoder) · [`CDToonsVideoEncoder`](#cdtoonsvideoencoder) · [`Ca2VideoDecoder`](#ca2videodecoder) · [`Caimans22VideoDecoder`](#caimans22videodecoder) · [`Caimans22VideoEncoder`](#caimans22videoencoder) · [`CaimansAdpcmCodec`](#caimansadpcmcodec) · [`CaimansProVideoDecoder`](#caimansprovideodecoder) · [`CaimansProVideoEncoder`](#caimansprovideoencoder) · [`CanopusLosslessVideoDecoder`](#canopuslosslessvideodecoder) · [`CanopusLosslessVideoEncoder`](#canopuslosslessvideoencoder) · [`CastlesMVideoDecoder`](#castlesmvideodecoder) · [`CastlesMVideoEncoder`](#castlesmvideoencoder) · [`CavsVideoDecoder`](#cavsvideodecoder) · [`CavsVideoEncoder`](#cavsvideoencoder) · [`CdgVideoDecoder`](#cdgvideodecoder) · [`CdgVideoEncoder`](#cdgvideoencoder) · [`CdxlVideoDecoder`](#cdxlvideodecoder) · [`CdxlVideoEncoder`](#cdxlvideoencoder) · [`CfdfAudioDecoder`](#cfdfaudiodecoder) · [`CfdfVideoDecoder`](#cfdfvideodecoder) · [`CgdiRecord`](#cgdirecord) · [`CgdiRecordReader`](#cgdirecordreader) · [`CineFormEncodingFormat`](#cineformencodingformat) · [`CineFormMultiViewDecoder`](#cineformmultiviewdecoder) · [`CineFormMultiViewEncoder`](#cineformmultiviewencoder) · [`CineFormScanMode`](#cineformscanmode) · [`CineFormVideoDecoder`](#cineformvideodecoder) · [`CineFormVideoEncoder`](#cineformvideoencoder) · [`CineRawVideoDecoder`](#cinerawvideodecoder) · [`CineRawVideoEncoder`](#cinerawvideoencoder) · [`CinepakVideoDecoder`](#cinepakvideodecoder) · [`CinepakVideoEncoder`](#cinepakvideoencoder) · [`ClearVideoDecoder`](#clearvideodecoder) · [`CljrVideoDecoder`](#cljrvideodecoder) · [`CljrVideoEncoder`](#cljrvideoencoder) · [`CpiaVideoDecoder`](#cpiavideodecoder) · [`CpiaVideoEncoder`](#cpiavideoencoder) · [`CreativeCmvDecoder`](#creativecmvdecoder) · [`CreativeYuvVideoDecoder`](#creativeyuvvideodecoder) · [`CreativeYuvVideoEncoder`](#creativeyuvvideoencoder) · [`CreatureShockAvsVideoDecoder`](#creatureshockavsvideodecoder) · [`CreatureShockAvsVideoEncoder`](#creatureshockavsvideoencoder) · [`CrhAudioDecoder`](#crhaudiodecoder) · [`CrhVideoDecoder`](#crhvideodecoder) · [`CrhVideoEncoder`](#crhvideoencoder) · [`CscdCompressionMode`](#cscdcompressionmode) · [`CscdVideoDecoder`](#cscdvideodecoder) · [`CscdVideoEncoder`](#cscdvideoencoder) · [`CupVideoDecoder`](#cupvideodecoder) · [`DarkMoonUmDecoder`](#darkmoonumdecoder) · [`DataEastSegaCdVideoDecoder`](#dataeastsegacdvideodecoder) · [`Defcon5VideoDecoder`](#defcon5videodecoder) · [`Defcon5VideoEncoder`](#defcon5videoencoder) · [`DelphineCinVideoDecoder`](#delphinecinvideodecoder) · [`DelphineCinVideoEncoder`](#delphinecinvideoencoder) · [`DeluxePaintAnmVideoDecoder`](#deluxepaintanmvideodecoder) · [`DeluxePaintAnmVideoEncoder`](#deluxepaintanmvideoencoder) · [`DfaVideoDecoder`](#dfavideodecoder) · [`DfaVideoEncoder`](#dfavideoencoder) · [`DiracEncoderOptions`](#diracencoderoptions) · [`DiracVideoDecoder`](#diracvideodecoder) · [`DiracVideoEncoder`](#diracvideoencoder) · [`DnxHdVideoDecoder`](#dnxhdvideodecoder) · [`DnxHdVideoEncoder`](#dnxhdvideoencoder) · [`DnxucVideoDecoder`](#dnxucvideodecoder) · [`DnxucVideoEncoder`](#dnxucvideoencoder) · [`DpegVideoDecoder`](#dpegvideodecoder) · [`DukVideoDecoder`](#dukvideodecoder) · [`DvVideoDecoder`](#dvvideodecoder) · [`DvVideoEncoder`](#dvvideoencoder) · [`DwarfCmvVideoDecoder`](#dwarfcmvvideodecoder) · [`DwarfCmvVideoEncoder`](#dwarfcmvvideoencoder) · [`DxaVideoDecoder`](#dxavideodecoder) · [`DxaVideoEncoder`](#dxavideoencoder) · [`DxtoryVideoDecoder`](#dxtoryvideodecoder) · [`DxtoryVideoEncoder`](#dxtoryvideoencoder) · [`DyuvVideoDecoder`](#dyuvvideodecoder) · [`DyuvVideoEncoder`](#dyuvvideoencoder) · [`EaCmvVideoDecoder`](#eacmvvideodecoder) · [`EaCmvVideoEncoder`](#eacmvvideoencoder) · [`EaMadVideoDecoder`](#eamadvideodecoder) · [`EaMadVideoEncoder`](#eamadvideoencoder) · [`EaTgqVideoDecoder`](#eatgqvideodecoder) · [`EaTgqVideoEncoder`](#eatgqvideoencoder) · [`EaTgvVideoDecoder`](#eatgvvideodecoder) · [`EaTgvVideoEncoder`](#eatgvvideoencoder) · [`EaTqiVideoDecoder`](#eatqivideodecoder) · [`EaTqiVideoEncoder`](#eatqivideoencoder) · [`EaVideoEncoderBase`](#eavideoencoderbase) · [`EightBpsVideoDecoder`](#eightbpsvideodecoder) · [`EightBpsVideoEncoder`](#eightbpsvideoencoder) · [`Escape122VideoDecoder`](#escape122videodecoder) · [`Escape122VideoEncoder`](#escape122videoencoder) · [`Escape124VideoDecoder`](#escape124videodecoder) · [`Escape124VideoEncoder`](#escape124videoencoder) · [`Escape130VideoDecoder`](#escape130videodecoder) · [`Escape130VideoEncoder`](#escape130videoencoder) · [`EvaVideoDecoder`](#evavideodecoder) · [`FastAudioDecoder`](#fastaudiodecoder) · [`FastCodecVideoDecoder`](#fastcodecvideodecoder) · [`FastCodecVideoEncoder`](#fastcodecvideoencoder) · [`Ffv1ContextModel`](#ffv1contextmodel) · [`Ffv1Decoder`](#ffv1decoder) · [`Ffv1Encoder`](#ffv1encoder) · [`Ffv1EncoderOptions`](#ffv1encoderoptions) · [`Ffv1EntropyCoder`](#ffv1entropycoder) · [`FicVideoDecoder`](#ficvideodecoder) · [`FicVideoEncoder`](#ficvideoencoder) · [`FlaVideoDecoder`](#flavideodecoder) · [`FlaVideoEncoder`](#flavideoencoder) · [`FlashSv2VideoDecoder`](#flashsv2videodecoder) · [`FlashSv2VideoEncoder`](#flashsv2videoencoder) · [`FlashSvVideoDecoder`](#flashsvvideodecoder) · [`FlashSvVideoEncoder`](#flashsvvideoencoder) · [`FlicVideoDecoder`](#flicvideodecoder) · [`FlicVideoEncoder`](#flicvideoencoder) · [`FmvcVideoDecoder`](#fmvcvideodecoder) · [`FmvcVideoEncoder`](#fmvcvideoencoder) · [`FrapsVideoDecoder`](#frapsvideodecoder) · [`FrapsVideoEncoder`](#frapsvideoencoder) · [`FrwuVideoDecoder`](#frwuvideodecoder) · [`FrwuVideoEncoder`](#frwuvideoencoder) · [`FstVideoDecoder`](#fstvideodecoder) · [`FstVideoEncoder`](#fstvideoencoder) · [`G2mVideoDecoder`](#g2mvideodecoder) · [`G2mVideoEncoder`](#g2mvideoencoder) · [`GavVideoDecoder`](#gavvideodecoder) · [`GdvVideoDecoder`](#gdvvideodecoder) · [`GdvVideoEncoder`](#gdvvideoencoder) · [`GlccMediaLibrary`](#glccmedialibrary) · [`GlccMediaLibrary.CatalogEntry`](#glccmedialibrarycatalogentry) · [`GlccReference`](#glccreference) · [`GlccReferenceWriter`](#glccreferencewriter) · [`GlccReferenceWriter.Result`](#glccreferencewriterresult) · [`GlccStreamFormat`](#glccstreamformat) · [`GlccVideoDecoder`](#glccvideodecoder) · [`H261VideoDecoder`](#h261videodecoder) · [`H261VideoEncoder`](#h261videoencoder) · [`H263VideoDecoder`](#h263videodecoder) · [`H263VideoEncoder`](#h263videoencoder) · [`H264VideoDecoder`](#h264videodecoder) · [`H264VideoEncoder`](#h264videoencoder) · [`H265VideoDecoder`](#h265videodecoder) · [`H265VideoEncoder`](#h265videoencoder) · [`HafVideoDecoder`](#hafvideodecoder) · [`HapDecoder`](#hapdecoder) · [`HapVideoEncoder`](#hapvideoencoder) · [`HighlanderFmvVideoDecoder`](#highlanderfmvvideodecoder) · [`Hnm4VideoDecoder`](#hnm4videodecoder) · [`Hnm4VideoEncoder`](#hnm4videoencoder) · [`Hnm5VideoDecoder`](#hnm5videodecoder) · [`Hnm5VideoEncoder`](#hnm5videoencoder) · [`HnmVideoDecoder`](#hnmvideodecoder) · [`HnmVideoEncoder`](#hnmvideoencoder) · [`HqHqaVideoDecoder`](#hqhqavideodecoder) · [`HqHqaVideoEncoder`](#hqhqavideoencoder) · [`HqxVideoDecoder`](#hqxvideodecoder) · [`HqxVideoEncoder`](#hqxvideoencoder) · [`HuffYuvDecoder`](#huffyuvdecoder) · [`HuffYuvEncoder`](#huffyuvencoder) · [`HuffYuvPredictionMethod`](#huffyuvpredictionmethod) · [`HymtVideoDecoder`](#hymtvideodecoder) · [`HymtVideoEncoder`](#hymtvideoencoder) · [`I420VideoDecoder`](#i420videodecoder) · [`I420VideoEncoder`](#i420videoencoder) · [`IdcinVideoDecoder`](#idcinvideodecoder) · [`IdcinVideoEncoder`](#idcinvideoencoder) · [`IgCodecVideoDecoder`](#igcodecvideodecoder) · [`IgCodecVideoEncoder`](#igcodecvideoencoder) · [`IldaVideoDecoder`](#ildavideodecoder) · [`IldaVideoEncoder`](#ildavideoencoder) · [`ImdVideoDecoder`](#imdvideodecoder) · [`ImdVideoEncoder`](#imdvideoencoder) · [`Imm4VideoDecoder`](#imm4videodecoder) · [`Imm5VideoDecoder`](#imm5videodecoder) · [`Imm5VideoEncoder`](#imm5videoencoder) · [`Indeo2VideoDecoder`](#indeo2videodecoder) · [`Indeo2VideoEncoder`](#indeo2videoencoder) · [`Indeo3VideoDecoder`](#indeo3videodecoder) · [`Indeo3VideoEncoder`](#indeo3videoencoder) · [`Indeo4VideoDecoder`](#indeo4videodecoder) · [`Indeo4VideoEncoder`](#indeo4videoencoder) · [`Indeo5FrameMode`](#indeo5framemode) · [`Indeo5VideoDecoder`](#indeo5videodecoder) · [`Indeo5VideoEncoder`](#indeo5videoencoder) · [`IntelH263VideoDecoder`](#intelh263videodecoder) · [`IntelH263VideoEncoder`](#intelh263videoencoder) · [`InteractivePicturesVidDecoder`](#interactivepicturesviddecoder) · [`InterspectiveVideoDecoder`](#interspectivevideodecoder) · [`Ipj2VideoDecoder`](#ipj2videodecoder) · [`Ipj2VideoEncoder`](#ipj2videoencoder) · [`IpmaVideoDecoder`](#ipmavideodecoder) · [`IpmaVideoEncoder`](#ipmavideoencoder) · [`IyuvVideoDecoder`](#iyuvvideodecoder) · [`IyuvVideoEncoder`](#iyuvvideoencoder) · [`J2vVideoDecoder`](#j2vvideodecoder) · [`J2vVideoEncoder`](#j2vvideoencoder) · [`JamDecoder`](#jamdecoder) · [`JvVideoDecoder`](#jvvideodecoder) · [`JvVideoEncoder`](#jvvideoencoder) · [`Kgv1VideoDecoder`](#kgv1videodecoder) · [`Kgv1VideoEncoder`](#kgv1videoencoder) · [`KmvcVideoDecoder`](#kmvcvideodecoder) · [`KmvcVideoEncoder`](#kmvcvideoencoder) · [`LagarithVideoDecoder`](#lagarithvideodecoder) · [`LagarithVideoEncoder`](#lagarithvideoencoder) · [`LclZlibVideoDecoder`](#lclzlibvideodecoder) · [`LclZlibVideoEncoder`](#lclzlibvideoencoder) · [`LclZlibVideoEncoder.ImageType`](#lclzlibvideoencoderimagetype) · [`Lcw2VideoDecoder`](#lcw2videodecoder) · [`Lcw2VideoEncoder`](#lcw2videoencoder) · [`LeadVideoDecoder`](#leadvideodecoder) · [`LeadVideoEncoder`](#leadvideoencoder) · [`LegendQVideoDecoder`](#legendqvideodecoder) · [`LegendQVideoEncoder`](#legendqvideoencoder) · [`LmsVideoDecoder`](#lmsvideodecoder) · [`LocoVideoDecoder`](#locovideodecoder) · [`LocoVideoEncoder`](#locovideoencoder) · [`LotrAvVideoDecoder`](#lotravvideodecoder) · [`LscrVideoDecoder`](#lscrvideodecoder) · [`LscrVideoEncoder`](#lscrvideoencoder) · [`LunaRgbVideoDecoder`](#lunargbvideodecoder) · [`LunaRgbVideoEncoder`](#lunargbvideoencoder) · [`LunaYuvVideoDecoder`](#lunayuvvideodecoder) · [`LunaYuvVideoEncoder`](#lunayuvvideoencoder) · [`M101VideoDecoder`](#m101videodecoder) · [`M101VideoEncoder`](#m101videoencoder) · [`M95VideoDecoder`](#m95videodecoder) · [`M95VideoEncoder`](#m95videoencoder) · [`MagicYuvDecoder`](#magicyuvdecoder) · [`MagicYuvEncoder`](#magicyuvencoder) · [`MagicYuvEncoder.Predictor`](#magicyuvencoderpredictor) · [`MgifAudioDecoder`](#mgifaudiodecoder) · [`MgifVideoDecoder`](#mgifvideodecoder) · [`MicrocosmVideoDecoder`](#microcosmvideodecoder) · [`MicrocosmVideoEncoder`](#microcosmvideoencoder) · [`MicrosoftRleDecoder`](#microsoftrledecoder) · [`MicrosoftRleEncoder`](#microsoftrleencoder) · [`MicrosoftVideo1Decoder`](#microsoftvideo1decoder) · [`MicrosoftVideo1Encoder`](#microsoftvideo1encoder) · [`MimicVideoDecoder`](#mimicvideodecoder) · [`MimicVideoEncoder`](#mimicvideoencoder) · [`MjpegBVideoDecoder`](#mjpegbvideodecoder) · [`MjpegBVideoEncoder`](#mjpegbvideoencoder) · [`MlvRawVideoDecoder`](#mlvrawvideodecoder) · [`MlvRawVideoEncoder`](#mlvrawvideoencoder) · [`MobiclipVideoDecoder`](#mobiclipvideodecoder) · [`ModsImaAdpcmDecoder`](#modsimaadpcmdecoder) · [`MotionJpegDecoder`](#motionjpegdecoder) · [`MotionJpegVideoEncoder`](#motionjpegvideoencoder) · [`MotionPixelsVideoDecoder`](#motionpixelsvideodecoder) · [`MotionPixelsVideoEncoder`](#motionpixelsvideoencoder) · [`MotionWaveletsVideoDecoder`](#motionwaveletsvideodecoder) · [`MotionWaveletsVideoEncoder`](#motionwaveletsvideoencoder) · [`Mpeg1VideoDecoder`](#mpeg1videodecoder) · [`Mpeg1VideoEncoder`](#mpeg1videoencoder) · [`Mpeg2VideoDecoder`](#mpeg2videodecoder) · [`Mpeg2VideoEncoder`](#mpeg2videoencoder) · [`Mpeg4VideoDecoder`](#mpeg4videodecoder) · [`Mpeg4VideoEncoder`](#mpeg4videoencoder) · [`MsMpeg4VideoDecoder`](#msmpeg4videodecoder) · [`MsMpeg4VideoEncoder`](#msmpeg4videoencoder) · [`Msa1VideoDecoder`](#msa1videodecoder) · [`Msa1VideoEncoder`](#msa1videoencoder) · [`MsccVideoDecoder`](#msccvideodecoder) · [`MsccVideoEncoder`](#msccvideoencoder) · [`Mss1VideoDecoder`](#mss1videodecoder) · [`Mss1VideoEncoder`](#mss1videoencoder) · [`Mss2VideoDecoder`](#mss2videodecoder) · [`Mss2VideoEncoder`](#mss2videoencoder) · [`MsudVideoDecoder`](#msudvideodecoder) · [`MsudVideoEncoder`](#msudvideoencoder) · [`MszhVideoDecoder`](#mszhvideodecoder) · [`MszhVideoEncoder`](#mszhvideoencoder) · [`Mts2VideoDecoder`](#mts2videodecoder) · [`Mts2VideoEncoder`](#mts2videoencoder) · [`MuxVideoDecoder`](#muxvideodecoder) · [`MuxVideoEncoder`](#muxvideoencoder) · [`Mv30VideoDecoder`](#mv30videodecoder) · [`Mv30VideoEncoder`](#mv30videoencoder) · [`Mvc1VideoDecoder`](#mvc1videodecoder) · [`Mvc1VideoEncoder`](#mvc1videoencoder) · [`Mvc2VideoDecoder`](#mvc2videodecoder) · [`Mvc2VideoEncoder`](#mvc2videoencoder) · [`MvdvVideoDecoder`](#mvdvvideodecoder) · [`MvdvVideoEncoder`](#mvdvvideoencoder) · [`MveVideoDecoder`](#mvevideodecoder) · [`MveVideoEncoder`](#mvevideoencoder) · [`MvhaCompressionMode`](#mvhacompressionmode) · [`MvhaVideoDecoder`](#mvhavideodecoder) · [`MvhaVideoEncoder`](#mvhavideoencoder) · [`MwscVideoDecoder`](#mwscvideodecoder) · [`MwscVideoEncoder`](#mwscvideoencoder) · [`MxpegVideoDecoder`](#mxpegvideodecoder) · [`MxpegVideoEncoder`](#mxpegvideoencoder) · [`NoctropolisVidDecoder`](#noctropolisviddecoder) · [`NoctropolisVidEncoder`](#noctropolisvidencoder) · [`NotchLcVideoDecoder`](#notchlcvideodecoder) · [`NotchLcVideoEncoder`](#notchlcvideoencoder) · [`NuvCompression`](#nuvcompression) · [`NuvVideoDecoder`](#nuvvideodecoder) · [`NuvVideoEncoder`](#nuvvideoencoder) · [`Nv12VideoDecoder`](#nv12videodecoder) · [`Nv12VideoEncoder`](#nv12videoencoder) · [`Nv21VideoDecoder`](#nv21videodecoder) · [`Nv21VideoEncoder`](#nv21videoencoder) · [`NxvVideoDecoder`](#nxvvideodecoder) · [`NxvVideoEncoder`](#nxvvideoencoder) · [`PixletVideoDecoder`](#pixletvideodecoder) · [`PixletVideoEncoder`](#pixletvideoencoder) · [`PmvAudioDecoder`](#pmvaudiodecoder) · [`PmvVideoDecoder`](#pmvvideodecoder) · [`ProResRawVideoDecoder`](#proresrawvideodecoder) · [`ProResVideoDecoder`](#proresvideodecoder) · [`ProResVideoEncoder`](#proresvideoencoder) · [`ProSumerVideoDecoder`](#prosumervideodecoder) · [`ProSumerVideoEncoder`](#prosumervideoencoder) · [`Pvw2VideoDecoder`](#pvw2videodecoder) · [`Pvw2VideoEncoder`](#pvw2videoencoder) · [`QpegVideoDecoder`](#qpegvideodecoder) · [`QpegVideoEncoder`](#qpegvideoencoder) · [`QuickTimeRleDecoder`](#quicktimerledecoder) · [`QuickTimeRleEncoder`](#quicktimerleencoder) · [`R10kVideoDecoder`](#r10kvideodecoder) · [`R10kVideoEncoder`](#r10kvideoencoder) · [`R210VideoDecoder`](#r210videodecoder) · [`R210VideoEncoder`](#r210videoencoder) · [`RadiusStudioVideoDecoder`](#radiusstudiovideodecoder) · [`RadiusStudioVideoEncoder`](#radiusstudiovideoencoder) · [`RascVideoDecoder`](#rascvideodecoder) · [`RascVideoEncoder`](#rascvideoencoder) · [`RawPlanarVideoDecoder`](#rawplanarvideodecoder) · [`RawPlanarVideoEncoder`](#rawplanarvideoencoder) · [`RawVideoDecoder`](#rawvideodecoder) · [`RawVideoEncoder`](#rawvideoencoder) · [`RealVideo2Decoder`](#realvideo2decoder) · [`RealVideo2Encoder`](#realvideo2encoder) · [`RealVideo30VideoDecoder`](#realvideo30videodecoder) · [`RealVideo30VideoEncoder`](#realvideo30videoencoder) · [`RealVideo40VideoDecoder`](#realvideo40videodecoder) · [`RealVideo40VideoEncoder`](#realvideo40videoencoder) · [`RealVideoDecoder`](#realvideodecoder) · [`RealVideoEncoder`](#realvideoencoder) · [`ResolumeDxvVideoDecoder`](#resolumedxvvideodecoder) · [`ResolumeDxvVideoEncoder`](#resolumedxvvideoencoder) · [`RoqVideoDecoder`](#roqvideodecoder) · [`RoqVideoEncoder`](#roqvideoencoder) · [`RsccVideoDecoder`](#rsccvideodecoder) · [`RsccVideoEncoder`](#rsccvideoencoder) · [`Rtv1VideoDecoder`](#rtv1videodecoder) · [`Rtv1VideoEncoder`](#rtv1videoencoder) · [`Rv60VideoDecoder`](#rv60videodecoder) · [`Rv60VideoEncoder`](#rv60videoencoder) · [`SanmVideoDecoder`](#sanmvideodecoder) · [`SanmVideoEncoder`](#sanmvideoencoder) · [`SclsVideoDecoder`](#sclsvideodecoder) · [`SclsVideoEncoder`](#sclsvideoencoder) · [`ScprVideoDecoder`](#scprvideodecoder) · [`ScprVideoEncoder`](#scprvideoencoder) · [`ScreenpressoVideoDecoder`](#screenpressovideodecoder) · [`ScreenpressoVideoEncoder`](#screenpressovideoencoder) · [`SgaVideoDecoder`](#sgavideodecoder) · [`SgaVideoEncoder`](#sgavideoencoder) · [`SgiRawVideoCodec`](#sgirawvideocodec) · [`SgiRleVideoDecoder`](#sgirlevideodecoder) · [`SgiRleVideoEncoder`](#sgirlevideoencoder) · [`SheerVideoDecoder`](#sheervideodecoder) · [`SheerVideoEncoder`](#sheervideoencoder) · [`SksVideoDecoder`](#sksvideodecoder) · [`SmackerVideoDecoder`](#smackervideodecoder) · [`SmackerVideoEncoder`](#smackervideoencoder) · [`SmvVideoDecoder`](#smvvideodecoder) · [`SmvVideoEncoder`](#smvvideoencoder) · [`SnowEncoderOptions`](#snowencoderoptions) · [`SnowVideoDecoder`](#snowvideodecoder) · [`SnowVideoEncoder`](#snowvideoencoder) · [`SpeedHqVideoDecoder`](#speedhqvideodecoder) · [`SpeedHqVideoEncoder`](#speedhqvideoencoder) · [`SunplusJpegVideoDecoder`](#sunplusjpegvideodecoder) · [`SunplusJpegVideoEncoder`](#sunplusjpegvideoencoder) · [`Svq1VideoDecoder`](#svq1videodecoder) · [`Svq1VideoEncoder`](#svq1videoencoder) · [`Svq3VideoDecoder`](#svq3videodecoder) · [`Svq3VideoEncoder`](#svq3videoencoder) · [`SxAudioDecoder`](#sxaudiodecoder) · [`TargaY216VideoDecoder`](#targay216videodecoder) · [`TargaY216VideoEncoder`](#targay216videoencoder) · [`TdscVideoDecoder`](#tdscvideodecoder) · [`TdscVideoEncoder`](#tdscvideoencoder) · [`TheoraVideoDecoder`](#theoravideodecoder) · [`TheoraVideoEncoder`](#theoravideoencoder) · [`TmvVideoDecoder`](#tmvvideodecoder) · [`TmvVideoEncoder`](#tmvvideoencoder) · [`ToponokyVideoDecoder`](#toponokyvideodecoder) · [`ToponokyVideoEncoder`](#toponokyvideoencoder) · [`TrueMotion1VideoDecoder`](#truemotion1videodecoder) · [`TrueMotion1VideoEncoder`](#truemotion1videoencoder) · [`TrueMotion2RtVideoDecoder`](#truemotion2rtvideodecoder) · [`TrueMotion2RtVideoEncoder`](#truemotion2rtvideoencoder) · [`TrueMotion2VideoDecoder`](#truemotion2videodecoder) · [`TrueMotion2VideoEncoder`](#truemotion2videoencoder) · [`Tscc2VideoDecoder`](#tscc2videodecoder) · [`Tscc2VideoEncoder`](#tscc2videoencoder) · [`TsccVideoDecoder`](#tsccvideodecoder) · [`TsccVideoEncoder`](#tsccvideoencoder) · [`UltiMotionVideoDecoder`](#ultimotionvideodecoder) · [`UltiMotionVideoEncoder`](#ultimotionvideoencoder) · [`Uncompressed012vVideoDecoder`](#uncompressed012vvideodecoder) · [`Uncompressed012vVideoEncoder`](#uncompressed012vvideoencoder) · [`UtVideoDecoder`](#utvideodecoder) · [`UtVideoEncoder`](#utvideoencoder) · [`UtVideoT2Decoder`](#utvideot2decoder) · [`UtVideoT2Encoder`](#utvideot2encoder) · [`UyvyVideoDecoder`](#uyvyvideodecoder) · [`UyvyVideoEncoder`](#uyvyvideoencoder) · [`V210VideoDecoder`](#v210videodecoder) · [`V210VideoEncoder`](#v210videoencoder) · [`V210XVideoDecoder`](#v210xvideodecoder) · [`V210XVideoEncoder`](#v210xvideoencoder) · [`V308VideoDecoder`](#v308videodecoder) · [`V308VideoEncoder`](#v308videoencoder) · [`V408VideoDecoder`](#v408videodecoder) · [`V408VideoEncoder`](#v408videoencoder) · [`VasVideoDecoder`](#vasvideodecoder) · [`VasVideoEncoder`](#vasvideoencoder) · [`VbleVideoDecoder`](#vblevideodecoder) · [`VbleVideoEncoder`](#vblevideoencoder) · [`Vc1VideoDecoder`](#vc1videodecoder) · [`Vc1VideoEncoder`](#vc1videoencoder) · [`Vcr1VideoDecoder`](#vcr1videodecoder) · [`Vcr1VideoEncoder`](#vcr1videoencoder) · [`VideoXLVideoDecoder`](#videoxlvideodecoder) · [`VideoXLVideoEncoder`](#videoxlvideoencoder) · [`VmdVideoDecoder`](#vmdvideodecoder) · [`VmdVideoEncoder`](#vmdvideoencoder) · [`VmixVideoDecoder`](#vmixvideodecoder) · [`VmixVideoEncoder`](#vmixvideoencoder) · [`VmncVideoDecoder`](#vmncvideodecoder) · [`VmncVideoEncoder`](#vmncvideoencoder) · [`Vp3VideoDecoder`](#vp3videodecoder) · [`Vp3VideoEncoder`](#vp3videoencoder) · [`Vp4VideoDecoder`](#vp4videodecoder) · [`Vp4VideoEncoder`](#vp4videoencoder) · [`Vp5VideoDecoder`](#vp5videodecoder) · [`Vp5VideoEncoder`](#vp5videoencoder) · [`Vp6VideoDecoder`](#vp6videodecoder) · [`Vp6VideoEncoder`](#vp6videoencoder) · [`Vp7VideoDecoder`](#vp7videodecoder) · [`Vp7VideoEncoder`](#vp7videoencoder) · [`Vp8VideoDecoder`](#vp8videodecoder) · [`Vp8VideoEncoder`](#vp8videoencoder) · [`Vp9VideoDecoder`](#vp9videodecoder) · [`Vp9VideoEncoder`](#vp9videoencoder) · [`VqaVideoDecoder`](#vqavideodecoder) · [`VqaVideoEncoder`](#vqavideoencoder) · [`VqcVideoDecoder`](#vqcvideodecoder) · [`VqcVideoEncoder`](#vqcvideoencoder) · [`VssvVideoDecoder`](#vssvvideodecoder) · [`VssvVideoEncoder`](#vssvvideoencoder) · [`VsswVideoDecoder`](#vsswvideodecoder) · [`VsswVideoEncoder`](#vsswvideoencoder) · [`VyuyVideoDecoder`](#vyuyvideodecoder) · [`VyuyVideoEncoder`](#vyuyvideoencoder) · [`WcmvVideoDecoder`](#wcmvvideodecoder) · [`WcmvVideoEncoder`](#wcmvvideoencoder) · [`WinxVideoDecoder`](#winxvideodecoder) · [`WinxVideoEncoder`](#winxvideoencoder) · [`Wmv1VideoDecoder`](#wmv1videodecoder) · [`Wmv1VideoEncoder`](#wmv1videoencoder) · [`Wmv2VideoDecoder`](#wmv2videodecoder) · [`Wmv2VideoEncoder`](#wmv2videoencoder) · [`Wnv1VideoDecoder`](#wnv1videodecoder) · [`Wnv1VideoEncoder`](#wnv1videoencoder) · [`XmpgVideoDecoder`](#xmpgvideodecoder) · [`XmpgVideoEncoder`](#xmpgvideoencoder) · [`Y41pVideoDecoder`](#y41pvideodecoder) · [`Y41pVideoEncoder`](#y41pvideoencoder) · [`Y800VideoDecoder`](#y800videodecoder) · [`Y800VideoEncoder`](#y800videoencoder) · [`YlcVideoDecoder`](#ylcvideodecoder) · [`YlcVideoEncoder`](#ylcvideoencoder) · [`Yuy2VideoDecoder`](#yuy2videodecoder) · [`Yuy2VideoEncoder`](#yuy2videoencoder) · [`Yv12VideoDecoder`](#yv12videodecoder) · [`Yv12VideoEncoder`](#yv12videoencoder) · [`YvyuVideoDecoder`](#yvyuvideodecoder) · [`YvyuVideoEncoder`](#yvyuvideoencoder) · [`ZeroCodecVideoDecoder`](#zerocodecvideodecoder) · [`ZeroCodecVideoEncoder`](#zerocodecvideoencoder) · [`ZmbvVideoDecoder`](#zmbvvideodecoder) · [`ZmbvVideoEncoder`](#zmbvvideoencoder)
 
 #### `AascVideoDecoder`
 
@@ -1703,9 +1703,9 @@ Implements `IEquatable<ApvEncoderSettings>`.
 | `ChromaQpOffset` | `int ChromaQpOffset { get; init; }` | Added to `Qp` for every other component, clipped to the range. |
 | `Qp` | `int Qp { get; init; }` | The tile QP every luma component is coded at: qP of RFC 9924, 6.3, 0 to 51 + 6 * (BitDepth - 8). |
 | `QuantizationMatrix` | `byte[] QuantizationMatrix { get; init; }` | Sixty-four weights, 1 to 255, in raster order, applied to every component; `null` for the flat sixteen. |
-| `TileHeightInMbs` | `int TileHeightInMbs { get; init; }` | Tile height in macroblocks; zero picks 16, heightened when the frame would need more than 20 tile rows. |
+| `TileHeightInMbs` | `int TileHeightInMbs { get; init; }` | Tile height in macroblocks, at least 8 (RFC 9924's minimum tile height); zero picks 16, heightened when the frame would need more than 20 tile rows. |
 | `TileSizesInFrameHeader` | `bool TileSizesInFrameHeader { get; init; }` | Whether the frame header repeats the tile sizes (`tile_size_present_in_fh_flag`). |
-| `TileWidthInMbs` | `int TileWidthInMbs { get; init; }` | Tile width in 16-pixel macroblocks; zero picks 16, widened when the frame would need more than 20 tile columns. |
+| `TileWidthInMbs` | `int TileWidthInMbs { get; init; }` | Tile width in 16-pixel macroblocks, at least 16 (RFC 9924's minimum tile width); zero picks 16, widened when the frame would need more than 20 tile columns. |
 
 #### `ApvVideoDecoder`
 
@@ -2095,6 +2095,15 @@ Implements `IVideoCodecDecoder<AzMovVideoDecoder>`, `IVideoFrameDecoder`.
 | `Create` | `static AzMovVideoDecoder Create(MediaStreamInfo stream)` |  |
 | `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
 
+#### `BeamRgb555ColorCoding`
+
+The representation of RGB555 operands in a Beam VBV1 version 2 picture.
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `Direct` | `0` |  |
+| `Palette` | `1` |  |
+
 #### `BeamVbVideoDecoder`
 
 Decodes Beam Software's PAL8 VBV1 block video.
@@ -2110,7 +2119,7 @@ Implements `IVideoCodecDecoder<BeamVbVideoDecoder>`, `IVideoFrameDecoder`.
 
 #### `BeamVbVideoEncoder`
 
-Encodes opaque indexed pictures as Beam VBV1 video packets.
+Encodes Beam VBV1 indexed and RGB555 pictures and indexed FCP pictures.
 
 Implements `IVideoCodecEncoder<BeamVbVideoEncoder>`, `IVideoPacketEncoder`.
 
@@ -2121,6 +2130,7 @@ Implements `IVideoCodecEncoder<BeamVbVideoEncoder>`, `IVideoPacketEncoder`.
 | `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
 | `Create` | `static BeamVbVideoEncoder Create(MediaStreamInfo stream)` |  |
 | `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, BeamRgb555ColorCoding colorCoding, out CodedPacket packet, ushort? durationMilliseconds = null)` | Encodes a frame with a selectable RGB555 operand layout and optional native duration. |
 | `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
 
 #### `BeamVideoDecoder`
@@ -4665,6 +4675,20 @@ Implements `IVideoCodecDecoder<IldaVideoDecoder>`, `IVideoFrameDecoder`.
 | `Create` | `static IldaVideoDecoder Create(MediaStreamInfo stream)` |  |
 | `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
 
+#### `IldaVideoEncoder`
+
+Encodes raster rows as normalized, blanked ILDA image-data records.
+
+Implements `IVideoCodecEncoder<IldaVideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Create` | `static IldaVideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
+
 #### `ImdVideoDecoder`
 
 Reconstructs Coktel Vision IMD pictures on an indexed persistent canvas.
@@ -6538,6 +6562,20 @@ Implements `IVideoCodecDecoder<NxvVideoDecoder>`, `IVideoFrameDecoder`.
 | `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
 | `Create` | `static NxvVideoDecoder Create(MediaStreamInfo stream)` |  |
 | `TryDecode` | `bool TryDecode(CodedPacket packet, out RawImage frame)` |  |
+
+#### `NxvVideoEncoder`
+
+Encodes NXV 1.0.0 and 3.0.1 RGB565 pictures for the corresponding recording layout.
+
+Implements `IVideoCodecEncoder<NxvVideoEncoder>`, `IVideoPacketEncoder`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `CodecName` | `static string CodecName { get; }` |  |
+| `Codec` | `static CodecTag Codec { get; }` |  |
+| `Create` | `static NxvVideoEncoder Create(MediaStreamInfo stream)` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
 
 #### `PixletVideoDecoder`
 
@@ -15498,7 +15536,7 @@ Implements `IVideoContainerReader<IldaContainer>`, `IVideoFormatMetadata<IldaCon
 
 #### `IldaWriter`
 
-Copies native ILDA point and palette sections into a new IDTF file.
+Writes native ILDA sections and assembles raster-encoded frames into an IDTF file.
 
 Implements `IVideoContainerWriter<IldaWriter>`, `IVideoFormatMetadata<IldaWriter>`.
 
@@ -18433,7 +18471,7 @@ Implements `IVideoContainerWriter<NuvWriter>`, `IVideoFormatMetadata<NuvWriter>`
 
 ### Namespace `FileFormat.Nxv`
 
-[`NxvContainer`](#nxvcontainer)
+[`NxvContainer`](#nxvcontainer) · [`NxvWriter`](#nxvwriter)
 
 #### `NxvContainer`
 
@@ -18455,6 +18493,21 @@ Implements `IVideoContainerReader<NxvContainer>`, `IVideoFormatMetadata<NxvConta
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(NxvContainer container)` | Walks audio blocks and pictures without copying their payloads. |
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(NxvContainer container, int streamIndex)` |  |
 | `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(NxvContainer container)` |  |
+
+#### `NxvWriter`
+
+Writes NXV packets into a recording with its original header and block trailers.
+
+Implements `IVideoContainerWriter<NxvWriter>`, `IVideoFormatMetadata<NxvWriter>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Create` | `static NxvWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
+| `Finish` | `byte[] Finish()` |  |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
+| `WriteRgb565` | `static byte[] WriteRgb565(int width, int height, int audioBlocksPerPicture, IReadOnlyList<ReadOnlyMemory<byte>> pictures, ReadOnlySpan<byte> audio)` | Creates a version 1.0.0 recording with the NXVBuilder framing. |
 
 ### Namespace `FileFormat.Ogg`
 
@@ -19183,7 +19236,7 @@ Implements `IVideoContainerWriter<SgaWriter>`, `IVideoFormatMetadata<SgaWriter>`
 
 ### Namespace `FileFormat.Siff`
 
-[`SiffContainer`](#siffcontainer)
+[`SiffContainer`](#siffcontainer) · [`SiffWriter`](#siffwriter)
 
 #### `SiffContainer`
 
@@ -19203,6 +19256,20 @@ Implements `IVideoContainerReader<SiffContainer>`, `IVideoFormatMetadata<SiffCon
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(SiffContainer container)` |  |
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(SiffContainer container, int streamIndex)` |  |
 | `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(SiffContainer container)` |  |
+
+#### `SiffWriter`
+
+Assembles Beam Software VB, FCP and SON files from native picture and PCM packets.
+
+Implements `IVideoContainerWriter<SiffWriter>`, `IVideoFormatMetadata<SiffWriter>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Create` | `static SiffWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
+| `Finish` | `byte[] Finish()` |  |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
 ### Namespace `FileFormat.Sks`
 
@@ -20957,94 +21024,96 @@ Supported video containers, auto-generated from discovered IVideoContainerReader
 | `Nuv` | `265` |  |
 | `NuvWriter` | `266` |  |
 | `Nxv` | `267` |  |
-| `Ogg` | `268` |  |
-| `OggWriter` | `269` |  |
-| `OriginFlic` | `270` |  |
-| `Pdv` | `271` |  |
-| `PdvWriter` | `272` |  |
-| `Pmp` | `273` |  |
-| `PmpWriter` | `274` |  |
-| `Pmv` | `275` |  |
-| `PmvWriter` | `276` |  |
-| `Pva` | `277` |  |
-| `PvaWriter` | `278` |  |
-| `Q3` | `279` |  |
-| `Q3Writer` | `280` |  |
-| `R3d` | `281` |  |
-| `RealMedia` | `282` |  |
-| `RealMediaWriter` | `283` |  |
-| `Rl2` | `284` |  |
-| `Rl2Writer` | `285` |  |
-| `Roq` | `286` |  |
-| `RoqWriter` | `287` |  |
-| `Rpl` | `288` |  |
-| `RplWriter` | `289` |  |
-| `Rt4` | `290` |  |
-| `Sbv` | `291` |  |
-| `SbvWriter` | `292` |  |
-| `Sdr2` | `293` |  |
-| `Sdr2Writer` | `294` |  |
-| `SegaFilm` | `295` |  |
-| `SegaFilmWriter` | `296` |  |
-| `SerVideo` | `297` |  |
-| `SerVideoWriter` | `298` |  |
-| `Sga` | `299` |  |
-| `SgaWriter` | `300` |  |
-| `Siff` | `301` |  |
-| `Sks` | `302` |  |
-| `SksWriter` | `303` |  |
-| `Sma` | `304` |  |
-| `Smacker` | `305` |  |
-| `SmackerWriter` | `306` |  |
-| `Smjpeg` | `307` |  |
-| `SmjpegWriter` | `308` |  |
-| `SmoothStreaming` | `309` |  |
-| `SmoothStreamingWriter` | `310` |  |
-| `Smush` | `311` |  |
-| `SmushWriter` | `312` |  |
-| `Smv` | `313` |  |
-| `SmvWriter` | `314` |  |
-| `Stargunner` | `315` |  |
-| `Str` | `316` |  |
-| `StrWriter` | `317` |  |
-| `Swf` | `318` |  |
-| `SwfWriter` | `319` |  |
-| `Tmv` | `320` |  |
-| `TmvWriter` | `321` |  |
-| `TransportStream` | `322` |  |
-| `TransportStreamWriter` | `323` |  |
-| `Ty` | `324` |  |
-| `Ubb2` | `325` |  |
-| `Ubb2Writer` | `326` |  |
-| `Usm` | `327` |  |
-| `UsmWriter` | `328` |  |
-| `Vas` | `329` |  |
-| `VasWriter` | `330` |  |
-| `Vc1Rcv` | `331` |  |
-| `Vc1RcvWriter` | `332` |  |
-| `Vc1Video` | `333` |  |
-| `Vc1VideoWriter` | `334` |  |
-| `Vgm` | `335` |  |
-| `VgmWriter` | `336` |  |
-| `Vid1` | `337` |  |
-| `Vividas` | `338` |  |
-| `VividasWriter` | `339` |  |
-| `Vivo` | `340` |  |
-| `VivoWriter` | `341` |  |
-| `Vmd` | `342` |  |
-| `VmdWriter` | `343` |  |
-| `Vqa` | `344` |  |
-| `VqaWriter` | `345` |  |
-| `VvcVideo` | `346` |  |
-| `VvcVideoWriter` | `347` |  |
-| `Wtv` | `348` |  |
-| `WtvWriter` | `349` |  |
-| `Xanth` | `350` |  |
-| `XanthWriter` | `351` |  |
-| `Xmv` | `352` |  |
-| `XmvWriter` | `353` |  |
-| `Yuv4Mpeg` | `354` |  |
-| `Yuv4MpegWriter` | `355` |  |
+| `NxvWriter` | `268` |  |
+| `Ogg` | `269` |  |
+| `OggWriter` | `270` |  |
+| `OriginFlic` | `271` |  |
+| `Pdv` | `272` |  |
+| `PdvWriter` | `273` |  |
+| `Pmp` | `274` |  |
+| `PmpWriter` | `275` |  |
+| `Pmv` | `276` |  |
+| `PmvWriter` | `277` |  |
+| `Pva` | `278` |  |
+| `PvaWriter` | `279` |  |
+| `Q3` | `280` |  |
+| `Q3Writer` | `281` |  |
+| `R3d` | `282` |  |
+| `RealMedia` | `283` |  |
+| `RealMediaWriter` | `284` |  |
+| `Rl2` | `285` |  |
+| `Rl2Writer` | `286` |  |
+| `Roq` | `287` |  |
+| `RoqWriter` | `288` |  |
+| `Rpl` | `289` |  |
+| `RplWriter` | `290` |  |
+| `Rt4` | `291` |  |
+| `Sbv` | `292` |  |
+| `SbvWriter` | `293` |  |
+| `Sdr2` | `294` |  |
+| `Sdr2Writer` | `295` |  |
+| `SegaFilm` | `296` |  |
+| `SegaFilmWriter` | `297` |  |
+| `SerVideo` | `298` |  |
+| `SerVideoWriter` | `299` |  |
+| `Sga` | `300` |  |
+| `SgaWriter` | `301` |  |
+| `Siff` | `302` |  |
+| `SiffWriter` | `303` |  |
+| `Sks` | `304` |  |
+| `SksWriter` | `305` |  |
+| `Sma` | `306` |  |
+| `Smacker` | `307` |  |
+| `SmackerWriter` | `308` |  |
+| `Smjpeg` | `309` |  |
+| `SmjpegWriter` | `310` |  |
+| `SmoothStreaming` | `311` |  |
+| `SmoothStreamingWriter` | `312` |  |
+| `Smush` | `313` |  |
+| `SmushWriter` | `314` |  |
+| `Smv` | `315` |  |
+| `SmvWriter` | `316` |  |
+| `Stargunner` | `317` |  |
+| `Str` | `318` |  |
+| `StrWriter` | `319` |  |
+| `Swf` | `320` |  |
+| `SwfWriter` | `321` |  |
+| `Tmv` | `322` |  |
+| `TmvWriter` | `323` |  |
+| `TransportStream` | `324` |  |
+| `TransportStreamWriter` | `325` |  |
+| `Ty` | `326` |  |
+| `Ubb2` | `327` |  |
+| `Ubb2Writer` | `328` |  |
+| `Usm` | `329` |  |
+| `UsmWriter` | `330` |  |
+| `Vas` | `331` |  |
+| `VasWriter` | `332` |  |
+| `Vc1Rcv` | `333` |  |
+| `Vc1RcvWriter` | `334` |  |
+| `Vc1Video` | `335` |  |
+| `Vc1VideoWriter` | `336` |  |
+| `Vgm` | `337` |  |
+| `VgmWriter` | `338` |  |
+| `Vid1` | `339` |  |
+| `Vividas` | `340` |  |
+| `VividasWriter` | `341` |  |
+| `Vivo` | `342` |  |
+| `VivoWriter` | `343` |  |
+| `Vmd` | `344` |  |
+| `VmdWriter` | `345` |  |
+| `Vqa` | `346` |  |
+| `VqaWriter` | `347` |  |
+| `VvcVideo` | `348` |  |
+| `VvcVideoWriter` | `349` |  |
+| `Wtv` | `350` |  |
+| `WtvWriter` | `351` |  |
+| `Xanth` | `352` |  |
+| `XanthWriter` | `353` |  |
+| `Xmv` | `354` |  |
+| `XmvWriter` | `355` |  |
+| `Yuv4Mpeg` | `356` |  |
+| `Yuv4MpegWriter` | `357` |  |
 
 #### `VideoFormatEntry`
 

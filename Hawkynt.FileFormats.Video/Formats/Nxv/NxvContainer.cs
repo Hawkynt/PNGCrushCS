@@ -8,38 +8,38 @@ using FileFormat.Core;
 namespace FileFormat.Nxv;
 
 /// <summary>Adragon NXV watch video: 512-byte audio blocks with sequence-marked, length-delimited pictures.</summary>
-/// <remarks>Wire layout from MultimediaWiki NXV; the original header and packet trailers remain accessible.
-/// The obsolete playback format is read-only. Version 3.0.2 pictures are opaque.</remarks>
+/// <remarks>The original header and packet trailers allow byte-for-byte remuxing. Version 3.0.2 pictures are opaque.</remarks>
 [FormatMimeType("video/x-nxv")]
 public sealed class NxvContainer : IVideoContainerReader<NxvContainer> {
 
-  private const int _BLOCK_SIZE = 512;
-  private const int _AUDIO_SIZE = 500;
-  private static readonly CodecTag _VIDEO_CODEC = CodecTag.FromCharacters("NXV ");
-  private static readonly CodecTag _AUDIO_CODEC = CodecTag.FromCharacters(".mp3");
+  internal const int BlockSize = 512;
+  internal const int AudioSize = 500;
+  internal static readonly CodecTag VideoCodec = CodecTag.FromCharacters("NXV ");
+  internal static readonly CodecTag AudioCodec = CodecTag.FromCharacters(".mp3");
   private readonly MediaStreamInfo[] _streams;
-  private readonly int _pictureSize;
+  internal int PictureSize { get; }
 
   private NxvContainer(ReadOnlyMemory<byte> data, string version, int width, int height, int pictureSize) {
     this.Data = data;
     this.Version = version;
-    this._pictureSize = pictureSize;
+    this.PictureSize = pictureSize;
     var pointer = data.Span[23];
     var interval = pointer >= 24 ? data.Span[pointer] : 0;
     var (sampleRate, channels, byteRate) = _ReadWaveFormat(data.Span);
     var rate = byteRate > 0 && interval is 1 or 2 or 4
-      ? new Rational(byteRate, _AUDIO_SIZE * interval)
+      ? new Rational(byteRate, AudioSize * interval)
       : Rational.Unknown;
     this._streams = [
       new() {
-        Index = 0, Kind = MediaStreamKind.Video, Codec = _VIDEO_CODEC,
+        Index = 0, Kind = MediaStreamKind.Video, Codec = VideoCodec,
         CodecId = "NXV/" + version, Width = width, Height = height,
+        ContainerPrivateData = data[..BlockSize],
         BitsPerPixel = pictureSize != 0 ? 16 : 0,
         FrameRate = rate,
         TimeBase = rate.IsKnown ? new(rate.Denominator, rate.Numerator) : Rational.Unknown,
       },
       new() {
-        Index = 1, Kind = MediaStreamKind.Audio, Codec = _AUDIO_CODEC, CodecId = "A_MPEG/L3",
+        Index = 1, Kind = MediaStreamKind.Audio, Codec = AudioCodec, CodecId = "A_MPEG/L3",
         SampleRate = sampleRate, Channels = channels,
         TimeBase = byteRate > 0 ? new(1, byteRate) : Rational.Unknown,
       },
@@ -62,7 +62,7 @@ public sealed class NxvContainer : IVideoContainerReader<NxvContainer> {
 
   public static NxvContainer FromBytes(byte[] data) {
     ArgumentNullException.ThrowIfNull(data);
-    if (data.Length < _BLOCK_SIZE)
+    if (data.Length < BlockSize)
       throw new InvalidDataException("NXV requires a complete 512-byte header.");
     if (MatchesSignature(data) != true)
       throw new NotSupportedException("The file does not have the NXV File signature.");
@@ -97,37 +97,42 @@ public sealed class NxvContainer : IVideoContainerReader<NxvContainer> {
     return container._streams;
   }
 
+  // NXVBuilder uses zero for all three picture fields in an audio-only block,
+  // including those preceding picture zero.
+  internal static bool HasPicture(ReadOnlySpan<byte> trailer, uint sequence)
+    => BinaryPrimitives.ReadUInt32BigEndian(trailer[4..]) == sequence
+      && BinaryPrimitives.ReadUInt64LittleEndian(trailer[4..]) != 0;
+
   /// <summary>Walks audio blocks and pictures without copying their payloads.</summary>
   public static IEnumerable<CodedPacket> ReadPackets(NxvContainer container) {
     ArgumentNullException.ThrowIfNull(container);
     var data = container.Data;
-    var at = _BLOCK_SIZE;
+    var at = BlockSize;
     uint sequence = 0;
     long audioOffset = 0;
     var audioClock = container._streams[1].TimeBase.IsKnown;
     var videoClock = container._streams[0].TimeBase.IsKnown;
     while (at < data.Length) {
-      if (data.Length - at < _BLOCK_SIZE)
+      if (data.Length - at < BlockSize)
         throw new InvalidDataException($"NXV audio block at {at} is truncated.");
-      var trailer = data.Slice(at + _AUDIO_SIZE, _BLOCK_SIZE - _AUDIO_SIZE);
-      var marker = BinaryPrimitives.ReadUInt32BigEndian(trailer.Span[4..]);
+      var trailer = data.Slice(at + AudioSize, BlockSize - AudioSize);
       var size = BinaryPrimitives.ReadUInt16LittleEndian(trailer.Span[8..]);
-      yield return new(1, data.Slice(at, _AUDIO_SIZE),
+      yield return new(1, data.Slice(at, AudioSize),
         PresentationTimestamp: audioClock ? audioOffset : null,
-        Duration: audioClock ? _AUDIO_SIZE : null, ContainerPrivateData: trailer);
-      at += _BLOCK_SIZE;
-      audioOffset += _AUDIO_SIZE;
+        Duration: audioClock ? AudioSize : null, ContainerPrivateData: trailer);
+      at += BlockSize;
+      audioOffset += AudioSize;
 
-      if (marker != sequence)
+      if (!HasPicture(trailer.Span, sequence))
         continue;
-      if (size == 0 || (container._pictureSize != 0 && size != container._pictureSize))
+      if (size == 0 || (container.PictureSize != 0 && size != container.PictureSize))
         throw new InvalidDataException($"NXV {container.Version} picture {sequence} has an invalid length of {size} bytes.");
       if (size > data.Length - at)
         throw new InvalidDataException($"NXV picture {sequence} at {at} is truncated.");
       yield return new(0, data.Slice(at, size),
         PresentationTimestamp: videoClock ? sequence : null,
         DecodeTimestamp: videoClock ? sequence : null,
-        Duration: videoClock ? 1 : null, IsKeyFrame: container._pictureSize != 0);
+        Duration: videoClock ? 1 : null, IsKeyFrame: container.PictureSize != 0);
       at += size;
       ++sequence;
     }
@@ -141,13 +146,13 @@ public sealed class NxvContainer : IVideoContainerReader<NxvContainer> {
 
   public static VideoMetadata Metadata(NxvContainer container) {
     ArgumentNullException.ThrowIfNull(container);
-    return new() { Streams = [new(0, MediaStreamKind.Video, _VIDEO_CODEC), new(1, MediaStreamKind.Audio, _AUDIO_CODEC)] };
+    return new() { Streams = [new(0, MediaStreamKind.Video, VideoCodec), new(1, MediaStreamKind.Audio, AudioCodec)] };
   }
 
   private static (int SampleRate, int Channels, long ByteRate) _ReadWaveFormat(ReadOnlySpan<byte> data) {
-    if (data.Length < _BLOCK_SIZE * 2)
+    if (data.Length < BlockSize * 2)
       return default;
-    var audio = data.Slice(_BLOCK_SIZE, _AUDIO_SIZE);
+    var audio = data.Slice(BlockSize, AudioSize);
     if (!audio.StartsWith("RIFF"u8) || !audio[8..].StartsWith("WAVE"u8))
       return default;
     for (var at = 12; at <= audio.Length - 8;) {
