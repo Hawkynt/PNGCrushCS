@@ -106,6 +106,9 @@ public sealed class ResolumeDxvVideoCodecTests {
   [Category("ExternalTool")]
   public void FFmpegDecodesWhatTheEncoderWritesToTheSamePixelsAsThisDecoder(int width, int height) {
     FFmpegOracle.RequireAvailable();
+    // Resolume lays its texture out sixteen pixels wide per row of blocks; FFmpeg read it four wide until 9.0.
+    if (width % 16 != 0)
+      CodecSampleOracle.RequireFFmpegFix(8, 1, "8.1.4", "DXV coded width aligned to sixteen");
     var encoder = ResolumeDxvVideoEncoder.Create(CodecSampleOracle.Stream(width, height, "DXD3"));
     var decoder = ResolumeDxvVideoDecoder.Create(encoder.DescribeStream());
     var packets = new List<CodedPacket>();
