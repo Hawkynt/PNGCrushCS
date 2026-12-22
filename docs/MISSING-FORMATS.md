@@ -45,14 +45,14 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | [Fonts, text-mode & teletext](#fonts-text-mode--teletext) | [#520](https://github.com/Hawkynt/PNGCrushCS/issues/520) | 60 | 0 | 0 | 0 | 60 |
 | [Editor & application native](#editor--application-native) | [#521](https://github.com/Hawkynt/PNGCrushCS/issues/521) | 49 | 0 | 0 | 0 | 49 |
 | [Embroidery & industrial](#embroidery--industrial) | [#522](https://github.com/Hawkynt/PNGCrushCS/issues/522) | 19 | 0 | 0 | 0 | 19 |
-| [Standard & broadcast video](#standard--broadcast-video) | [#523](https://github.com/Hawkynt/PNGCrushCS/issues/523) | 0 | 31 | 13 | 0 | 44 |
+| [Standard & broadcast video](#standard--broadcast-video) | [#523](https://github.com/Hawkynt/PNGCrushCS/issues/523) | 0 | 21 | 7 | 0 | 28 |
 | [Game & multimedia-title video](#game--multimedia-title-video) | [#524](https://github.com/Hawkynt/PNGCrushCS/issues/524) | 0 | 29 | 168 | 0 | 197 |
 | [Legacy PC & capture-card video](#legacy-pc--capture-card-video) | [#525](https://github.com/Hawkynt/PNGCrushCS/issues/525) | 0 | 16 | 4 | 0 | 20 |
 | [Screen-capture video](#screen-capture-video) | [#526](https://github.com/Hawkynt/PNGCrushCS/issues/526) | 0 | 3 | 0 | 0 | 3 |
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 3 | 0 | 0 | 3 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 6 | 6 | 0 | 12 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 1 | 0 | 1 |
-| **All** | | **481** | **88** | **192** | **0** | **761** |
+| **All** | | **481** | **78** | **186** | **0** | **745** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -613,30 +613,21 @@ ITU/ISO/SMPTE/AOM codecs, broadcast and professional intermediates, streaming. T
 
 | Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
-| Advanced Professional Video (APV) | Codec | `.apv`, `.mp4` | decode + encode | missing | high | [#1108](https://github.com/Hawkynt/PNGCrushCS/issues/1108) |
+| Advanced Professional Video (APV) | Codec | `.apv`, `.mp4` | decode + encode | partial | high | [#1108](https://github.com/Hawkynt/PNGCrushCS/issues/1108) |
 | AOMedia Video 2 (AV2) | Codec | `av02`, `AV2` | decode + encode | missing | high | [#1109](https://github.com/Hawkynt/PNGCrushCS/issues/1109) |
 | AV1 (full video decoder) | Codec | `.obu`, `.ivf`, `.mp4`, `.mkv`, `.webm` | decode + encode | missing | high | [#1110](https://github.com/Hawkynt/PNGCrushCS/issues/1110) |
 | H.266 / VVC (Versatile Video Coding) | Codec | `.266`, `.vvc`, `.h266`, `.mp4`, `.mkv`, `.ts` | decode + encode | missing | high | [#1111](https://github.com/Hawkynt/PNGCrushCS/issues/1111) |
-| RealVideo 4.0 (RV40) | Codec | `.rm`, `.rmvb` | decode + encode | missing | high | [#1113](https://github.com/Hawkynt/PNGCrushCS/issues/1113) |
-| VC-1 Advanced Profile, interlace, and WMV3 Complex Profile | Codec | `.wmv`, `.vc1`, `.rcv`, `.mkv`, `.m2ts`, `.evo` | decode + encode | missing | high | [#1114](https://github.com/Hawkynt/PNGCrushCS/issues/1114) |
-| Apple Intermediate Codec | Codec | `.mov` | decode + encode | missing | medium | [#1115](https://github.com/Hawkynt/PNGCrushCS/issues/1115) |
-| Dirac / SMPTE VC-2 | Codec | `.drc` | decode + encode | missing | medium | [#1116](https://github.com/Hawkynt/PNGCrushCS/issues/1116) |
+| VC-1 Advanced Profile, interlace, and WMV3 Complex Profile | Codec | `.wmv`, `.vc1`, `.rcv`, `.mkv`, `.m2ts`, `.evo` | decode + encode | partial | high | [#1114](https://github.com/Hawkynt/PNGCrushCS/issues/1114) |
+| Dirac / SMPTE VC-2 | Codec | `.drc` | decode + encode | partial | medium | [#1116](https://github.com/Hawkynt/PNGCrushCS/issues/1116) |
 | Dolby Vision (RPU metadata + enhancement layer) | Codec | `dvhe`, `dvh1`, `dvav` | decode + encode | missing | medium | [#1117](https://github.com/Hawkynt/PNGCrushCS/issues/1117) |
 | JPEG XS (ISO/IEC 21122) | Codec | `.jxs`, `.mxf`, `.mp4` | decode + encode | missing | medium | [#1120](https://github.com/Hawkynt/PNGCrushCS/issues/1120) |
-| NotchLC | Codec | `.mov` | decode + encode | missing | medium | [#1123](https://github.com/Hawkynt/PNGCrushCS/issues/1123) |
-| RealVideo 2.0 (RV20) | Codec | `.rm`, `.rmvb` | decode + encode | missing | medium | [#1125](https://github.com/Hawkynt/PNGCrushCS/issues/1125) |
-| RealVideo 3.0 (RV30) | Codec | `.rm`, `.rmvb` | decode + encode | missing | medium | [#1126](https://github.com/Hawkynt/PNGCrushCS/issues/1126) |
-| Resolume DXV | Codec | `.mov` | decode + encode | missing | medium | [#1127](https://github.com/Hawkynt/PNGCrushCS/issues/1127) |
+| RealVideo 2.0 (RV20) | Codec | `.rm`, `.rmvb` | decode + encode | partial | medium | [#1125](https://github.com/Hawkynt/PNGCrushCS/issues/1125) |
 | Scalable HEVC (SHVC) and MV-HEVC multilayer decoding | Codec | `SHVC`, `MV-HEVC`, `nuh_layer_id>0` | decode + encode | missing | medium | [#1128](https://github.com/Hawkynt/PNGCrushCS/issues/1128) |
-| General eXchange Format (GXF) | Container | `.gxf` | demux + mux | missing | medium | [#1118](https://github.com/Hawkynt/PNGCrushCS/issues/1118) |
-| Interoperable Master Format (IMF) composition | Container | `.xml` | demux + mux | missing | medium | [#1119](https://github.com/Hawkynt/PNGCrushCS/issues/1119) |
-| Motion JPEG 2000 (MJ2) | Container | `.mj2`, `.mjp2` | demux + mux | missing | medium | [#1121](https://github.com/Hawkynt/PNGCrushCS/issues/1121) |
-| NUT | Container | `.nut` | demux + mux | missing | medium | [#1124](https://github.com/Hawkynt/PNGCrushCS/issues/1124) |
-| Apple Pixlet | Codec | `.mov` | decode + encode | missing | low | [#1132](https://github.com/Hawkynt/PNGCrushCS/issues/1132) |
+| Interoperable Master Format (IMF) composition | Container | `.xml` | demux + mux | partial | medium | [#1119](https://github.com/Hawkynt/PNGCrushCS/issues/1119) |
+| Motion JPEG 2000 (MJ2) | Container | `.mj2`, `.mjp2` | demux + mux | partial | medium | [#1121](https://github.com/Hawkynt/PNGCrushCS/issues/1121) |
 | AVS2 video (IEEE 1857.4 / GB/T 33475.2) | Codec | `.avs2` | decode + encode | missing | low | [#1133](https://github.com/Hawkynt/PNGCrushCS/issues/1133) |
 | AVS3 video (IEEE 1857.10) | Codec | `.avs3` | decode + encode | missing | low | [#1134](https://github.com/Hawkynt/PNGCrushCS/issues/1134) |
-| CD-i Delta YUV (DYUV) video | Codec | `DYUV` | decode + encode | missing | low | [#1139](https://github.com/Hawkynt/PNGCrushCS/issues/1139) |
-| Chinese AVS1-P2 (JiZhun) / AVS+ | Codec | `.cavs`, `.avs` | decode + encode | missing | low | [#1140](https://github.com/Hawkynt/PNGCrushCS/issues/1140) |
+| Chinese AVS1-P2 (JiZhun) / AVS+ | Codec | `.cavs`, `.avs` | decode + encode | partial | low | [#1140](https://github.com/Hawkynt/PNGCrushCS/issues/1140) |
 | Cisco Thor | Codec | `thor`, `NETVC` | decode + encode | missing | low | [#1141](https://github.com/Hawkynt/PNGCrushCS/issues/1141) |
 | Daala | Codec | `.ogg`, `.ogv` | decode + encode | missing | low | [#1142](https://github.com/Hawkynt/PNGCrushCS/issues/1142) |
 | H.264 Multiview Video Coding (Annex H, Blu-ray 3D) | Codec | `MVC`, `NAL 20`, `mvc1` | decode + encode | missing | low | [#1145](https://github.com/Hawkynt/PNGCrushCS/issues/1145) |
@@ -644,19 +635,12 @@ ITU/ISO/SMPTE/AOM codecs, broadcast and professional intermediates, streaming. T
 | Media 100i | Codec | `.mov` | decode + encode | missing | low | [#1149](https://github.com/Hawkynt/PNGCrushCS/issues/1149) |
 | MPEG-5 EVC (Essential Video Coding) | Codec | `.evc`, `.mp4` | decode + encode | missing | low | [#1150](https://github.com/Hawkynt/PNGCrushCS/issues/1150) |
 | MPEG-5 LCEVC (ISO/IEC 23094-2) | Codec | `.lcevc`, `.ts`, `.mp4`, `.mkv` | decode + encode | missing | low | [#1151](https://github.com/Hawkynt/PNGCrushCS/issues/1151) |
-| RealVideo 6.0 (RV60 / RealVideo HD) | Codec | `.rmhd`, `.rm` | decode + encode | missing | low | [#1154](https://github.com/Hawkynt/PNGCrushCS/issues/1154) |
-| Snow | Codec | `.avi`, `.nut`, `.mkv` | decode + encode | missing | low | [#1156](https://github.com/Hawkynt/PNGCrushCS/issues/1156) |
 | Streambox ACT-L2 / ACT-L3 | Codec | `ACTL`, `ACT-L3` | decode + encode | missing | low | [#1157](https://github.com/Hawkynt/PNGCrushCS/issues/1157) |
-| vMix Video (VMX1) | Codec | `.avi`, `.mov` | decode + encode | missing | low | [#1160](https://github.com/Hawkynt/PNGCrushCS/issues/1160) |
-| Blu-ray movie playlist (MPLS) and clip info (CLPI) | Container | `.mpls`, `.clpi` | demux + mux | missing | low | [#1136](https://github.com/Hawkynt/PNGCrushCS/issues/1136) |
-| DirectShow Media (DSM) | Container | `.dsm` | demux + mux | missing | low | [#1143](https://github.com/Hawkynt/PNGCrushCS/issues/1143) |
+| Blu-ray movie playlist (MPLS) and clip info (CLPI) | Container | `.mpls`, `.clpi` | demux + mux | partial | low | [#1136](https://github.com/Hawkynt/PNGCrushCS/issues/1136) |
+| DirectShow Media (DSM) | Container | `.dsm` | demux + mux | partial | low | [#1143](https://github.com/Hawkynt/PNGCrushCS/issues/1143) |
 | FIASCO fractal video/image | Container | `.fco`, `.wfa` | demux + mux | missing | low | [#1144](https://github.com/Hawkynt/PNGCrushCS/issues/1144) |
-| Leitch/Harris VR native stream (LXF) | Container | `.lxf` | demux + mux | missing | low | [#1147](https://github.com/Hawkynt/PNGCrushCS/issues/1147) |
 | MAGIX Video (MXV) | Container | `.mxv` | demux + mux | missing | low | [#1148](https://github.com/Hawkynt/PNGCrushCS/issues/1148) |
-| Nullsoft Streaming Video (NSV) | Container | `.nsv` | demux + mux | missing | low | [#1152](https://github.com/Hawkynt/PNGCrushCS/issues/1152) |
 | ratDVD / XVO | Container | `.ratdvd`, `.xvo` | demux + mux | missing | low | [#1153](https://github.com/Hawkynt/PNGCrushCS/issues/1153) |
-| Vividas VIV | Container | `.viv` | demux + mux | missing | low | [#1158](https://github.com/Hawkynt/PNGCrushCS/issues/1158) |
-| Vivo Active (VIV) | Container | `.viv` | demux + mux | missing | low | [#1159](https://github.com/Hawkynt/PNGCrushCS/issues/1159) |
 
 ## Game & multimedia-title video
 

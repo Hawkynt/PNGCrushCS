@@ -3694,7 +3694,9 @@ no place for either.
 Grouping matters because codecs within a family share a bitstream ancestor, and one decoder usually
 opens several names. The families are roughly in descending order of what they buy.
 
-**Modern standards** — `av1`, `vvc`, `dirac`, `snow`, `cavs`, `apv`. HEVC is decoded for intra
+**Modern standards** — `av1`, `vvc`. `dirac`, `snow`, `cavs` and `apv` came out of this group: each now has a
+decoder converted from FFmpeg and an encoder FFmpeg decodes exactly (Chinese AVS against FFmpeg's git master for
+the decoder). HEVC is decoded for intra
 pictures; its predicted and bidirectional slices are written but refused, for the reason given in
 `README.md`. AV1 still pays twice — a correct one
 would close a video codec and a still-image format together — but the AVIF reader's own decoder has
@@ -3726,7 +3728,10 @@ structure that coder would decode. What is left of this family is `msmpeg4v1`, `
 `msp2`, `msa1` and `mts2`. *(Superseded: versions 1 and 3, WMV1, MSS1 and WMV2 have since been converted from FFmpeg's
 LGPL-2.1-or-later sources under the sourcing ladder; each section above says so.)*
 
-**On2 and RealVideo** — `vp4`, `vp5`, `vp6`, `vp7`, `rv30`, `rv40`, `rv60`. VP3 shares almost all of
+**On2 and RealVideo** — `vp4`, `vp5`, `vp6`, `vp7`. `rv30`, `rv40` and `rv60` came out of this group, with `rv20`:
+all four decoders are converted from FFmpeg and match it picture for picture on the public samples (RealVideo 2
+bar a few macroblocks of two B-picture films), and each has a
+small encoder of this package's own that FFmpeg decodes exactly. VP3 shares almost all of
 its structure with Theora, which is done and exact, so it is the cheapest of these by a wide margin.
 VP4, VP6 and VP7 are the three already investigated, and none is implemented, for three different
 reasons. VP4 shares almost all of its structure with VP3 too, and its two independent published
@@ -3862,8 +3867,10 @@ technical fact on that page was added in September 2022, five years and seven mo
 own decoder, and even taken at face value the page names the compression only as "two types, both
 based on LZ77 scheme" without stating a match length, a literal flag or a window size for either.
 
-**Professional and intermediate** — `pixlet`,
-`aic`, `media100`. `prores_raw` now has a decoder converted from FFmpeg; real-camera validation and encoding remain outstanding. `prosumer` came out of this group into `codec-investigations.md`: its whole published
+**Professional and intermediate** — `media100`. `prores_raw` now has a decoder converted from FFmpeg; real-camera validation and encoding remain outstanding.
+`pixlet` and `aic` came out of this group: both now have decoders converted from FFmpeg and encoders
+of this package's own, checked against FFmpeg picture for picture (AIC against FFmpeg's git master,
+whose dequantisation fix of November 2026 postdates release 9.1). `prosumer` came out of this group into `codec-investigations.md`: its whole published
 bitstream description is one sentence, added to MultimediaWiki in September 2022 — four years after
 ffmpeg's own decoder — and that sentence's last clause depends on a codebook it does not print, which
 is SVQ1's wall on a smaller format. `hap` came out of this group and reached exact equality — DXT/BC
