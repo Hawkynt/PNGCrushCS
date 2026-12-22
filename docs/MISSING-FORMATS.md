@@ -263,7 +263,7 @@ GPU/console texture containers, game sprites and engine assets. Tracked in [#517
 | RenderWare Texture Dictionary (TXD) | Image | `.txd` | read + write | partial | medium | [#749](https://github.com/Hawkynt/PNGCrushCS/issues/749) |
 | Diablo / Hellfire CEL and CL2 | Image | `.cel`, `.cl2` | read + write | partial | low | [#753](https://github.com/Hawkynt/PNGCrushCS/issues/753) |
 | Doom picture (patch) format and WAD lumps | Image | `.lmp`, `.wad` | read + write | partial | low | [#754](https://github.com/Hawkynt/PNGCrushCS/issues/754) |
-| Nintendo DS Nitro 2D graphics (NCGR/NCLR/NSCR/NCER) | Image | `.ncgr`, `.nclr`, `.nscr`, `.ncer`, `.nbgr` | read + write | partial | low | [#763](https://github.com/Hawkynt/PNGCrushCS/issues/763) |
+| Nintendo DS Nitro 2D graphics (NCGR/NCLR/NSCR/NCER) | Image | `.ncgr`, `.nclr`, `.nscr`, `.ncer`, `.nbgr` | read + write | partial, [NCER cell banks and raster companions can be written](../Hawkynt.FileFormats.Images/Formats/Nitro2D/SPEC.md) | low | [#763](https://github.com/Hawkynt/PNGCrushCS/issues/763) |
 | PlayStation 4 GNF | Image | `.gnf` | read + write | partial | low | [#769](https://github.com/Hawkynt/PNGCrushCS/issues/769) |
 | Sega GVR (GameCube PVR variant) | Image | `.gvr` | read + write | partial | low | [#775](https://github.com/Hawkynt/PNGCrushCS/issues/775) |
 | Unreal Engine 1/2 texture package (UTX) | Image | `.utx` | read + write | partial | low | [#779](https://github.com/Hawkynt/PNGCrushCS/issues/779) |
