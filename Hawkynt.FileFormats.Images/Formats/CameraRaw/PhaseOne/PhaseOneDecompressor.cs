@@ -98,18 +98,25 @@ internal static class PhaseOneDecompressor {
   }
 
   /// <summary>MSB-first over endian-ordered 32-bit words. Each row has its own bit reservoir.</summary>
-  private ref struct WordBits(ReadOnlySpan<byte> data, bool littleEndian) {
+  private ref struct WordBits {
+    private readonly ReadOnlySpan<byte> _data;
+    private readonly bool _littleEndian;
     private int _offset;
     private ulong _buffer;
     private int _remaining;
+
+    public WordBits(ReadOnlySpan<byte> data, bool littleEndian) {
+      this._data = data;
+      this._littleEndian = littleEndian;
+    }
 
     public int Peek(int count) {
       if (count == 0)
         return 0;
       if (this._remaining < count) {
-        if (this._offset > data.Length - 4)
+        if (this._offset > this._data.Length - 4)
           throw new InvalidDataException("Truncated Phase One row bitstream.");
-        var word = littleEndian ? BinaryPrimitives.ReadUInt32LittleEndian(data[this._offset..]) : BinaryPrimitives.ReadUInt32BigEndian(data[this._offset..]);
+        var word = this._littleEndian ? BinaryPrimitives.ReadUInt32LittleEndian(this._data[this._offset..]) : BinaryPrimitives.ReadUInt32BigEndian(this._data[this._offset..]);
         this._buffer = (this._buffer << 32) | word;
         this._remaining += 32;
         this._offset += 4;
