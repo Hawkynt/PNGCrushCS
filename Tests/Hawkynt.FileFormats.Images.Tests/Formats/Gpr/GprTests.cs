@@ -62,6 +62,34 @@ public sealed class GprTests {
 
   [Test]
   [Category("Unit")]
+  public void GivenOutOfBoundsCodeblock_WhenDecoded_ThenRefused() {
+    var tile = _FlatTile();
+    // The first large chunk follows eleven four-byte header pairs. Make its
+    // declared 32-bit segment count exceed the entire packet.
+    var marker = new byte[] { 0x60, 0x00, 0x00, 0x05 };
+    var offset = tile.AsSpan().IndexOf(marker);
+    Assert.That(offset, Is.GreaterThanOrEqualTo(0));
+    tile[offset] = 0x60;
+    tile[offset + 1] = 0xff;
+    tile[offset + 2] = 0xff;
+    tile[offset + 3] = 0xff;
+    Assert.Throws<InvalidDataException>(() => GprVc5.Decode(tile, 48, 48, 4095, [0, 1, 1, 2]));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenInvalidChannelCount_WhenDecoded_ThenRefused() {
+    var tile = _FlatTile();
+    // The channel count (tag 12) is one of the four-byte header pairs after the "VC-5" marker.
+    var at = 4;
+    while (BinaryPrimitives.ReadInt16BigEndian(tile.AsSpan(at)) != 12)
+      at += 4;
+    BinaryPrimitives.WriteUInt16BigEndian(tile.AsSpan(at + 2), 3);
+    Assert.Throws<InvalidDataException>(() => GprVc5.Decode(tile, 48, 48, 4095, [0, 1, 1, 2]));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void GivenTruncatedTile_WhenDecoded_ThenRefused() {
     var tile = _FlatTile();
     Assert.Throws<InvalidDataException>(() => GprVc5.Decode(tile[..^4], 48, 48, 4095, [0, 1, 1, 2]));
