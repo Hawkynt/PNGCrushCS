@@ -293,9 +293,7 @@ internal static class GprVc5 {
         ll = transformed.Ll;
       }
 
-      if (c != 0)
-        Tag(62, c);
-      Tag(48, 0); Tag(35, 16);
+      Tag(62, c); Tag(48, 0); Tag(35, 16);
       var low = new CineFormBitWriter();
       foreach (var sample in ll)
         low.WriteBits((uint)Math.Clamp(sample, 0, ushort.MaxValue), 16);
