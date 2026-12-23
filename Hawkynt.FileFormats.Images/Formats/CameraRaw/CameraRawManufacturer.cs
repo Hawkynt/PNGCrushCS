@@ -12,4 +12,5 @@ public enum CameraRawManufacturer {
   Fujifilm = 7,
   Samsung = 8,
   Generic = 9,
+  PhaseOne = 10,
 }
