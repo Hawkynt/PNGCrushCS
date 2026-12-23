@@ -11,7 +11,13 @@ namespace FileFormat.Codecs.Tests;
 /// <remarks>
 /// Set MOTION_PIXELS_SAMPLES to a directory containing INTRO.MVI from
 /// https://samples.ffmpeg.org/mvi/ and INTRO-partial.MVI from
-/// https://fate-suite.ffmpeg.org/motion-pixels/. No media is redistributed.
+/// https://fate-suite.ffmpeg.org/motion-pixels/, and the seven native files from
+/// https://sembiance.com/fileFormatSamples/video/motionPixelsMVI/ (320x240 and 320x200, both
+/// extradata variants; their final record is cut short, which FFmpeg's demuxer reports, so only
+/// complete packets are compared). PCJ.MVI from the same set declares no audio, which FFmpeg's
+/// demuxer refuses, so it has no oracle and is not listed; nor is avtest.mvi (320x200, configuration
+/// bytes 01 02), whose Huffman descriptions FFmpeg's own decoder reports invalid from the first
+/// picture on and conceals, while this decoder refuses them. No media is redistributed.
 /// The test-only MVI packet splitter follows the container fields described by FFmpeg's
 /// libavformat/mvi.c (Gregory Montoir, LGPL-2.1-or-later); the production container is #1326.
 /// </remarks>
@@ -22,6 +28,11 @@ public sealed class MotionPixelsRealSampleOracleTests {
 
   [TestCase("INTRO.MVI", false)]
   [TestCase("INTRO-partial.MVI", true)]
+  [TestCase("BARBIE.MVI", true)]
+  [TestCase("FILM10.MVI", true)]
+  [TestCase("film2.mvi", true)]
+  [TestCase("film3.mvi", true)]
+  [TestCase("miro.mvi", true)]
   [Explicit("Requires the native Motion Pixels sample corpus and FFmpeg.")]
   public void EveryCompleteNativePictureMatchesFFmpeg(string name, bool partial) {
     FFmpegOracle.RequireAvailable();
@@ -31,7 +42,7 @@ public sealed class MotionPixelsRealSampleOracleTests {
 
     var path = Path.Combine(root!, name);
     Assert.That(File.Exists(path), Is.True, path);
-    var (stream, packets) = _ReadPackets(path, partial);
+    var (stream, packets) = _ReadPackets(path);
     var decoder = MotionPixelsVideoDecoder.Create(stream);
     var (ok, detail, reference) = FFmpegOracle.TryDecodeUnscaled(path, "rgb555le",
       maxFrames: partial ? packets.Count : null, tolerateDiagnostics: partial);
@@ -51,7 +62,7 @@ public sealed class MotionPixelsRealSampleOracleTests {
     }
   }
 
-  private static (MediaStreamInfo Stream, List<CodedPacket> Packets) _ReadPackets(string path, bool partial) {
+  private static (MediaStreamInfo Stream, List<CodedPacket> Packets) _ReadPackets(string path) {
     using var file = File.OpenRead(path);
     using var reader = new BinaryReader(file);
     Assert.That(reader.ReadByte(), Is.EqualTo(7));
@@ -99,9 +110,10 @@ public sealed class MotionPixelsRealSampleOracleTests {
       packets.Add(new(stream.Index, bytes, PresentationTimestamp: packets.Count, IsKeyFrame: packets.Count == 0));
     }
 
+    // The header's frame count is not a promise: INTRO.MVI declares 625 pictures and its audio runs
+    // out after 613, where FFmpeg's demuxer stops as well. The caller compares against FFmpeg's count.
     Assert.That(packets, Is.Not.Empty);
-    if (!partial)
-      Assert.That(packets.Count, Is.EqualTo(count), "complete MVI frame count");
+    Assert.That(packets.Count, Is.LessThanOrEqualTo(count));
     return (stream, packets);
   }
 }

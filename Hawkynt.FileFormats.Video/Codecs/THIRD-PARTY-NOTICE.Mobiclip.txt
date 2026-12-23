@@ -1,0 +1,20 @@
+Mobiclip video decoder
+Source: FFmpeg libavcodec/mobiclip.c
+https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/mobiclip.c
+
+Copyright (c) 2015-2016 Florian Nouwt
+Copyright (c) 2017 Adib Surani
+Copyright (c) 2020 Paul B Mahol
+
+The referenced file is LGPL-2.1-or-later. MobiclipVideoDecoder.cs converts its bit-stream
+syntax, intra prediction, inverse transform and motion compensation into managed code;
+the quantisation, zigzag, coefficient-pattern, run/level residue and VLC length/symbol
+tables are copied exactly. The 8x8 zigzag order is FFmpeg's ff_zigzag_direct
+(libavcodec/mathtables.c, same licence). No C implementation is vendored.
+
+FFmpeg is free software; you can redistribute it and/or modify it under the terms
+of the GNU Lesser General Public License as published by the Free Software
+Foundation; either version 2.1 of the License, or (at your option) any later version.
+FFmpeg is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
+PURPOSE. See https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html.

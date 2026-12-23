@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 
 namespace FileFormat.Nie;
@@ -20,37 +20,19 @@ public static class NieReader {
     if (data.Length < NieFile.HeaderSize)
       throw new InvalidDataException("Data too small for a valid NIE file.");
 
-    if (data[0] != 0x6E || data[1] != 0xC3 || data[2] != 0xAF || data[3] != 0x45)
+    if (!data[..4].SequenceEqual(NieFile.MagicBytes))
       throw new InvalidDataException("Invalid NIE magic bytes.");
 
-    var configByte = data[4];
-    if (configByte is not ((byte)NiePixelConfig.Bgra8 or (byte)NiePixelConfig.BgraPremul8 or (byte)NiePixelConfig.Bgra16 or (byte)NiePixelConfig.BgraPremul16))
-      throw new InvalidDataException($"Invalid NIE pixel config byte: 0x{configByte:X2}.");
+    if (NieConfiguration.Parse(data[4..16]) is not { } header)
+      throw new InvalidDataException($"Not a version-1 NIE configuration: {Convert.ToHexString(data[4..8])}.");
 
-    var pixelConfig = (NiePixelConfig)configByte;
-    var header = NieHeader.ReadFrom(data);
-    var width = (int)header.Width;
-    var height = (int)header.Height;
-
-    if (width <= 0 || height <= 0)
-      throw new InvalidDataException($"Invalid NIE dimensions: {width}x{height}.");
-
-    var bytesPerPixel = pixelConfig is NiePixelConfig.Bgra16 or NiePixelConfig.BgraPremul16 ? 8 : 4;
-    var expectedDataSize = (long)width * height * bytesPerPixel;
-
-    if (data.Length - NieFile.HeaderSize < expectedDataSize)
-      throw new InvalidDataException("Data too small for the declared image dimensions.");
-
-    var pixelData = new byte[(int)expectedDataSize];
-    data.Slice(NieFile.HeaderSize, pixelData.Length).CopyTo(pixelData);
-
+    var size = NieConfiguration.PayloadSize(header.Config, header.Width, header.Height, data.Length - NieFile.HeaderSize);
     return new() {
-      Width = width,
-      Height = height,
-      PixelConfig = pixelConfig,
-      PixelData = pixelData,
+      Width = header.Width,
+      Height = header.Height,
+      PixelConfig = header.Config,
+      PixelData = NieConfiguration.ReadPixels(data.Slice(NieFile.HeaderSize, size), header.Config, header.RgbaOrder),
     };
-  
   }
 
   public static NieFile FromBytes(byte[] data) {

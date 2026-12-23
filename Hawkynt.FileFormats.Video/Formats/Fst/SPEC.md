@@ -9,7 +9,7 @@ The disk signature is ASCII `2TSF`. All multi-byte integers are little-endian. T
 | 0 | Signature |
 | 4 | Width |
 | 8 | Height |
-| 12 | Maximum frame size (reported by the native-player analysis; preserve on packet-copy remux) |
+| 12 | Buffer size: 0x43800 in all seven Harvester movies, even where a frame is larger (preserved on packet-copy remux) |
 | 16 | Frame count |
 | 20 | Integer frames per second |
 | 24 | Audio sample rate in Hz |
@@ -21,11 +21,15 @@ The documented soundtrack is mono signed 16-bit little-endian PCM, **not FCMP** 
 
 Video is tagged `FSTV`, audio `sowt` (the existing PCM tag; video tag is synthetic). Video timestamps are frame indices, with time base 1/fps; audio timestamps count samples with time base 1/sample rate. Frame zero is the initial decode point. Later frames are conservatively not flagged as random-access points because unchanged blocks and palette state can depend on previous frames. The index has lengths, not independent key-frame offsets.
 
-Video packets retain the complete coded frame: a u16 control-bit count, floor(count/8)+1 control bytes, an optional 768-byte palette (first control bit, MSB first), then block payloads. In 4x4 raster-order blocks, a zero change bit preserves pixels; a one followed by zero selects 16 literal indices; a one followed by one selects two indices and a 16-bit MSB-first selection mask. Palette values are VGA 6-bit components. The decoder author's observations identify a bottom block row that the original player does not update. That behavior and palette expansion need independent pixel-level verification.
+Video packets retain the complete coded frame: a u16 control-bit count, floor(count/8)+1 control bytes, an optional 768-byte palette (first control bit, MSB first), then block payloads. In 4x4 raster-order blocks, a zero change bit preserves pixels; a one followed by zero selects 16 literal indices; a one followed by one selects two indices and a 16-bit little-endian selection mask whose top bit is pixel 0 (a set bit selects the second index). Palette values are VGA 6-bit components. The control-bit count always includes the palette bit and every block, the bottom block row included, and Harvester's movies code that row; NihAV and this decoder leave the bottom four pixel rows undrawn, as the decoder author describes for the original player. Harvester's first frames code every block.
 
 ## Mux policy
 
-Packet-copy only: retain original header's unresolved fields and rebuild the descriptor table. New fixture streams require integer fps, positive geometry, and documented PCM or no audio. The writer accepts one video packet followed by at most one audio packet per frame, rejects unsupported streams, oversized audio blocks and incompatible timestamps. No fresh video compression or FCMP encoding is promised.
+Packet copies retain the original header's unresolved fields; the descriptor table is rebuilt. A fresh stream needs integer fps, positive geometry, and documented PCM or no audio; its header stores 0x43800 at offset 12, raised to the largest frame if one is bigger. The writer accepts one video packet followed by at most one audio packet per frame and refuses unsupported streams, oversized audio blocks and incompatible timestamps. FCMP is not encoded.
+
+## Encoder
+
+`FstVideoEncoder` is lossless over a VGA palette. It writes what Harvester's movies hold: the palette bit set on the first frame and whenever the palette changes, every block of the first frame coded, and from then on unchanged blocks as a zero bit, one- and two-colour blocks as the two-colour form and all others as 16 literals. The bottom block row is coded too, so a player that draws it shows the right pixels. Pictures are 4–640 pixels wide and 8–480 high in multiples of 4, at 1–30 whole frames per second (NihAV's limits; 15 when the request states no rate). Indexed frames keep their indices; RGB frames are quantised to 256 colours, exact when they have at most 256 distinct opaque colours.
 
 ## Observable behaviors
 
@@ -42,9 +46,9 @@ Packet-copy only: retain original header's unresolved fields and rebuild the des
 - [Native-player reverse engineering, March 2026](https://alexbevi.com/blog/2026/03/23/reverse-engineering-harvester-with-ghidra-and-codex-part-3-file-formats/) (CC BY 4.0; factual layout only; its displayed magic conflicts with the wiki and issue).
 - [Decoder author's observations](https://codecs.multimedia.cx/2021/01/a-look-on-futurevision-formats/)
 - [NihAV Game Tool](https://nihav.org/game_tool.html) (GPL-3.0 per issue; independent oracle only, no source reused).
-- [Public sample index](https://sembiance.com/fileFormatSamples/video/futureVisionFSTVideo/) lists nine FST files. No sample bytes or oracle output have been checked in this change.
+- [Public sample index](https://sembiance.com/fileFormatSamples/video/futureVisionFSTVideo/) lists nine FST files; seven Harvester movies (six 320x200, CREDITS.FST 640x480, all 15 fps with 22050 Hz 16-bit sound) were checked locally and are not committed.
 
-Sourcing rung 4: published format descriptions; no license-compatible implementation located, and the incompatible oracle cannot be executed in this environment. No third-party implementation code copied. Real-file, oracle, and viewer validation remain outstanding.
+Sourcing: published format descriptions; NihAV Game Tool 0.6.0 built locally and run only as a black-box oracle (rung 2, no code copied). NihAV decoded the encoder's output pixel-exactly above the undrawn bottom row, and Harvester's movies decoded, re-encoded and decoded again in NihAV gave identical pictures. Unverified: the game's own player on re-encoded files, and the upper half of the word at offset 28.
 
 ## Reproducing the independent comparison
 

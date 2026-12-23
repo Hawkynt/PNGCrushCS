@@ -12,6 +12,19 @@ using static Hawkynt.FileFormats.Video.ContainerWriterTools;
 
 namespace FileFormat.Hds;
 
+/// <summary>What each named fragment written by <see cref="HdsWriter"/> contains.</summary>
+public enum HdsFragmentLayout {
+  /// <summary>One <c>mdat</c> of FLV tags, the layout FFmpeg's HDS muxer writes.</summary>
+  MediaDataOnly,
+
+  /// <summary>
+  /// The full HTTP streaming fragment of Adobe FLV 10.1 Annex C.3: <c>afra</c> (one local entry per
+  /// random-access tag), <c>abst</c> (the presentation bootstrap), <c>moof</c> (<c>mfhd</c> with the
+  /// fragment number, <c>traf</c> with a <c>tfhd</c> for track 1) and <c>mdat</c>.
+  /// </summary>
+  Complete,
+}
+
 /// <summary>Writes FFmpeg-style recorded named-access HDS with FLV-tag mdat fragments.</summary>
 [VerifiedBy(ConformanceOracle.YtDlp)]
 public sealed class HdsWriter : IVideoContainerWriter<HdsWriter> {
@@ -26,9 +39,13 @@ public sealed class HdsWriter : IVideoContainerWriter<HdsWriter> {
 
   private readonly List<_Rendition> _renditions = [];
   private readonly (int Rendition, int Index)[] _routes;
+  private readonly HdsFragmentLayout _layout;
   private bool _finished;
 
-  private HdsWriter(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) {
+  private HdsWriter(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata, HdsFragmentLayout layout) {
+    if (!Enum.IsDefined(layout))
+      throw new ArgumentOutOfRangeException(nameof(layout));
+    this._layout = layout;
     ArgumentNullException.ThrowIfNull(streams);
     ArgumentNullException.ThrowIfNull(metadata);
     if (streams.Count == 0)
@@ -60,7 +77,10 @@ public sealed class HdsWriter : IVideoContainerWriter<HdsWriter> {
   public static string PrimaryExtension => ".f4m";
   public static string[] FileExtensions => [".f4m", ".f4f"];
 
-  public static HdsWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) => new(streams, metadata);
+  public static HdsWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) => new(streams, metadata, HdsFragmentLayout.MediaDataOnly);
+
+  /// <summary>Writes a recorded presentation whose named fragments use <paramref name="layout"/>.</summary>
+  public static HdsWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata, HdsFragmentLayout layout) => new(streams, metadata, layout);
 
   public void WritePacket(CodedPacket packet) {
     if (this._finished)
@@ -116,7 +136,8 @@ public sealed class HdsWriter : IVideoContainerWriter<HdsWriter> {
         media.Add(new XElement(_NS + "metadata", Convert.ToBase64String(metadata)));
       root.Add(media);
       foreach (var fragment in fragments)
-        files.Add(new(FormattableString.Invariant($"{prefix}Seg{fragment.Index.Segment}-Frag{fragment.Index.Number}"), fragment.Bytes));
+        files.Add(new(FormattableString.Invariant($"{prefix}Seg{fragment.Index.Segment}-Frag{fragment.Index.Number}"),
+          this._layout == HdsFragmentLayout.Complete ? _Complete(fragment.Index, fragment.Bytes, bootstrap, rendition.HasVideo) : fragment.Bytes));
     }
 
     root.AddFirst(new XElement(_NS + "duration", (duration / 1000m).ToString(CultureInfo.InvariantCulture)));
@@ -131,6 +152,52 @@ public sealed class HdsWriter : IVideoContainerWriter<HdsWriter> {
     if (this._renditions.Any(r => r.Packets == 0))
       throw new InvalidDataException("Every HDS rendition requires at least one packet.");
     this._finished = true;
+  }
+
+  /// <summary>Wraps an mdat-only fragment as afra, abst, moof and mdat (Adobe FLV 10.1 Annex C.3).</summary>
+  private static byte[] _Complete(HdsFragment index, byte[] mdat, byte[] bootstrap, bool hasVideo) {
+    var access = new List<(uint Time, int Offset)>();
+    for (var at = 8; at < mdat.Length;) {
+      var size = HdsContainer._TagLength(mdat.AsSpan(at));
+      var tag = mdat.AsSpan(at, size);
+      var kind = tag[0] & 31;
+      var payload = tag[11..^4];
+      var random = hasVideo
+        ? kind == 9 && payload.Length != 0 && (payload[0] >> 4) == 1 && ((payload[0] & 15) != 7 || payload.Length >= 2 && payload[1] == 1)
+        : kind == 8 && payload.Length != 0 && ((payload[0] >> 4) != 10 || payload.Length >= 2 && payload[1] == 1);
+      if (random && (hasVideo || access.Count == 0))
+        access.Add((_Timestamp(tag), at));
+      at += size;
+    }
+
+    var movieFragment = Build(output => WriteBox(output, "moof", moof => {
+      WriteBox(moof, "mfhd", header => {
+        WriteUInt32BigEndian(header, 0);
+        WriteUInt32BigEndian(header, index.Number);
+      });
+      WriteBox(moof, "traf", traf => WriteBox(traf, "tfhd", header => {
+        WriteUInt32BigEndian(header, 0);
+        WriteUInt32BigEndian(header, 1);
+      }));
+    }));
+    // afra: full box, flags (4-byte IDs and offsets, no global entries), timescale, entries.
+    var afraLength = 8 + 4 + 1 + 4 + 4 + access.Count * 12;
+    var lead = afraLength + bootstrap.Length + movieFragment.Length;
+    return Build(output => {
+      WriteBox(output, "afra", afra => {
+        WriteUInt32BigEndian(afra, 0);
+        afra.WriteByte(0);
+        WriteUInt32BigEndian(afra, 1000);
+        WriteUInt32BigEndian(afra, (uint)access.Count);
+        foreach (var (time, offset) in access) {
+          WriteUInt64BigEndian(afra, time);
+          WriteUInt32BigEndian(afra, checked((uint)(lead + offset)));
+        }
+      });
+      output.Write(bootstrap);
+      output.Write(movieFragment);
+      output.Write(mdat);
+    });
   }
 
   private static byte[] _Box(byte[] tags) => Build(output => WriteBox(output, "mdat", body => body.Write(tags)));

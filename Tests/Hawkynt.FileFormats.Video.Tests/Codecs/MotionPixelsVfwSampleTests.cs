@@ -180,4 +180,31 @@ public sealed class MotionPixelsVfwSampleTests {
     }
     Assert.That(frameIndex, Is.EqualTo(checksums.Length), $"{name}: number of published frames");
   }
+
+  /// <summary>
+  /// The AVI films on samples.ffmpeg.org that NihAV publishes no checksums for: every picture has to
+  /// decode, which catches a refused dialect or a desynchronised bit reader, but proves no sample.
+  /// </summary>
+  [TestCase("intro.avi")]
+  [TestCase("real-3.avi")]
+  [Explicit("Requires intro.avi (game-formats/mvi1-avi) and real-3.avi (V-codecs/MVI2) from samples.ffmpeg.org.")]
+  public void EveryPictureOfTheUnreferencedFilmsDecodes(string name) {
+    var root = Environment.GetEnvironmentVariable("MOTION_PIXELS_VFW_SAMPLES");
+    if (string.IsNullOrWhiteSpace(root))
+      Assert.Inconclusive("Set MOTION_PIXELS_VFW_SAMPLES to the AVI sample directory.");
+    var path = Path.Combine(root!, name);
+    Assert.That(File.Exists(path), Is.True, path);
+    var bytes = File.ReadAllBytes(path);
+    var stream = VideoFormatRegistry.ReadStreams(bytes).First(static s => s.Kind == MediaStreamKind.Video);
+    var decoder = MotionPixelsVideoDecoder.Create(stream);
+    var packets = 0;
+    var pictures = 0;
+    foreach (var packet in VideoFormatRegistry.ReadPackets(bytes, stream.Index)) {
+      ++packets;
+      if (decoder.TryDecode(packet, out _))
+        ++pictures;
+    }
+    TestContext.Out.WriteLine($"{name}: {stream.Codec} {stream.Width}x{stream.Height}, {pictures} pictures from {packets} packets");
+    Assert.That(pictures, Is.Positive);
+  }
 }

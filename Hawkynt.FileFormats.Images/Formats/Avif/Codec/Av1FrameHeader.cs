@@ -91,11 +91,14 @@ internal sealed class Av1FrameHeader {
     } else {
       fh.ShowExistingFrame = reader.ReadBool();
       if (fh.ShowExistingFrame)
-        throw new NotSupportedException("AV1: show_existing_frame is not supported for still images.");
+        throw new NotSupportedException(
+          "AV1: show_existing_frame re-shows a frame from the reference buffer, which needs inter-frame decoding; "
+          + "only key and intra-only frames are decoded.");
 
       fh.FrameType = (Av1FrameType)reader.ReadBits(2);
       if (fh.FrameType != Av1FrameType.Key && fh.FrameType != Av1FrameType.IntraOnly)
-        throw new NotSupportedException($"AV1: frame type {fh.FrameType} is not supported for AVIF still images.");
+        throw new NotSupportedException(
+          $"AV1: frame type {fh.FrameType} uses inter prediction, which is not implemented; only key and intra-only frames are decoded.");
 
       fh.ShowFrame = reader.ReadBool();
       if (fh.ShowFrame && seq.DecoderModelInfoPresent && !seq.EqualPictureInterval)

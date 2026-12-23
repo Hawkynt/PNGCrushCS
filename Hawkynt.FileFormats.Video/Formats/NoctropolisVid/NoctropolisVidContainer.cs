@@ -9,11 +9,11 @@ namespace FileFormat.NoctropolisVid;
 /// <summary>Flashpoint's paletted VID version 2 movie with optional unsigned mono PCM.</summary>
 [FormatMimeType("video/x-noctropolis-vid")]
 public sealed class NoctropolisVidContainer : IVideoContainerReader<NoctropolisVidContainer> {
-  private const int _HEADER_SIZE = 15;
-  private static readonly CodecTag _VideoCodec = CodecTag.FromCharacters("VID ");
-  private static readonly CodecTag _AudioCodec = new(1);
+  internal const int HeaderSize = 15;
+  internal static readonly CodecTag VideoCodec = CodecTag.FromCharacters("VID ");
+  internal static readonly CodecTag AudioCodec = new(1);
 
-  private readonly record struct _Chunk(byte Type, int Start, int End, int AudioOffset = 0, int AudioRate = 0);
+  internal readonly record struct Chunk(byte Type, int Start, int End, int AudioOffset = 0, int AudioRate = 0);
 
   public required ReadOnlyMemory<byte> Data { get; init; }
   public required int Width { get; init; }
@@ -50,7 +50,7 @@ public sealed class NoctropolisVidContainer : IVideoContainerReader<NoctropolisV
     var video = new MediaStreamInfo {
       Index = 0,
       Kind = MediaStreamKind.Video,
-      Codec = _VideoCodec,
+      Codec = VideoCodec,
       CodecId = "Noctropolis VID",
       Width = container.Width,
       Height = container.Height,
@@ -58,12 +58,12 @@ public sealed class NoctropolisVidContainer : IVideoContainerReader<NoctropolisV
       TimeBase = new Rational(1, 60),
       FrameRate = new Rational(60, container.FrameDelay),
       DeclaredFrameCount = container.FrameCount,
-      ContainerPrivateData = container.Data[.._HEADER_SIZE],
+      ContainerPrivateData = container.Data[..HeaderSize],
     };
     return container.AudioRate == 0 ? [video] : [video, new() {
       Index = 1,
       Kind = MediaStreamKind.Audio,
-      Codec = _AudioCodec,
+      Codec = AudioCodec,
       CodecId = "pcm_u8",
       SampleRate = container.AudioRate,
       Channels = 1,
@@ -100,7 +100,7 @@ public sealed class NoctropolisVidContainer : IVideoContainerReader<NoctropolisV
   }
 
   private static NoctropolisVidContainer _Open(ReadOnlyMemory<byte> data) {
-    if (data.Length < _HEADER_SIZE)
+    if (data.Length < HeaderSize)
       throw new InvalidDataException("A Noctropolis VID header requires 15 bytes.");
     if (!data.Span.StartsWith("VID\0\x02"u8))
       throw new NotSupportedException("Expected Noctropolis VID version 2.");
@@ -129,10 +129,10 @@ public sealed class NoctropolisVidContainer : IVideoContainerReader<NoctropolisV
     return new() { Data = data, Width = width, Height = height, FrameCount = frames, FrameDelay = delay, AudioRate = rate };
   }
 
-  private static IEnumerable<_Chunk> _Walk(ReadOnlyMemory<byte> data, int width, int height) {
-    var at = _HEADER_SIZE;
+  private static IEnumerable<Chunk> _Walk(ReadOnlyMemory<byte> data, int width, int height) {
+    var at = HeaderSize;
     while (at < data.Length) {
-      var chunk = _ReadChunk(data.Span, at, width, height);
+      var chunk = ReadChunk(data.Span, at, width, height);
       if (chunk.Type == 0x14)
         yield break;
       yield return chunk;
@@ -140,7 +140,7 @@ public sealed class NoctropolisVidContainer : IVideoContainerReader<NoctropolisV
     }
   }
 
-  private static _Chunk _ReadChunk(ReadOnlySpan<byte> data, int start, int width, int height) {
+  internal static Chunk ReadChunk(ReadOnlySpan<byte> data, int start, int width, int height) {
     var at = start + 1;
     var type = data[start];
     switch (type) {
@@ -154,8 +154,13 @@ public sealed class NoctropolisVidContainer : IVideoContainerReader<NoctropolisV
         var rows = height;
         if (type == 4) {
           var row = _Word(data, ref at);
-          if (row >= height)
+          if (row > height)
             throw new InvalidDataException("Noctropolis VID partial frame starts outside its raster.");
+
+          // An original movie (C23903.VID) starts a partial frame at the last row plus one: an empty
+          // picture that has no runs and no terminator.
+          if (row == height)
+            break;
           rows -= row;
         }
         WalkRaster(data, ref at, (long)width * rows, type == 3);
@@ -175,8 +180,10 @@ public sealed class NoctropolisVidContainer : IVideoContainerReader<NoctropolisV
         _Advance(data, ref at, size);
         return new(type, start, at, payload, rate);
       case 0x14:
-        if (at != data.Length)
-          throw new InvalidDataException("Unexpected bytes after Noctropolis VID end marker.");
+        // Some original movies repeat the end marker; anything else after it is refused.
+        foreach (var trailing in data[at..])
+          if (trailing != 0x14)
+            throw new InvalidDataException("Unexpected bytes after Noctropolis VID end marker.");
         break;
       default:
         throw new NotSupportedException($"Unknown Noctropolis VID chunk 0x{type:X2} at {start}.");

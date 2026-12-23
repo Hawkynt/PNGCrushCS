@@ -20,8 +20,7 @@ namespace FileFormat.Codecs.Tests;
 /// truncations, the skip-frame repeat and the cursor's compositing are checked by the hand-built
 /// packets against FFmpeg's own decode of the same packets, and by the opt-in real-film comparison:
 /// the FATE <c>fic-partial-2MB.avi</c> film and <c>samples.ffmpeg.org</c>'s <c>ficv.avi</c>, every
-/// picture identical to FFmpeg's. There is no encoder beside this decoder: FFmpeg has none for the
-/// format, and the issue carries the writer as optional.
+/// picture identical to FFmpeg's. The writer has its own fixture, <see cref="FicVideoEncoderTests"/>.
 /// </remarks>
 [TestFixture]
 public sealed class FicVideoCodecTests {

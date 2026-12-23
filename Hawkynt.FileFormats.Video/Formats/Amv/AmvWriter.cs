@@ -10,7 +10,7 @@ namespace FileFormat.Amv;
 
 /// <summary>Writes the fixed two-stream portable player AMV layout.</summary>
 // No external run has verified this writer yet; see EncoderOracleTests.
-[VerifiedBy(ConformanceOracle.None)]
+[VerifiedBy(ConformanceOracle.FFmpeg)]
 public sealed class AmvWriter : IVideoContainerWriter<AmvWriter> {
   private readonly MemoryStream _output = new();
   private readonly uint _rate;
@@ -102,12 +102,14 @@ public sealed class AmvWriter : IVideoContainerWriter<AmvWriter> {
       throw new NotSupportedException($"AMV cannot carry packet stream {packet.StreamIndex}.");
     if (packet.Data.IsEmpty)
       throw new InvalidDataException("AMV cannot write an empty packet.");
-    if (packet.StreamIndex == 1 && (packet.Data.Length != this._silence.Length ||
-        AmvContainer.AudioSamples(packet.Data.Span) != this._samples))
-      throw new NotSupportedException("AMV requires a fixed audio block matching the video frame period.");
+    // Real players' files vary the block by a sample or a few to follow a non-integral frame period
+    // (1837/1838 at 12 fps in the FFmpeg corpus); any block is carried at its own length and count.
+    var samples = packet.StreamIndex == 1 ? (int)AmvContainer.AudioSamples(packet.Data.Span) : 0;
+    if (packet.StreamIndex == 1 && packet.Data.Length != 8 + (samples + 1) / 2)
+      throw new NotSupportedException("AMV audio blocks must hold exactly their announced samples.");
 
     var expected = packet.StreamIndex == 0 ? this._videoCount : this._audioCount;
-    var duration = packet.StreamIndex == 0 ? 1 : this._samples;
+    var duration = packet.StreamIndex == 0 ? 1 : samples;
     if ((packet.PresentationTimestamp is { } pts && pts != expected) ||
         (packet.DecodeTimestamp is { } dts && dts != expected) ||
         (packet.Duration is { } length && length != duration))
@@ -153,6 +155,7 @@ public sealed class AmvWriter : IVideoContainerWriter<AmvWriter> {
   }
 
   private void _Write(int stream, ReadOnlySpan<byte> payload) {
+    var samples = stream == 1 ? (int)AmvContainer.AudioSamples(payload) : 0;
     this._output.Write(stream == 0 ? "00dc"u8 : "01wb"u8);
     WriteUInt32LittleEndian(this._output, (uint)payload.Length);
     this._output.Write(payload);
@@ -160,7 +163,7 @@ public sealed class AmvWriter : IVideoContainerWriter<AmvWriter> {
     if (stream == 0)
       ++this._videoCount;
     else
-      this._audioCount += this._samples;
+      this._audioCount += samples;
   }
 
   private static void _Put(Span<byte> target, int offset, uint value)

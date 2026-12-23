@@ -30,7 +30,8 @@ internal static class JpegMarkerParser {
       Width = width,
       Height = height,
       Components = components,
-      IsProgressive = sofMarker == JpegMarker.SOF2
+      IsProgressive = sofMarker is JpegMarker.SOF2 or JpegMarker.SOF10,
+      SofMarker = sofMarker
     };
   }
 
@@ -152,9 +153,9 @@ internal static class JpegMarkerParser {
       var segEnd = pos + segLen;
 
       switch (marker) {
-        case JpegMarker.SOF0:
-        case JpegMarker.SOF1:
-        case JpegMarker.SOF2:
+        // Every coding process gets its frame here, so the decoder can name the one it refuses
+        // instead of finding no frame at all and calling the file empty.
+        case var sof when JpegMarker.IsSof(sof):
           image = new() {
             Frame = ParseSof(data, segData, segLen - 2, marker),
             MarkerSegments = image.MarkerSegments,

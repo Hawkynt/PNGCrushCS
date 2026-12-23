@@ -29,7 +29,7 @@ public static class TiffReader {
     // The first directory is the picture; a file whose first directory will not decode is not one
     // this can read.
     var directory = TiffDirectory.Read(bytes, offset, bigEndian, bigTiff);
-    var (width, height, samplesPerPixel, bitsPerSample, colorMap, pixelData, colorMode) = _Decode(bytes, directory);
+    var (width, height, samplesPerPixel, bitsPerSample, colorMap, pixelData, colorMode, sampleFormat) = _Decode(bytes, directory);
 
     // Further directories are pages. One that will not decode is skipped; one that cannot even be
     // read ends the chain, as does a directory met a second time.
@@ -45,7 +45,7 @@ public static class TiffReader {
 
       next = page.NextOffset;
       try {
-        var (pw, ph, pspp, pbps, pcm, ppd, pcm2) = _Decode(bytes, page);
+        var (pw, ph, pspp, pbps, pcm, ppd, pcm2, psf) = _Decode(bytes, page);
         pages.Add(new TiffPage {
           Width = pw,
           Height = ph,
@@ -54,6 +54,7 @@ public static class TiffReader {
           PixelData = ppd,
           ColorMap = pcm,
           ColorMode = pcm2,
+          SampleFormat = psf,
         });
       } catch (Exception e) when (e is InvalidDataException or ArgumentException or IndexOutOfRangeException or OverflowException) {
         // Skip unreadable directories
@@ -68,6 +69,7 @@ public static class TiffReader {
       PixelData = pixelData,
       ColorMap = colorMap,
       ColorMode = colorMode,
+      SampleFormat = sampleFormat,
       Pages = pages,
       Metadata = TiffMetadataCodec.Read(data),
     };
@@ -159,9 +161,9 @@ public static class TiffReader {
     return FromSpan(data);
   }
 
-  private static (int Width, int Height, int SamplesPerPixel, int BitsPerSample, byte[]? ColorMap, byte[] PixelData, TiffColorMode ColorMode) _Decode(byte[] data, TiffDirectory directory) {
+  private static (int Width, int Height, int SamplesPerPixel, int BitsPerSample, byte[]? ColorMap, byte[] PixelData, TiffColorMode ColorMode, int SampleFormat) _Decode(byte[] data, TiffDirectory directory) {
     var picture = TiffImageDecoder.Decode(data, directory);
-    var (width, height, samplesPerPixel, bitsPerSample, photometric, colorMap, pixelData, inkSet) = picture;
+    var (width, height, samplesPerPixel, bitsPerSample, photometric, colorMap, pixelData, inkSet, sampleFormat) = picture;
 
     // A min-is-white picture stores nought for white, which is the opposite of everything
     // downstream. The tag was read and then ignored — the two photometric kinds fold into one colour
@@ -181,7 +183,7 @@ public static class TiffReader {
 
     var colorMode = _DetectColorMode(photometric, samplesPerPixel, bitsPerSample);
 
-    return (width, height, samplesPerPixel, bitsPerSample, colorMap, pixelData, colorMode);
+    return (width, height, samplesPerPixel, bitsPerSample, colorMap, pixelData, colorMode, sampleFormat);
   }
 
   /// <summary>Cyan, magenta, yellow and black samples, with an optional fifth, as red, green and blue with that fifth kept.</summary>

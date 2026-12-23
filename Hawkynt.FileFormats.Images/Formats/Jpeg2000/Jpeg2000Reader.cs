@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 using System.IO;
 using FileFormat.Jpeg2000.Codec;
 
@@ -61,11 +62,41 @@ public static class Jpeg2000Reader {
   }
 
   private static Jpeg2000File _ParseJp2(byte[] data, bool all) {
-    foreach (var box in Jp2Box.ReadBoxes(data, 0, data.Length))
-      if (box.Type == Jp2Box.TYPE_CODESTREAM)
-        return _Decode(box.Data, 0, box.Data.Length, all);
+    (uint Width, uint Height)? header = null;
+    foreach (var box in Jp2Box.ReadBoxes(data, 0, data.Length)) {
+      if (box.Type == Jp2Box.TYPE_JP2_HEADER)
+        foreach (var inner in Jp2Box.ReadBoxes(box.Data, 0, box.Data.Length))
+          if (inner.Type == Jp2Box.TYPE_IMAGE_HEADER && inner.Data.Length >= 8)
+            header = (BinaryPrimitives.ReadUInt32BigEndian(inner.Data.AsSpan(4)), BinaryPrimitives.ReadUInt32BigEndian(inner.Data));
+
+      if (box.Type != Jp2Box.TYPE_CODESTREAM)
+        continue;
+
+      if (header is { } stated)
+        _RequireStatedSize(box.Data, stated.Width, stated.Height);
+      return _Decode(box.Data, 0, box.Data.Length, all);
+    }
 
     throw new InvalidDataException("JP2 file has no contiguous codestream (jp2c) box.");
+  }
+
+  /// <summary>Refuses a codestream whose size differs from the image header's, before allocating for it.</summary>
+  /// <remarks>
+  /// ISO/IEC 15444-1 I.5.3.1: the image header's HEIGHT and WIDTH are Ysiz − YOsiz and Xsiz − XOsiz.
+  /// A codestream that claims more can be a few hundred bytes of empty packets standing for gigapixels.
+  /// The SIZ marker segment directly follows SOC (A.5), so its fields sit at fixed offsets.
+  /// </remarks>
+  private static void _RequireStatedSize(byte[] codestream, uint width, uint height) {
+    if (codestream.Length < 24 || codestream[0] != 0xFF || codestream[1] != 0x4F || codestream[2] != 0xFF || codestream[3] != 0x51)
+      return;
+
+    var span = codestream.AsSpan();
+    var x1 = BinaryPrimitives.ReadUInt32BigEndian(span[8..]);
+    var y1 = BinaryPrimitives.ReadUInt32BigEndian(span[12..]);
+    var x0 = BinaryPrimitives.ReadUInt32BigEndian(span[16..]);
+    var y0 = BinaryPrimitives.ReadUInt32BigEndian(span[20..]);
+    if ((long)x1 - x0 != width || (long)y1 - y0 != height)
+      throw new InvalidDataException($"JP2 image header states {width}x{height}, but the codestream describes {(long)x1 - x0}x{(long)y1 - y0}.");
   }
 
   private static Jpeg2000File _Decode(byte[] data, int offset, int length, bool all) {
@@ -107,6 +138,7 @@ public static class Jpeg2000Reader {
       ComponentCount = componentCount,
       BitsPerComponent = decoded.Components[0].Precision,
       DecompositionLevels = decoded.DecompositionLevels,
+      HighThroughput = decoded.HighThroughput,
       PixelData = pixels,
     };
   }

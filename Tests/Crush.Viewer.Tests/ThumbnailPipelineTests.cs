@@ -242,6 +242,27 @@ public sealed class PixelScalerTests {
     Assert.That(PixelScaler.BoxArgb(raw, width, height), Is.EqualTo(_ReferenceBox(raw, width, height)));
   }
 
+  [Test]
+  public void BoxArgb_ReducesALargePackedPicture_StripByStrip_ToWhatAWholeConversionGives() {
+    // 20000x1000 at one bit a pixel is 2.5 MB packed and 80 MB as BGRA, over the whole-conversion limit.
+    const int sourceWidth = 20000, sourceHeight = 1000;
+    var packed = new byte[sourceWidth / 8 * sourceHeight];
+    new Random(1000).NextBytes(packed);
+    var raw = new RawImage {
+      Width = sourceWidth, Height = sourceHeight, Format = PixelFormat.Indexed1, PixelData = packed,
+      Palette = [0, 0, 0, 255, 255, 255], PaletteCount = 2,
+    };
+    var whole = new RawImage { Width = sourceWidth, Height = sourceHeight, Format = PixelFormat.Bgra32, PixelData = raw.ToBgra32() };
+    var expected = PixelScaler.BoxArgb(whole, 96, 5);
+
+    var before = GC.GetAllocatedBytesForCurrentThread();
+    var argb = PixelScaler.BoxArgb(raw, 96, 5);
+    var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+    Assert.That(argb, Is.EqualTo(expected));
+    Assert.That(allocated, Is.LessThan(40L << 20), "the reduction converted the whole picture at once");
+  }
+
   /// <summary>Each output pixel the rounded-down mean of the source rectangle it covers, added up one pixel at a time.</summary>
   private static int[] _ReferenceBox(RawImage source, int width, int height) {
     var bytesPerPixel = source.Format == PixelFormat.Rgb24 ? 3 : 4;

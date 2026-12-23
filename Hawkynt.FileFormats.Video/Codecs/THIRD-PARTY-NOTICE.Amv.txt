@@ -5,8 +5,9 @@ https://ffmpeg.org/doxygen/trunk/sp5xdec_8c_source.html
 https://ffmpeg.org/doxygen/trunk/mjpegenc_8c_source.html
 
 The table values are from sp5x.h, Copyright (c) 2003 The FFmpeg project.
-The referenced FFmpeg files are LGPL-2.1-or-later. The packet adapter is implemented
-using the repository's existing managed JPEG codec; no C implementation is vendored.
+The referenced FFmpeg files are LGPL-2.1-or-later. The encoder uses the repository's managed JPEG encoder; the decoder reconstructs the
+scan with BaselineYuvScan (see THIRD-PARTY-NOTICE.BaselineYuvScan.txt). No C
+implementation is vendored.
 
 FFmpeg is free software; you can redistribute it and/or modify it under the terms
 of the GNU Lesser General Public License as published by the Free Software

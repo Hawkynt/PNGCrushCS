@@ -37,7 +37,7 @@ public sealed class M95VideoDecoder : IVideoCodecDecoder<M95VideoDecoder> {
   private M95VideoDecoder() { }
 
   public bool TryDecode(CodedPacket packet, out RawImage frame) {
-    // Packet layout: flags byte, coded picture, then a 768-byte BGR palette when flag bit 0 is set.
+    // Packet layout: flags byte, coded picture, then a 768-byte RGB palette when flag bit 0 is set.
     var data = packet.Data.Span;
     if (data.IsEmpty || (data[0] & ~1) != 0)
       throw new InvalidDataException("M95 picture packet has invalid flags.");
@@ -67,15 +67,8 @@ public sealed class M95VideoDecoder : IVideoCodecDecoder<M95VideoDecoder> {
         _Tile(modes >> 4, x + 8, y, next, this._previous, ref input, dictionary, ref dictionaryPosition);
       }
 
-    var palette = this._palette;
-    if (!update.IsEmpty) {
-      palette = new byte[768];
-      for (var i = 0; i < palette.Length; i += 3) {
-        palette[i] = update[i + 2];
-        palette[i + 1] = update[i + 1];
-        palette[i + 2] = update[i];
-      }
-    }
+    // The triplets are red, green, blue: the Virgin logo movie is red only in that order.
+    var palette = update.IsEmpty ? this._palette : update.ToArray();
 
     // Only successful pictures change the reference history or palette. The returned arrays
     // are snapshots; decoding a subsequent picture cannot alter them.

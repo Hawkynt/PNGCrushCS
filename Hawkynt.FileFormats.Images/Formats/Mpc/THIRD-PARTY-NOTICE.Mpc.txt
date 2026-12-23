@@ -1,0 +1,19 @@
+The MPC reader and writer follow ImageMagick:
+
+  coders/mpc.c, MagickCore/version.c, MagickCore/pixel.c, MagickCore/cache.c
+  Copyright @ 1999 ImageMagick Studio LLC, a non-profit organization dedicated to making
+  software imaging solutions freely available.
+
+  Licensed under the ImageMagick License (the "License"); you may not use this file except in
+  compliance with the License. You may obtain a copy of the License at
+
+    https://imagemagick.org/script/license.php
+
+  Unless required by applicable law or agreed to in writing, software distributed under the
+  License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
+  either express or implied. See the License for the specific language governing permissions
+  and limitations under the License.
+
+Taken from it: the header keys, their order and quoting; the header terminator; the colour map and
+profile layout; the page alignment of image lists; the build signature computation
+(GetMagickSignature); and the pixel channel order (ResetPixelChannelMap).
