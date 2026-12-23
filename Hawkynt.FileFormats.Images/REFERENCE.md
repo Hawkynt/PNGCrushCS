@@ -41506,6 +41506,61 @@ Implements `IEquatable<TinyFile>`, `IImageFormatMetadata<TinyFile>`, `IImageForm
 | `ToFile` | `static void ToFile(TinyFile file, FileInfo target)` |  |
 | `ToStream` | `static void ToStream(TinyFile file, Stream stream)` |  |
 
+### Namespace `FileFormat.TitleMaker`
+
+[`TitleMakerDisplay`](#titlemakerdisplay) · [`TitleMakerDisplays`](#titlemakerdisplays) · [`TitleMakerFile`](#titlemakerfile) · [`TitleMakerReader`](#titlemakerreader) · [`TitleMakerWriter`](#titlemakerwriter)
+
+#### `TitleMakerDisplay`
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `Vga` | `0` |  |
+| `Ega` | `1` |  |
+| `Cga` | `2` |  |
+| `EgaMonochrome` | `3` |  |
+
+#### `TitleMakerDisplays`
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Count` | `const int Count` |  |
+| `Height` | `static int Height(this TitleMakerDisplay display)` |  |
+| `MaximumColors` | `static int MaximumColors(this TitleMakerDisplay display)` |  |
+| `Width` | `static int Width(this TitleMakerDisplay display)` |  |
+
+#### `TitleMakerFile`
+
+Implements `IEquatable<TitleMakerFile>`, `IImageFormatMetadata<TitleMakerFile>`, `IImageFormatReader<TitleMakerFile>`, `IImageFormatWriter<TitleMakerFile>`, `IImageInfoReader<TitleMakerFile>`, `IImageToRawImage<TitleMakerFile>`, `IMultiImageFileFormat<TitleMakerFile>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `TitleMakerFile` | `TitleMakerFile()` |  |
+| `IndexSize` | `const int IndexSize` |  |
+| `Displays` | `IReadOnlyList<byte[]> Displays { get; init; }` |  |
+| `Stub` | `byte[] Stub { get; init; }` |  |
+| `ImageCount` | `static int ImageCount(TitleMakerFile file)` |  |
+| `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(TitleMakerFile file)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(TitleMakerFile file, TitleMakerDisplay display)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(TitleMakerFile file, int index)` |  |
+
+#### `TitleMakerReader`
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FromBytes` | `static TitleMakerFile FromBytes(byte[] data)` |  |
+| `FromFile` | `static TitleMakerFile FromFile(FileInfo file)` |  |
+| `FromSpan` | `static TitleMakerFile FromSpan(ReadOnlySpan<byte> data)` |  |
+| `FromStream` | `static TitleMakerFile FromStream(Stream stream)` |  |
+
+#### `TitleMakerWriter`
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Create` | `static byte[] Create(byte[] stub, IReadOnlyList<RawImage> rasters)` |  |
+| `Create` | `static byte[] Create(byte[] stub, IReadOnlyList<byte[]> gifs)` |  |
+| `ToBytes` | `static byte[] ToBytes(TitleMakerFile file)` |  |
+
 ### Namespace `FileFormat.TmSat`
 
 [`TmSatFile`](#tmsatfile) · [`TmSatReader`](#tmsatreader) · [`TmSatWriter`](#tmsatwriter)
