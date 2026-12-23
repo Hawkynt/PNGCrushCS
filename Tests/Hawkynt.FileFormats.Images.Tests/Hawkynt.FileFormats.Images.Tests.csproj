@@ -55,6 +55,10 @@
   <!-- Console texture files written by MIT-licensed converters from synthetic pictures: GTFs by
        GtfDdsSharp beside the DDS or RGBA they came from, GIMs by PuyoTools beside its own decode. -->
   <ItemGroup>
+    <None Include="Formats\TealPaint\Fixtures\*.pdb">
+      <Link>TealPaintFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
     <None Include="Formats\Gtf\Fixtures\*.*">
       <Link>GtfFixtures\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
