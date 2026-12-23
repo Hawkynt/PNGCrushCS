@@ -19661,7 +19661,7 @@ Implements `IVideoContainerWriter<SmvWriter>`, `IVideoFormatMetadata<SmvWriter>`
 
 ### Namespace `FileFormat.Stargunner`
 
-[`StargunnerContainer`](#stargunnercontainer)
+[`StargunnerContainer`](#stargunnercontainer) · [`StargunnerWriter`](#stargunnerwriter)
 
 #### `StargunnerContainer`
 
@@ -19672,6 +19672,7 @@ Implements `IVideoContainerReader<StargunnerContainer>`, `IVideoFormatMetadata<S
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `FileExtensions` | `static string[] FileExtensions { get; }` | Recognised filename extensions. |
+| `FlicData` | `ReadOnlyMemory<byte> FlicData { get; }` | Returns the original Autodesk file bytes after expansion. |
 | `PrimaryExtension` | `static string PrimaryExtension { get; }` | The original game uses the FLC extension for animations. |
 | `FromBytes` | `static StargunnerContainer FromBytes(byte[] data)` | Unpacks and opens an FLC animation. |
 | `FromFile` | `static StargunnerContainer FromFile(FileInfo file)` | Unpacks and opens an FLC animation from a file. |
@@ -19681,6 +19682,21 @@ Implements `IVideoContainerReader<StargunnerContainer>`, `IVideoFormatMetadata<S
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(StargunnerContainer container)` | Enumerates the underlying FLIC packets in presentation order. |
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(StargunnerContainer container, int streamIndex)` | Enumerates the packets of the requested stream. |
 | `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(StargunnerContainer container)` | Returns the underlying FLIC stream description. |
+
+#### `StargunnerWriter`
+
+Writes an Autodesk FLC animation in the Stargunner PGBP envelope.
+
+Implements `IVideoContainerWriter<StargunnerWriter>`, `IVideoFormatMetadata<StargunnerWriter>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` | Recognised filename extensions. |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` | The original game uses the FLC extension for animations. |
+| `Create` | `static StargunnerWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` | Starts an indexed or RGB555 animation from coded FLIC packets. |
+| `Finish` | `byte[] Finish()` | Builds and compresses the FLC animation. |
+| `PackFlic` | `static byte[] PackFlic(ReadOnlySpan<byte> flic)` | Wraps a complete Autodesk AF12 file and preserves its inner bytes. |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` | Appends one coded picture. |
 
 ### Namespace `FileFormat.Str`
 
@@ -21074,46 +21090,47 @@ Supported video containers, auto-generated from discovered IVideoContainerReader
 | `Smv` | `315` |  |
 | `SmvWriter` | `316` |  |
 | `Stargunner` | `317` |  |
-| `Str` | `318` |  |
-| `StrWriter` | `319` |  |
-| `Swf` | `320` |  |
-| `SwfWriter` | `321` |  |
-| `Tmv` | `322` |  |
-| `TmvWriter` | `323` |  |
-| `TransportStream` | `324` |  |
-| `TransportStreamWriter` | `325` |  |
-| `Ty` | `326` |  |
-| `Ubb2` | `327` |  |
-| `Ubb2Writer` | `328` |  |
-| `Usm` | `329` |  |
-| `UsmWriter` | `330` |  |
-| `Vas` | `331` |  |
-| `VasWriter` | `332` |  |
-| `Vc1Rcv` | `333` |  |
-| `Vc1RcvWriter` | `334` |  |
-| `Vc1Video` | `335` |  |
-| `Vc1VideoWriter` | `336` |  |
-| `Vgm` | `337` |  |
-| `VgmWriter` | `338` |  |
-| `Vid1` | `339` |  |
-| `Vividas` | `340` |  |
-| `VividasWriter` | `341` |  |
-| `Vivo` | `342` |  |
-| `VivoWriter` | `343` |  |
-| `Vmd` | `344` |  |
-| `VmdWriter` | `345` |  |
-| `Vqa` | `346` |  |
-| `VqaWriter` | `347` |  |
-| `VvcVideo` | `348` |  |
-| `VvcVideoWriter` | `349` |  |
-| `Wtv` | `350` |  |
-| `WtvWriter` | `351` |  |
-| `Xanth` | `352` |  |
-| `XanthWriter` | `353` |  |
-| `Xmv` | `354` |  |
-| `XmvWriter` | `355` |  |
-| `Yuv4Mpeg` | `356` |  |
-| `Yuv4MpegWriter` | `357` |  |
+| `StargunnerWriter` | `318` |  |
+| `Str` | `319` |  |
+| `StrWriter` | `320` |  |
+| `Swf` | `321` |  |
+| `SwfWriter` | `322` |  |
+| `Tmv` | `323` |  |
+| `TmvWriter` | `324` |  |
+| `TransportStream` | `325` |  |
+| `TransportStreamWriter` | `326` |  |
+| `Ty` | `327` |  |
+| `Ubb2` | `328` |  |
+| `Ubb2Writer` | `329` |  |
+| `Usm` | `330` |  |
+| `UsmWriter` | `331` |  |
+| `Vas` | `332` |  |
+| `VasWriter` | `333` |  |
+| `Vc1Rcv` | `334` |  |
+| `Vc1RcvWriter` | `335` |  |
+| `Vc1Video` | `336` |  |
+| `Vc1VideoWriter` | `337` |  |
+| `Vgm` | `338` |  |
+| `VgmWriter` | `339` |  |
+| `Vid1` | `340` |  |
+| `Vividas` | `341` |  |
+| `VividasWriter` | `342` |  |
+| `Vivo` | `343` |  |
+| `VivoWriter` | `344` |  |
+| `Vmd` | `345` |  |
+| `VmdWriter` | `346` |  |
+| `Vqa` | `347` |  |
+| `VqaWriter` | `348` |  |
+| `VvcVideo` | `349` |  |
+| `VvcVideoWriter` | `350` |  |
+| `Wtv` | `351` |  |
+| `WtvWriter` | `352` |  |
+| `Xanth` | `353` |  |
+| `XanthWriter` | `354` |  |
+| `Xmv` | `355` |  |
+| `XmvWriter` | `356` |  |
+| `Yuv4Mpeg` | `357` |  |
+| `Yuv4MpegWriter` | `358` |  |
 
 #### `VideoFormatEntry`
 

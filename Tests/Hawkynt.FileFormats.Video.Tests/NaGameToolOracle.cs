@@ -103,6 +103,9 @@ internal static class NaGameToolOracle {
   /// writer built from encoded pictures must decode in the tool.</summary>
   public static void VerifyContainer(string container) {
     switch (container) {
+      case "Stargunner":
+        FileFormat.Stargunner.Tests.StargunnerContainerTests.VerifyWithNaGameTool();
+        break;
       case "Siff":
         Formats.Siff.SiffContainerTests.BeamEncoderPicturesMatchNihav(true, true, 8);
         break;
