@@ -1,0 +1,22 @@
+Pentax PEF sensor decoding is based on the following sources:
+
+RawSpeed (https://github.com/darktable-org/rawspeed):
+  src/librawspeed/decompressors/PentaxDecompressor.cpp
+  Copyright (C) 2009-2014 Klaus Post
+  src/librawspeed/decoders/PefDecoder.cpp
+  Copyright (C) 2009-2014 Klaus Post; Copyright (C) 2015 Pedro Côrte-Real
+  src/librawspeed/tiff/TiffIFD.cpp (MakerNote offset conventions)
+
+RawSpeed is licensed under the GNU Lesser General Public License, version 2
+or (at your option) any later version. This conversion is distributed under
+the package's LGPL-3.0-or-later license.
+
+LibRaw (https://github.com/LibRaw/LibRaw):
+  src/decoders/decoders_dcraw.cpp (pentax_load_raw)
+  src/decoders/decoders_libraw.cpp (pentax_4shot_load_raw)
+  Copyright LibRaw LLC; portions from dcraw by Dave Coffin.
+  Dual licensed under LGPL-2.1 or CDDL-1.0; consulted under LGPL-2.1 for
+  the prefix table layout and frame structure.
+
+Metadata tag meanings: https://exiftool.org/TagNames/Pentax.html.
+No third-party executable or runtime dependency is introduced.

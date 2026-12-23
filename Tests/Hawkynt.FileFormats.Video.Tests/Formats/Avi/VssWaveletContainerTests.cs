@@ -66,10 +66,11 @@ public sealed class VssWaveletContainerTests {
       Assert.That(actualPackets.Select(p => p.IsKeyFrame), Is.EqualTo(packets.Select(p => p.IsKeyFrame)));
     });
 
-    // And the registry refuses to turn the opaque payload into pictures, naming the FourCC.
+    // And the registry hands the stream to the VSSW codec, which refuses the 32x24 picture by name
+    // because the driver codes only sides that are multiples of sixteen.
     Assert.Multiple(() => {
-      Assert.That(VideoFormatRegistry.CanDecode(actualStream), Is.False);
-      Assert.That(VideoFormatRegistry.CanEncode(actualStream), Is.False);
+      Assert.That(VideoFormatRegistry.CanDecode(actualStream), Is.True);
+      Assert.That(VideoFormatRegistry.CanEncode(actualStream), Is.True);
       Assert.That(Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.CreateDecoder(actualStream))!.Message,
         Does.Contain("VSSW"));
       Assert.That(Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.CreateEncoder(actualStream))!.Message,

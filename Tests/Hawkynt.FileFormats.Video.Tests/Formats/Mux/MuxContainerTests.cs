@@ -117,7 +117,7 @@ public sealed class MuxContainerTests {
     var header = new byte[44];
     BinaryPrimitives.WriteUInt32LittleEndian(header, 0xAA07);
     BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(4), 44);
-    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(6), canonical ? (ushort)2 : (ushort)3);
+    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(6), (ushort)3);
     BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(12), 50000);
     BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(14), 11025);
     BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(28), 2);

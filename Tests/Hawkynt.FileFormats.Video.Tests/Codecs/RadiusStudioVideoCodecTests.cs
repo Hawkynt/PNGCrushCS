@@ -172,11 +172,54 @@ public sealed class RadiusStudioVideoCodecTests {
   }
 
   [Test]
+  public void GivenAChromaDcStep_WhenDecoded_ThenTheChromaQuantiserIsAnnexKChrominance() {
+    // Radius's transcoder to Motion JPEG B (RadiusVVTranscoder 1.0.1, Glenn Anderson) assigns
+    // quantisation table 1, built from the Annex K chrominance table, to both chroma components.
+    // At a multiplier of 50 the chroma DC step is 17, the luma one 16: Cb carries a DC of +8 (one
+    // shared chroma predictor, so Cr's -8 brings it back to neutral). 8 x 17 / 8 = 17 above
+    // neutral puts blue at 158; the luma table would give 156. libjpeg-turbo's djpeg decodes the
+    // same picture rewrapped as baseline JPEG to (128, 122, 158).
+    var packet = _Packet(0, [0x28, 0xAE, 0x83, 0x9C]);
+    var frame = _Decode(_Stream(), packet);
+    for (var i = 0; i < 16 * 8; ++i)
+      Assert.That(frame.PixelData.AsSpan(i * 3, 3).ToArray(), Is.EqualTo(new byte[] { 128, 122, 158 }), $"pixel {i}");
+  }
+
+  [Test]
   [Category("Conformance")]
-  public void GivenPublicSample_WhenDecoded_ThenEveryPictureDecodes() {
-    // https://samples.ffmpeg.org/V-codecs/PGVV-RadiusStudio/airfone.mov: 455 version-1 pictures.
-    // No independent decoder is available to compare pixels with; this guards that every real
-    // packet is accepted.
+  public void GivenWrittenPackets_WhenRewrappedAsJpeg_ThenLibjpegTurboDecodesWhatThisDecoderDoes() {
+    // The writer's packets for these three 72x40 pictures were rewrapped as baseline JPEG the way
+    // RadiusVVTranscoder rewraps PGVV (see FORMAT.md) and decoded by libjpeg-turbo 3.2.1
+    // `djpeg -dct int`; the hash is of the three RGB24 pictures. This checks the writer's entropy
+    // coding, table choice and shared chroma predictor against an independent JPEG decoder; it is
+    // not vendor acceptance.
+    var stream = _Stream(72, 40);
+    var encoder = RadiusStudioVideoEncoder.Create(stream);
+    var decoder = RadiusStudioVideoDecoder.Create(encoder.DescribeStream());
+    using var all = new MemoryStream();
+    for (var k = 0; k < 3; ++k) {
+      var pixels = new byte[72 * 40 * 3];
+      for (var i = 0; i < pixels.Length; ++i)
+        pixels[i] = (byte)(i * 7 + k * 31 + i / 216 * 3);
+      Assert.That(encoder.TryEncode(new RawImage { Width = 72, Height = 40, Format = PixelFormat.Rgb24, PixelData = pixels }, k, out var packet), Is.True);
+      Assert.That(decoder.TryDecode(packet, out var frame), Is.True);
+      all.Write(frame.PixelData);
+    }
+
+    Assert.That(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(all.ToArray())),
+      Is.EqualTo("0c7fde0e9d841e08ec106e426f4ef4d7fdaefa02c34684d28da272f050c1b70b"));
+  }
+
+  [Test]
+  [Category("Conformance")]
+  public void GivenPublicSample_WhenDecoded_ThenEveryPictureMatchesLibjpegTurbo() {
+    // https://samples.ffmpeg.org/V-codecs/PGVV-RadiusStudio/airfone.mov (MD5
+    // abe69ccb34ff364c99eb54a8e9abc587): 455 version-1 pictures. Each picture was rewrapped as a
+    // baseline JPEG the way RadiusVVTranscoder rewraps it as Motion JPEG B (same coefficients,
+    // Annex K luma table for Y and chroma table for Cb/Cr scaled by the header's multiplier, DC
+    // predictors split per component, byte stuffing added) and decoded by libjpeg-turbo 3.2.1
+    // `djpeg -dct int`; the hash is of those RGB24 pictures in order. This decoder matched them
+    // byte for byte.
     var directory = Environment.GetEnvironmentVariable("PGVV_SAMPLES");
     if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
       Assert.Inconclusive("Set PGVV_SAMPLES to a directory holding airfone.mov.");
@@ -184,11 +227,15 @@ public sealed class RadiusStudioVideoCodecTests {
     var stream = VideoFormatRegistry.ReadStreams(bytes).Single(s => s.Kind == MediaStreamKind.Video);
     var decoder = VideoFormatRegistry.CreateDecoder(stream);
     var count = 0;
+    using var all = new MemoryStream();
     foreach (var packet in VideoFormatRegistry.ReadPackets(bytes, stream.Index)) {
       Assert.That(decoder.TryDecode(packet, out var frame), Is.True);
       Assert.That((frame.Width, frame.Height), Is.EqualTo((160, 120)));
+      all.Write(frame.PixelData);
       ++count;
     }
     Assert.That(count, Is.EqualTo(455));
+    Assert.That(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(all.ToArray())),
+      Is.EqualTo("bf1dbd4c1f39ae3d7f3e2735b6b2a239ad3e71dbc81a7810ed9334d88b12983c"));
   }
 }

@@ -1,0 +1,2 @@
+GoPro GPR SDK, Copyright (C) 2018 GoPro Inc. (https://github.com/gopro/gpr), dual Apache-2.0/MIT. Reference for Bayer component arrangement, log curve, codec state and codeblocks. The MIT option is used.
+RawSpeed VC5Decompressor, Copyright (C) 2018 Stefan Löffler and 2018–2019 Roman Lebedev (https://github.com/darktable-org/rawspeed), LGPL-2.1-or-later. Reference for tile geometry and inverse wavelet prescale. The implementation is expressed through the repository's existing CineForm primitives; no SDK source subtree is included.

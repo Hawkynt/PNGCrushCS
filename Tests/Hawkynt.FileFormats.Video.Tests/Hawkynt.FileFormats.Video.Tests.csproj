@@ -36,9 +36,32 @@
        ffmpeg's own per-frame checksums of decoding them. The checksums are the expected output: they
        are what a second implementation says the bitstream means, which is the only thing that can
        tell a plausible decode from a correct one. -->
+  <!-- Twenty short Dirac core-syntax streams the Schroedinger encoder wrote from synthetic pictures:
+       arithmetic and exp-Golomb intra coding with each filter, every motion-vector precision, global
+       motion, a backward reference, 4:2:2 and 4:4:4, and low delay. The decoder is compared against
+       FFmpeg's decode of each at test time. -->
+  <ItemGroup>
+    <None Include="Codecs\Dirac\Fixtures\*.drc">
+      <Link>Fixtures\Dirac\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <ItemGroup>
     <None Include="Codecs\Indeo\Fixtures\*">
       <Link>Fixtures\Indeo\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- Four Blu-ray movie playlists from github.com/domyd/mpls (assets/, commit c3e378f8), which that
+       project publishes under MIT OR Apache-2.0; the MIT notice is LICENSE-MIT.txt beside them. Each
+       *.libbluray.txt is what libbluray's own parser reads out of the file beside it, printed by
+       libbluray-facts.c built against libbluray; the synthetic playlist and clip information files
+       are this package's own output, there so libbluray could be run on structures the discs lack. -->
+  <ItemGroup>
+    <None Include="Formats\Mpls\Fixtures\*">
+      <Link>Fixtures\Mpls\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
@@ -50,6 +73,26 @@
   <ItemGroup>
     <None Include="Codecs\Vp5\Fixtures\*">
       <Link>Fixtures\Vp5\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- Eight short Snow clips FFmpeg's own encoder wrote from its synthetic test sources, and FFmpeg's
+       per-frame checksums of decoding them: every sample layout, lossy and lossless, both block
+       sizes, quarter-pixel vectors and several reference pictures. -->
+  <ItemGroup>
+    <None Include="Codecs\Snow\Fixtures\*">
+      <Link>Fixtures\Snow\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- APV streams: FFmpeg's two FATE apv/ samples, OpenAPV's conformance stream qp_F (BSD-3-Clause)
+       and small synthetic streams OpenAPV's oapv_app_enc wrote for every profile, each with FFmpeg's
+       per-frame checksums of decoding it. See ApvFixtures. -->
+  <ItemGroup>
+    <None Include="Codecs\Apv\Fixtures\*">
+      <Link>Fixtures\Apv\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>

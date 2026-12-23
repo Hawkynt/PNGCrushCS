@@ -6,6 +6,7 @@ using System.Linq;
 using FileFormat.CameraRaw;
 using FileFormat.Core;
 using FileFormat.Jpeg;
+using FileFormat.Gpr;
 using FileFormat.JpegXl;
 
 namespace FileFormat.Dng;
@@ -50,6 +51,7 @@ internal static class DngRawDecoder {
   internal const int CompressionNone = 1;
   internal const int CompressionLosslessJpeg = 7;
   internal const int CompressionDeflate = 8;
+  internal const int CompressionVc5 = 9;
   internal const int CompressionAdobeDeflate = 32946;
   internal const int CompressionLossyJpeg = 34892;
   internal const int CompressionJpegXl = 52546;
@@ -83,7 +85,7 @@ internal static class DngRawDecoder {
       throw new InvalidDataException($"DNG raw image states {spp} samples per pixel.");
     if (bps is < 1 or > 32)
       throw new InvalidDataException($"DNG raw image states {bps} bits per sample.");
-    if ((long)width * height * spp > _MaxSamples)
+    if (width <= 0 || height <= 0 || (long)width * height * spp > _MaxSamples)
       throw new InvalidDataException($"DNG raw image of {width}x{height}x{spp} is larger than any sensor.");
     if (photometric == _PhotometricCfa && spp != 1)
       throw new NotSupportedException($"A colour-filter DNG with {spp} samples per pixel is not supported.");
@@ -168,11 +170,17 @@ internal static class DngRawDecoder {
 
     var matrix = _ColorMatrix(raw, root);
 
+    if (compression == CompressionVc5 && (photometric != _PhotometricCfa || spp != 1 || sampleFormat != 1 ||
+        cfaWidth != 2 || cfaHeight != 2 || !GprVc5.SupportsPattern(cfa) || bps != 16))
+      throw new NotSupportedException("GPR requires an unsigned 16-bit RGGB or GBRG DNG CFA.");
+    if (compression == CompressionVc5 && ((long)width * height > 64L * 1024 * 1024 || white is < 1 or > 65535))
+      throw new InvalidDataException("GPR sensor geometry or white level exceeds the supported range.");
+
     // --- Samples ----------------------------------------------------------------------------------
     ushort[] samples = [];
     if (!headerOnly) {
       samples = new ushort[(long)width * height * spp];
-      _DecodeSamples(data, raw, width, height, spp, bps, compression, sampleFormat, scale, samples);
+      _DecodeSamples(data, raw, width, height, spp, bps, compression, sampleFormat, scale, samples, cfa, (int)Math.Clamp(Math.Round(white), 1, 65535));
       if (linearization.Length > 0 && !isFloat) {
         var last = linearization.Length - 1;
         for (var i = 0; i < samples.Length; ++i)
@@ -233,6 +241,7 @@ internal static class DngRawDecoder {
     var kind = photometric == _PhotometricLinearRaw ? "LinearRaw" : "CFA";
     var codec = compression switch {
       CompressionNone => "uncompressed",
+      CompressionVc5 => "VC-5",
       CompressionLosslessJpeg => "lossless JPEG",
       CompressionDeflate or CompressionAdobeDeflate => isFloat ? "Deflate floating point" : "Deflate",
       CompressionLossyJpeg => "lossy JPEG",
@@ -246,7 +255,7 @@ internal static class DngRawDecoder {
   // Tiles and strips
   // ===========================================================================================
 
-  private static void _DecodeSamples(byte[] data, DngDirectory raw, int width, int height, int spp, int bps, int compression, int sampleFormat, double scale, ushort[] samples) {
+  private static void _DecodeSamples(byte[] data, DngDirectory raw, int width, int height, int spp, int bps, int compression, int sampleFormat, double scale, ushort[] samples, byte[] cfa, int whiteLevel) {
     int tileWidth, tileHeight;
     uint[] offsets, counts;
     if (raw.Has(DngDirectory.TagTileOffsets)) {
@@ -263,6 +272,9 @@ internal static class DngRawDecoder {
 
     if (tileWidth <= 0 || tileHeight <= 0 || (long)tileWidth * tileHeight * spp > _MaxSamples)
       throw new InvalidDataException($"DNG tile size {tileWidth}x{tileHeight} is impossible.");
+
+    if (compression == CompressionVc5 && ((tileWidth & 1) != 0 || (tileHeight & 1) != 0 || (long)tileWidth * tileHeight > 64L * 1024 * 1024))
+      throw new InvalidDataException("GPR VC-5 tile dimensions must be even and within the supported allocation limit.");
 
     var across = (width + tileWidth - 1) / tileWidth;
     var down = (height + tileHeight - 1) / tileHeight;
@@ -282,6 +294,7 @@ internal static class DngRawDecoder {
       var tile = compression switch {
         CompressionNone => _Uncompressed(source, tileWidth, tileHeight, spp, bps, sampleFormat, littleEndian, scale),
         CompressionLosslessJpeg => _LosslessJpeg(source, tileWidth, tileHeight, spp),
+        CompressionVc5 => GprVc5.Decode(data.AsMemory((int)offset, (int)count), tileWidth, tileHeight, whiteLevel, cfa),
         CompressionDeflate or CompressionAdobeDeflate => _Deflate(source, tileWidth, tileHeight, spp, bps, sampleFormat, predictor, littleEndian, scale),
         CompressionLossyJpeg => _LossyJpeg(source, tileWidth, tileHeight, spp),
         CompressionJpegXl => _JpegXl(source, tileWidth, tileHeight, spp, sampleFormat == 3, scale),

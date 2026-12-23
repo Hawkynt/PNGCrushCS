@@ -26,6 +26,15 @@ public static class Lz4Block {
     return result;
   }
 
+  /// <summary>Unpacks one raw LZ4 block whose length is only bounded, into at most <paramref name="maximumLength"/> bytes.</summary>
+  /// <exception cref="InvalidDataException">The block is damaged or would produce more than <paramref name="maximumLength"/> bytes.</exception>
+  public static byte[] UnpackAtMost(ReadOnlySpan<byte> data, int maximumLength) {
+    ArgumentOutOfRangeException.ThrowIfNegative(maximumLength);
+
+    var buffer = new byte[maximumLength];
+    return buffer.AsSpan(0, DecodeInto(data, buffer, 0)).ToArray();
+  }
+
   /// <summary>
   /// Writes one valid raw LZ4 block containing only literals.
   /// </summary>

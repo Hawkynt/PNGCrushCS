@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using FileFormat.Core;
 
 namespace FileFormat.Avif;
@@ -15,10 +16,12 @@ namespace FileFormat.Avif;
 [FormatMimeType("image/avif", "image/avif-sequence")]
 [VerifiedBy(ConformanceOracle.ImageMagick, ConformanceOracle.XnView, ConformanceOracle.IrfanView, ConformanceOracle.AvifDec, ConformanceOracle.FFmpeg)]
 public readonly record struct AvifFile
-  : IImageFormatReader<AvifFile>, IImageToRawImage<AvifFile>, IImageFromRawImage<AvifFile>, IImageFormatWriter<AvifFile> {
+  : IImageFormatReader<AvifFile>, IImageToRawImage<AvifFile>, IImageFromRawImage<AvifFile>, IImageFormatWriter<AvifFile>,
+    IMultiImageFileFormat<AvifFile> {
 
   static string IImageFormatMetadata<AvifFile>.PrimaryExtension => ".avif";
-  static string[] IImageFormatMetadata<AvifFile>.FileExtensions => [".avif"];
+  static string[] IImageFormatMetadata<AvifFile>.FileExtensions => [".avif", ".avifs"];
+  static FormatCapability IImageFormatMetadata<AvifFile>.Capabilities => FormatCapability.MultiImage;
   static AvifFile IImageFormatReader<AvifFile>.FromSpan(ReadOnlySpan<byte> data) => AvifReader.FromSpan(data);
   static byte[] IImageFormatWriter<AvifFile>.ToBytes(AvifFile file) => AvifWriter.ToBytes(file);
 
@@ -49,6 +52,44 @@ public readonly record struct AvifFile
 
   /// <summary>The primary item's coded AV1 bytes, as read from or written to the file.</summary>
   public byte[] RawImageData { get; init; }
+
+  /// <summary>
+  /// The frames of an image sequence (<c>avis</c>), in presentation order; empty for a still image.
+  /// When present they are the file's pages; the still primary item that sequence files also carry
+  /// stays in <see cref="PixelData"/>. Writing a file with frames writes a sequence.
+  /// </summary>
+  public IReadOnlyList<AvifFrame> Frames { get; init; }
+
+  /// <summary>
+  /// Why the file's image sequence was not decoded although its still primary item was — for
+  /// example, frames that use AV1 inter prediction. <c>null</c> when there is no such sequence.
+  /// </summary>
+  public string? SequenceRefusal { get; init; }
+
+  public static int ImageCount(AvifFile file) => file.Frames?.Count is > 0 ? file.Frames.Count : 1;
+
+  public static RawImage ToRawImage(AvifFile file, int index) {
+    var count = ImageCount(file);
+    if ((uint)index >= (uint)count)
+      throw new ArgumentOutOfRangeException(nameof(index), index, $"The AVIF file contains {count} image(s).");
+    if (file.Frames?.Count is not > 0)
+      return ToRawImage(file);
+
+    var frame = file.Frames[index];
+    return new() {
+      Width = frame.Width,
+      Height = frame.Height,
+      Format = frame.HasAlpha ? PixelFormat.Rgba32 : PixelFormat.Rgb24,
+      PixelData = frame.PixelData[..],
+    };
+  }
+
+  public static IReadOnlyList<RawImage> ToRawImages(AvifFile file) {
+    var result = new RawImage[ImageCount(file)];
+    for (var i = 0; i < result.Length; ++i)
+      result[i] = ToRawImage(file, i);
+    return result;
+  }
 
   public static RawImage ToRawImage(AvifFile file) {
     return new() {

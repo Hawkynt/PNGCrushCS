@@ -2,49 +2,46 @@
 
 ## Evidence and scope
 
-[MultimediaWiki VAS](https://wiki.multimedia.cx/index.php/VAS) describes the header and the two plane coding methods. [NihAV Game Tool 0.6.0](https://nihav.org/game_tool.html) identifies VAS support; its GPL-3.0 implementation is an oracle candidate, not reusable code. Its archive could not be retrieved during this work. The [game depot listing](https://steamdb.info/depot/254921/) identifies retail VAS files but is not a downloadable test corpus. No compatible implementation was located.
+[MultimediaWiki VAS](https://wiki.multimedia.cx/index.php/VAS) describes the header and the two plane coding methods. [NihAV Game Tool 0.6.0](https://nihav.org/game_tool.html) (GPL-3.0) decodes VAS and is the independent oracle; no code is taken from it (rung 2). The layout below was confirmed against the retail Lords of the Realm movies (CAPT, CAST, PORT, INT1, WIN with their .256 palettes, local only). Those movies corrected three assumptions of the earlier read-only reader: plane record sizes include their header, mode 1 frames are raw, and mode 0 movies leave the geometry zero.
 
-This is a read-only game format (#1310); no public muxer or encoder is promised. The demuxer preserves the compressed frame bytes without interpreting the pictures. No signature exists, so use the extension or the typed reader, not a byte-only magic match.
+No signature exists, so use the extension or the typed reader, not a byte-only magic match.
 
 ## Container layout
 
-The documented header has 16 bytes, followed by one 32-bit frame offset per frame and, for palette mode 1, 768 bytes of palette data. The reader interprets the integer fields as little-endian and the offsets as absolute byte positions (these interpretations need real-file confirmation).
+16-byte header, one absolute 32-bit frame offset per frame, then in mode 1 a 768-byte six-bit palette. Little endian.
 
 | Offset | Field |
 | --- | --- |
-| 0 | uint16 palette mode: 0 external, 1 embedded |
+| 0 | uint16 mode: 0 plane-coded with external palette, 1 raw with embedded palette |
 | 2 | uint16 frame count |
-| 4 | Four undocumented bytes |
-| 8 | uint16 width |
+| 4 | Four bytes: zero in mode 0, 0x2C in byte 4 of every retail mode-1 movie (meaning unknown, preserved) |
+| 8 | uint16 width; 0 together with height 0 means 320×200 (every retail mode-0 movie) |
 | 10 | uint16 height |
-| 12 | Four undocumented bytes |
-| 16 | Frame offset table, 4 bytes per entry |
-| 16 + 4 × frame count | Embedded palette, if mode 1 |
+| 12 | Four bytes, zero in retail files, preserved |
+| 16 | Frame offset table |
+| 16 + 4 × frame count | Embedded palette, mode 1 only |
 
-A frame consists of four VGA plane records. Each record starts with an eight-byte header: two bytes coded size, two bytes decoded size, two one-byte fill indices, two bytes compression method. The documentation does not resolve whether coded size includes the header, or whether the offset table has padding. Packet windows therefore use the index rather than interpreting the plane size. The final window extends to EOF. A minimum of 32 bytes per indexed frame is required for the four headers.
+Mode 1 (CAST, PORT, INT1: 320×107) frames are exactly width × height bytes of four consecutive VGA planes, with no record headers. Mode 0 frames are four plane records. Each record has a header of u16 coded size (header included), u16 decoded size, fill index 1, fill index 2 and u16 method, followed by size − 8 bytes. The palette of a mode-0 movie is the same-stem `.256` file (768 six-bit bytes). In retail files, frame 1 uses method 0 with real fill colours and later frames use method 1 with zero fills.
 
-The single stream has codec id `vas` (library tag `VAS `), 8-bit indexed pictures and the declared dimensions/count. Embedded palette bytes are kept unchanged as codec private data; mode 0 leaves this empty. The fixed header is preserved as container private data. No time base or frame rate is asserted: the unknown header fields must not be interpreted without evidence. A structurally complete packet with all four methods equal to 0 can be flagged as an intra frame. Packet timestamps remain unset; index order is playback order.
+Method 0: bytes with the top two bits selecting repeat (count, value), fill 1, fill 2 or literal, and the low six bits holding count − 1. Method 1: u16 operations with bit 15 set meaning XOR the next count bytes with the previous plane, and clear meaning skip; the low 15 bits are the count. Byte i of plane p is pixel 4i + p. Width must be divisible by four.
 
-The documented coding modes are byte-coded runs/literals (method 0, upper two bits select operation, remaining bits encode count minus one) and 16-bit skip/XOR deltas (method 1, one operation bit and fifteen count bits). Method 0 operation values 0 through 3 denote explicit repeat, first fill, second fill and literal respectively. A separate plane-code primitive accepts an exact coded payload and caller-sized destination, independent of the container header and palette. Method 0 writes the destination completely; method 1 uses the previous plane already held in the destination (bit 15 clear skips, set XORs; little-endian opcodes and this polarity are the documented operation order interpreted as 0/1, not independently verified). Each operation must fit its input and output and the payload must cover the destination exactly. Invalid lengths are refused; unknown method numbers are refused by name. Callers must discard a destination after an error.
+The single stream has tag `VAS `, the palette (six-bit) as codec private data, and the 16-byte header as container private data. No clock is stored. NihAV plays at 10 fps and the viewer at its unclocked default. A packet is a key frame when it is raw or all four methods are 0.
 
-## Supported picture subset
+`VasContainer.ReadSelfContained` (used by the registry and viewer) finds the same-stem .256 and wraps the movie in an envelope (`VAS+.256`, palette, original bytes), so the movie bytes and offsets stay untouched. `WithExternalPalette` does the same for a palette supplied by the caller.
 
-The decoder implements the documented plane records as four consecutive eight-byte headers each followed by exactly the stated data size in bytes. Width must be divisible by four; each decoded size must equal width / 4 × height and fit in uint16. Standard VGA byte-plane addressing places byte i of plane p at linear pixel 4 × i + p. The decoder requires an all-intra initial picture, maintains four previous planes, and returns independent indexed8 pictures. It refuses trailing bytes, unknown methods, inconsistent decoded lengths and missing reference pictures. A failed frame does not change the previous picture.
+## Writer and encoder
 
-The palette interpretation is the standard VGA six-bit RGB DAC (see [VGA addressing](https://en.wikipedia.org/wiki/Mode_13h) and [VGA palette layout](https://moddingwiki.shikadi.net/wiki/Westwood_WSA_Format) for analogous hardware palette storage); channels above 63 are refused rather than silently interpreted as another variant. Exact VAS palette scaling, plane size convention, placement and delta details have not been independently confirmed. This is a conservative supported subset, not a claim of full retail compatibility.
+`VasWriter` writes mode 1 when the header in the container private data says so (palette embedded, raw frames of planeSize × 4 bytes). Otherwise it writes mode 0, with zero geometry for 320×200 as in the retail files. `FinishFiles` adds the `.256` companion for mode 0. Packets are checked: plane records must decode to the plane size with method 0 or 1, and the first frame must be intra. Packet copy of every retail movie is byte-identical.
 
-The [retail file listing](https://steamdb.info/depot/254921/) contains CAST.VAS/CAST.256, PORT.VAS/PORT.256 and other same-stem pairs, with 768-byte palette files. For mode 0, the file reader accepts an exact same-stem .256 companion when present; a caller can explicitly supply other palette bytes. The self-contained representation inserts the palette after the index, changes the mode to 1 and increases all absolute offsets by 768. Missing companions leave demux available but decoding refuses the missing palette. Mode 1 never looks for a companion. No automatic mapping to differently named game palettes is inferred.
-
-No mid-stream palette or audio layout is documented; neither is invented. Because the stream states no clock, the viewer plays and exports it at its general 25 fps default for unclocked streams; that is a viewer setting, not a rate claimed by the file. The viewer opens a VAS through `VideoFormatRegistry.ReadFile`, which calls `VasContainer.ReadSelfContained`, so a same-stem .256 companion is applied there as well.
+`VasVideoEncoder` accepts widths up to 320 (divisible by four) and heights up to 200, as the engine and NihAV do. It uses one six-bit palette for the whole movie, since there are no mid-stream palettes: colours accumulate into it, and more than 256 are refused. In mode 0, each plane is coded with method 0 when it is smaller or when the frame must be intra; method 0 uses the two most frequent run colours as fills. Otherwise method 1 is used, with XOR runs across gaps of up to two bytes. A frame is intra if all four planes chose method 0. In mode 1, the planes are written raw.
 
 ## Observable behavior
 
-- Given a VAS with a mode-1 palette and ordered offsets, when opened, then its single stream retains the palette, geometry and frame count, and lazy packet enumeration returns the exact indexed windows in order.
-- Given a mode-0 VAS, when opened, then no synthetic palette is supplied and the compressed frames remain accessible.
-- Given an unknown palette mode, zero geometry, incomplete header/index/palette, overlapping or backwards offsets, or an indexed frame shorter than the four plane headers, when the relevant structure is read, then a named exception is raised. Complete prior packets remain accessible if a later indexed frame is truncated. Truncation inside a final frame that still has at least 32 bytes cannot be detected by the index alone.
-- Given an exact method-0 payload, when the plane primitive is called, then explicit runs, both fill runs and literals reconstruct the expected indices. Given a previous plane and a method-1 payload, then skips preserve bytes and XOR operations update them. Missing operands, overruns, incomplete output and unknown methods are refused.
-- Given arbitrary bytes, when probed without an extension, then the reader does not claim a magic signature. Given a valid file named .vas, the extension-based registry route can read its stream and the viewer can select the reader without relying on a byte-only magic.
+- Given a retail movie, when opened with its .256, then geometry, frame count and palette are read, pictures decode, and remuxing is exact.
+- Given unknown modes, incomplete header/index/palette, overlapping offsets, records with size under 8, truncated records, inconsistent decoded sizes or unknown methods, then a named exception is raised before any allocation is made from those values.
+- Given pictures, when encoded in either mode and muxed, then NihAV and our decoder return the same pixels.
+- Given arbitrary bytes, when probed without an extension, then the reader does not claim them.
 
 ## Verification
 
-Constructed fixtures test the structural and supported picture contracts only, not retail compatibility. Run `na_game_tool -f vas infile out.avi` with genuine game assets and associated .256 palettes to establish pixel, frame timing, packet bounds and palette behavior before claiming full picture compatibility. No oracle output has been captured. The opt-in conformance fixture uses VAS_SAMPLES (directory of accessible game files with required palettes), NA_GAME_TOOL (path to the 0.6.0 executable) and the existing FFMPEG setting or PATH lookup. It compares AVI stream geometry, frame count and RGB24 pixels for all samples. It reports inconclusive when the tools or corpus are absent. Constructed viewer opening and conversion are covered by tests, but real-file playback and conversion are not yet verified; muxing is intentionally unsupported.
+Opt-in: VAS_SAMPLES (folder of retail .VAS and .256 files) together with NA_GAME_TOOL compares our decoding with NihAV (RGB24, every frame), re-encodes every movie in its own mode and checks pixels, header and exact packet copy. NihAV also decodes the encoder's output in both modes. Not verified: playback inside the game executable, the meaning of the unknown header bytes, and timing.

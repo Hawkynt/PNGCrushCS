@@ -44,6 +44,7 @@ internal static class Tier2Decoder {
       cursor += 6;
 
     var reader = new BitReader(data, cursor, end - cursor);
+    var highThroughput = (component.Style.CodeBlockStyle & HT_CODE_BLOCK_STYLE) != 0;
     var contributions = new List<(Jp2CodeBlock Block, int Passes, int Length)>();
 
     if (reader.ReadBit() != 0)
@@ -91,6 +92,11 @@ internal static class Tier2Decoder {
               throw new InvalidDataException("JPEG 2000 Lblock grew past a representable contribution length.");
           }
 
+          if (highThroughput) {
+            contributions.Add((block, passes, _ReadHtLengths(reader, block, passes)));
+            continue;
+          }
+
           var lengthBits = block.Lblock + FloorLog2(passes);
           if (lengthBits > 31)
             throw new InvalidDataException($"JPEG 2000 contribution length needs {lengthBits} bits, which no byte array can index.");
@@ -119,6 +125,42 @@ internal static class Tier2Decoder {
     }
 
     return body;
+  }
+
+  /// <summary>SPcod code-block style bit 6: every code-block of the component is HT-coded (ITU-T T.814 A.2).</summary>
+  internal const int HT_CODE_BLOCK_STYLE = 0x40;
+
+  /// <summary>
+  /// The lengths of an HT code-block's first contribution (ITU-T T.814 B.3): the cleanup segment,
+  /// counted with its placeholder passes, then the refinement segment when there is one.
+  /// </summary>
+  /// <remarks>
+  /// Follows OpenJPH's <c>ojph_precinct.cpp</c> (BSD-2-Clause). One HT set per code-block is
+  /// supported, which is what every HT encoder in circulation writes; a block that contributes in a
+  /// second quality layer would need the multi-set rules and is refused by name.
+  /// </remarks>
+  private static int _ReadHtLengths(BitReader reader, Jp2CodeBlock block, int passes) {
+    if (block.HtCleanupLength > 0)
+      throw new NotSupportedException("HTJ2K code-blocks that contribute to more than one quality layer are not implemented.");
+
+    var placeholderSets = (passes - 1) / 3;
+    var coded = passes - 3 * placeholderSets;
+    var lengthBits = block.Lblock + FloorLog2(3 * placeholderSets + 1);
+    if (lengthBits > 31)
+      throw new InvalidDataException($"HTJ2K cleanup length needs {lengthBits} bits.");
+
+    var cleanup = reader.ReadBits(lengthBits);
+    if (cleanup < 2)
+      throw new InvalidDataException("An HTJ2K cleanup segment holds fewer than two bytes.");
+
+    var refinement = 0;
+    if (coded > 1)
+      refinement = reader.ReadBits(block.Lblock + (coded > 2 ? 1 : 0));
+
+    block.HtCleanupLength = cleanup;
+    block.HtRefinementLength = refinement;
+    block.HtPlaceholderPasses = 3 * placeholderSets;
+    return cleanup + refinement;
   }
 
   /// <summary>Table B.4.</summary>

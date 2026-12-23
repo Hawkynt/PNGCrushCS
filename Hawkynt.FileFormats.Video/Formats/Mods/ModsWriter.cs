@@ -23,7 +23,9 @@ public sealed class ModsWriter : IVideoContainerWriter<ModsWriter> {
 
   private ModsWriter(IReadOnlyList<MediaStreamInfo> streams) {
     ArgumentNullException.ThrowIfNull(streams);
-    if (streams.Count != 1 || streams[0].Index != 0 || streams[0].Kind != MediaStreamKind.Video)
+    // A second, audio stream is accepted only as the reader's view of the audio inside the records.
+    if (streams.Count is < 1 or > 2 || streams[0].Index != 0 || streams[0].Kind != MediaStreamKind.Video
+        || (streams.Count == 2 && (streams[1].Index != 1 || streams[1].Kind != MediaStreamKind.Audio || streams[0].ContainerPrivateData.IsEmpty)))
       throw new NotSupportedException("MODS requires one combined Mobiclip stream; independent audio or other streams cannot be muxed.");
     this._stream = streams[0];
     if (this._stream.Codec != ModsContainer.Codec)
@@ -82,7 +84,7 @@ public sealed class ModsWriter : IVideoContainerWriter<ModsWriter> {
     if (this._finished)
       throw new InvalidOperationException("The MODS writer has already been finished.");
     if (packet.StreamIndex != 0)
-      throw new InvalidDataException("MODS cannot write independent audio or other streams.");
+      throw new InvalidDataException("MODS cannot write independent audio or other streams; its audio travels inside the stream-0 records.");
     if (packet.FragmentOffsets is { } fragments && (fragments.Count != 1 || fragments[0] != 0))
       throw new InvalidDataException("MODS has no representation for fragmented packets.");
     if (packet.Data.Length is <= 0 or > 0x3FFFF || (packet.Data.Length & 3) != 0)

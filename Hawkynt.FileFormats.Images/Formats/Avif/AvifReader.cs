@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using FileFormat.Avif.Codec;
@@ -12,7 +13,7 @@ namespace FileFormat.Avif;
 /// decoder covers what AVIF still pictures actually contain — intra frames, 8-bit 4:2:0 and 4:4:4,
 /// monochrome — and refuses anything outside it by name rather than guessing.
 /// </remarks>
-public static class AvifReader {
+public static partial class AvifReader {
 
   private const int _MIN_FILE_SIZE = 12;
   private const string _AVIF_BRAND = "avif";
@@ -46,6 +47,29 @@ public static class AvifReader {
     if (brand != _AVIF_BRAND && brand != _AVIS_BRAND)
       throw new InvalidDataException($"Invalid AVIF brand: '{brand}'.");
 
+    // A sequence file also carries a still primary item. When its track uses coding this decoder
+    // lacks, the still is still shown and the reason the frames are missing is kept.
+    var hasMeta = boxes.Any(b => b.Type == IsoBmffBox.Meta);
+    IReadOnlyList<AvifFrame> frames;
+    string? sequenceRefusal = null;
+    try {
+      frames = _DecodeSequence(bytes);
+    } catch (Exception error) when (error is NotSupportedException or InvalidDataException && hasMeta) {
+      frames = [];
+      sequenceRefusal = error.Message;
+    }
+
+    if (frames.Count > 0 && !hasMeta)
+      return new() {
+        Width = frames[0].Width,
+        Height = frames[0].Height,
+        PixelData = frames[0].PixelData[..],
+        HasAlpha = frames[0].HasAlpha,
+        Brand = brand,
+        RawImageData = [],
+        Frames = frames,
+      };
+
     var layout = AvifItemLayout.Parse(bytes);
     var primary = layout.PrimaryItemId;
     if (layout.ItemTypes.TryGetValue(primary, out var itemType) && itemType != "av01")
@@ -71,6 +95,8 @@ public static class AvifReader {
       HasAlpha = alpha != null,
       Brand = brand,
       RawImageData = coded,
+      Frames = frames,
+      SequenceRefusal = sequenceRefusal,
     };
   }
 

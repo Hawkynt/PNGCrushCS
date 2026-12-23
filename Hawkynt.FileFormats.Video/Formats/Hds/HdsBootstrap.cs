@@ -12,6 +12,18 @@ namespace FileFormat.Hds;
 /// <summary>A named fragment and its clock in the fragment run table's time scale.</summary>
 public readonly record struct HdsFragment(uint Segment, uint Number, ulong Timestamp, uint Duration);
 
+/// <summary>The abst Profile field (Adobe FLV 10.1 §2.11.2): how a client addresses fragments.</summary>
+public enum HdsBootstrapProfile : byte {
+  /// <summary>Named access: every fragment is its own <c>SegN-FragM</c> resource.</summary>
+  Named = 0,
+
+  /// <summary>
+  /// Range access. Adobe never specified the request form (F4M 1.01 lists the profile as unimplemented)
+  /// and no client branches on it, so it is read like named access with a segment-file fallback.
+  /// </summary>
+  RangeAccess = 1,
+}
+
 /// <summary>Adobe named-access bootstrap information.</summary>
 public sealed class HdsBootstrap {
   private const int _MAX_FRAGMENTS = 1_000_000;
@@ -19,18 +31,45 @@ public sealed class HdsBootstrap {
   public string? QualityModifier { get; init; }
   public required IReadOnlyList<HdsFragment> Fragments { get; init; }
 
-  public static HdsBootstrap Parse(ReadOnlySpan<byte> bytes) => _Parse(bytes, null, null);
+  /// <summary>The BootstrapinfoVersion of the snapshot the fragment list came from.</summary>
+  public uint Version { get; init; }
+
+  /// <summary>Whether the snapshot declares a live presentation.</summary>
+  public bool IsLive { get; init; }
+
+  /// <summary>CurrentMediaTime in <see cref="MediaTimeScale"/> units.</summary>
+  public ulong CurrentMediaTime { get; init; }
+
+  /// <summary>The abst TimeScale that <see cref="CurrentMediaTime"/> counts in.</summary>
+  public uint MediaTimeScale { get; init; }
+
+  public HdsBootstrapProfile Profile { get; init; }
+
+  /// <summary>
+  /// The bootstrap carried the update flag but no earlier full bootstrap. OSMF replaces its
+  /// bootstrap wholesale, AdobeHDS.php merges into empty tables and yt-dlp ignores the flag, so all
+  /// three read it as a complete bootstrap; this flag records that the reader did the same.
+  /// </summary>
+  public bool IsIsolatedUpdate { get; init; }
+
+  /// <summary>Number of zero-duration gap markers (discontinuity indicators 1 to 3) in the selected run table.</summary>
+  public int GapCount { get; init; }
+
+  /// <summary>Whether the selected run table ends with an end-of-presentation marker (indicator 0).</summary>
+  public bool IsComplete { get; init; }
+
+  public static HdsBootstrap Parse(ReadOnlySpan<byte> bytes) => _Parse(bytes, null, null, false);
 
   /// <summary>Selects the run tables for a named quality modifier, or the first advertised quality.</summary>
-  public static HdsBootstrap Parse(ReadOnlySpan<byte> bytes, string? quality) => _Parse(bytes, quality, null);
+  public static HdsBootstrap Parse(ReadOnlySpan<byte> bytes, string? quality) => _Parse(bytes, quality, null, false);
 
-  internal static HdsBootstrap ForMedia(ReadOnlySpan<byte> bytes, string mediaUrl) => _Parse(bytes, null, mediaUrl);
+  internal static HdsBootstrap ForMedia(ReadOnlySpan<byte> bytes, string mediaUrl, bool allowDrm = false) => _Parse(bytes, null, mediaUrl, allowDrm);
 
   private sealed record _Snapshot(uint Version, bool Live, uint Scale, ulong Current, string[] Qualities,
     string? Quality, List<(uint First, uint Count)> Segments, uint FragmentScale,
-    List<(uint First, ulong Start, uint Duration, byte Indicator)> Runs);
+    List<(uint First, ulong Start, uint Duration, byte Indicator)> Runs, HdsBootstrapProfile Profile, bool Isolated);
 
-  private static HdsBootstrap _Parse(ReadOnlySpan<byte> bytes, string? quality, string? mediaUrl) {
+  private static HdsBootstrap _Parse(ReadOnlySpan<byte> bytes, string? quality, string? mediaUrl, bool allowDrm) {
     var source = new HdsCursor(bytes);
     _Snapshot? baseline = null;
     _Snapshot? latest = null;
@@ -38,8 +77,8 @@ public sealed class HdsBootstrap {
       var box = source.Box();
       if (box.Type != "abst")
         throw new InvalidDataException("Expected abst bootstrap boxes.");
-      var snapshot = _ReadSnapshot(box.Data, quality, mediaUrl, baseline, out var update);
-      if (!update) {
+      var snapshot = _ReadSnapshot(box.Data, quality, mediaUrl, baseline, allowDrm, out var update);
+      if (!update || snapshot.Isolated) {
         baseline = latest = snapshot;
       } else if (latest == null || snapshot.Current >= latest.Current)
         latest = snapshot;
@@ -50,32 +89,35 @@ public sealed class HdsBootstrap {
   }
 
   private static _Snapshot _ReadSnapshot(ReadOnlySpan<byte> bytes, string? quality, string? mediaUrl,
-    _Snapshot? baseline, out bool update) {
+    _Snapshot? baseline, bool allowDrm, out bool update) {
     var body = new HdsCursor(bytes);
     body.FullBox();
     var version = body.UInt32();
     var flags = body.Byte();
-    if ((flags & 0xC0) != 0)
-      throw new NotSupportedException("HDS range-access or reserved bootstrap profile.");
+    // Profile 1 is range access; the remaining profile bit is reserved (Adobe FLV 10.1 §2.11.2).
+    if ((flags & 0x80) != 0)
+      throw new NotSupportedException("HDS reserved bootstrap profile.");
+    var profile = (HdsBootstrapProfile)(flags >> 6);
     if ((flags & 15) != 0)
       throw new InvalidDataException("Reserved HDS bootstrap flags are set.");
     update = (flags & 0x10) != 0;
-    if (update && baseline == null)
-      throw new NotSupportedException("HDS bootstrap update requires an earlier full bootstrap.");
-    if (update && baseline!.Version != version)
+    // An update with no full bootstrap before it stands alone: its tables, merged into empty ones,
+    // are the whole bootstrap. This is what every examined client does (see IsIsolatedUpdate).
+    var isolated = update && baseline == null;
+    if (update && !isolated && baseline!.Version != version)
       throw new InvalidDataException("HDS bootstrap update version does not match the full bootstrap.");
     var live = (flags & 0x20) != 0;
     var scale = body.UInt32();
     if (scale == 0)
       throw new InvalidDataException("HDS bootstrap timescale is zero.");
-    if (update && baseline!.Scale != scale)
+    if (update && !isolated && baseline!.Scale != scale)
       throw new InvalidDataException("HDS bootstrap update changes the baseline timescale.");
     var current = body.UInt64();
     _ = body.UInt64();
     _ = body.String();
     body.Strings();
     var qualities = body.Strings();
-    if (update && qualities.Length == 0)
+    if (update && !isolated && qualities.Length == 0)
       qualities = baseline!.Qualities;
     // F4M media URLs already name a rendition. Choose its advertised modifier when
     // possible; a standalone bootstrap defaults to its highest advertised quality.
@@ -84,8 +126,8 @@ public sealed class HdsBootstrap {
       .OrderByDescending(q => q.Length).FirstOrDefault() ?? qualities.FirstOrDefault();
     if (quality != null && !qualities.Contains(quality, StringComparer.Ordinal))
       throw new InvalidDataException($"HDS bootstrap does not advertise quality '{quality}'.");
-    if (body.String().Length != 0)
-      throw new NotSupportedException("HDS DRM bootstrap data.");
+    if (body.String().Length != 0 && !allowDrm)
+      throw new NotSupportedException("HDS DRM bootstrap data; open the presentation with its Adobe Access content key.");
     _ = body.String();
 
     List<(uint First, uint Count)>? segments = null;
@@ -111,7 +153,7 @@ public sealed class HdsBootstrap {
       if (names.Length == 0 || quality != null && names.Contains(quality, StringComparer.Ordinal)) {
         if (segments != null)
           throw new InvalidDataException("Overlapping HDS segment quality tables.");
-        segments = delta ? _Merge(baseline!.Segments, entries, static entry => entry.First) : entries;
+        segments = delta ? _Merge(baseline?.Segments ?? [], entries, static entry => entry.First) : entries;
       }
     }
 
@@ -146,13 +188,13 @@ public sealed class HdsBootstrap {
       if (names.Length == 0 || names.Contains(quality, StringComparer.Ordinal)) {
         if (runs != null)
           throw new InvalidDataException("Overlapping HDS fragment quality tables.");
-        if (delta && baseline!.FragmentScale != tableScale)
+        if (delta && baseline != null && baseline.FragmentScale != tableScale)
           throw new InvalidDataException("HDS fragment table update changes the baseline timescale.");
-        runs = delta ? _Merge(baseline!.Runs, entries, static entry => entry.First) : entries;
+        runs = delta ? _Merge(baseline?.Runs ?? [], entries, static entry => entry.First) : entries;
         fragmentScale = tableScale;
       }
     }
-    if (update) {
+    if (update && !isolated) {
       // Updates are cumulative relative to the full version, not incremental
       // relative to the last received update (Adobe FLV 10.1 §2.11.2).
       var full = baseline!;
@@ -169,7 +211,7 @@ public sealed class HdsBootstrap {
     for (var i = 0; i < runs.Count; ++i)
       if (runs[i].Duration == 0 && (runs[i].Indicator == 0) != (i == runs.Count - 1))
         throw new InvalidDataException("Invalid HDS fragment discontinuity or end marker.");
-    return new(version, live, scale, current, qualities, quality, segments, fragmentScale, runs);
+    return new(version, live, scale, current, qualities, quality, segments, fragmentScale, runs, profile, isolated);
   }
 
   private static List<T> _Merge<T>(List<T> baseline, List<T> delta, Func<T, uint> key) {
@@ -182,7 +224,7 @@ public sealed class HdsBootstrap {
   }
 
   private static HdsBootstrap _Expand(_Snapshot snapshot) {
-    var (_, live, scale, current, _, quality, segments, fragmentScale, runs) = snapshot;
+    var (version, live, scale, current, _, quality, segments, fragmentScale, runs, profile, isolated) = snapshot;
     var clock = (UInt128)current * fragmentScale / scale;
     var fragments = new List<HdsFragment>();
     for (var i = 0; i < runs.Count; ++i) {
@@ -214,7 +256,19 @@ public sealed class HdsBootstrap {
     if (fragments.Count == 0)
       throw new InvalidDataException("HDS bootstrap contains no media fragments.");
 
-    return new() { TimeScale = fragmentScale, Fragments = fragments, QualityModifier = quality };
+    return new() {
+      TimeScale = fragmentScale,
+      Fragments = fragments,
+      QualityModifier = quality,
+      Version = version,
+      IsLive = live,
+      CurrentMediaTime = current,
+      MediaTimeScale = scale,
+      Profile = profile,
+      IsIsolatedUpdate = isolated,
+      GapCount = runs.Count(static run => run.Duration == 0 && run.Indicator != 0),
+      IsComplete = runs[^1] is { Duration: 0, Indicator: 0 },
+    };
   }
 
   private static uint _Segment(List<(uint First, uint Count)> runs, uint ordinal) {

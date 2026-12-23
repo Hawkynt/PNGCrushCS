@@ -92,7 +92,9 @@ public sealed class AmvContainer : IVideoContainerReader<AmvContainer> {
     if (payload.Length < 8)
       throw new InvalidDataException("AMV IMA ADPCM packet has no complete block header.");
     var count = _U32(payload, 4);
-    if (BinaryPrimitives.ReadUInt16LittleEndian(payload[2..]) > 88 || count == 0 ||
+    // The step index is one byte; some writers store garbage in the reserved byte after it
+    // (FFmpeg libavcodec/adpcm.c reads only the low byte for the same reason).
+    if (payload[2] > 88 || count == 0 ||
         count > (payload.Length - 8L) * 2)
       throw new InvalidDataException("AMV IMA ADPCM packet has an invalid step index or sample count.");
     return count;

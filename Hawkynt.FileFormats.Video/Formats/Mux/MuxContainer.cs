@@ -21,6 +21,11 @@ public sealed class MuxContainer : IVideoContainerReader<MuxContainer> {
   private readonly int _width;
   private readonly int _height;
   private readonly int _sampleRate;
+  private readonly int _timer;
+  private readonly int _frames;
+
+  /// <summary>Ticks per second of the playback timer initializer: the PC timer's 1193182 Hz divided by twelve.</summary>
+  internal const int TimerRate = (1193182 + 11) / 12;
 
   private MuxContainer(ReadOnlyMemory<byte> data) {
     if (data.Length < _FIXED_HEADER)
@@ -31,6 +36,7 @@ public sealed class MuxContainer : IVideoContainerReader<MuxContainer> {
 
     this._headerSize = BinaryPrimitives.ReadUInt16LittleEndian(header[4..]);
     var count = BinaryPrimitives.ReadUInt16LittleEndian(header[6..]);
+    this._timer = BinaryPrimitives.ReadUInt16LittleEndian(header[12..]);
     this._sampleRate = BinaryPrimitives.ReadUInt16LittleEndian(header[14..]);
     this._width = BinaryPrimitives.ReadUInt16LittleEndian(header[28..]);
     this._height = BinaryPrimitives.ReadUInt16LittleEndian(header[30..]);
@@ -65,6 +71,11 @@ public sealed class MuxContainer : IVideoContainerReader<MuxContainer> {
 
     this._offsets = offsets.ToArray();
     this._data = data;
+    // Original movies index the EOF chunk as a final entry after the last frame group.
+    var last = this._offsets[^1];
+    var eofIndexed = this._offsets.Length > 1 && last == data.Length - _CHUNK_HEADER && header[last] == 0x04
+      && BinaryPrimitives.ReadUInt32LittleEndian(header[(last + 2)..]) == 0;
+    this._frames = this._offsets.Length - (eofIndexed ? 1 : 0);
   }
 
   /// <summary>The native MUX file extension.</summary>
@@ -96,7 +107,9 @@ public sealed class MuxContainer : IVideoContainerReader<MuxContainer> {
       Width = container._width,
       Height = container._height,
       BitsPerPixel = 8,
-      DeclaredFrameCount = container._offsets.Length,
+      DeclaredFrameCount = container._frames,
+      TimeBase = container._timer > 0 ? new Rational(container._timer, TimerRate) : Rational.Unknown,
+      FrameRate = container._timer > 0 ? new Rational(TimerRate, container._timer) : Rational.Unknown,
       ContainerPrivateData = container._data[..container._headerSize],
     };
     if (container._sampleRate == 0)
@@ -125,7 +138,7 @@ public sealed class MuxContainer : IVideoContainerReader<MuxContainer> {
     ArgumentNullException.ThrowIfNull(container);
     if (streamIndex != 0)
       throw new NotSupportedException("MUX indexed seeking is available only for video stream zero.");
-    if (frameIndex < 0 || frameIndex >= container._offsets.Length)
+    if (frameIndex < 0 || frameIndex >= container._frames)
       return null;
 
     for (var index = (int)frameIndex; index >= 0; --index)
@@ -260,7 +273,7 @@ public sealed class MuxContainer : IVideoContainerReader<MuxContainer> {
           restart = false;
           break;
         case 0x04:
-          if (nextOffset != container._offsets.Length || frame != nextOffset || at != data.Length)
+          if (nextOffset != container._offsets.Length || frame != container._frames || at != data.Length)
             throw new InvalidDataException("MUX EOF does not agree with the index or file length.");
           yield return new(0, nativeChunk, frame, frame, 0);
           yield break;

@@ -1,0 +1,9 @@
+QuickTakePredictiveDecoder.cs and ../CameraRaw/KodakRadcDecoder.cs convert the non-Foveon
+quicktake_100_load_raw and kodak_radc_load_raw routines from dcraw 9.28, by Dave Coffin.
+Copyright 1997-2018 by Dave Coffin, dcoffin a cybercom o net.
+Source: https://github.com/ImageMagick/dcraw/blob/main/dcraw.c (revision 1.478).
+
+The dcraw source header restricts only the Foveon processing functions and states that all
+other code remains free for all uses. No Foveon code is used. The managed translation adds
+bounded geometry and explicit truncated-stream and zero-scale checks. LibRaw is used as
+a separate behavioral reference and external oracle, not as a runtime dependency.
