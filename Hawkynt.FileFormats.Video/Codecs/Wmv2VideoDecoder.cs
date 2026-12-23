@@ -25,6 +25,14 @@ public sealed class Wmv2VideoDecoder : IVideoCodecDecoder<Wmv2VideoDecoder> {
 
   private static readonly CodecTag _Tag = CodecTag.FromCharacters("WMV2");
 
+  /// <summary>
+  /// SoftMedia ViVD V2's tag. Its one known film (<c>samples.ffmpeg.org/V-codecs/ViVD/vivd.avi</c>) is a WMV2
+  /// bitstream with WMV2's four-byte extension header: FFmpeg maps the tag to its WMV2 decoder (riff.c,
+  /// commit 49c2f2d57e) and MPlayer's <c>ffwmv2</c> entry claims it, and this decoder's pictures match
+  /// FFmpeg's for every frame of that film. No ViVD specification exists, so the mapping rests on that film.
+  /// </summary>
+  private static readonly CodecTag _ViVdTag = CodecTag.FromCharacters("GXVE");
+
   private readonly int _width;
   private readonly int _height;
   private readonly Wmv2PictureDecoder _decoder;
@@ -40,7 +48,7 @@ public sealed class Wmv2VideoDecoder : IVideoCodecDecoder<Wmv2VideoDecoder> {
 
   public static bool Accepts(MediaStreamInfo stream) {
     ArgumentNullException.ThrowIfNull(stream);
-    return stream.Kind == MediaStreamKind.Video && stream.Codec.EqualsIgnoringCase(_Tag);
+    return stream.Kind == MediaStreamKind.Video && _IsWmv2Tag(stream.Codec);
   }
 
   public static Wmv2VideoDecoder Create(MediaStreamInfo stream) {
@@ -71,13 +79,15 @@ public sealed class Wmv2VideoDecoder : IVideoCodecDecoder<Wmv2VideoDecoder> {
     return true;
   }
 
+  private static bool _IsWmv2Tag(CodecTag code) => code.EqualsIgnoringCase(_Tag) || code.EqualsIgnoringCase(_ViVdTag);
+
   /// <summary>The bytes after the stream's <c>BITMAPINFOHEADER</c>, or the description itself where it is bare extradata.</summary>
   internal static ReadOnlySpan<byte> ExtensionOf(MediaStreamInfo stream) {
     var data = stream.CodecPrivateData.Span;
     if (data.Length >= BitmapInfoHeader.StructSize) {
       var headerSize = BinaryPrimitives.ReadUInt32LittleEndian(data);
       var code = new CodecTag(BinaryPrimitives.ReadUInt32LittleEndian(data[16..]));
-      if (headerSize >= BitmapInfoHeader.StructSize && headerSize <= (uint)data.Length && code.EqualsIgnoringCase(_Tag))
+      if (headerSize >= BitmapInfoHeader.StructSize && headerSize <= (uint)data.Length && _IsWmv2Tag(code))
         return data[BitmapInfoHeader.StructSize..];
     }
 

@@ -1,0 +1,13 @@
+XMV demuxer notice
+==================
+
+Wire layout, packet walk and the WMV2 mapping (word swap and coding-tool rewrite)
+converted from FFmpeg libavformat/xmv.c:
+  https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/xmv.c
+  Copyright (c) 2011 Sven Hesse <drmccoy@drmccoy.de>
+  Copyright (c) 2011 Matthew Hoops <clone2727@gmail.com>
+
+FFmpeg's XMV demuxer is licensed under the GNU Lesser General Public License,
+version 2.1 or later. This managed adaptation is distributed under the
+repository's LGPL-3.0-or-later license, without warranty. No FFmpeg binary
+or native library is required at runtime.

@@ -11,12 +11,20 @@ namespace FileFormat.Codecs;
 /// <remarks>
 /// Packet normalization and plane weaving adapted from Jack Dunford's FFmpeg AJPG decoder
 /// proposal #22917, copyright (c) 2026 Jack Dunford, LGPL-2.1-or-later.
-/// JPEG entropy decoding and Bayer interpolation are provided by the image package.
-/// Vendor BGR24 equivalence has not been established.
+/// JPEG entropy decoding and Bayer interpolation are provided by the image package. The colour
+/// filter layout, the table rules and the end of the scan follow the vendor decoder; its own
+/// rendition (horizontally mirrored, one-pixel offset, MMX IDCT) is not reproduced bit for bit.
 /// </remarks>
 public sealed class AjpgVideoDecoder : IVideoCodecDecoder<AjpgVideoDecoder> {
   internal static readonly CodecTag Tag = CodecTag.FromCharacters("AJPG");
   internal const int MaximumPixels = 64 * 1024 * 1024;
+
+  /// <summary>The colour filter layout of the camera frames.</summary>
+  /// <remarks>
+  /// The vendor decoder (Aox <c>aoxdxipl.ax</c>) walks AJPG, ABYR and LBYR mosaics as RGGB from
+  /// the second row and column, i.e. the full mosaic is BGGR; it never reads the APP1 payload.
+  /// </remarks>
+  internal const BayerPattern Pattern = BayerPattern.BGGR;
 
   public static string CodecName => "AJPG camera Motion JPEG";
 
@@ -44,8 +52,7 @@ public sealed class AjpgVideoDecoder : IVideoCodecDecoder<AjpgVideoDecoder> {
     var sof = -1;
     var scan = -1;
     var hasDht = false;
-    var hasPattern = false;
-    var pattern = BayerPattern.RGGB;
+    var hasSignature = false;
     var pos = 2;
     while (pos < data.Length) {
       _Require(data[pos++] == 0xFF, "invalid header marker");
@@ -64,15 +71,7 @@ public sealed class AjpgVideoDecoder : IVideoCodecDecoder<AjpgVideoDecoder> {
       } else if (marker == 0xC4) {
         hasDht = true;
       } else if (marker == 0xE1 && payload.StartsWith("EPJPGBYR"u8)) {
-        _Require(payload.Length >= 12, "truncated Bayer APP1");
-        pattern = payload[9] switch {
-          0 => BayerPattern.RGGB,
-          1 => BayerPattern.GBRG,
-          2 => BayerPattern.BGGR,
-          3 => BayerPattern.GRBG,
-          _ => throw new NotSupportedException($"AJPG Bayer pattern {payload[9]} is unknown."),
-        };
-        hasPattern = true;
+        hasSignature = true;
       } else if (marker == 0xDA) {
         _Require(payload.Length >= 4 && payload.Length == 4 + 2 * payload[0], "invalid SOS");
         scan = pos - 2;
@@ -86,15 +85,16 @@ public sealed class AjpgVideoDecoder : IVideoCodecDecoder<AjpgVideoDecoder> {
     var width = BinaryPrimitives.ReadUInt16BigEndian(data[(sof + 6)..]);
     var height = BinaryPrimitives.ReadUInt16BigEndian(data[(sof + 4)..]);
     _Require(width > 0 && height > 0 && (long)width * height <= MaximumPixels, "invalid or excessive dimensions");
-    ReadOnlySpan<byte> eoi = [0xFF, 0xD9];
-    _Require(data[(pos + BinaryPrimitives.ReadUInt16BigEndian(data[pos..]))..].IndexOf(eoi) >= 0, "missing EOI");
+    var entropy = pos + BinaryPrimitives.ReadUInt16BigEndian(data[pos..]);
+    var scanEnd = _ScanEnd(data, entropy);
+    _Require(scanEnd > entropy, "missing entropy-coded data");
 
     var legacy = components == 4 && data[sof + 10] == 0x22;
-    var bayer = hasPattern || legacy || !hasDht && components == 4;
+    var bayer = hasSignature || legacy || !hasDht && components == 4;
     if (!bayer) {
       if (!hasDht)
         throw new NotSupportedException("AJPG ordinary JPEG without Huffman tables is not supported.");
-      frame = JpegFile.ToRawImage(JpegReader.FromSpan(data));
+      frame = JpegFile.ToRawImage(JpegReader.FromSpan(_Terminated(data, scanEnd)));
       return true;
     }
 
@@ -109,7 +109,7 @@ public sealed class AjpgVideoDecoder : IVideoCodecDecoder<AjpgVideoDecoder> {
     else
       _Require((long)width * height * 4 <= MaximumPixels, "excessive normalized Bayer dimensions");
 
-    var jpeg = data.ToArray();
+    var jpeg = _Terminated(data, scanEnd);
     if (legacy) {
       BinaryPrimitives.WriteUInt16BigEndian(jpeg.AsSpan(sof + 4), (ushort)(height / 2));
       BinaryPrimitives.WriteUInt16BigEndian(jpeg.AsSpan(sof + 6), (ushort)(width / 2));
@@ -118,12 +118,19 @@ public sealed class AjpgVideoDecoder : IVideoCodecDecoder<AjpgVideoDecoder> {
     }
 
     if (!hasDht) {
+      // The camera's own decoder reads every block with the Annex K luminance tables and
+      // dequantizes the two green planes with table 0 and the other two with the first
+      // component's table, whatever the frame and scan headers select.
+      jpeg[sof + 11 + 3] = 0;
+      jpeg[sof + 11 + 6] = 0;
+      jpeg[sof + 11 + 9] = jpeg[sof + 11];
+      for (var c = 0; c < data[scan + 4]; ++c)
+        jpeg[scan + 6 + 2 * c] = 0;
+
       using var restored = new MemoryStream();
       restored.Write(jpeg.AsSpan(0, scan));
       JpegMarkerWriter.WriteDht(restored, 0, 0, Table(JpegStandardTables.DcLuminanceBits, JpegStandardTables.DcLuminanceValues));
       JpegMarkerWriter.WriteDht(restored, 1, 0, Table(JpegStandardTables.AcLuminanceBits, JpegStandardTables.AcLuminanceValues));
-      JpegMarkerWriter.WriteDht(restored, 0, 1, Table(JpegStandardTables.DcChrominanceBits, JpegStandardTables.DcChrominanceValues));
-      JpegMarkerWriter.WriteDht(restored, 1, 1, Table(JpegStandardTables.AcChrominanceBits, JpegStandardTables.AcChrominanceValues));
       restored.Write(jpeg.AsSpan(scan));
       jpeg = restored.ToArray();
     }
@@ -145,9 +152,43 @@ public sealed class AjpgVideoDecoder : IVideoCodecDecoder<AjpgVideoDecoder> {
 
     frame = new() {
       Width = w, Height = h, Format = PixelFormat.Rgb24,
-      PixelData = BayerDemosaic.Bilinear(mosaic, w, h, pattern),
+      PixelData = BayerDemosaic.Bilinear(mosaic, w, h, Pattern),
     };
     return true;
+  }
+
+  /// <summary>Where the entropy-coded segment ends: at the first marker other than a restart, or at the packet's end.</summary>
+  /// <remarks>
+  /// Camera packets carry no EOI; the scan is padded with one bits and fill bytes and followed by
+  /// unrelated buffer bytes, which a fill-prefixed marker separates from the coded data.
+  /// </remarks>
+  private static int _ScanEnd(ReadOnlySpan<byte> data, int start) {
+    var i = start;
+    while (i < data.Length - 1) {
+      if (data[i] != 0xFF) {
+        ++i;
+        continue;
+      }
+
+      var next = i + 1;
+      while (next < data.Length && data[next] == 0xFF)
+        ++next;
+      if (next >= data.Length)
+        return i;
+      if (data[next] != 0 && data[next] is < 0xD0 or > 0xD7)
+        return i;
+      i = next + 1;
+    }
+
+    return data.Length;
+  }
+
+  private static byte[] _Terminated(ReadOnlySpan<byte> data, int scanEnd) {
+    var result = new byte[scanEnd + 2];
+    data[..scanEnd].CopyTo(result);
+    result[^2] = 0xFF;
+    result[^1] = 0xD9;
+    return result;
   }
 
   internal static JpegHuffmanTable Table(byte[] bits, byte[] values) {

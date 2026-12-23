@@ -78,6 +78,45 @@ internal static class JpegMarkerWriter {
     _WriteUint16(stream, restartInterval);
   }
 
+  /// <summary>
+  /// Writes the DAC segment for the tables a scan uses, holding the given conditioning — as libjpeg
+  /// does before every arithmetic-coded scan, defaults included.
+  /// </summary>
+  /// <remarks>
+  /// A DC table counts only where the scan codes DC differences (sequential, or a first DC pass),
+  /// an AC table only where it codes AC coefficients; a DC refinement uses neither and gets none.
+  /// </remarks>
+  public static void WriteDac(MemoryStream stream, JpegScanHeader scan, bool progressive, int dcLower, int dcUpper, int acK) {
+    var dcUsed = new bool[JpegArithmeticConditioning.TableCount];
+    var acUsed = new bool[JpegArithmeticConditioning.TableCount];
+    foreach (var (_, dcTable, acTable) in scan.Components) {
+      if (scan.SpectralStart == 0 && scan.SuccessiveApproxHigh == 0)
+        dcUsed[dcTable] = true;
+      if (!progressive || scan.SpectralEnd != 0)
+        acUsed[acTable] = true;
+    }
+
+    var entries = 0;
+    for (var i = 0; i < dcUsed.Length; ++i)
+      entries += (dcUsed[i] ? 1 : 0) + (acUsed[i] ? 1 : 0);
+    if (entries == 0)
+      return;
+
+    WriteMarker(stream, JpegMarker.DAC);
+    _WriteUint16(stream, entries * 2 + 2);
+    for (var i = 0; i < dcUsed.Length; ++i) {
+      if (dcUsed[i]) {
+        stream.WriteByte((byte)i);
+        stream.WriteByte((byte)(dcLower | dcUpper << 4));
+      }
+
+      if (acUsed[i]) {
+        stream.WriteByte((byte)(0x10 | i));
+        stream.WriteByte((byte)acK);
+      }
+    }
+  }
+
   public static void WriteSos(MemoryStream stream, JpegScanHeader scan) {
     WriteMarker(stream, JpegMarker.SOS);
     var length = 6 + scan.Components.Length * 2;

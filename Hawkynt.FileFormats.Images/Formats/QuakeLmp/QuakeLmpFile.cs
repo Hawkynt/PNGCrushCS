@@ -57,6 +57,9 @@ public readonly record struct QuakeLmpFile : IImageFormatReader<QuakeLmpFile>, I
       0x2B0000, 0x1B0000, 0xFFC700, 0xFF8F00, 0xFF5B00, 0xFF2300, 0xC73F00, 0x9B3300)
   ];
 
+  /// <summary>The canonical Quake palette (<c>gfx/palette.lmp</c>), shared with the other Quake formats.</summary>
+  internal static FixedPalette QuakePalette => _FixedPalettes[0];
+
   public int Width { get; init; }
   public int Height { get; init; }
   public byte[] PixelData { get; init; }

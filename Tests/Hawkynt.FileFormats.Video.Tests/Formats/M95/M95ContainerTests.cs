@@ -92,7 +92,8 @@ public sealed class M95ContainerTests {
     changed[1] = changed[1] with { Data = new byte[] { 9, 8, 7, 6 } };
     Assert.Throws<InvalidDataException>(() => VideoIO.Mux<M95Writer>(streams, changed));
     Assert.Throws<InvalidDataException>(() => VideoIO.Mux<M95Writer>(streams, packets.SkipLast(1)));
-    Assert.Throws<NotSupportedException>(() => VideoIO.Mux<M95Writer>(streams,
+    // A picture without a template starts a new block; one too short for its palette flag is refused.
+    Assert.Throws<InvalidDataException>(() => VideoIO.Mux<M95Writer>(streams,
       [new CodedPacket(0, new byte[] { 1, 2 })]));
   }
 

@@ -1,0 +1,30 @@
+The PGF codec in this folder (PgfReader.cs, PgfWriter.cs, PgfFile.cs and Codec/*.cs) is a C#
+conversion of libpgf 7.26.50, the reference implementation of the Progressive Graphics File
+(https://www.libpgf.org, https://sourceforge.net/projects/libpgf/):
+
+  src/BitStream.h            bit helpers                      -> Codec/PgfBits.cs
+  src/Decoder.cpp/.h         macro-block bit-plane decoding   -> Codec/PgfMacroBlockDecoder.cs, PgfReader.cs
+  src/Encoder.cpp/.h         macro-block bit-plane encoding   -> Codec/PgfMacroBlockEncoder.cs, PgfWriter.cs
+  src/Subband.cpp/.h         subbands and quantization        -> Codec/PgfWavelet.cs
+  src/WaveletTransform.cpp   5/3 integer lifting              -> Codec/PgfWavelet.cs
+  src/PGFimage.cpp           header handling, colour transforms (RgbToYuv, GetBitmap),
+                             level computation, down-sampling -> PgfReader.cs, PgfWriter.cs, Codec/PgfColor.cs
+  include/PGFtypes.h         constants, header layout, image modes
+
+  Copyright (C) 2006 xeraina GmbH, Switzerland. Authors C. Stamm, R. Spuler.
+
+  This program is free software; you can redistribute it and/or modify it under the terms of
+  the GNU LESSER GENERAL PUBLIC LICENSE as published by the Free Software Foundation; either
+  version 2.1 of the License, or (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+  without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+  See the GNU General Public License for more details.
+
+This conversion takes the "any later version" option and is distributed under this package's
+LGPL-3.0-or-later.
+
+Changes made in the conversion: C++ classes, OpenMP and stream callbacks became single-threaded
+C# over byte arrays; the decoder refuses sizes, level counts and block lengths that libpgf would
+read past or allocate for without bound; libpgf 7.26.50's header check refuses 32-bit RGBA
+(bpp 32 > MaxBitPlanes 31), which this reader accepts as earlier libpgf versions did.

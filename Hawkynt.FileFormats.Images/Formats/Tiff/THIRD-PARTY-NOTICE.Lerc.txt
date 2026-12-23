@@ -1,0 +1,26 @@
+The LERC2 codec in Codecs/Lerc (Lerc2Decoder.cs, Lerc2BandDecoder.cs, Lerc2Header.cs,
+Lerc2BitStuffer.cs, Lerc2Huffman.cs, Lerc2Rle.cs, Lerc2FloatLossless.cs, Lerc2Encoder.cs) is
+converted from Esri's LERC library, https://github.com/Esri/lerc/ (src/LercLib: Lerc2.cpp,
+Lerc.cpp, BitStuffer2.cpp, Huffman.cpp, BitMask.cpp, RLE.cpp and fpl_*.cpp):
+
+  Copyright 2015 - 2026 Esri
+  Copyright 2021 - 2026 Esri (lossless floating-point coder, fpl_*.cpp)
+
+  Contributors: Thomas Maurer; lossless floating-point coder originally by
+  Yuriy Yakimenko; byte-wise Fletcher-32 checksum by Lucian Plesea.
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+
+The C++ sources were converted to C#: restructured into this repository's types and naming,
+reading from spans with explicit bounds checks, and reduced to decoding plus a minimal lossless
+one-sweep encoder. Constants, bit layouts and arithmetic follow the original.

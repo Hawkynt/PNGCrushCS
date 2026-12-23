@@ -64,6 +64,10 @@ internal static class JpegManagedDecoder {
       throw new NotSupportedException("Swapped-chroma JPEG requires one or three components.");
     if (frame.Width == 0 || frame.Height == 0)
       throw new InvalidDataException("JPEG frame has zero dimensions.");
+    _RefuseUnsupportedProcess(frame);
+    if (frame.IsLossless)
+      return _DecodeLossless(dataArray, image, scaleDenominator);
+
     _RefuseSizeTheDataCannotHold(frame, data.Length);
 
     // 2. Determine sampling factors.
@@ -139,11 +143,32 @@ internal static class JpegManagedDecoder {
       Height = height,
       IsGrayscale = isGrayscale,
       RgbPixelData = rgbPixelData,
+      Process = frame.SofMarker switch {
+        JpegMarker.SOF9 => JpegCodingProcess.ArithmeticSequential,
+        JpegMarker.SOF10 => JpegCodingProcess.ArithmeticProgressive,
+        _ => JpegCodingProcess.Huffman
+      },
 
       // A reduced decode is a different picture from the stream it came from, and a writer handed
       // both would transcode the stream back to full size; only a full decode keeps it.
       RawJpegBytes = scaleDenominator == 1 ? dataArray : null
     };
+  }
+
+  /// <summary>Refuses, by name, the coding processes this decoder does not implement.</summary>
+  /// <exception cref="NotSupportedException">The frame is hierarchical (SOF5-SOF7, SOF13-SOF15) or lossless arithmetic (SOF11).</exception>
+  private static void _RefuseUnsupportedProcess(JpegFrameHeader frame) {
+    if (frame.IsHierarchical)
+      throw new NotSupportedException($"Hierarchical JPEG (SOF{frame.SofMarker - JpegMarker.SOF0}, differential frames) is not supported.");
+    if (frame.IsLossless && frame.IsArithmetic)
+      throw new NotSupportedException("Lossless JPEG with arithmetic coding (SOF11) is not supported: no encoder or decoder to check it against exists.");
+  }
+
+  /// <summary>Decodes a lossless frame to its picture.</summary>
+  private static JpegFile _DecodeLossless(byte[] data, JpegImage image, int scaleDenominator) {
+    var frame = image.Frame;
+    var planes = JpegLosslessDecoder.Decode(data, frame);
+    return JpegLosslessPicture.ToFile(planes, frame, image.MarkerSegments, scaleDenominator, data);
   }
 
   /// <summary>
@@ -172,10 +197,15 @@ internal static class JpegManagedDecoder {
   /// block, so a whole file holds at most half as many blocks as it has bits. A file stating more has
   /// lost nearly all of its scan or never had one; believing it, a size field set to 65535 in a
   /// camera's 5 KB thumbnail had more than a gigabyte allocated for grey.
+  /// <para>
+  /// An arithmetic coder spends far less on a flat block — its two decisions are nearly certain — so
+  /// there a block is allowed a quarter of a bit. That still keeps a few kilobytes from asking for
+  /// gigabytes.
+  /// </para>
   /// </remarks>
   private static void _RefuseSizeTheDataCannotHold(JpegFrameHeader frame, long dataLength) {
     var blocks = (long)((frame.Width + 7) / 8) * ((frame.Height + 7) / 8);
-    if (blocks > Math.Max(dataLength * 8, 1L << 16))
+    if (blocks > Math.Max(dataLength * (frame.IsArithmetic ? 32 : 8), 1L << 16))
       throw new InvalidDataException($"A JPEG frame of {frame.Width} x {frame.Height} pixels does not fit in {dataLength} bytes.");
   }
 
@@ -193,6 +223,12 @@ internal static class JpegManagedDecoder {
 
     if (frame.Width == 0 || frame.Height == 0)
       throw new InvalidDataException("JPEG frame has zero dimensions.");
+    _RefuseUnsupportedProcess(frame);
+    if (frame.IsLossless) {
+      var lossless = JpegLosslessDecoder.Decode(dataArray, frame);
+      return new(frame.Width, frame.Height, JpegLosslessPicture.ToBytePlanes(lossless, frame, upsample));
+    }
+
     _RefuseSizeTheDataCannotHold(frame, data.Length);
 
     var maxH = 1;
@@ -248,6 +284,10 @@ internal static class JpegManagedDecoder {
 
     if (frame.Width == 0 || frame.Height == 0)
       throw new InvalidDataException("JPEG frame has zero dimensions.");
+    _RefuseUnsupportedProcess(frame);
+    if (frame.IsLossless)
+      throw new NotSupportedException("A lossless JPEG (SOF3) has samples, not DCT coefficients, and cannot be transcoded.");
+
     _RefuseSizeTheDataCannotHold(frame, data.Length);
 
     var maxH = 1;
@@ -295,7 +335,10 @@ internal static class JpegManagedDecoder {
     var restartInterval = 0;
 
     // A progressive file's scans are gathered and decoded at the end, side by side where they can be.
-    var scans = frame.IsProgressive ? new List<JpegProgressiveScans.Scan>() : null;
+    // An arithmetic-coded file's are decoded as they come: each is one adaptive coder run from start
+    // to end, with nothing to gain from being gathered.
+    var scans = frame.IsProgressive && !frame.IsArithmetic ? new List<JpegProgressiveScans.Scan>() : null;
+    var conditioning = frame.IsArithmetic ? new JpegArithmeticConditioning() : null;
 
     while (pos < data.Length - 1) {
       if (data[pos] != 0xFF) {
@@ -335,7 +378,9 @@ internal static class JpegManagedDecoder {
         // Decode entropy data
         if (frame.IsProgressive && scanHeader.SpectralStart > 0 && _OnlyDcWanted(frame, scanHeader, dcOnly)) {
           // An AC scan contributes nothing to a DC-only picture.
-        } else if (scans != null)
+        } else if (conditioning != null)
+          JpegArithmeticDecoder.DecodeScan(data, entropyStart, frame, scanHeader, componentData, restartInterval, conditioning);
+        else if (scans != null)
           scans.Add(new(entropyStart, scanHeader, (JpegHuffmanTable[])image.DcHuffmanTables.Clone(), (JpegHuffmanTable[])image.AcHuffmanTables.Clone(), restartInterval));
         else if (!JpegParallelBaseline.TryDecode(
                    data, entropyStart, frame, scanHeader,
@@ -357,6 +402,9 @@ internal static class JpegManagedDecoder {
       if (marker == JpegMarker.DHT) {
         JpegMarkerParser._ParseDhtDirect(data, segData, segLen - 2, image.DcHuffmanTables, image.AcHuffmanTables);
       }
+
+      if (marker == JpegMarker.DAC && conditioning != null)
+        conditioning.Read(data, segData, segLen - 2);
 
       if (marker == JpegMarker.DRI && segLen >= 4 && segData + 1 < data.Length)
         restartInterval = (data[segData] << 8) | data[segData + 1];

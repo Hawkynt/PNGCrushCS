@@ -1,5 +1,6 @@
 using System;
 using System.Buffers.Binary;
+using System.IO;
 using System.Linq;
 using System.Text;
 using FileFormat.Avi;
@@ -72,13 +73,13 @@ public sealed class ToponokyContainerTests {
 
   [Test]
   [Category("Unit")]
-  public void UnsupportedPixelCodecIsRefusedByNameRatherThanInventingPixelsOrPackets() {
+  public void StreamWithoutTheCodingConfigurationIsRefusedByName() {
     var bytes = AviTestContainer.Build("LCKK", 17, 9, 32, [[0x11, 0x22]]);
     var stream = AviContainer.Streams(AviReader.FromBytes(bytes)).Single();
 
-    Assert.That(VideoFormatRegistry.CanDecode(stream), Is.False);
-    Assert.That(VideoFormatRegistry.CanEncode(stream), Is.False);
-    Assert.That(Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.CreateDecoder(stream))!.Message, Does.Contain("LCKK"));
-    Assert.That(Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.CreateEncoder(stream))!.Message, Does.Contain("LCKK"));
+    // The codec is registered, but this header lacks the configuration record that selects the coding path.
+    Assert.That(VideoFormatRegistry.CanDecode(stream), Is.True);
+    Assert.That(VideoFormatRegistry.CanEncode(stream), Is.True);
+    Assert.That(Assert.Throws<InvalidDataException>(() => VideoFormatRegistry.CreateDecoder(stream))!.Message, Does.Contain("LCKK"));
   }
 }

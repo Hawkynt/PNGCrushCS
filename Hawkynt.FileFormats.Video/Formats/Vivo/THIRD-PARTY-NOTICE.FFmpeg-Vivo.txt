@@ -1,0 +1,11 @@
+Vivo demuxing (VivoContainer.cs) converted from FFmpeg libavformat/vivo.c.
+Copyright (c) 2009 Daniel Verkamp <daniel at drv.nu>.
+Source: https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/vivo.c
+
+Rational arithmetic (VivoRational.cs) converted from FFmpeg libavutil/rational.c (av_reduce, av_d2q).
+Copyright (c) 2003 Michael Niedermayer <michaelni@gmx.at>.
+Source: https://github.com/FFmpeg/FFmpeg/blob/master/libavutil/rational.c
+
+Both converted from the FFmpeg 9.1 tree. License: GNU Lesser General Public License, version 2.1 or
+(at your option) any later version. License text: https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
+This managed adaptation is distributed under the repository's LGPL-3.0-or-later.

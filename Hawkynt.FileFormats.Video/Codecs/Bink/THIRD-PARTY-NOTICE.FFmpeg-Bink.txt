@@ -1,0 +1,34 @@
+The Bink Video 1 decoder and encoder in this directory, and Codecs/BinkVideoDecoder.cs
+and Codecs/BinkVideoEncoder.cs which use them, are converted from FFmpeg
+(https://ffmpeg.org/) and from the mobipeg fork of FFmpeg
+(https://github.com/quatric/mobipeg):
+
+  libavcodec/bink.c          Bink video decoder: bundles, Huffman tree selection,
+                             block types, DCT coefficient and residue list walks,
+                             revision b's separate bitstream and its dequantiser
+                             Copyright (c) 2009 Konstantin Shishkov
+                             Copyright (C) 2011 Peter Ross
+  libavcodec/binkdsp.c       Bink inverse DCT, scaled-block put, residue add
+                             Copyright (c) 2009 Konstantin Shishkov
+  libavcodec/binkdata.h      scan order, Huffman tree codes and lengths, run
+                             patterns, intra and inter quantiser tables, and
+                             revision b's tables
+                             Copyright (c) 2009 Konstantin Shishkov
+  libavcodec/binkvideoenc.c  (mobipeg) Bink 1 revision i encoder: block choice
+                             by rate and distortion, bundle and coefficient
+                             writing
+                             Copyright (C) 2026 quatric, based on the binkenc
+                             encoder of LibBink, Copyright (C) 2026 Justin Marshall
+
+All four files are licensed under the GNU Lesser General Public License, version
+2.1 or (at your option) any later version. This work is distributed under the GNU
+Lesser General Public License version 3 or later, which the "or later" of their
+own licence permits; the text of that licence is in LICENSE at the root of this
+repository.
+
+The algorithms were carried across rather than the source pasted: the code here
+is written to this repository's own conventions. What was copied exactly,
+because it has to be, are the tables of binkdata.h (BinkTables.cs) and the
+sixty-four-entry scale table of bink.c's revision-b dequantiser: none is
+transmitted by any file, and a decoder holding different values decodes a
+different picture.

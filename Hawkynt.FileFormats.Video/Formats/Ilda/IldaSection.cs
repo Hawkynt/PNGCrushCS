@@ -16,6 +16,21 @@ internal readonly record struct IldaSection(byte Format, ushort Count, ushort Nu
   internal int StatusOffset => this.Format is 0 or 4 ? 6 : 4;
   internal bool IsTrueColor => this.Format is 4 or 5;
 
+  internal static byte? RasterFormat(string? codecId) => codecId switch {
+    "ILDA/0" => 0, "ILDA/1" => 1, "ILDA/4" => 4, "ILDA/5" => 5, _ => null,
+  };
+
+  internal static void WriteHeader(Span<byte> data, byte format, ushort count, ushort number, ushort total, byte projector) {
+    var header = data[..HeaderSize];
+    header.Clear();
+    "ILDA"u8.CopyTo(header);
+    header[7] = format;
+    BinaryPrimitives.WriteUInt16BigEndian(header[24..], count);
+    BinaryPrimitives.WriteUInt16BigEndian(header[26..], number);
+    BinaryPrimitives.WriteUInt16BigEndian(header[28..], total);
+    header[30] = projector;
+  }
+
   internal static IldaSection Read(ReadOnlySpan<byte> data) {
     if (data.Length < HeaderSize || !data[..4].SequenceEqual("ILDA"u8))
       throw new InvalidDataException("ILDA section header is truncated or has no ILDA signature.");

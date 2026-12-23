@@ -15,6 +15,7 @@ public static class Jpeg2000Writer {
 
   private const ushort _SOC = 0xFF4F;
   private const ushort _SIZ = 0xFF51;
+  private const ushort _CAP = 0xFF50;
   private const ushort _COD = 0xFF52;
   private const ushort _QCD = 0xFF5C;
   private const ushort _SOT = 0xFF90;
@@ -42,7 +43,7 @@ public static class Jpeg2000Writer {
         DecompositionLevels = levels,
         CodeBlockWidthExp = _CODE_BLOCK_EXPONENT,
         CodeBlockHeightExp = _CODE_BLOCK_EXPONENT,
-        CodeBlockStyle = 0,
+        CodeBlockStyle = file.HighThroughput ? Tier2Decoder.HT_CODE_BLOCK_STYLE : 0,
         Transform = 1,
         QuantizationStyle = 0,
         GuardBits = _GUARD_BITS,
@@ -62,7 +63,7 @@ public static class Jpeg2000Writer {
     foreach (var component in tile.Components)
       Jp2Wavelet.ForwardTransform(component);
 
-    var guardBits = _EncodeCodeBlocks(tile);
+    var guardBits = _EncodeCodeBlocks(tile, file.HighThroughput);
     if (guardBits != _GUARD_BITS)
       foreach (var style in styles)
         style.GuardBits = guardBits;
@@ -71,8 +72,10 @@ public static class Jpeg2000Writer {
 
     using var output = new MemoryStream();
     _WriteMarker(output, _SOC);
-    _WriteSiz(output, image, file.BitsPerComponent);
-    _WriteCod(output, levels, useMct);
+    _WriteSiz(output, image, file.BitsPerComponent, file.HighThroughput);
+    if (file.HighThroughput)
+      _WriteCap(output, _MaxMagnitudeBits(tile));
+    _WriteCod(output, levels, useMct, file.HighThroughput);
     _WriteQcd(output, styles[0]);
     _WriteSot(output, tileData.Length);
     _WriteMarker(output, _SOD);
@@ -171,7 +174,7 @@ public static class Jpeg2000Writer {
   /// Runs tier-1 over every code-block and reports the guard bits the result needs, which is two
   /// unless the transform produced more dynamic range than E.1's nominal range allows for.
   /// </summary>
-  private static int _EncodeCodeBlocks(Jp2Tile tile) {
+  private static int _EncodeCodeBlocks(Jp2Tile tile, bool highThroughput) {
     var guardBits = _GUARD_BITS;
 
     foreach (var component in tile.Components)
@@ -191,9 +194,15 @@ public static class Jpeg2000Writer {
                   band.Coefficients, (block.Y0 - band.Y0 + y) * band.Width + block.X0 - band.X0,
                   coefficients, y * block.Width, block.Width);
 
-              block.Encoded = Tier1Coder.Encode(
-                coefficients, block.Width, block.Height, band.Orientation, 0,
-                out var passes, out var magnitudeBits);
+              int passes, magnitudeBits;
+              if (highThroughput) {
+                block.Encoded = HtBlockEncoder.Encode(coefficients, block.Width, block.Height);
+                passes = block.Encoded.Length > 0 ? 1 : 0;
+                magnitudeBits = _MagnitudeBits(coefficients);
+              } else
+                block.Encoded = Tier1Coder.Encode(
+                  coefficients, block.Width, block.Height, band.Orientation, 0,
+                  out passes, out magnitudeBits);
               block.TotalPasses = passes;
               block.MagnitudeBits = magnitudeBits;
 
@@ -217,7 +226,11 @@ public static class Jpeg2000Writer {
         foreach (var band in resolution.Bands)
           foreach (var precinct in band.Precincts)
             foreach (var block in precinct.CodeBlocks)
-              block.ZeroBitPlanes = block.Encoded.Length > 0 ? band.MagnitudeBits - block.MagnitudeBits : band.MagnitudeBits;
+              // An HT cleanup pass carries every bit-plane, so it is signalled as Kmax - 1 missing MSBs
+              // (T.814 7.1.1: the cleanup pass then lands on the least significant plane).
+              block.ZeroBitPlanes = block.Encoded.Length == 0 ? band.MagnitudeBits
+                : highThroughput ? band.MagnitudeBits - 1
+                : band.MagnitudeBits - block.MagnitudeBits;
 
     return guardBits;
   }
@@ -226,18 +239,20 @@ public static class Jpeg2000Writer {
     using var output = new MemoryStream();
 
     output.Write(Jp2Box.JP2_SIGNATURE_BYTES);
-    Jp2Box.WriteBox(output, Jp2Box.TYPE_FILE_TYPE, _BuildFileTypeBox());
+    Jp2Box.WriteBox(output, Jp2Box.TYPE_FILE_TYPE, _BuildFileTypeBox(file));
     Jp2Box.WriteBox(output, Jp2Box.TYPE_JP2_HEADER, _BuildJp2HeaderBox(file));
     Jp2Box.WriteBox(output, Jp2Box.TYPE_CODESTREAM, codestream);
 
     return output.ToArray();
   }
 
-  private static byte[] _BuildFileTypeBox() {
+  private static byte[] _BuildFileTypeBox(Jpeg2000File file) {
     var data = new byte[12];
-    "jp2 "u8.CopyTo(data);
+    // A JPH file (T.814 Annex D) is a JP2 file whose brand and compatibility list say "jph ".
+    var brand = file.HighThroughput ? "jph "u8 : "jp2 "u8;
+    brand.CopyTo(data);
     BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(4), 0);
-    "jp2 "u8.CopyTo(data.AsSpan(8));
+    brand.CopyTo(data.AsSpan(8));
     return data;
   }
 
@@ -268,13 +283,48 @@ public static class Jpeg2000Writer {
     output.Write(buffer);
   }
 
-  private static void _WriteSiz(Stream output, Jp2Image image, int precision) {
+  private static int _MagnitudeBits(int[] coefficients) {
+    var max = 0L;
+    foreach (var c in coefficients)
+      max = Math.Max(max, Math.Abs((long)c));
+    return 64 - System.Numerics.BitOperations.LeadingZeroCount((ulong)max);
+  }
+
+  private static int _MaxMagnitudeBits(Jp2Tile tile) {
+    var max = 0;
+    foreach (var component in tile.Components)
+      foreach (var resolution in component.Resolutions)
+        foreach (var band in resolution.Bands)
+          max = Math.Max(max, band.MagnitudeBits);
+    return max;
+  }
+
+  /// <summary>
+  /// The CAP marker of ITU-T T.814 A.4: Pcap bit 15 says Part 15 capabilities follow; Ccap15 says
+  /// every code-block is HT with a single HT set, the wavelet is reversible, and gives MAGB.
+  /// </summary>
+  private static void _WriteCap(Stream output, int magnitudeBits) {
+    if (magnitudeBits > 30)
+      throw new NotSupportedException("HTJ2K: coefficients need more than 30 magnitude bit-planes.");
+
+    _WriteMarker(output, _CAP);
+    var data = new byte[8];
+    BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(0), (ushort)data.Length);
+    BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(2), 0x00020000u);
+    // MAGB coding as OpenJPH's param_cap::check_validity: B <= 8 -> 0, B < 28 -> B - 8, else 13 + B/4.
+    var bp = magnitudeBits <= 8 ? 0 : magnitudeBits < 28 ? magnitudeBits - 8 : 13 + (magnitudeBits >> 2);
+    BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(6), (ushort)bp);
+    output.Write(data);
+  }
+
+  private static void _WriteSiz(Stream output, Jp2Image image, int precision, bool highThroughput) {
     _WriteMarker(output, _SIZ);
 
     var count = image.Components.Length;
     var data = new byte[38 + 3 * count];
     BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(0), (ushort)data.Length);
-    BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(2), 0);
+    // Rsiz bit 14 announces a CAP marker with Part 15 capabilities (T.814 A.2).
+    BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(2), (ushort)(highThroughput ? 0x4000 : 0));
     BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(4), (uint)image.X1);
     BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(8), (uint)image.Y1);
     BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(12), (uint)image.X0);
@@ -294,7 +344,7 @@ public static class Jpeg2000Writer {
     output.Write(data);
   }
 
-  private static void _WriteCod(Stream output, int levels, bool useMct) {
+  private static void _WriteCod(Stream output, int levels, bool useMct, bool highThroughput) {
     _WriteMarker(output, _COD);
 
     var data = new byte[12];
@@ -306,7 +356,7 @@ public static class Jpeg2000Writer {
     data[7] = (byte)levels;
     data[8] = _CODE_BLOCK_EXPONENT - 2;
     data[9] = _CODE_BLOCK_EXPONENT - 2;
-    data[10] = 0; // no code-block style switches
+    data[10] = (byte)(highThroughput ? Tier2Decoder.HT_CODE_BLOCK_STYLE : 0); // HT code-blocks, or no switches
     data[11] = 1; // reversible 5/3
     output.Write(data);
   }

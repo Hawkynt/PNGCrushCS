@@ -11,7 +11,10 @@ using FileFormat.Mp4.Tests;
 
 namespace Hawkynt.FileFormats.Video.Tests;
 
-/// <summary>MSUD's opaque container boundary, not a compressed-frame conformance fixture.</summary>
+/// <summary>
+/// MSUD's container boundary. The payloads here are opaque; the coding itself is tested by
+/// <c>MsudVideoCodecTests</c>. Their private bytes name no implemented coding mode (222 in AVI, none in QuickTime), which is refused by name.
+/// </summary>
 [TestFixture]
 public sealed class MsudContainerTests {
 
@@ -39,7 +42,7 @@ public sealed class MsudContainerTests {
     Assert.That(back.Codec, Is.EqualTo(_Tag));
     Assert.That(back.CodecPrivateData.ToArray(), Is.EqualTo(stream.CodecPrivateData.ToArray()));
     Assert.That(VideoFormatRegistry.ReadPackets(remuxed).Select(p => p.Data.ToArray()), Is.EqualTo(_Packets()));
-    _AssertUnsupported(back);
+    _AssertModeRefused(back);
   }
 
   [Test]
@@ -55,7 +58,7 @@ public sealed class MsudContainerTests {
       Assert.That(back.CodecPrivateData.ToArray(), Is.EqualTo(stream.CodecPrivateData.ToArray()));
       Assert.That(VideoFormatRegistry.ReadPackets(mkv).Select(p => p.Data.ToArray()), Is.EqualTo(_Packets()));
     });
-    _AssertUnsupported(back);
+    _AssertModeRefused(back);
   }
 
   [Test]
@@ -75,7 +78,7 @@ public sealed class MsudContainerTests {
       Assert.That(packets.Select(p => p.Data.ToArray()), Is.EqualTo(_Packets()));
       Assert.That(packets.Select(p => p.IsKeyFrame), Is.EqualTo(new[] { true, false }));
     });
-    _AssertUnsupported(back);
+    _AssertModeRefused(back);
   }
 
   /// <summary>
@@ -85,7 +88,7 @@ public sealed class MsudContainerTests {
   /// </summary>
   [Test]
   [Category("Conformance")]
-  public void GivenPublicMsudSample_WhenRead_ThenPacketsMatchFFmpegAndCodingIsRefused() {
+  public void GivenPublicMsudSample_WhenRead_ThenPacketsMatchFFmpegAndTheStreamIsDecodable() {
     var directory = Environment.GetEnvironmentVariable("MSUD_SAMPLES");
     var path = string.IsNullOrWhiteSpace(directory) ? null : Path.Combine(directory, "msud.avi");
     if (path == null || !File.Exists(path))
@@ -102,13 +105,12 @@ public sealed class MsudContainerTests {
       Assert.That(packets[0].Data.Length, Is.EqualTo(27865));
       Assert.That(packets.Select(static (p, i) => (p.IsKeyFrame, i)).Where(static t => t.IsKeyFrame).Select(static t => t.i), Is.EqualTo(new[] { 0, 85, 86 }));
     });
-    _AssertUnsupported(stream);
+    Assert.That(stream.CodecPrivateData.Span[40], Is.EqualTo(12), "the 4:2:0 mode");
+    Assert.That(VideoFormatRegistry.CreateDecoder(stream), Is.InstanceOf<FileFormat.Codecs.MsudVideoDecoder>());
   }
 
-  private static void _AssertUnsupported(MediaStreamInfo stream) {
-    Assert.That(VideoFormatRegistry.CanDecode(stream), Is.False);
-    Assert.That(VideoFormatRegistry.CanEncode(stream), Is.False);
-    Assert.That(Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.CreateDecoder(stream))!.Message, Does.Contain("MSUD"));
-    Assert.That(Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.CreateEncoder(stream))!.Message, Does.Contain("MSUD"));
+  private static void _AssertModeRefused(MediaStreamInfo stream) {
+    Assert.That(VideoFormatRegistry.CanDecode(stream), Is.True);
+    Assert.That(Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.CreateDecoder(stream))!.Message, Does.Contain("MSUD").And.Contain("mode"));
   }
 }

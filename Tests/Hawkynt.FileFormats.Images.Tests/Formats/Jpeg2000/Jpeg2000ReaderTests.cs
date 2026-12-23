@@ -120,4 +120,19 @@ public sealed class Jpeg2000ReaderTests {
 
     return Jpeg2000Writer.ToBytes(file);
   }
+
+  [Test]
+  [Category("Unit")]
+  public void FromBytes_CodestreamLargerThanImageHeader_ThrowsBeforeAllocating() {
+    var bytes = Jpeg2000Writer.ToBytes(new Jpeg2000File {
+      Width = 64, Height = 40, ComponentCount = 3, BitsPerComponent = 8, PixelData = new byte[64 * 40 * 3],
+    });
+    var siz = bytes.AsSpan().IndexOf(new byte[] { 0xFF, 0x4F, 0xFF, 0x51 });
+    Assert.That(siz, Is.GreaterThan(0));
+
+    // One flipped bit turns a 64-pixel width into 33 554 496: 1.3 gigapixels the image header denies.
+    bytes[siz + 8] ^= 0x02;
+
+    Assert.Throws<InvalidDataException>(() => Jpeg2000Reader.FromBytes(bytes));
+  }
 }

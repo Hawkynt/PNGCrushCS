@@ -35,6 +35,12 @@ internal sealed class H264SequenceParameterSet {
   internal int CropTop { get; private set; }
   internal int CropBottom { get; private set; }
 
+  /// <summary>
+  /// What the video usability information's video signal type says about the samples, or
+  /// <c>null</c> where the sequence states none (Annex E.2.1).
+  /// </summary>
+  internal FileFormat.Core.RawImageColorInfo? ColorInfo { get; private set; }
+
   internal int FrameHeightInMbs => (this.FrameMbsOnlyFlag ? 1 : 2) * this.PicHeightInMapUnits;
   internal int CodedWidth => this.PicWidthInMbs * 16;
   internal int CodedHeight => this.FrameHeightInMbs * 16;
@@ -127,9 +133,49 @@ internal sealed class H264SequenceParameterSet {
       sps.CropBottom = reader.ReadUnsignedExpGolomb();
     }
 
-    // VUI follows; it does not change reconstructed sample values.
+    // The VUI does not change reconstructed sample values; only its video signal type is read,
+    // because it says how those samples become RGB.
+    if (reader.BitsRemaining > 0 && reader.ReadBit() != 0)
+      sps.ColorInfo = _ReadVideoSignalType(ref reader);
+
     _RefuseImplausibleGeometry(sps);
     return sps;
+  }
+
+  /// <summary>
+  /// Reads the start of vui_parameters() (Annex E.1.1) up to the colour description. A VUI that
+  /// ends before it — or states no video signal type — leaves the colour unstated.
+  /// </summary>
+  private static FileFormat.Core.RawImageColorInfo? _ReadVideoSignalType(ref H264BitReader reader) {
+    if (reader.BitsRemaining < 3)
+      return null;
+    if (reader.ReadBit() != 0 && reader.ReadBits(8) == 255)
+      reader.Skip(32); // sar_width, sar_height
+
+    if (reader.BitsRemaining < 2)
+      return null;
+    if (reader.ReadBit() != 0)
+      reader.Skip(1); // overscan_appropriate_flag
+
+    if (reader.BitsRemaining < 5 || reader.ReadBit() == 0)
+      return null;
+
+    reader.Skip(3); // video_format
+    var fullRange = reader.ReadBit() != 0;
+
+    // Absent code points are 2, unspecified (Annex E.2.1); the range was read either way.
+    var primaries = 2;
+    var transfer = 2;
+    var matrix = 2;
+    if (reader.BitsRemaining >= 25 && reader.ReadBit() != 0) {
+      primaries = reader.ReadBits(8);
+      transfer = reader.ReadBits(8);
+      matrix = reader.ReadBits(8);
+    }
+
+    // H.264 sites 4:2:0 chroma at the left (co-sited horizontally) unless the VUI's
+    // chroma_loc_info says otherwise.
+    return FileFormat.Core.RawImageColorInfo.FromCodePoints(primaries, transfer, matrix, fullRange, FileFormat.Core.RawChromaLocation.Left);
   }
 
   /// <summary>Rejects profile tools that still require a different picture representation/process.</summary>

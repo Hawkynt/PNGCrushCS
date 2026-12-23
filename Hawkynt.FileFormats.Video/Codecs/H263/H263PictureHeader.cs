@@ -451,6 +451,10 @@ internal sealed class H263PictureHeader {
       HasWideEscapeLevel = version == 1,
       HasGroupLayer = false,
       AllowsVectorsOutsidePicture = true,
+      // Spark has no Annex F flag, yet Flash encoders code INTER4V macroblocks (flash_adpcm_testfiles
+      // and test.swf in FFmpeg's SWF corpus); FFmpeg's ituh263dec.c decodes them as plain 8x8
+      // prediction without overlapped compensation.
+      AllowsFourVectorsWithoutAdvancedPrediction = true,
       TemporalReference = temporalReference,
       PictureKind = isIntra ? H263PictureKind.Intra : H263PictureKind.Predicted,
       RoundingType = 0,

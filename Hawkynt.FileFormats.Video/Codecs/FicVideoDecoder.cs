@@ -51,10 +51,9 @@ namespace FileFormat.Codecs;
 /// size runs behind its offset. A slice whose coded data runs out mid-picture is not a refusal — the slice
 /// stops and the picture goes out with its remaining blocks standing, as FFmpeg's does.
 /// <para/>
-/// <b>What is not here.</b> An encoder. FFmpeg has none for the format, and inverting this transform means
-/// undoing fixed-point multiplications whose products wrap and truncate by design, with nothing outside
-/// this package to check a forward one against; the issue carries the writer as optional and names this
-/// reason.
+/// <b>The writer.</b> <see cref="FicVideoEncoder"/> writes the simplest legal variant of the packet and
+/// shares this decoder's tables and its fixed-point transform, so the picture it keeps as its reference
+/// is the one this decoder and FFmpeg's rebuild.
 /// </remarks>
 public sealed class FicVideoDecoder : IVideoCodecDecoder<FicVideoDecoder> {
 
@@ -63,7 +62,7 @@ public sealed class FicVideoDecoder : IVideoCodecDecoder<FicVideoDecoder> {
 
   // FFmpeg's two quantisation matrices and the zigzag the coefficients are scattered through, copied
   // exactly — a table worked out for oneself is simply a wrong table.
-  private static readonly int[] _HighQualityMatrix = [
+  internal static readonly int[] HighQualityMatrix = [
     1, 2, 2, 2, 3, 3, 3, 4,
     2, 2, 2, 3, 3, 3, 4, 4,
     2, 2, 3, 3, 3, 4, 4, 4,
@@ -74,7 +73,7 @@ public sealed class FicVideoDecoder : IVideoCodecDecoder<FicVideoDecoder> {
     3, 3, 4, 4, 5, 7, 7, 7,
   ];
 
-  private static readonly int[] _LowQualityMatrix = [
+  internal static readonly int[] LowQualityMatrix = [
     1,  5,  6,  7,  8,  9,  9, 11,
     5,  5,  7,  8,  9,  9, 11, 12,
     6,  7,  8,  9,  9, 11, 11, 12,
@@ -85,7 +84,7 @@ public sealed class FicVideoDecoder : IVideoCodecDecoder<FicVideoDecoder> {
     9,  9, 11, 12, 15, 18, 23, 27,
   ];
 
-  private static readonly int[] _Zigzag = [
+  internal static readonly int[] Zigzag = [
     0,  1,  8, 16,  9,  2,  3, 10,
     17, 24, 32, 25, 18, 11,  4,  5,
     12, 19, 26, 33, 40, 48, 41, 34,
@@ -209,7 +208,7 @@ public sealed class FicVideoDecoder : IVideoCodecDecoder<FicVideoDecoder> {
 
     // High or low quality matrix. The magic's absence is a warning in FFmpeg and nothing here; the
     // decoder reads on, as FFmpeg's does.
-    var qmat = data[23] != 0 ? _HighQualityMatrix : _LowQualityMatrix;
+    var qmat = data[23] != 0 ? HighQualityMatrix : LowQualityMatrix;
 
     var tsize = (data[24] << 16) | (data[25] << 8) | data[26];
     if (tsize > data.Length - _HeaderSize)
@@ -329,11 +328,11 @@ public sealed class FicVideoDecoder : IVideoCodecDecoder<FicVideoDecoder> {
       var v = reader.SeGolomb();
       if (v < -2048 || v > 2048)
         throw new SliceStop();
-      var zi = _Zigzag[i];
+      var zi = Zigzag[i];
       this._block[zi] = unchecked((short)(v * qmat[zi]));
     }
 
-    _IdctPut(plane, at, stride, this._block);
+    IdctPut(plane, at, stride, this._block);
   }
 
   /// <summary>
@@ -342,7 +341,7 @@ public sealed class FicVideoDecoder : IVideoCodecDecoder<FicVideoDecoder> {
   /// every landing truncates to a signed short, exactly as the format's does; the order and the constants
   /// are the format's.
   /// </summary>
-  private static void _IdctPut(byte[] plane, int at, int stride, int[] block) {
+  internal static void IdctPut(byte[] plane, int at, int stride, int[] block) {
     unchecked {
       // Pass one, the eight columns — the first with the rounding the format's own puts there, the rest
       // with the plain one; pass two, the eight rows.

@@ -9,6 +9,7 @@ using System.Xml;
 using System.Xml.Linq;
 using FileFormat.Core;
 using FileFormat.Flv;
+using FileFormat.Mp4;
 using Hawkynt.FileFormats.Video;
 using static Hawkynt.FileFormats.Video.ContainerWriterTools;
 
@@ -22,10 +23,27 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
   private sealed record _FragmentLocation(double Seconds, int Offset, bool AudioOnly = false);
   private readonly record struct _GlobalAccess(double Seconds, uint Segment, uint Fragment, ulong AfraOffset, ulong SampleOffset);
   private readonly record struct _MediaRange(int AfraOffset, int PayloadOffset, int Length, int OutputOffset);
-  private sealed record _Rendition(FlvContainer Flv, IReadOnlyList<_FragmentLocation> Fragments, TimeSpan? Duration);
+  private sealed record _Rendition(FlvContainer? Flv, IReadOnlyList<_FragmentLocation> Fragments, TimeSpan? Duration, Mp4Container? Mp4 = null) {
+    internal IReadOnlyList<MediaStreamInfo> Streams => this.Flv is { } flv ? FlvContainer.Streams(flv) : Mp4Container.Streams(this.Mp4!);
+    internal VideoMetadata Metadata => this.Flv is { } flv ? FlvContainer.Metadata(flv) : Mp4Container.Metadata(this.Mp4!);
+    internal IEnumerable<CodedPacket> Packets() => this.Flv is { } flv ? FlvContainer.ReadPackets(flv) : Mp4Container.ReadPackets(this.Mp4!);
+  }
+
+  /// <summary>Per-call reading context: the optional content key and the live-session state.</summary>
+  internal sealed class _Context {
+    internal byte[]? Key;
+    internal HdsLiveSession? Live;
+  }
+
   private readonly Lazy<(MediaStreamInfo[] Streams, List<_Rendition> Renditions, VideoMetadata Metadata)> _opened;
 
-  private HdsContainer(byte[] data, string? location) => this._opened = new(() => _Open(data, location));
+  private HdsContainer(byte[] data, string? location, _Context? context = null)
+    => this._opened = new(() => _Open(data, location, context ?? new()));
+
+  internal static HdsContainer _ForLive(byte[] data, string location, HdsLiveSession live) => new(data, location, new() { Live = live });
+
+  /// <summary>Whether the presentation turned out to contain any media for a live poll.</summary>
+  internal bool _HasMedia => this._opened.Value.Renditions.Count != 0;
 
   public static string PrimaryExtension => ".f4m";
   public static string[] FileExtensions => [".f4m", ".f4f"];
@@ -66,6 +84,26 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
     return new(File.ReadAllBytes(file.FullName), ManifestResources.BaseOf(file));
   }
 
+  /// <summary>
+  /// Opens an Adobe Access protected presentation with its AES-128 content key. Filtered FLV tags
+  /// (Adobe FLV 10.1 Annex F, filters <c>Encryption</c> and <c>SE</c>) are decrypted while the
+  /// fragments are read; obtaining the key from a Flash Access licence server is the caller's matter.
+  /// </summary>
+  public static HdsContainer FromFile(FileInfo file, ReadOnlySpan<byte> contentKey) {
+    ArgumentNullException.ThrowIfNull(file);
+    return new(File.ReadAllBytes(file.FullName), ManifestResources.BaseOf(file), new() { Key = _CheckKey(contentKey) });
+  }
+
+  /// <summary>Opens a protected standalone F4F fragment or self-contained manifest with its AES-128 content key.</summary>
+  public static HdsContainer FromBytes(byte[] data, ReadOnlySpan<byte> contentKey) {
+    ArgumentNullException.ThrowIfNull(data);
+    return new(data, null, new() { Key = _CheckKey(contentKey) });
+  }
+
+  private static byte[] _CheckKey(ReadOnlySpan<byte> key) => key.Length == HdsEncryption.KEY_LENGTH
+    ? key.ToArray()
+    : throw new ArgumentException("An Adobe Access content key is 16 bytes (AES-128).", nameof(key));
+
   public static byte[] ReadSelfContained(FileInfo file) {
     ArgumentNullException.ThrowIfNull(file);
     var bytes = File.ReadAllBytes(file.FullName);
@@ -98,15 +136,36 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
     var parts = new List<(int FirstStream, IReadOnlyList<MediaStreamInfo> Streams, Func<IEnumerable<CodedPacket>> Packets)>();
     var first = 0;
     foreach (var rendition in container._opened.Value.Renditions) {
-      var streams = FlvContainer.Streams(rendition.Flv);
-      parts.Add((first, streams, () => seconds is { } time ? _Seek(rendition, time) : FlvContainer.ReadPackets(rendition.Flv)));
+      var streams = rendition.Streams;
+      parts.Add((first, streams, () => seconds is { } time ? _Seek(rendition, time) : rendition.Packets()));
       first += streams.Count;
     }
     return StreamingMedia.Interleave(parts);
   }
 
   private static IEnumerable<CodedPacket> _Seek(_Rendition rendition, double seconds) {
-    var flv = rendition.Flv;
+    if (rendition.Flv is not { } flv)
+      return _SeekWhole(rendition, seconds);
+    return _SeekFlv(rendition, flv, seconds);
+  }
+
+  /// <summary>Seek in a progressive whole-file rendition: start at the last video key frame not after the target.</summary>
+  private static IEnumerable<CodedPacket> _SeekWhole(_Rendition rendition, double seconds) {
+    var streams = rendition.Streams;
+    var packets = rendition.Packets().ToArray();
+    var hasVideo = streams.Any(s => s.Kind == MediaStreamKind.Video);
+    var start = 0;
+    for (var i = 0; i < packets.Length; ++i) {
+      var packet = packets[i];
+      if (StreamingMedia._Seconds(packet, streams) > seconds)
+        break;
+      if (!hasVideo || packet.IsKeyFrame && streams[packet.StreamIndex].Kind == MediaStreamKind.Video)
+        start = i;
+    }
+    return packets.Skip(start);
+  }
+
+  private static IEnumerable<CodedPacket> _SeekFlv(_Rendition rendition, FlvContainer flv, double seconds) {
     var streams = FlvContainer.Streams(flv);
     var hasVideo = streams.Any(s => s.Kind == MediaStreamKind.Video);
     IReadOnlyList<_FragmentLocation> locations = hasVideo
@@ -158,21 +217,31 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
   public static byte[] ReconstructFlv(ReadOnlySpan<byte> fragment) {
     using var output = new MemoryStream();
     _Header(output);
-    _AppendFragment(output, fragment);
+    _AppendFragment(output, fragment, null);
     return _FinishFlv(output);
   }
 
-  private static (MediaStreamInfo[], List<_Rendition>, VideoMetadata) _Open(byte[] bytes, string? location) {
+  /// <summary>Reconstruct an ordinary, unfiltered FLV from protected F4F boxes with their AES-128 content key.</summary>
+  public static byte[] ReconstructFlv(ReadOnlySpan<byte> fragment, ReadOnlySpan<byte> contentKey) {
+    using var output = new MemoryStream();
+    _Header(output);
+    _AppendFragment(output, fragment, _CheckKey(contentKey));
+    return _FinishFlv(output);
+  }
+
+  private static (MediaStreamInfo[], List<_Rendition>, VideoMetadata) _Open(byte[] bytes, string? location, _Context context) {
     var renditions = new List<_Rendition>();
-    if (_IsXml(bytes))
-      _OpenManifest(bytes, location, 0, renditions);
-    else {
+    if (_IsXml(bytes)) {
+      _OpenManifest(bytes, location, 0, renditions, context);
+      if (context.Live != null && renditions.Count == 0)
+        return ([], renditions, new());
+    } else {
       using var output = new MemoryStream();
       _Header(output);
       var locations = new List<_FragmentLocation> { new(0, 9) };
       var ranges = new List<_MediaRange>();
       var global = new List<_GlobalAccess>();
-      _AppendFragment(output, bytes, locations, ranges, global);
+      _AppendFragment(output, bytes, context.Key, locations, ranges, global);
       var flv = _FinishFlv(output);
       _ResolveGlobal(flv, global, locations, ranges, null);
       renditions.Add(new(FlvReader.FromHdsBytes(flv), locations, null));
@@ -180,12 +249,12 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
 
     var streams = new List<MediaStreamInfo>();
     foreach (var rendition in renditions)
-      foreach (var stream in FlvContainer.Streams(rendition.Flv))
+      foreach (var stream in rendition.Streams)
         streams.Add(StreamingMedia.Reindex(stream, streams.Count));
 
     if (streams.Count == 0)
       throw new InvalidDataException("HDS presentation contains no audio, video or data streams.");
-    var first = FlvContainer.Metadata(renditions[0].Flv);
+    var first = renditions[0].Metadata;
     var metadata = new VideoMetadata {
       Title = first.Title,
       Artist = first.Artist,
@@ -194,7 +263,7 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
       CreationTime = first.CreationTime,
       TextEntries = first.TextEntries,
       CoverArt = first.CoverArt,
-      Duration = renditions.Select(r => r.Duration ?? FlvContainer.Metadata(r.Flv).Duration).Max(),
+      Duration = renditions.Select(r => r.Duration ?? r.Metadata.Duration).Max(),
       Streams = streams.Select(s => new MediaStreamMetadata(s.Index, s.Kind, s.Codec, s.Language, s.Name)).ToArray(),
     };
     return ([.. streams], renditions, metadata);
@@ -245,16 +314,15 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
     }
   }
 
-  private static void _OpenManifest(byte[] data, string? location, int depth, List<_Rendition> renditions) {
+  private static void _OpenManifest(byte[] data, string? location, int depth, List<_Rendition> renditions, _Context context) {
     if (depth >= 8)
       throw new InvalidDataException("F4M nested manifest depth exceeded.");
     var root = _Manifest(data);
     var ns = root.Name.Namespace;
     var basis = _Base(root, location);
-    if (root.Descendants().Any(e => e.Name.Namespace == ns && e.Name.LocalName.StartsWith("drm", StringComparison.OrdinalIgnoreCase)))
-      throw new NotSupportedException("F4M DRM-protected presentation.");
-    if ((string?)root.Element(ns + "deliveryType") is "progressive")
-      throw new NotSupportedException("F4M progressive delivery is not HDS.");
+    if (context.Key == null && root.Descendants().Any(e => e.Name.Namespace == ns && e.Name.LocalName.StartsWith("drm", StringComparison.OrdinalIgnoreCase)))
+      throw new NotSupportedException("F4M DRM-protected presentation; open it with its Adobe Access content key.");
+    var progressive = (string?)root.Element(ns + "deliveryType") is "progressive";
 
     var media = root.Descendants(ns + "media").ToArray();
     if (media.Length == 0 || media.Length > 1024 || renditions.Count + media.Length > 1024)
@@ -263,23 +331,34 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
     foreach (var item in media) {
       if ((string?)item.Attribute("href") is { } href) {
         var reference = ManifestResources.Resolve(href, basis);
-        _OpenManifest(ManifestResources.Fetch(reference), reference, depth + 1, renditions);
+        _OpenManifest(ManifestResources.Fetch(reference), reference, depth + 1, renditions, context);
         continue;
       }
 
       var url = (string?)item.Attribute("url") ?? throw new InvalidDataException("F4M media has no URL.");
+      if (progressive) {
+        // F4M 3.0 §11.7: progressive media names a whole FLV, F4V or MP4 file, not a fragment prefix.
+        renditions.Add(_OpenProgressive(ManifestResources.Fetch(ManifestResources.Resolve(url, basis)), root, ns));
+        continue;
+      }
+
       var id = (string?)item.Attribute("bootstrapInfoId");
       var matches = bootstraps.Where(b => (string?)b.Attribute("id") == id).ToArray();
       if (matches.Length != 1)
         throw new InvalidDataException("F4M media has no unique matching bootstrap.");
       var bootstrap = matches[0];
-      if ((string?)bootstrap.Attribute("profile") is { } profile && profile != "named")
-        throw new NotSupportedException($"F4M bootstrap profile '{profile}'.");
+      // F4M 3.0 §11.4 leaves the profile string open. OSMF requires the attribute but never reads its
+      // value, and yt-dlp ignores it; the abst Profile bits are what the reader acts on.
       var bootstrapBytes = (string?)bootstrap.Attribute("url") is { } bootstrapUrl
         ? ManifestResources.Fetch(ManifestResources.Resolve(bootstrapUrl, basis))
         : _Base64(bootstrap.Value, "bootstrapInfo");
-      var table = HdsBootstrap.ForMedia(bootstrapBytes, url);
+      var table = HdsBootstrap.ForMedia(bootstrapBytes, url, allowDrm: context.Key != null);
       var prefix = ManifestResources.Resolve(url, basis);
+      IEnumerable<HdsFragment> wanted = table.Fragments;
+      if (context.Live is { } live) {
+        table = live._Accept(prefix, table);
+        wanted = live._Pending(prefix, table);
+      }
 
       using var output = new MemoryStream();
       _Header(output);
@@ -288,21 +367,51 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
       var locations = new List<_FragmentLocation>(table.Fragments.Count);
       var ranges = new Dictionary<(uint Segment, uint Fragment), List<_MediaRange>>();
       var global = new List<_GlobalAccess>();
-      foreach (var fragment in table.Fragments) {
-        // FLV's scanner starts at the preceding PreviousTagSize, not at the tag header.
-        locations.Add(new((double)fragment.Timestamp / table.TimeScale, checked((int)output.Position - 4)));
-        var suffix = FormattableString.Invariant($"Seg{fragment.Segment}-Frag{fragment.Number}");
+      var segments = new Dictionary<uint, (byte[] Bytes, List<(int Offset, int Length)> Fragments)?>();
+      var ordinals = _SegmentOrdinals(table.Fragments);
+      var loaded = 0;
+      foreach (var fragment in wanted) {
         var uri = new Uri(prefix);
         if (!uri.IsFile)
           throw new NotSupportedException($"HDS media uses {uri.Scheme}: resources; download the presentation first.");
         var mediaPath = uri.GetLeftPart(UriPartial.Path);
         if (table.QualityModifier is { Length: > 0 } quality && !Uri.UnescapeDataString(mediaPath).EndsWith(quality, StringComparison.Ordinal))
           mediaPath += string.Join("/", quality.Split('/').Select(Uri.EscapeDataString));
-        var named = new Uri(mediaPath + suffix + uri.Query).AbsoluteUri;
+        var named = new Uri(mediaPath + FormattableString.Invariant($"Seg{fragment.Segment}-Frag{fragment.Number}") + uri.Query).AbsoluteUri;
+        byte[] bytes;
+        if (_Exists(named))
+          bytes = ManifestResources.Fetch(named);
+        else {
+          // A packager writes whole segments (<name>Seg<N>.f4f, Adobe FLV 10.1 Annex C.2) that a
+          // server cuts into named fragments with its .f4x index. Locally a box scan of the segment
+          // finds the same fragments in order, so the index is not needed.
+          if (!segments.TryGetValue(fragment.Segment, out var segment)) {
+            var segmentUri = new Uri(mediaPath + FormattableString.Invariant($"Seg{fragment.Segment}.f4f") + uri.Query).AbsoluteUri;
+            segment = _Exists(segmentUri) ? _ReadSegment(ManifestResources.Fetch(segmentUri)) : null;
+            segments.Add(fragment.Segment, segment);
+          }
+          var ordinal = ordinals[(fragment.Segment, fragment.Number)];
+          if (segment is not { } found || ordinal >= found.Fragments.Count) {
+            if (context.Live is { } missing) {
+              // The live window moved on between reading the bootstrap and fetching the fragment.
+              missing._Missed(prefix, fragment);
+              continue;
+            }
+            throw new FileNotFoundException($"HDS fragment Seg{fragment.Segment}-Frag{fragment.Number} is neither a named resource nor in a segment file.", Uri.UnescapeDataString(new Uri(named).AbsolutePath));
+          }
+          var (offset, length) = found.Fragments[ordinal];
+          bytes = found.Bytes.AsSpan(offset, length).ToArray();
+        }
+        // FLV's scanner starts at the preceding PreviousTagSize, not at the tag header.
+        locations.Add(new((double)fragment.Timestamp / table.TimeScale, checked((int)output.Position - 4)));
         var mediaRanges = new List<_MediaRange>();
-        _AppendFragment(output, ManifestResources.Fetch(named), locations, mediaRanges, global);
+        _AppendFragment(output, bytes, context.Key, locations, mediaRanges, global);
         ranges.Add((fragment.Segment, fragment.Number), mediaRanges);
+        context.Live?._Delivered(prefix, fragment);
+        ++loaded;
       }
+      if (context.Live != null && loaded == 0)
+        continue;
       var flv = _FinishFlv(output);
       _ResolveGlobal(flv, global, locations, null, ranges);
       var last = table.Fragments[^1];
@@ -314,6 +423,88 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
         ? TimeSpan.FromSeconds(durationSeconds) : (TimeSpan?)null;
       renditions.Add(new(FlvReader.FromHdsBytes(flv), locations, duration));
     }
+  }
+
+  private static bool _Exists(string reference) {
+    var uri = new Uri(reference);
+    return !uri.IsFile || File.Exists(uri.LocalPath);
+  }
+
+  /// <summary>Position of each fragment among the fragments of its own segment, in bootstrap order.</summary>
+  private static Dictionary<(uint Segment, uint Fragment), int> _SegmentOrdinals(IReadOnlyList<HdsFragment> fragments) {
+    var result = new Dictionary<(uint, uint), int>(fragments.Count);
+    var counts = new Dictionary<uint, int>();
+    foreach (var fragment in fragments) {
+      counts.TryGetValue(fragment.Segment, out var count);
+      result[(fragment.Segment, fragment.Number)] = count;
+      counts[fragment.Segment] = count + 1;
+    }
+    return result;
+  }
+
+  /// <summary>
+  /// Splits an HTTP streaming segment (Adobe FLV 10.1 Annex C.2) into its fragments (C.3).
+  /// </summary>
+  /// <remarks>
+  /// A segment is <c>ftyp</c>, optional <c>afra</c>/<c>abst</c>, <c>moov</c>, <c>rtmp</c> and an optional
+  /// segment-level <c>mdat</c>, then fragments of <c>afra</c>, <c>abst</c>, <c>moof</c> and <c>mdat</c>
+  /// with <c>afra</c> first. In a segment with a <c>moov</c> a fragment must have its <c>moof</c>, which
+  /// separates fragments from the segment-level <c>mdat</c>; without one, every <c>mdat</c> closes a
+  /// fragment, as in a concatenation of FFmpeg's mdat-only fragments.
+  /// </remarks>
+  internal static (byte[] Bytes, List<(int Offset, int Length)> Fragments) _ReadSegment(byte[] data) {
+    var boxes = new List<(string Type, int Offset, int End)>();
+    var cursor = new HdsCursor(data);
+    while (cursor.Remaining != 0) {
+      var offset = data.Length - cursor.Remaining;
+      var box = cursor.Box();
+      boxes.Add((box.Type, offset, data.Length - cursor.Remaining));
+    }
+    var segment = boxes.Any(static b => b.Type == "moov");
+    var fragments = new List<(int, int)>();
+    var start = -1;
+    var hasMovieFragment = false;
+    var afterMovie = !segment;
+    foreach (var (type, offset, end) in boxes) {
+      if (!afterMovie) {
+        afterMovie = type == "moov";
+        continue;
+      }
+      switch (type) {
+        case "afra":
+          start = offset;
+          hasMovieFragment = false;
+          break;
+        case "abst" or "moof":
+          if (start < 0)
+            start = offset;
+          hasMovieFragment |= type == "moof";
+          break;
+        case "mdat":
+          if (!segment || hasMovieFragment)
+            fragments.Add((start < 0 ? offset : start, end - (start < 0 ? offset : start)));
+          start = -1;
+          hasMovieFragment = false;
+          break;
+      }
+    }
+    if (fragments.Count == 0)
+      throw new InvalidDataException("HDS segment file contains no fragments.");
+    return (data, fragments);
+  }
+
+  private static _Rendition _OpenProgressive(byte[] bytes, XElement root, XNamespace ns) {
+    TimeSpan? duration = null;
+    if (double.TryParse((string?)root.Element(ns + "duration"), NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds)
+        && double.IsFinite(seconds) && seconds > 0 && seconds < TimeSpan.MaxValue.TotalSeconds)
+      duration = TimeSpan.FromSeconds(seconds);
+    if (bytes.AsSpan().StartsWith("FLV"u8)) {
+      var flv = FlvReader.FromHdsBytes(bytes);
+      return new(flv, [new(0, flv.FirstTagOffset)], duration);
+    }
+    if (Mp4Container.MatchesSignature(bytes) == true)
+      return new(null, [], duration, Mp4Container.FromBytes(bytes));
+    throw new NotSupportedException("F4M progressive media is neither FLV nor F4V/MP4.");
   }
 
   private static void _Header(Stream output) => output.Write("FLV\x01\x05\0\0\0\x09\0\0\0\0"u8);
@@ -341,7 +532,7 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
     WriteUInt32BigEndian(output, (uint)metadata.Length + 11);
   }
 
-  private static void _AppendFragment(Stream output, ReadOnlySpan<byte> data, List<_FragmentLocation>? locations = null,
+  private static void _AppendFragment(Stream output, ReadOnlySpan<byte> data, byte[]? key, List<_FragmentLocation>? locations = null,
     List<_MediaRange>? ranges = null, List<_GlobalAccess>? global = null) {
     var cursor = new HdsCursor(data);
     var access = new List<(double Seconds, ulong Offset)>();
@@ -352,6 +543,14 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
       var box = cursor.Box();
       switch (box.Type) {
         case "mdat":
+          if (key != null && _HasFilteredTags(box.Data)) {
+            // Decryption changes tag lengths, so AFRA byte offsets no longer address the output;
+            // seeking falls back to the bootstrap timeline and the key-frame walk.
+            output.Write(_Decrypt(box.Data, key));
+            access.Clear();
+            found = true;
+            break;
+          }
           _ValidateTags(box.Data);
           var payloadOffset = data.Length - cursor.Remaining - box.Data.Length;
           if (locations != null && access.Count != 0)
@@ -389,14 +588,14 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
       throw new InvalidDataException("F4F fragment has no mdat.");
   }
 
-  internal static int _TagLength(ReadOnlySpan<byte> data) {
+  internal static int _TagLength(ReadOnlySpan<byte> data, bool allowFiltered = false) {
     if (data.Length < 15)
       throw new InvalidDataException("Truncated F4F FLV tag.");
     var size = (data[1] << 16) | (data[2] << 8) | data[3];
     if (size > data.Length - 15 || BinaryPrimitives.ReadUInt32BigEndian(data.Slice(11 + size, 4)) != size + 11)
       throw new InvalidDataException("F4F FLV tag length or PreviousTagSize is invalid.");
-    if ((data[0] & 0x20) != 0)
-      throw new NotSupportedException("F4F filtered/encrypted FLV tag.");
+    if ((data[0] & 0x20) != 0 && !allowFiltered)
+      throw new NotSupportedException("F4F encrypted (filtered) FLV tag; open the presentation with its Adobe Access content key.");
     if ((data[0] & 31) is not (8 or 9 or 18))
       throw new NotSupportedException($"F4F FLV tag type {data[0] & 31}.");
     return size + 15;
@@ -433,6 +632,27 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
   private static void _ValidateTags(ReadOnlySpan<byte> data) {
     while (!data.IsEmpty)
       data = data[_TagLength(data)..];
+  }
+
+  private static bool _HasFilteredTags(ReadOnlySpan<byte> data) {
+    var filtered = false;
+    while (!data.IsEmpty) {
+      var length = _TagLength(data, allowFiltered: true);
+      filtered |= (data[0] & 0x20) != 0;
+      data = data[length..];
+    }
+    return filtered;
+  }
+
+  private static byte[] _Decrypt(ReadOnlySpan<byte> data, byte[] key) {
+    using var output = new MemoryStream(data.Length);
+    while (!data.IsEmpty) {
+      var length = _TagLength(data, allowFiltered: true);
+      var tag = data[..length];
+      output.Write((tag[0] & 0x20) != 0 ? HdsEncryption.DecryptTag(tag, key) : tag);
+      data = data[length..];
+    }
+    return output.ToArray();
   }
 
   private static void _ReadAfra(ReadOnlySpan<byte> data, int boxOffset, int fragmentLength,
