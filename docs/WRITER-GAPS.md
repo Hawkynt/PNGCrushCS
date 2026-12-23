@@ -40,13 +40,15 @@ where decoder and encoder names differ.
 | Highlander FMV Video | Infocom/Activision PMV |
 | Interspective animation | |
 
-## Demuxers without muxers (41)
+## Demuxers without muxers (42)
 
-`AlienVirusAni`, `Arriraw`, `Avx`, `Braw`, `Cfast`, `Cfdf`, `Cfo`, `CreativeCmv`,
+The compiled registry on `cdc39bbd` with the Stargunner writer has 200 demuxers.
+
+`AlienVirusAni`, `Arriraw`, `Avx`, `Braw`, `Cfast`, `Cfdf`, `Cfo`, `Clpi`, `CreativeCmv`,
 `Crm`, `Dhav`, `DkAnimation`, `Egg`, `Emblaze`, `Eva`, `Gng15`, `GngAni`, `Hvqm`,
 `Hxvs`, `Ifv`, `IkarionMvi`, `Imv`, `Ingenient`, `Iv8`, `Ksv`, `Kux`, `Lfd`,
-`Lmlm4`, `LuoDat`, `Lvf`, `MagicLanternDiff`, `MgsVp3`, `MsnwcTcp`, `Mvr`, `Mxg`,
-`OriginFlic`, `R3d`, `Rt4`, `Sma`, `Stargunner`, `Ty`, `Vid1`.
+`Lmlm4`, `LuoDat`, `Lvf`, `MagicLanternDiff`, `MgsVp3`, `Mpls`, `MsnwcTcp`, `Mvr`, `Mxg`,
+`OriginFlic`, `R3d`, `Rt4`, `Sma`, `Ty`, `Vid1`.
 
 ## Writer oracle checks
 
@@ -77,6 +79,11 @@ where decoder and encoder names differ.
   92 real cell banks serialize byte for byte. NitroPaint renders authored
   4-bit and 8-bit sets to the expected pixels.
   [NCER specification](../Hawkynt.FileFormats.Images/Formats/Nitro2D/SPEC.md).
+- **Stargunner.** The writer muxes indexed FLC and RGB555 FLX as PGBP and can pack
+  an existing AF12 file byte for byte. Camoto recovered all four original freeware
+  cutscenes after repacking. NihAV read newly muxed indexed pictures and FFmpeg
+  recovered the authored RGB555 words.
+  [PGBP specification](../Hawkynt.FileFormats.Video/game-flic-variants.md#stargunner-packed-flc-pgbp).
 - **Source 2 textures.** Valve's Workshop Tools can compile `.vtex` source to
   `.vtex_c` with chosen compression. The compiler provides a path to actual
   engine-compatible output when the source texture and resource settings are

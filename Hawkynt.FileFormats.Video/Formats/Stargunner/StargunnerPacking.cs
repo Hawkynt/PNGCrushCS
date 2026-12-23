@@ -11,6 +11,167 @@ internal static class StargunnerPacking {
   private const int _MAX_PACKED_BLOCK = _BLOCK_SIZE + 256;
   private const int _MAX_EXPANDED_SIZE = 256 * 1024 * 1024;
 
+  // Keep the emitted dictionaries within the 32-entry stack of existing expanders.
+  private const int _MAX_PAIR_DEPTH = 24;
+  private static ReadOnlySpan<byte> _IdentityDictionary => [0xFF, 0x80, 0xFE];
+
+  internal static byte[] Pack(ReadOnlySpan<byte> flic) {
+    if (flic.Length is < 128 or > _MAX_EXPANDED_SIZE || !_IsFlicHeader(flic))
+      throw new InvalidDataException("Stargunner PGBP needs an Autodesk FLC file between 128 bytes and 256 MiB.");
+
+    using var output = new MemoryStream();
+    using var writer = new BinaryWriter(output);
+    writer.Write("PGBP"u8);
+    writer.Write((uint)flic.Length);
+    Span<byte> block = stackalloc byte[_MAX_PACKED_BLOCK];
+    Span<byte> split = stackalloc byte[_MAX_PACKED_BLOCK];
+    var counts = new ushort[65536];
+    var pairEnds = new ushort[counts.Length];
+    for (var offset = 0; offset < flic.Length; offset += _BLOCK_SIZE) {
+      var source = flic.Slice(offset, Math.Min(_BLOCK_SIZE, flic.Length - offset));
+      var length = _PackGroup(source, block, counts, pairEnds);
+      if (length == source.Length + 5 && source.Length > _BLOCK_SIZE / 2) {
+        var middle = source.Length / 2;
+        var first = _PackGroup(source[..middle], split, counts, pairEnds);
+        var second = _PackGroup(source[middle..], split[first..], counts, pairEnds);
+        var splitLength = first + second;
+        if (splitLength < length) {
+          split[..splitLength].CopyTo(block);
+          length = splitLength;
+        }
+      }
+
+      writer.Write((ushort)length);
+      writer.Write(block[..length]);
+    }
+
+    return output.ToArray();
+  }
+
+  private static int _PackGroup(
+    ReadOnlySpan<byte> source, Span<byte> output, Span<ushort> counts, Span<ushort> pairEnds) {
+    Span<byte> tokens = stackalloc byte[_BLOCK_SIZE];
+    source.CopyTo(tokens);
+    var count = source.Length;
+    Span<bool> present = stackalloc bool[256];
+    present.Clear();
+    foreach (var token in source)
+      present[token] = true;
+
+    Span<byte> depth = stackalloc byte[256];
+    depth.Clear();
+    Span<ushort> pairs = stackalloc ushort[256];
+    for (var symbol = 255; symbol >= 0; --symbol) {
+      if (present[symbol])
+        continue;
+
+      if (!_FindPair(tokens[..count], depth, counts, pairEnds, out var pair))
+        break;
+
+      pairs[symbol] = pair;
+      depth[symbol] = (byte)(1 + Math.Max(depth[pair >> 8], depth[pair & 255]));
+      count = _Substitute(tokens[..count], pair, (byte)symbol);
+    }
+
+    Span<byte> dictionary = stackalloc byte[3 * 256];
+    var dictionaryLength = _WriteDictionary(dictionary, depth, pairs);
+    if (dictionaryLength + count >= _IdentityDictionary.Length + source.Length) {
+      _IdentityDictionary.CopyTo(output);
+      dictionaryLength = _IdentityDictionary.Length;
+      source.CopyTo(output[(dictionaryLength + 2)..]);
+      count = source.Length;
+    } else {
+      dictionary[..dictionaryLength].CopyTo(output);
+      tokens[..count].CopyTo(output[(dictionaryLength + 2)..]);
+    }
+
+    BinaryPrimitives.WriteUInt16LittleEndian(output[dictionaryLength..], (ushort)count);
+    return dictionaryLength + 2 + count;
+  }
+
+  private static bool _FindPair(
+    ReadOnlySpan<byte> tokens, ReadOnlySpan<byte> depth, Span<ushort> counts, Span<ushort> pairEnds,
+    out ushort bestPair) {
+    Span<ushort> seen = stackalloc ushort[_BLOCK_SIZE];
+    var seenCount = 0;
+    bestPair = 0;
+    var bestCount = 0;
+    for (var i = 0; i + 1 < tokens.Length; ++i) {
+      var first = tokens[i];
+      var second = tokens[i + 1];
+      if (depth[first] >= _MAX_PAIR_DEPTH || depth[second] >= _MAX_PAIR_DEPTH)
+        continue;
+
+      var pair = (ushort)(first << 8 | second);
+      var count = counts[pair];
+      if (count == 0) {
+        seen[seenCount++] = pair;
+      } else if (pairEnds[pair] == i) {
+        continue;
+      }
+
+      pairEnds[pair] = (ushort)(i + 1);
+      counts[pair] = ++count;
+      if (count > bestCount || count == bestCount && pair < bestPair) {
+        bestCount = count;
+        bestPair = pair;
+      }
+    }
+
+    foreach (var pair in seen[..seenCount])
+      counts[pair] = 0;
+
+    return bestCount >= 4;
+  }
+
+  private static int _Substitute(Span<byte> tokens, ushort pair, byte symbol) {
+    var first = pair >> 8;
+    var second = pair & 255;
+    var written = 0;
+    for (var i = 0; i < tokens.Length; ++i)
+      if (tokens[i] == first && i + 1 < tokens.Length && tokens[i + 1] == second) {
+        tokens[written++] = symbol;
+        ++i;
+      } else {
+        tokens[written++] = tokens[i];
+      }
+
+    return written;
+  }
+
+  private static int _WriteDictionary(Span<byte> output, ReadOnlySpan<byte> depth, ReadOnlySpan<ushort> pairs) {
+    var position = 0;
+    var entry = 0;
+    while (entry < depth.Length) {
+      var run = 1;
+      var identity = depth[entry] == 0;
+      while (run < 128 && entry + run < depth.Length && (depth[entry + run] == 0) == identity)
+        ++run;
+
+      if (identity) {
+        output[position++] = (byte)(127 + run);
+        entry += run;
+        if (entry == depth.Length)
+          break;
+
+        run = 1;
+      } else {
+        output[position++] = (byte)(run - 1);
+      }
+
+      for (var end = entry + run; entry < end; ++entry) {
+        if (depth[entry] == 0) {
+          output[position++] = (byte)entry;
+        } else {
+          output[position++] = (byte)(pairs[entry] >> 8);
+          output[position++] = (byte)pairs[entry];
+        }
+      }
+    }
+
+    return position;
+  }
+
   internal static bool IsFlic(ReadOnlySpan<byte> data) {
     if (data.Length < 10 || !data[..4].SequenceEqual("PGBP"u8))
       return false;
