@@ -1,0 +1,22 @@
+The Bink container reader in this directory (BinkReader.cs, BinkContainer.cs) is
+converted from FFmpeg (https://ffmpeg.org/):
+
+  libavformat/bink.c   Bink demuxer: probe rules, header fields and their
+                       limits, the version-dependent extra header word, the
+                       audio track tables, the frame index and its key-frame
+                       bit, and how a frame splits into audio packets and the
+                       video packet
+                       Copyright (c) 2008-2010 Peter Ross (pross@xvid.org)
+                       Copyright (c) 2009 Daniel Verkamp (daniel@drv.nu)
+
+The muxer (BinkWriter.cs) writes the same layout; where to put the extra header
+word and that RAD's files pad each frame to an even length were checked against
+libavformat/binkenc.c of the mobipeg fork of FFmpeg
+(https://github.com/quatric/mobipeg) and against real files.
+
+Both files are licensed under the GNU Lesser General Public License, version 2.1
+or (at your option) any later version. This work is distributed under the GNU
+Lesser General Public License version 3 or later, which the "or later" of their
+own licence permits; the text of that licence is in LICENSE at the root of this
+repository. The code here is written to this repository's own conventions rather
+than pasted.

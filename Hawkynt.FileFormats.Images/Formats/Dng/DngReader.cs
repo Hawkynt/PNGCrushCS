@@ -127,7 +127,11 @@ public static class DngReader {
       CameraModel = model,
       Photometric = info.Sensor.Channels == 1 ? DngPhotometric.Cfa : DngPhotometric.LinearRaw,
       Sensor = info.Sensor,
-      Compression = info.Compression == DngRawDecoder.CompressionLosslessJpeg ? DngCompression.LosslessJpeg : DngCompression.Uncompressed,
+      Compression = info.Compression switch {
+        DngRawDecoder.CompressionVc5 => DngCompression.Vc5,
+        DngRawDecoder.CompressionLosslessJpeg => DngCompression.LosslessJpeg,
+        _ => DngCompression.Uncompressed,
+      },
       SourceCompression = info.Compression,
       ProfileName = info.ProfileName,
       RawInfo = info,

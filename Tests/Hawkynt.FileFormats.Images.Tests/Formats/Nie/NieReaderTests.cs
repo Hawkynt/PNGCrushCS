@@ -1,5 +1,4 @@
 using System;
-using System.Buffers.Binary;
 using System.IO;
 using FileFormat.Nie;
 
@@ -48,7 +47,10 @@ public sealed class NieReaderTests {
   [Test]
   [Category("Unit")]
   public void FromBytes_InvalidPixelConfig_ThrowsInvalidDataException() {
-    var data = _BuildNieHeader(2, 2, 0xFF);
+    // The draft byte layout this reader once expected: a bare 'b' where the version byte belongs.
+    var data = _BuildNie(2, 2, NiePixelConfig.Bgra8);
+    data[4] = (byte)'b';
+    data[5] = 0;
     Assert.Throws<InvalidDataException>(() => NieReader.FromBytes(data));
   }
 
@@ -113,10 +115,8 @@ public sealed class NieReaderTests {
   [Category("Unit")]
   public void FromBytes_DataTooSmall_ThrowsInvalidDataException() {
     var data = new byte[NieFile.HeaderSize];
-    data[0] = 0x6E; data[1] = 0xC3; data[2] = 0xAF; data[3] = 0x45;
-    data[4] = (byte)NiePixelConfig.Bgra8;
-    BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(8), 100);
-    BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(12), 100);
+    NieFile.MagicBytes.CopyTo(data, 0);
+    NieConfiguration.Write(data.AsSpan(4, 12), NiePixelConfig.Bgra8, 100, 100);
     Assert.Throws<InvalidDataException>(() => NieReader.FromBytes(data));
   }
 
@@ -136,23 +136,10 @@ public sealed class NieReaderTests {
     });
   }
 
-  private static byte[] _BuildNieHeader(int width, int height, byte configByte) {
-    var bpp = configByte is (byte)NiePixelConfig.Bgra16 or (byte)NiePixelConfig.BgraPremul16 ? 8 : 4;
-    var data = new byte[NieFile.HeaderSize + width * height * bpp];
-    data[0] = 0x6E; data[1] = 0xC3; data[2] = 0xAF; data[3] = 0x45;
-    data[4] = configByte;
-    BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(8), (uint)width);
-    BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(12), (uint)height);
-    return data;
-  }
-
   private static byte[] _BuildNie(int width, int height, NiePixelConfig config) {
-    var bpp = config is NiePixelConfig.Bgra16 or NiePixelConfig.BgraPremul16 ? 8 : 4;
-    var data = new byte[NieFile.HeaderSize + width * height * bpp];
-    data[0] = 0x6E; data[1] = 0xC3; data[2] = 0xAF; data[3] = 0x45;
-    data[4] = (byte)config;
-    BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(8), (uint)width);
-    BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(12), (uint)height);
+    var data = new byte[NieFile.HeaderSize + width * height * NieConfiguration.BytesPerPixel(config)];
+    NieFile.MagicBytes.CopyTo(data, 0);
+    NieConfiguration.Write(data.AsSpan(4, 12), config, width, height);
     for (var i = NieFile.HeaderSize; i < data.Length; ++i)
       data[i] = (byte)(i & 0xFF);
     return data;

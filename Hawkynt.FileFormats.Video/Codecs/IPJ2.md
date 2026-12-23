@@ -24,4 +24,11 @@ The writer emits a complete lossless reversible J2K codestream per frame, eight-
 - https://www.mplayerhq.hu/DOCS/HTML/en/menc-feat-video-for-windows.html (vendor DLL jp2avi.dll, documented flip requirement)
 - https://samples.ffmpeg.org/drivers32/newcodecpack/ (vendor DLL archive)
 
-The proprietary DLL is a potential rung-2 oracle, not a source to copy. No vendor-produced packet or vendor-decoded output has been examined. The standard-packet subset is not a claim about all ImagePower variants, vendor private data, native orientation, or whether the vendor writer/reader accepts this profile. These need a real vendor corpus and oracle. No external implementation code is copied.
+Vendor checks (rung 2, black box only; nothing of the DLL is used or included). The vendor's VfW driver `jp2avi.dll` ("Image Power JPEG2000 Codec", MD5 d860a11766da0d0ea064672c6833768b) was run under Wine through `ICCompress`/`ICDecompress`, together with the vendor-encoded sample `image_power_jp2k.avi` (720x480, 5000 frames, MD5 506aebf1bacbc57f3b92783c46d2edae, from https://samples.ffmpeg.org/; not committed):
+
+- Vendor packets are plain complete codestreams, SOC to EOC, with no prefix: one tile, Psot 0, LRCP, one layer, four levels, 64x64 code-blocks, reversible 5/3 with the component transform. The codestream is stored top-down; the vendor driver flips it into a bottom-up BGR DIB.
+- The first three sample frames decoded by FFmpeg equal the vendor driver's output exactly, and this decoder reads the sample packets.
+- The vendor driver decodes this encoder's 64x48 RGB packet to the source pixels exactly. It refuses an 8-bit input format, but given a grey packet under a 24-bit format it writes the 64x48 grey samples bottom-up, one byte each, equal to the source.
+- Two lossy 64x48 vendor packets (quality 10000 and 5000) decode here to exactly the vendor driver's output. A lossy 32x16 vendor packet decodes here exactly as FFmpeg and OpenJPEG decode it, while the vendor driver is up to 6 levels off on a third of the samples, so the vendor's reconstruction of truncated coefficients is not exactly T.800's; that packet and the independent decoders' hash are a committed test vector.
+
+Not checked: vendor-written grey streams, vendor private data in other streams, and other ImagePower products under the tag. No external implementation code is copied.

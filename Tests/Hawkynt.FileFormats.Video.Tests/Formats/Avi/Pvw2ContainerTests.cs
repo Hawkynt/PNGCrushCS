@@ -1,5 +1,6 @@
 using System;
 using System.Buffers.Binary;
+using System.IO;
 using System.Linq;
 using FileFormat.Avi;
 using FileFormat.Core;
@@ -8,7 +9,7 @@ using Hawkynt.FileFormats.Video;
 
 namespace FileFormat.Avi.Tests;
 
-/// <summary>Container-level PVW2 preservation, independently of its undocumented frame coding.</summary>
+/// <summary>Container-level PVW2 preservation, independently of its frame coding.</summary>
 [TestFixture]
 public sealed class Pvw2ContainerTests {
 
@@ -58,12 +59,13 @@ public sealed class Pvw2ContainerTests {
     var back = _AssertPreserved(backToAvi, tag, format, payloads);
     Assert.That(back.BitsPerPixel, Is.EqualTo(bitsPerPixel));
 
-    // No PVW2 decoder or encoder exists: both are refused by name, never answered with pictures.
+    // The codec is registered both ways; these opaque format bytes are no PVW2 extradata, so the decoder
+    // refuses them as data rather than answering with pictures.
     Assert.Multiple(() => {
-      Assert.That(VideoFormatRegistry.CanDecode(fromAvi), Is.False);
-      Assert.That(VideoFormatRegistry.CanEncode(fromAvi), Is.False);
-      Assert.That(Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.CreateDecoder(fromAvi))!.Message, Does.Contain("PVW2"));
-      Assert.That(Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.CreateEncoder(fromAvi))!.Message, Does.Contain("PVW2"));
+      Assert.That(VideoFormatRegistry.CanDecode(fromAvi), Is.True);
+      Assert.That(VideoFormatRegistry.CanEncode(fromAvi), Is.True);
+      Assert.That(Assert.Throws<InvalidDataException>(() => VideoFormatRegistry.CreateDecoder(fromAvi))!.Message, Does.Contain("PVW2"));
+      Assert.That(VideoFormatRegistry.CreateEncoder(fromAvi).DescribeStream().Codec, Is.EqualTo(tag));
     });
   }
 

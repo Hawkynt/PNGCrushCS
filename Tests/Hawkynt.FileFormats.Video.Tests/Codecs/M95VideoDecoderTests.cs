@@ -40,12 +40,12 @@ public sealed class M95VideoDecoderTests {
     palette[5] = 99;
     Assert.That(decoder.TryDecode(new CodedPacket(0, _Picture(0xef, _Ramp(), palette: palette)), out var first), Is.True);
     Assert.That(_Tile(first), Is.EqualTo(_Ramp()));
-    Assert.That(first.ToRgb24().Skip(3).Take(3), Is.EqualTo(new byte[] { 99, 23, 17 }));
+    Assert.That(first.ToRgb24().Skip(3).Take(3), Is.EqualTo(new byte[] { 17, 23, 99 }), "M95 palettes are RGB triplets.");
     palette[5] = 42;
     decoder.TryDecode(new CodedPacket(0, _Picture(0xe3, [], palette: palette)), out var second);
     Assert.That(_Tile(second), Is.EqualTo(_Ramp()));
-    Assert.That(second.ToRgb24().Skip(3).Take(3), Is.EqualTo(new byte[] { 42, 23, 17 }));
-    Assert.That(first.ToRgb24().Skip(3).Take(3), Is.EqualTo(new byte[] { 99, 23, 17 }));
+    Assert.That(second.ToRgb24().Skip(3).Take(3), Is.EqualTo(new byte[] { 17, 23, 42 }));
+    Assert.That(first.ToRgb24().Skip(3).Take(3), Is.EqualTo(new byte[] { 17, 23, 99 }));
   }
 
   [TestCase(0x02)]

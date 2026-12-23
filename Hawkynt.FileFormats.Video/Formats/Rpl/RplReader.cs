@@ -79,9 +79,10 @@ internal static class RplReader {
       if (chunk.FileOffset < 0 || end > fileLength)
         throw new InvalidDataException($"Chunk {i}'s catalogue entry names bytes running past the end of the file.");
 
-      if (i + 1 < count && end != chunks[i + 1].FileOffset)
+      // Gaps are allowed: Big Red Racing's INTROSND.RPL leaves one byte between its chunks.
+      if (i + 1 < count && end > chunks[i + 1].FileOffset)
         throw new InvalidDataException(
-          $"Chunk {i}'s own offset and sizes end at byte {end}, which is not where chunk {i + 1} begins. "
+          $"Chunk {i}'s own offset and sizes end at byte {end}, past where chunk {i + 1} begins. "
           + "The chunk catalogue is not internally consistent.");
     }
 

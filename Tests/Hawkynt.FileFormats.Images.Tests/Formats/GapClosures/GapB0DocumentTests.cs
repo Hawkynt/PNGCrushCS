@@ -232,6 +232,15 @@ public sealed class GapB0DocumentTests {
 
   [Test]
   [Category("Unit")]
+  public void Imnet_HeightBeyondWhatTheCodingCanHold_IsRefused() {
+    var bytes = _BuildImnet(0, _GROUP4);
+    BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(8), (uint)_GROUP4.Length * 8 + 1);
+
+    Assert.Throws<InvalidDataException>(() => ImnetImageReader.FromBytes(bytes));
+  }
+
+  [Test]
+  [Category("Unit")]
   public void Imnet_Group4LeastSignificantBitFirst_ReadsPixels() {
     var file = ImnetImageReader.FromBytes(_BuildImnet(1, _ReverseBits(_GROUP4)));
 

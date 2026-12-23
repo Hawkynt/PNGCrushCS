@@ -1,0 +1,9 @@
+The colour matrices in PfsFile.cs (rgb2xyzD65Mat, xyz2rgbD65Mat) are copied from pfstools:
+
+  src/pfs/colorspace.cpp
+  Copyright (C) 2003, 2004 Rafal Mantiuk and Grzegorz Krawczyk
+  http://pfstools.sourceforge.net/
+
+pfstools is free software; you can redistribute it and/or modify it under the terms of the GNU
+Lesser General Public License as published by the Free Software Foundation; either version 2.1
+of the License, or (at your option) any later version.

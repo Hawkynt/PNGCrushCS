@@ -137,7 +137,7 @@ public static class MpegProgramStreamReader {
         continue;
 
       byId.Add(key, streams.Count);
-      streams.Add(_Describe(streams.Count, element.StreamId, substream, streamTypes, systemsVersion));
+      streams.Add(_Describe(streams.Count, element.StreamId, substream, streamTypes, systemsVersion, file.Span.Slice(element.PayloadOffset, element.PayloadLength)));
     }
 
     return new() {
@@ -171,13 +171,14 @@ public static class MpegProgramStreamReader {
     byte streamId,
     byte? substreamId,
     IReadOnlyDictionary<byte, StreamMapEntry> streamTypes,
-    int systemsVersion) {
+    int systemsVersion,
+    ReadOnlySpan<byte> firstPayload) {
     var declaration = streamTypes.TryGetValue(streamId, out var mapped) ? mapped : default;
     var declared = declaration.StreamType;
     var descriptors = declaration.Descriptors;
 
     if (MpegPsScanner.IsVideo(streamId))
-      return new(streamId, null, 0, _Info(index, MediaStreamKind.Video, _VideoCodec(declared, systemsVersion), descriptors));
+      return new(streamId, null, 0, _Info(index, MediaStreamKind.Video, _VideoCodec(declared, systemsVersion, firstPayload), descriptors));
 
     if (MpegPsScanner.IsAudio(streamId))
       return new(streamId, null, 0, _Info(index, MediaStreamKind.Audio, _AudioCodec(declared), descriptors));
@@ -210,9 +211,16 @@ public static class MpegProgramStreamReader {
   /// The remaining case is a 13818-1 stream carrying 11172-2 pictures, which is legal and which this
   /// would call <c>mpg2</c>. It costs nothing: 13818-2 defines 11172-2 as a subset it decodes, so a
   /// decoder that takes <c>mpg2</c> takes those pictures too. The reverse cannot arise.
+  /// <para/>
+  /// Chinese AVS video travels in program streams without a map as well, under the same stream ids.
+  /// Its first packet then begins with the 00 00 01 B0 of its sequence header, a start code MPEG video
+  /// reserves, and that is taken as the statement ffmpeg takes it for: the same 00 00 01 B0 followed
+  /// by 00 01 in bytes 6 and 7 is left alone, as ffmpeg leaves it.
   /// </remarks>
-  private static CodecTag _VideoCodec(byte declaredType, int systemsVersion)
+  private static CodecTag _VideoCodec(byte declaredType, int systemsVersion, ReadOnlySpan<byte> firstPayload)
     => declaredType switch {
+      0x42 => CodecTag.FromCharacters("cavs"),
+      _ when declaredType == 0 && _StartsWithAvsSequenceHeader(firstPayload) => CodecTag.FromCharacters("cavs"),
       0x01 => CodecTag.FromCharacters("mpg1"),
       0x02 => CodecTag.FromCharacters("mpg2"),
       0x10 => CodecTag.FromCharacters("mp4v"),
@@ -221,6 +229,11 @@ public static class MpegProgramStreamReader {
       0x33 => CodecTag.FromCharacters("vvc1"),
       _ => CodecTag.FromCharacters(systemsVersion == 1 ? "mpg1" : "mpg2"),
     };
+
+  private static bool _StartsWithAvsSequenceHeader(ReadOnlySpan<byte> payload)
+    => payload.Length >= 8
+       && payload[0] == 0 && payload[1] == 0 && payload[2] == 1 && payload[3] == 0xB0
+       && (payload[6] != 0 || payload[7] != 1);
 
   private static CodecTag _AudioCodec(byte declaredType)
     => declaredType switch {
