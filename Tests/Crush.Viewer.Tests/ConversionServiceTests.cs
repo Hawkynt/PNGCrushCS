@@ -332,6 +332,41 @@ public sealed class ConversionServiceTests {
   }
 
   [Test]
+  public void ConvertBatch_PngToSpriteMasterAndBack_KeepsEveryColourThroughItsPalette() {
+    using var scratch = new ScratchFolder("batch-spritemaster");
+    var source = scratch.Sub("in");
+    var middle = scratch.Sub("spr");
+    var destination = scratch.Sub("out");
+
+    // Bands of six-bit VGA colours, so the run-length coding has runs to find and the .ARY palette has to carry them.
+    var picture = ViewerTestPictures.Flat(97, 43, 0, 0, 0);
+    for (var p = 0; p < picture.Width * picture.Height; ++p) {
+      var band = p / picture.Width / 4 + p % picture.Width / 20;
+      picture.PixelData[p * 4] = (byte)(band * 4 % 64 * 4);
+      picture.PixelData[p * 4 + 1] = (byte)(band * 9 % 64 * 4);
+      picture.PixelData[p * 4 + 2] = (byte)(252 - band * 4);
+    }
+
+    var png = new FileInfo(Path.Combine(source.FullName, "sprite.png"));
+    Assert.That(FormatRegistry.Write(picture, ImageFormat.Png, png), Is.True);
+
+    var toSpr = ConversionService.ConvertBatch([png], FormatRegistry.GetEntry(ImageFormat.SpriteMaster)!, middle, overwrite: true);
+    Assert.That(toSpr.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+    var spr = middle.GetFiles("*.spr").Single();
+    Assert.That(middle.GetFiles("*.ary"), Has.Length.EqualTo(1));
+    Assert.That(FormatRegistry.DetectFromFile(spr), Is.EqualTo(ImageFormat.SpriteMaster));
+    Assert.That(File.ReadAllBytes(spr.FullName)[0], Is.Not.Zero, "banded art is written compressed");
+
+    var toPng = ConversionService.ConvertBatch([spr], FormatRegistry.GetEntry(ImageFormat.Png)!, destination, overwrite: true);
+    Assert.That(toPng.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+    var restored = FormatRegistry.Read(destination.GetFiles("*.png").Single())!.ToRgb24();
+    var expected = picture.ToRgb24();
+    for (var i = 0; i < expected.Length; ++i)
+      expected[i] = (byte)((expected[i] & 0xFC) | (expected[i] >> 6));
+    Assert.That(restored, Is.EqualTo(expected));
+  }
+
+  [Test]
   public void ConvertBatch_SensorMosaicToRawDngAndOnToPng_DevelopsTheSamePicture() {
     using var scratch = new ScratchFolder("batch-dng");
     var source = scratch.Sub("in");

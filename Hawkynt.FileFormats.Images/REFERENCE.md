@@ -39305,6 +39305,48 @@ Implements `IEquatable<Sprite64File>`, `IImageFormatMetadata<Sprite64File>`, `II
 | --- | --- | --- |
 | `ToBytes` | `static byte[] ToBytes(Sprite64File file)` |  |
 
+### Namespace `FileFormat.SpriteMaster`
+
+[`SpriteMasterFile`](#spritemasterfile) · [`SpriteMasterReader`](#spritemasterreader) · [`SpriteMasterWriter`](#spritemasterwriter)
+
+#### `SpriteMasterFile`
+
+Implements `IEquatable<SpriteMasterFile>`, `IImageFormatMetadata<SpriteMasterFile>`, `IImageFormatReader<SpriteMasterFile>`, `IImageFormatWriter<SpriteMasterFile>`, `IImageFromRawImage<SpriteMasterFile>`, `IImageInfoReader<SpriteMasterFile>`, `IImageToRawImage<SpriteMasterFile>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `SpriteMasterFile` | `SpriteMasterFile()` |  |
+| `MaximumHeight` | `const int MaximumHeight` |  |
+| `MaximumWidth` | `const int MaximumWidth` |  |
+| `Compressed` | `bool Compressed { get; init; }` |  |
+| `Height` | `int Height { get; init; }` |  |
+| `MissingBytes` | `int MissingBytes { get; init; }` |  |
+| `Palette` | `byte[] Palette { get; init; }` |  |
+| `PixelData` | `byte[] PixelData { get; init; }` |  |
+| `Width` | `int Width { get; init; }` |  |
+| `FromRawImage` | `static SpriteMasterFile FromRawImage(RawImage image)` |  |
+| `FromRawImage` | `static SpriteMasterFile FromRawImage(RawImage image, FileInfo target)` |  |
+| `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(SpriteMasterFile file)` |  |
+
+#### `SpriteMasterReader`
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FromBytes` | `static SpriteMasterFile FromBytes(byte[] data)` |  |
+| `FromFile` | `static SpriteMasterFile FromFile(FileInfo file)` |  |
+| `FromSpan` | `static SpriteMasterFile FromSpan(ReadOnlySpan<byte> data)` |  |
+| `FromStream` | `static SpriteMasterFile FromStream(Stream stream)` |  |
+| `ReadPalette` | `static byte[] ReadPalette(byte[] data)` |  |
+
+#### `SpriteMasterWriter`
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `PaletteBytes` | `static byte[] PaletteBytes(SpriteMasterFile file)` |  |
+| `ToBytes` | `static byte[] ToBytes(SpriteMasterFile file)` |  |
+| `WriteCompanions` | `static void WriteCompanions(SpriteMasterFile file, FileInfo target)` |  |
+
 ### Namespace `FileFormat.SpritePad`
 
 [`SpritePadFile`](#spritepadfile) · [`SpritePadReader`](#spritepadreader) · [`SpritePadWriter`](#spritepadwriter)
