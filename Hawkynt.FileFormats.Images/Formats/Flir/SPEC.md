@@ -3,6 +3,38 @@
 Issue #609 explicitly specifies read-only support. A writer must not invent sensor counts,
 camera calibration, or identities. There is no registry write operation for this family.
 
+Registered as two formats: `Flir` (FFF frames from `.fff`, `.seq`, `.csq` and radiometric
+JPEGs) and `FlirFpf` (`.fpf`).
+
+## Decisions settled by the samples
+
+- Every RawData and CameraInfo record seen carries its own byte order mark (word 0 = 2),
+  little-endian even inside big-endian directories; the record's mark, not the directory,
+  decides how its fields and uncompressed samples are read. RawData subtypes seen: 2 raw,
+  3 PNG, 4 JPEG-LS (CSQ); EmbeddedImage subtype 5 JPEG with mark 3.
+- PNG-stored counts are byte-swapped in all three PNG samples (AX8, i7-class, unnamed):
+  each PNG sixteen-bit sample holds a little-endian count. The reader always swaps; no
+  sample contradicts it.
+- A frame ends at the furthest of its directory's end and its records' ends; the next FFF
+  header must follow immediately. The last CSQ frame of Thermimage's sample declares four
+  bytes more than the file holds, its JPEG-LS stream ending in its own end marker: a record
+  may overrun the data by at most 16 bytes, is cut to what is there, and its codec decides
+  whether that is whole (hypothesis from one sample).
+- Radiometric JPEG images, in order: the thermal counts, the JPEG photo itself, then any JPEG
+  or PNG pictures embedded in the frame. Sequences: each frame's counts, then its embedded
+  pictures. Counts are Gray16 (big-endian), unscaled.
+- Detection: `FFF\0` with a version 100–199 in either byte order; a JPEG whose marker
+  segments before the scan include APP1 `FLIR\0` (eight bytes of it suffice). DetectFromFile
+  re-reads the first 128 KiB of a JPEG-magic file to find it. MAGGI `.fff` (signature at
+  0x1C4) and Hasselblad `.fff` (TIFF) are unaffected.
+- Temperatures: `ToKelvin` is the direct inversion B / ln(R1 / (R2 (S + O)) + F);
+  `ToKelvinCompensated` follows flirpy's raw2temp (reflected, two-pass atmosphere, window).
+  Either is null without usable calibration (R1, R2, B zero or not finite; emissivity or
+  window transmission outside (0, 1]).
+- FPF: little-endian unless the version's low word is 0; header length is the image data
+  offset. UInt16 data projects to Gray16, the other pixel formats to GrayF32; `Values`
+  keeps every stored value at double precision.
+
 ## Binary layout and observable behavior
 
 - FFF begins with `FFF\0`. The 64-byte file header contains the uint32 version (100–199) at
@@ -65,6 +97,17 @@ parts, or an ordinary JPEG/PNG/BMP, then the FLIR reader refuses the input.
 Given calibration, the direct Planck equation and compensation can be evaluated
 without display mapping. Given no calibration, no temperature is inferred.
 Header inspection reports the same primary dimensions and frame count as decoding.
+
+## Verification
+
+Against ExifTool 13.70's RawThermalImage per frame, decoded by imagecodecs (PNG, CharLS
+JPEG-LS): all frames of AX8, flir_example, zenmuse_xtr, IR_2412 (JPEG), Duo Pro R BE and
+T420 LE FFF, SampleSEQ (2 frames), test.seq (7) and SampleCSQ (8; frames 1–7 decoded by
+CharLS from the streams the directories locate, because ExifTool reads only the first).
+Centre-pixel temperatures agree with flirpy's equations fed ExifTool's calibration within
+0.01 K for eight samples. ExifTool's own stripped `t/images/FLIR.jpg` (120×120 record, 8×8
+placeholder PNG) is refused. No FPF sample was available: FPF rests on the header tables
+and synthetic files.
 
 ## Sources and scope
 
