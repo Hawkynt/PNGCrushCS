@@ -535,7 +535,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | JovianVi | `.vi` | ✅ | ✅ | — | — | — | XnView |
 | Jpeg | `.jpg`, `.jpeg`, `.jpe`, `.jfif`, `.jps`, `.thm`, `.j`, `.jif`, `.fsy`, `.mph`, `.ncy`, `.frm` | ✅ | ✅ | — | — | ✅ | ImageMagick, XnView, IrfanView, ffmpeg |
 | Jpeg2000 | `.jp2`, `.j2k`, `.j2c`, `.jpx`, `.jpc`, `.jpf`, `.jpt`, `.jpm`, `.jph`, `.jhc` | ✅ | ✅ | — | — | — | ImageMagick, XnView, opj_decompress, ffmpeg |
-| JpegLs | `.jls` | ✅ | ✅ | — | — | — | CharLS |
+| JpegLs | `.jls` | ✅ | ✅ | — | — | — | ffmpeg |
 | JpegXl | `.jxl` | ✅ | ✅ | — | ✅ | — | ImageMagick, XnView, IrfanView, djxl, ffmpeg |
 | JpegXr | `.jxr`, `.wdp`, `.hdp` | ✅ | ✅ | — | — | — | XnView |
 | JpegXt | `.jxt` | ✅ | ✅ | ✅ | — | — | none |

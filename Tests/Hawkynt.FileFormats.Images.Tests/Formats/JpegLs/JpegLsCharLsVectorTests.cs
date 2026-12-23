@@ -56,8 +56,8 @@ public sealed class JpegLsCharLsVectorTests {
     var file = JpegLsReader.FromBytes(stored);
     if (v.Near != 0 || stored.AsSpan().IndexOf(new byte[] { 0xFF, 0xF8 }) >= 0)
       Assert.Ignore("CharLS wrote preset parameters or near-lossless data; only the decoded samples are compared.");
-    if (v.Components > 1 && _Interleave(stored) != 2)
-      Assert.Ignore("The writer interleaves samples; this stream holds another interleave mode.");
+    if (v.Components > 1 && _Interleave(stored) != 1)
+      Assert.Ignore("The writer interleaves lines; this stream holds another interleave mode.");
     Assert.That(JpegLsWriter.ToBytes(file), Is.EqualTo(stored));
   }
 
