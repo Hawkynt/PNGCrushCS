@@ -25,16 +25,17 @@ internal static class TiffImageDecoder {
 
   internal const ushort CompressionCcittRle = 2, CompressionCcittT4 = 3, CompressionCcittT6 = 4,
     CompressionOldJpeg = 6, CompressionJpeg = 7, CompressionAdobeDeflate = 8, CompressionCcittRleWord = 32771,
-    CompressionPixarDeflate = 32946;
+    CompressionPixarDeflate = 32946, CompressionLzma = 34925, CompressionZstd = 50000;
 
   internal const ushort PhotometricSeparated = 5, PhotometricYCbCr = 6;
 
   private const ushort _PredictorFloatingPoint = 3;
 
   /// <summary>A directory's picture, decoded.</summary>
+  /// <remarks><paramref name="SampleFormat"/> is the SampleFormat tag's value: 1 unsigned, 2 signed, 3 floating point.</remarks>
   internal readonly record struct Picture(
     int Width, int Height, int SamplesPerPixel, int BitsPerSample, ushort Photometric, byte[]? ColorMap,
-    byte[] PixelData, int InkSet);
+    byte[] PixelData, int InkSet, int SampleFormat = 1);
 
   /// <summary>Decodes the picture a directory describes.</summary>
   /// <exception cref="InvalidDataException">The directory is incomplete, states more than the file holds, or uses a coding this does not read.</exception>
@@ -51,6 +52,19 @@ internal static class TiffImageDecoder {
     var planar = directory.Get(TiffConstants.TagPlanarConfig, TiffConstants.PlanarConfigContig);
     var predictor = directory.Get(TiffConstants.TagPredictor, TiffConstants.PredictorNone);
     var reverseBits = directory.Get(TagFillOrder, 1) == 2;
+    var sampleFormat = (int)directory.Get(TagSampleFormat, 1);
+
+    // The LogLuv encodings decode to floating point whatever the file states its samples to be, as
+    // libtiff does when asked for SGILOGDATAFMT_FLOAT: luminance alone, or XYZ.
+    var sgiLog = compression is TiffSgiLog.CompressionSgiLog or TiffSgiLog.CompressionSgiLog24;
+    if (sgiLog) {
+      if (photometric == TiffSgiLog.PhotometricLogL && samplesPerPixel == 1
+          || photometric == TiffSgiLog.PhotometricLogLuv && samplesPerPixel == 3 && planar != 2) {
+        bitsPerSample = 32;
+        sampleFormat = 3;
+      } else
+        throw new InvalidDataException($"SGILOG needs photometric LogL with one sample or LogLuv with three, not photometric {photometric} with {samplesPerPixel}.");
+    }
 
     if (samplesPerPixel is < 1 or > 16 || bitsPerSample is not (1 or 2 or 4 or 8 or 16 or 32 or 64))
       throw new InvalidDataException($"This TIFF states {samplesPerPixel} samples of {bitsPerSample} bits a pixel, which this does not read.");
@@ -125,13 +139,22 @@ internal static class TiffImageDecoder {
       // A strip at the bottom holds only the rows that are left; a tile is always whole.
       var rows = tiled ? chunkHeight : Math.Min(chunkHeight, h - top);
       var raw = _Raw(data, offsets[index], counts != null && index < counts.Length ? counts[index] : -1);
-      if (reverseBits)
+      // libtiff's JBIG codec reverses the entity's bits exactly when FillOrder is 1, the default, so
+      // that is how every JBIG TIFF it writes is stored: the opposite of every other compression.
+      if (reverseBits != (compression == TiffImageCodecs.CompressionJbig))
         raw = _ReverseBits(raw);
 
       var expected = (int)(chunkRowBytes * rows);
       byte[] chunk;
       if (compression == CompressionJpeg)
         chunk = _DecodeJpeg(raw, jpegTables, chunkWidth, rows, chunkSamples, photometric, ycbcr);
+      else if (sgiLog)
+        chunk = TiffSgiLog.Decode(raw, chunkWidth, rows, photometric == TiffSgiLog.PhotometricLogL, compression == TiffSgiLog.CompressionSgiLog24);
+      else if (compression == TiffPixarLog.Compression)
+        chunk = TiffPixarLog.Decode(raw, chunkWidth, rows, chunkSamples, bitsPerSample, directory.IsBigEndian);
+      else if (TiffImageCodecs.Handles(compression))
+        // A picture codec hands back samples as they are, in the machine's order: no byte order or predictor to undo.
+        chunk = TiffImageCodecs.Decode(compression, raw, chunkWidth, rows, chunkSamples, bitsPerSample, directory);
       else {
         // Subsampled YCbCr is stored in blocks, a different size from plain rows.
         var stored = ycbcr && (subH > 1 || subV > 1)
@@ -176,8 +199,18 @@ internal static class TiffImageDecoder {
       }
     }
 
+    // LogLuv decoded, or stored as floats outright (as tiffcp leaves it when it takes the compression
+    // off), is XYZ; LogL is luminance.
+    if (sgiLog || sampleFormat == 3 && bitsPerSample == 32 && photometric is TiffSgiLog.PhotometricLogL or TiffSgiLog.PhotometricLogLuv) {
+      if (photometric == TiffSgiLog.PhotometricLogLuv && samplesPerPixel == 3) {
+        TiffSgiLog.XyzToRgb(pixels);
+        photometric = TiffConstants.PhotometricRgb;
+      } else
+        photometric = TiffConstants.PhotometricMinIsBlack;
+    }
+
     return new(w, h, samplesPerPixel, bitsPerSample, ycbcr ? TiffConstants.PhotometricRgb : photometric, colorMap,
-      pixels, (int)directory.Get(TagInkSet, 1));
+      pixels, (int)directory.Get(TagInkSet, 1), sampleFormat);
   }
 
   /// <summary>A strip's or tile's coded bytes, clamped to the file; a missing count runs to its end.</summary>
@@ -220,6 +253,13 @@ internal static class TiffImageDecoder {
       case CompressionAdobeDeflate:
       case CompressionPixarDeflate:
         return TiffDeflateHelper.Decompress(raw, expected);
+
+      // libtiff's LZMA is an .xz stream per strip; ZSTD a Zstandard frame per strip.
+      case CompressionLzma:
+        return FileFormat.Codecs.Lzma.XzCodec.Decompress(raw, expected);
+
+      case CompressionZstd:
+        return FileFormat.Codecs.Zstd.ZstdCodec.Decompress(raw, expected);
 
       case CompressionCcittRle:
       case CompressionCcittRleWord:

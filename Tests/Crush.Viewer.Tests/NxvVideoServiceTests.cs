@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using FileFormat.Core;
 using Hawkynt.FileFormats.Images;
+using Hawkynt.FileFormats.Video;
 
 namespace Crush.Viewer.Tests;
 
@@ -11,7 +12,7 @@ namespace Crush.Viewer.Tests;
 public sealed class NxvVideoServiceTests {
 
   [Test]
-  public void NxvOpensStepsBackwardAndExportsAPicture() {
+  public void NxvOpensStepsBackwardRemuxesAndExportsAPicture() {
     using var scratch = new ScratchFolder("nxv-video");
     var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.nxv"));
     var data = new byte[512 + 2 * (512 + 8)];
@@ -45,7 +46,12 @@ public sealed class NxvVideoServiceTests {
     Assert.That(video.FramesPerSecond, Is.EqualTo(10).Within(0.001));
     Assert.That(video.Frame(1)!.ToRgb24(), Is.EqualTo(blue));
     Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(red));
-    Assert.That(VideoService.WritableContainers.Any(e => e.Name == "Nxv"), Is.False);
+    Assert.That(VideoService.WritableContainers.Any(e => e.Name == "Nxv"), Is.True);
+
+    var recording = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.nxv"));
+    var remux = VideoService.Convert(file, VideoFormat.Nxv, codec: null, recording, overwrite: false);
+    Assert.That(remux.Succeeded, Is.True, remux.Message);
+    Assert.That(File.ReadAllBytes(recording.FullName), Is.EqualTo(data));
 
     var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "first.png"));
     var result = ConversionService.Convert(file, FormatRegistry.GetEntry(ImageFormat.Png)!, target, overwrite: false);

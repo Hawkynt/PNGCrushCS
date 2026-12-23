@@ -1,0 +1,34 @@
+BRenderStdPalette.cs carries the 256-entry std.pal colour table copied from FFmpeg
+(https://ffmpeg.org, https://github.com/FFmpeg/FFmpeg):
+
+  libavcodec/brenderpix.c   std_pal_table
+
+Copyright (c) 2012 Aleksi Nurmi.
+FFmpeg's brenderpix.c is licensed under the GNU Lesser General Public License,
+version 2.1 or (at your option) any later version. This package takes it under
+LGPL-3.0-or-later.
+
+The chunk layout, pixel types and element sizes were taken from the BRender 1.3.2
+source (https://github.com/foone/BRender-v1.3.2: core/fw/datafile.c, datafile.h,
+core/pixelmap/pmfile.c, pmmem.c, core/inc/pixelmap.h), released by Argonaut under
+the MIT licence:
+
+  Copyright (c) 1998 Argonaut Software Limited
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.

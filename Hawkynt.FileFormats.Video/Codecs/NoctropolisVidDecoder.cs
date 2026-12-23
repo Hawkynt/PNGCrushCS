@@ -65,11 +65,14 @@ public sealed class NoctropolisVidDecoder : IVideoCodecDecoder<NoctropolisVidDec
             throw new InvalidDataException("Truncated Noctropolis VID partial picture header.");
           row = BinaryPrimitives.ReadUInt16LittleEndian(data[3..]);
           at = 5;
-          if (row >= this._height)
+          if (row > this._height)
             throw new InvalidDataException("Noctropolis VID partial picture row is outside the raster.");
         }
-        var canvas = this._pixels.AsSpan(row * this._width);
-        NoctropolisVidContainer.WalkRaster(data, ref at, canvas.Length, data[0] == 3, canvas);
+        // A partial picture starting just below the raster changes nothing and has no terminator.
+        if (row < this._height) {
+          var canvas = this._pixels.AsSpan(row * this._width);
+          NoctropolisVidContainer.WalkRaster(data, ref at, canvas.Length, data[0] == 3, canvas);
+        }
         if (at != data.Length)
           throw new InvalidDataException("Unexpected bytes after Noctropolis VID raster.");
         break;

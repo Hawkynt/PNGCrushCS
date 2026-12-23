@@ -189,6 +189,16 @@ public sealed class Wmv2VideoCodecTests {
   public void EveryPictureOfARealWmv2FilmMatchesFFmpeg()
     => RealSampleComparison.Run("WMV2_SAMPLES", Wmv2VideoDecoder.Accepts, "yuv420p");
 
+  /// <summary>
+  /// Opt-in: point <c>VIVD_SAMPLES</c> at <c>samples.ffmpeg.org/V-codecs/ViVD</c>. Its one film, tagged
+  /// <c>GXVE</c>, is read as WMV2, and every one of its 225 pictures matches FFmpeg's.
+  /// </summary>
+  [Test]
+  [Category("Conformance")]
+  [Explicit("Needs the real ViVD V2 film; point VIVD_SAMPLES at it.")]
+  public void EveryPictureOfTheRealViVdFilmMatchesFFmpeg()
+    => RealSampleComparison.Run("VIVD_SAMPLES", static s => s.Codec.EqualsIgnoringCase(CodecTag.FromCharacters("GXVE")) && Wmv2VideoDecoder.Accepts(s), "yuv420p");
+
   // ==========================================================================================
 
   private static void _RunFFmpeg(params string[] arguments) {

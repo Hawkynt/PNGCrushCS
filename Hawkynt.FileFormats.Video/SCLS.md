@@ -18,7 +18,7 @@ The opt-in transport test uses `SCLS_SAMPLES` pointing to the directory containi
 `somewins.avi`; it checks the published digest, geometry, opaque packet remux
 and container keyframe flags without claiming a pixel comparison.
 
-Sourcing: rung 2 of AGENTS.md is the prospective path. No compatible source was
+Sourcing: rung 2 of AGENTS.md (static analysis of the vendor driver, see below). No compatible source was
 located; the vendor distributes a proprietary binary, free for non-commercial
 use. No implementation code or binary is redistributed. The vendor's page is
 rung 3 evidence for the constraints above, not for compression syntax.
@@ -36,35 +36,26 @@ pixel layout nor the frame syntax follows from that configuration.
 AVI stores the FourCC in the video stream's BITMAPINFOHEADER compression field.
 The existing generic AVI reader and writer must retain the tag, declared
 dimensions, bit count, opaque stream-format bytes and packet bytes. Index
-keyframe flags are container metadata, not proof of the payload's coding.
+keyframe flags matter: the driver decides key or inter from them, not from the packet.
 No codec-specific AVI parser is required for this transport operation.
 
 - Given an AVI stream tagged SCLS with a declared depth of 16, 24 or 32,
   when its packets are muxed and demuxed, then its identity, stream-format
   bytes, packet payloads and index keyframe flags survive.
-- Given an SCLS AVI with opaque packets, when pixels are requested, then
-  the registry must refuse the unsupported codec by FourCC, not treat the
-  payload as raw RGB or substitute another screen codec.
+- Given a 16-bit SCLS stream, when pixels are requested, then the registry
+  refuses it by name rather than treating the payload as raw RGB.
 
 Constructed transport fixtures are deliberately not valid SCLS pictures.
 These behaviours do not establish that the vendor decoder accepts the
 constructed data. No MOV sample entry or other container mapping is claimed
 without evidence of such a mapping.
 
-## Blocked codec specification
+## Codec specification
 
-Frame headers, key/delta syntax, prediction, entropy coding, colour transforms,
-16-bit packing, alpha handling, codec-private extensions, reset and dropped-frame
-semantics, and malformed-packet behaviour remain unknown. Decode and encode
-are not implemented; no encoder is registered and no oracle verification is
-claimed. Viewer playback, saving and conversion therefore remain unsupported.
-
-To complete the specification, obtain a licensed vendor VfW binary and capture
-its BGR24 output for every frame of the published AVI. Generate controlled
-keyframe and delta sequences (including repeated frames, colour ramps,
-single-pixel changes, minimum even widths, odd heights and large images) at
-each documented depth/version. Recover the packet grammar and test malformed
-inputs with the oracle before implementing a managed decoder and writer.
-Record independent expected pixels and packet provenance, then verify the
-writer against the vendor decoder. The proprietary binary must not become a
-package dependency. Until this evidence is available, issue #1526 remains open.
+The 24- and 32-bit coding was recovered from `SCLS.DLL` 1.2 by static analysis
+and checked against that driver's output under Wine; it is described in
+[`Codecs/Scls/SPEC.md`](Codecs/Scls/SPEC.md) and implemented by
+`SclsVideoDecoder` and `SclsVideoEncoder`. The decoder reproduces the
+driver's output for all 214 frames of `somewins.avi`. The 16-bit coder is a
+separate class in the driver and remains unsupported; it is refused by name.
+The vendor licence terms above still apply to publishing oracle results.

@@ -1,0 +1,32 @@
+GvrReader.cs, GvrWriter.cs and the shared GX decoder FileFormat.Core/BlockDecoders/GxTextureCodec.cs
+convert the GVR header layout and the GX texel layouts (I4, I8, IA4, IA8, RGB565, RGB5A3, ARGB8888,
+C4, C8, CMPR block tiling and bit order, the GBIX/GCIX/GVRT chunks and the GVPL palette file) from
+PuyoTools (https://github.com/nickworonekin/puyotools):
+
+  src/PuyoTools.Core/Textures/Gvr/GvrTextureDecoder.cs, GvrTextureEncoder.cs, GvrPalette.cs,
+  GvrPaletteEncoder.cs, PixelCodecs/*.cs, PaletteCodecs/*.cs
+
+The C# structure, the padding of partial blocks, bit-replicated channel widening and the routing
+of CMPR through the shared BC1 decoder are this package's own.
+
+MIT License
+
+Copyright (c) 2020 Nick Woronekin
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

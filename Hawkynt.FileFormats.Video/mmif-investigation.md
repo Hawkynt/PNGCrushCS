@@ -23,6 +23,38 @@ The vendor license describes restricted object-code use and prohibits reverse en
 
 The shared MPEG-2 decoder already accepts MMES. Its encoder emits progressive Main Profile I, P and B pictures, so relabelling that encoder MMIF would not even satisfy the advertised intra-only constraint. The MMIF packet framing, private header semantics, supported profiles, pixel layouts, alpha, field coding and rounding are unestablished. Do not register an alias or invent these fields.
 
+## The 2014 vendor package does not know MMIF (checked 2026-12-18)
+
+The Matrox download page lists one release, VFW software codecs 2.0.0.11381 (2014-02-25); its own
+download link sits behind a browser challenge, so the installer was taken from the
+[free-codecs.com mirror](https://www.free-codecs.com/matrox_codecs_download.htm) (`vfwcodecs_20.exe`,
+20,615,952 bytes, SHA-256 `03e5b0de9f2dcac1b5dd419077a6e888e285969e2ae93d74e287a02bc5b13160`) and
+unpacked without being run. Its 32-bit codec set is fourteen `mvcVfw*.dll` drivers. A byte search of
+every driver and support library for four-character codes finds:
+
+| Driver | Codes it carries |
+| --- | --- |
+| `mvcVfwMpeg2.dll` (MPEG-2 I-frame, SD) | `MMES` |
+| `mvcVfwMpeg2HD.dll` (MPEG-2 I-frame, HD) | `M701` |
+| `mvcVfwMpeg2HDOffLine.dll` | `M702` |
+| `mvcVfwMpeg2HDV.dll` | `M703` |
+| `mvcVfwMpeg2Alpha.dll` / `mvcVfwMpeg2AlphaHD.dll` | `M704` / `M705` |
+| `mvdClipAVI.dll` (AVI clip reader) | `MMES`, `M701`–`M705` |
+
+`MMIF` occurs in none of them. The vendor's own current MPEG-2 I-frame codec for SD therefore writes
+`MMES`, the tag FFmpeg and the in-tree MPEG-2 decoder already read, and `MMIF` belongs to some older
+Matrox product. The DigiSuite downloads still on `ftp.matrox.com` (releases 3.0 to 7.1) were looked
+through as well: the packages fetched (`vic_*` Video Clipboard installers, `mdd*`/`UnifiedDrivers`
+display drivers) carry no `MMIF`, `MMES` or `M70x` code.
+
+The 2014 drivers cannot serve as a black-box oracle in the approved Wine host either: once the
+Visual C++ 2010 runtime sits beside them, `mvcVfwMpeg2.dll` loads but opens an unregistered COM class
+(`{4287435c-0465-49a2-a0b0-9b8b11571318}`) and answers ICM_GETINFO with an empty record. Running it
+would need the installer's COM registration in the Wine prefix, which was not done.
+
+So the gap is unchanged: no MMIF file and no decoder that claims MMIF. Mapping `MMIF` onto the
+MPEG-2 decoder would still be a guess.
+
 ## Established container contract
 
 Given an AVI video declaration with compression and handler MMIF, arbitrary trailing format bytes and opaque coded packets, when it is muxed and demuxed by the existing generic AVI implementation, then the FourCCs, complete strf bytes, packet payloads and index key-frame flags must be preserved. This is an AVI transport test with synthetic bytes, not a valid MMIF sample or an external oracle.

@@ -24,9 +24,10 @@ public sealed class ArithmeticCoderTests {
 
   [Test]
   [Category("Unit")]
-  public void QeTable_LastEntry_HasSelfReferenceForNmps() {
+  public void QeTable_LastEntry_StepsBackOnMps() {
+    // T.82 Table 24: state 112 is reached from 111 and 110 and returns to 111 after an MPS.
     var last = ArithmeticCoder.QeTable[112];
-    Assert.That(last.Nmps, Is.EqualTo(112));
+    Assert.That(last.Nmps, Is.EqualTo(111));
   }
 
   [Test]
@@ -59,16 +60,16 @@ public sealed class ArithmeticCoderTests {
 
   [Test]
   [Category("Unit")]
-  public void Encoder_EncodeSingleMpsBit_ProducesOutput() {
+  public void Encoder_SingleMpsBit_NeedsNoBytes() {
+    // One likely decision leaves the interval's lower end at zero, and the flush may drop trailing
+    // zero bytes because the decoder reads zeros past the end: nothing at all has to be written.
     var encoder = new ArithmeticCoder.Encoder();
     var states = new int[1];
     var mps = new int[1];
 
     encoder.EncodeBit(0, 0, states, mps);
 
-    var output = encoder.Flush();
-
-    Assert.That(output.Length, Is.GreaterThan(0));
+    Assert.That(encoder.Flush(), Is.Empty);
   }
 
   [Test]
@@ -87,10 +88,14 @@ public sealed class ArithmeticCoderTests {
 
   [Test]
   [Category("Unit")]
-  public void Encoder_MpsBit_AdvancesState() {
+  public void Encoder_MpsBit_AdvancesStateOnlyWhenRenormalising() {
     var encoder = new ArithmeticCoder.Encoder();
     var states = new int[1];
     var mps = new int[1];
+
+    // 0x10000 - 0x5A1D is still at least 0x8000: no renormalisation, so the estimate stays put.
+    encoder.EncodeBit(0, 0, states, mps);
+    Assert.That(states[0], Is.EqualTo(0));
 
     encoder.EncodeBit(0, 0, states, mps);
 
@@ -247,21 +252,59 @@ public sealed class ArithmeticCoderTests {
 
   [Test]
   [Category("Unit")]
-  public void QeTable_SwitchStates_HaveExpectedPattern() {
-    // States 0, 6, 14, 47, 73, 99 should have Switch=true
-    Assert.That(ArithmeticCoder.QeTable[0].Switch, Is.True);
-    Assert.That(ArithmeticCoder.QeTable[6].Switch, Is.True);
-    Assert.That(ArithmeticCoder.QeTable[14].Switch, Is.True);
-    Assert.That(ArithmeticCoder.QeTable[47].Switch, Is.True);
-    Assert.That(ArithmeticCoder.QeTable[73].Switch, Is.True);
-    Assert.That(ArithmeticCoder.QeTable[99].Switch, Is.True);
+  public void QeTable_SwitchStates_AreThoseOfT82Table24() {
+    int[] switching = [0, 14, 36, 64, 80, 88, 95, 105, 110, 112];
+    for (var i = 0; i < ArithmeticCoder.QeTable.Length; ++i)
+      Assert.That(ArithmeticCoder.QeTable[i].Switch, Is.EqualTo(Array.IndexOf(switching, i) >= 0), $"State {i}");
   }
 
   [Test]
   [Category("Unit")]
-  public void QeTable_NonSwitchStates_SwitchIsFalse() {
-    Assert.That(ArithmeticCoder.QeTable[1].Switch, Is.False);
-    Assert.That(ArithmeticCoder.QeTable[46].Switch, Is.False);
-    Assert.That(ArithmeticCoder.QeTable[112].Switch, Is.False);
+  public void QeTable_SpotChecksAgainstT82Table24() {
+    Assert.That(ArithmeticCoder.QeTable[1], Is.EqualTo(new ArithmeticCoder.QeEntry(0x2586, 2, 14, false)));
+    Assert.That(ArithmeticCoder.QeTable[13], Is.EqualTo(new ArithmeticCoder.QeEntry(0x0001, 13, 12, false)));
+    Assert.That(ArithmeticCoder.QeTable[112], Is.EqualTo(new ArithmeticCoder.QeEntry(0x59EB, 111, 112, true)));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void Encoder_StuffsEveryFfByte() {
+    var random = new Random(7);
+    var encoder = new ArithmeticCoder.Encoder();
+    var states = new int[4];
+    var mps = new int[4];
+    for (var i = 0; i < 20000; ++i)
+      encoder.EncodeBit(random.Next(2), i & 3, states, mps);
+
+    var pscd = encoder.Flush();
+    for (var i = 0; i < pscd.Length; ++i)
+      if (pscd[i] == 0xFF)
+        Assert.That(i + 1 < pscd.Length && pscd[i + 1] == 0x00, Is.True, $"0xFF at {i} is not followed by a stuffed zero");
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void EncodeDecode_RoundTrip_RandomDecisionsInManyContexts() {
+    var random = new Random(11);
+    var bits = new int[50000];
+    var contexts = new int[bits.Length];
+    for (var i = 0; i < bits.Length; ++i) {
+      contexts[i] = random.Next(16);
+      // Skewed per context, so that the estimator climbs to small Qe values and back.
+      bits[i] = random.Next(100) < contexts[i] * 6 ? 1 : 0;
+    }
+
+    var encoder = new ArithmeticCoder.Encoder();
+    var encStates = new int[16];
+    var encMps = new int[16];
+    for (var i = 0; i < bits.Length; ++i)
+      encoder.EncodeBit(bits[i], contexts[i], encStates, encMps);
+
+    var encoded = encoder.Flush();
+    var decoder = new ArithmeticCoder.Decoder(encoded, 0, encoded.Length);
+    var decStates = new int[16];
+    var decMps = new int[16];
+    for (var i = 0; i < bits.Length; ++i)
+      Assert.That(decoder.DecodeBit(contexts[i], decStates, decMps), Is.EqualTo(bits[i]), $"Decision {i}");
   }
 }
