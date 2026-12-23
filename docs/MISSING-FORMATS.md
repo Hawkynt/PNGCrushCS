@@ -40,7 +40,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | [Geospatial & remote sensing](#geospatial--remote-sensing) | [#515](https://github.com/Hawkynt/PNGCrushCS/issues/515) | 82 | 0 | 0 | 0 | 82 |
 | [Medical & scientific imaging](#medical--scientific-imaging) | [#516](https://github.com/Hawkynt/PNGCrushCS/issues/516) | 41 | 0 | 0 | 0 | 41 |
 | [GPU textures & game assets](#gpu-textures--game-assets) | [#517](https://github.com/Hawkynt/PNGCrushCS/issues/517) | 8 | 0 | 0 | 0 | 8 |
-| [Retro computer & legacy platforms](#retro-computer--legacy-platforms) | [#518](https://github.com/Hawkynt/PNGCrushCS/issues/518) | 86 | 0 | 0 | 0 | 86 |
+| [Retro computer & legacy platforms](#retro-computer--legacy-platforms) | [#518](https://github.com/Hawkynt/PNGCrushCS/issues/518) | 85 | 0 | 0 | 0 | 85 |
 | [Vector, document & print](#vector-document--print) | [#519](https://github.com/Hawkynt/PNGCrushCS/issues/519) | 89 | 0 | 0 | 0 | 89 |
 | [Fonts, text-mode & teletext](#fonts-text-mode--teletext) | [#520](https://github.com/Hawkynt/PNGCrushCS/issues/520) | 60 | 0 | 0 | 0 | 60 |
 | [Editor & application native](#editor--application-native) | [#521](https://github.com/Hawkynt/PNGCrushCS/issues/521) | 49 | 0 | 0 | 0 | 49 |
@@ -52,7 +52,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 3 | 0 | 0 | 3 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 6 | 6 | 0 | 12 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 1 | 0 | 1 |
-| **All** | | **481** | **78** | **186** | **0** | **745** |
+| **All** | | **480** | **78** | **186** | **0** | **744** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -349,7 +349,6 @@ GPU/console texture containers, game sprites and engine assets. Tracked in [#517
 | Sinclair QL screen dump | Image | `.scr` | read + write | missing | low | [#864](https://github.com/Hawkynt/PNGCrushCS/issues/864) |
 | Spectrum 512 Anispec (Atari ST animation) | Image | `.sps` | read + write | missing | low | [#866](https://github.com/Hawkynt/PNGCrushCS/issues/866) |
 | SprEd sprite (Atari 8-bit .spr) | Image | `.spr` | read + write | missing | low | [#867](https://github.com/Hawkynt/PNGCrushCS/issues/867) |
-| Sprite Master (SPR + ARY) | Image | `.spr`, `.ary` | read + write | missing | low | [#868](https://github.com/Hawkynt/PNGCrushCS/issues/868) |
 | STOS memory banks and Picture Packer (Atari ST) | Image | `.mbk`, `.mbs`, `.pp1`, `.pp2`, `.pp3`, `.daj` | read + write | missing | low | [#869](https://github.com/Hawkynt/PNGCrushCS/issues/869) |
 | Tandyvision image (.vga) | Image | `.vga` | read + write | missing | low | [#870](https://github.com/Hawkynt/PNGCrushCS/issues/870) |
 | TealPaint (Palm OS) | Image | `.pdb` | read + write | missing | low | [#871](https://github.com/Hawkynt/PNGCrushCS/issues/871) |

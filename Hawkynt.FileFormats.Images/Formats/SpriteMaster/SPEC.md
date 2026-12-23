@@ -1,35 +1,57 @@
 # Sprite Master (DOS, Frederick P. Sexton Jr., 1991)
 
-## Evidence and scope
+## Evidence
 
-Rung 4: layout observations in [issue #868's sourcing notes](https://github.com/Hawkynt/PNGCrushCS/issues/868#issuecomment-7786483420), derived from the [original distribution](http://cd.textfiles.com/psl/pslmonthly25/words/dos/gr_draw/spr_mast.zip). The [format catalogue](http://fileformats.archiveteam.org/wiki/Sprite_Master) identifies the program, but does not specify the coding. The distribution could not be retrieved here, and no reusable implementation or normative layout specification was located. No executable code or sample art is included. This is a conservative implementation of the observed stored layout, not a reconstruction of the unconfirmed compressed coding.
+Rung 3, from the [original distribution](http://cd.textfiles.com/psl/pslmonthly25/words/dos/gr_draw/spr_mast.zip)
+(shareware, all rights reserved; nothing from it is in this repository). Its README.DOC says drawings are VGA
+320 × 200 × 256 and that sprites are saved "in compressed format" with "compression used when possible"; SPR-MSTR.DOC
+says loading a sprite first looks for an `.ARY` palette of the same name. The coding below was recovered from the five
+sample sprites: it decodes GIRLPIC (stored), CLOWN, DRAGON and 3DFRED to exactly the array size their header states and
+to the intended drawings, and re-encoding the decoded arrays gives back all four compressed files byte for byte. No
+compatible source or specification exists; the [format catalogue](http://fileformats.archiveteam.org/wiki/Sprite_Master)
+only names the program.
 
-## Stored sprite (.SPR)
+## Sprite (.SPR)
 
-All integers are unsigned little-endian.
+All integers are unsigned little-endian. A sprite is a QuickBASIC `GET` array for SCREEN 13, behind one word:
 
 | Offset | Size | Meaning |
 | --- | --- | --- |
-| 0 | 2 | Storage indicator: zero for the observed stored sprite |
-| 2 | 2 | Width in bits (8 times the pixel width) |
+| 0 | 2 | 0 for a stored sprite; otherwise the array size in words, (4 + width × height + 2) / 2 |
+| 2 | 2 | Width in bits, eight per pixel |
 | 4 | 2 | Height in pixels |
-| 6 | width × height | One unsigned palette index per pixel, in raster order |
-| 6 + width × height | 2 | Zero bytes observed after the stored raster |
+| 6 | width × height | Palette indices, rows top to bottom |
+| … | 2 | A zero word ending the array |
 
-The original 320×200 stored sample was 64,008 bytes. Limit dimensions to the SCREEN 13 raster (1–320 by 1–200), require width-in-bits divisible by eight, and accept only the observed exact length and zero trailer. The writer emits this same layout; odd pixel counts and small geometries are exercised with constructed files, not asserted to be confirmed by the DOS program. No signature exists. Use an exact whole-file structural check, ranked below strong signatures; the filename extension alone is not evidence. Nonzero storage indicators are explicitly unsupported: the compressed examples do not yet have a validated run coding. No inference of transparency from index zero.
+A stored sprite is exactly those bytes (GIRLPIC: 320 × 200, 64,008 bytes). A compressed sprite keeps the first word and
+encodes everything after it, header included, as one run-length stream: every byte is copied; when a byte equals the
+byte before it, the next byte is a count and the pair stands for that many copies in total (2–255), and the byte after
+a count is never taken as the second of a pair. The writer emits runs greedily, longest first and at most 255, which is
+how every sample was written.
 
-## Companion palette (.ARY)
+Width is 1–320 pixels and height 1–200 (the SCREEN 13 raster). An odd pixel count would leave half a word; no sample
+has one, so the writer pads the array with one zero byte before the closing word and the word count includes it — a
+hypothesis until the program confirms it.
 
-Not an independent image: exactly 768 bytes, 256 RGB triples of six-bit VGA DAC values (0–63). Preserve the DAC bytes, expand with bit replication for display, and reduce eight-bit channels by taking their high six bits for writing. When reading a named sprite, prefer its same-stem ARY, then SHADE.ARY in the same directory (DOS case-insensitive spelling); reject a malformed present palette. A byte-only or palette-less sprite uses a neutral grayscale display ramp, not a claim about Sprite Master's actual default SHADE contents. A named write emits the ARY beside the SPR; byte-only writing cannot emit a second file, so callers must serialize the palette separately. ARY is not registered as an image extension.
+3D45S's stream ends 153 bytes before the array size its header states, at a packet boundary, and the program's own
+encoder gives exactly that stream from the shorter array, so the file is as Sprite Master wrote it. The reader fills
+what is missing with zeros, as the program's zero-filled array would show, and keeps the count so the file writes back
+identically. A stream that ends inside a packet, decodes past the stated size, or leaves bytes over is refused.
+
+## Palette (.ARY)
+
+Not an image: exactly 768 bytes, 256 RGB triples of six-bit VGA DAC values (0–63). Display expands them by bit
+replication; writing keeps the top six bits of each 8-bit channel. Reading a sprite by name takes the same-stem `.ARY`,
+else `SHADE.ARY` in the same folder (DOS spelling is case-insensitive); a present but malformed palette is an error.
+Without one the indices show as a grey ramp, which is not a claim about Sprite Master's own default. Writing by name
+puts the `.ARY` beside the `.SPR`.
 
 ## Observable behaviour
 
-- Given a stored sprite with validated geometry and trailer, when decoded, then it yields exactly the stated number of 8-bit indices; header-only info reports that geometry, indexed color and stored coding.
-- Given a matching ARY (or SHADE.ARY when the matching file is absent), when reading a file, then the named palette supplies the colors; given no palette, indices are unchanged.
-- Given an indexed image with representable DAC colors, when written to a named file and read back, then indices and colors are preserved; other RGB colors are quantized to at most 256 colors and six bits per channel. Alpha is not stored.
-- Given an invalid geometry, missing/nonzero trailer, inconsistent payload length, out-of-range DAC value or compressed indicator, when read explicitly, then it is refused rather than rendered as a plausible but incorrect picture.
-- Given other SPR formats or a PNG, JPEG or BMP renamed to SPR, when detection is asked, then the Sprite Master stored structure must not claim them.
-
-## Outstanding verification
-
-The DOS program and all five original sprites remain to be tested; in particular compressed streams, array padding for odd pixel counts, exact fallback palette contents and original writer acceptance. No independent writer oracle is claimed. The issue remains partial until the compression is recovered and interoperability is verified.
+- Given each original sample, when decoded, then it has the header's size and the indices the recovered coding gives
+  (`SpriteMasterSampleTests`, from `SPRITEMASTER_SAMPLES`), and writes back byte for byte.
+- Given a picture of at most 256 colours, when written, then the smaller of stored and compressed is chosen and reading
+  it back gives every index and colour; full-colour pictures are reduced to 256 colours and six bits a channel.
+- Given an invalid geometry, a broken stored length or trailer, a truncated or overrunning stream, or a malformed
+  palette, when read, then an InvalidDataException is raised.
+- Given other `.spr` formats or a PNG, JPEG or BMP renamed to `.spr`, when detected, then Sprite Master does not claim it.
