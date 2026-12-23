@@ -331,6 +331,46 @@ public sealed class ConversionServiceTests {
     Assert.That(FormatRegistry.Read(destination.GetFiles("*.png").Single())!.ToRgb24(), Is.EqualTo(expected));
   }
 
+  [TestCase(false)]
+  [TestCase(true)]
+  public void ConvertBatch_PngToKroAndBackThroughPngAndTiff_KeepsEveryPixel(bool alpha) {
+    using var scratch = new ScratchFolder("batch-kro");
+    var source = scratch.Sub("in");
+    var middle = scratch.Sub("kro");
+    var destination = scratch.Sub("out");
+
+    var picture = ViewerTestPictures.Flat(37, 23, 0, 0, 0);
+    for (var y = 0; y < picture.Height; ++y)
+    for (var x = 0; x < picture.Width; ++x) {
+      var at = (y * picture.Width + x) * 4;
+      picture.PixelData[at] = (byte)(x * 7);
+      picture.PixelData[at + 1] = (byte)(y * 11);
+      picture.PixelData[at + 2] = (byte)(x ^ y);
+      picture.PixelData[at + 3] = alpha ? (byte)(255 - x - y) : (byte)255;
+    }
+
+    var png = new FileInfo(Path.Combine(source.FullName, "scene.png"));
+    Assert.That(FormatRegistry.Write(picture, ImageFormat.Png, png), Is.True);
+
+    var toKro = ConversionService.ConvertBatch([png], FormatRegistry.GetEntry(ImageFormat.Kro)!, middle, overwrite: true);
+    Assert.That(toKro.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+    var kro = middle.GetFiles("*.kro").Single();
+    Assert.That(FormatRegistry.DetectFromFile(kro), Is.EqualTo(ImageFormat.Kro));
+
+    foreach (var target in new[] { ImageFormat.Png, ImageFormat.Tiff }) {
+      var results = ConversionService.ConvertBatch([kro], FormatRegistry.GetEntry(target)!, destination, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+    }
+
+    var expected = picture.ToRgba32();
+    Assert.That(FormatRegistry.Read(kro)!.ToRgba32(), Is.EqualTo(expected));
+    Assert.That(FormatRegistry.Read(destination.GetFiles("*.png").Single())!.ToRgba32(), Is.EqualTo(expected));
+
+    // The registry's TIFF writer keeps no alpha, so TIFF is held to what it keeps of the original picture.
+    var direct = FormatRegistry.Read(FormatRegistry.Write(picture, ImageFormat.Tiff)!)!.ToRgba32();
+    Assert.That(FormatRegistry.Read(destination.GetFiles("*.tif*").Single())!.ToRgba32(), Is.EqualTo(direct));
+  }
+
   [Test]
   public void ConvertBatch_SensorMosaicToRawDngAndOnToPng_DevelopsTheSamePicture() {
     using var scratch = new ScratchFolder("batch-dng");
