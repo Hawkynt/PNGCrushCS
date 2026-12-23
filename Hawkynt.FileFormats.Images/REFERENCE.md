@@ -25399,6 +25399,42 @@ Implements `IEquatable<KritaFile>`, `IImageFormatMetadata<KritaFile>`, `IImageFo
 | --- | --- | --- |
 | `ToBytes` | `static byte[] ToBytes(KritaFile file)` |  |
 
+### Namespace `FileFormat.Kro`
+
+[`KroFile`](#krofile) · [`KroReader`](#kroreader) · [`KroWriter`](#krowriter)
+
+#### `KroFile`
+
+Implements `IEquatable<KroFile>`, `IImageFormatMetadata<KroFile>`, `IImageFormatReader<KroFile>`, `IImageFormatWriter<KroFile>`, `IImageFromRawImage<KroFile>`, `IImageInfoReader<KroFile>`, `IImageToRawImage<KroFile>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `HeaderSize` | `const int HeaderSize` |  |
+| `Channels` | `int Channels { get; init; }` |  |
+| `Depth` | `int Depth { get; init; }` |  |
+| `Height` | `int Height { get; init; }` |  |
+| `PixelData` | `byte[] PixelData { get; init; }` |  |
+| `Width` | `int Width { get; init; }` |  |
+| `FromRawImage` | `static KroFile FromRawImage(RawImage image)` |  |
+| `HasSignature` | `static bool HasSignature(ReadOnlySpan<byte> header)` |  |
+| `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(KroFile file)` |  |
+
+#### `KroReader`
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FromBytes` | `static KroFile FromBytes(byte[] data)` |  |
+| `FromFile` | `static KroFile FromFile(FileInfo file)` |  |
+| `FromSpan` | `static KroFile FromSpan(ReadOnlySpan<byte> data)` |  |
+| `FromStream` | `static KroFile FromStream(Stream stream)` |  |
+
+#### `KroWriter`
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ToBytes` | `static byte[] ToBytes(KroFile file)` |  |
+
 ### Namespace `FileFormat.KssPaint`
 
 [`KssPaintFile`](#ksspaintfile) · [`KssPaintReader`](#ksspaintreader) · [`KssPaintWriter`](#ksspaintwriter)
