@@ -331,6 +331,74 @@ public sealed class ConversionServiceTests {
     Assert.That(FormatRegistry.Read(destination.GetFiles("*.png").Single())!.ToRgb24(), Is.EqualTo(expected));
   }
 
+  [TestCase(ImageFormat.StosPp1, "*.pp1", 16)]
+  [TestCase(ImageFormat.StosPp3, "*.pp3", 2)]
+  [TestCase(ImageFormat.StosDaj, "*.daj", 4)]
+  public void ConvertBatch_PngToPicturePackerAndBack_KeepsEveryPixel(ImageFormat format, string pattern, int colors) {
+    using var scratch = new ScratchFolder("batch-stos-pp");
+    var source = scratch.Sub("in");
+    var middle = scratch.Sub("pp");
+    var destination = scratch.Sub("out");
+
+    // Colours on the ST's 512-colour grid, as many as the layout holds, over a full 320 × 200 screen.
+    ReadOnlySpan<byte> levels = [0, 36, 73, 109, 146, 182, 219, 255];
+    var picture = ViewerTestPictures.Flat(320, 200, 0, 0, 0);
+    for (var p = 0; p < 320 * 200; ++p) {
+      var c = (p % 320 / 9 + p / 320 / 7) % colors;
+      var grey = colors == 2;
+      picture.PixelData[p * 4] = grey ? (byte)(c * 255) : levels[c * 5 % 8];
+      picture.PixelData[p * 4 + 1] = grey ? (byte)(c * 255) : levels[c * 3 % 8];
+      picture.PixelData[p * 4 + 2] = grey ? (byte)(c * 255) : levels[c / 2 % 8];
+    }
+
+    var png = new FileInfo(Path.Combine(source.FullName, "screen.png"));
+    Assert.That(FormatRegistry.Write(picture, ImageFormat.Png, png), Is.True);
+
+    var toPp = ConversionService.ConvertBatch([png], FormatRegistry.GetEntry(format)!, middle, overwrite: true);
+    Assert.That(toPp.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+    var packed = middle.GetFiles(pattern).Single();
+    Assert.That(FormatRegistry.DetectFromFile(packed), Is.EqualTo(format));
+
+    var toPng = ConversionService.ConvertBatch([packed], FormatRegistry.GetEntry(ImageFormat.Png)!, destination, overwrite: true);
+    Assert.That(toPng.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+    Assert.That(FormatRegistry.Read(destination.GetFiles("*.png").Single())!.ToRgb24(), Is.EqualTo(picture.ToRgb24()));
+  }
+
+  [Test]
+  public void ConvertBatch_PngToStosSpriteBankAndBack_KeepsColoursAndTransparency() {
+    using var scratch = new ScratchFolder("batch-stos-mbk");
+    var source = scratch.Sub("in");
+    var middle = scratch.Sub("mbk");
+    var destination = scratch.Sub("out");
+
+    ReadOnlySpan<byte> levels = [0, 36, 73, 109, 146, 182, 219, 255];
+    var picture = ViewerTestPictures.Flat(48, 30, 0, 0, 0);
+    for (var p = 0; p < 48 * 30; ++p) {
+      // Four reds by four greens: the sixteen colours a low-resolution sprite bank holds.
+      picture.PixelData[p * 4] = levels[p % 48 / 12 * 2];
+      picture.PixelData[p * 4 + 1] = levels[p / 48 / 8 * 2 + 1];
+      picture.PixelData[p * 4 + 3] = (byte)((p % 48 + p / 48) % 5 == 0 ? 0 : 255);
+    }
+
+    var png = new FileInfo(Path.Combine(source.FullName, "sprite.png"));
+    Assert.That(FormatRegistry.Write(picture, ImageFormat.Png, png), Is.True);
+
+    var toMbk = ConversionService.ConvertBatch([png], FormatRegistry.GetEntry(ImageFormat.StosBank)!, middle, overwrite: true);
+    Assert.That(toMbk.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+    var mbk = middle.GetFiles("*.mbk").Single();
+    Assert.That(FormatRegistry.DetectFromFile(mbk), Is.EqualTo(ImageFormat.StosBank));
+
+    var toPng = ConversionService.ConvertBatch([mbk], FormatRegistry.GetEntry(ImageFormat.Png)!, destination, overwrite: true);
+    Assert.That(toPng.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+    var restored = FormatRegistry.Read(destination.GetFiles("*.png").Single())!.ToRgba32();
+    var expected = picture.ToRgba32();
+    for (var p = 0; p < 48 * 30; ++p) {
+      Assert.That(restored[p * 4 + 3], Is.EqualTo(expected[p * 4 + 3]), $"alpha of pixel {p}");
+      if (expected[p * 4 + 3] != 0)
+        Assert.That(restored.AsSpan(p * 4, 3).ToArray(), Is.EqualTo(expected.AsSpan(p * 4, 3).ToArray()), $"colour of pixel {p}");
+    }
+  }
+
   [Test]
   public void ConvertBatch_SensorMosaicToRawDngAndOnToPng_DevelopsTheSamePicture() {
     using var scratch = new ScratchFolder("batch-dng");

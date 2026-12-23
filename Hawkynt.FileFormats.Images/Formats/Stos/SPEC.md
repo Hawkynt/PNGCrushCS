@@ -1,20 +1,87 @@
 # STOS memory banks and Picture Packer
 
-All integers are big-endian. Source rung 1: the MIT-licensed [Deark STOS reader](https://github.com/jsummers/deark/blob/master/modules/mbk.c) and [three-stream unpacker](https://github.com/jsummers/deark/blob/master/src/fmtutil-rle.c), cross-checked against the [Atari ST memory bank description](https://www.atari-wiki.com/index.php?title=STOS_Memory_Bank_file_format) and [Abydos Picture Packer notes](https://snisurset.net/code/abydos/picturepacker.html). Existing AtariStGraphics handles the hardware palette and interleaved sprite planes.
+All integers are big-endian. Source rung 1: ported from the MIT-licensed [Deark STOS module](https://github.com/jsummers/deark/blob/master/modules/mbk.c)
+and its [three-stream unpacker](https://github.com/jsummers/deark/blob/master/src/fmtutil-rle.c) (`fmtutil_decompress_stos_pictbank`),
+Deark 1.7.3 at commit 316a2c5, cross-checked against the [Atari ST memory bank description](https://www.atari-wiki.com/index.php/STOS.MBK),
+the [packed screen variant table](https://fileformats.archiveteam.org/wiki/STOS_packed_screen) and the
+[abydos Picture Packer notes](https://snisurset.net/code/abydos/picturepacker.html). The writers are this package's own.
+
+## Registry entries
+
+| Entry | Extensions | Detected by |
+| --- | --- | --- |
+| `StosBank` | `.mbk`, `.pac` | `Lionpoubnk` with a non-zero bank number, type 0x81 and a sprite, icon or packed-screen identifier; a bare sprite bank's identifier with plausible offsets and counts; among the `.pac` formats, a bare packed screen's header |
+| `StosPp1`, `StosPp2`, `StosPp3`, `StosDaj` | `.pp1`, `.pp2`, `.pp3`, `.daj` | extension only |
+
+A bare packed screen is never claimed by magic: Picture Packer always stores resolution 1 and DAJ resolution 0, so only
+the extension says which layout a file is in. A bare `.pac` is STOS's own packed screen and is read natively; for a bare
+resolution-1 file without a Picture Packer extension Deark guesses PP1 instead.
 
 ## Bank
-- Lionpoubnk (10 bytes), nonzero 32-bit bank number, 32-bit type/24-bit payload size (type 0x81), payload at 18. Bare sprite banks are also recognised. Data IDs: 0x19861987 sprites, 0x28091960 icons, 0x06071963 packed screen. Other types/IDs and MBS (bank number zero, a collection of arbitrary banks, not described by either reader) are refused explicitly; no invented group layout.
-- Sprites: three offsets relative to byte 4, three counts at byte 16, eight-byte descriptors (data offset relative to respective resolution descriptor block, width in words, height, X/Y hotspot). PALT then sixteen palette words at 22 + 8 * total count. Each image begins with a monochrome mask (set means transparent), followed by Atari word-interleaved foreground planes (4/2/1). Frames in low/medium/high order. Icons: count at 4, 84-byte records, mask/foreground word pairs at 10 of each record, 16x16, monochrome polarity as in Deark. Native stored bytes, including hotspots, palette words and unknown header fields, are retained for exact serialization of an unchanged parsed file.
-- A new MBK from a raster defaults to a low-resolution sprite (width multiple of 16, height at most 255); authoring also selects native packed screen resolution or 16x16 icon. Binary transparency supported in sprites/icons; screen is opaque. Resample to representable geometry, reduce to hardware palette. Do not silently interpret unsupported bank groups as images.
+
+`Lionpoubnk` (10 bytes), a 32-bit bank number, then a 32-bit word whose top byte is the bank type and the rest a size,
+payload at 18. Only type 0x81 (data) is read; its payload starts with an identifier: 0x19861987 sprites, 0x28091960
+icons, 0x06071963 packed screen. Bank number 0 is an MBS bank set, whose layout neither source describes; other types and
+identifiers (music, Maestro, character sets) hold no pictures. All of these are refused. The size word can exceed the
+payload (demsprt1: 0x2200 for 8,512 bytes) and is not checked. A bare sprite bank or packed screen is the payload alone.
+Header and payload are kept as stored, so an unchanged bank writes back byte for byte.
+
+**Sprites.** Three descriptor-block offsets at 4, relative to byte 4, and three counts at 16, for low, medium and high
+resolution. Each eight-byte descriptor: data offset relative to its block, width in words, height, hot spot X and Y. A
+`PALT` block of sixteen palette words follows the descriptors at 22 + 8 × total count; without one, colour 0 is white and
+the rest black. Each sprite's data is a one-plane mask, set bits hidden, then the 4, 2 or 1 word-interleaved foreground
+planes. Hidden pixels keep their palette colour under zero alpha, as Deark leaves them. Sprites are listed low, medium,
+high. The writer puts every sprite in one resolution's block, sets the empty blocks' offsets to the end of the data as
+STOS does, and shares one palette reduced from every opaque pixel.
+
+**Icons.** A count at 4, then 84-byte records: background colour at 6, foreground colour at 8, and at 10 sixteen rows of a
+mask word (set bits shown) and a picture word. Set picture bits are black, unless the foreground colour is 0 and the
+background is not, then white. The writer leaves both colours 0 and the remaining bytes zero, which is what Deark reads;
+STOS's own use of those fields is unknown.
 
 ## Packed screen
-Header: ID at 0, mode at 4 (0/1/2), width in words at 10, lump count at 12, lines per lump at 16, run/point stream offsets at 20/24, 16 palette words at 38, picture stream at 70. All offsets are relative to the ID. Each stream starts with its stored initial value (picture byte and run byte); for each group of eight output bytes one MSB-first point bit indicates whether to replace the run byte; each run bit indicates whether to replace the picture byte. All three stream bounds checked. Decompressed layout is planes then lumps then byte columns then lines.
 
-Native modes: 4/2/1 planes. Historical Picture Packer files can all say mode 1 regardless of intended resolution; PP1 folds four logical planes into two stored planes, PP2 is normal medium, PP3 folds pairs of scanlines into two stored planes. DAJ mode 0 folds two logical planes into four stored planes; mode 1 is ordinary medium. The extension is essential for these ambiguous bare files: registry entries intentionally rely on extension for bare Picture Packer, never select one ambiguous variant by magic. Wrapped banks have unambiguous magic and native mode. Explicit mode 0/2 in PP1/PP3 is also accepted. PP writers emit historical layouts; DAJ emits mode 0. PP3 requires paired rows, DAJ requires 32-pixel words in the logical image. High-resolution monochrome polarity is derived from palette entry zero as in Deark.
- 
-## Observable behavior
-- Given a valid bank, when read, then each sprite/icon is individually accessible with preserved mask; encoding the unchanged bank reproduces its bytes.
-- Given a packed screen with known control streams, when decoded, then indices map to the specified resolution and palette; the selected extension determines ambiguous geometry.
-- Given a representable raster, when authored and read, then the pixels agree; geometry/color constraints are explicit. Unsupported/truncated streams, invalid offsets or unbounded dimensions throw InvalidDataException.
-- Given ordinary PNG/JPEG/BMP data, when passed to a STOS reader, then it refuses. Header info must report geometry, bit depth, compression and frame count without decoding pixels.
-- No external oracle claim until the writer has been run through that oracle. Constructed vectors are not independent oracle evidence.
+Header: identifier at 0, resolution at 4 (0, 1 or 2), width in words at 10, lump count at 12, lines per lump at 16, flags
+at 18, run and point stream offsets at 20 and 24, sixteen palette words at 38, picture stream at 70. Offsets are relative
+to the identifier. AMOS picture banks share the identifier: a word at 14 of 1–6 with a word at 18 of 8 or more is AMOS
+and refused.
+
+Each stream starts with its stored initial value. For every eight output bytes one point bit, most significant first,
+says whether the next run byte replaces the current one; each run bit says whether the next picture byte replaces the
+current one; the picture byte is the output. The output is width-in-words × 2 × planes × lines bytes, ordered planes,
+then lumps, then byte columns, then the lines of a lump. Every sample uses its streams exactly that far (Deark expands a
+PP3 screen to twice the size and reads past its data, without ever showing the excess). A stream that runs into the next
+one, or point bits too few for the size, is refused. Picture Packer files are padded to 256-byte sectors; parsed files
+keep their bytes.
+
+| Layout | Resolution word | Planes | Bits a pixel | Width | Height | Folding (Deark) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Low | 0 | 4 | 4 | words × 16 | lines | none |
+| Medium, PP2 | 1 | 2 | 2 | words × 16 | lines | none |
+| High | 2 | 1 | 1 | words × 16 | lines | none |
+| PP1 | 1 in `.pp1` | 2 | 4 | words × 8 | lines | of every four byte columns, the first two hold planes 0–1 and the next two planes 2–3 of the same pixels |
+| PP3 | 1 in `.pp3` | 2 | 1 | words × 16 | lines × 2 | the first half of the columns are the even lines, the second half the odd; each 32 pixels take two columns of each plane |
+| DAJ | 0 in `.daj` | 4 | 2 | words × 32 | lines | each pair of columns gives 32 pixels: planes 0–1 the first 16, planes 2–3 the next |
+
+A Picture Packer file with resolution 0 or 2 is read as Low or High; a DAJ file with resolution 1 as Medium. PP1 and PP3
+need an even word count. Palettes are ST nine-bit words, or STE twelve-bit when bit 3 of some nibble is used and no top
+nibble is (Deark's rule). One-plane pictures are monochrome: black on white when colour 0 is black, otherwise inverted.
+
+The writer stores a byte where it changes and a run byte where its bits change, picks the largest divisor of the line
+count up to 40 as lines per lump, writes flags 3 for Picture Packer and 2 otherwise (what the samples hold), and zeros
+the unknown words. Colours are reduced to the layout's count and rounded to the ST grid; one-plane pictures are split by
+brightness. Widths must fill whole words (16 pixels; 32 for PP3 and DAJ) and PP3 needs an even height; anything else is
+refused rather than resampled. A `.pac` target gets a bare low-resolution screen; `StosBankWriter` builds sprite, icon
+and native screen banks.
+
+## Observable behaviour
+
+- Given each original file (nine Picture Packer pictures, five bare screens, two sprite banks of 18 and 37 sprites, two
+  screen banks), when read, then every picture equals Deark's, and the file writes back unchanged (`StosSampleTests`,
+  `STOS_SAMPLES`).
+- Given pictures, sprites and icons written in every layout and resolution, when Deark reads them, then it sees what
+  this reader sees (`StosDearkTests`, `DEARK`).
+- Given a representable raster, when written and read, then the pixels agree; transparency survives in sprites and icons.
+- Given bank sets, non-picture banks, misordered or exhausted streams, AMOS headers or unrepresentable geometry, then an
+  InvalidDataException is raised. Ordinary PNG, JPEG or BMP data is refused by every reader.
+- No generic writer oracle is claimed: the registry's writer-oracle sweep has no Deark runner.

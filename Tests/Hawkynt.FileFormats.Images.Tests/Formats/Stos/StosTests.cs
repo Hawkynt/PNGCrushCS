@@ -1,6 +1,7 @@
 using System;
 using System.Buffers.Binary;
 using System.IO;
+using System.Linq;
 using FileFormat.Core;
 using Hawkynt.FileFormats.Images;
 
@@ -89,6 +90,154 @@ public sealed class StosTests {
     Assert.Throws<InvalidDataException>(() => StosBankFile.FromSpan(bytes));
     foreach (var mode in Enum.GetValues<StosPictureMode>())
       Assert.Throws<InvalidDataException>(() => StosPicture.FromSpan(bytes, mode));
+  }
+
+  [Test]
+  public void GivenABareSpriteBank_WhenDetected_ThenItIsAStosBankAndReadsTheSame() {
+    var bank = StosBankFile.ToBytes(StosBankWriter.Sprites([_Image(20, 3)]));
+    var bare = bank[18..];
+    Assert.Multiple(() => {
+      Assert.That(FormatRegistry.DetectFromBytes(bare), Is.EqualTo(ImageFormat.StosBank));
+      Assert.That(StosBankFile.FromSpan(bare).Header, Is.Empty);
+      Assert.That(StosBankFile.ToRawImage(StosBankFile.FromSpan(bare), 0).ToRgba32(), Is.EqualTo(StosBankFile.ToRawImage(StosBankFile.FromSpan(bank), 0).ToRgba32()));
+      Assert.That(StosBankFile.ToBytes(StosBankFile.FromSpan(bare)), Is.EqualTo(bare));
+    });
+  }
+
+  [TestCase(".pac", ImageFormat.StosBank)]
+  [TestCase(".PP1", ImageFormat.StosPp1)]
+  [TestCase(".pp2", ImageFormat.StosPp2)]
+  [TestCase(".pp3", ImageFormat.StosPp3)]
+  [TestCase(".daj", ImageFormat.StosDaj)]
+  public void GivenABarePackedScreen_WhenDetectedFromAFile_ThenItsExtensionNamesTheLayout(string extension, ImageFormat expected) {
+    var mode = expected switch {
+      ImageFormat.StosPp1 => StosPictureMode.Pp1, ImageFormat.StosPp2 => StosPictureMode.Pp2,
+      ImageFormat.StosPp3 => StosPictureMode.Pp3, ImageFormat.StosDaj => StosPictureMode.Daj, _ => StosPictureMode.Low,
+    };
+    var data = StosPicture.FromRawImage(_Image(64, 8), mode).ToBytes();
+    var dir = Directory.CreateTempSubdirectory("stos-");
+    try {
+      var path = new FileInfo(Path.Combine(dir.FullName, "screen" + extension));
+      File.WriteAllBytes(path.FullName, data);
+      Assert.That(FormatRegistry.DetectFromFile(path), Is.EqualTo(expected));
+      Assert.That(FormatRegistry.Read(path)!.ToRgb24(), Is.EqualTo(_Image(64, 8).ToRgb24()));
+    } finally {
+      dir.Delete(recursive: true);
+    }
+  }
+
+  [Test]
+  public void GivenASpriteWithTransparency_WhenWrittenAsTheDefaultBank_ThenOpaqueColoursAndTheMaskSurvive() {
+    var rgba = new byte[21 * 5 * 4];
+    for (var p = 0; p < 21 * 5; ++p) {
+      // Levels of the ST's three-bit channels, so the colours are exactly representable.
+      ReadOnlySpan<byte> levels = [0, 36, 73, 109, 146, 182, 219, 255];
+      rgba[p * 4] = levels[p % 3 * 3 + 1];
+      rgba[p * 4 + 1] = levels[p % 5];
+      rgba[p * 4 + 3] = (byte)(p % 4 == 0 ? 0 : 255);
+    }
+
+    var image = new RawImage { Width = 21, Height = 5, Format = PixelFormat.Rgba32, PixelData = rgba };
+    var file = StosBankFile.FromRawImage(image);
+    var restored = StosBankFile.ToRawImage(StosBankFile.FromSpan(StosBankFile.ToBytes(file)), 0).ToRgba32();
+    Assert.Multiple(() => {
+      Assert.That(file.Kind, Is.EqualTo(StosBankKind.Sprites));
+      Assert.That(file.Sprites.Single().Width, Is.EqualTo(32), "rounded up to whole words");
+      Assert.That(file.BankNumber, Is.EqualTo(1));
+      for (var y = 0; y < 5; ++y)
+      for (var x = 0; x < 32; ++x) {
+        var at = (y * 32 + x) * 4;
+        if (x >= 21) {
+          Assert.That(restored[at + 3], Is.Zero, $"padding at {x},{y}");
+          continue;
+        }
+
+        var source = (y * 21 + x) * 4;
+        Assert.That(restored[at + 3], Is.EqualTo(rgba[source + 3]), $"alpha at {x},{y}");
+        if (rgba[source + 3] != 0)
+          Assert.That(restored.AsSpan(at, 3).ToArray(), Is.EqualTo(rgba.AsSpan(source, 3).ToArray()), $"colour at {x},{y}");
+      }
+    });
+  }
+
+  [Test]
+  public void GivenIcons_WhenWrittenAndRead_ThenMaskAndMonochromeSurvive() {
+    var rgba = new byte[16 * 16 * 4];
+    for (var p = 0; p < 256; ++p) {
+      var white = (p / 16 + p) % 3 == 0;
+      rgba[p * 4] = rgba[p * 4 + 1] = rgba[p * 4 + 2] = white ? (byte)255 : (byte)0;
+      rgba[p * 4 + 3] = p % 5 == 0 ? (byte)0 : (byte)255;
+    }
+
+    var icon = new RawImage { Width = 16, Height = 16, Format = PixelFormat.Rgba32, PixelData = rgba };
+    var file = StosBankFile.FromSpan(StosBankFile.ToBytes(StosBankWriter.Icons([icon, icon])));
+    var restored = StosBankFile.ToRawImage(file, 1).ToRgba32();
+    Assert.Multiple(() => {
+      Assert.That(StosBankFile.ImageCount(file), Is.EqualTo(2));
+      Assert.That(StosBankFile.ReadImageInfo(StosBankFile.ToBytes(file)), Is.EqualTo(new ImageInfo(16, 16, 1, "Monochrome", "None", 2)));
+      for (var p = 0; p < 256; ++p) {
+        Assert.That(restored[p * 4 + 3], Is.EqualTo(rgba[p * 4 + 3]));
+        if (rgba[p * 4 + 3] != 0)
+          Assert.That(restored[p * 4], Is.EqualTo(rgba[p * 4]));
+      }
+    });
+  }
+
+  [Test]
+  public void GivenAScreenBank_WhenWritten_ThenItIsDetectedAndItsResolutionKept() {
+    var bytes = StosBankFile.ToBytes(StosBankWriter.PackedScreen(_Image(48, 9), StosPictureMode.High, bankNumber: 5));
+    var file = StosBankFile.FromSpan(bytes);
+    Assert.Multiple(() => {
+      Assert.That(FormatRegistry.DetectFromBytes(bytes), Is.EqualTo(ImageFormat.StosBank));
+      Assert.That((file.Kind, file.BankNumber, file.Screen!.Mode), Is.EqualTo((StosBankKind.PackedScreen, 5, StosPictureMode.High)));
+      Assert.That(StosBankFile.ToRawImage(file).ToRgb24(), Is.EqualTo(_Image(48, 9).ToRgb24()));
+      Assert.That(StosBankFile.ReadImageInfo(bytes), Is.EqualTo(new ImageInfo(48, 9, 1, "Indexed", "STOS RLE")));
+    });
+  }
+
+  [Test]
+  public void GivenAPacTarget_WhenWritten_ThenABarePackedScreenIsWritten() {
+    var file = StosBankFile.FromRawImage(_Image(32, 4), new FileInfo("screen.PAC"));
+    Assert.That(file.Header, Is.Empty);
+    Assert.That(file.Kind, Is.EqualTo(StosBankKind.PackedScreen));
+  }
+
+  [Test]
+  public void GivenBanksWithoutPictures_WhenRead_ThenTheyAreRefused() {
+    var bank = StosBankFile.ToBytes(StosBankWriter.Sprites([_Image(16, 2)]));
+    var set = (byte[])bank.Clone();
+    set[13] = 0;
+    Assert.That(() => StosBankFile.FromSpan(set), Throws.TypeOf<InvalidDataException>().With.Message.Contains("MBS"));
+    var packed = (byte[])bank.Clone();
+    packed[14] = 0x85;
+    Assert.Throws<InvalidDataException>(() => StosBankFile.FromSpan(packed));
+    var music = (byte[])bank.Clone();
+    BinaryPrimitives.WriteUInt32BigEndian(music.AsSpan(18), 0x13490157);
+    Assert.Throws<InvalidDataException>(() => StosBankFile.FromSpan(music));
+    Assert.That(FormatRegistry.DetectFromBytes(music), Is.Not.EqualTo(ImageFormat.StosBank));
+  }
+
+  [Test]
+  public void GivenBrokenStreamsOrAnAmosHeader_WhenRead_ThenTheyAreRefused() {
+    var data = StosPicture.FromRawImage(_Image(64, 8), StosPictureMode.Low).ToBytes();
+    var swapped = (byte[])data.Clone();
+    BinaryPrimitives.WriteUInt32BigEndian(swapped.AsSpan(20), BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(24)) + 1);
+    Assert.Throws<InvalidDataException>(() => StosPicture.FromSpan(swapped, StosPictureMode.Low));
+    var shortRun = (byte[])data.Clone();
+    BinaryPrimitives.WriteUInt32BigEndian(shortRun.AsSpan(24), BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(20)) + 1);
+    Assert.Throws<InvalidDataException>(() => StosPicture.FromSpan(shortRun, StosPictureMode.Low));
+    var amos = (byte[])data.Clone();
+    amos[15] = 3;
+    amos[19] = 8;
+    Assert.Throws<InvalidDataException>(() => StosPicture.FromSpan(amos, StosPictureMode.Low));
+  }
+
+  [TestCase(StosPictureMode.Low, 24, 4)]
+  [TestCase(StosPictureMode.Pp3, 48, 4)]
+  [TestCase(StosPictureMode.Pp3, 64, 5)]
+  [TestCase(StosPictureMode.Daj, 48, 4)]
+  public void GivenAnUnrepresentableGeometry_WhenWritten_ThenItIsRefused(StosPictureMode mode, int width, int height) {
+    Assert.Throws<InvalidDataException>(() => StosPicture.FromRawImage(_Image(width, height), mode));
   }
 
   private static RawImage _Image(int width, int height) {

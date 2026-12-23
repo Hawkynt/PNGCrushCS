@@ -39642,6 +39642,166 @@ Implements `IEquatable<StellarFile>`, `IImageFormatMetadata<StellarFile>`, `IIma
 | `ToBytes` | `static byte[] ToBytes(StellarFile file)` |  |
 | `ToFile` | `static void ToFile(StellarFile file, FileInfo target)` |  |
 
+### Namespace `FileFormat.Stos`
+
+[`StosBankFile`](#stosbankfile) · [`StosBankKind`](#stosbankkind) · [`StosBankReader`](#stosbankreader) · [`StosBankWriter`](#stosbankwriter) · [`StosDajFile`](#stosdajfile) · [`StosPicture`](#stospicture) · [`StosPictureMode`](#stospicturemode) · [`StosPp1File`](#stospp1file) · [`StosPp2File`](#stospp2file) · [`StosPp3File`](#stospp3file) · [`StosSprite`](#stossprite) · [`StosSpriteResolution`](#stosspriteresolution)
+
+#### `StosBankFile`
+
+Implements `IEquatable<StosBankFile>`, `IImageFormatMetadata<StosBankFile>`, `IImageFormatReader<StosBankFile>`, `IImageFormatWriter<StosBankFile>`, `IImageFromRawImage<StosBankFile>`, `IImageInfoReader<StosBankFile>`, `IImageToRawImage<StosBankFile>`, `IMultiImageFileFormat<StosBankFile>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `StosBankFile` | `StosBankFile()` |  |
+| `DataBankType` | `const byte DataBankType` |  |
+| `IconBankId` | `const uint IconBankId` |  |
+| `SpriteBankId` | `const uint SpriteBankId` |  |
+| `BankNumber` | `int BankNumber { get; }` |  |
+| `Header` | `byte[] Header { get; init; }` |  |
+| `Icons` | `IReadOnlyList<RawImage> Icons { get; init; }` |  |
+| `Kind` | `StosBankKind Kind { get; init; }` |  |
+| `Payload` | `byte[] Payload { get; init; }` |  |
+| `Screen` | `StosPicture Screen { get; init; }` |  |
+| `Sprites` | `IReadOnlyList<StosSprite> Sprites { get; init; }` |  |
+| `FromRawImage` | `static StosBankFile FromRawImage(RawImage image)` |  |
+| `FromRawImage` | `static StosBankFile FromRawImage(RawImage image, FileInfo target)` |  |
+| `FromSpan` | `static StosBankFile FromSpan(ReadOnlySpan<byte> data)` |  |
+| `ImageCount` | `static int ImageCount(StosBankFile file)` |  |
+| `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` |  |
+| `ToBytes` | `static byte[] ToBytes(StosBankFile file)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(StosBankFile file)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(StosBankFile file, int index)` |  |
+
+#### `StosBankKind`
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `Sprites` | `0` |  |
+| `Icons` | `1` |  |
+| `PackedScreen` | `2` |  |
+
+#### `StosBankReader`
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FromBytes` | `static StosBankFile FromBytes(byte[] data)` |  |
+| `FromSpan` | `static StosBankFile FromSpan(ReadOnlySpan<byte> data)` |  |
+| `FromStream` | `static StosBankFile FromStream(Stream stream)` |  |
+
+#### `StosBankWriter`
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Icons` | `static StosBankFile Icons(IReadOnlyList<RawImage> images, int bankNumber = 1)` |  |
+| `PackedScreen` | `static StosBankFile PackedScreen(RawImage image, StosPictureMode mode = 0, int bankNumber = 1)` |  |
+| `Sprites` | `static StosBankFile Sprites(IReadOnlyList<RawImage> images, StosSpriteResolution resolution = 0, int bankNumber = 1)` |  |
+| `ToBytes` | `static byte[] ToBytes(StosBankFile file)` |  |
+
+#### `StosDajFile`
+
+Implements `IEquatable<StosDajFile>`, `IImageFormatMetadata<StosDajFile>`, `IImageFormatReader<StosDajFile>`, `IImageFormatWriter<StosDajFile>`, `IImageFromRawImage<StosDajFile>`, `IImageInfoReader<StosDajFile>`, `IImageToRawImage<StosDajFile>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `StosDajFile` | `StosDajFile()` |  |
+| `Picture` | `StosPicture Picture { get; init; }` |  |
+| `FromRawImage` | `static StosDajFile FromRawImage(RawImage image)` |  |
+| `FromSpan` | `static StosDajFile FromSpan(ReadOnlySpan<byte> data)` |  |
+| `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` |  |
+| `ToBytes` | `static byte[] ToBytes(StosDajFile file)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(StosDajFile file)` |  |
+
+#### `StosPicture`
+
+Implements `IEquatable<StosPicture>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `StosPicture` | `StosPicture()` |  |
+| `Data` | `byte[] Data { get; init; }` |  |
+| `Image` | `RawImage Image { get; init; }` |  |
+| `Mode` | `StosPictureMode Mode { get; init; }` |  |
+| `FromRawImage` | `static StosPicture FromRawImage(RawImage image, StosPictureMode mode)` |  |
+| `FromSpan` | `static StosPicture FromSpan(ReadOnlySpan<byte> data, StosPictureMode mode)` |  |
+| `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header, StosPictureMode mode)` |  |
+| `ToBytes` | `byte[] ToBytes()` |  |
+
+#### `StosPictureMode`
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `Low` | `0` |  |
+| `Medium` | `1` |  |
+| `High` | `2` |  |
+| `Pp1` | `3` |  |
+| `Pp2` | `4` |  |
+| `Pp3` | `5` |  |
+| `Daj` | `6` |  |
+
+#### `StosPp1File`
+
+Implements `IEquatable<StosPp1File>`, `IImageFormatMetadata<StosPp1File>`, `IImageFormatReader<StosPp1File>`, `IImageFormatWriter<StosPp1File>`, `IImageFromRawImage<StosPp1File>`, `IImageInfoReader<StosPp1File>`, `IImageToRawImage<StosPp1File>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `StosPp1File` | `StosPp1File()` |  |
+| `Picture` | `StosPicture Picture { get; init; }` |  |
+| `FromRawImage` | `static StosPp1File FromRawImage(RawImage image)` |  |
+| `FromSpan` | `static StosPp1File FromSpan(ReadOnlySpan<byte> data)` |  |
+| `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` |  |
+| `ToBytes` | `static byte[] ToBytes(StosPp1File file)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(StosPp1File file)` |  |
+
+#### `StosPp2File`
+
+Implements `IEquatable<StosPp2File>`, `IImageFormatMetadata<StosPp2File>`, `IImageFormatReader<StosPp2File>`, `IImageFormatWriter<StosPp2File>`, `IImageFromRawImage<StosPp2File>`, `IImageInfoReader<StosPp2File>`, `IImageToRawImage<StosPp2File>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `StosPp2File` | `StosPp2File()` |  |
+| `Picture` | `StosPicture Picture { get; init; }` |  |
+| `FromRawImage` | `static StosPp2File FromRawImage(RawImage image)` |  |
+| `FromSpan` | `static StosPp2File FromSpan(ReadOnlySpan<byte> data)` |  |
+| `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` |  |
+| `ToBytes` | `static byte[] ToBytes(StosPp2File file)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(StosPp2File file)` |  |
+
+#### `StosPp3File`
+
+Implements `IEquatable<StosPp3File>`, `IImageFormatMetadata<StosPp3File>`, `IImageFormatReader<StosPp3File>`, `IImageFormatWriter<StosPp3File>`, `IImageFromRawImage<StosPp3File>`, `IImageInfoReader<StosPp3File>`, `IImageToRawImage<StosPp3File>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `StosPp3File` | `StosPp3File()` |  |
+| `Picture` | `StosPicture Picture { get; init; }` |  |
+| `FromRawImage` | `static StosPp3File FromRawImage(RawImage image)` |  |
+| `FromSpan` | `static StosPp3File FromSpan(ReadOnlySpan<byte> data)` |  |
+| `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` |  |
+| `ToBytes` | `static byte[] ToBytes(StosPp3File file)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(StosPp3File file)` |  |
+
+#### `StosSprite`
+
+Implements `IEquatable<StosSprite>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `StosSprite` | `StosSprite(StosSpriteResolution Resolution, int Width, int Height, int HotspotX, int HotspotY, RawImage Image)` |  |
+| `Height` | `int Height { get; init; }` |  |
+| `HotspotX` | `int HotspotX { get; init; }` |  |
+| `HotspotY` | `int HotspotY { get; init; }` |  |
+| `Image` | `RawImage Image { get; init; }` |  |
+| `Resolution` | `StosSpriteResolution Resolution { get; init; }` |  |
+| `Width` | `int Width { get; init; }` |  |
+
+#### `StosSpriteResolution`
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `Low` | `0` |  |
+| `Medium` | `1` |  |
+| `High` | `2` |  |
+
 ### Namespace `FileFormat.SunIcon`
 
 [`SunIconFile`](#suniconfile) · [`SunIconReader`](#suniconreader) · [`SunIconWriter`](#suniconwriter)
