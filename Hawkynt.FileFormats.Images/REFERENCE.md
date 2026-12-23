@@ -17893,6 +17893,172 @@ Implements `IEquatable<Flip64File>`, `IImageFormatMetadata<Flip64File>`, `IImage
 | --- | --- | --- |
 | `ToBytes` | `static byte[] ToBytes(Flip64File file)` |  |
 
+### Namespace `FileFormat.Flir`
+
+[`FlirCameraInfo`](#flircamerainfo) · [`FlirContainer`](#flircontainer) · [`FlirFile`](#flirfile) · [`FlirFpfFile`](#flirfpffile) · [`FlirFpfImageType`](#flirfpfimagetype) · [`FlirFpfPixelFormat`](#flirfpfpixelformat) · [`FlirFrame`](#flirframe) · [`FlirRawEncoding`](#flirrawencoding) · [`FlirReader`](#flirreader) · [`FlirRecord`](#flirrecord)
+
+#### `FlirCameraInfo`
+
+Implements `IEquatable<FlirCameraInfo>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FlirCameraInfo` | `FlirCameraInfo()` |  |
+| `AtmosphericTemperature` | `float AtmosphericTemperature { get; init; }` |  |
+| `AtmosphericTransAlpha1` | `float AtmosphericTransAlpha1 { get; init; }` |  |
+| `AtmosphericTransAlpha2` | `float AtmosphericTransAlpha2 { get; init; }` |  |
+| `AtmosphericTransBeta1` | `float AtmosphericTransBeta1 { get; init; }` |  |
+| `AtmosphericTransBeta2` | `float AtmosphericTransBeta2 { get; init; }` |  |
+| `AtmosphericTransX` | `float AtmosphericTransX { get; init; }` |  |
+| `CameraModel` | `string CameraModel { get; init; }` |  |
+| `CameraSerialNumber` | `string CameraSerialNumber { get; init; }` |  |
+| `Data` | `byte[] Data { get; init; }` |  |
+| `Emissivity` | `float Emissivity { get; init; }` |  |
+| `HasCalibration` | `bool HasCalibration { get; }` |  |
+| `IrWindowTemperature` | `float IrWindowTemperature { get; init; }` |  |
+| `IrWindowTransmission` | `float IrWindowTransmission { get; init; }` |  |
+| `LensModel` | `string LensModel { get; init; }` |  |
+| `ObjectDistance` | `float ObjectDistance { get; init; }` |  |
+| `PlanckB` | `float PlanckB { get; init; }` |  |
+| `PlanckF` | `float PlanckF { get; init; }` |  |
+| `PlanckO` | `int PlanckO { get; init; }` |  |
+| `PlanckR1` | `float PlanckR1 { get; init; }` |  |
+| `PlanckR2` | `float PlanckR2 { get; init; }` |  |
+| `ReflectedApparentTemperature` | `float ReflectedApparentTemperature { get; init; }` |  |
+| `RelativeHumidity` | `float RelativeHumidity { get; init; }` |  |
+| `FromRecord` | `static FlirCameraInfo FromRecord(byte[] data)` |  |
+| `ToKelvinCompensated` | `double? ToKelvinCompensated(double count)` |  |
+| `ToKelvin` | `double? ToKelvin(double count)` |  |
+
+#### `FlirContainer`
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `Fff` | `0` |  |
+| `RadiometricJpeg` | `1` |  |
+
+#### `FlirFile`
+
+Implements `IImageFormatMetadata<FlirFile>`, `IImageFormatReader<FlirFile>`, `IImageInfoReader<FlirFile>`, `IImageToRawImage<FlirFile>`, `IMultiImageFileFormat<FlirFile>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FlirFile` | `FlirFile()` |  |
+| `Container` | `FlirContainer Container { get; init; }` |  |
+| `Frames` | `IReadOnlyList<FlirFrame> Frames { get; init; }` |  |
+| `Jpeg` | `byte[] Jpeg { get; init; }` |  |
+| `Counts` | `static RawImage Counts(FlirFrame frame)` |  |
+| `ImageCount` | `static int ImageCount(FlirFile file)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(FlirFile file)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(FlirFile file, int index)` |  |
+
+#### `FlirFpfFile`
+
+Implements `IImageFormatMetadata<FlirFpfFile>`, `IImageFormatReader<FlirFpfFile>`, `IImageInfoReader<FlirFpfFile>`, `IImageToRawImage<FlirFpfFile>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FlirFpfFile` | `FlirFpfFile()` |  |
+| `HeaderSize` | `const int HeaderSize` |  |
+| `AtmosphericTemperature` | `float AtmosphericTemperature { get; init; }` |  |
+| `CameraModel` | `string CameraModel { get; init; }` |  |
+| `Emissivity` | `float Emissivity { get; init; }` |  |
+| `Header` | `byte[] Header { get; init; }` |  |
+| `Height` | `int Height { get; init; }` |  |
+| `ImageDataOffset` | `int ImageDataOffset { get; init; }` |  |
+| `ImageType` | `int ImageType { get; init; }` |  |
+| `ObjectDistance` | `float ObjectDistance { get; init; }` |  |
+| `PixelFormat` | `FlirFpfPixelFormat PixelFormat { get; init; }` |  |
+| `ReflectedApparentTemperature` | `float ReflectedApparentTemperature { get; init; }` |  |
+| `RelativeHumidity` | `float RelativeHumidity { get; init; }` |  |
+| `Values` | `double[] Values { get; init; }` |  |
+| `Version` | `int Version { get; init; }` |  |
+| `Width` | `int Width { get; init; }` |  |
+| `FromSpan` | `static FlirFpfFile FromSpan(ReadOnlySpan<byte> data)` |  |
+| `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(FlirFpfFile file)` |  |
+
+#### `FlirFpfImageType`
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `Temperature` | `0` |  |
+| `TemperatureDifference` | `1` |  |
+| `ObjectSignal` | `2` |  |
+| `ObjectSignalDifference` | `3` |  |
+
+#### `FlirFpfPixelFormat`
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `UInt16` | `0` |  |
+| `UInt32` | `1` |  |
+| `Float32` | `2` |  |
+| `Float64` | `3` |  |
+
+#### `FlirFrame`
+
+Implements `IEquatable<FlirFrame>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FlirFrame` | `FlirFrame()` |  |
+| `BigEndianDirectory` | `bool BigEndianDirectory { get; init; }` |  |
+| `CameraInfo` | `FlirCameraInfo CameraInfo { get; init; }` |  |
+| `Counts` | `ushort[] Counts { get; init; }` |  |
+| `Creator` | `string Creator { get; init; }` |  |
+| `Encoding` | `FlirRawEncoding Encoding { get; init; }` |  |
+| `FormatVersion` | `int FormatVersion { get; init; }` |  |
+| `Height` | `int Height { get; init; }` |  |
+| `Item` | `ushort this[int x, int y] { get; }` |  |
+| `Previews` | `IReadOnlyList<byte[]> Previews { get; init; }` |  |
+| `Records` | `IReadOnlyList<FlirRecord> Records { get; init; }` |  |
+| `Width` | `int Width { get; init; }` |  |
+| `CompensatedKelvinAt` | `double? CompensatedKelvinAt(int x, int y)` |  |
+| `KelvinAt` | `double? KelvinAt(int x, int y)` |  |
+
+#### `FlirRawEncoding`
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `Uncompressed` | `0` |  |
+| `Png` | `1` |  |
+| `JpegLs` | `2` |  |
+
+#### `FlirReader`
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FromBytes` | `static FlirFile FromBytes(byte[] data)` |  |
+| `FromFile` | `static FlirFile FromFile(FileInfo file)` |  |
+| `FromSpan` | `static FlirFile FromSpan(ReadOnlySpan<byte> data)` |  |
+| `IsFff` | `static bool IsFff(ReadOnlySpan<byte> data)` |  |
+| `IsRadiometricJpeg` | `static bool IsRadiometricJpeg(ReadOnlySpan<byte> data)` |  |
+| `JoinJpegSegments` | `static byte[] JoinJpegSegments(ReadOnlySpan<byte> data)` |  |
+| `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> data)` |  |
+
+#### `FlirRecord`
+
+Implements `IEquatable<FlirRecord>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FlirRecord` | `FlirRecord(int Type, int Subtype, uint Version, uint Index, uint Parent, uint ObjectNumber, uint Checksum, byte[] Data)` |  |
+| `CameraInfo` | `const int CameraInfo` |  |
+| `EmbeddedImage` | `const int EmbeddedImage` |  |
+| `PaletteInfo` | `const int PaletteInfo` |  |
+| `RawData` | `const int RawData` |  |
+| `Checksum` | `uint Checksum { get; init; }` |  |
+| `Data` | `byte[] Data { get; init; }` |  |
+| `Index` | `uint Index { get; init; }` |  |
+| `ObjectNumber` | `uint ObjectNumber { get; init; }` |  |
+| `Parent` | `uint Parent { get; init; }` |  |
+| `Subtype` | `int Subtype { get; init; }` |  |
+| `Type` | `int Type { get; init; }` |  |
+| `Version` | `uint Version { get; init; }` |  |
+
 ### Namespace `FileFormat.FloorDesigner`
 
 [`FloorDesignerFile`](#floordesignerfile) · [`FloorDesignerReader`](#floordesignerreader) · [`FloorDesignerWriter`](#floordesignerwriter)

@@ -332,6 +332,41 @@ public sealed class ConversionServiceTests {
   }
 
   [Test]
+  public void ConvertBatch_FlirThermalFrameToPng_KeepsTheSensorCounts() {
+    using var scratch = new ScratchFolder("batch-flir");
+    var source = scratch.Sub("in");
+    var destination = scratch.Sub("out");
+
+    // One FFF frame: header, a directory of one raw data record, the record (byte-order mark 2, 5×3, counts).
+    const int width = 5, height = 3;
+    var file = new byte[0x40 + 0x20 + 0x20 + width * height * 2];
+    "FFF\0"u8.CopyTo(file);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(0x14), 100);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(0x18), 0x40);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(0x1C), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(0x40), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(0x42), 2);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(0x4C), 0x60);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(0x50), 0x20 + width * height * 2);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(0x60), 2);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(0x62), width);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(0x64), height);
+    for (var i = 0; i < width * height; ++i)
+      System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(0x80 + 2 * i), (ushort)(15000 + 97 * i));
+    var thermal = new FileInfo(Path.Combine(source.FullName, "frame.fff"));
+    File.WriteAllBytes(thermal.FullName, file);
+
+    Assert.That(FormatRegistry.DetectFromFile(thermal), Is.EqualTo(ImageFormat.Flir));
+    var results = ConversionService.ConvertBatch([thermal], FormatRegistry.GetEntry(ImageFormat.Png)!, destination, overwrite: true);
+    Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+
+    var png = FormatRegistry.Read(destination.GetFiles("*.png").Single())!;
+    Assert.That((png.Width, png.Height, png.Format), Is.EqualTo((width, height, FileFormat.Core.PixelFormat.Gray16)));
+    var counts = Enumerable.Range(0, width * height).Select(i => (png.PixelData[2 * i] << 8) | png.PixelData[2 * i + 1]);
+    Assert.That(counts, Is.EqualTo(Enumerable.Range(0, width * height).Select(i => 15000 + 97 * i)));
+  }
+
+  [Test]
   public void ConvertBatch_SensorMosaicToRawDngAndOnToPng_DevelopsTheSamePicture() {
     using var scratch = new ScratchFolder("batch-dng");
     var source = scratch.Sub("in");
