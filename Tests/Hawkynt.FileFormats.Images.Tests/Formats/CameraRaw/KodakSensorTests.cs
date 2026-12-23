@@ -135,21 +135,43 @@ public sealed class KodakSensorTests {
   [Test]
   [Explicit("Reads real camera files from CAMERA_RAW_CORPUS using LibRaw.")]
   public void Corpus_KodakMosaicsMatchLibRaw() {
-    var files = LibRawOracle.CorpusFiles(".dcr", ".dcs", ".kdc").ToArray();
+    var files = LibRawOracle.CorpusFiles(".dcr", ".dcs", ".kdc", ".tif").ToArray();
     if (files.Length == 0)
       Assert.Inconclusive("Set CAMERA_RAW_CORPUS to a folder containing Kodak raw files.");
     var compared = 0;
-    foreach (var path in files) {
-      var ours = CameraRawReader.ReadSensor(File.ReadAllBytes(path));
-      if (ours.Channels != 1 || ours.Codec.Contains("JPEG"))
-        continue;
-      var theirs = LibRawOracle.UnprocessedFile(path);
-      if (theirs == null)
-        continue;
-      ++compared;
-      Assert.That(LibRawOracle.FirstDifference(ours, theirs.Value), Is.Null, path);
-    }
+    Assert.Multiple(() => {
+      foreach (var path in files) {
+        var bytes = File.ReadAllBytes(path);
+        if (!CameraRawReader.ClaimsSensor(bytes))
+          continue;
+        var ours = CameraRawReader.ReadSensor(bytes);
+        var theirs = LibRawOracle.UnprocessedFile(path);
+        if (theirs == null)
+          continue;
+        ++compared;
+        TestContext.Out.WriteLine($"{Path.GetFileName(path)} {ours.Codec} {ours.Width}x{ours.Height}");
+        Assert.That(LibRawOracle.FirstDifference(ours, theirs.Value), Is.Null, path);
+      }
+    });
     Assert.That(compared, Is.GreaterThan(0));
+  }
+
+  [Test]
+  [Explicit("Reads real camera files from CAMERA_RAW_CORPUS.")]
+  public void Corpus_KodakRawsAreDetectedAndDeveloped() {
+    var files = LibRawOracle.CorpusFiles(".dcr", ".dcs", ".kdc", ".tif").ToArray();
+    if (files.Length == 0)
+      Assert.Inconclusive("Set CAMERA_RAW_CORPUS to a folder containing Kodak raw files.");
+    Assert.Multiple(() => {
+      foreach (var path in files) {
+        var file = new FileInfo(path);
+        var detected = FormatRegistry.DetectFromFile(file);
+        var picture = FormatRegistry.Read(file);
+        TestContext.Out.WriteLine($"{file.Name} {detected} {picture?.Width}x{picture?.Height}");
+        Assert.That(detected, Is.EqualTo(ImageFormat.CameraRaw), path);
+        Assert.That(picture, Is.Not.Null, path);
+      }
+    });
   }
 
   // A TIFF with one sensor IFD and optionally a Kodak private IFD containing the expansion curve.

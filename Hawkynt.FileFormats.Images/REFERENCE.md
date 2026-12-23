@@ -6852,6 +6852,7 @@ Implements `IEquatable<CameraRawFile>`, `IImageFormatMetadata<CameraRawFile>`, `
 | `Fujifilm` | `7` |  |
 | `Samsung` | `8` |  |
 | `Generic` | `9` |  |
+| `Kodak` | `10` |  |
 
 #### `CameraRawReader`
 
