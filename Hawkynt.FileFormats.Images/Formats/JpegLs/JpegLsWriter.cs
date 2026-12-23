@@ -3,8 +3,8 @@ using System.IO;
 
 namespace FileFormat.JpegLs;
 
-/// <summary>Writes JPEG-LS (ITU-T T.87) files with default thresholds: one scan, sample-interleaved where there are
-/// several components, as CharLS writes them.</summary>
+/// <summary>Writes JPEG-LS (ITU-T T.87) files with default thresholds in one scan, line-interleaved where there are
+/// several components: CharLS reads every interleave mode, FFmpeg only this one and the non-interleaved.</summary>
 public static class JpegLsWriter {
 
   public static byte[] ToBytes(JpegLsFile file) {
@@ -34,7 +34,7 @@ public static class JpegLsWriter {
     if (file.ComponentCount == 1)
       _GreyScan(stream, file, maxVal, wide);
     else
-      _SampleInterleavedScan(stream, file, maxVal, wide);
+      _LineInterleavedScan(stream, file, maxVal, wide);
 
     _Marker(stream, JpegLsReader.MarkerEoi);
     return stream.ToArray();
@@ -78,9 +78,9 @@ public static class JpegLsWriter {
     stream.Write(output.Finish());
   }
 
-  private static void _SampleInterleavedScan(Stream stream, JpegLsFile file, int maxVal, bool wide) {
+  private static void _LineInterleavedScan(Stream stream, JpegLsFile file, int maxVal, bool wide) {
     var count = file.ComponentCount;
-    _Sos(stream, count, file.NearLossless, JpegLsInterleaveMode.Sample);
+    _Sos(stream, count, file.NearLossless, JpegLsInterleaveMode.Line);
     var coder = JpegLsScanCoder.Create(maxVal, file.NearLossless);
     var output = new JpegLsScanCoder.BitOutput();
     var previous = new int[count][];
@@ -90,14 +90,14 @@ public static class JpegLsWriter {
       current[c] = new int[file.Width + 2];
     }
 
-    var runIndex = 0;
-    for (var y = 0; y < file.Height; ++y) {
-      for (var c = 0; c < count; ++c)
+    var runIndex = new int[count];
+    for (var y = 0; y < file.Height; ++y)
+      for (var c = 0; c < count; ++c) {
         for (var x = 0; x < file.Width; ++x)
           current[c][x + 1] = _Sample(file, x, y, c, maxVal, wide);
-      coder.EncodeSampleLine(output, previous, current, file.Width, ref runIndex);
-      (previous, current) = (current, previous);
-    }
+        coder.EncodeLine(output, previous[c], current[c], file.Width, ref runIndex[c]);
+        (previous[c], current[c]) = (current[c], previous[c]);
+      }
 
     stream.Write(output.Finish());
   }
