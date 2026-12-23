@@ -23,7 +23,7 @@ public readonly record struct JpegLsFile : IImageFormatReader<JpegLsFile>, IImag
   /// <summary>Image height in pixels.</summary>
   public int Height { get; init; }
 
-  /// <summary>Bits per sample (8 or 16).</summary>
+  /// <summary>Bits per sample, 2 to 16.</summary>
   public int BitsPerSample { get; init; }
 
   /// <summary>Number of components (1 for grayscale, 3 for RGB).</summary>
@@ -32,7 +32,7 @@ public readonly record struct JpegLsFile : IImageFormatReader<JpegLsFile>, IImag
   /// <summary>Near-lossless parameter (0 = lossless).</summary>
   public int NearLossless { get; init; }
 
-  /// <summary>Pixel data: for 8-bit: Gray8 (1 comp) or Rgb24 (3 comp); for 16-bit: Gray16 BE (1 comp) or Rgb48 BE (3 comp).</summary>
+  /// <summary>Samples, components interleaved: one byte each up to 8 bits, else two bytes big-endian.</summary>
   public byte[] PixelData { get; init; }
 
   public static RawImage ToRawImage(JpegLsFile file) {
