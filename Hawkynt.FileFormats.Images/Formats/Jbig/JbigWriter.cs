@@ -1,21 +1,36 @@
-﻿using System;
-using System.Collections.Generic;
+using System;
+using System.IO;
 
 namespace FileFormat.Jbig;
 
-/// <summary>Encodes 1bpp pixel data to JBIG1 (ITU-T T.82) BIE format.</summary>
+/// <summary>Encodes 1bpp pixel data as a JBIG1 (ITU-T T.82) bi-level image entity.</summary>
+/// <remarks>
+/// The entity holds the lowest resolution layer alone (D = 0) of one bit plane, coded with the
+/// three-line template, the adaptive pixel left in its default place (MX = 0, so no <c>ATMOVE</c>),
+/// and typical prediction on. Stripes are as high as jbigkit's <c>pbmtojbg</c> makes them by
+/// default, a 35th of the image but between 2 and 128 lines, each ending in <c>SDNORM</c> so the
+/// statistics carry over from stripe to stripe.
+/// </remarks>
 public static class JbigWriter {
+
+  private const byte _ESCAPE = 0xFF;
+  private const byte _SDNORM = 0x02;
 
   public static byte[] ToBytes(JbigFile file) {
     ArgumentNullException.ThrowIfNull(file);
     return Assemble(file.PixelData, file.Width, file.Height);
   }
 
+  /// <summary>Encodes packed rows, most significant bit first, ceil(width / 8) bytes each, 1 = black.</summary>
   internal static byte[] Assemble(byte[] pixelData, int width, int height) {
+    ArgumentNullException.ThrowIfNull(pixelData);
+    ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
+    ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
     var bytesPerRow = (width + 7) / 8;
-    var l0 = height; // single stripe for simplicity
+    if (pixelData.LongLength < (long)bytesPerRow * height)
+      throw new ArgumentException($"{width} x {height} pixels take {(long)bytesPerRow * height} bytes, but only {pixelData.Length} were given.", nameof(pixelData));
 
-    // Build header
+    var linesPerStripe = Math.Clamp(height / 35, 2, 128);
     var header = new JbigHeader(
       DL: 0,
       D: 0,
@@ -23,92 +38,54 @@ public static class JbigWriter {
       Reserved: 0,
       XD: width,
       YD: height,
-      L0: l0,
-      MX: 8,
+      L0: linesPerStripe,
+      MX: 0,
       MY: 0,
-      Options: JbigHeader.OptionTPBON,
-      Order: 0
+      Order: 0,
+      Options: JbigHeader.OptionTPBON
     );
 
-    var result = new List<byte>();
+    using var output = new MemoryStream();
     var headerBytes = new byte[JbigHeader.StructSize];
-    header.WriteTo(headerBytes.AsSpan());
-    result.AddRange(headerBytes);
+    header.WriteTo(headerBytes);
+    output.Write(headerBytes);
 
-    // Encode all stripes
-    var stripeStart = 0;
-    while (stripeStart < height) {
-      var stripeEnd = Math.Min(stripeStart + l0, height);
-      var stripeData = _EncodeStripe(pixelData, width, height, bytesPerRow, stripeStart, stripeEnd);
-      result.AddRange(stripeData);
-
-      // Write SDNORM marker
-      result.Add(0xFF);
-      result.Add(0x02);
-
-      stripeStart = stripeEnd;
-    }
-
-    return [.. result];
-  }
-
-  private static byte[] _EncodeStripe(byte[] pixelData, int width, int height, int bytesPerRow, int stripeStart, int stripeEnd) {
+    var lineLength = width + 2 * JbigContext.Margin;
+    var current = new byte[lineLength];
+    var above1 = new byte[lineLength];
+    var above2 = new byte[lineLength];
     var states = new int[JbigContext.ContextCount];
     var mps = new int[JbigContext.ContextCount];
-    var encoder = new ArithmeticCoder.Encoder();
+    var lineNotTypicalAbove = true;
 
-    var cur = new byte[width];
-    var prev1 = new byte[width];
-    var prev2 = new byte[width];
+    for (var stripeStart = 0; stripeStart < height; stripeStart += linesPerStripe) {
+      var encoder = new ArithmeticCoder.Encoder();
+      var stripeEnd = Math.Min(stripeStart + linesPerStripe, height);
+      for (var y = stripeStart; y < stripeEnd; ++y) {
+        var rowOffset = y * bytesPerRow;
+        for (var x = 0; x < width; ++x)
+          current[x + JbigContext.Margin] = (byte)((pixelData[rowOffset + (x >> 3)] >> (7 - (x & 7))) & 1);
 
-    // The documented context for the pseudo-pixel, matching what the reader now uses. It is a fixed
-    // number rather than a derived one, so a wrong value is not obviously wrong: it merely shares
-    // statistics with whichever real context has that index.
-    const int tpContext = 0x0E5;
+        // A line is typical when it repeats the one above (a blank line, at the top): the decoder
+        // then copies it and no pixel of it is coded. SLNTP says whether that changed since the last line.
+        var lineNotTypical = !current.AsSpan(JbigContext.Margin, width).SequenceEqual(above1.AsSpan(JbigContext.Margin, width));
+        encoder.EncodeBit(lineNotTypical == lineNotTypicalAbove ? 1 : 0, JbigContext.TypicalPredictionThreeLine, states, mps);
+        lineNotTypicalAbove = lineNotTypical;
 
-    byte[] prevLine = new byte[width];
-    var ltp = false;
+        if (lineNotTypical)
+          for (var x = 0; x < width; ++x) {
+            var o = x + JbigContext.Margin;
+            encoder.EncodeBit(current[o], JbigContext.ThreeLine(above2, above1, current, o, above1[o + 2]), states, mps);
+          }
 
-    for (var y = stripeStart; y < stripeEnd; ++y) {
-      // Unpack current row
-      Array.Clear(cur);
-      var rowOffset = y * bytesPerRow;
-      for (var x = 0; x < width; ++x)
-        cur[x] = (byte)((pixelData[rowOffset + (x >> 3)] >> (7 - (x & 7))) & 1);
-
-      // Check if this line is the same as previous (for TPBON)
-      var isTypical = y > 0 && _LinesEqual(cur, prevLine, width);
-
-      // TPBON: encode whether typical prediction changes
-      var slntp = isTypical != ltp ? 1 : 0;
-      encoder.EncodeBit(slntp, tpContext, states, mps);
-      ltp = isTypical;
-
-      if (!isTypical) {
-        for (var x = 0; x < width; ++x) {
-          var cx = JbigContext.GetContext(cur, prev1, prev2, x, width);
-          encoder.EncodeBit(cur[x], cx, states, mps);
-        }
+        (above2, above1, current) = (above1, current, above2);
       }
 
-      // Save for typical prediction check
-      cur.AsSpan(0, width).CopyTo(prevLine);
-
-      // Shift line buffers
-      var temp = prev2;
-      prev2 = prev1;
-      prev1 = cur;
-      cur = temp;
+      output.Write(encoder.Flush());
+      output.WriteByte(_ESCAPE);
+      output.WriteByte(_SDNORM);
     }
 
-    return encoder.Flush();
-  }
-
-  private static bool _LinesEqual(byte[] a, byte[] b, int length) {
-    for (var i = 0; i < length; ++i)
-      if (a[i] != b[i])
-        return false;
-
-    return true;
+    return output.ToArray();
   }
 }

@@ -12,7 +12,7 @@ public sealed class NieFile :
   /// <summary>Magic bytes: nïE = 0x6E 0xC3 0xAF 0x45.</summary>
   public static readonly byte[] MagicBytes = [0x6E, 0xC3, 0xAF, 0x45];
 
-  /// <summary>Header size: 4 (magic) + 4 (config + padding) + 4 (width) + 4 (height) = 16 bytes.</summary>
+  /// <summary>Header size: 4 (magic) + 4 (version and configuration) + 4 (width) + 4 (height) = 16 bytes.</summary>
   public const int HeaderSize = 16;
 
   static string IImageFormatMetadata<NieFile>.PrimaryExtension => ".nie";
@@ -28,7 +28,7 @@ public sealed class NieFile :
   public byte[] PixelData { get; init; } = [];
 
   /// <summary>Number of bytes per pixel for the current pixel configuration.</summary>
-  public int BytesPerPixel => this.PixelConfig is NiePixelConfig.Bgra16 or NiePixelConfig.BgraPremul16 ? 8 : 4;
+  public int BytesPerPixel => NieConfiguration.BytesPerPixel(this.PixelConfig);
 
   /// <summary>Whether the pixel data uses premultiplied alpha.</summary>
   public bool IsPremultiplied => this.PixelConfig is NiePixelConfig.BgraPremul8 or NiePixelConfig.BgraPremul16;
@@ -39,12 +39,15 @@ public sealed class NieFile :
   /// <summary>Converts a NIE image to a <see cref="RawImage"/>.</summary>
   public static RawImage ToRawImage(NieFile file) {
     ArgumentNullException.ThrowIfNull(file);
-    var width = file.Width;
-    var height = file.Height;
-    var src = file.PixelData;
-    var pixelCount = width * height;
+    return ToRawImage(file.Width, file.Height, file.PixelConfig, file.PixelData);
+  }
 
-    if (file.Is16Bit) {
+  /// <summary>Converts one NIE payload (also an NIA frame) to a <see cref="RawImage"/>.</summary>
+  internal static RawImage ToRawImage(int width, int height, NiePixelConfig config, byte[] src) {
+    var pixelCount = width * height;
+    var premultiplied = NieConfiguration.IsPremultiplied(config);
+
+    if (NieConfiguration.BytesPerPixel(config) == 8) {
       // BGRA16 → Rgba64 (big-endian uint16 per channel, reorder B,G,R,A → R,G,B,A)
       var result = new byte[pixelCount * 8];
       for (var i = 0; i < pixelCount; ++i) {
@@ -57,7 +60,7 @@ public sealed class NieFile :
         var r = (ushort)(src[si + 4] | (src[si + 5] << 8));
         var a = (ushort)(src[si + 6] | (src[si + 7] << 8));
 
-        if (file.IsPremultiplied && a > 0 && a < 65535) {
+        if (premultiplied && a > 0 && a < 65535) {
           r = (ushort)Math.Min(r * 65535 / a, 65535);
           g = (ushort)Math.Min(g * 65535 / a, 65535);
           b = (ushort)Math.Min(b * 65535 / a, 65535);
@@ -82,7 +85,7 @@ public sealed class NieFile :
       var result = new byte[pixelCount * 4];
       var copyLen = Math.Min(src.Length, result.Length);
 
-      if (file.IsPremultiplied) {
+      if (premultiplied) {
         for (var i = 0; i < pixelCount; ++i) {
           var si = i * 4;
           if (si + 3 >= src.Length)

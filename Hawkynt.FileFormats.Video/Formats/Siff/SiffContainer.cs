@@ -174,7 +174,7 @@ public sealed class SiffContainer : IVideoContainerReader<SiffContainer> {
         this._data.Span.Slice(at, end - at).CopyTo(joined.AsSpan(prefixLength));
         video = joined;
       }
-      var durationTicks = _VbDuration(video.Span, prefixLength, flags, this._version);
+      var durationTicks = VbDuration(video.Span, prefixLength, flags, this._version);
       if (audioPacket is { } audio)
         yield return audio;
       yield return new(0, video, pts, pts, durationTicks, frame == 0);
@@ -210,7 +210,7 @@ public sealed class SiffContainer : IVideoContainerReader<SiffContainer> {
         throw new InvalidDataException("SIFF FCP frame length is smaller than its header and control byte.");
       this._Require(at, length);
       var packet = this._data.Slice(at + 2, length - 2);
-      var (audioOffset, audioLength, duration) = this._FcpFields(packet.Span);
+      var (audioOffset, audioLength, duration) = FcpFields(packet.Span, (_Le16(this._header.Span, 0) & 0x2000) != 0);
       // Native video packets retain the audio bytes, like the reference packet layout.
       yield return new(0, packet, pts, pts, duration, frame == 0);
       if (audioLength != 0) {
@@ -222,7 +222,10 @@ public sealed class SiffContainer : IVideoContainerReader<SiffContainer> {
     }
   }
 
-  private (int AudioOffset, int AudioLength, int Duration) _FcpFields(ReadOnlySpan<byte> packet) {
+  internal static (int AudioOffset, int AudioLength, int Duration) FcpFields(ReadOnlySpan<byte> packet, bool motionPresent) {
+    if (packet.Length < 6)
+      throw new InvalidDataException("SIFF FCP header is truncated.");
+
     var audio = _Le16(packet, 0);
     var duration = _Le16(packet, 2);
     var colors = _Le16(packet, 4);
@@ -232,13 +235,13 @@ public sealed class SiffContainer : IVideoContainerReader<SiffContainer> {
         throw new InvalidDataException("SIFF FCP palette is invalid.");
       at += 2 + 3 * colors;
     }
-    var motion = (_Le16(this._header.Span, 0) & 0x2000) != 0 ? 4 : 0;
+    var motion = motionPresent ? 4 : 0;
     if (at + audio + motion >= packet.Length)
       throw new InvalidDataException("SIFF FCP fields run outside the frame.");
     return (at, audio, duration == 0 ? 100 : duration);
   }
 
-  private static int _VbDuration(ReadOnlySpan<byte> packet, int at, int flags, int version) {
+  internal static int VbDuration(ReadOnlySpan<byte> packet, int at, int flags, int version) {
     for (var mask = 8; mask <= 16; mask <<= 1) {
       if ((flags & mask) == 0)
         continue;
@@ -258,9 +261,11 @@ public sealed class SiffContainer : IVideoContainerReader<SiffContainer> {
     return version == 1 ? 1 : duration == 0 ? 80 : duration;
   }
 
-  private long _SampleCount(int bytes) {
+  private long _SampleCount(int bytes) => PcmSampleCount(bytes, this._audioBits, this._channels);
+
+  internal static long PcmSampleCount(int bytes, int depth, int channels) {
     var bits = (long)bytes * 8;
-    var sampleBits = this._audioBits * this._channels;
+    var sampleBits = depth * channels;
     if (bits % sampleBits != 0)
       throw new InvalidDataException("SIFF PCM packet ends inside a sample group.");
     return bits / sampleBits;

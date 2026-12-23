@@ -38,7 +38,7 @@ public sealed class HnmContainer : IVideoContainerReader<HnmContainer> {
   public static string[] FileExtensions => [".hnm"];
 
   public static bool? MatchesSignature(ReadOnlySpan<byte> header) {
-    if (_HasLegacyHnm0Signature(header) || _HasRawHnm0Signature(header))
+    if (_HasLegacyHnm0Signature(header) || _HasRawHnm0Signature(header) || _HasCompressedHnm0Signature(header))
       return true;
     if (header.Length < 4)
       return null;
@@ -93,13 +93,45 @@ public sealed class HnmContainer : IVideoContainerReader<HnmContainer> {
     }
   }
 
+  // The original films' picture records carry an HSQ preamble: expanded length, zero, packed length
+  // and a salt making the six bytes sum to 171. A palette record that ends on its terminator followed
+  // by such a record is a third structural signature; an HNM1 header never ends on its terminator,
+  // because its frame index follows the palette.
+  private static bool _HasCompressedHnm0Signature(ReadOnlySpan<byte> header) {
+    if (header.Length < 4)
+      return false;
+    var size = BinaryPrimitives.ReadUInt16LittleEndian(header);
+    if (size < 3 || size > header.Length - 12)
+      return false;
+    int paletteEnd;
+    try {
+      paletteEnd = 2 + PaletteLength(header[2..size], false);
+    } catch (InvalidDataException) {
+      return false;
+    }
+    if (size - paletteEnd > 1 || (size > paletteEnd && header[paletteEnd] != 0xFF))
+      return false;
+
+    var record = header[size..];
+    var length = BinaryPrimitives.ReadUInt16LittleEndian(record);
+    var word = BinaryPrimitives.ReadUInt16LittleEndian(record[2..]);
+    if (length < 12 || (word & 0x1E00) != 0x0200 || (word & 511) is 0 or > 320 || record[4] is 0 or > 200
+        || record[5] is not (0xFE or 0xFF) || record[8] != 0
+        || BinaryPrimitives.ReadUInt16LittleEndian(record[9..]) != length - 6)
+      return false;
+    var sum = 0;
+    foreach (var b in record.Slice(6, 6))
+      sum += b;
+    return (sum & 255) == 171;
+  }
+
   public static HnmContainer FromSpan(ReadOnlySpan<byte> data) => FromBytes(data.ToArray());
 
   public static HnmContainer FromBytes(byte[] data) {
     ArgumentNullException.ThrowIfNull(data);
     if (data.Length < 4)
       throw new InvalidDataException("The HNM header is truncated.");
-    if (_HasLegacyHnm0Signature(data) || _HasRawHnm0Signature(data))
+    if (_HasLegacyHnm0Signature(data) || _HasRawHnm0Signature(data) || _HasCompressedHnm0Signature(data))
       return FromBytes(data, 0);
     if (BinaryPrimitives.ReadUInt16LittleEndian(data) is 0x006C or 0x4000 || MatchesSignature(data) == true)
       return FromBytes(data, 1);

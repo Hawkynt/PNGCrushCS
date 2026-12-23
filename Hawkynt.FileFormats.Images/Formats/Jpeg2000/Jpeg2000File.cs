@@ -9,7 +9,7 @@ namespace FileFormat.Jpeg2000;
 public readonly record struct Jpeg2000File : IImageFormatReader<Jpeg2000File>, IImageToRawImage<Jpeg2000File>, IImageFromRawImage<Jpeg2000File>, IImageFormatWriter<Jpeg2000File> {
 
   static string IImageFormatMetadata<Jpeg2000File>.PrimaryExtension => ".jp2";
-  static string[] IImageFormatMetadata<Jpeg2000File>.FileExtensions => [".jp2", ".j2k", ".j2c", ".jpx", ".jpc", ".jpf", ".jpt", ".jpm"];
+  static string[] IImageFormatMetadata<Jpeg2000File>.FileExtensions => [".jp2", ".j2k", ".j2c", ".jpx", ".jpc", ".jpf", ".jpt", ".jpm", ".jph", ".jhc"];
   static Jpeg2000File IImageFormatReader<Jpeg2000File>.FromSpan(ReadOnlySpan<byte> data) => Jpeg2000Reader.FromSpan(data);
   static byte[] IImageFormatWriter<Jpeg2000File>.ToBytes(Jpeg2000File file) => Jpeg2000BaselineWriter.ToBytes(file);
 
@@ -27,6 +27,13 @@ public readonly record struct Jpeg2000File : IImageFormatReader<Jpeg2000File>, I
 
   /// <summary>Number of DWT decomposition levels used.</summary>
   public int DecompositionLevels { get; init; }
+
+  /// <summary>
+  /// Whether the code-blocks use the High-Throughput block coder of ITU-T T.814 | ISO/IEC 15444-15
+  /// (HTJ2K). Writing with it set produces a JPH file (<c>.jph</c>) or, as a bare codestream, a
+  /// <c>.jhc</c> one; reading sets it when the codestream's code-blocks are HT.
+  /// </summary>
+  public bool HighThroughput { get; init; }
 
   /// <summary>Raw pixel data in Gray8 (1 component) or Rgb24 (3 components) layout.</summary>
   public byte[] PixelData { get; init; }

@@ -27,8 +27,7 @@ public sealed class AmvVideoTests {
     Assert.That(AmvVideoDecoder.Create(_Stream(16, 16)).TryDecode(new(0, packet), out var frame), Is.True);
     Assert.That(frame.Format, Is.EqualTo(PixelFormat.Yuv420P8));
     Assert.That(frame.PixelData, Has.Length.EqualTo(expected.Length));
-    for (var i = 0; i < expected.Length; ++i)
-      Assert.That(Math.Abs(frame.PixelData[i] - expected[i]), Is.LessThanOrEqualTo(4), $"Sample {i}: integer IDCT tolerance");
+    Assert.That(frame.PixelData, Is.EqualTo(expected), "FFmpeg's simple_idct reconstruction is matched exactly");
   }
 
   [Test]
@@ -123,4 +122,11 @@ public sealed class AmvVideoTests {
     Assert.Throws<NotSupportedException>(() => AmvVideoDecoder.Create(_Stream(0, 16)));
     Assert.Throws<NotSupportedException>(() => AmvVideoEncoder.Create(_Stream(16, 65536)));
   }
+
+  [Test]
+  [Category("Conformance")]
+  [Category("ExternalTool")]
+  [Explicit("Point AMV_SAMPLE_DIR at the corpus from https://samples.ffmpeg.org/amv/.")]
+  public void EveryPictureOfTheRealAmvCorpusMatchesFFmpeg()
+    => RealSampleComparison.Run("AMV_SAMPLE_DIR", AmvVideoDecoder.Accepts, "yuvj420p");
 }

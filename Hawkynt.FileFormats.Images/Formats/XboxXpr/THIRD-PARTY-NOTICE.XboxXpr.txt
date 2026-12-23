@@ -1,0 +1,14 @@
+XboxSwizzle.cs is converted from xemu's NV2A swizzle helpers
+(hw/xbox/nv2a/pgraph/swizzle.c: generate_swizzle_masks, swizzle_box, unswizzle_box).
+
+  https://github.com/xemu-project/xemu
+
+  Copyright (c) 2015 Jannik Vogel
+  Copyright (c) 2013 espes
+  Copyright (c) 2007-2010 The Nouveau Project.
+  Copyright (c) 2025 Matt Borgerson
+
+This library is free software; you can redistribute it and/or modify it under the terms of the
+GNU Lesser General Public License as published by the Free Software Foundation; either version 2
+of the License, or (at your option) any later version. This conversion is used under the
+LGPL-3.0-or-later terms of this package.

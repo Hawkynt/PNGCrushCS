@@ -6,11 +6,21 @@ The [sample hex view](https://files.mpoli.fi/unpacked/software/programm/general/
 
 ## Wire layout
 
-The 17-byte header has six ASCII signature bytes LZANIM, one version byte (1 or 2), then unsigned 16-bit frame count, width and height, and 32-bit milliseconds per frame. All multibyte values are little endian. Width and height must be positive. The frame count counts records, including palette frames; each record consumes one delay according to the author's playback pseudocode.
+The 17-byte header has six ASCII signature bytes LZANIM, one version byte (1 or 2), then unsigned 16-bit frame count, width and height, and 32-bit milliseconds per frame. All multibyte values are little endian. Width and height must be positive. LZA.TXT's pseudocode suggests the frame count counts every record. The only original file, CAR01.LZA, declares 72 frames but holds 73 records: one palette record and 72 pixel records. FLI2LZA therefore counts pixel records only, and the reader and writer follow the file.
 
 Each frame starts with type (byte) and block count (u16). Type 2 must have exactly one block: 768 uncompressed bytes in RGB order, with VGA six-bit components expanded to eight bits by bit replication. Type 1 has the stated number of pixel blocks. Each has u16 skipped lines, a method byte in v2 (implicit 1 in v1), u32 compressed byte count, then that many bytes. Zero-length blocks move past the skipped lines but carry no pixels. Method 1 is LZO1C, method 2 is skip/copy (v2 only). The pixel cursor starts at zero for each pixel frame. Advance by skipped lines times width, then by the number of decoded pixels; sparse packets advance by skip byte and copy byte, followed by copy bytes. Previous pixels persist, including skipped lines and sparse gaps. LZO output must occupy whole lines. No additional stream, index or key flag is specified; conservatively do not mark packets as independently decodable. Palette state persists. The initial screen and palette are zeroed; palette frames also display the existing canvas.
 
-Demux emits the complete record (including header) as an opaque packet, with equal PTS/DTS at record ordinal times delay, millisecond time base and one-byte version codec private data. CodecId is LZANIM (not a FourCC). Reject invalid lengths, unknown frame types, unsupported versions and truncated records without allocating from their lengths. No writer or encoder is registered, per the explicit read-only scope of #1314.
+Demux walks records to EOF and emits each complete record, header included, as an opaque packet. It uses a millisecond time base and one-byte version codec private data. Pixel records carry PTS/DTS equal to their ordinal among pixel records times the delay, with duration equal to the delay. Palette records carry no timestamp; they apply to the next picture. The tag is `LZA ` and the CodecId is LZANIM. The reader refuses invalid lengths, unknown frame types, unsupported versions, truncated records, more pixel records than declared and a pixel-record count that differs from the header, all without allocating from the declared lengths.
+
+## Writer and encoder
+
+Sources: LZA.TXT for the layout and the observed output of the original FLI2LZA.EXE (CAR01.LZA) for conventions. This is rung 2 for the LZO1C side as well: LZO 2.10 (GPL) was used as the specification and oracle, and no LZO code is copied. `Lzo1cCompressor` is an independent greedy compressor with one-step lazy matching, a hash chain over a 16 KiB window, and the token grammar described below. It never emits a 3-byte match farther than 8 KiB or a literal run that an M3 trailer cannot absorb. Every block is decoded again before it is emitted.
+
+`LzaWriter` takes one `LZA `/LZANIM stream with a one-byte version (1 or 2), a 1/1000 time base and a whole number of milliseconds per frame. It writes the 17-byte header and checks every packet with the record walker. Pixel records must arrive at n × delay with duration delay. Finish patches the pixel-record count into the header. Packet copy reproduces CAR01.LZA byte for byte.
+
+`LzaVideoEncoder` writes version 2 by default, or version 1 when the codec private data is [1]. Delay is round(1000 / fps), defaulting to 40 ms as in CAR01. Input may be indexed or RGB. Every used palette entry must be exactly representable in six bits; the 256-slot palette is reused across pictures, and a palette record is emitted only before a picture whose palette changed. Each picture becomes one pixel record diffed against the persistent canvas, which starts as zeros. Runs of changed lines merge across gaps of up to two unchanged lines. Each run becomes a block with relative skipped lines. Method 1 (LZO1C, whole lines) is always available. In version 2, method 2 (skip/copy, ending on a line boundary) is used when it is smaller. An unchanged picture is a pixel record with zero blocks. Frame 1 is coded against the cleared screen, so leading zero lines are skipped. FLI2LZA instead writes frame 1 as one block from line 0; the player accepts both because they produce the same pixels.
+
+Refused: unrepresentable colours, more than 256 colours, other versions, non-millisecond timing, timestamps off the cadence and malformed records.
 
 ## LZO1C token semantics
 
@@ -27,5 +37,10 @@ Source for this independent specification: LZO 2.10 (GPL-2.0-or-later), [config1
 - Given v1/v2 header and complete records, when demuxed, then stream geometry, timing, record count, version and packet bytes are retained; detection requires the signature.
 - Given a palette and pixel records, when decoded, then the palette and previous indices persist, v1/v2 LZO blocks expand to exact line counts, and v2 sparse skips preserve pixels.
 - Given invalid length, type, compression method, palette count, sparse packet or LZO token, when read or decoded, then a named exception is raised rather than returning an incomplete frame or writing beyond the canvas.
-- Given LZA as a save target, when querying writers, then no writer is offered.
-- Real-file playback and comparison with original DOS software are still required; synthetic vectors exercise the defined wire syntax, not an independent LZA implementation.
+- Given decoded pictures, when encoded and muxed, then the header matches the player's layout, the file reads back to the same pixels and palettes, and remuxing the read packets is exact.
+- Given CAR01.LZA (local only, LZA_CAR01_SAMPLE), when remuxed, then the bytes are identical; when its 72 pictures are re-encoded, then they decode to the same RGB and the 17 header bytes are identical.
+
+## Verification
+
+- liblzo2 2.10 `lzo1c_decompress_safe` decompresses every LZO block the encoder writes and rebuilds the picture (opt-in test, which runs when liblzo2 is installed). Our decoder reads liblzo2 `lzo1c_compress` level-9 output exactly.
+- The original PLAYLZA.EXE V2.0 under DOSBox-X rejects a wrong signature ("Not a LZANIM file") and an unknown version by message. On the re-encoded CAR01 it shows no message and plays in graphics mode, exactly as on the original file. This shows acceptance only; no screen capture was compared.

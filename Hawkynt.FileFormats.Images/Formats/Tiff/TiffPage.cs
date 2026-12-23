@@ -9,4 +9,7 @@ public sealed class TiffPage {
   public byte[] PixelData { get; init; } = [];
   public byte[]? ColorMap { get; init; }
   public TiffColorMode ColorMode { get; init; }
+
+  /// <summary>The SampleFormat tag: 1 unsigned integer, 2 signed integer, 3 floating point.</summary>
+  public int SampleFormat { get; init; } = 1;
 }

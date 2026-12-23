@@ -71,7 +71,9 @@ public sealed class SwfContainer : IVideoContainerReader<SwfContainer> {
             FrameRate = new(this._rate, 256), ContainerPrivateData = data.Slice(8, 1),
           });
           break;
-        case 18 or 45 when data.Length >= 4 && (data.Span[1] >> 4 != 2 || data.Length >= 6):
+        // The specification adds LatencySeek for MP3, but real encoders omit it (the usa*.swf
+        // samples); FFmpeg's swfdec.c reads only the first four bytes.
+        case 18 or 45 when data.Length >= 4:
           var flags = data.Span[1];
           var rate = (flags >> 2 & 3) switch { 0 => 5512, 1 => 11025, 2 => 22050, _ => 44100 };
           this._audioHeads.Add(tag.Offset, this._streams.Count);

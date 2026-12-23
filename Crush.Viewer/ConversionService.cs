@@ -44,8 +44,8 @@ internal static class ConversionService {
     var attributed = source ?? destination;
     try {
       destination.Directory?.Create();
-      // DNG is a sensor-data export; display-oriented formats need a developed picture.
-      var developed = image.Format == PixelFormat.Cfa16 && target.Format != ImageFormat.Dng;
+      // DNG and ARRIRAW are sensor-data exports; display-oriented formats need a developed picture.
+      var developed = image.Format == PixelFormat.Cfa16 && target.Format is not (ImageFormat.Dng or ImageFormat.Arriraw);
       var output = developed ? ImageBridge.DevelopForDisplay(image) : image;
       return FormatRegistry.Write(output, target.Format, destination)
         ? new(attributed, destination.FullName, true, $"{output.Width} x {output.Height}" + (developed ? "; CFA developed to RGB24" : ""))

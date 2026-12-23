@@ -51,6 +51,32 @@ public sealed class VideoServiceTests {
   private static List<byte[]> _Frames(FileInfo file)
     => VideoFormatRegistry.DecodeFrames(new FileInfo(file.FullName)).Select(static f => f.Image.ToRgb24()).ToList();
 
+  [Test]
+  public void BeamConvertsRgbPicturesAndRemuxesInViewer() {
+    using var scratch = new ScratchFolder("video-siff");
+    var (source, pictures) = _Film(scratch.Directory, "source.avi");
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.vb"));
+    var converted = VideoService.Convert(source, VideoFormat.Siff, CodecTag.FromCharacters("VBV1"), target, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    var document = VideoService.Open(target)!;
+    Assert.Multiple(() => {
+      Assert.That(document.Video.BitsPerPixel, Is.EqualTo(16));
+      Assert.That(document.FrameCount, Is.EqualTo(pictures.Count));
+      for (var i = 0; i < pictures.Count; ++i) {
+        var rgb555 = pictures[i].ToRgb24().Select(static c => {
+          var word = (c * 31 + 127) / 255;
+          return (byte)(word << 3 | word >> 2);
+        });
+        Assert.That(document.Frame(i)!.ToRgb24(), Is.EqualTo(rgb555));
+      }
+    });
+
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.vb"));
+    var remux = VideoService.Convert(target, VideoFormat.Siff, codec: null, copy, overwrite: false);
+    Assert.That(remux.Succeeded, Is.True, remux.Message);
+    Assert.That(File.ReadAllBytes(copy.FullName), Is.EqualTo(File.ReadAllBytes(target.FullName)));
+  }
+
 
   [Test]
   public void DxaConvertsOpensStepsAndRemuxesInViewer() {
@@ -376,7 +402,7 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
-  public void ImdOpensStepsAndConvertsButCannotBeWritten() {
+  public void ImdOpensStepsConvertsAndWritesInViewer() {
     using var scratch = new ScratchFolder("video-imd");
     var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.imd"));
     const int pixels = _WIDTH * _HEIGHT;
@@ -409,9 +435,11 @@ public sealed class VideoServiceTests {
     Assert.That(converted.Succeeded, Is.True, converted.Message);
     Assert.That(_Frames(avi), Is.EqualTo(_Frames(file)));
 
-    var unsupported = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.imd"));
-    Assert.That(VideoService.Convert(file, VideoFormat.Imd, null, unsupported, overwrite: false).Succeeded, Is.False);
-    Assert.That(File.Exists(unsupported.FullName), Is.False);
+    // IMD is writable since the IMD writer and encoder: saving as IMD keeps every picture.
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.imd"));
+    var written = VideoService.Convert(file, VideoFormat.Imd, null, copy, overwrite: false);
+    Assert.That(written.Succeeded, Is.True, written.Message);
+    Assert.That(_Frames(copy), Is.EqualTo(_Frames(file)));
   }
 
   [Test]
@@ -697,12 +725,16 @@ public sealed class VideoServiceTests {
   [Test]
   public void Defcon5OpensByExtensionStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("defcon5-video");
+    // NihAV's layout: a full 768-byte initial palette, then the square sizes, then a table of
+    // picture lengths; each record is the header's palette range (entry 1 here) and the picture.
     byte[] picture = [1, 0, 0, 255, 0, .. Enumerable.Repeat((byte)1, 60)];
-    byte[] first = [0, 0, 0, 0, .. picture];
-    byte[] second = [1, 0, 1, 0, 0, 63, 0, .. picture];
+    var initialPalette = new byte[768];
+    initialPalette[3] = 63;
+    byte[] first = [63, 0, 0, .. picture];
+    byte[] second = [0, 63, 0, .. picture];
     byte[] bytes = [
       2, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0,
-      63, 0, 0, 1, 2, (byte)first.Length, 0, (byte)second.Length, 0, .. first, .. second,
+      .. initialPalette, 1, 2, (byte)picture.Length, 0, (byte)picture.Length, 0, .. first, .. second,
     ];
     var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.vid"));
     File.WriteAllBytes(file.FullName, bytes);
@@ -1452,7 +1484,7 @@ public sealed class VideoServiceTests {
     Assert.That(opened, Is.Not.Null);
     Assert.That(opened!.FrameCount, Is.EqualTo(2));
     var last = opened.Frame(1)!.ToRgb24();
-    Assert.That(last.Take(3), Is.EqualTo(new byte[] { 99, 23, 17 }));
+    Assert.That(last.Take(3), Is.EqualTo(new byte[] { 17, 23, 99 }));
     Assert.That(opened.Frame(0)!.ToRgb24(), Is.EqualTo(last));
 
     var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.m95"));
@@ -1729,7 +1761,7 @@ public sealed class VideoServiceTests {
     BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(16), 20);
     for (var p = 0; p < 4; ++p) {
       var at = 20 + p * 9;
-      data[at] = 1;
+      data[at] = 9;
       data[at + 2] = 1;
       data[at + 4] = (byte)(p + 1);
       data[at + 8] = 0x40;
@@ -1745,7 +1777,7 @@ public sealed class VideoServiceTests {
     Assert.That(document.Frame(0)!.PixelData, Is.EqualTo(new byte[] { 1, 2, 3, 4 }));
     Assert.That(document.Frame(0)!.Palette![3], Is.EqualTo(255));
     Assert.That(document.AllPackets().Count(), Is.EqualTo(1));
-    Assert.That(VideoService.WritableContainers.Any(c => c.Format == VideoFormat.Vas), Is.False);
+    Assert.That(VideoService.WritableContainers.Any(c => c.Format == VideoFormat.Vas), Is.True);
     var expected = document.Frame(0)!.ToRgb24();
     var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "converted.avi"));
     var conversion = VideoService.Convert(file, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), target, overwrite: false);
@@ -1755,12 +1787,12 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
-  public void LzaOpensStepsAndConvertsButIsNotAnOutputFormat() {
+  public void LzaOpensStepsConvertsAndIsAnOutputFormat() {
     using var scratch = new ScratchFolder("video-lza");
     var header = new byte[17];
     "LZANIM"u8.CopyTo(header);
     header[6] = 2;
-    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(7), 3);
+    BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(7), 2);
     BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(9), 4);
     BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(11), 2);
     BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(13), 40);
@@ -1775,22 +1807,20 @@ public sealed class VideoServiceTests {
 
     var opened = VideoService.Open(source);
     Assert.That(opened, Is.Not.Null);
-    Assert.That(opened!.FrameCount, Is.EqualTo(3));
+    Assert.That(opened!.FrameCount, Is.EqualTo(2));
     Assert.That(opened.FramesPerSecond, Is.EqualTo(25).Within(0.001));
     byte[] red = [255, 0, 0];
-    var black = new byte[24];
     var full = Enumerable.Range(0, 8).SelectMany(_ => red).ToArray();
     var half = full.ToArray();
     Array.Clear(half, 12, 12);
-    Assert.That(opened.Frame(2)!.ToRgb24(), Is.EqualTo(half));
-    Assert.That(opened.Frame(0)!.ToRgb24(), Is.EqualTo(black));
-    Assert.That(opened.Frame(1)!.ToRgb24(), Is.EqualTo(full));
-    Assert.That(VideoService.WritableContainers.Select(c => c.Format), Does.Not.Contain(VideoFormat.Lza));
+    Assert.That(opened.Frame(1)!.ToRgb24(), Is.EqualTo(half));
+    Assert.That(opened.Frame(0)!.ToRgb24(), Is.EqualTo(full));
+    Assert.That(VideoService.WritableContainers.Select(c => c.Format), Does.Contain(VideoFormat.Lza));
 
     var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.avi"));
     var converted = VideoService.Convert(source, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), target, overwrite: false);
     Assert.That(converted.Succeeded, Is.True, converted.Message);
-    Assert.That(_Frames(target), Is.EqualTo(new[] { black, full, half }));
+    Assert.That(_Frames(target), Is.EqualTo(new[] { full, half }));
   }
 
   [Test]
@@ -3482,6 +3512,32 @@ public sealed class VideoServiceTests {
     Assert.That(refusal.Message, Does.Contain("Lvf"));
     Assert.That(File.Exists(refused.FullName), Is.False);
     Assert.That(VideoService.WritableContainers.Any(e => e.Format == VideoFormat.Lvf), Is.False);
+  }
+
+  [Test]
+  public void XmvIsWrittenAsWmv2OpensStepsAndConvertsBackOut() {
+    using var scratch = new ScratchFolder("video-xmv");
+    var (avi, _) = _Film(scratch.Directory, "source.avi");
+
+    // Any film becomes an XMV by encoding WMV2, the one video codec the format carries.
+    var xmv = new FileInfo(Path.Combine(scratch.Directory.FullName, "film.xmv"));
+    var written = VideoService.Convert(avi, VideoFormat.Xmv, CodecTag.FromCharacters("WMV2"), xmv, overwrite: false);
+    Assert.That(written.Succeeded, Is.True, written.Message);
+    xmv.Refresh();
+    Assert.That(VideoFormatRegistry.Detect(xmv), Is.EqualTo(VideoFormat.Xmv));
+    Assert.That(VideoService.WritableContainers.Any(e => e.Format == VideoFormat.Xmv), Is.True);
+
+    var video = VideoService.Open(xmv);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.FrameCount, Is.EqualTo(_FRAMES));
+    var last = video.Frame(_FRAMES - 1)!.ToRgb24();
+    Assert.That(video.Frame(0), Is.Not.Null);
+
+    // Out again into a container that keeps WMV2 as it is: the same pictures.
+    var back = new FileInfo(Path.Combine(scratch.Directory.FullName, "back.mkv"));
+    var converted = VideoService.Convert(xmv, VideoFormat.Matroska, null, back, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    Assert.That(_Frames(back)[^1], Is.EqualTo(last));
   }
 
   [Test]

@@ -33,6 +33,7 @@ public sealed partial class Mp4Writer : IVideoContainerWriter<Mp4Writer> {
   private readonly VideoMetadata _metadata;
   private readonly TrackState[] _tracks;
   private readonly List<PacketState> _storage = [];
+  private Action<Stream>? _prologue;
   private bool _finished;
 
   private Mp4Writer(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) {
@@ -59,11 +60,23 @@ public sealed partial class Mp4Writer : IVideoContainerWriter<Mp4Writer> {
 
   public static Mp4Writer Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) => new(streams, metadata);
 
+  /// <summary>
+  /// A writer whose file opens with the given boxes in place of this writer's own <c>ftyp</c> — for a format
+  /// built on ISO base media that leads with its own signature and brand, such as Motion JPEG 2000.
+  /// </summary>
+  internal static Mp4Writer CreateWithPrologue(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata, Action<Stream> writePrologue)
+    => new(streams, metadata) { _prologue = writePrologue };
+
   public void WritePacket(CodedPacket packet) {
     if (this._finished)
       throw new InvalidOperationException("MP4 writer has already been finished.");
     if ((uint)packet.StreamIndex >= (uint)this._tracks.Length)
       throw new ArgumentOutOfRangeException(nameof(packet), packet.StreamIndex, "Packet names no declared MP4 track.");
+
+    // An APV sample is the access unit behind its four-byte au_size (the OpenAPV ISO base media
+    // binding); packets carry the access unit alone, as the raw .apv reader hands them out.
+    if (_IsApv(this._tracks[packet.StreamIndex].Info))
+      packet = packet with { Data = FileFormat.ApvVideo.ApvConfigurationRecord.ToSample(packet.Data.Span) };
 
     var state = new PacketState(packet, this._storage.Count);
     this._storage.Add(state);
@@ -76,7 +89,10 @@ public sealed partial class Mp4Writer : IVideoContainerWriter<Mp4Writer> {
     this._finished = true;
 
     using var output = new MemoryStream();
-    _WriteFtyp(output);
+    if (this._prologue != null)
+      this._prologue(output);
+    else
+      _WriteFtyp(output);
 
     var mdatHeader = output.Position;
     ContainerWriterTools.WriteUInt32BigEndian(output, 0);
@@ -288,7 +304,7 @@ public sealed partial class Mp4Writer : IVideoContainerWriter<Mp4Writer> {
     ContainerWriterTools.WriteBox(stbl, "stsd", body => {
       _FullBox(body, 0, 0);
       ContainerWriterTools.WriteUInt32BigEndian(body, 1);
-      body.Write(_SampleEntry(track.Info));
+      body.Write(_SampleEntry(track));
     });
 
     _WriteTimeToSample(stbl, track);
@@ -380,8 +396,12 @@ public sealed partial class Mp4Writer : IVideoContainerWriter<Mp4Writer> {
     });
   }
 
-  private static ReadOnlySpan<byte> _SampleEntry(MediaStreamInfo info) {
+  private static ReadOnlySpan<byte> _SampleEntry(TrackState track) {
+    var info = track.Info;
     if (!_HasWholeSampleEntry(info.CodecPrivateData.Span)) {
+      if (_IsApv(info))
+        return FileFormat.ApvVideo.ApvConfigurationRecord.SampleEntryFor(
+          info, track.Packets.Count == 0 ? [] : FileFormat.ApvVideo.ApvConfigurationRecord.FromSample(track.Packets[0].Packet.Data).Span);
       if (info.Kind == MediaStreamKind.Video && info.Codec.EqualsIgnoringCase(CodecTag.FromCharacters("MJPG")))
         return _VisualSampleEntry(info, "jpeg");
       if (_IsConfigurationFree(info))
@@ -507,8 +527,18 @@ public sealed partial class Mp4Writer : IVideoContainerWriter<Mp4Writer> {
     });
   }
 
+  /// <summary>
+  /// APV tracks: the <c>apv1</c> sample entry and its <c>apvC</c> record can be built from the first
+  /// access unit's frame header when the stream does not bring one, as a stream remuxed out of a raw
+  /// <c>.apv</c> file does not.
+  /// </summary>
+  private static bool _IsApv(MediaStreamInfo info)
+    => info.Kind == MediaStreamKind.Video && info.Codec.EqualsIgnoringCase(CodecTag.FromCharacters("apv1"));
+
   private static void _ValidateSampleEntry(MediaStreamInfo info) {
     if (_HasWholeSampleEntry(info.CodecPrivateData.Span))
+      return;
+    if (_IsApv(info))
       return;
     if (info.Kind == MediaStreamKind.Video && info.Codec.EqualsIgnoringCase(CodecTag.FromCharacters("MJPG")))
       return;
