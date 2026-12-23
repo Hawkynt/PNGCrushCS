@@ -5,9 +5,10 @@ using FileFormat.Codecs.Mpeg;
 namespace FileFormat.Codecs.MotionWavelets;
 
 /// <summary>Fixed MWV1 entropy codewords, indexed by wire symbol.</summary>
-/// <remarks>Format constants from NihAV's MWV1 decoder (blob fd9b8b44f7fff6b492b682850e291f82ba77968c).
-/// The upper word records bit length and the lower word the codeword; zero length is unassigned.
-/// The lookup structure is independently derived from these constants.</remarks>
+/// <remarks>Format constants, first taken from NihAV's MWV1 decoder (blob fd9b8b44f7fff6b492b682850e291f82ba77968c)
+/// and then compared entry by entry with the two tables inside the vendor's icmw_32.dll. They agree except for
+/// symbol 0 of the alternate book, which the DLL codes as 16:FFE4 where NihAV has 16:FFFF; the DLL's value is
+/// used. The upper word records bit length and the lower word the codeword; zero length is unassigned.</remarks>
 internal static class MotionWaveletsCodebooks {
 
   private static readonly uint[] _OrdinaryWords = [
@@ -46,7 +47,7 @@ internal static class MotionWaveletsCodebooks {
   ];
 
   private static readonly uint[] _AlternateWords = [
-    0x10FFFFu, 0x10FFE5u, 0x10FFE6u, 0x10FFE7u, 0x10FFE8u, 0x10FFE9u, 0x10FFEAu, 0x10FFEBu,
+    0x10FFE4u, 0x10FFE5u, 0x10FFE6u, 0x10FFE7u, 0x10FFE8u, 0x10FFE9u, 0x10FFEAu, 0x10FFEBu,
     0x10FFECu, 0x10FFEDu, 0x10FFEEu, 0x10FFEFu, 0x10FFF0u, 0x10FFE0u, 0x10FFDBu, 0x10FFDCu,
     0x10FFDAu, 0x10FFD5u, 0x10FFD6u, 0x0D1FF6u, 0x0D1FF7u, 0x0C0FEEu, 0x0C0FEFu, 0x0B07E0u,
     0x0B07E1u, 0x0A03E4u, 0x0901E4u, 0x0800E8u, 0x07006Eu, 0x060032u, 0x050016u, 0x020000u,
@@ -80,11 +81,21 @@ internal static class MotionWaveletsCodebooks {
     0x0901F1u, 0x0A03EFu, 0x0B07F6u, 0x000000u, 0x000000u, 0x10FFD4u, 0x10FFFDu, 0x10FFFEu,
   ];
 
+  /// <summary>Alternate-book run symbols 239 to 250: how many bits follow, and the run length they are added to.</summary>
+  internal static ReadOnlySpan<byte> AlternateRunWidths => [16, 14, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
+
+  internal static ReadOnlySpan<int> AlternateRunStarts => [18490, 2106, 1082, 570, 314, 186, 122, 90, 74, 66, 62, 60];
+
   private static readonly ushort[] _Ordinary = _Expand(_OrdinaryWords);
   private static readonly ushort[] _Alternate = _Expand(_AlternateWords);
 
-  internal static void WriteOrdinary(MpegBitWriter bits, int symbol) {
-    var word = _OrdinaryWords[symbol];
+  internal static void WriteOrdinary(MpegBitWriter bits, int symbol) => _Write(bits, _OrdinaryWords[symbol]);
+
+  internal static void WriteAlternate(MpegBitWriter bits, int symbol) => _Write(bits, _AlternateWords[symbol]);
+
+  private static void _Write(MpegBitWriter bits, uint word) {
+    if (word >> 16 == 0)
+      throw new InvalidOperationException("An MWV1 symbol without a codeword was written.");
     bits.WriteBits(word & 65535u, (int)(word >> 16));
   }
 

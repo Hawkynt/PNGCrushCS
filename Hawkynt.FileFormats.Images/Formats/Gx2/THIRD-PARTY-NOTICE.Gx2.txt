@@ -1,0 +1,71 @@
+The GX2 surface tiling in Formats/Gx2 (used by Formats/Gtx and Formats/Bflim) is converted into C#
+from wiiu_swizzle by SMG / ScanMountGoat (https://github.com/ScanMountGoat/wiiu_swizzle,
+commit 686d0bf6a46048795e18859927d304e9227200a2), licensed under the MIT License. wiiu_swizzle in turn
+translates AMD's addrlib as adapted by decaf-emu (https://github.com/decaf-emu/addrlib, commit
+194162c47469ce620dd2470eb767ff5e42f5954a, MIT licence below) and takes the Wii U bank, pipe,
+interleave, split, row and swap constants from Cemu (https://github.com/cemu-project/Cemu,
+src/Cafe/HW/Latte/LatteAddrLib/LatteAddrLib.h, Mozilla Public License 2.0,
+https://mozilla.org/MPL/2.0/; the six constants are used unchanged and their source is available
+at that address). The converted code is changed from the originals: it is rewritten in C#,
+restructured, limited to single-sample colour surfaces, refuses addresses outside the data and
+leaves out dual pitch alignment, as Cemu's LatteAddrLib does.
+
+GTX writing uses the base-alignment and texture register fields from Cemu revision
+2a7f632d26fb1e3d02a07d6a8055c1bb2a391c13 (MPL-2.0), in
+src/Cafe/HW/Latte/LatteAddrLib/LatteAddrLib.cpp, src/Cafe/HW/Latte/ISA/LatteReg.h
+and src/Cafe/OS/libs/gx2/GX2_Texture.cpp.
+
+  src/addrlib.rs   computeSurfaceInfo (linear, micro- and macro-tiled), computeSurfaceAddrFromCoord
+                   (micro- and macro-tiled), bank-swapped width, the tile mode tables and
+                   constants (Gx2AddrLib.cs, Gx2TileMode.cs)
+  src/lib.rs       the element sizes of the GX2 surface formats (Gx2SurfaceDecoder.cs)
+
+wiiu_swizzle licence (MIT):
+
+MIT License
+
+Copyright (c) 2024 SMG
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+decaf-emu addrlib licence (MIT):
+
+Copyright © 2014 Advanced Micro Devices, Inc.
+All Rights Reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sub license, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NON-INFRINGEMENT. IN NO EVENT SHALL THE COPYRIGHT HOLDERS, AUTHORS
+AND/OR ITS SUPPLIERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
+USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+The above copyright notice and this permission notice (including the
+next paragraph) shall be included in all copies or substantial portions
+of the Software.

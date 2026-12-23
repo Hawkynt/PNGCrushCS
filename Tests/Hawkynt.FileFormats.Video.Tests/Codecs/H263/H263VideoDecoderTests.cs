@@ -538,6 +538,25 @@ public sealed class H263VideoDecoderTests {
     Assert.That(_Red(frames[2], 0, 0), Is.EqualTo(_Grey(64)));
   }
 
+  [Test]
+  [Category("Unit")]
+  public void ASorensonPictureMayUseFourVectorsWithoutAnAnnexFFlag() {
+    // Spark has no Advanced Prediction flag, yet Flash encoders write INTER4V macroblocks and FFmpeg
+    // decodes them as four plain 8x8 predictions. Four zero vectors with no residual copy the reference.
+    var stream = new H263TestStream()
+      .SorensonPictureHeader(sizeCode: 0, width: 16, height: 16)
+      .FlatIntraMacroblock(64)
+      .SorensonPictureHeader(sizeCode: 0, width: 16, height: 16, pictureType: 1, temporalReference: 1)
+      .Coded().Code(H263TestStream.InterMacroblockWithFourVectors).Code("11")
+      .Code("1").Code("1").Code("1").Code("1").Code("1").Code("1").Code("1").Code("1")
+      .ToArray();
+
+    var frames = _DecodeSorenson(stream);
+
+    Assert.That(frames.Count, Is.EqualTo(2));
+    Assert.That(frames[1].PixelData, Is.EqualTo(frames[0].PixelData));
+  }
+
   [TestCase(7)]
   [TestCase(11)]
   [Category("Unit")]

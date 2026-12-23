@@ -157,6 +157,25 @@ internal static class Jbig2SegmentParser {
     };
   }
 
+  /// <summary>Refuses a region the page it belongs to cannot hold, before its bitmap is allocated or decoded.</summary>
+  /// <remarks>
+  /// The arithmetic and MMR decoders visit every pixel of a region whatever the coded data holds, and
+  /// both run on past the end of their data, so a region size is the decoding time as well as the
+  /// allocation. A region wider than its page, or taller than a page of known height, cannot be placed
+  /// on it; one stating a gigapixel row in a file of a hundred bytes decoded for minutes.
+  /// </remarks>
+  private static void _CheckRegionSize(int regionWidth, int regionHeight, DecodingContext context) {
+    if (regionWidth < 0 || regionHeight < 0)
+      throw new InvalidDataException($"A JBIG2 region of {regionWidth} x {regionHeight} pixels is not one this reads.");
+
+    var page = context.CurrentPage;
+    if (page != null && (regionWidth > page.Width || (page.Height > 0 && regionHeight > page.Height)))
+      throw new InvalidDataException($"A JBIG2 region of {regionWidth} x {regionHeight} pixels does not fit its {page.Width} x {page.Height} page.");
+
+    if ((regionWidth + 7L) / 8 * regionHeight > 1L << 28)
+      throw new InvalidDataException($"A JBIG2 region of {regionWidth} x {regionHeight} pixels is not one this reads.");
+  }
+
   private static void _ProcessSymbolDictionary(Jbig2Segment segment, DecodingContext context) {
     var referredDicts = new List<Jbig2SymbolDictionary.Symbol[]>();
     foreach (var refNum in segment.ReferredSegments) {
@@ -176,6 +195,7 @@ internal static class Jbig2SegmentParser {
     // Region segment information field (17 bytes)
     var regionWidth = _ReadInt32BE(data, 0);
     var regionHeight = _ReadInt32BE(data, 4);
+    _CheckRegionSize(regionWidth, regionHeight, context);
     var regionX = _ReadInt32BE(data, 8);
     var regionY = _ReadInt32BE(data, 12);
     var combinationOp = data[16] & 0x07;
@@ -211,6 +231,7 @@ internal static class Jbig2SegmentParser {
 
     var regionWidth = _ReadInt32BE(data, 0);
     var regionHeight = _ReadInt32BE(data, 4);
+    _CheckRegionSize(regionWidth, regionHeight, context);
     var regionX = _ReadInt32BE(data, 8);
     var regionY = _ReadInt32BE(data, 12);
     var combinationOp = data[16] & 0x07;
@@ -276,6 +297,7 @@ internal static class Jbig2SegmentParser {
 
     var regionWidth = _ReadInt32BE(data, 0);
     var regionHeight = _ReadInt32BE(data, 4);
+    _CheckRegionSize(regionWidth, regionHeight, context);
     var regionX = _ReadInt32BE(data, 8);
     var regionY = _ReadInt32BE(data, 12);
     var combinationOp = data[16] & 0x07;
@@ -355,6 +377,7 @@ internal static class Jbig2SegmentParser {
 
     var regionWidth = _ReadInt32BE(data, 0);
     var regionHeight = _ReadInt32BE(data, 4);
+    _CheckRegionSize(regionWidth, regionHeight, context);
     var regionX = _ReadInt32BE(data, 8);
     var regionY = _ReadInt32BE(data, 12);
     var combinationOp = data[16] & 0x07;

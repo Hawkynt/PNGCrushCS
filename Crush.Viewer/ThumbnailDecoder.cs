@@ -133,6 +133,8 @@ internal static class ThumbnailDecoder {
 
   /// <summary>Box-filters a picture down to fit <paramref name="edge"/> pixels square, keeping its shape.</summary>
   internal static Thumbnail Fit(RawImage source, int edge, int orientation = 1) {
+    // A sensor mosaic has no direct display conversion; develop it as the viewer does.
+    source = ImageBridge.DevelopForDisplay(source);
     var scale = Math.Min(1.0, Math.Min(edge / (double)source.Width, edge / (double)source.Height));
     var width = Math.Max(1, Math.Min(edge, (int)Math.Round(source.Width * scale)));
     var height = Math.Max(1, Math.Min(edge, (int)Math.Round(source.Height * scale)));

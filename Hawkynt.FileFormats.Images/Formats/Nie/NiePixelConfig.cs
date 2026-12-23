@@ -1,13 +1,16 @@
 namespace FileFormat.Nie;
 
-/// <summary>NIE pixel configuration byte values.</summary>
+/// <summary>The four NIE/NIA version-1 configurations: alpha premultiplication and bytes per pixel.</summary>
+/// <remarks>
+/// On disk these are the configuration bytes <c>FF 'b' 'n'|'p' '4'|'8'</c>; see <see cref="NieConfiguration"/>.
+/// </remarks>
 public enum NiePixelConfig : byte {
-  /// <summary>BGRA non-premultiplied 8-bit per channel.</summary>
-  Bgra8 = 0x62, // 'b'
-  /// <summary>BGRA premultiplied alpha 8-bit per channel.</summary>
-  BgraPremul8 = 0x70, // 'p'
-  /// <summary>BGRA non-premultiplied 16-bit per channel.</summary>
-  Bgra16 = 0x42, // 'B'
-  /// <summary>BGRA premultiplied alpha 16-bit per channel.</summary>
-  BgraPremul16 = 0x50, // 'P'
+  /// <summary>BGRA non-premultiplied, 8 bits per channel (<c>bn4</c>).</summary>
+  Bgra8,
+  /// <summary>BGRA premultiplied, 8 bits per channel (<c>bp4</c>).</summary>
+  BgraPremul8,
+  /// <summary>BGRA non-premultiplied, 16 bits per channel (<c>bn8</c>).</summary>
+  Bgra16,
+  /// <summary>BGRA premultiplied, 16 bits per channel (<c>bp8</c>).</summary>
+  BgraPremul16,
 }

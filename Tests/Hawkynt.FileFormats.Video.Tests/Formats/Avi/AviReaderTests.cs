@@ -234,14 +234,14 @@ public sealed class AviReaderTests {
 
   [Test]
   [Category("Unit")]
-  public void FastCodec_UnsupportedCodecRequestsNameTheTag() {
+  public void FastCodec_StreamWithoutVersion1FormatBytesIsRefusedByName() {
     var source = AviReader.FromBytes(AviTestContainer.Build("FCKK", 8, 4, 24, [new byte[4]]));
     var stream = AviContainer.Streams(source)[0];
 
-    Assert.That(VideoFormatRegistry.CanDecode(stream), Is.False);
-    Assert.That(VideoFormatRegistry.CanEncode(stream), Is.False);
-    Assert.That(Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.CreateDecoder(stream))!.Message, Does.Contain("FCKK"));
-    Assert.That(Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.CreateEncoder(stream))!.Message, Does.Contain("FCKK"));
+    Assert.That(VideoFormatRegistry.CanDecode(stream), Is.True);
+    Assert.That(VideoFormatRegistry.CanEncode(stream), Is.True);
+    Assert.That(Assert.Throws<InvalidDataException>(() => VideoFormatRegistry.CreateDecoder(stream))!.Message, Does.Contain("FastCodec"));
+    Assert.That(VideoFormatRegistry.CreateEncoder(stream), Is.Not.Null);
   }
 
   [Test]

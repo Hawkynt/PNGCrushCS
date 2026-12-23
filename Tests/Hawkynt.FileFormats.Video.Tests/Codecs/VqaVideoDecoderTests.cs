@@ -3,7 +3,6 @@ using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using FileFormat.Codecs.Vqa;
 using FileFormat.Core;
 using Hawkynt.FileFormats.Video;
 
@@ -73,7 +72,7 @@ public sealed class VqaVideoDecoderTests {
     byte[] table = [0, 0];
 
     decoder.TryDecode(new(0, _Picture(_Chunk("CBF0", oldBook), _Chunk("VPT0", table))), out _);
-    var compressed = VqaFormat80.CompressLiterals(newBook);
+    var compressed = WestwoodLcw.CompressLiterals(newBook);
     var split = compressed.Length / 2;
 
     decoder.TryDecode(new(0, _Picture(_Chunk("CBPZ", compressed[..split]), _Chunk("VPT0", table))), out var before);
@@ -193,7 +192,7 @@ public sealed class VqaVideoDecoderTests {
 
     decoder.TryDecode(new(0, _Picture(
       _Chunk("CBF0", _Codebook(_SolidVector(0x7c00))),
-      _Chunk("VPRZ", VqaFormat80.CompressLiterals(pointers)))), out var picture);
+      _Chunk("VPRZ", WestwoodLcw.CompressLiterals(pointers)))), out var picture);
 
     Assert.That(picture.PixelData[..3], Is.EqualTo(new byte[] { 255, 0, 0 }));
   }

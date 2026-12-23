@@ -17,6 +17,9 @@ internal sealed class Jp2DecodedImage {
   public required int[] PlaneWidths { get; init; }
   public required int[] PlaneHeights { get; init; }
   public required int DecompositionLevels { get; init; }
+
+  /// <summary>Whether the main header's code-blocks use the HTJ2K block coder (T.814).</summary>
+  public bool HighThroughput { get; init; }
 }
 
 /// <summary>Parses a JPEG 2000 codestream and decodes it to component planes (ITU-T T.800 Annex A).</summary>
@@ -368,7 +371,15 @@ internal static class Jp2CodestreamDecoder {
     if (style.CodeBlockWidthExp + style.CodeBlockHeightExp > 12)
       throw new InvalidDataException("JPEG 2000 code-blocks may hold at most 4096 coefficients.");
 
-    var unsupported = style.CodeBlockStyle & ~(Tier1Coder.STYLE_VERTICALLY_CAUSAL | Tier1Coder.STYLE_SEGMENTATION_SYMBOLS);
+    // Part 15 code-blocks (bit 6) are decoded by the HT block decoder; bit 7 together with it would
+    // mean mixing HT and Part 1 blocks, which no encoder writes and which is not implemented. The
+    // Part 1 mode flags carry no meaning for an HT block, so they are allowed alongside it.
+    var highThroughput = (style.CodeBlockStyle & Tier2Decoder.HT_CODE_BLOCK_STYLE) != 0;
+    if (highThroughput && (style.CodeBlockStyle & 0x80) != 0)
+      throw new NotSupportedException("JPEG 2000 mixed HT and Part 1 code-blocks (HTMIXED) are not implemented.");
+    var unsupported = highThroughput
+      ? 0
+      : style.CodeBlockStyle & ~(Tier1Coder.STYLE_VERTICALLY_CAUSAL | Tier1Coder.STYLE_SEGMENTATION_SYMBOLS);
     if (unsupported != 0)
       throw new NotSupportedException($"JPEG 2000 code-block style 0x{style.CodeBlockStyle:X2} uses coding modes this decoder does not implement.");
 
@@ -543,6 +554,7 @@ internal static class Jp2CodestreamDecoder {
       PlaneWidths = planeWidths,
       PlaneHeights = planeHeights,
       DecompositionLevels = levels,
+      HighThroughput = (mainStyles[0].CodeBlockStyle & Tier2Decoder.HT_CODE_BLOCK_STYLE) != 0,
     };
   }
 
@@ -558,7 +570,9 @@ internal static class Jp2CodestreamDecoder {
               if (!block.Included || block.TotalPasses <= 0 || block.Width <= 0 || block.Height <= 0)
                 continue;
 
-              var coefficients = Tier1Coder.Decode(
+              var coefficients = (component.Style.CodeBlockStyle & Tier2Decoder.HT_CODE_BLOCK_STYLE) != 0
+                ? _DecodeHtBlock(block, band, component.Style)
+                : Tier1Coder.Decode(
                 block.Data.ToArray(),
                 block.Width,
                 block.Height,
@@ -582,6 +596,26 @@ internal static class Jp2CodestreamDecoder {
       _InverseComponentTransform(tile);
 
     _ = image;
+  }
+
+  /// <summary>Decodes one HT code-block into the doubled magnitudes the Part 1 coder returns, halved for 5/3.</summary>
+  private static int[] _DecodeHtBlock(Jp2CodeBlock block, Jp2Band band, Jp2CodingStyle style) {
+    var coefficients = HtBlockDecoder.Decode(
+      block.Data.ToArray(),
+      block.HtCleanupLength,
+      block.HtRefinementLength,
+      block.TotalPasses - block.HtPlaceholderPasses,
+      block.ZeroBitPlanes + block.HtPlaceholderPasses / 3,
+      band.MagnitudeBits,
+      block.Width,
+      block.Height,
+      (style.CodeBlockStyle & Tier1Coder.STYLE_VERTICALLY_CAUSAL) != 0);
+
+    if (style.Transform == 1)
+      for (var i = 0; i < coefficients.Length; ++i)
+        coefficients[i] = coefficients[i] < 0 ? -(-coefficients[i] >> 1) : coefficients[i] >> 1;
+
+    return coefficients;
   }
 
   /// <summary>

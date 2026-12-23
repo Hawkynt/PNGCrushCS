@@ -26,7 +26,8 @@ public sealed class LzaVideoDecoder : IVideoCodecDecoder<LzaVideoDecoder> {
 
   public static bool Accepts(MediaStreamInfo stream) {
     ArgumentNullException.ThrowIfNull(stream);
-    return stream.Kind == MediaStreamKind.Video && string.Equals(stream.CodecId, CodecName, StringComparison.OrdinalIgnoreCase);
+    return stream.Kind == MediaStreamKind.Video
+           && (stream.Codec.EqualsIgnoringCase(LzaContainer.Codec) || string.Equals(stream.CodecId, CodecName, StringComparison.OrdinalIgnoreCase));
   }
 
   public static LzaVideoDecoder Create(MediaStreamInfo stream) {
@@ -56,9 +57,13 @@ public sealed class LzaVideoDecoder : IVideoCodecDecoder<LzaVideoDecoder> {
           throw new InvalidDataException("LZANIM VGA palette component exceeds six bits.");
         this._palette[i] = (byte)((component << 2) | (component >> 4));
       }
-    } else {
-      this._DecodePixels(data);
+
+      // A palette record is not a frame: its colours show with the next pixel record.
+      frame = default!;
+      return false;
     }
+
+    this._DecodePixels(data);
 
     frame = new() {
       Width = this._width,

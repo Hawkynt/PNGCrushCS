@@ -96,7 +96,7 @@ public sealed class MotionJpegDecoder : IVideoCodecDecoder<MotionJpegDecoder> {
   /// nothing in the file has.
   /// </remarks>
   public bool TryDecode(CodedPacket packet, out RawImage frame) {
-    frame = JpegFile.ToRawImage(JpegReader.FromSpan(packet.Data.Span));
+    frame = JpegFile.ToRawImage(JpegReader.FromSpan(this._swfAlpha ? JoinSwfSegments(packet.Data.Span) : packet.Data.Span));
     if (!this._swfAlpha || packet.ContainerPrivateData.IsEmpty)
       return true;
 
@@ -128,5 +128,66 @@ public sealed class MotionJpegDecoder : IVideoCodecDecoder<MotionJpegDecoder> {
     }
     frame = new() { Width = frame.Width, Height = frame.Height, Format = PixelFormat.Rgba32, PixelData = rgba };
     return true;
+  }
+
+  /// <summary>
+  /// Joins the SOI…EOI segments a SWF JPEG may be split into into one JPEG.
+  /// </summary>
+  /// <remarks>
+  /// The SWF specification (DefineBitsJPEG2) lets the data start with an erroneous <c>FF D9 FF D8</c>
+  /// and lets encoding tables and image travel as two complete segments, the first holding no frame;
+  /// Flash Player reads them as one. <c>80bOOOPICdb.swf</c> in FFmpeg's SWF corpus carries a 574-byte
+  /// table segment before its picture. Markers are walked, so bytes inside a marker segment or the
+  /// entropy-coded data are never mistaken for a boundary; anything unexpected returns the data unchanged
+  /// for the JPEG reader to judge.
+  /// </remarks>
+  internal static ReadOnlySpan<byte> JoinSwfSegments(ReadOnlySpan<byte> data) {
+    var start = data.Length >= 4 && data[0] == 0xFF && data[1] == 0xD9 && data[2] == 0xFF && data[3] == 0xD8 ? 4 : 0;
+    if (data.Length - start < 4 || data[start] != 0xFF || data[start + 1] != 0xD8)
+      return data;
+
+    var output = new MemoryStream(data.Length);
+    output.Write(data.Slice(start, 2));
+    var at = start + 2;
+    while (at + 1 < data.Length) {
+      if (data[at] != 0xFF)
+        return data;
+      var marker = data[at + 1];
+      if (marker == 0xFF) {
+        ++at;
+        continue;
+      }
+      if (marker == 0xD9) {
+        if (at + 3 < data.Length && data[at + 2] == 0xFF && data[at + 3] == 0xD8) {
+          at += 4;
+          continue;
+        }
+        output.Write(data.Slice(at, 2));
+        return output.ToArray();
+      }
+      if (marker is 0x01 or (>= 0xD0 and <= 0xD7)) {
+        output.Write(data.Slice(at, 2));
+        at += 2;
+        continue;
+      }
+      if (at + 3 >= data.Length)
+        return data;
+      var length = data[at + 2] << 8 | data[at + 3];
+      if (length < 2 || at + 2 + length > data.Length)
+        return data;
+      output.Write(data.Slice(at, 2 + length));
+      at += 2 + length;
+      if (marker != 0xDA)
+        continue;
+
+      // Entropy-coded data runs to the next marker that is neither a stuffed zero nor a restart.
+      var end = at;
+      while (end + 1 < data.Length && !(data[end] == 0xFF && data[end + 1] is not 0x00 and not (>= 0xD0 and <= 0xD7)))
+        ++end;
+      output.Write(data[at..end]);
+      at = end;
+    }
+
+    return data;
   }
 }

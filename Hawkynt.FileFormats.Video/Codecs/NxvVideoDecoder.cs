@@ -2,6 +2,7 @@ using System;
 using System.Buffers.Binary;
 using System.IO;
 using FileFormat.Core;
+using FileFormat.Nxv;
 
 namespace FileFormat.Codecs;
 
@@ -10,7 +11,6 @@ namespace FileFormat.Codecs;
 /// independently verified. Version 3.0.2 is not sufficiently documented to decode.</remarks>
 public sealed class NxvVideoDecoder : IVideoCodecDecoder<NxvVideoDecoder> {
 
-  private static readonly CodecTag _TAG = CodecTag.FromCharacters("NXV ");
   private readonly int _width;
   private readonly int _height;
   private readonly int _scale;
@@ -25,11 +25,15 @@ public sealed class NxvVideoDecoder : IVideoCodecDecoder<NxvVideoDecoder> {
 
   public static bool Accepts(MediaStreamInfo stream) {
     ArgumentNullException.ThrowIfNull(stream);
-    return stream.Kind == MediaStreamKind.Video && stream.Codec.EqualsIgnoringCase(_TAG);
+    return stream.Kind == MediaStreamKind.Video && stream.Codec.EqualsIgnoringCase(NxvContainer.VideoCodec);
   }
 
   public static NxvVideoDecoder Create(MediaStreamInfo stream) {
     ArgumentNullException.ThrowIfNull(stream);
+    return new(stream.Width, stream.Height, GetScale(stream));
+  }
+
+  internal static int GetScale(MediaStreamInfo stream) {
     var scale = stream.CodecId switch {
       "NXV/1.0.0" => 1,
       "NXV/3.0.1" => 2,
@@ -39,7 +43,7 @@ public sealed class NxvVideoDecoder : IVideoCodecDecoder<NxvVideoDecoder> {
         || stream.Width % scale != 0 || stream.Height % scale != 0
         || stream.Width / scale * (stream.Height / scale) * 2 > ushort.MaxValue)
       throw new InvalidDataException("Invalid NXV picture geometry.");
-    return new(stream.Width, stream.Height, scale);
+    return scale;
   }
 
   public bool TryDecode(CodedPacket packet, out RawImage frame) {

@@ -43,27 +43,44 @@ internal static class AmvJpeg {
       throw new NotSupportedException($"AMV video requires known dimensions from 1 to 4096 pixels; received {stream.Width}x{stream.Height}.");
   }
 
-  internal static byte[] Header(int width, int height) {
-    using var output = new MemoryStream();
-    JpegMarkerWriter.WriteSoi(output);
-    JpegMarkerWriter.WriteDqt(output, 0, _LUMA);
-    JpegMarkerWriter.WriteDqt(output, 1, _CHROMA);
-    JpegMarkerWriter.WriteSof(output, 0xC0, new JpegFrameHeader {
-      Width = width, Height = height, Precision = 8,
-      Components = [
-        new() { Id = 1, HSamplingFactor = 2, VSamplingFactor = 2, QuantTableId = 0 },
-        new() { Id = 2, HSamplingFactor = 1, VSamplingFactor = 1, QuantTableId = 1 },
-        new() { Id = 3, HSamplingFactor = 1, VSamplingFactor = 1, QuantTableId = 1 },
-      ],
-    });
-    JpegMarkerWriter.WriteDht(output, 0, 0, new() { Bits = JpegStandardTables.DcLuminanceBits, Values = JpegStandardTables.DcLuminanceValues });
-    JpegMarkerWriter.WriteDht(output, 0, 1, new() { Bits = JpegStandardTables.DcChrominanceBits, Values = JpegStandardTables.DcChrominanceValues });
-    JpegMarkerWriter.WriteDht(output, 1, 0, new() { Bits = JpegStandardTables.AcLuminanceBits, Values = JpegStandardTables.AcLuminanceValues });
-    JpegMarkerWriter.WriteDht(output, 1, 1, new() { Bits = JpegStandardTables.AcChrominanceBits, Values = JpegStandardTables.AcChrominanceValues });
-    JpegMarkerWriter.WriteSos(output, new JpegScanHeader {
-      Components = [(1, 0, 0), (2, 1, 1), (3, 1, 1)], SpectralEnd = 63,
-    });
-    return output.ToArray();
+  private static readonly JpegQuantTable?[] _QUANT = [
+    new() { TableId = 0, Values = _LUMA }, new() { TableId = 1, Values = _CHROMA }, null, null,
+  ];
+
+  private static readonly JpegHuffmanTable?[] _DC = [
+    BaselineYuvScan.Table(JpegStandardTables.DcLuminanceBits, JpegStandardTables.DcLuminanceValues),
+    BaselineYuvScan.Table(JpegStandardTables.DcChrominanceBits, JpegStandardTables.DcChrominanceValues),
+    null, null,
+  ];
+
+  private static readonly JpegHuffmanTable?[] _AC = [
+    BaselineYuvScan.Table(JpegStandardTables.AcLuminanceBits, JpegStandardTables.AcLuminanceValues),
+    BaselineYuvScan.Table(JpegStandardTables.AcChrominanceBits, JpegStandardTables.AcChrominanceValues),
+    null, null,
+  ];
+
+  private static readonly JpegFrameHeader _FRAME = new() {
+    Precision = 8,
+    Components = [
+      new() { Id = 1, HSamplingFactor = 2, VSamplingFactor = 2, QuantTableId = 0 },
+      new() { Id = 2, HSamplingFactor = 1, VSamplingFactor = 1, QuantTableId = 1 },
+      new() { Id = 3, HSamplingFactor = 1, VSamplingFactor = 1, QuantTableId = 1 },
+    ],
+  };
+
+  private static readonly JpegScanHeader _SCAN = new() { Components = [(1, 0, 0), (2, 1, 1), (3, 1, 1)], SpectralEnd = 63 };
+
+  /// <summary>
+  /// Reconstructs a validated packet's scan into padded planes as FFmpeg's <c>amv</c> decoder does:
+  /// the implicit SP5X tables, FFmpeg's MJPEG dequantisation and its integer inverse DCT. FFmpeg
+  /// copies everything between the packet's first and last two bytes as the scan and appends EOI.
+  /// </summary>
+  internal static void DecodeScan(ReadOnlySpan<byte> packet, int cols, int rows, byte[][] planes) {
+    var data = new byte[packet.Length];
+    packet[..^2].CopyTo(data);
+    data[^2] = 0xFF;
+    data[^1] = 0xD9;
+    BaselineYuvScan.Decode("AMV video", data, 2, _FRAME, _SCAN, _QUANT, _DC, _AC, 0, null, planes, cols, rows, requireEoi: false);
   }
 
   internal static byte[] FlipRgb(byte[] pixels, int width, int height) {

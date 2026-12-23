@@ -364,6 +364,10 @@ public static class FormatRegistry {
     using var fs = file.OpenRead();
     var extension = _ExtensionOf(file);
     var candidates = _SharedCandidates(extension);
+    if (extension.Equals(".gpr", StringComparison.OrdinalIgnoreCase)) {
+      // GPR is distinguished from TIFF/DNG by the Compression tag in the raw SubIFD, not the 64-byte prefix.
+      return DetectFromBytes(File.ReadAllBytes(file.FullName));
+    }
     if (candidates == null) {
       var byMagic = DetectFromStream(fs);
       return byMagic != ImageFormat.Unknown ? byMagic : DetectFromExtension(file.Extension);

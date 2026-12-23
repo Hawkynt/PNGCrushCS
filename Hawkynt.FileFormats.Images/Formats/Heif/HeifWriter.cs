@@ -7,8 +7,8 @@ using FileFormat.Core;
 
 namespace FileFormat.Heif;
 
-/// <summary>Writes a single-image HEIF/HEIC file containing an HEVC Main-Still-Picture item.</summary>
-public static class HeifWriter {
+/// <summary>Writes a single-image HEIF file: an HEVC Main-Still-Picture, uncompressed or JPEG 2000 item.</summary>
+public static partial class HeifWriter {
 
   public static byte[] ToBytes(HeifFile file) {
     ArgumentNullException.ThrowIfNull(file);
@@ -17,30 +17,77 @@ public static class HeifWriter {
     if (file.PixelData == null || file.PixelData.Length < checked(file.Width * file.Height * 3))
       throw new ArgumentException("HEIF writing requires a complete RGB24 PixelData raster.", nameof(file));
 
+    if (file.Frames?.Count is > 0)
+      return _ToSequenceBytes(file.Frames);
+
     var source = new RawImage {
       Width = file.Width,
       Height = file.Height,
       Format = PixelFormat.Rgb24,
       PixelData = file.PixelData,
     };
+
+    var item = file.Compression switch {
+      HeifCompression.Uncompressed => _UncompressedItem(source),
+      HeifCompression.Jpeg2000 => _Jpeg2000Item(source),
+      _ => _HevcItem(source, file.Width, file.Height),
+    };
+
+    var ftyp = file.Compression switch {
+      HeifCompression.Uncompressed => BuildFtypBox("mif1", ["mif1"]),
+      HeifCompression.Jpeg2000 => BuildFtypBox(HeifJpeg2000Codec.Brand, ["mif1", HeifJpeg2000Codec.Brand]),
+      _ => _BuildFtypBox(_HeifBrand(file.Brand)),
+    };
+    return _Assemble(ftyp, item);
+  }
+
+  /// <summary>One coded image item: its type, its payload and the properties it is associated with, in order.</summary>
+  internal readonly record struct CodedItem(string ItemType, byte[] Payload, IReadOnlyList<byte[]> Properties);
+
+  private static CodedItem _HevcItem(RawImage source, int width, int height) {
     var encoded = H265PcmStillCodec.Encode(source);
+    var properties = new List<byte[]> {
+      IsoBmffBox.WriteBox(IsoBmffBox.HvcC, encoded.DecoderConfiguration),
+      _BuildIspeBox(encoded.HevcDisplayWidth, encoded.HevcDisplayHeight),
+      _BuildPixiBox(),
+    };
 
-    var brand = _HeifBrand(file.Brand);
-    var ftyp = _BuildFtypBox(brand);
+    if (width != encoded.HevcDisplayWidth || height != encoded.HevcDisplayHeight)
+      properties.Add(_BuildClapBox(width, height, encoded.HevcDisplayWidth, encoded.HevcDisplayHeight));
 
+    return new("hvc1", encoded.Sample, properties);
+  }
+
+  private static CodedItem _UncompressedItem(RawImage source) {
+    var (payload, cmpd, uncC) = HeifUncompressedCodec.Encode(source);
+    return new(HeifUncompressedCodec.ItemType, payload, [
+      IsoBmffBox.WriteBox(HeifUncompressedCodec.Cmpd, cmpd),
+      // uncC is a FullBox: version 0 and zero flags lead its payload already.
+      IsoBmffBox.WriteBox(HeifUncompressedCodec.UncC, uncC),
+      _BuildIspeBox(source.Width, source.Height),
+      _BuildPixiBox(),
+    ]);
+  }
+
+  private static CodedItem _Jpeg2000Item(RawImage source) {
+    var (codestream, header, colr) = HeifJpeg2000Codec.Encode(source);
+    return new(HeifJpeg2000Codec.ItemType, codestream, [
+      IsoBmffBox.WriteBox(HeifJpeg2000Codec.HeaderProperty, header),
+      _BuildIspeBox(source.Width, source.Height),
+      _BuildPixiBox(),
+      colr,
+    ]);
+  }
+
+  /// <summary>Lays out ftyp, meta and mdat around one primary item.</summary>
+  private static byte[] _Assemble(byte[] ftyp, CodedItem item) {
     // iloc construction method zero uses an absolute file offset. The field is always four bytes,
     // so building meta once with a dummy offset tells us its final size; rebuilding with the real
     // mdat payload offset cannot change that size.
-    var meta = _BuildMetaBox(
-      file.Width, file.Height,
-      encoded.HevcDisplayWidth, encoded.HevcDisplayHeight,
-      encoded.DecoderConfiguration, encoded.Sample.Length, 0);
+    var meta = _BuildMetaBox(item, 0);
     var mdatPayloadOffset = checked((uint)(ftyp.Length + meta.Length + 8));
-    meta = _BuildMetaBox(
-      file.Width, file.Height,
-      encoded.HevcDisplayWidth, encoded.HevcDisplayHeight,
-      encoded.DecoderConfiguration, encoded.Sample.Length, mdatPayloadOffset);
-    var mdat = IsoBmffBox.WriteBox(IsoBmffBox.Mdat, encoded.Sample);
+    meta = _BuildMetaBox(item, mdatPayloadOffset);
+    var mdat = IsoBmffBox.WriteBox(IsoBmffBox.Mdat, item.Payload);
 
     var result = new byte[checked(ftyp.Length + meta.Length + mdat.Length)];
     var at = 0;
@@ -57,9 +104,11 @@ public static class HeifWriter {
       ? requested
       : "heic";
 
-  private static byte[] _BuildFtypBox(string brand) {
+  private static byte[] _BuildFtypBox(string brand)
     // HEIF image sequence constraints are not used here: this is one primary image item.
-    string[] compatible = brand == "mif1" ? ["mif1", "heic"] : [brand, "mif1"];
+    => BuildFtypBox(brand, brand == "mif1" ? ["mif1", "heic"] : [brand, "mif1"]);
+
+  internal static byte[] BuildFtypBox(string brand, string[] compatible) {
     var data = new byte[8 + compatible.Length * 4];
     Encoding.ASCII.GetBytes(brand, 0, 4, data, 0);
     var at = 8; // minor_version is zero
@@ -70,21 +119,13 @@ public static class HeifWriter {
     return IsoBmffBox.WriteBox(IsoBmffBox.Ftyp, data);
   }
 
-  private static byte[] _BuildMetaBox(
-    int logicalWidth,
-    int logicalHeight,
-    int hevcWidth,
-    int hevcHeight,
-    byte[] hvcc,
-    int sampleLength,
-    uint mdatPayloadOffset
-  ) {
+  private static byte[] _BuildMetaBox(CodedItem item, uint mdatPayloadOffset) {
     var children = new[] {
-      _BuildHdlrBox(),
+      _BuildHdlrBox(item.ItemType == "hvc1" ? "HEVC still image" : "image"),
       _BuildPitmBox(),
-      _BuildIinfBox(),
-      _BuildIlocBox(sampleLength, mdatPayloadOffset),
-      _BuildIprpBox(logicalWidth, logicalHeight, hevcWidth, hevcHeight, hvcc),
+      _BuildIinfBox(item.ItemType),
+      _BuildIlocBox(item.Payload.Length, mdatPayloadOffset),
+      _BuildIprpBox(item.Properties),
     };
 
     var size = 0;
@@ -99,8 +140,8 @@ public static class HeifWriter {
     return IsoBmffBox.WriteFullBox(IsoBmffBox.Meta, 0, 0, data);
   }
 
-  private static byte[] _BuildHdlrBox() {
-    var name = Encoding.ASCII.GetBytes("HEVC still image\0");
+  private static byte[] _BuildHdlrBox(string handlerName) {
+    var name = Encoding.ASCII.GetBytes(handlerName + "\0");
     var data = new byte[20 + name.Length];
     Encoding.ASCII.GetBytes("pict", 0, 4, data, 4);
     name.CopyTo(data, 20);
@@ -113,12 +154,12 @@ public static class HeifWriter {
     return IsoBmffBox.WriteFullBox(IsoBmffBox.Pitm, 0, 0, data);
   }
 
-  private static byte[] _BuildIinfBox() {
+  private static byte[] _BuildIinfBox(string itemType) {
     // ItemInfoEntry version 2 is the first form that carries a four-character item_type.
     var infeData = new byte[2 + 2 + 4 + 1];
     BinaryPrimitives.WriteUInt16BigEndian(infeData.AsSpan(0, 2), 1); // item_ID
     BinaryPrimitives.WriteUInt16BigEndian(infeData.AsSpan(2, 2), 0); // protection index
-    Encoding.ASCII.GetBytes("hvc1", 0, 4, infeData, 4);
+    Encoding.ASCII.GetBytes(itemType, 0, 4, infeData, 4);
     infeData[8] = 0; // empty item_name
     var infe = IsoBmffBox.WriteFullBox("infe", 2, 0, infeData);
 
@@ -143,23 +184,7 @@ public static class HeifWriter {
     return IsoBmffBox.WriteFullBox(IsoBmffBox.Iloc, 0, 0, data);
   }
 
-  private static byte[] _BuildIprpBox(
-    int logicalWidth,
-    int logicalHeight,
-    int hevcWidth,
-    int hevcHeight,
-    byte[] hvcc
-  ) {
-    var properties = new List<byte[]> {
-      IsoBmffBox.WriteBox(IsoBmffBox.HvcC, hvcc),
-      _BuildIspeBox(hevcWidth, hevcHeight),
-      _BuildPixiBox(),
-    };
-
-    var hasCleanAperture = logicalWidth != hevcWidth || logicalHeight != hevcHeight;
-    if (hasCleanAperture)
-      properties.Add(_BuildClapBox(logicalWidth, logicalHeight, hevcWidth, hevcHeight));
-
+  private static byte[] _BuildIprpBox(IReadOnlyList<byte[]> properties) {
     var propertyBytes = 0;
     foreach (var property in properties)
       propertyBytes = checked(propertyBytes + property.Length);

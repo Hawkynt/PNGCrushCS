@@ -122,6 +122,15 @@ internal sealed class Jp2CodeBlock {
 
   public int TotalPasses { get; set; }
 
+  /// <summary>HT code-blocks only: the cleanup segment's length, Lcup.</summary>
+  public int HtCleanupLength { get; set; }
+
+  /// <summary>HT code-blocks only: the SigProp and MagRef segment's length.</summary>
+  public int HtRefinementLength { get; set; }
+
+  /// <summary>HT code-blocks only: placeholder passes, in sets of three, that stand for skipped bit-planes.</summary>
+  public int HtPlaceholderPasses { get; set; }
+
   public MemoryStream Data { get; } = new();
 
   /// <summary>Encoder side: the MQ codeword for the whole block.</summary>

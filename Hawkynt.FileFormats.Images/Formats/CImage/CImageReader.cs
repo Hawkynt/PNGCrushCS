@@ -40,6 +40,9 @@ public static class CImageReader {
       throw new InvalidDataException($"Invalid DSI dimensions: {width}x{height}.");
 
     var payload = data[CImageFile.HeaderSize..].ToArray();
+    if (isGroup4)
+      _CheckGroup4Size(width, height, payload.Length);
+
     var pixelData = isGroup4
       ? CcittG4Decoder.Decode(payload, width, height)
       : _ReadUncompressed(payload, width, height)
@@ -53,6 +56,27 @@ public static class CImageReader {
       VerticalResolution = verticalResolution,
       PixelData = pixelData,
     };
+  }
+
+  /// <summary>The longest line accepted: 65536 dots.</summary>
+  internal const int MaxBytesPerRow = 8192;
+
+  /// <summary>The largest bitmap accepted, in bytes: 32 million dots, several times an A3 page at the finest scan resolution.</summary>
+  internal const long MaxBitmapBytes = 1L << 22;
+
+  /// <summary>Refuses a Group 4 page whose bitmap the header sizes beyond what the coding or a document page can account for.</summary>
+  private static void _CheckGroup4Size(int width, int height, int payloadLength) {
+    // Group 4 spends at least one mode code, one bit, on every row, so the coding bounds the height.
+    if (height > payloadLength * 8L)
+      throw new InvalidDataException($"DSI header states {height} lines, more than {payloadLength} bytes of Group 4 coding can hold.");
+
+    // A blank row of any width codes in one bit, so the coding does not bound the width; the
+    // bitmap is checked against a document-page limit before it is allocated.
+    var bytesPerRow = (width + 7L) / 8;
+    if (bytesPerRow > MaxBytesPerRow)
+      throw new InvalidDataException($"Invalid DSI width: {width} dots, more than the {MaxBytesPerRow * 8} accepted.");
+    if (bytesPerRow * height > MaxBitmapBytes)
+      throw new InvalidDataException($"DSI bitmap of {width}x{height} dots exceeds the {MaxBitmapBytes} bytes accepted.");
   }
 
   /// <summary>Reads packed scan lines, complementing them because a set bit is white on disk.</summary>
