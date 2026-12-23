@@ -40470,6 +40470,98 @@ Implements `IEquatable<TaquartInterlaceFile>`, `IImageFormatMetadata<TaquartInte
 | --- | --- | --- |
 | `ToBytes` | `static byte[] ToBytes(TaquartInterlaceFile file)` |  |
 
+### Namespace `FileFormat.TealPaint`
+
+[`TealPaintFile`](#tealpaintfile) · [`TealPaintImage`](#tealpaintimage) · [`TealPaintPalette`](#tealpaintpalette) · [`TealPaintReader`](#tealpaintreader) · [`TealPaintRecord`](#tealpaintrecord) · [`TealPaintWriter`](#tealpaintwriter)
+
+#### `TealPaintFile`
+
+Implements `IEquatable<TealPaintFile>`, `IImageFormatMetadata<TealPaintFile>`, `IImageFormatReader<TealPaintFile>`, `IImageFormatWriter<TealPaintFile>`, `IImageFromRawImage<TealPaintFile>`, `IImageInfoReader<TealPaintFile>`, `IImageToRawImage<TealPaintFile>`, `IMultiImageFileFormat<TealPaintFile>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `TealPaintFile` | `TealPaintFile()` |  |
+| `HeaderSize` | `const int HeaderSize` |  |
+| `Gap` | `byte[] Gap { get; init; }` |  |
+| `Header` | `byte[] Header { get; init; }` |  |
+| `Images` | `IReadOnlyList<TealPaintImage> Images { get; init; }` |  |
+| `Records` | `IReadOnlyList<TealPaintRecord> Records { get; init; }` |  |
+| `FromRawImage` | `static TealPaintFile FromRawImage(RawImage image)` |  |
+| `ImageCount` | `static int ImageCount(TealPaintFile file)` |  |
+| `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(TealPaintFile file)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(TealPaintFile file, int index)` |  |
+
+#### `TealPaintImage`
+
+Implements `IEquatable<TealPaintImage>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `TealPaintImage` | `TealPaintImage(string Title, int Width, int Height, int Depth, int FirstRecord, int Columns, int Rows, int Layers, bool Tiled)` |  |
+| `TileSize` | `const int TileSize` |  |
+| `Columns` | `int Columns { get; init; }` |  |
+| `Depth` | `int Depth { get; init; }` |  |
+| `FirstRecord` | `int FirstRecord { get; init; }` |  |
+| `Height` | `int Height { get; init; }` |  |
+| `Layers` | `int Layers { get; init; }` |  |
+| `RecordCount` | `int RecordCount { get; }` |  |
+| `Rows` | `int Rows { get; init; }` |  |
+| `Tiled` | `bool Tiled { get; init; }` |  |
+| `Title` | `string Title { get; init; }` |  |
+| `Width` | `int Width { get; init; }` |  |
+
+#### `TealPaintPalette`
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Remap2` | `static readonly byte[] Remap2` |  |
+| `Remap4` | `static readonly byte[] Remap4` |  |
+| `Rgb` | `static readonly byte[] Rgb` |  |
+
+#### `TealPaintReader`
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FromBytes` | `static TealPaintFile FromBytes(byte[] data)` |  |
+| `FromFile` | `static TealPaintFile FromFile(FileInfo file)` |  |
+| `FromSpan` | `static TealPaintFile FromSpan(ReadOnlySpan<byte> data)` |  |
+| `FromStream` | `static TealPaintFile FromStream(Stream stream)` |  |
+
+#### `TealPaintRecord`
+
+Implements `IEquatable<TealPaintRecord>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `TealPaintRecord` | `TealPaintRecord(byte Attributes, int UniqueId, byte[] Data)` |  |
+| `ColorThumbnailFlag` | `const byte ColorThumbnailFlag` |  |
+| `HeaderSize` | `const int HeaderSize` |  |
+| `MemoFlag` | `const byte MemoFlag` |  |
+| `TemplateFlag` | `const byte TemplateFlag` |  |
+| `Attributes` | `byte Attributes { get; init; }` |  |
+| `BodyOffset` | `uint BodyOffset { get; }` |  |
+| `BodySize` | `uint BodySize { get; }` |  |
+| `Body` | `ReadOnlySpan<byte> Body { get; }` |  |
+| `Compression` | `byte Compression { get; }` |  |
+| `Data` | `byte[] Data { get; init; }` |  |
+| `Depth` | `int Depth { get; }` |  |
+| `Flags` | `byte Flags { get; }` |  |
+| `Height` | `int Height { get; }` |  |
+| `NameOffset` | `uint NameOffset { get; }` |  |
+| `Name` | `string Name { get; }` |  |
+| `ThumbnailOffset` | `uint ThumbnailOffset { get; }` |  |
+| `ThumbnailSize` | `uint ThumbnailSize { get; }` |  |
+| `UniqueId` | `int UniqueId { get; init; }` |  |
+| `Width` | `int Width { get; }` |  |
+
+#### `TealPaintWriter`
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FromRawImage` | `static TealPaintFile FromRawImage(RawImage image, string title)` |  |
+| `ToBytes` | `static byte[] ToBytes(TealPaintFile file)` |  |
+
 ### Namespace `FileFormat.TechnicolorDream`
 
 [`TechnicolorDreamFile`](#technicolordreamfile) · [`TechnicolorDreamReader`](#technicolordreamreader) · [`TechnicolorDreamWriter`](#technicolordreamwriter)

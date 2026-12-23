@@ -332,6 +332,36 @@ public sealed class ConversionServiceTests {
   }
 
   [Test]
+  public void ConvertBatch_PngToTealPaintAndBack_KeepsEveryPaletteColour() {
+    using var scratch = new ScratchFolder("batch-tealpaint");
+    var source = scratch.Sub("in");
+    var middle = scratch.Sub("pdb");
+    var destination = scratch.Sub("out");
+
+    // Colours of the Palm 256-colour palette TealPaint stores, over more than one 160 × 160 tile.
+    var picture = ViewerTestPictures.Flat(203, 171, 0, 0, 0);
+    var palette = FileFormat.TealPaint.TealPaintPalette.Rgb;
+    for (var p = 0; p < picture.Width * picture.Height; ++p) {
+      var index = (p * 7 + p / picture.Width) % 230;
+      picture.PixelData[p * 4] = palette[index * 3 + 2];
+      picture.PixelData[p * 4 + 1] = palette[index * 3 + 1];
+      picture.PixelData[p * 4 + 2] = palette[index * 3];
+    }
+
+    var png = new FileInfo(Path.Combine(source.FullName, "scene.png"));
+    Assert.That(FormatRegistry.Write(picture, ImageFormat.Png, png), Is.True);
+
+    var toPdb = ConversionService.ConvertBatch([png], FormatRegistry.GetEntry(ImageFormat.TealPaint)!, middle, overwrite: true);
+    Assert.That(toPdb.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+    var pdb = middle.GetFiles("*.pdb").Single();
+    Assert.That(FormatRegistry.DetectFromFile(pdb), Is.EqualTo(ImageFormat.TealPaint));
+
+    var toPng = ConversionService.ConvertBatch([pdb], FormatRegistry.GetEntry(ImageFormat.Png)!, destination, overwrite: true);
+    Assert.That(toPng.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+    Assert.That(FormatRegistry.Read(destination.GetFiles("*.png").Single())!.ToRgb24(), Is.EqualTo(picture.ToRgb24()));
+  }
+
+  [Test]
   public void ConvertBatch_SensorMosaicToRawDngAndOnToPng_DevelopsTheSamePicture() {
     using var scratch = new ScratchFolder("batch-dng");
     var source = scratch.Sub("in");
