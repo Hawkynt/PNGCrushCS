@@ -115,7 +115,7 @@ public static class UtxWriter {
     }
 
     output.Position = 0;
-    _I32(output, unchecked((int)UtxFile.Tag));
+    _I32(output, unchecked((int)(UtxFile.IsPackageTag(file.PackageTag) ? file.PackageTag : UtxFile.Tag)));
     _I16(output, version);
     _I16(output, file.LicenseeVersion);
     _I32(output, (int)file.PackageFlags);
