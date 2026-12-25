@@ -1,6 +1,6 @@
 # MSU Screen Capture Lossless Codec (SCLS) — bitstream
 
-This describes the coding of 24- and 32-bit SCLS video as `SCLS.DLL` 1.2 (121,344 bytes, from
+This describes the coding of 16-, 24- and 32-bit SCLS video as `SCLS.DLL` 1.2 (121,344 bytes, from
 the MPlayer `newcodecpack` driver collection) reads it. It was written first, from static
 analysis of that binary (AGENTS.md rung 2: Ghidra headless decompilation, read for behaviour
 only; nothing was copied or transliterated) and from black-box runs of the same driver under
@@ -19,7 +19,8 @@ with no padding, in the order of the bitmap the stream format describes (bottom-
 `biHeight`). The three bytes are called `c0 c1 c2`; in a 24- or 32-bit Windows bitmap they are
 blue, green, red. A 32-bit stream (input `biBitCount` 32) codes exactly the same three bytes; the
 driver writes them into the first three bytes of each four and leaves the fourth untouched. A
-16-bit stream uses a separate coder with bit-field masks and is not described here.
+16-bit stream codes three bit fields of each pixel instead; see "16-bit streams" below, which
+lists every difference.
 
 "Up" below means the previous row in buffer order (offset `−3·width`), "left" the previous pixel.
 The driver writes its 24-bit result directly into the output buffer with this packed stride, so a
@@ -149,6 +150,33 @@ in buffer order; edge blocks are clipped to the picture.
        Runs are not stopped at `y1`.
 4. The frame becomes the previous frame.
 
+## 16-bit streams
+
+A stream whose format has `biBitCount` 16 is coded by a second class in the driver that differs
+from the above only in the points listed here.
+
+* **Stream format.** 52 bytes: the `BITMAPINFOHEADER` (`biSize` 52, `biCompression` `SCLS`) and
+  three 32-bit masks `m0 m1 m2` at offset 40. The vendor's encoder writes 0x7C00, 0x03E0,
+  0x001F for a `BI_RGB` source (5-5-5) and copies the source's masks for `BI_BITFIELDS`. The
+  decoder reads the masks from offset 40 whatever `biCompression` says, and only hands out
+  16-bit pictures with the same masks.
+* **Pixels.** Each pixel is a little-endian 16-bit word `v`, rows packed with no padding. The
+  coder works on `c0 = (v & m0) >> s0`, `c1 = (v & m1) >> s1`, `c2 = (v & m2) >> s2`, where `si`
+  is the position of the lowest set bit of `mi`; so with the usual masks `c0` is red, `c1`
+  green and `c2` blue, the reverse of the 24-bit order. A picture is written back as
+  `(c0 << s0) + (c1 << s1) + (c2 << s2)`, so bits outside the masks (bit 15 of a 5-5-5 word)
+  come out 0. The models stay at 256 symbols.
+* **Context.** Components are not shifted: after a coded component `cx1 = (cx & 63) << 6` and
+  `cx = c` (not `c >> 2`); a copied colour sets `cx1 = (c1 & 63) << 6` and `cx = c2`. The run
+  model is chosen with the same expression, `RUN[cx + ((cx1 >> 1) & 0x7C0)]`.
+* **Stored key frame** (first byte 1): `width·height·2` bytes of pixel words.
+* **Inter frames.** A first byte of 0 repeats the previous frame; any other first byte means
+  block coding with the range coder starting at byte 1. There is no colour substitution.
+
+Everything else — the range coder, the models and their increments, `P0..P3` and the key-frame
+byte 0, intra prediction, the block types, sub-rectangles, motion and run coding — is as for
+24 bits.
+
 ## What is refused
 
 The driver checks none of the following; this decoder refuses each by name rather than
@@ -156,7 +184,8 @@ reading or writing outside the picture: a run past the end of the picture, a blo
 past the last block, a sub-rectangle or motion vector reaching outside the picture, a stored frame shorter than the picture,
 a range coder running past the end of the packet by more than its four-byte look-ahead, an
 inter frame with no previous frame, and pictures larger than 16384 × 16384. Odd widths are
-decoded (the vendor's encoder refuses them).
+decoded (the vendor's encoder refuses them). For 16-bit streams also: a mask that is 0, or one
+whose field is wider than eight bits (its values would not fit the 256-symbol models).
 
 ## Verification
 
@@ -167,3 +196,9 @@ digests when `SCLS_SAMPLES` names the sample's directory. Synthetic streams writ
 `SclsVideoEncoder` were decoded by the vendor driver the same way and the digests of its output
 are committed in the tests, so the writer is checked against the vendor in CI without the
 binary.
+
+16-bit streams were checked the same way, with the vendor's own encoder as the source of
+streams that use every mode it writes: synthetic 5-5-5 clips (see `SclsVideoCodecTests`) were
+encoded and decoded by the vendor driver under Wine, and this decoder reproduces the driver's
+output words for every frame (the digests are committed; the vendor's encoded streams are not).
+The driver also decodes `SclsVideoEncoder`'s 16-bit output to its source pictures.

@@ -89,10 +89,134 @@ public sealed class R3dContainerTests {
 
   [Test]
   [Category("Unit")]
-  public void Red2IsRefusedBeforeWalkingItsDifferentAtomLayout() {
+  public void Red2WithoutAVideoDescriptorIsRejected() {
     byte[] data = [0, 0, 0, 8, .."RED2"u8, 0, 0, 0, 0];
     Assert.That(R3dContainer.MatchesSignature(data), Is.True);
-    Assert.Throws<NotSupportedException>(() => R3dContainer.FromBytes(data));
+    Assert.Throws<InvalidDataException>(() => R3dContainer.FromBytes(data));
+    var clip = _Red2Clip(2, true);
+    clip[0x44] = (byte)'x';
+    Assert.Throws<InvalidDataException>(() => R3dContainer.FromBytes(clip));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void Red2FramesAreDemuxedWithTheirHeaderAndMetadataKeptApart() {
+    var file = _Red2Clip(2, true);
+    var container = R3dContainer.FromBytes(file);
+    var stream = R3dContainer.Streams(container).Single();
+    var packets = R3dContainer.ReadPackets(container).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(VideoFormatRegistry.Detect(file), Is.EqualTo(VideoFormat.R3d));
+      Assert.That(container.Generation, Is.EqualTo(2));
+      Assert.That(container.HasValidVideoIndex, Is.True);
+      Assert.That(stream.Codec, Is.EqualTo(CodecTag.FromCharacters("REDV")));
+      Assert.That((stream.Width, stream.Height), Is.EqualTo((6144, 3160)));
+      Assert.That(stream.FrameRate, Is.EqualTo(new Rational(24000, 1001)));
+      Assert.That(stream.TimeBase, Is.EqualTo(new Rational(1, 1_000_000)));
+      Assert.That(stream.DeclaredFrameCount, Is.EqualTo(2));
+      Assert.That(stream.ContainerPrivateData.ToArray(), Is.EqualTo(file[.._U32(file, 0)]));
+      Assert.That(packets.Select(p => p.PresentationTimestamp), Is.EqualTo(new long?[] { 0, 41708 }));
+      Assert.That(packets.Select(p => p.Duration), Is.EqualTo(new long?[] { 41708, 41708 }));
+      Assert.That(packets[0].Data.ToArray(), Is.EqualTo(_Red2Payload(0)));
+      Assert.That(packets[1].Data.ToArray(), Is.EqualTo(_Red2Payload(1)));
+      Assert.That(packets[1].ContainerPrivateData.Length, Is.EqualTo(88 + 15));
+      Assert.That(packets.All(p => p.IsKeyFrame), Is.True);
+      Assert.That(container.ReadVideoFrame(1).Data.ToArray(), Is.EqualTo(_Red2Payload(1)));
+      Assert.That(R3dContainer.Metadata(container).TextEntries.Single(e => e.Keyword == "start_timecode").Text,
+        Is.EqualTo("12:13:32:05"));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void Red2WithoutAUsableIndexIsWalkedAndACutFrameIsDropped() {
+    var file = _Red2Clip(2, false);
+    var container = R3dContainer.FromBytes(file);
+    Assert.That(container.HasValidVideoIndex, Is.False);
+    Assert.That(R3dContainer.ReadPackets(container).Count(), Is.EqualTo(2));
+    var frames = container.Atoms.Where(a => a.Tag == "RDI\u0001").ToArray();
+    // One byte short of each frame atom's end.
+    var cut = R3dContainer.FromBytes(file[..(int)(frames[1].Offset + 7 + frames[1].BodyLength)]);
+    Assert.That(R3dContainer.ReadPackets(cut).Single().Data.ToArray(), Is.EqualTo(_Red2Payload(0)));
+    Assert.Throws<InvalidDataException>(() => R3dContainer.FromBytes(file[..(int)(frames[0].Offset + 7 + frames[0].BodyLength)]));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void TruncatedAndBitFlippedRed2ClipsEitherReadOrRefuseCleanly() {
+    var original = _Red2Clip(2, true);
+    var random = new Random(15532);
+    for (var trial = 0; trial < 600; ++trial) {
+      var file = (byte[])original.Clone();
+      if (trial % 3 == 0)
+        file = file[..random.Next(file.Length)];
+      else
+        for (var flips = random.Next(1, 6); flips > 0; --flips)
+          file[random.Next(file.Length)] ^= (byte)(1 << random.Next(8));
+      try {
+        var container = R3dContainer.FromBytes(file);
+        _ = R3dContainer.ReadPackets(container).ToArray();
+        _ = R3dContainer.Metadata(container);
+      } catch (InvalidDataException) {
+      } catch (NotSupportedException) {
+      }
+    }
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void Red2RemuxReproducesTheClip() {
+    var file = _Red2Clip(2, true);
+    var container = R3dContainer.FromBytes(file);
+    var written = VideoIO.Mux<R3dWriter>(R3dContainer.Streams(container), R3dContainer.ReadPackets(container));
+    Assert.That(written, Is.EqualTo(file));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void Red1RemuxKeepsPacketsPrefixesAndTimestamps() {
+    var source = R3dContainer.FromBytes(_Clip(1, 0, true));
+    var written = VideoIO.Mux<R3dWriter>(R3dContainer.Streams(source), R3dContainer.ReadPackets(source));
+    var again = R3dContainer.FromBytes(written);
+    Assert.Multiple(() => {
+      Assert.That(again.HasValidVideoIndex, Is.True);
+      Assert.That(R3dContainer.Streams(again).Select(s => (s.Codec, s.Width, s.Height, s.TimeBase, s.FrameRate, s.Channels, s.SampleRate)),
+        Is.EqualTo(R3dContainer.Streams(source).Select(s => (s.Codec, s.Width, s.Height, s.TimeBase, s.FrameRate, s.Channels, s.SampleRate))));
+      Assert.That(_Fingerprint(R3dContainer.ReadPackets(again)), Is.EqualTo(_Fingerprint(R3dContainer.ReadPackets(source))));
+      var footer = again.Atoms.Last();
+      Assert.That(footer.Tag, Is.EqualTo("REOB"));
+      Assert.That(_U32(footer.Body.ToArray(), 16), Is.EqualTo(2), "video atom count");
+      Assert.That(_U32(footer.Body.ToArray(), 20), Is.EqualTo(1), "audio atom count");
+      Assert.That(_U32(footer.Body.ToArray(), 24), Is.EqualTo(written.Length), "file size");
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void WriterRefusesWhatR3dCannotCarry() {
+    var video = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("REDV"),
+      Width = 64, Height = 48, TimeBase = new(1, 24000), FrameRate = new(24000, 1001),
+    };
+    var red2 = R3dContainer.Streams(R3dContainer.FromBytes(_Red2Clip(1, true)))[0];
+    var audio = new MediaStreamInfo {
+      Index = 1, Kind = MediaStreamKind.Audio, Codec = CodecTag.FromCharacters("in32"), CodecId = "pcm_s32be",
+      Channels = 2, SampleRate = 48000, TimeBase = new(1, 24000),
+    };
+    Assert.Multiple(() => {
+      Assert.Throws<NotSupportedException>(() => R3dWriter.Create([new MediaStreamInfo {
+        Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("MJPG"), Width = 64, Height = 48, TimeBase = new(1, 24000),
+      }], new()));
+      Assert.Throws<NotSupportedException>(() => R3dWriter.Create([red2, audio], new()));
+      Assert.Throws<NotSupportedException>(() => R3dWriter.Create([video, new MediaStreamInfo {
+        Index = 1, Kind = MediaStreamKind.Audio, Codec = CodecTag.FromCharacters("sowt"), CodecId = "pcm_s16le",
+        Channels = 2, SampleRate = 48000, TimeBase = new(1, 24000),
+      }], new()));
+      var writer = R3dWriter.Create([red2], new());
+      writer.WritePacket(new(0, new byte[] { 1 }, 0, 0, null, true));
+      Assert.Throws<NotSupportedException>(() => writer.Finish());
+      Assert.Throws<InvalidDataException>(() => R3dWriter.Create([video], new()).Finish());
+    });
   }
 
   [TestCase(true)]
@@ -117,7 +241,7 @@ public sealed class R3dContainerTests {
     Assert.Throws<InvalidDataException>(() => R3dContainer.FromBytes([..file[..324], .._Atom("REDV"u8, new byte[11])]));
     "RED2"u8.CopyTo(file.AsSpan(4));
     Assert.That(R3dContainer.MatchesSignature(file), Is.True);
-    Assert.Throws<NotSupportedException>(() => R3dContainer.FromBytes(file));
+    Assert.Throws<InvalidDataException>(() => R3dContainer.FromBytes(file));
   }
 
   [Test]
@@ -238,6 +362,81 @@ public sealed class R3dContainerTests {
     _CompareWithFfprobe(sample!);
   }
 
+  [Test]
+  [Category("ExternalTool")]
+  public void WrittenClipIsDemuxedAndDecodedByFFmpeg() => VerifyWriterWithFFmpeg();
+
+  /// <summary>
+  /// Muxes a new RED1 clip (a JPEG 2000 picture twice and PCM between them) and has FFmpeg's r3d
+  /// demuxer read it: packet hashes and timestamps as ffprobe reports them, the stream geometry, and
+  /// the pictures decoded through its index.
+  /// </summary>
+  internal static void VerifyWriterWithFFmpeg() {
+    FFmpegOracle.RequireAvailable();
+    var fixture = Path.Combine(TestContext.CurrentContext.TestDirectory, "Fixtures", "R3d", "grey-default.j2k");
+    var codestream = File.ReadAllBytes(fixture);
+    var video = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("REDV"),
+      Width = 64, Height = 48, TimeBase = new(1, 24000), FrameRate = new(24000, 1001), Name = "A001_C001",
+    };
+    var audio = new MediaStreamInfo {
+      Index = 1, Kind = MediaStreamKind.Audio, Codec = CodecTag.FromCharacters("in32"), CodecId = "pcm_s32be",
+      Channels = 2, SampleRate = 48000, TimeBase = new(1, 24000), BitsPerSample = 32,
+    };
+    var pcm = new byte[8 * 1001];
+    for (var i = 0; i < pcm.Length; ++i)
+      pcm[i] = (byte)(i * 7);
+    CodedPacket[] packets = [
+      new(0, codestream, 0, 0, 1001, true), new(1, pcm, 0, 0, 500, true), new(0, codestream, 1001, 1001, 1001, true),
+    ];
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".r3d");
+    try {
+      File.WriteAllBytes(path, VideoIO.Mux<R3dWriter>([video, audio], packets));
+      _CompareWithFfprobe(path);
+      var (decoded, output, pictures) = FFmpegOracle.TryDecodePictures(path, 64, 48, 2, "r3d");
+      Assert.That(decoded, Is.True, output);
+      var (alone, aloneOutput, picture) = FFmpegOracle.TryDecodePictures(fixture, 64, 48, 1);
+      Assert.That(alone, Is.True, aloneOutput);
+      Assert.That(pictures, Is.EqualTo(picture.Concat(picture).ToArray()));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
+  [TestCase("R3D_ORACLE_SAMPLE")]
+  [TestCase("R3D_RED2_SAMPLE")]
+  [Category("ExternalTool")]
+  public void CameraPartRemuxesToTheSameFile(string variable) {
+    var sample = Environment.GetEnvironmentVariable(variable);
+    if (string.IsNullOrEmpty(sample))
+      Assert.Inconclusive($"Set {variable} to a real one-part R3D clip.");
+    var original = File.ReadAllBytes(sample!);
+    var container = R3dContainer.FromBytes(original);
+    Assert.That(container.HasValidVideoIndex, Is.True);
+    var written = VideoIO.Mux<R3dWriter>(R3dContainer.Streams(container), R3dContainer.ReadPackets(container));
+    var again = R3dContainer.FromBytes(written);
+    Assert.That(_Fingerprint(R3dContainer.ReadPackets(again)), Is.EqualTo(_Fingerprint(R3dContainer.ReadPackets(container))));
+    if (container.Generation == 1) {
+      // Camera RED1 parts end in RDVO, RDVS, RDAO, RDAS and REOB exactly as this writer lays them out.
+      Assert.That(written, Is.EqualTo(original));
+      return;
+    }
+
+    // RED2 frame index entries of RED RAVEN/DSMC2 cameras carry a value besides block and size whose
+    // meaning is unknown; this writer omits it, so only the index atom (and the file size after it) differ.
+    var index = container.Atoms.Single(a => a.Tag == "RII\u0001");
+    var rewritten = again.Atoms.Single(a => a.Tag == "RII\u0001");
+    Assert.That(written.AsSpan(0, (int)index.Offset).SequenceEqual(original.AsSpan(0, (int)index.Offset)), Is.True);
+    Assert.That(rewritten.Offset, Is.EqualTo(index.Offset));
+    Assert.That(written.Length, Is.EqualTo(original.Length));
+    var footer = (int)(original.Length - 4096);
+    Assert.That(written.AsSpan(footer).SequenceEqual(original.AsSpan(footer)), Is.True, "footer block");
+  }
+
+  private static (int, long?, long?, string, string)[] _Fingerprint(System.Collections.Generic.IEnumerable<CodedPacket> packets)
+    => packets.Select(p => (p.StreamIndex, p.PresentationTimestamp, p.Duration,
+      Convert.ToHexString(SHA256.HashData(p.Data.Span)), Convert.ToHexString(p.ContainerPrivateData.Span))).ToArray();
+
   private static void _CompareWithFfprobe(string path) {
     var executable = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(FFmpegOracle.ExecutablePath!))!,
       OperatingSystem.IsWindows() ? "ffprobe.exe" : "ffprobe");
@@ -302,6 +501,95 @@ public sealed class R3dContainerTests {
     return [..h, ..v1, ..audio, ..unknown, ..v2, .._Atom("RDVO"u8, index), .._Atom("REOS"u8, footer)];
   }
 
+  private static readonly byte[] _Identity = Convert.FromHexString(
+    "0510523205010c00636b82d3712c4bd5b8ef68d17b818d4de1c6bf880f4a412f9395cb7f1761e8410001000000000000");
+
+  private static byte[] _Red2Payload(int frame) => [0x00, 0x07, 0x54, (byte)(0x22 + frame), 0x41, 0x40, (byte)frame];
+
+  /// <summary>
+  /// Builds a RED2 part by hand from the layout telemetry-parser documents: a header with one video
+  /// descriptor and a clip metadata block, frames on 4 KiB blocks, a frame index and a footer in the
+  /// last block. The identity bytes and descriptor values are those of samples.ffmpeg.org's F099 clip.
+  /// </summary>
+  private static byte[] _Red2Clip(int frames, bool validIndex) {
+    var text = "12:13:32:05"u8;
+    var metadata = new byte[2 + 4 + text.Length];
+    BinaryPrimitives.WriteUInt16BigEndian(metadata, (ushort)(metadata.Length - 2));
+    BinaryPrimitives.WriteUInt16BigEndian(metadata.AsSpan(2), (ushort)(4 + text.Length));
+    BinaryPrimitives.WriteUInt16BigEndian(metadata.AsSpan(4), 0x1001);
+    text.CopyTo(metadata.AsSpan(6));
+
+    var header = new byte[0x44 + 24 + metadata.Length];
+    _U32(header, 0, (uint)header.Length);
+    "RED2"u8.CopyTo(header.AsSpan(4));
+    _Identity.CopyTo(header, 8);
+    header[0x40] = 1;
+    header[0x43] = 1;
+    "rdi\u0001"u8.CopyTo(header.AsSpan(0x44));
+    _U32(header, 0x44 + 8, 6144);
+    _U32(header, 0x44 + 12, 3160);
+    BinaryPrimitives.WriteUInt16BigEndian(header.AsSpan(0x44 + 18), 1001);
+    _U32(header, 0x44 + 20, 24000);
+    metadata.CopyTo(header, 0x44 + 24);
+
+    var file = new System.Collections.Generic.List<byte>(header);
+    void Pad() {
+      while (file.Count % 4096 != 0)
+        file.Add(0);
+    }
+    Pad();
+    var offsets = new System.Collections.Generic.List<(int Offset, int Size)>();
+    for (var i = 0; i < frames; ++i) {
+      var frameMetadata = new byte[15];
+      frameMetadata[1] = 15;
+      var payload = _Red2Payload(i);
+      var atom = new byte[8 + 88 + frameMetadata.Length + payload.Length];
+      _U32(atom, 0, (uint)atom.Length);
+      "RDI\u0001"u8.CopyTo(atom.AsSpan(4));
+      _Identity.CopyTo(atom, 8);
+      BinaryPrimitives.WriteUInt64BigEndian(atom.AsSpan(8 + 56), (ulong)(i * 41708));
+      _U32(atom, 8 + 68, (uint)(i + 1));
+      _U32(atom, 8 + 72, 6144);
+      _U32(atom, 8 + 76, 3160);
+      BinaryPrimitives.WriteUInt16BigEndian(atom.AsSpan(8 + 86), (ushort)frameMetadata.Length);
+      frameMetadata.CopyTo(atom, 8 + 88);
+      payload.CopyTo(atom, 8 + 88 + frameMetadata.Length);
+      offsets.Add((file.Count, atom.Length));
+      file.AddRange(atom);
+      Pad();
+    }
+
+    var indexAt = file.Count;
+    var index = new byte[0x44 + 8 * frames];
+    _U32(index, 0, (uint)index.Length);
+    "RII\u0001"u8.CopyTo(index.AsSpan(4));
+    _Identity.CopyTo(index, 8);
+    index[0x40] = 1;
+    for (var i = 0; i < frames; ++i) {
+      _U32(index, 0x44 + 8 * i, (uint)(offsets[i].Offset / 4096));
+      _U32(index, 0x48 + 8 * i, (uint)offsets[i].Size);
+    }
+    file.AddRange(index);
+    Pad();
+
+    var footer = new byte[0x68 + metadata.Length];
+    _U32(footer, 0, (uint)footer.Length);
+    "REOB"u8.CopyTo(footer.AsSpan(4));
+    _Identity.CopyTo(footer, 8);
+    BinaryPrimitives.WriteUInt64BigEndian(footer.AsSpan(0x40), (ulong)(file.Count + 4096));
+    footer[0x4C] = 1;
+    footer[0x4F] = 1;
+    "rdi\u0001"u8.CopyTo(footer.AsSpan(0x50));
+    _U32(footer, 0x54, validIndex ? (uint)(indexAt / 4096) : 1);
+    _U32(footer, 0x58, (uint)offsets.Max(o => o.Size));
+    _U32(footer, 0x5C, (uint)frames);
+    _U32(footer, 0x64, (uint)frames);
+    metadata.CopyTo(footer, 0x68);
+    file.AddRange(footer);
+    Pad();
+    return file.ToArray();
+  }
+
   private static byte[] _Video(uint timestamp, bool extended, byte value, byte[]? codestream) {
     var prefix = extended ? 28 : 12;
     var payload = codestream ?? new byte[] { 0xff, 0x4f, value };
@@ -322,4 +610,6 @@ public sealed class R3dContainerTests {
 
   private static void _U32(byte[] data, int offset, uint value)
     => BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(offset), value);
+
+  private static int _U32(byte[] data, int offset) => (int)BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(offset));
 }

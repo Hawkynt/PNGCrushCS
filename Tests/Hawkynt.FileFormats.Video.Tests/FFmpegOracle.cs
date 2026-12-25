@@ -488,6 +488,7 @@ internal static class FFmpegOracle {
                  || _IsIdcinReachingTheEndOfItsFile(line)
                  || _IsLmlm4ReachingTheEndOfItsFile(line)
                  || _IsIv8ReachingTheEndOfItsFile(line)
+                 || _IsR3dReachingTheEndOfItsFile(line)
                  || (_IsFromDemuxer(line, "dsicin") && _IsDemuxerGivingUpAtTheEnd(line))
                  || _IsJvReachingTheEndOfItsFile(line)
                  || (isFilmstrip && _IsFilmstripTrailerReadAsPacket(line));
@@ -618,6 +619,14 @@ internal static class FFmpegOracle {
   /// </summary>
   private static bool _IsIv8ReachingTheEndOfItsFile(string line)
     => _IsFromDemuxer(line, "iv8") && line.EndsWith("Error during demuxing: Operation not permitted", StringComparison.Ordinal);
+
+  /// <summary>
+  /// The EOF line FFmpeg's RED R3D demuxer prints on every file, the camera's own parts included:
+  /// <c>r3d_read_packet</c> reads atom headers without testing <c>avio_feof</c>, so past the last atom
+  /// <c>read_atom</c> sees a size below eight and the loop returns <c>-1</c>, reported as <c>EPERM</c>.
+  /// </summary>
+  private static bool _IsR3dReachingTheEndOfItsFile(string line)
+    => _IsFromDemuxer(line, "r3d") && line.EndsWith("Error during demuxing: Operation not permitted", StringComparison.Ordinal);
 
   /// <summary>
   /// The EOF lines FFmpeg's TechnoTrend PVA demuxer prints on every valid file: <c>read_part_of_packet</c>
