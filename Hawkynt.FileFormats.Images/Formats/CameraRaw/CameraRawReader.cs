@@ -157,7 +157,7 @@ public static class CameraRawReader {
 
   /// <summary>Whether one of the sensor decoders claims these bytes.</summary>
   internal static bool ClaimsSensor(ReadOnlySpan<byte> header)
-    => RafSensorDecoder.Claims(header) || OrfSensorDecoder.Claims(header) || Rw2SensorDecoder.Claims(header) || PefSensorDecoder.Claims(header) || SamsungSensorDecoder.Claims(header);
+    => RafSensorDecoder.Claims(header) || OrfSensorDecoder.Claims(header) || Rw2SensorDecoder.Claims(header) || PefSensorDecoder.Claims(header) || SamsungSensorDecoder.Claims(header) || KodakSensorDecoder.Claims(header);
 
   /// <summary>The decoder that claims these bytes, or null.</summary>
   private static SensorDecoder? _SensorDecoderFor(byte[] bytes) {
@@ -170,6 +170,8 @@ public static class CameraRawReader {
 
     if (SamsungSensorDecoder.Claims(bytes))
       return new(CameraRawManufacturer.Samsung, SamsungSensorDecoder.ReadHeader, SamsungSensorDecoder.Decode);
+    if (KodakSensorDecoder.Claims(bytes))
+      return new(CameraRawManufacturer.Kodak, KodakSensorDecoder.ReadHeader, KodakSensorDecoder.Decode);
 
     return null;
   }

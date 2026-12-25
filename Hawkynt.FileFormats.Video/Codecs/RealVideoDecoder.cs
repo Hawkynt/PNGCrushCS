@@ -13,7 +13,8 @@ namespace FileFormat.Codecs;
 /// streams use H.263's literal intra DC values; non-zero micro revisions use RealVideo's predictive
 /// intra-DC VLC and per-run Y/Cb/Cr seeds. Micro revision 2 selects H.263 Advanced Prediction/OBMC,
 /// and the private-data low bit selects Annex-D-style extended motion-vector reconstruction.
-/// RealVideo 2, 3 and 4 remain distinct codecs and are not accepted by this decoder.
+/// RealVideo 2, 3 and 4 are distinct codecs and are not accepted by this decoder; RealVideo 2 has its own,
+/// <see cref="RealVideo2Decoder"/>.
 /// </remarks>
 public sealed class RealVideoDecoder : IVideoCodecDecoder<RealVideoDecoder> {
 
@@ -23,9 +24,8 @@ public sealed class RealVideoDecoder : IVideoCodecDecoder<RealVideoDecoder> {
   ];
 
   private static readonly (string Code, string Reason)[] _Refused = [
-    ("RV20", "RealVideo 2, whose picture header and coding modes are not implemented here"),
-    ("RV30", "RealVideo 3, which has its own transform, intra prediction and loop filter"),
-    ("RV40", "RealVideo 4, which shares the RV30/40 codec family rather than the RV10 H.263 macroblock layer"),
+    ("RV30", "RealVideo 3, which RealVideo30VideoDecoder decodes"),
+    ("RV40", "RealVideo 4, which RealVideo40VideoDecoder decodes"),
   ];
 
   private readonly RealVideoBitstreamVersion _version;
@@ -66,7 +66,7 @@ public sealed class RealVideoDecoder : IVideoCodecDecoder<RealVideoDecoder> {
 
     foreach (var (code, reason) in _Refused)
       if (stream.Codec.EqualsIgnoringCase(CodecTag.FromCharacters(code)))
-        throw new NotSupportedException($"This stream is coded with {code} — {reason}. It is not implemented.");
+        throw new NotSupportedException($"This stream is coded with {code} — {reason}. It is not implemented by this decoder.");
 
     if (stream.Width <= 0 || stream.Height <= 0)
       throw new NotSupportedException(

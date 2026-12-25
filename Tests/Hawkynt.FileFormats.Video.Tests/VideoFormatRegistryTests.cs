@@ -337,9 +337,9 @@ public sealed class VideoFormatRegistryTests {
 
   [Test]
   [Category("Unit")]
-  public void ReadOnlyNxvRefusesRuntimeMuxByName() {
+  public void NxvMuxRequiresAnOriginalHeader() {
     var failure = Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.Mux(VideoFormat.Nxv, [], []));
-    Assert.That(failure!.Message, Does.Contain("Nxv"));
+    Assert.That(failure!.Message, Does.Contain("original 512-byte header"));
   }
 
   [Test]

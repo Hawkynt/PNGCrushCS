@@ -1,4 +1,4 @@
-# Beam Software VB Video (PAL8)
+# Beam Software VB Video
 
 References: [FFmpeg vb.c](https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/vb.c) (LGPL-2.1-or-later, copyright 2007 Konstantin Shishkov), [SIFF](https://wiki.multimedia.cx/index.php/SIFF), [Beam Video](https://wiki.multimedia.cx/index.php/Beam_Video). Rung 1 conversion of the decoder; independent encoder using its accepted syntax.
 
@@ -11,14 +11,39 @@ The codec accepts VBV1 (the SIFF tag) and textual codec id vb. The container rem
 
 Palette chunks give start index, count (0 means 256), and count RGB triples, with unchanged entries retained. Initially entries are transparent black, matching FFmpeg's zero palette; updated entries are opaque. A packet without video repeats the previous image (including an empty repeat packet); palette updates still apply. The reference decoder swaps buffers even without video, which can produce alternating stale frames; this implementation deliberately repeats the immediately preceding frame.
 
-Only PAL8 is supported. RGB555 (VBHD version 2), nonpositive or non-multiple-of-four dimensions and oversized buffers are refused explicitly; the encoder accepts opaque Indexed8 with a valid palette and indices, and pads unspecified palette entries with black. Truncated chunks, operands and invalid pattern methods are refused without modifying state. The encoder writes independent full-palette key frames using literal and solid blocks, and may skip unchanged blocks on delta frames; full palette is written on every encoded packet so key frames are independently decodable. No quantization or alpha loss.
+The PAL8 encoder accepts opaque Indexed8 with a valid palette and indices. It pads missing palette
+entries with black and writes a full palette per packet. Key frames use literal and solid blocks,
+and deltas may skip unchanged blocks. A key frame is forced at least every twelve pictures.
+
+VBV1 version 2 writes either little-endian RGB555 operands or byte indices with a trailing
+palette chunk of RGB555 words. Selecting indexed color sets the palette flag. The encoder rounds
+opaque RGB input to five bits per channel and requires at most 256 of those colors in indexed
+mode. Reference comparisons use the colors themselves across either wire representation.
+
+FCP uses the indexed block coding. Its packet starts with an audio byte count, a duration in
+milliseconds and a palette count, all 16-bit. A nonzero palette count is followed by a 16-bit
+start index and the RGB triples. The encoder writes an empty audio field and a full palette.
+FCHD flags travel with the stream. Bit 0x2000 requires four motion bytes before the picture.
+FCP packet size plus its two-byte container prefix must fit an unsigned 16-bit field.
+
+FCP and VBV1 version 2 permit an explicit millisecond duration per picture. An on-wire duration
+of zero uses the reader's default of 100 ms for FCP or 80 ms for version 2. Version 1 uses its
+fixed picture clock.
+
+Invalid geometry, oversized buffers and malformed block operands are refused without committing
+a partial reference frame.
 
 ## Observable behavior
 
 * Given literal, solid, pattern, skip and signed motion blocks, when decoded, then indices match the known block contents and palette changes survive.
-* Given an indexed frame, when encoded and decoded, then indices and RGB entries are preserved exactly.
+* Given an indexed PAL8 or FCP frame, when encoded and decoded, then indices and RGB entries are preserved exactly.
+* Given a direct or indexed RGB555 request, when encoded, then the palette flag matches the request and all reconstructed colors equal the rounded input.
+* Given an FCP stream with the motion flag, when encoded, then the packet keeps that header layout and its millisecond duration.
 * Given an empty packet after a frame, when decoded, then the preceding pixels and palette repeat.
 * Given a truncated operand, invalid pattern or invalid palette range, when decoded, then InvalidDataException is raised without committing a partial image.
 * Given a fresh decoder and an encoded key frame, then it reproduces the original independently.
 
-External sample and encoder verification remain pending until run; no oracle result is claimed.
+[NihAV Game Tool](https://nihav.org/game_tool.html) 0.6.0 independently decoded all 15 pictures in
+five managed SIFF files with PCM. The files cover indexed VBV1, both RGB555 operand forms, and both
+FCP motion-header layouts. RGB555 comparison uses the five high bits because the PPM exporter
+zero-fills the low three bits.

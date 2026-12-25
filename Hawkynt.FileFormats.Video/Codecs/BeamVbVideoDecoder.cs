@@ -39,6 +39,10 @@ public sealed class BeamVbVideoDecoder : IVideoCodecDecoder<BeamVbVideoDecoder> 
     ArgumentNullException.ThrowIfNull(stream);
     if (stream.Kind != MediaStreamKind.Video || stream.BitsPerPixel is not (0 or 8))
       throw new NotSupportedException("Beam VB supports PAL8 video only; RGB555 is not supported.");
+    ValidateGeometry(stream);
+  }
+
+  internal static void ValidateGeometry(MediaStreamInfo stream) {
     if (stream.Width <= 0 || stream.Height <= 0 || ((stream.Width | stream.Height) & 3) != 0 ||
         (long)stream.Width * stream.Height > 64 * 1024 * 1024)
       throw new NotSupportedException("Beam VB requires positive dimensions divisible by four and at most 64 Mi pixels.");

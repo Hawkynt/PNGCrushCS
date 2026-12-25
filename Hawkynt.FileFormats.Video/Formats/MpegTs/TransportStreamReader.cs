@@ -495,6 +495,7 @@ public static class TransportStreamReader {
       case 0x21: // JPEG 2000
       case 0x24: // H.265
       case 0x33: // H.266
+      case 0x42: // Chinese AVS1-P2 / AVS+ (GB/T 20090.2, GY/T 257.1)
       case 0x51: // AV1
       case 0xDB: // H.264 under HLS SAMPLE-AES
         return MediaStreamKind.Video;
@@ -548,6 +549,10 @@ public static class TransportStreamReader {
   /// not.
   /// </remarks>
   private static CodecTag _CodecOf(int streamType, uint registration) {
+    // Chinese broadcasters register their AVS video as 'AVSV' whichever generation it is, so for
+    // stream type 0x42, which names AVS1-P2 alone, the number is the more specific statement.
+    if (streamType == 0x42)
+      return CodecTag.FromCharacters("cavs");
     if (registration != 0)
       return new(registration);
 
