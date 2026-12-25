@@ -4713,6 +4713,9 @@ public sealed class EncoderOracleTests {
           case var name when name == MotionWaveletsVideoEncoder.CodecName:
             new FileFormat.Codecs.Tests.MotionWaveletsVideoEncoderTests().GivenTheCommittedVectorTheEncoderReproducesItAndTheDecoderMatchesTheVendorDigest();
             return;
+          case var name when name == AslcVideoEncoder.CodecName:
+            FileFormat.Codecs.Aslc.Tests.AslcVideoCodecTests.VerifyWithVendorCapture();
+            return;
           default:
             Assert.Fail($"{codecName} claims the vendor codec, but no capture of the vendor's output is pinned for it.");
             return;
