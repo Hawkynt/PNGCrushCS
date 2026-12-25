@@ -13,8 +13,16 @@ public enum DoomWadImageKind {
   Picture,
   /// <summary>A raw square of indices between the flat markers.</summary>
   Flat,
-  /// <summary>A raw 320x200 screen, as Heretic, Hexen and Strife store their title and help pages.</summary>
+  /// <summary>A raw screen: 320x200, as Heretic, Hexen and Strife store their title and help pages, or Heretic's and Hexen's 320x158 <c>AUTOPAGE</c>.</summary>
   Fullscreen,
+  /// <summary>Hexen's 640x480 <c>STARTUP</c> screen: sixteen 6-bit colours and four bit planes.</summary>
+  PlanarScreen,
+  /// <summary>A composite wall texture of <c>TEXTURE1</c>/<c>TEXTURE2</c>, assembled from the patches <c>PNAMES</c> names.</summary>
+  Texture,
+  /// <summary>The <c>PLAYPAL</c> palettes, one row of 256 colours each.</summary>
+  Palette,
+  /// <summary>A <c>COLORMAP</c> (or Hexen <c>FOGMAP</c>) lump, one row per light level, each entry drawn as the colour it maps to.</summary>
+  Colormap,
 }
 
 /// <summary>A graphic found in the WAD.</summary>
@@ -23,13 +31,15 @@ public enum DoomWadImageKind {
 /// <param name="Kind">How the lump is stored.</param>
 /// <param name="Width">Pixels across.</param>
 /// <param name="Height">Rows.</param>
-public sealed record DoomWadImage(int LumpIndex, string Name, DoomWadImageKind Kind, int Width, int Height);
+/// <param name="Entry">For a texture, its number in the texture lump; else 0.</param>
+public sealed record DoomWadImage(int LumpIndex, string Name, DoomWadImageKind Kind, int Width, int Height, int Entry = 0);
 
 /// <summary>An id Tech 1 WAD (<c>IWAD</c>/<c>PWAD</c>) read as the graphics it holds (<c>.wad</c>).</summary>
 /// <remarks>
 /// Every lump is kept, so writing a WAD back keeps its levels, sounds and music. The images are
-/// the pictures, the flats between <c>F_START</c>/<c>F_END</c> (or <c>FF_</c>) and the raw
-/// 320x200 screens, drawn through the WAD's own PLAYPAL or Doom's. See SPEC.md.
+/// the pictures, the flats between <c>F_START</c>/<c>F_END</c> (or <c>FF_</c>), the raw screens and
+/// Hexen's planar start-up screen in directory order, drawn through the WAD's own PLAYPAL or Doom's;
+/// after them the composite textures, the PLAYPAL palettes and the colour maps. See SPEC.md.
 /// </remarks>
 [FormatMagicBytes([0x49, 0x57, 0x41, 0x44])]
 [FormatMagicBytes([0x50, 0x57, 0x41, 0x44])]
@@ -73,17 +83,26 @@ public sealed class DoomWadFile
 
     var image = file.Images[index];
     var data = file.Lumps[image.LumpIndex].Data;
-    if (image.Kind == DoomWadImageKind.Picture)
-      return DoomPictureFile.ToRawImage(DoomPictureReader.FromSpan(data) with { Palette = file.Palette });
-
-    return new() {
-      Width = image.Width,
-      Height = image.Height,
-      Format = PixelFormat.Indexed8,
-      PixelData = data[..(image.Width * image.Height)],
-      Palette = file.Palette is { } palette ? palette[..] : DoomPlaypal.ToRgb(),
-      PaletteCount = 256,
-    };
+    var palette = file.Palette is { } own ? own[..] : DoomPlaypal.ToRgb();
+    switch (image.Kind) {
+      case DoomWadImageKind.Picture:
+        return DoomPictureFile.ToRawImage(DoomPictureReader.FromSpan(data) with { Palette = file.Palette });
+      case DoomWadImageKind.Texture:
+        return DoomPictureFile.ToRawImage(DoomWadTextures.Compose(file.Lumps, image) with { Palette = file.Palette });
+      case DoomWadImageKind.PlanarScreen:
+        return DoomWadScreens.Planar(data);
+      case DoomWadImageKind.Palette:
+        return new() { Width = image.Width, Height = image.Height, Format = PixelFormat.Rgb24, PixelData = data[..(image.Width * image.Height * 3)] };
+      default:
+        return new() {
+          Width = image.Width,
+          Height = image.Height,
+          Format = PixelFormat.Indexed8,
+          PixelData = data[..(image.Width * image.Height)],
+          Palette = palette,
+          PaletteCount = 256,
+        };
+    }
   }
 
   /// <summary>A PWAD with the image as one picture lump, <c>IMAGE</c>, in Doom's palette.</summary>

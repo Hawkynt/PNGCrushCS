@@ -66,6 +66,25 @@ public sealed class UtxTests {
 
   [Test]
   [Category("Unit")]
+  public void KillingFloorTag_IsReadAndWrittenBack() {
+    var bytes = _Bytes(UtxFile.DefaultVersion, _Texture(5, 1, 1, [1, 2, 3, 4]));
+    bytes[0] = 0xC2;
+    var file = UtxReader.FromBytes(bytes);
+    var other = (byte[])bytes.Clone();
+    other[0] = 0xC3;
+    Assert.Multiple(() => {
+      Assert.That(UtxFile.MatchesSignature(bytes), Is.True);
+      Assert.That(FormatRegistry.DetectFromBytes(bytes), Is.EqualTo(ImageFormat.Utx));
+      Assert.That(file.PackageTag, Is.EqualTo(UtxFile.KillingFloorTag));
+      Assert.That(UtxFile.ToRawImage(file).PixelData, Is.EqualTo(new byte[] { 3, 2, 1, 4 }));
+      Assert.That(UtxWriter.ToBytes(file), Is.EqualTo(bytes));
+      Assert.That(UtxFile.MatchesSignature(other), Is.False);
+      Assert.That(() => UtxReader.FromBytes(other), Throws.InstanceOf<InvalidDataException>());
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
   public void PackageWithoutTextures_IsRefused() {
     var bytes = _Bytes(UtxFile.DefaultVersion, _Texture(5, 1, 1, new byte[4]));
     var exportOffset = BitConverter.ToInt32(bytes, 24);

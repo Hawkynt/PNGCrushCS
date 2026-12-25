@@ -6,7 +6,8 @@ namespace FileFormat.Txd;
 /// <remarks>
 /// The struct differs per platform (librw <c>readNativeTexture</c> of d3d8.cpp, d3d9.cpp and xbox.cpp):
 /// D3D9 stores a D3D format code and a flags byte; D3D8 an alpha flag and a DXT number; the Xbox a
-/// 16-bit alpha flag, a cube flag, a DXT format code and one block of all levels.
+/// 16-bit alpha flag, a cube flag, a DXT format code and one block of all levels; the PS2 name and
+/// mask strings, a 64-byte raster struct and one block of GS transfer data (ps2raster.cpp).
 /// </remarks>
 public sealed record TxdTexture {
 
@@ -50,7 +51,13 @@ public sealed record TxdTexture {
   /// <summary>32 or 256 palette entries of four bytes (RGBA on D3D, BGRA on the Xbox), or null.</summary>
   public byte[]? Palette { get; init; }
 
-  /// <summary>The stored levels. Xbox textures keep all levels in one block, stored as one entry.</summary>
+  /// <summary>PS2 only: the 64-byte raster struct (size, depth, format, version, GS registers, pixel and palette sizes) as stored.</summary>
+  public byte[]? Ps2RasterHeader { get; init; }
+
+  /// <summary>PS2 only: the library stamp of the raster struct chunk, which decides whether 4-bit textures are swizzled.</summary>
+  public uint Ps2RasterStamp { get; init; }
+
+  /// <summary>The stored levels. Xbox textures keep all levels in one block, stored as one entry; PS2 textures keep their pixel struct (all levels, then the palette) as one entry.</summary>
   public IReadOnlyList<byte[]> Levels { get; init; } = [];
 
   /// <summary>The texture's extension chunk body, kept as stored.</summary>
