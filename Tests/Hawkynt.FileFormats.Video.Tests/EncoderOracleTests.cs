@@ -4771,6 +4771,12 @@ public sealed class EncoderOracleTests {
     bool accepted;
     string detail;
     switch (oracle) {
+      case ConformanceOracle.FFmpeg when codecName == ProResRawVideoEncoder.CodecName:
+        // Only a build with the prores_raw decoder and its 2026 fix (9.1 yes, 8.0.4 no) can judge it;
+        // the test probes for both and reports inconclusive otherwise, then compares every sample.
+        new FileFormat.Codecs.Tests.ProResRawVideoEncoderTests().FFmpegDecodesEveryFrameAsThisPackagesDecoderDoes();
+        return;
+
       case ConformanceOracle.FFmpeg:
         FFmpegOracle.RequireAvailable();
         if (_RecentFFmpegDecoders.TryGetValue(codecName, out var decoderName))
@@ -5637,6 +5643,13 @@ public sealed class EncoderOracleTests {
       // The exact Bayer samples, rather than a developed RGB picture, are the oracle
       // for this sensor-data container. The same test also runs in focused MLV CI.
       GivenWrittenPackedMlv_WhenFFmpegDecodes_ThenBayerSamplesMatch();
+      return;
+    }
+
+    if (container == "R3d") {
+      // R3D carries only REDCODE, which no encoder here produces; the muxer test writes JPEG 2000
+      // pictures and PCM, the RED ONE payloads, and has FFmpeg's r3d demuxer read them back.
+      Formats.R3d.R3dContainerTests.VerifyWriterWithFFmpeg();
       return;
     }
 
