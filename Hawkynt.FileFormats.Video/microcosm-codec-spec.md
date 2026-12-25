@@ -5,8 +5,8 @@ Status: decoded and encoded (`MicrocosmVideoDecoder`, `MicrocosmVideoEncoder`, c
 
 ## Sources and provenance
 
-- Digital Anarchy's QuickTime components `MicrocosmDecode.qtx` and `MicrocosmEncode.qtx` (component version 1.3, 2007, PE/x86). No source is published and no licence permits taking the code.
-- Rung 2 of the sourcing ladder: the two components were analysed statically (Ghidra) to write this specification, and the implementation was written from this prose and a reference model written from it. No decompiler output, identifiers or code structure were carried over. The components are QuickTime components and could not be run, so **no vendor oracle exists**.
+- Digital Anarchy's [Microcosm 1.3 Windows archive](https://digitalanarchy.com/downloads/micro13.zip) contains an NSIS installer with the PE/x86 QuickTime components `MicrocosmDecode.qtx` (41,302 bytes) and `MicrocosmEncode.qtx` (91,583 bytes). The ZIP SHA-256 is `a0540c8bfd24c9c84a570ccb1a0fb363a60d905bcf53755e4cec07f184765344`. The source is proprietary.
+- Rung 2 of the sourcing ladder: Ghidra analysis informed this specification and the reference model. Native comparison requires a compatible 32-bit QuickTime host, and no such comparison has been verified.
 - The one public sample, [`Mczm.mov`](https://samples.ffmpeg.org/V-codecs/Mczm.mov) (MD5 `c072b079bf2918fbad9c1b6ee2e21e9e`; 164 frames, 320x136, compressor name `Microcosm`, vendor `Thry`), is the only real data. It was written by an encoder older than 1.3 (see "Two layouts").
 
 ## Stream

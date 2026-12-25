@@ -26,6 +26,9 @@ syntaxes, lossless and arithmetic JPEG, VC-1 Advanced Profile, …). **Encoder**
 that decode but cannot be written. **Blocked** entries were investigated earlier and stopped; their
 issue quotes the recorded blocker and the route around it.
 
+The [writer-gap audit](WRITER-GAPS.md) lists registered image readers, codecs
+and demuxers that lack the corresponding writer, encoder or muxer.
+
 `Crush.Viewer` opens, plays, saves and converts every registered video container and codec ([#512](https://github.com/Hawkynt/PNGCrushCS/issues/512)), so a video issue's viewer criterion is met by registering the format.
 
 ## 📊 Summary
@@ -33,7 +36,7 @@ issue quotes the recorded blocker and the route around it.
 | Category | Tracking issue | Images | Codecs | Containers | Encoders | Total |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | [Modern & standard still-image codecs](#modern--standard-still-image-codecs) | [#513](https://github.com/Hawkynt/PNGCrushCS/issues/513) | 32 | 0 | 0 | 0 | 32 |
-| [Camera RAW & sensor data](#camera-raw--sensor-data) | [#514](https://github.com/Hawkynt/PNGCrushCS/issues/514) | 15 | 0 | 0 | 0 | 15 |
+| [Camera RAW & sensor data](#camera-raw--sensor-data) | [#514](https://github.com/Hawkynt/PNGCrushCS/issues/514) | 14 | 0 | 0 | 0 | 14 |
 | [Geospatial & remote sensing](#geospatial--remote-sensing) | [#515](https://github.com/Hawkynt/PNGCrushCS/issues/515) | 82 | 0 | 0 | 0 | 82 |
 | [Medical & scientific imaging](#medical--scientific-imaging) | [#516](https://github.com/Hawkynt/PNGCrushCS/issues/516) | 41 | 0 | 0 | 0 | 41 |
 | [GPU textures & game assets](#gpu-textures--game-assets) | [#517](https://github.com/Hawkynt/PNGCrushCS/issues/517) | 8 | 0 | 0 | 0 | 8 |
@@ -42,14 +45,14 @@ issue quotes the recorded blocker and the route around it.
 | [Fonts, text-mode & teletext](#fonts-text-mode--teletext) | [#520](https://github.com/Hawkynt/PNGCrushCS/issues/520) | 60 | 0 | 0 | 0 | 60 |
 | [Editor & application native](#editor--application-native) | [#521](https://github.com/Hawkynt/PNGCrushCS/issues/521) | 49 | 0 | 0 | 0 | 49 |
 | [Embroidery & industrial](#embroidery--industrial) | [#522](https://github.com/Hawkynt/PNGCrushCS/issues/522) | 19 | 0 | 0 | 0 | 19 |
-| [Standard & broadcast video](#standard--broadcast-video) | [#523](https://github.com/Hawkynt/PNGCrushCS/issues/523) | 0 | 31 | 13 | 0 | 44 |
+| [Standard & broadcast video](#standard--broadcast-video) | [#523](https://github.com/Hawkynt/PNGCrushCS/issues/523) | 0 | 21 | 7 | 0 | 28 |
 | [Game & multimedia-title video](#game--multimedia-title-video) | [#524](https://github.com/Hawkynt/PNGCrushCS/issues/524) | 0 | 29 | 168 | 0 | 197 |
 | [Legacy PC & capture-card video](#legacy-pc--capture-card-video) | [#525](https://github.com/Hawkynt/PNGCrushCS/issues/525) | 0 | 16 | 4 | 0 | 20 |
 | [Screen-capture video](#screen-capture-video) | [#526](https://github.com/Hawkynt/PNGCrushCS/issues/526) | 0 | 3 | 0 | 0 | 3 |
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 3 | 0 | 0 | 3 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 6 | 6 | 0 | 12 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 1 | 0 | 1 |
-| **All** | | **481** | **88** | **192** | **0** | **761** |
+| **All** | | **480** | **78** | **186** | **0** | **744** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -98,18 +101,17 @@ Digital still/cinema camera raw, scanner raw, thermal and light-field captures. 
 
 | Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
-| GoPro GPR (VC-5 raw) | Image | `.gpr` | read + write | partial | medium | [#598](https://github.com/Hawkynt/PNGCrushCS/issues/598) |
+| GoPro GPR (VC-5 raw) | Image | `.gpr` | read + write | partial, [GoPro SDK verifies aligned and padded RGGB and GBRG output](../Hawkynt.FileFormats.Images/Formats/Gpr/SPEC.md#gopro-reference-comparison) | medium | [#598](https://github.com/Hawkynt/PNGCrushCS/issues/598) |
 | Hasselblad / Imacon FFF raw | Image | `.fff` | read | partial | medium | [#599](https://github.com/Hawkynt/PNGCrushCS/issues/599) |
 | Nikon NEF High Efficiency (HE / HE*) raw | Image | `.nef` | read + write | missing | medium | [#600](https://github.com/Hawkynt/PNGCrushCS/issues/600) |
 | Phase One IIQ sensor codec (IIQ L/S, L16) and CAP/EIP | Image | `.iiq`, `.cap`, `.eip` | read + write | missing | medium | [#602](https://github.com/Hawkynt/PNGCrushCS/issues/602) |
 | Cintel RAW (CRI) | Image | `.cri` | read + write | missing | low | [#608](https://github.com/Hawkynt/PNGCrushCS/issues/608) |
 | FLIR radiometric thermal images (FFF records, radiometric JPEG, FPF) | Image | `.jpg`, `.fff`, `.fpf`, `.seq`, `.csq` | read + write | missing | low | [#609](https://github.com/Hawkynt/PNGCrushCS/issues/609) |
-| Kodak raw codecs (DCR/KDC 65000, RADC, DC120, KDC) | Image | `.dcr`, `.kdc`, `.dcs`, `.k25` | read + write | missing | low | [#610](https://github.com/Hawkynt/PNGCrushCS/issues/610) |
 | KOLOR Raw (KRO) | Image | `.kro` | read + write | missing | low | [#611](https://github.com/Hawkynt/PNGCrushCS/issues/611) |
 | Logitech Fotoman PXN | Image | `.pxn` | read + write | missing | low | [#612](https://github.com/Hawkynt/PNGCrushCS/issues/612) |
 | Lytro light field (LFP/LFR) | Image | `.lfp`, `.lfr` | read | partial | low | [#613](https://github.com/Hawkynt/PNGCrushCS/issues/613) |
 | Minolta RD175 raw (MDC) | Image | `.mdc` | read + write | missing | low | [#614](https://github.com/Hawkynt/PNGCrushCS/issues/614) |
-| Rawzor compressed raw (RWZ) | Image | `.rwz` | read + write | missing | low | [#615](https://github.com/Hawkynt/PNGCrushCS/issues/615) |
+| Rawzor compressed raw (RWZ) | Image | `.rwz` | read + write | missing, [SDK-verified header and metadata](RAWZOR-SPEC.md) | low | [#615](https://github.com/Hawkynt/PNGCrushCS/issues/615) |
 | Sinar raw (STI / CaptureShop CS1) | Image | `.sti`, `.cs1` | read + write | missing | low | [#616](https://github.com/Hawkynt/PNGCrushCS/issues/616) |
 | Sony ARQ (pixel-shift multi-shot composite) | Image | `.arq` | read + write | missing | low | [#617](https://github.com/Hawkynt/PNGCrushCS/issues/617) |
 | STJ stereoscopic image | Image | `.stj` | read + write | missing | low | [#618](https://github.com/Hawkynt/PNGCrushCS/issues/618) |
@@ -260,7 +262,7 @@ GPU/console texture containers, game sprites and engine assets. Tracked in [#517
 | RenderWare Texture Dictionary (TXD) | Image | `.txd` | read + write | partial | medium | [#749](https://github.com/Hawkynt/PNGCrushCS/issues/749) |
 | Diablo / Hellfire CEL and CL2 | Image | `.cel`, `.cl2` | read + write | partial | low | [#753](https://github.com/Hawkynt/PNGCrushCS/issues/753) |
 | Doom picture (patch) format and WAD lumps | Image | `.lmp`, `.wad` | read + write | partial | low | [#754](https://github.com/Hawkynt/PNGCrushCS/issues/754) |
-| Nintendo DS Nitro 2D graphics (NCGR/NCLR/NSCR/NCER) | Image | `.ncgr`, `.nclr`, `.nscr`, `.ncer`, `.nbgr` | read + write | partial | low | [#763](https://github.com/Hawkynt/PNGCrushCS/issues/763) |
+| Nintendo DS Nitro 2D graphics (NCGR/NCLR/NSCR/NCER) | Image | `.ncgr`, `.nclr`, `.nscr`, `.ncer`, `.nbgr` | read + write | partial, [NCER cell banks and raster companions can be written](../Hawkynt.FileFormats.Images/Formats/Nitro2D/SPEC.md) | low | [#763](https://github.com/Hawkynt/PNGCrushCS/issues/763) |
 | PlayStation 4 GNF | Image | `.gnf` | read + write | partial | low | [#769](https://github.com/Hawkynt/PNGCrushCS/issues/769) |
 | Sega GVR (GameCube PVR variant) | Image | `.gvr` | read + write | partial | low | [#775](https://github.com/Hawkynt/PNGCrushCS/issues/775) |
 | Unreal Engine 1/2 texture package (UTX) | Image | `.utx` | read + write | partial | low | [#779](https://github.com/Hawkynt/PNGCrushCS/issues/779) |
@@ -610,30 +612,21 @@ ITU/ISO/SMPTE/AOM codecs, broadcast and professional intermediates, streaming. T
 
 | Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
-| Advanced Professional Video (APV) | Codec | `.apv`, `.mp4` | decode + encode | missing | high | [#1108](https://github.com/Hawkynt/PNGCrushCS/issues/1108) |
+| Advanced Professional Video (APV) | Codec | `.apv`, `.mp4` | decode + encode | partial | high | [#1108](https://github.com/Hawkynt/PNGCrushCS/issues/1108) |
 | AOMedia Video 2 (AV2) | Codec | `av02`, `AV2` | decode + encode | missing | high | [#1109](https://github.com/Hawkynt/PNGCrushCS/issues/1109) |
 | AV1 (full video decoder) | Codec | `.obu`, `.ivf`, `.mp4`, `.mkv`, `.webm` | decode + encode | missing | high | [#1110](https://github.com/Hawkynt/PNGCrushCS/issues/1110) |
 | H.266 / VVC (Versatile Video Coding) | Codec | `.266`, `.vvc`, `.h266`, `.mp4`, `.mkv`, `.ts` | decode + encode | missing | high | [#1111](https://github.com/Hawkynt/PNGCrushCS/issues/1111) |
-| RealVideo 4.0 (RV40) | Codec | `.rm`, `.rmvb` | decode + encode | missing | high | [#1113](https://github.com/Hawkynt/PNGCrushCS/issues/1113) |
-| VC-1 Advanced Profile, interlace, and WMV3 Complex Profile | Codec | `.wmv`, `.vc1`, `.rcv`, `.mkv`, `.m2ts`, `.evo` | decode + encode | missing | high | [#1114](https://github.com/Hawkynt/PNGCrushCS/issues/1114) |
-| Apple Intermediate Codec | Codec | `.mov` | decode + encode | missing | medium | [#1115](https://github.com/Hawkynt/PNGCrushCS/issues/1115) |
-| Dirac / SMPTE VC-2 | Codec | `.drc` | decode + encode | missing | medium | [#1116](https://github.com/Hawkynt/PNGCrushCS/issues/1116) |
+| VC-1 Advanced Profile, interlace, and WMV3 Complex Profile | Codec | `.wmv`, `.vc1`, `.rcv`, `.mkv`, `.m2ts`, `.evo` | decode + encode | partial | high | [#1114](https://github.com/Hawkynt/PNGCrushCS/issues/1114) |
+| Dirac / SMPTE VC-2 | Codec | `.drc` | decode + encode | partial | medium | [#1116](https://github.com/Hawkynt/PNGCrushCS/issues/1116) |
 | Dolby Vision (RPU metadata + enhancement layer) | Codec | `dvhe`, `dvh1`, `dvav` | decode + encode | missing | medium | [#1117](https://github.com/Hawkynt/PNGCrushCS/issues/1117) |
 | JPEG XS (ISO/IEC 21122) | Codec | `.jxs`, `.mxf`, `.mp4` | decode + encode | missing | medium | [#1120](https://github.com/Hawkynt/PNGCrushCS/issues/1120) |
-| NotchLC | Codec | `.mov` | decode + encode | missing | medium | [#1123](https://github.com/Hawkynt/PNGCrushCS/issues/1123) |
-| RealVideo 2.0 (RV20) | Codec | `.rm`, `.rmvb` | decode + encode | missing | medium | [#1125](https://github.com/Hawkynt/PNGCrushCS/issues/1125) |
-| RealVideo 3.0 (RV30) | Codec | `.rm`, `.rmvb` | decode + encode | missing | medium | [#1126](https://github.com/Hawkynt/PNGCrushCS/issues/1126) |
-| Resolume DXV | Codec | `.mov` | decode + encode | missing | medium | [#1127](https://github.com/Hawkynt/PNGCrushCS/issues/1127) |
+| RealVideo 2.0 (RV20) | Codec | `.rm`, `.rmvb` | decode + encode | partial | medium | [#1125](https://github.com/Hawkynt/PNGCrushCS/issues/1125) |
 | Scalable HEVC (SHVC) and MV-HEVC multilayer decoding | Codec | `SHVC`, `MV-HEVC`, `nuh_layer_id>0` | decode + encode | missing | medium | [#1128](https://github.com/Hawkynt/PNGCrushCS/issues/1128) |
-| General eXchange Format (GXF) | Container | `.gxf` | demux + mux | missing | medium | [#1118](https://github.com/Hawkynt/PNGCrushCS/issues/1118) |
-| Interoperable Master Format (IMF) composition | Container | `.xml` | demux + mux | missing | medium | [#1119](https://github.com/Hawkynt/PNGCrushCS/issues/1119) |
-| Motion JPEG 2000 (MJ2) | Container | `.mj2`, `.mjp2` | demux + mux | missing | medium | [#1121](https://github.com/Hawkynt/PNGCrushCS/issues/1121) |
-| NUT | Container | `.nut` | demux + mux | missing | medium | [#1124](https://github.com/Hawkynt/PNGCrushCS/issues/1124) |
-| Apple Pixlet | Codec | `.mov` | decode + encode | missing | low | [#1132](https://github.com/Hawkynt/PNGCrushCS/issues/1132) |
+| Interoperable Master Format (IMF) composition | Container | `.xml` | demux + mux | partial | medium | [#1119](https://github.com/Hawkynt/PNGCrushCS/issues/1119) |
+| Motion JPEG 2000 (MJ2) | Container | `.mj2`, `.mjp2` | demux + mux | partial | medium | [#1121](https://github.com/Hawkynt/PNGCrushCS/issues/1121) |
 | AVS2 video (IEEE 1857.4 / GB/T 33475.2) | Codec | `.avs2` | decode + encode | missing | low | [#1133](https://github.com/Hawkynt/PNGCrushCS/issues/1133) |
 | AVS3 video (IEEE 1857.10) | Codec | `.avs3` | decode + encode | missing | low | [#1134](https://github.com/Hawkynt/PNGCrushCS/issues/1134) |
-| CD-i Delta YUV (DYUV) video | Codec | `DYUV` | decode + encode | missing | low | [#1139](https://github.com/Hawkynt/PNGCrushCS/issues/1139) |
-| Chinese AVS1-P2 (JiZhun) / AVS+ | Codec | `.cavs`, `.avs` | decode + encode | missing | low | [#1140](https://github.com/Hawkynt/PNGCrushCS/issues/1140) |
+| Chinese AVS1-P2 (JiZhun) / AVS+ | Codec | `.cavs`, `.avs` | decode + encode | partial | low | [#1140](https://github.com/Hawkynt/PNGCrushCS/issues/1140) |
 | Cisco Thor | Codec | `thor`, `NETVC` | decode + encode | missing | low | [#1141](https://github.com/Hawkynt/PNGCrushCS/issues/1141) |
 | Daala | Codec | `.ogg`, `.ogv` | decode + encode | missing | low | [#1142](https://github.com/Hawkynt/PNGCrushCS/issues/1142) |
 | H.264 Multiview Video Coding (Annex H, Blu-ray 3D) | Codec | `MVC`, `NAL 20`, `mvc1` | decode + encode | missing | low | [#1145](https://github.com/Hawkynt/PNGCrushCS/issues/1145) |
@@ -641,19 +634,12 @@ ITU/ISO/SMPTE/AOM codecs, broadcast and professional intermediates, streaming. T
 | Media 100i | Codec | `.mov` | decode + encode | missing | low | [#1149](https://github.com/Hawkynt/PNGCrushCS/issues/1149) |
 | MPEG-5 EVC (Essential Video Coding) | Codec | `.evc`, `.mp4` | decode + encode | missing | low | [#1150](https://github.com/Hawkynt/PNGCrushCS/issues/1150) |
 | MPEG-5 LCEVC (ISO/IEC 23094-2) | Codec | `.lcevc`, `.ts`, `.mp4`, `.mkv` | decode + encode | missing | low | [#1151](https://github.com/Hawkynt/PNGCrushCS/issues/1151) |
-| RealVideo 6.0 (RV60 / RealVideo HD) | Codec | `.rmhd`, `.rm` | decode + encode | missing | low | [#1154](https://github.com/Hawkynt/PNGCrushCS/issues/1154) |
-| Snow | Codec | `.avi`, `.nut`, `.mkv` | decode + encode | missing | low | [#1156](https://github.com/Hawkynt/PNGCrushCS/issues/1156) |
 | Streambox ACT-L2 / ACT-L3 | Codec | `ACTL`, `ACT-L3` | decode + encode | missing | low | [#1157](https://github.com/Hawkynt/PNGCrushCS/issues/1157) |
-| vMix Video (VMX1) | Codec | `.avi`, `.mov` | decode + encode | missing | low | [#1160](https://github.com/Hawkynt/PNGCrushCS/issues/1160) |
-| Blu-ray movie playlist (MPLS) and clip info (CLPI) | Container | `.mpls`, `.clpi` | demux + mux | missing | low | [#1136](https://github.com/Hawkynt/PNGCrushCS/issues/1136) |
-| DirectShow Media (DSM) | Container | `.dsm` | demux + mux | missing | low | [#1143](https://github.com/Hawkynt/PNGCrushCS/issues/1143) |
+| Blu-ray movie playlist (MPLS) and clip info (CLPI) | Container | `.mpls`, `.clpi` | demux + mux | partial | low | [#1136](https://github.com/Hawkynt/PNGCrushCS/issues/1136) |
+| DirectShow Media (DSM) | Container | `.dsm` | demux + mux | partial | low | [#1143](https://github.com/Hawkynt/PNGCrushCS/issues/1143) |
 | FIASCO fractal video/image | Container | `.fco`, `.wfa` | demux + mux | missing | low | [#1144](https://github.com/Hawkynt/PNGCrushCS/issues/1144) |
-| Leitch/Harris VR native stream (LXF) | Container | `.lxf` | demux + mux | missing | low | [#1147](https://github.com/Hawkynt/PNGCrushCS/issues/1147) |
 | MAGIX Video (MXV) | Container | `.mxv` | demux + mux | missing | low | [#1148](https://github.com/Hawkynt/PNGCrushCS/issues/1148) |
-| Nullsoft Streaming Video (NSV) | Container | `.nsv` | demux + mux | missing | low | [#1152](https://github.com/Hawkynt/PNGCrushCS/issues/1152) |
 | ratDVD / XVO | Container | `.ratdvd`, `.xvo` | demux + mux | missing | low | [#1153](https://github.com/Hawkynt/PNGCrushCS/issues/1153) |
-| Vividas VIV | Container | `.viv` | demux + mux | missing | low | [#1158](https://github.com/Hawkynt/PNGCrushCS/issues/1158) |
-| Vivo Active (VIV) | Container | `.viv` | demux + mux | missing | low | [#1159](https://github.com/Hawkynt/PNGCrushCS/issues/1159) |
 
 ## Game & multimedia-title video
 
@@ -667,7 +653,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Amazing Studio Packed Animation File Video | Codec | `.paf` | decode + encode | missing | low | [#1181](https://github.com/Hawkynt/PNGCrushCS/issues/1181) |
 | American Laser Games MM Video | Codec | `.mm` | decode + encode | missing | low | [#1184](https://github.com/Hawkynt/PNGCrushCS/issues/1184) |
 | Argonaut Games BRP video (BVID) | Codec | `.brp` | decode + encode | missing | low | [#1191](https://github.com/Hawkynt/PNGCrushCS/issues/1191) |
-| Beam Software VB Video | Codec | `.vb`, `.son` | decode + encode | partial (PAL8 codec; SIFF integration and oracle verification pending) | low | [#1199](https://github.com/Hawkynt/PNGCrushCS/issues/1199) |
+| Beam Software VB Video | Codec | `.vb`, `.son` | decode + encode | partial, [VBV1 and FCP picture writing verified with NihAV](../Hawkynt.FileFormats.Video/Codecs/BeamVb.md) | low | [#1199](https://github.com/Hawkynt/PNGCrushCS/issues/1199) |
 | Cinepak for Sega | Codec | `sega`, `SEGA` | decode + encode | missing | low | [#1215](https://github.com/Hawkynt/PNGCrushCS/issues/1215) |
 | CRI P256 | Codec | `P256`, `B256` | decode + encode | blocked: no published dictionaries, packet grammar, reference decoder or verified sample | low | [#1220](https://github.com/Hawkynt/PNGCrushCS/issues/1220) |
 | Cryo HNM4 video | Codec | `.hnm` | decode + encode | partial (decode and encode, FFmpeg-verified; viewer/notes gate open) | low | [#1225](https://github.com/Hawkynt/PNGCrushCS/issues/1225) |
@@ -745,7 +731,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | FLK (Selen) | Container | `.flk` | demux + mux | missing | low | [#1265](https://github.com/Hawkynt/PNGCrushCS/issues/1265) |
 | FM Towns MVB | Container | `.mvb` | demux + mux | missing | low | [#1266](https://github.com/Hawkynt/PNGCrushCS/issues/1266) |
 | Frankenstein BFC (Sega CD) | Container | `.bfc` | demux (read-only) | [blocked](../Hawkynt.FileFormats.Video/BFC-SPEC.md) | low | [#1267](https://github.com/Hawkynt/PNGCrushCS/issues/1267) |
-| Game-specific FLIC variants (Alien Virus ANI, Bureau 13, Hammer of the Gods C13, Stargunner PGBP, Origin FORM/FLIC, Conquest Earth FLH) | Container | `.ani`, `.c13`, `.flc`, `.dat`, `.flh` | demux + mux | missing | low | [#1269](https://github.com/Hawkynt/PNGCrushCS/issues/1269) |
+| Game-specific FLIC variants (Alien Virus ANI, Bureau 13, Hammer of the Gods C13, Origin FORM/FLIC, Conquest Earth FLH) | Container | `.ani`, `.c13`, `.flc`, `.dat`, `.flh` | demux + mux | missing | low | [#1269](https://github.com/Hawkynt/PNGCrushCS/issues/1269) |
 | Golem intro XFL | Container | `.xfl` | demux + mux | missing | low | [#1271](https://github.com/Hawkynt/PNGCrushCS/issues/1271) |
 | Gremlin Digital Video | Container | `.gdv` | demux + mux | missing | low | [#1273](https://github.com/Hawkynt/PNGCrushCS/issues/1273) |
 | Gunmetal SBV | Container | `.sbv` | demux + mux | missing | low | [#1276](https://github.com/Hawkynt/PNGCrushCS/issues/1276) |
@@ -881,7 +867,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Strathclyde Compression Transform (SCT4) | Codec | `SCT4` | decode + encode | missing | low | [#1491](https://github.com/Hawkynt/PNGCrushCS/issues/1491) |
 | VDOWave (VDOM/VDOW) | Codec | `VDOM`, `VDOW` | decode + encode | missing | low | [#1495](https://github.com/Hawkynt/PNGCrushCS/issues/1495) |
 | VGM Video / VideoGramPiX (VGMV, VTLP, VGPX) | Codec | `VGMV`, `VTLP`, `VGPX` | decode + encode | missing | low | [#1497](https://github.com/Hawkynt/PNGCrushCS/issues/1497) |
-| Vianet LSVX / LSVM | Codec | `LSVX`, `LSVM` | decode + encode | missing | low | [#1498](https://github.com/Hawkynt/PNGCrushCS/issues/1498) |
+| Vianet Lightning Strike | Codec | `LSVC`, `LSVM`, `LSVX` | decode + encode | missing, [native decode vectors and an LSVX wavelet encode](../Hawkynt.FileFormats.Video/Codecs/LightningStrike-SPEC.md) | low | [#1498](https://github.com/Hawkynt/PNGCrushCS/issues/1498) |
 | Panasonic WJ-RT416 DVR (RT4) | Container | `.rt4` | native demux (read-only) | partial: elementary-stream recovery only | low | [#1478](https://github.com/Hawkynt/PNGCrushCS/issues/1478) |
 | Silicon Graphics Movie (MV) | Container | `.mv`, `.mov` | demux + mux | partial | low | [#1489](https://github.com/Hawkynt/PNGCrushCS/issues/1489) |
 | Vodei multimedia container | Container | `.avi` | demux + mux | missing | low | [#1502](https://github.com/Hawkynt/PNGCrushCS/issues/1502) |
@@ -893,7 +879,7 @@ Screen recording and remote-desktop codecs. Tracked in [#526](https://github.com
 | Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
 | Giga Link Video Codec (GLCC) | Codec | `GLCC` | decode (references) | partial — references resolved and written; no real capture, not verified against the vendor decoder | low | [#1515](https://github.com/Hawkynt/PNGCrushCS/issues/1515) |
-| Microsoft Office Camcorder Video (CGDI) | Codec | `CGDI` | decode + encode | missing | low | [#1521](https://github.com/Hawkynt/PNGCrushCS/issues/1521) |
+| Microsoft Office Camcorder Video (CGDI) | Codec | `CGDI` | decode + encode | missing, [original draw driver and command layouts recovered](../Hawkynt.FileFormats.Video/Codecs/Cgdi/SPEC.md) | low | [#1521](https://github.com/Hawkynt/PNGCrushCS/issues/1521) |
 | MSU Screen Capture Lossless Codec | Codec | `SCLS` | 16-bit decode + encode | partial — 24/32-bit decoded and encoded | low | [#1526](https://github.com/Hawkynt/PNGCrushCS/issues/1526) |
 
 ## Lossless & uncompressed video

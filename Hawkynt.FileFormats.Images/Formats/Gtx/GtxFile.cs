@@ -9,12 +9,13 @@ namespace FileFormat.Gtx;
 
 /// <summary>A Wii U GX2 texture file (GTX / GFD): a <c>Gfx2</c> header and <c>BLK{</c> blocks holding tiled surfaces.</summary>
 /// <remarks>
-/// Read-only, as the issue scopes it. Each slice of each surface's base level is one image; mip
+/// Each slice of each surface's base level is one image; mip
 /// levels are decoded through <see cref="DecodeLevel"/>. See SPEC.md for the layout and sources.
 /// </remarks>
 [FormatMagicBytes([0x47, 0x66, 0x78, 0x32])]
 [FormatMimeType("image/x-nintendo-gtx")]
-public sealed record GtxFile : IImageFormatReader<GtxFile>, IImageToRawImage<GtxFile>, IImageInfoReader<GtxFile>, IMultiImageFileFormat<GtxFile> {
+public sealed partial record GtxFile : IImageFormatReader<GtxFile>, IImageToRawImage<GtxFile>, IImageInfoReader<GtxFile>,
+  IMultiImageFileFormat<GtxFile>, IImageFromRawImage<GtxFile>, IImageFormatWriter<GtxFile> {
 
   internal const int HeaderSize = 0x20;
   internal const int BlockHeaderSize = 0x20;
@@ -31,10 +32,13 @@ public sealed record GtxFile : IImageFormatReader<GtxFile>, IImageToRawImage<Gtx
   static FormatCapability IImageFormatMetadata<GtxFile>.Capabilities => FormatCapability.MultiImage;
 
   /// <summary>Major version of the file header (6 or 7).</summary>
-  public uint MajorVersion { get; init; }
+  public uint MajorVersion { get; init; } = 7;
 
   /// <summary>Minor version of the file header.</summary>
-  public uint MinorVersion { get; init; }
+  public uint MinorVersion { get; init; } = 1;
+
+  /// <summary>Whether image and mip block payloads are aligned in the file.</summary>
+  public bool AlignBlocks { get; init; } = true;
 
   /// <summary>The textures, in file order.</summary>
   public IReadOnlyList<GtxSurface> Surfaces { get; init; } = [];
@@ -134,7 +138,7 @@ public sealed record GtxFile : IImageFormatReader<GtxFile>, IImageToRawImage<Gtx
     if (surfaces.Count == 0)
       throw new InvalidDataException("GTX file holds no texture.");
 
-    return new() { MajorVersion = major, MinorVersion = minor, Surfaces = surfaces };
+    return new() { MajorVersion = major, MinorVersion = minor, AlignBlocks = BinaryPrimitives.ReadUInt32BigEndian(data[20..]) != 0, Surfaces = surfaces };
   }
 
   private static GtxSurface _Complete(GtxSurface surface)
@@ -144,7 +148,7 @@ public sealed record GtxFile : IImageFormatReader<GtxFile>, IImageToRawImage<Gtx
     if (payload.Length < SurfaceSize)
       throw new InvalidDataException($"GTX surface block holds {payload.Length} bytes, fewer than the {SurfaceSize} of a GX2Texture.");
 
-    var words = new uint[16 + 13];
+    var words = new uint[SurfaceSize / 4];
     for (var i = 0; i < words.Length; ++i)
       words[i] = BinaryPrimitives.ReadUInt32BigEndian(payload[(i * 4)..]);
 
@@ -163,11 +167,17 @@ public sealed record GtxFile : IImageFormatReader<GtxFile>, IImageToRawImage<Gtx
       Swizzle = U32(13),
       Alignment = U32(14),
       Pitch = (int)Math.Min(U32(15), int.MaxValue),
-      MipOffsets = words[16..],
-      // GX2Texture: view first/count mip and slice (4 words), then the component selectors.
+      MipOffsets = words[16..29],
+      View = new(U32(29), U32(30), U32(31), U32(32)),
       ComponentSelectors = payload.Slice(0x84, 4).ToArray(),
+      TextureRegisters = words[34..],
     };
 
+    _ValidateGeometry(surface);
+    return surface;
+  }
+
+  private static void _ValidateGeometry(GtxSurface surface) {
     if (surface.Width is <= 0 or > MaxDimension || surface.Height is <= 0 or > MaxDimension)
       throw new InvalidDataException($"GTX surface of {surface.Width}x{surface.Height} is outside 1..{MaxDimension}.");
     if (surface.Dimension > 7)
@@ -179,7 +189,6 @@ public sealed record GtxFile : IImageFormatReader<GtxFile>, IImageToRawImage<Gtx
     if (surface.TileMode is < Gx2TileMode.LinearGeneral or > Gx2TileMode.LinearSpecial)
       throw new InvalidDataException($"GTX tile mode {(int)surface.TileMode} is not defined.");
 
-    return surface;
   }
 
   /// <summary>The bytes of one tiled mip level as stored.</summary>
