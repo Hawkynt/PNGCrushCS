@@ -151,6 +151,12 @@ internal static class GprVc5 {
           for (var y = 0; y < h; ++y)
             reconstructed.AsSpan(y * stride, w).CopyTo(ll.AsSpan(y * w));
         }
+
+        // Each reconstructed band is stored as 16-bit coefficients, and the last one is limited to
+        // the 14-bit range before the Bayer transform, as RawSpeed's reconstruction does; without the
+        // clamp a lowpass overshoot below zero lands one log step away from its reading.
+        for (var i = 0; i < ll.Length; ++i)
+          ll[i] = level == 1 ? Math.Clamp(ll[i], 0, 16383) : (short)ll[i];
       }
       planes[c] = ll;
     }
