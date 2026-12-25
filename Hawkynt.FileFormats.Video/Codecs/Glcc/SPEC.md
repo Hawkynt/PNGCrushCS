@@ -99,7 +99,17 @@ without a library (as the registry builds it) refuses every packet, naming the m
 
 ## Verification
 
-Not verified against the vendor decoder, and no real GLCC capture is available. The tests
-check the reference layout, the catalog parsing and round trips through `GlccReferenceWriter`
-and this decoder.
+Not verified against the vendor decoder, and no real GLCC capture is available. The tests check
+the reference layout, the catalog parsing, round trips through `GlccReferenceWriter` and this
+decoder, and that every resolved picture equals its source picture (Microsoft RLE inside, which
+is lossless).
 
+The vendor driver cannot be run as an oracle in this project's approved setup. It reads the
+directory-file path and the inner-decoder choice from
+`HKLM\Software\WorksWarlock\GLinkAVCC` (see above), and only `Decoder = 1` takes the VfW path a
+plain `ICDecompress` host can serve; `Decoder = 0` builds a DirectShow graph. Setting those values
+means changing the oracle's Wine registry, which is not approved, so no vendor run is counted
+here. A test writes the input files for such a run (`WriteTheVendorOracleInputs`, set
+`GLCC_ORACLE_OUT` and `GLCC_ORACLE_WINDIR`) and pins the digest the driver would have to print
+to agree with this decoder: MD5 `c56d8a752527c9050303af3f7b3e35e7` of the source pictures laid
+out as RGB24 bottom-up with rows padded to four bytes.
