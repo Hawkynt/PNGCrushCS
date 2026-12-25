@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using FileFormat.CameraRaw;
+using FileFormat.CameraRaw.Tests;
 using FileFormat.Core;
 using Hawkynt.FileFormats.Images;
 
@@ -197,5 +198,31 @@ public sealed class GprTests {
     } finally {
       directory.Delete(recursive: true);
     }
+  }
+
+  [Test]
+  [Category("Conformance")]
+  public void RealGprCorpus_MatchesRawSpeed() {
+    var paths = LibRawOracle.CorpusFiles(".gpr").ToArray();
+    if (paths.Length == 0)
+      Assert.Ignore("No GPR files in CAMERA_RAW_CORPUS.");
+
+    var compared = 0;
+    var failures = new List<string>();
+    foreach (var path in paths) {
+      var sensor = GprFile.FromSpan(File.ReadAllBytes(path)).Sensor;
+      var oracle = RawSpeedOracle.Unprocessed(path);
+      if (oracle == null)
+        continue;
+      if (LibRawOracle.FirstDifference(sensor, oracle.Value) is { } difference)
+        failures.Add($"{Path.GetFileName(path)}: {difference}");
+      TestContext.Out.WriteLine($"compared {Path.GetFileName(path)}");
+      ++compared;
+    }
+
+    Assert.That(failures, Is.Empty);
+
+    if (compared == 0)
+      Assert.Inconclusive("RawSpeed decoded none of the GPR files.");
   }
 }
