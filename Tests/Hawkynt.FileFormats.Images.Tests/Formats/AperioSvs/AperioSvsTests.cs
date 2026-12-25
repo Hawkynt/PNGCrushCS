@@ -291,4 +291,20 @@ public sealed class AperioSvsTests {
       Assert.Throws<InvalidDataException>(() => file.DecodeRegion(0, 0, 0, 16, 16));
     });
   }
+
+  [Test]
+  [Category("Unit")]
+  public void Jpeg2000Tile_StatingMoreThanItsTile_RefusedBeforeAllocating() {
+    // A JPEG 2000 tile whose SIZ height has been bent from 40 to 25,640 rows: the TIFF says the tile is
+    // 256 x 256, so the codestream is broken and must not be decoded at its own word.
+    var svs = AperioSvsWriter.ToBytes(_Picture(64, 40), AperioSvsCompression.Jpeg2000Rgb);
+    var at = svs.AsSpan().IndexOf(new byte[] { 0xFF, 0x4F, 0xFF, 0x51 });
+    Assert.That(at, Is.GreaterThanOrEqualTo(0), "the slide holds a JPEG 2000 codestream");
+    svs[at + 14] ^= 0x64;
+    var file = AperioSvsReader.FromBytes(svs);
+
+    var before = GC.GetAllocatedBytesForCurrentThread();
+    Assert.Throws<InvalidDataException>(() => file.Decode(file.Levels[0]));
+    Assert.That(GC.GetAllocatedBytesForCurrentThread() - before, Is.LessThan(64L << 20));
+  }
 }
