@@ -63,6 +63,7 @@ internal static class GprVc5 {
     var hasWidth = false;
     var hasHeight = false;
     var hasFormat = false;
+    var hasChannelCount = false;
     var at = 4;
     while (seen < 40) {
       if (span.Length - at < 4)
@@ -74,7 +75,7 @@ internal static class GprVc5 {
       at += 4;
 
       switch (tag) {
-        case 12: _Require(value == 4, "channel count"); break;
+        case 12: _Require(value == 4, "channel count"); hasChannelCount = true; break;
         case 14: _Require(value == 10, "subband count"); break;
         case 20: _Require(value == width, "image width"); hasWidth = true; break;
         case 21: _Require(value == height, "image height"); hasHeight = true; break;
@@ -99,7 +100,7 @@ internal static class GprVc5 {
             throw new InvalidDataException("GPR VC-5 chunk extends outside the tile.");
 
           if ((tag & 0xff00) == 0x6000) {
-            _Require(hasWidth && hasHeight && hasFormat, "required image header");
+            _Require(hasWidth && hasHeight && hasFormat && hasChannelCount, "required image header");
             _Require(channel < 4 && subband < 10, "codeblock position");
             if (bands[channel][subband] != null)
               throw new InvalidDataException("Duplicate VC-5 channel/subband codeblock.");
@@ -150,12 +151,6 @@ internal static class GprVc5 {
           for (var y = 0; y < h; ++y)
             reconstructed.AsSpan(y * stride, w).CopyTo(ll.AsSpan(y * w));
         }
-
-        // Each reconstructed band is stored as 16-bit coefficients, and the last one is limited to
-        // the 14-bit range before the Bayer transform, as RawSpeed's reconstruction does; without the
-        // clamp a lowpass overshoot below zero lands one log step away from its reading.
-        for (var i = 0; i < ll.Length; ++i)
-          ll[i] = level == 1 ? Math.Clamp(ll[i], 0, 16383) : (short)ll[i];
       }
       planes[c] = ll;
     }
@@ -276,7 +271,7 @@ internal static class GprVc5 {
     }
 
     stream.Write("VC-5"u8);
-    Tag(20, width); Tag(21, height); Tag(12, 4); Tag(14, 10);
+    Tag(12, 4); Tag(20, width); Tag(21, height);
     Tag(84, 4); Tag(106, 2); Tag(107, 2); Tag(108, 1); Tag(102, 12);
     Tag(-109, _DefaultPrescale);
     Tag(35, 16);
@@ -298,8 +293,7 @@ internal static class GprVc5 {
         ll = transformed.Ll;
       }
 
-      // RawSpeed files the prescale under whichever channel is current, so state it for each one.
-      Tag(62, c); Tag(-109, _DefaultPrescale); Tag(48, 0); Tag(35, 16);
+      Tag(62, c); Tag(48, 0); Tag(35, 16);
       var low = new CineFormBitWriter();
       foreach (var sample in ll)
         low.WriteBits((uint)Math.Clamp(sample, 0, ushort.MaxValue), 16);

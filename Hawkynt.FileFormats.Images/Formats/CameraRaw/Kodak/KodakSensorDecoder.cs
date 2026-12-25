@@ -1,341 +1,548 @@
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using FileFormat.Core;
 using FileFormat.Jpeg;
 
 namespace FileFormat.CameraRaw;
 
-/// <summary>
-/// Kodak's raw files: DCR, KDC and the DCS TIFFs. Every one is a TIFF whose Make names Kodak; what
-/// differs is where the sensor sits and how it is coded, which LibRaw decides from the compression,
-/// the photometric interpretation, Kodak's private tags and, for the oldest bodies, the model.
-/// </summary>
-/// <remarks>
-/// The choice of decoder, the geometry and the linearisation curve follow LibRaw's
-/// <c>identify.cpp</c>, <c>tiff.cpp</c> and <c>kodak.cpp</c> (LGPL-2.1); the decoders themselves are in
-/// <see cref="KodakDecompressors"/> and <see cref="KodakRadcDecoder"/>. The samples are LibRaw's
-/// <c>raw_image</c>: the curve the file states is applied, as LibRaw applies it while decoding, and
-/// nothing else.
-/// </remarks>
+/// <summary>Kodak sensor data: the 65000 compression (CFA, RGB and YCbCr), the DC40/DC50 RADC coding, the DC120's
+/// rotated rows and its JPEG variant, EasyShare and P-series packed twelve-bit data, and eight-bit DCS data expanded
+/// through the GrayResponseCurve.</summary>
+/// <remarks>Ported from LibRaw (LGPL-2.1): <c>kodak_decoders.cpp</c>, <c>generic.cpp</c>, the Kodak branches of
+/// <c>identify.cpp</c> and <c>tiff.cpp</c>, and <c>parse_kodak_ifd</c>; see Kodak/SPEC.md. Samples are what LibRaw keeps
+/// in <c>raw_image</c>: the whole stored raster after the camera's expansion curve, nothing subtracted or scaled.</remarks>
 internal static class KodakSensorDecoder {
 
-  private const ushort _Exif = 0x8769;
-  private const ushort _KodakIfd = 0x8290;
-  private const ushort _KodakIfdAlternative = 0xfe00;
-  private const ushort _GrayResponseCurve = 0x0123;
-  private const ushort _CompressedBitsPerPixel = 0x9102;
-  private const ushort _KodakLinearTable = 0x090d;
-  private const ushort _KodakWidth = 0xfa13;
-  private const ushort _KodakHeight = 0xfa14;
-  private const ushort _KodakDataOffset = 0xfd04;
-  private const ushort _KodakCfa = 0xfd09;
-  private const int _MaxDirectories = 64;
-  private const long _MaxSamples = 120L * 1024 * 1024;
+  internal enum Layout { Cfa65000, Rgb65000, YCbCr65000, Radc, Dc120, Dc120Jpeg, Packed12, EightBit, LosslessJpeg }
 
-  /// <summary>How the sensor of one file is coded.</summary>
-  internal enum Codec { Radc, Dc120, KodakJpeg, Kodak65000, KodakRgb, KodakYCbCr, Kodak262, LosslessJpeg, EightBit, Packed12 }
+  private const int _ClaimWindow = 1 << 20;
+  private const long _MaxSamples = 1L << 28;
 
-  /// <summary>Everything needed to decode the sensor, read from the directories alone.</summary>
-  internal sealed record Layout(
-    Codec Codec, string Model, int Width, int Height, int Offset, int Length, bool LittleEndian,
-    ushort[] Curve, int CurveMaximum, byte[] Pattern, int AbsoluteBits, int CropLeft, int CropWidth);
-
-  private static bool _IsTiff(ReadOnlySpan<byte> data)
-    => data.Length >= 8 && (data.StartsWith("II*\0"u8) || data.StartsWith("MM\0*"u8));
+  /// <summary>What the headers say: layout, geometry, where the data is, and the curve.</summary>
+  internal sealed record Plan(Layout Layout, int Width, int Height, long Offset, long Length, bool LittleEndian,
+    ushort[]? Curve, byte[] Cfa, int AbsoluteBits, int CropLeft, int CropWidth, string Model);
 
   internal static bool Claims(ReadOnlySpan<byte> data) {
-    if (!_IsTiff(data))
+    if (data.Length < 8 || !_HasTiffMagic(data))
       return false;
     try {
-      // Kodak's directories, Kodak IFD included, all sit near the start; the window keeps an ordinary
-      // TIFF from being copied whole only to be turned away.
-      return _Layout(data[..Math.Min(data.Length, 1 << 20)].ToArray(), data.Length) != null;
-    } catch (Exception ex) when (ex is InvalidDataException or ArgumentException or IndexOutOfRangeException) {
+      var bytes = data.Length > _ClaimWindow ? data[.._ClaimWindow].ToArray() : data.ToArray();
+      return _TryPlan(bytes, checkGeometry: false, requirePayload: false) is not null;
+    } catch (Exception e) when (e is InvalidDataException or ArgumentException or IndexOutOfRangeException or OverflowException) {
       return false;
     }
   }
 
-  internal static CameraRawSensor ReadHeader(byte[] data) => _Sensor(_RequireLayout(data), []);
+  internal static CameraRawSensor ReadHeader(byte[] data) => _Sensor(_Plan(data, requirePayload: false), []);
 
   internal static CameraRawSensor Decode(byte[] data) {
-    var layout = _RequireLayout(data);
-    var samples = layout.Codec switch {
-      Codec.Radc => KodakRadcDecoder.Decode(data.AsSpan(layout.Offset), layout.Width, layout.Height, layout.AbsoluteBits),
-      Codec.Dc120 => KodakDecompressors.DecodeDc120(data, layout.Offset, layout.Width, layout.Height),
-      Codec.KodakJpeg => _KodakJpeg(data, layout),
-      Codec.Kodak65000 => KodakDecompressors.Decode65000(data, layout.Offset, layout.Width, layout.Height, layout.LittleEndian, layout.Curve),
-      Codec.KodakRgb => KodakDecompressors.DecodeRgb(data, layout.Offset, layout.Width, layout.Height, layout.LittleEndian),
-      Codec.KodakYCbCr => KodakDecompressors.DecodeYCbCr(data, layout.Offset, layout.Width, layout.Height, layout.LittleEndian, layout.Curve),
-      Codec.Kodak262 => KodakDecompressors.Decode262(data, layout.Offset, layout.Width, layout.Height, layout.Curve),
-      Codec.LosslessJpeg => _LosslessJpeg(data, layout),
-      Codec.EightBit => KodakDecompressors.DecodeEightBit(data, layout.Offset, layout.Width, layout.Height, layout.Curve),
-      Codec.Packed12 => KodakDecompressors.DecodePacked12(data, layout.Offset, layout.Width, layout.Height),
-      _ => throw new NotSupportedException(),
+    var plan = _Plan(data);
+    var payload = data.AsSpan((int)plan.Offset, (int)Math.Min(plan.Length, data.Length - plan.Offset));
+    var samples = plan.Layout switch {
+      Layout.Cfa65000 => _Cfa65000(payload, plan),
+      Layout.Rgb65000 => _Rgb65000(payload, plan),
+      Layout.YCbCr65000 => _YCbCr65000(payload, plan),
+      Layout.Radc => KodakRadcDecoder.Decode(payload, plan.Width, plan.Height, plan.AbsoluteBits),
+      Layout.Dc120 => _Dc120(payload, plan),
+      Layout.Dc120Jpeg => _Dc120Jpeg(payload, plan),
+      Layout.Packed12 => _Packed12(payload, plan),
+      Layout.LosslessJpeg => _LosslessJpeg(payload, plan),
+      _ => _EightBit(payload, plan),
     };
-    return _Sensor(layout, samples);
+    return _Sensor(plan, samples);
   }
 
-  private static Layout _RequireLayout(byte[] data)
-    => (_IsTiff(data) ? _Layout(data, data.Length) : null)
-       ?? throw new InvalidDataException("Not a Kodak raw file whose sensor encoding is understood here.");
-
-  private static CameraRawSensor _Sensor(Layout layout, ushort[] samples) {
-    var linear = layout.Codec is Codec.KodakRgb or Codec.KodakYCbCr;
-    var white = layout.Codec switch {
-      Codec.Radc => 0x3fff,
-      Codec.Dc120 => 0xff,
-      Codec.KodakJpeg => 0xff << 1,
-      Codec.Packed12 => 0xfff,
-      Codec.KodakRgb => 0xfff,
-      _ => layout.CurveMaximum,
+  private static CameraRawSensor _Sensor(Plan plan, ushort[] samples) {
+    var channels = plan.Layout is Layout.Rgb65000 or Layout.YCbCr65000 ? 3 : 1;
+    var white = plan.Layout switch {
+      Layout.Radc => 0x3FFF,
+      Layout.Dc120 => 0xFF,
+      Layout.Dc120Jpeg => 0x1FE,
+      Layout.Packed12 or Layout.Rgb65000 => 0xFFF,
+      Layout.EightBit => plan.Curve is { } c ? c[0xFF] : 0xFF,
+      _ => plan.Curve is { } curve ? curve[0xFFF] : 0xFFF,
     };
-    var bits = 32 - System.Numerics.BitOperations.LeadingZeroCount((uint)Math.Max(1, white));
     return new() {
-      Width = layout.Width, Height = layout.Height, Channels = linear ? 3 : 1, Samples = samples,
-      BitsPerSample = bits, WhiteLevel = white,
-      CfaWidth = linear ? 0 : 2, CfaHeight = linear ? 0 : 2, CfaPattern = linear ? [] : layout.Pattern,
-      CropLeft = layout.CropLeft, CropWidth = layout.CropWidth,
-      Codec = layout.Codec switch {
-        Codec.Radc => "Kodak RADC",
-        Codec.Dc120 => "Kodak DC120",
-        Codec.KodakJpeg => "Kodak DC120 JPEG",
-        Codec.Kodak65000 => "Kodak 65000",
-        Codec.KodakRgb => "Kodak 65000 RGB",
-        Codec.KodakYCbCr => "Kodak 65000 YCbCr",
-        Codec.Kodak262 => "Kodak 262",
-        Codec.LosslessJpeg => "Kodak lossless JPEG",
-        Codec.EightBit => "Kodak 8-bit",
-        _ => "Kodak packed 12-bit",
+      Width = plan.Width,
+      Height = plan.Height,
+      Channels = channels,
+      Samples = samples,
+      BitsPerSample = 16,
+      CfaWidth = channels == 1 ? 2 : 0,
+      CfaHeight = channels == 1 ? 2 : 0,
+      CfaPattern = channels == 1 ? plan.Cfa : [],
+      WhiteLevel = Math.Max(1, (int)white),
+      CropLeft = plan.CropLeft,
+      CropWidth = plan.CropWidth,
+      Codec = plan.Layout switch {
+        Layout.Cfa65000 => "Kodak 65000",
+        Layout.Rgb65000 => "Kodak 65000 RGB",
+        Layout.YCbCr65000 => "Kodak 65000 YCbCr",
+        Layout.Radc => "Kodak RADC",
+        Layout.Dc120 => "Kodak DC120",
+        Layout.Dc120Jpeg => "Kodak DC120 JPEG",
+        Layout.Packed12 => "Kodak packed 12-bit",
+        Layout.LosslessJpeg => "Kodak lossless JPEG",
+        _ => "Kodak 8-bit",
       },
     };
   }
 
-  /// <summary>Every directory of the file: the IFD chain, SubIFDs, EXIF and Kodak's private IFD.</summary>
-  private static (List<OrfDirectory> Images, OrfDirectory? Kodak) _Directories(byte[] data) {
-    var little = data[0] == 'I';
-    var images = new List<OrfDirectory>();
-    OrfDirectory? kodak = null;
-    var pending = new Stack<(uint Offset, bool Private)>();
-    var visited = new HashSet<uint>();
-    pending.Push((RawTiffParser.ReadUInt32(data, 4, little), false));
-    while (pending.TryPop(out var item)) {
-      var (offset, isPrivate) = item;
-      if (offset == 0)
-        continue;
-      if (offset < 8 || offset > (uint)(data.Length - 2) || !visited.Add(offset) || visited.Count > _MaxDirectories)
-        throw new InvalidDataException("Kodak TIFF directory offset, cycle or count is invalid.");
+  internal static string Model(byte[] data) => _Plan(data).Model;
 
-      var directory = new OrfDirectory(data, (int)offset, little, 0);
-      if (isPrivate) {
-        kodak ??= directory;
-        continue;
+  private static Plan _Plan(byte[] data, bool requirePayload = true)
+    => _TryPlan(data, checkGeometry: true, requirePayload) ?? throw new NotSupportedException("Not a Kodak raw whose sensor layout is decoded here.");
+
+  // ------------------------------------------------------------------------------------------------
+  // Headers
+  // ------------------------------------------------------------------------------------------------
+
+  private static bool _HasTiffMagic(ReadOnlySpan<byte> data)
+    => (data[0] == 'I' && data[1] == 'I' && data[2] == 42 && data[3] == 0) || (data[0] == 'M' && data[1] == 'M' && data[2] == 0 && data[3] == 42);
+
+  private readonly record struct Entry(int Type, long Count, long Value);
+
+  private sealed class Tiff(byte[] data) {
+    public readonly byte[] Data = data;
+    public readonly bool Little = data[0] == 'I';
+    public readonly List<Dictionary<int, Entry>> Directories = [];
+    public readonly List<Dictionary<int, Entry>> KodakDirectories = [];
+
+    public int U16(long at) => at < 0 || at + 2 > this.Data.Length ? throw new InvalidDataException("TIFF field lies outside the file.")
+      : this.Little ? BinaryPrimitives.ReadUInt16LittleEndian(this.Data.AsSpan((int)at)) : BinaryPrimitives.ReadUInt16BigEndian(this.Data.AsSpan((int)at));
+
+    public long U32(long at) => at < 0 || at + 4 > this.Data.Length ? throw new InvalidDataException("TIFF field lies outside the file.")
+      : this.Little ? BinaryPrimitives.ReadUInt32LittleEndian(this.Data.AsSpan((int)at)) : BinaryPrimitives.ReadUInt32BigEndian(this.Data.AsSpan((int)at));
+
+    private static int _Size(int type) => type switch { 3 or 8 => 2, 4 or 9 or 11 or 13 => 4, 5 or 10 or 12 => 8, _ => 1 };
+
+    public Dictionary<int, Entry> Read(long offset, HashSet<long> seen) {
+      if (!seen.Add(offset) || seen.Count > 64)
+        throw new InvalidDataException("TIFF directories loop or are too many.");
+      var count = this.U16(offset);
+      var entries = new Dictionary<int, Entry>(count);
+      for (var i = 0; i < count; ++i) {
+        var at = offset + 2 + 12L * i;
+        var type = this.U16(at + 2);
+        var n = this.U32(at + 4);
+        var size = _Size(type) * n;
+        entries[this.U16(at)] = new(type, n, size <= 4 ? at + 8 : this.U32(at + 8));
       }
 
-      images.Add(directory);
-      if (directory.Next != 0)
-        pending.Push(((uint)directory.Next, false));
-      foreach (var tag in new[] { _KodakIfd, _KodakIfdAlternative })
-        if (directory.Value(tag) is { } at)
-          pending.Push((at, true));
-      if (directory.Value(_Exif) is { } exif)
-        pending.Push((exif, false));
-      if (directory.TryGet(RawTiffParser.TAG_SUB_IFDS, out var sub)) {
-        if (sub.Count > _MaxDirectories)
-          throw new InvalidDataException("Kodak TIFF has too many SubIFDs.");
-        var offsets = directory.Values(RawTiffParser.TAG_SUB_IFDS);
-        for (var i = offsets.Length - 1; i >= 0; --i)
-          pending.Push((offsets[i], false));
+      return entries;
+    }
+
+    public long Next(long offset) => this.U32(offset + 2 + 12L * this.U16(offset));
+
+    /// <summary>One integer of a field, any integer type.</summary>
+    public long Int(Entry entry, int index = 0) => index >= entry.Count ? throw new InvalidDataException("TIFF field has too few values.")
+      : entry.Type == 3 || entry.Type == 8 ? this.U16(entry.Value + 2L * index)
+      : entry.Type == 1 || entry.Type == 7 || entry.Type == 6 ? this.Data[(int)Math.Min(entry.Value + index, this.Data.Length - 1)]
+      : this.U32(entry.Value + 4L * index);
+
+    public string Text(Entry entry) {
+      var start = (int)entry.Value;
+      var length = (int)Math.Min(entry.Count, this.Data.Length - start);
+      if (start < 0 || length <= 0)
+        return string.Empty;
+      var end = Array.IndexOf(this.Data, (byte)0, start, length);
+      return System.Text.Encoding.ASCII.GetString(this.Data, start, (end < 0 ? start + length : end) - start).Trim();
+    }
+
+    public void Walk() {
+      var seen = new HashSet<long>();
+      var pending = new Queue<long>();
+      pending.Enqueue(this.U32(4));
+      while (pending.Count > 0) {
+        var offset = pending.Dequeue();
+        if (offset <= 0 || offset >= this.Data.Length || seen.Contains(offset))
+          continue;
+        var directory = this.Read(offset, seen);
+        this.Directories.Add(directory);
+        if (directory.TryGetValue(330, out var subs))
+          for (var i = 0; i < Math.Min(subs.Count, 16); ++i)
+            pending.Enqueue(this.Int(subs, i));
+        foreach (var tag in (ReadOnlySpan<int>)[0x8290, 0xFE00])
+          if (directory.TryGetValue(tag, out var kodak) && this.Int(kodak) is var at and > 0 && at < this.Data.Length && !seen.Contains(at))
+            this.KodakDirectories.Add(this.Read(at, seen));
+        if (this.Directories.Count == 1 || offset == this.U32(4))
+          pending.Enqueue(this.Next(offset));
       }
     }
 
-    return (images, kodak);
+    public Entry? Find(int tag) {
+      foreach (var directory in this.Directories)
+        if (directory.TryGetValue(tag, out var entry))
+          return entry;
+      return null;
+    }
+
+    public Entry? FindKodak(int tag) {
+      foreach (var directory in this.KodakDirectories)
+        if (directory.TryGetValue(tag, out var entry))
+          return entry;
+      return null;
+    }
   }
 
-  /// <summary>The layout of the sensor, or null where the file is not a Kodak raw understood here.</summary>
-  /// <param name="data">The file, or a prefix of it holding the directories.</param>
-  /// <param name="fileLength">The length of the whole file, against which offsets are checked.</param>
-  private static Layout? _Layout(byte[] data, long fileLength) {
-    var (images, kodak) = _Directories(data);
-    if (images.Count == 0)
+  private static Plan? _TryPlan(byte[] data, bool checkGeometry, bool requirePayload) {
+    if (!_HasTiffMagic(data))
       return null;
-    var root = images[0];
-    var make = root.Text(RawTiffParser.TAG_MAKE);
-    if (!make.Contains("KODAK", StringComparison.OrdinalIgnoreCase) || images.Any(d => d.Has(RawTiffParser.TAG_DNG_VERSION)))
+    var tiff = new Tiff(data);
+    tiff.Walk();
+    if (tiff.Directories.Count == 0)
       return null;
 
-    var model = root.Text(RawTiffParser.TAG_MODEL);
-    var little = root.LittleEndian;
-    var (curve, curveMaximum) = _Curve(images, kodak);
+    var root = tiff.Directories[0];
+    var make = root.TryGetValue(271, out var m) ? tiff.Text(m) : string.Empty;
+    if (!make.Contains("KODAK", StringComparison.OrdinalIgnoreCase))
+      return null;
+    var model = root.TryGetValue(272, out var md) ? tiff.Text(md) : string.Empty;
 
-    var cfa = images
-      .Where(d => d.Value(RawTiffParser.TAG_PHOTOMETRIC_INTERPRETATION) == 32803)
-      .OrderByDescending(d => (long)(d.Value(RawTiffParser.TAG_IMAGE_WIDTH) ?? 0) * (d.Value(RawTiffParser.TAG_IMAGE_LENGTH) ?? 0))
-      .FirstOrDefault();
-
-    if (_HasModel(model, "DC40") || _HasModel(model, "DC50")) {
-      // LibRaw fixes the geometry and start of both: the directory's 756 x 504 is the visible part.
-      var cbpp = (int)(cfa?.Value(_CompressedBitsPerPixel) ?? images.Select(d => d.Value(_CompressedBitsPerPixel)).FirstOrDefault(v => v != null) ?? 0);
-      var start = _HasModel(model, "DC40") ? 1152 : 19712;
-      return _Checked(new(Codec.Radc, model, 768, 512, start, 0, little, curve, curveMaximum, [1, 0, 2, 1], cbpp == 243 ? 6 : 5, 0, 0), fileLength);
+    Plan? plan = null;
+    if (model.Contains("DC40", StringComparison.Ordinal) || model.Contains("DC50", StringComparison.Ordinal)) {
+      var dc40 = model.Contains("DC40", StringComparison.Ordinal);
+      var cbpp = tiff.Find(0x9102) is { } c ? tiff.Int(c) : 0;
+      plan = new(Layout.Radc, 768, 512, dc40 ? 1152 : 19712, data.Length - (dc40 ? 1152 : 19712), tiff.Little, null,
+        _CfaOf(tiff) ?? [1, 0, 2, 1], cbpp == 243 ? 6 : 5, 0, 0, model);
+    } else if (model.Contains("DC120", StringComparison.Ordinal)) {
+      var raw = _Largest(tiff, d => _Int(tiff, d, 262) == 32803) ?? throw new InvalidDataException("Kodak DC120 file has no sensor directory.");
+      var (offset, length) = _Strip(tiff, raw);
+      var jpeg = _Int(tiff, raw, 259) == 7;
+      plan = new(jpeg ? Layout.Dc120Jpeg : Layout.Dc120, 848, 976, offset, length, tiff.Little, null, _CfaOf(tiff) ?? [1, 0, 2, 1], 0, 0, 0, model);
+    } else if (_Largest(tiff, d => _Int(tiff, d, 259) == 65000 && _Int(tiff, d, 262) == 32803) is { } cfa) {
+      plan = _Plan65000(tiff, cfa, Layout.Cfa65000, model);
+    } else if (_Largest(tiff, d => _Int(tiff, d, 259) == 65000 && _Int(tiff, d, 262) is 2 or 6) is { } colour) {
+      plan = _Plan65000(tiff, colour, _Int(tiff, colour, 262) == 2 ? Layout.Rgb65000 : Layout.YCbCr65000, model);
+    } else if (_Largest(tiff, d => _Int(tiff, d, 259) == 7 && _Int(tiff, d, 262) == 32803) is { } lossless) {
+      var (offset, length) = _Strip(tiff, lossless);
+      var curve = tiff.FindKodak(0x090D) is { } table ? _Curve(tiff, table) : lossless.TryGetValue(291, out var g) ? _Curve(tiff, g) : null;
+      plan = new(Layout.LosslessJpeg, (int)_Int(tiff, lossless, 256), (int)_Int(tiff, lossless, 257), offset, length, tiff.Little, curve,
+        _CfaOf(tiff) ?? [1, 0, 2, 1], 0, 0, 0, model);
+    } else if (tiff.FindKodak(0xFA13) is { } fa13 && tiff.FindKodak(0xFA14) is { } fa14 && tiff.Find(0xFD04) is { } fd04 && fd04.Count >= 13) {
+      var offset = tiff.Int(fd04, 4) + tiff.Int(fd04, 12);
+      var name = model.StartsWith("KODAK ", StringComparison.OrdinalIgnoreCase) ? model[6..] : model;
+      if (name.StartsWith("EasyShare", StringComparison.OrdinalIgnoreCase))
+        offset = offset < 0x15000 ? 0x15000 : 0x17000;
+      var width = (int)tiff.Int(fa13);
+      var height = (int)((tiff.Int(fa14) + 1) & ~1L);
+      plan = new(Layout.Packed12, width, height, offset, (long)width * height * 3 / 2, tiff.Little, null, _Fd09(tiff) ?? [2, 1, 1, 0], 0, 0, 0, model);
+    } else if (_IsDcsTiffModel(model) && _Largest(tiff, d => _Int(tiff, d, 258) == 8 && _Int(tiff, d, 277, 1) == 1 && _Int(tiff, d, 259, 1) == 1 && d.ContainsKey(273)) is { } eight) {
+      var (offset, length) = _Strip(tiff, eight);
+      var curve = tiff.Find(291) is { } g ? _Curve(tiff, g) : null;
+      var width = (int)_Int(tiff, eight, 256);
+      var margins = model.StartsWith("NC2000", StringComparison.Ordinal) || model.StartsWith("EOSDCS", StringComparison.Ordinal) || model.StartsWith("DCS4", StringComparison.Ordinal);
+      plan = new(Layout.EightBit, width, (int)_Int(tiff, eight, 257), offset, length, tiff.Little, curve,
+        _CfaOf(tiff) ?? [1, 0, 2, 1], 0, margins ? 2 : 0, margins ? width - 4 : 0, model);
     }
 
-    if (_HasModel(model, "DC120")) {
-      if (cfa == null)
-        return null;
-      var compression = cfa.Value(RawTiffParser.TAG_COMPRESSION) ?? 1;
-      var (start, length) = _Strip(cfa);
-      return _Checked(new(compression == 7 ? Codec.KodakJpeg : Codec.Dc120, model, 848, 976, start, length, little, curve, curveMaximum, [1, 0, 2, 1], 0, 0, 0), fileLength);
+    if (plan is null)
+      return null;
+    if (!checkGeometry)
+      return plan;
+    if (plan.Width is < 1 or > 65535 || plan.Height is < 1 or > 65535 || (long)plan.Width * plan.Height > _MaxSamples)
+      throw new InvalidDataException($"Kodak sensor geometry {plan.Width}×{plan.Height} is not plausible.");
+    if (requirePayload && (plan.Offset < 8 || plan.Offset >= data.Length))
+      throw new InvalidDataException("Kodak sensor data lies outside the file.");
+    return plan;
+  }
+
+  /// <summary>The DCS bodies that store their mosaic as a plain eight-bit TIFF strip (LibRaw's eight_bit_load_raw).</summary>
+  private static bool _IsDcsTiffModel(string model)
+    => model.StartsWith("DCS", StringComparison.Ordinal) || model.StartsWith("EOSDCS", StringComparison.Ordinal)
+      || model.StartsWith("NC2000", StringComparison.Ordinal) || model.StartsWith("EOS D2000", StringComparison.Ordinal)
+      || model.StartsWith("EOS D6000", StringComparison.Ordinal);
+
+  private static Plan _Plan65000(Tiff tiff, Dictionary<int, Entry> raw, Layout layout, string model) {
+    var (offset, length) = _Strip(tiff, raw);
+    var curve = tiff.FindKodak(0x090D) is { } table ? _Curve(tiff, table) : null;
+    return new(layout, (int)_Int(tiff, raw, 256), (int)_Int(tiff, raw, 257), offset, length, tiff.Little, curve,
+      _CfaOf(tiff) ?? [1, 0, 2, 1], 0, 0, 0, model);
+  }
+
+  private static long _Int(Tiff tiff, Dictionary<int, Entry> directory, int tag, long fallback = -1)
+    => directory.TryGetValue(tag, out var entry) ? tiff.Int(entry) : fallback;
+
+  private static Dictionary<int, Entry>? _Largest(Tiff tiff, Func<Dictionary<int, Entry>, bool> accept) {
+    Dictionary<int, Entry>? best = null;
+    long bestArea = -1;
+    foreach (var directory in tiff.Directories) {
+      if (!accept(directory) || !directory.ContainsKey(256) || !directory.ContainsKey(257))
+        continue;
+      var area = _Int(tiff, directory, 256) * _Int(tiff, directory, 257);
+      if (area > bestArea) {
+        best = directory;
+        bestArea = area;
+      }
     }
 
-    if (cfa != null) {
-      var compression = cfa.Value(RawTiffParser.TAG_COMPRESSION) ?? 1;
-      var codec = compression switch {
-        65000 => Codec.Kodak65000,
-        262 => Codec.Kodak262,
-        7 => Codec.LosslessJpeg,
-        1 when cfa.Value(RawTiffParser.TAG_BITS_PER_SAMPLE) == 8 => Codec.EightBit,
-        _ => (Codec?)null,
-      };
-      if (codec == null)
-        return null;
-      var (start, length) = _Strip(cfa);
-      return _Checked(new(codec.Value, model, _Dimension(cfa, RawTiffParser.TAG_IMAGE_WIDTH), _Dimension(cfa, RawTiffParser.TAG_IMAGE_LENGTH),
-        start, length, little, curve, curveMaximum, _Pattern(cfa, RawTiffParser.TAG_CFA_PATTERN), 0, 0, 0), fileLength);
-    }
+    return best;
+  }
 
-    if (images.FirstOrDefault(d => d.Has(_KodakDataOffset)) is { } packed && kodak != null) {
-      // EasyShare and P-series KDC: the geometry is in Kodak's IFD, the start in a private table.
-      var width = (int)(kodak.Value(_KodakWidth) ?? 0);
-      var height = (int)((kodak.Value(_KodakHeight) ?? 0) + 1) & -2;
-      if (!packed.TryGet(_KodakDataOffset, out var table) || table.Count < 13)
-        return null;
-      var start = (long)packed.U32(table.ValueAt + 16) + packed.U32(table.ValueAt + 48);
-      if (_StripModel(model, make).StartsWith("EasyShare", StringComparison.OrdinalIgnoreCase))
-        start = start < 0x15000 ? 0x15000 : 0x17000;
-      if (start > int.MaxValue)
-        return null;
-      return _Checked(new(Codec.Packed12, model, width, height, (int)start, 0, little, curve, curveMaximum, _Pattern(packed, _KodakCfa), 0, 0, 0), fileLength);
-    }
+  private static (long Offset, long Length) _Strip(Tiff tiff, Dictionary<int, Entry> directory) {
+    if (!directory.TryGetValue(273, out var offsets))
+      throw new InvalidDataException("Kodak sensor directory has no data offset.");
+    var length = directory.TryGetValue(279, out var counts) ? tiff.Int(counts) : tiff.Data.Length - tiff.Int(offsets);
+    return (tiff.Int(offsets), length);
+  }
 
-    // The DCS 4x0 and EOS DCS keep their mosaic as an ordinary 8-bit grey picture beside the thumbnail.
-    var grey = images
-      .Where(d => d.Value(RawTiffParser.TAG_PHOTOMETRIC_INTERPRETATION) is 1 && (d.Value(RawTiffParser.TAG_SAMPLES_PER_PIXEL) ?? 1) == 1
-        && d.Value(RawTiffParser.TAG_BITS_PER_SAMPLE) == 8 && (d.Value(RawTiffParser.TAG_COMPRESSION) ?? 1) == 1 && d.Value(254) == 0)
-      .OrderByDescending(d => (long)(d.Value(RawTiffParser.TAG_IMAGE_WIDTH) ?? 0) * (d.Value(RawTiffParser.TAG_IMAGE_LENGTH) ?? 0))
-      .FirstOrDefault();
-    if (grey != null && (model.Contains("DCS", StringComparison.OrdinalIgnoreCase) || _HasModel(model, "NC2000"))) {
-      var (start, length) = _Strip(grey);
-      var width = _Dimension(grey, RawTiffParser.TAG_IMAGE_WIDTH);
-      var bordered = _HasModel(model, "NC2000") || model.StartsWith("EOSDCS", StringComparison.Ordinal) || model.StartsWith("DCS4", StringComparison.Ordinal);
-      return _Checked(new(Codec.EightBit, model, width, _Dimension(grey, RawTiffParser.TAG_IMAGE_LENGTH), start, length, little,
-        curve, curveMaximum, [1, 0, 2, 1], 0, bordered ? 2 : 0, bordered ? width - 4 : 0), fileLength);
-    }
+  /// <summary>An expansion table: its values, the last repeated to 65536 entries, as LibRaw's linear_table does.</summary>
+  private static ushort[] _Curve(Tiff tiff, Entry table) {
+    var length = (int)Math.Min(table.Count, 0x10000);
+    if (length < 1)
+      throw new InvalidDataException("Kodak expansion table is empty.");
+    var curve = new ushort[0x10000];
+    for (var i = 0; i < length; ++i)
+      curve[i] = (ushort)tiff.U16(table.Value + 2L * i);
+    for (var i = length; i < curve.Length; ++i)
+      curve[i] = curve[i - 1];
+    return curve;
+  }
 
-    // A file holding only the full-colour 65000 encodings: the largest one is the picture.
-    var colour = images
-      .Where(d => d.Value(RawTiffParser.TAG_COMPRESSION) == 65000 && d.Value(RawTiffParser.TAG_PHOTOMETRIC_INTERPRETATION) is 2 or 6)
-      .OrderByDescending(d => (long)(d.Value(RawTiffParser.TAG_IMAGE_WIDTH) ?? 0) * (d.Value(RawTiffParser.TAG_IMAGE_LENGTH) ?? 0))
-      .FirstOrDefault();
-    if (colour != null) {
-      var (start, length) = _Strip(colour);
-      var codec = colour.Value(RawTiffParser.TAG_PHOTOMETRIC_INTERPRETATION) == 2 ? Codec.KodakRgb : Codec.KodakYCbCr;
-      return _Checked(new(codec, model, _Dimension(colour, RawTiffParser.TAG_IMAGE_WIDTH), _Dimension(colour, RawTiffParser.TAG_IMAGE_LENGTH),
-        start, length, little, curve, curveMaximum, [], 0, 0, 0), fileLength);
-    }
-
+  /// <summary>A 2×2 CFAPattern tag (0 red, 1 green, 2 blue).</summary>
+  private static byte[]? _CfaOf(Tiff tiff) {
+    foreach (var directory in tiff.Directories)
+      if (directory.TryGetValue(33422, out var pattern) && pattern.Count == 4 && _Int(tiff, directory, 33421) is 2 or -1)
+        return [(byte)tiff.Int(pattern, 0), (byte)tiff.Int(pattern, 1), (byte)tiff.Int(pattern, 2), (byte)tiff.Int(pattern, 3)];
     return null;
   }
 
-  /// <summary>Whether a model string names this body, as a word of its own.</summary>
-  private static bool _HasModel(string model, string name) {
-    var at = model.IndexOf(name, StringComparison.OrdinalIgnoreCase);
-    return at >= 0 && (at + name.Length == model.Length || !char.IsDigit(model[at + name.Length]));
+  /// <summary>The P-series and EasyShare CFA tag 0xFD09: four colour indices.</summary>
+  private static byte[]? _Fd09(Tiff tiff)
+    => tiff.Find(0xFD09) is { Count: 4 } e ? [(byte)tiff.Int(e, 0), (byte)tiff.Int(e, 1), (byte)tiff.Int(e, 2), (byte)tiff.Int(e, 3)] : null;
+
+  // ------------------------------------------------------------------------------------------------
+  // 65000
+  // ------------------------------------------------------------------------------------------------
+
+  private ref struct Cursor(ReadOnlySpan<byte> data) {
+    private readonly ReadOnlySpan<byte> _data = data;
+    public int Position;
+    public byte Next() => this.Position < this._data.Length ? this._data[this.Position++] : throw new InvalidDataException("Kodak sensor data ends early.");
+    public int Short(bool little) {
+      var a = this.Next();
+      var b = this.Next();
+      return little ? a | (b << 8) : (a << 8) | b;
+    }
   }
 
-  /// <summary>The model without the maker's name in front, as LibRaw compares it.</summary>
-  private static string _StripModel(string model, string make) {
-    foreach (var prefix in new[] { "KODAK ", "Kodak ", "EASTMAN KODAK COMPANY " })
-      if (model.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-        return model[prefix.Length..];
-    return model.StartsWith(make, StringComparison.OrdinalIgnoreCase) ? model[make.Length..].TrimStart() : model;
-  }
+  /// <summary>LibRaw's kodak_65000_decode: one segment of differences, or six-word absolute groups when a length
+  /// nibble exceeds 12. Returns whether the values are absolute.</summary>
+  private static bool _Decode65000(ref Cursor input, short[] output, int count, bool little) {
+    var size = (count + 3) & ~3;
+    Span<byte> lengths = stackalloc byte[size];
+    var save = input.Position;
+    for (var i = 0; i < size; i += 2) {
+      var c = input.Next();
+      lengths[i] = (byte)(c & 15);
+      lengths[i + 1] = (byte)(c >> 4);
+      if (lengths[i] > 12 || lengths[i + 1] > 12) {
+        input.Position = save;
+        Span<int> raw = stackalloc int[6];
+        for (var k = 0; k < size; k += 8) {
+          for (var j = 0; j < 6; ++j)
+            raw[j] = input.Short(little);
+          output[k] = (short)(raw[0] >> 12 << 8 | raw[2] >> 12 << 4 | raw[4] >> 12);
+          output[k + 1] = (short)(raw[1] >> 12 << 8 | raw[3] >> 12 << 4 | raw[5] >> 12);
+          for (var j = 0; j < 6; ++j)
+            output[k + 2 + j] = (short)(raw[j] & 0xFFF);
+        }
 
-  private static int _Dimension(OrfDirectory directory, ushort tag) => (int)Math.Min(int.MaxValue, directory.Value(tag) ?? 0);
-
-  private static (int Offset, int Length) _Strip(OrfDirectory directory) {
-    var offset = directory.Value(RawTiffParser.TAG_STRIP_OFFSETS) ?? 0;
-    var length = directory.Value(RawTiffParser.TAG_STRIP_BYTE_COUNTS) ?? 0;
-    return ((int)Math.Min(int.MaxValue, offset), (int)Math.Min(int.MaxValue, length));
-  }
-
-  private static byte[] _Pattern(OrfDirectory directory, ushort tag) {
-    if (!directory.TryGet(tag, out var entry) || entry.Count != 4)
-      return [1, 0, 2, 1];
-    var pattern = directory.Values(tag).Select(v => (byte)v).ToArray();
-    return pattern.Count(v => v == 0) == 1 && pattern.Count(v => v == 1) == 2 && pattern.Count(v => v == 2) == 1 ? pattern : [1, 0, 2, 1];
-  }
-
-  /// <summary>
-  /// The linearisation curve: Kodak's own table where its IFD states one, otherwise the TIFF grey
-  /// response curve, otherwise the identity. Like LibRaw, a short table is extended with its last value.
-  /// </summary>
-  private static (ushort[] Curve, int Maximum) _Curve(List<OrfDirectory> images, OrfDirectory? kodak) {
-    var source = kodak != null && kodak.Has(_KodakLinearTable) ? (kodak, _KodakLinearTable)
-      : images.LastOrDefault(d => d.Has(_GrayResponseCurve)) is { } grey ? (grey, _GrayResponseCurve)
-      : ((OrfDirectory?)null, (ushort)0);
-    var curve = new ushort[0x10000];
-    if (source.Item1 is not { } directory) {
-      for (var i = 0; i < curve.Length; ++i)
-        curve[i] = (ushort)i;
-      return (curve, 0xffff);
+        return true;
+      }
     }
 
-    var table = directory.Values(source.Item2);
-    var length = Math.Min(table.Length, 0x10000);
-    if (length == 0)
-      throw new InvalidDataException("A Kodak linearisation table is empty.");
-    for (var i = 0; i < length; ++i)
-      curve[i] = (ushort)table[i];
-    for (var i = length; i < curve.Length; ++i)
-      curve[i] = curve[i - 1];
-    return (curve, curve[length < 0x1000 ? 0xfff : length - 1]);
+    long buffer = 0;
+    var bits = 0;
+    if ((size & 7) == 4) {
+      buffer = input.Next() << 8;
+      buffer += input.Next();
+      bits = 16;
+    }
+
+    for (var i = 0; i < size; ++i) {
+      int length = lengths[i];
+      if (bits < length) {
+        for (var j = 0; j < 32; j += 8)
+          buffer += (long)input.Next() << (bits + (j ^ 8));
+        bits += 32;
+      }
+
+      var diff = (int)(buffer & (0xFFFF >> (16 - length)));
+      buffer >>= length;
+      bits -= length;
+      if (length > 0 && (diff & (1 << (length - 1))) == 0)
+        diff -= (1 << length) - 1;
+      output[i] = (short)diff;
+    }
+
+    return false;
   }
 
-  /// <summary>The layout, after its geometry and start are checked against the file.</summary>
-  private static Layout _Checked(Layout layout, long fileLength) {
-    if (layout.Width <= 0 || layout.Height <= 0 || layout.Width > 65535 || layout.Height > 65535
-        || (long)layout.Width * layout.Height * (layout.Codec is Codec.KodakRgb or Codec.KodakYCbCr ? 3 : 1) > _MaxSamples)
-      throw new InvalidDataException($"Kodak sensor geometry {layout.Width} x {layout.Height} is invalid.");
-    if (layout.Offset < 8 || layout.Offset >= fileLength)
-      throw new InvalidDataException("Kodak sensor data starts outside the file.");
-    return layout;
+  private static ushort _Lookup(ushort[]? curve, int index, int limitBits) {
+    if (index is < 0 or >= 0xFFFF)
+      throw new InvalidDataException($"Kodak sample index {index} is outside the expansion table.");
+    var value = curve?[index] ?? (ushort)index;
+    if (value >> limitBits != 0)
+      throw new InvalidDataException($"Kodak sample {value} exceeds {limitBits} bits.");
+    return value;
   }
 
-  private static ushort[] _LosslessJpeg(byte[] data, Layout layout) {
-    var length = layout.Length > 0 ? Math.Min(layout.Length, data.Length - layout.Offset) : data.Length - layout.Offset;
-    if ((long)layout.Width * layout.Height > 8L * length)
-      throw new InvalidDataException("Kodak lossless JPEG strip is too short for the stated geometry.");
-    var decoded = LosslessJpegDecoder.Decode(data.AsSpan(layout.Offset, length).ToArray());
-    var count = layout.Width * layout.Height;
-    if ((long)decoded.Width * decoded.Height * decoded.ComponentCount < count)
-      throw new InvalidDataException("Kodak lossless JPEG does not cover the sensor.");
-    var samples = new ushort[count];
-    for (var i = 0; i < count; ++i)
-      samples[i] = layout.Curve[decoded.Samples[i]];
+  private static ushort[] _Cfa65000(ReadOnlySpan<byte> payload, Plan plan) {
+    var samples = new ushort[plan.Width * plan.Height];
+    var input = new Cursor(payload);
+    var buffer = new short[272];
+    Span<int> prediction = stackalloc int[2];
+    for (var row = 0; row < plan.Height; ++row)
+    for (var col = 0; col < plan.Width; col += 256) {
+      prediction.Clear();
+      var length = Math.Min(256, plan.Width - col);
+      var absolute = _Decode65000(ref input, buffer, length, plan.LittleEndian);
+      for (var i = 0; i < length; ++i) {
+        var index = absolute ? buffer[i] : (prediction[i & 1] += buffer[i]);
+        samples[row * plan.Width + col + i] = _Lookup(plan.Curve, index, 12);
+      }
+    }
+
     return samples;
   }
 
-  private static ushort[] _KodakJpeg(byte[] data, Layout layout) {
-    var length = layout.Length > 0 ? Math.Min(layout.Length, data.Length - layout.Offset) : data.Length - layout.Offset;
-    var swapped = data.AsSpan(layout.Offset, length & ~1).ToArray();
+  private static ushort[] _Rgb65000(ReadOnlySpan<byte> payload, Plan plan) {
+    var samples = new ushort[plan.Width * plan.Height * 3];
+    var input = new Cursor(payload);
+    var buffer = new short[776];
+    Span<int> rgb = stackalloc int[3];
+    var at = 0;
+    for (var row = 0; row < plan.Height; ++row)
+    for (var col = 0; col < plan.Width; col += 256) {
+      var length = Math.Min(256, plan.Width - col);
+      var absolute = _Decode65000(ref input, buffer, length * 3, plan.LittleEndian);
+      rgb.Clear();
+      for (var i = 0; i < length * 3; ++i) {
+        var value = absolute ? buffer[i] : (rgb[i % 3] += buffer[i]);
+        if (value >> 12 != 0)
+          throw new InvalidDataException($"Kodak RGB sample {value} exceeds 12 bits.");
+        samples[at++] = (ushort)value;
+      }
+    }
+
+    return samples;
+  }
+
+  private static ushort[] _YCbCr65000(ReadOnlySpan<byte> payload, Plan plan) {
+    var samples = new ushort[plan.Width * plan.Height * 3];
+    var input = new Cursor(payload);
+    var buffer = new short[392];
+    Span<int> y = stackalloc int[4];
+    Span<int> rgb = stackalloc int[3];
+    for (var row = 0; row < plan.Height; row += 2)
+    for (var col = 0; col < plan.Width; col += 128) {
+      var length = Math.Min(128, plan.Width - col);
+      _Decode65000(ref input, buffer, length * 3, plan.LittleEndian);
+      y[1] = y[3] = 0;
+      int cb = 0, cr = 0, b = 0;
+      for (var i = 0; i < length; i += 2, b += 2) {
+        cb += buffer[b + 4];
+        cr += buffer[b + 5];
+        rgb[1] = -((cb + cr + 2) >> 2);
+        rgb[2] = rgb[1] + cb;
+        rgb[0] = rgb[1] + cr;
+        for (var j = 0; j < 2; ++j)
+        for (var k = 0; k < 2; ++k) {
+          var value = y[j * 2 + (k ^ 1)] + buffer[b++];
+          if (value >> 10 != 0)
+            throw new InvalidDataException($"Kodak luma {value} exceeds 10 bits.");
+          y[j * 2 + k] = value;
+          int r = row + j, x = col + i + k;
+          if (r >= plan.Height || x >= plan.Width)
+            continue;
+          for (var c = 0; c < 3; ++c)
+            samples[(r * plan.Width + x) * 3 + c] = _Lookup(plan.Curve, Math.Clamp(value + rgb[c], 0, 0xFFF), 16);
+        }
+      }
+    }
+
+    return samples;
+  }
+
+  // ------------------------------------------------------------------------------------------------
+  // Older bodies
+  // ------------------------------------------------------------------------------------------------
+
+  private static readonly int[] _Dc120Multipliers = [162, 192, 187, 92];
+  private static readonly int[] _Dc120Offsets = [0, 636, 424, 212];
+
+  private static ushort[] _Dc120(ReadOnlySpan<byte> payload, Plan plan) {
+    if (payload.Length < 848L * plan.Height)
+      throw new InvalidDataException("Kodak DC120 sensor data ends early.");
+    var samples = new ushort[plan.Width * plan.Height];
+    for (var row = 0; row < plan.Height; ++row) {
+      var line = payload.Slice(row * 848, 848);
+      var shift = row * _Dc120Multipliers[row & 3] + _Dc120Offsets[row & 3];
+      for (var col = 0; col < plan.Width; ++col)
+        samples[row * plan.Width + col] = line[(col + shift) % 848];
+    }
+
+    return samples;
+  }
+
+  /// <summary>The DC120's JPEG: bytes swapped in pairs, 848×488 RGB, folded back into two mosaic rows a line.</summary>
+  private static ushort[] _Dc120Jpeg(ReadOnlySpan<byte> payload, Plan plan) {
+    var swapped = payload.ToArray();
     for (var i = 0; i + 1 < swapped.Length; i += 2)
       (swapped[i], swapped[i + 1]) = (swapped[i + 1], swapped[i]);
-    var picture = JpegFile.ToRawImage(JpegReader.FromSpan(swapped));
-    if (picture.Width != layout.Width || picture.Height * 2 != layout.Height)
-      throw new InvalidDataException("The Kodak DC120 JPEG does not match the sensor geometry.");
-    var rgb = PixelConverter.Convert(picture, PixelFormat.Rgb24);
-    return KodakDecompressors.FromKodakJpeg(rgb.PixelData, layout.Width, layout.Height);
+    var jpeg = JpegFile.ToRawImage(JpegReader.FromSpan(swapped));
+    if (jpeg.Width != plan.Width || jpeg.Height * 2 != plan.Height)
+      throw new InvalidDataException($"Kodak DC120 JPEG is {jpeg.Width}×{jpeg.Height}, not {plan.Width}×{plan.Height / 2}.");
+    var rgb = PixelConverter.Convert(jpeg, PixelFormat.Rgb24).PixelData;
+    var samples = new ushort[plan.Width * plan.Height];
+    for (var line = 0; line < jpeg.Height; ++line) {
+      var row = line * 2;
+      for (var col = 0; col < plan.Width; col += 2) {
+        var p = (line * plan.Width + col) * 3;
+        var q = p + 3;
+        samples[row * plan.Width + col] = (ushort)(rgb[p + 1] << 1);
+        samples[(row + 1) * plan.Width + col + 1] = (ushort)(rgb[q + 1] << 1);
+        samples[row * plan.Width + col + 1] = (ushort)(rgb[p] + rgb[q]);
+        samples[(row + 1) * plan.Width + col] = (ushort)(rgb[p + 2] + rgb[q + 2]);
+      }
+    }
+
+    return samples;
+  }
+
+  /// <summary>The DCS 520C/560C and kin: one lossless JPEG whose rows, components side by side, fill the mosaic
+  /// row by row, each sample then expanded through the camera curve.</summary>
+  private static ushort[] _LosslessJpeg(ReadOnlySpan<byte> payload, Plan plan) {
+    var decoded = LosslessJpegDecoder.Decode(payload.ToArray());
+    var count = plan.Width * plan.Height;
+    if ((long)decoded.Width * decoded.ComponentCount * decoded.Height < count || decoded.Samples.Length < count)
+      throw new InvalidDataException("Kodak lossless JPEG holds fewer samples than the sensor.");
+    var samples = new ushort[count];
+    for (var i = 0; i < count; ++i)
+      samples[i] = plan.Curve?[decoded.Samples[i]] ?? decoded.Samples[i];
+    return samples;
+  }
+
+  private static ushort[] _Packed12(ReadOnlySpan<byte> payload, Plan plan) {
+    var needed = ((long)plan.Width * plan.Height * 12 + 7) / 8;
+    if (payload.Length < needed)
+      throw new InvalidDataException("Kodak packed sensor data ends early.");
+    var samples = new ushort[plan.Width * plan.Height];
+    var reader = new RawMsbBitReader(payload);
+    for (var i = 0; i < samples.Length; ++i)
+      samples[i] = (ushort)reader.Read(12);
+    return samples;
+  }
+
+  private static ushort[] _EightBit(ReadOnlySpan<byte> payload, Plan plan) {
+    if (payload.Length < (long)plan.Width * plan.Height)
+      throw new InvalidDataException("Kodak eight-bit sensor data ends early.");
+    var samples = new ushort[plan.Width * plan.Height];
+    for (var i = 0; i < samples.Length; ++i)
+      samples[i] = plan.Curve?[payload[i]] ?? payload[i];
+    return samples;
   }
 }

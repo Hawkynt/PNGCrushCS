@@ -62,6 +62,7 @@ namespace FileFormat.RealMedia;
 /// ffmpeg's, which is what makes the difference visibly the interleaving and not the walk.
 /// </remarks>
 [FormatMagicBytes([0x2E, 0x52, 0x4D, 0x46])]
+[FormatMagicBytes([0x2E, 0x52, 0x4D, 0x50])]
 [FormatMimeType("application/vnd.rn-realmedia", "application/vnd.rn-realmedia-vbr", "audio/x-pn-realaudio", "video/x-pn-realvideo")]
 public sealed class RealMediaContainer : IVideoContainerReader<RealMediaContainer> {
 
@@ -108,13 +109,21 @@ public sealed class RealMediaContainer : IVideoContainerReader<RealMediaContaine
   /// sound-only ASF is stored as <c>.wma</c>. It is not a claim on the older standalone RealAudio
   /// format, which begins with different bytes and is a different format; detection goes by the
   /// signature, so one of those is left undecided here rather than opened as this.
+  /// <para/>
+  /// <c>.rmhd</c> is RealMedia HD, the name RealNetworks gave files carrying RealVideo 6. It is the
+  /// same chunk layout under the file header <c>.RMP</c> rather than <c>.RMF</c>, and FFmpeg's
+  /// demuxer opens both alike.
   /// </remarks>
-  public static string[] FileExtensions => [".rm", ".rmvb", ".ra", ".rmj", ".rms"];
+  public static string[] FileExtensions => [".rm", ".rmvb", ".ra", ".rmj", ".rms", ".rmhd"];
 
-  /// <summary>A RealMedia file begins with the four characters of its file header and nothing else does.</summary>
+  /// <summary>
+  /// A RealMedia file begins with the four characters of its file header — <c>.RMF</c>, or <c>.RMP</c>
+  /// for RealMedia HD — and nothing else does.
+  /// </summary>
   public static bool? MatchesSignature(ReadOnlySpan<byte> header)
     => header.Length >= 4
-       && header[0] == (byte)'.' && header[1] == (byte)'R' && header[2] == (byte)'M' && header[3] == (byte)'F'
+       && header[0] == (byte)'.' && header[1] == (byte)'R' && header[2] == (byte)'M'
+       && header[3] is (byte)'F' or (byte)'P'
       ? true
       : null;
 

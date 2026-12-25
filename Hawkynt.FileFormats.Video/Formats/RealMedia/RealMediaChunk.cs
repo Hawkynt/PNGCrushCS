@@ -40,6 +40,16 @@ internal static class RealMediaChunkScanner {
   /// <summary>The file header, which is also the format's signature.</summary>
   internal const uint FILE_HEADER = 0x2E524D46; // ".RMF"
 
+  /// <summary>
+  /// The file header of a RealMedia HD file (<c>.rmhd</c>), which RealNetworks' RealVideo 6 tools
+  /// write. Its chunks are the same chunks; only the file-properties and data chunks of such a file
+  /// are written at object version 2.
+  /// </summary>
+  internal const uint FILE_HEADER_HD = 0x2E524D50; // ".RMP"
+
+  /// <summary>Whether a file header's name is one of the two a RealMedia file opens with.</summary>
+  internal static bool IsFileHeader(uint name) => name is FILE_HEADER or FILE_HEADER_HD;
+
   /// <summary>File properties: the rates, the packet count, the duration and where the data begins.</summary>
   internal const uint PROPERTIES = 0x50524F50; // "PROP"
 

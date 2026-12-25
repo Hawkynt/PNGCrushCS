@@ -10,7 +10,7 @@ namespace FileFormat.Codecs;
 public sealed class IldaVideoDecoder : IVideoCodecDecoder<IldaVideoDecoder> {
 
   // ILDA IDTF revision 011, Appendix A, table 1 (RGB).
-  private static ReadOnlySpan<byte> _DefaultColors => [
+  internal static ReadOnlySpan<byte> DefaultColors => [
     255,0,0, 255,16,0, 255,32,0, 255,48,0, 255,64,0, 255,80,0, 255,96,0, 255,112,0,
     255,128,0, 255,144,0, 255,160,0, 255,176,0, 255,192,0, 255,208,0, 255,224,0, 255,240,0,
     255,255,0, 224,255,0, 192,255,0, 160,255,0, 128,255,0, 96,255,0, 64,255,0, 32,255,0,
@@ -29,7 +29,7 @@ public sealed class IldaVideoDecoder : IVideoCodecDecoder<IldaVideoDecoder> {
     this._width = width;
     this._height = height;
     this._palette.AsSpan().Fill(255);
-    _DefaultColors.CopyTo(this._palette);
+    DefaultColors.CopyTo(this._palette);
   }
 
   public static string CodecName => "ILDA Image Data Transfer Format";

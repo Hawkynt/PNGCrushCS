@@ -6852,6 +6852,7 @@ Implements `IEquatable<CameraRawFile>`, `IImageFormatMetadata<CameraRawFile>`, `
 | `Fujifilm` | `7` |  |
 | `Samsung` | `8` |  |
 | `Generic` | `9` |  |
+| `Kodak` | `10` |  |
 
 #### `CameraRawReader`
 
@@ -20609,25 +20610,29 @@ Implements `IEquatable<GtfTexture>`.
 
 ### Namespace `FileFormat.Gtx`
 
-[`GtxFile`](#gtxfile) · [`GtxSurface`](#gtxsurface)
+[`GtxFile`](#gtxfile) · [`GtxSurface`](#gtxsurface) · [`GtxTextureView`](#gtxtextureview)
 
 #### `GtxFile`
 
-Implements `IEquatable<GtxFile>`, `IImageFormatMetadata<GtxFile>`, `IImageFormatReader<GtxFile>`, `IImageInfoReader<GtxFile>`, `IImageToRawImage<GtxFile>`, `IMultiImageFileFormat<GtxFile>`.
+Implements `IEquatable<GtxFile>`, `IImageFormatMetadata<GtxFile>`, `IImageFormatReader<GtxFile>`, `IImageFormatWriter<GtxFile>`, `IImageFromRawImage<GtxFile>`, `IImageInfoReader<GtxFile>`, `IImageToRawImage<GtxFile>`, `IMultiImageFileFormat<GtxFile>`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `GtxFile` | `GtxFile()` |  |
 | `MaxDimension` | `const int MaxDimension` |  |
 | `MaxSlices` | `const int MaxSlices` |  |
+| `AlignBlocks` | `bool AlignBlocks { get; init; }` |  |
 | `MajorVersion` | `uint MajorVersion { get; init; }` |  |
 | `MinorVersion` | `uint MinorVersion { get; init; }` |  |
 | `Surfaces` | `IReadOnlyList<GtxSurface> Surfaces { get; init; }` |  |
 | `DecodeLevel` | `static RawImage DecodeLevel(GtxSurface surface, int level, int slice = 0)` |  |
+| `FromLinearLevels` | `static GtxSurface FromLinearLevels(GtxSurface surface, IReadOnlyList<byte[]> levels)` |  |
+| `FromRawImage` | `static GtxFile FromRawImage(RawImage image)` |  |
 | `FromSpan` | `static GtxFile FromSpan(ReadOnlySpan<byte> data)` |  |
 | `ImageCount` | `static int ImageCount(GtxFile file)` |  |
 | `LevelData` | `static ReadOnlySpan<byte> LevelData(GtxSurface surface, int level)` |  |
 | `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` |  |
+| `ToBytes` | `static byte[] ToBytes(GtxFile file)` |  |
 | `ToRawImage` | `static RawImage ToRawImage(GtxFile file)` |  |
 | `ToRawImage` | `static RawImage ToRawImage(GtxFile file, int index)` |  |
 | `UntileLevel` | `static byte[] UntileLevel(GtxSurface surface, int level)` |  |
@@ -20654,10 +20659,24 @@ Implements `IEquatable<GtxSurface>`.
 | `MipOffsets` | `uint[] MipOffsets { get; init; }` |  |
 | `Pitch` | `int Pitch { get; init; }` |  |
 | `Swizzle` | `uint Swizzle { get; init; }` |  |
+| `TextureRegisters` | `uint[] TextureRegisters { get; init; }` |  |
 | `TileMode` | `Gx2TileMode TileMode { get; init; }` |  |
 | `Use` | `uint Use { get; init; }` |  |
+| `View` | `GtxTextureView? View { get; init; }` |  |
 | `Width` | `int Width { get; init; }` |  |
 | `SlicesAt` | `int SlicesAt(int level)` |  |
+
+#### `GtxTextureView`
+
+Implements `IEquatable<GtxTextureView>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `GtxTextureView` | `GtxTextureView(uint FirstMip, uint MipCount, uint FirstSlice, uint SliceCount)` |  |
+| `FirstMip` | `uint FirstMip { get; init; }` |  |
+| `FirstSlice` | `uint FirstSlice { get; init; }` |  |
+| `MipCount` | `uint MipCount { get; init; }` |  |
+| `SliceCount` | `uint SliceCount { get; init; }` |  |
 
 ### Namespace `FileFormat.GunPaint`
 
@@ -30104,7 +30123,7 @@ Implements `IEquatable<NitfFile>`, `IImageFormatMetadata<NitfFile>`, `IImageForm
 
 ### Namespace `FileFormat.Nitro2D`
 
-[`NcerCell`](#ncercell) · [`NcerFile`](#ncerfile) · [`NcerObj`](#ncerobj) · [`NcerReader`](#ncerreader) · [`NcgrFile`](#ncgrfile) · [`NcgrReader`](#ncgrreader) · [`NcgrWriter`](#ncgrwriter) · [`NclrFile`](#nclrfile) · [`NclrReader`](#nclrreader) · [`NclrWriter`](#nclrwriter) · [`NscrFile`](#nscrfile) · [`NscrReader`](#nscrreader) · [`NscrWriter`](#nscrwriter)
+[`NcerCell`](#ncercell) · [`NcerCompression`](#ncercompression) · [`NcerFile`](#ncerfile) · [`NcerObj`](#ncerobj) · [`NcerReader`](#ncerreader) · [`NcerVramTransfer`](#ncervramtransfer) · [`NcerVramTransferEntry`](#ncervramtransferentry) · [`NcerWriter`](#ncerwriter) · [`NcgrFile`](#ncgrfile) · [`NcgrReader`](#ncgrreader) · [`NcgrWriter`](#ncgrwriter) · [`NclrFile`](#nclrfile) · [`NclrReader`](#nclrreader) · [`NclrWriter`](#nclrwriter) · [`NscrFile`](#nscrfile) · [`NscrReader`](#nscrreader) · [`NscrWriter`](#nscrwriter)
 
 #### `NcerCell`
 
@@ -30118,9 +30137,17 @@ Implements `IEquatable<NcerCell>`.
 | `CharacterBase` | `int CharacterBase { get; init; }` |  |
 | `Objs` | `IReadOnlyList<NcerObj> Objs { get; init; }` |  |
 
+#### `NcerCompression`
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `None` | `0` |  |
+| `Lz10` | `16` |  |
+| `Lz11` | `17` |  |
+
 #### `NcerFile`
 
-Implements `IEquatable<NcerFile>`, `IImageFormatMetadata<NcerFile>`, `IImageFormatReader<NcerFile>`, `IImageToRawImage<NcerFile>`, `IMultiImageFileFormat<NcerFile>`.
+Implements `IEquatable<NcerFile>`, `IImageFormatMetadata<NcerFile>`, `IImageFormatReader<NcerFile>`, `IImageFormatWriter<NcerFile>`, `IImageFromRawImage<NcerFile>`, `IImageToRawImage<NcerFile>`, `IMultiImageFileFormat<NcerFile>`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
@@ -30129,10 +30156,22 @@ Implements `IEquatable<NcerFile>`, `IImageFormatMetadata<NcerFile>`, `IImageForm
 | `BankAttributes` | `ushort BankAttributes { get; init; }` |  |
 | `Cells` | `IReadOnlyList<NcerCell> Cells { get; init; }` |  |
 | `Character` | `NcgrFile Character { get; init; }` |  |
+| `Compression` | `NcerCompression Compression { get; init; }` |  |
+| `HasLabelSection` | `bool HasLabelSection { get; init; }` |  |
 | `Labels` | `IReadOnlyList<string> Labels { get; init; }` |  |
+| `LegacySectionLengths` | `bool LegacySectionLengths { get; init; }` |  |
 | `MappingMode` | `int MappingMode { get; init; }` |  |
+| `PadCellBank` | `bool PadCellBank { get; init; }` |  |
+| `PadLabelSection` | `bool PadLabelSection { get; init; }` |  |
 | `Palette` | `NclrFile Palette { get; init; }` |  |
+| `RuntimeStringBank` | `byte[] RuntimeStringBank { get; init; }` |  |
+| `UnknownCellExtension` | `byte[] UnknownCellExtension { get; init; }` |  |
+| `UseNullTransferSentinel` | `bool UseNullTransferSentinel { get; init; }` |  |
+| `UserAttributes` | `IReadOnlyList<IReadOnlyList<uint>> UserAttributes { get; init; }` |  |
+| `UserExtension` | `byte[] UserExtension { get; init; }` |  |
 | `Version` | `ushort Version { get; init; }` |  |
+| `VramTransfer` | `NcerVramTransfer VramTransfer { get; init; }` |  |
+| `FromRawImage` | `static NcerFile FromRawImage(RawImage image)` |  |
 | `ImageCount` | `static int ImageCount(NcerFile file)` |  |
 | `ToRawImage` | `static RawImage ToRawImage(NcerFile file)` |  |
 | `ToRawImage` | `static RawImage ToRawImage(NcerFile file, int index)` |  |
@@ -30165,6 +30204,33 @@ Implements `IEquatable<NcerObj>`.
 | --- | --- | --- |
 | `FromFile` | `static NcerFile FromFile(FileInfo file)` |  |
 | `FromSpan` | `static NcerFile FromSpan(ReadOnlySpan<byte> data)` |  |
+
+#### `NcerVramTransfer`
+
+Implements `IEquatable<NcerVramTransfer>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `NcerVramTransfer` | `NcerVramTransfer(uint MaximumSize, IReadOnlyList<NcerVramTransferEntry> Entries)` |  |
+| `Entries` | `IReadOnlyList<NcerVramTransferEntry> Entries { get; init; }` |  |
+| `MaximumSize` | `uint MaximumSize { get; init; }` |  |
+
+#### `NcerVramTransferEntry`
+
+Implements `IEquatable<NcerVramTransferEntry>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `NcerVramTransferEntry` | `NcerVramTransferEntry(uint SourceOffset, uint Size)` |  |
+| `Size` | `uint Size { get; init; }` |  |
+| `SourceOffset` | `uint SourceOffset { get; init; }` |  |
+
+#### `NcerWriter`
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ToBytes` | `static byte[] ToBytes(NcerFile file)` |  |
+| `WriteCompanions` | `static void WriteCompanions(NcerFile file, FileInfo target)` |  |
 
 #### `NcgrFile`
 
