@@ -53,7 +53,7 @@
   </ItemGroup>
 
   <!-- Console texture files written by MIT-licensed converters from synthetic pictures: GTFs by
-       GtfDdsSharp beside the DDS or RGBA they came from, GIMs by PuyoTools beside its own decode. -->
+       GtfDdsSharp beside the DDS or RGBA they came from, GIMs and GVRs by PuyoTools beside its own decode. -->
   <ItemGroup>
     <None Include="Formats\Gtf\Fixtures\*.*">
       <Link>GtfFixtures\%(Filename)%(Extension)</Link>
@@ -69,6 +69,10 @@
     </None>
     <None Include="Formats\Gim\Fixtures\*.*">
       <Link>GimFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Formats\Gvr\Fixtures\*.*">
+      <Link>GvrFixtures\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
