@@ -38,6 +38,9 @@ internal static class RealMediaPacketReader {
   /// <summary>The data chunk's own fields before its first packet: a packet count and the next chunk's offset.</summary>
   internal const int DATA_PREFIX = 8;
 
+  /// <summary>What a version 2 data chunk adds to <see cref="DATA_PREFIX"/>.</summary>
+  internal const int DATA_PREFIX_VERSION_2_EXTRA = 12;
+
   /// <summary>The header of a version 0 packet: version, length, stream, timestamp, group, flags.</summary>
   private const int _HEADER_VERSION_0 = 12;
 

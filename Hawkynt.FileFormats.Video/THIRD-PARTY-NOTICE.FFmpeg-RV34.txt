@@ -1,0 +1,20 @@
+FFmpeg RealVideo 3 and 4 (RV30/RV40) decoder notice
+===================================================
+
+Copyright (c) 2007 Mike Melanson, Konstantin Shishkov
+Copyright (c) 2008 Konstantin Shishkov
+Copyright (c) 2011 Janne Grunau
+Copyright (c) 2003-2011 Michael Niedermayer (H.264 intra prediction, RV40 variants)
+Source: FFmpeg libavcodec (version 9.1.git, commit e88493fd184b3f8d32d1966e0513f53a79819ef2):
+  rv34.c, rv34.h, rv30.c, rv40.c, rv34dsp.c, rv30dsp.c, rv40dsp.c,
+  rv34vlc.h, rv34data.h, rv30data.h, rv40data.h, rv40vlc2.h,
+  h264pred.c, h264pred_template.c (the predictors RealVideo uses)
+https://github.com/FFmpeg/FFmpeg/tree/master/libavcodec
+
+The slice and macroblock parsing, motion-vector prediction, motion
+compensation filters, intra prediction, inverse transforms, loop filters
+and the code tables (copied value for value by a generator) were converted
+into managed C# in Codecs/RealVideo34/. The originals are licensed under the
+GNU Lesser General Public License version 2.1 or later. The conversion is
+distributed under LGPL-3.0-or-later; see this repository's LICENSE. No
+FFmpeg binary is required at runtime.

@@ -1,8 +1,10 @@
 using System;
 using System.Buffers.Binary;
+using System.Collections.Generic;
 using System.IO;
 using System.Diagnostics;
 using System.Linq;
+using FileFormat.Codecs;
 using FileFormat.Core;
 using FileFormat.Siff;
 
@@ -10,6 +12,135 @@ namespace Hawkynt.FileFormats.Video.Tests.Formats.Siff;
 
 [TestFixture]
 public sealed class SiffContainerTests {
+  [TestCase("vb1")]
+  [TestCase("vb2")]
+  [TestCase("fcp")]
+  [TestCase("son")]
+  [Category("Unit")]
+  public void RegistryRemuxesNativeSiffWithoutChangingPackets(string variant) {
+    var file = variant switch {
+      "vb1" => _Vb(1),
+      "vb2" => _Vb(2),
+      "fcp" => _File("FCPKFCHD"u8, [0, 0x20, 4, 0, 4, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [22, 0, 3, 0, 40, 0, 1, 0, 0, 0, 255, 0, 0, 0x7F, 0x80, 0x81, 0, 0, 0, 0, 0x80, 0]),
+      _ => _File("SOUNSHDR"u8, [2, 0, 0, 0, 0x40, 0x1F, 12, 0], [0xAB, 0xCD, 0xEF]),
+    };
+    var source = SiffContainer.FromBytes(file);
+    var encoded = VideoFormatRegistry.Mux(VideoFormat.Siff, SiffContainer.Streams(source),
+      SiffContainer.ReadPackets(source), SiffContainer.Metadata(source));
+    Assert.That(encoded, Is.EqualTo(file));
+  }
+
+  [TestCase("FANT.VB")]
+  [TestCase("INTRO_B.VB")]
+  [TestCase("01THEME.SON")]
+  [Category("Conformance")]
+  public void RealSiffSamplesRemuxByteForByte(string name) {
+    var directory = Environment.GetEnvironmentVariable("SIFF_SAMPLES");
+    if (string.IsNullOrEmpty(directory) || !File.Exists(Path.Combine(directory, name)))
+      Assert.Inconclusive("Set SIFF_SAMPLES to the Beam fixtures from the FFmpeg sample archive.");
+
+    var bytes = File.ReadAllBytes(Path.Combine(directory!, name));
+    var source = SiffContainer.FromBytes(bytes);
+    var encoded = VideoFormatRegistry.Mux(VideoFormat.Siff, SiffContainer.Streams(source),
+      SiffContainer.ReadPackets(source), SiffContainer.Metadata(source));
+    Assert.That(encoded.AsSpan().SequenceEqual(bytes), Is.True, name);
+  }
+
+  [TestCase(false, false, 8)]
+  [TestCase(false, false, 16)]
+  [TestCase(false, true, 16)]
+  [TestCase(true, false, 8)]
+  [TestCase(true, true, 8)]
+  [Category("Conformance")]
+  [Category("ExternalTool")]
+  public static void BeamEncoderPicturesMatchNihav(bool fcp, bool useOptionalField, int depth) {
+    NaGameToolOracle.RequireAvailable();
+    const int width = 64;
+    const int height = 64;
+    const int frames = 3;
+    var flags = fcp && useOptionalField ? (ushort)0x2000 : (ushort)0;
+    var encoder = BeamVbVideoEncoder.Create(new() {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters(fcp ? "FCPK" : "VBV1"),
+      Width = width, Height = height, BitsPerPixel = depth, FrameRate = fcp || depth == 16 ? new(25, 1) : new(12, 1),
+      CodecPrivateData = fcp ? new byte[] { (byte)flags, (byte)(flags >> 8) } : default,
+    });
+    var indices = new byte[width * height];
+    for (var y = 0; y < height; ++y)
+    for (var x = 0; x < width; ++x)
+      indices[y * width + x] = (byte)((y / 4 + x / 4 + (x / 4 % 2 == 0 ? 0 : x % 4)) & 3);
+
+    byte[] palette = [255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255];
+    var expected = new byte[frames][];
+    var rate = fcp ? 22050 : 8000;
+    var audio = new MediaStreamInfo {
+      Index = 1, Kind = MediaStreamKind.Audio, Codec = CodecTag.FromCharacters("U8  "),
+      Channels = 1, BitsPerSample = 8, SampleRate = rate, TimeBase = new(1, rate),
+    };
+    var pcm = Enumerable.Range(0, fcp ? 1765 : 320).Select(n => (byte)n).ToArray();
+    var packets = new List<CodedPacket>();
+    for (var i = 0; i < frames; ++i) {
+      indices[i] ^= 3;
+      var indexed = new RawImage {
+        Width = width, Height = height, Format = PixelFormat.Indexed8,
+        PixelData = indices, Palette = palette, PaletteCount = 4,
+      };
+      var colorCoding = !fcp && useOptionalField && i != 1 ? BeamRgb555ColorCoding.Palette : BeamRgb555ColorCoding.Direct;
+      Assert.That(encoder.TryEncode(indexed, i * (fcp || depth == 16 ? 40 : 1), colorCoding, out var packet), Is.True);
+      var sound = new CodedPacket(1, pcm, i * pcm.Length, i * pcm.Length, pcm.Length, true);
+      if (fcp)
+        packets.AddRange([packet, sound]);
+      else
+        packets.AddRange([sound, packet]);
+
+      var rgb = indexed.ToRgb24();
+      expected[i] = depth == 8 ? rgb : rgb.Select(c => (byte)(c & 0xF8)).ToArray();
+    }
+
+    var movie = VideoFormatRegistry.Mux(VideoFormat.Siff, [encoder.DescribeStream(), audio], packets);
+    var recoveredPcm = SiffContainer.ReadPackets(SiffContainer.FromBytes(movie), 1).ToArray();
+    Assert.That(recoveredPcm, Has.Length.EqualTo(frames));
+    foreach (var packet in recoveredPcm)
+      Assert.That(packet.Data.ToArray(), Is.EqualTo(pcm));
+
+    var directory = Directory.CreateTempSubdirectory("beam-siff");
+    try {
+      var path = Path.Combine(directory.FullName, fcp ? "test.fcp" : "test.vb");
+      File.WriteAllBytes(path, movie);
+      var decoded = NaGameToolOracle.DecodeImageSequence(path, "siff");
+      Assert.That(decoded, Has.Count.EqualTo(frames));
+      for (var i = 0; i < frames; ++i)
+        Assert.That(decoded[i], Is.EqualTo((width, height, expected[i])), $"frame {i}");
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
+  [TestCase(8, 1)]
+  [TestCase(8, 2)]
+  [TestCase(12, 1)]
+  [TestCase(12, 2)]
+  [TestCase(16, 1)]
+  [TestCase(16, 2)]
+  [Category("Unit")]
+  public void SoundWriterPreservesPcmGroups(int depth, int channels) {
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Audio, Channels = channels,
+      BitsPerSample = depth, SampleRate = 8000,
+    };
+    var data = Enumerable.Range(0, depth * channels / 2).Select(i => (byte)(i * 13)).ToArray();
+    var file = VideoFormatRegistry.Mux(VideoFormat.Siff, [stream], [new(0, data)]);
+    var parsed = SiffContainer.FromBytes(file);
+    var audio = SiffContainer.Streams(parsed).Single();
+    var packet = SiffContainer.ReadPackets(parsed).Single();
+    Assert.Multiple(() => {
+      Assert.That(audio.BitsPerSample, Is.EqualTo(depth));
+      Assert.That(audio.Channels, Is.EqualTo(channels));
+      Assert.That(packet.Duration, Is.EqualTo(4));
+      Assert.That(packet.Data.ToArray(), Is.EqualTo(data));
+    });
+  }
+
   [TestCase(1, 8)]
   [TestCase(2, 16)]
   [Category("Unit")]
