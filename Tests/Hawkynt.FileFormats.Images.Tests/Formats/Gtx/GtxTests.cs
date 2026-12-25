@@ -53,6 +53,60 @@ public sealed class GtxTests {
 
   private static string _Sha(ReadOnlySpan<byte> data) => Convert.ToHexStringLower(SHA256.HashData(data));
 
+  [TestCase(nameof(GtxExtractorFixtures.Rgba8Tm1))]
+  [TestCase(nameof(GtxExtractorFixtures.Rgba8Tm2))]
+  [TestCase(nameof(GtxExtractorFixtures.Rgba8Tm4S0))]
+  [TestCase(nameof(GtxExtractorFixtures.Rgba8Tm4S5))]
+  [TestCase(nameof(GtxExtractorFixtures.Bc1Tm4S0))]
+  [TestCase(nameof(GtxExtractorFixtures.Bc3Tm4S3))]
+  [TestCase(nameof(GtxExtractorFixtures.Bc3Tm16))]
+  [TestCase(nameof(GtxExtractorFixtures.Bc3MipsTm4S2))]
+  [TestCase(nameof(GtxExtractorFixtures.Rgba8Mips))]
+  public void GivenExtractorTexture_WhenWrittenAsGtx_ThenTheBlocksMatch(string name) {
+    var expected = Unzip(Fixture(name));
+    Assert.That(GtxFile.ToBytes(GtxFile.FromSpan(expected)), Is.EqualTo(expected));
+  }
+
+  [TestCase(6u, 0u, 0xAu, false)]
+  [TestCase(6u, 1u, 0xBu, true)]
+  [TestCase(7u, 1u, 0xBu, true)]
+  public void GivenTwoSurfaces_WhenWrittenInTheRequestedDialect_ThenBothAreReadable(uint major, uint minor, uint type, bool align) {
+    var first = GtxFile.FromSpan(Unzip(GtxExtractorFixtures.Rgba8Tm2)).Surfaces[0];
+    var second = GtxFile.FromSpan(Unzip(GtxExtractorFixtures.Bc3MipsTm4S2)).Surfaces[0];
+    var expected = new GtxFile { MajorVersion = major, MinorVersion = minor, AlignBlocks = align, Surfaces = [first, second] };
+    var bytes = GtxFile.ToBytes(expected);
+    Assert.That(BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(0x30)), Is.EqualTo(type));
+    var decoded = GtxFile.FromSpan(bytes);
+    Assert.Multiple(() => {
+      Assert.That(decoded.MajorVersion, Is.EqualTo(major));
+      Assert.That(decoded.MinorVersion, Is.EqualTo(minor));
+      Assert.That(decoded.AlignBlocks, Is.EqualTo(align));
+      Assert.That(decoded.Surfaces, Has.Count.EqualTo(2));
+      Assert.That(decoded.Surfaces[0].ImageData, Is.EqualTo(first.ImageData));
+      Assert.That(decoded.Surfaces[1].MipData, Is.EqualTo(second.MipData));
+    });
+  }
+
+  [TestCase(nameof(GtxExtractorFixtures.Rgba8Tm1))]
+  [TestCase(nameof(GtxExtractorFixtures.Rgba8Tm4S5))]
+  [TestCase(nameof(GtxExtractorFixtures.Bc3MipsTm4S2))]
+  public void GivenExtractorLevels_WhenTiled_ThenTheStoredElementsMatch(string name) {
+    var original = GtxFile.FromSpan(Unzip(Fixture(name))).Surfaces[0];
+    var levels = new byte[original.MipCount][];
+    for (var level = 0; level < levels.Length; ++level)
+      levels[level] = GtxFile.UntileLevel(original, level);
+
+    var surface = GtxFile.FromLinearLevels(original, levels);
+    Assert.Multiple(() => {
+      Assert.That(surface.Alignment, Is.EqualTo(original.Alignment));
+      Assert.That(surface.Pitch, Is.EqualTo(original.Pitch));
+      Assert.That(surface.Swizzle, Is.EqualTo(original.Swizzle));
+      Assert.That(surface.ImageData, Is.EqualTo(original.ImageData));
+      for (var level = 1; level < levels.Length; ++level)
+        Assert.That(GtxFile.UntileLevel(surface, level), Is.EqualTo(levels[level]), $"level {level}");
+    });
+  }
+
   private static object[] _Rgba8Files => [
     new object[] { nameof(GtxExtractorFixtures.Rgba8Tm4S0), Gx2TileMode.Tiled2DThin1, 0u },
     new object[] { nameof(GtxExtractorFixtures.Rgba8Tm1), Gx2TileMode.LinearAligned, 0u },
@@ -187,6 +241,16 @@ public sealed class GtxTests {
     var data = Unzip(GtxExtractorFixtures.Rgba8Tm2);
     Assert.That(FormatRegistry.DetectFromBytes(data), Is.EqualTo(ImageFormat.Gtx));
     Assert.That(FormatRegistry.Read(data)!.PixelData, Is.EqualTo(_Gradient40x24()));
+  }
+
+  [Test]
+  public void GivenRgbaImage_WhenWrittenThroughRegistry_ThenPixelValuesSurvive() {
+    var pixels = _Gradient40x24();
+    var image = new RawImage { Width = 40, Height = 24, Format = PixelFormat.Rgba32, PixelData = pixels };
+    var bytes = FormatRegistry.Write(image, ImageFormat.Gtx);
+    Assert.That(bytes, Is.Not.Null);
+    Assert.That(FormatRegistry.DetectFromBytes(bytes!), Is.EqualTo(ImageFormat.Gtx));
+    Assert.That(FormatRegistry.Read(bytes!)!.PixelData, Is.EqualTo(pixels));
   }
 
   private static int _SurfacePayload(byte[] data) {

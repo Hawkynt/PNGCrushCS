@@ -162,6 +162,65 @@ public sealed class IldaContainerTests {
     Assert.Throws<InvalidDataException>(() => VideoIO.Mux<IldaWriter>([stream], [new CodedPacket(0, section)]));
   }
 
+  [TestCase(0, 8, 6)]
+  [TestCase(1, 6, 4)]
+  [TestCase(4, 10, 6)]
+  [TestCase(5, 8, 4)]
+  [Category("Unit")]
+  public void GivenRasterAndRequestedPointFormat_WhenEncodedAndMuxed_ThenSectionsMatchIdtf(byte format, int size, int status) {
+    var stream = new MediaStreamInfo {
+      Index = 4, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("ILDA"),
+      CodecId = $"ILDA/{format}", Width = 2, Height = 1, ContainerPrivateData = new byte[] { 19 },
+    };
+    var image = new RawImage { Width = 2, Height = 1, Format = PixelFormat.Rgb24, PixelData = [255, 0, 0, 255, 0, 0] };
+    var encoder = VideoFormatRegistry.CreateEncoder(stream);
+    Assert.That(encoder.TryEncode(image, 0, out var first), Is.True);
+    Assert.That(encoder.TryEncode(image, 1, out var second), Is.True);
+    var output = VideoFormatRegistry.Mux(VideoFormat.Ilda, [encoder.DescribeStream()], [first, second]);
+    var packets = IldaContainer.ReadPackets(IldaContainer.FromBytes(output)).ToArray();
+    if (format is 0 or 1) {
+      Assert.That(packets[0].Data.Span[7], Is.EqualTo(2));
+      Assert.That(packets[0].Data.Span[32..35].ToArray(), Is.EqualTo(new byte[] { 255, 0, 0 }));
+      packets = packets[1..];
+    }
+
+    Assert.That(packets, Has.Length.EqualTo(2));
+    for (var index = 0; index < packets.Length; ++index) {
+      var section = packets[index].Data.Span;
+      Assert.That(section.Length, Is.EqualTo(32 + 2 * size));
+      Assert.That(section[7], Is.EqualTo(format));
+      Assert.That(section[30], Is.EqualTo(19));
+      Assert.That(BinaryPrimitives.ReadUInt16BigEndian(section[24..]), Is.EqualTo(2));
+      Assert.That(BinaryPrimitives.ReadUInt16BigEndian(section[26..]), Is.EqualTo(index));
+      Assert.That(BinaryPrimitives.ReadUInt16BigEndian(section[28..]), Is.EqualTo(2));
+      Assert.That(BinaryPrimitives.ReadInt16BigEndian(section[32..]), Is.EqualTo(-16384));
+      Assert.That(BinaryPrimitives.ReadInt16BigEndian(section[(32 + size)..]), Is.EqualTo(16384));
+      Assert.That(section[32 + status], Is.EqualTo(0x40));
+      Assert.That(section[32 + size + status], Is.EqualTo(0x80));
+      var color = section[(32 + size + status + 1)..].ToArray();
+      Assert.That(color, Is.EqualTo(format is 0 or 1 ? new byte[] { 0 } : new byte[] { 0, 0, 255 }));
+    }
+    Assert.That(output.AsSpan(output.Length - 32, 4).ToArray(), Is.EqualTo("ILDA"u8.ToArray()));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenDenseRaster_WhenPointBudgetIsExceeded_ThenEncodeAValidReducedFrame() {
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("ILDA"), Width = 256, Height = 256,
+    };
+    var pixels = new byte[256 * 256 * 3];
+    for (var i = 0; i < pixels.Length; i += 3)
+      pixels[i + ((i / 3) & 1)] = 255;
+    var encoder = VideoFormatRegistry.CreateEncoder(stream);
+    var image = new RawImage { Width = 256, Height = 256, Format = PixelFormat.Rgb24, PixelData = pixels };
+    Assert.That(encoder.TryEncode(image, 0, out var packet), Is.True);
+    var section = packet.Data.Span;
+    Assert.That(section[7], Is.EqualTo(5));
+    Assert.That(BinaryPrimitives.ReadUInt16BigEndian(section[24..]), Is.EqualTo(256));
+    Assert.That(section.Length, Is.EqualTo(32 + 256 * 8));
+  }
+
   [Test]
   [Category("Unit")]
   public void GivenRasterInput_WhenMuxerCreated_ThenRefuse() {

@@ -1,0 +1,23 @@
+FFmpeg LXF reference notice
+===========================
+
+The Leitch/Harris VR native stream format demuxer (LxfContainer) in this folder was converted from
+FFmpeg's LXF demuxer: the packet header search and checksum, the version 0 and 1 header layouts, the
+disk segment fields (duration, video parameters, time code type, disk parameters), the video format
+to codec table, the picture type key frame rule and the planar audio interpretation. The muxer
+(LxfWriter) has no FFmpeg counterpart; it writes the same header layout, version 1 only.
+
+FFmpeg source consulted:
+  libavformat/lxfdec.c
+  https://github.com/FFmpeg/FFmpeg
+
+Relevant FFmpeg copyright notices include:
+  Copyright (c) 2010 Tomas Härdin
+
+That FFmpeg file is licensed under the GNU Lesser General Public License, version 2.1 or later.
+The converted implementation in this package is distributed under this repository's LGPL-3.0-or-later
+license. No FFmpeg binary, native library or NuGet dependency is required at runtime.
+
+The AVC video format codes and the audio track mask were cross-checked against MediaInfoLib's
+Source/MediaInfo/Multiple/File_Lxf.cpp (BSD-2-Clause, Copyright (c) MediaArea.net SARL) and the
+vendor's LXF file format description; no MediaInfo code was taken.
