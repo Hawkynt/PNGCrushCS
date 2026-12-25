@@ -5637,6 +5637,13 @@ public sealed class EncoderOracleTests {
       return;
     }
 
+    if (container == "R3d") {
+      // R3D carries only REDCODE, which no encoder here produces; the muxer test writes JPEG 2000
+      // pictures and PCM, the RED ONE payloads, and has FFmpeg's r3d demuxer read them back.
+      Formats.R3d.R3dContainerTests.VerifyWriterWithFFmpeg();
+      return;
+    }
+
     if (container == "Amv") {
       // AMV carries exactly one AMV video and one AMV IMA ADPCM stream, which the generic
       // video-only trial cannot describe; the writer test encodes both and checks what FFmpeg decodes.
