@@ -119,6 +119,18 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
+  <!-- A synthetic RED1-shaped picture: four twelve-bit planes coded by opj_compress 2.5.4 with the RED
+       ONE camera's coding choices (irreversible 9/7, no MCT, CPRL, two layers, two tiles), and the
+       planes opj_decompress 2.5.4 returns for its bare codestream, little-endian (given the JP2 file,
+       opj_decompress applies a colour conversion for the sRGB colr box; FFmpeg 9.1's native
+       yuva444p16le planes agree with the codestream decode within one). Recipe in
+       Hawkynt.FileFormats.Video/Codecs/Redcode/SPEC.md. -->
+  <ItemGroup>
+    <None Include="Formats\R3d\Fixtures\*">
+      <Link>Fixtures\R3d\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Jpeg2000\Fixtures\grey-default.j2k">
       <Link>Fixtures\R3d\grey-default.j2k</Link>
