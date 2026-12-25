@@ -1,0 +1,23 @@
+FFmpeg IMF reference notice
+===========================
+
+The Interoperable Master Format composition reader (ImfContainer) in this folder was converted from
+FFmpeg's IMF demuxer and CPL parser: the CPL elements read and their defaults (entry point, source
+duration, repeat count, resource edit rate), the asset map resolution, the virtual track timeline
+with each resource's time offset, the choice of the track whose playback time is least, the clamp
+of a packet's duration at the end of a resource and the shortening of 24-bit PCM packets there.
+The package writer (ImfWriter) has no FFmpeg counterpart.
+
+FFmpeg source consulted:
+  libavformat/imf.h
+  libavformat/imf_cpl.c
+  libavformat/imfdec.c
+  https://github.com/FFmpeg/FFmpeg
+
+Relevant FFmpeg copyright notices include:
+  Copyright (c) Sandflow Consulting LLC
+
+Those FFmpeg files are licensed under the GNU Lesser General Public License, version 2.1 or later
+(dual-licensed there with a BSD-style license). The converted implementation in this package is
+distributed under this repository's LGPL-3.0-or-later license. No FFmpeg binary, native library or
+NuGet dependency is required at runtime.

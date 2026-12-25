@@ -73,7 +73,7 @@ internal static class NitroG2d {
   public static (int Start, int Length)? FindSection(byte[] file, string name) {
     var stored = Stored(name);
     var count = BinaryPrimitives.ReadUInt16LittleEndian(file.AsSpan(0x0E));
-    var old = BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(0x08)) + (long)count * SectionHeaderSize == file.Length;
+    var old = UsesLegacySectionLengths(file);
     long at = BinaryPrimitives.ReadUInt16LittleEndian(file.AsSpan(0x0C));
     for (var i = 0; i < count && at + SectionHeaderSize <= file.Length; ++i) {
       long length = BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan((int)at + 4));
@@ -91,31 +91,38 @@ internal static class NitroG2d {
     return null;
   }
 
+  public static bool UsesLegacySectionLengths(ReadOnlySpan<byte> file)
+    => BinaryPrimitives.ReadUInt32LittleEndian(file[0x08..])
+      + (long)BinaryPrimitives.ReadUInt16LittleEndian(file[0x0E..]) * SectionHeaderSize == file.Length;
+
   /// <summary>Finds a section the file cannot do without.</summary>
   public static (int Start, int Length) RequireSection(byte[] file, string name, int minimumLength)
     => FindSection(file, name) is { } section && section.Length >= minimumLength
       ? section
       : throw new InvalidDataException($"The {name} section is missing or shorter than {minimumLength} bytes.");
 
-  /// <summary>Assembles a file: the header, then each section with its header, each padded to four bytes.</summary>
-  public static byte[] Build(string magic, ushort version, IReadOnlyList<(string Name, byte[] Body)> sections) {
+  /// <summary>Assembles a file header and its sections, with optional four-byte padding and early-runtime lengths.</summary>
+  public static byte[] Build(string magic, ushort version, IReadOnlyList<(string Name, byte[] Body)> sections,
+    bool padSections = true, bool legacySectionLengths = false) {
     var size = HeaderSize;
     foreach (var (_, body) in sections)
-      size += SectionHeaderSize + (body.Length + 3 & ~3);
+      size = checked(size + SectionHeaderSize + (padSections ? (body.Length + 3 & ~3) : body.Length));
 
     var file = new byte[size];
     Stored(magic).CopyTo(file, 0);
     file[4] = 0xFF;
     file[5] = 0xFE;
     BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(6), version);
-    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(8), (uint)size);
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(8),
+      (uint)(legacySectionLengths ? size - sections.Count * SectionHeaderSize : size));
     BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(0x0C), HeaderSize);
     BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(0x0E), (ushort)sections.Count);
     var at = HeaderSize;
     foreach (var (name, body) in sections) {
-      var padded = body.Length + 3 & ~3;
+      var padded = padSections ? (body.Length + 3 & ~3) : body.Length;
       Stored(name).CopyTo(file, at);
-      BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(at + 4), (uint)(padded + SectionHeaderSize));
+      BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(at + 4),
+        (uint)(legacySectionLengths ? padded : padded + SectionHeaderSize));
       body.CopyTo(file, at + SectionHeaderSize);
       at += SectionHeaderSize + padded;
     }
