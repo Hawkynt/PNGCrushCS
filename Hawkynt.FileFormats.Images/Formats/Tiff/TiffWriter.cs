@@ -235,7 +235,7 @@ public static class TiffWriter {
   private static ushort _DeterminePhotometric(byte[]? colorMap, int samplesPerPixel) {
     if (colorMap != null)
       return TiffConstants.PhotometricPalette;
-    if (samplesPerPixel == 1)
+    if (samplesPerPixel <= 2)
       return TiffConstants.PhotometricMinIsBlack;
     return TiffConstants.PhotometricRgb;
   }

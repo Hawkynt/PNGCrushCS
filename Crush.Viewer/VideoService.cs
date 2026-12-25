@@ -365,6 +365,7 @@ internal static class VideoService {
     var effective = document.EffectiveFrameRate;
     var nativeSource = BethesdaVidVideoDecoder.Accepts(source);
     var cdgTarget = container == VideoFormat.Cdg && codec.EqualsIgnoringCase(FileFormat.Codecs.CdgVideoEncoder.Codec);
+    var siffRgbTarget = container == VideoFormat.Siff && codec.EqualsIgnoringCase(BeamVbVideoEncoder.Codec);
     var requested = reencodeCaimans22 ? source : new MediaStreamInfo {
       Index = cdgTarget ? 0 : source.Index,
       Kind = MediaStreamKind.Video,
@@ -372,7 +373,7 @@ internal static class VideoService {
       Handler = codec,
       Width = source.Width,
       Height = source.Height,
-      BitsPerPixel = retainMosaic && source.Codec == CodecTag.FromCharacters("LJ92")
+      BitsPerPixel = siffRgbTarget ? 16 : retainMosaic && source.Codec == CodecTag.FromCharacters("LJ92")
         ? source.BitsPerPixel : 0,
       // Encoders count pictures, so the export clock is one tick per picture wherever the source
       // clock is not already that: MotionCam's nanosecond clock and native VID delay ticks.
@@ -381,7 +382,7 @@ internal static class VideoService {
         : codec.EqualsIgnoringCase(FileFormat.Codecs.CdgVideoEncoder.Codec) && source.FrameRate.IsKnown
           ? new Rational(source.FrameRate.Denominator, source.FrameRate.Numerator)
         : unclocked ? new Rational(1, VideoDocument.DefaultFramesPerSecond) : source.TimeBase,
-      FrameRate = isMcraw ? rate : nativeSource ? effective
+      FrameRate = siffRgbTarget && effective.IsKnown ? effective : isMcraw ? rate : nativeSource ? effective
         : unclocked ? new Rational(VideoDocument.DefaultFramesPerSecond, 1) : source.FrameRate,
       DeclaredFrameCount = source.DeclaredFrameCount,
       Language = source.Language,
