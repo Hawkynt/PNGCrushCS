@@ -1,0 +1,24 @@
+The DigitalMicrograph reader takes the image data type codes (1 to 28, with their names) from
+EMAN2's dm4io.h (https://github.com/cryoem/eman2, libEM/io/dm4io.h), used under the BSD option of
+its joint BSD/GNU licence. Its notice, as it requires:
+
+ * Author: Steven Ludtke, 04/10/2003 (sludtke@bcm.edu)
+ * Copyright (c) 2000-2006 Baylor College of Medicine
+ *
+ * This software is issued under a joint BSD/GNU license. You may use the
+ * source code in this file under either license. However, note that the
+ * complete EMAN2 and SPARX software packages have some GPL dependencies,
+ * so you are responsible for compliance with the licenses of these packages
+ * if you opt to use BSD licensing. The warranty disclaimer below holds
+ * in either instance.
+ *
+ * This complete copyright notice must be included in any revised version of the
+ * source code. Additional authorship citations may be added, but existing
+ * author citations must be preserved.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+The tag file layout follows Chris Boothroyd's public description, "DM3 file format"
+(https://personal.ntu.edu.sg/cbb/info/dmformat/index.html). No code was taken from it.
