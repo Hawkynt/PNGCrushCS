@@ -4273,11 +4273,12 @@ evidence exists, no decoder, encoder, mapping, or Viewer support is claimed.
 ## Microcosm (Mczm)
 
 Issue [#1544](https://github.com/Hawkynt/PNGCrushCS/issues/1544). Decoded (all plane versions) and
-encoded (four 8-bit or 16-bit RGB(A) planes, three 16-bit RGB planes). The bitstream was recovered from
+encoded (every layout the vendor encoder writes: 1, 3 or 4 planes of 8 or 16 bits). The bitstream was recovered from
 Digital Anarchy's `MicrocosmDecode.qtx`/`MicrocosmEncode.qtx` 1.3 by static analysis and is written down
 in [`microcosm-codec-spec.md`](microcosm-codec-spec.md). The QuickTime components could not be run, so
-the only check is the one public sample, `Mczm.mov`: all 164 frames decode, and re-encoding frames
-0–152 reproduces their packets byte for byte.
+the checks are the one public sample, `Mczm.mov` (all 164 frames decode, and re-encoding frames
+0–152 reproduces their packets byte for byte), and the reference model's 68 vectors for the layouts
+the sample does not use.
 
 ## IgCodec (IGC1–IGC4)
 
