@@ -244,8 +244,14 @@ public sealed class TiffFile :
         format = PixelFormat.Gray8;
         break;
       case 1 when file.BitsPerSample == 16:
-        format = PixelFormat.Gray16;
-        break;
+        // The decoder hands sixteen-bit samples back little-endian whatever the file's order; Gray16 is big-endian.
+        return new() {
+          Width = file.Width,
+          Height = file.Height,
+          Format = PixelFormat.Gray16,
+          PixelData = _SwapSixteen(file.PixelData),
+          Metadata = file.Metadata,
+        };
       // Grey with an extra sample, which is how ImageMagick writes a grey picture that has alpha.
       case 2 when file.BitsPerSample == 8:
         format = PixelFormat.GrayAlpha16;
@@ -326,9 +332,7 @@ public sealed class TiffFile :
   public static TiffFile FromRawImage(RawImage image) {
     ArgumentNullException.ThrowIfNull(image);
 
-    image = image.EnsureAnyFormat(
-      PixelFormat.Rgb24, PixelFormat.Rgb48, PixelFormat.Gray16, PixelFormat.Gray8,
-      PixelFormat.Indexed8, PixelFormat.Indexed1);
+    image = _Storable(image);
 
     int samplesPerPixel;
     int bitsPerSample;
@@ -346,6 +350,16 @@ public sealed class TiffFile :
         bitsPerSample = 8;
         colorMode = TiffColorMode.Rgb;
         break;
+      case PixelFormat.Rgb48:
+        samplesPerPixel = 3;
+        bitsPerSample = 16;
+        colorMode = TiffColorMode.Rgb;
+        break;
+      case PixelFormat.Rgba64:
+        samplesPerPixel = 4;
+        bitsPerSample = 16;
+        colorMode = TiffColorMode.Rgb;
+        break;
       case PixelFormat.Gray8:
         samplesPerPixel = 1;
         bitsPerSample = 8;
@@ -353,6 +367,16 @@ public sealed class TiffFile :
         break;
       case PixelFormat.Gray16:
         samplesPerPixel = 1;
+        bitsPerSample = 16;
+        colorMode = TiffColorMode.Grayscale;
+        break;
+      case PixelFormat.GrayAlpha16:
+        samplesPerPixel = 2;
+        bitsPerSample = 8;
+        colorMode = TiffColorMode.Grayscale;
+        break;
+      case PixelFormat.GrayAlpha32:
+        samplesPerPixel = 2;
         bitsPerSample = 16;
         colorMode = TiffColorMode.Grayscale;
         break;
@@ -379,13 +403,50 @@ public sealed class TiffFile :
       // The read side has undone TIFF's row padding since the four-bit palette case was added; the
       // write side never put it back, so every bilevel picture whose width was not a multiple of
       // eight was written sheared — and read back sheared by anything, this reader included.
-      PixelData = bitsPerSample == 1
-        ? PackedRows.AddRowPadding(image.PixelData, image.Width, image.Height, 1)
-        : image.PixelData[..],
+      PixelData = bitsPerSample switch {
+        1 => PackedRows.AddRowPadding(image.PixelData, image.Width, image.Height, 1),
+        16 => _SwapSixteen(image.PixelData),
+        _ => image.PixelData[..],
+      },
       ColorMap = colorMap,
       ColorMode = colorMode,
       Metadata = image.Metadata,
     };
+  }
+
+  /// <summary>The picture in a layout TIFF stores as it is, its alpha kept.</summary>
+  /// <remarks>
+  /// Everything else used to become RGB: an RGBA picture lost its alpha on the way in, a grey one with
+  /// alpha became colour without it, and a deep RGB one was refused for want of a case. A palette with
+  /// transparent entries becomes RGBA, as TIFF palettes have no alpha.
+  /// </remarks>
+  private static RawImage _Storable(RawImage image) {
+    switch (image.Format) {
+      case PixelFormat.Rgb24 or PixelFormat.Rgba32 or PixelFormat.Rgb48 or PixelFormat.Rgba64
+        or PixelFormat.Gray8 or PixelFormat.Gray16 or PixelFormat.GrayAlpha16 or PixelFormat.GrayAlpha32:
+        return image;
+      case PixelFormat.Indexed8 or PixelFormat.Indexed1 when !_HasTransparentEntry(image):
+        return image;
+    }
+
+    var alpha = image.Format is PixelFormat.Bgra32 or PixelFormat.Argb32 or PixelFormat.GrayAlphaF16 or PixelFormat.RgbaF16
+                  or PixelFormat.GrayAlphaF32 or PixelFormat.RgbaF32
+                || _HasTransparentEntry(image);
+    return image.EnsureFormat(alpha ? PixelFormat.Rgba32 : PixelFormat.Rgb24);
+  }
+
+  private static bool _HasTransparentEntry(RawImage image)
+    => image.AlphaTable is { } table && table.AsSpan(0, Math.Min(table.Length, Math.Max(image.PaletteCount, 0))).IndexOfAnyExcept((byte)255) >= 0;
+
+  /// <summary>Swaps each sixteen-bit sample: <see cref="RawImage"/> holds them big-endian, <see cref="PixelData"/> as the file does, little-endian.</summary>
+  private static byte[] _SwapSixteen(byte[] data) {
+    var swapped = new byte[data.Length & ~1];
+    for (var i = 0; i + 1 < data.Length; i += 2) {
+      swapped[i] = data[i + 1];
+      swapped[i + 1] = data[i];
+    }
+
+    return swapped;
   }
 
   /// <summary>Hands a stored colour map on as the RGB triplets everything either side of it holds.</summary>

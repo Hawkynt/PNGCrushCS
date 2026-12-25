@@ -477,6 +477,7 @@ internal static class FFmpegOracle {
 
       var drop = _IsAboutFFmpegsOwnVersion(line)
                  || _IsAnOlderProbePassMisreadingAFieldPair(line)
+                 || _IsAnOlderCavsDecoderRereadingItsSliceHeader(line)
                  || _IsWestwoodVqaReachingTheEndOfItsFile(line)
                  || _IsSmjpegReachingTheEndOfItsFile(line)
                  || _IsNcReachingTheEndOfItsFile(line)
@@ -527,6 +528,29 @@ internal static class FFmpegOracle {
   /// therefore cannot turn a decode that did not happen into a pass — only one that did happen and was
   /// grumbled about.
   /// </remarks>
+  /// <summary>
+  /// <c>[cavs @ …] weighted prediction not yet supported</c>, which FFmpeg 9.1 prints after it has
+  /// decoded an intra picture of Chinese AVS video.
+  /// </summary>
+  /// <remarks>
+  /// FFmpeg 9.1's <c>cavs_decode_frame</c> goes on scanning a packet's start codes once
+  /// <c>decode_pic</c> has decoded the picture in it, meets the slice start code that picture began
+  /// with a second time, and hands it to <c>decode_slice_header</c> again — by then with the picture
+  /// released, so its type no longer reads as intra and the first bit of the slice's macroblock data
+  /// is taken for <c>slice_weighting_flag</c>. Every intra picture whose data opens with a one bit
+  /// draws the line; the decode it follows is finished and untouched. Measured: FFmpeg 9.1 prints it
+  /// for the FATE suite's <c>cavs/bunny.mp4</c>, written by a broadcast encoder, as it does for the
+  /// streams this package writes, and its pictures are byte-identical to those of FFmpeg master,
+  /// whose frame loop no longer re-reads the header and which says nothing.
+  /// <para/>
+  /// <b>What it cannot hide.</b> A stream that really uses weighted prediction draws the same line, so
+  /// the line is tolerated only beside pictures: FFmpeg 9.1 does not apply the weights, the pictures it
+  /// hands back then differ from the ones expected, and a comparison of samples fails without it.
+  /// </remarks>
+  private static bool _IsAnOlderCavsDecoderRereadingItsSliceHeader(string line)
+    => line.StartsWith("[cavs @ ", StringComparison.Ordinal)
+       && line.EndsWith("weighted prediction not yet supported", StringComparison.Ordinal);
+
   private static bool _IsAnOlderProbePassMisreadingAFieldPair(string line)
     => line.StartsWith("[mjpeg @ ", StringComparison.Ordinal)
        && line.EndsWith("No JPEG data found in image", StringComparison.Ordinal);

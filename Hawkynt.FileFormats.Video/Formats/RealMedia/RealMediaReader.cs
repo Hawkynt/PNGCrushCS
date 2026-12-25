@@ -103,9 +103,9 @@ public static class RealMediaReader {
     if (data.Length < RealMediaChunkScanner.PREFIX + _FILE_HEADER_BODY)
       throw new InvalidDataException("Data is too small to be a valid RealMedia file.");
 
-    if (RealMediaChunkScanner.NameAt(data, 0) != RealMediaChunkScanner.FILE_HEADER)
+    if (!RealMediaChunkScanner.IsFileHeader(RealMediaChunkScanner.NameAt(data, 0)))
       throw new InvalidDataException(
-        "This file does not begin with the four characters '.RMF', which every RealMedia file opens with.");
+        "This file does not begin with the four characters '.RMF' (or '.RMP' for RealMedia HD), which every RealMedia file opens with.");
 
     var file = new ReadOnlyMemory<byte>(data);
     var span = file.Span;
@@ -125,19 +125,20 @@ public static class RealMediaReader {
 
       switch (chunk.Name) {
         case RealMediaChunkScanner.PROPERTIES:
-          if (chunk.Version == 0 && available >= 40)
+          // Version 2 widens the index offset to 64 bits, which sits after the duration.
+          if (chunk.Version is 0 or 2 && available >= 40)
             durationMilliseconds = BinaryPrimitives.ReadUInt32BigEndian(span[(chunk.BodyOffset + 20)..]);
 
           break;
 
         case RealMediaChunkScanner.MEDIA_PROPERTIES:
-          if (chunk.Version == 0)
+          if (chunk.Version is 0 or 2)
             _ReadMediaProperties(file, chunk.BodyOffset, chunk.BodyOffset + available, drafts, texts, ref created, ref generatedBy);
 
           break;
 
         case RealMediaChunkScanner.CONTENT:
-          if (chunk.Version == 0)
+          if (chunk.Version is 0 or 2)
             _ReadContent(span, chunk.BodyOffset, chunk.BodyOffset + available, ref title, ref author, ref copyright, ref comment);
 
           break;
@@ -146,8 +147,14 @@ public static class RealMediaReader {
           // The first data chunk only. A file may chain a second one, and its offset is stated in the
           // first; every file measured here states zero, and a reader that followed the chain without
           // one to follow would be reading a field nobody wrote.
-          if (chunk.Version == 0 && dataStart < 0 && available >= RealMediaPacketReader.DATA_PREFIX) {
-            dataStart = chunk.BodyOffset + RealMediaPacketReader.DATA_PREFIX;
+          // Version 2, which RealMedia HD files write, puts twelve more bytes between the packet
+          // count and the next chunk's offset; FFmpeg's demuxer steps over them unread, and so does
+          // this one.
+          var prefix = chunk.Version == 2
+            ? RealMediaPacketReader.DATA_PREFIX + RealMediaPacketReader.DATA_PREFIX_VERSION_2_EXTRA
+            : RealMediaPacketReader.DATA_PREFIX;
+          if (chunk.Version is 0 or 2 && dataStart < 0 && available >= prefix) {
+            dataStart = chunk.BodyOffset + prefix;
             dataEnd = chunk.Offset + chunk.Length;
           }
 
