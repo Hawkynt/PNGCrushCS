@@ -39,7 +39,15 @@ internal static class TiffImageDecoder {
 
   /// <summary>Decodes the picture a directory describes.</summary>
   /// <exception cref="InvalidDataException">The directory is incomplete, states more than the file holds, or uses a coding this does not read.</exception>
-  public static Picture Decode(byte[] data, TiffDirectory directory) {
+  public static Picture Decode(byte[] data, TiffDirectory directory) => Decode(data, directory, null);
+
+  /// <summary>Decodes a rectangle of the picture a directory describes, reading only the strips or tiles it touches.</summary>
+  /// <param name="data">The whole file.</param>
+  /// <param name="directory">The directory to decode.</param>
+  /// <param name="region">The rectangle to decode, in the directory's own pixels; <c>null</c> for all of it. It must lie inside the picture.</param>
+  /// <exception cref="InvalidDataException">The directory is incomplete, states more than the file holds, or uses a coding this does not read.</exception>
+  /// <exception cref="ArgumentOutOfRangeException">The region does not lie inside the picture, or does not start on a byte for pixels narrower than one.</exception>
+  internal static Picture Decode(byte[] data, TiffDirectory directory, (int X, int Y, int Width, int Height)? region) {
     var width = directory.Get(TiffConstants.TagImageWidth, 0);
     var height = directory.Get(TiffConstants.TagImageLength, 0);
     if (!directory.Has(TiffConstants.TagImageWidth) || !directory.Has(TiffConstants.TagImageLength))
@@ -78,6 +86,9 @@ internal static class TiffImageDecoder {
 
     var w = (int)width;
     var h = (int)height;
+    var (rx, ry, ow, oh) = region ?? (0, 0, w, h);
+    if (rx < 0 || ry < 0 || ow <= 0 || oh <= 0 || rx > w - ow || ry > h - oh)
+      throw new ArgumentOutOfRangeException(nameof(region), $"The region {rx},{ry} {ow} x {oh} does not lie inside the {w} x {h} picture.");
     var separate = planar == 2 && samplesPerPixel > 1;
     var planes = separate ? samplesPerPixel : 1;
     var chunkSamples = separate ? 1 : samplesPerPixel;
@@ -115,22 +126,31 @@ internal static class TiffImageDecoder {
     if (offsets == null || offsets.Length == 0)
       throw new InvalidDataException("This TIFF has no strip or tile offsets.");
 
-    var rowBytes = ((long)w * samplesPerPixel * bitsPerSample + 7) / 8;
-    var planeRowBytes = ((long)w * bitsPerSample + 7) / 8;
-    var pixels = new byte[rowBytes * h];
+    if (region != null && (long)rx * samplesPerPixel * bitsPerSample % 8 != 0)
+      throw new ArgumentOutOfRangeException(nameof(region), "A region of pixels narrower than a byte must start on a byte.");
+
+    var rowBytes = ((long)ow * samplesPerPixel * bitsPerSample + 7) / 8;
+    var planeRowBytes = ((long)ow * bitsPerSample + 7) / 8;
+    var pixels = new byte[rowBytes * oh];
     var planeBuffers = separate ? new byte[planes][] : null;
     if (planeBuffers != null)
       for (var p = 0; p < planes; ++p)
-        planeBuffers[p] = new byte[planeRowBytes * h];
+        planeBuffers[p] = new byte[planeRowBytes * oh];
 
     var across = (w + chunkWidth - 1) / chunkWidth;
     var down = (h + chunkHeight - 1) / chunkHeight;
     var chunkRowBytes = ((long)chunkWidth * chunkSamples * bitsPerSample + 7) / 8;
     var jpegTables = compression == CompressionJpeg ? directory.GetBytes(TagJpegTables) : null;
 
+    // Only the strips or tiles the region touches are read.
+    var firstDown = ry / chunkHeight;
+    var lastDown = Math.Min(down - 1, (ry + oh - 1) / chunkHeight);
+    var firstAcross = rx / chunkWidth;
+    var lastAcross = Math.Min(across - 1, (rx + ow - 1) / chunkWidth);
+
     for (var plane = 0; plane < planes; ++plane)
-    for (var cy = 0; cy < down; ++cy)
-    for (var cx = 0; cx < across; ++cx) {
+    for (var cy = firstDown; cy <= lastDown; ++cy)
+    for (var cx = firstAcross; cx <= lastAcross; ++cx) {
       var index = (plane * down + cy) * across + cx;
       if (index >= offsets.Length)
         throw new InvalidDataException($"This TIFF has {offsets.Length} strips or tiles where it needs {planes * down * across}.");
@@ -176,12 +196,18 @@ internal static class TiffImageDecoder {
       var target = separate ? planeBuffers![plane] : pixels;
       var targetRowBytes = separate ? planeRowBytes : rowBytes;
       var bitsPerPixel = chunkSamples * bitsPerSample;
-      _Place(chunk, (int)chunkRowBytes, target, (int)targetRowBytes, cx * chunkWidth, top,
-        Math.Min(chunkWidth, w - cx * chunkWidth), Math.Min(rows, h - top), bitsPerPixel);
+      // The part of the chunk inside both the picture and the region.
+      var left = Math.Max(cx * chunkWidth, rx);
+      var right = Math.Min(Math.Min(cx * chunkWidth + chunkWidth, w), rx + ow);
+      var upper = Math.Max(top, ry);
+      var lower = Math.Min(Math.Min(top + rows, h), ry + oh);
+      if (right > left && lower > upper)
+        _Place(chunk, (int)chunkRowBytes, left - cx * chunkWidth, upper - top, target, (int)targetRowBytes, left - rx, upper - ry,
+          right - left, lower - upper, bitsPerPixel);
     }
 
     if (planeBuffers != null)
-      _Interleave(planeBuffers, pixels, w, h, bitsPerSample);
+      _Interleave(planeBuffers, pixels, ow, oh, bitsPerSample);
 
     byte[]? colorMap = null;
     if (photometric == TiffConstants.PhotometricPalette && directory.GetAll(TiffConstants.TagColorMap) is { } map
@@ -209,7 +235,7 @@ internal static class TiffImageDecoder {
         photometric = TiffConstants.PhotometricMinIsBlack;
     }
 
-    return new(w, h, samplesPerPixel, bitsPerSample, ycbcr ? TiffConstants.PhotometricRgb : photometric, colorMap,
+    return new(ow, oh, samplesPerPixel, bitsPerSample, ycbcr ? TiffConstants.PhotometricRgb : photometric, colorMap,
       pixels, (int)directory.Get(TagInkSet, 1), sampleFormat);
   }
 
@@ -470,21 +496,25 @@ internal static class TiffImageDecoder {
   private static byte _Clamp(double value) => (byte)Math.Min(Math.Max(Math.Round(value), 0), 255);
 
   /// <summary>Copies a decoded strip or tile into the picture, bit-exact for samples narrower than a byte.</summary>
-  private static void _Place(byte[] chunk, int chunkRowBytes, byte[] target, int targetRowBytes, int left, int top, int columns, int rows, int bitsPerPixel) {
+  private static void _Place(byte[] chunk, int chunkRowBytes, int sourceLeft, int sourceTop, byte[] target, int targetRowBytes,
+    int left, int top, int columns, int rows, int bitsPerPixel) {
     for (var r = 0; r < rows; ++r) {
-      var source = r * chunkRowBytes;
+      var source = (sourceTop + r) * chunkRowBytes;
       var destination = (top + r) * targetRowBytes;
       if (source >= chunk.Length)
         return;
 
       if (bitsPerPixel % 8 == 0) {
-        var bytes = Math.Min(columns * bitsPerPixel / 8, chunk.Length - source);
-        chunk.AsSpan(source, bytes).CopyTo(target.AsSpan(destination + left * bitsPerPixel / 8));
+        var from = source + sourceLeft * bitsPerPixel / 8;
+        if (from >= chunk.Length)
+          return;
+        var bytes = Math.Min(columns * bitsPerPixel / 8, chunk.Length - from);
+        chunk.AsSpan(from, bytes).CopyTo(target.AsSpan(destination + left * bitsPerPixel / 8));
         continue;
       }
 
       var bits = columns * bitsPerPixel;
-      var fromBit = (long)source * 8;
+      var fromBit = (long)source * 8 + (long)sourceLeft * bitsPerPixel;
       var toBit = (long)destination * 8 + (long)left * bitsPerPixel;
       for (var i = 0; i < bits; ++i) {
         var s = fromBit + i;
