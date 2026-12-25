@@ -109,6 +109,21 @@ public sealed class Nitro2DTests {
     });
   }
 
+  [TestCase(5, 4)]
+  [TestCase(0x11, 0)]
+  [TestCase(0x111, 1)]
+  [TestCase(0x10110, 1)]
+  [Category("Unit")]
+  public void Lz11_Compress_UsesAllReferenceForms(int length, int prefix) {
+    var data = Enumerable.Range(0, length + 2).Select(i => (byte)(i & 1)).ToArray();
+    var packed = Lz.Compress11(data);
+    Assert.Multiple(() => {
+      Assert.That(packed[4], Is.EqualTo(0x20));
+      Assert.That(packed[7] >> 4, Is.EqualTo(prefix));
+      Assert.That(Lz.Decompress(packed, NitroG2d.MaxUnpackedSize), Is.EqualTo(data));
+    });
+  }
+
   [Test]
   [Category("Unit")]
   public void Lz_HugeClaim_IsRefusedBeforeAllocating() {
@@ -508,6 +523,126 @@ public sealed class Nitro2DTests {
     var before = GC.GetAllocatedBytesForCurrentThread();
     Assert.Throws<InvalidDataException>(() => NcerReader.FromSpan(bytes));
     Assert.That(GC.GetAllocatedBytesForCurrentThread() - before, Is.LessThan(1 << 20));
+  }
+
+  [TestCase(0)]
+  [TestCase(1)]
+  [TestCase(2)]
+  [TestCase(3)]
+  [TestCase(4)]
+  [Category("Unit")]
+  public void Ncer_WritesNitrogfxCellBankWithOptionalRecords(int mapping) {
+    // nitrogfx c0da0555, JSON -> NCER. The five vectors differ only in the mapping word.
+    var reference = Convert.FromHexString(
+      "5245434EFFFE0001B9000000100003004B4245438400000002000100180000000200000044000000000000005C000000" +
+      "0100110D0000000020001800E8FFF0FF0100070A060000002700450007000500F074E8911F38058B07E64964" +
+      "600300000800000001020000400100000010000060030000544143552000000002000100080000001000000014000000" +
+      "78563412573E00004C42414C19000000000000000500000069646C650072756E00545845550C00000000000000");
+    reference[32] = (byte)mapping;
+    var file = new NcerFile {
+      MappingMode = mapping,
+      BankAttributes = 1,
+      Cells = [
+        new([new(0x74F0, 0x91E8, 0x381F)], 0x0D11, (32, 24, -24, -16), 0),
+        new([new(0x8B05, 0xE607, 0x6449)], 0x0A07, (39, 69, 7, 5), 0),
+      ],
+      VramTransfer = new(864, [new(513, 320), new(4096, 864)]),
+      UserAttributes = [[0x12345678], [0x3E57]],
+      Labels = ["idle", "run"],
+      UserExtension = new byte[4],
+    };
+
+    var fromOracle = NcerReader.FromSpan(reference);
+    Assert.Multiple(() => {
+      Assert.That(NcerWriter.ToBytes(file), Is.EqualTo(reference));
+      Assert.That(NcerWriter.ToBytes(fromOracle), Is.EqualTo(reference));
+      Assert.That(fromOracle.VramTransfer?.Entries[0], Is.EqualTo(new NcerVramTransferEntry(513, 320)));
+      Assert.That(fromOracle.UserAttributes?[0][0], Is.EqualTo(0x12345678u));
+      Assert.That(fromOracle.Labels, Is.EqualTo(new[] { "idle", "run" }));
+    });
+  }
+
+  [TestCase(false)]
+  [TestCase(true)]
+  [Category("Unit")]
+  public void Ncer_PreservesPaddedAndUnpaddedCellBanks(bool padded) {
+    var reference = Convert.FromHexString(padded
+      ? "5245434EFFFE000140000000100001004B424543300000000100000018000000020000000000000000000000000000000100110D00000000F074E8911F380000"
+      : "5245434EFFFE00013E000000100001004B4245432E0000000100000018000000020000000000000000000000000000000100110D00000000F074E8911F38");
+    Assert.That(NcerWriter.ToBytes(NcerReader.FromSpan(reference)), Is.EqualTo(reference));
+  }
+
+  [TestCase(NcerCompression.None)]
+  [TestCase(NcerCompression.Lz10)]
+  [TestCase(NcerCompression.Lz11)]
+  [Category("Unit")]
+  public void Ncer_PreservesVersionLegacyLengthsAndEmptyLabel(NcerCompression compression) {
+    var file = new NcerFile {
+      Version = 0x0001,
+      LegacySectionLengths = true,
+      Compression = compression,
+      Cells = [new([new(0, 0, 0)], 0, null, 0), new([new(0, 0, 0)], 0, null, 0)],
+      Labels = ["", "b"],
+      UserAttributes = [[10, 20], [30, 40]],
+    };
+    var bytes = NcerWriter.ToBytes(file);
+    var unpacked = compression == NcerCompression.None ? bytes : Lz.Decompress(bytes, NitroG2d.MaxUnpackedSize);
+    var reopened = NcerReader.FromSpan(bytes);
+    Assert.Multiple(() => {
+      Assert.That(BinaryPrimitives.ReadUInt32LittleEndian(unpacked.AsSpan(8)), Is.EqualTo((uint)(unpacked.Length - 16)));
+      Assert.That(reopened.Version, Is.EqualTo(0x0001));
+      Assert.That(reopened.LegacySectionLengths, Is.True);
+      Assert.That(reopened.Labels, Is.EqualTo(file.Labels));
+      Assert.That(reopened.UserAttributes?[1], Is.EqualTo(new uint[] { 30, 40 }));
+      Assert.That(reopened.Compression, Is.EqualTo(compression));
+      Assert.That(NcerWriter.ToBytes(reopened), Is.EqualTo(bytes));
+    });
+  }
+
+  [TestCase(19, 65, 4, false)]
+  [TestCase(19, 65, 4, true)]
+  [TestCase(504, 248, 8, false)]
+  [Category("Unit")]
+  public void Ncer_RegistryWritesCellWithCharacterAndPaletteCompanions(int width, int height, int depth, bool compressed) {
+    var directory = Directory.CreateTempSubdirectory("ncer");
+    try {
+      var rgba = new byte[width * height * 4];
+      var paddedWidth = width + 7 & ~7;
+      var paddedHeight = height + 7 & ~7;
+      var expected = new byte[paddedWidth * paddedHeight * 4];
+      for (var y = 0; y < height; ++y)
+      for (var x = 0; x < width; ++x) {
+        var (red, green, blue) = NitroG2d.ToRgb((ushort)((x + y * 3) % (depth == 4 ? 12 : 32) | 0x7C00));
+        var offset = (y * width + x) * 4;
+        var alpha = (x + y) % 7 == 0 ? (byte)127 : (byte)255;
+        rgba[offset] = red;
+        rgba[offset + 1] = green;
+        rgba[offset + 2] = blue;
+        rgba[offset + 3] = alpha;
+        if (alpha >= 128)
+          rgba.AsSpan(offset, 4).CopyTo(expected.AsSpan((y * paddedWidth + x) * 4));
+      }
+
+      var image = new RawImage { Width = width, Height = height, Format = PixelFormat.Rgba32, PixelData = rgba };
+      var target = new FileInfo(Path.Combine(directory.FullName, compressed ? "sprite.NCER.lz" : "sprite.ncer"));
+      Assert.That(FormatRegistry.Write(image, ImageFormat.Ncer, target), Is.True);
+      var file = NcerReader.FromFile(target);
+      var decoded = FormatRegistry.Read(target)!;
+      Assert.Multiple(() => {
+        Assert.That(file.Compression, Is.EqualTo(compressed ? NcerCompression.Lz10 : NcerCompression.None));
+        Assert.That(FormatRegistry.DetectFromFile(target), Is.EqualTo(ImageFormat.Ncer));
+        Assert.That(File.Exists(Path.Combine(directory.FullName, "sprite.ncgr")), Is.True);
+        Assert.That(File.Exists(Path.Combine(directory.FullName, "sprite.nclr")), Is.True);
+        Assert.That(file.Cells, Has.Count.EqualTo(1));
+        Assert.That(file.Cells[0].Objs.Count, Is.InRange(1, 128));
+        Assert.That(file.Character?.BitDepth, Is.EqualTo(depth));
+        Assert.That(file.Palette?.BitDepth, Is.EqualTo(depth));
+        Assert.That((decoded.Width, decoded.Height), Is.EqualTo((paddedWidth, paddedHeight)));
+        Assert.That(decoded.PixelData, Is.EqualTo(expected));
+      });
+    } finally {
+      directory.Delete(true);
+    }
   }
 
   // ---- registry

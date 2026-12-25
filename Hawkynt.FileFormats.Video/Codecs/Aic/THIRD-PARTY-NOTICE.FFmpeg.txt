@@ -1,0 +1,19 @@
+The Apple Intermediate Codec decoder in this directory, and the tables its encoder shares, are
+converted from FFmpeg (https://github.com/FFmpeg/FFmpeg):
+
+  libavcodec/aic.c          the frame header, slicing, band decoding with unary and exp-Golomb codes,
+                            coefficient recombination, dequantisation, the quantiser matrix and the
+                            four scan tables
+  libavcodec/simple_idct.c  the inverse transform, carried here by DvInverseDct
+
+  Copyright (C) 2013 Konstantin Shishkov (aic.c)
+  and the FFmpeg developers named in the files above.
+
+FFmpeg distributes those sources under the GNU Lesser General Public License, version 2.1 or (at your
+option) any later version. This work is distributed under the GNU Lesser General Public License
+version 3 or later, which the "or later" clause permits; the licence text is in LICENSE at the root of
+this repository.
+
+The algorithms are carried across into managed C#, not vendored. The tables are reproduced exactly
+because they are fixed codec data required for interoperability. FFmpeg has no AIC encoder; the
+encoder's forward transform, quantisation, code selection and bitstream assembly are this package's own.

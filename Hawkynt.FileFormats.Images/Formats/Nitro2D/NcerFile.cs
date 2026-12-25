@@ -43,6 +43,15 @@ public readonly record struct NcerObj(ushort Attribute0, ushort Attribute1, usho
 
   /// <summary>The size in pixels, or (0, 0) for the prohibited shape 3.</summary>
   public (int Width, int Height) Size => this.Shape == 3 ? (0, 0) : _SIZES[this.Shape, this.Attribute1 >> 14];
+
+  internal static (int Shape, int Size)? FindShape(int width, int height) {
+    for (var shape = 0; shape < _SIZES.GetLength(0); ++shape)
+    for (var size = 0; size < _SIZES.GetLength(1); ++size)
+      if (_SIZES[shape, size] == (width, height))
+        return (shape, size);
+
+    return null;
+  }
 }
 
 /// <summary>One cell: the OBJs it is put together from, in OAM order (the first drawn on top).</summary>
@@ -52,16 +61,30 @@ public readonly record struct NcerObj(ushort Attribute0, ushort Attribute1, usho
 /// <param name="CharacterBase">The character offset a VRAM-transfer bank adds to every character name, in boundary units.</param>
 public sealed record NcerCell(IReadOnlyList<NcerObj> Objs, ushort Attributes, (short MaxX, short MaxY, short MinX, short MinY)? Bounds, int CharacterBase);
 
+/// <summary>A cell's transfer source byte offset and byte count in its character graphics.</summary>
+public readonly record struct NcerVramTransferEntry(uint SourceOffset, uint Size);
+
+/// <summary>A VRAM transfer bank's maximum transfer size in bytes and one entry per cell.</summary>
+public sealed record NcerVramTransfer(uint MaximumSize, IReadOnlyList<NcerVramTransferEntry> Entries);
+
+/// <summary>The optional Nintendo LZ wrapper around an NCER file.</summary>
+public enum NcerCompression : byte {
+  None = 0,
+  Lz10 = 0x10,
+  Lz11 = 0x11,
+}
+
 /// <summary>A Nintendo DS NITRO-System cell bank (NCER): sprites put together from OBJs over an NCGR.</summary>
 /// <remarks>
 /// Each cell is one picture. Read by path, the <c>.ncgr</c> and <c>.nclr</c> of the same name are used;
 /// without characters each OBJ is drawn as an opaque grey rectangle. Affine OBJs are drawn with the
-/// identity matrix — the matrices live in the program, not the file. Read-only. See SPEC.md.
+/// identity matrix because the matrices live in the program. See SPEC.md.
 /// </remarks>
 [FormatMagicBytes([0x52, 0x45, 0x43, 0x4E, 0xFF, 0xFE])]
 [FormatMimeType("image/x-nintendo-ncer")]
 public sealed record NcerFile
-  : IImageFormatReader<NcerFile>, IImageToRawImage<NcerFile>, IMultiImageFileFormat<NcerFile> {
+  : IImageFormatReader<NcerFile>, IImageToRawImage<NcerFile>, IMultiImageFileFormat<NcerFile>,
+    IImageFromRawImage<NcerFile>, IImageFormatWriter<NcerFile> {
 
   /// <summary>The file magic as read: "NCER" (stored back to front).</summary>
   public const string Magic = "NCER";
@@ -71,9 +94,11 @@ public sealed record NcerFile
   static FormatCapability IImageFormatMetadata<NcerFile>.Capabilities => FormatCapability.MultiImage;
   static NcerFile IImageFormatReader<NcerFile>.FromSpan(ReadOnlySpan<byte> data) => NcerReader.FromSpan(data);
   static NcerFile IImageFormatReader<NcerFile>.FromFile(FileInfo file) => NcerReader.FromFile(file);
+  static byte[] IImageFormatWriter<NcerFile>.ToBytes(NcerFile file) => NcerWriter.ToBytes(file);
+  static void IImageFormatWriter<NcerFile>.WriteCompanions(NcerFile file, FileInfo target) => NcerWriter.WriteCompanions(file, target);
 
   static bool? IImageFormatMetadata<NcerFile>.MatchesSignature(ReadOnlySpan<byte> header)
-    => NitroG2d.HasMagic(header, Magic) ? true : null;
+    => NitroG2d.HasMagic(header, Magic) || NitroG2d.IsCompressed(header, Magic) ? true : null;
 
   public ushort Version { get; init; } = 0x0100;
 
@@ -89,6 +114,39 @@ public sealed record NcerFile
   /// <summary>The cell names from the LABL section, when there is one.</summary>
   public IReadOnlyList<string> Labels { get; init; } = [];
 
+  /// <summary>Whether to emit a LABL section even when it contains no names.</summary>
+  public bool HasLabelSection { get; init; }
+
+  /// <summary>The optional transfer table with the exact source offsets and sizes.</summary>
+  public NcerVramTransfer? VramTransfer { get; init; }
+
+  /// <summary>Use the all-ones null transfer offset found in some banks.</summary>
+  public bool UseNullTransferSentinel { get; init; }
+
+  /// <summary>The optional UCAT attribute table, with the same number of words for each cell.</summary>
+  public IReadOnlyList<IReadOnlyList<uint>>? UserAttributes { get; init; }
+
+  /// <summary>Opaque bytes addressed by the optional CEBK runtime string bank pointer.</summary>
+  public byte[]? RuntimeStringBank { get; init; }
+
+  /// <summary>Opaque CEBK extension data after the optional UCAT record.</summary>
+  public byte[]? UnknownCellExtension { get; init; }
+
+  /// <summary>An opaque UEXT section body, or <c>null</c> if the section is absent.</summary>
+  public byte[]? UserExtension { get; init; }
+
+  /// <summary>Whether section lengths exclude their headers, as in the early G2D runtime.</summary>
+  public bool LegacySectionLengths { get; init; }
+
+  /// <summary>Whether the cell bank section is padded to a multiple of four bytes.</summary>
+  public bool PadCellBank { get; init; } = true;
+
+  /// <summary>Whether the label section is padded to a multiple of four bytes.</summary>
+  public bool PadLabelSection { get; init; }
+
+  /// <summary>The compression wrapper around the complete NCER file.</summary>
+  public NcerCompression Compression { get; init; }
+
   /// <summary>The characters, from the <c>.ncgr</c> beside the file, or <c>null</c>.</summary>
   public NcgrFile? Character { get; init; }
 
@@ -99,6 +157,19 @@ public sealed record NcerFile
   public static int ImageCount(NcerFile file) => Math.Max(1, file.Cells.Count);
 
   public static RawImage ToRawImage(NcerFile file) => ToRawImage(file, 0);
+
+  /// <summary>Packs one picture into a cell and its character and palette companions.</summary>
+  public static NcerFile FromRawImage(RawImage image) => NcerRaster.CreateCellBank(image);
+
+  static NcerFile IImageFromRawImage<NcerFile>.FromRawImage(RawImage image, FileInfo target)
+    => FromRawImage(image) with { Compression = _IsWrappedPath(target) ? NcerCompression.Lz10 : NcerCompression.None };
+
+  internal static FileInfo CompanionTarget(FileInfo file)
+    => _IsWrappedPath(file) ? new(Path.ChangeExtension(file.FullName, null)) : file;
+
+  private static bool _IsWrappedPath(FileInfo file) => file.Name.EndsWith(".ncer.lz", StringComparison.OrdinalIgnoreCase);
+
+  internal static int CharacterBoundary(int mappingMode) => mappingMode == 4 ? 32 : 32 << mappingMode;
 
   /// <summary>Draws cell <paramref name="index"/> inside the rectangle its OBJs cover.</summary>
   public static RawImage ToRawImage(NcerFile file, int index) {
@@ -129,8 +200,11 @@ public sealed record NcerFile
     var height = maxY - minY;
     var rgba = new byte[width * height * 4];
     var character = file.Character;
-    var shift = file.MappingMode is >= 0 and < 4 ? file.MappingMode : 0;
+    var boundary = CharacterBoundary(file.MappingMode is >= 0 and <= 4 ? file.MappingMode : 0);
     var twoD = file.MappingMode == 4;
+    var characterBase = file.VramTransfer is { } transfer && index < transfer.Entries.Count
+      ? transfer.Entries[index].SourceOffset / boundary
+      : cell.CharacterBase;
 
     // The first OBJ is on top, so draw from the last.
     for (var o = cell.Objs.Count - 1; o >= 0; --o) {
@@ -158,7 +232,7 @@ public sealed record NcerFile
       }
 
       // As NitroPaint: the character name counts boundary units, the tiles count bit-depth units.
-      var name = (long)(obj.CharacterName + cell.CharacterBase) * ((twoD ? 32 : 32 << shift)) / (character.BitDepth * 8);
+      var name = (obj.CharacterName + characterBase) * boundary / (character.BitDepth * 8);
       var tilesWide = w / 8;
       for (var y = 0; y < h; ++y)
       for (var x = 0; x < w; ++x) {
@@ -172,7 +246,7 @@ public sealed record NcerFile
         } else
           tile = name + sx / 8 + sy / 8 * tilesWide;
 
-        if (tile >= character.TileCount)
+        if (tile < 0 || tile >= character.TileCount)
           continue;
 
         var value = character.Tiles[tile * 64 + (sy & 7) * 8 + (sx & 7)];
