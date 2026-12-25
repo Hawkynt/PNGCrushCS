@@ -4308,10 +4308,11 @@ was not. 0.x beta streams carry no version-1.0 format bytes and are refused.
 
 ## Alparysoft Lossless (ASLC)
 
-Issue [#1536](https://github.com/Hawkynt/PNGCrushCS/issues/1536). Decoded; the encoder writes the
-vendor's default real-time Huffman RGB24 mode. The bitstream was recovered from the vendor driver and is
-written down in [`Codecs/Aslc/SPEC.md`](Codecs/Aslc/SPEC.md), with what was checked against the vendor
-encoder and what was not (no comparison with the vendor decoder).
+Issue [#1536](https://github.com/Hawkynt/PNGCrushCS/issues/1536). Decoded and encoded in every source
+layout (RGB24, RGB32, RGB8, YUY2, UYVY, YVYU, YV12, I420), coder and option the codec defines; the encoder
+refuses only the two configurations the vendor decoder cannot reproduce. The bitstream was recovered from
+the vendor driver and is written down in [`Codecs/Aslc/SPEC.md`](Codecs/Aslc/SPEC.md), with what was checked
+against the vendor encoder and decoder (both run as black boxes) and what was not.
 
 ## Lightning Strike Video (LSVC, LSVM, LSVX)
 
