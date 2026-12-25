@@ -15,19 +15,20 @@ namespace FileFormat.Codecs.Tests;
 /// references through them, and the refusals.
 /// </summary>
 /// <remarks>
-/// The referenced video in these tests is Microsoft RLE, because it is lossless and the vendor's
-/// driver, run under Wine as a black-box oracle with Wine's own <c>msrle32</c> behind it, produced
-/// the captured BGR24 digest <see cref="_VendorDigest"/> for the very same files (see SPEC.md).
+/// The referenced video in these tests is Microsoft RLE, because it is lossless: every picture the
+/// references resolve to must equal its source picture. No test here has been checked against the
+/// vendor's driver; SPEC.md says why and what a vendor run would need.
 /// </remarks>
 [TestFixture]
 public sealed class GlccVideoCodecTests {
 
   /// <summary>
-  /// MD5 of the vendor's GLVCodec.dll 1.0.1.6 BGR24 output (bottom-up, rows padded to four bytes)
-  /// for the four pictures <see cref="_Clip"/> writes, captured under Wine 11 with the VCM decoder
-  /// path selected and the catalog pointing at the written media file.
+  /// MD5 of the four source pictures of <see cref="_Clip"/> laid out the way a VfW driver hands out
+  /// RGB24 (blue first, bottom row first, rows padded to four bytes). Computed from the source
+  /// pictures, not captured from the vendor's driver: it is the value a run of GLVCodec.dll on the
+  /// files <see cref="WriteTheVendorOracleInputs"/> writes has to print to agree with this decoder.
   /// </summary>
-  private const string _VendorDigest = "c56d8a752527c9050303af3f7b3e35e7";
+  private const string _SourceDigest = "c56d8a752527c9050303af3f7b3e35e7";
 
   private static readonly Guid _Media = new("6A1F5C2E-93B0-4D7A-8E21-0C5B7D9A1E34");
 
@@ -126,10 +127,10 @@ public sealed class GlccVideoCodecTests {
     }
   }
 
-  /// <summary>Our decode of the written clip, as top-down-flipped BGR24 the way the vendor's driver hands it out, matches the vendor's captured digest.</summary>
+  /// <summary>Our decode of the written clip, laid out as a VfW driver hands out RGB24, is the source pictures in that layout, whose digest is pinned for a vendor run.</summary>
   [Test]
-  [Category("Conformance")]
-  public void OurPicturesMatchTheVendorDriversCapturedOutput() {
+  [Category("Unit")]
+  public void OurPicturesInTheDriverLayoutAreTheSourcePictures() {
     var (stream, references, media) = _Clip();
     var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
     try {
@@ -138,13 +139,18 @@ public sealed class GlccVideoCodecTests {
       library.Add(_Media, path);
       var decoder = GlccVideoDecoder.Create(stream, library);
 
-      using var all = new MemoryStream();
+      using var ours = new MemoryStream();
       foreach (var reference in references) {
         Assert.That(decoder.TryDecode(reference, out var frame), Is.True);
-        all.Write(_VendorLayout(frame));
+        ours.Write(_VendorLayout(frame));
       }
 
-      Assert.That(Convert.ToHexStringLower(MD5.HashData(all.ToArray())), Is.EqualTo(_VendorDigest));
+      using var source = new MemoryStream();
+      foreach (var picture in _Indexed())
+        source.Write(_VendorLayout(picture));
+
+      Assert.That(ours.ToArray(), Is.EqualTo(source.ToArray()));
+      Assert.That(Convert.ToHexStringLower(MD5.HashData(source.ToArray())), Is.EqualTo(_SourceDigest));
     } finally {
       File.Delete(path);
     }
@@ -152,7 +158,9 @@ public sealed class GlccVideoCodecTests {
 
   /// <summary>
   /// Writes the clip, its media file, a catalog, a directory file and the stream format to
-  /// <c>GLCC_ORACLE_OUT</c>, for the vendor driver run that produced <see cref="_VendorDigest"/>.
+  /// <c>GLCC_ORACLE_OUT</c>, as input for a run of the vendor driver; such a run should print
+  /// <see cref="_SourceDigest"/>. The driver also needs its directory-file path and the VfW decoder
+  /// path selected in its registry key (SPEC.md), which this test does not set.
   /// <c>GLCC_ORACLE_WINDIR</c> is that directory as the Windows side sees it (for example <c>Z:\tmp\glcc</c>).
   /// </summary>
   [Test]
