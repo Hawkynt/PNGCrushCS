@@ -59,6 +59,10 @@
       <Link>TitleMakerFixtures\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <None Include="Formats\TealPaint\Fixtures\*.pdb">
+      <Link>TealPaintFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
     <None Include="Formats\Gtf\Fixtures\*.*">
       <Link>GtfFixtures\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

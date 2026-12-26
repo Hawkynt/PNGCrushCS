@@ -333,7 +333,6 @@ GPU/console texture containers, game sprites and engine assets. Tracked in [#517
 | Sprite Master (SPR + ARY) | Image | `.spr`, `.ary` | read + write | missing | low | [#868](https://github.com/Hawkynt/PNGCrushCS/issues/868) |
 | STOS memory banks and Picture Packer (Atari ST) | Image | `.mbk`, `.mbs`, `.pp1`, `.pp2`, `.pp3`, `.daj` | read + write | missing | low | [#869](https://github.com/Hawkynt/PNGCrushCS/issues/869) |
 | Tandyvision image (.vga) | Image | `.vga` | read + write | missing | low | [#870](https://github.com/Hawkynt/PNGCrushCS/issues/870) |
-| TealPaint (Palm OS) | Image | `.pdb` | read + write | missing | low | [#871](https://github.com/Hawkynt/PNGCrushCS/issues/871) |
 | TelePaint / Splash graphics (.ss, .st) | Image | `.ss`, `.st` | read + write | missing | low | [#872](https://github.com/Hawkynt/PNGCrushCS/issues/872) |
 | True Colour Sprites (Atari Falcon .trs) | Image | `.trs` | read + write | missing | low | [#875](https://github.com/Hawkynt/PNGCrushCS/issues/875) |
 | VEGX | Image | `.vegx` | read + write | missing | low | [#876](https://github.com/Hawkynt/PNGCrushCS/issues/876) |

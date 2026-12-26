@@ -903,6 +903,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | Synu | `.synu`, `.syn` | ✅ | ✅ | — | — | — | XnView |
 | Taac | `.vff`, `.taac`, `.suniff` | ✅ | ✅ | — | — | — | none |
 | TaquartInterlace | `.tip` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
+| TealPaint | `.pdb` | ✅ | ✅ | ✅ | ✅ | — | none |
 | TechnicolorDream | `.lum` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | TeliFax | `.mh` | ✅ | ✅ | — | — | — | none |
 | Tex0 | `.tex0`, `.brtex` | ✅ | ✅ | ✅ | — | — | none |
