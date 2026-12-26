@@ -40,15 +40,15 @@ where decoder and encoder names differ.
 | Highlander FMV Video | Infocom/Activision PMV |
 | Interspective animation | |
 
-## Demuxers without muxers (42)
+## Demuxers without muxers (39)
 
-The compiled registry on `cdc39bbd` with the Stargunner writer has 200 demuxers.
+The compiled registry on `f481a960` with the Origin FORM/FLIC writer has 200 demuxers.
 
-`AlienVirusAni`, `Arriraw`, `Avx`, `Braw`, `Cfast`, `Cfdf`, `Cfo`, `Clpi`, `CreativeCmv`,
+`AlienVirusAni`, `Avx`, `Braw`, `Cfast`, `Cfdf`, `Cfo`, `Clpi`, `CreativeCmv`,
 `Crm`, `Dhav`, `DkAnimation`, `Egg`, `Emblaze`, `Eva`, `Gng15`, `GngAni`, `Hvqm`,
 `Hxvs`, `Ifv`, `IkarionMvi`, `Imv`, `Ingenient`, `Iv8`, `Ksv`, `Kux`, `Lfd`,
 `Lmlm4`, `LuoDat`, `Lvf`, `MagicLanternDiff`, `MgsVp3`, `Mpls`, `MsnwcTcp`, `Mvr`, `Mxg`,
-`OriginFlic`, `R3d`, `Rt4`, `Sma`, `Ty`, `Vid1`.
+`Rt4`, `Sma`, `Ty`, `Vid1`.
 
 ## Writer oracle checks
 
@@ -103,6 +103,11 @@ The compiled registry on `cdc39bbd` with the Stargunner writer has 200 demuxers.
   decoder candidates. An original IMM4 encoder or DVR capture set is still
   needed to establish writer compatibility across modes. [GOM IMM4 driver](https://www.gomlab.com/en/codec-info?bitType=2&codecType=1&id=161&page=4),
   [binary archive](https://samples.ffmpeg.org/drivers32/newcodecpack/).
+- **Origin FORM/FLIC.** The muxer writes INTR and ENDG archives with native
+  AF11 or AF12 timing and named opaque resources. The complete-object writer
+  preserves embedded FLIC framing and alignment bytes. NihAV decodes fresh
+  AF11 animations from both form types with the expected pixels.
+  [Origin FORM/FLIC specification](../Hawkynt.FileFormats.Video/game-flic-variants.md).
 
 ## Existing registrations and missing formats
 

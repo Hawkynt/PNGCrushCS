@@ -46,7 +46,7 @@ public sealed class GameFlicVideoTests {
 
     var native = new FileInfo(Path.Combine(scratch.Directory.FullName, "native" + extension));
     var saved = VideoService.Convert(target, format, null, native, overwrite: false);
-    if (format == VideoFormat.Stargunner) {
+    if (format is VideoFormat.Stargunner or VideoFormat.OriginFlic) {
       Assert.That(saved.Succeeded, Is.True, saved.Message);
       var reopened = VideoService.Open(native);
       Assert.That(reopened, Is.Not.Null);

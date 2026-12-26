@@ -17,11 +17,27 @@ namespace FileFormat.OriginFlic;
 [FormatDetectionPriority(10)]
 public sealed class OriginFlicContainer : IVideoContainerReader<OriginFlicContainer> {
 
-  private sealed record _Object(MediaStreamInfo Stream, ReadOnlyMemory<byte> Payload, FliContainer? Flic);
+  internal const string METADATA_CONTAINER = "Origin FORM/FLIC";
+  internal const string METADATA_FORM = "form";
+  internal const string METADATA_NAME = "name";
+  internal static readonly CodecTag Intro = CodecTag.FromCharacters("INTR");
+  internal static readonly CodecTag Ending = CodecTag.FromCharacters("ENDG");
+  internal static readonly CodecTag Animation = CodecTag.FromCharacters("FLIC");
+
+  private sealed record _Object(MediaStreamInfo Stream, OriginFlicObject Archive, FliContainer? Flic);
 
   private readonly List<_Object> _objects;
 
-  private OriginFlicContainer(List<_Object> objects) => this._objects = objects;
+  private OriginFlicContainer(CodecTag formType, List<_Object> objects) {
+    this.FormType = formType;
+    this._objects = objects;
+  }
+
+  /// <summary>The archive's four-byte form type, INTR or ENDG.</summary>
+  public CodecTag FormType { get; }
+
+  /// <summary>The complete named objects in archive order, including their original bytes.</summary>
+  public IReadOnlyList<OriginFlicObject> Objects => this._objects.ConvertAll(static obj => obj.Archive);
 
   /// <summary>Extension of the game's intro and ending archives.</summary>
   public static string PrimaryExtension => ".dat";
@@ -79,10 +95,13 @@ public sealed class OriginFlicContainer : IVideoContainerReader<OriginFlicContai
       if (size < 8 || (ulong)size + (size & 1u) > (uint)(data.Length - position))
         throw new InvalidDataException($"Origin IFF object '{tag}' has a truncated payload, name or alignment byte.");
 
-      var name = Encoding.ASCII.GetString(data.Span.Slice(position, 8)).TrimEnd('\0');
+      var nameBytes = data.Slice(position, 8);
+      var name = Encoding.ASCII.GetString(nameBytes.Span).TrimEnd('\0');
       var payload = data.Slice(position + 8, (int)size - 8);
+      var pad = (size & 1u) == 0 ? (byte)0 : data.Span[position + (int)size];
+      var archive = new OriginFlicObject(tag, nameBytes, payload, pad);
       var index = objects.Count;
-      if (tag == CodecTag.FromCharacters("FLIC")) {
+      if (tag == Animation) {
         if (payload.Length < FliReader.HEADER_SIZE
             || BinaryPrimitives.ReadUInt16LittleEndian(payload.Span[4..]) is not (FliReader.MAGIC_FLI or FliReader.MAGIC_FLC))
           throw new InvalidDataException($"Origin FLIC object '{name}' does not contain a complete Autodesk FLI/FLC header.");
@@ -99,20 +118,20 @@ public sealed class OriginFlicContainer : IVideoContainerReader<OriginFlicContai
           TimeBase = stream.TimeBase,
           FrameRate = stream.FrameRate,
           DeclaredFrameCount = stream.DeclaredFrameCount,
-        }, payload, flic));
+        }, archive, flic));
       } else {
         objects.Add(new(new MediaStreamInfo {
           Index = index,
           Kind = MediaStreamKind.Data,
           Codec = tag,
           Name = name,
-        }, payload, null));
+        }, archive, null));
       }
 
       position += (int)size + (int)(size & 1u);
     }
 
-    return new(objects);
+    return new(new CodecTag(BinaryPrimitives.ReadUInt32LittleEndian(data.Span[8..])), objects);
   }
 
   /// <summary>Returns the named objects as separate streams in archive order.</summary>
@@ -139,7 +158,7 @@ public sealed class OriginFlicContainer : IVideoContainerReader<OriginFlicContai
 
   private static IEnumerable<CodedPacket> _Packets(_Object obj) {
     if (obj.Flic is not { } flic) {
-      yield return new(obj.Stream.Index, obj.Payload, IsKeyFrame: true);
+      yield return new(obj.Stream.Index, obj.Archive.Payload, IsKeyFrame: true);
       yield break;
     }
 
@@ -149,10 +168,20 @@ public sealed class OriginFlicContainer : IVideoContainerReader<OriginFlicContai
 
   /// <summary>Returns stream metadata for every named object.</summary>
   public static VideoMetadata Metadata(OriginFlicContainer container) {
-    var streams = Streams(container);
-    var metadata = new MediaStreamMetadata[streams.Count];
-    for (var i = 0; i < streams.Count; ++i)
-      metadata[i] = new(streams[i].Index, streams[i].Kind, streams[i].Codec);
-    return new() { Streams = metadata };
+    ArgumentNullException.ThrowIfNull(container);
+    var metadata = new MediaStreamMetadata[container._objects.Count];
+    var entries = new ContainerMetadataEntry[metadata.Length + 1];
+    var form = new byte[4];
+    BinaryPrimitives.WriteUInt32LittleEndian(form, container.FormType.Value);
+    entries[0] = new(METADATA_CONTAINER, METADATA_FORM, 0, form);
+
+    for (var i = 0; i < metadata.Length; ++i) {
+      var obj = container._objects[i];
+      var stream = obj.Stream;
+      metadata[i] = new(stream.Index, stream.Kind, stream.Codec, Name: stream.Name);
+      entries[i + 1] = new(METADATA_CONTAINER, METADATA_NAME, 0, obj.Archive.NameBytes, i);
+    }
+
+    return new() { Streams = metadata, ContainerEntries = entries };
   }
 }
