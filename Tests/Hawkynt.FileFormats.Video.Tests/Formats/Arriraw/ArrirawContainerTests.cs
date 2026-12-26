@@ -13,7 +13,7 @@ public sealed class ArrirawContainerTests {
   private static void Put(byte[] bytes, int offset, uint value)
     => BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(offset), value);
 
-  private static byte[] Frame(byte marker = 42) {
+  internal static byte[] Frame(byte marker = 42) {
     var bytes = new byte[4096 + 24 + 4];
     "ARRI"u8.CopyTo(bytes);
     new byte[] { 0x12, 0x34, 0x56, 0x78 }.CopyTo(bytes, 4);
@@ -44,7 +44,7 @@ public sealed class ArrirawContainerTests {
 
   // RDD 51 tables 4–6 and 8: four 4x1 Bayer planes, one zero-differential group per row.
   // The parity bytes are independently calculated from the seven masks in table 6.
-  private static byte[] HdeFrame() {
+  internal static byte[] HdeFrame() {
     byte[] hde = [
       0x48, 0x44, 0x45, 0x30, 1, 0x43, 0x58, 0x53, 0x30, 0, 4, 0, 1,
       0x47, 0, 0, 0, 4, 0, 0, 0, 1, 12,

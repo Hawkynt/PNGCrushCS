@@ -9,7 +9,7 @@ namespace FileFormat.DiabloCel;
 internal static class DiabloSpriteReader {
 
   /// <summary>The frames of every group, and whether the file had a group list.</summary>
-  public static (List<List<DiabloFrame>> Groups, bool Grouped)? Read(ReadOnlySpan<byte> data, bool cl2, bool validateOnly, out string? error) {
+  public static (List<List<DiabloFrame>> Groups, bool Grouped)? Read(ReadOnlySpan<byte> data, bool cl2, bool validateOnly, out string? error, IReadOnlyDictionary<int, DiabloLevelFrameType>? declared = null) {
     var tables = DiabloSpriteCodec.ParseTables(data, out var grouped, out error);
     if (tables == null)
       return null;
@@ -28,7 +28,7 @@ internal static class DiabloSpriteReader {
             needsTiles = true;
         }
 
-      level = needsTiles && !anyHeader;
+      level = (needsTiles || declared != null) && !anyHeader;
     }
 
     // Widths otherwise: a frame header gives one directly; else the smallest width every
@@ -40,7 +40,14 @@ internal static class DiabloSpriteReader {
       foreach (var span in table) {
         var frame = data[span.Start..span.End];
         if (level) {
-          bodies.Add(DiabloSpriteCodec.LevelTypeOf(frame) is { } tile ? (span.Start, span.End, 32, tile) : (span.Start, span.End, 32, null));
+          // A type the level's MIN file names wins over the guess from size and padding, when the frame has that type's size.
+          DiabloLevelFrameType? tile;
+          if (declared != null && declared.TryGetValue(bodies.Count, out var named) && (named == DiabloLevelFrameType.Transparent || frame.Length == DiabloSpriteCodec.LevelFrameSize(named)))
+            tile = named == DiabloLevelFrameType.Transparent ? null : named;
+          else
+            tile = DiabloSpriteCodec.LevelTypeOf(frame);
+
+          bodies.Add((span.Start, span.End, 32, tile));
           continue;
         }
 

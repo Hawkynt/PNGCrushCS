@@ -1,0 +1,14 @@
+SinarStiFile.cs converts the four-shot merge and the white-balance parse from LibRaw
+(https://www.libraw.org, https://github.com/LibRaw/LibRaw):
+
+  src/decoders/load_mfbacks.cpp     sinar_4shot_load_raw
+  src/metadata/tiff.cpp             parse_tiff_ifd, tags 50454/50455 ("Neutral r g b")
+
+Copyright 2019-2026 LibRaw LLC (info@libraw.org).
+LibRaw uses code from dcraw.c, copyright 1997-2018 by Dave Coffin; it does not
+use dcraw's restricted code.
+
+LibRaw offers the GNU Lesser General Public License version 2.1 or the
+Common Development and Distribution License (CDDL) version 1.0.
+This conversion takes the LGPL-2.1 option for use in this LGPL-3.0-or-later
+package.

@@ -1,0 +1,27 @@
+FFmpeg GXF reference notice
+===========================
+
+The General eXchange Format demuxer (GxfContainer) and muxer (GxfWriter) in this folder were
+converted from FFmpeg's GXF demuxer and muxer: the packet header check, the map packet's material
+and track sections and their tags, the media type to codec table, the frame rate table, the field
+time base, the audio first/last valid sample trimming and the MPEG picture coding test on the
+reading side; on the writing side the map, field locator table, UMF (material, track, media and
+MPEG/DV/time code descriptions) and media packet layouts, the 32768-sample audio packets, the
+packet interleaving order and the header rewrite at the end.
+
+FFmpeg source consulted:
+  libavformat/gxf.c
+  libavformat/gxf.h
+  libavformat/gxfenc.c
+  https://github.com/FFmpeg/FFmpeg
+
+Relevant FFmpeg copyright notices include:
+  Copyright (c) 2006 Reimar Doeffinger
+  Copyright (c) 2006 SmartJog S.A., Baptiste Coudurier
+
+Those FFmpeg files are licensed under the GNU Lesser General Public License, version 2.1 or later.
+The converted implementation in this package is distributed under this repository's LGPL-3.0-or-later
+license. No FFmpeg binary, native library or NuGet dependency is required at runtime.
+
+Field and packet layouts were checked against SMPTE ST 360:2009 (General Exchange Format), read
+from the public SMPTE document; no code comes from it.

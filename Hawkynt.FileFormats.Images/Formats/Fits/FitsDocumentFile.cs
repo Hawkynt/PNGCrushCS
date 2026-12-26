@@ -23,9 +23,35 @@ public sealed class FitsHdu {
   /// with heap/parameter payloads are retained losslessly but are not misrepresented as pictures.
   /// </summary>
   public bool IsImage
-    => ParameterCount == 0
+    => !this.IsCompressedImage
+       && ParameterCount == 0
        && GroupCount == 1
        && (IsPrimary || string.Equals(ExtensionType.Trim(), "IMAGE", StringComparison.OrdinalIgnoreCase));
+
+  /// <summary>Whether the HDU is a tile-compressed image (a BINTABLE with ZIMAGE = T, as fpack writes).</summary>
+  /// <remarks>The table is kept as it is, so writing the document keeps the compression; the image is decompressed when a plane is asked for.</remarks>
+  public bool IsCompressedImage
+    => FitsTileDecompressor.IsCompressedImage(Keywords, IsPrimary || string.Equals(ExtensionType.Trim(), "PRIMARY", StringComparison.OrdinalIgnoreCase));
+
+  private FitsHdu? _decompressed;
+
+  /// <summary>The image of a tile-compressed HDU as an IMAGE HDU; the HDU itself otherwise.</summary>
+  public FitsHdu Decompressed() {
+    if (!this.IsCompressedImage)
+      return this;
+    if (this._decompressed != null)
+      return this._decompressed;
+
+    var image = FitsTileDecompressor.Decompress(Keywords, Axes, ParameterCount, Data);
+    return this._decompressed = new FitsHdu {
+      IsPrimary = false,
+      ExtensionType = "IMAGE",
+      Axes = image.Axes,
+      Bitpix = image.Bitpix,
+      Keywords = image.Keywords,
+      Data = image.Data,
+    };
+  }
 }
 
 /// <summary>Full FITS document model retaining every HDU and exposing every 2D plane through the multi-image contract.</summary>
@@ -105,6 +131,8 @@ public sealed class FitsDocumentFile :
   }
 
   private static long _PlaneCount(FitsHdu hdu) {
+    if (hdu.IsCompressedImage)
+      return _CompressedPlaneCount(hdu);
     if (!hdu.IsImage || hdu.Axes.Length < 2 || hdu.Axes[0] < 1 || hdu.Axes[1] < 1)
       return 0;
 
@@ -119,7 +147,25 @@ public sealed class FitsDocumentFile :
     return result;
   }
 
+  /// <summary>The planes of a compressed image, counted from its Z keywords without decompressing it.</summary>
+  private static long _CompressedPlaneCount(FitsHdu hdu) {
+    long[] axes;
+    try {
+      var count = FitsKeywords.GetLong(hdu.Keywords, "ZNAXIS") ?? 0;
+      if (count is < 2 or > 999)
+        return 0;
+      axes = new long[count];
+      for (var d = 0; d < count; ++d)
+        axes[d] = FitsKeywords.GetLong(hdu.Keywords, $"ZNAXIS{d + 1}") ?? 0;
+    } catch (InvalidDataException) {
+      return 0;
+    }
+
+    return _PlaneCount(new FitsHdu { IsPrimary = false, ExtensionType = "IMAGE", Axes = axes });
+  }
+
   private static RawImage _DecodePlane(FitsHdu hdu, long planeIndex) {
+    hdu = hdu.Decompressed();
     var width = checked((int)hdu.Axes[0]);
     var height = checked((int)hdu.Axes[1]);
     var channels = hdu.Axes.Length >= 3 && hdu.Axes[2] is 3 or 4 ? checked((int)hdu.Axes[2]) : 1;

@@ -10,7 +10,7 @@ namespace FileFormat.Fits;
 public readonly record struct FitsFile : IImageFormatReader<FitsFile>, IImageToRawImage<FitsFile>, IImageFromRawImage<FitsFile>, IImageFormatWriter<FitsFile> {
 
   static string IImageFormatMetadata<FitsFile>.PrimaryExtension => ".fits";
-  static string[] IImageFormatMetadata<FitsFile>.FileExtensions => [".fits", ".fit", ".fts"];
+  static string[] IImageFormatMetadata<FitsFile>.FileExtensions => [".fits", ".fit", ".fts", ".fz"];
   static FitsFile IImageFormatReader<FitsFile>.FromSpan(ReadOnlySpan<byte> data) => FitsReader.FromSpan(data);
   static byte[] IImageFormatWriter<FitsFile>.ToBytes(FitsFile file) => FitsWriter.ToBytes(file);
   public int Width { get; init; }
@@ -20,6 +20,13 @@ public readonly record struct FitsFile : IImageFormatReader<FitsFile>, IImageToR
   public FitsBitpix Bitpix { get; init; }
   public IReadOnlyList<FitsKeyword> Keywords { get; init; }
   public byte[] PixelData { get; init; }
+
+  /// <summary>
+  /// How the image is stored: <c>null</c> for a plain primary array, otherwise the tile compression
+  /// of a ZIMAGE BINTABLE (fpack's <c>.fz</c>). The reader says how the file it read was stored and
+  /// the writer stores it the same way.
+  /// </summary>
+  public FitsCompression? Compression { get; init; }
 
   /// <summary>How many bytes one sample takes for a given data type.</summary>
   internal static int BytesPerSample(FitsBitpix bitpix) => Math.Abs((int)bitpix) / 8;

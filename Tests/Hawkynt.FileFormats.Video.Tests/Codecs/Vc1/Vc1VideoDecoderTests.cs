@@ -305,24 +305,17 @@ public sealed class Vc1VideoDecoderTests {
   [TestCase("WVC1")]
   [TestCase("VC-1")]
   // WMVA is Windows Media Video 9 Advanced Profile as it was written before the profile was
-  // standardised. The name puts it next to WMV3 and the bitstream does not: what follows the tag is
-  // a markered sequence header and entry point, not the thirty-two bit STRUCT_C read here.
+  // standardised; FFmpeg reads it with the same decoder and so does this one.
   [TestCase("WMVA")]
   [Category("Unit")]
-  public void TheAdvancedProfileIsRefusedByItsOwnCode(string code) {
-    // It states its sequence header and entry point inside the bitstream rather than in the container,
-    // and shares only its block layer with what is read here.
+  public void TheAdvancedProfileIsTakenUnderItsOwnCode(string code) {
+    // Its sequence header and entry point may come in the packets rather than in the container, so a
+    // stream with no usable private data waits for them in-band.
     var stream = _Stream(Vc1TestStream.SequenceHeader(profile: 4), code: code);
 
-    var refusal = Assert.Throws<NotSupportedException>(() => Vc1VideoDecoder.Create(stream));
-
     Assert.Multiple(() => {
-      Assert.That(refusal!.Message, Does.Contain("Advanced"));
-      Assert.That(refusal.Message, Does.Contain(code));
-
-      // But it is still claimed, so that the refusal names the codec rather than the caller being told
-      // only that nothing matched.
       Assert.That(Vc1VideoDecoder.Accepts(stream), Is.True);
+      Assert.That(() => Vc1VideoDecoder.Create(stream), Throws.Nothing);
     });
   }
 
@@ -344,36 +337,16 @@ public sealed class Vc1VideoDecoderTests {
     Assert.That(refusal!.Message, Does.Contain("profile"));
   }
 
-  [Test]
+  [TestCase(true, false, false)]
+  [TestCase(false, true, false)]
+  [TestCase(false, false, true)]
   [Category("Unit")]
-  public void TheInLoopFilterIsRefusedByName() {
-    // Part of the reconstruction rather than a postprocess: a picture decoded without it is not the
-    // same picture with a blur missing, it is a different picture.
-    var stream = _Stream(Vc1TestStream.SequenceHeader(loopFilter: true));
+  public void TheInLoopFilterMultiResolutionAndRangeReductionAreDecoded(bool loopFilter, bool multiResolution, bool rangeReduction) {
+    // All three are part of the reconstruction FFmpeg performs, and so are they here; only a picture
+    // that is actually coded at reduced resolution (RESPIC) is refused, because FFmpeg does not upsample it.
+    var stream = _Stream(Vc1TestStream.SequenceHeader(profile: 4, loopFilter: loopFilter, multiResolution: multiResolution, rangeReduction: rangeReduction));
 
-    var refusal = Assert.Throws<NotSupportedException>(() => Vc1VideoDecoder.Create(stream));
-
-    Assert.That(refusal!.Message, Does.Contain("LOOPFILTER"));
-  }
-
-  [Test]
-  [Category("Unit")]
-  public void MultiResolutionCodingIsRefusedByName() {
-    var stream = _Stream(Vc1TestStream.SequenceHeader(multiResolution: true));
-
-    var refusal = Assert.Throws<NotSupportedException>(() => Vc1VideoDecoder.Create(stream));
-
-    Assert.That(refusal!.Message, Does.Contain("MULTIRES"));
-  }
-
-  [Test]
-  [Category("Unit")]
-  public void RangeReductionIsRefusedByName() {
-    var stream = _Stream(Vc1TestStream.SequenceHeader(rangeReduction: true));
-
-    var refusal = Assert.Throws<NotSupportedException>(() => Vc1VideoDecoder.Create(stream));
-
-    Assert.That(refusal!.Message, Does.Contain("RANGERED"));
+    Assert.That(() => Vc1VideoDecoder.Create(stream), Throws.Nothing);
   }
 
   [Test]
@@ -405,7 +378,7 @@ public sealed class Vc1VideoDecoderTests {
   public void AStreamWhoseContainerStatesNoSizeIsRefusedByName() {
     // Simple and Main profile carry no picture size in the bitstream at all, so the container's is the
     // only one there is and a decoder cannot make one up.
-    var stream = _Stream(Vc1TestStream.SequenceHeader(), width: 0, height: 0);
+    var stream = _Stream(Vc1TestStream.SequenceHeader(profile: 4), width: 0, height: 0);
 
     var refusal = Assert.Throws<NotSupportedException>(() => Vc1VideoDecoder.Create(stream));
 
@@ -431,7 +404,7 @@ public sealed class Vc1VideoDecoderTests {
   public void TheCodesAStreamMayNameItWith(string code) {
     // Spelling is not part of the identity: a file patched from one case to the other is read by every
     // other tool as the same codec.
-    var stream = _Stream(Vc1TestStream.SequenceHeader(), code: code);
+    var stream = _Stream(Vc1TestStream.SequenceHeader(profile: 4), code: code);
 
     Assert.Multiple(() => {
       Assert.That(Vc1VideoDecoder.Accepts(stream), Is.True);
@@ -465,7 +438,7 @@ public sealed class Vc1VideoDecoderTests {
     // The standard says a coded picture of one byte or fewer is a skipped frame, which is the previous
     // picture over again (7.1.1.4). This decoder holds no previous picture, so it answers that the
     // packet held none rather than inventing one.
-    var decoder = Vc1VideoDecoder.Create(_Stream(Vc1TestStream.SequenceHeader()));
+    var decoder = Vc1VideoDecoder.Create(_Stream(Vc1TestStream.SequenceHeader(profile: 4)));
 
     Assert.That(decoder.TryDecode(new(0, new byte[1]), out _), Is.False);
   }
@@ -473,7 +446,7 @@ public sealed class Vc1VideoDecoderTests {
   [Test]
   [Category("Unit")]
   public void NothingIsHeldBackWhenThePacketsRunOut() {
-    var decoder = Vc1VideoDecoder.Create(_Stream(Vc1TestStream.SequenceHeader()));
+    var decoder = Vc1VideoDecoder.Create(_Stream(Vc1TestStream.SequenceHeader(profile: 4)));
 
     Assert.That(decoder.Flush(), Is.Empty);
   }
@@ -481,14 +454,14 @@ public sealed class Vc1VideoDecoderTests {
   [Test]
   [Category("Unit")]
   public void APictureComesBackAtTheSizeTheContainerStated() {
-    var decoder = Vc1VideoDecoder.Create(_Stream(Vc1TestStream.SequenceHeader(quantiser: 3)));
+    var decoder = Vc1VideoDecoder.Create(_Stream(Vc1TestStream.SequenceHeader(profile: 4, quantiser: 3)));
 
     Assert.That(decoder.TryDecode(new(0, Vc1TestStream.FlatIntraPicture(2, 2, 5)), out var frame), Is.True);
     Assert.Multiple(() => {
       Assert.That(frame.Width, Is.EqualTo(_WIDTH));
       Assert.That(frame.Height, Is.EqualTo(_HEIGHT));
-      Assert.That(frame.Format, Is.EqualTo(PixelFormat.Rgb24));
-      Assert.That(frame.PixelData, Has.Length.EqualTo(_WIDTH * _HEIGHT * 3));
+      Assert.That(frame.Format, Is.EqualTo(PixelFormat.Yuv420P8));
+      Assert.That(frame.PixelData, Has.Length.EqualTo(_WIDTH * _HEIGHT * 3 / 2));
     });
   }
 }

@@ -1,0 +1,5 @@
+list_pos=58 mark_pos=134 ext_pos=154 playback_type=1 count=0 items=1 subs=0 marks=1
+ext extsubs=0 pip=0 sm=1
+item 0 clip=00000 codec=M2TS stc=0 multi=0 angles=1 cc=1 in=27000000 out=27011261 still=0/0 ra=0 v=1 a=0 pg=0 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+mark 0 type=1 item=0 time=27000000 pid=0xffff dur=0

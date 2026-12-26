@@ -5,14 +5,6 @@ using FileFormat.Core;
 
 namespace FileFormat.Codecs.Aslc;
 
-/// <summary>Source picture layout an ASLC stream was coded from.</summary>
-internal enum AslcSource {
-  Rgb24,
-  Rgb32,
-  Yuy2,
-  Yv12,
-}
-
 /// <summary>The 20-byte codec header the Alparysoft encoder places at offset 0x428 of its BITMAPINFOHEADER.</summary>
 internal sealed record AslcFormat(
   AslcSource Source,
@@ -37,10 +29,13 @@ internal sealed record AslcFormat(
   private static readonly CodecTag _Rgb8 = CodecTag.FromCharacters("RGB8");
   private static readonly CodecTag _Yuy2 = CodecTag.FromCharacters("YUY2");
   private static readonly CodecTag _Yuyv = CodecTag.FromCharacters("YUYV");
+  private static readonly CodecTag _Uyvy = CodecTag.FromCharacters("UYVY");
+  private static readonly CodecTag _Yvyu = CodecTag.FromCharacters("YVYU");
   private static readonly CodecTag _Yv12 = CodecTag.FromCharacters("YV12");
+  private static readonly CodecTag _I420 = CodecTag.FromCharacters("I420");
 
   /// <summary>The configuration the vendor encoder writes by default ("real-time").</summary>
-  internal static AslcFormat RealTimeRgb24 { get; } = new(AslcSource.Rgb24, _Rgby, true, false, true, true, CODER_HUFFMAN, 1);
+  internal static AslcFormat RealTimeRgb24 { get; } = From(new());
 
   /// <summary>Reads the header from codec private data that is either the whole BITMAPINFOHEADER or only the bytes after its first 40.</summary>
   internal static AslcFormat Parse(ReadOnlySpan<byte> privateData, int streamIndex) {
@@ -77,21 +72,25 @@ internal sealed record AslcFormat(
     AslcSource source;
     if (tag == _Rgby)
       source = AslcSource.Rgb24;
-    else if (tag == _Rgba) {
-      if (!decorrelate)
-        throw new NotSupportedException("ASLC RGB32 without decorrelation has no verified plane order; it is refused rather than guessed.");
+    else if (tag == _Rgba)
       source = AslcSource.Rgb32;
-    } else if (tag == _Yuy2 || tag == _Yuyv)
+    else if (tag == _Rgb8)
+      source = AslcSource.Grey;
+    else if (tag == _Yuy2 || tag == _Yuyv)
       source = AslcSource.Yuy2;
+    else if (tag == _Uyvy)
+      source = AslcSource.Uyvy;
+    else if (tag == _Yvyu)
+      source = AslcSource.Yvyu;
     else if (tag == _Yv12)
       source = AslcSource.Yv12;
-    else if (tag == _Rgb8)
-      throw new NotSupportedException("ASLC greyscale (RGB8) streams have no verified layout; they are refused.");
+    else if (tag == _I420)
+      source = AslcSource.I420;
     else
-      throw new NotSupportedException($"ASLC source format '{tag}' has no verified plane mapping in this package.");
+      throw new NotSupportedException($"ASLC source format '{tag}' is none of the nine the codec defines.");
 
-    if (interlace && source is AslcSource.Yuy2 or AslcSource.Yv12)
-      throw new NotSupportedException("ASLC interlace correction of a YUV source has no known row mapping; it is refused.");
+    if (interlace && source == AslcSource.Grey)
+      throw new NotSupportedException("ASLC greyscale with interlace correction makes the vendor decoder fault; it is refused.");
 
     return new(source, tag, prediction, interlace, decorrelate, entropy, coder, parameter);
   }
@@ -105,12 +104,61 @@ internal sealed record AslcFormat(
         $"Video stream {streamIndex} is {width}x{height}; the ASLC codec handles only widths that are a multiple of 8 and even heights.");
   }
 
-  /// <summary>Plane sizes in coding order.</summary>
+  /// <summary>Plane sizes in coding order. A greyscale source has one plane and two empty ones; the empty planes
+  /// take no bytes when stored raw, but an entropy-coded frame still carries an (empty) record for each.</summary>
   internal (int Width, int Height)[] Planes(int width, int height) => this.Source switch {
-    AslcSource.Yuy2 => [(width, height), (width / 2, height), (width / 2, height)],
-    AslcSource.Yv12 => [(width, height), (width / 2, height / 2), (width / 2, height / 2)],
+    AslcSource.Grey => [(width, height), (0, 0), (0, 0)],
+    AslcSource.Yuy2 or AslcSource.Uyvy or AslcSource.Yvyu => [(width, height), (width / 2, height), (width / 2, height)],
+    AslcSource.Yv12 or AslcSource.I420 => [(width, height), (width / 2, height / 2), (width / 2, height / 2)],
     _ => [(width, height), (width, height), (width, height)],
   };
+
+  /// <summary>Whether the second coded plane is V. YVYU and YV12 store V before U in memory; for UYVY the vendor
+  /// decoder writes the second plane to the V position, although the vendor encoder fills it from U.</summary>
+  internal bool VFirst => this.Source is AslcSource.Yvyu or AslcSource.Yv12 or AslcSource.Uyvy;
+
+  /// <summary>True for the RGB sources, where decorrelation applies.</summary>
+  internal bool IsRgb => this.Source is AslcSource.Rgb24 or AslcSource.Rgb32;
+
+  /// <summary>
+  /// The coded row that holds row <paramref name="row"/> of plane <paramref name="plane"/> (<paramref name="height"/> rows,
+  /// counted in memory order: bottom-up for RGB and grey, top-down for YUV), as the vendor decoder maps them.
+  /// </summary>
+  /// <remarks>
+  /// Interlace correction codes one field in each half of a plane. For RGB and the packed 4:2:2 sources the even rows
+  /// go to the second half; for the 4:2:0 sources the odd luma rows go to the second half and the chroma planes are
+  /// not reordered at all.
+  /// </remarks>
+  internal int PlaneRow(int row, int height, int plane) {
+    if (!this.Interlace)
+      return row;
+    if (this.Source is AslcSource.Yv12 or AslcSource.I420)
+      return plane != 0 ? row : (row & 1) != 0 ? height / 2 + row / 2 : row / 2;
+    return (row & 1) == 0 ? height / 2 + row / 2 : row / 2;
+  }
+
+  /// <summary>The header for an encoder configuration.</summary>
+  internal static AslcFormat From(AslcEncoderOptions options) {
+    var tag = options.Source switch {
+      AslcSource.Rgb24 => _Rgby,
+      AslcSource.Rgb32 => _Rgba,
+      AslcSource.Grey => _Rgb8,
+      AslcSource.Yuy2 => _Yuy2,
+      AslcSource.Uyvy => _Uyvy,
+      AslcSource.Yvyu => _Yvyu,
+      AslcSource.Yv12 => _Yv12,
+      AslcSource.I420 => _I420,
+      _ => throw new ArgumentOutOfRangeException(nameof(options), options.Source, "Unknown ASLC source layout."),
+    };
+    var (entropy, coder, parameter) = options.Coder switch {
+      AslcEntropyCoder.None => (false, CODER_HUFFMAN, (byte)1),
+      AslcEntropyCoder.Lzw12 => (true, CODER_LZW, (byte)1),
+      AslcEntropyCoder.Lzw16 => (true, CODER_LZW, (byte)2),
+      AslcEntropyCoder.Huffman => (true, CODER_HUFFMAN, (byte)1),
+      _ => throw new ArgumentOutOfRangeException(nameof(options), options.Coder, "Unknown ASLC entropy coder."),
+    };
+    return new(options.Source, tag, options.Prediction, options.Interlace, options.Decorrelation, entropy, coder, parameter);
+  }
 
   /// <summary>Writes the 1084-byte BITMAPINFOHEADER with the codec header.</summary>
   internal byte[] WriteBitmapInfo(int width, int height, int bitsPerPixel) {

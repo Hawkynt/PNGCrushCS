@@ -1,0 +1,20 @@
+FFmpeg MJ2 reference notice
+===========================
+
+Motion JPEG 2000 files are read by this package's ISO base media demuxer. The pieces specific to
+MJ2 here — accepting a file that opens with the JPEG 2000 signature box when its file type names
+the mjp2 or mj2s brand, the mjp2 sample entry and its JP2 header box — follow FFmpeg's mov demuxer,
+which treats mj2 as one of its aliases.
+
+FFmpeg source consulted:
+  libavformat/mov.c
+  libavformat/isom.c
+  https://github.com/FFmpeg/FFmpeg
+
+Relevant FFmpeg copyright notices include:
+  Copyright (c) 2001 Fabrice Bellard
+  Copyright (c) 2009 Baptiste Coudurier
+
+Those FFmpeg files are licensed under the GNU Lesser General Public License, version 2.1 or later.
+The converted implementation in this package is distributed under this repository's LGPL-3.0-or-later
+license. No FFmpeg binary, native library or NuGet dependency is required at runtime.

@@ -1,0 +1,11 @@
+Synthetic FITS tile-compression fixtures, made by gen.py (python gen.py <outdir>) from numpy
+pictures generated in the script (no third-party image data).
+
+- Integer images were compressed by fpack 1.7.0 (CFITSIO 4.08); floating-point images by
+  astropy 7 (CompImageHDU), because that fpack refuses its own placeholder ZDITHER0 when
+  quantising floats.
+- The expected hashes in TileCompressionTests are the SHA-256 of funpack's decode of each file
+  (big-endian samples, every NaN canonicalised), except f32_hcomp, where funpack 4.08 scrambles
+  the tile containing a null and astropy's decode is used.
+
+The files are generated test data and may be redistributed freely.

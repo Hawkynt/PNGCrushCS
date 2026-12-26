@@ -85,6 +85,35 @@ internal static class RealMediaTestContainer {
     return file.ToArray();
   }
 
+  /// <summary>
+  /// Turns a built or written file into the RealMedia HD shape: a <c>.RMP</c> file header, and a data
+  /// chunk at version 2 with the twelve bytes that version adds after the packet count.
+  /// </summary>
+  internal static byte[] ToRealMediaHd(byte[] file) {
+    var data = -1;
+    for (var i = 0; i + 4 <= file.Length; ++i)
+      if (file[i] == 'D' && file[i + 1] == 'A' && file[i + 2] == 'T' && file[i + 3] == 'A') {
+        data = i;
+        break;
+      }
+
+    if (data < 0)
+      throw new InvalidDataException("The file holds no data chunk.");
+
+    const int extra = 12;
+    var result = new byte[file.Length + extra];
+    Array.Copy(file, result, data + 14);
+    Array.Copy(file, data + 14, result, data + 14 + extra, file.Length - data - 14);
+    result[3] = (byte)'P';
+    result[data + 8] = 0;
+    result[data + 9] = 2;
+    var stated = (uint)((result[data + 4] << 24) | (result[data + 5] << 16) | (result[data + 6] << 8) | result[data + 7]);
+    if (stated != 0)
+      _PatchUInt32(result, data + 4, stated + extra);
+
+    return result;
+  }
+
   // ------------------------------------------------------------------------------------------
   // Stream descriptions
   // ------------------------------------------------------------------------------------------

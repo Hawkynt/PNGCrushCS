@@ -1,0 +1,20 @@
+clpi stream_type=1 app=1 rate=6000000 spn=1193056 atc=1
+  prog0 pid=0x1011 coding=0x1b format=6 rate=1 lang=
+  prog0 pid=0x1012 coding=0x20 format=6 rate=1 lang=
+  prog0 pid=0x1100 coding=0x83 format=12 rate=12 lang=eng
+  prog0 pid=0x1200 coding=0x90 format=0 rate=0 lang=deu
+  prog0 pid=0x1800 coding=0x92 format=0 rate=0 lang=jpn
+  ep pid=0x1011 type=1 coarse=5 fine=10
+    entry pts45=0 spn=0
+    entry pts45=22272 spn=96
+    entry pts45=261888 spn=200
+    entry pts45=262144 spn=300
+    entry pts45=262400 spn=301
+    entry pts45=524032 spn=131071
+    entry pts45=524288 spn=131072
+    entry pts45=524800 spn=131077
+    entry pts45=525056 spn=262144
+    entry pts45=2443358976 spn=1193046
+  ep pid=0x1012 type=1 coarse=2 fine=2
+    entry pts45=2147483648 spn=7
+    entry pts45=2147745792 spn=9

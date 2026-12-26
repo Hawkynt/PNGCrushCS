@@ -187,7 +187,7 @@ public sealed class Mp4Container : IVideoContainerReader<Mp4Container> {
   private static CodedPacket _Packet(Mp4Container container, int index, Mp4Sample sample, FileStream? source)
     => new(
       index,
-      _ReadSample(container, sample, source),
+      _Unframe(container.Tracks[index].Info, _ReadSample(container, sample, source)),
       sample.PresentationTimestamp,
       sample.DecodeTimestamp,
       sample.Duration,
@@ -195,6 +195,18 @@ public sealed class Mp4Container : IVideoContainerReader<Mp4Container> {
       // what an all-intra codec like Motion JPEG produces, and what ffprobe reports as a keyframe flag
       // on every packet of such a file.
       sample.IsSync);
+
+  /// <summary>
+  /// An APV sample is its access unit behind a four-byte au_size (the OpenAPV ISO base media binding,
+  /// read the same way by FFmpeg's mov demuxer); the packet is the access unit alone, as the raw
+  /// <c>.apv</c> reader hands it out, so one decoder serves both.
+  /// </summary>
+  private static ReadOnlyMemory<byte> _Unframe(MediaStreamInfo info, ReadOnlyMemory<byte> sample)
+    => info.Kind == MediaStreamKind.Video && info.Codec.EqualsIgnoringCase(_Apv)
+      ? FileFormat.ApvVideo.ApvConfigurationRecord.FromSample(sample)
+      : sample;
+
+  private static readonly CodecTag _Apv = CodecTag.FromCharacters("apv1");
 
   private static ReadOnlyMemory<byte> _ReadSample(Mp4Container container, Mp4Sample sample, FileStream? source) {
     if (source == null)

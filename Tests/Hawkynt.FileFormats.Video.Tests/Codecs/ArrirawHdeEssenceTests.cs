@@ -2,6 +2,7 @@ using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Numerics;
 using FileFormat.Codecs.Arriraw;
 using FileFormat.Core;
@@ -53,12 +54,24 @@ public sealed class ArrirawHdeEssenceTests {
     }
   }
 
-  [TestCase(16)]
-  [TestCase(28)]
+  [Test]
+  [Category("Unit")]
+  public void IndicatorsMissingFromThePublishedTableContinueItsPattern() {
+    // indicator 16: large 5 bits, small 0 bits, mask 0xAAAA puts the eight +1 steps on even columns.
+    // indicator 28: sixteen six-bit +1 steps (zigzag 2 = 000010).
+    byte[] sixBitSteps = [0x08, 0x20, 0x82];
+    var data = _Frame(1, (_, _) => [16, 0xAA, 0xAA, 0x10, 0x84, 0x21, 0x08, 0x42,
+      28, .. sixBitSteps, .. sixBitSteps, .. sixBitSteps, .. sixBitSteps]);
+    var frame = ArrirawHdeEssence.Decode(data, 34, 4, 12, RawCfaPattern.Grbg);
+    for (var y = 0; y < 4; ++y)
+      for (var column = 0; column < 17; ++column)
+        Assert.That(_Sample(frame, column * 2 + (y & 1), y), Is.EqualTo(column < 16 ? column / 2 + 1 : 9), $"column {column}, row {y}");
+  }
+
   [TestCase(172)]
   [TestCase(255)]
   [Category("Unit")]
-  public void UndisclosedAndReservedIndicatorsAreRefused(int indicator)
+  public void ReservedIndicatorsAreRefused(int indicator)
     => Assert.Throws<NotSupportedException>(() => ArrirawHdeEssence.Decode(_Frame(0, (_, _) => [(byte)indicator, 1]), 34, 4, 12, RawCfaPattern.Grbg));
 
   [Test]
@@ -146,7 +159,88 @@ public sealed class ArrirawHdeEssenceTests {
     Assert.That(decoder.TryDecode(new(0, _Frame(0, (_, _) => [1, 1])), out var frame), Is.True);
     Assert.That(frame.CfaInfo, Is.EqualTo(new RawCfaInfo(RawCfaPattern.Grbg, 12)));
     Assert.That(frame.PixelData, Is.EqualTo(new byte[34 * 4 * 2]));
-    Assert.That(ArrirawVideoEncoder.Accepts(stream), Is.False);
+    Assert.That(ArrirawVideoEncoder.Accepts(stream), Is.True);
+  }
+
+  [TestCase(12, RawCfaPattern.Grbg, 70, 6)]
+  [TestCase(13, RawCfaPattern.Rggb, 64, 5)]
+  [TestCase(12, RawCfaPattern.Gbrg, 35, 5)]
+  [Category("Unit")]
+  public void EncodedHdeDecodesLosslesslyAndUsesEveryGroupKind(int precision, RawCfaPattern phase, int width, int height) {
+    var random = new Random(precision * 1000 + width);
+    var maximum = (1 << precision) - 1;
+    var data = new byte[width * height * 2];
+    for (var i = 0; i < width * height; ++i) {
+      var row = i / width;
+      // Rows of flat, smooth, noisy, impulsive and random content select raw, equal and reordered groups.
+      var value = (row % 5) switch {
+        0 => 700,
+        1 => 600 + i % width * 5 + random.Next(-3, 4),
+        2 => 2000 + random.Next(-300, 301),
+        3 => (i & 7) == 3 ? maximum : 100 + random.Next(4),
+        _ => random.Next(maximum + 1),
+      };
+      BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(i * 2), (ushort)value);
+    }
+    var mosaic = new RawImage { Width = width, Height = height, Format = PixelFormat.Cfa16, CfaInfo = new(phase, precision), PixelData = data };
+
+    var encoded = ArrirawVideoEncoder.EncodeHde(mosaic, precision, phase);
+    Assert.That(encoded.AsSpan(5, 4).ToArray(), Is.EqualTo(ArrirawVideoEncoder.HdeEncoderId.ToArray()));
+    Assert.That(encoded[11], Is.EqualTo(1), "Rows are plane-interleaved.");
+    var decoded = ArrirawHdeEssence.Decode(encoded, width, height, precision, phase);
+    Assert.That(decoded.PixelData, Is.EqualTo(data));
+    Assert.That(ArrirawHdeEssence.InferPhase(encoded), Is.EqualTo(phase));
+    var indicators = _Indicators(encoded, width, height);
+    Assert.That(indicators, Does.Contain(0));
+    Assert.That(indicators.Any(i => i is >= 16 and <= 28), Is.True, "Large sizes 5 and 6 are exercised.");
+    Assert.That(indicators.Any(i => _IsReordered(i)), Is.True);
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void HdeEncoderRefusesCodesBeyondThePrecisionAndForeignMosaics() {
+    var data = new byte[4 * 2 * 2];
+    BinaryPrimitives.WriteUInt16LittleEndian(data, 4096);
+    var mosaic = new RawImage { Width = 4, Height = 2, Format = PixelFormat.Cfa16, CfaInfo = new(RawCfaPattern.Grbg, 12), PixelData = data };
+    Assert.Throws<InvalidDataException>(() => ArrirawVideoEncoder.EncodeHde(mosaic, 12, RawCfaPattern.Grbg));
+    Assert.Throws<InvalidDataException>(() => ArrirawVideoEncoder.EncodeHde(mosaic, 12, RawCfaPattern.Rggb));
+    Assert.Throws<NotSupportedException>(() => ArrirawVideoEncoder.EncodeHde(mosaic, 16, RawCfaPattern.Grbg));
+  }
+
+  private static bool _IsReordered(int indicator) {
+    for (var large = 0; large <= 17; ++large) {
+      var start = 1 + large * (large + 1) / 2;
+      if (indicator >= start && indicator < start + large)
+        return true;
+    }
+    return false;
+  }
+
+  /// <summary>Walks the row and group structure independently of the decoder and lists the indicators.</summary>
+  private static List<int> _Indicators(byte[] data, int width, int height) {
+    var result = new List<int>();
+    var position = 13 + 40;
+    while (position < data.Length) {
+      var length = (data[position + 4] << 16) | (data[position + 5] << 8) | data[position + 6];
+      var end = position + 8 + length;
+      var precision = data[13 + 9];
+      position += 8;
+      while (position < end) {
+        int indicator = data[position++];
+        result.Add(indicator);
+        if (indicator == 0) {
+          position += 2 * precision;
+          continue;
+        }
+        var large = 0;
+        while (1 + (large + 1) * (large + 2) / 2 <= indicator)
+          ++large;
+        var small = indicator - 1 - large * (large + 1) / 2;
+        position += small == large ? 2 * large : 2 + large + small;
+      }
+      Assert.That(position, Is.EqualTo(end));
+    }
+    return result;
   }
 
   private static ushort _Sample(RawImage frame, int x, int y)

@@ -34,6 +34,23 @@ Reuse the existing MXF reader. RDD 54 Table 2 assigns two frame-wrapped essence 
 
 Given an MXF descriptor bearing one of these labels, when demuxed, then expose its photosite precision and original UL, one opaque packet per frame, and relative timestamps. Strip exactly ImageStartOffset (local tag 3213) bytes from each picture element's value, keep those bytes in ContainerPrivateData, and refuse an offset that consumes or overruns the packet. RDD 54 requires frame wrapping for both labels; neither denotes clip wrapping. Full RDD 55 metadata interpretation, MXF partition validation and conformant remapping are not implemented by label recognition alone.
 
+## MXF CFA layout and pre-RDD 54 recordings
+
+The packed decoder needs the CFA phase. RDD 54 section 7.4.1 stores it as the CFA Layout UL (item 060e2b34.0101010e.0e170101.01010000, Table 4 values) in the ARRIRAW Picture Essence Processing SubDescriptor (RDD 54 Table 5, registered as 060e2b34.027f0101.0e170101.01000000 and stored as a local set 060e2b34.0253xxxx with the same last eight bytes), referenced from the picture descriptor's SubDescriptors (060e2b34.01010109.06010104.06100000). Both items have dynamic local tags, so the reader parses the primer pack and resolves them through it. The CFA UL is handed to the codec as CodecPrivateData.
+
+ALEXA Mini and Mini LF recordings made before RDD 54 use ARRI-private labels instead, observed in ARRI's public sample clips and identified by decoding them against their HDE twins (rung 4 evidence, no disclosure):
+
+| Item | Value |
+|---|---|
+| Picture descriptor set | 060e2b34.0253010d.0f010101.01010100 (generic picture descriptor items plus private items) |
+| Essence container, packed / HDE | 060e2b34.0401010d.0f010201.01010100 / ...0f010201.01010200 |
+| Picture coding, packed | 060e2b34.0401010d.0f010202.01010100: reverse 12-bit packing (decoded as AR1R) |
+| Picture coding, HDE | 060e2b34.0401010d.04010201.02010203: 12-bit HDE (decoded as AH12; not in RDD 54 Table 3) |
+| CFA layout | four ASCII letters ("GBRG", "BGGR") in the dynamic item 060e2b34.0101010d.0f010503.04010100 |
+| Picture element key | 060e2b34.0102010d.0f010301.01010100; bytes 12–15 are not a track number, so the element belongs to the single track whose descriptor is the private one |
+
+ImageStartOffset (44 bytes packed, 40 HDE in these files) is honoured as for RDD 54. Other private labels remain unidentified.
+
 ## MXF supplemental camera state
 
 RDD 55 Annex A defines frame-wrapped supplemental data (container UL 060e2b34.0401010d.0d010301.02260100). Annex B defines streaming data coding UL 060e2b34.0401010d.04030301.00000000. Expose such tracks as data, tagged SDAT; retain their complete payload bytes as packets. RDD 55 section 6.3.2 and Annex B describe a payload of universal KLV sets, not local tags. Multiple streams and repeated sets may be present in one edit unit.
@@ -42,11 +59,17 @@ Given a supplemental packet, enumerate its frame capture sets (Table 32, Groups 
 
 Read the other two camera system state subclasses defined in RDD 55 tables 28–31: Camera Position and Orientation (universal-set key 060e2b34.02010101.0e170102.0c000000) and Lens Configuration (same prefix, 0d000000). Enumerate each independently in storage order, with DataStreamID, optional creation timestamp (raw ten-byte IEEE 1588 timestamp, not interpreted as UTC) and original encoded KLV. Expose X/Y/Z, tilt/roll/pan and UTF-16BE coordinate reference system for position. Expose both signed focus distances, linear iris, entrance pupil offset, both focal lengths, six raw unsigned encoder values and optional Boolean optical stabilization for lens. Keep the signed -1 infinity and -2/-3 iris states as recorded; absent fields remain null. Enforce known widths and duplicate rejection, refuse malformed UTF-16 and invalid Boolean bytes. Unrecognized KLV fields remain in the encoded set. The optional creation timestamp is also available on frame capture sets. No cross-stream interpolation or conformance claim is made.
 
+## Legacy frame writer
+
+`ArrirawWriter` muxes one AR12 / ARRIRAW or AH12 / ARRIRAW HDE stream (12-bit only: RDD 30 has no 13-bit layout) as version-3 frame files, one frame a file. A packet that still carries the non-image bytes the reader kept is written back into exactly that frame, so a demux and remux reproduces the camera file byte for byte; if a re-encoded image changes size and a look curve follows the image, the write is refused rather than moving the curve. A packet without kept bytes gets a fresh 4096-byte header whose unset fields keep all-one bits (RDD 30 section 6.1): magic (ARRI, or CDXA for HDE), version 3, image information with stored geometry, data space 1, both crop rectangles covering the stored raster, image offset 4096 and size, and empty camera subheaders. No camera setting, look curve or calibration is invented. `Finish` returns a single frame; a clip goes through `FinishFiles`, which numbers frames on from the digits ending the given name, keeping their width, and refuses names without them or numbers that overflow them. Every frame is re-parsed by the reader before it is accepted.
+
+dcraw 9.28 read a 1920x1080 frame written this way with every sample equal to the input (opt-in test `DcrawReadsTheWrittenFramesSamples`, `DCRAW_EXECUTABLE`). LibRaw 0.21/0.23 do not open ARI files. The ARRI Reference Tool has not read the output. The written ARX holds a direct HDE0 interval: the only profile this reader supports, not shown to be what ARRI cameras write in ARX files.
+
 ## Explicit limitations and follow-up
 
-Legacy packed ARI writing is available through the Images package's ArrirawFile, as approved in #606. RDD 54 does not authorize creation of new non-camera essence; legitimate packet-copy MXF remapping requires RDD 54/55 metadata and partition support, not merely a generic MXF writer. Do not advertise a conformant ARRIRAW MXF muxer until that is implemented and independently tested.
+Legacy packed ARI writing is also available through the Images package's ArrirawFile, as approved in #606; both share one header composer. RDD 54 does not authorize creation of new non-camera essence; legitimate packet-copy MXF remapping requires RDD 54/55 metadata and partition support, not merely a generic MXF writer. Do not advertise a conformant ARRIRAW MXF muxer until that is implemented and independently tested.
 
-RDD 51 does not specify ARX wrapping; non-direct layouts are explicitly unsupported and actual samples must establish the supported profile's applicability. HDE encoding and decoding are codec work (#1556); the 13-bit format is documented for MXF, not by the legacy RDD 30 header. Do not infer a 13-bit ARI layout from the MXF specification. Camera-specific sensor mode fields not defined in RDD 30 remain opaque.
+RDD 51 does not specify ARX wrapping; non-direct layouts are explicitly unsupported and actual samples must establish the supported profile's applicability. HDE encoding and decoding are codec work (#1556, Codecs/Arriraw/SPEC.md); the 13-bit format is documented for MXF, not by the legacy RDD 30 header. Do not infer a 13-bit ARI layout from the MXF specification. Camera-specific sensor mode fields not defined in RDD 30 remain opaque.
 
 ## Acceptance evidence
 

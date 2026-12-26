@@ -1,0 +1,32 @@
+libbluray Blu-ray navigation file parser notice
+===============================================
+
+Copyright (C) 2009-2010 John Stebbins
+Copyright (C) 2010-2019 Petri Hintukainen <phintuka@users.sourceforge.net>
+Source: libbluray, https://code.videolan.org/videolan/libbluray
+Revision: c0aaaab2150192aa329dd11c5531db545e5d902b
+
+Files used, with their git blob ids at that revision:
+
+  src/libbluray/bdnav/mpls_parse.c     2f4619e27536571b5a189a1af0a208290c8497cb
+  src/libbluray/bdnav/mpls_data.h      899ca432577cea55cd4ee5e27afd672185d85f0e
+  src/libbluray/bdnav/clpi_parse.c     99d6dcb3ad55bde9fbe78cfd9b7136bba5060d42
+  src/libbluray/bdnav/clpi_data.h      c4751f3a46f9ed193c38080d8609ea7d1caddd7c
+  src/libbluray/bdnav/bdparse.h        99a1fd749a76c99a5dc5e35edc6d9f12c0ef2ba2
+  src/libbluray/bdnav/bdmv_parse.c     2c310aa1a59c85f73f2831d04653a83cf00d2241
+  src/libbluray/bdnav/uo_mask.c        2e72835463f290516519089772e15b2bf730e717
+  src/libbluray/bdnav/index_parse.c    3d90c8b7494a7b17073b41bb9d978629e377e7f9
+  src/libbluray/bdnav/navigation.c     448ce75022ea23213e6078ad4f2cf88ba6cc3b5a
+  src/libbluray/hdmv/mobj_parse.c      e33f7e7d59f582808af654d943573ba768842d65
+  src/libbluray/decoders/m2ts_filter.c c678302032194d728c12ef614ee81e8a1724c994
+  src/libbluray/decoders/hdmv_pids.h   81162d05a722745c2ece289410e6f9a3dd70048c
+
+The movie playlist and clip information layouts, the EP map arithmetic, the
+coding type, video format, frame rate and audio rate constants, the user
+operation mask bit order, the clip file naming, the play item in/out time
+filtering and the HDMV PID numbering were converted into managed C#; the
+index.bdmv and MovieObject.bdmv layouts were taken from what index_parse.c
+and mobj_parse.c read. The original is licensed under the GNU Lesser General
+Public License version 2.1 or later. The conversion is distributed under
+LGPL-3.0-or-later; see this repository's LICENSE. No libbluray binary is
+required at runtime.

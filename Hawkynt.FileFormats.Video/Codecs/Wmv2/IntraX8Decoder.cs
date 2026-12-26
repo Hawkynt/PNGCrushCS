@@ -93,7 +93,13 @@ internal sealed class IntraX8Decoder {
     317, 846, 366, 731, 458, 611, 499, 499,
   ];
 
-  private readonly Mpeg4Frame _frame;
+  private readonly byte[] _luma;
+  private readonly int _lumaOrigin;
+  private readonly int _lumaStride;
+  private readonly byte[] _cb;
+  private readonly byte[] _cr;
+  private readonly int _chromaOrigin;
+  private readonly int _chromaStride;
   private readonly int _macroblockWidth;
   private readonly int _macroblockHeight;
   private readonly byte[] _predictionTable;
@@ -127,15 +133,38 @@ internal sealed class IntraX8Decoder {
   /// <param name="macroblockHeight">Its height in macroblocks.</param>
   /// <param name="quantiser">The picture header's quantiser.</param>
   /// <param name="loopFilter">Whether the extension header turned the deblocking filter on.</param>
-  internal IntraX8Decoder(Mpeg4Frame frame, int macroblockWidth, int macroblockHeight, int quantiser, bool loopFilter) {
-    this._frame = frame;
+  internal IntraX8Decoder(Mpeg4Frame frame, int macroblockWidth, int macroblockHeight, int quantiser, bool loopFilter)
+    : this(
+      frame.Luma, frame.LumaOrigin, frame.LumaStride, frame.Cb, frame.Cr, frame.ChromaOrigin, frame.ChromaStride,
+      macroblockWidth, macroblockHeight, 2 * quantiser, (quantiser - 1) | 1, loopFilter) {
+  }
+
+  /// <summary>Fills three planes given by their arrays, origins and strides.</summary>
+  /// <remarks>
+  /// <paramref name="doubleQuantiser"/> is FFmpeg's <c>dquant</c> (twice the quantiser, plus a half step where the
+  /// caller has one) and <paramref name="quantiserOffset"/> its <c>quant_offset</c>, added to every reconstructed AC
+  /// level. WMV2 passes <c>2*qscale</c> and <c>(qscale-1)|1</c>; WMV3 passes <c>2*PQUANT+HALFQP</c> and
+  /// <c>PQUANT</c> when the quantiser is uniform, otherwise 0.
+  /// </remarks>
+  internal IntraX8Decoder(
+    byte[] luma, int lumaOrigin, int lumaStride, byte[] cb, byte[] cr, int chromaOrigin, int chromaStride,
+    int macroblockWidth, int macroblockHeight, int doubleQuantiser, int quantiserOffset, bool loopFilter) {
+    this._luma = luma;
+    this._lumaOrigin = lumaOrigin;
+    this._lumaStride = lumaStride;
+    this._cb = cb;
+    this._cr = cr;
+    this._chromaOrigin = chromaOrigin;
+    this._chromaStride = chromaStride;
     this._macroblockWidth = macroblockWidth;
     this._macroblockHeight = macroblockHeight;
     this._predictionTable = new byte[macroblockWidth * 2 * 2];
-    this._dquant = 2 * quantiser;
-    this._quant = quantiser;
-    this._qsum = (quantiser - 1) | 1;
+    this._dquant = doubleQuantiser;
+    this._quant = doubleQuantiser >> 1;
+    this._qsum = quantiserOffset;
     this._loopFilter = loopFilter;
+    if (this._quant <= 0)
+      throw new InvalidDataException("An IntraX8 picture needs a quantiser of at least one.");
 
     this._divideQuantDcLuma = ((1 << 16) + (this._quant >> 1)) / this._quant;
     if (this._quant < 5) {
@@ -177,10 +206,10 @@ internal sealed class IntraX8Decoder {
 
   private (byte[] Plane, int Origin, int Stride) _Destination(int plane) {
     if (plane == 0)
-      return (this._frame.Luma, this._frame.LumaOrigin + this._y * 8 * this._frame.LumaStride + this._x * 8, this._frame.LumaStride);
+      return (this._luma, this._lumaOrigin + this._y * 8 * this._lumaStride + this._x * 8, this._lumaStride);
 
-    var chroma = plane == 1 ? this._frame.Cb : this._frame.Cr;
-    return (chroma, this._frame.ChromaOrigin + (this._y >> 1) * 8 * this._frame.ChromaStride + (this._x >> 1) * 8, this._frame.ChromaStride);
+    var chroma = plane == 1 ? this._cb : this._cr;
+    return (chroma, this._chromaOrigin + (this._y >> 1) * 8 * this._chromaStride + (this._x >> 1) * 8, this._chromaStride);
   }
 
   // ============================================================================================

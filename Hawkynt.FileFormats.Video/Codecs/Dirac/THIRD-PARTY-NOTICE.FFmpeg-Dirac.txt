@@ -1,0 +1,47 @@
+The Dirac / VC-2 decoder in this directory is a conversion to C# of FFmpeg's
+Dirac decoder (https://ffmpeg.org, libavcodec), made so that it forms pictures
+exactly as FFmpeg does. The files it was converted from:
+
+  libavcodec/diracdec.c           picture and stream decoding, block motion
+                                  data, overlapped block motion compensation
+  libavcodec/dirac_arith.c, .h    the arithmetic decoder and its contexts
+  libavcodec/dirac_dwt.c, .h,
+  libavcodec/dirac_dwt_template.c the inverse wavelet transforms
+  libavcodec/diracdsp.c           half-pel filter, weighting, OBMC accumulation
+  libavcodec/qpeldsp.c            the two- and four-plane averages it uses
+  libavcodec/dirac.c              sequence header parsing
+  libavcodec/diractab.c           the default quantisation matrices
+
+What came from those files is the decoding procedure and its integer
+arithmetic: the arithmetic decoder's renormalisation and probability update,
+the coefficient context selection, the lifting steps with their rounding and
+edge extension, the order of the motion vector and DC predictors, the global
+motion formula, the OBMC weights and their rounding, the sub-pel interpolation
+and the reordering of pictures for display. The constant tables (arithmetic
+probabilities, quantisation matrices, eighth-pel weights, base video formats)
+are copied exactly; they are also printed in SMPTE ST 2042-1:2022 and the
+Dirac Specification 2.2.3, against which each was checked.
+
+The encoder (DiracSequenceEncoder.cs, DiracForwardWavelet.cs, DiracBitWriter.cs)
+takes nothing from FFmpeg: it is written from SMPTE ST 2042-1:2022.
+
+Copyright (C) 2004-2010 Michael Niedermayer <michaelni@gmx.at>
+Copyright (C) 2007 Marco Gerards <marco@gnu.org>
+Copyright (C) 2008, 2009 David Conrad
+Copyright (C) 2011 Jordi Ortiz
+Copyright (C) 2015, 2016 Open Broadcast Systems Ltd., author Rostislav Pehlivanov
+Copyright (c) 2000, 2001 Fabrice Bellard
+
+FFmpeg is free software; you can redistribute it and/or modify it under the
+terms of the GNU Lesser General Public License as published by the Free
+Software Foundation; either version 2.1 of the License, or (at your option)
+any later version.
+
+FFmpeg is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+A PARTICULAR PURPOSE.  See the GNU Lesser General Public License for more
+details.
+
+You should have received a copy of the GNU Lesser General Public License along
+with FFmpeg; if not, write to the Free Software Foundation, Inc., 51 Franklin
+Street, Fifth Floor, Boston, MA 02110-1301 USA.

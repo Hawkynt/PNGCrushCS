@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using FileFormat.CameraRaw;
+using FileFormat.CameraRaw.Tests;
 using FileFormat.Core;
 using Hawkynt.FileFormats.Images;
 
@@ -58,6 +59,34 @@ public sealed class GprTests {
     var expected = (ushort)((int)(65535 * (Math.Pow(113, 2048 / 4095.0) - 1) / 112) >> 4);
     Assert.That(samples, Has.Length.EqualTo(48 * 48));
     Assert.That(samples, Is.All.EqualTo(expected));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenOutOfBoundsCodeblock_WhenDecoded_ThenRefused() {
+    var tile = _FlatTile();
+    // The first large chunk follows eleven four-byte header pairs. Make its
+    // declared 32-bit segment count exceed the entire packet.
+    var marker = new byte[] { 0x60, 0x00, 0x00, 0x05 };
+    var offset = tile.AsSpan().IndexOf(marker);
+    Assert.That(offset, Is.GreaterThanOrEqualTo(0));
+    tile[offset] = 0x60;
+    tile[offset + 1] = 0xff;
+    tile[offset + 2] = 0xff;
+    tile[offset + 3] = 0xff;
+    Assert.Throws<InvalidDataException>(() => GprVc5.Decode(tile, 48, 48, 4095, [0, 1, 1, 2]));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenInvalidChannelCount_WhenDecoded_ThenRefused() {
+    var tile = _FlatTile();
+    // The channel count (tag 12) is one of the four-byte header pairs after the "VC-5" marker.
+    var at = 4;
+    while (BinaryPrimitives.ReadInt16BigEndian(tile.AsSpan(at)) != 12)
+      at += 4;
+    BinaryPrimitives.WriteUInt16BigEndian(tile.AsSpan(at + 2), 3);
+    Assert.Throws<InvalidDataException>(() => GprVc5.Decode(tile, 48, 48, 4095, [0, 1, 1, 2]));
   }
 
   [Test]
@@ -169,5 +198,31 @@ public sealed class GprTests {
     } finally {
       directory.Delete(recursive: true);
     }
+  }
+
+  [Test]
+  [Category("Conformance")]
+  public void RealGprCorpus_MatchesRawSpeed() {
+    var paths = LibRawOracle.CorpusFiles(".gpr").ToArray();
+    if (paths.Length == 0)
+      Assert.Ignore("No GPR files in CAMERA_RAW_CORPUS.");
+
+    var compared = 0;
+    var failures = new List<string>();
+    foreach (var path in paths) {
+      var sensor = GprFile.FromSpan(File.ReadAllBytes(path)).Sensor;
+      var oracle = RawSpeedOracle.Unprocessed(path);
+      if (oracle == null)
+        continue;
+      if (LibRawOracle.FirstDifference(sensor, oracle.Value) is { } difference)
+        failures.Add($"{Path.GetFileName(path)}: {difference}");
+      TestContext.Out.WriteLine($"compared {Path.GetFileName(path)}");
+      ++compared;
+    }
+
+    Assert.That(failures, Is.Empty);
+
+    if (compared == 0)
+      Assert.Inconclusive("RawSpeed decoded none of the GPR files.");
   }
 }

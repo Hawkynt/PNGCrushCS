@@ -1,0 +1,1526 @@
+list_pos=58 mark_pos=24398 ext_pos=0 playback_type=1 count=0 items=37 subs=0 marks=64
+ext extsubs=0 pip=0 sm=0
+item 0 clip=00081 codec=M2TS stc=0 multi=0 angles=1 cc=1 in=524280 out=2194698 still=0/0 ra=0 v=1 a=10 pg=26 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x1b pid=0x1011 subpath=0 subclip=0 format=6 rate=1 char=0 lang=
+  audio type=1 coding=0x86 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  audio type=1 coding=0x82 pid=0x1103 subpath=0 subclip=0 format=6 rate=1 char=0 lang=fra
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=6 rate=1 char=0 lang=por
+  audio type=1 coding=0x82 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=rus
+  audio type=1 coding=0x81 pid=0x1106 subpath=0 subclip=0 format=6 rate=1 char=0 lang=ces
+  audio type=1 coding=0x81 pid=0x1107 subpath=0 subclip=0 format=6 rate=1 char=0 lang=hun
+  audio type=1 coding=0x81 pid=0x1108 subpath=0 subclip=0 format=6 rate=1 char=0 lang=pol
+  audio type=1 coding=0x81 pid=0x1109 subpath=0 subclip=0 format=6 rate=1 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1200 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x1201 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x1202 subpath=0 subclip=0 format=0 rate=0 char=0 lang=fra
+  pg type=1 coding=0x90 pid=0x1203 subpath=0 subclip=0 format=0 rate=0 char=0 lang=nld
+  pg type=1 coding=0x90 pid=0x1204 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1205 subpath=0 subclip=0 format=0 rate=0 char=0 lang=rus
+  pg type=1 coding=0x90 pid=0x1206 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ara
+  pg type=1 coding=0x90 pid=0x1207 subpath=0 subclip=0 format=0 rate=0 char=0 lang=bul
+  pg type=1 coding=0x90 pid=0x1208 subpath=0 subclip=0 format=0 rate=0 char=0 lang=hrv
+  pg type=1 coding=0x90 pid=0x1209 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ces
+  pg type=1 coding=0x90 pid=0x120a subpath=0 subclip=0 format=0 rate=0 char=0 lang=est
+  pg type=1 coding=0x90 pid=0x120b subpath=0 subclip=0 format=0 rate=0 char=0 lang=ell
+  pg type=1 coding=0x90 pid=0x120c subpath=0 subclip=0 format=0 rate=0 char=0 lang=heb
+  pg type=1 coding=0x90 pid=0x120d subpath=0 subclip=0 format=0 rate=0 char=0 lang=hun
+  pg type=1 coding=0x90 pid=0x120e subpath=0 subclip=0 format=0 rate=0 char=0 lang=isl
+  pg type=1 coding=0x90 pid=0x120f subpath=0 subclip=0 format=0 rate=0 char=0 lang=lav
+  pg type=1 coding=0x90 pid=0x1210 subpath=0 subclip=0 format=0 rate=0 char=0 lang=lit
+  pg type=1 coding=0x90 pid=0x1211 subpath=0 subclip=0 format=0 rate=0 char=0 lang=zho
+  pg type=1 coding=0x90 pid=0x1212 subpath=0 subclip=0 format=0 rate=0 char=0 lang=pol
+  pg type=1 coding=0x90 pid=0x1213 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1214 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ron
+  pg type=1 coding=0x90 pid=0x1215 subpath=0 subclip=0 format=0 rate=0 char=0 lang=srp
+  pg type=1 coding=0x90 pid=0x1216 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slk
+  pg type=1 coding=0x90 pid=0x1217 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slv
+  pg type=1 coding=0x90 pid=0x1218 subpath=0 subclip=0 format=0 rate=0 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1219 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ukr
+item 1 clip=00082 codec=M2TS stc=0 multi=1 angles=4 cc=5 in=524280 out=1763017 still=0/0 ra=0 v=1 a=10 pg=26 pippg=0 ig=0 sa=0 sv=0 dv=0
+  angle 1 clip=00083 codec=M2TS stc=0
+  angle 2 clip=00084 codec=M2TS stc=0
+  angle 3 clip=00085 codec=M2TS stc=0
+  video type=1 coding=0x1b pid=0x1011 subpath=0 subclip=0 format=6 rate=1 char=0 lang=
+  audio type=1 coding=0x86 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  audio type=1 coding=0x82 pid=0x1103 subpath=0 subclip=0 format=6 rate=1 char=0 lang=fra
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=6 rate=1 char=0 lang=por
+  audio type=1 coding=0x82 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=rus
+  audio type=1 coding=0x81 pid=0x1106 subpath=0 subclip=0 format=6 rate=1 char=0 lang=ces
+  audio type=1 coding=0x81 pid=0x1107 subpath=0 subclip=0 format=6 rate=1 char=0 lang=hun
+  audio type=1 coding=0x81 pid=0x1108 subpath=0 subclip=0 format=6 rate=1 char=0 lang=pol
+  audio type=1 coding=0x81 pid=0x1109 subpath=0 subclip=0 format=6 rate=1 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1200 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x1201 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x1202 subpath=0 subclip=0 format=0 rate=0 char=0 lang=fra
+  pg type=1 coding=0x90 pid=0x1203 subpath=0 subclip=0 format=0 rate=0 char=0 lang=nld
+  pg type=1 coding=0x90 pid=0x1204 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1205 subpath=0 subclip=0 format=0 rate=0 char=0 lang=rus
+  pg type=1 coding=0x90 pid=0x1206 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ara
+  pg type=1 coding=0x90 pid=0x1207 subpath=0 subclip=0 format=0 rate=0 char=0 lang=bul
+  pg type=1 coding=0x90 pid=0x1208 subpath=0 subclip=0 format=0 rate=0 char=0 lang=hrv
+  pg type=1 coding=0x90 pid=0x1209 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ces
+  pg type=1 coding=0x90 pid=0x120a subpath=0 subclip=0 format=0 rate=0 char=0 lang=est
+  pg type=1 coding=0x90 pid=0x120b subpath=0 subclip=0 format=0 rate=0 char=0 lang=ell
+  pg type=1 coding=0x90 pid=0x120c subpath=0 subclip=0 format=0 rate=0 char=0 lang=heb
+  pg type=1 coding=0x90 pid=0x120d subpath=0 subclip=0 format=0 rate=0 char=0 lang=hun
+  pg type=1 coding=0x90 pid=0x120e subpath=0 subclip=0 format=0 rate=0 char=0 lang=isl
+  pg type=1 coding=0x90 pid=0x120f subpath=0 subclip=0 format=0 rate=0 char=0 lang=lav
+  pg type=1 coding=0x90 pid=0x1210 subpath=0 subclip=0 format=0 rate=0 char=0 lang=lit
+  pg type=1 coding=0x90 pid=0x1211 subpath=0 subclip=0 format=0 rate=0 char=0 lang=zho
+  pg type=1 coding=0x90 pid=0x1212 subpath=0 subclip=0 format=0 rate=0 char=0 lang=pol
+  pg type=1 coding=0x90 pid=0x1213 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1214 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ron
+  pg type=1 coding=0x90 pid=0x1215 subpath=0 subclip=0 format=0 rate=0 char=0 lang=srp
+  pg type=1 coding=0x90 pid=0x1216 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slk
+  pg type=1 coding=0x90 pid=0x1217 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slv
+  pg type=1 coding=0x90 pid=0x1218 subpath=0 subclip=0 format=0 rate=0 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1219 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ukr
+item 2 clip=00086 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=524280 out=12241610 still=0/0 ra=0 v=1 a=10 pg=26 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x1b pid=0x1011 subpath=0 subclip=0 format=6 rate=1 char=0 lang=
+  audio type=1 coding=0x86 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  audio type=1 coding=0x82 pid=0x1103 subpath=0 subclip=0 format=6 rate=1 char=0 lang=fra
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=6 rate=1 char=0 lang=por
+  audio type=1 coding=0x82 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=rus
+  audio type=1 coding=0x81 pid=0x1106 subpath=0 subclip=0 format=6 rate=1 char=0 lang=ces
+  audio type=1 coding=0x81 pid=0x1107 subpath=0 subclip=0 format=6 rate=1 char=0 lang=hun
+  audio type=1 coding=0x81 pid=0x1108 subpath=0 subclip=0 format=6 rate=1 char=0 lang=pol
+  audio type=1 coding=0x81 pid=0x1109 subpath=0 subclip=0 format=6 rate=1 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1200 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x1201 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x1202 subpath=0 subclip=0 format=0 rate=0 char=0 lang=fra
+  pg type=1 coding=0x90 pid=0x1203 subpath=0 subclip=0 format=0 rate=0 char=0 lang=nld
+  pg type=1 coding=0x90 pid=0x1204 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1205 subpath=0 subclip=0 format=0 rate=0 char=0 lang=rus
+  pg type=1 coding=0x90 pid=0x1206 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ara
+  pg type=1 coding=0x90 pid=0x1207 subpath=0 subclip=0 format=0 rate=0 char=0 lang=bul
+  pg type=1 coding=0x90 pid=0x1208 subpath=0 subclip=0 format=0 rate=0 char=0 lang=hrv
+  pg type=1 coding=0x90 pid=0x1209 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ces
+  pg type=1 coding=0x90 pid=0x120a subpath=0 subclip=0 format=0 rate=0 char=0 lang=est
+  pg type=1 coding=0x90 pid=0x120b subpath=0 subclip=0 format=0 rate=0 char=0 lang=ell
+  pg type=1 coding=0x90 pid=0x120c subpath=0 subclip=0 format=0 rate=0 char=0 lang=heb
+  pg type=1 coding=0x90 pid=0x120d subpath=0 subclip=0 format=0 rate=0 char=0 lang=hun
+  pg type=1 coding=0x90 pid=0x120e subpath=0 subclip=0 format=0 rate=0 char=0 lang=isl
+  pg type=1 coding=0x90 pid=0x120f subpath=0 subclip=0 format=0 rate=0 char=0 lang=lav
+  pg type=1 coding=0x90 pid=0x1210 subpath=0 subclip=0 format=0 rate=0 char=0 lang=lit
+  pg type=1 coding=0x90 pid=0x1211 subpath=0 subclip=0 format=0 rate=0 char=0 lang=zho
+  pg type=1 coding=0x90 pid=0x1212 subpath=0 subclip=0 format=0 rate=0 char=0 lang=pol
+  pg type=1 coding=0x90 pid=0x1213 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1214 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ron
+  pg type=1 coding=0x90 pid=0x1215 subpath=0 subclip=0 format=0 rate=0 char=0 lang=srp
+  pg type=1 coding=0x90 pid=0x1216 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slk
+  pg type=1 coding=0x90 pid=0x1217 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slv
+  pg type=1 coding=0x90 pid=0x1218 subpath=0 subclip=0 format=0 rate=0 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1219 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ukr
+item 3 clip=00087 codec=M2TS stc=0 multi=1 angles=4 cc=5 in=524280 out=1550930 still=0/0 ra=0 v=1 a=10 pg=26 pippg=0 ig=0 sa=0 sv=0 dv=0
+  angle 1 clip=00088 codec=M2TS stc=0
+  angle 2 clip=00089 codec=M2TS stc=0
+  angle 3 clip=00090 codec=M2TS stc=0
+  video type=1 coding=0x1b pid=0x1011 subpath=0 subclip=0 format=6 rate=1 char=0 lang=
+  audio type=1 coding=0x86 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  audio type=1 coding=0x82 pid=0x1103 subpath=0 subclip=0 format=6 rate=1 char=0 lang=fra
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=6 rate=1 char=0 lang=por
+  audio type=1 coding=0x82 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=rus
+  audio type=1 coding=0x81 pid=0x1106 subpath=0 subclip=0 format=6 rate=1 char=0 lang=ces
+  audio type=1 coding=0x81 pid=0x1107 subpath=0 subclip=0 format=6 rate=1 char=0 lang=hun
+  audio type=1 coding=0x81 pid=0x1108 subpath=0 subclip=0 format=6 rate=1 char=0 lang=pol
+  audio type=1 coding=0x81 pid=0x1109 subpath=0 subclip=0 format=6 rate=1 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1200 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x1201 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x1202 subpath=0 subclip=0 format=0 rate=0 char=0 lang=fra
+  pg type=1 coding=0x90 pid=0x1203 subpath=0 subclip=0 format=0 rate=0 char=0 lang=nld
+  pg type=1 coding=0x90 pid=0x1204 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1205 subpath=0 subclip=0 format=0 rate=0 char=0 lang=rus
+  pg type=1 coding=0x90 pid=0x1206 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ara
+  pg type=1 coding=0x90 pid=0x1207 subpath=0 subclip=0 format=0 rate=0 char=0 lang=bul
+  pg type=1 coding=0x90 pid=0x1208 subpath=0 subclip=0 format=0 rate=0 char=0 lang=hrv
+  pg type=1 coding=0x90 pid=0x1209 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ces
+  pg type=1 coding=0x90 pid=0x120a subpath=0 subclip=0 format=0 rate=0 char=0 lang=est
+  pg type=1 coding=0x90 pid=0x120b subpath=0 subclip=0 format=0 rate=0 char=0 lang=ell
+  pg type=1 coding=0x90 pid=0x120c subpath=0 subclip=0 format=0 rate=0 char=0 lang=heb
+  pg type=1 coding=0x90 pid=0x120d subpath=0 subclip=0 format=0 rate=0 char=0 lang=hun
+  pg type=1 coding=0x90 pid=0x120e subpath=0 subclip=0 format=0 rate=0 char=0 lang=isl
+  pg type=1 coding=0x90 pid=0x120f subpath=0 subclip=0 format=0 rate=0 char=0 lang=lav
+  pg type=1 coding=0x90 pid=0x1210 subpath=0 subclip=0 format=0 rate=0 char=0 lang=lit
+  pg type=1 coding=0x90 pid=0x1211 subpath=0 subclip=0 format=0 rate=0 char=0 lang=zho
+  pg type=1 coding=0x90 pid=0x1212 subpath=0 subclip=0 format=0 rate=0 char=0 lang=pol
+  pg type=1 coding=0x90 pid=0x1213 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1214 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ron
+  pg type=1 coding=0x90 pid=0x1215 subpath=0 subclip=0 format=0 rate=0 char=0 lang=srp
+  pg type=1 coding=0x90 pid=0x1216 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slk
+  pg type=1 coding=0x90 pid=0x1217 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slv
+  pg type=1 coding=0x90 pid=0x1218 subpath=0 subclip=0 format=0 rate=0 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1219 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ukr
+item 4 clip=00091 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=524280 out=23444677 still=0/0 ra=0 v=1 a=10 pg=26 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x1b pid=0x1011 subpath=0 subclip=0 format=6 rate=1 char=0 lang=
+  audio type=1 coding=0x86 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  audio type=1 coding=0x82 pid=0x1103 subpath=0 subclip=0 format=6 rate=1 char=0 lang=fra
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=6 rate=1 char=0 lang=por
+  audio type=1 coding=0x82 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=rus
+  audio type=1 coding=0x81 pid=0x1106 subpath=0 subclip=0 format=6 rate=1 char=0 lang=ces
+  audio type=1 coding=0x81 pid=0x1107 subpath=0 subclip=0 format=6 rate=1 char=0 lang=hun
+  audio type=1 coding=0x81 pid=0x1108 subpath=0 subclip=0 format=6 rate=1 char=0 lang=pol
+  audio type=1 coding=0x81 pid=0x1109 subpath=0 subclip=0 format=6 rate=1 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1200 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x1201 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x1202 subpath=0 subclip=0 format=0 rate=0 char=0 lang=fra
+  pg type=1 coding=0x90 pid=0x1203 subpath=0 subclip=0 format=0 rate=0 char=0 lang=nld
+  pg type=1 coding=0x90 pid=0x1204 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1205 subpath=0 subclip=0 format=0 rate=0 char=0 lang=rus
+  pg type=1 coding=0x90 pid=0x1206 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ara
+  pg type=1 coding=0x90 pid=0x1207 subpath=0 subclip=0 format=0 rate=0 char=0 lang=bul
+  pg type=1 coding=0x90 pid=0x1208 subpath=0 subclip=0 format=0 rate=0 char=0 lang=hrv
+  pg type=1 coding=0x90 pid=0x1209 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ces
+  pg type=1 coding=0x90 pid=0x120a subpath=0 subclip=0 format=0 rate=0 char=0 lang=est
+  pg type=1 coding=0x90 pid=0x120b subpath=0 subclip=0 format=0 rate=0 char=0 lang=ell
+  pg type=1 coding=0x90 pid=0x120c subpath=0 subclip=0 format=0 rate=0 char=0 lang=heb
+  pg type=1 coding=0x90 pid=0x120d subpath=0 subclip=0 format=0 rate=0 char=0 lang=hun
+  pg type=1 coding=0x90 pid=0x120e subpath=0 subclip=0 format=0 rate=0 char=0 lang=isl
+  pg type=1 coding=0x90 pid=0x120f subpath=0 subclip=0 format=0 rate=0 char=0 lang=lav
+  pg type=1 coding=0x90 pid=0x1210 subpath=0 subclip=0 format=0 rate=0 char=0 lang=lit
+  pg type=1 coding=0x90 pid=0x1211 subpath=0 subclip=0 format=0 rate=0 char=0 lang=zho
+  pg type=1 coding=0x90 pid=0x1212 subpath=0 subclip=0 format=0 rate=0 char=0 lang=pol
+  pg type=1 coding=0x90 pid=0x1213 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1214 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ron
+  pg type=1 coding=0x90 pid=0x1215 subpath=0 subclip=0 format=0 rate=0 char=0 lang=srp
+  pg type=1 coding=0x90 pid=0x1216 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slk
+  pg type=1 coding=0x90 pid=0x1217 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slv
+  pg type=1 coding=0x90 pid=0x1218 subpath=0 subclip=0 format=0 rate=0 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1219 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ukr
+item 5 clip=00092 codec=M2TS stc=0 multi=1 angles=4 cc=5 in=524280 out=1652281 still=0/0 ra=0 v=1 a=10 pg=26 pippg=0 ig=0 sa=0 sv=0 dv=0
+  angle 1 clip=00093 codec=M2TS stc=0
+  angle 2 clip=00094 codec=M2TS stc=0
+  angle 3 clip=00095 codec=M2TS stc=0
+  video type=1 coding=0x1b pid=0x1011 subpath=0 subclip=0 format=6 rate=1 char=0 lang=
+  audio type=1 coding=0x86 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  audio type=1 coding=0x82 pid=0x1103 subpath=0 subclip=0 format=6 rate=1 char=0 lang=fra
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=6 rate=1 char=0 lang=por
+  audio type=1 coding=0x82 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=rus
+  audio type=1 coding=0x81 pid=0x1106 subpath=0 subclip=0 format=6 rate=1 char=0 lang=ces
+  audio type=1 coding=0x81 pid=0x1107 subpath=0 subclip=0 format=6 rate=1 char=0 lang=hun
+  audio type=1 coding=0x81 pid=0x1108 subpath=0 subclip=0 format=6 rate=1 char=0 lang=pol
+  audio type=1 coding=0x81 pid=0x1109 subpath=0 subclip=0 format=6 rate=1 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1200 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x1201 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x1202 subpath=0 subclip=0 format=0 rate=0 char=0 lang=fra
+  pg type=1 coding=0x90 pid=0x1203 subpath=0 subclip=0 format=0 rate=0 char=0 lang=nld
+  pg type=1 coding=0x90 pid=0x1204 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1205 subpath=0 subclip=0 format=0 rate=0 char=0 lang=rus
+  pg type=1 coding=0x90 pid=0x1206 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ara
+  pg type=1 coding=0x90 pid=0x1207 subpath=0 subclip=0 format=0 rate=0 char=0 lang=bul
+  pg type=1 coding=0x90 pid=0x1208 subpath=0 subclip=0 format=0 rate=0 char=0 lang=hrv
+  pg type=1 coding=0x90 pid=0x1209 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ces
+  pg type=1 coding=0x90 pid=0x120a subpath=0 subclip=0 format=0 rate=0 char=0 lang=est
+  pg type=1 coding=0x90 pid=0x120b subpath=0 subclip=0 format=0 rate=0 char=0 lang=ell
+  pg type=1 coding=0x90 pid=0x120c subpath=0 subclip=0 format=0 rate=0 char=0 lang=heb
+  pg type=1 coding=0x90 pid=0x120d subpath=0 subclip=0 format=0 rate=0 char=0 lang=hun
+  pg type=1 coding=0x90 pid=0x120e subpath=0 subclip=0 format=0 rate=0 char=0 lang=isl
+  pg type=1 coding=0x90 pid=0x120f subpath=0 subclip=0 format=0 rate=0 char=0 lang=lav
+  pg type=1 coding=0x90 pid=0x1210 subpath=0 subclip=0 format=0 rate=0 char=0 lang=lit
+  pg type=1 coding=0x90 pid=0x1211 subpath=0 subclip=0 format=0 rate=0 char=0 lang=zho
+  pg type=1 coding=0x90 pid=0x1212 subpath=0 subclip=0 format=0 rate=0 char=0 lang=pol
+  pg type=1 coding=0x90 pid=0x1213 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1214 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ron
+  pg type=1 coding=0x90 pid=0x1215 subpath=0 subclip=0 format=0 rate=0 char=0 lang=srp
+  pg type=1 coding=0x90 pid=0x1216 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slk
+  pg type=1 coding=0x90 pid=0x1217 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slv
+  pg type=1 coding=0x90 pid=0x1218 subpath=0 subclip=0 format=0 rate=0 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1219 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ukr
+item 6 clip=00096 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=524280 out=10665035 still=0/0 ra=0 v=1 a=10 pg=26 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x1b pid=0x1011 subpath=0 subclip=0 format=6 rate=1 char=0 lang=
+  audio type=1 coding=0x86 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  audio type=1 coding=0x82 pid=0x1103 subpath=0 subclip=0 format=6 rate=1 char=0 lang=fra
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=6 rate=1 char=0 lang=por
+  audio type=1 coding=0x82 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=rus
+  audio type=1 coding=0x81 pid=0x1106 subpath=0 subclip=0 format=6 rate=1 char=0 lang=ces
+  audio type=1 coding=0x81 pid=0x1107 subpath=0 subclip=0 format=6 rate=1 char=0 lang=hun
+  audio type=1 coding=0x81 pid=0x1108 subpath=0 subclip=0 format=6 rate=1 char=0 lang=pol
+  audio type=1 coding=0x81 pid=0x1109 subpath=0 subclip=0 format=6 rate=1 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1200 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x1201 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x1202 subpath=0 subclip=0 format=0 rate=0 char=0 lang=fra
+  pg type=1 coding=0x90 pid=0x1203 subpath=0 subclip=0 format=0 rate=0 char=0 lang=nld
+  pg type=1 coding=0x90 pid=0x1204 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1205 subpath=0 subclip=0 format=0 rate=0 char=0 lang=rus
+  pg type=1 coding=0x90 pid=0x1206 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ara
+  pg type=1 coding=0x90 pid=0x1207 subpath=0 subclip=0 format=0 rate=0 char=0 lang=bul
+  pg type=1 coding=0x90 pid=0x1208 subpath=0 subclip=0 format=0 rate=0 char=0 lang=hrv
+  pg type=1 coding=0x90 pid=0x1209 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ces
+  pg type=1 coding=0x90 pid=0x120a subpath=0 subclip=0 format=0 rate=0 char=0 lang=est
+  pg type=1 coding=0x90 pid=0x120b subpath=0 subclip=0 format=0 rate=0 char=0 lang=ell
+  pg type=1 coding=0x90 pid=0x120c subpath=0 subclip=0 format=0 rate=0 char=0 lang=heb
+  pg type=1 coding=0x90 pid=0x120d subpath=0 subclip=0 format=0 rate=0 char=0 lang=hun
+  pg type=1 coding=0x90 pid=0x120e subpath=0 subclip=0 format=0 rate=0 char=0 lang=isl
+  pg type=1 coding=0x90 pid=0x120f subpath=0 subclip=0 format=0 rate=0 char=0 lang=lav
+  pg type=1 coding=0x90 pid=0x1210 subpath=0 subclip=0 format=0 rate=0 char=0 lang=lit
+  pg type=1 coding=0x90 pid=0x1211 subpath=0 subclip=0 format=0 rate=0 char=0 lang=zho
+  pg type=1 coding=0x90 pid=0x1212 subpath=0 subclip=0 format=0 rate=0 char=0 lang=pol
+  pg type=1 coding=0x90 pid=0x1213 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1214 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ron
+  pg type=1 coding=0x90 pid=0x1215 subpath=0 subclip=0 format=0 rate=0 char=0 lang=srp
+  pg type=1 coding=0x90 pid=0x1216 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slk
+  pg type=1 coding=0x90 pid=0x1217 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slv
+  pg type=1 coding=0x90 pid=0x1218 subpath=0 subclip=0 format=0 rate=0 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1219 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ukr
+item 7 clip=00097 codec=M2TS stc=0 multi=1 angles=4 cc=5 in=524280 out=1597852 still=0/0 ra=0 v=1 a=10 pg=26 pippg=0 ig=0 sa=0 sv=0 dv=0
+  angle 1 clip=00098 codec=M2TS stc=0
+  angle 2 clip=00099 codec=M2TS stc=0
+  angle 3 clip=00100 codec=M2TS stc=0
+  video type=1 coding=0x1b pid=0x1011 subpath=0 subclip=0 format=6 rate=1 char=0 lang=
+  audio type=1 coding=0x86 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  audio type=1 coding=0x82 pid=0x1103 subpath=0 subclip=0 format=6 rate=1 char=0 lang=fra
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=6 rate=1 char=0 lang=por
+  audio type=1 coding=0x82 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=rus
+  audio type=1 coding=0x81 pid=0x1106 subpath=0 subclip=0 format=6 rate=1 char=0 lang=ces
+  audio type=1 coding=0x81 pid=0x1107 subpath=0 subclip=0 format=6 rate=1 char=0 lang=hun
+  audio type=1 coding=0x81 pid=0x1108 subpath=0 subclip=0 format=6 rate=1 char=0 lang=pol
+  audio type=1 coding=0x81 pid=0x1109 subpath=0 subclip=0 format=6 rate=1 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1200 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x1201 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x1202 subpath=0 subclip=0 format=0 rate=0 char=0 lang=fra
+  pg type=1 coding=0x90 pid=0x1203 subpath=0 subclip=0 format=0 rate=0 char=0 lang=nld
+  pg type=1 coding=0x90 pid=0x1204 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1205 subpath=0 subclip=0 format=0 rate=0 char=0 lang=rus
+  pg type=1 coding=0x90 pid=0x1206 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ara
+  pg type=1 coding=0x90 pid=0x1207 subpath=0 subclip=0 format=0 rate=0 char=0 lang=bul
+  pg type=1 coding=0x90 pid=0x1208 subpath=0 subclip=0 format=0 rate=0 char=0 lang=hrv
+  pg type=1 coding=0x90 pid=0x1209 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ces
+  pg type=1 coding=0x90 pid=0x120a subpath=0 subclip=0 format=0 rate=0 char=0 lang=est
+  pg type=1 coding=0x90 pid=0x120b subpath=0 subclip=0 format=0 rate=0 char=0 lang=ell
+  pg type=1 coding=0x90 pid=0x120c subpath=0 subclip=0 format=0 rate=0 char=0 lang=heb
+  pg type=1 coding=0x90 pid=0x120d subpath=0 subclip=0 format=0 rate=0 char=0 lang=hun
+  pg type=1 coding=0x90 pid=0x120e subpath=0 subclip=0 format=0 rate=0 char=0 lang=isl
+  pg type=1 coding=0x90 pid=0x120f subpath=0 subclip=0 format=0 rate=0 char=0 lang=lav
+  pg type=1 coding=0x90 pid=0x1210 subpath=0 subclip=0 format=0 rate=0 char=0 lang=lit
+  pg type=1 coding=0x90 pid=0x1211 subpath=0 subclip=0 format=0 rate=0 char=0 lang=zho
+  pg type=1 coding=0x90 pid=0x1212 subpath=0 subclip=0 format=0 rate=0 char=0 lang=pol
+  pg type=1 coding=0x90 pid=0x1213 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1214 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ron
+  pg type=1 coding=0x90 pid=0x1215 subpath=0 subclip=0 format=0 rate=0 char=0 lang=srp
+  pg type=1 coding=0x90 pid=0x1216 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slk
+  pg type=1 coding=0x90 pid=0x1217 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slv
+  pg type=1 coding=0x90 pid=0x1218 subpath=0 subclip=0 format=0 rate=0 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1219 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ukr
+item 8 clip=00101 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=524280 out=3439066 still=0/0 ra=0 v=1 a=10 pg=26 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x1b pid=0x1011 subpath=0 subclip=0 format=6 rate=1 char=0 lang=
+  audio type=1 coding=0x86 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  audio type=1 coding=0x82 pid=0x1103 subpath=0 subclip=0 format=6 rate=1 char=0 lang=fra
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=6 rate=1 char=0 lang=por
+  audio type=1 coding=0x82 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=rus
+  audio type=1 coding=0x81 pid=0x1106 subpath=0 subclip=0 format=6 rate=1 char=0 lang=ces
+  audio type=1 coding=0x81 pid=0x1107 subpath=0 subclip=0 format=6 rate=1 char=0 lang=hun
+  audio type=1 coding=0x81 pid=0x1108 subpath=0 subclip=0 format=6 rate=1 char=0 lang=pol
+  audio type=1 coding=0x81 pid=0x1109 subpath=0 subclip=0 format=6 rate=1 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1200 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x1201 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x1202 subpath=0 subclip=0 format=0 rate=0 char=0 lang=fra
+  pg type=1 coding=0x90 pid=0x1203 subpath=0 subclip=0 format=0 rate=0 char=0 lang=nld
+  pg type=1 coding=0x90 pid=0x1204 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1205 subpath=0 subclip=0 format=0 rate=0 char=0 lang=rus
+  pg type=1 coding=0x90 pid=0x1206 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ara
+  pg type=1 coding=0x90 pid=0x1207 subpath=0 subclip=0 format=0 rate=0 char=0 lang=bul
+  pg type=1 coding=0x90 pid=0x1208 subpath=0 subclip=0 format=0 rate=0 char=0 lang=hrv
+  pg type=1 coding=0x90 pid=0x1209 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ces
+  pg type=1 coding=0x90 pid=0x120a subpath=0 subclip=0 format=0 rate=0 char=0 lang=est
+  pg type=1 coding=0x90 pid=0x120b subpath=0 subclip=0 format=0 rate=0 char=0 lang=ell
+  pg type=1 coding=0x90 pid=0x120c subpath=0 subclip=0 format=0 rate=0 char=0 lang=heb
+  pg type=1 coding=0x90 pid=0x120d subpath=0 subclip=0 format=0 rate=0 char=0 lang=hun
+  pg type=1 coding=0x90 pid=0x120e subpath=0 subclip=0 format=0 rate=0 char=0 lang=isl
+  pg type=1 coding=0x90 pid=0x120f subpath=0 subclip=0 format=0 rate=0 char=0 lang=lav
+  pg type=1 coding=0x90 pid=0x1210 subpath=0 subclip=0 format=0 rate=0 char=0 lang=lit
+  pg type=1 coding=0x90 pid=0x1211 subpath=0 subclip=0 format=0 rate=0 char=0 lang=zho
+  pg type=1 coding=0x90 pid=0x1212 subpath=0 subclip=0 format=0 rate=0 char=0 lang=pol
+  pg type=1 coding=0x90 pid=0x1213 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1214 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ron
+  pg type=1 coding=0x90 pid=0x1215 subpath=0 subclip=0 format=0 rate=0 char=0 lang=srp
+  pg type=1 coding=0x90 pid=0x1216 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slk
+  pg type=1 coding=0x90 pid=0x1217 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slv
+  pg type=1 coding=0x90 pid=0x1218 subpath=0 subclip=0 format=0 rate=0 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1219 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ukr
+item 9 clip=00102 codec=M2TS stc=0 multi=1 angles=4 cc=5 in=524280 out=1657912 still=0/0 ra=0 v=1 a=10 pg=26 pippg=0 ig=0 sa=0 sv=0 dv=0
+  angle 1 clip=00103 codec=M2TS stc=0
+  angle 2 clip=00104 codec=M2TS stc=0
+  angle 3 clip=00105 codec=M2TS stc=0
+  video type=1 coding=0x1b pid=0x1011 subpath=0 subclip=0 format=6 rate=1 char=0 lang=
+  audio type=1 coding=0x86 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  audio type=1 coding=0x82 pid=0x1103 subpath=0 subclip=0 format=6 rate=1 char=0 lang=fra
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=6 rate=1 char=0 lang=por
+  audio type=1 coding=0x82 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=rus
+  audio type=1 coding=0x81 pid=0x1106 subpath=0 subclip=0 format=6 rate=1 char=0 lang=ces
+  audio type=1 coding=0x81 pid=0x1107 subpath=0 subclip=0 format=6 rate=1 char=0 lang=hun
+  audio type=1 coding=0x81 pid=0x1108 subpath=0 subclip=0 format=6 rate=1 char=0 lang=pol
+  audio type=1 coding=0x81 pid=0x1109 subpath=0 subclip=0 format=6 rate=1 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1200 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x1201 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x1202 subpath=0 subclip=0 format=0 rate=0 char=0 lang=fra
+  pg type=1 coding=0x90 pid=0x1203 subpath=0 subclip=0 format=0 rate=0 char=0 lang=nld
+  pg type=1 coding=0x90 pid=0x1204 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1205 subpath=0 subclip=0 format=0 rate=0 char=0 lang=rus
+  pg type=1 coding=0x90 pid=0x1206 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ara
+  pg type=1 coding=0x90 pid=0x1207 subpath=0 subclip=0 format=0 rate=0 char=0 lang=bul
+  pg type=1 coding=0x90 pid=0x1208 subpath=0 subclip=0 format=0 rate=0 char=0 lang=hrv
+  pg type=1 coding=0x90 pid=0x1209 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ces
+  pg type=1 coding=0x90 pid=0x120a subpath=0 subclip=0 format=0 rate=0 char=0 lang=est
+  pg type=1 coding=0x90 pid=0x120b subpath=0 subclip=0 format=0 rate=0 char=0 lang=ell
+  pg type=1 coding=0x90 pid=0x120c subpath=0 subclip=0 format=0 rate=0 char=0 lang=heb
+  pg type=1 coding=0x90 pid=0x120d subpath=0 subclip=0 format=0 rate=0 char=0 lang=hun
+  pg type=1 coding=0x90 pid=0x120e subpath=0 subclip=0 format=0 rate=0 char=0 lang=isl
+  pg type=1 coding=0x90 pid=0x120f subpath=0 subclip=0 format=0 rate=0 char=0 lang=lav
+  pg type=1 coding=0x90 pid=0x1210 subpath=0 subclip=0 format=0 rate=0 char=0 lang=lit
+  pg type=1 coding=0x90 pid=0x1211 subpath=0 subclip=0 format=0 rate=0 char=0 lang=zho
+  pg type=1 coding=0x90 pid=0x1212 subpath=0 subclip=0 format=0 rate=0 char=0 lang=pol
+  pg type=1 coding=0x90 pid=0x1213 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1214 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ron
+  pg type=1 coding=0x90 pid=0x1215 subpath=0 subclip=0 format=0 rate=0 char=0 lang=srp
+  pg type=1 coding=0x90 pid=0x1216 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slk
+  pg type=1 coding=0x90 pid=0x1217 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slv
+  pg type=1 coding=0x90 pid=0x1218 subpath=0 subclip=0 format=0 rate=0 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1219 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ukr
+item 10 clip=00106 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=524280 out=11057302 still=0/0 ra=0 v=1 a=10 pg=26 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x1b pid=0x1011 subpath=0 subclip=0 format=6 rate=1 char=0 lang=
+  audio type=1 coding=0x86 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  audio type=1 coding=0x82 pid=0x1103 subpath=0 subclip=0 format=6 rate=1 char=0 lang=fra
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=6 rate=1 char=0 lang=por
+  audio type=1 coding=0x82 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=rus
+  audio type=1 coding=0x81 pid=0x1106 subpath=0 subclip=0 format=6 rate=1 char=0 lang=ces
+  audio type=1 coding=0x81 pid=0x1107 subpath=0 subclip=0 format=6 rate=1 char=0 lang=hun
+  audio type=1 coding=0x81 pid=0x1108 subpath=0 subclip=0 format=6 rate=1 char=0 lang=pol
+  audio type=1 coding=0x81 pid=0x1109 subpath=0 subclip=0 format=6 rate=1 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1200 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x1201 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x1202 subpath=0 subclip=0 format=0 rate=0 char=0 lang=fra
+  pg type=1 coding=0x90 pid=0x1203 subpath=0 subclip=0 format=0 rate=0 char=0 lang=nld
+  pg type=1 coding=0x90 pid=0x1204 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1205 subpath=0 subclip=0 format=0 rate=0 char=0 lang=rus
+  pg type=1 coding=0x90 pid=0x1206 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ara
+  pg type=1 coding=0x90 pid=0x1207 subpath=0 subclip=0 format=0 rate=0 char=0 lang=bul
+  pg type=1 coding=0x90 pid=0x1208 subpath=0 subclip=0 format=0 rate=0 char=0 lang=hrv
+  pg type=1 coding=0x90 pid=0x1209 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ces
+  pg type=1 coding=0x90 pid=0x120a subpath=0 subclip=0 format=0 rate=0 char=0 lang=est
+  pg type=1 coding=0x90 pid=0x120b subpath=0 subclip=0 format=0 rate=0 char=0 lang=ell
+  pg type=1 coding=0x90 pid=0x120c subpath=0 subclip=0 format=0 rate=0 char=0 lang=heb
+  pg type=1 coding=0x90 pid=0x120d subpath=0 subclip=0 format=0 rate=0 char=0 lang=hun
+  pg type=1 coding=0x90 pid=0x120e subpath=0 subclip=0 format=0 rate=0 char=0 lang=isl
+  pg type=1 coding=0x90 pid=0x120f subpath=0 subclip=0 format=0 rate=0 char=0 lang=lav
+  pg type=1 coding=0x90 pid=0x1210 subpath=0 subclip=0 format=0 rate=0 char=0 lang=lit
+  pg type=1 coding=0x90 pid=0x1211 subpath=0 subclip=0 format=0 rate=0 char=0 lang=zho
+  pg type=1 coding=0x90 pid=0x1212 subpath=0 subclip=0 format=0 rate=0 char=0 lang=pol
+  pg type=1 coding=0x90 pid=0x1213 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1214 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ron
+  pg type=1 coding=0x90 pid=0x1215 subpath=0 subclip=0 format=0 rate=0 char=0 lang=srp
+  pg type=1 coding=0x90 pid=0x1216 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slk
+  pg type=1 coding=0x90 pid=0x1217 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slv
+  pg type=1 coding=0x90 pid=0x1218 subpath=0 subclip=0 format=0 rate=0 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1219 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ukr
+item 11 clip=00107 codec=M2TS stc=0 multi=1 angles=4 cc=5 in=524280 out=1999503 still=0/0 ra=0 v=1 a=10 pg=26 pippg=0 ig=0 sa=0 sv=0 dv=0
+  angle 1 clip=00108 codec=M2TS stc=0
+  angle 2 clip=00109 codec=M2TS stc=0
+  angle 3 clip=00110 codec=M2TS stc=0
+  video type=1 coding=0x1b pid=0x1011 subpath=0 subclip=0 format=6 rate=1 char=0 lang=
+  audio type=1 coding=0x86 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  audio type=1 coding=0x82 pid=0x1103 subpath=0 subclip=0 format=6 rate=1 char=0 lang=fra
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=6 rate=1 char=0 lang=por
+  audio type=1 coding=0x82 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=rus
+  audio type=1 coding=0x81 pid=0x1106 subpath=0 subclip=0 format=6 rate=1 char=0 lang=ces
+  audio type=1 coding=0x81 pid=0x1107 subpath=0 subclip=0 format=6 rate=1 char=0 lang=hun
+  audio type=1 coding=0x81 pid=0x1108 subpath=0 subclip=0 format=6 rate=1 char=0 lang=pol
+  audio type=1 coding=0x81 pid=0x1109 subpath=0 subclip=0 format=6 rate=1 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1200 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x1201 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x1202 subpath=0 subclip=0 format=0 rate=0 char=0 lang=fra
+  pg type=1 coding=0x90 pid=0x1203 subpath=0 subclip=0 format=0 rate=0 char=0 lang=nld
+  pg type=1 coding=0x90 pid=0x1204 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1205 subpath=0 subclip=0 format=0 rate=0 char=0 lang=rus
+  pg type=1 coding=0x90 pid=0x1206 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ara
+  pg type=1 coding=0x90 pid=0x1207 subpath=0 subclip=0 format=0 rate=0 char=0 lang=bul
+  pg type=1 coding=0x90 pid=0x1208 subpath=0 subclip=0 format=0 rate=0 char=0 lang=hrv
+  pg type=1 coding=0x90 pid=0x1209 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ces
+  pg type=1 coding=0x90 pid=0x120a subpath=0 subclip=0 format=0 rate=0 char=0 lang=est
+  pg type=1 coding=0x90 pid=0x120b subpath=0 subclip=0 format=0 rate=0 char=0 lang=ell
+  pg type=1 coding=0x90 pid=0x120c subpath=0 subclip=0 format=0 rate=0 char=0 lang=heb
+  pg type=1 coding=0x90 pid=0x120d subpath=0 subclip=0 format=0 rate=0 char=0 lang=hun
+  pg type=1 coding=0x90 pid=0x120e subpath=0 subclip=0 format=0 rate=0 char=0 lang=isl
+  pg type=1 coding=0x90 pid=0x120f subpath=0 subclip=0 format=0 rate=0 char=0 lang=lav
+  pg type=1 coding=0x90 pid=0x1210 subpath=0 subclip=0 format=0 rate=0 char=0 lang=lit
+  pg type=1 coding=0x90 pid=0x1211 subpath=0 subclip=0 format=0 rate=0 char=0 lang=zho
+  pg type=1 coding=0x90 pid=0x1212 subpath=0 subclip=0 format=0 rate=0 char=0 lang=pol
+  pg type=1 coding=0x90 pid=0x1213 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1214 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ron
+  pg type=1 coding=0x90 pid=0x1215 subpath=0 subclip=0 format=0 rate=0 char=0 lang=srp
+  pg type=1 coding=0x90 pid=0x1216 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slk
+  pg type=1 coding=0x90 pid=0x1217 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slv
+  pg type=1 coding=0x90 pid=0x1218 subpath=0 subclip=0 format=0 rate=0 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1219 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ukr
+item 12 clip=00111 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=524280 out=12821565 still=0/0 ra=0 v=1 a=10 pg=26 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x1b pid=0x1011 subpath=0 subclip=0 format=6 rate=1 char=0 lang=
+  audio type=1 coding=0x86 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  audio type=1 coding=0x82 pid=0x1103 subpath=0 subclip=0 format=6 rate=1 char=0 lang=fra
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=6 rate=1 char=0 lang=por
+  audio type=1 coding=0x82 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=rus
+  audio type=1 coding=0x81 pid=0x1106 subpath=0 subclip=0 format=6 rate=1 char=0 lang=ces
+  audio type=1 coding=0x81 pid=0x1107 subpath=0 subclip=0 format=6 rate=1 char=0 lang=hun
+  audio type=1 coding=0x81 pid=0x1108 subpath=0 subclip=0 format=6 rate=1 char=0 lang=pol
+  audio type=1 coding=0x81 pid=0x1109 subpath=0 subclip=0 format=6 rate=1 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1200 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x1201 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x1202 subpath=0 subclip=0 format=0 rate=0 char=0 lang=fra
+  pg type=1 coding=0x90 pid=0x1203 subpath=0 subclip=0 format=0 rate=0 char=0 lang=nld
+  pg type=1 coding=0x90 pid=0x1204 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1205 subpath=0 subclip=0 format=0 rate=0 char=0 lang=rus
+  pg type=1 coding=0x90 pid=0x1206 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ara
+  pg type=1 coding=0x90 pid=0x1207 subpath=0 subclip=0 format=0 rate=0 char=0 lang=bul
+  pg type=1 coding=0x90 pid=0x1208 subpath=0 subclip=0 format=0 rate=0 char=0 lang=hrv
+  pg type=1 coding=0x90 pid=0x1209 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ces
+  pg type=1 coding=0x90 pid=0x120a subpath=0 subclip=0 format=0 rate=0 char=0 lang=est
+  pg type=1 coding=0x90 pid=0x120b subpath=0 subclip=0 format=0 rate=0 char=0 lang=ell
+  pg type=1 coding=0x90 pid=0x120c subpath=0 subclip=0 format=0 rate=0 char=0 lang=heb
+  pg type=1 coding=0x90 pid=0x120d subpath=0 subclip=0 format=0 rate=0 char=0 lang=hun
+  pg type=1 coding=0x90 pid=0x120e subpath=0 subclip=0 format=0 rate=0 char=0 lang=isl
+  pg type=1 coding=0x90 pid=0x120f subpath=0 subclip=0 format=0 rate=0 char=0 lang=lav
+  pg type=1 coding=0x90 pid=0x1210 subpath=0 subclip=0 format=0 rate=0 char=0 lang=lit
+  pg type=1 coding=0x90 pid=0x1211 subpath=0 subclip=0 format=0 rate=0 char=0 lang=zho
+  pg type=1 coding=0x90 pid=0x1212 subpath=0 subclip=0 format=0 rate=0 char=0 lang=pol
+  pg type=1 coding=0x90 pid=0x1213 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1214 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ron
+  pg type=1 coding=0x90 pid=0x1215 subpath=0 subclip=0 format=0 rate=0 char=0 lang=srp
+  pg type=1 coding=0x90 pid=0x1216 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slk
+  pg type=1 coding=0x90 pid=0x1217 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slv
+  pg type=1 coding=0x90 pid=0x1218 subpath=0 subclip=0 format=0 rate=0 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1219 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ukr
+item 13 clip=00112 codec=M2TS stc=0 multi=1 angles=4 cc=5 in=524280 out=1995750 still=0/0 ra=0 v=1 a=10 pg=26 pippg=0 ig=0 sa=0 sv=0 dv=0
+  angle 1 clip=00113 codec=M2TS stc=0
+  angle 2 clip=00114 codec=M2TS stc=0
+  angle 3 clip=00115 codec=M2TS stc=0
+  video type=1 coding=0x1b pid=0x1011 subpath=0 subclip=0 format=6 rate=1 char=0 lang=
+  audio type=1 coding=0x86 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  audio type=1 coding=0x82 pid=0x1103 subpath=0 subclip=0 format=6 rate=1 char=0 lang=fra
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=6 rate=1 char=0 lang=por
+  audio type=1 coding=0x82 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=rus
+  audio type=1 coding=0x81 pid=0x1106 subpath=0 subclip=0 format=6 rate=1 char=0 lang=ces
+  audio type=1 coding=0x81 pid=0x1107 subpath=0 subclip=0 format=6 rate=1 char=0 lang=hun
+  audio type=1 coding=0x81 pid=0x1108 subpath=0 subclip=0 format=6 rate=1 char=0 lang=pol
+  audio type=1 coding=0x81 pid=0x1109 subpath=0 subclip=0 format=6 rate=1 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1200 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x1201 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x1202 subpath=0 subclip=0 format=0 rate=0 char=0 lang=fra
+  pg type=1 coding=0x90 pid=0x1203 subpath=0 subclip=0 format=0 rate=0 char=0 lang=nld
+  pg type=1 coding=0x90 pid=0x1204 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1205 subpath=0 subclip=0 format=0 rate=0 char=0 lang=rus
+  pg type=1 coding=0x90 pid=0x1206 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ara
+  pg type=1 coding=0x90 pid=0x1207 subpath=0 subclip=0 format=0 rate=0 char=0 lang=bul
+  pg type=1 coding=0x90 pid=0x1208 subpath=0 subclip=0 format=0 rate=0 char=0 lang=hrv
+  pg type=1 coding=0x90 pid=0x1209 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ces
+  pg type=1 coding=0x90 pid=0x120a subpath=0 subclip=0 format=0 rate=0 char=0 lang=est
+  pg type=1 coding=0x90 pid=0x120b subpath=0 subclip=0 format=0 rate=0 char=0 lang=ell
+  pg type=1 coding=0x90 pid=0x120c subpath=0 subclip=0 format=0 rate=0 char=0 lang=heb
+  pg type=1 coding=0x90 pid=0x120d subpath=0 subclip=0 format=0 rate=0 char=0 lang=hun
+  pg type=1 coding=0x90 pid=0x120e subpath=0 subclip=0 format=0 rate=0 char=0 lang=isl
+  pg type=1 coding=0x90 pid=0x120f subpath=0 subclip=0 format=0 rate=0 char=0 lang=lav
+  pg type=1 coding=0x90 pid=0x1210 subpath=0 subclip=0 format=0 rate=0 char=0 lang=lit
+  pg type=1 coding=0x90 pid=0x1211 subpath=0 subclip=0 format=0 rate=0 char=0 lang=zho
+  pg type=1 coding=0x90 pid=0x1212 subpath=0 subclip=0 format=0 rate=0 char=0 lang=pol
+  pg type=1 coding=0x90 pid=0x1213 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1214 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ron
+  pg type=1 coding=0x90 pid=0x1215 subpath=0 subclip=0 format=0 rate=0 char=0 lang=srp
+  pg type=1 coding=0x90 pid=0x1216 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slk
+  pg type=1 coding=0x90 pid=0x1217 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slv
+  pg type=1 coding=0x90 pid=0x1218 subpath=0 subclip=0 format=0 rate=0 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1219 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ukr
+item 14 clip=00116 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=524280 out=4313690 still=0/0 ra=0 v=1 a=10 pg=26 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x1b pid=0x1011 subpath=0 subclip=0 format=6 rate=1 char=0 lang=
+  audio type=1 coding=0x86 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  audio type=1 coding=0x82 pid=0x1103 subpath=0 subclip=0 format=6 rate=1 char=0 lang=fra
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=6 rate=1 char=0 lang=por
+  audio type=1 coding=0x82 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=rus
+  audio type=1 coding=0x81 pid=0x1106 subpath=0 subclip=0 format=6 rate=1 char=0 lang=ces
+  audio type=1 coding=0x81 pid=0x1107 subpath=0 subclip=0 format=6 rate=1 char=0 lang=hun
+  audio type=1 coding=0x81 pid=0x1108 subpath=0 subclip=0 format=6 rate=1 char=0 lang=pol
+  audio type=1 coding=0x81 pid=0x1109 subpath=0 subclip=0 format=6 rate=1 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1200 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x1201 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x1202 subpath=0 subclip=0 format=0 rate=0 char=0 lang=fra
+  pg type=1 coding=0x90 pid=0x1203 subpath=0 subclip=0 format=0 rate=0 char=0 lang=nld
+  pg type=1 coding=0x90 pid=0x1204 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1205 subpath=0 subclip=0 format=0 rate=0 char=0 lang=rus
+  pg type=1 coding=0x90 pid=0x1206 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ara
+  pg type=1 coding=0x90 pid=0x1207 subpath=0 subclip=0 format=0 rate=0 char=0 lang=bul
+  pg type=1 coding=0x90 pid=0x1208 subpath=0 subclip=0 format=0 rate=0 char=0 lang=hrv
+  pg type=1 coding=0x90 pid=0x1209 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ces
+  pg type=1 coding=0x90 pid=0x120a subpath=0 subclip=0 format=0 rate=0 char=0 lang=est
+  pg type=1 coding=0x90 pid=0x120b subpath=0 subclip=0 format=0 rate=0 char=0 lang=ell
+  pg type=1 coding=0x90 pid=0x120c subpath=0 subclip=0 format=0 rate=0 char=0 lang=heb
+  pg type=1 coding=0x90 pid=0x120d subpath=0 subclip=0 format=0 rate=0 char=0 lang=hun
+  pg type=1 coding=0x90 pid=0x120e subpath=0 subclip=0 format=0 rate=0 char=0 lang=isl
+  pg type=1 coding=0x90 pid=0x120f subpath=0 subclip=0 format=0 rate=0 char=0 lang=lav
+  pg type=1 coding=0x90 pid=0x1210 subpath=0 subclip=0 format=0 rate=0 char=0 lang=lit
+  pg type=1 coding=0x90 pid=0x1211 subpath=0 subclip=0 format=0 rate=0 char=0 lang=zho
+  pg type=1 coding=0x90 pid=0x1212 subpath=0 subclip=0 format=0 rate=0 char=0 lang=pol
+  pg type=1 coding=0x90 pid=0x1213 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1214 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ron
+  pg type=1 coding=0x90 pid=0x1215 subpath=0 subclip=0 format=0 rate=0 char=0 lang=srp
+  pg type=1 coding=0x90 pid=0x1216 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slk
+  pg type=1 coding=0x90 pid=0x1217 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slv
+  pg type=1 coding=0x90 pid=0x1218 subpath=0 subclip=0 format=0 rate=0 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1219 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ukr
+item 15 clip=00117 codec=M2TS stc=0 multi=1 angles=4 cc=5 in=524280 out=1999503 still=0/0 ra=0 v=1 a=10 pg=26 pippg=0 ig=0 sa=0 sv=0 dv=0
+  angle 1 clip=00118 codec=M2TS stc=0
+  angle 2 clip=00119 codec=M2TS stc=0
+  angle 3 clip=00120 codec=M2TS stc=0
+  video type=1 coding=0x1b pid=0x1011 subpath=0 subclip=0 format=6 rate=1 char=0 lang=
+  audio type=1 coding=0x86 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  audio type=1 coding=0x82 pid=0x1103 subpath=0 subclip=0 format=6 rate=1 char=0 lang=fra
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=6 rate=1 char=0 lang=por
+  audio type=1 coding=0x82 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=rus
+  audio type=1 coding=0x81 pid=0x1106 subpath=0 subclip=0 format=6 rate=1 char=0 lang=ces
+  audio type=1 coding=0x81 pid=0x1107 subpath=0 subclip=0 format=6 rate=1 char=0 lang=hun
+  audio type=1 coding=0x81 pid=0x1108 subpath=0 subclip=0 format=6 rate=1 char=0 lang=pol
+  audio type=1 coding=0x81 pid=0x1109 subpath=0 subclip=0 format=6 rate=1 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1200 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x1201 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x1202 subpath=0 subclip=0 format=0 rate=0 char=0 lang=fra
+  pg type=1 coding=0x90 pid=0x1203 subpath=0 subclip=0 format=0 rate=0 char=0 lang=nld
+  pg type=1 coding=0x90 pid=0x1204 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1205 subpath=0 subclip=0 format=0 rate=0 char=0 lang=rus
+  pg type=1 coding=0x90 pid=0x1206 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ara
+  pg type=1 coding=0x90 pid=0x1207 subpath=0 subclip=0 format=0 rate=0 char=0 lang=bul
+  pg type=1 coding=0x90 pid=0x1208 subpath=0 subclip=0 format=0 rate=0 char=0 lang=hrv
+  pg type=1 coding=0x90 pid=0x1209 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ces
+  pg type=1 coding=0x90 pid=0x120a subpath=0 subclip=0 format=0 rate=0 char=0 lang=est
+  pg type=1 coding=0x90 pid=0x120b subpath=0 subclip=0 format=0 rate=0 char=0 lang=ell
+  pg type=1 coding=0x90 pid=0x120c subpath=0 subclip=0 format=0 rate=0 char=0 lang=heb
+  pg type=1 coding=0x90 pid=0x120d subpath=0 subclip=0 format=0 rate=0 char=0 lang=hun
+  pg type=1 coding=0x90 pid=0x120e subpath=0 subclip=0 format=0 rate=0 char=0 lang=isl
+  pg type=1 coding=0x90 pid=0x120f subpath=0 subclip=0 format=0 rate=0 char=0 lang=lav
+  pg type=1 coding=0x90 pid=0x1210 subpath=0 subclip=0 format=0 rate=0 char=0 lang=lit
+  pg type=1 coding=0x90 pid=0x1211 subpath=0 subclip=0 format=0 rate=0 char=0 lang=zho
+  pg type=1 coding=0x90 pid=0x1212 subpath=0 subclip=0 format=0 rate=0 char=0 lang=pol
+  pg type=1 coding=0x90 pid=0x1213 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1214 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ron
+  pg type=1 coding=0x90 pid=0x1215 subpath=0 subclip=0 format=0 rate=0 char=0 lang=srp
+  pg type=1 coding=0x90 pid=0x1216 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slk
+  pg type=1 coding=0x90 pid=0x1217 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slv
+  pg type=1 coding=0x90 pid=0x1218 subpath=0 subclip=0 format=0 rate=0 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1219 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ukr
+item 16 clip=00121 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=524280 out=11838082 still=0/0 ra=0 v=1 a=10 pg=26 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x1b pid=0x1011 subpath=0 subclip=0 format=6 rate=1 char=0 lang=
+  audio type=1 coding=0x86 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  audio type=1 coding=0x82 pid=0x1103 subpath=0 subclip=0 format=6 rate=1 char=0 lang=fra
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=6 rate=1 char=0 lang=por
+  audio type=1 coding=0x82 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=rus
+  audio type=1 coding=0x81 pid=0x1106 subpath=0 subclip=0 format=6 rate=1 char=0 lang=ces
+  audio type=1 coding=0x81 pid=0x1107 subpath=0 subclip=0 format=6 rate=1 char=0 lang=hun
+  audio type=1 coding=0x81 pid=0x1108 subpath=0 subclip=0 format=6 rate=1 char=0 lang=pol
+  audio type=1 coding=0x81 pid=0x1109 subpath=0 subclip=0 format=6 rate=1 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1200 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x1201 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x1202 subpath=0 subclip=0 format=0 rate=0 char=0 lang=fra
+  pg type=1 coding=0x90 pid=0x1203 subpath=0 subclip=0 format=0 rate=0 char=0 lang=nld
+  pg type=1 coding=0x90 pid=0x1204 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1205 subpath=0 subclip=0 format=0 rate=0 char=0 lang=rus
+  pg type=1 coding=0x90 pid=0x1206 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ara
+  pg type=1 coding=0x90 pid=0x1207 subpath=0 subclip=0 format=0 rate=0 char=0 lang=bul
+  pg type=1 coding=0x90 pid=0x1208 subpath=0 subclip=0 format=0 rate=0 char=0 lang=hrv
+  pg type=1 coding=0x90 pid=0x1209 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ces
+  pg type=1 coding=0x90 pid=0x120a subpath=0 subclip=0 format=0 rate=0 char=0 lang=est
+  pg type=1 coding=0x90 pid=0x120b subpath=0 subclip=0 format=0 rate=0 char=0 lang=ell
+  pg type=1 coding=0x90 pid=0x120c subpath=0 subclip=0 format=0 rate=0 char=0 lang=heb
+  pg type=1 coding=0x90 pid=0x120d subpath=0 subclip=0 format=0 rate=0 char=0 lang=hun
+  pg type=1 coding=0x90 pid=0x120e subpath=0 subclip=0 format=0 rate=0 char=0 lang=isl
+  pg type=1 coding=0x90 pid=0x120f subpath=0 subclip=0 format=0 rate=0 char=0 lang=lav
+  pg type=1 coding=0x90 pid=0x1210 subpath=0 subclip=0 format=0 rate=0 char=0 lang=lit
+  pg type=1 coding=0x90 pid=0x1211 subpath=0 subclip=0 format=0 rate=0 char=0 lang=zho
+  pg type=1 coding=0x90 pid=0x1212 subpath=0 subclip=0 format=0 rate=0 char=0 lang=pol
+  pg type=1 coding=0x90 pid=0x1213 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1214 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ron
+  pg type=1 coding=0x90 pid=0x1215 subpath=0 subclip=0 format=0 rate=0 char=0 lang=srp
+  pg type=1 coding=0x90 pid=0x1216 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slk
+  pg type=1 coding=0x90 pid=0x1217 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slv
+  pg type=1 coding=0x90 pid=0x1218 subpath=0 subclip=0 format=0 rate=0 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1219 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ukr
+item 17 clip=00122 codec=M2TS stc=0 multi=1 angles=4 cc=5 in=524280 out=1706711 still=0/0 ra=0 v=1 a=10 pg=26 pippg=0 ig=0 sa=0 sv=0 dv=0
+  angle 1 clip=00123 codec=M2TS stc=0
+  angle 2 clip=00124 codec=M2TS stc=0
+  angle 3 clip=00125 codec=M2TS stc=0
+  video type=1 coding=0x1b pid=0x1011 subpath=0 subclip=0 format=6 rate=1 char=0 lang=
+  audio type=1 coding=0x86 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  audio type=1 coding=0x82 pid=0x1103 subpath=0 subclip=0 format=6 rate=1 char=0 lang=fra
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=6 rate=1 char=0 lang=por
+  audio type=1 coding=0x82 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=rus
+  audio type=1 coding=0x81 pid=0x1106 subpath=0 subclip=0 format=6 rate=1 char=0 lang=ces
+  audio type=1 coding=0x81 pid=0x1107 subpath=0 subclip=0 format=6 rate=1 char=0 lang=hun
+  audio type=1 coding=0x81 pid=0x1108 subpath=0 subclip=0 format=6 rate=1 char=0 lang=pol
+  audio type=1 coding=0x81 pid=0x1109 subpath=0 subclip=0 format=6 rate=1 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1200 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x1201 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x1202 subpath=0 subclip=0 format=0 rate=0 char=0 lang=fra
+  pg type=1 coding=0x90 pid=0x1203 subpath=0 subclip=0 format=0 rate=0 char=0 lang=nld
+  pg type=1 coding=0x90 pid=0x1204 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1205 subpath=0 subclip=0 format=0 rate=0 char=0 lang=rus
+  pg type=1 coding=0x90 pid=0x1206 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ara
+  pg type=1 coding=0x90 pid=0x1207 subpath=0 subclip=0 format=0 rate=0 char=0 lang=bul
+  pg type=1 coding=0x90 pid=0x1208 subpath=0 subclip=0 format=0 rate=0 char=0 lang=hrv
+  pg type=1 coding=0x90 pid=0x1209 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ces
+  pg type=1 coding=0x90 pid=0x120a subpath=0 subclip=0 format=0 rate=0 char=0 lang=est
+  pg type=1 coding=0x90 pid=0x120b subpath=0 subclip=0 format=0 rate=0 char=0 lang=ell
+  pg type=1 coding=0x90 pid=0x120c subpath=0 subclip=0 format=0 rate=0 char=0 lang=heb
+  pg type=1 coding=0x90 pid=0x120d subpath=0 subclip=0 format=0 rate=0 char=0 lang=hun
+  pg type=1 coding=0x90 pid=0x120e subpath=0 subclip=0 format=0 rate=0 char=0 lang=isl
+  pg type=1 coding=0x90 pid=0x120f subpath=0 subclip=0 format=0 rate=0 char=0 lang=lav
+  pg type=1 coding=0x90 pid=0x1210 subpath=0 subclip=0 format=0 rate=0 char=0 lang=lit
+  pg type=1 coding=0x90 pid=0x1211 subpath=0 subclip=0 format=0 rate=0 char=0 lang=zho
+  pg type=1 coding=0x90 pid=0x1212 subpath=0 subclip=0 format=0 rate=0 char=0 lang=pol
+  pg type=1 coding=0x90 pid=0x1213 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1214 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ron
+  pg type=1 coding=0x90 pid=0x1215 subpath=0 subclip=0 format=0 rate=0 char=0 lang=srp
+  pg type=1 coding=0x90 pid=0x1216 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slk
+  pg type=1 coding=0x90 pid=0x1217 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slv
+  pg type=1 coding=0x90 pid=0x1218 subpath=0 subclip=0 format=0 rate=0 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1219 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ukr
+item 18 clip=00126 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=524280 out=26327557 still=0/0 ra=0 v=1 a=10 pg=26 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x1b pid=0x1011 subpath=0 subclip=0 format=6 rate=1 char=0 lang=
+  audio type=1 coding=0x86 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  audio type=1 coding=0x82 pid=0x1103 subpath=0 subclip=0 format=6 rate=1 char=0 lang=fra
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=6 rate=1 char=0 lang=por
+  audio type=1 coding=0x82 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=rus
+  audio type=1 coding=0x81 pid=0x1106 subpath=0 subclip=0 format=6 rate=1 char=0 lang=ces
+  audio type=1 coding=0x81 pid=0x1107 subpath=0 subclip=0 format=6 rate=1 char=0 lang=hun
+  audio type=1 coding=0x81 pid=0x1108 subpath=0 subclip=0 format=6 rate=1 char=0 lang=pol
+  audio type=1 coding=0x81 pid=0x1109 subpath=0 subclip=0 format=6 rate=1 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1200 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x1201 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x1202 subpath=0 subclip=0 format=0 rate=0 char=0 lang=fra
+  pg type=1 coding=0x90 pid=0x1203 subpath=0 subclip=0 format=0 rate=0 char=0 lang=nld
+  pg type=1 coding=0x90 pid=0x1204 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1205 subpath=0 subclip=0 format=0 rate=0 char=0 lang=rus
+  pg type=1 coding=0x90 pid=0x1206 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ara
+  pg type=1 coding=0x90 pid=0x1207 subpath=0 subclip=0 format=0 rate=0 char=0 lang=bul
+  pg type=1 coding=0x90 pid=0x1208 subpath=0 subclip=0 format=0 rate=0 char=0 lang=hrv
+  pg type=1 coding=0x90 pid=0x1209 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ces
+  pg type=1 coding=0x90 pid=0x120a subpath=0 subclip=0 format=0 rate=0 char=0 lang=est
+  pg type=1 coding=0x90 pid=0x120b subpath=0 subclip=0 format=0 rate=0 char=0 lang=ell
+  pg type=1 coding=0x90 pid=0x120c subpath=0 subclip=0 format=0 rate=0 char=0 lang=heb
+  pg type=1 coding=0x90 pid=0x120d subpath=0 subclip=0 format=0 rate=0 char=0 lang=hun
+  pg type=1 coding=0x90 pid=0x120e subpath=0 subclip=0 format=0 rate=0 char=0 lang=isl
+  pg type=1 coding=0x90 pid=0x120f subpath=0 subclip=0 format=0 rate=0 char=0 lang=lav
+  pg type=1 coding=0x90 pid=0x1210 subpath=0 subclip=0 format=0 rate=0 char=0 lang=lit
+  pg type=1 coding=0x90 pid=0x1211 subpath=0 subclip=0 format=0 rate=0 char=0 lang=zho
+  pg type=1 coding=0x90 pid=0x1212 subpath=0 subclip=0 format=0 rate=0 char=0 lang=pol
+  pg type=1 coding=0x90 pid=0x1213 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1214 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ron
+  pg type=1 coding=0x90 pid=0x1215 subpath=0 subclip=0 format=0 rate=0 char=0 lang=srp
+  pg type=1 coding=0x90 pid=0x1216 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slk
+  pg type=1 coding=0x90 pid=0x1217 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slv
+  pg type=1 coding=0x90 pid=0x1218 subpath=0 subclip=0 format=0 rate=0 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1219 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ukr
+item 19 clip=00127 codec=M2TS stc=0 multi=1 angles=4 cc=5 in=524280 out=3228856 still=0/0 ra=0 v=1 a=10 pg=26 pippg=0 ig=0 sa=0 sv=0 dv=0
+  angle 1 clip=00128 codec=M2TS stc=0
+  angle 2 clip=00129 codec=M2TS stc=0
+  angle 3 clip=00130 codec=M2TS stc=0
+  video type=1 coding=0x1b pid=0x1011 subpath=0 subclip=0 format=6 rate=1 char=0 lang=
+  audio type=1 coding=0x86 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  audio type=1 coding=0x82 pid=0x1103 subpath=0 subclip=0 format=6 rate=1 char=0 lang=fra
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=6 rate=1 char=0 lang=por
+  audio type=1 coding=0x82 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=rus
+  audio type=1 coding=0x81 pid=0x1106 subpath=0 subclip=0 format=6 rate=1 char=0 lang=ces
+  audio type=1 coding=0x81 pid=0x1107 subpath=0 subclip=0 format=6 rate=1 char=0 lang=hun
+  audio type=1 coding=0x81 pid=0x1108 subpath=0 subclip=0 format=6 rate=1 char=0 lang=pol
+  audio type=1 coding=0x81 pid=0x1109 subpath=0 subclip=0 format=6 rate=1 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1200 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x1201 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x1202 subpath=0 subclip=0 format=0 rate=0 char=0 lang=fra
+  pg type=1 coding=0x90 pid=0x1203 subpath=0 subclip=0 format=0 rate=0 char=0 lang=nld
+  pg type=1 coding=0x90 pid=0x1204 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1205 subpath=0 subclip=0 format=0 rate=0 char=0 lang=rus
+  pg type=1 coding=0x90 pid=0x1206 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ara
+  pg type=1 coding=0x90 pid=0x1207 subpath=0 subclip=0 format=0 rate=0 char=0 lang=bul
+  pg type=1 coding=0x90 pid=0x1208 subpath=0 subclip=0 format=0 rate=0 char=0 lang=hrv
+  pg type=1 coding=0x90 pid=0x1209 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ces
+  pg type=1 coding=0x90 pid=0x120a subpath=0 subclip=0 format=0 rate=0 char=0 lang=est
+  pg type=1 coding=0x90 pid=0x120b subpath=0 subclip=0 format=0 rate=0 char=0 lang=ell
+  pg type=1 coding=0x90 pid=0x120c subpath=0 subclip=0 format=0 rate=0 char=0 lang=heb
+  pg type=1 coding=0x90 pid=0x120d subpath=0 subclip=0 format=0 rate=0 char=0 lang=hun
+  pg type=1 coding=0x90 pid=0x120e subpath=0 subclip=0 format=0 rate=0 char=0 lang=isl
+  pg type=1 coding=0x90 pid=0x120f subpath=0 subclip=0 format=0 rate=0 char=0 lang=lav
+  pg type=1 coding=0x90 pid=0x1210 subpath=0 subclip=0 format=0 rate=0 char=0 lang=lit
+  pg type=1 coding=0x90 pid=0x1211 subpath=0 subclip=0 format=0 rate=0 char=0 lang=zho
+  pg type=1 coding=0x90 pid=0x1212 subpath=0 subclip=0 format=0 rate=0 char=0 lang=pol
+  pg type=1 coding=0x90 pid=0x1213 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1214 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ron
+  pg type=1 coding=0x90 pid=0x1215 subpath=0 subclip=0 format=0 rate=0 char=0 lang=srp
+  pg type=1 coding=0x90 pid=0x1216 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slk
+  pg type=1 coding=0x90 pid=0x1217 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slv
+  pg type=1 coding=0x90 pid=0x1218 subpath=0 subclip=0 format=0 rate=0 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1219 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ukr
+item 20 clip=00131 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=524280 out=22836570 still=0/0 ra=0 v=1 a=10 pg=26 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x1b pid=0x1011 subpath=0 subclip=0 format=6 rate=1 char=0 lang=
+  audio type=1 coding=0x86 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  audio type=1 coding=0x82 pid=0x1103 subpath=0 subclip=0 format=6 rate=1 char=0 lang=fra
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=6 rate=1 char=0 lang=por
+  audio type=1 coding=0x82 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=rus
+  audio type=1 coding=0x81 pid=0x1106 subpath=0 subclip=0 format=6 rate=1 char=0 lang=ces
+  audio type=1 coding=0x81 pid=0x1107 subpath=0 subclip=0 format=6 rate=1 char=0 lang=hun
+  audio type=1 coding=0x81 pid=0x1108 subpath=0 subclip=0 format=6 rate=1 char=0 lang=pol
+  audio type=1 coding=0x81 pid=0x1109 subpath=0 subclip=0 format=6 rate=1 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1200 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x1201 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x1202 subpath=0 subclip=0 format=0 rate=0 char=0 lang=fra
+  pg type=1 coding=0x90 pid=0x1203 subpath=0 subclip=0 format=0 rate=0 char=0 lang=nld
+  pg type=1 coding=0x90 pid=0x1204 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1205 subpath=0 subclip=0 format=0 rate=0 char=0 lang=rus
+  pg type=1 coding=0x90 pid=0x1206 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ara
+  pg type=1 coding=0x90 pid=0x1207 subpath=0 subclip=0 format=0 rate=0 char=0 lang=bul
+  pg type=1 coding=0x90 pid=0x1208 subpath=0 subclip=0 format=0 rate=0 char=0 lang=hrv
+  pg type=1 coding=0x90 pid=0x1209 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ces
+  pg type=1 coding=0x90 pid=0x120a subpath=0 subclip=0 format=0 rate=0 char=0 lang=est
+  pg type=1 coding=0x90 pid=0x120b subpath=0 subclip=0 format=0 rate=0 char=0 lang=ell
+  pg type=1 coding=0x90 pid=0x120c subpath=0 subclip=0 format=0 rate=0 char=0 lang=heb
+  pg type=1 coding=0x90 pid=0x120d subpath=0 subclip=0 format=0 rate=0 char=0 lang=hun
+  pg type=1 coding=0x90 pid=0x120e subpath=0 subclip=0 format=0 rate=0 char=0 lang=isl
+  pg type=1 coding=0x90 pid=0x120f subpath=0 subclip=0 format=0 rate=0 char=0 lang=lav
+  pg type=1 coding=0x90 pid=0x1210 subpath=0 subclip=0 format=0 rate=0 char=0 lang=lit
+  pg type=1 coding=0x90 pid=0x1211 subpath=0 subclip=0 format=0 rate=0 char=0 lang=zho
+  pg type=1 coding=0x90 pid=0x1212 subpath=0 subclip=0 format=0 rate=0 char=0 lang=pol
+  pg type=1 coding=0x90 pid=0x1213 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1214 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ron
+  pg type=1 coding=0x90 pid=0x1215 subpath=0 subclip=0 format=0 rate=0 char=0 lang=srp
+  pg type=1 coding=0x90 pid=0x1216 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slk
+  pg type=1 coding=0x90 pid=0x1217 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slv
+  pg type=1 coding=0x90 pid=0x1218 subpath=0 subclip=0 format=0 rate=0 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1219 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ukr
+item 21 clip=00132 codec=M2TS stc=0 multi=1 angles=4 cc=5 in=524280 out=1526531 still=0/0 ra=0 v=1 a=10 pg=26 pippg=0 ig=0 sa=0 sv=0 dv=0
+  angle 1 clip=00133 codec=M2TS stc=0
+  angle 2 clip=00134 codec=M2TS stc=0
+  angle 3 clip=00135 codec=M2TS stc=0
+  video type=1 coding=0x1b pid=0x1011 subpath=0 subclip=0 format=6 rate=1 char=0 lang=
+  audio type=1 coding=0x86 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  audio type=1 coding=0x82 pid=0x1103 subpath=0 subclip=0 format=6 rate=1 char=0 lang=fra
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=6 rate=1 char=0 lang=por
+  audio type=1 coding=0x82 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=rus
+  audio type=1 coding=0x81 pid=0x1106 subpath=0 subclip=0 format=6 rate=1 char=0 lang=ces
+  audio type=1 coding=0x81 pid=0x1107 subpath=0 subclip=0 format=6 rate=1 char=0 lang=hun
+  audio type=1 coding=0x81 pid=0x1108 subpath=0 subclip=0 format=6 rate=1 char=0 lang=pol
+  audio type=1 coding=0x81 pid=0x1109 subpath=0 subclip=0 format=6 rate=1 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1200 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x1201 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x1202 subpath=0 subclip=0 format=0 rate=0 char=0 lang=fra
+  pg type=1 coding=0x90 pid=0x1203 subpath=0 subclip=0 format=0 rate=0 char=0 lang=nld
+  pg type=1 coding=0x90 pid=0x1204 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1205 subpath=0 subclip=0 format=0 rate=0 char=0 lang=rus
+  pg type=1 coding=0x90 pid=0x1206 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ara
+  pg type=1 coding=0x90 pid=0x1207 subpath=0 subclip=0 format=0 rate=0 char=0 lang=bul
+  pg type=1 coding=0x90 pid=0x1208 subpath=0 subclip=0 format=0 rate=0 char=0 lang=hrv
+  pg type=1 coding=0x90 pid=0x1209 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ces
+  pg type=1 coding=0x90 pid=0x120a subpath=0 subclip=0 format=0 rate=0 char=0 lang=est
+  pg type=1 coding=0x90 pid=0x120b subpath=0 subclip=0 format=0 rate=0 char=0 lang=ell
+  pg type=1 coding=0x90 pid=0x120c subpath=0 subclip=0 format=0 rate=0 char=0 lang=heb
+  pg type=1 coding=0x90 pid=0x120d subpath=0 subclip=0 format=0 rate=0 char=0 lang=hun
+  pg type=1 coding=0x90 pid=0x120e subpath=0 subclip=0 format=0 rate=0 char=0 lang=isl
+  pg type=1 coding=0x90 pid=0x120f subpath=0 subclip=0 format=0 rate=0 char=0 lang=lav
+  pg type=1 coding=0x90 pid=0x1210 subpath=0 subclip=0 format=0 rate=0 char=0 lang=lit
+  pg type=1 coding=0x90 pid=0x1211 subpath=0 subclip=0 format=0 rate=0 char=0 lang=zho
+  pg type=1 coding=0x90 pid=0x1212 subpath=0 subclip=0 format=0 rate=0 char=0 lang=pol
+  pg type=1 coding=0x90 pid=0x1213 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1214 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ron
+  pg type=1 coding=0x90 pid=0x1215 subpath=0 subclip=0 format=0 rate=0 char=0 lang=srp
+  pg type=1 coding=0x90 pid=0x1216 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slk
+  pg type=1 coding=0x90 pid=0x1217 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slv
+  pg type=1 coding=0x90 pid=0x1218 subpath=0 subclip=0 format=0 rate=0 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1219 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ukr
+item 22 clip=00136 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=524280 out=42966054 still=0/0 ra=0 v=1 a=10 pg=26 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x1b pid=0x1011 subpath=0 subclip=0 format=6 rate=1 char=0 lang=
+  audio type=1 coding=0x86 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  audio type=1 coding=0x82 pid=0x1103 subpath=0 subclip=0 format=6 rate=1 char=0 lang=fra
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=6 rate=1 char=0 lang=por
+  audio type=1 coding=0x82 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=rus
+  audio type=1 coding=0x81 pid=0x1106 subpath=0 subclip=0 format=6 rate=1 char=0 lang=ces
+  audio type=1 coding=0x81 pid=0x1107 subpath=0 subclip=0 format=6 rate=1 char=0 lang=hun
+  audio type=1 coding=0x81 pid=0x1108 subpath=0 subclip=0 format=6 rate=1 char=0 lang=pol
+  audio type=1 coding=0x81 pid=0x1109 subpath=0 subclip=0 format=6 rate=1 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1200 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x1201 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x1202 subpath=0 subclip=0 format=0 rate=0 char=0 lang=fra
+  pg type=1 coding=0x90 pid=0x1203 subpath=0 subclip=0 format=0 rate=0 char=0 lang=nld
+  pg type=1 coding=0x90 pid=0x1204 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1205 subpath=0 subclip=0 format=0 rate=0 char=0 lang=rus
+  pg type=1 coding=0x90 pid=0x1206 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ara
+  pg type=1 coding=0x90 pid=0x1207 subpath=0 subclip=0 format=0 rate=0 char=0 lang=bul
+  pg type=1 coding=0x90 pid=0x1208 subpath=0 subclip=0 format=0 rate=0 char=0 lang=hrv
+  pg type=1 coding=0x90 pid=0x1209 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ces
+  pg type=1 coding=0x90 pid=0x120a subpath=0 subclip=0 format=0 rate=0 char=0 lang=est
+  pg type=1 coding=0x90 pid=0x120b subpath=0 subclip=0 format=0 rate=0 char=0 lang=ell
+  pg type=1 coding=0x90 pid=0x120c subpath=0 subclip=0 format=0 rate=0 char=0 lang=heb
+  pg type=1 coding=0x90 pid=0x120d subpath=0 subclip=0 format=0 rate=0 char=0 lang=hun
+  pg type=1 coding=0x90 pid=0x120e subpath=0 subclip=0 format=0 rate=0 char=0 lang=isl
+  pg type=1 coding=0x90 pid=0x120f subpath=0 subclip=0 format=0 rate=0 char=0 lang=lav
+  pg type=1 coding=0x90 pid=0x1210 subpath=0 subclip=0 format=0 rate=0 char=0 lang=lit
+  pg type=1 coding=0x90 pid=0x1211 subpath=0 subclip=0 format=0 rate=0 char=0 lang=zho
+  pg type=1 coding=0x90 pid=0x1212 subpath=0 subclip=0 format=0 rate=0 char=0 lang=pol
+  pg type=1 coding=0x90 pid=0x1213 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1214 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ron
+  pg type=1 coding=0x90 pid=0x1215 subpath=0 subclip=0 format=0 rate=0 char=0 lang=srp
+  pg type=1 coding=0x90 pid=0x1216 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slk
+  pg type=1 coding=0x90 pid=0x1217 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slv
+  pg type=1 coding=0x90 pid=0x1218 subpath=0 subclip=0 format=0 rate=0 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1219 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ukr
+item 23 clip=00137 codec=M2TS stc=0 multi=1 angles=4 cc=5 in=524280 out=1686065 still=0/0 ra=0 v=1 a=10 pg=26 pippg=0 ig=0 sa=0 sv=0 dv=0
+  angle 1 clip=00138 codec=M2TS stc=0
+  angle 2 clip=00139 codec=M2TS stc=0
+  angle 3 clip=00140 codec=M2TS stc=0
+  video type=1 coding=0x1b pid=0x1011 subpath=0 subclip=0 format=6 rate=1 char=0 lang=
+  audio type=1 coding=0x86 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  audio type=1 coding=0x82 pid=0x1103 subpath=0 subclip=0 format=6 rate=1 char=0 lang=fra
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=6 rate=1 char=0 lang=por
+  audio type=1 coding=0x82 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=rus
+  audio type=1 coding=0x81 pid=0x1106 subpath=0 subclip=0 format=6 rate=1 char=0 lang=ces
+  audio type=1 coding=0x81 pid=0x1107 subpath=0 subclip=0 format=6 rate=1 char=0 lang=hun
+  audio type=1 coding=0x81 pid=0x1108 subpath=0 subclip=0 format=6 rate=1 char=0 lang=pol
+  audio type=1 coding=0x81 pid=0x1109 subpath=0 subclip=0 format=6 rate=1 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1200 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x1201 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x1202 subpath=0 subclip=0 format=0 rate=0 char=0 lang=fra
+  pg type=1 coding=0x90 pid=0x1203 subpath=0 subclip=0 format=0 rate=0 char=0 lang=nld
+  pg type=1 coding=0x90 pid=0x1204 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1205 subpath=0 subclip=0 format=0 rate=0 char=0 lang=rus
+  pg type=1 coding=0x90 pid=0x1206 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ara
+  pg type=1 coding=0x90 pid=0x1207 subpath=0 subclip=0 format=0 rate=0 char=0 lang=bul
+  pg type=1 coding=0x90 pid=0x1208 subpath=0 subclip=0 format=0 rate=0 char=0 lang=hrv
+  pg type=1 coding=0x90 pid=0x1209 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ces
+  pg type=1 coding=0x90 pid=0x120a subpath=0 subclip=0 format=0 rate=0 char=0 lang=est
+  pg type=1 coding=0x90 pid=0x120b subpath=0 subclip=0 format=0 rate=0 char=0 lang=ell
+  pg type=1 coding=0x90 pid=0x120c subpath=0 subclip=0 format=0 rate=0 char=0 lang=heb
+  pg type=1 coding=0x90 pid=0x120d subpath=0 subclip=0 format=0 rate=0 char=0 lang=hun
+  pg type=1 coding=0x90 pid=0x120e subpath=0 subclip=0 format=0 rate=0 char=0 lang=isl
+  pg type=1 coding=0x90 pid=0x120f subpath=0 subclip=0 format=0 rate=0 char=0 lang=lav
+  pg type=1 coding=0x90 pid=0x1210 subpath=0 subclip=0 format=0 rate=0 char=0 lang=lit
+  pg type=1 coding=0x90 pid=0x1211 subpath=0 subclip=0 format=0 rate=0 char=0 lang=zho
+  pg type=1 coding=0x90 pid=0x1212 subpath=0 subclip=0 format=0 rate=0 char=0 lang=pol
+  pg type=1 coding=0x90 pid=0x1213 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1214 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ron
+  pg type=1 coding=0x90 pid=0x1215 subpath=0 subclip=0 format=0 rate=0 char=0 lang=srp
+  pg type=1 coding=0x90 pid=0x1216 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slk
+  pg type=1 coding=0x90 pid=0x1217 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slv
+  pg type=1 coding=0x90 pid=0x1218 subpath=0 subclip=0 format=0 rate=0 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1219 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ukr
+item 24 clip=00141 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=524280 out=1916921 still=0/0 ra=0 v=1 a=10 pg=26 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x1b pid=0x1011 subpath=0 subclip=0 format=6 rate=1 char=0 lang=
+  audio type=1 coding=0x86 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  audio type=1 coding=0x82 pid=0x1103 subpath=0 subclip=0 format=6 rate=1 char=0 lang=fra
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=6 rate=1 char=0 lang=por
+  audio type=1 coding=0x82 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=rus
+  audio type=1 coding=0x81 pid=0x1106 subpath=0 subclip=0 format=6 rate=1 char=0 lang=ces
+  audio type=1 coding=0x81 pid=0x1107 subpath=0 subclip=0 format=6 rate=1 char=0 lang=hun
+  audio type=1 coding=0x81 pid=0x1108 subpath=0 subclip=0 format=6 rate=1 char=0 lang=pol
+  audio type=1 coding=0x81 pid=0x1109 subpath=0 subclip=0 format=6 rate=1 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1200 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x1201 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x1202 subpath=0 subclip=0 format=0 rate=0 char=0 lang=fra
+  pg type=1 coding=0x90 pid=0x1203 subpath=0 subclip=0 format=0 rate=0 char=0 lang=nld
+  pg type=1 coding=0x90 pid=0x1204 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1205 subpath=0 subclip=0 format=0 rate=0 char=0 lang=rus
+  pg type=1 coding=0x90 pid=0x1206 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ara
+  pg type=1 coding=0x90 pid=0x1207 subpath=0 subclip=0 format=0 rate=0 char=0 lang=bul
+  pg type=1 coding=0x90 pid=0x1208 subpath=0 subclip=0 format=0 rate=0 char=0 lang=hrv
+  pg type=1 coding=0x90 pid=0x1209 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ces
+  pg type=1 coding=0x90 pid=0x120a subpath=0 subclip=0 format=0 rate=0 char=0 lang=est
+  pg type=1 coding=0x90 pid=0x120b subpath=0 subclip=0 format=0 rate=0 char=0 lang=ell
+  pg type=1 coding=0x90 pid=0x120c subpath=0 subclip=0 format=0 rate=0 char=0 lang=heb
+  pg type=1 coding=0x90 pid=0x120d subpath=0 subclip=0 format=0 rate=0 char=0 lang=hun
+  pg type=1 coding=0x90 pid=0x120e subpath=0 subclip=0 format=0 rate=0 char=0 lang=isl
+  pg type=1 coding=0x90 pid=0x120f subpath=0 subclip=0 format=0 rate=0 char=0 lang=lav
+  pg type=1 coding=0x90 pid=0x1210 subpath=0 subclip=0 format=0 rate=0 char=0 lang=lit
+  pg type=1 coding=0x90 pid=0x1211 subpath=0 subclip=0 format=0 rate=0 char=0 lang=zho
+  pg type=1 coding=0x90 pid=0x1212 subpath=0 subclip=0 format=0 rate=0 char=0 lang=pol
+  pg type=1 coding=0x90 pid=0x1213 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1214 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ron
+  pg type=1 coding=0x90 pid=0x1215 subpath=0 subclip=0 format=0 rate=0 char=0 lang=srp
+  pg type=1 coding=0x90 pid=0x1216 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slk
+  pg type=1 coding=0x90 pid=0x1217 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slv
+  pg type=1 coding=0x90 pid=0x1218 subpath=0 subclip=0 format=0 rate=0 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1219 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ukr
+item 25 clip=00142 codec=M2TS stc=0 multi=1 angles=4 cc=5 in=524280 out=1793047 still=0/0 ra=0 v=1 a=10 pg=26 pippg=0 ig=0 sa=0 sv=0 dv=0
+  angle 1 clip=00143 codec=M2TS stc=0
+  angle 2 clip=00144 codec=M2TS stc=0
+  angle 3 clip=00145 codec=M2TS stc=0
+  video type=1 coding=0x1b pid=0x1011 subpath=0 subclip=0 format=6 rate=1 char=0 lang=
+  audio type=1 coding=0x86 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  audio type=1 coding=0x82 pid=0x1103 subpath=0 subclip=0 format=6 rate=1 char=0 lang=fra
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=6 rate=1 char=0 lang=por
+  audio type=1 coding=0x82 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=rus
+  audio type=1 coding=0x81 pid=0x1106 subpath=0 subclip=0 format=6 rate=1 char=0 lang=ces
+  audio type=1 coding=0x81 pid=0x1107 subpath=0 subclip=0 format=6 rate=1 char=0 lang=hun
+  audio type=1 coding=0x81 pid=0x1108 subpath=0 subclip=0 format=6 rate=1 char=0 lang=pol
+  audio type=1 coding=0x81 pid=0x1109 subpath=0 subclip=0 format=6 rate=1 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1200 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x1201 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x1202 subpath=0 subclip=0 format=0 rate=0 char=0 lang=fra
+  pg type=1 coding=0x90 pid=0x1203 subpath=0 subclip=0 format=0 rate=0 char=0 lang=nld
+  pg type=1 coding=0x90 pid=0x1204 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1205 subpath=0 subclip=0 format=0 rate=0 char=0 lang=rus
+  pg type=1 coding=0x90 pid=0x1206 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ara
+  pg type=1 coding=0x90 pid=0x1207 subpath=0 subclip=0 format=0 rate=0 char=0 lang=bul
+  pg type=1 coding=0x90 pid=0x1208 subpath=0 subclip=0 format=0 rate=0 char=0 lang=hrv
+  pg type=1 coding=0x90 pid=0x1209 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ces
+  pg type=1 coding=0x90 pid=0x120a subpath=0 subclip=0 format=0 rate=0 char=0 lang=est
+  pg type=1 coding=0x90 pid=0x120b subpath=0 subclip=0 format=0 rate=0 char=0 lang=ell
+  pg type=1 coding=0x90 pid=0x120c subpath=0 subclip=0 format=0 rate=0 char=0 lang=heb
+  pg type=1 coding=0x90 pid=0x120d subpath=0 subclip=0 format=0 rate=0 char=0 lang=hun
+  pg type=1 coding=0x90 pid=0x120e subpath=0 subclip=0 format=0 rate=0 char=0 lang=isl
+  pg type=1 coding=0x90 pid=0x120f subpath=0 subclip=0 format=0 rate=0 char=0 lang=lav
+  pg type=1 coding=0x90 pid=0x1210 subpath=0 subclip=0 format=0 rate=0 char=0 lang=lit
+  pg type=1 coding=0x90 pid=0x1211 subpath=0 subclip=0 format=0 rate=0 char=0 lang=zho
+  pg type=1 coding=0x90 pid=0x1212 subpath=0 subclip=0 format=0 rate=0 char=0 lang=pol
+  pg type=1 coding=0x90 pid=0x1213 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1214 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ron
+  pg type=1 coding=0x90 pid=0x1215 subpath=0 subclip=0 format=0 rate=0 char=0 lang=srp
+  pg type=1 coding=0x90 pid=0x1216 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slk
+  pg type=1 coding=0x90 pid=0x1217 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slv
+  pg type=1 coding=0x90 pid=0x1218 subpath=0 subclip=0 format=0 rate=0 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1219 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ukr
+item 26 clip=00146 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=524280 out=2586965 still=0/0 ra=0 v=1 a=10 pg=26 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x1b pid=0x1011 subpath=0 subclip=0 format=6 rate=1 char=0 lang=
+  audio type=1 coding=0x86 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  audio type=1 coding=0x82 pid=0x1103 subpath=0 subclip=0 format=6 rate=1 char=0 lang=fra
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=6 rate=1 char=0 lang=por
+  audio type=1 coding=0x82 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=rus
+  audio type=1 coding=0x81 pid=0x1106 subpath=0 subclip=0 format=6 rate=1 char=0 lang=ces
+  audio type=1 coding=0x81 pid=0x1107 subpath=0 subclip=0 format=6 rate=1 char=0 lang=hun
+  audio type=1 coding=0x81 pid=0x1108 subpath=0 subclip=0 format=6 rate=1 char=0 lang=pol
+  audio type=1 coding=0x81 pid=0x1109 subpath=0 subclip=0 format=6 rate=1 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1200 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x1201 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x1202 subpath=0 subclip=0 format=0 rate=0 char=0 lang=fra
+  pg type=1 coding=0x90 pid=0x1203 subpath=0 subclip=0 format=0 rate=0 char=0 lang=nld
+  pg type=1 coding=0x90 pid=0x1204 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1205 subpath=0 subclip=0 format=0 rate=0 char=0 lang=rus
+  pg type=1 coding=0x90 pid=0x1206 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ara
+  pg type=1 coding=0x90 pid=0x1207 subpath=0 subclip=0 format=0 rate=0 char=0 lang=bul
+  pg type=1 coding=0x90 pid=0x1208 subpath=0 subclip=0 format=0 rate=0 char=0 lang=hrv
+  pg type=1 coding=0x90 pid=0x1209 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ces
+  pg type=1 coding=0x90 pid=0x120a subpath=0 subclip=0 format=0 rate=0 char=0 lang=est
+  pg type=1 coding=0x90 pid=0x120b subpath=0 subclip=0 format=0 rate=0 char=0 lang=ell
+  pg type=1 coding=0x90 pid=0x120c subpath=0 subclip=0 format=0 rate=0 char=0 lang=heb
+  pg type=1 coding=0x90 pid=0x120d subpath=0 subclip=0 format=0 rate=0 char=0 lang=hun
+  pg type=1 coding=0x90 pid=0x120e subpath=0 subclip=0 format=0 rate=0 char=0 lang=isl
+  pg type=1 coding=0x90 pid=0x120f subpath=0 subclip=0 format=0 rate=0 char=0 lang=lav
+  pg type=1 coding=0x90 pid=0x1210 subpath=0 subclip=0 format=0 rate=0 char=0 lang=lit
+  pg type=1 coding=0x90 pid=0x1211 subpath=0 subclip=0 format=0 rate=0 char=0 lang=zho
+  pg type=1 coding=0x90 pid=0x1212 subpath=0 subclip=0 format=0 rate=0 char=0 lang=pol
+  pg type=1 coding=0x90 pid=0x1213 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1214 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ron
+  pg type=1 coding=0x90 pid=0x1215 subpath=0 subclip=0 format=0 rate=0 char=0 lang=srp
+  pg type=1 coding=0x90 pid=0x1216 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slk
+  pg type=1 coding=0x90 pid=0x1217 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slv
+  pg type=1 coding=0x90 pid=0x1218 subpath=0 subclip=0 format=0 rate=0 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1219 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ukr
+item 27 clip=00147 codec=M2TS stc=0 multi=1 angles=4 cc=5 in=524280 out=1856861 still=0/0 ra=0 v=1 a=10 pg=26 pippg=0 ig=0 sa=0 sv=0 dv=0
+  angle 1 clip=00148 codec=M2TS stc=0
+  angle 2 clip=00149 codec=M2TS stc=0
+  angle 3 clip=00150 codec=M2TS stc=0
+  video type=1 coding=0x1b pid=0x1011 subpath=0 subclip=0 format=6 rate=1 char=0 lang=
+  audio type=1 coding=0x86 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  audio type=1 coding=0x82 pid=0x1103 subpath=0 subclip=0 format=6 rate=1 char=0 lang=fra
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=6 rate=1 char=0 lang=por
+  audio type=1 coding=0x82 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=rus
+  audio type=1 coding=0x81 pid=0x1106 subpath=0 subclip=0 format=6 rate=1 char=0 lang=ces
+  audio type=1 coding=0x81 pid=0x1107 subpath=0 subclip=0 format=6 rate=1 char=0 lang=hun
+  audio type=1 coding=0x81 pid=0x1108 subpath=0 subclip=0 format=6 rate=1 char=0 lang=pol
+  audio type=1 coding=0x81 pid=0x1109 subpath=0 subclip=0 format=6 rate=1 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1200 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x1201 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x1202 subpath=0 subclip=0 format=0 rate=0 char=0 lang=fra
+  pg type=1 coding=0x90 pid=0x1203 subpath=0 subclip=0 format=0 rate=0 char=0 lang=nld
+  pg type=1 coding=0x90 pid=0x1204 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1205 subpath=0 subclip=0 format=0 rate=0 char=0 lang=rus
+  pg type=1 coding=0x90 pid=0x1206 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ara
+  pg type=1 coding=0x90 pid=0x1207 subpath=0 subclip=0 format=0 rate=0 char=0 lang=bul
+  pg type=1 coding=0x90 pid=0x1208 subpath=0 subclip=0 format=0 rate=0 char=0 lang=hrv
+  pg type=1 coding=0x90 pid=0x1209 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ces
+  pg type=1 coding=0x90 pid=0x120a subpath=0 subclip=0 format=0 rate=0 char=0 lang=est
+  pg type=1 coding=0x90 pid=0x120b subpath=0 subclip=0 format=0 rate=0 char=0 lang=ell
+  pg type=1 coding=0x90 pid=0x120c subpath=0 subclip=0 format=0 rate=0 char=0 lang=heb
+  pg type=1 coding=0x90 pid=0x120d subpath=0 subclip=0 format=0 rate=0 char=0 lang=hun
+  pg type=1 coding=0x90 pid=0x120e subpath=0 subclip=0 format=0 rate=0 char=0 lang=isl
+  pg type=1 coding=0x90 pid=0x120f subpath=0 subclip=0 format=0 rate=0 char=0 lang=lav
+  pg type=1 coding=0x90 pid=0x1210 subpath=0 subclip=0 format=0 rate=0 char=0 lang=lit
+  pg type=1 coding=0x90 pid=0x1211 subpath=0 subclip=0 format=0 rate=0 char=0 lang=zho
+  pg type=1 coding=0x90 pid=0x1212 subpath=0 subclip=0 format=0 rate=0 char=0 lang=pol
+  pg type=1 coding=0x90 pid=0x1213 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1214 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ron
+  pg type=1 coding=0x90 pid=0x1215 subpath=0 subclip=0 format=0 rate=0 char=0 lang=srp
+  pg type=1 coding=0x90 pid=0x1216 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slk
+  pg type=1 coding=0x90 pid=0x1217 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slv
+  pg type=1 coding=0x90 pid=0x1218 subpath=0 subclip=0 format=0 rate=0 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1219 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ukr
+item 28 clip=00151 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=524280 out=18915778 still=0/0 ra=0 v=1 a=10 pg=26 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x1b pid=0x1011 subpath=0 subclip=0 format=6 rate=1 char=0 lang=
+  audio type=1 coding=0x86 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  audio type=1 coding=0x82 pid=0x1103 subpath=0 subclip=0 format=6 rate=1 char=0 lang=fra
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=6 rate=1 char=0 lang=por
+  audio type=1 coding=0x82 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=rus
+  audio type=1 coding=0x81 pid=0x1106 subpath=0 subclip=0 format=6 rate=1 char=0 lang=ces
+  audio type=1 coding=0x81 pid=0x1107 subpath=0 subclip=0 format=6 rate=1 char=0 lang=hun
+  audio type=1 coding=0x81 pid=0x1108 subpath=0 subclip=0 format=6 rate=1 char=0 lang=pol
+  audio type=1 coding=0x81 pid=0x1109 subpath=0 subclip=0 format=6 rate=1 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1200 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x1201 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x1202 subpath=0 subclip=0 format=0 rate=0 char=0 lang=fra
+  pg type=1 coding=0x90 pid=0x1203 subpath=0 subclip=0 format=0 rate=0 char=0 lang=nld
+  pg type=1 coding=0x90 pid=0x1204 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1205 subpath=0 subclip=0 format=0 rate=0 char=0 lang=rus
+  pg type=1 coding=0x90 pid=0x1206 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ara
+  pg type=1 coding=0x90 pid=0x1207 subpath=0 subclip=0 format=0 rate=0 char=0 lang=bul
+  pg type=1 coding=0x90 pid=0x1208 subpath=0 subclip=0 format=0 rate=0 char=0 lang=hrv
+  pg type=1 coding=0x90 pid=0x1209 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ces
+  pg type=1 coding=0x90 pid=0x120a subpath=0 subclip=0 format=0 rate=0 char=0 lang=est
+  pg type=1 coding=0x90 pid=0x120b subpath=0 subclip=0 format=0 rate=0 char=0 lang=ell
+  pg type=1 coding=0x90 pid=0x120c subpath=0 subclip=0 format=0 rate=0 char=0 lang=heb
+  pg type=1 coding=0x90 pid=0x120d subpath=0 subclip=0 format=0 rate=0 char=0 lang=hun
+  pg type=1 coding=0x90 pid=0x120e subpath=0 subclip=0 format=0 rate=0 char=0 lang=isl
+  pg type=1 coding=0x90 pid=0x120f subpath=0 subclip=0 format=0 rate=0 char=0 lang=lav
+  pg type=1 coding=0x90 pid=0x1210 subpath=0 subclip=0 format=0 rate=0 char=0 lang=lit
+  pg type=1 coding=0x90 pid=0x1211 subpath=0 subclip=0 format=0 rate=0 char=0 lang=zho
+  pg type=1 coding=0x90 pid=0x1212 subpath=0 subclip=0 format=0 rate=0 char=0 lang=pol
+  pg type=1 coding=0x90 pid=0x1213 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1214 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ron
+  pg type=1 coding=0x90 pid=0x1215 subpath=0 subclip=0 format=0 rate=0 char=0 lang=srp
+  pg type=1 coding=0x90 pid=0x1216 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slk
+  pg type=1 coding=0x90 pid=0x1217 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slv
+  pg type=1 coding=0x90 pid=0x1218 subpath=0 subclip=0 format=0 rate=0 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1219 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ukr
+item 29 clip=00152 codec=M2TS stc=0 multi=1 angles=4 cc=5 in=524280 out=1564068 still=0/0 ra=0 v=1 a=10 pg=26 pippg=0 ig=0 sa=0 sv=0 dv=0
+  angle 1 clip=00153 codec=M2TS stc=0
+  angle 2 clip=00154 codec=M2TS stc=0
+  angle 3 clip=00155 codec=M2TS stc=0
+  video type=1 coding=0x1b pid=0x1011 subpath=0 subclip=0 format=6 rate=1 char=0 lang=
+  audio type=1 coding=0x86 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  audio type=1 coding=0x82 pid=0x1103 subpath=0 subclip=0 format=6 rate=1 char=0 lang=fra
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=6 rate=1 char=0 lang=por
+  audio type=1 coding=0x82 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=rus
+  audio type=1 coding=0x81 pid=0x1106 subpath=0 subclip=0 format=6 rate=1 char=0 lang=ces
+  audio type=1 coding=0x81 pid=0x1107 subpath=0 subclip=0 format=6 rate=1 char=0 lang=hun
+  audio type=1 coding=0x81 pid=0x1108 subpath=0 subclip=0 format=6 rate=1 char=0 lang=pol
+  audio type=1 coding=0x81 pid=0x1109 subpath=0 subclip=0 format=6 rate=1 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1200 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x1201 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x1202 subpath=0 subclip=0 format=0 rate=0 char=0 lang=fra
+  pg type=1 coding=0x90 pid=0x1203 subpath=0 subclip=0 format=0 rate=0 char=0 lang=nld
+  pg type=1 coding=0x90 pid=0x1204 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1205 subpath=0 subclip=0 format=0 rate=0 char=0 lang=rus
+  pg type=1 coding=0x90 pid=0x1206 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ara
+  pg type=1 coding=0x90 pid=0x1207 subpath=0 subclip=0 format=0 rate=0 char=0 lang=bul
+  pg type=1 coding=0x90 pid=0x1208 subpath=0 subclip=0 format=0 rate=0 char=0 lang=hrv
+  pg type=1 coding=0x90 pid=0x1209 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ces
+  pg type=1 coding=0x90 pid=0x120a subpath=0 subclip=0 format=0 rate=0 char=0 lang=est
+  pg type=1 coding=0x90 pid=0x120b subpath=0 subclip=0 format=0 rate=0 char=0 lang=ell
+  pg type=1 coding=0x90 pid=0x120c subpath=0 subclip=0 format=0 rate=0 char=0 lang=heb
+  pg type=1 coding=0x90 pid=0x120d subpath=0 subclip=0 format=0 rate=0 char=0 lang=hun
+  pg type=1 coding=0x90 pid=0x120e subpath=0 subclip=0 format=0 rate=0 char=0 lang=isl
+  pg type=1 coding=0x90 pid=0x120f subpath=0 subclip=0 format=0 rate=0 char=0 lang=lav
+  pg type=1 coding=0x90 pid=0x1210 subpath=0 subclip=0 format=0 rate=0 char=0 lang=lit
+  pg type=1 coding=0x90 pid=0x1211 subpath=0 subclip=0 format=0 rate=0 char=0 lang=zho
+  pg type=1 coding=0x90 pid=0x1212 subpath=0 subclip=0 format=0 rate=0 char=0 lang=pol
+  pg type=1 coding=0x90 pid=0x1213 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1214 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ron
+  pg type=1 coding=0x90 pid=0x1215 subpath=0 subclip=0 format=0 rate=0 char=0 lang=srp
+  pg type=1 coding=0x90 pid=0x1216 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slk
+  pg type=1 coding=0x90 pid=0x1217 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slv
+  pg type=1 coding=0x90 pid=0x1218 subpath=0 subclip=0 format=0 rate=0 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1219 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ukr
+item 30 clip=00156 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=524280 out=17359848 still=0/0 ra=0 v=1 a=10 pg=26 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x1b pid=0x1011 subpath=0 subclip=0 format=6 rate=1 char=0 lang=
+  audio type=1 coding=0x86 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  audio type=1 coding=0x82 pid=0x1103 subpath=0 subclip=0 format=6 rate=1 char=0 lang=fra
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=6 rate=1 char=0 lang=por
+  audio type=1 coding=0x82 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=rus
+  audio type=1 coding=0x81 pid=0x1106 subpath=0 subclip=0 format=6 rate=1 char=0 lang=ces
+  audio type=1 coding=0x81 pid=0x1107 subpath=0 subclip=0 format=6 rate=1 char=0 lang=hun
+  audio type=1 coding=0x81 pid=0x1108 subpath=0 subclip=0 format=6 rate=1 char=0 lang=pol
+  audio type=1 coding=0x81 pid=0x1109 subpath=0 subclip=0 format=6 rate=1 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1200 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x1201 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x1202 subpath=0 subclip=0 format=0 rate=0 char=0 lang=fra
+  pg type=1 coding=0x90 pid=0x1203 subpath=0 subclip=0 format=0 rate=0 char=0 lang=nld
+  pg type=1 coding=0x90 pid=0x1204 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1205 subpath=0 subclip=0 format=0 rate=0 char=0 lang=rus
+  pg type=1 coding=0x90 pid=0x1206 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ara
+  pg type=1 coding=0x90 pid=0x1207 subpath=0 subclip=0 format=0 rate=0 char=0 lang=bul
+  pg type=1 coding=0x90 pid=0x1208 subpath=0 subclip=0 format=0 rate=0 char=0 lang=hrv
+  pg type=1 coding=0x90 pid=0x1209 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ces
+  pg type=1 coding=0x90 pid=0x120a subpath=0 subclip=0 format=0 rate=0 char=0 lang=est
+  pg type=1 coding=0x90 pid=0x120b subpath=0 subclip=0 format=0 rate=0 char=0 lang=ell
+  pg type=1 coding=0x90 pid=0x120c subpath=0 subclip=0 format=0 rate=0 char=0 lang=heb
+  pg type=1 coding=0x90 pid=0x120d subpath=0 subclip=0 format=0 rate=0 char=0 lang=hun
+  pg type=1 coding=0x90 pid=0x120e subpath=0 subclip=0 format=0 rate=0 char=0 lang=isl
+  pg type=1 coding=0x90 pid=0x120f subpath=0 subclip=0 format=0 rate=0 char=0 lang=lav
+  pg type=1 coding=0x90 pid=0x1210 subpath=0 subclip=0 format=0 rate=0 char=0 lang=lit
+  pg type=1 coding=0x90 pid=0x1211 subpath=0 subclip=0 format=0 rate=0 char=0 lang=zho
+  pg type=1 coding=0x90 pid=0x1212 subpath=0 subclip=0 format=0 rate=0 char=0 lang=pol
+  pg type=1 coding=0x90 pid=0x1213 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1214 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ron
+  pg type=1 coding=0x90 pid=0x1215 subpath=0 subclip=0 format=0 rate=0 char=0 lang=srp
+  pg type=1 coding=0x90 pid=0x1216 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slk
+  pg type=1 coding=0x90 pid=0x1217 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slv
+  pg type=1 coding=0x90 pid=0x1218 subpath=0 subclip=0 format=0 rate=0 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1219 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ukr
+item 31 clip=00172 codec=M2TS stc=0 multi=1 angles=4 cc=5 in=524280 out=1588468 still=0/0 ra=0 v=1 a=10 pg=26 pippg=0 ig=0 sa=0 sv=0 dv=0
+  angle 1 clip=00173 codec=M2TS stc=0
+  angle 2 clip=00174 codec=M2TS stc=0
+  angle 3 clip=00175 codec=M2TS stc=0
+  video type=1 coding=0x1b pid=0x1011 subpath=0 subclip=0 format=6 rate=1 char=0 lang=
+  audio type=1 coding=0x86 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  audio type=1 coding=0x82 pid=0x1103 subpath=0 subclip=0 format=6 rate=1 char=0 lang=fra
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=6 rate=1 char=0 lang=por
+  audio type=1 coding=0x82 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=rus
+  audio type=1 coding=0x81 pid=0x1106 subpath=0 subclip=0 format=6 rate=1 char=0 lang=ces
+  audio type=1 coding=0x81 pid=0x1107 subpath=0 subclip=0 format=6 rate=1 char=0 lang=hun
+  audio type=1 coding=0x81 pid=0x1108 subpath=0 subclip=0 format=6 rate=1 char=0 lang=pol
+  audio type=1 coding=0x81 pid=0x1109 subpath=0 subclip=0 format=6 rate=1 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1200 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x1201 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x1202 subpath=0 subclip=0 format=0 rate=0 char=0 lang=fra
+  pg type=1 coding=0x90 pid=0x1203 subpath=0 subclip=0 format=0 rate=0 char=0 lang=nld
+  pg type=1 coding=0x90 pid=0x1204 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1205 subpath=0 subclip=0 format=0 rate=0 char=0 lang=rus
+  pg type=1 coding=0x90 pid=0x1206 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ara
+  pg type=1 coding=0x90 pid=0x1207 subpath=0 subclip=0 format=0 rate=0 char=0 lang=bul
+  pg type=1 coding=0x90 pid=0x1208 subpath=0 subclip=0 format=0 rate=0 char=0 lang=hrv
+  pg type=1 coding=0x90 pid=0x1209 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ces
+  pg type=1 coding=0x90 pid=0x120a subpath=0 subclip=0 format=0 rate=0 char=0 lang=est
+  pg type=1 coding=0x90 pid=0x120b subpath=0 subclip=0 format=0 rate=0 char=0 lang=ell
+  pg type=1 coding=0x90 pid=0x120c subpath=0 subclip=0 format=0 rate=0 char=0 lang=heb
+  pg type=1 coding=0x90 pid=0x120d subpath=0 subclip=0 format=0 rate=0 char=0 lang=hun
+  pg type=1 coding=0x90 pid=0x120e subpath=0 subclip=0 format=0 rate=0 char=0 lang=isl
+  pg type=1 coding=0x90 pid=0x120f subpath=0 subclip=0 format=0 rate=0 char=0 lang=lav
+  pg type=1 coding=0x90 pid=0x1210 subpath=0 subclip=0 format=0 rate=0 char=0 lang=lit
+  pg type=1 coding=0x90 pid=0x1211 subpath=0 subclip=0 format=0 rate=0 char=0 lang=zho
+  pg type=1 coding=0x90 pid=0x1212 subpath=0 subclip=0 format=0 rate=0 char=0 lang=pol
+  pg type=1 coding=0x90 pid=0x1213 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1214 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ron
+  pg type=1 coding=0x90 pid=0x1215 subpath=0 subclip=0 format=0 rate=0 char=0 lang=srp
+  pg type=1 coding=0x90 pid=0x1216 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slk
+  pg type=1 coding=0x90 pid=0x1217 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slv
+  pg type=1 coding=0x90 pid=0x1218 subpath=0 subclip=0 format=0 rate=0 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1219 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ukr
+item 32 clip=00161 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=524280 out=4553930 still=0/0 ra=0 v=1 a=10 pg=26 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x1b pid=0x1011 subpath=0 subclip=0 format=6 rate=1 char=0 lang=
+  audio type=1 coding=0x86 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  audio type=1 coding=0x82 pid=0x1103 subpath=0 subclip=0 format=6 rate=1 char=0 lang=fra
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=6 rate=1 char=0 lang=por
+  audio type=1 coding=0x82 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=rus
+  audio type=1 coding=0x81 pid=0x1106 subpath=0 subclip=0 format=6 rate=1 char=0 lang=ces
+  audio type=1 coding=0x81 pid=0x1107 subpath=0 subclip=0 format=6 rate=1 char=0 lang=hun
+  audio type=1 coding=0x81 pid=0x1108 subpath=0 subclip=0 format=6 rate=1 char=0 lang=pol
+  audio type=1 coding=0x81 pid=0x1109 subpath=0 subclip=0 format=6 rate=1 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1200 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x1201 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x1202 subpath=0 subclip=0 format=0 rate=0 char=0 lang=fra
+  pg type=1 coding=0x90 pid=0x1203 subpath=0 subclip=0 format=0 rate=0 char=0 lang=nld
+  pg type=1 coding=0x90 pid=0x1204 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1205 subpath=0 subclip=0 format=0 rate=0 char=0 lang=rus
+  pg type=1 coding=0x90 pid=0x1206 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ara
+  pg type=1 coding=0x90 pid=0x1207 subpath=0 subclip=0 format=0 rate=0 char=0 lang=bul
+  pg type=1 coding=0x90 pid=0x1208 subpath=0 subclip=0 format=0 rate=0 char=0 lang=hrv
+  pg type=1 coding=0x90 pid=0x1209 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ces
+  pg type=1 coding=0x90 pid=0x120a subpath=0 subclip=0 format=0 rate=0 char=0 lang=est
+  pg type=1 coding=0x90 pid=0x120b subpath=0 subclip=0 format=0 rate=0 char=0 lang=ell
+  pg type=1 coding=0x90 pid=0x120c subpath=0 subclip=0 format=0 rate=0 char=0 lang=heb
+  pg type=1 coding=0x90 pid=0x120d subpath=0 subclip=0 format=0 rate=0 char=0 lang=hun
+  pg type=1 coding=0x90 pid=0x120e subpath=0 subclip=0 format=0 rate=0 char=0 lang=isl
+  pg type=1 coding=0x90 pid=0x120f subpath=0 subclip=0 format=0 rate=0 char=0 lang=lav
+  pg type=1 coding=0x90 pid=0x1210 subpath=0 subclip=0 format=0 rate=0 char=0 lang=lit
+  pg type=1 coding=0x90 pid=0x1211 subpath=0 subclip=0 format=0 rate=0 char=0 lang=zho
+  pg type=1 coding=0x90 pid=0x1212 subpath=0 subclip=0 format=0 rate=0 char=0 lang=pol
+  pg type=1 coding=0x90 pid=0x1213 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1214 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ron
+  pg type=1 coding=0x90 pid=0x1215 subpath=0 subclip=0 format=0 rate=0 char=0 lang=srp
+  pg type=1 coding=0x90 pid=0x1216 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slk
+  pg type=1 coding=0x90 pid=0x1217 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slv
+  pg type=1 coding=0x90 pid=0x1218 subpath=0 subclip=0 format=0 rate=0 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1219 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ukr
+item 33 clip=00162 codec=M2TS stc=0 multi=1 angles=4 cc=5 in=524280 out=1545300 still=0/0 ra=0 v=1 a=10 pg=26 pippg=0 ig=0 sa=0 sv=0 dv=0
+  angle 1 clip=00163 codec=M2TS stc=0
+  angle 2 clip=00164 codec=M2TS stc=0
+  angle 3 clip=00165 codec=M2TS stc=0
+  video type=1 coding=0x1b pid=0x1011 subpath=0 subclip=0 format=6 rate=1 char=0 lang=
+  audio type=1 coding=0x86 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  audio type=1 coding=0x82 pid=0x1103 subpath=0 subclip=0 format=6 rate=1 char=0 lang=fra
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=6 rate=1 char=0 lang=por
+  audio type=1 coding=0x82 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=rus
+  audio type=1 coding=0x81 pid=0x1106 subpath=0 subclip=0 format=6 rate=1 char=0 lang=ces
+  audio type=1 coding=0x81 pid=0x1107 subpath=0 subclip=0 format=6 rate=1 char=0 lang=hun
+  audio type=1 coding=0x81 pid=0x1108 subpath=0 subclip=0 format=6 rate=1 char=0 lang=pol
+  audio type=1 coding=0x81 pid=0x1109 subpath=0 subclip=0 format=6 rate=1 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1200 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x1201 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x1202 subpath=0 subclip=0 format=0 rate=0 char=0 lang=fra
+  pg type=1 coding=0x90 pid=0x1203 subpath=0 subclip=0 format=0 rate=0 char=0 lang=nld
+  pg type=1 coding=0x90 pid=0x1204 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1205 subpath=0 subclip=0 format=0 rate=0 char=0 lang=rus
+  pg type=1 coding=0x90 pid=0x1206 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ara
+  pg type=1 coding=0x90 pid=0x1207 subpath=0 subclip=0 format=0 rate=0 char=0 lang=bul
+  pg type=1 coding=0x90 pid=0x1208 subpath=0 subclip=0 format=0 rate=0 char=0 lang=hrv
+  pg type=1 coding=0x90 pid=0x1209 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ces
+  pg type=1 coding=0x90 pid=0x120a subpath=0 subclip=0 format=0 rate=0 char=0 lang=est
+  pg type=1 coding=0x90 pid=0x120b subpath=0 subclip=0 format=0 rate=0 char=0 lang=ell
+  pg type=1 coding=0x90 pid=0x120c subpath=0 subclip=0 format=0 rate=0 char=0 lang=heb
+  pg type=1 coding=0x90 pid=0x120d subpath=0 subclip=0 format=0 rate=0 char=0 lang=hun
+  pg type=1 coding=0x90 pid=0x120e subpath=0 subclip=0 format=0 rate=0 char=0 lang=isl
+  pg type=1 coding=0x90 pid=0x120f subpath=0 subclip=0 format=0 rate=0 char=0 lang=lav
+  pg type=1 coding=0x90 pid=0x1210 subpath=0 subclip=0 format=0 rate=0 char=0 lang=lit
+  pg type=1 coding=0x90 pid=0x1211 subpath=0 subclip=0 format=0 rate=0 char=0 lang=zho
+  pg type=1 coding=0x90 pid=0x1212 subpath=0 subclip=0 format=0 rate=0 char=0 lang=pol
+  pg type=1 coding=0x90 pid=0x1213 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1214 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ron
+  pg type=1 coding=0x90 pid=0x1215 subpath=0 subclip=0 format=0 rate=0 char=0 lang=srp
+  pg type=1 coding=0x90 pid=0x1216 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slk
+  pg type=1 coding=0x90 pid=0x1217 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slv
+  pg type=1 coding=0x90 pid=0x1218 subpath=0 subclip=0 format=0 rate=0 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1219 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ukr
+item 34 clip=00166 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=524280 out=10657528 still=0/0 ra=0 v=1 a=10 pg=26 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x1b pid=0x1011 subpath=0 subclip=0 format=6 rate=1 char=0 lang=
+  audio type=1 coding=0x86 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  audio type=1 coding=0x82 pid=0x1103 subpath=0 subclip=0 format=6 rate=1 char=0 lang=fra
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=6 rate=1 char=0 lang=por
+  audio type=1 coding=0x82 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=rus
+  audio type=1 coding=0x81 pid=0x1106 subpath=0 subclip=0 format=6 rate=1 char=0 lang=ces
+  audio type=1 coding=0x81 pid=0x1107 subpath=0 subclip=0 format=6 rate=1 char=0 lang=hun
+  audio type=1 coding=0x81 pid=0x1108 subpath=0 subclip=0 format=6 rate=1 char=0 lang=pol
+  audio type=1 coding=0x81 pid=0x1109 subpath=0 subclip=0 format=6 rate=1 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1200 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x1201 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x1202 subpath=0 subclip=0 format=0 rate=0 char=0 lang=fra
+  pg type=1 coding=0x90 pid=0x1203 subpath=0 subclip=0 format=0 rate=0 char=0 lang=nld
+  pg type=1 coding=0x90 pid=0x1204 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1205 subpath=0 subclip=0 format=0 rate=0 char=0 lang=rus
+  pg type=1 coding=0x90 pid=0x1206 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ara
+  pg type=1 coding=0x90 pid=0x1207 subpath=0 subclip=0 format=0 rate=0 char=0 lang=bul
+  pg type=1 coding=0x90 pid=0x1208 subpath=0 subclip=0 format=0 rate=0 char=0 lang=hrv
+  pg type=1 coding=0x90 pid=0x1209 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ces
+  pg type=1 coding=0x90 pid=0x120a subpath=0 subclip=0 format=0 rate=0 char=0 lang=est
+  pg type=1 coding=0x90 pid=0x120b subpath=0 subclip=0 format=0 rate=0 char=0 lang=ell
+  pg type=1 coding=0x90 pid=0x120c subpath=0 subclip=0 format=0 rate=0 char=0 lang=heb
+  pg type=1 coding=0x90 pid=0x120d subpath=0 subclip=0 format=0 rate=0 char=0 lang=hun
+  pg type=1 coding=0x90 pid=0x120e subpath=0 subclip=0 format=0 rate=0 char=0 lang=isl
+  pg type=1 coding=0x90 pid=0x120f subpath=0 subclip=0 format=0 rate=0 char=0 lang=lav
+  pg type=1 coding=0x90 pid=0x1210 subpath=0 subclip=0 format=0 rate=0 char=0 lang=lit
+  pg type=1 coding=0x90 pid=0x1211 subpath=0 subclip=0 format=0 rate=0 char=0 lang=zho
+  pg type=1 coding=0x90 pid=0x1212 subpath=0 subclip=0 format=0 rate=0 char=0 lang=pol
+  pg type=1 coding=0x90 pid=0x1213 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1214 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ron
+  pg type=1 coding=0x90 pid=0x1215 subpath=0 subclip=0 format=0 rate=0 char=0 lang=srp
+  pg type=1 coding=0x90 pid=0x1216 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slk
+  pg type=1 coding=0x90 pid=0x1217 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slv
+  pg type=1 coding=0x90 pid=0x1218 subpath=0 subclip=0 format=0 rate=0 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1219 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ukr
+item 35 clip=00167 codec=M2TS stc=0 multi=1 angles=4 cc=5 in=524280 out=1443948 still=0/0 ra=0 v=1 a=10 pg=26 pippg=0 ig=0 sa=0 sv=0 dv=0
+  angle 1 clip=00168 codec=M2TS stc=0
+  angle 2 clip=00169 codec=M2TS stc=0
+  angle 3 clip=00170 codec=M2TS stc=0
+  video type=1 coding=0x1b pid=0x1011 subpath=0 subclip=0 format=6 rate=1 char=0 lang=
+  audio type=1 coding=0x86 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  audio type=1 coding=0x82 pid=0x1103 subpath=0 subclip=0 format=6 rate=1 char=0 lang=fra
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=6 rate=1 char=0 lang=por
+  audio type=1 coding=0x82 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=rus
+  audio type=1 coding=0x81 pid=0x1106 subpath=0 subclip=0 format=6 rate=1 char=0 lang=ces
+  audio type=1 coding=0x81 pid=0x1107 subpath=0 subclip=0 format=6 rate=1 char=0 lang=hun
+  audio type=1 coding=0x81 pid=0x1108 subpath=0 subclip=0 format=6 rate=1 char=0 lang=pol
+  audio type=1 coding=0x81 pid=0x1109 subpath=0 subclip=0 format=6 rate=1 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1200 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x1201 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x1202 subpath=0 subclip=0 format=0 rate=0 char=0 lang=fra
+  pg type=1 coding=0x90 pid=0x1203 subpath=0 subclip=0 format=0 rate=0 char=0 lang=nld
+  pg type=1 coding=0x90 pid=0x1204 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1205 subpath=0 subclip=0 format=0 rate=0 char=0 lang=rus
+  pg type=1 coding=0x90 pid=0x1206 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ara
+  pg type=1 coding=0x90 pid=0x1207 subpath=0 subclip=0 format=0 rate=0 char=0 lang=bul
+  pg type=1 coding=0x90 pid=0x1208 subpath=0 subclip=0 format=0 rate=0 char=0 lang=hrv
+  pg type=1 coding=0x90 pid=0x1209 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ces
+  pg type=1 coding=0x90 pid=0x120a subpath=0 subclip=0 format=0 rate=0 char=0 lang=est
+  pg type=1 coding=0x90 pid=0x120b subpath=0 subclip=0 format=0 rate=0 char=0 lang=ell
+  pg type=1 coding=0x90 pid=0x120c subpath=0 subclip=0 format=0 rate=0 char=0 lang=heb
+  pg type=1 coding=0x90 pid=0x120d subpath=0 subclip=0 format=0 rate=0 char=0 lang=hun
+  pg type=1 coding=0x90 pid=0x120e subpath=0 subclip=0 format=0 rate=0 char=0 lang=isl
+  pg type=1 coding=0x90 pid=0x120f subpath=0 subclip=0 format=0 rate=0 char=0 lang=lav
+  pg type=1 coding=0x90 pid=0x1210 subpath=0 subclip=0 format=0 rate=0 char=0 lang=lit
+  pg type=1 coding=0x90 pid=0x1211 subpath=0 subclip=0 format=0 rate=0 char=0 lang=zho
+  pg type=1 coding=0x90 pid=0x1212 subpath=0 subclip=0 format=0 rate=0 char=0 lang=pol
+  pg type=1 coding=0x90 pid=0x1213 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1214 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ron
+  pg type=1 coding=0x90 pid=0x1215 subpath=0 subclip=0 format=0 rate=0 char=0 lang=srp
+  pg type=1 coding=0x90 pid=0x1216 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slk
+  pg type=1 coding=0x90 pid=0x1217 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slv
+  pg type=1 coding=0x90 pid=0x1218 subpath=0 subclip=0 format=0 rate=0 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1219 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ukr
+item 36 clip=00171 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=524280 out=16881245 still=0/0 ra=0 v=1 a=10 pg=26 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x1b pid=0x1011 subpath=0 subclip=0 format=6 rate=1 char=0 lang=
+  audio type=1 coding=0x86 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  audio type=1 coding=0x82 pid=0x1103 subpath=0 subclip=0 format=6 rate=1 char=0 lang=fra
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=6 rate=1 char=0 lang=por
+  audio type=1 coding=0x82 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=rus
+  audio type=1 coding=0x81 pid=0x1106 subpath=0 subclip=0 format=6 rate=1 char=0 lang=ces
+  audio type=1 coding=0x81 pid=0x1107 subpath=0 subclip=0 format=6 rate=1 char=0 lang=hun
+  audio type=1 coding=0x81 pid=0x1108 subpath=0 subclip=0 format=6 rate=1 char=0 lang=pol
+  audio type=1 coding=0x81 pid=0x1109 subpath=0 subclip=0 format=6 rate=1 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1200 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x1201 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x1202 subpath=0 subclip=0 format=0 rate=0 char=0 lang=fra
+  pg type=1 coding=0x90 pid=0x1203 subpath=0 subclip=0 format=0 rate=0 char=0 lang=nld
+  pg type=1 coding=0x90 pid=0x1204 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1205 subpath=0 subclip=0 format=0 rate=0 char=0 lang=rus
+  pg type=1 coding=0x90 pid=0x1206 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ara
+  pg type=1 coding=0x90 pid=0x1207 subpath=0 subclip=0 format=0 rate=0 char=0 lang=bul
+  pg type=1 coding=0x90 pid=0x1208 subpath=0 subclip=0 format=0 rate=0 char=0 lang=hrv
+  pg type=1 coding=0x90 pid=0x1209 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ces
+  pg type=1 coding=0x90 pid=0x120a subpath=0 subclip=0 format=0 rate=0 char=0 lang=est
+  pg type=1 coding=0x90 pid=0x120b subpath=0 subclip=0 format=0 rate=0 char=0 lang=ell
+  pg type=1 coding=0x90 pid=0x120c subpath=0 subclip=0 format=0 rate=0 char=0 lang=heb
+  pg type=1 coding=0x90 pid=0x120d subpath=0 subclip=0 format=0 rate=0 char=0 lang=hun
+  pg type=1 coding=0x90 pid=0x120e subpath=0 subclip=0 format=0 rate=0 char=0 lang=isl
+  pg type=1 coding=0x90 pid=0x120f subpath=0 subclip=0 format=0 rate=0 char=0 lang=lav
+  pg type=1 coding=0x90 pid=0x1210 subpath=0 subclip=0 format=0 rate=0 char=0 lang=lit
+  pg type=1 coding=0x90 pid=0x1211 subpath=0 subclip=0 format=0 rate=0 char=0 lang=zho
+  pg type=1 coding=0x90 pid=0x1212 subpath=0 subclip=0 format=0 rate=0 char=0 lang=pol
+  pg type=1 coding=0x90 pid=0x1213 subpath=0 subclip=0 format=0 rate=0 char=0 lang=por
+  pg type=1 coding=0x90 pid=0x1214 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ron
+  pg type=1 coding=0x90 pid=0x1215 subpath=0 subclip=0 format=0 rate=0 char=0 lang=srp
+  pg type=1 coding=0x90 pid=0x1216 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slk
+  pg type=1 coding=0x90 pid=0x1217 subpath=0 subclip=0 format=0 rate=0 char=0 lang=slv
+  pg type=1 coding=0x90 pid=0x1218 subpath=0 subclip=0 format=0 rate=0 char=0 lang=tur
+  pg type=1 coding=0x90 pid=0x1219 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ukr
+mark 0 type=1 item=0 time=524280 pid=0xffff dur=0
+mark 1 type=2 item=2 time=5526151 pid=0xffff dur=0
+mark 2 type=1 item=2 time=5529905 pid=0xffff dur=0
+mark 3 type=2 item=4 time=1074204 pid=0xffff dur=0
+mark 4 type=1 item=4 time=1077958 pid=0xffff dur=0
+mark 5 type=2 item=4 time=7733356 pid=0xffff dur=0
+mark 6 type=1 item=4 time=7737110 pid=0xffff dur=0
+mark 7 type=2 item=4 time=16034775 pid=0xffff dur=0
+mark 8 type=1 item=4 time=16038528 pid=0xffff dur=0
+mark 9 type=2 item=4 time=23440923 pid=0xffff dur=0
+mark 10 type=1 item=5 time=524280 pid=0xffff dur=0
+mark 11 type=2 item=6 time=8500998 pid=0xffff dur=0
+mark 12 type=1 item=6 time=8504752 pid=0xffff dur=0
+mark 13 type=2 item=8 time=3435313 pid=0xffff dur=0
+mark 14 type=1 item=9 time=524280 pid=0xffff dur=0
+mark 15 type=2 item=10 time=8052425 pid=0xffff dur=0
+mark 16 type=1 item=10 time=8056179 pid=0xffff dur=0
+mark 17 type=2 item=12 time=2641395 pid=0xffff dur=0
+mark 18 type=1 item=12 time=2645148 pid=0xffff dur=0
+mark 19 type=2 item=13 time=914670 pid=0xffff dur=0
+mark 20 type=1 item=13 time=918423 pid=0xffff dur=0
+mark 21 type=2 item=16 time=1443948 pid=0xffff dur=0
+mark 22 type=1 item=16 time=1447702 pid=0xffff dur=0
+mark 23 type=2 item=16 time=7046420 pid=0xffff dur=0
+mark 24 type=1 item=16 time=7050174 pid=0xffff dur=0
+mark 25 type=2 item=16 time=11338833 pid=0xffff dur=0
+mark 26 type=1 item=16 time=11342587 pid=0xffff dur=0
+mark 27 type=2 item=18 time=7230354 pid=0xffff dur=0
+mark 28 type=1 item=18 time=7234108 pid=0xffff dur=0
+mark 29 type=2 item=18 time=10865861 pid=0xffff dur=0
+mark 30 type=1 item=18 time=10869615 pid=0xffff dur=0
+mark 31 type=2 item=18 time=14689055 pid=0xffff dur=0
+mark 32 type=1 item=18 time=14692809 pid=0xffff dur=0
+mark 33 type=2 item=18 time=24542649 pid=0xffff dur=0
+mark 34 type=1 item=18 time=24546403 pid=0xffff dur=0
+mark 35 type=2 item=20 time=4129756 pid=0xffff dur=0
+mark 36 type=1 item=20 time=4133510 pid=0xffff dur=0
+mark 37 type=2 item=20 time=13596714 pid=0xffff dur=0
+mark 38 type=1 item=20 time=13600468 pid=0xffff dur=0
+mark 39 type=2 item=20 time=22832816 pid=0xffff dur=0
+mark 40 type=1 item=21 time=524280 pid=0xffff dur=0
+mark 41 type=2 item=22 time=9880501 pid=0xffff dur=0
+mark 42 type=1 item=22 time=9884255 pid=0xffff dur=0
+mark 43 type=2 item=22 time=23761869 pid=0xffff dur=0
+mark 44 type=1 item=22 time=23765623 pid=0xffff dur=0
+mark 45 type=2 item=22 time=35370341 pid=0xffff dur=0
+mark 46 type=1 item=22 time=35374095 pid=0xffff dur=0
+mark 47 type=2 item=24 time=1913167 pid=0xffff dur=0
+mark 48 type=1 item=25 time=524280 pid=0xffff dur=0
+mark 49 type=2 item=28 time=6586586 pid=0xffff dur=0
+mark 50 type=1 item=28 time=6590340 pid=0xffff dur=0
+mark 51 type=2 item=28 time=10302798 pid=0xffff dur=0
+mark 52 type=1 item=28 time=10306552 pid=0xffff dur=0
+mark 53 type=2 item=28 time=18686799 pid=0xffff dur=0
+mark 54 type=1 item=28 time=18690553 pid=0xffff dur=0
+mark 55 type=2 item=30 time=8011134 pid=0xffff dur=0
+mark 56 type=1 item=30 time=8014888 pid=0xffff dur=0
+mark 57 type=2 item=30 time=16389504 pid=0xffff dur=0
+mark 58 type=1 item=30 time=16393258 pid=0xffff dur=0
+mark 59 type=2 item=34 time=3669922 pid=0xffff dur=0
+mark 60 type=1 item=34 time=3673676 pid=0xffff dur=0
+mark 61 type=2 item=34 time=9135382 pid=0xffff dur=0
+mark 62 type=1 item=34 time=9139136 pid=0xffff dur=0
+mark 63 type=1 item=36 time=16869984 pid=0xffff dur=0

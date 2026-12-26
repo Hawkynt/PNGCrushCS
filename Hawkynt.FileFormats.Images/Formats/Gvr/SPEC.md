@@ -56,5 +56,21 @@ ordinary BC1 blocks (colours byte-swapped, the 2-bit indices of each row reverse
   blends 3/8–5/8. Expect ±1 against PuyoTools and a few units against Dolphin there.
 - Intensity formats decode as opaque grey (PuyoTools); the hardware also feeds intensity to alpha.
 - The RGB5A3 encoder stores alpha 224–255 as opaque RGB555.
-- No real GVR file was available (the issue found no public corpus) and PuyoTools' CLI could not be
-  built here, so decoding is checked against hand-computed vectors only.
+- No real GVR file was available (the issue found no public corpus).
+
+## Verification
+
+PuyoTools (MIT, master, built locally) is the oracle, both ways; the files and PuyoTools' decodes are
+committed under the tests' `Formats/Gvr/Fixtures` (`GvrPuyoToolsTests`):
+
+- PuyoTools' encoder wrote synthetic 32×32 and 24×16 gradients with alpha in every format it encodes
+  (I4, I8, IA4, IA8, RGB565, RGB5A3, ARGB8888, DXT1/CMPR, C4 and C8 with each palette format,
+  internal and external `.gvp`), with GBIX, GCIX or no index chunk, and one DXT1 mipmap chain. This
+  reader decodes every level: identical for I4, I8, IA4, IA8, RGBA8 and IA8 palettes, within 1 for the
+  5- and 6-bit channels of RGB565/RGB5A3 and their palettes, within 2 for CMPR (the deviations
+  above). Each file is written back byte for byte.
+- PuyoTools' decoder read files this writer made: every direct format with a full mipmap chain,
+  C4/C8 with each internal palette format, and `FromRawImage`'s RGBA8 — same tolerances; RGBA8 identical.
+- PuyoTools itself fails on mipmap levels smaller than one block, in its encoder for every format
+  but DXT1 and in its decoder for all of them; those small levels are checked by the shared level
+  layout only (also used by BTI and TPL, which wimgt checked).

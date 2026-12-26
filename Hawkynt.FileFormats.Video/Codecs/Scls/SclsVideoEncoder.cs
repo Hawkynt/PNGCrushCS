@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using FileFormat.Bmp;
@@ -7,7 +8,8 @@ using FileFormat.Core;
 namespace FileFormat.Codecs;
 
 /// <summary>
-/// Writes MSU Screen Capture Lossless (<c>SCLS</c>) video at 24 bits per pixel.
+/// Writes MSU Screen Capture Lossless (<c>SCLS</c>) video at 24 bits per pixel, or at 16 (5-5-5)
+/// when the requested stream asks for 15 or 16 bits per pixel.
 /// </summary>
 /// <remarks>
 /// Uses a plain subset of the coding in <c>Codecs/Scls/SPEC.md</c>: key frames are intra frames
@@ -17,6 +19,10 @@ namespace FileFormat.Codecs;
 /// above-left, or coded. Sub-rectangles, motion and colour substitution are not written. The
 /// coding is lossless, so the decoder returns exactly the pictures given. A key frame is written
 /// first and then every <see cref="KeyFrameInterval"/> frames.
+/// <para/>
+/// A 16-bit stream keeps the top five bits of each colour channel, so it returns exactly the
+/// pictures given only when every channel is already a five-bit value widened by repeating its
+/// bits (as the decoder hands 16-bit pictures out).
 /// </remarks>
 public sealed class SclsVideoEncoder : IVideoCodecEncoder<SclsVideoEncoder> {
 
@@ -32,8 +38,11 @@ public sealed class SclsVideoEncoder : IVideoCodecEncoder<SclsVideoEncoder> {
 
   private SclsVideoEncoder(MediaStreamInfo requested) {
     this._requested = requested;
-    this._state = new(requested.Width, requested.Height);
+    this._state = new(requested.Width, requested.Height, requested.BitsPerPixel is 15 or 16 ? SclsWordLayout.Rgb555 : null);
   }
+
+  /// <summary>Bits per pixel of the written stream: 16 or 24.</summary>
+  private int _Depth => this._state.Words == null ? 24 : 16;
 
   public static string CodecName => SclsVideoDecoder.CodecName;
 
@@ -87,20 +96,26 @@ public sealed class SclsVideoEncoder : IVideoCodecEncoder<SclsVideoEncoder> {
   }
 
   public MediaStreamInfo DescribeStream() {
+    // A 16-bit stream format carries the three masks after the header, as the vendor's encoder writes it.
+    var words = this._state.Words;
+    var size = BitmapInfoHeader.StructSize + (words == null ? 0 : 12);
     var header = new BitmapInfoHeader(
-      HeaderSize: BitmapInfoHeader.StructSize,
+      HeaderSize: size,
       Width: this._state.Width,
       Height: this._state.Height,
       Planes: 1,
-      BitsPerPixel: 24,
+      BitsPerPixel: (short)this._Depth,
       Compression: (int)Codec.Value,
-      ImageSize: this._state.Bytes,
+      ImageSize: this._state.StoredBytes,
       XPixelsPerMeter: 0,
       YPixelsPerMeter: 0,
       ColorsUsed: 0,
       ImportantColors: 0);
-    var format = new byte[BitmapInfoHeader.StructSize];
+    var format = new byte[size];
     header.WriteTo(format);
+    if (words != null)
+      for (var i = 0; i < 3; ++i)
+        BinaryPrimitives.WriteUInt32LittleEndian(format.AsSpan(BitmapInfoHeader.StructSize + 4 * i), words.Masks[i]);
 
     return new() {
       Index = this._requested.Index,
@@ -109,7 +124,7 @@ public sealed class SclsVideoEncoder : IVideoCodecEncoder<SclsVideoEncoder> {
       Handler = Codec,
       Width = this._state.Width,
       Height = this._state.Height,
-      BitsPerPixel = 24,
+      BitsPerPixel = this._Depth,
       TimeBase = this._requested.TimeBase,
       FrameRate = this._requested.FrameRate,
       DeclaredFrameCount = this._requested.DeclaredFrameCount,
@@ -128,6 +143,11 @@ public sealed class SclsVideoEncoder : IVideoCodecEncoder<SclsVideoEncoder> {
     var picture = new byte[stride * state.Height];
     for (var y = 0; y < state.Height; ++y)
       Array.Copy(bgr.PixelData, y * stride, picture, (state.Height - 1 - y) * stride, stride);
+
+    // 16 bits: the components are red, green, blue, five bits each.
+    if (state.Words != null)
+      for (var at = 0; at < picture.Length; at += 3)
+        (picture[at], picture[at + 1], picture[at + 2]) = ((byte)(picture[at + 2] >> 3), (byte)(picture[at + 1] >> 3), (byte)(picture[at] >> 3));
     return picture;
   }
 

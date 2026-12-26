@@ -141,6 +141,11 @@ internal sealed class AslcHuffman {
   /// <summary>Writes one plane record. The code bits are padded to a whole word so no bit is lost.</summary>
   internal static void Encode(ReadOnlySpan<byte> residuals, Stream output) {
     var weights = Weights(residuals);
+    if (residuals.IsEmpty) {
+      // An empty plane still needs a table the vendor decoder can build a tree from: two leaves suffice.
+      weights[0] = 1;
+      weights[1] = 1;
+    }
     var table = new AslcHuffman(weights);
     var lengths = new int[_LEAVES];
     var codes = new System.Collections.BitArray[_LEAVES];

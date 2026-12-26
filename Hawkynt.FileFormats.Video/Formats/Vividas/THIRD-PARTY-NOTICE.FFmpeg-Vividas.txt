@@ -1,0 +1,23 @@
+FFmpeg Vividas demuxer and Vorbis parser reference notice
+=========================================================
+
+Copyright (c) 2012 Krzysztof Klinikowski
+Copyright (c) 2010 Andrzej Szombierski
+based on vivparse Copyright (c) 2007 Måns Rullgård
+Source: FFmpeg libavformat/vividas.c
+https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/vividas.c
+Revision: 0fdbea2f6333392a917d3e8b54635cfdc1174a00
+Blob: faa1c658773de90f46f2f3ccffdc6749eec85abd
+
+Copyright (c) 2012 Justin Ruggles
+Source: FFmpeg libavcodec/vorbis_parser.c
+https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/vorbis_parser.c
+Blob: 0193a0fcfd95f727c158a8ff2cd2f32939455e07
+
+The key table and key derivation, the keystream, the variable-length
+numbers, the header, track and index block layouts, the sample block
+walk and the Vorbis packet duration arithmetic were adapted into
+managed C#; the writer inverts the same layouts. The originals are
+licensed under GNU Lesser General Public License version 2.1 or later.
+The conversion is distributed under LGPL-3.0-or-later; see this
+repository's LICENSE. No FFmpeg binary is required at runtime.

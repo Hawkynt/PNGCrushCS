@@ -22,7 +22,10 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-The micro-tile orders come from AMD addrlib (MIT) through
-Codecs/ConsoleTextures/TextureSwizzle.cs; see THIRD-PARTY-NOTICE.ConsoleTextures.txt there.
-The PS4 tile-mode index numbering (5, 8, 9, 13, 31 and the macro-tiled range) is a set of
-constants taken from shadPS4's tiling.h (GPL-2.0); no code was taken from it.
+The micro- and macro-tile address computations and the linear/micro-tiled pitch and size rules
+come from AMD addrlib (MIT) through Codecs/ConsoleTextures/TextureSwizzle.cs and GnfTiling.cs; see
+THIRD-PARTY-NOTICE.ConsoleTextures.txt there.
+The PS4 tile-mode table (array mode, micro-tile order, pipe layout, sample split and depth tile split
+per index), the bank tables of the macro tile modes, the macro-tile-mode selection formula and the
+level layout are constants and facts read from shadPS4's tiling.h, tiling.cpp, resource.h and
+texture_cache/tile.h (GPL-2.0); no code was taken from it.

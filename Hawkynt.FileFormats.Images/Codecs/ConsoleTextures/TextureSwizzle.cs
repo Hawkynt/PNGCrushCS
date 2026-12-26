@@ -17,7 +17,8 @@ namespace FileFormat.Codecs.ConsoleTextures;
 /// PS Vita swizzle — Scarlet's Morton decoder (MIT), checked against a real GXT file;
 /// PS Vita tiles — derived from Vita3K's tiled-texture loader (GPL-2.0, read for its layout only);
 /// RSX swizzle — the PS3 order as GtfDdsSharp implements it (read for its layout only);
-/// GCN micro tiles — AMD addrlib <c>ComputePixelIndexWithinMicroTile</c> (MIT);
+/// GCN micro and macro tiles — AMD addrlib <c>ComputePixelIndexWithinMicroTile</c> and the micro- and
+/// macro-tiled address computations (MIT);
 /// Tegra X1 block linear — tegra_swizzle (MIT), whose GOB address functions come from Ryujinx (MIT).
 /// </remarks>
 internal static class TextureSwizzle {
@@ -240,6 +241,193 @@ internal static class TextureSwizzle {
     var tilesPerRow = pitch / GcnMicroTileSize;
     var tile = x / GcnMicroTileSize + y / GcnMicroTileSize * tilesPerRow;
     return tile * GcnMicroTileSize * GcnMicroTileSize + GcnThinMicroTileIndex(x, y, bitsPerElement, type);
+  }
+
+  /// <summary>
+  /// The index of element (x, y, z) inside its 8×8×<paramref name="thickness"/> micro tile, converted
+  /// from AMD addrlib's <c>ComputePixelIndexWithinMicroTile</c>: thin orders take the slice bits above
+  /// the six in-tile bits, thick orders interleave them.
+  /// </summary>
+  /// <param name="x">Element column; only the low three bits are used.</param>
+  /// <param name="y">Element row; only the low three bits are used.</param>
+  /// <param name="z">Slice; only the low bits up to the thickness are used.</param>
+  /// <param name="bitsPerElement">8, 16, 32, 64 or 128.</param>
+  /// <param name="thickness">1, 4 or 8 slices per micro tile.</param>
+  /// <param name="type">The micro tile mode; <see langword="null"/> for the thick order.</param>
+  public static int GcnMicroTilePixelIndex(int x, int y, int z, int bitsPerElement, int thickness, GcnMicroTileType? type) {
+    int z0 = z & 1, z1 = z >> 1 & 1, z2 = z >> 2 & 1;
+    int index;
+    if (type is { } thin) {
+      index = GcnThinMicroTileIndex(x, y, bitsPerElement, thin);
+      if (thickness > 1)
+        index |= z0 << 6 | z1 << 7;
+    } else {
+      int x0 = x & 1, x1 = x >> 1 & 1, x2 = x >> 2 & 1;
+      int y0 = y & 1, y1 = y >> 1 & 1, y2 = y >> 2 & 1;
+      ReadOnlySpan<int> bits = bitsPerElement switch {
+        8 or 16 => [x0, y0, x1, y1, z0, z1, x2, y2],
+        32 => [x0, y0, x1, z0, y1, z1, x2, y2],
+        64 or 128 => [x0, y0, z0, x1, y1, z1, x2, y2],
+        _ => throw new ArgumentOutOfRangeException(nameof(bitsPerElement), bitsPerElement, "GCN elements are 8 to 128 bits."),
+      };
+      index = 0;
+      for (var i = 0; i < bits.Length; ++i)
+        index |= bits[i] << i;
+    }
+
+    if (thickness == 8)
+      index |= z2 << 8;
+    return index;
+  }
+
+  /// <summary>
+  /// The byte offset of element (x, y, slice) in a GCN 1D-tiled (micro-tiled) surface, converted
+  /// from addrlib's <c>ComputeSurfaceAddrFromCoordMicroTiled</c> for one sample.
+  /// </summary>
+  /// <param name="pitch">Elements per row, a multiple of 8.</param>
+  /// <param name="height">Rows per slice, a multiple of 8.</param>
+  public static long GcnMicroTiledOffset(int x, int y, int slice, int pitch, int height, int bitsPerElement, int thickness, GcnMicroTileType? type) {
+    var microTileBytes = GcnMicroTileSize * GcnMicroTileSize * thickness * bitsPerElement / 8;
+    var sliceBytes = (long)pitch * height * thickness * bitsPerElement / 8;
+    var tile = (long)(y / GcnMicroTileSize) * (pitch / GcnMicroTileSize) + x / GcnMicroTileSize;
+    var pixel = GcnMicroTilePixelIndex(x, y, slice, bitsPerElement, thickness, type);
+    return slice / thickness * sliceBytes + tile * microTileBytes + pixel * bitsPerElement / 8;
+  }
+
+  /// <summary>The GCN pipe layouts addrlib knows for macro tiling (<c>ADDR_PIPECFG_*</c>), the ones a PS4 uses.</summary>
+  public enum GcnPipeConfig {
+    /// <summary>Two pipes.</summary>
+    P2,
+    /// <summary>Eight pipes, 32×32 / 8×16.</summary>
+    P8_32x32_8x16,
+    /// <summary>Eight pipes, 32×32 / 16×16.</summary>
+    P8_32x32_16x16,
+    /// <summary>Sixteen pipes, 32×32 / 8×16.</summary>
+    P16_32x32_8x16,
+  }
+
+  /// <summary>How a GCN 2D (macro-tiled) surface rotates banks and pipes across slices (addrlib's tile-mode family).</summary>
+  public enum GcnMacroRotation {
+    /// <summary><c>2D_TILED</c>: banks rotate per slice.</summary>
+    TwoD,
+    /// <summary><c>3D_TILED</c>: pipes and banks rotate per slice.</summary>
+    ThreeD,
+    /// <summary><c>PRT_TILED</c>: partially resident, no rotation; addresses repeat per macro tile.</summary>
+    Prt,
+    /// <summary><c>PRT_2D_TILED</c>: partially resident with tile-split bank rotation only.</summary>
+    Prt2D,
+    /// <summary><c>PRT_3D_TILED</c>: partially resident with tile-split bank rotation only.</summary>
+    Prt3D,
+  }
+
+  /// <summary>The bank and pipe parameters of one GCN macro-tiled surface (addrlib <c>ADDR_TILEINFO</c> plus the mode).</summary>
+  public readonly record struct GcnMacroTileInfo(
+    GcnPipeConfig PipeConfig, int Banks, int BankWidth, int BankHeight, int MacroAspect, int TileSplitBytes,
+    GcnMacroRotation Rotation, int Thickness, GcnMicroTileType? MicroType) {
+
+    /// <summary>Pipes the configuration spreads a macro tile over.</summary>
+    public int Pipes => this.PipeConfig switch { GcnPipeConfig.P2 => 2, GcnPipeConfig.P16_32x32_8x16 => 16, _ => 8 };
+
+    /// <summary>Macro tile width in elements.</summary>
+    public int MacroTileWidth => GcnMicroTileSize * this.BankWidth * this.Pipes * this.MacroAspect;
+
+    /// <summary>Macro tile height in elements.</summary>
+    public int MacroTileHeight => GcnMicroTileSize * this.BankHeight * this.Banks / this.MacroAspect;
+  }
+
+  /// <summary>
+  /// The byte offset of element (x, y, slice) in a GCN 2D-tiled (macro-tiled) surface, converted from
+  /// addrlib's <c>ComputeSurfaceAddrFromCoordMacroTiled</c>, <c>ComputeBankFromCoord</c> and the SI/CI
+  /// <c>ComputePipeFromCoord</c>, for one sample, no base swizzle, 256-byte pipe interleave and a bank
+  /// interleave of one.
+  /// </summary>
+  /// <param name="pitch">Elements per row, a multiple of the macro tile width.</param>
+  /// <param name="height">Rows per slice, a multiple of the macro tile height.</param>
+  public static long GcnMacroTiledOffset(int x, int y, int slice, int pitch, int height, int bitsPerElement, in GcnMacroTileInfo info) {
+    const int pipeInterleaveBits = 8;
+    var thickness = info.Thickness;
+    var pipes = info.Pipes;
+    var pipeBits = Log2(pipes);
+    var bankBits = Log2(info.Banks);
+
+    var microTileBytes = GcnMicroTileSize * GcnMicroTileSize * thickness * bitsPerElement / 8;
+    var elementOffset = (long)GcnMicroTilePixelIndex(x, y, slice, bitsPerElement, thickness, info.MicroType) * bitsPerElement / 8;
+
+    var slicesPerTile = 1;
+    var tileSplitSlice = 0;
+    if (microTileBytes > info.TileSplitBytes && thickness == 1) {
+      slicesPerTile = microTileBytes / info.TileSplitBytes;
+      tileSplitSlice = (int)(elementOffset / info.TileSplitBytes);
+      elementOffset %= info.TileSplitBytes;
+      microTileBytes = info.TileSplitBytes;
+    }
+
+    var macroTilePitch = info.MacroTileWidth;
+    var macroTileHeight = info.MacroTileHeight;
+    var macroTileBytes = (long)microTileBytes * (macroTilePitch / GcnMicroTileSize) * (macroTileHeight / GcnMicroTileSize) / (pipes * info.Banks);
+    var macroTilesPerRow = pitch / macroTilePitch;
+    var macroTileOffset = ((long)(y / macroTileHeight) * macroTilesPerRow + x / macroTilePitch) * macroTileBytes;
+    var sliceBytes = (long)macroTilesPerRow * (height / macroTileHeight) * macroTileBytes;
+    var sliceOffset = sliceBytes * (tileSplitSlice + (long)slicesPerTile * (slice / thickness));
+
+    var tileRow = y / GcnMicroTileSize % info.BankHeight;
+    var tileColumn = x / GcnMicroTileSize / pipes % info.BankWidth;
+    var tileOffset = (long)(tileRow * info.BankWidth + tileColumn) * microTileBytes;
+    var total = sliceOffset + macroTileOffset + elementOffset + tileOffset;
+
+    if (info.Rotation == GcnMacroRotation.Prt) {
+      x %= macroTilePitch;
+      y %= macroTileHeight;
+    }
+
+    var pipe = _GcnPipe(x, y, slice, info);
+    var bank = _GcnBank(x, y, slice, tileSplitSlice, info);
+    return (total & ((1 << pipeInterleaveBits) - 1))
+      | (long)pipe << pipeInterleaveBits
+      | (long)bank << (pipeInterleaveBits + pipeBits)
+      | total >> pipeInterleaveBits << (pipeInterleaveBits + pipeBits + bankBits);
+  }
+
+  private static int _GcnPipe(int x, int y, int slice, in GcnMacroTileInfo info) {
+    int tx = x / GcnMicroTileSize, ty = y / GcnMicroTileSize;
+    int x3 = tx & 1, x4 = tx >> 1 & 1, x5 = tx >> 2 & 1, x6 = tx >> 3 & 1;
+    int y3 = ty & 1, y4 = ty >> 1 & 1, y5 = ty >> 2 & 1, y6 = ty >> 3 & 1;
+    var pipe = info.PipeConfig switch {
+      GcnPipeConfig.P2 => x3 ^ y3,
+      GcnPipeConfig.P8_32x32_8x16 => (x4 ^ y3 ^ x5) | (x3 ^ y4) << 1 | (x5 ^ y5) << 2,
+      GcnPipeConfig.P8_32x32_16x16 => (x3 ^ y3 ^ x4) | (x4 ^ y4) << 1 | (x5 ^ y5) << 2,
+      _ => (x4 ^ y3) | (x3 ^ y4) << 1 | (x5 ^ y6) << 2 | (x6 ^ y5) << 3,
+    };
+
+    var pipes = info.Pipes;
+    var rotation = info.Rotation == GcnMacroRotation.ThreeD ? Math.Max(1, pipes / 2 - 1) * (slice / info.Thickness) : 0;
+    return pipe ^ (rotation & (pipes - 1));
+  }
+
+  private static int _GcnBank(int x, int y, int slice, int tileSplitSlice, in GcnMacroTileInfo info) {
+    var tx = x / GcnMicroTileSize / (info.BankWidth * info.Pipes);
+    var ty = y / GcnMicroTileSize / info.BankHeight;
+    int x3 = tx & 1, x4 = tx >> 1 & 1, x5 = tx >> 2 & 1, x6 = tx >> 3 & 1;
+    int y3 = ty & 1, y4 = ty >> 1 & 1, y5 = ty >> 2 & 1, y6 = ty >> 3 & 1;
+    var banks = info.Banks;
+    var bank = banks switch {
+      16 => (x3 ^ y6) | (x4 ^ y5 ^ y6) << 1 | (x5 ^ y4) << 2 | (x6 ^ y3) << 3,
+      8 => (x3 ^ y5) | (x4 ^ y4 ^ y5) << 1 | (x5 ^ y3) << 2,
+      4 => (x3 ^ y4) | (x4 ^ y3) << 1,
+      2 => x3 ^ y3,
+      _ => throw new ArgumentOutOfRangeException(nameof(info), banks, "GCN surfaces have 2, 4, 8 or 16 banks."),
+    };
+
+    // SiLib::HwlPreAdjustBank changes nothing for the pipe layouts listed here.
+    var sliceRotation = info.Rotation switch {
+      GcnMacroRotation.TwoD => (banks / 2 - 1) * (slice / info.Thickness),
+      GcnMacroRotation.ThreeD => Math.Max(1, info.Pipes / 2 - 1) * (slice / info.Thickness) / info.Pipes,
+      _ => 0,
+    };
+    var splitRotation = info.Thickness == 1 && info.Rotation is not GcnMacroRotation.Prt ? (banks / 2 + 1) * tileSplitSlice : 0;
+    bank ^= sliceRotation;
+    bank ^= splitRotation;
+    return bank & (banks - 1);
   }
 
   #endregion

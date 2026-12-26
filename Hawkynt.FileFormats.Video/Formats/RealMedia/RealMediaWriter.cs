@@ -14,6 +14,9 @@ public sealed class RealMediaWriter : IVideoContainerWriter<RealMediaWriter> {
   private const int _PACKET_HEADER = 12;
   private const int _MAX_PACKET_LENGTH = ushort.MaxValue;
   private const int _MAX_WHOLE_VIDEO = _MAX_PACKET_LENGTH - _PACKET_HEADER - 2;
+
+  /// <summary>The most pieces a partial-frame header's seven-bit count and piece number can describe.</summary>
+  private const int _MAX_PIECES = 127;
   private const int _MAX_AUDIO_PAYLOAD = _MAX_PACKET_LENGTH - _PACKET_HEADER;
 
   private readonly IReadOnlyList<MediaStreamInfo> _streams;
@@ -161,6 +164,9 @@ public sealed class RealMediaWriter : IVideoContainerWriter<RealMediaWriter> {
         $"RealMedia video frame is {packet.Data.Length} bytes and cannot fit one 16-bit packet. Its slice offsets are required to split it without cutting through RealVideo slices.");
     if (offsets[0] != 0)
       throw new InvalidDataException("RealMedia FragmentOffsets must begin at zero.");
+    if (offsets.Count > _MAX_PIECES)
+      throw new NotSupportedException(
+        $"RealMedia video frame is cut into {offsets.Count} pieces; a partial-frame header counts at most {_MAX_PIECES}.");
 
     for (var i = 0; i < offsets.Count; ++i) {
       var start = offsets[i];
@@ -171,8 +177,11 @@ public sealed class RealMediaWriter : IVideoContainerWriter<RealMediaWriter> {
       var last = i + 1 == offsets.Count;
       var piece = packet.Data.Slice(start, end - start);
       using var element = new MemoryStream();
-      element.WriteByte(last ? (byte)0x80 : (byte)0x00);
-      element.WriteByte((byte)mediaObjectNumber);
+      // Type (partial frame, or last partial frame) over the upper six bits of the piece count; then
+      // the count's low bit over the one-based number of this piece. A demuxer sizes its slice table
+      // from the count, so a count left at zero has it drop every piece after the first.
+      element.WriteByte((byte)((last ? 0x80 : 0x00) | (offsets.Count >> 1)));
+      element.WriteByte((byte)(((offsets.Count & 1) << 7) | (i + 1)));
       WriteNumber(element, packet.Data.Length);
       WriteNumber(element, last ? piece.Length : start);
       element.WriteByte((byte)mediaObjectNumber);

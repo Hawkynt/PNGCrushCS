@@ -1,0 +1,25 @@
+FFmpeg RealVideo 6 notice
+=========================
+
+The RealVideo 6 (RV60) decoder in Codecs/Rv60VideoDecoder.cs and Codecs/RealVideo6/ is a conversion
+of FFmpeg's RealVideo 6 decoder to C#: bitstream parsing, coding-unit reconstruction, intra
+prediction, motion compensation, inverse transforms and deblocking. The code-length tables
+(Rv60Tables.cs) were generated mechanically from FFmpeg's rv60vlcs.h and copied unchanged, as were the
+small tables of rv60data.h. The encoder in Codecs/Rv60VideoEncoder.cs is this package's own and
+reuses the converted reconstruction.
+
+FFmpeg source converted:
+  libavcodec/rv60dec.c
+  libavcodec/rv60dsp.c
+  libavcodec/rv60dsp.h
+  libavcodec/rv60data.h
+  libavcodec/rv60vlcs.h
+  https://github.com/FFmpeg/FFmpeg
+
+Relevant FFmpeg copyright notices include:
+  Copyright (c) 2007 Mike Melanson, Konstantin Shishkov
+  Copyright (C) 2023 Peter Ross
+
+Those FFmpeg files are licensed under the GNU Lesser General Public License, version 2.1 or later.
+The converted implementation in this package is distributed under this repository's LGPL-3.0-or-later
+license. No FFmpeg binary, native library or NuGet dependency is required at runtime.

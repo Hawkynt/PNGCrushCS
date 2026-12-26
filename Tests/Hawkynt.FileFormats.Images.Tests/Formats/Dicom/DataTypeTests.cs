@@ -14,7 +14,10 @@ public sealed class DataTypeTests {
     Assert.That((int)DicomPhotometricInterpretation.Rgb, Is.EqualTo(2));
     Assert.That((int)DicomPhotometricInterpretation.PaletteColor, Is.EqualTo(3));
 
+    Assert.That((int)DicomPhotometricInterpretation.YbrFull, Is.EqualTo(4));
+    Assert.That((int)DicomPhotometricInterpretation.YbrRct, Is.EqualTo(9));
+
     var values = Enum.GetValues<DicomPhotometricInterpretation>();
-    Assert.That(values, Has.Length.EqualTo(4));
+    Assert.That(values, Has.Length.EqualTo(10));
   }
 }

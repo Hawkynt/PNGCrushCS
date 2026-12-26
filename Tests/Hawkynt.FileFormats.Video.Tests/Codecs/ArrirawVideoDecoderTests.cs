@@ -28,7 +28,7 @@ public sealed class ArrirawVideoDecoderTests {
     Assert.That(ArrirawVideoDecoder.Accepts(_Stream("ARRIRAW", 13)), Is.False);
     Assert.That(ArrirawVideoDecoder.Accepts(_Stream("ARRIRAW", 12, "AH12")), Is.False);
     Assert.That(ArrirawVideoDecoder.Accepts(_Stream("ARRIRAW HDE", 12, "AR12")), Is.False);
-    Assert.That(ArrirawVideoEncoder.Accepts(_Stream("ARRIRAW HDE", 12, "AH12")), Is.False);
+    Assert.That(ArrirawVideoEncoder.Accepts(_Stream("ARRIRAW HDE", 13, "AH12")), Is.False);
     Assert.Throws<NotSupportedException>(() => ArrirawVideoDecoder.Create(_Stream("ARRIRAW", 13)));
   }
 

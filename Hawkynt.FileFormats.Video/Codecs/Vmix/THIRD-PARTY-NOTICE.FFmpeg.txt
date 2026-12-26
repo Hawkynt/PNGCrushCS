@@ -1,0 +1,18 @@
+The vMix Video (VMX1) decoder in this directory, and the tables its encoder shares, are converted from
+FFmpeg (https://github.com/FFmpeg/FFmpeg):
+
+  libavcodec/vmixdec.c  the header forms, the slice tables, the DC and AC Golomb coding with zero runs,
+                        dequantisation, and the quality, quantiser and zigzag tables
+  libavcodec/simple_idct.c  the inverse transform, carried here by DvInverseDct
+
+  Copyright (c) 2023 Paul B Mahol (vmixdec.c)
+  and the FFmpeg developers named in the files above.
+
+FFmpeg distributes those sources under the GNU Lesser General Public License, version 2.1 or (at your
+option) any later version. This work is distributed under the GNU Lesser General Public License
+version 3 or later, which the "or later" clause permits; the licence text is in LICENSE at the root of
+this repository.
+
+The algorithms are carried across into managed C#, not vendored. The tables are reproduced exactly
+because they are fixed codec data required for interoperability. FFmpeg has no VMX1 encoder; the
+encoder's forward transform, quantisation and bitstream assembly are this package's own.

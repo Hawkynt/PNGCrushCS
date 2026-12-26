@@ -216,6 +216,52 @@ public sealed class MicrocosmVideoCodecTests {
     });
   }
 
+  [TestCase(MicrocosmLayout.Rgba8, 4, 8, 32, 0x20u)]
+  [TestCase(MicrocosmLayout.Rgb8, 3, 8, 24, 0x18u)]
+  [TestCase(MicrocosmLayout.Grey8, 1, 8, 40, 0x28u)]
+  [TestCase(MicrocosmLayout.Rgba16, 4, 16, 64, 0x62363461u)]
+  [TestCase(MicrocosmLayout.Rgb16, 3, 16, 48, 0x62343872u)]
+  [TestCase(MicrocosmLayout.Grey16, 1, 16, 40, 0x62313667u)]
+  [Category("Unit")]
+  public void EveryLayoutCodesWhatTheFrameEncoderCodesAndRoundTrips(MicrocosmLayout layout, int channels, int bits, int depth, uint sourceFormat) {
+    const int width = 21, height = 9;
+    var format = _Format(channels, bits);
+    var reference = new MicrocosmFrameEncoder(width, height, channels, bits, "test");
+    var encoder = MicrocosmVideoEncoder.Create(_Stream(width, height, 32), layout);
+    var description = encoder.DescribeStream();
+    for (var frame = 0; frame < 3; ++frame) {
+      var picture = _Picture("photo", width, height, channels, bits, 11, frame);
+      Assert.That(encoder.TryEncode(_Image(format, width, height, picture), frame, out var packet), Is.True);
+      Assert.That(packet.Data.ToArray(), Is.EqualTo(reference.Encode(_Words(picture, bits))), $"frame {frame}");
+      Assert.That(MicrocosmVideoDecoder.Create(description).TryDecode(packet, out var decoded), Is.True);
+      Assert.Multiple(() => {
+        Assert.That(decoded.Format, Is.EqualTo(format));
+        Assert.That(decoded.PixelData, Is.EqualTo(picture));
+      });
+    }
+    var entry = description.CodecPrivateData.ToArray();
+    Assert.Multiple(() => {
+      Assert.That(description.BitsPerPixel, Is.EqualTo(depth));
+      Assert.That(BinaryPrimitives.ReadUInt16BigEndian(entry.AsSpan(82)), Is.EqualTo(depth));
+      Assert.That(BinaryPrimitives.ReadUInt32BigEndian(entry.AsSpan(98)), Is.EqualTo(sourceFormat));
+    });
+
+    // Re-encoding a Microcosm stream keeps the layout its extension atom names.
+    var again = MicrocosmVideoEncoder.Create(description);
+    Assert.That(BinaryPrimitives.ReadUInt32BigEndian(again.DescribeStream().CodecPrivateData.Span[98..]), Is.EqualTo(sourceFormat));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GreyLayoutsRefuseColourAndAStreamOf40BitsCodesGrey() {
+    var grey = MicrocosmVideoEncoder.Create(_Stream(8, 4, 40));
+    Assert.That(grey.DescribeStream().BitsPerPixel, Is.EqualTo(40));
+    var colour = _Image(PixelFormat.Rgb24, 8, 4, new byte[8 * 4 * 3]);
+    Assert.Throws<NotSupportedException>(() => grey.TryEncode(colour, 0, out _));
+    var deep = MicrocosmVideoEncoder.Create(_Stream(8, 4, 32), MicrocosmLayout.Grey16);
+    Assert.Throws<NotSupportedException>(() => deep.TryEncode(_Image(PixelFormat.Gray8, 8, 4, new byte[32]), 0, out _));
+  }
+
   [TestCase(64, PixelFormat.Rgba64, 4)]
   [TestCase(48, PixelFormat.Rgb48, 3)]
   [Category("Unit")]

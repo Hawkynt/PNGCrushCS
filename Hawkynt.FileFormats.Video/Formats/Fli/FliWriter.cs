@@ -12,11 +12,12 @@ public sealed class FliWriter : IVideoContainerWriter<FliWriter> {
 
   private const ushort _FRAME_MAGIC = 0xF1FA;
   private readonly MediaStreamInfo _stream;
+  private readonly ushort _magic;
   private readonly ushort _depth;
   private readonly List<CodedPacket> _packets = [];
   private bool _finished;
 
-  private FliWriter(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) {
+  private FliWriter(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata, bool autodesk = false) {
     ArgumentNullException.ThrowIfNull(streams);
     ArgumentNullException.ThrowIfNull(metadata);
     if (streams.Count != 1 || streams[0].Index != 0 || streams[0].Kind != MediaStreamKind.Video)
@@ -30,14 +31,21 @@ public sealed class FliWriter : IVideoContainerWriter<FliWriter> {
     if (depth is not (8 or 15 or 16 or 24))
       throw new NotSupportedException($"FLIC writer supports 8, 15, 16 and 24 bits per pixel; {depth} was requested.");
 
+    if (autodesk && depth is not (8 or 15))
+      throw new NotSupportedException("Autodesk AF12 stores indexed or RGB555 pictures.");
+
     this._stream = streams[0];
-    this._depth = checked((ushort)depth);
+    this._magic = autodesk || depth == 8 ? FliReader.MAGIC_FLC : FliReader.MAGIC_DTA;
+    this._depth = autodesk && depth == 15 ? (ushort)16 : checked((ushort)depth);
   }
 
   public static string PrimaryExtension => ".flc";
   public static string[] FileExtensions => [".fli", ".flc", ".flx", ".flh", ".flt"];
 
   public static FliWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) => new(streams, metadata);
+
+  internal static FliWriter CreateAutodesk(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)
+    => new(streams, metadata, autodesk: true);
 
   public void WritePacket(CodedPacket packet) {
     if (this._finished) throw new InvalidOperationException("FLIC writer has already been finished.");
@@ -74,7 +82,7 @@ public sealed class FliWriter : IVideoContainerWriter<FliWriter> {
 
     var result = output.ToArray();
     BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(0, 4), checked((uint)result.Length));
-    BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4, 2), this._depth == 8 ? FliReader.MAGIC_FLC : FliReader.MAGIC_DTA);
+    BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4, 2), this._magic);
     BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(6, 2), checked((ushort)this._packets.Count));
     BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(8, 2), checked((ushort)this._stream.Width));
     BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(10, 2), checked((ushort)this._stream.Height));

@@ -8,9 +8,12 @@ namespace FileFormat.Codecs.Arriraw;
 /// <summary>Packs and unpacks ARRIRAW approximately-logarithmic photosite codes without colour processing.</summary>
 /// <remarks>
 /// SMPTE RDD 54:2022 section 6.2.1 defines three packing modes. Ordinary 12-bit packing (also
-/// RDD 30:2014 section 6.2) exchanges adjacent samples; reverse 12-bit and 13-bit packing do not.
-/// The bytes of each 32-bit word are little-endian, but the samples traverse those words from the
-/// most significant bit. The returned mosaic contains stored codes, not linear light.
+/// RDD 30:2014 section 6.2) reads little-endian 32-bit words from their most significant bit and
+/// exchanges adjacent samples; legacy ALEXA, ALEXA LF and ALEXA 65 frames confirm it. Reverse 12-bit
+/// and 13-bit packing do not exchange samples and fill each little-endian word from its least
+/// significant bit: the RDD prose describes both like the ordinary mode, but ALEXA 35 13-bit essence
+/// and ALEXA Mini / Mini LF 12-bit essence decode bit-exactly against their HDE-encoded twins only
+/// this way. The returned mosaic contains stored codes, not linear light.
 /// </remarks>
 internal static class ArrirawPackedEssence {
   internal static RawImage Decode(ReadOnlySpan<byte> data, int width, int height, int precision, bool swapPairs, RawCfaPattern phase = RawCfaPattern.Grbg) {
@@ -33,18 +36,29 @@ internal static class ArrirawPackedEssence {
     var reservoir = 0UL;
     var available = 0;
     var offset = 0;
-    for (var i = 0; i < (int)samples; ++i) {
-      if (available < precision) {
-        reservoir = (reservoir << 32) | BinaryPrimitives.ReadUInt32LittleEndian(data[offset..]);
-        offset += 4;
-        available += 32;
-      }
+    if (swapPairs)
+      for (var i = 0; i < (int)samples; ++i) {
+        if (available < precision) {
+          reservoir = (reservoir << 32) | BinaryPrimitives.ReadUInt32LittleEndian(data[offset..]);
+          offset += 4;
+          available += 32;
+        }
 
-      available -= precision;
-      var sample = (ushort)((reservoir >> available) & mask);
-      var destination = swapPairs ? i ^ 1 : i;
-      BinaryPrimitives.WriteUInt16LittleEndian(output.AsSpan(destination * 2), sample);
-    }
+        available -= precision;
+        BinaryPrimitives.WriteUInt16LittleEndian(output.AsSpan((i ^ 1) * 2), (ushort)((reservoir >> available) & mask));
+      }
+    else
+      for (var i = 0; i < (int)samples; ++i) {
+        if (available < precision) {
+          reservoir |= (ulong)BinaryPrimitives.ReadUInt32LittleEndian(data[offset..]) << available;
+          offset += 4;
+          available += 32;
+        }
+
+        BinaryPrimitives.WriteUInt16LittleEndian(output.AsSpan(i * 2), (ushort)(reservoir & mask));
+        reservoir >>= precision;
+        available -= precision;
+      }
 
     return new() {
       Width = width,
@@ -83,13 +97,21 @@ internal static class ArrirawPackedEssence {
       if (sample > maximum)
         throw new InvalidDataException($"ARRIRAW sample {source} exceeds {precision}-bit precision.");
 
-      reservoir = (reservoir << precision) | sample;
+      if (swapPairs)
+        reservoir = (reservoir << precision) | sample;
+      else
+        reservoir |= (ulong)sample << available;
       available += precision;
       if (available < 32)
         continue;
 
       available -= 32;
-      BinaryPrimitives.WriteUInt32LittleEndian(output.AsSpan(offset), (uint)(reservoir >> available));
+      if (swapPairs)
+        BinaryPrimitives.WriteUInt32LittleEndian(output.AsSpan(offset), (uint)(reservoir >> available));
+      else {
+        BinaryPrimitives.WriteUInt32LittleEndian(output.AsSpan(offset), (uint)reservoir);
+        reservoir >>= 32;
+      }
       offset += 4;
     }
 

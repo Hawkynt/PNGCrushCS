@@ -228,7 +228,10 @@ public sealed class MpegProgramStreamContainer : IVideoContainerReader<MpegProgr
     var byId = new Dictionary<int, int>(streams.Count);
     for (var i = 0; i < streams.Count; ++i) {
       byId[streams[i].StreamId << 8 | (streams[i].SubstreamId ?? 0)] = i;
-      if (streams[i].Info.Kind == MediaStreamKind.Video)
+      // Chinese AVS shares the start code prefix but not the codes: its 0xB3 opens an intra picture
+      // and its 0x00 a slice, and its sequence header is 0xB0, which the MPEG cut would leave outside
+      // every access unit. Its PES payloads are handed over as they stand and the codec cuts them.
+      if (streams[i].Info.Kind == MediaStreamKind.Video && !streams[i].Info.Codec.EqualsIgnoringCase(CodecTag.FromCharacters("cavs")))
         units[i] = new();
     }
 

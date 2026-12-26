@@ -53,10 +53,14 @@
   </ItemGroup>
 
   <!-- Console texture files written by MIT-licensed converters from synthetic pictures: GTFs by
-       GtfDdsSharp beside the DDS or RGBA they came from, GIMs by PuyoTools beside its own decode. -->
+       GtfDdsSharp beside the DDS or RGBA they came from, GIMs and GVRs by PuyoTools beside its own decode. -->
   <ItemGroup>
     <None Include="Formats\Gtf\Fixtures\*.*">
       <Link>GtfFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Formats\Txd\Fixtures\*.*">
+      <Link>TxdFixtures\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
     <None Include="Formats\Mpc\Fixtures\*.*">
@@ -65,6 +69,10 @@
     </None>
     <None Include="Formats\Gim\Fixtures\*.*">
       <Link>GimFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Formats\Gvr\Fixtures\*.*">
+      <Link>GvrFixtures\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
@@ -350,6 +358,15 @@
     </None>
     <None Include="Formats\Ktx\Fixtures\*">
       <Link>Fixtures\Ktx\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- Tile-compressed FITS files fpack and astropy wrote from synthetic pictures; the tests hold
+       the hash of what funpack decompresses each to. -->
+  <ItemGroup>
+    <None Include="Formats\Fits\Fixtures\*.fz">
+      <Link>FitsFixtures\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>

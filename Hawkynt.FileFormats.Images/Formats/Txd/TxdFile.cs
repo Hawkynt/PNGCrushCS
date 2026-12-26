@@ -17,7 +17,8 @@ namespace FileFormat.Txd;
 /// D3D8, D3D9 and Xbox native-texture structs; Xbox texels are unswizzled with the NV2A Z order
 /// shared with <c>Formats/XboxXpr</c>. Every texture is one image of
 /// <see cref="IMultiImageFileFormat{TSelf}"/>, in dictionary order, decoded at its largest level.
-/// PS2 (GS memory layouts) and GameCube native textures are refused by name. The writer serialises the
+/// PS2 native textures are decoded from their GS transfer layout (see <see cref="TxdPs2"/>);
+/// GameCube native textures are refused by name. The writer serialises the
 /// model; <see cref="FromRawImage"/> makes one D3D9 8888 texture. See SPEC.md.
 /// </remarks>
 public readonly record struct TxdFile :
@@ -31,6 +32,10 @@ public readonly record struct TxdFile :
   static FormatCapability IImageFormatMetadata<TxdFile>.Capabilities => FormatCapability.MultiImage;
 
   internal const uint ChunkStruct = 0x01;
+  internal const uint ChunkString = 0x02;
+
+  /// <summary>Bytes of the PS2 raster struct (librw <c>StreamRasterExt</c>).</summary>
+  internal const int Ps2RasterHeaderSize = 64;
   internal const uint ChunkExtension = 0x03;
   internal const uint ChunkTextureNative = 0x15;
   internal const uint ChunkTextureDictionary = 0x16;
@@ -161,8 +166,10 @@ public readonly record struct TxdFile :
 
   /// <summary>Decodes a texture's largest level to RGBA32.</summary>
   internal static RawImage Decode(TxdTexture texture) {
-    if (texture.Platform is PlatformPs2 or PlatformPs2FourCc)
-      throw new NotSupportedException($"PS2 native texture '{texture.Name}' is not decoded: its GS memory layout is not implemented.");
+    if (texture.Platform == PlatformPs2FourCc)
+      return TxdPs2.Decode(texture);
+    if (texture.Platform == PlatformPs2)
+      throw new NotSupportedException($"PS2 native texture '{texture.Name}' without the PS2 FOURCC is not decoded.");
     if (texture.Platform is not (PlatformD3D8 or PlatformD3D9 or PlatformXbox))
       throw new NotSupportedException($"RenderWare platform {texture.Platform} (texture '{texture.Name}') is not decoded; D3D8, D3D9 and Xbox are.");
     if (texture.Levels.Count == 0)

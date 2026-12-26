@@ -116,8 +116,8 @@ internal static class HasselbladLosslessJpeg {
       }
     }
 
-    if (data[reader.BytesConsumed..].IndexOf(new byte[] { 0xff, 0xd9 }) < 0)
-      throw new InvalidDataException("Hasselblad JPEG scan has no end marker.");
+    // H4D-40 and H6D multi-shot bodies end the scan without an EOI marker; LibRaw and RawSpeed stop
+    // once every sample is decoded, and the bit reader has already refused a scan that ran out.
     return result;
   }
 

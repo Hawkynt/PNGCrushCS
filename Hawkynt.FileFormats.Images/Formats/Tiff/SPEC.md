@@ -69,6 +69,14 @@ photometric and no compression is converted the same way. PixarLog decodes to th
 BitsPerSample: 8 or 16 bits, or 32-bit float. `TiffFile.SampleFormat` carries the tag.
 `ToRawImage` turns 16-, 32- and 64-bit float samples into `GrayF32`, `GrayAlphaF32`, `RgbF32` or `RgbaF32`.
 
+`FromRawImage` stores RGB, RGBA, grey and grey with alpha at 8 or 16 bits, palettes of 256 and two
+colours, as they are. Alpha is one unassociated extra sample (ExtraSamples 2); grey with alpha is
+MinIsBlack with two samples, as ImageMagick writes it. Other pictures with alpha become RGBA, a palette
+with transparent entries included; the rest become RGB. `RawImage` holds sixteen-bit samples
+big-endian and `TiffFile.PixelData` little-endian, as the decoder returns them and the writer stores
+them: both directions swap. libtiff's `raw2tiff` and `tiffinfo -d` agree on 16-bit grey both ways,
+and `tiff2rgba` reads the alpha.
+
 The SGILOG writer turns integer samples into floats in 0–1 first. For colour it uses the inverse of
 the same matrix, so RGB written as LogLuv reads back as RGB. It writes with no dithering, so the output is
 deterministic.

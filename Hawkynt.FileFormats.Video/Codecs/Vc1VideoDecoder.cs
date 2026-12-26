@@ -7,16 +7,22 @@ using FileFormat.Core;
 
 namespace FileFormat.Codecs;
 
-/// <summary>Decodes VC-1 / Windows Media Video 9 progressive Simple and Main profile pictures.</summary>
+/// <summary>
+/// Decodes VC-1 (SMPTE 421M) and Windows Media Video 9: Simple, Main and Advanced profile, progressive and
+/// interlaced (frame and field pictures), I, P, B, BI and skipped pictures, with every macroblock tool of the
+/// standard, plus the pre-standard WMV3 Complex profile as far as FFmpeg decodes it.
+/// </summary>
 /// <remarks>
-/// I and BI pictures use the complete intra block path. P pictures additionally support 1-MV zero-differential
-/// prediction with transformed residuals, and B pictures support direct prediction from both anchor pictures with
-/// transformed residuals. Anchor pictures are retained in coded order and released in display order, so a coded
-/// <c>I, P, B</c> sequence is displayed as <c>I, B, P</c> as SMPTE 421M requires.
+/// The bitstream decoder is a conversion of FFmpeg's VC-1 decoder (see <see cref="Vc1DecoderContext"/>) and is
+/// bit-exact with it; pictures are handed out as the decoder's own 8-bit 4:2:0 planes. Advanced profile streams
+/// take their sequence header and entry point either from the container's codec private data (ASF, Matroska,
+/// MPEG-TS) or in band, from the start-code framed elementary stream. Simple and Main profile take their
+/// sequence header (<c>STRUCT_C</c>) from the container only.
 /// <para/>
-/// Advanced profile remains a separate bitstream shape and is refused by name. Predictive tools that do not yet have a
-/// reconstruction path (non-zero motion, mixed/4-MV, intensity compensation, compressed bitplanes, differential
-/// quantisation and variable inter transforms) are likewise refused rather than approximated.
+/// Where SMPTE 421M asks for something FFmpeg leaves out, the standard is followed and the difference documented:
+/// pan-scan windows are read (FFmpeg does not consume them), and range mapping (RANGE_MAPY / RANGE_MAPUV) is applied
+/// to the output pictures (FFmpeg ignores it). Pictures coded at reduced resolution (MULTIRES with RESPIC other than
+/// full size) and Windows Media Image sprites are refused by name, as FFmpeg's <c>vc1</c> decoder does not decode them either.
 /// </remarks>
 public sealed class Vc1VideoDecoder : IVideoCodecDecoder<Vc1VideoDecoder> {
 
@@ -31,28 +37,18 @@ public sealed class Vc1VideoDecoder : IVideoCodecDecoder<Vc1VideoDecoder> {
     CodecTag.FromCharacters("VC-1"),
   ];
 
-  private readonly Vc1SequenceHeader _sequence;
-  private readonly int _width;
-  private readonly int _height;
-  private readonly int _macroblockWidth;
-  private readonly int _macroblockHeight;
-  private readonly Vc1PictureDecoder _intraPictures;
-  private readonly Vc1PredictivePictureDecoder _predictivePictures;
+  private readonly Vc1DecoderContext _context;
+  private readonly int _containerWidth;
+  private readonly int _containerHeight;
   private readonly Queue<RawImage> _ready = [];
-  private Vc1Frame? _pastAnchor;
-  private Vc1Frame? _futureAnchor;
 
-  private Vc1VideoDecoder(Vc1SequenceHeader sequence, int width, int height) {
-    this._sequence = sequence;
-    this._width = width;
-    this._height = height;
-    this._macroblockWidth = (width + 15) / 16;
-    this._macroblockHeight = (height + 15) / 16;
-    this._intraPictures = new(sequence, this._macroblockWidth, this._macroblockHeight);
-    this._predictivePictures = new(sequence, this._macroblockWidth, this._macroblockHeight);
+  private Vc1VideoDecoder(Vc1DecoderContext context, int width, int height) {
+    this._context = context;
+    this._containerWidth = width;
+    this._containerHeight = height;
   }
 
-  public static string CodecName => "VC-1 / Windows Media Video 9 (SMPTE 421M, progressive Simple/Main profile)";
+  public static string CodecName => "VC-1 / Windows Media Video 9 (SMPTE 421M)";
 
   public static bool Accepts(MediaStreamInfo stream) {
     ArgumentNullException.ThrowIfNull(stream);
@@ -66,44 +62,61 @@ public sealed class Vc1VideoDecoder : IVideoCodecDecoder<Vc1VideoDecoder> {
   public static Vc1VideoDecoder Create(MediaStreamInfo stream) {
     ArgumentNullException.ThrowIfNull(stream);
 
-    if (_Matches(stream.Codec, _AdvancedTags) || stream.CodecId == "V_VC1")
-      throw new NotSupportedException(
-        $"Stream {stream.Index} is VC-1 Advanced profile ({stream.Codec}), which states its sequence header and entry "
-        + "point inside the bitstream rather than in the container. The progressive Simple and Main profiles are read here.");
-
-    Vc1SequenceHeader sequence;
-    try {
-      sequence = Vc1SequenceHeader.ReadFrom(_SequenceHeaderBytes(stream.CodecPrivateData.Span));
-    } catch (InvalidDataException e) {
-      throw new NotSupportedException(
-        $"Stream {stream.Index} is coded as '{stream.Codec}', but its codec private data is not a Simple or Main profile "
-        + $"sequence header: {e.Message} Windows Media Video states that header only in the container, so a stream without "
-        + "one cannot be decoded.", e);
+    var context = new Vc1DecoderContext();
+    if (_Matches(stream.Codec, _AdvancedTags) || stream.CodecId == "V_VC1") {
+      var extradata = _SequenceHeaderBytes(stream.CodecPrivateData.Span);
+      try {
+        if (_HasStartCode(extradata))
+          context.InitializeFromExtradata(extradata);
+        else
+          context.InitializeInBand();
+      } catch (Exception e) when (e is InvalidDataException or NotSupportedException) {
+        throw new NotSupportedException($"Stream {stream.Index} is VC-1 Advanced profile, but its codec private data is not usable: {e.Message}", e);
+      }
+      return new(context, stream.Width, stream.Height);
     }
 
-    if (sequence.Profile == Vc1Profile.Advanced)
-      throw new NotSupportedException($"Stream {stream.Index} states the Advanced profile in its sequence header, which is not read here.");
     if (stream.Width <= 0 || stream.Height <= 0)
       throw new NotSupportedException(
         $"Stream {stream.Index} states a size of {stream.Width}x{stream.Height}. Simple and Main profile VC-1 carries no "
         + "picture size in the bitstream, so the container's is the only one there is.");
-    if (sequence.MultiResolution)
-      throw new NotSupportedException(
-        $"Stream {stream.Index} is coded with multi-resolution coding (MULTIRES), whose pictures are decoded at half size and upsampled for display.");
-    if (sequence.RangeReduction)
-      throw new NotSupportedException(
-        $"Stream {stream.Index} is coded with range reduction (RANGERED), which scales reconstructed samples after decoding.");
-    if (sequence.LoopFilter)
-      throw new NotSupportedException(
-        $"Stream {stream.Index} is coded with the in-loop deblocking filter (LOOPFILTER), which is part of reference reconstruction and cannot be omitted.");
+    if (stream.Width > Vc1DecoderContext.MaximumDimension || stream.Height > Vc1DecoderContext.MaximumDimension)
+      throw new NotSupportedException($"Stream {stream.Index} states a size of {stream.Width}x{stream.Height}, beyond what VC-1 codes.");
 
-    return new(sequence, stream.Width, stream.Height);
+    var structC = _SequenceHeaderBytes(stream.CodecPrivateData.Span);
+    if (structC.Length < 4)
+      throw new NotSupportedException(
+        $"Stream {stream.Index} is coded as '{stream.Codec}', but its codec private data holds no sequence header. "
+        + "Windows Media Video states that header only in the container, so a stream without one cannot be decoded.");
+
+    if (structC[0] >> 6 == Vc1DecoderContext.ProfileAdvanced)
+      throw new NotSupportedException(
+        $"Stream {stream.Index} is coded as '{stream.Codec}' but its sequence header states the Advanced profile, which is carried as WVC1 with start codes.");
+
+    try {
+      context.InitializeFromStructC(structC, stream.Width, stream.Height);
+    } catch (InvalidDataException e) {
+      throw new NotSupportedException(
+        $"Stream {stream.Index} is coded as '{stream.Codec}', but its codec private data is not a usable sequence header: {e.Message}", e);
+    }
+
+    if (context.Profile == Vc1DecoderContext.ProfileAdvanced)
+      throw new NotSupportedException(
+        $"Stream {stream.Index} is coded as '{stream.Codec}' but its sequence header states the Advanced profile, which is carried as WVC1 with start codes.");
+    return new(context, stream.Width, stream.Height);
+  }
+
+  private static bool _HasStartCode(ReadOnlySpan<byte> data) {
+    for (var i = 0; i + 3 < data.Length; ++i)
+      if (data[i] == 0 && data[i + 1] == 0 && data[i + 2] == 1 && data[i + 3] is 0x0E or 0x0F)
+        return true;
+    return false;
   }
 
   private const int _BITMAP_INFO_HEADER_SIZE = 40;
 
   private static ReadOnlySpan<byte> _SequenceHeaderBytes(ReadOnlySpan<byte> privateData) {
-    if (privateData.Length <= _BITMAP_INFO_HEADER_SIZE)
+    if (privateData.Length < _BITMAP_INFO_HEADER_SIZE)
       return privateData;
 
     var declared = BinaryPrimitives.ReadUInt32LittleEndian(privateData);
@@ -122,120 +135,58 @@ public sealed class Vc1VideoDecoder : IVideoCodecDecoder<Vc1VideoDecoder> {
   /// <summary>Consumes one coded picture and returns the next picture that is due for display, if one is ready.</summary>
   public bool TryDecode(CodedPacket packet, out RawImage frame) {
     var data = packet.Data.Span;
-
-    if (data.Length <= 1) {
-      this._DecodeSkippedAnchor();
-      return this._TakeReady(out frame);
-    }
-
-    var peek = new Vc1BitReader(data);
-    var header = Vc1PictureHeader.ReadFrom(ref peek, this._sequence);
-
-    switch (header.PictureType) {
-      case Vc1PictureType.Intra:
-        this._DecodeAnchorIntra(data);
-        break;
-      case Vc1PictureType.Predicted:
-        this._DecodeAnchorPredicted(data);
-        break;
-      case Vc1PictureType.Bidirectional:
-        this._DecodeB(data);
-        break;
-      case Vc1PictureType.BidirectionalIntra:
-        this._Enqueue(this._DecodeIntra(data));
-        break;
-      default:
-        throw new InvalidDataException($"Unexpected VC-1 picture type {header.PictureType}.");
+    // A Simple or Main profile packet of one byte or none is a skipped picture (ST 421 7.1.1.4). FFmpeg fails to
+    // parse it as a header and shows nothing for it; so does this decoder, without failing the stream.
+    var skipped = data.Length <= 1 && this._context.Profile < Vc1DecoderContext.ProfileAdvanced;
+    if (data.Length != 0 && !skipped) {
+      var picture = this._context.DecodeFrame(data);
+      if (this._context.Respic != 0 && this._context.Multires != 0)
+        throw new NotSupportedException(
+          "The picture is coded at reduced resolution (MULTIRES with RESPIC), whose upsampling FFmpeg's decoder does not implement either.");
+      if (picture != null)
+        this._Enqueue(picture);
     }
 
     return this._TakeReady(out frame);
   }
 
-  private void _DecodeAnchorIntra(ReadOnlySpan<byte> data) {
-    var decoded = this._DecodeIntra(data);
-    if (this._sequence.MaxBFrames == 0) {
-      this._pastAnchor = decoded;
-      this._Enqueue(decoded);
-      return;
+  /// <summary>Releases the delayed anchor picture after the final packet.</summary>
+  public IEnumerable<RawImage> Flush() {
+    var last = this._context.DecodeFrame([]);
+    if (last != null)
+      this._Enqueue(last);
+    while (this._ready.Count != 0)
+      yield return this._ready.Dequeue();
+  }
+
+  private void _Enqueue(Vc1Picture picture) {
+    var width = this._context.Profile == Vc1DecoderContext.ProfileAdvanced ? this._context.CodedWidth : this._containerWidth;
+    var height = this._context.Profile == Vc1DecoderContext.ProfileAdvanced ? this._context.CodedHeight : this._containerHeight;
+    var y = picture.Data[0];
+    var u = picture.Data[1];
+    var v = picture.Data[2];
+
+    if (this._context.RangeMapyFlag != 0 || this._context.RangeMapuvFlag != 0) {
+      // SMPTE 421M 6.2.15.1 / 6.2.16.1: applied to the output only, after every other stage.
+      y = (byte[])y.Clone();
+      u = (byte[])u.Clone();
+      v = (byte[])v.Clone();
+      if (this._context.RangeMapyFlag != 0)
+        _RangeMap(y, this._context.RangeMapy);
+      if (this._context.RangeMapuvFlag != 0) {
+        _RangeMap(u, this._context.RangeMapuv);
+        _RangeMap(v, this._context.RangeMapuv);
+      }
     }
 
-    if (this._pastAnchor == null && this._futureAnchor == null) {
-      this._pastAnchor = decoded;
-      this._Enqueue(decoded);
-      return;
+    this._ready.Enqueue(RawImageFactory.FromYuv420P8(width, height, y, picture.Linesize[0], u, v, picture.Linesize[1]));
+  }
+
+  private static void _RangeMap(byte[] plane, int map) {
+    for (var i = 0; i < plane.Length; ++i) {
+      var value = ((((plane[i] - 128) * (map + 9)) + 4) >> 3) + 128;
+      plane[i] = (byte)(value < 0 ? 0 : value > 255 ? 255 : value);
     }
-
-    this._PromoteFutureAnchor();
-    this._futureAnchor = decoded;
-  }
-
-  private void _DecodeAnchorPredicted(ReadOnlySpan<byte> data) {
-    if (this._sequence.MaxBFrames == 0) {
-      var reference = this._pastAnchor
-                      ?? throw new InvalidDataException("A VC-1 P picture appears before any anchor picture it can reference.");
-      var decoded = this._predictivePictures.DecodePredicted(data, reference, out _);
-      this._pastAnchor = decoded;
-      this._Enqueue(decoded);
-      return;
-    }
-
-    this._PromoteFutureAnchor();
-    var past = this._pastAnchor
-               ?? throw new InvalidDataException("A VC-1 P picture appears before any anchor picture it can reference.");
-    this._futureAnchor = this._predictivePictures.DecodePredicted(data, past, out _);
-  }
-
-  private void _DecodeB(ReadOnlySpan<byte> data) {
-    if (this._sequence.MaxBFrames == 0)
-      throw new InvalidDataException("A VC-1 B picture is present although MAXBFRAMES is zero.");
-
-    var past = this._pastAnchor
-               ?? throw new InvalidDataException("A VC-1 B picture has no temporally previous anchor picture.");
-    var future = this._futureAnchor
-                 ?? throw new InvalidDataException("A VC-1 B picture has no already-decoded subsequent anchor picture.");
-    this._Enqueue(this._predictivePictures.DecodeBidirectional(data, past, future, out _));
-  }
-
-  private void _DecodeSkippedAnchor() {
-    if (this._sequence.MaxBFrames == 0) {
-      var reference = this._pastAnchor;
-      if (reference == null)
-        return;
-      var repeated = _Clone(reference);
-      this._pastAnchor = repeated;
-      this._Enqueue(repeated);
-      return;
-    }
-
-    this._PromoteFutureAnchor();
-    if (this._pastAnchor != null)
-      this._futureAnchor = _Clone(this._pastAnchor);
-  }
-
-  private Vc1Frame _DecodeIntra(ReadOnlySpan<byte> data) {
-    var reader = new Vc1BitReader(data);
-    var header = Vc1PictureHeader.ReadFrom(ref reader, this._sequence);
-    var result = new Vc1Frame(this._macroblockWidth, this._macroblockHeight);
-    this._intraPictures.DecodeIntra(ref reader, header, result);
-    return result;
-  }
-
-  private void _PromoteFutureAnchor() {
-    if (this._futureAnchor == null)
-      return;
-
-    this._Enqueue(this._futureAnchor);
-    this._pastAnchor = this._futureAnchor;
-    this._futureAnchor = null;
-  }
-
-  private void _Enqueue(Vc1Frame picture) {
-    this._ready.Enqueue(new() {
-      Width = this._width,
-      Height = this._height,
-      Format = PixelFormat.Rgb24,
-      PixelData = Vc1ColorConversion.ToRgb24(picture, this._width, this._height),
-    });
   }
 
   private bool _TakeReady(out RawImage frame) {
@@ -246,20 +197,5 @@ public sealed class Vc1VideoDecoder : IVideoCodecDecoder<Vc1VideoDecoder> {
 
     frame = this._ready.Dequeue();
     return true;
-  }
-
-  private static Vc1Frame _Clone(Vc1Frame source) {
-    var result = new Vc1Frame(source.LumaWidth / 16, source.LumaHeight / 16);
-    source.Luma.CopyTo(result.Luma, 0);
-    source.Cb.CopyTo(result.Cb, 0);
-    source.Cr.CopyTo(result.Cr, 0);
-    return result;
-  }
-
-  /// <summary>Releases any delayed anchor picture after the final B picture has been consumed.</summary>
-  public IEnumerable<RawImage> Flush() {
-    this._PromoteFutureAnchor();
-    while (this._ready.Count != 0)
-      yield return this._ready.Dequeue();
   }
 }

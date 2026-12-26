@@ -2,6 +2,8 @@ using System;
 using System.Buffers.Binary;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
+using FileFormat.Codecs;
 using FileFormat.Arriraw;
 using FileFormat.Core;
 using FileFormat.Mxf;
@@ -85,8 +87,7 @@ public sealed class ArrirawCameraSampleTests {
         continue;
       var container = MxfContainer.FromFile(new FileInfo(path));
       var stream = MxfContainer.Streams(container).Single(static s => s.Kind == MediaStreamKind.Video);
-      // Recordings written before RDD 54 (ALEXA Mini LF, for one) label descriptor, coding and essence
-      // with ARRI-private 0f01 keys that no disclosure maps; they are not identified as ARRIRAW.
+      // A picture track whose labels are neither RDD 54 nor the ARRI-private ones mapped in MxfLabels.
       if (stream.BitsPerPixel == 0) {
         TestContext.Out.WriteLine($"{Path.GetFileName(path)}: picture labels are not RDD 54 ({stream.CodecId}), skipped.");
         continue;
@@ -101,5 +102,78 @@ public sealed class ArrirawCameraSampleTests {
 
     if (checkedFiles == 0)
       Assert.Inconclusive("ARRIRAW_SAMPLES holds no .ari or .mxf files with a .frame0.bin.");
+  }
+
+  // Packed and HDE recordings of the same take, made by the camera; the digests are SHA-256 of the
+  // first decoded mosaic (CFA16 little-endian), captured once from an independent decode of both
+  // files that agreed sample for sample. The recordings are ARRI sample footage and stay local.
+  private static readonly (string Packed, string Hde, int Width, int Height, int Bits, RawCfaPattern Phase, string Sha256)[] _Twins = [
+    ("SM0001C024_231013_144155_a12SO.mxf", "SM0001C024_231013_144155_h12SO.mxf", 4608, 2592, 13, RawCfaPattern.Rggb,
+      "6a54586f59572f3508c749ccb577e9f940445e1feaa9589e27d756fa51028d95"),
+    ("F004C028_190925_MN99.ARRIRAW.mxf", "F004C028_190925_MN99.HDE.mxf", 3840, 2160, 12, RawCfaPattern.Gbrg,
+      "3216878b914aae2ae22a89ebaeea7bcb937ab026ae67d54e2c0e056ed1528f6b"),
+    ("M003C005_161207_R00H.ARRIRAW.mxf", "M003C005_161207_R00H.HDE.mxf", 2880, 1620, 12, RawCfaPattern.Bggr,
+      "b9af6be4afb39e4aaa13a4287a4781d5d60e92aa9d41bdae76ad263f8d0c7be9"),
+  ];
+
+  [Test]
+  [Category("Conformance")]
+  public void CameraPackedAndHdeTwinsDecodeToTheSameMosaic() {
+    var root = Environment.GetEnvironmentVariable("ARRIRAW_TWINS");
+    if (string.IsNullOrEmpty(root))
+      Assert.Inconclusive("Set ARRIRAW_TWINS to a directory of ARRI packed and HDE recordings of the same takes.");
+
+    var checkedTwins = 0;
+    foreach (var twin in _Twins) {
+      var packedPath = Path.Combine(root!, twin.Packed);
+      var hdePath = Path.Combine(root!, twin.Hde);
+      if (!File.Exists(packedPath) || !File.Exists(hdePath))
+        continue;
+      var packed = _FirstFrame(packedPath);
+      var hde = _FirstFrame(hdePath);
+      Assert.Multiple(() => {
+        Assert.That((packed.Width, packed.Height), Is.EqualTo((twin.Width, twin.Height)), twin.Packed);
+        Assert.That(packed.CfaInfo, Is.EqualTo(new RawCfaInfo(twin.Phase, twin.Bits)), twin.Packed);
+        Assert.That(hde.CfaInfo, Is.EqualTo(packed.CfaInfo), twin.Hde);
+        Assert.That(Convert.ToHexStringLower(SHA256.HashData(packed.PixelData)), Is.EqualTo(twin.Sha256), twin.Packed);
+        Assert.That(hde.PixelData.AsSpan().SequenceEqual(packed.PixelData), Is.True, twin.Hde);
+      });
+
+      // The HDE encoder must reproduce the camera's mosaic too, and no worse than twice its size.
+      var encoded = ArrirawVideoEncoder.EncodeHde(packed, twin.Bits, twin.Phase);
+      var camera = MxfContainer.ReadPackets(MxfContainer.FromFile(new FileInfo(hdePath))).First().Data.ToArray();
+      var cameraSize = camera.Length;
+      var differs = Enumerable.Range(0, Math.Min(camera.Length, encoded.Length)).Where(i => i is < 5 or > 8 && camera[i] != encoded[i]).Take(1).ToArray();
+      TestContext.Out.WriteLine($"{twin.Hde}: re-encoded HDE {(differs.Length == 0 && camera.Length == encoded.Length ? "equals the camera's apart from the encoder ID" : $"first differs at byte {(differs.Length > 0 ? differs[0] : Math.Min(camera.Length, encoded.Length))}")}.");
+      Assert.That(ArrirawHdeRoundTrip(encoded, packed), Is.True, twin.Packed);
+      TestContext.Out.WriteLine($"{twin.Packed}: {twin.Width}x{twin.Height} {twin.Bits}-bit {twin.Phase}; packed, camera HDE ({cameraSize} B) "
+        + $"and re-encoded HDE ({encoded.Length} B) agree.");
+      Assert.That(encoded.Length, Is.LessThan(cameraSize * 2L));
+      ++checkedTwins;
+    }
+
+    if (checkedTwins == 0)
+      Assert.Inconclusive("ARRIRAW_TWINS holds none of the expected recordings.");
+  }
+
+  private static bool ArrirawHdeRoundTrip(byte[] encoded, RawImage original) {
+    // 13-bit HDE is carried only in MXF, labelled by its RDD 54 coding UL.
+    var twelve = original.CfaInfo!.Value.BitDepth == 12;
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters(twelve ? "AH12" : "AH13"),
+      CodecId = twelve ? "ARRIRAW HDE" : "urn:smpte:ul:060e2b34.0401010d.04010201.02010202",
+      Width = original.Width, Height = original.Height, BitsPerPixel = twelve ? 12 : 13,
+    };
+    var decoder = VideoFormatRegistry.CreateDecoder(stream);
+    return decoder.TryDecode(new(0, encoded), out var frame) && frame.PixelData.AsSpan().SequenceEqual(original.PixelData);
+  }
+
+  private static RawImage _FirstFrame(string path) {
+    var container = MxfContainer.FromFile(new FileInfo(path));
+    var stream = MxfContainer.Streams(container).Single(static s => s.Kind == MediaStreamKind.Video);
+    var packet = MxfContainer.ReadPackets(container).First(p => p.StreamIndex == stream.Index);
+    var decoder = VideoFormatRegistry.CreateDecoder(stream);
+    Assert.That(decoder.TryDecode(packet, out var frame), Is.True, path);
+    return frame;
   }
 }

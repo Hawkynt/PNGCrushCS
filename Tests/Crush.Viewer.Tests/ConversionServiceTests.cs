@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Hawkynt.FileFormats.Images;
@@ -329,6 +330,58 @@ public sealed class ConversionServiceTests {
     var expected = picture.ToRgb24();
     Assert.That(FormatRegistry.Read(img)!.ToRgb24(), Is.EqualTo(expected));
     Assert.That(FormatRegistry.Read(destination.GetFiles("*.png").Single())!.ToRgb24(), Is.EqualTo(expected));
+  }
+
+  [Test]
+  public void ConvertBatch_KodakDcsTiffToPng_DevelopsTheSensorNotTheTiff() {
+    using var scratch = new ScratchFolder("batch-kodak");
+    var source = scratch.Sub("in");
+    var destination = scratch.Sub("out");
+
+    // A DCS 460-style file: TIFF magic, one eight-bit mosaic strip, two masked columns each side.
+    const int width = 24, height = 16;
+    var entries = new List<(ushort Tag, ushort Type, int Count, int Value)>();
+    var tail = new List<byte>();
+    const int directory = 8;
+    var make = "Kodak\0"u8.ToArray();
+    var model = "DCS460D\0"u8.ToArray();
+    var valuesAt = directory + 2 + 12 * 10 + 4;
+    int Place(byte[] bytes) { var at = valuesAt + tail.Count; tail.AddRange(bytes); return at; }
+    var makeAt = Place(make);
+    var modelAt = Place(model);
+    var mosaic = new byte[width * height];
+    for (var y = 0; y < height; ++y)
+    for (var x = 0; x < width; ++x)
+      mosaic[y * width + x] = (byte)(20 + x * 8 + y * 3);
+    var stripAt = Place(mosaic);
+    entries.AddRange([
+      (256, 4, 1, width), (257, 4, 1, height), (258, 3, 1, 8), (259, 3, 1, 1), (262, 3, 1, 1),
+      (271, 2, make.Length, makeAt), (272, 2, model.Length, modelAt), (273, 4, 1, stripAt), (277, 3, 1, 1), (279, 4, 1, mosaic.Length),
+    ]);
+    var bytes = new byte[valuesAt + tail.Count];
+    "II"u8.CopyTo(bytes);
+    bytes[2] = 42;
+    System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(4), directory);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(directory), (ushort)entries.Count);
+    for (var i = 0; i < entries.Count; ++i) {
+      var at = directory + 2 + 12 * i;
+      System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(at), entries[i].Tag);
+      System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(at + 2), entries[i].Type);
+      System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(at + 4), entries[i].Count);
+      System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(at + 8), entries[i].Value);
+    }
+    tail.CopyTo(bytes, valuesAt);
+    var raw = new FileInfo(Path.Combine(source.FullName, "capture.tif"));
+    File.WriteAllBytes(raw.FullName, bytes);
+
+    Assert.That(FormatRegistry.DetectFromFile(raw), Is.EqualTo(ImageFormat.CameraRaw));
+    var results = ConversionService.ConvertBatch([raw], FormatRegistry.GetEntry(ImageFormat.Png)!, destination, overwrite: true);
+    Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+
+    var developed = FormatRegistry.Read(raw)!;
+    var png = FormatRegistry.Read(destination.GetFiles("*.png").Single())!;
+    Assert.That((png.Width, png.Height), Is.EqualTo((width - 4, height)));
+    Assert.That(png.ToRgb24(), Is.EqualTo(developed.ToRgb24()));
   }
 
   [Test]

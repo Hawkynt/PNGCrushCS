@@ -17,14 +17,13 @@ public sealed class RealVideoDecoderTests {
   public void ItTakesTheCodesRealVideoOneIsNamedBy(string code)
     => Assert.That(RealVideoDecoder.Accepts(RealVideoTestStream.Stream(code)), Is.True);
 
-  [TestCase("RV20")]
   [TestCase("RV30")]
   [TestCase("RV40")]
   [Category("Unit")]
-  public void TheLaterGenerations_AreNotTakenAtAll(string code) {
+  public void RealVideo3And4_AreLeftToTheirOwnDecoders(string code) {
     var stream = RealVideoTestStream.Stream(code);
     Assert.That(RealVideoDecoder.Accepts(stream), Is.False);
-    Assert.That(VideoFormatRegistry.CanDecode(stream), Is.False);
+    Assert.That(VideoFormatRegistry.CanDecode(stream), Is.True);
   }
 
   [Test]
@@ -34,13 +33,21 @@ public sealed class RealVideoDecoderTests {
       RealVideoDecoder.Accepts(new() { Index = 0, Kind = MediaStreamKind.Audio, Codec = CodecTag.FromCharacters("RV10") }),
       Is.False);
 
-  [TestCase("RV20")]
   [TestCase("RV30")]
   [TestCase("RV40")]
   [Category("Unit")]
   public void ALaterGenerationHandedHereAnyway_IsRefusedByName(string code) {
     var failure = Assert.Throws<NotSupportedException>(() => RealVideoDecoder.Create(RealVideoTestStream.Stream(code)));
     Assert.That(failure!.Message, Does.Contain(code));
+  }
+
+  [TestCase("RV20")]
+  [TestCase("RVTR")]
+  [Category("Unit")]
+  public void RealVideoTwo_IsLeftToItsOwnDecoder(string code) {
+    var stream = RealVideoTestStream.Stream(code);
+    Assert.That(RealVideoDecoder.Accepts(stream), Is.False);
+    Assert.That(RealVideo2Decoder.Accepts(stream), Is.True);
   }
 
   [TestCase(1)]

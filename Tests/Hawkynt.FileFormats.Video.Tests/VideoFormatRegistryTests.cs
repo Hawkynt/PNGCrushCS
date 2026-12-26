@@ -322,7 +322,7 @@ public sealed class VideoFormatRegistryTests {
 
   [Test]
   [Category("Unit")]
-  public void AReadOnlyArrirawContainerIsRefusedByNameAtRunTime() {
+  public void ArrirawMuxRefusesAStreamWithoutItsLegacyCodecIdentity() {
     var stream = new MediaStreamInfo {
       Index = 0,
       Kind = MediaStreamKind.Video,
@@ -332,7 +332,7 @@ public sealed class VideoFormatRegistryTests {
     };
 
     var failure = Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.Mux(VideoFormat.Arriraw, [stream], []));
-    Assert.That(failure!.Message, Does.Contain(nameof(VideoFormat.Arriraw)));
+    Assert.That(failure!.Message, Does.Contain("ARRIRAW"));
   }
 
   [Test]

@@ -42,8 +42,8 @@ No codec-specific AVI parser is required for this transport operation.
 - Given an AVI stream tagged SCLS with a declared depth of 16, 24 or 32,
   when its packets are muxed and demuxed, then its identity, stream-format
   bytes, packet payloads and index keyframe flags survive.
-- Given a 16-bit SCLS stream, when pixels are requested, then the registry
-  refuses it by name rather than treating the payload as raw RGB.
+- Given a 16-bit SCLS stream, when pixels are requested, then the bit fields
+  its stream format's masks select are decoded (see the codec specification).
 
 Constructed transport fixtures are deliberately not valid SCLS pictures.
 These behaviours do not establish that the vendor decoder accepts the
@@ -52,10 +52,12 @@ without evidence of such a mapping.
 
 ## Codec specification
 
-The 24- and 32-bit coding was recovered from `SCLS.DLL` 1.2 by static analysis
+The 16-, 24- and 32-bit coding was recovered from `SCLS.DLL` 1.2 by static analysis
 and checked against that driver's output under Wine; it is described in
 [`Codecs/Scls/SPEC.md`](Codecs/Scls/SPEC.md) and implemented by
 `SclsVideoDecoder` and `SclsVideoEncoder`. The decoder reproduces the
-driver's output for all 214 frames of `somewins.avi`. The 16-bit coder is a
-separate class in the driver and remains unsupported; it is refused by name.
-The vendor licence terms above still apply to publishing oracle results.
+driver's output for all 214 frames of `somewins.avi` and for 16-bit streams
+written by the vendor's own encoder. The use of the vendor's software for these
+results is acknowledged in `Codecs/THIRD-PARTY-NOTICE.Scls.txt`, as its
+licence asks; whether MSU should also be informed of the publication, which the
+licence asks too, is left to the maintainer.

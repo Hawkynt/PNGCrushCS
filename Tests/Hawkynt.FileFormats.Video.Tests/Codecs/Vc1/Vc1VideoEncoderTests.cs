@@ -1,5 +1,6 @@
 using System;
 using System.Buffers.Binary;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using FileFormat.Core;
@@ -7,7 +8,11 @@ using Hawkynt.FileFormats.Video;
 
 namespace FileFormat.Codecs.Vc1.Tests;
 
-/// <summary>The VC-1 writer: progressive Main-profile I/P/B pictures with reconstructed references.</summary>
+/// <summary>The VC-1 writer: progressive Main and Advanced profile I/P/B pictures with reconstructed references.</summary>
+/// <remarks>
+/// The decoder delays each anchor picture until the next one arrives, as FFmpeg's does when B pictures are
+/// enabled, so the pictures of a clip are collected through <see cref="_DecodeAll"/> including the flush.
+/// </remarks>
 [TestFixture]
 public sealed class Vc1VideoEncoderTests {
 
@@ -69,8 +74,7 @@ public sealed class Vc1VideoEncoderTests {
     var encoder = Vc1VideoEncoder.Create(_Requested(width, height));
     Assert.That(encoder.TryEncode(_Flat(width, height, 128), 7, out var packet), Is.True);
 
-    var decoder = Vc1VideoDecoder.Create(encoder.DescribeStream());
-    Assert.That(decoder.TryDecode(packet, out var decoded), Is.True);
+    var decoded = _DecodeAll(encoder.DescribeStream(), packet).Single();
 
     Assert.Multiple(() => {
       Assert.That(packet.IsKeyFrame, Is.True);
@@ -78,7 +82,6 @@ public sealed class Vc1VideoEncoderTests {
       Assert.That(packet.DecodeTimestamp, Is.EqualTo(7));
       Assert.That(decoded.Width, Is.EqualTo(width));
       Assert.That(decoded.Height, Is.EqualTo(height));
-      Assert.That(decoded.Format, Is.EqualTo(PixelFormat.Rgb24));
       Assert.That(decoded.PixelData, Is.All.EqualTo((byte)128));
     });
   }
@@ -97,8 +100,7 @@ public sealed class Vc1VideoEncoderTests {
     Assert.That(flatEncoder.TryEncode(_Flat(width, height, 128), 0, out var flat), Is.True);
     Assert.That(detailed.Data.Length, Is.GreaterThan(flat.Data.Length), "non-flat blocks must carry AC syntax");
 
-    var decoder = Vc1VideoDecoder.Create(encoder.DescribeStream());
-    Assert.That(decoder.TryDecode(detailed, out var decoded), Is.True);
+    var decoded = _DecodeAll(encoder.DescribeStream(), detailed).Single();
 
     var maximumError = 0;
     long totalError = 0;
@@ -147,15 +149,15 @@ public sealed class Vc1VideoEncoderTests {
     });
 
     var decoder = Vc1VideoDecoder.Create(encoder.DescribeStream());
-    Assert.That(decoder.TryDecode(intra, out var first), Is.True);
-    Assert.That(decoder.TryDecode(predicted, out _), Is.False, "the future anchor is held until the B picture is displayed");
+    Assert.That(decoder.TryDecode(intra, out _), Is.False, "an anchor is held until the next one arrives");
+    Assert.That(decoder.TryDecode(predicted, out var first), Is.True);
     Assert.That(decoder.TryDecode(bidirectional, out var second), Is.True);
     var third = decoder.Flush().Single();
 
     Assert.Multiple(() => {
-      Assert.That(_Mean(first), Is.EqualTo(128).Within(8));
-      Assert.That(_Mean(second), Is.EqualTo(160).Within(8));
-      Assert.That(_Mean(third), Is.EqualTo(192).Within(8));
+      Assert.That(_Mean(_Rgb(first)), Is.EqualTo(128).Within(8));
+      Assert.That(_Mean(_Rgb(second)), Is.EqualTo(160).Within(8));
+      Assert.That(_Mean(_Rgb(third)), Is.EqualTo(192).Within(8));
     });
   }
 
@@ -177,31 +179,66 @@ public sealed class Vc1VideoEncoderTests {
       Assert.That(predicted.IsKeyFrame, Is.False);
     });
 
-    var decoder = Vc1VideoDecoder.Create(encoder.DescribeStream());
-    Assert.That(decoder.TryDecode(intra, out _), Is.True);
-    Assert.That(decoder.TryDecode(predicted, out _), Is.False);
-    var decoded = decoder.Flush().Single();
-    Assert.That(_Mean(decoded), Is.EqualTo(176).Within(8));
+    var decoded = _DecodeAll(encoder.DescribeStream(), intra, predicted);
+    Assert.That(decoded, Has.Count.EqualTo(2));
+    Assert.That(_Mean(decoded[1]), Is.EqualTo(176).Within(8));
   }
 
   [Test]
   [Category("Unit")]
-  public void ASkippedPictureRepeatsThePreviousDecodedPictureWithoutAliasingCallerData() {
+  public void AOneBytePacketIsReadAsFFmpegReadsItAndShowsNothingNew() {
+    // A one-byte Main profile packet is a skipped picture; FFmpeg fails to read it as a header and shows
+    // nothing for it, and neither does this decoder.
     var encoder = Vc1VideoEncoder.Create(_Requested(16, 16));
     Assert.That(encoder.TryEncode(_Flat(16, 16, 128), 0, out var coded), Is.True);
 
-    var decoder = Vc1VideoDecoder.Create(encoder.DescribeStream());
-    Assert.That(decoder.TryDecode(coded, out var first), Is.True);
-    var expected = (byte[])first.PixelData.Clone();
+    var decoded = _DecodeAll(encoder.DescribeStream(), coded, new(0, new byte[1]));
 
-    Array.Fill(first.PixelData, (byte)0);
-    Assert.That(decoder.TryDecode(new(0, new byte[1]), out _), Is.False, "with B pictures enabled an anchor is delayed");
-    var repeated = decoder.Flush().Single();
+    Assert.That(decoded, Has.Count.EqualTo(1));
+    Assert.That(_Mean(decoded[0]), Is.EqualTo(128).Within(1));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void DescribesTheAdvancedProfileItWritesUnderWvc1() {
+    var encoder = Vc1VideoEncoder.Create(_Requested(32, 16, codec: "WVC1"));
+    var stream = encoder.DescribeStream();
+    var format = stream.CodecPrivateData.ToArray();
 
     Assert.Multiple(() => {
-      Assert.That(repeated.PixelData, Is.EqualTo(expected));
-      Assert.That(repeated.PixelData, Is.Not.SameAs(first.PixelData));
+      Assert.That(stream.Codec, Is.EqualTo(CodecTag.FromCharacters("WVC1")));
+      Assert.That(format[16..20], Is.EqualTo("WVC1"u8.ToArray()), "biCompression");
+      Assert.That(format[40..44], Is.EqualTo(new byte[] { 0x00, 0x00, 0x01, 0x0F }), "the sequence header follows the bitmap header");
+      Assert.That(format[42..].Count(static b => b == 0x01), Is.GreaterThanOrEqualTo(2));
     });
+
+    Assert.That(encoder.TryEncode(_Flat(32, 16, 128), 0, out var intra), Is.True);
+    Assert.That(encoder.TryEncode(_Flat(32, 16, 150), 1, out _), Is.False);
+    Assert.That(encoder.TryEncode(_Flat(32, 16, 170), 2, out var predicted), Is.True);
+    var bidirectional = encoder.Flush().Single();
+
+    Assert.Multiple(() => {
+      Assert.That(intra.Data.Span[..4].ToArray(), Is.EqualTo(new byte[] { 0x00, 0x00, 0x01, 0x0F }), "the key packet repeats the headers");
+      Assert.That(predicted.Data.Span[..4].ToArray(), Is.EqualTo(new byte[] { 0x00, 0x00, 0x01, 0x0D }));
+      Assert.That(bidirectional.Data.Span[..4].ToArray(), Is.EqualTo(new byte[] { 0x00, 0x00, 0x01, 0x0D }));
+    });
+
+    var decoded = _DecodeAll(stream, intra, predicted, bidirectional);
+    Assert.That(decoded, Has.Count.EqualTo(3));
+    Assert.Multiple(() => {
+      Assert.That(_Mean(decoded[0]), Is.EqualTo(128).Within(4));
+      Assert.That(_Mean(decoded[1]), Is.EqualTo(150).Within(4));
+      Assert.That(_Mean(decoded[2]), Is.EqualTo(170).Within(4));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void TheAdvancedProfileIsRegisteredUnderItsOwnCode() {
+    var requested = _Requested(16, 16, codec: "WVC1");
+
+    Assert.That(VideoFormatRegistry.CanEncode(requested), Is.True);
+    Assert.That(VideoFormatRegistry.CreateEncoder(requested).DescribeStream().Codec, Is.EqualTo(CodecTag.FromCharacters("WVC1")));
   }
 
   [Test]
@@ -226,6 +263,23 @@ public sealed class Vc1VideoEncoderTests {
   }
 
   private static double _Mean(RawImage image) => image.PixelData.Average(static value => (double)value);
+
+  /// <summary>Every picture the decoder shows for <paramref name="packets"/>, flush included, as RGB.</summary>
+  private static List<RawImage> _DecodeAll(MediaStreamInfo stream, params CodedPacket[] packets) {
+    var decoder = Vc1VideoDecoder.Create(stream);
+    var result = new List<RawImage>();
+    foreach (var packet in packets)
+      if (decoder.TryDecode(packet, out var frame))
+        result.Add(_Rgb(frame));
+    foreach (var frame in decoder.Flush())
+      result.Add(_Rgb(frame));
+    return result;
+  }
+
+  private static RawImage _Rgb(RawImage frame) {
+    Assert.That(frame.Format, Is.EqualTo(PixelFormat.Yuv420P8));
+    return FastRawImageConverter.Convert(frame, PixelFormat.Rgb24);
+  }
 
   private static RawImage _Flat(int width, int height, byte value) {
     var pixels = new byte[width * height * 3];

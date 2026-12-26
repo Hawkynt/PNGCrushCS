@@ -48,6 +48,12 @@ public readonly record struct UtxFile :
 
   public const uint Tag = 0x9E2A83C1;
 
+  /// <summary>Killing Floor's package tag; the layout behind it is the UT2004 one (UE Viewer's SPECIAL_TAGS).</summary>
+  public const uint KillingFloorTag = 0x9E2A83C2;
+
+  /// <summary>Whether <paramref name="tag"/> starts a UE1/UE2 package this reader understands.</summary>
+  public static bool IsPackageTag(uint tag) => tag is Tag or KillingFloorTag;
+
   /// <summary>Package versions from 100 on are Unreal Engine 2.</summary>
   public const int FirstEngine2Version = 100;
 
@@ -57,6 +63,9 @@ public readonly record struct UtxFile :
 
   /// <summary>RF_Public | RF_LoadForClient | RF_LoadForServer | RF_LoadForEdit.</summary>
   public const uint DefaultObjectFlags = 0x00070004;
+
+  /// <summary>The package tag, kept so a Killing Floor package is written back with its own.</summary>
+  public uint PackageTag { get; init; } = Tag;
 
   public ushort FileVersion { get; init; } = DefaultVersion;
   public ushort LicenseeVersion { get; init; } = DefaultLicenseeVersion;
@@ -76,7 +85,7 @@ public readonly record struct UtxFile :
       return null;
 
     var version = BinaryPrimitives.ReadUInt16LittleEndian(header[4..]);
-    return BinaryPrimitives.ReadUInt32LittleEndian(header) == Tag && version is >= UtxReader.MinVersion and <= UtxReader.MaxVersion;
+    return IsPackageTag(BinaryPrimitives.ReadUInt32LittleEndian(header)) && version is >= UtxReader.MinVersion and <= UtxReader.MaxVersion;
   }
 
   public static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header) {

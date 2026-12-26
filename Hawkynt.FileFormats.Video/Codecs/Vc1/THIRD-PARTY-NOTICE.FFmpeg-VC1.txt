@@ -1,0 +1,61 @@
+The VC-1 / Windows Media Video 9 decoder in this directory (Vc1DecoderContext*.cs,
+Vc1Dsp.cs, Vc1Data.cs, Vc1Vlcs.cs, Vc1StartCodes.cs, Vc1GetBits.cs, Vc1Vlc.cs,
+Vc1Picture.cs, Vc1OffsetArray.cs) is converted from FFmpeg (https://ffmpeg.org),
+libavcodec, master as of 2026-12-19 (commit 0fdbea2f6). The tables in
+Vc1Data.cs and Vc1Vlcs.cs were produced by compiling FFmpeg's own table
+definitions and printing them, so no value was re-typed.
+
+Files used, all from libavcodec:
+
+  vc1.c                 sequence, entry-point and picture headers, bitplanes,
+                        differential quantiser syntax, intensity compensation
+                        lookup tables
+  vc1dec.c              frame and field decoding, slices, start-code framing,
+                        table allocation, scan table set-up
+  vc1_block.c           the macroblock and block layers of every picture type
+  vc1_pred.c            motion vector prediction (progressive, interlaced frame,
+                        interlaced field, B pictures)
+  vc1_mc.c              motion compensation, range reduction and intensity
+                        compensation of the reference
+  vc1_loopfilter.c      overlap smoothing and the in-loop deblocking filters
+  vc1dsp.c              inverse transforms, overlap and loop filter kernels,
+                        bicubic and bilinear interpolation
+  vc1data.c, vc1data.h  scan tables, quantiser tables, BFRACTION, DQSCALE, field
+                        motion vector scaling
+  vc1_vlc_data.h        the variable-length code tables
+  vc1acdata.h           the AC coding set run/level tables
+  vc1_common.h          start-code search and emulation prevention removal
+  msmpeg4_vc1_data.c    DC and intra coded block pattern tables, WMV1 scans
+  wmv2data.c            the 8x4 and 4x8 scans of Simple and Main profile
+  h264chroma_template.c bilinear chroma interpolation
+  hpel_template.c,
+  pel_template.c        half-sample copy and average
+  idctdsp.c             clamped block store and add
+  simple_idct_template.c the transform of pre-standard WMV3 without FASTTX
+  videodsp_template.c   edge emulation for references outside the picture
+  mpegvideo.c,
+  mpegvideo_dec.c       the per-picture table layout and anchor picture handling
+
+Copyright (c) 2006-2007 Konstantin Shishkov
+Copyright (c) 2011 Mashiat Sarker Shakkhar
+Copyright (c) 2000, 2001 Fabrice Bellard
+Copyright (c) 2002-2012 Michael Niedermayer <michaelni@gmx.at>
+Copyright (c) 2012 Ronald S. Bultje
+
+FFmpeg is free software; you can redistribute it and/or modify it under the
+terms of the GNU Lesser General Public License as published by the Free
+Software Foundation; either version 2.1 of the License, or (at your option)
+any later version.
+
+FFmpeg is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+A PARTICULAR PURPOSE.  See the GNU Lesser General Public License for more
+details.
+
+You should have received a copy of the GNU Lesser General Public License along
+with FFmpeg; if not, write to the Free Software Foundation, Inc., 51 Franklin
+Street, Fifth Floor, Boston, MA 02110-1301 USA.
+
+This library is licensed LGPL-3.0-or-later, which is a permitted "any later
+version" of the LGPL-2.1 FFmpeg offers, so the two are compatible in this
+direction and in no other.

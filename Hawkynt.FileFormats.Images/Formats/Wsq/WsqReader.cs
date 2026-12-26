@@ -110,6 +110,11 @@ public static class WsqReader {
       };
     }
 
+    // Every symbol takes at least one bit and stands for at most 255 coefficients (a zero run), so a
+    // frame larger than that is a broken header, not a picture: refused before anything frame-sized.
+    if ((long)width * height > (long)scanData.Length * 8 * 255)
+      throw new InvalidDataException($"WSQ frame of {width} x {height} pixels is more than its {scanData.Length} scan bytes can hold.");
+
     // Decode
     var totalCoeffs = width * height;
     var indices = WsqHuffman.Decode(scanData, 0, totalCoeffs, huffTable);

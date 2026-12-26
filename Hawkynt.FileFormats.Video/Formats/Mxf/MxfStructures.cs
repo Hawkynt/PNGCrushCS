@@ -84,6 +84,19 @@ internal sealed class MxfSet {
 
   public bool Has(int tag) => this._items.ContainsKey(tag);
 
+  /// <summary>The primer pack of the partition the set came from: dynamic local tag to item UL.</summary>
+  public IReadOnlyDictionary<int, byte[]>? Primer { get; set; }
+
+  /// <summary>The local tag the primer assigns to an item UL (version byte aside), or -1.</summary>
+  public int TagOf(ReadOnlySpan<byte> itemUl) {
+    if (this.Primer == null)
+      return -1;
+    foreach (var (tag, ul) in this.Primer)
+      if (this._items.ContainsKey(tag) && MxfLabels.Matches(ul, itemUl, 16))
+        return tag;
+    return -1;
+  }
+
   public ReadOnlySpan<byte> Raw(int tag) => this._items.TryGetValue(tag, out var value) ? value.Span : [];
 
   public long? Int(int tag) {
@@ -214,6 +227,9 @@ internal readonly record struct MxfElement(
 
   /// <summary>Key byte 14: the element type within the item.</summary>
   public byte ElementType => (byte)(this.Key >> 8);
+
+  /// <summary>Whether this is the picture element of a pre-RDD 54 ARRI recording, whose key names no track.</summary>
+  public bool IsArriLegacyPicture => (this.Key >> 32) == new UInt128(0x060E2B34UL, 0x0102010D_0F010301UL);
 }
 
 /// <summary>Everything resolved about one stream: the description handed out and what is needed to cut its packets.</summary>
@@ -231,6 +247,9 @@ internal sealed class MxfTrack {
   public bool IsLongGop { get; init; }
   public bool IsArriraw { get; init; }
   public long ImageStartOffset { get; init; }
+
+  /// <summary>Claims the ARRI-private picture elements of pre-RDD 54 recordings.</summary>
+  public bool ClaimsArriLegacyPicture { get; init; }
 
   /// <summary>Elements no declared track claims are still carried, as a stream of their own.</summary>
   public bool IsUnreferenced { get; init; }

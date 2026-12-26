@@ -7,7 +7,8 @@ namespace FileFormat.Codecs;
 
 /// <summary>Decodes ARRIRAW sensor codes without applying camera colour processing.</summary>
 /// <remarks>
-/// Accepts the legacy 12-bit packed and HDE packet identities and the five RDD 54 MXF coding labels.
+/// Accepts the legacy 12-bit packed and HDE packet identities, the five RDD 54 MXF coding labels and the
+/// two pre-RDD 54 labels of ALEXA Mini / Mini LF recordings.
 /// The MXF demuxer must remove picture-start padding and provide the CFA layout UL for packed
 /// essence. HDE can derive the CFA phase from its plane IDs when the layout UL is absent.
 /// The explicit elementary methods below require the caller to remove wrappers.
@@ -43,7 +44,7 @@ public sealed class ArrirawVideoDecoder : IVideoCodecDecoder<ArrirawVideoDecoder
       && string.Equals(stream.CodecId, "ARRIRAW", StringComparison.OrdinalIgnoreCase)
       && stream.BitsPerPixel == 12;
 
-  private static bool _AcceptsLegacyHde(MediaStreamInfo stream)
+  internal static bool AcceptsLegacyHde(MediaStreamInfo stream)
     => stream.Kind == MediaStreamKind.Video && stream.Codec.EqualsIgnoringCase(_HdeTag)
       && string.Equals(stream.CodecId, "ARRIRAW HDE", StringComparison.OrdinalIgnoreCase)
       && stream.BitsPerPixel == 12;
@@ -61,14 +62,23 @@ public sealed class ArrirawVideoDecoder : IVideoCodecDecoder<ArrirawVideoDecoder
   /// <summary>Accepts explicit legacy or RDD 54 MXF coding identities.</summary>
   public static bool Accepts(MediaStreamInfo stream) {
     ArgumentNullException.ThrowIfNull(stream);
-    if (AcceptsLegacy(stream) || _AcceptsLegacyHde(stream))
+    if (AcceptsLegacy(stream) || AcceptsLegacyHde(stream))
       return true;
     if (stream.Kind != MediaStreamKind.Video)
       return false;
     var mode = _MxfMode(stream.Codec);
     return mode.Precision != 0 && stream.BitsPerPixel == mode.Precision
-      && string.Equals(stream.CodecId, _UL_PREFIX + mode.Suffix, StringComparison.OrdinalIgnoreCase);
+      && (string.Equals(stream.CodecId, _UL_PREFIX + mode.Suffix, StringComparison.OrdinalIgnoreCase)
+          || string.Equals(stream.CodecId, _LegacyLabel(stream.Codec), StringComparison.OrdinalIgnoreCase));
   }
+
+  // Pre-RDD 54 ALEXA Mini / Mini LF recordings: an ARRI-private packed coding label (reverse 12-bit layout)
+  // and an earlier 12-bit HDE label. Both are identified by decoding real takes against their twins.
+  private static string? _LegacyLabel(CodecTag tag) => tag.ToString().ToUpperInvariant() switch {
+    "AR1R" => "urn:smpte:ul:060e2b34.0401010d.0f010202.01010100",
+    "AH12" => _UL_PREFIX + "02010203",
+    _ => null,
+  };
 
   /// <summary>Creates a decoder for a legacy or MXF ARRIRAW stream.</summary>
   public static ArrirawVideoDecoder Create(MediaStreamInfo stream) {
@@ -79,7 +89,7 @@ public sealed class ArrirawVideoDecoder : IVideoCodecDecoder<ArrirawVideoDecoder
       throw new InvalidDataException("Invalid ARRIRAW dimensions.");
     if (AcceptsLegacy(stream))
       return new(stream, 12, true, false, RawCfaPattern.Grbg);
-    if (_AcceptsLegacyHde(stream))
+    if (AcceptsLegacyHde(stream))
       return new(stream, 12, false, true, _ReadCfaLayout(stream.CodecPrivateData.Span));
 
     var mode = _MxfMode(stream.Codec);

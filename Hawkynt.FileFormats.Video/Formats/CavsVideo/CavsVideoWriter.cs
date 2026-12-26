@@ -5,7 +5,7 @@ using Hawkynt.FileFormats.Video;
 namespace FileFormat.CavsVideo;
 
 /// <summary>Writes coded Chinese AVS1-P2 video packets as an elementary stream (<c>.cavs</c>).</summary>
-[VerifiedBy(ConformanceOracle.None)]
+[VerifiedBy(ConformanceOracle.FFmpeg)]
 public sealed class CavsVideoWriter : IVideoContainerWriter<CavsVideoWriter> {
 
   private readonly ElementaryStreamMuxer _muxer;

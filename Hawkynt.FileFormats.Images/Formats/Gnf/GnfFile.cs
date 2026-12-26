@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using FileFormat.Codecs.ConsoleTextures;
@@ -69,28 +70,88 @@ public readonly record struct GnfFile :
       $"format {first.DataFormat}/{first.NumberFormat}, tile mode {first.TileMode}", count);
   }
 
-  public static int ImageCount(GnfFile file) => file.Textures.Count;
+  /// <summary>Counts every picture: each mip level of each slice (array slice, cube face or depth slice) of each texture whose bytes are stored.</summary>
+  /// <remarks>The first picture of every texture always counts, so a short texture reports why when decoded.</remarks>
+  public static int ImageCount(GnfFile file) {
+    var count = 0;
+    foreach (var texture in file.Textures ?? [])
+      count += _Pictures(texture).Count;
+    return count;
+  }
 
   public static RawImage ToRawImage(GnfFile file) => ToRawImage(file, 0);
 
+  /// <summary>
+  /// Decodes picture <paramref name="index"/>: textures in file order, inside each its levels from
+  /// the largest, inside each level its slices (array slices, cube faces +X −X +Y −Y +Z −Z per cube, or depth slices).
+  /// </summary>
   public static RawImage ToRawImage(GnfFile file, int index) {
     if (file.Textures is not { Count: > 0 })
       throw new InvalidOperationException("The GNF file holds no texture.");
     ArgumentOutOfRangeException.ThrowIfNegative(index);
-    ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, file.Textures.Count);
 
-    return Decode(file.Textures[index]);
+    foreach (var texture in file.Textures) {
+      var pictures = _Pictures(texture);
+      if (index < pictures.Count) {
+        var (level, slice) = pictures[index];
+        return Decode(texture, level, slice);
+      }
+
+      index -= pictures.Count;
+    }
+
+    throw new ArgumentOutOfRangeException(nameof(index), "The GNF file holds fewer pictures.");
   }
 
-  /// <summary>Wraps any picture as one linear-aligned 8_8_8_8 UNORM texture: lossless.</summary>
+  /// <summary>The (level, slice) pairs of a texture whose bytes lie in its stored data.</summary>
+  private static List<(int Level, int Slice)> _Pictures(GnfTexture texture) {
+    var result = new List<(int, int)> { (0, 0) };
+    if (!_TryLayout(texture, out var levels))
+      return result;
+
+    for (var level = 0; level < levels.Length; ++level) {
+      if (levels[level].Offset + levels[level].Size > texture.Data.Length)
+        break;
+
+      var slices = texture.IsVolume ? Math.Max(1, texture.Depth >> level) : texture.SliceCount;
+      for (var slice = level == 0 ? 1 : 0; slice < slices; ++slice)
+        result.Add((level, slice));
+    }
+
+    return result;
+  }
+
+  private static bool _TryLayout(GnfTexture texture, out GnfTiling.Level[] levels) {
+    levels = [];
+    var bits = _BitsPerElement(texture.DataFormat);
+    if (bits == 0 || texture.TileMode is < 0 or >= 32 || texture.ResourceType is 14 or 15)
+      return false;
+
+    if (!GnfTiling.TryMode(texture.TileMode, out var mode))
+      return false;
+
+    levels = _Levels(texture, mode, bits);
+    return true;
+  }
+
+  private static GnfTiling.Level[] _Levels(GnfTexture texture, GnfTiling.TileMode mode, int bits) {
+    var layers = texture.IsVolume ? 1 : texture.SliceCount;
+    if (texture.Pow2Pad)
+      layers = TextureSwizzle.NextPowerOfTwo(layers);
+    return GnfTiling.Levels(mode, bits, _IsBlock(texture.DataFormat), texture.Pitch, texture.Height,
+      texture.IsVolume ? texture.Depth : 1, layers, texture.LevelCount, texture.Pow2Pad);
+  }
+
+  /// <summary>Wraps any picture as one linear-aligned 8_8_8_8 UNORM texture, pitch padded as addrlib pads it: lossless.</summary>
   public static GnfFile FromRawImage(RawImage image) {
     ArgumentNullException.ThrowIfNull(image);
     if (image.Width is <= 0 or > 16384 || image.Height is <= 0 or > 16384)
       throw new ArgumentException($"A GCN texture is 1 to 16384 texels on a side, not {image.Width}×{image.Height}.", nameof(image));
 
     var rgba = image.ToRgba32();
-    var pitch = (image.Width + 7) & ~7;
-    var data = new byte[pitch * image.Height * 4];
+    var level = GnfTiling.Levels(GnfTiling.Mode(TileDisplayLinearAligned), 32, false, image.Width, image.Height, 1, 1, 1, false)[0];
+    var pitch = level.Pitch;
+    var data = new byte[level.Size];
     for (var y = 0; y < image.Height; ++y)
       rgba.AsSpan(y * image.Width * 4, image.Width * 4).CopyTo(data.AsSpan(y * pitch * 4));
 
@@ -101,56 +162,76 @@ public readonly record struct GnfFile :
 
   /// <summary>Bits per element: per texel for plain formats, per 4×4 block for BC formats; 0 for formats not decoded here.</summary>
   private static int _BitsPerElement(int format) => format switch {
-    Format8 => 8,
-    Format8_8 or Format5_6_5 or Format1_5_5_5 or Format4_4_4_4 => 16,
-    Format8_8_8_8 => 32,
     FormatBc1 or FormatBc4 => 64,
     FormatBc2 or FormatBc3 or FormatBc5 or FormatBc6 or FormatBc7 => 128,
-    _ => 0,
+    _ => GnfPixels.Fields(format) is { Length: > 0 } fields ? GnfPixels.Bits(format, fields) : 0,
   };
 
   private static int _BitsPerTexel(int format) => _IsBlock(format) ? _BitsPerElement(format) / 16 : _BitsPerElement(format);
 
   private static bool _IsBlock(int format) => format is >= FormatBc1 and <= FormatBc7;
 
-  /// <summary>Decodes the first level and slice of one texture: RGBA32, or RGB half floats for BC6.</summary>
-  internal static RawImage Decode(GnfTexture texture) {
-    int width = texture.Width, height = texture.Height;
+  /// <summary>Decodes the first level and slice of one texture.</summary>
+  internal static RawImage Decode(GnfTexture texture) => Decode(texture, 0, 0);
+
+  /// <summary>
+  /// Decodes one level of one slice: RGBA32 for formats of up to eight bits per field in UNORM/SRGB,
+  /// RGBA64 for 16-bit UNORM, half-float RGB for BC6, 32-bit float RGBA for every other number format.
+  /// </summary>
+  internal static RawImage Decode(GnfTexture texture, int level, int slice) {
     var format = texture.DataFormat;
     var bits = _BitsPerElement(format);
     if (bits == 0)
-      throw new NotSupportedException($"GNF data format {format} is not decoded (float, 16- and 32-bit-per-channel and depth formats are refused).");
+      throw new NotSupportedException($"GNF data format {format} is not decoded (depth, FMASK, subsampled GB_GR/BG_RG and 1-bit formats are refused).");
+    if (texture.ResourceType is 14 or 15)
+      throw new NotSupportedException("Multisampled GNF textures (2D MSAA) are not decoded.");
 
     var number = texture.NumberFormat;
-    var acceptable = format == FormatBc6 ? number is NumberFloat or NumberSnorm : number is NumberUnorm or NumberSrgb;
-    if (!acceptable)
-      throw new NotSupportedException($"GNF number format {number} is not decoded for data format {format}.");
+    var isBlock = _IsBlock(format);
+    var target = isBlock ? _BlockTarget(format, number) : GnfPixels.Target(format, number);
+    var mode = GnfTiling.Mode(texture.TileMode);
+    if (bits == 96 && mode.Layout is not (GnfTiling.Layout.LinearAligned or GnfTiling.Layout.LinearGeneral))
+      throw new NotSupportedException("Tiled 96-bit GNF textures (32_32_32) are not decoded; addrlib stores them as three 32-bit elements.");
 
-    var block = _IsBlock(format) ? 4 : 1;
+    var levels = _Levels(texture, mode, bits);
+    ArgumentOutOfRangeException.ThrowIfNegative(level);
+    ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(level, levels.Length);
+    ArgumentOutOfRangeException.ThrowIfNegative(slice);
+    ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(slice, levels[level].Slices);
+
+    var width = Math.Max(1, texture.Width >> level);
+    var height = Math.Max(1, texture.Height >> level);
+    var block = isBlock ? 4 : 1;
     int columns = (width + block - 1) / block, rows = (height + block - 1) / block;
-    var pitch = (texture.Pitch + block - 1) / block;
-    if (pitch < columns)
-      throw new InvalidDataException($"The GNF pitch {texture.Pitch} is narrower than the width {width}.");
+    var info = levels[level];
+    if (info.Pitch < columns)
+      throw new InvalidDataException($"The GNF pitch {texture.Pitch} is narrower than the width {texture.Width}.");
 
     var elementSize = bits / 8;
-    var order = _Order(texture.TileMode, pitch, bits);
-    if ((long)columns * rows * elementSize > texture.Data.Length)
-      throw new InvalidDataException($"The GNF texture claims {width}×{height} texels but stores only {texture.Data.Length} bytes.");
+    if ((long)columns * rows * elementSize > texture.Data.Length - Math.Min(info.Offset, texture.Data.Length))
+      throw new InvalidDataException($"The GNF texture claims {width}×{height} texels at level {level} but stores only {texture.Data.Length} bytes.");
 
-    var isHalf = format == FormatBc6;
-    var pixelSize = isHalf ? 6 : 4;
+    var pixelSize = target switch { PixelFormat.RgbF16 => 6, PixelFormat.Rgba64 => 8, PixelFormat.RgbaF32 => 16, _ => 4 };
     var output = new byte[width * height * pixelSize];
     Span<byte> decoded = stackalloc byte[16 * 6];
+    Span<float> xyzw = stackalloc float[4];
     for (var ey = 0; ey < rows; ++ey)
     for (var ex = 0; ex < columns; ++ex) {
-      var at = (long)order(ex, ey) * elementSize;
+      var at = info.Offset + GnfTiling.Offset(mode, info, bits, ex, ey, slice);
       if (at < 0 || at + elementSize > texture.Data.Length)
-        throw new InvalidDataException($"GNF element ({ex}, {ey}) lies outside the stored data.");
+        throw new InvalidDataException($"GNF element ({ex}, {ey}) of level {level}, slice {slice} lies outside the stored data.");
 
       var source = texture.Data.AsSpan((int)at, elementSize);
-      if (block == 1) {
-        _Texel(format, source, decoded);
-        _Select(texture, decoded[..4], output.AsSpan((ey * width + ex) * 4, 4));
+      if (!isBlock) {
+        var pixel = output.AsSpan((ey * width + ex) * pixelSize, pixelSize);
+        if (target == PixelFormat.Rgba32) {
+          GnfPixels.Unorm8(format, source, decoded);
+          _Select(texture, decoded[..4], pixel);
+        } else {
+          GnfPixels.Decode(format, number, source, xyzw);
+          _SelectWide(texture, xyzw, pixel, target);
+        }
+
         continue;
       }
 
@@ -166,79 +247,25 @@ public readonly record struct GnfFile :
 
       for (var py = 0; py < 4 && ey * 4 + py < height; ++py)
       for (var px = 0; px < 4 && ex * 4 + px < width; ++px) {
-        var target = output.AsSpan(((ey * 4 + py) * width + ex * 4 + px) * pixelSize, pixelSize);
+        var pixel = output.AsSpan(((ey * 4 + py) * width + ex * 4 + px) * pixelSize, pixelSize);
         var texel = decoded.Slice((py * 4 + px) * pixelSize, pixelSize);
-        if (isHalf)
-          texel.CopyTo(target);
+        if (target == PixelFormat.RgbF16)
+          texel.CopyTo(pixel);
         else
-          _Select(texture, texel, target);
+          _Select(texture, texel, pixel);
       }
     }
 
-    return new() { Width = width, Height = height, Format = isHalf ? PixelFormat.RgbF16 : PixelFormat.Rgba32, PixelData = output };
+    return new() { Width = width, Height = height, Format = target, PixelData = output };
   }
 
-  /// <summary>The storage-index function of a tile mode, for elements in rows of <paramref name="pitch"/>.</summary>
-  private static TextureSwizzle.StorageIndex _Order(int tileMode, int pitch, int bits) {
-    switch (tileMode) {
-      case TileDisplayLinearAligned:
-      case TileDisplayLinearGeneral:
-        return (x, y) => y * pitch + x;
-      case TileDepth1DThin:
-      case TileDisplay1DThin:
-      case TileThin1DThin: {
-        var type = tileMode == TileDisplay1DThin ? TextureSwizzle.GcnMicroTileType.Displayable : TextureSwizzle.GcnMicroTileType.NonDisplayable;
-        var aligned = (pitch + TextureSwizzle.GcnMicroTileSize - 1) & ~(TextureSwizzle.GcnMicroTileSize - 1);
-        return (x, y) => TextureSwizzle.Gcn1DThinIndex(x, y, aligned, bits, type);
-      }
-      default:
-        throw new NotSupportedException(tileMode is >= 0 and <= 26
-          ? $"GNF tile mode {tileMode} is macro-tiled (2D/3D/PRT/thick): its bank and pipe swizzle is not decoded; linear and 1D-thin modes are."
-          : $"GNF tile mode {tileMode} is not a PS4 tile mode.");
-    }
+  private static PixelFormat _BlockTarget(int format, int number) {
+    if (format == FormatBc6)
+      return number is NumberFloat or NumberSnorm ? PixelFormat.RgbF16 : throw new NotSupportedException($"GNF number format {number} is not decoded for BC6 (FLOAT and SNORM are).");
+    if (number is NumberUnorm or NumberSrgb)
+      return PixelFormat.Rgba32;
+    throw new NotSupportedException($"GNF number format {number} is not decoded for data format {format} (signed BC4/BC5 are refused; UNORM and SRGB are decoded).");
   }
-
-  /// <summary>Unpacks one plain texel into components X, Y, Z, W (missing ones zero, W one).</summary>
-  /// <remarks>Packed formats hold X in the lowest bits; the name lists the fields from the top.</remarks>
-  private static void _Texel(int format, ReadOnlySpan<byte> source, Span<byte> xyzw) {
-    xyzw[..4].Clear();
-    xyzw[3] = 255;
-    switch (format) {
-      case Format8:
-        xyzw[0] = source[0];
-        return;
-      case Format8_8:
-        xyzw[0] = source[0];
-        xyzw[1] = source[1];
-        return;
-      case Format8_8_8_8:
-        source[..4].CopyTo(xyzw);
-        return;
-    }
-
-    var v = source[0] | source[1] << 8;
-    switch (format) {
-      case Format5_6_5:
-        xyzw[0] = _Expand(v & 0x1F, 5);
-        xyzw[1] = _Expand(v >> 5 & 0x3F, 6);
-        xyzw[2] = _Expand(v >> 11 & 0x1F, 5);
-        return;
-      case Format1_5_5_5:
-        xyzw[0] = _Expand(v & 0x1F, 5);
-        xyzw[1] = _Expand(v >> 5 & 0x1F, 5);
-        xyzw[2] = _Expand(v >> 10 & 0x1F, 5);
-        xyzw[3] = (byte)((v >> 15) * 255);
-        return;
-      default: // 4_4_4_4
-        xyzw[0] = (byte)((v & 0xF) * 17);
-        xyzw[1] = (byte)((v >> 4 & 0xF) * 17);
-        xyzw[2] = (byte)((v >> 8 & 0xF) * 17);
-        xyzw[3] = (byte)((v >> 12 & 0xF) * 17);
-        return;
-    }
-  }
-
-  private static byte _Expand(int value, int bits) => (byte)(value << (8 - bits) | value >> (2 * bits - 8));
 
   /// <summary>Routes components X–W to R, G, B, A as the descriptor's destination selects say.</summary>
   private static void _Select(GnfTexture texture, ReadOnlySpan<byte> xyzw, Span<byte> rgba) {
@@ -251,5 +278,20 @@ public readonly record struct GnfFile :
         var sel and >= 4 => components[sel - 4],
         _ => 0,
       };
+  }
+
+  /// <summary>Routes float components to R, G, B, A and stores them as RGBA64 (big-endian, clamped to 0–1) or RGBA float.</summary>
+  private static void _SelectWide(GnfTexture texture, ReadOnlySpan<float> xyzw, Span<byte> pixel, PixelFormat target) {
+    for (var channel = 0; channel < 4; ++channel) {
+      var value = texture.DstSel(channel) switch {
+        1 => 1f,
+        var sel and >= 4 => xyzw[sel - 4],
+        _ => 0f,
+      };
+      if (target == PixelFormat.Rgba64)
+        BinaryPrimitives.WriteUInt16BigEndian(pixel[(channel * 2)..], (ushort)Math.Round(Math.Clamp(value, 0f, 1f) * 65535f));
+      else
+        BinaryPrimitives.WriteSingleLittleEndian(pixel[(channel * 4)..], value);
+    }
   }
 }

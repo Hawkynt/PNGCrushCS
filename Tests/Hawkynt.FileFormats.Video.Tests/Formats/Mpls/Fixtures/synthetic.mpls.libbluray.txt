@@ -1,0 +1,23 @@
+list_pos=60 mark_pos=467 ext_pos=517 playback_type=3 count=2 items=2 subs=2 marks=3
+ext extsubs=0 pip=0 sm=0
+item 0 clip=00001 codec=M2TS stc=0 multi=1 angles=2 cc=1 in=90000 out=1440000 still=1/5 ra=1 v=1 a=2 pg=2 pippg=1 ig=1 sa=1 sv=1 dv=1
+  angle 1 clip=00002 codec=FMTS stc=1
+  video type=1 coding=0x1b pid=0x1011 subpath=0 subclip=0 format=6 rate=1 char=0 lang=
+  audio type=1 coding=0x81 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x80 pid=0x1101 subpath=0 subclip=0 format=3 rate=4 char=0 lang=deu
+  pg type=1 coding=0x90 pid=0x1200 subpath=0 subclip=0 format=0 rate=0 char=0 lang=fra
+  pg type=2 coding=0x92 pid=0x1800 subpath=1 subclip=0 format=0 rate=0 char=1 lang=jpn
+  pg type=1 coding=0x90 pid=0x1220 subpath=0 subclip=0 format=0 rate=0 char=0 lang=ita
+  ig type=3 coding=0x91 pid=0x1400 subpath=2 subclip=0 format=0 rate=0 char=0 lang=eng
+  sa type=1 coding=0xa1 pid=0x1a00 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  sv type=4 coding=0x02 pid=0x1b00 subpath=3 subclip=0 format=3 rate=4 char=0 lang=
+  dv type=1 coding=0x24 pid=0x1015 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+item 1 clip=00003 codec=M2TS stc=0 multi=0 angles=1 cc=6 in=2000000 out=2450000 still=0/0 ra=0 v=1 a=0 pg=0 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0xea pid=0x1011 subpath=0 subclip=0 format=4 rate=4 char=0 lang=
+sub 0 type=4 repeat=1 items=1
+  subitem clip=00010 codec=M2TS cc=1 multi=1 in=90000 out=900000 syncpi=0 syncpts=90000 clips=2
+sub 1 type=7 repeat=0 items=1
+  subitem clip=00012 codec=M2TS cc=1 multi=0 in=100 out=200 syncpi=1 syncpts=2000000 clips=1
+mark 0 type=1 item=0 time=90000 pid=0xffff dur=0
+mark 1 type=2 item=0 time=500000 pid=0x1011 dur=45000
+mark 2 type=1 item=1 time=2000000 pid=0xffff dur=0

@@ -7,13 +7,18 @@ using FileFormat.Core;
 
 namespace FileFormat.Codecs;
 
-/// <summary>Encodes progressive Main-profile VC-1 with I, P and direct B pictures.</summary>
+/// <summary>
+/// Encodes progressive VC-1 with I, P and direct B pictures: Main profile under <c>WMV3</c>, and Advanced profile
+/// (SMPTE ST 421 start-code framing with sequence and entry-point headers) under <c>WVC1</c>.
+/// </summary>
 /// <remarks>
 /// One B picture is buffered between anchor pictures. Anchors are written before the B picture that displays before
 /// them, exactly as VC-1 requires: display-order <c>I0, B1, P2</c> becomes coded-order <c>I0, P2, B1</c>. P pictures
 /// use zero motion-vector differentials and transformed residuals; B pictures use direct zero-vector prediction from
 /// both reconstructed anchors and transformed residuals. Zero-vector motion is intentionally simple rate control, not
 /// fake prediction: the packets are real P/B syntax and the decoder really uses their forward/backward references.
+/// The reference pictures are the decoder's own reconstruction of each packet, so the encoder predicts from exactly
+/// what every decoder will show.
 /// </remarks>
 [VerifiedBy(ConformanceOracle.FFmpeg)]
 public sealed class Vc1VideoEncoder : IVideoCodecEncoder<Vc1VideoEncoder> {
@@ -21,6 +26,7 @@ public sealed class Vc1VideoEncoder : IVideoCodecEncoder<Vc1VideoEncoder> {
   private sealed record PendingPicture(Vc1Frame Samples, long? PresentationTimestamp);
 
   private static readonly CodecTag _Tag = CodecTag.FromCharacters("WMV3");
+  private static readonly CodecTag _AdvancedTag = CodecTag.FromCharacters("WVC1");
 
   /// <summary>Main profile, progressive, one B picture between anchors, uniform sequence quantiser.</summary>
   private static ReadOnlySpan<byte> _SequenceHeader => [0x40, 0x01, 0x00, 0x1D];
@@ -35,48 +41,58 @@ public sealed class Vc1VideoEncoder : IVideoCodecEncoder<Vc1VideoEncoder> {
   private const int _ZERO_MV_WITH_RESIDUAL_INDEX = 36;
 
   private readonly MediaStreamInfo _stream;
-  private readonly Vc1SequenceHeader _sequence;
+  private readonly bool _advanced;
   private readonly int _width;
   private readonly int _height;
   private readonly int _macroblockWidth;
   private readonly int _macroblockHeight;
-  private readonly Vc1PictureDecoder _intraReconstructor;
-  private readonly Vc1PredictivePictureDecoder _predictiveReconstructor;
+  private readonly byte[] _advancedHeaders = [];
+  private readonly Vc1DecoderContext _reconstructor = new();
   private readonly Queue<CodedPacket> _ready = [];
   private Vc1Frame? _pastAnchor;
   private PendingPicture? _pendingB;
   private int _frameCount;
+  private bool _headersWritten;
 
-  private Vc1VideoEncoder(MediaStreamInfo stream) {
+  private Vc1VideoEncoder(MediaStreamInfo stream, bool advanced) {
+    this._advanced = advanced;
     this._width = stream.Width;
     this._height = stream.Height;
     this._macroblockWidth = (stream.Width + 15) / 16;
     this._macroblockHeight = (stream.Height + 15) / 16;
-    this._sequence = Vc1SequenceHeader.ReadFrom(_SequenceHeader);
-    this._intraReconstructor = new(this._sequence, this._macroblockWidth, this._macroblockHeight);
-    this._predictiveReconstructor = new(this._sequence, this._macroblockWidth, this._macroblockHeight);
 
-    var format = new byte[BitmapInfoHeader.StructSize + _SequenceHeader.Length];
+    var tag = advanced ? _AdvancedTag : _Tag;
+    ReadOnlySpan<byte> privateData;
+    if (advanced) {
+      this._advancedHeaders = Vc1AdvancedSyntax.SequenceAndEntryPoint(stream.Width, stream.Height);
+      this._reconstructor.InitializeFromExtradata(this._advancedHeaders);
+      privateData = this._advancedHeaders;
+    } else {
+      this._reconstructor.InitializeFromStructC(_SequenceHeader, stream.Width, stream.Height);
+      privateData = _SequenceHeader;
+    }
+
+    var format = new byte[BitmapInfoHeader.StructSize + privateData.Length];
     var header = new BitmapInfoHeader(
       HeaderSize: format.Length,
       Width: stream.Width,
       Height: stream.Height,
       Planes: 1,
       BitsPerPixel: 24,
-      Compression: unchecked((int)_Tag.Value),
+      Compression: unchecked((int)tag.Value),
       ImageSize: 0,
       XPixelsPerMeter: 0,
       YPixelsPerMeter: 0,
       ColorsUsed: 0,
       ImportantColors: 0);
     header.WriteTo(format);
-    _SequenceHeader.CopyTo(format.AsSpan(BitmapInfoHeader.StructSize));
+    privateData.CopyTo(format.AsSpan(BitmapInfoHeader.StructSize));
 
     this._stream = new() {
       Index = stream.Index,
       Kind = MediaStreamKind.Video,
-      Codec = _Tag,
-      Handler = _Tag,
+      Codec = tag,
+      Handler = tag,
       CodecId = "V_MS/VFW/FOURCC",
       TimeBase = stream.TimeBase,
       FrameRate = stream.FrameRate,
@@ -94,6 +110,12 @@ public sealed class Vc1VideoEncoder : IVideoCodecEncoder<Vc1VideoEncoder> {
 
   public static CodecTag Codec => _Tag;
 
+  /// <summary>Whether the stream asks for Main profile (<c>WMV3</c>) or Advanced profile (<c>WVC1</c>).</summary>
+  static bool IVideoCodecEncoder<Vc1VideoEncoder>.Accepts(MediaStreamInfo stream) {
+    ArgumentNullException.ThrowIfNull(stream);
+    return stream.Codec.EqualsIgnoringCase(_Tag) || stream.Codec.EqualsIgnoringCase(_AdvancedTag);
+  }
+
   public static Vc1VideoEncoder Create(MediaStreamInfo stream) {
     ArgumentNullException.ThrowIfNull(stream);
     if (stream.Kind != MediaStreamKind.Video)
@@ -102,14 +124,17 @@ public sealed class Vc1VideoEncoder : IVideoCodecEncoder<Vc1VideoEncoder> {
       throw new NotSupportedException(
         $"A VC-1 encoder needs the picture size up front; {stream.Width}x{stream.Height} was supplied.");
 
-    var macroblockWidth = ((long)stream.Width + 15) / 16;
-    var macroblockHeight = ((long)stream.Height + 15) / 16;
-    var paddedPixels = checked(macroblockWidth * 16 * macroblockHeight * 16);
-    if (paddedPixels > int.MaxValue || (long)stream.Width * stream.Height * 3 > int.MaxValue)
+    var advanced = stream.Codec.EqualsIgnoringCase(_AdvancedTag);
+    if (!advanced && stream.Codec != CodecTag.None && !stream.Codec.EqualsIgnoringCase(_Tag))
+      throw new NotSupportedException($"Stream {stream.Index} asks VC-1 to write '{stream.Codec}', which is neither WMV3 nor WVC1.");
+    if (stream.Width > Vc1DecoderContext.MaximumDimension || stream.Height > Vc1DecoderContext.MaximumDimension)
       throw new NotSupportedException(
-        $"A picture of {stream.Width}x{stream.Height} is larger than one managed VC-1 frame can hold.");
+        $"A picture of {stream.Width}x{stream.Height} is larger than the {Vc1DecoderContext.MaximumDimension} samples a side VC-1 is decoded at here.");
+    if (advanced && ((stream.Width | stream.Height) & 1) != 0)
+      throw new NotSupportedException(
+        $"Advanced profile VC-1 states its coded size in units of two samples, so {stream.Width}x{stream.Height} cannot be coded; use an even size.");
 
-    return new(stream);
+    return new(stream, advanced);
   }
 
   public bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet) {
@@ -139,8 +164,8 @@ public sealed class Vc1VideoEncoder : IVideoCodecEncoder<Vc1VideoEncoder> {
       this._pendingB = null;
       var reference = this._pastAnchor
                       ?? throw new InvalidOperationException("A delayed VC-1 picture has no anchor to reference.");
-      var data = this._EncodePredictedPicture(pending.Samples, reference);
-      this._pastAnchor = this._predictiveReconstructor.DecodePredicted(data, reference, out _);
+      var data = this._Frame(this._EncodePredictedPicture(pending.Samples, reference));
+      this._pastAnchor = this._Reconstruct(data);
       this._ready.Enqueue(new(
         this._stream.Index,
         data,
@@ -157,8 +182,8 @@ public sealed class Vc1VideoEncoder : IVideoCodecEncoder<Vc1VideoEncoder> {
 
   private void _Consume(Vc1Frame samples, long? presentationTimestamp) {
     if (this._pastAnchor == null) {
-      var data = this._EncodeIntraPicture(samples);
-      this._pastAnchor = this._intraReconstructor.Decode(data, default, out _);
+      var data = this._Frame(this._EncodeIntraPicture(samples));
+      this._pastAnchor = this._Reconstruct(data);
       this._ready.Enqueue(new(
         this._stream.Index,
         data,
@@ -175,9 +200,10 @@ public sealed class Vc1VideoEncoder : IVideoCodecEncoder<Vc1VideoEncoder> {
 
     var pending = this._pendingB;
     var past = this._pastAnchor;
-    var pData = this._EncodePredictedPicture(samples, past);
-    var future = this._predictiveReconstructor.DecodePredicted(pData, past, out _);
-    var bData = this._EncodeBidirectionalPicture(pending.Samples, past, future);
+    var pData = this._Frame(this._EncodePredictedPicture(samples, past));
+    var future = this._Reconstruct(pData);
+    var bData = this._Frame(this._EncodeBidirectionalPicture(pending.Samples, past, future));
+    this._Reconstruct(bData);
 
     this._ready.Enqueue(new(
       this._stream.Index,
@@ -196,18 +222,97 @@ public sealed class Vc1VideoEncoder : IVideoCodecEncoder<Vc1VideoEncoder> {
     this._pendingB = null;
   }
 
+  /// <summary>
+  /// Wraps a picture's bits as a packet: Main profile packets are the bits themselves; Advanced profile packets are
+  /// a frame start code and the escaped picture, the first one preceded by the sequence and entry-point headers.
+  /// </summary>
+  private byte[] _Frame(Vc1BitWriter picture) {
+    if (!this._advanced)
+      return picture.ToArray();
+
+    var frame = Vc1AdvancedSyntax.Unit(Vc1DecoderContext.Vc1CodeFrame, picture);
+    if (this._headersWritten)
+      return frame;
+
+    this._headersWritten = true;
+    return [.. this._advancedHeaders, .. frame];
+  }
+
+  /// <summary>The decoder's reconstruction of a packet just written, which the following pictures predict from.</summary>
+  private Vc1Frame _Reconstruct(byte[] packet) {
+    this._reconstructor.DecodeFrame(packet);
+    var picture = this._reconstructor.CurPic
+                  ?? throw new InvalidOperationException("The VC-1 reconstruction produced no picture.");
+    var result = new Vc1Frame(this._macroblockWidth, this._macroblockHeight);
+    _CopyPlane(picture.Data[0], picture.Linesize[0], result.Luma, result.LumaWidth, result.LumaHeight);
+    _CopyPlane(picture.Data[1], picture.Linesize[1], result.Cb, result.ChromaWidth, result.ChromaHeight);
+    _CopyPlane(picture.Data[2], picture.Linesize[2], result.Cr, result.ChromaWidth, result.ChromaHeight);
+    return result;
+  }
+
+  private static void _CopyPlane(byte[] source, int stride, int[] target, int width, int height) {
+    for (var y = 0; y < height; ++y)
+      for (var x = 0; x < width; ++x)
+        target[(y * width) + x] = source[(y * stride) + x];
+  }
+
+  /// <summary>Starts a picture header: Main profile's FRMCNT and PTYPE, or Advanced profile's PTYPE and RNDCTRL.</summary>
+  private Vc1BitWriter _StartPicture(int pictureType) {
+    var writer = new Vc1BitWriter();
+    if (this._advanced) {
+      switch (pictureType) {
+        case Vc1DecoderContext.PictureTypeI:
+          writer.WriteBits(0b110, 3);
+          break;
+        case Vc1DecoderContext.PictureTypeP:
+          writer.WriteBit(false);
+          break;
+        default:
+          writer.WriteBits(0b10, 2);
+          break;
+      }
+
+      writer.WriteBit(false); // RNDCTRL
+      if (pictureType == Vc1DecoderContext.PictureTypeB)
+        writer.WriteBits(0, 3); // BFRACTION 1/2
+      return writer;
+    }
+
+    writer.WriteBits(this._frameCount++ & 3, 2);
+    switch (pictureType) {
+      case Vc1DecoderContext.PictureTypeI:
+        writer.WriteBit(false); // I: PTYPE 01 when MAXBFRAMES > 0.
+        writer.WriteBit(true);
+        writer.WriteBits(0, 7); // BF
+        break;
+      case Vc1DecoderContext.PictureTypeP:
+        writer.WriteBit(true);
+        break;
+      default:
+        writer.WriteBit(false);
+        writer.WriteBit(false); // PTYPE B/BI
+        writer.WriteBits(0, 3); // BFRACTION 1/2
+        break;
+    }
+
+    return writer;
+  }
+
   // ============================================================================================
   // Picture syntax
   // ============================================================================================
 
-  private byte[] _EncodeIntraPicture(Vc1Frame samples) {
-    var writer = new Vc1BitWriter();
-    writer.WriteBits(this._frameCount++ & 3, 2);
-    writer.WriteBit(false); // I: PTYPE 01 when MAXBFRAMES > 0.
-    writer.WriteBit(true);
-    writer.WriteBits(0, 7); // BF
+  private Vc1BitWriter _EncodeIntraPicture(Vc1Frame samples) {
+    // Advanced profile intra blocks are signed: the decoder adds 128 after the transform (FFmpeg
+    // put_signed_pixels_clamped), where Simple and Main profile code the samples as they are.
+    if (this._advanced)
+      samples = _Centred(samples);
+
+    var writer = this._StartPicture(Vc1DecoderContext.PictureTypeI);
     writer.WriteBits(_PICTURE_QUANTISER, 5);
     writer.WriteBit(false); // HALFQP
+    if (this._advanced)
+      _WriteRawBitPlaneHeader(writer); // ACPRED, one bit in each macroblock as Main profile has it.
     writer.WriteBit(false); // TRANSACFRM
     writer.WriteBit(false); // TRANSACFRM2
     writer.WriteBit(false); // TRANSDCTAB
@@ -243,7 +348,9 @@ public sealed class Vc1VideoEncoder : IVideoCodecEncoder<Vc1VideoEncoder> {
           var column = isLuma ? (mbX * 2) + (blockIndex & 1) : mbX;
           var row = isLuma ? (mbY * 2) + (blockIndex >> 1) : mbY;
           var block = blocks.Slice(blockIndex * 64, 64);
-          var (predictor, _) = prediction.Predict(column, row, _DEFAULT_DC_PREDICTOR);
+          // Simple and Main profile predict a block without neighbours from mid-grey; Advanced profile from zero
+          // (FFmpeg vc1_i_pred_dc against ff_vc1_pred_dc).
+          var (predictor, _) = prediction.Predict(column, row, this._advanced ? 0 : _DEFAULT_DC_PREDICTOR);
 
           _WriteDcDifferential(writer, block[0] - predictor, isLuma);
           if ((pattern & (1 << (5 - blockIndex))) != 0)
@@ -252,13 +359,11 @@ public sealed class Vc1VideoEncoder : IVideoCodecEncoder<Vc1VideoEncoder> {
         }
       }
 
-    return writer.ToArray();
+    return writer;
   }
 
-  private byte[] _EncodePredictedPicture(Vc1Frame samples, Vc1Frame reference) {
-    var writer = new Vc1BitWriter();
-    writer.WriteBits(this._frameCount++ & 3, 2);
-    writer.WriteBit(true); // PTYPE P
+  private Vc1BitWriter _EncodePredictedPicture(Vc1Frame samples, Vc1Frame reference) {
+    var writer = this._StartPicture(Vc1DecoderContext.PictureTypeP);
     writer.WriteBits(_PICTURE_QUANTISER, 5);
     writer.WriteBit(false); // HALFQP
     writer.WriteBit(true); // MVMODE: 1-MV at this quantiser.
@@ -286,15 +391,11 @@ public sealed class Vc1VideoEncoder : IVideoCodecEncoder<Vc1VideoEncoder> {
         this._WriteInterBlocks(writer, pattern, blocks, escape);
       }
 
-    return writer.ToArray();
+    return writer;
   }
 
-  private byte[] _EncodeBidirectionalPicture(Vc1Frame samples, Vc1Frame past, Vc1Frame future) {
-    var writer = new Vc1BitWriter();
-    writer.WriteBits(this._frameCount++ & 3, 2);
-    writer.WriteBit(false);
-    writer.WriteBit(false); // PTYPE B/BI
-    writer.WriteBits(0, 3); // BFRACTION 1/2
+  private Vc1BitWriter _EncodeBidirectionalPicture(Vc1Frame samples, Vc1Frame past, Vc1Frame future) {
+    var writer = this._StartPicture(Vc1DecoderContext.PictureTypeB);
     writer.WriteBits(_PICTURE_QUANTISER, 5);
     writer.WriteBit(false); // HALFQP
     writer.WriteBit(true); // MVMODE 1-MV quarter-pel
@@ -323,7 +424,19 @@ public sealed class Vc1VideoEncoder : IVideoCodecEncoder<Vc1VideoEncoder> {
         this._WriteInterBlocks(writer, pattern, blocks, escape);
       }
 
-    return writer.ToArray();
+    return writer;
+  }
+
+  private static Vc1Frame _Centred(Vc1Frame samples) {
+    var result = new Vc1Frame(samples.LumaWidth / 16, samples.LumaHeight / 16);
+    for (var i = 0; i < result.Luma.Length; ++i)
+      result.Luma[i] = samples.Luma[i] - 128;
+    for (var i = 0; i < result.Cb.Length; ++i) {
+      result.Cb[i] = samples.Cb[i] - 128;
+      result.Cr[i] = samples.Cr[i] - 128;
+    }
+
+    return result;
   }
 
   private int _QuantiseInterMacroblock(Vc1Frame residual, int mbX, int mbY, Span<int> blocks) {

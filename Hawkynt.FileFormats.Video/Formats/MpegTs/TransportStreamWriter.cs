@@ -210,6 +210,7 @@ public sealed class TransportStreamWriter : IVideoContainerWriter<TransportStrea
     if (_Is(stream, "avc1", "H264")) return 0x1B;
     if (_Is(stream, "hvc1", "H265")) return 0x24;
     if (_Is(stream, "vvc1")) return 0x33;
+    if (_Is(stream, "cavs")) return 0x42;
     if (_Is(stream, "ac-3", "dts ") || stream.Kind is MediaStreamKind.Subtitle or MediaStreamKind.Data) return 0x06;
     throw new NotSupportedException($"No MPEG-TS stream_type mapping is known for stream {stream.Index} tagged '{stream.Codec}'.");
   }

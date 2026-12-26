@@ -76,6 +76,9 @@ with one RGBA8 texture of one level (lossless).
 
 ## Detection
 
+Killing Floor stores the tag 0x9E2A83C2 in front of an otherwise unchanged UT2004 layout (UE Viewer
+accepts it in `FPackageFileSummary::Serialize`); the reader takes it too and the writer keeps it.
+
 The tag 0x9E2A83C1 is shared by every Unreal package (maps, sounds, scripts, UE3 `.upk`);
 `MatchesSignature` also requires a file version of 60–170 (UE1/UE2), and reading refuses a package
 without a `Texture` export. No other image format in this repository uses the tag.
@@ -95,17 +98,32 @@ without a `Texture` export. No other image format in this repository uses the ta
 
 ## Verification
 
-`TeamSymbols_UT2003.utx` (Unreal Tournament 2004, package version 126, licensee 29; 58 textures,
-55 DXT5 and 3 RGBA8) reads completely; all textures decode and the first one shows the expected white
-team symbol on transparent ground. No pixel oracle was run (UE Viewer needs the game to export).
-The file is commercial game data and is not committed; the tests use synthetic packages written by
-the writer and hand-assembled UE1 tables.
+UE Viewer (umodel, MIT, built locally from commit a0bfb468) exported every texture of these packages
+to PNG, and each was compared with this reader's decode:
+
+| Packages | Versions | Textures | Result |
+| --- | --- | ---: | --- |
+| Unreal Tournament (1999) build 221, all 82 texture packages that hold `Texture` exports | 61, 63, 64, 65 | 3 825 | colour channels identical |
+| Community maps DM-Giga Studio and DM-NMC (archive.org) | 68, 69 | 121 | colour channels identical |
+| UT2004 `TeamSymbols_UT2003.utx` | 126 / 29 | 58 | DXT5 within 1 (decoder rounding), RGBA8 identical |
+| Killing Floor `FosterWhite.utx` (tag 0x9E2A83C2) | 128 / 29 | 3 | DXT1 within 1 |
+
+Alpha of UE1 P8 textures differs on purpose: UE Viewer exports the palette's stored alpha (mostly
+nought in UT's palettes) with entry 0 cleared, while UE1 itself ignores palette alpha; this reader
+makes UE1 palettes opaque and clears entry 0 only for `bMasked` textures. The 10 UT packages that
+hold only procedural textures (`FireTexture`, `WetTexture`, …) are refused as holding no `Texture`
+export; UE Viewer exports nothing from them either. None of the packages uses `bHasComp`.
+
+The packages are commercial game data or community content and are not committed:
+`UtxRealSampleTests` holds the SHA-256 of ten decoded textures (versions 61, 63, 64, 65, 68, 69,
+126, 128 and a masked one) and runs when UTX_SAMPLES names a folder with the packages. The other
+tests use synthetic packages written by the writer and hand-assembled UE1 tables.
 
 ## Unverified
 
-- UE1 packages (Unreal, Unreal Tournament 1999): only synthetic tests; the UE1 property and P8 paths
-  follow UE Viewer but have not met a real file.
-- Licensee variants with their own package tags or serialisation (a file tagged `C2 83 2A 9E` was
-  seen and is refused as foreign) are not handled.
-- Only P8, DXT5 and RGBA8 texels came from a real file; the other decoded formats (DXT1/3, RGB8,
-  L8, UE1 formats) are covered by synthetic tests.
+- Package versions 62, 66 and 67 (no sample found); they share the layouts of their neighbours.
+- UE1 formats other than P8 (UT's S3TC packages on the second disc use `bHasComp`, whose compressed
+  mips are skipped as UE Viewer does) and the UE2 formats DXT1/3 (only in synthetic files besides
+  the Killing Floor DXT1), RGB8, L8, DXT5N and 3DC.
+- Licensee variants with their own serialisation (Splinter Cell, Bioshock, Unreal Championship 2,
+  Lineage 2's encrypted packages …) are not handled; only Killing Floor's tag is.

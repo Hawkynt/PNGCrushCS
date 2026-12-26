@@ -82,6 +82,21 @@ public sealed class WsqReaderTests {
     Assert.That(result.Height, Is.EqualTo(32));
   }
 
+  [Test]
+  [Category("Unit")]
+  public void FromBytes_FrameLargerThanItsScanCanHold_RefusedBeforeAllocating() {
+    var bytes = WsqWriter.ToBytes(new WsqFile { Width = 64, Height = 64, PixelData = _CreateGradient(64, 64) });
+    var sof = bytes.AsSpan().IndexOf(new byte[] { 0xFF, 0xA2 });
+    Assert.That(sof, Is.GreaterThanOrEqualTo(0), "the file has a frame header");
+    // Height and width follow the marker, the length and the black and white references.
+    bytes[sof + 6] = 0x1F; bytes[sof + 7] = 0x40;
+    bytes[sof + 8] = 0x1F; bytes[sof + 9] = 0x40;
+
+    var before = GC.GetAllocatedBytesForCurrentThread();
+    Assert.Throws<InvalidDataException>(() => WsqReader.FromBytes(bytes));
+    Assert.That(GC.GetAllocatedBytesForCurrentThread() - before, Is.LessThan(64L << 20));
+  }
+
   private static byte[] _CreateGradient(int width, int height) {
     var data = new byte[width * height];
     for (var y = 0; y < height; ++y)

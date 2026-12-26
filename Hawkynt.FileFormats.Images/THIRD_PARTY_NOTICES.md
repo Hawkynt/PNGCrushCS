@@ -197,3 +197,9 @@ This software is based in part on the work of the Independent JPEG Group.
 The IJG README, whose copyright and no-warranty notice must accompany any distribution of source derived from the IJG code, is reproduced unaltered in `Formats/Jpeg/THIRD-PARTY-NOTICE.IJG.txt`.
 
 Source: https://github.com/libjpeg-turbo/libjpeg-turbo
+
+## Kodak camera raw sensor decoders (LibRaw)
+
+`Formats/CameraRaw/Kodak/KodakSensorDecoder.cs` ports, from LibRaw 0.22 (commit `2dba476`), the Kodak sensor loaders of `src/decoders/kodak_decoders.cpp` (`kodak_65000_decode`, `kodak_65000_load_raw`, `kodak_rgb_load_raw`, `kodak_ycbcr_load_raw`, `kodak_dc120_load_raw`, `kodak_jpeg_load_raw`), `packed_load_raw` and `eight_bit_load_raw` from `src/decoders/generic.cpp`, `linear_table` from `src/utils/curves.cpp`, and the Kodak branches of `src/metadata/identify.cpp`, `src/metadata/tiff.cpp` and `src/metadata/kodak.cpp` that pick a loader and its offsets. The DC120 multipliers and offsets are copied from LibRaw. LibRaw is dual-licensed under the GNU LGPL 2.1 and the CDDL 1.0; this port uses it under the LGPL.
+
+Source: https://github.com/LibRaw/LibRaw (Copyright 2008-2024 LibRaw LLC; based on dcraw by Dave Coffin)

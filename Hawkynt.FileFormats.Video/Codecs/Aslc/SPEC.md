@@ -4,7 +4,7 @@
 
 | Source | Rung | Used for |
 | --- | --- | --- |
-| `aslcodec_vfw.dll` 1.6.839.040311, MD5 `608af234a6ea4d90cdc7246af5f3f29a`, from the [binary archive](https://samples.ffmpeg.org/drivers32/newcodecpack/) | 2 | Static analysis with the Ghidra headless analyzer to write this specification; the vendor encoder run under Wine as a black-box oracle. No code, decompiler output or identifiers were carried over. |
+| `aslcodec_vfw.dll` 1.6.839.040311, MD5 `608af234a6ea4d90cdc7246af5f3f29a`, from the [binary archive](https://samples.ffmpeg.org/drivers32/newcodecpack/) | 2 | Static analysis with the Ghidra headless analyzer to write this specification; the vendor encoder and decoder run under Wine as black-box oracles. No code, decompiler output or identifiers were carried over. |
 | [`real_time.avi` and `max_compres.avi`](https://samples.ffmpeg.org/V-codecs/ASLC/) | real files | The two coders of one source clip, used to cross-check each other (not committed). |
 | [MultimediaWiki](https://wiki.multimedia.cx/index.php/Alparysoft_lossless_codec), [Kostya's notes](https://codecs.multimedia.cx/2015/03/some-notes-on-lossless-video-codecs/) | 4 | Mode names; "median prediction plus Huffman". |
 
@@ -22,7 +22,7 @@ All values are little-endian.
 | --- | --- | --- |
 | 0 | 4 | Signature `0xDEADDEAD` |
 | 4 | 4 | Version; the codec accepts values below 4 and writes 3 |
-| 8 | 4 | Source FourCC: `RGBY` (RGB24), `RGBa` (RGB32), `RGB8` (grey), `YUY2`, `YUYV`, `YVYU`, `UYVY`, `YV12`, `I420` |
+| 8 | 4 | Source FourCC: `RGBY` (RGB24), `RGBa` (RGB32), `RGB8` (8-bit, greyscale), `YUY2`, `YUYV`, `YVYU`, `UYVY`, `YV12`, `I420` |
 | 12 | 1 | Bit 0: prediction. Bit 1: interlace correction. Bit 2: RGB decorrelation |
 | 13 | 1 | Prediction algorithm; only 0 (median) exists |
 | 14 | 1 | Bit 0: entropy coding on |
@@ -35,16 +35,33 @@ before any allocation.
 
 ## Frame layout
 
-A frame has no header and is always a key frame. It is three plane records, one after the other.
-The plane sizes depend on the source FourCC:
+A frame has no header and is always a key frame. It is one plane record per plane, one after the
+other: three planes, or one for `RGB8`. The planes depend on the source FourCC:
 
 | Source | Plane 0 | Plane 1 | Plane 2 | Row order |
 | --- | --- | --- | --- | --- |
 | `RGBY` with decorrelation | G | B−G | R−G | bottom-up |
 | `RGBY` without decorrelation | G | B | R | bottom-up |
 | `RGBa` with decorrelation | B−G | G | R−G | bottom-up |
+| `RGBa` without decorrelation | B | G | R | bottom-up |
+| `RGB8` | samples | — | — | bottom-up |
 | `YUY2`, `YUYV` | Y (w×h) | U (w/2×h) | V (w/2×h) | top-down |
+| `UYVY` | Y (w×h) | see below (w/2×h) | (w/2×h) | top-down |
+| `YVYU` | Y (w×h) | V (w/2×h) | U (w/2×h) | top-down |
 | `YV12` | Y (w×h) | V (w/2×h/2) | U (w/2×h/2) | top-down |
+| `I420` | Y (w×h) | U (w/2×h/2) | V (w/2×h/2) | top-down |
+
+The packed and planar YUV sources take their chroma planes in memory order: the first chroma sample
+in memory becomes plane 1. The decorrelation bit is ignored for YUV and `RGB8` sources (the vendor
+encoder sets it anyway).
+
+**`UYVY` disagreement.** The vendor encoder fills plane 1 from the U byte of `UYVY` input, but the
+vendor decoder writes plane 1 to the V byte of its `UYVY` output, so a vendor round trip swaps U and V.
+This package follows the decoder: plane 1 is V. A stream written by the vendor encoder therefore
+decodes with swapped chroma here exactly as it does in the vendor decoder.
+
+**`RGB8`.** The samples are coded as they are; the palette is not in the stream (VfW hands it to the
+decoder separately), so this package treats the samples as grey levels.
 
 Differences are modulo 256. RGB32 alpha is not coded. Each plane record is either `w×h` raw bytes
 (entropy coding off) or one coder record. The bytes a coder record produces are the plane's
@@ -128,39 +145,65 @@ planes in the opposite order. Both observed bitstreams (the corpus files and bla
 follow the SSE path described above, which is the default on any CPU with SSE. The C-path
 variant is not supported.
 
-Without the prediction bit the residuals are the plane samples. This case is from static analysis
-only and was not observed in any stream.
+**Without the prediction bit** the residuals are the plane samples, but the vendor decoder places
+them one row too high: decoded row *r* takes coded row *r*+1, and the last row is zero (rows counted
+in coding order, before interlace correction). No stream can therefore decode losslessly without
+prediction. This decoder reproduces that reading; the encoder never writes such a stream. The vendor
+encoder's own behaviour here was not observed (its options live in the registry).
 
-### Interlace correction (static analysis only)
+### Interlace correction
 
-RGB output row *y* takes plane row `h/2 + y/2` when *y* is even and `y/2` when *y* is odd. No
-stream with this bit was available. For YUV sources the bit is refused.
+Interlace correction codes one field in each half of a plane. With rows counted in the plane's memory
+order (bottom-up for RGB and `RGB8`, top-down for YUV):
+
+- RGB and the packed 4:2:2 sources: row *y* is coded row `h/2 + y/2` when *y* is even and `y/2` when
+  it is odd, in every plane.
+- `YV12` and `I420`: luma row *y* is coded row `h/2 + y/2` when *y* is odd and `y/2` when it is even;
+  the chroma planes are not reordered.
+- `RGB8` with interlace makes the vendor decoder fault, so it is refused.
 
 ## What this package does
 
-- **Decoder:** `RGBY` (with or without decorrelation, with or without interlace) and `RGBa` with
-  decorrelation are decoded to top-down `Bgr24`. `YUY2`/`YUYV` decode to `Yuv422P8`, and `YV12`
-  to `Yuv420P8`. Both coders and raw planes are supported.
-- **Encoder:** writes the vendor's default "real-time" configuration: `RGBY`, prediction,
-  decorrelation, Huffman, coder parameter 1. It accepts widths that are a multiple of 8 and even
-  heights.
-- **Refused by name:** `RGB8`, `YVYU`, `UYVY` and `I420` sources (no verified plane mapping),
-  `RGBa` without decorrelation, interlace correction for YUV sources, prediction algorithms other
-  than 0, coders other than 0 and 3, an LZW coder parameter other than 1 or 2, versions of 4 and
-  above, a wrong signature, geometry the codec refuses, and records that are truncated or exceed
-  the plane.
-- **Watermark:** an unregistered vendor DLL overlays a logo on its decoded output. The logo is not
-  in the bitstream.
+- **Decoder:** every source FourCC, coder and option the codec defines. RGB sources decode to
+  top-down `Bgr24` (RGB32 alpha is not coded), `RGB8` to top-down `Gray8`, the 4:2:2 sources to
+  `Yuv422P8` and the 4:2:0 sources to `Yuv420P8`.
+- **Encoder:** every source, all three coders (Huffman, LZW with 12- or 16-bit codes, raw), with or
+  without decorrelation and interlace correction, chosen with `AslcEncoderOptions`. The default is
+  the vendor's "real-time" configuration: `RGBY`, prediction, decorrelation, Huffman, coder
+  parameter 1. The LZW encoder emits a clear code before the dictionary fills. RGB sources take any
+  picture that converts to 8-bit RGB without loss; `RGB8` takes `Gray8`, the YUV sources take
+  `Yuv422P8` or `Yuv420P8` as they are.
+- **Refused by name:** source FourCCs outside the nine above; prediction algorithms other than 0;
+  coders other than 0 and 3; an LZW coder parameter other than 1 or 2; versions of 4 and above; a
+  wrong signature; `RGB8` with interlace correction; geometry the codec refuses; records that are
+  truncated or exceed the plane. The encoder also refuses to write without prediction (see above).
+- **Watermark:** an unregistered vendor DLL overlays a 32×32 logo on its decoded output (RGB, `YUY2`
+  luma, `YV12`/`I420`/`RGB8` samples; not on `UYVY` and `YVYU`). The logo is not in the bitstream.
 
 ## Verification
 
-- All 95 frames of `max_compres.avi` (LZW, 16-bit) and `real_time.avi` (Huffman) decode with
-  every record consuming its packet exactly. The two files agree pixel for pixel, apart from the
-  Huffman tail pixels the encoder defect destroys (at most the last 18 samples of a plane).
-- Vendor encoder under Wine (black box, default settings) for RGB24 40×18, 24×10, 16×8 and 64×48,
-  RGB32 32×16, YUY2 32×16 and YV12 32×16. Decoding its packets reproduces the input exactly,
-  apart from the destroyed tail samples. The weight tables this package computes equal the
-  vendor's.
-- The vendor decoder could not be run: the host needs the format file through an environment
-  variable, and that invocation was not permitted. Decoded output is therefore not compared with
-  the vendor decoder.
+The vendor driver was run under Wine in the black-box VfW host (`ICCompress`/`ICDecompress`, no registry
+settings, so the vendor encoder always used its defaults). The unregistered DLL's 32×32 logo is excluded
+from every comparison below; nothing else is.
+
+- **Corpus.** All 95 frames of `max_compres.avi` (LZW, 16-bit) and `real_time.avi` (Huffman) decode
+  with every record consuming its packet exactly, and the two files agree except for the Huffman tail
+  samples the vendor encoder destroys (at most the last 18 samples of a plane). The first three packets
+  of each were also decoded by the vendor decoder: identical to this decoder, except for those tail
+  samples of the last plane, which the vendor reads from whatever memory follows the packet (here the
+  host's next packet), while this decoder reads zeros.
+- **Vendor encoder → this decoder.** Default settings, black box: RGB24 (40×18, 24×10, 16×8, 64×48),
+  RGB32 32×16, YUY2, UYVY, YVYU, YV12 and I420 at 32×16. Decoding reproduces the input exactly apart
+  from the destroyed tail samples (and the UYVY chroma swap described above), and this package's weight
+  tables equal the vendor's. For UYVY and YVYU the result is byte for byte what the vendor decoder
+  outputs, tails included. RGB8 input makes the vendor encoder fault without a palette, which the host
+  cannot supply, so no vendor RGB8 stream was observed.
+- **This encoder → vendor decoder.** Every source layout with every coder (Huffman, LZW 12 and 16, raw),
+  with and without decorrelation and interlace correction, two frames of 96×48: the vendor decoder
+  reproduces the input exactly. LZW streams that clear the dictionary (320×240 noise with 12-bit codes,
+  19 clears per plane; 640×480 noise with 16-bit codes, 3 clears per plane) also decode exactly. The SHA-256 of fifteen of these packet streams is pinned in the
+  tests. Hand-made raw streams established the plane orders of RGB32 without decorrelation and of every
+  YUV source, the interlace mappings, and the row shift without prediction.
+- **Not verified:** the vendor encoder's own output for options other than its defaults (no
+  prediction, interlace, LZW, raw), because those settings live in the registry, and the vendor's RGB8
+  encoder (see above). The non-SSE C path of the DLL was not exercised.

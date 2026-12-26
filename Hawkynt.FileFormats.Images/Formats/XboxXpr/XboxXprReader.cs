@@ -2,6 +2,7 @@ using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 
 namespace FileFormat.XboxXpr;
 
@@ -31,10 +32,10 @@ public static class XboxXprReader {
       throw new InvalidDataException("Data too small for an XPR header.");
 
     if (data.StartsWith("XPR2"u8))
-      throw new NotSupportedException("XPR2 (Xbox 360) resources are not supported: no sample to verify the Xenos tiling against.");
+      return _FromXpr2(data);
 
     if (!data.StartsWith("XPR0"u8))
-      throw new InvalidDataException("Invalid XPR signature: expected 'XPR0'.");
+      throw new InvalidDataException("Invalid XPR signature: expected 'XPR0' or 'XPR2'.");
 
     var headerSize = BinaryPrimitives.ReadUInt32LittleEndian(data[8..]);
     if (headerSize < 16 || headerSize > data.Length)
@@ -151,5 +152,117 @@ public static class XboxXprReader {
       throw new InvalidDataException("XPR palette data lies outside the file.");
 
     return body.Slice((int)offset, entries * 4).ToArray();
+  }
+
+  /// <summary>The 52-byte D3D texture header of a TX2D resource: seven words, then the fetch constant.</summary>
+  private const int _XENOS_HEADER = 52;
+  private const int _XENOS_FETCH_AT = 28;
+
+  private static XboxXprFile _FromXpr2(ReadOnlySpan<byte> data) {
+    var headerSize = BinaryPrimitives.ReadUInt32BigEndian(data[4..]);
+    var count = BinaryPrimitives.ReadUInt32BigEndian(data[12..]);
+    if (headerSize < 4 || headerSize > data.Length - 12)
+      throw new InvalidDataException($"XPR2 header size {headerSize} does not fit the file.");
+
+    var header = data[12..(int)(12 + headerSize)];
+    var body = data[(int)(12 + headerSize)..];
+    var stride = Xpr2EntryStride(header, count)
+      ?? throw new InvalidDataException("XPR2 resource table does not fit its header.");
+
+    var textures = new List<XenosTexture>();
+    string? refused = null;
+    for (var i = 0; i < (int)count; ++i) {
+      var entry = header[(4 + i * stride)..];
+      var type = entry[..4];
+      if (!type.SequenceEqual("TX2D"u8)) {
+        if (type.SequenceEqual("TXCM"u8) || type.SequenceEqual("TX3D"u8))
+          refused ??= Encoding.ASCII.GetString(type);
+        continue;
+      }
+
+      var offset = BinaryPrimitives.ReadUInt32BigEndian(entry[4..]);
+      var nameOffset = BinaryPrimitives.ReadUInt32BigEndian(entry[(stride == 24 ? 16 : 12)..]);
+      if (offset > header.Length || header.Length - offset < _XENOS_HEADER)
+        throw new InvalidDataException("XPR2 texture header lies outside the header.");
+
+      var fetch = new uint[6];
+      for (var w = 0; w < 6; ++w)
+        fetch[w] = BinaryPrimitives.ReadUInt32BigEndian(header[((int)offset + _XENOS_FETCH_AT + 4 * w)..]);
+
+      var probe = new XenosTexture { FetchConstant = fetch };
+      _CheckXenos(probe);
+      var start = (long)probe.BaseAddress * 4096;
+      if (start > body.Length)
+        throw new InvalidDataException("XPR2 texture data lies outside the file.");
+
+      var available = body.Length - start;
+      var length = XenosFormats.TopLevelSize(probe);
+      if (length > available) {
+        // A tiled level may be stored without the padding of its last macro tiles.
+        if (!probe.IsTiled || XenosFormats.TiledExtent(probe) > available)
+          throw new InvalidDataException("XPR2 texture data lies outside the file.");
+
+        length = available;
+      }
+
+      textures.Add(new() {
+        Name = _Name(header, nameOffset),
+        FetchConstant = fetch,
+        Data = body.Slice((int)start, (int)length).ToArray(),
+      });
+    }
+
+    if (textures.Count == 0 && refused != null)
+      throw new NotSupportedException($"XPR2 {refused} resources (cube maps and volume textures) are not supported.");
+    if (textures.Count == 0)
+      throw new InvalidDataException("XPR2 holds no texture.");
+
+    return new() { Xbox360Textures = textures };
+  }
+
+  /// <summary>Resource entries are 16 bytes (type, offset, size, name) or, in later files, 24 (with two zero words); the stride whose entries all fit, with names after the table, is taken.</summary>
+  internal static int? Xpr2EntryStride(ReadOnlySpan<byte> header, uint count) {
+    foreach (var stride in (ReadOnlySpan<int>)[16, 24]) {
+      if (count == 0 || count > (header.Length - 4) / stride)
+        continue;
+
+      var valid = true;
+      for (var i = 0; i < (int)count && valid; ++i) {
+        var entry = header.Slice(4 + i * stride, stride);
+        foreach (var c in entry[..4])
+          valid &= c is >= 0x20 and < 0x7F;
+
+        // Names follow the table.
+        var nameOffset = BinaryPrimitives.ReadUInt32BigEndian(entry[(stride == 24 ? 16 : 12)..]);
+        valid &= nameOffset >= 4 + count * stride && nameOffset < header.Length;
+        if (stride == 24)
+          valid &= BinaryPrimitives.ReadUInt32BigEndian(entry[12..]) == 0 && BinaryPrimitives.ReadUInt32BigEndian(entry[20..]) == 0;
+      }
+
+      if (valid)
+        return stride;
+    }
+
+    return null;
+  }
+
+  private static string _Name(ReadOnlySpan<byte> header, uint offset) {
+    if (offset >= header.Length)
+      return "";
+
+    var rest = header[(int)offset..];
+    var end = rest.IndexOf((byte)0);
+    return Encoding.ASCII.GetString(end < 0 ? rest : rest[..end]);
+  }
+
+  private static void _CheckXenos(XenosTexture texture) {
+    if (XenosFormats.Layout(texture.Format).Bytes == 0)
+      throw new NotSupportedException($"XPR2 texture format {XenosFormats.Name(texture.Format)} is not supported.");
+
+    switch (texture.Dimension) {
+      case 0: throw new NotSupportedException("XPR2 1D textures are not supported.");
+      case 2: throw new NotSupportedException("XPR2 volume textures are not supported: no sample to verify the 3D tiling against.");
+      case 3: throw new NotSupportedException("XPR2 cube maps are not supported: no sample to verify the face layout against.");
+    }
   }
 }

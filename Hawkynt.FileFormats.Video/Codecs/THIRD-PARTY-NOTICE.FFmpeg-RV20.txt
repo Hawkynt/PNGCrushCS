@@ -1,0 +1,35 @@
+RealVideo 2 (RV20/RVTR) decoder and encoder
+Source: FFmpeg libavcodec
+  rv10.c        - RV20 picture header, slice walk, bitstream version and size-table handling
+  rv20enc.c     - RV20 picture header as written by an encoder
+  ituh263dec.c  - H.263 macroblock layer, Annex I (advanced intra coding) and Annex T (modified
+                  quantisation) as RV20 uses them, B macroblock syntax
+  h263.c        - motion vector prediction, AC/DC prediction for Annex I
+  h263data.c    - VLC, run/level, scan, Annex I DC scale, Annex T quantiser and loop-filter tables
+  h263dsp.c     - Annex J deblocking filter
+  mpeg4videodec.c, mpegvideo_motion.c, hpeldsp.c - direct-mode vectors and half-sample motion
+                  compensation for B pictures
+  simple_idct_template.c - the 8x8 integer inverse transform (already in this repository as
+                  DvInverseDct)
+https://git.ffmpeg.org/gitweb/ffmpeg.git/tree/HEAD:/libavcodec
+
+rv10.c, rv20enc.c: Copyright (c) 2000,2001 Fabrice Bellard, Copyright (c) 2002-2004 Michael Niedermayer
+ituh263dec.c, h263.c: Copyright (c) 2000,2001 Fabrice Bellard, Copyright (c) 2001 Juan J. Sierralta P,
+  Copyright (c) 2002-2004 Michael Niedermayer
+mpeg4videodec.c: Copyright (c) 2000,2001 Fabrice Bellard, Copyright (c) 2002-2010 Michael Niedermayer
+mpegvideo_motion.c, hpeldsp.c: Copyright (c) 2000,2001 Fabrice Bellard, Copyright (c) 2002-2004 Michael Niedermayer
+simple_idct_template.c: Copyright (c) 2001 Michael Niedermayer
+h263data.c, h263dsp.c: part of FFmpeg, the FFmpeg developers
+
+The C# in Codecs/RealVideo/Rv20*.cs and Codecs/RealVideo2Decoder.cs is a conversion of the
+named routines; the tables in Rv20Tables.cs are copied value for value. The encoder
+(Codecs/RealVideo2Encoder.cs, Rv20PictureEncoder.cs) writes the syntax those routines read and is
+not a conversion of FFmpeg's encoder; its motion search and mode decisions are its own. No C
+implementation is vendored.
+
+FFmpeg is free software; you can redistribute it and/or modify it under the terms
+of the GNU Lesser General Public License as published by the Free Software
+Foundation; either version 2.1 of the License, or (at your option) any later version.
+FFmpeg is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
+PURPOSE. See https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html.

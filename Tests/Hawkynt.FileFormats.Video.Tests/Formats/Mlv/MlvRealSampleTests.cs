@@ -1,5 +1,6 @@
 using System;
 using System.Buffers.Binary;
+using System.Collections.Generic;
 using System.IO;
 using System.Diagnostics;
 using System.Globalization;
@@ -201,5 +202,68 @@ public sealed class MlvRealSampleTests {
       Assert.That(offset, Is.EqualTo(bytes.Length), path);
     }
     Assert.That(compared, Is.GreaterThan(0), "No packed MLV camera frames in the supplied directory.");
+  }
+
+  // Lossless-JPEG (LJ92) camera recordings, such as ElgersburgBHF.MLV (Canon 5D Mark III, FFmpeg trac #10674).
+  // FFmpeg is no oracle here: it hands LJ92 to its DNG path, which processes the samples, and it reports two
+  // of the clip's five frames. The reference is Magic Lantern's own MIT liblj92, run through the small
+  // harness in Tools/parity/mlv-lj92-decode (MLV_LJ92_DECODER). Its digests for the known clip are kept here
+  // so the comparison also holds where the harness is not built.
+  private static readonly Dictionary<string, string[]> _Lj92Digests = new(StringComparer.OrdinalIgnoreCase) {
+    ["ElgersburgBHF.MLV"] = [
+      "446cadbffce3ca3852383c0d0eff8cb460ba58206d6297f3026a11dd1233a17f",
+      "79d2d892ba2a2421f326afe2a0c6fcb83e42240849fef5d54e74d0dfb6e32448",
+      "387e530ce6e201618378343bec0b34095a33b9b2e74d780e004e9c6e9883093f",
+      "edc0c3f0076884442eadf947e97b7cc1f2391acba769ef97da5a58b02a816635",
+      "64cd9f20503d37265eae562e5a598d934be8840f6fce491b5b97c2303a58924f",
+    ],
+  };
+
+  [Test]
+  [Category("ExternalTool")]
+  [Category("Slow")]
+  public void CameraLj92FramesMatchLibLj92() {
+    var directory = Environment.GetEnvironmentVariable("MLV_SAMPLES");
+    if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
+      Assert.Inconclusive("Set MLV_SAMPLES to a directory of real MLV recordings (including their numbered siblings).");
+    var harness = Environment.GetEnvironmentVariable("MLV_LJ92_DECODER");
+
+    var compared = 0;
+    foreach (var path in Directory.GetFiles(directory!).Where(p => Path.GetExtension(p).Equals(".mlv", StringComparison.OrdinalIgnoreCase))) {
+      var file = new FileInfo(path);
+      var stream = VideoFormatRegistry.ReadStreams(file)
+        .SingleOrDefault(s => s.Kind == MediaStreamKind.Video && s.Codec == CodecTag.FromCharacters("LJ92"));
+      if (stream == null)
+        continue;
+      var frames = VideoFormatRegistry.DecodeFrames(file, stream.Index).Select(f => f.Image).ToArray();
+      Assert.That(frames, Is.Not.Empty, path);
+
+      if (!string.IsNullOrWhiteSpace(harness) && File.Exists(harness)) {
+        var output = Directory.CreateTempSubdirectory("mlv-lj92-decode-");
+        try {
+          var start = new ProcessStartInfo(harness!) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+          start.ArgumentList.Add(path);
+          start.ArgumentList.Add(output.FullName);
+          using var process = Process.Start(start)!;
+          var stdout = process.StandardOutput.ReadToEndAsync();
+          var stderr = process.StandardError.ReadToEndAsync();
+          Assert.That(process.WaitForExit(120_000), Is.True, "liblj92 timed out.");
+          Assert.That(process.ExitCode, Is.Zero, stdout.GetAwaiter().GetResult() + stderr.GetAwaiter().GetResult());
+          for (var i = 0; i < frames.Length; ++i)
+            Assert.That(frames[i].PixelData.AsSpan().SequenceEqual(File.ReadAllBytes(Path.Combine(output.FullName, $"frame-{i}.raw"))), Is.True,
+              $"{path}: frame {i} differs from liblj92.");
+          Assert.That(File.Exists(Path.Combine(output.FullName, $"frame-{frames.Length}.raw")), Is.False, $"{path}: liblj92 decoded more frames.");
+        } finally {
+          output.Delete(true);
+        }
+      } else if (_Lj92Digests.TryGetValue(Path.GetFileName(path), out var digests)) {
+        Assert.That(frames.Select(f => Convert.ToHexStringLower(SHA256.HashData(f.PixelData))), Is.EqualTo(digests), path);
+      } else
+        continue;
+      compared += frames.Length;
+      TestContext.Out.WriteLine($"{Path.GetFileName(path)}: {frames.Length} LJ92 frames {stream.Width}x{stream.Height} match liblj92.");
+    }
+    if (compared == 0)
+      Assert.Inconclusive("No LJ92 MLV recording with a liblj92 harness or captured digests in the supplied directory.");
   }
 }

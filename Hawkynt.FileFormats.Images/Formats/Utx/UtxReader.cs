@@ -51,8 +51,9 @@ public static class UtxReader {
   public static UtxFile FromSpan(ReadOnlySpan<byte> data) {
     if (data.Length < 36)
       throw new InvalidDataException("An Unreal package needs at least 36 bytes of summary.");
-    if (BinaryPrimitives.ReadUInt32LittleEndian(data) != UtxFile.Tag)
-      throw new InvalidDataException("Not an Unreal package: the tag 0x9E2A83C1 is missing.");
+    var tag = BinaryPrimitives.ReadUInt32LittleEndian(data);
+    if (!UtxFile.IsPackageTag(tag))
+      throw new InvalidDataException("Not an Unreal package: the tag 0x9E2A83C1 (or Killing Floor's 0x9E2A83C2) is missing.");
 
     var version = BinaryPrimitives.ReadUInt16LittleEndian(data[4..]);
     var licensee = BinaryPrimitives.ReadUInt16LittleEndian(data[6..]);
@@ -151,7 +152,7 @@ public static class UtxReader {
     if (textures.Count == 0)
       throw new InvalidDataException("The package holds no Texture export.");
 
-    return new() { FileVersion = version, LicenseeVersion = licensee, PackageFlags = flags, Guid = guid, Textures = textures };
+    return new() { PackageTag = tag, FileVersion = version, LicenseeVersion = licensee, PackageFlags = flags, Guid = guid, Textures = textures };
   }
 
   private static void _CheckTable(string what, int count, int offset, int minEntry, int length) {

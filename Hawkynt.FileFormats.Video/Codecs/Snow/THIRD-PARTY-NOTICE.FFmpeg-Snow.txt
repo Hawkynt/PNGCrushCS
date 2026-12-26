@@ -1,0 +1,17 @@
+Snow decoding and encoding
+
+Converted from FFmpeg libavcodec, licensed LGPL-2.1-or-later:
+  snow.c, snow.h, snowdata.h, snowdec.c, snowenc.c
+    copyright (C) 2004 Michael Niedermayer
+  snow_dwt.c, snow_dwt.h
+    copyright (C) 2004-2010 Michael Niedermayer, copyright (C) 2008 David Conrad
+  rangecoder.c, rangecoder.h
+    copyright (c) 2004 Michael Niedermayer
+  doc/snow.txt (the bitstream description)
+Source: https://github.com/FFmpeg/FFmpeg/tree/master/libavcodec
+
+The OBMC window tables, the quantiser exponent table and the sign-context table are copied
+from snowdata.h; the range coder's state transitions are rebuilt by the same computation as
+ff_build_rac_states.
+
+This adaptation is distributed with PNGCrushCS under LGPL-3.0-or-later, without warranty. See the repository license.

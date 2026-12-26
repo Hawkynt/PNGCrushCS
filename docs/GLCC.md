@@ -46,6 +46,9 @@ Without the media files, packets are refused by name.
 ## Remaining work
 
 - No real GLCC capture (AVI plus its `.glm` media files) has been found, and
-  the decoder has not been verified against the vendor decoder.
+  the decoder has not been verified against the vendor decoder: the driver needs
+  registry values (directory-file path, VfW decoder path) that the approved
+  oracle setup does not allow to be set. `Codecs/Glcc/SPEC.md` lists them and
+  the digest a vendor run would have to reproduce.
 - The DirectShow inner-decoder path (`Decoder = 0`) and the audio companion
   (WAVE tag 0xC0CC) are not covered.

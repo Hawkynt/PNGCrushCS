@@ -370,11 +370,33 @@ public static class FormatRegistry {
     }
     if (candidates == null) {
       var byMagic = DetectFromStream(fs);
-      return byMagic != ImageFormat.Unknown ? byMagic : DetectFromExtension(file.Extension);
+      return byMagic != ImageFormat.Unknown ? _Refine(byMagic, fs) : DetectFromExtension(file.Extension);
     }
 
     var byContent = SharedExtensionDetection.Detect(fs, candidates, 64, _MagicMatch, ImageFormat.Unknown);
-    return byContent != ImageFormat.Unknown ? byContent : DetectFromExtension(extension);
+    return byContent != ImageFormat.Unknown ? _Refine(byContent, fs) : DetectFromExtension(extension);
+  }
+
+  /// <summary>
+  /// Formats that share another format's magic and are told apart only by structures past the 64-byte prefix: a
+  /// camera raw built on TIFF is known by its directories. Where the prefix names the first format, the window is
+  /// consulted as reading the whole file would be, and only the second format may come out of it.
+  /// </summary>
+  private static readonly (ImageFormat Magic, int Window, ImageFormat Refined)[] _prefixRefinements = [
+    (ImageFormat.Tiff, 1 << 20, ImageFormat.CameraRaw),
+  ];
+
+  private static ImageFormat _Refine(ImageFormat detected, Stream stream) {
+    foreach (var (magic, window, refined) in _prefixRefinements) {
+      if (detected != magic || !stream.CanSeek)
+        continue;
+      stream.Position = 0;
+      var prefix = new byte[(int)Math.Min(stream.Length, window)];
+      stream.ReadExactly(prefix);
+      return DetectFromBytes(prefix) == refined ? refined : detected;
+    }
+
+    return detected;
   }
 
   /// <summary>The registered extension a file name ends in, a compound one such as <c>.nii.gz</c> included.</summary>

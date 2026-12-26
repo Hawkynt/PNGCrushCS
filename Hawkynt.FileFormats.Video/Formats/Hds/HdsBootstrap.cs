@@ -292,12 +292,20 @@ public sealed class HdsBootstrap {
     throw new InvalidDataException("Missing HDS segment run.");
   }
 
-  internal static byte[] Write(IReadOnlyList<HdsFragment> fragments) => Build(output => WriteBox(output, "abst", body => {
+  internal static byte[] Write(IReadOnlyList<HdsFragment> fragments)
+    => Write(fragments, (uint)fragments.Count, false, checked(fragments[^1].Timestamp + fragments[^1].Duration), (uint)fragments.Count);
+
+  /// <summary>
+  /// A one-segment named-access bootstrap listing <paramref name="fragments"/>: version, live flag
+  /// (0x20), CurrentMediaTime and the asrt's fragments per segment as given (FFmpeg's HDS muxer writes
+  /// 0xFFFFFFFF there while live and the total fragment count once recorded).
+  /// </summary>
+  internal static byte[] Write(IReadOnlyList<HdsFragment> fragments, uint version, bool live, ulong currentMediaTime, uint fragmentsPerSegment) => Build(output => WriteBox(output, "abst", body => {
     WriteUInt32BigEndian(body, 0);
-    WriteUInt32BigEndian(body, (uint)fragments.Count);
-    body.WriteByte(0);
+    WriteUInt32BigEndian(body, version);
+    body.WriteByte(live ? (byte)0x20 : (byte)0);
     WriteUInt32BigEndian(body, 1000);
-    WriteUInt64BigEndian(body, checked(fragments[^1].Timestamp + fragments[^1].Duration));
+    WriteUInt64BigEndian(body, currentMediaTime);
     WriteUInt64BigEndian(body, 0);
     body.Write(new byte[5]); // movie identifier, servers, qualities, DRM and metadata
     body.WriteByte(1);
@@ -306,7 +314,7 @@ public sealed class HdsBootstrap {
       table.WriteByte(0);
       WriteUInt32BigEndian(table, 1);
       WriteUInt32BigEndian(table, 1);
-      WriteUInt32BigEndian(table, (uint)fragments.Count);
+      WriteUInt32BigEndian(table, fragmentsPerSegment);
     });
     body.WriteByte(1);
     WriteBox(body, "afrt", table => {

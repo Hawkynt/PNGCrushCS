@@ -292,6 +292,8 @@ internal static class RawTiffParser {
       return CameraRawManufacturer.Fujifilm;
     if (upper.Contains("SAMSUNG"))
       return CameraRawManufacturer.Samsung;
+    if (upper.Contains("KODAK"))
+      return CameraRawManufacturer.Kodak;
 
     return CameraRawManufacturer.Generic;
   }

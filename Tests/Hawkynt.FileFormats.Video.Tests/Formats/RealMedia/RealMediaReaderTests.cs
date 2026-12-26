@@ -420,6 +420,36 @@ public sealed class RealMediaReaderTests {
     Assert.That(packets[0].Data.ToArray(), Is.EqualTo(new byte[] { 1, 2, 3 }));
   }
 
+  [TestCase(null)]
+  [TestCase(0)]
+  [Category("Unit")]
+  public void ARealMediaHdFile_IsReadAsFFmpegReadsIt(int? dataLength) {
+    // '.RMP' instead of '.RMF', and a version 2 data chunk with twelve more bytes before its packets.
+    var file = RealMediaTestContainer.ToRealMediaHd(RealMediaTestContainer.Build(
+      [RealMediaTestContainer.VideoStream(1, "RV60", 64, 48)],
+      [
+        new(1, 0, RealMediaTestContainer.WholeFrame([1, 2, 3]), IsKeyFrame: true),
+        new(1, 40, RealMediaTestContainer.WholeFrame([4, 5, 6])),
+      ],
+      dataLength: dataLength));
+
+    Assert.That(RealMediaContainer.MatchesSignature(file), Is.True);
+    var format = VideoFormatRegistry.Detect(file, ".rmhd");
+    Assert.That(format, Is.Not.EqualTo(VideoFormat.Unknown));
+    Assert.That(VideoFormatRegistry.Detect(file, ".rm"), Is.EqualTo(format));
+    var packets = RealMediaContainer.ReadPackets(RealMediaReader.FromBytes(file)).ToArray();
+    Assert.That(packets.Select(static p => p.Data.ToArray()), Is.EqualTo(new[] { new byte[] { 1, 2, 3 }, [4, 5, 6] }));
+    Assert.That(packets[0].IsKeyFrame, Is.True);
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void TheRealMediaHdSignature_IsNotTakenForAnythingElse() {
+    Assert.That(RealMediaContainer.MatchesSignature(".RMQ"u8), Is.Null);
+    Assert.That(RealMediaContainer.MatchesSignature(".RM"u8), Is.Null);
+    Assert.That(RealMediaContainer.MatchesSignature(".RMP"u8), Is.True);
+  }
+
   // ------------------------------------------------------------------------------------------
   // Damaged files
   // ------------------------------------------------------------------------------------------
@@ -515,8 +545,7 @@ public sealed class RealMediaReaderTests {
   // Demux without decode
   // ------------------------------------------------------------------------------------------
 
-  [TestCase("RV30")]
-  [TestCase("RV40")]
+  [TestCase("RVXX")]
   [Category("Unit")]
   public void ACodecNothingHereDecodes_StillDemuxes(string code) {
     // The refusal is the codec's and not the container's. A file nothing here decodes still comes

@@ -42,6 +42,10 @@ public static class FitsReader {
     var bitpix = FitsHeaderParser.GetBitpix(keywords);
     var naxis = FitsHeaderParser.GetIntValue(keywords, "NAXIS");
 
+    // An empty primary array is what fpack writes in front of a tile-compressed image.
+    if (naxis == 0 && _FindCompressedImage(data) is { } compressed)
+      return compressed;
+
     var width = 0;
     var height = 0;
     var channels = 1;
@@ -83,6 +87,70 @@ public static class FitsReader {
       Keywords = keywords,
       PixelData = pixelData
     };
+  }
+
+  /// <summary>Decompresses the first tile-compressed image extension, or returns <c>null</c> when there is none.</summary>
+  /// <remarks>
+  /// The walk stops quietly at the first block that does not start an extension, so trailing
+  /// padding or junk after the image does not make an otherwise good file unreadable.
+  /// </remarks>
+  private static FitsFile? _FindCompressedImage(ReadOnlySpan<byte> data) {
+    var offset = 0L;
+    var primary = true;
+    while (offset + 8 <= data.Length) {
+      var start = (int)offset;
+      if (!primary && !data.Slice(start, 8).SequenceEqual("XTENSION"u8))
+        return null;
+
+      // Past the primary HDU only an extension header gets here, so a short one is a cut file.
+      if (data.Length - start < _BLOCK_SIZE)
+        throw new InvalidDataException("FITS extension header is truncated.");
+      var (keywords, headerLength) = FitsHeaderParser.Parse(data[start..].ToArray());
+      if (headerLength > data.Length - start)
+        throw new InvalidDataException("FITS extension header is truncated.");
+
+      var naxis = FitsKeywords.GetLong(keywords, "NAXIS") ?? 0;
+      if (naxis is < 0 or > 999)
+        throw new InvalidDataException($"Invalid FITS NAXIS value {naxis}.");
+      var axes = new long[naxis];
+      long elements = naxis == 0 ? 0 : 1;
+      for (var d = 0; d < naxis; ++d) {
+        axes[d] = FitsKeywords.GetLong(keywords, $"NAXIS{d + 1}") ?? throw new InvalidDataException($"FITS NAXIS{d + 1} is missing.");
+        if (axes[d] < 0)
+          throw new InvalidDataException($"FITS NAXIS{d + 1} cannot be negative.");
+        elements = checked(elements * axes[d]);
+      }
+
+      var bitpix = FitsHeaderParser.GetBitpix(keywords);
+      var pcount = FitsKeywords.GetLong(keywords, "PCOUNT") ?? 0;
+      var gcount = FitsKeywords.GetLong(keywords, "GCOUNT") ?? 1;
+      if (pcount < 0 || gcount < 1)
+        throw new InvalidDataException("FITS PCOUNT/GCOUNT values are invalid.");
+      var dataBytes = checked(FitsFile.BytesPerSample(bitpix) * gcount * (pcount + elements));
+      var dataStart = offset + headerLength;
+      if (dataStart + dataBytes > data.Length)
+        throw new InvalidDataException("FITS HDU payload is truncated.");
+
+      if (FitsTileDecompressor.IsCompressedImage(keywords, primary)) {
+        var payload = data.Slice((int)dataStart, (int)dataBytes).ToArray();
+        var image = FitsTileDecompressor.Decompress(keywords, axes, pcount, payload);
+        var size = image.Axes;
+        return new FitsFile {
+          Width = (int)size[0],
+          Height = size.Length >= 2 ? (int)size[1] : 1,
+          Channels = size.Length == 3 ? (int)size[2] : 1,
+          Bitpix = image.Bitpix,
+          Keywords = image.Keywords,
+          PixelData = image.Data,
+          Compression = image.Compression,
+        };
+      }
+
+      offset = dataStart + (dataBytes + _BLOCK_SIZE - 1) / _BLOCK_SIZE * _BLOCK_SIZE;
+      primary = false;
+    }
+
+    return null;
   }
 
   public static FitsFile FromBytes(byte[] data) {

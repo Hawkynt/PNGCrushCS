@@ -1,0 +1,15 @@
+MSU Screen Capture Lossless Codec (SCLS) decoding and encoding
+
+No code from the vendor is included. Codecs/Scls/SPEC.md was written from static analysis of the
+vendor's VfW driver SCLS.DLL 1.2 and from black-box runs of that driver; the decoder and encoder
+were written from the specification. The model sizes, increments and coder arithmetic it lists
+are taken from the driver exactly. The driver itself is not distributed with PNGCrushCS.
+
+The verification results in Tests/Hawkynt.FileFormats.Video.Tests/Codecs/Scls (digests of the
+driver's output) were produced using MSU software. As the MSU Video Group licence asks
+(http://www.compression.ru/video/license.txt), this use is acknowledged:
+
+  MSU Graphics&Media Lab, Video Group, MSU filters and codecs
+  http://www.compression.ru/video/
+
+Codec page: https://videoprocessing.ai/codecs/screen-capture-lossless-codec.html

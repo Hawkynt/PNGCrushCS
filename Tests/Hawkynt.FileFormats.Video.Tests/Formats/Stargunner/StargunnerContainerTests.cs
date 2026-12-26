@@ -2,8 +2,11 @@ using System;
 using System.Buffers.Binary;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
+using FileFormat.Core;
 using FileFormat.Stargunner;
 using Hawkynt.FileFormats.Video;
+using Hawkynt.FileFormats.Video.Tests;
 
 namespace FileFormat.Stargunner.Tests;
 
@@ -99,6 +102,91 @@ public sealed class StargunnerContainerTests {
       Assert.That(roundTrip[i].PresentationTimestamp, Is.EqualTo(packets[i].PresentationTimestamp));
       Assert.That(roundTrip[i].Duration, Is.EqualTo(packets[i].Duration));
     }
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenFlicPackets_WhenMuxedAsStargunner_ThenPicturesAndTimingMatch() {
+    var flic = _Flic();
+    var streams = VideoFormatRegistry.ReadStreams(flic);
+    var packets = VideoFormatRegistry.ReadPackets(flic).ToArray();
+
+    var packed = VideoFormatRegistry.Mux(VideoFormat.Stargunner, streams, packets);
+
+    Assert.That(VideoFormatRegistry.Detect(packed), Is.EqualTo(VideoFormat.Stargunner));
+    Assert.That(packed.Length, Is.LessThan(flic.Length));
+    var roundTrip = VideoFormatRegistry.ReadPackets(packed).ToArray();
+    Assert.That(roundTrip.Select(p => p.Duration), Is.EqualTo(packets.Select(p => p.Duration)));
+    Assert.That(VideoFormatRegistry.DecodeFrames(packed).Select(f => f.Image.PixelData),
+      Is.EqualTo(VideoFormatRegistry.DecodeFrames(flic).Select(f => f.Image.PixelData)));
+  }
+
+  [TestCase(0)]
+  [TestCase(8)]
+  [TestCase(15)]
+  [TestCase(16)]
+  [Category("Unit")]
+  public void GivenExistingFlc_WhenPacked_ThenEveryInnerByteSurvives(int storedDepth) {
+    var flic = _Flic();
+    Array.Resize(ref flic, 8195);
+    BinaryPrimitives.WriteUInt32LittleEndian(flic, (uint)flic.Length);
+    BinaryPrimitives.WriteUInt16LittleEndian(flic.AsSpan(12), (ushort)storedDepth);
+    for (var i = 172; i < 4096; ++i)
+      flic[i] = (byte)(i / 4 % 128 + (i < 2048 ? 0 : 128));
+    for (var i = 4096; i < 8192; ++i)
+      flic[i] = (byte)i;
+    flic[^1] = 123;
+
+    var packed = StargunnerWriter.PackFlic(flic);
+
+    Assert.That(packed.Length, Is.LessThan(flic.Length));
+    Assert.That(StargunnerContainer.FromBytes(packed).FlicData.ToArray(), Is.EqualTo(flic));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenRgb555FlicPackets_WhenMuxed_ThenAutodeskDepthAndColorsArePreserved() {
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("FLIC"),
+      Width = 2, Height = 2, BitsPerPixel = 15, FrameRate = new(25, 1),
+    };
+    byte[] copy = [14, 0, 0, 0, 16, 0, 0, 124, 224, 3, 31, 0, 255, 127];
+
+    var packed = VideoFormatRegistry.Mux(VideoFormat.Stargunner, [stream], [new(0, copy)]);
+
+    var inner = StargunnerContainer.FromBytes(packed).FlicData.Span;
+    Assert.That(BinaryPrimitives.ReadUInt16LittleEndian(inner[4..]), Is.EqualTo(0xAF12));
+    Assert.That(BinaryPrimitives.ReadUInt16LittleEndian(inner[12..]), Is.EqualTo(16));
+    Assert.That(VideoFormatRegistry.DecodeFrames(packed).Single().Image.ToRgb24(),
+      Is.EqualTo(new byte[] { 255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255 }));
+  }
+
+  [Test]
+  [Category("Conformance")]
+  public void FreshStargunnerFileDecodesWithNaGameTool() => VerifyWithNaGameTool();
+
+  internal static void VerifyWithNaGameTool() {
+    var flic = _Flic();
+    var streams = VideoFormatRegistry.ReadStreams(flic);
+    var packed = VideoFormatRegistry.Mux(VideoFormat.Stargunner, streams, VideoFormatRegistry.ReadPackets(flic));
+    var expected = VideoFormatRegistry.DecodeFrames(flic).SelectMany(f => f.Image.ToRgb24()).ToArray();
+
+    Assert.That(NaGameToolOracle.DecodePictures(packed, ".flc", "sg_flc", 2, 2, 2), Is.EqualTo(expected));
+  }
+
+  [TestCase(299, 1799, "0D4A4E1E1084DC42D3ACB474617118EF0DACEABE3028A402DDB109A267441C35")]
+  [TestCase(300, 300, "A936C53F66231977A1CD48499579C7956D55A911A63F3E2AA442768A4CAFCDEF")]
+  [TestCase(301, 400, "3284BC3B0930892A3BED8A642A43FE730DA8F14E7294E43789055ACF8C0AA99B")]
+  [TestCase(302, 300, "C04CDCFD88799E45962E4771FBA5319DB5ECBAB4DE5196DD8F20EA947945F292")]
+  [Category("Conformance")]
+  public void OriginalFreewareEnvelopeMatchesCamoto(int entry, int frames, string digest) {
+    var directory = Environment.GetEnvironmentVariable("STARGUNNER_PGBP_SAMPLES");
+    if (string.IsNullOrEmpty(directory))
+      Assert.Inconclusive("Set STARGUNNER_PGBP_SAMPLES to a directory with the original DLT entries as {index}.pgbp.flc.");
+
+    var original = StargunnerContainer.FromFile(new(Path.Combine(directory!, $"{entry}.pgbp.flc")));
+    Assert.That(StargunnerContainer.Streams(original).Single().DeclaredFrameCount, Is.EqualTo(frames));
+    Assert.That(Convert.ToHexString(SHA256.HashData(original.FlicData.Span)), Is.EqualTo(digest));
   }
 
   [Test]

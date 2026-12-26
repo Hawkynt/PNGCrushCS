@@ -21,6 +21,9 @@ public sealed class StargunnerContainer : IVideoContainerReader<StargunnerContai
 
   private StargunnerContainer(FliContainer flic) => this._flic = flic;
 
+  /// <summary>Returns the original Autodesk file bytes after expansion.</summary>
+  public ReadOnlyMemory<byte> FlicData => this._flic.Data;
+
   /// <summary>The original game uses the FLC extension for animations.</summary>
   public static string PrimaryExtension => ".flc";
 

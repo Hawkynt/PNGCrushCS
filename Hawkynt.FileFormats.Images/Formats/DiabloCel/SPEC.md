@@ -6,8 +6,8 @@ frame. The formats `DiabloCel` and `DiabloCl2` share the code in this folder.
 
 ## Provenance
 
-Rung 1 (specification, public domain): savagesteel's `d1-file-formats` write-ups `PC-Mac/CEL.md`
-and `CL2.md` (Unlicense). The C# was written from them; no code was converted.
+Rung 1 (specification, public domain): savagesteel's `d1-file-formats` write-ups `PC-Mac/CEL.md`,
+`CL2.md` and `MIN-TIL.md` (Unlicense). The C# was written from them; no code was converted.
 
 Oracle: DevilutionX's `devilutionx-graphics-tools` (`cel2clx`, `cl22clx`, `clx2png`; Unlicense,
 commit 6b83a2b), built locally. Their output for the hand-built test files is embedded in the tests.
@@ -50,9 +50,20 @@ writes have the same limit; frames of more than 32 lines always come back at the
 
 ## Level tiles
 
-The level CELs (`town.cel`, `l1.cel`...) hold 32x32 tiles whose encoding the level's MIN file names.
-Here a file without frame headers whose frames are not all CEL runs is taken as a tile file, and a
-frame's encoding is told from its size and zero padding:
+The level CELs (`town.cel`, `l1.cel`...) hold 32x32 frames without frame headers, whose encoding
+the level's MIN file names. Read by path, the `.min` and `.til` of the CEL's name beside it are
+used (`l1.cel` with `l1.min` and `l1.til`).
+
+- MIN: sub-tiles of 10 (dungeon, catacombs, caves, Hellfire's nest and crypt; 64x160 pixels) or 16
+  (town, hell; 64x256) little-endian words, from the top left frame to the bottom right, two a row.
+  A word's top four bits are the frame's type (0–5), its low twelve bits the frame number plus one,
+  0 for a transparent square. The size is the one that divides the file and names only frames the
+  CEL has and types 0–5; when both do, 16 for a file named `...town` or `...l4`, else 10.
+- TIL: tiles of four words, each a sub-tile number, drawn at (32, 0), (64, 16), (0, 16) and
+  (32, 32) of a 128-pixel-wide tile (192 or 288 high), later ones over earlier ones.
+- The pictures are the frames, then every sub-tile, then every tile.
+- A frame's type is the one the first sub-tile naming it gives, when the frame has that type's size;
+  otherwise, and without a MIN file, it is told from its size and zero padding:
 
 - 0x400 bytes: type 0, 32x32 indices.
 - 0x220 bytes: types 2/3, floor triangles; lines (bottom up) of 2, 4 ... 32, then 30 ... 2, 0
@@ -60,6 +71,9 @@ frame's encoding is told from its size and zero padding:
   bytes, before the pixels for type 2 and after them for type 3.
 - 0x320 bytes: types 4/5, wall bottoms: the same lower half, then 16 full lines.
 - Anything else: type 1, CEL runs 32 wide.
+
+Without a MIN file a file without frame headers whose frames are not all CEL runs is taken as a tile
+file.
 
 ## Palette
 
@@ -73,7 +87,12 @@ Writing from a picture quantises to 256 colours and writes the palette beside th
 Every frame with its five-word header, each line encoded on its own (so each 32-line block starts
 a command), groups as read. CEL: runs of up to 127 indices or 128 clear pixels. CL2: fills for
 three or more equal indices, literals up to 65, clear runs up to 127 that end at the line end.
-Level tile frames are written as type 1.
+
+A level tile CEL (one table, all frames level frames) is written as the games store it: no frame
+headers, each frame in its type when its drawn pixels have that type's shape, else as type 1,
+zero-padded to four bytes as the games' files are (a zero byte is an empty opaque run). Its
+`.min` (each reference's type set to the type its frame was written in) and `.til` are written
+beside it.
 
 ## Detection
 
@@ -87,6 +106,11 @@ width, more than 2^26 pixels in all.
 
 ## Unverified
 
-- Tile types are guessed from size and padding, not from a MIN file; a type-1 frame of exactly a
-  tile size with zero padding would be misread. No such frame is in the shareware data.
+- Without its MIN file a level CEL's tile types are guessed from size and padding; a type-1 frame of
+  exactly the square size (0x400 bytes) is misread as type 0. The shareware data has such frames:
+  of the 3547 frames of `town.cel` and the 1119 of `l1.cel`, all named by their MIN files with one
+  type each, the guess agrees with the MIN for all but 3 and 5 type-1 frames of 0x400 bytes; read
+  with their MIN files these decode as CEL runs.
+- The sub-tile and tile drawing follows `MIN-TIL.md`; no tool here draws them to compare against.
+  The shareware town and dungeon sub-tiles and tiles were checked by looking at them.
 - Width inference has no ground truth beyond the tools accepting it.

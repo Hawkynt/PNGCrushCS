@@ -35,6 +35,11 @@ public sealed partial class Mp4Writer {
     /// <summary>Lays out the timing of every packet up front, as the classic writer does when it finishes.</summary>
     internal FragmentBuilder(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata, IReadOnlyList<CodedPacket> packets) {
       this._layout = new(streams, metadata);
+      foreach (var stream in streams)
+        if (_IsApv(stream))
+          throw new NotSupportedException(
+            $"Track {stream.Index} is APV, whose samples carry an au_size the fragmented writer does not add; write it with the classic MP4 writer.");
+
       this._packets = packets;
       this._samples = new SampleState[packets.Count];
 

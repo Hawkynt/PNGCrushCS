@@ -24,4 +24,8 @@ Given several CFA IFDs or an interleaved multi-shot scan, when a page is selecte
 Given an Ixpress private raw payload and geometry, when decoded, then CFA or linear RGB samples and active crop match that geometry.
 Given corrupted directory, geometry, strip or entropy data, when read, then the reader throws a descriptive exception, not a cropped or zero-padded plausible image.
 
-Real file interoperability must be checked with LibRaw `unprocessed_raw -T` (not dcraw_emu -D) against raw.pixls.us FFF samples and Ixpress files. Constructed tests prove the layout and the arithmetic but do not certify every camera model. 
+## Real files
+
+Two quirks of real files, both matching LibRaw and RawSpeed: the H4D-40 and H6D-100c multi-shot bodies end the lossless scan without an EOI marker (decoding stops once every sample is read; a scan that runs out of bits is still refused), and the Ixpress CF132/CF-22, CFV-16, H3D-39 and H4D-60 3FR files state the uncompressed size as the byte count of their compressed strip, which then runs past the end of the file (the strip is read up to the end of the file).
+
+Verified with `HasselbladFffTests.RealFffCfaCorpus_MatchesLibRaw` (`CAMERA_RAW_CORPUS`) against all 22 FFF and 3FR files on raw.pixls.us: CFV-50, CFV-50c, H4D-40, H4D-50, H5D-40, H5D-50c, H6D-100cMS (one shot), X1D, X1D II, X2D 100C, CFV 100C, CFV II 50C, CF132 (Ixpress), CFV, H3D-39 and H4D-60. Twenty-one match LibRaw `unprocessed_raw -T` sample for sample. The H4D-60 3FR differs from LibRaw by 256 in every sample because LibRaw starts the predictors at 0x8000 plus a Leaf `Rows_data` value from the file's PKTS block; it matches RawSpeed (`rstest -d`), which starts at 0x8000 like this reader. Still unchecked: physical 4- and 16-shot multi-shot captures and Ixpress files with the private 46275 payload (no samples found). 

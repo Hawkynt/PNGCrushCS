@@ -1,0 +1,49 @@
+FFmpeg and libnut NUT reference notice
+======================================
+
+The NUT demuxer (NutContainer) and muxer (NutWriter) in this folder were converted from FFmpeg's NUT
+demuxer and muxer: variable-length number coding, the startcodes and the CRC-32 header checksums, the
+main header with its frame code table and elision headers, stream and info headers, syncpoints with
+their global timestamps and back pointers, the frame header damage and checksum rules, the
+least-significant-bit timestamp coding, the PCM fourcc table and, on the writing side, the
+syncpoint placement and the index written at the end of the file. The decode timestamp reconstruction
+from the stream's decode delay follows libnut's get_dts.
+
+FFmpeg source consulted:
+  libavformat/nut.c
+  libavformat/nut.h
+  libavformat/nutdec.c
+  libavformat/nutenc.c
+  https://github.com/FFmpeg/FFmpeg
+
+Relevant FFmpeg copyright notices include:
+  Copyright (c) 2004-2007 Michael Niedermayer
+  Copyright (c) 2003 Alex Beregszaszi
+
+Those FFmpeg files are licensed under the GNU Lesser General Public License, version 2.1 or later.
+The converted implementation in this package is distributed under this repository's LGPL-3.0-or-later
+license. No FFmpeg binary, native library or NuGet dependency is required at runtime.
+
+The format itself is specified in docs/nut.txt of the NUT repository (https://git.ffmpeg.org/nut.git).
+libnut from the same repository (src/trunk/libnut/demuxer.c, muxer.c) is distributed under the MIT
+license:
+
+  Copyright (c) 2005-2008 Oded Shimon
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+  FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+  DEALINGS IN THE SOFTWARE.

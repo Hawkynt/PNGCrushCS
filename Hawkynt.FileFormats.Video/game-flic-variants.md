@@ -14,11 +14,20 @@ All integral fields in the envelope are little-endian. The first four bytes are 
 
 For resource safety, expanded files above 256 MiB are refused by name. Detection inspects only the first dictionary/token group(s) necessary to obtain the inner header prefix, within the registry's 4096-byte probe window; malformed or non-FLC prefixes do not match. Full expansion validates block boundaries before exposing the existing lazy FLIC packet walk. An outer truncation is rejected during open; a complete envelope containing a truncated FLC reports the existing reader's lazy frame error.
 
-Writing is not exposed as a new video muxer: the issue specifies read-only game playback and ordinary FLC is the conversion target. For tests, an identity dictionary can represent uncompressed bytes using the three controls/entries FF 80 FE followed by a u16 token count and the bytes. This is a legal PGBP envelope, not a new compression algorithm.
+The muxer wraps an Autodesk AF12 file around the supplied FLIC video packets, then compresses that file with PGBP. Its standard palette depth is 8 bits. The FLX dialect stores 16 in the header and uses RGB555 pixels. The standalone pack operation accepts complete AF12 source bytes and preserves their header, prefixes, frame chunks and trailing data through expansion, including the legacy stored depth values 0 and 15. DTA AF44 files require their own container.
+
+For each 4096-byte block the encoder starts with the source bytes as literal tokens. A byte absent from those tokens can name a nonoverlapping pair. A replacement can use literals and earlier pairs, so every dependency expands in order and
+terminates. The encoder bounds pair nesting for readers with a 32-entry reconstruction stack. It
+may split a block into shorter groups when the combined representation saves bytes. A block can use
+the identity dictionary when pair substitution would produce an equal or larger payload. In wire
+order an identity dictionary uses FF 80 FE followed by a u16 token count and the literal bytes.
 
 ### Observable behaviour
 
 - Given a packed FLC with two frames, when opened through the video reader, then streams, frame payloads, timestamps and decoded images equal those of the unpacked file.
+- Given ordinary FLIC packets, when muxed as Stargunner, then PGBP expansion yields an AF12 file with matching picture data and timing.
+- Given an AF12 source with metadata or multiple 4096-byte blocks, when packed and expanded, then every source byte is recovered.
+- Given repeated data with available pair symbols, when packed, then the payload uses fewer bytes than an identity dictionary.
 - Given a dictionary with a substituted pair, when expanded, then its two symbols appear in order; dictionaries reset between groups and blocks.
 - Given PGBP containing a non-FLC resource, when probed, then the video format is not claimed.
 - Given a malformed envelope (short block, cyclic pair, excess output or trailing bytes), when opened, then InvalidDataException is raised without uncontrolled allocation or recursion.
@@ -60,4 +69,12 @@ Do not register signatures alone for these variants. The Origin Flic Codec wiki 
 - [NihAV game tool](https://nihav.org/game_tool.html) and [FLIC variants investigation](https://codecs.multimedia.cx/2025/12/na_game_tool-more-flicy-formats/), GPL-3.0 implementation, behavioural reference only.
 - [Origin IFF investigation](https://codecs.multimedia.cx/2025/02/na_game_tool-penultimate-letter/).
 - [FLIC format](https://compuphase.com/flic.htm), inner format.
-- Constructed fixtures are not real game samples or captured oracle output. External comparison with Camoto and na_game_tool and viewer playback remain unverified.
+- The [2005 freeware release](https://www.dosgamesarchive.com/file/stargunner/stargunnerfreeware)
+  contains four PGBP cutscenes at zero-based DLT entry indices 299 through 302. Their 2,799 declared
+  frames use 320×200 or 320×240 palettised pictures. Managed expansion matched Camoto
+  commit `46a612c` byte for byte, and Camoto recovered the identical AF12 files after repacking.
+  The conformance test takes the packed entries as `{index}.pgbp.flc` in
+  `STARGUNNER_PGBP_SAMPLES` and checks Camoto's expanded byte digests.
+- NihAV Game Tool 0.6.0 decoded both pictures in a freshly muxed indexed animation. Camoto expanded
+  a newly authored RGB555 file and FFmpeg recovered its four RGB555 words exactly.
+- The other FLIC wrappers still require real samples or independent comparison.

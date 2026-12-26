@@ -367,7 +367,7 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
       var locations = new List<_FragmentLocation>(table.Fragments.Count);
       var ranges = new Dictionary<(uint Segment, uint Fragment), List<_MediaRange>>();
       var global = new List<_GlobalAccess>();
-      var segments = new Dictionary<uint, (byte[] Bytes, List<(int Offset, int Length)> Fragments)?>();
+      var segments = new Dictionary<uint, _Segment?>();
       var ordinals = _SegmentOrdinals(table.Fragments);
       var loaded = 0;
       foreach (var fragment in wanted) {
@@ -383,15 +383,31 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
           bytes = ManifestResources.Fetch(named);
         else {
           // A packager writes whole segments (<name>Seg<N>.f4f, Adobe FLV 10.1 Annex C.2) that a
-          // server cuts into named fragments with its .f4x index. Locally a box scan of the segment
-          // finds the same fragments in order, so the index is not needed.
+          // server cuts into named fragments with the segment's index, <name>Seg<N>.f4x (HDS 3.0
+          // Annex B.4: one afra box of global entries, each giving a fragment's afra offset in the
+          // segment). The index is used when it is there; otherwise a box scan of the segment finds
+          // the same fragments in order.
           if (!segments.TryGetValue(fragment.Segment, out var segment)) {
             var segmentUri = new Uri(mediaPath + FormattableString.Invariant($"Seg{fragment.Segment}.f4f") + uri.Query).AbsoluteUri;
-            segment = _Exists(segmentUri) ? _ReadSegment(ManifestResources.Fetch(segmentUri)) : null;
+            var indexUri = new Uri(mediaPath + FormattableString.Invariant($"Seg{fragment.Segment}.f4x") + uri.Query).AbsoluteUri;
+            if (_Exists(segmentUri)) {
+              var segmentBytes = ManifestResources.Fetch(segmentUri);
+              segment = _Exists(indexUri) ? _ReadSegmentIndex(ManifestResources.Fetch(indexUri), segmentBytes, fragment.Segment) : _ReadSegment(segmentBytes);
+            } else
+              segment = null;
             segments.Add(fragment.Segment, segment);
           }
-          var ordinal = ordinals[(fragment.Segment, fragment.Number)];
-          if (segment is not { } found || ordinal >= found.Fragments.Count) {
+          (int Offset, int Length) place = default;
+          var located = false;
+          if (segment is { } found) {
+            if (found.Index != null)
+              located = found.Index.TryGetValue(fragment.Number, out place);
+            else if (ordinals[(fragment.Segment, fragment.Number)] is var ordinal && ordinal < found.Fragments.Count) {
+              place = found.Fragments[ordinal];
+              located = true;
+            }
+          }
+          if (!located) {
             if (context.Live is { } missing) {
               // The live window moved on between reading the bootstrap and fetching the fragment.
               missing._Missed(prefix, fragment);
@@ -399,8 +415,7 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
             }
             throw new FileNotFoundException($"HDS fragment Seg{fragment.Segment}-Frag{fragment.Number} is neither a named resource nor in a segment file.", Uri.UnescapeDataString(new Uri(named).AbsolutePath));
           }
-          var (offset, length) = found.Fragments[ordinal];
-          bytes = found.Bytes.AsSpan(offset, length).ToArray();
+          bytes = segment!.Value.Bytes.AsSpan(place.Offset, place.Length).ToArray();
         }
         // FLV's scanner starts at the preceding PreviousTagSize, not at the tag header.
         locations.Add(new((double)fragment.Timestamp / table.TimeScale, checked((int)output.Position - 4)));
@@ -452,7 +467,7 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
   /// separates fragments from the segment-level <c>mdat</c>; without one, every <c>mdat</c> closes a
   /// fragment, as in a concatenation of FFmpeg's mdat-only fragments.
   /// </remarks>
-  internal static (byte[] Bytes, List<(int Offset, int Length)> Fragments) _ReadSegment(byte[] data) {
+  internal static _Segment _ReadSegment(byte[] data) {
     var boxes = new List<(string Type, int Offset, int End)>();
     var cursor = new HdsCursor(data);
     while (cursor.Remaining != 0) {
@@ -490,7 +505,56 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
     }
     if (fragments.Count == 0)
       throw new InvalidDataException("HDS segment file contains no fragments.");
-    return (data, fragments);
+    return new(data, fragments, null);
+  }
+
+  /// <summary>A segment file and where its fragments are: in order from a box scan, or by number from its index.</summary>
+  internal readonly record struct _Segment(byte[] Bytes, List<(int Offset, int Length)> Fragments, Dictionary<uint, (int Offset, int Length)>? Index);
+
+  /// <summary>
+  /// Locates the fragments of segment <paramref name="number"/> through its F4X index (HDS 3.0 Annex
+  /// B.4): a single <c>afra</c> box whose global entries give, per random-access point, the segment,
+  /// the fragment and the offset of that fragment's <c>afra</c> box in the segment.
+  /// </summary>
+  /// <remarks>
+  /// Every entry naming another segment is ignored. Each offset must address an <c>afra</c> box inside
+  /// the segment, and a fragment's entries must agree on one offset; a fragment then runs to the next
+  /// fragment's offset or to the end of the segment.
+  /// </remarks>
+  internal static _Segment _ReadSegmentIndex(byte[] index, byte[] data, uint number) {
+    var cursor = new HdsCursor(index);
+    var box = cursor.Box();
+    if (box.Type != "afra" || cursor.Remaining != 0)
+      throw new InvalidDataException("An HDS segment index (.f4x) must be a single afra box.");
+    var entries = new List<_GlobalAccess>();
+    _ReadAfra(box.Data, 0, 0, null, entries);
+
+    var starts = new Dictionary<uint, int>();
+    foreach (var entry in entries) {
+      if (entry.Segment != number)
+        continue;
+      if (data.Length < 8 || entry.AfraOffset > (ulong)(data.Length - 8))
+        throw new InvalidDataException($"HDS segment index points fragment {entry.Fragment} past the end of segment {number}.");
+      var offset = (int)entry.AfraOffset;
+      if (!data.AsSpan(offset + 4, 4).SequenceEqual("afra"u8))
+        throw new InvalidDataException($"HDS segment index points fragment {entry.Fragment} at a box that is not afra.");
+      if (starts.TryGetValue(entry.Fragment, out var known) && known != offset)
+        throw new InvalidDataException($"HDS segment index gives fragment {entry.Fragment} two different offsets.");
+      starts[entry.Fragment] = offset;
+    }
+    if (starts.Count == 0)
+      throw new InvalidDataException($"HDS segment index lists no fragment of segment {number}.");
+
+    var ordered = starts.Values.Distinct().Order().ToArray();
+    if (ordered.Length != starts.Count)
+      throw new InvalidDataException("HDS segment index gives two fragments the same offset.");
+    var located = new Dictionary<uint, (int, int)>(starts.Count);
+    foreach (var (fragment, offset) in starts) {
+      var next = Array.BinarySearch(ordered, offset) + 1;
+      var end = next < ordered.Length ? ordered[next] : data.Length;
+      located.Add(fragment, (offset, end - offset));
+    }
+    return new(data, [], located);
   }
 
   private static _Rendition _OpenProgressive(byte[] bytes, XElement root, XNamespace ns) {

@@ -252,6 +252,171 @@ public sealed class HdsProfileLiveDrmTests {
     }
   }
 
+  /// <summary>
+  /// HDS 3.0 Annex B.4: a segment's .f4x is one afra box of global entries giving each fragment's
+  /// afra offset. Built here from the spec, with the segment's fragments stored out of bootstrap
+  /// order so that only the index can place them; a broken index is refused.
+  /// </summary>
+  [Test]
+  [Category("Unit")]
+  public void Manifest_SegmentIndexLocatesFragmentsInTheSegmentFile() {
+    var folder = Directory.CreateTempSubdirectory("hds-f4x");
+    try {
+      var (manifest, packets) = _WriteThreeFragments(folder, HdsFragmentLayout.Complete);
+      var named = Enumerable.Range(1, 3).Select(n => folder.GetFiles($"*Seg1-Frag{n}").Single()).ToArray();
+      var prefix = named[0].Name[..named[0].Name.IndexOf("Seg1-", StringComparison.Ordinal)];
+      var header = Convert.FromHexString("00000014667479706634762000000001663476200000001c6d6f6f760000001466726565000000000000000000000000");
+      var order = new[] { 2, 0, 1 };
+      var offsets = new long[3];
+      byte[] segment;
+      using (var output = new MemoryStream()) {
+        output.Write(header);
+        foreach (var i in order) {
+          offsets[i] = output.Position;
+          output.Write(File.ReadAllBytes(named[i].FullName));
+        }
+        segment = output.ToArray();
+      }
+      File.WriteAllBytes(Path.Combine(folder.FullName, prefix + "Seg1.f4f"), segment);
+      foreach (var file in named)
+        file.Delete();
+
+      // afra: version/flags, GlobalEntries (0x20) with short IDs and offsets, timescale 1000, no local
+      // entries, then (time, segment, fragment, afra offset, offset from afra) per fragment.
+      byte[] Index(long[] at) {
+        using var body = new MemoryStream();
+        body.Write(new byte[] { 0, 0, 0, 0, 0x20, 0, 0, 0x03, 0xE8, 0, 0, 0, 0 });
+        body.Write(new byte[] { 0, 0, 0, 3 });
+        uint[] times = [0, 11000, 22000];
+        for (var i = 0; i < 3; ++i) {
+          var entry = new byte[20];
+          BinaryPrimitives.WriteUInt64BigEndian(entry, times[i]);
+          BinaryPrimitives.WriteUInt16BigEndian(entry.AsSpan(8), 1);
+          BinaryPrimitives.WriteUInt16BigEndian(entry.AsSpan(10), (ushort)(i + 1));
+          BinaryPrimitives.WriteUInt32BigEndian(entry.AsSpan(12), (uint)at[i]);
+          body.Write(entry);
+        }
+        return _Box("afra", body.ToArray());
+      }
+      var index = Path.Combine(folder.FullName, prefix + "Seg1.f4x");
+      File.WriteAllBytes(index, Index(offsets));
+      var actual = HdsContainer.ReadPackets(HdsContainer.FromFile(manifest)).Select(p => (p.Data.Span[0], p.DecodeTimestamp)).ToArray();
+      Assert.That(actual, Is.EqualTo(packets.Select(p => (p.Data.Span[0], p.DecodeTimestamp))));
+
+      File.WriteAllBytes(index, Index([offsets[0], offsets[1] + 8, offsets[2]]));
+      Assert.Throws<InvalidDataException>(() => HdsContainer.Streams(HdsContainer.FromFile(manifest)), "an offset that is not an afra box");
+      File.WriteAllBytes(index, Index([offsets[0], offsets[1], segment.Length + 100L]));
+      Assert.Throws<InvalidDataException>(() => HdsContainer.Streams(HdsContainer.FromFile(manifest)), "an offset past the segment");
+      File.WriteAllBytes(index, [.. Index(offsets), .. _Box("free", [])]);
+      Assert.Throws<InvalidDataException>(() => HdsContainer.Streams(HdsContainer.FromFile(manifest)), "more than one box");
+    } finally {
+      folder.Delete(recursive: true);
+    }
+  }
+
+  /// <summary>
+  /// A window of 2 with 1 extra file over six 10 s fragments: as FFmpeg's muxer leaves it, the
+  /// fragments before the extra one are gone, the bootstrap lists the last two and counts all six.
+  /// </summary>
+  [TestCase(false)]
+  [TestCase(true)]
+  [Category("Unit")]
+  public void Writer_WindowListsTheLastFragmentsAndKeepsTheExtraFiles(bool live) {
+    var folder = Directory.CreateTempSubdirectory("hds-window");
+    try {
+      var stream = new MediaStreamInfo {
+        Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("FLV1"),
+        Width = 64, Height = 48, TimeBase = new Rational(1, 1000), FrameRate = new Rational(1, 1),
+      };
+      var packets = Enumerable.Range(0, 12).Select(i => new CodedPacket(0, new[] { (byte)i }, i * 5000L, i * 5000L, IsKeyFrame: i % 2 == 0)).ToArray();
+      var writer = HdsWriter.Create([stream], VideoMetadata.Empty, new HdsWriterOptions { WindowSize = 2, ExtraWindowSize = 1, Live = live });
+      foreach (var packet in packets)
+        writer.WritePacket(packet);
+      var manifest = new FileInfo(Path.Combine(folder.FullName, "clip.f4m"));
+      VideoIO.WriteFiles(manifest, writer.FinishFiles(manifest.Name));
+
+      Assert.That(folder.GetFiles("*Seg1-Frag*").Select(f => f.Name).Order(), Is.EqualTo(new[] { "clip-stream0Seg1-Frag4", "clip-stream0Seg1-Frag5", "clip-stream0Seg1-Frag6" }));
+      var text = File.ReadAllText(manifest.FullName);
+      var abst = Convert.FromBase64String(System.Xml.Linq.XDocument.Parse(text).Descendants().Single(e => e.Name.LocalName == "bootstrapInfo").Value);
+      var asrt = abst.AsSpan().IndexOf("asrt"u8);
+      var afrt = abst.AsSpan().IndexOf("afrt"u8);
+      Assert.Multiple(() => {
+        Assert.That(text, Does.Contain(live ? "<streamType>live</streamType>" : "<streamType>recorded</streamType>"));
+        Assert.That(text.Contains("<duration>"), Is.EqualTo(!live));
+        Assert.That(BinaryPrimitives.ReadUInt32BigEndian(abst.AsSpan(12)), Is.EqualTo(6), "BootstrapinfoVersion counts every fragment");
+        Assert.That(abst[16], Is.EqualTo(live ? 0x20 : 0));
+        Assert.That(BinaryPrimitives.ReadUInt64BigEndian(abst.AsSpan(21)), Is.EqualTo(live ? 50000 : 60000), "CurrentMediaTime");
+        Assert.That(BinaryPrimitives.ReadUInt32BigEndian(abst.AsSpan(asrt + 17)), Is.EqualTo(live ? uint.MaxValue : 6), "fragments per segment");
+        Assert.That(BinaryPrimitives.ReadUInt32BigEndian(abst.AsSpan(afrt + 13)), Is.EqualTo(2), "listed fragments");
+        Assert.That(BinaryPrimitives.ReadUInt32BigEndian(abst.AsSpan(afrt + 17)), Is.EqualTo(5), "first listed fragment");
+      });
+      var read = HdsContainer.ReadPackets(HdsContainer.FromFile(manifest)).Select(p => p.Data.Span[0]).ToArray();
+      Assert.That(read, Is.EqualTo(new byte[] { 8, 9, 10, 11 }));
+    } finally {
+      folder.Delete(recursive: true);
+    }
+  }
+
+  /// <summary>
+  /// FFmpeg's HDS muxer with <c>-window_size 3 -extra_window_size 2</c> and this writer with the same
+  /// window keep the same fragment files, list the same fragments in their bootstraps (number, start,
+  /// duration; the last duration differs by design, see SPEC.md) and read back to the same packets.
+  /// </summary>
+  [Test]
+  [Category("Oracle")]
+  public void Oracle_FfmpegWindowMatchesTheWritersWindow() {
+    FFmpegOracle.RequireAvailable();
+    var folder = Directory.CreateTempSubdirectory("hds-window-oracle");
+    try {
+      var source = Path.Combine(folder.FullName, "source.flv");
+      var output = Path.Combine(folder.FullName, "hds");
+      _Ffmpeg($"-f lavfi -i testsrc2=size=64x48:rate=5 -t 61 -an -c:v flv -b:v 100k -g 25 -f flv \"{source}\"");
+      if (!_TryFfmpeg($"-i \"{source}\" -c copy -f hds -window_size 3 -extra_window_size 2 \"{output}\""))
+        Assert.Inconclusive("This FFmpeg build has no HDS muxer.");
+
+      var flv = FlvContainer.FromFile(new FileInfo(source));
+      var writer = HdsWriter.Create(FlvContainer.Streams(flv), FlvContainer.Metadata(flv), new HdsWriterOptions { WindowSize = 3, ExtraWindowSize = 2 });
+      foreach (var packet in FlvContainer.ReadPackets(flv))
+        writer.WritePacket(packet);
+      var ours = new FileInfo(Path.Combine(folder.FullName, "ours", "clip.f4m"));
+      Directory.CreateDirectory(ours.DirectoryName!);
+      VideoIO.WriteFiles(ours, writer.FinishFiles(ours.Name));
+
+      static string[] Fragments(string directory, string prefix) => Directory.GetFiles(directory, prefix + "Seg1-Frag*")
+        .Select(f => Path.GetFileName(f)[prefix.Length..]).Order(StringComparer.Ordinal).ToArray();
+      Assert.That(Fragments(ours.DirectoryName!, "clip-stream0"), Is.EqualTo(Fragments(output, "stream0")));
+
+      static (uint Version, uint PerSegment, (uint, ulong, uint)[] Entries) Bootstrap(byte[] abst) {
+        var asrt = abst.AsSpan().IndexOf("asrt"u8);
+        var afrt = abst.AsSpan().IndexOf("afrt"u8);
+        var count = (int)BinaryPrimitives.ReadUInt32BigEndian(abst.AsSpan(afrt + 13));
+        var entries = new (uint, ulong, uint)[count];
+        for (var i = 0; i < count; ++i) {
+          var at = afrt + 17 + i * 16;
+          entries[i] = (BinaryPrimitives.ReadUInt32BigEndian(abst.AsSpan(at)), BinaryPrimitives.ReadUInt64BigEndian(abst.AsSpan(at + 4)),
+            BinaryPrimitives.ReadUInt32BigEndian(abst.AsSpan(at + 12)));
+        }
+        return (BinaryPrimitives.ReadUInt32BigEndian(abst.AsSpan(12)), BinaryPrimitives.ReadUInt32BigEndian(abst.AsSpan(asrt + 17)), entries);
+      }
+      var theirs = Bootstrap(File.ReadAllBytes(Path.Combine(output, "stream0.abst")));
+      var mine = Bootstrap(Convert.FromBase64String(System.Xml.Linq.XDocument.Load(ours.FullName).Descendants().Single(e => e.Name.LocalName == "bootstrapInfo").Value));
+      Assert.Multiple(() => {
+        Assert.That(mine.Version, Is.EqualTo(theirs.Version));
+        Assert.That(mine.PerSegment, Is.EqualTo(theirs.PerSegment));
+        Assert.That(mine.Entries.Length, Is.EqualTo(theirs.Entries.Length));
+        Assert.That(mine.Entries.Select(e => (e.Item1, e.Item2)), Is.EqualTo(theirs.Entries.Select(e => (e.Item1, e.Item2))));
+        Assert.That(mine.Entries[..^1], Is.EqualTo(theirs.Entries[..^1]));
+      });
+
+      var expected = HdsContainer.ReadPackets(HdsContainer.FromFile(new FileInfo(Path.Combine(output, "index.f4m")))).ToArray();
+      var actual = HdsContainer.ReadPackets(HdsContainer.FromFile(ours)).ToArray();
+      Assert.That(actual.Select(p => (Convert.ToHexString(p.Data.Span), p.DecodeTimestamp, p.IsKeyFrame)),
+        Is.EqualTo(expected.Select(p => (Convert.ToHexString(p.Data.Span), p.DecodeTimestamp, p.IsKeyFrame))));
+    } finally {
+      folder.Delete(recursive: true);
+    }
+  }
+
   // AES-128-CBC vectors produced with OpenSSL 3 `openssl enc -aes-128-cbc -K <key> -iv <iv>` (RFC 2630
   // padding is OpenSSL's default PKCS#7), wrapped by hand in the Annex F tag layout.
   private static readonly byte[] _KEY = Convert.FromHexString("000102030405060708090a0b0c0d0e0f");
@@ -475,6 +640,18 @@ public sealed class HdsProfileLiveDrmTests {
     var errors = process.StandardError.ReadToEnd();
     process.WaitForExit();
     Assert.That(process.ExitCode, Is.Zero, errors);
+  }
+
+  private static bool _TryFfmpeg(string arguments) {
+    var start = new ProcessStartInfo(FFmpegOracle.ExecutablePath!) {
+      Arguments = "-hide_banner -loglevel error -y " + arguments,
+      RedirectStandardError = true,
+      UseShellExecute = false,
+    };
+    using var process = Process.Start(start)!;
+    process.StandardError.ReadToEnd();
+    process.WaitForExit();
+    return process.ExitCode == 0;
   }
 
   private static void _YtDlp(FileInfo manifest, string target) {

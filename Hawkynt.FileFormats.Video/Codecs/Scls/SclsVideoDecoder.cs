@@ -7,7 +7,7 @@ using FileFormat.Core;
 namespace FileFormat.Codecs;
 
 /// <summary>
-/// Decodes MSU Screen Capture Lossless (<c>SCLS</c>) video at 24 and 32 bits per pixel.
+/// Decodes MSU Screen Capture Lossless (<c>SCLS</c>) video at 16, 24 and 32 bits per pixel.
 /// </summary>
 /// <remarks>
 /// Range-coded colours with run lengths, predicted from the pixel above, above-left and
@@ -19,8 +19,12 @@ namespace FileFormat.Codecs;
 /// Whether a packet is a key frame comes from the container's key-frame flag, as it does for the
 /// vendor's driver: the same first byte means different things in key and inter frames.
 /// <para/>
-/// <b>Refused by name:</b> 16-bit streams (a separate coder this does not read), pictures over
-/// 16384 on a side, an inter frame with no key frame before it, and every damaged packet that
+/// A 16-bit stream codes the three bit fields its stream format's masks select (5-5-5 when the
+/// format carries none); its pictures are handed out as <see cref="PixelFormat.Bgr24"/> with each
+/// field widened to eight bits by repeating its bits, the first mask taken as red.
+/// <para/>
+/// <b>Refused by name:</b> pictures over 16384 on a side, a 16-bit mask that is empty or wider
+/// than eight bits, an inter frame with no key frame before it, and every damaged packet that
 /// would make a run, block or motion vector leave the picture.
 /// </remarks>
 public sealed class SclsVideoDecoder : IVideoCodecDecoder<SclsVideoDecoder> {
@@ -68,13 +72,18 @@ public sealed class SclsVideoDecoder : IVideoCodecDecoder<SclsVideoDecoder> {
     if (width > MaximumSide || height > MaximumSide)
       throw new NotSupportedException(
         $"SCLS stream {stream.Index} states a picture of {width}x{height}; at most {MaximumSide} on a side is decoded.");
-    if (depth is 15 or 16)
-      throw new NotSupportedException(
-        $"SCLS stream {stream.Index} is coded at {depth} bits per pixel; the 16-bit SCLS coder is not supported.");
-    if (depth is not (0 or 24 or 32))
+    if (depth is not (0 or 15 or 16 or 24 or 32))
       throw new NotSupportedException($"SCLS stream {stream.Index} states {depth} bits per pixel; SCLS codes 16, 24 and 32.");
 
-    return new(stream, new(width, height), topDown);
+    SclsWordLayout? words = null;
+    if (depth is 15 or 16)
+      // The driver takes the masks from offset 40 whatever biCompression says.
+      words = format.Length >= 52
+        ? new(BinaryPrimitives.ReadUInt32LittleEndian(format[40..]), BinaryPrimitives.ReadUInt32LittleEndian(format[44..]),
+          BinaryPrimitives.ReadUInt32LittleEndian(format[48..]))
+        : SclsWordLayout.Rgb555;
+
+    return new(stream, new(width, height, words), topDown);
   }
 
   public bool TryDecode(CodedPacket packet, out RawImage frame) {
@@ -103,10 +112,14 @@ public sealed class SclsVideoDecoder : IVideoCodecDecoder<SclsVideoDecoder> {
   private static void _DecodeKey(SclsState state, ReadOnlySpan<byte> data, byte[] picture) {
     switch (data[0]) {
       case 1:
-        if (data.Length - 1 < picture.Length)
+        if (data.Length - 1 < state.StoredBytes)
           throw new InvalidDataException(
-            $"A stored SCLS frame carries {data.Length - 1} byte(s) of the {picture.Length} its picture needs.");
-        data.Slice(1, picture.Length).CopyTo(picture);
+            $"A stored SCLS frame carries {data.Length - 1} byte(s) of the {state.StoredBytes} its picture needs.");
+        if (state.Words is { } words)
+          for (var k = 0; k < picture.Length / 3; ++k)
+            words.Split(BinaryPrimitives.ReadUInt16LittleEndian(data[(1 + 2 * k)..]), picture.AsSpan(k * 3, 3));
+        else
+          data.Slice(1, picture.Length).CopyTo(picture);
         state.ResetModels();
         return;
       case 0:
@@ -167,7 +180,8 @@ public sealed class SclsVideoDecoder : IVideoCodecDecoder<SclsVideoDecoder> {
     }
 
     SclsRangeDecoder decoder;
-    if ((flags & 2) == 0)
+    // The 16-bit coder has no colour substitution: any other first byte means block coding.
+    if ((flags & 2) == 0 || state.Words != null)
       decoder = new(data, 1);
     else {
       if (data.Length < 4)
@@ -312,6 +326,12 @@ public sealed class SclsVideoDecoder : IVideoCodecDecoder<SclsVideoDecoder> {
     var pixels = new byte[picture.Length];
     for (var y = 0; y < state.Height; ++y)
       Array.Copy(picture, (topDown ? y : state.Height - 1 - y) * stride, pixels, y * stride, stride);
+
+    // 16-bit components come red, green, blue and narrower than a byte.
+    if (state.Words is { } words)
+      for (var at = 0; at < pixels.Length; at += 3)
+        (pixels[at], pixels[at + 1], pixels[at + 2]) =
+          (words.Widen(2, pixels[at + 2]), words.Widen(1, pixels[at + 1]), words.Widen(0, pixels[at]));
 
     return new() { Width = state.Width, Height = state.Height, Format = PixelFormat.Bgr24, PixelData = pixels };
   }

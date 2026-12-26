@@ -409,6 +409,79 @@ internal static class DiabloSpriteCodec {
     return new(_TILE, _TILE, pixels, opaque, type);
   }
 
+  /// <summary>The size a level tile frame of this type has, or 0 for type 1, whose size varies.</summary>
+  public static int LevelFrameSize(DiabloLevelFrameType type) => type switch {
+    DiabloLevelFrameType.Square => _SQUARE_SIZE,
+    DiabloLevelFrameType.LeftTriangle or DiabloLevelFrameType.RightTriangle => _TRIANGLE_SIZE,
+    DiabloLevelFrameType.LeftTrapezoid or DiabloLevelFrameType.RightTrapezoid => _TRAPEZOID_SIZE,
+    _ => 0,
+  };
+
+  /// <summary>Whether a 32x32 frame's drawn pixels are exactly the shape of the level type.</summary>
+  public static bool FitsLevelType(DiabloFrame frame, DiabloLevelFrameType type) {
+    if (frame.Width != _TILE || frame.Height != _TILE)
+      return false;
+
+    if (type == DiabloLevelFrameType.Transparent)
+      return true;
+
+    var trapezoid = type is DiabloLevelFrameType.LeftTrapezoid or DiabloLevelFrameType.RightTrapezoid;
+    var left = type is DiabloLevelFrameType.LeftTriangle or DiabloLevelFrameType.LeftTrapezoid;
+    for (var line = 0; line < _TILE; ++line) {
+      var width = type == DiabloLevelFrameType.Square ? _TILE : _LineWidth(line, trapezoid);
+      var x0 = left ? _TILE - width : 0;
+      var row = (_TILE - 1 - line) * _TILE;
+      for (var x = 0; x < _TILE; ++x)
+        if (frame.Opaque[row + x] != (x >= x0 && x < x0 + width))
+          return false;
+    }
+
+    return true;
+  }
+
+  /// <summary>
+  /// Encodes a level tile frame without a frame header: in its own type when its drawn pixels have
+  /// that type's shape, else as type 1 (CEL runs, zero-padded to four bytes).
+  /// </summary>
+  /// <returns>The bytes and the type they were written in.</returns>
+  public static (byte[] Bytes, DiabloLevelFrameType Type) EncodeLevel(DiabloFrame frame) {
+    var type = frame.LevelType is { } own && FitsLevelType(frame, own) ? own : DiabloLevelFrameType.Transparent;
+    if (type == DiabloLevelFrameType.Transparent) {
+      // The games pad type-1 frames with zero bytes (empty opaque runs) to a multiple of four.
+      using var output = new MemoryStream();
+      EncodeCel(output, frame);
+      while (output.Length % 4 != 0)
+        output.WriteByte(0);
+
+      return (output.ToArray(), type);
+    }
+
+    var bytes = new byte[LevelFrameSize(type)];
+    if (type == DiabloLevelFrameType.Square) {
+      for (var line = 0; line < _TILE; ++line)
+        frame.Pixels.AsSpan((_TILE - 1 - line) * _TILE, _TILE).CopyTo(bytes.AsSpan(line * _TILE));
+
+      return (bytes, type);
+    }
+
+    var trapezoid = type is DiabloLevelFrameType.LeftTrapezoid or DiabloLevelFrameType.RightTrapezoid;
+    var left = type is DiabloLevelFrameType.LeftTriangle or DiabloLevelFrameType.LeftTrapezoid;
+    var at = 0;
+    for (var line = 0; line < _TILE; ++line) {
+      var width = _LineWidth(line, trapezoid);
+      var padded = width % 4 == 2;
+      if (padded && left)
+        at += 2;
+
+      frame.Pixels.AsSpan((_TILE - 1 - line) * _TILE + (left ? _TILE - width : 0), width).CopyTo(bytes.AsSpan(at));
+      at += width;
+      if (padded && !left)
+        at += 2;
+    }
+
+    return (bytes, type);
+  }
+
   /// <summary>Encodes a frame as CEL runs, lines bottom first, every run inside its line.</summary>
   public static void EncodeCel(Stream output, DiabloFrame frame) {
     for (var row = frame.Height - 1; row >= 0; --row) {

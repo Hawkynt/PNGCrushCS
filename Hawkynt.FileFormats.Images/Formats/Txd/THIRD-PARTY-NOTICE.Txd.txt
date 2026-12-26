@@ -1,8 +1,11 @@
-TxdFile.cs, TxdReader.cs, TxdTexture.cs and TxdWriter.cs use the RenderWare chunk layout, the
-texture-dictionary and native-texture structs of the D3D8, D3D9 and Xbox platforms, the raster
-format codes and the Xbox DXT format codes from librw (https://github.com/aap/librw, commit
+TxdFile.cs, TxdReader.cs, TxdTexture.cs, TxdWriter.cs and TxdPs2.cs use the RenderWare chunk
+layout, the texture-dictionary and native-texture structs of the D3D8, D3D9, Xbox and PS2
+platforms, the raster format codes, the Xbox DXT format codes and the PS2 GS transfer layout
+(transfer minimum sizes, swizzle flags, PSMT8/PSMT4 swizzle, CSM1 palette order, colour
+conversions) from librw (https://github.com/aap/librw, commit
 18532c2e13efbc1aa43f0b00b4459831f9414de0: src/texture.cpp, src/d3d/d3d8.cpp, src/d3d/d3d9.cpp,
-src/d3d/d3d.cpp, src/d3d/xbox.cpp, src/d3d/rwxbox.h, src/rwbase.h).
+src/d3d/d3d.cpp, src/d3d/xbox.cpp, src/d3d/rwxbox.h, src/ps2/ps2raster.cpp, src/raster.cpp,
+src/base.cpp, src/rwbase.h).
 
 The MIT License (MIT)
 

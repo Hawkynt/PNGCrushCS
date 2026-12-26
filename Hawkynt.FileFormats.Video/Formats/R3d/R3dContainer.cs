@@ -34,18 +34,35 @@ public sealed class R3dAtom {
     : this._read(this.Offset + 8, (int)this.BodyLength);
 }
 
-/// <summary>Read-only RED1 REDCODE RAW container; coded frames are not decoded here.</summary>
+/// <summary>RED1 and RED2 REDCODE RAW clips; coded frames are not decoded here.</summary>
 /// <remarks>
-/// RED1 packet layouts follow FFmpeg's LGPL-2.1-or-later libavformat/r3d.c (see the
-/// accompanying specification and notice). RED2 coded-image and audio payload boundaries are not established.
+/// RED1 packet layouts follow FFmpeg's LGPL-2.1-or-later libavformat/r3d.c; the RED2 atom, frame and
+/// index layout follows telemetry-parser's MIT-licensed RED reader (see the accompanying
+/// specification). A RED2 frame's coded bytes are carried opaque after its frame header and metadata.
 /// </remarks>
 // The explicit RED tag outranks elementary-stream start-code heuristics: an atom size can start 00 00 01.
 [FormatDetectionPriority(-10)]
 [FormatMimeType("video/x-red-r3d")]
 public sealed class R3dContainer : IVideoContainerReader<R3dContainer> {
 
-  private sealed record _Header(int Clock, int Width, int Height, Rational Rate, int Channels, string Name);
-  private sealed record _Segment(_Header Header, R3dAtom[] Atoms, R3dAtom[] Video, bool IndexValid, int SampleRate, TextMetadataEntry[] Metadata);
+  private sealed record _Header(int Generation, int Clock, int Width, int Height, Rational Rate, int Channels, string Name);
+  private sealed record _Segment(_Header Header, R3dAtom[] Atoms, R3dAtom[] Video, bool IndexValid, int SampleRate,
+    TextMetadataEntry[] Metadata, ReadOnlyMemory<byte> HeaderAtom);
+
+  /// <summary>The RED2 frame clock: frame timestamps count microseconds.</summary>
+  internal const int Red2Clock = 1_000_000;
+
+  /// <summary>RED2 atoms start on, and are padded to, 4 KiB blocks.</summary>
+  internal const int Red2Block = 4096;
+
+  /// <summary>A RED2 frame atom's fixed header before its metadata, excluding the atom header.</summary>
+  internal const int Red2FrameHeader = 88;
+
+  /// <summary>The largest header atom kept for remuxing; camera headers are a few KiB.</summary>
+  private const int _MAXIMUM_HEADER = 16 << 20;
+
+  internal const string Red2FrameTag = "RDI\u0001";
+  internal const string Red2IndexTag = "RII\u0001";
 
   private readonly _Segment[] _segments;
   private readonly R3dAtom[] _video;
@@ -58,7 +75,7 @@ public sealed class R3dContainer : IVideoContainerReader<R3dContainer> {
     var sampleRate = 0;
     foreach (var segment in segments) {
       var h = segment.Header;
-      if (h.Clock != header.Clock || h.Width != header.Width || h.Height != header.Height
+      if (h.Generation != header.Generation || h.Clock != header.Clock || h.Width != header.Width || h.Height != header.Height
           || h.Rate != header.Rate || h.Channels != header.Channels)
         throw new InvalidDataException("R3D clip parts disagree on stream geometry or timing.");
       if (segment.SampleRate == 0)
@@ -75,6 +92,7 @@ public sealed class R3dContainer : IVideoContainerReader<R3dContainer> {
         CodecId = "REDCODE RAW", Width = header.Width, Height = header.Height,
         TimeBase = new Rational(1, header.Clock), FrameRate = header.Rate,
         DeclaredFrameCount = this._video.LongLength, Name = header.Name,
+        ContainerPrivateData = segments[0].HeaderAtom,
       },
     };
     if (header.Channels != 0)
@@ -89,6 +107,9 @@ public sealed class R3dContainer : IVideoContainerReader<R3dContainer> {
 
   /// <summary>All atoms, including unknown metadata, in segment and file order.</summary>
   public IEnumerable<R3dAtom> Atoms => this._segments.SelectMany(static s => s.Atoms);
+
+  /// <summary>The header generation: 1 for RED1 (RED ONE), 2 for RED2 (later cameras).</summary>
+  public int Generation => this._segments[0].Header.Generation;
 
   /// <summary>True when each part carries a valid on-disk video offset index.</summary>
   public bool HasValidVideoIndex => this._segments.All(static s => s.IndexValid);
@@ -162,6 +183,12 @@ public sealed class R3dContainer : IVideoContainerReader<R3dContainer> {
 
   public static IEnumerable<CodedPacket> ReadPackets(R3dContainer container) {
     ArgumentNullException.ThrowIfNull(container);
+    if (container.Generation == 2)
+      return container._video.Select(container._Packet);
+    return _Red1Packets(container);
+  }
+
+  private static IEnumerable<CodedPacket> _Red1Packets(R3dContainer container) {
     foreach (var atom in container.Atoms)
       if (atom.Tag is "REDV" or "REDA")
         yield return container._Packet(atom);
@@ -170,7 +197,7 @@ public sealed class R3dContainer : IVideoContainerReader<R3dContainer> {
   public static IEnumerable<CodedPacket> ReadPackets(R3dContainer container, int streamIndex)
     => streamIndex switch {
       0 => container._video.Select(container._Packet),
-      1 => container.Atoms.Where(static a => a.Tag == "REDA").Select(container._Packet),
+      1 when container.Generation == 1 => container.Atoms.Where(static a => a.Tag == "REDA").Select(container._Packet),
       _ => [],
     };
 
@@ -191,8 +218,16 @@ public sealed class R3dContainer : IVideoContainerReader<R3dContainer> {
 
   private CodedPacket _Packet(R3dAtom atom) {
     var body = atom.Body;
-    var timestamp = _U32(body.Span);
     var clock = this._segments[0].Header.Clock;
+    if (atom.Tag == Red2FrameTag) {
+      var prefix = _Red2Prefix(body.Span);
+      var stamp = _Red2Timestamp(body.Span);
+      var rate = this._streams[0].FrameRate;
+      long? duration = rate.IsKnown ? clock * rate.Denominator / rate.Numerator : null;
+      return new(0, body[prefix..], stamp, stamp, duration, true, ContainerPrivateData: body[..prefix]);
+    }
+
+    var timestamp = _U32(body.Span);
     if (atom.Tag == "REDV") {
       var prefix = _VideoPrefix(body.Span);
       var rate = this._streams[0].FrameRate;
@@ -233,7 +268,7 @@ public sealed class R3dContainer : IVideoContainerReader<R3dContainer> {
       throw new InvalidDataException("Truncated R3D atom header.");
     var signature = scan(0, 8).Span;
     if (signature[4..].SequenceEqual("RED2"u8))
-      throw new NotSupportedException("R3D RED2 coded-image and audio packet layout is not supported.");
+      return _ParseRed2(length, segment, scan, load);
     if (!signature[4..].SequenceEqual("RED1"u8))
       throw new InvalidDataException("R3D requires a leading RED1 header.");
 
@@ -260,6 +295,8 @@ public sealed class R3dContainer : IVideoContainerReader<R3dContainer> {
 
     if (atoms[0].BodyLength < 316)
       throw new InvalidDataException("Truncated R3D RED1 header.");
+    if (atoms[0].BodyLength > _MAXIMUM_HEADER)
+      throw new InvalidDataException("R3D RED1 header atom is implausibly large.");
     var header = _ReadHeader(scan(8, 316).Span);
     var sampleRate = 0;
     foreach (var atom in atoms) {
@@ -283,7 +320,148 @@ public sealed class R3dContainer : IVideoContainerReader<R3dContainer> {
       // keeps everything after the 24-byte prefix as the packet, and so does this reader.
     }
     return new(header, atoms.ToArray(), video.ToArray(), _ValidIndex(atoms, video, scan), sampleRate,
-      atoms.Count > 1 ? _ReadClipMetadata(atoms[1], scan) : []);
+      atoms.Count > 1 ? _ReadClipMetadata(atoms[1], scan) : [], scan(0, (int)(atoms[0].BodyLength + 8)));
+  }
+
+  // RED2: a header atom, then atoms each starting on a 4 KiB block (frames RDI\x01, data RDX\x01/02,
+  // audio, indexes RII/RIA/RIX), then a footer (REOB, REOF or REOC) in the part's last 4 KiB. Offsets
+  // into the header are relative to the atom, header included, as telemetry-parser documents them.
+  private static _Segment _ParseRed2(long length, int segment,
+    Func<long, int, ReadOnlyMemory<byte>> scan, Func<long, int, ReadOnlyMemory<byte>> load) {
+    var headerSize = _U32(scan(0, 8).Span);
+    if (headerSize < 0x44 + 24 || headerSize > length || headerSize > _MAXIMUM_HEADER)
+      throw new InvalidDataException($"Invalid R3D RED2 header size {headerSize}.");
+    var headerAtom = scan(0, (int)headerSize);
+    var header = _ReadRed2Header(headerAtom.Span);
+
+    var atoms = new List<R3dAtom> { new(segment, 0, "RED2", headerSize - 8L, load) };
+    var video = new List<R3dAtom>();
+    for (var at = _RoundUp(headerSize, Red2Block); at < length;) {
+      if (length - at < 8)
+        throw new InvalidDataException("Truncated R3D atom header.");
+      var head = scan(at, 8).Span;
+      var size = _U32(head);
+      var tag = Encoding.ASCII.GetString(head.Slice(4, 4));
+      // Zeros pad the part after its footer up to the next block; nothing follows them.
+      if (size == 0 && atoms[^1].Tag is "REOB" or "REOF" or "REOC")
+        break;
+      if (size >= 8 && size > length - at && video.Count > 0 && tag == Red2FrameTag)
+        break;
+      if (size < 8 || size > length - at)
+        throw new InvalidDataException($"Invalid R3D atom size {size} at {at}.");
+      var atom = new R3dAtom(segment, at, tag, size - 8L, load);
+      atoms.Add(atom);
+      if (tag == Red2FrameTag) {
+        if (atom.BodyLength < Red2FrameHeader)
+          throw new InvalidDataException("Truncated R3D RED2 frame header.");
+        var metadata = _U16(scan(at + 8 + 86, 2).Span);
+        if (atom.BodyLength <= Red2FrameHeader + metadata)
+          throw new InvalidDataException("Truncated or empty R3D RED2 frame.");
+        video.Add(atom);
+      }
+      at += _RoundUp(size, Red2Block);
+    }
+
+    if (video.Count == 0)
+      throw new InvalidDataException("R3D RED2 part holds no complete frame.");
+    return new(header, atoms.ToArray(), video.ToArray(), _ValidRed2Index(length, atoms, video, scan), 0,
+      _Red2Metadata(headerAtom.Span), headerAtom);
+  }
+
+  private static _Header _ReadRed2Header(ReadOnlySpan<byte> atom) {
+    if (atom[0x40] == 0 || !atom.Slice(0x44, 3).SequenceEqual("rdi"u8))
+      throw new InvalidDataException("R3D RED2 header declares no video stream descriptor.");
+    var descriptor = atom.Slice(0x44, 24);
+    var width = _Positive(_U32(descriptor[8..]), "width");
+    var height = _Positive(_U32(descriptor[12..]), "height");
+    var denominator = _U16(descriptor[18..]);
+    var numerator = _U32(descriptor[20..]);
+    var rate = numerator is 0 or > int.MaxValue || denominator == 0 ? Rational.Unknown : new((int)numerator, denominator);
+    return new(2, Red2Clock, width, height, rate, 0, string.Empty);
+  }
+
+  /// <summary>The bounds of a RED2 header's clip metadata block: after the stream descriptors.</summary>
+  internal static bool TryLocateRed2Metadata(ReadOnlySpan<byte> atom, out int start, out int size) {
+    start = size = 0;
+    if (atom.Length < 0x44)
+      return false;
+    var at = 0x44;
+    ReadOnlySpan<int> lengths = [24, 20, 16];
+    for (var kind = 0; kind < 3; ++kind) {
+      var tag = kind switch { 0 => "rdi"u8, 1 => "rda"u8, _ => "rdx"u8 };
+      for (var n = 0; n < atom[0x40 + kind]; ++n) {
+        if (atom.Length - at < lengths[kind] || !atom.Slice(at, 3).SequenceEqual(tag))
+          return false;
+        at += lengths[kind];
+      }
+    }
+    if (atom.Length - at < 2)
+      return false;
+    size = _U16(atom[at..]);
+    start = at + 2;
+    return size <= atom.Length - start;
+  }
+
+  private static TextMetadataEntry[] _Red2Metadata(ReadOnlySpan<byte> atom) {
+    if (!TryLocateRed2Metadata(atom, out var start, out var size))
+      return [];
+    var entries = new List<TextMetadataEntry>(_ParseDirectory(atom.Slice(start, size)));
+    // The audio and data streams are kept as atoms; their payload layout is not established.
+    if (atom[0x41] != 0)
+      entries.Add(new("red2_audio_streams", atom[0x41].ToString(System.Globalization.CultureInfo.InvariantCulture)));
+    return entries.ToArray();
+  }
+
+  // The footer sits in the part's last 4 KiB: the file size (u64 at 0x40), the stream counts (bytes at
+  // 0x4C) and from 0x50 a 24-byte descriptor per video stream naming its index atom's block and frame
+  // count. The index (RII) has at 0x40 how many u32s follow an entry's block, then one entry per frame.
+  private static bool _ValidRed2Index(long length, List<R3dAtom> atoms, List<R3dAtom> video,
+    Func<long, int, ReadOnlyMemory<byte>> scan) {
+    var footer = atoms[^1];
+    if (footer.Tag is not ("REOB" or "REOF" or "REOC") || footer.Offset != length - Red2Block
+        || footer.BodyLength < 0x50 + 24 - 8 || footer.BodyLength > Red2Block - 8)
+      return false;
+    var body = scan(footer.Offset, (int)footer.BodyLength + 8).Span;
+    if (BinaryPrimitives.ReadUInt64BigEndian(body[0x40..]) != (ulong)length || body[0x4C] == 0
+        || !body.Slice(0x50, 4).SequenceEqual("rdi\u0001"u8))
+      return false;
+    var block = _U32(body[0x54..]);
+    var count = _U32(body[0x5C..]);
+    var index = atoms.Find(a => a.Offset == (long)block * Red2Block && a.Tag == Red2IndexTag);
+    if (index == null || count != video.Count || index.BodyLength < 0x44 - 8)
+      return false;
+    var width = 4 * (1 + scan(index.Offset + 0x40, 1).Span[0]);
+    if (index.BodyLength + 8 != 0x44 + (long)count * width)
+      return false;
+    const int entriesPerBlock = 1024;
+    for (var first = 0; first < video.Count;) {
+      var take = Math.Min(entriesPerBlock, video.Count - first);
+      var entries = scan(index.Offset + 0x44 + (long)width * first, take * width).Span;
+      for (var i = 0; i < take; ++i) {
+        var entry = entries.Slice(i * width, width);
+        var frame = video[first + i];
+        if ((long)_U32(entry) * Red2Block != frame.Offset || _U32(entry[^4..]) != frame.BodyLength + 8)
+          return false;
+      }
+      first += take;
+    }
+    return true;
+  }
+
+  private static long _RoundUp(long value, int block) => (value + block - 1) / block * block;
+
+  private static int _Red2Prefix(ReadOnlySpan<byte> body) {
+    if (body.Length < Red2FrameHeader)
+      throw new InvalidDataException("Truncated R3D RED2 frame header.");
+    var prefix = Red2FrameHeader + _U16(body[86..]);
+    if (body.Length <= prefix)
+      throw new InvalidDataException("Truncated or empty R3D RED2 frame.");
+    return prefix;
+  }
+
+  private static long _Red2Timestamp(ReadOnlySpan<byte> body) {
+    var value = BinaryPrimitives.ReadUInt64BigEndian(body[56..]);
+    return value <= long.MaxValue ? (long)value : throw new InvalidDataException("R3D RED2 frame timestamp is out of range.");
   }
 
   // The documented RED1 directory is in the first post-header atom, at offset 0x22
@@ -296,7 +474,12 @@ public sealed class R3dContainer : IVideoContainerReader<R3dContainer> {
     var size = _U16(scan(atom.Offset + directoryOffset, 2).Span);
     if (size == 0 || size > atom.BodyLength - bodyPrefix)
       return [];
-    var directory = scan(atom.Offset + directoryOffset + 2, size).Span;
+    return _ParseDirectory(scan(atom.Offset + directoryOffset + 2, size).Span);
+  }
+
+  // Entries: u16 total length including the four-byte prefix, u16 tag, value. Shared by the RED1
+  // directory and the RED2 header's clip metadata block, which use the same entry form and tags.
+  private static TextMetadataEntry[] _ParseDirectory(ReadOnlySpan<byte> directory) {
     var entries = new List<TextMetadataEntry>();
     for (var at = 0; at < directory.Length;) {
       var tail = directory[at..];
@@ -340,7 +523,7 @@ public sealed class R3dContainer : IVideoContainerReader<R3dContainer> {
     var denominator = _U16(body[56..]);
     var name = body.Slice(59, 257);
     var end = name.IndexOf((byte)0);
-    return new(clock, width, height,
+    return new(1, clock, width, height,
       numerator == 0 || denominator == 0 ? Rational.Unknown : new(numerator, denominator),
       body[58], Encoding.UTF8.GetString(end < 0 ? name : name[..end]));
   }

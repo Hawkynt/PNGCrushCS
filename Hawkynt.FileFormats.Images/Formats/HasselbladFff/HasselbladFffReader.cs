@@ -267,13 +267,24 @@ internal static class HasselbladFffReader {
     return _Numbers(directory, tag, max)?.Select(n => (float)n).ToArray();
   }
 
+  /// <summary>
+  /// A strip's byte count. Ixpress, CFV and H3D 3FR files state the uncompressed size for their
+  /// lossless JPEG strip, which runs past the end of the file; like LibRaw, the entropy decoder then
+  /// reads up to the end of the file and refuses the strip only if the samples really run out.
+  /// </summary>
+  private static long _Count(byte[] data, Capture capture, int index) {
+    var offset = capture.Offsets[index];
+    var count = capture.Counts[index];
+    return capture.Compression == 7 && offset >= 8 && offset < data.Length && count > data.Length - offset ? data.Length - offset : count;
+  }
+
   internal static CameraRawSensor Decode(byte[] data, Capture capture, int shot) {
     var header = capture.Header;
     // Establish the strip bounds and a lower bound on encoded size before allocating samples.
     var row = 0;
     for (var i = 0; i < capture.Offsets.Length; ++i) {
       var offset = capture.Offsets[i];
-      var count = capture.Counts[i];
+      var count = _Count(data, capture, i);
       var rows = Math.Min(capture.RowsPerStrip, header.Height - row);
       var values = (long)rows * header.Width * header.Channels * capture.Shots;
       if (offset < 8 || offset > data.Length || count <= 0 || count > data.Length - offset
@@ -285,7 +296,7 @@ internal static class HasselbladFffReader {
     row = 0;
     for (var i = 0; i < capture.Offsets.Length; ++i) {
       var offset = capture.Offsets[i];
-      var count = capture.Counts[i];
+      var count = _Count(data, capture, i);
       var rows = Math.Min(capture.RowsPerStrip, header.Height - row);
       if (offset < 8 || offset > data.Length || count <= 0 || count > data.Length - offset)
         throw new InvalidDataException("Truncated or invalid FFF sensor strip.");

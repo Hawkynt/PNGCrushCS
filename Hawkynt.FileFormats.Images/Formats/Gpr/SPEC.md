@@ -166,3 +166,18 @@ The explicit test uses the same pinned tool as the reader comparison.
 The inverse transform rounding differences in Fusion and HERO7 remain open.
 Additional quantization settings, camera metadata and original multi-tile
 variants still require external vectors.
+
+## RawSpeed comparison
+
+Reconstruction stores every band as a 16-bit coefficient and clamps the final band to 0..16383
+before the Bayer transform, as RawSpeed's VC5Decompressor does. Without the clamp, one sample of
+the FUSION back camera's `GPBK1322.GPR` landed one log step away from RawSpeed. The two one-unit
+Fusion differences against gpr_tools listed above may come from the same overshoot. That has not
+been rechecked, because gpr_tools are not rebuilt for this.
+
+With the clamp, all 17 GPR files of the raw.pixls.us corpus (HERO5 to HERO11 Black, FUSION front
+and back) decode sample for sample identically to RawSpeed's `rstest -c -d` (LGPL, run as a
+separate process and never linked). `GprTests.RealGprCorpus_MatchesRawSpeed` checks this when
+`CAMERA_RAW_CORPUS` names the corpus. RawSpeed does not decode files from the managed writer,
+because they carry no Make tag and state the prescale only once rather than per channel. The
+writer is left as the gpr_tools comparison shaped it.

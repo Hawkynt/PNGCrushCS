@@ -44,11 +44,21 @@ public sealed class GameFlicVideoTests {
     Assert.That(VideoFormatRegistry.DecodeFrames(target).Select(f => f.Image.ToRgb24()).ToArray(),
       Is.EqualTo(new[] { red, green }));
 
-    var unsupported = new FileInfo(Path.Combine(scratch.Directory.FullName, "native" + extension));
-    var refused = VideoService.Convert(source, format, null, unsupported, overwrite: false);
-    Assert.That(refused.Succeeded, Is.False);
-    Assert.That(refused.Message, Does.Contain("No muxer"));
-    Assert.That(File.Exists(unsupported.FullName), Is.False);
+    var native = new FileInfo(Path.Combine(scratch.Directory.FullName, "native" + extension));
+    var saved = VideoService.Convert(target, format, null, native, overwrite: false);
+    if (format == VideoFormat.Stargunner) {
+      Assert.That(saved.Succeeded, Is.True, saved.Message);
+      var reopened = VideoService.Open(native);
+      Assert.That(reopened, Is.Not.Null);
+      Assert.That(reopened!.Container.Format, Is.EqualTo(format));
+      Assert.That(reopened.Frame(0)!.ToRgb24(), Is.EqualTo(red));
+      Assert.That(reopened.Frame(1)!.ToRgb24(), Is.EqualTo(green));
+      return;
+    }
+
+    Assert.That(saved.Succeeded, Is.False);
+    Assert.That(saved.Message, Does.Contain("No muxer"));
+    Assert.That(File.Exists(native.FullName), Is.False);
   }
 
   private static byte[] _Animation() {

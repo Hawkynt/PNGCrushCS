@@ -1,0 +1,1385 @@
+list_pos=58 mark_pos=26258 ext_pos=26726 playback_type=1 count=0 items=135 subs=0 marks=33
+ext extsubs=0 pip=0 sm=1
+item 0 clip=00055 codec=M2TS stc=0 multi=0 angles=1 cc=1 in=188925000 out=195657350 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 1 clip=00056 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=195650625 out=199351822 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 2 clip=00086 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=199348125 out=199986262 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 3 clip=00058 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=199985625 out=206346354 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 4 clip=00074 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=206340000 out=208505913 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 5 clip=00059 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=208503750 out=209819439 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 6 clip=00075 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=209818125 out=210790346 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 7 clip=00060 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=210789375 out=212377211 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 8 clip=00076 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=212375625 out=213860233 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 9 clip=00061 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=213858750 out=216022786 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 10 clip=00077 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=216020625 out=218449301 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 11 clip=00062 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=218446875 out=220804230 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 12 clip=00078 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=220801875 out=221464411 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 13 clip=00063 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=221463750 out=221867278 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 14 clip=00079 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=221866875 out=222503135 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 15 clip=00064 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=222502500 out=223455952 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 16 clip=00080 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=223455000 out=224121290 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 17 clip=00065 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=224120625 out=225049678 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 18 clip=00081 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=225048750 out=225685010 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 19 clip=00066 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=225684375 out=227155845 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 20 clip=00082 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=227154375 out=227839434 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 21 clip=00067 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=227838750 out=229096256 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 22 clip=00083 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=229095000 out=229836365 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 23 clip=00068 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=229835625 out=230834122 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 24 clip=00084 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=230833125 out=232663078 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 25 clip=00069 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=232661250 out=232910874 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 26 clip=00087 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=232910625 out=233608822 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 27 clip=00070 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=233608125 out=235000766 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 28 clip=00085 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=234999375 out=235815815 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 29 clip=00071 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=235815000 out=239153960 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 30 clip=00088 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=239150625 out=240280503 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 31 clip=00072 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=240279375 out=243601443 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 32 clip=00089 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=243598125 out=244232508 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 33 clip=00096 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=244231875 out=245907924 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 34 clip=00161 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=245906250 out=246576294 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 35 clip=00097 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=246575625 out=250725395 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 36 clip=00253 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=250721250 out=251316219 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 37 clip=00162 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=251315625 out=251946255 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 38 clip=00109 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=251945625 out=252670098 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 39 clip=00254 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=252669375 out=253330035 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 40 clip=00110 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=253329375 out=255041085 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 41 clip=00163 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=255039375 out=255733818 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 42 clip=00111 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=255733125 out=256279295 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 43 clip=00255 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=256278750 out=256849320 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 44 clip=00112 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=256848750 out=270060073 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 45 clip=00164 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=270046875 out=271751077 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 46 clip=00256 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=271749375 out=272922421 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 47 clip=00113 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=272921250 out=273608186 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 48 clip=00257 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=273607500 out=274870636 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 49 clip=00114 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=274869375 out=275102107 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 50 clip=00258 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=275101875 out=276209231 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 51 clip=00115 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=276208125 out=278291456 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 52 clip=00259 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=278289375 out=278854314 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 53 clip=00116 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=278853750 out=279161557 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 54 clip=00260 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=279161250 out=279679267 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 55 clip=00117 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=279678750 out=281568763 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 56 clip=00165 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=281566875 out=282422730 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 57 clip=00118 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=282421875 out=294608424 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 58 clip=00261 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=294596250 out=295164943 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 59 clip=00119 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=295164375 out=295689900 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 60 clip=00166 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=295689375 out=296511446 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 61 clip=00120 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=296510625 out=296829693 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 62 clip=00167 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=296829375 out=297452497 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 63 clip=00262 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=297451875 out=298039336 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 64 clip=00121 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=298038750 out=298228314 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 65 clip=00122 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=298228125 out=299279175 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 66 clip=00263 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=299278125 out=299841187 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 67 clip=00123 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=299840625 out=306745648 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 68 clip=00264 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=306738750 out=307354365 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 69 clip=00124 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=307353750 out=307584605 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 70 clip=00265 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=307584375 out=308087377 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 71 clip=00125 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=308086875 out=308550463 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 72 clip=00266 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=308550000 out=309075525 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 73 clip=00175 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=309075000 out=310069743 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 74 clip=00127 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=310068750 out=310348404 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 75 clip=00268 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=310348125 out=310909310 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 76 clip=00128 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=310908750 out=319016850 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 77 clip=00169 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=319008750 out=319517383 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 78 clip=00129 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=319516875 out=326191042 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 79 clip=00170 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=326184375 out=326783098 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 80 clip=00130 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=326782500 out=333419130 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 81 clip=00171 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=333412500 out=333945532 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 82 clip=00131 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=333945000 out=334173978 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 83 clip=00172 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=334173750 out=334798749 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 84 clip=00132 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=334798125 out=338204653 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 85 clip=00173 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=338201250 out=339158456 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 86 clip=00133 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=339157500 out=339442785 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 87 clip=00174 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=339442500 out=341336266 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 88 clip=00134 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=341334375 out=342783322 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 89 clip=00135 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=342781875 out=353981188 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 90 clip=00136 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=353970000 out=357658059 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 91 clip=00177 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=357654375 out=358208053 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 92 clip=00270 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=358207500 out=361674088 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 93 clip=00178 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=361670625 out=362173627 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 94 clip=00137 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=362173125 out=363449400 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 95 clip=00179 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=363448125 out=364249550 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 96 clip=00138 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=364248750 out=365571946 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 97 clip=00271 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=365570625 out=366019198 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 98 clip=00139 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=366018750 out=366579935 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 99 clip=00272 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=366579375 out=367607902 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 100 clip=00140 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=367606875 out=371854243 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 101 clip=00273 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=371850000 out=372989263 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 102 clip=00141 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=372988125 out=374489625 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 103 clip=00274 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=374488125 out=375113124 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 104 clip=00180 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=375112500 out=375773160 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 105 clip=00142 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=375772500 out=377512363 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 106 clip=00275 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=377510625 out=378101840 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 107 clip=00143 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=378101250 out=378401550 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 108 clip=00276 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=378401250 out=379249597 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 109 clip=00144 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=379248750 out=379763013 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 110 clip=00277 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=379762500 out=380451313 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 111 clip=00181 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=380450625 out=381094393 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 112 clip=00145 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=381093750 out=382165445 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 113 clip=00278 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=382164375 out=383022106 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 114 clip=00146 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=383021250 out=385592568 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 115 clip=00094 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=385590000 out=386836245 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 116 clip=00280 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=386835000 out=387463753 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 117 clip=00148 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=387463125 out=391982640 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 118 clip=00182 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=391978125 out=392638785 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 119 clip=00149 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=392638125 out=395943301 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 120 clip=00281 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=395940000 out=396580014 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 121 clip=00152 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=396579375 out=403972385 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 122 clip=00183 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=403965000 out=404595630 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 123 clip=00153 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=404595000 out=428932438 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 124 clip=00184 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=428908125 out=429747088 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 125 clip=00154 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=429746250 out=430290543 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 126 clip=00156 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=430290000 out=432652985 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 127 clip=00187 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=432650625 out=433391990 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 128 clip=00157 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=433391250 out=436662643 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 129 clip=00188 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=436659375 out=438558772 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 130 clip=00158 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=438556875 out=438740808 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 131 clip=00190 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=438740625 out=442614495 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 132 clip=00191 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=442610625 out=443582846 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 133 clip=00189 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=443581875 out=467756025 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+item 134 clip=00160 codec=M2TS stc=0 multi=0 angles=1 cc=5 in=467731875 out=468923690 still=0/0 ra=0 v=1 a=6 pg=2 pippg=0 ig=0 sa=0 sv=0 dv=0
+  video type=1 coding=0x24 pid=0x1011 subpath=0 subclip=0 format=8 rate=1 char=0 lang=
+  audio type=1 coding=0x83 pid=0x1100 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x84 pid=0x1101 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1102 subpath=0 subclip=0 format=6 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1103 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1104 subpath=0 subclip=0 format=3 rate=1 char=0 lang=eng
+  audio type=1 coding=0x81 pid=0x1105 subpath=0 subclip=0 format=6 rate=1 char=0 lang=spa
+  pg type=1 coding=0x90 pid=0x12a0 subpath=0 subclip=0 format=0 rate=0 char=0 lang=eng
+  pg type=1 coding=0x90 pid=0x12a1 subpath=0 subclip=0 format=0 rate=0 char=0 lang=spa
+mark 0 type=1 item=0 time=188925000 pid=0xffff dur=0
+mark 1 type=1 item=4 time=206340000 pid=0xffff dur=0
+mark 2 type=1 item=4 time=208147430 pid=0xffff dur=0
+mark 3 type=1 item=10 time=218362965 pid=0xffff dur=0
+mark 4 type=1 item=14 time=222219727 pid=0xffff dur=0
+mark 5 type=1 item=24 time=232561726 pid=0xffff dur=0
+mark 6 type=1 item=29 time=238211769 pid=0xffff dur=0
+mark 7 type=1 item=31 time=241895364 pid=0xffff dur=0
+mark 8 type=1 item=34 time=245906250 pid=0xffff dur=0
+mark 9 type=1 item=39 time=252954660 pid=0xffff dur=0
+mark 10 type=1 item=44 time=268209474 pid=0xffff dur=0
+mark 11 type=1 item=45 time=271649726 pid=0xffff dur=0
+mark 12 type=1 item=55 time=279678750 pid=0xffff dur=0
+mark 13 type=1 item=57 time=287455653 pid=0xffff dur=0
+mark 14 type=1 item=57 time=292335528 pid=0xffff dur=0
+mark 15 type=1 item=59 time=295164375 pid=0xffff dur=0
+mark 16 type=1 item=76 time=310933149 pid=0xffff dur=0
+mark 17 type=1 item=76 time=316400486 pid=0xffff dur=0
+mark 18 type=1 item=80 time=326883851 pid=0xffff dur=0
+mark 19 type=1 item=85 time=338259433 pid=0xffff dur=0
+mark 20 type=1 item=89 time=344065657 pid=0xffff dur=0
+mark 21 type=1 item=90 time=355390794 pid=0xffff dur=0
+mark 22 type=1 item=94 time=363259835 pid=0xffff dur=0
+mark 23 type=1 item=100 time=371161676 pid=0xffff dur=0
+mark 24 type=1 item=117 time=389065976 pid=0xffff dur=0
+mark 25 type=1 item=121 time=399700618 pid=0xffff dur=0
+mark 26 type=1 item=121 time=403204743 pid=0xffff dur=0
+mark 27 type=1 item=123 time=415242511 pid=0xffff dur=0
+mark 28 type=1 item=123 time=417278921 pid=0xffff dur=0
+mark 29 type=1 item=123 time=426349858 pid=0xffff dur=0
+mark 30 type=1 item=131 time=439416300 pid=0xffff dur=0
+mark 31 type=1 item=133 time=443581875 pid=0xffff dur=0
+mark 32 type=1 item=134 time=468912429 pid=0xffff dur=0
